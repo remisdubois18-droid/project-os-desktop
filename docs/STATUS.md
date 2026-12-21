@@ -128,21 +128,24 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
 - Volume visé (D-398, choix du propriétaire du 17/12) : 60 projets de 500 objets. Au-delà de ce volume, la charge
   partagée recalculée après une modification dépasse 200 ms (292 ms mesurés) : elle est recalculée en entier, projet par projet.
 - **Dernier résultat des vérifications automatiques** (D-365) : badges en tête du README, ou onglet Actions de GitHub
-  (« Vérifications automatiques » sur chaque PR ; « Parcours d'écran » et « Recette Windows » à la demande, aucun passage
-  programmé par choix du propriétaire). Ces vérifications ne bloquent une fusion qu'une fois les statuts exigés dans la
+  (« Vérifications automatiques » sur chaque PR, dont un court lot de « parcours de fumée » (P1, 21/12/2026) ; le lot complet
+  « Parcours d'écran » et « Recette Windows » à la demande, aucun passage programmé par choix du propriétaire). Ces vérifications ne bloquent une fusion qu'une fois les statuts exigés dans la
   règle de protection de `main` (réglage GitHub du propriétaire, QA-N01).
-- Remise d'un installateur (OPS-R01, D-387) : `npm run dist:win` refuse un commit qui n'est pas dans main, une étiquette
-  publiée sur un autre commit et des sources des logiciels libres absentes en ligne ; sans passage vert des « Parcours
-  d'écran » sur ce commit, il demande confirmation (`POS_REMISE_SANS_PARCOURS=1` pour passer outre). Avant une remise :
-  lancer « Parcours d'écran » sur main (Actions, « Run workflow ») ; le badge du README montre ce passage. L'étiquette
-  `v<version>` est publiée et relue après la construction.
-- Moteur (OPS-N03) : Electron **44.13.2** (Chromium 152.0.7977.169), version 0.9.1 en préparation. Son éditeur corrige la
+- Remise d'un installateur (P2, décision du propriétaire du 21/12/2026 ; OPS-R01, D-387) : `npm run remise:github` refuse
+  un commit qui n'est pas dans main, une étiquette publiée sur un autre commit et des sources des logiciels libres absentes
+  en ligne ; sans passage vert des « Parcours d'écran » sur ce commit, il demande confirmation (`POS_REMISE_SANS_PARCOURS=1`
+  pour passer outre). Il publie ensuite l'étiquette `v<version>`, qui lance la fabrication des deux installateurs sur
+  GitHub, avec attestation d'origine (flux « Fabrication de l'installateur »). `npm run dist:win` sur le poste reste la voie
+  de secours (mêmes contrôles). Procédure : `docs/exploitation/REMISE_INSTALLATEUR.md`. Flux de fabrication pas encore
+  essayé sur GitHub : un essai (« Run workflow » sur main) avant la première remise.
+- Moteur (OPS-N03) : Electron **44.13.3** (Chromium 152.0.7977.169), version 0.9.1 en préparation. Son éditeur corrige la
   branche 44 jusqu'au **2 mars 2027** environ (date provisoire de son calendrier, relevée le 2026-12-16). Passage à
   Electron 46 (stable annoncée le 5 janvier 2027, corrigée jusqu'en juin 2027 environ) à planifier en janvier, avec la
   recette Windows. Dependabot propose chaque lundi les versions correctives et mineures des composants, en quatre demandes
   (Electron, outils, interface, autres) ; celle d'Electron est rouge par construction et sert d'alerte : il se monte
-  à la main avec ses sources (D-387) ; les 11
-  vulnérabilités modérées de la chaîne de construction (electron-builder 26.18.1, deux avis : glob et semver) attendent une
+  à la main avec ses sources (D-387) ; les 5
+  vulnérabilités modérées de la chaîne de construction (electron-builder 26.18.1, un avis : semver ; celui de glob n'est
+  plus signalé par `npm audit` depuis le 21/12/2026 et sa ligne est retirée) attendent une
   version qui les lève : exceptions datées dans `docs/exploitation/VULNERABILITES_EXCEPTIONS.md`, contrôlées par
   `scripts/check-audit.mjs` (D-426).
 - Rien n'est encore vérifié sur un service réel : fournisseurs d'IA, transcription, courriel et connecteurs passent par
@@ -186,6 +189,10 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   les réglages de menu de la partie locale (module `ui`) ne servent plus à l'écran.
 
 ## Mesures à la demande
+
+Couverture des essais (EFC-14, audit du 21/12/2026) : part du code exercée par les essais unitaires, publiée par dossier
+dans le résumé de chaque passage « Vérifications automatiques » (tâche « couverture des essais »), sans seuil pour
+commencer. Un `test.only` oublié fait échouer les parcours d'écran sur GitHub (`forbidOnly`).
 
 `npm run mesures` (PERF-N01, D-426) : build, puis banc du Studio et parcours de qualité de `tests/qualite/` (17 essais,
 environ 2 min). Lancé à la demande, avant une remise par exemple ; aucun passage programmé ni récurrent (choix du

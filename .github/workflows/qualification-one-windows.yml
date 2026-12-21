@@ -43,7 +43,7 @@ jobs:
       - name: Node runtime
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version: '24.19.0'
+          node-version: '24.24.0'
           check-latest: false
       - name: Install locked test dependencies
         timeout-minutes: 9
