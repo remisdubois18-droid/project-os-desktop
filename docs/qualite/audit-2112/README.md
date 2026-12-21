@@ -115,6 +115,7 @@ Demandes en brouillon rendues (relecture de la coordination et intégration à f
 | Code | Demande | Remarques de la coordination |
 |---|---|---|
 | `chiffrement` | n° 150 | Deux questions au propriétaire (copie autonome, D-315 ; format du fichier d'échange) ; FDP-01 sera codé dans la même demande après réponse. Touche aussi la page Sauvegarde et le bandeau de rappel (zones distinctes de la n° 154). |
+| `essais-fabrication` | n° 152 | 16 vérifications sur 16 vertes au dernier passage ; Electron 44.13.3. Cinq décisions posées au propriétaire (parcours bloquants, remise par GitHub, protection de `main`, audit programmé, étiquettes 0.4.0 à 0.9.0). |
 | `qualite-code-1` | n° 151 | — |
 | `fichiers-recus` | n° 153 | Nouvelle table propre au poste `documents.0007_marque_origine_modeles` (créée vide). Une question au propriétaire (ATQ-03 point 1) ; proposition de compléter D-377. |
 | `installation` | n° 154 | Deux questions au propriétaire (conservation par défaut des sauvegardes programmées ; réglages imposés par la DSI). |
@@ -142,3 +143,9 @@ Lots nouveaux à confier plus tard : contenu des pages de rubriques à rendre dy
 texte quand il n'y a aucune donnée) → Mots et messages ou Navigation ; conversion des méthodes au format 2 (STU-05) ;
 NOV-01 point 5 (marqueur du noyau) ; lecture des OneNote, XLSB et de la transcription dans un cadre fermé (suite de
 SAP-06) ; outils RGPD FDP-08 et FDP-09 (option A), si le propriétaire confirme. ; verrouillage de l'espace (FDP-04), après la tranche 2 de Fiabilité, qui pose la garde commune des saisies.
+
+Défauts nouveaux relevés par les chantiers, à inscrire dans `docs/STATUS.md` à l'intégration : Points d'avancement,
+« Fermer » le panneau du diaporama puis « Diffuser… » très vite peut afficher « modifié entre-temps » au lieu d'ouvrir la
+fenêtre (enregistrement du diaporama lancé deux fois sur la même révision ; relevé par Essais et fabrication, n° 152).
+Mesure de la couverture des essais : demande un composant de plus dans `package.json`, à confier au chantier Composants
+tiers.
