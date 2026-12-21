@@ -123,12 +123,16 @@ Demandes en brouillon rendues (relecture de la coordination et intégration à f
 | `essais-fabrication` | n° 152 | 16 vérifications sur 16 vertes au dernier passage ; Electron 44.13.3. Décisions tranchées (voir plus bas) ; à compléter par le chantier : lot de parcours « de fumée », procédure de remise par GitHub, composant de mesure de la couverture. |
 | `qualite-code-1` | n° 151 | — |
 | `fichiers-recus` | n° 153 | Nouvelle table propre au poste `documents.0007_marque_origine_modeles` (créée vide). ATQ-03 point 1 tranché : refus à l'ajout des types qui lancent un programme, à coder ; complément de D-377. |
-| `installation` | n° 154 | Complète (commit 34707eb) : « garder les 10 dernières » proposé pour un nouveau réglage, règle dite à l'écran ; pas de réglages imposés par la DSI. À reporter : le nouveau défaut change D-30, REV-DE-1 et la copie proposée par D-371 pour les nouveaux réglages. FSE-07 déjà traité par Premiers pas. |
+| `installation` | n° 154 | Annoncée complète (commit 34707eb, absent de GitHub à 16 h 20 : envoi demandé au chantier) : « garder les 10 dernières » proposé pour un nouveau réglage, règle dite à l'écran ; pas de réglages imposés par la DSI. À reporter : le nouveau défaut change D-30, REV-DE-1 et la copie proposée par D-371 pour les nouveaux réglages. FSE-07 déjà traité par Premiers pas. |
 | `fiabilite` | n° 156 (tranche 1) | Navigation part du commit 796a0eb. Tranches 2 et 3 : seconde branche `claude/audit2112-fiabilite-suite` accordée par le propriétaire, demande séparée à intégrer après la n° 156. FDP-15, RCD-19 et arrondi tranchés (voir plus bas). |
 | `premiers-pas` | n° 157 | ERG-17 (message en double) et FSE-07 (confirmation du dossier synchronisé) ajoutés à la demande de la coordination. NOV-10 point 4 passé à Navigation. « Votre nom » reste facultatif. |
 | `studio-assistant` | n° 158 | Méthode simple 1.14.0 (1.13.0 figée). |
 | `durcissement` | n° 155 | SAP-03 point 1 tranché par le propriétaire (refuser un dossier trop large). FDP-04 : le propriétaire a choisi le verrouillage, qui change D-316 ; non codé (touche la garde des saisies, le préchargement et les réglages), plan dans la demande. `scripts/build.mjs` touché aussi par les n° 153 et Essais et fabrication : à assembler avec soin. |
 | `donnees-personnelles` | n° 159 | Nouvelle table propre au poste `meetings.0012_unsaved_copies`. Conflit attendu avec la n° 153 sur la même ligne de `backup/export.ts` (`STATION_ONLY_TABLES` : garder les deux tables) et dans `tests/unit/migrations-frozen.test.ts` (garder les deux empreintes). Propositions RGPD (FDP-08 à FDP-10) dans une nouvelle page RGPD du dossier d'exploitation, créée par la demande. Lecture de « tout ce qui est obligatoire » confirmée, avec l'effacement automatique en plus (chantier suivant). |
+
+Nouveaux mots (« Espace de travail », « volets ») et étude en cours signalés le 21/12 aux chantiers encore ouverts,
+avec la consigne de ne rien renommer avant le lot dédié. Fiabilité : tranches 2 et 3 poussées après confirmation du
+propriétaire dans la conversation du chantier, demande n° 161 (dépend de la n° 156).
 
 Demandes rendues ensuite : Studio éditeur (n° 149, niveau 3 cas b ; 179 parcours verts ; à reprendre pour
 « Annuler / Rétablir ») ; Navigation (n° 160, tranche 1 ; surveille ses vérifications GitHub avec l'accord du
