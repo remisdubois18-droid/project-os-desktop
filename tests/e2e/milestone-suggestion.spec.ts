@@ -37,7 +37,7 @@ test('durée indicative au Studio, date suggérée retenue sur action puis modif
   await page.getByRole('button', { name: 'Publier…' }).click();
   await dialog.getByRole('button', { name: /^Publier définitivement la version/ }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.locator('#sv-phases').locator('..')).toContainText('durée indicative : 20 jours');
+  await expect(page.locator('section[aria-labelledby="sv-phases"]')).toContainText('durée indicative : 20 jours');
 
   // Projet : la date suggérée est affichée, rien n'est planifié d'office.
   await rubrique(page, 'Projets');

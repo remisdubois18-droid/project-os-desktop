@@ -146,7 +146,8 @@ describe('aucune clé, aucun attribut des essais existants', () => {
     for (const attr of ['data-method', 'data-origin', 'data-deprecation', 'data-applies-to', 'data-release-note', 'data-method-versions', 'data-method-authorship', 'data-library']) expect(html, attr).not.toContain(attr);
     const rows = versionRows({ methods: [summary({ version: '2.0.0' }), archived(), draft({ version: '2.1.0' })], key: 'user.atelier', shown: '2.0.0', rights: ADMIN, formatDate: () => 'le 3 novembre' });
     const list = renderToStaticMarkup(createElement(MethodVersions, { rows, headerNoteId: null, onAction: noop }));
-    for (const attr of ['data-method', 'data-origin', 'data-deprecation', 'data-applies-to', '<table']) expect(list, attr).not.toContain(attr);
+    // Le bloc « Versions (N) » est un tableau depuis l'audit du 21/12/2026 (DSA-20) : il ne porte aucun attribut lu ailleurs.
+    for (const attr of ['data-method', 'data-origin', 'data-deprecation', 'data-applies-to']) expect(list, attr).not.toContain(attr);
     expect(list).not.toMatch(/builtin\.|user\.|pret\./);
   });
   it('les lignes d’une carte lue : étapes, points de validation, « Utilisée par », « À quels projets »', () => {
@@ -314,15 +315,29 @@ describe('liste « Versions » (E12)', () => {
   const methods = [summary({ version: '2.1.0' }), summary({ version: '2.0.0' }), archived({ version: '1.0.0' }), draft({ version: '2.2.0' })];
   const rows = versionRows({ methods, key: 'user.atelier', shown: '2.1.0', rights: ADMIN, formatDate: () => 'le 3 novembre' });
   const html = decode(renderToStaticMarkup(createElement(MethodVersions, { rows, headerNoteId: null, onAction: noop })));
-  it('titre, lignes des brouillons puis des versions, dans l’ordre', () => {
-    const items = [...html.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map((m) => plain(m[1]!).trim());
-    expect(html).toMatch(/<h2[^>]*>Versions<\/h2>/);
-    expect(items.map((t) => t.split(' Ouvrir')[0]!.trim())).toEqual(['2.2.0 · Brouillon', '2.1.0 · Publiée (version affichée)', '2.0.0 · Publiée', '1.0.0 · Archivée le 3 novembre par Paul : remplacée']);
+  const cells = (row: string) => [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => plain(m[1]!).trim());
+  const bodyRows = () => [...(/<tbody>([\s\S]*?)<\/tbody>/.exec(html)?.[1] ?? '').matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((m) => m[0]);
+  it('bloc replié « Versions (N) », tableau Version / État / Action, brouillons puis versions dans l’ordre (DSA-20)', () => {
+    expect(html).toMatch(/^<details[^>]*data-gallery-versions[^>]*>\s*<summary><h2>Versions \(4\)<\/h2><\/summary>/);
+    expect(html).not.toMatch(/<details[^>]*\bopen\b/);
+    expect([...html.matchAll(/<th scope="col">([^<]*)<\/th>/g)].map((m) => m[1])).toEqual(['Version', 'État', 'Action']);
+    expect(bodyRows().map((r) => cells(r).slice(0, 2))).toEqual([
+      ['2.2.0', 'Brouillon'],
+      ['2.1.0', 'Publiée (version affichée)'],
+      ['2.0.0', 'Publiée'],
+      ['1.0.0', 'Archivée le 3 novembre par Paul : remplacée'],
+    ]);
+    // Colonne « Action » : chaque bouton est dans la troisième cellule de sa ligne.
+    for (const r of bodyRows()) expect(cells(r)).toHaveLength(3);
+    expect(bodyRows().map((r) => /<td class="studio-lecture-action">([\s\S]*?)<\/td>/.exec(r)![1]!.match(/<button/g)?.length ?? 0)).toEqual([1, 0, 1, 2]);
+  });
+  it('la ligne de la version affichée porte aria-current, les autres non', () => {
+    expect(bodyRows().map((r) => /^<tr[^>]*aria-current="true"/.test(r))).toEqual([false, true, false, false]);
   });
   it('noms des boutons ; aucune action sur la version affichée', () => {
     const names = [...html.matchAll(/aria-label="([^"]+)"/g)].map((m) => m[1]);
     expect(names).toEqual(['Ouvrir le brouillon 2.2.0 de « Méthode Atelier »', 'Ouvrir la version 2.0.0 de « Méthode Atelier »', 'Ouvrir la version 1.0.0 de « Méthode Atelier »', 'Restaurer la version 1.0.0 de « Méthode Atelier »']);
-    expect(html).toMatch(/2\.1\.0 · Publiée[\s\S]*?version affichée/);
+    expect(html).toMatch(/2\.1\.0<\/td><td>Publiée[\s\S]*?version affichée/);
   });
   it('une méthode qui n’a qu’une version : pas de liste', () => {
     const one = versionRows({ methods: [summary()], key: 'user.atelier', shown: '1.0.0', rights: ADMIN, formatDate: () => '' });

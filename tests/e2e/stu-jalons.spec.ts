@@ -72,7 +72,7 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   await page.getByRole('button', { name: 'Publier…' }).click();
   await dialog.getByRole('button', { name: /^Publier définitivement la version/ }).click();
   await expect(dialog).toBeHidden();
-  const viewer = page.locator('#sv-phases').locator('..');
+  const viewer = page.locator('section[aria-labelledby="sv-phases"]');
   await expect(viewer).toContainText('Éléments attendus : Actions');
   await expect(viewer).toContainText('« Au moins une action du cadrage est terminée. » — Au moins 1 élément (Actions) de l’étape tels que Catégorie de statut est égal à « Terminé »');
   await expect(viewer).toContainText('exception justifiée permise');
@@ -117,7 +117,7 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   ({ app, page } = await launch(s));
   await rubrique(page, 'Méthodes');
   await page.getByRole('button', { name: /^Consulter « Méthode à jalons » v/ }).click();
-  await expect(page.locator('#sv-phases').locator('..')).toContainText('« Au moins une action du cadrage est terminée. »');
-  await expect(page.locator('#sv-phases').locator('..')).toContainText('Jalon de clôture : 1 prérequis contrôlé avant la décision');
+  await expect(page.locator('section[aria-labelledby="sv-phases"]')).toContainText('« Au moins une action du cadrage est terminée. »');
+  await expect(page.locator('section[aria-labelledby="sv-phases"]')).toContainText('Jalon de clôture : 1 prérequis contrôlé avant la décision');
   await app.close();
 });
