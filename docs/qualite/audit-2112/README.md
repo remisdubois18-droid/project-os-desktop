@@ -81,3 +81,29 @@ Les chantiers posent ces questions dans leur conversation, avec une proposition 
 ## Journal des lancements
 
 Rempli au lancement : conversation, révision de la consigne, branche.
+
+Lancés le 21/12/2026 vers 12 h 22 (heure universelle) par la conversation de la coordination
+(session_01FeHsbkhsVWLNg2SX4A1jYb). Consigne lue à la révision `85ba25ad6264240aabf6a32b0ff6e24d63b1e5f0` de la
+branche `claude/inspiring-gates-gb69ps` ; code parti de `main` à `e1751fd7b2b279fd21e278c6a09b4081e785f198`.
+
+| Code | Conversation | Branche | Modèle, effort |
+|---|---|---|---|
+| `chiffrement` | session_01FeHsbjqNB1GwifWMC9WBrY | `claude/audit2112-chiffrement` | Opus, élevé |
+| `fiabilite` | session_01FeHsbiS9e2mzRoZxbSwYiV | `claude/audit2112-fiabilite` | Opus, élevé |
+| `fichiers-recus` | session_01FeHsbiLMtDjoPdmA4awfPY | `claude/audit2112-fichiers-recus` | Opus, élevé |
+| `essais-fabrication` | session_01FeHsbjTgC4wWpommcAkTbB | `claude/audit2112-essais-fabrication` | Opus, élevé |
+| `premiers-pas` | session_01FeHsbm7NrYMsGtrsHyEvUF | `claude/audit2112-premiers-pas` | Opus, moyen |
+| `navigation` | session_01FeHsbh5fZYpgxZRy9W2Kaz | `claude/audit2112-navigation` | Opus, moyen |
+| `studio-editeur` | session_01FeHsbkV1qQwwC4Tfamagrr | `claude/audit2112-studio-editeur` | Fable, élevé (niveau 3, cas b) |
+| `studio-assistant` | session_01FeHsbji57pqT3N3NcMwDKA | `claude/audit2112-studio-assistant` | Opus, élevé |
+| `installation` | session_01FeHsbhRebVrRHk87oA7BzE | `claude/audit2112-installation` | Opus, élevé |
+| `durcissement` | session_01FeHsbmat5wJLsKhEhLe64o | `claude/audit2112-durcissement` | Opus, élevé |
+| `donnees-personnelles` | session_01FeHsbhxawk41rWZKB5p7bg | `claude/audit2112-donnees-personnelles` | Opus, élevé |
+| `qualite-code-1` | session_01FeHsbioH82karcYqD3K4ou | `claude/audit2112-qualite-code-1` | Opus, moyen |
+
+Message de lancement (le même pour tous, au nom et au niveau près) : lire `CLAUDE.md` et la consigne à la révision
+ci-dessus, partir de `main`, ne pas fusionner la branche de la coordination, pousser sur la branche du chantier, suivre
+la consigne (constats, ordre, fichiers, décisions à ne pas trancher, essais, relecture par un sous-agent Opus distinct,
+demande en brouillon, compte rendu), poser les questions de décision au propriétaire dans la conversation, en français
+simple. Navigation : fiche d'une action et tableau de bord après la tranche 1 de Fiabilité. Fiabilité : livrer cette
+tranche 1 en premier.
