@@ -11,6 +11,20 @@ import { call, toApiError } from '../../api/client';
 import { Badge, Button, FormField } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { useVaultStatus, vaultMutate } from './vault-state';
+import { WORKSPACE_PASSWORD_MIN, secretPasswordProblem } from '../../../core/domain/workspace-password';
+
+/** Rappel de la règle d'un nouveau mot de passe du coffre (SAP-05) : celle de l'espace. */
+const VAULT_PASSWORD_RULE = `${WORKSPACE_PASSWORD_MIN} caractères au moins, comme le mot de passe de l’espace ; les mots de passe courants sont refusés (une phrase de quatre mots convient bien).`;
+
+/** Pourquoi le bouton qui choisit un nouveau mot de passe du coffre est grisé ; `null` s'il est prêt. */
+function newPasswordBlocker(pw: string, pw2: string): string | null {
+  if (pw.length === 0) return 'Saisissez et confirmez le nouveau mot de passe pour activer ce bouton.';
+  const problem = secretPasswordProblem(pw, 'coffre');
+  if (problem) return problem;
+  if (pw2.length === 0) return 'Confirmez le mot de passe pour activer ce bouton.';
+  if (pw !== pw2) return 'Les deux mots de passe ne correspondent pas.';
+  return null;
+}
 
 const STATUS_LABEL: Record<VaultStatus, string> = {
   'os-keyring': 'Trousseau du système',
@@ -51,19 +65,28 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
   const [failure, setFailure] = useState<string | null>(null);
   const [password, setPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [newPassword2, setNewPassword2] = useState('');
+  /** Formulaire « Changer le mot de passe du coffre » (SAP-05) : ouvert d'office quand le mot de passe actuel est faible. */
+  const [changing, setChanging] = useState(false);
+  const [changeCurrent, setChangeCurrent] = useState('');
+  const [changeNext, setChangeNext] = useState('');
+  const [changeNext2, setChangeNext2] = useState('');
   const [createPath, setCreatePath] = useState('');
   const [confirmForget, setConfirmForget] = useState(false);
   /** Invitation de migration `secrets.json` → coffre masquée pour la session (« Plus tard » = refus, rien n'est touché). */
   const [migrationDismissed, setMigrationDismissed] = useState(false);
 
-  const run = async (fn: () => Promise<VaultStatusInfo>, done: string) => {
+  /** Rend vrai si le geste a réussi. */
+  const run = async (fn: () => Promise<VaultStatusInfo>, done: string): Promise<boolean> => {
     setBusy(true);
     setFailure(null);
     try {
       await vaultMutate(fn);
       toast.success(done);
+      return true;
     } catch (e) {
       setFailure(toApiError(e).message);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -86,7 +109,18 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
       'Coffre applicatif créé et déverrouillé',
     );
     setNewPassword('');
+    setNewPassword2('');
     setCreatePath('');
+  };
+
+  const changePassword = async (e: FormEvent) => {
+    e.preventDefault();
+    const ok = await run(() => call('vault.changePassword', { password: changeCurrent, newPassword: changeNext }), 'Mot de passe du coffre changé');
+    setChangeCurrent('');
+    if (!ok) return;
+    setChangeNext('');
+    setChangeNext2('');
+    setChanging(false);
   };
 
   const declare = async () => {
@@ -150,7 +184,47 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
           <Button variant="secondary" disabled={busy} onClick={() => void run(() => call('vault.lock'), 'Coffre verrouillé')}>
             Verrouiller
           </Button>
+          {!changing && !status.weakPassword && (
+            <Button variant="secondary" disabled={busy} onClick={() => setChanging(true)}>
+              Changer le mot de passe du coffre…
+            </Button>
+          )}
         </div>
+      )}
+
+      {/* SAP-05 : un coffre créé avec un mot de passe court s'ouvre toujours ; l'écran propose d'en changer. */}
+      {status.status === 'app-vault-unlocked' && (changing || status.weakPassword) && (
+        <form onSubmit={changePassword} className="vault-block" data-testid="vault-change-password">
+          <h3>Changer le mot de passe du coffre</h3>
+          {status.weakPassword && (
+            <p className="banner banner-warning" role="note" data-testid="vault-weak-password">
+              Le mot de passe actuel du coffre est plus court ou plus simple que celui de l’espace. Le coffre garde les clés des connexions et les mots de passe des copies :
+              choisissez-en un plus solide. Les secrets gardés ne changent pas.
+            </p>
+          )}
+          <FormField label="Mot de passe actuel du coffre" htmlFor="vault-change-current" required>
+            <input id="vault-change-current" type="password" value={changeCurrent} onChange={(e) => setChangeCurrent(e.target.value)} autoComplete="current-password" required />
+          </FormField>
+          <FormField label="Nouveau mot de passe du coffre" htmlFor="vault-change-next" hint={VAULT_PASSWORD_RULE} required>
+            <input id="vault-change-next" type="password" value={changeNext} onChange={(e) => setChangeNext(e.target.value)} autoComplete="new-password" required minLength={WORKSPACE_PASSWORD_MIN} />
+          </FormField>
+          <FormField label="Confirmer le nouveau mot de passe" htmlFor="vault-change-next2" required>
+            <input id="vault-change-next2" type="password" value={changeNext2} onChange={(e) => setChangeNext2(e.target.value)} autoComplete="new-password" required minLength={WORKSPACE_PASSWORD_MIN} />
+          </FormField>
+          <div className="actions">
+            <Button type="submit" variant="primary" disabled={busy || changeCurrent === '' || newPasswordBlocker(changeNext, changeNext2) !== null} aria-describedby="vault-change-why">
+              Changer le mot de passe
+            </Button>
+            {changing && !status.weakPassword && (
+              <Button variant="ghost" onClick={() => setChanging(false)}>
+                Annuler
+              </Button>
+            )}
+          </div>
+          <p className="muted small" id="vault-change-why" data-testid="vault-change-why">
+            {changeCurrent === '' ? 'Saisissez le mot de passe actuel du coffre, puis le nouveau deux fois.' : (newPasswordBlocker(changeNext, changeNext2) ?? '')}
+          </p>
+        </form>
       )}
 
       {/* Invitation de migration guidée (CH-101) : jamais silencieuse — « Migrer » appelle
@@ -212,12 +286,36 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
                 </Button>
               </div>
             </FormField>
-            <FormField label="Mot de passe du coffre (8 caractères au moins)" htmlFor="vault-create-password" required>
-              <input id="vault-create-password" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" required minLength={8} />
+            <FormField label="Mot de passe du coffre" htmlFor="vault-create-password" hint={VAULT_PASSWORD_RULE} required>
+              <input
+                id="vault-create-password"
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                autoComplete="new-password"
+                required
+                minLength={WORKSPACE_PASSWORD_MIN}
+              />
             </FormField>
-            <Button type="submit" variant="primary" disabled={busy || newPassword.length < 8}>
+            <FormField label="Confirmer le mot de passe du coffre" htmlFor="vault-create-password2" required>
+              <input
+                id="vault-create-password2"
+                type="password"
+                value={newPassword2}
+                onChange={(e) => setNewPassword2(e.target.value)}
+                autoComplete="new-password"
+                required
+                minLength={WORKSPACE_PASSWORD_MIN}
+              />
+            </FormField>
+            <Button type="submit" variant="primary" disabled={busy || newPasswordBlocker(newPassword, newPassword2) !== null} aria-describedby="vault-create-why">
               Créer le coffre
             </Button>
+            {newPasswordBlocker(newPassword, newPassword2) && (
+              <p className="muted small" id="vault-create-why" data-testid="vault-create-why">
+                {newPasswordBlocker(newPassword, newPassword2)}
+              </p>
+            )}
           </form>
 
           <div className="vault-block">

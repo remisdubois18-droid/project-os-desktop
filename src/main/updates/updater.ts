@@ -271,7 +271,7 @@ export class AppUpdater {
         throw new UpdateError(`Impossible de lire l’avis de version à l’adresse réglée : ${messageOf(e)}`);
       }
     }
-    return verifyUpdateManifest(text, this.deps.keys);
+    return verifyUpdateManifest(text, this.deps.keys, this.deps.now());
   }
 
   async check(trigger: 'manual' | 'startup'): Promise<UpdateCheck> {
