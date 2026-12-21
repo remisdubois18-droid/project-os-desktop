@@ -12,7 +12,8 @@
  * Un accord d'écriture d'un fichier (« Enregistrer sous ») sert **une fois** : il est consommé par la première écriture
  * réussie ; le fichier écrit reste lisible le temps de l'accord (rangement d'un export comme document). Un dossier choisi
  * couvre ce qu'il contient le temps de l'accord, pour le seul geste annoncé à la fenêtre (`purpose`, SAP-03) et avec son
- * accès (lecture, ou lecture et écriture) ; sans geste annoncé, en lecture seulement ; un dossier d'espace, aucun accord. Un
+ * accès (lecture, ou lecture et écriture) ; sans geste annoncé, en lecture seulement ; un dossier d'espace, aucun accord ; un
+ * dossier trop large (contient le dossier personnel, racine du disque du système, dossier du système), aucun accord. Un
  * dossier tapé puis autorisé (`shell.confirmPath`) couvre ce qu'il contient avec l'accès demandé, pour toute méthode.
  * Les chemins sont comparés sur le chemin réel (liens des dossiers résolus, `realPathOf`), à la casse près sous Windows.
  * Un chemin qui porte un segment `..` est refusé (`VALIDATION`) : `resolve` le replie sur le texte alors que le système
@@ -25,6 +26,7 @@ import type { ApiResponse } from '../../core/contracts/api';
 import { DIRECTORY_PURPOSES, guardedPathParams, NETWORK_GUARDED_PATH_PARAMS, PATH_GRANT_MAX_MS, PATH_GRANT_TTL_MS, PATH_NOT_CHOSEN, type PathAccess, type PathNotChosenDetails } from '../../core/contracts/path-access';
 import { isSymbolicLinkPath, LINK_REFUSAL } from '../util/bounded-file';
 import { isNetworkPath, realPathOf } from '../util/paths';
+import { broadFolderOf } from '../util/system-folders';
 
 interface Grant {
   scope: 'file' | 'dir';
@@ -146,6 +148,13 @@ export class PathGrants {
       case 'shell.chooseDirectory': {
         // SAP-03 : l'accord suit le geste annoncé (`purpose`) ; sans geste, lecture du contenu seulement.
         if (typeof result !== 'string') return;
+        // Dossier trop large (contient le dossier personnel, racine du disque du système, dossier du système) : aucun accord,
+        // même rendu par la fenêtre (le processus principal le refuse déjà ; choix du propriétaire du 21/12/2026).
+        try {
+          if (broadFolderOf(result, { allowRoot: true, platform: this.platform }) !== null) return;
+        } catch {
+          return;
+        }
         const purpose = (params as { purpose?: unknown } | null)?.purpose;
         const known = typeof purpose === 'string' && Object.prototype.hasOwnProperty.call(DIRECTORY_PURPOSES, purpose) ? DIRECTORY_PURPOSES[purpose as keyof typeof DIRECTORY_PURPOSES] : null;
         if (!known) this.add(result, { scope: 'dir', read: true, write: false });
