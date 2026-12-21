@@ -10,6 +10,7 @@ import { launch, sandbox } from './app';
 import { releveContraste } from './helpers/sm29-releves';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { deplierDetailTableauDeBord } from './helpers/blocs-replies';
 
 const THEME_KEY = 'projectos.ui.theme';
 const chooseTheme = (page: Page, value: string) => page.evaluate(`localStorage.setItem('${THEME_KEY}', '${value}'); window.dispatchEvent(new StorageEvent('storage', { key: '${THEME_KEY}' }))`);
@@ -36,6 +37,7 @@ test('météo du projet : point créé à l’écran, météo au tableau de bord
 
   // Tableau de bord : encart vide, lien vers les points.
   await expect(card(page)).toContainText('Aucun point d’avancement.');
+  await deplierDetailTableauDeBord(page); // ERG-11 (audit du 21/12) : encarts des modules sous « Voir le détail »
   await card(page).getByRole('button', { name: 'Points d’avancement' }).click();
   const tab = page.getByTestId('reports-tab');
   await expect(tab).toBeVisible();

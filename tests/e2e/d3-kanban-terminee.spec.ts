@@ -13,6 +13,7 @@ import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { deplierDetailTableauDeBord } from './helpers/blocs-replies';
 
 /** Appelle l'API du noyau comme l'écran (pont du processus de rendu). */
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -215,6 +216,7 @@ test('repère du tableau, rien d’autre : le tableau de bord, la page des proje
   await expect(page.locator('.kanban-card.is-overdue')).toHaveCount(3);
   const dashboardOnce = async () => {
     await ongletProjet(page, 'Tableau de bord');
+    await deplierDetailTableauDeBord(page); // ERG-11 (audit du 21/12) : encarts des modules sous « Voir le détail »
     await expect(page.getByText('Dernières modifications')).toBeVisible();
     return page.evaluate(() => {
       const d = globalThis as unknown as { document: { querySelectorAll(s: string): ArrayLike<{ innerText: string }> } };

@@ -18,6 +18,7 @@ import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { deplier } from './helpers/blocs-replies';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -117,6 +118,7 @@ test('situation 31 : point de janvier avec sa pièce ; données corrigées ; pho
   await expect(card.locator('[data-measure="part-charge"]')).toHaveText('100 % (10 j sur 10 j prévus)');
   await expect(card.locator('[data-measure="charge-realisee"]')).toHaveText('3 j');
   const details = card.getByTestId('indicateurs-comite');
+  await deplier(card.getByTestId('avancement-detail')); // ERG-11 (audit du 21/12) : mesures sous « Voir le détail »
   await details.locator('summary').click();
   await expect(details.locator('[data-indicators-title]')).toContainText(`Aujourd’hui, arrêté au ${formatDateFr(toIsoDate(new Date()))}`);
   await expect(details.locator('[data-indicator="part-charge"]')).toContainText('Unité : % de la charge prévue (j)');

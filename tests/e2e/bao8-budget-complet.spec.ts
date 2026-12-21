@@ -22,7 +22,7 @@ import { launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
-import { deplierDetailBudget } from './helpers/blocs-replies';
+import { deplierDetailBudget, deplierDetailTableauDeBord } from './helpers/blocs-replies';
 
 /** Montant tel qu'affiché (séparateur de milliers : espace insécable). */
 const eur = (s: string) => new RegExp(s.replace(' ', '\\s') + '\\s€');
@@ -205,6 +205,7 @@ test('prévision du budget : champs choisis au Studio, coût final estimé, rest
   await expect(page.locator('[data-finance="alertes"]')).not.toContainText('dépassement à expliquer');
   await expect(page.locator('[data-finance="lignes"] tr[data-item-ref="B-2"] [data-finance="depassement-etat"]')).toHaveText('Dépassement expliqué');
   await ongletProjet(page, 'Tableau de bord');
+  await deplierDetailTableauDeBord(page); // ERG-11 (audit du 21/12) : encarts des modules sous « Voir le détail »
   await expect(page.locator('[data-cockpit="budget"]')).toBeVisible();
   await expect(page.locator('[data-cockpit="budget"]')).not.toContainText('dépassement à expliquer');
   await app.close();

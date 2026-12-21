@@ -380,8 +380,19 @@ function DashboardPersonalization({
 }
 
 /** Corps du tableau de bord : les encarts de la méthode, inchangés par T8. */
+/** ERG-11 : clé de la préférence du poste — « 1 » quand la personne a déplié « Voir le détail » du tableau de bord. */
+export const DASHBOARD_DETAIL_KEY = 'project-os.tableau-de-bord.detail';
+function dashboardDetailOpen(): boolean {
+  try {
+    return window.localStorage.getItem(DASHBOARD_DETAIL_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   const prefs = usePrefs();
+  const [detailOpen, setDetailOpen] = useState(dashboardDetailOpen);
   const today = toIsoDate(new Date());
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
   // Tranche l3-5 : l'encart « Avancement » est-il affiché (composition de la méthode, puis surcouche personnelle) ? Masqué : ni les
@@ -740,8 +751,23 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
         {builtin.propositions()}
       </div>
 
-      {/* Une lecture en échec dans le détail (activité récente) l'ouvre d'office : l'erreur et « Réessayer » restent visibles. */}
-      <details className="cockpit-detail" data-testid="cockpit-voir-detail" open={recent.error ? true : undefined}>
+      {/* Une lecture en échec dans le détail (activité récente) l'ouvre d'office : l'erreur et « Réessayer » restent visibles.
+          Le choix de la personne (déplié ou replié) est gardé sur le poste. */}
+      <details
+        className="cockpit-detail"
+        data-testid="cockpit-voir-detail"
+        open={detailOpen || !!recent.error}
+        onToggle={(e) => {
+          const next = e.currentTarget.open;
+          if (next === (detailOpen || !!recent.error)) return;
+          setDetailOpen(next);
+          try {
+            window.localStorage.setItem(DASHBOARD_DETAIL_KEY, next ? '1' : '0');
+          } catch {
+            // Préférence d'affichage seulement.
+          }
+        }}
+      >
         <summary>Voir le détail ({plural(moduleCards.length + 1, 'encart de plus', 'encarts de plus')}, dont l’activité récente)</summary>
         {moduleCards.length > 0 && (
           <div className="cockpit-grid">

@@ -12,6 +12,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet, ongletsProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
+import { deplierDetailTableauDeBord } from './helpers/blocs-replies';
 
 async function publishTestMethod(page: Page): Promise<void> {
   const draft = await page.evaluate(async () => {
@@ -209,6 +210,7 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   await expect(budgetCard.locator('[data-measure="committed"]')).toHaveText(/12\s500\s€/);
   await expect(budgetCard).toContainText('B-1 « Serveurs » : commandé');
   await shot(page, '15-cockpit-risques-budget');
+  await deplierDetailTableauDeBord(page); // ERG-11 (audit du 21/12) : encarts des modules sous « Voir le détail »
   await risksCard.getByRole('button', { name: 'Voir la matrice et le registre' }).click();
   await expect(rubriqueProjet(page, 'RAID', { exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('[data-risks="matrice"]')).toBeVisible();

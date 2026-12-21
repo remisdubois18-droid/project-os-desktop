@@ -23,3 +23,14 @@ export const deplierDetailBudget = (page: Page): Promise<void> => deplier(page.l
  * sondages, envois) l'appellent dès qu'une réunion est affichée.
  */
 export const deplierOutilsReunion = (page: Page): Promise<void> => deplier(page.locator('.meetings-meeting details.meetings-tools').first());
+/**
+ * Tableau de bord par défaut (ERG-11, audit du 21/12) : encarts des modules (météo, risques, budget, documents…) et activité
+ * récente sous « Voir le détail ». Sans effet sur un tableau composé ou personnalisé (pas de bloc).
+ */
+export async function deplierDetailTableauDeBord(page: Page): Promise<void> {
+  const bloc = page.getByTestId('cockpit-voir-detail');
+  await page.locator('[data-cockpit]').first().waitFor();
+  if ((await bloc.count()) === 1) await deplier(bloc);
+}
+/** Fiche d'un élément (NOV-17, ERG-03) : copier, modèle, automatismes et répétition sous « Plus d'options ». */
+export const deplierPlusOptions = (fiche: Locator): Promise<void> => deplier(fiche.getByTestId('item-more'));

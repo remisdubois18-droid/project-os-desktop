@@ -90,7 +90,8 @@ test('tableau de bord exporté (PDF réel et .xlsx) : quatre mesures de l’avan
     expect(text, w).toContain(flat(w));
   }
   expect(text).toContain(flat(MEASURE_DISTINCT_TEXT));
-  expect(text.indexOf(flat('Remarques'))).toBeLessThan(text.indexOf(flat('Prochaine action')));
+  // ERG-11 (audit du 21/12) : l'export suit l'écran — « Prochaine action » avant « Avancement » et ses remarques.
+  expect(text.indexOf(flat('Prochaine action'))).toBeLessThan(text.indexOf(flat('Remarques')));
   await dialog.locator('[data-export-close="dashboard"]').click();
   await expect(dialog).toBeHidden();
 
