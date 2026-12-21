@@ -14,6 +14,11 @@ import { nodeProcessHost, runNodeModule, type NodeProcessHost } from './node-pro
 export const PDF_TEXT_MAX_BYTES = 50 * 1024 * 1024;
 const TIMEOUT_MS = 60_000;
 const MAX_STDOUT = 48 * 1024 * 1024;
+/**
+ * ATQ-04 (audit du 21/12/2026) : plafond de mémoire du lecteur dans l'application, surveillé par l'hôte (un processus
+ * utilitaire ignore `--max-old-space-size`). 512 Mio de tas, comme sous Node, plus la mémoire propre du processus.
+ */
+export const PDF_TEXT_MAX_MEMORY_BYTES = 768 * 1024 * 1024;
 
 export const PDF_TEXT_NOTES = {
   unreadable: 'Le texte de ce PDF n’a pas pu être lu : le document est gardé, mais son contenu n’est pas trouvé par la recherche.',
@@ -69,6 +74,7 @@ export async function readPdfText(file: string, host: NodeProcessHost = nodeProc
       cwd: real,
       env,
       serviceName: 'Lecture des PDF',
+      maxMemoryBytes: PDF_TEXT_MAX_MEMORY_BYTES,
       timeoutMs: TIMEOUT_MS,
       maxStdoutBytes: MAX_STDOUT,
       maxStderrBytes: 64 * 1024,
