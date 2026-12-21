@@ -711,8 +711,8 @@ export function DraftEditor({
             {showSettings && (
               <div id="studio-settings">
       <section className="banner banner-info" aria-label="Réglages détaillés (mode expert)">
-        <strong>Réglages détaillés (mode expert).</strong> Tout ce que l’assistant a préparé se modifie ici, onglet par onglet. « {TRY_LABEL} » (en haut à
-        droite) vous laisse l’essayer avec quelques cartes ; quand elle vous convient, « Publier… » la rend disponible pour de nouveaux projets.
+        <strong>Réglages détaillés (mode expert).</strong> Tout ce que l’assistant a préparé se modifie ici, onglet par onglet. « {TRY_LABEL} », dans la
+        barre du haut, vous laisse l’essayer avec quelques cartes ; quand elle vous convient, « Publier… » la rend disponible pour de nouveaux projets.
       </section>
 
       <Tabs label="Parties de la méthode" tabs={TABS} active={tab} onChange={setTab} />
