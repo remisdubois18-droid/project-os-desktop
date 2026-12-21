@@ -11,6 +11,8 @@ import { simpleMethod } from '../../src/core/methods/builtin';
 interface World {
   projects: { id: string; name: string; events: HistoryEvent[] }[];
   seenFails?: boolean;
+  /** Liste des personnes (RCD-01) ; absente : vide. */
+  people?: { id: string; name: string; me: boolean; aliases: { name: string }[]; accountId: null }[];
 }
 
 let world: World;
@@ -26,7 +28,7 @@ function serve(method: string, params: Record<string, unknown> | undefined) {
       if (world.seenFails) throw new Error('base verrouillée');
       return { available: true, seq: null };
     case 'people.list':
-      return { people: [] };
+      return { people: world.people ?? [] };
     case 'projects.list':
       return world.projects.map((p) => ({ id: p.id, name: p.name, copy: false, handedBack: false }));
     case 'projects.get':
@@ -73,5 +75,15 @@ describe('vrai chargeur de « Pour vous »', () => {
     expect(r.markAvailable).toBe(false);
     const { activitySkippedMessages, ACTIVITY_SEEN_UNREAD } = await import('../../src/renderer/features/reminders/activity-model');
     expect(activitySkippedMessages(r)).toContain(ACTIVITY_SEEN_UNREAD);
+  });
+
+  it('RCD-01 (audit du 21/12/2026) : « moi » est la fiche marquée « moi », même si le profil porte un autre nom (comme « Mon travail »)', async () => {
+    const lucie = { id: 'p-lucie', name: 'Lucie', me: true, aliases: [], accountId: null };
+    world = { people: [lucie], projects: [{ id: 'a', name: 'Alpha', events: [mention('a', 'i1', 3)] }] };
+    const r = await load();
+    expect(r.result.lines.length).toBeGreaterThan(0);
+    // Sans fiche « moi », le nom du profil (« Poste ») : la mention de Lucie ne me concerne pas.
+    world = { people: [{ ...lucie, me: false }], projects: [{ id: 'a', name: 'Alpha', events: [mention('a', 'i1', 3)] }] };
+    expect((await load()).result.lines).toEqual([]);
   });
 });

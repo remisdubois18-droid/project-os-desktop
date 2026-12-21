@@ -344,6 +344,23 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   d’avance, vous choisissez ; les valeurs retirées sont nommées par le nom du champ (« Coût estimé »), plus par sa clé.
 - Export d’une méthode au format 1 (méthodes fournies, leurs copies, méthodes de l’assistant) : la case « Signer » est
   grisée, avec la raison, au lieu d’échouer à l’export.
+- Reprendre un espace ouvert sur un autre poste : le mot de passe de l’espace est demandé dans l’écran, et le verrou de
+  l’autre poste n’est touché qu’une fois le mot de passe vérifié. Si l’ouverture échoue malgré tout, le verrou de l’autre
+  poste est remis tel quel. Le poste dont l’espace a été repris ne peut plus rien enregistrer : un message le dit et
+  invite à fermer l’espace.
+- Le fichier qui signale qu’un espace est ouvert ne contient plus le nom de l’ordinateur : le message « espace ouvert sur
+  un autre poste » nomme le compte qui l’utilise, et l’historique de l’espace aussi.
+- Si les réglages de ce poste sont abîmés (fichier vide ou tronqué), ils sont repris de leur copie de secours ; sans
+  copie lisible, ils repartent à zéro. Dans les deux cas, l’accueil le dit, et vos espaces ne sont pas touchés.
+- Un point d’avancement, une feuille de temps, un point d’ordre du jour, une communication, une décision d’étape ou un
+  motif de réouverture tapés et pas encore enregistrés : changer de rubrique, de semaine ou de personne demande
+  confirmation, au lieu de perdre la saisie.
+- « Fichiers à vérifier » : un contrôle des fichiers interrompu par une erreur est dit, avec « Relancer », au lieu
+  d’apparaître comme terminé.
+- Rappels : « ce qui me concerne » reconnaît la fiche marquée « moi » dans la liste des personnes, comme « Mon travail ».
+- Budget, valeur acquise et charge : entre minuit et 2 h, la date du jour n’est plus celle de la veille.
+- Montants du budget : 1,005 s’arrondit à 1,01, et un total est toujours égal à la somme des montants affichés de ses
+  lignes (chaque ligne est arrondie au centime, puis les lignes sont additionnées), comme sur une facture.
 
 ## 0.9.0
 

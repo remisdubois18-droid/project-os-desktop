@@ -7,6 +7,7 @@ import { useRef, useState } from 'react';
 import type { ClosureOverview, MilestoneDecisionKind, Project } from '../../../core/contracts/entities';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { useDirtyGuard } from '../../components/leave-guard';
 import { ReadFailed } from '../../components/query-state';
 import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
@@ -123,6 +124,9 @@ export function ReopenDialog({ project, onClose, onError }: { project: Project; 
   const toast = useToast();
   const [reason, setReason] = useState('');
   const [error, setError] = useState<ApiError | null>(null);
+  // RCI-05 (audit du 21/12/2026) : motif de réouverture tapé et pas encore enregistré : quitter la rubrique demande confirmation.
+  // Le bilan de clôture est gardé par la fenêtre de décision commune (`DecisionDialog`).
+  useDirtyGuard(reason.trim() !== '');
   const fail = (e: ApiError | null) => {
     setError(e);
     onError?.(e);

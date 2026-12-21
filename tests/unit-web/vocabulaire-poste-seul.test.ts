@@ -25,6 +25,9 @@ const EXCEPTIONS: { fichier: string; ligne: string; raison: string }[] = [
   { fichier: 'features/vault/EncryptionPanel.tsx', ligne: 'rouvert sur un autre poste', raison: 'rouvrir l’espace sur un nouveau PC (mot de passe)' },
   { fichier: 'features/vault/VaultPanel.tsx', ligne: 'd’un autre poste ou d’une copie', raison: 'reprendre le coffre d’un ancien PC' },
   { fichier: 'shell/LockTakeOver.tsx', ligne: 'Espace ouvert sur un autre poste', raison: 'espace dans un dossier ouvert ailleurs' },
+  // FDP-15 (audit du 21/12/2026) : le nom de l'ordinateur n'est plus montré ; « un autre poste » le remplace dans le panneau de reprise.
+  { fichier: 'shell/LockTakeOver.tsx', ligne: 'est ouvert sur un autre poste{heldBy(lock)}', raison: 'espace dans un dossier ouvert ailleurs (FDP-15)' },
+  { fichier: 'shell/LockTakeOver.tsx', ligne: 'Je confirme que l’autre poste', raison: 'confirmation de la reprise d’un espace ouvert ailleurs (FDP-15)' },
   { fichier: 'shell/NetworkShareNotice.tsx', ligne: 'l’ouvrir sur un autre poste', raison: 'espace dans un dossier réseau' },
   { fichier: 'shell/Welcome.tsx', ligne: 'rouvrir l’espace sur un autre poste', raison: 'rouvrir l’espace sur un nouveau PC (mot de passe)' },
   { fichier: 'features/providers/AdminAssistantPanel.tsx', ligne: 'sur un autre poste', raison: 'réglages d’assistant propres au PC' },

@@ -11,6 +11,7 @@
  * qui porte le nom du fichier), des tailles, des dates et des empreintes de contenu : aucun nom de document ni contenu. Illisible ou d'une autre version : ignorée (tout est
  * relu en arrière-plan), jamais bloquante.
  */
+import { logTech, systemCodeOf } from '../app/tech-log';
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, type Stats } from 'node:fs';
 import { open } from 'node:fs/promises';
@@ -101,7 +102,8 @@ function lookAt(directory: string, relative: string): { kind: 'missing' | 'link'
 }
 
 /** Avancement du contrôle en arrière-plan d'un espace ouvert. */
-interface Progress { total: number; done: number; generation: number; stopped: boolean; finished: Promise<void> }
+/** `failed` (RCD-17) : contrôle arrêté par une erreur, jamais montré comme terminé ; `stopped` seul : arrêt voulu (fermeture, relance). */
+interface Progress { total: number; done: number; generation: number; stopped: boolean; failed?: boolean; finished: Promise<void> }
 const progress = new WeakMap<Db, Progress>();
 /** Espace ouvert : son dossier, son identifiant et la mémoire du poste, pour « Vérifier les fichiers ». */
 const contexts = new WeakMap<Db, { directory: string; workspaceId: string; verified: VerifiedFiles }>();
@@ -130,9 +132,13 @@ export async function verifyAllFiles(db: Db, skipDocuments: boolean): Promise<{ 
 }
 
 /** État montré à l'écran : fichiers encore à relire, et compteur qui change quand la liste « Fichiers à vérifier » change. */
-export function fileCheckProgress(db: Db): { pending: number; total: number; generation: number } {
+export function fileCheckProgress(db: Db): { pending: number; total: number; generation: number; interrupted: boolean; unchecked: number } {
   const p = progress.get(db);
-  return p ? { pending: p.stopped ? 0 : p.total - p.done, total: p.total, generation: p.generation } : { pending: 0, total: 0, generation: 0 };
+  if (!p) return { pending: 0, total: 0, generation: 0, interrupted: false, unchecked: 0 };
+  // RCD-17 (audit du 21/12/2026) : contrôle interrompu par une erreur : plus rien en cours (`pending` à 0, l'écran cesse de
+  // relire), mais dit « interrompu », avec le nombre de fichiers non relus ; « Vérifier les fichiers » le relance.
+  if (p.failed) return { pending: 0, total: p.total, generation: p.generation, interrupted: true, unchecked: p.total - p.done };
+  return { pending: p.stopped ? 0 : p.total - p.done, total: p.total, generation: p.generation, interrupted: false, unchecked: 0 };
 }
 
 /** Arrête le contrôle en arrière-plan (fermeture de l'espace). */
@@ -230,6 +236,9 @@ export async function verifyInBackground(
     await hashAll(db, directory, workspaceId, verified, required, toHash, state);
   } catch (e) {
     state.stopped = true;
+    state.failed = true;
+    // RCD-17 : écrit au journal technique du poste (code système seulement : ni chemin ni nom de fichier).
+    logTech({ code: 'FILE_CHECK_FAILED', count: state.total - state.done, systemCode: systemCodeOf(e) });
     throw e;
   } finally {
     finish();

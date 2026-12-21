@@ -258,3 +258,16 @@ describe('dialogue du système hors action d’une personne (REP-20260929-0905-N
     expect(dialogs).toBe(1);
   });
 });
+
+describe('RCD-04 (audit du 21/12/2026) — lot ouvert', () => {
+  it('pendant un lot ouvert, le tour ne lance rien et n’écrit rien ; l’échéance reste due et part au tour suivant, lot annulé', async () => {
+    const r = await install([scheduleGrant(60), { permission: 'data.read', scope: WS }]);
+    const late = plus(r.extension.grants[0]!.grantedAt, 61);
+    const s = app.currentSession!;
+    s.beginBatch();
+    expect(await runScheduledTick(app, late)).toEqual({ started: [], skipped: [] });
+    s.abortBatch();
+    // Rien de perdu avec le lot annulé : l'échéance est toujours due.
+    expect((await runScheduledTick(app, late)).started).toEqual([ID]);
+  });
+});

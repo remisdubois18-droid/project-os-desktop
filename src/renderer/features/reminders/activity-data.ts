@@ -75,15 +75,17 @@ export async function loadActivity(now: Date = new Date()): Promise<ActivityLoad
   ensure();
   const team = false;
   const accountId = null;
-  // Même règle que `readScreenScope` : le nom du profil.
   const profileName = profile.name.trim();
-  const meName = profileName ? profileName : null;
-  if (meName === null) return { ...EMPTY_ACTIVITY, team };
   const peopleList = await call('people.list', undefined).catch((e: unknown) => {
     if (e instanceof SupersededLoadError) throw e;
     return null;
   });
   ensure();
+  // RCD-01 (audit du 21/12/2026) : « moi » est la fiche marquée « moi » de la liste des personnes (D-319), comme « Mon travail »
+  // (`currentPerson`) ; sans fiche « moi » ou liste illisible, le nom du profil.
+  const ownName = peopleList?.people.find((p) => p.me)?.name.trim() ?? '';
+  const meName = ownName || profileName || null;
+  if (meName === null) return { ...EMPTY_ACTIVITY, team };
   const people = withPeopleList(peopleFrom(profile), peopleList);
   let seenFailed = false;
   const seen = await call('activity.seen').catch(() => {
