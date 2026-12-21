@@ -60,6 +60,20 @@ net.checkMetafile(
     banner: { js: "const __pos_import_meta_url = require('node:url').pathToFileURL(__filename).href;" },
   })).metafile,
 );
+// SAP-06 (audit du 21/12/2026) : page de lecture du texte des PDF reçus, chargée dans une fenêtre cachée en bac à sable du
+// processus principal (`src/main/pdf-text-host.ts`), et son préchargement (un seul pont, aucun accès aux fichiers ni au réseau).
+net.checkMetafile(
+  (await build({
+    ...common,
+    platform: 'browser',
+    format: 'iife',
+    target: 'chrome140',
+    entryPoints: ['src/renderer/components/viewer/pdf-text-page.ts'],
+    outfile: 'dist/pdf-text-reader/reader.js',
+    define: { ...common.define, 'import.meta.url': '"pos-pdf-text://lecteur/reader.js"' },
+  })).metafile,
+);
+net.checkMetafile((await build({ ...common, entryPoints: ['src/preload/preload-pdf-text.ts'], outfile: 'dist/preload/preload-pdf-text.js' })).metafile);
 // Amorce des processus séparés lancés par `utilityProcess` (SEC-02) : arrête le processus quand son module a fini.
 await build({ ...common, entryPoints: ['src/main/node-entry.ts'], outfile: 'dist/main/node-entry.js' });
 await viteBuild({ configFile: 'vite.config.mts', logLevel: 'warn', plugins: [net.vitePlugin] });
