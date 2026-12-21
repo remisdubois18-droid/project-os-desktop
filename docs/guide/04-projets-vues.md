@@ -1,17 +1,6 @@
 # 4. Projets, actions et vues
 
-Cas d’usage : UC-05, UC-08, UC-15, UC-16. [Retour au sommaire](README.md)
-
-| Fonction | État (source : `STATUS.md`, copie du 2026-12-17) |
-|---|---|
-| Actions en Liste, Kanban, Planning, Calendrier — UC-16 | Vérifié sous Linux (e2e `tranche1.spec.ts`, `kanban-scroll.spec.ts`) |
-| Transition bloquée expliquée | Vérifié sous Linux (e2e `tranche1.spec.ts`, `studio.spec.ts`) |
-| Tableau de bord (cockpit) — UC-15 | Vérifié sous Linux (e2e `cockpit.spec.ts`, `dashboard.spec.ts`) |
-| Formulaires en sections, fiche projet — UC-08 | Vérifié sous Linux (e2e `forms.spec.ts`, `project-form.spec.ts`) |
-| Export d’une vue en `.xlsx`, `.ods`, `.csv` — UC-16 | Vérifié sous Linux (e2e `documents-export-vues.spec.ts`) ; ouverture réelle dans Excel et Calc non vérifiée |
-| Gains rapides du lot U1 (ergonomie) | Vérifié sous Linux (e2e `ux-gains-rapides.spec.ts`) |
-| Tableau de bord du projet personnalisable (lot U3) | Vérifié sous Linux seulement (e2e `ux-personnalisation.spec.ts`) |
-| Menu du projet en huit espaces distincts, seules les rubriques de l’espace ouvert montrées (D-443, remplace Piloter / Gouverner / Produire de D-348 et le bouton « Plus » de D-370) ; repères de session entre les vues, aide « Comprendre les champs » | Vérifié sous Linux (e2e `s6-espaces-projet.spec.ts`, `d348-cinq-parties.spec.ts`, essais unitaires `s6-espaces-projet`) ; aucun test avec de vraies personnes ; **Windows non vérifié** |
+[Retour au sommaire](README.md)
 
 La création d’un projet est décrite au [chapitre 1](01-installer-demarrer.md).
 
@@ -19,7 +8,7 @@ La création d’un projet est décrite au [chapitre 1](01-installer-demarrer.md
 
 Un projet s’ouvre dans la partie **Projet** de l’application (voir le [chapitre 1](01-installer-demarrer.md#les-cinq-parties-de-lapplication)).
 Il n’a plus de barre d’onglets : son **menu de gauche**, sous le nom du projet ouvert et le lien **Changer de projet**, montre
-**huit espaces** au plus, chacun réservé à un seul sujet (D-443, choix du 17/12/2026 : « des espaces bien distincts ») :
+**huit espaces** au plus, chacun réservé à un seul sujet (« des espaces bien distincts ») :
 
 | Espace | À quoi il sert | Rubriques possibles (selon la méthode et les modules du projet) |
 |---|---|---|
@@ -40,15 +29,13 @@ prévoit. Le nom des vues (**Actions**, **Kanban**…) vient de la méthode ; la
 vue qui liste les actions. Une rubrique ajoutée par une extension rejoint l’espace qui correspond à ce qu’elle déclare :
 jamais un neuvième espace. L’espace **Planning** n’a pas de bouton de création dans l’en-tête : on y ajuste les dates.
 
-Ces espaces remplacent les familles **Piloter**, **Gouverner**, **Produire** et le bouton **Plus** de D-348 et D-370.
-
 Cliquer une rubrique l’affiche à droite ; la rubrique affichée est marquée dans le menu (elle est annoncée comme « page
 actuelle » par les lecteurs d’écran). Si vous avez une saisie commencée et pas enregistrée, l’application demande avant de
 changer de rubrique. Les liens qui mènent à une rubrique (une ligne de « Mon travail », un encart du tableau de bord, un
 résultat de recherche, une réunion du portefeuille…) ouvrent le projet sur cette rubrique. Dans ce guide, « la rubrique
 « Charge » du projet » désigne toujours une entrée de ce menu.
 
-![Un projet ouvert et son menu (capture d’avant les huit espaces, à refaire)](images/d348-03-projet-menu.webp)
+![Un projet ouvert et son menu](images/d348-03-projet-menu.webp)
 
 Les **repères de session** vous évitent de repartir de zéro : quand vous rouvrez le même projet dans la même session,
 l’application reprend la dernière rubrique ouverte et les options de la vue en cours (recherche, éléments terminés
@@ -140,7 +127,7 @@ calendrier ; le mot est toujours écrit, la couleur ne suffit pas.
 
 ![Planning](images/05-planning.webp)
 
-**Exporter la frise en PDF.** Sur la vue Planning, le bouton **« Exporter la frise en PDF… »** (dans le coin en haut à gauche de la frise, qui reste visible quand on la fait défiler) imprime la frise **telle que vous la voyez** : l'échelle du temps choisie (par jour, par semaine ou par mois), le regroupement (responsable, étiquette, colonne) et le filtre actif. Le PDF est en **A4 paysage** (l'A3 n'est pas offert) : une ligne par élément (numéro, titre, dates de début et de fin) et une barre « █ » sur les jours, semaines ou mois qu'il couvre ; une frise plus large qu'une page est coupée en plusieurs pages dans l'ordre du temps. Les éléments sans date sont listés à la fin, sous « Non planifiés ». Chaque page porte le titre du projet, la date de production et son numéro (« Page 1 / 3 »). La fenêtre dit ce qui sera imprimé avant le clic, vous choisissez l'emplacement du fichier, et un fichier existant n'est remplacé que si vous le confirmez. Le bouton **« Exporter… »** voisin reste l'export de la **vue en tableau** (classeur ou PDF) : les deux ne se remplacent pas. **Limites** : une frise de plus de 400 jours, semaines ou mois est refusée (choisissez une échelle plus large ou filtrez) ; au plus 2 000 éléments ; les éléments dont les dates sont trop éloignées pour être dessinés à l'écran ne sont pas imprimés (la fenêtre le dit) ; la barre ne distingue ni le retard ni les jours non travaillés. L'impression ne modifie rien dans le projet. Vérifié sous Linux (essais `plan-pdf-*`, PDF réel relu par l'e2e `plan-pdf-frise.spec.ts`) ; pas essayé sous Windows ; le regroupement imprimé est vérifié par l'essai d'intégration, pas à l'écran réel.
+**Exporter la frise en PDF.** Sur la vue Planning, le bouton **« Exporter la frise en PDF… »** (dans le coin en haut à gauche de la frise, qui reste visible quand on la fait défiler) imprime la frise **telle que vous la voyez** : l'échelle du temps choisie (par jour, par semaine ou par mois), le regroupement (responsable, étiquette, colonne) et le filtre actif. Le PDF est en **A4 paysage** (l'A3 n'est pas offert) : une ligne par élément (numéro, titre, dates de début et de fin) et une barre « █ » sur les jours, semaines ou mois qu'il couvre ; une frise plus large qu'une page est coupée en plusieurs pages dans l'ordre du temps. Les éléments sans date sont listés à la fin, sous « Non planifiés ». Chaque page porte le titre du projet, la date de production et son numéro (« Page 1 / 3 »). La fenêtre dit ce qui sera imprimé avant le clic, vous choisissez l'emplacement du fichier, et un fichier existant n'est remplacé que si vous le confirmez. Le bouton **« Exporter… »** voisin reste l'export de la **vue en tableau** (classeur ou PDF) : les deux ne se remplacent pas. **Limites** : une frise de plus de 400 jours, semaines ou mois est refusée (choisissez une échelle plus large ou filtrez) ; au plus 2 000 éléments ; les éléments dont les dates sont trop éloignées pour être dessinés à l'écran ne sont pas imprimés (la fenêtre le dit) ; la barre ne distingue ni le retard ni les jours non travaillés. L'impression ne modifie rien dans le projet.
 
 - **Calendrier** : éléments à leur date, par mois ou par semaine ; « +N autres » ouvre la liste complète du jour. La **Liste** montre aussi les étiquettes.
 
@@ -179,9 +166,6 @@ commentaire obligatoire, ni justification. Les règles de passage jouent quand v
 tracée dans l’historique ; un passage qui demande un commentaire ouvre, dans le volet « Statut », un champ « Commentaire pour « … » » à remplir puis à valider par **Confirmer**.
 
 Un projet clôturé, archivé ou une copie reçue est en lecture seule (aucune carte glissable, aucun ajout).
-
-**Ce qui n’est pas essayé.** Windows (le glisser natif n’y a jamais été mesuré), une vraie personne devant l’écran, un
-lecteur d’écran, un écran tactile, de grands tableaux (des centaines de cartes).
 
 ### Les colonnes du tableau sont à vous
 
@@ -257,11 +241,6 @@ Un projet clôturé ou archivé est en lecture seule : aucun réglage, aucune ca
 la fiche). Créer une colonne ou ranger une carte après un changement de méthode empêche d’**annuler** ce changement de
 méthode d’un clic.
 
-**Ce qui n’est pas essayé.** Windows (le glisser natif n’y a jamais été mesuré), une vraie personne devant le tableau, un
-lecteur d’écran, **la mise à jour d’un espace réel** (elle n’a été jouée que sur des espaces d’essai construits par les
-versions précédentes), de grands tableaux (des
-centaines de cartes, plus de 30 colonnes).
-
 ### Menus du tableau et de la colonne
 
 Le tableau a deux menus, atteignables au clavier (Tab jusqu’au bouton, Entrée ou ↓ pour l’ouvrir, ↑ ↓ Début Fin pour
@@ -296,8 +275,7 @@ ni l’autre, et l’écran le dit.
 **Limites.** Il n’y a aucune entrée « bientôt » : une entrée absente n’existe pas, ou n’est pas permise dans ce projet
 (clos, archivé, copie reçue). Le repli, l’insertion, le déplacement et le glisser des colonnes sont décrits dans la
 section suivante, le tri et la copie d’une colonne dans « Trier et copier une colonne ». La **copie d’une carte** se fait
-depuis sa fiche ou depuis « Choisir des cartes » (voir « Copier une carte, choisir plusieurs cartes »). Le menu et la fenêtre ouverts ne sont
-prouvés que sous Linux, au clavier par essais automatiques ; aucun lecteur d’écran ni Windows n’a été essayé.
+depuis sa fiche ou depuis « Choisir des cartes » (voir « Copier une carte, choisir plusieurs cartes »).
 
 ### Replier, insérer, déplacer et glisser une colonne
 
@@ -445,12 +423,6 @@ archivée, et revient avec elle). Les cartes archivées ne comptent pas dans la 
 Un projet clôturé ou archivé reste lisible (pastilles, limites) sans aucune commande ; une copie reçue n’a pas de vue
 Kanban.
 
-**Ce qui n’est pas essayé.** Windows, une vraie personne devant l’écran, un lecteur d’écran, une personne daltonienne
-(les contrastes sont calculés, jamais vus), un écran tactile, de grands tableaux (des centaines de cartes, 30
-étiquettes, des dizaines de colonnes), et **les deux
-migrations de données** (étiquettes, limites), ainsi que la sauvegarde restaurée, **jamais jouées sur un espace
-réel**, seulement sur des espaces d’essai.
-
 ### Commentaires et pièces jointes d’une carte
 
 Dans la fiche d’une carte, deux blocs gardent ce qu’il faut savoir : des **commentaires** et des **pièces jointes**. Sur la carte
@@ -481,10 +453,7 @@ dans la rubrique « Documents ». Un fichier modifié sur votre poste depuis son
 
 **Ce que ces deux blocs ne font pas.** Les compteurs ne se voient **que sur le tableau** (ni la Liste, ni le Planning, ni le
 Calendrier, ni l’export des vues) ; le texte des commentaires n’est pas dans la recherche du tableau ; pas de réponse à un
-commentaire, pas de « @nom », pas de rappel ni de notification.
-
-**Ce qui n’est pas essayé.** Windows (chemins de 260 signes, ouverture dans un programme), un vrai fichier Word, Excel
-ou PowerPoint, un lecteur d’écran. Les deux fonctions s’ajoutent par une **migration de données à sens unique** : un espace migré ne se rouvre pas avec une version plus ancienne.
+commentaire, pas de « @nom », pas de rappel ni de notification. Les deux fonctions s’ajoutent par une **mise à jour des données à sens unique** : un espace mis à jour ne se rouvre pas avec une version plus ancienne.
 
 **Mentionner une personne.** Dans « Votre commentaire » (et en modifiant un commentaire), tapez **@** : une liste propose les
 personnes de l’écran (votre nom, complété par la liste des personnes). Elle se
@@ -519,7 +488,7 @@ Une **action** (une carte qui suit un type d'action) peut porter **plusieurs lis
 Sous chaque case de la fiche, deux champs facultatifs : **Responsable** (un nom, comme pour une carte : la liste des personnes de l'équipe est proposée, une saisie libre reste permise) et **Pour le** (une date, **sans heure**). Ils s'enregistrent **quand vous quittez le champ** : il n'y a pas de bouton par case, et une erreur (date qui n'existe pas, nom trop long) est dite en français sous la liste. Dans un champ de date, Tab passe d'un morceau de la date au suivant : quittez le champ pour enregistrer.
 
 - **« En retard ».** Une case **non cochée** dont la date est passée affiche **En retard**, écrit en mots (jamais la couleur seule). Une case cochée garde sa date, sans « En retard ». Le jour même n'est pas en retard. Le calcul se fait sur votre poste avec la date du jour : le serveur ne connaît pas « aujourd'hui ».
-- **Sur le tableau.** La carte affiche **« 1 case en retard »** (« 2 cases en retard »…) à côté de « Cases 2/5 », sauf si la carte est marquée « Terminé ». C'est un repère : **les rappels du projet, le cockpit et le tableau de bord ne changent pas**. Les échéances des cases n'entrent **pas** (encore) dans le centre de rappels du Kanban : le propriétaire a demandé qu'elles y entrent plus tard, à part (décision D-112).
+- **Sur le tableau.** La carte affiche **« 1 case en retard »** (« 2 cases en retard »…) à côté de « Cases 2/5 », sauf si la carte est marquée « Terminé ». C'est un repère : **les rappels du projet, le cockpit et le tableau de bord ne changent pas**. Les échéances des cases n'entrent **pas** (encore) dans le centre de rappels du Kanban ; elles pourront y entrer plus tard.
 - **Journal.** « Responsable de case changé sur A-4 », « Échéance de case changée sur A-4 » : le résumé **ne cite ni le nom ni la date** ; l'ancienne et la nouvelle valeur sont dans le détail de l'événement.
 - **Mise à jour.** Ces champs s'ajoutent par une **migration à sens unique** (comme les listes) : les fichiers de projet déjà déposés sont à refaire.
 
@@ -609,9 +578,6 @@ voit que sur le tableau et dans la fiche. Un **import** ou un **connecteur** ne 
 supprimée puis restaurée garde sa case. Cette fonction s’ajoute par une **migration de données à sens unique** : un
 espace migré ne se rouvre pas avec une version plus ancienne.
 
-**Ce qui n’est pas essayé.** Windows, une vraie personne devant l’écran, un lecteur d’écran (les annonces et le nom de la case),
-une personne daltonienne, un écran tactile et la migration sur un espace réel (elle n’est jouée que sur des espaces construits par les essais).
-
 ### Archiver une carte
 
 **Archiver** range une carte **hors du tableau et des autres vues** (Liste, Calendrier, Planning), sans rien retirer du projet : la
@@ -655,8 +621,7 @@ retirer du projet, utilisez Supprimer. »
 - Archiver une carte déjà archivée, ou restaurer une carte non archivée, ne fait rien.
 
 **Limites.** Le reclassement d’une carte archivée par l’API (`items.reorder`) n’est pas refusé : l’écran ne l’offre pas. Les tableaux d’un projet partagent
-l’archive d’une carte (toutes les vues Kanban du projet la masquent). **Pas essayé** : Windows, une vraie personne devant l’écran, un lecteur
-d’écran, de grands tableaux (centaines de cartes).
+l’archive d’une carte (toutes les vues Kanban du projet la masquent).
 
 ### Archiver une colonne, tout archiver, tout déplacer, la colonne des cartes nouvelles
 
@@ -698,8 +663,7 @@ les cartes de cette colonne » ; **Supprimer** reste la corbeille des cartes.
   migrations de l’espace, à sens unique : un espace migré ne se rouvre plus avec une version plus ancienne.
 
 **Limites.** Une carte rangée dans une colonne archivée est masquée dans la Liste, le Calendrier et le Planning dès
-qu’**un** tableau Kanban du projet a archivé cette colonne. **Pas essayé** : Windows, une vraie personne devant
-l’écran, un lecteur d’écran, de grands tableaux (centaines de cartes).
+qu’**un** tableau Kanban du projet a archivé cette colonne.
 
 ### Copier une carte, choisir plusieurs cartes
 
@@ -755,10 +719,8 @@ du menu de la colonne (dans le mode seulement) coche les cartes **affichées** d
   demandent aucune migration de l’espace (les modèles de carte, eux, en demandent une : voir la section suivante).
 
 **Limites.** La copie ne reprend pas les commentaires ni les pièces jointes et ne garde aucun lien avec l’original ;
-elle n’offre ni destination, ni titre modifiable, ni choix de ce qui est repris (écarts avec les outils de tableau
-habituels, à trancher par le propriétaire). Une seule étiquette à la fois. Pas de choix par plage ni de « Supprimer »,
-« Terminé » ou changement d’étape groupés. **Pas essayé** : Windows, une vraie personne devant l’écran, un lecteur
-d’écran, de grands tableaux.
+elle n’offre ni destination, ni titre modifiable, ni choix de ce qui est repris. Une seule étiquette à la fois. Pas de choix par plage ni de « Supprimer »,
+« Terminé » ou changement d’étape groupés.
 
 ### Coller des lignes, modèles de carte
 
@@ -803,8 +765,7 @@ n’est pas gardée. Jusqu’à 50 cartes à la fois. »
   fabriqué à la main ne sont pas tous contrôlés à l’entrée : l’application les nettoie et les borne à la lecture (un modèle dont les champs sont illisibles ou trop gros est marqué « illisible » et ne sert pas).
 - **Ce qui ne change pas.** Ni l’étape, ni l’avancement, ni le tableau de bord, ni les rappels, ni la clôture : enregistrer, archiver et restaurer un modèle ne change **aucun nombre** du projet ; créer une carte depuis un modèle ajoute **une carte**, comme l’ajout rapide.
 
-**Limites.** Un modèle n’est pas partagé entre projets ni modifiable sur place ; la création d’une carte depuis un modèle n’est pas atomique (la carte existe même si une étiquette ou une case échoue, et la phrase le dit) ;
-le collage n’a pas été essayé avec le vrai presse-papiers du système (l’essai le simule) ; **pas essayé** : Windows, une vraie personne devant l’écran, un lecteur d’écran, de grands tableaux, une migration sur un espace réel.
+**Limites.** Un modèle n’est pas partagé entre projets ni modifiable sur place ; la création d’une carte depuis un modèle n’est pas atomique (la carte existe même si une étiquette ou une case échoue, et la phrase le dit) .
 
 ### Copier un tableau et garder des modèles de tableau
 
@@ -838,8 +799,6 @@ existant à copier. Le tableau créé suit la même suite que la copie : mêmes 
 
 ### Boutons de carte et de tableau
 
-*Lot T11a (« intégré (Linux) » au mieux, jamais « vérifié » : rien vu par une personne, rien sous Windows). Les points « liste fermée de gestes », « 20 cartes au plus », « aperçu et Appliquer », « pause par projet », « rien ne tourne application fermée » sont des réponses du propriétaire (D-112) ; le reste (droit de créer un bouton, annulation, archivage par l’aperçu) est une recommandation d’ORCH, réversible, non confirmée.*
-
 Un **bouton** enchaîne quelques gestes que vous feriez à la main, en un seul appui. Il agit **seulement quand vous l’appuyez, sur ce poste, application ouverte** : rien ne se fait application fermée, et aucun bouton ne tourne seul. Les gestes portent votre nom dans le Journal (« Bouton utilisé » avant, « Bilan du bouton » après).
 
 - **Les gestes (liste fermée, choisis dans un menu, jamais un script).** Déplacer la carte dans une colonne ; cocher « Terminé » ou décocher ; poser ou retirer une étiquette (par son nom exact) ; mettre l’échéance à « dans N jours de travail » (N de 0 à 365 ; aujourd’hui n’est pas compté, 0 donne aujourd’hui tel quel ; les jours sont ceux de la personne nommée responsable de la carte, sinon ceux de l’équipe ; l’aperçu et le message qui suit disent d’où viennent les jours, et « tombe un jour non travaillé » quand la date n’en est pas un, sans jamais la déplacer ; si les jours de cette personne ne se lisent pas, l’échéance n’est pas posée, le reste du bouton se fait et la phrase le dit ; au contraire des rappels, l’équipe ne sert pas de repli) ou la retirer ; mettre le responsable (moi, personne, ou une personne nommée) ; archiver la carte ; ajouter un commentaire de texte fixe (2 000 signes au plus, refusé et jamais coupé). Un bouton fait **10 gestes au plus** ; un tableau porte **30 boutons actifs au plus**.
@@ -847,14 +806,12 @@ Un **bouton** enchaîne quelques gestes que vous feriez à la main, en un seul a
 - **Un bouton de carte** se trouve dans la **fiche de la carte**, section « Boutons » : « Appuyer » l’applique tout de suite, puis un message reste affiché avec « Annuler ». Un bouton qui **archive** passe par l’aperçu (« Appliquer » vaut confirmation). Rien de nouveau sur la carte du tableau (les colonnes gardent leurs 154 px).
 - **Un bouton de tableau** agit sur « les cartes d’une colonne », « les cartes terminées d’une colonne », ou crée une carte neuve depuis un modèle de carte dans une colonne. Il se trouve dans la fenêtre **Automatisations…** (menu du tableau, une entrée de plus, après Modèles de carte…). « Appuyer » montre d’abord l’**aperçu** (« 7 cartes seront modifiées : … ; 2 cartes ne seront pas touchées : … ») et attend **Appliquer** ou **Ne rien faire**. **20 cartes au plus** sont touchées d’un seul appui ; les autres sont dites et restent pour un second appui.
 - **Annuler.** Juste après l’appui, le message propose « Annuler » ; la fenêtre garde « Annuler cette exécution » pour les exécutions récentes. L’annulation remet les valeurs d’avant, carte par carte, **seulement si la carte est encore dans l’état que le bouton a laissé** : une carte déplacée à la main depuis n’est pas touchée et la phrase le dit. Une carte créée par un bouton s’annule en l’**archivant** (rien n’est supprimé). **Un commentaire ajouté ne s’annule pas tout seul** : il se retire à la main, par son auteur.
-- **Pause.** L’interrupteur « Mettre les automatisations en pause » du projet arrête les exécutions automatiques des lots suivants (échéance qui se répète, cartes qui se répètent : pas encore là) ; **un bouton reste utilisable**, puisque c’est vous qui l’appuyez. Chaque bouton a aussi sa « Mise en pause » (le bouton « Mettre en pause »). Un bouton retiré est **mis de côté**, jamais supprimé.
+- **Pause.** L’interrupteur « Mettre les automatisations en pause » du projet arrête les exécutions automatiques (échéance qui se répète, cartes qui se répètent) ; **un bouton reste utilisable**, puisque c’est vous qui l’appuyez. Chaque bouton a aussi sa « Mise en pause » (le bouton « Mettre en pause »). Un bouton retiré est **mis de côté**, jamais supprimé.
 - **Plantage.** Une exécution est d’abord notée « démarrée », puis les gestes, puis le bilan. Si l’application plante entre les deux, la ligne reste **« Interrompue »** : « Reprendre » ou « Laisser ». Jamais une exécution relancée en silence. Un échec au milieu laisse une exécution notée « en partie » et la phrase le dit.
 - **Projet prêté, clos, archivé.** Les boutons se lisent ; rien ne s’appuie. Sur un projet prêté depuis ce poste, l’appui suit la confirmation de prêt habituelle, et s’arrête au premier refus au lieu de le répéter.
-- **Limites.** Le Journal montre les gestes d’un bouton comme vos gestes, entre « Bouton utilisé » et « Bilan du bouton » (pas d’étiquette « par le bouton » sur chaque ligne). Un bouton n’est pas repris par une copie de tableau ou de projet. Pas de condition, pas de calcul, pas de « quand… alors… » (c’est une tranche à part).
+- **Limites.** Le Journal montre les gestes d’un bouton comme vos gestes, entre « Bouton utilisé » et « Bilan du bouton » (pas d’étiquette « par le bouton » sur chaque ligne). Un bouton n’est pas repris par une copie de tableau ou de projet. Pas de condition ni de calcul dans un bouton.
 
 ### L'échéance qui se répète
-
-*Lot T11b (« intégré (Linux) » au mieux, jamais « vérifié » : rien vu par une personne, rien sous Windows). Le fonctionnement décrit ici est la réponse du propriétaire (D-112, modifiée) : l'occurrence terminée est rangée telle quelle et une seule carte propre reste sur le tableau. Le reste (cadences, jour d'ancrage, saut des périodes passées) est une recommandation d'ORCH, réversible, non confirmée.*
 
 Une carte dont l'échéance **revient** (une réunion mensuelle, un rapport hebdomadaire) se règle dans sa **fiche**, section « Échéance qui se répète » : cochez **« Répéter l'échéance »** après avoir choisi la cadence : choisissez « tous les N jours, jours de travail, semaines ou mois ». La carte doit être sans étapes, dans un tableau, et avoir une échéance : la répétition part de cette date. Pour les mois, le **jour du mois** de l'échéance est gardé (le 31 janvier + 1 mois donne le 28 ou le 29 février, puis le 31 mars). **La façon de compter se choisit à la création** : « tous les N jours, semaines ou mois » compte en jours du calendrier ; « **tous les N jours de travail** » compte les jours de travail de la personne responsable de la carte suivante (celle de la carte, ou la valeur par défaut du champ « Responsable » du type), sinon ceux de l'équipe, et pour un projet emprunté les jours portés par le prêt : la date suivante vient N jours de travail après l'échéance précédente ; le début de la carte garde son écart en jours du calendrier avec l'échéance, et peut donc tomber un jour non travaillé. Une répétition réglée avant cette mise à jour garde sa façon de compter. **« Changer la façon de compter… »** (bouton de la section) la change à partir d'aujourd'hui : l'échéance de la carte ne bouge pas, et la prochaine avance (« Terminé ») compte avec la nouvelle façon depuis elle. Le Journal note chaque changement, sans date.
 
@@ -869,12 +826,10 @@ Une carte dont l'échéance **revient** (une réunion mensuelle, un rapport hebd
 
 ### L'échéance qui se répète sur une action à statuts
 
-*Chantier BAO-18, étape A (« intégré (Linux) » au mieux, jamais « vérifié » : rien vu par une personne, rien sous Windows). Le fonctionnement décrit ici suit la réponse du propriétaire (D-259) : l'action suivante est une vraie action du projet, l'action terminée reste visible avec son historique, rien n'est créé sans le geste d'une personne. Le reste (le bouton « Créer l'action suivante », « Annuler » vers la corbeille) est une proposition du chantier, réversible, non confirmée.*
-
 La section précédente dit que la carte doit être sans étapes ; **une action qui suit des statuts** (« À faire », « Fait »…) a désormais, elle aussi, une section « Échéance qui se répète » dans sa **fiche**, à condition que son type soit dans un tableau et ait au moins un statut **terminé**. Le réglage est le même que pour une carte : « Répéter l'échéance », tous les N jours, jours de travail, semaines ou mois, pause, « Changer la façon de compter… ». Un type sans statut terminé est refusé : « Ce type n'a pas de statut terminé : son échéance ne se répète pas. »
 
 - **Ce qui se passe quand vous passez l'action à un statut terminé** depuis sa fiche (volet « Statut », sur ce poste, application ouverte) : **l'action suivante est créée** par votre écran. Elle a le même titre, les mêmes informations, les mêmes étiquettes et la même liste à cocher (cases décochées), **l'échéance suivante** (calculée comme pour une carte, à partir de l'ancienne échéance), **aucun commentaire**, et le **statut de départ** de la méthode. Elle se range juste sous l'action terminée dans le tableau. Un message dit « Action suivante créée : A-5, échéance le 10/04/2026, au statut de départ. L’action terminée reste telle quelle. » avec **« Annuler »**.
-- **Une sous-tâche garde son élément parent** : l'action suivante a le même parent que l'action terminée (vue Arbre). Si ce parent a été supprimé entre-temps, l'action suivante est créée sans parent, à la racine, et le message le dit. *(FINITIONS-D280, demande BAO-18-D4.)*
+- **Une sous-tâche garde son élément parent** : l'action suivante a le même parent que l'action terminée (vue Arbre). Si ce parent a été supprimé entre-temps, l'action suivante est créée sans parent, à la racine, et le message le dit.
 - **Ce que l'action suivante ne reprend pas** : l'**étape** (elle prend l'étape courante du projet, comme toute action créée), les **pièces jointes**, les **dépendances** et les **commentaires**. Ajoutez-les à la main si vous en avez besoin.
 - **L'action terminée reste telle quelle** : son statut, ses commentaires, ses cases cochées, son historique. Elle n'est **ni archivée ni changée**, et compte comme terminée dans l'avancement. **L'action suivante compte comme une action du projet** : avancement, retards, rappels, tableau de bord, portefeuille. Le logiciel ne change le statut d'aucune action.
 - **Une action terminée ailleurs que dans la fiche (tableau de réunion, proposition acceptée…)**, ou par un import, ne crée rien toute seule : à l'ouverture de sa fiche, la section propose **« Créer l'action suivante »**, tant que cette échéance n'a pas avancé ni été réclamée par une création interrompue (voir « Automatisations… »).
@@ -883,8 +838,6 @@ La section précédente dit que la carte doit être sans étapes ; **une action 
 - **Limites.** Rien ne se fait application fermée ni en arrière-plan. Un changement de statut fait ailleurs que dans la fiche (tableau de réunion, proposition acceptée…) ne crée rien tout de suite : ouvrez la fiche. « Annuler » se trouve aussi dans « Automatisations… » (exécutions récentes) : pour une action à statuts, il fait la même chose que dans la fiche (corbeille, jamais les archives). Un type à statuts absent de tout tableau ne se répète pas. Les répétitions ne sont pas reprises par une copie de tableau ou de projet.
 
 ### Cartes qui se répètent
-
-*Lot T11c (« intégré (Linux) » au mieux, jamais « vérifié » : rien vu par une personne, rien sous Windows). « Une seule carte au rattrapage, la liste des dates manquées et un bouton pour créer les manquées (10 au plus) » est une réponse du propriétaire (D-112, P7) ; le reste (modèle comme source, jamais sur un projet prêté sans confirmation, les plafonds) est une recommandation d'ORCH, réversible, non confirmée.*
 
 Une **carte qui se répète** est une carte faite d'un **modèle de carte** (voir « Coller des lignes, modèles de carte »), créée **à l'ouverture du tableau** quand sa date est venue : un point hebdomadaire, un rapport du mois. Elle se règle dans la fenêtre **Automatisations…** (menu du tableau), section « Cartes qui se répètent » : le **modèle**, la **colonne** (par défaut celle des cartes nouvelles), « tous les N jours, jours de travail, semaines ou mois », la **première date**, et l'**échéance de la carte créée** (aucune, le jour même, ou N **jours de travail** après sa date, avec les jours de la personne responsable de la carte créée (celle du modèle, ou la valeur par défaut du champ « Responsable » du type), sinon ceux de l'équipe ; le bandeau d'ouverture dit d'où viennent les jours, et la carte est créée sans échéance, avec la raison, si les jours de cette personne ne se lisent pas). **La façon de compter se choisit à la création.** « Tous les N jours, semaines ou mois » compte en jours du calendrier ; « **tous les N jours de travail** » compte les jours de travail de la personne responsable de la carte créée (celle du modèle, ou la valeur par défaut du champ « Responsable » du type), sinon ceux de l'équipe, et pour un projet emprunté les jours portés par le prêt : chaque date vient N jours de travail après la précédente (la dernière carte faite, ou la première date). La première date choisie est gardée telle quelle, même un jour non travaillé, et le bandeau le dit (« tombe un jour non travaillé »). Une carte déjà créée n'est jamais recalculée : une fermeture ou une absence saisie après coup ne déplace aucune carte déjà faite, et la série continue depuis la dernière carte faite. Une demi-journée compte 1 jour.
 
@@ -982,9 +935,7 @@ Calendrier ni dans le Planning. **Cela va avec ce que dit la section précédent
 **Version de la méthode**. L'examen annonce « aucune valeur retirée » ; le retour à la 1.0.0 est possible, mais une fois des dates saisies
 il retirerait ces valeurs et le dit avant d'agir.
 
-**Limites.** Pas d'heure d'échéance, un seul responsable par carte, un début après l'échéance est accepté. **Pas
-essayé** : Windows, une vraie personne devant l'écran, un lecteur d'écran (annonce de « Échéance dépassée » et du
-champ « Nom du tableau »), la migration sur un espace réel.
+**Limites.** Pas d'heure d'échéance, un seul responsable par carte, un début après l'échéance est accepté.
 
 ### Rappels des cartes du tableau
 
@@ -1031,8 +982,7 @@ du projet** : une carte n’est jamais comptée deux fois. **L’encart « Carte
 planning et les dépendances montrent la date d’une carte** (sans la compter), comme le dit la section « Un tableau
 avec dates et responsable ».
 
-**Limites.** Pas d’heure, pas de report ni d’acquittement, ni courriel ; un seul délai pour tout le poste. **Pas essayé** : Windows et macOS, l’affichage par un vrai système (seul l’appel est prouvé par un double d’essai), une vraie
-personne devant l’écran, un lecteur d’écran, le projet supprimé (corbeille des projets) pour ce groupe.
+**Limites.** Pas d’heure, pas de report ni d’acquittement, ni courriel ; un seul délai pour tout le poste.
 
 ### Calendrier, Planning, Liste et tableau de bord : semaine, échelle du temps, regrouper, étiquettes, répartitions
 
@@ -1079,7 +1029,7 @@ répartition des cartes » la replie.
 
 **Ce que compte l'avancement.** Quand la méthode a des actions, des livrables, des jalons ou des documents, l'avancement ne compte qu'eux (terminés parmi les non annulés) : parties prenantes, marchés et pièces d'achat, décisions, réunions, cas de test… n'y entrent pas. L'encart « Avancement » donne un **Total**, le même que le Portefeuille et la carte du projet dans « Projets » ; le survol dit ce qui est compté.
 
-**Tableau de bord : quatre mesures de l'encart « Avancement ».** Quand la méthode suit la charge, l'encart donne sous quatre libellés distincts les **éléments terminés (en nombre)**, la **part de la charge prévue portée par les actions terminées** (deux actions prévues à 1 j et 9 j, la première terminée : 50 % des actions, 10 % de la charge ; ce n'est pas la valeur acquise en euros du budget ; une action découpée compte pour ses sous-actions chargées, ou pour sa propre charge si aucune ne l'est), la **charge réalisée** (somme des temps saisis dans la rubrique « Temps », qui ne fait jamais avancer le projet) et le **reste à faire** ; un élément sans charge prévue, un reste inconnu, un temps d'une autre unité ou une méthode qui ne suit pas la charge sont dits par une phrase, jamais comptés comme un zéro ; une phrase dit aussi quand la part ne se compte pas sur le même prévu que la rubrique « Temps », d'où vient le reste à faire. Vérifié sous Linux seulement (e2e `mandat-l3-3-kpi.spec.ts`) ; **Windows non vérifié**.
+**Tableau de bord : quatre mesures de l'encart « Avancement ».** Quand la méthode suit la charge, l'encart donne sous quatre libellés distincts les **éléments terminés (en nombre)**, la **part de la charge prévue portée par les actions terminées** (deux actions prévues à 1 j et 9 j, la première terminée : 50 % des actions, 10 % de la charge ; ce n'est pas la valeur acquise en euros du budget ; une action découpée compte pour ses sous-actions chargées, ou pour sa propre charge si aucune ne l'est), la **charge réalisée** (somme des temps saisis dans la rubrique « Temps », qui ne fait jamais avancer le projet) et le **reste à faire** ; un élément sans charge prévue, un reste inconnu, un temps d'une autre unité ou une méthode qui ne suit pas la charge sont dits par une phrase, jamais comptés comme un zéro ; une phrase dit aussi quand la part ne se compte pas sur le même prévu que la rubrique « Temps », d'où vient le reste à faire.
 
 **Ce qui est gardé.** Le mode et le jour du Calendrier, l'échelle et le regroupement du Planning, le repli de la section sont gardés tant que l'application reste ouverte et que vous restez dans ce projet (changer de vue puis revenir les retrouve). Changer de projet ou de compte les remet à zéro ; ils ne sont jamais écrits sur le disque ni partagés.
 
@@ -1094,7 +1044,7 @@ Dans la vue **Calendrier**, une pastille se change de jour **à la souris** ou *
 
 **Chaque changement** est enregistré dans l'élément (il figure à l'historique du projet), annoncé par une phrase lue par les lecteurs d'écran, et suivi d'un bouton **« Annuler »**, atteignable au clavier. « Annuler » remet la date d'avant, sauf si quelqu'un l'a changée entre-temps : il le dit et ne touche à rien. La Liste, le Planning et la fiche montrent la nouvelle date sous la même référence.
 
-**Les éléments qui suivent.** **Dans le calendrier, les suivantes ne bougent que par le bouton** (dans le Gantt, elles sont repoussées dans le même geste). Si l'élément déplacé a des éléments qui en dépendent et que leurs liens ne sont plus respectés, la phrase le dit (« 1 suivante ne respecte plus son lien : A-2. ») et un bouton **« Repousser les suivantes »** les repousse, avec les règles du Gantt (repoussées juste assez, jamais avancées, durée gardée, terminées et annulées jamais déplacées). Le geste et les suivantes repoussées forment alors **une seule action** : un seul « Annuler » remet tout. Sans ce bouton, aucune autre date ne change. Règle appliquée en attendant la réponse du propriétaire (question 2 de la fiche du chantier BAO-26).
+**Les éléments qui suivent.** **Dans le calendrier, les suivantes ne bougent que par le bouton** (dans le Gantt, elles sont repoussées dans le même geste). Si l'élément déplacé a des éléments qui en dépendent et que leurs liens ne sont plus respectés, la phrase le dit (« 1 suivante ne respecte plus son lien : A-2. ») et un bouton **« Repousser les suivantes »** les repousse, avec les règles du Gantt (repoussées juste assez, jamais avancées, durée gardée, terminées et annulées jamais déplacées). Le geste et les suivantes repoussées forment alors **une seule action** : un seul « Annuler » remet tout. Sans ce bouton, aucune autre date ne change.
 
 **Lecture seule.** Dans un projet qui n'est pas modifiable (clos, par exemple), les pastilles ne se glissent pas et Alt + flèches ne change rien : une phrase le dit sous la grille. Un élément masqué par le filtre commun n'est pas sur la grille et ne se glisse donc pas ; glisser ne change pas le filtre.
 
@@ -1132,8 +1082,7 @@ dans le calcul ; des dépendances en boucle sont écartées et listées.
 **Successeurs repoussés.** Quand un geste du Gantt bouge un élément (souris, Alt + flèches), ou quand vous ajoutez ou
 changez un lien dans le Gantt, les éléments qui en dépendent (directement ou en chaîne), **non terminés et non
 annulés**, sont **repoussés juste assez** pour respecter leurs liens, et rien de plus. Ils ne sont **jamais avancés**
-: si l'élément recule, ses successeurs gardent leurs dates (avancer reste un geste à faire vous-même ; décision du
-propriétaire). Chaque successeur garde sa durée en jours de travail : il est repoussé de jours de travail de **sa**
+: si l'élément recule, ses successeurs gardent leurs dates (avancer reste un geste à faire vous-même). Chaque successeur garde sa durée en jours de travail : il est repoussé de jours de travail de **sa**
 personne en charge, sinon de l'équipe, avec la mention de la colonne « Jours comptés » quand les jours de la personne
 ne se lisent pas. Un successeur atteint par plusieurs liens prend le plus grand repoussement. Ne bougent jamais, et la
 phrase le dit : un élément terminé ou annulé (ses propres successeurs suivent alors ses dates réelles ; un retard qui
@@ -1170,7 +1119,7 @@ Un bouton **▾ / ▸** devant chaque parent plie ou déplie ses sous-éléments
 
 Les liens ne changent pas : un lien vers ou depuis un parent reste une flèche, comme avant. Le **chemin critique et les marges** se calculent toujours sur les **dates propres** de chaque élément, parent compris : la durée, les marges et « critique » de la ligne d'un parent sont celles de ses dates propres, pas de sa barre calculée. Un parent **successeur** d'un lien voit ses **dates propres repoussées** comme tout successeur ; sa **barre affichée reste celle de ses sous-éléments**, qui, eux, ne sont pas repoussés par ce lien. Un projet sans sous-élément s'affiche exactement comme avant.
 
-Ces règles appliquent une **proposition** encore ouverte chez le propriétaire (dates d'un parent calculées et montrées, jamais écrites ; question 2 du chantier des sous-tâches). L'autre choix, des dates de parent qui suivent toujours les sous-éléments par écriture automatique, n'est pas fait. Le calcul du chemin critique n'est pas changé pour les parents (la proposition « seules les feuilles comptent » attend aussi la réponse du propriétaire).
+Les dates d'un parent sont calculées et montrées, jamais écrites : elles ne se modifient pas toutes seules quand les sous-éléments bougent.
 
 **Lecture seule.** Dans un projet qui n'est pas modifiable (clos, par exemple), le Gantt se lit sans rien changer et une phrase le dit.
 
@@ -1192,7 +1141,7 @@ La rubrique fonctionne sans réseau et suit le thème clair ou sombre ; à l'imp
 
 Le bouton d’export d’une vue (**Exporter…**) enregistre la vue (voir plus bas le paragraphe sur l’ordre du fichier)
 en `.xlsx`, `.ods`, `.csv` ou `.pdf`, hors du dossier de l’espace. Les valeurs sont écrites en texte, sans formule ; un
-fichier existant n’est remplacé qu’après votre confirmation (décision R-41, `STATUS.md` UC-23).
+fichier existant n’est remplacé qu’après votre confirmation.
 
 **Dans les quatre vues, vous choisissez ce que vous exportez.** Quand ce que la vue affiche diffère de tout — un **filtre** est actif, ou des **cartes archivées** sont masquées —, la fenêtre pose la question « Que voulez-vous exporter ? » avec deux réponses et leur nombre de lignes (le nom de la vue change : « du tableau » pour le Kanban, « de la liste », « du calendrier », « du planning ») :
 
@@ -1345,9 +1294,7 @@ enregistré hors du dossier de l’espace ; un fichier existant n’est remplac�
 l’imprimante, ou « Enregistrer au format PDF ») : seule la partie du tableau de bord est imprimée, sous un titre avec le
 nom du projet et la date ; le menu, la barre des parties et les boutons ne sortent pas. Les graphiques sont imprimés,
 avec leurs tableaux de données ouverts. En thème sombre, le texte est imprimé en foncé sur la page claire. Un tableau de
-bord plus long qu’une page continue sur les pages suivantes. L’impression ne lit et n’écrit rien. Essayé sous Linux par le
-chantier (fenêtre d’impression remplacée par une sonde, rendu imprimé de Chromium relu) ; la fenêtre d’impression réelle
-sous Windows n’est pas encore vérifiée.
+bord plus long qu’une page continue sur les pages suivantes. L’impression ne lit et n’écrit rien.
 
 ## Fiche projet et historique
 
@@ -1391,7 +1338,7 @@ est refusé : « Cet élément est supprimé : restaurez-le avant de le modifier
 - Rien ne s’efface tout seul. **Supprimer définitivement** (sur une ligne) et **Vider la corbeille** (toute la rubrique)
   effacent pour de bon les éléments choisis, leurs pièces jointes, commentaires et fichiers ; l’Historique garde la ligne
   de chaque geste, sans son contenu. Un projet clôturé, archivé ou prêté se rouvre d’abord ; la corbeille d’un projet
-  supprimé (resté actif) se vide aussi (D-326, D-379). Un projet entier s’efface depuis « Projets supprimés » : voir
+  supprimé (resté actif) se vide aussi. Un projet entier s’efface depuis « Projets supprimés » : voir
   « Supprimer un projet » ci-dessous.
 - L’Historique du projet garde la suppression puis la restauration.
 
@@ -1434,7 +1381,7 @@ message dit où le projet est revenu et il retrouve son statut. Un lien direct v
 supprimé pendant que vous le regardez, n’affiche qu’un avis avec **Restaurer le projet** et
 **Retour aux projets**.
 
-**L’effacer définitivement** (D-379). Dans la rubrique **Supprimés**, **Effacer définitivement…** (nommé avec le projet)
+**L’effacer définitivement.** Dans la rubrique **Supprimés**, **Effacer définitivement…** (nommé avec le projet)
 ouvre une fenêtre qui dit ce qui part ; le bouton **Effacer définitivement** n’agit qu’une fois le **nom du projet tapé**
 exactement. Le projet, ses éléments, documents, pièces jointes, réunions, enregistrements et le contenu de son historique
 sont effacés de l’espace et du disque, en un seul geste (tout ou rien, même en cas de panne au milieu) ; les liens d’autres
@@ -1451,9 +1398,6 @@ dossier partagé hors de l’espace ne sont pas touchés. Un projet clôturé ou
 le restauriez ou l’effaciez. Tant qu’il est seulement supprimé, les dépendances d’autres projets vers lui ne sont pas retirées. Tant que le projet est
 supprimé, la fiche d’un de ses éléments supprimés ne s’ouvre pas (restaurez d’abord le projet) ; ensuite, elle s’ouvre par
 l’Historique, la rubrique « Éléments supprimés » ou un lien direct, comme décrit dans « Éléments supprimés ».
-
-**Ce qui n’est pas essayé.** Windows, une vraie personne devant l’écran, un lecteur d’écran et la migration de la base d’un espace réel : seuls des
-espaces construits par les essais ont été migrés.
 
 ## Favoris, récents et recherche d'un projet
 
@@ -1485,8 +1429,6 @@ On imprime 30 colonnes, 500 cartes par colonne et 2 000 cartes au plus à la foi
 
 **Ce qui ne change pas.** L'impression est une lecture : aucune carte, aucun nombre, aucun événement du Journal ne
 change. Elle est offerte aussi sur un projet clos ou archivé, pas sur une copie reçue en lecture seule.
-
-**Ce qui n'est pas essayé.** Windows, une imprimante réelle, un tableau de plusieurs milliers de cartes.
 
 ## Les schémas
 
@@ -1870,9 +1812,6 @@ dépendances non reprises). **Ouvrir le projet** ouvre le projet neuf.
 - Les liens d’un autre genre qu’une dépendance ne sont pas repris ; le bilan les compte.
 
 ## Enseignements des projets clos, à la création d’un projet
-
-*État : livré sur la branche de la tranche x-e (mandat D-288, EXT-E4), vérifié sous Linux (e2e `mandat-x-e.spec.ts`) ; pas encore
-intégré au produit assemblé ; Windows non vérifié.*
 
 Quand vous créez un projet (**Nouveau projet**), l’encart **« Enseignements des projets clos de cette méthode »** apparaît sous le
 choix de la méthode, puis sous les informations du projet. Il liste les **bilans** et **retours d’expérience** des projets **clos ou

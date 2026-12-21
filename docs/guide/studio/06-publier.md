@@ -15,16 +15,9 @@
 
 ## Capture
 
-![Fenêtre de publication, ancien écran (le bouton affiche aujourd’hui « malgré … » s’il reste des points à vérifier)](../images/studio2-04-impact.webp)
+![Fenêtre de publication](../images/studio2-04-impact.webp)
 
 ## Si ça ne marche pas
 
 > « Corrigez le problème bloquant avant de publier. » : le bouton est grisé ; **Voir le problème** mène à l’élément.
 > **Brouillon modifié ailleurs** : choisissez **Garder la mienne**, **Prendre l’autre version**, **Copier la mienne dans un nouveau brouillon** ou **Décider plus tard**.
-
-## Où c’est prouvé
-
-- `tests/e2e/sm30-recette-principale.spec.ts` : étapes 8, 9 et 13 (bloquant corrigé, publication « malgré … points à vérifier »).
-- `tests/e2e/sm17-documents-attendus.spec.ts` : publication de la version 1.0.0.
-
-État : Vérifié sous Linux. Windows non vérifié ; rien vu par une personne.

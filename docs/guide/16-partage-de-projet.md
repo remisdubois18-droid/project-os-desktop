@@ -1,17 +1,8 @@
 # 16. Partage de projet par le dossier partagé
 
-Cas d’usage : UC-03 (en partie), UC-37. L’échange d’un projet par fichier est ce qui reste de l’ancien UC-42, retiré de la V1 (D-312, D-313). [Retour au sommaire](README.md)
+[Retour au sommaire](README.md)
 
-**Signature des fichiers (chantier F1B-SIGNATURE-FICHIER, ajouté à ce chapitre)** : **intégré sous Linux, postes simulés** (deux applications
-Electron réelles sur la même machine, un coffre chacune). **Jamais essayé** : Windows, un vrai dossier réseau, deux ordinateurs
-réels, un vrai trousseau du système. Les décisions D-87 (4), D-88 et D-94 sont celles du propriétaire ; les points marqués
-« recommandation » ne sont pas confirmés.
-
-**État (source : `STATUS.md`, copie du 2026-12-17)** : livré par le chantier F2-DEPOT-DOSSIER, **intégré sous Linux, postes
-simulés** — deux applications dans un même processus et deux applications Electron réelles sur la même machine, avec un
-dossier local. **Jamais essayé** : Windows, un vrai dossier réseau, deux ordinateurs réels, une personne devant l’écran. Le
-tableau d’état du dépôt (`docs/STATUS.md`) ne détaille pas cette tranche : rien n’est annoncé ici comme terminé. Un projet
-à la fois, à la main.
+Le partage se fait un projet à la fois, à la main.
 
 ## À quoi ça sert
 
@@ -62,7 +53,7 @@ Choisissez le projet dans la liste, lisez l’avertissement, puis **Enregistrer 
   dans le fichier … : rien n’a été écrit. » Cette phrase n’est dite qu’après avoir relu le fichier entier. Après une modification
   du projet, un **nouveau fichier** s’ajoute ; **les anciens restent** : pour en retirer un, supprimez-le vous-même dans le
   dossier partagé.
-- Le dossier réservé n’est créé qu’au dernier moment : un refus avant l’écriture n’en laisse aucun.
+- Le dossier réservé n’est créé qu’à la fin : un refus avant l’écriture n’en laisse aucun.
 - **Droits du fichier** : le fichier est créé lisible par son propriétaire et son groupe (droits 0640) sur un système qui les
   applique ; **cela dépend du système, des droits du dossier et du groupe de l’autre personne**, et n’a pas d’effet sous
   Windows. Si l’autre personne n’a pas le droit de lire le fichier dans le dossier partagé, sa liste le dit (« Illisible avec vos droits »).
@@ -77,7 +68,7 @@ La liste montre les fichiers du dossier réservé, le plus récent d’abord : l
 un mot quand il y a lieu — **Déjà sur ce poste**, **Enregistré avec une autre version de Project OS**, **Fichier incomplet**,
 **Pas un fichier de projet**, **Trop gros**, **Illisible avec vos droits**. Le nom du projet, l’auteur et les décomptes viennent
 de l’en-tête du fichier, qui n’est pas protégé par le code de contrôle : ce sont des indications, recoupées quand vous ouvrez
-l’aperçu. **Actualiser** relit le dossier ; un dossier partagé peut mettre un moment à montrer un nouveau fichier.
+l’aperçu. **Actualiser** relit le dossier ; un dossier partagé peut mettre du temps à montrer un nouveau fichier.
 
 **Voir ce que contient ce fichier** ouvre l’aperçu : nom, code, méthode, auteurs, décomptes, **documents retrouvés dans le
 dossier partagé** ou **seulement sur un autre poste**, **pièces qui restent sur le poste d’origine**, ce qui n’est pas repris,
@@ -195,7 +186,7 @@ signature : il ne reprend le fichier que si cette personne est **reconnue**.
   **Le repère de mon ordinateur**) et cliquez sur **C’est bien cette personne** seulement si c’est le même. Ne le lisez pas dans le
   fichier lui-même : un faux fichier montrerait un faux repère. Échap annule : rien n’est reconnu. Après le clic, **Reprendre**
   remplace le bouton et reçoit le focus (ou le champ du motif, s’il est demandé).
-- **Le clic est le seul garde-fou** : c’est la voie la plus simple et la moins sûre des trois étudiées (D-88). Un clic distrait
+- **Le clic est le seul garde-fou** : c’est la voie la plus simple et la moins sûre des trois voies possibles. Un clic distrait
   reconnaît un faux. La fenêtre le dit, et montre le nom et le repère pour que la comparaison se fasse avant de cliquer.
 - **Ne plus reconnaître** (par exemple ordinateur perdu ou volé) : dans le bloc **Personnes reconnues**, avec une confirmation qui
   nomme la personne. Ses fichiers sont ensuite refusés **quelle que soit leur date** : on ne peut pas savoir quand ils ont été faits.
@@ -219,7 +210,7 @@ fenêtre le dit (« choisissez un coffre dans Paramètres › Coffre ») et rien
   personne.
 - **« Personne que vous ne reconnaissez plus »** : vous avez décidé de ne plus la reconnaître.
 - **Une personne injoignable, à remplacer** : ouvrez son fichier, cliquez **Reconnaître cette personne** (la fenêtre montre son nom
-  et le repère de son ordinateur), puis **Reprendre** avec un **motif écrit**. C’est un clic de plus qu’avant (D-88 amende D-61 (4)).
+  et le repère de son ordinateur), puis **Reprendre** avec un **motif écrit**. 
 - **Une mise à jour du logiciel** est nécessaire des deux côtés : un ordinateur plus ancien refuse un fichier signé (« mettez le
   logiciel à jour »), et un fichier enregistré avant la dernière version est aussi refusé comme d’une autre version de la structure.
 
@@ -239,7 +230,7 @@ C'est **le même fichier du projet** que celui du dossier partagé, rien d'autre
 
 - **Jamais d'écrasement** : si un fichier existe déjà à l'emplacement choisi, rien n'est remplacé et le résultat dit de choisir un autre nom.
 - **Hors de l'espace** : le fichier ne s'écrit jamais dans le dossier de l'espace.
-- **Pas pendant un prêt** : un projet que vous avez prêté ou donné ne s'exporte pas tant que le prêt dure ou que vous ne l'avez pas repris (une **copie rendue** s'exporte : D-136) ; l'entrée du menu n'est pas offerte et cette page dit pourquoi. Un fichier signé fabriqué depuis un projet donné pourrait être repris par une autre personne : ce serait un deuxième écrivain.
+- **Pas pendant un prêt** : un projet que vous avez prêté ou donné ne s'exporte pas tant que le prêt dure ou que vous ne l'avez pas repris (une **copie rendue** s'exporte) ; l'entrée du menu n'est pas offerte et cette page dit pourquoi. Un fichier signé fabriqué depuis un projet donné pourrait être repris par une autre personne : ce serait un deuxième écrivain.
 - **Rien n'est écrit dans le projet** : ni ligne, ni événement. L'export n'ouvre aucun programme.
 
 **Le reprendre sur un autre poste.** Rangez le fichier dans le dossier « projets-partages » du dossier partagé de cet autre poste : il apparaît alors dans la liste de la rubrique « Ouvrir un projet du dossier partagé », où l'autre personne le reconnaît (« C'est bien cette personne ») puis le reprend, comme tout fichier du dossier partagé. Un fichier exporté n'est pas une sauvegarde de l'espace.
@@ -254,8 +245,7 @@ cette rubrique : **Changer mon nom (une seule fois)** vous avertit (« Ce sera l
 été changé une fois : il ne peut plus l’être. Les actions déjà faites gardent leur nom dans l’historique. » **Mes noms** liste
 les noms adoptés.
 
-- Ce choix interprète la consigne « proposé à la première ouverture, modifiable une fois » : le verrou commence à la
-  confirmation, pas à la première ouverture. **Proposé, à ratifier par le propriétaire.**
+- Le verrou commence à la confirmation du nom, pas à la première ouverture.
 - Après le second changement, **il n’existe aucun moyen dans l’application** de le changer : une faute de frappe y reste.
   Après une réinstallation, l’identifiant du poste change et le verrou repart de zéro.
 - Le verrou protège la **traçabilité**, pas la sécurité : le fichier de réglages de ce poste reste modifiable à la main.
@@ -319,7 +309,7 @@ Un message est ce qu’**un fichier dit**, pas un fait : voir les limites ci-des
 - **Fichier en clair, un projet à la fois, pas de fusion.** Si le projet a changé des deux côtés, le retour est refusé : il n’y a
   pas de fusion, vous gardez votre version. **Un collègue reconnu peut rendre un projet qui ne lui a pas été prêté** : la signature
   lie le fichier à son auteur, pas à la personne à qui le projet a été prêté, et le nom écrit dans le fichier reste déclaratif
-  (décision D-94, limite écrite ; essai `f1b-rejeu`). L’aperçu montre la synthèse avant « Reprendre ».
+  (limite connue). L’aperçu montre la synthèse avant « Reprendre ».
 - **Pas de verrou chez celui qui a prêté.** Rien n’est envoyé à l’autre poste, aucune notification de bureau ni aucun son. Chez celui qui a donné, l’écran
   montre le bandeau de la fiche, la liste, la confirmation avant modification (2 minutes par projet) et, au lancement, le message de
   fin de prêt ; ce n’est **pas une frontière de sécurité** : un code qui tient déjà l’interface ou le fichier de l’espace peut la
@@ -349,14 +339,12 @@ Un message est ce qu’**un fichier dit**, pas un fait : voir les limites ci-des
 - **Une permutation de valeurs uniques** dans une table dont d’autres lignes dépendent n’est pas gérée : la mise à jour échoue
   alors en entier, sans rien écrire.
 - **Gros fichiers** : la lecture se fait sans barre d’avancement ni annulation.
-- **Les droits du dossier sont ceux du partage** ; la liste peut montrer un nouveau fichier avec retard sur un lecteur réseau ;
-  chemins longs, noms réservés et antivirus de Windows n’ont pas été essayés.
+- **Les droits du dossier sont ceux du partage** ; la liste peut montrer un nouveau fichier avec retard sur un lecteur réseau .
 - Deux enregistrements simultanés du même projet : un seul fichier est écrit, l’autre le constate (ou dit qu’un enregistrement
   est déjà en cours) ; deux postes qui enregistrent au même instant avec une date différente peuvent chacun écrire un fichier.
-- **Signature : limites du chantier F1B.** La reconnaissance est propre à **chaque espace** (une personne reconnue dans un espace
+- **Signature : limites.** La reconnaissance est propre à **chaque espace** (une personne reconnue dans un espace
   ne l’est pas dans un autre espace du même poste). Un clic distrait reconnaît un faux. La remise à jour automatique se fait à
   l’ouverture de la rubrique, pas au lancement de l’application, et seulement pour les enregistrements ordinaires que ce poste
   retrouve dans sa trace. Le nom confirmé d’une personne reconnue et le repère de son ordinateur sont dans les données du poste,
-  donc dans une sauvegarde ou un export des données de ce poste (y compris anonymisé : demande 7 de la fiche F1B) ; la clé privée,
-  jamais. Une seule vérification de signature par fichier, au plus 200 en-têtes à la liste : mesure, pas promesse. Jamais essayé :
-  Windows, un vrai dossier réseau, deux ordinateurs réels, un vrai trousseau du système.
+  donc dans une sauvegarde ou un export des données de ce poste (y compris anonymisé) ; la clé privée,
+  jamais. Une seule vérification de signature par fichier ; la liste montre au plus 200 en-têtes.

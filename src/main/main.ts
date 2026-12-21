@@ -25,6 +25,7 @@ import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
 import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, localFileRequestAllowed, measureIpcBytes, weakeningSwitchesPresent } from './trust';
 import { choosePublicDisplay, describeDisplays, isMainWindowSender, parseDisplayRequest, parsePublicState, planDisplayChange, PUBLIC_KEY_EVENT, PUBLIC_SCREEN_METHODS, PUBLIC_STATE_CHANNEL, PublicScreenRelay, publicScreenMode, publicWindowKey, type DisplayChoice, type PublicPlacement } from './public-screen';
 import { toIsoDate } from '../core/domain/dates';
+import { displayNameFromAccount } from '../core/domain/account-name';
 import { redirectDictionaryDownloads, useBundledDictionaries } from './spellcheck';
 import { electronNodeProcessHost } from './node-process-host';
 import { AppUpdater, storedUpdateSettingsOf } from './updates/updater';
@@ -396,11 +397,12 @@ const electronTray: TrayFactory = (actions) => {
   return { destroy: () => tray.destroy() };
 };
 
+/** Nom proposé pour la personne (NOV-10, FDP-15) : mis en forme depuis l'identifiant du compte, vide s'il n'a pas la forme d'un nom ; montré et modifiable à la création de l'espace. */
 function safeUserName(): string {
   try {
-    return userInfo().username;
+    return displayNameFromAccount(userInfo().username);
   } catch {
-    return 'Utilisateur';
+    return '';
   }
 }
 

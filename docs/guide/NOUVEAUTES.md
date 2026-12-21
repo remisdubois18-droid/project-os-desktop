@@ -245,6 +245,24 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   ajouter une personne avec sa capacité, ou changer l’état d’une fiche suivie sur le tableau : en cas d’arrêt en cours
   de route, rien n’est enregistré à moitié ; on recommence simplement le geste.
 
+- Aide : un nouvel onglet « Comment faire… » répond pas à pas à douze questions courantes (créer un projet, ajouter une
+  tâche, préparer une réunion, faire le compte rendu, rédiger la note de cadrage, suivre le budget, sauvegarder, rouvrir
+  son espace, mot de passe oublié, corbeille, changer son nom, imprimer). Le guide complet se lit aussi dans l'Aide, et
+  l'onglet « État de vérification », destiné à l'équipe du produit, a été retiré.
+- « Rechercher ou demander » (Ctrl + K) comprend « aide », « ajouter une tâche », « budget » ou « note de cadrage » même
+  sans projet ouvert : il propose la fiche de l'Aide qui répond. Les cases « archivés » et « corbeille » sont rangées sous
+  « Plus de critères ».
+- Création de l'espace : « Votre nom » est visible ; écrivez-y votre prénom et votre nom (ils apparaissent dans
+  l'historique et dans les fichiers échangés) ; dans les listes de personnes, « Moi (votre nom) » vient en premier. Sur un
+  poste neuf, « Restaurer une sauvegarde… » est visible sous la carte, et reprend l'espace sous son nom d'origine.
+- Réouverture : la case « Afficher le mot de passe » montre ce que vous tapez ; après un mot de passe refusé, « Mot de
+  passe oublié ? » explique ce qu'il est possible de faire.
+- « Nouveau projet » plus court : une phrase par méthode (le détail sous « Voir le détail »), plus de numéros de version ;
+  à l'étape suivante, seuls le nom, le responsable, la date de fin et les champs obligatoires sont montrés, le reste du
+  cadrage est replié et se
+  complète aussi plus tard dans la Fiche projet.
+- Le guide d'utilisation ne parle plus que de l'utilisation de l'application, sans références internes.
+
 ## 0.9.0
 
 - Version des recettes Windows d'octobre à décembre 2026. Les changements de cette période ne sont pas détaillés ici :
