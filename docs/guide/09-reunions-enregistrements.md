@@ -21,8 +21,8 @@ L’écran d’une réunion range ses onglets sous **trois zones nommées**, dan
 
 Ces trois zones viennent juste sous l’en-tête de la réunion : l’ordre du jour se lit dès l’ouverture. Les outils
 des modules, **enregistrement et transcription**, **sondages de la réunion**, **invitation et envoi du compte rendu**, sont
-rangés dessous, dans le bloc **Enregistrement, transcription, sondages et envois**. Il est ouvert par défaut ; un clic sur son
-titre le replie, et ce choix est gardé sur ce poste. Replié, un enregistrement en cours continue. La liste des réunions du
+rangés dessous, dans le bloc **Enregistrement, transcription, sondages et envois**. Il est replié, sauf dans l’onglet
+**Tenue** où l’on démarre l’enregistrement ; un clic sur son titre le déplie ou le replie, et ce choix est gardé sur ce poste. Replié, un enregistrement en cours continue. La liste des réunions du
 projet, à gauche, reste en vue quand vous descendez dans une réunion.
 
 L’en-tête de la réunion résume l’essentiel sans ouvrir une zone : type, date, état, nombre de participants, marque
@@ -80,10 +80,12 @@ de l’élément (« Saisi pendant « v2-… », diapositive n. ») ; le nom d�
 phrase est reprise par le compte rendu, et vous pouvez la modifier ou l’effacer dans la Tenue. Rien n’est noté pendant la
 projection d’un document ou d’un schéma du projet : seules les pièces de la réunion le sont.
 
-### Avant la séance
+### Préparation : horaire, lieu et enregistrement
 
-Dans la **Préparation**, le bloc **Avant la séance** rassemble ce qu’il faut vérifier avant d’ouvrir la séance. L’ouvrir
-n’enregistre rien.
+L’onglet **Préparation** montre d’abord **Participants**, **Ordre du jour**, puis **Horaire et lieu** (horaire, modalité,
+lien d’accès et plateforme). Le reste est replié et se déplie d’un clic sur son titre : **Enregistrer la réunion
+(facultatif)** (micro, son d’essai, transcription, notice et accord, préparation du compte rendu), **Dossier de séance** et
+**Éléments du projet à proposer** (les éléments à reprendre à l’ordre du jour). Déplier un bloc n’enregistre rien.
 
 - **Modalité et lien d’accès** : la modalité (« Non précisé » si elle n’a pas été donnée) et l’hôte du lien.
   **Ouvrir le lien** demande d’abord votre confirmation (Project OS montre l’adresse exacte) ; **Copier le lien** le
@@ -99,8 +101,8 @@ n’enregistre rien.
   envoyez-le depuis votre messagerie (le presse-papiers est vidé ensuite). Si la séance « À distance » n’a ni
   enregistrement ni transcription repris, le compte rendu porte une section **Source du compte rendu** : « Séance sans
   source orale : … établi d’après les notes prises pendant la séance. »
-- **Rôles** : les participants inscrits et leur rôle. Pour reprendre ceux de la réunion précédente, utilisez
-  **Reprendre les participants et leurs rôles** dans le Dossier de séance.
+- **Rôles** : ils sont dans **Participants**. Pour reprendre ceux de la réunion précédente, utilisez **Reprendre les
+  participants et leurs rôles** dans le Dossier de séance.
 - **Micro et son** : **Tester le micro** (le même test que dans le panneau Transcription : rien n’est enregistré, 30
   secondes au plus ; pendant le test, « Démarrer l’enregistrement » est indisponible partout) et **Jouer un son
   d’essai** (une seconde, sur la sortie son du poste). **Son à enregistrer** : **Micro seul** (par défaut) ou **Micro
@@ -231,9 +233,11 @@ des actions du projet est inchangée.
 
 Quand la réunion passe à l’état « Tenue » (ou autre état terminé), le **brouillon du compte rendu est généré
 automatiquement**, s’il n’en existe pas déjà. Si cette génération échoue, la clôture reste valide, l’historique le note et
-le bouton **Générer le brouillon** (onglet **Compte rendu**) relance. Les sections dépendent du type de réunion ; par exemple :
+le bouton **Commencer le compte rendu** (onglet **Compte rendu**) relance. Les sections dépendent du type de réunion ; par exemple :
 « Participants », « Faits et échanges », « Décisions et actions validées », « Propositions en attente », « Points
-incertains ». Une section peut aussi lister les objets d’un type (voir le [chapitre 3](03-methodes-studio.md)). Corrigez le
+incertains ». Une section peut aussi lister les objets d’un type (voir le [chapitre 3](03-methodes-studio.md)). Chaque point
+de l’ordre du jour est repris en sous-titre de « Faits et échanges », même sans note : écrivez dessous. Une section sans
+contenu s’affiche vide, avec un exemple en gris ; laissée vide, elle sera publiée avec « Aucun élément. ». Corrigez le
 texte, **Enregistrer les corrections**.
 
 ![Brouillon du compte rendu](images/c03-compte-rendu-brouillon.webp)
@@ -249,7 +253,7 @@ gardée, 1 section reprise de la réunion ». Un brouillon préparé avant cette
 corrections sont remplacées, et l’écran le dit. Des corrections retrouvées après une fermeture inattendue doivent
 d’abord être rétablies et enregistrées, ou ignorées. Les versions déjà publiées ne sont jamais touchées.
 
-**Publier la version 1** fige le compte rendu. Une correction ultérieure crée une version 2 avec un **Motif de la
+**Valider le compte rendu** fige la version 1. Ensuite, **Marquer la réunion comme tenue** est proposé si elle est encore planifiée. Une correction ultérieure (bouton **Valider la version 2**) crée une version 2 avec un **Motif de la
 correction** obligatoire ; la version 1 reste intacte et consultable (toutes les versions publiées sont conservées et
 listées sous « Versions publiées »). L’application indique quelles sections changeront avant la publication, et refuse de
 publier s’il n’y a aucune différence.
@@ -315,7 +319,7 @@ intervenants changeraient n’est pas dit « modifié depuis la génération » 
 du texte : l’original est gardé, jamais modifié. Un seul enregistrement sert à un compte rendu.
 
 **Après un changement** (choix, repère, texte corrigé), le brouillon existant n’est pas modifié tout seul : le bandeau
-« Données modifiées depuis la génération du brouillon » apparaît, et c’est **Générer le brouillon** ou **Régénérer à partir
+« Données modifiées depuis la génération du brouillon » apparaît, et c’est **Commencer le compte rendu** ou **Régénérer à partir
 de la réunion** qui applique le choix. Vos corrections enregistrées dans le brouillon sont gardées à la régénération ; en cas de doute, Project OS vous demandera quel texte retenir. Un résumé rédigé par une IA, déjà repris dans le brouillon, est gardé lui aussi. « Utiliser ce choix pour mes prochaines réunions » en fait votre choix habituel
 (jamais pour le résumé par une IA). Sans transcription au moment de la génération, le brouillon est tiré des notes et
 l’écran le dit.
@@ -594,7 +598,7 @@ le compte rendu reprend ces phrases sous le point concerné.
 
 Quand la réunion se tient dans l’outil de visio d’un autre (Teams, Zoom…), le micro de ce poste ne capte que votre voix.
 Pour enregistrer aussi les voix que vous entendez dans votre casque, choisissez **Micro et son du poste** sous **Son à
-enregistrer**, dans « Avant la séance » ou dans l’étape **Source du son** du panneau Transcription, avant **Démarrer
+enregistrer**, dans « Enregistrer la réunion (facultatif) » de la Préparation ou dans l’étape **Source du son** du panneau Transcription, avant **Démarrer
 l’enregistrement**. Les mêmes règles s’appliquent : rien n’est capté sans l’accord d’enregistrement, et le son du poste
 n’est ouvert qu’entre le démarrage et l’arrêt ou la pause.
 

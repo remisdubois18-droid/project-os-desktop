@@ -21,6 +21,7 @@ import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 
 const FIX = resolve('tests/fixtures/mandat-r1-sources');
 const NOTICE = { purpose: 'Rédiger le compte rendu.', controller: 'Direction de projet', recipients: 'Équipe projet', contact: 'Claire', other: '' };
@@ -109,6 +110,7 @@ test('(a)(b) Tenue enregistrée et projetée : repères posés par la séance, r
     await expect(r1.locator('[data-console-current]')).toHaveText('Accueil');
 
     // Démarrer l'enregistrement, projeter « COPIL-v2.pdf », Suivant, diapositive suivante, pause, reprise, Suivant.
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);
     await panel.getByRole('button', { name: 'Démarrer l’enregistrement' }).click();
     await expect.poll(async () => (await caps())[0]?.bytes ?? 0, { timeout: 15_000 }).toBeGreaterThan(0);
@@ -187,10 +189,10 @@ test('(a)(b) Tenue enregistrée et projetée : repères posés par la séance, r
     await expect(spoken2).not.toContainText('2. Budget — commence');
 
     // Brouillon : la pause dite par la règle unique, au point concerné (le texte de « Budget » est revenu à « Accueil »).
-    await r1b.getByRole('button', { name: 'Générer le brouillon' }).click();
+    await r1b.getByRole('button', { name: 'Commencer le compte rendu' }).click();
     const faits = r1b.getByLabel('Faits et échanges');
-    // La phrase est sous « 1. Accueil », sans titre de point entre les deux.
-    await expect(faits).toHaveValue(/1\. Accueil\n\s+Texte parlé :\n(?:(?!\n\d+\. )[\s\S])*Propos non recueillis de \d\d:\d\d à \d\d:\d\d \(pause\)(?:(?!\n\d+\. )[\s\S])*\n3\. Divers\n\s+Texte parlé :/);
+    // La phrase est sous « 1. Accueil », sans titre de point entre les deux ; « 2. Budget », sans note, est repris seul (NOV-07).
+    await expect(faits).toHaveValue(/1\. Accueil\n\s+Texte parlé :\n(?:(?!\n\d+\. )[\s\S])*Propos non recueillis de \d\d:\d\d à \d\d:\d\d \(pause\)(?:(?!\n\d+\. )[\s\S])*\n2\. Budget\n+3\. Divers\n\s+Texte parlé :/);
     await faits.scrollIntoViewIfNeeded();
     await shot(page, 'r2-seance-02-brouillon-propos-non-recueillis');
 
@@ -247,6 +249,7 @@ test('(c) VTT d’un COPIL Teams : aucun repère de séance pour un enregistreme
     await r1.getByRole('tab', { name: 'Tenue' }).click();
     await r1.getByRole('button', { name: 'Suivant', exact: true }).click();
     await expect(r1.locator('[data-console-current]')).toHaveText('Budget');
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);
     await panel.getByRole('button', { name: 'Importer une transcription…' }).click();
     const dialog = page.getByRole('dialog', { name: 'Importer une transcription' });
@@ -269,7 +272,7 @@ test('(c) VTT d’un COPIL Teams : aucun repère de séance pour un enregistreme
     await spoken.getByRole('button', { name: 'Un point commence ici' }).nth(1).click();
     await spoken.getByRole('button', { name: '2. Budget' }).click();
     await expect(spoken.locator('[data-marks-summary]')).toHaveText('2 points sur 2 ont un repère.');
-    await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
+    await r1.getByRole('button', { name: 'Commencer le compte rendu' }).click();
     const faits = r1.getByLabel('Faits et échanges');
     await expect(faits).toHaveValue(/1\. Ouverture\n\s+Texte parlé :\n\s+Marie Martin : Bonjour à tous, nous ouvrons le COPIL du partenaire\./);
     await expect(faits).toHaveValue(/2\. Budget\n\s+Texte parlé :\n\s+Paul Durand : Le budget révisé est prêt\. Je l’enverrai avant vendredi\./);

@@ -19,6 +19,7 @@ import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ouvrirProjet, nouveauProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
+import { deplierDetailBudget } from './helpers/blocs-replies';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -80,6 +81,8 @@ test('budget : section « Valeur acquise » (4 j sur 4, plafond à 5 j, compte s
     await page.reload();
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Budget');
+    // NOV-12 (audit du 21/12) : la valeur acquise est sous « Détail des calculs », replié.
+    await deplierDetailBudget(page);
   };
 
   // 4 j passés sur 4 prévus, non terminée, reste seulement calculé : au plus 90 % (D-274, réponse 19) → VA 1 800 €.

@@ -136,6 +136,7 @@ test('éditeur : chargé à la demande, saisie, gras, italique et souligné au c
   await expect(zone).toHaveAttribute('contenteditable', 'true');
   await expect(dialog.locator('#item-f-description')).toHaveCount(1);
   await expect(dialog.locator('#item-f-description [data-testid="rich-editor-input"][tabindex="0"]')).toHaveCount(1);
+  await zone.focus(); // ERG-03 (audit du 21/12) : la barre de mise en forme paraît quand on écrit dans la description.
   const bar = dialog.getByRole('toolbar', { name: 'Mise en forme de la description' });
   for (const n of ['Gras', 'Italique', 'Souligné', 'Titre', 'Liste à puces', 'Liste numérotée', 'Lien', MARKS_MODE]) await expect(bar.getByRole('button', { name: n, exact: true })).toBeVisible();
   await expect(bar.locator('button[tabindex="0"]')).toHaveCount(1);

@@ -19,6 +19,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
 
 import { autresGestes } from './helpers/autres-gestes';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 const FIX = resolve('tests/fixtures/mandat-r1-sources');
 const NOTICE = { purpose: 'Rédiger le compte rendu.', controller: 'Direction de projet', recipients: 'Équipe projet', contact: 'Claire', other: '' };
 
@@ -77,6 +78,7 @@ test('(a)(b)(d)(f) transcription d’un tiers importée avec sa provenance, repr
     await api(page, 'meetings.addAgendaPoint', { meetingId: meeting.id, title: 'Budget' });
     await api(page, 'recordings.setNotice', { notice: NOTICE });
     await openMeeting(page, 'Partenariat', 'R-1');
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);
     // Accord donné au premier geste (case d'information cochée) : le refus d'un fichier mal formé ne doit pas bloquer le geste suivant.
     await expect(panel).toContainText('Aucun accord d’enregistrement en vigueur');
@@ -128,7 +130,7 @@ test('(a)(b)(d)(f) transcription d’un tiers importée avec sa provenance, repr
     await spoken.getByRole('button', { name: 'Un point commence ici' }).nth(1).click();
     await spoken.getByRole('button', { name: '2. Budget' }).click();
     await expect(spoken.locator('[data-marks-summary]')).toContainText('2 points sur 2 ont un repère.');
-    await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
+    await r1.getByRole('button', { name: 'Commencer le compte rendu' }).click();
     const faits = r1.getByLabel('Faits et échanges');
     await expect(faits).toHaveValue(/1\. Ouverture\n\s+Texte parlé :\n\s+Marie Martin : Bonjour à tous, nous ouvrons le COPIL du partenaire\./);
     await expect(faits).toHaveValue(/2\. Budget\n\s+Texte parlé :\n\s+Paul Durand : Le budget révisé est prêt\. Je l’enverrai avant vendredi\./);
@@ -177,6 +179,7 @@ test('(c) faux micro : pause puis reprise ; la carte dit « Propos non recueilli
     await api(page, 'recordings.setNotice', { notice: NOTICE });
     await api(page, 'recordings.recordConsent', { meetingId: meeting.id, decision: 'granted', participantsInformed: true });
     await openMeeting(page, 'Réunions internes', 'R-1');
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);
     const caps = () => api<Cap[]>(page, 'recordings.captures', { meetingId: meeting.id });
     await panel.getByRole('button', { name: 'Démarrer l’enregistrement' }).click();
@@ -224,6 +227,7 @@ test('(e) transcription simulée avec « Ne pas garder le son » : le son est su
     await api(page, 'recordings.setNotice', { notice: NOTICE });
     await api(page, 'recordings.recordConsent', { meetingId: meeting.id, decision: 'granted', participantsInformed: true });
     await openMeeting(page, 'Projet son', 'R-1');
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);
     await stubOpenDialog(app, audio);
     await panel.getByRole('button', { name: 'Importer un fichier audio…' }).click();

@@ -45,7 +45,7 @@ function method(): MethodDefinition {
 }
 
 async function openRoadmap(page: Page): Promise<void> {
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await vuePortefeuille(page, 'Feuille de route');
   await expect(page.locator('[data-roadmap-row="Travaux"]')).toBeVisible();
 }

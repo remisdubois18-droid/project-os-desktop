@@ -91,7 +91,7 @@ async function openProject(page: Page) {
 }
 
 async function portfolio(page: Page) {
-  await nav(page, 'Portefeuille');
+  await nav(page, 'Vue d’ensemble');
   await expect(page.getByRole('heading', { level: 1, name: 'Portefeuille' })).toBeVisible();
 }
 
