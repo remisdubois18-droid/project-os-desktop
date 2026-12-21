@@ -2,8 +2,10 @@
  * Édition d'une liste de champs (champs projet ou champs d'un type d'objet, UC-07) :
  * libellé, type, obligatoire, description, options ordonnées, bornes, type référencé,
  * valeur par défaut. Réordonnancement par boutons (utilisable au clavier).
+ * ERG-01, STU-11 : chaque champ tient sur une ligne (libellé, type, obligatoire) et s'ouvre à la demande, un seul à la fois.
+ * STU-03 : le refus de retirer un champ s'affiche sous sa ligne, et reçoit le focus.
  */
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { FieldValue } from '../../../core/contracts/entities';
 import { FIELD_TYPES, type FieldDef, type FieldType, type ObjectTypeDef } from '../../../core/contracts/method';
 import { COMPUTABLE_TYPES } from '../../../core/domain/expressions';
@@ -78,7 +80,15 @@ function FieldCard({
   onChange,
   onMove,
   onRemove,
+  open,
+  onToggle,
+  refusal,
 }: {
+  /** Champ déplié : ses réglages sont affichés ; replié, il tient sur une ligne. */
+  open: boolean;
+  onToggle: () => void;
+  /** Refus du dernier retrait demandé pour ce champ (STU-03) : affiché sous sa ligne, avec un lien vers la règle s'il y en a une. */
+  refusal?: FieldRefusal | undefined;
   /** SM-15 : seulement pour les champs du projet ; la case n'est offerte que sur une liste à choix unique. */
   criticality?: { active: boolean; onChange: (on: boolean) => void } | undefined;
   siblings: FieldDef[];
@@ -99,11 +109,26 @@ function FieldCard({
     else next[key] = value;
     onChange(next);
   };
+  const refusalRef = useRef<HTMLParagraphElement>(null);
+  // STU-03 : le refus apparaît sous la ligne du champ, à l'écran, et reçoit le focus (il est lu aussitôt).
+  useEffect(() => {
+    if (!refusal) return;
+    refusalRef.current?.focus();
+    refusalRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [refusal]);
+  const detailsId = id('details');
   return (
-    <fieldset className="studio-card" id={fid(...base)}>
+    <fieldset className={open ? 'studio-card studio-field open' : 'studio-card studio-field'} id={fid(...base)} data-field-open={open ? 'true' : 'false'}>
       <legend>Champ {field.label || '(sans libellé)'}</legend>
       <div className="studio-card-actions">
-        <code className="studio-key" title={MOTS.shortNameStable}>{field.key}</code>
+        <span className="studio-field-summary muted small" data-field-summary>
+          {FIELD_TYPE_LABELS[field.type]}
+          {field.formula ? ' · calculé' : field.required ? ' · obligatoire' : ' · facultatif'}
+          {criticality?.active ? ' · criticité du projet' : ''}
+        </span>
+        <Button size="sm" aria-expanded={open} aria-controls={detailsId} aria-label={`${open ? 'Replier' : 'Modifier'} le champ ${field.label}`} onClick={onToggle}>
+          {open ? 'Replier' : 'Modifier'}
+        </Button>
         <Button size="sm" variant="ghost" aria-label={`Monter le champ ${field.label}`} disabled={index === 0} onClick={() => onMove(-1)}>
           ↑
         </Button>
@@ -114,6 +139,21 @@ function FieldCard({
           Retirer
         </Button>
       </div>
+      {refusal && (
+        <p role="alert" className="banner banner-warning studio-field-refusal" tabIndex={-1} ref={refusalRef} data-field-refusal>
+          {refusal.text}{' '}
+          {refusal.onGo && (
+            <button type="button" className="link-button" onClick={refusal.onGo}>
+              Aller à la règle
+            </button>
+          )}
+        </p>
+      )}
+      {open && (
+        <div id={detailsId} className="studio-field-details">
+      <p className="muted small">
+        {MOTS.shortNameStable} : <code className="studio-key">{field.key}</code>
+      </p>
       <div className="studio-grid">
         <div className="studio-label">
           <label htmlFor={id('label')}>
@@ -213,8 +253,17 @@ function FieldCard({
         </label>
       )}
       {criticality?.active && field.type === 'enum' && <CriticalityEditor field={field} onStop={() => criticality.onChange(false)} />}
+        </div>
+      )}
     </fieldset>
   );
+}
+
+/** Refus de retirer un champ : la clé du champ, la phrase, et le geste qui mène à la règle en cause. */
+export interface FieldRefusal {
+  key: string;
+  text: string;
+  onGo?: (() => void) | undefined;
 }
 
 export function FieldsEditor({
@@ -225,7 +274,13 @@ export function FieldsEditor({
   onChange,
   onRemove,
   scopeLabel,
+  refusal,
+  reveal,
 }: {
+  /** Refus du dernier retrait (STU-03), montré sous le champ concerné. */
+  refusal?: FieldRefusal | null | undefined;
+  /** Champ à déplier (un problème ou un lien y mène) : son rang ; `n` distingue deux demandes de suite. */
+  reveal?: { index: number; n: number } | null | undefined;
   /** SM-15 : criticité du projet, pour les champs du projet seulement (absente : aucune case, aucun bloc). `fieldKey` : la question désignée. */
   criticality?: { fieldKey: string | null; onChange: (fieldKey: string | null) => void };
   fields: FieldDef[];
@@ -239,10 +294,21 @@ export function FieldsEditor({
 }) {
   const [label, setLabel] = useState('');
   const [type, setType] = useState<FieldType>('text');
+  // Un seul champ déplié à la fois, désigné par sa clé (stable quand on le déplace).
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  // Demande de dépliage venue de l'éditeur : appliquée une fois, pendant le rendu (le champ est là avant la mise au point).
+  const [revealed, setRevealed] = useState(0);
+  if (reveal && reveal.n !== revealed) {
+    setRevealed(reveal.n);
+    setOpenKey(fields[reveal.index]?.key ?? null);
+  }
   const add = (e: FormEvent) => {
     e.preventDefault();
     if (!label.trim()) return;
-    onChange([...fields, newField(fields, label, type)]);
+    const created = newField(fields, label, type);
+    onChange([...fields, created]);
+    // Le champ neuf s'ouvre : on vient de l'ajouter pour le régler.
+    setOpenKey(created.key);
     setLabel('');
     setType('text');
   };
@@ -258,6 +324,9 @@ export function FieldsEditor({
           idBase={idBase}
           types={types}
           siblings={fields}
+          open={openKey === f.key}
+          onToggle={() => setOpenKey(openKey === f.key ? null : f.key)}
+          refusal={refusal && refusal.key === f.key ? refusal : undefined}
           criticality={criticality ? { active: criticality.fieldKey === f.key, onChange: (on) => criticality.onChange(on ? f.key : null) } : undefined}
           onChange={(next) => onChange(fields.map((x, j) => (j === i ? next : x)))}
           onMove={(delta) => onChange(move(fields, i, delta))}

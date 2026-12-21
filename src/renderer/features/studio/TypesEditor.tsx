@@ -1,6 +1,8 @@
 /**
  * Édition des types d'objets (UC-07) : libellés, préfixe de référence, traits, workflow,
  * rôles de champs et champs.
+ * ERG-01 : la fiche d'un type est découpée en quatre volets (Champs, Identité et usages, Formulaire, Contrôles de cohérence), un seul affiché ;
+ * elle s'ouvre sur « Champs », le réglage le plus demandé.
  */
 import { useState, type FormEvent } from 'react';
 import {
@@ -16,15 +18,22 @@ import {
 import { TRAIT_LABELS } from '../../../core/domain/method-model';
 import { newObjectType, newWorkflow, removeObjectType, removeTypeField, uniqueKey, withoutUnavailableCards } from '../../../core/studio/editing';
 import { ConditionsEditor } from './ConditionsEditor';
-import { Button } from '../../components/ui';
+import { Button, Tabs } from '../../components/ui';
 import { FieldsEditor } from './FieldsEditor';
 import { FormLayoutEditor } from './FormLayoutEditor';
 import { ROLE_FIELD_TYPES, ROLE_LABELS } from './labels';
-import { fid } from './paths';
+import { fid, type TypeSection } from './paths';
 import { MOTS } from './mots-methodes';
 import { askConfirm } from '../../components/confirm-dialog';
 
 const ROLE_KEYS = Object.keys(ROLE_LABELS) as RoleKey[];
+
+const TYPE_SECTION_TABS: { key: TypeSection; label: string }[] = [
+  { key: 'fields', label: 'Champs' },
+  { key: 'identity', label: 'Identité et usages' },
+  { key: 'form', label: 'Formulaire' },
+  { key: 'rules', label: 'Contrôles de cohérence' },
+];
 
 /** Contrôles de cohérence du type (UC-11) : condition à respecter, gravité, message. */
 function RulesEditor({ type, ti, states, onChange }: { type: ObjectTypeDef; ti: number; states: WorkflowStateDef[]; onChange: (rules: RuleDef[] | undefined) => void }) {
@@ -113,7 +122,21 @@ function RulesEditor({ type, ti, states, onChange }: { type: ObjectTypeDef; ti: 
   );
 }
 
-function TypeEditor({ def, ti, onChange }: { def: MethodDefinition; ti: number; onChange: (def: MethodDefinition) => void }) {
+function TypeEditor({
+  def,
+  ti,
+  onChange,
+  section,
+  onSection,
+  reveal,
+}: {
+  def: MethodDefinition;
+  ti: number;
+  onChange: (def: MethodDefinition) => void;
+  section: TypeSection;
+  onSection: (section: TypeSection) => void;
+  reveal?: { index: number; n: number } | null | undefined;
+}) {
   const type = def.objectTypes[ti]!;
   const base = ['objectTypes', ti] as const;
   const setType = (next: ObjectTypeDef) => onChange({ ...def, objectTypes: def.objectTypes.map((t, i) => (i === ti ? next : t)) });
@@ -132,6 +155,14 @@ function TypeEditor({ def, ti, onChange }: { def: MethodDefinition; ti: number; 
 
   return (
     <section className="studio-panel" aria-label={`Type ${type.label}`}>
+      <Tabs
+        label={`Volets du type ${type.label}`}
+        tabs={TYPE_SECTION_TABS.map((t) => (t.key === 'fields' ? { ...t, label: `Champs (${type.fields.length})` } : t.key === 'rules' && type.rules?.length ? { ...t, label: `${t.label} (${type.rules.length})` } : t))}
+        active={section}
+        onChange={onSection}
+      />
+      {section === 'identity' && (
+        <>
       <div className="studio-grid">
         <div className="studio-label">
           <label htmlFor={fid(...base, 'label')}>
@@ -235,25 +266,34 @@ function TypeEditor({ def, ti, onChange }: { def: MethodDefinition; ti: number; 
           })}
         </div>
       </fieldset>
-
-      <h3>Champs</h3>
-      <FieldsEditor
-        fields={type.fields}
-        idBase={[...base, 'fields']}
-        types={def.objectTypes}
-        scopeLabel={type.label}
-        onChange={(fields) => setType({ ...type, fields })}
-        onRemove={(key) => onChange(removeTypeField(def, type.key, key))}
-      />
-      <h3>Formulaire</h3>
-      <FormLayoutEditor type={type} ti={ti} onChange={setType} />
-      <h3>Contrôles de cohérence</h3>
-      <RulesEditor
-        type={type}
-        ti={ti}
-        states={def.workflows.find((w) => w.key === type.workflow)?.states ?? []}
-        onChange={(rules) => setOptional('rules', rules)}
-      />
+        </>
+      )}
+      {section === 'fields' && (
+        <>
+          <h3>Champs</h3>
+          <FieldsEditor
+            fields={type.fields}
+            idBase={[...base, 'fields']}
+            types={def.objectTypes}
+            scopeLabel={type.label}
+            onChange={(fields) => setType({ ...type, fields })}
+            onRemove={(key) => onChange(removeTypeField(def, type.key, key))}
+            reveal={reveal}
+          />
+        </>
+      )}
+      {section === 'form' && (
+        <>
+          <h3>Formulaire</h3>
+          <FormLayoutEditor type={type} ti={ti} onChange={setType} />
+        </>
+      )}
+      {section === 'rules' && (
+        <>
+          <h3>Contrôles de cohérence</h3>
+          <RulesEditor type={type} ti={ti} states={def.workflows.find((w) => w.key === type.workflow)?.states ?? []} onChange={(rules) => setOptional('rules', rules)} />
+        </>
+      )}
     </section>
   );
 }
@@ -263,12 +303,21 @@ export function TypesEditor({
   onChange,
   selected,
   onSelect,
+  section,
+  onSection,
+  reveal,
 }: {
   def: MethodDefinition;
   onChange: (def: MethodDefinition) => void;
   selected: number;
   onSelect: (i: number) => void;
+  /** Volet affiché de la fiche du type ; sans lui (rendu isolé), la liste le garde elle-même. */
+  section?: TypeSection;
+  onSection?: (section: TypeSection) => void;
+  /** Champ à déplier dans le volet « Champs » du type affiché. */
+  reveal?: { index: number; n: number } | null | undefined;
 }) {
+  const [ownSection, setOwnSection] = useState<TypeSection>(section ?? 'fields');
   const [label, setLabel] = useState('');
   const [withWorkflow, setWithWorkflow] = useState(true);
   const index = Math.min(selected, def.objectTypes.length - 1);
@@ -325,7 +374,11 @@ export function TypesEditor({
           </Button>
         )}
       </nav>
-      {index >= 0 ? <TypeEditor key={def.objectTypes[index]!.key} def={def} ti={index} onChange={onChange} /> : <p className="muted">Aucun type d’élément : ajoutez-en un.</p>}
+      {index >= 0 ? (
+        <TypeEditor key={def.objectTypes[index]!.key} def={def} ti={index} onChange={onChange} section={onSection ? (section ?? 'fields') : ownSection} onSection={onSection ?? setOwnSection} reveal={reveal} />
+      ) : (
+        <p className="muted">Aucun type d’élément : ajoutez-en un.</p>
+      )}
     </div>
   );
 }

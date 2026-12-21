@@ -1,9 +1,10 @@
 /**
  * Édition des vues (UC-08 : genre, types, colonnes) et des phases déclaratives (UC-09 : liste ordonnée).
+ * ERG-01 : une liste à gauche, une seule fiche à droite (une vue ; une étape, la clôture, les rôles de projet ou les durées).
  */
 import { Fragment, useState, type FormEvent } from 'react';
 import { VIEW_KINDS, type MethodDefinition, type PhaseDef, type ProjectRoleDef, type ViewDef, type ViewKind } from '../../../core/contracts/method';
-import { addStep, move, uniqueKey, withoutUnavailableCards } from '../../../core/studio/editing';
+import { addStep, duplicateStepLabelMessage, duplicateStepLabels, move, uniqueKey, withoutUnavailableCards } from '../../../core/studio/editing';
 import type { DurationUnit } from '../../../core/contracts/method-v2';
 import { moduleColumnsFor } from '../../../core/domain/view-columns';
 import { Button } from '../../components/ui';
@@ -11,7 +12,7 @@ import { projectRoleUsed, withClosure, withDeliverableTypes, withExit, withMiles
 import { MilestoneApprovalControls } from './StepPanel';
 import { BUILTIN_COLUMNS, VIEW_KIND_LABELS } from './labels';
 import { DeliverableTypesEditor, MilestoneEditor } from './MilestoneEditor';
-import { fid } from './paths';
+import { fid, type SettingsPlace } from './paths';
 import { boardMode } from '../../../core/domain/board';
 import { FREE_BOARD_MESSAGE } from '../../../core/studio/simulation';
 
@@ -150,46 +151,74 @@ function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; on
   );
 }
 
-export function ViewsEditor({ def, onChange }: { def: MethodDefinition; onChange: (def: MethodDefinition) => void }) {
+export function ViewsEditor({ def, onChange, selected = 0, onSelect }: { def: MethodDefinition; onChange: (def: MethodDefinition) => void; selected?: number; onSelect?: (index: number) => void }) {
   const [label, setLabel] = useState('');
   const [kind, setKind] = useState<ViewKind>('list');
+  // Hors de l'éditeur (rendu isolé), la liste garde elle-même la vue choisie.
+  const [own, setOwn] = useState(selected);
+  const select = onSelect ?? setOwn;
+  const index = Math.min(onSelect ? selected : own, def.views.length - 1);
   const add = (e: FormEvent) => {
     e.preventDefault();
     const first = def.objectTypes[0];
     if (!label.trim() || !first) return;
     const view: ViewDef = { key: uniqueKey(label, def.views.map((v) => v.key)), label: label.trim(), kind, typeKeys: [first.key] };
     onChange({ ...def, views: [...def.views, view] });
+    select(def.views.length);
     setLabel('');
   };
   return (
     <div id="studio-views">
       <p className="muted">Les vues apparaissent comme onglets des projets, dans cet ordre.</p>
-      {def.views.map((v, i) => (
-        <ViewCard key={`${v.key}-${i}`} def={def} vi={i} onChange={onChange} />
-      ))}
-      <form className="studio-add" onSubmit={add} aria-label="Ajouter une vue">
-        <div className="studio-label">
-          <label htmlFor="studio-new-view-label">
-            Libellé de la nouvelle vue
-          </label>
-          <input id="studio-new-view-label" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />
-        </div>
-        <div className="studio-label">
-          <label htmlFor="studio-new-view-kind">
-            Genre de la nouvelle vue
-          </label>
-          <select id="studio-new-view-kind" value={kind} onChange={(e) => setKind(e.target.value as ViewKind)}>
-            {VIEW_KINDS.map((k) => (
-              <option key={k} value={k}>
-                {VIEW_KIND_LABELS[k]}
-              </option>
+      <div className="studio-split">
+        <nav className="studio-side" aria-label="Vues de la méthode">
+          <ol className="studio-side-list">
+            {def.views.map((v, i) => (
+              <li key={`${v.key}-${i}`}>
+                <button type="button" className={i === index ? 'studio-side-item active' : 'studio-side-item'} aria-current={i === index ? 'true' : undefined} onClick={() => select(i)}>
+                  {v.label || '(sans libellé)'} <span className="muted small">{VIEW_KIND_LABELS[v.kind]}</span>
+                </button>
+              </li>
             ))}
-          </select>
-        </div>
-        <Button type="submit" disabled={!label.trim() || def.objectTypes.length === 0}>
-          Ajouter la vue
-        </Button>
-      </form>
+          </ol>
+          <form className="studio-side-add" onSubmit={add} aria-label="Ajouter une vue">
+            <div className="studio-label">
+              <label htmlFor="studio-new-view-label">Libellé de la nouvelle vue</label>
+              <input id="studio-new-view-label" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />
+            </div>
+            <div className="studio-label">
+              <label htmlFor="studio-new-view-kind">Genre de la nouvelle vue</label>
+              <select id="studio-new-view-kind" value={kind} onChange={(e) => setKind(e.target.value as ViewKind)}>
+                {VIEW_KINDS.map((k) => (
+                  <option key={k} value={k}>
+                    {VIEW_KIND_LABELS[k]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Button size="sm" type="submit" disabled={!label.trim() || def.objectTypes.length === 0}>
+              Ajouter la vue
+            </Button>
+          </form>
+        </nav>
+        {index >= 0 ? (
+          <ViewCard
+            key={`${def.views[index]!.key}-${index}`}
+            def={def}
+            vi={index}
+            onChange={(next) => {
+              // La vue affichée suit la vue déplacée ; après un retrait, la voisine prend sa place.
+              const key = def.views[index]!.key;
+              const at = next.views.findIndex((v) => v.key === key);
+              if (at >= 0 && at !== index) select(at);
+              else if (at < 0) select(Math.max(0, Math.min(index, next.views.length - 1)));
+              onChange(next);
+            }}
+          />
+        ) : (
+          <p className="muted">Aucune vue : ajoutez-en une.</p>
+        )}
+      </div>
     </div>
   );
 }
@@ -273,16 +302,58 @@ export function withDurationUnit(def: MethodDefinition, unit: DurationUnit): Met
   return (unit === 'work' ? { ...rest, durationUnit: 'work' } : rest) as MethodDefinition;
 }
 
-/** `avoidKeys` : clés d'étape qu'une phase neuve ne reprend jamais (autres versions, ancêtres, étapes retirées, clés citées ; ARB-I-12), les mêmes que pour la frise. */
-export function PhasesEditor({ def, onChange, avoidKeys = [] }: { def: MethodDefinition; onChange: (def: MethodDefinition) => void; avoidKeys?: readonly string[] }) {
+type PhasesItem = SettingsPlace['phasesItem'];
+const COMMON_ITEMS: { key: Exclude<PhasesItem, { step: string } | null>; label: string }[] = [
+  { key: 'closure', label: 'Clôture du projet' },
+  { key: 'roles', label: 'Rôles de projet' },
+  { key: 'durations', label: 'Durées des étapes' },
+];
+
+/**
+ * `avoidKeys` : clés d'étape qu'une phase neuve ne reprend jamais (autres versions, ancêtres, étapes retirées, clés citées ; ARB-I-12), les mêmes que pour la frise.
+ * `selected` : fiche affichée (une étape par sa clé, la clôture, les rôles de projet ou les durées) ; sans elle, la première étape.
+ */
+export function PhasesEditor({
+  def,
+  onChange,
+  avoidKeys = [],
+  selected = null,
+  onSelect,
+}: {
+  def: MethodDefinition;
+  onChange: (def: MethodDefinition) => void;
+  avoidKeys?: readonly string[];
+  selected?: PhasesItem;
+  onSelect?: (item: PhasesItem) => void;
+}) {
   const [label, setLabel] = useState('');
+  // Hors de l'éditeur (rendu isolé), la liste garde elle-même la fiche choisie.
+  const [own, setOwn] = useState<PhasesItem>(selected);
+  const select = onSelect ?? setOwn;
+  const wanted = onSelect ? selected : own;
   const setPhases = (phases: PhaseDef[]) => onChange({ ...def, phases });
   const roles = def.projectRoles ?? [];
   const add = (e: FormEvent) => {
     e.preventDefault();
     if (!label.trim()) return;
-    onChange(addStep(def, label, avoidKeys));
+    const next = addStep(def, label, avoidKeys);
+    const added = next.phases[next.phases.length - 1];
+    onChange(next);
+    if (added) select({ step: added.key });
     setLabel('');
+  };
+  // Fiche affichée : l'étape demandée si elle existe encore, sinon la première étape, sinon les durées (méthode sans étape).
+  const wantedStep = wanted !== null && typeof wanted === 'object' ? def.phases.findIndex((x) => x.key === wanted.step) : -1;
+  const i = typeof wanted === 'string' ? -1 : wantedStep >= 0 ? wantedStep : def.phases.length > 0 ? 0 : -1;
+  const common = typeof wanted === 'string' ? wanted : i < 0 ? 'durations' : null;
+  const p = i >= 0 ? def.phases[i] : undefined;
+  // STU-07 : une autre étape porte déjà le nom de l'étape affichée.
+  const sameName = [...duplicateStepLabels(def).values()].some((ranks) => ranks.includes(i));
+  /** Déplace l'étape affichée : la fiche la suit (elle est désignée par sa clé, plus par son rang). */
+  const moveShown = (delta: number) => {
+    if (!p) return;
+    select({ step: p.key });
+    setPhases(move(def.phases, i, delta));
   };
   return (
     <div id="studio-phases">
@@ -291,27 +362,60 @@ export function PhasesEditor({ def, onChange, avoidKeys = [] }: { def: MethodDef
         « Étapes » du projet) ; les éléments attendus, les prérequis de chaque jalon, l’exception justifiée et le jalon de clôture se règlent ici. La
         durée indicative, facultative, sert seulement à suggérer la date d’un jalon : chaque projet garde sa date libre.
       </div>
-      <div className="studio-label">
-        <label htmlFor="studio-duration-unit">Les durées des étapes se comptent en</label>
-        <select id="studio-duration-unit" value={unitOf(def)} onChange={(e) => onChange(withDurationUnit(def, e.target.value === 'work' ? 'work' : 'calendar'))}>
-          <option value="calendar">jours du calendrier</option>
-          <option value="work">jours de travail</option>
-        </select>
-        <span className="hint">
-          En jours de travail, la date proposée suit le calendrier de la personne nommée pour l’étape, sinon celui de l’équipe. La date n’est jamais imposée ni
-          déplacée. Les versions déjà publiées gardent leur façon de compter.
-        </span>
-      </div>
-      {def.phases.length === 0 && <p className="muted">Aucune étape : la méthode n’impose pas de déroulement.</p>}
-      <ol className="studio-phases">
-        {def.phases.map((p, i) => (
-          <li key={p.key} id={fid('phases', i)} className="studio-card">
+      <div className="studio-split">
+        <nav className="studio-side" aria-label="Étapes et réglages communs">
+          {def.phases.length === 0 && <p className="muted">Aucune étape : la méthode n’impose pas de déroulement.</p>}
+          <ol className="studio-side-list studio-phases">
+            {def.phases.map((x, j) => (
+              <li key={x.key}>
+                <button type="button" className={j === i ? 'studio-side-item active' : 'studio-side-item'} aria-current={j === i ? 'true' : undefined} onClick={() => select({ step: x.key })}>
+                  <span className="muted small">{j + 1}.</span> {x.label || '(sans nom)'}
+                </button>
+              </li>
+            ))}
+          </ol>
+          <form className="studio-side-add" onSubmit={add} aria-label="Ajouter une étape">
+            <div className="studio-label">
+              <label htmlFor="studio-new-phase">Libellé de la nouvelle étape</label>
+              <input id="studio-new-phase" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />
+            </div>
+            <Button size="sm" type="submit" disabled={!label.trim()}>
+              Ajouter l’étape
+            </Button>
+          </form>
+          <ul className="studio-side-list studio-side-common" aria-label="Réglages communs à toutes les étapes">
+            {COMMON_ITEMS.map((c) => (
+              <li key={c.key}>
+                <button type="button" className={c.key === common ? 'studio-side-item active' : 'studio-side-item'} aria-current={c.key === common ? 'true' : undefined} onClick={() => select(c.key)}>
+                  {c.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="studio-detail">
+          {p && (
+            <section key={p.key} id={fid('phases', i)} className="studio-card" aria-label={`Étape ${i + 1} : ${p.label}`}>
+              <h3 className="studio-detail-title">
+                Étape {i + 1} : {p.label || '(sans nom)'}
+              </h3>
             <div className="studio-grid">
               <div className="studio-label">
                 <label htmlFor={fid('phases', i, 'label')}>
                   Étape {i + 1}
                 </label>
-                <input id={fid('phases', i, 'label')} value={p.label} maxLength={120} onChange={(e) => setPhases(def.phases.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
+                <input
+                  id={fid('phases', i, 'label')}
+                  value={p.label}
+                  maxLength={120}
+                  aria-describedby={sameName ? `${fid('phases', i, 'label')}-same` : undefined}
+                  onChange={(e) => setPhases(def.phases.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
+                />
+                {sameName && (
+                  <span className="hint studio-hint-warning" id={`${fid('phases', i, 'label')}-same`} role="status" data-same-step-name>
+                    {duplicateStepLabelMessage(p.label)}
+                  </span>
+                )}
               </div>
               <div className="studio-label">
                 <label htmlFor={fid('phases', i, 'description')}>
@@ -394,34 +498,39 @@ export function PhasesEditor({ def, onChange, avoidKeys = [] }: { def: MethodDef
             />
             <div className="studio-card-actions">
               <code className="studio-key">{p.key}</code>
-              <Button size="sm" variant="ghost" aria-label={`Monter l’étape ${p.label}`} disabled={i === 0} onClick={() => setPhases(move(def.phases, i, -1))}>
+              <Button size="sm" variant="ghost" aria-label={`Monter l’étape ${p.label}`} disabled={i === 0} onClick={() => moveShown(-1)}>
                 ↑
               </Button>
-              <Button size="sm" variant="ghost" aria-label={`Descendre l’étape ${p.label}`} disabled={i === def.phases.length - 1} onClick={() => setPhases(move(def.phases, i, 1))}>
+              <Button size="sm" variant="ghost" aria-label={`Descendre l’étape ${p.label}`} disabled={i === def.phases.length - 1} onClick={() => moveShown(1)}>
                 ↓
               </Button>
               <Button size="sm" variant="danger" aria-label={`Retirer l’étape ${p.label}`} onClick={() => setPhases(def.phases.filter((_, j) => j !== i))}>
                 Retirer
               </Button>
             </div>
-          </li>
-        ))}
-      </ol>
-      <form className="studio-add" onSubmit={add} aria-label="Ajouter une étape">
-        <div className="studio-label">
-          <label htmlFor="studio-new-phase">
-            Libellé de la nouvelle étape
-          </label>
-          <input id="studio-new-phase" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />
+            </section>
+          )}
+          {common === 'closure' && (
+            <div className="studio-card" id="studio-closure-card">
+              <MilestoneEditor def={def} milestone={def.closure} phase={null} base={['closure']} title="Jalon de clôture du projet" onChange={(closure) => onChange(withClosure(def, closure))} />
+            </div>
+          )}
+          {common === 'roles' && <ProjectRolesEditor def={def} onChange={onChange} />}
+          {common === 'durations' && (
+            <div className="studio-label">
+              <label htmlFor="studio-duration-unit">Les durées des étapes se comptent en</label>
+              <select id="studio-duration-unit" value={unitOf(def)} onChange={(e) => onChange(withDurationUnit(def, e.target.value === 'work' ? 'work' : 'calendar'))}>
+                <option value="calendar">jours du calendrier</option>
+                <option value="work">jours de travail</option>
+              </select>
+              <span className="hint">
+                En jours de travail, la date proposée suit le calendrier de la personne nommée pour l’étape, sinon celui de l’équipe. La date n’est jamais imposée ni
+                déplacée. Les versions déjà publiées gardent leur façon de compter.
+              </span>
+            </div>
+          )}
         </div>
-        <Button type="submit" disabled={!label.trim()}>
-          Ajouter l’étape
-        </Button>
-      </form>
-      <div className="studio-card" id="studio-closure-card">
-        <MilestoneEditor def={def} milestone={def.closure} phase={null} base={['closure']} title="Jalon de clôture du projet" onChange={(closure) => onChange(withClosure(def, closure))} />
       </div>
-      <ProjectRolesEditor def={def} onChange={onChange} />
     </div>
   );
 }

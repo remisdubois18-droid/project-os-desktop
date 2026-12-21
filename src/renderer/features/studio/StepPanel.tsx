@@ -1,18 +1,19 @@
 /**
- * Panneau de l'étape choisie (SM-09, §17, E06) : documents, points de validation (la sortie, puis les points ajoutés : SM-14),
- * réunions de départ en lecture, activités. SM-17 (documents) et SM-20 (réunions) l'enrichiront.
+ * Panneau de l'étape choisie (SM-09, §17, E06) : nom et couleur, documents, réunions (un seul bloc, STU-18), points de validation
+ * (la sortie, puis les points ajoutés : SM-14), activités.
  * Titre mis au point à l'ouverture ; Échap rend le focus à l'étape de la frise. Aucune clé ni JSON à l'écran. Sans droit
  * d'écrire, le nom est du texte et rien ne s'édite.
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { STARTER_MODULE_ID, type MethodDefinition, type MilestoneDef, type ObjectTypeDef } from '../../../core/contracts/method';
+import { duplicateStepLabelMessage, duplicateStepLabels } from '../../../core/studio/editing';
 import { withClosureDeciderRole, withMilestoneApproval, withPointDeciderRole, type MilestoneTarget } from '../../../core/studio/milestone-editing';
 import { Button } from '../../components/ui';
 import { FRISE } from './mots-methodes';
 import { fid } from './paths';
 import { StepDeliverables } from './StepDeliverables';
 import { StepMeetings } from './StepMeetings';
-import { StepPoints } from './StepPoints';
+import { StepColor, StepPoints } from './StepPoints';
 
 /** Demande de mise au point du panneau : `title` à l'ouverture d'une étape, `name` après l'ajout d'une étape (nom sélectionné). */
 export interface PanelFocusRequest {
@@ -81,6 +82,9 @@ export function StepPanel({
   const startActivities = starters.filter((s) => !s.type?.traits.includes('meeting'));
   const exit = step.exit;
   const decider = def.projectRoles?.find((r) => r.key === exit?.deciderRole)?.label;
+  // STU-07 : une autre étape porte déjà ce nom (un nom vide est signalé ailleurs, il bloque).
+  const stepIndex = def.phases.indexOf(step);
+  const sameName = [...duplicateStepLabels(def).values()].some((ranks) => ranks.includes(stepIndex));
 
   return (
     <section
@@ -96,12 +100,21 @@ export function StepPanel({
       <h2 tabIndex={-1} ref={title}>
         {step.label}
       </h2>
-      {canEdit && (
-        <div className="studio-label">
-          <label htmlFor={nameId}>{FRISE.stepName}</label>
-          <input id={nameId} ref={name} value={step.label} maxLength={120} onChange={(e) => onRename(e.target.value)} />
-        </div>
-      )}
+      {/* ERG-20 : le nom et la couleur de l'étape sur une même ligne, avant tout le reste. */}
+      <div className="studio-step-identity">
+        {canEdit && (
+          <div className="studio-label studio-step-name">
+            <label htmlFor={nameId}>{FRISE.stepName}</label>
+            <input id={nameId} ref={name} value={step.label} maxLength={120} aria-describedby={sameName ? `${nameId}-same` : undefined} onChange={(e) => onRename(e.target.value)} />
+            {sameName && (
+              <span className="hint studio-hint-warning" id={`${nameId}-same`} role="status" data-same-step-name>
+                {duplicateStepLabelMessage(step.label)}
+              </span>
+            )}
+          </div>
+        )}
+        <StepColor def={def} stepKey={stepKey} canEdit={canEdit && onChangeDef !== undefined} onChange={onChangeDef ?? (() => undefined)} />
+      </div>
       <h3>Documents à fournir</h3>
       {documents.length === 0 ? (
         <p className="muted">Aucun document attendu à cette étape.</p>
@@ -116,7 +129,15 @@ export function StepPanel({
       {def.phases[def.phases.length - 1]?.key === stepKey && (
         <StepDeliverables def={def} stepKey={null} canEdit={canEdit && onChangeDef !== undefined} onChange={onChangeDef ?? (() => undefined)} />
       )}
-      <StepMeetings def={def} stepKey={stepKey} canEdit={canEdit && onChangeDef !== undefined} onChange={onChangeDef ?? (() => undefined)} withAttendanceOption={def.phases[0]?.key === stepKey} />
+      {/* STU-18 : un seul bloc pour les réunions de l'étape ; les réunions créées au départ du projet y sont dites, s'il y en a. */}
+      <StepMeetings
+        def={def}
+        stepKey={stepKey}
+        canEdit={canEdit && onChangeDef !== undefined}
+        onChange={onChangeDef ?? (() => undefined)}
+        withAttendanceOption={def.phases[0]?.key === stepKey}
+        starters={meetings.map((m) => m.title)}
+      />
       {def.phases[def.phases.length - 1]?.key === stepKey && (
         <StepMeetings def={def} stepKey={null} canEdit={canEdit && onChangeDef !== undefined} onChange={onChangeDef ?? (() => undefined)} withAttendanceOption={false} />
       )}
@@ -136,16 +157,6 @@ export function StepPanel({
       )}
       <StepPoints def={def} stepKey={stepKey} canEdit={canEdit && onChangeDef !== undefined} onChange={onChangeDef ?? (() => undefined)} />
       <StepDeciders def={def} stepKey={stepKey} canEdit={canEdit && onChangeDef !== undefined} onChange={onChangeDef ?? (() => undefined)} />
-      <h3>Réunions</h3>
-      {meetings.length === 0 ? (
-        <p className="muted">Aucune réunion de départ pour cette étape.</p>
-      ) : (
-        <ul>
-          {meetings.map((m, i) => (
-            <li key={i}>{m.title}</li>
-          ))}
-        </ul>
-      )}
       <h3>Activités</h3>
       {activities.length + startActivities.length === 0 ? (
         <p className="muted">Aucune activité attendue ni proposée au départ.</p>
