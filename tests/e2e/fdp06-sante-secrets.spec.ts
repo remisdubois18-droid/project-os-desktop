@@ -1,8 +1,8 @@
 /**
- * Constat FDP-06 (audit du 21/12/2026), dans l'application assemblée : pour une connexion **hors du poste**, une mention de
+ * Constats FDP-06 et FDP-07 (audit du 21/12/2026), dans l'application assemblée : pour une connexion **hors du poste**, une mention de
  * santé et un mot de passe écrits dans un élément partent sous étiquettes (« Santé 1 », « Secret 1 »), l'aperçu le dit
  * (« 1 mention de santé, 1 mot de passe ou clé ») ; le corps reçu par le service ne les porte pas ; la réponse affichée les
- * retraduit sur le poste. Même moyen d'essai que `ia-anon-etape1.spec.ts` :
+ * retraduit sur le poste ; le lieu du traitement est dit à l'aperçu et dans la liste des services (FDP-07). Même moyen d'essai que `ia-anon-etape1.spec.ts` :
  *
  * Moyen d'essai « en ligne » sans rien changer au produit ni lui faire lire une variable d'essai : un petit serveur
  * compatible OpenAI, propre à cet essai, écoute sur toutes les interfaces, et la connexion est saisie à l'adresse
@@ -106,6 +106,8 @@ test('assistant Projet en ligne : mention de santé et mot de passe sous étique
     const anonymized = preview.locator('[data-anonymized-preview="masque"]');
     await expect(anonymized).toBeVisible();
     await expect(preview).toContainText('2 mentions de santé, 1 mot de passe ou clé');
+    // FDP-07 : lieu du traitement dit à l'aperçu ; IA jointe à une adresse réseau du poste d'essai, donc « selon l'adresse ».
+    await expect(preview.locator('[data-processing-zone="depends"]')).toContainText('selon l’adresse saisie');
     const sentText = (await anonymized.locator('[data-sent-text]').textContent()) ?? '';
     expect(sentText).toContain('Agent en Santé 1 (Santé 2) ; mot de passe : Secret 1');
     // Le texte qui part (l'explication de l'aperçu cite « arrêt maladie » comme exemple : seul le texte envoyé compte).
@@ -119,6 +121,14 @@ test('assistant Projet en ligne : mention de santé et mot de passe sous étique
     for (const secret of SECRETS) expect(server.bodies[0]!, secret).not.toContain(secret);
     await expect(answer).toContainText(`L’agent est en ${SANTE} : prévoir un remplaçant ; changer ${MDP}.`);
     await expect(answer).not.toContainText('Santé 1');
+
+    // FDP-07 : la liste des services dit où chacun traite les données (capture de l'audit : « hors du poste » seulement).
+    await rubrique(nav, 'Services d’IA');
+    await expect(page.locator('tr[data-provider="deepseek"]')).toContainText('Chine (hors UE, sans décision d’adéquation)');
+    await expect(page.locator('tr[data-provider="mistral"]')).toContainText('Union européenne');
+    await expect(page.locator('tr[data-provider="xai"]')).toContainText('États-Unis (hors UE)');
+    await expect(page.locator('tr[data-provider-config]').first()).toContainText('Selon l’adresse saisie');
+    await shot(page, 'fdp07-liste-lieu-traitement');
   } finally {
     await app.close();
     await server.close();
