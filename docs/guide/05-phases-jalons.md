@@ -1,21 +1,7 @@
 # 5. Étapes, jalons, changements et clôture
 
-Cas d’usage : UC-09, UC-12, UC-19, UC-20, UC-22. [Retour au sommaire](README.md)
+[Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, copie du 2026-12-17) |
-|---|---|
-| Étapes, livrables, jalons de sortie — UC-09 | Vérifié sous Linux (e2e `phases.spec.ts`) |
-| Rôles de projet (pilote d’étape, décideur de jalon), information seulement — UC-09 (chantier R, lot R7) | `STATUS.md` : « vérifié (Linux), rôles de projet compris » ; e2e `phase-roles.spec.ts` et `fin-b1-roles.spec.ts` (attribuer, retirer, relance ; sans capture) ; aucun droit attaché aux rôles |
-| Éléments attendus, prérequis des jalons, exception justifiée et clôture réglés au Studio — UC-09, UC-12 (chantier STU, tranche stu-T1) | Sur la branche du chantier STU, non intégré : essai e2e `stu-jalons.spec.ts` (Linux) ; non essayé par une personne ni sous Windows |
-| Durée indicative d’une étape et date de jalon suggérée — UC-09 | Vérifié sous Linux (e2e `milestone-suggestion.spec.ts`) |
-| Décision de jalon : validé, avec réserves, refusé, exception justifiée — UC-20 | Vérifié sous Linux (e2e `phases.spec.ts`) |
-| Documents attendus d’une méthode (documents nommés, catégories, « fourni » seulement si réussi, « Créer ce document ») — UC-20, UC-22, UC-09 (Studio, lot SM-17) | Vérifié sous Linux (essais `sm17-*`, e2e `sm17-documents-attendus.spec.ts`) ; non essayé par une personne ni sous Windows |
-| Réunions attendues d’une méthode (réunions nommées, « tenue » seulement si l’état est « fait », « Planifier cette réunion », contrôle des présences en option) — UC-20, UC-22, UC-09, UC-30 (Studio, lot SM-20) | Vérifié sous Linux (essais `sm20-*`, e2e `sm20-reunions-attendues.spec.ts`) ; non essayé par une personne ni sous Windows |
-| Règles de la méthode « Si… alors… » (obligatoire, facultatif, ajouté, retiré ; obligation née après coup au prochain point) — UC-10, UC-20, UC-22 (Studio, lot SM-22) | Vérifié sous Linux (essais `sm22-*`, e2e `sm22-regles.spec.ts`) ; non essayé par une personne ni sous Windows |
-| Points de validation d’une étape, à deux niveaux (« Pour information », « Obligatoire »), exception justifiée réglée point par point, couleur de l’étape nommée — UC-20, UC-09 (Studio, lot SM-14) | Vérifié sous Linux (essais `sm14-*`, e2e `sm14-points.spec.ts`) ; non essayé par une personne ni sous Windows |
-| Demandes de changement, références, comparaison — UC-19 | Vérifié sous Linux (e2e `baselines.spec.ts`) |
-| Coût prévu dans les références — UC-19 (chantier R, lot R5) | `STATUS.md` : « vérifié (Linux), coût dans les références compris » (e2e `baselines-cost.spec.ts`, `fin-b1-cout-references.spec.ts`) ; capturé seulement si le module Finances est configuré, jamais inventé  |
-| Clôture, archivage, réouverture — UC-22 | Vérifié sous Linux (e2e `phases.spec.ts`, `fin-b1-archivage.spec.ts`) |
 
 Les exemples de ce chapitre utilisent la **Méthode par phases** fournie (Cadrage → Réalisation → Clôture). Ses étapes,
 livrables et prérequis sont des exemples : une méthode fournie ne se modifie pas, copiez-la dans le Studio pour les
@@ -51,7 +37,7 @@ autres éléments sont rattachés à une étape.
 Onglet **Étapes et jalons** : chaque étape se termine par un **jalon**, avec des **prérequis** contrôlés (par exemple
 « Au moins un livrable du cadrage est validé. ») ; les éléments en cause sont cités.
 
-**Éléments restés ouverts dans une étape passée (D-366).** Un élément est rattaché à l’étape en cours au moment de sa
+**Éléments restés ouverts dans une étape passée.** Un élément est rattaché à l’étape en cours au moment de sa
 création (champ **Étape** de sa fiche). S’il n’est ni terminé ni annulé quand son étape est passée, le jalon de l’étape en
 cours le compte avec les siens pour les prérequis « tous les éléments… » : une action créée pendant le cadrage et restée
 ouverte empêche **Validé** au jalon « Fin de réalisation ». L’onglet les cite sous **Éléments ouverts restés dans une étape
@@ -67,29 +53,25 @@ jamais l’appliquer d’office : **Utiliser cette date** (à côté de la date 
 
 ## Rôles de projet — information seulement
 
-> `STATUS.md` : UC-09 « vérifié (Linux), rôles de projet compris ». Aucun parcours e2e ne produit de capture pour
-> cette fonction.
-
 Dans le Studio, onglet **Étapes** : **Libellé du nouveau rôle de projet**, puis **Ajouter le rôle** (par exemple « Chef
 de projet », « Sponsor »). Chaque étape peut désigner un **Rôle pilote** et un **Rôle décideur du jalon**. Dans le
 projet, rubrique **Étapes et jalons**, attribuez une personne à chaque rôle (**Personne du rôle …**, **Enregistrer**) :
 l’étape rappelle alors le décideur attendu du jalon et le pilote. L’attribution est inscrite à l’historique.
 Le panneau d’une étape, sous **Décideurs attendus**, désigne aussi le **Rôle décideur du point « … »** de chaque point de validation
-et, sur la dernière étape, le **Rôle décideur du jalon de clôture**. L’écart entre l’auteur d’une décision et le décideur attendu se compare par le nom (mandat D-288, tranche J1).
+et, sur la dernière étape, le **Rôle décideur du jalon de clôture**. L’écart entre l’auteur d’une décision et le décideur attendu se compare par le nom.
 
 Ces rôles **ne donnent ni ne retirent aucun droit** : ce sont des informations. Pour un jalon à approbation réservée seulement, le rôle
 décideur restreint en plus qui peut valider (ci-dessous).
 
-**Approbation réservée** (mandat D-288, tranche J3) : si la méthode réserve un jalon au rôle décideur, seule la personne qui tient ce rôle, ou un délégataire prévu par la méthode
+**Approbation réservée** : si la méthode réserve un jalon au rôle décideur, seule la personne qui tient ce rôle, ou un délégataire prévu par la méthode
 (motif obligatoire, tracé « par délégation »), valide ou passe par exception justifiée ; un rôle non nommé bloque la validation
 (« Nommez le décideur… »). Sur un poste seul, la personne du poste décide, et l’historique le dit.
 
 Dans **Rôles du projet**, la colonne **Dans la méthode** dit ce que chaque rôle pilote et décide : le jalon de fin d’une étape,
-les points de validation et la clôture, suivis de « (approbation réservée) » quand la méthode lui réserve l’approbation (mandat
-D-288, tranche jalons-suites). Quand la fin de l’étape courante est réservée, **Mon travail → Décisions à prendre** le dit
+les points de validation et la clôture, suivis de « (approbation réservée) » quand la méthode lui réserve l’approbation. Quand la fin de l’étape courante est réservée, **Mon travail → Décisions à prendre** le dit
 (« réservée à « Responsable du budget » ») et, pendant l’absence déclarée du titulaire, dit qui peut décider à sa place.
 
-**Absence du titulaire** (mandat D-288, tranche j4a) : dans **Rôles du projet**, la ligne d’un rôle attribué propose **Absence du
+**Absence du titulaire** : dans **Rôles du projet**, la ligne d’un rôle attribué propose **Absence du
 titulaire…**. La fenêtre dit d’abord le délégataire prévu (par exemple « Délégataire prévu : Luc Petit (« Suppléant ») ») ; saisissez
 les deux dates (**Du**, **Au**, dates comprises), puis **Enregistrer** ; aucun motif n’est demandé. La ligne dit alors « absence de
 Marie Martin du 10/12 au 20/12 — délégataire prévu : Luc Petit (« Suppléant ») ». Vous ne choisissez jamais le délégataire : ce sont les
@@ -104,7 +86,7 @@ attribué n’a pas de bouton **Absence du titulaire…**. L’historique dit «
 « … retirée ». Pendant l’absence, la note d’un jalon réservé à ce rôle dit qui peut décider à la place du titulaire, et la décision prise
 ce jour-là le rappelle à l’historique (« pendant l’absence de … ») ; la règle de décision ne change pas.
 
-**Visa par délégation au jalon** (mandat D-288, tranche j4b ; D-297) : quand un document exige le visa d’un rôle (« Visas nominatifs »),
+**Visa par délégation au jalon** : quand un document exige le visa d’un rôle (« Visas nominatifs »),
 le visa d’un délégataire prévu compte à la place de celui du titulaire, si trois conditions sont réunies : une absence du titulaire,
 non retirée, est déclarée dans **Rôles du projet** ; le visa est daté dans cette absence (dates comprises ; pour un visa reçu, la date
 du visa saisie à l’inscription, sinon le jour où il a été inscrit) ; la personne qui vise est le délégataire nommé dans l’absence,
@@ -163,7 +145,7 @@ La fiche d’une action née d’une réserve montre la section **Éléments rel
 décision « Validé avec réserves » dont elle vient (décision d’une étape, d’un point ou de la clôture) ; un clic sur la décision
 ouvre son historique (**Étapes et jalons**, ou **Fiche projet** pour la clôture). La fiche de la réserve montre l’action en retour.
 
-**Méthodes fournies** (D-294). La **Méthode par phases** fournie avec Project OS porte un type **Réserve** depuis sa version
+**Méthodes fournies**. La **Méthode par phases** fournie avec Project OS porte un type **Réserve** depuis sa version
 1.4.0 : un projet neuf l’a d’office. Les méthodes prêtes à l’emploi le portent dans leurs versions 2.3.0 (Étapes contrôlées,
 Management de projet, Scrum, Kanban, Cycle en V, Services et changements) et 1.3.0 (Agile itératif, Agile à échéance fixe,
 Équipes d’équipes agiles, Hybride) : vous les ajoutez à l’espace par **Méthodes prêtes à l’emploi…**, jamais
@@ -173,8 +155,7 @@ un type « Réserve » : changez de version depuis la rubrique « Fiche projet �
 vous pouvez l’ajouter depuis « Méthodes prêtes à l’emploi… ». Avec ce type, la rubrique **Recette** apparaît (réserves
 et réserves des décisions de jalon ; ni campagnes ni matrice), **Réserve** s’ajoute à « Créer un autre type d’élément », et une
 réserve **Bloquante** compte dans les blocages du tableau de bord, des rapports et du portefeuille. Une réserve ne compte pas
-dans l’**avancement** (tableau de bord, portefeuille, points d’avancement, documents) : l’action qui la lève y compte déjà
-(décision D-295) ; les points déjà enregistrés gardent leurs valeurs. Un projet en cours resté en 1.3.0 de la Méthode par phases
+dans l’**avancement** (tableau de bord, portefeuille, points d’avancement, documents) : l’action qui la lève y compte déjà ; les points déjà enregistrés gardent leurs valeurs. Un projet en cours resté en 1.3.0 de la Méthode par phases
 affiche dans « Fiche projet » « La version 1.4.0 existe… » et le bouton **Examiner la migration vers 1.4.0** ; rien ne change
 tant que personne ne migre. Une copie de la Méthode par phases faite au Studio part désormais de la 1.4.0, avec le type
 « Réserve » et le rôle « réserves ». La personne et l’échéance se
@@ -239,7 +220,7 @@ pour un document de la fin du projet : le passage est refusé tant qu’il manqu
 (motif obligatoire, gardé dans l’historique). Une étape qui n’a aucun point de validation ne fait qu’un **rappel**, sans rien
 empêcher. 
 
-**Preuve exigée au jalon** (mandat D-288, lot 2). L’auteur de la méthode peut exiger, document par document, plus qu’un statut
+**Preuve exigée au jalon**. L’auteur de la méthode peut exiger, document par document, plus qu’un statut
 « fait » : une **pièce** (au moins un fichier déposé), une **version identifiée** (une version validée, sans version plus récente à
 examiner) ou, en plus de la version identifiée, des **visas nominatifs** des rôles choisis (favorables, avec ou sans réserves, posés
 ou reçus et inscrits) sur la version courante ou sur la version validée. La ligne de **Documents à fournir** dit alors ce qui manque
@@ -250,7 +231,7 @@ ligne « Preuve » de l’historique, lue avec le module Documents, garde sa ver
 gardé avec une décision ne dit que la preuve exigée. Sans ce réglage, rien ne change ; une version de méthode déjà publiée et les
 projets qui la suivent ne changent pas.
 
-**Visa avec réserves** (tranche j2b ; D-291, Q14). Quand la méthode indique qu’un visa « Favorable avec réserves » ne suffit pas, la
+**Visa avec réserves**. Quand la méthode indique qu’un visa « Favorable avec réserves » ne suffit pas, la
 ligne le dit (« preuve exigée : Visas nominatifs (Sponsor) sur la version courante — Un visa « Favorable avec réserves » ne suffit
 pas ») ; avec un tel visa, elle dit « visa de Marie Martin (« Sponsor ») avec réserves sur la version 2 : la méthode demande un visa
 favorable sans réserve » et où agir : faire changer le visa en « Favorable » dans l’encart **Visas** de la fiche du document (l’ancien
@@ -260,7 +241,7 @@ projet à une version de la méthode qui change ce réglage, l’aperçu du chan
 « Favorable avec réserves » ne suffit plus, pour les points à venir ; un point déjà décidé n’est pas rouvert. », ou « suffit de
 nouveau ») et la comparaison des versions dit « visa avec réserves : accepté → exclu ».
 
-**Sections à rédiger** (tranche j2b ; D-291, Q23). Pour un document qui exige une pièce, une version ou des visas, la ligne dit
+**Sections à rédiger**. Pour un document qui exige une pièce, une version ou des visas, la ligne dit
 aussi combien de sections restent « à rédiger » dans la version qui fait preuve, sinon dans la version courante (« 11 sections à
 rédiger dans la version 2 (pour information : le jalon n’en dépend pas) »). L’encart **Visas** le dit près de la version à viser et
 sur chaque circuit (« 13 sections à rédiger dans la version 1 — le visa reste possible »). Ce nombre ne bloque rien. Il n’est dit
@@ -478,7 +459,7 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   rien à reporter. ».
 - **Devise** : les montants des impacts sur le coût sont maintenant affichés dans la **devise du budget** de la méthode
   (« € » si le budget n’en règle pas).
-- **L’enveloppe monte avec le report** (décision du propriétaire, D-274) : le report au budget relève aussi l’**enveloppe**
+- **L’enveloppe monte avec le report** : le report au budget relève aussi l’**enveloppe**
   du projet du même montant, dans la même action. Une enveloppe de 10 000 € et une demande de +1 000 € donnent une
   ligne prévue à 1 000 € et une enveloppe de 11 000 € ; l’aperçu le dit avant (« Enveloppe : 10 000 € → 11 000 € ») et
   le message après (« Ligne budgétaire créée : prévu 1 000 € ; enveloppe relevée à 11 000 € »). Les autres lignes ne
@@ -492,7 +473,7 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   elle n’est pas touchée (« L’enveloppe a changé depuis le report : elle n’est pas remise. ») ). Une ligne gardée (changée
   depuis le report) garde aussi l’enveloppe relevée.
 
-- **Effet d’une économie approuvée** (décision du propriétaire, D-290 : au choix de la personne) : sur la rangée d’une économie
+- **Effet d’une économie approuvée** : sur la rangée d’une économie
   approuvée, la phrase « Impact sur le coût négatif (économie) : montré, jamais reporté. » reste, et **Choisir l’effet** ouvre un panneau
   à trois choix. **Constater plus tard** est coché par défaut : rien n’est écrit (« Rien n’est écrit : l’économie reste à constater plus
   tard. »). **Libérer** baisse l’enveloppe du projet du montant de l’économie ; vous choisissez la ligne qui porte la trace de l’effet, et

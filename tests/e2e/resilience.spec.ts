@@ -117,8 +117,9 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await expect(restore).toContainText('Camille Test');
   const target = join(poste2.root, 'restaurations', 'Espace DSI');
   await restore.getByLabel('Dossier du nouvel espace').fill(target);
-  // Nouveau poste, espace d'origine inaccessible : restauration à l'identique (la copie est présélectionnée, R-14).
-  await expect(restore.getByRole('radio', { name: 'Comme copie' })).toBeChecked();
+  // Nouveau poste sans espace (FSE-15, audit du 21/12/2026) : « À l'identique » est présélectionné ; la copie reste possible (R-14).
+  await expect(restore.getByRole('radio', { name: 'À l’identique' })).toBeChecked();
+  await restore.getByRole('radio', { name: 'Comme copie' }).check();
   await expect(restore.getByLabel('Nom de la copie')).toHaveValue('Espace DSI (copie)');
   await restore.getByRole('radio', { name: 'À l’identique' }).check();
   await expect(restore.getByLabel('Nom de la copie')).toBeHidden();
