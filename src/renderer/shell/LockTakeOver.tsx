@@ -15,6 +15,8 @@ export interface ForeignLock {
   host: string;
   since: string;
   user: string | null;
+  /** FDP-15 : `user` est le compte du système (verrou récent) ; faux : nom du profil (verrou d'une version antérieure). */
+  account: boolean;
   /** Verrou posé sur ce poste même (DATA-N02). */
   sameHost: boolean;
 }
@@ -22,11 +24,14 @@ export interface ForeignLock {
 /** Verrou d'un autre poste décrit par une erreur d'ouverture, sinon `null`. */
 export function foreignLockOf(error: ApiError | PosErrorData | null, directory: string | null): ForeignLock | null {
   if (!error || !directory || error.code !== 'WORKSPACE_LOCKED') return null;
-  const d = error.details as { host?: unknown; since?: unknown; user?: unknown; otherHost?: unknown; canTakeOver?: unknown } | undefined;
+  const d = error.details as { host?: unknown; since?: unknown; user?: unknown; account?: unknown; otherHost?: unknown; canTakeOver?: unknown } | undefined;
   if (!d || typeof d.host !== 'string' || typeof d.since !== 'string') return null;
   if (d.otherHost !== true && !(d.otherHost === false && d.canTakeOver === true)) return null;
-  return { directory, host: d.host, since: d.since, user: typeof d.user === 'string' ? d.user : null, sameHost: d.otherHost !== true };
+  return { directory, host: d.host, since: d.since, user: typeof d.user === 'string' ? d.user : null, account: d.account === true, sameHost: d.otherHost !== true };
 }
+
+/** « par le compte « X » » (compte du système), « par « X » » (verrou d'une version antérieure : nom du profil), ou rien. */
+const heldBy = (lock: ForeignLock) => (lock.user ? (lock.account ? ` par le compte « ${lock.user} »` : ` par « ${lock.user} »`) : '');
 
 export function LockTakeOverPanel({ lock, busy, onTakeOver }: { lock: ForeignLock; busy: boolean; onTakeOver: (lock: ForeignLock) => void }) {
   const [confirmed, setConfirmed] = useState(false);
@@ -35,7 +40,7 @@ export function LockTakeOverPanel({ lock, busy, onTakeOver }: { lock: ForeignLoc
       <section className="card lock-takeover" role="alert" aria-labelledby="lock-takeover-title" data-lock-takeover="same-host">
         <h2 id="lock-takeover-title">Espace peut-être encore ouvert sur ce poste</h2>
         <p>
-          L’espace <span className="mono">{lock.directory}</span> est marqué comme ouvert sur ce poste{lock.user ? ` par le compte « ${lock.user} »` : ''} depuis le{' '}
+          L’espace <span className="mono">{lock.directory}</span> est marqué comme ouvert sur ce poste{heldBy(lock)} depuis le{' '}
           {formatDateTime(lock.since)}.
         </p>
         <p>
@@ -60,7 +65,7 @@ export function LockTakeOverPanel({ lock, busy, onTakeOver }: { lock: ForeignLoc
       <h2 id="lock-takeover-title">Espace ouvert sur un autre poste</h2>
       <p>
         {/* FDP-15 (choix du propriétaire du 21/12/2026) : le compte qui tient l'espace est nommé, jamais le nom de l'ordinateur. */}
-        L’espace <span className="mono">{lock.directory}</span> est ouvert sur un autre poste{lock.user ? ` par le compte « ${lock.user} »` : ''} depuis le{' '}
+        L’espace <span className="mono">{lock.directory}</span> est ouvert sur un autre poste{heldBy(lock)} depuis le{' '}
         {formatDateTime(lock.since)}.
       </p>
       <p>
@@ -70,7 +75,7 @@ export function LockTakeOverPanel({ lock, busy, onTakeOver }: { lock: ForeignLoc
       </p>
       <label className="checkbox">
         <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} /> Je confirme que l’autre poste
-        {lock.user ? ` (compte « ${lock.user} »)` : ''} n’utilise plus cet espace
+        {lock.user ? (lock.account ? ` (compte « ${lock.user} »)` : ` (« ${lock.user} »)`) : ''} n’utilise plus cet espace
       </label>
       <p>
         <Button variant="danger" disabled={busy || !confirmed} onClick={() => onTakeOver(lock)}>

@@ -392,14 +392,14 @@ export class WorkspaceManager {
    * Qui tient le verrou (FDP-15, choix du propriétaire du 21/12/2026) : le nom du compte du système (session Windows) et
    * l'identifiant de ce poste ; jamais le nom de l'ordinateur. Compte illisible : le nom du profil, comme avant.
    */
-  private lockIdentity(actor: Actor): { user: string; station?: string } {
+  private lockIdentity(actor: Actor): { user: string; account: boolean; station?: string } {
     let account = '';
     try {
       account = userInfo().username.trim();
     } catch {
       /* compte du système illisible (rare) : nom du profil */
     }
-    return { user: account || actor.name, ...(this.opts.stationId ? { station: this.opts.stationId } : {}) };
+    return { user: account || actor.name, account: account !== '', ...(this.opts.stationId ? { station: this.opts.stationId } : {}) };
   }
 
   /**
@@ -801,6 +801,8 @@ export class WorkspaceManager {
       }
       const previous = lock.takenOver;
       if (previous) {
+        // FDP-15 : « le compte » seulement quand le verrou porte bien le compte du système (verrou d'une version antérieure : le profil).
+        const heldBy = previous.user ? (previous.account ? ` par le compte « ${previous.user} »` : ` par « ${previous.user} »`) : '';
         // Reprise d'un espace ouvert sur un autre poste (EC-24), ou resté « déjà ouvert » sur ce poste après un arrêt
         // brutal (DATA-N02), confirmée par l'utilisateur : tracée.
         session.tx(() =>
@@ -814,8 +816,8 @@ export class WorkspaceManager {
               previousUser: previous.user ?? null,
               previousSince: previous.since,
               summary: lock.takenOverSameStation
-                ? `Espace repris après confirmation : il semblait encore ouvert sur ce poste${previous.user ? ` par le compte « ${previous.user} »` : ''} (verrou resté après un arrêt brutal ou autre fenêtre du logiciel)`
-                : `Espace repris sur ce poste après confirmation : il était ouvert sur un autre poste${previous.user ? ` par le compte « ${previous.user} »` : ''}`,
+                ? `Espace repris après confirmation : il semblait encore ouvert sur ce poste${heldBy} (verrou resté après un arrêt brutal ou autre fenêtre du logiciel)`
+                : `Espace repris sur ce poste après confirmation : il était ouvert sur un autre poste${heldBy}`,
             },
           }),
         );
