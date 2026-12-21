@@ -65,9 +65,17 @@ describe('plafond du dépôt et poste d’essai', () => {
   it('lecteur .mpp préparé sur le poste d’essai Linux, et exigé par chaque passage de Vitest', () => {
     expect(readFileSync('scripts/ci/preparer-linux.sh', 'utf8')).toMatch(/node scripts\/prepare-mpp\.mjs --echantillons/);
     const wf = readFileSync('.github/workflows/verifications.yml', 'utf8');
-    const passages = wf.split('\n').filter((l) => /npx vitest run/.test(l));
-    expect(passages.length).toBe(2);
-    expect(wf.match(/PROJECT_OS_REQUIRE_MPP: '1'/g)?.length).toBe(2);
-    expect(wf.match(/node scripts\/ci\/essais-ignores\.mjs/g)?.length).toBe(2);
+    // Les deux passages qui bloquent (« contrôles et tests unitaires », suite complète) ; la couverture n'est qu'un relevé.
+    const tache = (nom: string) => {
+      const debut = wf.indexOf(`\n  ${nom}:\n`);
+      const fin = wf.indexOf('\n\n  ', debut + 1);
+      return wf.slice(debut, fin < 0 ? wf.length : fin);
+    };
+    for (const nom of ['rapide', 'complet']) {
+      const t = tache(nom);
+      expect(t, nom).toMatch(/npx vitest run/);
+      expect(t, nom).toContain("PROJECT_OS_REQUIRE_MPP: '1'");
+      expect(t, nom).toContain('node scripts/ci/essais-ignores.mjs vitest-rapport.json');
+    }
   });
 });
