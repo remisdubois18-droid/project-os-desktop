@@ -124,8 +124,11 @@ Demandes en brouillon rendues (relecture de la coordination et intégration à f
 | `durcissement` | n° 155 | SAP-03 point 1 tranché par le propriétaire (refuser un dossier trop large). FDP-04 : le propriétaire a choisi le verrouillage, qui change D-316 ; non codé (touche la garde des saisies, le préchargement et les réglages), plan dans la demande. `scripts/build.mjs` touché aussi par les n° 153 et Essais et fabrication : à assembler avec soin. |
 | `donnees-personnelles` | n° 159 | Nouvelle table propre au poste `meetings.0012_unsaved_copies`. Conflit attendu avec la n° 153 sur la même ligne de `backup/export.ts` (`STATION_ONLY_TABLES` : garder les deux tables) et dans `tests/unit/migrations-frozen.test.ts` (garder les deux empreintes). Propositions RGPD (FDP-08 à FDP-10) dans une nouvelle page RGPD du dossier d'exploitation, créée par la demande. Lecture de « tout ce qui est obligatoire » confirmée, avec l'effacement automatique en plus (chantier suivant). |
 
-Demandes encore en cours : Studio éditeur (n° 149, vérifications finales) ; Navigation (n° 160, surveille ses
-vérifications GitHub avec l'accord du propriétaire, sans fusionner).
+Demandes rendues ensuite : Studio éditeur (n° 149, niveau 3 cas b ; 179 parcours verts ; à reprendre pour
+« Annuler / Rétablir ») ; Navigation (n° 160, tranche 1 ; surveille ses vérifications GitHub avec l'accord du
+propriétaire, sans fusionner ; tranche 2 en attente de la tranche 1 de Fiabilité). Fiabilité attend que le
+propriétaire confirme lui-même, dans la conversation du chantier, l'envoi de la seconde branche : le chantier ne pousse
+pas une nouvelle branche sur la seule foi d'un message d'une autre session.
 
 Points ajoutés ou déplacés en cours de route par la coordination : ERG-17 (message en double de l'accueil) et FSE-07
 (confirmation) → Premiers pas ; NOV-10 point 4 → Navigation ; signal « importée d'un fichier » de la n° 153 à garder
@@ -139,6 +142,9 @@ Réponses du propriétaire rapportées par les chantiers (données dans leur con
 - Durcissement : SAP-03, refuser l'accès au contenu d'un dossier trop large (racine du disque, dossier personnel) ; FDP-04, verrouiller l'espace (changement de D-316, à écrire dans une nouvelle décision).
 - Données personnelles : mentions de santé masquées sans bloquer l'envoi ; lieu de traitement des IA affiché seul (pas de case « hors Union européenne », pas de réglage DSI) ; RGPD « tout ce qui est obligatoire » (lecture confirmée ci-dessous).
 - Chiffrement : copie de sécurité autonome gardée (D-315 maintenue).
+- Navigation : bloc d'outils de réunion replié sauf en Tenue (revient sur D-370) ; « + Action » dans Planning (revient
+  en partie sur D-443) ; Portefeuille ouvert sur « Vue d'ensemble » (revient en partie sur D-348) ; page « Choisir un
+  projet » gardée. Numéros de décision à attribuer à l'intégration.
 - Studio assistant : NOV-05, garder toutes les rubriques de la Méthode simple (D-443 inchangée) ; STU-05, conversion
   au format 2 dans un prochain chantier ; RCD-10 plus tard.
 
@@ -163,6 +169,13 @@ reporter dans `docs/DECISIONS.md` à l'intégration) :
 - Installation : nouveau réglage de sauvegarde programmée proposé à « garder les 10 dernières » (réglages existants
   inchangés) ; pas de réglages imposés par la DSI.
 - Premiers pas : « Votre nom » reste facultatif.
+- Studio éditeur : boutons « Annuler / Rétablir » (comme Word et Excel) au lieu de « Défaire / Refaire », choisi en
+  sachant que « Annuler » ferme aussi une fenêtre sans rien faire.
+- Redéfinition (même jour) : chaque projet doit pouvoir avoir son propre dossier, pas forcément au même endroit pour
+  chaque projet ; l'espace de travail, un seul dossier de préférence ailleurs que les projets, contient ce dont
+  l'application a besoin (méthodes…). Mots : « Espace de travail », toujours en entier ; « volets » pour les huit
+  parties du menu d'un projet (remplace « espaces » de D-443). Une étude sans code est lancée (consigne
+  [`etude-espace-projets`](consignes/etude-espace-projets.md)) avant toute décision de construction.
 - Données personnelles : trames livrées à faire relire par le délégué à la protection des données ; chantier suivant
   avec FDP-08 option A, FDP-09 option A et l'effacement automatique à la fin de la durée de conservation (FDP-09
   option B) ; pseudonymisation de l'historique écartée.
@@ -172,7 +185,8 @@ texte quand il n'y a aucune donnée) → Mots et messages ou Navigation ; conver
 NOV-01 point 5 (marqueur du noyau) ; lecture des OneNote, XLSB et de la transcription dans un cadre fermé (suite de
 SAP-06) ; outils RGPD (FDP-08 option A, FDP-09 options A et B : rappel et effacement automatique) ; code du projet devant la
 référence dans les écrans (RCD-19), après les demandes de Fiabilité et de Navigation ; interface servie par `app://`
-(SAP-11) ; redéfinition des notions d'espace et de projet avec le propriétaire (cadrage, avant FDP-11 et FDP-03) ; verrouillage de l'espace (FDP-04), après la tranche 2 de Fiabilité, qui pose la garde commune des saisies.
+(SAP-11) ; étude « Espace de travail et dossiers de projet » (lancée, avant FDP-11 et FDP-03) ; nouveaux mots « Espace de
+travail » et « volets » à l'écran et dans l'aide (Mots et messages, après Navigation) ; verrouillage de l'espace (FDP-04), après la tranche 2 de Fiabilité, qui pose la garde commune des saisies.
 
 Défauts nouveaux relevés par les chantiers, à inscrire dans `docs/STATUS.md` à l'intégration : Points d'avancement,
 « Fermer » le panneau du diaporama puis « Diffuser… » très vite peut afficher « modifié entre-temps » au lieu d'ouvrir la
