@@ -142,7 +142,8 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
 
   const needsPassword = data?.passwordSet !== true;
   const pwOk = pw.length === 0 ? !needsPassword : pw.length >= 8 && pw === pw2;
-  const canSave = destination.trim() !== '' && pwOk && !busy && data?.status !== 'newer';
+  // Réglage existant pas encore lu (lecture en échec) : rien ne s'enregistre, un « tout garder » ne passerait pas à 10 sans le dire.
+  const canSave = !!data && destination.trim() !== '' && pwOk && !busy && data.status !== 'newer';
 
   const act = async (label: string, fn: () => Promise<void>) => {
     onRunning(label);
