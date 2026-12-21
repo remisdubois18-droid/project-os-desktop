@@ -67,6 +67,8 @@ test('C1 : rouge = retard, colonne « Tâche », frise repliée, un seul formula
   // ---- Gantt (PIL-04, PIL-08)
   await ongletProjet(page, 'Planning', { exact: true });
   await page.getByRole('radiogroup', { name: 'Affichage du planning' }).getByRole('radio', { name: 'Gantt' }).check();
+  // D6 (PIL-01, D-479) : Méthode simple 1.15.0 — chemin critique, colonnes et « Autres commandes » sous « Planification avancée ».
+  await page.getByTestId('gantt-advanced-toggle').click();
   const view = page.getByTestId('gantt-view');
   const chart = page.getByRole('region', { name: 'Diagramme de Gantt' });
   const bar = (it: ItemLite) => chart.locator(`.wx-bar[data-task-id=":${it.id}"]`);

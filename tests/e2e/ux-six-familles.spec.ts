@@ -93,11 +93,13 @@ test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés
     { famille: 'Tâches', onglets: ['Liste des tâches', 'Kanban', 'Calendrier'] },
     { famille: 'Planning', onglets: ['Planning', 'Dépendances'] },
     // D-317 : la vue « Décisions » de la méthode est remplacée par le registre.
-    { famille: 'Risques et décisions', onglets: ['Risques et points ouverts', 'Registre des décisions'] },
+    // D6 (D-479) : Méthode simple 1.15.0, outils avancés éteints — « Risques » en liste simple ; Parties prenantes, Communications,
+    // Sondages, Schémas, Imports et Mises en production rangés derrière « Afficher les outils avancés ».
+    { famille: 'Risques et décisions', onglets: ['Risques', 'Registre des décisions'] },
     // D-363 : « Registre des réunions » est un onglet de l'écran « Réunions », plus une rubrique.
-    { famille: 'Réunions et communication', onglets: ['Réunions', 'Parties prenantes', 'Communications', 'Sondages'] },
+    { famille: 'Réunions et communication', onglets: ['Réunions'] },
     { famille: 'Budget et achats', onglets: ['Budget'] },
-    { famille: 'Documents', onglets: ['Documents', 'Schémas', 'Imports', 'Mises en production'] },
+    { famille: 'Documents', onglets: ['Documents'] },
     { famille: 'Fiche projet', onglets: ['Fiche projet', 'Historique', 'Éléments supprimés'] },
   ]);
   await ongletProjet(page, 'Réunions', { exact: true });

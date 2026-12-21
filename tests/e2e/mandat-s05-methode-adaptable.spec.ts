@@ -236,8 +236,8 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     await page.getByRole('button', { name: 'Ajouter la vue' }).click();
     const types = page.getByRole('group', { name: 'Types affichés dans la vue Contributions' });
     await types.getByRole('checkbox', { name: 'Contributions' }).check();
-    // Une vue neuve affiche d'abord le premier type de la méthode (« Actions ») : il est décoché.
-    await types.getByRole('checkbox', { name: 'Actions' }).uncheck();
+    // Une vue neuve affiche d'abord le premier type de la méthode (« Tâches », M1) : il est décoché.
+    await types.getByRole('checkbox', { name: 'Tâches' }).uncheck();
     await expect(types.getByRole('checkbox', { checked: true })).toHaveCount(1);
     await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
     await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();

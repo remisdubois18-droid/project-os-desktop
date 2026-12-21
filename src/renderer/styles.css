@@ -523,11 +523,6 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 .migration-panel h2 { font-size: var(--fs-texte); }
 .migration-targets, .migration-history { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .migration-targets li, .migration-history li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-/* D6 (REG-06, MOT-17) : versions antérieures, comparaison et copies repliées sous « Détails et autres versions ». */
-.migration-more { margin-top: 8px; }
-.migration-more > summary { cursor: pointer; color: var(--accent, inherit); }
-.migration-more[open] > summary { margin-bottom: 8px; }
-.migration-more h3 { font-size: var(--fs-texte); margin: 12px 0 4px; }
 .migration-plan h3 { margin-top: 18px; }
 .sheet { max-width: 860px; background: var(--surface); padding: 20px; border: 1px solid var(--border); border-radius: var(--radius); }
 .project-history .table { border: 1px solid var(--border); }

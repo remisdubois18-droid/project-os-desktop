@@ -14,6 +14,7 @@ import { resolveMenuBlock, type SimpleScreen } from '../../../core/methods/menu-
 import { ToolsPreferenceSchema, type ToolsPreference } from '../../../core/ui/layout';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import './advanced-tools.css';
 
 export const ADVANCED_TOOLS_LABEL = 'Afficher les outils avancés';
 export const TOOLS_SCOPE = 'tools' as const;

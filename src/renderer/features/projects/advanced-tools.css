@@ -1,0 +1,15 @@
+/* Chantier D6 de l'audit du 18/12/2026 (D-479) — feuille à part : les feuilles existantes restent identiques à leur base. */
+
+/* La case « Afficher les outils avancés », sous les espaces du menu du projet, quand la méthode range des rubriques. */
+.project-menu-tools { margin-top: 12px; padding: 8px 10px 0; border-top: 1px solid var(--sidebar-hover); }
+.project-menu-tools label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.project-menu-tools p { margin: 4px 0 0; }
+
+/* Planning en version simple (PIL-01) : le trait de marge totale n'est dessiné qu'avec la planification avancée. */
+.pos-gantt.is-simple .pos-gantt-float { display: none; }
+
+/* Fiche projet (REG-06, MOT-17) : versions antérieures, comparaison et copies repliées sous « Détails et autres versions ». */
+.migration-more { margin-top: 8px; }
+.migration-more > summary { cursor: pointer; color: var(--accent, inherit); }
+.migration-more[open] > summary { margin-bottom: 8px; }
+.migration-more h3 { font-size: var(--fs-texte); margin: 12px 0 4px; }

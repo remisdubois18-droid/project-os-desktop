@@ -7,7 +7,3 @@
 .project-space-button[aria-current='true'] { font-weight: 650; }
 .project-space-tabs { margin: 2px 0 6px 12px; padding-left: 6px; border-left: 2px solid var(--sidebar-hover); }
 .project-space-tab { font-size: var(--fs-info); }
-/* D6 (audit du 18/12/2026, D-479) : la case « Afficher les outils avancés », sous les espaces, quand la méthode range des rubriques. */
-.project-menu-tools { margin-top: 12px; padding: 8px 10px 0; border-top: 1px solid var(--sidebar-hover); }
-.project-menu-tools label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
-.project-menu-tools p { margin: 4px 0 0; }

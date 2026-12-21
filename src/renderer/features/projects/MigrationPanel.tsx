@@ -520,8 +520,8 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
     }
   };
 
-  // D6 (audit du 18/12/2026, REG-06, MOT-17 ; D-479) : une ligne d'état ; un bouton seulement pour une version plus récente ; versions
-  // antérieures, comparaison et copies rangées sous « Détails et autres versions », replié.
+  // D6 (audit du 18/12/2026, REG-06, MOT-17 ; D-479) : une ligne d'état ; un bouton seulement pour une version plus récente (ou une copie
+  // de la méthode faite dans l'espace) ; versions antérieures et comparaison rangées sous « Détails et autres versions », replié.
   const older = others.filter((m) => compareSemver(m.version, project.methodVersion) < 0);
   const active = project.status === 'active';
   const versionButton = (m: MethodVersionSummary) => (
@@ -540,8 +540,9 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
       {active && newer.length > 0 && (
         <>
           <p className="small" data-migration="reste-en-version">
-            Une nouvelle version de la méthode est disponible. « Examiner la migration » montre ce qui change, sans rien modifier : ce projet
-            reste en version {project.methodVersion} tant que vous ne changez pas de version.
+            <strong>Une nouvelle version de la méthode est disponible.</strong> Ce projet suit la version {project.methodVersion} de « {methodName} ».
+            La version {newer[0]!.version} existe : rien ne change pour ce projet tant que vous ne changez pas de version. « Examiner la migration »
+            montre ce qui change, sans rien modifier.
           </p>
           <ul className="migration-targets" aria-label="Versions plus récentes">
             {newer.map((m) => (
@@ -572,26 +573,26 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
             </ul>
           </>
         )}
-        {active && copies.length > 0 && (
-          <>
-            <h3>Changer pour une copie de cette méthode</h3>
-            <p className="small muted">
-              Copies faites dans cet espace à partir de la méthode du projet, éventuellement retouchées : le projet peut y passer en gardant ses
-              éléments. Le retour vers la méthode d’origine se fait seulement par « Annuler la migration », tant que rien n’a changé.
-            </p>
-            <ul className="migration-targets" aria-label="Copies de la méthode du projet">
-              {copies.map((m) => (
-                <li key={m.key} data-copy={m.key}>
-                  {m.name} <Badge>v{m.version}</Badge>
-                  <Button size="sm" onClick={() => setTarget({ key: m.key, version: m.version, name: m.name })}>
-                    Examiner le passage à « {m.name} »
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
       </details>
+      {active && copies.length > 0 && (
+        <>
+          <h3>Changer pour une copie de cette méthode</h3>
+          <p className="small muted">
+            Copies faites dans cet espace à partir de la méthode du projet, éventuellement retouchées : le projet peut y passer en gardant ses
+            éléments. Le retour vers la méthode d’origine se fait seulement par « Annuler la migration », tant que rien n’a changé.
+          </p>
+          <ul className="migration-targets" aria-label="Copies de la méthode du projet">
+            {copies.map((m) => (
+              <li key={m.key} data-copy={m.key}>
+                {m.name} <Badge>v{m.version}</Badge>
+                <Button size="sm" onClick={() => setTarget({ key: m.key, version: m.version, name: m.name })}>
+                  Examiner le passage à « {m.name} »
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {migrations.data && migrations.data.length > 0 && (
         <>
           <h3>Migrations</h3>
