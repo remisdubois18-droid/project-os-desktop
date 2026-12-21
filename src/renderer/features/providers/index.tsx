@@ -16,6 +16,7 @@ const ProvidersPage = lazyScreen(() => import('./ProvidersPage'), 'ProvidersPage
 const AssistantPage = lazyScreen(() => import('./AssistantPage'), 'AssistantPage');
 import './providers.css';
 import './sent-text.css';
+import './processing-place.css';
 import './assistant.css';
 import { lazyScreen } from '../../components/lazy-screen';
 
