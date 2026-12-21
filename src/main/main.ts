@@ -20,6 +20,7 @@ import { KeyShortcuts, readShortcutSettings, writeShortcutSettings } from './key
 import { DesktopReminders, electronNotificationPort, recordingNotificationPort } from './desktop-reminders';
 import { BackgroundMode, electronLoginItem, LOCKED_REMINDER_TEXT, lockedReminderDue, recordingLoginItem, startedInBackground, TRAY_ICON_16, TRAY_ICON_32, type LoginItemPort, type TrayFactory } from './background';
 import { ElectronHtmlPrinter } from './print-host';
+import { ElectronPdfTextReader } from './pdf-text-host';
 import { createCommunicationsHandlers, createShellHandlers } from './shell-handlers';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
 import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, localFileRequestAllowed, measureIpcBytes, weakeningSwitchesPresent } from './trust';
@@ -744,6 +745,8 @@ if (!app.requestSingleInstanceLock()) {
       // Processus Node séparés (transcription, XLSB, lecteur ONE, texte des PDF) par `utilityProcess` : aucun ne dépend
       // du fusible RunAsNode, coupé à la construction (SEC-02).
       nodeHost: electronNodeProcessHost,
+      // SAP-06 : texte des PDF reçus lu dans une fenêtre cachée en bac à sable, sans réseau ni fichiers.
+      pdfTextReader: new ElectronPdfTextReader(),
     });
     await started.start(
       {
