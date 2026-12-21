@@ -42,6 +42,11 @@ export interface Cockpit {
   overdue: CockpitEntry[];
   blocked: CockpitEntry[];
   nextAction: CockpitEntry | null;
+  /**
+   * Audit du 21/12/2026 (ERG-11) : première action ouverte qui n'est pas déjà « En retard » — l'encart « Prochaine action » du
+   * tableau de bord ne répète pas une ligne de l'encart « En retard ». `nextAction` reste inchangée (rapports, communications).
+   */
+  nextActionOnTime: CockpitEntry | null;
   pendingDecisions: CockpitEntry[];
   nextMeeting: CockpitEntry | null;
   nextMilestone: CockpitEntry | null;
@@ -248,6 +253,7 @@ export function computeCockpit(def: MethodDefinition, items: Item[], today: stri
     overdue,
     blocked,
     nextAction: openActions[0] ?? null,
+    nextActionOnTime: openActions.find((a) => !overdue.some((o) => o.id === a.id)) ?? null,
     pendingDecisions,
     nextMeeting: upcoming('meeting'),
     nextMilestone: upcoming('milestone'),
