@@ -85,7 +85,7 @@ test('incidents d’espace : verrou, version plus récente, lecture seule, dossi
   mkdirSync(join(wsDir, '.project-os.lock'));
   writeFileSync(
     join(wsDir, '.project-os.lock', `${nonce}.json`),
-    JSON.stringify({ nonce, pid: 4242, host: 'poste-bureau-2', since: '2026-11-12T17:30:00.000Z', appVersion: '0.9.0', user: 'Alex' }),
+    JSON.stringify({ nonce, pid: 4242, host: 'poste-bureau-2', since: '2026-11-12T17:30:00.000Z', appVersion: '0.9.2', user: 'Alex', account: true }),
   );
   ({ app, page } = await launch(s));
   const panneau = page.locator('[data-lock-takeover]');

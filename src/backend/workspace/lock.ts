@@ -6,8 +6,8 @@
  * un ancien binaire peut encore les remplacer sans protocole de génération. Sous Windows, le
  * renommage remplace un fichier : refus explicite et réserve dans `refuseFileReplacement`.
  */
-import { randomUUID } from 'node:crypto';
-import { lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { hostname, uptime } from 'node:os';
 import { join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
@@ -23,6 +23,8 @@ export interface LockInfo {
   since: string;
   appVersion: string;
   user?: string;
+  /** FDP-15 : `user` est le nom du compte du système (vrai), et non celui du profil (verrou d'une version antérieure). */
+  account?: boolean;
   /** Présent depuis le protocole de publication atomique (audit ARCH-003). */
   nonce?: string;
   /**
@@ -102,27 +104,59 @@ const codeOf = (e: unknown) => (e as NodeJS.ErrnoException).code;
 /** FDP-15 : fichier de l'identifiant de ce poste, dans le dossier des réglages du poste (jamais dans l'espace). */
 export const STATION_ID_FILE = 'station-id.json';
 
-/**
- * Identifiant de ce poste pour les verrous d'espace (FDP-15, choix du propriétaire du 21/12/2026) : tiré au hasard une fois, gardé
- * dans le dossier des réglages du poste, jamais montré. Fichier illisible ou impossible à écrire : un identifiant pour ce lancement
- * seulement (après un arrêt brutal, la reprise demandera alors une confirmation, comme pour un autre poste).
- */
-export function stationIdIn(settingsDir: string): string {
-  const file = join(settingsDir, STATION_ID_FILE);
+/** Secret du poste : 36 signes d'un identifiant tiré au hasard. */
+const SECRET = /^[a-f0-9-]{36}$/;
+
+function readSecret(file: string): { secret: string | null; damaged: boolean } {
   try {
     const id = (JSON.parse(readFileSync(file, 'utf8')) as { id?: unknown }).id;
-    if (typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id)) return id;
-  } catch {
-    /* absent ou illisible : créé ci-dessous */
-  }
-  const id = randomUUID();
-  try {
-    mkdirSync(settingsDir, { recursive: true, mode: 0o700 });
-    writeFileSync(file, JSON.stringify({ id }), { mode: 0o600 });
+    return typeof id === 'string' && SECRET.test(id) ? { secret: id, damaged: false } : { secret: null, damaged: true };
   } catch (e) {
-    logTech({ code: 'STATION_ID_UNSAVED', systemCode: systemCodeOf(e) });
+    return { secret: null, damaged: codeOf(e) !== 'ENOENT' };
   }
-  return id;
+}
+
+/**
+ * Identifiant de ce poste pour les verrous d'espace (FDP-15, choix du propriétaire du 21/12/2026), jamais montré : empreinte
+ * d'un secret tiré au hasard une fois (gardé dans le dossier des réglages du poste) ET du nom de l'ordinateur. Relecture du
+ * 21/12 : le dossier des réglages suit le compte (profil itinérant, dossiers redirigés) ; le secret seul donnerait le même
+ * identifiant sur deux ordinateurs du même agent, et le verrou vivant de l'un serait repris sans question par l'autre.
+ * L'empreinte change avec l'ordinateur ; elle ne permet pas de retrouver son nom, qui n'est écrit nulle part.
+ * Création sûre : fichier temporaire publié sans remplacer (un processus concurrent qui gagne : son secret est relu). Fichier
+ * abîmé : remplacé, signalé au journal technique. Impossible à écrire : un secret pour ce lancement seulement (après un arrêt
+ * brutal, la reprise demandera alors une confirmation, comme pour un autre poste).
+ */
+export function stationIdIn(settingsDir: string, computer: string = hostname()): string {
+  const file = join(settingsDir, STATION_ID_FILE);
+  let { secret, damaged } = readSecret(file);
+  if (!secret) {
+    const fresh = randomUUID();
+    const temp = `${file}.${fresh}.tmp`;
+    try {
+      mkdirSync(settingsDir, { recursive: true, mode: 0o700 });
+      writeFileSync(temp, JSON.stringify({ id: fresh }), { flag: 'wx', mode: 0o600 });
+      if (damaged) {
+        logTech({ code: 'STATION_ID_DAMAGED' });
+        renameSync(temp, file);
+      } else {
+        try {
+          linkSync(temp, file); // jamais par-dessus un secret écrit entre-temps par un autre processus
+          unlinkSync(temp);
+        } catch (e) {
+          if (codeOf(e) === 'EEXIST') unlinkSync(temp);
+          // Système de fichiers sans liens physiques (certains partages) : renommage si rien n'a été écrit entre-temps.
+          else if (readSecret(file).secret === null) renameSync(temp, file);
+          else unlinkSync(temp);
+        }
+      }
+      secret = readSecret(file).secret ?? fresh;
+    } catch (e) {
+      try { unlinkSync(temp); } catch { /* déjà parti */ }
+      logTech({ code: 'STATION_ID_UNSAVED', systemCode: systemCodeOf(e) });
+      secret = fresh;
+    }
+  }
+  return `poste-${createHash('sha256').update(`${secret}\n${computer.toLowerCase()}`).digest('hex').slice(0, 32)}`;
 }
 const incomplete = () => new PosError('WORKSPACE_LOCKED', 'Le verrou de cet espace est incomplet ou illisible. Il peut être en cours de publication : aucune reprise automatique n’a été faite. Fermez les autres instances avant de faire examiner ce verrou.');
 
@@ -140,7 +174,7 @@ function readOwner(path: string): { info: LockInfo; token: string | null } | nul
     const info = JSON.parse(readFileSync(token ? join(path, token) : path, 'utf8')) as LockInfo;
     if (!Number.isSafeInteger(info.pid) || info.pid <= 0 || typeof info.host !== 'string' || !info.host ||
         typeof info.since !== 'string' || !info.since || typeof info.appVersion !== 'string' ||
-        (info.user !== undefined && typeof info.user !== 'string') || (token && `${info.nonce}.json` !== token) ||
+        (info.user !== undefined && typeof info.user !== 'string') || (info.account !== undefined && typeof info.account !== 'boolean') || (token && `${info.nonce}.json` !== token) ||
         (info.uptimeAt !== undefined && !Number.isFinite(info.uptimeAt)) || (info.bootId !== undefined && typeof info.bootId !== 'string') || (info.procStart !== undefined && typeof info.procStart !== 'string')) throw incomplete();
     return { info, token };
   } catch (e) {
@@ -193,22 +227,20 @@ const transient = (e: unknown) => ['EPERM', 'EBUSY', 'EACCES'].includes(codeOf(e
 
 export class WorkspaceLock {
   private released = false;
-  private constructor(private readonly path: string, private readonly token: string, readonly takenOver: LockInfo | null) {}
-
-  /** Reprise confirmée d'un verrou de ce même poste (arrêt brutal, autre fenêtre), et non d'un autre poste. */
-  takenOverSameStation = false;
+  /** `takenOverSameStation` : reprise confirmée d'un verrou de ce même poste (arrêt brutal, autre fenêtre), et non d'un autre poste. */
+  private constructor(private readonly path: string, private readonly token: string, readonly takenOver: LockInfo | null, readonly takenOverSameStation = false) {}
 
   /**
    * `station` (FDP-15) : identifiant du poste écrit dans le verrou à la place du nom de l'ordinateur ; absent (essais) : le nom de
    * l'ordinateur, comme avant. `user` : nom du compte du système qui tient l'espace, montré dans le panneau de reprise.
    */
-  static acquire(path: string, appVersion: string, now: string, opts: { user?: string; takeOver?: LockTakeOver; station?: string } = {}): WorkspaceLock {
+  static acquire(path: string, appVersion: string, now: string, opts: { user?: string; account?: boolean; takeOver?: LockTakeOver; station?: string } = {}): WorkspaceLock {
     const nonce = randomUUID();
     const token = `${nonce}.json`;
     const procStart = processStartOf(process.pid);
     const bootId = currentBootId();
     const info: LockInfo = {
-      pid: process.pid, host: opts.station ?? hostname(), since: now, appVersion, nonce, ...(opts.user ? { user: opts.user } : {}),
+      pid: process.pid, host: opts.station ?? hostname(), since: now, appVersion, nonce, ...(opts.user ? { user: opts.user, ...(opts.account ? { account: true } : {}) } : {}),
       uptimeAt: uptime(), ...(bootId ? { bootId } : {}), ...(procStart ? { procStart } : {}),
     };
     const prepared = `${path}.${nonce}.pending`;
@@ -227,9 +259,7 @@ export class WorkspaceLock {
           renameSync(prepared, path);
           published = true;
           heldTokens.add(token);
-          const lock = new WorkspaceLock(path, token, takenOver);
-          lock.takenOverSameStation = takenOverSame;
-          return lock;
+          return new WorkspaceLock(path, token, takenOver, takenOverSame);
         } catch (e) {
           if (!['EEXIST', 'ENOTEMPTY', 'ENOTDIR', 'EISDIR', 'EPERM', 'EACCES'].includes(codeOf(e) ?? '')) throw e;
           const owner = readOwner(path);
@@ -261,15 +291,15 @@ export class WorkspaceLock {
           const confirmed = canTakeOver && opts.takeOver?.host === current.host && opts.takeOver.since === current.since;
           if (!stale && !confirmed) {
             // FDP-15 : le poste n'est jamais nommé (identifiant interne) ; le compte qui tient l'espace l'est.
-            const by = current.user ? ` par le compte « ${current.user} »` : '';
+            const by = current.user ? (current.account ? ` par le compte « ${current.user} »` : ` par « ${current.user} »`) : '';
             throw new PosError('WORKSPACE_LOCKED', opts.takeOver && canTakeOver
               ? otherHost
-                ? `Le verrou de l’espace a changé depuis son affichage : il est maintenant posé par un autre poste${by}. Rien n’a été repris.`
+                ? `Le verrou de l’espace a changé depuis son affichage : il est maintenant posé sur un autre poste,${by}. Rien n’a été repris.`
                 : 'Le verrou de l’espace a changé depuis son affichage. Rien n’a été repris.'
               : !otherHost
                 ? 'Cet espace est déjà ouvert par une autre fenêtre ou instance du logiciel.'
                 : `Cet espace est ouvert sur un autre poste${by}.`,
-            { host: current.host, since: current.since, user: current.user ?? null, otherHost, canTakeOver });
+            { host: current.host, since: current.since, user: current.user ?? null, account: current.account === true, otherHost, canTakeOver });
           }
           if (confirmed) {
             takenOver = current;

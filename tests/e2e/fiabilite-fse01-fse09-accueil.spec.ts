@@ -36,7 +36,7 @@ test('FSE-01 : reprise d’un espace chiffré ouvert ailleurs, mot de passe dema
     await expect.poll(() => existsSync(lockDir), { timeout: 15_000 }).toBe(false);
     const nonce = randomUUID();
     mkdirSync(lockDir);
-    writeFileSync(join(lockDir, `${nonce}.json`), JSON.stringify({ nonce, pid: 4242, host: 'poste-bureau-2', since: '2026-12-21T08:00:00.000Z', appVersion: '0.9.1', user: 'Camille' }));
+    writeFileSync(join(lockDir, `${nonce}.json`), JSON.stringify({ nonce, pid: 4242, host: 'poste-bureau-2', since: '2026-12-21T08:00:00.000Z', appVersion: '0.9.2', user: 'Camille', account: true }));
 
     await page.locator('.recent-open', { hasText: 'Espace partagé' }).click();
     const panel = page.locator('[data-lock-takeover]');
