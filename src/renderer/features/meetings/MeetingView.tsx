@@ -126,7 +126,11 @@ function toolsChoice(): boolean | null {
  */
 export function MeetingTools({ empty, inSession = false, children }: { empty: boolean; inSession?: boolean; children: ReactNode }) {
   const [choice, setChoice] = useState<boolean | null>(toolsChoice);
-  const open = choice === null ? inSession : !choice;
+  // Relecture du 21/12 : ouvert une fois en Tenue, le bloc le reste pour cette réunion (un enregistrement lancé garde ses boutons
+  // Arrêter et Pause en vue quand on passe au compte rendu).
+  const [seenInSession, setSeenInSession] = useState(inSession);
+  if (inSession && !seenInSession) setSeenInSession(true);
+  const open = choice === null ? inSession || seenInSession : !choice;
   if (empty)
     return (
       <p className="meetings-no-audio small" role="note">

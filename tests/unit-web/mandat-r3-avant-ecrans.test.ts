@@ -107,7 +107,7 @@ describe('r3-avant — bloc « Avant la séance » (RD-1b)', () => {
     const html = view();
     const text = strip(html);
     // Audit du 21/12 (NOV-06, ERG-02) : rangés sous un seul bloc replié, après « Horaire et lieu » ; les rôles ne sont plus répétés.
-    expect(html).toMatch(/<details class="[^"]*meetings-fold[^"]*" data-before-recording="true"><summary>Enregistrer la réunion \(facultatif\)<\/summary>/);
+    expect(html).toMatch(/<details class="[^"]*meetings-fold[^"]*" data-before-recording="true"><summary><h3>Enregistrer la réunion \(facultatif\)<\/h3><\/summary>/);
     expect(html.indexOf('data-before-recording')).toBeGreaterThan(html.indexOf('Modalité et lien d’accès'));
     expect(text).not.toContain('Marie Martin — Présidente');
     const mic = html.slice(html.indexOf('data-before-mic'));

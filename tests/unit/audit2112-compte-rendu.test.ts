@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import type { AgendaPoint } from '../../src/core/contracts/api/meetings';
 import { DEFAULT_MEETING_TYPE } from '../../src/core/meetings/config';
 import { buildMinutes, editableBody, EMPTY_SECTION, SECTION_PLACEHOLDERS, storedBody } from '../../src/core/meetings/minutes';
+import { mergeRegeneratedSections, onlyAgendaTitles } from '../../src/core/meetings/merge';
 import { noteMethod } from '../fixtures/documents/method';
 
 const method = noteMethod();
@@ -62,12 +63,31 @@ describe('NOV-07 — section vide affichée vide, avec un exemple grisé', () =>
 
   it('laissée vide, une section reste « Aucun élément. » ; une section libre reste vide', () => {
     expect(storedBody('validated', '')).toBe(EMPTY_SECTION);
-    expect(storedBody('validated', '  \n')).toBe(EMPTY_SECTION);
+    // Une espace tapée en premier n'est pas avalée (relecture du 21/12).
+    expect(storedBody('validated', ' ')).toBe(' ');
     expect(storedBody('validated', 'A-1 Écrire')).toBe('A-1 Écrire');
     expect(storedBody('free', '')).toBe('');
   });
 
   it('chaque nature de section a son exemple', () => {
     for (const s of DEFAULT_MEETING_TYPE.sections) expect(SECTION_PLACEHOLDERS[s.kind]).toBeTruthy();
+  });
+});
+
+describe('NOV-07 — brouillon d’avant la mise à jour, régénéré', () => {
+  const sec = (body: string) => [{ key: 'faits', body }];
+  it('« Faits » rempli sur « Aucun élément. » : les seuls sous-titres ajoutés ne créent pas de conflit, le texte est gardé', () => {
+    const r = mergeRegeneratedSections(sec(EMPTY_SECTION), sec('Budget validé.'), sec('1. Budget\n\n2. Calendrier'));
+    expect(r.conflicts).toEqual([]);
+    expect(r.sections[0]!.body).toBe('Budget validé.');
+  });
+  it('une vraie note nouvelle reste un conflit à trancher (rien n’est perdu)', () => {
+    const r = mergeRegeneratedSections(sec(EMPTY_SECTION), sec('Budget validé.'), sec('1. Budget\n   Réserve levée'));
+    expect(r.conflicts.map((c) => c.key)).toEqual(['faits']);
+  });
+  it('sous-titres seuls reconnus', () => {
+    expect(onlyAgendaTitles('1. Budget\n\n2. Calendrier')).toBe(true);
+    expect(onlyAgendaTitles('1. Budget\n   note')).toBe(false);
+    expect(onlyAgendaTitles('')).toBe(false);
   });
 });

@@ -12,3 +12,4 @@
 .meetings-fold > summary .muted { font-weight: 400; }
 .meetings-fold[open] > summary { margin-bottom: 6px; }
 .meetings-fold > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.meetings-fold > summary h3 { display: inline; font-size: inherit; margin: 0; }

@@ -35,9 +35,12 @@ export function editableBody(kind: MinutesSection['kind'], body: string): string
   return kind !== 'free' && body === EMPTY_SECTION ? '' : body;
 }
 
-/** Inverse de `editableBody` : une section (hors section libre) laissée vide reste « Aucun élément. », comme à la génération. */
+/**
+ * Inverse de `editableBody` : une section (hors section libre) laissée vide reste « Aucun élément. », comme à la génération.
+ * Seule une zone tout à fait vide est concernée : une espace ou un retour à la ligne tapé en premier est gardé.
+ */
 export function storedBody(kind: MinutesSection['kind'], typed: string): string {
-  return kind !== 'free' && typed.trim() === '' ? EMPTY_SECTION : typed;
+  return kind !== 'free' && typed === '' ? EMPTY_SECTION : typed;
 }
 
 /** Exemple grisé d'une section vide, selon sa nature (NOV-07). */

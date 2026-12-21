@@ -39,6 +39,11 @@ describe('NOV-12 — phrase de tête du budget', () => {
     expect(budgetHeadline(s).parts.at(-1)).toEqual({ key: 'remaining', label: 'Reste disponible', value: 1200 });
   });
 
+  it('reste disponible ligne par ligne : un paiement sur une ligne non commandée compte aussi (relecture du 21/12)', () => {
+    const s = computeBudget(def, resolveFinanceConfig(def), [line('B-1', { montant_engage: 600 }), line('B-2', { montant_realise: 800 })], { enveloppe_budgetaire: 2000 });
+    expect(budgetHeadline(s).parts.at(-1)).toEqual({ key: 'remaining', label: 'Reste disponible', value: 600 });
+  });
+
   it('enveloppe déclarée mais vide : montants seuls, et le lien vers la fiche projet quand on peut écrire', () => {
     const s = computeBudget(def, resolveFinanceConfig(def), [line('B-1', { montant_prevu: 24000 })], {});
     expect(budgetHeadline(s).envelopeMissing).toBe(true);

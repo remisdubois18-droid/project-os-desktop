@@ -470,7 +470,9 @@ export function BeforeSessionView({ detail, source, panels }: { detail: MeetingD
       </section>
 
       <details className="meetings-block meetings-fold before-session" data-before-recording>
-        <summary>{BEFORE_SESSION_TEXTS.recordingTitle}</summary>
+        <summary>
+          <h3>{BEFORE_SESSION_TEXTS.recordingTitle}</h3>
+        </summary>
         <p className="small muted">{BEFORE_SESSION_TEXTS.intro}</p>
 
         {panels}
