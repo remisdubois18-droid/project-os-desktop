@@ -833,7 +833,7 @@ export function BackupPage() {
             setDeleteAuto(null);
             void run('Suppression de la sauvegarde de sécurité…', async () => {
               try {
-                await call('backup.deleteAutomatic', { fileName: target.fileName });
+                await call('backup.deleteAutomatic', { copyName: target.fileName });
                 toast.success('Sauvegarde de sécurité supprimée');
               } finally {
                 autos.reload();

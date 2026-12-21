@@ -160,13 +160,13 @@ describe('RCD-09 / FSE-11 : sauvegardes de sécurité d’avant mise à jour', (
 
     // Jamais un chemin, jamais un autre dossier, jamais un fichier qui n'est pas une sauvegarde.
     for (const fileName of ['../../projectos.json', 'sous/dossier.posbackup', 'notes.txt', '.efface-x.posbackup']) {
-      await expect(app.call('backup.deleteAutomatic', { fileName })).rejects.toMatchObject({ code: 'VALIDATION' });
+      await expect(app.call('backup.deleteAutomatic', { copyName: fileName })).rejects.toMatchObject({ code: 'VALIDATION' });
     }
-    await expect(app.call('backup.deleteAutomatic', { fileName: 'avant-migration-2020-01-01T08-00-00-000Z.posbackup' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(app.call('backup.deleteAutomatic', { fileName: kept })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('lecture seule') });
+    await expect(app.call('backup.deleteAutomatic', { copyName: 'avant-migration-2020-01-01T08-00-00-000Z.posbackup' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(app.call('backup.deleteAutomatic', { copyName: kept })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('lecture seule') });
     expect(copies(dir)).toEqual([auto!.fileName, kept].sort());
 
-    const r1 = await app.call('backup.deleteAutomatic', { fileName: auto!.fileName });
+    const r1 = await app.call('backup.deleteAutomatic', { copyName: auto!.fileName });
     expect(r1).toMatchObject({ fileName: auto!.fileName, size: auto!.size });
     expect(copies(dir)).toEqual([kept]);
     expect(await app.call('backup.listAutomatic')).toHaveLength(1);
