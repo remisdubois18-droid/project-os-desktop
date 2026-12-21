@@ -12,6 +12,7 @@ describe('chemins de l’éditeur de méthode', () => {
     expect(targetOf('objectTypes[1].rules[0]')).toEqual({
       tab: 'types',
       typeIndex: 1,
+      typeSection: 'rules',
       ids: ['studio-objectTypes-1-rules-0-label', 'studio-objectTypes-1-rules-0-message', 'studio-objectTypes-1-rules-0', 'studio-objectTypes-1-rules', 'studio-objectTypes-1', 'studio-objectTypes'],
     });
     expect(targetOf('workflows[2].transitions[0].conditions')).toMatchObject({ tab: 'workflows', workflowIndex: 2 });
