@@ -14,6 +14,7 @@ import { shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { api, evenements, ouvrirSondages, type SurveyLite } from '../fixtures/sondages/e2e';
 import { INSUFFICIENT_MESSAGE, fromTemplate } from '../../src/core/surveys';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 
 interface MeetingLite {
   meeting: { id: string; ref: string };
@@ -33,6 +34,7 @@ async function reunion(page: Page, projectId: string, title: string): Promise<{ 
   await api(page, 'meetings.addParticipant', { meetingId: m.meeting.id, name: ABSENT, attendance: 'excused' });
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator(`.meetings-row[data-item-ref="${m.meeting.ref}"]`).click();
+  await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
   const view = page.locator(`.meetings-meeting[data-meeting-ref="${m.meeting.ref}"]`);
   await expect(view).toBeVisible();
   const panel = view.locator('[data-survey="reunion"]');

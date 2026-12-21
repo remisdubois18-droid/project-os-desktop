@@ -179,6 +179,7 @@ test('(c) faux micro : pause puis reprise ; la carte dit « Propos non recueilli
     await api(page, 'recordings.setNotice', { notice: NOTICE });
     await api(page, 'recordings.recordConsent', { meetingId: meeting.id, decision: 'granted', participantsInformed: true });
     await openMeeting(page, 'Réunions internes', 'R-1');
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);
     const caps = () => api<Cap[]>(page, 'recordings.captures', { meetingId: meeting.id });
     await panel.getByRole('button', { name: 'Démarrer l’enregistrement' }).click();
@@ -226,6 +227,7 @@ test('(e) transcription simulée avec « Ne pas garder le son » : le son est su
     await api(page, 'recordings.setNotice', { notice: NOTICE });
     await api(page, 'recordings.recordConsent', { meetingId: meeting.id, decision: 'granted', participantsInformed: true });
     await openMeeting(page, 'Projet son', 'R-1');
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);
     await stubOpenDialog(app, audio);
     await panel.getByRole('button', { name: 'Importer un fichier audio…' }).click();
