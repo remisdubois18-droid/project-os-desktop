@@ -1,15 +1,9 @@
 # 6. Risques et budget
 
-Cas d’usage : UC-17, UC-18. [Retour au sommaire](README.md)
+[Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, copie du 2026-12-17) |
-|---|---|
-| Risques : registre, matrice, cotation configurable — UC-17 | Vérifié sous Linux, sur les méthodes fournies simple et par phases (e2e `risks.spec.ts`, `view-columns.spec.ts`, `d352-methodes-fournies-parcours.spec.ts`) |
-| Budget, achats, charge et capacité — UC-18 | Vérifié sous Linux ; budget sur méthode configurée, marchés et achats dans la Méthode par phases fournie (e2e `finance.spec.ts`, `finance-capacity-unit.spec.ts`) |
-| Encarts Risques et Budget au tableau de bord | Vérifié sous Linux (e2e `risks.spec.ts`) |
 
-> **Les risques sont actifs dans les deux méthodes fournies** (Méthode simple et Méthode par phases : rubrique **RAID**,
-> D-352), **le budget aussi** depuis la Méthode simple 1.12.0 et la Méthode par phases 1.10.0 (D-393) : rubrique
+> **Les risques sont actifs dans les deux méthodes fournies**, **le budget aussi** depuis la Méthode simple 1.12.0 et la Méthode par phases 1.10.0 : rubrique
 > **Budget** dans l’espace « Budget et achats », lignes budgétaires (catégorie, montants prévu, commandé et payé), encart **Budget** au tableau de
 > bord et colonne Budget du portefeuille ; l’enveloppe est le **Budget envisagé** de la fiche. Dans la Méthode par phases,
 > une commande ou une facture reliée à une ligne y est comptée. Aucun seuil d’alerte n’est imposé. Pour aller plus loin
@@ -130,8 +124,7 @@ graphique** ouvre un tableau des mêmes valeurs ; un lecteur d’écran lit une 
 par catégorie : 2 catégories. Matériel : … ; dépassement. »). Les barres portent aussi des motifs, pour ne pas dépendre
 de la couleur seule. Le graphique suit le thème clair ou sombre sans recharger ; à l’impression, il garde une largeur
 fixe et le tableau des données est imprimé ouvert. Si le graphique ne peut pas s’afficher, un message le dit et le
-tableau des données reste. Intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-11-19) ; essayé par le chantier
-(e2e `bao-6-graphiques.spec.ts`) ; Windows non vérifié.
+tableau des données reste.
 
 ### Prévision du budget
 
@@ -205,7 +198,6 @@ Ancienne méthode qui désignait un champ « Cause du dépassement » : la cause
 montrée** (« cause d’un ancien champ, à confirmer dans l’outil »), mais l’alerte reste une fois, jusqu’à ce que vous
 la confirmiez dans la boîte (elle y est préremplie) ou cliquiez « Marquer vu ». Un ancien champ de coût est lu de même
 tant que le coût de l’outil est vide. Une ancienne clé dont le champ a disparu est ignorée (le Studio dit « (ignoré) »).
-Intégré au produit assemblé et essayé sous Linux (vérification complète du 2026-11-26) ; Windows non vérifié (chantier BAO-8, relances 1 à 3 de l’étape 4a).
 
 ### Dépassements
 
@@ -241,7 +233,6 @@ Limites : une ligne **supprimée**, ou dont le type n’est plus budgétaire, so
 dans l’historique de la ligne et dans le Journal, et une ligne restaurée y revient. Le commandé et le payé sont lus avec
 les champs de la version actuelle de la méthode : après un changement de version qui a changé ces champs, les dépassements
 d’avant sont moins sûrs (la section le dit). Une ligne copiée sans son historique a un départ « non connu ».
-Intégré au produit assemblé et essayé sous Linux (vérification complète du 2026-11-26) ; Windows non vérifié (chantier BAO-8, étape 4d et sa relance 1).
 
 ### Par année et par nature
 
@@ -249,8 +240,7 @@ Chaque ligne compte pour l’**année civile de sa date** : le champ désigné p
 de la ligne »), sinon la date ou l’échéance du type ; sans date, « Sans année ». Un graphique et un tableau **par
 année** suivent le graphique par catégorie (le coût final estimé est dans le tableau, pas dans le graphique). Un
 tableau **par nature** apparaît quand la méthode désigne un champ liste de nature (Studio, « Nature (liste) ») ; la
-méthode d’exemple propose « Investissement » et « Fonctionnement », options modifiables. Intégré au produit assemblé
-et essayé sous Linux (vérification complète du 2026-11-26) ; Windows non vérifié (chantier BAO-8, étape 1).
+méthode d’exemple propose « Investissement » et « Fonctionnement », options modifiables.
 
 **Une ligne sur plusieurs années.** Quand la méthode désigne une « **Fin de la ligne** » (Studio, bloc Finance, champ
 date), la ligne couvre les années civiles de sa date à sa fin (sans fin, ou fin avant la date : une seule année). Son
@@ -277,7 +267,6 @@ d’une ligne sans date à répartition lisible, vont en « **Année non connue*
 La ligne entière — son nombre, son coût final estimé, ses restes et son écart — compte dans la rangée qui porte son
 commandé et son payé ; les rangées nées de la seule répartition ne portent que du prévu. Pour chaque colonne, la somme des
 rangées égale les totaux du projet. Les tableaux par année de l’écran et de l’export ont les mêmes rangées.
-Chantier BAO-8 (sous-étape 4c-2). Intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-11-27) ; Windows non vérifié.
 
 **Pièces d’achat liées à une ligne.** Quand la méthode a aussi le module « Marchés et achats », les commandes et les
 factures non annulées dont le champ « Ligne budgétaire » désigne une ligne sont lues avec le budget :
@@ -297,7 +286,6 @@ factures non annulées dont le champ « Ligne budgétaire » désigne une ligne 
   remplacés ;
 
 
-Chantier BAO-8 (sous-étape 4c-3). Intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-11-27) ; Windows non vérifié.
 
 ### Exporter le budget
 
@@ -320,7 +308,7 @@ payer côte à côte (toujours présents, « — » quand la méthode ne les sui
 colonnes **Dépassement du commandé** (son état), **Cause du dépassement**, **Coût du dépassement** (un nombre au format
 de la devise dans le classeur), **Origine du coût du dépassement** (saisi dans l’outil, ancien champ, calculé) et
 **Dépassement vu** (« Oui » ou « — ») ; une ligne annulée y écrit « — ». L’alerte est nommée « Dépassement à
-expliquer » (cause obligatoire) ou « Dépassement du commandé » (cause facultative) ; il n’y a pas d’enveloppe par année. Intégré au produit assemblé et essayé sous Linux (vérification complète du 2026-11-26) ; Windows non vérifié (chantier BAO-8, étape 2).
+expliquer » (cause obligatoire) ou « Dépassement du commandé » (cause facultative) ; il n’y a pas d’enveloppe par année. 
 
 ### Coût des ressources au budget
 
@@ -354,9 +342,7 @@ du coût échoue, l’écran lit « **Coût des ressources non lu : sa lecture a
 Le **réalisé valorisé** (temps passés × taux) n’est pas relié dans cette version : aucun montant. L’export du budget
 reprend ce bloc : le fichier contient donc le total du coût des ressources ; transmettez-le en connaissance de cause.
 
-Le coût des ressources n’a pas d’année (aucune ventilation par année). Intégré au produit assemblé et essayé sous
-Linux (vérification complète du 2026-11-26) ; Windows non vérifié (chantier BAO-8, étape 3 ; budget complet sur les
-coûts finaux estimés et son alerte : sous-étape 4b).
+Le coût des ressources n’a pas d’année (aucune ventilation par année).
 
 ### Valeur acquise
 
@@ -425,16 +411,14 @@ jamais 0. « Voir les données du graphique » en donne le tableau.
 Quand aucun taux n’est appliqué, ou qu’il n’y a ni charge ni temps passé, la section montre les chiffres des seules
 lignes du budget et le dit (« Coût des personnes non compté… »).
 
-Chantier BAO-24 (étapes 2a et 2b). Intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-12-01) ;
-Windows non vérifié. Courbe en S (étape 3, chantier FINITIONS-D280) : essayée sous Linux par le chantier (e2e
-`bao24-valeur-acquise.spec.ts`, thème clair et sombre), intégrée ; Windows non vérifié. La valeur acquise n'est connue qu'à la
+La valeur acquise n'est connue qu'à la
 date d'état : sa « courbe » est aujourd'hui un point seul (les valeurs prévue et réelle, elles, sont cumulées par période).
 
 ## Charge et capacité
 
 Onglet **Charge** : charge par ressource et par période (semaine ou mois, selon la méthode), à partir des éléments
 (responsable, dates, charge). Saisissez la **capacité** d’une personne ; une surcharge est signalée avec son calcul.
-**Une personne n’a qu’une capacité** (D-328) : elle est rangée sur sa fiche (liste des personnes) et vaut pour **tous
+**Une personne n’a qu’une capacité** : elle est rangée sur sa fiche (liste des personnes) et vaut pour **tous
 les projets et pour le portefeuille** ; la saisir ou la modifier ici la change partout, et le message de confirmation
 le dit. Elle se saisit dans une unité (j, h…) et pour une période (semaine ou mois) : une capacité saisie dans une
 autre unité ou pour une autre période que celles de la méthode du projet est signalée, jamais convertie. Elle reste sur
@@ -463,8 +447,6 @@ Limite : une ressource est un **nom libre** (champ personne) ; deux noms proches
 absence, la case « Alsace-Moselle ») sur une date passée recompte aussi la charge et la capacité de cette période passée.
 
 ### Lisser la charge
-
-*Section du chantier BAO-26, étape 4 (UC-18) : intégrée et vérifiée sur le produit assemblé (Linux, vérification complète du 2026-11-27) ; Windows non vérifié.*
 
 Onglet **Lissage** (présent quand la méthode configure la charge, comme la rubrique « Charge ») : le bouton **Proposer un lissage** cherche, pour chaque période en
 surcharge de la rubrique « Charge », des éléments à repousser pour que la charge de chaque personne tienne dans sa capacité. Il ne fait que **proposer** :
@@ -504,9 +486,6 @@ cette partie. Un élément suivi par une tâche d’un autre projet, ou par une 
 lien ne pourrait pas être vérifié).
 
 ## Ressources : taux, affectations et coût
-
-*Paragraphe du chantier BAO-5 (UC-18) : intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-11-20 pour l’onglet, du 2026-11-23 pour la charge partagée du portefeuille) ; Windows non vérifié
-(l’état fait foi dans `STATUS.md`).*
 
 La rubrique **Ressources** d’un projet (à côté de « Budget » et de « Charge », quand la méthode du projet compte une charge) sert à **prévoir une charge et un
 coût** : qui porte quelle part de la charge d’un élément, et ce que cette charge coûte au taux de chaque personne. Il ne note ni ne classe personne, et ne
@@ -569,16 +548,12 @@ Limites :
 
 ## Personnes : liste, choix et fusion confirmée
 
-*Paragraphe du chantier RES-PERS (UC-18, UC-16) : intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-11-18) ; Windows non vérifié
-(l’état fait foi dans `STATUS.md`).*
-
 La **Liste des personnes** (rubrique « Liste des personnes » du menu, dans « Travail », ou lien « Liste des personnes… » au-dessus de la charge du
 projet et de la charge partagée du portefeuille) garde les personnes proposées dans les champs « personne » : vous y inscrivez les personnes
-(un prestataire, par exemple). Une personne a un nom, ses autres écritures et sa **capacité** (colonne « Capacité »,
-D-328), qui vaut pour tous les projets et le portefeuille. Dans un champ « personne », choisissez le nom dans la liste
-proposée : **la saisie libre n’est plus possible** (D-319, ci-dessous).
+(un prestataire, par exemple). Une personne a un nom, ses autres écritures et sa **capacité**, qui vaut pour tous les projets et le portefeuille. Dans un champ « personne », choisissez le nom dans la liste
+proposée : **la saisie libre n’est plus possible**.
 
-**Une personne, une fiche (D-319).** Chaque champ « personne » (responsable d’une action, propriétaire d’un risque, champs « personne » du projet) est
+**Une personne, une fiche.** Chaque champ « personne » (responsable d’une action, propriétaire d’un risque, champs « personne » du projet) est
 une liste : « — », les personnes de la liste, puis « Ajouter une personne… », qui inscrit la personne dans la liste et la choisit. Un nom très proche
 d’une personne déjà inscrite (« camille auditrice » face à « Camille Auditrice ») est refusé : la fenêtre propose la personne de la liste. Une valeur
 ancienne qui n’est pas dans la liste reste affichée « (hors liste) » jusqu’au prochain choix. Renommer une personne ou fusionner deux personnes met le
@@ -591,9 +566,6 @@ de les fusionner : au-dessus de la charge du projet, de la charge partagée du p
 d’office** : cliquez « Fusionner… », choisissez le nom gardé, puis confirmez ; « Ne rien fusionner » ne change rien. Une initiale ambiguë (« J. Martin »
 devant « Jean Martin » et « Jacques Martin ») propose chaque paire : c’est vous qui savez. Pour fusionner deux écritures que
 Project OS ne propose pas, la liste des personnes garde **Fusionner deux autres écritures…** (replié sous le tableau).
-
-*Paragraphes du chantier RES-PERS2 (UC-18, UC-16) : intégrés et vérifiés sur le produit assemblé (Linux, vérification complète du 2026-11-19) ; Windows non vérifié
-(l’état fait foi dans `STATUS.md`).*
 
 **Ce sont deux personnes différentes.** Si les deux noms proposés ne sont pas la même personne, la fenêtre de fusion offre « Ce sont deux personnes
 différentes » : rien n’est fusionné, et la fusion **n’est plus proposée** pour ces deux noms — ni au-dessus de la charge du projet, ni au-dessus de la charge
@@ -618,14 +590,14 @@ bloc : chaque écriture se fusionne et se confirme une à une.
 
 Après une fusion confirmée :
 
-- dans les éléments et les projets, le nom absorbé est **remplacé par le nom gardé** dans tous les champs « personne » (D-319) ; l’autre écriture devient
+- dans les éléments et les projets, le nom absorbé est **remplacé par le nom gardé** dans tous les champs « personne » ; l’autre écriture devient
   une « autre écriture » de la personne, avec le nom de qui a confirmé et la date ;
 - la **charge du projet** et la **charge partagée** comptent les deux écritures avec la personne, sur une seule ligne ; une phrase le dit sous « Comment la
   charge est calculée » ;
 - la **capacité** est celle de la fiche gardée ; si elle n’en avait pas (dans une unité et pour une période), elle reprend celle de la fiche absorbée ;
-  les deux ne sont jamais additionnées (D-328) ;
+  les deux ne sont jamais additionnées ;
 - les **jours de travail** notés sous une autre écriture valent pour la personne tant qu’elle n’en a pas sous son nom ; s’il y en a sous les deux, ceux
-  de l’autre écriture ne sont pas comptés — *règle provisoire, en attente de la décision du propriétaire* ;
+  de l’autre écriture ne sont pas comptés ;
 - dans un champ « personne », une autre écriture est remplacée par le nom de la personne à l’enregistrement.
 - les **temps passés** saisis pour une personne inscrite qui est absorbée **suivent la personne gardée** (deux temps du
   même élément et du même jour sont additionnés), sauf dans un projet **clôturé, archivé ou supprimé** : rien n’y est
@@ -637,7 +609,7 @@ Si cette écriture était une personne inscrite avant la fusion, défaire ne la 
 
 **Renommer** une personne remplace son nom dans tous les champs « personne » des projets, et son ancien nom reste une
 autre écriture de la personne (jours de travail notés sous l’ancien nom restent comptés ; la capacité, rangée sur la
-fiche, ne bouge pas) (D-319, D-328). Le renommage réécrit aussi les rôles de projet et de jalon (et les absences et
+fiche, ne bouge pas). Le renommage réécrit aussi les rôles de projet et de jalon (et les absences et
 délégations), les responsables des cases de listes de contrôle et les personnes des étapes « Affecter » des boutons ;
 **retirer** une personne encore citée dans l’un d’eux est refusé, et le message dit où elle est citée.
 
@@ -840,8 +812,7 @@ exceptions ; si un élément et ses sous-tâches portent chacun une charge, le p
 
 Les encarts « Risques principaux » et « Budget » résument la situation et ouvrent les onglets détaillés. L’encart
 « Budget » montre aussi l’alerte de dépassement du payé d’une ligne ; l’export du tableau de bord la
-nomme « Dépassement à expliquer » (cause obligatoire) ou « Dépassement du commandé » (cause facultative) (chantier BAO-8,
-relance 1 de l’étape 4a : intégrée et vérifiée sur le produit assemblé (Linux, vérification complète du 2026-11-25) ; Windows non vérifié).
+nomme « Dépassement à expliquer » (cause obligatoire) ou « Dépassement du commandé » (cause facultative).
 
 ![Encarts Risques et Budget](images/15-cockpit-risques-budget.webp)
 
@@ -920,8 +891,7 @@ nombre de commandes, le facturé et la part payée (« dont payé »). Facturé 
 1 000 € » ne compte que les factures qui ont une date de paiement ; « dont payé : non connu » quand aucun type de facture
 lié ne désigne la date de paiement ; entre les deux, le montant payé suivi du nombre de factures d’un type sans date de
 paiement. Si le montant saisi diffère des pièces, la ligne porte « Écart avec les pièces : … » ; l’écart est dit sur la
-ligne seulement, sans alerte du projet ni total modifié. Cet affichage est intégré et vérifié sur le produit assemblé (chantier BAO-8, sous-étape 4c-3 ; Linux,
-vérification complète du 2026-11-27 ; Windows non vérifié) : voir « Par année et par nature », « Pièces d’achat liées à une ligne ».
+ligne seulement, sans alerte du projet ni total modifié. Voir « Par année et par nature », « Pièces d’achat liées à une ligne ».
 
 **Limites.**
 
@@ -1038,7 +1008,7 @@ projet, archivées comprises.
 Un projet clos, une copie ou une copie rendue se lisent sans bouton. Une analyse voyage avec le fichier du projet
 (prêt).
 
-Données : l’historique d’une modification garde le nouveau contenu, pas l’ancien (taille bornée) ; ne garder que le résumé (« Analyse SWOT modifiée »), sans le contenu, est une proposition qui attend l’accord du propriétaire. Une analyse garde les textes saisis, qui peuvent contenir des noms et des montants. Rien n’est envoyé à une IA. L’export des données « sans les
+Données : l’historique d’une modification garde le nouveau contenu, pas l’ancien (taille bornée) ; ne garder que le résumé (« Analyse SWOT modifiée »), sans le contenu, n’est pas possible. Une analyse garde les textes saisis, qui peuvent contenir des noms et des montants. Rien n’est envoyé à une IA. L’export des données « sans les
 noms des autres » remplace les noms des autres personnes, y compris dans le texte d’une analyse.
 
 Limites : l’historique du projet nomme ces événements par leur code (`analysis.created`…), avec un résumé lisible (« Analyse SWOT créée ») ; le

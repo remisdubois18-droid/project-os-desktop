@@ -14,11 +14,15 @@ import './ecrans.css';
 import './simplicite.css';
 import './simplicite-s4.css';
 import { installTheme } from './shell/theme';
+import { ErrorBoundary } from './components/error-boundary';
 
 installTheme();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    {/* RCI-02 : une erreur d'affichage ne laisse plus une fenêtre grise ; message et « Recharger la fenêtre ». */}
+    <ErrorBoundary level="window">
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 );

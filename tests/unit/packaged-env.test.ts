@@ -7,6 +7,7 @@
  * bout en bout et les essais d'intégration en dépendent.
  */
 import { EventEmitter } from 'node:events';
+import { createHash } from 'node:crypto';
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -20,7 +21,7 @@ import { fork } from 'node:child_process';
 
 import { appIsPackaged } from '../../src/backend/app/packaged';
 import { childProcessHost, registerNodeProcessHost } from '../../src/backend/util/node-process';
-import { engineDir, engineReadiness, LocalSttError, runLocalTranscription, workerPath } from '../../src/backend/modules/providers/localEngine';
+import { engineDir, engineReadiness, LocalSttError, pinWorkerForTests, runLocalTranscription, workerPath } from '../../src/backend/modules/providers/localEngine';
 import { CONVERTER_ENV, locateConverter } from '../../src/backend/modules/documents/converter';
 import { locateJava } from '../../src/backend/util/java-runtime';
 
@@ -192,7 +193,12 @@ describe('processus de travail STT : environnement en liste blanche, execArgv vi
     let env = (await forkOptions()).env;
     expect(env['POS_STUB_CRASH']).toBe('1');
     forkMock.mockClear();
-    simulatePackaged(join(dir(), 'resources'));
+    const resources = join(dir(), 'resources');
+    simulatePackaged(resources);
+    // SAP-09 : en empaqueté, le script du moteur est contrôlé avant lancement ; ici, un script posé et son empreinte épinglée.
+    mkdirSync(join(resources, 'engine'), { recursive: true });
+    writeFileSync(join(resources, 'engine', 'stt-worker.js'), '// moteur simulé');
+    pinWorkerForTests(createHash('sha256').update('// moteur simulé').digest('hex'));
     // Dans l'application, l'hôte du processus principal (utilityProcess) est installé ; ici, le même `fork` simulé.
     registerNodeProcessHost({
       fork: (m, a, o) => {
@@ -209,6 +215,7 @@ describe('processus de travail STT : environnement en liste blanche, execArgv vi
       env = (await forkOptions()).env;
     } finally {
       registerNodeProcessHost(null);
+      pinWorkerForTests(null);
     }
     expect(env).not.toHaveProperty('POS_STUB_CRASH');
     expect(env).not.toHaveProperty('POS_STT_WORKER');

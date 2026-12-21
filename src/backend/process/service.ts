@@ -23,6 +23,7 @@ import { configureSqliteBinding } from '../db/sqlite';
 import { registerExtensionHost, type ExtensionHost, type HostCall, type HostReply, type HostRunOutcome, type HostRunRequest, type RunClock } from '../modules/extensions/host-port';
 import type { HandlerTable } from '../modules/types';
 import { registerNodeProcessHost, type NodeChild, type NodeProcessHost } from '../util/node-process';
+import { registerPdfPageReader } from '../util/pdf-text';
 import { documentsFolderOf } from '../workspace/integrity';
 import type { BackendInit, BackendMirror, InvokeRequest, NodeForkRequest, NodeOut, SettingsPatch } from './protocol';
 import type { RpcPeer } from './rpc';
@@ -117,6 +118,8 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
     watchUncaught(logTech);
     configureSqliteBinding(init.sqliteBinding);
     registerNodeProcessHost(relayedNodeHost(peer));
+    // SAP-06 : texte des PDF reçus lu dans une fenêtre cachée en bac à sable du processus principal (octets passés, jamais le chemin).
+    registerPdfPageReader((bytes) => peer.request<unknown>('pdf.text', { bytes }));
     const keyCipher = stationCipher(init.stationKey ? Uint8Array.from(init.stationKey) : null);
     const keyringStore = new FileSecretStore(join(init.settingsDir, 'secrets.json'), keyCipher);
     const vault = new VaultManager({
