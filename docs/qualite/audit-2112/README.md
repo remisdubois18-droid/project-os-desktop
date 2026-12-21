@@ -121,6 +121,7 @@ Demandes en brouillon rendues (relecture de la coordination et intégration à f
 | `fiabilite` | n° 156 (tranche 1) | Navigation part du commit 796a0eb. Tranches 2 et 3 prêtes, en attente de l'accord du propriétaire pour une seconde branche. Trois questions (FDP-15 et A-6, RCD-19, arrondi des totaux). |
 | `premiers-pas` | n° 157 | ERG-17 (message en double) et FSE-07 (confirmation du dossier synchronisé) ajoutés à la demande de la coordination. NOV-10 point 4 passé à Navigation. Question ouverte : « Votre nom » obligatoire ? |
 | `studio-assistant` | n° 158 | Méthode simple 1.14.0 (1.13.0 figée). |
+| `durcissement` | n° 155 | SAP-03 point 1 tranché par le propriétaire (refuser un dossier trop large). FDP-04 : le propriétaire a choisi le verrouillage, qui change D-316 ; non codé (touche la garde des saisies, le préchargement et les réglages), plan dans la demande. `scripts/build.mjs` touché aussi par les n° 153 et Essais et fabrication : à assembler avec soin. |
 | `donnees-personnelles` | n° 159 | Nouvelle table propre au poste `meetings.0012_unsaved_copies`. Conflit attendu avec la n° 153 sur la même ligne de `backup/export.ts` (`STATION_ONLY_TABLES` : garder les deux tables) et dans `tests/unit/migrations-frozen.test.ts` (garder les deux empreintes). Propositions RGPD (FDP-08 à FDP-10) dans une nouvelle page RGPD du dossier d'exploitation, créée par la demande. |
 
 Points ajoutés ou déplacés en cours de route par la coordination : ERG-17 (message en double de l'accueil) et FSE-07
@@ -132,6 +133,7 @@ Réponses du propriétaire rapportées par les chantiers (données dans leur con
 
 - Premiers pas : onglet « État de vérification » retiré ; guide sans trace de conception ; « Votre nom » et « Restaurer
   une sauvegarde… » visibles sur l'accueil (écarts assumés à D-431).
+- Durcissement : SAP-03, refuser l'accès au contenu d'un dossier trop large (racine du disque, dossier personnel) ; FDP-04, verrouiller l'espace (changement de D-316, à écrire dans une nouvelle décision).
 - Données personnelles : mentions de santé masquées sans bloquer l'envoi ; lieu de traitement des IA affiché seul (pas de case « hors Union européenne », pas de réglage DSI) ; RGPD « tout ce qui est obligatoire » (lecture du chantier à confirmer : trames livrées, FDP-08 option A et FDP-09 option A comme chantier suivant).
 - Studio assistant : NOV-05, garder toutes les rubriques de la Méthode simple (D-443 inchangée) ; STU-05, conversion
   au format 2 dans un prochain chantier ; RCD-10 plus tard.
@@ -139,4 +141,4 @@ Réponses du propriétaire rapportées par les chantiers (données dans leur con
 Lots nouveaux à confier plus tard : contenu des pages de rubriques à rendre dynamique (suite de NOV-05 : pas de long
 texte quand il n'y a aucune donnée) → Mots et messages ou Navigation ; conversion des méthodes au format 2 (STU-05) ;
 NOV-01 point 5 (marqueur du noyau) ; lecture des OneNote, XLSB et de la transcription dans un cadre fermé (suite de
-SAP-06) ; outils RGPD FDP-08 et FDP-09 (option A), si le propriétaire confirme.
+SAP-06) ; outils RGPD FDP-08 et FDP-09 (option A), si le propriétaire confirme. ; verrouillage de l'espace (FDP-04), après la tranche 2 de Fiabilité, qui pose la garde commune des saisies.
