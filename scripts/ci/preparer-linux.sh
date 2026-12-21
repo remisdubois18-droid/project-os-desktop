@@ -29,6 +29,12 @@ if [ -n "${JAVA_HOME_21_X64:-}" ]; then
   # Le lecteur exige Java 21 à l'exécution ; le Java par défaut du runner est plus ancien : les étapes suivantes (essais)
   # trouvent celui-ci par JAVA_HOME, comme un poste où Java 21 est installé.
   if [ -n "${GITHUB_ENV:-}" ]; then echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"; fi
+  # Une application installée ignore JAVA_HOME et le PATH (SEC-N12) : elle prend le Java du système (/usr/bin/java). Les
+  # essais « application installée » des lecteurs l'exigent en Java 21 ; sur l'image du runner, ce lien désigne une
+  # version qui varie d'une image à l'autre (essai .mpp rouge au hasard, demande 152) : fixé sur Java 21, puis vérifié.
+  sudo update-alternatives --install /usr/bin/java java "$JAVA_HOME_21_X64/bin/java" 3000
+  sudo update-alternatives --set java "$JAVA_HOME_21_X64/bin/java"
+  /usr/bin/java -version 2>&1 | head -1 | grep -E 'version "21[."]' || { echo "Java du système autre que Java 21 :"; /usr/bin/java -version; exit 1; }
 fi
 
 # Lecteur .mpp (EFC-04, audit du 21/12/2026) : livré dans l'installateur, exigé par les essais (PROJECT_OS_REQUIRE_MPP=1 dans
