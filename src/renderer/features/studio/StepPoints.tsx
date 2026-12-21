@@ -28,7 +28,7 @@ export function StepColor({ def, stepKey, canEdit, onChange }: { def: MethodDefi
   const match = STEP_COLORS.find((c) => c.value.toLowerCase() === (color ?? '').toLowerCase());
   const known = match !== undefined;
   return (
-    <div className="studio-label studio-color" data-step-color>
+    <div className="studio-label studio-step-color" data-step-color>
       {canEdit ? <label htmlFor={id}>Couleur de l’étape</label> : <span>Couleur de l’étape</span>}
       <span className="studio-color-row">
         {color && <span className="studio-swatch" aria-hidden={true} style={{ background: color }} />}
