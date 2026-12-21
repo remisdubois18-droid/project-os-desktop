@@ -1,0 +1,83 @@
+# Chantiers de l'audit complet du 21/12/2026
+
+Audit de la version 0.9.1 (construction e1751fd, fusion de la demande 144) : 183 constats retenus, aucun critique,
+15 majeurs. Rapport complet : document « Audit complet de Project OS Desktop (version 0.9.1) »
+(https://claude.ai/artifact/2YpPrhq5TbRyQP7FqBY8to).
+
+Ce dossier porte les consignes versionnées des chantiers lancés par la coordination (D-292 : un chantier = une
+conversation). Chaque chantier a sa consigne dans `consignes/<code>.md`, sa branche `claude/audit2112-<code>`, sa
+conversation et sa demande de modification en brouillon. La coordination relit, intègre et vérifie ; elle ne code pas
+les chantiers.
+
+## Chantiers lancés le 21/12/2026
+
+Tous partent de `main` à `e1751fd7b2b279fd21e278c6a09b4081e785f198`. Le modèle et l'effort suivent la grille de
+`CLAUDE.md`.
+
+| Code | Chantier | Vague | Modèle, effort | Pourquoi ce niveau |
+|---|---|---|---|---|
+| `chiffrement` | Chiffrement et secrets | 1 | Opus, élevé | Sécurité et données chiffrées (Opus plutôt que Fable pour la sécurité) |
+| `fiabilite` | Fiabilité des données | 1 | Opus, élevé | Risque de perte ou d'écrasement de données |
+| `fichiers-recus` | Fichiers et contenus reçus | 1 | Opus, élevé | Sécurité des fichiers venus de l'extérieur |
+| `essais-fabrication` | Essais et fabrication | 1 | Opus, élevé | Intégrité de ce qui est livré |
+| `premiers-pas` | Premiers pas et aide | 2 | Opus, moyen | Développement courant, sans risque pour les données |
+| `navigation` | Navigation et organisation des écrans | 2 | Opus, moyen | Réorganisation d'écrans, sans risque pour les données |
+| `studio-editeur` | Studio : éditeur de méthode (refonte) | 2 | **Fable, élevé (niveau 3, cas b : refonte de module)** | Refonte de l'éditeur de méthode |
+| `studio-assistant` | Studio : assistant, galerie, modèles et méthodes fournies | 2 | Opus, élevé | Modifie les méthodes fournies, migrées dans les projets |
+| `installation` | Installation, sauvegarde et exploitation | 2 | Opus, élevé | Conservation et effacement des copies de sécurité |
+| `durcissement` | Durcissement de l'application | 3 | Opus, élevé | Sécurité (garde des chemins, débogage) |
+| `donnees-personnelles` | Données personnelles et confidentialité | 3 | Opus, élevé | Données personnelles |
+| `qualite-code-1` | Qualité du code, tranche 1 (barrière d'erreur, journal) | 3 | Opus, moyen | Comportement global, sans changement de données |
+
+Durcissement, Données personnelles et la tranche 1 de Qualité du code sont de la vague 3 dans le rapport, mais leurs
+fichiers ne croisent pas ceux des vagues 1 et 2 : ils avancent en même temps. Les trois gestes rapides de la vague 1
+sont dedans : RCI-02 (`qualite-code-1`), SAP-04 (`durcissement`), la montée d'Electron de EFC-05
+(`essais-fabrication`).
+
+## Partage des fichiers et ordre
+
+Chaque consigne liste ses fichiers attribués, partagés (zone limitée) et interdits. Les points de contact :
+
+- **Fiche d'une action (`ItemEditor.tsx`)** : Fiabilité d'abord (RCI-01, RCI-03, tranche 1 livrée en premier), puis
+  Navigation (disposition, boutons, notification de suppression).
+- **Tableau de bord** : Fiabilité (affichage d'une lecture en échec, tranche 1), puis Navigation (ERG-11).
+- **`backup/archive.ts`** : Chiffrement (zone de la clé), Fiabilité (déplacement de `renameWithRetrySync`),
+  Durcissement (appel de `cleanStaleTemps`).
+- **Page Sauvegarde** : Chiffrement (mot de passe de la copie), Installation (programmation, liste des copies).
+- **`PackDialogs.tsx`** : Fichiers reçus (import), Studio assistant (case de signature de l'export).
+- **`main.ts`** : Durcissement responsable ; changements courts de Fiabilité, Premiers pas, Qualité du code et
+  Installation.
+- **`docs/guide/NOUVEAUTES.md`** : chaque chantier ajoute ses lignes ; la coordination règle les conflits.
+
+Constats déplacés par rapport au plan du rapport, pour éviter deux chantiers sur le même fichier : NOV-05 (Navigation →
+Studio assistant), NOV-16 (Navigation → Premiers pas), FSE-13 (Installation → Qualité du code, tranche 1), FDP-15
+(partagé : verrou → Fiabilité, « Votre nom » → Premiers pas), NOV-10 point 3 (→ Navigation), EFC-05 montée d'Electron
+(Composants tiers → Essais et fabrication). RCI-13 est retiré : contredit par la contre-vérification (l'essai témoin
+`tests/unit-web/ui-sombre-clair-identique.test.ts:113` échoue quand l'historique manque).
+
+## Chantiers gardés pour plus tard
+
+| Chantier | Raison |
+|---|---|
+| Mots et messages | Change des textes dans presque tous les écrans : à lancer après Navigation et les deux Studio |
+| Accessibilité | Feuilles de style et composants communs touchés par Navigation et Studio |
+| Apparence et cohérence visuelle | Même raison ; jetons de couleur et de taille communs |
+| Composants tiers et mises à jour | Liste des composants livrés et scripts de fabrication proches de Essais et fabrication ; EFC-07 (LibreOffice) demande une décision |
+| Qualité du code, suite | Code mort et analyseur (RCI-07, RCI-08) touchent beaucoup de fichiers : après intégration des autres |
+
+Un audit ciblé des vagues 1 et 2 est prévu une fois leurs demandes intégrées, avant la vague 3 restante.
+
+## Gestes et décisions réservés au propriétaire
+
+- Réglages de GitHub : protéger `main` (statuts exigés, base à jour ou file de fusion, pas de poussée forcée) —
+  EFC-03 ; activer les alertes Dependabot et le signalement privé des failles — EFC-05.
+- Décisions ouvertes : mot de passe de la copie (NOV-03, D-371 et D-315) ; clé de secours (FDP-11) ; certificat de
+  signature de l'installateur (FAB-02) ; outils RGPD (FDP-08 à FDP-10) ; parcours d'écran bloquants (EFC-02) ;
+  verrouillage automatique de l'espace (FDP-04, D-316) ; format du fichier d'échange chiffré (FDP-01) ; chiffrement du
+  magasin de fichiers (FDP-03, RCD-13, FSE-10).
+
+Les chantiers posent ces questions dans leur conversation, avec une proposition courte ; ils ne les tranchent pas.
+
+## Journal des lancements
+
+Rempli au lancement : conversation, révision de la consigne, branche.
