@@ -14,6 +14,7 @@
  * `plan`), il s'affiche en tête de l'onglet ; « Ouvrir » sur une ligne sélectionne sa communication dans « Vos communications ».
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useDirtyGuard } from '../../components/leave-guard';
 import {
   COMMUNICATION_FORMAT_LABELS,
   COMMUNICATION_FORMATS,
@@ -70,6 +71,10 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
       }
       return { ...all, [id]: d };
     });
+  // RCI-05 (audit du 21/12/2026) : une communication modifiée et non enregistrée (affichée ou gardée par la liste) : quitter la
+  // rubrique demande confirmation.
+  // Seulement les communications encore dans la liste : un brouillon d'une communication archivée puis masquée ne bloque pas.
+  useDirtyGuard(Object.keys(drafts).some((id) => list.data?.some((r) => r.id === id) ?? true));
   // Ouvert sur un point choisi : « Modèle standard » réglé d'avance sur « Rapport d'avancement ou de comité ».
   const [standardChoice, setStandardKey] = useState<string | null>(null);
   const standardKey = standardChoice ?? (chosen ? REPORT_STANDARD_KEY : STANDARD_COMMUNICATIONS[0]!.key);
