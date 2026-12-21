@@ -16,13 +16,14 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TechlogApi } from '../../core/contracts/api';
+import { ERROR_NAME_PATTERN, errorNameOf, FRAME_PATTERN, FRAMES_MAX, stackFramesOf } from '../../core/domain/error-trace';
 import { UUID_PATTERN } from '../../core/domain/ids';
 import { prepareExportTarget, writeExportFile } from '../util/export-target';
 import type { BackendModule, Handlers } from '../modules/types';
 
 export const TECH_LOG_MAX_FILES = 5;
 export const TECH_LOG_MAX_BYTES = 1024 * 1024;
-export const TECH_LOG_FIELDS = ['at', 'code', 'method', 'ref', 'ids', 'count', 'durationMs', 'systemCode', 'version', 'build', 'process', 'reason', 'exitCode'] as const;
+export const TECH_LOG_FIELDS = ['at', 'code', 'method', 'ref', 'ids', 'count', 'durationMs', 'systemCode', 'version', 'build', 'process', 'reason', 'exitCode', 'errorName', 'frames'] as const;
 
 /** Événement d'entrée : seuls ces champs sont lus ; le reste est ignoré. */
 export interface TechEvent {
@@ -48,6 +49,10 @@ export interface TechEvent {
   reason?: string;
   /** Code de sortie d'un processus (entier, éventuellement négatif). */
   exitCode?: number;
+  /** Classe d'une erreur (`TypeError`, `PosError`), jamais son message (RCD-05). */
+  errorName?: string;
+  /** Endroits du code livré où l'erreur est passée, `fichier:ligne`, cinq au plus, sans dossier ni message (RCD-05). */
+  frames?: string[];
 }
 
 const CODE = /^[A-Z][A-Z0-9_]{1,40}$/;
@@ -91,6 +96,12 @@ export function sanitizeTechEvent(input: TechEvent, now: Date = new Date()): Rec
   const reason = pattern(e.reason, REASON, 31);
   if (reason) out.reason = reason;
   if (typeof e.exitCode === 'number' && Number.isSafeInteger(e.exitCode)) out.exitCode = e.exitCode;
+  const errorName = pattern(e.errorName, ERROR_NAME_PATTERN, 40);
+  if (errorName) out.errorName = errorName;
+  if (Array.isArray(e.frames)) {
+    const frames = e.frames.filter((v): v is string => typeof v === 'string' && v.length <= 100 && FRAME_PATTERN.test(v)).slice(0, FRAMES_MAX);
+    if (frames.length) out.frames = frames;
+  }
   return out;
 }
 
@@ -171,6 +182,20 @@ export function systemCodeOf(error: unknown): string | undefined {
   return typeof code === 'string' ? code : undefined;
 }
 
+export { errorNameOf, stackFramesOf };
+
+/** Ce qu'un événement peut dire d'une erreur : code système, classe, endroits du code ; jamais le message. */
+export function errorFieldsOf(error: unknown): Pick<TechEvent, 'systemCode' | 'errorName' | 'frames'> {
+  const out: Pick<TechEvent, 'systemCode' | 'errorName' | 'frames'> = {};
+  const systemCode = systemCodeOf(error);
+  if (systemCode !== undefined) out.systemCode = systemCode;
+  const errorName = errorNameOf(error);
+  if (errorName !== undefined) out.errorName = errorName;
+  const frames = stackFramesOf(error);
+  if (frames !== undefined) out.frames = frames;
+  return out;
+}
+
 /**
  * Erreurs non rattrapées d'un processus, écrites au journal sans changer ce que Node en fait (`uncaughtExceptionMonitor`
  * observe seulement ; une promesse rejetée sans traitement y passe aussi, sous le mode par défaut de Node). Rend la
@@ -178,7 +203,7 @@ export function systemCodeOf(error: unknown): string | undefined {
  */
 export function watchUncaught(log: (event: TechEvent) => void, proc: Pick<NodeJS.Process, 'on' | 'off'> = process): () => void {
   const listener = (error: unknown, origin: string) =>
-    log({ code: origin === 'unhandledRejection' ? 'UNHANDLED_REJECTION' : 'UNCAUGHT_EXCEPTION', systemCode: systemCodeOf(error) });
+    log({ code: origin === 'unhandledRejection' ? 'UNHANDLED_REJECTION' : 'UNCAUGHT_EXCEPTION', systemCode: systemCodeOf(error), errorName: errorNameOf(error), frames: stackFramesOf(error) });
   proc.on('uncaughtExceptionMonitor', listener);
   return () => proc.off('uncaughtExceptionMonitor', listener);
 }
@@ -189,7 +214,7 @@ export function readTechLog(): string {
 
 const EXAMPLE = 'C:\\Users\\vous\\Documents\\journal-technique.jsonl';
 
-/** Module « techlog » : l'export du journal ; aucune migration, aucune donnée de l'espace. */
+/** Module « techlog » : l'export du journal et la note d'une erreur d'affichage ; aucune migration, aucune donnée de l'espace. */
 export const techLogModule: BackendModule = {
   id: 'techlog',
   migrations: [],
@@ -204,6 +229,11 @@ export const techLogModule: BackendModule = {
       const text = readTechLog();
       const written = writeExportFile(target, text, 'Impossible d’écrire le fichier du journal technique.');
       return { path: written.path, bytes: written.size, lines: text === '' ? 0 : text.split('\n').filter(Boolean).length, replaced: written.replaced };
+    },
+    // RCI-02 : erreur d'affichage rattrapée par une barrière de l'écran ; les valeurs repassent par `sanitizeTechEvent`.
+    'techlog.note': (p) => {
+      logTech({ code: 'RENDER_ERROR', process: 'renderer', reason: p.where, errorName: p.errorName, frames: p.frames });
+      return null;
     },
   }),
 };
