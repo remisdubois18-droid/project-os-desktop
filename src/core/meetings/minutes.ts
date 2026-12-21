@@ -25,6 +25,33 @@ import {
 } from './spoken';
 
 export const EMPTY_SECTION = 'Aucun élément.';
+
+/**
+ * Audit du 21/12/2026 (NOV-07) : texte montré dans la zone de saisie d'une section du brouillon. Une section sans contenu
+ * (« Aucun élément. » gardé tel quel dans le brouillon et les versions publiées, format inchangé) s'affiche vide, avec un
+ * exemple grisé : la personne écrit directement, sans effacer de texte.
+ */
+export function editableBody(kind: MinutesSection['kind'], body: string): string {
+  return kind !== 'free' && body === EMPTY_SECTION ? '' : body;
+}
+
+/** Inverse de `editableBody` : une section (hors section libre) laissée vide reste « Aucun élément. », comme à la génération. */
+export function storedBody(kind: MinutesSection['kind'], typed: string): string {
+  return kind !== 'free' && typed.trim() === '' ? EMPTY_SECTION : typed;
+}
+
+/** Exemple grisé d'une section vide, selon sa nature (NOV-07). */
+export const SECTION_PLACEHOLDERS: Record<MinutesSection['kind'], string> = {
+  participants: 'Aucun participant noté. Exemple : « Marie Martin (présente), Paul Durand (excusé) ».',
+  agenda: 'Aucun point à l’ordre du jour.',
+  facts: 'Aucune note. Écrivez ici ce qui a été dit, point par point.',
+  validated: 'Aucune décision ni action validée.',
+  pending: 'Aucune proposition en attente.',
+  rejected: 'Aucune proposition rejetée.',
+  uncertain: 'Aucun point incertain.',
+  free: 'Texte libre (facultatif).',
+  items: 'Aucun élément.',
+};
 /** Section réservée des sondages (chantier SONDAGES-REUNIONS, accord SR-D1) : elle n'existe que par le geste « Ajouter la synthèse au compte rendu ». */
 export const SURVEYS_SECTION_KEY = '_sondages';
 export const SURVEYS_SECTION_TITLE = 'Sondages';
@@ -238,8 +265,10 @@ function sectionBody(section: MinutesSectionConfig, input: MinutesInput): string
       // Mandat D-288, suites-cr (D-310 Q7) : changement d'état d'un élément du point pendant la réunion, dit sous le point
       // (point incertain compris : c'est un fait, pas une note).
       const liftsOf = (p: AgendaPoint) => (input.lifts ?? []).filter((l) => l.agendaId === p.id).map(liftLine);
+      // Audit du 21/12/2026 (NOV-07) : chaque point de l'ordre du jour (hors point incertain) devient un sous-titre, même sans
+      // note : la personne écrit dessous au lieu d'effacer « Aucun élément. ».
       const blocks = agenda
-        .filter((p) => (!p.uncertain && p.notes.trim()) || (spoken?.byPoint.has(p.id) && here(p)) || liftsOf(p).length > 0)
+        .filter((p) => !p.uncertain || (spoken?.byPoint.has(p.id) && here(p)) || liftsOf(p).length > 0)
         .map((p) => {
           const parts = [`${agenda.indexOf(p) + 1}. ${p.title}`];
           if (!p.uncertain && p.notes.trim()) parts.push(indent(p.notes));
