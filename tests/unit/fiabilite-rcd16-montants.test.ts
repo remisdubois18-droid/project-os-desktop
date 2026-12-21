@@ -3,7 +3,18 @@
  * totaux arrondis à chaque addition (3 × 0,105 → 0,33), sommes d'argent affichées « 12,5 ». Valeurs de la sonde de l'audit.
  */
 import { describe, expect, it } from 'vitest';
+import type { Item } from '../../src/core/contracts/entities';
+import type { MethodDefinition } from '../../src/core/contracts/method';
+import { computeBudget, resolveFinanceConfig, withRecommendedFinance } from '../../src/core/finance';
 import { formatAmount, formatMoney, roundAmount, sumAmounts } from '../../src/core/finance/format';
+import { simpleMethod_1_3_0 } from '../../src/core/methods/builtin';
+
+const line = (n: number, prevu: number): Item =>
+  ({
+    id: `l${n}`, projectId: 'p', typeKey: 'ligne_budgetaire', ref: `L-${n}`, title: `Ligne ${n}`, state: 'demande',
+    fields: { categorie: 'materiel', montant_prevu: prevu }, phase: null, origin: { kind: 'manual' },
+    createdAt: '2026-10-01T08:00:00.000Z', createdBy: 'a', updatedAt: '2026-10-01T08:00:00.000Z', updatedBy: 'a', rev: 1, deletedAt: null,
+  }) as Item;
 
 describe('RCD-16 — montants', () => {
   it('roundAmount : au plus proche, la moitié s’éloignant de zéro, sans écart de virgule flottante', () => {
@@ -18,8 +29,9 @@ describe('RCD-16 — montants', () => {
     expect(roundAmount(123456789.125)).toBe(123456789.13);
   });
 
-  it('sumAmounts : somme exacte arrondie une seule fois (3 × 0,105 = 0,32)', () => {
-    expect(sumAmounts([0.105, 0.105, 0.105])).toBe(0.32);
+  it('sumAmounts : chaque montant arrondi comme affiché, puis somme exacte (règle du propriétaire : 3 × 0,105 = 0,33)', () => {
+    expect(sumAmounts([0.105, 0.105, 0.105])).toBe(0.33);
+    expect(sumAmounts([0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1])).toBe(1);
     expect(sumAmounts([0.1, 0.2])).toBe(0.3);
     expect(sumAmounts([])).toBe(0);
   });
@@ -31,5 +43,15 @@ describe('RCD-16 — montants', () => {
     expect(formatMoney(0)).toBe('0,00');
     expect(formatAmount(12.5)).toBe('12,5');
     expect(formatAmount(-2000)).toBe('−2\u00a0000');
+  });
+
+  it('budget réel : le total prévu est la somme des montants affichés des lignes (règle du propriétaire, 3 × 0,105 = 0,33)', () => {
+    const def: MethodDefinition = withRecommendedFinance({ ...simpleMethod_1_3_0, key: 'test.rcd16', version: '1.0.0' });
+    const b = computeBudget(def, resolveFinanceConfig(def), [line(1, 0.105), line(2, 0.105), line(3, 0.105)]);
+    expect(b.totals.planned).toBe(0.33);
+    expect(b.totals.planned).toBe(sumAmounts(b.lines.map((l) => l.planned ?? 0)));
+    // Sommes en centimes entiers : pas d'écart de virgule flottante sur beaucoup de lignes.
+    const many = computeBudget(def, resolveFinanceConfig(def), Array.from({ length: 10 }, (_, i) => line(i, 0.1)));
+    expect(many.totals.planned).toBe(1);
   });
 });
