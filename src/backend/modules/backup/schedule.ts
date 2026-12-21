@@ -838,6 +838,11 @@ export const FRESHNESS_DAYS = 7;
 /** Période du minuteur (même gabarit que `hosting/backup-schedule.ts`) et délai du premier passage après l'ouverture. */
 export const SCHEDULE_TICK_MS = 5 * 60 * 1000;
 export const SCHEDULE_FIRST_PASS_MS = 2 * 60 * 1000;
+/**
+ * Retard au-delà duquel une échéance due est dite **manquée** (FSE-02, audit du 21/12/2026) : application ouverte, le minuteur
+ * l'aurait déjà faite ; elle l'a donc été pendant que l'application ou l'espace étaient fermés.
+ */
+export const MISSED_AFTER_MS = 2 * SCHEDULE_TICK_MS;
 /** Rythme par défaut proposé à l'écran : vendredi à 12:00 (décision par défaut de la fiche P8b). */
 export const DEFAULT_RHYTHM: ScheduleRhythm = { kind: 'weekly', day: 5, time: '12:00' };
 /** Un refus de droit n'est retracé au journal qu'une fois par heure et par compte (le minuteur passe toutes les 5 minutes). */
@@ -1053,6 +1058,50 @@ export class ScheduleRunner {
       offer: false,
       unscheduled: null,
     };
+  }
+
+  /**
+   * Fraîcheur avec l'échéance manquée (FSE-02, audit du 21/12/2026), pour le bandeau de tête : programmation réglée, dernière
+   * échéance (postérieure au réglage) passée depuis plus de `MISSED_AFTER_MS` sans sauvegarde réussie depuis. `automatic` : le
+   * minuteur la rattrape de lui-même dans les minutes qui suivent (programmation prête, application de bureau, aucun échec
+   * depuis l'échéance) ; sinon `blockedMessage` dit pourquoi : état de la programmation, hors de l'application de bureau, ou
+   * échec du rattrapage (le bandeau reste tant qu'aucune sauvegarde n'a réussi). Rien n'est dit pendant un passage programmé
+   * en cours, ni après une annulation voulue par la personne (rien avant l'échéance suivante). Lecture seule ; `missed` est
+   * absent quand rien n'est en retard ou que l'état est illisible (coffre, réglage).
+   */
+  async freshnessView(): Promise<BackupFreshness> {
+    const f = this.freshness();
+    if (!f.configured) return f;
+    let ev: Evaluated;
+    try {
+      ev = await this.evaluate();
+    } catch {
+      return f;
+    }
+    const entry = ev.entry;
+    if (!entry || ev.status === 'off' || this.ops.scheduledRunning()) return f;
+    const now = this.now();
+    const slot = lastSlot(entry.rhythm, now);
+    if (!slot || now.getTime() - slot.getTime() < MISSED_AFTER_MS) return f;
+    const at = slot.getTime();
+    const success = stateTime(entry.lastSuccessAt, now);
+    if (success !== null && success >= at) return f;
+    const attempt = stateTime(entry.lastAttemptAt, now);
+    const failedSince = entry.lastError !== null && attempt !== null && attempt >= at;
+    const configured = stateTime(entry.configuredAt, now);
+    // Échéance antérieure au réglage (elle ne compte pas), ou tentative annulée par la personne depuis l'échéance.
+    if (configured !== null && at <= configured && !failedSince) return f;
+    if (!failedSince && attempt !== null && attempt >= at) return f;
+    const desktop = this.ctx.app.opts.desktop === true;
+    const blockedMessage =
+      ev.status !== 'ready'
+        ? STATUS_MESSAGES[ev.status]
+        : failedSince
+          ? `La dernière tentative a échoué : ${entry.lastError!.message.replace(/[.\s]*$/, '.')} ${desktop ? 'Une nouvelle tentative a lieu d’elle-même ; « Sauvegarder maintenant » réessaie tout de suite.' : 'Ouvrez « Sauvegarde et restauration » et utilisez « Sauvegarder maintenant ».'}`
+          : desktop
+            ? null
+            : 'Hors de l’application de bureau, rien ne se lance seul : ouvrez « Sauvegarde et restauration » et utilisez « Sauvegarder maintenant ».';
+    return { ...f, missed: { slotAt: slot.toISOString(), automatic: blockedMessage === null, blockedMessage } };
   }
 
   /**
