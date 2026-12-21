@@ -244,6 +244,8 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Créer un livrable avec son modèle, remplacer un brouillon de modèle, diffuser une édition dans un nouveau document,
   ajouter une personne avec sa capacité, ou changer l’état d’une fiche suivie sur le tableau : en cas d’arrêt en cours
   de route, rien n’est enregistré à moitié ; on recommence simplement le geste.
+- Moteur d'affichage mis à jour (Electron 44.13.3) : un correctif de sécurité de plus dans la lecture des vidéos
+  (format Ogg).
 
 ## 0.9.0
 

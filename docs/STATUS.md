@@ -136,7 +136,7 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   d'écran » sur ce commit, il demande confirmation (`POS_REMISE_SANS_PARCOURS=1` pour passer outre). Avant une remise :
   lancer « Parcours d'écran » sur main (Actions, « Run workflow ») ; le badge du README montre ce passage. L'étiquette
   `v<version>` est publiée et relue après la construction.
-- Moteur (OPS-N03) : Electron **44.13.2** (Chromium 152.0.7977.169), version 0.9.1 en préparation. Son éditeur corrige la
+- Moteur (OPS-N03) : Electron **44.13.3** (Chromium 152.0.7977.169), version 0.9.1 en préparation. Son éditeur corrige la
   branche 44 jusqu'au **2 mars 2027** environ (date provisoire de son calendrier, relevée le 2026-12-16). Passage à
   Electron 46 (stable annoncée le 5 janvier 2027, corrigée jusqu'en juin 2027 environ) à planifier en janvier, avec la
   recette Windows. Dependabot propose chaque lundi les versions correctives et mineures des composants, en quatre demandes
