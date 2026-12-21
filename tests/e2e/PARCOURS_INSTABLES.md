@@ -27,13 +27,13 @@ des commits sans rapport entre eux :
 |---|---|---|---|---|
 | `mandat-b3-notes.spec.ts:70` (diaporama d'un point) | 1 (main e1751fd) | 50353799076 | « Diffuser… » cliqué pendant que « Fermer » enregistrait encore les choix du diaporama : second enregistrement sur la même révision, refusé (`CONFLICT`), la fenêtre ne s'ouvrait pas | **Corrigé** (21/12, EFC-02) : on attend la fermeture du panneau |
 | `tl3-filtres-complets.spec.ts:390` (touches f et x) | 1 (main e1751fd) | 50353799076 | Chaque vue relit au montage le réglage « touches f et x » ; un f tapé avant la fin de cette lecture ne fait rien | **Corrigé** (21/12, EFC-02) : f retapé jusqu'à l'ouverture de la fenêtre ; contrôle « focus hors de la vue » fait après |
-| `extensions-host.spec.ts:307` (hôte isolé) | 5 (dont main 9024d56) | 50283981386 | La requête de la fenêtre isolée partait après la fin de l'exécution sur une machine chargée | Corrigé le 18/12 (exécution de 6 s dans `tests/fixtures/extensions/host-harness/main.ts`) ; à surveiller |
+| `extensions-host.spec.ts:307` (hôte isolé) | 6 (dont main 9024d56 ; encore le 21/12 sur 1db11d8, demande 152) | passage du 21/12, part 3/8 | La requête de la fenêtre isolée n'est pas comptée pour l'exécution (journal vide) : course entre cette requête et la fin de l'exécution, que l'allongement à 6 s du 18/12 ne suffit pas à supprimer | **Toujours instable, à traiter** (harnais `tests/fixtures/extensions/host-harness/main.ts` : attendre que la requête soit comptée avant de finir l'exécution). Hors du lot de fumée ; pas de quarantaine d'un essai de sécurité |
 | `bao-6-graphiques.spec.ts:106` | 3 | 50191917042 | Changement de rubrique avant l'enregistrement de la fiche | Corrigé le 18/12 (6b26f18) ; à surveiller |
 | `bao12-registre-carte.spec.ts:29` | 3 | 50197271049 | Gestes du projet chargés après l'ouverture de la fenêtre « Rechercher ou demander » | Corrigé le 18/12 (74bb2d7) ; à surveiller |
 | `d422-ecrans-metier.spec.ts:31` | 3 | 50197872220 | Recalage sur la barre « Rechercher ou demander » | Corrigé le 18/12 (72e75c6) ; à surveiller |
 | `mandat-kanban-focus.spec.ts:160` | 3 | 50162700532 | Recalage sur le lot D | Corrigé le 17/12 (2e78258) ; à surveiller |
 
-Aucun parcours en quarantaine au 21/12/2026.
+Aucun parcours en quarantaine au 21/12/2026. Passages de la demande 152 : deux complets entièrement verts (cb62da9, 3400aaf) ; deux interrompus par une poussée suivante (9d8bfaa : 6 parts vertes ; cd1a0b8 : préparation refusée par Maven Central, corrigée) ; puis 1db11d8, dont le seul rouge est `extensions-host` ci-dessus.
 
 ## Défaut de l'application relevé en passant
 

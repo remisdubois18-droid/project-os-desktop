@@ -152,6 +152,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # même révision que les workflows Windows
         with:
           persist-credentials: false
+          # Historique complet : tests/unit-web/ui-sombre-clair-identique.test.ts relit les feuilles de style d'une base ancienne.
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # même révision que les workflows Windows
         with:
           node-version: ${{ env.NODE_VERSION }}
