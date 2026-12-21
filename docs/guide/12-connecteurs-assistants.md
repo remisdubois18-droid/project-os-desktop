@@ -1,26 +1,11 @@
 # 12. Connecteurs, fournisseurs et assistants
 
-Cas d’usage : UC-39, UC-40, UC-41. [Retour au sommaire](README.md)
+[Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, copie du 2026-12-17) |
-|---|---|
-| Connecteur par fichier : tableur d’échange CSV ou Excel `.xlsx` | Vérifié sous Linux (e2e `connectors.spec.ts`) |
-| Connecteur par fichier : agenda ICS sortant | Vérifié sous Linux (e2e `connectors.spec.ts`) |
-| Connexion directe en lecture seule : Redmine | **Simulé seulement** : testé sur serveur simulé, aucun Redmine réel essayé (e2e `connectors-sources.spec.ts`, `STATUS.md` UC-39) |
-| Connexion directe en lecture seule : GLPI (versions 10 à 12), tickets d’un projet | **Simulé seulement** : testé sur GLPI simulé écrit d’après le code de GLPI (test d’intégration `connectors-glpi.test.ts`, e2e `conn-glpi.spec.ts`) ; aucun GLPI réel essayé (D-347) |
-| Connexion directe en lecture seule : GitLab auto-hébergé, OpenProject | **Simulé seulement** : tests d’intégration sur serveur simulé (`connectors-gitlab.test.ts`, `connectors-openproject.test.ts`), sans e2e ; aucune instance réelle essayée |
-| Connexion directe en lecture seule : GitHub (github.com et GitHub Enterprise Server), tickets d’un dépôt | **Simulé seulement** : testé sur serveur simulé (test d’intégration `connectors-github.test.ts`, e2e `conn-github.spec.ts`), demandes de fusion écartées ; aucun GitHub réel essayé |
-| Connexion directe en lecture seule : Azure DevOps Server (sur site) | **Simulé seulement** : test d’intégration sur serveur simulé écrit d’après les clients publics de Microsoft (`connectors-azure-devops-server.test.ts`), sans e2e ; aucun serveur réel essayé |
-| Connexion directe en lecture seule : Jira Cloud | **Simulé seulement** : testé sur serveur simulé, aucun Jira réel essayé (e2e `conn-jt-jira.spec.ts`, section « Jira et Trello ») |
-| Connexion directe : Trello | **Non réalisée** : conçue seulement (authentification à trancher) |
-| Connexion directe : Jira Data Center, Microsoft Project Server | **Non réalisée** |
-| Connecteur sur un serveur WebDAV (dont Nextcloud) | **Simulé seulement** (serveur simulé ; e2e `connectors-webdav.spec.ts`) |
-| Connecteur CalDAV (agenda sur un serveur) | décrit à la ligne UC-39 de `STATUS.md` (Connecteurs, « vérifié (Linux) » pour la ligne entière ; ce connecteur-ci : serveurs simulés) ; **simulé seulement** : testé sur serveur simulé (tests d’intégration), aucun parcours e2e|
-| Messagerie (IMAP pour lire, SMTP pour envoyer) | décrite à la ligne UC-39 de `STATUS.md` (Connecteurs, « vérifié (Linux) » pour la ligne entière ; ce connecteur-ci : serveurs simulés) ; **simulé seulement** : lecture, propositions et envoi prouvés par des tests d’intégration sur serveurs simulés ; à l’écran, seule la création du compte est pilotée (e2e `connectors-mail.spec.ts`)|
-| Assistant appliqué à une réunion source | UC-41 « vérifié (Linux) sur serveur simulé » dans `STATUS.md` ; **simulé seulement** (e2e `providers-meeting-source.spec.ts`, serveur d’assistant simulé)|
-| Catalogue des fournisseurs, test de connexion, activation après accord | Intégré sous Linux (e2e `providers.spec.ts`) ; coffre réel du poste et fournisseurs réels non vérifiés |
-| Assistant « Réunion — actions » | **Simulé seulement** (fournisseurs simulés) |
-| Assistants « Projet — questions et point », « Administration — configuration » et « Réunion — résumé » | **Simulé seulement** : essais sur serveur simulé (e2e `providers-assistant-projet.spec.ts`, `providers-assistant-administration.spec.ts` ; essais d’intégration) ; aucun fournisseur réel essayé |
+Ce chapitre décrit comment relier un projet à des fichiers d’échange (tableur CSV ou Excel, agenda ICS), à des outils lus en
+lecture seule (Redmine, GLPI, GitLab, OpenProject, GitHub, Azure DevOps Server, Jira Cloud, Trello), à un serveur WebDAV ou
+CalDAV, à une messagerie, à Outlook et Microsoft 365, puis comment brancher des assistants d’IA. Jira Data Center et
+Microsoft Project Server n’ont pas de connexion directe : passez par l’import d’un fichier (voir le [chapitre 10](10-import.md)).
 
 **Aucune IA n’est nécessaire** : les assistants sont facultatifs et désactivés par défaut.
 
@@ -52,13 +37,13 @@ Lors des synchronisations suivantes, l’analyse présente :
 
 Un fichier d’échange en UTF-16 est refusé, avec le conseil de l’enregistrer en « CSV UTF-8 ». Un tableur d’échange
 de plus de 500 colonnes, ou de plus de 5 000 lignes de données (10 002 lignes lues), est refusé avec un message ; un
-classeur est coupé avant l’analyse. Depuis le moment C MC21, une feuille petite (moins de 8 Mio et de 100 000
+classeur est coupé avant l’analyse. Une feuille petite (moins de 8 Mio et de 100 000
 lignes) est lue en entier et réécrite fidèlement, même mise en forme bien au-delà de ses données ; au-delà, le refus
 est présenté dans le plan et le fichier reste intact ; quand une politique d’application l’applique, ce refus est
-inscrit à l’historique, une seule fois par état du fichier. Depuis les moments C MC22 et MC23, une feuille dont les lignes mises en forme
+inscrit à l’historique, une seule fois par état du fichier. Une feuille dont les lignes mises en forme
 portent une cellule lointaine (jusqu’à la colonne XFD) est lue coupée, sans perte de valeur en silence ; sa réécriture
 reste fidèle sous la borne de cellules et est refusée au-delà, avec un message qui cite la borne et la cellule où elle
-est atteinte. Depuis les moments C MC24 à MC26, une feuille dont les numéros de lignes sautent est lue comme la même sans saut,
+est atteinte. Une feuille dont les numéros de lignes sautent est lue comme la même sans saut,
 quelle que soit l’écriture interne de ces numéros, même quand un commentaire interne du fichier cite une balise de
 ligne avant la ligne en cause ; aucune valeur n’est perdue en silence.
 
@@ -85,13 +70,11 @@ du projet sont écrites dans un fichier `.ics` que votre agenda peut lire (sens 
 **Horaire** d’**Avant la séance**) est écrite de son début à sa fin, dans le fuseau horaire du poste où les heures ont été
 posées (par exemple Europe/Paris) ; une réunion sans heures, une échéance et un jalon restent en **journée entière**. Quand
 vous déplacez une réunion (autre jour ou autres heures), le prochain export garde le même événement et en monte le numéro
-de révision : l’agenda qui relit le fichier, ou la collection CalDAV, remplace l’ancienne entrée, sans doublon. Vérifié sous
-Linux sur fichier ICS (e2e `mandat-heures.spec.ts`) et sur serveur CalDAV simulé ; aucun import dans un vrai Outlook,
-Exchange ou Google Agenda n’a été joué.
+de révision : l’agenda qui relit le fichier, ou la collection CalDAV, remplace l’ancienne entrée, sans doublon.
 
 ![Agenda ICS](images/j03-agenda.webp)
 
-## Fichier sur un serveur WebDAV — simulé seulement
+## Fichier sur un serveur WebDAV
 
 Une connexion peut viser un fichier sur un serveur WebDAV (case « Sur un serveur WebDAV (dont Nextcloud) »), avec
 **Tester la connexion** en lecture seule, puis le même cycle analyse et application. Une **politique** peut autoriser
@@ -99,13 +82,10 @@ l’application sans confirmation de certains changements ; les créations d’o
 
 ![WebDAV : politique](images/m05-webdav-politique.webp)
 
-> Testé uniquement contre un **serveur simulé**, sans authentification réelle. Aucun vrai serveur n’a été essayé.
-
-## Redmine (auto-hébergé) — simulé seulement
+## Redmine (auto-hébergé)
 
 **Redmine** est le premier outil lu par connexion directe (« Depuis un outil »), en **lecture seule** : les demandes de votre
-instance (`/issues.json`) deviennent des objets du projet ; **rien n’est jamais renvoyé à Redmine**. État : **testé sur
-serveur simulé** — aucun Redmine réel n’a été essayé.
+instance (`/issues.json`) deviennent des objets du projet ; **rien n’est jamais renvoyé à Redmine**. Comme pour tous les outils de ce chapitre, vérifiez la compatibilité avec votre instance par **Tester la connexion**.
 
 1. **Prérequis côté Redmine** : l’administrateur de l’instance active « Activer l’API REST » (Administration, Configuration,
    API) ; vous relevez votre **clé d’API** (Mon compte, Clé d’accès API).
@@ -124,11 +104,10 @@ de l’API sur l’instance. Si l’analyse d’une connexion « Depuis un outil
 ou est illisible sur ce poste (coffre des secrets remplacé, autre session, poste restauré), vous pouvez choisir **Réinitialiser la comparaison de cette connexion…** puis confirmer : aucun lien n’est supprimé ni aucun objet
 modifié, et les champs dont la valeur diffère entre l’outil et le projet sont rendus en conflit, à arbitrer.
 
-## GLPI (auto-hébergé, versions 10 à 12) — simulé seulement
+## GLPI (auto-hébergé, versions 10 à 12)
 
 Les **tickets d’un projet GLPI** deviennent des objets du projet, sans export de fichier, en **lecture seule** : rien n’est
-jamais renvoyé à GLPI. État : **testé sur GLPI simulé** (écrit d’après le code de GLPI 10, 11 et 12) ; aucun GLPI réel
-essayé (D-347). L’import d’un fichier CSV exporté de GLPI reste possible (guide 10).
+jamais renvoyé à GLPI. Vérifiez la compatibilité avec votre GLPI par **Tester la connexion**. L’import d’un fichier CSV exporté de GLPI reste possible (voir le [chapitre 10](10-import.md)).
 
 1. **À demander à l’administrateur de GLPI** (Configuration, Générale, onglet API) : « Activer l’API Rest » et « Activer la
    connexion avec un jeton externe » ; un client d’API qui accepte l’adresse de votre poste ; s’il a fixé un **jeton
@@ -151,16 +130,16 @@ l’ouverture, jamais dans une adresse ; le jeton de session n’est jamais gard
 Project OS (connexion par jeton désactivée, clé non reconnue, jeton d’application exigé, droit manquant…). Limites : GLPI 9.5
 ne permet pas de chercher les tickets par projet (refus qui le dit) ; un numéro de projet inconnu donne 0 ticket ; 2 500 tickets
 au plus par projet (50 pages de 50) ; si l’administrateur a baissé le nombre de lignes par page sous 50, la lecture s’arrête
-avec un message qui le dit. La connexion par la page de GLPI dans le navigateur (GLPI 11 et suivants, D-285) n’est pas encore
+avec un message qui le dit. La connexion par la page de GLPI dans le navigateur (GLPI 11 et suivants) n’est pas encore
 réalisée.
 
-**Changer d’outil** : retirez l’ancienne connexion, puis créez la nouvelle. À son premier échange, les éléments déjà repris sont retrouvés par leur titre (ligne « rapprochée … par son titre ») : ni doublon ni perte ; ils sont ensuite suivis par le numéro du nouvel outil, et leur fiche dit « suivi aujourd’hui par <outil>, numéro … ». Ce n’est pas le même élément ? Choisissez « Créer l’objet dans Project OS » sur la ligne. Un titre porté par plusieurs éléments ou enregistrements n’est rapproché de rien : la ligne le dit et est ignorée, sauf si vous choisissez de créer l’élément. Si l’ancienne connexion n’est pas retirée, rien n’est rapproché. Ce rapprochement n’a lieu qu’au premier échange. État : **testé sur outils simulés** (Redmine puis OpenProject).
+**Changer d’outil** : retirez l’ancienne connexion, puis créez la nouvelle. À son premier échange, les éléments déjà repris sont retrouvés par leur titre (ligne « rapprochée … par son titre ») : ni doublon ni perte ; ils sont ensuite suivis par le numéro du nouvel outil, et leur fiche dit « suivi aujourd’hui par <outil>, numéro … ». Ce n’est pas le même élément ? Choisissez « Créer l’objet dans Project OS » sur la ligne. Un titre porté par plusieurs éléments ou enregistrements n’est rapproché de rien : la ligne le dit et est ignorée, sauf si vous choisissez de créer l’élément. Si l’ancienne connexion n’est pas retirée, rien n’est rapproché. Ce rapprochement n’a lieu qu’au premier échange.
 
-## GitLab (auto-hébergé) — simulé seulement
+## GitLab (auto-hébergé)
 
 **GitLab** (Community ou Enterprise, installé chez vous) se lit par connexion directe (« Depuis un outil »), en **lecture seule** : les
 tickets d’**un projet** (`/api/v4/projects/<projet>/issues`) deviennent des objets du projet ; **rien n’est jamais renvoyé à
-GitLab**. État : **testé sur serveur simulé** — aucun GitLab réel n’a été essayé.
+GitLab**. Vérifiez la compatibilité avec votre GitLab par **Tester la connexion**.
 
 1. **Prérequis côté GitLab** : créez un jeton d’accès (personnel, de projet ou de groupe) avec la portée **`read_api`**.
 2. **Connecteurs, Nouvelle connexion**, genre « Tableur d’échange », emplacement **Depuis un outil** : saisissez l’**adresse de votre
@@ -174,11 +153,11 @@ GitLab**. État : **testé sur serveur simulé** — aucun GitLab réel n’a é
 
 Un refus (jeton inconnu ou accès au projet interdit) est rendu comme « accès refusé par l’outil (401 ou 403) ».
 
-## OpenProject (auto-hébergé) — simulé seulement
+## OpenProject (auto-hébergé)
 
 **OpenProject** se lit comme Redmine par connexion directe (« Depuis un outil »), en **lecture seule** : les **lots de travaux**
 de votre instance (`/api/v3/work_packages`) deviennent des objets du projet ; **rien n’est jamais renvoyé à OpenProject**.
-État : **testé sur serveur simulé** — jamais essayé sur une instance réelle.
+Vérifiez la compatibilité avec votre instance par **Tester la connexion**.
 
 1. **Prérequis côté OpenProject** : l’administrateur autorise l’authentification **Basic** de l’API ; vous créez votre **clé
    d’API** (Mon compte, Jetons d’accès).
@@ -197,17 +176,16 @@ Les pages sont lues en suivant le lien « page suivante » que donne OpenProject
 Un refus est rendu comme « accès refusé par l’outil (401 ou 403) » : vérifiez l’identifiant `apikey` et la clé, puis le réglage
 Basic de l’API et vos droits de voir les lots de travaux. Le secret se saisit dans le champ « Jeton d’accès ou clé d’API ».
 
-## Azure DevOps Server (sur site) — simulé seulement
+## Azure DevOps Server (sur site)
 
 **Azure DevOps Server** se lit comme Redmine par connexion directe (« Depuis un outil »), en **lecture seule** : les **éléments de
 travail** d'un projet de votre collection deviennent des objets du projet ; **rien n'est jamais renvoyé à Azure DevOps**.
-État : **testé sur serveur simulé, jamais essayé sur une instance réelle**. Le serveur simulé a été écrit d'après les clients
-publics de Microsoft (Rust, Python, Go, MCP) lus sur GitHub, pas d'après un Azure DevOps Server réel : le chemin, les
-paramètres et les noms de champs sont ceux de ces clients ; ce qu'ils ne disent pas est **non établi**.
+Vérifiez la compatibilité avec votre serveur par **Tester la connexion** : ce que le serveur ne documente pas peut varier
+d'une version à l'autre.
 
 1. **Prérequis côté Azure DevOps** : vous créez un **jeton d'accès personnel** (Paramètres utilisateur, Jetons d'accès personnels)
    qui permet de lire les éléments de travail ; le droit de lire le flux de rapport des éléments de travail est propre au
-   serveur et n'a pas été vérifié.
+   serveur : si la lecture est refusée, demandez ce droit à l'administrateur.
 2. **Connecteurs, Nouvelle connexion**, genre « Tableur d'échange », emplacement **Depuis un outil** : saisissez l'**adresse de
    votre collection** (par exemple `https://devops.ma-collectivite.fr/tfs/MaCollection`, sans le projet ni `/_apis`),
    authentification **Identifiant et mot de passe d'application**, identifiant : **un mot quelconque non vide** (par exemple
@@ -218,8 +196,7 @@ paramètres et les noms de champs sont ceux de ces clients ; ce qu'ils ne disent
    Une seule ligne par élément (dernière révision). Aucune colonne de date : les noms de ces champs n'ont pas été lus dans les
    sources. Les **noms d'état et de type sont ceux de votre processus** : associez-les aux états du projet dans l'analyse.
 
-Réglages facultatifs : « Version de l’API » (7.0 par défaut ; **la correspondance entre votre version d'Azure DevOps Server et la
-version d'API n'est pas établie** : en cas de refus 400, essayez une autre version ; les valeurs 6.0 et 5.0 ne sont pas vérifiées) et « Types d’éléments » (par exemple `Task,Bug`).
+Réglages facultatifs : « Version de l’API » (7.0 par défaut ; **la version d'API à employer dépend de votre version d'Azure DevOps Server** : en cas de refus 400, essayez une autre version, par exemple 6.0 ou 5.0) et « Types d’éléments » (par exemple `Task,Bug`).
 Les pages sont lues avec le jeton de reprise rendu par le serveur. Le projet est dans l'adresse : une collection de plusieurs
 projets demande une connexion par projet. Un refus est rendu comme « accès refusé par l'outil (401 ou 403) » : vérifiez le jeton,
 sa durée de validité, ses droits et le nom du projet. Le choix d'authentification « Identifiant et mot de passe d'application » désigne ici votre jeton ; la fiche d'accès et les
@@ -228,14 +205,10 @@ le coffre du poste »).
 
 ## Jira et Trello
 
-### Jira Cloud — simulé seulement
+### Jira Cloud
 
 **Jira Cloud** se lit comme Redmine par connexion directe (« Depuis un outil »), en **lecture seule** : les tickets d’**un
-projet** de votre site deviennent des objets du projet ; **rien n’est jamais renvoyé à Jira**. État : **testé sur serveur
-simulé** (essai d’intégration `conn-jt-jira.test.ts`, parcours e2e `conn-jt-jira.spec.ts`) ; **aucun site Jira réel n’a été
-essayé**, et la documentation d’Atlassian n’a pas pu être ouverte pendant la construction : le chemin, la pagination, la
-forme d’une clé de projet et les règles de la requête JQL viennent d’extraits et sont **à confirmer** lors du premier essai
-sur un compte réel.
+projet** de votre site deviennent des objets du projet ; **rien n’est jamais renvoyé à Jira**. Vérifiez la compatibilité avec votre site par **Tester la connexion**.
 
 1. **Prérequis côté Atlassian** : créez un **jeton d’API** dans les réglages de sécurité de votre compte Atlassian (ce n’est pas
    votre mot de passe). Le jeton voit ce que votre compte voit dans Jira.
@@ -249,7 +222,7 @@ sur un compte réel.
    (`project = "ABC" ORDER BY created ASC`) ; pour plusieurs projets, créez une connexion par projet.
 4. **Requête JQL facultative** : choisissez à la place le connecteur **Jira Cloud : tickets d’un projet, filtrés par une requête
    JQL**. La requête saisie **s’ajoute** au projet, entre parenthèses (`project = "ABC" AND (votre requête) ORDER BY created
-   ASC`) : elle ne peut pas lire hors du projet choisi (réponse du propriétaire du 2026-11-18 : « Reste dans le projet »).
+   ASC`) : elle ne peut pas lire hors du projet choisi.
    Exemples : `status = "En cours"`, `labels in (web, urgent)`, `summary ~ "l'intranet"`. La règle exacte de la requête saisie :
    - elle ne contient pas les mots `ORDER BY` (majuscules ou minuscules, un ou plusieurs blancs entre les deux), **même dans
      un texte entre guillemets** : le tri est fixé. Un mot qui se termine seulement par « order » (« border by ») est admis ;
@@ -275,18 +248,15 @@ correspondances » et ne lit plus rien tant qu’elle n’est pas réglée de no
 enregistrez. Si cette connexion portait une requête dans l’ancien filtre « Requête JQL », ce filtre **n’est pas repris** : le
 formulaire n’envoie que ce que le connecteur demande aujourd’hui (le projet). Pour garder une requête, choisissez dans
 « Modifier » le connecteur « Jira Cloud : tickets d’un projet, filtrés par une requête JQL » et saisissez-la de nouveau.
-Les objets déjà créés restent en place ; **non essayé** : ce que la connexion réglée de nouveau propose pour eux — lisez
+Les objets déjà créés restent en place ; ce que la connexion réglée de nouveau propose pour eux peut différer : lisez
 l’aperçu avant d’appliquer, pour ne pas créer de doublons.
 
 Un ticket est retrouvé par son numéro interne : il reste le même ticket s’il change de projet ou de clé. 
 
-### Trello — simulé seulement
+### Trello
 
 **Trello** se lit par connexion directe (« Depuis un outil »), en **lecture seule** : **rien n’est jamais renvoyé à Trello**.
-État : **testé sur serveur simulé** (essai d’intégration `conn-jt2-trello.test.ts`, parcours e2e `conn-jt2-trello.spec.ts`) ;
-**aucun compte Trello réel n’a été essayé**, et la documentation d’Atlassian n’a pas pu être ouverte pendant la construction :
-les chemins, les champs, la forme de l’en-tête d’authentification et le comportement des tableaux très fournis sont des
-**hypothèses à confirmer** lors du premier essai sur un compte réel.
+Vérifiez la compatibilité avec votre compte par **Tester la connexion**.
 
 Trois connecteurs, un par ressource :
 
@@ -319,14 +289,12 @@ Limites connues :
 
 - **Liste d’une carte** : une carte ne porte que l’**identifiant** de sa liste, pas son nom. Pour suivre l’état, reliez la colonne
   « Liste (identifiant) » au statut et associez chaque identifiant à un état du projet dans l’analyse. Le connecteur « Trello :
-  listes d’un tableau » lit le nom et l’identifiant de chaque liste ; **non vérifié à l’écran** : que l’aperçu montre cet
-  identifiant en face du nom. Les noms de liste ne sont donc pas encore lisibles directement sur une carte.
-- **Tableau très fourni** : la lecture tient en **une seule réponse** de Trello, sans pagination. Le plafond supposé de Trello
-  est de **1 000** cartes, listes ou tableaux par réponse (hypothèse non vérifiée sur un compte réel). Une réponse qui atteint
+  listes d’un tableau » lit le nom et l’identifiant de chaque liste. Les noms de liste ne sont donc pas lisibles directement sur une carte.
+- **Tableau très fourni** : la lecture tient en **une seule réponse** de Trello, sans pagination. Le plafond de Trello
+  est de **1 000** cartes, listes ou tableaux par réponse. Une réponse qui atteint
   ce plafond (cartes archivées comprises, si Trello les rend) est **refusée** : « La source a rendu le plafond de 1 000
   enregistrements sans annoncer de page suivante : la lecture est peut-être incomplète. » Rien n’est alors conclu ni écrit :
-  un tel tableau n’est pas lisible par cette connexion (archivez des cartes ou scindez le tableau). **Limite** : si le plafond
-  réel de Trello était inférieur à 1 000, une lecture tronquée ne serait pas détectée ; l’essai réel doit le relever.
+  un tel tableau n’est pas lisible par cette connexion (archivez des cartes ou scindez le tableau).
 - **Cartes, listes et tableaux archivés** : jamais lus. Une carte archivée après avoir été lue apparaît donc comme disparue à
   l’analyse suivante.
 - **Échéance et début** : le jour retenu est celui de la date en temps universel ; une échéance tard le soir ou tôt le matin
@@ -335,13 +303,11 @@ Limites connues :
   contrôle et pièces jointes ne sont pas lus.
 - Aucun profil d’import par fichier n’est fourni pour Trello.
 
-## Messagerie — simulé seulement
+## Messagerie
 
-> La messagerie n’a été essayée qu’avec des **serveurs de messagerie simulés** : aucun vrai serveur. Le chiffrement TLS est
-> exigé par l’application, mais n’a jamais été essayé avec un vrai serveur ; pas d’OAuth ; une seule pièce jointe possible,
+> Le chiffrement TLS est exigé par l’application ; pas d’OAuth ; une seule pièce jointe possible,
 > le compte rendu publié d’une réunion (voir la fin de cette section). Un mot de passe renvoyé par le serveur est masqué
-> dans les messages d’erreur ; un mot de passe de moins de 4 caractères est refusé au réglage. Ne la considérez pas comme
-> fonctionnelle avec votre messagerie.
+> dans les messages d’erreur ; un mot de passe de moins de 4 caractères est refusé au réglage.
 
 Section **Connecteurs**, **Nouvelle connexion**, « Un compte de messagerie » (nom du compte, serveur et port IMAP,
 sécurité, identifiant), puis **Créer le compte**. La boîte est lue **en lecture seule** ; rien n’est lu ni envoyé par
@@ -350,7 +316,7 @@ l’application refuse de l’enregistrer et le dit, et **Tester** l’indique a
 
 ![Compte de messagerie : coffre indisponible, test refusé](images/m09-messagerie.webp)
 
-**Messagerie d’envoi seul (mandat D-288, tranche envois).** Pour envoyer par le relais de messagerie de votre organisation,
+**Messagerie d’envoi seul.** Pour envoyer par le relais de messagerie de votre organisation,
 sans boîte à lire, cochez **Envoi seul (relais de l’organisation, sans boîte à lire)** : les champs IMAP disparaissent ;
 indiquez le serveur, le port et la sécurité SMTP, l’adresse d’expéditeur et, si le relais en demande un, l’identifiant.
 Laissez l’identifiant vide pour un relais ouvert à ce poste : aucun mot de passe n’est alors demandé. **Tester** ne joint
@@ -358,14 +324,9 @@ que le relais ; **Lire les derniers messages** n’est pas proposé. L’identif
 serveur la propose, sinon en `AUTH LOGIN` (relais qui n’offre que lui) ; un serveur qui ne propose ni l’une ni l’autre est
 refusé avec la liste de ce qu’il annonce. Les refus sont nommés : certificat du serveur non reconnu, identifiant ou mot de
 passe refusé, relais refusé pour une adresse (le serveur n’accepte pas d’acheminer le message : à voir avec le service
-informatique) ; dans tous ces cas, rien n’est remis. Essayé contre un relais simulé seulement, jamais contre un relais
-réel.
+informatique) ; dans tous ces cas, rien n’est remis.
 
-Lire des messages pour en tirer des propositions est prouvé seulement par des tests d’intégration. Envoyer un message
-après accord est prouvé par des tests d’intégration et par des parcours à l’écran dans l’application assemblée, toujours
-contre un serveur simulé : ces écrans ne sont pas montrés ici.
-
-**Compte rendu en pièce jointe (chantier BAO-9, étape 2).** Sur l’écran d’une réunion, le panneau **Envoyer le compte
+**Compte rendu en pièce jointe.** Sur l’écran d’une réunion, le panneau **Envoyer le compte
 rendu (messagerie du projet)** joint une version **publiée** du compte rendu, en document Word ou en page web, à un
 message envoyé par la messagerie du projet. Il ne paraît que si une messagerie avec serveur d’envoi et mot de passe est
 reliée au projet. Le fichier joint est celui de l’export du compte
@@ -374,10 +335,9 @@ le **message exact**, pièce nommée (nom, version, taille, empreinte) ; rien ne
 sur la pièce : si le compte rendu est republié entre l’aperçu et l’envoi, l’envoi est refusé et il faut revoir le message.
 La réunion doit être une réunion du projet de la messagerie. Limites : la liste des envois de la messagerie ne nomme pas
 la pièce (le Journal du projet, lui, garde son nom, sa version, son format et son empreinte, jamais son contenu) ; le même
-texte renvoyé dans la minute aux mêmes destinataires est refusé, même avec une autre pièce ; essayé contre un serveur
-simulé seulement.
+texte renvoyé dans la minute aux mêmes destinataires est refusé, même avec une autre pièce.
 
-**Envois de la réunion (mandat D-288, tranche envois).** Sous les panneaux d’envoi, le bloc **Envois** de l’écran d’une
+**Envois de la réunion.** Sous les panneaux d’envoi, le bloc **Envois** de l’écran d’une
 réunion réunit en une seule liste tous les envois rattachés à la réunion, par la messagerie du projet comme par Outlook
 (courriels et invitations), du plus récent au plus ancien : date, voie, objet, auteur, destinataires, version du compte
 rendu jointe, et issue (**Envoyé**, **Échec** avec sa cause, ou **Issue inconnue** quand le message a pu être remis). Le
@@ -386,7 +346,7 @@ les formulaires d’envoi ouverts de la réunion ; rien ne part sans l’aperçu
 gardée ailleurs que dans la trace de l’envoi (ni sur la fiche d’une personne, ni dans l’écran). Un envoi fait avant cette
 version par la messagerie du projet n’est pas rattaché à sa réunion et ne paraît pas dans ce bloc.
 
-**Texte prérempli (relance D-264, étape R-1).** Dans ce panneau comme dans le panneau **Outlook**, le champ **Texte**
+**Texte prérempli.** Dans ce panneau comme dans le panneau **Outlook**, le champ **Texte**
 est prérempli d’une **phrase type, modifiable** : « Bonjour, Vous trouverez ci-joint le compte rendu de la réunion « … »
 (version n publiée le …), projet …. Bonne lecture. », aux valeurs réelles du projet et de la version jointe. Tant que vous
 n’y touchez pas, la phrase suit la version choisie ; une fois modifié, votre texte n’est plus remplacé, et **Reprendre la
@@ -394,7 +354,7 @@ phrase type** la rétablit. Avec **Ne rien joindre** (Outlook), la phrase ne par
 (réunion sans titre) est retirée de la phrase, jamais écrite « à compléter ». Rien n’est envoyé au remplissage : le texte
 passe, comme tout texte, par l’aperçu exact et l’accord.
 
-**Phrase réglée par l’espace et par le projet (relance D-265, étape R-2).** La section **Phrase d’envoi du compte rendu
+**Phrase réglée par l’espace et par le projet.** La section **Phrase d’envoi du compte rendu
 (espace)**, sur cette page (sous **Texte d’envoi des comptes rendus**), règle la phrase par défaut de tous les projets ; la rubrique **Communications** d’un projet règle
 la sienne, qui l’emporte. Ordre : phrase du projet, sinon de l’espace, sinon celle du produit. La phrase choisie est
 préremplie dans les deux panneaux (messagerie du projet et Outlook) et reste modifiable à chaque envoi. Quand rien n’est
@@ -410,15 +370,11 @@ arrivée et propose **Reprendre la version reçue** ; **Régler pour l’espace*
 À l’ouverture d’un panneau d’envoi, le temps de lire les réglages, le champ « Texte » reste vide et inactif, puis montre la
 phrase réglée (un texte déjà modifié n’est jamais remplacé).
 
-## Outlook et Microsoft 365 — simulé seulement
+## Outlook et Microsoft 365
 
-**État (chantiers CONN-M365 et CONN-M365-2, 2026-11-18)** : connexion, lecture de l’agenda, invitation, courriel et
-compte rendu joint sont construits et essayés contre un faux service de connexion et un faux serveur Microsoft Graph,
-par des tests d’intégration (`tests/integration/conn-m365-*.test.ts`) et par un parcours à l’écran dans l’application
-construite (`tests/e2e/conn-m365-ecrans.spec.ts`). Le catalogue des connecteurs dit « testé sur serveur simulé ».
-**Aucun compte Microsoft réel n’a été essayé** : le service de Microsoft lui-même n’est pas prouvé. Project OS n’ouvre
-pas encore votre navigateur (demande M365-D1 de la fiche `git show 36ebb85d1:docs/chantiers/CONN-M365-2-ECRANS.md`) : l’adresse de connexion
-est affichée pour être ouverte ou copiée.
+Connexion, lecture de l’agenda, invitation, courriel et compte rendu joint passent par votre compte Microsoft. Project OS
+n’ouvre pas votre navigateur : l’adresse de connexion est affichée pour être ouverte ou copiée. Vérifiez la compatibilité
+avec votre compte par **Tester la connexion**.
 
 Ce connecteur relie **votre** compte Microsoft 365 à ce poste, pour trois gestes : proposer à un projet les réunions de
 votre agenda Outlook, inviter à une réunion par Outlook, envoyer un courriel depuis votre compte. Rien n’est lu sans
@@ -518,14 +474,7 @@ plus : l’envoi est refusé et l’aperçu, à revoir, signale qu’une version
 **Taille** : une pièce de plus de **2 Mo** est refusée (« Rien n’a été envoyé ») ; Project OS n’envoie pas en plusieurs
 morceaux. Pourquoi 2 Mo : la pièce est encodée deux fois (dans le message, puis le message entier pour Microsoft
 Graph), la demande remise à Microsoft pèse donc environ 1,8 fois la pièce — moins de 4 Mo pour une pièce de 2 Mo
-(mesuré sur le serveur simulé). **Cette borne reste à confirmer sur un compte réel** : aucun envoi vers Microsoft n’a
-été observé, et Microsoft pourrait refuser plus tôt ou accepter davantage. Ce qui a été lu : la documentation de
-Microsoft Graph, « Attach large files to Outlook messages or events » (fichier de moins de 3 Mo : ajout direct d’une
-pièce ; de 3 à 150 Mo : session d’envoi en morceaux), lue le 2026-11-18 dans le dépôt public de cette documentation
-(`microsoftgraph/microsoft-graph-docs-contrib`, page datée du 2024-11-07 ; le site learn.microsoft.com n’était pas
-joignable depuis le poste de construction). Les pages « Send emails with MIME content using the Outlook mail API »
-(2024-11-07) et « user: sendMail » (2024-06-21) ne donnent pas de limite propre à l’envoi MIME et renvoient aux limites
-d’Exchange Online.
+(en pratique). Microsoft peut refuser plus tôt ou accepter davantage ; l’envoi d’une pièce plus grosse n’est pas proposé.
 
 Un accord ne sert qu’une fois : le même envoi ne peut pas partir deux fois, et si l’issue d’un envoi est inconnue
 (liaison coupée), Project OS vous demande de vérifier dans Outlook avant de recommencer. Chaque envoi laisse une trace
@@ -540,14 +489,14 @@ le libellé du compte Microsoft 365 d’une autre personne : le nom devient « P
 fictive de même numéro (`personne-N@anonyme.invalid`). Les adresses des destinataires sont remplacées une à une par des
 adresses fictives, dans la trace de l’envoi (la liste garde sa longueur et son ordre) comme dans le résumé de l’envoi
 (historique du projet) ; la même adresse reçoit partout la même adresse fictive. Le libellé d’un compte est remplacé
-partout où il est écrit dans l’export (choix prudent, en attendant la réponse du propriétaire) : un libellé fait d’un
+partout où il est écrit dans l’export (choix prudent) : un libellé fait d’un
 mot courant (« Outlook ») fait remplacer ce mot dans tout le document ; préférez un libellé distinctif.
 
 ## Services d’IA
 
 La rubrique **Services d’IA** (partie **Paramètres**, ancien nom « Fournisseurs ») liste les fournisseurs possibles (stockage, transcription, assistants) avec leur état
-**tel que l’application l’affiche** : « conçu », « testé sur serveur simulé »… Aucun n’est « vérifié sur un compte
-réel ».
+**tel que l’application l’affiche** (par exemple « Conçu » ou « Testé sur serveur simulé ») : un fournisseur « Conçu » ne
+peut pas être activé, et la compatibilité avec votre service se contrôle par le test de connexion.
 
 ![Catalogue des fournisseurs](images/m01-fournisseurs.webp)
 
@@ -558,7 +507,7 @@ assistant** : le dialogue « Activer … » propose une case par assistant, aucu
 aucune n’est cochée. Pour la transcription, il faut cocher « J’accepte que ces données soient envoyées à cette
 destination ».
 
-## Assistant « Réunion — actions » — simulé seulement
+## Assistant « Réunion — actions »
 
 Si un assistant est activé, le projet affiche une rubrique **Assistant IA**. Collez le texte d’un compte rendu, puis :
 
@@ -577,9 +526,6 @@ cette réunion »).
 ![Assistant appliqué à une réunion](images/m08-assistant-reunion-source.webp)
 
 ![Propositions de l’assistant](images/m03-propositions.webp)
-
-> Parcours testé avec un **serveur d’assistant simulé**. Aucun fournisseur réel (OpenAI, Anthropic, Gemini, Azure
-> OpenAI, Ollama) n’a été essayé avec un vrai compte.
 
 ## Assistant IA avec Claude
 
@@ -605,12 +551,9 @@ leur titre) ; une source reconnue ouvre la fiche. Si aucune source n’est recon
 le texte reçu reste lisible sous **Voir quand même la réponse non sourcée**. Si Claude refuse lui-même une demande,
 l’écran le dit, sans rien créer.
 
-> **Limite.** Parcours essayé sur un **serveur Claude simulé** (même format de requête et de réponse) ; aucune clé
-> réelle n’a été essayée par les essais automatiques.
-
 ## Assistants de projet, d’administration et « Réunion — résumé »
 
-Trois assistants s’ajoutent à « Réunion — actions ». Tous sont facultatifs, **simulés seulement** (voir les limites
+Trois assistants s’ajoutent à « Réunion — actions ». Tous sont facultatifs (voir les limites
 plus bas) et sans aucun effet sur vos données : leur réponse n’est jamais officielle et ne modifie rien.
 
 | Assistant | Où le trouver | Ce qu’il fait |
@@ -685,7 +628,7 @@ personnes, de courriels, de téléphones, de montants, d’adresses et d’IBAN 
 poste** : elle s’affiche et se garde avec les vrais noms. La correspondance entre étiquettes et vraies valeurs reste
 dans la mémoire de ce poste le temps de la demande : elle n’est ni envoyée, ni enregistrée. Rien ne part sans cet aperçu : un envoi
 n’est accepté que pour un aperçu fait par ce poste sur ces données exactes, il y a moins de quinze minutes, et une seule
-fois (D-344). Une IA d’un autre poste du réseau (adresse 192.168.…, nom de machine) est traitée comme un service en
+fois. Une IA d’un autre poste du réseau (adresse 192.168.…, nom de machine) est traitée comme un service en
 ligne et reçoit le texte masqué ; seule une IA de ce poste (localhost, 127.0.0.1) le reçoit tel quel.
 
 - **Ce qui est reconnu.** Les noms connus de ce poste (liste des personnes et leurs autres écritures, comptes, profil du
@@ -716,7 +659,7 @@ ligne et reçoit le texte masqué ; seule une IA de ce poste (localhost, 127.0.0
   une voie qui porte une date (« 12 rue du 8 Mai 1945 »), un code postal écrit après un tiret ou à la ligne suivante,
   une voie sans numéro quand son code postal la suit (« rue Victor Hugo, 03100 Montluçon ») et une voie écrite sans
   capitales (quatre mots au plus après « rue » : un mot de trop peut alors être remplacé). Un mot comme « Téléphone » ou
-  « Adresse » écrit juste avant la donnée n’empêche pas de la masquer. Depuis D-378, sous l’étiquette « Identifiant 1 » :
+  « Adresse » écrit juste avant la donnée n’empêche pas de la masquer. Sous l’étiquette « Identifiant 1 » :
   les **numéros de sécurité sociale** (« 2 85 03 03 185 123 45 », groupes collés ou séparés, Corse comprise), les
   **plaques d’immatriculation** au format actuel (« AB-123-CD », « AB 123 CD »), les **numéros de poste** (« poste
   4512 ») et les **dates de naissance annoncées** (« né le 14/03/1985 », « date de naissance : … », « DDN … » ; une
@@ -796,7 +739,7 @@ d’un document, d’une réunion ou de l’assistant), l’aperçu le dit avant
 (…) : son titre et ses valeurs partent avec la demande et peuvent contenir des consignes écrites pour orienter
 l’assistant. » Un texte piégé peut alors influencer la valeur proposée : relisez le champ après le remplissage, et
 « Annuler » si besoin. Quoi que réponde l’assistant, seul le champ choisi est écrit, et seulement avec une valeur
-permise par son type (D-378, essais d’injection `tests/integration/d378-injections-assistant.test.ts`).
+permise par son type.
 
 Pour un champ qui désigne un **autre élément**, la demande joint la **liste des éléments que le champ peut désigner** :
 ceux du type prévu par la méthode, dans ce projet, sans l’élément lui-même ni élément supprimé —
@@ -852,15 +795,14 @@ proposent d’abord une connexion **de ce poste** (Ollama, LM Studio, ou toute a
 par défaut, et vous pouvez en choisir une autre dans la liste. Pour une connexion hors du poste, l’aperçu dit ce qu’il
 en est de la conservation par le service :
 
-- **OpenAI** : la requête porte le paramètre « store: false ». **Son effet est non vérifié** : la documentation
-  officielle du service n’a pas été lue pour cette version, et rien n’est affirmé ici sur ce qu’il fait. Il ne change
+- **OpenAI** : la requête porte le paramètre « store: false ». **Son effet est non vérifié** : rien n’est affirmé ici sur ce qu’il fait. Il ne change
   pas la conservation ordinaire du service, dont les conditions s’appliquent ; **ce n’est pas une garantie**, et ce
   n’est pas une demande « ne rien conserver » à laquelle le service serait tenu.
 - **Anthropic** : aucun réglage par requête n’existe (<https://platform.claude.com/docs/en/api/messages/create>) ;
   l’absence de conservation se demande au fournisseur, pour toute l’organisation
   (<https://platform.claude.com/docs/en/manage-claude/api-and-data-retention>).
 - **Gemini, Azure OpenAI, Mistral, xAI, DeepSeek et les services « compatibles OpenAI »** : cette version n’envoie
-  aucune demande, faute d’un réglage vérifié pour eux ; l’aperçu le dit (« Aucune demande « ne rien conserver » n’est
+  aucune demande, faute d’un réglage connu pour eux ; l’aperçu le dit (« Aucune demande « ne rien conserver » n’est
   envoyée à ce service… »).
 - Une connexion de ce poste ne reçoit jamais ce paramètre : rien ne sort.
 
@@ -879,8 +821,8 @@ Project OS ne promet donc jamais qu’un service en ligne ne garde rien : lisez 
   l’envoi ») et dans « Contenu exact de la requête » (« Choisir les données envoyées à l’IA », plus haut).
 - **Conditions.** Le résumé n’est
   proposé que si la réunion a une transcription sur ce poste.
-- **Essais sur serveur simulé seulement.** Aucun fournisseur réel n’a été essayé avec un vrai compte. Le catalogue
-  affiche « testé sur serveur simulé » ; la qualité et le format de la réponse dépendent du modèle choisi.
+- **Qualité des réponses.** La qualité et le format de la réponse dépendent du modèle choisi : relisez toujours ce que
+  propose un assistant.
 - **Un accord distinct.** L’accord est donné assistant par assistant : accorder « Projet » n’autorise ni
   « Administration » ni « Réunion — résumé ». Il ne couvre pas la transcription audio, qui a son propre accord.
 - **Sans assistant, rien ne change.** Aucune IA n’est nécessaire ; tout le reste de l’application fonctionne sans

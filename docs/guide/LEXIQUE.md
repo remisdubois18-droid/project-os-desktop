@@ -1,8 +1,6 @@
 # Lexique de l'interface — un mot par chose
 
-Page de référence pour écrire les textes de Project OS (UX-N09, audit du 16/12/2026, décision provisoire D-423). Elle
-complète le glossaire détaillé de l'ergonomie (`docs/ergonomie/GLOSSAIRE.md`). Statut : **validé par le propriétaire le
-18/12/2026** (règle : « il faut que ça reste explicite pour tout le monde et simple », D-462) ; aucune règle métier n'y est fixée.
+Page de référence : un seul mot pour chaque chose, à l'écran comme dans ce guide.
 
 ## Les mots
 
@@ -29,20 +27,7 @@ complète le glossaire détaillé de l'ergonomie (`docs/ergonomie/GLOSSAIRE.md`)
 - Dire ce que la personne peut faire, pas comment le logiciel fonctionne : « Les montants ne sont pas comparés au budget »
   plutôt que « champ non désigné ».
 - Les détails techniques (numéros de format, contrôles de la base, identifiants) vont derrière un bouton « Détails ».
-- Pas de mots d'équipe : l'application n'a pas de mode équipe. Les tournures « en équipe », « autres postes », « autre
-  poste » et « point de synchronisation » sont refusées par un essai (`tests/unit-web/vocabulaire-poste-seul.test.ts`),
-  sauf exceptions justifiées dans cet essai (passer un projet par fichier, rouvrir l'espace sur un nouveau PC).
-
-## Décisions du 18/12/2026 (D-462)
-
-- « Packs d'éléments » devient **« Éléments réutilisables »** (écran, boutons, messages, journal, guide). Les identifiants du
-  code (`packs.*`, tables, fichiers) ne changent pas.
-- Le numéro de version de la méthode quitte l'en-tête du projet.
-- Les phrases de calcul sous les montants disent « Total « … » sur N lignes ».
+- Pas de mots d'équipe : l'application s'utilise seule, sur un poste. On évite « en équipe », « autres postes » et « point de
+  synchronisation » ; un projet se passe à quelqu'un par fichier.
 - « Carte » reste le mot du tableau Kanban et de ce qui s'y rattache (modèle de carte, carte d'exemple, créer une carte depuis
   une case, rappels « Cartes du tableau ») ; partout ailleurs, la fiche et les listes disent « élément ».
-
-## Reste à relire (points ouverts)
-
-- Les textes techniques d'historique déjà enregistrés (ancien « Pack d'éléments … créé ») gardent leur ancien libellé : ils ne
-  sont pas réécrits.
