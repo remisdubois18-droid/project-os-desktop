@@ -69,20 +69,41 @@ describe('FSE-02 : sauvegarde programmée en retard', () => {
     expect((await c.app.call('backup.freshness')).missed).toBeUndefined();
   });
 
-  it('un échec suivi d’une nouvelle tentative n’est pas une échéance manquée', async () => {
+  it('rattrapage en échec : le bandeau reste, avec la cause, jusqu’à une sauvegarde réussie', async () => {
     const c = await setup(true);
     c.clock.t = new Date(2026, 9, 6, 12, 30, 0).getTime();
-    // Support débranché : le passage échoue (cause dite dans la carte de la page Sauvegarde).
-    const { rmSync } = await import('node:fs');
+    expect((await c.app.call('backup.freshness')).missed).toMatchObject({ automatic: true });
+    // Support débranché : le passage échoue (cause dite aussi dans la carte de la page Sauvegarde).
+    const { mkdirSync: mk, rmSync } = await import('node:fs');
     rmSync(c.dest, { recursive: true, force: true });
     expect(await runScheduleTick(c.app)).toBe('ran');
     expect((await c.app.call('backup.scheduleGet')).lastError).not.toBeNull();
-    // 40 minutes plus tard, la nouvelle tentative est due : ce n'est pas une échéance manquée.
+    // Le bandeau ne disparaît pas comme si la sauvegarde était faite : plus de promesse, la cause de l'échec.
     c.clock.t += 40 * MIN;
+    expect((await c.app.call('backup.freshness')).missed).toMatchObject({
+      slotAt: new Date(2026, 9, 6, 12, 0, 0).toISOString(),
+      automatic: false,
+      blockedMessage: expect.stringContaining('La dernière tentative a échoué : Le dossier des sauvegardes est introuvable'),
+    });
+    // Support rebranché : la nouvelle tentative réussit, plus rien en retard.
+    mk(c.dest, { recursive: true });
+    expect(await runScheduleTick(c.app)).toBe('ran');
     expect((await c.app.call('backup.freshness')).missed).toBeUndefined();
-    c.clock.t += 2 * DAY;
-    // Nouvelle échéance passée sans tentative depuis : elle redevient « manquée ».
-    expect((await c.app.call('backup.freshness')).missed).toMatchObject({ automatic: true });
+  });
+
+  it('annulation voulue par la personne : rien n’est dit avant l’échéance suivante', async () => {
+    const c = await setup(true);
+    c.clock.t = new Date(2026, 9, 6, 12, 30, 0).getTime();
+    // Tentative terminée sans erreur ni réussite (annulation par la personne), notée comme le fait le passage.
+    const { readFileSync, writeFileSync } = await import('node:fs');
+    const { SCHEDULE_DIR, SCHEDULE_FILE } = await import('../../src/backend/modules/backup/schedule-store');
+    const file = join(env.settingsDir, SCHEDULE_DIR, SCHEDULE_FILE);
+    const data = JSON.parse(readFileSync(file, 'utf8')) as { workspaces: Record<string, { lastAttemptAt: string | null }> };
+    for (const e of Object.values(data.workspaces)) e.lastAttemptAt = new Date(c.clock.t).toISOString();
+    writeFileSync(file, JSON.stringify(data));
+    expect((await c.app.call('backup.freshness')).missed).toBeUndefined();
+    c.clock.t += DAY;
+    expect((await c.app.call('backup.freshness')).missed).toMatchObject({ slotAt: new Date(2026, 9, 7, 12, 0, 0).toISOString() });
   });
 
   it('hors de l’application de bureau : la raison est dite au lieu d’un rattrapage promis', async () => {

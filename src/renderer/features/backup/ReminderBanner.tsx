@@ -1,8 +1,8 @@
 /**
  * Rappels de sauvegarde en tête de tout écran de l'espace (emplacement `moduleBanners`, D-3) :
  * - avec une programmation réglée, le bandeau « Sauvegarde programmée en retard » quand une échéance a été manquée
- *   (FSE-02, audit du 21/12/2026 : rattrapage dit, avec l'âge de la dernière sauvegarde réussie), sinon le bandeau
- *   « Sauvegarde ancienne » de D-251 (inchangé) ;
+ *   (FSE-02, audit du 21/12/2026 : rattrapage dit, avec l'âge de la dernière sauvegarde réussie), et le bandeau
+ *   « Sauvegarde ancienne » de D-251 (inchangé) quand il vaut ;
  * - sans programmation (D-371, constat DATA-N03) : la proposition « Où garder une copie ? » d'un espace tout juste créé
  *   (sauvegarde programmée réglée en deux clics, ou « Plus tard »), puis le bandeau « jamais sauvegardé » (après 7 jours)
  *   ou « dernière sauvegarde il y a N jours » (au-delà de 30 jours), avec « Sauvegarder maintenant », « Programmer » et
@@ -75,7 +75,14 @@ export function BackupReminder() {
     if (shownOn !== null && shownOn !== routeKey) dropCreationPassword();
   }, [f, shownOn, routeKey]);
   if (!allowed || !f) return null;
-  if (f.configured) return f.missed ? <MissedBanner f={f} missed={f.missed} /> : f.stale ? <StaleBanner f={f} /> : null;
+  // FSE-02 : l'échéance manquée est dite en plus ; « Sauvegarde ancienne » (D-251) reste montré tel quel quand il vaut.
+  if (f.configured)
+    return f.missed || f.stale ? (
+      <>
+        {f.missed && <MissedBanner f={f} missed={f.missed} />}
+        {f.stale && <StaleBanner f={f} />}
+      </>
+    ) : null;
   if (offerNow || offerVisible)
     return (
       <CopyOffer

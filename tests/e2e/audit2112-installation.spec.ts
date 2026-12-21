@@ -127,7 +127,7 @@ test('FSE-02 : sauvegarde programmée en retard dite en tête, puis rattrapée a
     await expect(bandeau).toContainText('Sauvegarde programmée en retard.');
     await expect(bandeau).toContainText('Elle est faite d’elle-même dans les minutes qui suivent');
     await expect(bandeau.getByTestId('backup-missed-age')).toContainText('Dernière sauvegarde réussie il y a 3 jours');
-    // Le bandeau « Sauvegarde ancienne » n'est pas montré en plus.
+    // Dernière réussite de 3 jours : pas de bandeau « Sauvegarde ancienne » (seuil de 7 jours, D-251).
     await expect(page.getByTestId('backup-fresh-banner')).toHaveCount(0);
 
     // Rattrapage à la main : le bandeau disparaît, un message confirme.

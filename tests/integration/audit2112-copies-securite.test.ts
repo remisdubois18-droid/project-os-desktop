@@ -177,6 +177,21 @@ describe('RCD-09 / FSE-11 : sauvegardes de sécurité d’avant mise à jour', (
 });
 
 describe('conservation : calcul sur le dossier', () => {
+  it('dossier des copies remplacé par un lien vers l’extérieur : rien n’est effacé, « Supprimer… » refusé', async () => {
+    const { deleteBeforeUpdateCopy } = await import('../../src/backend/modules/backup/auto-copies');
+    const r = root();
+    const dir = join(r, 'e');
+    const commun = join(r, 'dossier-commun');
+    mkdirSync(commun, { recursive: true });
+    mkdirSync(join(dir, 'files', 'backup'), { recursive: true });
+    symlinkSync(commun, autoDir(dir));
+    const names = ['2026-01-01', '2026-02-01', '2026-03-01', '2026-04-01'].map((day) => oldCopy(dir, day));
+    const just = oldCopy(dir, '2026-12-21');
+    expect(pruneBeforeUpdateCopies(dir, just)).toEqual([]);
+    expect(() => deleteBeforeUpdateCopy(dir, names[0]!)).toThrow(/hors de l’espace/);
+    expect(readdirSync(commun)).toHaveLength(5);
+  });
+
   it('la copie qui vient d’être écrite est gardée même si l’horloge du poste a reculé', () => {
     const r = root();
     const dir = join(r, 'e');

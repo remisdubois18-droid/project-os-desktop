@@ -8,7 +8,8 @@
  * - **Suppression d'une copie** à la demande de la personne (geste « Supprimer… » de la page Sauvegarde, confirmé).
  *
  * Seuls les fichiers que l'application a écrits sont effacés par la conservation : nom `avant-migration-<date>.posbackup`,
- * fichier ordinaire (jamais un lien ni un dossier), qui n'est pas en lecture seule (une copie protégée par la personne
+ * fichier ordinaire (jamais un lien ni un dossier), dans un dossier des copies qui est vraiment sous l'espace (chemins réels),
+ * qui n'est pas en lecture seule (une copie protégée par la personne
  * reste, comme pour la sauvegarde programmée, D-30). L'ordre suit la date du nom, jamais celle du système de fichiers ; la
  * copie qui vient d'être écrite est toujours gardée, même si l'horloge du poste a reculé. Un effacement qui échoue (fichier
  * retenu, droits) laisse la copie : elle sera retirée après la mise à jour suivante. Le contrôle complet des copies à
@@ -18,12 +19,19 @@ import { lstatSync, readdirSync, unlinkSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { AUTO_BACKUP_DIR, BACKUP_EXTENSION } from '../../../core/backup/format';
 import { PosError } from '../../../core/contracts/errors';
+import { isWithinDirectory } from '../../util/paths';
 import { stampOf } from './erased-copies';
 
 /** Nombre de copies de sécurité d'avant mise à jour gardées après une mise à jour réussie (consigne de l'audit du 21/12). */
 export const BEFORE_UPDATE_KEEP = 3;
 
 const autoDir = (directory: string) => join(directory, ...AUTO_BACKUP_DIR.split('/'));
+
+/**
+ * Dossier des copies vraiment dans l'espace (chemins réels) : un `files`, `backup` ou `auto` remplacé par un lien ou une
+ * jonction vers un dossier extérieur (commun à plusieurs espaces, par exemple) n'est jamais nettoyé.
+ */
+const insideWorkspace = (directory: string) => isWithinDirectory(directory, autoDir(directory), { strict: true });
 
 /** Fichier ordinaire, inscriptible : une copie que la conservation peut effacer. Lien, dossier, lecture seule : jamais. */
 function erasable(path: string): { size: number } | null {
@@ -38,6 +46,7 @@ function erasable(path: string): { size: number } | null {
  */
 export function pruneBeforeUpdateCopies(directory: string, justWritten: string, keep: number = BEFORE_UPDATE_KEEP): string[] {
   const dir = autoDir(directory);
+  if (!insideWorkspace(directory)) return [];
   // La copie de cette mise à jour doit être là, non vide : sinon rien n'est effacé (aucune copie récente ne remplacerait les autres).
   try {
     const st = lstatSync(join(dir, justWritten));
@@ -75,6 +84,9 @@ export function pruneBeforeUpdateCopies(directory: string, justWritten: string, 
 export function deleteBeforeUpdateCopy(directory: string, fileName: string): { fileName: string; size: number } {
   if (basename(fileName) !== fileName || fileName.startsWith('.') || !fileName.toLowerCase().endsWith(`.${BACKUP_EXTENSION}`)) {
     throw new PosError('VALIDATION', 'Ce fichier n’est pas une sauvegarde de sécurité de cet espace : rien n’a été supprimé.', { fileName });
+  }
+  if (!insideWorkspace(directory)) {
+    throw new PosError('VALIDATION', 'Le dossier des sauvegardes de sécurité mène hors de l’espace (lien ou jonction) : rien n’a été supprimé.', { fileName });
   }
   const path = join(autoDir(directory), fileName);
   let file: { size: number } | null;

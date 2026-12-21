@@ -165,8 +165,10 @@ reste utilisable, mais il est envoyé dans le nuage.
 reprise, dans les minutes qui suivent l’ouverture, même si plusieurs échéances ont été manquées. En attendant, un cadre
 jaune **Sauvegarde programmée en retard.** le dit en haut de chaque écran, avec la date de l’échéance manquée et l’âge de
 la dernière sauvegarde réussie ; s’il ne peut pas la faire de lui-même (coffre verrouillé, espace déplacé, hors de
-l’application de bureau), il dit pourquoi. Le cadre disparaît dès que la sauvegarde est faite, et un message confirme le
-rattrapage. Une nouvelle tentative après un échec n’en fait pas partie : l’échec est dit dans la carte. Un changement de fuseau horaire du PC ne compte qu’après le redémarrage de l’application.
+l’application de bureau), il dit pourquoi. Si le rattrapage échoue (support débranché, par exemple), le cadre reste et
+donne la cause ; il disparaît dès qu’une sauvegarde est faite, et un message confirme le rattrapage. Rien n’est dit
+pendant qu’une sauvegarde programmée est en cours, ni après une sauvegarde annulée par vous (elle attend l’échéance
+suivante). Un changement de fuseau horaire du PC ne compte qu’après le redémarrage de l’application.
 
 **Sauvegarder maintenant** lance une sauvegarde tout de suite ; le bouton n’est actif que si la programmation est
 prête. Le message de réussite est « Sauvegarde programmée créée et vérifiée ».
@@ -203,8 +205,8 @@ est faite comme prévu.
 (programmée ou faite à la main) date de plus de 7 jours, un cadre jaune **Sauvegarde ancienne.** apparaît, dès le
 réglage si la dernière sauvegarde faite à la main est déjà ancienne. Sans aucune sauvegarde réussie, il apparaît 7 jours
 après le réglage.
-Il s’affiche **en haut de chaque écran** de l’espace, sans prendre la main sur le clavier. Il invite à brancher le support puis à ouvrir **Sauvegarde et restauration**. Tant qu’une échéance est manquée, le cadre **Sauvegarde programmée en retard.** (voir « Échéance ») s’affiche à sa
-place.
+Il s’affiche **en haut de chaque écran** de l’espace, sans prendre la main sur le clavier. Il invite à brancher le support puis à ouvrir **Sauvegarde et restauration**. Quand une échéance est aussi manquée, le cadre **Sauvegarde programmée en retard.** (voir « Échéance ») s’affiche en
+plus, au-dessus.
 
 **Où garder une copie ? (sans programmation).** Juste après la création d’un espace, un cadre **Où garder une copie de
 cet espace ?** s’affiche en haut de l’écran. **Choisir le dossier de la copie…** puis le choix d’un dossier (clé USB,

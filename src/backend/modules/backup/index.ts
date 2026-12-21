@@ -40,7 +40,6 @@ import { documentsFolderOf } from '../../workspace/integrity';
 import { detectSyncedFolder, suggestLocalAlternative } from './synced-folder';
 import { emptySetAside, emptySetAsideSummary, setAsideContent } from '../../workspace/set-aside-folder';
 import { formatBytesFr } from '../../../core/backup/errors';
-import { appliedMigrations } from '../../db/migrations';
 import { BEFORE_UPDATE_KEEP, deleteBeforeUpdateCopy, pruneBeforeUpdateCopies } from './auto-copies';
 
 function refuseInsideWorkspace(ctx: ModuleContext, target: string, what: string): void {
@@ -244,7 +243,10 @@ function cleanAutoTemps(directory: string): string[] {
  * copies sont effacées (RCD-09, FSE-11). Tenue en mémoire : après un arrêt brutal, la conservation attend la mise à jour
  * suivante (rien n'est effacé sans preuve).
  */
-const awaitingUpdate = new Map<string, { fileName: string; pending: string[] }>();
+const awaitingUpdate = new Map<string, { fileName: string; pending: string[]; since: string }>();
+
+/** Marge de l'horloge entre l'écriture de la copie et l'inscription des migrations (mêmes secondes, autre source d'heure). */
+const APPLIED_SLACK_MS = 60_000;
 
 /** Conservation des copies d'avant mise à jour après une mise à jour réussie ; jamais bloquante pour l'ouverture. */
 function keepRecentBeforeUpdateCopies(s: WorkspaceSession): void {
@@ -253,11 +255,16 @@ function keepRecentBeforeUpdateCopies(s: WorkspaceSession): void {
   awaitingUpdate.delete(key);
   if (!written) return;
   try {
-    const applied = new Set(appliedMigrations(s.db).map((m) => m.id));
-    if (!written.pending.every((id) => applied.has(id))) return;
+    // Preuve de cette mise à jour : chaque migration de la copie inscrite, et inscrite après la copie (une entrée laissée par
+    // une ouverture qui a échoué ne vaut pas pour une base mise à jour ailleurs entre-temps).
+    const rows = s.db.all<{ id: string; applied_at: string }>('SELECT id, applied_at FROM _migrations');
+    const appliedAt = new Map(rows.map((r) => [r.id, Date.parse(r.applied_at)]));
+    const since = Date.parse(written.since) - APPLIED_SLACK_MS;
+    if (!written.pending.every((id) => (appliedAt.get(id) ?? Number.NaN) >= since)) return;
     const deleted = pruneBeforeUpdateCopies(s.info.directory, written.fileName);
     if (deleted.length === 0) return;
     const count = deleted.length;
+    // Copies déjà effacées : une inscription au Journal qui échoue est seulement retracée (catch ci-dessous).
     s.tx(() =>
       s.record({
         projectId: null,
@@ -340,8 +347,9 @@ export const backupModule: BackendModule = {
   beforeMigrate: async (input) => {
     const key = resolve(input.directory);
     awaitingUpdate.delete(key);
+    const since = new Date().toISOString();
     const written = await backupBeforeMigrate(input);
-    awaitingUpdate.set(key, { fileName: basename(written), pending: [...input.pending] });
+    awaitingUpdate.set(key, { fileName: basename(written), pending: [...input.pending], since });
   },
   onSessionOpen: (session) => {
     cleanAutoTemps(session.info.directory);
@@ -593,15 +601,20 @@ export const backupModule: BackendModule = {
         }
         if (s.db.inTransaction) throw new PosError('CONFLICT', 'Une sauvegarde de sécurité ne se supprime pas au milieu d’un autre geste : rien n’a été supprimé.');
         const r = deleteBeforeUpdateCopy(s.info.directory, p.fileName);
-        s.tx(() =>
-          s.record({
-            projectId: null,
-            entityKind: 'workspace',
-            entityId: s.info.id,
-            action: 'backup.auto_deleted',
-            data: { fileName: r.fileName, size: r.size, summary: `Sauvegarde de sécurité d’avant mise à jour supprimée (${formatBytesFr(r.size)})` },
-          }),
-        );
+        // La copie est effacée : un Journal qui refuse l'écriture ne transforme pas la réussite en échec (retracé seulement).
+        try {
+          s.tx(() =>
+            s.record({
+              projectId: null,
+              entityKind: 'workspace',
+              entityId: s.info.id,
+              action: 'backup.auto_deleted',
+              data: { fileName: r.fileName, size: r.size, summary: `Sauvegarde de sécurité d’avant mise à jour supprimée (${formatBytesFr(r.size)})` },
+            }),
+          );
+        } catch (e) {
+          console.error('[backup] suppression d’une sauvegarde de sécurité non inscrite au Journal', e instanceof Error ? e.message : e);
+        }
         return r;
       },
       // SAV-6b : dossier d'un espace sous un service de nuage ? Dit seulement (jamais un refus), sans espace ouvert comme avec.
