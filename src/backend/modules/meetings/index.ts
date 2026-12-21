@@ -92,6 +92,8 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
     'meetings.setAccess': (p) => m().setAccess(p),
     'meetings.savePrivateNotes': (p) => m().savePrivateNotes(p),
     'meetings.privateNotes': (p) => m().privateNotes(p.meetingId),
+    'meetings.saveRecovery': (p) => m().saveRecovery(p),
+    'meetings.recovery': (p) => m().recovery(p.key),
     'meetings.preparation': (p) => m().preparation(p.meetingId),
     'meetings.addAgendaPoint': (p) => m().addAgendaPoint(p),
     'meetings.updateAgendaPoint': (p) => m().updateAgendaPoint(p),
@@ -137,7 +139,7 @@ export const meetingsModule: BackendModule = {
     const parts = [
       deleteRowsWhere(db, 'meeting_attachments', 'meeting_id', itemIds, { fileColumns: ['relative_path'], sha256Columns: ['sha256'] }),
       deleteRowsWhere(db, 'meeting_session_log', 'meeting_id', itemIds, { sha256Columns: ['sha256'] }),
-      ...['meeting_agenda', 'meeting_participants', 'meeting_proposals', 'meeting_minutes_drafts', 'meeting_minutes', 'meeting_minutes_choice', 'meeting_spoken_marks', 'meeting_session_mark_refusals', 'meeting_private_notes', 'meeting_details'].map((t) => deleteRowsWhere(db, t, 'meeting_id', itemIds)),
+      ...['meeting_agenda', 'meeting_participants', 'meeting_proposals', 'meeting_minutes_drafts', 'meeting_minutes', 'meeting_minutes_choice', 'meeting_spoken_marks', 'meeting_session_mark_refusals', 'meeting_private_notes', 'meeting_unsaved_copies', 'meeting_details'].map((t) => deleteRowsWhere(db, t, 'meeting_id', itemIds)),
     ];
     clearColumnWhere(db, 'meeting_agenda', 'item_id', itemIds);
     // Les propositions qui visent, ont produit ou proviennent d'un élément effacé sont retirées par le noyau juste après ce crochet :
@@ -183,11 +185,12 @@ export const meetingsModule: BackendModule = {
     managedFiles: [{ table: 'meeting_attachments', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id' }],
     // Réparation propre au poste (REP-20261009-2130) : aucune ligne modifiée ni événement — déclarée pour
     // qu'une écriture future dans ce gestionnaire ne soit jamais captée ni transportée.
-    uncapturedMethods: ['meetings.restoreAttachmentFile', 'meetings.setMinutesMode', 'meetings.setSpokenMark', 'meetings.logSession', 'meetings.savePrivateNotes'],
+    uncapturedMethods: ['meetings.restoreAttachmentFile', 'meetings.setMinutesMode', 'meetings.setSpokenMark', 'meetings.logSession', 'meetings.savePrivateNotes', 'meetings.saveRecovery'],
     // C1 : choix du compte rendu et repères de point, propres au poste (le texte parlé reste sur le poste).
     // Mandat D-288, r2-seance : journal de séance et repères de séance retirés, propres au poste eux aussi.
     // Mandat D-288, r3-avant (D-299) : notes privées de l'animateur, propres au poste (jamais répliquées ni exportées).
-    stationTables: ['meeting_minutes_choice', 'meeting_spoken_marks', 'meeting_session_log', 'meeting_session_mark_refusals', 'meeting_private_notes'],
+    // Constat SAP-01 (audit du 21/12/2026) : copies de secours des saisies non enregistrées, propres au poste elles aussi.
+    stationTables: ['meeting_minutes_choice', 'meeting_spoken_marks', 'meeting_session_log', 'meeting_session_mark_refusals', 'meeting_private_notes', 'meeting_unsaved_copies'],
   },
   tableScopes: {
     meeting_details: { kind: 'project', project: { column: 'project_id' } },

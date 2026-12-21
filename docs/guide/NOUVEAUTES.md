@@ -314,6 +314,17 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Quand le dossier Documents est synchronisé (OneDrive), l’accueil propose d’emblée un dossier du PC pour un nouvel espace.
 - Une nouvelle sauvegarde programmée garde par défaut les 10 dernières copies : à chaque nouvelle, la plus ancienne est
   effacée (le nombre se change ; les réglages déjà faits ne changent pas).
+- Réunions : une note ou une correction du compte rendu tapée sans être enregistrée n’est plus copiée en clair dans les
+  fichiers du navigateur de l’application ; sa copie de secours est gardée dans l’espace chiffré et toujours proposée à la
+  reprise. Les copies laissées par une version précédente sont reprises dans l’espace puis effacées dès qu’une réunion
+  de cet espace est ouverte (sauf pour un projet clôturé ou une réunion annulée, où elles restent en attendant).
+- Envoi à une IA en ligne : les mentions de santé (« arrêt maladie », « handicap », « hospitalisation »…) et les mots de
+  passe ou clés annoncés (« mot de passe : … ») sont remplacés par des étiquettes (« Santé 1 », « Secret 1 ») avant
+  l’envoi, comptés à l’aperçu et remis en clair dans la réponse sur ce poste.
+- Services d’IA : la liste, le réglage d’une connexion, la fenêtre d’accord et chaque aperçu disent où les données sont
+  traitées (sur ce poste, Union européenne, États-Unis, Chine…) et s’il existe un contrat de sous-traitance connu.
+- Sous Windows, un lien de réunion copié comme secret n’entre plus dans l’historique du presse-papiers (Windows + V) ni
+  dans sa synchronisation entre appareils.
 
 ## 0.9.0
 
