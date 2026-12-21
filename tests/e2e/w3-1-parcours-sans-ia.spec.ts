@@ -11,7 +11,7 @@ import { controlerEcran, fenetre, fenetreOuverteVisible, focusVisible } from './
 import { ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
-import { deplier } from './helpers/reunion-blocs';
+import { deplier } from './helpers/blocs-replies';
 
 test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   test.setTimeout(420_000);

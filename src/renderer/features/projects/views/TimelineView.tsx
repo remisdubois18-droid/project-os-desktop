@@ -27,7 +27,7 @@ import { columnsSource, useBoardColumnsView } from './board-columns-view';
 import { TimelineControls } from './TimelineControls';
 import { MilestoneOffWord } from '../milestones/MilestoneWord';
 import { isPointMilestone, milestoneOffDay, milestoneTimelineName, milestoneTimelineTitle } from '../milestones/milestone-marks';
-import { COLUMNS_UNREAD, DAYS_UNREAD, LABELS_UNREAD, MANY_LABELS_NOTE, NO_ASSIGNEE, PERSONS_DENIED, PERSONS_FAILED, SCALE_TOO_FINE, announceGroup, announceScale, barOrigin, columnsReason, daysSentence, groupTitle, notDrawn, offList } from './timeline-messages';
+import { COLUMNS_UNREAD, DAYS_UNREAD, NOTHING_DATED, LABELS_UNREAD, MANY_LABELS_NOTE, NO_ASSIGNEE, PERSONS_DENIED, PERSONS_FAILED, SCALE_TOO_FINE, announceGroup, announceScale, barOrigin, columnsReason, daysSentence, groupTitle, notDrawn, offList } from './timeline-messages';
 import './timeline-days.css';
 import { TimelinePrintDialog } from './TimelinePrintDialog';
 import { TIMELINE_PRINT_ENTRY, TIMELINE_PRINT_ENTRY_HINT, TIMELINE_PRINT_WAIT, type TimelinePrintSnapshot } from './timeline-print-messages';
@@ -65,6 +65,8 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   );
   const planned = rows.filter((r): r is Row => !!r.start && !!r.end);
   const unplanned = rows.filter((r) => !r.start);
+  // ERG-06 (audit du 21/12/2026) : rien à dessiner — ni réglages, ni frise, ni export.
+  const nothingDated = planned.length === 0;
 
   // Réglages gardés pour la session et pour ce projet (jamais écrits).
   const [display, setDisplay] = useDisplay<TimelineDisplay>('timeline', ctx.project.id, view.key, TIMELINE_DEFAULT);
@@ -215,7 +217,9 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
       <ExportScopePublisher projectId={ctx.project.id} viewKey={view.key} scope={exportScope} />
       <KanbanFilterBar {...filter.barProps} />
       <ArchiveMention count={filter.archived} withExport={true} exportRule="choice" />
-      <TimelineControls
+      {/* Audit du 21/12/2026 (ERG-06) : sans élément daté, ni réglages d'échelle ni frise vide ni « Exporter la frise » ; la phrase
+          dit comment faire paraître un élément. */}
+      {nothingDated ? null : <TimelineControls
         scale={scale}
         groupBy={groupBy}
         scaleReasons={scaleReasons}
@@ -229,7 +233,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
           setDisplay({ ...display, groupBy: next });
           setAnnouncement(announceGroup(next));
         }}
-      />
+      />}
       {printing && <TimelinePrintDialog project={ctx.project} view={view} snapshot={printing} onClose={() => setPrinting(null)} />}
       {groupBy === 'label' && (
         <p className="muted small" data-testid="timeline-many-labels">
@@ -265,9 +269,9 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
         ) : copy ? (
           <p className="muted">Aucun élément daté dans votre périmètre.</p>
         ) : (
-          <p className="muted">Aucun élément daté. Renseignez un début ou une échéance pour l’afficher au planning.</p>
+          <p className="muted" data-testid="timeline-empty">{NOTHING_DATED}</p>
         ))}
-      <div className="timeline-scroll" role="region" aria-label="Planning" tabIndex={0} ref={scroller}>
+      {!nothingDated && <div className="timeline-scroll" role="region" aria-label="Planning" tabIndex={0} ref={scroller}>
         <div className="timeline-grid" style={{ width: width + 260 }}>
           <div className="timeline-header">
             {/* Coin vide de l'en-tête (collant à gauche et en haut) : le bouton ne coûte aucune ligne à l'écran (la frise reste visible à 1280×813, essai t8). */}
@@ -313,7 +317,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
               : drawn.map(renderRow)}
           </div>
         </div>
-      </div>
+      </div>}
       {unplanned.length > 0 && (
         <section className="unplanned">
           <h3>Non planifiés ({unplanned.length})</h3>

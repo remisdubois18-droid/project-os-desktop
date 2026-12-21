@@ -16,7 +16,7 @@ import { cheminsChoisisEnv, isoToday, launch, sandbox, shot, type Sandbox, optio
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
-import { deplier } from './helpers/reunion-blocs';
+import { deplier } from './helpers/blocs-replies';
 
 // Le saut « application empaquetée » ne porte que sur le premier essai (faux moteur, POS_STT_*) : l'essai de la présence remise à « Présent » (D2) se joue aussi sur le produit empaqueté.
 
