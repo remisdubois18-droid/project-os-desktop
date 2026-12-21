@@ -36,6 +36,17 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 }
 
 const bouton = (scope: Page | Locator, name: string) => scope.getByRole('button', { name, exact: true });
+/** Bloc « Versions (N) » de la page d'une version : replié à l'ouverture (audit du 21/12/2026, DSA-20) ; déplié ici s'il ne l'est pas. */
+async function deplierVersions(page: Page, clavier = false): Promise<Locator> {
+  const versions = page.locator('details[data-gallery-versions]');
+  await versions.waitFor({ state: 'attached' });
+  if (!(await versions.evaluate((d) => (d as unknown as { open: boolean }).open))) {
+    if (clavier) await activer(page, versions.locator('summary'));
+    else await versions.locator('summary').click();
+  }
+  await expect(versions).toHaveAttribute('open', '');
+  return versions;
+}
 
 async function espace(s: Sandbox, nom: string, equipe = false): Promise<{ app: ElectronApplication; page: Page }> {
   const { app, page } = await launch(s, { depliages: false });
@@ -359,14 +370,18 @@ test('(iv) liste « Versions » : autre version, brouillon en cours, restaurer ;
   await expect(carte(page, 'Méthode Chantiers')).toContainText('Publiée · version 2.0.0 · Brouillon 2.1.0 en cours');
   await bouton(page, 'Ouvrir la version 2.0.0 de « Méthode Chantiers »').click();
   const versions = page.locator('[data-gallery-versions]');
-  await expect(versions.getByRole('heading', { level: 2, name: 'Versions', exact: true })).toBeVisible();
-  const lignes = versions.getByRole('listitem');
+  await expect(versions).not.toHaveAttribute('open', '');
+  await deplierVersions(page);
+  // Bloc replié « Versions (4) » (DSA-20) : tableau Version / État / Action (le harnais le déplie).
+  await expect(versions.getByRole('heading', { level: 2, name: 'Versions (4)', exact: true })).toBeVisible();
+  const lignes = versions.locator('tbody tr');
   await expect(lignes).toHaveCount(4);
-  await expect(lignes.nth(0)).toContainText('2.1.0 · Brouillon');
-  await expect(lignes.nth(1)).toContainText('2.0.0 · Publiée');
+  await expect(lignes.nth(0)).toContainText(/2\.1\.0\s*Brouillon/);
+  await expect(lignes.nth(1)).toContainText(/2\.0\.0\s*Publiée/);
+  await expect(lignes.nth(1)).toHaveAttribute('aria-current', 'true');
   await expect(lignes.nth(1).getByRole('button')).toHaveCount(0);
-  await expect(lignes.nth(2)).toContainText(/1\.1\.0 · Archivée le .+ par .+ : Remplacée par 2\.0\.0/);
-  await expect(lignes.nth(3)).toContainText(/1\.0\.0 · Archivée le .+ par .+ : Remplacée par 1\.1\.0/);
+  await expect(lignes.nth(2)).toContainText(/1\.1\.0\s*Archivée le .+ par .+ : Remplacée par 2\.0\.0/);
+  await expect(lignes.nth(3)).toContainText(/1\.0\.0\s*Archivée le .+ par .+ : Remplacée par 1\.1\.0/);
   await bouton(versions, 'Ouvrir le brouillon 2.1.0 de « Méthode Chantiers »').click();
   await expect(page.getByRole('heading', { name: /Méthode Chantiers v2\.1\.0/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Essayer ma méthode' })).toBeVisible();
@@ -374,15 +389,17 @@ test('(iv) liste « Versions » : autre version, brouillon en cours, restaurer ;
 
   // Page d'une version publiée : la liste porte la phrase, une seule fois ; restaurer une version archivée.
   await bouton(page, 'Ouvrir la version 2.0.0 de « Méthode Chantiers »').click();
+  await deplierVersions(page);
   await expect(page.getByText(RESTORE_NOTE)).toHaveCount(1);
   await expect(bouton(versions, 'Restaurer la version 1.0.0 de « Méthode Chantiers »')).toHaveAccessibleDescription(RESTORE_NOTE);
   await bouton(versions, 'Restaurer la version 1.0.0 de « Méthode Chantiers »').click();
-  await expect(lignes.nth(3)).toContainText('1.0.0 · Publiée');
+  await expect(lignes.nth(3)).toContainText(/1\.0\.0\s*Publiée/);
   await expect(page.getByText(RESTORE_NOTE)).toHaveCount(1);
 
   // Ouvrir une autre version depuis la liste : page de la version archivée 1.1.0, dont l'en-tête porte la phrase.
   await bouton(versions, 'Ouvrir la version 1.1.0 de « Méthode Chantiers »').click();
   await expect(page.getByRole('heading', { level: 1, name: /Méthode Chantiers v1\.1\.0/ })).toBeVisible();
+  await deplierVersions(page);
   await expect(page.locator('[data-deprecation]')).toHaveCount(1);
   await expect(page.getByText(RESTORE_NOTE)).toHaveCount(1);
   // Une autre version archivée dans la liste : toujours une seule phrase, que son « Restaurer » cite.
@@ -558,11 +575,12 @@ test('(vii) clavier seul : chaque sorte d’action de la vue simple, focus rendu
   await expect(carte(page, 'Méthode Clavier')).toContainText('Publiée · version 1.1.0 · Brouillon 1.2.0 en cours');
   await activer(page, bouton(page, 'Ouvrir la version 1.1.0 de « Méthode Clavier »'));
   await expect(page.getByRole('heading', { level: 1, name: /Méthode Clavier v1\.1\.0/ })).toBeVisible();
-  const versions = page.locator('[data-gallery-versions]');
+  const versions = await deplierVersions(page, true);
   await activer(page, bouton(versions, 'Restaurer la version 1.0.0 de « Méthode Clavier »'));
-  await expect(versions.getByRole('listitem').nth(2)).toContainText('1.0.0 · Publiée');
+  await expect(versions.locator('tbody tr').nth(2)).toContainText(/1\.0\.0\s*Publiée/);
   await activer(page, bouton(versions, 'Ouvrir la version 1.0.0 de « Méthode Clavier »'), 'Space');
   await expect(page.getByRole('heading', { level: 1, name: /Méthode Clavier v1\.0\.0/ })).toBeVisible();
+  await deplierVersions(page, true);
   await activer(page, bouton(versions, 'Ouvrir le brouillon 1.2.0 de « Méthode Clavier »'));
   await expect(page.getByRole('heading', { name: /Méthode Clavier v1\.2\.0/ })).toBeVisible();
   await activer(page, page.getByRole('button', { name: 'Retour aux méthodes' }).first());
