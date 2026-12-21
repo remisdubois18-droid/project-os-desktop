@@ -48,7 +48,7 @@ import { TrashedProjectNotice } from './TrashedProjectNotice';
 import { createDeletedItemsLoader } from './deleted-items';
 import { useRecordRecent } from './use-record-recent';
 import { projectReadOnlyReason, projectWritable } from '../../../core/domain/project-writable';
-import { extendEndlessSeries } from '../meetings/series-opening';
+import { extendEndlessSeries } from '../../shell/series-opening';
 import { absorbingModule } from '../../../core/ui/register-views';
 import { groupedCreateTypes, primaryCreateType } from './create-menu';
 import { PageActionSlot } from '../../components/page-action';

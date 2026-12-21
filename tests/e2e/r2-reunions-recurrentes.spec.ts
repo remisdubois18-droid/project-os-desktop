@@ -87,7 +87,9 @@ test('série sans fin avec reprise, rythme changé avec aperçu, invitation réc
     const plan = serie.locator('[data-series-rhythm-plan]');
     await expect(plan).toContainText('Nouveau rythme : un ');
     await expect(plan).toContainText('déplacée du');
-    await expect(plan).toContainText('à la corbeille (vous pourrez les reprendre)');
+    // R3 (D-481) : une série jusqu'à la fermeture du projet garde une date pour chaque séance à venir (rien à la corbeille).
+    await expect(plan).toContainText('Les séances déplacées gardent tout ce qui y a été saisi');
+    await expect(plan).not.toContainText('à la corbeille');
     await expect(plan).toContainText('Les séances passées ne changent pas.');
     expect((await api<{ sessions: unknown[] }>(page, 'meetings.series', { seriesId })).sessions).toHaveLength(14);
     await expect(serie.locator('.btn-primary')).toHaveCount(1);

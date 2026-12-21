@@ -7,9 +7,11 @@
  *   séance préparée sans date possible et deux séances le même jour : dits, rien de perdu ;
  * - **heures d'une invitation récurrente** posées sur chaque séance (`repeat.hours`), refus dits.
  */
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import { parseIcs, unfoldIcs } from '../../src/core/connectors/ics';
 import { readInvitation } from '../../src/core/meetings/invitation';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -228,6 +230,86 @@ describe('changer le rythme : on recalcule les dates, on ne touche à rien d’a
     const r = await app.call('meetings.changeSeriesRhythm', { seriesId, from: '2027-01-04', rhythm: 'weekly', start: '2027-01-15' });
     expect(dates(r)).toEqual(['2027-01-04', '2027-01-11', '2027-01-15', '2027-01-22']);
     expect(r.sessions[2]!.meetingId).toBe(ids[2]);
+  });
+});
+
+describe('changer le rythme : agenda exporté sans doublon', () => {
+  it('séance préparée gardée à sa date et séance avancée à la main : rendez-vous à part, jamais deux fois la même séance prévue', async () => {
+    const first = await schedule({ count: 6 });
+    const seriesId = first.series!.id;
+    const ids = (await series(seriesId)).sessions.map((x) => x.meetingId);
+    await app.call('meetings.updateNotes', { meetingId: ids[5]!, generalNotes: 'Bilan du lot 1' });
+    await move(ids[1]!, '2027-01-06'); // prévue le 11 janvier, avancée au 6 (avant le changement)
+    await app.call('meetings.changeSeriesRhythm', { seriesId, from: '2027-01-04', rhythm: 'monthly_day', start: '2027-01-08' });
+    mkdirSync(join(env.root, 'echange'), { recursive: true });
+    const file = join(env.root, 'echange', 'agenda.ics');
+    const c = await app.call('connectors.create', { projectId, kind: 'calendar', label: 'Agenda', filePath: file, calendar: { calendarName: 'Refonte', include: { actions: false, milestones: false, meetings: true }, meetingSeries: 'rule' } });
+    const a = await app.call('connectors.analyse', { id: c.id });
+    expect(a.problems).toEqual([]);
+    await app.call('connectors.apply', { id: c.id, fingerprint: a.fingerprint });
+    const text = readFileSync(file, 'utf8');
+    const ids2 = unfoldIcs(text).filter((l) => l.startsWith('RECURRENCE-ID'));
+    expect(new Set(ids2).size).toBe(ids2.length);
+    const parsed = parseIcs(text);
+    expect(parsed.problems.filter((p) => p.includes('double'))).toEqual([]);
+    // Toutes les séances vivantes sont dans l'agenda : la série (règle) et les séances à part (6 janvier, 8 février préparée).
+    const starts = parsed.events.flatMap((e) => [e.date, ...(e.overrides ?? []).map((o) => o.date)]);
+    expect(starts).toEqual(expect.arrayContaining(['2027-01-04', '2027-01-06', '2027-01-08', '2027-02-08']));
+  });
+});
+
+describe('relecture R3 : cas limites', () => {
+  it('série jusqu’à la fermeture, date de fin prévue lointaine : le rythme se change (jamais refusé pour sa longueur), par tranche', async () => {
+    await plannedEnd('2029-12-31');
+    const first = await schedule({ endless: true });
+    const seriesId = first.series!.id;
+    const params = { seriesId, from: '2027-01-04', rhythm: 'biweekly' as const, start: '2027-01-11' };
+    const plan = await app.call('meetings.planSeriesRhythm', params);
+    expect(plan.removed).toEqual([]);
+    expect(plan.noDate).toEqual([]);
+    expect(plan.moved.length + plan.kept.length).toBe(59);
+    expect(plan.added.length).toBeLessThanOrEqual(60);
+    const r = await app.call('meetings.changeSeriesRhythm', params);
+    expect(r.outcome.added).toBe(plan.added.length);
+    expect(r.untilDate).toBe(plan.untilDate);
+    expect(new Set(dates(r)).size).toBe(r.sessions.length);
+  });
+
+  it('rythme moins serré d’une série jusqu’à la fermeture : chaque séance à venir garde une date, aucune à la corbeille', async () => {
+    const first = await schedule({ endless: true });
+    const seriesId = first.series!.id;
+    const r = await app.call('meetings.changeSeriesRhythm', { seriesId, from: '2027-01-04', rhythm: 'biweekly', start: '2027-01-11' });
+    expect(r.outcome).toEqual({ updated: 0, added: 0, removed: 0, moved: 12 });
+    expect(r.sessions).toHaveLength(14);
+    expect(r.untilDate).toBe('2027-06-28');
+  });
+
+  it('séance avancée avant le changement : aucune autre séance ne partage sa date prévue ; aperçu et application identiques', async () => {
+    const first = await schedule({ count: 6 });
+    const seriesId = first.series!.id;
+    const ids = (await series(seriesId)).sessions.map((x) => x.meetingId);
+    await move(ids[2]!, '2027-01-14'); // prévue le 18 janvier, avancée au 14
+    const params = { seriesId, from: '2027-01-04', rhythm: 'biweekly' as const, start: '2027-01-18' };
+    const plan = await app.call('meetings.planSeriesRhythm', params);
+    // Nouvelles dates : 18 janvier et 1er février. La séance avancée au 14 ne bouge pas et ne garde pas le 18 comme date prévue.
+    expect(plan.moved.map((m) => [m.session.meetingId, m.to])).toEqual([[ids[3], '2027-01-18']]);
+    expect(plan.kept.map((x) => x.meetingId)).toEqual([ids[4]]);
+    const r = await app.call('meetings.changeSeriesRhythm', params);
+    expect(r.outcome.added).toBe(plan.added.length);
+    mkdirSync(join(env.root, 'echange'), { recursive: true });
+    const file = join(env.root, 'echange', 'agenda.ics');
+    const c = await app.call('connectors.create', { projectId, kind: 'calendar', label: 'Agenda', filePath: file, calendar: { calendarName: 'Refonte', include: { actions: false, milestones: false, meetings: true }, meetingSeries: 'rule' } });
+    const a = await app.call('connectors.analyse', { id: c.id });
+    await app.call('connectors.apply', { id: c.id, fingerprint: a.fingerprint });
+    const text = readFileSync(file, 'utf8');
+    const rid = unfoldIcs(text).filter((l) => l.startsWith('RECURRENCE-ID'));
+    expect(new Set(rid).size).toBe(rid.length);
+    // Séances d'avant le changement à part ; la série (18 janvier, 1er février) comme une règle, sans date retirée.
+    const starts = parseIcs(text).events.flatMap((e) => [e.date, ...(e.overrides ?? []).map((o) => o.date)]);
+    expect(dates(r)).toEqual(['2027-01-04', '2027-01-11', '2027-01-14', '2027-01-18', '2027-02-01']);
+    expect(starts).toEqual(expect.arrayContaining(['2027-01-04', '2027-01-11', '2027-01-14', '2027-01-18']));
+    expect(unfoldIcs(text).filter((l) => l.startsWith('EXDATE'))).toEqual([]);
+    expect(unfoldIcs(text).some((l) => l.startsWith('RRULE:FREQ=WEEKLY;INTERVAL=2'))).toBe(true);
   });
 });
 

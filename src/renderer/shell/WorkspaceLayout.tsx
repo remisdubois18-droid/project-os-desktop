@@ -51,7 +51,7 @@ import { SearchButton, SearchDialog } from '../features/search/SearchDialog';
 import { otherDialogOpen, shortcutOpensSearch } from '../features/search/use-search';
 import { PROJECT_WORDS } from '../features/help/lexicon';
 import { lazyScreen, preloadLazyScreens, preloadScreen } from '../components/lazy-screen';
-import { extendEndlessSeries } from '../features/meetings/series-opening';
+import { extendEndlessSeries } from './series-opening';
 
 export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // Fermeture de la fenêtre (V2-6, D-9 d'AUD-8) : une saisie non enregistrée gardée par `dirtyGuards()` pose la question

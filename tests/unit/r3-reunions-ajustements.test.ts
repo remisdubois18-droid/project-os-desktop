@@ -81,6 +81,12 @@ describe('heures d’une invitation qui se répète', () => {
     expect(inv.problems).toEqual([T.hoursUtc('09:00')]);
   });
 
+  it('heure universelle un autre jour qu’à l’heure du poste, et qui change avec l’heure d’été : non reprise, dit justement', () => {
+    const inv = read(event('DTSTART:20270104T233000Z', 'DTEND:20270105T000000Z', 'RRULE:FREQ=WEEKLY;COUNT=20'));
+    expect(inv.repeat?.hours).toBeNull();
+    expect(inv.problems).toEqual([T.hoursUtcOtherDay]);
+  });
+
   it('sans heure : journée entière, acceptée', () => {
     const inv = read(event('DTSTART;VALUE=DATE:20270105', 'DTEND;VALUE=DATE:20270106', 'RRULE:FREQ=WEEKLY;COUNT=4'));
     expect(inv.repeat).toMatchObject({ rhythm: 'weekly', hours: null });

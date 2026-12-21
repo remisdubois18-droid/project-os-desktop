@@ -146,8 +146,9 @@ describe('invitation lue (TI-0, partie .ics)', () => {
     const long = 'A'.repeat(600);
     const r = readInvitation(`BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:r\r\nSUMMARY:${long}\r\nDTSTART:20270112T140000Z\r\nRRULE:FREQ=WEEKLY\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`, undefined, PARIS);
     expect(r.ok && r.invitation.title.length).toBe(500);
-    expect(r.ok && r.invitation.problems).toEqual([INVITATION_REFUSALS.titleCut]);
-    expect(r.ok && r.invitation.repeat).toEqual({ rhythm: 'weekly', end: { kind: 'endless' }, skip: [], moves: [] });
+    // R3 (D-481) : les heures sont aussi lues (ici en heure universelle, sans fin écrite : dit).
+    expect(r.ok && r.invitation.problems[0]).toBe(INVITATION_REFUSALS.titleCut);
+    expect(r.ok && r.invitation.repeat).toMatchObject({ rhythm: 'weekly', end: { kind: 'endless' }, skip: [], moves: [] });
     const c = readInvitation('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:c\r\nSUMMARY:CO\u0007PIL\\n suite\r\nDTSTART:20270112T140000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n');
     expect(c.ok && c.invitation.title).toBe('COPIL suite');
   });
@@ -168,8 +169,15 @@ describe('relance 1 : heure UTC, exceptions de récurrence, liens dans DESCRIPTI
   it('série avec une exception (même UID, RECURRENCE-ID écrit avant) : l’événement principal est repris, l’exception devient une séance déplacée (R2)', () => {
     const r = readInvitation(fixture('serie-exception.ics'), undefined, PARIS);
     expect(r.ok && [r.invitation.title, r.invitation.date, r.invitation.time, r.invitation.platform]).toEqual(['Point hebdomadaire', '2027-02-02', '10:00', 'teams']);
-    expect(r.ok && r.invitation.repeat).toEqual({ rhythm: 'weekly', end: { kind: 'count', count: 10 }, skip: [], moves: [{ date: '2027-02-09', to: '2027-02-10' }] });
-    expect(r.ok && r.invitation.problems).toEqual([INVITATION_SERIES_TEXTS.otherTime('2027-02-09', '15:00'), INVITATION_SERIES_TEXTS.otherTitle('2027-02-09', 'Point hebdomadaire (déplacé)')]);
+    // R3 (D-481) : l'heure de la séance déplacée est reprise sur elle (plus de « reportez cette heure »).
+    expect(r.ok && r.invitation.repeat).toEqual({
+      rhythm: 'weekly',
+      end: { kind: 'count', count: 10 },
+      skip: [],
+      moves: [{ date: '2027-02-09', to: '2027-02-10' }],
+      hours: { start: '10:00', end: '11:00', timeZone: 'Europe/Paris', sessions: [{ date: '2027-02-09', hours: { start: '15:00', end: '16:00', timeZone: 'Europe/Paris' } }] },
+    });
+    expect(r.ok && r.invitation.problems).toEqual([INVITATION_SERIES_TEXTS.otherTitle('2027-02-09', 'Point hebdomadaire (déplacé)')]);
     const parsed = parseIcs(fixture('serie-exception.ics')).events;
     expect(parsed.map((e) => [e.summary, e.recurrenceId ?? null])).toEqual([['Point hebdomadaire', null]]);
   });

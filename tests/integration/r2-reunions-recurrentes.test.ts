@@ -281,8 +281,9 @@ describe('changer le rythme d’une série en cours', () => {
     const first = await schedule({ endless: true });
     const seriesId = first.series!.id;
     const r = await app.call('meetings.changeSeriesRhythm', { seriesId, from: '2027-01-04', rhythm: 'monthly_weekday', start: '2027-01-25' });
-    expect(r).toMatchObject({ endless: true, rhythmLabel: 'chaque mois, le dernier lundi', untilDate: '2027-04-26' });
-    expect(dates(r)).toEqual(['2027-01-04', '2027-01-11', '2027-01-18', '2027-01-25', '2027-02-22', '2027-03-29', '2027-04-26']);
+    // R3 (D-481) : une série jusqu'à la fermeture du projet garde une date pour chacune de ses onze séances à venir (elle s'allonge).
+    expect(r).toMatchObject({ endless: true, rhythmLabel: 'chaque mois, le dernier lundi', untilDate: '2027-11-29' });
+    expect(dates(r)).toEqual(['2027-01-04', '2027-01-11', '2027-01-18', '2027-01-25', '2027-02-22', '2027-03-29', '2027-04-26', '2027-05-31', '2027-06-28', '2027-07-26', '2027-08-30', '2027-09-27', '2027-10-25', '2027-11-29']);
     await expect(app.call('meetings.planSeriesRhythm', { seriesId, from: '2027-01-04', rhythm: 'weekly', start: '2027-01-01' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('avant aujourd’hui') });
     await expect(app.call('meetings.planSeriesRhythm', { seriesId, from: '2027-01-04', rhythm: 'monthly_weekday', start: '2027-01-25' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('déjà le rythme') });
     const finite = await schedule({ count: 3 });

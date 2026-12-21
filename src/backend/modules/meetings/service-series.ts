@@ -358,24 +358,34 @@ export abstract class MeetingSeriesLayer extends MeetingContent {
       for (const row of rows) {
         const target = this.endlessTarget(row, anchorOf(row), row.rhythm, from);
         if (target <= row.until_date) continue;
-        this.s.tx(() => {
-          const tranche = trancheOf(this.datesAfter(row, row.until_date, target, from), target);
-          const n = this.addSessions(row, tranche.dates, 'restore').added;
-          this.s.db.run('UPDATE meeting_series SET until_date = ?, updated_at = ?, updated_by = ? WHERE id = ?', tranche.until, this.s.now(), this.s.actor.name, row.id);
-          if (n) {
-            this.recordSeries(
-              row.project_id,
-              row.id,
-              'meetings.series_extended',
-              `Série « ${row.title} » (jusqu’à la fermeture du projet) : ${n} séance${n > 1 ? 's' : ''} ajoutée${n > 1 ? 's' : ''} jusqu’au ${longDate(tranche.until)}`,
-              { added: n, untilAfter: tranche.until },
-            );
-          }
-          added += n;
-        });
+        try {
+          this.extendOne(row, target, from, (n) => (added += n));
+        } catch (e) {
+          // Une série qui ne peut plus créer de séance (type de réunion retiré de la méthode…) n'empêche pas les autres.
+          if (!(e instanceof PosError)) throw e;
+        }
       }
     }
     return { added };
+  }
+
+  /** R3 (D-481) : une tranche d'une série sans fin, dans une transaction. */
+  private extendOne(row: SeriesRow, target: string, from: string, count: (n: number) => void): void {
+    this.s.tx(() => {
+      const tranche = trancheOf(this.datesAfter(row, row.until_date, target, from), target);
+      const n = this.addSessions(row, tranche.dates, 'restore').added;
+      this.s.db.run('UPDATE meeting_series SET until_date = ?, updated_at = ?, updated_by = ? WHERE id = ?', tranche.until, this.s.now(), this.s.actor.name, row.id);
+      if (n) {
+        this.recordSeries(
+          row.project_id,
+          row.id,
+          'meetings.series_extended',
+          `Série « ${row.title} » (jusqu’à la fermeture du projet) : ${n} séance${n > 1 ? 's' : ''} ajoutée${n > 1 ? 's' : ''} jusqu’au ${longDate(tranche.until)}`,
+          { added: n, untilAfter: tranche.until },
+        );
+      }
+      count(n);
+    });
   }
 
   /**
@@ -407,7 +417,7 @@ export abstract class MeetingSeriesLayer extends MeetingContent {
     const outcome = this.s.tx(() => {
       const row = this.seriesRow(p.seriesId);
       this.s.projects.assertWritable(this.s.projects.get(row.project_id));
-      const { plan, removed } = this.rhythmPlan(row, p);
+      const { plan, removed, realign } = this.rhythmPlan(row, p);
       // R3 (D-481) : séances déplacées à leur nouvelle date, avec tout ce qui y a été saisi (participants, ordre du jour, notes,
       // pièces, état) : seule la date change, et la date prévue suit (nouveau rythme).
       for (const k of plan.kept) this.s.db.run('UPDATE meeting_details SET series_date = ? WHERE meeting_id = ?', k.date, k.meetingId);
@@ -418,6 +428,10 @@ export abstract class MeetingSeriesLayer extends MeetingContent {
         this.s.items.update({ id: item.id, rev: item.rev, fields: { [dateKey]: m.to } });
         this.s.db.run('UPDATE meeting_details SET series_date = ? WHERE meeting_id = ?', m.to, item.id);
       }
+      // Séances qui ne bougent pas (datées avant le changement mais prévues après, tenues, annulées, préparées sans date possible) :
+      // leur date prévue suit leur date réelle (ou s'efface), pour qu'aucune autre séance ne partage leur date prévue (aucun doublon
+      // dans l'agenda exporté comme une règle ; une séance hors du nouveau rythme y reste un rendez-vous à part).
+      for (const r of realign) this.s.db.run('UPDATE meeting_details SET series_date = ? WHERE meeting_id = ?', r.date, r.meetingId);
       // Séances encore telles que créées sans date possible : à la corbeille (on peut les reprendre), détachées de leur date prévue
       // pour qu'aucune reprise de date ne les ramène, ni qu'elles empêchent la création d'une séance au nouveau rythme.
       for (const s of removed) {
@@ -469,7 +483,7 @@ export abstract class MeetingSeriesLayer extends MeetingContent {
    * corbeille ; une séance préparée ou changée à la main garde sa date, et c'est dit. Plus de dates que de séances : elles sont
    * créées. Deux séances le même jour après le changement : dit dans l'aperçu.
    */
-  private rhythmPlan(row: SeriesRow, p: RhythmParams): { plan: MeetingSeriesRhythmPlan; removed: MeetingSeriesSession[] } {
+  private rhythmPlan(row: SeriesRow, p: RhythmParams): { plan: MeetingSeriesRhythmPlan; removed: MeetingSeriesSession[]; realign: { meetingId: string; date: string | null }[] } {
     if (row.stopped_at) throw new PosError('VALIDATION', 'Cette série est arrêtée : son rythme ne se change plus.');
     const from = this.fromOf(p.from);
     if (p.start < from) throw new PosError('VALIDATION', 'La première séance au nouveau rythme ne peut pas être avant aujourd’hui.', { field: 'start' });
@@ -478,29 +492,51 @@ export abstract class MeetingSeriesLayer extends MeetingContent {
     const endless = Number(row.endless) === 1;
     if (!endless && p.start > row.until_date) throw new PosError('VALIDATION', `La première séance au nouveau rythme doit être au plus tard le ${longDate(row.until_date)}, dernière séance de la série.`, { field: 'start' });
     let until = endless ? endlessUntil(p.start, p.rhythm, from, projectPlannedEnd(this.s.projects.get(row.project_id))) : row.until_date;
-    const problem = untilProblem(p.start, p.rhythm, until, 1);
+    // Série finie : bornée comme avant. Série jusqu'à la fermeture du projet : coupée en tranche plus bas (jamais refusée pour sa
+    // longueur, la personne n'a pas de fin à choisir).
+    const problem = endless ? null : untilProblem(p.start, p.rhythm, until, 1);
     if (problem) throw new PosError('VALIDATION', problem, { field: 'rhythm' });
     const sessions = this.sessions(row);
     const movable: MeetingSeriesSession[] = [];
     const staying: MeetingSeriesSession[] = [];
+    const realign: { meetingId: string; date: string | null }[] = [];
+    const taken = new Set<string>();
     for (const s of sessions) {
-      if ((s.date ?? this.details(s.meetingId)?.series_date ?? '') < p.start) continue;
+      const planned = this.details(s.meetingId)?.series_date ?? null;
+      if ((s.date ?? planned ?? '') < p.start) {
+        // Datée avant le changement mais prévue après (avancée à la main) : elle ne bouge pas, sa date prévue devient la sienne.
+        if (planned !== null && planned >= p.start && s.date !== null) realign.push({ meetingId: s.meetingId, date: s.date });
+        continue;
+      }
       if (s.date !== null && isOpen(s)) movable.push(s);
-      else staying.push(s);
+      else {
+        staying.push(s);
+        // Tenue ou annulée : son jour n'accueille aucune autre séance ; sans date : sa date prévue non plus.
+        const day = s.date ?? planned;
+        if (day !== null) taken.add(day);
+        if (s.date !== null && planned !== s.date) realign.push({ meetingId: s.meetingId, date: s.date });
+      }
     }
-    const taken = new Set(staying.map((s) => s.date).filter((d): d is string => d !== null));
     const trashed = new Set(
       this.s.db
         .all<{ series_date: string }>(`SELECT d.series_date FROM meeting_details d JOIN items i ON i.id = d.meeting_id WHERE d.series_id = ? AND d.series_date IS NOT NULL AND i.deleted_at IS NOT NULL`, row.id)
         .map((r) => r.series_date),
     );
-    const wanted = seriesDates(p.start, p.rhythm, until, SERIES_READ_LIMIT);
-    let free = wanted.filter((d) => !taken.has(d) && !trashed.has(d));
-    // Série sans fin : jamais plus d'une tranche de séances créées d'un coup ; la suite viendra à la prochaine ouverture.
-    if (endless && free.length > movable.length + SERIES_MAX_SESSIONS) {
-      free = free.slice(0, movable.length + SERIES_MAX_SESSIONS);
-      until = free.at(-1)!;
+    // Les dates prévues des séances vivantes qui ne bougent pas restent à elles (`taken`) ; celles des séances avancées avant le
+    // changement deviennent leur date réelle, avant le changement (`realign`).
+    let free = seriesDates(p.start, p.rhythm, until, SERIES_READ_LIMIT).filter((d) => !taken.has(d) && !trashed.has(d));
+    if (endless) {
+      // Série jusqu'à la fermeture du projet : chaque séance à venir garde une date (la série s'allonge s'il le faut), et jamais plus
+      // d'une tranche de séances créées d'un coup ; la suite viendra à l'ouverture suivante.
+      const n = Math.min(Math.max(free.length, movable.length), movable.length + SERIES_MAX_SESSIONS);
+      if (n !== free.length) {
+        free = seriesDates(p.start, p.rhythm, '9999-12-31', SERIES_READ_LIMIT)
+          .filter((d) => !taken.has(d) && !trashed.has(d))
+          .slice(0, n);
+        until = free.at(-1) ?? until;
+      }
     }
+    const wanted = seriesDates(p.start, p.rhythm, until, SERIES_READ_LIMIT);
     const kept: MeetingSeriesSession[] = [];
     const moved: MeetingSeriesRhythmPlan['moved'] = [];
     const noDate: MeetingSeriesSession[] = [];
@@ -509,7 +545,11 @@ export abstract class MeetingSeriesLayer extends MeetingContent {
       const to = free[i];
       if (to === undefined) {
         if (this.untouched(row, s)) removed.push(s);
-        else noDate.push(s);
+        else {
+          noDate.push(s);
+          // Hors du nouveau rythme : plus de date prévue (rendez-vous à part dans l'agenda, jamais un doublon).
+          realign.push({ meetingId: s.meetingId, date: null });
+        }
       } else if (to === s.date) kept.push(s);
       else moved.push({ session: s, from: s.date!, to });
     });
@@ -541,7 +581,7 @@ export abstract class MeetingSeriesLayer extends MeetingContent {
     };
     const total = sessions.length - removed.length + added.length;
     if (!endless && total > SERIES_MAX_SESSIONS) throw new PosError('VALIDATION', `Une série compte au plus ${SERIES_MAX_SESSIONS} séances : choisissez un rythme moins serré.`, { field: 'rhythm' });
-    return { plan, removed };
+    return { plan, removed, realign };
   }
 
   /**

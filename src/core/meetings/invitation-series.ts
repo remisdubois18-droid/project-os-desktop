@@ -55,6 +55,7 @@ export const INVITATION_SERIES_TEXTS = {
   hoursOtherDay: 'La réunion de l’invitation finit un autre jour que son début : ses heures ne sont pas reprises. Saisissez-les.',
   hoursNoEnd: 'L’invitation ne donne pas d’heure de fin : saisissez-la.',
   hoursUnknownZone: (zone: string) => `Le fuseau « ${zone} » de l’invitation n’est pas connu de ce poste : ses heures sont reprises telles qu’écrites, à l’heure de ce poste. Vérifiez-les.`,
+  hoursUtcOtherDay: 'L’invitation est écrite en heure universelle, un autre jour qu’à l’heure de ce poste, et cette heure change avec l’heure d’été : ses heures ne sont pas reprises. Saisissez-les.',
   hoursUtc: (start: string) =>
     `L’invitation est écrite en heure universelle et l’heure de ce poste change avec l’heure d’été : les séances restent à ${start.replace(':', ' h ')} en heure universelle (fuseau UTC), l’heure exacte de chaque séance.`,
   unknownZone: (zone: string) => `Le fuseau « ${zone} » de l’invitation n’est pas connu de ce poste : la fin et les exceptions de la série sont lues au jour près. Vérifiez la dernière séance.`,
@@ -285,7 +286,7 @@ function seriesHoursOf(e: ParsedEvent, local: { date: string; time: string | nul
     const varies = Array.from({ length: span }, (_, k) => wallOf(instantOf(sessionDate(e.date, rhythm, k), fullTime(e.time)!, 'UTC'), station).time).some((t) => t !== first);
     if (varies && local.date !== e.date) {
       // Heure universelle d'un autre jour que celui du poste : jamais une heure posée sur le mauvais jour.
-      problems.push(T.hoursOtherDay);
+      problems.push(T.hoursUtcOtherDay);
       return null;
     }
     zone = varies ? 'UTC' : here;

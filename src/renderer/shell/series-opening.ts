@@ -5,8 +5,8 @@
  * pour un projet clôturé, archivé ou supprimé. Geste discret : une erreur n'interrompt pas l'ouverture (l'espace des réunions la
  * dit, lui, quand on l'ouvre).
  */
-import { toIsoDate } from '../../../core/domain/dates';
-import { call } from '../../api/client';
+import { toIsoDate } from '../../core/domain/dates';
+import { call } from '../api/client';
 
 /** Complète les séries sans fin du projet (ou de tout l'espace) ; rend le nombre de séances créées, 0 en cas d'échec. */
 export async function extendEndlessSeries(projectId?: string): Promise<number> {

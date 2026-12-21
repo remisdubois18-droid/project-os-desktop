@@ -528,10 +528,8 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
         {!starter && objectType?.roles?.date && <HoursFields idPrefix="meetings-schedule" start={startTime} end={endTime} onStart={setStartTime} onEnd={setEndTime} problem={hoursRefusal} />}
         {!starter && hoursZone && (startTime || endTime) && (
           <p className="small muted" data-hours-zone>
-            Heures de l’invitation, dans le fuseau {hoursZone} : elles restent celles de ce fuseau, même au changement d’heure.{' '}
-            <Button size="sm" onClick={() => setHoursZone(null)}>
-              Prendre l’heure de ce poste
-            </Button>
+            Heures de l’invitation, dans le fuseau {hoursZone} : elles restent celles de ce fuseau, même au changement d’heure. Les
+            séances ne sont pas converties à l’heure de ce poste.
           </p>
         )}
         {repeating && <RepeatFields value={repeatChoice} onChange={setRepeatChoice} first={date} plannedEnd={projectPlannedEnd(ctx.project)} invitation={fromInvitation} />}
