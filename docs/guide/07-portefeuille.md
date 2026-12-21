@@ -1,22 +1,13 @@
 # 7. Portefeuille
 
-Cas d’usage : UC-21. [Retour au sommaire](README.md)
+[Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, copie du 2026-12-17) |
-|---|---|
-| Indicateurs consolidés, remontée au projet source | Vérifié sous Linux (e2e `portfolio.spec.ts`) |
-| Dépendances entre projets, conflits, cycles refusés | Vérifié sous Linux (e2e `portfolio.spec.ts`) |
-| Charge partagée et capacité appliquée | Vérifié sous Linux (e2e `portfolio.spec.ts`) |
-| Export du graphe des dépendances en `.vsdx` (rubrique **Dépendances** d’un projet et Portefeuille) | Intégré ; fichier relu par le lecteur du produit (test d’intégration) ; e2e `portfolio-export-vsdx.spec.ts` ; ouverture dans Visio et LibreOffice Draw **non vérifiée** |
-| Gains rapides du lot U1 (ergonomie) | Vérifié sous Linux (e2e `ux-gains-rapides.spec.ts` et essais unitaires) ; **Windows non vérifié** |
-| Synthèse « Priorités par projet », recherche et filtres sur les indicateurs | Vérifié sous Linux (essais unitaires et e2e `portfolio.spec.ts`) ; **Windows non vérifié** |
-| Demandes, programmes et arbitrages (D-320) | Vérifié sous Linux (e2e `demandes-programmes-arbitrages.spec.ts`) ; **Windows non vérifié** |
 
 ## Indicateurs
 
 Rubrique **Portefeuille** (partie **Portefeuille**) : la page s’ouvre sur **Projets à surveiller**, sa seule vue d’arrivée. Les six
 autres vues — **Dépendances**, **Charge partagée**, **Feuille de route**, **Priorités**, **Programmes**, **Arbitrages** — se
-choisissent sous **Autres vues**, à droite ; **← Projets à surveiller** y ramène (audit de simplicité, D-447). La synthèse
+choisissent sous **Autres vues**, à droite ; **← Projets à surveiller** y ramène. La synthèse
 **Priorités par projet** vient en premier — une ligne
 par projet, cinq colonnes (Projet, Avancement, En retard, Blocages, Prochain jalon) pour repérer une décision sans
 lire douze colonnes. **Chaque valeur ouvre le projet source** sur le bon onglet.
@@ -31,8 +22,7 @@ et les filtres s’y appliquent aussi.
 Dans la colonne **Budget** de ce détail, un projet dont une ligne a un payé au-delà du commandé qui n’est encore ni vu
 ni expliqué porte une marque, à côté de « Dépassement » s’il y a lieu : « Dépassement à expliquer » quand la méthode du
 projet rend la cause obligatoire, sinon « Dépassement du commandé » (un projet qui a les deux cas porte la première) ;
-cette marque ne change pas le filtre « Dépassement de budget ». Le reste est intégré au produit
-assemblé et essayé sous Linux (vérification complète du 2026-11-26) ; Windows non vérifié.
+cette marque ne change pas le filtre « Dépassement de budget ».
 
 ![Synthèse « Priorités par projet » du portefeuille](images/ui-d-05-portefeuille-priorites.webp)
 
@@ -40,8 +30,7 @@ assemblé et essayé sous Linux (vérification complète du 2026-11-26) ; Window
 au-dessus de 0 %), des barres horizontales montrent la part terminée de chaque projet affiché (en pour cent) : la recherche et les filtres s’y appliquent comme à la synthèse. Un
 projet dont l’avancement est sans objet, ou qui n’a encore aucun objet de travail, n’a pas de barre (jamais « 0 % ») et
 reste nommé dans **Voir les données du graphique**, avec la raison. Aucun montant n’y figure : les projets peuvent avoir
-des devises différentes. Un clic sur une barre ouvre le projet ; au clavier, le même lien est dans la synthèse. Chantier
-BAO-6 : intégré au produit assemblé (2026-11-19) et vérifié sous Linux (e2e `bao-6-graphiques.spec.ts`) ; Windows non vérifié.
+des devises différentes. Un clic sur une barre ouvre le projet ; au clavier, le même lien est dans la synthèse.
 
 Viennent ensuite, repliées sous leur titre, les **synthèses du portefeuille**, recalculées par le noyau sur les projets retenus par le filtre du
 portefeuille (actifs, ou actifs + clôturés et archivés si la case « Inclure les projets clôturés et archivés » est
@@ -66,13 +55,13 @@ valeurs sont recalculées au moment de l’export. Dans « Détails par projet �
 dernier point d’avancement avec les mots de l’écran (« ☀ Bon », « ⛅ À surveiller », « ⛈ En difficulté »), sans la date du
 point ; elle écrit « — » pour un projet sans point, au-delà des 2 000 premiers projets du fichier. La colonne
 « Dépassement du payé », après « Dépassement », reprend la marque de l’écran (« Dépassement à expliquer » ou « Dépassement du
-commandé ») et écrit « — » sans marque (Windows non vérifié). Le graphique d’avancement n’est pas dans le fichier. Le bouton n’apparaît que sur la vue
+commandé ») et écrit « — » sans marque. Le graphique d’avancement n’est pas dans le fichier. Le bouton n’apparaît que sur la vue
 « Projets à surveiller », s’il y a au moins un projet affiché ; le fichier est enregistré hors du
 dossier de l’espace.
 
 **Imprimer**, à côté, imprime la vue « Projets à surveiller » telle qu’elle est affichée (recherche et filtres compris, graphique
 d’avancement compris) par la fenêtre d’impression de votre système, sous le titre « Indicateurs du portefeuille » : le
-menu, la barre du portefeuille et les boutons ne sortent pas. Essayé sous Linux ; non vérifié sous Windows.
+menu, la barre du portefeuille et les boutons ne sortent pas.
 
 **Météo.** Dans « Détails par projet », la colonne **Météo**, juste après « Projet », montre la météo du dernier point
 d’avancement de chaque projet affiché (symbole et mot : « ☀ Bon », « ⛅ À surveiller » ou « ⛈ En difficulté », puis la date
@@ -109,14 +98,13 @@ charge ne change, dans ce projet comme dans les autres ; les liens entre projets
 Le bouton **Exporter le graphe (.vsdx)…**, dans la rubrique **Dépendances** d’un projet et dans le **Portefeuille**,
 enregistre un fichier `.vsdx` : une forme par élément, une flèche de l’amont vers l’aval, les conflits comptés. Le
 fichier n’est jamais écrit dans le dossier de l’espace, et un fichier existant n’est remplacé qu’après confirmation.
-Son ouverture dans Visio ou LibreOffice Draw n’est pas encore vérifiée.
 
 ![Export du graphe des dépendances](images/l13-export-vsdx-projet.webp)
 
 ## Charge partagée
 
 Vue **Charge partagée** (sous **Autres vues**) : la charge de chaque ressource sur **tous les projets**, avec la **capacité** de chaque
-personne : la seule, rangée sur sa fiche (liste des personnes), la même que dans la rubrique « Charge » de chaque projet (D-328). La saisir ou la modifier
+personne : la seule, rangée sur sa fiche (liste des personnes), la même que dans la rubrique « Charge » de chaque projet. La saisir ou la modifier
 ici la change partout. Un même nom présent dans plusieurs projets est signalé (« homonymie possible ») : le détail permet de
 vérifier.
 
