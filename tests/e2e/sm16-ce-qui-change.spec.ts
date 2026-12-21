@@ -54,6 +54,8 @@ test('« Ce qui change » à la publication et sur la page d’une version', asy
   // Version 1.0.0 : première version, rien à comparer ; le brouillon 1.1.0 s'ouvre depuis la liste « Versions ».
   await carte(page, 'Méthode Atelier').getByRole('button', { name: 'Ouvrir la version 1.0.0 de « Méthode Atelier »' }).click();
   await expect(page.getByRole('region', { name: 'Ce qui change' })).toContainText('Première version de cette méthode : il n’y a rien à comparer.');
+  // Bloc « Versions (2) », replié à l'ouverture (audit du 21/12/2026, DSA-20) : on le déplie.
+  await page.locator('[data-gallery-versions] > summary').click();
   await page.locator('[data-gallery-versions]').getByRole('button', { name: 'Ouvrir le brouillon 1.1.0 de « Méthode Atelier »' }).click();
   await page.getByRole('button', { name: 'Publier…' }).click();
 

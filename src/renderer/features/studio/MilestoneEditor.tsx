@@ -2,8 +2,9 @@
  * Édition des jalons dans le Studio (UC-09, REV-ST-3 a, stu-T1) : éléments attendus d'une phase, prérequis d'un jalon
  * (de sortie de phase ou de clôture), dérogation permise. La décision reste humaine : les prérequis sont seulement
  * contrôlés avant elle (onglet « Phases et jalons » et panneau de clôture du projet).
+ * ERG-01 : un prérequis replié tient sur une ligne (son texte, sa nature) et s'ouvre à la demande, un seul à la fois par jalon.
  */
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import type { Condition, MethodDefinition, MilestoneDef, PhaseCheck, PhaseDef } from '../../../core/contracts/method';
 import { toBuilder } from '../../../core/studio/condition-builder';
 import {
@@ -22,6 +23,7 @@ import { methodElementIds, newMethodElementId } from '../../../core/studio/ids';
 import { Button } from '../../components/ui';
 import { ConditionsEditor } from './ConditionsEditor';
 import { fid } from './paths';
+import { RevealContext, revealedIndex } from './reveal-context';
 
 const KINDS: CheckKind[] = ['all_items', 'min_items', 'project'];
 
@@ -75,7 +77,12 @@ function CheckEditor({
   scopeLabel,
   onChange,
   onRemove,
+  open,
+  onToggle,
 }: {
+  /** Prérequis déplié : ses réglages sont affichés ; replié, il tient sur une ligne. */
+  open: boolean;
+  onToggle: () => void;
   def: MethodDefinition;
   phase: PhaseDef | null;
   check: PhaseCheck;
@@ -115,8 +122,21 @@ function CheckEditor({
   const messageEmpty = check.message.trim() === '';
 
   return (
-    <fieldset className="studio-card" id={id()} data-check={n}>
+    <fieldset className={open ? 'studio-card studio-field open' : 'studio-card studio-field'} id={id()} data-check={n} data-check-open={open ? 'true' : 'false'}>
       <legend>Prérequis {n}</legend>
+      <div className="studio-card-actions">
+        <span className={messageEmpty ? 'studio-field-summary small studio-expr-error' : 'studio-field-summary muted small'} data-check-summary>
+          {messageEmpty ? 'Texte obligatoire' : `« ${check.message} »`} · {CHECK_KIND_LABELS[check.kind]}
+        </span>
+        <Button size="sm" aria-expanded={open} aria-controls={open ? id('details') : undefined} aria-label={`${open ? 'Replier' : 'Modifier'} le ${name}`} onClick={onToggle}>
+          {open ? 'Replier' : 'Modifier'}
+        </Button>
+        <Button size="sm" variant="danger" aria-label={`Retirer le ${name}`} onClick={onRemove}>
+          Retirer le prérequis
+        </Button>
+      </div>
+      {open && (
+        <div id={id('details')} className="studio-field-details">
       <div className="studio-grid">
         <div className="studio-label">
           <label htmlFor={id('kind')}>Nature du {name}</label>
@@ -234,11 +254,8 @@ function CheckEditor({
       <p className="small studio-expr-error" role="status">
         {refused ? 'Ce prérequis exige au moins une condition : choisissez la nature « un nombre minimal d’éléments » pour n’en avoir aucune, ou retirez le prérequis.' : ''}
       </p>
-      <div className="studio-card-actions">
-        <Button size="sm" variant="danger" aria-label={`Retirer le ${name}`} onClick={onRemove}>
-          Retirer le prérequis
-        </Button>
-      </div>
+        </div>
+      )}
     </fieldset>
   );
 }
@@ -271,8 +288,19 @@ export function MilestoneEditor({
   const m: MilestoneDef = milestone ?? { checks: [] };
   const scope = title.toLowerCase();
   const set = (next: MilestoneDef) => onChange(normalized(next));
+  // Un seul prérequis déplié à la fois dans ce jalon ; un problème ou un lien qui y mène le déplie (demande de l'éditeur).
+  const [openCheck, setOpenCheck] = useState<number | null>(null);
+  const reveal = useContext(RevealContext);
+  const [revealed, setRevealed] = useState(0);
+  if (reveal && reveal.n !== revealed) {
+    setRevealed(reveal.n);
+    const wanted = revealedIndex(reveal, [...base, 'checks']);
+    if (wanted !== null) setOpenCheck(wanted);
+  }
   const add = (kind: CheckKind) => {
     const check = newCheck(kind, def, phase);
+    // Le prérequis neuf s'ouvre : on vient de l'ajouter pour le régler.
+    if (check) setOpenCheck(m.checks.length);
     // Identifiant neuf seulement là où la méthode est déjà au format 2 (point d'étape, ou brouillon au format 2).
     if (check) set({ ...m, checks: [...m.checks, withIds ? (Object.assign({}, check, { id: newMethodElementId('check', methodElementIds(def)) }) as PhaseCheck) : check] });
   };
@@ -327,8 +355,14 @@ export function MilestoneEditor({
           base={[...base, 'checks', j]}
           n={j + 1}
           scopeLabel={scope}
+          open={openCheck === j}
+          onToggle={() => setOpenCheck(openCheck === j ? null : j)}
           onChange={(next) => set({ ...m, checks: m.checks.map((x, k) => (k === j ? next : x)) })}
-          onRemove={() => set({ ...m, checks: m.checks.filter((_, k) => k !== j) })}
+          onRemove={() => {
+            // Le prérequis déplié reste celui qu'on réglait, même si un autre, placé avant, est retiré.
+            setOpenCheck(openCheck === null || openCheck === j ? null : openCheck > j ? openCheck - 1 : openCheck);
+            set({ ...m, checks: m.checks.filter((_, k) => k !== j) });
+          }}
         />
       ))}
       <div className="studio-card-actions" role="group" aria-label={`Ajouter un prérequis (${scope})`}>

@@ -25,7 +25,7 @@ import { validateMethodDefinition } from '../../src/core/domain/method-validatio
 import { simulateMethod } from '../../src/core/studio/simulation';
 import { methodeVolumineuse } from '../fixtures/studio-volumineuse';
 import { ouvrirToutesLesVersions } from '../e2e/helpers/studio-galerie';
-import { ouvrirReglagesDetailles } from '../e2e/helpers/studio-reglages';
+import { ouvrirReglagesDetailles, ouvrirReglagesSiEditeur } from '../e2e/helpers/studio-reglages';
 import { api, createWorkspace, launch, sandbox, rubrique } from './aides';
 import { fenetre, releveContraste, releveDebordement, releveFocus } from '../e2e/helpers/sm29-releves';
 
@@ -132,6 +132,7 @@ test('studio-performance : mesures du Studio sur le jeu volumineux ×1 et ×3', 
     });
     ecrire(`Studio : chargement de la grosse méthode (Copier → brouillon ouvert, validée et simulée), jeu ${nom}`, [charge]);
     const sim = await chrono(async () => {
+      await ouvrirReglagesSiEditeur(page);
       await page.getByRole('tab', { name: 'Simulation' }).click();
       await expect(page.getByText(/Aucune alerte : aucun statut inaccessible/)).toBeVisible({ timeout: GARDE_FOU_MS });
     });

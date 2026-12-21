@@ -89,7 +89,5 @@ export const FRISE = {
   cancel: 'Annuler',
   undoRemove: 'Annuler le retrait',
   stepName: 'Nom de l’étape',
-  moreOptions: 'Plus d’options',
-  detailedSettings: 'Réglages détaillés',
   openSettings: 'Ouvrir les réglages de l’étape',
 } as const;

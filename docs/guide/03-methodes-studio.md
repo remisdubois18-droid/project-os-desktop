@@ -93,9 +93,9 @@ grisé, avec la raison écrite dessous, tant que la page n’est pas complète.
    tant qu’aucune date n’est choisie et toujours pour un tableau libre créé par l’assistant.
 7. **Récapitulatif** : « Voici votre méthode » en phrases, puis **Créer le brouillon**.
 
-Le brouillon s’ouvre dans l’éditeur habituel, qui devient le **mode expert** (un bandeau le dit) : tout ce que
-l’assistant a préparé s’y modifie, onglet par onglet, et un brouillon retouché à la main s’enregistre et se relance comme
-un autre. **Il n’y a pas de retour de l’éditeur vers les questions** : pour refaire l’assistant, archivez le brouillon et
+Le brouillon s’ouvre dans l’éditeur habituel. Ses **Réglages avancés** (bascule en haut de l’éditeur) sont le **mode
+expert** : tout ce que l’assistant a préparé s’y modifie, partie par partie, et un brouillon retouché à la main
+s’enregistre et se relance comme un autre. **Il n’y a pas de retour de l’éditeur vers les questions** : pour refaire l’assistant, archivez le brouillon et
 recommencez.
 
 **Un tableau libre créé par l’assistant** n’a ni statuts, ni échéance, ni début : une carte sans statuts ne peut pas être terminée, elle serait
@@ -194,10 +194,17 @@ La **fiche projet** s’organise de la même façon (onglet **Champs du projet**
 
 ## Frise des étapes
 
-Un brouillon de méthode s’ouvre sur sa **frise des étapes** : la suite des étapes d’un projet, de gauche à droite (de haut en bas
-dans une fenêtre étroite). Cliquez une étape, ou placez-vous dessus et appuyez sur **Entrée** : son panneau s’affiche dessous
-(documents à fournir, points de validation, réunions de départ, activités) et le curseur se place sur son titre. **Échap** vous
-ramène à l’étape de la frise.
+Un brouillon de méthode s’ouvre sur la **Vue simple** : sa **frise des étapes**, la suite des étapes d’un projet, de gauche à
+droite (de haut en bas dans une fenêtre étroite). Cliquez une étape, ou placez-vous dessus et appuyez sur **Entrée** : son panneau
+s’affiche dessous (nom et couleur de l’étape, documents à fournir, réunions à tenir, points de validation, activités) et le curseur
+se place sur son titre. **Échap** vous ramène à l’étape de la frise. Sous le panneau, la liste **Ce que vous pouvez adapter** mène
+d’un clic aux champs du projet, aux types d’éléments et à leurs champs, aux statuts, aux vues, aux règles et au nom de la méthode.
+
+En haut de l’éditeur, une barre reste à l’écran quand vous faites défiler la page : **Retour aux méthodes**, **Annuler**,
+**Rétablir**, **Enregistrer le brouillon**, **Essayer ma méthode**, **Publier…** et **Archiver ce brouillon…**. **Annuler**
+(Ctrl+Z) revient sur la dernière modification du brouillon, quelle qu’elle soit (une saisie, ou le retrait d’un champ, d’un statut,
+d’un type, d’une vue, d’une règle, d’une étape) ; **Rétablir** (Ctrl+Y) la remet. Dans un champ de saisie, Ctrl+Z annule la frappe
+de ce champ. Deux étapes qui portent le même nom sont signalées sous le nom de l’étape et dans les points à vérifier.
 
 - **Ajouter une étape** : une étape neuve est ajoutée à la fin ; son nom est sélectionné, tapez le vôtre.
 - **Renommer** : champ « Nom de l’étape » du panneau.
@@ -212,11 +219,17 @@ Une étape neuve ou dupliquée (ajoutée par la frise ou par l’onglet « Étap
 version antérieure de la méthode ni de la méthode dont elle est la copie, ni celle d’une étape retirée pendant votre session, ni une
 clé que le brouillon cite encore : un projet qui suit une ancienne version garde ainsi le sens de ses étapes. Si la clé d’une étape
 retirée a été reprise entre-temps, **Annuler le retrait** la remet quand même, sous une clé neuve, et le dit (ce qui la citait avant
-ne lui est plus rattaché). Le nom court de la méthode ne se montre que dans les réglages détaillés ; les problèmes de la méthode, eux, sont toujours listés en français en haut de l’éditeur, sans chemin technique (certains messages du noyau citent encore une clé interne ; voir « Vérifier et publier »). « Rétablir l’étape … de la version 1.0.0 » n’existe pas encore.
+ne lui est plus rattaché). Le nom court de la méthode ne se montre que dans les réglages avancés ; les problèmes de la méthode, eux, sont toujours listés en français en haut de l’éditeur, sans chemin technique (certains messages du noyau citent encore une clé interne ; voir « Vérifier et publier »). « Rétablir l’étape … de la version 1.0.0 » n’existe pas encore.
 
-Les neuf onglets d’avant
-(Général, Champs du projet, Types d’éléments, Statuts, Vues, Tableau de bord, Étapes, Modules, Simulation) sont rangés sous
-**Plus d’options**, puis **Réglages détaillés**, avec les mêmes noms et le même contenu. L’onglet « Étapes » y règle toujours
+Juste sous la barre, une bascule : **Vue simple** ou **Réglages avancés** (elle remplace, depuis la version 0.9.1, les deux
+replis « Plus d’options » puis « Réglages détaillés »). Les réglages avancés montrent les dix parties de la méthode, avec les
+mêmes noms et le même contenu qu’avant, rangées en trois familles : **Contenu** (Général, Étapes, Champs du projet, Types
+d’éléments, Statuts, Modules), **Règles et contrôles** (Règles de la méthode, Simulation) et **Affichage** (Vues, Tableau de bord).
+Chaque partie longue montre une liste à gauche et une seule fiche à droite : dans « Étapes », une étape à la fois, puis « Clôture
+du projet », « Rôles de projet » et « Durées des étapes » ; dans « Vues », une vue à la fois ; dans « Types d’éléments », un type
+à la fois, en quatre volets (Champs, Identité et usages, Formulaire, Contrôles de cohérence). Un champ ou un prérequis de jalon
+tient sur une ligne ; **Modifier** l’ouvre, **Replier** le referme, et un seul est ouvert à la fois. Un problème de la liste en
+haut de l’éditeur ouvre de lui-même la bonne partie, la bonne fiche et le bon champ. L’onglet « Étapes » règle toujours
 les prérequis des jalons ; le bouton « Ouvrir les réglages de l’étape » y mène directement. Un seul mot par chose : une **étape**
 est une grande étape de la méthode (la frise, l’onglet « Étapes », le jalon) ; un **statut** est l’état d’une carte ou d’un élément
 (l’onglet « Statuts » en règle la liste). Déplacer une carte dans un tableau ne change jamais son statut ni l’étape du projet.
@@ -593,7 +606,7 @@ estimé » (nombre) ; chaque projet y répond à sa création (60 000 pour le sq
    « Réunion », statuts « À faire », « En cours », « Terminé »), puis la réunion demandée, et l’écran dit « Type « Réunion » ajouté au
    brouillon (usage « Réunion ») ». Si un type nommé « Réunion » existe déjà sans cet usage, aucun second type n’est ajouté : cochez
    son usage « Réunion » dans **Types d’éléments**.
-4. Onglet **Étapes** des réglages détaillés : **Ajouter le rôle** « Responsable du budget », puis « Suppléant ».
+4. **Réglages avancés**, partie **Étapes**, fiche **Rôles de projet** : **Ajouter le rôle** « Responsable du budget », puis « Suppléant ».
 5. Panneau de l’étape « Cadrage » : **Ajouter un point de validation** « Arbitrage budgétaire ». Choisissez son **Rôle décideur**
    (« Responsable du budget »), puis **Approbation réservée au rôle** et le délégataire prévu « Suppléant ». Sans décideur,
    l’approbation réservée n’est pas proposée ; retirer le décideur retire aussi la réservation.

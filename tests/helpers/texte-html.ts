@@ -10,3 +10,17 @@ export function withoutTags(html: string): string {
   }
   return out;
 }
+
+/**
+ * Entités du rendu HTML d'essai rendues en signes. `&amp;` est décodée en dernier : décodée d'abord, « &amp;lt; » deviendrait
+ * « < » (double décodage, signalé par CodeQL).
+ */
+export function decodeEntities(html: string): string {
+  return html.replace(/&#x27;/g, '’').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+}
+
+/** Texte employé tel quel dans une expression régulière : tous les signes spéciaux sont échappés, barre oblique inverse comprise. */
+export function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+

@@ -17,7 +17,7 @@ const NewProjectWizard = lazyScreen(() => import('../projects/NewProjectWizard')
 import { CreateDialog, type CreateRequest } from './CreateDialogs';
 import { CreateMethodWizard, type CreatedMethod } from './CreateMethodWizard';
 import { DraftEditor } from './DraftEditor';
-import { MethodViewer } from './MethodViewer';
+import { MethodOverview, MethodViewer } from './MethodViewer';
 import { ExportDialog, ImportDialog } from './PackDialogs';
 import { LibraryDialog } from './LibraryDialog';
 import { ElementPacksPage } from './ElementPacksPage';
@@ -31,6 +31,8 @@ import { ABANDON_CATALOG_LABEL, abandonCatalogName, abandonConfirm } from './mot
 import { ORIGIN_LABELS, STATUS_LABELS, STATUS_TONES } from './labels';
 import './studio.css';
 import './studio-etroit.css';
+import './studio-editeur.css';
+import './studio-lecture.css';
 import { askConfirm } from '../../components/confirm-dialog';
 import { lazyScreen } from '../../components/lazy-screen';
 
@@ -40,7 +42,16 @@ const ORIGIN_ORDER = { builtin: 0, user: 1, imported: 2 } as const;
 
 const NOT_ALLOWED = 'Vous n’avez pas le droit de faire cela : demandez à un administrateur.';
 
-function VersionPage({ methodKey, version, methods, archivedDrafts, canViewArchived, rights, onBack, onOpen, onCreate, onExport }: {
+/**
+ * Page de lecture d'une version (audit du 21/12/2026, DSA-20 et NOV-14) : le titre, le résumé de la version, puis ses actions,
+ * puis les blocs repliés (« Versions (N) », parties de la méthode, « Détails techniques »).
+ *
+ * Un seul bouton principal : « Utiliser pour un projet », offert comme le « Utiliser » de la galerie, c'est-à-dire sur une
+ * version publiée et avec le droit de créer un projet (`rights.use`) ; il ouvre la création d'un projet avec cette méthode et
+ * cette version déjà choisies (E13). Sinon (version archivée, brouillon, ou sans ce droit), aucun bouton principal : les
+ * autres gestes restent secondaires.
+ */
+function VersionPage({ methodKey, version, methods, archivedDrafts, canViewArchived, rights, onBack, onOpen, onCreate, onExport, onUse }: {
   methodKey: string;
   version: string;
   methods: MethodVersionSummary[];
@@ -53,6 +64,8 @@ function VersionPage({ methodKey, version, methods, archivedDrafts, canViewArchi
   onOpen: (screen: Screen) => void;
   onCreate: (r: CreateRequest) => void;
   onExport: (m: MethodVersionSummary) => void;
+  /** « Utiliser pour un projet » : ouvre la création d'un projet avec cette version déjà choisie. */
+  onUse: (m: { key: string; version: string }) => void;
 }) {
   const toast = useToast();
   const record = useQuery(() => call('methods.get', { key: methodKey, version }), [methodKey, version], (n) => n.some((x) => x.entityKind === 'method' || x.entityKind === 'project'));
@@ -84,8 +97,10 @@ function VersionPage({ methodKey, version, methods, archivedDrafts, canViewArchi
     if (action.kind === 'restore') void restore(row.version);
     else onOpen({ kind: action.kind === 'openDraft' ? 'edit' : 'view', key: methodKey, version: row.version });
   };
+  // Bouton principal : la règle du « Utiliser » de la galerie (version publiée, droit de créer un projet).
+  const canUse = summary?.status === 'published' && rights.use;
   return (
-    <div className="page">
+    <div className="page studio-lecture">
       <header className="page-header">
         <div>
           <h1>
@@ -98,27 +113,31 @@ function VersionPage({ methodKey, version, methods, archivedDrafts, canViewArchi
             </p>
           )}
         </div>
-        <div className="create-group">
-          <Button onClick={onBack}>Retour aux méthodes</Button>
-          {summary && (
-            <>
-              {rights.createDraft && <Button onClick={() => onCreate({ kind: 'copy', from: summary })}>Copier</Button>}
-              {rights.createDraft && summary.origin !== 'builtin' && !isLibraryKey(summary.key) && <Button onClick={() => onCreate({ kind: 'version', from: summary })}>Nouvelle version</Button>}
-              {rights.exportPack && summary.status !== 'draft' && <Button onClick={() => onExport(summary)}>Exporter…</Button>}
-              {summary.status === 'published' && canArchive && (
-                <Button aria-label={`Archiver la version ${version} de « ${summary.name} »`} onClick={() => setArchiving(true)}>
-                  {`Archiver la version ${version}…`}
-                </Button>
-              )}
-              {summary.status === 'deprecated' && canRestore && (
-                <Button aria-label={`Restaurer la version ${version} de « ${summary.name} »`} aria-describedby={`restore-version-note-${summary.key}-${version}`} onClick={() => void restore()}>
-                  Restaurer
-                </Button>
-              )}
-            </>
+        <Button onClick={onBack}>Retour aux méthodes</Button>
+      </header>
+      {record.data && <MethodOverview record={record.data} />}
+      {summary && (
+        <div className="create-group studio-lecture-actions" data-version-actions>
+          {canUse && (
+            <Button variant="primary" onClick={() => onUse({ key: summary.key, version: summary.version })}>
+              Utiliser pour un projet
+            </Button>
+          )}
+          {rights.createDraft && <Button onClick={() => onCreate({ kind: 'copy', from: summary })}>Copier</Button>}
+          {rights.createDraft && summary.origin !== 'builtin' && !isLibraryKey(summary.key) && <Button onClick={() => onCreate({ kind: 'version', from: summary })}>Nouvelle version</Button>}
+          {rights.exportPack && summary.status !== 'draft' && <Button onClick={() => onExport(summary)}>Exporter…</Button>}
+          {summary.status === 'published' && canArchive && (
+            <Button aria-label={`Archiver la version ${version} de « ${summary.name} »`} onClick={() => setArchiving(true)}>
+              {`Archiver la version ${version}…`}
+            </Button>
+          )}
+          {summary.status === 'deprecated' && canRestore && (
+            <Button aria-label={`Restaurer la version ${version} de « ${summary.name} »`} aria-describedby={`restore-version-note-${summary.key}-${version}`} onClick={() => void restore()}>
+              Restaurer
+            </Button>
           )}
         </div>
-      </header>
+      )}
       {summary?.status === 'deprecated' && canRestore && <p className="muted small" id={`restore-version-note-${summary.key}-${version}`}>La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.</p>}
       <ErrorBanner error={record.error ?? error} />
       <MethodVersions rows={rows} headerNoteId={headerNote && summary ? `restore-version-note-${summary.key}-${version}` : null} onAction={onRow} />
@@ -389,6 +408,7 @@ export function StudioPage() {
           onOpen={setScreen}
           onCreate={setCreate}
           onExport={setExporting}
+          onUse={setUsing}
         />
         {dialogs}
       </>
