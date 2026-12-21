@@ -96,7 +96,10 @@ export function readRule(rule: string, first: string): RuleRead {
     if (rankText === undefined) return NO('chaque semaine du mois');
     const rank = Number(rankText);
     if (rank === -1 || (rank >= 1 && rank <= 4)) {
-      if (rank !== weekdayRank(first)) return NO(rank === -1 ? 'le dernier jour de ce nom du mois, mais la première séance ne l’est pas' : `le ${rank === 1 ? '1er' : `${rank}e`} jour de ce nom du mois, qui n’est pas celui de la première séance`);
+      if (rank !== weekdayRank(first)) {
+        if (rank === -1) return NO('le dernier jour de ce nom du mois, mais la première séance ne l’est pas');
+        return NO(weekdayRank(first) === -1 ? `le ${rank === 1 ? '1er' : `${rank}e`} jour de ce nom du mois, alors que la première séance est aussi le dernier : Project OS les confondrait` : `le ${rank === 1 ? '1er' : `${rank}e`} jour de ce nom du mois, qui n’est pas celui de la première séance`);
+      }
       return done('monthly_weekday');
     }
     return NO(rank === 5 ? 'le 5e jour de ce nom du mois, qui n’existe pas tous les mois' : 'règle trop complexe');
@@ -111,7 +114,7 @@ export function readRule(rule: string, first: string): RuleRead {
     if (days[0] === d && d <= 28) return done('monthly_day');
     if (days[0] === -1 && d === 31) return done('monthly_day');
     if (days[0] === d) return NO(`le ${d} de chaque mois, en sautant les mois plus courts`);
-    if (days[0] === -1) return NO('le dernier jour du mois, mais la première séance ne l’est pas');
+    if (days[0] === -1) return NO('le dernier jour de chaque mois, que Project OS ne garde que pour une première séance un 31');
     return NO('un autre jour du mois que celui de la première séance');
   }
   // « Le 29 ou le 30, ou le dernier jour d'un mois plus court » (forme écrite par `seriesRule`).

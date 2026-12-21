@@ -131,13 +131,17 @@ export function endlessProblem(first: string, rhythm: MeetingRhythm, today: stri
 
 /**
  * Refus d'une nouvelle dernière date pour une série dont le rythme part de `anchor` (première séance, ou date du dernier
- * changement de rythme) : même texte que `seriesProblem` ; `minSessions` : 2 depuis la première séance, 1 après un changement de rythme.
+ * changement de rythme) : même texte que `seriesProblem` ; `minSessions` : 2 depuis la première séance, 1 après un changement de rythme ;
+ * `currentUntil` : dernière date actuelle, seules les séances ajoutées au-delà comptent dans la borne.
  */
-export function untilProblem(anchor: string, rhythm: MeetingRhythm, until: string, minSessions: 1 | 2): string | null {
-  if (minSessions === 2) return seriesProblem(anchor, rhythm, until);
-  if (!isIsoDate(until)) return 'Choisissez la date de la dernière séance.';
-  if (until < anchor) return 'La dernière séance doit être après le changement de rythme.';
-  if (seriesDates(anchor, rhythm, until).length > SERIES_MAX_SESSIONS) return `Une série compte au plus ${SERIES_MAX_SESSIONS} séances : choisissez une fin plus proche.`;
+export function untilProblem(anchor: string, rhythm: MeetingRhythm, until: string, minSessions: 1 | 2, currentUntil?: string): string | null {
+  if (!isIsoDate(until)) return minSessions === 2 ? 'Choisissez la date de la dernière séance, ou un nombre de séances.' : 'Choisissez la date de la dernière séance.';
+  if (until < anchor) return minSessions === 2 ? 'La dernière séance doit être après la première.' : 'La dernière séance doit être après le changement de rythme.';
+  const dates = seriesDates(anchor, rhythm, until, SERIES_READ_LIMIT);
+  if (minSessions === 2 && dates.length < 2) return 'Une série compte au moins deux séances : sinon, planifiez une seule réunion.';
+  // R2 (D-480) : une série déjà longue (sans fin, complétée par tranches) se finit toujours ; seules les séances ajoutées comptent.
+  const added = currentUntil === undefined ? dates.length : dates.filter((d) => d > currentUntil).length;
+  if (added > SERIES_MAX_SESSIONS) return `Une série compte au plus ${SERIES_MAX_SESSIONS} séances : choisissez une fin plus proche.`;
   return null;
 }
 

@@ -119,7 +119,7 @@ function localStamp(epochMs: number, offsetMinutes: number): string {
  * par changement d'heure jusqu'à la fin de la dernière (`DAYLIGHT` quand le décalage dépasse le plus petit de la période).
  * Lu dans la base des fuseaux du poste ; aucune règle d'heure d'été écrite à la main.
  */
-export function vtimezoneLines(zone: string, years: number[]): string[] {
+export function vtimezoneLines(zone: string, years: number[], openEnded = false): string[] {
   const first = Math.min(...years);
   const last = Math.max(...years);
   const startGuess = Date.UTC(first, 0, 1);
@@ -133,7 +133,30 @@ export function vtimezoneLines(zone: string, years: number[]): string[] {
     return [`BEGIN:${kind}`, `DTSTART:${localStamp(at, from)}`, `TZOFFSETFROM:${offsetText(from)}`, `TZOFFSETTO:${offsetText(to)}`, `END:${kind}`];
   };
   const initial = zoneOffsetMinutes(zone, start);
-  return ['BEGIN:VTIMEZONE', `TZID:${zone}`, ...observance(start, initial, initial), ...changes.flatMap((c) => observance(c.at, c.from, c.to)), 'END:VTIMEZONE'];
+  // R2 (D-480) : série sans fin : les deux changements d'heure de la dernière année se répètent chaque année (`RRULE`), pour que le
+  // fuseau décrive toutes les séances à venir (RFC 5545 §3.6.5), quand ils tombent un « n-ième » ou « dernier » jour de la semaine.
+  const lastYear = changes.filter((c) => new Date(c.at + c.from * 60_000).getUTCFullYear() === last);
+  const yearly = openEnded && lastYear.length === 2 ? new Map(lastYear.map((c) => [c, yearlyRule(c.at, c.from)])) : null;
+  return [
+    'BEGIN:VTIMEZONE',
+    `TZID:${zone}`,
+    ...observance(start, initial, initial),
+    ...changes.flatMap((c) => {
+      const lines = observance(c.at, c.from, c.to);
+      const rule = yearly?.get(c);
+      return rule ? [...lines.slice(0, -1), `RRULE:${rule}`, lines.at(-1)!] : lines;
+    }),
+    'END:VTIMEZONE',
+  ];
+}
+
+/** Règle annuelle d'un changement d'heure (« le dernier dimanche d'octobre », « le 2e dimanche de mars »), d'après son jour local. */
+function yearlyRule(at: number, offset: number): string {
+  const d = new Date(at + offset * 60_000);
+  const day = d.getUTCDate();
+  const days = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  const rank = day + 7 > days ? -1 : Math.ceil(day / 7);
+  return `FREQ=YEARLY;BYMONTH=${d.getUTCMonth() + 1};BYDAY=${rank}${['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][d.getUTCDay()]}`;
 }
 
 /**
@@ -216,7 +239,9 @@ export function buildIcs(p: { calendarName: string; events: CalendarEvent[]; sta
     if (e.recurrenceOf) years.add(Number(e.recurrenceOf.date.slice(0, 4)));
     zoneYears.set(e.hours.timeZone, years);
   }
-  for (const [zone, years] of [...zoneYears].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))) lines.push(...vtimezoneLines(zone, [...years]));
+  // Série sans fin (règle sans UNTIL ni COUNT) : le fuseau se répète chaque année après la dernière année décrite.
+  const openZones = new Set(p.events.filter((e) => e.repeat && e.hours && !/;(UNTIL|COUNT)=/.test(`;${e.repeat.rule}`)).map((e) => e.hours!.timeZone));
+  for (const [zone, years] of [...zoneYears].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))) lines.push(...vtimezoneLines(zone, [...years], openZones.has(zone)));
   for (const e of p.events) {
     const h = e.hours;
     lines.push(
@@ -292,6 +317,8 @@ export interface ParsedEvent {
   recurrenceId?: string;
   /** R2 (D-480) : `RECURRENCE-ID` lu comme une date (jour, heure, fuseau), s'il est lisible. */
   recurrenceAt?: IcsDateValue;
+  /** R2 (D-480) : paramètre `RANGE` du `RECURRENCE-ID` (`THISANDFUTURE` : la modification vaut aussi pour les séances suivantes). */
+  recurrenceRange?: string;
   /** R2 (D-480) : règles `RRULE` écrites (valeurs brutes, dans l'ordre). */
   rrules?: string[];
   /** R2 (D-480) : dates retirées (`EXDATE`), lues ; une valeur illisible est dite dans `problems`. */
@@ -530,6 +557,7 @@ export function parseIcs(text: string): IcsParseResult {
         break;
       case 'RECURRENCE-ID': {
         cur.recurrenceId = l.value.trim();
+        if (l.params.RANGE) cur.recurrenceRange = l.params.RANGE.toUpperCase();
         cur.recurring = true;
         const at = parseDateValue(l);
         if (at) cur.recurrenceAt = at;
@@ -551,7 +579,7 @@ export function parseIcs(text: string): IcsParseResult {
         cur.recurring = true;
         for (const value of l.value.split(',')) {
           const at = parseDateValue({ ...l, value });
-          if (at) cur.exdates = [...(cur.exdates ?? []), at];
+          if (at) (cur.exdates ??= []).push(at);
           else problems.push(`Ligne ${n + 1} : date retirée de la série illisible (« ${value.slice(0, 40)} »).`);
         }
         break;

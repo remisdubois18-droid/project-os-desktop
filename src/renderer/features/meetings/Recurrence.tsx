@@ -231,7 +231,7 @@ function SeriesBody({ series: s, currentMeetingId, writable, onClose, onChanged 
   const hoursRefusal = hoursProblem(start, end);
   const linkRefusal = accessLinkProblem(link);
   const untilChanged = !endless && (until !== s.untilDate || !!s.endless);
-  const untilRefusal = untilChanged ? untilProblem(anchor, s.rhythm, until, anchor === s.firstDate ? 2 : 1) : null;
+  const untilRefusal = untilChanged ? untilProblem(anchor, s.rhythm, until, anchor === s.firstDate ? 2 : 1, s.untilDate) : null;
   const upcoming = s.sessions.filter((x) => (x.date ?? '') >= today && x.category !== 'done' && x.category !== 'cancelled');
 
   const save = async (e: FormEvent) => {
@@ -364,8 +364,8 @@ export function rhythmPlanLines(p: MeetingSeriesRhythmPlan): string[] {
   return [
     `Nouveau rythme : ${p.rhythmLabel}, à partir du ${longDate(p.start)}.`,
     p.kept.length ? `${plural(p.kept.length, 'séance à venir reste', 'séances à venir restent')} à sa date : ${refs(p.kept)}.` : '',
-    p.changedByHand.length ? `${plural(p.changedByHand.length, 'séance modifiée à la main reste', 'séances modifiées à la main restent')} telle${p.changedByHand.length > 1 ? 's' : ''} quelle${p.changedByHand.length > 1 ? 's' : ''} : ${refs(p.changedByHand)}.` : '',
-    p.removed.length ? `${plural(p.removed.length, 'séance à venir va', 'séances à venir vont')} à la corbeille (vous pourrez ${p.removed.length > 1 ? 'les' : 'la'} reprendre) : ${refs(p.removed)}.` : '',
+    p.changedByHand.length ? `${plural(p.changedByHand.length, 'séance modifiée à la main reste telle quelle', 'séances modifiées à la main restent telles quelles')} : ${refs(p.changedByHand)}.` : '',
+    p.removed.length ? `${plural(p.removed.length, 'séance à venir va à la corbeille (vous pourrez la reprendre)', 'séances à venir vont à la corbeille (vous pourrez les reprendre)')} : ${refs(p.removed)}.` : '',
     p.added.length ? `${plural(p.added.length, 'séance est créée', 'séances sont créées')} : ${p.added.map(longDate).join(', ')}.` : '',
     p.skipped.length ? `${plural(p.skipped.length, 'date n’est pas recréée', 'dates ne sont pas recréées')}, car la séance de ce jour a été retirée seule : ${p.skipped.map(longDate).join(', ')}.` : '',
     'Les séances passées ne changent pas.',

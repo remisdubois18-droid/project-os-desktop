@@ -161,6 +161,53 @@ describe('participants et ordre du jour repris d’une séance à la suivante', 
   });
 });
 
+describe('relecture R2 : cas limites du service', () => {
+  it('série sans fin de plus de 60 séances : elle se finit toujours ; jamais deux séances pour une même date prévue', async () => {
+    const first = await schedule({ endless: true });
+    const seriesId = first.series!.id;
+    for (const day of ['2027-04-05', '2027-07-05', '2027-10-04', '2028-01-03', '2028-04-03']) {
+      vi.setSystemTime(new Date(`${day}T08:00:00.000Z`));
+      await app.call('meetings.extendSeries', { projectId, from: day });
+    }
+    expect((await series(seriesId)).sessions.length).toBeGreaterThan(60);
+    const ended = await app.call('meetings.updateSeries', { seriesId, from: '2028-04-03', until: '2028-05-01' });
+    expect(ended).toMatchObject({ endless: false, untilDate: '2028-05-01' });
+    // Séance annulée, fin rapprochée avant elle, puis série rendue sans fin : la séance annulée garde sa date, aucune autre n'y naît.
+    vi.setSystemTime(T0);
+    const other = await schedule({ count: 6 }, { title: 'Comité' });
+    const otherId = other.series!.id;
+    const s5 = (await series(otherId)).sessions[4]!;
+    const it5 = await app.call('items.get', { id: s5.meetingId });
+    await app.call('items.transition', { id: it5.id, rev: it5.rev, to: 'annulee' });
+    await app.call('meetings.updateSeries', { seriesId: otherId, from: '2027-01-04', until: '2027-01-25' });
+    const again = await app.call('meetings.updateSeries', { seriesId: otherId, from: '2027-01-04', endless: true });
+    const on = again.sessions.filter((x) => x.date === '2027-02-01');
+    expect(on).toHaveLength(1);
+    expect(on[0]!.category).toBe('cancelled');
+  });
+
+  it('un point marqué incertain rend la séance préparée : la reprise ne l’écrase pas', async () => {
+    const first = await schedule({ count: 2, carryOver: true });
+    const [s1, s2] = (await series(first.series!.id)).sessions.map((x) => x.meetingId);
+    const p = await app.call('meetings.addAgendaPoint', { meetingId: s2!, title: 'Budget' });
+    await app.call('meetings.updateAgendaPoint', { id: p.id, uncertain: true });
+    await app.call('meetings.addAgendaPoint', { meetingId: s1!, title: 'Divers' });
+    const agenda = (await app.call('meetings.get', { meetingId: s2! })).agenda;
+    expect(agenda.map((a) => [a.title, a.uncertain])).toContainEqual(['Budget', true]);
+    expect(agenda.map((a) => a.title)).not.toContain('Divers');
+  });
+
+  it('séance prévue après le changement de rythme mais déplacée avant : gardée, aucune seconde séance pour sa date prévue', async () => {
+    const first = await schedule({ count: 6 });
+    const seriesId = first.series!.id;
+    const ids = (await series(seriesId)).sessions.map((x) => x.meetingId);
+    await move(ids[3]!, '2027-01-13'); // prévue le 25 janvier, avancée au 13
+    const plan = await app.call('meetings.planSeriesRhythm', { seriesId, from: '2027-01-04', rhythm: 'biweekly', start: '2027-01-25' });
+    expect(plan.changedByHand.map((x) => x.meetingId)).toEqual([ids[3]]);
+    expect(plan.added).not.toContain('2027-01-25');
+  });
+});
+
 describe('export anonymisé', () => {
   it('l’empreinte de ce qu’une séance a reçu (noms, adresses) n’en sort pas ; elle reste dans l’export en clair', async () => {
     const first = await schedule({ count: 2, carryOver: true });

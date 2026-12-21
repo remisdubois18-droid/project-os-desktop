@@ -12,7 +12,7 @@
  * - **Fuseaux** : les dates sont celles écrites dans l'invitation. Une invitation écrite en UTC est ramenée au jour du poste ; si
  *   ce jour change d'une séance à l'autre (heure d'été près de minuit), elle est refusée plutôt que décalée en silence.
  */
-import { type IcsDateValue, type ParsedEvent, zoneOffsetMinutes } from '../connectors/ics';
+import { type IcsDateValue, isKnownTimeZone, type ParsedEvent, zoneOffsetMinutes } from '../connectors/ics';
 import { formatDateFr } from '../domain/dates';
 import { type MeetingRhythm, SERIES_MAX_SESSIONS, sessionDate } from './recurrence';
 import { readRule } from './recurrence-ics';
@@ -34,6 +34,9 @@ export const INVITATION_SERIES_TEXTS = {
   unknownException: (date: string) => `Une exception de l’invitation (le ${formatDateFr(date)}) ne tombe sur aucune séance de la série : elle est ignorée.`,
   unreadableException: 'Une séance modifiée de l’invitation n’a pas de date lisible : elle est ignorée.',
   otherTime: (date: string, time: string) => `La séance du ${formatDateFr(date)} est à ${time} dans l’invitation : reportez cette heure sur la séance.`,
+  unknownZone: (zone: string) => `Le fuseau « ${zone} » de l’invitation n’est pas connu de ce poste : la fin et les exceptions de la série sont lues au jour près. Vérifiez la dernière séance.`,
+  thisAndFuture: 'une séance modifiée avec toutes les suivantes',
+  twoChanges: (date: string) => `La séance du ${formatDateFr(date)} est modifiée deux fois dans l’invitation : seule la dernière modification est reprise.`,
   otherTitle: (date: string, title: string) => `La séance du ${formatDateFr(date)} s’appelle « ${title} » dans l’invitation : son titre n’est pas repris.`,
 } as const;
 
@@ -65,8 +68,15 @@ function wallOf(at: number, zone: string | undefined): { date: string; time: str
  * Valeur de date ramenée au repère de la règle (le fuseau du début de l'événement : `TZID`, `UTC`, ou flottant `null`). Une valeur
  * dans un autre fuseau est convertie par l'instant ; une date seule ou une heure flottante reste telle qu'écrite.
  */
-function toFrame(v: IcsDateValue, frame: string | null): { date: string; time: string | null } {
+function toFrame(v: IcsDateValue, frame: string | null, unknown?: (zone: string) => void): { date: string; time: string | null } {
   if (v.time === null || v.timeZone === null || v.timeZone === frame || frame === null) return { date: v.date, time: fullTime(v.time) };
+  // Fuseau inconnu du poste (nom Windows d'Outlook, par exemple) : jamais deviné ; jour tel qu'écrit, heure ignorée, et c'est dit.
+  for (const zone of [v.timeZone, frame]) {
+    if (zone !== 'UTC' && !isKnownTimeZone(zone)) {
+      unknown?.(zone);
+      return { date: v.date, time: null };
+    }
+  }
   return wallOf(instantOf(v.date, v.time, v.timeZone), frame === 'UTC' ? 'UTC' : frame);
 }
 
@@ -96,13 +106,18 @@ export function invitationRepeat(e: ParsedEvent, local: { date: string; time: st
   if (e.rdate) return { ok: false, refusal: T.refused('des dates ajoutées en plus de la règle') };
   const read = readRule(rules[0]!, e.date);
   if (!read.ok) return { ok: false, refusal: T.refused(read.reason) };
+  if ((e.overrides ?? []).some((o) => o.recurrenceRange === 'THISANDFUTURE')) return { ok: false, refusal: T.refused(T.thisAndFuture) };
   const { rhythm } = read;
   const frame = e.timeZone;
   const startTime = fullTime(e.time);
+  const problems: string[] = [];
+  const unknown = (zone: string) => {
+    if (!problems.includes(T.unknownZone(zone))) problems.push(T.unknownZone(zone));
+  };
   // Nombre de séances : COUNT, ou séances jusqu'à UNTIL (même jour : seulement si l'heure de début n'est pas après UNTIL).
   let count: number | null = read.count ?? null;
   if (read.until) {
-    const u = toFrame({ date: read.until.date, time: read.until.time, timeZone: read.until.utc ? 'UTC' : frame }, frame);
+    const u = toFrame({ date: read.until.date, time: read.until.time, timeZone: read.until.utc ? 'UTC' : frame }, frame, unknown);
     count = 0;
     for (let k = 0; k <= SERIES_MAX_SESSIONS; k++) {
       const d = sessionDate(e.date, rhythm, k);
@@ -122,11 +137,11 @@ export function invitationRepeat(e: ParsedEvent, local: { date: string; time: st
     }
   }
   const plannedOf = (k: number) => sessionDate(local.date, rhythm, k);
-  const problems: string[] = [];
   const skip = new Set<string>();
   const moves = new Map<string, string>();
+  const seen = new Set<string>();
   const known = (v: IcsDateValue): number => {
-    const f = toFrame(v, frame);
+    const f = toFrame(v, frame, unknown);
     const k = indexOf(e.date, rhythm, f.date, span);
     if (k === -1) problems.push(T.unknownException(f.date));
     return k;
@@ -143,11 +158,22 @@ export function invitationRepeat(e: ParsedEvent, local: { date: string; time: st
     const k = known(o.recurrenceAt);
     if (k === -1) continue;
     const planned = plannedOf(k);
+    if (seen.has(planned)) problems.push(T.twoChanges(planned));
+    seen.add(planned);
     if (o.status === 'CANCELLED') {
       skip.add(planned);
+      moves.delete(planned);
       continue;
     }
-    const at = o.timeZone === 'UTC' && o.time !== null ? wallOf(instantOf(o.date, o.time, 'UTC'), timeZone) : { date: o.date, time: fullTime(o.time) };
+    skip.delete(planned);
+    // Nouveau jour et heure de la séance, dans le même repère que la première séance (jour du poste pour une invitation en UTC).
+    const own: IcsDateValue = { date: o.date, time: o.time, timeZone: o.timeZone };
+    const at = fromUtc
+      ? o.time !== null && (o.timeZone === 'UTC' || (o.timeZone !== null && isKnownTimeZone(o.timeZone)))
+        ? wallOf(instantOf(o.date, o.time, o.timeZone ?? 'UTC'), timeZone)
+        : { date: o.date, time: fullTime(o.time) }
+      : toFrame(own, frame, unknown);
+    moves.delete(planned);
     if (at.date !== planned) moves.set(planned, at.date);
     const time = at.time?.slice(0, 5) ?? null;
     if (time !== (local.time?.slice(0, 5) ?? null)) problems.push(T.otherTime(planned, time ?? 'journée entière'));

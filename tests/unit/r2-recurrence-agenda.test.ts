@@ -270,3 +270,51 @@ describe('invitation récurrente reprise comme une série', () => {
     expect(readInvitation(event('DTSTART:20270301T223000Z', 'RRULE:FREQ=WEEKLY;COUNT=8'), undefined, PARIS)).toEqual({ ok: false, refusal: INVITATION_SERIES_TEXTS.dayShift });
   });
 });
+
+describe('relecture R2 : invitations d’Outlook et cas limites', () => {
+  const read = (...lines: string[]) => readInvitation(event(...lines), undefined, PARIS);
+
+  it('fuseau au nom Windows inconnu du poste : la série est reprise au jour près, et c’est dit (jamais d’erreur muette)', () => {
+    const r = read('DTSTART;TZID=Romance Standard Time:20270104T100000', 'RRULE:FREQ=WEEKLY;UNTIL=20270301T090000Z', 'EXDATE:20270118T090000Z');
+    expect(r.ok && r.invitation.repeat).toEqual({ rhythm: 'weekly', end: { kind: 'until', until: '2027-03-01' }, skip: ['2027-01-18'], moves: [] });
+    expect(r.ok && r.invitation.problems).toEqual([INVITATION_SERIES_TEXTS.unknownZone('Romance Standard Time')]);
+  });
+
+  it('séance modifiée « avec toutes les suivantes » : refus dit ; deux modifications d’une même séance : la dernière, dite', () => {
+    const text = (range: string, ...extra: string[]) =>
+      cal('BEGIN:VEVENT', 'UID:s@x.invalid', 'SUMMARY:Point', 'DTSTART;TZID=Europe/Paris:20270105T100000', 'RRULE:FREQ=WEEKLY;COUNT=4', 'END:VEVENT', 'BEGIN:VEVENT', 'UID:s@x.invalid', 'SUMMARY:Point', `RECURRENCE-ID;TZID=Europe/Paris${range}:20270112T100000`, 'DTSTART;TZID=Europe/Paris:20270113T100000', 'END:VEVENT', ...extra);
+    expect(readInvitation(text(';RANGE=THISANDFUTURE'), undefined, PARIS)).toEqual({ ok: false, refusal: INVITATION_SERIES_TEXTS.refused(INVITATION_SERIES_TEXTS.thisAndFuture) });
+    const twice = readInvitation(text('', 'BEGIN:VEVENT', 'UID:s@x.invalid', 'SUMMARY:Point', 'RECURRENCE-ID;TZID=Europe/Paris:20270112T100000', 'DTSTART;TZID=Europe/Paris:20270114T100000', 'END:VEVENT'), undefined, PARIS);
+    expect(twice.ok && twice.invitation.repeat?.moves).toEqual([{ date: '2027-01-12', to: '2027-01-14' }]);
+    expect(twice.ok && twice.invitation.problems).toEqual([INVITATION_SERIES_TEXTS.twoChanges('2027-01-12')]);
+  });
+
+  it('séance modifiée écrite dans un autre fuseau : son heure est convertie avant d’être comparée', () => {
+    const text = cal(
+      'BEGIN:VEVENT', 'UID:s@x.invalid', 'SUMMARY:Point', 'DTSTART;TZID=Europe/Paris:20270105T100000', 'RRULE:FREQ=WEEKLY;COUNT=4', 'END:VEVENT',
+      'BEGIN:VEVENT', 'UID:s@x.invalid', 'SUMMARY:Point', 'RECURRENCE-ID;TZID=Europe/Paris:20270112T100000', 'DTSTART;TZID=America/New_York:20270113T040000', 'END:VEVENT',
+    );
+    const r = readInvitation(text, undefined, PARIS);
+    expect(r.ok && [r.invitation.repeat?.moves, r.invitation.problems]).toEqual([[{ date: '2027-01-12', to: '2027-01-13' }], []]);
+  });
+
+  it('phrases de refus justes : 4e lundi qui est aussi le dernier ; dernier jour pour une première séance un 30', () => {
+    expect(readRule('FREQ=MONTHLY;BYDAY=4MO', '2027-01-25')).toEqual({ ok: false, reason: expect.stringContaining('aussi le dernier') });
+    expect(readRule('FREQ=MONTHLY;BYMONTHDAY=-1', '2027-04-30')).toEqual({ ok: false, reason: expect.stringContaining('première séance un 31') });
+  });
+
+  it('série sans fin exportée : les changements d’heure de la dernière année se répètent chaque année (RRULE du fuseau)', () => {
+    const text = buildIcs({ calendarName: 'P', stamp: '2026-12-21T10:00:00.000Z', events: [{ uid: 'x@project-os', date: '2027-01-05', summary: 'S', description: '', categories: [], sequence: 0, lastModified: null, hours: { start: '10:00', end: '11:00', timeZone: 'Europe/Paris' }, repeat: { rule: 'FREQ=WEEKLY;BYDAY=TU', exceptDates: [], lastYear: 2029 } }] });
+    const lines = unfoldIcs(text);
+    expect(lines).toEqual(expect.arrayContaining(['RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU']));
+    // Série finie : aucun changement d'heure répété.
+    const finite = buildIcs({ calendarName: 'P', stamp: '2026-12-21T10:00:00.000Z', events: [{ uid: 'x@project-os', date: '2027-01-05', summary: 'S', description: '', categories: [], sequence: 0, lastModified: null, hours: { start: '10:00', end: '11:00', timeZone: 'Europe/Paris' }, repeat: { rule: 'FREQ=WEEKLY;BYDAY=TU;UNTIL=20270302T090000Z', exceptDates: [], lastYear: 2027 } }] });
+    expect(finite).not.toContain('FREQ=YEARLY');
+  });
+
+  it('nouvelle dernière date d’une série déjà longue : seules les séances ajoutées comptent', () => {
+    expect(untilProblem('2027-01-04', 'weekly', '2028-09-25', 2)).toContain('au plus 60');
+    expect(untilProblem('2027-01-04', 'weekly', '2028-09-25', 2, '2028-10-02')).toBeNull();
+    expect(untilProblem('2027-01-04', 'weekly', '2028-10-30', 2, '2028-10-02')).toBeNull();
+  });
+});

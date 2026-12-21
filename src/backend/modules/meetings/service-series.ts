@@ -238,7 +238,7 @@ export abstract class MeetingSeriesLayer extends MeetingContent {
       const horizon = endless ? endlessUntil(anchor, row.rhythm, from) : null;
       const until = horizon ? (horizon > row.until_date ? horizon : row.until_date) : (p.until ?? row.until_date);
       if (!endless && until !== row.until_date) {
-        const problem = untilProblem(anchor, row.rhythm, until, row.anchor_date ? 1 : 2);
+        const problem = untilProblem(anchor, row.rhythm, until, row.anchor_date ? 1 : 2, row.until_date);
         if (problem) throw new PosError('VALIDATION', problem, { field: 'until' });
       }
       const carryOver = p.carryOver === undefined ? Number(row.carry_over) === 1 : p.carryOver;
@@ -406,7 +406,9 @@ export abstract class MeetingSeriesLayer extends MeetingContent {
     const taken = new Set<string>();
     for (const s of this.sessions(row)) {
       const planned = this.details(s.meetingId)?.series_date ?? null;
-      if ((s.date ?? planned ?? '') < p.start) continue;
+      // Gardée hors du calcul seulement si sa date réelle et sa date prévue sont avant le changement ; une séance prévue après mais
+      // déplacée avant compte comme modifiée à la main (elle occupe sa date prévue : pas de seconde séance pour ce jour).
+      if ((s.date ?? '') < p.start && (planned ?? '') < p.start) continue;
       if (!this.untouched(row, s)) {
         changedByHand.push(s);
         if (s.date) taken.add(s.date);
@@ -452,7 +454,7 @@ export abstract class MeetingSeriesLayer extends MeetingContent {
 
   /**
    * Séance sans rien de propre : notes générales, pièces, propositions, compte rendu, notes d'un point (ou notes privées de
-   * l'animateur), présence notée.
+   * l'animateur), point marqué incertain, présence notée, enregistrement, journal ou repères de séance.
    */
   protected blank(meetingId: string): boolean {
     if ((this.details(meetingId)?.general_notes ?? '') !== '') return false;
@@ -464,7 +466,11 @@ export abstract class MeetingSeriesLayer extends MeetingContent {
       own('SELECT 1 FROM meeting_minutes WHERE meeting_id = ?') ||
       own("SELECT 1 FROM meeting_agenda WHERE meeting_id = ? AND notes <> ''") ||
       own("SELECT 1 FROM meeting_participants WHERE meeting_id = ? AND attendance <> 'unknown'") ||
-      own("SELECT 1 FROM meeting_private_notes WHERE meeting_id = ? AND text <> ''")
+      own('SELECT 1 FROM meeting_agenda WHERE meeting_id = ? AND uncertain <> 0') ||
+      own("SELECT 1 FROM meeting_private_notes WHERE meeting_id = ? AND text <> ''") ||
+      own('SELECT 1 FROM meeting_spoken_marks WHERE meeting_id = ?') ||
+      own('SELECT 1 FROM meeting_session_log WHERE meeting_id = ?') ||
+      own('SELECT 1 FROM recordings WHERE meeting_id = ?')
     );
   }
 
@@ -506,6 +512,9 @@ export abstract class MeetingSeriesLayer extends MeetingContent {
     const set = settingsOf(row);
     let added = 0;
     for (const date of dates) {
+      // Une séance de la série déjà là pour cette date prévue (annulée, déplacée…) : jamais une seconde.
+      const live = this.s.db.get(`SELECT 1 FROM meeting_details d JOIN items i ON i.id = d.meeting_id WHERE d.series_id = ? AND d.series_date = ? AND i.deleted_at IS NULL`, row.id, date);
+      if (live) continue;
       const old = this.s.db.get<{ id: string; rev: number }>(
         `SELECT i.id, i.rev FROM meeting_details d JOIN items i ON i.id = d.meeting_id
          WHERE d.series_id = ? AND d.series_date = ? AND i.deleted_at IS NOT NULL ORDER BY i.created_at DESC LIMIT 1`,

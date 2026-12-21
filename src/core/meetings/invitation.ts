@@ -17,7 +17,7 @@
 import { ICS_MAX_LINE, parseIcs, type ParsedEvent } from '../connectors/ics';
 import { meetingAccessLink } from '../contracts/api/meetings';
 import { formatDateFr } from '../domain/dates';
-import { invitationRepeat, type InvitationRepeat } from './invitation-series';
+import { INVITATION_SERIES_TEXTS, invitationRepeat, type InvitationRepeat } from './invitation-series';
 
 /* ------------------------------------------------------------------ Plateforme */
 
@@ -202,7 +202,13 @@ export function readInvitation(text: string, byteLength?: number, options: { tim
   const fromUtc = e.timeZone === 'UTC' && e.time !== null;
   const when = fromUtc ? utcToLocal(e.date, e.time!, options.timeZone) : { date: e.date, time: e.time ? e.time.slice(0, 5) : null };
   // R2 (D-480) : une invitation qui se répète devient une série, ou elle est refusée en le disant.
-  const series = e.recurring ? invitationRepeat(e, when, options.timeZone) : { ok: true as const, repeat: null, problems: [] };
+  let series: ReturnType<typeof invitationRepeat>;
+  try {
+    series = e.recurring ? invitationRepeat(e, when, options.timeZone) : { ok: true as const, repeat: null, problems: [] };
+  } catch {
+    // Valeur que le poste ne sait pas lire (fuseau, date) : refus dit, jamais un geste qui ne fait rien.
+    series = { ok: false, refusal: INVITATION_SERIES_TEXTS.refused('date ou fuseau illisible sur ce poste') };
+  }
   if (!series.ok) return { ok: false, refusal: series.refusal };
   problems.push(...series.problems);
   return {
