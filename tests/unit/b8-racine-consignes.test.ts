@@ -19,6 +19,7 @@ const ATTENDUES = [
   '.gitattributes',
   '.github', // vérifications automatiques, recette Windows, Dependabot
   '.gitignore',
+  '.gitleaksignore', // fausses alertes de la recherche de secrets (mots de passe d'essai), par empreinte (D-467)
   '.oxlintrc.json', // analyse courte du code (oxlint, D-426)
   '.vitest', // réglages partagés de Vitest
   'AGENTS.md', // renvoi vers CLAUDE.md pour les autres outils d'agents

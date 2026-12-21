@@ -33,7 +33,7 @@ export async function cartesCompletes(page: Page): Promise<void> {
 }
 
 /**
- * Audit de simplicité (S4, D-448) : les quatre façons de créer une méthode sont repliées sous « Nouvelle méthode… » (un
+ * Audit de simplicité (S4, D-448) : les quatre façons de créer une méthode sont repliées sous « Nouvelle méthode ▾ » (ERG-22 : flèche de dépliage, plus de points de suspension) (un
  * `details.studio-more`, ouvert d'office par le harnais). Un parcours lancé avec `depliages: false` l'ouvre par cette aide, une
  * seule fois (un second clic refermerait).
  */

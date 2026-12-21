@@ -12,6 +12,7 @@ import { call } from '../../api/client';
 import { useNavigation, type Route } from '../../shell/navigation';
 import { routeOf } from '../../shell/menu/model';
 import { requestAssistantQuestion } from '../../shell/menu/assistant-request';
+import { requestHelpTopic } from '../../shell/menu/help-request';
 import { currentProjectNav, subscribeProjectNav } from '../projects/current-project-nav';
 import { findGestures, type Gesture } from './gestures';
 import { SearchResults } from './SearchResults';
@@ -28,6 +29,7 @@ import {
   SEARCH_SORT_LABEL,
   SEARCH_TITLE,
   SEARCH_INTRO,
+  SEARCH_MORE_CRITERIA,
   ASK_ASSISTANT,
   ASK_ASSISTANT_NOTE,
   SEARCH_TRASH_LABEL,
@@ -90,6 +92,16 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
     navigate(route);
   };
   const openGesture = (g: Gesture) => {
+    // Résultat « Aide : … » (NOV-02) : la fiche est demandée à l'Aide, qui l'ouvre.
+    if (g.helpTopic) {
+      if (hasUnsavedDraft()) {
+        setRefusal(SEARCH_DRAFT_REFUSAL);
+        return;
+      }
+      requestHelpTopic(g.helpTopic);
+      go(g.route);
+      return;
+    }
     // Projet déjà affiché : la rubrique est ouverte sur l'écran (la route peut déjà la nommer, naviguer ne changerait rien).
     const shown = currentProjectNav();
     if (g.route.kind === 'project' && g.route.tab && shown?.projectId === g.route.projectId) {
@@ -183,24 +195,6 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
         <p id={`${listId}-hint`} className="small muted">
           {SEARCH_INTRO} {SEARCH_PLACEHOLDER_HINT} {SEARCH_NOT_KEPT}
         </p>
-        <div className="search-options">
-          <label className="check">
-            <input type="checkbox" checked={state.includeArchived} onChange={(e) => controller.setIncludeArchived(e.target.checked)} /> {SEARCH_ARCHIVED_LABEL}
-          </label>
-          <label className="check">
-            <input type="checkbox" checked={state.includeTrash} onChange={(e) => controller.setIncludeTrash(e.target.checked)} /> {SEARCH_TRASH_LABEL}
-          </label>
-          <label className="search-sort">
-            {SEARCH_SORT_LABEL}{' '}
-            <select value={state.sort} onChange={(e) => controller.setSort(e.target.value as SearchSort)}>
-              {SEARCH_SORTS.map((s) => (
-                <option key={s} value={s}>
-                  {SORT_LABEL[s]}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
         <div role="status" aria-live="polite" className="search-status">
           {state.status === 'loading' ? SEARCH_LOADING : state.status === 'ready' ? count || empty : state.message}
         </div>
@@ -241,6 +235,28 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
           </button>
         )}
         {state.capped && <p className="small">{SEARCH_CAPPED}</p>}
+        {/* NOV-16 (audit du 21/12/2026) : les critères passent après les résultats, repliés sous « Plus de critères ». */}
+        <details className="search-more-criteria" data-search-criteria>
+          <summary>{SEARCH_MORE_CRITERIA}</summary>
+          <div className="search-options">
+            <label className="check">
+              <input type="checkbox" checked={state.includeArchived} onChange={(e) => controller.setIncludeArchived(e.target.checked)} /> {SEARCH_ARCHIVED_LABEL}
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={state.includeTrash} onChange={(e) => controller.setIncludeTrash(e.target.checked)} /> {SEARCH_TRASH_LABEL}
+            </label>
+            <label className="search-sort">
+              {SEARCH_SORT_LABEL}{' '}
+              <select value={state.sort} onChange={(e) => controller.setSort(e.target.value as SearchSort)}>
+                {SEARCH_SORTS.map((s) => (
+                  <option key={s} value={s}>
+                    {SORT_LABEL[s]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </details>
         <p className="small muted">
           {SEARCH_REQUESTS_NOTE}
         </p>

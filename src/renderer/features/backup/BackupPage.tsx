@@ -1,6 +1,6 @@
 /** Écran « Sauvegarde et restauration » (UC-03) : sauvegarder, vérifier, restaurer, exporter. */
 import { useContext, useEffect, useState } from 'react';
-import type { BackupInfo, BackupInspection, ScheduleRhythmView, ScheduleView } from '../../../core/contracts/api/backup';
+import type { AutomaticBackup, BackupInfo, BackupInspection, ScheduleRhythmView, ScheduleView } from '../../../core/contracts/api/backup';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, Modal, formatDateTime } from '../../components/ui';
@@ -11,13 +11,14 @@ import { SetAsideLine } from './SetAsideLine';
 import { ProjectDossierExport } from './ProjectDossierExport';
 import { ProjectDossierOpenCard } from './ProjectDossierOpen';
 import { DocumentsReplayCard } from './RestoreDiagnostic';
-import { passwordOk } from './password';
+import { FILE_PASSWORD_RULE, passwordBlocker, passwordOk } from './password';
 import { BACKUP_FILTERS, EXPORT_EXTENSION, InspectionSummary, OperationProgress, SummaryLine, cancelledMessage, defaultBackupName, formatBytes, isCancelled, missingBackupActionsText, useBackupAccess, useBackupProgress, useMarkBackupPageShown, useScheduleAccess } from './common';
 import { BACKUP_ANCHORS } from './ReminderBanner';
 import { useAnchorFocus } from '../../components/anchor-focus';
 import { NavigationContext, sectionAnchorOf } from '../../shell/navigation';
 import './backup.css';
 import { MoreHelp } from '../../components/MoreHelp';
+import { plural } from '../../components/text';
 import { OtherActions } from '../../components/OtherActions';
 
 type Result =
@@ -33,6 +34,12 @@ const asksPassword = (e: unknown) => !!(e as { details?: { passwordRequired?: un
 const DAY_NAMES = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 /** Rythme proposé au premier réglage : chaque vendredi à 12:00. */
 const DEFAULT_RHYTHM: ScheduleRhythmView = { kind: 'weekly', day: 5, time: '12:00' };
+/**
+ * Nombre de sauvegardes programmées gardées proposé à un **nouveau** réglage (décision du propriétaire du 21/12/2026, audit
+ * FSE-02, option b : change le défaut « tout garder » de D-30 et REV-DE-1 pour les nouveaux réglages seulement). Un réglage
+ * existant garde son choix, « tout garder » compris.
+ */
+export const DEFAULT_KEEP = 10;
 const FAILURE_TITLES = {
   destination: 'Le dossier des sauvegardes est inaccessible',
   disk: 'Le support est plein ou refuse l’écriture',
@@ -107,8 +114,8 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
   const [error, setError] = useState<ApiError | null>(null);
   const [destination, setDestination] = useState('');
   const [rhythm, setRhythm] = useState<ScheduleRhythmView>(DEFAULT_RHYTHM);
-  const [keepAll, setKeepAll] = useState(true);
-  const [keepN, setKeepN] = useState(10);
+  const [keepAll, setKeepAll] = useState(false);
+  const [keepN, setKeepN] = useState(DEFAULT_KEEP);
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
@@ -123,8 +130,9 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
     if (!data) return;
     setDestination(settings?.destination ?? '');
     setRhythm(settings?.rhythm ?? DEFAULT_RHYTHM);
-    setKeepAll(settings?.keep == null);
-    if (settings?.keep != null) setKeepN(settings.keep);
+    // Nouveau réglage : « garder les 10 dernières » proposé ; réglage existant : son choix, « tout garder » compris.
+    setKeepAll(settings !== null && settings.keep == null);
+    setKeepN(settings?.keep ?? DEFAULT_KEEP);
   }, [savedKey, !!data]);
   // L'état évolue sans geste de la personne (minuteur) : relu chaque minute tant que l'écran est ouvert.
   useEffect(() => {
@@ -133,8 +141,10 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
   }, [view.reload]);
 
   const needsPassword = data?.passwordSet !== true;
-  const pwOk = pw.length === 0 ? !needsPassword : pw.length >= 8 && pw === pw2;
-  const canSave = destination.trim() !== '' && pwOk && !busy && data?.status !== 'newer';
+  const pwOk = pw.length === 0 ? !needsPassword : passwordOk(pw, pw2);
+  const pwBlocker = pw.length === 0 && !needsPassword ? null : passwordBlocker(pw, pw2);
+  // Réglage existant pas encore lu (lecture en échec) : rien ne s'enregistre, un « tout garder » ne passerait pas à 10 sans le dire.
+  const canSave = !!data && destination.trim() !== '' && pwOk && !busy && data.status !== 'newer';
 
   const act = async (label: string, fn: () => Promise<void>) => {
     onRunning(label);
@@ -152,7 +162,7 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
 
   const choose = () =>
     act('Choix du dossier…', async () => {
-      const dir = await call('shell.chooseDirectory', { title: 'Dossier des sauvegardes programmées (clé USB, disque externe…)', defaultPath: destination || '' });
+      const dir = await call('shell.chooseDirectory', { title: 'Dossier des sauvegardes programmées (clé USB, disque externe…)', defaultPath: destination || '', purpose: 'backupDestination' });
       if (dir) setDestination(dir);
     });
   // Gestes épinglés au compte dont le droit a été lu (D-116) : après un changement de compte, refusés sans trace.
@@ -258,7 +268,10 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
             />{' '}
             dernières
           </label>
-          <p className="muted small">
+          <p className="muted small" data-testid="backup-schedule-keep-rule">
+            {keepAll
+              ? 'Toutes les sauvegardes programmées restent dans le dossier : il grossit à chaque sauvegarde.'
+              : `Dès que ${keepN === 1 ? 'une sauvegarde est' : `${keepN} sauvegardes sont`} dans le dossier, la plus ancienne est effacée à chaque nouvelle sauvegarde.`}{' '}
             Seules les sauvegardes écrites par cette programmation peuvent être retirées. Vos sauvegardes manuelles et tout autre fichier du dossier ne sont jamais touchés.
           </p>
         </fieldset>
@@ -272,11 +285,11 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
         </div>
         {pw2.length > 0 && pw !== pw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
         <p className="muted small">
-          8 caractères minimum, gardé dans le coffre de ce PC (jamais dans le réglage). Sans ce mot de passe les fichiers sont illisibles : aucune récupération possible. Notez-le ailleurs.
+          {FILE_PASSWORD_RULE} Gardé dans le coffre de ce PC (jamais dans le réglage). Sans ce mot de passe les fichiers sont illisibles : aucune récupération possible. Notez-le ailleurs.
         </p>
         <div className="input-row">
           {/* S2 (audit de simplicité) : le bouton bleu de la page est celui de la création d'une sauvegarde. */}
-          <Button disabled={!canSave} onClick={save}>
+          <Button disabled={!canSave} onClick={save} aria-describedby={pwBlocker ? 'backup-schedule-pw-why' : undefined}>
             Enregistrer la programmation
           </Button>
           <Button disabled={busy || !settings || data?.status !== 'ready'} onClick={() => void runNow()}>
@@ -288,6 +301,11 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
             </Button>
           )}
         </div>
+        {pwBlocker && (
+          <p className="muted small" id="backup-schedule-pw-why" data-testid="backup-schedule-pw-why">
+            {pwBlocker}
+          </p>
+        )}
       </div>
       {lowering && (
         <KeepLoweringConfirm
@@ -321,7 +339,13 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
   );
 }
 
-/** État lisible de la programmation : réglage, dernière réussite, échec, coffre, dossier synchronisé. */
+/** Âge d'une sauvegarde, en mots (FSE-02) : « il y a 3 jours », « il y a moins d'un jour ». */
+export function sinceWords(iso: string, now: number = Date.now()): string {
+  const days = Math.max(0, Math.floor((now - Date.parse(iso)) / 86_400_000));
+  return days === 0 ? 'il y a moins d’un jour' : `il y a ${plural(days, 'jour', 'jours')}`;
+}
+
+/** État lisible de la programmation : réglage, dernière réussite (avec son âge), échec, coffre, dossier synchronisé. */
 function ScheduleState({ data }: { data: ScheduleView }) {
   const { settings } = data;
   return (
@@ -346,7 +370,9 @@ function ScheduleState({ data }: { data: ScheduleView }) {
             {describeRhythm(settings.rhythm)} · {settings.keep == null ? 'tout est gardé' : `les ${settings.keep} dernières sont gardées`}
           </dd>
           <dt>Dernière réussite</dt>
-          <dd data-testid="backup-schedule-last">{data.lastSuccessAt ? `${formatDateTime(data.lastSuccessAt)}${data.lastFileName ? ` — ${data.lastFileName}` : ''}` : 'aucune pour le moment'}</dd>
+          <dd data-testid="backup-schedule-last">
+            {data.lastSuccessAt ? `${formatDateTime(data.lastSuccessAt)} (${sinceWords(data.lastSuccessAt)})${data.lastFileName ? ` — ${data.lastFileName}` : ''}` : 'aucune pour le moment'}
+          </dd>
           <dt>Prochaine échéance</dt>
           <dd>{data.nextSlotAt ? formatDateTime(data.nextSlotAt) : '—'}</dd>
         </dl>
@@ -370,6 +396,33 @@ function ScheduleState({ data }: { data: ScheduleView }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Copies de sécurité d'avant mise à jour gardées après une mise à jour réussie (`BEFORE_UPDATE_KEEP` du module de sauvegarde). */
+const BEFORE_UPDATE_KEEP = 3;
+
+/** Confirmation de la suppression d'une sauvegarde de sécurité d'avant mise à jour (RCD-09) : « Annuler » ne fait que fermer. */
+export function DeleteAutomaticConfirm({ backup, busy, onCancel, onConfirm }: { backup: AutomaticBackup; busy: boolean; onCancel: () => void; onConfirm: () => void }) {
+  return (
+    <Modal
+      title="Supprimer cette sauvegarde de sécurité ?"
+      onClose={onCancel}
+      footer={
+        <>
+          <Button onClick={onCancel}>Annuler</Button>
+          <Button variant="danger" disabled={busy} onClick={onConfirm}>
+            Supprimer définitivement
+          </Button>
+        </>
+      }
+    >
+      <p data-testid="backup-auto-delete-text">
+        La sauvegarde du {formatDateTime(backup.createdAt)} ({formatBytes(backup.size)}) sera effacée de ce PC, sans corbeille. Elle permettait de revenir à l’état de
+        l’espace d’avant cette mise à jour.
+      </p>
+      <p>Vos autres sauvegardes ne sont pas touchées.</p>
+    </Modal>
   );
 }
 
@@ -448,6 +501,8 @@ export function BackupPage() {
   /** Fichier en attente d'un mot de passe avant vérification (enveloppe chiffrée). */
   const [inspectPending, setInspectPending] = useState<string | null>(null);
   const [inspectPw, setInspectPw] = useState('');
+  /** RCD-09 : sauvegarde de sécurité dont la suppression attend la confirmation de la personne. */
+  const [deleteAuto, setDeleteAuto] = useState<AutomaticBackup | null>(null);
   // Suivi permanent : une opération lancée avant l'affichage de l'écran (navigation) reste visible et annulable.
   const progress = useBackupProgress(true);
   // La barre de tête d'un passage programmé se tait sur cet écran, qui a la sienne (§ 4.A 6).
@@ -608,10 +663,20 @@ export function BackupPage() {
               <input id="backup-create-pw2" type="password" autoComplete="off" value={createPw2} onChange={(e) => setCreatePw2(e.target.value)} />
             </div>
             {createPw2.length > 0 && createPw !== createPw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
-            <p className="muted small">8 caractères minimum ; sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
-            <Button variant="primary" disabled={running || !passwordOk(createPw, createPw2)} onClick={() => void create()}>
+            <p className="muted small">{FILE_PASSWORD_RULE} Sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
+            <Button
+              variant="primary"
+              disabled={running || !passwordOk(createPw, createPw2)}
+              onClick={() => void create()}
+              aria-describedby={passwordBlocker(createPw, createPw2) ? 'backup-create-pw-why' : undefined}
+            >
               Créer une sauvegarde…
             </Button>
+            {passwordBlocker(createPw, createPw2) && (
+              <p className="muted small" id="backup-create-pw-why" data-testid="backup-create-pw-why">
+                {passwordBlocker(createPw, createPw2)}
+              </p>
+            )}
             {/* F1 (UX-R01) : précaution de remise dépliée à la demande, après le geste. */}
             <MoreHelp label="Ce qu’elle contient">
               <p>Comme l’export, la sauvegarde contient les données de tous les comptes : à remettre seulement à une personne ayant le droit de tout lire.</p>
@@ -692,10 +757,19 @@ export function BackupPage() {
                   <input id="backup-export-pw2" type="password" autoComplete="off" value={exportPw2} onChange={(e) => setExportPw2(e.target.value)} />
                 </div>
                 {exportPw2.length > 0 && exportPw !== exportPw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
-                <p className="muted small">8 caractères minimum ; sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
-                <Button disabled={running || !passwordOk(exportPw, exportPw2)} onClick={() => void exportData(false)}>
+                <p className="muted small">{FILE_PASSWORD_RULE} Sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
+                <Button
+                  disabled={running || !passwordOk(exportPw, exportPw2)}
+                  onClick={() => void exportData(false)}
+                  aria-describedby={passwordBlocker(exportPw, exportPw2) ? 'backup-export-pw-why' : undefined}
+                >
                   Exporter les données (chiffré)…
                 </Button>
+                {passwordBlocker(exportPw, exportPw2) && (
+                  <p className="muted small" id="backup-export-pw-why" data-testid="backup-export-pw-why">
+                    {passwordBlocker(exportPw, exportPw2)}
+                  </p>
+                )}
               </>
             )}
             {exportPlain && (
@@ -726,7 +800,10 @@ export function BackupPage() {
         <h2 id="backup-autos-title">Sauvegardes automatiques</h2>
         <p className="muted small">
           Créées avant chaque mise à jour de structure de l’espace, dans le dossier <code>files/backup/auto</code> de l’espace
-          (exclues des sauvegardes manuelles).
+          (exclues des sauvegardes manuelles). Les {BEFORE_UPDATE_KEEP} plus récentes sont gardées : les plus anciennes sont effacées après une mise à jour réussie.
+        </p>
+        <p className="muted small" data-testid="backup-autos-local">
+          Elles restent sur ce PC et ne s’ouvrent qu’ici : elles ne remplacent pas une sauvegarde gardée hors du PC (clé USB, disque externe, lecteur réseau).
         </p>
         <ErrorBanner error={autos.error} />
         {autos.loading && !autos.data && !autos.error && (
@@ -767,7 +844,10 @@ export function BackupPage() {
                             Restaurer…
                           </Button>
                         </>
-                      )}
+                      )}{' '}
+                      <Button size="sm" variant="ghost" disabled={running} onClick={() => setDeleteAuto(a)} aria-label={`Supprimer la sauvegarde automatique du ${formatDateTime(a.createdAt)}`}>
+                        Supprimer…
+                      </Button>
                     </td>
                   </tr>
                 ))}
@@ -779,6 +859,25 @@ export function BackupPage() {
       </OtherActions>
 
       {restore && <RestoreBackupDialog initialPath={restore.path} onClose={() => setRestore(null)} />}
+      {deleteAuto && (
+        <DeleteAutomaticConfirm
+          backup={deleteAuto}
+          busy={running}
+          onCancel={() => setDeleteAuto(null)}
+          onConfirm={() => {
+            const target = deleteAuto;
+            setDeleteAuto(null);
+            void run('Suppression de la sauvegarde de sécurité…', async () => {
+              try {
+                await call('backup.deleteAutomatic', { copyName: target.fileName });
+                toast.success('Sauvegarde de sécurité supprimée');
+              } finally {
+                autos.reload();
+              }
+            });
+          }}
+        />
+      )}
       {plainWarning && (
         <Modal
           title="Exporter en clair ?"

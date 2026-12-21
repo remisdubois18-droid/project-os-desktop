@@ -23,13 +23,14 @@ test('ouverture : un seul chemin par écran, le reste replié', async () => {
     await expect(page.locator('[data-open-card]')).toBeHidden();
     await expect(page.locator('[data-recent-card]')).toHaveCount(0);
     await expect(page.getByLabel('Dossier de l’espace')).toBeHidden();
-    await expect(page.getByLabel('Votre nom')).toBeHidden();
+    // NOV-10 (audit du 21/12/2026, choix du propriétaire) : « Votre nom » est visible à la création ; le dossier reste replié.
+    await expect(page.getByLabel('Votre nom')).toBeVisible();
     await expect(page.locator('#ws-remember')).toBeHidden();
-    await expect(page.getByText('J’ai déjà un espace ou une sauvegarde')).toBeVisible();
+    await expect(page.getByText('J’ai déjà un espace', { exact: true })).toBeVisible();
     // Un seul bouton bleu à l'écran.
     await expect(page.locator('main.welcome .btn-primary:visible')).toHaveCount(1);
     await page.getByLabel('Nom de l’espace').fill('Espace simple');
-    await page.getByText('Changer l’emplacement ou votre nom').click();
+    await page.getByText('Changer l’emplacement', { exact: true }).click();
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace simple'));
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');

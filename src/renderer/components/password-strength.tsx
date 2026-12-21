@@ -13,13 +13,17 @@ const LABELS: Record<Strength, { text: string; tone: string }> = {
   bon: { text: 'Bon', tone: 'success' },
 };
 
-export function PasswordStrength({ value, id }: { value: string; id?: string }) {
+/**
+ * `problemShown` : l'appelant affiche déjà la raison du refus sous le champ (erreur de la création) ; l'indicateur ne la répète
+ * pas (ERG-17, audit du 21/12/2026 : le même message s'affichait deux fois).
+ */
+export function PasswordStrength({ value, id, problemShown = false }: { value: string; id?: string; problemShown?: boolean }) {
   const strength = value ? passwordStrength(value) : null;
-  const problem = value ? workspacePasswordProblem(value) : null;
+  const problem = value && !problemShown ? workspacePasswordProblem(value) : null;
   // Placé sur la ligne du champ par l'appelant quand il le peut, et seulement une fois la saisie commencée (premier écran, F1 :
   // « Créer l'espace » visible sans défiler à 1366×768) ; le conseil de la phrase de quatre mots n'apparaît que pour un mot de
   // passe refusé ou faible.
-  const advice = strength === 'refuse' || strength === 'faible' ? PASSPHRASE_ADVICE : null;
+  const advice = (strength === 'refuse' && !problemShown) || strength === 'faible' ? PASSPHRASE_ADVICE : null;
   return (
     <div id={id} data-password-strength={strength ?? 'vide'} aria-live="polite" className="muted">
       {strength && (

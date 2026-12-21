@@ -1,0 +1,229 @@
+# Chantiers de l'audit complet du 21/12/2026
+
+Audit de la version 0.9.1 (construction e1751fd, fusion de la demande 144) : 183 constats retenus, aucun critique,
+15 majeurs. Rapport complet : document « Audit complet de Project OS Desktop (version 0.9.1) »
+(https://claude.ai/artifact/2YpPrhq5TbRyQP7FqBY8to).
+
+Ce dossier porte les consignes versionnées des chantiers lancés par la coordination (D-292 : un chantier = une
+conversation). Chaque chantier a sa consigne dans `consignes/<code>.md`, sa branche `claude/audit2112-<code>`, sa
+conversation et sa demande de modification en brouillon. La coordination relit, intègre et vérifie ; elle ne code pas
+les chantiers.
+
+## Chantiers lancés le 21/12/2026
+
+Tous partent de `main` à `e1751fd7b2b279fd21e278c6a09b4081e785f198`. Le modèle et l'effort suivent la grille de
+`CLAUDE.md`.
+
+| Code | Chantier | Vague | Modèle, effort | Pourquoi ce niveau |
+|---|---|---|---|---|
+| `chiffrement` | Chiffrement et secrets | 1 | Opus, élevé | Sécurité et données chiffrées (Opus plutôt que Fable pour la sécurité) |
+| `fiabilite` | Fiabilité des données | 1 | Opus, élevé | Risque de perte ou d'écrasement de données |
+| `fichiers-recus` | Fichiers et contenus reçus | 1 | Opus, élevé | Sécurité des fichiers venus de l'extérieur |
+| `essais-fabrication` | Essais et fabrication | 1 | Opus, élevé | Intégrité de ce qui est livré |
+| `premiers-pas` | Premiers pas et aide | 2 | Opus, moyen | Développement courant, sans risque pour les données |
+| `navigation` | Navigation et organisation des écrans | 2 | Opus, moyen | Réorganisation d'écrans, sans risque pour les données |
+| `studio-editeur` | Studio : éditeur de méthode (refonte) | 2 | **Fable, élevé (niveau 3, cas b : refonte de module)** | Refonte de l'éditeur de méthode |
+| `studio-assistant` | Studio : assistant, galerie, modèles et méthodes fournies | 2 | Opus, élevé | Modifie les méthodes fournies, migrées dans les projets |
+| `installation` | Installation, sauvegarde et exploitation | 2 | Opus, élevé | Conservation et effacement des copies de sécurité |
+| `durcissement` | Durcissement de l'application | 3 | Opus, élevé | Sécurité (garde des chemins, débogage) |
+| `donnees-personnelles` | Données personnelles et confidentialité | 3 | Opus, élevé | Données personnelles |
+| `qualite-code-1` | Qualité du code, tranche 1 (barrière d'erreur, journal) | 3 | Opus, moyen | Comportement global, sans changement de données |
+
+Durcissement, Données personnelles et la tranche 1 de Qualité du code sont de la vague 3 dans le rapport, mais leurs
+fichiers ne croisent pas ceux des vagues 1 et 2 : ils avancent en même temps. Les trois gestes rapides de la vague 1
+sont dedans : RCI-02 (`qualite-code-1`), SAP-04 (`durcissement`), la montée d'Electron de EFC-05
+(`essais-fabrication`).
+
+## Partage des fichiers et ordre
+
+Chaque consigne liste ses fichiers attribués, partagés (zone limitée) et interdits. Les points de contact :
+
+- **Fiche d'une action (`ItemEditor.tsx`)** : Fiabilité d'abord (RCI-01, RCI-03, tranche 1 livrée en premier), puis
+  Navigation (disposition, boutons, notification de suppression).
+- **Tableau de bord** : Fiabilité (affichage d'une lecture en échec, tranche 1), puis Navigation (ERG-11).
+- **`backup/archive.ts`** : Chiffrement (zone de la clé), Fiabilité (déplacement de `renameWithRetrySync`),
+  Durcissement (appel de `cleanStaleTemps`).
+- **Page Sauvegarde** : Chiffrement (mot de passe de la copie), Installation (programmation, liste des copies).
+- **`PackDialogs.tsx`** : Fichiers reçus (import), Studio assistant (case de signature de l'export).
+- **`main.ts`** : Durcissement responsable ; changements courts de Fiabilité, Premiers pas, Qualité du code et
+  Installation.
+- **`docs/guide/NOUVEAUTES.md`** : chaque chantier ajoute ses lignes ; la coordination règle les conflits.
+
+Constats déplacés par rapport au plan du rapport, pour éviter deux chantiers sur le même fichier : NOV-05 (Navigation →
+Studio assistant), NOV-16 (Navigation → Premiers pas), FSE-13 (Installation → Qualité du code, tranche 1), FDP-15
+(partagé : verrou → Fiabilité, « Votre nom » → Premiers pas), NOV-10 point 3 (→ Navigation), EFC-05 montée d'Electron
+(Composants tiers → Essais et fabrication). RCI-13 est retiré : contredit par la contre-vérification (l'essai témoin
+`tests/unit-web/ui-sombre-clair-identique.test.ts:113` échoue quand l'historique manque).
+
+## Chantiers gardés pour plus tard
+
+| Chantier | Raison |
+|---|---|
+| Mots et messages | Change des textes dans presque tous les écrans : à lancer après Navigation et les deux Studio |
+| Accessibilité | Feuilles de style et composants communs touchés par Navigation et Studio |
+| Apparence et cohérence visuelle | Même raison ; jetons de couleur et de taille communs |
+| Composants tiers et mises à jour | Liste des composants livrés et scripts de fabrication proches de Essais et fabrication ; EFC-07 (LibreOffice) demande une décision |
+| Qualité du code, suite | Code mort et analyseur (RCI-07, RCI-08) touchent beaucoup de fichiers : après intégration des autres |
+
+Un audit ciblé des vagues 1 et 2 est prévu une fois leurs demandes intégrées, avant la vague 3 restante.
+
+## Gestes et décisions réservés au propriétaire
+
+- Réglages de GitHub : protéger `main` (statuts exigés, base à jour ou file de fusion, pas de poussée forcée) —
+  EFC-03 ; activer les alertes Dependabot et le signalement privé des failles — EFC-05.
+- Décisions ouvertes : mot de passe de la copie (NOV-03, D-371) ; certificat de signature de l'installateur (FAB-02) ;
+  notions d'espace et de projet à redéfinir, dont dépendent la clé de secours (FDP-11) et le chiffrement du magasin de
+  fichiers (FDP-03, RCD-13, FSE-10). Décisions prises le 21/12 : voir « Suivi de la coordination ».
+
+Les chantiers posent ces questions dans leur conversation, avec une proposition courte ; ils ne les tranchent pas.
+
+## Journal des lancements
+
+Rempli au lancement : conversation, révision de la consigne, branche.
+
+Lancés le 21/12/2026 vers 12 h 22 (heure universelle) par la conversation de la coordination
+(session_01FeHsbkhsVWLNg2SX4A1jYb). Consigne lue à la révision `85ba25ad6264240aabf6a32b0ff6e24d63b1e5f0` de la
+branche `claude/inspiring-gates-gb69ps` ; code parti de `main` à `e1751fd7b2b279fd21e278c6a09b4081e785f198`.
+
+| Code | Conversation | Branche | Modèle, effort |
+|---|---|---|---|
+| `chiffrement` | session_01FeHsbjqNB1GwifWMC9WBrY | `claude/audit2112-chiffrement` | Opus, élevé |
+| `fiabilite` | session_01FeHsbiS9e2mzRoZxbSwYiV | `claude/audit2112-fiabilite` | Opus, élevé |
+| `fichiers-recus` | session_01FeHsbiLMtDjoPdmA4awfPY | `claude/audit2112-fichiers-recus` | Opus, élevé |
+| `essais-fabrication` | session_01FeHsbjTgC4wWpommcAkTbB | `claude/audit2112-essais-fabrication` | Opus, élevé |
+| `premiers-pas` | session_01FeHsbm7NrYMsGtrsHyEvUF | `claude/audit2112-premiers-pas` | Opus, moyen |
+| `navigation` | session_01FeHsbh5fZYpgxZRy9W2Kaz | `claude/audit2112-navigation` | Opus, moyen |
+| `studio-editeur` | session_01FeHsbkV1qQwwC4Tfamagrr | `claude/audit2112-studio-editeur` | Fable, élevé (niveau 3, cas b) |
+| `studio-assistant` | session_01FeHsbji57pqT3N3NcMwDKA | `claude/audit2112-studio-assistant` | Opus, élevé |
+| `installation` | session_01FeHsbhRebVrRHk87oA7BzE | `claude/audit2112-installation` | Opus, élevé |
+| `durcissement` | session_01FeHsbmat5wJLsKhEhLe64o | `claude/audit2112-durcissement` | Opus, élevé |
+| `donnees-personnelles` | session_01FeHsbhxawk41rWZKB5p7bg | `claude/audit2112-donnees-personnelles` | Opus, élevé |
+| `qualite-code-1` | session_01FeHsbioH82karcYqD3K4ou | `claude/audit2112-qualite-code-1` | Opus, moyen |
+
+Lancement suivant, le 21/12/2026 à 16 h 13 (heure universelle) : étude `etude-espace-projets`, session
+session_01FeHsbkR2ifXaKahadbRVTD, branche `claude/etude-espace-projets`, Fable, effort élevé (niveau 3, cas c et b),
+consigne lue à la révision da26082. Créée mais pas démarrée : limite de sessions simultanées atteinte. Avec l'accord du
+propriétaire, six sessions terminées (chiffrement, fichiers-recus, premiers-pas, durcissement, studio-assistant,
+qualite-code-1 ; aucun travail non poussé) ont été archivées, puis la relance de l'étude demandée.
+
+Message de lancement des douze chantiers (le même pour tous, au nom et au niveau près) : lire `CLAUDE.md` et la consigne à la révision
+ci-dessus, partir de `main`, ne pas fusionner la branche de la coordination, pousser sur la branche du chantier, suivre
+la consigne (constats, ordre, fichiers, décisions à ne pas trancher, essais, relecture par un sous-agent Opus distinct,
+demande en brouillon, compte rendu), poser les questions de décision au propriétaire dans la conversation, en français
+simple. Navigation : fiche d'une action et tableau de bord après la tranche 1 de Fiabilité. Fiabilité : livrer cette
+tranche 1 en premier.
+
+## Passation et intégration
+
+Le 21/12/2026 à 16 h 21 (heure universelle), à la demande du propriétaire, la coordination passe de la conversation
+session_01FeHsbkhsVWLNg2SX4A1jYb (presque pleine) à la conversation session_01FeHsbhvM1UtUXypNUfimCm, même modèle
+(Opus 5.5), même effort, mêmes règles. Les chantiers encore ouverts envoient leurs comptes rendus à la nouvelle
+conversation ; aucun n'a été relancé ni doublé. Les chantiers suivent le niveau de leur consigne (tableau ci-dessus).
+
+Intégration dans `main` (fusion d'une demande toute verte ; les demandes sans conflit de fichiers sont assemblées
+ensemble sur une branche d'intégration, vérifiée par GitHub avant fusion) :
+
+| Demande | Chantier | État | Décisions reportées |
+|---|---|---|---|
+| n° 156 | Fiabilité, tranche 1 | Fusionnée le 21/12 (8d0f9fb) | — |
+| n° 151, 153, 155, 157 | Qualité du code 1, Fichiers reçus, Durcissement, Premiers pas | Fusionnées le 21/12 par la demande 162 (5e48747) | D-464 (types refusés), D-465 (SAP-03, FDP-04, SAP-11), D-466 (accueil, aide) |
+| n° 150, 154, 158, 159 | Chiffrement, Installation, Studio assistant, Données personnelles | Assemblées par la demande d'intégration de la vague 2 | D-467 à D-470 |
+| n° 149, 152, 160, 161 | Studio éditeur, Essais et fabrication, Navigation, Fiabilité suite | Chantiers en cours | À reporter à leur intégration |
+
+Vague 2, réglages d'assemblage faits par la coordination : guide de la sauvegarde (12 caractères de la n° 150 et
+« garder les 10 dernières » de la n° 154 réunis, sans trace de conception, D-466) ; `BackupPage.tsx` (contrôle du mot de
+passe de la n° 150 et attente de la lecture du réglage de la n° 154) ; `STATION_ONLY_TABLES` (deux tables gardées) ;
+essai de la sauvegarde en retard de la n° 154 mis au mot de passe exigé d'un nouvel espace (n° 150) ; fausse alerte
+gitleaks de la n° 150 (mot de passe d'essai) inscrite par son empreinte dans `.gitleaksignore`.
+
+Numéros de décision : D-463 est pris (repli sur LibreOffice, demande 143) ; l'audit du 21/12 commence à D-464.
+
+## Suivi de la coordination
+
+Demandes en brouillon rendues (relecture de la coordination et intégration à faire) :
+
+| Code | Demande | Remarques de la coordination |
+|---|---|---|
+| `chiffrement` | n° 150 | Questions tranchées (voir plus bas) : copie autonome gardée, fichier d'échange laissé en clair, rien à coder de plus. Touche aussi la page Sauvegarde et le bandeau de rappel (zones distinctes de la n° 154). |
+| `essais-fabrication` | n° 152 | 16 vérifications sur 16 vertes au dernier passage ; Electron 44.13.3. Décisions tranchées (voir plus bas) ; à compléter par le chantier : lot de parcours « de fumée », procédure de remise par GitHub, composant de mesure de la couverture. |
+| `qualite-code-1` | n° 151 | — |
+| `fichiers-recus` | n° 153 | Nouvelle table propre au poste `documents.0007_marque_origine_modeles` (créée vide). ATQ-03 point 1 tranché : refus à l'ajout des types qui lancent un programme, à coder ; complément de D-377. |
+| `installation` | n° 154 | Complète, vérifiée sur GitHub (34707eb ; un premier envoi était parti d'une ancienne tête, corrigé sans réécriture) : « garder les 10 dernières » proposé pour un nouveau réglage, règle dite à l'écran ; pas de réglages imposés par la DSI. À reporter : le nouveau défaut change D-30, REV-DE-1 et la copie proposée par D-371 pour les nouveaux réglages. FSE-07 déjà traité par Premiers pas. |
+| `fiabilite` | n° 156 (tranche 1) | Navigation part du commit 796a0eb. Tranches 2 et 3 : seconde branche `claude/audit2112-fiabilite-suite` accordée par le propriétaire, demande séparée à intégrer après la n° 156. FDP-15, RCD-19 et arrondi tranchés (voir plus bas). |
+| `premiers-pas` | n° 157 | ERG-17 (message en double) et FSE-07 (confirmation du dossier synchronisé) ajoutés à la demande de la coordination. NOV-10 point 4 passé à Navigation. « Votre nom » reste facultatif. |
+| `studio-assistant` | n° 158 | Méthode simple 1.14.0 (1.13.0 figée). |
+| `durcissement` | n° 155 | SAP-03 point 1 tranché par le propriétaire (refuser un dossier trop large). FDP-04 : le propriétaire a choisi le verrouillage, qui change D-316 ; non codé (touche la garde des saisies, le préchargement et les réglages), plan dans la demande. `scripts/build.mjs` touché aussi par les n° 153 et Essais et fabrication : à assembler avec soin. |
+| `donnees-personnelles` | n° 159 | Nouvelle table propre au poste `meetings.0012_unsaved_copies`. Conflit attendu avec la n° 153 sur la même ligne de `backup/export.ts` (`STATION_ONLY_TABLES` : garder les deux tables) et dans `tests/unit/migrations-frozen.test.ts` (garder les deux empreintes). Propositions RGPD (FDP-08 à FDP-10) dans une nouvelle page RGPD du dossier d'exploitation, créée par la demande. Lecture de « tout ce qui est obligatoire » confirmée, avec l'effacement automatique en plus (chantier suivant). |
+
+Nouveaux mots (« Espace de travail », « volets ») et étude en cours signalés le 21/12 aux chantiers encore ouverts,
+avec la consigne de ne rien renommer avant le lot dédié. Fiabilité : tranches 2 et 3 poussées après confirmation du
+propriétaire dans la conversation du chantier, demande n° 161 (dépend de la n° 156).
+
+Demandes rendues ensuite : Studio éditeur (n° 149, niveau 3 cas b ; 179 parcours verts ; à reprendre pour
+« Annuler / Rétablir ») ; Navigation (n° 160, tranche 1 ; surveille ses vérifications GitHub avec l'accord du
+propriétaire, sans fusionner ; tranche 2 en attente de la tranche 1 de Fiabilité). Fiabilité attend que le
+propriétaire confirme lui-même, dans la conversation du chantier, l'envoi de la seconde branche : le chantier ne pousse
+pas une nouvelle branche sur la seule foi d'un message d'une autre session.
+
+Points ajoutés ou déplacés en cours de route par la coordination : ERG-17 (message en double de l'accueil) et FSE-07
+(confirmation) → Premiers pas ; NOV-10 point 4 → Navigation ; signal « importée d'un fichier » de la n° 153 à garder
+dans la liste des versions de MigrationPanel (NOV-18) → Navigation.
+
+Réponses du propriétaire rapportées par les chantiers (données dans leur conversation, à reporter dans
+`docs/DECISIONS.md` à l'intégration) :
+
+- Premiers pas : onglet « État de vérification » retiré ; guide sans trace de conception ; « Votre nom » et « Restaurer
+  une sauvegarde… » visibles sur l'accueil (écarts assumés à D-431).
+- Durcissement : SAP-03, refuser l'accès au contenu d'un dossier trop large (racine du disque, dossier personnel) ; FDP-04, verrouiller l'espace (changement de D-316, à écrire dans une nouvelle décision).
+- Données personnelles : mentions de santé masquées sans bloquer l'envoi ; lieu de traitement des IA affiché seul (pas de case « hors Union européenne », pas de réglage DSI) ; RGPD « tout ce qui est obligatoire » (lecture confirmée ci-dessous).
+- Chiffrement : copie de sécurité autonome gardée (D-315 maintenue).
+- Navigation : bloc d'outils de réunion replié sauf en Tenue (revient sur D-370) ; « + Action » dans Planning (revient
+  en partie sur D-443) ; Portefeuille ouvert sur « Vue d'ensemble » (revient en partie sur D-348) ; page « Choisir un
+  projet » gardée. Numéros de décision à attribuer à l'intégration.
+- Studio assistant : NOV-05, garder toutes les rubriques de la Méthode simple (D-443 inchangée) ; STU-05, conversion
+  au format 2 dans un prochain chantier ; RCD-10 plus tard.
+
+Réponses du propriétaire données dans la conversation de la coordination le 21/12/2026, transmises aux chantiers (à
+reporter dans `docs/DECISIONS.md` à l'intégration) :
+
+- Orientation : l'outil sert d'abord à son seul propriétaire ; plus tard, plusieurs chefs de projet avec un portefeuille
+  commun. Le propriétaire veut redéfinir avec la coordination les notions d'espace, de projet, etc. avant toute suite
+  qui en dépend. En attendant, les chantiers finissent leur travail en cours, sans nouveau chantier sur ces notions.
+- Chiffrement : fichier d'échange d'un projet (FDP-01) laissé en clair pour l'instant ; clé de secours (FDP-11) et
+  chiffrement du magasin de fichiers (FDP-03, RCD-13, FSE-10) en suspens, liés à la redéfinition des notions.
+- Fichiers reçus : refus à l'ajout sur une carte des types .chm, .iso, .img, .vhd, .vhdx, .xll, .rdp, .msix, .appx
+  (complète D-377 ; aucune fonction de l'application ne s'en sert).
+- Fiabilité : seconde branche accordée ; FDP-15, retirer le nom de l'ordinateur du fichier de verrou et montrer plutôt
+  le nom du compte (modifie A-6, sous réserve de la reprise sur le même poste, D-379) ; RCD-19, code du projet devant la
+  référence dans les vues qui mélangent les projets ; montants du budget arrondis ligne par ligne avant addition.
+- Essais et fabrication : P1, lot court de parcours vérifié à chaque demande (recette Windows non rendue obligatoire) ;
+  P2, remise fabriquée par GitHub avec attestation d'origine, `npm run dist:win` en secours ; P4, pas de contrôle
+  programmé (D-365 inchangée), alertes Dependabot à activer par le propriétaire ; ajout de `@vitest/coverage-v8`
+  autorisé dans la n° 152 (décision de la coordination, EFC-14).
+- Durcissement : SAP-11 (interface servie par `app://`) en chantier à part, après l'intégration de cet audit.
+- Installation : nouveau réglage de sauvegarde programmée proposé à « garder les 10 dernières » (réglages existants
+  inchangés) ; pas de réglages imposés par la DSI.
+- Premiers pas : « Votre nom » reste facultatif.
+- Studio éditeur : boutons « Annuler / Rétablir » (comme Word et Excel) au lieu de « Défaire / Refaire », choisi en
+  sachant que « Annuler » ferme aussi une fenêtre sans rien faire.
+- Redéfinition (même jour) : chaque projet doit pouvoir avoir son propre dossier, pas forcément au même endroit pour
+  chaque projet ; l'espace de travail, un seul dossier de préférence ailleurs que les projets, contient ce dont
+  l'application a besoin (méthodes…). Mots : « Espace de travail », toujours en entier ; « volets » pour les huit
+  parties du menu d'un projet (remplace « espaces » de D-443). Une étude sans code est lancée (consigne
+  [`etude-espace-projets`](consignes/etude-espace-projets.md)) avant toute décision de construction.
+- Données personnelles : trames livrées à faire relire par le délégué à la protection des données ; chantier suivant
+  avec FDP-08 option A, FDP-09 option A et l'effacement automatique à la fin de la durée de conservation (FDP-09
+  option B) ; pseudonymisation de l'historique écartée.
+
+Lots nouveaux à confier plus tard : contenu des pages de rubriques à rendre dynamique (suite de NOV-05 : pas de long
+texte quand il n'y a aucune donnée) → Mots et messages ou Navigation ; conversion des méthodes au format 2 (STU-05) ;
+NOV-01 point 5 (marqueur du noyau) ; lecture des OneNote, XLSB et de la transcription dans un cadre fermé (suite de
+SAP-06) ; outils RGPD (FDP-08 option A, FDP-09 options A et B : rappel et effacement automatique) ; code du projet devant la
+référence dans les écrans (RCD-19), après les demandes de Fiabilité et de Navigation ; interface servie par `app://`
+(SAP-11) ; étude « Espace de travail et dossiers de projet » (lancée, avant FDP-11 et FDP-03) ; nouveaux mots « Espace de
+travail » et « volets » à l'écran et dans l'aide (Mots et messages, après Navigation) ; verrouillage de l'espace (FDP-04), après la tranche 2 de Fiabilité, qui pose la garde commune des saisies.
+
+Défauts nouveaux relevés par les chantiers, à inscrire dans `docs/STATUS.md` à l'intégration : Points d'avancement,
+« Fermer » le panneau du diaporama puis « Diffuser… » très vite peut afficher « modifié entre-temps » au lieu d'ouvrir la
+fenêtre (enregistrement du diaporama lancé deux fois sur la même révision ; relevé par Essais et fabrication, n° 152).
+Mesure de la couverture des essais : composant ajouté par la n° 152 (accord de la coordination).

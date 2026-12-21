@@ -133,6 +133,8 @@ const EXCEPTIONS: Record<string, string> = {
   'packs.create': 'paquet de méthode : aucun projet n’est écrit',
   'packs.import': 'paquet de méthode : aucun projet n’est écrit',
   'resources.setCapacity': 'capacité d’une personne (fiche de la liste, propre au poste), pas d’une ligne de projet',
+  // RCI-02 (audit du 21/12/2026) : erreur d'affichage notée au journal technique du poste, hors de l'espace.
+  'techlog.note': 'journal technique du poste (hors de l’espace) : aucune ligne de l’espace ni de projet',
   'workcal.setTeam': 'jours de travail de l’équipe (espace), pas d’une ligne de projet',
   'workcal.setPerson': 'jours de travail d’une personne (espace), pas d’une ligne de projet',
   // BAO-27 (D-259) : demandes d'absence, propres au poste.
@@ -193,6 +195,8 @@ BY_SERVICE.docReview = ['docReview.open', 'docReview.giveVisa', 'docReview.chang
  */
 const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'meetings.savePrivateNotes',
+  // SAP-01 (audit du 21/12/2026) : copie de secours d'une saisie, table propre au poste, aucune ligne de projet transmise.
+  'meetings.saveRecovery',
   'meetings.restoreAttachmentFile',
   'meetings.setMinutesMode',
   'meetings.setSpokenMark',

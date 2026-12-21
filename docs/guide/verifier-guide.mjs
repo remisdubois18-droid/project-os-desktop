@@ -8,16 +8,11 @@
 // - chaque capture citée existe aussi dans test-results/screens (en .png) si ce dossier est présent (captures à jour) ;
 // - le poids total des images reste sous 3 Mio, soit 3 × 1024 × 1024 octets (condition d'intégration MC10-S-3 ; unité
 //   confirmée par la coordination, MC25-S-2) ;
-// - l'état de chaque UC recopié dans etats.md est identique à celui de docs/STATUS.md (MC13-S-1 : guide aligné) ;
-// - chaque chapitre, README.md et etats.md citent la même date de copie de STATUS.md (« copie du AAAA-MM-JJ ») ; la
-//   garantie de fond est la comparaison des états d'etats.md avec STATUS.md (modifier un état sans mettre le guide à
-//   jour fait échouer le contrôle) ;
-// - dans un chapitre, chaque citation « … » d'un bloc (ligne de tableau ou paragraphe) qui nomme `STATUS.md` se
-//   retrouve dans la ligne de STATUS.md du dernier UC cité avant elle dans le bloc (le premier du bloc sinon ; tout
-//   STATUS.md si aucun) ; une citation de deux mots au plus est cherchée dans la seule colonne « État » de cet UC, et
-//   refusée si le bloc ne cite aucun UC ;
-//   « … » dans la citation sépare des morceaux à retrouver dans l'ordre ; une citation ouverte et non fermée est
-//   signalée (MC33-S-4, MC34-S-1, MC35-S-1) ;
+// - l'état de chaque UC recopié dans l'annexe technique etats.md est identique à celui de docs/STATUS.md (MC13-S-1),
+//   et etats.md cite sa date de copie de STATUS.md ;
+// - le guide utilisateur (chapitres, README.md, LEXIQUE.md, studio/) ne garde aucune trace de la conception (choix du
+//   propriétaire du 21/12/2026, audit NOV-15) : ni numéro de décision ou de cas d'usage, ni état de vérification, ni nom
+//   d'essai, de chantier ou de mandat, ni renvoi à STATUS.md ; l'état des fonctions reste dans etats.md, pour l'équipe ;
 // - quelques messages du produit cités par le guide sont retrouvés dans le chapitre et dans leur fichier source
 //   (MC42-S-4).
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
@@ -130,79 +125,34 @@ for (const [uc, etat] of statut) {
 }
 for (const uc of recopie.keys()) if (!statut.has(uc)) erreurs.push(`etats.md : ${uc} absent de STATUS.md`);
 
-// Citations de STATUS.md dans les chapitres (MC33-S-4). Apostrophes, gras et blancs normalisés avant la comparaison.
+// Apostrophes, gras et blancs normalisés avant les comparaisons de citations.
 const norme = (t) => t.replace(/[’']/g, "'").replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
-const texteStatut = lire(join(racine, 'docs', 'STATUS.md'));
-const lignesUc = new Map(texteStatut.split('\n').map((l) => [/^\|\s*\**(UC-\d+)\**\s*\|/.exec(l)?.[1], norme(l)]).filter(([uc]) => uc));
-/** Position de `morceau` dans `source` à partir de `depuis`, sans lettre collée avant ni après (« X4 fait » ≠ « X4 faite »). */
-function trouve(source, morceau, depuis) {
-  const lettre = /[\p{L}\p{N}]/u;
-  for (let k = source.indexOf(morceau, depuis); k >= 0; k = source.indexOf(morceau, k + 1)) {
-    const avant = source[k - 1] ?? ' ';
-    const apres = source[k + morceau.length] ?? ' ';
-    if (!(lettre.test(morceau[0]) && lettre.test(avant)) && !(lettre.test(morceau.at(-1)) && lettre.test(apres))) return k;
-  }
-  return -1;
-}
-/** Citations de premier niveau entre guillemets français d'un bloc (imbrications comprises), avec leur position. */
-function citations(bloc, nom) {
-  const trouvees = [];
-  let profondeur = 0;
-  let debut = -1;
-  for (let j = 0; j < bloc.length; j++) {
-    if (bloc[j] === '«' && profondeur++ === 0) debut = j;
-    if (bloc[j] === '»' && profondeur > 0 && --profondeur === 0) trouvees.push({ texte: bloc.slice(debut + 1, j), position: debut });
-  }
-  if (profondeur > 0) erreurs.push(`${nom} : citation ouverte et non fermée : « ${bloc.slice(debut + 1, debut + 60)}…`);
-  return trouvees;
-}
-// Blocs : chaque ligne de tableau, sinon chaque paragraphe (lignes jointes, citations sur plusieurs lignes comprises).
-// Seuls les blocs qui nomment `STATUS.md` (hors en-tête de la date de copie) sont contrôlés (MC33-S-4, MC34-S-1).
-let nbCitations = 0;
-for (const nom of readdirSync(guide).filter((f) => /^(\d\d-.*|README)\.md$/.test(f))) {
-  const blocs = [];
-  let courant = [];
-  for (const ligne of lire(join(guide, nom)).split('\n')) {
-    if (ligne.startsWith('|')) {
-      if (courant.length) blocs.push(courant.join(' '));
-      courant = [];
-      blocs.push(ligne);
-    } else if (!ligne.replace(/^>\s?/, '').trim()) {
-      if (courant.length) blocs.push(courant.join(' '));
-      courant = [];
-    } else courant.push(ligne.replace(/^>\s?/, ''));
-  }
-  if (courant.length) blocs.push(courant.join(' '));
-  for (const bloc of blocs) {
-    if (!bloc.includes('`STATUS.md`') || /État \(source : `STATUS\.md`, copie du/.test(bloc)) continue;
-    for (const { texte, position } of citations(bloc, nom)) {
-      const avant = [...bloc.slice(0, position).matchAll(/UC-\d+/g)].pop()?.[0] ?? /UC-\d+/.exec(bloc)?.[0];
-      const ligneUc = avant && lignesUc.has(avant);
-      // Citation courte (deux mots au plus) : cherchée dans la seule cellule « État » de l'UC, car un mot isolé se
-      // retrouve presque toujours dans une longue ligne (MC35-S-1 : « intégré » → « vérifié » doit être vu).
-      const courte = norme(texte).split(' ').length <= 2;
-      // Bloc sans UC : une citation courte ne désigne aucun état précis (« vérifié (Linux) » figure dans beaucoup de
-      // cellules) ; elle est refusée, l'UC doit être nommé (MC36-S-4).
-      if (!ligneUc && courte) {
-        erreurs.push(`${nom} : citation courte de STATUS.md sans UC dans le bloc : « ${norme(texte)} » (nommez l'UC)`);
-        nbCitations++;
-        continue;
+
+// Guide utilisateur sans trace de la conception (NOV-15, choix du propriétaire du 21/12/2026). Un libellé d'écran qui contient
+// « vérifié » (« Sauvegarde créée et vérifiée ») reste permis : seules les mentions d'état de vérification sont refusées.
+const TRACES = [
+  [/\bD-\d+/, 'numéro de décision'],
+  [/\bUC-\d+/, 'numéro de cas d’usage'],
+  [/\be2e\b|\.spec\.ts\b|essais? unitaires?|parcours automatiques?/i, 'nom ou mention d’essai'],
+  [/STATUS\.md|copie du \d{4}-\d{2}-\d{2}/, 'renvoi à STATUS.md'],
+  [/vérifiée? sous (Linux|Windows)|(Windows|Linux) non vérifié|non vérifiée? de bout en bout|simulé seulement|Intégré, non vérifié/i, 'état de vérification'],
+  [/Paragraphe du (chantier|mandat)|\bchantiers?\b|\bmandats?\b|\btranches? [A-Za-z0-9]|\bORCH\b/, 'note de conception'],
+  [/\(ancien écran|image à refaire|capture à refaire/i, 'note sur une capture'],
+];
+const pagesGuide = [
+  ...readdirSync(guide).filter((f) => /^(\d\d-.*|README|LEXIQUE)\.md$/.test(f)),
+  ...(existsSync(join(guide, 'studio')) ? readdirSync(join(guide, 'studio')).filter((f) => f.endsWith('.md')).map((f) => `studio/${f}`) : []),
+];
+for (const nom of pagesGuide) {
+  lire(join(guide, nom))
+    .split('\n')
+    .forEach((ligne, i) => {
+      for (const [motif, quoi] of TRACES) {
+        const m = motif.exec(ligne);
+        if (m) erreurs.push(`${nom}:${i + 1} : ${quoi} dans le guide utilisateur (« ${m[0]} »)`);
       }
-      const source = ligneUc ? (courte ? norme(statut.get(avant) ?? '') : lignesUc.get(avant)) : norme(texteStatut);
-      nbCitations++;
-      let depuis = 0;
-      for (const morceau of norme(texte).split(/\s*…\s*/).filter(Boolean)) {
-        const k = trouve(source, morceau, depuis);
-        if (k < 0) {
-          erreurs.push(`${nom} : citation de STATUS.md absente de ${ligneUc ? (courte ? `l'état de ${avant}` : `la ligne ${avant}`) : 'STATUS.md'} : « ${morceau} »`);
-          break;
-        }
-        depuis = k + morceau.length;
-      }
-    }
-  }
+    });
 }
-if (nbCitations === 0) erreurs.push('chapitres : aucune citation de STATUS.md reconnue');
 
 // Citations de messages du produit (MC42-S-4) : chaque extrait doit figurer dans le chapitre et dans le fichier source
 // (blancs et apostrophes normalisés). Une citation modifiée d'un côté ou de l'autre fait échouer le contrôle.
@@ -229,6 +179,13 @@ const citationsCode = [
   ['07-portefeuille.md', 'src/renderer/features/portfolio/IndicatorsPanel.tsx', '<summary>Comment est-ce calculé ?</summary>', null, 'Comment est-ce calculé ?'],
   ['09-reunions-enregistrements.md', 'src/renderer/features/meetings/MeetingView.tsx', 'Marquer la réunion comme tenue'],
   ['09-reunions-enregistrements.md', 'src/renderer/features/meetings/MeetingView.tsx', 'Changer le statut dans « Fiche et statut »'],
+  // Accueil d'un poste neuf (NOV-15 : noms d'écran cités par le chapitre 1, audit du 21/12/2026).
+  ['01-installer-demarrer.md', 'src/renderer/shell/Welcome.tsx', "'Créer mon espace'", null, '**Créer mon espace**'],
+  ['01-installer-demarrer.md', 'src/renderer/shell/Welcome.tsx', "'J’ai déjà un espace'", null, '**J’ai déjà un espace**'],
+  ['01-installer-demarrer.md', 'src/renderer/shell/Welcome.tsx', "'Ouvrir un autre espace ou en créer un'", null, '**Ouvrir un autre espace ou en créer un**'],
+  ['01-installer-demarrer.md', 'src/renderer/shell/Welcome.tsx', '<summary>Changer l’emplacement</summary>', null, '**Changer l’emplacement**'],
+  ['01-installer-demarrer.md', 'src/renderer/shell/Welcome.tsx', 'label="Votre nom"', null, '**Votre nom**'],
+  ['01-installer-demarrer.md', 'src/renderer/shell/Welcome.tsx', '<summary>Mot de passe oublié ?</summary>', null, '**Mot de passe oublié ?**'],
 ];
 /** Texte où chercher : tout le fichier, ou la déclaration qui suit `repere` (jusqu'à la première fin d'instruction). */
 function portee(texte, repere) {
@@ -250,11 +207,7 @@ for (const [chapitre, source, extrait, repere, texteGuide] of citationsCode) {
 }
 
 // Date de la copie de STATUS.md : une citation attendue par fichier, une seule date dans tout le guide.
-const formes = [
-  [/^\d\d-.*\.md$/, /État \(source : `STATUS\.md`, copie du (\d{4}-\d{2}-\d{2})\)/g],
-  [/^README\.md$/, /`docs\/STATUS\.md`, copie du (\d{4}-\d{2}-\d{2})/g],
-  [/^etats\.md$/, /Source : `docs\/STATUS\.md`, copie du (\d{4}-\d{2}-\d{2})/g],
-];
+const formes = [[/^etats\.md$/, /Source : `docs\/STATUS\.md`, copie du (\d{4}-\d{2}-\d{2})/g]];
 const dates = new Map();
 for (const nom of readdirSync(guide).filter((f) => f.endsWith('.md'))) {
   const forme = formes.find(([fichier]) => fichier.test(nom));
@@ -271,5 +224,5 @@ if (erreurs.length) {
   console.error(erreurs.join('\n'));
   process.exitCode = 1;
 } else {
-  console.log(`Guide : liens et images valides (${citees.size} images citées, ${(poids / 1024 / 1024).toFixed(2)} Mio ; ${statut.size} états identiques à STATUS.md ; ${nbCitations} citations retrouvées ; ${citationsCode.length} extraits du produit retrouvés ; copie du ${[...dates.keys()][0]}${sansImages ? ' ; sans comparaison aux captures' : ''}).`);
+  console.log(`Guide : liens et images valides (${citees.size} images citées, ${(poids / 1024 / 1024).toFixed(2)} Mio ; ${statut.size} états identiques à STATUS.md dans etats.md ; ${pagesGuide.length} pages sans trace de conception ; ${citationsCode.length} extraits du produit retrouvés ; copie du ${[...dates.keys()][0]}${sansImages ? ' ; sans comparaison aux captures' : ''}).`);
 }

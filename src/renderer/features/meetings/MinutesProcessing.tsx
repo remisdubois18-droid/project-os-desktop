@@ -24,7 +24,7 @@ import { plural } from '../../components/text';
 import { Button } from '../../components/ui';
 import { meetingTranscriber } from '../registry';
 import type { MeetingTranscriber } from '../types';
-import { readLocalCopy } from './common';
+import { readRecoveryCopy } from './common';
 import { marksList, marksSummary } from './SpokenText';
 import './minutes-processing.css';
 
@@ -180,7 +180,7 @@ export async function runClosure(meetingId: string, recordingId: string, opts: {
       cancels.delete(meetingId);
     }
   }
-  if (readLocalCopy(`minutes:${meetingId}`)) {
+  if (await readRecoveryCopy(`minutes:${meetingId}`)) {
     setChain(meetingId, { phase: 'unsaved' });
     return closureState(meetingId);
   }
