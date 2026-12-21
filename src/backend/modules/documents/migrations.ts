@@ -173,4 +173,20 @@ export const documentsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'documents.0007_marque_origine_modeles',
+    description: 'Documents : marque « venu d’Internet » d’une version de modèle reçue, propre au poste (audit du 21/12/2026, ATQ-02)',
+    up(db) {
+      // Table neuve, propre au poste (jamais envoyée ni reçue), sur le modèle de `document_origin_marks` : la plus grande zone de
+      // Windows relevée sur le fichier d'une version de modèle importée ici (0 : aucune marque). Un document généré depuis cette
+      // version reçoit au moins cette zone. Une version sans ligne (antérieure à cette règle) est jugée à la génération.
+      db.exec(`
+        CREATE TABLE template_origin_marks (
+          template_version_id TEXT PRIMARY KEY,
+          zone_id INTEGER NOT NULL CHECK (zone_id BETWEEN 0 AND 4),
+          recorded_at TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];
