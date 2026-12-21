@@ -14,7 +14,7 @@ import { budgetHeadline, BudgetHeadlineLine, BudgetOutlookYears } from '../../sr
 const def: MethodDefinition = withRecommendedFinance({ ...simpleMethod, key: 'test.nov12', version: '1.0.0' });
 const line = (ref: string, fields: FieldValues): Item =>
   ({ id: `id-${ref}`, projectId: 'p', typeKey: 'ligne_budgetaire', ref, title: `Objet ${ref}`, state: 'demande', fields, provenance: { kind: 'manual' }, rev: 1, createdAt: '2026-01-01T00:00:00Z', createdBy: 't', updatedAt: '2026-01-01T00:00:00Z', updatedBy: 't', deletedAt: null }) as unknown as Item;
-const strip = (html: string) => html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
+const strip = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); // balise remplacée par une espace : rien ne se recolle
 const eur = (n: number) => `${formatAmount(n)} €`.replace(/\s+/g, ' ');
 
 describe('NOV-12 — phrase de tête du budget', () => {
