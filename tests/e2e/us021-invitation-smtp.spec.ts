@@ -14,6 +14,7 @@ import { unfoldIcs } from '../../src/core/connectors/ics';
 import { startSimulatedMail } from '../helpers/simulated/mail-server';
 import { ensureTestVault, isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -60,6 +61,7 @@ test('invitation par la messagerie du projet : aperçu exact, accord, invitation
     await page.locator('.sidebar-sub').getByRole('button', { name: 'Intranet' }).click();
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.locator('.meetings-row[data-item-ref="R-1"]').click();
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const panel = page.locator('[data-mailsend-invite]');
     await expect(panel.getByRole('heading', { name: 'Inviter par la messagerie du projet' })).toBeVisible();
     await expect(panel).toContainText('Envoi par : Messagerie du projet — Boîte du projet (projet@exemple.test)');

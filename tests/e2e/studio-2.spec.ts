@@ -162,8 +162,10 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   await expect(page.getByTitle('Méthode du projet : Méthode simple — exemple documentaire (copie), version 1.1.0.')).toBeVisible();
   await page.getByRole('button', { name: '+ Action' }).click();
   await expect(dialog.locator('fieldset.form-section[data-section="informations_generales"] > legend')).toHaveText('Essentiel');
-  await expect(dialog.locator('fieldset.form-section[data-section="planification"]')).toContainText('Échéance');
-  await expect(dialog.locator('fieldset.form-section[data-section="_autres"]')).toContainText('Responsable');
+  // NOV-10 point 3 (audit du 21/12) : échéance et responsable (rôles) sous le titre ; les autres champs restent dans leurs sections.
+  await expect(dialog.locator('fieldset.form-section[data-section="planification"]')).toContainText('Début');
+  await expect(dialog.getByTestId('item-lead-fields')).toContainText('Échéance');
+  await expect(dialog.getByTestId('item-lead-fields')).toContainText('Responsable');
   await dialog.getByLabel('Titre').fill('Chiffrer la solution');
   await dialog.getByLabel('Début').fill('2026-10-01');
   await dialog.getByLabel('Échéance').fill('2026-10-05');

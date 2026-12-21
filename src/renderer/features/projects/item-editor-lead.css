@@ -4,4 +4,6 @@
 .item-more > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .item-more > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .item-more[open] > summary { margin-bottom: 8px; }
-.editor-main .rich-editor:not(:focus-within) > .rich-editor-bar { display: none; }
+/* Place gardée (`visibility`, pas `display`) : la barre qui disparaît en quittant la description ne fait ni rétrécir ni bouger la
+   fenêtre — sinon le clic sur « Créer » ou « Enregistrer », juste après la saisie, tombait à côté du bouton déplacé. */
+.editor-main .rich-editor:not(:focus-within) > .rich-editor-bar { visibility: hidden; }

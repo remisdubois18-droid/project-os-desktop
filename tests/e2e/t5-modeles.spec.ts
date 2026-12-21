@@ -7,6 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { sandbox, shot } from './app';
 import { api, boardMenuButton, chooseBoardEntry, chooseColumnEntry, column, columnMenuButton, setupBoard } from './helpers/tl2-menus';
+import { deplierPlusOptions } from './helpers/blocs-replies';
 
 const card = (page: Page, ref: string) => page.locator(`.kanban-card[data-item-ref="${ref}"]`);
 
@@ -27,6 +28,7 @@ test('enregistrer comme modèle depuis une fiche, puis la liste « Modèles de c
   const s = sandbox();
   const { app, page, projectId, source } = await withSourceCard(s, 'Modèles');
   await card(page, source.ref).locator('.kanban-card-open').click();
+  await deplierPlusOptions(page.getByRole('dialog')); // NOV-17 (audit du 21/12) : sous « Plus d’options »
   const section = page.getByTestId('card-reuse');
   await expect(section).toBeVisible();
   await shot(page, 't5-fiche-reutiliser');
