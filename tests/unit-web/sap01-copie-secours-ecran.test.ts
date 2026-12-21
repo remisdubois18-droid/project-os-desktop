@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import commonSource from '../../src/renderer/features/meetings/common.ts?raw';
 import {
   clearRecoveryCopy,
+  dropStoredCopy,
   flushRecoveryCopies,
   LEGACY_LOCAL_PREFIX,
   readRecoveryCopy,
@@ -21,6 +22,10 @@ let handler: (method: string, params: any) => Promise<unknown> = async () => nul
 const win = globalThis as unknown as { window: Record<string, unknown> };
 win.window = {
   localStorage: {
+    get length() {
+      return store.size;
+    },
+    key: (i: number) => [...store.keys()][i] ?? null,
     getItem: (k: string) => store.get(k) ?? null,
     setItem: (k: string, v: string) => void store.set(k, v),
     removeItem: (k: string) => void store.delete(k),
@@ -124,5 +129,29 @@ describe('copie de secours d’une saisie de réunion, côté écran (SAP-01)', 
     };
     expect(await readRecoveryCopy('notes:p6')).toEqual({ value: 'note', at: '2026-12-01T08:00:00.000Z' });
     expect(store.size).toBe(1);
+  });
+
+  it('toutes les anciennes copies de l’espace ouvert sont reprises dès qu’une saisie est affichée ; celle d’un autre espace reste', async () => {
+    store.set(`${LEGACY_LOCAL_PREFIX}general:m7`, JSON.stringify({ value: 'affichée', at: '2026-12-01T08:00:00.000Z' }));
+    store.set(`${LEGACY_LOCAL_PREFIX}notes:p7`, JSON.stringify({ value: 'jamais rouverte', at: '2026-12-01T08:00:00.000Z' }));
+    store.set(`${LEGACY_LOCAL_PREFIX}minutes:autre-espace`, JSON.stringify({ value: '{}', at: '2026-12-01T08:00:00.000Z' }));
+    handler = async (method, params) => {
+      if (method === 'meetings.saveRecovery' && params.key === 'minutes:autre-espace') throw new Error('Réunion introuvable');
+      return method === 'meetings.saveRecovery' ? { value: params.value, at: '2026-12-21T10:00:00.000Z' } : null;
+    };
+    await readRecoveryCopy('general:m7');
+    await settle();
+    await new Promise((r) => setTimeout(r, 10));
+    expect([...store.keys()]).toEqual([`${LEGACY_LOCAL_PREFIX}minutes:autre-espace`]);
+    expect(calls.filter((c) => c.method === 'meetings.saveRecovery').map((c) => c.params.key).sort()).toEqual(['general:m7', 'minutes:autre-espace', 'notes:p7']);
+  });
+
+  it('copie relue identique à la valeur enregistrée : retirée sans perdre une frappe tapée pendant la lecture', async () => {
+    vi.useFakeTimers();
+    writeRecoveryCopy('general:m8', 'frappe pendant la lecture');
+    dropStoredCopy('general:m8');
+    await vi.advanceTimersByTimeAsync(RECOVERY_WRITE_DELAY_MS);
+    await settle();
+    expect(calls.map((c) => c.params.value)).toEqual([null, 'frappe pendant la lecture']);
   });
 });

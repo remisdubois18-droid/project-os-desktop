@@ -246,7 +246,8 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   de route, rien n’est enregistré à moitié ; on recommence simplement le geste.
 - Réunions : une note ou une correction du compte rendu tapée sans être enregistrée n’est plus copiée en clair dans les
   fichiers du navigateur de l’application ; sa copie de secours est gardée dans l’espace chiffré et toujours proposée à la
-  reprise. Une copie laissée par une version précédente est reprise puis effacée.
+  reprise. Les copies laissées par une version précédente sont reprises dans l’espace puis effacées dès qu’une réunion
+  de cet espace est ouverte (sauf pour un projet clôturé ou une réunion annulée, où elles restent en attendant).
 - Envoi à une IA en ligne : les mentions de santé (« arrêt maladie », « handicap », « hospitalisation »…) et les mots de
   passe ou clés annoncés (« mot de passe : … ») sont remplacés par des étiquettes (« Santé 1 », « Secret 1 ») avant
   l’envoi, comptés à l’aperçu et remis en clair dans la réponse sur ce poste.
