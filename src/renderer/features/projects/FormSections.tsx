@@ -32,7 +32,7 @@ export function FormSections({
             {grid}
           </details>
         ) : (
-          <fieldset key={section.key} className="form-section" data-section={section.key}>
+          <fieldset key={section.key} className="form-section" data-section={section.key} data-anchor={`fiche-section:${section.key}`}>
             <legend>{section.label}</legend>
             {description}
             {grid}
