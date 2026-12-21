@@ -21,10 +21,11 @@ node scripts/one/prepare-wasm.mjs --rustc "$rustc_bin"
 node scripts/one/build.mjs --target wasm --cargo "$cargo_bin" --rustc "$rustc_bin"
 
 # Lecteur Access (D-341 : exigé dans le paquet Windows) : compilé avec le JDK 21 de l'image du runner, sans télécharger
-# le runtime Java livré (≈ 400 Mo d'archives) ; les essais du runtime livré s'ignorent ici avec leur motif.
+# le runtime Java livré (≈ 400 Mo d'archives) ; les essais du runtime livré s'ignorent ici avec leur motif, comptés par le
+# plafond des essais ignorés (scripts/ci/plafond-essais-ignores.json) : un lecteur Access non préparé y dépasse et échoue.
 if [ -n "${JAVA_HOME_21_X64:-}" ]; then
   PROJECT_OS_BUILD_JAVA="$JAVA_HOME_21_X64/bin/java" node scripts/prepare-access.mjs \
-    || echo "Lecteur Access non préparé (Maven Central indisponible ?) : ses essais s'ignorent avec motif."
+    || echo "Lecteur Access non préparé (Maven Central indisponible ?) : ses essais s'ignorent, et le plafond des essais ignorés échouera."
   # Le lecteur exige Java 21 à l'exécution ; le Java par défaut du runner est plus ancien : les étapes suivantes (essais)
   # trouvent celui-ci par JAVA_HOME, comme un poste où Java 21 est installé.
   if [ -n "${GITHUB_ENV:-}" ]; then echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"; fi
