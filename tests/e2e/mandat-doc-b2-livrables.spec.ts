@@ -1,6 +1,6 @@
 /**
  * Doc-B2 (mandat D-288, L2.3-a, L2.3-l) — parcours du chef de projet sur l'application construite : depuis l'onglet Documents
- * du projet, « Créer un livrable… » puis « Créer ce livrable ».
+ * du projet, « Créer un livrable (note de cadrage…) » puis « Créer ce livrable ».
  *
  * 1. Méthode fournie « Services et changements » 2.2.0 : la note de cadrage ne s'arrête plus (Doc-B3 : sections « à rédiger »),
  *    la génération s'ouvre puis est annulée, rien n'est généré ; le relevé de décisions est préparé, généré (liste « Modèle »
@@ -21,6 +21,7 @@ import { methodeLivrables } from '../fixtures/mandat-doc-b2/methode-livrables';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
+import { creerLivrable, ouvrirLivrables } from './helpers/livrable';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -71,35 +72,33 @@ test('« Créer ce livrable » : arrêt nommé de la note de cadrage, relevé et
   await api(page, 'items.transition', { id: d1.id, rev: d1.rev, to: 'prise' });
   await api(page, 'items.create', { projectId: project.id, typeKey: 'decision', title: 'Arbitrer la formation', fields: {} });
 
-  // 1. Note de cadrage : Doc-B3, plus d'arrêt sur la méthode fournie (sections « à rédiger ») ; la génération s'ouvre,
-  // annulée ici : aucun document (le parcours complet est dans `mandat-doc-b3-livrables.spec.ts`).
+  // 1. Note de cadrage : Doc-B3, plus d'arrêt sur la méthode fournie (sections « à rédiger ») ; NOV-01 : la rubrique vide de la
+  // fiche reprise par le document (enveloppe budgétaire) est nommée avant de générer ; fenêtre fermée ici : aucun document, le
+  // modèle reste prêt (le parcours complet est dans `mandat-doc-b3-livrables.spec.ts`).
   await documentsDuProjet(page, 'Messagerie fictive');
-  await page.getByRole('button', { name: 'Créer un livrable…' }).click();
-  const choix0 = page.getByRole('dialog', { name: 'Créer un livrable' });
+  const choix0 = await ouvrirLivrables(page);
   await choix0.getByRole('button', { name: 'Créer ce livrable : Note de cadrage' }).click();
-  await expect(choix0).toBeHidden();
-  const gen0 = page.getByRole('dialog', { name: 'Générer un document' });
-  await expect(gen0.getByRole('combobox', { name: 'Modèle', exact: true })).toContainText('Note de cadrage (modèle générique)');
+  const avant0 = page.getByRole('dialog', { name: 'Avant de générer : Note de cadrage' });
+  await expect(avant0).toContainText('Une rubrique de la fiche projet reprise par « Note de cadrage » est vide : les remplir maintenant ?');
+  await expect(avant0.getByRole('listitem')).toHaveText(['Enveloppe budgétaire']);
   await shot(page, 'doc-b2-cadrage-preparee');
-  await gen0.getByRole('button', { name: 'Annuler' }).click();
-  await expect(gen0).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(avant0).toBeHidden();
   expect(await api<unknown[]>(page, 'documents.list', { projectId: project.id })).toEqual([]);
   expect(await api<unknown[]>(page, 'documents.listTemplates', {})).toHaveLength(1);
+  // Le modèle prêt : « Générer un document » le propose. Correctif d'accessibilité : la liste est nommée « Modèle » (sans la marque
+  // d'obligation), par le libellé rendu au-dessus, comme les autres champs de `FormField` (MC73-P-2).
+  await page.getByRole('button', { name: 'Générer un document', exact: true }).click();
+  const gen0 = page.getByRole('dialog', { name: 'Générer un document' });
+  await expect(gen0.getByRole('combobox', { name: 'Modèle', exact: true })).toHaveAttribute('aria-labelledby', 'documents-generate-template-label');
+  await expect(gen0.locator('#documents-generate-template-label')).toHaveText('Modèle *');
+  await expect(gen0.getByRole('combobox', { name: 'Modèle', exact: true })).toContainText('Note de cadrage (modèle générique)');
+  await gen0.getByRole('button', { name: 'Annuler' }).click();
+  await expect(gen0).toBeHidden();
 
-  // 2. Relevé de décisions : préparé, généré, ouvert dans l'éditeur natif, complété, V2.
-  await page.getByRole('button', { name: 'Créer un livrable…' }).click();
-  const choix = page.getByRole('dialog', { name: 'Créer un livrable' });
-  await choix.getByRole('button', { name: 'Créer ce livrable : Relevé de décisions' }).click();
-  await expect(choix).toBeHidden();
-  const gen = page.getByRole('dialog', { name: 'Générer un document' });
-  // Correctif d'accessibilité : la liste est nommée « Modèle » (sans la marque d'obligation).
-  // Nom explicite par le libellé rendu au-dessus, comme les autres champs de `FormField` (MC73-P-2).
-  await expect(gen.getByRole('combobox', { name: 'Modèle', exact: true })).toHaveAttribute('aria-labelledby', 'documents-generate-template-label');
-  await expect(gen.locator('#documents-generate-template-label')).toHaveText('Modèle *');
-  await expect(gen.getByRole('combobox', { name: 'Modèle', exact: true })).toContainText('Relevé de décisions (modèle générique)');
-  await expect(gen.getByLabel('Titre du document')).toHaveValue('Relevé de décisions');
-  await gen.getByRole('button', { name: 'Générer', exact: true }).click();
-  await expect(gen).toBeHidden();
+  // 2. Relevé de décisions : préparé et généré dans la même fenêtre (NOV-01 : rien à saisir, fiche complète pour lui), ouvert dans
+  // l'éditeur natif, complété, V2.
+  expect(await creerLivrable(page, 'Relevé de décisions')).toBe(false);
   await expect(page.locator('[data-deliverable-generated]')).toContainText('« Relevé de décisions » est généré');
   // Doc-B3 : l'éditeur est ouvert d'office ; relecture R3 : le bouton de la page, qui n'y ferait rien, n'est pas proposé.
   await expect(page.getByTestId('document-native')).toHaveCount(0);
@@ -132,13 +131,14 @@ test('« Créer ce livrable » : arrêt nommé de la note de cadrage, relevé et
   const ch = await api<{ id: string }>(page, 'items.create', { projectId: mep.id, typeKey: 'changement', title: 'Nouveau serveur de messagerie' });
   await api(page, 'items.create', { projectId: mep.id, typeKey: 'mise_en_production', title: 'Bascule de la messagerie', fields: { changement: ch.id, debut: '2026-12-12', fin: '2026-12-13' } });
   await documentsDuProjet(page, 'Bascule fictive');
-  await page.getByRole('button', { name: 'Créer un livrable…' }).click();
-  await page.getByRole('dialog', { name: 'Créer un livrable' }).getByRole('button', { name: 'Créer ce livrable : Procès-verbal de mise en production' }).click();
-  const gen2 = page.getByRole('dialog', { name: 'Générer un document' });
-  await expect(gen2.locator('[data-generate-signataires]')).toContainText('L’emplacement « signataires » n’est pas relié à un champ « personne » du document');
-  await gen2.getByLabel('Objet', { exact: true }).fill('Bascule de la messagerie');
-  await gen2.getByRole('button', { name: 'Générer', exact: true }).click();
-  await expect(gen2).toBeHidden();
+  // Signataires à vérifier : la fenêtre « Générer un document » prend le relais (NOV-01).
+  const montre = await creerLivrable(page, 'Procès-verbal de mise en production', {
+    avantGenerer: async (gen2) => {
+      await expect(gen2.locator('[data-generate-signataires]')).toContainText('L’emplacement « signataires » n’est pas relié à un champ « personne » du document');
+      await gen2.getByLabel('Objet', { exact: true }).fill('Bascule de la messagerie');
+    },
+  });
+  expect(montre).toBe(true);
   await expect(page.getByTestId('document-native')).toHaveCount(0);
   await expect(page.getByTestId('native-editor')).toHaveCount(1);
   const editor2 = page.getByTestId('native-editor');

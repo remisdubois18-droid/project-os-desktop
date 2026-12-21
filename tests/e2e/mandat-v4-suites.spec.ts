@@ -23,6 +23,7 @@ import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
 import { tousLesProjets } from './helpers/projets-filtre';
+import { creerLivrable } from './helpers/livrable';
 
 type Json = Record<string, any>;
 
@@ -59,11 +60,7 @@ test('C — éditeur de Project OS sur une note de cadrage générée : « Parag
   await rubrique(page, 'Projets');
   await page.locator('.project-grid:not(.mark-grid) .project-card', { hasText: 'Messagerie fictive' }).click();
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
-  await page.getByRole('button', { name: 'Créer un livrable…' }).click();
-  await page.getByRole('dialog', { name: 'Créer un livrable' }).getByRole('button', { name: 'Créer ce livrable : Note de cadrage' }).click();
-  const gen = page.getByRole('dialog', { name: 'Générer un document' });
-  await gen.getByRole('button', { name: 'Générer', exact: true }).click();
-  await expect(gen).toBeHidden();
+  await creerLivrable(page, 'Note de cadrage');
   const editor = page.getByTestId('native-editor');
   await expect(editor).toHaveAttribute('data-native-version', '1');
   await editor.getByTestId('native-start').click();
