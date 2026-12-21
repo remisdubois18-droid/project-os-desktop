@@ -5,7 +5,7 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, isAbsolute, relative, resolve, sep } from 'node:path';
 import type { ShellApi } from '../core/contracts/api';
 import type { SaveTarget } from '../core/contracts/api/shell';
-import type { PathAccess } from '../core/contracts/path-access';
+import { DIRECTORY_PURPOSES, type DirectoryPurpose, type PathAccess } from '../core/contracts/path-access';
 import { PosError } from '../core/contracts/errors';
 import type { Handlers } from '../backend/modules/types';
 import { PREVIEW_PREFIX } from '../backend/modules/documents/conversions';
@@ -199,6 +199,25 @@ export function createConfirmPath(
   };
 }
 
+export const CHOSEN_HOME_REFUSAL =
+  'Ce dossier contient votre dossier personnel : il est trop large. Choisissez un dossier plus précis, par exemple un sous-dossier de vos Documents. Rien n’a été lu ni écrit.';
+export const CHOSEN_SYSTEM_REFUSAL =
+  'Ce dossier est la racine du disque du système ou un dossier du système : il est trop large. Choisissez un dossier plus précis, par exemple un sous-dossier de vos Documents ou une clé USB. Rien n’a été lu ni écrit.';
+
+/**
+ * Dossier choisi par « Parcourir… » pour un geste qui en lit ou en écrit le contenu (SAP-03, choix du propriétaire du
+ * 21/12/2026) : même règle que pour un chemin tapé (`broadFolderOf`, D-461) — dossier qui contient le dossier personnel,
+ * racine du disque du système, dossier du système refusés avec une phrase claire ; la racine d'un autre disque ou d'un partage
+ * (clé USB `E:\`, disque de données `D:\`) reste acceptée. Un dossier choisi pour créer, ouvrir ou restaurer un espace, ou pour
+ * les mises à jour, n'est pas jugé ici (ces gestes ont leurs propres contrôles et ne donnent aucun accord).
+ */
+export function refuseBroadChosenFolder(folder: string, purpose: DirectoryPurpose | undefined, opts: { home?: string; platform?: NodeJS.Platform } = {}): void {
+  if (purpose !== undefined && DIRECTORY_PURPOSES[purpose].access === null) return;
+  const broad = broadFolderOf(folder, { allowRoot: true, home: opts.home ?? homedir(), ...(opts.platform ? { platform: opts.platform } : {}) });
+  if (broad === 'home') throw new PosError('VALIDATION', CHOSEN_HOME_REFUSAL, { path: folder, tooWide: true });
+  if (broad !== null) throw new PosError('VALIDATION', CHOSEN_SYSTEM_REFUSAL, { path: folder, tooWide: true });
+}
+
 /**
  * Confinement de `shell.showItemInFolder` (SEC-A-5) : fichiers de l'espace ouvert, comme `shell.openPath`, ou
  * aperçus produits par l'application — un fichier directement dans un dossier `PREVIEW_PREFIX` sous `tmpdir()`
@@ -236,7 +255,9 @@ export function createShellHandlers(
       withWindow(async (w) => {
         const opts = { title: p?.title ?? 'Choisir un dossier', defaultPath: p?.defaultPath, properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[] };
         const r = w ? await dialog.showOpenDialog(w, opts) : await dialog.showOpenDialog(opts);
-        return r.canceled ? null : (r.filePaths[0] ?? null);
+        const folder = r.canceled ? null : (r.filePaths[0] ?? null);
+        if (folder !== null) refuseBroadChosenFolder(folder, p?.purpose);
+        return folder;
       }),
     'shell.chooseFile': (p) =>
       withWindow(async (w) => {
