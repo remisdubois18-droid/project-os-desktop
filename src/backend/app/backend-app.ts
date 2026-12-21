@@ -16,6 +16,7 @@ import { WorkspaceContentStore } from '../content-store/store';
 import type { BackendModule, FilesPort, HandlerTable, ModuleContext } from '../modules/types';
 import { MANIFEST_FILE } from '../workspace/layout';
 import { requireFullPath, WorkspaceManager, workspaceInfo, type OpeningStep } from '../workspace/manager';
+import { stationIdIn } from '../workspace/lock';
 import type { Clock, WorkspaceSession } from '../workspace/session';
 import type { LockTakeOver } from '../workspace/lock';
 import { VERIFIED_FILES_FILE, VerifiedFiles } from '../workspace/file-checks';
@@ -183,6 +184,8 @@ export class BackendApp {
     const store = vault ? vault.store : (secrets ?? new MemorySecretStore());
     this.manager = new WorkspaceManager({
       appVersion: opts.appVersion,
+      // FDP-15 : identifiant de ce poste dans les verrous d'espace, à la place du nom de l'ordinateur.
+      stationId: stationIdIn(opts.settingsDir),
       keys: this.keys,
       modules: this.modules,
       // SEC-01 : le crochet `beforeMigrate` reçoit la même vue scopée que le contexte du module
@@ -849,8 +852,8 @@ export class BackendApp {
    * `opening` : ouverture en cours qui met l'espace à jour, pour l'écran chargé pendant la réouverture (EC-25) ;
    * `reopening` : réouverture du démarrage annoncée et pas encore terminée.
    */
-  startupStatus(): { lastWorkspace: string | null; reopenError: PosErrorData | null; opening: WorkspaceOpening | null; reopening: boolean } {
-    return { ...this.startup, opening: this.openingStatus(), reopening: this.reopening };
+  startupStatus(): { lastWorkspace: string | null; reopenError: PosErrorData | null; opening: WorkspaceOpening | null; reopening: boolean; settingsRepaired: 'copy' | 'reset' | null } {
+    return { ...this.startup, opening: this.openingStatus(), reopening: this.reopening, settingsRepaired: this.settings.repaired };
   }
 
   recent(): RecentWorkspace[] {

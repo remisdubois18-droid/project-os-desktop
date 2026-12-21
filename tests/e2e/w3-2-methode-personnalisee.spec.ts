@@ -18,6 +18,7 @@ import { carte, cartesCompletes } from './helpers/studio-galerie';
 import { focusVisible } from './helpers/w3-1-ecran';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { ouvrirReglagesSiEditeur, ouvrirVueSimple } from './helpers/studio-reglages';
 
 type Json = Record<string, any>;
 
@@ -257,7 +258,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     await ouvrirMethodes(page);
     await page.locator('tr[data-method$="@1.0.0"]').getByRole('button', { name: /Modifier/ }).click();
     await expect(page.getByRole('heading', { name: /Méthode Atelier v1\.0\.0/ })).toBeVisible();
-    await page.getByRole('tab', { name: 'Étapes', exact: true }).click();
+    await ouvrirVueSimple(page); // la frise et le panneau de l’étape sont dans la vue simple
     await expect(frise(page)).toContainText('Demande');
     await expect(frise(page)).toContainText('Bilan');
     await ecran(page, 'éditeur après relance');
@@ -302,6 +303,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
 
   // ------------------------------------------------------------------------------------- guide 04 — une règle « Si… alors… »
   await test.step('04 — une question du projet, puis la règle « Si… alors… » composée dans des listes', async () => {
+    await ouvrirReglagesSiEditeur(page);
     await page.getByRole('tab', { name: 'Champs du projet', exact: true }).click();
     const champs = page.getByRole('form', { name: /Ajouter un champ/ });
     const question = 'Le projet contient des données personnelles';
@@ -321,6 +323,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     await expect(libelles).toHaveCount(2);
     await ecran(page, 'champs du projet');
 
+    await ouvrirReglagesSiEditeur(page);
     await page.getByRole('tab', { name: 'Règles de la méthode', exact: true }).click();
     const regles = page.getByRole('region', { name: 'Règles de la méthode' });
     await regles.getByRole('button', { name: 'Ajouter une règle de la méthode' }).click();
@@ -374,11 +377,12 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     await page.setViewportSize({ width: 1366, height: 768 });
     await ouvrirMethodes(page);
     await page.locator('tr[data-method$="@1.0.0"]').getByRole('button', { name: /Modifier/ }).click();
-    await page.getByRole('tab', { name: 'Étapes', exact: true }).click();
+    await ouvrirVueSimple(page); // la frise et le panneau de l’étape sont dans la vue simple
     await frise(page).getByRole('button', { name: /^5\. Recette/ }).click();
     const p = page.locator('section.studio-step-panel');
     await expect(p.getByLabel('Nom du document « Procès-verbal de recette »')).toHaveValue('Procès-verbal de recette');
     await expect(p.getByLabel('Nom de la réunion « Réunion de recette »')).toHaveValue('Réunion de recette');
+    await ouvrirReglagesSiEditeur(page);
     await page.getByRole('tab', { name: 'Règles de la méthode', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Règles de la méthode' })).toContainText('Données personnelles');
     await ecran(page, 'éditeur après seconde relance');
@@ -440,7 +444,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     await ecran(page, 'fenêtre « Nouvelle version »');
     await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
     await expect(page.getByRole('heading', { name: /Méthode Atelier v1\.1\.0/ })).toBeVisible();
-    await page.getByRole('tab', { name: 'Étapes', exact: true }).click();
+    await ouvrirVueSimple(page); // la frise et le panneau de l’étape sont dans la vue simple
     await frise(page).getByRole('button', { name: /^1\. Demande/ }).click();
     const demande = page.locator('section.studio-step-panel');
     await demande.getByRole('button', { name: 'Ajouter un document' }).first().click();

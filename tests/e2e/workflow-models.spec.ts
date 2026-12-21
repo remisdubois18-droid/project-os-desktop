@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
 
 test('modèle de workflow copié dans la méthode, modifié, puis utilisé dans un projet', async () => {
   const s = sandbox();
@@ -27,6 +28,7 @@ test('modèle de workflow copié dans la méthode, modifié, puis utilisé dans 
   await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
 
   // Modèle de départ : « Simple » par défaut ; le modèle choisi est décrit.
+  await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Statuts' }).click();
   const model = page.getByLabel('Modèle de départ');
   await expect(model).toHaveValue('simple');
@@ -52,8 +54,10 @@ test('modèle de workflow copié dans la méthode, modifié, puis utilisé dans 
   await expect(editor.getByLabel('Libellé du statut 1')).toHaveValue('Premier jet');
 
   // Appliquer la copie modifiée au type « Action », enregistrer et publier.
+  await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   await expect(page.getByRole('button', { name: /^Action/ })).toHaveAttribute('aria-current', 'true');
+  await page.getByRole('tab', { name: 'Identité et usages', exact: true }).click(); // la liste « Statuts » du type est dans ce volet
   await page.getByLabel('Statuts', { exact: true }).selectOption({ label: 'Relecture des livrables' });
   await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
   await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();

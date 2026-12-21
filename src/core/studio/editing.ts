@@ -242,6 +242,28 @@ export function renameStep(def: MethodDefinition, key: string, label: string): M
   return { ...def, phases: def.phases.map((p) => (p.key === key ? { ...p, label: label.slice(0, STEP_LABEL_MAX) } : p)) };
 }
 
+/** Nom d'étape comparé sans casse ni espaces de début et de fin ; vide : jamais un doublon (le nom vide est bloqué ailleurs). */
+const stepLabelKey = (label: string): string => label.trim().toLocaleLowerCase('fr-FR');
+
+/**
+ * Étapes qui portent le même nom qu'une autre (STU-07) : nom comparé (sans casse ni espaces autour) → rangs des étapes qui le
+ * portent, dans l'ordre de la méthode. Seuls les noms portés par au moins deux étapes figurent ; un nom vide n'en fait jamais partie.
+ */
+export function duplicateStepLabels(def: MethodDefinition): Map<string, number[]> {
+  const by = new Map<string, number[]>();
+  def.phases.forEach((p, i) => {
+    const k = stepLabelKey(p.label ?? '');
+    if (k) by.set(k, [...(by.get(k) ?? []), i]);
+  });
+  for (const [k, idx] of by) if (idx.length < 2) by.delete(k);
+  return by;
+}
+
+/** Phrase dite sous le champ « Nom de l'étape » quand une autre étape porte déjà ce nom. */
+export function duplicateStepLabelMessage(label: string): string {
+  return `Une autre étape s’appelle déjà « ${label.trim()} » : donnez-lui un nom différent pour les distinguer.`;
+}
+
 /** Déplace une étape d'un cran (`-1` : plus tôt, `1` : plus tard), borné aux extrémités. */
 export function moveStep(def: MethodDefinition, key: string, delta: number): MethodDefinition {
   const index = def.phases.findIndex((p) => p.key === key);

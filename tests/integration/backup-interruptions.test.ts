@@ -140,6 +140,10 @@ function bytesUnder(dir: string): number {
 }
 
 /**
+ * FDP-15 (audit du 21/12/2026) : un processus tué puis relancé sur le même poste utilise le même dossier de réglages (celui de
+ * l'application) ; c'est lui qui identifie le poste dans le verrou. Les essais qui tuent une ouverture passent donc le dossier
+ * de réglages de la relance (`reglages-poste1`) : la reprise du verrou orphelin reste automatique (D-379).
+ *
  * Lance le vrai backend dans un processus enfant et le tue brutalement (SIGKILL, comme une coupure
  * de courant ou un arrêt forcé) dès que `killWhen()` est vrai. Échoue si l'opération se termine avant.
  */
@@ -178,7 +182,7 @@ describe('arrêt brutal pendant une opération (processus tué)', () => {
     const sorties = join(r, 'sorties');
     const dest = join(sorties, 'espace.posbackup');
 
-    await runAndKill(['create', join(r, 'reglages-enfant'), dir, dest, PW], () => tempDirs(sorties, '.posbackup-en-cours-').some((t) => bytesUnder(join(sorties, t)) > 4 * 1024 * 1024));
+    await runAndKill(['create', join(r, 'reglages-poste1'), dir, dest, PW], () => tempDirs(sorties, '.posbackup-en-cours-').some((t) => bytesUnder(join(sorties, t)) > 4 * 1024 * 1024));
     // Jamais de fichier de sauvegarde à la destination tant qu'il n'est pas complet et relu.
     expect(existsSync(dest)).toBe(false);
     expect(tempDirs(sorties, '.posbackup-en-cours-')).toHaveLength(1);
@@ -225,7 +229,7 @@ describe('arrêt brutal pendant une opération (processus tué)', () => {
     app.dispose();
     const auto = join(dir, 'files', 'backup', 'auto');
 
-    await runAndKill(['open-migrate', join(r, 'reglages-enfant'), dir], () => tempDirs(auto, '.posbackup-en-cours-').some((t) => bytesUnder(join(auto, t)) > 4 * 1024 * 1024));
+    await runAndKill(['open-migrate', join(r, 'reglages-poste1'), dir], () => tempDirs(auto, '.posbackup-en-cours-').some((t) => bytesUnder(join(auto, t)) > 4 * 1024 * 1024));
     // L'ouverture n'est pas allée jusqu'à la migration.
     const check = makeApp(r, 'poste1');
     const info = await check.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir });

@@ -11,6 +11,7 @@ import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
 
 const METHOD: MethodDefinition = {
   format: 'project-os/method',
@@ -65,10 +66,12 @@ test('transition limitée à un type dans le Studio, puis appliquée aux éléme
   await rubrique(page, 'Méthodes');
   await page.getByRole('button', { name: 'Copier « Portée des transitions » v1.0.0' }).click();
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
+  await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Simulation' }).click();
   await expect(page.getByText(/ne peut jamais être franchie.*/).first()).toContainText('(type « Décision »)');
 
   // Transition « À faire → Terminé » limitée au type Action.
+  await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Statuts' }).click();
   const card = page.getByRole('group', { name: 'Transition À faire → Terminé' });
   const scope = card.getByRole('group', { name: 'Types concernés par la transition' });
@@ -77,6 +80,7 @@ test('transition limitée à un type dans le Studio, puis appliquée aux éléme
   await expect(scope.getByLabel('Action')).toBeDisabled(); // au moins un type reste visé
   await expect(scope.getByLabel('Décision')).not.toBeChecked();
   await shot(page, 'ec11-01-portee');
+  await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Simulation' }).click();
   await expect(page.getByText(/ne peut jamais être franchie/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();

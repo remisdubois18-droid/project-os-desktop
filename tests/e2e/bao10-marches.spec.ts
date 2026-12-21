@@ -17,6 +17,7 @@ import { withRecommendedProcurement } from '../../src/core/procurement/recommend
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -199,6 +200,7 @@ test('Studio : « Partir de l’exemple recommandé » et réglage guidé du blo
   await dialog.getByLabel('Nom de la méthode').fill('Méthode achats');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: /Méthode achats v1\.0\.0/ })).toBeVisible();
+  await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Types d’éléments' }).click();
 
   const insert = page.getByTestId('procurement-studio');

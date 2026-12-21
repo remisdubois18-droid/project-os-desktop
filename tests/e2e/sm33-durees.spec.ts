@@ -11,6 +11,7 @@ import { addWorkdays } from '../../src/core/domain/workdays';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
 
 test('choisir « jours de travail » au Studio : la date proposée compte les jours de travail, sans rien écrire', async () => {
   const s = sandbox();
@@ -28,13 +29,19 @@ test('choisir « jours de travail » au Studio : la date proposée compte les jo
   await page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).last().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
+  await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Étapes' }).click();
 
-  // Choix de l'unité : « jours du calendrier » d'office, clavier compris.
+  // Choix de l'unité (fiche « Durées des étapes ») : « jours du calendrier » d'office, clavier compris ; la durée de chaque étape est dans la fiche de l'étape.
+  const liste = page.getByRole('navigation', { name: 'Étapes et réglages communs' });
+  await liste.getByRole('button', { name: 'Durées des étapes' }).click();
   const unit = page.getByLabel('Les durées des étapes se comptent en');
   await expect(unit).toHaveValue('calendar');
+  await liste.getByRole('button', { name: /^1\./ }).click();
   await expect(page.getByLabel('Durée indicative de l’étape 1 (jours, facultatif)')).toBeVisible();
+  await liste.getByRole('button', { name: 'Durées des étapes' }).click();
   await unit.selectOption('work');
+  await liste.getByRole('button', { name: /^1\./ }).click();
   await expect(page.getByLabel('Durée indicative de l’étape 1 (jours de travail, facultatif)')).toBeVisible();
   await page.getByLabel('Durée indicative de l’étape 1 (jours de travail, facultatif)').fill('20');
   await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();

@@ -3,7 +3,7 @@
  * (`setLeaveGuard`, asynchrone) reçoit une confirmation unique composée ; l'écran consulte aussi les gardes avant un
  * changement de contexte interne (onglet, autre fiche) pour proposer le dialogue de sortie (`ConfirmClose`).
  */
-import { useContext, useEffect, useRef } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { FieldValue } from '../../core/contracts/entities';
 import type { FieldDef } from '../../core/contracts/method';
 import { NavigationContext } from '../shell/navigation';
@@ -81,6 +81,37 @@ export function useDirtyGuard(dirty: boolean | (() => boolean), save?: (() => Pr
       setLeaveGuard?.(guards.size > 0 ? () => confirmLeaveGuards() : null);
     };
   }, [setLeaveGuard]);
+}
+
+/** Brouillon d'un formulaire gardé (RCI-05) : valeur, écriture, « modifié », remise à une base. */
+export interface FormDraft<T> {
+  value: T;
+  set: (next: T | ((previous: T) => T)) => void;
+  /** Vrai quand la valeur diffère de la base (dernier état enregistré ou de départ). */
+  dirty: boolean;
+  /** Après un enregistrement réussi : la valeur courante (ou `next`) devient la base ; plus rien n'est à perdre. */
+  reset: (next?: T) => void;
+}
+
+/**
+ * RCI-05 (audit du 21/12/2026) : brouillon d'un formulaire avec sa garde de sortie posée d'office (`useDirtyGuard`). Quitter la
+ * rubrique, changer d'onglet ou fermer la fenêtre avec une saisie différente de la base demande confirmation. Comparaison
+ * par valeur (JSON) : revenir à la valeur de départ n'est plus une modification. `save` (facultatif) : « Enregistrer et
+ * fermer » proposé par le dialogue de fermeture de la fenêtre.
+ */
+export function useFormDraft<T>(initial: T, save?: () => Promise<boolean>): FormDraft<T> {
+  const [base, setBase] = useState<T>(initial);
+  const [value, setValue] = useState<T>(initial);
+  const dirty = JSON.stringify(value) !== JSON.stringify(base);
+  useDirtyGuard(dirty, save);
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  const reset = useCallback((next?: T) => {
+    const v = next === undefined ? valueRef.current : next;
+    setBase(v);
+    setValue(v);
+  }, []);
+  return { value, set: setValue, dirty, reset };
 }
 
 /** Diff effectif d'un champ saisi : même comparaison que le correctif envoyé à l'enregistrement. */

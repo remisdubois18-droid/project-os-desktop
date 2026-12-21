@@ -18,6 +18,7 @@ import { atelier } from '../helpers/sm22-atelier';
 import { atelierE09 } from '../helpers/sm24-methodes';
 import { launch, sandbox, optionsCreation } from './app';
 import { rubrique } from './helpers/espaces';
+import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
 
 type Json = Record<string, any>;
 
@@ -175,14 +176,13 @@ test.describe('Tests B à E — sur l’Atelier, sans ouvrir « Plus d’options
     await frise(page).getByRole('button', { name: /^2\. Étude/ }).click();
     await expect(page.getByRole('region', { name: 'Étape Étude' })).toContainText('Revue intermédiaire');
     // Aucun réglage détaillé ouvert : tout ce qui précède est lu sans « Plus d’options ».
-    await expect(page.locator('details.studio-more[open]')).toHaveCount(0);
+    await expect(page.locator('#studio-mode-simple')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('tab', { name: 'Champs du projet', exact: true })).toBeHidden();
   });
 
   test('Test C — règle sans syntaxe : les 3 règles de la méthode se lisent en phrases', async () => {
-    await page.locator('details.studio-more > summary', { hasText: /^Plus d’options$/ }).click();
-    await page.locator('details.studio-reglages > summary', { hasText: /^Réglages détaillés$/ }).click();
     // Intégration g41 (SM-22 D2, fait par SM-29) : les règles de la méthode ont leur onglet.
+    await ouvrirReglagesSiEditeur(page);
     await page.getByRole('tab', { name: 'Règles de la méthode', exact: true }).click();
     const regles = page.getByRole('region', { name: 'Règles de la méthode' });
     await expect(regles.locator('[data-rule]')).toHaveCount(3);

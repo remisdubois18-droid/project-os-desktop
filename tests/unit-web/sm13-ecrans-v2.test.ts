@@ -120,6 +120,7 @@ vi.mock('../../src/renderer/api/client', async (orig) => {
 });
 
 const { DraftEditor } = await import('../../src/renderer/features/studio/DraftEditor');
+const { dirtyGuards, LEAVE_FORM_MESSAGE } = await import('../../src/renderer/components/leave-guard');
 const { MilestoneEditor } = await import('../../src/renderer/features/studio/MilestoneEditor');
 const { PhaseTimeline } = await import('../../src/renderer/features/studio/PhaseTimeline');
 const { Button } = await import('../../src/renderer/components/ui');
@@ -270,13 +271,15 @@ describe('SM-13 (i) : l’éditeur prend la définition que le service a enregis
     expect((timeline(tree).props.phases as unknown[]).length, 'la retouche faite pendant l’enregistrement est gardée').toBe(avant + 1);
     expect(stored.phases.length).toBe(avant);
     expect(etat(tree)).toBe('Modifications non enregistrées');
+    // RCI-05 : l'éditeur passe par le registre commun des saisies non enregistrées ; sa garde y est « sale ».
+    expect(dirtyGuards()).toHaveLength(1);
     press(tree, 'Retour aux méthodes');
     expect(askConfirm).toHaveBeenCalledTimes(1);
     expect(askConfirm.mock.calls[0]![0]).toEqual({
-      title: 'Quitter l’éditeur sans enregistrer ?',
-      message: 'Des modifications ne sont pas enregistrées. Quitter l’éditeur sans les enregistrer ?',
+      title: 'Quitter sans enregistrer ?',
+      message: LEAVE_FORM_MESSAGE,
       confirmLabel: 'Quitter sans enregistrer',
-      cancelLabel: 'Continuer à modifier',
+      cancelLabel: 'Continuer la saisie',
     });
     expect(confirm).not.toHaveBeenCalled(); // aucune boîte du système
     await Promise.resolve();
@@ -289,9 +292,8 @@ describe('SM-13 (ii) : l’onglet « Général » ne montre ni « format » ni n
     it(`brouillon ${nom}`, async () => {
       stored = def();
       let tree = await settle();
-      (findAll(tree, (e) => e.type === 'details' && e.props.className === 'studio-more')[0]!.props.onToggle as (e: unknown) => void)({ currentTarget: { open: true } });
-      tree = renderEditor();
-      (findAll(tree, (e) => e.type === 'details' && e.props.className === 'studio-reglages')[0]!.props.onToggle as (e: unknown) => void)({ currentTarget: { open: true } });
+      // ERG-01 : la bascule « Réglages avancés » remplace les deux replis ; « Général » est la partie ouverte d'office.
+      (findAll(tree, (e) => e.type === 'button' && e.props.id === 'studio-mode-advanced')[0]!.props.onClick as () => void)();
       tree = renderEditor();
       const general = findAll(tree, (e) => e.type === 'div' && e.props.id === 'studio-tab-general')[0];
       expect(general, 'onglet « Général » rendu').toBeDefined();
@@ -307,9 +309,16 @@ describe('SM-13 (ii) : l’onglet « Général » ne montre ni « format » ni n
 });
 
 describe('SM-13 : limite connue de l’éditeur de jalon (SM-14, Demande L2)', () => {
+  // `MilestoneEditor` tient ses propres crochets (prérequis déplié, demande de dépliage) : rendu avec les crochets de l'essai.
   const rendu = (milestone: Json, onChange: (m: unknown) => void): El => {
     const def = v2();
-    return MilestoneEditor({ def, milestone: milestone as never, phase: def.phases[0]!, base: ['phases', 0, 'exit'], title: 'Jalon de sortie', onChange }) as unknown as El;
+    fake.i = 0;
+    fake.on = true;
+    try {
+      return MilestoneEditor({ def, milestone: milestone as never, phase: def.phases[0]!, base: ['phases', 0, 'exit'], title: 'Jalon de sortie', onChange }) as unknown as El;
+    } finally {
+      fake.on = false;
+    }
   };
   const effacerLeLibelle = (tree: El) => {
     const champ = findAll(tree, (e) => e.type === 'input' && e.props.placeholder === 'Facultatif')[0]!;

@@ -118,7 +118,8 @@ tranche 1 en premier.
 Le 21/12/2026 à 16 h 21 (heure universelle), à la demande du propriétaire, la coordination passe de la conversation
 session_01FeHsbkhsVWLNg2SX4A1jYb (presque pleine) à la conversation session_01FeHsbhvM1UtUXypNUfimCm, même modèle
 (Opus 5.5), même effort, mêmes règles. Les chantiers encore ouverts envoient leurs comptes rendus à la nouvelle
-conversation ; aucun n'a été relancé ni doublé. Les chantiers suivent le niveau de leur consigne (tableau ci-dessus).
+conversation ; aucun n'a été relancé ni doublé. Une session de chantier ne peut pas écrire à la nouvelle coordination
+(« ressource introuvable ») : la coordination lit les conversations des chantiers, qui n'écrivent plus à aucune coordination. Les chantiers suivent le niveau de leur consigne (tableau ci-dessus).
 
 Intégration dans `main` (fusion d'une demande toute verte ; les demandes sans conflit de fichiers sont assemblées
 ensemble sur une branche d'intégration, vérifiée par GitHub avant fusion) :
@@ -127,8 +128,9 @@ ensemble sur une branche d'intégration, vérifiée par GitHub avant fusion) :
 |---|---|---|---|
 | n° 156 | Fiabilité, tranche 1 | Fusionnée le 21/12 (8d0f9fb) | — |
 | n° 151, 153, 155, 157 | Qualité du code 1, Fichiers reçus, Durcissement, Premiers pas | Fusionnées le 21/12 par la demande 162 (5e48747) | D-464 (types refusés), D-465 (SAP-03, FDP-04, SAP-11), D-466 (accueil, aide) |
-| n° 150, 154, 158, 159 | Chiffrement, Installation, Studio assistant, Données personnelles | Assemblées par la demande d'intégration de la vague 2 | D-467 à D-470 |
-| n° 149, 152, 160, 161 | Studio éditeur, Essais et fabrication, Navigation, Fiabilité suite | Chantiers en cours | À reporter à leur intégration |
+| n° 150, 154, 158, 159 | Chiffrement, Installation, Studio assistant, Données personnelles | Fusionnées le 21/12 par la demande 163 (ccae4e4) | D-467 à D-470 |
+| n° 149, 161 | Studio éditeur, Fiabilité suite | Assemblées par la demande d'intégration de la vague 3 | D-471 (FDP-15 et A-6, arrondi, RCD-19), D-472 (Annuler / Rétablir) |
+| n° 152, 160 | Essais et fabrication, Navigation | Chantiers en cours ; ils fusionnent main eux-mêmes | À reporter à leur intégration |
 
 Vague 2, réglages d'assemblage faits par la coordination : guide de la sauvegarde (12 caractères de la n° 150 et
 « garder les 10 dernières » de la n° 154 réunis, sans trace de conception, D-466) ; `BackupPage.tsx` (contrôle du mot de
