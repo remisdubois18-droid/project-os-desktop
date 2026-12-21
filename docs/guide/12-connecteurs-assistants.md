@@ -664,7 +664,7 @@ ligne et reçoit le texte masqué ; seule une IA de ce poste (localhost, 127.0.0
   **plaques d’immatriculation** au format actuel (« AB-123-CD », « AB 123 CD »), les **numéros de poste** (« poste
   4512 ») et les **dates de naissance annoncées** (« né le 14/03/1985 », « date de naissance : … », « DDN … » ; une
   autre date reste en clair). Une suite de 13 ou 15 chiffres qui a la forme d’un numéro de sécurité sociale est
-  remplacée aussi. Depuis l’audit du 21/12/2026 (FDP-06) : sous « Santé 1 », les **mentions de santé courantes** (« arrêt
+  remplacée aussi. Sont aussi remplacées, sous « Santé 1 », les **mentions de santé courantes** (« arrêt
   maladie », « congé de longue maladie », « handicap », « RQTH », « hospitalisation », « dépression », « burn-out »,
   « grossesse », « accident du travail », « raisons de santé »…, avec ou sans accent) ; sous « Secret 1 », la **valeur d’un
   mot de passe, d’un code ou d’une clé annoncés** (« mot de passe : … », « mdp = … », « clé API : … », « jeton … ») et les

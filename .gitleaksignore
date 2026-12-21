@@ -1,0 +1,3 @@
+# Fausses alertes de gitleaks, par empreinte (commit:fichier:règle:ligne). Une ligne = un mot de passe d’essai, jamais un vrai secret.
+# Demande 150 (audit du 21/12/2026) : mot de passe courant « refusé » dans un essai du coffre.
+8ae1a7b800e480068e154cdf7f120d6a6f59ae99:tests/integration/audit2112-chiffrement.test.ts:generic-api-key:128
