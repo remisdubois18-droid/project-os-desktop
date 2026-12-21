@@ -163,7 +163,7 @@ test('(ii) quatre chemins : adapter, assistant, méthode vide, importer un fichi
   await expect(dialog.getByText('Choisissez d’abord la méthode de départ.')).toBeVisible();
   await expect(dialog.getByLabel('Nom court de la méthode')).toBeHidden();
   // ERG-09, STU-13 : la dernière version de chaque méthode, sous son seul nom ; les anciennes derrière une case décochée.
-  await expect(dialog.getByLabel('Partir de').locator('option')).toContainText(['Choisir une méthode…', 'Méthode simple', 'Méthode par phases']);
+  await expect(dialog.getByLabel('Partir de').locator('option')).toHaveText(['Choisir une méthode…', 'Méthode simple', 'Méthode par phases', 'Méthode vierge', 'Tableau libre']);
   await expect(dialog.getByLabel('Partir de').locator('option', { hasText: 'ancienne' })).toHaveCount(0);
   await dialog.getByLabel('Afficher les anciennes versions').check();
   await dialog.getByLabel('Partir de').selectOption({ label: 'Méthode par phases — version 1.3.0 (ancienne)' });

@@ -50,20 +50,20 @@ describe('STU-13, ERG-09 — « Partir de »', () => {
   it('d’office : une entrée par méthode, la dernière publiée, sans numéro ; fournies d’abord', () => {
     const c = sourceChoices(methods, false);
     expect(c.map((x) => [x.label, x.summary.version, x.latest])).toEqual([
-      ['Méthode par phases', '1.11.0', true],
       ['Méthode simple', '1.14.0', true],
+      ['Méthode par phases', '1.11.0', true],
       ['Méthode Atelier', '1.0.0', true],
     ]);
   });
   it('anciennes versions demandées : après la dernière de leur méthode, de la plus récente à la plus ancienne, marquées', () => {
     const c = sourceChoices(methods, true).map((x) => x.label);
     expect(c).toEqual([
-      'Méthode par phases',
-      'Méthode par phases — version 1.0.0 (ancienne)',
       'Méthode simple',
       'Méthode simple — version 1.13.0 (ancienne)',
       'Méthode simple — version 1.6.0 (ancienne)',
       'Méthode simple — version 1.3.0 (ancienne)',
+      'Méthode par phases',
+      'Méthode par phases — version 1.0.0 (ancienne)',
       'Méthode Atelier',
     ]);
   });
