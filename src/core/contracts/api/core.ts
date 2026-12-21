@@ -721,7 +721,11 @@ export interface CoreResults {
   'app.info': AppInfo;
   /** `opening` : réouverture du dernier espace encore en cours de mise à jour (EC-25), sinon `null`. */
   /** `reopening` : réouverture du démarrage annoncée et pas encore terminée (sa fin est signalée par `workspace.opening` à `null`). */
-  'app.startup': { lastWorkspace: string | null; reopenError: PosErrorData | null; opening: WorkspaceOpening | null; reopening: boolean };
+  /**
+   * `settingsRepaired` (FSE-09, audit du 21/12/2026) : réglages du poste trouvés abîmés au lancement : `copy` = repris de leur copie
+   * de secours, `reset` = remis aux valeurs par défaut ; absent ou `null` : rien d'abîmé.
+   */
+  'app.startup': { lastWorkspace: string | null; reopenError: PosErrorData | null; opening: WorkspaceOpening | null; reopening: boolean; settingsRepaired?: 'copy' | 'reset' | null };
   'profile.get': Actor;
   'profile.update': Actor;
   'profile.nameStatus': NameStatus;

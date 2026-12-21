@@ -6,8 +6,8 @@
  * un ancien binaire peut encore les remplacer sans protocole de génération. Sous Windows, le
  * renommage remplace un fichier : refus explicite et réserve dans `refuseFileReplacement`.
  */
-import { randomUUID } from 'node:crypto';
-import { lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { hostname, uptime } from 'node:os';
 import { join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
@@ -15,10 +15,16 @@ import { logTech, systemCodeOf } from '../app/tech-log';
 
 export interface LockInfo {
   pid: number;
+  /**
+   * Poste qui tient le verrou. FDP-15 (audit du 21/12/2026, choix du propriétaire) : identifiant tiré au hasard et gardé sur le poste,
+   * jamais montré ; un verrou d'une version antérieure y porte le nom de l'ordinateur (encore reconnu comme « ce poste »).
+   */
   host: string;
   since: string;
   appVersion: string;
   user?: string;
+  /** FDP-15 : `user` est le nom du compte du système (vrai), et non celui du profil (verrou d'une version antérieure). */
+  account?: boolean;
   /** Présent depuis le protocole de publication atomique (audit ARCH-003). */
   nonce?: string;
   /**
@@ -94,6 +100,64 @@ function zombie(pid: number): boolean {
   }
 }
 const codeOf = (e: unknown) => (e as NodeJS.ErrnoException).code;
+
+/** FDP-15 : fichier de l'identifiant de ce poste, dans le dossier des réglages du poste (jamais dans l'espace). */
+export const STATION_ID_FILE = 'station-id.json';
+
+/** Secret du poste : 36 signes d'un identifiant tiré au hasard. */
+const SECRET = /^[a-f0-9-]{36}$/;
+
+function readSecret(file: string): { secret: string | null; damaged: boolean } {
+  try {
+    const id = (JSON.parse(readFileSync(file, 'utf8')) as { id?: unknown }).id;
+    return typeof id === 'string' && SECRET.test(id) ? { secret: id, damaged: false } : { secret: null, damaged: true };
+  } catch (e) {
+    return { secret: null, damaged: codeOf(e) !== 'ENOENT' };
+  }
+}
+
+/**
+ * Identifiant de ce poste pour les verrous d'espace (FDP-15, choix du propriétaire du 21/12/2026), jamais montré : empreinte
+ * d'un secret tiré au hasard une fois (gardé dans le dossier des réglages du poste) ET du nom de l'ordinateur. Relecture du
+ * 21/12 : le dossier des réglages suit le compte (profil itinérant, dossiers redirigés) ; le secret seul donnerait le même
+ * identifiant sur deux ordinateurs du même agent, et le verrou vivant de l'un serait repris sans question par l'autre.
+ * L'empreinte change avec l'ordinateur ; elle ne permet pas de retrouver son nom, qui n'est écrit nulle part.
+ * Création sûre : fichier temporaire publié sans remplacer (un processus concurrent qui gagne : son secret est relu). Fichier
+ * abîmé : remplacé, signalé au journal technique. Impossible à écrire : un secret pour ce lancement seulement (après un arrêt
+ * brutal, la reprise demandera alors une confirmation, comme pour un autre poste).
+ */
+export function stationIdIn(settingsDir: string, computer: string = hostname()): string {
+  const file = join(settingsDir, STATION_ID_FILE);
+  let { secret, damaged } = readSecret(file);
+  if (!secret) {
+    const fresh = randomUUID();
+    const temp = `${file}.${fresh}.tmp`;
+    try {
+      mkdirSync(settingsDir, { recursive: true, mode: 0o700 });
+      writeFileSync(temp, JSON.stringify({ id: fresh }), { flag: 'wx', mode: 0o600 });
+      if (damaged) {
+        logTech({ code: 'STATION_ID_DAMAGED' });
+        renameSync(temp, file);
+      } else {
+        try {
+          linkSync(temp, file); // jamais par-dessus un secret écrit entre-temps par un autre processus
+          unlinkSync(temp);
+        } catch (e) {
+          if (codeOf(e) === 'EEXIST') unlinkSync(temp);
+          // Système de fichiers sans liens physiques (certains partages) : renommage si rien n'a été écrit entre-temps.
+          else if (readSecret(file).secret === null) renameSync(temp, file);
+          else unlinkSync(temp);
+        }
+      }
+      secret = readSecret(file).secret ?? fresh;
+    } catch (e) {
+      try { unlinkSync(temp); } catch { /* déjà parti */ }
+      logTech({ code: 'STATION_ID_UNSAVED', systemCode: systemCodeOf(e) });
+      secret = fresh;
+    }
+  }
+  return `poste-${createHash('sha256').update(`${secret}\n${computer.toLowerCase()}`).digest('hex').slice(0, 32)}`;
+}
 const incomplete = () => new PosError('WORKSPACE_LOCKED', 'Le verrou de cet espace est incomplet ou illisible. Il peut être en cours de publication : aucune reprise automatique n’a été faite. Fermez les autres instances avant de faire examiner ce verrou.');
 
 function readOwner(path: string): { info: LockInfo; token: string | null } | null {
@@ -110,7 +174,7 @@ function readOwner(path: string): { info: LockInfo; token: string | null } | nul
     const info = JSON.parse(readFileSync(token ? join(path, token) : path, 'utf8')) as LockInfo;
     if (!Number.isSafeInteger(info.pid) || info.pid <= 0 || typeof info.host !== 'string' || !info.host ||
         typeof info.since !== 'string' || !info.since || typeof info.appVersion !== 'string' ||
-        (info.user !== undefined && typeof info.user !== 'string') || (token && `${info.nonce}.json` !== token) ||
+        (info.user !== undefined && typeof info.user !== 'string') || (info.account !== undefined && typeof info.account !== 'boolean') || (token && `${info.nonce}.json` !== token) ||
         (info.uptimeAt !== undefined && !Number.isFinite(info.uptimeAt)) || (info.bootId !== undefined && typeof info.bootId !== 'string') || (info.procStart !== undefined && typeof info.procStart !== 'string')) throw incomplete();
     return { info, token };
   } catch (e) {
@@ -153,23 +217,37 @@ function retire(path: string, token: string): void {
   catch (e) { if (!['ENOENT', 'ENOTEMPTY', 'EEXIST', 'ENOTDIR'].includes(codeOf(e) ?? '')) throw e; }
 }
 
+/**
+ * Jetons de verrou réellement tenus par CE processus (relecture FSE-01, point 2). Un verrou du même poste qui porte notre numéro de
+ * processus mais un jeton absent d'ici n'est plus à nous (libéré, puis remis par une reprise échouée ailleurs) : il est périmé.
+ */
+const heldTokens = new Set<string>();
+const sleepSync = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const transient = (e: unknown) => ['EPERM', 'EBUSY', 'EACCES'].includes(codeOf(e) ?? '');
+
 export class WorkspaceLock {
   private released = false;
-  private constructor(private readonly path: string, private readonly token: string, readonly takenOver: LockInfo | null) {}
+  /** `takenOverSameStation` : reprise confirmée d'un verrou de ce même poste (arrêt brutal, autre fenêtre), et non d'un autre poste. */
+  private constructor(private readonly path: string, private readonly token: string, readonly takenOver: LockInfo | null, readonly takenOverSameStation = false) {}
 
-  static acquire(path: string, appVersion: string, now: string, opts: { user?: string; takeOver?: LockTakeOver } = {}): WorkspaceLock {
+  /**
+   * `station` (FDP-15) : identifiant du poste écrit dans le verrou à la place du nom de l'ordinateur ; absent (essais) : le nom de
+   * l'ordinateur, comme avant. `user` : nom du compte du système qui tient l'espace, montré dans le panneau de reprise.
+   */
+  static acquire(path: string, appVersion: string, now: string, opts: { user?: string; account?: boolean; takeOver?: LockTakeOver; station?: string } = {}): WorkspaceLock {
     const nonce = randomUUID();
     const token = `${nonce}.json`;
     const procStart = processStartOf(process.pid);
     const bootId = currentBootId();
     const info: LockInfo = {
-      pid: process.pid, host: hostname(), since: now, appVersion, nonce, ...(opts.user ? { user: opts.user } : {}),
+      pid: process.pid, host: opts.station ?? hostname(), since: now, appVersion, nonce, ...(opts.user ? { user: opts.user, ...(opts.account ? { account: true } : {}) } : {}),
       uptimeAt: uptime(), ...(bootId ? { bootId } : {}), ...(procStart ? { procStart } : {}),
     };
     const prepared = `${path}.${nonce}.pending`;
     mkdirSync(prepared, { mode: 0o700 });
     let published = false;
     let takenOver: LockInfo | null = null;
+    let takenOverSame = false;
     try {
       writeFileSync(join(prepared, token), JSON.stringify(info), { flag: 'wx', mode: 0o600 });
       for (let attempt = 0; attempt < 5; attempt++) {
@@ -180,7 +258,8 @@ export class WorkspaceLock {
           refuseFileReplacement(path);
           renameSync(prepared, path);
           published = true;
-          return new WorkspaceLock(path, token, takenOver);
+          heldTokens.add(token);
+          return new WorkspaceLock(path, token, takenOver, takenOverSame);
         } catch (e) {
           if (!['EEXIST', 'ENOTEMPTY', 'ENOTDIR', 'EISDIR', 'EPERM', 'EACCES'].includes(codeOf(e) ?? '')) throw e;
           const owner = readOwner(path);
@@ -199,25 +278,33 @@ export class WorkspaceLock {
               'Cet espace porte un verrou d’une ancienne version. Sa reprise automatique est refusée, même après confirmation, pour éviter une ouverture simultanée. Vérifiez l’arrêt de toutes les anciennes instances sur tous les postes, conservez une copie du dossier de l’espace, puis faites retirer uniquement le fichier « .project-os.lock » avant de rouvrir.',
               { legacyLock: true, host: current.host, since: current.since, user: current.user ?? null });
           }
-          const otherHost = current.host !== info.host;
+          // Ce poste : son identifiant, ou (verrou d'une version antérieure) le nom de l'ordinateur (D-379 reste juste après la mise à jour).
+          const otherHost = current.host !== info.host && current.host !== hostname();
           // DATA-N02 : un numéro vivant ne suffit plus, il a pu être réattribué après un redémarrage.
-          const stale = !otherHost && (!processAlive(current.pid) || fromEndedSession(current));
+          // Relecture FSE-01 (point 2) : verrou à notre numéro de processus dont nous ne tenons plus le jeton (rendu par une reprise
+          // échouée ailleurs après notre fermeture) : périmé, jamais « déjà ouvert par une autre fenêtre ».
+          const notOursAnyMore = current.pid === process.pid && !heldTokens.has(owner.token);
+          const stale = !otherHost && (!processAlive(current.pid) || fromEndedSession(current) || notOursAnyMore);
           // Même poste, doute : reprise permise après confirmation, sauf si le verrou est celui de ce processus même ou si
           // (Linux) le processus qui l'a posé tourne encore, reconnu par son heure de lancement.
           const canTakeOver = otherHost || (current.pid !== process.pid && !provenAlive(current));
           const confirmed = canTakeOver && opts.takeOver?.host === current.host && opts.takeOver.since === current.since;
           if (!stale && !confirmed) {
-            const by = current.user ? ` par « ${current.user} »` : '';
+            // FDP-15 : le poste n'est jamais nommé (identifiant interne) ; le compte qui tient l'espace l'est.
+            const by = current.user ? (current.account ? ` par le compte « ${current.user} »` : ` par « ${current.user} »`) : '';
             throw new PosError('WORKSPACE_LOCKED', opts.takeOver && canTakeOver
               ? otherHost
-                ? `Le verrou de l’espace a changé depuis son affichage : il est maintenant posé par le poste « ${current.host} »${by}. Rien n’a été repris.`
+                ? `Le verrou de l’espace a changé depuis son affichage : il est maintenant posé sur un autre poste,${by}. Rien n’a été repris.`
                 : 'Le verrou de l’espace a changé depuis son affichage. Rien n’a été repris.'
               : !otherHost
                 ? 'Cet espace est déjà ouvert par une autre fenêtre ou instance du logiciel.'
-                : `Cet espace est ouvert sur le poste « ${current.host} »${by}.`,
-            { host: current.host, since: current.since, user: current.user ?? null, otherHost, canTakeOver });
+                : `Cet espace est ouvert sur un autre poste${by}.`,
+            { host: current.host, since: current.since, user: current.user ?? null, account: current.account === true, otherHost, canTakeOver });
           }
-          if (confirmed) takenOver = current;
+          if (confirmed) {
+            takenOver = current;
+            takenOverSame = !otherHost;
+          }
           retire(path, owner.token);
         }
       }
@@ -236,9 +323,76 @@ export class WorkspaceLock {
     }
   }
 
+  /**
+   * RCD-02 et FSE-01 (audit du 21/12/2026) : ce processus tient-il encore le verrou ? Son jeton (nom unique) doit être
+   * toujours présent dans le dossier du verrou ; une reprise confirmée sur un autre poste l'a retiré. Coût : un `lstat`.
+   * Seule une absence certaine (ENOENT, ENOTDIR) répond « non » : une erreur passagère du système de fichiers (partage
+   * réseau momentanément injoignable) ne conclut pas, l'écriture qui suit dira elle-même son échec.
+   */
+  stillOwned(): boolean {
+    if (this.released) return false;
+    try {
+      lstatSync(join(this.path, this.token));
+      return true;
+    } catch (e) {
+      if (!['ENOENT', 'ENOTDIR'].includes(codeOf(e) ?? '')) return true;
+    }
+    // Jeton absent : repris seulement si le dossier du verrou porte maintenant un AUTRE jeton. Dossier introuvable (lecteur réseau
+    // momentanément déconnecté, qui répond ENOENT sous Windows) : pas de conclusion, l'écriture dira elle-même son échec.
+    try {
+      return !readdirSync(this.path).some((name) => name !== this.token && name.endsWith('.json'));
+    } catch {
+      return true;
+    }
+  }
+
+  /**
+   * FSE-01 : l'ouverture qui a repris le verrou d'un autre poste échoue ensuite (mot de passe, base, mise à jour annulée).
+   * Au lieu de libérer (ce qui laissait l'espace sans verrou alors que l'autre poste l'utilise peut-être encore), le
+   * verrou de l'autre poste est remis tel qu'il était : même jeton, même contenu. Son propriétaire le retrouve et pourra
+   * le libérer normalement. Le dossier du verrou n'est jamais vide pendant l'échange : le jeton d'origine est écrit à côté
+   * du nôtre, puis le nôtre est retiré (pendant cet instant, une autre ouverture lit un verrou « incomplet » et refuse).
+   * Sans reprise, ou si la remise est impossible : libération ordinaire. Rend vrai si le verrou d'origine est remis.
+   */
+  restoreTakenOver(): boolean {
+    if (this.released) return false;
+    const previous = this.takenOver;
+    if (!previous?.nonce || `${previous.nonce}.json` === this.token) {
+      this.release();
+      return false;
+    }
+    // Erreur passagère (antivirus sous Windows) : jusqu'à 8 nouveaux essais, comme les renommages (RCD-07).
+    for (let attempt = 0; ; attempt++) {
+      try {
+        writeFileSync(join(this.path, `${previous.nonce}.json`), JSON.stringify(previous), { flag: 'wx', mode: 0o600 });
+        break;
+      } catch (e) {
+        if (attempt < 8 && transient(e)) {
+          sleepSync(50 * (attempt + 1));
+          continue;
+        }
+        logTech({ code: 'LOCK_RESTORE_FAILED', systemCode: systemCodeOf(e) });
+        this.release();
+        return false;
+      }
+    }
+    try {
+      unlinkSync(join(this.path, this.token));
+    } catch (e) {
+      if (!['ENOENT', 'ENOTDIR'].includes(codeOf(e) ?? '')) {
+        // Notre jeton ne part pas : le verrou reste « incomplet » (deux jetons), aucune ouverture ne passera sans examen.
+        logTech({ code: 'LOCK_RESTORE_FAILED', systemCode: systemCodeOf(e) });
+      }
+    }
+    this.released = true;
+    heldTokens.delete(this.token);
+    return true;
+  }
+
   release(): void {
     if (this.released) return;
     retire(this.path, this.token);
     this.released = true;
+    heldTokens.delete(this.token);
   }
 }

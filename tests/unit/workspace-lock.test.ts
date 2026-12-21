@@ -39,7 +39,7 @@ describe('verrou d’un autre poste (EC-24)', () => {
     }
     expect(error).toMatchObject({
       code: 'WORKSPACE_LOCKED',
-      message: 'Cet espace est ouvert sur le poste « poste-bureau-2 » par « Camille ».',
+      message: 'Cet espace est ouvert sur un autre poste par « Camille ».', // FDP-15 : jamais le nom de l'ordinateur (verrou ancien : nom du profil)
       details: { host: 'poste-bureau-2', since: foreign.since, user: 'Camille', otherHost: true },
     });
     expect(readOwner()).toEqual(foreign);
@@ -57,7 +57,7 @@ describe('verrou d’un autre poste (EC-24)', () => {
   it('jamais repris si le verrou a changé depuis son affichage (autre date ou autre poste)', () => {
     modernLock({ ...foreign, since: '2026-09-27T07:59:00.000Z' });
     expect(() => WorkspaceLock.acquire(path, '0.5.0', NOW, { takeOver: { host: foreign.host, since: foreign.since } })).toThrow(
-      /Le verrou de l’espace a changé depuis son affichage : il est maintenant posé par le poste « poste-bureau-2 » par « Camille »\. Rien n’a été repris\./,
+      /Le verrou de l’espace a changé depuis son affichage : il est maintenant posé sur un autre poste, par « Camille »\. Rien n’a été repris\./,
     );
     expect(() => WorkspaceLock.acquire(path, '0.5.0', NOW, { takeOver: { host: 'autre', since: '2026-09-27T07:59:00.000Z' } })).toThrow(/a changé/);
     expect(readOwner().since).toBe('2026-09-27T07:59:00.000Z');
@@ -66,7 +66,7 @@ describe('verrou d’un autre poste (EC-24)', () => {
   it('verrou nonce sans personne : message sans nom, reprise possible', () => {
     const { user: _u, ...old } = foreign;
     modernLock(old);
-    expect(() => WorkspaceLock.acquire(path, '0.5.0', NOW)).toThrow('Cet espace est ouvert sur le poste « poste-bureau-2 ».');
+    expect(() => WorkspaceLock.acquire(path, '0.5.0', NOW)).toThrow('Cet espace est ouvert sur un autre poste.');
     expect(WorkspaceLock.acquire(path, '0.5.0', NOW, { takeOver: { host: old.host, since: old.since } }).takenOver).toEqual(old);
   });
 });

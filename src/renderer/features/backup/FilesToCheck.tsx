@@ -164,8 +164,8 @@ const FILES_CHECKED_EVENT = 'pos:files-checked';
  * D-379 (DATA-N05) : les empreintes des fichiers conservés sont relues en arrière-plan après l'ouverture. Tant qu'il en reste,
  * l'avancement est relu toutes les deux secondes ; la liste est relue quand elle a changé.
  */
-function useFileCheckProgress(onListChanged: () => void): { pending: number; total: number } | null {
-  const [progress, setProgress] = useState<{ pending: number; total: number; generation: number } | null>(null);
+function useFileCheckProgress(onListChanged: () => void): { pending: number; total: number; interrupted?: boolean; unchecked?: number } | null {
+  const [progress, setProgress] = useState<{ pending: number; total: number; generation: number; interrupted?: boolean; unchecked?: number } | null>(null);
   useEffect(() => {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -206,7 +206,10 @@ export function FilesToCheckPanel() {
     query.reload();
   });
   const list = files ?? query.data ?? [];
+  // RCD-17 (audit du 21/12/2026) : contrôle interrompu par une erreur, jamais montré comme terminé ; « Relancer » le refait.
+  const interrupted = progress?.interrupted ? <FileCheckInterrupted unchecked={progress.unchecked ?? 0} /> : null;
   if (list.length === 0) {
+    if (interrupted) return interrupted;
     return progress && progress.pending > 0 ? (
       <p className="muted small files-check-progress" role="status" data-testid="files-check-progress">
         Vérification des fichiers conservés en arrière-plan : {progress.total - progress.pending} sur {progress.total}.
@@ -216,6 +219,7 @@ export function FilesToCheckPanel() {
   return (
     <section className="banner banner-warning files-to-check" aria-labelledby="files-to-check-title" data-testid="files-to-check">
       <h2 id="files-to-check-title">Fichiers à vérifier</h2>
+      {interrupted}
       <p>
         L’espace est ouvert, mais {list.length === 1 ? 'une pièce conservée ne correspond plus' : `${list.length} pièces conservées ne correspondent plus`} à ce qui
         a été enregistré (fichier absent, modifié, illisible ou mis en quarantaine par un antivirus). Le reste de votre travail est
@@ -278,6 +282,35 @@ export function FilesToCheckPanel() {
  * « Vérifier les fichiers » (D-379, DATA-N05), page Sauvegarde : relit maintenant l'empreinte de tous les fichiers conservés de
  * l'espace ouvert, sans la mémoire du poste. Un écart rejoint « Fichiers à vérifier ».
  */
+/** Phrase et bouton d'un contrôle des fichiers interrompu (RCD-17). */
+export function fileCheckInterruptedText(unchecked: number): string {
+  return `Le contrôle des fichiers conservés s’est interrompu sur une erreur : ${unchecked > 1 ? `${unchecked} fichiers n’ont` : unchecked === 1 ? 'un fichier n’a' : 'des fichiers n’ont'} pas été relus.`;
+}
+
+function FileCheckInterrupted({ unchecked }: { unchecked: number }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const relaunch = () => {
+    setBusy(true);
+    setError(null);
+    call('backup.verifyFiles')
+      .then(() => window.dispatchEvent(new Event(FILES_CHECKED_EVENT)))
+      .catch((err) => setError(toApiError(err)))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <div className="banner banner-warning" role="status" data-testid="files-check-interrupted">
+      <p>
+        {fileCheckInterruptedText(unchecked)}{' '}
+        <Button size="sm" disabled={busy} onClick={relaunch}>
+          {busy ? 'Contrôle en cours…' : 'Relancer'}
+        </Button>
+      </p>
+      <ErrorBanner error={error} />
+    </div>
+  );
+}
+
 export function VerifyFilesCard({ disabled }: { disabled: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);

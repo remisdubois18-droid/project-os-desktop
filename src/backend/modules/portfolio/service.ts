@@ -810,9 +810,9 @@ export class PortfolioService {
     // entrées (projets vus, éléments lus, affectations, restes, jours, personnes) sont communes aux périodes.
     if (!scenario) {
       const day = toIsoDate(new Date(this.s.now()));
-      return this.keep(`workload|${period}|${includeClosed}|${day}|${this.s.now().slice(0, 10)}`, () => {
+      return this.keep(`workload|${period}|${includeClosed}|${day}|${this.s.today()}`, () => {
         // Entrées communes aux périodes : `period` n'y est pas lu (il est passé à part au calcul).
-        const base = this.keep(`workload-base|${includeClosed}|${day}|${this.s.now().slice(0, 10)}`, () => ({ ...this.workloadBase(period, includeClosed, false), period: undefined }), false);
+        const base = this.keep(`workload-base|${includeClosed}|${day}|${this.s.today()}`, () => ({ ...this.workloadBase(period, includeClosed, false), period: undefined }), false);
         return computeSharedWorkload(base.projects, period, base.capacities, includeClosed, base.days, base.people, base.asOf);
       });
     }
@@ -863,7 +863,7 @@ export class PortfolioService {
       const state = carriedStateOf(this.s.db, projectId);
       if (state === null) return undefined;
       if (state === 'unreadable') return null;
-      return { calendars: readCalendars(this.s.db, { projectId }), asOf: this.s.now().slice(0, 10) };
+      return { calendars: readCalendars(this.s.db, { projectId }), asOf: this.s.today() };
     } catch {
       return null;
     }
@@ -872,7 +872,7 @@ export class PortfolioService {
   /** Jours de travail de la charge (CAL-g) : lus par le serveur (`workcal/read.ts`), jamais envoyés par l'écran ; illisibles : jours du calendrier (`null`). Lire n'écrit rien. */
   private workDays() {
     try {
-      return { calendars: readCalendars(this.s.db), asOf: this.s.now().slice(0, 10) };
+      return { calendars: readCalendars(this.s.db), asOf: this.s.today() };
     } catch {
       return null;
     }
