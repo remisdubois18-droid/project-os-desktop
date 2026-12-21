@@ -15,18 +15,7 @@
 
 Tout se choisit dans des listes, sans écrire de syntaxe. Si deux règles se contredisent, « obligatoire » l’emporte, et l’écran le dit.
 
-## Capture
-
-Capture à ajouter : l’onglet **Règles de la méthode** avec une règle et sa ligne **En clair**.
-
 ## Si ça ne marche pas
 
 > « Ce point est déjà lu par une règle de la méthode : il ne peut pas être ajouté ou retiré par une autre. »
 > « Cette question est lue par la règle de la méthode « … » : modifiez-la d’abord. »
-
-## Où c’est prouvé
-
-- `tests/e2e/sm22-regles.spec.ts` : règles composées, enregistrées, publiées ; obligation née après coup au prochain point.
-- `tests/e2e/sm30-recette-principale.spec.ts` : étapes 6 et 12.
-
-État : Vérifié sous Linux. Windows non vérifié ; rien vu par une personne.

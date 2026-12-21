@@ -5,15 +5,21 @@
  * avec un délai, une mémoire et une sortie bornés. Un échec ne refuse jamais le document : il est gardé sans texte cherchable et
  * la note de sa version le dit.
  */
-import { copyFileSync, existsSync, mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { checkPdfTextResult } from '../../core/documents/pdf-text-extract';
 import { nodeProcessHost, runNodeModule, type NodeProcessHost } from './node-process';
 
 /** Taille au-delà de laquelle un PDF n'est pas lu (même capacité que les autres lecteurs, `READ_TOOL_MAX_BYTES`). */
 export const PDF_TEXT_MAX_BYTES = 50 * 1024 * 1024;
 const TIMEOUT_MS = 60_000;
 const MAX_STDOUT = 48 * 1024 * 1024;
+/**
+ * ATQ-04 (audit du 21/12/2026) : plafond de mémoire du lecteur dans l'application, surveillé par l'hôte (un processus
+ * utilitaire ignore `--max-old-space-size`). 512 Mio de tas, comme sous Node, plus la mémoire propre du processus.
+ */
+export const PDF_TEXT_MAX_MEMORY_BYTES = 768 * 1024 * 1024;
 
 export const PDF_TEXT_NOTES = {
   unreadable: 'Le texte de ce PDF n’a pas pu être lu : le document est gardé, mais son contenu n’est pas trouvé par la recherche.',
@@ -39,7 +45,31 @@ function workerSource(): { path: string; built: boolean } {
   return { path: join(process.cwd(), 'src', 'backend', 'pdf-text-worker.ts'), built: false };
 }
 
-export async function readPdfText(file: string, host: NodeProcessHost = nodeProcessHost()): Promise<PdfText> {
+/**
+ * SAP-06 (audit du 21/12/2026) : lecteur en bac à sable du processus principal (fenêtre cachée sans réseau ni fichiers,
+ * `src/main/pdf-text-host.ts`), installé par la partie locale au démarrage dans l'application. Il reçoit les **octets** du PDF,
+ * jamais son chemin, et rend un résultat non sûr, revérifié ici. Absent (essais sous Node) : le processus séparé d'avant.
+ */
+export type PdfPageReader = (bytes: Uint8Array) => Promise<unknown>;
+let pageReader: PdfPageReader | null = null;
+
+/** Installé une fois par la partie locale (`backend/process/service.ts`) ; `null` le retire. */
+export function registerPdfPageReader(reader: PdfPageReader | null): void {
+  pageReader = reader;
+}
+
+/** Texte et note d'après un résultat de lecteur (non sûr : vérifié par `checkPdfTextResult`). */
+function fromResult(value: unknown): PdfText {
+  const parsed = checkPdfTextResult(value);
+  if (parsed === null) return { text: '', note: PDF_TEXT_NOTES.unreadable };
+  if (!parsed.ok) return { text: '', note: parsed.error === 'password' ? PDF_TEXT_NOTES.password : PDF_TEXT_NOTES.unreadable };
+  const pages = parsed.pages.map((p) => p.join('\n')).filter((p) => p !== '');
+  const text = pages.join('\n\n');
+  if (text.trim() === '') return { text: '', note: PDF_TEXT_NOTES.noText };
+  return { text, note: parsed.cut ? PDF_TEXT_NOTES.cut : null };
+}
+
+export async function readPdfText(file: string, host: NodeProcessHost = nodeProcessHost(), reader: PdfPageReader | null = pageReader): Promise<PdfText> {
   let size: number;
   try {
     size = statSync(file).size;
@@ -47,6 +77,16 @@ export async function readPdfText(file: string, host: NodeProcessHost = nodeProc
     return { text: '', note: PDF_TEXT_NOTES.unreadable };
   }
   if (size > PDF_TEXT_MAX_BYTES) return { text: '', note: PDF_TEXT_NOTES.tooLarge };
+  if (reader) {
+    // SAP-06 : les octets sont lus ici (fichier de l'appelant, taille bornée ci-dessus) et passés au lecteur en bac à sable.
+    try {
+      const bytes = readFileSync(file);
+      if (bytes.length > PDF_TEXT_MAX_BYTES) return { text: '', note: PDF_TEXT_NOTES.tooLarge };
+      return fromResult(await reader(new Uint8Array(bytes)));
+    } catch {
+      return { text: '', note: PDF_TEXT_NOTES.unreadable };
+    }
+  }
   const directory = mkdtempSync(join(tmpdir(), 'project-os-pdf-text-'));
   try {
     const real = realpathSync.native(directory);
@@ -69,23 +109,20 @@ export async function readPdfText(file: string, host: NodeProcessHost = nodeProc
       cwd: real,
       env,
       serviceName: 'Lecture des PDF',
+      maxMemoryBytes: PDF_TEXT_MAX_MEMORY_BYTES,
       timeoutMs: TIMEOUT_MS,
       maxStdoutBytes: MAX_STDOUT,
       maxStderrBytes: 64 * 1024,
     }, host);
     if (result.timedOut || result.outputExceeded) return { text: '', note: PDF_TEXT_NOTES.unreadable };
     const line = result.stdout.trim().split('\n').pop() ?? '';
-    let parsed: { ok?: unknown; pages?: unknown; cut?: unknown; error?: unknown };
+    let parsed: unknown;
     try {
-      parsed = JSON.parse(line) as typeof parsed;
+      parsed = JSON.parse(line);
     } catch {
       return { text: '', note: PDF_TEXT_NOTES.unreadable };
     }
-    if (parsed.ok !== true || !Array.isArray(parsed.pages)) return { text: '', note: parsed.error === 'password' ? PDF_TEXT_NOTES.password : PDF_TEXT_NOTES.unreadable };
-    const pages = parsed.pages.map((p) => (Array.isArray(p) ? p.filter((l): l is string => typeof l === 'string').join('\n') : '')).filter((p) => p !== '');
-    const text = pages.join('\n\n');
-    if (text.trim() === '') return { text: '', note: PDF_TEXT_NOTES.noText };
-    return { text, note: parsed.cut === true ? PDF_TEXT_NOTES.cut : null };
+    return fromResult(parsed);
   } catch {
     return { text: '', note: PDF_TEXT_NOTES.unreadable };
   } finally {
