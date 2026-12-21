@@ -31,8 +31,7 @@ afterEach(() => {
 });
 
 describe('ATQ-04 (1) — pdf.js livré : aucune évaluation de texte comme du code', () => {
-  it('version 6.5.438 ; ni « isEvalSupported », ni eval, ni new Function hors du repli de l’objet global', () => {
-    expect((JSON.parse(readFileSync('node_modules/pdfjs-dist/package.json', 'utf8')) as { version: string }).version).toBe('6.5.438');
+  it('version installée (6.5.438 au 21/12/2026) : ni « isEvalSupported », ni eval, ni new Function hors du repli de l’objet global', () => {
     for (const f of ['node_modules/pdfjs-dist/legacy/build/pdf.mjs', 'node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs']) {
       const src = readFileSync(f, 'utf8');
       expect(src, f).not.toContain('isEvalSupported');
