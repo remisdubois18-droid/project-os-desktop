@@ -195,6 +195,8 @@ BY_SERVICE.docReview = ['docReview.open', 'docReview.giveVisa', 'docReview.chang
  */
 const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'meetings.savePrivateNotes',
+  // SAP-01 (audit du 21/12/2026) : copie de secours d'une saisie, table propre au poste, aucune ligne de projet transmise.
+  'meetings.saveRecovery',
   'meetings.restoreAttachmentFile',
   'meetings.setMinutesMode',
   'meetings.setSpokenMark',

@@ -126,9 +126,15 @@ ensemble sur une branche d'intégration, vérifiée par GitHub avant fusion) :
 | Demande | Chantier | État | Décisions reportées |
 |---|---|---|---|
 | n° 156 | Fiabilité, tranche 1 | Fusionnée le 21/12 (8d0f9fb) | — |
-| n° 151, 153, 155, 157 | Qualité du code 1, Fichiers reçus, Durcissement, Premiers pas | Assemblées ensemble (branche `claude/project-thread-tfd6k0`) | D-464 (types refusés), D-465 (SAP-03, FDP-04, SAP-11), D-466 (accueil, aide) |
-| n° 150, 152, 154, 158, 159 | Chiffrement, Essais et fabrication, Installation, Studio assistant, Données personnelles | Après leurs vérifications vertes | À reporter à leur intégration |
-| n° 149, 160, 161 | Studio éditeur, Navigation, Fiabilité suite | Chantiers en cours | À reporter à leur intégration |
+| n° 151, 153, 155, 157 | Qualité du code 1, Fichiers reçus, Durcissement, Premiers pas | Fusionnées le 21/12 par la demande 162 (5e48747) | D-464 (types refusés), D-465 (SAP-03, FDP-04, SAP-11), D-466 (accueil, aide) |
+| n° 150, 154, 158, 159 | Chiffrement, Installation, Studio assistant, Données personnelles | Assemblées par la demande d'intégration de la vague 2 | D-467 à D-470 |
+| n° 149, 152, 160, 161 | Studio éditeur, Essais et fabrication, Navigation, Fiabilité suite | Chantiers en cours | À reporter à leur intégration |
+
+Vague 2, réglages d'assemblage faits par la coordination : guide de la sauvegarde (12 caractères de la n° 150 et
+« garder les 10 dernières » de la n° 154 réunis, sans trace de conception, D-466) ; `BackupPage.tsx` (contrôle du mot de
+passe de la n° 150 et attente de la lecture du réglage de la n° 154) ; `STATION_ONLY_TABLES` (deux tables gardées) ;
+essai de la sauvegarde en retard de la n° 154 mis au mot de passe exigé d'un nouvel espace (n° 150) ; fausse alerte
+gitleaks de la n° 150 (mot de passe d'essai) inscrite par son empreinte dans `.gitleaksignore`.
 
 Numéros de décision : D-463 est pris (repli sur LibreOffice, demande 143) ; l'audit du 21/12 commence à D-464.
 

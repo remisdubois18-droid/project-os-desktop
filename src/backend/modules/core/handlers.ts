@@ -1,4 +1,5 @@
 /** Gestionnaires de l'API du noyau : traduction directe vers les services. */
+import { PosError } from '../../../core/contracts/errors';
 import type { ApiParsedParams, CoreApi } from '../../../core/contracts/api';
 import type { ProjectDetail, ProjectSummary } from '../../../core/contracts/entities';
 import type { Handlers, ModuleContext } from '../types';
@@ -37,7 +38,15 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'workspace.current': () => ctx.app.currentInfo(),
     'workspace.recent': () => ctx.app.recent(),
     'workspace.suggestDirectory': (p) => ctx.app.suggestDirectory(p.name),
-    'workspace.create': (p) => ctx.app.createWorkspace(p.directory, p.name, p.password, p.rememberOnStation === true),
+    'workspace.create': (p) => {
+      // SAP-07 (audit du 21/12/2026) : dans l'application de bureau, un nouvel espace a toujours un mot de passe — l'écran
+      // l'exige, le pont aussi ; sans lui la clé ne serait gardée que sur ce poste. Les bancs d'essai hors bureau gardent
+      // la création sans mot de passe (espace antérieur au chiffrement simulé).
+      if (p.password === undefined && ctx.app.opts.desktop) {
+        throw new PosError('VALIDATION', 'Un nouvel espace a toujours un mot de passe : il sert à le rouvrir sur un autre poste et protège ses données. Choisissez-en un.', { field: 'password' });
+      }
+      return ctx.app.createWorkspace(p.directory, p.name, p.password, p.rememberOnStation === true);
+    },
     'workspace.open': (p) =>
       ctx.app.openWorkspace(p.directory, {
         ...(p.takeOverLock ? { takeOverLock: p.takeOverLock } : {}),

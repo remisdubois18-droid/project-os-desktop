@@ -1,0 +1,146 @@
+{
+  "cle": "builtin.simple",
+  "version": "1.14.0",
+  "nom": "Méthode simple",
+  "origine": "builtin",
+  "pur": {
+    "empreinte": "28e8a6ccae517f247af7aaf9ba57889fd79d350c9c1200ad13094d73f1239914",
+    "validation": {
+      "ok": true,
+      "problemes": []
+    },
+    "simulation": [
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[3]",
+        "message": "Les éléments de type « Document » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[4]",
+        "message": "Les éléments de type « Risque » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[5]",
+        "message": "Les éléments de type « Hypothèse » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[6]",
+        "message": "Les éléments de type « Problème » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[8]",
+        "message": "Les éléments de type « Partie prenante » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[9]",
+        "message": "Les éléments de type « Communication prévue » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[10]",
+        "message": "Les éléments de type « Ligne budgétaire » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      }
+    ],
+    "comptes": {
+      "typesObjet": 11,
+      "workflows": 11,
+      "etapes": 0,
+      "vues": 7,
+      "champsProjet": 17,
+      "reglesDeType": 6,
+      "rolesProjet": 0,
+      "prerequisEtapes": 0,
+      "prerequisCloture": 0
+    },
+    "etapes": [],
+    "cloture": {
+      "jalon": null,
+      "evaluationProjetVide": []
+    },
+    "livrables": [],
+    "documents": [
+      "document"
+    ],
+    "reunions": {
+      "types": [
+        "reunion"
+      ],
+      "configuration": {
+        "config": {
+          "meetingTypes": [
+            {
+              "key": "generique",
+              "label": "Réunion",
+              "description": "Type de réunion par défaut (aucune configuration dans la méthode).",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "faits",
+                  "kind": "facts",
+                  "title": "Faits et échanges"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Décisions et actions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                },
+                {
+                  "key": "incertain",
+                  "kind": "uncertain",
+                  "title": "Points incertains"
+                }
+              ]
+            }
+          ]
+        },
+        "source": "default",
+        "issues": []
+      }
+    },
+    "elementsDeDepart": {
+      "nombre": 0,
+      "elements": [],
+      "problemesPublication": []
+    },
+    "champsCriticite": [
+      "risque.criticite"
+    ]
+  },
+  "projet": {
+    "etapes": [],
+    "courante": null,
+    "jalonCourant": null,
+    "verificationsCourantes": [],
+    "peutValider": false,
+    "derogable": false,
+    "roles": [],
+    "cloture": {
+      "statut": "active",
+      "etapesToutesPassees": true,
+      "verifications": [],
+      "peutCloturer": true,
+      "derogable": false
+    }
+  }
+}

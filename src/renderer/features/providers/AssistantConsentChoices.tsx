@@ -13,6 +13,7 @@
  * Limite écrite à l'écran (D-48) : la connexion et sa clé sont celles de ce poste ; T19 (réglages et clés de l'espace)
  * n'est pas engagée.
  */
+import { ProcessingPlace } from './ProcessingPlace';
 import { useId, useState } from 'react';
 import type { ProviderConfig, ProvidersCatalog } from '../../../core/contracts/api/providers';
 import { call, toApiError, type ApiError } from '../../api/client';
@@ -238,6 +239,7 @@ function AccordDialog({ config, mode, onClose, onDone }: { config: ProviderConfi
       <p>
         Destination des données : <strong>{config.destination}</strong> ({config.providerLabel}, modèle « {config.model} »).
       </p>
+      <ProcessingPlace provider={config.providerId} sendsOutside={config.sendsOutside} baseUrl={config.baseUrl} destination={config.destination} />
       {modify && <p className="small">Les assistants accordés sont cochés. Un retrait s’applique dès l’enregistrement ; un ajout vous redemande votre accord avant tout changement.</p>}
       {renewal && <p className="small">Un type de données a été ajouté depuis votre accord. Les assistants déjà accordés restent cochés ; vérifiez-les puis confirmez.</p>}
       <p className="small muted">Chaque envoi est précédé de son aperçu. Un court message fixe est envoyé lors du test de connexion.</p>
