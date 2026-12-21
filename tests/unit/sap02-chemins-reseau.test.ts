@@ -81,7 +81,7 @@ describe('backup.checkDirectory : un chemin réseau tapé ne contacte pas le ser
     const g = new PathGrants({ platform: 'win32' });
     expect(await g.check('backup.checkDirectory', { path: 'C:\\Users\\camille\\Espaces' }, none)).toBeNull();
     expect(await g.check('backup.checkDirectory', { path: 'D:\\Espaces' }, none)).toBeNull();
-    g.noteChoice('shell.chooseDirectory', {}, '\\\\nas\\Equipe');
+    g.noteChoice('shell.chooseDirectory', { purpose: 'workspaceLocation' }, '\\\\nas\\Equipe');
     expect(await g.check('backup.checkDirectory', { path: '\\\\nas\\Equipe\\Espaces' }, none)).toBeNull();
     expect(await g.check('backup.checkDirectory', { path: '\\\\nas\\Docs\\Espaces' }, { workspaceDir: null, documentsDir: '\\\\NAS\\docs' })).toBeNull();
     // `..` : refusé même sous un dossier reconnu.

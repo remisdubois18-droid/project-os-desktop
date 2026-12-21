@@ -205,6 +205,15 @@ export const APP_WEAKENING_SWITCHES = [
   'inspect',
   'inspect-brk',
   'inspect-publish-url',
+  // SAP-04, relecture : options qui ouvrent le débogage, retirent des contrôles de contenu ou de certificats, ou font lancer
+  // les processus de la page par un autre programme.
+  'remote-allow-origins',
+  'js-flags',
+  'allow-file-access-from-files',
+  'ignore-certificate-errors',
+  'renderer-cmd-prefix',
+  'utility-cmd-prefix',
+  'gpu-launcher',
 ] as const;
 
 /** Options affaiblissantes présentes à la ligne de commande (`hasSwitch` = `app.commandLine.hasSwitch`). */

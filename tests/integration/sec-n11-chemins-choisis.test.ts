@@ -197,7 +197,7 @@ describe('SEC-N11 — chemins hors de l’espace, partie locale servie à part',
     expect(notChosen(await s.invoke('imports.scanDocuments', { projectId: s.projectId, directory: dir }))).toBe(true);
     expect(notChosen(await s.invoke('documents.setFolder', { folderPath: dir }))).toBe(true);
     s.dialogs.directory = dir;
-    await s.invoke('shell.chooseDirectory', {});
+    await s.invoke('shell.chooseDirectory', { purpose: 'importDocuments' });
     expect(notChosen(await s.invoke('imports.scanDocuments', { projectId: s.projectId, directory: dir }))).toBe(false);
     expect((await s.invoke('documents.importFile', { projectId: s.projectId, typeKey: 'document', sourcePath: join(dir, 'a.txt'), title: 'A' })).ok).toBe(true);
     await s.client.shutdown();

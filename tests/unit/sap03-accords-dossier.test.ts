@@ -77,6 +77,10 @@ describe('accord d’un dossier choisi pour un geste (PathGrants)', () => {
     const g = chosen('importDocuments');
     expect(await g.check('imports.scanDocuments', { directory: dir }, NONE)).toBeNull();
     expect(await g.check('imports.recordDocuments', { directory: join(dir, 'sous') }, NONE)).toBeNull();
+    // Chaque fichier relevé est ensuite ajouté (nouveau document ou nouvelle version) : permis, en lecture.
+    expect(await g.check('documents.importFile', { sourcePath: join(dir, 'sous', 'note.docx') }, NONE)).toBeNull();
+    expect(await g.check('documents.importVersion', { sourcePath: join(dir, 'sous', 'note.docx') }, NONE)).toBeNull();
+    expect(reasonOf(await g.check('documents.exportPdf', { targetPath: join(dir, 'sous', 'x.pdf') }, NONE))).toBe('path_not_chosen');
     expect(reasonOf(await g.check('documents.setFolder', { folderPath: dir }, NONE))).toBe('path_not_chosen');
     expect(reasonOf(await g.check('backup.scheduleSet', { destination: dir }, NONE))).toBe('path_not_chosen');
     const t = chosen('transcriptionModel');
@@ -92,14 +96,29 @@ describe('accord d’un dossier choisi pour un geste (PathGrants)', () => {
     }
   });
 
-  it('geste inconnu ou absent : lecture du contenu seulement, jamais l’écriture', async () => {
+  it('geste inconnu ou absent : aucun accord', async () => {
     for (const params of [{}, { purpose: 'inconnu' }, null]) {
       const g = new PathGrants();
       g.noteChoice('shell.chooseDirectory', params, dir);
-      expect(await g.check('imports.scanDocuments', { directory: dir }, NONE)).toBeNull();
+      expect(reasonOf(await g.check('imports.scanDocuments', { directory: dir }, NONE))).toBe('path_not_chosen');
       expect(reasonOf(await g.check('backup.scheduleSet', { destination: dir }, NONE))).toBe('path_not_chosen');
       expect(reasonOf(await g.check('techlog.export', { path: join(dir, 'journal.txt') }, NONE))).toBe('path_not_chosen');
     }
+  });
+
+  it('même dossier choisi pour deux gestes : les deux restent permis (le second choix ne retire pas le premier)', async () => {
+    const g = chosen('importDocuments');
+    g.noteChoice('shell.chooseDirectory', { purpose: 'backupDestination' }, dir);
+    expect(await g.check('imports.scanDocuments', { directory: dir }, NONE)).toBeNull();
+    expect(await g.check('backup.scheduleSet', { destination: dir }, NONE)).toBeNull();
+    expect(reasonOf(await g.check('techlog.export', { path: join(dir, 'journal.txt') }, NONE))).toBe('path_not_chosen');
+  });
+
+  it('dossier choisi pour un espace : seul le contrôle « dossier synchronisé » d’un dossier réseau est permis', async () => {
+    const g = new PathGrants({ platform: 'win32' });
+    g.noteChoice('shell.chooseDirectory', { purpose: 'workspaceLocation' }, '\\\\nas\\Equipe');
+    expect(await g.check('backup.checkDirectory', { path: '\\\\nas\\Equipe\\Mon espace' }, NONE)).toBeNull();
+    expect(reasonOf(await g.check('imports.scanDocuments', { directory: '\\\\nas\\Equipe\\x' }, NONE))).toBe('path_not_chosen');
   });
 
   it('un dossier tapé puis autorisé garde sa règle : l’accès confirmé, pour toute méthode', async () => {

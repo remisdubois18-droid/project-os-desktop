@@ -12,7 +12,7 @@
  * Un accord d'écriture d'un fichier (« Enregistrer sous ») sert **une fois** : il est consommé par la première écriture
  * réussie ; le fichier écrit reste lisible le temps de l'accord (rangement d'un export comme document). Un dossier choisi
  * couvre ce qu'il contient le temps de l'accord, pour le seul geste annoncé à la fenêtre (`purpose`, SAP-03) et avec son
- * accès (lecture, ou lecture et écriture) ; sans geste annoncé, en lecture seulement ; un dossier d'espace, aucun accord ; un
+ * accès (lecture, ou lecture et écriture) ; sans geste annoncé, aucun accord ; un dossier d'espace, aucun accord de contenu ; un
  * dossier trop large (contient le dossier personnel, racine du disque du système, dossier du système), aucun accord. Un
  * dossier tapé puis autorisé (`shell.confirmPath`) couvre ce qu'il contient avec l'accès demandé, pour toute méthode.
  * Les chemins sont comparés sur le chemin réel (liens des dossiers résolus, `realPathOf`), à la casse près sous Windows.
@@ -23,7 +23,7 @@
  */
 import { isAbsolute, posix, win32 } from 'node:path';
 import type { ApiResponse } from '../../core/contracts/api';
-import { DIRECTORY_PURPOSES, guardedPathParams, NETWORK_GUARDED_PATH_PARAMS, PATH_GRANT_MAX_MS, PATH_GRANT_TTL_MS, PATH_NOT_CHOSEN, type PathAccess, type PathNotChosenDetails } from '../../core/contracts/path-access';
+import { DIRECTORY_PURPOSES, guardedPathParams, WORKSPACE_LOCATION_PROBE, NETWORK_GUARDED_PATH_PARAMS, PATH_GRANT_MAX_MS, PATH_GRANT_TTL_MS, PATH_NOT_CHOSEN, type PathAccess, type PathNotChosenDetails } from '../../core/contracts/path-access';
 import { isSymbolicLinkPath, LINK_REFUSAL } from '../util/bounded-file';
 import { isNetworkPath, realPathOf } from '../util/paths';
 import { broadFolderOf } from '../util/system-folders';
@@ -122,9 +122,15 @@ export class PathGrants {
     const key = this.canon(path);
     const now = this.now();
     for (const [k, g] of this.grants) if (!this.alive(g, now)) this.grants.delete(k);
+    // Même dossier choisi pour un autre geste : les deux usages restent permis (le nouveau choix ne retire pas l'ancien).
+    const before = this.grants.get(key);
+    const merged =
+      before && before.scope === 'dir' && grant.scope === 'dir'
+        ? { scope: 'dir' as const, read: before.read || grant.read, write: before.write || grant.write, ...(before.uses && grant.uses ? { uses: [...new Set([...before.uses, ...grant.uses])] } : {}) }
+        : grant;
     this.grants.delete(key);
     const hardExpiresAt = now + this.maxMs;
-    this.grants.set(key, { ...grant, expiresAt: Math.min(now + this.ttl, hardExpiresAt), hardExpiresAt });
+    this.grants.set(key, { ...merged, expiresAt: Math.min(now + this.ttl, hardExpiresAt), hardExpiresAt });
     while (this.grants.size > this.max) this.grants.delete(this.grants.keys().next().value!);
   }
 
@@ -157,8 +163,10 @@ export class PathGrants {
         }
         const purpose = (params as { purpose?: unknown } | null)?.purpose;
         const known = typeof purpose === 'string' && Object.prototype.hasOwnProperty.call(DIRECTORY_PURPOSES, purpose) ? DIRECTORY_PURPOSES[purpose as keyof typeof DIRECTORY_PURPOSES] : null;
-        if (!known) this.add(result, { scope: 'dir', read: true, write: false });
-        else if (known.access !== null) this.add(result, { scope: 'dir', read: true, write: known.access === 'writeDir', uses: known.uses });
+        // Sans geste annoncé (ou inconnu) : aucun accord ; chaque bouton « Parcourir… » de l'écran annonce le sien.
+        if (!known) return;
+        if (known.access !== null) this.add(result, { scope: 'dir', read: true, write: known.access === 'writeDir', uses: known.uses });
+        else if (purpose === 'workspaceLocation') this.add(result, { scope: 'dir', read: true, write: false, uses: WORKSPACE_LOCATION_PROBE });
         return;
       }
       case 'shell.confirmPath': {
