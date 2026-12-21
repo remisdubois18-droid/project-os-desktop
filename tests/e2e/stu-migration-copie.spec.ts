@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { deplierDetailTableauDeBord } from './helpers/blocs-replies';
 
 test('passage d’un projet à une copie de sa méthode, puis annulation', async () => {
   const s = sandbox();
@@ -152,6 +153,7 @@ test('copie déjà utilisée par un projet : disposition non reprise, tableau de
   await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: /Voirie/ }).first().click();
   await ongletProjet(page, 'Tableau de bord');
+  await deplierDetailTableauDeBord(page); // ERG-11 (audit du 21/12) : encarts des modules sous « Voir le détail »
   await expect(page.locator('[data-cockpit="activite"]')).toBeVisible();
   await expect(page.getByTestId('dashboard-method-changed')).toHaveCount(0);
   await app.close();

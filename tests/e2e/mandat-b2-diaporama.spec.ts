@@ -37,6 +37,7 @@ for slide in prs.slides:
     out.append({'texts': texts, 'notes': slide.notes_slide.notes_text_frame.text if slide.has_notes_slide else None})
 print(json.dumps(out))
 `;
+import { deplierDetailTableauDeBord } from './helpers/blocs-replies';
 const python = (): string | null => {
   for (const c of ['/usr/local/bin/python3', '/usr/bin/python3']) if (existsSync(c) && spawnSync(c, ['-I', '-c', 'import pptx'], { stdio: 'ignore' }).status === 0) return c;
   return null;
@@ -72,6 +73,7 @@ test('diaporama de comité : KPI daté, sans note d’orateur, relu par un lecte
     await expect(dialog).toBeHidden();
   }
 
+  await deplierDetailTableauDeBord(page); // ERG-11 (audit du 21/12) : encarts des modules sous « Voir le détail »
   await page.locator('[data-cockpit="meteo"]').getByRole('button', { name: 'Points d’avancement' }).click();
   const tab = page.getByTestId('reports-tab');
   await tab.getByRole('button', { name: 'Nouveau point' }).click();

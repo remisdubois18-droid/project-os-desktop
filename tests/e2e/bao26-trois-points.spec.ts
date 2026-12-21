@@ -100,7 +100,7 @@ test('estimation à trois points : aide du Studio, publication, saisie 2-4-12 �
   await dialog.getByLabel('Pessimiste').fill('12');
   await dialog.getByLabel('Optimiste').fill('2');
   await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-  await expect(page.getByText(/Modifications enregistrées/)).toBeVisible();
+  await expect(page.locator('.toasts').getByText(/» enregistré \(/)).toBeVisible(); // NOV-19 : notification nommée par le titre
   if (!(await dialog.isVisible())) await page.getByRole('button', { name: 'Recette' }).first().click();
   await expect(dialog.locator('#item-f-charge_estimee')).toHaveText(/^5\s*calculé/);
   await expect(dialog.locator('#item-f-ecart_type')).toHaveText(/^1[.,]7\s*calculé/);
