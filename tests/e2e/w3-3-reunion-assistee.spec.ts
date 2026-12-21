@@ -16,6 +16,7 @@ import { cheminsChoisisEnv, isoToday, launch, sandbox, shot, type Sandbox, optio
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
+import { deplier } from './helpers/reunion-blocs';
 
 // Le saut « application empaquetée » ne porte que sur le premier essai (faux moteur, POS_STT_*) : l'essai de la présence remise à « Présent » (D2) se joue aussi sur le produit empaqueté.
 
@@ -169,6 +170,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await expect(dialog(page)).toBeHidden();
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
     await expect(r1).toBeVisible();
+    await deplier(r1.locator('[data-prep-dossier]'));
     await r1.getByRole('button', { name: 'Ajouter à l’ordre du jour : A-1' }).click();
     // Entrée ne soumet rien tant que le bouton d'ajout est désactivé (ajout de A-1 en cours, plus long sous Windows).
     await expect(r1.locator('.meetings-agenda > li')).toHaveCount(1);
@@ -438,7 +440,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await expect(r1b.getByLabel('Faits et échanges')).toHaveValue(/Alex rédige le cahier des charges/);
     await expect(r1b.getByLabel('Décisions et actions validées')).toHaveValue(/A-2 \[Action\] Rédiger le cahier des charges/);
     await expect(r1b.getByLabel('Décisions et actions validées')).toHaveValue(/D-2 \[Décision\] Héberger l’intranet chez un prestataire/);
-    await expect(r1b.getByLabel('Propositions en attente')).toHaveValue('Aucun élément.');
+    await expect(r1b.getByLabel('Propositions en attente')).toHaveValue('');
     await ecran(page, 'compte rendu : brouillon');
     await shot(page, 'w3-3-08-brouillon');
     const mode = r1b.locator('[data-minutes-mode]');
@@ -450,7 +452,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await parle.getByRole('button', { name: /^1\. / }).click();
     await expect(parle.locator('[data-marks-summary]')).toContainText('1 point sur 4 a un repère.');
     await expect(r1b.locator('[data-source-changed]')).toBeVisible(); // le brouillon n’est plus à jour : la publication est refusée
-    await expect(r1b.getByRole('button', { name: 'Publier la version 1' })).toBeDisabled();
+    await expect(r1b.getByRole('button', { name: 'Valider le compte rendu' })).toBeDisabled();
     await r1b.getByRole('button', { name: 'Régénérer à partir de la réunion' }).click();
     await r1b.getByRole('button', { name: 'Confirmer la régénération' }).click();
     await expect(r1b.getByLabel('Faits et échanges')).toHaveValue(/Texte parlé :\n\s+transcription locale simulée/);
@@ -467,11 +469,11 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await expect(r1c.locator('[data-minutes-mode] [data-marks-summary]')).toContainText('1 point sur 4 a un repère.');
     await expect(r1c.getByLabel('Faits et échanges')).toHaveValue(/transcription locale simulée/);
     await expect(r1c.locator('[data-source-changed]')).toHaveCount(0);
-    await r1c.getByRole('button', { name: 'Publier la version 1' }).click();
+    await r1c.getByRole('button', { name: 'Valider le compte rendu' }).click();
     const v1 = r1c.locator('details[data-version="1"]');
     await expect(v1).toContainText('Figée');
     await expect(v1).toContainText('A-2 [Action] Rédiger le cahier des charges');
-    await expect(r1c.getByRole('button', { name: 'Publier la version 2' })).toBeDisabled();
+    await expect(r1c.getByRole('button', { name: 'Valider la version 2' })).toBeDisabled();
     await ecran(page, 'compte rendu publié');
     await shot(page, 'w3-3-10-publie', { hideNotifications: true });
 

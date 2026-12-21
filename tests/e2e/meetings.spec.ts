@@ -13,6 +13,7 @@ import { isoToday, launch, sandbox, shot } from './app';
 import { ouvrirProjet, nouveauProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
+import { deplier } from './helpers/reunion-blocs';
 
 /** Onglet du module (les onglets de module suivent les vues de la méthode, dont la liste « Réunions »). */
 
@@ -61,6 +62,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await expect(r1.getByRole('button', { name: 'Démarrer l’enregistrement' })).toBeDisabled();
 
   // 2. Préparation : le dossier propose l'action ouverte A-1 ; ordre du jour ordonné.
+  await deplier(r1.locator('[data-prep-dossier]'));
   await expect(r1.locator('[data-section="due_soon"] li[data-item-ref="A-1"]')).toContainText('Recenser les besoins');
   await r1.getByRole('button', { name: 'Ajouter à l’ordre du jour : A-1' }).click();
   await expect(r1.locator('.meetings-agenda li').first()).toContainText('A-1 — Recenser les besoins');
@@ -154,12 +156,12 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
 
   // 5. Compte rendu : sections attendues du type par défaut.
   await r1.getByRole('tab', { name: 'Compte rendu' }).click();
-  await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
+  await r1.getByRole('button', { name: 'Commencer le compte rendu' }).click();
   await expect(r1.getByLabel('Participants', { exact: true })).toHaveValue('Présents : Alex\nExcusés : Dominique\nAbsents : Sam');
   await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/Alex rédige le cahier des charges/);
   await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/Notes générales\n\s+Séance constructive\./);
   await expect(r1.getByLabel('Faits et échanges')).not.toHaveValue(/mars/);
-  await expect(r1.getByLabel('Décisions et actions validées')).toHaveValue('Aucun élément.');
+  await expect(r1.getByLabel('Décisions et actions validées')).toHaveValue('');
   await expect(r1.getByLabel('Propositions en attente')).toHaveValue(/\[Action\] Rédiger le cahier des charges \(Responsable : Alex, Échéance : 15\/01\/2099\)/);
   await expect(r1.getByLabel('Propositions en attente')).toHaveValue(/\[Décision\] Héberger l’intranet en interne/);
   await expect(r1.getByLabel('Points incertains')).toHaveValue(/Planning de déploiement\n\s+Déploiement en mars/);
@@ -216,12 +218,12 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await r1.getByRole('button', { name: 'Régénérer à partir de la réunion' }).click();
   await r1.getByRole('button', { name: 'Confirmer la régénération' }).click();
   await expect(r1.getByLabel('Décisions et actions validées')).toHaveValue(/A-2 \[Action\] Rédiger le cahier des charges .* — validation : Camille Test/);
-  await expect(r1.getByLabel('Propositions en attente')).toHaveValue('Aucun élément.');
-  await r1.getByRole('button', { name: 'Publier la version 1' }).click();
+  await expect(r1.getByLabel('Propositions en attente')).toHaveValue('');
+  await r1.getByRole('button', { name: 'Valider le compte rendu' }).click();
   const v1 = r1.locator('details[data-version="1"]');
   await expect(v1).toContainText('Figée');
   await expect(v1).toContainText('A-2 [Action] Rédiger le cahier des charges');
-  await expect(r1.getByRole('button', { name: 'Publier la version 2' })).toBeDisabled();
+  await expect(r1.getByRole('button', { name: 'Valider la version 2' })).toBeDisabled();
   await shot(page, 'c05-compte-rendu-publie', { hideNotifications: true });
 
   // 9. Réunion suivante : A-2 est suggérée (suites de la réunion précédente).
@@ -231,6 +233,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await expect(dialog).toBeHidden();
   const r2 = page.locator('.meetings-meeting[data-meeting-ref="R-2"]');
   await expect(r2).toContainText('réunion précédente : R-1');
+  await deplier(r2.locator('[data-prep-dossier]'));
   await expect(r2.locator('[data-section="previous_outputs"] li[data-item-ref="A-2"]')).toContainText('Rédiger le cahier des charges');
   await expect(r2.getByRole('button', { name: 'Ajouter à l’ordre du jour : A-2' }).first()).toBeVisible();
   await shot(page, 'c06-reunion-suivante');
@@ -333,13 +336,13 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
 
   // Compte rendu publié puis corrigé : nouvelle version motivée, version 1 intacte.
   await r1.getByRole('tab', { name: 'Compte rendu' }).click();
-  await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
-  await expect(r1.locator('[data-publish-info]')).toContainText('Première publication');
-  await r1.getByRole('button', { name: 'Publier la version 1' }).click();
+  await r1.getByRole('button', { name: 'Commencer le compte rendu' }).click();
+  await expect(r1.locator('[data-publish-info]')).toContainText('Valider le compte rendu le fige (version 1)');
+  await r1.getByRole('button', { name: 'Valider le compte rendu' }).click();
   await expect(r1.locator('details[data-version="1"]')).toBeVisible();
   await expect(r1.locator('[data-publish-info]')).toContainText('La version 1 est publiée et figée');
   await expect(r1.locator('[data-publish-info]')).toContainText('Aucune différence avec la version 1 : rien à publier.');
-  await expect(r1.getByRole('button', { name: 'Publier la version 2' })).toBeDisabled();
+  await expect(r1.getByRole('button', { name: 'Valider la version 2' })).toBeDisabled();
   await r1.getByLabel('Faits et échanges').fill('Erratum : périmètre réduit au lot 1.');
   await expect(r1.locator('[data-publish-info]')).toContainText('Sections qui changeront : Faits et échanges (modifiée)');
 
@@ -360,7 +363,7 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
   await again.getByRole('button', { name: 'Reprendre la saisie' }).click();
   await expect(again.getByLabel('Faits et échanges')).toHaveValue('Erratum : périmètre réduit au lot 1.');
   await again.getByLabel('Motif de la correction').fill('Erratum sur le périmètre');
-  await again.getByRole('button', { name: 'Publier la version 2' }).click();
+  await again.getByRole('button', { name: 'Valider la version 2' }).click();
   await expect(again.locator('details[data-version="2"]')).toContainText('correction : Erratum sur le périmètre');
   await again.locator('details[data-version="1"] summary').click();
   await expect(again.locator('details[data-version="1"]')).not.toContainText('Erratum');
@@ -398,7 +401,7 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
   await pending.getByRole('button', { name: 'Confirmer le rejet' }).click();
   await expect(again.locator('tr[data-proposal-title="Rédiger un cahier des charges"]')).toContainText('Doublon de A-1');
   await again.getByRole('tab', { name: 'Compte rendu' }).click();
-  await expect(again.getByRole('button', { name: /Publier la version/ })).toHaveCount(0);
+  await expect(again.getByRole('button', { name: /Valider (le compte rendu|la version)/ })).toHaveCount(0);
   await expect(again.locator('details[data-version="2"]')).toBeVisible();
   await shot(page, 'c08-reunion-annulee');
   await app.close();

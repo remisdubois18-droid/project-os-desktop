@@ -48,6 +48,7 @@ import { startSimulatedRelay } from '../helpers/simulated/mandat-envois-relais';
 import { ensureTestVault, isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { deplier } from './helpers/reunion-blocs';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -266,6 +267,7 @@ test('recette Tablettes sur un poste : deux comités d’un trait, support daté
 
     // 2. Support daté : diaporama du point joint au dossier ; date et météo du point en première diapositive.
     const dossier = r1.locator('[data-seance-dossier]');
+    await deplier(dossier);
     const support = join(s.root, 'Support-comite-1.pptx');
     await stubSave(app, support);
     await dossier.locator('[data-seance-attach-deck]').click();
@@ -294,6 +296,7 @@ test('recette Tablettes sur un poste : deux comités d’un trait, support daté
     // Dossier de R-1 : la V2 de la présentation corrigée et le PV joints.
     const m1 = await ouvrirReunion(page, 'R-1');
     const d1 = m1.locator('[data-seance-dossier]');
+    await deplier(d1);
     await d1.locator('[data-seance-document]').selectOption(recu.item.id);
     await expect(d1.locator('[data-seance-version] option').first()).toContainText('Version 2');
     await d1.locator('[data-seance-attach-version]').click();
@@ -389,7 +392,7 @@ test('recette Tablettes sur un poste : deux comités d’un trait, support daté
     await cloturer(page, m1);
     await m1.getByRole('tab', { name: 'Compte rendu' }).click();
     await expect(m1.getByLabel('Réserves ouvertes')).toHaveValue(/RS-1 Test hors ligne non fait/);
-    await m1.getByRole('button', { name: 'Publier la version 1' }).click();
+    await m1.getByRole('button', { name: 'Valider le compte rendu' }).click();
     const cr1v1 = m1.locator('details[data-version="1"]');
     await expect(cr1v1).toContainText('Figée');
     await expect(cr1v1).toContainText('RS-1 Test hors ligne non fait');
@@ -416,6 +419,7 @@ test('recette Tablettes sur un poste : deux comités d’un trait, support daté
     const r2 = page.locator('.meetings-meeting[data-meeting-ref="R-2"]');
     await expect(r2).toBeVisible();
     // RS-1 créée en séance du comité 1 : « Autres éléments créés depuis le … » de la préparation de R-2, encore ouverte.
+    await deplier(r2.locator('[data-prep-dossier]'));
     const suivie = r2.locator('[data-section="since_previous"] li[data-item-ref="RS-1"]');
     await expect(suivie).toContainText('Test hors ligne non fait');
     await expect(suivie).toContainText('Ouverte');
@@ -450,7 +454,7 @@ test('recette Tablettes sur un poste : deux comités d’un trait, support daté
     // B1 (D-310 Q7) : la levée pendant la réunion est proposée sous le point, sans ressaisie.
     const levee = `Réserve RS-1 « Test hors ligne non fait » levée le ${formatDateFr(today)}`;
     expect(await m2.getByLabel('Faits et échanges').inputValue()).toContain(`la direction lève la réserve RS-1.\n   ${levee}`);
-    await m2.getByRole('button', { name: 'Publier la version 1' }).click();
+    await m2.getByRole('button', { name: 'Valider le compte rendu' }).click();
     await expect(m2.locator('details[data-version="1"]')).toContainText('Figée');
     const panel2 = await envoyer(m2, 'direction@exemple.test', 1);
     await expect(panel2.locator('[data-send-mail-sent]')).toContainText('envoyé avec la pièce jointe CR-R-2-v1.html');
@@ -472,7 +476,7 @@ test('recette Tablettes sur un poste : deux comités d’un trait, support daté
     await c1.getByLabel('Faits et échanges').fill('Recette validée sous réserve du test hors ligne. Erratum : test hors ligne prévu jeudi.');
     await c1.getByRole('button', { name: 'Enregistrer les corrections' }).click();
     await c1.getByLabel('Motif de la correction').fill('Échéance du test hors ligne corrigée');
-    await c1.getByRole('button', { name: 'Publier la version 2' }).click();
+    await c1.getByRole('button', { name: 'Valider la version 2' }).click();
     await expect(c1.locator('details[data-version="2"]')).toContainText('Figée');
     // Panne : le relais refuse d'acheminer vers une adresse ; refus nommé, rien n'est remis, l'échec est listé.
     relay.relayDenied = ['marie.martin@exemple.test'];

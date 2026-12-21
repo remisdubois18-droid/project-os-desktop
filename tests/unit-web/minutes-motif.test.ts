@@ -41,20 +41,20 @@ describe('motif de la correction (SCR-F3)', () => {
   it('première publication : aucun motif demandé', () => {
     const html = render('A', []);
     expect(html).not.toContain('Motif de la correction');
-    expect(publishButton(html, 'Publier la version 1')).not.toContain('disabled');
+    expect(publishButton(html, 'Valider le compte rendu')).not.toContain('disabled');
   });
 
   it('version publiée sans différence : pas de motif, rien à publier, bouton désactivé', () => {
     const html = render('A', [version([section('A')])]);
     expect(html).toContain('Aucune différence avec la version 1 : rien à publier.');
     expect(html).not.toContain('Motif de la correction');
-    expect(publishButton(html, 'Publier la version 2')).toContain('disabled');
+    expect(publishButton(html, 'Valider la version 2')).toContain('disabled');
   });
 
   it('brouillon différent de la version publiée : motif affiché et obligatoire, bouton désactivé tant qu’il est vide', () => {
     const html = render('B', [version([section('A')])]);
     expect(html).toContain('Motif de la correction');
     expect(html).toContain('class="required"');
-    expect(publishButton(html, 'Publier la version 2')).toContain('disabled');
+    expect(publishButton(html, 'Valider la version 2')).toContain('disabled');
   });
 });
