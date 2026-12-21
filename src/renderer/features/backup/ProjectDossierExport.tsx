@@ -36,6 +36,12 @@ export function dossierProjectChoices(list: readonly ProjectSummary[] | null | u
 /** Mot de passe acceptable : même règle que l'espace (12 caractères, mots courants refusés), confirmé à l'identique. */
 export const dossierPasswordOk = passwordOk;
 
+/** Pourquoi le bouton d'export est grisé (ERG-17) : projet à choisir, puis mot de passe de la forme chiffrée ; `null` sinon. */
+export function dossierWhy(projectId: string, plain: boolean, pw: string, pw2: string): string | null {
+  if (projectId === '') return 'Choisissez d’abord le projet dont vous voulez exporter le dossier.';
+  return plain ? null : passwordBlocker(pw, pw2);
+}
+
 /** Le bouton d'export est actif : un projet choisi, aucune opération en cours, et pour la forme chiffrée un mot de passe confirmé. */
 export function dossierCanExport(s: { projectId: string; plain: boolean; pw: string; pw2: string; busy: boolean }): boolean {
   if (s.busy || s.projectId === '') return false;
@@ -183,21 +189,25 @@ export function ProjectDossierCard({ busy, fixed, onRunning }: { busy: boolean; 
           <Button
             disabled={!dossierCanExport({ projectId, plain, pw, pw2, busy: active })}
             onClick={() => void run(false)}
-            aria-describedby={passwordBlocker(pw, pw2) ? 'backup-dossier-pw-why' : undefined}
+            aria-describedby={dossierWhy(projectId, plain, pw, pw2) ? 'backup-dossier-pw-why' : undefined}
           >
             Exporter le dossier…
           </Button>
-          {passwordBlocker(pw, pw2) && (
-            <p className="muted small" id="backup-dossier-pw-why" data-testid="backup-dossier-pw-why">
-              {passwordBlocker(pw, pw2)}
-            </p>
-          )}
         </>
       )}
       {plain && (
-        <Button disabled={!dossierCanExport({ projectId, plain, pw, pw2, busy: active })} onClick={() => setWarning(true)}>
+        <Button
+          disabled={!dossierCanExport({ projectId, plain, pw, pw2, busy: active })}
+          onClick={() => setWarning(true)}
+          aria-describedby={dossierWhy(projectId, plain, pw, pw2) ? 'backup-dossier-pw-why' : undefined}
+        >
           Exporter le dossier en clair…
         </Button>
+      )}
+      {dossierWhy(projectId, plain, pw, pw2) && (
+        <p className="muted small" id="backup-dossier-pw-why" data-testid="backup-dossier-pw-why">
+          {dossierWhy(projectId, plain, pw, pw2)}
+        </p>
       )}
       {fixed && running && <OperationProgress label="Export du dossier" progress={progress} />}
       {result && (

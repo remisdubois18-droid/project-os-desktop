@@ -107,12 +107,19 @@ const keyId = createHash('sha256').update(publicKey.export({ type: 'spki', forma
 const trusted = readFileSync(join(root, 'src', 'main', 'updates', 'trusted-keys.ts'), 'utf8');
 // Date de fin et rôle de la clé, lus dans son bloc de trusted-keys.ts (EFC-12) : une clé périmée ne signe plus ; une clé
 // qui le sera dans moins de 90 jours le fait dire ; la clé de secours signe seulement la version qui retire une clé.
-const keyBlock = new RegExp(`id: '${keyId}'[^}]*`).exec(trusted)?.[0] ?? '';
-const expiresAt = /expiresAt: '(\d{4}-\d{2}-\d{2})'/.exec(keyBlock)?.[1];
-if (expiresAt) {
-  const end = Date.parse(`${expiresAt}T23:59:59`);
-  if (end < Date.now()) fail(`La clé ${keyId} est arrivée à sa date de fin (${expiresAt}) : les postes refuseraient cet avis. Signez avec la clé suivante.`);
-  if (end - Date.now() < 90 * 86_400_000) console.warn(`ATTENTION : la clé ${keyId} arrive à sa date de fin le ${expiresAt}. Ajoutez la clé suivante dans trusted-keys.ts dès cette version.`);
+// Bloc `{ … }` de la clé, quel que soit l'ordre de ses champs (le PEM ne contient pas d'accolade).
+const keyBlock = new RegExp(`\\{[^{}]*\\bid: '${keyId}'[^{}]*\\}`).exec(trusted)?.[0] ?? '';
+const expiresField = /expiresAt: '([^']*)'/.exec(keyBlock)?.[1];
+if (expiresField !== undefined) {
+  // Même lecture que les postes (`keyExpired`) : un jour qui n'existe pas au calendrier vaut clé périmée.
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(expiresField);
+  const last = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+  if (!m || !last || last.getFullYear() !== Number(m[1]) || last.getMonth() !== Number(m[2]) - 1 || last.getDate() !== Number(m[3])) {
+    fail(`La date de fin de la clé ${keyId} (« ${expiresField} ») n'existe pas au calendrier : les postes refuseraient cet avis. Corrigez trusted-keys.ts.`);
+  }
+  const end = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1).getTime();
+  if (end <= Date.now()) fail(`La clé ${keyId} est arrivée à sa date de fin (${expiresField}) : les postes refuseraient cet avis. Signez avec la clé suivante.`);
+  if (end - Date.now() < 90 * 86_400_000) console.warn(`ATTENTION : la clé ${keyId} arrive à sa date de fin le ${expiresField}. Ajoutez la clé suivante dans trusted-keys.ts dès cette version.`);
 }
 if (/role: 'secours'/.test(keyBlock)) console.warn(`ATTENTION : la clé ${keyId} est la clé de secours. Elle ne sert qu’à publier la version qui retire une clé perdue ou volée (docs/exploitation/MISES_A_JOUR.md).`);
 

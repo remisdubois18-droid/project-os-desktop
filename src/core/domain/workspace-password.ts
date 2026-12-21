@@ -180,6 +180,20 @@ export function secretPasswordProblem(password: string, use: SecretPasswordUse):
   return null;
 }
 
+/**
+ * Pourquoi le bouton qui pose un nouveau mot de passe (fichier chiffré ou coffre) est grisé (ERG-17 : un bouton grisé dit
+ * pourquoi), en français simple ; `null` quand le mot de passe est prêt. `mismatchShown` : l'écran dit déjà sous les champs
+ * que les deux saisies diffèrent (pas de répétition).
+ */
+export function newPasswordBlocker(pw: string, pw2: string, use: SecretPasswordUse, mismatchShown = false): string | null {
+  if (pw.length === 0) return 'Saisissez et confirmez le mot de passe pour activer ce bouton.';
+  const problem = secretPasswordProblem(pw, use);
+  if (problem) return problem;
+  if (pw2.length === 0) return 'Confirmez le mot de passe pour activer ce bouton.';
+  if (pw !== pw2) return mismatchShown ? null : 'Les deux mots de passe ne correspondent pas.';
+  return null;
+}
+
 /** Robustesse estimée d'un mot de passe : `refuse` (la règle le refuse), `faible`, `moyen` ou `bon`. */
 export type PasswordStrength = 'refuse' | 'faible' | 'moyen' | 'bon';
 
