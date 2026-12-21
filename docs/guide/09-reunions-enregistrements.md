@@ -545,7 +545,8 @@ programmée réussit (la rotation efface au plus vingt sauvegardes par passage) 
 sont jamais remplacées. Celles que la rotation n’effacera jamais (ancien dossier de sauvegarde, mises à l’écart, en lecture
 seule ou modifiées) sont comptées à part : à effacer à la main ; celles d’un dossier injoignable au moment de l’effacement
 (clé débranchée, dossier absent) aussi, sans date : elles y sont peut-être encore. Les sauvegardes de sécurité faites
-avant une mise à jour de l’espace (sous-dossier « files/backup/auto ») ne sont jamais remplacées. Les copies faites à la
+avant une mise à jour de l’espace (sous-dossier « files/backup/auto ») : les 3 plus récentes sont gardées, les plus
+anciennes sont effacées après chaque mise à jour réussie de l’espace ; « Supprimer… » (page Sauvegarde) en retire une. Les copies faites à la
 main restent telles quelles. Project OS ne modifie ni n’efface aucune de ces sauvegardes : à vous de les effacer à la main
 si une personne demande l’effacement de sa voix.
 

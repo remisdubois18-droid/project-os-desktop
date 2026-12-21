@@ -1,6 +1,6 @@
 /** Écran « Sauvegarde et restauration » (UC-03) : sauvegarder, vérifier, restaurer, exporter. */
 import { useContext, useEffect, useState } from 'react';
-import type { BackupInfo, BackupInspection, ScheduleRhythmView, ScheduleView } from '../../../core/contracts/api/backup';
+import type { AutomaticBackup, BackupInfo, BackupInspection, ScheduleRhythmView, ScheduleView } from '../../../core/contracts/api/backup';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, Modal, formatDateTime } from '../../components/ui';
@@ -18,6 +18,7 @@ import { useAnchorFocus } from '../../components/anchor-focus';
 import { NavigationContext, sectionAnchorOf } from '../../shell/navigation';
 import './backup.css';
 import { MoreHelp } from '../../components/MoreHelp';
+import { plural } from '../../components/text';
 import { OtherActions } from '../../components/OtherActions';
 
 type Result =
@@ -321,7 +322,13 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
   );
 }
 
-/** État lisible de la programmation : réglage, dernière réussite, échec, coffre, dossier synchronisé. */
+/** Âge d'une sauvegarde, en mots (FSE-02) : « il y a 3 jours », « il y a moins d'un jour ». */
+export function sinceWords(iso: string, now: number = Date.now()): string {
+  const days = Math.max(0, Math.floor((now - Date.parse(iso)) / 86_400_000));
+  return days === 0 ? 'il y a moins d’un jour' : `il y a ${plural(days, 'jour', 'jours')}`;
+}
+
+/** État lisible de la programmation : réglage, dernière réussite (avec son âge), échec, coffre, dossier synchronisé. */
 function ScheduleState({ data }: { data: ScheduleView }) {
   const { settings } = data;
   return (
@@ -346,7 +353,9 @@ function ScheduleState({ data }: { data: ScheduleView }) {
             {describeRhythm(settings.rhythm)} · {settings.keep == null ? 'tout est gardé' : `les ${settings.keep} dernières sont gardées`}
           </dd>
           <dt>Dernière réussite</dt>
-          <dd data-testid="backup-schedule-last">{data.lastSuccessAt ? `${formatDateTime(data.lastSuccessAt)}${data.lastFileName ? ` — ${data.lastFileName}` : ''}` : 'aucune pour le moment'}</dd>
+          <dd data-testid="backup-schedule-last">
+            {data.lastSuccessAt ? `${formatDateTime(data.lastSuccessAt)} (${sinceWords(data.lastSuccessAt)})${data.lastFileName ? ` — ${data.lastFileName}` : ''}` : 'aucune pour le moment'}
+          </dd>
           <dt>Prochaine échéance</dt>
           <dd>{data.nextSlotAt ? formatDateTime(data.nextSlotAt) : '—'}</dd>
         </dl>
@@ -370,6 +379,33 @@ function ScheduleState({ data }: { data: ScheduleView }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Copies de sécurité d'avant mise à jour gardées après une mise à jour réussie (`BEFORE_UPDATE_KEEP` du module de sauvegarde). */
+const BEFORE_UPDATE_KEEP = 3;
+
+/** Confirmation de la suppression d'une sauvegarde de sécurité d'avant mise à jour (RCD-09) : « Annuler » ne fait que fermer. */
+export function DeleteAutomaticConfirm({ backup, busy, onCancel, onConfirm }: { backup: AutomaticBackup; busy: boolean; onCancel: () => void; onConfirm: () => void }) {
+  return (
+    <Modal
+      title="Supprimer cette sauvegarde de sécurité ?"
+      onClose={onCancel}
+      footer={
+        <>
+          <Button onClick={onCancel}>Annuler</Button>
+          <Button variant="danger" disabled={busy} onClick={onConfirm}>
+            Supprimer définitivement
+          </Button>
+        </>
+      }
+    >
+      <p data-testid="backup-auto-delete-text">
+        La sauvegarde du {formatDateTime(backup.createdAt)} ({formatBytes(backup.size)}) sera effacée de ce PC, sans corbeille. Elle permettait de revenir à l’état de
+        l’espace d’avant cette mise à jour.
+      </p>
+      <p>Vos autres sauvegardes ne sont pas touchées.</p>
+    </Modal>
   );
 }
 
@@ -448,6 +484,8 @@ export function BackupPage() {
   /** Fichier en attente d'un mot de passe avant vérification (enveloppe chiffrée). */
   const [inspectPending, setInspectPending] = useState<string | null>(null);
   const [inspectPw, setInspectPw] = useState('');
+  /** RCD-09 : sauvegarde de sécurité dont la suppression attend la confirmation de la personne. */
+  const [deleteAuto, setDeleteAuto] = useState<AutomaticBackup | null>(null);
   // Suivi permanent : une opération lancée avant l'affichage de l'écran (navigation) reste visible et annulable.
   const progress = useBackupProgress(true);
   // La barre de tête d'un passage programmé se tait sur cet écran, qui a la sienne (§ 4.A 6).
@@ -726,7 +764,10 @@ export function BackupPage() {
         <h2 id="backup-autos-title">Sauvegardes automatiques</h2>
         <p className="muted small">
           Créées avant chaque mise à jour de structure de l’espace, dans le dossier <code>files/backup/auto</code> de l’espace
-          (exclues des sauvegardes manuelles).
+          (exclues des sauvegardes manuelles). Les {BEFORE_UPDATE_KEEP} plus récentes sont gardées : les plus anciennes sont effacées après une mise à jour réussie.
+        </p>
+        <p className="muted small" data-testid="backup-autos-local">
+          Elles restent sur ce PC et ne s’ouvrent qu’ici : elles ne remplacent pas une sauvegarde gardée hors du PC (clé USB, disque externe, lecteur réseau).
         </p>
         <ErrorBanner error={autos.error} />
         {autos.loading && !autos.data && !autos.error && (
@@ -767,7 +808,10 @@ export function BackupPage() {
                             Restaurer…
                           </Button>
                         </>
-                      )}
+                      )}{' '}
+                      <Button size="sm" variant="ghost" disabled={running} onClick={() => setDeleteAuto(a)} aria-label={`Supprimer la sauvegarde automatique du ${formatDateTime(a.createdAt)}`}>
+                        Supprimer…
+                      </Button>
                     </td>
                   </tr>
                 ))}
@@ -779,6 +823,25 @@ export function BackupPage() {
       </OtherActions>
 
       {restore && <RestoreBackupDialog initialPath={restore.path} onClose={() => setRestore(null)} />}
+      {deleteAuto && (
+        <DeleteAutomaticConfirm
+          backup={deleteAuto}
+          busy={running}
+          onCancel={() => setDeleteAuto(null)}
+          onConfirm={() => {
+            const target = deleteAuto;
+            setDeleteAuto(null);
+            void run('Suppression de la sauvegarde de sécurité…', async () => {
+              try {
+                await call('backup.deleteAutomatic', { fileName: target.fileName });
+                toast.success('Sauvegarde de sécurité supprimée');
+              } finally {
+                autos.reload();
+              }
+            });
+          }}
+        />
+      )}
       {plainWarning && (
         <Modal
           title="Exporter en clair ?"

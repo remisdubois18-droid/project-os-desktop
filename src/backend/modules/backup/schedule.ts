@@ -838,6 +838,11 @@ export const FRESHNESS_DAYS = 7;
 /** Période du minuteur (même gabarit que `hosting/backup-schedule.ts`) et délai du premier passage après l'ouverture. */
 export const SCHEDULE_TICK_MS = 5 * 60 * 1000;
 export const SCHEDULE_FIRST_PASS_MS = 2 * 60 * 1000;
+/**
+ * Retard au-delà duquel une échéance due est dite **manquée** (FSE-02, audit du 21/12/2026) : application ouverte, le minuteur
+ * l'aurait déjà faite ; elle l'a donc été pendant que l'application ou l'espace étaient fermés.
+ */
+export const MISSED_AFTER_MS = 2 * SCHEDULE_TICK_MS;
 /** Rythme par défaut proposé à l'écran : vendredi à 12:00 (décision par défaut de la fiche P8b). */
 export const DEFAULT_RHYTHM: ScheduleRhythm = { kind: 'weekly', day: 5, time: '12:00' };
 /** Un refus de droit n'est retracé au journal qu'une fois par heure et par compte (le minuteur passe toutes les 5 minutes). */
@@ -1053,6 +1058,31 @@ export class ScheduleRunner {
       offer: false,
       unscheduled: null,
     };
+  }
+
+  /**
+   * Fraîcheur avec l'échéance manquée (FSE-02, audit du 21/12/2026), pour le bandeau de tête : programmation réglée, dernière
+   * échéance passée depuis plus de `MISSED_AFTER_MS` sans sauvegarde ni tentative (application ou espace fermés à l'heure
+   * prévue). `automatic` : le minuteur la rattrape de lui-même dans les minutes qui suivent (programmation prête, application
+   * de bureau) ; sinon `blockedMessage` dit pourquoi elle ne se fera pas seule. Une nouvelle tentative après un échec n'est pas
+   * une échéance manquée (l'échec est dit dans la carte, puis par « Sauvegarde ancienne »). Lecture seule ; `missed` est absent
+   * quand rien n'est en retard ou que l'état est illisible (coffre, réglage).
+   */
+  async freshnessView(): Promise<BackupFreshness> {
+    const f = this.freshness();
+    if (!f.configured) return f;
+    let ev: Evaluated;
+    try {
+      ev = await this.evaluate();
+    } catch {
+      return f;
+    }
+    const now = this.now();
+    const due = ev.entry ? isDue(ev.entry, now) : { due: false as const };
+    if (!due.due || due.reason !== 'slot' || now.getTime() - due.slot.getTime() < MISSED_AFTER_MS || ev.status === 'off') return f;
+    const desktop = this.ctx.app.opts.desktop === true;
+    const blockedMessage = ev.status !== 'ready' ? STATUS_MESSAGES[ev.status] : desktop ? null : 'Hors de l’application de bureau, rien ne se lance seul : ouvrez « Sauvegarde et restauration » et utilisez « Sauvegarder maintenant ».';
+    return { ...f, missed: { slotAt: due.slot.toISOString(), automatic: blockedMessage === null, blockedMessage } };
   }
 
   /**
