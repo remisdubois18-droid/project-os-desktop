@@ -27,7 +27,9 @@ async function setup(desktop: boolean) {
   // Lundi 5 octobre 2026, 13 h : réglage après l'échéance de midi (qui ne compte donc pas).
   const clock = { t: new Date(2026, 9, 5, 13, 0, 0).getTime() };
   const app: BackendApp = env.makeApp({ vault, clock: () => new Date(clock.t), desktop });
-  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Espace de test' });
+  // SAP-07 (D-467) : l'application de bureau exige le mot de passe d'un nouvel espace ; clé gardée sur le poste pour que la
+  // réouverture du minuteur ne le redemande pas (même réglage que backup-schedule-run.test.ts).
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Espace de test', ...(desktop ? { password: 'essai-chiffrement', rememberOnStation: true } : {}) });
   const dest = join(env.root, 'cle-usb');
   mkdirSync(dest, { recursive: true });
   await app.call('backup.scheduleSet', { destination: dest, rhythm: DAILY, keep: null, password: PW });
