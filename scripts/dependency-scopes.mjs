@@ -20,8 +20,9 @@ export const LAYER_EXTERNAL = {
 //   écrit par le projet), est retiré des dépendances (audit INT-04, US-021, D-353).
 // - pdfjs-dist : rendu d'une page de PDF en image fixe (SCR-E5a, décision D-42) ; moteur partagé de la séance et de la
 //   visionneuse de l'onglet Documents (B1-VISIONNEUSE-DOCUMENTS, D-59), rangé dans `renderer/components/viewer/` ; lecture du
-//   texte d'un PDF importé pour la recherche plein texte (audit FUN-09), dans le seul processus séparé `backend/pdf-text-worker.ts`
-//   (version « legacy » de pdf.js, prévue pour Node).
+//   texte d'un PDF importé pour la recherche plein texte (audit FUN-09), dans le processus séparé `backend/pdf-text-worker.ts`
+//   (version « legacy » de pdf.js, prévue pour Node ; essais) et, dans l'application, dans la page en bac à sable
+//   `renderer/components/viewer/pdf-text-page.ts` (SAP-06, même version « legacy », regroupée à part).
 // - echarts : graphiques (BAO-6, D-255), import découpé et français dans un seul fichier chargé à la demande
 //   (`renderer/components/chart/echarts-setup.ts`) ; jamais `echarts` entier (toute la bibliothèque entrerait).
 // - @xyflow/react, @dagrejs/dagre : canevas et disposition automatique des schémas (SCHEMAS, D-258), dans `renderer/components/diagram/` seulement.

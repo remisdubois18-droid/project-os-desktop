@@ -255,6 +255,18 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   le menu reste disponible. Si toute la fenêtre est touchée, un message propose « Recharger la fenêtre » au lieu d’une
   fenêtre grise. Le journal technique note ces incidents et les arrêts anormaux de l’application, sans aucune donnée
   personnelle.
+- Import d’un fichier de méthode : sans signature reconnue, l’auteur est dit « écrit dans le fichier, non vérifié » et le
+  code de contrôle ne passe plus pour une preuve d’origine ; ajouter une nouvelle version à une méthode déjà utilisée
+  demande d’écrire le nom de la méthode. La fiche du projet signale une version « importée d’un fichier » avant de migrer.
+- Une présentation piégée (qui annonce un contenu énorme une fois décompressée) est refusée à l’import, et l’aperçu ou
+  l’export PDF ne bloque plus la mémoire de l’ordinateur.
+- Un document produit depuis un modèle reçu de l’extérieur (par courriel, par exemple) garde sous Windows la marque
+  « venu d’Internet » du modèle : Word l’ouvre en mode protégé, ses macros restent bloquées.
+- Pièce jointe d’une carte qui peut lancer un programme : « Ouvrir » la montre dans son dossier avec un avis visible, et un
+  nom de fichier qui cache son vrai type (lettres inversées) est refusé.
+- Une aide compilée, une image disque, un complément Excel, une connexion à distance ou un paquet d’installation ne
+  peuvent plus être joints à une carte : un message explique pourquoi. Les pièces déjà jointes restent là.
+- Le texte des PDF reçus est lu dans un espace fermé, sans accès au réseau ni aux fichiers de l’ordinateur.
 
 ## 0.9.0
 

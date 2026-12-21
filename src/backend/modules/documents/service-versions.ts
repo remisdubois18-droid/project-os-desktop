@@ -528,7 +528,8 @@ export abstract class DocumentVersions extends DocumentRendering {
       projectId: details.project_id,
     });
     // SEC-N17 (D-377) : un document produit ici par Project OS n'est pas « venu d'Internet » (sauf origine déjà relevée).
-    if (plan.source === 'generated') noteGeneratedOrigin(this.s.db, details.document_id, this.s.now());
+    // ATQ-02 : la zone d'un modèle venu d'Internet passe au document produit (ses macros sont celles du modèle).
+    if (plan.source === 'generated') noteGeneratedOrigin(this.s.db, details.document_id, this.s.now(), plan.templateVersionId);
   }
 
   /** SEC-N17 (D-377) : marque « venu d'Internet » posée sur le fichier à ouvrir quand l'origine du document la demande. */
