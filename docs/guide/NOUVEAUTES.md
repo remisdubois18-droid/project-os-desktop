@@ -247,6 +247,9 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Note de cadrage : dans « Documents », le bouton bleu « Créer un livrable (note de cadrage…) » la prépare et la génère dans
   la même fenêtre ; il prévient d’abord si des rubriques de la fiche projet qu’elle reprend sont vides et ouvre la fiche, la
   section « Cadrage » dépliée. « Générer un document » sans modèle prêt propose « Créer une note de cadrage ».
+- Méthode simple 1.14.0 : la fiche d’un document a deux sections repliées, « Procès-verbal de mise en production » et
+  « Dossier d’exploitation » ; ce que vous y saisissez remplit ces deux modèles fournis. Un projet en 1.13.0 y passe sans
+  rien perdre.
 
 ## 0.9.0
 
