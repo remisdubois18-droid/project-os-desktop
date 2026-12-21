@@ -45,12 +45,13 @@ async function readings(app: BackendApp, projectId: string) {
   const listed = (await app.call('projects.list')).find((x) => x.id === projectId)!;
   const { lastActivity: _a, projectId: _i, name: _n, ...portfolio } = row as unknown as Record<string, unknown>;
   const { id: _id, name: _nm, rev: _r, createdAt: _c, updatedAt: _u, updatedBy: _ub, createdBy: _cb, ...list } = listed as unknown as Record<string, unknown>;
-  const { overdue, blocked, nextAction: next, alerts, ...rest } = cockpit as unknown as Record<string, unknown>;
+  // ERG-11 (audit du 21/12) : `nextActionOnTime` porte aussi le nom du responsable ; seul son choix (identifiant) est comparé.
+  const { overdue, blocked, nextAction: next, nextActionOnTime: onTime, alerts, ...rest } = cockpit as unknown as Record<string, unknown>;
   // Constat TL1 : l'encart « Prochaine action » écrit le nom du responsable de la carte (affichage seul). Le choix de la
   // carte, sa date et son état sont comparés ; le nom du responsable est relevé à part.
   const { assignee: nextAssignee, ...nextAction } = (next ?? {}) as Record<string, unknown>;
   return {
-    cockpit: JSON.parse(JSON.stringify({ overdue: (overdue as unknown[]).length, blocked, nextAction, alerts, rest }).replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, 'ID')),
+    cockpit: JSON.parse(JSON.stringify({ overdue: (overdue as unknown[]).length, blocked, nextAction, onTimeId: (onTime as { id?: string } | null)?.id ?? null, alerts, rest }).replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, 'ID')),
     nextAssignee,
     lateIds: computeCockpit(def, items, TODAY).overdue.length, // même règle que `overdueIds` du renderer (qui n'en retient que les identifiants) ; pas d'import d'un fichier .tsx dans le projet node
     cardsListed: { total: cards.total, count: cards.entries.length },

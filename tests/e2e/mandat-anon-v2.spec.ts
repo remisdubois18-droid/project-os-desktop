@@ -20,6 +20,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 import { autresGestes } from './helpers/autres-gestes';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 const FIX = resolve('tests/fixtures/mandat-r1-sources');
 const NOTICE = { purpose: 'Rédiger le compte rendu.', controller: 'Direction de projet', recipients: 'Équipe projet', contact: 'Claire', other: '' };
 const PSEUDO = /^Personne \d+$/;
@@ -122,6 +123,7 @@ test('COPIL publié, transcription effacée par la conservation, rôles du proje
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /R-1 / }).click();
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);
     await panel.getByRole('button', { name: 'Importer une transcription…' }).click();
     const dialog = page.getByRole('dialog', { name: 'Importer une transcription' });
@@ -142,9 +144,9 @@ test('COPIL publié, transcription effacée par la conservation, rôles du proje
     await spoken.getByRole('button', { name: 'Un point commence ici' }).nth(1).click();
     await spoken.getByRole('button', { name: '2. Budget' }).click();
     await expect(spoken.locator('[data-marks-summary]')).toHaveText('2 points sur 2 ont un repère.');
-    await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
+    await r1.getByRole('button', { name: 'Commencer le compte rendu' }).click();
     await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/Paul Durand : Le budget révisé est prêt\./);
-    await r1.getByRole('button', { name: 'Publier la version 1' }).click();
+    await r1.getByRole('button', { name: 'Valider le compte rendu' }).click();
     await expect(r1.locator('[data-publish-info]')).toContainText('La version 1 est publiée');
 
     // Conservation des transcriptions : règle d'un jour.

@@ -87,7 +87,7 @@ test('dépendance fin → début : même retard au Gantt et aux onglets « Dépe
   await shot(page, 'mandat-l1-onglet-dependances');
 
   // Section « Portefeuille », onglet « Dépendances » : idem.
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await expect(page.getByRole('heading', { level: 1, name: 'Portefeuille' })).toBeVisible();
   // Vue « Dépendances » de l'écran du portefeuille (sous « Autres vues », D-447), pas la barre du projet.
   await vuePortefeuille(page, 'Dépendances');

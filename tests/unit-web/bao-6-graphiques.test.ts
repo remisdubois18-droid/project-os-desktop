@@ -428,10 +428,11 @@ group('avancement du portefeuille', () => {
 
 group('montage dans les écrans existants : ajout seulement', () => {
   const read = (p: string) => fs.readFileSync(cheminDe(new URL(`../../src/renderer/features/${p}`, import.meta.url)), 'utf8');
-  it('onglet Budget : entre les alertes (totaux) et les lignes', () => {
+  it('onglet Budget : après les alertes et les lignes, sous « Détail des calculs » (NOV-12, audit du 21/12)', () => {
     const s = read('finance/BudgetTab.tsx');
     expect(s.indexOf('<BudgetChart summary={s} />')).toBeGreaterThan(s.indexOf('data-finance="alertes"'));
-    expect(s.indexOf('<BudgetChart summary={s} />')).toBeLessThan(s.indexOf('aria-labelledby="finance-lines-title" data-finance="lignes"'));
+    expect(s.indexOf('<BudgetChart summary={s} />')).toBeGreaterThan(s.indexOf('aria-labelledby="finance-lines-title" data-finance="lignes"'));
+    expect(s.indexOf('<BudgetChart summary={s} />')).toBeGreaterThan(s.indexOf('data-finance="detail-calculs"'));
   });
   it('encart du tableau de bord : sous la liste cockpit-figures, qui reste', () => {
     const s = read('finance/BudgetCockpitCard.tsx');

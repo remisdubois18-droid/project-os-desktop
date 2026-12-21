@@ -45,27 +45,28 @@ function item(typeKey: string, state: string, fields: Record<string, unknown> = 
 }
 
 describe('composition du tableau de bord', () => {
-  it('par défaut : encarts fixes, puis encarts des modules utiles avant « À vérifier »', () => {
+  it('par défaut : encarts fixes, « À vérifier » et propositions, puis encarts des modules utiles, puis l’activité (ERG-11)', () => {
     expect(defaultDashboard(def).map((c) => dashboardCardLabel(def, c))).toEqual([
-      // UX-N06 (C5) : la synthèse d'abord (retards, blocages, prochain jalon, décisions), puis l'avancement.
+      // UX-N06 (C5) puis ERG-11 (audit du 21/12) : la synthèse d'abord (retards, blocages, prochain jalon, décisions, prochaine
+      // action et réunion), puis l'avancement, puis ce qui attend une vérification ou une validation.
       'En retard',
       'Blocages',
       'Prochain jalon',
       'Décisions attendues',
-      'Avancement',
       'Prochaine action',
       'Prochaine réunion',
+      'Avancement',
+      'À vérifier',
+      'Propositions à valider',
       // BAO-7 (D12) : météo du projet, encart possible pour toute méthode (`anyMethod`).
       'Météo du projet',
       // Encart possible pour toute méthode, affiché selon le projet (documents sans type « document », NOUVEAU-C-9).
       'Documents à examiner',
-      'À vérifier',
-      'Propositions à valider',
       'Dernières modifications',
     ]);
     const withRisks = withRecommendedRisks(def);
     const cards = defaultDashboard(withRisks);
-    expect(cards.map((c) => (c.kind === 'module' ? `module:${c.key}` : c.kind === 'builtin' ? c.key : c.view)).slice(6, 11)).toEqual(['prochaine-reunion', 'module:reports', 'module:risks', 'module:documents', 'alertes']);
+    expect(cards.map((c) => (c.kind === 'module' ? `module:${c.key}` : c.kind === 'builtin' ? c.key : c.view)).slice(8, 12)).toEqual(['propositions', 'module:reports', 'module:risks', 'module:documents']);
     // « Composer » à partir du défaut garde l'encart des documents : la composition est valide.
     expect(issuesOf({ ...def, dashboard: { cards: defaultDashboard(def) } })).toEqual([]);
   });

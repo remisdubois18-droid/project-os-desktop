@@ -18,6 +18,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 
 const NOTICE = { purpose: 'Rédiger le compte rendu du comité', controller: 'Direction de projet', recipients: 'Membres du comité', contact: 'projet@exemple.invalid', other: '' };
 
@@ -83,6 +84,7 @@ test('test du micro avant le COPIL : sans accord, rien n’est enregistré, arr�
     expect(await rawMicrophone(page)).not.toBe('accordé');
 
     await openMeeting(page, 'Refonte de l’accueil', 'R-1');
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);
     await expect(panel).toContainText('Aucun accord d’enregistrement en vigueur');
     const source = panel.locator('[data-step="source"]');

@@ -14,6 +14,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { deplierDetailTableauDeBord } from './helpers/blocs-replies';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -54,6 +55,7 @@ async function start(page: Page, workspaces: string): Promise<string> {
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByRole('button', { name: '+ Action' })).toBeVisible();
   const projectId = (await api<Array<{ id: string; name: string }>>(page, 'projects.list')).find((p) => p.name === 'Projet COPIL')!.id;
+  await deplierDetailTableauDeBord(page); // ERG-11 (audit du 21/12) : encarts des modules sous « Voir le détail »
   await page.locator('[data-cockpit="meteo"]').getByRole('button', { name: 'Points d’avancement' }).click();
   await newPoint(page, '2026-11-19', 'À surveiller', 'Comité du jeudi');
   await newPoint(page, '2026-12-03', 'En difficulté', 'Hébergeur en retard');

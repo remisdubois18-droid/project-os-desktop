@@ -83,7 +83,7 @@ test('demande qualifiée, acceptée puis devenue projet ; programme, direction e
   const projectId = reqs.requests[0]!.projectId!;
 
   // Programmes : classement hérité, totaux, filtre de la synthèse.
-  await openSection(page, 'Portefeuille');
+  await openSection(page, 'Vue d’ensemble');
   await vuePortefeuille(page, 'Programmes');
   await expect(page.locator('[data-totaux="program"] [data-groupe="Relation usagers"]')).toContainText('1');
   await expect(page.getByLabel('Direction de Rendez-vous en ligne')).toHaveValue('Population');
