@@ -130,7 +130,7 @@ test('audit du 21/12, navigation : réunion, compte rendu, budget, planning, ris
 
     // --- ERG-06 : planning sans élément daté.
     await ongletProjet(page, 'Planning', { exact: true });
-    await expect(page.getByTestId('timeline-empty')).toHaveText('Ajoutez une action avec une date de début ou une échéance (bouton « + Action ») pour la voir ici.');
+    await expect(page.getByTestId('timeline-empty')).toHaveText('Ajoutez une action avec une date de début ou une échéance pour la voir ici.');
     await expect(page.getByTestId('timeline-print-open')).toHaveCount(0);
     await expect(page.getByTestId('timeline-controls')).toHaveCount(0);
     // Choix du propriétaire du 21/12 : « + Action » en haut du Planning, sans menu « Autre… ».
