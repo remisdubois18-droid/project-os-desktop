@@ -209,7 +209,7 @@ export const APP_WEAKENING_SWITCHES = [
   // les processus de la page par un autre programme.
   'remote-allow-origins',
   'js-flags',
-  'allow-file-access-from-files',
+  // (`--allow-file-access-from-files` n'y est pas : Electron le pose lui-même au lancement d'une interface servie par `file:`.)
   'ignore-certificate-errors',
   'renderer-cmd-prefix',
   'utility-cmd-prefix',

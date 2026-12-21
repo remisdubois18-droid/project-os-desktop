@@ -163,6 +163,8 @@ describe('lancement de l’application installée avec des options affaiblissant
       expect(message).toContain('ne démarre donc pas');
     }
     expect(packagedLaunchRefusal(['remote-debugging-port', 'no-sandbox'], false)).toContain('--remote-debugging-port, --no-sandbox');
+    // Posée par Electron lui-même au lancement d'une interface `file:` (relevé sur le paquet Linux) : jamais refusée.
+    expect(weakeningSwitchesPresent((s) => s === 'allow-file-access-from-files')).toEqual([]);
   });
   it('laisse démarrer sans option affaiblissante', () => {
     expect(packagedLaunchRefusal([], false)).toBeNull();
