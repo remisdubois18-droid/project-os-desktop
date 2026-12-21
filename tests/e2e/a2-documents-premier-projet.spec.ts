@@ -301,7 +301,9 @@ test('parcours complet d’une personne seule : espace → projet → PDF → «
   await closeViewer(page);
   // Le modèle d'exemple reste proposé tant qu'aucun modèle n'est publié : la personne ouvre « Générer un document » ailleurs.
   await page.getByRole('button', { name: 'Générer un document' }).click();
-  await expect(page.getByRole('dialog', { name: 'Générer un document' })).toContainText('Aucun modèle publié pour la méthode de ce projet.');
+  // NOV-01 : la fenêtre sans modèle prêt propose le chemin qui aboutit (modèles fournis).
+  await expect(page.getByRole('dialog', { name: 'Générer un document' })).toContainText('Ce projet n’a pas encore de modèle de document prêt.');
+  await expect(page.getByRole('dialog', { name: 'Générer un document' }).getByRole('button', { name: 'Créer une note de cadrage' })).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
   await row(page, 'Plan de projet').click(); // déjà sélectionné : la carte n'est montrée que sans sélection
   await ongletProjet(page, 'Actions', { exact: true });
