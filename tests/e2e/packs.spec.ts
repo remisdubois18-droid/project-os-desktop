@@ -11,6 +11,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox, shot, choisirFichier } from './app';
 import { rubrique, nouveauProjet } from './helpers/espaces';
 import { autresGestes } from './helpers/autres-gestes';
+import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -174,6 +175,7 @@ test('ensembles d’éléments réutilisables : créer, exporter, importer dans 
   await page.getByRole('button', { name: 'Créer une méthode vide' }).click();
   await dialog.getByLabel('Nom de la méthode').fill('Méthode cible');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
+  await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   await page.getByLabel('Nouveau type d’élément').fill('Action');
   await page.getByLabel('Créer des statuts dédiés').uncheck();
@@ -188,11 +190,13 @@ test('ensembles d’éléments réutilisables : créer, exporter, importer dans 
   await expect(plan).toContainText('Section « Coûts » ajoutée (3 champs).');
   await shot(page, 'packs-03-insertion-formulaire');
   await page.getByRole('button', { name: 'Insérer le formulaire dans le brouillon' }).click();
-  // La copie est librement modifiable : la section « Pilotage » est renommée.
+  // La copie est librement modifiable : la section « Pilotage » est renommée (volet « Formulaire » du type).
+  await page.getByRole('region', { name: 'Type Action' }).getByRole('tab', { name: 'Formulaire', exact: true }).click();
   const pilotage = page.getByRole('group', { name: 'Section Pilotage' });
   await pilotage.getByLabel('Intitulé de la section').fill('Pilotage interne');
   await expect(page.getByRole('group', { name: 'Section Pilotage interne' })).toBeVisible();
 
+  await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Statuts' }).click();
   await page.getByText('Insérer des statuts depuis un ensemble d’éléments réutilisables').click();
   await page.getByLabel('Ensemble d’éléments réutilisables').selectOption({ label: 'Suivi des tâches v1.0.0' });
@@ -203,6 +207,7 @@ test('ensembles d’éléments réutilisables : créer, exporter, importer dans 
   await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
 
   // 5. Publier.
+  await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Vues' }).click();
   await page.getByLabel('Libellé de la nouvelle vue').fill('Actions');
   await page.getByRole('button', { name: 'Ajouter la vue' }).click();

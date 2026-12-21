@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
+import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
 
 test('fiche projet en sections : Studio, publication, projet, relance', async () => {
   const s = sandbox();
@@ -26,7 +27,9 @@ test('fiche projet en sections : Studio, publication, projet, relance', async ()
   await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: 'Copier « Méthode simple » v1.3.0' }).click();
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
+  await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Champs du projet' }).click();
+  await page.getByRole('tab', { name: 'Mise en page de la fiche' }).click(); // volet « Mise en page de la fiche » (les champs sont dans l'autre volet)
   const layout = page.getByRole('region', { name: 'Mise en page de la fiche projet' });
   await layout.getByRole('button', { name: 'Organiser en sections' }).click();
   await layout.getByLabel('Intitulé de la nouvelle section').fill('Calendrier');

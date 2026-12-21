@@ -1,25 +1,37 @@
 /**
- * SM-09 — Les 9 onglets de l'éditeur de brouillon sont sous « Plus d’options ▸ Réglages détaillés » : deux éléments `details`
- * repliés à l'ouverture (classes `studio-more` et `studio-reglages`). Un parcours qui ouvre un onglet appelle d'abord cette
- * aide : elle ouvre ce qui est fermé, une seule fois chacun (jamais deux fois : un second clic refermerait). Le harnais
- * (`app.ts`, `depliages`) peut les ouvrir seul comme il ouvre déjà le menu « Plus » : l'aide ne change alors rien.
+ * Éditeur de brouillon d'une méthode : une bascule visible « Vue simple | Réglages avancés » (audit du 21/12/2026, ERG-01 ; elle
+ * remplace les deux replis « Plus d’options ▸ Réglages détaillés » de SM-09). Les dix parties de la méthode sont dans les
+ * réglages avancés ; la frise et le panneau de l'étape sont dans la vue simple. Un parcours qui ouvre une partie appelle d'abord
+ * `ouvrirReglagesDetailles` ; un parcours qui revient à la frise ou au panneau de l'étape appelle `ouvrirVueSimple`. Chaque aide
+ * ne clique que si la vue demandée n'est pas déjà affichée.
  */
 import type { Page } from '@playwright/test';
 
+async function ouvrirVue(page: Page, vue: 'simple' | 'advanced'): Promise<void> {
+  // L'éditeur seul porte la bascule : la galerie, encore affichée un instant après « Créer le brouillon » (D-360), n'en a pas.
+  const bouton = page.locator(`#studio-mode-${vue}`);
+  await bouton.waitFor();
+  if ((await bouton.getAttribute('aria-pressed')) !== 'true') await bouton.click();
+  await page.locator(`#studio-mode-${vue}[aria-pressed="true"]`).waitFor();
+}
+
+/** Ouvre les réglages avancés de l'éditeur (les dix parties de la méthode) ; ne fait rien s'ils sont déjà affichés. */
 export async function ouvrirReglagesDetailles(page: Page): Promise<void> {
-  // SM-12 (passage accordé) : la recherche est bornée à l'éditeur ouvert. La galerie (absente quand l'éditeur est affiché) et les
-  // fenêtres de création (`role="dialog"`) ont aussi un résumé « Plus d’options » : on ne retient que celui qui n'est dans aucune
-  // fenêtre. « Réglages détaillés » n'existe qu'une fois « Plus d’options » ouvert, et seulement dans l'éditeur.
-  // D-360 : la galerie reste affichée un instant après « Créer le brouillon » ; son « Plus d’options » (classe studio-gallery-more)
-  // était alors ouvert à la place de celui de l'éditeur, puis remplacé par l'éditeur au rendu suivant (essai instable, ~1 fois sur 2).
-  const plus = 'details.studio-more:not(.studio-gallery-more):not([role="dialog"] *)';
-  const niveaux = [
-    { resume: page.locator(`${plus} > summary`, { hasText: /^Plus d’options$/ }), ouvert: page.locator(`${plus}[open] > summary`, { hasText: /^Plus d’options$/ }) },
-    { resume: page.locator(`${plus} details.studio-reglages > summary`, { hasText: /^Réglages détaillés$/ }), ouvert: page.locator(`${plus} details.studio-reglages[open] > summary`, { hasText: /^Réglages détaillés$/ }) },
-  ];
-  for (const { resume, ouvert } of niveaux) {
-    await resume.waitFor();
-    if ((await ouvert.count()) === 0) await resume.click();
-    await ouvert.waitFor();
-  }
+  await ouvrirVue(page, 'advanced');
+}
+
+/** Revient à la vue simple de l'éditeur (frise et panneau de l'étape) ; ne fait rien si elle est déjà affichée. */
+export async function ouvrirVueSimple(page: Page): Promise<void> {
+  await ouvrirVue(page, 'simple');
+}
+
+/**
+ * Avant un clic sur une partie de la méthode (« Types d’éléments », « Étapes », « Vues »…) dans un parcours écrit avant la
+ * bascule : si l'éditeur de brouillon est à l'écran, ouvre ses réglages avancés ; ailleurs (onglets d'un projet, qui portent
+ * parfois les mêmes noms), ne fait rien. Attend d'abord que l'écran porte la bascule ou des onglets : la galerie reste
+ * affichée un instant après « Créer le brouillon » (D-360).
+ */
+export async function ouvrirReglagesSiEditeur(page: Page): Promise<void> {
+  await page.locator('#studio-mode-advanced, [role="tab"]').first().waitFor();
+  if ((await page.locator('#studio-mode-advanced').count()) > 0) await ouvrirVue(page, 'advanced');
 }

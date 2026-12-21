@@ -8,9 +8,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const askConfirm = vi.fn<(r: unknown) => Promise<boolean>>();
 vi.mock('../../src/renderer/components/confirm-dialog', () => ({ askConfirm: (r: unknown) => askConfirm(r) }));
 
-const { confirmLeaveGuards, registerDirtyGuard, LEAVE_FORM_MESSAGE } = await import('../../src/renderer/components/leave-guard');
+const leaveGuard = await import('../../src/renderer/components/leave-guard');
+const { confirmLeaveGuards, registerDirtyGuard, LEAVE_FORM_MESSAGE } = leaveGuard;
 const { guardedNavigator, closeWorkspaceGuarded } = await import('../../src/renderer/shell/menu/model');
-const { confirmLeaveDraft, LEAVE_DRAFT_MESSAGE } = await import('../../src/renderer/features/studio/DraftEditor');
 
 // Lecture des sources (le projet web n'a pas les types de Node : import par nom variable, comme `w4-4-confirmations`).
 const nodeFs = 'node:fs';
@@ -73,18 +73,34 @@ describe('W5-1 — confirmLeaveGuards', () => {
   });
 });
 
-describe('W5-1 — confirmLeaveDraft', () => {
-  it('propre : sans fenêtre ; sale : fenêtre de l’application avec la phrase actuelle', async () => {
-    expect(await confirmLeaveDraft(false)).toBe(true);
+// RCI-05 (audit du 21/12/2026) : `confirmLeaveDraft` est retiré ; l'éditeur de méthode déclare sa garde au registre commun et
+// « Retour aux méthodes » passe par `afterLeaveGuards`. Même intention qu'avant, sur la nouvelle structure.
+describe('W5-1 — sortie de l’éditeur de méthode (registre commun)', () => {
+  const { afterLeaveGuards } = leaveGuard;
+  it('propre : sans fenêtre, on part ; sale : fenêtre de l’application avec la phrase actuelle, refus = on reste', async () => {
+    let parti = 0;
+    afterLeaveGuards(() => void (parti += 1));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(parti).toBe(1);
     expect(askConfirm).not.toHaveBeenCalled();
+    let sale = true;
+    const off = registerDirtyGuard({ dirty: () => sale });
     askConfirm.mockResolvedValueOnce(false);
-    expect(await confirmLeaveDraft(true)).toBe(false);
+    afterLeaveGuards(() => void (parti += 1));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(parti).toBe(1);
     expect(askConfirm.mock.calls[0]![0]).toEqual({
-      title: 'Quitter l’éditeur sans enregistrer ?',
-      message: LEAVE_DRAFT_MESSAGE,
+      title: 'Quitter sans enregistrer ?',
+      message: LEAVE_FORM_MESSAGE,
       confirmLabel: 'Quitter sans enregistrer',
-      cancelLabel: 'Continuer à modifier',
+      cancelLabel: 'Continuer la saisie',
     });
+    askConfirm.mockResolvedValueOnce(true);
+    afterLeaveGuards(() => void (parti += 1));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(parti).toBe(2);
+    sale = false;
+    off();
   });
 });
 

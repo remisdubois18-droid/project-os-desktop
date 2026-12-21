@@ -239,3 +239,38 @@ describe('D3 — le pluriel proposé d’un type neuf', () => {
     expect(DEF.objectTypes).toEqual(avant);
   });
 });
+
+describe('STU-17 — valeur de comparaison vide, question lue et visée par la même règle de la méthode', () => {
+  const vise = (when: Souple, effet: Souple): Souple => ({ id: 'regle_y', label: 'Essai', when, then: [effet] });
+  it('une valeur vide est dite sous la règle, selon le type de la question (texte, liste, nombre, case, date)', () => {
+    expect(ruleProblems(DEF, regle(fromFlat(plat('commentaire', 'eq', ''), DEF)))).toEqual(['« Commentaire » : la valeur à comparer est vide, saisissez le texte attendu.']);
+    expect(ruleProblems(DEF, regle({ op: 'eq', field: 'commentaire', value: '   ' }))).toEqual(['« Commentaire » : la valeur à comparer est vide, saisissez le texte attendu.']);
+    expect(ruleProblems(DEF, regle(fromFlat(plat('secteur', 'eq', ''), DEF)))).toEqual(['« Secteur » : la valeur à comparer est vide, choisissez un des choix de la liste.']);
+    expect(ruleProblems(DEF, regle(fromFlat(plat('montant', 'eq', ''), DEF)))).toEqual(['« Montant estimé » : la valeur à comparer est vide, saisissez un nombre.']);
+    expect(ruleProblems(DEF, regle(fromFlat(plat('urgent', 'eq', ''), DEF)))).toEqual(['« Urgent » : la valeur à comparer est vide, choisissez Oui ou Non.']);
+    expect(ruleProblems(DEF, regle(fromFlat(plat('lancement', 'eq', ''), DEF)))).toEqual(['« Date de lancement » : choisissez une date.']);
+    // Dans une condition composée, et parmi les valeurs d'un « est l’un de ».
+    expect(ruleProblems(DEF, regle({ op: 'any', conditions: [{ op: 'eq', field: 'secteur', value: 'nord' }, { op: 'not', condition: { op: 'eq', field: 'commentaire', value: '' } }] }))).toEqual(['« Commentaire » : la valeur à comparer est vide, saisissez le texte attendu.']);
+    expect(ruleProblems(DEF, regle({ op: 'in', field: 'secteur', values: ['nord', ''] }))).toEqual(['« Secteur » : la valeur à comparer est vide, choisissez un des choix de la liste.']);
+  });
+  it('0 et « Non » sont des valeurs : rien n’est dit ; une valeur saisie non plus', () => {
+    expect(ruleProblems(DEF, regle(fromFlat(plat('montant', 'eq', '0'), DEF)))).toEqual([]);
+    expect(ruleProblems(DEF, regle(fromFlat(plat('urgent', 'eq', 'false'), DEF)))).toEqual([]);
+    expect(ruleProblems(DEF, regle(fromFlat(plat('commentaire', 'eq', 'à revoir'), DEF)))).toEqual([]);
+    expect(ruleProblems(DEF, regle(fromFlat(plat('secteur', 'eq', 'sud'), DEF)))).toEqual([]);
+    expect(ruleProblems(DEF, regle(fromFlat(plat('lancement', 'eq', '2027-03-01'), DEF)))).toEqual([]);
+  });
+  it('une question lue par la condition et rendue obligatoire ou facultative par la même règle : une remarque, non bloquante', () => {
+    const texte = '« Commentaire » est à la fois lue par la condition et visée par cette règle de la méthode : vérifiez que c’est voulu.';
+    const oblige = { do: 'require', target: { kind: 'projectField', id: 'commentaire' } };
+    expect(ruleNotes(DEF, vise({ op: 'eq', field: 'commentaire', value: 'à revoir' }, oblige))).toEqual([texte]);
+    expect(ruleNotes(DEF, vise({ op: 'not', condition: { op: 'filled', field: 'commentaire' } }, { ...oblige, do: 'make_optional' }))).toEqual([texte]);
+    // Lue au fond d'une condition composée.
+    expect(ruleNotes(DEF, vise({ op: 'all', conditions: [{ op: 'eq', field: 'secteur', value: 'nord' }, { op: 'any', conditions: [{ op: 'eq', field: 'urgent', value: true }, { op: 'filled', field: 'commentaire' }] }] }, oblige))).toEqual([texte]);
+    expect(ruleProblems(DEF, vise({ op: 'eq', field: 'commentaire', value: 'à revoir' }, oblige))).toEqual([]);
+  });
+  it('cas sains : une autre question visée, ou un document visé : aucune remarque', () => {
+    expect(ruleNotes(DEF, vise({ op: 'eq', field: 'secteur', value: 'nord' }, { do: 'require', target: { kind: 'projectField', id: 'commentaire' } }))).toEqual([]);
+    expect(ruleNotes(DEF, regle({ op: 'eq', field: 'commentaire', value: 'à revoir' }))).toEqual([]);
+  });
+});

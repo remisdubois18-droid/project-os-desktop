@@ -344,6 +344,40 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   d’avance, vous choisissez ; les valeurs retirées sont nommées par le nom du champ (« Coût estimé »), plus par sa clé.
 - Export d’une méthode au format 1 (méthodes fournies, leurs copies, méthodes de l’assistant) : la case « Signer » est
   grisée, avec la raison, au lieu d’échouer à l’export.
+- Reprendre un espace ouvert sur un autre poste : le mot de passe de l’espace est demandé dans l’écran, et le verrou de
+  l’autre poste n’est touché qu’une fois le mot de passe vérifié. Si l’ouverture échoue malgré tout, le verrou de l’autre
+  poste est remis tel quel. Le poste dont l’espace a été repris ne peut plus rien enregistrer : un message le dit et
+  invite à fermer l’espace.
+- Le fichier qui signale qu’un espace est ouvert ne contient plus le nom de l’ordinateur : le message « espace ouvert sur
+  un autre poste » nomme le compte qui l’utilise, et l’historique de l’espace aussi.
+- Si les réglages de ce poste sont abîmés (fichier vide ou tronqué), ils sont repris de leur copie de secours ; sans
+  copie lisible, ils repartent à zéro. Dans les deux cas, l’accueil le dit, et vos espaces ne sont pas touchés.
+- Un point d’avancement, une feuille de temps, un point d’ordre du jour, une communication, une décision d’étape ou un
+  motif de réouverture tapés et pas encore enregistrés : changer de rubrique, de semaine ou de personne demande
+  confirmation, au lieu de perdre la saisie.
+- « Fichiers à vérifier » : un contrôle des fichiers interrompu par une erreur est dit, avec « Relancer », au lieu
+  d’apparaître comme terminé.
+- Rappels : « ce qui me concerne » reconnaît la fiche marquée « moi » dans la liste des personnes, comme « Mon travail ».
+- Budget, valeur acquise et charge : entre minuit et 2 h, la date du jour n’est plus celle de la veille.
+- Montants du budget : 1,005 s’arrondit à 1,01, et un total est toujours égal à la somme des montants affichés de ses
+  lignes (chaque ligne est arrondie au centime, puis les lignes sont additionnées), comme sur une facture.
+- Méthodes, brouillon d’une méthode : les réglages ne sont plus cachés sous « Plus d’options » puis « Réglages
+  détaillés ». Une bascule visible, « Vue simple » ou « Réglages avancés », est en haut de l’éditeur ; les dix parties
+  gardent leurs noms et sont rangées en trois familles (Contenu, Règles et contrôles, Affichage).
+- Réglages avancés d’une méthode : des pages courtes. Une seule étape, une seule vue ou un seul type à la fois, choisi
+  dans une liste à gauche ; chaque champ et chaque prérequis tient sur une ligne et s’ouvre avec « Modifier ».
+- Vue simple d’une méthode : une liste « Ce que vous pouvez adapter » mène d’un clic aux champs, aux types, aux statuts,
+  aux vues et aux règles. La couleur d’une étape se choisit à côté de son nom, et ses réunions sont dans un seul bloc.
+- Brouillon d’une méthode : « Annuler » et « Rétablir » (Ctrl+Z, Ctrl+Y), en haut de l’éditeur, reviennent sur
+  n’importe quelle modification, y compris le retrait d’un champ, d’un statut, d’un type, d’une vue ou d’une règle.
+- Brouillon d’une méthode : « Enregistrer », « Essayer ma méthode » et « Publier… » restent en haut de l’écran quand on
+  fait défiler la page.
+- Retirer un champ du projet lu par une règle : l’explication s’affiche sous le champ, avec un lien « Aller à la règle de la
+  méthode ».
+- Deux étapes qui portent le même nom sont signalées sous le nom et dans les points à vérifier. Une règle dont la valeur
+  à comparer est vide, ou qui lit et vise la même question, est signalée sous la règle.
+- Page d’une méthode : un résumé et un seul bouton principal en tête (« Utiliser pour un projet »), les versions dans un
+  tableau replié, les parties repliées avec leur nombre, et les noms internes rangés sous « Détails techniques ».
 
 ## 0.9.0
 

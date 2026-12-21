@@ -3,6 +3,7 @@
  * décision humaine (validation, réserves, refus, dérogation motivée) et historique des décisions.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useDirtyGuard } from '../../components/leave-guard';
 import type {
   CheckResult,
   MilestoneApprovalView,
@@ -233,6 +234,9 @@ export function DecisionDialog({
   const [reserves, setReserves] = useState('');
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
+  // RCI-05 (audit du 21/12/2026) : commentaire, bilan ou réserves tapés et pas encore enregistrés : quitter la rubrique demande
+  // confirmation (fenêtre de décision d'une étape, d'un point de contrôle ou de la clôture).
+  useDirtyGuard(comment.trim() !== '' || reserves.trim() !== '');
   const commentRequired = commentAlwaysRequired || kind === 'rejected' || kind === 'derogation';
   const commentName = commentLabel ?? (kind === 'derogation' ? 'Motif de l’exception justifiée' : kind === 'rejected' ? 'Motif du refus' : 'Commentaire');
   // Bouton grisé : l'aide du champ manquant le dit et le bouton y est relié (W4-6, D-222).
@@ -438,6 +442,9 @@ function ProjectRoles({ ctx, roles, can }: { ctx: ProjectContext; roles: Project
   const toast = useToast();
   const [error, setError] = useState<ApiError | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  // RCI-05 : nom tapé pour un rôle et pas encore attribué : quitter la rubrique demande confirmation.
+  // Comparé au titulaire actuel : vider un rôle attribué est une modification, retaper le même nom n'en est pas une.
+  useDirtyGuard(Object.entries(drafts).some(([key, d]) => d.trim() !== (roles.find((r) => r.key === key)?.person ?? '').trim()));
   // Absence du titulaire (mandat D-288, j4a) : rôle dont la fenêtre de saisie est ouverte.
   const [absenceOf, setAbsenceOf] = useState<ProjectRoleView | null>(null);
   const allowed = !!can?.('phases.assignRole');

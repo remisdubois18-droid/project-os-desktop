@@ -25,14 +25,14 @@
  * peut lire la clé. Limite écrite (D-315).
  */
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID, scryptSync } from 'node:crypto';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, rmSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import { PosError } from '../../core/contracts/errors';
 import { workspacePasswordProblem } from '../../core/domain/workspace-password';
 import { DB_KEY_BYTES, isPlainDatabaseHeader } from '../db/sqlite';
 import { hardenFile } from '../util/acl';
-import { writeFileAtomic, writePrivateFileDurable } from '../util/files';
+import { renameWithRetrySync, writeFileAtomic, writePrivateFileDurable } from '../util/files';
 
 /** Fichier de la clé de l'espace, dans son dossier, à côté du manifeste. */
 export const KEY_FILE = 'project-os-key.json';
@@ -251,7 +251,7 @@ export function repairKeyFiles(directory: string, file: WorkspaceKeyFile, now: s
   const put = (name: string, c: KeyFileCopy, failure: string): boolean => {
     if (c.state === 'unreadable') return false;
     if (c.state === 'ok' && JSON.stringify(c.file) === JSON.stringify(file)) return false;
-    if (c.state === 'damaged') renameSync(join(directory, name), join(directory, `${name}.abime-${now.replace(/[:.]/g, '-')}`));
+    if (c.state === 'damaged') renameWithRetrySync(join(directory, name), join(directory, `${name}.abime-${now.replace(/[:.]/g, '-')}`));
     writeFileAtomic(join(directory, name), expected, { failure });
     return true;
   };
