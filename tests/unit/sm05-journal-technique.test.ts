@@ -57,7 +57,7 @@ describe('SM-05 (1) — liste fermée de champs : aucune valeur, titre, nom ni c
   });
 
   it('la liste fermée : horodatage, code, clé@version, identifiants techniques, nombres, durées', () => {
-    expect([...TECH_LOG_FIELDS].sort()).toEqual(['at', 'code', 'count', 'durationMs', 'ids', 'method', 'ref', 'systemCode', 'version', 'build', 'process', 'reason', 'exitCode'].sort());
+    expect([...TECH_LOG_FIELDS].sort()).toEqual(['at', 'code', 'count', 'durationMs', 'ids', 'method', 'ref', 'systemCode', 'version', 'build', 'process', 'reason', 'exitCode', 'errorName', 'frames'].sort()); // errorName, frames : RCD-05 (21/12/2026)
   });
 });
 

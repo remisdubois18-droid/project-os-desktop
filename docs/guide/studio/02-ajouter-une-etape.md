@@ -15,18 +15,7 @@
 
 Avec l’assistant, la page **Les étapes** demande **Vos étapes, une par ligne**.
 
-## Capture
-
-Capture à ajouter : la **Frise des étapes** et le panneau d’une étape dans le Studio.
-
 ## Si ça ne marche pas
 
 > « Aucune étape : ajoutez la première. » : la frise est vide, ce n’est pas une erreur.
 > « Donnez un nom au point de validation de l’étape « … ». » : l’assistant veut un nom pour chaque point.
-
-## Où c’est prouvé
-
-- `tests/e2e/sm30-recette-principale.spec.ts` : étape 2 (quatre étapes) et étape 8 (correction dans le panneau de l’étape).
-- `tests/e2e/sm17-documents-attendus.spec.ts` : ouverture d’une étape dans la frise.
-
-État : Vérifié sous Linux. Windows non vérifié ; rien vu par une personne.

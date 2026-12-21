@@ -131,6 +131,14 @@ test('document : tapé puis autorisé, choisi par « Parcourir… », lien refus
       ['backup.create', { destination: join(dir, 'vol.posbackup'), password: 'mot-de-passe-vol-1' }],
       ['extensions.inspect', { path: jamais }],
       ['imports.scanDocuments', { projectId, directory: dir }],
+      // SAP-02 (audit du 21/12/2026) : le fichier de projet reçu passe par la garde ; un fichier absent n'est pas distingué
+      // d'un fichier présent (plus de sonde d'existence), rien n'est lu.
+      // (`secret.txt` n'est pas visé : le lien choisi à l'étape 4 y mène, il est donc couvert.)
+      ['projectfile.inspect', { filePath: jamais }],
+      ['projectfile.inspect', { filePath: join(dir, 'nexiste-pas.posprojet') }],
+      ['projectfile.recognize', { filePath: jamais, name: 'Inconnu' }],
+      ['projectfile.take', { filePath: jamais, expected: { bodySha256: 'a'.repeat(64), offerId: null, motiveRequired: false, signerFingerprint: null } }],
+      ['projectfile.apply', { filePath: jamais, expected: { bodySha256: 'a'.repeat(64), signerFingerprint: null } }],
     ] as const) {
       const r = await brut(page, m, p);
       expect(r.ok, m).toBe(false);
@@ -138,6 +146,27 @@ test('document : tapé puis autorisé, choisi par « Parcourir… », lien refus
     }
     expect(existsSync(join(dir, 'vol.posbackup'))).toBe(false);
     expect(await fenetres(app)).toHaveLength(2);
+
+    // 6. SAP-03 : un dossier choisi pour importer des documents ne sert qu'à les lire ; le choix d'un dossier d'espace ne
+    // donne rien ; un dossier trop large est refusé dès la fenêtre.
+    await stubOpenDialog(app, dir);
+    expect((await brut(page, 'shell.chooseDirectory', { purpose: 'importDocuments' })).ok).toBe(true);
+    expect((await brut(page, 'imports.scanDocuments', { projectId, directory: dir })).ok).toBe(true);
+    for (const [m, p] of [
+      ['techlog.export', { path: join(dir, 'journal.txt') }],
+      ['backup.scheduleSet', { destination: dir, rhythm: 'weekly', keep: null, password: 'mot-de-passe-vol-2' }],
+      ['extensions.inspect', { path: jamais }],
+    ] as const) expect((await brut(page, m, p)).error, m).toMatchObject({ code: 'FORBIDDEN', details: { reason: 'path_not_chosen' } });
+    const parent = join(s.root, 'parent-espace');
+    mkdirSync(parent);
+    await stubOpenDialog(app, parent);
+    expect((await brut(page, 'shell.chooseDirectory', { purpose: 'workspaceLocation' })).ok).toBe(true);
+    expect((await brut(page, 'imports.scanDocuments', { projectId, directory: parent })).error).toMatchObject({ details: { reason: 'path_not_chosen' } });
+    await stubOpenDialog(app, '/etc');
+    const large = await brut(page, 'shell.chooseDirectory', { purpose: 'importDocuments' });
+    expect(large.error).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('trop large') });
+    expect((await brut(page, 'imports.scanDocuments', { projectId, directory: '/etc' })).error).toMatchObject({ details: { reason: 'path_not_chosen' } });
+    expect(existsSync(join(dir, 'journal.txt'))).toBe(false);
   } finally {
     await app.close();
   }
@@ -182,6 +211,23 @@ test('sauvegarde programmée : dossier tapé autorisé une fois, puis reconnu (r
     await card.getByLabel('Fréquence').selectOption('daily');
     await card.getByRole('button', { name: 'Enregistrer la programmation' }).click();
     await expect(state).toContainText('chaque jour');
+    expect(await fenetres(app)).toHaveLength(2);
+
+    // SAP-03 (choix du propriétaire du 21/12/2026) : un dossier trop large choisi par « Parcourir… » est refusé à l'écran ;
+    // un dossier précis choisi ainsi sert à la programmation sans confirmation de plus.
+    await stubOpenDialog(app, '/etc');
+    await card.getByRole('button', { name: 'Parcourir…' }).click();
+    await expect(card.getByRole('alert').first()).toContainText('trop large');
+    await expect(card.getByLabel('Dossier des sauvegardes')).toHaveValue(cle);
+    const cle2 = join(s.root, 'cle-usb-2');
+    mkdirSync(cle2);
+    await stubOpenDialog(app, cle2);
+    await card.getByRole('button', { name: 'Parcourir…' }).click();
+    await expect(card.getByLabel('Dossier des sauvegardes')).toHaveValue(cle2);
+    await card.getByRole('button', { name: 'Enregistrer la programmation' }).click();
+    await expect(card.getByRole('alert')).toHaveCount(0);
+    await card.getByRole('button', { name: 'Sauvegarder maintenant' }).click();
+    await expect.poll(() => readdirSync(cle2).filter((n) => n.endsWith('.posbackup')).length).toBe(1);
     expect(await fenetres(app)).toHaveLength(2);
   } finally {
     await app.close();

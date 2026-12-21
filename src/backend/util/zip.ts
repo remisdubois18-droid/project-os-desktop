@@ -284,8 +284,21 @@ export class ZipReader {
     return this.entries.find((e) => e.name === name);
   }
 
-  /** Contenu décompressé d'une entrée, contrôlé (taille déclarée et CRC-32). */
-  read(entry: ZipEntry): Buffer {
+  /**
+   * Contenu décompressé d'une entrée, contrôlé (taille déclarée et CRC-32). `maxBytes` (ATQ-01, audit du 21/12/2026) : plafond
+   * de la taille **déclarée**, vérifié avant toute lecture ou décompression ; au-delà, refus `VALIDATION` (`details.reason` :
+   * `entry_too_large`). Sans plafond, la décompression reste bornée par la taille déclarée seule : l'appelant borne alors lui-même
+   * la taille de chaque entrée ou leur somme avant de lire (une archive de quelques Mo peut déclarer plusieurs Gio).
+   */
+  read(entry: ZipEntry, opts: { maxBytes?: number } = {}): Buffer {
+    if (opts.maxBytes !== undefined && entry.size > opts.maxBytes) {
+      throw new PosError('VALIDATION', 'Un fichier de l’archive est trop volumineux une fois décompressé : il n’est pas lu.', {
+        reason: 'entry_too_large',
+        name: entry.name,
+        size: entry.size,
+        maxBytes: opts.maxBytes,
+      });
+    }
     const raw = this.readAt(entry.dataOffset, entry.compressedSize);
     let data: Buffer;
     if (entry.method === METHOD_STORE) {

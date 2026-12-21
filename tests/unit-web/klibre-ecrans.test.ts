@@ -304,10 +304,11 @@ describe('textes : aucun mot interne, aucune promesse devenue fausse', () => {
   });
   it('aide du sujet « Kanban » : colonnes à soi, outil facultatif, l’étape se change en ouvrant la carte', () => {
     const kanban = FUNCTION_TOPICS.find((t) => t.id === 'kanban')!;
-    expect(kanban.text).toContain('Le tableau Kanban range les cartes d’un projet en colonnes que vous créez, nommez, déplacez et archivez comme vous voulez.');
+    // NOV-02 (audit du 21/12/2026) : paragraphe raccourci ; le sens est gardé (colonnes à soi, statut qui ne suit la colonne que sur choix).
+    expect(kanban.text).toContain('Le tableau Kanban range les cartes d’un projet en colonnes que vous créez, nommez et déplacez comme vous voulez.');
     // l3-6 (D-293 Q28) : le choix du chef de projet, par projet, est dit.
-    expect(kanban.text).toContain('C’est un outil facultatif : déplacer une carte ne change ni son statut ni l’avancement du projet, sauf si le chef de projet a choisi, pour son projet, que le statut suit la colonne');
-    expect(kanban.text).toContain('Pour changer le statut d’une carte, ouvrez-la');
+    expect(kanban.text).toContain('Déplacer une carte ne change pas son statut, sauf si vous avez choisi, pour ce projet, que le statut suit la colonne');
+    expect(kanban.text).toContain('pour changer le statut d’une carte, ouvrez-la');
     expect(kanban.text).not.toMatch(/tableau libre|celles de la méthode|quand la méthode n’en fixe pas/);
   });
 });

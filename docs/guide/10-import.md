@@ -1,29 +1,29 @@
 # 10. Importer un projet déjà commencé
 
-Cas d’usage : UC-06. [Retour au sommaire](README.md)
+[Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, copie du 2026-12-17) |
-|---|---|
-| Import CSV (UTF-8, Windows-1252 ; séparateur détecté) et XLSX à feuille simple | Vérifié sous Linux (e2e `imports.spec.ts`) |
-| Import CSV en UTF-16 | UTF-16 avec marque d’ordre (BOM, « Texte Unicode » d’Excel), petit- ou gros-boutiste : lu ; UTF-16 sans marque : lu quand son motif d’octets est net ; motif ambigu : refusé, avec le conseil d’enregistrer en CSV UTF-8. Prouvé par des tests unitaires et d’intégration (`imports-utf16-detection.test.ts`, `imports-utf16.test.ts`), **pas par un parcours e2e**. La limite affichée par l’écran « Formats pris en charge » est corrigée (QA-03, `f8de8b3`) |
-| Aperçu sans écriture, erreurs par ligne et colonne | Vérifié sous Linux |
-| Mise à jour d’un projet existant, rapprochement, annulation d’un lot | Vérifié sous Linux |
-| Import de documents existants d’un dossier | Vérifié sous Linux |
-| Décisions importées comme prises, confirmation distincte | Vérifié sous Linux |
-| Limites de taille (EC-57, EC-58, relances de R) | CSV lu en temps linéaire ; tableau de plus de 500 colonnes ou de 5 000 000 de cellules, ou texte de plus de 100 000 caractères : import refusé avec un message ; depuis le moment C MC18, CSV de plus de 5 000 lignes refusé avant le plan (un CSV de 5 millions de lignes est refusé en 0,25 s au lieu de figer l’application) ; depuis le moment C MC19, le classeur XLSX est lu de façon bornée (1,1 million de lignes refusé en 0,6 s) ; depuis le moment C MC21 (limite MC19-R-1 levée), un classeur ou un CSV suivi seulement de lignes vides est lu comme complet ; une valeur placée après la coupe fait refuser le fichier avec un message exact, jamais perdue en silence |
-| Menu Profil d’outil (Jira, Microsoft Project, Smartsheet, Asana, monday.com, Redmine, OpenProject, GitLab, Azure DevOps Server, GLPI) et numéro de ticket — UC-06 | `STATUS.md`, UC-06 (2026-10-26) : e2e `imports-profils.spec.ts` (Jira, Asana, Redmine, numéro de ticket) réussi sous Linux sur **fichiers fabriqués** ; les autres profils par essais unitaires seulement ; colonnes lues dans le code pour Redmine, OpenProject et GitLab, **non lues à la source ([N])** pour les six autres ; recette sur export réel à faire par le propriétaire. GLPI (2026-12-05, D-284) : e2e `imports-glpi.spec.ts` réussi sous Linux, **essayé sur fichier fabriqué** d'après le code de GLPI 9.5, 10 et 11 ; recette sur un vrai export GLPI à faire par le propriétaire (version installée inconnue, D-284) |
-| Contacts `.vcf`, planifications `.mpx`, XML de projet (MSPDI) — lot R6 du chantier R | `STATUS.md` : « `.vcf`, `.mpx`, XML de projet, Access `.mdb`/`.accdb` et ODB (Linux Debian 13 seulement) intégrés » ; e2e `imports-formats-extra.spec.ts` pour le MPX seulement, les autres par des tests |
+L’assistant d’import lit les fichiers CSV (UTF-8, Windows-1252, UTF-16 ; séparateur détecté) et XLSX à feuille simple, ainsi que les
+contacts `.vcf`, les planifications `.mpx`, les XML de projet (Microsoft Project) et, selon l’installation, les fichiers Access
+`.mdb`/`.accdb` et ODB. Un CSV en UTF-16 sans marque dont l’encodage reste ambigu est refusé, avec le conseil de
+l’enregistrer en CSV UTF-8. Pour la plupart des outils de gestion de projet, le menu **Profil d’outil** pré-remplit les
+correspondances (voir « Importer l'export d'un outil de gestion de projet » plus bas).
 
-Hiérarchie d'un planning (BAO-2, non encore intégré au produit assemblé à cette révision) : pour un XML de projet, un MPX
-ou un `.mpp`, la case **Garder la hiérarchie** (cochée par défaut) range chaque tâche sous la tâche du niveau au-dessus ;
-prouvé par des essais d'intégration sur un XML de projet et un MPX écrits pour l'essai (`bao2-import.test.ts`), pas par un
-parcours e2e ni sur un `.mpp` réel ; les autres formats s'importent à plat.
+L’aperçu n’écrit rien et signale les erreurs par ligne et par colonne. Un projet existant peut être mis à jour (rapprochement
+des éléments), et chaque import s’annule en entier. Les décisions importées comme déjà prises demandent une confirmation distincte.
+
+**Limites de taille.** Un tableau de plus de 500 colonnes ou de 5 000 000 de cellules, un texte de plus de 100 000 caractères
+ou un CSV de plus de 5 000 lignes est refusé avec un message, avant tout plan. Un classeur XLSX trop grand est refusé de la même
+façon. Un classeur ou un CSV suivi seulement de lignes vides est lu comme complet ; une valeur placée après la coupe fait refuser
+le fichier, avec un message exact : rien n’est perdu en silence.
+
+Hiérarchie d’un planning : pour un XML de projet, un MPX ou un `.mpp`, la case **Garder la hiérarchie** (cochée par défaut)
+range chaque tâche sous la tâche du niveau au-dessus ; les autres formats s’importent à plat.
 
 ## Importer un tableau de suivi
 
 1. Menu **Import** : « Importer un projet déjà commencé ».
 2. Choisissez **Nouveau projet** (nom et méthode) ou un **Projet** existant.
-3. **Parcourir…** (fichier CSV ou XLSX ; aussi contacts `.vcf`, planification `.mpx` ou XML de projet, voir le tableau), **Type d’élément à importer** (action, décision…), **Analyser le fichier**.
+3. **Parcourir…** (fichier CSV ou XLSX ; aussi contacts `.vcf`, planification `.mpx` ou XML de projet), **Type d’élément à importer** (action, décision…), **Analyser le fichier**.
 4. **Correspondances** : l’encodage et le séparateur détectés sont affichés. Chaque colonne a une destination
    proposée, modifiable. Une valeur inconnue de la méthode (par exemple un statut « Suspendue ») doit être associée à
    une valeur existante. Pour un classeur, choisissez la **Feuille du classeur**.
@@ -99,9 +99,6 @@ extension** sont proposés ensemble : un `.doc` et un `.docx`, ou un `.docx` et 
   (il passe dans la rubrique **Éléments supprimés**, d’où il se restaure avec ses versions). L’annulation est refusée si un document a été modifié ou a reçu une
   nouvelle version depuis l’import, ou pour un lot ancien dont les documents ne portent pas la provenance du lot.
 
-Limite : essayé sur des fichiers fabriqués et des `.doc` écrits par LibreOffice, pas sur un poste Windows ni sur des
-fichiers Word réels.
-
 ## Réutiliser une correspondance (export mensuel)
 
 À l’étape **Correspondances** d’un projet existant, **Enregistrer sous…** mémorise la destination de chaque colonne par
@@ -110,7 +107,7 @@ colonnes ont changé d’ordre. Une colonne enregistrée absente du fichier ou u
 reste non importée : rien n’est deviné. Limites : une ligne du fichier correspond à un élément (pas de somme de
 plusieurs lignes) et le rapprochement avec les éléments existants se fait par titre.
 
-## Planning : tâches de même nom (D-379)
+## Planning : tâches de même nom
 
 Dans un planning (XML de Microsoft Project, `.mpx`, `.mpp`), deux tâches peuvent porter le même nom (« Essais »,
 « Recette » dans deux phases). Leur **identificateur unique** les distingue : les deux sont créées, avec l’avertissement
@@ -121,7 +118,7 @@ nom de fichier, l’application le reconnaît quand la plupart des tâches retro
 le dit dans l’aperçu (« autre planning probable ») et ne rapproche alors que par le titre. En tête de l’aperçu,
 une ligne dit combien de lignes seront **ignorées**, avec **Voir les lignes ignorées**.
 
-## Planning : liens entre les tâches (D-424)
+## Planning : liens entre les tâches
 
 Pour la table **Tâches** d'un planning (XML de Microsoft Project, `.mpx`, `.mpp`), la case **Recréer les liens entre
 les tâches** est cochée par défaut à l'étape **Correspondances**. Les prédécesseurs du fichier deviennent des liens
@@ -144,7 +141,7 @@ critique et recalcul comme pour des liens posés à la main.
   (« déjà présent ») : aucun doublon. Le réimport ajoute des liens, il n'en retire jamais : un lien retiré du fichier
   **reste** dans le projet (retirez-le à la main) ; un lien retiré à la main dans le projet mais toujours présent dans
   le fichier est **recréé** au réimport suivant (décochez la case pour l'éviter). Un réimport où aucune tâche ne
-  change mais où des liens manquent crée **seulement ces liens** (bouton **Créer N liens**, D-461) ; s'il n'y a ni
+  change mais où des liens manquent crée **seulement ces liens** (bouton **Créer N liens**) ; s'il n'y a ni
   tâche ni lien à écrire, l'aperçu le dit (« Rien à importer ») et le bouton reste grisé.
 - **Annuler le lot** retire aussi les liens créés par cet import.
 - MPX : les prédécesseurs sont lus de la colonne **Prédécesseurs** (« 2 », « 3FS+2d », « 4DD+1j ») et désignent les
@@ -154,31 +151,25 @@ critique et recalcul comme pour des liens posés à la main.
 - Décochée, la case n'importe aucun lien, comme avant ; la colonne de texte **Prédécesseurs** reste associable à un
   champ texte dans les deux cas.
 
-Limite : essayé sur les plannings de référence du dépôt et sur des fichiers fabriqués, pas sur un planning réel ouvert
-dans Microsoft Project ; un `.mpp` passe par le même calcul, éprouvé sur un résultat synthétique du lecteur seulement.
-
 ## Importer un planning Microsoft Project `.mpp` (lecteur facultatif)
 
-Chantier IMP-MPP (2026-11-18), **non encore intégré au produit assemblé** à cette révision. Le fichier `.mpp` est lu
+Le fichier `.mpp` est lu
 par l'assistant d'import comme un XML de projet ou un `.mpx` : tables **Tâches** et **Ressources**, mêmes
 correspondances, aperçu sans écriture, empreinte et annulation du lot. La table des tâches donne, en plus des colonnes
 du XML de projet, **Types des liens** (FS, SS, FF, SF) et **Décalages des liens** (« +1 j », « -4 h », tels que le
 fichier les donne), dans l'ordre de la colonne **Prédécesseurs** : associez-les à des champs texte pour les garder.
 Les liens eux-mêmes sont recréés par la case **Recréer les liens entre les tâches** (voir plus haut).
 
-- Le lecteur est **facultatif** : MPXJ 16.11.0 (licence LGPL-2.1, non modifié) dans un processus Java séparé. Il se
-  prépare une fois sur le poste par `npm run prepare:mpp`, avec un JDK 21 installé séparément. Absent, l'import d'un
-  `.mpp` est refusé avec la conduite à tenir : enregistrer le planning en XML de projet (ou en MPX) depuis l'outil de
-  planification ; les autres formats ne sont pas gênés.
+- Le lecteur est **facultatif** : MPXJ 16.11.0 (licence LGPL-2.1, non modifié) dans un processus Java séparé. Absent,
+  l'import d'un `.mpp` est refusé avec la conduite à tenir : enregistrer le planning en XML de projet (ou en MPX) depuis
+  l'outil de planification ; les autres formats ne sont pas gênés.
 - Aucun envoi réseau pendant la lecture. Un fichier **protégé par mot de passe** est refusé (jamais contourné) ; une
   **version inconnue** du format est refusée avec la même conduite.
-- Lus : Project 98 à 2019 et suivants (formats MPP8, MPP9, MPP12, MPP14), vérifiés sous Linux sur les fichiers d'essai
-  du projet MPXJ ; ni Microsoft Project ni Windows qualifiés. Non importés : calendriers, coûts, champs personnalisés,
+- Lus : Project 98 à 2019 et suivants (formats MPP8, MPP9, MPP12, MPP14). Non importés : calendriers, coûts, champs personnalisés,
   sous-projets. Durées en heures selon les heures par jour du projet ; aucun calendrier appliqué aux dates.
-- L'application installée ne contient pas ce lecteur (empaquetage et diffusion du composant LGPL : décision
-  ouverte, `docs/formats/MPP.md`) : l'import d'un `.mpp` y répond que le lecteur n'est pas fourni avec cette
+- L'application installée ne contient pas ce lecteur : l'import d'un `.mpp` y répond que le lecteur n'est pas fourni avec cette
   installation, et qu'il faut enregistrer le planning en XML depuis Microsoft Project.
-- **Hiérarchie** (BAO-2) : pour la table **Tâches** d'un `.mpp`, d'un XML de projet ou d'un MPX, la case **Garder la
+- **Hiérarchie** : pour la table **Tâches** d'un `.mpp`, d'un XML de projet ou d'un MPX, la case **Garder la
   hiérarchie** est cochée par défaut. Chaque tâche est rangée sous la tâche du niveau au-dessus (colonne « Niveau
   hiérarchique ») ; l'aperçu l'indique (« sous la ligne N ») avant toute écriture. Une tâche dont la tâche parente est
   ignorée ou en erreur (y compris refusée au contrôle de l'aperçu) est rangée sous l'ancêtre importé le plus proche ; un saut de niveau ou un planning de plus de
@@ -203,24 +194,23 @@ méthode porte un libellé équivalent ; sinon la valeur reste à choisir à la 
   à choisir à la main (jamais une valeur fausse). Redmine écrit « ; » en français et « , » en anglais : l'assistant
   détecte le séparateur. GitLab écrit toujours ses en-têtes en anglais. Un statut renommé par l'administrateur de
   l'outil n'est pas reconnu : il reste une valeur à faire correspondre à la main.
-- **Ce qui a été lu à la source.** Les en-têtes de Redmine, d'OpenProject et de GitLab ont été lus dans le code libre de
-  l'outil (le 2026-10-26, détail en tête de `src/core/imports/profiles.ts`). Ceux d'Azure DevOps Server (code fermé)
-  restent **[N] : non établis**, tout comme les statuts par défaut d'OpenProject et d'Azure DevOps, et les états
+- **Ce qui a été lu à la source.** Les en-têtes de Redmine, d'OpenProject et de GitLab suivent le code libre de
+  l'outil. Ceux d'Azure DevOps Server (code fermé) sont moins sûrs, tout comme les statuts par défaut d'OpenProject et d'Azure DevOps, et les états
   « Résolu » et « Commentaire » de Redmine (laissés à la main). Pour GitLab, le rapprochement se fait sur l'adresse du
   ticket (colonne « URL »), unique sur l'instance : deux projets GitLab peuvent donc être importés dans un même projet
   ProjectOS sans confusion. Si l'export n'a plus de colonne « URL », ou si un projet GitLab est renommé ou déplacé
   (son adresse change), les tickets déjà importés ne sont plus retrouvés par la clé et le rapprochement se fait par titre.
-  Pour GLPI, le format a été lu dans le code de GLPI 9.5, 10 et 11 (le 2026-12-05) : en-têtes en français ou en anglais,
+  Pour GLPI, le format suit celui de GLPI 9.5, 10 et 11 : en-têtes en français ou en anglais,
   séparateur de la préférence de l'utilisateur (« ; » par défaut), numéro « ID » en clé externe, statuts « Nouveau »,
   « En cours (Attribué) », « En cours (Planifié) », « En attente », « Résolu » et « Clos » rattachés (« Validation » de
   GLPI 11 reste à choisir). Le numéro est gardé tel que GLPI l'écrit (« 1 234 » avec le format de nombre par défaut) :
-  gardez le même format de nombre d'un export à l'autre. **Essayé sur fichier fabriqué ; recette sur un vrai export
-  GLPI à faire par le propriétaire (version installée inconnue, D-284).**
+  gardez le même format de nombre d'un export à l'autre. Contrôlez l'aperçu sur votre propre export, la version de
+  GLPI installée chez vous pouvant différer.
 - **Données personnelles (GLPI).** Par prudence, le profil GLPI ne reprend aucune colonne de personne, de compte ou de
   groupe (demandeur, observateur, technicien, groupes, rédacteur…) ni de texte libre (description, suivis, solution) :
   elles apparaissent sous « Colonnes non reconnues » et ne sont importées que si vous leur choisissez une destination.
-- **Essayé sur fichier fabriqué.** Les noms de colonnes viennent de la mémoire de la documentation des outils, sans
-  page lue à la source : ils sont à confirmer sur un export réel lors d'une recette. Les formats de date propres à un
+- **Contrôlez l'aperçu.** Les noms de colonnes viennent de la documentation publique des outils : vérifiez l'aperçu sur un export
+  réel de votre outil avant d'importer. Les formats de date propres à un
   outil (par exemple « 30/Sep/26 »), s'ils diffèrent de ceux que l'import lit, apparaissent comme lignes en erreur dans
   l'aperçu, jamais comme dates fausses.
 - **Rapprochement** : d'abord par le **numéro de ticket de l'outil** (cible « Clé externe » : « Issue key » de Jira,

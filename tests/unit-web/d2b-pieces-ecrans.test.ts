@@ -112,3 +112,11 @@ describe('compteurs de la carte (commentaires et pièces jointes)', () => {
     expect(plain(badge(0, 2))).toContain('sur A-3');
   });
 });
+
+describe('ATQ-03 — avis visible d’un fichier montré dans son dossier', () => {
+  it('l’avis « montré dans son dossier » est un bandeau d’alerte visible ; les autres annonces restent pour le lecteur d’écran', async () => {
+    const { NOT_OPENABLE_SHOWN } = await import('../../src/core/documents/program-files');
+    expect(render(model({ status: NOT_OPENABLE_SHOWN }))).toMatch(/<p class="banner banner-warning small" role="status"[^>]*data-testid="files-status">Fichier montré dans son dossier/);
+    expect(render(model({ status: 'Fichier ajouté.' }))).toMatch(/<p class="sr-only" role="status"[^>]*data-testid="files-status">Fichier ajouté\./);
+  });
+});

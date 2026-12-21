@@ -57,6 +57,8 @@ const TABLES_FIGEES = [
   'resources_rates', 'resources_capacities', 'survey_ballot_answers', 'survey_ballot_counts', 'survey_defs', 'survey_responses', 'timesheets_entries', 'timesheets_remaining',
   // BAO-9 (relance D-264/D-265, R-2) : phrase d'envoi du compte rendu.
   'mailsend_phrases',
+  // ATQ-02 (audit du 21/12/2026) : marque « venu d'Internet » d'une version de modèle, propre au poste.
+  'template_origin_marks',
   // Corbeille commune (D-326) : trace minimale des suppressions définitives.
   'trash_purges',
   // Audit du 2026-12-11 (FUN-02, FUN-03, FUN-08) : demandes, programmes, classement des projets, arbitrages.
@@ -77,6 +79,7 @@ const HORS_EXPORT: Record<string, string> = {
   meeting_private_notes: 'notes privées de l’animateur, propres au poste (r3-avant, D-299) ; la sauvegarde complète les garde',
   event_chain: 'empreintes chaînées du Journal propres au poste (D-397) : recalculées sur le poste qui reçoit',
   document_origin_marks: 'marque « venu d’Internet » relevée à l’import sur ce poste (SEC-N17, D-377) : un autre poste juge lui-même un document reçu',
+  template_origin_marks: 'marque « venu d’Internet » relevée à l’import d’un modèle sur ce poste (ATQ-02) : un autre poste juge lui-même un modèle reçu',
 };
 
 type Manual = { libre: string } | { technique: string } | { limite: string };
