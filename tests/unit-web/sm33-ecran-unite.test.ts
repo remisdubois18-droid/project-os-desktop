@@ -12,7 +12,8 @@ import source from '../../src/renderer/features/studio/ViewsPhasesEditor.tsx?raw
 
 (globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined };
 const mod = (await import('../../src/renderer/features/studio/ViewsPhasesEditor')) as unknown as Record<string, unknown>;
-const PhasesEditor = mod.PhasesEditor as (props: { def: MethodDefinition; onChange: (def: MethodDefinition) => void }) => ReactElement;
+type PhasesItem = { step: string } | 'closure' | 'roles' | 'durations' | null;
+const PhasesEditor = mod.PhasesEditor as (props: { def: MethodDefinition; onChange: (def: MethodDefinition) => void; selected?: PhasesItem }) => ReactElement;
 const withDurationUnit = mod.withDurationUnit as (def: MethodDefinition, unit: 'calendar' | 'work') => MethodDefinition;
 
 const plain = (html: string) =>
@@ -23,7 +24,12 @@ const plain = (html: string) =>
     .replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ');
 const base = (): MethodDefinition => ({ ...structuredClone(phasesMethod), phases: structuredClone(phasesMethod.phases).map((p, i) => (i === 0 ? { ...p, suggestedDurationDays: 20 } : p)) });
-const render = (def: MethodDefinition) => renderToStaticMarkup(createElement(PhasesEditor, { def, onChange: () => undefined }));
+/**
+ * ERG-01 (audit du 21/12/2026) : l'écran des étapes montre une liste à gauche et UNE fiche. Le choix de l'unité est dans la fiche
+ * « durées » ; le champ de durée, dans la fiche de l'étape (la première d'office). `render` rend les deux fiches, l'une après l'autre.
+ */
+const fiche = (def: MethodDefinition, selected: PhasesItem) => renderToStaticMarkup(createElement(PhasesEditor, { def, onChange: () => undefined, selected }));
+const render = (def: MethodDefinition) => fiche(def, 'durations') + fiche(def, null);
 
 describe('SM-33 : choix de l’unité des durées (écran des étapes)', () => {
   it('le choix est écrit en toutes lettres, « jours du calendrier » d’office, et le libellé du champ de durée reste celui d’avant (« jours »)', () => {
@@ -33,6 +39,10 @@ describe('SM-33 : choix de l’unité des durées (écran des étapes)', () => {
     expect(text).toContain('jours de travail');
     expect(text).toContain('Durée indicative de l’étape 1 (jours, facultatif)');
     expect(render(base())).toMatch(/<option value="calendar" selected/);
+    // Le choix est dans la fiche « durées », et là seulement.
+    expect(plain(fiche(base(), 'durations'))).toContain('Les durées des étapes se comptent en');
+    expect(plain(fiche(base(), null))).not.toContain('Les durées des étapes se comptent en');
+    expect(plain(fiche(base(), { step: base().phases[0]!.key }))).toContain('Durée indicative de l’étape 1 (jours, facultatif)');
   });
   it('méthode en jours de travail : le choix et le libellé du champ le disent, avec l’explication des calendriers', () => {
     const def = { ...base(), durationUnit: 'work' } as unknown as MethodDefinition;

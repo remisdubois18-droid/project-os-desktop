@@ -38,10 +38,16 @@ function fieldIn(type: ObjectTypeDef | undefined, key: string | undefined): Fiel
   return key ? type?.fields.find((f) => f.key === key) : undefined;
 }
 
+/**
+ * RCD-16 (audit du 21/12/2026) et règle du propriétaire du 21/12/2026 : chaque montant est arrondi au centième comme il est
+ * affiché, puis les montants arrondis sont additionnés exactement (en centimes entiers). Le total est donc toujours égal à la
+ * somme des montants affichés, comme sur une facture ou un mandat : trois lignes de 0,105 (affichées 0,11) font 0,33.
+ */
+const cents = (n: number | null | undefined) => Math.round(roundAmount(n ?? 0) * 100);
 function add(totals: BudgetAmounts, line: BudgetLine): void {
-  totals.planned = roundAmount(totals.planned + (line.planned ?? 0));
-  totals.committed = roundAmount(totals.committed + (line.committed ?? 0));
-  totals.actual = roundAmount(totals.actual + (line.actual ?? 0));
+  totals.planned = (cents(totals.planned) + cents(line.planned)) / 100;
+  totals.committed = (cents(totals.committed) + cents(line.committed)) / 100;
+  totals.actual = (cents(totals.actual) + cents(line.actual)) / 100;
 }
 
 const overrun = (t: BudgetAmounts, has: Record<BudgetMeasure, boolean>) =>

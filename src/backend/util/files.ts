@@ -14,9 +14,29 @@ import { chmodSync, closeSync, existsSync, fsyncSync, linkSync, lstatSync, mkdir
 import { open, rm } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { isTransientFsError } from '../../core/backup/errors';
 import { PosError } from '../../core/contracts/errors';
 import { requireTrustedAncestry } from './ancestry';
 import { sha256File } from './hash';
+
+const sleepSync = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+/**
+ * Renommage avec nouveaux essais (RCD-07, audit du 21/12/2026 ; déplacé d'`modules/backup/archive.ts`) : sous Windows, un
+ * antivirus ou l'indexation retient brièvement les fichiers neufs (EPERM, EBUSY, EACCES). Jusqu'à 8 nouveaux essais,
+ * espacés de 50 ms de plus à chaque fois (1,8 s au plus) ; toute autre erreur, ou la même au-delà, est rendue telle quelle.
+ */
+export function renameWithRetrySync(from: string, to: string): void {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      renameSync(from, to);
+      return;
+    } catch (e) {
+      if (attempt >= 8 || !isTransientFsError((e as NodeJS.ErrnoException | undefined)?.code)) throw e;
+      sleepSync(50 * (attempt + 1));
+    }
+  }
+}
 
 /** Suffixe du temporaire d'une écriture atomique (`CONTRACTS.md` §3 : fichier temporaire du logiciel, supprimé après usage). */
 export const TEMP_SUFFIX = '.project-os-tmp';
@@ -102,7 +122,7 @@ export function writeFileAtomic(target: string, content: Uint8Array | string, op
     }
     if (opts.replaceReadOnly && existsSync(target)) makeWritable(target);
     if (!opts.readOnly && existsSync(target)) keepMode(target, temp);
-    renameSync(temp, target);
+    renameWithRetrySync(temp, target);
     if (opts.readOnly) chmodSync(target, 0o444);
   } catch (e) {
     if (created) removeQuietly(temp);
@@ -350,7 +370,7 @@ export function publishWithoutReplace(temp: string, target: string, opts: { with
     if (code === 'EEXIST') throw conflict(target);
     if (code !== 'EPERM' && code !== 'ENOTSUP' && code !== 'EOPNOTSUPP' && code !== 'ENOSYS' && code !== 'EXDEV') throw e;
     if (existsSync(target)) throw conflict(target);
-    renameSync(temp, target);
+    renameWithRetrySync(temp, target);
     return;
   }
   removeQuietly(temp);
@@ -416,7 +436,7 @@ export function writePrivateFileDurable(target: string, content: Uint8Array | st
       closeSync(fd);
     }
     chmodSync(temp, 0o600);
-    renameSync(temp, target);
+    renameWithRetrySync(temp, target);
   } catch (e) {
     removeQuietly(temp);
     throw e;

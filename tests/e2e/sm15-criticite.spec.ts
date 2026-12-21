@@ -58,6 +58,9 @@ test('criticité du projet : choisie, renommée, publiée, retirée — au clavi
   await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Champs du projet' }).click();
 
+  // Les réglages d'un champ ne sont rendus que dépliés : la question en liste est dépliée.
+  await page.getByRole('button', { name: 'Modifier le champ Niveau d’importance' }).click();
+
   // (1) Sans criticité : la seule trace est la case de la question en liste ; aucun bloc.
   const caseCriticite = page.getByRole('checkbox', { name: 'Criticité du projet' });
   await expect(caseCriticite).toHaveCount(1);
@@ -128,6 +131,7 @@ test('criticité du projet : choisie, renommée, publiée, retirée — au clavi
   await page.locator(`tr[data-method="${key}@${suite.version}"]`).getByRole('button', { name: /Modifier/ }).click();
   await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Champs du projet' }).click();
+  await page.getByRole('button', { name: 'Modifier le champ Niveau d’importance' }).click();
   const decoche = page.getByRole('checkbox', { name: 'Criticité du projet' });
   await expect(decoche).toBeChecked();
   await decoche.focus();

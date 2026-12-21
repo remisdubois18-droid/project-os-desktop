@@ -19,7 +19,7 @@
  */
 import { extendEventChain, lastEventSeq } from '../../workspace/event-chain';
 import { createHash } from 'node:crypto';
-import { closeSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmdirSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { open as openAsync, rename as renameAsync } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, posix, resolve, sep, win32, type PlatformPath } from 'node:path';
@@ -53,7 +53,7 @@ import type { Actor } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
 import { quoteIdent, SqliteDb, type Db } from '../../db/sqlite';
-import { removeWorkDirectory, WORK_DIRECTORY_REMOVAL_ATTEMPTS } from '../../util/files';
+import { removeWorkDirectory, renameWithRetrySync, WORK_DIRECTORY_REMOVAL_ATTEMPTS } from '../../util/files';
 import { expectedSchemaObjects, requireExpectedSchema, type MigrationsModule } from './schema';
 import { CONTENTS_DIR, FILES_DIR, ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
 import { parseKeyFile, plainDatabase, readKeyFileBytes, type WorkspaceKeyFile } from '../../workspace/keys';
@@ -167,20 +167,8 @@ function explain(e: unknown, action: string, details: Record<string, unknown>): 
   return new PosError('INTERNAL', `${action} : ${errMessage(e)}`, details);
 }
 
-const sleepSync = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-
-/** Renommage avec nouveaux essais : sous Windows, un antivirus ou l'indexation retient brièvement les fichiers neufs. */
-export function renameWithRetrySync(from: string, to: string): void {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      renameSync(from, to);
-      return;
-    } catch (e) {
-      if (attempt >= 8 || !isTransientFsError(errCode(e))) throw e;
-      sleepSync(50 * (attempt + 1));
-    }
-  }
-}
+/** RCD-07 : déplacé dans `util/files.ts` (écritures atomiques de tout le logiciel) ; nom gardé ici pour ses appelants. */
+export { renameWithRetrySync };
 
 async function renameWithRetry(from: string, to: string): Promise<void> {
   for (let attempt = 0; ; attempt++) {

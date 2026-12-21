@@ -102,7 +102,10 @@ export class ExtensionService extends ExtensionInstall {
    */
   async scheduleTick(now: string = this.s.now()): Promise<{ started: string[]; skipped: { extensionId: string; reason: string }[] }> {
     const out = { started: [] as string[], skipped: [] as { extensionId: string; reason: string }[] };
-    if (this.ticking || this.s.isClosed) return out;
+    // RCD-04 (audit du 21/12/2026) : lot ouvert (copie de projet, décalage du Gantt) : rien maintenant. Une écriture faite ici
+    // entrerait dans le lot et disparaîtrait s'il était annulé ; l'échéance reste due et le tour suivant la reprend (comme la
+    // sauvegarde programmée, `schedule.ts`).
+    if (this.ticking || this.s.isClosed || this.s.inBatch) return out;
     this.ticking = true;
     try {
       const rows = this.s.db.all<GrantRow & { next_due_at: string | null }>(

@@ -108,7 +108,7 @@ test('assistant : actions et documents, étapes avec blocage, calendrier → bro
   await expect(page.getByRole('heading', { name: /Suivi des travaux v1\.0\.0/ })).toBeVisible();
   await expect(page.getByText('Votre méthode « Suivi des travaux » est prête, en brouillon : essayez-la, puis publiez-la quand elle vous convient.')).toBeVisible();
   await ouvrirReglagesDetailles(page);
-  await expect(page.getByRole('region', { name: 'Réglages détaillés (mode expert)' })).toContainText('Réglages détaillés (mode expert)');
+  await expect(page.locator('[data-settings-lead]')).toContainText('Tout ce que la méthode contient se modifie ici, partie par partie.');
   await expect(page.getByText('Validation : aucune erreur bloquante. Simulation : aucune alerte')).toBeVisible();
   await shot(page, 'e-methode-09-mode-expert');
   const drafts = await userDrafts(page);
@@ -216,6 +216,8 @@ test('assistant : tableau libre (ni échéance ni début, calendrier et planning
   const remark = 'Tableau libre : les colonnes ne sont pas fixées par la méthode, chaque projet crée les siennes ; déplacer une carte ne la termine pas.';
   await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Vues' }).click();
+  // Une seule vue affichée à la fois (audit du 21/12, ERG-01) : la remarque est sur la fiche du tableau, la seconde vue.
+  await page.getByRole('navigation', { name: 'Vues de la méthode' }).getByRole('button').nth(1).click();
   const note = page.getByRole('note').filter({ hasText: remark });
   await expect(note).toBeVisible();
   await note.scrollIntoViewIfNeeded();

@@ -111,7 +111,7 @@ function AddCardForm({ def, onAdd, issues }: { def: MethodDefinition; onAdd: Tri
   const [title, setTitle] = useState('');
   const [fields, setFields] = useState<Record<string, FieldValue>>({});
   const type = def.objectTypes.find((t) => t.key === typeKey);
-  if (!type) return <p className="muted">Cette méthode n’a encore aucune sorte d’élément : ajoutez-en dans les réglages détaillés.</p>;
+  if (!type) return <p className="muted">Cette méthode n’a encore aucune sorte d’élément : ajoutez-en dans les réglages avancés, partie « Types d’éléments ».</p>;
   return (
     <section className="trial-add" aria-label="Ajouter une carte">
       <h4>Ajouter une carte</h4>

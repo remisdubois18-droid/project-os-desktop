@@ -5,27 +5,26 @@
  * Studio 2 : configuration des modules validée par les modules eux-mêmes (`*.validateConfig`, bloquante pour la
  * publication) et impact documentaire affiché avant publication (`documents.checkMethodVersion`, D-3).
  */
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { MethodVersionRecord } from '../../../core/contracts/entities';
 import type { Issue } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { canonicalJson } from '../../../core/domain/canonical';
 import { countProblems, moduleIssuesOf, problemsFromReports, reviewButtonLabel, translateDetails, type Problem } from '../../../core/studio/issue-text';
-import { answerClose, registerClosePresenter } from '../../components/leave-guard';
+import { afterLeaveGuards, answerClose, registerClosePresenter, useDirtyGuard } from '../../components/leave-guard';
 import { isLibraryKey } from '../../../core/studio/library';
 import { simulateMethod, type SimulationReport } from '../../../core/studio/simulation';
 import type { ApiParams } from '../../../core/contracts/api';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { Badge, Button, ErrorBanner, Modal, Spinner, Tabs } from '../../components/ui';
+import { Badge, Button, ErrorBanner, Modal, Spinner, TabGroups, Tabs } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import { NavigationContext } from '../../shell/navigation';
 import { reconcileCriticality, setCriticality } from '../../../core/studio/criticality';
 import { projectLayoutType, withProjectFields, withProjectForm } from '../../../core/studio/form-layout';
 import { FieldsEditor } from './FieldsEditor';
 import { addStep, citedStepKeys, collectOtherStepKeys, duplicateStep, moveStep, moveStepTo, removeStep, renameStep, restoreStepKeyed, stepCitations, type RemovedStep } from '../../../core/studio/editing';
-import { ABANDON_LABEL, FRISE, MOTS, needsTrialReminder, publishErrorMessage, TRY_LABEL, triedMark } from './mots-methodes';
+import { ABANDON_LABEL, FRISE, needsTrialReminder, publishErrorMessage, TRY_LABEL, triedMark } from './mots-methodes';
 import { SIMULATION_TRIAL_LINK } from './trial-view';
 import { TrialPanel } from './TrialPanel';
 import { FormLayoutEditor } from './FormLayoutEditor';
@@ -48,21 +47,23 @@ import { studioInserts } from '../registry';
 import type { StudioInsertTarget } from '../types';
 import { STATUS_LABELS } from './labels';
 import { focusFirst } from './focus';
-import { fid, stepIndexOf, targetOf, type EditorTab } from './paths';
-import { askConfirm } from '../../components/confirm-dialog';
+import { fid, INITIAL_PLACE, pathSegments, stepIndexOf, targetOf, type EditorTab, type ProjectSection, type SettingsPlace } from './paths';
+import { RevealContext, type RevealRequest } from './reveal-context';
+import { AdaptList } from './AdaptList';
+import { MODE_LABELS, SETTINGS_GROUPS, type EditorMode } from './settings-groups';
+import { canRedo, canUndo, emptyHistory, recordChange, redoChange, undoChange, type History } from './undo-history';
 
-const TABS: { key: EditorTab; label: string }[] = [
-  { key: 'general', label: 'Général' },
-  { key: 'projectFields', label: 'Champs du projet' },
-  { key: 'types', label: MOTS.elementTypes },
-  { key: 'workflows', label: MOTS.steps },
-  { key: 'views', label: 'Vues' },
-  { key: 'dashboard', label: 'Tableau de bord' },
-  { key: 'phases', label: 'Étapes' },
-  { key: 'rules', label: 'Règles de la méthode' },
-  { key: 'modules', label: 'Modules' },
-  { key: 'simulation', label: 'Simulation' },
+const PROJECT_SECTIONS: { key: ProjectSection; label: string }[] = [
+  { key: 'fields', label: 'Champs' },
+  { key: 'layout', label: 'Mise en page de la fiche' },
 ];
+
+/** Champ de saisie qui a le focus (texte, nombre, date, zone de texte), ou `null` : sert à regrouper une frappe en une seule entrée de « Annuler ». */
+function typingSource(): Element | null {
+  if (typeof document === 'undefined') return null;
+  const el = document.activeElement;
+  return el && el.matches('input:not([type="checkbox"]):not([type="radio"]), textarea') ? el : null;
+}
 
 /** Erreur d'API dont les problèmes détaillés sont traduits : un enregistrement refusé ne montre jamais de message zod en anglais. */
 const inFrench = (e: ApiError): ApiError => new ApiError(e.code, e.message, translateDetails(e.details));
@@ -88,14 +89,6 @@ export async function writeDraft(params: ApiParams<'methods.updateDraft'>): Prom
 /** Région des problèmes : cible du bouton « Vérifier la méthode (n problèmes) » de l'en-tête (E05). */
 const PROBLEMS_REGION_ID = 'studio-problems-region';
 
-/** Seule confirmation de sortie de l'éditeur : « Retour aux méthodes » et garde de sortie de la navigation (U-11). */
-export const LEAVE_DRAFT_MESSAGE = 'Des modifications ne sont pas enregistrées. Quitter l’éditeur sans les enregistrer ?';
-
-/** Vrai si l'on peut quitter l'éditeur : brouillon non modifié (aucun dialogue), ou perte acceptée par la personne. */
-export async function confirmLeaveDraft(dirty: boolean): Promise<boolean> {
-  return !dirty || askConfirm({ title: 'Quitter l’éditeur sans enregistrer ?', message: LEAVE_DRAFT_MESSAGE, confirmLabel: 'Quitter sans enregistrer', cancelLabel: 'Continuer à modifier' });
-}
-
 export { PublishDialog } from './PublishDialog';
 
 export function DraftEditor({
@@ -114,7 +107,14 @@ export function DraftEditor({
 }) {
   const toast = useToast();
   const record = useQuery(() => call('methods.get', { key: methodKey, version }), [methodKey, version], () => false);
-  const [def, setDef] = useState<MethodDefinition | null>(null);
+  const [def, setDefState] = useState<MethodDefinition | null>(null);
+  // « Annuler / Rétablir » (STU-09 ; mots choisis par le propriétaire le 21/12/2026, comme le menu Édition) : états d'avant chaque modification du brouillon, pour tout retrait comme pour toute saisie.
+  const history = useRef<History<MethodDefinition>>(emptyHistory());
+  const undoRef = useRef<() => void>(() => undefined);
+  const redoRef = useRef<() => void>(() => undefined);
+  const shortcutsOffRef = useRef(false);
+  const typingStep = useRef<string | null>(null);
+  const [historyNote, setHistoryNote] = useState('');
   const [saved, setSaved] = useState<string>('');
   // stu-T5a : empreinte du brouillon tel qu'il a été lu ou enregistré ici ; envoyée à l'enregistrement (jamais d'écrasement
   // silencieux d'une modification faite ailleurs entre-temps).
@@ -167,8 +167,20 @@ export function DraftEditor({
   const [undo, setUndo] = useState<{ removed: RemovedStep; label: string } | null>(null);
   const [otherKeys, setOtherKeys] = useState<string[]>([]);
   const [otherKeysError, setOtherKeysError] = useState(false);
-  const [showMore, setShowMore] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
+  // ERG-01 : une bascule visible remplace les deux replis. La vue simple (frise et étape) à l'ouverture ; les réglages avancés
+  // montrent les dix parties, chacune avec une seule fiche ouverte (`place`).
+  const [mode, setMode] = useState<EditorMode>('simple');
+  const [place, setPlace] = useState<SettingsPlace>(INITIAL_PLACE);
+  // Champ à déplier dans la liste des champs affichée (un problème ou un lien y mène) ; `n` distingue deux demandes de suite.
+  const [fieldReveal, setFieldReveal] = useState<{ index: number; n: number } | null>(null);
+  // Chemin à montrer aux lignes repliées plus profondes (prérequis d'un jalon) : voir `reveal-context.ts`.
+  const [reveal, setReveal] = useState<RevealRequest | null>(null);
+  // Numéro de la demande, toujours croissant ; la demande est effacée une fois servie (une liste montée plus tard ne la rejoue pas).
+  const revealSeq = useRef(0);
+  const clearReveal = () => {
+    setFieldReveal(null);
+    setReveal(null);
+  };
   // Brouillon modifié : définition affichée différente de la dernière enregistrée. Seul critère de la confirmation de
   // sortie, pour « Retour aux méthodes » comme pour la garde de sortie.
   const dirty = def !== null && canonicalJson(def) !== saved;
@@ -178,19 +190,51 @@ export function DraftEditor({
   // dialogue ; sans modification, la fenêtre se ferme directement (leave-guard.ts répond sans rien demander).
   useEffect(() => registerClosePresenter({ dirty: () => dirtyRef.current, ask: () => setCloseAsk(true) }), []);
 
-  // Garde de sortie (U-11, MC71-UA-5) : le cadre de l'espace la consulte avant d'ouvrir une autre rubrique, un projet ou
-  // une entrée du cadre, et au nouveau clic sur « Méthodes ». Même confirmation que « Retour aux méthodes ». Retirée au
-  // démontage de l'éditeur (retour au catalogue, publication, sortie). Contexte lu sans l'exiger (rendus isolés).
-  const setLeaveGuard = useContext(NavigationContext)?.setLeaveGuard;
+  // Garde de sortie (U-11, MC71-UA-5 ; RCI-05) : l'éditeur passe par le registre commun des saisies non enregistrées. Le cadre de
+  // l'espace le consulte avant d'ouvrir une autre rubrique, un projet ou une entrée du cadre, et au nouveau clic sur « Méthodes » ;
+  // même confirmation que « Retour aux méthodes » et que tous les autres formulaires. Retirée au démontage de l'éditeur.
+  useDirtyGuard(() => dirtyRef.current);
+
+  // ERG-10 : la hauteur de la barre fixe est publiée à la feuille de style (`--studio-bar`), pour que ni la liste de gauche des
+  // réglages ni un élément amené à l'écran (bloc des problèmes, champ mis au point) ne se retrouvent cachés dessous.
+  const barObserver = useRef<ResizeObserver | null>(null);
+  const barRef = useCallback((bar: HTMLElement | null) => {
+    barObserver.current?.disconnect();
+    barObserver.current = null;
+    if (typeof document === 'undefined' || typeof ResizeObserver === 'undefined') return;
+    const root = document.documentElement;
+    if (!bar) {
+      root.style.removeProperty('--studio-bar');
+      return;
+    }
+    const publish = () => root.style.setProperty('--studio-bar', `${Math.ceil(bar.getBoundingClientRect().height)}px`);
+    barObserver.current = new ResizeObserver(publish);
+    barObserver.current.observe(bar);
+    publish();
+  }, []);
+
+  // Ctrl+Z annule la dernière modification, Ctrl+Y (ou Ctrl+Maj+Z) la rétablit. Dans un champ de saisie, le raccourci reste celui du champ (il défait la
+  // frappe) ; quand une fenêtre est ouverte (publication, essai, confirmation), il ne fait rien ici.
   useEffect(() => {
-    if (!setLeaveGuard) return;
-    setLeaveGuard(() => confirmLeaveDraft(dirty));
-    return () => setLeaveGuard(null);
-  }, [setLeaveGuard, dirty]);
+    if (typeof document === 'undefined') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      const redo = key === 'y' || (key === 'z' && e.shiftKey);
+      if (key !== 'z' && !redo) return;
+      const target = e.target instanceof Element ? e.target : null;
+      if (target?.closest('input:not([type="checkbox"]):not([type="radio"]), textarea, [contenteditable="true"], [role="dialog"]')) return;
+      if (shortcutsOffRef.current || document.querySelector('[role="dialog"]')) return;
+      e.preventDefault();
+      (redo ? redoRef : undoRef).current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
 
   useEffect(() => {
     if (record.data && def === null) {
-      setDef(record.data.definition);
+      setDefState(record.data.definition);
       setSaved(canonicalJson(record.data.definition));
       setBaseChecksum(record.data.checksum);
     }
@@ -269,7 +313,12 @@ export function DraftEditor({
     if (pendingFocus.current) {
       const ids = pendingFocus.current;
       pendingFocus.current = null;
-      requestAnimationFrame(() => focusFirst(ids));
+      // Hors d'une page (rendu d'essai sans navigateur), il n'y a rien à mettre au point.
+      if (typeof requestAnimationFrame === 'function')
+        requestAnimationFrame(() => {
+          focusFirst(ids);
+          clearReveal();
+        });
     }
   });
 
@@ -295,35 +344,87 @@ export function DraftEditor({
     );
   }
 
+  /** Toute modification du brouillon passe par ici : l'état d'avant est gardé pour « Annuler » (STU-09). */
+  const setDef = (next: MethodDefinition) => {
+    if (next === def) return;
+    // Le champ « Nom de l'étape » est le même pour toutes les étapes : une frappe dans une autre étape ouvre une nouvelle entrée.
+    if (typingStep.current !== stepKey) history.current = { ...history.current, lastSource: null };
+    typingStep.current = stepKey;
+    history.current = recordChange(history.current, def, typingSource(), Date.now());
+    setHistoryNote('');
+    setDefState(next);
+  };
+  const stepBack = (direction: 'undo' | 'redo') => {
+    const r = direction === 'undo' ? undoChange(history.current, def) : redoChange(history.current, def);
+    if (!r) return;
+    history.current = r.history;
+    setDefState(r.state);
+    // Le bandeau « Annuler le retrait » d'une étape ne vaut plus quand l'étape est revenue par « Annuler » ; sinon il reste.
+    if (undo && r.state.phases.some((p) => p.key === undo.removed.step.key)) setUndo(null);
+    setHistoryNote(direction === 'undo' ? 'Dernière modification annulée.' : 'Modification rétablie.');
+  };
+  undoRef.current = () => stepBack('undo');
+  redoRef.current = () => stepBack('redo');
+  shortcutsOffRef.current = busy || trying || publishing || archiving || closeAsk || conflict !== null || removing !== null;
+
+  /** Ouvre une partie des réglages avancés (bascule, liste « Ce que vous pouvez adapter »). */
+  const openTab = (next: EditorTab) => {
+    setMode('advanced');
+    setTab(next);
+    // Le bouton cliqué disparaît avec la vue simple : le focus va au panneau de la partie ouverte (mis au point après le rendu).
+    pendingFocus.current = [`studio-tab-${next}`];
+  };
+
+  /** Un chemin de la méthode mène à son réglage : réglages avancés, partie, fiche et champ. */
   const navigate = (path: string | undefined) => {
     const t = targetOf(path);
-    setShowMore(true);
-    setShowSettings(true);
+    setMode('advanced');
     setTab(t.tab);
     if (t.typeIndex !== undefined) setTypeIndex(t.typeIndex);
     if (t.workflowIndex !== undefined) setWorkflowIndex(t.workflowIndex);
+    const step = typeof t.phasesItem === 'number' ? def.phases[t.phasesItem] : undefined;
+    setPlace((current) => ({
+      ...current,
+      ...(step ? { phasesItem: { step: step.key } } : typeof t.phasesItem === 'string' ? { phasesItem: t.phasesItem } : {}),
+      ...(t.viewIndex !== undefined ? { viewIndex: t.viewIndex } : {}),
+      ...(t.typeSection ? { typeSection: t.typeSection } : {}),
+      ...(t.projectSection ? { projectSection: t.projectSection } : {}),
+    }));
+    const n = ++revealSeq.current;
+    // La criticité du projet se règle dans le champ qu'elle désigne : c'est lui qu'on déplie.
+    const criticalityField = pathSegments(path)[0] === 'projectCriticality' ? def.projectFields.findIndex((f) => f.key === def.projectCriticality?.field) : -1;
+    const fieldIndex = t.fieldIndex ?? (criticalityField >= 0 ? criticalityField : undefined);
+    setFieldReveal(fieldIndex !== undefined ? { index: fieldIndex, n } : null);
+    setReveal({ segments: pathSegments(path), n });
     const ids = [...t.ids, `studio-tab-${t.tab}`];
     pendingFocus.current = ids;
-    // Rien ne change à l'écran (même onglet, réglages déjà ouverts) : aucun rendu ne viendra, la mise au point se fait ici.
+    // Rien ne change à l'écran (même partie, même fiche déjà ouverte) : aucun rendu ne viendra, la mise au point se fait ici.
     requestAnimationFrame(() => {
       if (pendingFocus.current !== ids) return;
       pendingFocus.current = null;
       focusFirst(ids);
+      clearReveal();
     });
   };
 
-  /** Un problème mène à son élément : l'étape dans la frise, sinon l'onglet et le champ des réglages détaillés. */
+  /** Un problème mène à son élément : l'étape dans la frise, sinon la partie, la fiche et le champ des réglages avancés. */
   const goToProblem = (problem: Problem) => {
     const index = stepIndexOf(problem.path);
     const phase = index === null ? undefined : def.phases[index];
-    if (phase) return selectStep(phase.key);
+    if (phase) {
+      selectStep(phase.key);
+      // Le problème vise un réglage d'un point de validation (un prérequis replié, son texte) : la ligne se déplie et reçoit le focus.
+      const segments = pathSegments(problem.path);
+      if (segments.length > 4) {
+        setReveal({ segments, n: ++revealSeq.current });
+        pendingFocus.current = targetOf(problem.path).ids;
+      }
+      return;
+    }
     // Intégration g41 (PARCOURS E09, SM-30 D1) : un document ou une réunion attendu ouvre l'étape qui le porte.
     const element = /^(deliverables|expectedMeetings)\[(\d+)\]/.exec(problem.path ?? '');
     const owner = element ? (element[1] === 'deliverables' ? def.deliverables : def.expectedMeetings)?.[Number(element[2])]?.phase : undefined;
-    if (owner && def.phases.some((p) => p.key === owner)) {
-      setTab('phases');
-      return selectStep(owner);
-    }
+    if (owner && def.phases.some((p) => p.key === owner)) return selectStep(owner);
     navigate(problem.path);
   };
 
@@ -358,7 +459,7 @@ export function DraftEditor({
       // SM-13 : le service peut enregistrer autre chose que ce qu'il a reçu (la plus ancienne forme qui suffit, un libellé rogné).
       // L'éditeur prend alors la définition rendue, si celle qu'il affiche est encore celle qu'il a envoyée ; une retouche faite
       // pendant l'enregistrement est gardée, et reste « non enregistrée ».
-      if (stored !== canonicalJson(sent)) setDef((current) => (current === sent ? r.definition : current));
+      if (stored !== canonicalJson(sent)) setDefState((current) => (current === sent ? r.definition : current));
       setBaseChecksum(r.checksum);
       savedChecksumRef.current = r.checksum;
       setConflict(null);
@@ -399,7 +500,9 @@ export function DraftEditor({
   /** Conflit : prendre la version enregistrée ailleurs (mes modifications non enregistrées sont abandonnées). */
   const takeTheirs = (message = 'Version enregistrée ailleurs reprise') => {
     if (!conflict) return;
-    setDef(conflict.definition);
+    // Une autre version remplace le brouillon affiché : ce qui précède ne se défait plus.
+    history.current = emptyHistory();
+    setDefState(conflict.definition);
     setSaved(canonicalJson(conflict.definition));
     setBaseChecksum(conflict.checksum);
     setConflict(null);
@@ -510,9 +613,7 @@ export function DraftEditor({
 
   const back = () => {
     if (!dirty) return onBack();
-    void confirmLeaveDraft(dirty).then((yes) => {
-      if (yes) onBack();
-    });
+    afterLeaveGuards(onBack);
   };
 
   // Frise des étapes (SM-09). Chaque geste modifie le brouillon local comme toute autre saisie ; rien n'est enregistré seul.
@@ -523,6 +624,8 @@ export function DraftEditor({
   const positionOf = (next: MethodDefinition, key: string) => next.phases.findIndex((p) => p.key === key) + 1;
   const askPanelFocus = (kind: PanelFocusRequest['kind']) => setPanelFocus((n) => ({ kind, n: (n?.n ?? 0) + 1 }));
   const selectStep = (key: string) => {
+    // L'étape se lit dans la vue simple : un problème ou un lien qui y mène quitte les réglages avancés.
+    setMode('simple');
     setSelectedStep(key);
     askPanelFocus('title');
   };
@@ -595,7 +698,7 @@ export function DraftEditor({
 
   return (
     <div className="page studio-editor">
-      <header className="page-header">
+      <header className="page-header" ref={barRef}>
         <div>
           <h1>
             {def.name} <span className="muted">v{version}</span>
@@ -620,6 +723,15 @@ export function DraftEditor({
               {reviewButtonLabel(problems)}
             </Button>
           )}
+          <Button disabled={busy || !canUndo(history.current)} aria-label="Annuler la dernière modification" title="Annuler la dernière modification (Ctrl+Z)" onClick={() => stepBack('undo')}>
+            ↶ Annuler
+          </Button>
+          <Button disabled={busy || !canRedo(history.current)} aria-label="Rétablir la modification annulée" title="Rétablir la modification annulée (Ctrl+Y)" onClick={() => stepBack('redo')}>
+            ↷ Rétablir
+          </Button>
+          <span className="sr-only" role="status" data-history-note>
+            {historyNote}
+          </span>
           <Button variant={dirty ? 'primary' : 'secondary'} disabled={busy || !dirty} onClick={() => void save()}>
             Enregistrer le brouillon
           </Button>
@@ -665,131 +777,153 @@ export function DraftEditor({
         )}
       </section>
 
-      <PhaseTimeline
-        phases={def.phases}
-        selectedKey={stepKey}
-        canEdit={canEdit}
-        announcement={announcement}
-        announcementId={announcementId}
-        onSelect={selectStep}
-        onAdd={onAddStep}
-        onMove={onMoveStep}
-        onMoveTo={onMoveStepTo}
-        onDuplicate={onDuplicateStep}
-        onRemove={setRemoving}
-        focusKey={timelineFocus}
-        onFocused={() => setTimelineFocus(null)}
-      />
-      {otherKeysError && <p className="muted small">Les noms courts des autres versions de la méthode n’ont pas pu être relus : une étape neuve ne peut pas être garantie différente de celles-ci.</p>}
-      {canEdit && undo && (
-        <div className="banner banner-info studio-undo">
-          Étape « {undo.label} » retirée.{' '}
-          <Button size="sm" onClick={undoRemove}>
-            {FRISE.undoRemove}
-          </Button>
-        </div>
-      )}
-      {stepKey && (
-        <StepPanel
-          def={def}
-          stepKey={stepKey}
-          canEdit={canEdit}
-          onRename={(label) => setDef(renameStep(def, stepKey, label))}
-          onChangeDef={setDef}
-          onOpenSettings={() => openSettingsFor(stepKey)}
-          onEscape={() => setTimelineFocus(stepKey)}
-          focusRequest={panelFocus}
-          onFocusHandled={() => setPanelFocus(null)}
-        />
-      )}
-
-      <details className="studio-more" open={showMore} onToggle={(e) => setShowMore(e.currentTarget.open)}>
-        <summary>{FRISE.moreOptions}</summary>
-        {showMore && (
-          <details className="studio-reglages" open={showSettings} onToggle={(e) => setShowSettings(e.currentTarget.open)}>
-            <summary>{FRISE.detailedSettings}</summary>
-            {showSettings && (
-              <div id="studio-settings">
-      <section className="banner banner-info" aria-label="Réglages détaillés (mode expert)">
-        <strong>Réglages détaillés (mode expert).</strong> Tout ce que l’assistant a préparé se modifie ici, onglet par onglet. « {TRY_LABEL} » (en haut à
-        droite) vous laisse l’essayer avec quelques cartes ; quand elle vous convient, « Publier… » la rend disponible pour de nouveaux projets.
-      </section>
-
-      <Tabs label="Parties de la méthode" tabs={TABS} active={tab} onChange={setTab} />
-      <div className="tab-panel" role="tabpanel" id={`studio-tab-${tab}`} tabIndex={-1}>
-        {tab === 'general' && (
-          <div className="studio-panel">
-            <div className="studio-label">
-              <label htmlFor={fid('name')}>
-                Nom de la méthode
-              </label>
-              <input id={fid('name')} value={def.name} maxLength={120} onChange={(e) => setDef({ ...def, name: e.target.value })} />
-            </div>
-            <div className="studio-label">
-              <label htmlFor={fid('description')}>
-                Description
-              </label>
-              <textarea id={fid('description')} rows={4} value={def.description} maxLength={5000} onChange={(e) => setDef({ ...def, description: e.target.value })} />
-            </div>
-            <p className="muted small">
-              Nom court <code>{def.key}</code> · version {def.version}. Le nom court et la version sont fixés à la création du brouillon.
-            </p>
-          </div>
-        )}
-        {tab === 'projectFields' && (
-          <div className="studio-panel">
-            <p className="muted">Champs supplémentaires de la fiche projet, en plus du nom, du code et de la description.</p>
-            <ProjectFieldsRules def={def} onChange={setDef}>
-              {(onRemoveField) => (
-                <FieldsEditor
-                  fields={def.projectFields}
-                  idBase={['projectFields']}
-                  types={def.objectTypes}
-                  scopeLabel="fiche projet"
-                  criticality={{ fieldKey: def.projectCriticality?.field ?? null, onChange: (fieldKey) => setDef(setCriticality(def, fieldKey)) }}
-                  onChange={(projectFields) => setDef(reconcileCriticality(withProjectFields(def, projectFields)))}
-                  onRemove={onRemoveField}
-                />
-              )}
-            </ProjectFieldsRules>
-            <section aria-label="Mise en page de la fiche projet">
-              <h3>Mise en page de la fiche projet</h3>
-              <FormLayoutEditor type={projectLayoutType(def)} ti={-1} idBase={['projectForm']} onChange={(edited) => setDef(withProjectForm(def, edited))} />
-            </section>
-          </div>
-        )}
-        {tab === 'types' && <TypesEditor def={def} onChange={setDef} selected={typeIndex} onSelect={setTypeIndex} />}
-        {tab === 'types' && <StudioInserts target="types" def={def} setDef={setDef} />}
-        {tab === 'workflows' && <WorkflowsEditor def={def} onChange={setDef} selected={workflowIndex} onSelect={setWorkflowIndex} />}
-        {tab === 'workflows' && <StudioInserts target="workflows" def={def} setDef={setDef} />}
-        {tab === 'views' && <ViewsEditor def={def} onChange={setDef} />}
-        {tab === 'dashboard' && <DashboardEditor def={def} onChange={setDef} />}
-        {tab === 'phases' && <PhasesEditor def={def} onChange={setDef} avoidKeys={avoidKeys} />}
-        {tab === 'rules' && (
-          <div className="studio-panel">
-            <RulesEditor def={def} canEdit={canEdit} onChange={setDef} />
-          </div>
-        )}
-        {tab === 'modules' && <ModulesEditor def={def} issues={moduleIssues} onChange={setDef} onNavigate={navigate} />}
-        {tab === 'simulation' && (
-          <div className="studio-panel">
-            <h2>Contrôles de la méthode</h2>
-            {issues.length > 0 && <p className="banner banner-warning">Corrigez d’abord les erreurs de validation : la simulation porte sur une méthode cohérente.</p>}
-            {report ? <FindingsList findings={report.findings} onNavigate={navigate} def={def} /> : <p className="muted">Simulation indisponible tant que la définition est mal formée.</p>}
-            {/* D-356 : avertissement, jamais bloquant ; seulement sur une définition bien formée (comme la simulation). */}
-            {report && <DeliverableGaps def={def} />}
-            <h2>Simulateur interactif</h2>
-            <p className="muted">Renseignez un élément d’exemple : les transitions sont calculées avec les mêmes règles de passage que le logiciel, sans rien enregistrer.</p>
-            <p className="muted">{SIMULATION_TRIAL_LINK}</p>
-            <Sandbox def={def} />
-          </div>
-        )}
+      <div className="studio-mode" role="group" aria-label="Vue de l’éditeur">
+        {(['simple', 'advanced'] as const).map((m) => (
+          <button key={m} type="button" id={`studio-mode-${m}`} className={m === mode ? 'studio-mode-button active' : 'studio-mode-button'} aria-pressed={m === mode} onClick={() => setMode(m)}>
+            {MODE_LABELS[m]}
+          </button>
+        ))}
+        <span className="muted small studio-mode-hint">
+          {mode === 'simple' ? 'Les étapes du projet, une par une.' : 'Champs, types, statuts, vues, règles de la méthode : tout ce qu’elle contient.'}
+        </span>
       </div>
+
+      {otherKeysError && <p className="muted small">Les noms courts des autres versions de la méthode n’ont pas pu être relus : une étape neuve ne peut pas être garantie différente de celles-ci.</p>}
+      <RevealContext.Provider value={reveal}>
+      {mode === 'simple' && (
+        <>
+          <PhaseTimeline
+            phases={def.phases}
+            selectedKey={stepKey}
+            canEdit={canEdit}
+            announcement={announcement}
+            announcementId={announcementId}
+            onSelect={selectStep}
+            onAdd={onAddStep}
+            onMove={onMoveStep}
+            onMoveTo={onMoveStepTo}
+            onDuplicate={onDuplicateStep}
+            onRemove={setRemoving}
+            focusKey={timelineFocus}
+            onFocused={() => setTimelineFocus(null)}
+          />
+          {canEdit && undo && (
+            <div className="banner banner-info studio-undo">
+              Étape « {undo.label} » retirée.{' '}
+              <Button size="sm" onClick={undoRemove}>
+                {FRISE.undoRemove}
+              </Button>
+            </div>
+          )}
+          {stepKey && (
+            <StepPanel
+              def={def}
+              stepKey={stepKey}
+              canEdit={canEdit}
+              onRename={(label) => setDef(renameStep(def, stepKey, label))}
+              onChangeDef={setDef}
+              onOpenSettings={() => openSettingsFor(stepKey)}
+              onEscape={() => setTimelineFocus(stepKey)}
+              focusRequest={panelFocus}
+              onFocusHandled={() => setPanelFocus(null)}
+            />
+          )}
+          <AdaptList def={def} onOpen={openTab} />
+        </>
+      )}
+
+      {mode === 'advanced' && (
+        <div id="studio-settings">
+          <p className="muted small" data-settings-lead>
+            Tout ce que la méthode contient se modifie ici, partie par partie. « {TRY_LABEL} » vous laisse l’essayer avec quelques cartes ; quand elle vous convient,
+            « Publier… » la rend disponible pour de nouveaux projets.
+          </p>
+          <TabGroups label="Parties de la méthode" groups={SETTINGS_GROUPS} active={tab} onChange={setTab} />
+          <div className="tab-panel" role="tabpanel" id={`studio-tab-${tab}`} tabIndex={-1}>
+            {tab === 'general' && (
+              <div className="studio-panel">
+                <div className="studio-label">
+                  <label htmlFor={fid('name')}>Nom de la méthode</label>
+                  <input id={fid('name')} value={def.name} maxLength={120} onChange={(e) => setDef({ ...def, name: e.target.value })} />
+                </div>
+                <div className="studio-label">
+                  <label htmlFor={fid('description')}>Description</label>
+                  <textarea id={fid('description')} rows={4} value={def.description} maxLength={5000} onChange={(e) => setDef({ ...def, description: e.target.value })} />
+                </div>
+                <p className="muted small">
+                  Nom court <code>{def.key}</code> · version {def.version}. Le nom court et la version sont fixés à la création du brouillon.
+                </p>
               </div>
             )}
-          </details>
-        )}
-      </details>
+            {tab === 'projectFields' && (
+              <div className="studio-panel">
+                <p className="muted">Champs supplémentaires de la fiche projet, en plus du nom, du code et de la description.</p>
+                <Tabs label="Volets des champs du projet" tabs={PROJECT_SECTIONS} active={place.projectSection} onChange={(projectSection) => setPlace({ ...place, projectSection })} />
+                {place.projectSection === 'fields' && (
+                  <ProjectFieldsRules def={def} onChange={setDef} onGoToRule={navigate}>
+                    {(onRemoveField, refusal) => (
+                      <FieldsEditor
+                        fields={def.projectFields}
+                        idBase={['projectFields']}
+                        types={def.objectTypes}
+                        scopeLabel="fiche projet"
+                        criticality={{ fieldKey: def.projectCriticality?.field ?? null, onChange: (fieldKey) => setDef(setCriticality(def, fieldKey)) }}
+                        onChange={(projectFields) => setDef(reconcileCriticality(withProjectFields(def, projectFields)))}
+                        onRemove={onRemoveField}
+                        refusal={refusal}
+                        reveal={fieldReveal}
+                      />
+                    )}
+                  </ProjectFieldsRules>
+                )}
+                {place.projectSection === 'layout' && (
+                  <section aria-label="Mise en page de la fiche projet">
+                    <h3>Mise en page de la fiche projet</h3>
+                    <FormLayoutEditor type={projectLayoutType(def)} ti={-1} idBase={['projectForm']} onChange={(edited) => setDef(withProjectForm(def, edited))} />
+                  </section>
+                )}
+              </div>
+            )}
+            {tab === 'types' && (
+              <TypesEditor
+                def={def}
+                onChange={setDef}
+                selected={typeIndex}
+                onSelect={setTypeIndex}
+                section={place.typeSection}
+                onSection={(typeSection) => setPlace({ ...place, typeSection })}
+                reveal={fieldReveal}
+              />
+            )}
+            {tab === 'types' && <StudioInserts target="types" def={def} setDef={setDef} />}
+            {tab === 'workflows' && <WorkflowsEditor def={def} onChange={setDef} selected={workflowIndex} onSelect={setWorkflowIndex} />}
+            {tab === 'workflows' && <StudioInserts target="workflows" def={def} setDef={setDef} />}
+            {tab === 'views' && <ViewsEditor def={def} onChange={setDef} selected={place.viewIndex} onSelect={(viewIndex) => setPlace({ ...place, viewIndex })} />}
+            {tab === 'dashboard' && <DashboardEditor def={def} onChange={setDef} />}
+            {tab === 'phases' && <PhasesEditor def={def} onChange={setDef} avoidKeys={avoidKeys} selected={place.phasesItem} onSelect={(phasesItem) => setPlace({ ...place, phasesItem })} />}
+            {tab === 'rules' && (
+              <div className="studio-panel">
+                <RulesEditor def={def} canEdit={canEdit} onChange={setDef} />
+              </div>
+            )}
+            {tab === 'modules' && <ModulesEditor def={def} issues={moduleIssues} onChange={setDef} onNavigate={navigate} />}
+            {tab === 'simulation' && (
+              <div className="studio-panel">
+                <h2>Contrôles de la méthode</h2>
+                {issues.length > 0 && <p className="banner banner-warning">Corrigez d’abord les erreurs de validation : la simulation porte sur une méthode cohérente.</p>}
+                {report ? <FindingsList findings={report.findings} onNavigate={navigate} def={def} /> : <p className="muted">Simulation indisponible tant que la définition est mal formée.</p>}
+                {/* D-356 : avertissement, jamais bloquant ; seulement sur une définition bien formée (comme la simulation). */}
+                {report && <DeliverableGaps def={def} />}
+                <h2>Simulateur interactif</h2>
+                <p className="muted">Renseignez un élément d’exemple : les transitions sont calculées avec les mêmes règles de passage que le logiciel, sans rien enregistrer.</p>
+                <p className="muted">{SIMULATION_TRIAL_LINK}</p>
+                <Sandbox def={def} />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      </RevealContext.Provider>
 
       {removing && removingStep && removingCitations && (
         <Modal

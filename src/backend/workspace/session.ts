@@ -32,6 +32,12 @@ import type {
   ViewColumnProviders,
 } from '../modules/types';
 import type { WorkspaceLock } from './lock';
+import { toIsoDate } from '../../core/domain/dates';
+import { logTech } from '../app/tech-log';
+
+/** Écriture refusée : l'espace a été repris sur un autre poste (RCD-02). Texte vérifié par les essais. */
+export const LOCK_LOST_MESSAGE =
+  'Cet espace a été repris depuis un autre poste ou une autre fenêtre du logiciel : plus rien n’est enregistré ici, pour que deux postes n’écrivent pas en même temps. Ce que vous venez de faire n’a pas été enregistré. Fermez l’espace (« Changer d’espace ») ; vous pourrez le rouvrir quand l’autre poste l’aura fermé.';
 import { stopFileChecks } from './file-checks';
 
 /** Appel en cours pour le garde d'un projet donné (F3B) ; voir `WorkspaceSession.lentCallInfo`. */
@@ -138,6 +144,16 @@ export class WorkspaceSession {
   /** Heure des écritures : l'instant imposé par `atInstant`, sinon l'heure du poste. */
   now(): string {
     return this.pinnedAt ?? this.clock().toISOString();
+  }
+
+  /**
+   * RCD-12 (audit du 21/12/2026) : date du jour du poste (AAAA-MM-JJ, heure locale) de l'instant `now()`. Jamais la date en temps
+   * universel (`now().slice(0, 10)`), qui donne la veille entre minuit et 1 h (2 h en été) à Paris : même date que les rappels
+   * et les étapes de méthode (`dayOfInstant`).
+   */
+  today(): string {
+    const at = new Date(this.now());
+    return Number.isNaN(at.getTime()) ? this.now().slice(0, 10) : toIsoDate(at);
   }
 
   /** Instant imposé par `atInstant` (REP-IMP-3, K), `null` hors de celui-ci. */
@@ -257,6 +273,7 @@ export class WorkspaceSession {
         throw e;
       }
     }
+    this.requireLockOwned();
     let result: T;
     try {
       result = this.db.transaction(fn);
@@ -290,9 +307,32 @@ export class WorkspaceSession {
   beginBatch(): void {
     if (this.closed) throw new PosError('WORKSPACE_NOT_OPEN', 'Aucun espace de travail n’est ouvert.');
     if (this.batchOpen || this.db.inTransaction) throw new PosError('CONFLICT', 'Une autre opération est en cours : réessayez dans un instant.');
+    this.requireLockOwned();
     this.db.begin();
     this.pending = [];
     this.batchOpen = true;
+  }
+
+  private lockLostLogged = false;
+
+  /**
+   * RCD-02 et FSE-01 (audit du 21/12/2026) : avant chaque écriture de premier niveau (transaction, lot), le jeton du verrou
+   * de l'espace est relu. Repris sur un autre poste après confirmation, l'espace n'est plus écrit ici : l'écriture est
+   * refusée avec un message clair, et la session reste en lecture jusqu'à sa fermeture (fermer puis rouvrir l'espace).
+   * Le jeton revenu (reprise échouée ailleurs, verrou remis) rend les écritures de nouveau possibles.
+   */
+  private requireLockOwned(): void {
+    if (!this.lock || this.lock.stillOwned()) return;
+    if (!this.lockLostLogged) {
+      this.lockLostLogged = true;
+      logTech({ code: 'LOCK_LOST' });
+    }
+    throw new PosError('WORKSPACE_LOCKED', LOCK_LOST_MESSAGE, { lockLost: true });
+  }
+
+  /** Vrai quand le verrou de l'espace a été repris ailleurs : plus aucune écriture n'est acceptée ici (RCD-02). */
+  get lockLost(): boolean {
+    return !!this.lock && !this.lock.stillOwned();
   }
 
   get inBatch(): boolean {
@@ -301,6 +341,11 @@ export class WorkspaceSession {
 
   commitBatch(): void {
     if (!this.batchOpen) throw new PosError('CONFLICT', 'Aucune opération en plusieurs étapes n’est ouverte.');
+    // Relecture RCD-02 (point 4) : espace repris ailleurs pendant le lot : le lot est annulé, rien n'est validé.
+    if (this.lock && !this.lock.stillOwned()) {
+      this.abortBatch();
+      this.requireLockOwned();
+    }
     try {
       this.db.commit();
     } catch (e) {

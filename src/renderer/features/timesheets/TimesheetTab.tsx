@@ -18,6 +18,7 @@ import { formatAmount } from '../../../core/finance/format';
 import { NOTE_NEEDS_TIME, NOTE_ONE_LINE, NOTE_READERS, nonWorkedText, notReviewedText, type ReviewMode, type ReviewPeriod, otherUnitEstimatesText, otherUnitText, remainingSourceText, TIME_DAY_MAX, TIME_DAY_MIN } from '../../../core/timesheets';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { loadCalendarsFor } from '../../api/workcal';
 import { usePeopleChanged } from '../../components/people-context';
 import { useToast } from '../../components/toast';
@@ -93,6 +94,9 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
   const [closedOpen, setClosedOpen] = useState(() => closedGroupOpenByDefault(groups.closed));
   const closedGroupId = `timesheets-closed-group-${useId()}`;
   const changes = useMemo(() => draftChanges(week, draft, notes), [week, draft, notes]);
+  // RCI-05 (audit du 21/12/2026) : heures ou notes tapées et non enregistrées : quitter la rubrique, changer de semaine ou de
+  // personne demande confirmation (la grille est remontée à chaque semaine, la saisie serait perdue).
+  useDirtyGuard(changes.entries.length + changes.invalid.length + changes.invalidNotes.length + changes.noteWithoutTime.length > 0);
   // R-c : jours couverts par un visa posé (cases désactivées, phrase rattachée) ; périodes refusées de la personne, avec le motif.
   const locks = useMemo(() => lockedDays(week.review), [week.review]);
   const lockId = `timesheets-lock-${useId()}`;
@@ -654,7 +658,7 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
     return (
       <div className="timesheets">
         <ErrorBanner error={q.error} title="Impossible de lire les temps passés." />
-        {personId !== undefined && <Button onClick={() => setPersonId(undefined)}>Revenir à ma feuille de temps</Button>}
+        {personId !== undefined && <Button onClick={() => afterLeaveGuards(() => setPersonId(undefined))}>Revenir à ma feuille de temps</Button>}
       </div>
     );
   }
@@ -687,10 +691,10 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
           Les temps sont enregistrés dans cet espace, sur ce poste.
         </p>
         <div className="timesheets-toolbar">
-          <Button size="sm" onClick={() => setWeekOf(shiftWeeks(week.days[0]!, -1))} aria-label="Semaine précédente">
+          <Button size="sm" onClick={() => afterLeaveGuards(() => setWeekOf(shiftWeeks(week.days[0]!, -1)))} aria-label="Semaine précédente">
             ← Semaine précédente
           </Button>
-          <Button size="sm" onClick={() => setWeekOf(shiftWeeks(week.days[0]!, 1))} aria-label="Semaine suivante">
+          <Button size="sm" onClick={() => afterLeaveGuards(() => setWeekOf(shiftWeeks(week.days[0]!, 1)))} aria-label="Semaine suivante">
             Semaine suivante →
           </Button>
           <div>
@@ -702,14 +706,20 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
               max={TIME_DAY_MAX}
               value={weekOf}
               onChange={(e) => {
-                if (isIsoDate(e.target.value) && e.target.value >= TIME_DAY_MIN && e.target.value <= TIME_DAY_MAX) setWeekOf(e.target.value);
+                if (isIsoDate(e.target.value) && e.target.value >= TIME_DAY_MIN && e.target.value <= TIME_DAY_MAX) {
+                  const day = e.target.value;
+                  afterLeaveGuards(() => setWeekOf(day));
+                }
               }}
             />
           </div>
           {choose && (
             <div>
               <label htmlFor={`${ids}-person`}>Personne</label>{' '}
-              <select id={`${ids}-person`} value={shown?.id ?? ''} onChange={(e) => setPersonId(e.target.value === '' || e.target.value === week.self?.id ? undefined : e.target.value)}>
+              <select id={`${ids}-person`} value={shown?.id ?? ''} onChange={(e) => {
+                const next = e.target.value === '' || e.target.value === week.self?.id ? undefined : e.target.value;
+                afterLeaveGuards(() => setPersonId(next));
+              }}>
                 {!shown && <option value="">Choisir une personne…</option>}
                 {week.people.map((p) => (
                   <option key={p.id} value={p.id}>

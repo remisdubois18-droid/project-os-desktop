@@ -55,6 +55,7 @@ import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { ADDED_PIECES_TITLE, HISTORY_INCOMPLETE, photographTitle, pieceLines, removedEditionsText, REPORT_DECK_SLIDE_LABELS, WEATHER_DISPLAY } from '../../../core/reports';
 import { call, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { useFormDraft } from '../../components/leave-guard';
 import { askConfirm } from '../../components/confirm-dialog';
 import { useToast } from '../../components/toast';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
@@ -394,7 +395,10 @@ function ReportForm({
   onCancel(): void;
 }) {
   const id = useId();
-  const [d, setD] = useState<Draft>(initial);
+  // RCI-05 (audit du 21/12/2026) : commentaire ou météo saisis, puis départ vers une autre rubrique : confirmation demandée.
+  const draft = useFormDraft<Draft>(initial);
+  const d = draft.value;
+  const setD = draft.set;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | { message: string } | null>(null);
   const submit = async () => {
@@ -406,6 +410,7 @@ function ReportForm({
     setError(null);
     try {
       await onSubmit({ ...d, weather: d.weather });
+      draft.reset();
     } catch (e) {
       setError(e as ApiError);
     } finally {

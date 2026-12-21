@@ -51,7 +51,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Scrum : itérations courtes');
   await expect(page.locator('[data-origin="pret"]')).toHaveText('Prête à l’emploi');
   await expect(page.getByRole('button', { name: 'Nouvelle version' })).toHaveCount(0);
-  await expect(page.locator('#sv-phases').locator('..')).toContainText('Lancement');
+  await expect(page.locator('section[aria-labelledby="sv-phases"]')).toContainText('Lancement');
 
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();

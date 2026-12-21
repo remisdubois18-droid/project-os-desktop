@@ -20,7 +20,7 @@
 | carte | carte (un élément vu sur un tableau) | essai | proposé |
 | brouillon archivé (ex « abandonné ») | Archiver (catalogue), Archiver ce brouillon… (éditeur, essai) ; rien n'est effacé, Brouillons archivés | un seul libellé par lieu, une seule confirmation ; SM-11 | proposé (ARB-I-06, D-64) |
 | projet d'essai | Ceci est un projet d'essai : il n'existe qu'à l'écran | « Essayer ma méthode » | proposé |
-| mode expert | Réglages détaillés (mode expert) | bandeau de l'éditeur | proposé |
+| mode expert | Réglages avancés (bascule « Vue simple \| Réglages avancés » de l'éditeur ; « Réglages détaillés (mode expert) » jusqu'à la version 0.9.0) | bascule de l'éditeur | proposé (audit du 21/12/2026, ERG-01) |
 
 ## Étape, Statut, État (SM-27, Q-MOT [D], ARB-R-07)
 
