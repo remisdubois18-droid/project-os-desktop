@@ -1,4 +1,10 @@
-/** Consultation lisible d'une version de méthode (types, champs, workflows, vues, phases) et de sa simulation. */
+/**
+ * Consultation lisible d'une version de méthode (types, champs, workflows, vues, phases) et de sa simulation.
+ *
+ * Page courte (audit du 21/12/2026, DSA-20 et NOV-14) : `MethodOverview` résume la version sous le titre ; chaque grande
+ * partie de `MethodDefinitionView` est un bloc replié dont le titre dit le nombre ; aucun nom interne (nom court de la
+ * méthode, des types, des champs) n'est montré d'emblée : ils sont rangés dans « Détails techniques », replié.
+ */
 import type { MethodVersionRecord } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { displayValue } from '../../../core/domain/fields';
@@ -9,6 +15,7 @@ import { matchesLibrary } from '../../../core/studio/library';
 import { formSections, TRAIT_LABELS } from '../../../core/domain/method-model';
 import { interpretMethod } from '../../../core/domain/method-reader';
 import { moduleColumns } from '../../../core/domain/view-columns';
+import type { ReactNode } from 'react';
 import { Badge, formatDateTime } from '../../components/ui';
 import { useExtensionOrigins } from '../projects/extension-origins';
 import { FindingsList } from './SimulationPanel';
@@ -47,9 +54,7 @@ function FieldsTable({ fields, def, caption }: { fields: FieldDef[]; def: Method
         <tbody>
           {fields.map((f) => (
             <tr key={f.key}>
-              <td>
-                {f.label} <code className="studio-key">{f.key}</code>
-              </td>
+              <td>{f.label}</td>
               <td>{FIELD_TYPE_LABELS[f.type]}</td>
               <td>{f.required ? 'Oui' : 'Non'}</td>
               <td className="small">{fieldDetails(f, def, fields)}</td>
@@ -61,16 +66,30 @@ function FieldsTable({ fields, def, caption }: { fields: FieldDef[]; def: Method
   );
 }
 
+/** Bloc replié d'une grande partie de la page : le titre (niveau 2, dans le résumé du repli) dit le nombre d'entrées. */
+function Part({ id, title, count, children }: { id: string; title: string; count: number; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id}>
+      <details className="studio-lecture-pli">
+        <summary>
+          <h2 id={id}>
+            {title} ({count})
+          </h2>
+        </summary>
+        {children}
+      </details>
+    </section>
+  );
+}
+
 export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
   return (
     <div className="studio-viewer">
-      <section aria-labelledby="sv-project">
-        <h2 id="sv-project">Champs du projet</h2>
+      <Part id="sv-project" title="Champs du projet" count={def.projectFields.length}>
         <FieldsTable fields={def.projectFields} def={def} caption="Champs du projet" />
-      </section>
+      </Part>
 
-      <section aria-labelledby="sv-types">
-        <h2 id="sv-types">{MOTS.elementTypes}</h2>
+      <Part id="sv-types" title={MOTS.elementTypes} count={def.objectTypes.length}>
         {def.objectTypes.length === 0 && <p className="muted">Aucun type d’élément.</p>}
         {def.objectTypes.map((t) => (
           <article key={t.key} className="studio-card" aria-label={`Type ${t.label}`}>
@@ -122,10 +141,9 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
             )}
           </article>
         ))}
-      </section>
+      </Part>
 
-      <section aria-labelledby="sv-workflows">
-        <h2 id="sv-workflows">{MOTS.steps}</h2>
+      <Part id="sv-workflows" title={MOTS.steps} count={def.workflows.length}>
         {def.workflows.map((w) => {
           const fields = def.objectTypes.filter((t) => t.workflow === w.key).flatMap((t) => t.fields);
           const stateLabels = Object.fromEntries(w.states.map((s) => [s.key, s.label]));
@@ -158,10 +176,9 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
           );
         })}
         {def.workflows.length === 0 && <p className="muted">Aucun statut.</p>}
-      </section>
+      </Part>
 
-      <section aria-labelledby="sv-views">
-        <h2 id="sv-views">Vues</h2>
+      <Part id="sv-views" title="Vues" count={def.views.length}>
         {def.views.length === 0 ? (
           <p className="muted">Aucune vue.</p>
         ) : (
@@ -183,10 +200,9 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
             ))}
           </ul>
         )}
-      </section>
+      </Part>
 
-      <section aria-labelledby="sv-dashboard">
-        <h2 id="sv-dashboard">Tableau de bord</h2>
+      <Part id="sv-dashboard" title="Tableau de bord" count={(def.dashboard?.cards ?? defaultDashboard(def)).length}>
         {def.dashboard ? (
           <ol data-dashboard="composed">
             {def.dashboard.cards.map((c, i) => (
@@ -205,10 +221,9 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
         ) : (
           <p className="muted">Tableau de bord par défaut : {defaultDashboard(def).map((c) => dashboardCardLabel(def, c)).join(', ')}.</p>
         )}
-      </section>
+      </Part>
 
-      <section aria-labelledby="sv-phases">
-        <h2 id="sv-phases">Étapes</h2>
+      <Part id="sv-phases" title="Étapes" count={def.phases.length}>
         {def.phases.length === 0 ? (
           <p className="muted">Aucune étape imposée.</p>
         ) : (
@@ -230,7 +245,7 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
         )}
         <h3>Clôture du projet</h3>
         <MilestoneSummary def={def} milestone={def.closure} inPhase={false} title={`Jalon de clôture${def.closure?.label ? ` « ${def.closure.label} »` : ''}`} />
-      </section>
+      </Part>
     </div>
   );
 }
@@ -266,21 +281,78 @@ export function versionAuthorship(record: MethodVersionRecord): string {
 
 const projectsCount = (n: number): string => (n === 0 ? 'aucun projet' : n === 1 ? '1 projet' : `${n} projets`);
 
-export function MethodViewer({ record }: { record: MethodVersionRecord }) {
-  const report = simulateMethod(record.definition);
+/** Lignes « nom affiché → nom court » des « Détails techniques » : le projet, puis chaque type et ses champs. */
+function technicalRows(def: MethodDefinition): { scope: string; label: string; key: string }[] {
+  return [
+    ...def.projectFields.map((f) => ({ scope: 'Champ du projet', label: f.label, key: f.key })),
+    ...def.objectTypes.flatMap((t) => [
+      { scope: 'Type d’élément', label: t.label, key: t.key },
+      ...t.fields.map((f) => ({ scope: `Champ du type ${t.label}`, label: f.label, key: f.key })),
+    ]),
+  ];
+}
+
+/** Noms internes de la version (NOV-14) : jamais montrés d'emblée, rangés ici, replié. */
+export function TechnicalDetails({ record }: { record: MethodVersionRecord }) {
+  const rows = technicalRows(record.definition);
+  return (
+    <details className="studio-details studio-lecture-technique" data-method-technical>
+      <summary>Détails techniques</summary>
+      <dl className="studio-lecture-dl small">
+        <dt>Nom court de la méthode</dt>
+        <dd>
+          <code className="studio-key">{record.key}</code>
+        </dd>
+        <dt>Version</dt>
+        <dd>{record.version}</dd>
+      </dl>
+      {rows.length > 0 && (
+        <div className="table-wrap">
+          <table className="table small">
+            <caption className="sr-only">Noms courts des types et des champs</caption>
+            <thead>
+              <tr>
+                <th scope="col">Où</th>
+                <th scope="col">Nom affiché</th>
+                <th scope="col">Nom court</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i}>
+                  <td>{r.scope}</td>
+                  <td>{r.label}</td>
+                  <td>
+                    <code className="studio-key">{r.key}</code>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </details>
+  );
+}
+
+/**
+ * Résumé d'une version, juste sous le titre de sa page (DSA-20) : état, origine, « Publiée le … par … », nombre de projets,
+ * « À quels projets », description, note de version et, archivée, le bandeau d'archivage.
+ */
+export function MethodOverview({ record }: { record: MethodVersionRecord }) {
   const extensionOrigin = useExtensionOrigins().method(record.key, record.version);
   return (
-    <>
+    <div className="studio-lecture-resume" data-method-overview>
       <p className="project-meta">
         <Badge tone={STATUS_TONES[record.status]}>{STATUS_LABELS[record.status]}</Badge>
         {/* Méthode prête à l'emploi : seulement si le contenu est exactement celui de la bibliothèque (stu-T3a). */}
         {record.origin === 'imported' && matchesLibrary(record.definition) ? <span data-origin="pret"><Badge>Prête à l’emploi</Badge></span> : <Badge>{ORIGIN_LABELS[record.origin]}</Badge>}
         {extensionOrigin && <span className="small muted" data-origin="extension">{extensionOrigin}</span>}
-        <code className="studio-key">{record.key}</code>
         <span className="small muted" data-method-authorship>
           {versionAuthorship(record)} · {projectsCount(record.projectCount)}
         </span>
       </p>
+      {record.definition.description && <p>{record.definition.description}</p>}
       {record.appliesTo && <p data-applies-to>À quels projets : {record.appliesTo}</p>}
       {record.releaseNote && <p data-release-note>Note de version : {record.releaseNote}</p>}
       {record.deprecation && (
@@ -289,7 +361,15 @@ export function MethodViewer({ record }: { record: MethodVersionRecord }) {
           comme cible d’un changement de version ; les projets qui l’utilisent continuent de fonctionner.
         </div>
       )}
-      {record.definition.description && <p>{record.definition.description}</p>}
+    </div>
+  );
+}
+
+/** Contenu de la version, sous son résumé et ses actions : simulation, modèles de documents, parties repliées, détails techniques. */
+export function MethodViewer({ record }: { record: MethodVersionRecord }) {
+  const report = simulateMethod(record.definition);
+  return (
+    <>
       <details className="studio-details">
         <summary>Simulation : {report.warnings === 0 ? 'aucune alerte' : plural(report.warnings, 'alerte', 'alertes')}</summary>
         <FindingsList findings={report.findings} />
@@ -297,6 +377,7 @@ export function MethodViewer({ record }: { record: MethodVersionRecord }) {
       {/* D-356 : modèles de documents fournis qui attendent une information que la méthode ne fournit pas. */}
       <DeliverableGaps def={record.definition} />
       <MethodDefinitionView def={record.definition} />
+      <TechnicalDetails record={record} />
     </>
   );
 }
