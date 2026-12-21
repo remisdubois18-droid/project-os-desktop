@@ -47,6 +47,7 @@ import { RelayEndNotices } from '../features/sharing/RelayEndNotices';
 import { SearchButton, SearchDialog } from '../features/search/SearchDialog';
 import { otherDialogOpen, shortcutOpensSearch } from '../features/search/use-search';
 import { lazyScreen, preloadLazyScreens, preloadScreen } from '../components/lazy-screen';
+import { ErrorBoundary } from '../components/error-boundary';
 
 export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // Fermeture de la fenêtre (V2-6, D-9 d'AUD-8) : une saisie non enregistrée gardée par `dirtyGuards()` pose la question
@@ -450,6 +451,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           <RelayEndNotices />
           {searchOpen && <SearchDialog entries={available} onClose={() => setSearchOpen(false)} />}
           <LentConfirmGate />
+          {/* RCI-02 : une erreur d'affichage d'un écran ne remplace que lui ; le menu reste. Autre écran : incident effacé. */}
+          <ErrorBoundary level="screen" resetKey={JSON.stringify(route)}>
           {/* Liste des personnes : écrans des projets, de « Mon travail » et des réunions seulement ; les rubriques (Studio
               compris) ne la reçoivent pas (D-PIL-13). */}
           <PeopleContext.Provider value={people}>
@@ -464,6 +467,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           {route.kind === 'project-choice' && <ProjectChoicePage projects={projects.data} error={projects.error} onOpen={(projectId) => go({ kind: 'project', projectId })} onAll={() => go({ kind: 'projects' })} />}
           {route.kind === 'help' && <HelpPage from={lastEntryBeforeHelp.current} />}
           {route.kind === 'section' && current && current.render()}
+          </ErrorBoundary>
         </main>
       </div>
       {closeAsk && (

@@ -171,7 +171,7 @@ export function FolderSettings() {
   const choose = async () => {
     setError(null);
     try {
-      const folder = await call('shell.chooseDirectory', { title: 'Dossier partagé des documents' });
+      const folder = await call('shell.chooseDirectory', { title: 'Dossier partagé des documents', purpose: 'documentsFolder' });
       if (folder) await change(folder);
     } catch (e) {
       setError(toApiError(e));

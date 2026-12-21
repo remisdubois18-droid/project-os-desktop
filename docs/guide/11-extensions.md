@@ -1,15 +1,6 @@
 # 11. Extensions
 
-Cas d’usage : UC-38. [Retour au sommaire](README.md)
-
-| Fonction | État (source : `STATUS.md`, copie du 2026-12-17) |
-|---|---|
-| Extensions de contenu (méthodes, modèles) : inspection, installation, désactivation, désinstallation | Vérifié sous Linux (e2e `extensions.spec.ts`, `extension-origin.spec.ts`) |
-| Créer une extension depuis l’espace | Vérifié sous Linux (e2e `extensions.spec.ts`) |
-| Extensions qui exécutent du code : inspection, signature, accords de permissions | Intégré sous Linux (e2e `extensions-code.spec.ts`, `extensions-x3.spec.ts`, `extensions-schedule.spec.ts`, `extensions-apply.spec.ts`) |
-| Exécution isolée du code | Vérifié sous Linux, bac à sable réel et compte non root (UC-38, e2e `fin-b2-extension-isolee.spec.ts`) ; **non activée sous Windows ni macOS** (refus explicite, décision D-55) |
-| Essai d’évasion par code natif sur un poste Windows | Non fait : les extensions à code restent bloquées sous Windows (D-55) |
-| Compte rendu des écritures appliquées sans confirmation, avec rappel de l’accès au réseau (décision R-36) | Intégré sous Linux (e2e `extensions-applied.spec.ts` avec un hôte d’essai simulé) ; compte rendu complet dans chaque ligne de l’activité, exécution planifiée comprise |
+[Retour au sommaire](README.md)
 
 Une extension n’est **jamais obligatoire** : l’application fonctionne sans.
 
@@ -55,20 +46,19 @@ sont retirées, mais **cela ne rend pas un modèle anonyme** : l’application v
 
 ## Extensions qui exécutent du code
 
-> **Vérifié sous Linux, non activé sous Windows ni macOS.** N’installez que des extensions dont vous
-> connaissez l’auteur. Sur un poste où aucun environnement isolé n’est vérifié,
-> l’exécution est **refusée explicitement, sans repli**. Les captures ci-dessous viennent d’un environnement de test
-> où c’est le cas.
+> **Réservé aux postes qui disposent d’un environnement isolé.** N’installez que des extensions dont vous
+> connaissez l’auteur. Sur un poste sans environnement isolé (c’est le cas sous Windows et macOS),
+> l’exécution est **refusée explicitement, sans repli**. Les captures ci-dessous montrent ce refus.
 
 À l’inspection, l’application affiche la **signature** (« Signée par … » ou « Non signée — non vérifiée ») et les
 **permissions demandées**. Vous accordez chaque permission une à une ; celles qui en ont une demandent une **Portée** (tout
 l’espace, un projet, un type d’objet ou un objet), et l’installation reste impossible tant qu’elle n’est pas choisie.
 
-**Par défaut, une extension non signée est refusée** (D-350). Pour en installer une, décochez « Exiger une signature
+**Par défaut, une extension non signée est refusée**. Pour en installer une, décochez « Exiger une signature
 valide » dans la **Politique de signature de l’espace** ; elle exige alors une case d’acceptation supplémentaire et reste
 marquée « non vérifiée ».
 
-**Éditeur vérifié ou non reconnu** (D-378). Une signature prouve que le paquet n’a pas été modifié et qu’il est signé
+**Éditeur vérifié ou non reconnu.** Une signature prouve que le paquet n’a pas été modifié et qu’il est signé
 par une certaine clé ; elle ne prouve pas le nom d’éditeur que le paquet déclare (n’importe qui peut signer sous le nom
 « Mairie de … »). Seule une clé **approuvée** dans l’espace vaut « Éditeur vérifié », sous le nom donné à
 l’approbation. Une autre clé est présentée comme « Signée par la clé … — **éditeur non reconnu** (nom déclaré par le
@@ -114,14 +104,14 @@ Sans environnement isolé, **Exécuter** échoue avec un message clair, tracé d
 
 Quand une extension a reçu l’accord `data.apply`, ses écritures appliquées sans confirmation sont rendues visibles dans
 son **Activité** (« appliquées sans confirmation » (« appliquée » à 1)), avec un rappel de son accès au réseau et un lien vers
-l’historique du projet. La capture, prise par un parcours de test où l’hôte d’exécution est simulé, montre l’Activité
+l’historique du projet. La capture montre l’Activité
 d’une extension : « 1 appliquée sans confirmation — accès au réseau », le compte rendu « 1 écriture appliquée sans
 confirmation » avec l’élément modifié (A-1), le bouton **Voir l’historique du projet** et le rappel de l’accès au réseau.
 
 ![Activité d’une extension : compte rendu d’une écriture appliquée sans confirmation, lien vers l’historique et rappel de l’accès au réseau](images/extensions-applied-01-activite.webp)
 
 Les accords et les planifications d’une extension valent **pour ce poste seulement** : un accord donné sur un autre
-poste n’ouvre aucun droit ici (`STATUS.md`, UC-38 : EC-46, limite écrite).
+poste n’ouvre aucun droit ici.
 
 La **Politique de signature de l’espace** permet de fixer un plafond des permissions accordables.
 

@@ -27,6 +27,8 @@ export interface BackendClientDeps {
   printer: HtmlPrinter;
   extensionHost: ExtensionHost;
   nodeHost: NodeProcessHost;
+  /** SAP-06 : lecteur du texte des PDF en bac à sable (`pdf-text-host.ts`) ; absent : la partie locale lit par son processus séparé. */
+  pdfTextReader?: { read(bytes: Uint8Array): Promise<unknown> };
 }
 
 /** Réponse rendue quand la partie locale ne répond plus (processus arrêté). */
@@ -67,6 +69,9 @@ export class BackendClient {
       return result;
     });
     peer.handle<{ html: string; options: PrintOptions }>('print', ({ html, options }) => deps.printer.htmlToPdf(html, options));
+    // SAP-06 : sans lecteur ici, la partie locale reçoit « illisible » plutôt qu'une lecture hors bac à sable cachée.
+    const pdfTextReader = deps.pdfTextReader;
+    peer.handle<{ bytes: Uint8Array }>('pdf.text', ({ bytes }) => (pdfTextReader ? pdfTextReader.read(Uint8Array.from(bytes)) : { ok: false, error: 'unreadable' }));
     serveExtensionHost(peer, deps.extensionHost);
     this.stopNodeChildren = serveNodeHost(peer, deps.nodeHost);
   }
