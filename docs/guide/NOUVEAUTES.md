@@ -307,6 +307,13 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Coffre des secrets : « Changer le mot de passe du coffre… » ; si le mot de passe actuel est plus court ou plus simple que
   celui de l'espace, l'écran propose d'en choisir un plus solide (les secrets gardés ne changent pas). La création d'un
   coffre demande le mot de passe deux fois.
+- Les sauvegardes de sécurité faites avant une mise à jour de l’espace ne s’accumulent plus : les 3 plus récentes sont
+  gardées, et « Supprimer… » en retire une dans « Sauvegarde et restauration ».
+- Quand une sauvegarde programmée a été manquée (application fermée à l’heure prévue), un cadre le dit en haut de
+  l’écran avec l’âge de la dernière sauvegarde, puis un message confirme le rattrapage.
+- Quand le dossier Documents est synchronisé (OneDrive), l’accueil propose d’emblée un dossier du PC pour un nouvel espace.
+- Une nouvelle sauvegarde programmée garde par défaut les 10 dernières copies : à chaque nouvelle, la plus ancienne est
+  effacée (le nombre se change ; les réglages déjà faits ne changent pas).
 
 ## 0.9.0
 

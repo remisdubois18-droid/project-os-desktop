@@ -29,7 +29,9 @@ fonctionne sans réseau.
   dossier : le service copie les fichiers pendant que le logiciel les modifie, ce qui peut créer des conflits ou abîmer
   l’espace. Le bouton **Utiliser …** remplace le dossier par un dossier du PC (`Project OS` dans votre dossier
   personnel). Ce n’est jamais un refus : vous pouvez garder votre choix. Pour garder une copie hors du PC, faites plutôt
-  une sauvegarde chiffrée. Un service non reconnu n’est pas signalé.
+  une sauvegarde chiffrée. Quand votre dossier **Documents** est lui-même synchronisé (par exemple redirigé vers OneDrive
+  par le service informatique), l’accueil propose d’emblée ce dossier du PC pour un nouvel espace, au lieu de
+  `Documents\Project OS`. Un service non reconnu n’est pas signalé.
 - **Dossier profond (Windows).** Si le chemin du dossier de l’espace dépasse 90 signes, l’écran de création, de
   restauration et l’espace ouvert le signalent : Word et l’Explorateur refusent les chemins de plus de 260 signes, et
   certaines pièces rangées dessous pourraient ne pas s’ouvrir. Ce n’est jamais un refus ; un dossier proche de la racine
@@ -77,7 +79,11 @@ fonctionne sans réseau.
 
 - Quand une nouvelle version de l’application doit **mettre à jour** un espace ancien, elle crée d’abord une
   **sauvegarde de sécurité** en affichant la progression (fenêtre « Mise à jour de l’espace »). Vous pouvez **Annuler
-  l’ouverture** : rien n’est modifié.
+  l’ouverture** : rien n’est modifié. Ces sauvegardes de sécurité sont rangées dans le dossier `files/backup/auto` de
+  l’espace et listées dans **Sauvegarde et restauration**, sous **Autres gestes**, carte **Sauvegardes automatiques**.
+  Les **3 plus récentes** sont gardées : les plus anciennes sont effacées après une mise à jour réussie (jamais une copie
+  mise en lecture seule). **Supprimer…** en retire une, après confirmation. Elles ne s’ouvrent que sur ce PC : elles ne
+  remplacent pas une sauvegarde gardée hors du PC.
 
 ![Mise à jour d’un espace ancien](images/ec25-mise-a-jour-espace.webp)
 
@@ -95,7 +101,9 @@ possible** — il n’est gardé ni affiché nulle part.
 **Vérifier une sauvegarde…** contrôle un fichier existant (empreintes) sans rien restaurer. Pour une sauvegarde
 chiffrée, son mot de passe est demandé ; un mot de passe faux, un fichier qui n’est pas une sauvegarde Project OS,
 un fichier tronqué ou altéré sont refusés sans rien laisser (« Mot de passe incorrect ou fichier
-modifié/endommagé »). Les sauvegardes ne sont **jamais purgées** automatiquement. Les anciennes sauvegardes en
+modifié/endommagé »). Les sauvegardes faites à la main ne sont **jamais purgées** automatiquement (pour les sauvegardes
+programmées, voir « Anciennes sauvegardes » ci-dessous ; pour les sauvegardes de sécurité d’avant mise à jour, voir plus
+haut). Les anciennes sauvegardes en
 clair (versions antérieures) restent vérifiables et restaurables sans mot de passe.
 
 > **Contenu complet — fichier sensible** : la sauvegarde contient **toutes les données de l’espace**
@@ -129,9 +137,11 @@ lance seul : l’écran le dit et propose **Sauvegarder maintenant**.
    Ensuite, ce dossier réglé est reconnu et la fenêtre ne revient pas.
 2. **Rythme** : **Chaque jour** ou **Chaque semaine** (avec le jour), puis l’heure. C’est l’heure de ce PC. Au premier
    réglage, l’écran propose chaque vendredi à 12:00.
-3. **Anciennes sauvegardes** : **Tout garder (rien n’est jamais effacé)**, ou **Garder seulement les … dernières**
-   (de 1 à 99). Seules les sauvegardes écrites par cette programmation peuvent être retirées. Vos sauvegardes
-   manuelles et les autres fichiers du dossier ne sont jamais touchés.
+3. **Anciennes sauvegardes** : **Garder seulement les … dernières** (de 1 à 99 ; **10** proposé au premier réglage),
+   ou **Tout garder (rien n’est jamais effacé)**. Avec « Garder seulement les 10 dernières », dès que 10 sauvegardes
+   sont dans le dossier, la plus ancienne est effacée à chaque nouvelle ; l’écran le dit sous le choix. Un réglage
+   déjà fait garde son choix. Seules les sauvegardes écrites par cette programmation peuvent être retirées. Vos
+   sauvegardes manuelles et les autres fichiers du dossier ne sont jamais touchés.
 4. **Mot de passe de la programmation** (12 caractères au moins, comme le mot de passe de l’espace, mots de passe courants refusés, confirmé), puis **Enregistrer la programmation**. Le mot
    de passe est gardé dans le coffre de ce PC. Sans lui, les fichiers sont illisibles : aucune récupération n’est
    possible. Notez-le ailleurs.
@@ -139,9 +149,15 @@ lance seul : l’écran le dit et propose **Sauvegarder maintenant**.
 Le réglage et le mot de passe restent sur ce PC : ils ne figurent ni dans les sauvegardes, ni dans les exports. Si le dossier est synchronisé par un service en ligne, l’écran le signale : le fichier chiffré
 reste utilisable, mais il est envoyé dans le nuage.
 
-**Échéance.** L’écran montre **Programmée**, **Dernière réussite** et **Prochaine échéance**. Si le PC était éteint
-ou l’espace fermé à l’heure prévue, **une seule** sauvegarde est faite à la reprise, même si plusieurs échéances ont
-été manquées. Un changement de fuseau horaire du PC ne compte qu’après le redémarrage de l’application.
+**Échéance.** L’écran montre **Programmée**, **Dernière réussite** (avec son âge, par exemple « il y a 3 jours ») et
+**Prochaine échéance**. Si le PC était éteint ou l’espace fermé à l’heure prévue, **une seule** sauvegarde est faite à la
+reprise, dans les minutes qui suivent l’ouverture, même si plusieurs échéances ont été manquées. En attendant, un cadre
+jaune **Sauvegarde programmée en retard.** le dit en haut de chaque écran, avec la date de l’échéance manquée et l’âge de
+la dernière sauvegarde réussie ; s’il ne peut pas la faire de lui-même (coffre verrouillé, espace déplacé, hors de
+l’application de bureau), il dit pourquoi. Si le rattrapage échoue (support débranché, par exemple), le cadre reste et
+donne la cause ; il disparaît dès qu’une sauvegarde est faite, et un message confirme le rattrapage. Rien n’est dit
+pendant qu’une sauvegarde programmée est en cours, ni après une sauvegarde annulée par vous (elle attend l’échéance
+suivante). Un changement de fuseau horaire du PC ne compte qu’après le redémarrage de l’application.
 
 **Sauvegarder maintenant** lance une sauvegarde tout de suite ; le bouton n’est actif que si la programmation est
 prête. Le message de réussite est « Sauvegarde programmée créée et vérifiée ».
@@ -178,11 +194,13 @@ est faite comme prévu.
 (programmée ou faite à la main) date de plus de 7 jours, un cadre jaune **Sauvegarde ancienne.** apparaît, dès le
 réglage si la dernière sauvegarde faite à la main est déjà ancienne. Sans aucune sauvegarde réussie, il apparaît 7 jours
 après le réglage.
-Il s’affiche **en haut de chaque écran** de l’espace, sans prendre la main sur le clavier. Il invite à brancher le support puis à ouvrir **Sauvegarde et restauration**.
+Il s’affiche **en haut de chaque écran** de l’espace, sans prendre la main sur le clavier. Il invite à brancher le support puis à ouvrir **Sauvegarde et restauration**. Quand une échéance est aussi manquée, le cadre **Sauvegarde programmée en retard.** (voir « Échéance ») s’affiche en
+plus, au-dessus.
 
 **Où garder une copie ? (sans programmation).** Juste après la création d’un espace, un cadre **Où garder une copie de
 cet espace ?** s’affiche en haut de l’écran. **Choisir le dossier de la copie…** puis le choix d’un dossier (clé USB,
-disque externe, lecteur réseau) suffisent : une sauvegarde programmée est réglée chaque vendredi à 12 h 00. Si vous avez
+disque externe, lecteur réseau) suffisent : une sauvegarde programmée est réglée chaque vendredi à 12 h 00 ; les 10
+dernières copies sont gardées (à chaque nouvelle, la plus ancienne est effacée). Si vous avez
 coché **Se souvenir sur ce poste**, elle est protégée par le mot de passe de l’espace que vous venez de choisir (gardé
 dans le coffre de ce PC, comme tout mot de passe de programmation) ; si vous changez plus tard le mot de passe de
 l’espace, les copies gardent l’ancien. Sinon, ou si l’application a été relancée entre-temps, le cadre demande un mot de

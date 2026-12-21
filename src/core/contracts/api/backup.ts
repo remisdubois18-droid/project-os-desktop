@@ -159,8 +159,18 @@ export const backupParams = {
    * l'espace (`backup.create`, contrôlé par le gestionnaire). Opération longue du genre `inspect` (progression, annulation).
    */
   'backup.diagnoseDocuments': noParams,
-  /** Sauvegardes automatiques créées avant migration dans l'espace ouvert (plus récentes d'abord). */
+  /**
+   * Sauvegardes automatiques créées avant migration dans l'espace ouvert (plus récentes d'abord), chacune vérifiée en entier.
+   * Après une mise à jour réussie, seules les 3 plus récentes sont gardées (audit du 21/12/2026, RCD-09 et FSE-11).
+   */
   'backup.listAutomatic': noParams,
+  /**
+   * Supprime une sauvegarde de sécurité d'avant mise à jour de l'espace ouvert (geste « Supprimer… », confirmé à l'écran ;
+   * RCD-09). `copyName` : nom d'un fichier `.posbackup` du dossier `files/backup/auto`, tel que `backup.listAutomatic` le
+   * rend (jamais un chemin). Refusé pendant une autre opération de sauvegarde, pour une copie absente (`NOT_FOUND`), un lien
+   * ou une copie en lecture seule. Inscrit au Journal (`backup.auto_deleted`).
+   */
+  'backup.deleteAutomatic': z.strictObject({ copyName: z.string().min(1).max(255) }),
   /**
    * Dossier synchronisé (SAV-6b, REV-DE-3 e ; chantier SAV-FINALISATION) : dit si le dossier proposé pour un **espace**
    * (création à l'accueil, restauration) est synchronisé par un service de nuage (OneDrive, Dropbox…), et propose un dossier
@@ -593,7 +603,7 @@ export interface BackupCopiesBefore {
     /** Liste suivie pleine : des sauvegardes plus anciennes, sorties de la liste, peuvent encore être dans le dossier. */
     listFull: boolean;
   } | null;
-  /** Sauvegardes de sécurité faites avant une mise à jour de l'espace, avant `at` (sous-dossier de l'espace) : jamais remplacées. */
+  /** Sauvegardes de sécurité faites avant une mise à jour de l'espace, avant `at` (sous-dossier de l'espace) : les 3 plus récentes gardées après chaque mise à jour réussie (RCD-09). */
   beforeUpdate: { count: number; oldest: string | null; newest: string | null };
   /** Dernière sauvegarde faite à la main (journal de l'espace) avant `at`, ou `null`. */
   lastManual: string | null;
@@ -616,6 +626,21 @@ export interface BackupFreshness {
   offer: boolean;
   /** Sans programmation (D-371) : rappel à montrer, ou `null` (rien à dire, report en cours, programmation réglée). */
   unscheduled: UnscheduledReminder | null;
+  /**
+   * Programmation réglée (FSE-02, audit du 21/12/2026) : échéance passée sans sauvegarde (application ou espace fermés à
+   * l'heure prévue), à dire en tête de l'écran ; `null` ou absent : rien en retard.
+   */
+  missed?: BackupMissedSlot | null;
+}
+
+/** Échéance de la sauvegarde programmée manquée (FSE-02). Une seule sauvegarde rattrape toutes les échéances manquées. */
+export interface BackupMissedSlot {
+  /** Dernière échéance passée, non sauvegardée. */
+  slotAt: string;
+  /** Rattrapée d'elle-même dans les minutes qui suivent, tant que l'application reste ouverte (programmation prête, application de bureau). */
+  automatic: boolean;
+  /** Pourquoi elle ne se fera pas d'elle-même (coffre verrouillé, espace déplacé, hors de l'application de bureau…), sinon `null`. */
+  blockedMessage: string | null;
 }
 
 /**
@@ -727,6 +752,7 @@ export interface BackupResults {
   'backup.verifyProjectDossier': ProjectDossierCheck;
   'backup.diagnoseDocuments': DocumentsReplay;
   'backup.listAutomatic': AutomaticBackup[];
+  'backup.deleteAutomatic': { fileName: string; size: number };
   'backup.checkDirectory': DirectoryCheck;
   'backup.progress': BackupProgress | null;
   'backup.cancel': { cancelled: boolean };
