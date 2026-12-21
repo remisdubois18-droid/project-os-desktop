@@ -110,6 +110,11 @@ test('COPIL : « Préparer le rapport » d’un point ouvre « Communications »
   await expect(apercu).toContainText('SAISIE-POINT');
 
   // Ouvert directement (autre onglet, puis « Communications ») : comportement d'avant, aucun choix ancien ne persiste.
+  // RCI-05 (audit du 21/12/2026) : le texte tapé n'est pas enregistré ; quitter la rubrique le demande d'abord.
+  await page.getByRole('navigation', { name: 'Menu du projet' }).locator('[data-espace="tableau"]').click();
+  const garde = page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
+  await garde.getByRole('button', { name: 'Quitter sans enregistrer' }).click();
+  await expect(garde).toBeHidden();
   await ongletProjet(page, 'Tableau de bord');
   await ongletProjet(page, 'Communications');
   await expect(page.locator('[data-comm="racine"]')).toBeVisible();

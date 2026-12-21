@@ -1,6 +1,8 @@
 /**
  * Réglages du poste (hors espace) : profil local, espaces récents, dernier espace ouvert.
  * Écriture atomique (fichier temporaire puis renommage), privée (0o600, comme le coffre — SEC-D-8).
+ * FSE-09 (audit du 21/12/2026) : copie de secours `settings.copie.json` après chaque écriture réussie, reprise si le fichier
+ * principal est abîmé ; l'accueil le dit (`repaired`).
  */
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync } from 'node:fs';
 import { writePrivateFileDurable } from '../util/files';
@@ -115,28 +117,54 @@ export type AppSettings = z.infer<typeof SettingsSchema>;
 
 const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'daily', reminderHour: 9, backgroundMode: true, backgroundNoticeShown: false, reminderDays: {}, boardReminderDays: {}, documentsFolders: {}, profileNameLock: null, nameHistory: [], endNoticesClosed: {}, mountPermits: {} };
 export const MAX_RECENT = 10;
+/** FSE-09 (audit du 21/12/2026) : copie de secours des réglages, réécrite après chaque enregistrement réussi. */
+export const SETTINGS_COPY_FILE = 'settings.copie.json';
+
+/**
+ * Réglages abîmés trouvés au lancement (FSE-09) : `copy` = repris de la copie de secours (profil, espaces récents, réglages du
+ * dernier enregistrement réussi) ; `reset` = copie absente ou abîmée aussi, valeurs par défaut. `null` : rien d'abîmé.
+ */
+export type SettingsRepair = 'copy' | 'reset' | null;
 
 export class AppSettingsStore {
   private data: AppSettings;
   readonly file: string;
   /** Fichier existant mais illisible (abîmé, écrit par autre chose) : copié avant le premier écrasement. */
   private unreadable = false;
+  /** FSE-09 : réglages abîmés trouvés au lancement, et ce qui a été repris (dit à l'accueil). */
+  readonly repaired: SettingsRepair;
+  private readonly copyFile: string;
 
   constructor(private readonly dir: string) {
     this.file = join(dir, 'settings.json');
-    this.data = this.load();
+    this.copyFile = join(dir, SETTINGS_COPY_FILE);
+    const loaded = this.load();
+    this.data = loaded.data;
+    this.repaired = loaded.repaired;
   }
 
-  private load(): AppSettings {
-    if (!existsSync(this.file)) return structuredClone(DEFAULTS);
+  /** Lecture d'un fichier de réglages ; `null` s'il est illisible ou invalide. */
+  private static read(file: string): AppSettings | null {
     try {
-      const parsed = SettingsSchema.safeParse(JSON.parse(readFileSync(this.file, 'utf8')));
-      if (!parsed.success) this.unreadable = true;
-      return parsed.success ? parsed.data : structuredClone(DEFAULTS);
+      const parsed = SettingsSchema.safeParse(JSON.parse(readFileSync(file, 'utf8')));
+      return parsed.success ? parsed.data : null;
     } catch {
-      this.unreadable = true;
-      return structuredClone(DEFAULTS);
+      return null;
     }
+  }
+
+  /**
+   * Fichier absent : premier lancement, valeurs par défaut (la copie de secours n'est pas reprise : un fichier retiré à la main
+   * vaut remise à zéro). Fichier présent mais illisible (tronqué, vide, abîmé) : copie de secours si elle se lit (FSE-09),
+   * sinon valeurs par défaut ; le fichier abîmé est gardé à côté avant le premier écrasement.
+   */
+  private load(): { data: AppSettings; repaired: SettingsRepair } {
+    if (!existsSync(this.file)) return { data: structuredClone(DEFAULTS), repaired: null };
+    const main = AppSettingsStore.read(this.file);
+    if (main) return { data: main, repaired: null };
+    this.unreadable = true;
+    const copy = existsSync(this.copyFile) ? AppSettingsStore.read(this.copyFile) : null;
+    return copy ? { data: copy, repaired: 'copy' } : { data: structuredClone(DEFAULTS), repaired: 'reset' };
   }
 
   /** Copie du fichier illisible à côté de lui (`settings.illisible-<date>.json`) avant que les valeurs par défaut ne l'écrasent ; sans effet si elle échoue. */
@@ -183,6 +211,13 @@ export class AppSettingsStore {
       this.data = previous;
       this.unreadable = wasUnreadable;
       throw e;
+    }
+    // FSE-09 : copie de secours des réglages qui viennent d'être écrits (même contenu, privée). Jamais bloquant : l'écriture
+    // principale est faite ; une copie manquée sera refaite au prochain enregistrement.
+    try {
+      writePrivateFileDurable(this.copyFile, JSON.stringify(this.data, null, 2));
+    } catch {
+      /* copie de secours impossible pour l'instant (disque plein, accès refusé) */
     }
     for (const l of this.listeners) l(this.get());
     return this.get();

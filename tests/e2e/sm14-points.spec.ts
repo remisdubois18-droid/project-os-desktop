@@ -70,9 +70,11 @@ test('points de validation : deux niveaux à l’écran, couleur nommée, passag
   // L'exception justifiée n'est proposée que pour un point obligatoire.
   await expect(panneau.getByLabel(/Exception justifiée permise \(point de validation 1\)/)).toHaveCount(0);
   await expect(panneau.getByLabel(/Exception justifiée permise \(point de validation 2\)/)).toHaveCount(1);
-  // Couleur : toujours son nom écrit.
-  await panneau.getByLabel('Couleur de l’étape').selectOption({ label: 'Bleu' });
-  await expect(panneau.locator('.studio-color-name')).toHaveText('Bleu');
+  // Couleur : une liste dont l'option choisie porte son nom écrit.
+  const couleur = panneau.getByLabel('Couleur de l’étape');
+  await couleur.selectOption({ label: 'Bleu' });
+  await expect(couleur.locator('option:checked')).toHaveText('Bleu');
+  await expect(panneau.locator('.studio-swatch')).toBeVisible();
   // Jamais « bloquant » comme niveau d'un point.
   expect(await panneau.innerText()).not.toMatch(/bloquant/i);
   await sansDefilementHorizontal(page);

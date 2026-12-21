@@ -59,7 +59,7 @@ export class FinanceService {
     try {
       // CAL-i (D-177) : un projet tenu par un prêt se compte avec les jours portés (« Marie compte alors comme Paul ») ; copie illisible : l'appel lève,
       // donc `null` (jours du calendrier, dits à l'écran), jamais un repli sur les jours de l'emprunteur.
-      return { calendars: readCalendars(this.s.db, { projectId }), asOf: this.s.now().slice(0, 10) };
+      return { calendars: readCalendars(this.s.db, { projectId }), asOf: this.s.today() };
     } catch {
       return null;
     }
