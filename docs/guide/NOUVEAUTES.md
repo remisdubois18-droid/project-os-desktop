@@ -280,7 +280,6 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   adresses jointes.
 - Project OS vérifie, avant de les charger, que son module de base de données et son moteur de transcription n’ont pas
   été modifiés depuis l’installation.
-
 - Aide : un nouvel onglet « Comment faire… » répond pas à pas à douze questions courantes (créer un projet, ajouter une
   tâche, préparer une réunion, faire le compte rendu, rédiger la note de cadrage, suivre le budget, sauvegarder, rouvrir
   son espace, mot de passe oublié, corbeille, changer son nom, imprimer). Le guide complet se lit aussi dans l'Aide, et
@@ -297,8 +296,8 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   passe oublié ? » explique ce qu'il est possible de faire.
 - « Nouveau projet » plus court : une phrase par méthode (le détail sous « Voir le détail »), plus de numéros de version ;
   à l'étape suivante, seuls le nom, le responsable, la date de fin et les champs obligatoires sont montrés, le reste du
-  cadrage est replié et se
-  complète aussi plus tard dans la Fiche projet.
+  cadrage est replié et se complète
+  aussi plus tard dans la Fiche projet.
 - Le guide d'utilisation ne parle plus que de l'utilisation de l'application, sans références internes.
 
 ## 0.9.0
