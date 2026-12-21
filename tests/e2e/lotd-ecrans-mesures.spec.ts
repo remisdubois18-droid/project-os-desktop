@@ -162,7 +162,15 @@ test('lot D : notifications au-dessus du pied des fenêtres, liste sans coupure,
     await page.getByRole('button', { name: '+ Action' }).click();
     await expect(dialogue).toBeVisible();
     await calme(page);
-    await expect(page.locator('.modal-backdrop .modal-footer')).toBeVisible();
+    // La zone des notifications se replace à l'image suivante (requestAnimationFrame, `toast.tsx`) : on attend qu'elle ait
+    // quitté le pied de la fenêtre ; les contrôles ci-dessous restent les mêmes (EFC-02, relecture).
+    await expect
+      .poll(async () => {
+        const p = (await boite(page, '.modal-backdrop .modal-footer'))[0];
+        const n = await boite(page, '.toasts > *');
+        return !!p && n.length > 0 && !n.some((x) => croise(x, p));
+      }, `${l}×${h} : notifications placées hors du pied de la fenêtre`)
+      .toBe(true);
     const pied = (await boite(page, '.modal-backdrop .modal-footer'))[0]!;
     const notes = await boite(page, '.toasts > *');
     expect(notes.length, `${l}×${h} : notification affichée`).toBeGreaterThan(0);

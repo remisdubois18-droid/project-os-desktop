@@ -393,8 +393,11 @@ const focusFrame = (page: Page) => page.locator('[data-filter-frame]').first().f
  */
 const openWithF = (page: Page, name: string, why?: string) =>
   expect(async () => {
-    await focusFrame(page);
-    await page.keyboard.press('f');
+    // Fenêtre déjà ouverte par l'essai précédent (ouverte juste après sa seconde d'attente) : on ne retape pas, le focus y reste.
+    if (!(await page.getByRole('dialog', { name }).isVisible())) {
+      await focusFrame(page);
+      await page.keyboard.press('f');
+    }
     await expect(page.getByRole('dialog', { name }), why).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 15_000 });
 
