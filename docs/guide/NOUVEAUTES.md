@@ -256,6 +256,12 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Méthodes : une méthode publiée avec un brouillon en cours propose « Reprendre le brouillon » sur sa carte ; « Adapter une
   méthode existante » ne liste que la dernière version de chaque méthode (les anciennes derrière une case) ; un nom déjà
   porté par une autre méthode est signalé, avec un nom libre proposé ; « Nouvelle méthode ▾ » déplie la page.
+- Modèles de documents : sur un espace sans modèle, les exemples fournis sont montrés d’office ; un modèle importé ou
+  ajouté s’affiche tout de suite à l’écran.
+- Changement de version d’une méthode : quand un statut disparaît et que plusieurs autres conviennent, aucun n’est choisi
+  d’avance, vous choisissez ; les valeurs retirées sont nommées par le nom du champ (« Coût estimé »), plus par sa clé.
+- Export d’une méthode au format 1 (méthodes fournies, leurs copies, méthodes de l’assistant) : la case « Signer » est
+  grisée, avec la raison, au lieu d’échouer à l’export.
 
 ## 0.9.0
 

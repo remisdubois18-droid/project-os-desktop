@@ -7,6 +7,7 @@ import type { PackPreview } from '../../../core/contracts/api/studio';
 import type { MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
 import { METHOD_KEY_PATTERN } from '../../../core/contracts/method';
 import { ApiError, call, toApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
 import { FileChoice } from '../../components/file-choice';
 import { useToast } from '../../components/toast';
@@ -35,13 +36,20 @@ export function ExportDialog({ method, onClose }: { method: MethodVersionSummary
   const [anonymous, setAnonymous] = useState(false);
   // SM-35 : signature facultative, décochée par défaut (la clé de ce poste, la même que celle des fichiers de projet).
   const [signed, setSigned] = useState(false);
+  /**
+   * STU-05 (audit du 21/12/2026) : une méthode au format 1 ne se signe pas (enveloppe 1, `withSignature`) : la case est désactivée,
+   * avec la raison, au lieu d'être proposée puis refusée à l'export. Format lu sur la version (pas encore lu : case active, le noyau
+   * reste l'autorité). Convertir au format 2 relève du point ouvert D4 de D-212 : non fait ici.
+   */
+  const format = useQuery(() => call('methods.get', { key: method.key, version: method.version }).then((r) => r.definition.formatVersion), [method.key, method.version]);
+  const unsignable = format.data === 1;
   const fileName = `${method.key}-${method.version}.json`;
 
   const run = async (overwrite: boolean) => {
     setBusy(true);
     setError(null);
     try {
-      const r = await call('studio.exportPack', { key: method.key, version: method.version, path: path.trim(), overwrite, ...(anonymous ? { anonymous: true } : {}), ...(signed ? { sign: true } : {}) });
+      const r = await call('studio.exportPack', { key: method.key, version: method.version, path: path.trim(), overwrite, ...(anonymous ? { anonymous: true } : {}), ...(signed && !unsignable ? { sign: true } : {}) });
       toast.success(`Fichier de méthode exporté${r.signed ? ' et signé' : ''} : ${r.path}`);
       onClose();
     } catch (e) {
@@ -92,10 +100,18 @@ export function ExportDialog({ method, onClose }: { method: MethodVersionSummary
           Coché, le nom reste vide dans le fichier. Un nom écrit dans la méthode elle-même (description, textes) y reste.
         </p>
         <label className="studio-check">
-          <input type="checkbox" checked={signed} disabled={busy} aria-describedby="studio-export-sign-hint" onChange={(e) => setSigned(e.target.checked)} /> Signer avec la clé de ce poste
+          <input type="checkbox" checked={signed && !unsignable} disabled={busy || unsignable} aria-describedby="studio-export-sign-hint" onChange={(e) => setSigned(e.target.checked)} /> Signer avec la clé de ce poste
         </label>
         <p className="hint small" id="studio-export-sign-hint">
-          Facultatif. La signature montre quel ordinateur a fait le fichier, et qu’il n’a pas changé depuis. Elle ne cache rien et n’autorise rien. Un fichier non signé reste importable. Une méthode au format 1 ne se signe pas. Même coché « Exporter sans mon nom », l’identifiant de cet ordinateur est dans le fichier.
+          {unsignable ? (
+            <span data-studio-export-unsignable>
+              Signature impossible : cette méthode est au format 1, qui ne se signe pas (c’est le cas des méthodes fournies, de leurs copies et des méthodes créées par l’assistant). Le fichier s’exporte sans signature et reste importable.
+            </span>
+          ) : (
+            <>
+              Facultatif. La signature montre quel ordinateur a fait le fichier, et qu’il n’a pas changé depuis. Elle ne cache rien et n’autorise rien. Un fichier non signé reste importable. Une méthode au format 1 ne se signe pas. Même coché « Exporter sans mon nom », l’identifiant de cet ordinateur est dans le fichier.
+            </>
+          )}
         </p>
         <FormField label="Fichier de destination" htmlFor="studio-export-path">
           <FileChoice
