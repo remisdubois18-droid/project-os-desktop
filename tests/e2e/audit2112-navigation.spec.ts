@@ -154,6 +154,37 @@ test('audit du 21/12, navigation : réunion, compte rendu, budget, planning, ris
     await shot(page, 'audit2112-nav-04-risques-1024');
     await fenetre(app, 1366, 768);
 
+    // --- ERG-11 : tableau de bord d'un projet par phases, 7 actions dont 1 terminée et 1 en retard, en 1280 × 720.
+    const phases = await api<{ id: string }>(page, 'projects.create', { name: 'Intranet', methodKey: 'builtin.phases' });
+    const actions: { id: string; rev: number }[] = [];
+    for (let n = 1; n <= 7; n++) {
+      actions.push(await api<{ id: string; rev: number }>(page, 'items.create', { projectId: phases.id, typeKey: 'action', title: `Action ${n}`, fields: { echeance: n === 1 ? '2020-01-15' : `2099-0${n}-15` } }));
+    }
+    await api(page, 'items.transition', { id: actions[6]!.id, rev: actions[6]!.rev, to: 'terminee' });
+    await fenetre(app, 1280, 720);
+    await rubrique(page, 'Projets');
+    await ouvrirProjet(page, 'Intranet');
+    await ongletProjet(page, 'Tableau de bord', { exact: true });
+    const avancement = page.locator('[data-cockpit="avancement"]');
+    await expect(avancement).toContainText('1 terminé sur 7');
+    await expect(page.getByTestId('avancement-total')).toHaveCount(0); // un seul type suivi : pas de total qui répète
+    await expect(page.getByTestId('avancement-detail')).not.toHaveAttribute('open', '');
+    await expect(page.locator('[data-measure="termines"]')).toBeHidden();
+    await expect(page.locator('[data-cockpit="retards"]')).toContainText('Action 1');
+    await expect(page.locator('[data-cockpit="prochaine-action"]')).toContainText('Action 2');
+    await expect(page.locator('[data-cockpit="prochaine-action"]')).not.toContainText('Action 1');
+    const ecrans = await page.locator('main.content').evaluate((el) => {
+      const e = el as unknown as { scrollHeight: number; clientHeight: number };
+      return e.scrollHeight / e.clientHeight;
+    });
+    console.log(`ERG-11 : tableau de bord = ${ecrans.toFixed(2)} hauteur(s) d’écran en 1280 × 720`);
+    expect(ecrans).toBeLessThan(1.6); // 3,3 au 21/12 avant la tranche
+    await expect(page.getByTestId('cockpit-voir-detail')).not.toHaveAttribute('open', '');
+    await expect(page.locator('[data-cockpit="meteo"]')).toBeHidden();
+    await shot(page, 'audit2112-nav-05-tableau-de-bord-1280');
+    await fenetre(app, 1366, 768);
+    await ouvrirProjet(page, 'Refonte');
+
     // --- NOV-19 : « Corbeille du projet » sous le menu du projet.
     await page.getByTestId('project-menu-trash').click();
     await expect(page.locator('[data-tab="tab:trash"][aria-current="page"]')).toBeVisible();
