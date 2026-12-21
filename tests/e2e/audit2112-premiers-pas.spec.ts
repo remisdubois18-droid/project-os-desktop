@@ -1,7 +1,8 @@
 /**
  * Audit du 21/12/2026, chantier « Premiers pas et aide » — application assemblée, blocs repliés laissés tels quels
  * (`depliages: false`), comme une personne qui découvre l'outil :
- * 1) accueil d'un poste neuf : « Votre nom » visible (NOV-10, FDP-15), lien « Restaurer une sauvegarde… » visible (FSE-15) ;
+ * 1) accueil d'un poste neuf : « Votre nom » visible (NOV-10, FDP-15), lien « Restaurer une sauvegarde… » visible (FSE-15),
+ *    mot de passe trop court refusé par un seul message (ERG-17) ;
  * 2) « Rechercher ou demander » sans projet ouvert : « aide » mène à l'Aide, « ajouter une tâche » ouvre la fiche de l'Aide
  *    (NOV-16, NOV-02) ; critères repliés ;
  * 3) Aide : « Comment faire… » (douze fiches), « Guide complet », plus d'« État de vérification » (NOV-02, NOV-15) ;
@@ -31,6 +32,12 @@ test('premiers pas : nom, aide, recherche, nouveau projet et réouverture', asyn
     await nom.fill('Agnès Dupont');
     await page.getByText('Changer l’emplacement', { exact: true }).click();
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace Agnes'));
+    // ERG-17 : un mot de passe trop court est refusé par un seul message, sous le champ (plus de doublon dans l'indicateur).
+    await page.locator('#ws-password').fill('court');
+    await page.locator('#ws-password2').fill('court');
+    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await expect(page.getByText(/fait au moins 12 caractères/)).toHaveCount(1);
+    await expect(page.locator('#ws-password-error')).toContainText('fait au moins 12 caractères');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
