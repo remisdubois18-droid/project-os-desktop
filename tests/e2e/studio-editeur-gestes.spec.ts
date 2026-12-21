@@ -1,6 +1,6 @@
 /**
  * Audit du 21/12/2026, chantier « Studio : éditeur de méthode (refonte) » — gestes nouveaux, dans l'application assemblée.
- * STU-09 (« Défaire / Refaire »), STU-03 (refus de retrait sous le champ), STU-07 (deux étapes de même nom), STU-18 (un seul
+ * STU-09 (« Annuler / Rétablir »), STU-03 (refus de retrait sous le champ), STU-07 (deux étapes de même nom), STU-18 (un seul
  * bloc Réunions), ERG-20 (couleur de l'étape sous son nom), NOV-14 (« Ce que vous pouvez adapter »), et un problème de la
  * liste qui ouvre la bonne fiche repliée.
  */
@@ -33,14 +33,14 @@ async function ouvrirBrouillon(nom: string) {
   return { app, page };
 }
 
-test('STU-09 et STU-03 : défaire un retrait, refaire ; le refus de retirer un champ lu par une règle s’affiche sous le champ', async () => {
+test('STU-09 et STU-03 : annuler un retrait, le rétablir ; le refus de retirer un champ lu par une règle s’affiche sous le champ', async () => {
   const { app, page } = await ouvrirBrouillon('Atelier gestes');
-  const defaire = page.getByRole('button', { name: 'Défaire la dernière modification' });
-  const refaire = page.getByRole('button', { name: 'Refaire la modification défaite' });
-  await expect(defaire).toBeDisabled();
-  await expect(refaire).toBeDisabled();
+  const annuler = page.getByRole('button', { name: 'Annuler la dernière modification', exact: true });
+  const retablir = page.getByRole('button', { name: 'Rétablir la modification annulée', exact: true });
+  await expect(annuler).toBeDisabled();
+  await expect(retablir).toBeDisabled();
 
-  // Retirer un champ d'un type, sans confirmation : « Défaire » le remet, « Refaire » le retire de nouveau, Ctrl+Z le remet.
+  // Retirer un champ d'un type, sans confirmation : « Annuler » le remet, « Rétablir » le retire de nouveau, Ctrl+Z le remet.
   await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Types d’éléments', exact: true }).click();
   const champs = page.locator('.studio-fields fieldset.studio-field');
@@ -50,12 +50,12 @@ test('STU-09 et STU-03 : défaire un retrait, refaire ; le refus de retirer un c
   await champs.first().getByRole('button', { name: `Retirer le champ ${premier}`, exact: true }).click();
   await expect(champs).toHaveCount(avant - 1);
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
-  await defaire.click();
+  await annuler.click();
   await expect(champs).toHaveCount(avant);
   await expect(champs.first().locator('legend')).toHaveText(`Champ ${premier}`);
-  await expect(page.locator('[data-history-note]')).toHaveText('Dernière modification défaite.');
+  await expect(page.locator('[data-history-note]')).toHaveText('Dernière modification annulée.');
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
-  await refaire.click();
+  await retablir.click();
   await expect(champs).toHaveCount(avant - 1);
   await page.locator('#studio-mode-advanced').focus();
   await page.keyboard.press('Control+z');
@@ -64,12 +64,12 @@ test('STU-09 et STU-03 : défaire un retrait, refaire ; le refus de retirer un c
   await expect(champs).toHaveCount(avant - 1);
   await page.keyboard.press('Control+z');
   await expect(champs).toHaveCount(avant);
-  // Une frappe dans un champ de saisie fait une seule entrée : « Défaire » rend le libellé d'avant, d'un coup.
+  // Une frappe dans un champ de saisie fait une seule entrée : « Annuler » rend le libellé d'avant, d'un coup.
   await champs.first().getByRole('button', { name: `Modifier le champ ${premier}`, exact: true }).click();
   await champs.first().getByLabel('Libellé', { exact: true }).press('End');
   await champs.first().getByLabel('Libellé', { exact: true }).pressSequentially(' modifié');
   await expect(champs.first().locator('legend')).toHaveText(`Champ ${premier} modifié`);
-  await defaire.click();
+  await annuler.click();
   await expect(champs.first().locator('legend')).toHaveText(`Champ ${premier}`);
 
   // Une règle de la méthode lit une question du projet : retirer cette question est refusé, et le refus se voit là où l'on a cliqué.
@@ -195,5 +195,39 @@ test('un problème sur un prérequis replié d’un point de validation le dépl
   await expect(page.locator('#studio-mode-simple')).toHaveAttribute('aria-pressed', 'true');
   await expect(prerequis).toHaveAttribute('data-check-open', 'true');
   await expect(prerequis.getByLabel(/^Texte affiché du prérequis 1/)).toBeFocused();
+  await app.close();
+});
+
+test('« Annuler » garde un seul sens par endroit : aucune fenêtre de l’éditeur ne montre l’annulation d’une modification', async () => {
+  // Décision du propriétaire du 21/12/2026 : les boutons s'appellent « Annuler » et « Rétablir », comme le menu Édition. Le bouton
+  // « Annuler » d'une fenêtre, lui, la ferme sans rien faire : les deux ne sont jamais côte à côte.
+  const { app, page } = await ouvrirBrouillon('Atelier mots');
+  const barre = page.locator('.studio-editor > header.page-header');
+  const annuler = barre.getByRole('button', { name: 'Annuler la dernière modification', exact: true });
+  const retablir = barre.getByRole('button', { name: 'Rétablir la modification annulée', exact: true });
+  await expect(annuler).toHaveText('↶ Annuler');
+  await expect(retablir).toHaveText('↷ Rétablir');
+  await expect(annuler).toHaveAttribute('title', 'Annuler la dernière modification (Ctrl+Z)');
+  await expect(retablir).toHaveAttribute('title', 'Rétablir la modification annulée (Ctrl+Y)');
+
+  const fenetre = page.getByRole('dialog');
+  const sansAnnulationDeModification = async () => {
+    await expect(fenetre).toBeVisible();
+    await expect(fenetre.getByRole('button', { name: /dernière modification|Rétablir/ })).toHaveCount(0);
+    expect(await fenetre.getByRole('button', { name: 'Annuler', exact: true }).count()).toBeLessThanOrEqual(1);
+  };
+  // Retrait d'une étape : la fenêtre de confirmation.
+  await page.getByRole('region', { name: 'Frise des étapes' }).getByRole('button', { name: /^1\. / }).click();
+  await page.getByRole('button', { name: 'Retirer l’étape…', exact: true }).click();
+  await sansAnnulationDeModification();
+  await fenetre.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await expect(fenetre).toHaveCount(0);
+  // Publication, archivage, essai.
+  for (const ouvrir of ['Publier…', 'Archiver ce brouillon…', 'Essayer ma méthode']) {
+    await barre.getByRole('button', { name: ouvrir, exact: true }).click();
+    await sansAnnulationDeModification();
+    await page.keyboard.press('Escape');
+    await expect(fenetre).toHaveCount(0);
+  }
   await app.close();
 });

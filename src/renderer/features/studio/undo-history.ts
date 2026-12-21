@@ -1,5 +1,5 @@
 /**
- * Pile « Défaire / Refaire » de l'éditeur de méthode (STU-09) : chaque modification du brouillon garde l'état d'avant, pour
+ * Pile « Annuler / Rétablir » de l'éditeur de méthode (STU-09) : chaque modification du brouillon garde l'état d'avant, pour
  * tout retrait comme pour toute saisie (champ, statut, type, règle, vue, étape…). Fonctions pures : l'écran garde la pile dans
  * une référence et lit `canUndo` / `canRedo` pour ses boutons.
  *
@@ -35,14 +35,14 @@ export function recordChange<T>(h: History<T>, before: T, source: unknown, now: 
   return { past, future: [], lastSource: source ?? null, lastAt: now };
 }
 
-/** Défait la dernière modification : rend l'état à afficher et la pile mise à jour ; `null` s'il n'y a rien à défaire. */
+/** Annule la dernière modification : rend l'état à afficher et la pile mise à jour ; `null` s'il n'y a rien à annuler. */
 export function undoChange<T>(h: History<T>, current: T): { state: T; history: History<T> } | null {
   const state = h.past[h.past.length - 1];
   if (state === undefined) return null;
   return { state, history: { past: h.past.slice(0, -1), future: [...h.future, current], lastSource: null, lastAt: 0 } };
 }
 
-/** Refait la dernière modification défaite ; `null` s'il n'y a rien à refaire. */
+/** Rétablit la dernière modification annulée ; `null` s'il n'y a rien à rétablir. */
 export function redoChange<T>(h: History<T>, current: T): { state: T; history: History<T> } | null {
   const state = h.future[h.future.length - 1];
   if (state === undefined) return null;

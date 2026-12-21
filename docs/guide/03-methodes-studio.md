@@ -241,10 +241,10 @@ s’affiche dessous (nom et couleur de l’étape, documents à fournir, réunio
 se place sur son titre. **Échap** vous ramène à l’étape de la frise. Sous le panneau, la liste **Ce que vous pouvez adapter** mène
 d’un clic aux champs du projet, aux types d’éléments et à leurs champs, aux statuts, aux vues, aux règles et au nom de la méthode.
 
-En haut de l’éditeur, une barre reste à l’écran quand vous faites défiler la page : **Retour aux méthodes**, **Défaire**,
-**Refaire**, **Enregistrer le brouillon**, **Essayer ma méthode**, **Publier…** et **Archiver ce brouillon…**. **Défaire**
+En haut de l’éditeur, une barre reste à l’écran quand vous faites défiler la page : **Retour aux méthodes**, **Annuler**,
+**Rétablir**, **Enregistrer le brouillon**, **Essayer ma méthode**, **Publier…** et **Archiver ce brouillon…**. **Annuler**
 (Ctrl+Z) revient sur la dernière modification du brouillon, quelle qu’elle soit (une saisie, ou le retrait d’un champ, d’un statut,
-d’un type, d’une vue, d’une règle, d’une étape) ; **Refaire** (Ctrl+Y) la remet. Dans un champ de saisie, Ctrl+Z défait la frappe
+d’un type, d’une vue, d’une règle, d’une étape) ; **Rétablir** (Ctrl+Y) la remet. Dans un champ de saisie, Ctrl+Z annule la frappe
 de ce champ. Deux étapes qui portent le même nom sont signalées sous le nom de l’étape et dans les points à vérifier.
 
 - **Ajouter une étape** : une étape neuve est ajoutée à la fin ; son nom est sélectionné, tapez le vôtre.

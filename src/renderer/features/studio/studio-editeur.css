@@ -4,7 +4,7 @@
  * Feuille à part, chargée après `studio.css` et `studio-etroit.css`, qu'elle complète sans les modifier (les valeurs du thème
  * clair des feuilles existantes sont gardées à l'identique : `tests/unit-web/ui-sombre-clair-identique.test.ts`).
  */
-/* ERG-10 : la barre de l'éditeur (nom, état, Défaire, Enregistrer, Essayer, Publier) reste en haut de la zone de travail quand on
+/* ERG-10 : la barre de l'éditeur (nom, état, Annuler, Rétablir, Enregistrer, Essayer, Publier) reste en haut de la zone de travail quand on
    défile. Elle couvre les marges de `.page` (28 px en haut, 36 px sur les côtés : `apparence.css`). L'éditeur publie sa hauteur
    (`--studio-bar`) : la liste de gauche des réglages colle dessous, et un élément amené à l'écran (bloc des problèmes, champ mis
    au point) s'arrête dessous, jamais derrière. Sur une fenêtre basse ou étroite la barre défile avec la page (elle prendrait trop

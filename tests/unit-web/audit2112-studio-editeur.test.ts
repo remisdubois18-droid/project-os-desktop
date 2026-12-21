@@ -1,7 +1,7 @@
 /**
  * Demande n° 149 (audit du 21/12/2026) — éditeur de méthode refondu, écrans :
  * - `DraftEditor` (ERG-01, STU-09, RCI-05) : plus de replis `studio-more` ; vue simple à l'ouverture ; bascule vers les réglages
- *   avancés ; « Défaire » rend l'état d'avant un retrait d'étape, « Refaire » le refait ; la sortie passe par le registre commun des
+ *   avancés ; « Annuler » rend l'état d'avant un retrait d'étape, « Rétablir » le rétablit ; la sortie passe par le registre commun des
  *   saisies non enregistrées (brouillon modifié : fenêtre commune, refus → on reste, accord → on part ; garde retirée au démontage).
  * - `FieldsEditor` (ERG-01, STU-03) : champs repliés d'office, dépliés par `reveal` ou « Modifier », champ ajouté ouvert, refus
  *   sous le bon champ (`role="alert"`).
@@ -264,12 +264,12 @@ describe('ERG-01 : une bascule visible « Vue simple | Réglages avancés »', (
   });
 });
 
-describe('STU-09 : « Défaire » rend l’état d’avant un retrait', () => {
-  it('retirer une étape, défaire : la méthode est celle d’avant ; refaire : l’étape repart', async () => {
+describe('STU-09 : « Annuler » rend l’état d’avant un retrait', () => {
+  it('retirer une étape, annuler : la méthode est celle d’avant ; rétablir : l’étape repart', async () => {
     let tree = await settle();
     const avant = structuredClone(timeline(tree)!.props.phases);
-    expect(buttonNamed(tree, 'Défaire la dernière modification')!.props.disabled).toBe(true);
-    expect(buttonNamed(tree, 'Refaire la modification défaite')!.props.disabled).toBe(true);
+    expect(buttonNamed(tree, 'Annuler la dernière modification')!.props.disabled).toBe(true);
+    expect(buttonNamed(tree, 'Rétablir la modification annulée')!.props.disabled).toBe(true);
     const retiree = avant[1].key as string;
     (timeline(tree)!.props.onRemove as (k: string) => void)(retiree);
     tree = renderEditor();
@@ -277,14 +277,14 @@ describe('STU-09 : « Défaire » rend l’état d’avant un retrait', () => {
     tree = renderEditor();
     expect(timeline(tree)!.props.phases.map((p: { key: string }) => p.key)).not.toContain(retiree);
     expect(etat(tree)).toBe('Modifications non enregistrées');
-    press(tree, 'Défaire la dernière modification');
+    press(tree, 'Annuler la dernière modification');
     tree = renderEditor();
     expect(timeline(tree)!.props.phases).toEqual(avant);
     expect(etat(tree)).toBe('Toutes les modifications sont enregistrées');
-    expect(buttonNamed(tree, 'Défaire la dernière modification')!.props.disabled).toBe(true);
+    expect(buttonNamed(tree, 'Annuler la dernière modification')!.props.disabled).toBe(true);
     // Le bandeau « Annuler le retrait » ne vaut plus.
     expect(buttonNamed(tree, FRISE.undoRemove)).toBeUndefined();
-    press(tree, 'Refaire la modification défaite');
+    press(tree, 'Rétablir la modification annulée');
     tree = renderEditor();
     expect(timeline(tree)!.props.phases.map((p: { key: string }) => p.key)).not.toContain(retiree);
     expect(etat(tree)).toBe('Modifications non enregistrées');
