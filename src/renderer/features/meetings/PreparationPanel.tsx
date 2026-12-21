@@ -321,7 +321,7 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
   return (
     <details className="meetings-block meetings-fold" data-seance-dossier open={handed}>
       <summary>
-        Dossier de séance <span className="muted small">— {plural(detail.attachments.length, 'pièce jointe', 'pièces jointes', 'aucune pièce jointe')}, répétition, reprise de la réunion précédente</span>
+        <h3 id="meetings-seance-h">Dossier de séance</h3> <span className="muted small">— {plural(detail.attachments.length, 'pièce jointe', 'pièces jointes', 'aucune pièce jointe')}, répétition, reprise de la réunion précédente</span>
       </summary>
       <p className="small muted">Composez le dossier à partir d’un point d’avancement, de la réunion précédente et des versions des documents du projet. Chaque reprise est un geste de votre part.</p>
       <ErrorBanner error={error} />
@@ -705,7 +705,7 @@ export function PreparationPanel({ detail, ctx }: { detail: MeetingDetail; ctx: 
       {/* Audit du 21/12 (NOV-06, ERG-02) : suggestions repliées ; le nombre d'éléments est dit dans l'intitulé. */}
       <details className="meetings-block meetings-fold" data-prep-dossier>
         <summary>
-          Éléments du projet à proposer{' '}
+          <h3 id="meetings-dossier-h">Éléments du projet à proposer</h3>{' '}
           {prep.data && <span className="muted small">({plural(prep.data.sections.reduce((n, s) => n + s.entries.filter((e) => !e.inAgenda).length, 0), 'élément', 'éléments', 'aucun élément')} hors ordre du jour)</span>}
         </summary>
         {prep.error && <ErrorBanner error={prep.error} />}

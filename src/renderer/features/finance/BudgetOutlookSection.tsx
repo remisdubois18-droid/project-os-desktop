@@ -60,9 +60,10 @@ export function budgetYearChartModel(summary: BudgetSummary): ChartModel {
 
 /**
  * Audit du 21/12/2026 (NOV-12) : phrase de tête du budget, en mots — enveloppe, montants suivis (commandé, payé…) et reste
- * disponible. Pure (essais). Le reste disponible est l'enveloppe moins le plus grand des montants engagés suivis (commandé, payé) :
- * une soustraction d'affichage, les totaux venant du serveur. Sans enveloppe déclarée par la méthode : les montants seuls ;
- * enveloppe déclarée mais vide : `envelopeMissing` (l'écran propose de la saisir dans la fiche projet).
+ * disponible. Pure (essais). Le reste disponible est l'enveloppe moins, pour chaque ligne comptée, le plus grand de son commandé
+ * et de son payé (un paiement sans commande compte aussi) : une soustraction d'affichage, les montants venant du serveur. Sans
+ * commandé ni payé suivis par la méthode, pas de « Reste disponible » (rien d'engagé ne se lit). Sans enveloppe déclarée par la
+ * méthode : les montants seuls ; enveloppe déclarée mais vide : `envelopeMissing` (l'écran propose de la saisir).
  */
 export interface BudgetHeadline {
   parts: { key: string; label: string; value: number }[];
@@ -74,13 +75,10 @@ export function budgetHeadline(summary: BudgetSummary): BudgetHeadline {
   const amounts = tracked.map((m) => ({ key: m.key, label: m.label, value: summary.totals[m.key] }));
   const env = summary.envelope;
   if (!env || env.value === null) return { parts: amounts, envelopeLabel: env?.label ?? null, envelopeMissing: !!env };
-  const spent = tracked.filter((m) => m.key !== 'planned').map((m) => summary.totals[m.key]);
-  const remaining = Math.round((env.value - Math.max(0, ...spent)) * 100) / 100;
-  return {
-    parts: [{ key: 'envelope', label: env.label, value: env.value }, ...amounts, { key: 'remaining', label: 'Reste disponible', value: remaining }],
-    envelopeLabel: env.label,
-    envelopeMissing: false,
-  };
+  const spentKeys = tracked.map((m) => m.key).filter((k): k is 'committed' | 'actual' => k === 'committed' || k === 'actual');
+  const engaged = summary.lines.filter((l) => !l.excluded).reduce((n, l) => n + Math.max(0, ...spentKeys.map((k) => l[k] ?? 0)), 0);
+  const remaining = spentKeys.length > 0 ? [{ key: 'remaining', label: 'Reste disponible', value: Math.round((env.value - engaged) * 100) / 100 }] : [];
+  return { parts: [{ key: 'envelope', label: env.label, value: env.value }, ...amounts, ...remaining], envelopeLabel: env.label, envelopeMissing: false };
 }
 
 /**
