@@ -34,6 +34,12 @@ const asksPassword = (e: unknown) => !!(e as { details?: { passwordRequired?: un
 const DAY_NAMES = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 /** Rythme proposé au premier réglage : chaque vendredi à 12:00. */
 const DEFAULT_RHYTHM: ScheduleRhythmView = { kind: 'weekly', day: 5, time: '12:00' };
+/**
+ * Nombre de sauvegardes programmées gardées proposé à un **nouveau** réglage (décision du propriétaire du 21/12/2026, audit
+ * FSE-02, option b : change le défaut « tout garder » de D-30 et REV-DE-1 pour les nouveaux réglages seulement). Un réglage
+ * existant garde son choix, « tout garder » compris.
+ */
+export const DEFAULT_KEEP = 10;
 const FAILURE_TITLES = {
   destination: 'Le dossier des sauvegardes est inaccessible',
   disk: 'Le support est plein ou refuse l’écriture',
@@ -108,8 +114,8 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
   const [error, setError] = useState<ApiError | null>(null);
   const [destination, setDestination] = useState('');
   const [rhythm, setRhythm] = useState<ScheduleRhythmView>(DEFAULT_RHYTHM);
-  const [keepAll, setKeepAll] = useState(true);
-  const [keepN, setKeepN] = useState(10);
+  const [keepAll, setKeepAll] = useState(false);
+  const [keepN, setKeepN] = useState(DEFAULT_KEEP);
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
@@ -124,8 +130,9 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
     if (!data) return;
     setDestination(settings?.destination ?? '');
     setRhythm(settings?.rhythm ?? DEFAULT_RHYTHM);
-    setKeepAll(settings?.keep == null);
-    if (settings?.keep != null) setKeepN(settings.keep);
+    // Nouveau réglage : « garder les 10 dernières » proposé ; réglage existant : son choix, « tout garder » compris.
+    setKeepAll(settings !== null && settings.keep == null);
+    setKeepN(settings?.keep ?? DEFAULT_KEEP);
   }, [savedKey, !!data]);
   // L'état évolue sans geste de la personne (minuteur) : relu chaque minute tant que l'écran est ouvert.
   useEffect(() => {
@@ -259,7 +266,10 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
             />{' '}
             dernières
           </label>
-          <p className="muted small">
+          <p className="muted small" data-testid="backup-schedule-keep-rule">
+            {keepAll
+              ? 'Toutes les sauvegardes programmées restent dans le dossier : il grossit à chaque sauvegarde.'
+              : `Dès que ${keepN === 1 ? 'une sauvegarde est' : `${keepN} sauvegardes sont`} dans le dossier, la plus ancienne est effacée à chaque nouvelle sauvegarde.`}{' '}
             Seules les sauvegardes écrites par cette programmation peuvent être retirées. Vos sauvegardes manuelles et tout autre fichier du dossier ne sont jamais touchés.
           </p>
         </fieldset>

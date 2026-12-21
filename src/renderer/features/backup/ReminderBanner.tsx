@@ -21,6 +21,8 @@ import { creationPasswordFor, dropCreationPassword } from './creation-password';
 
 /** Rythme de la copie proposée à la création : chaque semaine, le vendredi à midi (même défaut que l'écran de sauvegarde). */
 export const OFFER_RHYTHM = { kind: 'weekly', day: 5, time: '12:00' } as const;
+/** Copies gardées par la copie proposée à la création (même défaut qu'un nouveau réglage dans l'écran de sauvegarde). */
+export const OFFER_KEEP = 10;
 /** Repères de l'écran « Sauvegarde et restauration » (`anchor` de la route) : carte à montrer à l'arrivée. */
 export const BACKUP_ANCHORS = { save: 'backup-save', schedule: 'backup-schedule' } as const;
 
@@ -229,7 +231,8 @@ function CopyOffer({ onAnswered }: { onAnswered: () => void }) {
   const schedule = (destination: string) =>
     act(async () => {
       if (!password) return;
-      const view = await call('backup.scheduleSet', { destination, rhythm: OFFER_RHYTHM, keep: null, password });
+      // Nouveau réglage : les 10 dernières copies gardées (décision du propriétaire du 21/12/2026, FSE-02 b).
+      const view = await call('backup.scheduleSet', { destination, rhythm: OFFER_RHYTHM, keep: OFFER_KEEP, password });
       dropCreationPassword();
       toast.success(`Copie programmée chaque vendredi à 12 h 00 dans « ${view.settings?.destination ?? destination} » (réglage dans « Sauvegarde et restauration »)`);
       if (view.synced) toast.info(`Ce dossier est synchronisé par ${view.synced.service} : une copie sur un disque externe protège mieux d’une panne du PC.`);
@@ -254,7 +257,7 @@ function CopyOffer({ onAnswered }: { onAnswered: () => void }) {
       <h2 id={titleId}>Où garder une copie de cet espace ?</h2>
       <p>
         L’espace n’existe que sur ce PC. Choisissez un dossier ailleurs (clé USB, disque externe, lecteur réseau) : une copie chiffrée y sera écrite chaque vendredi à
-        12 h 00, tant que l’application est ouverte.
+        12 h 00, tant que l’application est ouverte. Les {OFFER_KEEP} dernières copies sont gardées : à chaque nouvelle, la plus ancienne est effacée.
       </p>
       {held ? (
         <p className="muted small">

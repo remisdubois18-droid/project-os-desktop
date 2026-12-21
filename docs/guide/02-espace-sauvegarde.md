@@ -150,9 +150,11 @@ lance seul : l’écran le dit et propose **Sauvegarder maintenant**.
    Ensuite, ce dossier réglé est reconnu et la fenêtre ne revient pas.
 2. **Rythme** : **Chaque jour** ou **Chaque semaine** (avec le jour), puis l’heure. C’est l’heure de ce PC. Au premier
    réglage, l’écran propose chaque vendredi à 12:00.
-3. **Anciennes sauvegardes** : **Tout garder (rien n’est jamais effacé)**, ou **Garder seulement les … dernières**
-   (de 1 à 99). Seules les sauvegardes écrites par cette programmation peuvent être retirées. Vos sauvegardes
-   manuelles et les autres fichiers du dossier ne sont jamais touchés.
+3. **Anciennes sauvegardes** : **Garder seulement les … dernières** (de 1 à 99 ; **10** proposé au premier réglage),
+   ou **Tout garder (rien n’est jamais effacé)**. Avec « Garder seulement les 10 dernières », dès que 10 sauvegardes
+   sont dans le dossier, la plus ancienne est effacée à chaque nouvelle ; l’écran le dit sous le choix. Un réglage
+   déjà fait garde son choix. Seules les sauvegardes écrites par cette programmation peuvent être retirées. Vos
+   sauvegardes manuelles et les autres fichiers du dossier ne sont jamais touchés.
 4. **Mot de passe de la programmation** (8 caractères minimum, confirmé), puis **Enregistrer la programmation**. Le mot
    de passe est gardé dans le coffre de ce PC. Sans lui, les fichiers sont illisibles : aucune récupération n’est
    possible. Notez-le ailleurs.
@@ -210,7 +212,8 @@ plus, au-dessus.
 
 **Où garder une copie ? (sans programmation).** Juste après la création d’un espace, un cadre **Où garder une copie de
 cet espace ?** s’affiche en haut de l’écran. **Choisir le dossier de la copie…** puis le choix d’un dossier (clé USB,
-disque externe, lecteur réseau) suffisent : une sauvegarde programmée est réglée chaque vendredi à 12 h 00. Si vous avez
+disque externe, lecteur réseau) suffisent : une sauvegarde programmée est réglée chaque vendredi à 12 h 00 ; les 10
+dernières copies sont gardées (à chaque nouvelle, la plus ancienne est effacée). Si vous avez
 coché **Se souvenir sur ce poste**, elle est protégée par le mot de passe de l’espace que vous venez de choisir (gardé
 dans le coffre de ce PC, comme tout mot de passe de programmation) ; si vous changez plus tard le mot de passe de
 l’espace, les copies gardent l’ancien. Sinon, ou si l’application a été relancée entre-temps, le cadre demande un mot de

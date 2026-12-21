@@ -68,13 +68,15 @@ test('création : copie programmée en deux clics avec le mot de passe de l’es
     await creerEspace(page, s, 'Espace copie');
     await expect(proposition(page)).toBeVisible();
     await expect(proposition(page)).toContainText('protégée par le mot de passe actuel de l’espace, que vous venez de choisir');
+    await expect(proposition(page)).toContainText('Les 10 dernières copies sont gardées : à chaque nouvelle, la plus ancienne est effacée.');
     // Aucun champ de mot de passe : rien à ressaisir.
     await expect(proposition(page).locator('input[type="password"]')).toHaveCount(0);
     await dossierChoisi(app, cle);
     await proposition(page).getByRole('button', { name: 'Choisir le dossier de la copie…' }).click();
     await expect(proposition(page)).toHaveCount(0);
     const view = await api<{ settings: { destination: string; rhythm: unknown } | null; passwordSet: boolean }>(page, 'backup.scheduleGet');
-    expect(view.settings).toMatchObject({ destination: cle, rhythm: { kind: 'weekly', day: 5, time: '12:00' } });
+    // Nouveau réglage : les 10 dernières copies gardées (décision du propriétaire du 21/12/2026, audit FSE-02 b).
+    expect(view.settings).toMatchObject({ destination: cle, rhythm: { kind: 'weekly', day: 5, time: '12:00' }, keep: 10 });
     expect(view.passwordSet).toBe(true);
     // La copie se relit avec le mot de passe de l'espace.
     const run = await api<{ lastError: unknown; lastFileName: string | null }>(page, 'backup.scheduleRunNow');
