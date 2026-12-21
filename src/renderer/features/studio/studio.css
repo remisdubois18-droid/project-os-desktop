@@ -122,6 +122,13 @@
 .studio-frise-step[draggable='true'] { cursor: grab; }
 .studio-frise-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .studio-frise-selected-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+/* ERG-10 : la barre de l'éditeur (nom, état, Enregistrer, Essayer, Publier) reste en haut de la zone de travail quand on défile.
+   Elle couvre les marges de `.page` ; sur une fenêtre basse ou étroite elle défile avec la page (elle prendrait trop de place). */
+.studio-editor > .page-header { position: sticky; top: 0; z-index: 5; background: var(--bg); margin: -24px -28px 14px; padding: 12px 28px 10px; border-bottom: 1px solid var(--border); }
+.studio-editor > .page-header h1 { margin: 0; }
+@media (max-width: 900px), (max-height: 560px) {
+  .studio-editor > .page-header { position: static; }
+}
 .studio-undo { margin: 0 0 12px; }
 .studio-step-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px 12px; margin: 0 0 12px; }
 .studio-step-panel h2 { margin-top: 0; }
