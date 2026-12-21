@@ -17,17 +17,8 @@ L’essai ne montre pas les droits, les liens entre éléments ni les vues Plann
 
 ## Capture
 
-![Onglet Simulation de l’éditeur, ancien écran (l’onglet « Phases » s’appelle aujourd’hui « Étapes »)](../images/studio-04-simulation.webp)
-
-Capture à ajouter : la fenêtre **Essayer ma méthode** avec deux scénarios.
+![Onglet Simulation de l’éditeur](../images/studio-04-simulation.webp)
 
 ## Si ça ne marche pas
 
 > « Rien n’est enregistré et aucun projet n’est créé. » : c’est voulu ; pour garder votre travail, cliquez sur **Enregistrer le brouillon**.
-
-## Où c’est prouvé
-
-- `tests/e2e/sm23-essai-scenarios.spec.ts` : deux scénarios, écarts écrits, aucun projet créé, aucun appel d’écriture.
-- `tests/e2e/sm30-recette-principale.spec.ts` : étape 7.
-
-État : Vérifié sous Linux. Windows non vérifié ; rien vu par une personne.

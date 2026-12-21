@@ -12,7 +12,7 @@ import { PosError, type PosErrorData } from '../../core/contracts/errors';
 import { newId } from '../../core/domain/ids';
 import type { ApiGuard, HandlerFn, HandlerTable } from '../modules/types';
 import { currentCall, runInCall, type CallFrame, type OperationState } from '../workspace/call-context';
-import { logTech, sanitizeTechEvent } from '../app/tech-log';
+import { errorNameOf, logTech, sanitizeTechEvent, stackFramesOf } from '../app/tech-log';
 import { internalErrorData, toErrorData } from '../util/errors';
 
 /**
@@ -22,12 +22,13 @@ import { internalErrorData, toErrorData } from '../util/errors';
 export { toErrorData };
 
 /**
- * Journal technique du poste (SM-05, mission §47) : une ligne à chaque traduction en INTERNAL. Seuls la méthode (nom d'API) et
- * le code système éventuel passent : jamais les paramètres de l'appel ni le message de l'erreur d'origine.
+ * Journal technique du poste (SM-05, mission §47) : une ligne à chaque traduction en INTERNAL. Passent la méthode (nom d'API), le
+ * code système éventuel et, depuis l'audit du 21/12/2026 (RCD-05, FSE-13), la classe de l'erreur d'origine et les endroits du
+ * code livré où elle est passée (`fichier:ligne`, `error-trace.ts`) : jamais les paramètres de l'appel ni le message de l'erreur.
  */
-function logInternal(method: string, error: PosErrorData): void {
+function logInternal(method: string, error: PosErrorData, original: unknown): void {
   const systemCode = (error.details as { systemCode?: unknown } | undefined)?.systemCode;
-  logTech({ code: 'INTERNAL', method, ...(typeof systemCode === 'string' ? { systemCode } : {}) });
+  logTech({ code: 'INTERNAL', method, ...(typeof systemCode === 'string' ? { systemCode } : {}), errorName: errorNameOf(original), frames: stackFramesOf(original) });
 }
 
 /**
@@ -36,12 +37,16 @@ function logInternal(method: string, error: PosErrorData): void {
  * code système éventuel. **Jamais** l'erreur d'origine : son message et sa pile peuvent citer un nom, un taux ou un chemin
  * (vu : « [api] resources.project Error: panne Marie Durand 450 »), et cette sortie peut être recopiée hors de l'application.
  */
-function printInternal(label: string, error: PosErrorData): void {
+function printInternal(label: string, error: PosErrorData, original: unknown): void {
   // Relance 4 (m4) : le code système passe par le filtre du journal technique (`sanitizeTechEvent` : forme d'un code, 41 caractères
   // au plus) — le `code` d'une erreur est une valeur libre, qui peut porter un nom, un chemin ou une phrase ; sinon il n'est pas écrit.
+  // RCD-05 : la classe et le premier endroit du code passent par le même filtre (jamais le message ni un dossier).
   const raw = (error.details as { systemCode?: unknown } | undefined)?.systemCode;
-  const systemCode = typeof raw === 'string' ? sanitizeTechEvent({ code: 'INTERNAL', systemCode: raw })?.systemCode : undefined;
-  console.error(`[api] ${label} : INTERNAL${typeof systemCode === 'string' ? ` (${systemCode})` : ''}`);
+  const row = sanitizeTechEvent({ code: 'INTERNAL', systemCode: typeof raw === 'string' ? raw : undefined, errorName: errorNameOf(original), frames: stackFramesOf(original) });
+  const systemCode = row?.systemCode as string | undefined;
+  const errorName = row?.errorName as string | undefined;
+  const where = (row?.frames as string[] | undefined)?.[0];
+  console.error(`[api] ${label} : INTERNAL${systemCode ? ` (${systemCode})` : ''}${errorName ? ` ${errorName}` : ''}${where ? ` à ${where}` : ''}`);
 }
 
 export class ApiDispatcher {
@@ -93,7 +98,7 @@ export class ApiDispatcher {
         else await check();
       } catch (error) {
         if (PosError.is(error)) throw error;
-        printInternal(`revalidation des droits ${method}`, internalErrorData(error, ''));
+        printInternal(`revalidation des droits ${method}`, internalErrorData(error, ''), error);
         throw new PosError('INTERNAL', 'Le contrôle des droits a échoué : l’opération est refusée.');
       }
     }
@@ -142,8 +147,8 @@ export class ApiDispatcher {
       } catch (e) {
         // Refus explicite (PosError) rendu tel quel ; toute autre erreur d'un contrôle est une panne : INTERNAL, refus.
         if (PosError.is(e)) return { ok: false, error: e.toData() };
-        printInternal(`contrôle d'accès ${method}`, internalErrorData(e, ''));
-        logInternal(method, internalErrorData(e, ''));
+        printInternal(`contrôle d'accès ${method}`, internalErrorData(e, ''), e);
+        logInternal(method, internalErrorData(e, ''), e);
         return { ok: false, error: internalErrorData(e, 'Le contrôle des droits a échoué : l’opération est refusée.') };
       }
     }
@@ -153,8 +158,8 @@ export class ApiDispatcher {
     } catch (e) {
       const error = toErrorData(e);
       if (error.code === 'INTERNAL' || error.code === 'STORAGE') {
-        printInternal(method, error);
-        logInternal(method, error);
+        printInternal(method, error, e);
+        logInternal(method, error, e);
       }
       return { ok: false, error };
     }

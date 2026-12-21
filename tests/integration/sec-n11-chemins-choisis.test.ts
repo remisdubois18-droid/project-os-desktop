@@ -197,9 +197,30 @@ describe('SEC-N11 — chemins hors de l’espace, partie locale servie à part',
     expect(notChosen(await s.invoke('imports.scanDocuments', { projectId: s.projectId, directory: dir }))).toBe(true);
     expect(notChosen(await s.invoke('documents.setFolder', { folderPath: dir }))).toBe(true);
     s.dialogs.directory = dir;
-    await s.invoke('shell.chooseDirectory', {});
+    await s.invoke('shell.chooseDirectory', { purpose: 'importDocuments' });
     expect(notChosen(await s.invoke('imports.scanDocuments', { projectId: s.projectId, directory: dir }))).toBe(false);
     expect((await s.invoke('documents.importFile', { projectId: s.projectId, typeKey: 'document', sourcePath: join(dir, 'a.txt'), title: 'A' })).ok).toBe(true);
+    await s.client.shutdown();
+  });
+
+  it('SAP-03 : le dossier choisi ne vaut que pour le geste annoncé (import : lecture ; dossier des documents : réglage)', async () => {
+    const s = await setup();
+    const dir = join(s.outside, 'geste');
+    mkdirSync(dir);
+    s.dialogs.directory = dir;
+    expect((await s.invoke('shell.chooseDirectory', { title: 'Dossier des documents existants', purpose: 'importDocuments' })).ok).toBe(true);
+    expect(notChosen(await s.invoke('imports.scanDocuments', { projectId: s.projectId, directory: dir }))).toBe(false);
+    expect(notChosen(await s.invoke('documents.setFolder', { folderPath: dir }))).toBe(true);
+    expect(notChosen(await s.invoke('techlog.export', { path: join(dir, 'journal.txt') }))).toBe(true);
+    const other = join(s.outside, 'espace-parent');
+    mkdirSync(other);
+    s.dialogs.directory = other;
+    await s.invoke('shell.chooseDirectory', { purpose: 'workspaceLocation' });
+    expect(notChosen(await s.invoke('imports.scanDocuments', { projectId: s.projectId, directory: other }))).toBe(true);
+    await s.invoke('shell.chooseDirectory', { purpose: 'documentsFolder' });
+    expect(notChosen(await s.invoke('documents.setFolder', { folderPath: other }))).toBe(false);
+    // Geste inconnu : refusé par le contrat, aucun accord.
+    expect((await s.invoke('shell.chooseDirectory', { purpose: 'tout' })).ok).toBe(false);
     await s.client.shutdown();
   });
 

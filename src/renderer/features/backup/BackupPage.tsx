@@ -152,7 +152,7 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
 
   const choose = () =>
     act('Choix du dossier…', async () => {
-      const dir = await call('shell.chooseDirectory', { title: 'Dossier des sauvegardes programmées (clé USB, disque externe…)', defaultPath: destination || '' });
+      const dir = await call('shell.chooseDirectory', { title: 'Dossier des sauvegardes programmées (clé USB, disque externe…)', defaultPath: destination || '', purpose: 'backupDestination' });
       if (dir) setDestination(dir);
     });
   // Gestes épinglés au compte dont le droit a été lu (D-116) : après un changement de compte, refusés sans trace.

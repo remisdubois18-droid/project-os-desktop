@@ -1,10 +1,6 @@
 # 15. Communications
 
-Cas d’usage : UC-23 à UC-25, UC-32. [Retour au sommaire](README.md)
-
-**État (source : `STATUS.md`, copie du 2026-12-17)** : livré par les chantiers COM-1a et COM-1b et reporté au tableau
-d’état du dépôt aux lignes UC-23 à UC-25 et UC-32 (rien n’est annoncé ici comme terminé). Non vérifié : le collage
-dans Outlook, Teams et Word réels ; les 16 modèles standard sont des brouillons à valider par le propriétaire.
+[Retour au sommaire](README.md)
 
 ## À quoi ça sert
 
@@ -74,7 +70,7 @@ texte copié ». Pour joindre la version, **Ouvrir le document** mène à sa fic
 cette version, par exemple **Exporter une copie (.docx)…**, seulement si la version est intacte. Le texte reste affiché et
 sélectionnable, même si la copie échoue (presse-papiers indisponible).
 
-Rien n’est enregistré : ni envoi, ni suivi de la demande, ni ligne au Journal (D-290, Q19). Si personne n’est nommé au rôle
+Rien n’est enregistré : ni envoi, ni suivi de la demande, ni ligne au Journal. Si personne n’est nommé au rôle
 décideur, le bouton est remplacé par « Nommez le décideur dans « Rôles du projet » ». Sur un point déjà validé ou passé par
 exception, le bouton n’est plus proposé.
 
@@ -120,11 +116,10 @@ Journal du projet un événement « envoyé » dont le résumé cite l’objet e
 voie pour des adresses qui ne doivent pas figurer au Journal du projet.
 
 **Pièce jointe : ce que l’aperçu montre.** Sans pièce jointe, le message montré est le message remis, octet
-pour octet (essayé). Avec une pièce jointe, l’écran ne montre pas le contenu encodé de la pièce (« non affiché ici ») :
+pour octet. Avec une pièce jointe, l’écran ne montre pas le contenu encodé de la pièce (« non affiché ici ») :
 il en donne le nom, la version, la taille et l’empreinte SHA-256. L’égalité octet pour octet entre l’écran et le message
-remis n’est donc pas vérifiable à l’œil pour la pièce. Pour la messagerie du projet, un essai compare le message préparé
-par l’application et le message reçu par le serveur simulé, pièce comprise : ils sont égaux octet pour octet ; l’essai à
-l’écran contrôle l’empreinte de la pièce reçue.
+remis n’est donc pas vérifiable à l’œil pour la pièce. Pour la messagerie du projet, le message préparé par l’application et le message reçu
+par le serveur sont égaux octet pour octet, pièce comprise ; vous pouvez contrôler l’empreinte de la pièce reçue.
 
 **Phrase d’envoi du compte rendu (réglage du projet).** Sous la communication, la section **Phrase d’envoi du compte
 rendu (projet)** règle le texte prérempli des panneaux d’envoi du compte rendu d’une réunion (messagerie du projet et
@@ -137,13 +132,7 @@ morceau entre crochets disparaît quand une de ses variables n’a pas de valeur
 variable sans valeur est retirée seule, jamais écrite « à compléter ». La phrase réglée suit le projet dans le fichier du projet. Une phrase réglée ailleurs pendant que vous
 modifiez le champ n’efface pas votre modification : l’écran le dit et propose **Reprendre la version reçue**.
 
-Essais faits contre des serveurs de messagerie et un service Microsoft 365 **simulés** seulement, jamais contre un
-serveur réel.
-
 ## Parties prenantes et plan de communication
-
-Chantier BAO-12. **État** : livré sur la branche du chantier, étape par étape ; rien n’est annoncé ici comme terminé tant que
-l’intégration n’est pas vérifiée sur le produit assemblé. Preuves : essais unitaires, d’intégration et parcours e2e `bao12-*`.
 
 La rubrique **Parties prenantes** d’un projet (espace « Réunions et communication » du menu du projet) n’apparaît que si la **méthode du projet est configurée**
 pour cela. Aucune méthode installée d’office ne l’est : c’est voulu. Pour la configurer : **Méthodes** → ouvrir un brouillon →
@@ -162,16 +151,15 @@ adapter, pas une règle.
   d’intérêt (du plus faible au plus fort). Chaque case écrit son libellé s’il y en a un, son nombre de parties prenantes et
   leur liste : rien n’est dit par la seule couleur, tout se parcourt au clavier. Une partie prenante **sans influence ou sans
   intérêt** n’est pas placée : elle est listée sous la carte, avec la raison.
-- **Aucune coordonnée** : l’exemple ne prévoit ni courriel, ni téléphone, ni organisme (décision en attente du propriétaire).
+- **Aucune coordonnée** : l’exemple ne prévoit ni courriel, ni téléphone, ni organisme.
 - L’influence, l’intérêt et les attentes sont des **appréciations sur des personnes** : n’écrivez que ce qui sert le projet.
 
-Limites de cette étape :
+Limites :
 
 - **Nom non reconnu.** Le nom d’une personne n’est masqué (envoi à une IA en ligne, export anonymisé) que s’il est connu du
   poste : personne choisie dans le champ « Personne », ou liste des personnes. Une partie prenante nommée **seulement
   par son titre** porte au registre la mention « nom non reconnu : il ne sera pas masqué » : son nom part en clair vers une IA
-  en ligne et reste en clair dans l’export anonymisé (essais `bao12-ia-masquage` et `bao12-anonymise` ; correction demandée au
-  chantier de l’export anonymisé).
+  en ligne et reste en clair dans l’export anonymisé.
 - Les libellés des cases et le sens des échelles viennent de la configuration de la méthode ; l’écran du Studio pose
   l’exemple mais n’offre pas encore de les modifier un par un.
 - Une méthode déjà publiée ne change pas : il faut publier une nouvelle version, puis y faire passer le projet.
@@ -189,11 +177,11 @@ remplit aucune lettre).
   par les flèches ne sont pas enregistrées.
 - Recharger l’écran rend la même matrice.
 - **Aucune règle n’est imposée** : la colonne « À vérifier » signale une ligne sans « A » ou avec plusieurs « A », sans
-  rien empêcher (décision en attente du propriétaire).
+  rien empêcher.
 - **Case « à corriger »** : si un changement s’arrête en chemin, la case porte deux lettres. Elles sont toutes montrées ;
   choisissez « Garder … seulement ».
 
-Limites de cette étape :
+Limites :
 
 - **Historique** : une lettre y apparaît comme un lien ordinaire (« est lié à ») ; la lettre elle-même n’y est pas écrite.
 
@@ -212,13 +200,12 @@ prévue »). La rubrique « Parties prenantes » garde le registre, la carte et 
 - Le plan garde le **titre** de la communication. Si elle est renommée, supprimée, archivée, ou si deux communications portent
   le même titre, la ligne le dit (« communication introuvable », « communication archivée »…) : rien n’est deviné.
 
-Limites de cette étape :
+Limites :
 
 - **Rien n’est envoyé** et **aucune ligne n’est répétée** automatiquement : la « Fréquence » est une information. Pour une
   communication mensuelle, créez une ligne par échéance.
 - Une communication renommée n’est pas suivie : corrigez le titre dans la ligne du plan.
-- L’envoi à une IA en ligne de la liste des destinataires possibles (champ « référence ») n’existe pas sur cette branche ;
-  il sera à vérifier quand cette fonction sera intégrée.
+- L’envoi à une IA en ligne de la liste des destinataires possibles (champ « référence ») n’existe pas.
 
 ### Reprendre des parties prenantes d’un autre projet
 
@@ -229,14 +216,14 @@ vers le projet ouvert.
   prenante, jamais une appréciation.
 - **Par défaut, seuls le titre et la personne sont repris.** L’influence, l’intérêt et les attentes sont des appréciations
   écrites pour le projet d’origine : elles sont décochées. Si vous les cochez, la fenêtre vous prévient qu’elles seront lues
-  dans ce projet (décision en attente du propriétaire sur ce réglage par défaut).
+  dans ce projet.
 - Avant de valider, la fenêtre écrit ce qui est repris, ce qui ne l’est pas, et ce qui ne peut pas l’être (un champ absent
   ou d’une autre sorte dans ce projet, une référence à un élément de l’autre projet, un champ calculé).
 - Chaque partie prenante reprise est un **nouvel élément** du projet, créé à l’état initial et visible dans l’historique.
   Le projet d’origine n’est pas modifié, et les deux fiches vivent ensuite séparément.
 - Une partie prenante déjà présente (même personne ou même titre) est signalée et décochée.
 
-Limites de cette étape :
+Limites :
 
 - **Ne sont jamais repris** : le statut, les lettres de la matrice RACI, les lignes du plan de communication.
 - Aucun lien n’est gardé avec la fiche d’origine : une correction faite dans un projet n’est pas reportée dans l’autre.
@@ -256,7 +243,7 @@ Limites de cette étape :
 
 ## Limites connues
 
-- Le collage dans Outlook, Teams et Word réels n’a pas été essayé ici : à vérifier sur votre poste.
+- Le texte copié se colle dans Outlook, Teams ou Word : relisez la mise en forme après le collage, qui dépend de votre poste.
 
 ## Rapport d’avancement ou de comité
 

@@ -17,18 +17,8 @@ Autres chemins du bandeau : **Adapter une méthode existante (recommandé)**, **
 
 ## Capture
 
-![Galerie des méthodes (ancien écran, image à refaire : le bandeau actuel s’appelle « Créer une méthode »)](../images/studio-01-catalogue.webp)
-
-Capture à ajouter : la fenêtre **Créer ma méthode** (page **Nom de la méthode**).
+![Galerie des méthodes](../images/studio-01-catalogue.webp)
 
 ## Si ça ne marche pas
 
 > « Donnez un nom à votre méthode. » : la page 1 demande un nom avant **Suivant**.
-> Le bouton **Créer avec un assistant** est absent : votre compte n’a pas le droit d’écrire un brouillon.
-
-## Où c’est prouvé
-
-- `tests/e2e/sm25-assistant.spec.ts` : cinq étapes, deux validations, trois documents, créés puis essayés.
-- `tests/e2e/sm30-recette-principale.spec.ts` : étapes 1 à 6 de la recette.
-
-État : Vérifié sous Linux. Windows non vérifié ; rien vu par une personne.

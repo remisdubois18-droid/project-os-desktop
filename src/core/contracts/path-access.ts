@@ -48,6 +48,36 @@ const RD = 'readDir' as const;
 const WD = 'writeDir' as const;
 
 /**
+ * Usage d'un dossier choisi par « Parcourir… » (`shell.chooseDirectory`, paramètre `purpose` ; SAP-03, audit du 21/12/2026) :
+ * l'accord donné par la fenêtre du système ne vaut que pour les paramètres de ce geste (`méthode.clé`), et seulement avec son
+ * accès (lecture du contenu, ou lecture et écriture). Un dossier qui sert à créer, ouvrir ou restaurer un espace, ou à
+ * déposer les mises à jour, ne donne aucun accord de contenu (ces méthodes ne passent pas par la garde) ; pour un espace, seul
+ * le contrôle « dossier synchronisé, dossier profond » d'un dossier réseau ainsi choisi est permis (`WORKSPACE_LOCATION_PROBE`).
+ * Sans `purpose` (ou avec un usage inconnu), aucun accord.
+ */
+export const DIRECTORY_PURPOSES = {
+  /** Dossier des documents de l'espace (réglage, contrôle, ouverture, restauration). */
+  documentsFolder: { access: WD, uses: ['documents.setFolder.folderPath', 'documents.checkFolder.folderPath', 'workspace.open.documentsFolderPath', 'backup.restore.documentsFolderPath'] },
+  /** Dossier des copies de l'espace (sauvegarde programmée, copie immédiate). */
+  backupDestination: { access: WD, uses: ['backup.scheduleSet.destination', 'backup.create.destination'] },
+  /** Dossier de documents existants à importer : lu seulement (relevé du dossier, puis ajout de chaque fichier). */
+  importDocuments: {
+    access: RD,
+    uses: ['imports.scanDocuments.directory', 'imports.recordDocuments.directory', 'documents.importFile.sourcePath', 'documents.importVersion.sourcePath'],
+  },
+  /** Dossier qui contient un modèle de transcription : lu seulement. */
+  transcriptionModel: { access: RD, uses: ['providers.localModelImport.directory'] },
+  /** Dossier d'un espace à créer, ouvrir ou restaurer : aucun accord. */
+  workspaceLocation: { access: null, uses: [] },
+  /** Dossier où sont déposées les mises à jour : aucun accord. */
+  updatesFolder: { access: null, uses: [] },
+} as const satisfies Readonly<Record<string, { access: 'readDir' | 'writeDir' | null; uses: readonly string[] }>>;
+export type DirectoryPurpose = keyof typeof DIRECTORY_PURPOSES;
+/** Seul usage d'un dossier choisi pour créer, ouvrir ou restaurer un espace : dire s'il est synchronisé (réseau compris). */
+export const WORKSPACE_LOCATION_PROBE: readonly string[] = ['backup.checkDirectory.path'];
+export const DIRECTORY_PURPOSE_NAMES = Object.keys(DIRECTORY_PURPOSES) as [DirectoryPurpose, ...DirectoryPurpose[]];
+
+/**
  * Méthodes gardées : paramètre de chemin → accès. Lire : documents importés, sauvegardes à contrôler ou restaurer,
  * extensions, imports, packs, pièces jointes, sons, questionnaires. Écrire : tous les exports, sauvegardes, journal technique.
  * Dossiers : dossier des documents, destination de la sauvegarde programmée, dossier de documents à importer, modèle de transcription.
@@ -126,6 +156,12 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'finance.exportBudget': { targetPath: W },
   'portfolio.exportDependenciesVsdx': { targetPath: W },
   'projectfile.build': { filePath: W },
+  // Fichier du projet reçu (SAP-02, audit du 21/12/2026) : celui que liste la partie locale est dans le dossier partagé, rangé
+  // dans le dossier des documents, donc accepté sans question ; tout autre chemin doit avoir été choisi (rien n'est lu avant).
+  'projectfile.inspect': { filePath: R },
+  'projectfile.recognize': { filePath: R },
+  'projectfile.take': { filePath: R },
+  'projectfile.apply': { filePath: R },
   // Fichier d'échange d'une connexion : choisi par la personne (« Parcourir… » ou chemin tapé puis autorisé), puis lu et
   // écrit par la synchronisation, qui est son rôle ; le fichier déjà réglé d'une connexion est reconnu sans question.
   'connectors.inspect': { filePath: R },
@@ -161,10 +197,16 @@ export const UNGUARDED_PATH_PARAMS: Readonly<Record<string, string>> = {
   'backup.declareFileLost': 'pièce de l’espace ouvert, cherchée dans la liste « Fichiers à vérifier »',
   'backup.replaceDamagedFile.path': 'pièce de l’espace ouvert, cherchée dans la liste « Fichiers à vérifier »',
   'backup.restore.directory': 'limite : dossier vide ou nouveau du nouvel espace, comme `workspace.create`',
-  'projectfile.inspect': 'limite : fichier du dossier partagé du projet, listé par la partie locale',
-  'projectfile.recognize': 'limite : fichier du dossier partagé du projet, listé par la partie locale',
-  'projectfile.take': 'limite : fichier du dossier partagé du projet, listé par la partie locale',
-  'projectfile.apply': 'limite : fichier du dossier partagé du projet, listé par la partie locale',
+};
+
+/**
+ * Paramètres laissés hors de la garde mais dont un **chemin réseau** Windows (`\\serveur\partage`) est refusé s'il n'a pas
+ * été choisi (SAP-02) : la méthode lirait son chemin réel et contacterait le serveur avant tout choix de la personne. Un
+ * chemin réseau dans l'espace ou son dossier des documents, ou couvert par un accord, reste accepté ; un chemin du poste,
+ * jamais refusé ici.
+ */
+export const NETWORK_GUARDED_PATH_PARAMS: Readonly<Record<string, readonly string[]>> = {
+  'backup.checkDirectory': ['path'],
 };
 
 /** Paramètres gardés d'une méthode (`{}` si aucun). */
@@ -172,9 +214,9 @@ export function guardedPathParams(method: string): Readonly<Record<string, PathA
   return Object.prototype.hasOwnProperty.call(GUARDED_PATH_PARAMS, method) ? GUARDED_PATH_PARAMS[method]! : {};
 }
 
-/** Vrai si la méthode a au moins un paramètre de chemin gardé. */
+/** Vrai si la méthode a au moins un paramètre de chemin gardé, ou dont un chemin réseau non choisi est refusé (SAP-02). */
 export function isPathGuarded(method: string): boolean {
-  return Object.prototype.hasOwnProperty.call(GUARDED_PATH_PARAMS, method);
+  return Object.prototype.hasOwnProperty.call(GUARDED_PATH_PARAMS, method) || Object.prototype.hasOwnProperty.call(NETWORK_GUARDED_PATH_PARAMS, method);
 }
 
 /** Refus d'un chemin non choisi, lu des détails d'une erreur ; `null` pour tout autre refus. */

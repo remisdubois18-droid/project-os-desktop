@@ -60,7 +60,7 @@ const STRUCTURED_TABLES = new Set(['method_versions', 'projects', 'items', 'link
  * `event_chain` (D-397) : empreintes du Journal. Celle du contenu d'une ligne effacée définitivement (D-326) permettrait de confirmer
  * un contenu deviné, celles des lignes renommées par l'anonymisation de retrouver les noms : jamais dans un export.
  */
-export const STATION_ONLY_TABLES: ReadonlySet<string> = new Set(['project_signers', 'survey_ballot_answers', 'survey_ballot_counts', 'meeting_private_notes', 'document_origin_marks', 'event_chain']);
+export const STATION_ONLY_TABLES: ReadonlySet<string> = new Set(['project_signers', 'survey_ballot_answers', 'survey_ballot_counts', 'meeting_private_notes', 'document_origin_marks', 'template_origin_marks', 'event_chain']);
 
 type TableDump = { name: string; columns: string[]; rows: Record<string, unknown>[] };
 

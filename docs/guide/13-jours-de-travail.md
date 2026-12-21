@@ -1,14 +1,9 @@
 # 13. Jours de travail
 
-Cas d’usage : UC-16, UC-18. [Retour au sommaire](README.md)
+[Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, copie du 2026-12-17) |
-|---|---|
-| Jours de travail des personnes et de l’équipe, comptés par les échéances, la charge et le planning | Vérifié sous Linux (e2e `cal-jours-personne.spec.ts`, `cal-c-integration.spec.ts`) |
-
-Ce chapitre remplace l’ancien chapitre 13 « Comptes, rôles et travail en équipe », retiré de la V1 (D-312, D-313) et gardé
-en [archive](archive/13-comptes-equipe.md). Il ne garde que ce qui existe encore : les jours de travail des personnes et
-le calendrier de l’équipe, qui servent au calcul des échéances, de la charge et du planning.
+Ce chapitre décrit les jours de travail des personnes et le calendrier de l’équipe, qui servent au calcul des échéances, de la
+charge et du planning.
 
 ## Jours de travail de chaque personne (rubrique « Mes jours de travail »)
 
@@ -29,7 +24,7 @@ travaillés quand même**, qui s’ouvre de lui-même dès que la personne en a.
 - **Journal.** Il dit qui a changé les jours de qui, sans aucune date. L’export anonymisé retire les noms ; le dossier de
   récupération n’en garde rien.
 
-**Limite actuelle.** Pour l’instant, les **règles d’échéance du tableau**, les **rappels**, les **messages**, les **boutons
+**Limite actuelle.** Les **règles d’échéance du tableau**, les **rappels**, les **messages**, les **boutons
 d’échéance** (« dans N jours de travail », « N jours de travail après » d’une carte qui se répète), les **répétitions « tous les N
 jours de travail »**, la **charge**, le **planning** et les **écarts des références** comptent ces jours (voir « Jours de travail de
 l’équipe » ci-dessous) ; l’**échéance d’un prêt** se compte aussi en jours de travail, mais jamais avec les jours d’une personne
