@@ -37,8 +37,9 @@ const common = {
   define: { __PROJECT_OS_ONE_MANIFEST_PINS__: JSON.stringify(onePins) },
 };
 
-// Version du logiciel figée à la construction (app.getVersion() dépend du mode de lancement).
-net.checkMetafile((await build({ ...common, entryPoints: ['src/main/main.ts'], outfile: 'dist/main/main.js', define: { ...common.define, 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version), ...stampDefines(stamp) } })).metafile);
+// Version du logiciel figée à la construction (app.getVersion() dépend du mode de lancement). Paquet de recette
+// (`POS_DIST_RECETTE=1`) fixé ici aussi : seul lui garde les options de débogage au lancement (SAP-04).
+net.checkMetafile((await build({ ...common, entryPoints: ['src/main/main.ts'], outfile: 'dist/main/main.js', define: { ...common.define, 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version), ...stampDefines(stamp), __POS_RECETTE__: JSON.stringify(process.env.POS_DIST_RECETTE === '1') } })).metafile);
 // Partie locale dans son processus séparé (US-017, D-331) : à côté de main.js, pour que les chemins qu'elle calcule depuis
 // `__dirname` (processus de travail, lecteur PDF) restent ceux d'avant.
 net.checkMetafile((await build({ ...common, entryPoints: ['src/backend/process/entry.ts'], outfile: 'dist/main/backend.js', define: { ...common.define, 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version) } })).metafile);

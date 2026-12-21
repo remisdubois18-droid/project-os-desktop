@@ -5,7 +5,7 @@
  * Règle unique pour la sauvegarde, l'ouverture de fichiers et les connecteurs.
  */
 import { realpathSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep, win32 } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 
 /** Chemin réel de `path`, même s'il n'existe pas encore : l'ancêtre existant le plus proche est résolu. */
@@ -16,6 +16,29 @@ import { PosError } from '../../core/contracts/errors';
  */
 export function isNetworkPath(path: string, platform: NodeJS.Platform = process.platform): boolean {
   return platform === 'win32' && /^[\\/]{2}/.test(path);
+}
+
+/**
+ * Chemin réseau jugé sur son seul texte (SAP-02, audit du 21/12/2026) : vrai si `target` est **strictement** dans
+ * `directory`, tous deux chemins réseau, forme normalisée, casse ignorée. Faux si l'un des deux n'est pas un chemin réseau
+ * ou si `target` porte un segment `..`. Rien n'est lu : aucun serveur n'est contacté.
+ */
+export function networkPathWithin(directory: string, target: string, platform: NodeJS.Platform = process.platform): boolean {
+  if (!isNetworkPath(directory, platform) || !isNetworkPath(target, platform)) return false;
+  if (target.split(/[\\/]/).includes('..')) return false;
+  const rel = win32.relative(win32.normalize(directory).toLowerCase(), win32.normalize(target).toLowerCase());
+  return rel !== '' && !win32.isAbsolute(rel) && rel !== '..' && !rel.startsWith('..\\');
+}
+
+/**
+ * Vrai si `target` est strictement dans l'un des dossiers `roots` (espace ouvert, dossier des documents), sur les chemins
+ * réels ; un chemin réseau n'est jamais touché pour en juger (SAP-02) : il n'est comparé, sur son texte, qu'à un dossier
+ * réseau. `platform` : pour les tests seulement.
+ */
+export function isWithinAnyRoot(target: string, roots: readonly (string | null | undefined)[], platform: NodeJS.Platform = process.platform): boolean {
+  const dirs = roots.filter((r): r is string => typeof r === 'string' && r !== '');
+  if (isNetworkPath(target, platform)) return dirs.some((r) => networkPathWithin(r, target, platform));
+  return dirs.some((r) => isWithinDirectory(r, target, { strict: true, platform }));
 }
 
 export function realPathOf(path: string): string {

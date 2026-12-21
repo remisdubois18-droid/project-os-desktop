@@ -17,8 +17,11 @@ import {
   isTrustedSender,
   localFileRequestAllowed,
   measureIpcBytes,
+  packagedLaunchRefusal,
+  RECETTE_DEBUG_SWITCHES,
   weakeningSwitchesPresent,
 } from '../../src/main/trust';
+import { readFileSync } from 'node:fs';
 
 const appDir = mkdtempSync(join(tmpdir(), 'pos-appdir-'));
 const fileUrl = (p: string) => pathToFileURL(p).href;
@@ -148,6 +151,38 @@ describe('options de lancement affaiblissantes (SEC-A-8)', () => {
       expect(APP_WEAKENING_SWITCHES).toContain(s);
     }
     expect(weakeningSwitchesPresent(() => false)).toEqual([]);
+  });
+});
+
+describe('lancement de l’application installée avec des options affaiblissantes (SAP-04)', () => {
+  it('refuse toute option affaiblissante, débogage distant compris, avec un message qui la nomme', () => {
+    for (const s of APP_WEAKENING_SWITCHES) {
+      const message = packagedLaunchRefusal([s], false);
+      expect(message, s).toContain(`--${s}`);
+      expect(message).toContain('ne démarre donc pas');
+    }
+    expect(packagedLaunchRefusal(['remote-debugging-port', 'no-sandbox'], false)).toContain('--remote-debugging-port, --no-sandbox');
+  });
+  it('laisse démarrer sans option affaiblissante', () => {
+    expect(packagedLaunchRefusal([], false)).toBeNull();
+    expect(packagedLaunchRefusal([], true)).toBeNull();
+  });
+  it('paquet de recette : seul le débogage de Playwright passe, jamais le bac à sable ni webSecurity', () => {
+    expect(packagedLaunchRefusal(['inspect', 'remote-debugging-port'], true)).toBeNull();
+    expect(packagedLaunchRefusal(['inspect', 'no-sandbox'], true)).toContain('--no-sandbox');
+    expect(packagedLaunchRefusal(['inspect', 'no-sandbox'], true)).not.toContain('--inspect');
+    expect(packagedLaunchRefusal(['disable-web-security'], true)).toContain('--disable-web-security');
+    for (const s of RECETTE_DEBUG_SWITCHES) expect(APP_WEAKENING_SWITCHES as readonly string[]).toContain(s);
+  });
+  it('le processus principal refuse avant toute fenêtre, et la recette est fixée à la construction', () => {
+    const main = readFileSync(join(__dirname, '../../src/main/main.ts'), 'utf8');
+    // Refus avant le verrou d'instance unique et la construction de la fenêtre ; plus de simple avertissement.
+    expect(main.indexOf('app.exit(1)')).toBeLessThan(main.indexOf('requestSingleInstanceLock'));
+    expect(main).toMatch(/if \(launchRefused !== null \|\| !app\.requestSingleInstanceLock\(\)\)/);
+    expect(main).not.toContain('options de lancement affaiblissantes détectées');
+    expect(main).not.toMatch(/POS_DIST_RECETTE/);
+    const build = readFileSync(join(__dirname, '../../scripts/build.mjs'), 'utf8');
+    expect(build).toContain("__POS_RECETTE__: JSON.stringify(process.env.POS_DIST_RECETTE === '1')");
   });
 });
 
