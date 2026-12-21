@@ -20,7 +20,9 @@ import { PosError } from '../../../core/contracts/errors';
 import { addDays, toIsoDate } from '../../../core/domain/dates';
 import { stateCategory } from '../../../core/domain/method-model';
 import { meetingDate } from '../../../core/meetings/preparation';
-import { endlessProblem, endlessUntil, longDate, type MeetingRhythm, rhythmLabel, SERIES_MAX_SESSIONS, SERIES_READ_LIMIT, seriesDates, seriesProblem, untilFromCount, untilProblem } from '../../../core/meetings/recurrence';
+import { endlessProblem, endlessUntil, longDate, type MeetingRhythm, projectPlannedEnd, rhythmLabel, SERIES_MAX_SESSIONS, SERIES_READ_LIMIT, seriesDates, seriesProblem, trancheOf, untilFromCount, untilProblem } from '../../../core/meetings/recurrence';
+import { projectWriteRefusal } from '../../../core/domain/project-trash';
+import { findType } from '../../../core/domain/method-model';
 import { meetingTypeOf } from '../../../core/meetings/config';
 import { checksumOf } from '../../util/hash';
 import { judgedAccessLink, judgedHours } from './service-support';
@@ -56,6 +58,7 @@ export interface ScheduleSeriesParams extends ScheduleParams {
     carryOver?: boolean | undefined;
     skip?: string[] | undefined;
     moves?: { date: string; to: string }[] | undefined;
+    hours?: { date: string; hours: MeetingHours | null }[] | undefined;
   };
 }
 
@@ -135,7 +138,14 @@ export abstract class MeetingSeriesLayer extends MeetingContent {
       endless: Number(row.endless) === 1 && row.stopped_at === null,
       carryOver: Number(row.carry_over) === 1,
       anchorDate: anchorOf(row),
+      ...this.projectState(row.project_id),
     };
+  }
+
+  /** R3 (D-481) : date de fin prévue du projet et projet fermé (clôturé, archivé ou supprimé). */
+  protected projectState(projectId: string): { projectEnd: string | null; projectClosed: boolean } {
+    const project = this.s.projects.get(projectId);
+    return { projectEnd: projectPlannedEnd(project), projectClosed: projectWriteRefusal(project) !== null };
   }
 
   /**
@@ -149,26 +159,33 @@ export abstract class MeetingSeriesLayer extends MeetingContent {
     const first = one.date;
     const skip = new Set(repeat.skip ?? []);
     const moves = new Map((repeat.moves ?? []).map((m) => [m.date, m.to]));
-    const exceptions = [...skip, ...moves.keys()].sort();
-    // Série sans fin : jusqu'à l'horizon, et au moins jusqu'à la dernière séance retirée ou déplacée par une invitation.
-    const horizon = repeat.endless ? endlessUntil(first, repeat.rhythm, this.today()) : null;
+    const ownHours = new Map((repeat.hours ?? []).map((h) => [h.date, h.hours]));
+    const exceptions = [...skip, ...moves.keys(), ...ownHours.keys()].sort();
+    // Série sans fin (R3, D-481 : jusqu'à la fermeture du projet) : au moins jusqu'à la date de fin prévue du projet et trois mois
+    // devant, par tranche d'au plus `SERIES_MAX_SESSIONS` séances ; et au moins jusqu'à la dernière exception d'une invitation.
     const tooOld = repeat.endless ? endlessProblem(first, repeat.rhythm, this.today()) : null;
     if (tooOld) throw new PosError('VALIDATION', tooOld, { field: 'repeat' });
+    const horizon = repeat.endless ? this.endlessTranche(first, repeat.rhythm, one.projectId) : null;
     const until = horizon ? (exceptions.length && exceptions.at(-1)! > horizon ? exceptions.at(-1)! : horizon) : (repeat.until ?? untilFromCount(first, repeat.rhythm, repeat.count ?? 0));
     const problem = seriesProblem(first, repeat.rhythm, until);
     if (problem) throw new PosError('VALIDATION', problem, { field: 'repeat' });
     const planned = seriesDates(first, repeat.rhythm, until);
     const stray = exceptions.find((d) => !planned.includes(d));
     if (stray) throw new PosError('VALIDATION', `Le ${longDate(stray)} n’est pas une séance prévue de la série : rien n’est créé.`, { field: 'repeat' });
+    const strayHours = [...ownHours.keys()].find((d) => !planned.includes(d) || skip.has(d));
+    if (strayHours) throw new PosError('VALIDATION', `Le ${longDate(strayHours)} n’est pas une séance prévue de la série : rien n’est créé.`, { field: 'repeat' });
     const both = [...skip].find((d) => moves.has(d));
     if (both) throw new PosError('VALIDATION', `La séance du ${longDate(both)} ne peut pas être à la fois retirée et déplacée.`, { field: 'repeat' });
     if (planned.every((d) => skip.has(d))) throw new PosError('VALIDATION', 'Toutes les séances de la série seraient retirées : rien n’est créé.', { field: 'repeat' });
     // Lien et heures jugés avant toute écriture (règle unique) : refusés, aucune séance n'est créée.
     const accessLink = judgedAccessLink(one.accessLink ?? null);
     const hours = judgedHours(one.hours ?? null);
+    for (const h of ownHours.values()) judgedHours(h);
     const firstId = this.s.tx(() => {
       const dates = planned.filter((d) => !skip.has(d));
-      const ids = dates.map((date) => this.createMeeting({ ...one, date: moves.get(date) ?? date }));
+      // R3 (D-481) : une séance aux heures propres (invitation) est créée avec elles ; les autres, avec celles de la série.
+      const hoursOf = (date: string): MeetingHours | undefined => (ownHours.has(date) ? (ownHours.get(date) ?? undefined) : one.hours);
+      const ids = dates.map((date) => this.createMeeting({ ...one, hours: hoursOf(date), date: moves.get(date) ?? date }));
       const firstDetails = this.details(ids[0]!)!;
       const firstItem = this.s.items.get(ids[0]!);
       const seriesId = this.s.newEntityId();
@@ -201,13 +218,19 @@ export abstract class MeetingSeriesLayer extends MeetingContent {
         this.s.db.run('UPDATE meeting_details SET series_id = ?, series_date = ? WHERE meeting_id = ?', seriesId, dates[i]!, id);
         this.seedSession(row, id);
       });
-      const extra = [skip.size ? `${skip.size} retirée${skip.size > 1 ? 's' : ''}` : '', moves.size ? `${moves.size} déplacée${moves.size > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ');
+      const extra = [
+        skip.size ? `${skip.size} retirée${skip.size > 1 ? 's' : ''}` : '',
+        moves.size ? `${moves.size} déplacée${moves.size > 1 ? 's' : ''}` : '',
+        ownHours.size ? `${ownHours.size} à d’autres heures` : '',
+      ]
+        .filter(Boolean)
+        .join(', ');
       this.recordSeries(
         firstItem.projectId,
         seriesId,
         'meetings.series_created',
-        `Réunion qui se répète : « ${firstItem.title} », ${rhythmLabel(repeat.rhythm, first)}, ${repeat.endless ? `sans fin (${ids.length} premières séances)` : `${ids.length} séances`}${extra ? ` (${extra})` : ''}`,
-        { rhythm: repeat.rhythm, firstDate: first, untilDate: until, sessions: ids.length, endless: !!repeat.endless, carryOver: !!repeat.carryOver, skipped: skip.size, moved: moves.size },
+        `Réunion qui se répète : « ${firstItem.title} », ${rhythmLabel(repeat.rhythm, first)}, ${repeat.endless ? `jusqu’à la fermeture du projet (${ids.length} premières séances)` : `${ids.length} séances`}${extra ? ` (${extra})` : ''}`,
+        { rhythm: repeat.rhythm, firstDate: first, untilDate: until, sessions: ids.length, endless: !!repeat.endless, carryOver: !!repeat.carryOver, skipped: skip.size, moved: moves.size, ownHours: ownHours.size },
       );
       return ids[0]!;
     });
@@ -234,8 +257,9 @@ export abstract class MeetingSeriesLayer extends MeetingContent {
       };
       const wasEndless = Number(row.endless) === 1;
       const endless = p.endless ? true : p.until !== undefined ? false : wasEndless;
-      // Devenir sans fin : la série va au moins jusqu'à l'horizon ; aucune séance déjà créée n'est retirée.
-      const horizon = endless ? endlessUntil(anchor, row.rhythm, from) : null;
+      // Devenir sans fin : la série va au moins jusqu'à l'horizon (R3 : date de fin prévue du projet, trois mois au moins), par
+      // tranche ; aucune séance déjà créée n'est retirée.
+      const horizon = endless ? this.endlessTarget(row, anchor, row.rhythm, from) : null;
       const until = horizon ? (horizon > row.until_date ? horizon : row.until_date) : (p.until ?? row.until_date);
       if (!endless && until !== row.until_date) {
         const problem = untilProblem(anchor, row.rhythm, until, row.anchor_date ? 1 : 2, row.until_date);
@@ -281,7 +305,7 @@ export abstract class MeetingSeriesLayer extends MeetingContent {
       const parts = [
         titleChanged ? `titre « ${after.title} »` : null,
         hoursChanged || modalityChanged || linkChanged ? 'horaire, salle ou lien' : null,
-        endless && !wasEndless ? 'sans fin' : until !== row.until_date && !endless ? `dernière séance le ${until}` : null,
+        endless && !wasEndless ? 'jusqu’à la fermeture du projet' : until !== row.until_date && !endless ? `dernière séance le ${until}` : null,
         carryChanged ? (carryOver ? 'participants et ordre du jour repris d’une séance à la suivante' : 'participants et ordre du jour non repris') : null,
       ].filter(Boolean);
       this.recordSeries(row.project_id, row.id, 'meetings.series_changed', `Série « ${after.title} » modifiée : ${parts.join(', ')}`, { ...result, untilBefore: row.until_date, untilAfter: until, endless, carryOver });
@@ -311,30 +335,75 @@ export abstract class MeetingSeriesLayer extends MeetingContent {
    * R2 (D-480) : complète les séries sans fin du projet jusqu'à l'horizon (voir le contrat `meetings.extendSeries`). Les dates déjà
    * passées ne sont pas créées (une séance qu'on n'a pas tenue ne s'invente pas après coup). Projet en lecture seule : rien.
    */
-  extendSeries(p: { projectId: string; from: string }): { added: number } {
+  extendSeries(p: { projectId?: string | undefined; from: string }): { added: number } {
     const today = this.today();
     const asked = this.fromOf(p.from);
     const from = asked > addDays(today, 1) ? addDays(today, 1) : asked;
-    const project = this.s.projects.get(p.projectId);
-    try {
-      this.s.projects.assertWritable(project);
-    } catch (e) {
-      if (e instanceof PosError) return { added: 0 };
-      throw e;
-    }
-    const rows = this.s.db.all<SeriesRow>('SELECT * FROM meeting_series WHERE project_id = ? AND endless = 1 AND stopped_at IS NULL ORDER BY first_date, id', project.id);
+    // R3 (D-481) : sans projet (ouverture de l'application), tous les projets de l'espace qui ont une série sans fin en cours.
+    const projectIds = p.projectId
+      ? [this.s.projects.get(p.projectId).id]
+      : this.s.db.all<{ project_id: string }>('SELECT DISTINCT project_id FROM meeting_series WHERE endless = 1 AND stopped_at IS NULL ORDER BY project_id').map((r) => r.project_id);
     let added = 0;
-    for (const row of rows) {
-      const target = endlessUntil(anchorOf(row), row.rhythm, from);
-      if (target <= row.until_date) continue;
-      this.s.tx(() => {
-        const n = this.addSessions(row, this.datesAfter(row, row.until_date, target, from), 'restore').added;
-        this.s.db.run('UPDATE meeting_series SET until_date = ?, updated_at = ?, updated_by = ? WHERE id = ?', target, this.s.now(), this.s.actor.name, row.id);
-        if (n) this.recordSeries(row.project_id, row.id, 'meetings.series_extended', `Série « ${row.title} » (sans fin) : ${n} séance${n > 1 ? 's' : ''} ajoutée${n > 1 ? 's' : ''} jusqu’au ${longDate(target)}`, { added: n, untilAfter: target });
-        added += n;
-      });
+    for (const projectId of projectIds) {
+      let project;
+      try {
+        project = this.s.projects.get(projectId);
+        // Projet fermé (clôturé, archivé, supprimé) ou en lecture seule : la série s'arrête, plus aucune séance n'est créée.
+        this.s.projects.assertWritable(project);
+      } catch (e) {
+        if (e instanceof PosError) continue;
+        throw e;
+      }
+      const rows = this.s.db.all<SeriesRow>('SELECT * FROM meeting_series WHERE project_id = ? AND endless = 1 AND stopped_at IS NULL ORDER BY first_date, id', project.id);
+      for (const row of rows) {
+        const target = this.endlessTarget(row, anchorOf(row), row.rhythm, from);
+        if (target <= row.until_date) continue;
+        try {
+          this.extendOne(row, target, from, (n) => (added += n));
+        } catch (e) {
+          // Une série qui ne peut plus créer de séance (type de réunion retiré de la méthode…) n'empêche pas les autres.
+          if (!(e instanceof PosError)) throw e;
+        }
+      }
     }
     return { added };
+  }
+
+  /** R3 (D-481) : une tranche d'une série sans fin, dans une transaction. */
+  private extendOne(row: SeriesRow, target: string, from: string, count: (n: number) => void): void {
+    this.s.tx(() => {
+      const tranche = trancheOf(this.datesAfter(row, row.until_date, target, from), target);
+      const n = this.addSessions(row, tranche.dates, 'restore').added;
+      this.s.db.run('UPDATE meeting_series SET until_date = ?, updated_at = ?, updated_by = ? WHERE id = ?', tranche.until, this.s.now(), this.s.actor.name, row.id);
+      if (n) {
+        this.recordSeries(
+          row.project_id,
+          row.id,
+          'meetings.series_extended',
+          `Série « ${row.title} » (jusqu’à la fermeture du projet) : ${n} séance${n > 1 ? 's' : ''} ajoutée${n > 1 ? 's' : ''} jusqu’au ${longDate(tranche.until)}`,
+          { added: n, untilAfter: tranche.until },
+        );
+      }
+      count(n);
+    });
+  }
+
+  /**
+   * R3 (D-481) : jusqu'où une série sans fin doit aller, vue du jour `from` : dernière séance au plus tard à la date de fin prévue du
+   * projet, ou trois mois devant (le plus loin des deux), puis coupée à une tranche d'au plus `SERIES_MAX_SESSIONS` séances après
+   * la dernière déjà créée ; la tranche suivante viendra à la prochaine ouverture.
+   */
+  private endlessTarget(row: SeriesRow, anchor: string, rhythm: MeetingRhythm, from: string): string {
+    const target = endlessUntil(anchor, rhythm, from, projectPlannedEnd(this.s.projects.get(row.project_id)));
+    if (target <= row.until_date) return target;
+    return trancheOf(this.datesAfter(row, row.until_date, target, from, SERIES_READ_LIMIT), target).until;
+  }
+
+  /** R3 (D-481) : dernière date de la première tranche d'une série sans fin planifiée depuis `first`. */
+  private endlessTranche(first: string, rhythm: MeetingRhythm, projectId: string): string {
+    const today = this.today();
+    const target = endlessUntil(first, rhythm, today, projectPlannedEnd(this.s.projects.get(projectId)));
+    return trancheOf(seriesDates(first, rhythm, target, SERIES_READ_LIMIT), target).until;
   }
 
   /** R2 (D-480) : ce que changerait un nouveau rythme (voir le contrat `meetings.planSeriesRhythm`). N'écrit rien. */
@@ -348,9 +417,23 @@ export abstract class MeetingSeriesLayer extends MeetingContent {
     const outcome = this.s.tx(() => {
       const row = this.seriesRow(p.seriesId);
       this.s.projects.assertWritable(this.s.projects.get(row.project_id));
-      const { plan, removed } = this.rhythmPlan(row, p);
-      // Séances recalculées : à la corbeille (on peut les reprendre), détachées de leur date prévue pour qu'aucune reprise de date
-      // ne les ramène, ni qu'elles empêchent la création d'une séance au nouveau rythme.
+      const { plan, removed, realign } = this.rhythmPlan(row, p);
+      // R3 (D-481) : séances déplacées à leur nouvelle date, avec tout ce qui y a été saisi (participants, ordre du jour, notes,
+      // pièces, état) : seule la date change, et la date prévue suit (nouveau rythme).
+      for (const k of plan.kept) this.s.db.run('UPDATE meeting_details SET series_date = ? WHERE meeting_id = ?', k.date, k.meetingId);
+      for (const m of plan.moved) {
+        const item = this.s.items.get(m.session.meetingId);
+        const dateKey = findType(this.s.projects.methodOf(this.s.projects.get(item.projectId)), item.typeKey)?.roles?.date;
+        if (!dateKey) throw new PosError('VALIDATION', `La séance ${item.ref} n’a pas de champ date : le rythme ne peut pas être changé.`);
+        this.s.items.update({ id: item.id, rev: item.rev, fields: { [dateKey]: m.to } });
+        this.s.db.run('UPDATE meeting_details SET series_date = ? WHERE meeting_id = ?', m.to, item.id);
+      }
+      // Séances qui ne bougent pas (datées avant le changement mais prévues après, tenues, annulées, préparées sans date possible) :
+      // leur date prévue suit leur date réelle (ou s'efface), pour qu'aucune autre séance ne partage leur date prévue (aucun doublon
+      // dans l'agenda exporté comme une règle ; une séance hors du nouveau rythme y reste un rendez-vous à part).
+      for (const r of realign) this.s.db.run('UPDATE meeting_details SET series_date = ? WHERE meeting_id = ?', r.date, r.meetingId);
+      // Séances encore telles que créées sans date possible : à la corbeille (on peut les reprendre), détachées de leur date prévue
+      // pour qu'aucune reprise de date ne les ramène, ni qu'elles empêchent la création d'une séance au nouveau rythme.
       for (const s of removed) {
         this.s.db.run('UPDATE meeting_details SET series_date = NULL WHERE meeting_id = ?', s.meetingId);
         const item = this.s.items.get(s.meetingId);
@@ -371,10 +454,20 @@ export abstract class MeetingSeriesLayer extends MeetingContent {
         row.project_id,
         row.id,
         'meetings.series_rhythm_changed',
-        `Série « ${row.title} » : nouveau rythme, ${plan.rhythmLabel}, à partir du ${longDate(plan.start)} (${added} séance${added > 1 ? 's' : ''} ajoutée${added > 1 ? 's' : ''}, ${removed.length} mise${removed.length > 1 ? 's' : ''} à la corbeille)`,
-        { rhythmBefore: row.rhythm, rhythmAfter: p.rhythm, start: plan.start, added, removed: removed.length, kept: plan.kept.length, changedByHand: plan.changedByHand.length },
+        `Série « ${row.title} » : nouveau rythme, ${plan.rhythmLabel}, à partir du ${longDate(plan.start)} (${plan.moved.length} séance${plan.moved.length > 1 ? 's' : ''} déplacée${plan.moved.length > 1 ? 's' : ''}, ${added} ajoutée${added > 1 ? 's' : ''}, ${removed.length} mise${removed.length > 1 ? 's' : ''} à la corbeille)`,
+        {
+          rhythmBefore: row.rhythm,
+          rhythmAfter: p.rhythm,
+          start: plan.start,
+          added,
+          removed: removed.length,
+          kept: plan.kept.length,
+          moved: plan.moved.map((m) => ({ meetingId: m.session.meetingId, from: m.from, to: m.to })),
+          noDate: plan.noDate.length,
+          sameDay: plan.sameDay.length,
+        },
       );
-      return { updated: 0, added, removed: removed.length };
+      return { updated: 0, added, removed: removed.length, moved: plan.moved.length };
     });
     return { ...this.series(p.seriesId), outcome };
   }
@@ -382,12 +475,15 @@ export abstract class MeetingSeriesLayer extends MeetingContent {
   /* ------------------------------------------------------------ Aides */
 
   /**
-   * Calcul d'un nouveau rythme. Séances datées avant `start` : inchangées. À partir de `start` : une séance ouverte **non modifiée**
-   * (`untouched`) est gardée si elle tombe à une date du nouveau rythme, sinon mise à la corbeille ; toute autre séance (modifiée à la
-   * main, tenue, annulée) reste et occupe sa date prévue et sa date réelle. Les dates du nouveau rythme encore libres sont créées,
-   * sauf celles où une séance de la série retirée seule attend à la corbeille (l'exception est respectée).
+   * Calcul d'un nouveau rythme (R3, D-481 : on recalcule les dates, on ne touche à rien d'autre). Séances datées avant `start` :
+   * inchangées. À partir de `start`, dans l'ordre des dates : chaque séance **ouverte** prend la date suivante du nouveau rythme
+   * (déplacée, ou déjà à sa date), avec tout ce qui y a été saisi. Une séance tenue, annulée ou sans date ne bouge pas, et son jour
+   * n'accueille aucune autre séance. Les dates du nouveau rythme où une séance de la série retirée seule attend à la corbeille ne sont
+   * pas reprises (l'exception est respectée). Plus de séances que de dates (série finie) : une séance encore telle que créée va à la
+   * corbeille ; une séance préparée ou changée à la main garde sa date, et c'est dit. Plus de dates que de séances : elles sont
+   * créées. Deux séances le même jour après le changement : dit dans l'aperçu.
    */
-  private rhythmPlan(row: SeriesRow, p: RhythmParams): { plan: MeetingSeriesRhythmPlan; removed: MeetingSeriesSession[] } {
+  private rhythmPlan(row: SeriesRow, p: RhythmParams): { plan: MeetingSeriesRhythmPlan; removed: MeetingSeriesSession[]; realign: { meetingId: string; date: string | null }[] } {
     if (row.stopped_at) throw new PosError('VALIDATION', 'Cette série est arrêtée : son rythme ne se change plus.');
     const from = this.fromOf(p.from);
     if (p.start < from) throw new PosError('VALIDATION', 'La première séance au nouveau rythme ne peut pas être avant aujourd’hui.', { field: 'start' });
@@ -395,49 +491,97 @@ export abstract class MeetingSeriesLayer extends MeetingContent {
     if (p.rhythm === row.rhythm && p.start === anchorOf(row)) throw new PosError('VALIDATION', 'C’est déjà le rythme de la série : rien ne change.', { field: 'rhythm' });
     const endless = Number(row.endless) === 1;
     if (!endless && p.start > row.until_date) throw new PosError('VALIDATION', `La première séance au nouveau rythme doit être au plus tard le ${longDate(row.until_date)}, dernière séance de la série.`, { field: 'start' });
-    const until = endless ? endlessUntil(p.start, p.rhythm, from) : row.until_date;
-    const problem = untilProblem(p.start, p.rhythm, until, 1);
+    let until = endless ? endlessUntil(p.start, p.rhythm, from, projectPlannedEnd(this.s.projects.get(row.project_id))) : row.until_date;
+    // Série finie : bornée comme avant. Série jusqu'à la fermeture du projet : coupée en tranche plus bas (jamais refusée pour sa
+    // longueur, la personne n'a pas de fin à choisir).
+    const problem = endless ? null : untilProblem(p.start, p.rhythm, until, 1);
     if (problem) throw new PosError('VALIDATION', problem, { field: 'rhythm' });
-    const wanted = seriesDates(p.start, p.rhythm, until);
-    const wantedSet = new Set(wanted);
-    const kept: MeetingSeriesSession[] = [];
-    const changedByHand: MeetingSeriesSession[] = [];
-    const removed: MeetingSeriesSession[] = [];
+    const sessions = this.sessions(row);
+    const movable: MeetingSeriesSession[] = [];
+    const staying: MeetingSeriesSession[] = [];
+    const realign: { meetingId: string; date: string | null }[] = [];
     const taken = new Set<string>();
-    for (const s of this.sessions(row)) {
+    for (const s of sessions) {
       const planned = this.details(s.meetingId)?.series_date ?? null;
-      // Gardée hors du calcul seulement si sa date réelle et sa date prévue sont avant le changement ; une séance prévue après mais
-      // déplacée avant compte comme modifiée à la main (elle occupe sa date prévue : pas de seconde séance pour ce jour).
-      if ((s.date ?? '') < p.start && (planned ?? '') < p.start) continue;
-      if (!this.untouched(row, s)) {
-        changedByHand.push(s);
-        if (s.date) taken.add(s.date);
-        if (planned) taken.add(planned);
-      } else if (wantedSet.has(s.date!)) {
-        kept.push(s);
-        taken.add(s.date!);
-      } else removed.push(s);
+      if ((s.date ?? planned ?? '') < p.start) {
+        // Datée avant le changement mais prévue après (avancée à la main) : elle ne bouge pas, sa date prévue devient la sienne.
+        if (planned !== null && planned >= p.start && s.date !== null) realign.push({ meetingId: s.meetingId, date: s.date });
+        continue;
+      }
+      if (s.date !== null && isOpen(s)) movable.push(s);
+      else {
+        staying.push(s);
+        // Tenue ou annulée : son jour n'accueille aucune autre séance ; sans date : sa date prévue non plus.
+        const day = s.date ?? planned;
+        if (day !== null) taken.add(day);
+        if (s.date !== null && planned !== s.date) realign.push({ meetingId: s.meetingId, date: s.date });
+      }
     }
     const trashed = new Set(
       this.s.db
         .all<{ series_date: string }>(`SELECT d.series_date FROM meeting_details d JOIN items i ON i.id = d.meeting_id WHERE d.series_id = ? AND d.series_date IS NOT NULL AND i.deleted_at IS NOT NULL`, row.id)
         .map((r) => r.series_date),
     );
-    const free = wanted.filter((d) => !taken.has(d));
+    // Les dates prévues des séances vivantes qui ne bougent pas restent à elles (`taken`) ; celles des séances avancées avant le
+    // changement deviennent leur date réelle, avant le changement (`realign`).
+    let free = seriesDates(p.start, p.rhythm, until, SERIES_READ_LIMIT).filter((d) => !taken.has(d) && !trashed.has(d));
+    if (endless) {
+      // Série jusqu'à la fermeture du projet : chaque séance à venir garde une date (la série s'allonge s'il le faut), et jamais plus
+      // d'une tranche de séances créées d'un coup ; la suite viendra à l'ouverture suivante.
+      const n = Math.min(Math.max(free.length, movable.length), movable.length + SERIES_MAX_SESSIONS);
+      if (n !== free.length) {
+        free = seriesDates(p.start, p.rhythm, '9999-12-31', SERIES_READ_LIMIT)
+          .filter((d) => !taken.has(d) && !trashed.has(d))
+          .slice(0, n);
+        until = free.at(-1) ?? until;
+      }
+    }
+    const wanted = seriesDates(p.start, p.rhythm, until, SERIES_READ_LIMIT);
+    const kept: MeetingSeriesSession[] = [];
+    const moved: MeetingSeriesRhythmPlan['moved'] = [];
+    const noDate: MeetingSeriesSession[] = [];
+    const removed: MeetingSeriesSession[] = [];
+    movable.forEach((s, i) => {
+      const to = free[i];
+      if (to === undefined) {
+        if (this.untouched(row, s)) removed.push(s);
+        else {
+          noDate.push(s);
+          // Hors du nouveau rythme : plus de date prévue (rendez-vous à part dans l'agenda, jamais un doublon).
+          realign.push({ meetingId: s.meetingId, date: null });
+        }
+      } else if (to === s.date) kept.push(s);
+      else moved.push({ session: s, from: s.date!, to });
+    });
+    const added = free.slice(movable.length);
+    // Jours où deux séances ou plus tomberaient (séance gardée à sa date faute de place, séance déplacée à la main, etc.).
+    const byDay = new Map<string, string[]>();
+    const put = (date: string | null, ref: string) => {
+      if (date === null) return;
+      byDay.set(date, [...(byDay.get(date) ?? []), ref]);
+    };
+    for (const s of sessions) if (!movable.includes(s)) put(s.date, s.ref);
+    for (const s of [...kept, ...noDate]) put(s.date, s.ref);
+    for (const m of moved) put(m.to, m.session.ref);
+    for (const d of added) put(d, 'nouvelle séance');
+    const sameDay = [...byDay].filter(([date, refs]) => refs.length > 1 && date >= p.start).map(([date, refs]) => ({ date, refs })).sort((a, b) => a.date.localeCompare(b.date));
     const plan: MeetingSeriesRhythmPlan = {
       rhythm: p.rhythm,
       rhythmLabel: rhythmLabel(p.rhythm, p.start),
       start: p.start,
       untilDate: until,
       kept,
-      changedByHand,
+      moved,
+      staying,
+      noDate,
       removed,
-      added: free.filter((d) => !trashed.has(d)),
-      skipped: free.filter((d) => trashed.has(d)),
+      added,
+      skipped: wanted.filter((d) => d <= until && trashed.has(d) && !taken.has(d)),
+      sameDay,
     };
-    const total = this.sessions(row).length - removed.length + plan.added.length;
+    const total = sessions.length - removed.length + added.length;
     if (!endless && total > SERIES_MAX_SESSIONS) throw new PosError('VALIDATION', `Une série compte au plus ${SERIES_MAX_SESSIONS} séances : choisissez un rythme moins serré.`, { field: 'rhythm' });
-    return { plan, removed };
+    return { plan, removed, realign };
   }
 
   /**
@@ -497,11 +641,11 @@ export abstract class MeetingSeriesLayer extends MeetingContent {
     this.s.db.run('UPDATE meeting_details SET carry_sig = ? WHERE meeting_id = ?', this.contentSig(meetingId), meetingId);
   }
 
-  /** Dates du rythme en cours après `after` jusqu'à `until` comprises, à partir de `from`, au plus `SERIES_MAX_SESSIONS`. */
-  private datesAfter(row: SeriesRow, after: string, until: string, from: string): string[] {
+  /** Dates du rythme en cours après `after` jusqu'à `until` comprises, à partir de `from`, au plus `limit` (une tranche). */
+  private datesAfter(row: SeriesRow, after: string, until: string, from: string, limit = SERIES_MAX_SESSIONS): string[] {
     return seriesDates(anchorOf(row), row.rhythm, until, SERIES_READ_LIMIT)
       .filter((x) => x > after && x >= from)
-      .slice(0, SERIES_MAX_SESSIONS);
+      .slice(0, limit);
   }
 
   /**

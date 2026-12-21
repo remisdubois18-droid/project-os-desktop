@@ -396,13 +396,28 @@ export interface MeetingSeries {
   carryOver?: boolean;
   /** R2 (D-480, ajout) : première séance du rythme en cours (après un changement de rythme) ; égale à `firstDate` sinon. */
   anchorDate?: string;
+  /**
+   * R3 (D-481, ajout) : date de fin prévue du projet (champ `date_fin` de sa fiche), jusqu'où une série sans fin a toujours ses
+   * séances ; `null` : pas de date prévue (horizon de trois mois). Absent d'un ancien service.
+   */
+  projectEnd?: string | null;
+  /** R3 (D-481, ajout) : projet clôturé, archivé ou supprimé : la série ne crée plus de séance. */
+  projectClosed?: boolean;
 }
 
 /**
- * R2 (D-480) : ce que changerait un nouveau rythme (`meetings.planSeriesRhythm`), montré avant de valider. `kept` : séances
- * à venir gardées telles quelles (déjà à une date du nouveau rythme, ou modifiées à la main) ; `removed` : séances à venir non
- * modifiées qui vont à la corbeille ; `added` : dates des séances créées ; `skipped` : dates du nouveau rythme non recréées parce
- * qu'une séance de la série retirée seule à cette date est à la corbeille.
+ * R2 (D-480) : ce que changerait un nouveau rythme (`meetings.planSeriesRhythm`), montré avant de valider. R3 (D-481) : les séances
+ * ouvertes datées à partir du changement sont **déplacées** aux dates du nouveau rythme, dans l'ordre, avec tout ce qui y a été
+ * saisi ; rien d'autre n'est touché.
+ * - `kept` : séances déjà à leur date au nouveau rythme ;
+ * - `moved` : séances déplacées, de `from` à `to` ;
+ * - `staying` : séances datées après le changement qui ne bougent pas (tenue, annulée, sans date) ; leur jour n'accueille aucune
+ *   autre séance ;
+ * - `noDate` : séances préparées (ou changées à la main) sans date possible au nouveau rythme : elles gardent leur date ;
+ * - `removed` : séances encore telles que créées sans date possible : à la corbeille (on peut les reprendre) ;
+ * - `added` : dates des séances créées ; `skipped` : dates du nouveau rythme non recréées parce qu'une séance de la série retirée
+ *   seule à cette date est à la corbeille ;
+ * - `sameDay` : jours où deux séances de la série ou plus tomberaient après le changement (dit, rien n'est perdu).
  */
 export interface MeetingSeriesRhythmPlan {
   rhythm: MeetingRhythm;
@@ -410,10 +425,13 @@ export interface MeetingSeriesRhythmPlan {
   start: string;
   untilDate: string;
   kept: MeetingSeriesSession[];
-  changedByHand: MeetingSeriesSession[];
+  moved: { session: MeetingSeriesSession; from: string; to: string }[];
+  staying: MeetingSeriesSession[];
+  noDate: MeetingSeriesSession[];
   removed: MeetingSeriesSession[];
   added: string[];
   skipped: string[];
+  sameDay: { date: string; refs: string[] }[];
 }
 
 /** Ce qu'une modification de la série a fait : séances à venir modifiées, ajoutées (fin repoussée), mises à la corbeille. */
@@ -421,6 +439,8 @@ export interface MeetingSeriesOutcome {
   updated: number;
   added: number;
   removed: number;
+  /** R3 (D-481, ajout) : séances déplacées par un changement de rythme (absent ailleurs). */
+  moved?: number;
 }
 
 export const PREPARATION_SECTION_KEYS = [
@@ -722,6 +742,12 @@ export const meetingsParams = {
          */
         skip: z.array(isoDate).max(SERIES_MAX_SESSIONS).optional(),
         moves: z.array(z.strictObject({ date: isoDate, to: isoDate })).max(SERIES_MAX_SESSIONS).optional(),
+        /**
+         * R3 (D-481, ajout facultatif ; invitation récurrente) : heures propres d'une séance prévue (`date`), quand elles diffèrent
+         * de celles de la série (séance modifiée seule dans l'invitation, ou heure du poste changée par l'heure d'été pour une
+         * invitation écrite en heure universelle) ; `null` : journée entière. Chaque date doit être une séance prévue.
+         */
+        hours: z.array(z.strictObject({ date: isoDate, hours: meetingHoursSchema.nullable() })).max(SERIES_MAX_SESSIONS).optional(),
       })
       .refine((r) => [r.until, r.count, r.endless].filter((x) => x !== undefined).length === 1, { message: 'Donnez la date de la dernière séance, le nombre de séances, ou « sans fin ».', path: ['until'] })
       .optional(),
@@ -753,17 +779,21 @@ export const meetingsParams = {
   /**
    * R2 (D-480) : complète les séries sans fin du projet jusqu'à `SERIES_HORIZON_DAYS` jours devant `from` (la date du jour à
    * l'écran), à l'ouverture de l'espace des réunions. Rien d'écrit s'il n'y a rien à créer, ni pour un projet en lecture seule.
+   * R3 (D-481) : au moins jusqu'à la date de fin prévue du projet, par tranches d'au plus `SERIES_MAX_SESSIONS` séances ; appelé
+   * aussi à l'ouverture de l'application (`projectId` absent : tous les projets de l'espace) et du projet. Un projet clôturé,
+   * archivé ou supprimé n'a plus de séance créée.
    */
-  'meetings.extendSeries': z.strictObject({ projectId: idSchema, from: isoDate }),
+  'meetings.extendSeries': z.strictObject({ projectId: idSchema.optional(), from: isoDate }),
   /**
    * R2 (D-480) : ce que changerait un nouveau rythme (lecture seule, montré avant de valider). `start` : première séance au nouveau
    * rythme (elle donne le jour), au plus tôt la date du jour.
    */
   'meetings.planSeriesRhythm': z.strictObject({ seriesId: idSchema, from: isoDate, rhythm: z.enum(MEETING_RHYTHMS), start: isoDate }),
   /**
-   * R2 (D-480) : change le rythme d'une série en cours. Les séances passées et celles modifiées à la main restent ; les séances à
-   * venir non modifiées sont recalculées (gardées si elles tombent à une date du nouveau rythme, sinon mises à la corbeille), les
-   * dates manquantes sont créées. Même calcul que `meetings.planSeriesRhythm`.
+   * R2 (D-480) : change le rythme d'une série en cours. R3 (D-481) : les séances passées ne bougent pas ; les séances ouvertes à
+   * venir sont déplacées aux dates du nouveau rythme en gardant tout ce qui y a été saisi ; une séance sans date possible garde la
+   * sienne si elle est préparée, va à la corbeille sinon ; les dates manquantes sont créées. Même calcul que
+   * `meetings.planSeriesRhythm`.
    */
   'meetings.changeSeriesRhythm': z.strictObject({ seriesId: idSchema, from: isoDate, rhythm: z.enum(MEETING_RHYTHMS), start: isoDate }),
   /**

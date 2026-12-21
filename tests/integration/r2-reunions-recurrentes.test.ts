@@ -197,14 +197,18 @@ describe('relecture R2 : cas limites du service', () => {
     expect(agenda.map((a) => a.title)).not.toContain('Divers');
   });
 
-  it('séance prévue après le changement de rythme mais déplacée avant : gardée, aucune seconde séance pour sa date prévue', async () => {
+  it('séance prévue après le changement de rythme mais déplacée avant : elle ne bouge pas (R3 : datée avant le changement)', async () => {
     const first = await schedule({ count: 6 });
     const seriesId = first.series!.id;
     const ids = (await series(seriesId)).sessions.map((x) => x.meetingId);
     await move(ids[3]!, '2027-01-13'); // prévue le 25 janvier, avancée au 13
     const plan = await app.call('meetings.planSeriesRhythm', { seriesId, from: '2027-01-04', rhythm: 'biweekly', start: '2027-01-25' });
-    expect(plan.changedByHand.map((x) => x.meetingId)).toEqual([ids[3]]);
-    expect(plan.added).not.toContain('2027-01-25');
+    // R3 (D-481) : seules les séances datées à partir du changement bougent, dans l'ordre ; aucune séance n'est créée en double.
+    expect(plan.moved.map((m) => [m.session.meetingId, m.from, m.to])).toEqual([[ids[4], '2027-02-01', '2027-01-25']]);
+    expect(plan.kept.map((x) => x.meetingId)).toEqual([ids[5]]);
+    expect(plan.added).toEqual([]);
+    const r = await app.call('meetings.changeSeriesRhythm', { seriesId, from: '2027-01-04', rhythm: 'biweekly', start: '2027-01-25' });
+    expect(dates(r)).toEqual(['2027-01-04', '2027-01-11', '2027-01-13', '2027-01-18', '2027-01-25', '2027-02-08']);
   });
 });
 
@@ -225,7 +229,7 @@ describe('export anonymisé', () => {
 });
 
 describe('changer le rythme d’une série en cours', () => {
-  it('aperçu puis application identiques : passées et modifiées à la main gardées, à venir recalculées, exception respectée', async () => {
+  it('aperçu puis application identiques : passées gardées, à venir déplacées dans l’ordre (R3), exception respectée', async () => {
     vi.setSystemTime(new Date('2027-01-11T08:00:00.000Z'));
     const first = await schedule({ count: 8 });
     const seriesId = first.series!.id;
@@ -237,16 +241,23 @@ describe('changer le rythme d’une série en cours', () => {
     await app.call('items.delete', { id: s6.id, rev: s6.rev });
     const params = { seriesId, from: '2027-01-11', rhythm: 'biweekly' as const, start: '2027-01-11' };
     const plan = await app.call('meetings.planSeriesRhythm', params);
-    expect(plan).toMatchObject({ rhythmLabel: 'un lundi sur deux', start: '2027-01-11', untilDate: '2027-02-22', added: [], skipped: ['2027-02-08'] });
-    expect(plan.kept.map((x) => x.date)).toEqual(['2027-01-11', '2027-01-25', '2027-02-22']);
-    expect(plan.changedByHand.map((x) => x.meetingId)).toEqual([ids[2], ids[4]]);
-    expect(plan.removed.map((x) => x.date)).toEqual(['2027-02-15']);
+    expect(plan).toMatchObject({ rhythmLabel: 'un lundi sur deux', start: '2027-01-11', untilDate: '2027-02-22', added: [], skipped: ['2027-02-08'], sameDay: [] });
+    // R3 (D-481) : dans l'ordre, chaque séance ouverte prend la date suivante du nouveau rythme (11, 25 janvier, 22 février).
+    expect(plan.kept.map((x) => x.meetingId)).toEqual([ids[1]]);
+    expect(plan.moved.map((m) => [m.session.meetingId, m.from, m.to])).toEqual([
+      [ids[2], '2027-01-19', '2027-01-25'],
+      [ids[3], '2027-01-25', '2027-02-22'],
+    ]);
+    // Plus de date pour les suivantes : la séance préparée garde la sienne (dit), celles encore telles que créées vont à la corbeille.
+    expect(plan.noDate.map((x) => x.meetingId)).toEqual([ids[4]]);
+    expect(plan.removed.map((x) => x.date)).toEqual(['2027-02-15', '2027-02-22']);
     // L'aperçu n'a rien écrit.
     expect((await series(seriesId)).sessions).toHaveLength(7);
     const r = await app.call('meetings.changeSeriesRhythm', params);
-    expect(r.outcome).toEqual({ updated: 0, added: 0, removed: 1 });
+    expect(r.outcome).toEqual({ updated: 0, added: 0, removed: 2, moved: 2 });
     expect(r).toMatchObject({ rhythm: 'biweekly', anchorDate: '2027-01-11', firstDate: '2027-01-04', rhythmLabel: 'un lundi sur deux' });
-    expect(dates(r)).toEqual(['2027-01-04', '2027-01-11', '2027-01-19', '2027-01-25', '2027-02-01', '2027-02-22']);
+    expect(dates(r)).toEqual(['2027-01-04', '2027-01-11', '2027-01-25', '2027-02-01', '2027-02-22']);
+    expect((await app.call('meetings.get', { meetingId: ids[4]! })).generalNotes).toBe('Ordre du jour envoyé');
     expect(await journal()).toContain('meetings.series_rhythm_changed');
   });
 
@@ -254,24 +265,25 @@ describe('changer le rythme d’une série en cours', () => {
     const first = await schedule({ count: 6 });
     const seriesId = first.series!.id;
     const r = await app.call('meetings.changeSeriesRhythm', { seriesId, from: '2027-01-04', rhythm: 'weekly', start: '2027-01-20' });
-    // La séance du 18 janvier, avant le changement, reste au lundi ; celles d'après passent au mercredi.
+    // La séance du 18 janvier, avant le changement, reste au lundi ; celles d'après sont déplacées au mercredi (R3, D-481).
     expect(dates(r)).toEqual(['2027-01-04', '2027-01-11', '2027-01-18', '2027-01-20', '2027-01-27', '2027-02-03']);
-    expect(r.outcome).toEqual({ updated: 0, added: 3, removed: 3 });
+    expect(r.outcome).toEqual({ updated: 0, added: 0, removed: 0, moved: 3 });
     expect(r.sessions.at(-1)).toMatchObject({ hours: { start: '10:00' }, title: 'Point d’équipe' });
     // Fin repoussée après le changement : depuis le mercredi, une seule séance suffirait.
     const longer = await app.call('meetings.updateSeries', { seriesId, from: '2027-01-04', until: '2027-02-17' });
     expect(dates(longer).slice(-2)).toEqual(['2027-02-10', '2027-02-17']);
-    // Les séances recalculées sont à la corbeille, d'où on peut les reprendre.
+    // Rien n'est allé à la corbeille : les séances ont été déplacées, pas recréées.
     const trashed = (await app.call('items.list', { projectId, includeDeleted: true } as never)).filter((i: { deletedAt: string | null }) => i.deletedAt);
-    expect(trashed).toHaveLength(3);
+    expect(trashed).toHaveLength(0);
   });
 
   it('série sans fin : nouvel horizon depuis le changement ; refus dits', async () => {
     const first = await schedule({ endless: true });
     const seriesId = first.series!.id;
     const r = await app.call('meetings.changeSeriesRhythm', { seriesId, from: '2027-01-04', rhythm: 'monthly_weekday', start: '2027-01-25' });
-    expect(r).toMatchObject({ endless: true, rhythmLabel: 'chaque mois, le dernier lundi', untilDate: '2027-04-26' });
-    expect(dates(r)).toEqual(['2027-01-04', '2027-01-11', '2027-01-18', '2027-01-25', '2027-02-22', '2027-03-29', '2027-04-26']);
+    // R3 (D-481) : une série jusqu'à la fermeture du projet garde une date pour chacune de ses onze séances à venir (elle s'allonge).
+    expect(r).toMatchObject({ endless: true, rhythmLabel: 'chaque mois, le dernier lundi', untilDate: '2027-11-29' });
+    expect(dates(r)).toEqual(['2027-01-04', '2027-01-11', '2027-01-18', '2027-01-25', '2027-02-22', '2027-03-29', '2027-04-26', '2027-05-31', '2027-06-28', '2027-07-26', '2027-08-30', '2027-09-27', '2027-10-25', '2027-11-29']);
     await expect(app.call('meetings.planSeriesRhythm', { seriesId, from: '2027-01-04', rhythm: 'weekly', start: '2027-01-01' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('avant aujourd’hui') });
     await expect(app.call('meetings.planSeriesRhythm', { seriesId, from: '2027-01-04', rhythm: 'monthly_weekday', start: '2027-01-25' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('déjà le rythme') });
     const finite = await schedule({ count: 3 });
@@ -328,7 +340,14 @@ describe('agenda exporté', () => {
     expect((await app.call('connectors.analyse', { id: c.id })).nothingToDo).toBe(true);
     // Relu comme une invitation : la même série, avec ses exceptions.
     const back = readInvitation(text, undefined, { timeZone: PARIS });
-    expect(back.ok && back.invitation.repeat).toEqual({ rhythm: 'weekly', end: { kind: 'until', until: '2027-02-08' }, skip: ['2027-01-25'], moves: [{ date: '2027-01-18', to: '2027-01-19' }] });
+    expect(back.ok && back.invitation.repeat).toEqual({
+      rhythm: 'weekly',
+      end: { kind: 'until', until: '2027-02-08' },
+      skip: ['2027-01-25'],
+      moves: [{ date: '2027-01-18', to: '2027-01-19' }],
+      // R3 (D-481) : les heures de la série exportée sont relues dans les champs d'heure.
+      hours: { start: '10:00', end: '11:00', timeZone: PARIS, sessions: [] },
+    });
     // Retour à « chaque séance à part » : la série disparaît du fichier, ses cinq séances y sont.
     await app.call('connectors.update', { id: c.id, rev: c.rev, calendar: { calendarName: 'Refonte', include: { actions: false, milestones: false, meetings: true }, meetingSeries: 'sessions' } } as never);
     const a = await app.call('connectors.analyse', { id: c.id });

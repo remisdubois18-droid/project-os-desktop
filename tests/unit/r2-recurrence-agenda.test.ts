@@ -21,6 +21,11 @@ const PARIS = { timeZone: 'Europe/Paris' };
 const cal = (...lines: string[]) => ['BEGIN:VCALENDAR', 'VERSION:2.0', ...lines, 'END:VCALENDAR', ''].join('\r\n');
 const event = (...lines: string[]) => cal('BEGIN:VEVENT', 'UID:serie@partenaire.example.invalid', 'SUMMARY:Point d’équipe', ...lines, 'END:VEVENT');
 
+
+/** R3 (D-481) : les heures d'une invitation sont essayées dans `tests/unit/r3-reunions-ajustements.test.ts` ; ici, la série seule. */
+const serie = <T extends object | null | undefined | false>(r: T) => (r ? { ...r, hours: undefined } : r);
+const sansHeures = (p: string[] | false) => (p ? p.filter((x) => x !== INVITATION_SERIES_TEXTS.hoursNoEnd && !x.startsWith('L’invitation est écrite en heure universelle')) : p);
+
 describe('série sans fin : séances créées par tranches', () => {
   it('jusqu’à trois mois devant la date du jour, quel que soit le fuseau du poste', () => {
     for (const tz of ['Europe/Paris', 'America/New_York', 'Pacific/Auckland', 'UTC']) {
@@ -218,8 +223,8 @@ describe('invitation récurrente reprise comme une série', () => {
       'BEGIN:VEVENT', 'UID:s@x.invalid', 'SUMMARY:Point', 'RECURRENCE-ID;TZID=Europe/Paris:20270202T100000', 'DTSTART;TZID=Europe/Paris:20270203T100000', 'END:VEVENT',
     );
     const r = readInvitation(text, undefined, PARIS);
-    expect(r.ok && r.invitation.repeat).toEqual({ rhythm: 'weekly', end: { kind: 'count', count: 8 }, skip: ['2027-01-19', '2027-01-26'], moves: [{ date: '2027-02-02', to: '2027-02-03' }] });
-    expect(r.ok && r.invitation.problems).toEqual([]);
+    expect(serie(r.ok && r.invitation.repeat)).toEqual({ rhythm: 'weekly', end: { kind: 'count', count: 8 }, skip: ['2027-01-19', '2027-01-26'], moves: [{ date: '2027-02-02', to: '2027-02-03' }] });
+    expect(sansHeures(r.ok && r.invitation.problems)).toEqual([]);
   });
 
   it('fin en UTC comparée à l’heure de début dans le fuseau de l’invitation (même jour, plus tôt : séance exclue)', () => {
@@ -234,7 +239,7 @@ describe('invitation récurrente reprise comme une série', () => {
 
   it('chaque mois, le dernier vendredi, sans fin', () => {
     const r = read('DTSTART;TZID=Europe/Paris:20270129T140000', 'RRULE:FREQ=MONTHLY;BYDAY=-1FR');
-    expect(r.ok && r.invitation.repeat).toEqual({ rhythm: 'monthly_weekday', end: { kind: 'endless' }, skip: [], moves: [] });
+    expect(serie(r.ok && r.invitation.repeat)).toEqual({ rhythm: 'monthly_weekday', end: { kind: 'endless' }, skip: [], moves: [] });
   });
 
   it('une seule séance par la règle : réunion seule, dite ; exception seule d’une série : réunion seule, dite', () => {
@@ -259,13 +264,13 @@ describe('invitation récurrente reprise comme une série', () => {
     expect(read('DTSTART;TZID=Europe/Paris:20270104T100000', 'RRULE:FREQ=WEEKLY;COUNT=61')).toEqual({ ok: false, refusal: INVITATION_SERIES_TEXTS.tooMany(61) });
     expect(read('DTSTART;TZID=Europe/Paris:20270104T100000', 'RRULE:FREQ=WEEKLY;UNTIL=20290101')).toEqual({ ok: false, refusal: INVITATION_SERIES_TEXTS.tooMany(null) });
     const stray = read('DTSTART;TZID=Europe/Paris:20270104T100000', 'RRULE:FREQ=WEEKLY;COUNT=4', 'EXDATE;TZID=Europe/Paris:20270106T100000');
-    expect(stray.ok && [stray.invitation.repeat?.skip, stray.invitation.problems]).toEqual([[], [INVITATION_SERIES_TEXTS.unknownException('2027-01-06')]]);
+    expect(stray.ok && [stray.invitation.repeat?.skip, sansHeures(stray.invitation.problems)]).toEqual([[], [INVITATION_SERIES_TEXTS.unknownException('2027-01-06')]]);
   });
 
   it('écrite en UTC : jours du poste ; refusée si le jour change avec l’heure d’été (près de minuit)', () => {
     // 13 h UTC = 14 h ou 15 h à Paris : même jour toute l'année.
     const ok = readInvitation(event('DTSTART:20270104T130000Z', 'RRULE:FREQ=WEEKLY;COUNT=20', 'EXDATE:20270111T130000Z'), undefined, PARIS);
-    expect(ok.ok && [ok.invitation.date, ok.invitation.repeat]).toEqual(['2027-01-04', { rhythm: 'weekly', end: { kind: 'count', count: 20 }, skip: ['2027-01-11'], moves: [] }]);
+    expect(ok.ok && [ok.invitation.date, serie(ok.invitation.repeat)]).toEqual(['2027-01-04', { rhythm: 'weekly', end: { kind: 'count', count: 20 }, skip: ['2027-01-11'], moves: [] }]);
     // 22 h 30 UTC : lundi 23 h 30 l'hiver, mardi 0 h 30 l'été à Paris.
     expect(readInvitation(event('DTSTART:20270301T223000Z', 'RRULE:FREQ=WEEKLY;COUNT=8'), undefined, PARIS)).toEqual({ ok: false, refusal: INVITATION_SERIES_TEXTS.dayShift });
   });
@@ -276,8 +281,9 @@ describe('relecture R2 : invitations d’Outlook et cas limites', () => {
 
   it('fuseau au nom Windows inconnu du poste : la série est reprise au jour près, et c’est dit (jamais d’erreur muette)', () => {
     const r = read('DTSTART;TZID=Romance Standard Time:20270104T100000', 'RRULE:FREQ=WEEKLY;UNTIL=20270301T090000Z', 'EXDATE:20270118T090000Z');
-    expect(r.ok && r.invitation.repeat).toEqual({ rhythm: 'weekly', end: { kind: 'until', until: '2027-03-01' }, skip: ['2027-01-18'], moves: [] });
-    expect(r.ok && r.invitation.problems).toEqual([INVITATION_SERIES_TEXTS.unknownZone('Romance Standard Time')]);
+    expect(serie(r.ok && r.invitation.repeat)).toEqual({ rhythm: 'weekly', end: { kind: 'until', until: '2027-03-01' }, skip: ['2027-01-18'], moves: [] });
+    // R3 (D-481) : ses heures sont reprises telles qu'écrites, à l'heure du poste, et c'est dit aussi.
+    expect(sansHeures(r.ok && r.invitation.problems)).toEqual([INVITATION_SERIES_TEXTS.unknownZone('Romance Standard Time'), INVITATION_SERIES_TEXTS.hoursUnknownZone('Romance Standard Time')]);
   });
 
   it('séance modifiée « avec toutes les suivantes » : refus dit ; deux modifications d’une même séance : la dernière, dite', () => {
@@ -286,7 +292,7 @@ describe('relecture R2 : invitations d’Outlook et cas limites', () => {
     expect(readInvitation(text(';RANGE=THISANDFUTURE'), undefined, PARIS)).toEqual({ ok: false, refusal: INVITATION_SERIES_TEXTS.refused(INVITATION_SERIES_TEXTS.thisAndFuture) });
     const twice = readInvitation(text('', 'BEGIN:VEVENT', 'UID:s@x.invalid', 'SUMMARY:Point', 'RECURRENCE-ID;TZID=Europe/Paris:20270112T100000', 'DTSTART;TZID=Europe/Paris:20270114T100000', 'END:VEVENT'), undefined, PARIS);
     expect(twice.ok && twice.invitation.repeat?.moves).toEqual([{ date: '2027-01-12', to: '2027-01-14' }]);
-    expect(twice.ok && twice.invitation.problems).toEqual([INVITATION_SERIES_TEXTS.twoChanges('2027-01-12')]);
+    expect(twice.ok && sansHeures(twice.invitation.problems)).toEqual([INVITATION_SERIES_TEXTS.twoChanges('2027-01-12')]);
   });
 
   it('séance modifiée écrite dans un autre fuseau : son heure est convertie avant d’être comparée', () => {
@@ -295,7 +301,7 @@ describe('relecture R2 : invitations d’Outlook et cas limites', () => {
       'BEGIN:VEVENT', 'UID:s@x.invalid', 'SUMMARY:Point', 'RECURRENCE-ID;TZID=Europe/Paris:20270112T100000', 'DTSTART;TZID=America/New_York:20270113T040000', 'END:VEVENT',
     );
     const r = readInvitation(text, undefined, PARIS);
-    expect(r.ok && [r.invitation.repeat?.moves, r.invitation.problems]).toEqual([[{ date: '2027-01-12', to: '2027-01-13' }], []]);
+    expect(r.ok && [r.invitation.repeat?.moves, sansHeures(r.invitation.problems)]).toEqual([[{ date: '2027-01-12', to: '2027-01-13' }], []]);
   });
 
   it('phrases de refus justes : 4e lundi qui est aussi le dernier ; dernier jour pour une première séance un 30', () => {

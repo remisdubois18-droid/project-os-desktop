@@ -57,17 +57,17 @@ test('série sans fin avec reprise, rythme changé avec aperçu, invitation réc
     await dialog.locator('[data-repeat-endless]').check();
     await dialog.locator('[data-repeat-carry]').check();
     await expect(dialog.locator('[data-repeat-preview]')).toContainText('Premières séances : 14');
-    await expect(dialog).toContainText('Sans fin : les séances sont créées trois mois à l’avance');
+    await expect(dialog).toContainText('Le projet n’a pas de date de fin prévue : les séances sont créées trois mois à l’avance');
     await expect(dialog.locator('.btn-primary')).toHaveCount(1);
     await shot(page, 'r2-planifier-sans-fin');
     await dialog.getByRole('button', { name: 'Planifier', exact: true }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.locator('.toast').filter({ hasText: 'pour commencer (sans fin)' })).toBeVisible();
+    await expect(page.locator('.toast').filter({ hasText: 'pour commencer (jusqu’à la fermeture du projet)' })).toBeVisible();
 
-    // Séances marquées sans « sur N » ; la page de la première dit « sans fin ».
+    // Séances marquées sans « sur N » ; la page de la première dit « jusqu’à la fermeture du projet » (R3, D-481).
     await expect(page.locator('[data-meeting-series-mark]').first()).toHaveText(' · ↻ 1');
     const line = page.locator('[data-meeting-series]');
-    await expect(line).toContainText(/Séance 1 · chaque \S+, sans fin/);
+    await expect(line).toContainText(/Séance 1 · chaque \S+, jusqu’à la fermeture du projet/);
 
     // Reprise : un participant ajouté à la première séance passe aux suivantes (geste habituel, partie locale).
     const list = await api<Array<{ item: { id: string }; series: { id: string } }>>(page, 'meetings.list', { projectId: project.id });
@@ -86,7 +86,10 @@ test('série sans fin avec reprise, rythme changé avec aperçu, invitation réc
     await serie.locator('[data-series-rhythm-look]').click();
     const plan = serie.locator('[data-series-rhythm-plan]');
     await expect(plan).toContainText('Nouveau rythme : un ');
-    await expect(plan).toContainText('à la corbeille (vous pourrez les reprendre)');
+    await expect(plan).toContainText('déplacée du');
+    // R3 (D-481) : une série jusqu'à la fermeture du projet garde une date pour chaque séance à venir (rien à la corbeille).
+    await expect(plan).toContainText('Les séances déplacées gardent tout ce qui y a été saisi');
+    await expect(plan).not.toContainText('à la corbeille');
     await expect(plan).toContainText('Les séances passées ne changent pas.');
     expect((await api<{ sessions: unknown[] }>(page, 'meetings.series', { seriesId })).sessions).toHaveLength(14);
     await expect(serie.locator('.btn-primary')).toHaveCount(1);

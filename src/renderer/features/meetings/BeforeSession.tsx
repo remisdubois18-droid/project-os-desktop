@@ -231,10 +231,11 @@ export function hoursProblem(start: string, end: string): string | null {
 }
 
 /** Heures à envoyer (`null` : journée entière), ou `undefined` si la saisie est refusée. */
-export function hoursToSend(start: string, end: string): MeetingHours | null | undefined {
+export function hoursToSend(start: string, end: string, timeZone?: string): MeetingHours | null | undefined {
   if (hoursProblem(start, end)) return undefined;
-  // Le fuseau du poste voyage avec les heures : un autre poste qui rejoue l'opération garde celui-ci.
-  return start && end ? { start, end, timeZone: stationZone() } : null;
+  // Le fuseau du poste voyage avec les heures : un autre poste qui rejoue l'opération garde celui-ci. R3 (D-481) : heures reprises
+  // d'une invitation, dans son fuseau (`timeZone`).
+  return start && end ? { start, end, timeZone: timeZone ?? stationZone() } : null;
 }
 
 /** Libellé de l'horaire d'une réunion (« 14 h 00 – 15 h 30 », ou « Journée entière »). */
