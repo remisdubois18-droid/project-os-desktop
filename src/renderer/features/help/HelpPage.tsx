@@ -1,13 +1,13 @@
 /**
- * Entrée « Aide » (chantier U, lot U3 ; R-50 Q4) : repères pour commencer, « Les fonctions principales » (A1), « Comprendre
- * les champs » pendant la saisie risque/budget (UI-05) et « État de vérification » des fonctions.
- * L'état est lu dans l'annexe du guide tenue par S (`docs/guide/etats.md`), importée telle quelle à la construction
- * (REP-20261005-1230-U, U-9 (b) ; exception des frontières `979e760`, REP-20261005-1630-U, U-14) : U n'en récrit
- * aucun texte. Toujours dans le menu, jamais masquée (R-51).
+ * Entrée « Aide » (chantier U, lot U3) : repères pour commencer, « Comment faire… » (douze fiches des tâches de base, audit du
+ * 21/12/2026, NOV-02), « Les fonctions principales » (A1), « Comprendre les champs » pendant la saisie risque/budget (UI-05), le
+ * guide complet et les nouveautés. Toujours dans le menu, jamais masquée (R-51).
+ * L'onglet « État de vérification » est retiré de l'application (choix du propriétaire, 21/12/2026) : l'état des fonctions reste
+ * dans l'annexe technique `docs/guide/etats.md`, pour l'équipe du produit.
+ * Ouverte depuis une rubrique qui a sa fiche, ou par un résultat « Aide : … » de la recherche, l'Aide montre cette fiche.
  * « Comprendre les champs » (`FieldsHelp`, `features/projects/`) est hors ligne : la page ne fait aucun appel réseau.
  */
-import { useState } from 'react';
-import etats from '../../../../docs/guide/etats.md?raw';
+import { useEffect, useState } from 'react';
 import nouveautes from '../../../../docs/guide/NOUVEAUTES.md?raw';
 import { buildLine } from '../../../core/domain/app-build';
 import { ApiError, call, toApiError } from '../../api/client';
@@ -18,12 +18,31 @@ import { OtherActions } from '../../components/OtherActions';
 import { Markdown } from './markdown';
 import { FieldsHelp } from '../projects/fields-help';
 import { FunctionsHelp, panelFor } from './functions-help';
+import { HowToHelp, howToFor } from './how-to-help';
+import { GuideHelp } from './guide-help';
+import { onHelpTopic, takeHelpTopic } from '../../shell/menu/help-request';
 
-type Panel = 'start' | 'fonctions' | 'champs' | 'etats' | 'nouveautes';
+type Panel = 'start' | 'comment' | 'fonctions' | 'champs' | 'guide' | 'nouveautes';
 
-/** `from` : clé de l'entrée du menu d'où l'on vient ; une rubrique qui correspond à une fonction principale ouvre cet onglet. */
+/**
+ * `from` : clé de l'entrée du menu d'où l'on vient. Une fiche « Comment faire… » demandée (recherche) ou liée à cette rubrique
+ * ouvre cet onglet sur elle ; sinon une rubrique qui correspond à une fonction principale ouvre « Les fonctions principales ».
+ */
 export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: string | null }) {
-  const [panel, setPanel] = useState<Panel>(initialPanel ?? panelFor(from));
+  // Fiche demandée par la recherche (lue une fois, au premier rendu) : ouverte et sous le curseur. Fiche liée à la rubrique d'où
+  // l'on vient : seulement ouverte, le curseur reste où il est. `request` compte les demandes : la même fiche redemandée se rouvre.
+  const [asked] = useState(() => takeHelpTopic());
+  const [shown, setShown] = useState<{ topic: string | null; request: number }>({ topic: asked ?? howToFor(from)?.id ?? null, request: asked ? 1 : 0 });
+  const [panel, setPanel] = useState<Panel>(initialPanel ?? (shown.topic ? 'comment' : panelFor(from)));
+  // Aide déjà affichée : une fiche demandée par la recherche s'ouvre ici.
+  useEffect(
+    () =>
+      onHelpTopic((t) => {
+        setShown((s) => ({ topic: t, request: s.request + 1 }));
+        setPanel('comment');
+      }),
+    [],
+  );
   const [exportError, setExportError] = useState<ApiError | null>(null);
   const [exportDone, setExportDone] = useState<string | null>(null);
   // SM-05 : journal technique du poste (codes, méthodes, nombres ; aucune donnée de l'espace), écrit là où la personne le choisit.
@@ -48,7 +67,7 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
       <header className="page-header">
         <div>
           <h1>Aide</h1>
-          <p className="muted">Repères pour commencer, aide sur les fonctions principales et sur les champs, et état de vérification des fonctions, repris du guide d’utilisation.</p>
+          <p className="muted">Repères pour commencer, les tâches de base pas à pas, aide sur les fonctions et sur les champs, et le guide d’utilisation complet.</p>
         </div>
       </header>
       <Tabs<Panel>
@@ -58,9 +77,10 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
         panelClassName="tab-panel"
         tabs={[
           { key: 'start', label: 'Pour commencer' },
+          { key: 'comment', label: 'Comment faire…' },
           { key: 'fonctions', label: 'Les fonctions principales' },
           { key: 'champs', label: 'Comprendre les champs' },
-          { key: 'etats', label: 'État de vérification' },
+          { key: 'guide', label: 'Guide complet' },
           { key: 'nouveautes', label: 'Nouveautés' },
         ]}
       >
@@ -77,25 +97,19 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
                 Le menu de gauche montre les rubriques de la partie ouverte ; dans un projet, il montre huit espaces (Tableau de bord, Tâches, Planning, Risques et
                 décisions, Réunions et communication, Budget et achats, Documents, Fiche projet) et seul l’espace ouvert montre ses rubriques.
               </li>
-              <li>L’onglet « Les fonctions principales » explique en quelques phrases où trouver les fonctions les plus utiles.</li>
+              <li>L’onglet « Comment faire… » répond pas à pas aux questions courantes : créer un projet, ajouter une tâche, faire le compte rendu, sauvegarder…</li>
+              <li>Ctrl + K, ou « Rechercher ou demander » en haut de l’écran : écrivez ce que vous voulez faire (« ajouter une tâche », « budget »), l’application vous y mène.</li>
             </ul>
           </section>
         )}
+        {panel === 'comment' && <HowToHelp topic={shown.topic} request={shown.request} />}
         {panel === 'fonctions' && <FunctionsHelp />}
         {panel === 'champs' && (
           <section className="help-champs" data-testid="help-champs">
             <FieldsHelp />
           </section>
         )}
-        {panel === 'etats' && (
-          <section className="help-etats" data-testid="help-etats">
-            <p className="muted small">
-              Texte repris tel quel de l’annexe du guide d’utilisation. Certaines fonctions portent aussi un badge court là où elles
-              s’activent.
-            </p>
-            <Markdown source={etats} />
-          </section>
-        )}
+        {panel === 'guide' && <GuideHelp />}
         {panel === 'nouveautes' && <ReleaseNotes />}
       </Tabs>
       {/* Audit de simplicité (S4) : geste rare, en bas de l'Aide sous « Autres gestes », plus en tête de page. */}

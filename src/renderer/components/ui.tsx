@@ -2,6 +2,7 @@
 import { cloneElement, isValidElement, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import type { ApiError } from '../api/client';
 import { StatusIcon } from './icons';
+import { ErrorBoundary } from './error-boundary';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
@@ -292,7 +293,10 @@ export function Modal({
             ×
           </button>
         </header>
-        <div className="modal-body">{children}</div>
+        {/* RCI-02 : une erreur d'affichage du contenu reste dans la fenêtre ; sa croix de fermeture reste disponible. */}
+        <div className="modal-body">
+          <ErrorBoundary level="dialog">{children}</ErrorBoundary>
+        </div>
         {footer && <footer className="modal-footer">{footer}</footer>}
       </div>
     </div>

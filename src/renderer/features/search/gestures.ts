@@ -14,6 +14,7 @@
  */
 import { searchFold } from '../../../core/domain/search-text';
 import { spaceDef, spaceOfEntry } from '../../../core/ui/spaces';
+import { HOW_TO } from '../../../core/ui/how-to';
 import type { CurrentProjectNav } from '../projects/current-project-nav';
 import type { Route } from '../../shell/navigation';
 
@@ -24,7 +25,14 @@ export interface Gesture {
   /** Où cela mène (« Projet Refonte › Risques et décisions › RAID »). */
   where: string;
   route: Route;
+  /** Fiche de l'Aide à montrer (résultat « Aide : … », NOV-02) ; la route est alors celle de l'Aide. */
+  helpTopic?: string;
 }
+
+/** Clé de l'entrée « Aide » du menu. */
+const HELP_ENTRY = 'shell:help';
+/** NOV-16 (audit du 21/12/2026) : « aide » et ses voisins mènent à l'Aide. */
+const HELP_WORDS = 'aide help guide mode emploi question tutoriel';
 
 export interface GestureSources {
   /** Rubriques de l'application présentes (clé, nom), comme le menu les montre. */
@@ -71,7 +79,7 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Décider un jalon, passer à l’étape suivante', words: 'jalon etape phase valider passage go', tab: hasTab('phases') },
   { label: 'Ajouter une dépendance', words: 'dependance lien predecesseur successeur', tab: hasTab('tab:dependencies') },
   { label: 'Voir la charge des personnes', words: 'charge surcharge disponibilite capacite ressource personne', tab: firstOf('tab:workload', 'tab:resources') },
-  { label: 'Ajouter une action', words: 'action tache faire travail', tab: firstIn('taches') },
+  { label: 'Ajouter une action', words: 'action tache todo nouvelle creer faire travail', tab: firstIn('taches') },
   { label: 'Déplacer une carte du Kanban', words: 'kanban carte colonne tableau', tab: (groups) => groups.find((g) => g.key === 'taches')?.tabs.find((t) => searchFold(t.label).includes('kanban') || searchFold(t.label).includes('tableau'))?.key },
   { label: 'Préparer un point d’avancement', words: 'point avancement rapport meteo statut reporting flash', tab: hasTab('tab:reports') },
   { label: 'Ajouter une ligne budgétaire', words: 'budget cout depense montant argent euros enveloppe', tab: hasTab('tab:finance') },
@@ -80,7 +88,7 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Envoyer une communication', words: 'communication informer message annonce plan', tab: hasTab('tab:communications') },
   { label: 'Lancer un sondage', words: 'sondage enquete avis vote satisfaction', tab: hasTab('tab:surveys') },
   { label: 'Préparer la recette', words: 'recette test cas anomalie reserve campagne', tab: hasTab('tab:quality') },
-  { label: 'Ajouter ou générer un document', words: 'document fichier piece generer note cadrage modele word pdf', tab: hasTab('tab:documents') },
+  { label: 'Ajouter ou générer un document', words: 'document fichier piece generer note cadrage livrable rediger modele word pdf', tab: hasTab('tab:documents') },
   { label: 'Préparer une mise en production', words: 'mise production bascule mep deploiement garantie', tab: (groups) => groups.flatMap((g) => g.tabs).find((t) => searchFold(t.label).includes('mise') && searchFold(t.label).includes('production'))?.key },
   { label: 'Modifier la fiche du projet', words: 'fiche cadrage objectifs perimetre contexte description modifier', tab: hasTab('sheet') },
   { label: 'Clôturer le projet', words: 'cloturer cloture fermer terminer fin projet bilan', tab: hasTab('sheet') },
@@ -169,12 +177,26 @@ export function findGestures(query: string, sources: GestureSources, max = 6): G
     add({ id: `appli:${g.label}`, label: g.label, where: appWhere(g.entry), route: sources.routeOf(g.entry) }, score(words, g.label, g.words));
   }
   for (const e of sources.entries) {
-    if (e.key === 'shell:help') continue;
+    // L'Aide n'appartient à aucune partie : elle est proposée à part, avec ses mots voisins (NOV-16).
+    if (e.key === HELP_ENTRY) {
+      add({ id: `section:${e.key}`, label: `Ouvrir « ${e.label} »`, where: e.label, route: sources.routeOf(e.key) }, score(words, e.label, HELP_WORDS));
+      continue;
+    }
     add({ id: `section:${e.key}`, label: `Ouvrir « ${e.label} »`, where: partOf(e.key), route: sources.routeOf(e.key) }, score(words, e.label, partOf(e.key)));
+  }
+  // NOV-02 : fiches « Comment faire… » de l'Aide, après les gestes qui mènent directement à l'écran (score plafonné à 1), y
+  // compris hors d'un projet ouvert, où les gestes d'un projet manquent.
+  if (entries.has(HELP_ENTRY)) {
+    for (const t of HOW_TO) {
+      add(
+        { id: `aide:${t.id}`, label: `Aide : ${t.title}`, where: `${entries.get(HELP_ENTRY)} › Comment faire…`, route: sources.routeOf(HELP_ENTRY), helpTopic: t.id },
+        Math.min(1, score(words, t.title, t.words)),
+      );
+    }
   }
 
   return found
     .sort((a, b) => b.score - a.score || a.rank - b.rank)
     .slice(0, max)
-    .map(({ id, label, where, route }) => ({ id, label, where, route }));
+    .map(({ id, label, where, route, helpTopic }) => ({ id, label, where, route, ...(helpTopic ? { helpTopic } : {}) }));
 }
