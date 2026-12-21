@@ -88,9 +88,23 @@ export function noteGeneratedOrigin(db: Db, documentId: string, at: string, temp
 /** Zone retenue pour l'ouverture : celle relevée sur ce poste, sinon Internet si une version n'a pas été produite ici. */
 export function openingZone(db: Db, documentId: string): number {
   const row = db.get<{ zone_id: number }>('SELECT zone_id FROM document_origin_marks WHERE document_id = ?', documentId);
-  if (row) return Number(row.zone_id);
+  // ATQ-02 : la zone des modèles qui ont produit ses versions compte aussi — un document généré avant cette règle depuis un
+  // modèle reçu (ligne posée à 0, ou aucune ligne) n'est pas « créé ici ».
+  const fromTemplates = generatedTemplatesZone(db, documentId);
+  if (row) return Math.max(Number(row.zone_id), fromTemplates);
   const foreign = db.get<{ n: number }>("SELECT COUNT(*) AS n FROM document_versions WHERE document_id = ? AND source <> 'generated'", documentId);
-  return Number(foreign?.n ?? 0) > 0 ? INTERNET_ZONE : 0;
+  return Math.max(Number(foreign?.n ?? 0) > 0 ? INTERNET_ZONE : 0, fromTemplates);
+}
+
+/** Plus grande zone des versions de modèle qui ont produit des versions de ce document (0 si aucune). */
+function generatedTemplatesZone(db: Db, documentId: string): number {
+  const ids = db.all<{ id: string }>(
+    "SELECT DISTINCT template_version_id AS id FROM document_versions WHERE document_id = ? AND source = 'generated' AND template_version_id IS NOT NULL",
+    documentId,
+  );
+  let zone = 0;
+  for (const { id } of ids) zone = Math.max(zone, templateZone(db, id));
+  return zone;
 }
 
 /** Pose la marque sur le fichier à ouvrir quand la zone retenue la demande (Windows seulement). Rend vrai si posée. */

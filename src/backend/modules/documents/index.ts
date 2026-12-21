@@ -214,7 +214,9 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       const documents = d(); // Conserver la session de l’appel pendant la conversion asynchrone.
       documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425) : un lien choisi hors de l'espace n'est jamais suivi.
       refuseInflatedPresentation(p.sourcePath); // ATQ-01 : présentation piégée (contenu déclaré démesuré) refusée, rien décompressé.
-      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => documents.importTemplate({ ...p, sourcePath, ...(c ? { description: [p.description, conversionNote(c)].filter(Boolean).join('\n') } : {}) }));
+      // ATQ-02 : zone de Windows relevée ici, sur le fichier choisi (jamais sur la copie contrôlée ni sur le fichier converti).
+      const sourceZone = readZoneId(p.sourcePath);
+      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => documents.importTemplate({ ...p, sourcePath, sourceZone, ...(c ? { description: [p.description, conversionNote(c)].filter(Boolean).join('\n') } : {}) }));
       // D235-MODELE-ANCIEN-FORMAT : un ancien format est lu par son chemin avant le service (conversion) ; sous le dossier des documents
       // ou celui de l'espace, toute la chaîne part de la copie contrôlée de `withChosenSourceCopy` (jamais lue à travers un lien, une
       // jonction hors de sa place ni un second nom ; jamais une seconde copie), comme pour `documents.importFile`. Ailleurs, et pour les
@@ -281,7 +283,9 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.importTemplateVersion': async (p) => {
       const documents = d();
       documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425).
-      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => documents.importTemplateVersion({ ...p, sourcePath, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) }));
+      refuseInflatedPresentation(p.sourcePath); // ATQ-01, comme pour `documents.importTemplate`.
+      const sourceZone = readZoneId(p.sourcePath); // ATQ-02, sur le fichier choisi, comme pour `documents.importTemplate`.
+      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => documents.importTemplateVersion({ ...p, sourcePath, sourceZone, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) }));
       // D235-MODELE-ANCIEN-FORMAT : ancien format sous une racine, copie contrôlée d'abord, comme pour `documents.importTemplate`.
       return LEGACY_FORMATS[extname(p.sourcePath).toLowerCase()] !== undefined ? documents.withChosenSourceCopy(p.sourcePath, chain) : chain(p.sourcePath);
     },

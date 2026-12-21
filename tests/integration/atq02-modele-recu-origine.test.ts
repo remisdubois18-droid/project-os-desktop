@@ -101,6 +101,22 @@ describe('ATQ-02 — la zone d’un modèle reçu passe aux documents produits',
     expect(db().get('SELECT 1 AS x FROM template_origin_marks WHERE template_version_id = ?', draft.id)).toBeUndefined();
   });
 
+  it('document produit AVANT cette règle depuis un modèle reçu (ligne posée à 0, ou aucune ligne) : venu d’Internet à l’ouverture', async () => {
+    const recu = await publishedTemplate(fichier('texte/note.dotm', 'recu-avant.dotm'), 'Reçu avant');
+    const g = await app.call('documents.generate', { projectId, templateId: recu.id, title: 'Ancien' });
+    // Ce que l'ancienne règle avait écrit : zone 0 « créé ici ».
+    db().run('UPDATE document_origin_marks SET zone_id = 0 WHERE document_id = ?', g.document.item.id);
+    expect(openingZone(db(), g.document.item.id)).toBe(3);
+    // Sans ligne (sauvegarde restaurée, génération plus ancienne) : de même.
+    db().run('DELETE FROM document_origin_marks WHERE document_id = ?', g.document.item.id);
+    expect(openingZone(db(), g.document.item.id)).toBe(3);
+    // Témoin : un document produit depuis un modèle local reste « créé ici ».
+    const local = await publishedTemplate(fichier('texte/note.dotm', 'local-avant.dotm'), 'Local avant');
+    const g0 = await app.call('documents.generate', { projectId, templateId: local.id, title: 'Local' });
+    db().run('DELETE FROM document_origin_marks WHERE document_id = ?', g0.document.item.id);
+    expect(openingZone(db(), g0.document.item.id)).toBe(0);
+  });
+
   it('version de modèle sans ligne (importée avant cette règle) : venue d’Internet si elle porte des macros, sinon créée ici', async () => {
     const macros = await publishedTemplate(fichier('texte/note.dotm', 'ancien.dotm'), 'Ancien à macros');
     const sans = await publishedTemplate(fichier('texte/note.docx', 'ancien.docx'), 'Ancien sans macros', false);

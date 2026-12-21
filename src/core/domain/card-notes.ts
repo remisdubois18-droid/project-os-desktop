@@ -111,9 +111,10 @@ export const isAttachable = (name: string): boolean => !isProgramFile(name);
 /**
  * ATQ-03 (audit du 21/12/2026) : caractères invisibles qui changent l'ordre d'affichage des lettres (forçages et isolements de
  * direction). « Compte-rendu‮fdp.chm » s'affiche « Compte-rendumhc.pdf » : un fichier d'aide compilée se fait passer pour un PDF,
- * dans l'application comme dans l'explorateur de fichiers. Aucun nom de fichier ordinaire n'en a besoin.
+ * dans l'application comme dans l'explorateur de fichiers. Aucun nom de fichier ordinaire n'en a besoin. Même ensemble que les
+ * références de fichier (`UNSAFE_FILE_NAME` de `contracts/capture.ts`) : forçages, isolements et marques de sens d'écriture.
  */
-const DIRECTION_CONTROLS = /[\u202A-\u202E\u2066-\u2069]/u;
+const DIRECTION_CONTROLS = /[\u200E\u200F\u061C\u202A-\u202E\u2066-\u2069]/u;
 
 /** Vrai si le nom porte un caractère qui inverse ou isole l'ordre d'affichage (une nouvelle pièce est alors refusée). */
 export const hasDirectionControl = (name: string): boolean => DIRECTION_CONTROLS.test(name);

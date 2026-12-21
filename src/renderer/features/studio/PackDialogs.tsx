@@ -313,9 +313,11 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
       // stu-T6 (REV-ST-3 d) : la définition lue est importée au premier niveau (`methods.importDefinition`), donc partagée en
       // équipe. `studio.importPack` (chemin local, jamais répliqué) sert à qui n'a pas ce droit et aux fichiers qui portent l'origine
       // de la méthode (identité, note, À quels projets) que la définition seule perdrait (SM-18, Demande D1).
+      // STU-01 : sous un autre nom court, toujours par `studio.importPack`, qui refuse un nom court déjà utilisé (sinon le fichier
+      // ajouterait une version à une autre méthode de l'espace, sans la confirmation ci-dessous).
       const r =
-        route.call === 'methods.importDefinition' && preview.definition
-          ? await call('methods.importDefinition', { definition: needsOtherKey ? { ...preview.definition, key: targetKey } : preview.definition })
+        route.call === 'methods.importDefinition' && preview.definition && !needsOtherKey
+          ? await call('methods.importDefinition', { definition: preview.definition })
           : await call('studio.importPack', { path: preview.path, checksum: preview.checksum, ...(needsOtherKey ? { targetKey } : {}) });
       const warnings = (r as { warnings?: unknown[] }).warnings?.length ?? 0;
       toast.success(
