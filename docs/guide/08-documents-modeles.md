@@ -1,23 +1,7 @@
 # 8. Documents et modèles
 
-Cas d’usage : UC-23 à UC-28. [Retour au sommaire](README.md)
+[Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, copie du 2026-12-17) |
-|---|---|
-| Importer un modèle, correspondances, aperçu, publication — UC-23, UC-24 | Vérifié sous Linux (e2e `documents.spec.ts`, `formats.spec.ts`) ; **Word non vérifié** |
-| Bibliothèque générique, copie, association facultative — UC-23 | Vérifié sous Linux (e2e `documents.spec.ts`) |
-| Contenu actif (macros, ressources externes) signalé, import sur confirmation | Vérifié sous Linux (e2e `document-active-content.spec.ts`, `documents-macros.spec.ts`) |
-| Générer un document, valeur absente signalée — UC-25 | Vérifié sous Linux (e2e `documents.spec.ts`, `documents-exemple.spec.ts`) |
-| Ouvrir avec l’éditeur du poste, modification détectée — UC-26 | Vérifié sous Linux avec une ouverture système simulée (e2e `fin-b1-editeur.spec.ts`) ; ouverture dans Word et LibreOffice à vérifier sur Windows |
-| Statut, versions, recherche, archivage — UC-27 | Vérifié sous Linux (e2e `documents.spec.ts`) |
-| Divergence entre document et données — UC-28 | Vérifié sous Linux pour DOCX, ODT, XLSX et ODS (e2e `documents.spec.ts`, `fin-d-divergence-formats.spec.ts`) ; présentation PowerPoint `.pptx` relue depuis FMT-PPTX (intégré sous Linux avec LibreOffice Impress, PowerPoint non essayé) ; `.odp` et `.pptm` : l’écran dit que les valeurs ne sont pas relues, pourquoi et quoi faire |
-| Compte rendu de réunion rempli avec un modèle de l’organisation (Word, ODT ; PDF si LibreOffice) — UC-32, UC-23, UC-25 (CR-MODELE, étape 2) | Intégré (Linux) : essais d’intégration `cr-modele-export` et e2e `cr-modele.spec.ts` ; **Word et LibreOffice réels non essayés** (fichiers relus par l’application) ; PDF vérifié seulement là où LibreOffice est installé |
-| Formats pris en charge | Écran « Formats pris en charge » vérifié sous Linux (e2e `formats.spec.ts`, `mandat-doc-e.spec.ts`, `mandat-doc-g-fichiers-recus.spec.ts`) : colonnes « Modifier dans Project OS » et « Diffuser » ; aucun écart bloquant depuis la tranche Doc-G ; la matrice `docs/formats/MATRICE.md` fait foi |
-| Présentation (.pptx) et classeur (.xlsx) reçus, modifiés dans Project OS — D-288, tranche Doc-G | Intégré (Linux) : essais `mandat-doc-g-edition`, `mandat-doc-g-pannes` et e2e `mandat-doc-g-fichiers-recus.spec.ts`, sur des fichiers fabriqués ; **PowerPoint et Excel réels non essayés** (recette Windows) |
-| Lecture bornée des fichiers lus (pièces, recherche) | Intégré (`STATUS.md`, UC-23 : limite MC16-R-1 levée) : toute coupure de lecture est annoncée dans l’aperçu des pièces et dans le texte rangé pour la recherche |
-| Export en XML de projet (MSPDI) d’un planning importé comme pièce | Intégré (`STATUS.md`, UC-23) ; planning coupé : refus expliqué, rien d’écrit ; **limite** (`.mpp`) : une perte non annoncée laisse l’export s’écrire, une perte annoncée le fait refuser |
-| Lecture du texte des fichiers Visio `.vsd` | `STATUS.md`, UC-23 (moment C MC22) : texte lu par conversion, LibreOffice Draw facultatif ; prouvé sur trois fichiers d’essai (essai ignoré sans LibreOffice complet) ; lecture des `.pub`, `.one` et `.mpp` binaires **non prouvée** faute d’échantillon |
-| Règle des exports de Documents (modèle, vue, PDF, XML de projet) — décision R-41 | `STATUS.md`, UC-23 et UC-25 (MC17-L-2 levé) : jamais dans le dossier de l’espace ; un fichier existant n’est remplacé qu’après confirmation ; dossier de destination absent refusé |
 
 > Les méthodes fournies ont un type « Document » depuis leurs versions **1.6.0** (méthode simple), **1.3.0** (méthode par
 > étapes) et **1.1.0** (méthode vierge) : un projet créé avec ces versions a la rubrique **Documents**, sans rien configurer.
@@ -53,14 +37,12 @@ Excel, PowerPoint, texte…) :
   (ou, sous Windows sans LibreOffice, par Word, Excel ou PowerPoint du poste) avant d’être rangés (en `.docx`, `.xlsx`,
   `.pptx`) ; sans convertisseur, l’ajout est refusé avec une explication et rien n’est créé. Sous Windows, l’installation de
   Project OS propose d’installer LibreOffice avec lui (case « Installer LibreOffice », cochée par défaut) ; décochée, rien
-  n’est installé. La désinstallation de Project OS retire le LibreOffice qu’elle avait installé. Ce parcours n’a été essayé qu’avec un convertisseur simulé (et un LibreOffice réel sur un fichier moderne
-  renommé), jamais avec un vrai ancien fichier de Microsoft Office.
+  n’est installé. La désinstallation de Project OS retire le LibreOffice qu’elle avait installé.
 - **Le fichier d’origine est gardé** (`.doc`, `.xls`, `.ppt`…) : la ligne de la version le dit (« Fichier d’origine
   gardé : « cadrage.doc » ») et **Exporter l’original (.doc)…** le réécrit à l’identique, à l’octet, à l’emplacement
   choisi (jamais dans l’espace ; l’extension doit rester celle de l’original). C’est vrai pour la version 1 comme pour
   une version importée ensuite par **Importer une version…**. Si le fichier gardé a été altéré sur le disque, l’export
-  est refusé et rien n’est écrit. Une version ajoutée avant cette fonction n’a pas d’original gardé. Essayé avec des
-  `.doc` écrits par LibreOffice, pas encore avec des fichiers écrits par Word, Excel ou PowerPoint.
+  est refusé et rien n’est écrit. Une version ajoutée avant cette fonction n’a pas d’original gardé.
 - Un fichier **programme ou script** (`.exe`, `.bat`, `.cmd`, `.ps1`, `.js`, `.lnk`, `.sh`, `.app`…) est **refusé à l’ajout**,
   par la fenêtre comme par l’assistant « Importer des documents… » et par l’interface de programmation : l’ouvrir le
   lancerait. Il n’est jamais ouvert non plus par l’application.
@@ -69,10 +51,8 @@ Excel, PowerPoint, texte…) :
 - L’assistant **Importer des documents…** de la rubrique **Imports** est lui aussi disponible pour les méthodes fournies (il
   range un dossier entier, sans formulaire de valeurs).
 - Pour voir un fichier Word, Excel ou PowerPoint dans l’application, il faut un convertisseur sur le poste : LibreOffice
-  s’il est installé, sinon (sous Windows) Word, Excel et PowerPoint du poste, utilisés sans fenêtre et en lecture seule
-  (D-341). Un PDF ou une image s’affichent sans eux. Les dessins (`.odg`, Visio, Publisher) demandent LibreOffice. Sans
-  convertisseur, ouvrez le fichier dans l’éditeur de votre poste. Word, Excel et PowerPoint réels ne sont pas encore
-  essayés : à vérifier sur un poste Windows.
+  s’il est installé, sinon (sous Windows) Word, Excel et PowerPoint du poste, utilisés sans fenêtre et en lecture seule. Un PDF ou une image s’affichent sans eux. Les dessins (`.odg`, Visio, Publisher) demandent LibreOffice. Sans
+  convertisseur, ouvrez le fichier dans l’éditeur de votre poste.
 
 ## Essayer avec le modèle d’exemple
 
@@ -176,9 +156,6 @@ de la liste à « Tous les modèles » ou « Sans méthode » (badge « Biblioth
 origine), sans méthode ; vous pouvez ensuite lui **Choisir la méthode**, la
 **Retirer**, l’**Archiver** et la **Restaurer**. Rien n’est retiré automatiquement.
 
-*Paragraphe du chantier BAO-13 (UC-23, UC-24, UC-25) : intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-11-20) ; Windows non vérifié
-(l’état fait foi dans `STATUS.md`).*
-
 Sept de ces dix modèles sont des **livrables** ; quatre sont décrits ici : **Note de cadrage** (contexte, besoin et objectifs, périmètre,
 parties prenantes, contraintes et hypothèses, risques initiaux, jalons, moyens, décisions attendues, critères de
 réussite), **Fiche projet** (identité, responsable, dates, objectifs, budget envisagé, étape en cours, prochaines
@@ -189,13 +166,9 @@ méthode a ces champs de projet, sinon le document généré indique « [Valeur 
 bilan est prérempli par la fiche projet et par les listes d’éléments terminés et ouverts ; le reste est à rédiger. Le
 procès-verbal fournit le modèle seulement : la **décision**, les **réserves**, les **signataires** et la **date de la
 décision** sont saisis par une personne (jamais préremplis) ; la préparation et le suivi de la recette sont l’objet de
-la rubrique **Recette** (chantier BAO-14), qui ouvre la génération du procès-verbal depuis une campagne (guide 05). Aucune
+la rubrique **Recette**, qui ouvre la génération du procès-verbal depuis une campagne (guide 05). Aucune
 signature électronique. La version 2 du procès-verbal ajoute la liste « Réserves » de la campagne (emplacement
 `reserves_campagne` : référence, intitulé, statut) ; une copie déjà ajoutée garde sa version.
-
-*Paragraphe du mandat D-288, tranche Doc-B1 (L2.3-b, L2.3-c) : livré sur sa branche et vérifié sous Linux (essais
-unitaires et d’intégration ; à l’écran, le relevé de bout en bout, le procès-verbal de mise en production sans ses
-correspondances ni sa publication, non éprouvées à l’écran) ; pas encore intégré au produit assemblé ; Windows non vérifié.*
 
 Les deux autres livrables sont le **Relevé de décisions** (liste `decisions` : référence, intitulé, décideur, date,
 statut ; reliée aux décisions avec le filtre « Tous », elle reprend aussi les décisions prises ou abandonnées) et le
@@ -206,9 +179,6 @@ méthodes fournies n’a pas de champ pour la décision, sa date, les signataire
 dans le document** (voir plus bas) ou ajoutez ces champs au type « Document » dans **Studio** (sur une copie de la
 méthode). Parmi les méthodes fournies, seule « Services et changements » a un type « Mise en production ».
 
-*Paragraphe du mandat D-288, tranche Doc-B2 (L2.3-a, L2.3-l) : livré sur sa branche et vérifié sous Linux ; pas encore
-intégré au produit assemblé ; Windows non vérifié.*
-
 Depuis le projet, rubrique **Documents**, **Créer un livrable…** puis **Créer ce livrable** (note de cadrage, relevé de
 décisions, procès-verbal de mise en production) : la copie du modèle fourni est ajoutée à vos modèles si elle manque,
 associée au type Document, reliée **par le nom** (valeurs simples, puis liste et colonnes) sans jamais remplacer un lien déjà
@@ -216,10 +186,7 @@ choisi, publiée, puis générée ; le document généré est sélectionné et *
 d’enregistrer la version 2. Une copie déjà prête dans vos modèles est reprise telle quelle si ses liens valent pour la version de
 la méthode du projet ; sinon **Créer ce livrable** s’arrête, sans rien écrire, et dit quoi faire dans **Modèles de documents**.
 
-*Paragraphe du mandat D-288, tranche Doc-B3 (L2.3-a, L2.3-l) : livré sur sa branche et vérifié sous Linux ; pas encore
-intégré au produit assemblé ; Windows et Word réel non vérifiés.*
-
-**Le livrable et son jalon (D-366).** Quand la méthode du projet a un type « Livrable » (Méthode par phases, par exemple),
+**Le livrable et son jalon.** Quand la méthode du projet a un type « Livrable » (Méthode par phases, par exemple),
 **Créer ce livrable** crée aussi, dans la rubrique **Livrables**, un élément du même nom (« Note de cadrage »), rattaché à
 l’étape en cours et relié au document (section **Éléments reliés** des deux fiches) ; s’il existe déjà un livrable ouvert du
 même nom, c’est lui qui est relié. Passer le document à **Terminé** valide le livrable, avec une trace qui nomme le document :
@@ -233,8 +200,6 @@ Une fois le dossier complété et enregistré, remettez-le au support, puis insc
 sur la version remise : « Fiche et statut », encart « Visas », « Ouvrir un circuit de visa » avec la personne du
 support comme relecteur, puis « Inscrire le visa reçu de … », avec la date du visa reçu (jamais dans le futur) et sa
 source.
-
-*Paragraphe du mandat D-288, tranche x-e (EXT-E3) : intégré à la vague 9 et vérifié sous Linux ; Windows et Word réel non vérifiés.*
 
 Les trois livrables aboutissent sur les méthodes fournies. Un emplacement **sans aucune donnée de même nom** dans la méthode
 (les sections libres de la note de cadrage, la fenêtre ou le retour arrière du procès-verbal de mise en production, le
@@ -258,9 +223,6 @@ vous avez déjà associé et commencé à relier votre propre copie du modèle :
 reliez-la vous-même dans **Modèles de documents** (une copie associée sans aucun lien, comme celle d’un geste interrompu,
 est reprise et reliée par le geste) (la liste des données y propose aussi « À rédiger dans le document » et « Tableau à remplir dans
 le document »).
-
-*Paragraphe du chantier BAO-13, étape 2 (UC-22, UC-24, UC-25) : intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-11-30) ;
-Windows non vérifié (l’état fait foi dans `STATUS.md`).*
 
 Le **Bilan de projet** (version 2 du catalogue) reprend aussi les **étapes et jalons** du projet : la liste **Étapes
 du projet** (une ligne par étape de la méthode : étape, statut « À venir », « En cours » ou « Passée », jalon de
@@ -316,11 +278,11 @@ sont modifiables ; chaque enregistrement fait une nouvelle version, et l’édit
 - **Ordre des diapositives** : en modification, chaque diapositive porte **Monter**, **Descendre**, **Dupliquer** et **Retirer**. La copie se place juste après son original, avec ses notes de l’orateur ; son texte se corrige après l’enregistrement. Une diapositive retirée est listée sous les autres et **Remettre (à la fin)** la reprend tant que rien n’est enregistré ; une présentation garde au moins une diapositive. Une diapositive qui porte une partie que Project OS ne sait pas recopier sans perte (graphique, SmartArt, vidéo ou son, média lié, contrôle, objet incorporé, commentaires, partie inconnue) est montrée « verrouillée pour la duplication » avec son motif : elle se déplace et se retire comme les autres. À l’enregistrement, tout suit : liste des diapositives, notes, sections (une diapositive se déplace à l’intérieur de sa section), diaporamas personnalisés ; une image que seule la diapositive retirée portait est retirée avec elle. Une diapositive encore visée par un lien d’une autre diapositive ne se retire pas (le motif est dit). Les renvois écrits dans le texte (« voir la diapositive 3 ») ne sont pas mis à jour.
 - **Classeur** : chaque feuille est une grille, nombres et dates écrits à la française (1 234,5 ; 15/03/2026). Une cellule calculée (formule), une cellule masquée par une fusion, l’en-tête d’un tableau Excel, un texte mis en forme par passages, une valeur VRAI/FAUX ou d’erreur, un nombre affiché en pourcentage ou en fraction restent verrouillés, avec leur motif dans la liste **cellules verrouillées** ; une feuille protégée, masquée ou de graphique n’est pas modifiable ici ; une saisie qui commence par un zéro (« 01234 ») reste du texte, et un nombre s’écrit avec une virgule (« 12,5 », jamais « 12.5 »).
 
-**Enregistrer comme version N** crée une nouvelle version (.pptx ou .xlsx) ; la version reçue reste intacte, à l’octet, et seules les parties touchées du fichier sont réécrites. Une version plus récente arrivée entre-temps, ou une copie de travail modifiée dans l’éditeur du poste, fait refuser l’enregistrement comme pour un document Word : votre brouillon reste à l’écran et **Enregistrer mon brouillon comme version N+1** le reprend (**Comparer et fusionner** est réservé au document Word). Une présentation ou un classeur avec macros (.pptm, .xlsm), un modèle (.potx, .xltx), un diaporama (.ppsx) ou un fichier de plus de 16 Mio ne se modifie pas ici : le motif est dit et **Ouvrir pour modifier** reste le chemin. Ces fichiers ont été essayés sur des fichiers fabriqués sous Linux ; un fichier écrit par PowerPoint ou Excel réel reste à essayer sous Windows.
+**Enregistrer comme version N** crée une nouvelle version (.pptx ou .xlsx) ; la version reçue reste intacte, à l’octet, et seules les parties touchées du fichier sont réécrites. Une version plus récente arrivée entre-temps, ou une copie de travail modifiée dans l’éditeur du poste, fait refuser l’enregistrement comme pour un document Word : votre brouillon reste à l’écran et **Enregistrer mon brouillon comme version N+1** le reprend (**Comparer et fusionner** est réservé au document Word). Une présentation ou un classeur avec macros (.pptm, .xlsm), un modèle (.potx, .xltx), un diaporama (.ppsx) ou un fichier de plus de 16 Mio ne se modifie pas ici : le motif est dit et **Ouvrir pour modifier** reste le chemin.
 
 **Exporter une copie (.xlsx)…** (l’extension est celle de la version : .docx, .pptx, .pdf…), sur la ligne d’une version, écrit une copie à l’identique de cette version à l’emplacement choisi, pour un destinataire, sans programme tiers ; seule une présentation générée sort sans ses repères invisibles. Le bloc **Commentaires** de la page du document est le fil de la fiche : un commentaire peut y être rattaché à une version (« À propos de la version N : … »).
 
-## Modifier avec l’éditeur du poste — non vérifié de bout en bout
+## Modifier avec l’éditeur du poste
 
 **Ouvrir pour modifier** ouvre une copie de travail avec l’éditeur installé sur le poste. À votre retour,
 l’application détecte la modification et crée une **nouvelle version** « Modifiée hors application » (sinon :
@@ -332,14 +294,11 @@ versions ne sont jamais remplacées.
   message le dit et rappelle qu’une copie encore ouverte ou verrouillée dans l’éditeur n’a pas pu être relue.
 - Un document que le relevé ne peut pas enregistrer (copie OneNote refusée par le lecteur ou illisible, copie OneNote
   qui a grossi pendant le relevé) n’empêche pas le relevé des autres : il est nommé avec son motif, suivi des versions enregistrées.
-- Aucune taille maximale d’un document (décision D-SD-5 du 18 octobre 2026) : au-delà de 50 Mo, le fichier est enregistré
+- Il n’y a pas de taille maximale d’un document : au-delà de 50 Mo, le fichier est enregistré
   en entier, mais son texte n’est pas indexé et son aperçu est indisponible (« trop gros pour le lecteur »). Si le disque
   de l’espace est plein, rien n’est remplacé et le message le dit. Un fichier OneNote de plus de 16 Mio est accepté de
   même, sans passer par le lecteur OneNote : texte non indexé, aperçu indisponible, et sa version porte la mention
-  « texte non extrait : fichier trop gros pour le lecteur » (décision D-SD-14 du 19 octobre 2026).
-
-> En test, l’éditeur est simulé. L’ouverture réelle dans Word, Excel ou PowerPoint est à vérifier sur Windows
-> (recette `VERIFICATION_WINDOWS.md`, étapes H3 à H5).
+  « texte non extrait : fichier trop gros pour le lecteur ».
 
 ## Voir un document dans l’application
 
@@ -372,14 +331,10 @@ de version ou de document ferme le panneau. La visionneuse ne modifie jamais le 
 - **Copie de travail modifiée** : la visionneuse montre la version enregistrée et le dit (« Vous voyez la version N
   enregistrée… ») ; les modifications non enregistrées de votre copie ne sont pas montrées.
 
-**Ce qui n’est pas essayé** (à écrire tel quel, voir aussi le chantier B1-VISIONNEUSE-DOCUMENTS) : l’affichage est celui de
+**Limites** : l’affichage est celui de
 LibreOffice, pas celui de PowerPoint, Word ou Excel (polices remplacées, graphiques et SmartArt possiblement différents ;
-ni animations, ni transitions, ni vidéos ; un classeur est montré tel qu’il s’imprime). Aucun vrai fichier de PowerPoint,
-Word ou Excel n’a été essayé, seulement des fichiers fabriqués et des fichiers produits par LibreOffice ; sous Windows,
-ni l’installation de LibreOffice ni sa détection ne sont essayées. Les extensions `.doc`, `.dot`, `.xls`, `.xlt`,
-`.xlsb`, `.ppt`, `.pot`, `.pps`, `.vsd` et `.pub` passent par le même chemin mais n’ont pas de fichier réel d’essai. Un
+ni animations, ni transitions, ni vidéos ; un classeur est montré tel qu’il s’imprime). Un
 LibreOffice installé hors des dossiers habituels n’est pas trouvé. Il n’y a pas de visionneuse pour un invité de réunion.
-La lecture d’écran n’est pas essayée.
 
 ## Reprendre les valeurs d’un document
 
@@ -434,8 +389,7 @@ nom des valeurs, jamais leur texte.
 produits, aux formats qui se relisent (Word, RTF, Excel, texte et classeur ODF, présentation PowerPoint `.pptx`) ; pas dans
 une autre présentation (`.odp`, `.pptm`), ni dans un fichier importé : seuls les champs du document sont alors repris, et le bloc le dit. Si le fichier du document a été
 modifié hors de l’application et pas encore enregistré, enregistrez-le d’abord (« Enregistrer comme version N »). Pour
-reprendre depuis un document, il faut pouvoir le lire, ainsi que tout ce que lit le modèle. **Pas essayé** : un vrai Word, Excel ou PowerPoint ouvrant le résultat ou
-ayant enregistré les valeurs saisies ; la reprise depuis un autre projet avec un compte limité **à l’écran** (prouvée seulement par l’API) ; un projet supprimé comme source ; Windows ; deux instances réelles ; lecteur d’écran ; très gros fichiers.
+reprendre depuis un document, il faut pouvoir le lire, ainsi que tout ce que lit le modèle.
 
 ## Divergences
 
@@ -461,8 +415,7 @@ partagé et la sauvegarde : sans eux, la relecture ne marche plus. Un document e
 récupération garde aussi ses repères : il est destiné à être repris. Ce que vous copiez ou enregistrez depuis
 l’éditeur du poste (copier-coller, « Enregistrer sous », PDF ou envoi depuis PowerPoint ou Impress) emporte les
 repères, sans les afficher ; l’application n’a pas d’export d’une copie `.pptx` sans repères. Un classeur ou un objet
-incorporé dans la présentation n’est pas nettoyé. Éprouvé avec LibreOffice Impress sous Linux ; **pas essayé avec
-PowerPoint**. Les présentations `.pptm` et `.odp` ne sont pas relues : l’écran le dit.
+incorporé dans la présentation n’est pas nettoyé. Les présentations `.pptm` et `.odp` ne sont pas relues : l’écran le dit.
 
 ![Divergence](images/d03-divergence.webp)
 
@@ -492,7 +445,7 @@ examiner », dans l’onglet et au tableau de bord.
 ## Visas d'un document
 
 Dans la fiche d’un document (**Fiche et statut**), l’encart **Visas** sert à demander l’avis de relecteurs sur **une version**
-du document et à garder leurs réponses (UC-27, UC-36). **Le logiciel ne pose aucun visa et ne change jamais l’état du
+du document et à garder leurs réponses. **Le logiciel ne pose aucun visa et ne change jamais l’état du
 document** : chaque relecteur donne son visa lui-même, le circuit informe sans rien bloquer, et valider le document reste votre
 geste, par son état.
 
@@ -508,7 +461,7 @@ restent dans l’historique).
 - **Inscrire un visa reçu** : aucun relecteur n’a de compte sur ce poste : chaque visa est un visa reçu, que vous inscrivez
   quand le relecteur vous l’a donné. Trois mots : **Favorable**, **Favorable avec réserves**, **Défavorable**. Un motif est
   obligatoire pour une réserve ou un refus (2 000 caractères au plus). Vous dites la **source** (courriel du…, papier signé, réunion du… ; 200 caractères au plus). L’encart écrit alors
-  « Visa de X, inscrit par Y le …, source : … », jamais « posé par X ». **Date du visa reçu** (mandat D-288, tranche j4b ; D-301) : le jour où le visa a été
+  « Visa de X, inscrit par Y le …, source : … », jamais « posé par X ». **Date du visa reçu** : le jour où le visa a été
   donné, aujourd’hui par défaut ; jamais dans le futur, jamais avant l’ouverture du circuit (le refus est dit dans le
   formulaire, qui reste ouvert). La date d’inscription reste gardée à côté : l’encart dit « visa du 19/12, inscrit le 21/12 »
   et l’historique « … — visa donné le 19/12/2026 ». C’est la date du visa qui compte pour l’absence d’un titulaire (visa par
@@ -528,7 +481,7 @@ exiger leurs visas sur un document (« Visas nominatifs »). Nommez chaque perso
 **Étapes et jalons**), puis suivez les avis de l’une de ces deux façons : deux circuits successifs sur la même version
 (un circuit pour l’avis SSI, clos une fois l’avis inscrit, puis un second pour le visa métier), ou un seul circuit à
 deux relecteurs. Sur chaque ligne de relecteur, l’encart dit le rôle à côté de son visa, y compris dans les circuits
-précédents. **Rôle au moment du visa** (mandat D-288, tranche j4b ; D-298) : sur un visa donné, c’est le rôle que la
+précédents. **Rôle au moment du visa** : sur un visa donné, c’est le rôle que la
 personne tenait **le jour du visa**, gardé avec le visa (« rôle « RSSI » au moment du visa ») ; par délégation, il dit
 aussi pour qui et pendant quelle absence (« rôle « Suppléant » au moment du visa ; par délégation de Marie Martin («
 Responsable du budget »), absence du 10/12 au 20/12 »). Ce texte ne change plus si le rôle passe ensuite à une autre
@@ -556,11 +509,11 @@ Limites connues :
   a visé, comment et pourquoi. Chez elle, **personne ne peut poser, inscrire ni changer un visa reçu** ; elle peut
   retirer le circuit reçu et en ouvrir un nouveau à son nom.
 - Le motif, la cause et la source sont du texte libre : ils sont lus par toute personne qui lit le document et son historique.
-- Aucune relance et aucune notification de bureau : la date souhaitée informe seulement. Lecteur d’écran et Windows : non essayés.
+- Aucune relance et aucune notification de bureau : la date souhaitée informe seulement.
 
 ## Ranger les documents dans un dossier partagé de l’entreprise
 
-Rubrique **Dossier des documents** (partie **Paramètres**) (réglage de **ce poste**, UC-25 et UC-27). Par défaut, les fichiers des documents et des
+Rubrique **Dossier des documents** (partie **Paramètres**). Par défaut, les fichiers des documents et des
 modèles sont dans l’espace. Vous pouvez les ranger dans un dossier partagé de l’entreprise :
 
 1. **Choisir un dossier…** : un dossier **vide**, en dehors du dossier de l’espace. ProjectOS le contrôle (joignable, droit d’écrire) puis **copie** les documents existants en vérifiant leur empreinte.
@@ -608,20 +561,19 @@ n’est jamais écrit dans l’espace à la place.
   demandé à l’accueil).
 - Les **droits** sur les fichiers sont ceux du partage de l’entreprise : ProjectOS n’empêche pas l’Explorateur de lire ou de
   modifier le dossier.
-- **Non vérifié** : chemins réseau Windows (`\\serveur\partage`), casse et chemins longs ; un partage coupé peut bloquer
-  une écriture synchrone (le délai maximal ne borne que les contrôles de l’écran).
-- Poste neuf (décision D-33) : quand la sauvegarde restaurée (« Restaurer une sauvegarde », UC-03) range les documents dans
+- Avec des chemins réseau Windows (`\\serveur\partage`), la casse et les chemins longs demandent de l’attention ; un partage coupé peut bloquer
+  une écriture (le délai maximal ne borne que les contrôles de l’écran).
+- Poste neuf : quand la sauvegarde restaurée range les documents dans
   le dossier partagé de l’entreprise, l’écran **demande ce dossier sur ce poste** (choix du dossier, contrôle : joignable
   et inscriptible, hors de l’espace), le règle pour l’espace créé, puis l’ouvre en relisant les documents dans le
   partage. Sans ce dossier, la restauration est refusée : rien n’est créé.
-- Accueil (décision D-33, P4D) : quand l’ouverture d’un espace déjà présent sur ce poste échoue parce que ses fichiers de
+- Accueil : quand l’ouverture d’un espace déjà présent sur ce poste échoue parce que ses fichiers de
   documents manquent dans son dossier, l’écran d’accueil propose « Les documents de cet espace sont-ils dans un dossier
   partagé de l’entreprise ? » (champ et « Parcourir… ») au lieu de l’impasse ; le message d’origine reste lisible dans
   l’invite. Le dossier est refusé s’il ne contient pas le fichier de document manquant (un fichier réellement perdu n’est
   pas pris pour un dossier non réglé), puis contrôlé comme ailleurs ; il n’est écrit dans les réglages du poste qu’après
-  l’ouverture réussie. Réalignement de la copie locale (R-48,
-  P4F) : avec un dossier réglé, il ne recrée plus de copie locale des documents dans l’espace (le réglage est conservé) ;
-  sans réglage, rien ne change. Décision D-44 : le refus de la restauration en copie est **gardé** (point O2 de `git show 36ebb85d1:docs/chantiers/P4B-dossier-partage.md`), avec un avertissement avant la validation ; **non vérifié** : deux postes réels, chemins UNC et Windows ; la réouverture automatique du dernier espace au démarrage n’affiche pas
+  l’ouverture réussie. Avec un dossier réglé, il ne recrée plus de copie locale des documents dans l’espace (le réglage est conservé) ;
+  sans réglage, rien ne change. Le refus de la restauration en copie est **gardé**, avec un avertissement avant la validation ; la réouverture automatique du dernier espace au démarrage n’affiche pas
   l’invite (elle passe par l’accueil, où l’espace s’ouvre alors par le chemin ci-dessus).
 
 ## Formats pris en charge
@@ -635,7 +587,6 @@ des notes). « Diffuser » est pour l’instant le bouton « Exporter une
 copie… » de la ligne de la version, sur la page du document (par exemple « Exporter une copie (.xlsx)… ») : une copie à
 l’identique de la version, à l’emplacement choisi, sans envoi par messagerie. Dans un document Word, les commentaires et les
 révisions sont listés en lecture seule (auteur, date, texte) et les passages qui en portent sont montrés verrouillés avec leur
-motif ; ils ne sont ni acceptés ni refusés dans Project OS. Cet écran et la
-matrice `docs/formats/MATRICE.md` font foi.
+motif ; ils ne sont ni acceptés ni refusés dans Project OS. Cet écran fait foi.
 
 ![Formats pris en charge](images/l02-formats.webp)

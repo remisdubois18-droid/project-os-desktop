@@ -151,9 +151,9 @@ test('(b) nouveau projet : enseignements des projets clos de la méthode, ouvert
   await encart.scrollIntoViewIfNeeded();
   await shot(page, 'mandat-x-e-enseignements');
 
-  // Autre méthode, sans projet clos : la phrase le dit.
+  // Autre méthode, sans projet clos : rien à lire, l'encart ne s'affiche pas (NOV-09, audit du 21/12/2026).
   await page.getByRole('radio', { name: /Services et changements/ }).first().check();
-  await expect(encart).toContainText('Aucun bilan ni retour d’expérience dans les projets clos de cette méthode que vous pouvez lire.');
+  await expect(encart).toHaveCount(0);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   // Relance 2 : garde de sortie prouvée. Saisie commencée (étape 2) : « Ouvrir » demande d'abord ; « Continuer la saisie » garde tout.
   const assistant = page.getByRole('dialog', { name: /Nouveau projet/ });

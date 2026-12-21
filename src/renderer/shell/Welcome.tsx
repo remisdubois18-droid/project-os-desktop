@@ -20,6 +20,7 @@ import { PROTECTED_SCOPE, UNPROTECTED_FILES } from '../components/protection-sco
 import { MoreHelp } from '../components/MoreHelp';
 import { PasswordStrength } from '../components/password-strength';
 import { WORKSPACE_PASSWORD_MIN, workspacePasswordProblem } from '../../core/domain/workspace-password';
+import { PASSWORD_FORGOTTEN_TEXT } from '../../core/ui/how-to';
 
 /** Ouverture refusée parce qu'un fichier de document manque dans l'espace (P4D) : peut être un dossier partagé non réglé. */
 function missingDocumentsFile(e: { code: string; details?: unknown }): boolean {
@@ -41,6 +42,12 @@ function keyNeeded(e: { code: string; details?: unknown } | null | undefined): {
 /** Chemin complet : lettre de lecteur, chemin réseau ou racine. Un chemin relatif se lirait depuis le dossier de travail de l'application. */
 const ABSOLUTE_PATH = /^([a-zA-Z]:[\\/]|\\\\|\/)/;
 export const FULL_PATH_NEEDED = 'Indiquez le chemin complet du dossier, depuis la racine du disque (ou utilisez « Parcourir… »).';
+
+/** NOV-23 : au cinquième essai refusé, l'aide en cas d'oubli s'ouvre d'elle-même. */
+const FORGOTTEN_OPEN_AFTER = 5;
+
+/** Nom de réserve du profil quand le compte du poste n'en donne aucun (`backend-app.ts`). */
+const PLACEHOLDER_NAME = 'Utilisateur';
 
 function sanitize(name: string): string {
   return name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Mon espace';
@@ -91,6 +98,9 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const [keyPrompt, setKeyPrompt] = useState<{ directory: string } | null>(null);
   const [openPassword, setOpenPassword] = useState('');
   const [openRemember, setOpenRemember] = useState(false);
+  /** NOV-23 : saisie en clair à la demande, et nombre d'essais refusés (l'aide en cas d'oubli se montre après le premier). */
+  const [showOpenPassword, setShowOpenPassword] = useState(false);
+  const [openFailures, setOpenFailures] = useState(0);
   const keyId = useId();
   /** Espace antérieur au chiffrement : protection par un mot de passe à accepter avant de l'ouvrir (SEC-N02). */
   const [protectPrompt, setProtectPrompt] = useState<{ directory: string } | null>(null);
@@ -122,7 +132,8 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   useEffect(() => {
     // Nom du poste proposé seulement si la personne n'a encore rien saisi : arrivé après sa saisie (poste lent), il la
     // remplaçait en silence et l'historique portait le nom du compte Windows (vu sur une machine GitHub, D-365).
-    void call('profile.get').then((p) => setUserName((saisi) => (saisi === '' ? p.name : saisi)));
+    // NOV-10 : le nom de réserve du poste (« Utilisateur ») n'est pas un nom : champ laissé vide, la personne écrit le sien.
+    void call('profile.get').then((p) => setUserName((saisi) => (saisi === '' && p.name !== PLACEHOLDER_NAME ? p.name : saisi)));
     void call('profile.nameStatus').then((s) => setNameConfirmed(s.confirmed), () => undefined);
   }, []);
 
@@ -204,6 +215,8 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
       // Espace chiffré venu d'un autre poste (D-315) : saisie du mot de passe de l'espace au lieu de l'impasse.
       if (keyNeeded(err)?.passwordSet) {
         setOpenPassword('');
+        // Compteur propre à l'espace demandé (NOV-23) : les refus d'un autre espace ne comptent pas ici.
+        setOpenFailures(0);
         setOpenRemember(false);
         setKeyPrompt({ directory });
         return null;
@@ -228,9 +241,12 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
       try {
         await call('workspace.open', { directory: keyPrompt.directory, password: openPassword, ...(openRemember ? { rememberOnStation: true } : {}) });
         setKeyPrompt(null);
+        setOpenFailures(0);
       } catch (err) {
         // Mot de passe juste ; reste le dossier partagé des documents : même invite qu'à l'ouverture, qui renverra le mot de passe.
         const e = toApiError(err);
+        // Mot de passe refusé (NOV-23) ; un essai retardé après plusieurs refus n'a pas été jugé : il ne compte pas.
+        if (keyNeeded(e)?.wrong) setOpenFailures((n) => n + 1);
         if (!missingDocumentsFile(e)) throw err;
         setKeyPrompt(null);
         setDocumentsFolder('');
@@ -379,11 +395,14 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
           Ouvrir
         </Button>
       </form>
-      <p>
-        <Button onClick={() => setRestoring(true)} disabled={busy}>
-          Restaurer une sauvegarde…
-        </Button>
-      </p>
+      {/* Premier lancement : le lien est visible sous la carte de création (FSE-15) ; ici seulement dans les autres cas. */}
+      {(hasRecent || prompting) && (
+        <p>
+          <Button onClick={() => setRestoring(true)} disabled={busy}>
+            Restaurer une sauvegarde…
+          </Button>
+        </p>
+      )}
     </section>
   );
 
@@ -403,6 +422,22 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
             required
             maxLength={120}
           />
+        </FormField>
+        {/* NOV-10, FDP-15 (audit du 21/12/2026, choix du propriétaire) : « Votre nom » visible et modifiable, prérempli au mieux
+            depuis le compte du poste ; il est écrit dans l'historique et dans les fichiers échangés. */}
+        <FormField
+          label="Votre nom"
+          htmlFor="ws-user"
+          hint={
+            nameConfirmed
+              ? 'Votre nom est confirmé : il ne se change plus ici. Pour le changer (une seule fois), ouvrez la rubrique Partage de projets.'
+              : userName.trim()
+                ? 'Votre prénom et votre nom : ils disent qui a fait quoi dans l’historique et dans les fichiers que vous échangez.'
+                : // Revue du chantier : laissé vide, le nom de réserve serait écrit partout ; la personne en est prévenue.
+                  'Votre prénom et votre nom : ils disent qui a fait quoi dans l’historique et dans les fichiers que vous échangez. Laissé vide, vous y serez « Utilisateur ».'
+          }
+        >
+          <input id="ws-user" value={userName} onChange={(e) => setUserName(e.target.value)} maxLength={120} readOnly={nameConfirmed} placeholder="Prénom Nom" autoComplete="name" />
         </FormField>
         <FormField
           label="Mot de passe de l’espace"
@@ -466,10 +501,10 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
             setDirEdited(true);
           }}
         />
-        {/* S1 (D-431) : le dossier est proposé d'office, le nom vient du compte du poste, « Se souvenir » reste décoché ;
-            tout se change ici, replié. Une erreur sur le dossier rouvre ce bloc. */}
+        {/* S1 (D-431) : le dossier est proposé d'office, « Se souvenir » reste décoché ; tout se change ici, replié. Une erreur
+            sur le dossier rouvre ce bloc. « Votre nom » est sorti du bloc (NOV-10, choix du propriétaire du 21/12/2026). */}
         <details className="welcome-more welcome-options" data-create-options open={optionsOpen} onToggle={(e) => setOptionsOpen((e.currentTarget as HTMLDetailsElement).open)}>
-          <summary>Changer l’emplacement ou votre nom</summary>
+          <summary>Changer l’emplacement</summary>
           <FormField label="Dossier de l’espace" htmlFor="ws-dir" required hint="Le dossier sera créé s’il n’existe pas ; il doit être vide." error={fieldErrors['ws-dir']}>
             <div className="input-row">
               <input
@@ -490,13 +525,6 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
             </div>
           </FormField>
           <RememberOnStation id="ws-remember" checked={wsRemember} onChange={setWsRemember} />
-          <FormField
-            label="Votre nom"
-            htmlFor="ws-user"
-            hint={nameConfirmed ? 'Votre nom est confirmé : il ne se change plus ici. Pour le changer (une seule fois), ouvrez la rubrique Partage de projets.' : 'Utilisé dans l’historique pour indiquer qui a fait quoi.'}
-          >
-            <input id="ws-user" value={userName} onChange={(e) => setUserName(e.target.value)} maxLength={120} readOnly={nameConfirmed} />
-          </FormField>
         </details>
         {/* S2 (D-434) : avec un espace récent ou une question en cours, le bouton bleu est celui de l'ouverture. */}
         <Button variant={hasRecent || prompting ? 'secondary' : 'primary'} type="submit" disabled={busy || !name.trim() || !directory.trim()}>
@@ -513,7 +541,8 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
    */
   const others = (
     <details className="welcome-more welcome-others" data-welcome-others>
-      <summary>{hasRecent || prompting ? 'Ouvrir un autre espace ou en créer un' : 'J’ai déjà un espace ou une sauvegarde'}</summary>
+      {/* Premier lancement : la sauvegarde a son lien sous la carte (FSE-15), le bloc replié ne sert plus qu'à ouvrir un espace. */}
+      <summary>{hasRecent || prompting ? 'Ouvrir un autre espace ou en créer un' : 'J’ai déjà un espace'}</summary>
       <div className="welcome-grid">
         {prompting && recentCard}
         {openCard}
@@ -550,13 +579,37 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
           </p>
           <form onSubmit={openWithPassword}>
             <FormField label="Mot de passe de l’espace" htmlFor={keyId} required>
-              <input id={keyId} type="password" autoComplete="current-password" autoFocus value={openPassword} onChange={(e) => setOpenPassword(e.target.value)} required />
+              <div className="input-row">
+                <input id={keyId} type={showOpenPassword ? 'text' : 'password'} autoComplete="current-password" autoFocus value={openPassword} onChange={(e) => setOpenPassword(e.target.value)} required />
+                {/* NOV-23 (audit du 21/12/2026) : comme à la création, la saisie se lit en clair à la demande. */}
+                <label className="checkbox" htmlFor={`${keyId}-show`}>
+                  <input id={`${keyId}-show`} type="checkbox" checked={showOpenPassword} onChange={(e) => setShowOpenPassword(e.target.checked)} /> Afficher le mot de passe
+                </label>
+              </div>
             </FormField>
+            {/* NOV-23 : dès qu'un essai est refusé, ce qu'on peut faire en cas d'oubli ; déplié d'office au cinquième essai. */}
+            {openFailures > 0 && (
+              <details className="welcome-more" data-password-forgotten open={openFailures >= FORGOTTEN_OPEN_AFTER || undefined}>
+                <summary>Mot de passe oublié ?</summary>
+                <p>{PASSWORD_FORGOTTEN_TEXT}</p>
+                <p>
+                  <Button size="sm" onClick={() => setRestoring(true)} disabled={busy}>
+                    Restaurer une sauvegarde…
+                  </Button>
+                </p>
+              </details>
+            )}
             <RememberOnStation id="ws-key-remember" checked={openRemember} onChange={setOpenRemember} />
             <Button variant="primary" type="submit" disabled={busy || !openPassword}>
               Ouvrir l’espace
             </Button>
-            <Button onClick={() => setKeyPrompt(null)} disabled={busy}>
+            <Button
+              onClick={() => {
+                setKeyPrompt(null);
+                setOpenFailures(0);
+              }}
+              disabled={busy}
+            >
               Ne pas ouvrir
             </Button>
           </form>
@@ -608,8 +661,19 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
 
       {/* Le chemin principal : la question en cours, sinon ses espaces, sinon la création du premier espace. */}
       {!prompting && recentDone && (hasRecent ? recentCard : createCard)}
+      {/* FSE-15 (audit du 21/12/2026, choix du propriétaire) : sur un poste sans espace, la restauration d'une sauvegarde est un
+          lien visible sous la création, pour qui change de poste ; « Créer l'espace » reste le seul bouton bleu. */}
+      {!prompting && recentDone && !hasRecent && (
+        <p className="welcome-restore" data-welcome-restore>
+          Vous changez de poste ?{' '}
+          <Button variant="ghost" size="sm" onClick={() => setRestoring(true)} disabled={busy}>
+            Restaurer une sauvegarde…
+          </Button>
+        </p>
+      )}
       {recentDone && others}
-      {restoring && <RestoreBackupDialog onClose={() => setRestoring(false)} />}
+      {/* « À l'identique » proposé seulement sur un poste réellement sans espace : liste lue et vide, aucune question en cours. */}
+      {restoring && <RestoreBackupDialog freshStation={!hasRecent && !prompting && !recent.error && !startupDirectory} onClose={() => setRestoring(false)} />}
       <footer className="welcome-footer muted">
         {info.data && `${info.data.name} ${info.data.version} · fonctionne hors ligne · nom de produit provisoire`}
       </footer>

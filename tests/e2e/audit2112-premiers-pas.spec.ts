@@ -1,0 +1,112 @@
+/**
+ * Audit du 21/12/2026, chantier « Premiers pas et aide » — application assemblée, blocs repliés laissés tels quels
+ * (`depliages: false`), comme une personne qui découvre l'outil :
+ * 1) accueil d'un poste neuf : « Votre nom » visible (NOV-10, FDP-15), lien « Restaurer une sauvegarde… » visible (FSE-15) ;
+ * 2) « Rechercher ou demander » sans projet ouvert : « aide » mène à l'Aide, « ajouter une tâche » ouvre la fiche de l'Aide
+ *    (NOV-16, NOV-02) ; critères repliés ;
+ * 3) Aide : « Comment faire… » (douze fiches), « Guide complet », plus d'« État de vérification » (NOV-02, NOV-15) ;
+ * 4) « Nouveau projet » : ni numéro de version, détail replié, cadrage replié, « Moi (nom) » en tête du responsable
+ *    (NOV-09, ERG-08, NOV-10) ;
+ * 5) réouverture : « Afficher le mot de passe », puis « Mot de passe oublié ? » après un refus (NOV-23).
+ */
+import { expect, test } from '@playwright/test';
+import { join } from 'node:path';
+import { launch, sandbox } from './app';
+import { partie } from './helpers/espaces';
+
+test('premiers pas : nom, aide, recherche, nouveau projet et réouverture', async () => {
+  const s = sandbox();
+  let { app, page } = await launch(s, { depliages: false });
+  try {
+    // 1) Accueil d'un poste neuf.
+    const creer = page.locator('[data-create-card]');
+    await expect(creer.getByRole('heading', { name: 'Créer mon espace' })).toBeVisible();
+    const nom = creer.getByLabel('Votre nom');
+    await expect(nom).toBeVisible();
+    // Compte du poste d'essai « root » : identifiant technique, jamais proposé comme nom.
+    await expect(nom).toHaveValue('');
+    await expect(page.locator('[data-welcome-restore]').getByRole('button', { name: 'Restaurer une sauvegarde…' })).toBeVisible();
+    await expect(page.locator('main.welcome .btn-primary:visible')).toHaveCount(1);
+    await page.getByLabel('Nom de l’espace').fill('Espace Agnès');
+    await nom.fill('Agnès Dupont');
+    await page.getByText('Changer l’emplacement', { exact: true }).click();
+    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace Agnes'));
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace Agnès');
+
+    // 2) Recherche sans projet ouvert.
+    await page.getByRole('button', { name: 'Rechercher ou demander' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Rechercher ou demander' });
+    const champ = dialog.getByRole('combobox', { name: 'Rechercher ou demander' });
+    await expect(dialog).toContainText('« ajouter une tâche »');
+    await expect(dialog.getByLabel('Chercher aussi dans la corbeille')).toBeHidden();
+    await expect(dialog.getByText('Plus de critères')).toBeVisible();
+    await champ.fill('aide');
+    await expect(dialog.getByRole('option', { name: /Ouvrir « Aide »/ })).toBeVisible();
+    await champ.fill('ajouter une tâche');
+    const fiche = dialog.getByRole('option', { name: /Aide : Ajouter une tâche \(une action\)/ });
+    await expect(fiche).toBeVisible();
+    await fiche.click();
+
+    // 3) L'Aide s'ouvre sur la fiche demandée.
+    await expect(page.getByRole('heading', { name: 'Aide', exact: true })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Comment faire…' })).toHaveAttribute('aria-selected', 'true');
+    const tache = page.locator('[data-how-to="ajouter-tache"]');
+    await expect(tache).toHaveAttribute('open', '');
+    await expect(tache).toContainText('« + Action »');
+    await expect(page.getByTestId('help-how-to').locator('summary')).toHaveCount(12);
+    await expect(page.locator('[data-how-to="budget"]')).not.toHaveAttribute('open', '');
+    await expect(page.getByRole('tab', { name: 'État de vérification' })).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Guide complet' }).click();
+    const guide = page.getByTestId('help-guide');
+    await expect(guide.getByRole('heading', { name: '1. Installer et démarrer' })).toBeVisible();
+    await guide.getByLabel('Chapitre').selectOption({ label: '6. Risques et budget' });
+    await expect(guide.getByRole('heading', { name: '6. Risques et budget' })).toBeVisible();
+    await expect(guide).not.toContainText(/UC-\d|vérifié sous Linux|STATUS\.md/);
+
+    // 4) « Nouveau projet ».
+    await partie(page, 'Ma journée');
+    await page.getByRole('button', { name: 'Créer mon premier projet' }).click();
+    const wizard = page.getByRole('dialog', { name: /Nouveau projet — choisir une méthode/ });
+    await expect(wizard).toBeVisible();
+    await expect(wizard).not.toContainText(/\bv\d+\.\d+\.\d+/);
+    await expect(wizard.getByText('Voir le détail')).toBeVisible();
+    await expect(wizard.getByText(/Contenu :/)).toBeHidden();
+    await expect(wizard.getByTestId('closed-lessons')).toHaveCount(0);
+    await wizard.getByRole('button', { name: 'Continuer' }).click();
+    const infos = page.getByRole('dialog', { name: /Nouveau projet — informations/ });
+    await expect(infos.getByText('Compléter le cadrage maintenant (facultatif)')).toBeVisible();
+    await expect(infos.getByLabel('Description')).toBeHidden();
+    const responsable = infos.getByLabel('Responsable du projet');
+    await expect(responsable).toBeVisible();
+    await expect(infos.getByLabel('Date de fin prévue')).toBeVisible();
+    await expect(responsable.locator('option').nth(1)).toHaveText('Moi (Agnès Dupont)');
+    await infos.getByLabel('Nom du projet').fill('Premier projet');
+    await responsable.selectOption('Agnès Dupont');
+    await page.getByRole('button', { name: 'Créer le projet' }).click();
+    await expect(page.getByRole('heading', { name: 'Premier projet' }).first()).toBeVisible();
+    await app.close();
+
+    // 5) Réouverture : mot de passe en clair à la demande, aide en cas d'oubli après un refus.
+    ({ app, page } = await launch(s, { depliages: false }));
+    const invite = page.locator('[data-workspace-key-prompt]');
+    await expect(invite.getByRole('heading', { name: 'Ouvrir « Espace Agnès »' })).toBeVisible();
+    const mdp = invite.getByLabel('Mot de passe de l’espace');
+    await mdp.fill('pas-le-bon-mot');
+    await invite.getByLabel('Afficher le mot de passe').check();
+    await expect(mdp).toHaveAttribute('type', 'text');
+    await expect(invite.locator('[data-password-forgotten]')).toHaveCount(0);
+    await invite.getByRole('button', { name: 'Ouvrir l’espace' }).click();
+    const oubli = invite.locator('[data-password-forgotten]');
+    await expect(oubli).toBeVisible();
+    await oubli.getByText('Mot de passe oublié ?').click();
+    await expect(oubli).toContainText('Personne ne peut retrouver ce mot de passe');
+    await mdp.fill('essai-chiffrement');
+    await invite.getByRole('button', { name: 'Ouvrir l’espace' }).click();
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace Agnès');
+  } finally {
+    await app.close();
+  }
+});
