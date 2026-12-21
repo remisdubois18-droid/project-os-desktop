@@ -356,7 +356,7 @@ describe('SM-13 : TÉMOIN — le schéma v1 juge comme avant ce lot (référence
   it('les 26 méthodes fournies : acceptées, rendues à l’identique', () => {
     // Témoin du schéma v1 : les 2.0.0 (SM-31, SM-32) sont au format 2 et jugées par le schéma v2 (essais sm31-*).
     const toutes = [...BUILTIN_METHODS, ...LIBRARY_METHODS.filter((d) => d.formatVersion === 1)];
-    expect(toutes).toHaveLength(40); // + builtin.simple 1.13.0 et builtin.phases 1.11.0 (S6, D-443) ; + builtin.simple 1.12.0 et builtin.phases 1.10.0 (D-393) ; + builtin.simple 1.11.0 et builtin.phases 1.9.0 (D-386) ; 23 + agile 1.3.0, hybride 1.3.0 et builtin.phases 1.4.0, + builtin.simple 1.7.0 et builtin.phases 1.5.0 (audit du 2026-12-11), + builtin.simple 1.8.0 et builtin.phases 1.6.0 (D-335), + builtin.simple 1.9.0 et builtin.phases 1.7.0 (D-352), + builtin.simple 1.10.0 et builtin.phases 1.8.0 (D-362) (format 1, D-294, tranche CH-RD-M)
+    expect(toutes).toHaveLength(41); // + builtin.simple 1.14.0 (STU-08) ; + builtin.simple 1.13.0 et builtin.phases 1.11.0 (S6, D-443) ; + builtin.simple 1.12.0 et builtin.phases 1.10.0 (D-393) ; + builtin.simple 1.11.0 et builtin.phases 1.9.0 (D-386) ; 23 + agile 1.3.0, hybride 1.3.0 et builtin.phases 1.4.0, + builtin.simple 1.7.0 et builtin.phases 1.5.0 (audit du 2026-12-11), + builtin.simple 1.8.0 et builtin.phases 1.6.0 (D-335), + builtin.simple 1.9.0 et builtin.phases 1.7.0 (D-352), + builtin.simple 1.10.0 et builtin.phases 1.8.0 (D-362) (format 1, D-294, tranche CH-RD-M)
     for (const def of toutes) {
       const r = MethodDefinitionSchema.safeParse(def);
       expect(r.success, def.key).toBe(true);
