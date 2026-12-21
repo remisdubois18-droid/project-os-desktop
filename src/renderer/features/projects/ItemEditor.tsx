@@ -4,7 +4,7 @@
  */
 import { revealCreated } from '../../components/reveal-created';
 import { DELIVERABLE_LINK_KIND } from '../../../core/documents/deliverable-item';
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useContext, useMemo, useRef, useState, type FormEvent } from 'react';
 import { DEROGATE_BUTTON, DEROGATION_HINT, SUBMIT_COMMENT, SUBMIT_DEROGATION, commentLabel, derogationLabel } from './status-texts';
 import type { FieldValue, HistoryEvent, Item, Link, MethodVersionRecord, MilestoneDecision, TransitionOption } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
@@ -53,7 +53,7 @@ import { DeletedItemBanner, useRestoreItem } from '../../components/restore-item
 import { askConfirm } from '../../components/confirm-dialog';
 import { itemFieldMarks } from '../registry';
 import { MoreHelp } from '../../components/MoreHelp';
-import { useNavigation } from '../../shell/navigation';
+import { NavigationContext } from '../../shell/navigation';
 import './item-editor-lead.css';
 
 /* ------------------------------------------------------------------ Éléments reliés (tranche suites-libelles) */
@@ -264,7 +264,8 @@ export function ItemEditor({
   readOnly?: string | null;
 }) {
   const toast = useToast();
-  const nav = useNavigation();
+  // Navigation facultative (fiche rendue seule dans les essais) : sans elle, pas de lien « Voir les éléments supprimés ».
+  const nav = useContext(NavigationContext);
   const existing = useQuery(
     () => (target.mode === 'edit' ? call('items.get', { id: target.itemId }) : Promise.resolve(null)),
     [target.mode === 'edit' ? target.itemId : null],
@@ -551,7 +552,7 @@ export function ItemEditor({
                 .catch((e: unknown) => toast.error('La restauration a échoué', [toApiError(e).message]));
             },
           },
-          { label: 'Voir les éléments supprimés', run: () => nav.navigate({ kind: 'project', projectId, tab: 'tab:trash' }) },
+          ...(nav ? [{ label: 'Voir les éléments supprimés', run: () => nav.navigate({ kind: 'project', projectId, tab: 'tab:trash' }) }] : []),
         ],
       });
       onClose();
