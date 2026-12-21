@@ -102,8 +102,9 @@ branche `claude/inspiring-gates-gb69ps` ; code parti de `main` à `e1751fd7b2b27
 
 Lancement suivant, le 21/12/2026 à 16 h 13 (heure universelle) : étude `etude-espace-projets`, session
 session_01FeHsbkR2ifXaKahadbRVTD, branche `claude/etude-espace-projets`, Fable, effort élevé (niveau 3, cas c et b),
-consigne lue à la révision da26082. Créée mais pas démarrée : limite de sessions simultanées atteinte ; elle démarre
-quand de la place se libère.
+consigne lue à la révision da26082. Créée mais pas démarrée : limite de sessions simultanées atteinte. Avec l'accord du
+propriétaire, six sessions terminées (chiffrement, fichiers-recus, premiers-pas, durcissement, studio-assistant,
+qualite-code-1 ; aucun travail non poussé) ont été archivées, puis la relance de l'étude demandée.
 
 Message de lancement des douze chantiers (le même pour tous, au nom et au niveau près) : lire `CLAUDE.md` et la consigne à la révision
 ci-dessus, partir de `main`, ne pas fusionner la branche de la coordination, pousser sur la branche du chantier, suivre
