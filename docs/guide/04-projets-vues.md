@@ -232,7 +232,7 @@ mise à jour ; les limites de cartes ont suivi. **Aucune carte n’est perdue, a
 touchée. **Masquer, Regrouper et Revenir aux colonnes de la méthode n’existent plus** : archivez ou déplacez la colonne. Les
 anciens réglages restent enregistrés, sans effet. **Personne n’est prévenu à l’ouverture** : ce paragraphe est le seul
 avertissement. **Avant la mise à jour, l’application fait une sauvegarde automatique** (fichier « avant-migration-… »
-dans le dossier `files/backup/auto/` de l’espace) ; pour revenir en arrière, restaurez-la (voir « Restaurer » dans le
+dans le dossier `files/backup/auto/` de l’espace, dont les 3 plus récentes sont gardées) ; pour revenir en arrière, restaurez-la (voir « Restaurer » dans le
 chapitre sur l’espace et la sauvegarde). Un espace mis à jour ne se rouvre plus avec une version plus ancienne.
 
 Un projet clôturé ou archivé est en lecture seule : aucun réglage, aucune carte déplaçable.

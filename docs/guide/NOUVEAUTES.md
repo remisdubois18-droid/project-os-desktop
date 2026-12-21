@@ -299,6 +299,51 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   cadrage est replié et se complète
   aussi plus tard dans la Fiche projet.
 - Le guide d'utilisation ne parle plus que de l'utilisation de l'application, sans références internes.
+- Mots de passe des copies de sécurité, des exports, du dossier d'un projet, de l'export du journal et du coffre des
+  secrets : même règle que celui de l'espace, 12 caractères au moins et mots de passe courants refusés (une phrase de
+  quatre mots convient bien). Les copies et coffres déjà protégés par un mot de passe plus court s'ouvrent toujours.
+- Un bouton grisé faute de mot de passe dit maintenant pourquoi, juste en dessous (« Saisissez et confirmez le mot de
+  passe… », ou la règle qui n'est pas respectée).
+- Coffre des secrets : « Changer le mot de passe du coffre… » ; si le mot de passe actuel est plus court ou plus simple que
+  celui de l'espace, l'écran propose d'en choisir un plus solide (les secrets gardés ne changent pas). La création d'un
+  coffre demande le mot de passe deux fois.
+- Les sauvegardes de sécurité faites avant une mise à jour de l’espace ne s’accumulent plus : les 3 plus récentes sont
+  gardées, et « Supprimer… » en retire une dans « Sauvegarde et restauration ».
+- Quand une sauvegarde programmée a été manquée (application fermée à l’heure prévue), un cadre le dit en haut de
+  l’écran avec l’âge de la dernière sauvegarde, puis un message confirme le rattrapage.
+- Quand le dossier Documents est synchronisé (OneDrive), l’accueil propose d’emblée un dossier du PC pour un nouvel espace.
+- Une nouvelle sauvegarde programmée garde par défaut les 10 dernières copies : à chaque nouvelle, la plus ancienne est
+  effacée (le nombre se change ; les réglages déjà faits ne changent pas).
+- Réunions : une note ou une correction du compte rendu tapée sans être enregistrée n’est plus copiée en clair dans les
+  fichiers du navigateur de l’application ; sa copie de secours est gardée dans l’espace chiffré et toujours proposée à la
+  reprise. Les copies laissées par une version précédente sont reprises dans l’espace puis effacées dès qu’une réunion
+  de cet espace est ouverte (sauf pour un projet clôturé ou une réunion annulée, où elles restent en attendant).
+- Envoi à une IA en ligne : les mentions de santé (« arrêt maladie », « handicap », « hospitalisation »…) et les mots de
+  passe ou clés annoncés (« mot de passe : … ») sont remplacés par des étiquettes (« Santé 1 », « Secret 1 ») avant
+  l’envoi, comptés à l’aperçu et remis en clair dans la réponse sur ce poste.
+- Services d’IA : la liste, le réglage d’une connexion, la fenêtre d’accord et chaque aperçu disent où les données sont
+  traitées (sur ce poste, Union européenne, États-Unis, Chine…) et s’il existe un contrat de sous-traitance connu.
+- Sous Windows, un lien de réunion copié comme secret n’entre plus dans l’historique du presse-papiers (Windows + V) ni
+  dans sa synchronisation entre appareils.
+- Note de cadrage : dans « Documents », le bouton bleu « Créer un livrable (note de cadrage…) » la prépare et la génère dans
+  la même fenêtre ; il prévient d’abord si des rubriques de la fiche projet qu’elle reprend sont vides et ouvre la fiche, la
+  section « Cadrage » dépliée. « Générer un document » sans modèle prêt propose « Créer une note de cadrage ».
+- Méthode simple 1.14.0 : la fiche d’un document a deux sections repliées, « Procès-verbal de mise en production » et
+  « Dossier d’exploitation » ; ce que vous y saisissez remplit ces deux modèles fournis (proposé aussi à la génération). Un
+  projet en 1.13.0 y passe sans rien perdre. Une copie de ces modèles déjà préparée avant garde ses liens : pour qu’elle
+  reprenne ces champs, préparez-en une nouvelle version dans « Modèles de documents ».
+- Méthodes : « Préciser davantage » dans l’assistant crée le brouillon avec toutes vos réponses et l’ouvre dans l’éditeur
+  (avant, les étapes, validations et documents saisis étaient perdus) ; s’il ne peut pas encore être créé, une question
+  dit ce qui serait perdu.
+- Méthodes : une méthode publiée avec un brouillon en cours propose « Reprendre le brouillon » sur sa carte ; « Adapter une
+  méthode existante » ne liste que la dernière version de chaque méthode (les anciennes derrière une case) ; un nom déjà
+  porté par une autre méthode est signalé, avec un nom libre proposé ; « Nouvelle méthode ▾ » déplie la page.
+- Modèles de documents : sur un espace sans modèle, les exemples fournis sont montrés d’office ; un modèle importé ou
+  ajouté s’affiche tout de suite à l’écran.
+- Changement de version d’une méthode : quand un statut disparaît et que plusieurs autres conviennent, aucun n’est choisi
+  d’avance, vous choisissez ; les valeurs retirées sont nommées par le nom du champ (« Coût estimé »), plus par sa clé.
+- Export d’une méthode au format 1 (méthodes fournies, leurs copies, méthodes de l’assistant) : la case « Signer » est
+  grisée, avec la raison, au lieu d’échouer à l’export.
 
 ## 0.9.0
 

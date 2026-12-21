@@ -86,13 +86,14 @@ test('Studio : la page d’une méthode dit ce que les modèles de documents fou
   try {
     await espace(page, 'Modeles', s.workspaces);
     await rubrique(page, 'Méthodes');
-    await page.getByRole('button', { name: 'Ouvrir la version 1.13.0 de « Méthode simple »' }).click();
+    await page.getByRole('button', { name: 'Ouvrir la version 1.14.0 de « Méthode simple »' }).click();
     const panneau = page.locator('details[data-deliverable-gaps]');
     await expect(panneau.locator('summary')).toHaveText(/^Modèles de documents fournis : \d+ modèles attendent une information que la méthode ne fournit pas$/);
     await panneau.locator('summary').click();
     await expect(panneau.locator('[data-deliverable-gap="generique.note_cadrage"]')).toHaveText('Note de cadrage : toutes ses rubriques sont remplies par la méthode.');
     await expect(panneau.locator('[data-deliverable-gap="generique.pv_mep"]')).toContainText('À rédiger à la main : ');
-    await expect(panneau.locator('[data-deliverable-gap="generique.pv_mep"]')).toContainText('Fenêtre de mise en production');
+    // STU-08 (Méthode simple 1.14.0) : 7 rubriques sur 8 remplies ; seules les réserves restent à rédiger.
+    await expect(panneau.locator('[data-deliverable-gap="generique.pv_mep"]')).toHaveText('Procès-verbal de mise en production : 7 rubriques sur 8 remplies par la méthode. À rédiger à la main : Réserves.');
     // Les saisies réservées à une personne ne sont jamais présentées comme manquantes.
     await expect(panneau.locator('[data-deliverable-gap="generique.pv_mep"]')).not.toContainText('Signataires');
     await expect(panneau.locator('[data-deliverable-gap="generique.pv_recette"]')).toHaveCount(0);

@@ -664,11 +664,16 @@ ligne et reçoit le texte masqué ; seule une IA de ce poste (localhost, 127.0.0
   **plaques d’immatriculation** au format actuel (« AB-123-CD », « AB 123 CD »), les **numéros de poste** (« poste
   4512 ») et les **dates de naissance annoncées** (« né le 14/03/1985 », « date de naissance : … », « DDN … » ; une
   autre date reste en clair). Une suite de 13 ou 15 chiffres qui a la forme d’un numéro de sécurité sociale est
-  remplacée aussi.
+  remplacée aussi. Sont aussi remplacées, sous « Santé 1 », les **mentions de santé courantes** (« arrêt
+  maladie », « congé de longue maladie », « handicap », « RQTH », « hospitalisation », « dépression », « burn-out »,
+  « grossesse », « accident du travail », « raisons de santé »…, avec ou sans accent) ; sous « Secret 1 », la **valeur d’un
+  mot de passe, d’un code ou d’une clé annoncés** (« mot de passe : … », « mdp = … », « clé API : … », « jeton … ») et les
+  formes connues de clés d’API (« sk-… », « ghp_… »). Après « mot de passe » sans « : », seule une valeur qui ne ressemble
+  pas à un mot ordinaire est remplacée (« mot de passe oublié » reste lisible).
 - **Ce qui ne l’est pas — relisez l’aperçu.** Un prénom ou un nom de famille de moins de quatre lettres écrit seul
   (« Léa », « Roy » : votre règle des quatre lettres, confirmée le 17/12/2026), un nom inconnu sans civilité (« Kevin a
   appelé »), un nom pris après une civilité puis repris en minuscules, un nom mal orthographié, un surnom, une mention de
-  santé (« arrêt maladie »), un matricule, un nom d’une ou deux lettres,
+  santé tournée autrement (« il ne va pas bien »), un mot de passe sans annonce, un matricule, un nom d’une ou deux lettres,
   une voie sans numéro ni code postal (« place de la Mairie »), une adresse de forme inhabituelle. **Formes connues pour
   ne pas être reconnues** : les téléphones « 0044 … », « 001 … », « (04) 70 02 55 00 » et un numéro collé à un mot ; les
   montants « 3 millions € », « 2 milliards € » et « 3 millions » sans devise ; les adresses « 12B rue… » sans code
