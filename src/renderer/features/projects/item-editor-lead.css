@@ -4,5 +4,4 @@
 .item-more > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .item-more > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .item-more[open] > summary { margin-bottom: 8px; }
-.editor-main .rich-editor:not(:focus-within) > .rich-editor-bar,
-.editor-main .rich-text-field:not(:focus-within) > .rich-text-bar { display: none; }
+.editor-main .rich-editor:not(:focus-within) > .rich-editor-bar { display: none; }
