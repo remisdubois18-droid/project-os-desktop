@@ -383,6 +383,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   (format Ogg).
 - « Aide > À propos » : la date de la construction est celle de la version du code dont elle vient (et non plus l'heure
   de sa fabrication) ; deux fabrications du même code donnent ainsi exactement les mêmes fichiers.
+- Accueil : sur un écran de portable (1366 × 768), le bouton « Créer l'espace » se voit de nouveau sans faire défiler.
 
 ## 0.9.0
 
