@@ -19,6 +19,7 @@ import { DocumentView } from './DocumentView';
 import { ExampleModelCard } from './ExampleModelCard';
 import { GenerateDialog } from './GenerateDialog';
 import { MergeDialog } from './MergeDialog';
+import { MOTS } from './mots-modeles';
 
 /**
  * x-e (EXT-E3) : après la génération du dossier d'exploitation, le geste de remise au support. L'accusé est un visa reçu daté (D-301)
@@ -109,13 +110,37 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
    * Doc-B2 : choix « Créer un livrable », titre proposé à la génération, puis livrable généré sélectionné ; Doc-B3 : sa page
    * (`DocumentView`, `openNative`) ouvre d'office son éditeur natif (un seul, avec ses gardes).
    */
-  const [deliverable, setDeliverable] = useState<{ step: 'choose' } | { step: 'generate'; title: string; key: string } | { step: 'generated'; documentId: string; title: string; key: string } | null>(null);
+  const [deliverable, setDeliverable] = useState<{ step: 'choose'; start?: string } | { step: 'generate'; title: string; key: string } | { step: 'generated'; documentId: string; title: string; key: string } | null>(null);
   /** FUN-N15 (D-366) : élément « Livrable » relié au document généré par « Créer un livrable… » (créé ou retrouvé), ou la panne. */
   const [attached, setAttached] = useState<{ documentId: string; result: AttachResult } | null>(null);
   const doneLabel = (typeKey: string) => findWorkflow(ctx.method.definition, typeKey)?.states.find((st) => st.category === 'done')?.label ?? 'Terminé';
   const canAdd = writable && typesWithTrait(ctx.method.definition, 'document').length > 0;
+  /**
+   * NOV-01 (audit du 21/12/2026) : le projet a-t-il un modèle prêt (publié pour un de ses types Document) ? Même règle que la fenêtre
+   * « Générer un document ». Tant qu'il n'en a aucun, « Créer un livrable (note de cadrage…) » est le bouton principal, en tête :
+   * c'est le chemin qui aboutit. Pendant la lecture, rien ne change de place (« Générer un document » reste principal).
+   */
+  const docTypeKeys = typesWithTrait(ctx.method.definition, 'document').map((t) => t.key);
+  const templates = useQuery(() => (writable ? call('documents.listTemplates', { projectId: ctx.project.id }) : Promise.resolve(null)), [ctx.project.id, ctx.project.methodKey, writable], concernsDocuments(null));
+  const noTemplate = canAdd && !!templates.data && !templates.data.some((t) => t.publishedVersion !== null && !!t.typeKey && docTypeKeys.includes(t.typeKey));
   const hits = list.data ?? [];
   const current = hits.some((h) => h.document.item.id === selected) || (selected && !query) ? selected : null;
+
+  /**
+   * Document généré (fenêtre « Générer un document », ou directement par « Créer ce livrable », NOV-01) : sélectionné ; pour un
+   * livrable, sa page ouvre l'éditeur et l'élément « Livrable » du même nom est créé ou retrouvé (FUN-N15, D-366).
+   */
+  const generated = (id: string, from: { title: string; key: string } | null) => {
+    setQuery('');
+    setSelected(id);
+    setDeliverable(from ? { step: 'generated', documentId: id, title: from.title, key: from.key } : null);
+    setAttached(null);
+    if (from) {
+      void attachDeliverable(call as unknown as AttachCall, withBatch as unknown as Atomic<AttachCall>, { def: ctx.method.definition, projectId: ctx.project.id, documentId: id, title: from.title }).then((result) =>
+        setAttached({ documentId: id, result }),
+      );
+    }
+  };
 
   /** Relevé des fichiers modifiés dans l'éditeur : automatique au retour dans l'application, ou demandé (bouton). */
   const sync = useCallback(
@@ -137,8 +162,13 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
     <div className="documents">
       <div className="documents-layout">
         <nav className="documents-list" aria-label="Documents du projet">
+          {noTemplate && (
+            <Button variant="primary" onClick={() => setDeliverable({ step: 'choose' })} className="documents-wide-btn" data-documents-deliverable>
+              {MOTS.creerLivrable}
+            </Button>
+          )}
           {writable && (
-            <Button variant="primary" onClick={() => setGenerating(true)} className="documents-wide-btn">
+            <Button variant={noTemplate ? 'secondary' : 'primary'} onClick={() => setGenerating(true)} className="documents-wide-btn">
               Générer un document
             </Button>
           )}
@@ -147,9 +177,9 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
               Générer depuis une liste…
             </Button>
           )}
-          {canAdd && (
-            <Button onClick={() => setDeliverable({ step: 'choose' })} className="documents-wide-btn">
-              Créer un livrable…
+          {canAdd && !noTemplate && (
+            <Button onClick={() => setDeliverable({ step: 'choose' })} className="documents-wide-btn" data-documents-deliverable>
+              {MOTS.creerLivrable}
             </Button>
           )}
           {canAdd && (
@@ -236,12 +266,14 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
       {deliverable?.step === 'choose' && (
         <CreateDeliverableDialog
           ctx={ctx}
+          start={deliverable.start}
           onClose={() => setDeliverable(null)}
           onReady={(templateId, title, key) => {
             setDeliverable({ step: 'generate', title, key });
             setGenerateWith(templateId);
             setGenerating(true);
           }}
+          onGenerated={(id, title, key) => generated(id, { title, key })}
         />
       )}
       {merging && (
@@ -265,19 +297,18 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
             setGenerateWith(null);
             setDeliverable(null);
           }}
+          onPrepare={
+            canAdd && !generateWith
+              ? (start) => {
+                  setGenerating(false);
+                  setDeliverable({ step: 'choose', ...(start ? { start } : {}) });
+                }
+              : undefined
+          }
           onDone={(id) => {
             setGenerating(false);
             setGenerateWith(null);
-            setQuery('');
-            setSelected(id);
-            const from = deliverable?.step === 'generate' ? deliverable : null;
-            setDeliverable(from ? { step: 'generated', documentId: id, title: from.title, key: from.key } : null);
-            setAttached(null);
-            if (from) {
-              void attachDeliverable(call as unknown as AttachCall, withBatch as unknown as Atomic<AttachCall>, { def: ctx.method.definition, projectId: ctx.project.id, documentId: id, title: from.title }).then((result) =>
-                setAttached({ documentId: id, result }),
-              );
-            }
+            generated(id, deliverable?.step === 'generate' ? deliverable : null);
           }}
         />
       )}

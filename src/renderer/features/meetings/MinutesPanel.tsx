@@ -9,7 +9,7 @@ import { changedSections, editableBody, SECTION_PLACEHOLDERS, storedBody } from 
 import { ApiError, call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime, restoreFocus } from '../../components/ui';
-import { clearLocalCopy, readLocalCopy, useRunner, writeLocalCopy, type LocalCopy } from './common';
+import { clearRecoveryCopy, dropStoredCopy, flushRecoveryCopy, readRecoveryCopy, useRunner, writeRecoveryCopy, type LocalCopy } from './common';
 import { RecoveredBanner } from './RecoveredBanner';
 import { MinutesMode } from './MinutesMode';
 import { MinutesProcessing } from './MinutesProcessing';
@@ -19,20 +19,20 @@ import { useToast } from '../../components/toast';
 
 const CHANGE_LABELS = { modified: 'modifiée', added: 'ajoutée', removed: 'retirée' } as const;
 
-/** Corrections non enregistrées retrouvées pour ce brouillon (copie de secours locale). */
-function recoveredBodies(key: string, draft: MinutesDraft): { copy: LocalCopy; bodies: Record<string, string> } | null {
-  const copy = readLocalCopy(key);
+/** Corrections non enregistrées retrouvées pour ce brouillon (copie de secours dans la base chiffrée de l'espace, SAP-01). */
+export async function recoveredBodies(key: string, draft: MinutesDraft): Promise<{ copy: LocalCopy; bodies: Record<string, string> } | null> {
+  const copy = await readRecoveryCopy(key);
   if (!copy) return null;
   try {
     const bodies = JSON.parse(copy.value) as Record<string, string>;
     const useful = Object.entries(bodies).filter(([k, v]) => typeof v === 'string' && draft.sections.some((s) => s.key === k && s.body !== v));
     if (useful.length === 0) {
-      clearLocalCopy(key);
+      dropStoredCopy(key);
       return null;
     }
     return { copy, bodies: Object.fromEntries(useful) };
   } catch {
-    clearLocalCopy(key);
+    dropStoredCopy(key);
     return null;
   }
 }
@@ -45,7 +45,7 @@ function DraftEditor({ detail, draft, reason, setReason }: { detail: MeetingDeta
   const meetingId = detail.meeting.id;
   const localKey = `minutes:${meetingId}`;
   const [bodies, setBodiesState] = useState<Record<string, string>>({});
-  const [recovered, setRecovered] = useState(() => recoveredBodies(localKey, draft));
+  const [recovered, setRecovered] = useState<{ copy: LocalCopy; bodies: Record<string, string> } | null>(null);
   const [confirmRegen, setConfirmRegen] = useState(false);
   // Mandat D-288, suites-cr (relance 1) : reprendre l'état d'aujourd'hui des éléments liés en régénérant (choix explicite).
   const [todayState, setTodayState] = useState(false);
@@ -65,6 +65,19 @@ function DraftEditor({ detail, draft, reason, setReason }: { detail: MeetingDeta
       restoreFocus(regenButton.current);
     }
   }, [conflicts]);
+  // Copie de secours lue à l'ouverture du brouillon (l'éditeur est remonté à chaque révision : `draft` est fixe ici) ;
+  // une copie en attente part tout de suite quand l'éditeur est quitté.
+  useEffect(() => {
+    let live = true;
+    void recoveredBodies(localKey, draft).then((r) => {
+      if (live) setRecovered(r);
+    });
+    return () => {
+      live = false;
+      flushRecoveryCopy(localKey);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- lu une fois par révision du brouillon (éditeur remonté)
+  }, [localKey]);
   const toast = useToast();
   const { run, error, busy } = useRunner();
   const editable = detail.editable.content;
@@ -80,13 +93,13 @@ function DraftEditor({ detail, draft, reason, setReason }: { detail: MeetingDeta
   const setBodies = (next: Record<string, string>) => {
     setBodiesState(next);
     const pending = Object.fromEntries(Object.entries(next).filter(([k, v]) => draft.sections.find((s) => s.key === k)?.body !== v));
-    if (Object.keys(pending).length) writeLocalCopy(localKey, JSON.stringify(pending));
-    else clearLocalCopy(localKey);
+    if (Object.keys(pending).length) writeRecoveryCopy(localKey, JSON.stringify(pending));
+    else void clearRecoveryCopy(localKey);
   };
   const save = async () => {
     const r = await run(() => call('meetings.saveMinutesDraft', { meetingId, rev: draft.rev, sections: changed.map((s) => ({ key: s.key, body: bodies[s.key]! })) }), 'Corrections enregistrées');
     if (r) {
-      clearLocalCopy(localKey);
+      void clearRecoveryCopy(localKey);
       setBodiesState({});
     }
     return r;
@@ -115,7 +128,7 @@ function DraftEditor({ detail, draft, reason, setReason }: { detail: MeetingDeta
       return;
     }
     if (r) {
-      clearLocalCopy(localKey);
+      void clearRecoveryCopy(localKey);
       setBodiesState({});
       setConflicts(null);
       const summary = r.regeneration ? regenerationSummary(r.regeneration) : null;
@@ -190,7 +203,7 @@ function DraftEditor({ detail, draft, reason, setReason }: { detail: MeetingDeta
             setRecovered(null);
           }}
           onDiscard={() => {
-            clearLocalCopy(localKey);
+            void clearRecoveryCopy(localKey);
             setRecovered(null);
           }}
         />

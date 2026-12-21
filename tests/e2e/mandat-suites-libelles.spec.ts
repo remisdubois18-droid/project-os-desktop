@@ -17,6 +17,7 @@ import { methodeSuivi } from '../fixtures/mandat-ch-rd/methode';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { creerLivrable } from './helpers/livrable';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -103,12 +104,7 @@ test('(b) PV de mise en production : réserves suivies remplies à la générati
   await rubrique(page, 'Projets');
   await page.locator('.project-grid:not(.mark-grid) .project-card', { hasText: 'Messagerie fictive' }).click();
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
-  await page.getByRole('button', { name: 'Créer un livrable…' }).click();
-  const choix = page.getByRole('dialog', { name: 'Créer un livrable' });
-  await choix.getByRole('button', { name: 'Créer ce livrable : Procès-verbal de mise en production' }).click();
-  const gen = page.getByRole('dialog', { name: 'Générer un document' });
-  await gen.getByRole('button', { name: 'Générer', exact: true }).click();
-  await expect(gen).toBeHidden();
+  await creerLivrable(page, 'Procès-verbal de mise en production');
   const read = page.getByTestId('native-editor').getByTestId('native-read');
   const table = read.locator('table').nth(1);
   await expect(table).toContainText('RS-1');

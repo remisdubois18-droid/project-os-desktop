@@ -288,6 +288,8 @@ const INTEGRATED: Record<string, string> = {
   'documents.0005_modele_document_attendu': '15136ba37b400c1d9559c6265765cc759ca622af8223c38af48edbaed9eb5cb8',
   // D-377 (2026-12-17) : marque « venu d'Internet » d'un document, table propre au poste créée vide (DDL seul) ; figée dès l'intégration (règle 11).
   'documents.0006_marque_origine': 'bbb9128364a9eaef072221c1ed5063c50b48b7ed089640ad288b02d149fafd5c',
+  // ATQ-02 (2026-12-21, audit du 21/12) : marque « venu d'Internet » d'une version de modèle, table propre au poste créée vide (DDL seul) ; figée dès l'intégration (règle 11).
+  'documents.0007_marque_origine_modeles': '8d782fc233aa79f40db3070799ecb35013be91b305a5816617b40f7318a05291',
   // D1B (2026-10-28) : colonnes du tableau Kanban, trois tables répliquées créées vides (DDL seul) ; figée dès l'intégration (règle 11).
   'boards.0001_init': 'f8bf266efb3e1547915a76fc7cde192083ec0c4e3392919164acc2ff54c977b3',
   // D2a (2026-10-28) : étiquettes d'un projet, deux tables répliquées créées vides (DDL seul) ; figée dès l'intégration (règle 11).
@@ -355,6 +357,7 @@ const INTEGRATED: Record<string, string> = {
   // Mandat D-288, vague 11 (CH-385, heures) : heures de début, de fin et fuseau (ajout seul, colonnes avec CHECK).
   'meetings.0010_hours': '4dbca06c583e4fd8352d28c188e179b0d131f2cc6edbec2fce23db100eee0428',
   'meetings.0011_participant_email_day_items': 'ed7bcfcfc0435d30418b9b882a55a5384b638c594140925a7706307ada9b70d0',
+  'meetings.0012_unsaved_copies': '258ef35822658df9580c2eff024f706f5b3d18f95834d86b7d339910d2195f1a',
   // Mandat D-288, vague 9 (CH-370, rd-4g) : colonne `partial_until_ms` (ajout seul), recalée par la coordination à l'intégration.
   'recordings.0012_partial': 'd8251dea73394acba4c64580c4890c19c7c57ce6076b2e0ed599cfd9d51eccab',
   // BAO-4 (2026-11-19, D-259) : temps passés et reste à faire réestimé, deux tables propres au poste créées vides (DDL seul).

@@ -74,7 +74,7 @@ export function UpdatesPanel() {
   };
 
   const chooseFolder = () => {
-    void call('shell.chooseDirectory', { title: 'Dossier où sont déposées les nouvelles versions', ...(folder ? { defaultPath: folder } : {}) })
+    void call('shell.chooseDirectory', { title: 'Dossier où sont déposées les nouvelles versions', purpose: 'updatesFolder', ...(folder ? { defaultPath: folder } : {}) })
       .then((p) => {
         if (p) setFolder(p);
       })

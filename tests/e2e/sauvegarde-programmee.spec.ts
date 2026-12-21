@@ -52,7 +52,8 @@ test('réglage → passage forcé → fichier chiffré → bandeau après 7 jour
     await card.getByRole('button', { name: 'Enregistrer la programmation' }).click();
     const state = card.getByTestId('backup-schedule-state');
     await expect(state).toContainText('chaque vendredi à 12:00');
-    await expect(state).toContainText('tout est gardé');
+    // Nouveau réglage : « garder les 10 dernières » proposé (décision du propriétaire du 21/12/2026, audit FSE-02 b).
+    await expect(state).toContainText('les 10 dernières sont gardées');
     await expect(state.getByTestId('backup-schedule-last')).toHaveText('aucune pour le moment');
     // Le mot de passe n'est ni dans le réglage du poste ni dans le dossier choisi.
     const reglage = readFileSync(join(reglagesDuPoste(poste), 'backup', 'programmation.json'), 'utf8');

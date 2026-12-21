@@ -1,11 +1,6 @@
 # 14. Historique
 
-Cas d’usage : UC-37. [Retour au sommaire](README.md)
-
-| Fonction | État (source : `STATUS.md`, copie du 2026-12-17) |
-|---|---|
-| Journal en ajout seul, filtres, détail avant/après, export CSV, contrôle d’intégrité | Vérifié sous Linux (e2e `resilience.spec.ts`) |
-| Historique d’un projet | Vérifié sous Linux (e2e `tranche1.spec.ts` et suivants) |
+[Retour au sommaire](README.md)
 
 ## L’historique d’un projet
 
@@ -22,7 +17,7 @@ d’accès. Filtres : **Projet**, type, **Auteur**, période, texte. **Détail**
 
 ![Journal filtré](images/a-03-journal-filtre.webp)
 
-- **Exporter en CSV…** enregistre la sélection affichée après un **mot de passe** (8 caractères minimum, confirmé) : le
+- **Exporter en CSV…** enregistre la sélection affichée après un **mot de passe** (12 caractères au moins, comme le mot de passe de l’espace, mots de passe courants refusés, confirmé) : le
   fichier est toujours chiffré. Sans filtre, il contient tout l’historique de l’espace : à ne remettre qu’à une personne de confiance, comme la sauvegarde et l’export JSON
   ([chapitre 2](02-espace-sauvegarde.md)).
 - Le journal ne peut être que complété : un utilisateur ne peut ni modifier ni supprimer une entrée depuis

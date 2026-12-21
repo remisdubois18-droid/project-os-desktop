@@ -96,7 +96,8 @@ async function main(): Promise<Record<string, unknown>> {
   });
   const host = createExtensionHost();
   registerExtensionHost(backend, host);
-  await backend.call('workspace.create', { directory: join(root, 'workspaces', 'espace'), name: 'Espace de test' });
+  // SAP-07 : l'application de bureau exige le mot de passe d'un nouvel espace (valeur d'essai).
+  await backend.call('workspace.create', { directory: join(root, 'workspaces', 'espace'), name: 'Espace de test', password: 'essai-chiffrement' });
   const projectId = (await backend.call('projects.create', { name: 'Projet accordé', methodKey: 'builtin.simple' })).id;
   const neighbourId = (await backend.call('projects.create', { name: 'Projet voisin', methodKey: 'builtin.simple' })).id;
   await backend.call('items.create', { projectId, typeKey: 'action', title: 'Action lisible' });

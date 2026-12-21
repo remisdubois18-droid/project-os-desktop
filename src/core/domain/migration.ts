@@ -50,9 +50,20 @@ export function migrateFieldValues(fromDefs: FieldDef[], toDefs: FieldDef[], val
   return { values: computed, dropped };
 }
 
-function suggestState(oldWf: WorkflowDef | undefined, newWf: WorkflowDef, oldState: string): string {
-  const category = findState(oldWf, oldState)?.category;
-  return newWf.states.find((s) => s.category === category)?.key ?? newWf.initial;
+/**
+ * Statut proposé pour un statut qui disparaît (STU-04, audit du 21/12/2026) : un statut de même nom dans la nouvelle version, sinon le
+ * **seul** statut de même catégorie ; sinon aucun (`''`) : la personne choisit elle-même. Avant, le premier statut de même catégorie
+ * était présélectionné (« En cours » → « Bloquée »), et à défaut l'état initial.
+ */
+export function suggestState(oldWf: WorkflowDef | undefined, newWf: WorkflowDef, oldState: string): string {
+  const old = findState(oldWf, oldState);
+  const norm = (t: string) => t.trim().toLocaleLowerCase('fr');
+  if (old) {
+    const sameName = newWf.states.filter((s) => norm(s.label) === norm(old.label));
+    if (sameName.length === 1) return sameName[0]!.key;
+  }
+  const sameCategory = newWf.states.filter((s) => s.category === old?.category);
+  return sameCategory.length === 1 ? sameCategory[0]!.key : '';
 }
 
 /** État d'un objet après migration ; `null` si une correspondance manque. */
