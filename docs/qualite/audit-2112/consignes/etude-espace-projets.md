@@ -64,7 +64,7 @@ hypothèse et proposition.
 
 ## Rendu
 
-- Un document `docs/conception/ESPACE_DE_TRAVAIL_ET_PROJETS.md`, en français simple, sans jargon ni anglicismes :
+- Un document nouveau, `ESPACE_DE_TRAVAIL_ET_PROJETS.md`, rangé dans le dossier `docs/conception`, en français simple, sans jargon ni anglicismes :
   en tête, une page « Ce qu'il faut décider », où chaque question au propriétaire a deux à quatre options courtes,
   la recommandation en premier, avec avantage et risque de chaque option ; ensuite le détail des points 1 à 10.
 - Une demande en brouillon vers `main`, sans fusion. `npm run lint:docs` passe (code de sortie vérifié).
