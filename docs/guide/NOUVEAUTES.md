@@ -244,6 +244,10 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Créer un livrable avec son modèle, remplacer un brouillon de modèle, diffuser une édition dans un nouveau document,
   ajouter une personne avec sa capacité, ou changer l’état d’une fiche suivie sur le tableau : en cas d’arrêt en cours
   de route, rien n’est enregistré à moitié ; on recommence simplement le geste.
+- Si un écran rencontre un problème d’affichage, seul cet écran est remplacé par un message avec « Réessayer cet écran » :
+  le menu reste disponible. Si toute la fenêtre est touchée, un message propose « Recharger la fenêtre » au lieu d’une
+  fenêtre grise. Le journal technique note ces incidents et les arrêts anormaux de l’application, sans aucune donnée
+  personnelle.
 
 ## 0.9.0
 

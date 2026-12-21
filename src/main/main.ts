@@ -33,7 +33,7 @@ import { cannotInstallReason, confirmUpdate, confirmUpdateSource, fetchTextHttps
 import { recordFakeInstall, updateDevSwitches } from './updates/dev-switches';
 import { existsSync } from 'node:fs';
 import { appBuildFromStamp, buildLine } from './build-info';
-import { startMainTechLog } from './crash-log';
+import { recordCleanStop, startMainTechLog } from './crash-log';
 
 const APP_NAME = 'Project OS';
 // En mode empaqueté, aucune variable d'environnement n'aiguille la page chargée ni les dossiers de données
@@ -537,6 +537,7 @@ function createWindow(): void {
     background?.dispose();
     backend?.dispose();
     backend = null;
+    recordCleanStop('session-end'); // FSE-13 : fin de session de Windows, une fois l'espace fermé.
   });
   mainWindow.on('closed', () => {
     clearCloseAskTimer();
@@ -632,7 +633,8 @@ if (!app.requestSingleInstanceLock()) {
     // Journal technique du poste (SM-05, §47) : dossier de l'application, hors espace ; lignes en liste fermée de champs, aucune donnée sensible.
     configureTechLog(join(app.getPath('userData'), 'logs'));
     // OPS-N02 : démarrage avec version et construction, arrêts inattendus des processus, erreurs non rattrapées.
-    startMainTechLog(app, { version: process.env.POS_APP_VERSION ?? app.getVersion(), build: appBuildFromStamp()?.commit });
+    // FSE-13 : marque d'arrêt propre dans le même dossier (arrêt précédent anormal signalé au démarrage).
+    startMainTechLog(app, { version: process.env.POS_APP_VERSION ?? app.getVersion(), build: appBuildFromStamp()?.commit, markDir: join(app.getPath('userData'), 'logs') });
     const aclNotices = stationAclNotices(hardenStationStorage(app.getPath('userData')));
     for (const line of aclNotices.console) console.warn(line);
     const storageWarnings: string[] = [...aclNotices.warnings];
@@ -924,6 +926,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('window-all-closed', () => app.quit());
   // Mise à jour (D-338) : l'installateur contrôlé s'exécute quand l'application a fini de se fermer (base et verrous libérés).
   app.on('quit', () => {
+    recordCleanStop(); // FSE-13 : fermeture normale, dite au journal technique.
     updater?.launchPendingAtQuit();
   });
   app.on('will-quit', (event) => {
