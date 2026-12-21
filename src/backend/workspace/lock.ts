@@ -15,6 +15,10 @@ import { logTech, systemCodeOf } from '../app/tech-log';
 
 export interface LockInfo {
   pid: number;
+  /**
+   * Poste qui tient le verrou. FDP-15 (audit du 21/12/2026, choix du propriétaire) : identifiant tiré au hasard et gardé sur le poste,
+   * jamais montré ; un verrou d'une version antérieure y porte le nom de l'ordinateur (encore reconnu comme « ce poste »).
+   */
   host: string;
   since: string;
   appVersion: string;
@@ -94,6 +98,32 @@ function zombie(pid: number): boolean {
   }
 }
 const codeOf = (e: unknown) => (e as NodeJS.ErrnoException).code;
+
+/** FDP-15 : fichier de l'identifiant de ce poste, dans le dossier des réglages du poste (jamais dans l'espace). */
+export const STATION_ID_FILE = 'station-id.json';
+
+/**
+ * Identifiant de ce poste pour les verrous d'espace (FDP-15, choix du propriétaire du 21/12/2026) : tiré au hasard une fois, gardé
+ * dans le dossier des réglages du poste, jamais montré. Fichier illisible ou impossible à écrire : un identifiant pour ce lancement
+ * seulement (après un arrêt brutal, la reprise demandera alors une confirmation, comme pour un autre poste).
+ */
+export function stationIdIn(settingsDir: string): string {
+  const file = join(settingsDir, STATION_ID_FILE);
+  try {
+    const id = (JSON.parse(readFileSync(file, 'utf8')) as { id?: unknown }).id;
+    if (typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id)) return id;
+  } catch {
+    /* absent ou illisible : créé ci-dessous */
+  }
+  const id = randomUUID();
+  try {
+    mkdirSync(settingsDir, { recursive: true, mode: 0o700 });
+    writeFileSync(file, JSON.stringify({ id }), { mode: 0o600 });
+  } catch (e) {
+    logTech({ code: 'STATION_ID_UNSAVED', systemCode: systemCodeOf(e) });
+  }
+  return id;
+}
 const incomplete = () => new PosError('WORKSPACE_LOCKED', 'Le verrou de cet espace est incomplet ou illisible. Il peut être en cours de publication : aucune reprise automatique n’a été faite. Fermez les autres instances avant de faire examiner ce verrou.');
 
 function readOwner(path: string): { info: LockInfo; token: string | null } | null {
@@ -165,19 +195,27 @@ export class WorkspaceLock {
   private released = false;
   private constructor(private readonly path: string, private readonly token: string, readonly takenOver: LockInfo | null) {}
 
-  static acquire(path: string, appVersion: string, now: string, opts: { user?: string; takeOver?: LockTakeOver } = {}): WorkspaceLock {
+  /** Reprise confirmée d'un verrou de ce même poste (arrêt brutal, autre fenêtre), et non d'un autre poste. */
+  takenOverSameStation = false;
+
+  /**
+   * `station` (FDP-15) : identifiant du poste écrit dans le verrou à la place du nom de l'ordinateur ; absent (essais) : le nom de
+   * l'ordinateur, comme avant. `user` : nom du compte du système qui tient l'espace, montré dans le panneau de reprise.
+   */
+  static acquire(path: string, appVersion: string, now: string, opts: { user?: string; takeOver?: LockTakeOver; station?: string } = {}): WorkspaceLock {
     const nonce = randomUUID();
     const token = `${nonce}.json`;
     const procStart = processStartOf(process.pid);
     const bootId = currentBootId();
     const info: LockInfo = {
-      pid: process.pid, host: hostname(), since: now, appVersion, nonce, ...(opts.user ? { user: opts.user } : {}),
+      pid: process.pid, host: opts.station ?? hostname(), since: now, appVersion, nonce, ...(opts.user ? { user: opts.user } : {}),
       uptimeAt: uptime(), ...(bootId ? { bootId } : {}), ...(procStart ? { procStart } : {}),
     };
     const prepared = `${path}.${nonce}.pending`;
     mkdirSync(prepared, { mode: 0o700 });
     let published = false;
     let takenOver: LockInfo | null = null;
+    let takenOverSame = false;
     try {
       writeFileSync(join(prepared, token), JSON.stringify(info), { flag: 'wx', mode: 0o600 });
       for (let attempt = 0; attempt < 5; attempt++) {
@@ -189,7 +227,9 @@ export class WorkspaceLock {
           renameSync(prepared, path);
           published = true;
           heldTokens.add(token);
-          return new WorkspaceLock(path, token, takenOver);
+          const lock = new WorkspaceLock(path, token, takenOver);
+          lock.takenOverSameStation = takenOverSame;
+          return lock;
         } catch (e) {
           if (!['EEXIST', 'ENOTEMPTY', 'ENOTDIR', 'EISDIR', 'EPERM', 'EACCES'].includes(codeOf(e) ?? '')) throw e;
           const owner = readOwner(path);
@@ -208,7 +248,8 @@ export class WorkspaceLock {
               'Cet espace porte un verrou d’une ancienne version. Sa reprise automatique est refusée, même après confirmation, pour éviter une ouverture simultanée. Vérifiez l’arrêt de toutes les anciennes instances sur tous les postes, conservez une copie du dossier de l’espace, puis faites retirer uniquement le fichier « .project-os.lock » avant de rouvrir.',
               { legacyLock: true, host: current.host, since: current.since, user: current.user ?? null });
           }
-          const otherHost = current.host !== info.host;
+          // Ce poste : son identifiant, ou (verrou d'une version antérieure) le nom de l'ordinateur (D-379 reste juste après la mise à jour).
+          const otherHost = current.host !== info.host && current.host !== hostname();
           // DATA-N02 : un numéro vivant ne suffit plus, il a pu être réattribué après un redémarrage.
           // Relecture FSE-01 (point 2) : verrou à notre numéro de processus dont nous ne tenons plus le jeton (rendu par une reprise
           // échouée ailleurs après notre fermeture) : périmé, jamais « déjà ouvert par une autre fenêtre ».
@@ -219,17 +260,21 @@ export class WorkspaceLock {
           const canTakeOver = otherHost || (current.pid !== process.pid && !provenAlive(current));
           const confirmed = canTakeOver && opts.takeOver?.host === current.host && opts.takeOver.since === current.since;
           if (!stale && !confirmed) {
-            const by = current.user ? ` par « ${current.user} »` : '';
+            // FDP-15 : le poste n'est jamais nommé (identifiant interne) ; le compte qui tient l'espace l'est.
+            const by = current.user ? ` par le compte « ${current.user} »` : '';
             throw new PosError('WORKSPACE_LOCKED', opts.takeOver && canTakeOver
               ? otherHost
-                ? `Le verrou de l’espace a changé depuis son affichage : il est maintenant posé par le poste « ${current.host} »${by}. Rien n’a été repris.`
+                ? `Le verrou de l’espace a changé depuis son affichage : il est maintenant posé par un autre poste${by}. Rien n’a été repris.`
                 : 'Le verrou de l’espace a changé depuis son affichage. Rien n’a été repris.'
               : !otherHost
                 ? 'Cet espace est déjà ouvert par une autre fenêtre ou instance du logiciel.'
-                : `Cet espace est ouvert sur le poste « ${current.host} »${by}.`,
+                : `Cet espace est ouvert sur un autre poste${by}.`,
             { host: current.host, since: current.since, user: current.user ?? null, otherHost, canTakeOver });
           }
-          if (confirmed) takenOver = current;
+          if (confirmed) {
+            takenOver = current;
+            takenOverSame = !otherHost;
+          }
           retire(path, owner.token);
         }
       }

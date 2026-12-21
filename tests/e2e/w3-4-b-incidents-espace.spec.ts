@@ -90,12 +90,12 @@ test('incidents d’espace : verrou, version plus récente, lecture seule, dossi
   ({ app, page } = await launch(s));
   const panneau = page.locator('[data-lock-takeover]');
   await expect(panneau).toContainText('Espace ouvert sur un autre poste');
-  await expect(panneau).toContainText('« poste-bureau-2 » par « Alex »');
+  await expect(panneau).toContainText('ouvert sur un autre poste par le compte « Alex »'); // FDP-15
   await controlerEcran(page, 'espace ouvert ailleurs');
   const reprendre = panneau.getByRole('button', { name: 'Reprendre l’espace sur ce poste' });
   await expect(reprendre).toBeDisabled();
   // Au clavier : la case, puis le bouton, puis Entrée. Le focus est visible sur la case.
-  const case_ = panneau.getByLabel('Je confirme que le poste « poste-bureau-2 » n’utilise plus cet espace');
+  const case_ = panneau.getByLabel('Je confirme que l’autre poste (compte « Alex ») n’utilise plus cet espace');
   await case_.focus();
   await expect(case_).toBeFocused();
   await page.keyboard.press('Space');

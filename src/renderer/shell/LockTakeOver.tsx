@@ -11,6 +11,7 @@ import { Button, formatDateTime } from '../components/ui';
 
 export interface ForeignLock {
   directory: string;
+  /** Identifiant du poste dans le verrou : sert seulement à confirmer la reprise, jamais montré (FDP-15). */
   host: string;
   since: string;
   user: string | null;
@@ -34,7 +35,7 @@ export function LockTakeOverPanel({ lock, busy, onTakeOver }: { lock: ForeignLoc
       <section className="card lock-takeover" role="alert" aria-labelledby="lock-takeover-title" data-lock-takeover="same-host">
         <h2 id="lock-takeover-title">Espace peut-être encore ouvert sur ce poste</h2>
         <p>
-          L’espace <span className="mono">{lock.directory}</span> est marqué comme ouvert sur ce poste{lock.user ? ` par « ${lock.user} »` : ''} depuis le{' '}
+          L’espace <span className="mono">{lock.directory}</span> est marqué comme ouvert sur ce poste{lock.user ? ` par le compte « ${lock.user} »` : ''} depuis le{' '}
           {formatDateTime(lock.since)}.
         </p>
         <p>
@@ -58,7 +59,8 @@ export function LockTakeOverPanel({ lock, busy, onTakeOver }: { lock: ForeignLoc
     <section className="card lock-takeover" role="alert" aria-labelledby="lock-takeover-title" data-lock-takeover="true">
       <h2 id="lock-takeover-title">Espace ouvert sur un autre poste</h2>
       <p>
-        L’espace <span className="mono">{lock.directory}</span> est ouvert sur le poste « {lock.host} »{lock.user ? ` par « ${lock.user} »` : ''} depuis le{' '}
+        {/* FDP-15 (choix du propriétaire du 21/12/2026) : le compte qui tient l'espace est nommé, jamais le nom de l'ordinateur. */}
+        L’espace <span className="mono">{lock.directory}</span> est ouvert sur un autre poste{lock.user ? ` par le compte « ${lock.user} »` : ''} depuis le{' '}
         {formatDateTime(lock.since)}.
       </p>
       <p>
@@ -67,8 +69,8 @@ export function LockTakeOverPanel({ lock, busy, onTakeOver }: { lock: ForeignLoc
         dans l’historique de l’espace.
       </p>
       <label className="checkbox">
-        <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} /> Je confirme que le poste « {lock.host} »
-        n’utilise plus cet espace
+        <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} /> Je confirme que l’autre poste
+        {lock.user ? ` (compte « ${lock.user} »)` : ''} n’utilise plus cet espace
       </label>
       <p>
         <Button variant="danger" disabled={busy || !confirmed} onClick={() => onTakeOver(lock)}>

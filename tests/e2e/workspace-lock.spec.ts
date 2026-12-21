@@ -39,12 +39,14 @@ test('espace ouvert sur un autre poste : reprise confirmée, tracée, puis réou
   await page.locator('.recent-open', { hasText: 'Espace partagé' }).click();
   const panel = page.locator('[data-lock-takeover]');
   await expect(panel).toContainText('Espace ouvert sur un autre poste');
-  await expect(panel).toContainText('est ouvert sur le poste « poste-bureau-2 » par « Camille » depuis le');
+  // FDP-15 (choix du propriétaire du 21/12/2026) : le compte est nommé, jamais l'ordinateur.
+  await expect(panel).toContainText('est ouvert sur un autre poste par le compte « Camille » depuis le');
+  await expect(panel).not.toContainText('poste-bureau-2');
   await expect(panel).toContainText('Un espace s’utilise par une seule personne à la fois.');
   const takeOver = panel.getByRole('button', { name: 'Reprendre l’espace sur ce poste' });
   await expect(takeOver).toBeDisabled();
   await shot(page, 'ec24-reprise-verrou');
-  await panel.getByLabel('Je confirme que le poste « poste-bureau-2 » n’utilise plus cet espace').check();
+  await panel.getByLabel('Je confirme que l’autre poste (compte « Camille ») n’utilise plus cet espace').check();
   await takeOver.click();
   await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toContainText('Espace partagé');
 
@@ -54,7 +56,7 @@ test('espace ouvert sur un autre poste : reprise confirmée, tracée, puis réou
   const row = journal.locator('tr', { hasText: 'Reprise de l’espace' });
   await expect(row).toHaveCount(1);
   await row.getByRole('button', { name: 'Détail' }).click();
-  await expect(journal).toContainText('il était ouvert sur le poste « poste-bureau-2 » par « Camille »');
+  await expect(journal).toContainText('il était ouvert sur un autre poste par le compte « Camille »');
 
   // Fermer et relancer : l'espace se rouvre sans demande (le verrou de ce poste a été libéré).
   await app.close();

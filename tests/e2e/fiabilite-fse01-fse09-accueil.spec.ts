@@ -40,7 +40,7 @@ test('FSE-01 : reprise d’un espace chiffré ouvert ailleurs, mot de passe dema
 
     await page.locator('.recent-open', { hasText: 'Espace partagé' }).click();
     const panel = page.locator('[data-lock-takeover]');
-    await panel.getByLabel('Je confirme que le poste « poste-bureau-2 » n’utilise plus cet espace').check();
+    await panel.getByLabel('Je confirme que l’autre poste (compte « Camille ») n’utilise plus cet espace').check();
     await panel.getByRole('button', { name: 'Reprendre l’espace sur ce poste' }).click();
     // Le champ du mot de passe est là ; le verrou de l'autre poste n'a pas été touché.
     const prompt = page.locator('[data-workspace-key-prompt]');
