@@ -117,14 +117,16 @@ export interface SourceChoice {
 
 /**
  * Méthodes de départ de « Adapter une méthode existante » : versions publiées ; la dernière de chaque méthode d'abord, sous son seul nom
- * (fournies d'abord, puis par nom) ; les anciennes seulement si `showOld`, après la dernière de leur méthode, marquées « (ancienne) ».
+ * (fournies d'abord, dans l'ordre de la galerie, puis par nom) ; les anciennes seulement si `showOld`, après la dernière de leur méthode, marquées « (ancienne) ».
  * Deux méthodes de même nom reçoivent leur origine entre parenthèses (STU-06). `keep` : version à garder dans la liste même ancienne
  * (méthode de départ déjà choisie par « Copier »).
  */
 export function sourceChoices(methods: readonly MethodVersionSummary[], showOld: boolean, keep?: Pick<MethodVersionSummary, 'key' | 'version'>): SourceChoice[] {
   const groups = byKey(methods.filter((m) => m.status === 'published'));
   const heads = [...groups.values()].map((v) => latest(v)!);
-  heads.sort((a, b) => Number(b.origin === 'builtin') - Number(a.origin === 'builtin') || a.name.localeCompare(b.name, 'fr') || a.key.localeCompare(b.key));
+  // Fournies d'abord, dans l'ordre de la galerie (Méthode simple, par phases, vierge, tableau libre), puis les autres par nom.
+  const rank = (m: MethodVersionSummary) => (m.origin !== 'builtin' ? BUILTIN_ORDER.length + 1 : BUILTIN_ORDER.includes(m.key) ? BUILTIN_ORDER.indexOf(m.key) : BUILTIN_ORDER.length);
+  heads.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'fr') || a.key.localeCompare(b.key));
   const names = new Map<string, number>();
   for (const h of heads) names.set(h.name, (names.get(h.name) ?? 0) + 1);
   const base = (m: MethodVersionSummary) => ((names.get(m.name) ?? 0) > 1 ? `${m.name} (${originWord(m)})` : m.name);
