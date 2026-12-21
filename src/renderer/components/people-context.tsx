@@ -20,6 +20,8 @@ export interface PersonChoice {
   name: string;
   accountId: string | null;
   aliases?: readonly string[];
+  /** La personne qui utilise l'application (nom du profil) : montrée « Moi (nom) » en tête de liste (NOV-10, audit du 21/12/2026). */
+  self?: true;
 }
 
 export const PeopleContext = createContext<readonly PersonChoice[] | null>(null);
@@ -33,7 +35,7 @@ export function usePeople(): readonly PersonChoice[] | null {
 export function peopleFrom(profile: { name: string | null | undefined } | null | undefined): readonly PersonChoice[] | null {
   if (!profile) return null;
   const name = profile.name?.trim();
-  return name ? [{ name, accountId: null }] : [];
+  return name ? [{ name, accountId: null, self: true }] : [];
 }
 
 /** Compte désigné exactement par ce nom ; `null` si aucun, ou si deux comptes portent ce nom (ambigu). */
@@ -88,7 +90,7 @@ export function withPeopleList(base: readonly PersonChoice[] | null, list: Peopl
       out.push({ name: p.name, accountId: null, aliases });
     }
   }
-  return out.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  return out.sort((a, b) => Number(!!b.self) - Number(!!a.self) || a.name.localeCompare(b.name, 'fr'));
 }
 
 /* Changement de la liste des personnes : le module `people` n'écrit aucun événement (liste propre au poste), l'écran qui écrit prévient donc

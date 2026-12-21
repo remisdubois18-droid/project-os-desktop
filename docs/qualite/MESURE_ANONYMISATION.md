@@ -12,6 +12,37 @@ rappel** mesuré sur un corpus de référence, comme le demande le critère d'ac
 
 Commande : `npx vitest run tests/unit/d344-anonymisation-rappel.test.ts`
 
+## Résultat du 2026-12-21 (Linux, constat FDP-06 de l'audit du 21/12/2026)
+
+Deux genres de plus : **mentions de santé** (« Santé 1 » : arrêt maladie, arrêt de travail, congé de longue maladie,
+mi-temps thérapeutique, handicap, RQTH, hospitalisation, dépression, burn-out, grossesse, accident du travail, raisons de
+santé…, avec ou sans accent, au pluriel et au féminin, « hospitalisée », « handicapée ») et **mots de passe ou clés** (« Secret 1 » : la valeur qui suit « mot de passe »,
+« mdp », « code d'accès », « clé API », « jeton », « token »…, éventuellement après quatre mots au plus (« mot de passe du
+compte admin : … ») ; après « : » ou « = » (valeur sur la même ligne ou la suivante) ou entre guillemets toute valeur, sinon
+seulement une valeur qui ne ressemble pas à un mot ordinaire ; formes connues de clés d'API et de jetons, « sk-… »,
+« ghp_… », « AKIA… », jeton JWT, clé privée PEM). L'annonce reste en clair (« mot de passe : Secret 1 »).
+
+- Corpus : 14 cas ajoutés (`santeSecrets`, dont les deux phrases de l'audit et les formes relevées par la relecture
+  indépendante) : **425 apparitions sur 425 masquées (100 %)** ; santé 18 sur 18, secrets 7 sur 7. Textes neutres : 23, dont 5
+  nouveaux qui portent les mots voisins (« service santé au travail », « mot de passe oublié ? », « secret professionnel »,
+  « jeton de présence », « maintenance », « les enceintes de la salle ») : aucune étiquette.
+- Sonde de l'audit du 16/12 (`tests/unit/d378-sonde-masquage.test.ts`) : hors périmètre **7 sur 12** (avant : 5 sur 12) ;
+  restent en clair les noms de trois lettres de la liste et les noms inconnus sans civilité (limite acceptée par le
+  propriétaire).
+- Durée : 200 000 signes hostiles (« mdp » suivi de 200 000 espaces, « mot de passe » répété, en-têtes de clé privée sans
+  fin, « arret maladie » répété…) masqués en moins d'une seconde chacun ; la première version mettait 7,7 s pour « mdp » suivi
+  de 50 000 espaces (relevé par la relecture indépendante, corrigé ; `tests/unit/fdp06-sante-secrets.test.ts`).
+
+**Limites.** Une mention de santé tournée autrement (« il ne va pas bien », « il est suivi pour son dos ») ou un mot de
+passe sans annonce (« Soleil2026 » seul) partent tels quels ; un mot courant de la liste (« maladie », « malade ») est
+masqué même hors d'une personne (sur-masquage accepté, retraduit sur le poste), y compris quand la santé est le **sujet du projet** (« module de gestion des
+arrêts maladie du SIRH », « accessibilité handicap des formulaires ») : le texte part alors avec « Santé 1 » et revient en
+clair ; « enceinte » seul n'est pas pris (« les enceintes de la salle »), seulement « est enceinte » ; « hôpital », « médecin », « santé » seuls
+ne sont pas masqués (trop de faux positifs : « le service santé »). Les formes voisines « santé 1 », « secret 1 » écrites
+par l'IA ne sont pas surveillées dans les réponses (même règle que « identifiant 1 », D-378). L'envoi n'est **pas bloqué**
+quand une mention de santé est trouvée : elle est masquée et comptée à l'aperçu ; bloquer par défaut est une proposition
+soumise au propriétaire (voir la demande de modification du chantier `donnees-personnelles`).
+
 ## Résultat du 2026-12-17 (Linux, D-378)
 
 Même corpus, plus 10 cas d'**identifiants** (numéro de sécurité sociale, plaque, numéro de poste, date de naissance

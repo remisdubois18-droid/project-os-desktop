@@ -5,7 +5,7 @@
  *   conversion vers le format OOXML de la même famille ; le fichier converti suit ensuite le chemin ordinaire (adaptateur,
  *   budget de nœuds, contenu actif, métadonnées), comme un fichier importé : le résultat du convertisseur n'est jamais cru.
  */
-import { chmodSync, closeSync, lstatSync, mkdtempSync, openSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
+import { chmodSync, closeSync, lstatSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, extname, join } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
@@ -24,6 +24,7 @@ import type { DocumentService } from './service';
 import { slideNotes } from './pptx';
 import { withOutboundSource } from './pptx-outbound';
 import { LIBREOFFICE_MISSING, libreOfficeModuleMissing } from '../../../core/documents/view-formats';
+import { removeTreeSync } from '../../util/files';
 
 const WHAT = 'Export PDF';
 
@@ -33,8 +34,67 @@ const WHAT = 'Export PDF';
  * jamais dans l'espace ; fichiers 0600 ; un dossier devenu un lien symbolique ou appartenant à un autre compte est
  * refusé ; un aperçu de la même version remplace le précédent (jamais en suivant un lien). Le dossier est vidé quand la
  * session de l'espace est libérée (`dispose`, L-12 faite par la coordination) et, au plus tard, à la sortie du processus.
+ * Après un arrêt brutal, le dossier resté en place (PDF du document en clair) est retiré au lancement suivant
+ * (`cleanStalePreviews`, FDP-05) : chaque dossier porte le numéro de son processus ; celui d'un processus disparu, ou
+ * sans numéro (version d'avant), est retiré.
  */
 export const PREVIEW_PREFIX = 'project-os-apercus-';
+
+/**
+ * Retire du dossier temporaire du système les dossiers d'aperçus laissés par un arrêt brutal (FDP-05, audit du 21/12/2026) :
+ * marqueur d'un processus disparu, ou aucun marqueur (versions d'avant). Appelé au lancement par le processus principal,
+ * avant la partie locale : l'application n'a qu'une instance par compte, aucun aperçu n'est en cours. Le dossier d'un
+ * autre compte n'est pas lisible et reste en place. Rend les dossiers retirés ; ne lève jamais.
+ */
+export function cleanStalePreviews(parent: string = tmpdir()): string[] {
+  const removed: string[] = [];
+  let names: string[];
+  try {
+    names = readdirSync(parent);
+  } catch {
+    return removed;
+  }
+  const uid = typeof process.getuid === 'function' ? process.getuid() : null;
+  for (const name of names) {
+    if (!name.startsWith(PREVIEW_PREFIX)) continue;
+    const dir = join(parent, name);
+    try {
+      const st = lstatSync(dir);
+      // Un lien ou un dossier d'un autre compte n'est jamais parcouru.
+      if (!st.isDirectory() || st.isSymbolicLink() || (uid !== null && st.uid !== uid)) continue;
+      const owner = previewOwner(dir);
+      if (owner !== null && processAlive(owner)) continue;
+      removeTreeSync(dir);
+      removed.push(dir);
+    } catch {
+      /* dossier retenu (antivirus, visionneuse ouverte) : repris au lancement suivant */
+    }
+  }
+  return removed;
+}
+
+/** Fichier qui porte le numéro du processus propriétaire d'un dossier d'aperçus. */
+const PREVIEW_OWNER_FILE = '.processus';
+
+/** Numéro du processus noté dans le dossier, ou `null` (aucun marqueur, marqueur illisible). */
+function previewOwner(dir: string): number | null {
+  try {
+    const pid = Number(readFileSync(join(dir, PREVIEW_OWNER_FILE), 'utf8').trim());
+    return Number.isSafeInteger(pid) && pid > 0 ? pid : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Processus vivant (signal 0 : rien n'est envoyé) ; un refus de droits veut dire qu'il existe. */
+function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
 
 export class PreviewStore {
   private dir: string | null = null;
@@ -46,6 +106,8 @@ export class PreviewStore {
       this.dir = mkdtempSync(join(tmpdir(), PREVIEW_PREFIX));
       chmodSync(this.dir, 0o700);
       process.once('exit', this.onExit);
+      // Marqueur du processus : après un arrêt brutal, le lancement suivant reconnaît ce dossier abandonné (FDP-05).
+      writeFileSync(join(this.dir, PREVIEW_OWNER_FILE), String(process.pid), { flag: 'wx', mode: 0o600 });
     }
     const st = lstatSync(this.dir);
     const uid = typeof process.getuid === 'function' ? process.getuid() : null;

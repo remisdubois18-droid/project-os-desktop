@@ -33,6 +33,7 @@ export function GenerateDialog({
   restrictLists,
   restrictNotes,
   initialTitle,
+  onPrepare,
 }: {
   ctx: ProjectContext;
   documentId?: string;
@@ -42,12 +43,19 @@ export function GenerateDialog({
   restrictLists?: import('../../../core/contracts/api/documents').ListRestriction[];
   restrictNotes?: string[];
   initialTitle?: string | undefined;
+  /**
+   * NOV-01 : sans modèle prêt, la fenêtre propose les modèles fournis. `start` : livrable à préparer d'emblée (note de cadrage) ;
+   * absent : choix parmi les livrables fournis. Absent (écrans qui ne savent pas préparer un livrable) : seule la phrase est dite.
+   */
+  onPrepare?: ((start?: string) => void) | undefined;
 }) {
   const restriction = !documentId && restrictLists ? restrictLists : undefined;
   // Modèles qui servent le projet : ceux de sa méthode, puis ceux de sa méthode d'origine s'il a été passé à une copie (SM-19, STU-5 b).
   const templates = useQuery(() => call('documents.listTemplates', { projectId: ctx.project.id }), [ctx.project.id, ctx.project.methodKey]);
   const docTypes = typesWithTrait(ctx.method.definition, 'document').map((t) => t.key);
   const usable = (templates.data ?? []).filter((t) => t.publishedVersion !== null && !!t.typeKey && docTypes.includes(t.typeKey));
+  /** NOV-01 : aucun modèle prêt pour ce projet (liste lue). */
+  const none = !!templates.data && usable.length === 0;
   const [chosen, setChosen] = useState(templateId ?? '');
   /** Titre saisi ; `null` tant que la personne n'y a pas touché : le titre proposé par le modèle est alors montré. */
   const [typedTitle, setTitle] = useState<string | null>(null);
@@ -214,19 +222,32 @@ export function GenerateDialog({
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" type="submit" form="documents-generate" disabled={busy || !template || (!documentId && !title.trim())}>
-            Générer
-          </Button>
+          {!none && (
+            <Button variant="primary" type="submit" form="documents-generate" disabled={busy || !template || (!documentId && !title.trim())}>
+              Générer
+            </Button>
+          )}
         </>
       }
     >
       <ErrorBanner error={error} />
       {templates.loading && !templates.data && <Spinner />}
-      {templates.data && usable.length === 0 && (
-        <div className="banner banner-warning" role="status">
-          {MOTS.aucunModele}
+      {none && (
+        <div className="banner banner-warning" role="status" data-generate-none>
+          <p>{onPrepare ? MOTS.aucunModele : MOTS.aucunModeleAilleurs}</p>
+          {onPrepare && (
+            <p>
+              <Button variant="primary" onClick={() => onPrepare('generique.note_cadrage')}>
+                {MOTS.creerNoteCadrage}
+              </Button>{' '}
+              <Button onClick={() => onPrepare()}>{MOTS.autreLivrable}</Button>
+            </p>
+          )}
+          {onPrepare && <p className="small">{MOTS.aucunModeleSuite}</p>}
         </div>
       )}
+      {/* NOV-01 : sans modèle prêt, ni liste vide ni titre grisé : seulement le chemin qui aboutit. */}
+      {!none && (
       <form id="documents-generate" ref={formRef} onSubmit={submit} noValidate>
         <FormField label="Modèle" htmlFor="documents-generate-template" required>
           {/* Nom lu « Modèle » (sans la marque d'obligation) : la liste n'est pas l'enfant unique du champ. */}
@@ -322,6 +343,7 @@ export function GenerateDialog({
           document et dans le compte rendu, jamais inventée. {documentId ? 'Une nouvelle version est créée ; les précédentes sont conservées.' : ''}
         </p>
       </form>
+      )}
     </Modal>
   );
 }

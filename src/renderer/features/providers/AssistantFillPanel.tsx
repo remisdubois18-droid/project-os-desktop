@@ -11,6 +11,7 @@
  * L'IA est facultative : sans connexion accordée à l'assistant Projet et sans marque, rien n'est affiché. Aucune valeur
  * de champ n'est gardée ici : la valeur d'avant est celle de l'historique de l'élément.
  */
+import { ProcessingPlace } from './ProcessingPlace';
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { FillMark, FillPreview } from '../../../core/contracts/api/assistantFill';
 import type { ProviderConfig } from '../../../core/contracts/api/providers';
@@ -329,6 +330,7 @@ export function AssistantFillPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
                 Destination : <strong>{preview.config.destination}</strong> — {preview.config.providerLabel}, modèle « {preview.config.model} ».{' '}
                 {preview.config.sendsOutside ? 'Les données quittent ce poste.' : 'Les données restent sur ce poste.'}
               </p>
+              <ProcessingPlace provider={preview.config.providerLabel} sendsOutside={preview.config.sendsOutside} destination={preview.config.destination} />
               <strong className="small">{preview.config.sendsOutside ? MASKED_TITLE : LOCAL_TITLE}</strong>
               <SentText text={sentTextOf(preview.request.body) ?? preview.request.body} outside={preview.config.sendsOutside} />
               <ul className="small muted">

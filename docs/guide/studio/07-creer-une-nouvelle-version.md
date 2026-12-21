@@ -15,16 +15,9 @@
 
 ## Capture
 
-![Galerie des méthodes avec une méthode en deux versions, ancien écran (le texte d’introduction dit encore « phases »)](../images/studio-07-versions.webp)
+![Galerie des méthodes avec une méthode en deux versions](../images/studio-07-versions.webp)
 
 ## Si ça ne marche pas
 
 > « Version attendue au format 1.0.0. » : corrigez le numéro dans **Version**.
 > Un brouillon retrouvé plus tard : section **Brouillons archivés**, qui annonce la version où il sera restauré.
-
-## Où c’est prouvé
-
-- `tests/e2e/sm30-recette-principale.spec.ts` : étapes 12 à 14 et 16 (version 1.1.0 créée, 1.0.0 intacte).
-- `tests/e2e/sm26-changement-version.spec.ts` : comparaison de deux projets.
-
-État : Vérifié sous Linux. Windows non vérifié ; rien vu par une personne.

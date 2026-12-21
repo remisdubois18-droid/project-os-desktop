@@ -22,6 +22,7 @@ import { validateLinkedDeliverables } from './deliverable-validation';
 import { type ExternalChange, type ExternalSyncParams, type ExternalSyncRefusal } from './service-support';
 import { oneBeyondReader, oneStatus, readOne, snapshotOne, type OneSourceSnapshot } from './one';
 import { previewTooLarge } from './package';
+import { refuseInflatedPresentation } from './pptx-outbound';
 import { activeContentOf, prepareReceivedFileOpen } from './origin-mark';
 import { readZoneId } from '../../util/zone-mark';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
@@ -212,7 +213,10 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.importTemplate': (p) => {
       const documents = d(); // Conserver la session de l’appel pendant la conversion asynchrone.
       documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425) : un lien choisi hors de l'espace n'est jamais suivi.
-      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => documents.importTemplate({ ...p, sourcePath, ...(c ? { description: [p.description, conversionNote(c)].filter(Boolean).join('\n') } : {}) }));
+      refuseInflatedPresentation(p.sourcePath); // ATQ-01 : présentation piégée (contenu déclaré démesuré) refusée, rien décompressé.
+      // ATQ-02 : zone de Windows relevée ici, sur le fichier choisi (jamais sur la copie contrôlée ni sur le fichier converti).
+      const sourceZone = readZoneId(p.sourcePath);
+      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => documents.importTemplate({ ...p, sourcePath, sourceZone, ...(c ? { description: [p.description, conversionNote(c)].filter(Boolean).join('\n') } : {}) }));
       // D235-MODELE-ANCIEN-FORMAT : un ancien format est lu par son chemin avant le service (conversion) ; sous le dossier des documents
       // ou celui de l'espace, toute la chaîne part de la copie contrôlée de `withChosenSourceCopy` (jamais lue à travers un lien, une
       // jonction hors de sa place ni un second nom ; jamais une seconde copie), comme pour `documents.importFile`. Ailleurs, et pour les
@@ -279,7 +283,9 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.importTemplateVersion': async (p) => {
       const documents = d();
       documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425).
-      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => documents.importTemplateVersion({ ...p, sourcePath, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) }));
+      refuseInflatedPresentation(p.sourcePath); // ATQ-01, comme pour `documents.importTemplate`.
+      const sourceZone = readZoneId(p.sourcePath); // ATQ-02, sur le fichier choisi, comme pour `documents.importTemplate`.
+      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => documents.importTemplateVersion({ ...p, sourcePath, sourceZone, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) }));
       // D235-MODELE-ANCIEN-FORMAT : ancien format sous une racine, copie contrôlée d'abord, comme pour `documents.importTemplate`.
       return LEGACY_FORMATS[extname(p.sourcePath).toLowerCase()] !== undefined ? documents.withChosenSourceCopy(p.sourcePath, chain) : chain(p.sourcePath);
     },
@@ -304,6 +310,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       const documents = d(); // Conserver la session de l’appel pendant la conversion asynchrone.
       if (isProgramFile(p.sourcePath)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL); // Avant toute lecture ou conversion.
       documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425) : un lien choisi hors de l'espace n'est jamais suivi.
+      refuseInflatedPresentation(p.sourcePath); // ATQ-01 : présentation piégée (contenu déclaré démesuré) refusée, rien décompressé.
       // SEC-N17 (D-377) : marque « venu d'Internet » du fichier choisi, relevée sur l'original (jamais sur une copie).
       const sourceZone = readZoneId(p.sourcePath);
       const ext = extname(p.sourcePath).toLowerCase();
@@ -335,6 +342,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       const documents = d();
       if (isProgramFile(p.sourcePath)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL);
       documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425), comme pour `documents.importFile`.
+      refuseInflatedPresentation(p.sourcePath); // ATQ-01, comme pour `documents.importFile`.
       const sourceZone = readZoneId(p.sourcePath); // SEC-N17 (D-377), comme pour `documents.importFile`.
       const ext = extname(p.sourcePath).toLowerCase();
       if (ext === '.one') {
@@ -498,7 +506,7 @@ export const documentsModule: BackendModule = {
   replication: {
     replicatedTables: ['document_details', 'document_versions', 'document_templates', 'document_template_versions'],
     // `document_template_links` (SM-19) : lien propre au poste, comme la copie de travail ; réplication du lien : Demande D5 de SM-19.
-    stationTables: ['document_working_copies', 'document_template_links', 'document_origin_marks'],
+    stationTables: ['document_working_copies', 'document_template_links', 'document_origin_marks', 'template_origin_marks'],
     managedFiles: [
       {
         table: 'document_versions',

@@ -256,8 +256,10 @@ export const coreParams = {
   'workspace.recent': noParams,
   'workspace.suggestDirectory': z.strictObject({ name: shortText(120) }),
   /**
-   * `password` : mot de passe de l'espace (D-315), qui permet de le rouvrir sur un autre poste ; l'interface l'exige.
-   * Absent : la clé de l'espace n'est gardée que sur ce poste, jusqu'au choix d'un mot de passe (`workspace.setPassword`).
+   * `password` : mot de passe de l'espace (D-315), qui permet de le rouvrir sur un autre poste ; l'interface l'exige, et
+   * l'application de bureau refuse sa création sans lui, par l'écran comme par le pont (`VALIDATION`, SAP-07 de l'audit du
+   * 21/12/2026). Absent (bancs d'essai hors bureau seulement) : la clé de l'espace n'est gardée que sur ce poste, jusqu'au
+   * choix d'un mot de passe (`workspace.setPassword`).
    * `rememberOnStation` : case « Se souvenir sur ce poste » (décochée par défaut) ; sans elle, la clé n'est tenue qu'en
    * mémoire et le mot de passe est demandé à chaque ouverture.
    */

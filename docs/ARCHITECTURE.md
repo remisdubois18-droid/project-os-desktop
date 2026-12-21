@@ -33,7 +33,11 @@ voyage en octets JSON, `src/core/contracts/bridge-pack.ts`) et garde un **miroir
 (réglages du poste, espace ouvert, ouverture en cours, armement du micro, dossier des documents ;
 `src/main/backend-client.ts`). En retour il sert à la partie locale ce qui n'existe que chez lui : méthodes `shell.*` et
 `communications.copy` (appelées dans la partie locale comme les autres, lot atomique et gardes compris, puis relayées),
-impression en PDF, hôte des extensions à code, lancement des processus Node séparés, et la **clé du poste** ouverte par la
+impression en PDF, hôte des extensions à code, lancement des processus Node séparés, lecture du texte des PDF reçus dans
+une fenêtre cachée **en bac à sable**, sans réseau ni fichiers, à qui la partie locale passe les octets du PDF et jamais son
+chemin (SAP-06, audit du 21/12/2026 : `src/main/pdf-text-host.ts`, page `src/renderer/components/viewer/pdf-text-page.ts`,
+résultat revérifié par `src/core/documents/pdf-text-extract.ts` ; sous Node, dans les essais, le processus séparé
+`src/backend/pdf-text-worker.ts` reste employé), et la **clé du poste** ouverte par la
 protection du système (`src/main/station-key.ts`, `src/backend/app/station-cipher.ts`). Échanges : un seul canal ordonné,
 forme tenue par `src/backend/process/protocol.ts` ; essais `tests/integration/us017-processus-separe.test.ts` et
 `tests/e2e/us017-fenetre-reactive.spec.ts`.

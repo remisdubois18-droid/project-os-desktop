@@ -5,7 +5,8 @@
 // V1 sans travail en équipe, D-313.) Écrit ensuite `dist/THIRD_PARTY_NOTICES.txt`, les avis de licence des paquets regroupés (revue Q23-4).
 import { build } from 'esbuild';
 import { build as viteBuild } from 'vite';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { createBundleNet } from './bundle-net.mjs';
 import { noticesText, shippedClosure } from './licences-lib.mjs';
 import { oneManifestPins } from './one-manifest-pins.mjs';
@@ -37,17 +38,25 @@ const common = {
   define: { __PROJECT_OS_ONE_MANIFEST_PINS__: JSON.stringify(onePins) },
 };
 
-// Version du logiciel figée à la construction (app.getVersion() dépend du mode de lancement).
-net.checkMetafile((await build({ ...common, entryPoints: ['src/main/main.ts'], outfile: 'dist/main/main.js', define: { ...common.define, 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version), ...stampDefines(stamp) } })).metafile);
+// Empreintes des composants chargés hors de l'archive, contrôlées avant chargement dans l'application installée (SAP-09,
+// EFC-08) : modules SQLite livrés (electron-builder.yml, depuis node_modules) et script du moteur de transcription.
+const sha256Of = (path) => (existsSync(path) ? createHash('sha256').update(readFileSync(path)).digest('hex') : null);
+const sqlitePins = Object.fromEntries(['win32-x64.node', 'linux-x64.node'].map((n) => [n, sha256Of(`node_modules/better-sqlite3-multiple-ciphers/prebuilds/${n}`)]));
+// Processus de travail de la transcription locale (R-34) : lancé par child_process.fork ; sherpa-onnx-node n'est
+// pas regroupé (createRequire à l'exécution, résolu depuis le dossier moteur — installateur ou node_modules). Construit
+// avant la partie locale, qui porte son empreinte.
+await build({ ...common, entryPoints: ['src/backend/stt-worker.ts'], outfile: 'dist/stt-worker.js' });
+const sttWorkerPin = sha256Of('dist/stt-worker.js');
+
+// Version du logiciel figée à la construction (app.getVersion() dépend du mode de lancement). Paquet de recette
+// (`POS_DIST_RECETTE=1`) fixé ici aussi : seul lui garde les options de débogage au lancement (SAP-04).
+net.checkMetafile((await build({ ...common, entryPoints: ['src/main/main.ts'], outfile: 'dist/main/main.js', define: { ...common.define, 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version), ...stampDefines(stamp), __POS_RECETTE__: JSON.stringify(process.env.POS_DIST_RECETTE === '1'), __POS_SQLITE_SHA256__: JSON.stringify(sqlitePins) } })).metafile);
 // Partie locale dans son processus séparé (US-017, D-331) : à côté de main.js, pour que les chemins qu'elle calcule depuis
 // `__dirname` (processus de travail, lecteur PDF) restent ceux d'avant.
-net.checkMetafile((await build({ ...common, entryPoints: ['src/backend/process/entry.ts'], outfile: 'dist/main/backend.js', define: { ...common.define, 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version) } })).metafile);
+net.checkMetafile((await build({ ...common, entryPoints: ['src/backend/process/entry.ts'], outfile: 'dist/main/backend.js', define: { ...common.define, 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version), __POS_STT_WORKER_SHA256__: JSON.stringify(sttWorkerPin) } })).metafile);
 net.checkMetafile((await build({ ...common, entryPoints: ['src/preload/preload.ts'], outfile: 'dist/preload/preload.js' })).metafile);
 // Préload de la fenêtre « Écran public » (SCR-E4) : ne contient que `onState`, aucun appel vers le backend.
 net.checkMetafile((await build({ ...common, entryPoints: ['src/preload/preload-public.ts'], outfile: 'dist/preload/preload-public.js' })).metafile);
-// Processus de travail de la transcription locale (R-34) : lancé par child_process.fork ; sherpa-onnx-node n'est
-// pas regroupé (createRequire à l'exécution, résolu depuis le dossier moteur — installateur ou node_modules).
-await build({ ...common, entryPoints: ['src/backend/stt-worker.ts'], outfile: 'dist/stt-worker.js' });
 // Lecture du texte des PDF (recherche plein texte, audit FUN-09) : processus séparé, pdf.js regroupé dedans. Copié hors de
 // l'archive de l'application avant chaque lecture (`src/backend/util/pdf-text.ts`) ; `import.meta.url` de pdf.js rendu par le
 // chemin du fichier (sortie CommonJS).
@@ -60,6 +69,20 @@ net.checkMetafile(
     banner: { js: "const __pos_import_meta_url = require('node:url').pathToFileURL(__filename).href;" },
   })).metafile,
 );
+// SAP-06 (audit du 21/12/2026) : page de lecture du texte des PDF reçus, chargée dans une fenêtre cachée en bac à sable du
+// processus principal (`src/main/pdf-text-host.ts`), et son préchargement (un seul pont, aucun accès aux fichiers ni au réseau).
+net.checkMetafile(
+  (await build({
+    ...common,
+    platform: 'browser',
+    format: 'iife',
+    target: 'chrome140',
+    entryPoints: ['src/renderer/components/viewer/pdf-text-page.ts'],
+    outfile: 'dist/pdf-text-reader/reader.js',
+    define: { ...common.define, 'import.meta.url': '"pos-pdf-text://lecteur/reader.js"' },
+  })).metafile,
+);
+net.checkMetafile((await build({ ...common, entryPoints: ['src/preload/preload-pdf-text.ts'], outfile: 'dist/preload/preload-pdf-text.js' })).metafile);
 // Amorce des processus séparés lancés par `utilityProcess` (SEC-02) : arrête le processus quand son module a fini.
 await build({ ...common, entryPoints: ['src/main/node-entry.ts'], outfile: 'dist/main/node-entry.js' });
 await viteBuild({ configFile: 'vite.config.mts', logLevel: 'warn', plugins: [net.vitePlugin] });
