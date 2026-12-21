@@ -39,9 +39,11 @@ export interface StepMeetingsProps {
   onChange: (def: MethodDefinition) => void;
   /** Montre l'option « Contrôler les présences » (une seule fois dans le panneau : la méthode n'en a qu'une). */
   withAttendanceOption?: boolean;
+  /** STU-18 : titres des réunions créées au départ du projet pour cette étape, dites dans ce même bloc (rien s'il n'y en a pas). */
+  starters?: readonly string[];
 }
 
-export function StepMeetings({ def, stepKey, canEdit, onChange, withAttendanceOption = true }: StepMeetingsProps) {
+export function StepMeetings({ def, stepKey, canEdit, onChange, withAttendanceOption = true, starters = [] }: StepMeetingsProps) {
   // Dernier refus de l'écran : il disparaît à l'action suivante.
   const [refusal, setRefusal] = useState<string | null>(null);
   // Dernier ajout fait d'un clic (type « Réunion ») : dit, puis effacé à l'action suivante.
@@ -78,7 +80,7 @@ export function StepMeetings({ def, stepKey, canEdit, onChange, withAttendanceOp
   };
   const presences = attendanceCheckOn(def);
   // Lecture seule et rien à dire : rien à montrer.
-  if (!canEdit && meetings.length === 0 && !withAttendanceOption) return null;
+  if (!canEdit && meetings.length === 0 && !withAttendanceOption && starters.length === 0) return null;
   const patch = (m: ExpectedMeeting, change: MeetingPatch) => {
     const r = updateMeeting(def, m.id, change);
     if ('refused' in r) refuse(r.refused);
@@ -213,6 +215,12 @@ export function StepMeetings({ def, stepKey, canEdit, onChange, withAttendanceOp
           >
             Ajouter une réunion
           </Button>
+        </p>
+      )}
+      {starters.length > 0 && (
+        <p className="small" data-starter-meetings>
+          {starters.length === 1 ? 'Réunion créée au départ du projet : ' : 'Réunions créées au départ du projet : '}
+          {starters.join(', ')}.
         </p>
       )}
       {withAttendanceOption &&

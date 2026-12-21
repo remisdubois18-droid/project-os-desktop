@@ -9,6 +9,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -38,6 +39,7 @@ test('impacts réglés dans le Studio, demande approuvée à la main, cumul et �
     await rubrique(nav, 'Méthodes');
     await page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).last().click();
     await page.getByRole('dialog').getByRole('button', { name: 'Créer le brouillon' }).click();
+    await ouvrirReglagesSiEditeur(page);
     await page.getByRole('tab', { name: 'Types d’éléments' }).click();
     const insert = page.getByTestId('changes-studio');
     await expect(insert).toContainText('non réglés');

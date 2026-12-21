@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { launch, sandbox, optionsCreation } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 import { ouvrirToutesLesVersions } from './helpers/studio-galerie';
-import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
+import { ouvrirReglagesDetailles, ouvrirVueSimple } from './helpers/studio-reglages';
 import { rubrique } from './helpers/espaces';
 
 async function ouvrirBrouillon(copie: string | RegExp, nom: string, options: { depliages?: boolean; pret?: RegExp } = {}) {
@@ -153,27 +153,29 @@ test('V2-1 — retrait d’une étape qui porte des documents et une réunion at
   await app.close();
 });
 
-test('les 10 onglets restent atteignables sous « Plus d’options ▸ Réglages détaillés », écrans 1024×640 et 1366×768', async () => {
-  // `depliages: false` : le harnais n'ouvre rien seul, le repliement est celui du produit.
+test('les 10 parties restent atteignables d’un clic sur « Réglages avancés » (audit du 21/12, ERG-01), écrans 1024×640 et 1366×768', async () => {
+  // `depliages: false` : le harnais n'ouvre rien seul ; la bascule de l'éditeur est celle du produit.
   const { app, page } = await ouvrirBrouillon(/^Copier « Méthode par phases » v/, 'Atelier réglages', { depliages: false });
-  // Fermés à l'ouverture : la vue simple n'a aucun onglet.
+  // À l'ouverture : la vue simple, qui n'a aucun onglet ; plus aucun repli dans l'éditeur.
   await expect(page.getByRole('tab')).toHaveCount(0);
-  await expect(page.locator('details.studio-more')).toHaveJSProperty('open', false);
+  await expect(page.locator('#studio-mode-simple')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.studio-editor details.studio-more, .studio-editor details.studio-reglages')).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Validation de la méthode' })).toBeVisible();
   await ouvrirReglagesDetailles(page);
-  const noms = ['Général', 'Champs du projet', 'Types d’éléments', 'Statuts', 'Vues', 'Tableau de bord', 'Étapes', 'Règles de la méthode', 'Modules', 'Simulation'];
+  const noms = ['Général', 'Étapes', 'Champs du projet', 'Types d’éléments', 'Statuts', 'Modules', 'Règles de la méthode', 'Simulation', 'Vues', 'Tableau de bord'];
   const tablist = page.getByRole('tablist', { name: 'Parties de la méthode' });
   await expect(tablist.getByRole('tab')).toHaveText(noms);
   for (const n of noms) {
     await tablist.getByRole('tab', { name: n, exact: true }).click();
     await expect(tablist.getByRole('tab', { name: n, exact: true })).toHaveAttribute('aria-selected', 'true');
   }
-  await page.locator('summary', { hasText: /^Réglages détaillés$/ }).click();
+  await ouvrirVueSimple(page);
   await expect(page.getByRole('tab')).toHaveCount(0);
-  // Au clavier : Entrée sur le résumé rouvre les réglages.
-  await page.locator('summary', { hasText: /^Réglages détaillés$/ }).focus();
+  // Au clavier : Entrée sur « Réglages avancés » rouvre les réglages, Entrée sur « Vue simple » revient à la frise.
+  await page.locator('#studio-mode-advanced').focus();
   await page.keyboard.press('Enter');
   await expect(tablist.getByRole('tab')).toHaveCount(10);
+  await page.locator('#studio-mode-simple').focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('tab')).toHaveCount(0);
 
@@ -211,7 +213,18 @@ test('les 10 onglets restent atteignables sous « Plus d’options ▸ Réglages
 
 /* ------------------------------------------------------------------ Relance 1 (D-158) : essais rouges d'abord */
 
-const cles = (page: Page) => page.locator('#studio-phases code.studio-key').allTextContents();
+// Partie « Étapes » : une seule fiche est rendue ; on ouvre chaque étape de la liste, l'une après l'autre, pour lire sa clé.
+const cles = async (page: Page) => {
+  const boutons = page.getByRole('navigation', { name: 'Étapes et réglages communs' }).locator('ol.studio-phases button');
+  const n = await boutons.count();
+  const lues: string[] = [];
+  for (let i = 0; i < n; i++) {
+    await boutons.nth(i).click();
+    await expect(boutons.nth(i)).toHaveAttribute('aria-current', 'true');
+    lues.push((await page.locator('#studio-phases code.studio-key').textContent()) ?? '');
+  }
+  return lues;
+};
 const actif = (page: Page) =>
   page.evaluate(() => {
     const d = (globalThis as unknown as { document: { activeElement: { tagName: string; textContent: string | null; closest(s: string): unknown } | null } }).document;
@@ -268,7 +281,7 @@ test('point 2 — « Annuler le retrait » ne ment jamais : clé reprise entre-t
   await page.getByRole('tab', { name: 'Étapes', exact: true }).click();
   await page.getByLabel('Libellé de la nouvelle étape').fill('Réalisation');
   await page.getByRole('button', { name: 'Ajouter l’étape' }).click();
-  await page.locator('summary', { hasText: /^Réglages détaillés$/ }).click();
+  await ouvrirVueSimple(page);
   await expect.poll(() => ordre(page)).toHaveLength(3);
   const avant = await ordre(page);
   await activer(page, 'Annuler le retrait');
@@ -283,15 +296,14 @@ test('point 2 — « Annuler le retrait » ne ment jamais : clé reprise entre-t
 
 test('point 5 — vue simple : ni clé de méthode, ni message de validation avec chemin technique', async () => {
   const { app, page } = await ouvrirBrouillon(/^Copier « Méthode par phases » v/, 'Atelier vue simple', { depliages: false });
-  await expect(page.locator('details.studio-more')).toHaveJSProperty('open', false);
+  await expect(page.locator('#studio-mode-simple')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('code')).toHaveCount(0);
   // Une erreur de validation : nom vide (dans les réglages), puis retour à la vue simple.
   await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Général', exact: true }).click();
   await page.getByLabel('Nom de la méthode').fill('');
   await expect(page.locator('.studio-validation.has-errors')).toBeVisible();
-  await page.locator('summary', { hasText: /^Plus d’options$/ }).click();
-  await expect(page.locator('details.studio-more')).toHaveJSProperty('open', false);
+  await ouvrirVueSimple(page);
   const zone = page.getByRole('region', { name: 'Validation de la méthode' });
   await expect(zone).toContainText(/\d+ problèmes? détectés? : [1-9]\d* bloquants?/);
   expect(await zone.innerText()).not.toMatch(/\([a-zA-Z][\w.[\]]*\)/);
