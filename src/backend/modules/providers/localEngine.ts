@@ -9,7 +9,8 @@
  * (SEC-A-2).
  */
 import { nodeProcessHost, type NodeChild } from '../../util/node-process';
-import { appendFileSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOCAL_STT_PASSAGES_SUFFIX } from '../../../core/contracts/api/recordings';
 import { LOCAL_STT_DEFAULT_TIMEOUT_MS, LOCAL_STT_MODEL_FILES, LOCAL_STT_VAD_FILE } from '../../../core/providers/localStt';
@@ -163,12 +164,39 @@ function keepPassage(job: Record<string, unknown>, p: unknown): void {
   }
 }
 
+/** Empreinte SHA-256 de `stt-worker.js`, fixée à la construction (`scripts/build.mjs`) ; absente dans les essais directs. */
+declare const __POS_STT_WORKER_SHA256__: string | null | undefined;
+
+/**
+ * Contrôle du script du processus de travail avant son lancement (SAP-09, EFC-08 de l'audit du 21/12/2026) : l'installation
+ * par compte le range dans un dossier que la session peut modifier ; dans l'application installée, son empreinte doit être
+ * celle fixée à la construction. Rend le motif d'un refus, ou `null`. Hors de l'application installée : rien n'est contrôlé
+ * (moteur d'essai, variables d'essai).
+ */
+export function workerIntegrityProblem(path: string, expected: string | null = typeof __POS_STT_WORKER_SHA256__ === 'string' ? __POS_STT_WORKER_SHA256__ : null, packaged: boolean = appIsPackaged()): string | null {
+  if (!packaged) return null;
+  if (!expected) return 'l’empreinte attendue du moteur manque dans cette construction';
+  let actual: string;
+  try {
+    actual = createHash('sha256').update(readFileSync(path)).digest('hex');
+  } catch {
+    return 'le script du moteur est illisible';
+  }
+  return actual === expected ? null : 'le script du moteur a été modifié depuis l’installation';
+}
+
 /** Lance le processus de travail et lit son protocole JSON sur la sortie standard. */
 function spawnWorker(job: Record<string, unknown>, timeoutMs: number, hooks: LocalSttHooks = {}): Promise<{ line: Record<string, unknown>; child: NodeChild }> {
   return new Promise((resolve, reject) => {
     let child: NodeChild;
     try {
-      child = nodeProcessHost().fork(workerPath(), [], { env: workerEnv(job), serviceName: 'Transcription locale' });
+      const path = workerPath();
+      const tampered = workerIntegrityProblem(path);
+      if (tampered) {
+        reject(new LocalSttError('spawn_failed', `Le moteur de transcription n’a pas été lancé : ${tampered}. Réinstallez Project OS pour le remettre en état.`));
+        return;
+      }
+      child = nodeProcessHost().fork(path, [], { env: workerEnv(job), serviceName: 'Transcription locale' });
     } catch (e) {
       reject(new LocalSttError('spawn_failed', scrubPaths(`Le moteur de transcription n’a pas pu démarrer : ${e instanceof Error ? e.message : String(e)}`)));
       return;

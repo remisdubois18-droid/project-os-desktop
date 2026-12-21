@@ -227,5 +227,14 @@ export const EXTENSION_CODE_MAX_BYTES = 1024 * 1024;
  * en attente d’une acceptation humaine consignée (motif fermé `confirmation_required`), même pour une version
  * installée avant la règle.
  */
+/**
+ * FDP-12 (audit du 21/12/2026) : « Lire des données » et « Réseau : hôtes déclarés » ensemble. Les envois d'une extension ne
+ * passent ni par le masquage ni par un aperçu (contrairement à l'assistant IA) : la personne est avertie, adresses à l'appui,
+ * avant d'accorder la lecture.
+ */
+export const readNetworkWarning = (origins: readonly string[]): string =>
+  `Cette extension peut lire vos données et les envoyer${origins.length > 0 ? ` à : ${origins.join(', ')}` : ' aux adresses qu’elle déclare'}. ` +
+  'Ses envois ne sont ni masqués ni montrés avant de partir, contrairement à l’assistant IA. N’accordez « Lire des données » que sur un projet précis, et seulement si vous faites confiance à ces adresses.';
+
 export const APPLY_NETWORK_WARNING =
   'Cette extension demande aussi l’accès au réseau : une extension reliée au réseau ne peut pas appliquer elle-même ses résultats — tout contenu obtenu par le réseau, y compris la réponse d’un assistant (IA), exige une acceptation humaine consignée. « Appliquer sans confirmation » ne peut donc pas être déclarée ni accordée avec l’accès au réseau.';
