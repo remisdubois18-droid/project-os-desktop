@@ -255,6 +255,8 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   l’autre poste n’est touché qu’une fois le mot de passe vérifié. Si l’ouverture échoue malgré tout, le verrou de l’autre
   poste est remis tel quel. Le poste dont l’espace a été repris ne peut plus rien enregistrer : un message le dit et
   invite à fermer l’espace.
+- Le fichier qui signale qu’un espace est ouvert ne contient plus le nom de l’ordinateur : le message « espace ouvert sur
+  un autre poste » nomme le compte qui l’utilise, et l’historique de l’espace aussi.
 - Si les réglages de ce poste sont abîmés (fichier vide ou tronqué), ils sont repris de leur copie de secours ; sans
   copie lisible, ils repartent à zéro. Dans les deux cas, l’accueil le dit, et vos espaces ne sont pas touchés.
 - Un point d’avancement, une feuille de temps, un point d’ordre du jour, une communication, une décision d’étape ou un

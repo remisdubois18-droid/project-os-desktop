@@ -48,6 +48,6 @@ test('verrou resté sur ce poste avec un numéro vivant : reprise confirmée et 
   const row = journal.locator('tr', { hasText: 'Reprise de l’espace' });
   await expect(row).toHaveCount(1);
   await row.getByRole('button', { name: 'Détail' }).click();
-  await expect(journal).toContainText('il semblait encore ouvert sur ce poste par « Camille »');
+  await expect(journal).toContainText('il semblait encore ouvert sur ce poste par le compte « Camille »');
   await app.close();
 });
