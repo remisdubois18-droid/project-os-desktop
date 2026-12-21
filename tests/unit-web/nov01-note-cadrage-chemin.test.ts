@@ -15,7 +15,7 @@ vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, PDFWorker: class {}, get
 (globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined };
 
 const { simpleMethod } = await import('../../src/core/methods/builtin');
-const { isEmptyValue, sheetGaps, sheetSectionAnchor } = await import('../../src/renderer/features/documents/sheet-gaps');
+const { isEmptyValue, sectionToOpen, sheetGaps, sheetSectionAnchor } = await import('../../src/renderer/features/documents/sheet-gaps');
 const { MOTS } = await import('../../src/renderer/features/documents/mots-modeles');
 
 const scalar = (slot: string, source: string): Binding => ({ slot, kind: 'scalar', source, label: slot });
@@ -32,7 +32,7 @@ describe('sheetGaps', () => {
 
   it('fiche vide : chaque rubrique reliée, une fois, dans l’ordre de la fiche, description en tête', () => {
     const gaps = sheetGaps(simpleMethod, { description: '', fields: {} }, [...bindings, ...bindings]);
-    expect(gaps[0]).toEqual({ key: 'description', label: 'Description', section: null });
+    expect(gaps[0]).toEqual({ key: 'description', label: 'Description', section: null, collapsed: false });
     const computed = new Set(simpleMethod.projectFields.filter((f) => f.formula).map((f) => f.key));
     expect(gaps.slice(1).map((g) => g.key).sort()).toEqual(fieldKeys.filter((k) => !computed.has(k)).sort());
     expect(new Set(gaps.map((g) => g.key)).size).toBe(gaps.length);
@@ -44,7 +44,12 @@ describe('sheetGaps', () => {
     expect(cadrage).toBeDefined();
     const inCadrage = gaps.filter((g) => cadrage!.fields.includes(g.key));
     expect(inCadrage.length).toBeGreaterThan(0);
-    expect(inCadrage.every((g) => g.section === cadrage!.key)).toBe(true);
+    expect(inCadrage.every((g) => g.section === cadrage!.key && g.collapsed)).toBe(true);
+    // « Objectifs » (section « Le projet », dépliée) vient avant, mais c'est « Cadrage », repliée, qui s'ouvre.
+    expect(gaps[0]!.collapsed).toBe(false);
+    expect(sectionToOpen(gaps)).toBe(cadrage!.key);
+    expect(sectionToOpen(gaps.filter((g) => !g.collapsed))).toBe(gaps[0]!.section);
+    expect(sectionToOpen([{ key: 'description', label: 'Description', section: null, collapsed: false }])).toBeNull();
     expect(sheetSectionAnchor(cadrage!.key)).toBe(`fiche-section:${cadrage!.key}`);
   });
 

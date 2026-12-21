@@ -27,7 +27,7 @@ import type { ProjectContext } from '../types';
 import { createDeliverable, deliverableRights } from './create-deliverable-steps';
 import type { StepCall } from './example-model-steps';
 import { MOTS } from './mots-modeles';
-import { sheetGaps, sheetSectionAnchor, type SheetGap } from './sheet-gaps';
+import { sectionToOpen, sheetGaps, sheetSectionAnchor, type SheetGap } from './sheet-gaps';
 
 const stepCall: StepCall = (method, params) => (call as unknown as (m: string, p: unknown) => Promise<never>)(method, params);
 
@@ -121,7 +121,7 @@ export function CreateDeliverableDialog({
   };
 
   const fillSheet = (p: Pending) => {
-    const section = p.gaps.find((g) => g.section !== null)?.section;
+    const section = sectionToOpen(p.gaps);
     onClose();
     ctx.showTab('sheet', section ? { anchor: sheetSectionAnchor(section) } : undefined);
   };

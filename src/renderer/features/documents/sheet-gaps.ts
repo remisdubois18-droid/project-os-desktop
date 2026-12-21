@@ -16,6 +16,8 @@ export interface SheetGap {
   label: string;
   /** Section de la fiche qui porte le champ (`null` pour la description, en tête de fiche). */
   section: string | null;
+  /** La section est repliée à l'ouverture de la fiche (« Cadrage ») : c'est elle qu'il faut déplier. */
+  collapsed: boolean;
 }
 
 /** Vide : absent, `null`, texte blanc ou liste vide. Un nombre 0 ou un booléen faux sont des valeurs. */
@@ -40,13 +42,21 @@ export function sheetGaps(def: MethodDefinition, project: Pick<Project, 'descrip
     else if ('attr' in p && p.attr === 'description') wanted.add('description');
   }
   const out: SheetGap[] = [];
-  if (wanted.has('description') && isEmptyValue(project.description)) out.push({ key: 'description', label: 'Description', section: null });
+  if (wanted.has('description') && isEmptyValue(project.description)) out.push({ key: 'description', label: 'Description', section: null, collapsed: false });
   for (const section of projectFormSections(def)) {
     for (const f of section.fields) {
-      if (wanted.has(f.key) && !f.formula && isEmptyValue(project.fields[f.key])) out.push({ key: f.key, label: f.label, section: section.label === null ? null : section.key });
+      if (wanted.has(f.key) && !f.formula && isEmptyValue(project.fields[f.key])) out.push({ key: f.key, label: f.label, section: section.label === null ? null : section.key, collapsed: section.collapsed });
     }
   }
   return out;
+}
+
+/**
+ * Section à ouvrir sur la fiche : la première section **repliée** qui porte une rubrique vide (elle serait sinon invisible), sinon la
+ * première section qui en porte une ; `null` : rien à viser (description seule).
+ */
+export function sectionToOpen(gaps: readonly SheetGap[]): string | null {
+  return gaps.find((g) => g.collapsed && g.section !== null)?.section ?? gaps.find((g) => g.section !== null)?.section ?? null;
 }
 
 /** Repère d'ouverture d'une section de la fiche projet (`TabOpening.anchor`), lu par la fiche pour la déplier. */
