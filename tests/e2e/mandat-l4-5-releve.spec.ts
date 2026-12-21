@@ -37,7 +37,7 @@ type Item = { id: string; ref: string; rev: number; fields: Record<string, unkno
 const responsable = async (page: Page, id: string) => (await api<Item>(page, 'items.get', { id })).fields.responsable;
 
 async function openPortfolio(page: Page) {
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await vuePortefeuille(page, 'Charge partagée');
 }
 

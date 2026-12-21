@@ -36,7 +36,7 @@ import type { RiskRegister } from '../contracts/api/risks';
 import type { HistoryEvent, Item, Proposal } from '../contracts/entities';
 import type { DashboardBuiltinCard, MethodDefinition, StateCategory } from '../contracts/method';
 import type { CommitteeIndicators } from '../contracts/api/reports';
-import { MEASURE_DISTINCT_TEXT, viewCardEntries, type Cockpit, type CockpitEntry } from '../domain/cockpit';
+import { MEASURE_DISTINCT_TEXT, viewCardEntries, type Cockpit, type CockpitEntry, shownNextAction } from '../domain/cockpit';
 import { BUILTIN_CARD_LABELS, MODULE_DASHBOARD_CARDS, projectDefaultDashboard } from '../domain/dashboard';
 import { formatDateFr } from '../domain/dates';
 import { journalActionText } from '../journal/action-labels';
@@ -313,7 +313,11 @@ function builtinTables(key: DashboardBuiltinCard, input: DashboardPrintInput): P
         ...indicatorTables(input.indicators),
       ];
     case 'prochaine-action':
-      return [entries('Prochaine action', c.nextAction ? [c.nextAction] : [], 'Échéance')];
+    {
+      // ERG-11 (audit du 21/12) : même règle qu'à l'écran — pas de répétition de « En retard » quand cet encart est repris.
+      const next = shownNextAction(c, input.cards.some((x) => x.kind === 'builtin' && x.key === 'retards'));
+      return [entries('Prochaine action', next ? [next] : [], 'Échéance')];
+    }
     case 'prochaine-reunion':
       return [c.noMeetingType ? note('Prochaine réunion', 'La méthode du projet ne prévoit pas de réunions.') : entries('Prochaine réunion', c.nextMeeting ? [c.nextMeeting] : [], 'Date')];
     case 'prochain-jalon':

@@ -18,6 +18,7 @@ import { pickPerson } from './helpers/personne';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 import { autresGestes } from './helpers/autres-gestes';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
     async ([m, p]) => {
@@ -190,6 +191,7 @@ test('capture du micro depuis l’écran de la réunion (source audio simulée) 
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /R-1 Comité de pilotage/ }).click();
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);
     await expect(panel).toContainText('Aucun accord d’enregistrement en vigueur');
     await expect(panel.getByRole('button', { name: 'Démarrer l’enregistrement' })).toBeDisabled();

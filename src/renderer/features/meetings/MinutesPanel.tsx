@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { MeetingDetail, MinutesDraft, MinutesRegenerationConflictDetail, MinutesVersion } from '../../../core/contracts/api/meetings';
 import { isMinutesTemplate } from '../../../core/documents/minutes-sources';
-import { changedSections } from '../../../core/meetings/minutes';
+import { changedSections, editableBody, SECTION_PLACEHOLDERS, storedBody } from '../../../core/meetings/minutes';
 import { ApiError, call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime, restoreFocus } from '../../components/ui';
@@ -140,7 +140,7 @@ function DraftEditor({ detail, draft, reason, setReason }: { detail: MeetingDeta
   const publish = async () => {
     if (changed.length > 0 && !(await save())) return;
     const sent = reason;
-    const r = await run(() => call('meetings.publishMinutes', { meetingId, ...(sent.trim() ? { reason: sent } : {}) }), (v) => `Compte rendu publié : version ${v.version}`);
+    const r = await run(() => call('meetings.publishMinutes', { meetingId, ...(sent.trim() ? { reason: sent } : {}) }), (v) => `Compte rendu validé : version ${v.version}`);
     // Vidé seulement si le motif n'a pas été retouché pendant l'envoi.
     if (r) setReason((t) => (t === sent ? '' : t));
   };
@@ -211,13 +211,15 @@ function DraftEditor({ detail, draft, reason, setReason }: { detail: MeetingDeta
       <div className="meetings-minutes-sections">
         {draft.sections.map((s) => (
           <FormField key={s.key} label={s.title} htmlFor={`meetings-min-${s.key}`}>
+            {/* Audit du 21/12 (NOV-07) : section vide montrée vide, avec un exemple grisé ; laissée vide, elle reste « Aucun élément. ». */}
             <textarea
               id={`meetings-min-${s.key}`}
               data-section-kind={s.kind}
               rows={Math.min(14, Math.max(3, body(s.key).split('\n').length + 1))}
-              value={body(s.key)}
+              value={editableBody(s.kind, body(s.key))}
+              placeholder={SECTION_PLACEHOLDERS[s.kind]}
               disabled={!editable}
-              onChange={(e) => setBodies({ ...bodies, [s.key]: e.target.value })}
+              onChange={(e) => setBodies({ ...bodies, [s.key]: storedBody(s.kind, e.target.value) })}
             />
           </FormField>
         ))}
@@ -265,7 +267,7 @@ function DraftEditor({ detail, draft, reason, setReason }: { detail: MeetingDeta
                   : `Sections qui changeront : ${diff.map((d) => `${d.title} (${CHANGE_LABELS[d.change]})`).join(', ')}.`}
               </>
             ) : (
-              <>Première publication : la version 1 sera figée ; toute correction ultérieure créera une nouvelle version.</>
+              <>Valider le compte rendu le fige (version 1) ; toute correction ultérieure créera une nouvelle version.</>
             )}
           </div>
           <div className="meetings-publish">
@@ -275,7 +277,8 @@ function DraftEditor({ detail, draft, reason, setReason }: { detail: MeetingDeta
               </FormField>
             )}
             <Button variant="primary" disabled={busy || nothingToPublish || draft.sourceChanged === true || (isCorrection && !reason.trim())} onClick={() => void publish()}>
-              Publier la version {nextVersion}
+              {/* Audit du 21/12 (NOV-07) : « Valider », le mot de la personne ; « Marquer la réunion comme tenue » est proposé ensuite. */}
+              {isCorrection ? `Valider la version ${nextVersion}` : 'Valider le compte rendu'}
             </Button>
           </div>
         </>
@@ -442,8 +445,8 @@ export function MinutesPanel({ detail: loaded }: { detail: MeetingDetail }) {
     stamp > 0 && freshDraft && loaded.minutesDraft && freshDraft.rev === loaded.minutesDraft.rev ? { ...loaded, minutesDraft: { ...loaded.minutesDraft, sourceChanged: freshDraft.sourceChanged } } : loaded;
   const draft = detail.minutesDraft;
   const versions = [...detail.minutesVersions].reverse();
-  // Le brouillon est généré à la clôture par le crochet du module (SCR-A2b) ; en cas d'échec, le bouton « Générer le
-  // brouillon » ci-dessous relance.
+  // Le brouillon est généré à la clôture par le crochet du module (SCR-A2b) ; en cas d'échec, le bouton « Commencer le
+  // compte rendu » ci-dessous relance.
   return (
     <div className="meetings-minutes">
       {/* Mandat D-288, r2-source (RD-3a, D-300) : suivi de la transcription et du brouillon après la clôture. */}
@@ -453,16 +456,17 @@ export function MinutesPanel({ detail: loaded }: { detail: MeetingDetail }) {
         <DraftEditor key={`${draft.rev}`} detail={detail} draft={draft} reason={reason} setReason={setReason} />
       ) : (
         <EmptyState
-          title="Aucun brouillon de compte rendu"
+          title="Compte rendu pas encore commencé"
           action={
             detail.editable.content && (
-              <Button variant="primary" disabled={busy} onClick={() => void run(() => call('meetings.generateMinutes', { meetingId: detail.meeting.id }), 'Brouillon généré')}>
-                Générer le brouillon
+              <Button variant="primary" disabled={busy} onClick={() => void run(() => call('meetings.generateMinutes', { meetingId: detail.meeting.id }), 'Compte rendu commencé')}>
+                Commencer le compte rendu
               </Button>
             )
           }
         >
-          Le brouillon reprend, selon le type « {detail.meetingType.label} », les sections : {detail.meetingType.sections.map((s) => s.title).join(', ')}.
+          Le compte rendu s’ouvre prérempli avec l’ordre du jour et ce qui a été noté ou décidé ; vous écrivez ensuite dans chaque rubrique. Rubriques du type «{' '}
+          {detail.meetingType.label} » : {detail.meetingType.sections.map((s) => s.title).join(', ')}.
           <ErrorBanner error={error} />
         </EmptyState>
       )}

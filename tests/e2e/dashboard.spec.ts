@@ -42,7 +42,7 @@ test('tableau de bord composé : Studio, publication, projet, lien vers la vue, 
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Tableau de bord' }).click();
-  await expect(page.getByText(/Par défaut : En retard, Blocages, Prochain jalon, Décisions attendues, Avancement/)).toBeVisible(); // UX-N06 (C5, D-392)
+  await expect(page.getByText(/Par défaut : En retard, Blocages, Prochain jalon, Décisions attendues, Prochaine action, Prochaine réunion, Avancement/)).toBeVisible(); // UX-N06 (C5, D-392), ERG-11
   await page.getByRole('button', { name: 'Composer le tableau de bord' }).click();
   const list = page.getByRole('list', { name: 'Encarts du tableau de bord' });
   // Défaut : dix encarts du logiciel, « Documents à examiner » (NOUVEAU-C-9) et « Météo du projet » (BAO-7, D-259),

@@ -17,7 +17,9 @@ describe('textes du Planning', () => {
     expect(m.LABELS_UNREAD).toBe('Votre compte ne lit pas les étiquettes de ce projet.');
     expect(m.COLUMNS_UNREAD).toBe('Votre compte ne lit pas les colonnes du tableau.');
     expect(m.NO_ASSIGNEE).toBe('Les éléments de cette vue n’ont pas de responsable.');
-    expect(m.columnsReason('none')).toBe('Ce projet n’a pas de tableau pour ces éléments.');
+    expect(m.columnsReason('none')).toBe('Possible avec un tableau Kanban ; ce projet n’en a pas.');
+    // ERG-06 (audit du 21/12) : Planning sans élément daté.
+    expect(m.NOTHING_DATED).toBe('Ajoutez une action avec une date de début ou une échéance pour la voir ici.');
     expect(m.columnsReason('several')).toBe('Ce projet a plusieurs tableaux : choisissez le regroupement dans le tableau.');
     expect(m.columnsReason('mixed')).toBe('Les éléments de cette vue n’ont pas un tableau commun.');
   });

@@ -183,14 +183,14 @@ test('séance : réserve saisie en séance, console, clôture, brouillon, public
 
   // 6. Le brouillon est déjà là après la clôture, sans « Générer » ni autre ouverture.
   await r1.getByRole('tab', { name: 'Compte rendu' }).click();
-  await expect(r1.getByRole('button', { name: 'Générer le brouillon' })).toHaveCount(0);
+  await expect(r1.getByRole('button', { name: 'Commencer le compte rendu' })).toHaveCount(0);
   await expect(r1.getByLabel('Participants', { exact: true })).toHaveValue('Présents : Alex\nAbsents : Sam');
   await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/Hébergement interne à confirmer\./);
   await expect.soft(r1.getByLabel('Réserves ouvertes')).toHaveValue(/RS-1 Hébergement non validé.*sponsor.*Ouverte/);
   await shot(page, 'e3-04-brouillon-apres-cloture');
 
   // 7. Publication.
-  await r1.getByRole('button', { name: 'Publier la version 1' }).click();
+  await r1.getByRole('button', { name: 'Valider le compte rendu' }).click();
   await expect(r1.locator('details[data-version="1"]')).toContainText('Figée');
   await expect(r1.locator('details[data-version="1"]')).toContainText('RS-1 Hébergement non validé');
 

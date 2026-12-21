@@ -11,6 +11,7 @@ import { TEAMS_RECENT, teamsDocx } from '../helpers/teams-docx';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 
 const NOTICE = { purpose: 'Rédiger le compte rendu.', controller: 'Direction de projet', recipients: 'Équipe projet', contact: 'Claire', other: '' };
 
@@ -57,6 +58,7 @@ test('transcription Teams en Word : importée, intervenants repris, brouillon pa
     await ouvrirProjet(page, 'Partenariat');
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /R-1 / }).click();
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);
     await panel.getByLabel('Les participants ont reçu l’information ci-dessus').check();
 
@@ -96,7 +98,7 @@ test('transcription Teams en Word : importée, intervenants repris, brouillon pa
     await expect(spoken).toContainText('Enregistrement retenu : COPIL du partenaire.docx.');
     await spoken.getByRole('button', { name: 'Un point commence ici' }).nth(1).click();
     await spoken.getByRole('button', { name: '1. Ouverture' }).click();
-    await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
+    await r1.getByRole('button', { name: 'Commencer le compte rendu' }).click();
     await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/Marie Martin : Bonjour à tous, nous ouvrons le COPIL du partenaire\./);
     await shot(page, 'us041-02-brouillon');
   } finally {

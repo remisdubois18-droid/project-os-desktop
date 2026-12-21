@@ -24,7 +24,7 @@ async function invoke<T>(page: Page, method: string, params: unknown): Promise<T
 }
 
 async function openPriorities(page: Page): Promise<void> {
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await expect(page.getByRole('heading', { level: 1, name: 'Portefeuille' })).toBeVisible();
   await vuePortefeuille(page, 'Priorités');
   await expect(page.locator('[data-priorities="avertissement"]')).toHaveText('Aide à la décision : ce classement ne change rien aux projets.');

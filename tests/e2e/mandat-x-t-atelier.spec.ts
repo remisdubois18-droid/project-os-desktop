@@ -13,6 +13,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { api, ouvrirSondages, type SurveyLite } from '../fixtures/sondages/e2e';
 import { fromTemplate } from '../../src/core/surveys';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 
 const PRESENTS = ['Marie Martin', 'Paul Durand'];
 const IDEE = 'Afficher les horaires à l’entrée';
@@ -20,6 +21,7 @@ const IDEE = 'Afficher les horaires à l’entrée';
 async function ouvrirReunion(page: Page, ref: string): Promise<{ view: Locator; panel: Locator }> {
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator(`.meetings-row[data-item-ref="${ref}"]`).click();
+  await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
   const view = page.locator(`.meetings-meeting[data-meeting-ref="${ref}"]`);
   await expect(view).toBeVisible();
   return { view, panel: view.locator('[data-survey="reunion"]') };

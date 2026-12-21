@@ -17,10 +17,12 @@ export const SCALE_TOO_FINE = 'Cette échelle est trop fine pour une durée auss
 export const LABELS_UNREAD = 'Votre compte ne lit pas les étiquettes de ce projet.';
 export const COLUMNS_UNREAD = 'Votre compte ne lit pas les colonnes du tableau.';
 export const NO_ASSIGNEE = 'Les éléments de cette vue n’ont pas de responsable.';
+/** Audit du 21/12/2026 (ERG-06) : Planning sans élément daté — ce qu'il faut faire pour y voir un élément. */
+export const NOTHING_DATED = 'Ajoutez une action avec une date de début ou une échéance pour la voir ici.';
 export const MANY_LABELS_NOTE = 'Un élément qui porte plusieurs étiquettes apparaît dans chacun de ses groupes.';
 
 const COLUMNS_REASONS: Record<ColumnsUnavailable, string> = {
-  none: 'Ce projet n’a pas de tableau pour ces éléments.',
+  none: 'Possible avec un tableau Kanban ; ce projet n’en a pas.',
   several: 'Ce projet a plusieurs tableaux : choisissez le regroupement dans le tableau.',
   mixed: 'Les éléments de cette vue n’ont pas un tableau commun.',
 };
