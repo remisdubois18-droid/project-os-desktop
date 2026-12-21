@@ -244,6 +244,16 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Créer un livrable avec son modèle, remplacer un brouillon de modèle, diffuser une édition dans un nouveau document,
   ajouter une personne avec sa capacité, ou changer l’état d’une fiche suivie sur le tableau : en cas d’arrêt en cours
   de route, rien n’est enregistré à moitié ; on recommence simplement le geste.
+- Réunions : une note ou une correction du compte rendu tapée sans être enregistrée n’est plus copiée en clair dans les
+  fichiers du navigateur de l’application ; sa copie de secours est gardée dans l’espace chiffré et toujours proposée à la
+  reprise. Une copie laissée par une version précédente est reprise puis effacée.
+- Envoi à une IA en ligne : les mentions de santé (« arrêt maladie », « handicap », « hospitalisation »…) et les mots de
+  passe ou clés annoncés (« mot de passe : … ») sont remplacés par des étiquettes (« Santé 1 », « Secret 1 ») avant
+  l’envoi, comptés à l’aperçu et remis en clair dans la réponse sur ce poste.
+- Services d’IA : la liste, le réglage d’une connexion, la fenêtre d’accord et chaque aperçu disent où les données sont
+  traitées (sur ce poste, Union européenne, États-Unis, Chine…) et s’il existe un contrat de sous-traitance connu.
+- Sous Windows, un lien de réunion copié comme secret n’entre plus dans l’historique du presse-papiers (Windows + V) ni
+  dans sa synchronisation entre appareils.
 
 ## 0.9.0
 
