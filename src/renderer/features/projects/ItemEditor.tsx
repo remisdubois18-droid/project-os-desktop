@@ -7,7 +7,7 @@ import { DELIVERABLE_LINK_KIND } from '../../../core/documents/deliverable-item'
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { DEROGATE_BUTTON, DEROGATION_HINT, SUBMIT_COMMENT, SUBMIT_DEROGATION, commentLabel, derogationLabel } from './status-texts';
 import type { FieldValue, HistoryEvent, Item, Link, MethodVersionRecord, MilestoneDecision, TransitionOption } from '../../../core/contracts/entities';
-import type { MethodDefinition } from '../../../core/contracts/method';
+import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { resolveQualityConfig } from '../../../core/quality/config';
 import { decisionPlace, FOLLOWED_KIND, followedFrom, RESERVES_DECISION_LABEL } from '../../../core/quality/reserve-follow';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
@@ -53,6 +53,8 @@ import { DeletedItemBanner, useRestoreItem } from '../../components/restore-item
 import { askConfirm } from '../../components/confirm-dialog';
 import { itemFieldMarks } from '../registry';
 import { MoreHelp } from '../../components/MoreHelp';
+import { useNavigation } from '../../shell/navigation';
+import './item-editor-lead.css';
 
 /* ------------------------------------------------------------------ Éléments reliés (tranche suites-libelles) */
 
@@ -262,6 +264,7 @@ export function ItemEditor({
   readOnly?: string | null;
 }) {
   const toast = useToast();
+  const nav = useNavigation();
   const existing = useQuery(
     () => (target.mode === 'edit' ? call('items.get', { id: target.itemId }) : Promise.resolve(null)),
     [target.mode === 'edit' ? target.itemId : null],
@@ -413,7 +416,8 @@ export function ItemEditor({
       if (target.mode === 'create') {
         const input = Object.fromEntries(Object.entries(currentValues).filter(([k]) => !type.fields.find((f) => f.key === k)?.formula));
         saved = await call('items.create', { projectId, typeKey: type.key, title: currentTitle, fields: input, ...(phaseEdit !== undefined ? { phase: phaseEdit } : {}) });
-        toast.success(`Création enregistrée : ${saved.ref}`);
+        // NOV-19 (audit du 21/12) : la notification nomme l'élément par son titre, la référence après.
+        toast.success(`« ${saved.title} » créé (${saved.ref})`);
         revealCreated(saved.ref);
       } else {
         if (!item) return null;
@@ -437,7 +441,7 @@ export function ItemEditor({
           fields: patch,
           ...(phaseEdit !== undefined ? { phase: phaseEdit } : {}),
         });
-        toast.success(`Modifications enregistrées : ${saved.ref}`);
+        toast.success(`« ${saved.title} » enregistré (${saved.ref})`);
       }
       setTitle(null);
       setEdits(null);
@@ -534,13 +538,68 @@ export function ItemEditor({
     const warning = (incoming > 0 ? `\n\nAttention : ${plural(incoming, 'élément en dépend', 'éléments en dépendent')} ; la dépendance sera signalée en conflit.` : '') + childrenWarning(items, item.id);
     if (!(await askConfirm({ title: 'Supprimer cet élément ?', message: `Supprimer ${item.ref} « ${item.title} » ? Vous pourrez le restaurer depuis la rubrique « Éléments supprimés » du projet.${warning}`, confirmLabel: 'Supprimer l’élément', cancelLabel: 'Garder l’élément' }))) return;
     try {
-      await call('items.delete', { id: item.id, rev: item.rev });
-      toast.success(`Suppression enregistrée : ${item.ref}`);
+      const deleted = await call('items.delete', { id: item.id, rev: item.rev });
+      // NOV-19, ERG-05 (audit du 21/12) : le titre, « Annuler » pendant au moins 10 secondes (restauration ordinaire, mêmes contrôles
+      // que depuis la corbeille), et le chemin vers les éléments supprimés.
+      toast.success(`« ${item.title} » est dans la corbeille (${item.ref})`, {
+        actions: [
+          {
+            label: 'Annuler',
+            run: () => {
+              void call('items.restore', { id: item.id, rev: deleted.rev })
+                .then((r) => toast.success(`« ${r.title} » est restauré (${r.ref})`))
+                .catch((e: unknown) => toast.error('La restauration a échoué', [toApiError(e).message]));
+            },
+          },
+          { label: 'Voir les éléments supprimés', run: () => nav.navigate({ kind: 'project', projectId, tab: 'tab:trash' }) },
+        ],
+      });
       onClose();
     } catch (err) {
       setError(toApiError(err));
     }
   };
+
+  // NOV-10 point 3, ERG-03 (audit du 21/12) : champs « responsable » et « échéance » de la méthode (rôles), montrés sous le titre ;
+  // les autres sections gardent leur ordre. Rien n'est masqué ni retiré.
+  const leadKeys = [type.roles?.assignee, type.roles?.due].filter((k): k is string => !!k);
+  const leadFields = leadKeys.map((k) => type.fields.find((f) => f.key === k)).filter((f): f is NonNullable<typeof f> => !!f);
+  const leadSet = new Set(leadFields.map((f) => f.key));
+  const restSections = formSections(type)
+    .map((section) => ({ ...section, fields: section.fields.filter((f) => !leadSet.has(f.key)) }))
+    .filter((section) => section.fields.length > 0);
+  const renderField = (f: FieldDef) => (
+    <div key={f.key} className={f.type === 'longtext' || f.type === 'multienum' ? 'span-2' : ''}>
+      <FormField label={f.label} htmlFor={`item-f-${f.key}`} required={f.required} hint={fieldHint(f)} error={issues.get(`fields.${f.key}`)}>
+        {type.roles?.description === f.key && f.type === 'longtext' && !f.formula ? (
+          <DescriptionField
+            key={item?.id ?? 'new'}
+            id={`item-f-${f.key}`}
+            name={f.key}
+            value={typeof currentValues[f.key] === 'string' ? (currentValues[f.key] as string) : ''}
+            onChange={(v) => {
+              beginEdit();
+              setEdits((e) => ({ ...(e ?? {}), [f.key]: v }));
+            }}
+            readOnly={!!item?.deletedAt}
+          />
+        ) : (
+          <FieldInput
+            def={f}
+            id={`item-f-${f.key}`}
+            value={currentValues[f.key]}
+            onChange={(v) => {
+              beginEdit();
+              setEdits((e) => ({ ...(e ?? {}), [f.key]: v }));
+            }}
+            referenceOptions={referenceOptions(f.refType)}
+          />
+        )}
+      </FormField>
+      {/* Chantier IA-ANON (relance 1) : marque d'un module à côté du champ (« rempli par l'assistant »). */}
+      {item && itemFieldMarks().map((m) => m.renderField && <div key={m.key}>{m.renderField({ projectId, item, type, dirty, fieldKey: f.key })}</div>)}
+    </div>
+  );
 
   const heading = target.mode === 'create' ? `${type.label} — création` : item ? `${item.ref} — ${item.title}` : type.label;
 
@@ -568,7 +627,21 @@ export function ItemEditor({
                 {busy ? 'Enregistrement en cours…' : dirty ? 'Modifications non enregistrées' : target.mode === 'edit' && item ? 'Toutes les modifications sont enregistrées' : ''}
               </span>
               <Button onClick={requestClose}>Annuler</Button>
-              <Button variant="primary" type="submit" form="item-form" disabled={busy || !currentTitle.trim() || (target.mode === 'edit' && !item)}>
+              {/* NOV-10 point 4 (audit du 21/12) : la raison d'un « Créer » grisé est écrite. */}
+              {!busy && !currentTitle.trim() && (
+                <span className="small muted" id="item-submit-why" data-testid="item-submit-why">
+                  Donnez un titre
+                </span>
+              )}
+              {/* ERG-07 (audit du 21/12) : rien à enregistrer, « Enregistrer » est grisé — plus de bouton actif à côté de « Toutes les
+                  modifications sont enregistrées ». */}
+              <Button
+                variant="primary"
+                type="submit"
+                form="item-form"
+                disabled={busy || !currentTitle.trim() || (target.mode === 'edit' && (!item || !dirty))}
+                aria-describedby={!busy && !currentTitle.trim() ? 'item-submit-why' : undefined}
+              >
                 {target.mode === 'create' ? 'Créer' : 'Enregistrer'}
               </Button>
             </>
@@ -667,42 +740,13 @@ export function ItemEditor({
               </MoreHelp>
             </>
           )}
-          <FormSections
-            sections={formSections(type)}
-            hasError={(f) => issues.has(`fields.${f.key}`)}
-            renderField={(f) => (
-              <div key={f.key} className={f.type === 'longtext' || f.type === 'multienum' ? 'span-2' : ''}>
-                <FormField label={f.label} htmlFor={`item-f-${f.key}`} required={f.required} hint={fieldHint(f)} error={issues.get(`fields.${f.key}`)}>
-                  {type.roles?.description === f.key && f.type === 'longtext' && !f.formula ? (
-                    <DescriptionField
-                      key={item?.id ?? 'new'}
-                      id={`item-f-${f.key}`}
-                      name={f.key}
-                      value={typeof currentValues[f.key] === 'string' ? (currentValues[f.key] as string) : ''}
-                      onChange={(v) => {
-                        beginEdit();
-                        setEdits((e) => ({ ...(e ?? {}), [f.key]: v }));
-                      }}
-                      readOnly={!!item?.deletedAt}
-                    />
-                  ) : (
-                    <FieldInput
-                      def={f}
-                      id={`item-f-${f.key}`}
-                      value={currentValues[f.key]}
-                      onChange={(v) => {
-                        beginEdit();
-                        setEdits((e) => ({ ...(e ?? {}), [f.key]: v }));
-                      }}
-                      referenceOptions={referenceOptions(f.refType)}
-                    />
-                  )}
-                </FormField>
-                {/* Chantier IA-ANON (relance 1) : marque d'un module à côté du champ (« rempli par l'assistant »). */}
-                {item && itemFieldMarks().map((m) => m.renderField && <div key={m.key}>{m.renderField({ projectId, item, type, dirty, fieldKey: f.key })}</div>)}
-              </div>
-            )}
-          />
+          {/* NOV-10 point 3, ERG-03 (audit du 21/12) : responsable et échéance juste sous le titre (rôles de la méthode). */}
+          {leadFields.length > 0 && (
+            <div className="form-grid item-lead-fields" data-testid="item-lead-fields">
+              {leadFields.map(renderField)}
+            </div>
+          )}
+          <FormSections sections={restSections} hasError={(f) => issues.has(`fields.${f.key}`)} renderField={renderField} />
           </fieldset>
         </form>
         {item && (
@@ -795,15 +839,22 @@ export function ItemEditor({
               </fieldset>
             )}
             <fieldset className="item-read-only-frame" disabled={!!readOnly}>
-              <CardReuse item={item} def={method.definition} projectId={projectId} items={items} dirty={dirty} onOpenItem={onOpenItem} />
               <ItemProgressSection key={`progress:${item.id}`} item={item} def={method.definition} items={items} />
             </fieldset>
-            <WbsSection item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} />
             <RelatedItemsSection key={`related:${item.id}`} item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} onShowDecisions={onShowDecisions} />
-            <fieldset className="item-read-only-frame" disabled={!!readOnly}>
-              <CardAutomations key={`${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
-              <StatusRepeatSection key={`status-repeat:${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
-            </fieldset>
+            {/* NOV-17, ERG-03 (audit du 21/12) : gestes rares sous un seul « Plus d'options », replié — copier, garder comme modèle,
+                sous-éléments, automatismes, répétition. Archiver suit plus bas, avec « Terminé ». */}
+            <details className="item-more" data-testid="item-more">
+              <summary>Plus d’options</summary>
+              <fieldset className="item-read-only-frame" disabled={!!readOnly}>
+                <CardReuse item={item} def={method.definition} projectId={projectId} items={items} dirty={dirty} onOpenItem={onOpenItem} />
+              </fieldset>
+              <WbsSection item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} />
+              <fieldset className="item-read-only-frame" disabled={!!readOnly}>
+                <CardAutomations key={`${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
+                <StatusRepeatSection key={`status-repeat:${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
+              </fieldset>
+            </details>
             <CardComments itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />
             {!type.traits.includes('meeting') && !type.traits.includes('document') && <CardFiles itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />}
             <section>

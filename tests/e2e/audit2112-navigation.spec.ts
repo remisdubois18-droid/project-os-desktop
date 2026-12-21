@@ -185,6 +185,37 @@ test('audit du 21/12, navigation : réunion, compte rendu, budget, planning, ris
     await fenetre(app, 1366, 768);
     await ouvrirProjet(page, 'Refonte');
 
+    // --- Fiche d'une action (NOV-17, ERG-03, ERG-07, NOV-10 points 3 et 4, NOV-19, ERG-05).
+    await ongletProjet(page, 'Actions', { exact: true });
+    await page.locator('.project-header .create-group').getByRole('button', { name: '+ Action' }).click();
+    const fiche = page.getByRole('dialog');
+    await expect(fiche.getByTestId('item-submit-why')).toHaveText('Donnez un titre');
+    await expect(fiche.getByRole('button', { name: 'Créer' })).toBeDisabled();
+    // Responsable et Échéance juste sous le Titre, avant la description.
+    const ordre = await fiche.locator('#item-title, #item-f-responsable, #item-f-echeance, #item-f-description').evaluateAll((els) => els.map((e) => (e as unknown as { id: string }).id));
+    expect(ordre.slice(0, 3)).toEqual(['item-title', 'item-f-responsable', 'item-f-echeance']);
+    // Barre de mise en forme : cachée tant qu'on n'écrit pas dans la description.
+    await expect(fiche.locator('.rich-editor-bar')).toBeHidden();
+    await fiche.locator('#item-f-description [contenteditable="true"]').click();
+    await expect(fiche.locator('.rich-editor-bar')).toBeVisible();
+    await fiche.getByLabel('Titre').fill('Demander trois devis');
+    await expect(fiche.getByTestId('item-submit-why')).toHaveCount(0);
+    await fiche.getByRole('button', { name: 'Créer' }).click();
+    await expect(page.locator('.toasts')).toContainText('« Demander trois devis » créé');
+    await page.getByRole('button', { name: /Demander trois devis/ }).first().click();
+    const ouverte = page.getByRole('dialog');
+    await expect(ouverte.getByTestId('item-save-state')).toHaveText('Toutes les modifications sont enregistrées');
+    await expect(ouverte.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
+    await expect(ouverte.getByTestId('item-more')).not.toHaveAttribute('open', '');
+    await shot(page, 'audit2112-nav-06-fiche-action');
+    await ouverte.getByRole('button', { name: 'Supprimer' }).click();
+    await page.getByRole('dialog', { name: 'Supprimer cet élément ?' }).getByRole('button', { name: 'Supprimer l’élément' }).click();
+    const avis = page.locator('.toast', { hasText: '« Demander trois devis » est dans la corbeille' });
+    await expect(avis).toBeVisible();
+    await expect(avis.getByRole('button', { name: 'Voir les éléments supprimés' })).toBeVisible();
+    await avis.getByRole('button', { name: 'Annuler' }).click();
+    await expect(page.locator('.toasts')).toContainText('« Demander trois devis » est restauré');
+
     // --- NOV-19 : « Corbeille du projet » sous le menu du projet.
     await page.getByTestId('project-menu-trash').click();
     await expect(page.locator('[data-tab="tab:trash"][aria-current="page"]')).toBeVisible();
