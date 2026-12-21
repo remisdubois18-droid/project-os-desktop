@@ -11,16 +11,18 @@
  * 4. couvert par un accord : accepté ; sinon refusé (`FORBIDDEN`, `details.reason = 'path_not_chosen'`).
  * Un accord d'écriture d'un fichier (« Enregistrer sous ») sert **une fois** : il est consommé par la première écriture
  * réussie ; le fichier écrit reste lisible le temps de l'accord (rangement d'un export comme document). Un dossier choisi
- * couvre ce qu'il contient, en lecture et en écriture, le temps de l'accord.
+ * couvre ce qu'il contient le temps de l'accord, pour le seul geste annoncé à la fenêtre (`purpose`, SAP-03) et avec son
+ * accès (lecture, ou lecture et écriture) ; sans geste annoncé, en lecture seulement ; un dossier d'espace, aucun accord. Un
+ * dossier tapé puis autorisé (`shell.confirmPath`) couvre ce qu'il contient avec l'accès demandé, pour toute méthode.
  * Les chemins sont comparés sur le chemin réel (liens des dossiers résolus, `realPathOf`), à la casse près sous Windows.
  * Un chemin qui porte un segment `..` est refusé (`VALIDATION`) : `resolve` le replie sur le texte alors que le système
  * résout d'abord les liens, et la garde jugerait un autre fichier que celui ouvert.
  * L'accord d'écriture d'un fichier est réservé dès qu'un appel l'utilise (deux appels simultanés n'écrivent pas deux fois),
  * puis rendu si l'appel échoue. Les accords sont oubliés quand l'espace ouvert change (`clear`).
  */
-import { isAbsolute, relative, sep, win32 } from 'node:path';
+import { isAbsolute, posix, win32 } from 'node:path';
 import type { ApiResponse } from '../../core/contracts/api';
-import { guardedPathParams, PATH_GRANT_MAX_MS, PATH_GRANT_TTL_MS, PATH_NOT_CHOSEN, type PathAccess, type PathNotChosenDetails } from '../../core/contracts/path-access';
+import { DIRECTORY_PURPOSES, guardedPathParams, NETWORK_GUARDED_PATH_PARAMS, PATH_GRANT_MAX_MS, PATH_GRANT_TTL_MS, PATH_NOT_CHOSEN, type PathAccess, type PathNotChosenDetails } from '../../core/contracts/path-access';
 import { isSymbolicLinkPath, LINK_REFUSAL } from '../util/bounded-file';
 import { isNetworkPath, realPathOf } from '../util/paths';
 
@@ -28,6 +30,8 @@ interface Grant {
   scope: 'file' | 'dir';
   read: boolean;
   write: boolean;
+  /** Paramètres (`méthode.clé`) que l'accord permet ; absent : tous (SAP-03 : dossier choisi pour un geste précis). */
+  uses?: readonly string[];
   /** Fin de l'accord s'il ne sert plus : 2 heures après le choix ou le dernier appel accepté qui l'a utilisé. */
   expiresAt: number;
   /** Fin de l'accord quels que soient ses usages : 8 heures après le choix (D-461). */
@@ -58,6 +62,10 @@ export interface PathGrantsOptions {
 export const DOTDOT_REFUSAL =
   'Ce chemin contient « .. » : rien n’a été lu ni écrit. Choisissez le fichier ou le dossier avec le bouton prévu, ou écrivez son chemin complet sans « .. ».';
 const hasDotDot = (path: string) => path.split(/[\\/]/).includes('..');
+
+/** Chemin réseau non choisi passé à une méthode qui le toucherait (SAP-02) : refusé sans contacter le serveur. */
+export const NETWORK_NOT_CHOSEN_MESSAGE =
+  'Chemin réseau : rien n’a été lu sur ce serveur. Choisissez ce dossier avec « Parcourir… » plutôt que de le taper.';
 
 export const PATH_NOT_CHOSEN_MESSAGE =
   'Ce chemin n’a pas été choisi dans une fenêtre du système pendant cette session : rien n’a été lu ni écrit. Choisissez-le avec le bouton prévu.';
@@ -101,8 +109,10 @@ export class PathGrants {
   }
 
   private within(dir: string, target: string): boolean {
-    const rel = relative(dir, target);
-    return rel === '' || (!isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${sep}`));
+    // Règles de chemin de la plate-forme jugée (Windows simulé dans les essais : chemins réseau comparés sur leur texte).
+    const p = this.platform === 'win32' ? win32 : posix;
+    const rel = p.relative(dir, target);
+    return rel === '' || (!p.isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${p.sep}`));
   }
 
   private add(path: string, grant: Omit<Grant, 'expiresAt' | 'hardExpiresAt'>): void {
@@ -133,9 +143,15 @@ export class PathGrants {
         if (typeof path === 'string') this.add(path, { scope: 'file', read: true, write: true });
         return;
       }
-      case 'shell.chooseDirectory':
-        if (typeof result === 'string') this.add(result, { scope: 'dir', read: true, write: true });
+      case 'shell.chooseDirectory': {
+        // SAP-03 : l'accord suit le geste annoncé (`purpose`) ; sans geste, lecture du contenu seulement.
+        if (typeof result !== 'string') return;
+        const purpose = (params as { purpose?: unknown } | null)?.purpose;
+        const known = typeof purpose === 'string' && Object.prototype.hasOwnProperty.call(DIRECTORY_PURPOSES, purpose) ? DIRECTORY_PURPOSES[purpose as keyof typeof DIRECTORY_PURPOSES] : null;
+        if (!known) this.add(result, { scope: 'dir', read: true, write: false });
+        else if (known.access !== null) this.add(result, { scope: 'dir', read: true, write: known.access === 'writeDir', uses: known.uses });
         return;
+      }
       case 'shell.confirmPath': {
         const r = result as { confirmed?: unknown; path?: unknown } | null;
         const access = (params as { access?: unknown } | null)?.access;
@@ -164,12 +180,13 @@ export class PathGrants {
    * Accord valide qui couvre `target` (forme comparable) pour cet accès, ou `null`. Ne le prolonge pas : la prolongation n'a
    * lieu que si tout l'appel est accepté (`check`).
    */
-  private covering(target: string, access: PathAccess): { key: string; grant: Grant } | null {
+  private covering(target: string, access: PathAccess, use: string | null): { key: string; grant: Grant } | null {
     const now = this.now();
     const write = wantsWrite(access);
     for (const [key, grant] of this.grants) {
       if (!this.alive(grant, now)) continue;
       if (write ? !grant.write : !grant.read) continue;
+      if (grant.uses && (use === null || !grant.uses.includes(use))) continue;
       if (grant.scope === 'file' ? isFileAccess(access) && key === target : this.within(key, target)) return { key, grant };
     }
     return null;
@@ -197,11 +214,20 @@ export class PathGrants {
       for (const g of used) g.expiresAt = Math.min(now + this.ttl, g.hardExpiresAt);
       return null;
     };
+    // Paramètres hors de la garde dont un chemin réseau non choisi serait touché (SAP-02) : jugés sur leur seul texte.
+    for (const key of Object.prototype.hasOwnProperty.call(NETWORK_GUARDED_PATH_PARAMS, method) ? NETWORK_GUARDED_PATH_PARAMS[method]! : []) {
+      const path = (params as Record<string, unknown>)[key];
+      if (typeof path !== 'string' || !isNetworkPath(path, this.platform)) continue;
+      const target = this.canon(path);
+      const inRoot = [ctx.workspaceDir, ctx.documentsDir].some((root) => root && isNetworkPath(root, this.platform) && this.within(this.canon(root), target));
+      if (!hasDotDot(path) && (inRoot || this.covering(target, 'readDir', `${method}.${key}`))) continue;
+      return refuse({ ok: false, error: { code: 'VALIDATION', message: NETWORK_NOT_CHOSEN_MESSAGE, details: { path, network: true } } });
+    }
     for (const [key, access] of Object.entries(guardedPathParams(method))) {
       const path = (params as Record<string, unknown>)[key];
       if (typeof path !== 'string' || path === '') continue;
       try {
-        const verdict = this.judge(key, path, access, ctx, taken, used);
+        const verdict = this.judge(method, key, path, access, ctx, taken, used);
         if (verdict === 'ok') continue;
         if (typeof verdict === 'string') pending.push({ key, path, access, target: verdict });
         else return refuse(verdict);
@@ -227,7 +253,7 @@ export class PathGrants {
   }
 
   /** `'ok'` : permis ; une réponse : refus ; sinon la forme comparable du chemin, à chercher parmi les chemins connus. */
-  private judge(key: string, path: string, access: PathAccess, ctx: PathGateContext, taken: Grant[], used: Grant[]): 'ok' | ApiResponse | string {
+  private judge(method: string, key: string, path: string, access: PathAccess, ctx: PathGateContext, taken: Grant[], used: Grant[]): 'ok' | ApiResponse | string {
     if (!this.absolute(path)) return this.notChosen(key, path, access);
     if (hasDotDot(path)) return { ok: false, error: { code: 'VALIDATION', message: DOTDOT_REFUSAL, details: { path, dotdot: true } } };
     const target = this.canon(path);
@@ -237,7 +263,7 @@ export class PathGrants {
       return { ok: false, error: { code: 'VALIDATION', message: LINK_REFUSAL(path), details: { path, link: true } } };
     }
     if (this.freeRoots.some((root) => this.within(root, target))) return 'ok';
-    const cover = this.covering(target, access);
+    const cover = this.covering(target, access, `${method}.${key}`);
     if (cover) {
       used.push(cover.grant);
       // Écriture d'un fichier : l'accord est réservé tout de suite (usage unique, même pour des appels simultanés).

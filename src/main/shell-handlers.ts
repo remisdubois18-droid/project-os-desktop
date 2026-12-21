@@ -9,7 +9,7 @@ import type { PathAccess } from '../core/contracts/path-access';
 import { PosError } from '../core/contracts/errors';
 import type { Handlers } from '../backend/modules/types';
 import { PREVIEW_PREFIX } from '../backend/modules/documents/conversions';
-import { isNetworkPath, isWithinDirectory, realPathOf } from '../backend/util/paths';
+import { isNetworkPath, isWithinAnyRoot, realPathOf } from '../backend/util/paths';
 import { broadFolderOf } from '../backend/util/system-folders';
 import type { BoardDesktopReminders } from './board-reminders';
 import type { DesktopReminders } from './desktop-reminders';
@@ -205,10 +205,11 @@ export function createConfirmPath(
  * (le `PreviewStore` n'y écrit jamais de sous-dossier). Chemins réels dans les deux cas (liens résolus, casse
  * ignorée sous Windows).
  */
-export function canShowItemInFolder(path: string, workspaceDir: string | null, tmpDir: string = tmpdir(), documentsDir: string | null = null): boolean {
-  if (workspaceDir && isWithinDirectory(workspaceDir, path, { strict: true })) return true;
-  // « Dossier des documents » réglé sur ce poste (P4B) : ses fichiers s'ouvrent comme ceux de l'espace.
-  if (documentsDir && isWithinDirectory(documentsDir, path, { strict: true })) return true;
+export function canShowItemInFolder(path: string, workspaceDir: string | null, tmpDir: string = tmpdir(), documentsDir: string | null = null, platform: NodeJS.Platform = process.platform): boolean {
+  // « Dossier des documents » réglé sur ce poste (P4B) : ses fichiers s'ouvrent comme ceux de l'espace. Un chemin réseau
+  // n'est comparé que sur son texte, jamais touché avant d'être reconnu (SAP-02) ; un aperçu n'est jamais sur le réseau.
+  if (isWithinAnyRoot(path, [workspaceDir, documentsDir], platform)) return true;
+  if (isNetworkPath(path, platform)) return false;
   const fold = (p: string) => (process.platform === 'win32' ? p.toLowerCase() : p);
   const rel = relative(fold(realPathOf(tmpDir)), fold(realPathOf(path)));
   const parts = rel.split(sep);
@@ -255,7 +256,8 @@ export function createShellHandlers(
       const dir = getWorkspaceDir();
       // Chemin réel (écart EC-32) : un lien de l'espace vers un fichier extérieur n'ouvre pas ce fichier.
       const documentsDir = getDocumentsDir();
-      if (!(dir && isWithinDirectory(dir, p.path, { strict: true })) && !(documentsDir && isWithinDirectory(documentsDir, p.path, { strict: true }))) {
+      // Un chemin réseau hors de ces dossiers est refusé sur son texte, sans contacter le serveur (SAP-02).
+      if (!isWithinAnyRoot(p.path, [dir, documentsDir])) {
         throw new PosError('FORBIDDEN', 'Seuls les fichiers de l’espace de travail ouvert, ou de son dossier des documents, peuvent être ouverts ainsi.');
       }
       // Un document voyage entre postes : un programme déposé comme « document » ne doit jamais être lancé par un clic. Refus

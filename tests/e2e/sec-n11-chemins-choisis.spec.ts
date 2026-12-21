@@ -131,6 +131,13 @@ test('document : tapé puis autorisé, choisi par « Parcourir… », lien refus
       ['backup.create', { destination: join(dir, 'vol.posbackup'), password: 'mot-de-passe-vol-1' }],
       ['extensions.inspect', { path: jamais }],
       ['imports.scanDocuments', { projectId, directory: dir }],
+      // SAP-02 (audit du 21/12/2026) : le fichier de projet reçu passe par la garde ; un fichier absent n'est pas distingué
+      // d'un fichier présent (plus de sonde d'existence), rien n'est lu.
+      ['projectfile.inspect', { filePath: secret }],
+      ['projectfile.inspect', { filePath: join(dir, 'nexiste-pas.posprojet') }],
+      ['projectfile.recognize', { filePath: secret, name: 'Inconnu' }],
+      ['projectfile.take', { filePath: secret, expected: { bodySha256: 'a'.repeat(64), offerId: null, motiveRequired: false, signerFingerprint: null } }],
+      ['projectfile.apply', { filePath: secret, expected: { bodySha256: 'a'.repeat(64), signerFingerprint: null } }],
     ] as const) {
       const r = await brut(page, m, p);
       expect(r.ok, m).toBe(false);
