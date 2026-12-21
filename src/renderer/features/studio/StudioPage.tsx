@@ -31,6 +31,7 @@ import { ABANDON_CATALOG_LABEL, abandonCatalogName, abandonConfirm } from './mot
 import { ORIGIN_LABELS, STATUS_LABELS, STATUS_TONES } from './labels';
 import './studio.css';
 import './studio-etroit.css';
+import './studio-editeur.css';
 import './studio-lecture.css';
 import { askConfirm } from '../../components/confirm-dialog';
 import { lazyScreen } from '../../components/lazy-screen';
