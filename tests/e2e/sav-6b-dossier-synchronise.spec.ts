@@ -55,7 +55,7 @@ test('accueil : dossier sous ~/Dropbox signalé, « Utiliser <dossier du PC> » 
     await page.getByLabel('Nom de l’espace').fill('Mon espace');
     // Dossier proposé par défaut (dossier des espaces du bac à sable) : aucun avis.
     await expect(dossier).toHaveValue(join(defaultWorkspacesDir(poste), 'Mon espace'));
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(800); // attente voulue : vérification négative : aucun avis pour ce dossier
     await expect(avis(page)).toHaveCount(0);
 
     await dossier.fill(join(poste.profile, 'Dropbox', 'Projets', 'Mon espace'));
@@ -113,7 +113,7 @@ test('restauration : dossier sous ~/Dropbox signalé, « Utiliser <dossier du PC
     await expect(restore.getByText('Sauvegarde valide.')).toBeVisible();
     const dossier = restore.getByLabel('Dossier du nouvel espace');
     await expect(dossier).toHaveValue(join(defaultWorkspacesDir(poste), 'Espace DSI (restauré)'));
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(800); // attente voulue : vérification négative : aucun avis pour ce dossier
     await expect(avis(restore)).toHaveCount(0);
 
     await dossier.fill(join(poste.profile, 'Dropbox', 'Espace DSI (restauré)'));

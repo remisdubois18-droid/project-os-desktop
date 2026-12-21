@@ -151,7 +151,7 @@ test('lot D : notifications au-dessus du pied des fenêtres, liste sans coupure,
   await ongletProjet(page, 'Actions', { exact: true });
   for (const [l, h] of [[1366, 768], [960, 600]] as const) {
     await fenetre(app, l, h);
-    await page.waitForTimeout(300);
+    await expect.poll(() => page.evaluate('[window.innerWidth, window.innerHeight]')).toEqual([l, h]);
     const dialogue = page.getByRole('dialog');
     await page.getByRole('button', { name: '+ Action' }).click();
     await dialogue.getByLabel('Titre').fill(`Créée à ${l}×${h}`);
@@ -162,7 +162,7 @@ test('lot D : notifications au-dessus du pied des fenêtres, liste sans coupure,
     await page.getByRole('button', { name: '+ Action' }).click();
     await expect(dialogue).toBeVisible();
     await calme(page);
-    await page.waitForTimeout(100);
+    await expect(page.locator('.modal-backdrop .modal-footer')).toBeVisible();
     const pied = (await boite(page, '.modal-backdrop .modal-footer'))[0]!;
     const notes = await boite(page, '.toasts > *');
     expect(notes.length, `${l}×${h} : notification affichée`).toBeGreaterThan(0);

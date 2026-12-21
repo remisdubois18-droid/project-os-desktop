@@ -54,7 +54,7 @@ async function stableCockpit(page: Page): Promise<string> {
   const read = () => page.locator('.cockpit [data-cockpit]:not([data-cockpit="activite"])').evaluateAll((els) => els.map((e) => (e as unknown as { innerText: string }).innerText).join('\n---\n'));
   let previous = await read();
   for (let k = 0; k < 20; k++) {
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(250); // attente voulue : intervalle entre deux lectures comparées
     const now = await read();
     if (now === previous) return now;
     previous = now;

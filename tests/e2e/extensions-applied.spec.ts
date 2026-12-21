@@ -215,7 +215,7 @@ test('activité : écritures appliquées sans confirmation signalées ; rien pou
         console.warn(`[e2e] ${why}`);
         return false;
       }
-      await page.waitForTimeout(100);
+      await page.waitForTimeout(100); // attente voulue : intervalle de la boucle de sondage de la largeur (bornée à 10 s)
     }
   };
   const initial = (await geometry()).content;

@@ -135,7 +135,7 @@ test('séance : réserve saisie en séance, console, clôture, brouillon, public
   await expect(consolePanel.locator('output')).not.toHaveText('0:00', { timeout: 5_000 });
   await consolePanel.getByRole('button', { name: 'Pause' }).click();
   const frozen = await consolePanel.locator('output').textContent();
-  await page.waitForTimeout(1_500);
+  await page.waitForTimeout(1_500); // attente voulue : vérification négative : le minuteur en pause ne bouge pas
   await expect(consolePanel.locator('output')).toHaveText(frozen ?? '');
   await consolePanel.getByRole('button', { name: 'Suivant' }).click();
   await expect(consolePanel.locator('[data-console-current]')).toHaveText('Planning');

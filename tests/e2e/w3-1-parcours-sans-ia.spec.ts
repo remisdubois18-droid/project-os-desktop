@@ -447,7 +447,7 @@ test('W3-1 clavier : chaque contrôle atteint par Tab a un focus visible (écran
     const sans: string[] = [];
     for (let i = 0; i < max; i++) {
       await page.keyboard.press('Tab');
-      // Les contours se dessinent en fondu (`transition: all`) : on laisse la transition finir avant de mesurer.
+      // attente voulue : les contours se dessinent en fondu (`transition: all`), finis avant la mesure
       await page.waitForTimeout(150);
       const m = (await page.evaluate(`(() => {
         const e = document.activeElement;

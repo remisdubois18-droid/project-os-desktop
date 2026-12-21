@@ -186,7 +186,7 @@ test('mandat-b1 : PDF et image du projet projetés, clavier et télécommande, �
       (globalThis as unknown as { document: { dispatchEvent(e: unknown): void } }).document.dispatchEvent(new (globalThis as unknown as { KeyboardEvent: new (t: string, o: object) => unknown }).KeyboardEvent('keydown', { key, bubbles: true }));
     }
   });
-  await pub.waitForTimeout(300);
+  await pub.waitForTimeout(300); // attente voulue : vérification négative : les touches fabriquées ne commandent rien
   await expect(number).toHaveText('Diapositive 2 sur 3');
   await expect(pub.locator('#public')).toHaveAttribute('data-noir', 'false');
   // Ni notes, ni diapositive suivante à l'écran public (L2bis-D6).

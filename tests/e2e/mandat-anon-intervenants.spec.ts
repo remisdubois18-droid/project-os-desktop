@@ -112,7 +112,7 @@ test('VTT d’un partenaire, compte rendu publié, export anonymisé : « Paul D
     await page.getByRole('button', { name: 'Exporter les données en clair…' }).click();
     await page.getByRole('dialog', { name: 'Exporter en clair ?' }).getByRole('button', { name: 'Exporter en clair' }).click();
     await expect(page.getByRole('dialog', { name: 'Exporter en clair ?' })).toHaveCount(0);
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(500); // attente voulue : vérification négative : fenêtre annulée, rien n'est écrit
     expect(existsSync(out)).toBe(false);
     await expect(page.locator('.banner-error, [role="alert"]')).toHaveCount(0);
     // Export réel.
