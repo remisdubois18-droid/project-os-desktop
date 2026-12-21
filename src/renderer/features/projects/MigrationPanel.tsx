@@ -13,6 +13,7 @@ import { formatDateFr } from '../../../core/domain/dates';
 import { TRAIT_LABELS } from '../../../core/domain/method-model';
 import { uiScopeSchema } from '../../../core/ui/layout';
 import { compareSemver } from '../../../core/domain/semver';
+import { isLibraryKey } from '../../../core/studio/library';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
@@ -471,6 +472,28 @@ export function ResolvedLeftBehind({ resolutions, active: projectActive, onReope
   );
 }
 
+/**
+ * Une version de la méthode proposée à la migration (NOV-18 : mêmes lignes pour les versions plus récentes et, sous « Détails
+ * techniques », pour les antérieures). STU-01 (demande n° 153, chantier Fichiers reçus) : une version venue d'un fichier le dit
+ * avant toute migration ; signal gardé ici, dans la seule ligne commune aux deux listes.
+ */
+export function VersionTarget({ version: m, newer, onExamine }: { version: MethodVersionSummary; newer: boolean; onExamine: () => void }) {
+  return (
+    <li>
+      Version {m.version} {newer ? <Badge tone="info">plus récente</Badge> : <Badge>antérieure</Badge>}
+      {/* STU-01 : une version venue d'un fichier le dit avant toute migration (son contenu n'a pas été écrit dans cet espace). */}
+      {m.origin === 'imported' && !isLibraryKey(m.key) && (
+        <Badge tone="warning" title="Cette version a été importée depuis un fichier de méthode : vérifiez d’où il vient avant de migrer.">
+          importée d’un fichier
+        </Badge>
+      )}
+      <Button size="sm" onClick={onExamine}>
+        Examiner la migration vers {m.version}
+      </Button>
+    </li>
+  );
+}
+
 export function MigrationPanel({ project, methodName }: { project: Project; methodName: string }) {
   const toast = useToast();
   const concerns = (n: { projectId: string | null; entityKind: string }[]) => n.some((x) => x.projectId === project.id || x.entityKind === 'method');
@@ -546,12 +569,7 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
           {newer.length > 0 ? (
             <ul className="migration-targets" data-migration="plus-recentes">
               {newer.map((m) => (
-                <li key={m.version}>
-                  Version {m.version} <Badge tone="info">plus récente</Badge>
-                  <Button size="sm" onClick={() => setTarget({ key: m.key, version: m.version, name: m.name })}>
-                    Examiner la migration vers {m.version}
-                  </Button>
-                </li>
+                <VersionTarget key={m.version} version={m} newer onExamine={() => setTarget({ key: m.key, version: m.version, name: m.name })} />
               ))}
             </ul>
           ) : (
@@ -566,12 +584,7 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
               </summary>
               <ul className="migration-targets">
                 {older.map((m) => (
-                  <li key={m.version}>
-                    Version {m.version} <Badge>antérieure</Badge>
-                    <Button size="sm" onClick={() => setTarget({ key: m.key, version: m.version, name: m.name })}>
-                      Examiner la migration vers {m.version}
-                    </Button>
-                  </li>
+                  <VersionTarget key={m.version} version={m} newer={false} onExamine={() => setTarget({ key: m.key, version: m.version, name: m.name })} />
                 ))}
               </ul>
             </details>
