@@ -31,6 +31,8 @@ import {
   cardFileName,
   cardFileTooBigMessage,
   isAttachable,
+  hasDirectionControl,
+  DIRECTION_CONTROL_REFUSAL,
 } from '../../../core/domain/card-notes';
 import { PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
 import { UUID_PATTERN } from '../../../core/domain/ids';
@@ -174,6 +176,7 @@ export class CardFileService {
     if (!deps) throw new PosError('UNSUPPORTED', 'Le stockage des fichiers de l’espace n’est pas branché : pièce jointe impossible.');
     // Contrôles avant toute copie : rien n'est déposé si le fichier est refusé.
     if (!isAttachable(basename(sourcePath))) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL);
+    if (hasDirectionControl(basename(sourcePath))) throw new PosError('VALIDATION', DIRECTION_CONTROL_REFUSAL); // ATQ-03
     if (this.count(c.item.id) >= CARD_FILE_MAX_PER_ITEM) throw new PosError('VALIDATION', cardFileLimitMessage());
     let size: number;
     try {
@@ -196,6 +199,7 @@ export class CardFileService {
     if (projectId !== c.project.id) throw new PosError('VALIDATION', 'Le projet de la référence n’est pas celui de la carte : pièce refusée.');
     const fileName = cardFileName(ref.fileName);
     if (!isAttachable(ref.fileName) || !isAttachable(fileName)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL);
+    if (hasDirectionControl(ref.fileName) || hasDirectionControl(fileName)) throw new PosError('VALIDATION', DIRECTION_CONTROL_REFUSAL); // ATQ-03
     if (this.count(c.item.id) >= CARD_FILE_MAX_PER_ITEM) throw new PosError('VALIDATION', cardFileLimitMessage());
     if (ref.size > CARD_FILE_MAX_BYTES) throw new PosError('VALIDATION', cardFileTooBigMessage());
     // Identifiant créé dans l'opération ; le chemin en découle, déterministe.
