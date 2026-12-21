@@ -109,3 +109,33 @@ describe('accord d’un dossier choisi pour un geste (PathGrants)', () => {
     expect(await g.check('imports.scanDocuments', { directory: dir }, NONE)).toBeNull();
   });
 });
+
+describe('dossier trop large choisi par « Parcourir… » (choix du propriétaire du 21/12/2026)', () => {
+  it('processus principal : refusé pour un geste qui lit ou écrit, avec une phrase claire ; accepté pour un espace', async () => {
+    const { refuseBroadChosenFolder, CHOSEN_HOME_REFUSAL, CHOSEN_SYSTEM_REFUSAL } = await import('../../src/main/shell-handlers');
+    const win = { home: 'C:\\Users\\camille', platform: 'win32' as const };
+    for (const purpose of ['backupDestination', 'documentsFolder', 'importDocuments', 'transcriptionModel', undefined] as const) {
+      expect(() => refuseBroadChosenFolder('C:\\Users\\camille', purpose, win), String(purpose)).toThrow(CHOSEN_HOME_REFUSAL);
+      expect(() => refuseBroadChosenFolder('C:\\Users', purpose, win)).toThrow(CHOSEN_HOME_REFUSAL);
+      expect(() => refuseBroadChosenFolder('C:\\', purpose, win)).toThrow(CHOSEN_HOME_REFUSAL);
+      expect(() => refuseBroadChosenFolder('C:\\Windows\\System32', purpose, win)).toThrow(CHOSEN_SYSTEM_REFUSAL);
+      expect(() => refuseBroadChosenFolder('C:\\Program Files', purpose, win)).toThrow(CHOSEN_SYSTEM_REFUSAL);
+      // Clé USB, disque de données, partage, sous-dossier des Documents : acceptés.
+      for (const ok of ['E:\\', 'D:\\', '\\\\nas\\Equipe', 'C:\\Users\\camille\\Documents\\Copies']) expect(() => refuseBroadChosenFolder(ok, purpose, win), ok).not.toThrow();
+    }
+    for (const purpose of ['workspaceLocation', 'updatesFolder'] as const) expect(() => refuseBroadChosenFolder('C:\\Users\\camille', purpose, win)).not.toThrow();
+    expect(() => refuseBroadChosenFolder('/', 'backupDestination', { home: '/home/camille', platform: 'linux' })).toThrow(CHOSEN_HOME_REFUSAL);
+    expect(() => refuseBroadChosenFolder('/etc', 'importDocuments', { home: '/home/camille', platform: 'linux' })).toThrow(CHOSEN_SYSTEM_REFUSAL);
+  });
+
+  it('partie locale : aucun accord pour un dossier trop large, même rendu par la fenêtre', async () => {
+    const g = new PathGrants({ platform: 'win32' });
+    g.noteChoice('shell.chooseDirectory', { purpose: 'importDocuments' }, 'C:\\Windows');
+    expect(reasonOf(await g.check('imports.scanDocuments', { directory: 'C:\\Windows\\System32' }, NONE))).toBe('path_not_chosen');
+    const posix = new PathGrants();
+    posix.noteChoice('shell.chooseDirectory', { purpose: 'importDocuments' }, '/');
+    expect(reasonOf(await posix.check('imports.scanDocuments', { directory: dir }, NONE))).toBe('path_not_chosen');
+    posix.noteChoice('shell.chooseDirectory', { purpose: 'importDocuments' }, '/etc');
+    expect(reasonOf(await posix.check('imports.scanDocuments', { directory: '/etc/ssl' }, NONE))).toBe('path_not_chosen');
+  });
+});
