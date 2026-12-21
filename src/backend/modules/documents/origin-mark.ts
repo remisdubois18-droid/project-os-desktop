@@ -4,7 +4,8 @@
  *
  * - À l'import d'un fichier sur ce poste (`importFile`, `importVersion`), la zone de Windows du fichier choisi est relevée
  *   (`readZoneId`) et gardée dans `document_origin_marks` (table propre au poste) ; la plus grande zone relevée est gardée.
- *   Un document produit ici par Project OS (`generate`) reçoit la zone 0 s'il n'a encore aucune ligne.
+ *   Un document produit ici par Project OS (`generate`) reçoit la zone 0 s'il n'a encore aucune ligne, sauf s'il est produit
+ *   depuis une version de modèle venue d'Internet (ATQ-02, `template_origin_marks`) : il reçoit alors la zone du modèle.
  * - Un document sans ligne est arrivé autrement (dossier de projet reçu, sauvegarde d'un autre poste, ou import antérieur à
  *   cette règle) : il est traité comme venu d'Internet dès qu'il a une version que Project OS n'a pas produite (importée
  *   ou modifiée hors de l'application), par prudence.
@@ -32,8 +33,53 @@ export function noteImportedOrigin(db: Db, documentId: string, zoneId: number | 
   );
 }
 
-/** Version produite ici par Project OS : zone 0, seulement si le document n'a encore aucune origine relevée. */
-export function noteGeneratedOrigin(db: Db, documentId: string, at: string): void {
+/**
+ * ATQ-02 (audit du 21/12/2026) : zone relevée sur le fichier d'une version de modèle importée ici (`null` : aucune marque), la
+ * plus grande gardée. Une copie d'un modèle de l'espace reprend la zone de la version copiée (`templateZone`).
+ */
+export function noteTemplateOrigin(db: Db, templateVersionId: string, zoneId: number | null, at: string): void {
+  db.run(
+    `INSERT INTO template_origin_marks (template_version_id, zone_id, recorded_at) VALUES (?, ?, ?)
+     ON CONFLICT (template_version_id) DO UPDATE SET zone_id = MAX(zone_id, excluded.zone_id), recorded_at = excluded.recorded_at`,
+    templateVersionId,
+    zoneId ?? 0,
+    at,
+  );
+}
+
+/**
+ * Zone d'une version de modèle (ATQ-02) : celle relevée sur ce poste ; sans ligne (version importée avant cette règle, ou reçue
+ * d'un autre poste), Internet si elle porte du contenu actif (macros, liaisons : accepté à son import « en connaissant
+ * l'origine », sans que l'origine soit gardée) et n'est pas un modèle fourni ; sinon 0.
+ */
+export function templateZone(db: Db, templateVersionId: string): number {
+  const row = db.get<{ zone_id: number }>('SELECT zone_id FROM template_origin_marks WHERE template_version_id = ?', templateVersionId);
+  if (row) return Number(row.zone_id);
+  const v = db.get<{ notices: string | null; origin: string | null }>(
+    'SELECT v.notices AS notices, t.origin AS origin FROM document_template_versions v JOIN document_templates t ON t.id = v.template_id WHERE v.id = ?',
+    templateVersionId,
+  );
+  if (!v || v.origin === 'library') return 0;
+  let notices: unknown;
+  try {
+    notices = JSON.parse(v.notices ?? '[]');
+  } catch {
+    notices = [];
+  }
+  return Array.isArray(notices) && notices.some((n) => typeof n === 'string' && n.startsWith('Contenu actif : ')) ? INTERNET_ZONE : 0;
+}
+
+/**
+ * Version produite ici par Project OS : zone 0, seulement si le document n'a encore aucune origine relevée. ATQ-02 : produite
+ * depuis une version de modèle venue d'Internet (`templateVersionId`), le document reçoit la zone du modèle — ses macros
+ * éventuelles sont celles du modèle, gardées telles quelles : il n'est pas « créé ici ». La plus grande zone est gardée.
+ */
+export function noteGeneratedOrigin(db: Db, documentId: string, at: string, templateVersionId?: string | null): void {
+  const fromTemplate = templateVersionId ? templateZone(db, templateVersionId) : 0;
+  if (fromTemplate >= PROTECTED_ZONE_MIN) {
+    noteImportedOrigin(db, documentId, fromTemplate, at);
+    return;
+  }
   // Un document déjà jugé venu d'Internet (reçu sans ligne) ne perd jamais sa marque par une génération locale.
   if (openingZone(db, documentId) >= PROTECTED_ZONE_MIN) return;
   db.run('INSERT OR IGNORE INTO document_origin_marks (document_id, zone_id, recorded_at) VALUES (?, 0, ?)', documentId, at);
