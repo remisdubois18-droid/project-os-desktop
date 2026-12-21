@@ -7,6 +7,7 @@ import { useRef, useState } from 'react';
 import type { ClosureOverview, MilestoneDecisionKind, Project } from '../../../core/contracts/entities';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { ReadFailed } from '../../components/query-state';
 import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
@@ -184,7 +185,14 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
   // réouverture, « Suivre ces réserves… » est offert dans l'historique.
   const follow = useReserveFollow({ def: ctx.method?.definition, project, items: ctx.items, openItem: ctx.openItem });
   const o = overview.data;
-  if (!o) return null;
+  // RCI-03 (audit du 21/12/2026) : une lecture en échec ne fait plus disparaître toute la clôture ; elle le dit, avec « Réessayer ».
+  if (!o)
+    return overview.error ? (
+      <section className="card closure-panel" aria-labelledby="closure-title">
+        <h2 id="closure-title">Clôture du projet</h2>
+        <ReadFailed what="l’état de la clôture du projet" error={overview.error} onRetry={overview.reload} testId="closure-non-lue" />
+      </section>
+    ) : null;
   const kinds = closureKinds(o);
   const requestTarget = closureRequestTarget(o);
 
@@ -205,6 +213,7 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
         {project.status !== 'active' && <Badge tone="warning">{project.status === 'closed' ? 'Clôturé' : 'Archivé'}</Badge>}
       </h2>
       <ErrorBanner error={error} />
+      {overview.error && <ReadFailed what="l’état de la clôture du projet" error={overview.error} onRetry={overview.reload} stale testId="closure-non-lue" />}
       {project.status === 'active' && project.handedBack !== undefined && <p className="small muted">{readOnlyNote(project)}</p>}
       {project.status === 'active' && project.handedBack === undefined && (
         <>
