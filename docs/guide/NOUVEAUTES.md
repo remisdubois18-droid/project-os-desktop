@@ -249,6 +249,8 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Quand une sauvegarde programmée a été manquée (application fermée à l’heure prévue), un cadre le dit en haut de
   l’écran avec l’âge de la dernière sauvegarde, puis un message confirme le rattrapage.
 - Quand le dossier Documents est synchronisé (OneDrive), l’accueil propose d’emblée un dossier du PC pour un nouvel espace.
+- Une nouvelle sauvegarde programmée garde par défaut les 10 dernières copies : à chaque nouvelle, la plus ancienne est
+  effacée (le nombre se change ; les réglages déjà faits ne changent pas).
 
 ## 0.9.0
 
