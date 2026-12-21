@@ -179,3 +179,18 @@ export function suggestLocalAlternative(suggested: string, opts: SyncedFolderOpt
     return null;
   }
 }
+
+/**
+ * Dossier où l'accueil propose les nouveaux espaces (FSE-07, audit du 21/12/2026) : `<Documents>/<appName>` d'ordinaire ;
+ * quand Documents est synchronisé par un service de nuage (redirection de la DSI vers OneDrive, par exemple), un dossier du
+ * PC, `<profil>/<appName>`, est proposé d'abord, sauf s'il est lui-même synchronisé. La personne garde le choix : un dossier
+ * synchronisé reste possible, avec l'avertissement de l'accueil. Jamais d'exception.
+ */
+export function defaultWorkspacesRoot(documents: string, home: string, appName: string, opts: SyncedFolderOptions = {}): string {
+  const platform = opts.platform ?? process.platform;
+  const p = api(platform);
+  const inDocuments = p.join(documents, appName);
+  const local = p.join(home, appName);
+  const syncOpts = { ...opts, home };
+  return detectSyncedFolder(inDocuments, syncOpts) && !detectSyncedFolder(local, syncOpts) ? local : inDocuments;
+}

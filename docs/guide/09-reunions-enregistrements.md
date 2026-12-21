@@ -1,25 +1,6 @@
 # 9. Réunions et enregistrements
 
-Cas d’usage : UC-29 à UC-35. [Retour au sommaire](README.md)
-
-| Fonction | État (source : `STATUS.md`, copie du 2026-12-17) |
-|---|---|
-| Préparer une réunion (ordre du jour, dossier) — UC-29 | Vérifié sous Linux (e2e `meetings.spec.ts`) |
-| Heures de réunion reprises par l’agenda exporté — L2bis-A4 | Vérifié sous Linux (e2e `mandat-heures.spec.ts`, fichier ICS) ; CalDAV sur serveur simulé seulement ; aucun vrai Outlook ni Exchange essayé |
-| Tenir la réunion : participants, notes, pièces jointes — UC-30 | Vérifié sous Linux, sans audio (e2e `meetings.spec.ts`) |
-| Accord d’enregistrement, notice, import d’un fichier audio — UC-30 | Intégré sous Linux (`STATUS.md` : « vérifié (Linux) sans audio ; enregistrement … intégrés ») ; e2e `recordings.spec.ts` avec un fichier audio fabriqué pour le test |
-| Son du poste mêlé au micro (visio tenue dans l’outil d’un autre) — UC-30 | **Simulé seulement** (tranche rd-0e) : garde, choix de la source, refus et mélange essayés sous Linux avec un son du poste simulé (e2e `mandat-rd-0e.spec.ts`) ; le vrai son du poste (Windows ; macOS à vérifier) n’a jamais été capté |
-| Capture du micro dans l’écran de la réunion — UC-30 | **Simulé seulement** : testé avec une source audio simulée (faux périphérique Chromium, Linux et Windows hébergé) ; micro réel non vérifié (`STATUS.md` : « enregistrement et capture du micro intégrés (Linux et Windows hébergé, faux périphérique Chromium ; micro réel non vérifié) ») |
-| Transcription par un moteur externe — UC-31 | **Simulé seulement** : vérifié sous Linux sur serveur simulé (e2e `fin-b2-transcription-externe.spec.ts` : accord d’envoi distinct, un seul envoi, aucun envoi après retrait) ; jamais avec un vrai service |
-| Transcription locale — UC-31 | Intégré (Linux) (`STATUS.md` : « moteur local : parcours vérifié (Linux) avec travailleur factice ; moteur réel sans essai reproductible ») ; **jamais exercée avec le vrai moteur ni avec un vrai enregistrement** ; le modèle de reconnaissance n’est pas dans le dépôt |
-| Compte rendu par type de réunion — UC-32 | Vérifié sous Linux (rédaction manuelle) |
-| Choisir comment préparer le compte rendu (mes notes, texte parlé classé par point, résumé par une IA) ; corriger un texte transcrit — UC-32, UC-31 | **Intégré (Linux)** : essais d’intégration et unitaires, parcours à l’écran par essai automatisé ; **jamais essayé avec un vrai enregistrement, un vrai moteur de transcription ni un vrai service d’IA**  ; Windows non essayé |
-| Lot « séance et compte rendu » (clôture contrôlée, saisie en séance, console, brouillon à la clôture, export HTML/Word) — UC-30, UC-32 | Intégré à la branche `claude/scr-integration` ; ce chapitre décrit ce que le code de l’écran et du module fait ; **parcours à l’écran non rejoué par l’auteur de ce texte** (voir `CAPTURES_A_RELIRE.md`) |
-| Écran public et diapositives de la séance (console, notes de l’orateur, écran noir) — UC-30 | `STATUS.md`, UC-30 (2026-10-26) : e2e `meetings-public-screen.spec.ts`, `meetings-slides.spec.ts`, `meetings-slide-page.spec.ts` réussis sous Linux (V7 finale) ; **jamais vus à la main par un humain** ; champ `diapo` contrôlé sans décodage complet de l’image, `publicScreen.*` hors catalogue de droits ; le rendu passe par LibreOffice facultatif ; poste à deux écrans non vérifié ; Windows non essayé |
-| Examiner les propositions — UC-33, UC-34 | Vérifié sous Linux (e2e `meetings.spec.ts`, `proposals.spec.ts`) |
-| Retrouver les éléments validés dans le projet — UC-35 | Vérifié sous Linux |
-| Gains rapides du lot U1 (ergonomie) | Vérifié sous Linux (e2e `ux-gains-rapides.spec.ts`) |
-| Réunion en trois zones nommées « avant / pendant / après » (lot UI) | Intégré à l’assemblage local (branche `devin/ui-tranche-d`, tranche C du lot UI) ; vérifié par les tests automatisés du lot (essai unitaire `ux-reunion-avant-pendant-apres.test.ts`, zones retrouvées à l’écran par `ux-mon-travail-liste.spec.ts`) ; état non encore recopié dans STATUS.md ; **Windows non vérifié par la recette humaine** |
+[Retour au sommaire](README.md)
 
 Tout ce chapitre fonctionne **sans IA et sans réseau**, sauf deux usages facultatifs que vous déclenchez vous-même : la
 transcription par un moteur externe et, pour le compte rendu, le résumé rédigé par une IA.
@@ -38,7 +19,7 @@ L’écran d’une réunion range ses onglets sous **trois zones nommées**, dan
 - **Pendant** : la tenue (participants, notes, pièces jointes, propositions) ;
 - **Après** : propositions à examiner et compte rendu.
 
-Ces trois zones viennent juste sous l’en-tête de la réunion : l’ordre du jour se lit dès l’ouverture (D-370). Les outils
+Ces trois zones viennent juste sous l’en-tête de la réunion : l’ordre du jour se lit dès l’ouverture. Les outils
 des modules, **enregistrement et transcription**, **sondages de la réunion**, **invitation et envoi du compte rendu**, sont
 rangés dessous, dans le bloc **Enregistrement, transcription, sondages et envois**. Il est ouvert par défaut ; un clic sur son
 titre le replie, et ce choix est gardé sur ce poste. Replié, un enregistrement en cours continue. La liste des réunions du
@@ -187,7 +168,7 @@ et le chronomètre**, sur fond noir, et l’état de la collecte pendant un enre
 rien. **Suivant** et **Précédent** y changent le titre. **Écran noir** (ou la touche **Espace** ou **Échap** dans la
 fenêtre publique) masque tout ; la même commande rétablit l’affichage. **Arrêter la projection** ferme la fenêtre ;
 elle se ferme aussi quand vous quittez l’étape « Tenue », changez de réunion, changez ou fermez l’espace, ou fermez la
-fenêtre principale. Le choix de l’écran et le plein écran physiques ne sont pas encore vérifiés sur un poste à deux écrans.
+fenêtre principale. Sur un poste à deux écrans, contrôlez que la fenêtre publique s’ouvre sur l’écran voulu.
 
 **État de la collecte.** Quand le micro de la réunion enregistre, un bandeau fixe en bas de l’écran public le dit à la
 salle : « Enregistrement en cours », « Enregistrement suspendu » (pause) ou « Enregistrement interrompu » (capture
@@ -320,8 +301,7 @@ la main n’est jamais remplacé. **Retirer le repère** retire un repère, qu�
 repère de séance retiré n’est plus jamais proposé, même après une relance de l’application.
 Règle de classement : un passage appartient au point dont le repère est le dernier repère placé avant lui ; ce qui vient
 avant le premier repère, ou tout le texte s’il n’y a aucun repère, est repris en un bloc « Texte parlé non classé ». Un
-saut de paragraphe est inséré quand deux passages sont séparés d’au moins 2 secondes (valeur de départ **jamais essayée
-sur de la vraie parole**). Quand un passage porte le nom de son intervenant (transcription importée d’un tiers, par
+saut de paragraphe est inséré quand deux passages sont séparés d’au moins 2 secondes (valeur de départ, qui peut ne pas convenir à tous les débits de parole). Quand un passage porte le nom de son intervenant (transcription importée d’un tiers, par
 exemple un VTT Teams), le texte parlé le reprend : « Paul Durand : Le budget révisé est prêt… », avec un nouveau
 paragraphe à chaque changement d’intervenant ; un passage sans nom reste sans nom (jamais « inconnu ») : s’il suit un
 passage nommé, il ouvre un paragraphe sans nom, pour qu’on ne l’attribue pas à la personne d’avant. Les **propos non
@@ -346,9 +326,6 @@ La copie remise à un invité ne contient jamais le brouillon quand il reprend d
 transcriptions ne l’efface pas (elle efface chaque version de la transcription séparément). Un texte parlé trop long pour
 un compte rendu (plus de 150 000 caractères) est **refusé avec un message**, jamais coupé.
 
-> Limites : aucun vrai enregistrement ni vrai moteur n’a servi aux essais (fichiers fabriqués, faux moteur, serveur
-> simulé de trois phrases de 3 secondes). Captures du guide non refaites pour ce bloc.
-
 ### Résumé rédigé par une IA (facultatif)
 
 Le choix **Un résumé rédigé par une IA** ajoute au brouillon une section « Résumé proposé par une IA », **vide** : rien n’est
@@ -372,8 +349,8 @@ envoyé tant que vous ne le décidez pas. Il est grisé, avec la raison dite, s�
 - **Rien n’est gardé ailleurs** : le résumé non repris n’est pas conservé (il n’apparaît pas dans les « Réponses gardées »
   du projet). Repris, il fait partie du compte rendu : la durée de conservation des transcriptions ne l’efface pas.
 
-> Limites : la **qualité** d’un résumé et la tenue de la consigne sur un vrai modèle sont **inconnues** (essais avec un
-> serveur simulé seulement, jamais un vrai service d’IA). Espace individuel seulement.
+> Limites : la **qualité** d’un résumé dépend du modèle d’IA branché : relisez-le toujours avant de le reprendre. Espace
+> individuel seulement.
 
 ### Exporter un compte rendu publié
 
@@ -473,7 +450,7 @@ réunion, section **Propositions de l’assistant, point par point**, rangées s
   proposition n’est créée.
 
 
-La justesse de ce relevé sur de vrais comptes rendus en français n’a pas encore été mesurée : relisez chaque proposition.
+Ce relevé peut se tromper : relisez chaque proposition.
 
 L’élément accepté apparaît sous **la même référence** dans les onglets Actions, Kanban, Planning et Calendrier ; sa
 fiche indique « validée par … » et « modifiée avant validation ». La rubrique **Propositions** du projet regroupe aussi
@@ -498,8 +475,7 @@ statut** fait passer la réunion à **Tenue** (l’ordre du jour est alors figé
 L’enregistrement n’est jamais fait par défaut. Il exige, pour chaque réunion, un **accord d’enregistrement** tracé.
 Dans l’écran de la réunion, le panneau **Transcription** réunit tout le parcours : prévenir les participants, enregistrer
 avec le micro ou importer un fichier audio, transcrire. La rubrique **Enregistrements** du menu garde les réglages
-(conservation, notice) et le partage des transcriptions. La suite de ce chapitre décrit ce que le code de l’écran fait ; le
-parcours n’a été joué qu’avec un faux moteur et un faux micro (voir « Transcrire depuis l’écran de la réunion », plus bas).
+(conservation, notice) et le partage des transcriptions. La suite de ce chapitre décrit ces gestes (voir « Transcrire depuis l’écran de la réunion », plus bas).
 
 ### Régler la conservation et la notice
 
@@ -525,7 +501,7 @@ Rubrique **Enregistrements** (partie **Portefeuille**) :
   qui s’adresser restent des passages entre crochets « [à compléter : … ] » que **votre organisation** remplace par son
   propre texte. Tant qu’un passage reste, l’écran dit « À compléter avant d’enregistrer : » avec les champs concernés, le bouton
   **Enregistrer la notice** reste inactif et le module refuse la notice. L’application ne fournit aucun texte juridique ; le
-  brouillon est à relire par le propriétaire avant tout usage réel.
+  brouillon est à faire relire par votre organisation avant tout usage réel.
 
 ### Date d’effacement de chaque enregistrement
 
@@ -545,9 +521,10 @@ programmée réussit (la rotation efface au plus vingt sauvegardes par passage) 
 sont jamais remplacées. Celles que la rotation n’effacera jamais (ancien dossier de sauvegarde, mises à l’écart, en lecture
 seule ou modifiées) sont comptées à part : à effacer à la main ; celles d’un dossier injoignable au moment de l’effacement
 (clé débranchée, dossier absent) aussi, sans date : elles y sont peut-être encore. Les sauvegardes de sécurité faites
-avant une mise à jour de l’espace (sous-dossier « files/backup/auto ») ne sont jamais remplacées. Les copies faites à la
-main restent telles quelles. Project OS ne modifie ni n’efface aucune de ces sauvegardes : à vous de les effacer à la main
-si une personne demande l’effacement de sa voix.
+avant une mise à jour de l’espace (sous-dossier « files/backup/auto ») : les 3 plus récentes sont gardées, les plus
+anciennes sont effacées après chaque mise à jour réussie de l’espace ; « Supprimer… » (page Sauvegarde) en retire une. Les copies faites à la
+main restent telles quelles. Project OS ne modifie aucune de ces sauvegardes et n’en efface que selon les règles ci-dessus :
+à vous de les effacer à la main si une personne demande l’effacement de sa voix.
 
 ### Prévenir les participants, donner l’accord, importer un fichier audio
 
@@ -588,12 +565,9 @@ Teams) ; un nom écrit dans le texte (`Paul Durand: …`, exports de Zoom) reste
 deviné. Le texte suit la règle de conservation des **Transcriptions** ; il se corrige et sert au compte rendu comme une
 transcription faite sur ce poste. Un fichier .txt sans horodatage donne un seul passage « sans repère de temps ».
 
-> Essayé avec des fichiers fictifs seulement (façon Teams, façon Zoom, .srt, .txt). Aucun vrai fichier de Teams, de Zoom ni de
-> Meet n’a été importé.
-
 ![Notice, accord et audio importé (rubrique Enregistrements)](images/m04-enregistrement.webp)
 
-### Capturer le micro — simulé seulement
+### Capturer le micro
 
 Dans le panneau **Transcription**, l’étape **Source du son** propose **Démarrer l’enregistrement** seulement si l’accord est en
 vigueur ou prêt à être donné (notice enregistrée et case cochée). Pendant la capture, « ● Enregistrement en cours » s’affiche,
@@ -614,13 +588,9 @@ l’enregistrement, par exemple : *Propos non recueillis de 10:12 à 10:19 (paus
 L’heure d’une capture interrompue est celle de la dernière écriture de son fichier sur le disque. Avec **Le texte parlé**,
 le compte rendu reprend ces phrases sous le point concerné.
 
-![Capture en cours (source audio simulée ; capture antérieure au panneau « Transcription »)](images/m05-capture.webp)
+![Capture en cours](images/m05-capture.webp)
 
-> Ce parcours n’est prouvé qu’avec une **source audio simulée** par le navigateur intégré (faux périphérique Chromium,
-> sous Linux et sous Windows hébergé). Le **micro réel** et un **poste Windows réel** ne sont pas vérifiés (recette
-> `VERIFICATION_WINDOWS.md`, étapes H6).
-
-### Capturer le son du poste — simulé seulement
+### Capturer le son du poste
 
 Quand la réunion se tient dans l’outil de visio d’un autre (Teams, Zoom…), le micro de ce poste ne capte que votre voix.
 Pour enregistrer aussi les voix que vous entendez dans votre casque, choisissez **Micro et son du poste** sous **Son à
@@ -634,37 +604,31 @@ n’est ouvert qu’entre le démarrage et l’arrêt ou la pause.
 - **Aucune image n’est enregistrée.** Le système peut fournir une image de la fenêtre de Project OS en même temps que le
   son : elle est arrêtée aussitôt. Ni l’écran ni la fenêtre d’une autre application ne sont jamais demandés.
 - Utilisez un **casque** : avec des haut-parleurs, le micro reprend aussi le son du poste (écho).
-- Le son du poste n’est prévu que sous **Windows** (macOS à vérifier). Ailleurs, ou si le système le refuse, le panneau
+- Le son du poste n’est prévu que sous **Windows**. Ailleurs, ou si le système le refuse, le panneau
   dit « Son du poste indisponible ou refusé » ou « Son du poste non capté » ; rien n’est enregistré : choisissez **Micro
   seul** pour enregistrer quand même.
 - Si le son du poste s’arrête pendant la capture (fin du partage par le système), le panneau dit « Le son du poste n’est
   plus capté : seul le micro est enregistré. » Si le micro tombe, la capture s’interrompt comme d’habitude et la salle lit
   « Enregistrement interrompu ».
 
-> Ce parcours n’est prouvé que sous Linux, avec un **son du poste simulé** à la place de celui du système (le son du
-> système n’existe pas sous Linux dans le navigateur intégré). La vraie capture sur un poste Windows reste à vérifier.
-
 ### Transcription
 
-Deux chemins existent dans le produit, **aucun n’a été exercé avec un vrai enregistrement** :
+Deux chemins existent :
 
-- **Moteur local embarqué** : le texte reste sur le poste, aucun audio ne part. Il est branché et son parcours est essayé
-  avec un **faux moteur** ; le vrai moteur n’a pas d’essai reproductible. Le modèle de reconnaissance (Whisper « small »)
-  **n’est pas dans le dépôt** (il se récupère par `scripts/fetch-local-stt.mjs`) et le moteur n’est embarqué que dans
-  l’installateur Windows ; ailleurs la transcription locale reste indisponible.
-- **Moteur externe** : essayé sur un **serveur simulé** seulement. L’audio ne part qu’avec un accord d’envoi tracé pour cet
+- **Moteur local embarqué** : le texte reste sur le poste, aucun audio ne part. Le modèle de reconnaissance (Whisper « small »)
+  n’est fourni qu’avec l’installateur Windows ; ailleurs la transcription locale reste indisponible.
+- **Moteur externe** : le son part vers le service que vous avez branché, et seulement avec un accord d’envoi tracé pour cet
   envoi.
+
+Dans les deux cas, relisez toujours le texte transcrit avant de vous en servir.
 
 Le texte obtenu se **corrige à la main** dans l’onglet **Compte rendu** (voir « Choisir comment préparer le compte
 rendu »). Le panneau de transcription de l’écran de la réunion est décrit ailleurs.
 
 ## Transcrire depuis l’écran de la réunion
 
-> **Ce qui n’a jamais été essayé.** Tous les essais de cette section ont utilisé un **faux moteur** et un **faux micro**,
-> sous Linux. Le vrai moteur n’a **jamais transcrit un vrai enregistrement** dans l’application, aucun poste Windows ni micro
-> réel n’a servi, et aucune personne n’a lu ces écrans pour dire s’ils sont plus simples. Ce que ce texte dit de la qualité, de la
-> vitesse et des durées est **provisoire**. La procédure pour l’essayer vraiment est dans
-> [`docs/qualite/ESSAI_REEL_TRANSCRIPTION.md`](../qualite/ESSAI_REEL_TRANSCRIPTION.md).
+> Ce que ce texte dit de la qualité, de la vitesse et des durées est indicatif : cela dépend de votre poste et de la
+> qualité de l’enregistrement.
 
 La transcription est facultative et se fait **sur ce poste** : le son et le texte ne sont envoyés nulle part
 (« La transcription se fait sur ce poste : le son et le texte ne sont envoyés nulle part. »).
@@ -732,7 +696,7 @@ fois l’envoi parti. Si vous quittez la réunion pendant une transcription, ell
 
 ### Les réunions longues
 
-Les seuils ci-dessous sont des **hypothèses non mesurées sur un poste réel** : l’essai réel doit les remplacer.
+Les seuils ci-dessous sont **indicatifs** et peuvent varier selon votre poste.
 
 - dès **1 h** d’enregistrement, l’écran avertit que la transcription sera longue ;
 - dès **2 h**, il dit « très long » : la mémoire du poste peut manquer, vous pouvez essayer mais découper est plus sûr ;

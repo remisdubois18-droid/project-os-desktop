@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, win32 } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { detectSyncedFolder, suggestLocalAlternative } from '../../src/backend/modules/backup/synced-folder';
+import { defaultWorkspacesRoot, detectSyncedFolder, suggestLocalAlternative } from '../../src/backend/modules/backup/synced-folder';
 
 const id = (p: string) => p;
 const win = (env: NodeJS.ProcessEnv = {}) => ({ platform: 'win32' as const, home: 'C:\\Users\\marc', env, resolve: id, exists: () => false });
@@ -179,5 +179,23 @@ describe('corrections de la relecture ciblée du 2026-10-24 (détection)', () =>
 
   it('sous POSIX, « // » en tête n’est pas un partage', () => {
     expect(detectSyncedFolder('//Users/marc/Dropbox/x', { platform: 'darwin', home: '/Users/marc', env: {}, resolve: id })).toMatchObject({ service: 'Dropbox' });
+  });
+});
+
+describe('FSE-07 (audit du 21/12/2026) : emplacement proposé pour les nouveaux espaces', () => {
+  const documentsVille = 'C:\\Users\\marc\\OneDrive - Ville de Exempleville\\Documents';
+  const env = { OneDriveCommercial: 'C:\\Users\\marc\\OneDrive - Ville de Exempleville' };
+
+  it('Documents non synchronisé : Documents\\Project OS, comme avant', () => {
+    expect(defaultWorkspacesRoot('C:\\Users\\marc\\Documents', 'C:\\Users\\marc', 'Project OS', win())).toBe('C:\\Users\\marc\\Documents\\Project OS');
+  });
+
+  it('Documents redirigé vers OneDrive par la DSI : le dossier du PC est proposé d’abord', () => {
+    expect(defaultWorkspacesRoot(documentsVille, 'C:\\Users\\marc', 'Project OS', win(env))).toBe('C:\\Users\\marc\\Project OS');
+  });
+
+  it('profil lui-même synchronisé : rien de mieux à proposer, Documents reste', () => {
+    const everything = { OneDrive: 'C:\\Users\\marc' };
+    expect(defaultWorkspacesRoot('C:\\Users\\marc\\Documents', 'C:\\Users\\marc', 'Project OS', win(everything))).toBe('C:\\Users\\marc\\Documents\\Project OS');
   });
 });

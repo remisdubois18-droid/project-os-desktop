@@ -21,6 +21,8 @@ import { adapterFor, adapterOf } from './adapters';
 import { writeLibraryPackage } from './docx';
 import { MAX_DOCUMENT_BYTES } from './package';
 import { stripOutboundCopy } from './pptx-outbound';
+import { noteTemplateOrigin, templateZone } from './origin-mark';
+import { readZoneId } from '../../util/zone-mark';
 import { templateRecordSchema, templateVersionRecordSchema } from '../../../core/contracts/api/documents';
 import type { FileRef } from '../../../core/contracts/capture';
 import { keptBindings } from '../../../core/documents/auto-bindings';
@@ -218,6 +220,8 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
       expected?: { sha256: string; version: number };
       /** Dernier contrôle de l'appelant, juste avant l'écriture (l'état a pu changer pendant l'attente du dossier de travail). */
       beforeWrite?: () => void;
+      /** ATQ-02 : zone relevée par le gestionnaire sur le fichier choisi (`undefined` : relevée ici sur `sourcePath`). */
+      sourceZone?: number | null | undefined;
     } = {},
   ) {
     const adapter = adapterFor(opts.fileName ?? sourcePath);
@@ -228,6 +232,8 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     // D234-IMPORT-DOCUMENT-SANS-LIEN : « sous une racine » par le texte ou par le chemin réel du dossier parent (`chosenRootPlace`) ;
     // la marche et la lecture portent sur le chemin contrôlé.
     const chosen = !opts.privateSource && !opts.expected;
+    // ATQ-02 (D-377) : zone de Windows du fichier choisi, relevée sur l'original (jamais sur une copie) ; `null` hors de Windows.
+    const sourceZone = opts.sourceZone !== undefined ? opts.sourceZone : chosen ? readZoneId(chosenPath) : null;
     const place = chosen ? this.chosenRootPlace(chosenPath) : null;
     if (place) {
       const link = this.chosenSourceLink(place.controlled);
@@ -280,7 +286,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     // de l'espace, changerait de mode. Refus avant toute écriture.
     if (hasOtherName(target)) throw templateOtherNameRefusal(target, 'import');
     writeFileAtomic(target, content, { readOnly: false, replaceReadOnly: true, failure: WRITE_FAILURE });
-    return { adapter, inspection, fileName, relativePath, size: content.length, sha: sha256(content), removed };
+    return { adapter, inspection, fileName, relativePath, size: content.length, sha: sha256(content), removed, sourceZone };
   }
 
   protected insertTemplate(p: {
@@ -318,6 +324,8 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     metadata?: 'remove' | 'keep' | undefined;
     library?: boolean | undefined;
     acceptActiveContent?: boolean | undefined;
+    /** ATQ-02 : zone de Windows relevée par le gestionnaire sur le fichier choisi (avant copie ou conversion). */
+    sourceZone?: number | null | undefined;
   }): Promise<TemplateDetail> {
     if (p.methodKey && p.typeKey) this.checkAssociation(p.methodKey, p.typeKey);
     // Identifiants pris par `newEntityId()` (imposés au rejeu, C2) : le modèle d'abord, sa première version ensuite.
@@ -325,7 +333,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     const versionId = this.s.newEntityId();
     // Retrait par défaut des métadonnées identifiantes : conservées seulement sur choix explicite (modèle privé). Le
     // contenu visible n'est pas modifié (contrôle R-16 : l'interface invite à le relire).
-    const stored = await this.storeTemplateFile(p.sourcePath, id, 1, { anonymize: p.library || p.metadata !== 'keep', acceptActiveContent: p.acceptActiveContent });
+    const stored = await this.storeTemplateFile(p.sourcePath, id, 1, { anonymize: p.library || p.metadata !== 'keep', acceptActiveContent: p.acceptActiveContent, sourceZone: p.sourceZone });
     this.writeNewTemplate(
       {
         templateId: id,
@@ -340,6 +348,8 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
         ...this.recordedTemplateVersion(versionId, 1, stored, [], null),
       },
       stored,
+      // ATQ-02 : l'origine du fichier reçu est gardée, dans la même transaction que la version ; les documents produits la reprennent.
+      () => noteTemplateOrigin(this.s.db, versionId, stored.sourceZone, this.s.now()),
     );
     return this.getTemplate(id);
   }
@@ -444,6 +454,8 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
         ...this.recordedTemplateVersion(versionId, 1, stored, bindings, null),
       },
       stored,
+      // ATQ-02 : une copie garde l'origine de la version copiée (un modèle reçu ne devient pas « créé ici » en le copiant).
+      () => noteTemplateOrigin(this.s.db, versionId, templateZone(this.s.db, v.id), this.s.now()),
     );
     return this.getTemplate(id);
   }
@@ -488,7 +500,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     return this.getTemplate(templateId);
   }
 
-  async importTemplateVersion(p: { templateId: string; sourcePath: string; note?: string | undefined; acceptActiveContent?: boolean | undefined }): Promise<TemplateDetail> {
+  async importTemplateVersion(p: { templateId: string; sourcePath: string; note?: string | undefined; acceptActiveContent?: boolean | undefined; sourceZone?: number | null | undefined }): Promise<TemplateDetail> {
     const t = this.templateRow(p.templateId);
     if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le avant d’en importer une nouvelle version.');
     const versions = this.templateVersions(t.id);
@@ -503,6 +515,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     // juste avant l'écriture du fichier (qui porterait sinon le nom de la version de l'autre et en prendrait la place).
     const stored = await this.storeTemplateFile(p.sourcePath, t.id, next, {
       acceptActiveContent: p.acceptActiveContent,
+      sourceZone: p.sourceZone,
       beforeWrite: () => {
         const now = this.templateVersions(t.id);
         if (now.length !== versions.length || now.some((v) => v.status === 'draft')) {
@@ -515,7 +528,10 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     const kept = keptBindings(previous, stored.inspection.slots);
     const params = templateVersionRecordSchema.parse({ templateId: t.id, ...this.recordedTemplateVersion(versionId, next, stored, kept, p.note ?? null) });
     try {
-      this.inOneInstant(() => this.applyTemplateVersionRecord(params));
+      this.inOneInstant(() => {
+        this.applyTemplateVersionRecord(params);
+        noteTemplateOrigin(this.s.db, versionId, stored.sourceZone, this.s.now()); // ATQ-02, comme `importTemplate`.
+      });
     } catch (e) {
       this.removeTemplateFile(stored.relativePath);
       throw e;
@@ -749,6 +765,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
       // Sous Windows, retirer un fichier à plusieurs noms en retire l'attribut « lecture seule » commun : geste local refusé, rien retiré.
       if (onWindows() && hasOtherName(this.abs(v.relative_path))) throw templateOtherNameRefusal(this.abs(v.relative_path), 'remove');
       this.s.db.run('DELETE FROM document_template_versions WHERE id = ?', v.id);
+      this.s.db.run('DELETE FROM template_origin_marks WHERE template_version_id = ?', v.id); // ATQ-02 : la marque suit la version.
       const remaining = this.templateVersions(t.id).length;
       if (remaining === 0) {
         // Revue g36 : le lien à un document attendu suit le modèle abandonné (le modèle n'existe plus).
@@ -851,10 +868,13 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
    * puis écrit par le seul chemin d'écriture (`applyTemplateRecord`) à partir des paramètres validés. Fichier écrit avant ;
    * retiré si l'écriture échoue.
    */
-  protected writeNewTemplate(draft: Omit<RecordTemplateParams, 'fileRefs'> & { fileRefs: FileRef[] }, stored: Awaited<ReturnType<DocumentTemplates['storeTemplateFile']>>): void {
+  protected writeNewTemplate(draft: Omit<RecordTemplateParams, 'fileRefs'> & { fileRefs: FileRef[] }, stored: Awaited<ReturnType<DocumentTemplates['storeTemplateFile']>>, alsoInTransaction?: () => void): void {
     try {
       const params = templateRecordSchema.parse({ ...draft, originRef: draft.originRef == null ? null : draft.originRef.slice(0, 200) });
-      this.inOneInstant(() => this.applyTemplateRecord(params));
+      this.inOneInstant(() => {
+        this.applyTemplateRecord(params);
+        alsoInTransaction?.();
+      });
     } catch (e) {
       this.removeTemplateFile(stored.relativePath);
       throw e;

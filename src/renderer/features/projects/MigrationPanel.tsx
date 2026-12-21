@@ -13,6 +13,7 @@ import { formatDateFr } from '../../../core/domain/dates';
 import { TRAIT_LABELS } from '../../../core/domain/method-model';
 import { uiScopeSchema } from '../../../core/ui/layout';
 import { compareSemver } from '../../../core/domain/semver';
+import { isLibraryKey } from '../../../core/studio/library';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
@@ -160,6 +161,10 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
     return m;
   }, [p, mappings]);
   const typeLabel = (key: string | null) => (key === null ? 'Fiche projet' : p?.types.find((t) => t.typeKey === key)?.label ?? key);
+  /** STU-04 : libellé d'un champ retiré, lu dans les changements du plan (libellé de l'ancienne version) ; « Statut » pour l'état. */
+  const fieldLabel = (key: string) => (key === 'state' ? 'Statut' : key === 'phase' ? 'Étape' : (p?.fields.find((f) => f.fieldKey === key)?.label ?? key));
+  /** STU-04 : un statut qui disparaît sans choix fait attendre la migration. */
+  const unchosen = (p?.stateMappings ?? []).some((sm) => !effective[sm.typeKey]?.[sm.fromState]);
 
   const migrate = async () => {
     setBusy(true);
@@ -193,7 +198,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" disabled={busy || !p || p.blocking.length > 0 || (p.dataLoss.length > 0 && !acceptLoss)} onClick={() => void migrate()}>
+          <Button variant="primary" disabled={busy || !p || p.blocking.length > 0 || unchosen || (p.dataLoss.length > 0 && !acceptLoss)} onClick={() => void migrate()}>
             {switching ? `Passer à « ${target.name} » v${toVersion}` : `Migrer vers la version ${toVersion}`}
           </Button>
         </>
@@ -377,6 +382,8 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
                     value={effective[m.typeKey]?.[m.fromState] ?? m.suggested}
                     onChange={(e) => setMappings({ ...mappings, [m.typeKey]: { ...(mappings[m.typeKey] ?? {}), [m.fromState]: e.target.value } })}
                   >
+                    {/* STU-04 : aucun statut ne s'impose → aucun présélectionné, le choix est exigé. */}
+                    {!m.suggested && <option value="">Choisir…</option>}
                     {m.candidates.map((c) => (
                       <option key={c.key} value={c.key}>
                         {c.label}
@@ -406,7 +413,8 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
               <ul className="reasons">
                 {p.dataLoss.map((d, i) => (
                   <li key={i}>
-                    {d.ref} — {d.field} : {Array.isArray(d.value) ? d.value.join(', ') : String(d.value)}
+                    {/* STU-04 : le libellé du champ, jamais sa clé (« Coût estimé », pas « cout »). */}
+                    {d.ref} — {fieldLabel(d.field)} : {Array.isArray(d.value) ? d.value.join(', ') : String(d.value)}
                   </li>
                 ))}
               </ul>
@@ -544,6 +552,12 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
             <li key={m.version}>
               Version {m.version}
               {compareSemver(m.version, project.methodVersion) > 0 ? <Badge tone="info">plus récente</Badge> : <Badge>antérieure</Badge>}
+              {/* STU-01 : une version venue d'un fichier le dit avant toute migration (son contenu n'a pas été écrit dans cet espace). */}
+              {m.origin === 'imported' && !isLibraryKey(m.key) && (
+                <Badge tone="warning" title="Cette version a été importée depuis un fichier de méthode : vérifiez d’où il vient avant de migrer.">
+                  importée d’un fichier
+                </Badge>
+              )}
               <Button size="sm" onClick={() => setTarget({ key: m.key, version: m.version, name: m.name })}>
                 Examiner la migration vers {m.version}
               </Button>

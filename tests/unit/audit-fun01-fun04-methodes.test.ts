@@ -57,7 +57,10 @@ describe('Audit FUN-04 et US-027 (D-352) — note de cadrage remplie par les deu
 
   it('les deux méthodes portent les mêmes champs de cadrage, dans une section « Cadrage » repliée de la fiche', () => {
     const cadrage = (def: MethodDefinition) => def.projectForm?.sections.find((x) => x.key === 'cadrage');
-    expect(cadrage(simpleMethod as MethodDefinition)).toEqual(cadrage(phasesMethod as MethodDefinition));
+    // NOV-01 : seule l'aide de la section diffère (la Méthode simple 1.14.0 nomme le bouton « Créer un livrable (note de cadrage…) »).
+    const { description: _a, ...simple } = cadrage(simpleMethod as MethodDefinition)!;
+    const { description: _b, ...phases } = cadrage(phasesMethod as MethodDefinition)!;
+    expect(simple).toEqual(phases);
     expect(cadrage(simpleMethod as MethodDefinition)?.collapsed).toBe(true);
   });
 });

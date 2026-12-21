@@ -5,11 +5,11 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, isAbsolute, relative, resolve, sep } from 'node:path';
 import type { ShellApi } from '../core/contracts/api';
 import type { SaveTarget } from '../core/contracts/api/shell';
-import type { PathAccess } from '../core/contracts/path-access';
+import { DIRECTORY_PURPOSES, type DirectoryPurpose, type PathAccess } from '../core/contracts/path-access';
 import { PosError } from '../core/contracts/errors';
 import type { Handlers } from '../backend/modules/types';
 import { PREVIEW_PREFIX } from '../backend/modules/documents/conversions';
-import { isNetworkPath, isWithinDirectory, realPathOf } from '../backend/util/paths';
+import { isNetworkPath, isWithinAnyRoot, realPathOf } from '../backend/util/paths';
 import { broadFolderOf } from '../backend/util/system-folders';
 import type { BoardDesktopReminders } from './board-reminders';
 import type { DesktopReminders } from './desktop-reminders';
@@ -43,7 +43,7 @@ export async function chooseSaveTarget(
 ): Promise<SaveTarget | null> {
   const opts: SaveDialogOptions = {
     title: p?.title ?? 'Enregistrer sous',
-    ...(p?.defaultPath ? { defaultPath: p.defaultPath } : {}),
+    ...(p?.defaultPath && localDefaultPath(p.defaultPath) ? { defaultPath: p.defaultPath } : {}),
     ...(p?.filters ? { filters: p.filters } : {}),
     properties: ['showOverwriteConfirmation', 'createDirectory'],
   };
@@ -200,15 +200,43 @@ export function createConfirmPath(
 }
 
 /**
+ * Chemin proposé à une fenêtre du système : un chemin réseau proposé par l'écran est retiré (SAP-02), la fenêtre l'ouvrirait
+ * et contacterait le serveur avant tout choix de la personne.
+ */
+export function localDefaultPath(path: string | undefined, platform: NodeJS.Platform = process.platform): string | undefined {
+  return path !== undefined && isNetworkPath(path, platform) ? undefined : path;
+}
+
+export const CHOSEN_HOME_REFUSAL =
+  'Ce dossier contient votre dossier personnel : il est trop large. Choisissez un dossier plus précis, par exemple un sous-dossier de vos Documents. Rien n’a été lu ni écrit.';
+export const CHOSEN_SYSTEM_REFUSAL =
+  'Ce dossier est la racine du disque du système ou un dossier du système : il est trop large. Choisissez un dossier plus précis, par exemple un sous-dossier de vos Documents ou une clé USB. Rien n’a été lu ni écrit.';
+
+/**
+ * Dossier choisi par « Parcourir… » pour un geste qui en lit ou en écrit le contenu (SAP-03, choix du propriétaire du
+ * 21/12/2026) : même règle que pour un chemin tapé (`broadFolderOf`, D-461) — dossier qui contient le dossier personnel,
+ * racine du disque du système, dossier du système refusés avec une phrase claire ; la racine d'un autre disque ou d'un partage
+ * (clé USB `E:\`, disque de données `D:\`) reste acceptée. Un dossier choisi pour créer, ouvrir ou restaurer un espace, ou pour
+ * les mises à jour, n'est pas jugé ici (ces gestes ont leurs propres contrôles et ne donnent aucun accord).
+ */
+export function refuseBroadChosenFolder(folder: string, purpose: DirectoryPurpose | undefined, opts: { home?: string; platform?: NodeJS.Platform } = {}): void {
+  if (purpose !== undefined && DIRECTORY_PURPOSES[purpose].access === null) return;
+  const broad = broadFolderOf(folder, { allowRoot: true, home: opts.home ?? homedir(), ...(opts.platform ? { platform: opts.platform } : {}) });
+  if (broad === 'home') throw new PosError('VALIDATION', CHOSEN_HOME_REFUSAL, { path: folder, tooWide: true });
+  if (broad !== null) throw new PosError('VALIDATION', CHOSEN_SYSTEM_REFUSAL, { path: folder, tooWide: true });
+}
+
+/**
  * Confinement de `shell.showItemInFolder` (SEC-A-5) : fichiers de l'espace ouvert, comme `shell.openPath`, ou
  * aperçus produits par l'application — un fichier directement dans un dossier `PREVIEW_PREFIX` sous `tmpdir()`
  * (le `PreviewStore` n'y écrit jamais de sous-dossier). Chemins réels dans les deux cas (liens résolus, casse
  * ignorée sous Windows).
  */
-export function canShowItemInFolder(path: string, workspaceDir: string | null, tmpDir: string = tmpdir(), documentsDir: string | null = null): boolean {
-  if (workspaceDir && isWithinDirectory(workspaceDir, path, { strict: true })) return true;
-  // « Dossier des documents » réglé sur ce poste (P4B) : ses fichiers s'ouvrent comme ceux de l'espace.
-  if (documentsDir && isWithinDirectory(documentsDir, path, { strict: true })) return true;
+export function canShowItemInFolder(path: string, workspaceDir: string | null, tmpDir: string = tmpdir(), documentsDir: string | null = null, platform: NodeJS.Platform = process.platform): boolean {
+  // « Dossier des documents » réglé sur ce poste (P4B) : ses fichiers s'ouvrent comme ceux de l'espace. Un chemin réseau
+  // n'est comparé que sur son texte, jamais touché avant d'être reconnu (SAP-02) ; un aperçu n'est jamais sur le réseau.
+  if (isWithinAnyRoot(path, [workspaceDir, documentsDir], platform)) return true;
+  if (isNetworkPath(path, platform)) return false;
   const fold = (p: string) => (process.platform === 'win32' ? p.toLowerCase() : p);
   const rel = relative(fold(realPathOf(tmpDir)), fold(realPathOf(path)));
   const parts = rel.split(sep);
@@ -233,19 +261,21 @@ export function createShellHandlers(
   return {
     'shell.chooseDirectory': (p) =>
       withWindow(async (w) => {
-        const opts = { title: p?.title ?? 'Choisir un dossier', defaultPath: p?.defaultPath, properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[] };
+        const opts = { title: p?.title ?? 'Choisir un dossier', defaultPath: localDefaultPath(p?.defaultPath), properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[] };
         const r = w ? await dialog.showOpenDialog(w, opts) : await dialog.showOpenDialog(opts);
-        return r.canceled ? null : (r.filePaths[0] ?? null);
+        const folder = r.canceled ? null : (r.filePaths[0] ?? null);
+        if (folder !== null) refuseBroadChosenFolder(folder, p?.purpose);
+        return folder;
       }),
     'shell.chooseFile': (p) =>
       withWindow(async (w) => {
-        const opts = { title: p?.title ?? 'Choisir un fichier', defaultPath: p?.defaultPath, filters: p?.filters, properties: ['openFile'] as 'openFile'[] };
+        const opts = { title: p?.title ?? 'Choisir un fichier', defaultPath: localDefaultPath(p?.defaultPath), filters: p?.filters, properties: ['openFile'] as 'openFile'[] };
         const r = w ? await dialog.showOpenDialog(w, opts) : await dialog.showOpenDialog(opts);
         return r.canceled ? null : (r.filePaths[0] ?? null);
       }),
     'shell.chooseSaveFile': (p) =>
       withWindow(async (w) => {
-        const opts = { title: p?.title ?? 'Enregistrer sous', defaultPath: p?.defaultPath, filters: p?.filters };
+        const opts = { title: p?.title ?? 'Enregistrer sous', defaultPath: localDefaultPath(p?.defaultPath), filters: p?.filters };
         const r = w ? await dialog.showSaveDialog(w, opts) : await dialog.showSaveDialog(opts);
         return r.canceled ? null : (r.filePath ?? null);
       }),
@@ -255,7 +285,8 @@ export function createShellHandlers(
       const dir = getWorkspaceDir();
       // Chemin réel (écart EC-32) : un lien de l'espace vers un fichier extérieur n'ouvre pas ce fichier.
       const documentsDir = getDocumentsDir();
-      if (!(dir && isWithinDirectory(dir, p.path, { strict: true })) && !(documentsDir && isWithinDirectory(documentsDir, p.path, { strict: true }))) {
+      // Un chemin réseau hors de ces dossiers est refusé sur son texte, sans contacter le serveur (SAP-02).
+      if (!isWithinAnyRoot(p.path, [dir, documentsDir])) {
         throw new PosError('FORBIDDEN', 'Seuls les fichiers de l’espace de travail ouvert, ou de son dossier des documents, peuvent être ouverts ainsi.');
       }
       // Un document voyage entre postes : un programme déposé comme « document » ne doit jamais être lancé par un clic. Refus
