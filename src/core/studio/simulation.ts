@@ -4,7 +4,8 @@
  * Règles (chacune testée dans tests/unit/studio-simulation.test.ts) :
  * - `unreachable_state`   état jamais atteint depuis l'état initial ;
  * - `dead_end`            état atteignable sans aucune sortie, hors catégories « terminé » et « annulé » ;
- * - `method_check` « à vérifier » de la méthode (étape sans point, document jamais demandé, règle sans effet…, SM-24) ;
+ * - `method_check` « à vérifier » de la méthode (étape sans point, document jamais demandé, règle sans effet…, SM-24 ; deux
+ *                   étapes de même nom, STU-07) ;
  * - `impossible_condition` transition dont les conditions ne peuvent jamais être remplies ;
  * - `trapped_cycle`       cycle d'états d'où aucun état final n'est atteignable ;
  * - `no_final_state`      workflow sans état de catégorie « terminé » ou « annulé » ;
@@ -32,6 +33,7 @@ import { boardMode } from '../domain/board';
 import { interpretMethod, type PointModel } from '../domain/method-reader';
 import { milestoneDelegateRoles } from '../domain/role-absence';
 import { impossibleReasons } from './condition-analysis';
+import { duplicateStepLabels } from './editing';
 import { checkExpression } from './expression-editing';
 import { milestoneProblems, projectRoleUsed } from './milestone-editing';
 
@@ -385,6 +387,19 @@ export function simulateMethod(def: MethodDefinition): SimulationReport {
   // Prérequis de jalon jamais remplissables (UC-12, stu-T1) : même règle que les conditions de transition impossibles.
   // Hors prérequis (`…checks[j]`), ce que `milestoneProblems` rend est un « à vérifier » de la méthode (SM-24, SM-29 Demande DA) : règle propre.
   for (const p of milestoneProblems(def)) findings.push({ rule: /\.checks\[\d+\]/.test(p.path) ? 'impossible_condition' : 'method_check', severity: 'warning', path: p.path, message: p.message });
+
+  // Deux étapes de même nom (STU-07) : « à vérifier », sur la seconde et les suivantes, qui renvoient à la première.
+  for (const idx of duplicateStepLabels(def).values()) {
+    const first = idx[0]!;
+    for (const i of idx.slice(1)) {
+      findings.push({
+        rule: 'method_check',
+        severity: 'warning',
+        path: `phases[${i}].label`,
+        message: `L’étape ${i + 1} s’appelle « ${def.phases[i]!.label.trim()} », comme l’étape ${first + 1} : donnez-lui un nom différent pour les distinguer.`,
+      });
+    }
+  }
 
   // Rôles de projet (ADR-R7, chantier R) : rôle jamais référencé, phases sans pilote quand des rôles existent.
   const roles = def.projectRoles ?? [];
