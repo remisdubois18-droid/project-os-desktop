@@ -184,7 +184,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
 
   const browseCreate = () =>
     void run(async () => {
-      const parent = await call('shell.chooseDirectory', { title: 'Dossier dans lequel créer l’espace' });
+      const parent = await call('shell.chooseDirectory', { title: 'Dossier dans lequel créer l’espace', purpose: 'workspaceLocation' });
       if (parent) {
         setDirectory(joinPath(parent, sanitize(name)));
         setDirEdited(true);
@@ -264,7 +264,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
 
   const browseDocumentsFolder = () =>
     void run(async () => {
-      const folder = await call('shell.chooseDirectory', { title: 'Dossier des documents partagé de l’entreprise' });
+      const folder = await call('shell.chooseDirectory', { title: 'Dossier des documents partagé de l’entreprise', purpose: 'documentsFolder' });
       if (folder) setDocumentsFolder(folder);
     });
 
@@ -297,7 +297,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
 
   const browseOpen = () =>
     void run(async () => {
-      const dir = await call('shell.chooseDirectory', { title: 'Dossier de l’espace à ouvrir' });
+      const dir = await call('shell.chooseDirectory', { title: 'Dossier de l’espace à ouvrir', purpose: 'workspaceLocation' });
       if (dir) await open(dir);
     });
 

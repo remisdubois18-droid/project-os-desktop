@@ -137,15 +137,15 @@ describe('registre des accords (PathGrants)', () => {
     expect(reasonOf(await judge(g, 'extensions.inspect', { path: p }))).toBe('path_not_chosen');
   });
 
-  it('dossier choisi : son contenu en lecture et en écriture ; un dossier voisin au nom proche, non', async () => {
+  it('dossier choisi pour importer des documents : son contenu en lecture seulement (SAP-03) ; un dossier voisin au nom proche, non', async () => {
     const g = new PathGrants();
     const dir = join(root, 'd', 'Projets');
     mkdirSync(dir, { recursive: true });
-    g.noteChoice('shell.chooseDirectory', {}, dir);
+    g.noteChoice('shell.chooseDirectory', { purpose: 'importDocuments' }, dir);
     expect(await judge(g, 'imports.scanDocuments', { directory: dir })).toBeNull();
     expect(await judge(g, 'documents.importFile', { sourcePath: file('d/Projets/sous/note.docx') })).toBeNull();
-    expect(await judge(g, 'backup.create', { destination: join(dir, 'copie.posbackup') })).toBeNull();
-    expect(await judge(g, 'backup.scheduleSet', { destination: dir })).toBeNull();
+    expect(reasonOf(await judge(g, 'backup.create', { destination: join(dir, 'copie.posbackup') }))).toBe('path_not_chosen');
+    expect(reasonOf(await judge(g, 'backup.scheduleSet', { destination: dir }))).toBe('path_not_chosen');
     expect(reasonOf(await judge(g, 'documents.importFile', { sourcePath: file('d/Projets-2/note.docx') }))).toBe('path_not_chosen');
     expect(reasonOf(await judge(g, 'documents.importFile', { sourcePath: file('d/autre.docx') }))).toBe('path_not_chosen');
   });
@@ -260,7 +260,7 @@ describe('registre des accords (PathGrants)', () => {
     mkdirSync(realDir);
     const dirLink = join(root, 'j', 'dossier-lie');
     symlinkSync(realDir, dirLink, 'dir');
-    g.noteChoice('shell.chooseDirectory', {}, dirLink);
+    g.noteChoice('shell.chooseDirectory', { purpose: 'importDocuments' }, dirLink);
     expect(await judge(g, 'imports.scanDocuments', { directory: dirLink })).toBeNull();
     // Le contenu atteint par le chemin réel du dossier lié est le même dossier.
     expect(await judge(g, 'documents.importFile', { sourcePath: file('j/vrai-dossier/n.docx') })).toBeNull();
@@ -309,7 +309,7 @@ describe('registre des accords : suites de la revue', () => {
     const dir = join(root, 'o', 'choisi');
     mkdirSync(join(dir, 'a', 'b'), { recursive: true });
     const g = new PathGrants({ freeRoots: [join(root, 'o')] });
-    g.noteChoice('shell.chooseDirectory', {}, dir);
+    g.noteChoice('shell.chooseDirectory', { purpose: 'importDocuments' }, dir);
     const sneaky = join(dir, 'a', 'b') + '/../../passwd';
     const ctx = { workspaceDir: dir, documentsDir: null };
     for (const c of [NONE, ctx]) {
