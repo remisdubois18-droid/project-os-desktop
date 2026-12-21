@@ -1,8 +1,8 @@
 /** Aides communes du module d'interface Réunions. */
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
-import { toApiError, type ApiError } from '../../api/client';
+import { call, toApiError, type ApiError } from '../../api/client';
 import { useToast } from '../../components/toast';
 
 export { ATTENDANCE_LABELS } from '../../components/attendance';
@@ -63,20 +63,86 @@ export function formatSize(bytes: number): string {
 /* ------------------------------------------------------------------ Saisies non enregistrées */
 
 /**
- * Copie de secours locale (poste) d'une saisie non encore enregistrée : si l'application est fermée
- * au milieu d'une saisie, le texte est proposé à la reprise. Rien n'est écrit dans l'espace sans
- * action explicite « Enregistrer ».
+ * Copie de secours d'une saisie pas encore enregistrée : si l'application est fermée au milieu d'une saisie, le texte est
+ * proposé à la reprise. Rien n'est écrit dans la réunion sans action explicite « Enregistrer ».
+ *
+ * Constat SAP-01 (audit du 21/12/2026) : la copie est gardée dans la **base chiffrée de l'espace** (`meetings.saveRecovery`,
+ * propre au poste, sans Journal), et plus dans le stockage du navigateur, fichier en clair du profil qui restait après la
+ * fermeture. Écritures regroupées (une par pause de frappe) et passées dans l'ordre, clé par clé : une lecture ou un retrait ne
+ * double jamais une écriture partie avant lui.
  */
-const LOCAL_PREFIX = 'project-os.meetings.unsaved.';
-
 export interface LocalCopy {
   value: string;
   at: string;
 }
 
-export function readLocalCopy(key: string): LocalCopy | null {
+/** Ancien emplacement, en clair : lu une dernière fois pour reprendre la copie dans la base, puis effacé. */
+export const LEGACY_LOCAL_PREFIX = 'project-os.meetings.unsaved.';
+/** Pause de frappe après laquelle la copie est écrite. */
+export const RECOVERY_WRITE_DELAY_MS = 300;
+
+const queues = new Map<string, Promise<unknown>>();
+const pending = new Map<string, { timer: ReturnType<typeof setTimeout>; value: string }>();
+let flushOnLeave = false;
+
+/** Passe `fn` après tout ce qui vise déjà cette clé (écriture, retrait, lecture), même si l'opération précédente a échoué. */
+function inOrder<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const next = (queues.get(key) ?? Promise.resolve()).then(fn, fn);
+  const settled = next.then(
+    () => undefined,
+    () => undefined,
+  );
+  queues.set(key, settled);
+  void settled.then(() => {
+    if (queues.get(key) === settled) queues.delete(key);
+  });
+  return next;
+}
+
+function save(key: string, value: string | null): Promise<unknown> {
+  return inOrder(key, () => call('meetings.saveRecovery', { key, value })).catch(() => undefined /* espace fermé ou écriture refusée : la saisie reste à l'écran */);
+}
+
+/** Écrit tout de suite la copie en attente de cette clé (fin de saisie, écran quitté). */
+export function flushRecoveryCopy(key: string): void {
+  const p = pending.get(key);
+  if (!p) return;
+  clearTimeout(p.timer);
+  pending.delete(key);
+  void save(key, p.value);
+}
+
+/** Écrit toutes les copies en attente (fenêtre fermée ou masquée). */
+export function flushRecoveryCopies(): void {
+  for (const key of [...pending.keys()]) flushRecoveryCopy(key);
+}
+
+/** Copie de secours de la saisie, écrite après une courte pause de frappe. */
+export function writeRecoveryCopy(key: string, value: string): void {
+  const p = pending.get(key);
+  if (p) clearTimeout(p.timer);
+  pending.set(key, { value, timer: setTimeout(() => flushRecoveryCopy(key), RECOVERY_WRITE_DELAY_MS) });
+  if (!flushOnLeave && typeof window !== 'undefined') {
+    flushOnLeave = true;
+    window.addEventListener('pagehide', flushRecoveryCopies);
+    window.addEventListener('beforeunload', flushRecoveryCopies);
+  }
+}
+
+/** Retire la copie de secours (saisie enregistrée, abandonnée ou revenue à la valeur enregistrée). */
+export function clearRecoveryCopy(key: string): Promise<unknown> {
+  const p = pending.get(key);
+  if (p) {
+    clearTimeout(p.timer);
+    pending.delete(key);
+  }
+  removeLegacyCopy(key);
+  return save(key, null);
+}
+
+function readLegacyCopy(key: string): LocalCopy | null {
   try {
-    const raw = window.localStorage.getItem(LOCAL_PREFIX + key);
+    const raw = window.localStorage.getItem(LEGACY_LOCAL_PREFIX + key);
     if (!raw) return null;
     const v = JSON.parse(raw) as Partial<LocalCopy>;
     return typeof v.value === 'string' && typeof v.at === 'string' ? { value: v.value, at: v.at } : null;
@@ -85,38 +151,67 @@ export function readLocalCopy(key: string): LocalCopy | null {
   }
 }
 
-export function writeLocalCopy(key: string, value: string): void {
+function removeLegacyCopy(key: string): void {
   try {
-    window.localStorage.setItem(LOCAL_PREFIX + key, JSON.stringify({ value, at: new Date().toISOString() }));
-  } catch {
-    /* stockage local indisponible : la saisie reste en mémoire */
-  }
-}
-
-export function clearLocalCopy(key: string): void {
-  try {
-    window.localStorage.removeItem(LOCAL_PREFIX + key);
+    window.localStorage.removeItem(LEGACY_LOCAL_PREFIX + key);
   } catch {
     /* sans effet */
   }
 }
 
-/** Texte modifiable adossé à une valeur enregistrée, avec copie de secours locale et reprise. */
+/**
+ * Copie de secours de cette saisie, ou `null`. Une copie laissée en clair par une version précédente (stockage du navigateur) est
+ * reprise : la plus récente des deux est gardée dans la base chiffrée, puis l'ancienne est effacée — seulement une fois la copie
+ * écrite dans la base (aucune saisie perdue si l'écriture est refusée).
+ */
+export function readRecoveryCopy(key: string): Promise<LocalCopy | null> {
+  flushRecoveryCopy(key);
+  return inOrder(key, async () => {
+    const legacy = readLegacyCopy(key);
+    let stored: LocalCopy | null;
+    try {
+      stored = await call('meetings.recovery', { key });
+    } catch {
+      return legacy;
+    }
+    if (!legacy) return stored;
+    if (stored && stored.at >= legacy.at) {
+      removeLegacyCopy(key);
+      return stored;
+    }
+    try {
+      const written = await call('meetings.saveRecovery', { key, value: legacy.value });
+      removeLegacyCopy(key);
+      return written ? { value: written.value, at: legacy.at } : legacy;
+    } catch {
+      return legacy;
+    }
+  });
+}
+
+/** Texte modifiable adossé à une valeur enregistrée, avec copie de secours (base chiffrée de l'espace) et reprise. */
 export function useRecoverableText(key: string, saved: string) {
   const [value, setValueState] = useState(saved);
-  const [recovered, setRecovered] = useState<LocalCopy | null>(() => {
-    const copy = readLocalCopy(key);
-    if (copy && copy.value === saved) {
-      clearLocalCopy(key);
-      return null;
-    }
-    return copy;
-  });
+  const [recovered, setRecovered] = useState<LocalCopy | null>(null);
+  // Valeur enregistrée au montage : une copie identique est retirée sans bandeau (même règle qu'avant SAP-01).
+  const savedAtMount = useRef(saved);
+  useEffect(() => {
+    let live = true;
+    void readRecoveryCopy(key).then((copy) => {
+      if (!live || !copy) return;
+      if (copy.value === savedAtMount.current) void clearRecoveryCopy(key);
+      else setRecovered(copy);
+    });
+    return () => {
+      live = false;
+      flushRecoveryCopy(key);
+    };
+  }, [key]);
   const setValue = useCallback(
     (v: string) => {
       setValueState(v);
-      if (v === saved) clearLocalCopy(key);
-      else writeLocalCopy(key, v);
+      if (v === saved) void clearRecoveryCopy(key);
+      else writeRecoveryCopy(key, v);
     },
     [key, saved],
   );
@@ -130,9 +225,9 @@ export function useRecoverableText(key: string, saved: string) {
       setRecovered(null);
     },
     discard: () => {
-      clearLocalCopy(key);
+      void clearRecoveryCopy(key);
       setRecovered(null);
     },
-    markSaved: () => clearLocalCopy(key),
+    markSaved: () => void clearRecoveryCopy(key),
   };
 }

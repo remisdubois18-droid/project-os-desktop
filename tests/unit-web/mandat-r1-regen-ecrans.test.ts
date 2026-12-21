@@ -10,7 +10,8 @@ import { describe, expect, it } from 'vitest';
 import type { MeetingDetail, MinutesDraft } from '../../src/core/contracts/api/meetings';
 import type { Item } from '../../src/core/contracts/entities';
 import { ToastProvider } from '../../src/renderer/components/toast';
-import { MinutesPanel } from '../../src/renderer/features/meetings/MinutesPanel';
+import { MinutesPanel, recoveredBodies } from '../../src/renderer/features/meetings/MinutesPanel';
+import panelSource from '../../src/renderer/features/meetings/MinutesPanel.tsx?raw';
 import {
   MinutesRegenerateButton,
   MinutesRegenerateConflicts,
@@ -108,19 +109,26 @@ describe('phrase d’état et `DraftEditor`', () => {
     expect(regenerationSummary({ kept: [], merged: [], taken: [], added: [], removed: [] })).not.toContain('(s)');
   });
 
-  it('corrections retrouvées (bandeau) non rétablies : « Régénérer » grisé avec la même raison (relance 1)', () => {
-    const store = new Map<string, string>([['project-os.meetings.unsaved.minutes:m1', JSON.stringify({ value: JSON.stringify({ faits: 'Déploiement vendredi' }), at: '2026-12-09T09:30:00Z' })]]);
-    (globalThis as unknown as { window: { localStorage: unknown } }).window.localStorage = {
-      getItem: (k: string) => store.get(k) ?? null,
-      setItem: (k: string, v: string) => store.set(k, v),
-      removeItem: (k: string) => store.delete(k),
+  it('corrections retrouvées (bandeau) non rétablies : « Régénérer » grisé avec la même raison (relance 1)', async () => {
+    // SAP-01 (audit du 21/12/2026) : la copie de secours est lue dans la base chiffrée de l'espace après l'affichage (le rendu
+    // statique ne la voit pas) ; la lecture rend les sections utiles, et la règle du bouton reste celle de la relance 1.
+    const w = (globalThis as unknown as { window: Record<string, unknown> }).window;
+    const calls: string[] = [];
+    w.projectOs = {
+      invoke: async (method: string) => {
+        calls.push(method);
+        return { ok: true, data: method === 'meetings.recovery' ? { value: JSON.stringify({ faits: 'Déploiement vendredi', autre: 'x' }), at: '2026-12-09T09:30:00Z' } : null };
+      },
+      on: () => () => undefined,
     };
     try {
-      const html = renderDraft();
-      expect(/<button[^>]*disabled=""[^>]*>Régénérer à partir de la réunion/.test(html)).toBe(true);
-      expect(html).toContain('Enregistrez d’abord vos corrections');
+      const draft = { sections: [{ key: 'faits', kind: 'facts', title: 'Faits et échanges', body: 'Déploiement jeudi' }] } as unknown as MinutesDraft;
+      expect(await recoveredBodies('minutes:m1', draft)).toEqual({ copy: { value: JSON.stringify({ faits: 'Déploiement vendredi', autre: 'x' }), at: '2026-12-09T09:30:00Z' }, bodies: { faits: 'Déploiement vendredi' } });
+      expect(calls).toEqual(['meetings.recovery']);
+      expect(panelSource).toContain('const unsavedForRegen = changed.length > 0 || (recovered !== null && editable);');
+      expect(panelSource).toContain('unsaved={unsavedForRegen}');
     } finally {
-      delete (globalThis as unknown as { window: { localStorage?: unknown } }).window.localStorage;
+      delete w.projectOs;
     }
   });
 
