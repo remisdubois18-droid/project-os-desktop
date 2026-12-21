@@ -28,8 +28,14 @@ import { RaidDependenciesSection } from './RaidDependencies';
 import { resolveRisksConfig } from '../../../core/risks/config';
 import type { ProjectContext } from '../types';
 
-function Rows({ section, ctx, extra }: { section: RaidSection; ctx: ProjectContext; extra?: { head: string[]; cells: (r: RaidRow) => React.ReactNode[] } }) {
+/**
+ * Tableau d'une section. Audit du 21/12/2026 (ERG-12) : `lead` (colonne « Traitement » et ses gestes « Créer une action de
+ * traitement », « Le risque s'est réalisé ») vient juste après le titre, pour rester dans la fenêtre même en 1024 × 768 ; les
+ * colonnes du registre (`extra`) suivent. La colonne « Type » n'est montrée que si la section mêle plusieurs types.
+ */
+function Rows({ section, ctx, extra, lead }: { section: RaidSection; ctx: ProjectContext; extra?: Extra | undefined; lead?: Extra | undefined }) {
   if (section.rows.length === 0) return <p className="muted small">Aucun élément dans cette sélection.</p>;
+  const mixed = new Set(section.rows.map((r) => r.typeKey)).size > 1;
   return (
     <div className="table-wrap">
       <table className="table raid-table">
@@ -37,7 +43,12 @@ function Rows({ section, ctx, extra }: { section: RaidSection; ctx: ProjectConte
           <tr>
             <th scope="col">Réf.</th>
             <th scope="col">Titre</th>
-            <th scope="col">Type</th>
+            {lead?.head.map((h) => (
+              <th scope="col" key={h}>
+                {h}
+              </th>
+            ))}
+            {mixed && <th scope="col">Type</th>}
             <th scope="col">État</th>
             <th scope="col">Personne en charge</th>
             <th scope="col">Date</th>
@@ -57,7 +68,8 @@ function Rows({ section, ctx, extra }: { section: RaidSection; ctx: ProjectConte
                 </button>
               </td>
               <td>{r.title}</td>
-              <td>{r.typeLabel}</td>
+              {lead?.cells(r).map((c, i) => <td key={`lead-${i}`}>{c}</td>)}
+              {mixed && <td>{r.typeLabel}</td>}
               <td>
                 <StateBadge workflow={findWorkflow(ctx.method.definition, r.typeKey)} state={r.state} />
               </td>
@@ -73,13 +85,6 @@ function Rows({ section, ctx, extra }: { section: RaidSection; ctx: ProjectConte
 }
 
 type Extra = { head: string[]; cells: (r: RaidRow) => React.ReactNode[] };
-
-/** Colonnes ajoutées bout à bout (niveaux du registre, puis « Traitement ») ; `undefined` si aucune. */
-function joinExtra(...parts: (Extra | undefined)[]): Extra | undefined {
-  const present = parts.filter((x): x is Extra => x !== undefined);
-  if (present.length === 0) return undefined;
-  return { head: present.flatMap((x) => x.head), cells: (r) => present.flatMap((x) => x.cells(r)) };
-}
 
 /** Colonnes du registre des risques : probabilité, impact, criticité, niveau, puis les champs de traitement de la méthode. */
 function RisksExtra(levels: RiskLevels | undefined): { head: string[]; cells: (r: RaidRow) => React.ReactNode[] } | undefined {
@@ -284,12 +289,12 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
               section={s}
               ctx={ctx}
               {...(s.key === 'risks'
-                ? { extra: joinExtra(RisksExtra(levels.data), chainColumn('risks')) }
+                ? { extra: RisksExtra(levels.data), lead: chainColumn('risks') }
                 : s.key === 'decisions'
                   ? decisions && links.data
                     ? { extra: decisionColumns(ctx, decisions, links.data) }
                     : {}
-                  : { extra: chainColumn(s.key) })}
+                  : { lead: chainColumn(s.key) })}
             />
           )}
           {s.key === 'risks' && reviews && side.data && <RaidReviews ctx={ctx} reviews={reviews} today={today} canReview={side.data.canReview} />}

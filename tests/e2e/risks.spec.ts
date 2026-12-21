@@ -189,7 +189,7 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
 
   // Budget et charge : onglets disponibles avec la méthode d'exemple ; une ligne dont l'engagé dépasse le prévu.
   await ongletProjet(page, 'Budget', { exact: true });
-  await page.getByRole('button', { name: 'Nouvel élément : Ligne budgétaire' }).click();
+  await page.getByRole('button', { name: '+ Ligne budgétaire' }).click();
   await dialog.getByLabel('Objet de la dépense').fill('Serveurs');
   await dialog.getByLabel('Montant prévu').fill('10000');
   await dialog.getByLabel('Montant commandé').fill('12500');

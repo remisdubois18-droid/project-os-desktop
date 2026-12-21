@@ -352,6 +352,12 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
               )}
               {/* Place vide, réservée au portail du menu du projet : React n'y rend rien lui-même. */}
               <div ref={setProjectSlot} />
+              {/* Audit du 21/12/2026 (NOV-19) : la corbeille du projet à un clic, en bas du menu du projet. */}
+              {route.kind === 'project' && (
+                <button type="button" className="sidebar-link project-menu-trash" data-testid="project-menu-trash" onClick={() => go({ kind: 'project', projectId: route.projectId, tab: 'tab:trash' })}>
+                  Corbeille du projet
+                </button>
+              )}
             </div>
           ) : (
             <ul className="sidebar-nav" data-space-menu={space}>

@@ -15,6 +15,7 @@ import { launch, sandbox } from './app';
 import { releveContraste } from './helpers/sm29-releves';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { deplierDetailBudget } from './helpers/blocs-replies';
 
 const HOSTILE = '<img src=x onerror=alert(1)>';
 const THEME_KEY = 'projectos.ui.theme';
@@ -130,7 +131,7 @@ test('graphiques du budget, du tableau de bord et du portefeuille : à la demand
   const dialog = page.getByRole('dialog');
   await ongletProjet(page, 'Budget', { exact: true });
   const createLine = async (title: string, category: string, planned: string, committed?: string) => {
-    await page.getByRole('button', { name: 'Nouvel élément : Ligne budgétaire' }).click();
+    await page.getByRole('button', { name: '+ Ligne budgétaire' }).click();
     await dialog.getByLabel('Objet de la dépense').fill(title);
     await dialog.getByLabel('Catégorie').selectOption({ label: category });
     await dialog.getByLabel('Montant prévu').fill(planned);
@@ -147,7 +148,8 @@ test('graphiques du budget, du tableau de bord et du portefeuille : à la demand
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
   await ongletProjet(page, 'Budget', { exact: true });
 
-  // --- Onglet « Budget ».
+  // --- Onglet « Budget » : les graphiques sont sous « Détail des calculs » (NOV-12, audit du 21/12).
+  await deplierDetailBudget(page);
   const budget = page.locator('[data-chart="budget"]');
   await ready(budget);
   const loads = await echartsLoads(page);
@@ -175,10 +177,10 @@ test('graphiques du budget, du tableau de bord et du portefeuille : à la demand
   // Les tableaux existants restent.
   await expect(page.locator('[data-finance="par-categorie"]')).toContainText('Matériel');
   await expect(page.locator('[data-finance="lignes"]')).toContainText('Serveurs');
-  // Ordre : après les alertes, avant les lignes.
+  // Ordre (NOV-12) : alertes, lignes, puis le graphique sous « Détail des calculs ».
   const order = (await page.evaluate(`(() => {
     const all = [...document.querySelectorAll('*')];
-    return ['[data-finance="alertes"]', '[data-chart="budget"]', '[data-finance="lignes"]'].map((sel) => all.indexOf(document.querySelector(sel)));
+    return ['[data-finance="alertes"]', '[data-finance="lignes"]', '[data-chart="budget"]'].map((sel) => all.indexOf(document.querySelector(sel)));
   })()`)) as number[];
   expect(order[0]).toBeLessThan(order[1]!);
   expect(order[1]).toBeLessThan(order[2]!);
