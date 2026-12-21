@@ -23,8 +23,11 @@ const asksWorkspacePassword = (e: unknown) => (e as { code?: unknown } | null)?.
 /** Documents dans le dossier partagé de l'entreprise : la restauration « comme copie » est refusée par le service (D-44). */
 export const copyRefusedForSharedDocuments = (info: BackupInspection): boolean => (info.sharedDocuments ?? 0) > 0;
 
-/** Mode présélectionné : « comme copie », sauf si la sauvegarde ne peut pas être restaurée ainsi. */
-export const defaultRestoreAsCopy = (info: BackupInspection): boolean => !copyRefusedForSharedDocuments(info);
+/**
+ * Mode présélectionné : « comme copie », sauf si la sauvegarde ne peut pas être restaurée ainsi, ou sur un poste sans aucun
+ * espace (FSE-15, audit du 21/12/2026) : rien ne peut s'y confondre, « À l'identique » reprend l'espace sous son nom d'origine.
+ */
+export const defaultRestoreAsCopy = (info: BackupInspection, freshStation = false): boolean => !freshStation && !copyRefusedForSharedDocuments(info);
 
 /** Phrase du refus du service (`backup/archive.ts`), dite avant la validation plutôt qu'après. */
 const sharedCopyWarning = (n: number): string =>
@@ -125,7 +128,8 @@ export function RestoredWorkspace({ done }: { done: RestoreResult }) {
   );
 }
 
-export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: string | null; onClose: () => void }) {
+/** `freshStation` : ouverte depuis l'accueil d'un poste sans aucun espace connu (FSE-15). */
+export function RestoreBackupDialog({ initialPath, onClose, freshStation = false }: { initialPath?: string | null; onClose: () => void; freshStation?: boolean }) {
   const fileId = useId();
   const dirId = useId();
   const pwId = useId();
@@ -187,7 +191,7 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
         // Vrai seulement si l'enveloppe est chiffrée par un mot de passe : le même mot de passe servira à la restauration.
         setPwNeeded(pw !== undefined);
         setName(`${info.workspace.name} (copie)`.slice(0, 120));
-        setAsCopy(defaultRestoreAsCopy(info));
+        setAsCopy(defaultRestoreAsCopy(info, freshStation));
         if (!directory) setDirectory(await call('workspace.suggestDirectory', { name: `${info.workspace.name} (restauré)` }));
       } catch (e) {
         // Enveloppe chiffrée sans mot de passe : afficher le champ ; mot de passe faux ou clé absente : l'erreur reste visible.

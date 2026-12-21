@@ -42,7 +42,7 @@ function render(def: FieldDef, value: string, people: ReturnType<typeof peopleFr
 
 describe('PIL-P — personnes proposées', () => {
   it('le nom du profil, sans compte', () => {
-    expect(peopleFrom({ name: '  Camille  ' })).toEqual([{ name: 'Camille', accountId: null }]);
+    expect(peopleFrom({ name: '  Camille  ' })).toEqual([{ name: 'Camille', accountId: null, self: true }]);
     expect(peopleFrom({ name: '' })).toEqual([]);
     // Profil pas encore lu : rien n'est proposé plutôt qu'une liste fausse.
     expect(peopleFrom(undefined)).toBeNull();

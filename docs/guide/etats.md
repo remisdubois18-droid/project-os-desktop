@@ -1,4 +1,7 @@
-# Annexe — états des cas d’usage repris par le guide
+# Annexe technique — états des cas d’usage
+
+Pour l’équipe du produit : cette annexe ne fait pas partie du guide utilisateur, qui ne cite ni cas d’usage ni état de
+vérification (choix du propriétaire du 21/12/2026). Elle n’est pas montrée dans l’application.
 
 Source : `docs/STATUS.md`, copie du 2026-12-17 (colonne « État », recopiée sans la modifier). La colonne « Chapitre » dit
 où le guide décrit le cas d’usage. Le guide n’invente aucun état : quand `docs/STATUS.md` change, cette copie doit changer

@@ -5,7 +5,9 @@
  */
 import type { ReactNode } from 'react';
 
-function inline(text: string, key: string): ReactNode[] {
+function inline(source: string, key: string): ReactNode[] {
+  // Captures d'écran du guide : non embarquées dans l'application (audit du 21/12/2026, NOV-02), retirées du texte.
+  const text = source.replace(/!\[[^\]]*\]\([^)]*\)/g, '');
   const out: ReactNode[] = [];
   const re = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g;
   let last = 0;
@@ -28,7 +30,12 @@ const LIST_ITEM = /^\s*([-*]|\d+\.)\s+/;
 const cells = (line: string) => line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
 
 export function Markdown({ source }: { source: string }) {
-  const lines = source.replace(/\r\n/g, '\n').split('\n');
+  // Citations (« > ») lues comme du texte ; lignes d'image seule et bornes de bloc de code ignorées (guide complet, NOV-02).
+  const lines = source
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((l) => l.replace(/^>\s?/, ''))
+    .filter((l) => !/^\s*!\[[^\]]*\]\([^)]*\)\s*$/.test(l) && !/^\s*```/.test(l));
   const blocks: ReactNode[] = [];
   let i = 0;
   while (i < lines.length) {
