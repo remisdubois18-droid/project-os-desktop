@@ -414,6 +414,11 @@ function importPackInner(
     if (isLibraryKey(params.targetKey)) {
       throw new PosError('VALIDATION', 'Le préfixe « pret. » est réservé aux méthodes prêtes à l’emploi.');
     }
+    // STU-01 (audit du 21/12/2026) : « Importer sous un autre nom court » crée une méthode distincte, jamais une version de plus d'une
+    // autre méthode de l'espace (ce serait contourner la confirmation d'une nouvelle version d'origine non garantie).
+    if (s.methods.list({ includeDrafts: true }).some((m) => m.key === params.targetKey) || s.db.get('SELECT 1 AS x FROM method_draft_archive WHERE method_key = ? LIMIT 1', params.targetKey)) {
+      throw new PosError('CONFLICT', `Le nom court « ${params.targetKey} » est déjà utilisé dans cet espace : choisissez un nom court nouveau, la méthode importée devient une méthode distincte.`, { key: params.targetKey });
+    }
     def = { ...def, key: params.targetKey };
   }
   const v = validateMethodDefinition(def);

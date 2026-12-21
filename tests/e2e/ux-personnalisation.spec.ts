@@ -88,12 +88,11 @@ test('personnalisation : Mon travail, réunions, tableau de bord, relance', asyn
   // Aide toujours accessible.
   await rubrique(page, 'Aide');
   await expect(page.getByRole('heading', { name: 'Aide', exact: true })).toBeVisible();
-  // État de vérification : l'annexe du guide affichée telle quelle (U-14).
-  await page.getByRole('tab', { name: 'État de vérification' }).click();
-  await expect(page.getByTestId('help-etats').locator('tr', { hasText: 'UC-01' })).toContainText('vérifié (Linux)');
-  // D-380 : la mention Windows est écrite une fois pour toutes les lignes, au-dessus du tableau.
-  await expect(page.getByTestId('help-etats')).toContainText('« Windows non vérifié » vaut pour toutes les lignes');
-  await shot(page, 'u3-07-aide-etat-verification', { hideNotifications: true });
+  // Audit du 21/12/2026 (NOV-02, choix du propriétaire) : plus d'onglet « État de vérification » ; « Comment faire… » à la place.
+  await expect(page.getByRole('tab', { name: 'État de vérification' })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Comment faire…' }).click();
+  await expect(page.getByTestId('help-how-to').locator('summary')).toHaveCount(12);
+  await shot(page, 'u3-07-aide-comment-faire', { hideNotifications: true });
 
   // Relance : la disposition est gardée (« Mon travail », tableau de bord) ; arrivée sur « Mon travail ».
   await app.close();

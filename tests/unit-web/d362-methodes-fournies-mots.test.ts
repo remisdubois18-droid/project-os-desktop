@@ -63,8 +63,8 @@ describe('D-362 — mots des méthodes fournies', () => {
     }
   });
 
-  it('versions courantes : simple 1.13.0 et par phases 1.11.0 (S6, D-443, après les 1.12.0 et 1.10.0 de D-393)', () => {
-    expect(simpleMethod.version).toBe('1.13.0');
+  it('versions courantes : simple 1.14.0 (STU-08, après la 1.13.0 de S6) et par phases 1.11.0 (S6, D-443)', () => {
+    expect(simpleMethod.version).toBe('1.14.0');
     expect(phasesMethod.version).toBe('1.11.0');
   });
 
@@ -98,7 +98,10 @@ describe('D-362 — mots des méthodes fournies', () => {
   it('les renvois des champs nomment une rubrique qui existe dans le bon espace', () => {
     for (const def of [simpleMethod, phasesMethod]) {
       const menu = menuOf(def);
-      expect(def.projectForm?.sections.find((s) => s.key === 'cadrage')?.description).toBe('Repris par la note de cadrage : espace « Documents », « Créer un livrable… ».');
+      // NOV-01 : la Méthode simple 1.14.0 nomme le bouton tel qu'il est écrit ; la Méthode par phases 1.11.0, figée, garde l'ancien mot.
+      expect(def.projectForm?.sections.find((s) => s.key === 'cadrage')?.description).toBe(
+        def === simpleMethod ? 'Repris par la note de cadrage : espace « Documents », « Créer un livrable (note de cadrage…) ».' : 'Repris par la note de cadrage : espace « Documents », « Créer un livrable… ».',
+      );
       expect(menu.Documents).toContain('Documents');
       const all = texts(def).join('\n');
       expect(all).toContain('depuis la rubrique « RAID »');

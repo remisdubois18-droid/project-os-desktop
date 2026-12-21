@@ -4,6 +4,11 @@
  * processus principal. Seule l'empreinte SHA-256 du secret copié est gardée en mémoire, jamais le secret lui-même. Le
  * presse-papiers est vidé après `clearAfterSeconds`, à la demande ou à la fermeture de l'application, **seulement s'il
  * contient encore ce secret** : un texte copié ensuite par la personne n'est jamais effacé.
+ *
+ * Constat SAP-13 (audit du 21/12/2026) : sous Windows, le secret est écrit **dans la même écriture** que trois marques
+ * reconnues par le système (`ExcludeClipboardContentFromMonitorProcessing`, `CanIncludeInClipboardHistory` à 0,
+ * `CanUploadToCloudClipboard` à 0) : il n'entre ni dans l'historique du presse-papiers (Windows + V) ni dans sa
+ * synchronisation entre appareils. Si cette écriture échoue, le texte seul est copié (comportement d'avant).
  */
 import { createHash } from 'node:crypto';
 import { PosError } from '../core/contracts/errors';
@@ -17,7 +22,39 @@ export interface ClipboardLike {
    * Sélection primaire (Linux, X11 : collage au clic du milieu) ; absente ailleurs. La copie d'Electron 44 l'écrit
    * aussi : elle est vidée de la même façon, seulement si elle contient encore le secret (MC17-P8-1).
    */
-  selection?: Omit<ClipboardLike, 'selection'> | undefined;
+  selection?: Omit<ClipboardLike, 'selection' | 'write'> | undefined;
+  /** Écriture de plusieurs formats en une fois (Electron 44, `clipboard.write`) : sert aux marques de Windows (SAP-13). */
+  write?(items: unknown[]): Promise<void>;
+}
+
+/** Format brut de la plateforme, dans la forme d'Electron 44 (`electron application/osclipboard;format="…"`). */
+const osFormat = (name: string): string => `electron application/osclipboard;format="${name}"`;
+
+/**
+ * Marques de Windows qui tiennent le secret hors de l'historique du presse-papiers et de sa synchronisation (formats
+ * documentés par Microsoft, « Clipboard formats » : la présence du premier suffit ; les deux autres valent un DWORD à 0).
+ */
+export const WINDOWS_PRIVATE_FORMATS: readonly string[] = ['ExcludeClipboardContentFromMonitorProcessing', 'CanIncludeInClipboardHistory', 'CanUploadToCloudClipboard'].map(osFormat);
+
+/** Contenu d'une écriture du secret sous Windows : le texte et les trois marques (DWORD 0, petit-boutiste). */
+export function windowsSecretRecord(text: string): Record<string, string | Blob> {
+  const record: Record<string, string | Blob> = { 'text/plain': text };
+  for (const format of WINDOWS_PRIVATE_FORMATS) record[format] = new Blob([new Uint8Array(4)]);
+  return record;
+}
+
+/** Fabrique de l'entrée du presse-papiers d'Electron, chargée seulement sous Windows dans le processus principal. */
+function electronClipboardItem(record: Record<string, string | Blob>): unknown {
+  // Module d'Electron chargé à l'usage : les essais, sans Electron, injectent leur propre fabrique.
+  const { ClipboardItem } = require('electron') as typeof import('electron');
+  return new ClipboardItem(record);
+}
+
+export interface SecretClipboardOptions {
+  /** Plateforme du poste (par défaut celle du processus). */
+  platform?: NodeJS.Platform;
+  /** Fabrique d'une entrée du presse-papiers (par défaut `ClipboardItem` d'Electron) ; remplaçable dans les essais. */
+  makeItem?: (record: Record<string, string | Blob>) => unknown;
 }
 
 export interface TimerLike {
@@ -44,6 +81,7 @@ export class SecretClipboard {
     private readonly clipboard: ClipboardLike,
     private readonly timers: TimerLike = { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) },
     private readonly clearAfterSeconds = SECRET_CLEAR_AFTER_SECONDS,
+    private readonly options: SecretClipboardOptions = {},
   ) {}
 
   /** Un secret copié n'a pas encore été effacé ni oublié (à vérifier avant de quitter l'application). */
@@ -59,7 +97,7 @@ export class SecretClipboard {
     if (text.length < 1 || text.length > SECRET_COPY_MAX_CHARS) {
       throw new PosError('VALIDATION', `Le secret à copier fait 1 à ${SECRET_COPY_MAX_CHARS} caractères.`);
     }
-    await this.clipboard.writeText(text);
+    await this.write(text);
     this.cancelTimer();
     this.owned = digest(text);
     this.timer = this.timers.setTimeout(() => {
@@ -95,6 +133,19 @@ export class SecretClipboard {
     }
     if (failure) throw failure.error;
     return cleared;
+  }
+
+  /** Écrit le secret ; sous Windows, avec les marques qui le tiennent hors de l'historique et de la synchronisation (SAP-13). */
+  private async write(text: string): Promise<void> {
+    if ((this.options.platform ?? process.platform) === 'win32' && this.clipboard.write) {
+      try {
+        await this.clipboard.write([(this.options.makeItem ?? electronClipboardItem)(windowsSecretRecord(text))]);
+        return;
+      } catch {
+        /* écriture groupée refusée : le texte seul est copié, comme avant */
+      }
+    }
+    await this.clipboard.writeText(text);
   }
 
   private cancelTimer(): void {

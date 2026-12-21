@@ -70,7 +70,7 @@ describe('D-352 — modules des méthodes fournies courantes', () => {
   });
 
   for (const [label, key, version] of [
-    ['Méthode simple', 'builtin.simple', '1.13.0'],
+    ['Méthode simple', 'builtin.simple', '1.14.0'],
     ['Méthode par phases', 'builtin.phases', '1.11.0'],
   ] as const) {
     it(`${label} : projet neuf en ${version}, partie prenante et communication prévue, note de cadrage complète`, async () => {

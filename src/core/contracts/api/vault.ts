@@ -32,16 +32,25 @@
  *   `details.migratedKeys`/`remainingKeys`/`failedKeys` (masquées) et `backupFile`.
  */
 import { z } from 'zod';
+import { secretPasswordProblem } from '../../domain/workspace-password';
 import { noParams, type ModuleApi } from './common';
 
 /** Chemin local d'un fichier coffre, borné comme les autres chemins de l'API (`backup.inspect`). */
 const vaultPath = z.string().min(1).max(1024);
 
-/** Mot de passe du coffre : borne de transport (le paramètre `password` n'est jamais capté — `SECRET_PARAM`). */
+/**
+ * **Nouveau** mot de passe du coffre (jamais capté — `SECRET_PARAM`) : même règle que l'espace (audit du 21/12/2026,
+ * SAP-05) — douze caractères au moins, mots de passe courants refusés (`secretPasswordProblem`, mêmes phrases que
+ * l'écran). Un coffre déjà créé avec un mot de passe plus court s'ouvre toujours (`vault.unlock` garde `min(1)`) ;
+ * l'écran propose alors d'en changer (`VaultStatusInfo.weakPassword`, `vault.changePassword`).
+ */
 const vaultPassword = z
   .string()
-  .min(8, 'Le mot de passe fait au moins 8 caractères : il est la seule protection du coffre, aucune récupération possible.')
-  .max(1024);
+  .max(1024)
+  .superRefine((value, ctx) => {
+    const problem = secretPasswordProblem(value, 'coffre');
+    if (problem) ctx.addIssue({ code: 'custom', message: problem });
+  });
 
 export const vaultParams = {
   'vault.status': noParams,
@@ -56,6 +65,12 @@ export const vaultParams = {
   /** Incorporer un fichier coffre existant choisi par l'utilisateur (déverrouillage à part, `vault.unlock`). */
   'vault.declare': z.strictObject({ path: vaultPath }),
   'vault.unlock': z.strictObject({ password: z.string().min(1).max(1024) }),
+  /**
+   * Change le mot de passe du coffre applicatif déclaré (SAP-05) : `password`, le mot de passe actuel (même attente
+   * qu'un déverrouillage après des essais manqués), `newPassword` suit la règle d'un nouveau coffre. Le coffre est
+   * réécrit d'un bloc (jamais à moitié) et reste déverrouillé. Les secrets ne changent pas.
+   */
+  'vault.changePassword': z.strictObject({ password: z.string().min(1).max(1024), newPassword: vaultPassword }),
   'vault.lock': noParams,
   /** Retirer la déclaration du coffre applicatif (le fichier n'est pas touché). */
   'vault.forget': noParams,
@@ -102,6 +117,11 @@ export interface VaultStatusInfo {
    * affiche en bannière : jamais réduits à la console.
    */
   storageWarnings?: string[];
+  /**
+   * Coffre applicatif déverrouillé par un mot de passe que la règle d'un nouveau coffre refuserait (moins de douze
+   * caractères ou mot de passe courant, SAP-05) : l'écran propose d'en changer. Absent sinon.
+   */
+  weakPassword?: true;
 }
 
 export type VaultApi = ModuleApi<
@@ -111,6 +131,7 @@ export type VaultApi = ModuleApi<
     'vault.create': VaultStatusInfo;
     'vault.declare': VaultStatusInfo;
     'vault.unlock': VaultStatusInfo;
+    'vault.changePassword': VaultStatusInfo;
     'vault.lock': VaultStatusInfo;
     'vault.forget': VaultStatusInfo;
     'vault.migrateSecrets': VaultStatusInfo;

@@ -13,6 +13,8 @@
  * n'applique pas les options de Node (`--permission`, `--max-old-space-size`…) : dans l'application, le confinement de
  * ces processus repose sur le processus séparé, le dossier de travail privé, l'environnement fixé, le délai et les bornes
  * de sortie, plus, pour le lecteur ONE, l'absence de tout import du module WebAssembly. Voir docs/securite/SEC02_FUSIBLES.md.
+ * ATQ-04 (audit du 21/12/2026) : à la place de `--max-old-space-size`, un plafond de mémoire (`maxMemoryBytes`) est surveillé
+ * par l'hôte d'Electron, qui arrête le processus au-delà.
  *
  * Le backend n'importe jamais `electron` (frontières, docs/ARCHITECTURE.md) : l'hôte est installé par
  * `registerNodeProcessHost` au démarrage du processus principal.
@@ -43,6 +45,43 @@ export interface NodeForkOptions {
   execArgv?: readonly string[];
   /** Nom du processus dans les relevés d'Electron. */
   serviceName: string;
+  /**
+   * ATQ-04 (audit du 21/12/2026) : plafond de mémoire du processus, en octets. Dans l'application, `--max-old-space-size` est
+   * ignoré (limite ci-dessus) : l'hôte d'Electron relève la mémoire du processus (`watchProcessMemory`) et l'arrête au-delà.
+   * Sous Node (essais), `execArgv` borne déjà le tas ; ce plafond n'y est pas relevé.
+   */
+  maxMemoryBytes?: number;
+}
+
+/** Intervalle du relevé de la mémoire d'un processus surveillé (ATQ-04). */
+export const MEMORY_WATCH_INTERVAL_MS = 250;
+
+/**
+ * ATQ-04 : relève la mémoire d'un processus à intervalle fixe et appelle `onExceeded` (une seule fois) dès qu'elle dépasse
+ * `maxBytes`. `read` rend la mémoire du processus en octets, ou `null` si elle n'est pas (ou plus) connue. Rend la fonction qui
+ * arrête le relevé (à appeler à la fin du processus). Le relevé ne retient pas la fin de l'application (`unref`).
+ */
+export function watchProcessMemory(opts: { maxBytes: number; read: () => number | null; onExceeded: (bytes: number) => void; intervalMs?: number }): () => void {
+  let stopped = false;
+  const timer = setInterval(() => {
+    if (stopped) return;
+    let bytes: number | null = null;
+    try {
+      bytes = opts.read();
+    } catch {
+      bytes = null;
+    }
+    if (bytes !== null && bytes > opts.maxBytes) {
+      stop();
+      opts.onExceeded(bytes);
+    }
+  }, opts.intervalMs ?? MEMORY_WATCH_INTERVAL_MS);
+  (timer as { unref?: () => void }).unref?.();
+  const stop = () => {
+    stopped = true;
+    clearInterval(timer);
+  };
+  return stop;
 }
 
 export interface NodeProcessHost {

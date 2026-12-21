@@ -23,7 +23,8 @@ export const FUNCTION_TOPICS: readonly FunctionTopic[] = [
     id: 'kanban',
     title: 'Le tableau Kanban d’un projet',
     entry: 'shell:projects',
-    text: 'Le tableau Kanban range les cartes d’un projet en colonnes que vous créez, nommez, déplacez et archivez comme vous voulez. C’est un outil facultatif : déplacer une carte ne change ni son statut ni l’avancement du projet, sauf si le chef de projet a choisi, pour son projet, que le statut suit la colonne (question posée à la première ouverture d’un tableau à statuts, réponse modifiable avec « Changer… » sur la ligne du tableau). Pour changer le statut d’une carte, ouvrez-la ou, dans ce cas, déplacez-la dans la colonne de ce statut (une règle « carte arrivée dans une colonne » part alors comme pour un simple rangement). Dans le menu d’une colonne, vous pouvez la trier (les cartes sont vraiment rangées, et « Annuler » remet l’ordre d’avant), la replier, la copier ou ajouter une colonne à sa gauche ou à sa droite ; glissez son en-tête pour la déplacer, et une carte peut porter des listes à cocher.',
+    // NOV-02 (audit du 21/12/2026) : paragraphe ramené à l'essentiel ; le détail est dans le guide complet.
+    text: 'Le tableau Kanban range les cartes d’un projet en colonnes que vous créez, nommez et déplacez comme vous voulez. Déplacer une carte ne change pas son statut, sauf si vous avez choisi, pour ce projet, que le statut suit la colonne (question posée à la première ouverture) ; pour changer le statut d’une carte, ouvrez-la. Le menu d’une colonne permet de la trier, la replier, la copier ou d’en ajouter une à côté.',
   },
   {
     id: 'retrouver-projet',
@@ -35,7 +36,7 @@ export const FUNCTION_TOPICS: readonly FunctionTopic[] = [
     id: 'chercher-partout',
     title: 'Chercher partout',
     entry: 'shell:projects',
-    text: 'Le bouton « Rechercher ou demander » de la barre du haut, ou Ctrl + K, ouvre une fenêtre : écrivez ce que vous voulez faire (« ajouter un risque ») pour y aller directement, ou ce que vous cherchez dans les projets, les éléments, les réunions et les commentaires. Si l’assistant IA est branché, la question peut lui être passée. Les éléments archivés et la corbeille se cherchent en cochant leur case, et un clic sur un résultat l’ouvre dans la partie « Projet ».',
+    text: 'Le bouton « Rechercher ou demander » de la barre du haut, ou Ctrl + K, ouvre une fenêtre : écrivez ce que vous voulez faire (« ajouter une tâche ») pour y aller directement ou lire la fiche d’aide, ou ce que vous cherchez dans les projets, les éléments, les réunions et les commentaires. Si l’assistant IA est branché, la question peut lui être passée. Les éléments archivés et la corbeille se cherchent sous « Plus de critères », et un clic sur un résultat l’ouvre dans la partie « Projet ».',
   },
   {
     id: 'documents-projet',
@@ -53,7 +54,7 @@ export const FUNCTION_TOPICS: readonly FunctionTopic[] = [
     id: 'transcription',
     title: 'La transcription d’un enregistrement',
     entry: 'recordings',
-    text: 'Dans l’écran d’une réunion, le panneau « Transcription » enchaîne l’enregistrement (ou l’import d’un fichier son), la transcription sur ce poste, l’avancement et le résultat. Les enregistrements restent aussi rangés dans « {rubrique} » (partie « Portefeuille »). La transcription n’est pas disponible partout : voyez l’onglet « État de vérification » de cette aide avant de compter dessus, et relisez toujours le texte obtenu.',
+    text: 'Dans l’écran d’une réunion, le panneau « Transcription » enchaîne l’enregistrement (ou l’import d’un fichier son), la transcription sur ce poste, l’avancement et le résultat. Les enregistrements restent aussi rangés dans « {rubrique} » (partie « Portefeuille »). Relisez toujours le texte obtenu : une transcription automatique fait des erreurs.',
   },
   {
     id: 'modeles',

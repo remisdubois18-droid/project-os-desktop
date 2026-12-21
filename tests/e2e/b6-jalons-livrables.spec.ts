@@ -1,7 +1,7 @@
 /**
  * Audit du 16/12/2026, chantier B6 (FUN-N14, FUN-N15, D-366) — parcours du chef de projet sur l'application construite, Méthode par
  * phases (dernière version fournie) :
- * 1. Deux actions saisies pendant le cadrage ; Documents, « Créer un livrable… », Note de cadrage, « Générer » : le livrable
+ * 1. Deux actions saisies pendant le cadrage ; Documents, « Créer un livrable (note de cadrage…) », Note de cadrage, « Générer » : le livrable
  *    « Note de cadrage » est créé dans « Livrables » et relié au document ; le document passé à « Terminé » valide le livrable, et le
  *    jalon du cadrage est validé sans autre saisie.
  * 2. En réalisation : l'écran cite les deux actions restées ouvertes dans le cadrage, le prérequis des actions est « Non rempli » et
@@ -14,6 +14,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { creerLivrable } from './helpers/livrable';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -53,15 +54,9 @@ test('Note de cadrage = livrable validé avec son document ; actions du cadrage 
     const dialog = page.getByRole('dialog');
     const stepper = page.getByRole('list', { name: 'Étapes du projet' });
 
-    // 1. « Créer un livrable… » → Note de cadrage : un livrable du même nom porte le document.
+    // 1. « Créer un livrable (note de cadrage…) » → Note de cadrage : un livrable du même nom porte le document.
     await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
-    await page.getByRole('button', { name: 'Créer un livrable…' }).click();
-    const choix = page.getByRole('dialog', { name: 'Créer un livrable' });
-    await choix.getByRole('button', { name: 'Créer ce livrable : Note de cadrage' }).click();
-    await expect(choix).toBeHidden();
-    const gen = page.getByRole('dialog', { name: 'Générer un document' });
-    await gen.getByRole('button', { name: 'Générer', exact: true }).click();
-    await expect(gen).toBeHidden();
+    await creerLivrable(page, 'Note de cadrage');
     const lien = page.locator('[data-deliverable-item="create"]');
     await expect(lien).toContainText('Le livrable L-1 « Note de cadrage » est créé dans la rubrique « Livrables » et relié à ce document.');
     await expect(lien).toContainText('Passer ce document à « Terminé » valide le livrable pour le jalon');

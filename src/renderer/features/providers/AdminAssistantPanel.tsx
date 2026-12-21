@@ -10,6 +10,7 @@
  * modifie une méthode. Statut des fournisseurs : « testé sur serveur simulé », jamais « vérifié » ; réglages et clés
  * restent par poste (D-48).
  */
+import { ProcessingPlace } from './ProcessingPlace';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { AskPreview, AskResult, ProviderAnswer, ProviderConfig } from '../../../core/contracts/api/providers';
 import { call, toApiError, type ApiError } from '../../api/client';
@@ -52,6 +53,7 @@ export function AdminPreviewView({ preview }: { preview: AskPreview }) {
         Destination : <strong>{preview.config.destination}</strong> — {preview.config.providerLabel}, modèle « {preview.config.model} ».{' '}
         {preview.config.sendsOutside ? 'Les données quittent ce poste.' : 'Les données restent sur ce poste.'}
       </p>
+      <ProcessingPlace provider={preview.config.providerLabel} sendsOutside={preview.config.sendsOutside} destination={preview.config.destination} />
       <p className="small">Classes de données autorisées : {preview.dataKinds.map((k) => k.label).join(', ')}.</p>
       <div>
         <strong className="small">Versions publiées qui partent</strong>

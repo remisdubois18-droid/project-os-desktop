@@ -270,8 +270,10 @@ describe('fenêtre de création', () => {
     expect(plain(html)).toContain('Adapter une méthode existante');
     expect(html).toMatch(/<label[^>]*for="studio-create-from"[^>]*>[\s\S]*?Partir de/);
     expect(html).toMatch(/<option value="" selected="">/);
-    expect(plain(html)).toContain('Méthode simple — version 1.6.0');
-    expect(plain(html)).toContain('Méthode Atelier — version 1.0.0');
+    // ERG-09, STU-13 : la dernière version de chaque méthode, sous son seul nom (sans numéro de version).
+    expect(html).toMatch(/<option value="builtin\.simple@1\.6\.0">Méthode simple<\/option>/);
+    expect(html).toMatch(/<option value="user\.atelier@1\.0\.0">Méthode Atelier<\/option>/);
+    expect(plain(html)).not.toContain('— version');
     expect(html).not.toMatch(/<option[^>]*>[^<]*(builtin\.|user\.)/);
     expect(more(html)).toContain('Nom court de la méthode');
     expect(more(html)).toContain('Numéro de version');
@@ -285,7 +287,7 @@ describe('fenêtre de création', () => {
   it('copier depuis une carte : la méthode de départ est déjà choisie, le nom proposé suit', () => {
     const html = dialog({ kind: 'copy', from: summary() });
     expect(plain(html)).toContain('Adapter une méthode existante');
-    expect(html).toMatch(/<option[^>]*selected=""[^>]*>Méthode Atelier — version 1\.0\.0<\/option>/);
+    expect(html).toMatch(/<option[^>]*selected=""[^>]*>Méthode Atelier<\/option>/);
     expect(html).toContain('value="Méthode Atelier (copie)"');
     expect(plain(html)).not.toContain('Choisissez d’abord la méthode de départ.');
   });

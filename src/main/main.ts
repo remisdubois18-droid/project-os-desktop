@@ -11,6 +11,7 @@ import { loadStationKey } from './station-key';
 import { initialBounds, loadWindowState, MIN_SIZE, trackWindowState } from './window-state';
 import { displayMediaGrant } from '../backend/app/media-gate';
 import { configureTechLog } from '../backend/app/tech-log';
+import { defaultWorkspacesRoot } from '../backend/modules/backup/synced-folder';
 import { safeStorageCipher } from '../backend/app/secrets';
 import { aclStatusMessage, hardenStationStorage, stationAclNotices } from '../backend/util/acl';
 import { IPC_EVENT_CHANNEL, IPC_INVOKE_CHANNEL, type AppEventMap } from '../core/contracts/bridge';
@@ -20,11 +21,14 @@ import { KeyShortcuts, readShortcutSettings, writeShortcutSettings } from './key
 import { DesktopReminders, electronNotificationPort, recordingNotificationPort } from './desktop-reminders';
 import { BackgroundMode, electronLoginItem, LOCKED_REMINDER_TEXT, lockedReminderDue, recordingLoginItem, startedInBackground, TRAY_ICON_16, TRAY_ICON_32, type LoginItemPort, type TrayFactory } from './background';
 import { ElectronHtmlPrinter } from './print-host';
+import { ElectronPdfTextReader } from './pdf-text-host';
 import { createCommunicationsHandlers, createShellHandlers } from './shell-handlers';
+import { cleanStalePreviews } from '../backend/modules/documents/conversions';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
-import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, localFileRequestAllowed, measureIpcBytes, weakeningSwitchesPresent } from './trust';
+import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, localFileRequestAllowed, measureIpcBytes, nativeModuleProblem, packagedLaunchRefusal, pageRequestRefused, weakeningSwitchesPresent } from './trust';
 import { choosePublicDisplay, describeDisplays, isMainWindowSender, parseDisplayRequest, parsePublicState, planDisplayChange, PUBLIC_KEY_EVENT, PUBLIC_SCREEN_METHODS, PUBLIC_STATE_CHANNEL, PublicScreenRelay, publicScreenMode, publicWindowKey, type DisplayChoice, type PublicPlacement } from './public-screen';
 import { toIsoDate } from '../core/domain/dates';
+import { displayNameFromAccount } from '../core/domain/account-name';
 import { redirectDictionaryDownloads, useBundledDictionaries } from './spellcheck';
 import { electronNodeProcessHost } from './node-process-host';
 import { AppUpdater, storedUpdateSettingsOf } from './updates/updater';
@@ -33,7 +37,7 @@ import { cannotInstallReason, confirmUpdate, confirmUpdateSource, fetchTextHttps
 import { recordFakeInstall, updateDevSwitches } from './updates/dev-switches';
 import { existsSync } from 'node:fs';
 import { appBuildFromStamp, buildLine } from './build-info';
-import { startMainTechLog } from './crash-log';
+import { recordCleanStop, startMainTechLog } from './crash-log';
 
 const APP_NAME = 'Project OS';
 // En mode empaqueté, aucune variable d'environnement n'aiguille la page chargée ni les dossiers de données
@@ -60,6 +64,8 @@ function sqliteBindingPath(): string {
   const name = `${process.platform}-${process.arch}.node`;
   return app.isPackaged ? join(process.resourcesPath, 'sqlite', name) : join(__dirname, '..', '..', 'node_modules', 'better-sqlite3-multiple-ciphers', 'prebuilds', name);
 }
+/** Empreintes SHA-256 des modules SQLite livrés, fixées à la construction (`scripts/build.mjs`) ; absentes dans les essais directs. */
+declare const __POS_SQLITE_SHA256__: Readonly<Record<string, string | null>> | undefined;
 
 // Interface en français : formats de date et libellés natifs de Chromium.
 app.commandLine.appendSwitch('lang', 'fr');
@@ -71,10 +77,15 @@ if (app.isPackaged) {
 }
 
 // Options de lancement qui affaiblissent l'application (SEC-A-8 ; même liste que l'hôte des extensions, complétée
-// du débogage et de webSecurity) : en empaqueté elles n'ont rien à faire, elles sont donc relevées.
-if (app.isPackaged) {
-  const weakening = weakeningSwitchesPresent((s) => app.commandLine.hasSwitch(s));
-  if (weakening.length > 0) console.warn(`[securite] options de lancement affaiblissantes détectées : ${weakening.map((s) => `--${s}`).join(', ')}.`);
+// du débogage et de webSecurity) : en empaqueté, le lancement est refusé avec un message, avant toute fenêtre et sans
+// prendre le verrou d'instance unique (SAP-04). Seul le paquet de recette, fixé à la construction, garde le débogage.
+declare const __POS_RECETTE__: boolean | undefined;
+const launchRefused = app.isPackaged
+  ? packagedLaunchRefusal(weakeningSwitchesPresent((s) => app.commandLine.hasSwitch(s)), typeof __POS_RECETTE__ !== 'undefined' && __POS_RECETTE__ === true)
+  : null;
+if (launchRefused !== null) {
+  dialog.showErrorBox(`${APP_NAME} ne peut pas démarrer`, launchRefused);
+  app.exit(1);
 }
 
 let mainWindow: BrowserWindow | null = null;
@@ -396,11 +407,12 @@ const electronTray: TrayFactory = (actions) => {
   return { destroy: () => tray.destroy() };
 };
 
+/** Nom proposé pour la personne (NOV-10, FDP-15) : mis en forme depuis l'identifiant du compte, vide s'il n'a pas la forme d'un nom ; montré et modifiable à la création de l'espace. */
 function safeUserName(): string {
   try {
-    return userInfo().username;
+    return displayNameFromAccount(userInfo().username);
   } catch {
-    return 'Utilisateur';
+    return '';
   }
 }
 
@@ -503,8 +515,9 @@ function createWindow(): void {
   wc.on('will-frame-navigate', (e) => {
     if (!isTrustedSender(e.url)) e.preventDefault();
   });
-  // Fuites d'adresses locales par WebRTC : interface publique par défaut seulement (SEC-A-4).
-  wc.setWebRTCIPHandlingPolicy('default_public_interface_only');
+  // WebRTC : la fenêtre n'en a pas l'usage (le micro passe par getUserMedia) ; aucun échange UDP hors d'un proxy, comme
+  // l'écran public et les extensions (SEC-A-4, SAP-10).
+  wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
   // Écran rechargé ou tombé en plein geste (lot atomique, D-314) : le lot ouvert est annulé, l'écran rechargé n'attend pas.
   wc.on('did-start-loading', () => backend?.abortOpenBatch());
   wc.on('render-process-gone', () => backend?.abortOpenBatch());
@@ -537,6 +550,7 @@ function createWindow(): void {
     background?.dispose();
     backend?.dispose();
     backend = null;
+    recordCleanStop('session-end'); // FSE-13 : fin de session de Windows, une fois l'espace fermé.
   });
   mainWindow.on('closed', () => {
     clearCloseAskTimer();
@@ -550,7 +564,7 @@ function createWindow(): void {
   else void mainWindow.loadFile(join(__dirname, '../renderer/index.html'));
 }
 
-if (!app.requestSingleInstanceLock()) {
+if (launchRefused !== null || !app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   /** Arrêt attendu d'une ouverture en cours (`will-quit`, revue NOUVEAU-C-6). */
@@ -622,7 +636,11 @@ if (!app.requestSingleInstanceLock()) {
     // soit la façon de lire (fetch, XMLHttpRequest, image, police, cadre). Les autres adresses ne sont pas touchées ici (la
     // règle de la page et les gestionnaires de navigation s'en chargent). Toute autre lecture de fichier passe par la partie
     // locale, qui contrôle le chemin.
-    session.defaultSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: localFileRequestAllowed(details.url, trustContext.appDir) === false }));
+    // SAP-10 : la page n'a besoin d'aucun réseau ; toute adresse http, https, ws… qu'elle demande est coupée ici aussi, pas
+    // seulement par sa règle de contenu. Les requêtes du processus principal (mises à jour) n'ont ni cadre ni origine.
+    session.defaultSession.webRequest.onBeforeRequest((details, callback) =>
+      callback({ cancel: pageRequestRefused(details.url, details.webContentsId !== undefined || details.initiatorOrigin !== undefined, trustContext) }),
+    );
     // SEC-D-5 (CH-102) : durcissement NTFS du dossier des réglages du poste **avant** la construction du
     // backend — `secrets.json`, `*.posvault`, `vault.json`, jetons et l'état initial des points héritent les
     // deux ACE (compte courant + SYSTEM) ; un coffre `.posvault` déclaré hors du dossier est durci à part.
@@ -632,7 +650,8 @@ if (!app.requestSingleInstanceLock()) {
     // Journal technique du poste (SM-05, §47) : dossier de l'application, hors espace ; lignes en liste fermée de champs, aucune donnée sensible.
     configureTechLog(join(app.getPath('userData'), 'logs'));
     // OPS-N02 : démarrage avec version et construction, arrêts inattendus des processus, erreurs non rattrapées.
-    startMainTechLog(app, { version: process.env.POS_APP_VERSION ?? app.getVersion(), build: appBuildFromStamp()?.commit });
+    // FSE-13 : marque d'arrêt propre dans le même dossier (arrêt précédent anormal signalé au démarrage).
+    startMainTechLog(app, { version: process.env.POS_APP_VERSION ?? app.getVersion(), build: appBuildFromStamp()?.commit, markDir: join(app.getPath('userData'), 'logs') });
     const aclNotices = stationAclNotices(hardenStationStorage(app.getPath('userData')));
     for (const line of aclNotices.console) console.warn(line);
     const storageWarnings: string[] = [...aclNotices.warnings];
@@ -732,6 +751,12 @@ if (!app.requestSingleInstanceLock()) {
     };
     // Partie locale dans son processus séparé (US-017, D-331) : base chiffrée, coffre, modules ; ce processus garde la
     // fenêtre, les permissions, l'impression, l'hôte des extensions et le lancement des autres processus.
+    // Aperçus PDF en clair laissés dans le dossier temporaire par un arrêt brutal : retirés avant la partie locale (FDP-05).
+    cleanStalePreviews();
+    // Module SQLite (il reçoit la clé de l'espace) contrôlé avant tout chargement dans l'application installée (SAP-09, EFC-08).
+    const sqliteBinding = sqliteBindingPath();
+    const sqliteProblem = app.isPackaged ? nativeModuleProblem(sqliteBinding, typeof __POS_SQLITE_SHA256__ !== 'undefined' ? __POS_SQLITE_SHA256__ : undefined) : null;
+    if (sqliteProblem) throw new Error(sqliteProblem);
     const proc = forkBackendProcess();
     backendProcess = proc;
     const started = new BackendClient(proc.peer, {
@@ -742,6 +767,8 @@ if (!app.requestSingleInstanceLock()) {
       // Processus Node séparés (transcription, XLSB, lecteur ONE, texte des PDF) par `utilityProcess` : aucun ne dépend
       // du fusible RunAsNode, coupé à la construction (SEC-02).
       nodeHost: electronNodeProcessHost,
+      // SAP-06 : texte des PDF reçus lu dans une fenêtre cachée en bac à sable, sans réseau ni fichiers.
+      pdfTextReader: new ElectronPdfTextReader(),
     });
     await started.start(
       {
@@ -752,12 +779,13 @@ if (!app.requestSingleInstanceLock()) {
         platform: process.platform,
         desktop: true,
         // `PROJECT_OS_WORKSPACES_DIR` est un aiguillage de développement (SEC-A-1) : ignoré en empaqueté.
-        defaultWorkspacesDir: (app.isPackaged ? undefined : process.env.PROJECT_OS_WORKSPACES_DIR) ?? join(app.getPath('documents'), APP_NAME),
+        // FSE-07 : Documents synchronisé (OneDrive de la DSI…) → espaces proposés dans un dossier du PC, `<profil>\Project OS`.
+        defaultWorkspacesDir: (app.isPackaged ? undefined : process.env.PROJECT_OS_WORKSPACES_DIR) ?? defaultWorkspacesRoot(app.getPath('documents'), app.getPath('home'), APP_NAME),
         defaultUserName: safeUserName(),
         packaged: app.isPackaged,
         // Moteur SQLite chiffré (D-315) : module natif N-API livré hors de l'archive (`resources/sqlite/`, electron-builder.yml),
         // ou pris dans node_modules en développement.
-        sqliteBinding: sqliteBindingPath(),
+        sqliteBinding,
         techLogDir: join(app.getPath('userData'), 'logs'),
         stationKey: stationKey.key,
         // Coffre à mots de passe du poste (CH-87, SEC-01, décision propriétaire) : trousseau du système (`secrets.json`, chiffré par
@@ -924,6 +952,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('window-all-closed', () => app.quit());
   // Mise à jour (D-338) : l'installateur contrôlé s'exécute quand l'application a fini de se fermer (base et verrous libérés).
   app.on('quit', () => {
+    recordCleanStop(); // FSE-13 : fermeture normale, dite au journal technique.
     updater?.launchPendingAtQuit();
   });
   app.on('will-quit', (event) => {

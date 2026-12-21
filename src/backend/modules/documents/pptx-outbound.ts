@@ -21,7 +21,7 @@
  *
  * Limite : une partie binaire incorporée (classeur d'un graphique, objet OLE) n'est pas nettoyée.
  */
-import { mkdtempSync } from 'node:fs';
+import { lstatSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
@@ -33,6 +33,11 @@ import { decodeXmlPart, encodeLike, isRelsPart, isToolCapacityError, ooxmlXmlPar
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const WORK_PREFIX = 'project-os-sortie-';
+/**
+ * ATQ-01 (audit du 21/12/2026) : plafond de la partie `[Content_Types].xml`, vérifié sur sa taille déclarée avant toute
+ * décompression. Une vraie présentation en déclare quelques Kio ; un fichier piégé de 3,6 Mo en déclarait 3,5 Gio.
+ */
+export const CONTENT_TYPES_MAX_BYTES = 1024 * 1024;
 
 /** Refus d'une sortie : la présentation porte (ou peut porter) des repères qui n'ont pas pu être retirés ; rien n'a été écrit. */
 function refusal(what: string, detail: string): PosError {
@@ -100,11 +105,14 @@ function markedParts(file: string, what: string): string[] {
   }
   try {
     const types = zip.find(CONTENT_TYPES);
+    // ATQ-01 : taille déclarée bornée AVANT toute décompression (jamais plusieurs Gio en mémoire pour un aperçu ou un PDF) ; une
+    // partie de types démesurée n'est pas « illisible » mais piégée : refus, sans la lire par l'autre chemin.
+    if (types && types.size > CONTENT_TYPES_MAX_BYTES) throw new Error('partie [Content_Types].xml démesurée une fois décompressée');
     let isXml: (name: string) => boolean;
     try {
-      isXml = ooxmlXmlParts(types ? [{ name: CONTENT_TYPES, data: zip.read(types) }] : []);
+      isXml = ooxmlXmlParts(types ? [{ name: CONTENT_TYPES, data: zip.read(types, { maxBytes: CONTENT_TYPES_MAX_BYTES }) }] : []);
     } catch {
-      // Types illisibles ou démesurés : toutes les parties nommées en XML et les relations sont lues.
+      // Types illisibles : toutes les parties nommées en XML et les relations sont lues, sous le plafond global ci-dessous.
       isXml = (name) => /\.xml$/i.test(name) || isRelsPart(name);
     }
     let total = 0;
@@ -113,7 +121,7 @@ function markedParts(file: string, what: string): string[] {
       if (!isXml(entry.name)) continue;
       total += entry.size;
       if (total > PACKAGE_EXPANDED_MAX_BYTES) throw new Error('parties XML trop volumineuses une fois décompressées');
-      if (partMayHaveMarker(zip.read(entry))) out.push(entry.name);
+      if (partMayHaveMarker(zip.read(entry, { maxBytes: PACKAGE_EXPANDED_MAX_BYTES }))) out.push(entry.name);
     }
     return out;
   } catch (e) {
@@ -152,6 +160,39 @@ function entriesOf(file: string, what: string): Entry[] {
     if (PosError.is(e) && (e.details as { markers?: string } | undefined)?.markers === 'not_removed') throw e;
     if (isToolCapacityError(e)) throw refusal(what, `présentation trop grosse pour être nettoyée : ${message(e)}`);
     throw refusal(what, `présentation illisible : ${message(e)}`);
+  }
+}
+
+/** Phrase du refus d'une présentation piégée à l'import (ATQ-01). */
+export const INFLATED_PRESENTATION_REFUSAL =
+  'Cette présentation annonce un contenu démesuré une fois décompressée (fichier piégé ou endommagé) : elle n’est pas importée. Rien n’a été modifié.';
+
+/**
+ * ATQ-01 (audit du 21/12/2026) : refus, **à l'import**, d'une présentation OOXML dont les parties XML déclarent plus que ce
+ * que l'aperçu fidèle et l'export PDF accepteront de lire (`PACKAGE_EXPANDED_MAX_BYTES`, ou une partie `[Content_Types].xml`
+ * de plus de 1 Mio). Seul le répertoire de l'archive est lu : rien n'est décompressé. Les médias et parties binaires ne
+ * comptent pas (une vidéo incorporée reste importable). Un fichier qui n'est pas une archive lisible n'est pas refusé ici :
+ * l'import garde sa règle d'avant (le fichier est rangé tel quel ; la sortie le refusera, illisible).
+ */
+export function refuseInflatedPresentation(path: string, fileName: string = path): void {
+  if (!isOutboundPresentation(fileName)) return;
+  let zip: ZipReader;
+  try {
+    // Un lien n'est jamais suivi ici (D234-IMPORT-DOCUMENT-SANS-LIEN) : la suite de l'import garde sa propre règle.
+    if (lstatSync(path).isSymbolicLink()) return;
+    zip = ZipReader.open(path);
+  } catch {
+    return;
+  }
+  try {
+    let total = 0;
+    for (const e of zip.entries) {
+      if (e.name === CONTENT_TYPES && e.size > CONTENT_TYPES_MAX_BYTES) throw new PosError('VALIDATION', INFLATED_PRESENTATION_REFUSAL, { reason: 'inflated_package' });
+      if (/\.xml$/i.test(e.name) || isRelsPart(e.name)) total += e.size;
+    }
+    if (total > PACKAGE_EXPANDED_MAX_BYTES) throw new PosError('VALIDATION', INFLATED_PRESENTATION_REFUSAL, { reason: 'inflated_package' });
+  } finally {
+    zip.close();
   }
 }
 

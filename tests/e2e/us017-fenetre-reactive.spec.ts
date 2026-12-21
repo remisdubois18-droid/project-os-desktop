@@ -40,7 +40,7 @@ test('banc 20 000 éléments : imports et recherches longs, boucle du processus 
     const names = await app.evaluate(({ app: a }) => a.getAppMetrics().map((m) => `${m.type}:${m.name ?? ''}`));
     expect(names).toContain('Utility:Project OS — partie locale');
 
-    await appelPont(page, 'workspace.create', { directory: join(s.workspaces, 'Banc'), name: 'Banc' });
+    await appelPont(page, 'workspace.create', { directory: join(s.workspaces, 'Banc'), name: 'Banc', password: 'essai-chiffrement' });
     const projectId = (await appelPont<{ id: string }>(page, 'projects.create', { name: 'Banc', methodKey: 'builtin.simple', fields: {} })).id;
 
     // Mesure de la boucle du processus principal : retard de chaque tour d'une minuterie de 10 ms.

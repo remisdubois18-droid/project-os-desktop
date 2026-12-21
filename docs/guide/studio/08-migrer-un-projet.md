@@ -23,10 +23,3 @@ Un projet peut aussi passer à une copie de sa méthode : section **Changer pour
 
 > « Avant de migrer, il reste à faire : » (bandeau bleu) : ce n’est pas une erreur ; tranchez chaque élément listé, puis le bouton **Migrer** se dégrise.
 > « Migration impossible en l’état : » (bandeau orangé) : l’écran liste chaque raison (par exemple un type ou une étape de la version actuelle qui n’existe plus dans la nouvelle, ou un projet rendu depuis ce poste) ; selon la raison, une autre version peut convenir, sinon le changement n’est pas possible depuis ce poste.
-
-## Où c’est prouvé
-
-- `tests/e2e/sm30-recette-principale.spec.ts` : étapes 17 à 20 (examen sans écriture, migration, annulation).
-- `tests/e2e/sm26-changement-version.spec.ts` : changement de version avec des éléments restés derrière.
-
-État : Vérifié sous Linux. Windows non vérifié ; rien vu par une personne.

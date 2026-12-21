@@ -12,6 +12,7 @@ import { PosError } from '../../../core/contracts/errors';
 import { PROJECT_FILE_LIMITS, PROJECT_FILE_PHRASES, type ProjectFileBody, type ProjectFileHeader, type ProjectFileReason } from '../../../core/contracts/project-file';
 import { isPortableSegment, isSafeArchivePath, windowsReservedSegment } from '../../../core/domain/archive-paths';
 import { UUID_PATTERN } from '../../../core/domain/ids';
+import { hasDirectionControl } from '../../../core/domain/card-notes';
 import { validateMethodDefinition } from '../../../core/domain/method-validation';
 import { displayText, historyRelation, migrationSides, parseProjectFileBody } from '../../../core/domain/project-file';
 import { plural } from '../../../core/domain/text';
@@ -159,7 +160,8 @@ function buildControl(session: WorkspaceSession, schema: Schema, header: Project
 
 /* ------------------------------------------------------------------ Règles de ligne ---------------------- */
 
-const safeSegment = (s: string): boolean => isSafeArchivePath(s, 255) && !s.includes('/') && windowsReservedSegment(s) === null && isPortableSegment(s);
+// ATQ-03 (audit du 21/12/2026) : un nom qui inverse son affichage (« Compte-rendu‮fdp.chm ») rend le fichier reçu hostile.
+const safeSegment = (s: string): boolean => isSafeArchivePath(s, 255) && !s.includes('/') && windowsReservedSegment(s) === null && isPortableSegment(s) && !hasDirectionControl(s);
 
 function pathIsSafe(p: string): boolean {
   return isSafeArchivePath(p, 1024) && windowsReservedSegment(p) === null && !p.split('/').includes('.contents');

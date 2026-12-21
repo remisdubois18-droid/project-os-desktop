@@ -44,8 +44,11 @@ export const GALLERY = {
   title: 'Méthodes',
   lead: 'Une méthode décrit les étapes, les points de validation, les documents et les réunions de vos projets. Une version publiée ne change plus : chaque projet garde la sienne.',
   pathsTitle: 'Créer une méthode',
-  /** Audit de simplicité (S4, D-448) : un seul bouton de création, qui propose ensuite les quatre façons. */
-  newMethod: 'Nouvelle méthode…',
+  /**
+   * Audit de simplicité (S4, D-448) : un seul bouton de création, qui propose ensuite les quatre façons. ERG-22 (audit du 21/12/2026) :
+   * il déplie la page (pas de fenêtre) : plus de points de suspension, une flèche de dépliage comme « Plus ▾ ».
+   */
+  newMethod: 'Nouvelle méthode ▾',
   otherActions: 'Autres gestes',
   referenceNote: 'Les méthodes de référence sont montrées d’office, dans leur ordre de priorité. Aucune n’est imposée : la « Méthode simple » reste proposée par défaut à chaque nouveau projet.',
   readyTitle: 'Méthodes prêtes à l’emploi : à ajouter si vous le souhaitez',
@@ -68,6 +71,10 @@ export const GALLERY = {
   versionsTitle: 'Versions',
   shownVersion: 'version affichée',
   chooseSource: 'Choisissez d’abord la méthode de départ.',
+  /** STU-10 : pastille d'une méthode publiée dont un brouillon est en cours. */
+  draftBadge: 'Brouillon en cours',
+  /** ERG-09, STU-13 : « Partir de » ne propose d'abord que la dernière version de chaque méthode. */
+  showOldVersions: 'Afficher les anciennes versions',
 } as const;
 
 const SECTION_TITLES: Record<SectionId, string> = {
@@ -83,6 +90,71 @@ const SECTION_COMPLEMENTS: Record<SectionId, string> = {
   imported: 'méthode importée',
   archived: 'méthode archivée',
 };
+
+/** STU-06 : ligne d'origine d'une carte qui porte le même nom qu'une autre. */
+const SAME_NAME_ORIGIN: Record<SectionId, string> = {
+  provided: 'Même nom qu’une autre méthode : celle-ci est fournie avec Project OS.',
+  space: 'Même nom qu’une autre méthode : celle-ci a été créée dans l’espace.',
+  imported: 'Même nom qu’une autre méthode : celle-ci a été importée d’un fichier.',
+  archived: 'Même nom qu’une autre méthode : celle-ci est archivée.',
+};
+
+/** STU-06 : origine d'une méthode en mots simples, pour distinguer deux méthodes de même nom dans une liste. */
+export function originWord(m: Pick<MethodVersionSummary, 'origin' | 'key'>): string {
+  if (m.origin === 'builtin') return 'fournie';
+  if (isLibraryKey(m.key)) return 'prête à l’emploi';
+  return m.origin === 'imported' ? 'importée' : 'de l’espace';
+}
+
+/* ----------------------------------------------- « Partir de » (ERG-09, STU-13) */
+
+export interface SourceChoice {
+  summary: MethodVersionSummary;
+  /** Intitulé de l'option : le nom seul pour la dernière version ; « — version x.y.z (ancienne) » pour une autre. */
+  label: string;
+  latest: boolean;
+}
+
+/**
+ * Méthodes de départ de « Adapter une méthode existante » : versions publiées ; la dernière de chaque méthode d'abord, sous son seul nom
+ * (fournies d'abord, dans l'ordre de la galerie, puis par nom) ; les anciennes seulement si `showOld`, après la dernière de leur méthode, marquées « (ancienne) ».
+ * Deux méthodes de même nom reçoivent leur origine entre parenthèses (STU-06). `keep` : version à garder dans la liste même ancienne
+ * (méthode de départ déjà choisie par « Copier »).
+ */
+export function sourceChoices(methods: readonly MethodVersionSummary[], showOld: boolean, keep?: Pick<MethodVersionSummary, 'key' | 'version'>): SourceChoice[] {
+  const groups = byKey(methods.filter((m) => m.status === 'published'));
+  const heads = [...groups.values()].map((v) => latest(v)!);
+  // Fournies d'abord, dans l'ordre de la galerie (Méthode simple, par phases, vierge, tableau libre), puis les autres par nom.
+  const rank = (m: MethodVersionSummary) => (m.origin !== 'builtin' ? BUILTIN_ORDER.length + 1 : BUILTIN_ORDER.includes(m.key) ? BUILTIN_ORDER.indexOf(m.key) : BUILTIN_ORDER.length);
+  heads.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'fr') || a.key.localeCompare(b.key));
+  const names = new Map<string, number>();
+  for (const h of heads) names.set(h.name, (names.get(h.name) ?? 0) + 1);
+  const base = (m: MethodVersionSummary) => ((names.get(m.name) ?? 0) > 1 ? `${m.name} (${originWord(m)})` : m.name);
+  const out: SourceChoice[] = [];
+  for (const head of heads) {
+    out.push({ summary: head, label: base(head), latest: true });
+    const older = [...groups.get(head.key)!].filter((v) => v.version !== head.version).sort((a, b) => compareSemver(b.version, a.version));
+    for (const v of older) if (showOld || (keep && keep.key === v.key && keep.version === v.version)) out.push({ summary: v, label: `${base(v)} — version ${v.version} (ancienne)`, latest: false });
+  }
+  return out;
+}
+
+/**
+ * STU-06 : nom déjà porté par une autre méthode de l'espace (comparaison sans casse ni blancs de bord) ; `null` sinon. `suggestion` :
+ * « Nom (copie) », puis « Nom (copie 2) »… jusqu'à un nom libre. `ownKey` : la méthode elle-même (nouvelle version) n'est pas un homonyme.
+ */
+export function sameNameWarning(name: string, methods: readonly Pick<MethodVersionSummary, 'key' | 'name' | 'origin'>[], ownKey?: string): { taken: string; suggestion: string; origin: string } | null {
+  const norm = (n: string) => n.trim().toLocaleLowerCase('fr');
+  const wanted = norm(name);
+  if (!wanted) return null;
+  const other = methods.find((m) => m.key !== ownKey && norm(m.name) === wanted);
+  if (!other) return null;
+  const taken = new Set(methods.map((m) => norm(m.name)));
+  const root = name.trim().replace(/\s*\(copie(?: \d+)?\)$/, '');
+  let suggestion = `${root} (copie)`;
+  for (let i = 2; taken.has(norm(suggestion)); i++) suggestion = `${root} (copie ${i})`;
+  return { taken: other.name, suggestion: suggestion.slice(0, 120), origin: originWord(other) };
+}
 
 /* ----------------------------------------------------------------- Chemins */
 
@@ -121,6 +193,8 @@ export type SectionId = 'provided' | 'space' | 'imported' | 'archived';
 export type CardActionKind = 'use' | 'open' | 'openDraft' | 'copy' | 'newVersion' | 'export' | 'archive' | 'restore' | 'add';
 export interface CardAction {
   kind: CardActionKind;
+  /** Version visée quand ce n'est pas celle de la carte (STU-10 : « Reprendre le brouillon 1.1.0 » d'une méthode publiée). */
+  version?: string;
   /** Texte du bouton. */
   label: string;
   /** Nom accessible : avec la version et le nom de la méthode. */
@@ -248,6 +322,17 @@ const MENU_KINDS: ReadonlySet<CardActionKind> = new Set(['newVersion', 'export',
 
 const action = (kind: CardActionKind, version: string, who: string): CardAction => ({ kind, label: LABELS[kind], name: NAMES[kind](version, who), menu: MENU_KINDS.has(kind) });
 
+/**
+ * STU-10 (audit du 21/12/2026) : une méthode publiée (ou archivée) dont un brouillon est en cours offre « Reprendre le brouillon x.y.z »
+ * sur sa carte, en premier, avec la pastille « Brouillon en cours » ; avant, il fallait passer par la page de la version.
+ */
+function resumeDraft(versions: readonly MethodVersionSummary[], described: MethodVersionSummary, who: string): CardAction | null {
+  if (described.status === 'draft') return null;
+  const draft = latest(versions.filter((v) => v.status === 'draft'));
+  if (!draft) return null;
+  return { kind: 'openDraft', version: draft.version, label: `Reprendre le brouillon ${draft.version}`, name: `Reprendre le brouillon ${draft.version} de ${who}`, menu: false };
+}
+
 /** Actions offertes sur une version présente dans l'espace, selon son état et les droits du compte. */
 function actionKinds(described: MethodVersionSummary, rights: GalleryRights): CardActionKind[] {
   if (described.status === 'draft') return ['openDraft'];
@@ -268,6 +353,8 @@ function actionKinds(described: MethodVersionSummary, rights: GalleryRights): Ca
 interface Draft {
   card: Omit<GalleryCard, 'actions' | 'moreName'>;
   kinds: CardActionKind[];
+  /** Versions de la méthode dans l'espace (reprise d'un brouillon en cours, STU-10). */
+  versions?: readonly MethodVersionSummary[];
 }
 
 /** Carte d'une méthode présente dans l'espace. */
@@ -283,7 +370,12 @@ function spaceCard(versions: readonly MethodVersionSummary[], section: SectionId
     ...(isLibraryKey(described.key) && described.origin === 'imported' && !REFERENCE_METHOD_KEYS.includes(described.key) ? [GALLERY.readyOrigin] : []),
     ...(origin ? [origin] : []),
   ];
-  return { card: { key: described.key, name: described.name, section, version: described.version, reference, content: content.state, badge: null, lines }, kinds: actionKinds(described, input.rights) };
+  const hasDraft = described.status !== 'draft' && versions.some((v) => v.status === 'draft');
+  return {
+    card: { key: described.key, name: described.name, section, version: described.version, reference, content: content.state, badge: hasDraft ? GALLERY.draftBadge : null, lines },
+    kinds: actionKinds(described, input.rights),
+    versions,
+  };
 }
 
 /** Carte d'une méthode de référence qui n'est pas (ou ne peut pas être) dans l'espace : contenu de la bibliothèque. */
@@ -343,13 +435,17 @@ export function buildGallery(input: GalleryInput): GalleryModel {
   const seen = new Map<string, number>();
   const finish = (d: Draft): GalleryCard => {
     let who = `« ${d.card.name} »`;
+    let lines = d.card.lines;
     if ((sameName.get(d.card.name) ?? 0) > 1) {
       const slot = `${d.card.name}\u0000${d.card.section}`;
       const n = (seen.get(slot) ?? 0) + 1;
       seen.set(slot, n);
       who += `, ${SECTION_COMPLEMENTS[d.card.section]}${n > 1 ? `, n° ${n}` : ''}`;
+      // STU-06 : deux cartes de même nom disent leur origine à l'écran, pas seulement dans leur nom accessible.
+      lines = [...lines, SAME_NAME_ORIGIN[d.card.section]];
     }
-    return { ...d.card, actions: d.kinds.map((k) => action(k, d.card.version, who)), moreName: `Plus d’actions pour ${who}` };
+    const resume = d.versions ? resumeDraft(d.versions, describedVersion(d.versions), who) : null;
+    return { ...d.card, lines, actions: [...(resume ? [resume] : []), ...d.kinds.map((k) => action(k, d.card.version, who))], moreName: `Plus d’actions pour ${who}` };
   };
 
   const sections = (Object.keys(SECTION_TITLES) as SectionId[]).map((id) => {

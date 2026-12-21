@@ -87,6 +87,21 @@ describe('F1A — identifiants, références et chemins forgés', () => {
       await refused(put(forge(good, (body) => setCell(table(body, name), 0, column, bad))), 'hostile');
     await refused(put(forge(good, (body) => setCell(table(body, 'import_batches'), 0, 'stored_path', bad))), 'hostile');
   });
+  it('ATQ-03 (audit du 21/12/2026) : nom de pièce jointe à l’affichage inversé (« Compte-rendu‮fdp.chm »), chemin cohérent', async () => {
+    const name = 'Compte-rendu\u202efdp.chm';
+    await refused(
+      put(
+        forge(good, (body) => {
+          const t = table(body, 'card_files');
+          const row = t.rows[0]!;
+          const at = (c: string) => row[t.columns.indexOf(c)];
+          setCell(t, 0, 'file_name', name);
+          setCell(t, 0, 'relative_path', `files/cards/${at('item_id')}/${at('id')}-${name}`);
+        }),
+      ),
+      'hostile',
+    );
+  });
   it('chemin sûr mais différent du chemin dérivé de ses identifiants', async () => {
     await refused(put(forge(good, (body) => setCell(table(body, 'card_files'), 0, 'relative_path', 'files/cards/autre/elle-meme.txt'))), 'hostile');
     await refused(put(forge(good, (body) => setCell(table(body, 'document_versions'), 0, 'relative_path', 'files/documents/autre/versions/v1-x.txt'))), 'hostile');
