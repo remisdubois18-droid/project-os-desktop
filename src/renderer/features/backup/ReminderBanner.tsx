@@ -1,16 +1,18 @@
 /**
  * Rappels de sauvegarde en tête de tout écran de l'espace (emplacement `moduleBanners`, D-3) :
- * - avec une programmation réglée, le bandeau « Sauvegarde ancienne » de D-251 (inchangé) ;
+ * - avec une programmation réglée, le bandeau « Sauvegarde programmée en retard » quand une échéance a été manquée
+ *   (FSE-02, audit du 21/12/2026 : rattrapage dit, avec l'âge de la dernière sauvegarde réussie), sinon le bandeau
+ *   « Sauvegarde ancienne » de D-251 (inchangé) ;
  * - sans programmation (D-371, constat DATA-N03) : la proposition « Où garder une copie ? » d'un espace tout juste créé
  *   (sauvegarde programmée réglée en deux clics, ou « Plus tard »), puis le bandeau « jamais sauvegardé » (après 7 jours)
  *   ou « dernière sauvegarde il y a N jours » (au-delà de 30 jours), avec « Sauvegarder maintenant », « Programmer » et
  *   « Me le rappeler dans 30 jours ». Le calcul est dans la partie locale (`backup.freshness`).
  */
-import { useContext, useEffect, useId, useState } from 'react';
-import type { BackupFreshness, UnscheduledReminder } from '../../../core/contracts/api/backup';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
+import type { BackupFreshness, BackupMissedSlot, UnscheduledReminder } from '../../../core/contracts/api/backup';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { Button, ErrorBanner } from '../../components/ui';
+import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { plural } from '../../components/text';
 import { NavigationContext } from '../../shell/navigation';
@@ -34,6 +36,18 @@ export function BackupReminder() {
     return () => clearInterval(t);
   }, [reload]);
   const f = fresh.data;
+  const toast = useToast();
+  // FSE-02 : l'échéance manquée a disparu parce qu'une sauvegarde a réussi depuis : la personne le voit.
+  const missedSlot = useRef<string | null>(null);
+  useEffect(() => {
+    if (!f) return;
+    const before = missedSlot.current;
+    missedSlot.current = f.missed?.slotAt ?? null;
+    if (before !== null && !f.missed && f.lastSuccessAt !== null && f.lastSuccessAt >= before) {
+      toast.success('Sauvegarde en retard rattrapée : la copie a été écrite et vérifiée.');
+    }
+    // Relancé sans nouvelle lecture (`toast` changé) : `missedSlot` est déjà à jour, aucun message en double.
+  }, [f, toast]);
   // S1 (D-431) : un espace tout neuf n'a qu'une chose à faire, créer son premier projet ; la proposition de copie attend qu'il
   // existe, et paraît sur « Mon travail » (jamais sur le projet qui vient d'être créé). Le rappel des 7 jours reste compté
   // depuis la création.
@@ -61,7 +75,7 @@ export function BackupReminder() {
     if (shownOn !== null && shownOn !== routeKey) dropCreationPassword();
   }, [f, shownOn, routeKey]);
   if (!allowed || !f) return null;
-  if (f.configured) return f.stale ? <StaleBanner f={f} /> : null;
+  if (f.configured) return f.missed ? <MissedBanner f={f} missed={f.missed} /> : f.stale ? <StaleBanner f={f} /> : null;
   if (offerNow || offerVisible)
     return (
       <CopyOffer
@@ -73,6 +87,41 @@ export function BackupReminder() {
     );
   if (f.unscheduled) return <UnscheduledBanner reminder={f.unscheduled} onAnswered={reload} />;
   return null;
+}
+
+/** Âge de la dernière sauvegarde réussie (programmée ou chiffrée faite à la main), en mots (FSE-02). */
+export function lastCopyAge(f: Pick<BackupFreshness, 'lastSuccessAt' | 'daysSince'>): string {
+  if (!f.lastSuccessAt) return 'Aucune sauvegarde n’a encore réussi depuis le réglage de la programmation.';
+  const days = f.daysSince ?? 0;
+  return `Dernière sauvegarde réussie ${days === 0 ? 'il y a moins d’un jour' : `il y a ${plural(days, 'jour', 'jours')}`} (${formatDateTime(f.lastSuccessAt)}).`;
+}
+
+/**
+ * Échéance manquée (FSE-02) : la sauvegarde prévue n'a pas été faite (application ou espace fermés à l'heure prévue). Le
+ * bandeau dit si elle est rattrapée d'elle-même ou pourquoi elle ne le sera pas, et l'âge de la dernière sauvegarde réussie.
+ */
+export function MissedBanner({ f, missed }: { f: BackupFreshness; missed: BackupMissedSlot }) {
+  const nav = useContext(NavigationContext);
+  return (
+    <div className="banner banner-warning backup-missed-banner" role="status" data-testid="backup-missed-banner">
+      <p>
+        <strong>Sauvegarde programmée en retard.</strong> Celle prévue le {formatDateTime(missed.slotAt)} n’a pas été faite.{' '}
+        {missed.automatic
+          ? 'Elle est faite d’elle-même dans les minutes qui suivent, tant que l’application reste ouverte : branchez le support des sauvegardes s’il ne l’est pas.'
+          : missed.blockedMessage}
+      </p>
+      <p className="small" data-testid="backup-missed-age">
+        {lastCopyAge(f)}
+      </p>
+      {nav && (
+        <div className="input-row">
+          <Button size="sm" onClick={() => nav.navigate({ kind: 'section', key: 'backup', anchor: BACKUP_ANCHORS.schedule })}>
+            Voir la sauvegarde programmée
+          </Button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** Bandeau « Sauvegarde ancienne » d'une programmation réglée (D-251) : texte et comportement inchangés. */

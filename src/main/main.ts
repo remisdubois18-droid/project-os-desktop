@@ -11,6 +11,7 @@ import { loadStationKey } from './station-key';
 import { initialBounds, loadWindowState, MIN_SIZE, trackWindowState } from './window-state';
 import { displayMediaGrant } from '../backend/app/media-gate';
 import { configureTechLog } from '../backend/app/tech-log';
+import { defaultWorkspacesRoot } from '../backend/modules/backup/synced-folder';
 import { safeStorageCipher } from '../backend/app/secrets';
 import { aclStatusMessage, hardenStationStorage, stationAclNotices } from '../backend/util/acl';
 import { IPC_EVENT_CHANNEL, IPC_INVOKE_CHANNEL, type AppEventMap } from '../core/contracts/bridge';
@@ -752,7 +753,8 @@ if (!app.requestSingleInstanceLock()) {
         platform: process.platform,
         desktop: true,
         // `PROJECT_OS_WORKSPACES_DIR` est un aiguillage de développement (SEC-A-1) : ignoré en empaqueté.
-        defaultWorkspacesDir: (app.isPackaged ? undefined : process.env.PROJECT_OS_WORKSPACES_DIR) ?? join(app.getPath('documents'), APP_NAME),
+        // FSE-07 : Documents synchronisé (OneDrive de la DSI…) → espaces proposés dans un dossier du PC, `<profil>\Project OS`.
+        defaultWorkspacesDir: (app.isPackaged ? undefined : process.env.PROJECT_OS_WORKSPACES_DIR) ?? defaultWorkspacesRoot(app.getPath('documents'), app.getPath('home'), APP_NAME),
         defaultUserName: safeUserName(),
         packaged: app.isPackaged,
         // Moteur SQLite chiffré (D-315) : module natif N-API livré hors de l'archive (`resources/sqlite/`, electron-builder.yml),

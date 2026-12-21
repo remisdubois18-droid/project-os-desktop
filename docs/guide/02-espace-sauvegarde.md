@@ -40,7 +40,9 @@ fonctionne sans réseau.
   dossier : le service copie les fichiers pendant que le logiciel les modifie, ce qui peut créer des conflits ou abîmer
   l’espace. Le bouton **Utiliser …** remplace le dossier par un dossier du PC (`Project OS` dans votre dossier
   personnel). Ce n’est jamais un refus : vous pouvez garder votre choix. Pour garder une copie hors du PC, faites plutôt
-  une sauvegarde chiffrée. Un service non reconnu n’est pas signalé. Vérifié sous Linux avec un dossier Dropbox simulé
+  une sauvegarde chiffrée. Quand votre dossier **Documents** est lui-même synchronisé (par exemple redirigé vers OneDrive
+  par le service informatique), l’accueil propose d’emblée ce dossier du PC pour un nouvel espace, au lieu de
+  `Documents\Project OS`. Un service non reconnu n’est pas signalé. Vérifié sous Linux avec un dossier Dropbox simulé
   (e2e `sav-6b-dossier-synchronise.spec.ts`) ; **Windows et OneDrive réels non vérifiés**.
 - **Dossier profond (Windows).** Si le chemin du dossier de l’espace dépasse 90 signes, l’écran de création, de
   restauration et l’espace ouvert le signalent : Word et l’Explorateur refusent les chemins de plus de 260 signes, et
@@ -89,7 +91,11 @@ fonctionne sans réseau.
 
 - Quand une nouvelle version de l’application doit **mettre à jour** un espace ancien, elle crée d’abord une
   **sauvegarde de sécurité** en affichant la progression (fenêtre « Mise à jour de l’espace »). Vous pouvez **Annuler
-  l’ouverture** : rien n’est modifié.
+  l’ouverture** : rien n’est modifié. Ces sauvegardes de sécurité sont rangées dans le dossier `files/backup/auto` de
+  l’espace et listées dans **Sauvegarde et restauration**, sous **Autres gestes**, carte **Sauvegardes automatiques**.
+  Les **3 plus récentes** sont gardées : les plus anciennes sont effacées après une mise à jour réussie (jamais une copie
+  mise en lecture seule). **Supprimer…** en retire une, après confirmation. Elles ne s’ouvrent que sur ce PC : elles ne
+  remplacent pas une sauvegarde gardée hors du PC.
 
 ![Mise à jour d’un espace ancien](images/ec25-mise-a-jour-espace.webp)
 
@@ -108,7 +114,9 @@ possible** — il n’est gardé ni affiché nulle part.
 **Vérifier une sauvegarde…** contrôle un fichier existant (empreintes) sans rien restaurer. Pour une sauvegarde
 chiffrée, son mot de passe est demandé ; un mot de passe faux, un fichier qui n’est pas une sauvegarde Project OS,
 un fichier tronqué ou altéré sont refusés sans rien laisser (« Mot de passe incorrect ou fichier
-modifié/endommagé »). Les sauvegardes ne sont **jamais purgées** automatiquement. Les anciennes sauvegardes en
+modifié/endommagé »). Les sauvegardes faites à la main ne sont **jamais purgées** automatiquement (pour les sauvegardes
+programmées, voir « Anciennes sauvegardes » ci-dessous ; pour les sauvegardes de sécurité d’avant mise à jour, voir plus
+haut). Les anciennes sauvegardes en
 clair (versions antérieures) restent vérifiables et restaurables sans mot de passe.
 
 > **Contenu complet — fichier sensible** : la sauvegarde contient **toutes les données de l’espace**
@@ -152,9 +160,13 @@ lance seul : l’écran le dit et propose **Sauvegarder maintenant**.
 Le réglage et le mot de passe restent sur ce PC : ils ne figurent ni dans les sauvegardes, ni dans les exports. Si le dossier est synchronisé par un service en ligne, l’écran le signale : le fichier chiffré
 reste utilisable, mais il est envoyé dans le nuage.
 
-**Échéance.** L’écran montre **Programmée**, **Dernière réussite** et **Prochaine échéance**. Si le PC était éteint
-ou l’espace fermé à l’heure prévue, **une seule** sauvegarde est faite à la reprise, même si plusieurs échéances ont
-été manquées. Un changement de fuseau horaire du PC ne compte qu’après le redémarrage de l’application.
+**Échéance.** L’écran montre **Programmée**, **Dernière réussite** (avec son âge, par exemple « il y a 3 jours ») et
+**Prochaine échéance**. Si le PC était éteint ou l’espace fermé à l’heure prévue, **une seule** sauvegarde est faite à la
+reprise, dans les minutes qui suivent l’ouverture, même si plusieurs échéances ont été manquées. En attendant, un cadre
+jaune **Sauvegarde programmée en retard.** le dit en haut de chaque écran, avec la date de l’échéance manquée et l’âge de
+la dernière sauvegarde réussie ; s’il ne peut pas la faire de lui-même (coffre verrouillé, espace déplacé, hors de
+l’application de bureau), il dit pourquoi. Le cadre disparaît dès que la sauvegarde est faite, et un message confirme le
+rattrapage. Une nouvelle tentative après un échec n’en fait pas partie : l’échec est dit dans la carte. Un changement de fuseau horaire du PC ne compte qu’après le redémarrage de l’application.
 
 **Sauvegarder maintenant** lance une sauvegarde tout de suite ; le bouton n’est actif que si la programmation est
 prête. Le message de réussite est « Sauvegarde programmée créée et vérifiée ».
@@ -191,7 +203,8 @@ est faite comme prévu.
 (programmée ou faite à la main) date de plus de 7 jours, un cadre jaune **Sauvegarde ancienne.** apparaît, dès le
 réglage si la dernière sauvegarde faite à la main est déjà ancienne. Sans aucune sauvegarde réussie, il apparaît 7 jours
 après le réglage.
-Il s’affiche **en haut de chaque écran** de l’espace, sans prendre la main sur le clavier. Il invite à brancher le support puis à ouvrir **Sauvegarde et restauration**.
+Il s’affiche **en haut de chaque écran** de l’espace, sans prendre la main sur le clavier. Il invite à brancher le support puis à ouvrir **Sauvegarde et restauration**. Tant qu’une échéance est manquée, le cadre **Sauvegarde programmée en retard.** (voir « Échéance ») s’affiche à sa
+place.
 
 **Où garder une copie ? (sans programmation).** Juste après la création d’un espace, un cadre **Où garder une copie de
 cet espace ?** s’affiche en haut de l’écran. **Choisir le dossier de la copie…** puis le choix d’un dossier (clé USB,
