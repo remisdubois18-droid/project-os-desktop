@@ -11,10 +11,13 @@ export function FormSections({
   sections,
   renderField,
   hasError,
+  openSection,
 }: {
   sections: FormSectionView[];
   renderField: (field: FieldDef) => ReactNode;
   hasError: (field: FieldDef) => boolean;
+  /** NOV-01 (audit du 21/12/2026) : section repliée à ouvrir d'emblée (« Remplir la fiche projet » avant un livrable). */
+  openSection?: string | undefined;
 }) {
   return (
     <>
@@ -23,13 +26,13 @@ export function FormSections({
         if (section.label === null) return <Fragment key={section.key}>{grid}</Fragment>;
         const description = section.description && <p className="small muted">{section.description}</p>;
         return section.collapsed ? (
-          <details key={section.key} className="form-section" data-section={section.key} open={section.fields.some(hasError) || undefined}>
+          <details key={section.key} className="form-section" data-section={section.key} data-anchor={`fiche-section:${section.key}`} open={section.key === openSection || section.fields.some(hasError) || undefined}>
             <summary>{section.label}</summary>
             {description}
             {grid}
           </details>
         ) : (
-          <fieldset key={section.key} className="form-section" data-section={section.key}>
+          <fieldset key={section.key} className="form-section" data-section={section.key} data-anchor={`fiche-section:${section.key}`}>
             <legend>{section.label}</legend>
             {description}
             {grid}

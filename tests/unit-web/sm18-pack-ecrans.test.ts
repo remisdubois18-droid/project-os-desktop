@@ -103,6 +103,7 @@ describe('SM-18 (9) — texte d’export : le nom est dit, jamais « aucun nom �
   });
   it('aucun appel d’API neuf : les trois méthodes du fichier de méthode et les lectures de droits', () => {
     const calls = new Set([...packDialogsSource.matchAll(/call\(\s*'([^']+)'/g)].map((m) => m[1]));
-    for (const c of calls) expect(['studio.exportPack', 'studio.readPack', 'studio.importPack', 'methods.importDefinition', 'shell.chooseFile', 'shell.chooseSaveFile']).toContain(c);
+    // STU-05 : `methods.get`, lecture seule du format de la version exportée (case « Signer » grisée au format 1).
+    for (const c of calls) expect(['studio.exportPack', 'studio.readPack', 'studio.importPack', 'methods.importDefinition', 'methods.get', 'shell.chooseFile', 'shell.chooseSaveFile']).toContain(c);
   });
 });

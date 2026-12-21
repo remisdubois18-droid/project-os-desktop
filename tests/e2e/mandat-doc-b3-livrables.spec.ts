@@ -1,6 +1,6 @@
 /**
  * Doc-B3 (mandat D-288, L2.3-a, L2.3-l) — parcours du chef de projet sur l'application construite, un par modèle, sur les
- * méthodes fournies : onglet Documents → « Créer un livrable… » → « Créer ce livrable » → « Générer » ; l'éditeur natif de la
+ * méthodes fournies : onglet Documents → « Créer un livrable (note de cadrage…) » → « Créer ce livrable » → « Générer » ; l'éditeur natif de la
  * page du document est **ouvert d'office** (aucun clic sur « Modifier dans Project OS » de la page) ; la personne rédige une
  * section « à rédiger » ou saisit une valeur, modifie un tableau, enregistre la version 2, exporte en DOCX et en PDF (sans
  * programme tiers) et commente la page du document.
@@ -24,6 +24,7 @@ import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { rubrique } from './helpers/espaces';
+import { creerLivrable } from './helpers/livrable';
 
 /** Marqueur d'une section « à rédiger » : il nomme la section (relecture R2). */
 const MARK = (slot: string) => `[Valeur absente : À rédiger — ${slot}]`;
@@ -75,18 +76,14 @@ async function espace(page: Page, s: Sandbox, nom: string, dossier: string) {
   await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
 }
 
-/** « Créer un livrable… » → « Créer ce livrable » → « Générer » : l'éditeur natif s'ouvre seul, une seule fois. */
+/** « Créer un livrable (note de cadrage…) » → « Créer ce livrable » → « Générer » : l'éditeur natif s'ouvre seul, une seule fois. */
 async function creerEtGenerer(page: Page, label: string, modele: string) {
-  await page.getByRole('button', { name: 'Créer un livrable…' }).click();
-  const choix = page.getByRole('dialog', { name: 'Créer un livrable' });
-  await choix.getByRole('button', { name: `Créer ce livrable : ${label}` }).click();
-  // Aucun arrêt sur la méthode fournie : la génération s'ouvre sur le modèle préparé.
-  await expect(choix).toBeHidden();
-  const gen = page.getByRole('dialog', { name: 'Générer un document' });
-  await expect(gen.getByRole('combobox', { name: 'Modèle', exact: true })).toContainText(modele);
-  await expect(gen.getByLabel('Titre du document')).toHaveValue(label);
-  await gen.getByRole('button', { name: 'Générer', exact: true }).click();
-  await expect(gen).toBeHidden();
+  // NOV-01 : aucun arrêt sur la méthode fournie ; génération dans la même fenêtre (ou « Générer un document » si une saisie est demandée).
+  await creerLivrable(page, label, {
+    avantGenerer: async (gen) => {
+      await expect(gen.getByRole('combobox', { name: 'Modèle', exact: true })).toContainText(modele);
+    },
+  });
   await expect(page.locator('[data-deliverable-generated]')).toContainText(`« ${label} » est généré et ouvert ci-dessous dans Project OS.`);
   // Ouvert d'office, sans clic sur « Modifier dans Project OS » de la page : un seul éditeur natif, version 1.
   const editor = page.getByTestId('native-editor');
