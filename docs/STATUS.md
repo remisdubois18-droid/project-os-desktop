@@ -187,6 +187,9 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   demande un test avec de vraies personnes, non mené ; guides et textes d'aide mis à jour (D-359 : chapitres 1 et 4
   réécrits, « rubrique » du menu du projet partout, y compris dans les méthodes fournies depuis D-362 ; captures refaites, sauf celles du chapitre 13, sans parcours) ;
   les réglages de menu de la partie locale (module `ui`) ne servent plus à l'écran.
+- Points d'avancement : « Fermer » le panneau du diaporama puis « Diffuser… » très vite peut afficher « modifié
+  entre-temps » au lieu d'ouvrir la fenêtre (enregistrement du diaporama lancé deux fois sur la même révision) ; relevé
+  par la demande 152 (audit du 21/12/2026), pas encore corrigé.
 
 ## Mesures à la demande
 
