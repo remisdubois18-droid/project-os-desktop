@@ -1,13 +1,13 @@
 # Parcours « de fumée » (P1, décision du propriétaire du 21/12/2026, EFC-02) : vérifiés à chaque demande de modification par
 # « Vérifications automatiques » (tâche « parcours de fumée »), 10 minutes au plus. Un fichier par ligne ; les lignes qui
 # commencent par # sont ignorées. Choisis pour couvrir l'essentiel sans durée : démarrage et espace, cinq parties, écrans
-# du quotidien, sauvegarde et restauration, mise à jour d'un espace, verrou, diffusion d'un point. Le lot complet reste
+# du quotidien, sauvegarde et restauration, verrou, diffusion d'un point. Le lot complet reste
 # dans le flux « Parcours d'écran ». Un parcours en quarantaine (tests/e2e/PARCOURS_INSTABLES.md) n'entre pas ici ; un
-# parcours corrigé, comme mandat-b3-notes le 21/12, peut y entrer.
+# parcours corrigé, comme mandat-b3-notes le 21/12, peut y entrer. Aucun parcours qui lit le rangement interne des fichiers
+# d'un Espace de travail (étude en cours sur ce rangement) : opening-progress, qui en lit les dossiers, reste au lot complet.
 tests/e2e/tranche1.spec.ts
 tests/e2e/d348-cinq-parties.spec.ts
 tests/e2e/c5-ecrans-quotidien.spec.ts
 tests/e2e/resilience.spec.ts
-tests/e2e/opening-progress.spec.ts
 tests/e2e/workspace-lock.spec.ts
 tests/e2e/mandat-b3-notes.spec.ts
