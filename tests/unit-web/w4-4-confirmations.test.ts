@@ -42,7 +42,9 @@ const GESTES: { geste: string; fichier: string; titre: string; confirmer: string
   { geste: 'retirer des statuts', fichier: 'features/studio/WorkflowsEditor.tsx', titre: 'Retirer ces statuts ?', confirmer: 'Retirer ces statuts', garder: 'Garder ces statuts' },
   { geste: 'archiver un brouillon depuis le catalogue', fichier: 'features/studio/StudioPage.tsx', titre: 'Archiver ce brouillon ?', confirmer: 'Archiver le brouillon', garder: 'Garder le brouillon' },
   { geste: 'archiver un brouillon depuis l’essai', fichier: 'features/studio/TrialPanel.tsx', titre: 'Archiver ce brouillon ?', confirmer: 'Archiver le brouillon', garder: 'Garder le brouillon' },
-  { geste: 'quitter l’éditeur par « Retour aux méthodes »', fichier: 'features/studio/DraftEditor.tsx', titre: 'Quitter l’éditeur sans enregistrer ?', confirmer: 'Quitter sans enregistrer', garder: 'Continuer à modifier' },
+  // RCI-05 (audit du 21/12/2026) : « Retour aux méthodes » passe par le registre commun des saisies non enregistrées ; la fenêtre
+  // est celle de `leave-guard.ts` (la même que pour tous les formulaires). Le passage de l'éditeur par ce registre : essai plus bas.
+  { geste: 'quitter l’éditeur par « Retour aux méthodes »', fichier: 'components/leave-guard.ts', titre: 'Quitter sans enregistrer ?', confirmer: 'Quitter sans enregistrer', garder: 'Continuer la saisie' },
 ];
 
 describe('W4-4 — chaque geste confirme dans la fenêtre de l’application', () => {
@@ -53,6 +55,15 @@ describe('W4-4 — chaque geste confirme dans la fenêtre de l’application', (
       for (const mot of [g.titre, g.confirmer, g.garder]) expect(code, `${g.fichier} : « ${mot} »`).toContain(`'${mot}'`);
     });
   }
+
+  it('l’éditeur de méthode confirme sa sortie par le registre commun (useDirtyGuard, afterLeaveGuards), sans fenêtre propre', () => {
+    const code = src('features/studio/DraftEditor.tsx');
+    expect(code).toMatch(/useDirtyGuard\(\(\) => dirtyRef\.current\)/);
+    expect(code).toMatch(/afterLeaveGuards\(onBack\)/);
+    expect(code).toMatch(/<Button onClick=\{back\}>Retour aux méthodes<\/Button>/);
+    expect(code).not.toMatch(/askConfirm\(/);
+    expect(code).not.toContain('Quitter l’éditeur sans enregistrer');
+  });
 
   it('aucune boîte du système dans l’interface : zéro window.confirm (W5-1, gardes de sortie asynchrones)', () => {
     const trouvees: string[] = [];

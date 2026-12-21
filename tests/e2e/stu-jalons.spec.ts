@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
 
 test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués à un projet', async () => {
   const s = sandbox();
@@ -28,6 +29,7 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   await page.getByRole('button', { name: 'Copier « Méthode simple » v1.3.0' }).click();
   await dialog.getByLabel('Nom de la méthode').fill('Méthode à jalons');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
+  await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Étapes' }).click();
   await expect(page.locator('#studio-phases')).not.toContainText('ne se modifient pas encore ici');
   for (const label of ['Cadrage', 'Réalisation']) {
@@ -35,7 +37,9 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
     await page.getByRole('button', { name: 'Ajouter l’étape' }).click();
   }
 
+  const liste = page.getByRole('navigation', { name: 'Étapes et réglages communs' });
   // Phase 1 : actions attendues ; prérequis « au moins une action terminée », dérogation permise.
+  await liste.getByRole('button', { name: /^1\. Cadrage/ }).click(); // une seule fiche d'étape est rendue
   const phase1 = page.locator('#studio-phases-0');
   await phase1.getByRole('group', { name: /Éléments attendus dans l’étape 1/ }).getByLabel('Actions').check();
   await phase1.getByLabel('Libellé (jalon de sortie de l’étape 1)').fill('Validation du cadrage');
@@ -46,6 +50,7 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
 
   // Jalon de clôture : « tous les éléments » sur les décisions. Exiger « En cours » est impossible (les décisions de la
   // Méthode simple n'ont aucun état en cours) : la simulation le signale ; « Terminé ou Annulé » est possible.
+  await liste.getByRole('button', { name: 'Clôture du projet' }).click(); // le jalon de clôture a sa propre fiche
   const closure = page.locator('#studio-closure-card');
   await closure.getByRole('button', { name: '+ Tous les éléments…' }).click();
   const types = closure.getByRole('group', { name: 'Types d’éléments concernés (prérequis 1, jalon de clôture du projet)' });
@@ -58,12 +63,18 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   const validation = page.getByRole('region', { name: 'Validation de la méthode' });
   await expect(validation).toContainText(': 1 bloquant,');
   await expect(validation).not.toContainText('aucune erreur bloquante');
+  await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Simulation' }).click();
   await expect(page.locator('.studio-finding-warning')).toContainText('« Aucune décision ne reste à instruire. » (jalon de clôture) ne peut jamais être rempli');
   await expect(page.locator('.studio-finding-warning')).toContainText('aucun statut de catégorie « En cours »');
+  await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Étapes' }).click();
+  await liste.getByRole('button', { name: 'Clôture du projet' }).click();
+  // De retour dans la partie, le prérequis est replié sur une ligne : on le déplie pour corriger sa condition.
+  await closure.getByRole('button', { name: 'Modifier le prérequis 1, jalon de clôture du projet' }).click();
   await closure.getByLabel('Opérateur de la condition 1').selectOption('neq');
   await closure.getByLabel('Valeur de la condition 1').selectOption({ label: 'À faire' });
+  await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Simulation' }).click();
   await expect(page.locator('.studio-finding-warning')).toHaveCount(0);
 
@@ -72,7 +83,7 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   await page.getByRole('button', { name: 'Publier…' }).click();
   await dialog.getByRole('button', { name: /^Publier définitivement la version/ }).click();
   await expect(dialog).toBeHidden();
-  const viewer = page.locator('#sv-phases').locator('..');
+  const viewer = page.locator('section[aria-labelledby="sv-phases"]');
   await expect(viewer).toContainText('Éléments attendus : Actions');
   await expect(viewer).toContainText('« Au moins une action du cadrage est terminée. » — Au moins 1 élément (Actions) de l’étape tels que Catégorie de statut est égal à « Terminé »');
   await expect(viewer).toContainText('exception justifiée permise');
@@ -117,7 +128,7 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   ({ app, page } = await launch(s));
   await rubrique(page, 'Méthodes');
   await page.getByRole('button', { name: /^Consulter « Méthode à jalons » v/ }).click();
-  await expect(page.locator('#sv-phases').locator('..')).toContainText('« Au moins une action du cadrage est terminée. »');
-  await expect(page.locator('#sv-phases').locator('..')).toContainText('Jalon de clôture : 1 prérequis contrôlé avant la décision');
+  await expect(page.locator('section[aria-labelledby="sv-phases"]')).toContainText('« Au moins une action du cadrage est terminée. »');
+  await expect(page.locator('section[aria-labelledby="sv-phases"]')).toContainText('Jalon de clôture : 1 prérequis contrôlé avant la décision');
   await app.close();
 });

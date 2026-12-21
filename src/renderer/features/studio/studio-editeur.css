@@ -1,0 +1,59 @@
+/*
+ * Éditeur de méthode refondu (audit du 21/12/2026, chantier « Studio : éditeur de méthode ») : barre fixe, bascule « Vue simple |
+ * Réglages avancés », lignes repliées des champs et des prérequis, liste à gauche et fiche unique, nom et couleur de l'étape.
+ * Feuille à part, chargée après `studio.css` et `studio-etroit.css`, qu'elle complète sans les modifier (les valeurs du thème
+ * clair des feuilles existantes sont gardées à l'identique : `tests/unit-web/ui-sombre-clair-identique.test.ts`).
+ */
+/* ERG-10 : la barre de l'éditeur (nom, état, Annuler, Rétablir, Enregistrer, Essayer, Publier) reste en haut de la zone de travail quand on
+   défile. Elle couvre les marges de `.page` (28 px en haut, 36 px sur les côtés : `apparence.css`). L'éditeur publie sa hauteur
+   (`--studio-bar`) : la liste de gauche des réglages colle dessous, et un élément amené à l'écran (bloc des problèmes, champ mis
+   au point) s'arrête dessous, jamais derrière. Sur une fenêtre basse ou étroite la barre défile avec la page (elle prendrait trop
+   de place). */
+.studio-editor > .page-header { position: sticky; top: 0; z-index: 5; background: var(--bg); margin: -28px -36px 14px; padding: 12px 36px 10px; border-bottom: 1px solid var(--border); }
+.studio-editor > .page-header h1 { margin: 0; }
+.studio-editor .studio-side { top: calc(var(--studio-bar, 0px) + 8px); }
+.content:has(.studio-editor) { scroll-padding-top: calc(var(--studio-bar, 0px) + 12px); }
+@media (max-width: 900px), (max-height: 560px) {
+  .studio-editor > .page-header { position: static; }
+  .studio-editor .studio-side { top: 8px; }
+  .content:has(.studio-editor) { scroll-padding-top: 0; }
+}
+/* ERG-01 : bascule visible « Vue simple | Réglages avancés » de l'éditeur (elle remplace deux replis imbriqués). */
+.studio-mode { display: flex; flex-wrap: wrap; align-items: center; margin: 0 0 14px; }
+.studio-mode-button { position: relative; background: var(--surface); border: 1px solid var(--border-strong); padding: 7px 16px; font: inherit; font-weight: 600; color: var(--text-2); cursor: pointer; }
+.studio-mode-button:first-of-type { border-radius: 8px 0 0 8px; }
+.studio-mode-button + .studio-mode-button { margin-left: -1px; border-radius: 0 8px 8px 0; }
+.studio-mode-button:hover { background: var(--surface-2); color: var(--text); }
+.studio-mode-button.active { z-index: 1; background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+.studio-mode-button:focus-visible { z-index: 2; outline: 2px solid var(--focus); outline-offset: 2px; }
+.studio-mode-hint { margin-left: 12px; }
+/* NOV-14 : « Ce que vous pouvez adapter », sous le panneau de l'étape. */
+.studio-adapt { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px 12px; margin: 0 0 12px; }
+.studio-adapt h2 { margin: 0 0 4px; font-size: 1.05rem; }
+.studio-adapt > p { margin: 0; }
+.studio-adapt-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 8px 14px; }
+.studio-adapt-list > li { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+.studio-adapt-text { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+/* ERG-01, STU-11 : un champ replié tient sur une ligne (nom, type, obligatoire, gestes) ; déplié, ses réglages suivent. */
+.studio-field { padding: 4px 12px 6px; margin-bottom: 6px; }
+.studio-field > legend { float: left; padding: 5px 10px 0 0; max-width: 45%; overflow-wrap: anywhere; }
+.studio-field > .studio-card-actions { margin-bottom: 0; min-height: 34px; }
+.studio-field.open { border-color: var(--primary); padding-bottom: 12px; }
+.studio-field.open > .studio-card-actions { margin-bottom: 8px; }
+.studio-field-summary { margin-right: auto; }
+.studio-field-details { clear: both; display: grid; gap: 8px; }
+.studio-field-details > p { margin: 0; }
+.studio-field-refusal { clear: both; margin: 6px 0 4px; }
+.studio-field-refusal:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* ERG-01 : liste à gauche, une seule fiche à droite (étapes, vues). */
+.studio-detail { min-width: 0; }
+.studio-detail-title { margin: 0 0 8px; font-size: 1.05rem; }
+.studio-side-common { padding-top: 8px; border-top: 1px solid var(--border); }
+.studio-side > p { margin: 0; }
+/* STU-07 : avertissement sous un champ (deux étapes de même nom). */
+.studio-label .hint.studio-hint-warning { color: var(--warning-text); font-weight: 560; }
+/* ERG-20 : nom et couleur de l'étape sur une même ligne. */
+.studio-step-identity { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-end; margin-bottom: 4px; }
+.studio-step-name { flex: 1 1 280px; }
+.studio-color-row { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.studio-step-color select { width: 200px; max-width: 100%; }

@@ -85,6 +85,10 @@ vi.mock('react', async (orig) => {
   return { ...real, useState: either('useState'), useRef: either('useRef'), useMemo: either('useMemo'), useCallback: either('useCallback'), useEffect: either('useEffect'), useContext: either('useContext') };
 });
 const { RulesEditor, ProjectFieldsRules } = await import('../../src/renderer/features/studio/RulesEditor');
+const { FieldsEditor } = await import('../../src/renderer/features/studio/FieldsEditor');
+const { SETTINGS_GROUPS } = await import('../../src/renderer/features/studio/settings-groups');
+const { createElement } = await import('react');
+const { renderToStaticMarkup } = await import('react-dom/server');
 const { RuleSentence } = await import('../../src/renderer/features/studio/RuleSentence');
 const { Button } = await import('../../src/renderer/components/ui');
 
@@ -273,20 +277,57 @@ describe('SM-22 (3) — un point lu par une condition n’est jamais visé', () 
 });
 
 describe('SM-22 (8) — retirer une question lue par une règle de la méthode : refusé à l’écran (§40)', () => {
-  const monte = (def: MethodDefinition, onChange: (d: MethodDefinition) => void) => {
+  // STU-03 (audit du 21/12/2026) : `ProjectFieldsRules` ne rend plus le refus lui-même ; il le passe à ses enfants
+  // (`children(onRemoveField, refusal)`) et `FieldsEditor` l'affiche sous la ligne du champ (`role="alert"`, `data-field-refusal`).
+  type Refus = { key: string; text: string; onGo?: () => void } | null;
+  const monte = (def: MethodDefinition, onChange: (d: MethodDefinition) => void, onGoToRule?: (path: string) => void) => {
     let retirer: (key: string) => void = () => undefined;
-    const arbre = rendre(ProjectFieldsRules, { def, onChange, children: (onRemove: (key: string) => void) => { retirer = onRemove; return null; } } as never);
-    return { arbre, retirer: (key: string) => retirer(key) };
+    let refus: Refus = null;
+    const arbre = rendre(ProjectFieldsRules, {
+      def,
+      onChange,
+      ...(onGoToRule ? { onGoToRule } : {}),
+      children: (onRemove: (key: string) => void, r: Refus) => {
+        retirer = onRemove;
+        refus = r;
+        return null;
+      },
+    } as never);
+    return { arbre, refus: refus as Refus, retirer: (key: string) => retirer(key) };
   };
+  /** Ce que la personne lit : la liste des champs du projet rendue avec le refus reçu (rendu réel, sans les crochets de l'essai). */
+  const listeAvec = (def: MethodDefinition, refusal: Refus) =>
+    renderToStaticMarkup(createElement(FieldsEditor, { fields: def.projectFields, idBase: ['projectFields'], types: [], scopeLabel: 'fiche projet', onChange: () => undefined, refusal }));
   it('une question lue : le refus nomme la règle de la méthode, rien n’est retiré, la phrase reste affichée', () => {
     const recu: MethodDefinition[] = [];
     const { retirer } = monte(DEF, (d) => recu.push(d));
     retirer('donnees_perso');
     expect(recu).toHaveLength(0);
-    const apres = monte(DEF, (d) => recu.push(d)).arbre;
-    expect(texte(apres)).toContain('Cette question est lue par la règle de la méthode « Données personnelles » : modifiez-la d’abord.');
-    expect(findAll(apres, (e) => e.props?.role === 'alert')).toHaveLength(1);
-    expect(regleSeule(texte(apres))).toBe(false);
+    const { refus } = monte(DEF, (d) => recu.push(d));
+    expect(refus).not.toBeNull();
+    expect(refus!.key).toBe('donnees_perso');
+    expect(refus!.text).toBe('Cette question est lue par la règle de la méthode « Données personnelles » : modifiez-la d’abord.');
+    const html = listeAvec(DEF, refus);
+    expect(html.match(/role="alert"/g)).toHaveLength(1);
+    // Sous la ligne du bon champ : dans sa carte, et dans aucune autre.
+    const cartes = html.split('<fieldset').slice(1);
+    const index = DEF.projectFields.findIndex((f) => f.key === 'donnees_perso');
+    cartes.forEach((carte, i) => expect(carte.includes('data-field-refusal'), `carte ${i}`).toBe(i === index));
+    const lu = html.replace(/<[^>]+>/g, ' ');
+    expect(lu).toContain('Cette question est lue par la règle de la méthode « Données personnelles » : modifiez-la d’abord.');
+    expect(regleSeule(lu.replace(/\s+/g, ' '))).toBe(false);
+  });
+  it('le refus mène à la règle en cause quand l’éditeur le permet', () => {
+    const chemins: string[] = [];
+    const { retirer } = monte(DEF, () => undefined, (p) => chemins.push(p));
+    retirer('donnees_perso');
+    const { refus } = monte(DEF, () => undefined, (p) => chemins.push(p));
+    refus!.onGo!();
+    expect(chemins).toHaveLength(1);
+    expect(chemins[0]).toMatch(/^conditionalRules\[\d+\]$/);
+    const lu = listeAvec(DEF, refus).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    expect(lu).toContain('Aller à la règle de la méthode');
+    expect(regleSeule(lu)).toBe(false);
   });
   it('une question que rien ne lit : retirée, la définition suit', () => {
     const recu: MethodDefinition[] = [];
@@ -298,7 +339,8 @@ describe('SM-22 (8) — retirer une question lue par une règle de la méthode :
   it('les règles de la méthode ont leur onglet (SM-29, Demande D2) : plus montées sous les champs du projet', () => {
     const { arbre } = monte(DEF, () => undefined);
     expect(findAll(arbre, (e) => e.type === RulesEditor)).toHaveLength(0);
-    expect(editeurSource).toMatch(/\{ key: 'rules', label: 'Règles de la méthode' \}/);
+    // ERG-01 : les parties sont rangées en familles dans `settings-groups.ts` (même nom qu'avant).
+    expect(SETTINGS_GROUPS.flatMap((g) => g.tabs)).toContainEqual({ key: 'rules', label: 'Règles de la méthode' });
     expect(editeurSource).toMatch(/tab === 'rules' &&[\s\S]*<RulesEditor def=\{def\} canEdit=\{canEdit\}/);
   });
 });
