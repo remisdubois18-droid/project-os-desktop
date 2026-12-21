@@ -486,6 +486,7 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
     .filter((m) => m.key === project.methodKey && m.status === 'published' && m.version !== project.methodVersion)
     .sort((a, b) => compareSemver(b.version, a.version));
   const newer = others.filter((m) => compareSemver(m.version, project.methodVersion) > 0);
+  const older = others.filter((m) => compareSemver(m.version, project.methodVersion) < 0);
   // Copies descendantes (stu-T4) : la version publiée la plus récente de chacune qui porte elle-même la filiation (une version
   // importée sous la clé d'une copie n'en a pas : jamais proposée, comme au noyau).
   const descendants = descendantKeys(versions.data ?? [], project.methodKey);
@@ -526,7 +527,7 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
       <ErrorBanner error={error} />
       <p>
         {methodName} <Badge>v{project.methodVersion}</Badge>
-        {newer.length === 0 && <span className="muted small"> · aucune version plus récente publiée</span>}
+        {newer.length === 0 && project.status !== 'active' && <span className="muted small"> · aucune version plus récente publiée</span>}
       </p>
       {project.status === 'active' && newer.length > 0 && (
         <p className="small muted" data-migration="reste-en-version">
@@ -538,18 +539,44 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
           Comparer avec un autre projet…
         </Button>
       </p>
-      {project.status === 'active' && others.length > 0 && (
-        <ul className="migration-targets">
-          {others.map((m) => (
-            <li key={m.version}>
-              Version {m.version}
-              {compareSemver(m.version, project.methodVersion) > 0 ? <Badge tone="info">plus récente</Badge> : <Badge>antérieure</Badge>}
-              <Button size="sm" onClick={() => setTarget({ key: m.key, version: m.version, name: m.name })}>
-                Examiner la migration vers {m.version}
-              </Button>
-            </li>
-          ))}
-        </ul>
+      {/* Audit du 21/12/2026 (NOV-18) : seules les versions plus récentes sont proposées d'emblée ; sans elles, « Votre méthode est à
+          jour ». Les versions antérieures restent possibles, rangées sous « Détails techniques », replié. */}
+      {project.status === 'active' && (
+        <>
+          {newer.length > 0 ? (
+            <ul className="migration-targets" data-migration="plus-recentes">
+              {newer.map((m) => (
+                <li key={m.version}>
+                  Version {m.version} <Badge tone="info">plus récente</Badge>
+                  <Button size="sm" onClick={() => setTarget({ key: m.key, version: m.version, name: m.name })}>
+                    Examiner la migration vers {m.version}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="small" data-migration="a-jour">
+              Votre méthode est à jour.
+            </p>
+          )}
+          {older.length > 0 && (
+            <details className="migration-older" data-migration="anterieures">
+              <summary className="small">
+                Détails techniques : revenir à une version antérieure ({older.length})
+              </summary>
+              <ul className="migration-targets">
+                {older.map((m) => (
+                  <li key={m.version}>
+                    Version {m.version} <Badge>antérieure</Badge>
+                    <Button size="sm" onClick={() => setTarget({ key: m.key, version: m.version, name: m.name })}>
+                      Examiner la migration vers {m.version}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </>
       )}
       {project.status === 'active' && copies.length > 0 && (
         <>

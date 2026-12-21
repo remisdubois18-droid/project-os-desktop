@@ -13,7 +13,7 @@ import { isoToday, launch, sandbox, shot } from './app';
 import { ouvrirProjet, nouveauProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
-import { deplier } from './helpers/reunion-blocs';
+import { deplier } from './helpers/blocs-replies';
 
 /** Onglet du module (les onglets de module suivent les vues de la méthode, dont la liste « Réunions »). */
 

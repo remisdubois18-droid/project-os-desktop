@@ -62,7 +62,7 @@ test('plusieurs années : fin et répartition saisies sur la ligne, rangées par
 
   const dialog = page.getByRole('dialog');
   const createLine = async (title: string, l: { planned: string; committed?: string; actual?: string; date: string; end?: string; split: string }) => {
-    await page.getByRole('button', { name: 'Nouvel élément : Ligne budgétaire' }).click();
+    await page.getByRole('button', { name: '+ Ligne budgétaire' }).click();
     await dialog.getByLabel('Objet de la dépense').fill(title);
     await dialog.getByLabel('Montant prévu').fill(l.planned);
     if (l.committed) await dialog.getByLabel('Montant commandé').fill(l.committed);

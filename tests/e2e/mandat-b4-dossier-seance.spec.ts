@@ -25,7 +25,7 @@ import { appendToFile } from '../helpers/remplacer-fichier';
 import { execFileSync } from 'node:child_process';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { nouveauProjet } from './helpers/espaces';
-import { deplier } from './helpers/reunion-blocs';
+import { deplier } from './helpers/blocs-replies';
 
 /**
  * LibreOffice du poste (`soffice` du PATH), même garde que `fmt-pptx2-export-pdf.spec.ts` : la répétition convertit la

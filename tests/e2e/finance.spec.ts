@@ -82,7 +82,7 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   await ongletProjet(page, 'Budget', { exact: true });
   await expect(page.locator('[data-finance="lignes"]')).toContainText('Aucune ligne budgétaire');
   const createLine = async (title: string, category: string, planned: string, committed?: string) => {
-    await page.getByRole('button', { name: 'Nouvel élément : Ligne budgétaire' }).click();
+    await page.getByRole('button', { name: '+ Ligne budgétaire' }).click();
     await dialog.getByLabel('Objet de la dépense').fill(title);
     await dialog.getByLabel('Catégorie').selectOption({ label: category });
     await dialog.getByLabel('Montant prévu').fill(planned);

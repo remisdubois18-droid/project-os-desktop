@@ -22,6 +22,7 @@ import { launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { deplierDetailBudget } from './helpers/blocs-replies';
 
 /** Montant tel qu'affiché (séparateur de milliers : espace insécable). */
 const eur = (s: string) => new RegExp(s.replace(' ', '\\s') + '\\s€');
@@ -112,7 +113,7 @@ test('prévision du budget : champs choisis au Studio, coût final estimé, rest
   await ongletProjet(page, 'Budget', { exact: true });
   const dialog = page.getByRole('dialog');
   const createLine = async (title: string, l: { planned?: string; committed?: string; actual?: string; date?: string; nature?: string; quote?: string }) => {
-    await page.getByRole('button', { name: 'Nouvel élément : Ligne budgétaire' }).click();
+    await page.getByRole('button', { name: '+ Ligne budgétaire' }).click();
     await dialog.getByLabel('Objet de la dépense').fill(title);
     if (l.nature) await dialog.getByLabel('Nature').selectOption({ label: l.nature });
     if (l.planned) await dialog.getByLabel('Montant prévu').fill(l.planned);
@@ -131,6 +132,8 @@ test('prévision du budget : champs choisis au Studio, coût final estimé, rest
   // Coût final estimé : A 600 (commandé) + B 750 (relevé au payé) + C 300 (commandé) + D 9 000 (devis) = 10 650 ;
   // reste à commander 400 + 0 + 0 + 10 000 = 10 400 ; reste à payer 400 + 0 + 300 + 0 = 700 ;
   // écart 400 − 250 − 300 + 1 000 = 850.
+  // NOV-12 (audit du 21/12) : prévision, graphiques et ventilations sous « Détail des calculs », replié.
+  await deplierDetailBudget(page);
   const prevision = page.locator('[data-finance="prevision"]');
   await expect(prevision.locator('[data-finance="prevision-forecast"]')).toContainText(eur('10 650'));
   await expect(prevision.locator('[data-finance="prevision-forecast"]')).toContainText('sinon le montant du devis');
