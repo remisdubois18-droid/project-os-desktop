@@ -250,6 +250,12 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Méthode simple 1.14.0 : la fiche d’un document a deux sections repliées, « Procès-verbal de mise en production » et
   « Dossier d’exploitation » ; ce que vous y saisissez remplit ces deux modèles fournis. Un projet en 1.13.0 y passe sans
   rien perdre.
+- Méthodes : « Préciser davantage » dans l’assistant crée le brouillon avec toutes vos réponses et l’ouvre dans l’éditeur
+  (avant, les étapes, validations et documents saisis étaient perdus) ; s’il ne peut pas encore être créé, une question
+  dit ce qui serait perdu.
+- Méthodes : une méthode publiée avec un brouillon en cours propose « Reprendre le brouillon » sur sa carte ; « Adapter une
+  méthode existante » ne liste que la dernière version de chaque méthode (les anciennes derrière une case) ; un nom déjà
+  porté par une autre méthode est signalé, avec un nom libre proposé ; « Nouvelle méthode ▾ » déplie la page.
 
 ## 0.9.0
 

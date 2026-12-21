@@ -162,7 +162,11 @@ test('(ii) quatre chemins : adapter, assistant, méthode vide, importer un fichi
   await expect(dialog.getByRole('button', { name: 'Créer le brouillon' })).toBeDisabled();
   await expect(dialog.getByText('Choisissez d’abord la méthode de départ.')).toBeVisible();
   await expect(dialog.getByLabel('Nom court de la méthode')).toBeHidden();
-  await dialog.getByLabel('Partir de').selectOption({ label: 'Méthode par phases — version 1.3.0' });
+  // ERG-09, STU-13 : la dernière version de chaque méthode, sous son seul nom ; les anciennes derrière une case décochée.
+  await expect(dialog.getByLabel('Partir de').locator('option')).toContainText(['Choisir une méthode…', 'Méthode simple', 'Méthode par phases']);
+  await expect(dialog.getByLabel('Partir de').locator('option', { hasText: 'ancienne' })).toHaveCount(0);
+  await dialog.getByLabel('Afficher les anciennes versions').check();
+  await dialog.getByLabel('Partir de').selectOption({ label: 'Méthode par phases — version 1.3.0 (ancienne)' });
   await expect(dialog.getByLabel('Nom de la méthode')).toHaveValue('Méthode par phases (copie)');
   await dialog.getByLabel('Nom de la méthode').fill('Méthode Atelier');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
@@ -263,7 +267,7 @@ test('(iii) carte : utiliser, ouvrir, copier, plus (nouvelle version, exporter, 
   // Copier : la fenêtre « Adapter une méthode existante », méthode de départ déjà choisie.
   await bouton(page, 'Copier la version 1.0.0 de « Méthode Atelier »').click();
   await expect(page.getByRole('dialog', { name: 'Adapter une méthode existante' })).toBeVisible();
-  await expect(dialog.getByLabel('Partir de').locator('option:checked')).toHaveText('Méthode Atelier — version 1.0.0');
+  await expect(dialog.getByLabel('Partir de').locator('option:checked')).toHaveText('Méthode Atelier');
   await expect(dialog.getByLabel('Nom de la méthode')).toHaveValue('Méthode Atelier (copie)');
   await dialog.getByRole('button', { name: 'Annuler' }).click();
   await expect(dialog).toBeHidden();
