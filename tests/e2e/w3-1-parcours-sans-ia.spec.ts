@@ -239,7 +239,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await rubriqueProjet(page, 'Tableau de bord', { exact: true }).and(page.locator('[aria-current="page"]')).focus();
   await page.keyboard.press('Tab');
   await focusVisible(page, 'Onglets du projet');
-  for (const nom of ['Réunions', 'Enregistrements', 'Modèles de documents', 'Méthodes', 'Sauvegarde et restauration', 'Portefeuille', 'Types de fichiers lus', 'Mes jours de travail', 'Aide']) {
+  for (const nom of ['Réunions', 'Enregistrements', 'Modèles de documents', 'Méthodes', 'Sauvegarde et restauration', 'Vue d’ensemble', 'Types de fichiers lus', 'Mes jours de travail', 'Aide']) {
     await rubrique(page, nom);
     await expect(page.getByRole('heading', { name: nom, level: 1 }).or(page.getByRole('heading', { name: nom }).first())).toBeVisible();
     // « Méthodes » est l'écran des auteurs de méthodes (audité par AUD-1) : sa colonne « Clé » montre la clé de la méthode.

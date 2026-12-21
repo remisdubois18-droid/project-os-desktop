@@ -16,6 +16,7 @@ import { ensureTestVault, isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { nouvelleConnexion } from './helpers/connecteurs';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -97,6 +98,7 @@ test('messagerie d’envoi seul (AUTH LOGIN) ; envois de la réunion ; relais re
     await ouvrirProjet(page, 'Intranet');
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.locator('.meetings-row[data-item-ref="R-1"]').click();
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     await expect(page.locator('.meetings-meeting[data-meeting-ref="R-1"]')).toBeVisible();
     await expect(page.locator('[data-meeting-sends]')).toHaveCount(0);
     const panel = page.locator('[data-mailsend-meeting]');

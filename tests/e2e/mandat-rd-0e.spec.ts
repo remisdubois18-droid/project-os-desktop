@@ -48,6 +48,7 @@ async function preparer(page: Page, s: Sandbox): Promise<string> {
   await ouvrirProjet(page, 'Tablettes', { exact: true });
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
+  await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
   return meeting.id;
 }
 
@@ -263,6 +264,7 @@ test('rd-0e (c) : son du poste refusé → message clair, rien n’est enregistr
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
     await simulerSonDuPoste(page, true);
     await r1.getByRole('tab', { name: 'Tenue' }).click();
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const panel = page.locator(`[data-recording-panel="${meetingId}"]`);
     await panel.getByLabel('Micro et son du poste').check();
     await panel.getByRole('button', { name: 'Démarrer l’enregistrement' }).click();
