@@ -69,6 +69,9 @@ export const MOTS = {
   aucunModeleSuite: 'Pour un document à vous, importez et publiez votre modèle dans « Modèles de documents ».',
   creerNoteCadrage: 'Créer une note de cadrage',
   autreLivrable: 'Autre modèle fourni…',
+  /** STU-14, ERG-16 : page « Modèles de documents » d'un espace sans modèle : les exemples fournis existent, ils sont montrés. */
+  aucunModeleAVous: (n: number) => `Aucun modèle à vous pour l’instant — ${plural(n, 'exemple fourni', 'exemples fournis')} ci-dessus`,
+  aucunModeleAVousSuite: 'Ajoutez un exemple à vos modèles pour l’adapter, ou importez votre propre fichier. Dans un projet, « Créer un livrable (note de cadrage…) » prépare lui-même le modèle fourni.',
   /** NOV-01 : bouton des livrables fournis dans l'onglet Documents (principal tant que le projet n'a aucun modèle prêt). */
   creerLivrable: 'Créer un livrable (note de cadrage…)',
   /** NOV-01 : avant de générer un livrable, rubriques vides de la fiche projet qu'il reprend. */

@@ -2,7 +2,7 @@
  * Section « Modèles de documents » (UC-23, UC-24) : modèles de l'espace (importés, ajoutés depuis la bibliothèque,
  * copiés), bibliothèque générique anonyme, import avec association facultative, modèle sélectionné.
  */
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ContentReview, LibraryEntry, TemplateSummary } from '../../../core/contracts/api/documents';
 import { MINUTES_LIBRARY_KEY } from '../../../core/documents/library-minutes';
 import { isMinutesTemplate } from '../../../core/documents/minutes-sources';
@@ -369,11 +369,29 @@ export function TemplatesPage() {
   const showList = templates.length > 0 || (any.data?.length ?? 0) > 0;
   const minutesIds = new Set(minutesTemplates.all.map((m) => m.id));
   const current = templates.some((t) => t.id === selected) ? selected : null;
+  /** Exemples fournis (bibliothèque) : leur nombre est dit quand l'espace n'a encore aucun modèle (STU-14). */
+  const library = useQuery(() => call('documents.library'), []);
+  const newRef = useRef<HTMLDetailsElement>(null);
+  /**
+   * STU-14 (audit du 21/12/2026) : un modèle importé, ajouté ou copié est montré tout de suite : sa fiche vient à l'écran (elle restait
+   * sous la ligne de flottaison, sous le panneau des exemples) ; le message de réussite est celui du geste.
+   */
   const show = (id: string) => {
     setArchived(false);
     setFilter('all');
     setSelected(id);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-template-detail]')?.scrollIntoView?.({ block: 'start' }));
   };
+  const noTemplate = !!any.data && any.data.length === 0;
+  const examples = library.data?.length ?? 0;
+  // STU-14, ERG-16 : sans aucun modèle, le repli s'ouvre une fois, d'office, et montre les exemples fournis ; ensuite il reste tel que
+  // la personne le laisse (jamais refermé ni rouvert par l'écran).
+  const unfolded = useRef(false);
+  useEffect(() => {
+    if (unfolded.current || !noTemplate || !newRef.current) return;
+    unfolded.current = true;
+    newRef.current.open = true;
+  }, [noTemplate]);
 
   return (
     <div className="page documents-page">
@@ -390,7 +408,8 @@ export function TemplatesPage() {
         </div>
       </header>
       {/* Audit de simplicité (S4, D-449) : un seul bouton « Ajouter un modèle… », qui propose ensuite d'où il vient. */}
-      <details className="templates-new" data-templates-new>
+      {/* STU-14, ERG-16 : sans aucun modèle, le repli s'ouvre d'office et montre les exemples fournis. */}
+      <details className="templates-new" data-templates-new ref={newRef}>
         <summary className="btn btn-primary">Ajouter un modèle…</summary>
         <div className="templates-new-body">
           <section className="documents-block" aria-labelledby="documents-import-title">
@@ -454,12 +473,12 @@ export function TemplatesPage() {
           )}
         </nav>
         )}
-        <section className="documents-detail" aria-label="Modèle sélectionné">
+        <section className="documents-detail" aria-label="Modèle sélectionné" data-template-detail>
           {current ? (
             <TemplateView key={current} templateId={current} onCopied={show} minutesIntent={minutesIntent === current} />
           ) : (
-            <EmptyState title={templates.length ? 'Sélectionnez un modèle' : 'Aucun modèle de document'}>
-              {templates.length ? 'Sa fiche s’ouvre ici.' : 'Commencez par « Ajouter un modèle… ».'}
+            <EmptyState title={templates.length ? 'Sélectionnez un modèle' : noTemplate && examples ? MOTS.aucunModeleAVous(examples) : 'Aucun modèle de document'}>
+              {templates.length ? 'Sa fiche s’ouvre ici.' : noTemplate && examples ? MOTS.aucunModeleAVousSuite : 'Commencez par « Ajouter un modèle… ».'}
             </EmptyState>
           )}
         </section>
