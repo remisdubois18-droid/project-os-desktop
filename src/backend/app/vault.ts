@@ -34,6 +34,7 @@ import type { VaultApi, VaultStatus, VaultStatusInfo } from '../../core/contract
 import { PosError } from '../../core/contracts/errors';
 import { encryptPayload, peekPosencHeader, PosencReader } from '../modules/backup/crypto';
 import { plural } from '../../core/domain/text';
+import { secretPasswordProblem } from '../../core/domain/workspace-password';
 import type { Handlers } from '../modules/types';
 import type { Clock } from '../workspace/session';
 import { assertSecretKey, FileSecretStore, isVaultLockedError, vaultLockedError, type SecretStore } from './secrets';
@@ -265,6 +266,23 @@ export class AppVaultSecretStore implements SecretStore {
     }
     unlockDelays.delete(key); // succès : compteur remis à zéro.
     this.password = password;
+  }
+
+  /**
+   * Change le mot de passe (SAP-05) : l'actuel est vérifié comme un déverrouillage (même attente après des essais
+   * manqués), puis le contenu relu du fichier est réécrit d'un bloc sous le nouveau (écriture durable, jamais à moitié).
+   */
+  changePassword(current: string, next: string): void {
+    this.unlock(current);
+    // Contenu tenu par le déverrouillage, servi seulement si l'empreinte du fichier n'a pas changé (sinon relu) : une seule dérivation de plus.
+    const payload = this.currentPayload(current);
+    this.writePayload(payload, next);
+    this.password = next;
+  }
+
+  /** Déverrouillé par un mot de passe que la règle d'un nouveau coffre refuserait (SAP-05). */
+  weakPassword(): boolean {
+    return this.password !== null && secretPasswordProblem(this.password, 'coffre') !== null;
   }
 
   /** Verrouille : ni le mot de passe ni le contenu déchiffré ne restent en mémoire. */
@@ -735,6 +753,7 @@ export class VaultManager {
       vaultExists: this.appVault?.exists() ?? false,
       legacyKeys,
       ...(storageWarnings.length > 0 ? { storageWarnings } : {}),
+      ...(this.appVault?.weakPassword() ? { weakPassword: true as const } : {}),
     };
   }
 
@@ -793,6 +812,17 @@ export class VaultManager {
       throw new PosError('VALIDATION', 'Aucun coffre applicatif n’est déclaré : créez-en un ou déclarez un fichier « .posvault » d’abord.');
     }
     this.appVault.unlock(params.password);
+    this.observeAccountProtections();
+    this.refresh();
+    return this.status();
+  }
+
+  /** Change le mot de passe du coffre applicatif déclaré (SAP-05) ; le coffre reste déverrouillé. */
+  changePassword(params: { password: string; newPassword: string }): VaultStatusInfo {
+    if (this.appVault === null) {
+      throw new PosError('VALIDATION', 'Aucun coffre applicatif n’est déclaré : créez-en un ou déclarez un fichier « .posvault » d’abord.');
+    }
+    this.appVault.changePassword(params.password, params.newPassword);
     this.observeAccountProtections();
     this.refresh();
     return this.status();
@@ -956,6 +986,11 @@ export function createVaultHandlers(vault: VaultManager, record: (action: string
     'vault.create': (p) => vault.create(p),
     'vault.declare': (p) => vault.declare(p),
     'vault.unlock': (p) => vault.unlock(p),
+    'vault.changePassword': (p) => {
+      const r = vault.changePassword(p);
+      record('security.vault.password_changed', { summary: 'Mot de passe du coffre des secrets du poste changé (les secrets gardés ne changent pas).' });
+      return r;
+    },
     'vault.lock': () => vault.lock(),
     'vault.forget': () => vault.forget(),
     'vault.migrateSecrets': () => {

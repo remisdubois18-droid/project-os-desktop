@@ -150,7 +150,7 @@ export function MergeDialog({ ctx, onClose, onDone }: { ctx: ProjectContext; onC
       {templates.loading && !templates.data && <Spinner />}
       {templates.data && usable.length === 0 && (
         <div className="banner banner-warning" role="status">
-          {MOTS.aucunModele}
+          {MOTS.aucunModeleAilleurs}
         </div>
       )}
       <form id="documents-merge" ref={formRef} onSubmit={submit} noValidate>

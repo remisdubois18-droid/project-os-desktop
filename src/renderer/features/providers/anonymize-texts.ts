@@ -6,7 +6,7 @@
 export const MASKED_TITLE = 'Texte exact qui part vers l’IA en ligne';
 export const LOCAL_TITLE = 'Texte exact envoyé à l’IA de ce poste';
 export const MASKED_INTRO =
-  'Avant l’envoi, ce poste remplace par des étiquettes (« Personne 1 », « Montant A », « Identifiant 1 »…) ceux qu’il reconnaît : noms connus, adresses de courriel, téléphones, montants, IBAN, adresses postales, numéros de sécurité sociale, plaques, numéros de poste et dates de naissance annoncées. Voici, mot pour mot, le texte qui partira. La réponse sera retraduite sur ce poste.';
+  'Avant l’envoi, ce poste remplace par des étiquettes (« Personne 1 », « Montant A », « Identifiant 1 », « Santé 1 », « Secret 1 »…) ceux qu’il reconnaît : noms connus, adresses de courriel, téléphones, montants, IBAN, adresses postales, numéros de sécurité sociale, plaques, numéros de poste, dates de naissance annoncées, mentions de santé courantes (arrêt maladie, handicap, hospitalisation…) et mots de passe ou clés annoncés. Voici, mot pour mot, le texte qui partira. La réponse sera retraduite sur ce poste.';
 export const MASKED_CHECK =
   'Relisez ce texte : un nom que ce poste ne connaît pas, un prénom écrit seul, un nom de famille de moins de quatre lettres écrit seul, ou une tournure inhabituelle ne sont pas reconnus. À l’inverse, un mot courant qui est aussi le mot d’un nom connu peut être remplacé : la réponse le rendra tel qu’il était écrit. Si un nom y figure encore, n’envoyez pas.';
 export const LOCAL_INTRO = 'Cette connexion est sur ce poste : les données ne le quittent pas, rien n’est remplacé par des étiquettes.';
@@ -27,7 +27,7 @@ export interface CapitalSpan {
 }
 
 const LABEL_AFTER = /^[  ](?:[1-9]\d{0,8}|[A-Z]{1,3})(?![\p{L}\p{N}])/u;
-const LABEL_WORDS = new Set(['Personne', 'Courriel', 'Téléphone', 'Adresse', 'IBAN', 'Identifiant', 'Montant']);
+const LABEL_WORDS = new Set(['Personne', 'Courriel', 'Téléphone', 'Adresse', 'IBAN', 'Identifiant', 'Santé', 'Secret', 'Montant']);
 /** Mots outils courants en tête de phrase : jamais surlignés là (ailleurs, un mot à majuscule l'est). */
 const SENTENCE_STARTERS = new Set(
   (

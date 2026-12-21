@@ -100,12 +100,17 @@ describe('carte : formulaire', () => {
     expect(m.dossierProjectChoices(undefined)).toEqual([]);
   });
 
-  it('bouton actif seulement avec un projet et deux mots de passe identiques de 8 caractères ; en clair sans mot de passe', () => {
-    const base = { projectId: 'p1', plain: false, pw: 'motdepasse', pw2: 'motdepasse', busy: false };
+  it('bouton actif seulement avec un projet et deux mots de passe identiques suivant la règle de l’espace (FDP-02) ; en clair sans mot de passe', () => {
+    const base = { projectId: 'p1', plain: false, pw: 'girafe cartable orage', pw2: 'girafe cartable orage', busy: false };
     expect(m.dossierCanExport(base)).toBe(true);
     expect(m.dossierCanExport({ ...base, projectId: '' })).toBe(false);
-    expect(m.dossierCanExport({ ...base, pw2: 'motdepassf' })).toBe(false);
+    expect(m.dossierCanExport({ ...base, pw2: 'girafe cartable orages' })).toBe(false);
     expect(m.dossierCanExport({ ...base, pw: 'court', pw2: 'court' })).toBe(false);
+    // Huit à onze caractères, accepté avant l'audit du 21/12/2026 : refusé pour un nouveau dossier.
+    expect(m.dossierCanExport({ ...base, pw: 'tortue-lampe', pw2: 'tortue-lampe' })).toBe(true);
+    expect(m.dossierCanExport({ ...base, pw: 'tortuelampe', pw2: 'tortuelampe' })).toBe(false);
+    // Mot de passe courant : refusé quelle que soit sa longueur.
+    expect(m.dossierCanExport({ ...base, pw: 'motdepasse2024', pw2: 'motdepasse2024' })).toBe(false);
     expect(m.dossierCanExport({ ...base, busy: true })).toBe(false);
     expect(m.dossierCanExport({ ...base, plain: true, pw: '', pw2: '' })).toBe(true);
   });

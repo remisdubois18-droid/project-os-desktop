@@ -265,7 +265,17 @@ describe('fraîcheur (SAV-4, § 4.A 8 et § 4.D)', () => {
     expect(await c.app.call('backup.freshness')).toMatchObject({ stale: true, daysSince: 8 });
     await c.app.call('backup.create', { destination: join(env.root, 'main.posbackup'), password: PW });
     const manual = new Date(c.clock.t).toISOString();
-    expect(await c.app.call('backup.freshness')).toEqual({ configured: true, lastSuccessAt: manual, daysSince: 0, thresholdDays: 7, stale: false, offer: false, unscheduled: null });
+    // FSE-02 (audit du 21/12/2026) : l'échéance programmée reste manquée (dite en tête de l'écran) malgré la sauvegarde à la main.
+    expect(await c.app.call('backup.freshness')).toEqual({
+      configured: true,
+      lastSuccessAt: manual,
+      daysSince: 0,
+      thresholdDays: 7,
+      stale: false,
+      offer: false,
+      unscheduled: null,
+      missed: { slotAt: expect.any(String), automatic: false, blockedMessage: expect.stringContaining('Hors de l’application de bureau') },
+    });
     // La programmation n'est pas décalée : l'échéance manquée est faite au passage suivant.
     c.clock.t += 5 * MIN;
     expect(await runScheduleTick(c.app)).toBe('ran');

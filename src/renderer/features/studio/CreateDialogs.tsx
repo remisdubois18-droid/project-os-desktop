@@ -14,8 +14,7 @@ import { slugify } from '../../../core/domain/text';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { copyName, isLibraryKey } from '../../../core/studio/library';
-import { GALLERY } from '../../../core/studio/gallery';
-import { compareSemver } from '../../../core/domain/semver';
+import { GALLERY, sameNameWarning, sourceChoices } from '../../../core/studio/gallery';
 
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { MOTS } from './mots-methodes';
@@ -49,15 +48,20 @@ export function CreateDialog({
   onCreated: (record: MethodVersionRecord) => void;
 }) {
   // « Partir de » : toute version publiée de l'espace, méthodes fournies d'abord puis ordre alphabétique, version récente d'abord.
-  const sources = useMemo(
-    () =>
-      methods
-        .filter((m) => m.status === 'published')
-        .sort((a, b) => Number(b.origin === 'builtin') - Number(a.origin === 'builtin') || a.name.localeCompare(b.name, 'fr') || a.key.localeCompare(b.key) || compareSemver(b.version, a.version)),
-    [methods],
-  );
-  const sourceId = (m: Pick<MethodVersionSummary, 'key' | 'version'>) => `${m.key}@${m.version}`;
+  /** ERG-09, STU-13 : la dernière version de chaque méthode ; les anciennes sur demande (case décochée d'office). */
+  const [showOld, setShowOld] = useState(false);
   const [source, setSource] = useState<MethodVersionSummary | undefined>(request.kind === 'copy' ? request.from : undefined);
+  const choices = useMemo(() => sourceChoices(methods, showOld, source), [methods, showOld, source]);
+  const sourceId = (m: Pick<MethodVersionSummary, 'key' | 'version'>) => `${m.key}@${m.version}`;
+  /** Une méthode a-t-elle plusieurs versions publiées (case « Afficher les anciennes versions » utile) ? */
+  const hasOld = useMemo(() => {
+    const seen = new Set<string>();
+    for (const m of methods.filter((x) => x.status === 'published')) {
+      if (seen.has(m.key)) return true;
+      seen.add(m.key);
+    }
+    return false;
+  }, [methods]);
   /** Méthode de départ : celle de la demande, sinon celle choisie dans « Partir de ». */
   const from = request.kind === 'version' ? request.from : request.kind === 'copy' ? source : undefined;
   const initialName = request.kind === 'blank' ? '' : request.kind === 'copy' ? (request.from ? copyName(request.from.name) : '') : request.from.name;
@@ -79,6 +83,8 @@ export function CreateDialog({
   const versionInvalid = !SEMVER_PATTERN.test(version);
 
   const sourceMissing = request.kind === 'copy' && !from;
+  /** STU-06 : nom déjà porté par une autre méthode (avertissement, jamais un refus) ; une nouvelle version garde son nom. */
+  const homonym = request.kind === 'version' ? null : sameNameWarning(name, methods);
   /** Une erreur sur le nom court ou sur le numéro, saisie ou rendue par le noyau, ouvre « Plus d’options » d'elle-même. */
   const hiddenIssue = keyInvalid || versionInvalid || (error?.issues ?? []).some((i) => i.path === 'key' || i.path === 'version') || (error !== null && /nom court|version/i.test(error.message));
 
@@ -136,24 +142,29 @@ export function CreateDialog({
               id="studio-create-from"
               value={from ? sourceId(from) : ''}
               onChange={(e) => {
-                const chosen = sources.find((m) => sourceId(m) === e.target.value);
+                const chosen = choices.find((c) => sourceId(c.summary) === e.target.value)?.summary;
                 setSource(chosen);
                 if (chosen && !nameTouched) setName(copyName(chosen.name));
               }}
             >
               <option value="">Choisir une méthode…</option>
-              {sources.map((m) => (
-                <option key={sourceId(m)} value={sourceId(m)}>
-                  {m.name} — version {m.version}
+              {choices.map((c) => (
+                <option key={sourceId(c.summary)} value={sourceId(c.summary)}>
+                  {c.label}
                 </option>
               ))}
-              {from && !sources.some((m) => sourceId(m) === sourceId(from)) && (
+              {from && !choices.some((c) => sourceId(c.summary) === sourceId(from)) && (
                 <option value={sourceId(from)}>
                   {from.name} — version {from.version}
                 </option>
               )}
             </select>
           </FormField>
+        )}
+        {request.kind === 'copy' && hasOld && (
+          <label className="checkbox small">
+            <input type="checkbox" checked={showOld} onChange={(e) => setShowOld(e.target.checked)} /> {GALLERY.showOldVersions}
+          </label>
         )}
         {request.kind === 'copy' && from && (from.origin === 'builtin' || isLibraryKey(from.key)) && (
           <p className="muted">
@@ -172,6 +183,20 @@ export function CreateDialog({
             required
           />
         </FormField>
+        {homonym && (
+          <div className="banner banner-warning small" role="status" data-studio-homonym>
+            Une méthode {homonym.origin} s’appelle déjà « {homonym.taken} » : deux méthodes porteraient le même nom, dans la galerie et dans « Nouveau projet ».{' '}
+            <Button
+              size="sm"
+              onClick={() => {
+                setName(homonym.suggestion);
+                setNameTouched(true);
+              }}
+            >
+              Nommer « {homonym.suggestion} »
+            </Button>
+          </div>
+        )}
         {request.kind === 'version' ? (
           versionField
         ) : (

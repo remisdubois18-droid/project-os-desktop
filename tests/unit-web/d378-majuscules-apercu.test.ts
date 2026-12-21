@@ -24,6 +24,8 @@ describe('mots à majuscule restés en clair (SEC-N14, D-378)', () => {
 
   it('étiquettes, sigles courts et mots outils en tête de phrase : jamais surlignés', () => {
     expect(words('Le chef de projet relance Personne 2 pour Montant A. Pour le SIRH, Identifiant 1 reste masqué.')).toEqual([]);
+    // FDP-06 : étiquettes des mentions de santé et des secrets.
+    expect(words('Le chef de projet est en Santé 1 ; Secret 2 à changer.')).toEqual([]);
     expect(words('Projet : Refonte\nQuestion : que fait Personne 1 ?')).toEqual(['Refonte']);
   });
 

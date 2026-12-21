@@ -64,7 +64,22 @@ export const MOTS = {
   autresInformations: 'Autres informations (facultatif)',
   champObligatoire: 'Ce champ est obligatoire.',
   generationAide: 'Les valeurs proviennent des données du projet selon les liens du modèle.',
-  aucunModele: 'Aucun modèle publié pour la méthode de ce projet. Importez et publiez un modèle dans « Modèles de documents », ou essayez le modèle d’exemple proposé dans l’onglet Documents.',
+  /** NOV-01 : l'impasse propose le chemin qui aboutit (modèles fournis), puis seulement l'import d'un modèle à soi. */
+  aucunModele: 'Ce projet n’a pas encore de modèle de document prêt. Les modèles fournis (note de cadrage, relevé de décisions, procès-verbal…) se préparent en un clic :',
+  /** Même impasse, là où la fenêtre ne sait pas préparer un modèle fourni (régénération, génération depuis une liste, autre module). */
+  aucunModeleAilleurs: 'Ce projet n’a pas encore de modèle de document prêt. Dans la rubrique Documents du projet, « Créer un livrable (note de cadrage…) » prépare un modèle fourni ; pour un document à vous, importez et publiez votre modèle dans « Modèles de documents ».',
+  aucunModeleSuite: 'Pour un document à vous, importez et publiez votre modèle dans « Modèles de documents ».',
+  creerNoteCadrage: 'Créer une note de cadrage',
+  autreLivrable: 'Autre modèle fourni…',
+  /** STU-14, ERG-16 : page « Modèles de documents » d'un espace sans modèle : les exemples fournis existent, ils sont montrés. */
+  aucunModeleAVous: (n: number) => `Aucun modèle à vous pour l’instant — ${plural(n, 'exemple fourni', 'exemples fournis')} ci-dessus`,
+  aucunModeleAVousSuite: 'Ajoutez un exemple à vos modèles pour l’adapter, ou importez votre propre fichier. Dans un projet, « Créer un livrable (note de cadrage…) » prépare lui-même le modèle fourni.',
+  /** NOV-01 : bouton des livrables fournis dans l'onglet Documents (principal tant que le projet n'a aucun modèle prêt). */
+  creerLivrable: 'Créer un livrable (note de cadrage…)',
+  /** NOV-01 : avant de générer un livrable, rubriques vides de la fiche projet qu'il reprend. */
+  rubriquesVides: (n: number, label: string) =>
+    `${n === 1 ? 'Une rubrique de la fiche projet reprise par' : `${n} rubriques de la fiche projet reprises par`} « ${label} » ${n === 1 ? 'est vide : la remplir maintenant ?' : 'sont vides : les remplir maintenant ?'}`,
+  rubriquesVidesSuite: 'Si vous générez quand même, chaque rubrique vide est signalée dans le document, à compléter. Le modèle est déjà prêt : « Créer ce livrable » le reprendra.',
   resumeRefus: (n: number, labels: string[]) => `${plural(n, 'champ est', 'champs sont')} à corriger : ${labels.join(', ')}.`,
 
   /** Panneau des champs et fichier d'un modèle. */
