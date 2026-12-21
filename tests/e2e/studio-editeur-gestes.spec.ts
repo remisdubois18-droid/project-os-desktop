@@ -136,6 +136,8 @@ test('vue simple : un seul bloc Réunions, couleur sous le nom, deux étapes de 
   await adapter.getByRole('button', { name: 'Ouvrir les champs du projet' }).click();
   await expect(page.locator('#studio-mode-advanced')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('tab', { name: 'Champs du projet', exact: true })).toHaveAttribute('aria-selected', 'true');
+  // Le bouton cliqué a disparu avec la vue simple : le focus est sur la partie ouverte, pas perdu.
+  await expect(page.locator('#studio-tab-projectFields')).toBeFocused();
   await ouvrirVueSimple(page);
   await adapter.getByRole('button', { name: 'Ouvrir les types d’éléments' }).click();
   await expect(page.getByRole('tab', { name: 'Types d’éléments', exact: true })).toHaveAttribute('aria-selected', 'true');
@@ -151,5 +153,47 @@ test('vue simple : un seul bloc Réunions, couleur sous le nom, deux étapes de 
   await expect(page.locator('#studio-mode-advanced')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('tab', { name: 'Types d’éléments', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(champs.nth(1).getByLabel('Libellé', { exact: true })).toBeFocused();
+
+  // La barre fixe ne cache ni la liste de gauche ni le bloc des problèmes qu'on demande à voir.
+  const barre = page.locator('.studio-editor > header.page-header');
+  const basDeLaBarre = async () => {
+    const b = (await barre.boundingBox())!;
+    return b.y + b.height;
+  };
+  await page.evaluate(`document.querySelector('.content').scrollBy(0, 260)`);
+  const premierType = page.getByRole('navigation', { name: 'Types d’éléments' }).getByRole('button').first();
+  await expect.poll(async () => (await premierType.boundingBox())!.y - (await basDeLaBarre())).toBeGreaterThanOrEqual(0);
+  await page.evaluate(`(() => { const c = document.querySelector('.content'); c.scrollTop = c.scrollHeight; })()`);
+  await page.getByRole('button', { name: /^Vérifier la méthode/ }).click();
+  const problemes = page.getByRole('region', { name: 'Problèmes de la méthode' });
+  await expect(problemes).toBeFocused();
+  await expect.poll(async () => (await problemes.boundingBox())!.y - (await basDeLaBarre())).toBeGreaterThanOrEqual(0);
+  await app.close();
+});
+
+test('un problème sur un prérequis replié d’un point de validation le déplie et y met le curseur', async () => {
+  const { app, page } = await ouvrirBrouillon('Atelier prérequis');
+  const frise = page.getByRole('region', { name: 'Frise des étapes' });
+  await frise.getByRole('button', { name: /^1\. / }).click();
+  const panneau = page.locator('section.studio-step-panel');
+  await panneau.getByRole('button', { name: 'Ajouter un point de validation' }).click();
+  const point = panneau.locator('[data-point="1"]');
+  await point.getByRole('button', { name: '+ Fiche du projet…' }).click();
+  // Le prérequis neuf est déplié : on vide son texte (obligatoire), puis on le replie.
+  const prerequis = point.locator('fieldset[data-check="1"]');
+  await expect(prerequis).toHaveAttribute('data-check-open', 'true');
+  const texte = prerequis.getByLabel(/^Texte affiché du prérequis 1/);
+  await texte.fill('');
+  await prerequis.getByRole('button', { name: /^Replier le prérequis 1/ }).click();
+  await expect(prerequis).toHaveAttribute('data-check-open', 'false');
+  await expect(prerequis.locator('[data-check-summary]')).toContainText('Texte obligatoire');
+  // Depuis les réglages avancés, le problème ramène à la vue simple, déplie le prérequis et met le curseur dans son texte.
+  await ouvrirReglagesDetailles(page);
+  const validation = page.getByRole('region', { name: 'Validation de la méthode' });
+  await expect(validation).toContainText(/[1-9]\d* bloquants?/);
+  await validation.getByRole('button').first().click();
+  await expect(page.locator('#studio-mode-simple')).toHaveAttribute('aria-pressed', 'true');
+  await expect(prerequis).toHaveAttribute('data-check-open', 'true');
+  await expect(prerequis.getByLabel(/^Texte affiché du prérequis 1/)).toBeFocused();
   await app.close();
 });

@@ -88,6 +88,7 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   await expect(page.getByRole('button', { name: /^Action/ })).toHaveAttribute('aria-current', 'true');
 
   // 4. UC-08 : sections du formulaire des actions, avec aperçu fidèle.
+  await page.getByRole('tab', { name: 'Formulaire', exact: true }).click(); // volet « Formulaire » de la fiche du type
   await page.getByRole('button', { name: 'Organiser en sections' }).click();
   await page.getByLabel('Intitulé de la section').fill('Essentiel');
   await page.getByLabel('Intitulé de la nouvelle section').fill('Planification');
@@ -108,6 +109,7 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
 
   // 6. Le champ « Rédacteur » du type Document, relié au modèle, est retiré.
   await page.getByRole('button', { name: /^Document/ }).click();
+  await page.getByRole('tab', { name: /^Champs \(\d+\)/ }).click(); // volet « Champs » : chaque champ est replié sur une ligne, « Retirer » y reste
   await page.getByRole('button', { name: 'Retirer le champ Rédacteur' }).click();
   await expect(page.getByRole('group', { name: 'Champ Rédacteur' })).toHaveCount(0);
 
