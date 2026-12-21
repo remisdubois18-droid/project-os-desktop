@@ -68,6 +68,17 @@ describe('RCD-09 / FSE-11 : carte des sauvegardes automatiques', () => {
   });
 });
 
+describe('Décision du propriétaire du 21/12/2026 (FSE-02 b) : nouveau réglage, « garder les 10 dernières »', () => {
+  it('premier réglage : 10 proposé, coché, et la règle d’effacement dite en clair', async () => {
+    const { ScheduleCard, DEFAULT_KEEP } = await import('../../src/renderer/features/backup/BackupPage');
+    expect(DEFAULT_KEEP).toBe(10);
+    const html = renderToStaticMarkup(createElement(ScheduleCard, { busy: false, onRunning: () => undefined }));
+    expect(html).toMatch(/<input type="number"[^>]*value="10"/);
+    expect(html).toMatch(/name="backup-schedule-keep" checked=""\/> Garder seulement les/);
+    expect(html).toContain('Dès que 10 sauvegardes sont dans le dossier, la plus ancienne est effacée à chaque nouvelle sauvegarde.');
+  });
+});
+
 describe('FSE-02 : sauvegarde programmée en retard', () => {
   it('rattrapage automatique : échéance, promesse du rattrapage, âge de la dernière sauvegarde', async () => {
     const { MissedBanner } = await import('../../src/renderer/features/backup/ReminderBanner');

@@ -101,11 +101,16 @@ test('FSE-02 : sauvegarde programmée en retard dite en tête, puis rattrapée a
     await rubrique(page, 'Sauvegarde et restauration');
     await autresGestes(page);
     const carte = page.getByTestId('backup-schedule');
+    // Nouveau réglage : « garder les 10 dernières » proposé, la règle dite en clair (décision du propriétaire du 21/12/2026).
+    await expect(carte.getByLabel('Nombre de sauvegardes programmées à garder')).toHaveValue('10');
+    await expect(carte.getByRole('radio', { name: /Garder seulement les/ })).toBeChecked();
+    await expect(carte.getByTestId('backup-schedule-keep-rule')).toContainText('Dès que 10 sauvegardes sont dans le dossier, la plus ancienne est effacée à chaque nouvelle sauvegarde.');
     await carte.getByLabel('Dossier des sauvegardes').fill(cle);
     await carte.getByLabel('Mot de passe de la programmation', { exact: true }).fill('mot-de-passe-retard-e2e');
     await carte.getByLabel('Confirmer le mot de passe de la programmation').fill('mot-de-passe-retard-e2e');
     await carte.getByRole('button', { name: 'Enregistrer la programmation' }).click();
     await expect(carte.getByTestId('backup-schedule-state')).toContainText('chaque vendredi à 12:00');
+    await expect(carte.getByTestId('backup-schedule-state')).toContainText('les 10 dernières sont gardées');
 
     // Réglage du poste daté de 3 jours, rythme quotidien deux heures avant maintenant : l'échéance du jour a été manquée.
     const fichier = join(reglagesDuPoste(s), 'backup', 'programmation.json');
