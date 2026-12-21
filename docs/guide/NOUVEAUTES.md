@@ -248,7 +248,8 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   exemple un raccourci modifié) : un message le dit, rien n’est ouvert.
 - Un dossier choisi avec « Parcourir… » ne sert plus qu’au geste pour lequel on l’a choisi (import de documents, copie
   de l’espace, dossier des documents…), et en lecture seule quand le geste ne fait que lire. Le dossier choisi pour créer
-  ou ouvrir un espace ne donne aucun autre accès.
+  ou ouvrir un espace ne donne aucun autre accès. Un dossier trop large (le disque C: entier, votre dossier personnel, un
+  dossier de Windows) est refusé avec un message : choisissez un dossier plus précis ou une clé USB.
 - Un fichier de projet reçu n’est lu que s’il est dans le dossier partagé du projet ou choisi par vous ; un chemin réseau
   tapé n’est plus contacté avant d’avoir été choisi.
 - Les aperçus PDF restés dans le dossier temporaire après un arrêt brutal sont effacés au lancement suivant.
