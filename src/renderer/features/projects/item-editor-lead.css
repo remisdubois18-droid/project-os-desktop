@@ -1,0 +1,8 @@
+/* Audit du 21/12/2026 (NOV-10 point 3, NOV-17, ERG-03) : fiche d'un élément — responsable et échéance sous le titre, gestes rares
+   sous « Plus d'options », barre de mise en forme de la description montrée quand on y écrit. Feuille neuve. */
+.item-lead-fields { margin-bottom: 6px; }
+.item-more > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.item-more > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.item-more[open] > summary { margin-bottom: 8px; }
+.editor-main .rich-editor:not(:focus-within) > .rich-editor-bar,
+.editor-main .rich-text-field:not(:focus-within) > .rich-text-bar { display: none; }
