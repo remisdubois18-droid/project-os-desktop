@@ -263,6 +263,13 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Partie « Portefeuille » : elle s’ouvre sur la synthèse, renommée « Vue d’ensemble » ; « Projets » vient juste après.
 - Réunion : le bloc « Enregistrement, transcription, sondages et envois » est replié, sauf dans l’onglet « Tenue ». Si vous
   le dépliez ou le repliez, ce choix est gardé sur le poste.
+- Fiche d’un élément : si l’élément est modifié ailleurs pendant votre saisie (bouton de la carte, Gantt, autre écran), un
+  bandeau le dit, les champs que vous n’avez pas touchés montrent la version à jour, et « Enregistrer » n’envoie que vos
+  changements : une échéance changée ailleurs n’est plus remise à l’ancienne date sans prévenir. Si le même champ a été
+  changé des deux côtés, la fiche montre les deux valeurs et demande votre accord avant de remplacer.
+- Quand une lecture échoue, l’écran le dit (« Impossible de lire … ») avec un bouton « Réessayer », au lieu d’afficher un
+  faux « Aucun jalon à venir », « Aucune proposition » ou une fiche sans boutons de statut. Concerne pour l’instant le
+  tableau de bord, la fiche d’un élément et la clôture du projet.
 
 ## 0.9.0
 
