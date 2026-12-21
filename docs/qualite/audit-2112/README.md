@@ -107,3 +107,34 @@ la consigne (constats, ordre, fichiers, décisions à ne pas trancher, essais, r
 demande en brouillon, compte rendu), poser les questions de décision au propriétaire dans la conversation, en français
 simple. Navigation : fiche d'une action et tableau de bord après la tranche 1 de Fiabilité. Fiabilité : livrer cette
 tranche 1 en premier.
+
+## Suivi de la coordination
+
+Demandes en brouillon rendues (relecture de la coordination et intégration à faire) :
+
+| Code | Demande | Remarques de la coordination |
+|---|---|---|
+| `chiffrement` | n° 150 | Deux questions au propriétaire (copie autonome, D-315 ; format du fichier d'échange) ; FDP-01 sera codé dans la même demande après réponse. Touche aussi la page Sauvegarde et le bandeau de rappel (zones distinctes de la n° 154). |
+| `qualite-code-1` | n° 151 | — |
+| `fichiers-recus` | n° 153 | Nouvelle table propre au poste `documents.0007_marque_origine_modeles` (créée vide). Une question au propriétaire (ATQ-03 point 1) ; proposition de compléter D-377. |
+| `installation` | n° 154 | Deux questions au propriétaire (conservation par défaut des sauvegardes programmées ; réglages imposés par la DSI). |
+| `fiabilite` | n° 156 (tranche 1) | Navigation part du commit 796a0eb. Tranches 2 et 3 prêtes, en attente de l'accord du propriétaire pour une seconde branche. Trois questions (FDP-15 et A-6, RCD-19, arrondi des totaux). |
+| `premiers-pas` | n° 157 | ERG-17 (message en double) et FSE-07 (confirmation du dossier synchronisé) ajoutés à la demande de la coordination. NOV-10 point 4 passé à Navigation. Question ouverte : « Votre nom » obligatoire ? |
+| `studio-assistant` | n° 158 | Méthode simple 1.14.0 (1.13.0 figée). |
+
+Points ajoutés ou déplacés en cours de route par la coordination : ERG-17 (message en double de l'accueil) et FSE-07
+(confirmation) → Premiers pas ; NOV-10 point 4 → Navigation ; signal « importée d'un fichier » de la n° 153 à garder
+dans la liste des versions de MigrationPanel (NOV-18) → Navigation.
+
+Réponses du propriétaire rapportées par les chantiers (données dans leur conversation, à reporter dans
+`docs/DECISIONS.md` à l'intégration) :
+
+- Premiers pas : onglet « État de vérification » retiré ; guide sans trace de conception ; « Votre nom » et « Restaurer
+  une sauvegarde… » visibles sur l'accueil (écarts assumés à D-431).
+- Studio assistant : NOV-05, garder toutes les rubriques de la Méthode simple (D-443 inchangée) ; STU-05, conversion
+  au format 2 dans un prochain chantier ; RCD-10 plus tard.
+
+Lots nouveaux à confier plus tard : contenu des pages de rubriques à rendre dynamique (suite de NOV-05 : pas de long
+texte quand il n'y a aucune donnée) → Mots et messages ou Navigation ; conversion des méthodes au format 2 (STU-05) ;
+NOV-01 point 5 (marqueur du noyau) ; lecture des OneNote, XLSB et de la transcription dans un cadre fermé (suite de
+SAP-06).
