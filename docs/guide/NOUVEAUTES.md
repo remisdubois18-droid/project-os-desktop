@@ -266,7 +266,8 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   d’apparaître comme terminé.
 - Rappels : « ce qui me concerne » reconnaît la fiche marquée « moi » dans la liste des personnes, comme « Mon travail ».
 - Budget, valeur acquise et charge : entre minuit et 2 h, la date du jour n’est plus celle de la veille.
-- Les totaux de montants sont exacts : 1,005 s’arrondit à 1,01, et trois lignes de 0,105 font 0,32.
+- Montants du budget : 1,005 s’arrondit à 1,01, et un total est toujours égal à la somme des montants affichés de ses
+  lignes (chaque ligne est arrondie au centime, puis les lignes sont additionnées), comme sur une facture.
 
 ## 0.9.0
 

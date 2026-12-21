@@ -39,24 +39,15 @@ function fieldIn(type: ObjectTypeDef | undefined, key: string | undefined): Fiel
 }
 
 /**
- * RCD-16 (audit du 21/12/2026) : somme exacte, arrondie une seule fois. Chaque total garde à part sa somme en millionièmes entiers
- * (sans écart de virgule flottante) ; le total visible est cette somme arrondie au centième, recalculée à chaque ajout. Avant,
- * chaque ajout arrondissait le total : trois lignes de 0,105 faisaient 0,33 au lieu de 0,32.
+ * RCD-16 (audit du 21/12/2026) et règle du propriétaire du 21/12/2026 : chaque montant est arrondi au centième comme il est
+ * affiché, puis les montants arrondis sont additionnés exactement (en centimes entiers). Le total est donc toujours égal à la
+ * somme des montants affichés, comme sur une facture ou un mandat : trois lignes de 0,105 (affichées 0,11) font 0,33.
  */
-const exactSums = new WeakMap<BudgetAmounts, BudgetAmounts>();
-const micro = (n: number | null | undefined) => Math.round((n ?? 0) * 1e6);
+const cents = (n: number | null | undefined) => Math.round(roundAmount(n ?? 0) * 100);
 function add(totals: BudgetAmounts, line: BudgetLine): void {
-  let sum = exactSums.get(totals);
-  if (!sum) {
-    sum = { planned: micro(totals.planned), committed: micro(totals.committed), actual: micro(totals.actual) };
-    exactSums.set(totals, sum);
-  }
-  sum.planned += micro(line.planned);
-  sum.committed += micro(line.committed);
-  sum.actual += micro(line.actual);
-  totals.planned = roundAmount(sum.planned / 1e6);
-  totals.committed = roundAmount(sum.committed / 1e6);
-  totals.actual = roundAmount(sum.actual / 1e6);
+  totals.planned = (cents(totals.planned) + cents(line.planned)) / 100;
+  totals.committed = (cents(totals.committed) + cents(line.committed)) / 100;
+  totals.actual = (cents(totals.actual) + cents(line.actual)) / 100;
 }
 
 const overrun = (t: BudgetAmounts, has: Record<BudgetMeasure, boolean>) =>

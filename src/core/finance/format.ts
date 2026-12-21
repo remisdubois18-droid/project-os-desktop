@@ -17,13 +17,14 @@ export function roundAmount(n: number): number {
 }
 
 /**
- * Somme exacte de montants (RCD-16) : chaque montant est compté en millionièmes entiers, la somme est arrondie une seule fois au
- * centième. Trois lignes de 0,105 font 0,32 (0,315 arrondi), et non 0,33 (0,11 + 0,11 + 0,11).
+ * Somme de montants (RCD-16, règle du propriétaire du 21/12/2026) : chaque montant est arrondi au centième comme il est affiché,
+ * puis les montants arrondis sont additionnés exactement (centimes entiers). Le total est toujours égal à la somme des montants
+ * affichés : trois lignes de 0,105 (affichées 0,11) font 0,33.
  */
 export function sumAmounts(values: readonly number[]): number {
-  let micro = 0;
-  for (const v of values) micro += Math.round(v * 1e6);
-  return roundAmount(micro / 1e6);
+  let total = 0;
+  for (const v of values) total += Math.round(roundAmount(v) * 100);
+  return total / 100;
 }
 
 /** Somme d'argent toujours à deux décimales (RCD-16) : 12.5 → « 12,50 » ; 2000 → « 2 000,00 ». Pour les quantités : `formatAmount`. */
