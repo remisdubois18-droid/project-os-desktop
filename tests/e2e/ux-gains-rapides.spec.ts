@@ -56,7 +56,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await shot(page, 'u1-r11-tableau-de-bord-vide');
   await start.getByRole('button', { name: 'compléter la fiche du projet' }).click();
   await expect(rubriqueProjet(page, 'Fiche projet')).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByText(/Méthode : Méthode simple, version 1\.13\.0/)).toBeVisible();
+  await expect(page.getByText(/Méthode : Méthode simple, version 1\.14\.0/)).toBeVisible();
   await expect(page.getByText('Méthode Méthode')).toHaveCount(0);
   await ongletProjet(page, 'Tableau de bord');
   await start.getByRole('button', { name: /ajouter un élément « Action »/ }).click();
