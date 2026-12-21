@@ -71,10 +71,9 @@ Un audit ciblé des vagues 1 et 2 est prévu une fois leurs demandes intégrées
 
 - Réglages de GitHub : protéger `main` (statuts exigés, base à jour ou file de fusion, pas de poussée forcée) —
   EFC-03 ; activer les alertes Dependabot et le signalement privé des failles — EFC-05.
-- Décisions ouvertes : mot de passe de la copie (NOV-03, D-371 et D-315) ; clé de secours (FDP-11) ; certificat de
-  signature de l'installateur (FAB-02) ; outils RGPD (FDP-08 à FDP-10) ; parcours d'écran bloquants (EFC-02) ;
-  verrouillage automatique de l'espace (FDP-04, D-316) ; format du fichier d'échange chiffré (FDP-01) ; chiffrement du
-  magasin de fichiers (FDP-03, RCD-13, FSE-10).
+- Décisions ouvertes : mot de passe de la copie (NOV-03, D-371) ; certificat de signature de l'installateur (FAB-02) ;
+  notions d'espace et de projet à redéfinir, dont dépendent la clé de secours (FDP-11) et le chiffrement du magasin de
+  fichiers (FDP-03, RCD-13, FSE-10). Décisions prises le 21/12 : voir « Suivi de la coordination ».
 
 Les chantiers posent ces questions dans leur conversation, avec une proposition courte ; ils ne les tranchent pas.
 
@@ -114,16 +113,19 @@ Demandes en brouillon rendues (relecture de la coordination et intégration à f
 
 | Code | Demande | Remarques de la coordination |
 |---|---|---|
-| `chiffrement` | n° 150 | Deux questions au propriétaire (copie autonome, D-315 ; format du fichier d'échange) ; FDP-01 sera codé dans la même demande après réponse. Touche aussi la page Sauvegarde et le bandeau de rappel (zones distinctes de la n° 154). |
-| `essais-fabrication` | n° 152 | 16 vérifications sur 16 vertes au dernier passage ; Electron 44.13.3. Cinq décisions posées au propriétaire (parcours bloquants, remise par GitHub, protection de `main`, audit programmé, étiquettes 0.4.0 à 0.9.0). |
+| `chiffrement` | n° 150 | Questions tranchées (voir plus bas) : copie autonome gardée, fichier d'échange laissé en clair, rien à coder de plus. Touche aussi la page Sauvegarde et le bandeau de rappel (zones distinctes de la n° 154). |
+| `essais-fabrication` | n° 152 | 16 vérifications sur 16 vertes au dernier passage ; Electron 44.13.3. Décisions tranchées (voir plus bas) ; à compléter par le chantier : lot de parcours « de fumée », procédure de remise par GitHub, composant de mesure de la couverture. |
 | `qualite-code-1` | n° 151 | — |
-| `fichiers-recus` | n° 153 | Nouvelle table propre au poste `documents.0007_marque_origine_modeles` (créée vide). Une question au propriétaire (ATQ-03 point 1) ; proposition de compléter D-377. |
-| `installation` | n° 154 | Deux questions au propriétaire (conservation par défaut des sauvegardes programmées ; réglages imposés par la DSI). |
-| `fiabilite` | n° 156 (tranche 1) | Navigation part du commit 796a0eb. Tranches 2 et 3 prêtes, en attente de l'accord du propriétaire pour une seconde branche. Trois questions (FDP-15 et A-6, RCD-19, arrondi des totaux). |
-| `premiers-pas` | n° 157 | ERG-17 (message en double) et FSE-07 (confirmation du dossier synchronisé) ajoutés à la demande de la coordination. NOV-10 point 4 passé à Navigation. Question ouverte : « Votre nom » obligatoire ? |
+| `fichiers-recus` | n° 153 | Nouvelle table propre au poste `documents.0007_marque_origine_modeles` (créée vide). ATQ-03 point 1 tranché : refus à l'ajout des types qui lancent un programme, à coder ; complément de D-377. |
+| `installation` | n° 154 | Questions tranchées : « garder les 10 dernières » par défaut pour un nouveau réglage, à coder ; pas de réglages imposés par la DSI. |
+| `fiabilite` | n° 156 (tranche 1) | Navigation part du commit 796a0eb. Tranches 2 et 3 : seconde branche `claude/audit2112-fiabilite-suite` accordée par le propriétaire, demande séparée à intégrer après la n° 156. FDP-15, RCD-19 et arrondi tranchés (voir plus bas). |
+| `premiers-pas` | n° 157 | ERG-17 (message en double) et FSE-07 (confirmation du dossier synchronisé) ajoutés à la demande de la coordination. NOV-10 point 4 passé à Navigation. « Votre nom » reste facultatif. |
 | `studio-assistant` | n° 158 | Méthode simple 1.14.0 (1.13.0 figée). |
 | `durcissement` | n° 155 | SAP-03 point 1 tranché par le propriétaire (refuser un dossier trop large). FDP-04 : le propriétaire a choisi le verrouillage, qui change D-316 ; non codé (touche la garde des saisies, le préchargement et les réglages), plan dans la demande. `scripts/build.mjs` touché aussi par les n° 153 et Essais et fabrication : à assembler avec soin. |
-| `donnees-personnelles` | n° 159 | Nouvelle table propre au poste `meetings.0012_unsaved_copies`. Conflit attendu avec la n° 153 sur la même ligne de `backup/export.ts` (`STATION_ONLY_TABLES` : garder les deux tables) et dans `tests/unit/migrations-frozen.test.ts` (garder les deux empreintes). Propositions RGPD (FDP-08 à FDP-10) dans une nouvelle page RGPD du dossier d'exploitation, créée par la demande. |
+| `donnees-personnelles` | n° 159 | Nouvelle table propre au poste `meetings.0012_unsaved_copies`. Conflit attendu avec la n° 153 sur la même ligne de `backup/export.ts` (`STATION_ONLY_TABLES` : garder les deux tables) et dans `tests/unit/migrations-frozen.test.ts` (garder les deux empreintes). Propositions RGPD (FDP-08 à FDP-10) dans une nouvelle page RGPD du dossier d'exploitation, créée par la demande. Lecture de « tout ce qui est obligatoire » confirmée, avec l'effacement automatique en plus (chantier suivant). |
+
+Demandes encore en cours : Studio éditeur (n° 149, vérifications finales) ; Navigation (n° 160, surveille ses
+vérifications GitHub avec l'accord du propriétaire, sans fusionner).
 
 Points ajoutés ou déplacés en cours de route par la coordination : ERG-17 (message en double de l'accueil) et FSE-07
 (confirmation) → Premiers pas ; NOV-10 point 4 → Navigation ; signal « importée d'un fichier » de la n° 153 à garder
@@ -135,17 +137,44 @@ Réponses du propriétaire rapportées par les chantiers (données dans leur con
 - Premiers pas : onglet « État de vérification » retiré ; guide sans trace de conception ; « Votre nom » et « Restaurer
   une sauvegarde… » visibles sur l'accueil (écarts assumés à D-431).
 - Durcissement : SAP-03, refuser l'accès au contenu d'un dossier trop large (racine du disque, dossier personnel) ; FDP-04, verrouiller l'espace (changement de D-316, à écrire dans une nouvelle décision).
-- Données personnelles : mentions de santé masquées sans bloquer l'envoi ; lieu de traitement des IA affiché seul (pas de case « hors Union européenne », pas de réglage DSI) ; RGPD « tout ce qui est obligatoire » (lecture du chantier à confirmer : trames livrées, FDP-08 option A et FDP-09 option A comme chantier suivant).
+- Données personnelles : mentions de santé masquées sans bloquer l'envoi ; lieu de traitement des IA affiché seul (pas de case « hors Union européenne », pas de réglage DSI) ; RGPD « tout ce qui est obligatoire » (lecture confirmée ci-dessous).
+- Chiffrement : copie de sécurité autonome gardée (D-315 maintenue).
 - Studio assistant : NOV-05, garder toutes les rubriques de la Méthode simple (D-443 inchangée) ; STU-05, conversion
   au format 2 dans un prochain chantier ; RCD-10 plus tard.
+
+Réponses du propriétaire données dans la conversation de la coordination le 21/12/2026, transmises aux chantiers (à
+reporter dans `docs/DECISIONS.md` à l'intégration) :
+
+- Orientation : l'outil sert d'abord à son seul propriétaire ; plus tard, plusieurs chefs de projet avec un portefeuille
+  commun. Le propriétaire veut redéfinir avec la coordination les notions d'espace, de projet, etc. avant toute suite
+  qui en dépend. En attendant, les chantiers finissent leur travail en cours, sans nouveau chantier sur ces notions.
+- Chiffrement : fichier d'échange d'un projet (FDP-01) laissé en clair pour l'instant ; clé de secours (FDP-11) et
+  chiffrement du magasin de fichiers (FDP-03, RCD-13, FSE-10) en suspens, liés à la redéfinition des notions.
+- Fichiers reçus : refus à l'ajout sur une carte des types .chm, .iso, .img, .vhd, .vhdx, .xll, .rdp, .msix, .appx
+  (complète D-377 ; aucune fonction de l'application ne s'en sert).
+- Fiabilité : seconde branche accordée ; FDP-15, retirer le nom de l'ordinateur du fichier de verrou et montrer plutôt
+  le nom du compte (modifie A-6, sous réserve de la reprise sur le même poste, D-379) ; RCD-19, code du projet devant la
+  référence dans les vues qui mélangent les projets ; montants du budget arrondis ligne par ligne avant addition.
+- Essais et fabrication : P1, lot court de parcours vérifié à chaque demande (recette Windows non rendue obligatoire) ;
+  P2, remise fabriquée par GitHub avec attestation d'origine, `npm run dist:win` en secours ; P4, pas de contrôle
+  programmé (D-365 inchangée), alertes Dependabot à activer par le propriétaire ; ajout de `@vitest/coverage-v8`
+  autorisé dans la n° 152 (décision de la coordination, EFC-14).
+- Durcissement : SAP-11 (interface servie par `app://`) en chantier à part, après l'intégration de cet audit.
+- Installation : nouveau réglage de sauvegarde programmée proposé à « garder les 10 dernières » (réglages existants
+  inchangés) ; pas de réglages imposés par la DSI.
+- Premiers pas : « Votre nom » reste facultatif.
+- Données personnelles : trames livrées à faire relire par le délégué à la protection des données ; chantier suivant
+  avec FDP-08 option A, FDP-09 option A et l'effacement automatique à la fin de la durée de conservation (FDP-09
+  option B) ; pseudonymisation de l'historique écartée.
 
 Lots nouveaux à confier plus tard : contenu des pages de rubriques à rendre dynamique (suite de NOV-05 : pas de long
 texte quand il n'y a aucune donnée) → Mots et messages ou Navigation ; conversion des méthodes au format 2 (STU-05) ;
 NOV-01 point 5 (marqueur du noyau) ; lecture des OneNote, XLSB et de la transcription dans un cadre fermé (suite de
-SAP-06) ; outils RGPD FDP-08 et FDP-09 (option A), si le propriétaire confirme. ; verrouillage de l'espace (FDP-04), après la tranche 2 de Fiabilité, qui pose la garde commune des saisies.
+SAP-06) ; outils RGPD (FDP-08 option A, FDP-09 options A et B : rappel et effacement automatique) ; code du projet devant la
+référence dans les écrans (RCD-19), après les demandes de Fiabilité et de Navigation ; interface servie par `app://`
+(SAP-11) ; redéfinition des notions d'espace et de projet avec le propriétaire (cadrage, avant FDP-11 et FDP-03) ; verrouillage de l'espace (FDP-04), après la tranche 2 de Fiabilité, qui pose la garde commune des saisies.
 
 Défauts nouveaux relevés par les chantiers, à inscrire dans `docs/STATUS.md` à l'intégration : Points d'avancement,
 « Fermer » le panneau du diaporama puis « Diffuser… » très vite peut afficher « modifié entre-temps » au lieu d'ouvrir la
 fenêtre (enregistrement du diaporama lancé deux fois sur la même révision ; relevé par Essais et fabrication, n° 152).
-Mesure de la couverture des essais : demande un composant de plus dans `package.json`, à confier au chantier Composants
-tiers.
+Mesure de la couverture des essais : composant ajouté par la n° 152 (accord de la coordination).
