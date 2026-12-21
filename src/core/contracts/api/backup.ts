@@ -726,7 +726,8 @@ export interface BackupResults {
   'backup.copiesBefore': BackupCopiesBefore;
   'backup.reminderAnswer': BackupFreshness;
   'backup.filesToCheck': FileToCheck[];
-  'backup.filesCheckProgress': { pending: number; total: number; generation: number };
+  /** `interrupted`, `unchecked` (RCD-17) : contrôle arrêté par une erreur, et nombre de fichiers non relus ; absents d'un ancien service. */
+  'backup.filesCheckProgress': { pending: number; total: number; generation: number; interrupted?: boolean; unchecked?: number };
   'backup.verifyFiles': { checked: number; problems: number };
   'backup.replaceDamagedFile': { replaced: FileToCheck; remaining: FileToCheck[] };
   'backup.declareFileLost': { declared: FileToCheck; remaining: FileToCheck[] };

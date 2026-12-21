@@ -153,6 +153,14 @@ function retire(path: string, token: string): void {
   catch (e) { if (!['ENOENT', 'ENOTEMPTY', 'EEXIST', 'ENOTDIR'].includes(codeOf(e) ?? '')) throw e; }
 }
 
+/**
+ * Jetons de verrou réellement tenus par CE processus (relecture FSE-01, point 2). Un verrou du même poste qui porte notre numéro de
+ * processus mais un jeton absent d'ici n'est plus à nous (libéré, puis remis par une reprise échouée ailleurs) : il est périmé.
+ */
+const heldTokens = new Set<string>();
+const sleepSync = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const transient = (e: unknown) => ['EPERM', 'EBUSY', 'EACCES'].includes(codeOf(e) ?? '');
+
 export class WorkspaceLock {
   private released = false;
   private constructor(private readonly path: string, private readonly token: string, readonly takenOver: LockInfo | null) {}
@@ -180,6 +188,7 @@ export class WorkspaceLock {
           refuseFileReplacement(path);
           renameSync(prepared, path);
           published = true;
+          heldTokens.add(token);
           return new WorkspaceLock(path, token, takenOver);
         } catch (e) {
           if (!['EEXIST', 'ENOTEMPTY', 'ENOTDIR', 'EISDIR', 'EPERM', 'EACCES'].includes(codeOf(e) ?? '')) throw e;
@@ -201,7 +210,10 @@ export class WorkspaceLock {
           }
           const otherHost = current.host !== info.host;
           // DATA-N02 : un numéro vivant ne suffit plus, il a pu être réattribué après un redémarrage.
-          const stale = !otherHost && (!processAlive(current.pid) || fromEndedSession(current));
+          // Relecture FSE-01 (point 2) : verrou à notre numéro de processus dont nous ne tenons plus le jeton (rendu par une reprise
+          // échouée ailleurs après notre fermeture) : périmé, jamais « déjà ouvert par une autre fenêtre ».
+          const notOursAnyMore = current.pid === process.pid && !heldTokens.has(owner.token);
+          const stale = !otherHost && (!processAlive(current.pid) || fromEndedSession(current) || notOursAnyMore);
           // Même poste, doute : reprise permise après confirmation, sauf si le verrou est celui de ce processus même ou si
           // (Linux) le processus qui l'a posé tourne encore, reconnu par son heure de lancement.
           const canTakeOver = otherHost || (current.pid !== process.pid && !provenAlive(current));
@@ -236,9 +248,76 @@ export class WorkspaceLock {
     }
   }
 
+  /**
+   * RCD-02 et FSE-01 (audit du 21/12/2026) : ce processus tient-il encore le verrou ? Son jeton (nom unique) doit être
+   * toujours présent dans le dossier du verrou ; une reprise confirmée sur un autre poste l'a retiré. Coût : un `lstat`.
+   * Seule une absence certaine (ENOENT, ENOTDIR) répond « non » : une erreur passagère du système de fichiers (partage
+   * réseau momentanément injoignable) ne conclut pas, l'écriture qui suit dira elle-même son échec.
+   */
+  stillOwned(): boolean {
+    if (this.released) return false;
+    try {
+      lstatSync(join(this.path, this.token));
+      return true;
+    } catch (e) {
+      if (!['ENOENT', 'ENOTDIR'].includes(codeOf(e) ?? '')) return true;
+    }
+    // Jeton absent : repris seulement si le dossier du verrou porte maintenant un AUTRE jeton. Dossier introuvable (lecteur réseau
+    // momentanément déconnecté, qui répond ENOENT sous Windows) : pas de conclusion, l'écriture dira elle-même son échec.
+    try {
+      return !readdirSync(this.path).some((name) => name !== this.token && name.endsWith('.json'));
+    } catch {
+      return true;
+    }
+  }
+
+  /**
+   * FSE-01 : l'ouverture qui a repris le verrou d'un autre poste échoue ensuite (mot de passe, base, mise à jour annulée).
+   * Au lieu de libérer (ce qui laissait l'espace sans verrou alors que l'autre poste l'utilise peut-être encore), le
+   * verrou de l'autre poste est remis tel qu'il était : même jeton, même contenu. Son propriétaire le retrouve et pourra
+   * le libérer normalement. Le dossier du verrou n'est jamais vide pendant l'échange : le jeton d'origine est écrit à côté
+   * du nôtre, puis le nôtre est retiré (pendant cet instant, une autre ouverture lit un verrou « incomplet » et refuse).
+   * Sans reprise, ou si la remise est impossible : libération ordinaire. Rend vrai si le verrou d'origine est remis.
+   */
+  restoreTakenOver(): boolean {
+    if (this.released) return false;
+    const previous = this.takenOver;
+    if (!previous?.nonce || `${previous.nonce}.json` === this.token) {
+      this.release();
+      return false;
+    }
+    // Erreur passagère (antivirus sous Windows) : jusqu'à 8 nouveaux essais, comme les renommages (RCD-07).
+    for (let attempt = 0; ; attempt++) {
+      try {
+        writeFileSync(join(this.path, `${previous.nonce}.json`), JSON.stringify(previous), { flag: 'wx', mode: 0o600 });
+        break;
+      } catch (e) {
+        if (attempt < 8 && transient(e)) {
+          sleepSync(50 * (attempt + 1));
+          continue;
+        }
+        logTech({ code: 'LOCK_RESTORE_FAILED', systemCode: systemCodeOf(e) });
+        this.release();
+        return false;
+      }
+    }
+    try {
+      unlinkSync(join(this.path, this.token));
+    } catch (e) {
+      if (!['ENOENT', 'ENOTDIR'].includes(codeOf(e) ?? '')) {
+        // Notre jeton ne part pas : le verrou reste « incomplet » (deux jetons), aucune ouverture ne passera sans examen.
+        logTech({ code: 'LOCK_RESTORE_FAILED', systemCode: systemCodeOf(e) });
+      }
+    }
+    this.released = true;
+    heldTokens.delete(this.token);
+    return true;
+  }
+
   release(): void {
     if (this.released) return;
     retire(this.path, this.token);
     this.released = true;
+    heldTokens.delete(this.token);
   }
 }

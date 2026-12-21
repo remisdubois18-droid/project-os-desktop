@@ -251,6 +251,20 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Quand une lecture échoue, l’écran le dit (« Impossible de lire … ») avec un bouton « Réessayer », au lieu d’afficher un
   faux « Aucun jalon à venir », « Aucune proposition » ou une fiche sans boutons de statut. Concerne pour l’instant le
   tableau de bord, la fiche d’un élément et la clôture du projet.
+- Reprendre un espace ouvert sur un autre poste : le mot de passe de l’espace est demandé dans l’écran, et le verrou de
+  l’autre poste n’est touché qu’une fois le mot de passe vérifié. Si l’ouverture échoue malgré tout, le verrou de l’autre
+  poste est remis tel quel. Le poste dont l’espace a été repris ne peut plus rien enregistrer : un message le dit et
+  invite à fermer l’espace.
+- Si les réglages de ce poste sont abîmés (fichier vide ou tronqué), ils sont repris de leur copie de secours ; sans
+  copie lisible, ils repartent à zéro. Dans les deux cas, l’accueil le dit, et vos espaces ne sont pas touchés.
+- Un point d’avancement, une feuille de temps, un point d’ordre du jour, une communication, une décision d’étape ou un
+  motif de réouverture tapés et pas encore enregistrés : changer de rubrique, de semaine ou de personne demande
+  confirmation, au lieu de perdre la saisie.
+- « Fichiers à vérifier » : un contrôle des fichiers interrompu par une erreur est dit, avec « Relancer », au lieu
+  d’apparaître comme terminé.
+- Rappels : « ce qui me concerne » reconnaît la fiche marquée « moi » dans la liste des personnes, comme « Mon travail ».
+- Budget, valeur acquise et charge : entre minuit et 2 h, la date du jour n’est plus celle de la veille.
+- Les totaux de montants sont exacts : 1,005 s’arrondit à 1,01, et trois lignes de 0,105 font 0,32.
 
 ## 0.9.0
 

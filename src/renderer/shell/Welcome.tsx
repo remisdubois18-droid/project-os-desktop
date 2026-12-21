@@ -49,6 +49,13 @@ function sanitize(name: string): string {
 export function Welcome({ startupError, startupDirectory = null }: { startupError: PosErrorData | null; startupDirectory?: string | null }) {
   const info = useQuery(() => call('app.info'), []);
   const recent = useQuery(() => call('workspace.recent'), []);
+  // FSE-09 (audit du 21/12/2026) : réglages du poste trouvés abîmés au lancement ; dit ici, une seule lecture (aucun rafraîchissement).
+  const settingsRepairedRead = useQuery(() => call('app.startup').then((s) => s.settingsRepaired ?? null), [], () => false).data ?? null;
+  // Dit une seule fois par lancement : une fois l'accueil quitté (espace ouvert), l'avis ne revient pas au retour à l'accueil.
+  const settingsRepaired = settingsNotice.done ? null : settingsRepairedRead;
+  useEffect(() => () => {
+    if (settingsRepairedRead) settingsNotice.done = true;
+  }, [settingsRepairedRead]);
   const [name, setName] = useState('Mon espace');
   const [directory, setDirectory] = useState('');
   const [dirEdited, setDirEdited] = useState(false);
@@ -63,7 +70,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const [attempted, setAttempted] = useState<string | null>(null);
   /** Espace dont les documents manquent (dossier partagé peut-être non réglé sur ce poste) : invite du dossier des documents. */
   /** `password`, `remember` : saisis à l'invite du mot de passe, renvoyés avec le dossier (la clé n'est pas gardée entre deux essais). */
-  const [docsPrompt, setDocsPrompt] = useState<{ directory: string; original: ApiError; password?: string; remember?: boolean } | null>(null);
+  const [docsPrompt, setDocsPrompt] = useState<{ directory: string; original: ApiError; password?: string; remember?: boolean; takeOver?: { host: string; since: string } } | null>(null);
   const [documentsFolder, setDocumentsFolder] = useState('');
   const docsId = useId();
   /** Mot de passe du nouvel espace (D-315), deux fois. */
@@ -88,7 +95,8 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
     });
   };
   /** Espace chiffré à ouvrir dont la clé n'est pas sur ce poste : saisie de son mot de passe (D-315). */
-  const [keyPrompt, setKeyPrompt] = useState<{ directory: string } | null>(null);
+  /** `takeOver` : reprise du verrou d'un autre poste confirmée, en attente du mot de passe (FSE-01) ; elle suit la saisie. */
+  const [keyPrompt, setKeyPrompt] = useState<{ directory: string; takeOver?: { host: string; since: string } } | null>(null);
   const [openPassword, setOpenPassword] = useState('');
   const [openRemember, setOpenRemember] = useState(false);
   const keyId = useId();
@@ -226,7 +234,12 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
     if (!keyPrompt || !openPassword) return;
     void run(async () => {
       try {
-        await call('workspace.open', { directory: keyPrompt.directory, password: openPassword, ...(openRemember ? { rememberOnStation: true } : {}) });
+        await call('workspace.open', {
+          directory: keyPrompt.directory,
+          password: openPassword,
+          ...(openRemember ? { rememberOnStation: true } : {}),
+          ...(keyPrompt.takeOver ? { takeOverLock: keyPrompt.takeOver } : {}),
+        });
         setKeyPrompt(null);
       } catch (err) {
         // Mot de passe juste ; reste le dossier partagé des documents : même invite qu'à l'ouverture, qui renverra le mot de passe.
@@ -234,7 +247,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
         if (!missingDocumentsFile(e)) throw err;
         setKeyPrompt(null);
         setDocumentsFolder('');
-        setDocsPrompt({ directory: keyPrompt.directory, original: e, password: openPassword, remember: openRemember });
+        setDocsPrompt({ directory: keyPrompt.directory, original: e, password: openPassword, remember: openRemember, ...(keyPrompt.takeOver ? { takeOver: keyPrompt.takeOver } : {}) });
       }
     });
   };
@@ -277,6 +290,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
           documentsFolderPath: documentsFolder.trim(),
           ...(docsPrompt.password ? { password: docsPrompt.password } : {}),
           ...(docsPrompt.remember ? { rememberOnStation: true } : {}),
+          ...(docsPrompt.takeOver ? { takeOverLock: docsPrompt.takeOver } : {}),
         }),
       );
     }
@@ -291,6 +305,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
         withoutMissingDocuments: true,
         ...(docsPrompt.password ? { password: docsPrompt.password } : {}),
         ...(docsPrompt.remember ? { rememberOnStation: true } : {}),
+        ...(docsPrompt.takeOver ? { takeOverLock: docsPrompt.takeOver } : {}),
       }),
     );
   };
@@ -310,16 +325,34 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
     });
   };
 
-  const foreignLock = foreignLockOf(error, attempted) ?? (error ? null : foreignLockOf(startupError, startupDirectory));
+  // Reprise en attente du mot de passe (FSE-01) : seule l'invite du mot de passe est montrée.
+  const foreignLock = keyPrompt?.takeOver || docsPrompt?.takeOver ? null : (foreignLockOf(error, attempted) ?? (error ? null : foreignLockOf(startupError, startupDirectory)));
   const takeOver = (lock: ForeignLock) =>
-    void run(() =>
-      call('workspace.open', {
-        directory: lock.directory,
-        takeOverLock: { host: lock.host, since: lock.since },
-        // Espace antérieur dont la protection était demandée (SEC-N02) : le mot de passe choisi suit la reprise.
-        ...(protecting?.directory === lock.directory ? { protectWithPassword: protecting.password, ...(protecting.remember ? { rememberOnStation: true } : {}) } : {}),
-      }),
-    );
+    void run(async () => {
+      const takeOverLock = { host: lock.host, since: lock.since };
+      try {
+        await call('workspace.open', {
+          directory: lock.directory,
+          takeOverLock,
+          // Espace antérieur dont la protection était demandée (SEC-N02) : le mot de passe choisi suit la reprise.
+          ...(protecting?.directory === lock.directory ? { protectWithPassword: protecting.password, ...(protecting.remember ? { rememberOnStation: true } : {}) } : {}),
+        });
+      } catch (e) {
+        // FSE-01 (audit du 21/12/2026) : clé de l'espace non gardée sur ce poste. Le verrou de l'autre poste n'a pas été
+        // touché ; le mot de passe est demandé ici, et la reprise ne se fait qu'avec lui.
+        const err = toApiError(e);
+        // Dossier partagé des documents non réglé sur ce poste : même invite qu'à l'ouverture, qui garde la reprise (relecture, point 3).
+        if (missingDocumentsFile(err)) {
+          setDocumentsFolder('');
+          setDocsPrompt({ directory: lock.directory, original: err, takeOver: takeOverLock });
+          return;
+        }
+        if (!keyNeeded(err)?.passwordSet) throw e;
+        setOpenPassword('');
+        setOpenRemember(false);
+        setKeyPrompt({ directory: lock.directory, takeOver: takeOverLock });
+      }
+    });
 
   const desktop = info.data?.desktop ?? false;
   /** Liste des espaces récents lue (ou illisible) : l'écran peut choisir son chemin principal. */
@@ -542,12 +575,18 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
           <ErrorBanner error={startupError} title="Le dernier espace utilisé n’a pas pu être rouvert." />
         ))}
       <ErrorBanner error={error} />
+      {settingsRepaired && <SettingsRepairedNotice repaired={settingsRepaired} canBrowse={info.data?.desktop ?? false} busy={busy} onReopen={browseOpen} />}
       {keyPrompt && (
         <section className="card" aria-labelledby="ws-key-title" data-workspace-key-prompt>
           <h2 id="ws-key-title">{nameOf(keyPrompt.directory) ? `Ouvrir « ${nameOf(keyPrompt.directory)} »` : 'Mot de passe de l’espace'}</h2>
           <p className="muted">
             L’espace « {keyPrompt.directory} » est chiffré. Saisissez le mot de passe choisi pour lui.
           </p>
+          {keyPrompt.takeOver && (
+            <p className="small" data-workspace-key-takeover>
+              L’espace sera repris sur ce poste une fois le mot de passe vérifié. Tant qu’il n’est pas saisi, rien n’est repris.
+            </p>
+          )}
           <form onSubmit={openWithPassword}>
             <FormField label="Mot de passe de l’espace" htmlFor={keyId} required>
               <input id={keyId} type="password" autoComplete="current-password" autoFocus value={openPassword} onChange={(e) => setOpenPassword(e.target.value)} required />
@@ -614,5 +653,28 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
         {info.data && `${info.data.name} ${info.data.version} · fonctionne hors ligne · nom de produit provisoire`}
       </footer>
     </main>
+  );
+}
+
+/** Avis FSE-09 déjà montré pendant ce lancement (l'accueil a été quitté depuis). */
+const settingsNotice = { done: false };
+
+/** Phrases de FSE-09 (réglages du poste abîmés au lancement), vérifiées par les essais. */
+export const SETTINGS_RESET_TEXT = 'Vos réglages de ce poste étaient abîmés : ils ont été réinitialisés. Vos espaces ne sont pas touchés : rouvrez le vôtre depuis son dossier.';
+export const SETTINGS_FROM_COPY_TEXT = 'Vos réglages de ce poste étaient abîmés : ils ont été repris de leur copie de secours (dernier enregistrement réussi). Vos espaces ne sont pas touchés.';
+
+/** Avis de l'accueil (FSE-09) : réglages repris de leur copie, ou remis à zéro avec « Rouvrir un espace ». */
+function SettingsRepairedNotice({ repaired, canBrowse, busy, onReopen }: { repaired: 'copy' | 'reset'; canBrowse: boolean; busy: boolean; onReopen: () => void }) {
+  return (
+    <div className="banner banner-warning" role="status" data-settings-repaired={repaired}>
+      <p>{repaired === 'reset' ? SETTINGS_RESET_TEXT : SETTINGS_FROM_COPY_TEXT}</p>
+      {repaired === 'reset' && canBrowse && (
+        <p>
+          <Button onClick={onReopen} disabled={busy}>
+            Rouvrir un espace…
+          </Button>
+        </p>
+      )}
+    </div>
   );
 }

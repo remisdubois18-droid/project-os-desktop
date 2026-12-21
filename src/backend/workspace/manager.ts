@@ -2,7 +2,7 @@
  * Création et ouverture d'espaces de travail (UC-02). Un espace invalide, verrouillé ou trop
  * récent est refusé sans être modifié.
  */
-import { chmodSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { hostname } from 'node:os';
 import { PosError } from '../../core/contracts/errors';
@@ -14,10 +14,11 @@ import { randomBytes } from 'node:crypto';
 import type { SecretStore } from '../app/secrets';
 import type { BackendModule, BeforeMigrateStep } from '../modules/types';
 import { ACL_MARKER_FILE, aclJournalAction, aclStatusMessage, hardenDirectory } from '../util/acl';
-import { TEMP_SUFFIX, writeFileAtomic } from '../util/files';
+import { renameWithRetrySync, TEMP_SUFFIX, writeFileAtomic } from '../util/files';
 import { explainWorkspaceFsFailure } from './fs-failure';
 import { attachFileChecks, quickInspect, stopFileChecks, verifyInBackground, VerifiedFiles } from './file-checks';
 import { WorkspaceLock, type LockTakeOver } from './lock';
+import { logTech, systemCodeOf } from '../app/tech-log';
 import { DOCUMENTS_FILES_PREFIX, reinstateRecoveredFiles, attachDocumentsFolder, documentsRangedOutside, fileProblemError, inspectFilesOnDisk, requireDataIntegrity, setDamagedFiles, type FileProblem } from './integrity';
 import { isNetworkDirectory } from './network';
 import {
@@ -157,6 +158,28 @@ export interface ManagerOptions {
   documentsFolderOf?: (workspaceId: string) => string | null;
   /** Écrit le dossier des documents de ce poste pour l'espace (P4D) ; appelé seulement après une ouverture réussie. */
   storeDocumentsFolder?: (workspaceId: string, folder: string) => void;
+}
+
+/** Identifiant d'une base en clair, ouverte en lecture seule ; `null` s'il ne se lit pas (RCD-18). */
+function plainDatabaseId(path: string): string | null {
+  let plain: Db | null = null;
+  try {
+    plain = new SqliteDb(path, { readOnly: true });
+    return metaIdIfReadable(plain);
+  } catch {
+    return null;
+  } finally {
+    plain?.close();
+  }
+}
+
+/** Identifiant de l'espace lu dans la base, sans rien écrire ; `null` si la table ou la ligne manque (RCD-18). */
+function metaIdIfReadable(db: Db): string | null {
+  try {
+    return db.get<{ value: string }>("SELECT value FROM workspace_meta WHERE key = 'id'")?.value ?? null;
+  } catch {
+    return null;
+  }
 }
 
 function readMeta(db: Db): Record<string, string> {
@@ -390,6 +413,9 @@ export class WorkspaceManager {
         if (opts.protectWithPassword === undefined) throw notProtectedError(directory);
         requireWorkspacePassword(opts.protectWithPassword);
       }
+      // FSE-01 (audit du 21/12/2026) : reprise du verrou d'un autre poste. La clé est vérifiée AVANT de toucher à ce verrou :
+      // un mot de passe manquant ou faux est demandé sans que l'autre poste perde son verrou (lecture seule, rien n'est écrit).
+      if (opts.takeOverLock) precheckWorkspaceKey(directory, paths.db, this.opts.keys, opts.password);
       lock = WorkspaceLock.acquire(paths.lock, this.opts.appVersion, this.now(), {
         user: actor.name,
         ...(opts.takeOverLock ? { takeOver: opts.takeOverLock } : {}),
@@ -407,6 +433,10 @@ export class WorkspaceManager {
     // Clé tenue en mémoire par cette ouverture (case « Se souvenir sur ce poste » décochée) : oubliée si l'ouverture
     // échoue plus loin (intégrité, documents absents, mise à jour annulée), sinon l'espace se rouvrirait sans mot de passe.
     let heldKeyId: string | null = null;
+    // Relecture FSE-01 (point 1) : vrai dès que la base de l'espace a pu être modifiée (chiffrement d'un espace ancien, mise à jour,
+    // écritures). Après cela, une ouverture qui échoue ne remet plus le verrou de l'autre poste : il écrirait dans une base qui a
+    // changé sous lui (schéma plus récent, fichier remplacé).
+    let databaseTouched = false;
     try {
       // Clé de l'espace (D-315) : gardée sur ce poste, sinon ouverte par le mot de passe saisi, sinon refus
       // `WORKSPACE_KEY_NEEDED` (rien n'est modifié). Base en clair : déjà triée avant le verrou (SEC-N02, refus ou accord
@@ -502,6 +532,12 @@ export class WorkspaceManager {
         // Ordre sûr (SEC-N02) : fichier de clé provisoire, base chiffrée (copie puis renommage), puis fichier de clé définitif.
         // Un arrêt avant le renommage de la base laisse un espace antérieur intact (accord redemandé) ; après, la clé est
         // retrouvée dans le fichier provisoire. Jamais de fichier de clé définitif à côté d'une base en clair.
+        // RCD-18 : base en clair d'un autre espace refusée avant d'être chiffrée (lecture seule).
+        const plainId = plainDatabaseId(paths.db);
+        if (plainId !== null && plainId !== manifest.id) {
+          throw new PosError('WORKSPACE_INVALID', 'Le manifeste et la base de données ne correspondent pas au même espace.', { directory });
+        }
+        databaseTouched = true;
         writeKeyFile(directory, keyFile, PENDING_KEY_FILE);
         try {
           encryptPlainDatabase(paths.db, key);
@@ -510,13 +546,20 @@ export class WorkspaceManager {
           if (plainDatabase(paths.db)) rmSync(join(directory, PENDING_KEY_FILE), { force: true });
           throw e;
         }
-        renameSync(join(directory, PENDING_KEY_FILE), join(directory, KEY_FILE));
+        renameWithRetrySync(join(directory, PENDING_KEY_FILE), join(directory, KEY_FILE)); // RCD-07 : antivirus sous Windows
         encryptedNow = true;
       }
       try {
         db = new SqliteDb(paths.db, { key });
         const check = db.get<{ quick_check: string }>('PRAGMA quick_check');
         if (check?.quick_check !== 'ok') throw new Error(check?.quick_check ?? 'contrôle impossible');
+        // RCD-18 (audit du 21/12/2026) : la base appartient-elle à cet espace ? Contrôlé juste après l'ouverture, avant toute écriture
+        // (clé gardée, fichiers de clé, état des pièces, sauvegarde de sécurité, mise à jour). Base sans identifiant lisible (schéma
+        // ancien ou incomplet) : laissée au contrôle d'après la mise à jour, gardé en second filet.
+        const earlyId = metaIdIfReadable(db);
+        if (earlyId !== null && earlyId !== manifest.id) {
+          throw new PosError('WORKSPACE_INVALID', 'Le manifeste et la base de données ne correspondent pas au même espace.', { directory });
+        }
         // Clé ouverte par le mot de passe : gardée maintenant qu'elle ouvre la base, écrite sur ce poste seulement si la
         // case « Se souvenir sur ce poste » est cochée (sinon en mémoire jusqu'à la fermeture de l'espace).
         if (keepKey && keyFile) {
@@ -524,7 +567,7 @@ export class WorkspaceManager {
           if (!this.opts.keys.remembered(keyFile.keyId)) heldKeyId = keyFile.keyId;
         }
         // Fichier de clé de la conversion interrompue : il ouvre la base, il devient définitif.
-        if (pendingKey) renameSync(join(directory, PENDING_KEY_FILE), join(directory, KEY_FILE));
+        if (pendingKey) renameWithRetrySync(join(directory, PENDING_KEY_FILE), join(directory, KEY_FILE));
         // Base chiffrée ouverte : ce poste refusera désormais pour cet espace et ce dossier une base en clair (SEC-N02),
         // même si l'ouverture échoue plus loin (document absent, mise à jour annulée).
         this.markProtected(manifest.id, directory, this.now());
@@ -642,6 +685,7 @@ export class WorkspaceManager {
           false,
         );
       }
+      databaseTouched = true;
       migrate(db, this.migrations(), this.opts.appVersion, this.now());
       const meta = readMeta(db);
       if (meta.id !== manifest.id) {
@@ -760,13 +804,42 @@ export class WorkspaceManager {
       return session;
     } catch (e) {
       db?.close();
-      lock.release();
+      // FSE-01 : ouverture échouée après la reprise du verrou d'un autre poste : son verrou est remis tel qu'il était (jamais
+      // laissé sans verrou), et la tentative est tracée au journal technique du poste (l'espace n'est pas ouvert : son propre
+      // journal ne peut pas l'être).
+      if (lock.takenOver && !databaseTouched) {
+        const restored = lock.restoreTakenOver();
+        logTech({ code: restored ? 'LOCK_TAKEOVER_FAILED_RESTORED' : 'LOCK_TAKEOVER_FAILED', systemCode: PosError.is(e) ? e.code : systemCodeOf(e) });
+      } else {
+        if (lock.takenOver) logTech({ code: 'LOCK_TAKEOVER_FAILED', systemCode: PosError.is(e) ? e.code : systemCodeOf(e) });
+        lock.release();
+      }
       if (heldKeyId) this.opts.keys.release(heldKeyId);
       // Base lisible mais première écriture refusée par le système (journal SQLite au-delà de la borne d'un chemin
       // Windows, recette du 2026-10-05 sur eef4ffcf, W2 à 238 caractères) : expliqué, jamais une erreur interne.
       throw explainWorkspaceFsFailure(e, directory, 'ouvert');
     }
   }
+}
+
+/**
+ * FSE-01 : avant la reprise du verrou d'un autre poste, la clé de l'espace doit pouvoir être obtenue (gardée sur ce poste,
+ * ou mot de passe saisi et juste). Lecture seule : rien n'est écrit, ni sur ce poste ni dans l'espace. Lève
+ * `WORKSPACE_KEY_NEEDED` (mot de passe à demander, ou faux). Cas laissés à la suite de l'ouverture (qui remet le verrou
+ * d'origine en cas d'échec) : base en clair, fichier de clé illisible ou absent, renouvellement de clé en cours.
+ */
+function precheckWorkspaceKey(directory: string, dbPath: string, keys: StationKeyStore, password: string | undefined): void {
+  if (plainDatabase(dbPath)) return;
+  let file: WorkspaceKeyFile | null;
+  let renewal: WorkspaceKeyFile | null;
+  try {
+    file = readKeyFile(directory);
+    renewal = readRenewKeyFile(directory);
+  } catch {
+    return;
+  }
+  if (!file || (renewal && renewal.keyId !== file.keyId)) return;
+  resolveWorkspaceKey(file, keys, directory, password);
 }
 
 /**

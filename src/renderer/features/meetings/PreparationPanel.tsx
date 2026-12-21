@@ -17,6 +17,7 @@
  */
 import { plural } from '../../components/text';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useDirtyGuard } from '../../components/leave-guard';
 import type { Attachment, MeetingDetail, Participant, PreparationEntry } from '../../../core/contracts/api/meetings';
 import type { DocumentDetail, DocumentVersion } from '../../../core/contracts/api/documents';
 import type { ProgressReport } from '../../../core/contracts/api/reports';
@@ -580,6 +581,8 @@ function AgendaTitle({ id, title, editable }: { id: string; title: string; edita
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(title);
   const { run, error } = useRunner();
+  // RCI-05 (audit du 21/12/2026) : intitulé en cours de modification : quitter la rubrique demande confirmation.
+  useDirtyGuard(editing && value !== title);
   if (!editing) {
     return (
       <span className="meetings-agenda-title">
@@ -618,6 +621,8 @@ export function PreparationPanel({ detail, ctx }: { detail: MeetingDetail; ctx: 
   const prep = useQuery(() => call('meetings.preparation', { meetingId }), [meetingId], concernsProject(ctx.project.id));
   const [title, setTitle] = useState('');
   const { run, error, busy } = useRunner();
+  // RCI-05 : intitulé d'un nouveau point tapé et pas encore ajouté : quitter la rubrique demande confirmation.
+  useDirtyGuard(title.trim() !== '');
   const editable = detail.editable.agenda;
   const byId = new Map(ctx.items.map((i) => [i.id, i]));
 

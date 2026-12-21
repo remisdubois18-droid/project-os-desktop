@@ -38,10 +38,25 @@ function fieldIn(type: ObjectTypeDef | undefined, key: string | undefined): Fiel
   return key ? type?.fields.find((f) => f.key === key) : undefined;
 }
 
+/**
+ * RCD-16 (audit du 21/12/2026) : somme exacte, arrondie une seule fois. Chaque total garde à part sa somme en millionièmes entiers
+ * (sans écart de virgule flottante) ; le total visible est cette somme arrondie au centième, recalculée à chaque ajout. Avant,
+ * chaque ajout arrondissait le total : trois lignes de 0,105 faisaient 0,33 au lieu de 0,32.
+ */
+const exactSums = new WeakMap<BudgetAmounts, BudgetAmounts>();
+const micro = (n: number | null | undefined) => Math.round((n ?? 0) * 1e6);
 function add(totals: BudgetAmounts, line: BudgetLine): void {
-  totals.planned = roundAmount(totals.planned + (line.planned ?? 0));
-  totals.committed = roundAmount(totals.committed + (line.committed ?? 0));
-  totals.actual = roundAmount(totals.actual + (line.actual ?? 0));
+  let sum = exactSums.get(totals);
+  if (!sum) {
+    sum = { planned: micro(totals.planned), committed: micro(totals.committed), actual: micro(totals.actual) };
+    exactSums.set(totals, sum);
+  }
+  sum.planned += micro(line.planned);
+  sum.committed += micro(line.committed);
+  sum.actual += micro(line.actual);
+  totals.planned = roundAmount(sum.planned / 1e6);
+  totals.committed = roundAmount(sum.committed / 1e6);
+  totals.actual = roundAmount(sum.actual / 1e6);
 }
 
 const overrun = (t: BudgetAmounts, has: Record<BudgetMeasure, boolean>) =>

@@ -1,0 +1,147 @@
+/**
+ * FSE-01 et RCD-02 (audit du 21/12/2026, chantier Fiabilité des données), par l'API réelle : reprise d'un espace ouvert sur un
+ * autre poste.
+ *
+ * - Clé non gardée sur ce poste : le mot de passe est demandé AVANT de toucher au verrou de l'autre poste ; un mot de passe
+ *   manquant ou faux laisse ce verrou intact et l'autre poste continue d'écrire.
+ * - Ouverture qui échoue APRÈS la reprise (base illisible) : le verrou d'origine est remis tel qu'il était (avant : retiré,
+ *   l'espace s'ouvrait ensuite sans panneau de reprise ni ligne au journal).
+ * - Reprise réussie : le poste qui tenait le verrou ne peut plus écrire (message clair), il peut encore lire et fermer ; la
+ *   reprise est inscrite au journal de l'espace.
+ *
+ * Les deux « postes » tournent dans le même processus : le verrou du premier est réécrit au nom d'un autre poste (même jeton),
+ * comme l'essai de l'audit (« hôte distant simulé dans le fichier de verrou »).
+ */
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { hostname } from 'node:os';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { BackendApp } from '../../src/backend/app/backend-app';
+import { removeTreeSync } from '../../src/backend/util/files';
+import { DB_FILE } from '../../src/backend/workspace/layout';
+import { LOCK_LOST_MESSAGE } from '../../src/backend/workspace/session';
+
+const PW = 'mot-de-passe-essai-reprise';
+const roots: string[] = [];
+const apps: BackendApp[] = [];
+afterEach(() => {
+  for (const a of apps.splice(0)) a.dispose();
+  for (const r of roots.splice(0)) removeTreeSync(r);
+});
+
+function root(): string {
+  const r = mkdtempSync(join(tmpdir(), 'pos-fse01-'));
+  roots.push(r);
+  return r;
+}
+function makeApp(r: string, poste: string): BackendApp {
+  const app = new BackendApp({
+    rememberWithoutProtection: true,
+    settingsDir: join(r, `reglages-${poste}`),
+    appName: 'Project OS',
+    appVersion: '0.0.0-test',
+    platform: process.platform,
+    desktop: false,
+    defaultWorkspacesDir: join(r, 'espaces'),
+    defaultUserName: poste === 'a' ? 'Camille' : 'Dominique',
+    codeRequirement: 'off',
+  });
+  apps.push(app);
+  return app;
+}
+const lockDir = (dir: string) => join(dir, '.project-os.lock');
+const lockTokens = (dir: string) => readdirSync(lockDir(dir));
+/** Verrou posé par ce processus, réécrit au nom d'un autre poste (même jeton : son propriétaire le reconnaît toujours). */
+function asOtherHost(dir: string, host = 'poste-bureau-2'): { host: string; since: string } {
+  const [token] = lockTokens(dir);
+  const path = join(lockDir(dir), token!);
+  const info = JSON.parse(readFileSync(path, 'utf8')) as { host: string; since: string };
+  writeFileSync(path, JSON.stringify({ ...info, host }));
+  return { host, since: info.since };
+}
+
+describe('FSE-01 — reprise d’un espace verrouillé par un autre poste', () => {
+  it('mot de passe demandé avant de toucher au verrou ; reprise réussie : l’autre poste ne peut plus écrire, tracé au journal', async () => {
+    const r = root();
+    const dir = join(r, 'espaces', 'partage');
+    const a = makeApp(r, 'a');
+    await a.call('workspace.create', { directory: dir, name: 'Espace partagé', password: PW });
+    const shown = asOtherHost(dir);
+    const tokenA = lockTokens(dir);
+
+    const b = makeApp(r, 'b');
+    await expect(b.call('workspace.open', { directory: dir })).rejects.toMatchObject({ code: 'WORKSPACE_LOCKED', details: { otherHost: true, host: 'poste-bureau-2' } });
+    // Reprise confirmée sans mot de passe, puis avec un faux : refus, verrou de l'autre poste intact, l'autre poste écrit encore.
+    await expect(b.call('workspace.open', { directory: dir, takeOverLock: shown })).rejects.toMatchObject({ code: 'WORKSPACE_KEY_NEEDED', details: { passwordSet: true, wrongPassword: false } });
+    expect(lockTokens(dir)).toEqual(tokenA);
+    await expect(b.call('workspace.open', { directory: dir, takeOverLock: shown, password: 'pas le bon' })).rejects.toMatchObject({ code: 'WORKSPACE_KEY_NEEDED', details: { wrongPassword: true } });
+    expect(lockTokens(dir)).toEqual(tokenA);
+    await a.call('projects.create', { name: 'Écrit par A avant la reprise', methodKey: 'builtin.simple' });
+
+    // Bon mot de passe : reprise faite et tracée.
+    await b.call('workspace.open', { directory: dir, takeOverLock: shown, password: PW });
+    expect(lockTokens(dir)).not.toEqual(tokenA);
+    const journal = await b.call('history.list', { limit: 20 });
+    expect(journal.find((e) => e.action === 'lock_taken_over')).toMatchObject({ data: { previousHost: 'poste-bureau-2', previousUser: 'Camille' } });
+
+    // RCD-02 : A ne peut plus écrire (message clair), lit encore, et peut fermer sans toucher au verrou de B.
+    await expect(a.call('projects.create', { name: 'Écrit par A après la reprise', methodKey: 'builtin.simple' })).rejects.toMatchObject({
+      code: 'WORKSPACE_LOCKED',
+      message: LOCK_LOST_MESSAGE,
+      details: { lockLost: true },
+    });
+    expect((await a.call('projects.list', {})).map((p) => p.name)).toContain('Écrit par A avant la reprise');
+    const tokenB = lockTokens(dir);
+    await a.call('workspace.close');
+    expect(lockTokens(dir)).toEqual(tokenB);
+    // B écrit normalement ; ce que A a tenté après la reprise n'existe pas.
+    await b.call('projects.create', { name: 'Écrit par B', methodKey: 'builtin.simple' });
+    const names = (await b.call('projects.list', {})).map((p) => p.name);
+    expect(names).toEqual(expect.arrayContaining(['Écrit par A avant la reprise', 'Écrit par B']));
+    expect(names).not.toContain('Écrit par A après la reprise');
+  });
+
+  it('ouverture qui échoue après la reprise (base illisible) : le verrou de l’autre poste est remis tel qu’il était', async () => {
+    const r = root();
+    const dir = join(r, 'espaces', 'abime');
+    const b = makeApp(r, 'b');
+    await b.call('workspace.create', { directory: dir, name: 'Espace abîmé' });
+    await b.call('workspace.close');
+    // Verrou d'un autre poste, puis base remplacée par des octets sans sens (même taille de page) : la clé est bonne, la base non.
+    const foreign = { nonce: '01234567-89ab-cdef-0123-456789abcdef', pid: 4242, host: 'poste-bureau-2', since: '2026-12-21T08:00:00.000Z', appVersion: '0.9.1' };
+    mkdirSync(lockDir(dir));
+    writeFileSync(join(lockDir(dir), `${foreign.nonce}.json`), JSON.stringify(foreign));
+    writeFileSync(join(dir, DB_FILE), Buffer.alloc(8192, 7));
+    await expect(b.call('workspace.open', { directory: dir, takeOverLock: { host: foreign.host, since: foreign.since } })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
+    expect(lockTokens(dir)).toEqual([`${foreign.nonce}.json`]);
+    expect(JSON.parse(readFileSync(join(lockDir(dir), `${foreign.nonce}.json`), 'utf8'))).toEqual(foreign);
+    // Un second essai sans confirmation présente de nouveau le verrou de l'autre poste (avant : ouverture directe, sans trace).
+    await expect(b.call('workspace.open', { directory: dir })).rejects.toMatchObject({ code: 'WORKSPACE_LOCKED', details: { otherHost: true } });
+  });
+
+  it('verrou remis à notre numéro de processus mais que nous ne tenons plus : périmé, la réouverture passe (relecture, point 2)', async () => {
+    const r = root();
+    const dir = join(r, 'espaces', 'fantome');
+    const a = makeApp(r, 'a');
+    await a.call('workspace.create', { directory: dir, name: 'Espace' });
+    await a.call('workspace.close');
+    // Jeton « de ce processus » posé par une reprise échouée ailleurs après notre fermeture.
+    const nonce = randomUUID();
+    mkdirSync(lockDir(dir));
+    writeFileSync(join(lockDir(dir), `${nonce}.json`), JSON.stringify({ pid: process.pid, host: hostname(), since: '2026-12-21T09:00:00.000Z', appVersion: '0.9.1', nonce }));
+    await a.call('workspace.open', { directory: dir });
+    await a.call('projects.create', { name: 'Écrit après réouverture', methodKey: 'builtin.simple' });
+  });
+
+  it('dossier du verrou momentanément introuvable (lecteur réseau coupé) : pas de conclusion « repris », l’écriture continue', async () => {
+    const r = root();
+    const dir = join(r, 'espaces', 'reseau');
+    const a = makeApp(r, 'a');
+    await a.call('workspace.create', { directory: dir, name: 'Espace' });
+    renameSync(lockDir(dir), `${lockDir(dir)}-cache`);
+    await a.call('projects.create', { name: 'Écrit pendant la coupure', methodKey: 'builtin.simple' });
+    renameSync(`${lockDir(dir)}-cache`, lockDir(dir));
+  });
+});

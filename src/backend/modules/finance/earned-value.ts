@@ -23,7 +23,7 @@
  * et 19, relance 3) : `planned` et `remainingSource` passent au noyau.
  *
  * Limites écrites : l'avancement (temps passé, reste à faire) et le coût budgété (charge, taux) sont ceux d'**aujourd'hui**, pas
- * ceux de la date d'état ; la date d'état par défaut est le jour UTC du serveur (convention de `finance/service.ts`) ; une tâche à
+ * ceux de la date d'état ; la date d'état par défaut est le jour du poste, heure locale (`session.today()`, RCD-12) ; une tâche à
  * plusieurs personnes est répartie avec les jours de la seule personne de son champ ; une ligne du budget n'a qu'une date.
  */
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
@@ -49,8 +49,8 @@ import { readCalendars } from '../workcal/read';
 
 export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earnedValue'>): Promise<ApiResult<'finance.earnedValue'>> {
   const session = ctx.requireSession();
-  // Date d'état : celle demandée, sinon le jour (UTC) lu par le serveur. Contrôle du seul paramètre, avant toute lecture.
-  const asOf = p.asOf ?? session.now().slice(0, 10);
+  // Date d'état : celle demandée, sinon le jour du poste, heure locale (RCD-12). Contrôle du seul paramètre, avant toute lecture.
+  const asOf = p.asOf ?? session.today();
   if (!isIsoDate(asOf)) throw new PosError('VALIDATION', 'Date d’état invalide : une date du calendrier est attendue, au format AAAA-MM-JJ.');
 
   /* 1 à 3 — droits : sans objet en V1 (aucun compte ni droit, D-312). */
@@ -76,7 +76,7 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
     /* Jours de travail lus par le serveur (jours portés d'un projet tenu par un prêt, D-177) ; illisibles : jours du calendrier, et c'est dit. */
     let days: WorkloadDaysParam;
     try {
-      days = { calendars: readCalendars(session.db, { projectId: p.projectId }), asOf: session.now().slice(0, 10) };
+      days = { calendars: readCalendars(session.db, { projectId: p.projectId }), asOf: session.today() };
     } catch {
       days = null;
     }
