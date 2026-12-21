@@ -61,6 +61,35 @@ export interface ProviderDescriptor {
   status: ProviderStatus;
   /** Test automatisé qui justifie l'état (chemin dans le dépôt), `null` pour un fournisseur seulement conçu. */
   evidence: string | null;
+  /**
+   * Constat FDP-07 (audit du 21/12/2026) : lieu du traitement avec le point d'accès proposé, et cadre contractuel connu.
+   * État connu de cette version, jamais vérifié sur un compte réel : à confirmer par la collectivité (délégué à la
+   * protection des données). Une autre adresse que celle proposée rend le lieu « selon l'adresse » (`processingPlaceOf`).
+   */
+  processing: ProcessingInfo;
+}
+
+/**
+ * Lieu du traitement (RGPD, art. 44 à 46) : `station` sur ce poste ; `eu` dans l'Union européenne ; `us` aux États-Unis
+ * (décision d'adéquation du 10 juillet 2023 pour les seules entreprises inscrites au cadre UE–États-Unis) ; `china` en
+ * Chine (aucune décision d'adéquation) ; `region` selon la région de la ressource choisie par la personne ; `depends`
+ * selon l'adresse saisie (inconnu de ce poste).
+ */
+export const PROCESSING_ZONES = ['station', 'eu', 'us', 'china', 'region', 'depends'] as const;
+export type ProcessingZone = (typeof PROCESSING_ZONES)[number];
+
+/**
+ * Cadre contractuel (RGPD, art. 28) : `business` offre professionnelle pour laquelle le fournisseur publie un accord de
+ * traitement des données (à accepter par la collectivité) ; `personal` compte personnel sous conditions grand public, sans
+ * contrat de sous-traitance avec la collectivité ; `unknown` aucun accord connu de cette version ; `none` rien ne part.
+ */
+export type ProcessingContract = 'business' | 'personal' | 'unknown' | 'none';
+
+export interface ProcessingInfo {
+  zone: ProcessingZone;
+  /** Pays du siège du fournisseur, `null` pour un traitement sur le poste ou une adresse libre. */
+  country: string | null;
+  contract: ProcessingContract;
 }
 
 const SIMULATED = 'tests/integration/providers-simulated.test.ts';
@@ -81,6 +110,7 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
     docsUrl: 'https://developers.openai.com/api/reference/overview',
     status: 'simulated',
     evidence: SIMULATED,
+    processing: { zone: 'us', country: 'États-Unis', contract: 'business' },
   },
   {
     id: 'anthropic',
@@ -96,6 +126,7 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
     docsUrl: 'https://platform.claude.com/docs/en/api/overview',
     status: 'simulated',
     evidence: SIMULATED,
+    processing: { zone: 'us', country: 'États-Unis', contract: 'business' },
   },
   // D-430 : abonnements de la personne. ChatGPT : « Sign in with ChatGPT » ouvert par OpenAI aux logiciels libres
   // installés sur le poste (usage compté dans l'abonnement Plus ou Pro). Claude : Anthropic interdit à un logiciel tiers
@@ -115,6 +146,7 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
     docsUrl: 'https://developers.openai.com/siwc/token-sharing-open-source',
     status: 'simulated',
     evidence: 'tests/integration/d430-compte-chatgpt.test.ts',
+    processing: { zone: 'us', country: 'États-Unis', contract: 'personal' },
   },
   {
     id: 'claude-code',
@@ -130,6 +162,7 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
     docsUrl: 'https://code.claude.com/docs/en/legal-and-compliance',
     status: 'simulated',
     evidence: 'tests/integration/d430-claude-code.test.ts',
+    processing: { zone: 'us', country: 'États-Unis', contract: 'personal' },
   },
   {
     id: 'gemini',
@@ -145,6 +178,7 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
     docsUrl: 'https://ai.google.dev/gemini-api/docs/models',
     status: 'simulated',
     evidence: SIMULATED,
+    processing: { zone: 'us', country: 'États-Unis', contract: 'business' },
   },
   {
     id: 'mistral',
@@ -160,6 +194,7 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
     docsUrl: 'https://docs.mistral.ai/',
     status: 'simulated',
     evidence: SIMULATED,
+    processing: { zone: 'eu', country: 'France', contract: 'business' },
   },
   {
     id: 'azure',
@@ -175,6 +210,7 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
     docsUrl: 'https://learn.microsoft.com/en-us/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure',
     status: 'simulated',
     evidence: SIMULATED,
+    processing: { zone: 'region', country: 'États-Unis', contract: 'business' },
   },
   {
     id: 'xai',
@@ -190,6 +226,7 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
     docsUrl: 'https://docs.x.ai/overview',
     status: 'simulated',
     evidence: SIMULATED,
+    processing: { zone: 'us', country: 'États-Unis', contract: 'unknown' },
   },
   {
     id: 'deepseek',
@@ -205,6 +242,7 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
     docsUrl: 'https://api-docs.deepseek.com/guides/harness',
     status: 'simulated',
     evidence: SIMULATED,
+    processing: { zone: 'china', country: 'Chine', contract: 'unknown' },
   },
   {
     id: 'ollama',
@@ -220,6 +258,7 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
     docsUrl: 'https://docs.ollama.com/api/openai-compatibility',
     status: 'simulated',
     evidence: SIMULATED,
+    processing: { zone: 'station', country: null, contract: 'none' },
   },
   {
     id: 'lmstudio',
@@ -235,6 +274,7 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
     docsUrl: 'https://lmstudio.ai/docs/developer/openai-compat',
     status: 'simulated',
     evidence: SIMULATED,
+    processing: { zone: 'station', country: null, contract: 'none' },
   },
   {
     id: 'generic',
@@ -250,6 +290,7 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
     docsUrl: null,
     status: 'simulated',
     evidence: SIMULATED,
+    processing: { zone: 'depends', country: null, contract: 'unknown' },
   },
   // Transcription (mission 2, UC-31, R-31) : moteur local sherpa-onnx embarqué dans l'installateur (R-34 : Whisper
   // « small » int8 + VAD Silero, licences Apache-2.0/MIT) — aucune adresse ni clé, aucune donnée ne quitte le poste ;
@@ -272,6 +313,7 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
     docsUrl: null,
     status: 'simulated',
     evidence: 'tests/integration/local-transcription.test.ts',
+    processing: { zone: 'station', country: null, contract: 'none' },
   },
   {
     id: 'transcription-external',
@@ -288,6 +330,7 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
     docsUrl: 'https://developers.openai.com/api/reference/overview',
     status: 'simulated',
     evidence: 'tests/integration/recordings.test.ts',
+    processing: { zone: 'depends', country: null, contract: 'unknown' },
   },
 ];
 
@@ -331,3 +374,81 @@ export interface TranscriptionResult {
   /** Modèle annoncé par la réponse, sinon celui demandé. */
   model: string;
 }
+
+/* ------------------------------------------------------------------ Lieu du traitement (constat FDP-07, audit du 21/12/2026) */
+
+/** Hôte (avec le port) d'une adresse, en minuscules ; `null` si illisible. */
+function hostOfUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url.trim()).host.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Lieu du traitement d'une connexion : rien ne part (`sendsOutside` faux) → `station` ; une IA « locale » jointe sur une autre
+ * machine, ou un fournisseur joint à une autre adresse que celle proposée (relais, ressource privée) → `depends` ; sinon le
+ * lieu du catalogue. `provider` : identifiant ou libellé du fournisseur (les aperçus ne portent que le libellé) ; `host` :
+ * hôte de la destination (`null` : inconnu, le lieu du catalogue est gardé).
+ */
+export function processingPlaceOf(input: { provider: string; sendsOutside: boolean; host: string | null }): ProcessingInfo {
+  if (!input.sendsOutside) return { zone: 'station', country: null, contract: 'none' };
+  const d = PROVIDER_CATALOG.find((p) => p.id === input.provider || p.label === input.provider);
+  if (!d || d.runsLocally || d.processing.zone === 'station') return { zone: 'depends', country: null, contract: 'unknown' };
+  const proposed = hostOfUrl(d.defaultBaseUrl);
+  if (proposed !== null && input.host !== null && input.host.toLowerCase() !== proposed) return { zone: 'depends', country: null, contract: 'unknown' };
+  return d.processing;
+}
+
+/** Hôte lu dans une destination affichée (« hors du poste : api.mistral.ai (liaison non chiffrée) ») ; `null` sinon. */
+export function hostOfDestination(destination: string): string | null {
+  const m = /^hors du poste : (\S+)/u.exec(destination);
+  return m ? m[1]!.toLowerCase() : null;
+}
+
+/** Phrase du lieu du traitement, en français simple. */
+export const PROCESSING_ZONE_TEXTS: Readonly<Record<ProcessingZone, string>> = {
+  station: 'Traitement sur ce poste : rien ne part.',
+  eu: 'Traitement dans l’Union européenne : pas de transfert hors de l’Union.',
+  us: 'Traitement aux États-Unis : transfert hors de l’Union européenne. Il n’est couvert par la décision d’adéquation du 10 juillet 2023 que si le fournisseur est inscrit au cadre UE–États-Unis (à vérifier sur la liste officielle) ; sinon, il faut des clauses contractuelles types.',
+  china: 'Traitement en Chine : transfert hors de l’Union européenne vers un pays sans décision d’adéquation. N’envoyez des données personnelles qu’avec l’accord écrit de votre collectivité (délégué à la protection des données).',
+  region: 'Lieu du traitement : la région choisie pour la ressource à sa création (une région de l’Union européenne est possible) ; fournisseur établi aux États-Unis.',
+  depends: 'Lieu du traitement : selon l’adresse saisie, inconnu de ce poste. À vérifier avant d’envoyer des données personnelles.',
+};
+
+/** Phrase du cadre contractuel, en français simple. */
+export const PROCESSING_CONTRACT_TEXTS: Readonly<Record<ProcessingContract, string>> = {
+  business: 'Contrat de sous-traitance : le fournisseur publie un accord de traitement des données pour son offre professionnelle, à accepter par votre collectivité.',
+  personal: 'Contrat de sous-traitance : aucun. Un compte personnel (abonnement) relève des conditions grand public du fournisseur, pas d’un contrat avec votre collectivité.',
+  unknown: 'Contrat de sous-traitance : aucun accord connu de cette version ; à vérifier auprès du fournisseur.',
+  none: '',
+};
+
+/** Mise en garde commune : ces informations sont celles de cette version, à confirmer. */
+export const PROCESSING_CAVEAT = 'Informations connues de cette version (décembre 2026), non vérifiées auprès du fournisseur : à confirmer par votre délégué à la protection des données.';
+
+/** Lignes à montrer pour une connexion (lieu, puis contrat s'il y a lieu). */
+export function processingLines(info: ProcessingInfo): string[] {
+  const country = info.country && info.zone !== 'us' && info.zone !== 'china' && info.zone !== 'region' ? ` Fournisseur établi en ${info.country}.` : '';
+  return [PROCESSING_ZONE_TEXTS[info.zone] + country, PROCESSING_CONTRACT_TEXTS[info.contract]].filter((t) => t !== '');
+}
+
+/** Libellé court du lieu (tableaux). */
+export const PROCESSING_ZONE_SHORT: Readonly<Record<ProcessingZone, string>> = {
+  station: 'Sur ce poste',
+  eu: 'Union européenne',
+  us: 'États-Unis (hors UE)',
+  china: 'Chine (hors UE, sans décision d’adéquation)',
+  region: 'Région de la ressource (UE possible)',
+  depends: 'Selon l’adresse saisie',
+};
+
+/** Libellé court du cadre contractuel (tableaux). */
+export const PROCESSING_CONTRACT_SHORT: Readonly<Record<ProcessingContract, string>> = {
+  business: 'accord de traitement publié par le fournisseur',
+  personal: 'compte personnel, sans contrat avec la collectivité',
+  unknown: 'aucun accord connu',
+  none: '',
+};

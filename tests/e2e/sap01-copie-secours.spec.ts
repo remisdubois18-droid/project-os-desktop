@@ -11,6 +11,9 @@ import { launch, sandbox, shot } from './app';
 import { nouveauProjet, ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
+/** Stockage du navigateur, vu depuis la page (types du navigateur absents des essais). */
+type LocalStore = { setItem(key: string, value: string): void; getItem(key: string): string | null };
+
 const CANARI = 'NOTE-NON-ENREGISTREE-SAP01 sanction disciplinaire envisagee';
 const ANCIEN = 'ANCIENNE-COPIE-SAP01 point sensible';
 
@@ -72,7 +75,7 @@ test('note de séance non enregistrée : jamais en clair dans le profil, retrouv
   const pointId = textareaId?.replace(/^meetings-notes-/, '');
   expect(pointId).toBeTruthy();
   await page.evaluate(
-    ([key, value]) => window.localStorage.setItem(key, JSON.stringify({ value, at: '2026-12-01T08:00:00.000Z' })),
+    ([key, value]) => (globalThis as unknown as { localStorage: LocalStore }).localStorage.setItem(key, JSON.stringify({ value, at: '2026-12-01T08:00:00.000Z' })),
     [`project-os.meetings.unsaved.notes:${pointId}`, ANCIEN] as const,
   );
 
@@ -102,7 +105,7 @@ test('note de séance non enregistrée : jamais en clair dans le profil, retrouv
   // Ancienne copie du point : reprise (bandeau), puis effacée du stockage du navigateur.
   const point = again.locator('li.meetings-point').first();
   await expect(point.locator('.meetings-recovered')).toContainText('Saisie non enregistrée retrouvée');
-  await expect.poll(() => page.evaluate((key) => window.localStorage.getItem(key), `project-os.meetings.unsaved.notes:${pointId}`)).toBeNull();
+  await expect.poll(() => page.evaluate((key) => (globalThis as unknown as { localStorage: LocalStore }).localStorage.getItem(key), `project-os.meetings.unsaved.notes:${pointId}`)).toBeNull();
   await point.getByRole('button', { name: 'Reprendre la saisie' }).click();
   await expect(point.getByRole('textbox')).toHaveValue(ANCIEN);
   await shot(page, 'sap01-reprise-depuis-la-base');

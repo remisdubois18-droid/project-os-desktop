@@ -35,3 +35,7 @@
 .providers-sources, .providers-notices, .providers-warnings { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
 .providers-answer-region .providers-actions, .providers-proposal .providers-actions { margin-top: 6px; }
 .providers-tab h3.providers-panel-title { margin-top: 12px; }
+/* Lieu du traitement d'une connexion (FDP-07) : hors UE sans adéquation ou adresse inconnue, bordure d'alerte. */
+.providers-processing { display: grid; gap: 2px; border-left: 3px solid var(--border); padding-left: 8px; }
+.providers-processing p { margin: 0; }
+.providers-processing-warn { border-left-color: var(--warning-border); }
