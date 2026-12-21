@@ -245,6 +245,13 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Créer un livrable avec son modèle, remplacer un brouillon de modèle, diffuser une édition dans un nouveau document,
   ajouter une personne avec sa capacité, ou changer l’état d’une fiche suivie sur le tableau : en cas d’arrêt en cours
   de route, rien n’est enregistré à moitié ; on recommence simplement le geste.
+- Fiche d’un élément : si l’élément est modifié ailleurs pendant votre saisie (bouton de la carte, Gantt, autre écran), un
+  bandeau le dit, les champs que vous n’avez pas touchés montrent la version à jour, et « Enregistrer » n’envoie que vos
+  changements : une échéance changée ailleurs n’est plus remise à l’ancienne date sans prévenir. Si le même champ a été
+  changé des deux côtés, la fiche montre les deux valeurs et demande votre accord avant de remplacer.
+- Quand une lecture échoue, l’écran le dit (« Impossible de lire … ») avec un bouton « Réessayer », au lieu d’afficher un
+  faux « Aucun jalon à venir », « Aucune proposition » ou une fiche sans boutons de statut. Concerne pour l’instant le
+  tableau de bord, la fiche d’un élément et la clôture du projet.
 - Moteur d'affichage mis à jour (Electron 44.13.3) : un correctif de sécurité de plus dans la lecture des vidéos
   (format Ogg).
 - « Aide > À propos » : la date de la construction est celle de la version du code dont elle vient (et non plus l'heure
