@@ -233,24 +233,38 @@ describe('RD-3a — la chaîne d’un clic', () => {
     expect(end).toEqual({ phase: 'done', at: '2026-12-08T11:05:00.000Z' });
     expect(seen[0]).toBe('r1');
     expect(JSON.parse(seen[1]!)).toMatchObject({ recordingId: 'r1', step: 'transcribing' });
-    expect(calls.map((c) => c.method)).toEqual(['meetings.minutesSource', 'meetings.get', 'meetings.setMinutesMode', 'meetings.get', 'meetings.generateMinutes']);
-    expect(calls[2]!.params).toEqual({ meetingId: 'm1', mode: 'transcription', recordingId: 'r1' });
-    expect(calls[4]!.params).toEqual({ meetingId: 'm1', expectedRev: 3 });
+    // SAP-01 : la copie de secours du brouillon est d'abord cherchée dans la base de l'espace (aucune ici).
+    expect(calls.map((c) => c.method)).toEqual(['meetings.recovery', 'meetings.minutesSource', 'meetings.get', 'meetings.setMinutesMode', 'meetings.get', 'meetings.generateMinutes']);
+    expect(calls[3]!.params).toEqual({ meetingId: 'm1', mode: 'transcription', recordingId: 'r1' });
+    expect(calls[5]!.params).toEqual({ meetingId: 'm1', expectedRev: 3 });
     expect(store.has(`${CLOSURE_MARK_PREFIX}m1`)).toBe(false);
   });
 
   it('choix IA gardé ; choix déjà « texte parlé » : aucun changement de choix', async () => {
     answers = { 'meetings.minutesSource': { chosenMode: 'ia', recordings: [] }, 'meetings.get': { minutesDraft: null }, 'meetings.generateMinutes': { generatedAt: '2026-12-08T11:05:00.000Z' } };
     await runClosure('m1', 'r1', { transcribe: false, transcriber: null });
-    expect(calls.map((c) => c.method)).toEqual(['meetings.minutesSource', 'meetings.get', 'meetings.generateMinutes']);
-    expect(calls[2]!.params).toEqual({ meetingId: 'm1' });
+    expect(calls.map((c) => c.method)).toEqual(['meetings.recovery', 'meetings.minutesSource', 'meetings.get', 'meetings.generateMinutes']);
+    expect(calls[3]!.params).toEqual({ meetingId: 'm1' });
   });
 
   it('corrections non enregistrées dans l’écran du brouillon : rien n’est régénéré', async () => {
-    store.set('project-os.meetings.unsaved.minutes:m1', JSON.stringify({ value: '{"participants":"Claire"}', at: '2026-12-08T11:00:00.000Z' }));
+    // SAP-01 (audit du 21/12/2026) : la copie de secours est lue dans la base chiffrée de l'espace, plus dans le stockage du navigateur.
+    answers = { 'meetings.recovery': { value: '{"participants":"Claire"}', at: '2026-12-08T11:00:00.000Z' } };
     const s = await runClosure('m1', 'r1', { transcribe: true, transcriber: fakeTranscriber('done') });
     expect(s).toEqual({ phase: 'unsaved' });
-    expect(calls).toEqual([]);
+    expect(calls).toEqual([{ method: 'meetings.recovery', params: { key: 'minutes:m1' } }]);
+  });
+
+  it('copie laissée en clair par une version précédente : reprise dans la base, effacée du navigateur, rien n’est régénéré (SAP-01)', async () => {
+    store.set('project-os.meetings.unsaved.minutes:m1', JSON.stringify({ value: '{"participants":"Claire"}', at: '2026-12-08T11:00:00.000Z' }));
+    answers = { 'meetings.recovery': null, 'meetings.saveRecovery': (p: { value: string }) => ({ value: p.value, at: '2026-12-21T10:00:00.000Z' }) };
+    const s = await runClosure('m1', 'r1', { transcribe: true, transcriber: fakeTranscriber('done') });
+    expect(s).toEqual({ phase: 'unsaved' });
+    expect(calls).toEqual([
+      { method: 'meetings.recovery', params: { key: 'minutes:m1' } },
+      { method: 'meetings.saveRecovery', params: { key: 'minutes:m1', value: '{"participants":"Claire"}' } },
+    ]);
+    expect(store.has('project-os.meetings.unsaved.minutes:m1')).toBe(false);
   });
 
   it('annulation demandée trop tard (le moteur rend son texte) : la chaîne s’arrête, aucun brouillon régénéré (relance 1, R4)', async () => {
@@ -299,7 +313,7 @@ describe('RD-3a — la chaîne d’un clic', () => {
   it('brouillon ancien, choix « Mes notes » : rien n’est écrit, ni le choix ni le brouillon (relance 2, R1)', async () => {
     answers = { 'meetings.minutesSource': { chosenMode: 'notes', recordings: [{ recordingId: 'r1' }] }, 'meetings.get': { minutesDraft: { rev: 2, regenerationBase: false } } };
     expect(await runClosure('m1', 'r1', { transcribe: false, transcriber: null })).toEqual({ phase: 'old_draft' });
-    expect(calls.map((c) => c.method)).toEqual(['meetings.minutesSource', 'meetings.get']);
+    expect(calls.map((c) => c.method)).toEqual(['meetings.recovery', 'meetings.minutesSource', 'meetings.get']);
   });
 
   it('brouillon ancien sans base de régénération : jamais remplacé par la chaîne (relance 1, R1)', async () => {
