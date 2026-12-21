@@ -10,13 +10,12 @@ import { describe, expect, it } from 'vitest';
 import type { MethodVersionRecord } from '../../src/core/contracts/entities';
 import { simpleMethod } from '../../src/core/methods/builtin';
 import studioPageSource from '../../src/renderer/features/studio/StudioPage.tsx?raw';
-import { withoutTags } from '../helpers/texte-html';
+import { decodeEntities, escapeRegExp, withoutTags } from '../helpers/texte-html';
 
 (globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined };
 const { MethodOverview, MethodViewer, MethodDefinitionView } = await import('../../src/renderer/features/studio/MethodViewer');
 
-const decode = (html: string) => html.replace(/&#x27;/g, '’').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
-const plain = (html: string) => decode(withoutTags(html.replace(/</g, ' <'))).replace(/\s+/g, ' ');
+const plain = (html: string) => decodeEntities(withoutTags(html.replace(/</g, ' <'))).replace(/\s+/g, ' ');
 
 const record = {
   key: simpleMethod.key,
@@ -62,7 +61,7 @@ describe('résumé de la version (MethodOverview)', () => {
 });
 
 describe('contenu de la version (MethodViewer)', () => {
-  const html = decode(renderToStaticMarkup(createElement(MethodViewer, { record })));
+  const html = decodeEntities(renderToStaticMarkup(createElement(MethodViewer, { record })));
   it('les grandes parties sont des blocs repliés dont le titre dit le nombre', () => {
     const parts = [...html.matchAll(/<details class="studio-lecture-pli"( open="")?>\s*<summary><h2 id="([^"]+)">([^<]*)<\/h2><\/summary>/g)].map((m) => [m[2], m[3], m[1] ?? '']);
     expect(parts).toEqual([
@@ -79,7 +78,7 @@ describe('contenu de la version (MethodViewer)', () => {
     expect(outside).not.toContain('studio-key');
     const text = plain(outside);
     expect(internalNames.length).toBeGreaterThan(5);
-    for (const name of internalNames) expect(text, name).not.toMatch(new RegExp(`(^|[^\\p{L}\\d_.])${name.replace(/\./g, '\\.')}([^\\p{L}\\d_]|$)`, 'u'));
+    for (const name of internalNames) expect(text, name).not.toMatch(new RegExp(`(^|[^\\p{L}\\d_.])${escapeRegExp(name)}([^\\p{L}\\d_]|$)`, 'u'));
   });
   it('« Détails techniques », replié : clé de la méthode, version, et chaque nom affiché avec son nom court', () => {
     const technical = /<details[^>]*data-method-technical[^>]*>([\s\S]*?)<\/details>/.exec(html);
@@ -94,7 +93,7 @@ describe('contenu de la version (MethodViewer)', () => {
     expect(text).toContain(`Champ du projet ${f.label} ${f.key}`);
   });
   it('MethodDefinitionView seul : le même rendu replié, sans nom court de champ', () => {
-    const view = decode(renderToStaticMarkup(createElement(MethodDefinitionView, { def: simpleMethod })));
+    const view = decodeEntities(renderToStaticMarkup(createElement(MethodDefinitionView, { def: simpleMethod })));
     expect(view).not.toContain('studio-key');
     expect(view).not.toMatch(/<details[^>]*\bopen\b/);
   });
