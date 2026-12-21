@@ -34,7 +34,7 @@ test('espace ouvert sur un autre poste : reprise confirmée, tracée, puis réou
   mkdirSync(join(wsDir, ".project-os.lock"));
   writeFileSync(
     join(wsDir, '.project-os.lock', `${nonce}.json`),
-    JSON.stringify({ nonce, pid: 4242, host: 'poste-bureau-2', since: '2026-09-26T17:30:00.000Z', appVersion: '0.4.0', user: 'Camille' }),
+    JSON.stringify({ nonce, pid: 4242, host: 'poste-bureau-2', since: '2026-09-26T17:30:00.000Z', appVersion: '0.9.2', user: 'Camille', account: true }),
   );
   await page.locator('.recent-open', { hasText: 'Espace partagé' }).click();
   const panel = page.locator('[data-lock-takeover]');

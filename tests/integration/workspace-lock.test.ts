@@ -5,7 +5,7 @@
  */
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { hostname, userInfo } from 'node:os';
-import { STATION_ID_FILE } from '../../src/backend/workspace/lock';
+import { stationIdIn } from '../../src/backend/workspace/lock';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -58,9 +58,10 @@ describe('reprise d’un espace ouvert sur un autre poste (EC-24)', () => {
     // FDP-15 : le verrou porte l'identifiant de ce poste (gardé dans les réglages du poste) et le compte du système, jamais le
     // nom de l'ordinateur.
     const owner = readOwner();
-    expect(owner.host).toBe(JSON.parse(readFileSync(join(env.settingsDir, STATION_ID_FILE), 'utf8')).id);
-    expect(owner.host).not.toBe(hostname());
-    expect(owner.user).toBe(userInfo().username);
+    expect(owner.host).toBe(stationIdIn(env.settingsDir));
+    expect(owner.host).toMatch(/^poste-[a-f0-9]{32}$/);
+    expect(JSON.stringify(owner)).not.toContain(hostname());
+    expect(owner).toMatchObject({ user: userInfo().username, account: true });
     const events = await app.call('history.list', { limit: 50 });
     const takeOver = events.find((e) => e.action === 'lock_taken_over');
     expect(takeOver).toMatchObject({
@@ -68,7 +69,7 @@ describe('reprise d’un espace ouvert sur un autre poste (EC-24)', () => {
       data: {
         previousUser: 'Camille',
         previousSince: foreign.since,
-        summary: 'Espace repris sur ce poste après confirmation : il était ouvert sur un autre poste par le compte « Camille »',
+        summary: 'Espace repris sur ce poste après confirmation : il était ouvert sur un autre poste par « Camille »',
       },
     });
   });
