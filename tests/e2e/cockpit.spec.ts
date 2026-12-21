@@ -60,7 +60,8 @@ test('tableau de bord : retards, blocages, prochaine action, décisions attendue
   await expect(page.locator('[data-cockpit="retards"]')).toContainText('A-1');
   await expect(page.locator('[data-cockpit="retards"]')).not.toContainText('A-3');
   await expect(page.locator('[data-cockpit="blocages"]')).toContainText('A-2');
-  await expect(page.locator('[data-cockpit="prochaine-action"]')).toContainText('A-1');
+  // ERG-11 (audit du 21/12) : A-1, déjà « En retard », n'est pas répétée dans « Prochaine action ».
+  await expect(page.locator('[data-cockpit="prochaine-action"]')).not.toContainText('A-1');
   await expect(page.locator('[data-cockpit="decisions"]')).toContainText('D-1');
   await expect(page.locator('[data-cockpit="prochaine-reunion"]')).toContainText('R-1');
   await expect(page.locator('[data-cockpit="prochain-jalon"]')).toContainText('Aucun jalon à venir.');

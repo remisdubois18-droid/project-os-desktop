@@ -110,7 +110,7 @@ export function PortfolioPage() {
     <div className="page portfolio">
       <header className="page-header">
         <div>
-          <h1>Portefeuille</h1>
+          <h1>Vue d’ensemble du portefeuille</h1>
           <p className="muted">Les projets qui demandent votre attention. Cliquez une valeur pour ouvrir le projet.</p>
         </div>
       </header>

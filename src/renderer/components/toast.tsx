@@ -3,21 +3,37 @@
  * R9 (chantier U, constat 14 de l'audit) : une erreur reste affichée jusqu'à ce qu'on la ferme (jamais masquée,
  * R-51) ; succès et informations disparaissent seuls et trois au plus restent à l'écran (les plus anciens partent
  * d'abord) ; « Tout fermer » apparaît dès que deux notifications sont affichées. Interface inchangée.
+ * Audit du 21/12/2026 (NOV-19, ERG-05) : un succès ou une information peut porter des gestes (« Annuler », « Voir les éléments
+ * supprimés ») ; il reste alors affiché au moins `ACTION_DELAY_MS` (10 secondes), en pause au survol et au focus. Un geste
+ * ferme la notification. Sans geste : comportement inchangé.
  */
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { StatusIcon } from './icons';
+import './toast-actions.css';
+
+/** Geste porté par une notification (NOV-19, ERG-05). */
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
 
 export interface Toast {
   id: number;
   tone: 'success' | 'error' | 'info';
   title: string;
   lines?: string[];
+  actions?: ToastAction[];
+}
+
+/** Gestes facultatifs d'un succès ou d'une information. */
+export interface ToastOptions {
+  actions?: ToastAction[];
 }
 
 interface ToastApi {
-  success(title: string): void;
+  success(title: string, options?: ToastOptions): void;
   error(title: string, lines?: string[]): void;
-  info(title: string): void;
+  info(title: string, options?: ToastOptions): void;
 }
 
 const ToastContext = createContext<ToastApi | null>(null);
@@ -31,12 +47,15 @@ export const TRANSIENT_DELAY_MS = 3500;
 const EXTRA_MS_PER_CHAR = 40;
 const LONG_TEXT_FROM = 50;
 const MAX_DELAY_MS = 12000;
+/** Durée minimale d'une notification qui porte un geste (« Annuler » pendant 10 secondes, NOV-19). */
+export const ACTION_DELAY_MS = 10000;
 
 /** Durée d'affichage : de base, allongée si le texte est long, plafonnée ; `null` pour une erreur (jamais retirée seule). */
-export function toastDelayMs(t: Pick<Toast, 'tone' | 'title' | 'lines'>): number | null {
+export function toastDelayMs(t: Pick<Toast, 'tone' | 'title' | 'lines' | 'actions'>): number | null {
   if (t.tone === 'error') return null;
   const chars = t.title.length + (t.lines ?? []).reduce((n, l) => n + l.length, 0);
-  return Math.min(MAX_DELAY_MS, TRANSIENT_DELAY_MS + Math.max(0, chars - LONG_TEXT_FROM) * EXTRA_MS_PER_CHAR);
+  const delay = Math.min(MAX_DELAY_MS, TRANSIENT_DELAY_MS + Math.max(0, chars - LONG_TEXT_FROM) * EXTRA_MS_PER_CHAR);
+  return t.actions && t.actions.length > 0 ? Math.max(ACTION_DELAY_MS, delay) : delay;
 }
 
 /** Minuterie de fermeture avec pause (survol, focus) : la reprise repart du temps restant. */
@@ -82,9 +101,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
   const close = useCallback((id: number) => setToasts((all) => all.filter((x) => x.id !== id)), []);
   const api: ToastApi = {
-    success: (title) => push({ tone: 'success', title }),
+    success: (title, options) => push({ tone: 'success', title, ...(options?.actions?.length ? { actions: options.actions } : {}) }),
     error: (title, lines) => push({ tone: 'error', title, ...(lines ? { lines } : {}) }),
-    info: (title) => push({ tone: 'info', title }),
+    info: (title, options) => push({ tone: 'info', title, ...(options?.actions?.length ? { actions: options.actions } : {}) }),
   };
   return (
     <ToastContext.Provider value={api}>
@@ -206,7 +225,7 @@ function ToastCard({ toast: t, onClose }: { toast: Toast; onClose: (id: number) 
   }, [t.id, delay, onClose]);
   return (
     <div
-      className={`toast toast-${t.tone}`}
+      className={`toast toast-${t.tone}${t.actions && t.actions.length > 0 ? ' toast-with-actions' : ''}`}
       role={t.tone === 'error' ? 'alert' : 'status'}
       onMouseEnter={() => timer.current?.pause()}
       onMouseLeave={() => timer.current?.resume()}
@@ -221,6 +240,23 @@ function ToastCard({ toast: t, onClose }: { toast: Toast; onClose: (id: number) 
             <li key={i}>{l}</li>
           ))}
         </ul>
+      )}
+      {t.actions && t.actions.length > 0 && (
+        <div className="toast-actions">
+          {t.actions.map((a) => (
+            <button
+              key={a.label}
+              type="button"
+              className="toast-action link-button"
+              onClick={() => {
+                onClose(t.id);
+                a.run();
+              }}
+            >
+              {a.label}
+            </button>
+          ))}
+        </div>
       )}
       <button type="button" className="toast-close" aria-label="Fermer la notification" onClick={() => onClose(t.id)}>
         ×

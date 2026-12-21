@@ -209,7 +209,7 @@ test('UI-16 — captures du guide : panneau compact, six familles, liste complè
   await expect(full).toHaveCount(0);
 
   // Portefeuille : synthèse « Priorités par projet » en premier, recherche et filtres visibles.
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await expect(page.getByRole('heading', { name: 'Priorités par projet' })).toBeVisible();
   await expect(page.locator('[data-portfolio="priorites"] [data-synthese]')).toHaveCount(1);
   await shot(page, 'ui-d-05-portefeuille-priorites', { hideNotifications: true });

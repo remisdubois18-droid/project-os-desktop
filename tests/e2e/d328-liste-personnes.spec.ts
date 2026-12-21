@@ -45,7 +45,7 @@ test('rubrique « Liste des personnes » : capacité saisie une fois, la même d
   await expect(page.locator('tr[data-resource="Claire"]').getByLabel('Capacité de Claire (j par semaine, pour tous les projets)')).toHaveValue('4');
 
   // Charge partagée du portefeuille : la même encore.
-  await rubrique(nav, 'Portefeuille');
+  await rubrique(nav, 'Vue d’ensemble');
   await vuePortefeuille(page, 'Charge partagée');
   await expect(page.locator('tr[data-resource="Claire"]').getByLabel('Capacité de Claire (j par semaine, pour tous les projets)')).toHaveValue('4');
   await app.close();

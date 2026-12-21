@@ -113,7 +113,9 @@ test('Mon travail « À venir », rappels détaillés, réunion « À clore », 
   // FUN-N23 — avancement du travail seulement, même compte sur la carte du projet.
   await ongletProjet(page, 'Tableau de bord');
   const avancement = page.locator('[data-cockpit="avancement"]');
-  await expect(page.getByTestId('avancement-total')).toContainText('Total : 0 sur 2 terminés');
+  // ERG-11 (audit du 21/12) : un seul type suivi, la ligne dit déjà « 0 terminé sur 2 » ; pas de total qui la répète.
+  await expect(page.locator('[data-cockpit="avancement"]')).toContainText('0 terminé sur 2');
+  await expect(page.getByTestId('avancement-total')).toHaveCount(0);
   await expect(avancement).not.toContainText('Parties prenantes');
   await expect(avancement).not.toContainText('Décisions');
   await rubrique(page, 'Projets');

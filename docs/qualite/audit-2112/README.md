@@ -129,8 +129,9 @@ ensemble sur une branche d'intégration, vérifiée par GitHub avant fusion) :
 | n° 156 | Fiabilité, tranche 1 | Fusionnée le 21/12 (8d0f9fb) | — |
 | n° 151, 153, 155, 157 | Qualité du code 1, Fichiers reçus, Durcissement, Premiers pas | Fusionnées le 21/12 par la demande 162 (5e48747) | D-464 (types refusés), D-465 (SAP-03, FDP-04, SAP-11), D-466 (accueil, aide) |
 | n° 150, 154, 158, 159 | Chiffrement, Installation, Studio assistant, Données personnelles | Fusionnées le 21/12 par la demande 163 (ccae4e4) | D-467 à D-470 |
-| n° 149, 161 | Studio éditeur, Fiabilité suite | Assemblées par la demande d'intégration de la vague 3 | D-471 (FDP-15 et A-6, arrondi, RCD-19), D-472 (Annuler / Rétablir) |
-| n° 152, 160 | Essais et fabrication, Navigation | Chantiers en cours ; ils fusionnent main eux-mêmes | À reporter à leur intégration |
+| n° 149, 161 | Studio éditeur, Fiabilité suite | Fusionnées le 21/12 par la demande 164 (b1399b0) | D-471 (FDP-15 et A-6, arrondi, RCD-19), D-472 (Annuler / Rétablir) |
+| n° 160 | Navigation | Assemblée par la demande d'intégration de la vague 4 | D-473 (réunion, Planning, Portefeuille, « Choisir un projet ») |
+| n° 152 | Essais et fabrication | Chantier en cours ; il fusionne main lui-même | À reporter à son intégration |
 
 Vague 2, réglages d'assemblage faits par la coordination : guide de la sauvegarde (12 caractères de la n° 150 et
 « garder les 10 dernières » de la n° 154 réunis, sans trace de conception, D-466) ; `BackupPage.tsx` (contrôle du mot de
@@ -139,6 +140,13 @@ essai de la sauvegarde en retard de la n° 154 mis au mot de passe exigé d'un n
 gitleaks de la n° 150 (mot de passe d'essai) inscrite par son empreinte dans `.gitleaksignore`.
 
 Numéros de décision : D-463 est pris (repli sur LibreOffice, demande 143) ; l'audit du 21/12 commence à D-464.
+
+Vague 3 : le parcours `ux-gains-rapides` attendait encore la Méthode simple 1.13.0 (montée en 1.14.0 par la n° 158) ;
+corrigé dans la demande 164. Les parcours d'écran ne tournent pas sur GitHub avant la n° 152 : deux autres parcours
+cassés par la n° 151 (`f1-premier-ecran`, bas de « Créer l'espace » à 777 px pour 768 ; `res-pers-personnes`,
+« Moi (nom) » en tête de liste, voulu par NOV-10) sont confiés au chantier Essais et fabrication, qui les voit rouges.
+Une exception de vulnérabilité devenue inutile (GHSA-c6wh-w8c3-cv3g, `glob`) rendait « contrôles et tests unitaires »
+rouge sur `main` ; la n° 160 (et la n° 152) retirent sa ligne.
 
 ## Suivi de la coordination
 

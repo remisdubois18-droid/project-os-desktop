@@ -119,7 +119,7 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   expect(merged.people).toMatchObject([{ name: 'Jean Martin', accountId: null, aliases: [{ name: 'J. Martin', confirmedBy: 'Léa Test' }] }]);
 
   // 4. Charge partagée du portefeuille : la même personne sur les deux projets, 9 j pour 5 j.
-  await rubrique(nav, 'Portefeuille');
+  await rubrique(nav, 'Vue d’ensemble');
   await vuePortefeuille(page, 'Charge partagée');
   const sJean = page.locator('tr[data-resource="Jean Martin"]');
   await expect(sJean.locator(`td[data-period="${W.mon}"]`)).toContainText('9 j');

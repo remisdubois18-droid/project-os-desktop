@@ -99,9 +99,9 @@ describe('mandat-l3-4b — quatre mesures de l’avancement dans l’export du t
     const html = lastHtml(w);
     for (const t of ['10 % (1 j sur 10 j prévus)', '2 j', '7 j', '14/01/2027', MEASURE_DISTINCT_TEXT]) expect(html, t).toContain(t);
     // Titres des tableaux : ceux d'avant (les indicateurs et les remarques n'ont pas de titre).
-    // UX-N06 (C5) : la synthèse vient d'abord, « Avancement » est suivi de ses deux encarts voisins.
-    const avancement = headings(html).indexOf('Avancement');
-    expect(headings(html).slice(avancement, avancement + 3)).toEqual(['Avancement', 'Prochaine action', 'Prochaine réunion']);
+    // UX-N06 (C5) puis ERG-11 (audit du 21/12) : la synthèse vient d'abord, « Avancement » suit ses deux encarts voisins.
+    const avancement = headings(html).indexOf('Prochaine action');
+    expect(headings(html).slice(avancement, avancement + 3)).toEqual(['Prochaine action', 'Prochaine réunion', 'Avancement']);
     expect(headings(html)).not.toContain('Indicateurs du comité');
     expect(x.tables).toBe((await exportTo(w, 'tdb2.xlsx', 'xlsx')).tables);
   }, 90_000);

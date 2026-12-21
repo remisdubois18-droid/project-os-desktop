@@ -17,6 +17,7 @@ import { encodeWavPcm16Mono } from '../../src/core/recordings/wav';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -73,6 +74,7 @@ test('transcription annulée puis coupée : partielles signalées, relance compl
     await ouvrirProjet(page, 'Refonte du portail');
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /R-1 / }).click();
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const panel = page.locator(`[data-recording-panel="${meetingId}"]`);
     await expect(panel.getByRole('heading', { name: 'Transcription', exact: true })).toBeVisible();
     await stubOpenDialog(app, audio);

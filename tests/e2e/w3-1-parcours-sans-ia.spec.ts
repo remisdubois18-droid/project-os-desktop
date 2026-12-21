@@ -11,6 +11,7 @@ import { controlerEcran, fenetre, fenetreOuverteVisible, focusVisible } from './
 import { ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
+import { deplier } from './helpers/blocs-replies';
 
 test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   test.setTimeout(420_000);
@@ -150,6 +151,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await expect(dialog()).toBeHidden();
   const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
   await expect(r1).toBeVisible();
+  await deplier(r1.locator('[data-prep-dossier]'));
   await r1.getByRole('button', { name: 'Ajouter à l’ordre du jour : A-1' }).click();
   await expect(r1.locator('.meetings-agenda li').first()).toContainText('A-1 — Recenser les boîtes aux lettres');
   await r1.getByLabel('Nouveau point').fill('Date de bascule');
@@ -187,10 +189,10 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await expect(r1.locator('.meetings-produced li[data-item-ref="D-1"]')).toContainText('Basculer le 15 décembre');
   await expect(r1.locator('.meetings-produced li[data-item-ref="A-3"]')).toContainText('Vérifier les 12 boîtes restantes');
   await r1.getByRole('tab', { name: 'Compte rendu' }).click();
-  await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
+  await r1.getByRole('button', { name: 'Commencer le compte rendu' }).click();
   await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/120 boîtes/);
   await controlerEcran(page, 'Compte rendu (brouillon)');
-  await r1.getByRole('button', { name: 'Publier la version 1' }).click();
+  await r1.getByRole('button', { name: 'Valider le compte rendu' }).click();
   await expect(r1.locator('details[data-version="1"]')).toContainText('Figée');
   await controlerEcran(page, 'Compte rendu publié');
   await shot(page, 'w3-1-11-compte-rendu', { hideNotifications: true });
@@ -237,7 +239,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await rubriqueProjet(page, 'Tableau de bord', { exact: true }).and(page.locator('[aria-current="page"]')).focus();
   await page.keyboard.press('Tab');
   await focusVisible(page, 'Onglets du projet');
-  for (const nom of ['Réunions', 'Enregistrements', 'Modèles de documents', 'Méthodes', 'Sauvegarde et restauration', 'Portefeuille', 'Types de fichiers lus', 'Mes jours de travail', 'Aide']) {
+  for (const nom of ['Réunions', 'Enregistrements', 'Modèles de documents', 'Méthodes', 'Sauvegarde et restauration', 'Vue d’ensemble', 'Types de fichiers lus', 'Mes jours de travail', 'Aide']) {
     await rubrique(page, nom);
     await expect(page.getByRole('heading', { name: nom, level: 1 }).or(page.getByRole('heading', { name: nom }).first())).toBeVisible();
     // « Méthodes » est l'écran des auteurs de méthodes (audité par AUD-1) : sa colonne « Clé » montre la clé de la méthode.

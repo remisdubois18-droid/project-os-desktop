@@ -369,9 +369,9 @@ describe('étape E3 : « Météo du projet » (lecture `report.latest` sous les 
     await exportTo('meteo.pdf', { sections: ['weather'] });
     const html = lastHtml();
     for (const l of expected) expect(html).toContain(`<td>${l}</td>`);
-    // Rang 5 : premier encart de module, juste après les encarts fixes (dernier : « Prochaine réunion », UX-N06).
+    // Premier encart de module, juste après les encarts fixes (dernier : « Propositions à valider », ERG-11 du 21/12).
     const h = [...html.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]!);
-    expect(h[h.findIndex((x) => x.startsWith('Prochaine réunion')) + 1]).toBe('Météo du projet');
+    expect(h[h.findIndex((x) => x.startsWith('Propositions à valider')) + 1]).toBe('Météo du projet');
   });
 
   it('sans point : la phrase de l’écran ; section non demandée : aucun appel `report.latest`, « non lue » (BAO-7-D14, D-267)', async () => {

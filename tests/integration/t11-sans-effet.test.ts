@@ -50,8 +50,9 @@ describe('T11a : les boutons ne font pas avancer le projet', () => {
     // « Prochaine action » montre la date et le responsable de la carte elle-même (ses propres champs, que le bouton a changés) : seule cette ligne est mise de côté ;
     // les compteurs (avancement, retards, blocages, décisions, jalon, réunion) doivent être identiques.
     const cockpitOf = async (items: typeof itemsBefore) => {
-      const { nextAction, ...counters } = computeCockpit((await w.app.call('projects.get', { id: w.projectId })).method.definition, items, TODAY);
-      return JSON.stringify({ ...counters, nextActionId: nextAction?.id ?? null });
+      // ERG-11 (audit du 21/12) : `nextActionOnTime` est la même ligne vue autrement ; seul son choix (identifiant) compte.
+      const { nextAction, nextActionOnTime, ...counters } = computeCockpit((await w.app.call('projects.get', { id: w.projectId })).method.definition, items, TODAY);
+      return JSON.stringify({ ...counters, nextActionId: nextAction?.id ?? null, nextActionOnTimeId: nextActionOnTime?.id ?? null });
     };
     const cockpitBefore = await cockpitOf(itemsBefore);
     const spec: ButtonSpec = {

@@ -12,7 +12,7 @@
  * conflit sur cette clé.
  */
 import { merge as merge3 } from 'node-diff3';
-import { SURVEYS_SECTION_KEY as SURVEYS_KEY } from './minutes';
+import { EMPTY_SECTION, SURVEYS_SECTION_KEY as SURVEYS_KEY } from './minutes';
 
 /** Corps d'une section de brouillon à fusionner : clé stable + texte éditable. */
 export interface MinutesMergeSection {
@@ -110,6 +110,12 @@ export interface MinutesRegenerationMerge<T extends MinutesMergeSection> {
  * Toutes les sections et tous les conflits sont rendus. Ordre et titres : ceux de « leur », puis les sections gardées.
  * `_sondages` n'entre pas dans la fusion. `mergeMinutesSections` (MA48-9) reste la règle de l'enregistrement.
  */
+/** Vrai si le texte ne porte que des sous-titres de points (« 1. Budget ») : aucune note, aucune ligne de suite (NOV-07). */
+export function onlyAgendaTitles(body: string): boolean {
+  const lines = body.split('\n').filter((l) => l.trim() !== '');
+  return lines.length > 0 && lines.every((l) => /^\d+\. \S/u.test(l));
+}
+
 export function mergeRegeneratedSections<T extends MinutesMergeSection>(
   base: readonly MinutesMergeSection[],
   mine: readonly T[],
@@ -135,6 +141,11 @@ export function mergeRegeneratedSections<T extends MinutesMergeSection>(
         sections.push({ ...t });
         continue;
       }
+    } else if (b === EMPTY_SECTION && m.body !== b && onlyAgendaTitles(t.body)) {
+      // Audit du 21/12/2026 (NOV-07) : la génération reprend désormais les points de l'ordre du jour sans note. Un brouillon
+      // d'avant, rempli par la personne sur « Aucun élément. », ne gagnerait que ces sous-titres : son texte est gardé, sans conflit.
+      sections.push({ ...t, body: m.body });
+      continue;
     } else {
       // Règle de fusion du brouillon (MA48-9, CH-12) : réutilisée telle quelle, section par section.
       const r = mergeMinutesSections([{ key: t.key, body: b }], [{ key: t.key, body: m.body }], [{ key: t.key, body: t.body }]);

@@ -21,6 +21,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { nouvelleConnexion } from './helpers/connecteurs';
 import { browserSeen, stubBrowser } from './helpers/navigateur-m365';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -108,6 +109,7 @@ async function openMeeting(page: Page, projectName: string) {
   await ouvrirProjet(page, projectName);
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
+  await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
   const outlook = page.locator('[data-m365-meeting]');
   await expect(outlook.getByRole('heading', { name: 'Outlook' })).toBeVisible();
   return outlook;
@@ -257,6 +259,7 @@ test('Microsoft 365 à l’écran : connexion, agenda, invitation, courriel et c
     await ouvrirProjet(page, 'Intranet');
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.locator('.meetings-row[data-item-ref="R-1"]').click();
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     await expect(page.locator('.meetings-meeting[data-meeting-ref="R-1"]')).toBeVisible();
     await expect(page.locator('[data-m365-meeting]')).toHaveCount(0);
   } finally {

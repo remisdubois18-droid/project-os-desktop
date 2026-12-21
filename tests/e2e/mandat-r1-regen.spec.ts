@@ -139,8 +139,8 @@ test('régénérer sans perdre les corrections : geste, conflit (annuler puis ga
     await expect(r1.locator('[data-regeneration-summary]')).toContainText('1 correction gardée');
     // Le brouillon remonté (nouvelle révision) rend le focus au bouton d'origine.
     await expect(r1.getByRole('button', { name: 'Régénérer à partir de la réunion' })).toBeFocused();
-    await r1.getByRole('button', { name: 'Publier la version 1' }).click();
-    await expect(page.locator('.toasts')).toContainText('Compte rendu publié : version 1');
+    await r1.getByRole('button', { name: 'Valider le compte rendu' }).click();
+    await expect(page.locator('.toasts')).toContainText('Compte rendu validé : version 1');
     await shot(page, 'r1-regen-04-publie', { hideNotifications: true });
   } finally {
     await app.close();

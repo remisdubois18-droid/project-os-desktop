@@ -142,7 +142,7 @@ test('compte rendu au choix : texte parlé classé par point, correction, public
     await shot(page, 'c1-02-texte-parle-repere-correction');
 
     // 7. Brouillon : le texte repéré figure sous le point.
-    await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
+    await r1.getByRole('button', { name: 'Commencer le compte rendu' }).click();
     await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/1\. Budget\n\s+Texte parlé :\n\s+transcription locale corrigée à la main/);
     await expect(r1.getByLabel('Faits et échanges')).not.toHaveValue(/Texte parlé non classé/);
     await expect(mode).toContainText('Le brouillon actuel a été préparé à partir du texte parlé.');
@@ -151,13 +151,13 @@ test('compte rendu au choix : texte parlé classé par point, correction, public
     // 8. Un repère retiré rend le brouillon périmé : la publication est refusée jusqu'à la régénération.
     await spoken.getByRole('button', { name: 'Retirer le repère' }).click();
     await expect(r1.locator('[data-source-changed]')).toBeVisible();
-    await expect(r1.getByRole('button', { name: 'Publier la version 1' })).toBeDisabled();
+    await expect(r1.getByRole('button', { name: 'Valider le compte rendu' })).toBeDisabled();
     await r1.getByRole('button', { name: 'Régénérer à partir de la réunion' }).click();
     await r1.getByRole('button', { name: 'Confirmer la régénération' }).click();
     await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/Texte parlé non classé\n\s+transcription locale corrigée à la main/);
 
     // 9. Publication puis export Word.
-    await r1.getByRole('button', { name: 'Publier la version 1' }).click();
+    await r1.getByRole('button', { name: 'Valider le compte rendu' }).click();
     const version = r1.locator('details[data-version="1"]');
     await expect(version).toContainText('Figée');
     await expect(version).toContainText('transcription locale corrigée à la main');
@@ -209,7 +209,7 @@ test('résumé par une IA (assistant simulé) : accord par assistant, aperçu ex
     await mode.getByLabel('Un résumé rédigé par une IA').click();
     await expect(mode.getByLabel('Un résumé rédigé par une IA')).toBeChecked();
     await expect(mode.getByLabel('Utiliser ce choix pour mes prochaines réunions')).toBeDisabled();
-    await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
+    await r1.getByRole('button', { name: 'Commencer le compte rendu' }).click();
     await expect(r1.getByLabel('Résumé proposé par une IA', { exact: true })).toHaveValue('');
 
     // Aperçu exact, puis envoi : rien n'est parti avant ce geste.
@@ -235,7 +235,7 @@ test('résumé par une IA (assistant simulé) : accord par assistant, aperçu ex
     await shot(page, 'c1-08-resume-repris');
 
     // Publication : le résumé repris figure dans la version figée ; rien n'a été gardé ailleurs (panneau Projet).
-    await r1.getByRole('button', { name: 'Publier la version 1' }).click();
+    await r1.getByRole('button', { name: 'Valider le compte rendu' }).click();
     await expect(r1.locator('details[data-version="1"]')).toContainText('Le budget est tenu.');
     await app.close();
   } finally {

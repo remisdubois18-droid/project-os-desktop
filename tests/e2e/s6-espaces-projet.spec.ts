@@ -46,13 +46,15 @@ test('S6 : huit espaces, seules les rubriques de l’espace ouvert', async () =>
   await expect(menu.locator('[data-tab]')).toHaveText(['Tableau de bord', 'Points d’avancement']);
   if (CAPTURES) await page.screenshot({ path: `${CAPTURES}/s6-arrivee.png` });
 
-  // Planning : seulement ce qui touche au planning, pas de bouton de création dans l'en-tête.
+  // Planning : seulement ce qui touche au planning ; dans l'en-tête, le seul « + Action » (ERG-06, choix du propriétaire du 21/12),
+  // sans menu « Autre… ».
   await espaceProjet(page, 'Planning').click();
   await expect(espaceProjet(page, 'Planning')).toHaveAttribute('aria-current', 'true');
   await expect(menu.locator('[data-tab]')).toHaveText(['Planning', 'Étapes et jalons', 'Références', 'Dépendances']);
   await expect(rubriqueProjet(page, 'Planning', { exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('[data-project-panel="view:planning"]')).toBeVisible();
-  await expect(page.locator('.project-header .create-group')).toHaveCount(0);
+  await expect(page.locator('.project-header .create-group').getByRole('button', { name: '+ Action' })).toBeVisible();
+  await expect(page.locator('.project-header .create-group').getByTestId('create-other')).toHaveCount(0);
   await expect(rubriqueProjet(page, 'RAID', { exact: true })).toHaveCount(0);
   if (CAPTURES) await page.screenshot({ path: `${CAPTURES}/s6-planning.png` });
 

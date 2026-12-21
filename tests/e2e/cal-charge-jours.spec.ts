@@ -92,7 +92,7 @@ test('charge du projet et charge partagée en jours de travail : jours de la per
   await shot(page, 'cal-g-charge-projet');
 
   // Charge partagée du portefeuille : mêmes jours, même capacité de période.
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await vuePortefeuille(page, 'Charge partagée');
   const sClaire = page.locator('tr[data-resource="Claire"]');
   const sDan = page.locator('tr[data-resource="Dan"]');

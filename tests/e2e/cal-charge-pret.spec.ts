@@ -155,7 +155,7 @@ test('charge partagée d’un projet emprunté : chez Marie, 10 et 0 comme dans 
     await expect(marieClaire.locator(`td[data-period="${w2}"]`)).not.toContainText('5 j');
 
     // Charge partagée du portefeuille : la même charge, par semaine ; l'explication du projet emprunté.
-    await rubrique(m, 'Portefeuille');
+    await rubrique(m, 'Vue d’ensemble');
     await vuePortefeuille(m, 'Charge partagée');
     const shared = m.locator('[data-portfolio="charge"]');
     const sClaire = shared.locator('tr[data-resource="Claire"]');

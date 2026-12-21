@@ -23,6 +23,9 @@ export interface ProjectMenuGroup<K extends string> {
   tabs: { key: K; label: string }[];
 }
 
+/** Rubrique « Éléments supprimés » (module trash) : lien « Corbeille du projet » sous le menu (NOV-19). */
+export const TRASH_TAB = 'tab:trash';
+
 /** Nom lu du menu du projet. */
 export const PROJECT_MENU_LABEL = 'Menu du projet';
 
@@ -37,6 +40,7 @@ export function ProjectMenu<K extends string>({
   onChange: (key: K) => void;
   onSpace: (group: ProjectMenuGroup<K>) => void;
 }) {
+  const trash = groups.flatMap((g) => g.tabs).find((t) => t.key === TRASH_TAB);
   return (
     <nav className="project-menu project-spaces" aria-label={PROJECT_MENU_LABEL}>
       <ul className="project-spaces-list">
@@ -84,6 +88,19 @@ export function ProjectMenu<K extends string>({
             );
           })}
       </ul>
+      {/* Audit du 21/12/2026 (NOV-19) : la corbeille du projet à un clic, en bas du menu — seulement si la rubrique existe
+          (pas sur une copie de projet, qui n'a pas d'onglets de modules). */}
+      {trash && (
+        <button
+          type="button"
+          className="sidebar-link project-menu-trash"
+          data-testid="project-menu-trash"
+          aria-current={trash.key === active ? 'page' : undefined}
+          onClick={() => onChange(trash.key)}
+        >
+          Corbeille du projet
+        </button>
+      )}
     </nav>
   );
 }

@@ -142,8 +142,8 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await r1.getByRole('button', { name: 'Ajouter le participant' }).click();
   await expect(r1.locator('tr[data-participant="Alex Durand"]')).toBeVisible();
   await r1.getByRole('tab', { name: 'Compte rendu' }).click();
-  await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
-  await r1.getByRole('button', { name: 'Publier la version 1' }).click();
+  await r1.getByRole('button', { name: 'Commencer le compte rendu' }).click();
+  await r1.getByRole('button', { name: 'Valider le compte rendu' }).click();
   const markHeld = r1.getByTestId('mark-held');
   await expect(markHeld).toContainText('Le compte rendu est publié');
   await markHeld.scrollIntoViewIfNeeded();
@@ -165,7 +165,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
 
   // Portefeuille (MC73-UB-10) : la Méthode simple (1.7.0 et suivantes) a le registre des risques (FUN-01, D-312), son projet n'est donc
   // plus exclu de la synthèse des risques (l'exclusion elle-même reste éprouvée par les essais du portefeuille).
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await expect(page.locator('.portfolio-total .portfolio-exclusion', { hasText: '1 projet est exclu' })).toHaveCount(0);
 
   // R12 et garde du Studio (U-11 fait par la coordination ; U11-3, U11-1) : dialogue explicite, jamais le refus implicite
