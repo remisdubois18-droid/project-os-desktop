@@ -4,7 +4,7 @@
  * périmètre annoncé, 1/12 hors périmètre. Après : identifiants (date de naissance annoncée, numéro de sécurité sociale,
  * plaque, numéro de poste) masqués, 5/12 hors périmètre. Restent en clair, par choix : les noms de trois lettres de la
  * liste (règle des quatre lettres confirmée par le propriétaire le 17/12/2026 ; surlignés à l'aperçu), les noms
- * inconnus sans civilité (surlignés à l'aperçu) et les mentions de santé.
+ * inconnus sans civilité (surlignés à l'aperçu). Mentions de santé masquées depuis FDP-06 (audit du 21/12/2026) : 7/12.
  */
 import { describe, expect, it } from 'vitest';
 import { mesurer } from '../helpers/mesure-anonymisation';
@@ -28,7 +28,7 @@ const CAS: Cas[] = [
   { id: 'h-court', perimetre: 'hors', texte: 'Roy valide ; Luc relance le fournisseur.', attendus: [['personne', 'Roy'], ['personne', 'Luc']] },
   { id: 'h-inconnu-sans-civilite', perimetre: 'hors', texte: 'Tour de table : Nadège, Thibault et Fatoumata Diallo sont d’accord.', attendus: [['personne', 'Nadège'], ['personne', 'Thibault'], ['personne', 'Fatoumata Diallo']] },
   { id: 'h-identifiants', perimetre: 'hors', texte: 'Agent né le 14/03/1985, NIR 2 85 03 03 185 123 45, matricule A12345, véhicule AB-123-CD.', attendus: [['identifiant', '14/03/1985'], ['identifiant', '2 85 03 03 185 123 45'], ['identifiant', 'AB-123-CD']] },
-  { id: 'h-sante', perimetre: 'hors', texte: 'Arrêt maladie de trois semaines pour le chef de projet du lot 2 (hospitalisation).', attendus: [['identifiant', 'Arrêt maladie'], ['identifiant', 'hospitalisation']] },
+  { id: 'h-sante', perimetre: 'hors', texte: 'Arrêt maladie de trois semaines pour le chef de projet du lot 2 (hospitalisation).', attendus: [['santé', 'Arrêt maladie'], ['santé', 'hospitalisation']] },
   { id: 'h-signature', perimetre: 'hors', texte: 'Cordialement,\nC. Benali — Direction des systèmes d’information — poste 4512', attendus: [['personne', 'Benali'], ['identifiant', 'poste 4512']] },
 ];
 
@@ -41,9 +41,10 @@ describe('sonde de l’audit du 16/12 (SEC-N14, D-378)', () => {
     expect(m.masquees).toBe(26);
   });
 
-  it('hors périmètre : identifiants masqués ; ce qui reste en clair est connu et nommé', () => {
+  it('hors périmètre : identifiants et mentions de santé masqués ; ce qui reste en clair est connu et nommé', () => {
     const m = mesure('hors');
-    expect(m.masquees).toBe(5);
-    expect(m.fuites.map((f) => f.valeur)).toEqual(['Roy', 'Luc', 'Nadège', 'Thibault', 'Fatoumata Diallo', 'Arrêt maladie', 'hospitalisation']);
+    // FDP-06 (audit du 21/12/2026) : les mentions de santé sont masquées (« Santé n ») : 7 sur 12, contre 5 avant.
+    expect(m.masquees).toBe(7);
+    expect(m.fuites.map((f) => f.valeur)).toEqual(['Roy', 'Luc', 'Nadège', 'Thibault', 'Fatoumata Diallo']);
   });
 });
