@@ -64,7 +64,7 @@ test('simuler un arbitrage : report et reprise du retard (A) contre réaffectati
   const itemsBefore = JSON.stringify(await Promise.all([cablage, ancien, baies, point].map((x) => api<{ fields: unknown; rev: number }>(page, 'items.get', { id: x.id }))));
 
   // Geste du chef de projet : Claire est en surcharge ; il ouvre la simulation depuis sa ligne.
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await vuePortefeuille(page, 'Charge partagée');
   const claire = page.locator('tr[data-resource="Claire"]');
   await expect(page.locator('[data-portfolio="surcharges"]')).toContainText('Surcharge : Claire');

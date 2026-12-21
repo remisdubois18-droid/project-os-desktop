@@ -18,6 +18,7 @@ import { launch, sandbox, shot } from './app';
 import { ok } from './helpers/fin-b2-api';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 
 const lanAddress = (): string | null =>
   Object.values(networkInterfaces())
@@ -78,6 +79,7 @@ test('transcription en ligne : « la voix part telle quelle » est dit avant la 
     await ouvrirProjet(page, 'Projet voix');
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /Comité de pilotage/ }).click();
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const card = page.locator(`[data-recording-panel="${meeting.id}"]`).locator('[data-recording="comite.wav"]');
     await expect(card).toBeVisible();
     const where = card.getByLabel('Où transcrire ?');

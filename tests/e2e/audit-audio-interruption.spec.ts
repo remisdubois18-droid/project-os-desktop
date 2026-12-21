@@ -6,6 +6,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(async ([m, p]) => {
@@ -50,6 +51,7 @@ for (const paused of [false, true]) for (const keep of [true, false]) {
           return stream;
         };
       });
+      await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
       const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);
       await panel.getByRole('button', { name: 'Démarrer l’enregistrement' }).click();
       const caps = () => api<Captures>(page, 'recordings.captures', { meetingId: meeting.id });

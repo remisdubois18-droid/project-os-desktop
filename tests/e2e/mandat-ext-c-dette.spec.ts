@@ -33,7 +33,7 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 }
 
 async function openSharedWorkload(page: Page) {
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await vuePortefeuille(page, 'Charge partagée');
 }
 

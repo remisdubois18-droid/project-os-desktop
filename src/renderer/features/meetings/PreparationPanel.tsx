@@ -255,6 +255,8 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
   const reports = useQuery(() => call('report.list', { projectId }), [projectId]);
   // Point remis par « Préparer la réunion de comité… » (seance-points) : lu au montage, retiré ensuite (une seule remise).
   const [reportId, setReportId] = useState(() => peekSeanceReport(meetingId) ?? '');
+  // Audit du 21/12 (NOV-06) : le dossier est replié, sauf quand un point vient d'y être remis (le geste attendu est dedans).
+  const [handed] = useState(() => reportId !== '');
   useEffect(() => {
     takeSeanceReport(meetingId);
   }, [meetingId]);
@@ -318,8 +320,10 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
     }, (a) => (a ? `Version jointe au dossier de séance : ${a.fileName}` : 'Rien n’a été joint'));
 
   return (
-    <section className="meetings-block" aria-labelledby="meetings-seance-h" data-seance-dossier>
-      <h3 id="meetings-seance-h">Dossier de séance</h3>
+    <details className="meetings-block meetings-fold" data-seance-dossier open={handed}>
+      <summary>
+        <h3 id="meetings-seance-h">Dossier de séance</h3> <span className="muted small">— {plural(detail.attachments.length, 'pièce jointe', 'pièces jointes', 'aucune pièce jointe')}, répétition, reprise de la réunion précédente</span>
+      </summary>
       <p className="small muted">Composez le dossier à partir d’un point d’avancement, de la réunion précédente et des versions des documents du projet. Chaque reprise est un geste de votre part.</p>
       <ErrorBanner error={error} />
 
@@ -423,7 +427,7 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
       )}
       <AttachmentList attachments={detail.attachments} />
       <Rehearse detail={detail} />
-    </section>
+    </details>
   );
 }
 
@@ -651,7 +655,7 @@ export function PreparationPanel({ detail, ctx }: { detail: MeetingDetail; ctx: 
         <h3 id="meetings-agenda-h">Ordre du jour</h3>
         <ErrorBanner error={error} />
         {detail.agenda.length === 0 ? (
-          <p className="muted">Aucun point pour l’instant. Ajoutez des points libres ou reprenez des éléments du dossier ci-dessous.</p>
+          <p className="muted">Aucun point pour l’instant. Ajoutez des points libres ou reprenez des éléments du projet (bloc « Éléments du projet à proposer », plus bas).</p>
         ) : (
           <ol className="meetings-agenda">
             {detail.agenda.map((p, i) => {
@@ -703,8 +707,12 @@ export function PreparationPanel({ detail, ctx }: { detail: MeetingDetail; ctx: 
       <BeforeSession detail={detail} ctx={ctx} />
       <SeanceDossier detail={detail} ctx={ctx} previousMeetingId={prep.data?.previousMeeting?.id ?? null} />
 
-      <section className="meetings-block" aria-labelledby="meetings-dossier-h">
-        <h3 id="meetings-dossier-h">Dossier de préparation</h3>
+      {/* Audit du 21/12 (NOV-06, ERG-02) : suggestions repliées ; le nombre d'éléments est dit dans l'intitulé. */}
+      <details className="meetings-block meetings-fold" data-prep-dossier>
+        <summary>
+          <h3 id="meetings-dossier-h">Éléments du projet à proposer</h3>{' '}
+          {prep.data && <span className="muted small">({plural(prep.data.sections.reduce((n, s) => n + s.entries.filter((e) => !e.inAgenda).length, 0), 'élément', 'éléments', 'aucun élément')} hors ordre du jour)</span>}
+        </summary>
         {prep.error && <ErrorBanner error={prep.error} />}
         {!prep.data ? (
           <Spinner />
@@ -752,7 +760,7 @@ export function PreparationPanel({ detail, ctx }: { detail: MeetingDetail; ctx: 
             ))}
           </>
         )}
-      </section>
+      </details>
     </div>
   );
 }

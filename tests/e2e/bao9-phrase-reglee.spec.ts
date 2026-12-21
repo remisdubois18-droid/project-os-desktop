@@ -23,6 +23,7 @@ import { stubBrowser } from './helpers/navigateur-m365';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { nouvelleConnexion } from './helpers/connecteurs';
 import { autresGestes } from './helpers/autres-gestes';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -133,6 +134,7 @@ test('phrase réglée par l’espace puis par le projet : refus de la liste ferm
     const openMeeting = async () => {
       await ongletProjet(page, 'Réunions', { exact: true });
       await page.locator('.meetings-row[data-item-ref="R-1"]').click();
+      await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
       await expect(page.locator('.meetings-meeting[data-meeting-ref="R-1"]')).toBeVisible();
     };
     await openMeeting();

@@ -244,6 +244,34 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Créer un livrable avec son modèle, remplacer un brouillon de modèle, diffuser une édition dans un nouveau document,
   ajouter une personne avec sa capacité, ou changer l’état d’une fiche suivie sur le tableau : en cas d’arrêt en cours
   de route, rien n’est enregistré à moitié ; on recommence simplement le geste.
+- Réunion, onglet « Préparation » : on voit d’abord les participants, l’ordre du jour, puis l’horaire et le lieu. Le test
+  du micro, le son d’essai, la transcription et l’accord d’enregistrement sont rangés sous « Enregistrer la réunion
+  (facultatif) » ; le dossier de séance et les éléments du projet à proposer sont aussi repliés.
+- Compte rendu : chaque point de l’ordre du jour est repris en sous-titre, même sans note ; une rubrique vide s’affiche
+  vide avec un exemple en gris, au lieu de « Aucun élément. » à effacer. Les boutons s’appellent « Commencer le compte
+  rendu » et « Valider le compte rendu ».
+- Budget : une phrase en tête donne l’enveloppe, les montants et le reste disponible (avec un lien pour saisir
+  l’enveloppe si elle manque) ; viennent ensuite les alertes et les lignes. Les indicateurs, la prévision et les
+  graphiques sont rangés sous « Détail des calculs ». Le bouton de création s’appelle « + Ligne budgétaire ».
+- Planning : un bouton « + Action » en haut de la page. Sans élément daté, une phrase dit comment y faire paraître une
+  action, sans frise vide ni bouton d’export.
+- Risques : « Créer une action de traitement » et « Le risque s’est réalisé » sont juste après le titre du risque,
+  visibles sans faire défiler le tableau vers la droite.
+- Fiche projet : seules les versions plus récentes de la méthode sont proposées ; sinon « Votre méthode est à jour ».
+  Revenir à une version antérieure reste possible sous « Détails techniques ».
+- Un lien « Corbeille du projet » sous le menu du projet ouvre les éléments supprimés.
+- Partie « Portefeuille » : elle s’ouvre sur la synthèse, renommée « Vue d’ensemble » ; « Projets » vient juste après.
+- Réunion : le bloc « Enregistrement, transcription, sondages et envois » est replié, sauf dans l’onglet « Tenue ». Si vous
+  le dépliez ou le repliez, ce choix est gardé sur le poste.
+- Tableau de bord : il tient sur un écran. En haut, les retards, le prochain jalon, la prochaine action et la prochaine
+  réunion ; une action déjà en retard n’est plus répétée dans « Prochaine action ». La météo, les risques, le budget, les
+  documents et l’activité récente sont sous « Voir le détail ».
+- Fiche d’une action : le responsable et l’échéance sont juste sous le titre ; la barre de mise en forme n’apparaît que
+  quand vous écrivez dans la description ; copier, garder comme modèle, sous-éléments et répétition sont sous « Plus
+  d’options ». « Enregistrer » est grisé quand il n’y a rien à enregistrer, et « Donnez un titre » est écrit sous
+  « Créer » grisé.
+- Après une suppression, la notification nomme l’élément et propose « Annuler » pendant au moins 10 secondes, ainsi que
+  « Voir les éléments supprimés ».
 - Fiche d’un élément : si l’élément est modifié ailleurs pendant votre saisie (bouton de la carte, Gantt, autre écran), un
   bandeau le dit, les champs que vous n’avez pas touchés montrent la version à jour, et « Enregistrer » n’envoie que vos
   changements : une échéance changée ailleurs n’est plus remise à l’ancienne date sans prévenir. Si le même champ a été

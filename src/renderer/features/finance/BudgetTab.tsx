@@ -33,6 +33,7 @@ import { BudgetOutlookResources } from './BudgetOutlookResources';
 import { EarnedValueSection } from './EarnedValueSection';
 import {
   BUDGET_NOT_TRACKED,
+  BudgetHeadlineLine,
   BudgetOutlookNatures,
   BudgetOutlookSection,
   BudgetOutlookYears,
@@ -45,6 +46,7 @@ import {
 } from './BudgetOutlookSection';
 import type { ProjectContext } from '../types';
 import { projectWritable } from '../../../core/domain/project-writable';
+import './budget-tete.css';
 
 export function NotConfigured({ what, text, issues, testId }: { what: string; text: string; issues: Issue[]; testId: string }) {
   return (
@@ -128,6 +130,10 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
   const def = ctx.method.definition;
   const writable = projectWritable(ctx.project);
   const overrunDeps = { def, cfgs: resolveFinanceConfig(def).config?.budget?.types ?? [] };
+  // NOV-12 : où se saisit l'enveloppe — la section de la fiche projet qui porte son champ (« Fiche projet › Cadrage »).
+  const envelopeField = resolveFinanceConfig(def).config?.budget?.envelopeField;
+  const envelopeSection = envelopeField ? def.projectForm?.sections.find((x) => x.fields.includes(envelopeField)) : undefined;
+  const envelopeWhere = envelopeSection ? `Fiche projet › ${envelopeSection.label}` : 'Fiche projet';
   const canWriteOverrun = writable;
   const explanation = (key: string) => s.explanations.find((e) => e.key === key);
   const kpis = [
@@ -159,7 +165,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
           {writable &&
             s.types.map((t) => (
               <Button key={t.typeKey} variant="primary" onClick={() => ctx.createItem(t.typeKey)}>
-                Nouvel élément : {t.label}
+                + {t.label}
               </Button>
             ))}
         </div>
@@ -176,36 +182,15 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
           // S2 (audit de simplicité) : un seul bouton bleu, le premier type ; les autres en boutons ordinaires.
           s.types.map((t, i) => (
             <Button key={t.typeKey} variant={i === 0 ? 'primary' : 'secondary'} onClick={() => ctx.createItem(t.typeKey)}>
-              Nouvel élément : {t.label}
+              + {t.label}
             </Button>
           ))}
         <BudgetExportButton projectId={ctx.project.id} projectName={ctx.project.name} projectCode={ctx.project.code ?? null} />
       </div>
 
-      <div className="finance-kpis">
-        {kpis.map((k) => (
-          <section key={k.key} className="finance-kpi" aria-labelledby={`finance-kpi-${k.key}`} data-finance={`total-${k.key}`}>
-            <h2 id={`finance-kpi-${k.key}`}>{k.label}</h2>
-            <p className="finance-kpi-value">
-              <Amount value={k.value} currency={s.currency} />
-            </p>
-            <HowComputed>{explanation(k.key)?.text}</HowComputed>
-          </section>
-        ))}
-        {untracked.map((m) => (
-          <section key={m.key} className="finance-kpi" aria-labelledby={`finance-kpi-${m.key}`} data-finance={`total-${m.key}`}>
-            <h2 id={`finance-kpi-${m.key}`}>Total {m.label.toLowerCase()}</h2>
-            <p className="finance-kpi-value">
-              <OutlookAmount value={null} currency={s.currency} reason={BUDGET_NOT_TRACKED} />
-            </p>
-            <p className="small muted finance-how">{BUDGET_NOT_TRACKED} : aucun type de ligne ne désigne ce montant.</p>
-          </section>
-        ))}
-      </div>
-
-      <BudgetOutlookSection summary={s} />
-      <BudgetOutlookResources summary={s} />
-      <EarnedValueSection projectId={ctx.project.id} />
+      {/* Audit du 21/12/2026 (NOV-12) : une phrase en tête (enveloppe, montants, reste disponible), puis les alertes et les lignes ;
+          les indicateurs, la prévision, les graphiques et les ventilations sont rangés sous « Détail des calculs », replié. */}
+      <BudgetHeadlineLine summary={s} onEnterEnvelope={writable ? () => ctx.showTab('sheet') : undefined} where={envelopeWhere} />
 
       <section className={`finance-block ${s.alerts.some((a) => a.level === 'danger') ? 'finance-block-danger' : ''}`} aria-labelledby="finance-alerts-title" data-finance="alertes">
         <h2 id="finance-alerts-title">Alertes ({s.alerts.length})</h2>
@@ -232,10 +217,6 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
 
       <BudgetOverrunSection projectId={ctx.project.id} summary={s} def={def} onOpenItem={ctx.openItem} />
 
-      <BudgetChart summary={s} />
-
-      <BudgetOutlookYears summary={s} />
-
       <section className="finance-block" aria-labelledby="finance-lines-title" data-finance="lignes">
         <h2 id="finance-lines-title">Lignes ({s.lines.length})</h2>
         {s.lines.length === 0 ? (
@@ -261,7 +242,11 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                       {c.label}
                     </th>
                   ))}
-                  {o && <th scope="col">Origine du coût final estimé</th>}
+                  {o && (
+                    <th scope="col" className="finance-origin-col">
+                      Origine du coût final estimé
+                    </th>
+                  )}
                   <th scope="col">Alerte</th>
                 </tr>
               </thead>
@@ -339,25 +324,57 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
         )}
       </section>
 
-      <div className="finance-grid">
-        {s.byCategory.length > 0 && <GroupTable title="Par catégorie" groups={s.byCategory} summary={s} testId="par-categorie" />}
-        <GroupTable title="Par état" groups={s.byState} summary={s} testId="par-etat" />
-        <BudgetOutlookNatures summary={s} />
-      </div>
+      <details className="finance-block finance-details" data-finance="detail-calculs">
+        <summary>Détail des calculs : indicateurs, prévision, graphiques et ventilations</summary>
+        <div className="finance-kpis">
+          {kpis.map((k) => (
+            <section key={k.key} className="finance-kpi" aria-labelledby={`finance-kpi-${k.key}`} data-finance={`total-${k.key}`}>
+              <h2 id={`finance-kpi-${k.key}`}>{k.label}</h2>
+              <p className="finance-kpi-value">
+                <Amount value={k.value} currency={s.currency} />
+              </p>
+              <HowComputed>{explanation(k.key)?.text}</HowComputed>
+            </section>
+          ))}
+          {untracked.map((m) => (
+            <section key={m.key} className="finance-kpi" aria-labelledby={`finance-kpi-${m.key}`} data-finance={`total-${m.key}`}>
+              <h2 id={`finance-kpi-${m.key}`}>Total {m.label.toLowerCase()}</h2>
+              <p className="finance-kpi-value">
+                <OutlookAmount value={null} currency={s.currency} reason={BUDGET_NOT_TRACKED} />
+              </p>
+              <p className="small muted finance-how">{BUDGET_NOT_TRACKED} : aucun type de ligne ne désigne ce montant.</p>
+            </section>
+          ))}
+        </div>
 
-      {others.length > 0 && (
-        <section className="finance-block" aria-label="Comment ces résultats sont calculés" data-finance="explications">
-          <OtherActions label="Comment ces résultats sont calculés">
-            <ul className="finance-explain">
-              {others.map((e) => (
-                <li key={e.key}>
-                  <strong>{e.label} :</strong> {e.text}
-                </li>
-              ))}
-            </ul>
-          </OtherActions>
-        </section>
-      )}
+        <BudgetOutlookSection summary={s} />
+        <BudgetOutlookResources summary={s} />
+        <EarnedValueSection projectId={ctx.project.id} />
+
+        <BudgetChart summary={s} />
+
+        <BudgetOutlookYears summary={s} />
+
+        <div className="finance-grid">
+          {s.byCategory.length > 0 && <GroupTable title="Par catégorie" groups={s.byCategory} summary={s} testId="par-categorie" />}
+          <GroupTable title="Par état" groups={s.byState} summary={s} testId="par-etat" />
+          <BudgetOutlookNatures summary={s} />
+        </div>
+
+        {others.length > 0 && (
+          <section className="finance-block" aria-label="Comment ces résultats sont calculés" data-finance="explications">
+            <OtherActions label="Comment ces résultats sont calculés">
+              <ul className="finance-explain">
+                {others.map((e) => (
+                  <li key={e.key}>
+                    <strong>{e.label} :</strong> {e.text}
+                  </li>
+                ))}
+              </ul>
+            </OtherActions>
+          </section>
+        )}
+      </details>
     </div>
   );
 }

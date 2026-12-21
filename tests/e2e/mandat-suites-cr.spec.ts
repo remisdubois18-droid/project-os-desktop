@@ -20,6 +20,7 @@ import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { join } from 'node:path';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -132,6 +133,7 @@ async function lever(page: Page, ref: string, title: string): Promise<void> {
 const ouvrirReunion = async (page: Page, ref: string): Promise<Locator> => {
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator(`.meetings-row[data-item-ref="${ref}"]`).click();
+  await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
   const m = page.locator(`.meetings-meeting[data-meeting-ref="${ref}"]`);
   await expect(m).toBeVisible();
   return m;
@@ -269,12 +271,12 @@ test('suites du compte rendu : adresse facultative et « Ajouter les participant
     await expect(m.locator('[data-meeting-state="held"]')).toBeVisible();
     await m.getByRole('tab', { name: 'Compte rendu' }).click();
     const levee = `Réserve RS-2 « Housses manquantes » levée le ${formatDateFr(today)}`;
-    await expect(m.getByLabel('Faits et échanges')).toHaveValue(`2. RS-2 — Housses manquantes\n   ${levee}`);
+    await expect(m.getByLabel('Faits et échanges')).toHaveValue(`1. RS-1 — Test hors ligne non fait\n\n2. RS-2 — Housses manquantes\n   ${levee}`);
     await expect(m.getByLabel('Réserves ouvertes')).toHaveValue('- RS-1 Test hors ligne non fait (Acteur : Marie Martin) — état : Ouverte');
     await shot(page, 'mandat-suites-cr-02-levee-proposee', {
       hideNotifications: true,
     });
-    await m.getByRole('button', { name: 'Publier la version 1' }).click();
+    await m.getByRole('button', { name: 'Valider le compte rendu' }).click();
     await expect(m.locator('details[data-version="1"]')).toContainText('Figée');
     await expect(m.locator('details[data-version="1"]')).toContainText(levee);
     await expect(m.locator('[data-day-state="same"]')).toContainText('Rien n’a changé depuis.');
@@ -289,7 +291,7 @@ test('suites du compte rendu : adresse facultative et « Ajouter les participant
     await m.getByLabel('Faits et échanges').fill(`2. RS-2 — Housses manquantes (coquille corrigée)\n   ${levee}`);
     await m.getByRole('button', { name: 'Enregistrer les corrections' }).click();
     await m.getByLabel('Motif de la correction').fill('Coquille');
-    await m.getByRole('button', { name: 'Publier la version 2' }).click();
+    await m.getByRole('button', { name: 'Valider la version 2' }).click();
     const v2 = m.locator('details[data-version="2"]');
     await expect(v2).toContainText('Figée');
     await expect(v2).toContainText('RS-1 Test hors ligne non fait');
@@ -322,7 +324,7 @@ test('suites du compte rendu : adresse facultative et « Ajouter les participant
     await m.getByRole('button', { name: 'Régénérer à partir de la réunion' }).click();
     await m.getByLabel(/Reprendre l’état d’aujourd’hui des éléments liés/).check();
     await m.getByRole('button', { name: 'Confirmer la régénération' }).click();
-    await expect(m.getByLabel('Réserves ouvertes')).toHaveValue('Aucun élément.');
+    await expect(m.getByLabel('Réserves ouvertes')).toHaveValue('');
     await expect(m.locator('[data-day-state="same"]')).toContainText('repris à votre demande');
 
     // Journal de la réunion : jamais l'adresse d'un participant en clair (la trace d'envoi garde ses destinataires, règle des envois).

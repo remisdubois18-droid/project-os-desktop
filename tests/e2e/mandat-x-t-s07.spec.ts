@@ -23,6 +23,7 @@ import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet as ouvrirLeProjet, rubrique } from './helpers/espaces';
 import { vuePortefeuille } from './helpers/vues-portefeuille';
+import { deplierDetailTableauDeBord } from './helpers/blocs-replies';
 
 const FERME = '2027-03-03';
 
@@ -112,13 +113,14 @@ test('S07-c, S07-d : site fermé, jalon glissé ; même date au planning, au Gan
     await sw.getByRole('radio', { name: 'Frise' }).check();
 
     // Feuille de route du portefeuille : le même jalon, la même date.
-    await rubrique(page, 'Portefeuille');
+    await rubrique(page, 'Vue d’ensemble');
     await vuePortefeuille(page, 'Feuille de route');
     await expect(page.locator('[data-roadmap-row="Équipement des écoles"] [data-roadmap-milestone="J-1"]')).toHaveAttribute('title', 'J-1 Livraison du fournisseur : 03/03/2027');
 
     // Écart : « +1 jour de travail » (mercredi fermé non compté), aux Références puis au rapport du point.
     await ecartsLus(page, '+1 jour de travail');
     await ongletProjet(page, 'Tableau de bord');
+    await deplierDetailTableauDeBord(page); // ERG-11 (audit du 21/12) : encarts des modules sous « Voir le détail »
     await page.locator('[data-cockpit="meteo"]').getByRole('button', { name: 'Points d’avancement' }).click();
     const tab = page.getByTestId('reports-tab');
     await tab.getByRole('button', { name: 'Nouveau point' }).click();

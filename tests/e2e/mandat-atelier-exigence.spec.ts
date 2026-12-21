@@ -18,6 +18,7 @@ import { api, type SurveyLite } from '../fixtures/sondages/e2e';
 import { cycleV_2_3_0 } from '../../src/core/methods/library';
 import { fromTemplate } from '../../src/core/surveys';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 
 interface ProposalLite {
   id: string;
@@ -61,6 +62,7 @@ test('atelier-exigence : depuis la synthèse d’un sondage, proposer une exigen
 
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator(`.meetings-row[data-item-ref="${m.meeting.ref}"]`).click();
+  await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
   const view = page.locator(`.meetings-meeting[data-meeting-ref="${m.meeting.ref}"]`);
   const card = view.locator(`[data-survey="reunion"] [data-survey-meeting-item="${draft.id}"]`);
   await expect(card).toHaveAttribute('data-survey-state', 'closed');

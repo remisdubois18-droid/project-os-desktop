@@ -14,6 +14,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot, type Sandbox, arretBrutal } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(async ([m, p]) => {
@@ -50,6 +51,7 @@ async function ouvrirTenue(page: Page): Promise<Locator> {
   await ouvrirProjet(page, 'Tablettes', { exact: true });
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
+  await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
   const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
   await r1.getByRole('tab', { name: 'Tenue' }).click();
   await expect(r1.locator('[data-console-current]')).toHaveText('Budget');
@@ -78,6 +80,7 @@ test('r1-public (a, b) : en cours, suspendu, repris, arrêté ; écran noir masq
         await expect(bandeau(pub)).toBeHidden();
         await expect(r1.locator('[data-public-collecte]')).toHaveCount(0);
 
+        await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
         const panel = page.locator(`[data-recording-panel="${meetingId}"]`);
         await panel.getByRole('button', { name: 'Démarrer l’enregistrement' }).click();
         await expect(panel.locator('[data-capture]')).toHaveAttribute('data-capture', 'en-cours');
@@ -133,6 +136,7 @@ test('r1-public (c) : fermeture brutale pendant la capture → « Enregistrement
     const meetingId = await preparer(page, s, true);
     const caps = () => api<{ status: string; bytes: number }[]>(page, 'recordings.captures', { meetingId });
     for (const geste of ['Supprimer', 'Conserver la partie enregistrée'] as const) {
+      await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
       const panel = page.locator(`[data-recording-panel="${meetingId}"]`);
       await panel.getByRole('button', { name: 'Démarrer l’enregistrement' }).click();
       // D-360 : au second tour, la capture supprimée du premier (8 Ko) restait la dernière de la liste tant que la nouvelle
