@@ -96,6 +96,9 @@ if (isMain) {
   if (aBaisser.length) console.log(`Plafond à baisser (${PLAFOND}) :\n- ${aBaisser.join('\n- ')}`);
   if (trop.length) {
     console.error(`Essais ignorés au-delà du plafond (${PLAFOND}) : un composant manque sur le poste d'essai, ou un essai a été mis de côté.\n- ${trop.join('\n- ')}`);
+    // Relevé de ce passage, à recopier dans le plafond seulement si l'écart est voulu (raison dite dans la demande).
+    const releve = Object.fromEntries([...parFichier].filter(([, v]) => v.ignores > 0).map(([f, v]) => [f, v.ignores]));
+    console.error(`Relevé de ce passage : ${JSON.stringify(releve)}`);
     process.exit(1);
   }
   console.log('Essais ignorés : aucun fichier au-delà de son plafond.');

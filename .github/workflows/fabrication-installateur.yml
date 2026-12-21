@@ -51,15 +51,14 @@ jobs:
           enableCrossOsArchive: true
 
   installateur:
-    name: Installateur Windows et attestation de provenance
+    name: Installateur Windows
     needs: composant-one
     runs-on: windows-2022
     timeout-minutes: 120
+    # Aucun droit d'attestation ici : ce travail lance `npm ci` (scripts d'installation des dépendances) et toute la
+    # construction ; le jeton qui signe l'attestation n'existe que dans le travail « attester », qui ne lance aucun code du dépôt.
     permissions:
       contents: read
-      # Attestation de provenance : jeton OIDC (certificat Sigstore) et écriture de l'attestation ; rien d'autre.
-      id-token: write
-      attestations: write
     steps:
       - name: Garder les octets du dépôt
         shell: pwsh
@@ -128,10 +127,6 @@ jobs:
           $hash = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  $($setup.Name)" | Out-File -FilePath "release/Project-OS-Setup-$version.exe.sha256" -Encoding ascii
           "### Installateur fabriqué`n`n$($setup.Name) : $([math]::Round($setup.Length / 1MB)) Mo, SHA-256 ``$hash``, commit ``$env:GITHUB_SHA``" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-      - name: Attestation de provenance de l'installateur
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-path: release/Project-OS-Setup-*.exe
       - name: Déposer l'installateur et son empreinte (7 jours)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # même révision que la Recette Windows
         with:
@@ -141,3 +136,27 @@ jobs:
             release/Project-OS-Setup-*.exe.sha256
           retention-days: 7
           if-no-files-found: error
+
+  attester:
+    name: Attestation de provenance de l'installateur
+    needs: installateur
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # Attestation de provenance : jeton OIDC (certificat Sigstore) et écriture de l'attestation ; rien d'autre.
+      id-token: write
+      attestations: write
+    steps:
+      - name: Reprendre l'installateur déposé par la construction
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installateur-${{ github.sha }}
+          path: installateur
+      - name: Contrôler l'empreinte annoncée par la construction
+        working-directory: installateur
+        run: sha256sum --check --strict Project-OS-Setup-*.exe.sha256
+      - name: Attester la provenance de l'installateur
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: installateur/Project-OS-Setup-*.exe
