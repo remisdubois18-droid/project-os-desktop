@@ -64,7 +64,8 @@ export const NOT_OPENABLE_REFUSAL =
   'Project OS n’ouvre pas ce type de fichier, pour ne jamais lancer un programme par un clic. Le fichier est gardé : utilisez « Afficher dans le dossier » pour le retrouver.';
 
 /** Phrase d'état quand un type non ouvrable est montré dans son dossier (SEC-N18). */
-export const NOT_OPENABLE_SHOWN = 'Fichier montré dans son dossier : Project OS n’ouvre pas ce type de fichier, pour ne jamais lancer un programme par un clic.';
+export const NOT_OPENABLE_SHOWN =
+  'Fichier montré dans son dossier : ce type de fichier peut lancer un programme, Project OS ne l’ouvre pas. Ne l’ouvrez vous-même que si vous savez d’où il vient.';
 
 /** Dernière extension d'un nom (point compris, minuscules, points et espaces finaux retirés) ; vide si aucune. */
 function lastExtension(name: string): string {

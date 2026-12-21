@@ -15,7 +15,9 @@ class ScreenLoadError extends Error {}
 
 /**
  * Lecture manquée : « Cet écran n'a pas pu être chargé. » et « Réessayer », à la place de l'écran seul (le reste de la fenêtre
- * reste utilisable). Toute autre erreur suit son chemin habituel, vers la barrière d'erreur la plus proche.
+ * reste utilisable). Toute autre erreur suit son chemin habituel, vers la barrière d'erreur la plus proche : celle de l'écran
+ * (`error-boundary.tsx`, posée par `WorkspaceLayout.tsx`), d'une fenêtre de dialogue, ou à défaut celle de toute la fenêtre
+ * (`main.tsx`) — audit du 21/12/2026, RCI-02.
  */
 class LoadBoundary extends Component<{ render: () => ReactNode }, { error: unknown; attempt: number }> {
   override state = { error: null as unknown, attempt: 0 };

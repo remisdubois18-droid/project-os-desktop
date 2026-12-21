@@ -251,6 +251,54 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Quand une lecture échoue, l’écran le dit (« Impossible de lire … ») avec un bouton « Réessayer », au lieu d’afficher un
   faux « Aucun jalon à venir », « Aucune proposition » ou une fiche sans boutons de statut. Concerne pour l’instant le
   tableau de bord, la fiche d’un élément et la clôture du projet.
+- Si un écran rencontre un problème d’affichage, seul cet écran est remplacé par un message avec « Réessayer cet écran » :
+  le menu reste disponible. Si toute la fenêtre est touchée, un message propose « Recharger la fenêtre » au lieu d’une
+  fenêtre grise. Le journal technique note ces incidents et les arrêts anormaux de l’application, sans aucune donnée
+  personnelle.
+- Import d’un fichier de méthode : sans signature reconnue, l’auteur est dit « écrit dans le fichier, non vérifié » et le
+  code de contrôle ne passe plus pour une preuve d’origine ; ajouter une nouvelle version à une méthode déjà utilisée
+  demande d’écrire le nom de la méthode. La fiche du projet signale une version « importée d’un fichier » avant de migrer.
+- Une présentation piégée (qui annonce un contenu énorme une fois décompressée) est refusée à l’import, et l’aperçu ou
+  l’export PDF ne bloque plus la mémoire de l’ordinateur.
+- Un document produit depuis un modèle reçu de l’extérieur (par courriel, par exemple) garde sous Windows la marque
+  « venu d’Internet » du modèle : Word l’ouvre en mode protégé, ses macros restent bloquées.
+- Pièce jointe d’une carte qui peut lancer un programme : « Ouvrir » la montre dans son dossier avec un avis visible, et un
+  nom de fichier qui cache son vrai type (lettres inversées) est refusé.
+- Une aide compilée, une image disque, un complément Excel, une connexion à distance ou un paquet d’installation ne
+  peuvent plus être joints à une carte : un message explique pourquoi. Les pièces déjà jointes restent là.
+- Le texte des PDF reçus est lu dans un espace fermé, sans accès au réseau ni aux fichiers de l’ordinateur.
+- Project OS refuse de démarrer s’il est lancé avec des options de développement qui retireraient ses protections (par
+  exemple un raccourci modifié) : un message le dit, rien n’est ouvert.
+- Un dossier choisi avec « Parcourir… » ne sert plus qu’au geste pour lequel on l’a choisi (import de documents, copie
+  de l’espace, dossier des documents…), et en lecture seule quand le geste ne fait que lire. Le dossier choisi pour créer
+  ou ouvrir un espace ne donne aucun autre accès. Un dossier trop large (le disque C: entier, votre dossier personnel, un
+  dossier de Windows) est refusé avec un message : choisissez un dossier plus précis ou une clé USB.
+- Un fichier de projet reçu n’est lu que s’il est dans le dossier partagé du projet ou choisi par vous ; un chemin réseau
+  tapé n’est plus contacté avant d’avoir été choisi.
+- Les aperçus PDF restés dans le dossier temporaire après un arrêt brutal sont effacés au lancement suivant.
+- L’installation d’une extension qui peut lire vos données et joindre Internet affiche un avertissement qui nomme les
+  adresses jointes.
+- Project OS vérifie, avant de les charger, que son module de base de données et son moteur de transcription n’ont pas
+  été modifiés depuis l’installation.
+- Aide : un nouvel onglet « Comment faire… » répond pas à pas à douze questions courantes (créer un projet, ajouter une
+  tâche, préparer une réunion, faire le compte rendu, rédiger la note de cadrage, suivre le budget, sauvegarder, rouvrir
+  son espace, mot de passe oublié, corbeille, changer son nom, imprimer). Le guide complet se lit aussi dans l'Aide, et
+  l'onglet « État de vérification », destiné à l'équipe du produit, a été retiré.
+- « Rechercher ou demander » (Ctrl + K) comprend « aide », « ajouter une tâche », « budget » ou « note de cadrage » même
+  sans projet ouvert : il propose la fiche de l'Aide qui répond. Les cases « archivés » et « corbeille » sont rangées sous
+  « Plus de critères ».
+- Création de l'espace : « Votre nom » est visible ; écrivez-y votre prénom et votre nom (ils apparaissent dans
+  l'historique et dans les fichiers échangés) ; dans les listes de personnes, « Moi (votre nom) » vient en premier. Sur un
+  poste neuf, « Restaurer une sauvegarde… » est visible sous la carte, et reprend l'espace sous son nom d'origine.
+- Création de l'espace : un mot de passe refusé n'est plus expliqué deux fois. Garder un dossier synchronisé (OneDrive,
+  Dropbox…) demande de cocher une case qui rappelle le risque.
+- Réouverture : la case « Afficher le mot de passe » montre ce que vous tapez ; après un mot de passe refusé, « Mot de
+  passe oublié ? » explique ce qu'il est possible de faire.
+- « Nouveau projet » plus court : une phrase par méthode (le détail sous « Voir le détail »), plus de numéros de version ;
+  à l'étape suivante, seuls le nom, le responsable, la date de fin et les champs obligatoires sont montrés, le reste du
+  cadrage est replié et se complète
+  aussi plus tard dans la Fiche projet.
+- Le guide d'utilisation ne parle plus que de l'utilisation de l'application, sans références internes.
 - Méthodes, brouillon d’une méthode : les réglages ne sont plus cachés sous « Plus d’options » puis « Réglages
   détaillés ». Une bascule visible, « Vue simple » ou « Réglages avancés », est en haut de l’éditeur ; les dix parties
   gardent leurs noms et sont rangées en trois familles (Contenu, Règles et contrôles, Affichage).

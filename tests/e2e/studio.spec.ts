@@ -232,7 +232,7 @@ test('packs : export, import dans un autre espace sans remplacement, persistance
   await choisirFichier(dialog, packFile, 'open');
   await expect(dialog.getByLabel('Aperçu du fichier de méthode')).toContainText('Méthode partagée');
   await expect(dialog.getByLabel('Aperçu du fichier de méthode')).toContainText('Types d’éléments : Tâche');
-  await expect(dialog).toContainText('Nouvelle version');
+  await expect(dialog).toContainText('Nouvelle méthode');
   await shot(page, 'studio-08-apercu-import');
   await dialog.getByRole('button', { name: 'Importer', exact: true }).click();
   await expect(dialog).toBeHidden();

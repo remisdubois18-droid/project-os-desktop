@@ -181,7 +181,7 @@ function CopyOffer({ onAnswered }: { onAnswered: () => void }) {
     });
   const choose = () =>
     act(async () => {
-      const dir = await call('shell.chooseDirectory', { title: 'Dossier de la copie de l’espace (clé USB, disque externe…)' });
+      const dir = await call('shell.chooseDirectory', { title: 'Dossier de la copie de l’espace (clé USB, disque externe…)', purpose: 'backupDestination' });
       if (dir) await schedule(dir);
     });
   const later = () =>

@@ -157,19 +157,19 @@ test('clavier seul : Ctrl + K, saisie, Tab dans l’ordre, flèches, Entrée ; �
   await expect(field(page)).toBeFocused();
   await field(page).fill('déménagement');
   await announces(page, '3 résultats');
-  // Ordre de tabulation : champ, archivées, corbeille, ordre, la liste (un seul arrêt).
+  // Ordre de tabulation : champ, la liste (un seul arrêt), puis « Plus de critères » (NOV-16 : après les résultats), archivées,
+  // corbeille, ordre.
+  await page.keyboard.press('Tab');
+  await expect(dialog(page).getByRole('listbox')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dialog(page).locator('[data-search-criteria] > summary')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(dialog(page).getByLabel('Chercher aussi dans les éléments archivés')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(dialog(page).getByLabel('Chercher aussi dans la corbeille')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(dialog(page).getByLabel('Ordre des résultats')).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(dialog(page).getByRole('listbox')).toBeFocused();
-  await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Shift+Tab');
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Shift+Tab');
   await expect(field(page)).toBeFocused();
   // Flèches : l'option active change ; Entrée l'ouvre.
   await page.keyboard.press('ArrowDown');

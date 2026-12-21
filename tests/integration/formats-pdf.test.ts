@@ -162,7 +162,8 @@ describe('FMT-4 : aperçu fidèle', () => {
     expect(readFileSync(a.path).subarray(0, 5).toString('latin1')).toBe('%PDF-');
     const b = await app.call('documents.previewPdf', { documentId });
     expect(b.path).toBe(a.path);
-    expect(readdirSync(previews)).toEqual([`${documentId}-v1.pdf`]);
+    // FDP-05 : le dossier porte aussi le numéro de son processus (`.processus`), pour le ménage après un arrêt brutal.
+    expect(readdirSync(previews).sort()).toEqual(['.processus', `${documentId}-v1.pdf`]);
     // L-12 : fermeture de l'espace : dossier des aperçus vidé et retiré (`dispose` des services de la session).
     await app.call('workspace.close', {});
     expect(existsSync(previews)).toBe(false);

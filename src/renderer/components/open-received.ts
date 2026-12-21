@@ -3,7 +3,8 @@
  * de l'audit du 17/12 : SEC-R01, SEC-N17) : pièce d'une carte, pièce jointe d'une réunion ou de sa copie invitée, fichier
  * des diapositives, version de modèle.
  *
- * - Type hors de la liste autorisée (SEC-N18, D-377) : le fichier est montré dans son dossier, jamais confié au système.
+ * - Type hors de la liste autorisée (SEC-N18, D-377) : le fichier est montré dans son dossier, jamais confié au système ; une
+ *   pièce reçue reçoit d'abord la marque « venu d'Internet » (ATQ-03).
  * - Pièce reçue (`received`, par défaut) : marque « venu d'Internet » posée (Windows) et avis avant l'ouverture si le fichier
  *   porte des macros ou des liaisons, comme pour un document (`documents.prepareFileOpen`).
  */
@@ -16,6 +17,9 @@ export type ReceivedOpenOutcome = 'shown' | 'opened' | 'cancelled';
 
 export async function openReceivedFile(path: string, opts: { received?: boolean } = {}): Promise<ReceivedOpenOutcome> {
   if (!canOpenDirectly(path)) {
+    // ATQ-03 : la marque « venu d'Internet » est posée AVANT de montrer le fichier (Windows) : un double-clic dans l'explorateur
+    // garde les protections du système (SmartScreen, contenu bloqué d'une aide .chm, mode protégé…).
+    if (opts.received !== false) await call('documents.prepareFileOpen', { path });
     await call('shell.showItemInFolder', { path });
     return 'shown';
   }

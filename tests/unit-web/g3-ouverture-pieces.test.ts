@@ -40,11 +40,13 @@ beforeEach(() => {
 });
 
 describe('lot G3 : ouverture d’une pièce', () => {
-  it.each(['C:\\espace\\files\\meetings\\page.html', 'C:\\espace\\files\\cards\\archive.7z', '/espace/files/cards/dessin.svg'])('SEC-R01 : %s est montré dans son dossier, jamais ouvert', async (path) => {
+  it.each(['C:\\espace\\files\\meetings\\page.html', 'C:\\espace\\files\\cards\\archive.7z', '/espace/files/cards/dessin.svg', '/espace/files/cards/aide.chm', '/espace/files/cards/image.iso'])('SEC-R01 : %s est montré dans son dossier, jamais ouvert ; ATQ-03 : marqué d’abord', async (path) => {
     const outcome = await openReceivedFile(path);
     expect(outcome).toBe('shown');
-    expect(methods()).toEqual(['shell.showItemInFolder']);
+    // ATQ-03 : la marque « venu d'Internet » est posée (préparation) AVANT que le fichier soit montré dans l'explorateur.
+    expect(methods()).toEqual(['documents.prepareFileOpen', 'shell.showItemInFolder']);
     expect(S.calls[0]!.params).toEqual({ path });
+    expect(S.calls[1]!.params).toEqual({ path });
     expect(receivedOpenNotice(outcome)).toBe(NOT_OPENABLE_SHOWN);
   });
 
