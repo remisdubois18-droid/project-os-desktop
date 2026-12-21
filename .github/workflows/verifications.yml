@@ -5,8 +5,9 @@ name: Vérifications automatiques
 #   (tests/unit + tests/unit-web) ET, en parallèle, la suite Vitest complète (unitaires + intégration) en 4 parts parallèles.
 #   Linux ; dépôt public depuis le 2026-12-15 : minutes gratuites. Un échec bloque la fusion dès que la règle de protection
 #   de main exige ces statuts (réglage GitHub du propriétaire, QA-N01).
-# - Parcours d'écran (e2e) : workflow « Parcours d'écran », à la demande ; Windows : workflow « Recette Windows », à la
-#   demande. Aucun passage programmé (choix du propriétaire, 16/12/2026).
+# - Parcours d'écran (e2e) : un court lot « de fumée » (tests/e2e/fumee.txt, 10 minutes au plus) à chaque PR et fusion
+#   (P1, décision du propriétaire du 21/12/2026) ; le lot complet : workflow « Parcours d'écran », à la demande ; Windows :
+#   workflow « Recette Windows », à la demande. Aucun passage programmé (choix du propriétaire, 16/12/2026).
 # - Audit du 21/12/2026 : construction reproductible (EFC-01), lecteur .mpp exigé et essais ignorés plafonnés (EFC-04), Node
 #   des essais = Node d'Electron (EFC-15) ; `merge_group` (EFC-03) : prêt pour une file de fusion, si le propriétaire en
 #   règle une sur main (réglage GitHub).
@@ -92,6 +93,71 @@ jobs:
       - name: Essais ignorés (tableau et plafond)
         if: ${{ !cancelled() }}
         run: node scripts/ci/essais-ignores.mjs vitest-rapport.json
+
+  fumee:
+    name: parcours de fumée
+    # P1 (décision du propriétaire du 21/12/2026) : quelques parcours d'écran dans l'application assemblée, à chaque PR.
+    # Préparation réduite (ni Rust ni lecteurs de formats : ces parcours n'en ont pas besoin) pour rester sous 10 minutes.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # même révision que les workflows Windows
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # même révision que les workflows Windows
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Écran virtuel, bac à sable de Chromium, Electron et polices de l'interface
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xvfb fonts-inter fonts-liberation fonts-noto-color-emoji
+          sudo cp scripts/ci/polices-ecran.conf /etc/fonts/conf.d/56-polices-ecran.conf
+          fc-cache -f
+          node scripts/ensure-electron.mjs
+      - name: Construire l'application
+        run: node scripts/build.mjs
+      - name: Parcours de fumée (tests/e2e/fumee.txt)
+        run: node scripts/run-e2e.mjs $(grep -v '^#' tests/e2e/fumee.txt) --trace off
+      - name: Contexte des parcours rouges
+        if: ${{ failure() }}
+        run: |
+          find test-results -name error-context.md -print0 2>/dev/null | while IFS= read -r -d '' f; do
+            echo "::group::$f"
+            head -c 20000 "$f"
+            echo
+            echo "::endgroup::"
+          done
+
+  couverture:
+    name: couverture des essais (relevé, sans seuil)
+    # EFC-14 : part du code exercée par les essais unitaires, publiée par dossier dans le résumé du passage. Aucun seuil :
+    # ce relevé ne bloque jamais (un essai rouge est déjà arrêté par « contrôles et tests unitaires »). formats-matrix relance
+    # Vitest en lui-même et ne supporte pas la mesure : exclu d'ici seulement.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # même révision que les workflows Windows
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # même révision que les workflows Windows
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Préparer Electron, Bubblewrap et les lecteurs OneNote et .mpp
+        run: ./scripts/ci/preparer-linux.sh
+      - name: Essais unitaires avec mesure de couverture
+        run: >-
+          xvfb-run -a npx vitest run tests/unit tests/unit-web --exclude tests/unit/formats-matrix.test.ts --reporter=dot
+          --coverage.enabled --coverage.provider=v8 --coverage.reporter=json-summary --coverage.reportOnFailure
+          "--coverage.include=src/**/*.{ts,tsx}"
+          || echo "Des essais échouent ici : voir la tâche « contrôles et tests unitaires »."
+      - name: Couverture par dossier (résumé du passage)
+        run: node scripts/ci/couverture.mjs coverage/coverage-summary.json
 
   complet:
     name: suite Vitest complète (part ${{ matrix.part }}/4)
