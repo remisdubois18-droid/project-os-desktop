@@ -357,6 +357,8 @@ const INTEGRATED: Record<string, string> = {
   'meetings.0011_participant_email_day_items': 'ed7bcfcfc0435d30418b9b882a55a5384b638c594140925a7706307ada9b70d0',
   // R1 (2026-12-20, D-478) : réunions récurrentes, table `meeting_series` créée vide et deux colonnes ajoutées (DDL seul).
   'meetings.0012_series': 'f603fd2762b36f9085371356c51b43fd9f24eeba2709678b4e9aeeaf40813908',
+  // R2 (2026-12-21, D-480) : série sans fin, reprise d'une séance à la suivante, changement de rythme (quatre colonnes ajoutées, DDL seul).
+  'meetings.0013_series_more': 'd8a0821b8f01d1b836ff00aca5572279efe38fee50fa06f39a815a8644c2aa60',
   // Mandat D-288, vague 9 (CH-370, rd-4g) : colonne `partial_until_ms` (ajout seul), recalée par la coordination à l'intégration.
   'recordings.0012_partial': 'd8251dea73394acba4c64580c4890c19c7c57ce6076b2e0ed599cfd9d51eccab',
   // BAO-4 (2026-11-19, D-259) : temps passés et reste à faire réestimé, deux tables propres au poste créées vides (DDL seul).

@@ -144,6 +144,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'meetings.minutesSource',
   'meetings.preparation',
   'meetings.privateNotes',
+  'meetings.planSeriesRhythm',
   'meetings.series',
   'meetings.slideDeck',
   'meetings.validateConfig',

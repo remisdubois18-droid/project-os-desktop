@@ -6,7 +6,8 @@ import { relative } from 'node:path';
 import type { ConnectorPolicy, ConnectorSummary, ConnectorSync, ConnectorSyncCounts, ConnectorSyncDetail, ConnectorSyncRow, RemoteConfig } from '../../../core/contracts/api/connectors';
 import { CONNECTOR_MAX_BYTES } from '../../../core/contracts/api/connectors';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
-import { calendarStateKey, parseIcs, type CalendarLinkBase } from '../../../core/connectors';
+import { calendarStateKey, ICS_RECURRING_PROBLEM, parseIcs, type CalendarInput, type CalendarLinkBase, type CalendarSeries } from '../../../core/connectors';
+import { meetingHoursOfRow, type MeetingHoursColumns, type MeetingRhythm } from '../../../core/contracts/api/meetings';
 import { OWN_UID_SUFFIX } from './caldav';
 import { usageProblem, type UsageContext } from './usable';
 import { usageContextFor } from './descriptor-source';
@@ -262,6 +263,25 @@ export abstract class ConnectorServiceBase {
    * depuis le dernier export (Project OS reste maître : non repris), événements d'autres sources (CalDAV : jamais modifiés
    * ni supprimés ; fichier : remplacés avec le fichier, version conservée). Aucun objet n'est créé ni modifié.
    */
+  /**
+   * R2 (D-480) : séries des réunions du projet (tables du module des réunions, lues en SQL comme leurs heures, sans import
+   * inter-modules) : réglages communs de chaque série et date prévue de chaque séance.
+   */
+  protected meetingSeriesOf(projectId: string): NonNullable<CalendarInput['meetingSeries']> {
+    const series = new Map<string, CalendarSeries>();
+    for (const r of this.s.db.all<MeetingHoursColumns & { id: string; title: string; rhythm: MeetingRhythm; first_date: string; anchor_date: string | null; until_date: string; endless: number; stopped_at: string | null }>(
+      'SELECT id, title, rhythm, first_date, anchor_date, until_date, endless, stopped_at, start_time, end_time, time_zone FROM meeting_series WHERE project_id = ?',
+      projectId,
+    )) {
+      series.set(r.id, { id: r.id, title: r.title, rhythm: r.rhythm, anchor: r.anchor_date ?? r.first_date, untilDate: r.until_date, endless: Number(r.endless) === 1 && r.stopped_at === null, hours: meetingHoursOfRow(r) });
+    }
+    const sessions = new Map<string, { seriesId: string; seriesDate: string | null }>();
+    for (const r of this.s.db.all<{ meeting_id: string; series_id: string; series_date: string | null }>('SELECT meeting_id, series_id, series_date FROM meeting_details WHERE project_id = ? AND series_id IS NOT NULL', projectId)) {
+      sessions.set(r.meeting_id, { seriesId: r.series_id, seriesDate: r.series_date });
+    }
+    return { series, sessions };
+  }
+
   protected agendaReport(conn: ConnectionRow, bytes: Uint8Array, previous: Map<string, CalendarLinkBase>): string[] {
     const parsed = parseIcs(new TextDecoder().decode(bytes));
     const out: string[] = [];
@@ -285,7 +305,10 @@ export abstract class ConnectorServiceBase {
           : `${plural(foreign, 'événement d’une autre source', 'événements d’autres sources')} dans le fichier : il est remplacé par l’agenda de Project OS (la version actuelle est conservée dans l’espace).`,
       );
     }
-    if (parsed.problems.length) out.push(`Lecture de l’agenda : ${parsed.problems.slice(0, 3).join(' ')}`);
+    // R2 (D-480) : un agenda sortant peut porter des séries (règle de répétition) : la remarque des lecteurs qui ne lisent que la
+    // première date ne le concerne pas.
+    const problems = parsed.problems.filter((p) => p !== ICS_RECURRING_PROBLEM);
+    if (problems.length) out.push(`Lecture de l’agenda : ${problems.slice(0, 3).join(' ')}`);
     return out;
   }
 

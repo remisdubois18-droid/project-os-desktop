@@ -538,6 +538,21 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
               </label>
             ))}
           </fieldset>
+          {calendar.include.meetings && (
+            <fieldset className="connectors-fieldset" data-calendar-series>
+              <legend>Réunions qui se répètent</legend>
+              {(
+                [
+                  ['sessions', 'Chaque séance comme un rendez-vous à part'],
+                  ['rule', 'La série comme un seul rendez-vous qui se répète (séances déplacées ou retirées comprises)'],
+                ] as const
+              ).map(([k, text]) => (
+                <label key={k} className="connectors-check">
+                  <input type="radio" name={`${uid}-series`} checked={(calendar.meetingSeries ?? 'sessions') === k} onChange={() => setCalendar({ ...calendar, meetingSeries: k })} /> {text}
+                </label>
+              ))}
+            </fieldset>
+          )}
         </>
       )}
 

@@ -310,4 +310,20 @@ export const meetingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'meetings.0013_series_more',
+    description: 'R2 (D-480) : série sans fin, participants et ordre du jour repris d’une séance à la suivante, changement de rythme',
+    up(db) {
+      // Ajout seul ; les séries de R1 gardent leur sens (valeurs par défaut : fin connue, rien de repris, rythme depuis la première
+      // séance). `until_date` d'une série sans fin : dernière séance créée (la série grandit par tranches). `anchor_date` : première
+      // séance du rythme en cours après un changement de rythme (NULL : la première séance de la série). `carry_sig` : empreinte de ce
+      // que la séance a reçu à sa création ou de la séance précédente (participants, ordre du jour) ; NULL : séance de R1.
+      db.exec(`
+        ALTER TABLE meeting_series ADD COLUMN endless INTEGER NOT NULL DEFAULT 0 CHECK (endless IN (0, 1));
+        ALTER TABLE meeting_series ADD COLUMN carry_over INTEGER NOT NULL DEFAULT 0 CHECK (carry_over IN (0, 1));
+        ALTER TABLE meeting_series ADD COLUMN anchor_date TEXT CHECK (anchor_date IS NULL OR anchor_date >= first_date);
+        ALTER TABLE meeting_details ADD COLUMN carry_sig TEXT;
+      `);
+    },
+  },
 ];

@@ -11,6 +11,16 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Une réunion peut se répéter : dans « Planifier une réunion », choisissez « Se répète » (chaque semaine, toutes les deux
   semaines, chaque mois) et le nombre de séances ou la date de la dernière. Toutes les séances sont créées d'un coup ; chacune
   se modifie seule. « Gérer la série… », sur la page d'une séance, change l'horaire de toutes les séances à venir ou arrête la série.
+- Une réunion peut aussi se répéter « Sans fin » : les séances sont créées trois mois à l'avance, puis complétées à chaque
+  ouverture des réunions du projet. « Arrêter la série… » l'arrête d'un geste.
+- Nouvelle case « Reprendre les participants et l'ordre du jour d'une séance à la suivante » : ce que vous changez dans une séance
+  passe aux séances suivantes qui n'ont pas encore été préparées. La présence n'est jamais recopiée.
+- « Gérer la série… » a un bouton « Changer le rythme… » (par exemple de chaque semaine à toutes les deux semaines) : il montre
+  ce qui va changer avant de valider ; les séances passées et celles modifiées à la main ne bougent pas.
+- Une invitation de calendrier (.ics) qui se répète devient une série, avec ses séances retirées ou déplacées. Si l'application
+  ne sait pas reprendre sa répétition (par exemple « chaque jour »), elle le dit et ne reprend rien.
+- L'agenda exporté peut montrer une réunion qui se répète comme un seul rendez-vous qui se répète, au lieu d'un rendez-vous par
+  séance : réglage « Réunions qui se répètent » de la connexion d'agenda.
 - Les textes de l'application disent « tâche » pour le travail à faire : « Prochaine tâche » sur le tableau de bord,
   l'échéance qui se répète (« Créer la tâche suivante »), l'assistant de création d'une méthode (« Des tâches »), la page des
   risques, « Proposer une tâche » dans les sondages et les courriels, l'aide et le guide. « Action » reste pour un geste

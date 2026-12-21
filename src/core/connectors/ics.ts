@@ -23,6 +23,23 @@ export interface CalendarEvent {
   lastModified: string | null;
   /** Mandat D-288, heures : heures locales (`HH:MM`) et fuseau IANA ; absent : « journée entière ». */
   hours?: { start: string; end: string; timeZone: string };
+  /**
+   * R2 (D-480) : événement principal d'une série. `rule` : règle de répétition (RRULE, sans le préfixe) ; `exceptDates` : dates
+   * prévues retirées (EXDATE), écrites au format du début de l'événement ; `lastYear` : année de la dernière séance connue (fuseaux).
+   */
+  repeat?: { rule: string; exceptDates: string[]; lastYear: number };
+  /**
+   * R2 (D-480) : séance d'une série modifiée seule (même `uid` que l'événement principal) : date prévue par la règle et format du
+   * début de l'événement principal (`RECURRENCE-ID`).
+   */
+  recurrenceOf?: { date: string; start: { time: string; timeZone: string } | null };
+}
+
+/** R2 (D-480) : valeur d'une date de série au format du début de l'événement principal (EXDATE, RECURRENCE-ID). */
+export function icsSeriesDate(name: 'EXDATE' | 'RECURRENCE-ID', dates: readonly string[], start: { time: string; timeZone: string } | null): string {
+  if (!start) return `${name};VALUE=DATE:${dates.map(icsDate).join(',')}`;
+  const values = dates.map((d) => `${icsDate(d)}T${start.time.replace(':', '')}00`);
+  return start.timeZone === 'UTC' || start.timeZone === 'Etc/UTC' ? `${name}:${values.map((v) => `${v}Z`).join(',')}` : `${name};TZID=${start.timeZone}:${values.join(',')}`;
 }
 
 /* ------------------------------------------------------------------------------------------------------------------ */
@@ -192,7 +209,11 @@ export function buildIcs(p: { calendarName: string; events: CalendarEvent[]; sta
   for (const e of p.events) {
     if (!e.hours || e.hours.timeZone === 'UTC' || e.hours.timeZone === 'Etc/UTC') continue;
     const years = zoneYears.get(e.hours.timeZone) ?? new Set<number>();
-    years.add(Number(e.date.slice(0, 4)));
+    const first = Number(e.date.slice(0, 4));
+    years.add(first);
+    // Série (R2) : fuseau décrit jusqu'à l'année de sa dernière séance connue (au plus vingt ans).
+    if (e.repeat) for (let y = first + 1; y <= Math.min(e.repeat.lastYear, first + 20); y++) years.add(y);
+    if (e.recurrenceOf) years.add(Number(e.recurrenceOf.date.slice(0, 4)));
     zoneYears.set(e.hours.timeZone, years);
   }
   for (const [zone, years] of [...zoneYears].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))) lines.push(...vtimezoneLines(zone, [...years]));
@@ -204,9 +225,11 @@ export function buildIcs(p: { calendarName: string; events: CalendarEvent[]; sta
       `DTSTAMP:${icsTimestamp(p.stamp)}`,
       ...(e.lastModified ? [`LAST-MODIFIED:${icsTimestamp(e.lastModified)}`] : []),
       `SEQUENCE:${e.sequence}`,
+      ...(e.recurrenceOf ? [icsSeriesDate('RECURRENCE-ID', [e.recurrenceOf.date], e.recurrenceOf.start)] : []),
       ...(h
         ? [icsZonedProperty('DTSTART', e.date, h.start, h.timeZone), icsZonedProperty('DTEND', e.date, h.end, h.timeZone)]
         : [`DTSTART;VALUE=DATE:${icsDate(e.date)}`, `DTEND;VALUE=DATE:${icsDate(addDays(e.date, 1))}`]),
+      ...(e.repeat ? [`RRULE:${e.repeat.rule}`, ...(e.repeat.exceptDates.length ? [icsSeriesDate('EXDATE', e.repeat.exceptDates, h ? { time: h.start, timeZone: h.timeZone } : null)] : [])] : []),
       `SUMMARY:${escapeText(e.summary)}`,
       ...(e.description ? [`DESCRIPTION:${escapeText(e.description)}`] : []),
       ...(e.categories.length ? [`CATEGORIES:${e.categories.map(escapeText).join(',')}`] : []),
@@ -267,7 +290,31 @@ export interface ParsedEvent {
   googleConference?: string;
   /** `RECURRENCE-ID` (exception d'une série), relance 1 de ti-invitation : présent seulement s'il est écrit. */
   recurrenceId?: string;
+  /** R2 (D-480) : `RECURRENCE-ID` lu comme une date (jour, heure, fuseau), s'il est lisible. */
+  recurrenceAt?: IcsDateValue;
+  /** R2 (D-480) : règles `RRULE` écrites (valeurs brutes, dans l'ordre). */
+  rrules?: string[];
+  /** R2 (D-480) : dates retirées (`EXDATE`), lues ; une valeur illisible est dite dans `problems`. */
+  exdates?: IcsDateValue[];
+  /** R2 (D-480) : présence de `RDATE` (dates ajoutées) ou d'`EXRULE` (règle d'exclusion), que l'outil ne reprend pas. */
+  rdate?: boolean;
+  exrule?: boolean;
+  /**
+   * R2 (D-480) : séances de la série modifiées seules (même `UID`, avec `RECURRENCE-ID`), rattachées à l'événement principal au lieu
+   * d'être comptées comme des doublons.
+   */
+  overrides?: ParsedEvent[];
 }
+
+/** Date lue d'une valeur DATE ou DATE-TIME (jour, heure, fuseau `TZID`, `UTC` ou `null` si flottante). */
+export interface IcsDateValue {
+  date: string;
+  time: string | null;
+  timeZone: string | null;
+}
+
+/** Remarque de lecture d'un agenda qui contient des événements récurrents (lecteurs qui ne lisent que la première date). */
+export const ICS_RECURRING_PROBLEM = 'Événements récurrents : seule la première occurrence est lue.';
 
 export interface IcsParseResult {
   calendarName: string | null;
@@ -481,15 +528,32 @@ export function parseIcs(text: string): IcsParseResult {
       case 'X-GOOGLE-CONFERENCE':
         cur.googleConference = l.value.trim();
         break;
-      case 'RECURRENCE-ID':
+      case 'RECURRENCE-ID': {
         cur.recurrenceId = l.value.trim();
         cur.recurring = true;
+        const at = parseDateValue(l);
+        if (at) cur.recurrenceAt = at;
         break;
+      }
       case 'RRULE':
+        cur.rrules = [...(cur.rrules ?? []), l.value.trim()];
+        cur.recurring = true;
+        break;
       case 'RDATE':
+        cur.rdate = true;
+        cur.recurring = true;
+        break;
       case 'EXRULE':
+        cur.exrule = true;
+        cur.recurring = true;
+        break;
       case 'EXDATE':
         cur.recurring = true;
+        for (const value of l.value.split(',')) {
+          const at = parseDateValue({ ...l, value });
+          if (at) cur.exdates = [...(cur.exdates ?? []), at];
+          else problems.push(`Ligne ${n + 1} : date retirée de la série illisible (« ${value.slice(0, 40)} »).`);
+        }
         break;
       default:
         break;
@@ -497,13 +561,26 @@ export function parseIcs(text: string): IcsParseResult {
   }
   if (!sawCalendar) problems.unshift('Le fichier ne contient pas d’agenda iCalendar (BEGIN:VCALENDAR absent).');
   else if (stack.length) problems.push('Fichier incomplet : un composant n’est pas fermé (END manquant).');
-  if (events.some((e) => e.recurring)) problems.push('Événements récurrents : seule la première occurrence est lue.');
+  if (events.some((e) => e.recurring)) problems.push(ICS_RECURRING_PROBLEM);
   // Un même UID : la première occurrence est gardée, sauf si c'est une exception (`RECURRENCE-ID`) et qu'un événement principal
-  // de la série suit (relance 1 de ti-invitation) : l'événement principal prend sa place, à la même position.
+  // de la série suit (relance 1 de ti-invitation) : l'événement principal prend sa place, à la même position. R2 (D-480) : les
+  // exceptions d'une série qui a son événement principal lui sont rattachées (`overrides`), sans être des doublons.
   const kept = new Map<string, number>();
   const unique: ParsedEvent[] = [];
+  const masters = new Set(events.filter((e) => e.recurrenceId === undefined).map((e) => e.uid));
+  const pending = new Map<string, ParsedEvent[]>();
   for (const e of events) {
     const at = kept.get(e.uid);
+    if (e.recurrenceId !== undefined && masters.has(e.uid)) {
+      const main = at === undefined ? undefined : unique[at];
+      if (main && main.recurrenceId === undefined) main.overrides = [...(main.overrides ?? []), e];
+      else pending.set(e.uid, [...(pending.get(e.uid) ?? []), e]);
+      if (at === undefined) {
+        kept.set(e.uid, unique.length);
+        unique.push(e);
+      }
+      continue;
+    }
     if (at === undefined) {
       kept.set(e.uid, unique.length);
       unique.push(e);
@@ -511,7 +588,9 @@ export function parseIcs(text: string): IcsParseResult {
     }
     if (unique[at]!.recurrenceId !== undefined && e.recurrenceId === undefined) {
       unique[at] = e;
-      problems.push(`Identifiant « ${e.uid} » en double : seul l’événement principal de la série est gardé.`);
+      const early = pending.get(e.uid) ?? [];
+      if (early.length) e.overrides = [...early, ...(e.overrides ?? [])];
+      pending.delete(e.uid);
     } else problems.push(`Identifiant « ${e.uid} » en double : seule la première occurrence est gardée.`);
   }
   return { calendarName, events: unique, problems };
@@ -525,7 +604,20 @@ export function parseIcs(text: string): IcsParseResult {
 export function calendarStateKey(text: string, suffix = '@project-os'): string {
   const events = parseIcs(text)
     .events.filter((e) => e.uid.endsWith(suffix))
-    .map((e) => [e.uid, e.date, e.time, e.timeZone, e.endDate, e.endTime, e.endTimeZone, e.summary, e.description, e.categories, e.sequence] as const)
+    .map((e) => [e.uid, e.date, e.time, e.timeZone, e.endDate, e.endTime, e.endTimeZone, e.summary, e.description, e.categories, e.sequence, ...seriesStateOf(e)] as const)
     .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   return JSON.stringify(events);
+}
+
+/**
+ * R2 (D-480) : ce qui distingue une série dans l'état d'un agenda (règle, dates retirées, séances modifiées seules) ; vide pour un
+ * événement sans répétition, pour que l'état d'un agenda sans série ne change pas.
+ */
+export function seriesStateOf(e: Pick<ParsedEvent, 'rrules' | 'exdates' | 'overrides'>): unknown[] {
+  if (!e.rrules && !e.exdates && !e.overrides) return [];
+  return [
+    e.rrules ?? [],
+    (e.exdates ?? []).map((x) => [x.date, x.time, x.timeZone]),
+    (e.overrides ?? []).map((o) => [o.recurrenceId ?? '', o.date, o.time, o.timeZone, o.endDate, o.endTime, o.endTimeZone, o.summary, o.description, o.sequence]),
+  ];
 }
