@@ -22,6 +22,7 @@ import { validateLinkedDeliverables } from './deliverable-validation';
 import { type ExternalChange, type ExternalSyncParams, type ExternalSyncRefusal } from './service-support';
 import { oneBeyondReader, oneStatus, readOne, snapshotOne, type OneSourceSnapshot } from './one';
 import { previewTooLarge } from './package';
+import { refuseInflatedPresentation } from './pptx-outbound';
 import { activeContentOf, prepareReceivedFileOpen } from './origin-mark';
 import { readZoneId } from '../../util/zone-mark';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
@@ -212,6 +213,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.importTemplate': (p) => {
       const documents = d(); // Conserver la session de l’appel pendant la conversion asynchrone.
       documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425) : un lien choisi hors de l'espace n'est jamais suivi.
+      refuseInflatedPresentation(p.sourcePath); // ATQ-01 : présentation piégée (contenu déclaré démesuré) refusée, rien décompressé.
       const chain = (source: string) => withImportableSource(source, (sourcePath, c) => documents.importTemplate({ ...p, sourcePath, ...(c ? { description: [p.description, conversionNote(c)].filter(Boolean).join('\n') } : {}) }));
       // D235-MODELE-ANCIEN-FORMAT : un ancien format est lu par son chemin avant le service (conversion) ; sous le dossier des documents
       // ou celui de l'espace, toute la chaîne part de la copie contrôlée de `withChosenSourceCopy` (jamais lue à travers un lien, une
@@ -304,6 +306,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       const documents = d(); // Conserver la session de l’appel pendant la conversion asynchrone.
       if (isProgramFile(p.sourcePath)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL); // Avant toute lecture ou conversion.
       documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425) : un lien choisi hors de l'espace n'est jamais suivi.
+      refuseInflatedPresentation(p.sourcePath); // ATQ-01 : présentation piégée (contenu déclaré démesuré) refusée, rien décompressé.
       // SEC-N17 (D-377) : marque « venu d'Internet » du fichier choisi, relevée sur l'original (jamais sur une copie).
       const sourceZone = readZoneId(p.sourcePath);
       const ext = extname(p.sourcePath).toLowerCase();
@@ -335,6 +338,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       const documents = d();
       if (isProgramFile(p.sourcePath)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL);
       documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425), comme pour `documents.importFile`.
+      refuseInflatedPresentation(p.sourcePath); // ATQ-01, comme pour `documents.importFile`.
       const sourceZone = readZoneId(p.sourcePath); // SEC-N17 (D-377), comme pour `documents.importFile`.
       const ext = extname(p.sourcePath).toLowerCase();
       if (ext === '.one') {
