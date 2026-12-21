@@ -9,7 +9,7 @@ import { changedSections } from '../../../core/meetings/minutes';
 import { ApiError, call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime, restoreFocus } from '../../components/ui';
-import { clearRecoveryCopy, flushRecoveryCopy, readRecoveryCopy, useRunner, writeRecoveryCopy, type LocalCopy } from './common';
+import { clearRecoveryCopy, dropStoredCopy, flushRecoveryCopy, readRecoveryCopy, useRunner, writeRecoveryCopy, type LocalCopy } from './common';
 import { RecoveredBanner } from './RecoveredBanner';
 import { MinutesMode } from './MinutesMode';
 import { MinutesProcessing } from './MinutesProcessing';
@@ -27,12 +27,12 @@ export async function recoveredBodies(key: string, draft: MinutesDraft): Promise
     const bodies = JSON.parse(copy.value) as Record<string, string>;
     const useful = Object.entries(bodies).filter(([k, v]) => typeof v === 'string' && draft.sections.some((s) => s.key === k && s.body !== v));
     if (useful.length === 0) {
-      void clearRecoveryCopy(key);
+      dropStoredCopy(key);
       return null;
     }
     return { copy, bodies: Object.fromEntries(useful) };
   } catch {
-    void clearRecoveryCopy(key);
+    dropStoredCopy(key);
     return null;
   }
 }
