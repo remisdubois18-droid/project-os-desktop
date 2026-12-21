@@ -5,7 +5,7 @@
  * Studio 2 : configuration des modules validée par les modules eux-mêmes (`*.validateConfig`, bloquante pour la
  * publication) et impact documentaire affiché avant publication (`documents.checkMethodVersion`, D-3).
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { MethodVersionRecord } from '../../../core/contracts/entities';
 import type { Issue } from '../../../core/contracts/errors';
@@ -113,6 +113,7 @@ export function DraftEditor({
   const undoRef = useRef<() => void>(() => undefined);
   const redoRef = useRef<() => void>(() => undefined);
   const shortcutsOffRef = useRef(false);
+  const typingStep = useRef<string | null>(null);
   const [historyNote, setHistoryNote] = useState('');
   const [saved, setSaved] = useState<string>('');
   // stu-T5a : empreinte du brouillon tel qu'il a été lu ou enregistré ici ; envoyée à l'enregistrement (jamais d'écrasement
@@ -193,6 +194,24 @@ export function DraftEditor({
   // l'espace le consulte avant d'ouvrir une autre rubrique, un projet ou une entrée du cadre, et au nouveau clic sur « Méthodes » ;
   // même confirmation que « Retour aux méthodes » et que tous les autres formulaires. Retirée au démontage de l'éditeur.
   useDirtyGuard(() => dirtyRef.current);
+
+  // ERG-10 : la hauteur de la barre fixe est publiée à la feuille de style (`--studio-bar`), pour que ni la liste de gauche des
+  // réglages ni un élément amené à l'écran (bloc des problèmes, champ mis au point) ne se retrouvent cachés dessous.
+  const barObserver = useRef<ResizeObserver | null>(null);
+  const barRef = useCallback((bar: HTMLElement | null) => {
+    barObserver.current?.disconnect();
+    barObserver.current = null;
+    if (typeof document === 'undefined' || typeof ResizeObserver === 'undefined') return;
+    const root = document.documentElement;
+    if (!bar) {
+      root.style.removeProperty('--studio-bar');
+      return;
+    }
+    const publish = () => root.style.setProperty('--studio-bar', `${Math.ceil(bar.getBoundingClientRect().height)}px`);
+    barObserver.current = new ResizeObserver(publish);
+    barObserver.current.observe(bar);
+    publish();
+  }, []);
 
   // Ctrl+Z défait, Ctrl+Y (ou Ctrl+Maj+Z) refait. Dans un champ de saisie, le raccourci reste celui du champ (il défait la
   // frappe) ; quand une fenêtre est ouverte (publication, essai, confirmation), il ne fait rien ici.
@@ -294,10 +313,12 @@ export function DraftEditor({
     if (pendingFocus.current) {
       const ids = pendingFocus.current;
       pendingFocus.current = null;
-      requestAnimationFrame(() => {
-        focusFirst(ids);
-        clearReveal();
-      });
+      // Hors d'une page (rendu d'essai sans navigateur), il n'y a rien à mettre au point.
+      if (typeof requestAnimationFrame === 'function')
+        requestAnimationFrame(() => {
+          focusFirst(ids);
+          clearReveal();
+        });
     }
   });
 
@@ -326,6 +347,9 @@ export function DraftEditor({
   /** Toute modification du brouillon passe par ici : l'état d'avant est gardé pour « Défaire » (STU-09). */
   const setDef = (next: MethodDefinition) => {
     if (next === def) return;
+    // Le champ « Nom de l'étape » est le même pour toutes les étapes : une frappe dans une autre étape ouvre une nouvelle entrée.
+    if (typingStep.current !== stepKey) history.current = { ...history.current, lastSource: null };
+    typingStep.current = stepKey;
     history.current = recordChange(history.current, def, typingSource(), Date.now());
     setHistoryNote('');
     setDefState(next);
@@ -335,18 +359,20 @@ export function DraftEditor({
     if (!r) return;
     history.current = r.history;
     setDefState(r.state);
-    // Le bandeau « Annuler le retrait » d'une étape ne vaut plus : l'étape est peut-être déjà revenue.
-    setUndo(null);
+    // Le bandeau « Annuler le retrait » d'une étape ne vaut plus quand l'étape est revenue par « Défaire » ; sinon il reste.
+    if (undo && r.state.phases.some((p) => p.key === undo.removed.step.key)) setUndo(null);
     setHistoryNote(direction === 'undo' ? 'Dernière modification défaite.' : 'Modification refaite.');
   };
   undoRef.current = () => stepBack('undo');
   redoRef.current = () => stepBack('redo');
-  shortcutsOffRef.current = trying || publishing || archiving || closeAsk || conflict !== null || removing !== null;
+  shortcutsOffRef.current = busy || trying || publishing || archiving || closeAsk || conflict !== null || removing !== null;
 
   /** Ouvre une partie des réglages avancés (bascule, liste « Ce que vous pouvez adapter »). */
   const openTab = (next: EditorTab) => {
     setMode('advanced');
     setTab(next);
+    // Le bouton cliqué disparaît avec la vue simple : le focus va au panneau de la partie ouverte (mis au point après le rendu).
+    pendingFocus.current = [`studio-tab-${next}`];
   };
 
   /** Un chemin de la méthode mène à son réglage : réglages avancés, partie, fiche et champ. */
@@ -365,7 +391,10 @@ export function DraftEditor({
       ...(t.projectSection ? { projectSection: t.projectSection } : {}),
     }));
     const n = ++revealSeq.current;
-    setFieldReveal(t.fieldIndex !== undefined ? { index: t.fieldIndex, n } : null);
+    // La criticité du projet se règle dans le champ qu'elle désigne : c'est lui qu'on déplie.
+    const criticalityField = pathSegments(path)[0] === 'projectCriticality' ? def.projectFields.findIndex((f) => f.key === def.projectCriticality?.field) : -1;
+    const fieldIndex = t.fieldIndex ?? (criticalityField >= 0 ? criticalityField : undefined);
+    setFieldReveal(fieldIndex !== undefined ? { index: fieldIndex, n } : null);
     setReveal({ segments: pathSegments(path), n });
     const ids = [...t.ids, `studio-tab-${t.tab}`];
     pendingFocus.current = ids;
@@ -382,7 +411,16 @@ export function DraftEditor({
   const goToProblem = (problem: Problem) => {
     const index = stepIndexOf(problem.path);
     const phase = index === null ? undefined : def.phases[index];
-    if (phase) return selectStep(phase.key);
+    if (phase) {
+      selectStep(phase.key);
+      // Le problème vise un réglage d'un point de validation (un prérequis replié, son texte) : la ligne se déplie et reçoit le focus.
+      const segments = pathSegments(problem.path);
+      if (segments.length > 4) {
+        setReveal({ segments, n: ++revealSeq.current });
+        pendingFocus.current = targetOf(problem.path).ids;
+      }
+      return;
+    }
     // Intégration g41 (PARCOURS E09, SM-30 D1) : un document ou une réunion attendu ouvre l'étape qui le porte.
     const element = /^(deliverables|expectedMeetings)\[(\d+)\]/.exec(problem.path ?? '');
     const owner = element ? (element[1] === 'deliverables' ? def.deliverables : def.expectedMeetings)?.[Number(element[2])]?.phase : undefined;
@@ -660,7 +698,7 @@ export function DraftEditor({
 
   return (
     <div className="page studio-editor">
-      <header className="page-header">
+      <header className="page-header" ref={barRef}>
         <div>
           <h1>
             {def.name} <span className="muted">v{version}</span>
@@ -750,6 +788,8 @@ export function DraftEditor({
         </span>
       </div>
 
+      {otherKeysError && <p className="muted small">Les noms courts des autres versions de la méthode n’ont pas pu être relus : une étape neuve ne peut pas être garantie différente de celles-ci.</p>}
+      <RevealContext.Provider value={reveal}>
       {mode === 'simple' && (
         <>
           <PhaseTimeline
@@ -767,7 +807,6 @@ export function DraftEditor({
             focusKey={timelineFocus}
             onFocused={() => setTimelineFocus(null)}
           />
-          {otherKeysError && <p className="muted small">Les noms courts des autres versions de la méthode n’ont pas pu être relus : une étape neuve ne peut pas être garantie différente de celles-ci.</p>}
           {canEdit && undo && (
             <div className="banner banner-info studio-undo">
               Étape « {undo.label} » retirée.{' '}
@@ -794,7 +833,6 @@ export function DraftEditor({
       )}
 
       {mode === 'advanced' && (
-        <RevealContext.Provider value={reveal}>
         <div id="studio-settings">
           <p className="muted small" data-settings-lead>
             Tout ce que la méthode contient se modifie ici, partie par partie. « {TRY_LABEL} » vous laisse l’essayer avec quelques cartes ; quand elle vous convient,
@@ -884,8 +922,8 @@ export function DraftEditor({
             )}
           </div>
         </div>
-        </RevealContext.Provider>
       )}
+      </RevealContext.Provider>
 
       {removing && removingStep && removingCitations && (
         <Modal

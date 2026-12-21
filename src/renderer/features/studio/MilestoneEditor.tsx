@@ -128,7 +128,7 @@ function CheckEditor({
         <span className={messageEmpty ? 'studio-field-summary small studio-expr-error' : 'studio-field-summary muted small'} data-check-summary>
           {messageEmpty ? 'Texte obligatoire' : `« ${check.message} »`} · {CHECK_KIND_LABELS[check.kind]}
         </span>
-        <Button size="sm" aria-expanded={open} aria-controls={id('details')} aria-label={`${open ? 'Replier' : 'Modifier'} le ${name}`} onClick={onToggle}>
+        <Button size="sm" aria-expanded={open} aria-controls={open ? id('details') : undefined} aria-label={`${open ? 'Replier' : 'Modifier'} le ${name}`} onClick={onToggle}>
           {open ? 'Replier' : 'Modifier'}
         </Button>
         <Button size="sm" variant="danger" aria-label={`Retirer le ${name}`} onClick={onRemove}>

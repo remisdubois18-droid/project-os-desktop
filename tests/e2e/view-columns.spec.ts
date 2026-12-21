@@ -116,8 +116,13 @@ test('niveau de risque dans une vue Liste et sur les cartes Kanban : mis à jour
   await expect(page.getByRole('heading', { name: /Méthode colonnes bis/ })).toBeVisible();
   await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Vues' }).click();
+  // Une seule vue est affichée à la fois : on la choisit dans la liste « Vues de la méthode ».
+  const vues = page.getByRole('navigation', { name: 'Vues de la méthode' });
+  await vues.getByRole('button', { name: /^Registre Liste$/ }).click();
   await expect(page.getByRole('group', { name: 'Colonnes de la vue Registre', exact: true })).toContainText('Niveau de risque (calculée par le module)');
+  await vues.getByRole('button', { name: /^Actions (Liste|Kanban)$/ }).click();
   await expect(page.getByLabel('Colonne à ajouter à la vue Actions', { exact: true }).locator('option', { hasText: 'Niveau de risque' })).toHaveCount(0);
+  await vues.getByRole('button', { name: /^Registre Liste$/ }).click();
   await page.getByRole('group', { name: 'Colonnes de la vue Registre', exact: true }).getByRole('button', { name: 'Retirer la colonne Niveau de risque (calculée par le module)' }).click();
   await page.getByLabel('Colonne à ajouter à la vue Registre', { exact: true }).selectOption({ label: 'Niveau de risque (calculée par le module)' });
   await page.getByRole('group', { name: 'Vue Registre', exact: true }).getByRole('button', { name: 'Ajouter la colonne' }).click();

@@ -117,6 +117,13 @@ test('ERG-01 : les réglages avancés s’ouvrent d’un clic et chaque fiche ti
   mkdirSync('test-results/studio-editeur-refonte', { recursive: true });
   writeFileSync('test-results/studio-editeur-refonte/mesures.json', JSON.stringify(mesures, null, 2));
   console.log(mesures.map((m) => `${m.vue} : ${m.ecrans} écran(s), ${m.champs} champ(s)`).join('\n'));
+  // Objectif de l'audit : environ deux hauteurs d'écran et quarante champs au plus par vue (17,3 écrans et 397 champs pour
+  // « Étapes » avant la refonte). Les blocs que les modules ajoutent sous un type d'élément font dépasser de peu deux écrans.
+  for (const m of mesures) {
+    expect(m.ecrans, `${m.vue} : hauteur en écrans`).toBeLessThanOrEqual(2.5);
+    expect(m.champs, `${m.vue} : champs de saisie visibles`).toBeLessThanOrEqual(40);
+  }
+  expect(mesures.find((m) => m.vue === 'Étapes')!.ecrans, 'Étapes : moins de deux écrans').toBeLessThan(2);
 
   // ERG-10 : en bas d'une longue page, la barre de l'éditeur est toujours à l'écran.
   await parties.getByRole('tab', { name: 'Statuts', exact: true }).click();

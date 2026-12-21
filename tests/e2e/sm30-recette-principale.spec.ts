@@ -14,7 +14,7 @@ import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contrac
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
-import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
+import { ouvrirReglagesSiEditeur, ouvrirVueSimple } from './helpers/studio-reglages';
 
 type Json = Record<string, any>;
 
@@ -358,8 +358,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
 
   test('étape 8 (fin) — l’erreur se corrige dans le panneau de l’étape « Réalisation » : « Demandé pour » = « Recette prononcée »', async () => {
     const problemes = page.getByRole('region', { name: 'Problèmes de la méthode' });
-    await ouvrirReglagesSiEditeur(page);
-    await page.getByRole('tab', { name: 'Étapes', exact: true }).click();
+    await ouvrirVueSimple(page); // la frise et le panneau de l’étape sont dans la vue simple
     await frise(page).getByRole('button', { name: /^3\. Réalisation/ }).click();
     const panneau = page.getByRole('region', { name: 'Étape Réalisation' });
     await expect(panneau).toBeVisible();
@@ -448,8 +447,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     await expect(dialog.getByLabel('Version')).toHaveValue('1.1.0');
     await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
     await expect(page.getByRole('heading', { name: /Méthode Atelier v1\.1\.0/ })).toBeVisible();
-    await ouvrirReglagesSiEditeur(page);
-    await page.getByRole('tab', { name: 'Étapes', exact: true }).click();
+    await ouvrirVueSimple(page); // la frise et le panneau de l’étape sont dans la vue simple
 
     // Étude : « Fiche de risques » (facultative) et exception justifiée permise à la « Validation de l’étude » ; Bilan : « Guide utilisateur ».
     await frise(page).getByRole('button', { name: /^2\. Étude/ }).click();
@@ -483,8 +481,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     await regles.getByLabel(`Valeur de la condition 2 ${lf}`).selectOption({ label: 'Élevée' });
     await expect(regles.getByLabel(`Lier les conditions ${lf}`)).toHaveValue('all');
 
-    await ouvrirReglagesSiEditeur(page);
-    await page.getByRole('tab', { name: 'Étapes', exact: true }).click();
+    await ouvrirVueSimple(page); // la frise et le panneau de l’étape sont dans la vue simple
     await frise(page).getByRole('button', { name: /^4\. Bilan/ }).click();
     await bilan.getByRole('button', { name: 'Retirer la réunion « Réunion de bilan »' }).click();
     await expect(bilan.getByLabel('Nom de la réunion « Réunion de bilan »')).toHaveCount(0);

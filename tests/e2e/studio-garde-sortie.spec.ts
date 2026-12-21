@@ -12,7 +12,7 @@ import { launch, sandbox } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { rubrique } from './helpers/espaces';
 
-const LEAVE = 'Des modifications ne sont pas enregistrées. Quitter l’éditeur sans les enregistrer ?';
+const LEAVE = 'Des modifications ne sont pas enregistrées. Quitter sans les enregistrer ?';
 const DRAFT_ROW = 'tr[data-method="user.methode_simple_copie@1.0.0"]';
 
 const heading = (page: Page, name: string | RegExp) => page.getByRole('heading', typeof name === 'string' ? { name, exact: true } : { name });
@@ -20,16 +20,16 @@ const heading = (page: Page, name: string | RegExp) => page.getByRole('heading',
 test('Studio : garde de sortie d’un brouillon modifié (autre rubrique, nouveau clic sur « Méthodes », retour au catalogue)', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
-  // W5-1 : la garde de sortie est la fenêtre de l'application (« Quitter l'éditeur sans enregistrer ? »), jamais une boîte du
+  // W5-1 : la garde de sortie est la fenêtre de l'application (« Quitter sans enregistrer ? », commune à tous les formulaires), jamais une boîte du
   // système : `page.on('dialog')` fait échouer l'essai. `fenetre` relève chaque fenêtre posée et la réponse donnée.
   const natives: string[] = [];
   page.on('dialog', (d) => {
     natives.push(d.message());
     void d.dismiss();
   });
-  const quitter = page.getByRole('dialog', { name: 'Quitter l’éditeur sans enregistrer ?' });
+  const quitter = page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
   const seen: string[] = [];
-  const fenetre = async (bouton: 'Continuer à modifier' | 'Quitter sans enregistrer') => {
+  const fenetre = async (bouton: 'Continuer la saisie' | 'Quitter sans enregistrer') => {
     await expect(quitter).toBeVisible();
     seen.push(await quitter.getByRole('paragraph').innerText());
     await quitter.getByRole('button', { name: bouton }).click();
@@ -62,14 +62,14 @@ test('Studio : garde de sortie d’un brouillon modifié (autre rubrique, nouvea
   await name.fill('Méthode de démonstration');
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
   await rubrique(page, 'Mon travail');
-  await fenetre('Continuer à modifier');
+  await fenetre('Continuer la saisie');
   await expect(name).toHaveValue('Méthode de démonstration');
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
   await expect(heading(page, 'Mon travail')).toBeHidden();
 
   // Nouveau clic sur « Méthodes » refusé : on reste ; la garde est encore là (MC74-UC-1).
   await rubrique(page, 'Méthodes');
-  await fenetre('Continuer à modifier');
+  await fenetre('Continuer la saisie');
   await expect(name).toHaveValue('Méthode de démonstration');
 
   // Nouveau clic accepté : retour au catalogue, rien n'est enregistré. La garde de l'éditeur est retirée : la sortie du
@@ -100,14 +100,14 @@ test('Studio : garde de sortie d’un brouillon modifié (autre rubrique, nouvea
   await expect(page.locator(DRAFT_ROW)).toContainText('Méthode simple (copie)');
   await expect(page.locator(DRAFT_ROW)).not.toContainText('Méthode de démonstration');
 
-  // « Retour aux méthodes » (W4-4) : même phrase, dans la fenêtre de l'application (pas une boîte du système) ; « Continuer à
-  // modifier » garde l'éditeur et la saisie, « Quitter sans enregistrer » retire la garde : la sortie du catalogue est directe.
+  // « Retour aux méthodes » (W4-4) : même phrase, dans la fenêtre de l'application (pas une boîte du système) ; « Continuer la
+  // saisie » garde l'éditeur et la saisie, « Quitter sans enregistrer » retire la garde : la sortie du catalogue est directe.
   await page.getByRole('button', { name: 'Modifier « Méthode simple (copie) » v1.0.0' }).click();
   await ouvrirReglagesDetailles(page);
   await name.fill('Méthode de démonstration');
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
   await expect(quitter.getByRole('paragraph')).toHaveText(LEAVE);
-  await quitter.getByRole('button', { name: 'Continuer à modifier' }).click();
+  await quitter.getByRole('button', { name: 'Continuer la saisie' }).click();
   await expect(quitter).toBeHidden();
   await expect(name).toHaveValue('Méthode de démonstration');
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();

@@ -23,10 +23,7 @@ const count = (n: number, one: string, many: string, none: string): string => (n
 /** Lignes de la liste, dans l'ordre d'affichage (fonction pure : essayée sans écran). */
 export function adaptEntries(def: MethodDefinition): AdaptEntry[] {
   const typeFields = def.objectTypes.reduce((n, t) => n + t.fields.length, 0);
-  const types = def.objectTypes
-    .slice(0, 4)
-    .map((t) => t.pluralLabel)
-    .join(', ');
+  const names = (labels: string[]): string => `${labels.slice(0, 4).join(', ')}${labels.length > 4 ? '…' : ''}`;
   return [
     {
       tab: 'projectFields',
@@ -36,11 +33,11 @@ export function adaptEntries(def: MethodDefinition): AdaptEntry[] {
     },
     {
       tab: 'types',
-      title: 'Champs des actions, des tâches et des autres éléments',
+      title: 'Types d’éléments et leurs champs',
       content:
         def.objectTypes.length === 0
           ? 'Aucun type d’élément'
-          : `${plural(def.objectTypes.length, 'type d’élément', 'types d’éléments')} (${types}${def.objectTypes.length > 4 ? '…' : ''}), ${count(typeFields, 'champ', 'champs', 'aucun champ')}`,
+          : `${plural(def.objectTypes.length, 'type d’élément', 'types d’éléments')} (${names(def.objectTypes.map((t) => t.pluralLabel))}), ${count(typeFields, 'champ', 'champs', 'aucun champ')}`,
       action: 'Ouvrir les types d’éléments',
     },
     {
@@ -52,14 +49,14 @@ export function adaptEntries(def: MethodDefinition): AdaptEntry[] {
     {
       tab: 'views',
       title: 'Vues des projets',
-      content: count(def.views.length, 'vue (liste, tableau, calendrier…)', 'vues (liste, tableau, calendrier…)', 'Aucune vue'),
+      content: def.views.length === 0 ? 'Aucune vue' : `${plural(def.views.length, 'vue', 'vues')} (${names(def.views.map((v) => v.label))})`,
       action: 'Ouvrir les vues',
     },
     {
       tab: 'rules',
       title: 'Règles de la méthode',
       content: count(rulesOf(def).length, 'règle « Si… alors… »', 'règles « Si… alors… »', 'Aucune règle « Si… alors… »'),
-      action: 'Ouvrir les règles',
+      action: 'Ouvrir les règles de la méthode',
     },
     {
       tab: 'general',

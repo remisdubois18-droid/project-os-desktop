@@ -355,6 +355,12 @@ export function PhasesEditor({
     select({ step: p.key });
     setPhases(move(def.phases, i, delta));
   };
+  /** Retire l'étape affichée : la fiche passe à l'étape voisine (la suivante, sinon la précédente). */
+  const removeShown = () => {
+    const neighbour = def.phases[i + 1] ?? def.phases[i - 1];
+    select(neighbour ? { step: neighbour.key } : null);
+    setPhases(def.phases.filter((_, j) => j !== i));
+  };
   return (
     <div id="studio-phases">
       <div className="banner banner-info">
@@ -504,7 +510,7 @@ export function PhasesEditor({
               <Button size="sm" variant="ghost" aria-label={`Descendre l’étape ${p.label}`} disabled={i === def.phases.length - 1} onClick={() => moveShown(1)}>
                 ↓
               </Button>
-              <Button size="sm" variant="danger" aria-label={`Retirer l’étape ${p.label}`} onClick={() => setPhases(def.phases.filter((_, j) => j !== i))}>
+              <Button size="sm" variant="danger" aria-label={`Retirer l’étape ${p.label}`} onClick={removeShown}>
                 Retirer
               </Button>
             </div>

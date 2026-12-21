@@ -57,6 +57,7 @@ test('modèle de workflow copié dans la méthode, modifié, puis utilisé dans 
   await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   await expect(page.getByRole('button', { name: /^Action/ })).toHaveAttribute('aria-current', 'true');
+  await page.getByRole('tab', { name: 'Identité et usages', exact: true }).click(); // la liste « Statuts » du type est dans ce volet
   await page.getByLabel('Statuts', { exact: true }).selectOption({ label: 'Relecture des livrables' });
   await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
   await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
