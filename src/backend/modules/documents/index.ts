@@ -502,7 +502,7 @@ export const documentsModule: BackendModule = {
   replication: {
     replicatedTables: ['document_details', 'document_versions', 'document_templates', 'document_template_versions'],
     // `document_template_links` (SM-19) : lien propre au poste, comme la copie de travail ; réplication du lien : Demande D5 de SM-19.
-    stationTables: ['document_working_copies', 'document_template_links', 'document_origin_marks'],
+    stationTables: ['document_working_copies', 'document_template_links', 'document_origin_marks', 'template_origin_marks'],
     managedFiles: [
       {
         table: 'document_versions',

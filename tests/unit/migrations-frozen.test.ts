@@ -288,6 +288,8 @@ const INTEGRATED: Record<string, string> = {
   'documents.0005_modele_document_attendu': '15136ba37b400c1d9559c6265765cc759ca622af8223c38af48edbaed9eb5cb8',
   // D-377 (2026-12-17) : marque « venu d'Internet » d'un document, table propre au poste créée vide (DDL seul) ; figée dès l'intégration (règle 11).
   'documents.0006_marque_origine': 'bbb9128364a9eaef072221c1ed5063c50b48b7ed089640ad288b02d149fafd5c',
+  // ATQ-02 (2026-12-21, audit du 21/12) : marque « venu d'Internet » d'une version de modèle, table propre au poste créée vide (DDL seul) ; figée dès l'intégration (règle 11).
+  'documents.0007_marque_origine_modeles': '8d782fc233aa79f40db3070799ecb35013be91b305a5816617b40f7318a05291',
   // D1B (2026-10-28) : colonnes du tableau Kanban, trois tables répliquées créées vides (DDL seul) ; figée dès l'intégration (règle 11).
   'boards.0001_init': 'f8bf266efb3e1547915a76fc7cde192083ec0c4e3392919164acc2ff54c977b3',
   // D2a (2026-10-28) : étiquettes d'un projet, deux tables répliquées créées vides (DDL seul) ; figée dès l'intégration (règle 11).
