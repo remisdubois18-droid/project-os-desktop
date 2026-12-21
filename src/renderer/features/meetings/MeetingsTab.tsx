@@ -32,13 +32,13 @@ import { MeetingView } from './MeetingView';
 import { takeRequestedMeeting } from '../../shell/menu/meeting-request';
 import { plural } from '../../components/text';
 import { projectWritable } from '../../../core/domain/project-writable';
-import { AccessFields, accessLinkProblem, HoursFields, hoursProblem, hoursText, hoursToSend, PlatformLine } from './BeforeSession';
+import { AccessFields, accessLinkProblem, HoursFields, hoursProblem, hoursText, hoursToSend, PlatformLine, stationZone } from './BeforeSession';
 import { INVITATION_MAX_BYTES, INVITATION_REFUSALS, invitationTimeSentence, MEETING_PLATFORM_LABELS, readInvitation, type MeetingInvitation } from '../../../core/meetings/invitation';
 import { prefillFromReport, prefillSentence, requestSeanceReport } from './PreparationPanel';
 import { RegisterTabs } from '../projects/RegisterTabs';
 import { meetingToClose, PastMeetingClose } from './PastMeetingClose';
 import { CreateButton } from '../../components/page-action';
-import { rhythmLabel } from '../../../core/meetings/recurrence';
+import { projectPlannedEnd, rhythmLabel } from '../../../core/meetings/recurrence';
 import { choiceOfInvitation, NO_REPEAT, RepeatFields, repeatOf, type RepeatChoice } from './Recurrence';
 
 /* ------------------------------------------------------------------ Réunion de comité depuis un point (seance-points) */
@@ -267,7 +267,10 @@ export function invitationSummary(inv: MeetingInvitation): string {
   // R2 (D-480) : une invitation qui se répète remplit « Se répète ».
   const end = inv.repeat?.end;
   const repeat = !inv.repeat || !end ? '' : ` ; se répète ${rhythmLabel(inv.repeat.rhythm, inv.date)}, ${end.kind === 'count' ? `${end.count} séances` : end.kind === 'until' ? `jusqu’au ${formatDateFr(end.until)}` : 'sans fin'}`;
-  return `Invitation lue : « ${inv.title || 'sans titre'} », le ${when}${repeat} ; ${where}. Vérifiez puis cliquez sur « Planifier ».`;
+  // R3 (D-481) : les heures d'une invitation qui se répète remplissent les champs d'heure de la série.
+  const h = inv.repeat?.hours;
+  const hoursTaken = h ? ` ; heures reprises dans « Heure de début » et « Heure de fin »${h.timeZone !== stationZone() ? ` (fuseau ${h.timeZone})` : ''}` : '';
+  return `Invitation lue : « ${inv.title || 'sans titre'} », le ${when}${repeat}${hoursTaken} ; ${where}. Vérifiez puis cliquez sur « Planifier ».`;
 }
 
 /**
@@ -344,8 +347,10 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
   /** Mandat D-288, heures (L2bis-A4) : heures de début et de fin, facultatives ; une fin avant le début est refusée, dite. */
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState('');
+  /** R3 (D-481) : fuseau des heures reprises d'une invitation qui se répète (`null` : fuseau du poste). */
+  const [hoursZone, setHoursZone] = useState<string | null>(null);
   const hoursRefusal = hoursProblem(startTime, endTime);
-  const hours = hoursToSend(startTime, endTime);
+  const hours = hoursToSend(startTime, endTime, hoursZone ?? undefined);
   /** R1 (D-478) : réunion qui se répète (réunion libre datée seulement) ; refus dit sous le champ, rien n'est envoyé. */
   const [repeatChoice, setRepeatChoice] = useState<RepeatChoice>(NO_REPEAT);
   /** Mandat D-288, ti-invitation (TI-0) : invitation lue (titre, date, heure, lien, plateforme), ou refus dit. */
@@ -406,10 +411,16 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
     // Sans lien permis, ni lien ni modalité d'une invitation précédente ne restent.
     setModality(inv.accessLink ? 'remote' : '');
     setAccessLink(inv.accessLink ?? '');
+    // R3 (D-481) : une invitation qui se répète pose ses heures (début, fin, fuseau) dans les champs d'heure ; sinon ils sont vidés.
+    const h = inv.repeat?.hours ?? null;
+    setStartTime(h?.start ?? '');
+    setEndTime(h?.end ?? '');
+    setHoursZone(h && h.timeZone !== stationZone() ? h.timeZone : null);
   };
-  // Heure de l'invitation reprise dans la description de la réunion (aucun champ d'heure dans la fiche), si le type en a une.
+  // Heure d'une invitation d'une seule réunion reprise dans la description de la réunion, si le type en a une ; R3 (D-481) : celle
+  // d'une invitation qui se répète va dans les champs d'heure (et pas dans la description).
   const descriptionKey = objectType?.roles?.description;
-  const timeSentence = invitation ? invitationTimeSentence(invitation) : null;
+  const timeSentence = invitation && !invitation.repeat?.hours ? invitationTimeSentence(invitation) : null;
   const invitationFields = !starter && descriptionKey && timeSentence ? { fields: { [descriptionKey]: timeSentence } } : {};
 
   const submit = async (e: FormEvent) => {
@@ -431,7 +442,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
             ...invitationFields,
             ...(repeat ? { repeat } : {}),
           }),
-        (d) => (d.series ? `Réunion qui se répète planifiée : ${d.series.count} séances${d.series.endless ? ' pour commencer (sans fin)' : ''}, la première est ${d.meeting.ref}` : `Réunion planifiée : ${d.meeting.ref}`),
+        (d) => (d.series ? `Réunion qui se répète planifiée : ${d.series.count} séances${d.series.endless ? ' pour commencer (jusqu’à la fermeture du projet)' : ''}, la première est ${d.meeting.ref}` : `Réunion planifiée : ${d.meeting.ref}`),
       );
       sending.current = false;
       if (r) onScheduled(r.meeting.id);
@@ -515,7 +526,15 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
           </FormField>
         )}
         {!starter && objectType?.roles?.date && <HoursFields idPrefix="meetings-schedule" start={startTime} end={endTime} onStart={setStartTime} onEnd={setEndTime} problem={hoursRefusal} />}
-        {repeating && <RepeatFields value={repeatChoice} onChange={setRepeatChoice} first={date} invitation={fromInvitation} />}
+        {!starter && hoursZone && (startTime || endTime) && (
+          <p className="small muted" data-hours-zone>
+            Heures de l’invitation, dans le fuseau {hoursZone} : elles restent celles de ce fuseau, même au changement d’heure.{' '}
+            <Button size="sm" onClick={() => setHoursZone(null)}>
+              Prendre l’heure de ce poste
+            </Button>
+          </p>
+        )}
+        {repeating && <RepeatFields value={repeatChoice} onChange={setRepeatChoice} first={date} plannedEnd={projectPlannedEnd(ctx.project)} invitation={fromInvitation} />}
         <FormField label="Type de réunion" htmlFor="meetings-meeting-type" hint="Détermine les sections du compte rendu.">
           <select id="meetings-meeting-type" value={types[0]?.key === meetingType ? '' : meetingType} disabled={!!starter} onChange={(e) => setMeetingType(e.target.value)}>
             {types.map((t, i) => (

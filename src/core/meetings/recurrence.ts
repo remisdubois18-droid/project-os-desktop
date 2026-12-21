@@ -25,6 +25,27 @@ export const SERIES_DEFAULT_COUNT = 10;
 export const SERIES_HORIZON_DAYS = 92;
 /** Borne de lecture des dates d'une série déjà longue (série sans fin complétée par tranches, export d'agenda). */
 export const SERIES_READ_LIMIT = 2000;
+/**
+ * R3 (D-481) : champ de la fiche du projet qui porte sa date de fin prévue (« Date de fin prévue » de toutes les méthodes livrées).
+ * Une série « jusqu'à la fermeture du projet » (série sans fin) a toujours ses séances au moins jusqu'à cette date.
+ */
+export const PROJECT_PLANNED_END_FIELD = 'date_fin';
+
+/** Date de fin prévue du projet (AAAA-MM-JJ), ou `null` : champ absent de la méthode, vide ou illisible. */
+export function projectPlannedEnd(project: { fields?: Readonly<Record<string, unknown>> | null | undefined }): string | null {
+  const v = project.fields?.[PROJECT_PLANNED_END_FIELD];
+  return typeof v === 'string' && isIsoDate(v) ? v : null;
+}
+
+/**
+ * R3 (D-481) : jour jusqu'où une série sans fin doit avoir ses séances : la date de fin prévue du projet, et jamais moins de
+ * `SERIES_HORIZON_DAYS` jours devant `from` (date du jour, ou ancrage s'il est plus tard). Ainsi la série n'est jamais à court de
+ * séances tant que le projet est ouvert, même une fois la date prévue dépassée ; sans date prévue, l'horizon reste trois mois.
+ */
+export function endlessHorizon(from: string, plannedEnd?: string | null): string {
+  const floor = addDays(from, SERIES_HORIZON_DAYS);
+  return plannedEnd && plannedEnd > floor ? plannedEnd : floor;
+}
 
 const WEEKDAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'] as const;
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'] as const;
@@ -103,11 +124,11 @@ export function seriesProblem(first: string, rhythm: MeetingRhythm, until: strin
 /**
  * R2 (D-480) : dernière date d'une tranche de série sans fin, depuis la date d'ancrage `anchor` (première séance du rythme) : la
  * dernière séance au plus tard `SERIES_HORIZON_DAYS` jours après `today` (ou après l'ancrage s'il est plus tard), et au moins la
- * deuxième séance. Le nombre de séances créées d'un coup est borné ailleurs (`endlessProblem` à la planification, tranches de
+ * deuxième séance. R3 (D-481) : au moins jusqu'à la date de fin prévue du projet `plannedEnd` (`endlessHorizon`). Le nombre de séances créées d'un coup est borné ailleurs (`endlessProblem` à la planification, tranches de
  * `SERIES_MAX_SESSIONS` au plus ensuite) : une série sans fin peut compter plus de séances au fil des années.
  */
-export function endlessUntil(anchor: string, rhythm: MeetingRhythm, today: string): string {
-  const horizon = addDays(today > anchor ? today : anchor, SERIES_HORIZON_DAYS);
+export function endlessUntil(anchor: string, rhythm: MeetingRhythm, today: string, plannedEnd?: string | null): string {
+  const horizon = endlessHorizon(today > anchor ? today : anchor, plannedEnd);
   let last = sessionDate(anchor, rhythm, 1);
   for (let n = 2; n < SERIES_READ_LIMIT; n++) {
     const date = sessionDate(anchor, rhythm, n);
@@ -115,6 +136,16 @@ export function endlessUntil(anchor: string, rhythm: MeetingRhythm, today: strin
     last = date;
   }
   return last;
+}
+
+/**
+ * R3 (D-481) : dates d'une tranche, au plus `SERIES_MAX_SESSIONS` (jamais un nombre illimité d'un coup) ; `until` : dernière date
+ * couverte par la tranche (la dernière gardée si la tranche est coupée, sinon `target`), d'où la tranche suivante repartira.
+ */
+export function trancheOf(dates: readonly string[], target: string): { dates: string[]; until: string } {
+  if (dates.length <= SERIES_MAX_SESSIONS) return { dates: [...dates], until: target };
+  const kept = dates.slice(0, SERIES_MAX_SESSIONS);
+  return { dates: kept, until: kept.at(-1)! };
 }
 
 /**

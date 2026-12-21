@@ -21,14 +21,21 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Une réunion peut se répéter : dans « Planifier une réunion », choisissez « Se répète » (chaque semaine, toutes les deux
   semaines, chaque mois) et le nombre de séances ou la date de la dernière. Toutes les séances sont créées d'un coup ; chacune
   se modifie seule. « Gérer la série… », sur la page d'une séance, change l'horaire de toutes les séances à venir ou arrête la série.
-- Une réunion peut aussi se répéter « Sans fin » : les séances sont créées trois mois à l'avance, puis complétées à chaque
-  ouverture des réunions du projet. « Arrêter la série… » l'arrête d'un geste.
+- Une réunion peut aussi se répéter « Jusqu'à la fermeture du projet » : les séances sont créées jusqu'à la date de fin prévue
+  du projet (sa fiche), et toujours au moins trois mois à l'avance. Si la date est repoussée ou dépassée, les séances suivantes
+  se créent toutes seules à l'ouverture de l'application ou du projet. La série s'arrête quand le projet est clôturé ou archivé,
+  ou d'un geste avec « Arrêter la série… ».
 - Nouvelle case « Reprendre les participants et l'ordre du jour d'une séance à la suivante » : ce que vous changez dans une séance
   passe aux séances suivantes qui n'ont pas encore été préparées. La présence n'est jamais recopiée.
-- « Gérer la série… » a un bouton « Changer le rythme… » (par exemple de chaque semaine à toutes les deux semaines) : il montre
-  ce qui va changer avant de valider ; les séances passées et celles modifiées à la main ne bougent pas.
+- « Gérer la série… » a un bouton « Changer le rythme… » (par exemple de chaque semaine à toutes les deux semaines) : les
+  séances à venir sont déplacées aux nouvelles dates en gardant tout ce que vous y avez saisi (participants, ordre du jour,
+  notes, pièces jointes). Avant de valider, l'aperçu dit « déplacée du … au … » pour chaque séance, et prévient si une séance
+  préparée n'a plus de date ou si deux séances tombent le même jour. Les séances passées ne bougent pas.
 - Une invitation de calendrier (.ics) qui se répète devient une série, avec ses séances retirées ou déplacées. Si l'application
   ne sait pas reprendre sa répétition (par exemple « chaque jour »), elle le dit et ne reprend rien.
+  Ses heures de début et de fin sont reprises dans « Heure de début » et « Heure de fin », avec le fuseau de l'invitation
+  (une réunion à New York reste à 9 h, heure de New York, même au changement d'heure) ; une séance à d'autres heures garde les
+  siennes. Une invitation sans heure reste « journée entière ».
 - L'agenda exporté peut montrer une réunion qui se répète comme un seul rendez-vous qui se répète, au lieu d'un rendez-vous par
   séance : réglage « Réunions qui se répètent » de la connexion d'agenda.
 - Les textes de l'application disent « tâche » pour le travail à faire : « Prochaine tâche » sur le tableau de bord,

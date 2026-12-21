@@ -48,6 +48,7 @@ import { TrashedProjectNotice } from './TrashedProjectNotice';
 import { createDeletedItemsLoader } from './deleted-items';
 import { useRecordRecent } from './use-record-recent';
 import { projectReadOnlyReason, projectWritable } from '../../../core/domain/project-writable';
+import { extendEndlessSeries } from '../meetings/series-opening';
 import { absorbingModule } from '../../../core/ui/register-views';
 import { groupedCreateTypes, primaryCreateType } from './create-menu';
 import { PageActionSlot } from '../../components/page-action';
@@ -148,6 +149,18 @@ export function ProjectPage({
   const [docRequest, setDocRequest] = useState<GenerateDocumentRequest | null>(null);
   const closeDocRequest = () => setDocRequest(null);
   useEffect(() => setDocRequest(null), [projectId]);
+  // R3 (D-481) : à l'ouverture du projet, ses réunions qui se répètent jusqu'à sa fermeture sont complétées, sans rien demander
+  // (rien pour un projet clôturé, archivé ou supprimé : la partie locale le refuse d'elle-même).
+  const reloadItems = items.reload;
+  useEffect(() => {
+    let gone = false;
+    void extendEndlessSeries(projectId).then((n) => {
+      if (!gone && n > 0) reloadItems();
+    });
+    return () => {
+      gone = true;
+    };
+  }, [projectId, reloadItems]);
 
   const ctx: ProjectContext | null = useMemo(
     () =>

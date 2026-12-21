@@ -51,6 +51,7 @@ import { SearchButton, SearchDialog } from '../features/search/SearchDialog';
 import { otherDialogOpen, shortcutOpensSearch } from '../features/search/use-search';
 import { PROJECT_WORDS } from '../features/help/lexicon';
 import { lazyScreen, preloadLazyScreens, preloadScreen } from '../components/lazy-screen';
+import { extendEndlessSeries } from '../features/meetings/series-opening';
 
 export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // Fermeture de la fenêtre (V2-6, D-9 d'AUD-8) : une saisie non enregistrée gardée par `dirtyGuards()` pose la question
@@ -60,6 +61,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   useEffect(() => registerGeneralClosePresenter(() => setCloseAsk(true)), []);
   // Premier écran monté : les morceaux des autres écrans sont lus en tâche de fond (US-018), la navigation reste immédiate.
   useEffect(() => preloadLazyScreens(), []);
+  // R3 (D-481) : à l'ouverture de l'application, les réunions qui se répètent jusqu'à la fermeture de leur projet sont complétées.
+  useEffect(() => void extendEndlessSeries(), [workspace.directory]);
   // Écran d'arrivée : « Mon travail », dans « Ma journée » (R-50 Q2 ; D-348).
   const [route, setRoute] = useState<Route>({ kind: 'my-work' });
   const routeRef = useRef(route);

@@ -6,9 +6,9 @@
  */
 import { useState, type FormEvent } from 'react';
 import './recurrence.css';
-import type { MeetingDetail, MeetingModality, MeetingRhythm, MeetingSeries, MeetingSeriesRef, MeetingSeriesRhythmPlan, MeetingSeriesSession } from '../../../core/contracts/api/meetings';
+import type { MeetingDetail, MeetingHours, MeetingModality, MeetingRhythm, MeetingSeries, MeetingSeriesRef, MeetingSeriesRhythmPlan, MeetingSeriesSession } from '../../../core/contracts/api/meetings';
 import { isIsoDate, toIsoDate } from '../../../core/domain/dates';
-import { endlessProblem, endlessUntil, MEETING_RHYTHMS, rhythmLabel, SERIES_DEFAULT_COUNT, SERIES_MAX_SESSIONS, seriesDates, seriesProblem, seriesSentence, untilFromCount, untilProblem, longDate } from '../../../core/meetings/recurrence';
+import { endlessProblem, endlessUntil, MEETING_RHYTHMS, rhythmLabel, SERIES_DEFAULT_COUNT, SERIES_MAX_SESSIONS, SERIES_READ_LIMIT, seriesDates, seriesProblem, seriesSentence, trancheOf, untilFromCount, untilProblem, longDate } from '../../../core/meetings/recurrence';
 import type { InvitationRepeat } from '../../../core/meetings/invitation-series';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -30,10 +30,23 @@ export interface RepeatToSend {
   carryOver?: true;
   skip?: string[];
   moves?: { date: string; to: string }[];
+  /** R3 (D-481) : séances d'une invitation à d'autres heures que la série. */
+  hours?: { date: string; hours: MeetingHours | null }[];
 }
 
-/** Phrase de la fin d'une série sans fin, sous l'aperçu. */
-export const ENDLESS_HINT = 'Sans fin : les séances sont créées trois mois à l’avance, puis complétées à chaque ouverture des réunions. « Gérer la série… » l’arrête d’un geste.';
+/** R3 (D-481) : libellé du choix « sans fin » de « Fin de la série ». */
+export const ENDLESS_LABEL = 'Jusqu’à la fermeture du projet';
+
+/**
+ * R3 (D-481) : phrase d'une série « jusqu'à la fermeture du projet », sous l'aperçu et dans « Gérer la série ». `plannedEnd` : date de
+ * fin prévue du projet (`null` : aucune, l'horizon reste trois mois).
+ */
+export function endlessHint(plannedEnd: string | null): string {
+  const upTo = plannedEnd
+    ? `Les séances sont créées jusqu’à la date de fin prévue du projet (${longDate(plannedEnd)}), et toujours au moins trois mois à l’avance.`
+    : 'Le projet n’a pas de date de fin prévue : les séances sont créées trois mois à l’avance.';
+  return `Se répète jusqu’à la fermeture du projet. ${upTo} Les suivantes se créent toutes seules à l’ouverture de l’application ou du projet, tant que le projet n’est pas clôturé ou archivé. « Gérer la série… » l’arrête d’un geste.`;
+}
 
 /**
  * Ce que la saisie donne : rien (réunion seule), une série à envoyer, ou un refus dit en clair. `today` : date du jour (aperçu d'une
@@ -43,7 +56,7 @@ export const ENDLESS_HINT = 'Sans fin : les séances sont créées trois mois à
 export function repeatOf(
   choice: RepeatChoice,
   first: string,
-  options: { today?: string; invitation?: { repeat: InvitationRepeat; date: string } | null } = {},
+  options: { today?: string; plannedEnd?: string | null; invitation?: { repeat: InvitationRepeat; date: string } | null } = {},
 ): { repeat?: RepeatToSend; dates?: string[]; exceptions?: { skip: number; moves: number }; problem: string | null } {
   if (!choice.rhythm) return { problem: null };
   if (!isIsoDate(first)) return { problem: 'Choisissez la date de la première séance.' };
@@ -51,7 +64,13 @@ export function repeatOf(
   if (choice.end === 'count' && (!Number.isInteger(count) || count < 2 || count > SERIES_MAX_SESSIONS)) return { problem: `Le nombre de séances va de 2 à ${SERIES_MAX_SESSIONS}.` };
   const endless = choice.end === 'endless';
   const today = options.today ?? toIsoDate(new Date());
-  const until = endless ? endlessUntil(first, choice.rhythm, today) : choice.end === 'count' ? untilFromCount(first, choice.rhythm, count) : choice.until;
+  // R3 (D-481) : jusqu'à la date de fin prévue du projet (trois mois au moins), en une tranche d'au plus 60 séances (même calcul que
+  // la partie locale).
+  const endlessEnd = () => {
+    const target = endlessUntil(first, choice.rhythm as MeetingRhythm, today, options.plannedEnd ?? null);
+    return trancheOf(seriesDates(first, choice.rhythm as MeetingRhythm, target, SERIES_READ_LIMIT), target).until;
+  };
+  const until = endless ? endlessEnd() : choice.end === 'count' ? untilFromCount(first, choice.rhythm, count) : choice.until;
   const problem = endless ? endlessProblem(first, choice.rhythm, today) : seriesProblem(first, choice.rhythm, until);
   if (problem) return { problem };
   const dates = seriesDates(first, choice.rhythm, until);
@@ -62,9 +81,12 @@ export function repeatOf(
     const kept = (d: string) => endless || dates.includes(d);
     const skip = inv.repeat.skip.filter(kept);
     const moves = inv.repeat.moves.filter((m) => kept(m.date));
+    // R3 (D-481) : séances de l'invitation à d'autres heures (dans la série choisie, hors séances retirées).
+    const own = (inv.repeat.hours?.sessions ?? []).filter((h) => kept(h.date) && !skip.includes(h.date));
     if (skip.length) repeat.skip = skip;
     if (moves.length) repeat.moves = moves;
-    if (skip.length || moves.length) return { repeat, dates: dates.filter((d) => !skip.includes(d)), exceptions: { skip: skip.length, moves: moves.length }, problem: null };
+    if (own.length) repeat.hours = own;
+    if (skip.length || moves.length || own.length) return { repeat, dates: dates.filter((d) => !skip.includes(d)), exceptions: { skip: skip.length, moves: moves.length }, problem: null };
   }
   return { repeat, dates, problem: null };
 }
@@ -81,14 +103,30 @@ export function repeatPreview(r: ReturnType<typeof repeatOf>, endless: boolean):
   if (r.problem) return r.problem;
   const dates = r.dates ?? [];
   const head = endless ? `Premières séances : ${seriesSentence(dates).replace(/^(\d+) séances, /, '$1, ').replace(/\.$/, '')}.` : seriesSentence(dates);
-  const ex = r.exceptions
-    ? ` Selon l’invitation : ${[r.exceptions.skip ? plural(r.exceptions.skip, 'séance retirée', 'séances retirées') : '', r.exceptions.moves ? plural(r.exceptions.moves, 'séance déplacée', 'séances déplacées') : ''].filter(Boolean).join(', ')}.`
-    : '';
+  const own = r.repeat?.hours?.length ?? 0;
+  const parts = r.exceptions
+    ? [r.exceptions.skip ? plural(r.exceptions.skip, 'séance retirée', 'séances retirées') : '', r.exceptions.moves ? plural(r.exceptions.moves, 'séance déplacée', 'séances déplacées') : '']
+    : [];
+  if (own) parts.push(plural(own, 'séance à d’autres heures', 'séances à d’autres heures'));
+  const ex = parts.some(Boolean) ? ` Selon l’invitation : ${parts.filter(Boolean).join(', ')}.` : '';
   return `${head}${ex} Chaque séance est une réunion à part : vous pourrez en déplacer ou en retirer une seule.`;
 }
 
-export function RepeatFields({ value, onChange, first, invitation }: { value: RepeatChoice; onChange: (v: RepeatChoice) => void; first: string; invitation?: { repeat: InvitationRepeat; date: string } | null }) {
-  const r = repeatOf(value, first, { invitation: invitation ?? null });
+export function RepeatFields({
+  value,
+  onChange,
+  first,
+  plannedEnd = null,
+  invitation,
+}: {
+  value: RepeatChoice;
+  onChange: (v: RepeatChoice) => void;
+  first: string;
+  /** R3 (D-481) : date de fin prévue du projet (`null` : aucune). */
+  plannedEnd?: string | null;
+  invitation?: { repeat: InvitationRepeat; date: string } | null;
+}) {
+  const r = repeatOf(value, first, { plannedEnd, invitation: invitation ?? null });
   const day = isIsoDate(first) ? first : toIsoDate(new Date());
   return (
     <div className="form-field" data-repeat-fields>
@@ -125,7 +163,7 @@ export function RepeatFields({ value, onChange, first, invitation }: { value: Re
               <input id="meetings-repeat-until" type="date" value={value.until} aria-label="Date de la dernière séance" disabled={value.end !== 'until'} onChange={(e) => onChange({ ...value, end: 'until', until: e.target.value })} />
             </label>
             <label>
-              <input type="radio" name="meetings-repeat-end" checked={value.end === 'endless'} onChange={() => onChange({ ...value, end: 'endless' })} data-repeat-endless /> Sans fin
+              <input type="radio" name="meetings-repeat-end" checked={value.end === 'endless'} onChange={() => onChange({ ...value, end: 'endless' })} data-repeat-endless /> {ENDLESS_LABEL}
             </label>
           </fieldset>
           <label className="meetings-repeat-carry">
@@ -134,7 +172,11 @@ export function RepeatFields({ value, onChange, first, invitation }: { value: Re
           <p className={r.problem ? 'small before-session-problem' : 'small'} role={r.problem ? 'alert' : 'status'} data-repeat-preview>
             {repeatPreview(r, value.end === 'endless')}
           </p>
-          {value.end === 'endless' && !r.problem && <p className="small muted">{ENDLESS_HINT}</p>}
+          {value.end === 'endless' && !r.problem && (
+            <p className="small muted" data-repeat-endless-hint>
+              {endlessHint(plannedEnd)}
+            </p>
+          )}
         </>
       )}
     </div>
@@ -147,7 +189,7 @@ const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function seriesLineText(ref: MeetingSeriesRef): string {
   const label = ref.rhythmLabel || rhythmLabel(ref.rhythm, ref.firstDate);
-  if (ref.endless) return `${ref.position === null ? plural(ref.count, 'séance créée', 'séances créées') : `Séance ${ref.position}`} · ${label}, sans fin`;
+  if (ref.endless) return `${ref.position === null ? plural(ref.count, 'séance créée', 'séances créées') : `Séance ${ref.position}`} · ${label}, jusqu’à la fermeture du projet`;
   const place = ref.position === null ? `${plural(ref.count, 'séance', 'séances')}` : `Séance ${ref.position} sur ${ref.count}`;
   return `${place} · ${ref.stopped ? 'série arrêtée' : label}`;
 }
@@ -180,9 +222,10 @@ export function SeriesLine({ detail, writable, onChanged }: { detail: MeetingDet
 const CATEGORY_WORDS: Record<string, string> = { done: 'tenue', cancelled: 'annulée', active: 'en cours' };
 
 /** Phrase rendue après une modification de la série. */
-export function outcomeSentence(o: { updated: number; added: number; removed: number }): string {
+export function outcomeSentence(o: { updated: number; added: number; removed: number; moved?: number }): string {
   const parts = [
     o.updated ? `${plural(o.updated, 'séance à venir modifiée', 'séances à venir modifiées')}` : '',
+    o.moved ? `${plural(o.moved, 'séance déplacée', 'séances déplacées')}` : '',
     o.added ? `${plural(o.added, 'séance ajoutée', 'séances ajoutées')}` : '',
     o.removed ? `${plural(o.removed, 'séance mise à la corbeille', 'séances mises à la corbeille')}` : '',
   ].filter(Boolean);
@@ -268,10 +311,11 @@ function SeriesBody({ series: s, currentMeetingId, writable, onClose, onChanged 
       <ErrorBanner error={error} />
       <p>
         {capitalize(s.rhythmLabel)}
-        {s.endless ? ', sans fin' : ''}, {s.hours ? hoursText(s.hours) : 'journée entière'} — {seriesSentence(s.sessions.map((x) => x.date ?? '').filter(Boolean))}
-        {s.endless && ' Les séances suivantes sont créées au fur et à mesure.'}
+        {s.endless ? ', jusqu’à la fermeture du projet' : ''}, {s.hours ? hoursText(s.hours) : 'journée entière'} — {seriesSentence(s.sessions.map((x) => x.date ?? '').filter(Boolean))}
+        {s.endless && !s.projectClosed && ' Les séances suivantes se créent toutes seules à l’ouverture de l’application ou du projet.'}
         {s.carryOver && ' Participants et ordre du jour repris d’une séance à la suivante.'}
         {s.stoppedAt && <strong> Série arrêtée : elle ne crée plus de séance.</strong>}
+        {s.endless && s.projectClosed && <strong data-series-project-closed> Projet clôturé ou archivé : la série s’est arrêtée, elle ne crée plus de séance.</strong>}
       </p>
       <SessionList sessions={s.sessions} seriesTitle={s.title} currentMeetingId={currentMeetingId} />
       <p className="small muted">Pour déplacer, annuler ou supprimer une seule séance, ouvrez-la : ses changements ne touchent pas les autres.</p>
@@ -293,14 +337,14 @@ function SeriesBody({ series: s, currentMeetingId, writable, onClose, onChanged 
               <input id="meetings-series-until" type="date" value={until} min={anchor} aria-label="Date de la dernière séance" disabled={endless} onChange={(e) => setUntil(e.target.value)} />
             </label>
             <label>
-              <input type="radio" name="meetings-series-end" checked={endless} onChange={() => setEndless(true)} data-series-endless /> Sans fin
+              <input type="radio" name="meetings-series-end" checked={endless} onChange={() => setEndless(true)} data-series-endless /> {ENDLESS_LABEL}
             </label>
             {untilRefusal ? (
               <p className="small before-session-problem" role="alert">
                 {untilRefusal}
               </p>
             ) : (
-              <p className="small muted">{endless ? ENDLESS_HINT : 'Plus tard : des séances sont ajoutées. Plus tôt : les séances à venir en trop vont à la corbeille.'}</p>
+              <p className="small muted">{endless ? endlessHint(s.projectEnd ?? null) : 'Plus tard : des séances sont ajoutées. Plus tôt : les séances à venir en trop vont à la corbeille.'}</p>
             )}
           </fieldset>
           <label className="meetings-repeat-carry">
@@ -358,16 +402,25 @@ export function rhythmStartOf(s: Pick<MeetingSeries, 'sessions'>, today: string)
   return s.sessions.find((x) => (x.date ?? '') >= today && x.category !== 'done' && x.category !== 'cancelled')?.date ?? today;
 }
 
-/** Ce qui va changer, en phrases simples (aperçu avant de valider). */
+/**
+ * Ce qui va changer, en phrases simples (aperçu avant de valider). R3 (D-481) : chaque séance déplacée est dite, « déplacée du … au
+ * … » ; une séance sans date possible ou deux séances le même jour sont dites, jamais perdues en silence.
+ */
 export function rhythmPlanLines(p: MeetingSeriesRhythmPlan): string[] {
   const refs = (list: readonly MeetingSeriesSession[]) => list.map((x) => `${x.ref}${x.date ? ` (${longDate(x.date)})` : ''}`).join(', ');
   return [
     `Nouveau rythme : ${p.rhythmLabel}, à partir du ${longDate(p.start)}.`,
-    p.kept.length ? `${plural(p.kept.length, 'séance à venir reste', 'séances à venir restent')} à sa date : ${refs(p.kept)}.` : '',
-    p.changedByHand.length ? `${plural(p.changedByHand.length, 'séance modifiée à la main reste telle quelle', 'séances modifiées à la main restent telles quelles')} : ${refs(p.changedByHand)}.` : '',
-    p.removed.length ? `${plural(p.removed.length, 'séance à venir va à la corbeille (vous pourrez la reprendre)', 'séances à venir vont à la corbeille (vous pourrez les reprendre)')} : ${refs(p.removed)}.` : '',
+    ...p.moved.map((m) => `${m.session.ref} : déplacée du ${longDate(m.from)} au ${longDate(m.to)}.`),
+    p.kept.length ? `${plural(p.kept.length, 'séance reste', 'séances restent')} à sa date : ${refs(p.kept)}.` : '',
+    p.moved.length || p.kept.length ? 'Les séances déplacées gardent tout ce qui y a été saisi : participants, ordre du jour, notes, pièces jointes et état.' : '',
+    p.staying.length ? `${plural(p.staying.length, 'séance tenue, annulée ou sans date ne bouge pas', 'séances tenues, annulées ou sans date ne bougent pas')} : ${refs(p.staying)}.` : '',
+    p.noDate.length
+      ? `${plural(p.noDate.length, 'séance déjà préparée n’a plus de date au nouveau rythme ; elle garde la sienne', 'séances déjà préparées n’ont plus de date au nouveau rythme ; elles gardent la leur')} : ${refs(p.noDate)}. ${p.noDate.length > 1 ? 'Déplacez-les, retirez-les' : 'Déplacez-la, retirez-la'} ou repoussez la fin de la série.`
+      : '',
+    p.removed.length ? `${plural(p.removed.length, 'séance pas encore préparée n’a plus de date : elle va à la corbeille (vous pourrez la reprendre)', 'séances pas encore préparées n’ont plus de date : elles vont à la corbeille (vous pourrez les reprendre)')} : ${refs(p.removed)}.` : '',
     p.added.length ? `${plural(p.added.length, 'séance est créée', 'séances sont créées')} : ${p.added.map(longDate).join(', ')}.` : '',
     p.skipped.length ? `${plural(p.skipped.length, 'date n’est pas recréée', 'dates ne sont pas recréées')}, car la séance de ce jour a été retirée seule : ${p.skipped.map(longDate).join(', ')}.` : '',
+    ...p.sameDay.map((d) => `Attention : le ${longDate(d.date)}, ${d.refs.length} séances tomberaient le même jour (${d.refs.join(', ')}). Rien n’est perdu ; déplacez-en une après coup si besoin.`),
     'Les séances passées ne changent pas.',
   ].filter(Boolean);
 }
