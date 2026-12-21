@@ -386,6 +386,17 @@ const focusIs = (page: Page, testId: string) => expect(page.getByTestId(testId))
 const dialogs = (page: Page) => page.locator('[role="dialog"]');
 /** Donne le focus au cadre de la vue (rien d'autre n'a le focus dans la vue). */
 const focusFrame = (page: Page) => page.locator('[data-filter-frame]').first().focus();
+/**
+ * EFC-02 : chaque vue relit au montage le réglage « touches f et x » du poste (`useFilterKeys`, lecture asynchrone) ; jusque-là les
+ * touches sont coupées. Un f tapé juste après l'ouverture de la vue pouvait donc ne rien faire (passage 50353799076, vue Liste). On
+ * attend l'état : cadre focalisé, f, fenêtre ouverte ; f est retapé tant que la fenêtre n'est pas là.
+ */
+const openWithF = (page: Page, name: string, why?: string) =>
+  expect(async () => {
+    await focusFrame(page);
+    await page.keyboard.press('f');
+    await expect(page.getByRole('dialog', { name }), why).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
 
 test('touches f et x : ouvrent et effacent le filtre dans chaque vue, jamais dans un champ ni un menu ; focus rendu ; interrupteur gardé au poste', async () => {
   test.setTimeout(300_000);
@@ -402,9 +413,7 @@ test('touches f et x : ouvrent et effacent le filtre dans chaque vue, jamais dan
   await expect(page.locator('.kanban-card')).toHaveCount(3);
 
   // Kanban : f ouvre la fenêtre, le focus y entre ; Échap la ferme et le focus revient à « Filtrer ».
-  await focusFrame(page);
-  await page.keyboard.press('f');
-  await expect(page.getByRole('dialog', { name: 'Filtrer les cartes' })).toBeVisible();
+  await openWithF(page, 'Filtrer les cartes');
   await expect(page.getByRole('dialog', { name: 'Filtrer les cartes' }).locator(':focus')).toHaveCount(1);
   // f tapé dans le champ de texte : le caractère est écrit, aucune autre fenêtre ne s'ouvre.
   await page.locator('#kanban-filter-text').fill('');
@@ -450,16 +459,11 @@ test('touches f et x : ouvrent et effacent le filtre dans chaque vue, jamais dan
   await page.keyboard.press('Escape');
   await clearAll(page);
 
-  // Un parcours par vue : cadre focalisé, f ouvre ; focus hors de la vue, rien ; x efface.
+  // Un parcours par vue : cadre focalisé, f ouvre ; x efface ; focus hors de la vue, rien.
   for (const tab of ['Liste', 'Calendrier', 'Planning']) {
     await ongletProjet(page, tab, { exact: true });
     await expect(page.locator('[data-filter-frame]').first()).toBeVisible();
-    await rubriqueProjet(page, tab, { exact: true }).focus();
-    await page.keyboard.press('f');
-    await expect(dialogs(page), `${tab} : focus hors de la vue`).toHaveCount(0);
-    await focusFrame(page);
-    await page.keyboard.press('f');
-    await expect(page.getByRole('dialog', { name: 'Filtrer les éléments' }), tab).toBeVisible();
+    await openWithF(page, 'Filtrer les éléments', tab);
     await page.locator('#kanban-filter-text').fill('budget');
     await page.keyboard.press('Escape');
     await expect(dialogs(page)).toHaveCount(0);
@@ -470,6 +474,10 @@ test('touches f et x : ouvrent et effacent le filtre dans chaque vue, jamais dan
     await expect(banner(page), tab).toHaveCount(0);
     await focusIs(page, 'kanban-filter-open');
     await expect(page.getByTestId('kanban-filter-notice')).toHaveText('Filtre effacé : tous les éléments sont affichés.');
+    // Focus hors de la vue : f n'ouvre rien. Vérifié après coup, quand les touches sont prouvées actives dans cette vue (EFC-02).
+    await rubriqueProjet(page, tab, { exact: true }).focus();
+    await page.keyboard.press('f');
+    await expect(dialogs(page), `${tab} : focus hors de la vue`).toHaveCount(0);
   }
 
   // Interrupteur : coché au départ ; décocher (cliquer puis attendre l'état) coupe f et x ; la relance garde le choix.
