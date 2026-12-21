@@ -130,8 +130,8 @@ ensemble sur une branche d'intégration, vérifiée par GitHub avant fusion) :
 | n° 151, 153, 155, 157 | Qualité du code 1, Fichiers reçus, Durcissement, Premiers pas | Fusionnées le 21/12 par la demande 162 (5e48747) | D-464 (types refusés), D-465 (SAP-03, FDP-04, SAP-11), D-466 (accueil, aide) |
 | n° 150, 154, 158, 159 | Chiffrement, Installation, Studio assistant, Données personnelles | Fusionnées le 21/12 par la demande 163 (ccae4e4) | D-467 à D-470 |
 | n° 149, 161 | Studio éditeur, Fiabilité suite | Fusionnées le 21/12 par la demande 164 (b1399b0) | D-471 (FDP-15 et A-6, arrondi, RCD-19), D-472 (Annuler / Rétablir) |
-| n° 160 | Navigation | Assemblée par la demande d'intégration de la vague 4 | D-473 (réunion, Planning, Portefeuille, « Choisir un projet ») |
-| n° 152 | Essais et fabrication | Chantier en cours ; il fusionne main lui-même | À reporter à son intégration |
+| n° 160 | Navigation | Fusionnée le 21/12 par la demande 165 (6805ee3) | D-473 (réunion, Planning, Portefeuille, « Choisir un projet ») |
+| n° 152 | Essais et fabrication | Assemblée par la demande d'intégration de la vague 5 | D-474 (P1, P2, P4, couverture) |
 
 Vague 2, réglages d'assemblage faits par la coordination : guide de la sauvegarde (12 caractères de la n° 150 et
 « garder les 10 dernières » de la n° 154 réunis, sans trace de conception, D-466) ; `BackupPage.tsx` (contrôle du mot de
@@ -142,9 +142,9 @@ gitleaks de la n° 150 (mot de passe d'essai) inscrite par son empreinte dans `.
 Numéros de décision : D-463 est pris (repli sur LibreOffice, demande 143) ; l'audit du 21/12 commence à D-464.
 
 Vague 3 : le parcours `ux-gains-rapides` attendait encore la Méthode simple 1.13.0 (montée en 1.14.0 par la n° 158) ;
-corrigé dans la demande 164. Les parcours d'écran ne tournent pas sur GitHub avant la n° 152 : deux autres parcours
+corrigé dans la demande 164. Avant la n° 152, les parcours d'écran ne tournaient pas sur GitHub : deux autres parcours
 cassés par la n° 151 (`f1-premier-ecran`, bas de « Créer l'espace » à 777 px pour 768 ; `res-pers-personnes`,
-« Moi (nom) » en tête de liste, voulu par NOV-10) sont confiés au chantier Essais et fabrication, qui les voit rouges.
+« Moi (nom) » en tête de liste, voulu par NOV-10) ont été réparés par le chantier Essais et fabrication (n° 152).
 Une exception de vulnérabilité devenue inutile (GHSA-c6wh-w8c3-cv3g, `glob`) rendait « contrôles et tests unitaires »
 rouge sur `main` ; la n° 160 (et la n° 152) retirent sa ligne.
 
@@ -233,7 +233,7 @@ référence dans les écrans (RCD-19), après les demandes de Fiabilité et de N
 (SAP-11) ; étude « Espace de travail et dossiers de projet » (lancée, avant FDP-11 et FDP-03) ; nouveaux mots « Espace de
 travail » et « volets » à l'écran et dans l'aide (Mots et messages, après Navigation) ; verrouillage de l'espace (FDP-04), après la tranche 2 de Fiabilité, qui pose la garde commune des saisies.
 
-Défauts nouveaux relevés par les chantiers, à inscrire dans `docs/STATUS.md` à l'intégration : Points d'avancement,
+Défauts nouveaux relevés par les chantiers, inscrits dans `docs/STATUS.md` (« Limites connues ») par la vague 5 : Points d'avancement,
 « Fermer » le panneau du diaporama puis « Diffuser… » très vite peut afficher « modifié entre-temps » au lieu d'ouvrir la
 fenêtre (enregistrement du diaporama lancé deux fois sur la même révision ; relevé par Essais et fabrication, n° 152).
 Mesure de la couverture des essais : composant ajouté par la n° 152 (accord de la coordination).
