@@ -154,11 +154,11 @@ export const backupParams = {
   'backup.listAutomatic': noParams,
   /**
    * Supprime une sauvegarde de sécurité d'avant mise à jour de l'espace ouvert (geste « Supprimer… », confirmé à l'écran ;
-   * RCD-09). `fileName` : nom d'un fichier `.posbackup` du dossier `files/backup/auto`, tel que `backup.listAutomatic` le
+   * RCD-09). `copyName` : nom d'un fichier `.posbackup` du dossier `files/backup/auto`, tel que `backup.listAutomatic` le
    * rend (jamais un chemin). Refusé pendant une autre opération de sauvegarde, pour une copie absente (`NOT_FOUND`), un lien
    * ou une copie en lecture seule. Inscrit au Journal (`backup.auto_deleted`).
    */
-  'backup.deleteAutomatic': z.strictObject({ fileName: z.string().min(1).max(255) }),
+  'backup.deleteAutomatic': z.strictObject({ copyName: z.string().min(1).max(255) }),
   /**
    * Dossier synchronisé (SAV-6b, REV-DE-3 e ; chantier SAV-FINALISATION) : dit si le dossier proposé pour un **espace**
    * (création à l'accueil, restauration) est synchronisé par un service de nuage (OneDrive, Dropbox…), et propose un dossier
