@@ -166,6 +166,12 @@ function keepPassage(job: Record<string, unknown>, p: unknown): void {
 
 /** Empreinte SHA-256 de `stt-worker.js`, fixée à la construction (`scripts/build.mjs`) ; absente dans les essais directs. */
 declare const __POS_STT_WORKER_SHA256__: string | null | undefined;
+let workerPinForTests: string | null = null;
+/** Essais seulement : empreinte attendue quand ils simulent l'application installée (jamais lue d'une variable d'environnement). */
+export function pinWorkerForTests(sha256: string | null): void {
+  workerPinForTests = sha256;
+}
+const expectedWorkerSha256 = (): string | null => workerPinForTests ?? (typeof __POS_STT_WORKER_SHA256__ === 'string' ? __POS_STT_WORKER_SHA256__ : null);
 
 /**
  * Contrôle du script du processus de travail avant son lancement (SAP-09, EFC-08 de l'audit du 21/12/2026) : l'installation
@@ -173,7 +179,7 @@ declare const __POS_STT_WORKER_SHA256__: string | null | undefined;
  * celle fixée à la construction. Rend le motif d'un refus, ou `null`. Hors de l'application installée : rien n'est contrôlé
  * (moteur d'essai, variables d'essai).
  */
-export function workerIntegrityProblem(path: string, expected: string | null = typeof __POS_STT_WORKER_SHA256__ === 'string' ? __POS_STT_WORKER_SHA256__ : null, packaged: boolean = appIsPackaged()): string | null {
+export function workerIntegrityProblem(path: string, expected: string | null = expectedWorkerSha256(), packaged: boolean = appIsPackaged()): string | null {
   if (!packaged) return null;
   if (!expected) return 'l’empreinte attendue du moteur manque dans cette construction';
   let actual: string;
