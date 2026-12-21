@@ -75,9 +75,10 @@ test('FSE-01 : reprise d’un espace chiffré ouvert ailleurs, mot de passe dema
     writeFileSync(join(s.userData, 'settings.json'), '');
     writeFileSync(join(s.userData, 'settings.copie.json'), '{');
     ({ app, page } = await launch(s));
-    await expect(notice).toHaveAttribute('data-settings-repaired', 'reset');
-    await expect(notice).toContainText('ils ont été réinitialisés. Vos espaces ne sont pas touchés');
-    await expect(notice.getByRole('button', { name: 'Rouvrir un espace…' })).toBeVisible();
+    const reset = page.locator('[data-settings-repaired]');
+    await expect(reset).toHaveAttribute('data-settings-repaired', 'reset');
+    await expect(reset).toContainText('ils ont été réinitialisés. Vos espaces ne sont pas touchés');
+    await expect(reset.getByRole('button', { name: 'Rouvrir un espace…' })).toBeVisible();
     await shot(page, 'fiabilite-fse09-reglages-reinitialises', { hideNotifications: true });
   } finally {
     await app.close();
