@@ -23,6 +23,7 @@ import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { rubrique } from './helpers/espaces';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -109,6 +110,7 @@ test('transcription, chemin court : import et micro, moteur préparé en un gest
 
     // 1. Réunion 1 : le panneau « Transcription ». Le moteur est présent mais à préparer ; la notice proposée a des passages à compléter.
     await openMeeting(page, 'R-1');
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const panel = page.locator(`[data-recording-panel="${m1}"]`);
     await expect(panel.getByRole('heading', { name: 'Transcription', exact: true })).toBeVisible();
     await expect(panel).toContainText('Moteur de transcription : à préparer');

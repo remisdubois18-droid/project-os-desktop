@@ -99,7 +99,7 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   }, pastEnd);
 
   // Le portefeuille : indicateurs par projet, non applicable, dépendance en conflit.
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await expect(page.getByRole('heading', { level: 1, name: 'Portefeuille' })).toBeVisible();
   const infra = page.locator('tr[data-project="Infrastructure"]');
   const mess = page.locator('tr[data-project="Messagerie"]');
@@ -146,7 +146,7 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await expect(page.getByRole('heading', { level: 1, name: 'Infrastructure' })).toBeVisible();
   await expect(rubriqueProjet(page, 'Budget', { exact: true })).toHaveAttribute('aria-current', 'page');
   // … et le conflit de Messagerie ouvre ses dépendances.
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await mess.locator('[data-portfolio-link="dependencies"]').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Messagerie' })).toBeVisible();
   await expect(rubriqueProjet(page, 'Dépendances')).toHaveAttribute('aria-current', 'page');
@@ -166,7 +166,7 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await expect(page.locator('[data-finance="surcharges"]')).toContainText('Aucune surcharge');
   await shot(page, 'f04-capacite-appliquee-projet');
   // Retour à la charge partagée : la même capacité, 5 j.
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await vuePortefeuille(page, 'Charge partagée');
   await expect(claire.getByLabel('Capacité de Claire (j par semaine, pour tous les projets)')).toHaveValue('5');
   await expect(claire.locator('[data-portfolio="capacites-projet"]')).toHaveCount(0);
@@ -195,7 +195,7 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   // Fermer et relancer : dépendance, conflit, capacité et indicateurs conservés.
   await app.close();
   ({ app, page } = await launch(s));
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await expect(page.locator('tr[data-project="Messagerie"] [data-portfolio-link="dependencies"]')).toContainText('⚠ 1');
   await expect(page.locator('tr[data-project="Infrastructure"]')).toContainText('Méthode simple');
   await vuePortefeuille(page, 'Charge partagée');

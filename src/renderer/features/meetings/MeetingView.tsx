@@ -101,24 +101,32 @@ function MarkHeldSuggestion({ meeting: m, ctx }: { meeting: Item; ctx: ProjectCo
   );
 }
 
-/** Clé de la préférence du poste : « 1 » quand la personne a replié les outils de la réunion (B2, UX-N02). */
+/**
+ * Clé de la préférence du poste : « 1 » quand la personne a replié les outils de la réunion, « 0 » quand elle les a dépliés
+ * (B2, UX-N02). Absente : repli par défaut selon l'onglet (audit du 21/12/2026, NOV-06).
+ */
 export const MEETING_TOOLS_FOLDED_KEY = 'project-os.reunion.outils-replies';
 
-function toolsFolded(): boolean {
+/** Choix gardé sur le poste : `true` replié, `false` déplié, `null` aucun choix (défaut selon l'onglet). */
+function toolsChoice(): boolean | null {
   try {
-    return window.localStorage.getItem(MEETING_TOOLS_FOLDED_KEY) === '1';
+    const v = window.localStorage.getItem(MEETING_TOOLS_FOLDED_KEY);
+    return v === '1' ? true : v === '0' ? false : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
 /**
  * B2 de l'audit du 16/12 (UX-N02, D-370) : panneaux des modules de la réunion (pré-câblage P3-3), sous les trois temps de la
- * réunion, dans un bloc repliable. Ouvert par défaut ; le repli choisi est gardé sur le poste. Replié, son contenu reste monté :
- * un enregistrement en cours continue. Sans panneau : la prise de notes manuelle est dite, comme avant.
+ * réunion, dans un bloc repliable ; le choix de la personne est gardé sur le poste. Replié, son contenu reste monté : un
+ * enregistrement en cours continue. Sans panneau : la prise de notes manuelle est dite, comme avant.
+ * Audit du 21/12/2026 (NOV-06, choix du propriétaire du 21/12) : sans choix gardé, le bloc est **replié**, sauf dans l'onglet
+ * « Tenue » (`inSession`), où l'on démarre l'enregistrement.
  */
-export function MeetingTools({ empty, children }: { empty: boolean; children: ReactNode }) {
-  const [open, setOpen] = useState(() => !toolsFolded());
+export function MeetingTools({ empty, inSession = false, children }: { empty: boolean; inSession?: boolean; children: ReactNode }) {
+  const [choice, setChoice] = useState<boolean | null>(toolsChoice);
+  const open = choice === null ? inSession : !choice;
   if (empty)
     return (
       <p className="meetings-no-audio small" role="note">
@@ -132,7 +140,7 @@ export function MeetingTools({ empty, children }: { empty: boolean; children: Re
       onToggle={(e) => {
         const next = e.currentTarget.open;
         if (next === open) return;
-        setOpen(next);
+        setChoice(!next);
         try {
           window.localStorage.setItem(MEETING_TOOLS_FOLDED_KEY, next ? '0' : '1');
         } catch {
@@ -287,7 +295,7 @@ export function MeetingContent({
       {/* B2 de l'audit du 16/12 (UX-N02, D-370) : les outils des modules (enregistrement et transcription, propositions des
           services, Outlook et messagerie, sondages) viennent après les trois temps de la réunion, dans un bloc repliable dont
           l'état est gardé sur le poste ; la liste des envois de la réunion (L2bis-E7) les suit. */}
-      <MeetingTools empty={panels.length === 0}>
+      <MeetingTools empty={panels.length === 0} inSession={step === 'session'}>
         {panels.map((p) => (
           <Fragment key={p.key}>{p.render({ project: ctx, meetingId, category: d.category, editable: d.editable.content, ...(propose ? { propose } : {}) })}</Fragment>
         ))}

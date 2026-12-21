@@ -40,7 +40,7 @@ test('portefeuille : colonne « Météo » lue, « — » sans point, lien vers 
   await api(page, 'report.create', { projectId: alpha, reportDate: '2026-11-01', weather: 'good', weatherNote: 'Ancien point' });
   await api(page, 'report.create', { projectId: alpha, reportDate: '2026-11-19', weather: 'watch', weatherNote: 'Comité jeudi' });
 
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await expect(page.getByRole('heading', { level: 1, name: 'Portefeuille' })).toBeVisible();
   const table = page.locator('[data-portfolio="projets"]');
   await expect(table.locator('thead th').nth(1)).toHaveText('Météo');

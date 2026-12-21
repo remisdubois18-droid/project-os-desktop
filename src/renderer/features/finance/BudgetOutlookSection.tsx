@@ -83,8 +83,11 @@ export function budgetHeadline(summary: BudgetSummary): BudgetHeadline {
   };
 }
 
-/** Phrase de tête (NOV-12) : « Enveloppe 30 000 € · Prévu 24 000 € · Commandé 0 € · Payé 0 € · Reste disponible 30 000 € ». */
-export function BudgetHeadlineLine({ summary, onEnterEnvelope }: { summary: BudgetSummary; onEnterEnvelope?: (() => void) | undefined }) {
+/**
+ * Phrase de tête (NOV-12) : « Enveloppe 30 000 € · Prévu 24 000 € · Commandé 0 € · Payé 0 € · Reste disponible 30 000 € ».
+ * `where` : où se saisit l'enveloppe (« Fiche projet › Cadrage »), dit dans le lien.
+ */
+export function BudgetHeadlineLine({ summary, onEnterEnvelope, where = 'Fiche projet' }: { summary: BudgetSummary; onEnterEnvelope?: (() => void) | undefined; where?: string }) {
   const h = budgetHeadline(summary);
   return (
     <p className="finance-headline" data-finance="resume">
@@ -97,10 +100,10 @@ export function BudgetHeadlineLine({ summary, onEnterEnvelope }: { summary: Budg
       {h.envelopeMissing && (
         <span className="small muted" data-finance-resume="envelope-missing">
           {' '}
-          — « {h.envelopeLabel} » non saisie.{' '}
+          — « {h.envelopeLabel} » est vide.{' '}
           {onEnterEnvelope && (
             <button type="button" className="link-button" onClick={onEnterEnvelope}>
-              Saisir l’enveloppe (Fiche projet)
+              Saisir l’enveloppe ({where})
             </button>
           )}
         </span>

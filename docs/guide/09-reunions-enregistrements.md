@@ -40,8 +40,8 @@ L’écran d’une réunion range ses onglets sous **trois zones nommées**, dan
 
 Ces trois zones viennent juste sous l’en-tête de la réunion : l’ordre du jour se lit dès l’ouverture (D-370). Les outils
 des modules, **enregistrement et transcription**, **sondages de la réunion**, **invitation et envoi du compte rendu**, sont
-rangés dessous, dans le bloc **Enregistrement, transcription, sondages et envois**. Il est ouvert par défaut ; un clic sur son
-titre le replie, et ce choix est gardé sur ce poste. Replié, un enregistrement en cours continue. La liste des réunions du
+rangés dessous, dans le bloc **Enregistrement, transcription, sondages et envois**. Il est replié, sauf dans l’onglet
+**Tenue** où l’on démarre l’enregistrement ; un clic sur son titre le déplie ou le replie, et ce choix est gardé sur ce poste. Replié, un enregistrement en cours continue. La liste des réunions du
 projet, à gauche, reste en vue quand vous descendez dans une réunion.
 
 L’en-tête de la réunion résume l’essentiel sans ouvrir une zone : type, date, état, nombre de participants, marque
@@ -99,10 +99,12 @@ de l’élément (« Saisi pendant « v2-… », diapositive n. ») ; le nom d�
 phrase est reprise par le compte rendu, et vous pouvez la modifier ou l’effacer dans la Tenue. Rien n’est noté pendant la
 projection d’un document ou d’un schéma du projet : seules les pièces de la réunion le sont.
 
-### Avant la séance
+### Préparation : horaire, lieu et enregistrement
 
-Dans la **Préparation**, le bloc **Avant la séance** rassemble ce qu’il faut vérifier avant d’ouvrir la séance. L’ouvrir
-n’enregistre rien.
+L’onglet **Préparation** montre d’abord **Participants**, **Ordre du jour**, puis **Horaire et lieu** (horaire, modalité,
+lien d’accès et plateforme). Le reste est replié et se déplie d’un clic sur son titre : **Enregistrer la réunion
+(facultatif)** (micro, son d’essai, transcription, notice et accord, préparation du compte rendu), **Dossier de séance** et
+**Éléments du projet à proposer** (les éléments à reprendre à l’ordre du jour). Déplier un bloc n’enregistre rien.
 
 - **Modalité et lien d’accès** : la modalité (« Non précisé » si elle n’a pas été donnée) et l’hôte du lien.
   **Ouvrir le lien** demande d’abord votre confirmation (Project OS montre l’adresse exacte) ; **Copier le lien** le
@@ -118,8 +120,8 @@ n’enregistre rien.
   envoyez-le depuis votre messagerie (le presse-papiers est vidé ensuite). Si la séance « À distance » n’a ni
   enregistrement ni transcription repris, le compte rendu porte une section **Source du compte rendu** : « Séance sans
   source orale : … établi d’après les notes prises pendant la séance. »
-- **Rôles** : les participants inscrits et leur rôle. Pour reprendre ceux de la réunion précédente, utilisez
-  **Reprendre les participants et leurs rôles** dans le Dossier de séance.
+- **Rôles** : ils sont dans **Participants**. Pour reprendre ceux de la réunion précédente, utilisez **Reprendre les
+  participants et leurs rôles** dans le Dossier de séance.
 - **Micro et son** : **Tester le micro** (le même test que dans le panneau Transcription : rien n’est enregistré, 30
   secondes au plus ; pendant le test, « Démarrer l’enregistrement » est indisponible partout) et **Jouer un son
   d’essai** (une seconde, sur la sortie son du poste). **Son à enregistrer** : **Micro seul** (par défaut) ou **Micro
@@ -626,7 +628,7 @@ le compte rendu reprend ces phrases sous le point concerné.
 
 Quand la réunion se tient dans l’outil de visio d’un autre (Teams, Zoom…), le micro de ce poste ne capte que votre voix.
 Pour enregistrer aussi les voix que vous entendez dans votre casque, choisissez **Micro et son du poste** sous **Son à
-enregistrer**, dans « Avant la séance » ou dans l’étape **Source du son** du panneau Transcription, avant **Démarrer
+enregistrer**, dans « Enregistrer la réunion (facultatif) » de la Préparation ou dans l’étape **Source du son** du panneau Transcription, avant **Démarrer
 l’enregistrement**. Les mêmes règles s’appliquent : rien n’est capté sans l’accord d’enregistrement, et le son du poste
 n’est ouvert qu’entre le démarrage et l’arrêt ou la pause.
 

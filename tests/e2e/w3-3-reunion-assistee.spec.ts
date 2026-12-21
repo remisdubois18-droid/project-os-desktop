@@ -16,7 +16,7 @@ import { cheminsChoisisEnv, isoToday, launch, sandbox, shot, type Sandbox, optio
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
-import { deplier } from './helpers/blocs-replies';
+import { deplier, deplierOutilsReunion } from './helpers/blocs-replies';
 
 // Le saut « application empaquetée » ne porte que sur le premier essai (faux moteur, POS_STT_*) : l'essai de la présence remise à « Présent » (D2) se joue aussi sur le produit empaqueté.
 
@@ -237,6 +237,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await expect.poll(() => app.windows().length).toBe(1);
 
     // 4. Accord d’enregistrement et capture (faux périphérique de Chromium) : la notice d’abord, l’accord au premier geste.
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const meetingId = (await r1.locator('[data-recording-panel]').first().getAttribute('data-recording-panel'))!;
     const panneau = page.locator(`[data-recording-panel="${meetingId}"]`);
     await panneau.scrollIntoViewIfNeeded();
