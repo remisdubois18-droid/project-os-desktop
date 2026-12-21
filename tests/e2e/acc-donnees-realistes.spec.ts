@@ -23,10 +23,10 @@ interface Item { id: string; ref: string; rev: number }
 
 async function mesurer(page: Page, ecran: string, releve: Record<string, Mesure>): Promise<void> {
   await expect(page.locator('.spinner')).toHaveCount(0, { timeout: 15_000 });
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(300); // attente voulue : rendus qui suivent le chargement, sans signe commun aux écrans
   for (const theme of ['light', 'dark'] as const) {
     await page.evaluate(`document.documentElement.setAttribute('data-theme', '${theme}')`);
-    await page.waitForTimeout(50);
+    await page.waitForTimeout(50); // attente voulue : redessin des composants qui suivent `data-theme`
     const nom = `${ecran} (${theme === 'light' ? 'clair' : 'sombre'})`;
     // Lot G4 (ACC-R01) : nom lu qui contient le texte visible (WCAG 2.5.3), règle expérimentale d'axe activée ici.
     const mesure = await mesurerAccessibilite(page, [], ['label-content-name-mismatch']);

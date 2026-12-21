@@ -91,7 +91,7 @@ test('glisser une carte à une position précise, dans sa colonne et dans une au
   // 5. Dépôt dans sa propre colonne, à sa place : rien ne change, rien n'est écrit.
   const before = await reorderedEvents(page, projectId);
   await dragCardToPosition(page, 'A-3', { name: 'En cours', after: 'A-2' });
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(400); // attente voulue : vérification négative : dépôt à sa place, rien n'est écrit
   expect(await column(page, 'en_cours')).toEqual(['A-2', 'A-3', 'A-1']);
   expect(await reorderedEvents(page, projectId)).toBe(before);
 
@@ -168,7 +168,7 @@ test('colonne plus haute que la fenêtre : défilement vertical pendant le gliss
   // On attend que la dernière carte ait quitté la zone de défilement du bord bas (sinon elle continuerait de fuir sous le pointeur).
   for (let i = 0; i < 300 && (await bottomOf()) > win.height - 80; i++) {
     await page.mouse.move(x, win.height - 30 - (i % 3));
-    await page.waitForTimeout(30);
+    await page.waitForTimeout(30); // attente voulue : rythme du maintien au bord bas (défilement automatique)
   }
   expect(await bottomOf()).toBeLessThanOrEqual(win.height - 80);
   await expect(last).toBeInViewport();
@@ -176,7 +176,7 @@ test('colonne plus haute que la fenêtre : défilement vertical pendant le gliss
   await page.mouse.move(x, aim, { steps: 6 });
   for (const dy of [1, 0, 1, 0]) {
     await page.mouse.move(x, aim + dy);
-    await page.waitForTimeout(60);
+    await page.waitForTimeout(60); // attente voulue : rythme des petits mouvements avant le lâcher
   }
   await page.mouse.up();
   await expect.poll(async () => (await column(page, 'a_faire')).slice(-2)).toEqual(['A-12', 'A-1']);
@@ -271,7 +271,7 @@ test('ajout rapide : titre + Entrée au bas de n’importe quelle colonne, champ
   await page.keyboard.press('Enter');
   await page.keyboard.press('Enter');
   await expect.poll(() => column(page, 'a_faire')).toEqual(['A-1', 'A-2', 'A-3']);
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(500); // attente voulue : vérification négative : pas de seconde carte
   expect(await column(page, 'a_faire')).toEqual(['A-1', 'A-2', 'A-3']);
 
   // Titre vide ignoré ; titre trop long refusé en français ; Échap ferme.

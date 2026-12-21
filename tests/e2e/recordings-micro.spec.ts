@@ -132,14 +132,14 @@ test('micro simulé (fichier WAV) : capture, pause, reprise, arrêt, fichier Web
     const live = panel.locator('[data-capture]');
     await expect(live).toHaveAttribute('data-capture', 'en-cours');
     await expect.poll(async () => (await caps())[0]?.bytes ?? 0, { timeout: 15_000 }).toBeGreaterThan(0);
-    await page.waitForTimeout(2_000);
+    await page.waitForTimeout(2_000); // attente voulue : quelques secondes d'enregistrement avant la pause
 
     // Pause : la durée active ne progresse plus pendant la pause.
     await panel.getByRole('button', { name: 'Pause' }).click();
     await expect(live).toHaveAttribute('data-capture', 'pause');
     await expect.poll(async () => (await caps())[0]?.status, { timeout: 10_000 }).toBe('paused');
     const atPause = (await caps())[0]!;
-    await page.waitForTimeout(3_000);
+    await page.waitForTimeout(3_000); // attente voulue : vérification négative : la durée n'avance pas en pause
     const afterWait = (await caps())[0]!;
     expect(afterWait.seconds).toBeLessThanOrEqual(atPause.seconds + 1);
 
@@ -147,7 +147,7 @@ test('micro simulé (fichier WAV) : capture, pause, reprise, arrêt, fichier Web
     await panel.getByRole('button', { name: 'Reprendre' }).click();
     await expect(live).toHaveAttribute('data-capture', 'en-cours');
     await expect.poll(async () => (await caps())[0]?.bytes ?? 0, { timeout: 15_000 }).toBeGreaterThan(afterWait.bytes);
-    await page.waitForTimeout(2_000);
+    await page.waitForTimeout(2_000); // attente voulue : quelques secondes d'enregistrement après la reprise
     await shot(page, 'm07-micro-simule');
 
     // Arrêt et conservation : un seul fichier WebM, complet, aucun fichier partiel ; durée active hors pause.
