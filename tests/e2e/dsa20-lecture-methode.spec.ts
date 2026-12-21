@@ -15,6 +15,7 @@ import { simpleMethod } from '../../src/core/methods/builtin';
 import { launch, optionsCreation, sandbox, shot } from './app';
 import { rubrique } from './helpers/espaces';
 import { carte, cartesCompletes } from './helpers/studio-galerie';
+import { escapeRegExp } from '../helpers/texte-html';
 
 type Rec = { key: string; version: string; checksum: string };
 
@@ -49,7 +50,7 @@ test('page de lecture d’une méthode : résumé en tête, un seul bouton princ
   const v = simpleMethod.version;
   await carte(page, 'Méthode simple').getByRole('button', { name: `Ouvrir la version ${v} de « Méthode simple »`, exact: true }).click();
   const lecture = page.locator('.studio-lecture');
-  await expect(page.getByRole('heading', { level: 1, name: new RegExp(`Méthode simple v${v.replace(/\./g, '\\.')}`) })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: new RegExp(`Méthode simple v${escapeRegExp(v)}`) })).toBeVisible();
 
   // (i) Résumé sous le titre, puis les actions, puis « Versions ».
   const resume = page.locator('[data-method-overview]');
