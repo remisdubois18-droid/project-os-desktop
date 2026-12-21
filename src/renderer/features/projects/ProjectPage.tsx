@@ -341,7 +341,9 @@ export function ProjectPage({
   // S6 (D-443) puis audit du 21/12/2026 (ERG-06, choix du propriétaire du 21/12) : la frise et le Gantt proposent le seul bouton du
   // type de la vue (« + Action »), sans menu « Autre… » : on y crée ce qui se planifie.
   const planningView = activeView?.kind === 'timeline';
-  const primaryType = primaryCreateType(creatable, active === 'cockpit' ? [] : activeView ? activeView.typeKeys : activeModuleTab?.createTypes?.(ctx));
+  const isAction = (k: string) => creatable.find((t) => t.key === k)?.traits?.includes('action') === true;
+  const viewTypes = activeView ? (planningView ? [...activeView.typeKeys.filter(isAction), ...activeView.typeKeys] : activeView.typeKeys) : undefined;
+  const primaryType = primaryCreateType(creatable, active === 'cockpit' ? [] : (viewTypes ?? activeModuleTab?.createTypes?.(ctx)));
   const editingItem = editor?.mode === 'edit' ? ctx.items.find((i) => i.id === editor.itemId) : undefined;
   const projectMenu = (
     <ProjectMenu

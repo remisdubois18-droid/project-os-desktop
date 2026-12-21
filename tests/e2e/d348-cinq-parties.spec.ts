@@ -20,7 +20,8 @@ const partieOuverte = (page: Page) => parties(page).locator('[aria-current="true
 /** Rubriques de chaque partie, dans l'ordre du menu (`src/core/ui/spaces.ts`). */
 const MENUS: Record<'Ma journée' | 'Portefeuille' | 'Studio' | 'Paramètres', string[]> = {
   'Ma journée': ['Mon travail', 'Assistant IA'],
-  Portefeuille: ['Projets', 'Demandes', 'Portefeuille', 'Registre des décisions', 'Liste des personnes', 'Réunions', 'Enregistrements'],
+  // NOV-13 (audit du 21/12, choix du propriétaire) : la synthèse, « Vue d’ensemble », en tête.
+  Portefeuille: ['Vue d’ensemble', 'Projets', 'Demandes', 'Registre des décisions', 'Liste des personnes', 'Réunions', 'Enregistrements'],
   Studio: ['Méthodes', 'Modèles de documents'],
   Paramètres: [
     'Sauvegarde et restauration',

@@ -249,6 +249,7 @@ test('(c) VTT d’un COPIL Teams : aucun repère de séance pour un enregistreme
     await r1.getByRole('tab', { name: 'Tenue' }).click();
     await r1.getByRole('button', { name: 'Suivant', exact: true }).click();
     await expect(r1.locator('[data-console-current]')).toHaveText('Budget');
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);
     await panel.getByRole('button', { name: 'Importer une transcription…' }).click();
     const dialog = page.getByRole('dialog', { name: 'Importer une transcription' });

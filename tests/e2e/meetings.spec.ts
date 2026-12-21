@@ -154,6 +154,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await expect(page.locator('.view-list tbody tr')).toHaveCount(1);
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
+  await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
 
   // 5. Compte rendu : sections attendues du type par défaut.
   await r1.getByRole('tab', { name: 'Compte rendu' }).click();
@@ -212,6 +213,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   // 8. Publier le compte rendu (régénéré après examen) : version figée.
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
+  await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
   await r1.getByRole('tab', { name: 'Compte rendu' }).click();
   await r1.getByLabel('Faits et échanges').fill(`Relu en séance.\n\n1. A-1 — Recenser les besoins\n   Alex rédige le cahier des charges.`);
   await r1.getByRole('button', { name: 'Enregistrer les corrections' }).click();
@@ -246,6 +248,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await ongletProjet(page, 'Réunions', { exact: true });
   await expect(page.locator('.meetings-row[data-item-ref="R-2"]')).toBeVisible();
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
+  await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
   const again = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
   await expect(again.locator('.meetings-agenda > li')).toHaveText([/A-1 — Recenser les besoins/, /Hébergement/, /Planning de déploiement/]);
   await again.getByRole('tab', { name: 'Tenue' }).click();
@@ -357,6 +360,7 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
   await ouvrirProjet(page, 'Projet limites');
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
+  await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
   const again = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
   await again.getByRole('tab', { name: 'Compte rendu' }).click();
   await expect(again.getByLabel('Faits et échanges')).not.toHaveValue(/Erratum/);
@@ -461,6 +465,7 @@ test('réunion : pièce jointe supprimée du dossier est signalée, rétablie, e
   await ouvrirProjet(page, 'Projet pièces');
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
+  await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
   const again = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
   await again.getByRole('tab', { name: 'Tenue' }).click();
 

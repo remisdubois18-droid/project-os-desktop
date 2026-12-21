@@ -48,7 +48,7 @@ import { startSimulatedRelay } from '../helpers/simulated/mandat-envois-relais';
 import { ensureTestVault, isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
-import { deplier } from './helpers/blocs-replies';
+import { deplier, deplierOutilsReunion } from './helpers/blocs-replies';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -186,6 +186,7 @@ async function cloturer(page: Page, meeting: Locator) {
 const ouvrirReunion = async (page: Page, ref: string): Promise<Locator> => {
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator(`.meetings-row[data-item-ref="${ref}"]`).click();
+  await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
   const m = page.locator(`.meetings-meeting[data-meeting-ref="${ref}"]`);
   await expect(m).toBeVisible();
   return m;

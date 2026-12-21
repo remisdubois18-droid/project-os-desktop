@@ -288,6 +288,7 @@ test('moteur non installé : la phrase, la marche à suivre et les détails tech
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Méthode simple', methodKey: 'builtin.simple' });
     const m = (await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité', date: '2026-10-01' })).meeting.id;
     await openMeeting(page, 'R-1');
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const panel = page.locator(`[data-recording-panel="${m}"]`);
     await expect(panel).toContainText('Moteur de transcription non installé : voici comment faire');
     await expect(panel.locator('ol.transcription-steps li')).toHaveCount(3);

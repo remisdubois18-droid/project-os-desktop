@@ -272,6 +272,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await app.close();
     ({ app, page } = await lancer(s, wav));
     await ouvrirReunion(page);
+    await deplierOutilsReunion(page); // NOV-06 : rouverte sur « Préparation », les outils sont repliés
     const panneau2 = page.locator(`[data-recording-panel="${meetingId}"]`);
     await expect(panneau2).toContainText('Enregistrement accordé le');
     const carte = panneau2.locator('[data-recording^="capture-"]');
@@ -299,6 +300,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await expect(dialog(page)).toBeHidden();
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.locator('.meetings-row[data-item-ref="R-1"]').click();
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
 
     // 7. Propositions depuis les notes : une action, un doublon d’une action existante, une décision qui contredit la décision D-1.
     const r1b = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
@@ -409,6 +411,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     // 10. Clore la réunion : un refus en français tant qu’une présence est inconnue, puis « Tenue ».
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.locator('.meetings-row[data-item-ref="R-1"]').click();
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     await r1b.getByRole('tab', { name: 'Tenue' }).click();
     await r1b.getByLabel('Chemin du fichier à joindre').fill(join(s.root, 'absent.txt'));
     await r1b.getByRole('button', { name: 'Joindre' }).click();
