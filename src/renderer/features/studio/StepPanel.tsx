@@ -243,7 +243,7 @@ function StepDeciders({ def, stepKey, canEdit, onChange }: { def: MethodDefiniti
           {refusal}
         </p>
       )}
-      {canEdit && roles.length === 0 && <p className="muted small">Déclarez d’abord un rôle de projet (réglages détaillés, onglet Étapes) pour désigner un décideur.</p>}
+      {canEdit && roles.length === 0 && <p className="muted small">Déclarez d’abord un rôle de projet (réglages avancés, partie « Étapes », fiche « Rôles de projet ») pour désigner un décideur.</p>}
       {canEdit && roles.length > 0 ? (
         lines.map((l) => (
           <div key={l.id}>

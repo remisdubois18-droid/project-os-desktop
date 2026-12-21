@@ -244,6 +244,22 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Créer un livrable avec son modèle, remplacer un brouillon de modèle, diffuser une édition dans un nouveau document,
   ajouter une personne avec sa capacité, ou changer l’état d’une fiche suivie sur le tableau : en cas d’arrêt en cours
   de route, rien n’est enregistré à moitié ; on recommence simplement le geste.
+- Méthodes, brouillon d’une méthode : les réglages ne sont plus cachés sous « Plus d’options » puis « Réglages
+  détaillés ». Une bascule visible, « Vue simple » ou « Réglages avancés », est en haut de l’éditeur ; les dix parties
+  gardent leurs noms et sont rangées en trois familles (Contenu, Règles et contrôles, Affichage).
+- Réglages avancés d’une méthode : des pages courtes. Une seule étape, une seule vue ou un seul type à la fois, choisi
+  dans une liste à gauche ; chaque champ et chaque prérequis tient sur une ligne et s’ouvre avec « Modifier ».
+- Vue simple d’une méthode : une liste « Ce que vous pouvez adapter » mène d’un clic aux champs, aux types, aux statuts,
+  aux vues et aux règles. La couleur d’une étape se choisit à côté de son nom, et ses réunions sont dans un seul bloc.
+- Brouillon d’une méthode : « Défaire » et « Refaire » (Ctrl+Z, Ctrl+Y) reviennent sur n’importe quelle modification,
+  y compris le retrait d’un champ, d’un statut, d’un type, d’une vue ou d’une règle.
+- Brouillon d’une méthode : « Enregistrer », « Essayer ma méthode » et « Publier… » restent en haut de l’écran quand on
+  fait défiler la page.
+- Retirer un champ du projet lu par une règle : l’explication s’affiche sous le champ, avec un lien « Aller à la règle ».
+- Deux étapes qui portent le même nom sont signalées sous le nom et dans les points à vérifier. Une règle dont la valeur
+  à comparer est vide, ou qui lit et vise la même question, est signalée sous la règle.
+- Page d’une méthode : un résumé et un seul bouton principal en tête (« Utiliser pour un projet »), les versions dans un
+  tableau replié, les parties repliées avec leur nombre, et les noms internes rangés sous « Détails techniques ».
 
 ## 0.9.0
 

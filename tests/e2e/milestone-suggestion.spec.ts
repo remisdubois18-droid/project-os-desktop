@@ -9,6 +9,7 @@ import { addDays, formatDateFr } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
 
 test('durée indicative au Studio, date suggérée retenue sur action puis modifiée, historique', async () => {
   const s = sandbox();
@@ -26,6 +27,7 @@ test('durée indicative au Studio, date suggérée retenue sur action puis modif
   await page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).last().click(); // plusieurs versions fournies : la plus récente
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
+  await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Étapes' }).click();
   await expect(page.locator('#studio-phases')).toContainText('sert seulement à suggérer la date d’un jalon');
   await page.getByLabel('Durée indicative de l’étape 1 (jours, facultatif)').fill('0');

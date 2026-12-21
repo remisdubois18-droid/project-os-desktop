@@ -24,14 +24,16 @@ export function StepColor({ def, stepKey, canEdit, onChange }: { def: MethodDefi
   const step = def.phases.find((p) => p.key === stepKey);
   if (!step) return null;
   const color = step.color;
-  const known = STEP_COLORS.some((c) => c.value.toLowerCase() === (color ?? '').toLowerCase());
+  // Une couleur enregistrée avec une autre casse (méthode reçue) reste reconnue : la liste montre son nom, jamais « Aucune ».
+  const match = STEP_COLORS.find((c) => c.value.toLowerCase() === (color ?? '').toLowerCase());
+  const known = match !== undefined;
   return (
     <div className="studio-label studio-color" data-step-color>
       {canEdit ? <label htmlFor={id}>Couleur de l’étape</label> : <span>Couleur de l’étape</span>}
       <span className="studio-color-row">
         {color && <span className="studio-swatch" aria-hidden={true} style={{ background: color }} />}
         {canEdit ? (
-          <select id={id} value={color ?? ''} onChange={(e) => onChange(withStepColor(def, stepKey, e.target.value || null))}>
+          <select id={id} value={match?.value ?? color ?? ''} onChange={(e) => onChange(withStepColor(def, stepKey, e.target.value || null))}>
             <option value="">Aucune</option>
             {STEP_COLORS.map((c) => (
               <option key={c.value} value={c.value}>
