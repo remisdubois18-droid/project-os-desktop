@@ -21,6 +21,8 @@ const service = (s: WorkspaceSession, active: () => WorkspaceSession) => s.servi
 
 export const importsModule: BackendModule = {
   id: 'imports',
+  // D6 (D-479) : la rubrique reste au menu d'un projet qui a des imports, même outils avancés éteints.
+  hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM import_batches WHERE project_id = ? LIMIT 1', projectId),
   /** Suppression définitive (D-326) : lignes d'un rapport d'import qui ont créé ou modifié un élément effacé. */
   purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'import_rows', 'item_id', itemIds)),
   migrations: importsMigrations,

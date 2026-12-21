@@ -14,6 +14,10 @@
  * les plus graves d'abord) ; matrice et tableau de cotation et de traitement sont repliés dessous ; les autres sections vides sont
  * repliées ; la section « Actions » n'est plus affichée (les actions se suivent dans « Tâches », celles qui traitent un risque restent
  * lisibles dans la colonne « Traitement ») ; un seul bouton de création de risque, celui de l'en-tête (« + Risque », D-434).
+ *
+ * Chantier D6 de l'audit du 18/12/2026 (REG-01, D-479) : une méthode qui montre cet écran en version simple (Méthode simple 1.15.0,
+ * `modules.menu`), outils avancés éteints, n'affiche que la liste des risques : ni matrice, ni section « Décisions » (rubrique à part),
+ * ni hypothèses, problèmes ou dépendances tant que le projet n'en a pas. Ceux qui existent restent affichés : rien ne se perd.
  */
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { ChangeNotice } from '../../../core/contracts/entities';
@@ -37,6 +41,7 @@ import { RaidColumnsChoice, useRaidColumns, type RaidColumn } from './RaidColumn
 import { resolveRisksConfig } from '../../../core/risks/config';
 import type { ProjectContext } from '../types';
 import { createLabel } from '../../components/page-action';
+import { useSimpleScreen } from '../projects/advanced-tools';
 
 /** Ordre d'importance des colonnes de base (audit du 18/12/2026, VIS-08) : référence, titre, statut, puis personne, date et type. */
 const BASE_COLS: RaidColumn[] = [
@@ -198,6 +203,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
   const [scope, setScope] = useState<RaidScope>('open');
   const [sort, setSort] = useState<ScreenSort>('level');
   const def = ctx.method.definition;
+  const simple = useSimpleScreen('raid');
   const state = useMemo(() => resolveRaidConfig(def), [def]);
   const view = useMemo(() => computeRaidOverview(def, state, ctx.items, { scope, sort: sort === 'level' ? 'date' : sort }), [def, state, ctx.items, scope, sort]);
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id || x.entityKind.startsWith('access'));
@@ -240,18 +246,29 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
   const dependencies = useMemo(() => (deps.data ? computeRaidDependencies(deps.data.edges, ctx.project.id, scope) : null), [deps.data, ctx.project.id, scope]);
   // D3 (REG-02) : sans la section « Actions » ; risques du plus grave au moins grave quand le tri est « par niveau » et le registre lu.
   const scores = levels.data?.status === 'ready' ? levels.data.scores : null;
+  // D6 (D-479) : version simple — la section « Décisions » (rubrique à part) et les sections sans aucun élément ne sont pas montrées.
   const sections = useMemo(
-    () => view.sections.filter((x) => x.key !== 'actions').map((x) => (x.key === 'risks' && sort === 'level' && scores ? { ...x, rows: byLevel(x.rows, scores) } : x)),
-    [view.sections, sort, scores],
+    () =>
+      view.sections
+        .filter((x) => x.key !== 'actions' && !(simple && (x.key === 'decisions' || (x.key !== 'risks' && x.total === 0))))
+        .map((x) => (x.key === 'risks' && sort === 'level' && scores ? { ...x, rows: byLevel(x.rows, scores) } : x)),
+    [view.sections, sort, scores, simple],
   );
+  const showDependencies = !simple || (dependencies?.total ?? 0) > 0;
 
   return (
     <div className="raid" data-raid="vue">
       {/* Audit du 18/12/2026 (REG-03) : le mot de spécialiste expliqué en une phrase ; les méthodes déjà publiées citent encore « RAID ». */}
-      <p className="small muted" data-raid="intro">
-        Ce qui pourrait mal tourner (risques), ce que l’on suppose sans l’avoir vérifié (hypothèses), ce qui pose déjà problème et ce dont le projet dépend.
-        Ancien nom de la rubrique : « RAID ».
-      </p>
+      {simple ? (
+        <p className="small muted" data-raid="intro">
+          Ce qui pourrait mal tourner dans le projet, du plus grave au moins grave. Hypothèses, problèmes et dépendances : « Afficher les outils avancés », en bas du menu du projet.
+        </p>
+      ) : (
+        <p className="small muted" data-raid="intro">
+          Ce qui pourrait mal tourner (risques), ce que l’on suppose sans l’avoir vérifié (hypothèses), ce qui pose déjà problème et ce dont le projet dépend.
+          Ancien nom de la rubrique : « RAID ».
+        </p>
+      )}
       <div className="raid-toolbar">
         <FormField label="Sélection" htmlFor="raid-scope">
           <select id="raid-scope" value={scope} onChange={(e) => setScope(e.target.value as RaidScope)}>
@@ -293,7 +310,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
               {levels.error && <ErrorBanner error={levels.error} title="Impossible de lire le registre des risques." />}
               {s.configured && <RisksNote levels={levels.data} />}
               {s.configured && <RiskList section={s} ctx={ctx} levels={levels.data} />}
-              {s.configured && ready && s.rows.length > 0 && (
+              {s.configured && ready && s.rows.length > 0 && !simple && (
                 <details className="raid-fold raid-fold-sub" data-raid="matrice-repliee">
                   <summary>Voir la matrice des risques (tableau de couleurs)</summary>
                   <RiskTypeChoice register={ready.register} onChange={setRiskType} />
@@ -350,14 +367,18 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
                 />
               )}
             </FoldSection>
-            {s.key === 'problems' && <RaidDependenciesSection ctx={ctx} data={dependencies} loading={deps.loading} error={deps.error} denied={deps.data === null && !deps.loading && !deps.error} />}
+            {s.key === 'problems' && showDependencies && <RaidDependenciesSection ctx={ctx} data={dependencies} loading={deps.loading} error={deps.error} denied={deps.data === null && !deps.loading && !deps.error} />}
           </Fragment>
         );
       })}
-      <p className="small muted">
+      {/* D6 : version simple sans section « Problèmes » (aucun problème) — les dépendances existantes restent montrées. */}
+      {simple && showDependencies && !sections.some((x) => x.key === 'problems') && (
+        <RaidDependenciesSection ctx={ctx} data={dependencies} loading={deps.loading} error={deps.error} denied={deps.data === null && !deps.loading && !deps.error} />
+      )}
+      {!simple && <p className="small muted">
         {plural(sections.reduce((n, s) => n + (s.key === 'decisions' ? 0 : s.rows.length), 0), 'élément affiché', 'éléments affichés')} ; chaque élément n’apparaît qu’une
         fois (ordre : risque, hypothèse, problème ; les décisions sont dans le registre). Les tâches se suivent dans « Tâches » ; celles qui traitent un risque se lisent aussi dans « Voir la cotation et le traitement ».
-      </p>
+      </p>}
     </div>
   );
 }

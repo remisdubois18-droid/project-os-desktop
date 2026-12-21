@@ -489,6 +489,12 @@ export interface BackendModule {
    */
   hasProjectData?(session: WorkspaceSession, projectId: string): boolean;
   /**
+   * D6 (D-479) : sondes supplémentaires, nommées par la rubrique qu'elles concernent (« diagrams » pour les schémas du module documents),
+   * rendues dans `moduleData` comme `hasProjectData` : une rubrique rangée derrière « Afficher les outils avancés » reste au menu quand le
+   * projet a des données de ce genre. Lecture seule, une requête.
+   */
+  extraProjectDataProbes?: Readonly<Record<string, (session: WorkspaceSession, projectId: string) => boolean>>;
+  /**
    * Registre unique des décisions (audit du 2026-12-11, FUN-07, D-317) : les décisions que le module garde pour les projets donnés,
    * sous la forme commune du registre (`src/core/decisions`). Lecture seule, sans écriture ni événement ; le module lit ses propres
    * tables. Une décision qui touche plusieurs projets (ou aucun) est rendue une fois, avec tous ses projets dans `projectIds` ; elle

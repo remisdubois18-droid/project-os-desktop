@@ -38,7 +38,7 @@ function texts(value: unknown, out: string[] = []): string[] {
 }
 
 /** Menu du projet que l'écran montre pour une méthode, avec les onglets réels du registre disponibles pour un projet neuf. */
-function menuOf(def: MethodDefinition): Record<string, string[]> {
+function menuOf(def: MethodDefinition, advanced = false): Record<string, string[]> {
   const ctx = {
     project: { id: 'p', methodKey: def.key, methodVersion: def.version },
     method: { key: def.key, version: def.version, definition: def },
@@ -50,7 +50,7 @@ function menuOf(def: MethodDefinition): Record<string, string[]> {
     showView() {},
   } as unknown as ProjectContext;
   const moduleTabs = projectTabs().filter((t) => t.isAvailable(ctx));
-  const groups = projectNavGroups({ def, items: [], moduleTabs, baselines: def.objectTypes.some((t) => t.traits.includes('change')), proposals: false, copy: false });
+  const groups = projectNavGroups({ def, items: [], moduleTabs, baselines: def.objectTypes.some((t) => t.traits.includes('change')), proposals: false, copy: false, advanced: { on: advanced } });
   return Object.fromEntries(groups.map((g) => [g.label, g.tabs.map((t) => t.label)]));
 }
 
@@ -64,23 +64,30 @@ describe('D-362 — mots des méthodes fournies', () => {
     }
   });
 
-  it('versions courantes : simple 1.14.0 et par phases 1.12.0 (U1, mot « Tâche », après les 1.13.0 et 1.11.0 de S6, D-443)', () => {
-    expect(simpleMethod.version).toBe('1.14.0');
+  it('versions courantes : simple 1.15.0 (D6, D-479) et par phases 1.12.0 (U1, mot « Tâche », après les 1.13.0 et 1.11.0 de S6, D-443)', () => {
+    expect(simpleMethod.version).toBe('1.15.0');
     expect(phasesMethod.version).toBe('1.12.0');
   });
 
   // S6 (D-443) : les descriptions nomment les huit espaces du menu du projet ; chaque rubrique citée est dans l'espace annoncé.
-  it('méthode simple : chaque rubrique citée est dans l’espace annoncé', () => {
+  // D6 (D-479) : la 1.15.0 ne cite que l'essentiel ; le reste est nommé comme rangé derrière « Afficher les outils avancés ».
+  it('méthode simple : chaque rubrique citée est dans l’espace annoncé, les outils avancés rangés', () => {
     const menu = menuOf(simpleMethod);
-    expect(simpleMethod.description).toMatch(/huit espaces : Tableau de bord .* ; Tâches .* ; Planning ; Risques et décisions .* ; Réunions et communication .* ; Budget et achats .* ; Documents .* ; Fiche projet /);
+    expect(simpleMethod.description).toMatch(/l’essentiel seulement : Tableau de bord ; Tâches .* ; Planning ; Risques et décisions ; Réunions ; Budget ; Documents ; Fiche projet /);
+    expect(simpleMethod.description).toContain('Parties prenantes, communications, sondages, schémas, imports et mises en production restent disponibles derrière « Afficher les outils avancés »');
     expect(Object.keys(menu)).toEqual(['Tableau de bord', 'Tâches', 'Planning', 'Risques et décisions', 'Réunions et communication', 'Budget et achats', 'Documents', 'Fiche projet']);
     expect(menu['Tableau de bord']).toEqual(expect.arrayContaining(['Tableau de bord', 'Points d’avancement']));
     expect(menu['Tâches']).toEqual(expect.arrayContaining(['Liste des tâches', 'Kanban', 'Calendrier']));
-    expect(menu['Risques et décisions']).toEqual(expect.arrayContaining(['Risques et points ouverts', 'Registre des décisions']));
-    expect(menu['Réunions et communication']).toEqual(expect.arrayContaining(['Réunions', 'Parties prenantes', 'Communications']));
+    expect(menu['Risques et décisions']).toEqual(['Risques', 'Registre des décisions']);
+    expect(menu['Réunions et communication']).toEqual(['Réunions']);
     expect(menu['Budget et achats']).toEqual(['Budget']);
-    expect(menu.Documents).toEqual(expect.arrayContaining(['Documents', 'Mises en production']));
+    expect(menu.Documents).toEqual(['Documents']);
     expect(menu['Fiche projet']).toContain('Fiche projet');
+    // Outils avancés allumés : tout revient, sous les noms d'avant.
+    const full = menuOf(simpleMethod, true);
+    expect(full['Risques et décisions']).toEqual(expect.arrayContaining(['Risques et points ouverts', 'Registre des décisions']));
+    expect(full['Réunions et communication']).toEqual(expect.arrayContaining(['Réunions', 'Parties prenantes', 'Communications', 'Sondages']));
+    expect(full.Documents).toEqual(expect.arrayContaining(['Documents', 'Schémas', 'Imports', 'Mises en production']));
   });
 
   it('méthode par phases : chaque rubrique citée est dans l’espace annoncé', () => {
@@ -105,6 +112,14 @@ describe('D-362 — mots des méthodes fournies', () => {
       const all = texts(def).join('\n');
       // Audit du 18/12/2026 (U4) : la rubrique « RAID » s'appelle « Risques et points ouverts » ; les méthodes publiées disent
       // encore « depuis la rubrique « RAID » » jusqu'à leur prochaine version : la page rappelle l'ancien nom (essai ci-dessous).
+      if (def === simpleMethod) {
+        // D6 (D-479) : la 1.15.0 renvoie à « Risques » et dit que « Communications » est parmi les outils avancés.
+        expect(all).toContain('depuis la rubrique « Risques » (outils avancés affichés)');
+        expect(all).toContain('(rubrique « Communications », parmi les outils avancés)');
+        expect(menu['Risques et décisions']).toContain('Risques');
+        expect(menuOf(def, true)['Réunions et communication']).toContain('Communications');
+        continue;
+      }
       expect(all).toContain('depuis la rubrique « RAID »');
       expect(all).toContain('(rubrique « Communications »)');
       expect(menu['Risques et décisions']).toContain('Risques et points ouverts');

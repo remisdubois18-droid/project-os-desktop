@@ -305,9 +305,9 @@ test.describe('Mandat D-288, l3-2 — deux projets en 1.0.0, un seul migré vers
     const apresModif = await instantane(page, lu.id);
     expect(apresModif.rev).toBeGreaterThan(lu.rev);
     // Relecture R3, constat : l'écran ne laisse pas confirmer sur la révision dépassée. La fiche est remontée à chaque révision
-    // (`ProjectPage.tsx`, clé `id:rev`) : la fenêtre d'examen se ferme, la fiche montre la nouvelle révision, rien n'est migré.
+    // (`ProjectPage.tsx`, clé `id:rev`) : la fenêtre d'examen se ferme, la fiche montre la nouvelle valeur, rien n'est migré
+    // (D6 : le numéro « révision N » n'est plus écrit sur la fiche ; la description relue suffit à le montrer).
     await expect(dialog).toBeHidden();
-    await expect(page.getByText(`révision ${apresModif.rev}`)).toBeVisible();
     await expect(page.getByLabel('Description')).toHaveValue('Créneau d’intervention déplacé.');
     await expect(page.getByTitle(`Méthode du projet : ${NOM}, version 1.0.0.`)).toBeVisible();
     expect(await instantane(page, lu.id)).toEqual(apresModif);

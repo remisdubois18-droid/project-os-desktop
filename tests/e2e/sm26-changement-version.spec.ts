@@ -79,6 +79,7 @@ test('changer de version avec des éléments restés derrière : liste, choix un
   await expect(page.getByText(`Ce projet suit la version 1.0.0 de « Méthode Atelier ». La version ${draft.version} existe : rien ne change pour ce projet tant que vous ne changez pas de version.`)).toBeVisible();
 
   // E18 : comparer A (1.0.0) et B (1.1.0).
+  await page.getByText('Détails et autres versions').click(); // D6 : replié sous la ligne d'état
   await page.getByRole('button', { name: 'Comparer avec un autre projet…' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(/Comparer « Projet A » avec/).selectOption({ label: 'Projet B' });

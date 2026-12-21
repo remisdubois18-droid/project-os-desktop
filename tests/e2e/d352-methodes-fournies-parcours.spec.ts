@@ -126,7 +126,7 @@ test('Méthode simple : action, risque, partie prenante, mise en production, not
   try {
     await espace(page, 'Simple', s.workspaces);
     const p = await nouveauProjet(page, /Méthode simple/, 'Portail des demandes');
-    expect([p.methodKey, p.methodVersion]).toEqual(['builtin.simple', '1.14.0']);
+    expect([p.methodKey, p.methodVersion]).toEqual(['builtin.simple', '1.15.0']);
     expect(await onglets(page)).toEqual(expect.arrayContaining(['Risques et points ouverts', 'Parties prenantes', 'Mises en production']));
     const dialog = page.getByRole('dialog');
 

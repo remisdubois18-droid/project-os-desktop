@@ -103,7 +103,7 @@ export function DependencyTable({
         <thead>
           <tr>
             <th scope="col">Élément qui attend</th>
-            <th scope="col">Élément attendu (doit finir avant)</th>
+            <th scope="col">Doit être fini avant</th>
             <th scope="col">Conflits</th>
             {actions && <th scope="col">Actions</th>}
           </tr>

@@ -97,7 +97,7 @@ describe('U1 — un seul mot : « Tâche » dans les méthodes fournies courante
   it('les projets existants gardent leur version (et leur mot) : les versions précédentes sont toujours fournies', () => {
     expect(typeOf(simpleMethod_1_13_0, 'action').label).toBe('Action');
     expect(typeOf(phasesMethod_1_11_0, 'action').label).toBe('Action');
-    expect([simpleMethod.version, phasesMethod.version]).toEqual(['1.14.0', '1.12.0']);
+    expect([simpleMethod.version, phasesMethod.version]).toEqual(['1.15.0', '1.12.0']);
   });
 });
 

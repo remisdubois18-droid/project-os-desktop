@@ -520,56 +520,78 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
     }
   };
 
+  // D6 (audit du 18/12/2026, REG-06, MOT-17 ; D-479) : une ligne d'état ; un bouton seulement pour une version plus récente ; versions
+  // antérieures, comparaison et copies rangées sous « Détails et autres versions », replié.
+  const older = others.filter((m) => compareSemver(m.version, project.methodVersion) < 0);
+  const active = project.status === 'active';
+  const versionButton = (m: MethodVersionSummary) => (
+    <Button size="sm" onClick={() => setTarget({ key: m.key, version: m.version, name: m.name })}>
+      Examiner la migration vers {m.version}
+    </Button>
+  );
   return (
     <section className="card migration-panel" aria-labelledby="method-version-title">
       <h2 id="method-version-title">Version de la méthode</h2>
       <ErrorBanner error={error} />
-      <p>
+      <p data-migration="etat">
         {methodName} <Badge>v{project.methodVersion}</Badge>
-        {newer.length === 0 && <span className="muted small"> · aucune version plus récente publiée</span>}
+        {versions.data && newer.length === 0 && <span className="muted small"> · à jour</span>}
       </p>
-      {project.status === 'active' && newer.length > 0 && (
-        <p className="small muted" data-migration="reste-en-version">
-          Ce projet suit la version {project.methodVersion} de « {methodName} ». La version {newer[0]!.version} existe : rien ne change pour ce projet tant que vous ne changez pas de version.
-        </p>
-      )}
-      <p>
-        <Button size="sm" onClick={() => setComparing(true)}>
-          Comparer avec un autre projet…
-        </Button>
-      </p>
-      {project.status === 'active' && others.length > 0 && (
-        <ul className="migration-targets">
-          {others.map((m) => (
-            <li key={m.version}>
-              Version {m.version}
-              {compareSemver(m.version, project.methodVersion) > 0 ? <Badge tone="info">plus récente</Badge> : <Badge>antérieure</Badge>}
-              <Button size="sm" onClick={() => setTarget({ key: m.key, version: m.version, name: m.name })}>
-                Examiner la migration vers {m.version}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {project.status === 'active' && copies.length > 0 && (
+      {active && newer.length > 0 && (
         <>
-          <h3>Changer pour une copie de cette méthode</h3>
-          <p className="small muted">
-            Copies faites dans cet espace à partir de la méthode du projet, éventuellement retouchées : le projet peut y passer en gardant ses
-            éléments. Le retour vers la méthode d’origine se fait seulement par « Annuler la migration », tant que rien n’a changé.
+          <p className="small" data-migration="reste-en-version">
+            Une nouvelle version de la méthode est disponible. « Examiner la migration » montre ce qui change, sans rien modifier : ce projet
+            reste en version {project.methodVersion} tant que vous ne changez pas de version.
           </p>
-          <ul className="migration-targets" aria-label="Copies de la méthode du projet">
-            {copies.map((m) => (
-              <li key={m.key} data-copy={m.key}>
-                {m.name} <Badge>v{m.version}</Badge>
-                <Button size="sm" onClick={() => setTarget({ key: m.key, version: m.version, name: m.name })}>
-                  Examiner le passage à « {m.name} »
-                </Button>
+          <ul className="migration-targets" aria-label="Versions plus récentes">
+            {newer.map((m) => (
+              <li key={m.version}>
+                Version {m.version} <Badge tone="info">plus récente</Badge> {versionButton(m)}
               </li>
             ))}
           </ul>
         </>
       )}
+      <details className="migration-more" data-migration="details">
+        <summary>Détails et autres versions</summary>
+        <p>
+          <Button size="sm" onClick={() => setComparing(true)}>
+            Comparer avec un autre projet…
+          </Button>
+        </p>
+        {active && older.length > 0 && (
+          <>
+            <h3>Versions antérieures</h3>
+            <p className="small muted">Revenir à une version plus ancienne n’est utile que dans un cas particulier : rien ne change sans votre accord.</p>
+            <ul className="migration-targets" aria-label="Versions antérieures">
+              {older.map((m) => (
+                <li key={m.version}>
+                  Version {m.version} <Badge>antérieure</Badge> {versionButton(m)}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {active && copies.length > 0 && (
+          <>
+            <h3>Changer pour une copie de cette méthode</h3>
+            <p className="small muted">
+              Copies faites dans cet espace à partir de la méthode du projet, éventuellement retouchées : le projet peut y passer en gardant ses
+              éléments. Le retour vers la méthode d’origine se fait seulement par « Annuler la migration », tant que rien n’a changé.
+            </p>
+            <ul className="migration-targets" aria-label="Copies de la méthode du projet">
+              {copies.map((m) => (
+                <li key={m.key} data-copy={m.key}>
+                  {m.name} <Badge>v{m.version}</Badge>
+                  <Button size="sm" onClick={() => setTarget({ key: m.key, version: m.version, name: m.name })}>
+                    Examiner le passage à « {m.name} »
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </details>
       {migrations.data && migrations.data.length > 0 && (
         <>
           <h3>Migrations</h3>

@@ -66,7 +66,7 @@ export function DependenciesTab({ ctx }: { ctx: ProjectContext }) {
         </p>
       )}
       <section className="portfolio-block" aria-labelledby="portfolio-out-title">
-        <h3 id="portfolio-out-title">Dépend de</h3>
+        <h3 id="portfolio-out-title">Ce que ce projet attend</h3>
         {outgoing.length === 0 ? (
           <p className="muted small">Aucun élément de ce projet ne dépend d’un autre élément.</p>
         ) : (
@@ -102,7 +102,7 @@ export function DependenciesTab({ ctx }: { ctx: ProjectContext }) {
         )}
       </section>
       <section className="portfolio-block" aria-labelledby="portfolio-in-title">
-        <h3 id="portfolio-in-title">Nécessaire à (autres projets)</h3>
+        <h3 id="portfolio-in-title">Ce que d’autres projets attendent de celui-ci</h3>
         {incoming.length === 0 ? (
           <p className="muted small">Aucun élément d’un autre projet ne dépend de ce projet.</p>
         ) : (

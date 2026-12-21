@@ -24,7 +24,8 @@ import { afterLeaveGuards } from '../../components/leave-guard';
 import { MenuButton } from '../../components/Menu';
 import { documentGenerator, projectTabs } from '../registry';
 import { type DocumentGenerator, type GenerateDocumentRequest, type ProjectContext, type TabOpening } from '../types';
-import { entryTabOf, projectNavGroups, rememberedNavTab, rememberNavTab, navScopeChanged, spaceOfTab, SPACE_PURPOSES } from './projectNavAdapter';
+import { entryTabOf, hiddenAdvancedTabs, methodHasAdvancedTools, projectNavGroups, rememberedNavTab, rememberNavTab, navScopeChanged, spaceOfTab, SPACE_PURPOSES, type ProjectNavInput } from './projectNavAdapter';
+import { ADVANCED_TOOLS_LABEL, advancedToolsNote, SimpleScreensContext, simpleScreensOf, useAdvancedToolsSetting } from './advanced-tools';
 import { BaselinesTab, hasChangeType } from './BaselinesTab';
 import { CockpitView } from './CockpitView';
 import { CopyBanner, CopyItemView, CopyItemsTable, CopyProjectSheet } from './copy';
@@ -122,6 +123,8 @@ export function ProjectPage({
   );
   // Propositions du projet (P3-6) : l'onglet « Propositions » n'apparaît que s'il y en a.
   // Lectures facultatives : appelées seulement si le droit est acquis (lecture sans trace, MC69-U-2).
+  // D6 (audit du 18/12/2026, D-479) : réglage « Afficher les outils avancés » de la personne, éteint par défaut.
+  const tools = useAdvancedToolsSetting();
   const proposals = useQuery(
     () => (detail.data && !isCopy(detail.data.project) ? call('proposals.list', { projectId }) : Promise.resolve(null)),
     [projectId, detail.data],
@@ -295,22 +298,28 @@ export function ProjectPage({
   // attendues par `showTab`, `showView`, `initialTab` et les liens réunions/portefeuille.
   const copy = ctx ? isCopy(ctx.project) : false;
   const moduleTabs = ctx && !copy ? projectTabs().filter((t) => t.isAvailable(ctx)) : [];
-  const groups = ctx
-    ? projectNavGroups({
+  // D-363 : une vue reprise par l'écran d'un module (lien d'un encart, `showView`, lien profond, repère de session) ouvre cet écran,
+  // sur l'onglet interne de la vue.
+  // L'écran du module est montré tout de suite ; l'état est ensuite remis sur sa clé, avec la vue en paramètre d'ouverture.
+  const absorbedBy = ctx && tab?.startsWith('view:') ? absorbingModule(ctx.method.definition, tab.slice('view:'.length), moduleTabs.map((t) => t.key)) : null;
+  const shownTab = absorbedBy ? `tab:${absorbedBy}` : tab;
+  // D6 (D-479) : la rubrique demandée reste au menu même rangée derrière « Afficher les outils avancés » (un lien aboutit toujours).
+  const navInput: ProjectNavInput | null = ctx
+    ? {
         def: ctx.method.definition,
         items: ctx.items,
         moduleTabs,
         baselines: hasChangeType(ctx),
         proposals: (proposals.data?.length ?? 0) > 0,
         copy,
-      })
-    : [];
+        advanced: { on: tools.on, keep: shownTab, moduleData: ctx.moduleData },
+      }
+    : null;
+  const groups = navInput ? projectNavGroups(navInput) : [];
+  const hiddenCount = navInput ? hiddenAdvancedTabs(navInput).length : 0;
+  const methodDef = ctx?.method.definition;
+  const simpleScreens = useMemo(() => (methodDef ? simpleScreensOf(methodDef, tools.on) : new Set<never>()), [methodDef, tools.on]);
   const tabs = groups.flatMap((g) => g.tabs);
-  // D-363 : une vue reprise par l'écran d'un module (lien d'un encart, `showView`, lien profond, repère de session) ouvre cet écran,
-  // sur l'onglet interne de la vue.
-  // L'écran du module est montré tout de suite ; l'état est ensuite remis sur sa clé, avec la vue en paramètre d'ouverture.
-  const absorbedBy = ctx && tab?.startsWith('view:') ? absorbingModule(ctx.method.definition, tab.slice('view:'.length), moduleTabs.map((t) => t.key)) : null;
-  const shownTab = absorbedBy ? `tab:${absorbedBy}` : tab;
   const active = tabs.length === 0 ? null : shownTab && tabs.some((t) => t.key === shownTab) ? shownTab : tabs[0]!.key;
 
   // UI-10 : le dernier sous-onglet ouvert est mémorisé et repris à la prochaine ouverture dans la session.
@@ -382,6 +391,18 @@ export function ProjectPage({
           else goTab(k);
         });
       }}
+      footer={
+        !copy && methodHasAdvancedTools(def) ? (
+          <div className="project-menu-tools" data-testid="advanced-tools">
+            <label className="small">
+              <input type="checkbox" checked={tools.on} onChange={(e) => tools.set(e.target.checked)} data-testid="advanced-tools-toggle" /> {ADVANCED_TOOLS_LABEL}
+            </label>
+            <p className="muted small" data-testid="advanced-tools-note">
+              {tools.note ?? advancedToolsNote(hiddenCount, tools.on)}
+            </p>
+          </div>
+        ) : null
+      }
     />
   );
 
@@ -420,6 +441,7 @@ export function ProjectPage({
         : // Hors du cadre de l'espace (essais de composants) : le menu en tête de page.
           projectMenu}
       <PageActionSlot.Provider value={actionSlotValue}>
+      <SimpleScreensContext.Provider value={simpleScreens}>
       <div className="tab-panel" data-project-panel={active ?? ''}>
         {active === 'cockpit' && <CockpitView ctx={ctx} />}
         {active === 'cockpit' && (
@@ -450,6 +472,7 @@ export function ProjectPage({
         {active === 'history' && <ProjectHistory ctx={ctx} />}
         {active === 'proposals' && <ProposalsTab ctx={ctx} />}
       </div>
+      </SimpleScreensContext.Provider>
       </PageActionSlot.Provider>
       {editor &&
         (copy || editingItem?.copy === true ? (

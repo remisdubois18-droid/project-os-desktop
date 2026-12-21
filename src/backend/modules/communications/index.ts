@@ -29,6 +29,8 @@ function createCommunicationsHandlers(ctx: ModuleContext): Handlers<keyof Commun
 
 export const communicationsModule: BackendModule = {
   id: 'communications',
+  // D6 (D-479) : la rubrique reste au menu d'un projet qui a des communications, même outils avancés éteints.
+  hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM communications WHERE project_id = ? LIMIT 1', projectId),
   migrations: communicationsMigrations,
   createHandlers: createCommunicationsHandlers,
   replication: { replicatedTables: ['communications'] },

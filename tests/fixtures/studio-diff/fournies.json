@@ -281,5 +281,14 @@
       "~ Description de la méthode : modification"
     ],
     "synthese": "~ 1 étape modifiée, ~ 1 type d’élément renommé, ~ 1 type d’élément modifié, ~ 1 vue renommée, ~ 2 validations modifiées, ~ 1 réglage modifié"
+  },
+  "builtin.simple@1.14.0→1.15.0": {
+    "synthese": "~ 1 type d’élément modifié, ~ 1 champ modifié, ~ 2 réglages modifiés",
+    "detail": [
+      "~ Type d’élément « Hypothèse » modifié : noms ou description modifiés",
+      "~ Champ « Communication » modifié (type d’élément « Communication prévue ») : description modifiée",
+      "~ Description de la méthode : modification",
+      "~ Réglages des modules : modification"
+    ]
   }
 }

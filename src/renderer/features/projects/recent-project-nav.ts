@@ -28,6 +28,8 @@ export function navOfDetail(detail: ProjectDetail): ShownProjectNav | null {
     baselines: def.objectTypes.some((t) => t.traits.includes('change')),
     proposals: false,
     copy: false,
+    // D6 (D-479) : mêmes rubriques que le menu, outils avancés éteints (le réglage n'est pas relu ici).
+    advanced: { on: false, moduleData: detail.moduleData },
   });
   return { projectId: detail.project.id, projectName: detail.project.name, groups };
 }

@@ -40,3 +40,5 @@
 .gantt-ref-capture > p {
   margin: var(--space-1) 0 0;
 }
+/* D6 (PIL-01, D-479) : Planning en version simple — le trait de marge totale n'est dessiné qu'avec la planification avancée. */
+.pos-gantt.is-simple .pos-gantt-float { display: none; }

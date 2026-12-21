@@ -97,3 +97,4 @@ Format d'une ligne : `| AAAA-MM-JJ | fichier.json | sha256:<12 caractères> | lo
 | 2026-12-20 | pret.services@2.4.0.json | sha256:6779b830d9eb | AUDIT U1 (D-477) | nouvelle version : le type « Action » devient « Tâche », sa vue « Liste des tâches » ; clés inchangées |
 | 2026-12-20 | pret.hybride@1.4.0.json | sha256:38d00dc9d248 | AUDIT U1 (D-477) | nouvelle version : le type « Action » devient « Tâche », sa vue « Liste des tâches » ; clés inchangées |
 | 2026-12-20 | pret.hybride@1.4.0.json | sha256:5fdbde5ed4ac | AUDIT U1 (D-477) | description sans « par phases » (le mot « Phase » ne s'affiche plus, SM-27) : « comme dans un projet par étapes » |
+| 2026-12-21 | builtin.simple@1.15.0.json | sha256:4933742688fe | AUDIT D6 (D-479) | nouvelle version : bloc `modules.menu` (outils avancés rangés, risques et planning en version simple) ; types, champs, circuits et vues inchangés |
