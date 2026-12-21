@@ -48,7 +48,8 @@ describe('D-356 — modèles de documents fournis face à une méthode', () => {
     expect(t['generique.note_cadrage']!.toWrite).toEqual([]);
     expect(t['generique.note_cadrage']!.toLink).toEqual([]);
     expect(t['generique.releve_decisions']!.toWrite).toEqual([]);
-    expect(t['generique.pv_mep']!.toWrite).toContain('Fenêtre de mise en production');
+    // STU-08 (Méthode simple 1.14.0) : seules les réserves restent à rédiger (la méthode n'a pas de type réserve).
+    expect(t['generique.pv_mep']!.toWrite).toEqual(['Réserves']);
     // Saisies réservées à une personne (décision, date, signataires) : jamais signalées.
     for (const tpl of Object.values(t)) for (const l of [...tpl.toWrite, ...tpl.toLink]) expect(['Décision', 'Date de la décision', 'Signataires']).not.toContain(l);
   });

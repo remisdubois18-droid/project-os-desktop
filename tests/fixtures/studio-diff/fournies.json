@@ -255,6 +255,29 @@
     ],
     "synthese": "~ 2 réglages modifiés"
   },
+  "builtin.simple@1.13.0→1.14.0": {
+    "synthese": "~ 1 type d’élément modifié, + 16 nouveaux champs, ~ 1 réglage modifié",
+    "detail": [
+      "~ Type d’élément « Document » modifié : mise en page modifiée",
+      "+ Champ « Objet » ajouté (type d’élément « Document »)",
+      "+ Champ « Version mise en production » ajouté (type d’élément « Document »)",
+      "+ Champ « Fenêtre de mise en production » ajouté (type d’élément « Document »)",
+      "+ Champ « Participants » ajouté (type d’élément « Document »)",
+      "+ Champ « Retour arrière prévu » ajouté (type d’élément « Document »)",
+      "+ Champ « Réserves » ajouté (type d’élément « Document »)",
+      "+ Champ « Service remis » ajouté (type d’élément « Document »)",
+      "+ Champ « Mise en service » ajouté (type d’élément « Document »)",
+      "+ Champ « Responsable du service » ajouté (type d’élément « Document »)",
+      "+ Champ « Contacts » ajouté (type d’élément « Document »)",
+      "+ Champ « Exploitation courante » ajouté (type d’élément « Document »)",
+      "+ Champ « Supervision » ajouté (type d’élément « Document »)",
+      "+ Champ « Sauvegardes » ajouté (type d’élément « Document »)",
+      "+ Champ « Reprise après incident » ajouté (type d’élément « Document »)",
+      "+ Champ « Remis à » ajouté (type d’élément « Document »)",
+      "+ Champ « Date de remise » ajouté (type d’élément « Document »)",
+      "~ Mise en page de la fiche du projet : modification"
+    ]
+  },
   "builtin.phases@1.10.0→1.11.0": {
     "detail": [
       "~ Description de la méthode : modification",
