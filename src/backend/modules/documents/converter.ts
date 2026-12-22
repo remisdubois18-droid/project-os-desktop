@@ -229,6 +229,28 @@ export function resetConverterCache(): void {
   cache = undefined;
 }
 
+/** Ce que l'écran dit quand aucun convertisseur ne sert : phrases courtes (NOV-22 : 25 mots au plus). */
+export function absentDetail(reason: 'disabled' | 'configured' | 'none'): string {
+  const why = {
+    disabled: `Aucun convertisseur n’est utilisé (${CONVERTER_ENV}=none).`,
+    configured: `Le convertisseur désigné par ${CONVERTER_ENV} est introuvable ou n’est pas exécutable.`,
+    none: 'Aucun convertisseur n’a été trouvé sur ce poste (LibreOffice, facultatif).',
+  };
+  return `${why[reason]} L’export PDF et l’import des formats binaires anciens sont à faire.`;
+}
+
+/** Convertisseur trouvé, mais des familles échouent à la conversion témoin : mêmes phrases courtes. */
+export function incompleteDetail(title: string, exe: string, missing: readonly ConverterFamily[], ok: readonly ConverterFamily[], failure: string): string {
+  const names = (list: readonly ConverterFamily[]) => list.map((f) => FAMILY_LABELS[f]).join(', ');
+  return [
+    `Convertisseur : ${title} trouvé (${exe}).`,
+    `La conversion témoin a échoué pour les ${names(missing)}.`,
+    ...(ok.length ? [`Elle a réussi pour les ${names(ok)}.`] : []),
+    ...(failure ? [`Message du convertisseur : ${failure.replace(/[.\s]+$/u, '')}.`] : []),
+    'Ces conversions sont à faire : un composant de LibreOffice manque probablement.',
+  ].join(' ');
+}
+
 /** État du convertisseur du poste : détection, version, conversion témoin par famille (résultat mémorisé). */
 export async function converterStatus(refresh = false): Promise<ConverterStatus> {
   const found = locateConverter();
@@ -244,7 +266,7 @@ export async function converterStatus(refresh = false): Promise<ConverterStatus>
   const none: Record<ConverterFamily, boolean> = { text: false, spreadsheet: false, presentation: false, drawing: false };
   let status: ConverterStatus;
   if (found.disabled) {
-    status = { state: 'absent', name: null, version: null, path: null, families: none, detail: `Aucun convertisseur n’est utilisé (${CONVERTER_ENV}=none) : l’export PDF et l’import des formats binaires anciens sont à faire.` };
+    status = { state: 'absent', name: null, version: null, path: null, families: none, detail: absentDetail('disabled') };
   } else if (!found.path) {
     status = {
       state: 'absent',
@@ -252,9 +274,7 @@ export async function converterStatus(refresh = false): Promise<ConverterStatus>
       version: null,
       path: null,
       families: none,
-      detail: found.configured
-        ? `Le convertisseur désigné par ${CONVERTER_ENV} est introuvable ou n’est pas exécutable : l’export PDF et l’import des formats binaires anciens sont à faire.`
-        : 'Aucun convertisseur n’a été trouvé sur ce poste (LibreOffice, facultatif) : l’export PDF et l’import des formats binaires anciens sont à faire.',
+      detail: absentDetail(found.configured ? 'configured' : 'none'),
     };
   } else {
     status = isOfficeConverter(found.path) ? await probeOffice(found.path) : await probe(found.path);
@@ -322,7 +342,7 @@ async function probe(exe: string): Promise<ConverterStatus> {
     version: ver,
     path: exe,
     families,
-    detail: `Convertisseur : ${title} trouvé (${exe}), mais la conversion témoin a échoué pour les ${missing.map((f) => FAMILY_LABELS[f]).join(', ')}${ok.length ? ` (réussie pour les ${ok.map((f) => FAMILY_LABELS[f]).join(', ')})` : ''}${failure ? ` : ${failure}` : ''}. Ces conversions sont à faire (composant de LibreOffice probablement absent).`,
+    detail: incompleteDetail(title, exe, missing, ok, failure),
   };
 }
 
