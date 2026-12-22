@@ -9,6 +9,7 @@ import { writePrivateFileDurable } from '../util/files';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { NAME_HISTORY_MAX } from '../../core/domain/session-name';
+import { isUpdateVersion } from '../../core/updates/manifest';
 
 /** Messages fermés gardés par espace. */
 export const END_NOTICES_CLOSED_MAX = 100;
@@ -74,6 +75,8 @@ const SettingsSchema = z.object({
         .nullable(),
       autoCheck: z.boolean(),
       lastCheckDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+      /** Version la plus haute lue dans un avis signé (SAP-14) ; illisible = aucune, sans perdre la source réglée. */
+      highestVersion: z.string().refine(isUpdateVersion).optional().catch(undefined),
     })
     .optional()
     .catch(undefined),

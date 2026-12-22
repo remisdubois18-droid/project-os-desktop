@@ -11,7 +11,8 @@ import { cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, rmSync, writeFile
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { EXPECTED_FUSES, RECETTE_FUSES, inspectExtraResources, inspectFuses, inspectJavaComponent, inspectLibreOfficeComponent, inspectMppComponent, MPP_LIBRARY_HASHES, inspectSqliteComponent, inspectUnpacked, isRecetteBuild, testFingerprints } from '../../scripts/check-package.mjs';
+import { componentsList, declaredPaths, nativeNotices, type CycloneDxList } from '../../scripts/composants-livres.mjs';
+import { EXPECTED_FUSES, RECETTE_FUSES, inspectComponentsList, inspectExtraResources, inspectFuses, inspectJavaComponent, inspectLibreOfficeComponent, inspectMppComponent, MPP_LIBRARY_HASHES, inspectSqliteComponent, inspectUnpacked, isRecetteBuild, testFingerprints } from '../../scripts/check-package.mjs';
 // @ts-expect-error Script de préparation hors ligne en JavaScript.
 import { prepareSheetjs } from '../../scripts/sheetjs/prepare.mjs';
 import { LIBREOFFICE } from '../../scripts/prepare-libreoffice.mjs';
@@ -23,6 +24,9 @@ const dirs: string[] = [];
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
+
+/** Liste des composants telle que la construction l'écrit (EFC-06), sans paquet regroupé : seuls les emplacements comptent ici. */
+const shippedList = (): CycloneDxList => componentsList({ version: '0.0.0', stamp: { commit: 'essai', dirty: false, builtAt: '2026-12-22T00:00:00Z' }, bundled: [] });
 
 /** Archive asar minimale au format d'Electron (comme dans check-package.test.ts : racine dist/ + package.json). */
 function asar(): Buffer {
@@ -113,6 +117,16 @@ function unpacked(opts: Opts = {}): string {
     if (existsSync(preparedLibreOffice)) linkLibreOffice(join(dir, 'resources', 'libreoffice'));
     // Avis des logiciels libres (D-361), copié tel quel du dépôt comme le fait electron-builder.
     cpSync(join(root, 'resources/LOGICIELS-LIBRES.txt'), join(dir, 'resources', 'LOGICIELS-LIBRES.txt'));
+    // Dictionnaires, avis de licence et liste des composants (EFC-06, EFC-13) : ceux de la construction si elle est là.
+    cpSync(join(root, 'resources/dictionaries'), join(dir, 'resources', 'dictionaries'), { recursive: true });
+    for (const [name, content] of [
+      ['THIRD_PARTY_NOTICES.txt', () => nativeNotices()],
+      ['composants.cdx.json', () => JSON.stringify(shippedList())],
+    ] as const) {
+      const built = join(root, 'dist', name);
+      if (existsSync(built)) cpSync(built, join(dir, 'resources', name));
+      else writeFileSync(join(dir, 'resources', name), content());
+    }
   }
   if (opts.engine !== false) {
     const engine: Record<string, Buffer> = {
@@ -416,3 +430,60 @@ describe('décision 3B (2026-10-15) et audit SEC-02 (2026-12-11) : fusibles Elec
   });
 });
 
+describe('EFC-06, EFC-13 : avis de licence et liste des composants livrés dans le paquet', () => {
+  /** Paquet Windows factice réduit à ce que la liste donnée déclare, et `dist/` factice au même contenu. */
+  const shipped = (list: CycloneDxList) => {
+    const dir = mkdtempSync(join(tmpdir(), 'composants-paquet-'));
+    const built = mkdtempSync(join(tmpdir(), 'composants-dist-'));
+    dirs.push(dir, built);
+    writeFileSync(join(dir, 'Project OS.exe'), 'exe');
+    for (const p of declaredPaths(list)) {
+      mkdirSync(join(dir, p, '..'), { recursive: true });
+      if (/\.\w+$/.test(p)) writeFileSync(join(dir, p), 'binaire');
+      else {
+        mkdirSync(join(dir, p), { recursive: true });
+        writeFileSync(join(dir, p, 'fichier.bin'), 'binaire');
+      }
+    }
+    writeFileSync(join(dir, 'resources', 'app.asar'), asar());
+    for (const [name, content] of [['THIRD_PARTY_NOTICES.txt', 'avis'], ['composants.cdx.json', JSON.stringify(list)]] as const) {
+      writeFileSync(join(dir, 'resources', name), content);
+      writeFileSync(join(built, name), content);
+    }
+    return { dir, built };
+  };
+
+  it('accepte un paquet dont chaque fichier appartient à un composant déclaré ou à Project OS', () => {
+    const { dir, built } = shipped(shippedList());
+    expect(inspectComponentsList(dir, built)).toEqual([]);
+  });
+
+  it('refuse un fichier livré hors de la liste, et un composant déclaré qui n’est pas livré', () => {
+    const { dir, built } = shipped(shippedList());
+    writeFileSync(join(dir, 'resources', 'elevate.exe'), 'binaire');
+    rmSync(join(dir, 'resources', 'access', 'jackcess-5.0.3.jar'));
+    expect(inspectComponentsList(dir, built)).toEqual([
+      'composants.cdx.json : resources/access/jackcess-5.0.3.jar déclaré mais absent du paquet.',
+      'resources/elevate.exe : fichier livré sans composant dans composants.cdx.json (scripts/composants-livres.mjs).',
+    ]);
+  });
+
+  it('refuse un avis ou une liste absents, d’une autre construction, ou une liste invalide', () => {
+    const missing = shipped(shippedList());
+    rmSync(join(missing.dir, 'resources', 'THIRD_PARTY_NOTICES.txt'));
+    writeFileSync(join(missing.built, 'composants.cdx.json'), '{}');
+    expect(inspectComponentsList(missing.dir, missing.built)).toEqual([
+      'resources/THIRD_PARTY_NOTICES.txt : absent du paquet (écrit par scripts/build.mjs).',
+      'resources/composants.cdx.json : contenu différent de dist/composants.cdx.json (paquet d\'une autre construction).',
+    ]);
+    const invalid = shipped({ ...shippedList(), specVersion: '1.2' });
+    expect(inspectComponentsList(invalid.dir, invalid.built)).toEqual(['composants.cdx.json : liste CycloneDX 1.6 invalide.']);
+  });
+
+  it('hors Windows, seuls les avis de licence sont exigés', () => {
+    const { dir, built } = shipped(shippedList());
+    rmSync(join(dir, 'Project OS.exe'));
+    rmSync(join(dir, 'resources', 'composants.cdx.json'));
+    expect(inspectComponentsList(dir, built)).toEqual([]);
+  });
+});

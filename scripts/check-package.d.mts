@@ -29,6 +29,8 @@ export function inspectLibreOfficeComponent(dir: string, required?: boolean): st
 /** Avis des logiciels libres livré à la racine de `resources` (D-361). */
 export const FREE_SOFTWARE_NOTICE: string;
 export function inspectFreeSoftwareNotice(resourcesDir: string, required?: boolean): string[];
+/** Avis de licence et liste des composants livrés (EFC-06, EFC-13) : présents, au contenu de `built` (dist/ par défaut), aucun fichier hors liste. */
+export function inspectComponentsList(dir: string, built?: string): string[];
 /** Options de `inspectExtraResources` (garde SEC-H-3) : `win` paquet Windows (sherpa-onnx exigé), `required` moteur
  *  obligatoire (paquet réel), `model` : modèle absent (installateur léger, défaut) ou exigé avec ses empreintes (complet), `max` borne de taille de
  *  `resources/engine` en octets (défaut : 128 Mio sans modèle, 512 Mio avec — D-334). */
