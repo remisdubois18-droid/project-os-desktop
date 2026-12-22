@@ -28,8 +28,8 @@ export type StoreTarget = Pick<FolderRow, 'project_id' | 'folder_id' | 'folder' 
 /** Le dossier a répondu, ou la raison pour laquelle il faut attendre. */
 export type Entered<T> = { value: T } | { waiting: ProjectFolderCause };
 
-/** Temps passé au plus à parcourir `.project-os/`. */
-const LISTING_MS = 10_000;
+/** Temps passé au plus à parcourir `.project-os/` ; les essais le raccourcissent. */
+export const LISTING = { ms: 10_000 };
 const CHUNK = 1024 * 1024;
 
 /** Nom provisoire d'une copie : il porte l'empreinte du poste, qui peut ainsi retirer ce qu'un arrêt brutal a laissé, et rien d'autre. */
@@ -49,6 +49,13 @@ class NotNow extends Error {
   }
 }
 
+/** Le disque du poste est en cause, pas le dossier du projet ni la copie qu'on y lisait. */
+class LocalDisk extends Error {
+  constructor(cause: unknown) {
+    super('Le disque de cet ordinateur n’a pas pu être écrit ou lu.', { cause });
+  }
+}
+
 /** Les petits fichiers tiennent en quelques Kio : un serveur muet ne retient pas longtemps les autres projets. */
 const quick = (): GestureOptions => ({ silenceMs: SHARED_FOLDER_RULES.gestureMs });
 
@@ -59,6 +66,8 @@ export class AppDir {
   constructor(
     private readonly access: FolderAccess,
     private readonly target: StoreTarget,
+    /** Abandon du travail en cours : les longues copies cessent aussitôt. */
+    private readonly signal?: AbortSignal,
   ) {
     this.dir = join(target.folder, PROJECT_FOLDER_DIRS.app);
   }
@@ -67,8 +76,17 @@ export class AppDir {
     return this.access.ask(this.target, name, args, options);
   }
 
+  /**
+   * Avant de conclure qu'un fichier manque : un disque retiré répond « absent » pour tout ce qu'il portait. Le dossier est contrôlé de
+   * nouveau ; s'il n'est plus là, c'est une attente.
+   */
+  async confirm(): Promise<void> {
+    const cause = await this.access.contact(this.target, false);
+    if (cause !== null) throw new NotNow(cause);
+  }
+
   list(): Promise<AppFiles> {
-    return this.ask('listAppFiles', { dir: this.dir, forMs: LISTING_MS });
+    return this.ask('listAppFiles', { dir: this.dir, forMs: LISTING.ms });
   }
 
   /** Identifiants des fichiers de clé, hors de `known`. */
@@ -99,17 +117,27 @@ export class AppDir {
 
   /** Lit un fichier entier, `max` octets au plus : apporté sur ce poste, puis lu par morceaux. `null` : absent. */
   read<T>(name: string, max: number, use: (parts: AsyncIterable<Buffer>, size: number) => Promise<T>): Promise<T | null> {
-    this.access.requireOwned();
-    return withPassage(this.access.s.info.directory, async (local) => {
-      const brought = await this.ask('bring', { from: { root: this.dir, name }, target: local, reread: false, maxBytes: max });
-      if (brought === null) return null;
-      const parts = createReadStream(local, { highWaterMark: CHUNK });
-      try {
-        return await use(parts, brought.size);
-      } finally {
-        parts.destroy();
-      }
+    return this.passage(async (local) => {
+      const brought = await this.ask('bring', { from: { root: this.dir, name }, target: local, reread: false, maxBytes: max }, { signal: this.signal }).catch((e: unknown) => {
+        // Lire ne remplit pas un disque : c'est celui du poste qui est plein, ou qui refuse le fichier apporté.
+        throw ['ENOSPC', 'EDQUOT'].includes(codeOf(e)) || (e as NodeJS.ErrnoException).path === local ? new LocalDisk(e) : e;
+      });
+      return brought === null ? null : use(localParts(local), brought.size);
     });
+  }
+
+  /** Dossier de passage de l'Espace de travail, le temps de `work`. */
+  private async passage<T>(work: (local: string) => Promise<T>): Promise<T> {
+    this.access.requireOwned();
+    let entered = false;
+    try {
+      return await withPassage(this.access.s.info.directory, (local) => {
+        entered = true;
+        return work(local);
+      });
+    } catch (e) {
+      throw entered ? e : new LocalDisk(e);
+    }
   }
 
   /**
@@ -120,15 +148,14 @@ export class AppDir {
     const { dir } = this;
     const temp = copyTemp(name);
     const path = join(dir, name);
-    this.access.requireOwned();
-    return withPassage(this.access.s.info.directory, async (source) => {
+    return this.passage(async (source) => {
       const made = await writeLocal(source, parts, still);
       if (made === null) return null;
       this.access.requireOwned();
       await COPY_HOOKS.step?.('copy', path);
       let published = false;
       try {
-        if ((await this.ask('stageAppFile', { source, folder: this.target.folder, dir, temp })) !== made.sha256) throw new NotNow('location');
+        if ((await this.ask('stageAppFile', { source, folder: this.target.folder, dir, temp }, { signal: this.signal })) !== made.sha256) throw new NotNow('location');
         await COPY_HOOKS.step?.('publish', path);
         const cause = await this.access.contact(this.target, false);
         if (cause !== null) throw new NotNow(cause);
@@ -147,16 +174,29 @@ export class AppDir {
 
   /**
    * Retire un fichier dont le contenu est encore celui attendu ; `null` : quel que soit son contenu (effacement demandé). `false` : absent,
-   * ou changé depuis (il est alors gardé), ou dossier : l'application n'en pose aucun ici.
+   * ou changé depuis (il est alors gardé), ou dossier : l'application n'en pose aucun ici. `EBUSY` : un autre logiciel y touche.
    */
   async remove(name: string, sha256: string | null): Promise<boolean> {
     const { dir } = this;
+    if (sha256 === null) {
+      this.access.requireOwned();
+      await COPY_HOOKS.step?.('remove', join(dir, name));
+      const dropped = await this.ask('dropAppFile', { dir, name }, quick());
+      if (!dropped) await this.confirm();
+      return dropped;
+    }
     const file = { root: dir, name };
-    const now = sha256 === null ? null : await this.ask('content', file);
-    if (sha256 !== null && now?.sha256 !== sha256) return false;
-    this.access.requireOwned();
-    await COPY_HOOKS.step?.('remove', join(dir, name));
-    return now === null ? this.ask('dropAppFile', { dir, name }, quick()) : (await this.ask('remove', { file, stamp: now.stamp }, quick())) === 'removed';
+    // Même contenu, mais un attribut vient de changer (synchronisation, antivirus) : relu, sans jamais le tenir pour un autre fichier.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const now = await this.ask('content', file);
+      if (now === null) await this.confirm();
+      if (now?.sha256 !== sha256) return false;
+      this.access.requireOwned();
+      await COPY_HOOKS.step?.('remove', join(dir, name));
+      const answer = await this.ask('remove', { file, stamp: now.stamp }, quick());
+      if (answer !== 'edited') return answer === 'removed';
+    }
+    throw Object.assign(new Error('Un autre logiciel touche à ce fichier.'), { code: 'EBUSY' });
   }
 
   /** Change de nom ce qui occupe la place d'un fichier de l'application, quoi que ce soit : lien, dossier ou fichier trop gros. */
@@ -169,20 +209,36 @@ export class AppDir {
 
 /** Écrit un contenu sur ce poste, morceau par morceau. `null` : `still` a répondu non. */
 async function writeLocal(path: string, parts: Iterable<Uint8Array>, still: () => boolean): Promise<Written | null> {
-  const output = await open(path, 'wx', 0o600);
+  const local = (e: unknown) => Promise.reject(new LocalDisk(e));
+  const output = await open(path, 'wx', 0o600).catch(local);
   const hash = createHash('sha256');
   let size = 0;
   try {
     for (const part of parts) {
-      await output.writeFile(part);
+      await output.writeFile(part).catch(local);
       hash.update(part);
       size += part.length;
       if (!still()) return null;
     }
   } finally {
-    await output.close();
+    await output.close().catch(() => undefined);
   }
   return { size, sha256: hash.digest('hex') };
+}
+
+async function* localParts(path: string): AsyncGenerator<Buffer> {
+  const parts = createReadStream(path, { highWaterMark: CHUNK });
+  const failed = new Promise<never>((_, fail) => parts.once('error', (e) => fail(new LocalDisk(e))));
+  failed.catch(() => undefined);
+  try {
+    for (const it = parts[Symbol.asyncIterator]() as AsyncIterator<Buffer>; ; ) {
+      const next = await Promise.race([it.next(), failed]);
+      if (next.done) return;
+      yield next.value;
+    }
+  } finally {
+    parts.destroy();
+  }
 }
 
 /** Raison d'attendre que dit cette erreur ; `null` : ce n'est pas le dossier qui est en cause. */
@@ -207,12 +263,12 @@ export class ProjectStore {
   constructor(private readonly access: FolderAccess) {}
 
   /** Contrôle le dossier, droits d'écriture compris si `write`, puis fait `work`. */
-  async enter<T>(target: StoreTarget, write: boolean, work: (dir: AppDir) => Promise<T>): Promise<Entered<T>> {
+  async enter<T>(target: StoreTarget, write: boolean, work: (dir: AppDir) => Promise<T>, signal?: AbortSignal): Promise<Entered<T>> {
     const row = this.access.row(target.project_id);
     try {
       // Dossier du projet : le contrôle met aussi à jour ce que l'écran en sait. Ancien dossier : contrôle seul.
       const cause = await (row?.folder_id === target.folder_id && row.folder === target.folder ? this.access.probe(row, write) : this.access.contact(target, write));
-      return cause === null ? { value: await work(new AppDir(this.access, target)) } : { waiting: cause };
+      return cause === null ? { value: await work(new AppDir(this.access, target, signal)) } : { waiting: cause };
     } catch (e) {
       const waiting = causeOf(e);
       if (waiting === null) throw e;

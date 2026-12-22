@@ -10,6 +10,7 @@ import { PROJECT_FOLDER_DIRS } from '../../../core/contracts/project-folder';
 import { TEMP_SUFFIX } from '../../util/temp-files';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { FolderAccess } from '../projectfolder/access';
+import { sha256Hex } from './crypto';
 import { parseKeyFile } from './key-file';
 import type { ProjectKeys } from './keys';
 import { isUnbelievable, sealedHeaderOf } from './reread';
@@ -80,8 +81,14 @@ export async function withdraw(s: WorkspaceSession, access: FolderAccess, keys: 
         if (left.length === before) await access.write(() => s.db.run('DELETE FROM project_copies WHERE file_id = ?', c.file_id));
       }
     }
+    const present = await dir.list();
+    if (present.more) {
+      // Trop rempli pour être vu en entier : une copie inconnue peut y être, la clé reste.
+      left.push(PROJECT_FOLDER_DIRS.app);
+      return;
+    }
     const kept = new Set<string>();
-    for (const name of (await dir.list()).names) if (parseProjectCopyName(name) && !left.includes(name)) kept.add((await sealedHeaderOf(dir, name).catch(() => null))?.folderId ?? target.folder_id);
+    for (const name of present.names) if (parseProjectCopyName(name) && !left.includes(name)) kept.add((await sealedHeaderOf(dir, name).catch(() => null))?.folderId ?? target.folder_id);
     for (const id of ids) {
       if (left.length > 0 || kept.has(id)) continue;
       if (await keys.withdraw(dir, { folderId: id, projectId: target.project_id })) {
@@ -90,7 +97,7 @@ export async function withdraw(s: WorkspaceSession, access: FolderAccess, keys: 
     }
     const bytes = await dir.small(PROJECT_HOLDER_FILE, PROJECT_HOLDER_MAX_BYTES);
     const holder = bytes instanceof Buffer ? parseProjectHolder(bytes) : null;
-    if (holder !== null && rows.some((r) => r.id === holder.folderId && r.own_tag === holder.stationTag)) await drop(dir, PROJECT_HOLDER_FILE, null);
+    if (holder !== null && rows.some((r) => r.id === holder.folderId && r.own_tag === holder.stationTag)) await drop(dir, PROJECT_HOLDER_FILE, sha256Hex(bytes as Buffer));
     if (left.length > 0) return;
     const now = await dir.list();
     others = now.others + now.names.filter((name) => !name.endsWith(TEMP_SUFFIX)).length;

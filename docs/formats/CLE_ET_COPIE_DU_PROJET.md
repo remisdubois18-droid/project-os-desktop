@@ -131,7 +131,7 @@ jamais le même fichier. Seuls ces noms exacts comptent : une copie en double fa
 | travail sans pause | 30 min, au premier calme de 10 s | borner ce qui manquerait dans le dossier |
 | copie interrompue par du travail, même dans un autre projet | au premier calme de 10 s | la copie doit montrer un seul état de la base |
 | projet quitté, dossier choisi ou revenu | 2 s | le geste en cours finit d'abord |
-| fermeture de l'Espace de travail ou de l'application | 5 s au plus | au-delà, on croit l'application bloquée |
+| fermeture de l'Espace de travail ou de l'application | 5 s au plus ; un dossier qui ne répond pas en 0,5 s est laissé | au-delà, on croit l'application bloquée |
 | verrouillage, veille | 2 s au plus | le système n'attend pas |
 | après l'ouverture | 15 s | rendre l'écran d'abord |
 | copie en attente | 10 min, ou dès que le dossier répond | ne pas harceler un serveur absent |
@@ -146,12 +146,18 @@ l'ouverture suivante.
 publié d'un geste sans rien remplacer, puis **relu dans le dossier, déchiffré et contrôlé en entier** : alors seulement l'écran dit « à jour ».
 Il est inscrit dans la base avant d'être écrit : un arrêt au milieu ne laisse pas un fichier inconnu. Le nom provisoire porte l'empreinte du
 poste (`provisoire-copie-<poste>-<id>.project-os.project-os-tmp`) : un arrêt brutal peut en laisser un, que ce poste retire au passage
-suivant. Aux passages suivants, seules sa présence
-et sa taille sont contrôlées ; le bouton « Mettre à jour la copie maintenant » relit tout.
+suivant. Aux passages suivants, seules sa présence et sa taille sont contrôlées ; le bouton « Mettre à jour la copie maintenant » relit tout.
+
+**Par où.** Tout accès au dossier passe par le programme à part des dossiers partagés (`src/backend/shared`, D-490), que l'application arrête
+quand un serveur se tait. Il ne reçoit ni clé ni contenu en clair : la copie est chiffrée d'abord dans le dossier de passage de l'Espace de
+travail (`.passage`, vidé à la fin de chaque geste), puis portée dans le dossier ; la relecture fait le chemin inverse. Il faut donc sur
+l'ordinateur la place d'une copie. Un silence est une attente, jamais une copie perdue. Un fichier qui semble absent n'est dit disparu
+qu'après un nouveau contrôle du dossier.
 
 **Combien.** Trois copies par Espace de travail. Seule part une copie que cette base a posée, inchangée, et dont le dernier événement est
 dans son historique. Après un effacement définitif depuis la corbeille, quel qu'en soit le genre, toutes les copies d'avant partent dès que la
-suivante est relue.
+suivante est relue. Une copie de ce poste que la base ne suit plus (publiée après coup par un geste abandonné) est relue, inscrite de nouveau, et
+part à son tour.
 
 **Deux suites différentes** (deux ordinateurs, ou une ancienne sauvegarde rouverte). Une copie dont le dernier événement est inconnu ici est
 montrée, avec sa date et son auteur. Rien n'est fusionné, choisi ni retiré.
