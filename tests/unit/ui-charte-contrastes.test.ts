@@ -1,13 +1,13 @@
 /**
  * Chantier U — charte appliquée (`docs/ergonomie/CHARTE.md` §2, décision Q-22 ; MC86-U-4) : contrastes recalculés
- * depuis les jetons de couleur de `:root` dans `src/renderer/styles.css` (formule WCAG 2.2, luminance relative). Texte
+ * depuis les jetons de couleur de `:root` dans `src/renderer/jetons.css` (formule WCAG 2.2, luminance relative). Texte
  * ≥ 4,5 : 1 ; contours, focus et repères ≥ 3 : 1. Un jeton changé sous le seuil fait échouer l'essai.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const css = readFileSync(join(__dirname, '../../src/renderer/styles.css'), 'utf8');
+const css = readFileSync(join(__dirname, '../../src/renderer/jetons.css'), 'utf8');
 const root = /:root\s*\{([\s\S]*?)\n\}/.exec(css)![1]!;
 const tokens = new Map([...root.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6})\s*;/g)].map((m) => [m[1]!, m[2]!.toLowerCase()]));
 

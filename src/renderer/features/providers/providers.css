@@ -1,6 +1,7 @@
+@layer ecrans {
 /* Module Fournisseurs — classes préfixées « providers- » (ne pas modifier styles.css). */
 .providers .card, .providers-tab .card { margin-top: 14px; display: grid; gap: 10px; }
-.providers h2, .providers-tab h2 { font-size: 1.1rem; margin: 0; }
+.providers h2, .providers-tab h2 { font-size: var(--size-lead); margin: 0; }
 .providers-table td { vertical-align: top; }
 .providers-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .providers-blockers { margin: 4px 0 0; padding-left: 16px; color: var(--text-2); }
@@ -9,29 +10,30 @@
 .providers-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .providers-check { display: inline-flex; gap: 6px; align-items: flex-start; }
 .providers-key { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; margin: 0; display: grid; gap: 8px; }
-.providers-key legend { font-weight: 600; padding: 0 4px; }
+.providers-key legend { font-weight: var(--weight-strong); padding: 0 4px; }
 .providers-steps { margin: 4px 0 0; padding-left: 16px; display: grid; gap: 2px; }
 .providers-error { color: var(--danger); }
 .providers-matrix { border-collapse: collapse; width: 100%; }
 .providers-matrix th, .providers-matrix td { border-bottom: 1px solid var(--border); padding: 4px 8px; text-align: left; }
 .providers-preview { border: 1px dashed var(--border); border-radius: var(--radius); padding: 10px 14px; display: grid; gap: 6px; }
-.providers-pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 280px; overflow: auto; background: var(--surface-2); padding: 8px; font-size: 0.82rem; }
+.providers-pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 280px; overflow: auto; background: var(--surface-2); padding: 8px; font-size: var(--size-small); }
 .providers-proposals { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .providers-proposal { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; display: grid; gap: 6px; }
 .providers-excerpt { color: var(--text-2); font-style: italic; }
 .providers-details summary { cursor: pointer; }
 @media (max-width: 900px) { .providers-row { grid-template-columns: minmax(0, 1fr); } }
-.providers-panel-title { margin: 0; font-size: 1rem; }
+.providers-panel-title { margin: 0; font-size: var(--size-body); }
 .providers-assistant-choices { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; margin: 0; display: grid; gap: 10px; }
-.providers-assistant-choices legend { font-weight: 600; padding: 0 4px; }
+.providers-assistant-choices legend { font-weight: var(--weight-strong); padding: 0 4px; }
 .providers-assistant-choice { display: grid; gap: 4px; }
 .providers-assistant-choice p { margin: 2px 0; }
 .providers-assistant-choice ul { margin: 2px 0; padding-left: 18px; }
-.providers-assistant-choice input:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+.providers-assistant-choice input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .providers-answer { display: grid; gap: 6px; }
 .providers-answer-text { margin: 0; }
 .providers-answer-region { display: grid; gap: 8px; }
-.providers-answer-region:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+.providers-answer-region:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .providers-sources, .providers-notices, .providers-warnings { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
 .providers-answer-region .providers-actions, .providers-proposal .providers-actions { margin-top: 6px; }
 .providers-tab h3.providers-panel-title { margin-top: 12px; }
+}

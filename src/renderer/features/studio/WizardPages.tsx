@@ -23,7 +23,6 @@ import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { askConfirm } from '../../components/confirm-dialog';
 import { plural } from '../../components/text';
-import { useToast } from '../../components/toast';
 import { uniqueMethodKey } from './CreateDialogs';
 import type { GuidedApi } from './guided-flow';
 import { createWizardMethod, nextPage, pageLabel, pageProblem, previousPage, removeItem, setStepsText, tryProblem, WIZARD_PAGE_COUNT, WIZARD_PAGE_TITLES } from './wizard-flow';
@@ -321,7 +320,6 @@ function PageBody({ page, a, onChange }: { page: number; a: WizardAnswers; onCha
 /* ------------------------------------------------------------------------------------------------------ Fenêtre */
 
 export function StepsWizard({ onClose, onCreated, onDetail }: { onClose: () => void; onCreated: (m: CreatedWizardMethod) => void; onDetail: (kept: { name: string; appliesTo: string }) => void }) {
-  const toast = useToast();
   const [answers, setAnswers] = useState<WizardAnswers>(emptyWizardAnswers);
   const [page, setPage] = useState(0);
   const [error, setError] = useState<ApiError | null>(null);
@@ -348,7 +346,6 @@ export function StepsWizard({ onClose, onCreated, onDetail }: { onClose: () => v
     setError(null);
     try {
       const made = await createWizardMethod(GUIDED_API, answers, (name, keys) => uniqueMethodKey(name, keys.map((key) => ({ key }))));
-      toast.success('Brouillon créé : rien n’est publié.');
       onCreated({ ...made, name: answers.name.trim(), tryNow });
     } catch (e) {
       setError(toApiError(e));
