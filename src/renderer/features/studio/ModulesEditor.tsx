@@ -36,6 +36,7 @@ import {
 } from '../../../core/studio/module-blocks';
 import { plural } from '../../components/text';
 import { Badge, Button } from '../../components/ui';
+import { Fold } from './Fold';
 import { fid } from './paths';
 import { StarterItemsEditor } from './StarterItemsEditor';
 import { askConfirm } from '../../components/confirm-dialog';
@@ -170,7 +171,10 @@ function ModuleCard({
               confirmer ou adapter par un responsable métier avant de publier.
             </p>
           )}
-          {children}
+          {/* V-18 : les réglages d'un module configuré se déplient ; ses problèmes et ses valeurs à confirmer restent au-dessus. */}
+          <Fold title={`Réglages du module ${MODULE_LABELS[id]}`} alerts={issues.length}>
+            {children}
+          </Fold>
           <Button
             size="sm"
             variant="danger"

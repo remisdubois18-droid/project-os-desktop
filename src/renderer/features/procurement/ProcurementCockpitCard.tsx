@@ -7,6 +7,7 @@ import { procurementCockpitFigures } from '../../../core/procurement';
 import { formatMoney } from '../../../core/finance/format';
 import { plural } from '../../components/text';
 import { Button, DashboardCard, ErrorBanner, Spinner } from '../../components/ui';
+import { useFoldAlerts } from '../../components/fold-alerts';
 import type { ProjectContext } from '../types';
 import { useProcurement } from './ProcurementTab';
 
@@ -16,6 +17,8 @@ const TITLE = 'Marchés et achats';
 export function ProcurementCockpitCard({ ctx }: { ctx: ProjectContext }) {
   const q = useProcurement(ctx);
   const s = q.data;
+  const figures = s?.configured && !q.error ? procurementCockpitFigures(s) : null;
+  useFoldAlerts('marches', figures?.alertCount ?? 0, figures?.tone === 'danger');
   if (s === undefined || q.error) {
     return (
       <DashboardCard title={TITLE} testId="marches">
@@ -30,7 +33,7 @@ export function ProcurementCockpitCard({ ctx }: { ctx: ProjectContext }) {
       </DashboardCard>
     );
   }
-  const f = procurementCockpitFigures(s);
+  const f = figures ?? procurementCockpitFigures(s);
   const alerts = f.alerts;
   return (
     <DashboardCard title={TITLE} count={f.alertCount || undefined} tone={f.tone ?? undefined} testId="marches">

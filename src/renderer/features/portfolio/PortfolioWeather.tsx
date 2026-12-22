@@ -52,6 +52,13 @@ export function usePortfolioWeather(projectIds: readonly string[]): PortfolioWea
   return useQuery(() => loadPortfolioWeather(key ? key.split(',') : []), [key], concernsWeather).data;
 }
 
+/** V-19 : projets affichés dont le dernier point dit « À surveiller » ou « En difficulté ». */
+export function weatherAlertsOf(projectIds: readonly string[], data: PortfolioWeatherData | undefined): { count: number; danger: boolean } {
+  const shown = new Set(projectIds);
+  const concerned = (data?.weather ?? []).filter((w) => shown.has(w.projectId) && w.weather !== 'good');
+  return { count: concerned.length, danger: concerned.some((w) => w.weather === 'bad') };
+}
+
 /** Cellule « Météo » d'un projet : niveau et date du dernier point, lien vers ses points d'avancement ; sinon « — ». */
 export function PortfolioWeatherCell({ projectId, projectName, data }: { projectId: string; projectName: string; data: PortfolioWeatherData | undefined }) {
   const nav = useNavigation();

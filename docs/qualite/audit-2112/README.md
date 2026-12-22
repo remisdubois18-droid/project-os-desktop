@@ -117,7 +117,8 @@ Résultat de la vérification (demande 181, `VERIFICATION.md`) : 120 lignes cont
 (V-01 à 03, 09), `corrections-donnees` et `corrections-ecrans`. Restent sans chantier, à reprendre à la clôture : contrôle
 d'empreinte de Java et du moteur de transcription, WebRTC en TCP, texte « [Valeur absente] » dans les documents produits (NOV-01
 point 5), modèles de la Méthode par phases (STU-08), lecture d'une extension limitée à un projet (FDP-12), essais jamais joués
-dans le contrôle bloquant (EFC-04). Relevé par la demande 184 et confié à `corrections-donnees` : sur un poste dont l'espace a été
+dans le contrôle bloquant (EFC-04), et l'ancien titre encore nommé quand on supprime une fiche aussitôt après l'avoir renommée (demande 185,
+confié à `qualite-code-2`). Relevé par la demande 184 et confié à `corrections-donnees` : sur un poste dont l'espace a été
 repris, « Sauvegarder » dit un échec alors que l'archive est bonne, et le réglage de la sauvegarde programmée change avant le refus. À refaire aussi à la clôture, une fois l'apparence
 intégrée : les captures du guide (elles montrent encore l'ancienne barre du haut).
 
@@ -224,6 +225,7 @@ ensemble sur une branche d'intégration, vérifiée par GitHub avant fusion) :
 | n° 167 | Étude « Espace de travail et dossiers de projet », avec les réponses du propriétaire | Assemblée le 22/12 ; aucun code | D-485 |
 | n° 183 | Accessibilité : grand zoom, repères, clavier, taille du texte (DSA-01 à 05, 08 à 12, 14 à 17, 23 ; ERG-04, 18) | Assemblée le 22/12, relue par la coordination (code, écrans à 100, 150, 200 et 400 %). Conformité non déclarée : contrôle RGAA et lecteur d'écran à faire par une personne | D-484 |
 | n° 184 | Défauts sérieux de la vérification (V-01, V-02, V-03, V-09, essai de V-22) | Assemblée le 22/12, code relu en entier par la coordination. Non essayé sur un vrai partage réseau | D-486 |
+| n° 185 | Défauts d'écran et de parcours de la vérification (V-05, 06, 10, 12, 14 à 22) | Assemblée le 22/12, code relu en entier par la coordination. Non essayé sur un vrai Windows | aucune |
 
 Vague 2, réglages d'assemblage faits par la coordination : guide de la sauvegarde (12 caractères de la n° 150 et
 « garder les 10 dernières » de la n° 154 réunis, sans trace de conception, D-466) ; `BackupPage.tsx` (contrôle du mot de

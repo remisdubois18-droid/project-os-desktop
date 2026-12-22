@@ -31,6 +31,7 @@ import { formatDateFr } from '../../../core/domain/dates';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
+import { OtherActions } from '../../components/OtherActions';
 import { useToast } from '../../components/toast';
 import { SendByMail } from '../../components/send-by-mail/SendByMail';
 // BAO-9 (relance D-264/D-265, R-2) : phrase d'envoi du compte rendu réglée pour ce projet.
@@ -91,6 +92,8 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
   }, [reportCopy?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const shownId = selectedId ?? reportCopy?.id ?? null;
   const selected = records.find((r) => r.id === shownId) ?? null;
+  // V-20 : rien encore à choisir, pas de second encart vide à droite de la liste.
+  const showMain = selected !== null || records.length > 0 || chosen !== null;
 
   const run = async <T,>(fn: () => Promise<T>): Promise<T | null> => {
     setBusy(true);
@@ -175,6 +178,7 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
         )}
         <ErrorBanner error={error} />
       </aside>
+      {showMain && (
       <section className="comm-main" aria-label="Communication">
         {chosen && <ChosenPointBanner chosen={chosen} hasCopy={reportCopy !== null} canWrite={canWrite} />}
         {selected ? (
@@ -183,9 +187,13 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
           <EmptyState title="Choisissez une communication">Le texte s’affiche avec les valeurs réelles du projet (retards, décisions, prochaine réunion…), prêt à copier.</EmptyState>
         )}
       </section>
+      )}
       {/* BAO-9 (R-2) : réglage de la phrase d'envoi du compte rendu de ce projet (sur toute la largeur, sous la communication). */}
       <div className="send-mail-phrase-row">
-        <MinutesPhraseSettings level="project" projectId={projectId} />
+        {/* V-20 : réglage rare, replié comme sur la page « Connecteurs ». */}
+        <OtherActions label="Texte d’envoi des comptes rendus">
+          <MinutesPhraseSettings level="project" projectId={projectId} />
+        </OtherActions>
       </div>
     </div>
   );

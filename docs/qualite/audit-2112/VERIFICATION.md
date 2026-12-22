@@ -209,7 +209,7 @@ Les 15 constats majeurs :
 | SAP-01 | réglé en partie | Nouvelles saisies : `src/renderer/features/meetings/common.ts:104`, copie dans la base chiffrée. e2e `sap01-copie-secours` 3/3. Mutations : écriture en clair rétablie, 1 rouge ; attente de fermeture retirée, 2 rouges. Sonde : rien en clair pour une nouvelle saisie. | Non prévu : les anciennes notes restent lisibles dans le profil (V-01). |
 | SAP-13 | réglé | `src/main/secret-clipboard.ts:38-46`. Mutation : marques retirées, 2 rouges (`sap13-presse-papiers-windows.test.ts`). | À essayer sur un vrai Windows (Windows + V). |
 | FDP-06 | réglé (D-469 : masquer sans bloquer) | `src/core/providers/anonymize.ts:245-332, 848`. e2e `fdp06-sante-secrets` 1/1. Mutation : masquage retiré, 13 rouges. | Rien. Noms sans civilité : limite déjà acceptée. |
-| FDP-07 | réglé en partie | `src/core/providers/catalog.ts:396`, `src/renderer/features/providers/ProcessingPlace.tsx:34`. Mutations : autre adresse non signalée, 1 rouge ; Chine non dite, 2 rouges ; bloc vide, 1 rouge. Case à cocher et réglage DSI : écartés par D-469. | Non prévu : deux aperçus ne disent pas le lieu, dont celui de la voix (V-14). |
+| FDP-07 | réglé en partie | `src/core/providers/catalog.ts:396`, `ProcessingPlace` (aujourd'hui `src/renderer/components/processing-place.tsx`). Mutations : autre adresse non signalée, 1 rouge ; Chine non dite, 2 rouges ; bloc vide, 1 rouge. Case à cocher et réglage DSI : écartés par D-469. | Non prévu : deux aperçus ne disent pas le lieu, dont celui de la voix (V-14). |
 | FDP-08 | réglé, par `outils-rgpd` (D-480, dans main) ; pseudonymisation écartée par décision (D-469) | `src/backend/modules/people/everything.ts:247`. Mutations : note privée exportée, 1 rouge ; Journal non lu, 2 rouges (`fdp08-tout-ce-qui-la-concerne.test.ts`). | Rien. |
 | FDP-09 | réglé en partie (par `outils-rgpd`, D-480) | `src/backend/modules/retention/service.ts:409-468`. e2e `fdp09-durees-conservation` 1/1. Mutations : projet non relu après la copie, rouge ; rappel non exigé, 3 rouges ; date de clôture changée ignorée, 1 rouge ; projets actifs admis, 3 rouges. Sondes : projet rouvert pendant la copie, espace fermé, horloge avancée de 3 ans puis remise : projet gardé. | **Non prévu** : « Geler » ou « Retirer la règle » refusé pendant la copie, puis projet effacé (V-03). |
 | FDP-10 | réglé, option A (D-469) | `docs/exploitation/RGPD.md` : trois trames livrées. Lu seulement, aucun essai possible. | Trames à faire relire par le délégué à la protection des données (prévu). Le bouton « Exporter la fiche du registre » (option B) n'est pas construit ; aucune phrase ne l'écarte nommément. |
@@ -225,6 +225,11 @@ Les 15 constats majeurs :
 ## Défauts trouvés, du plus grave au moins grave
 
 « Reproduit » : le geste a été refait. « Lu » : la cause a été vue dans le code, le geste n'a pas été refait.
+
+Suite donnée au 22/12/2026 : V-01, V-02, V-03, V-09 et le premier point de V-22 corrigés par la demande 184 ; V-05, V-06, V-10, V-12, V-14, V-15,
+V-17 à V-20, les points d'écran de V-21 et les deux derniers de V-22 corrigés par la demande 185, V-16 déjà réglé par D-478 et gardé par un
+parcours ; V-04, V-07, V-08, V-11, V-13 et le reste de V-22 confiés à `corrections-donnees`. Restent sans chantier : WebRTC en TCP et contrôle
+d'empreinte de Java et du moteur de transcription (V-21). Le texte ci-dessous décrit l'état trouvé, avant ces corrections.
 
 ### Sérieux : donnée lisible, accès perdu ou effacement non voulu
 

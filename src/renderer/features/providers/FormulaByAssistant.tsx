@@ -11,7 +11,7 @@
  * depuis ce poste, sans contenu, aux mêmes colonnes que celui de l'onglet Assistants ; il est relu après chaque envoi.
  * Lecture par `call`.
  */
-import { ProcessingPlace } from './ProcessingPlace';
+import { ProcessingPlace } from '../../components/processing-place';
 import { useId, useRef, useState } from 'react';
 import type { FormulaPreview, FormulaRun } from '../../../core/contracts/api/assistantFill';
 import type { ProviderConfig } from '../../../core/contracts/api/providers';

@@ -393,7 +393,8 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   **Enregistrer le brouillon** et publiez. Aucune méthode fournie n’est réglée d’avance. L’impact sur le délai est
   compté en **jours de travail**.
 - Onglet **Impacts et fins réelles** du projet : chaque demande avec son statut et ses impacts, le **cumul des demandes
-  approuvées** et, à part, celui des demandes **en attente**. Une demande compte « approuvée » quand son statut est de
+  approuvées** et, à part, celui des demandes **en attente**. Sans aucune demande, la page propose seulement d’en
+  créer une ; les cumuls paraissent avec la première. Une demande compte « approuvée » quand son statut est de
   catégorie « terminé » ; refusées et annulées ne comptent pas. Un impact vide est dit **non chiffré** et nommé ; un
   impact négatif (économie, gain de délai) est montré à part et n’est jamais reporté. Sans réglage, la page dit
   « Impacts non réglés pour cette méthode » et liste quand même les demandes.

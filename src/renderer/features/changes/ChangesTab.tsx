@@ -18,7 +18,7 @@ import { plural } from '../../../core/domain/text';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { useToast } from '../../components/toast';
-import { Button, ErrorBanner, Spinner } from '../../components/ui';
+import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { ActualEndsSection } from './ActualEndsSection';
 import { BudgetReportSection } from './BudgetReportSection';
@@ -170,11 +170,18 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
   const rights = useQuery(() => loadChangeRights(ctx.project.id), [ctx.project.id], (n) => n.some((x) => x.entityKind.startsWith('access')));
   const writable = projectWritable(ctx.project);
   const r = rights.data ?? { link: false, unlink: false };
+  // V-20 (audit du 21/12/2026) : sans aucune demande, une phrase et son geste ; cumuls, comparaison et reports paraissent avec la première
+  // demande. Le suivi du budget reste montré dès qu'il existe une ligne budgétaire (écart au budget initial).
+  const none = impacts.rows.length === 0;
+  const changeType = def.objectTypes.find((t) => t.traits.includes('change'));
+  const lineTypes = budgetReportSetup(def).lineTypeKeys;
+  const hasBudgetLines = ctx.items.some((i) => lineTypes.has(i.typeKey));
   return (
     <div className="changes-tab">
       <section className="card" aria-labelledby="changes-title">
         <h2 id="changes-title">Demandes de changement</h2>
-        <MoreHelp lead="Une demande s’approuve sur sa fiche.">
+        <MoreHelp lead={none ? undefined : 'Une demande s’approuve sur sa fiche.'}>
+          {none && state.config && <p>Dès la première demande : cumul des délais et des coûts, comparaison de deux options, report au planning et au budget.</p>}
           <p>
             L’approbation d’une demande se fait sur sa fiche (transition de son statut). Une demande est comptée « approuvée » quand son statut est de catégorie « terminé » ; les demandes
             refusées ou annulées ne comptent pas. {DELAY_UNIT_NOTE}
@@ -195,7 +202,7 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
             </ul>
           </div>
         )}
-        {state.config && (
+        {state.config && !none && (
           <div className="changes-totals" data-changes="cumul">
             <h3>Cumul des demandes approuvées</h3>
             <ul>
@@ -210,8 +217,11 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
           </div>
         )}
         {links.error && <ErrorBanner error={links.error} />}
-        {impacts.rows.length === 0 ? (
-          <p className="muted">Aucune demande de changement dans ce projet.</p>
+        {none ? (
+          <EmptyState
+            title="Aucune demande de changement dans ce projet."
+            action={writable && changeType ? <Button onClick={() => ctx.createItem(changeType.key)}>Créer une demande de changement</Button> : undefined}
+          />
         ) : (
           <div className="table-wrap">
             <table className="table changes-list">
@@ -246,9 +256,9 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
           </div>
         )}
       </section>
-      {state.config && <OptionsCompareSection ctx={ctx} rows={impacts.rows} affects={links.data} />}
-      {state.config && <ReportSection ctx={ctx} rows={impacts.rows} affects={links.data} />}
-      {state.config && <BudgetReportSection ctx={ctx} rows={impacts.rows} />}
+      {state.config && !none && <OptionsCompareSection ctx={ctx} rows={impacts.rows} affects={links.data} />}
+      {state.config && !none && <ReportSection ctx={ctx} rows={impacts.rows} affects={links.data} />}
+      {state.config && (!none || hasBudgetLines) && <BudgetReportSection ctx={ctx} rows={impacts.rows} />}
       <ActualEndsSection ctx={ctx} />
     </div>
   );
