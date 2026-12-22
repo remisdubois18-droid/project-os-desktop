@@ -7,6 +7,7 @@ import { quoteIdent, type Db } from '../db/sqlite';
 import { cardFileName } from '../../core/domain/card-notes';
 import { UUID_PATTERN } from '../../core/domain/ids';
 import { CORE_JSON_COLUMNS, invalidJsonCondition, jsonGuarded } from './json-guards';
+import { CONTENTS_DIR } from './layout';
 import { projectFoldersOf } from './project-folders';
 
 export interface RequiredFile { path: string; sha256: string | null; size: number | null; table: string }
@@ -100,6 +101,23 @@ const columnsOf = (db: Db, table: string) => new Set(db.all<{ name: string }>(`P
 export function resolveDocumentPath(db: Db, workspaceDir: string, relative: string): string {
   const own = projectFoldersOf(db)?.placeOf(relative) ?? null;
   return own === null ? sharedDocumentPath(db, workspaceDir, relative) : confined(own.root, own.path, relative);
+}
+
+/**
+ * Où lire le contenu d'origine d'une pièce jointe : à sa place dans l'Espace de travail ; si elle est rangée dans le dossier de son projet
+ * (D-485), le contenu gardé par empreinte dans l'Espace de travail, sans dépendre d'un serveur ; à défaut, le fichier du dossier.
+ */
+export function attachmentReadPath(db: Db, workspaceDir: string, relative: string): string {
+  const inside = confined(workspaceDir, join(workspaceDir, ...relative.split('/')), relative);
+  const folders = projectFoldersOf(db);
+  const place = folders?.placeOf(relative) ?? null;
+  if (place === null) return inside;
+  const row = db.get<{ sha256: string }>('SELECT sha256 FROM card_files WHERE relative_path = ? UNION ALL SELECT sha256 FROM meeting_attachments WHERE relative_path = ?', relative, relative);
+  const kept = row && /^[0-9a-f]{64}$/.test(row.sha256) ? join(workspaceDir, ...CONTENTS_DIR.split('/'), row.sha256) : null;
+  if (kept !== null && lstatSync(kept, { throwIfNoEntry: false })?.isFile()) return kept;
+  const refused = folders!.unreachable(place.projectId);
+  if (refused) throw refused;
+  return resolveDocumentPath(db, workspaceDir, relative);
 }
 
 /** Même chemin pour un projet sans dossier propre : `files/documents/…` sous le dossier réglé sur ce poste, tout le reste dans l'espace. */
@@ -208,11 +226,13 @@ export interface FileProblem extends RequiredFile { problem: FileProblemKind }
 /**
  * Pièces jointes des cartes et des réunions (D-372) : contrôlées à l'ouverture comme les autres fichiers conservés, mais
  * hors de `requiredFiles` (la sauvegarde et le dossier de projet gardent leur règle). Chemin d'une pièce de carte dérivé
- * comme le module `cardfiles` (`files/cards/<carte>/<pièce>-<nom>`), jamais lu tel quel.
+ * comme le module `cardfiles` (`files/cards/<carte>/<pièce>-<nom>`), jamais lu tel quel. Une pièce rangée dans le dossier de son projet
+ * (D-485) n'est pas attendue ici : un dossier absent n'est pas une perte.
  */
 export function attachmentFiles(db: Db): RequiredFile[] {
   const out: RequiredFile[] = [];
-  const valid = (rel: string) => rel.startsWith('files/') && !rel.includes('\\') && !rel.includes('\0') && !rel.includes(':') && !rel.split('/').some((p) => !p || p === '.' || p === '..');
+  const elsewhere = new Set(columnsOf(db, 'project_folder_files').has('rel') ? db.all<{ rel: string }>('SELECT f.rel FROM project_folder_files f JOIN project_folders p ON p.project_id = f.project_id').map((f) => f.rel) : []);
+  const valid = (rel: string) => !elsewhere.has(rel) && rel.startsWith('files/') && !rel.includes('\\') && !rel.includes('\0') && !rel.includes(':') && !rel.split('/').some((p) => !p || p === '.' || p === '..');
   if (columnsOf(db, 'card_files').has('sha256')) {
     // Règle du module `cardfiles` (`derived`) : identifiants, nom propre et chemin déclaré égal au chemin dérivé ; une ligne non
     // conforme n'est jamais relue ni réécrite.

@@ -4,11 +4,12 @@
  */
 import { createHash } from 'node:crypto';
 import { constants, lstatSync, type BigIntStats } from 'node:fs';
-import { copyFile, link, lstat, mkdir, open, rename, unlink, utimes, type FileHandle } from 'node:fs/promises';
+import { copyFile, link, lstat, mkdir, open, rename, unlink, utimes, writeFile, type FileHandle } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { isTransientFsError } from '../../../core/backup/errors';
 import { PROJECT_FOLDER_CAUSES } from '../../../core/contracts/project-folder';
 import { PosError } from '../../../core/contracts/errors';
+import { PROTECTED_ZONE_MIN, zoneMarkIo } from '../../util/zone-mark';
 import { codeOf, dirsTo, isAbsent, lstatOrNull } from './marker';
 import { SHARED_FOLDER_RULES } from './shared-folder-rules';
 
@@ -151,6 +152,15 @@ export async function copyChecked(source: string, temp: string, target: string):
   const reread = await contentOf(target);
   if (reread?.sha256 !== copied.sha256) throw new PosError('INTERNAL', 'Un fichier copié ne se relit pas à l’identique. L’original est intact. Vérifiez le disque, puis recommencez.', { path: target });
   return copied;
+}
+
+/**
+ * Marque « venu d'Internet » (D-377) sur un fichier posé dans un dossier : ouvert depuis l'Explorateur, il l'est comme l'original. Un
+ * volume sans cette marque (certains serveurs, FAT) la refuse : le fichier est posé quand même.
+ */
+export async function markZone(path: string, zone: number): Promise<void> {
+  if (zoneMarkIo.platform !== 'win32' || zone < PROTECTED_ZONE_MIN) return;
+  await within(writeFile(`${path}:Zone.Identifier`, `[ZoneTransfer]\r\nZoneId=${zone}\r\n`)).catch(() => undefined);
 }
 
 /** Déplace `from` vers un emplacement libre : renommage, ou copie contrôlée puis retrait si les deux ne sont pas sur le même disque. */
