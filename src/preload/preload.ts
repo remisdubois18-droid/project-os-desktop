@@ -38,6 +38,16 @@ const closeListeners = new Set<() => void>();
 ipcRenderer.on(CLOSE_REQUEST_CHANNEL, () => {
   closeListeners.forEach((l) => l());
 });
+/**
+ * Écritures en attente vidées avant la fermeture de la fenêtre (SAP-01) : notification SANS donnée du processus principal,
+ * réponse SANS donnée une fois toutes les écritures de l'écran terminées (réussies ou non). Mêmes noms que dans `main.ts`.
+ */
+const FLUSH_REQUEST_CHANNEL = 'pos:window-flush-request';
+const FLUSH_DONE_CHANNEL = 'pos:window-flush-done';
+const flushListeners = new Set<() => unknown>();
+ipcRenderer.on(FLUSH_REQUEST_CHANNEL, () => {
+  void Promise.allSettled([...flushListeners].map((l) => l())).then(() => ipcRenderer.send(FLUSH_DONE_CHANNEL));
+});
 contextBridge.exposeInMainWorld('projectOsClose', {
   onRequest(listener: () => void): () => void {
     closeListeners.add(listener);
@@ -47,5 +57,12 @@ contextBridge.exposeInMainWorld('projectOsClose', {
   },
   answer(close: boolean): void {
     ipcRenderer.send(CLOSE_ANSWER_CHANNEL, close === true);
+  },
+  /** Écritures à terminer avant la fermeture de la fenêtre ; rend la fonction de retrait. */
+  onFlush(listener: () => unknown): () => void {
+    flushListeners.add(listener);
+    return () => {
+      flushListeners.delete(listener);
+    };
   },
 });

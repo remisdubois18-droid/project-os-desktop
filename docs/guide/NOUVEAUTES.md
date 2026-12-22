@@ -406,6 +406,8 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   à comparer est vide, ou qui lit et vise la même question, est signalée sous la règle.
 - Page d’une méthode : un résumé et un seul bouton principal en tête (« Utiliser pour un projet »), les versions dans un
   tableau replié, les parties repliées avec leur nombre, et les noms internes rangés sous « Détails techniques ».
+- Réunions : une note tapée juste avant de fermer l’application n’est plus perdue ; la fermeture attend un court instant
+  (trois secondes au plus) que sa copie de secours soit écrite dans l’espace.
 
 ## 0.9.0
 
