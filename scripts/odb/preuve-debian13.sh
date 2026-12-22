@@ -120,6 +120,8 @@ figer() {
 
 dans_racine() {  # $1 = root|essai ; puis la commande
   local qui=$1; shift
+  # Point de montage de Node créé ici, lisible de tous : bwrap créerait ses dossiers parents fermés au compte d'essai (0700).
+  mkdir -p "$RACINE$NODE_DIR"
   # /proc de l'hôte lié, pas « --proc /proc » : les montages en lecture seule que bwrap pose sur un proc neuf (/proc/sys…)
   # le rendent « non entièrement visible » et le bwrap intérieur du lecteur ne peut plus monter le sien (EPERM, constaté).
   local args=(--bind "$RACINE" / --bind /proc /proc --dev /dev --perms 1777 --tmpfs /dev/shm --ro-bind "$NODE_DIR" "$NODE_DIR"
