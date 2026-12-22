@@ -370,8 +370,8 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   ajouté s’affiche tout de suite à l’écran.
 - Changement de version d’une méthode : quand un statut disparaît et que plusieurs autres conviennent, aucun n’est choisi
   d’avance, vous choisissez ; les valeurs retirées sont nommées par le nom du champ (« Coût estimé »), plus par sa clé.
-- Export d’une méthode au format 1 (méthodes fournies, leurs copies, méthodes de l’assistant) : la case « Signer » est
-  grisée, avec la raison, au lieu d’échouer à l’export.
+- Export d’une méthode dans l’ancien format (méthodes fournies, versions déjà publiées) : la case « Signer » est grisée,
+  avec la raison, au lieu d’échouer à l’export.
 - Reprendre un espace ouvert sur un autre poste : le mot de passe de l’espace est demandé dans l’écran, et le verrou de
   l’autre poste n’est touché qu’une fois le mot de passe vérifié. Si l’ouverture échoue malgré tout, le verrou de l’autre
   poste est remis tel quel. Le poste dont l’espace a été repris ne peut plus rien enregistrer : un message le dit et
@@ -406,6 +406,10 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   à comparer est vide, ou qui lit et vise la même question, est signalée sous la règle.
 - Page d’une méthode : un résumé et un seul bouton principal en tête (« Utiliser pour un projet »), les versions dans un
   tableau replié, les parties repliées avec leur nombre, et les noms internes rangés sous « Détails techniques ».
+- Signer ses méthodes : toute méthode créée, copiée ou modifiée peut maintenant être signée à l’export. Pour une version
+  déjà publiée dans l’ancien format, la fenêtre d’export propose « Préparer pour la signature… » : Project OS crée une
+  nouvelle version (ou une copie, pour une méthode fournie) avec le même contenu, à publier puis à signer. La version
+  publiée et vos projets ne changent pas.
 
 ## 0.9.0
 

@@ -5,7 +5,8 @@
  * Rien n'est réécrit : la définition part de `buildGuidedDraft` (sortes « Action », « Document », « Réunion » selon les réponses),
  * puis passe par les fonctions d'édition du Studio déjà livrées (`addStep`, `addPoint`, `addDeliverable`/`updateDeliverable`,
  * `addMeeting`/`updateMeeting`, `setCriticality`, `ruleFromTemplate`/`addRule`). `minimalForm` rend la plus ancienne forme : une méthode
- * sans objet neuf (ni point, ni document, ni réunion, ni niveau, ni règle de la méthode) reste au format 1 (ARB-R-01).
+ * sans objet neuf (ni point, ni document, ni réunion, ni niveau, ni règle de la méthode) sort d'ici au format 1 ; le service enregistre
+ * tout brouillon au format 2 (`toFormat2`, STU-05).
  *
  * Propositions réversibles (fiche SM-25) : les points de validation de l'assistant sont tous « obligatoires » ; un document ou une
  * réunion rattaché à une étape qui a une validation est demandé pour ce point, sinon pour la sortie de l'étape ; seuls les modèles

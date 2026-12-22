@@ -168,7 +168,7 @@ test('Test A : 5 étapes, 2 validations, 3 documents — créés, essayés, publ
   await app.close();
 });
 
-test('sans objet neuf : une méthode v1 ; jamais publiée ; « Préciser davantage » ouvre l’assistant actuel', async () => {
+test('sans objet neuf : une méthode au format 2 (STU-05) ; jamais publiée ; « Préciser davantage » ouvre l’assistant actuel', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   await createWorkspace(page, join(s.workspaces, 'Simple'), 'Simple');
@@ -194,7 +194,7 @@ test('sans objet neuf : une méthode v1 ; jamais publiée ; « Préciser davanta
   await expect(page.getByRole('heading', { name: /Suivi simple v1\.0\.0/ })).toBeVisible();
   const rec = await api<{ status: string; definition: Def }>(page, 'methods.get', { key: 'user.suivi_simple', version: '1.0.0' });
   expect(rec.status).toBe('draft');
-  expect(rec.definition.formatVersion).toBe(1);
+  expect(rec.definition.formatVersion).toBe(2);
   expect(rec.definition.phases.map((p) => p.label)).toEqual(['Préparer', 'Faire', 'Clore']);
   expect(rec.definition.deliverables ?? []).toEqual([]);
   expect((await userMethods(page)).every((m) => m.status === 'draft')).toBe(true);
