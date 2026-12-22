@@ -23,14 +23,6 @@ describe('PreviewMemory', () => {
     expect(m.take('f')).toBeNull();
   });
 
-  it('un autre compte ne reprend pas l’aperçu', () => {
-    const m = new PreviewMemory<true>();
-    m.remember('f', true, 'compte-a');
-    expect(m.take('f', 'compte-b')).toBeNull();
-    m.remember('f', true, 'compte-a');
-    expect(m.take('f', 'compte-a')).toBe(true);
-  });
-
   it('garde au plus PREVIEW_MAX aperçus, le plus ancien oublié d’abord', () => {
     const m = new PreviewMemory<number>();
     for (let i = 0; i <= PREVIEW_MAX; i += 1) m.remember(`f${i}`, i);

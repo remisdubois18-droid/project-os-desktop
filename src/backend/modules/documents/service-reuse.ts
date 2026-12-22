@@ -5,7 +5,7 @@ import type { Binding, Divergence, DivergenceReport, TemplateSlot } from '../../
 import type { FieldValue, FieldValues, Item, Project } from '../../../core/contracts/entities';
 import { type Issue, PosError } from '../../../core/contracts/errors';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
-import { buildRenderModel, parseColumn, parseDerivedSource, parseDocumentValue, parseSource, PHASES_LIST, sameText, valueKey, type BuiltModel } from '../../../core/documents/sources';
+import { buildRenderModel, parseColumn, parseDocumentValue, parseSource, sameText, valueKey, type BuiltModel } from '../../../core/documents/sources';
 import type { ReadControl } from '../../../core/documents/wordml';
 import { findType } from '../../../core/domain/method-model';
 import { parseJson } from '../../util/json';
@@ -156,11 +156,9 @@ export abstract class DocumentReuse extends DocumentNative {
   }
 
   /**
-   * Plan de reprise : ce qui serait repris du document d'origine pour générer depuis un modèle. **Lecture seule** : rien
-   * n'est écrit, ni ligne, ni fichier, ni événement. Mêmes droits que la génération (`assertReadsEveryUsedItem` sur le
-   * modèle cible, appelé tel quel) ; la lecture du document d'origine est décidée ici. Les valeurs saisies dans le fichier
-   * viennent de `divergenceReport` (une seule relecture, comparateur non copié) ; leur disponibilité est décidée d'après la
-   * lignée de la version, jamais d'après le résultat des écarts (une version importée dirait « retiré » partout).
+   * Plan de reprise : ce qui serait repris du document d'origine pour générer depuis un modèle. **Lecture seule**. Les valeurs
+   * saisies viennent de `divergenceReport` ; leur disponibilité dépend de la lignée de la version, jamais du résultat des écarts
+   * (une version importée dirait « retiré » partout).
    */
   reusePlan(p: { projectId: string; templateId: string; templateVersion?: number | undefined; fromDocumentId: string; fromVersionId?: string | undefined; documentId?: string | undefined }): ReusePlan {
     const t = this.templateRow(p.templateId);
@@ -256,7 +254,6 @@ export abstract class DocumentReuse extends DocumentNative {
    * par l'adaptateur, qui relit le chemin : même intervalle résiduel que l'aperçu d'une version (`previewFile`).
    */
   protected divergenceReport(documentId: string, versionId?: string): { report: DivergenceReport; fileRefusal: PosError | null } {
-    const DERIVED_UNAVAILABLE = 'Valeur actuelle indisponible : ce compte ne lit pas cette donnée du projet.';
     const c = this.docContext(documentId);
     const rows = this.versionRows(documentId);
     const target = versionId ? rows.find((r) => r.id === versionId) : rows[rows.length - 1];
@@ -297,23 +294,7 @@ export abstract class DocumentReuse extends DocumentNative {
     // Même restriction que la génération de la version de base (BAO-14) : aucun élément hors restriction n'est une ligne « ajoutée ».
     const ctx = this.dataContext(c.project, c.def, c.type, c.item, Number(target.version), restrictionMap(storedRestriction(base.report)));
     const current = buildRenderModel(bindings, ctx);
-    // BAO-13 étape 2 (règle des fuites D-267) : étapes, nombres ou totaux du budget que le compte de l'appel ne lit pas
-    // (`dataContext` les rend `null`) — aucune valeur actuelle n'est rendue : la valeur de la génération (contenu du
-    // document, déjà lu) tient lieu de valeur actuelle pour la comparaison, qui ne garde donc que les changements faits
-    // dans le document ; la valeur de référence rendue est vide et dite « indisponible ». Aucune ligne ajoutée ni retirée.
-    const withheld = new Set<string>();
-    for (const b of bindings) {
-      const scope = b.kind === 'list' ? (b.typeKey === PHASES_LIST ? 'phases' : null) : (parseDerivedSource(b.source)?.scope ?? null);
-      if (!scope) continue;
-      const unread = scope === 'phases' ? ctx.phases?.() === null : scope === 'stats' ? ctx.counts?.() === null : ctx.budget?.() === null;
-      if (!unread) continue;
-      withheld.add(b.slot);
-      const keys = Object.keys(generated).filter((k) => k === b.slot || k.startsWith(`${b.slot}[`));
-      for (const k of Object.keys(current.values)) if (k === b.slot || k.startsWith(`${b.slot}[`)) delete current.values[k];
-      for (const k of keys) current.values[k] = { ...generated[k]!, provenance: DERIVED_UNAVAILABLE };
-      if (b.kind === 'list') current.rows[b.slot] = [...new Set(keys.filter((k) => k !== b.slot).map((k) => k.slice(b.slot.length + 1, k.indexOf(']'))))];
-    }
-    const divergences = this.compare(c, bindings, generated, current, controls).map((d) => (withheld.has(d.slot) ? { ...d, referenceValue: null, provenance: DERIVED_UNAVAILABLE } : d));
+    const divergences = this.compare(c, bindings, generated, current, controls);
     return { report: { ...head, baseVersion: Number(base.version), divergences, unavailable: null }, fileRefusal: null };
   }
 

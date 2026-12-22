@@ -1,25 +1,7 @@
 /**
- * Masquage avant l'envoi à une IA en ligne — côté serveur (chantier IA-ANON, étape 1 ; UC-41 ; D-255, D-256).
- *
- * `knownData` rassemble, **à chaque demande**, ce que le poste sait devoir masquer ; `maskForSend` applique le masquage
- * pur du cœur (`core/providers/anonymize.ts`) et rend le texte masqué, les mentions de l'aperçu et une fonction de
- * retraduction. **La table de correspondance ne vit que dans cette fermeture**, le temps de la demande : elle n'est
- * gardée dans aucun service, aucune table, aucun fichier, aucune trace ni aucun journal ; l'aperçu et l'envoi la
- * recalculent chacun (étiquettes déterministes).
- *
- * Noms connus, par les seules lectures permises :
- * - la liste des personnes de l'espace, par l'API (`people.list`) : un alias reçoit l'étiquette de sa personne
- *   (`personResolver`, seule règle de regroupement) ;
- * - le nom du profil de ce poste (V1 sans comptes, D-313, D-428) ;
- * - les valeurs des champs « personne » du projet et de ses éléments, et les noms de leurs auteurs : la fiche du projet
- *   par le dispatcher (`projects.get`), les éléments par le service, **tous**, lus ou non par le compte appelant
- *   (EQUIPE-DROITS, relance 1 de 1b, décision (g) ; D-256 : au plus prudent pour un envoi à un service tiers). Limite
- *   écrite, déjà vraie avant 1b : l'aperçu de l'envoi peut laisser deviner qu'un nom figure dans le projet ;
- * - les montants connus : les champs de montant que la méthode désigne (`classValuesOf`, liste blanche d'AP-T15).
- * Aucune table d'un autre module n'est lue, aucun autre module n'est importé.
- *
- * Le masquage **s'ajoute** aux classes de données d'AP-T15 : une classe non cochée ne part toujours pas ; ce qui part
- * est masqué. Il ne s'applique qu'à une connexion hors du poste (`sendsOutside`).
+ * Masquage avant l'envoi à une IA hors du poste (D-255, D-256) : `knownData` rassemble à chaque demande les noms et montants
+ * connus (liste des personnes, profil du poste, champs et auteurs du projet), `maskForSend` applique le masquage pur du cœur.
+ * La table de correspondance ne vit que le temps de la demande : elle n'est gardée ni tracée nulle part.
  */
 import type { Item, ProjectDetail } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
@@ -29,25 +11,23 @@ import { maskNotices, maskText, sourcePartsOf, unmaskReply, unmaskReplyChecked, 
 import type { WorkspaceSession } from '../../workspace/session';
 import { classValuesOf } from './contexts/classes';
 
-/** Appel imbriqué par le dispatcher (contrôles et filtres du compte appelant compris). */
+/** Appel imbriqué par le dispatcher. */
 export type AnonymizeCall = (method: string, params: unknown) => Promise<unknown>;
 
-const isForbidden = (e: unknown) => PosError.is(e) && e.code === 'FORBIDDEN';
-
-/** Lecture facultative : un refus de droit (ou un objet disparu) vaut « rien de plus à masquer ». */
+/** Lecture facultative : un objet disparu vaut « rien de plus à masquer » ; toute autre erreur arrête l'envoi. */
 async function optional<T>(read: () => Promise<T>): Promise<T | null> {
   try {
     return await read();
   } catch (e) {
-    if (isForbidden(e) || (PosError.is(e) && e.code === 'NOT_FOUND')) return null;
+    if (PosError.is(e) && e.code === 'NOT_FOUND') return null;
     throw e;
   }
 }
 
-/** Ce que le poste sait devoir masquer, et de quoi reconnaître une personne de la liste ou un compte. */
+/** Ce que le poste sait devoir masquer, et de quoi reconnaître une personne de la liste. */
 export interface KnownForSend extends KnownData {
   /**
-   * Nom (tel que la liste l'écrit) de la personne de la liste ou du compte que `name` désigne, alias compris
+   * Nom (tel que la liste l'écrit) de la personne de la liste (ou du profil du poste) que `name` désigne, alias compris
    * (`personResolver`, seule règle de rapprochement) ; `null` pour un nom hors liste, deux noms, ou un nom seul.
    */
   personOf(name: string): string | null;
@@ -55,7 +35,7 @@ export interface KnownForSend extends KnownData {
 
 /** Ce que le poste sait devoir masquer pour une demande sur ce projet (`null` : aucun projet). */
 export async function knownData(session: WorkspaceSession, call: AnonymizeCall, projectId: string | readonly string[] | null): Promise<KnownForSend> {
-  // Liste des personnes lue par l'API (`people.list`, ouverte à tout compte qui lit un projet) : ce module ne nomme pas
+  // Liste des personnes lue par l'API (`people.list`) : ce module ne nomme pas
   // le registre de la session hors de son service propriétaire (règle de confinement des secrets).
   const listed = await optional(() => call('people.list', undefined) as Promise<PeopleState>);
   // Seule fabrique de la liste (RES-PERS2, CH-12) : aucune copie faite main (coordination, intégration de D-256).
@@ -72,7 +52,7 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
     groups.set(key, group);
   };
   const amounts = new Set<number>();
-  /** Personnes de la liste et comptes (profil de ce poste compris), sous le nom que la liste leur donne. */
+  /** Personnes de la liste et profil de ce poste, sous le nom que la liste leur donne. */
   const inList = new Set<string>();
   const addListed = (raw: unknown) => {
     add(raw);
@@ -92,9 +72,7 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
       const method = detail.method.definition;
       for (const f of method.projectFields) if (f.type === 'person') add(detail.project.fields[f.key]);
       for (const type of method.objectTypes) {
-        // EQUIPE-DROITS, relance 1 de 1b, décision (g) (D-256 : « on anonymise au maximum ») : lecture directe du service, hors du dispatcher,
-        // donc hors du filtre des droits — depuis 1b, `items.list` ne rend que les éléments lus, et un nom écrit dans un élément non lu
-        // partirait en clair. La liste ne sert qu'au masquage : elle n'est jamais rendue au compte.
+        // Tous les éléments du projet, pas seulement ceux qui partent : un nom écrit ailleurs doit aussi être reconnu.
         const items: Item[] = session.items.list({ projectId: pid, typeKeys: [type.key] });
         for (const it of items) {
           add(it.createdBy);

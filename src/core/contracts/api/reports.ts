@@ -1,34 +1,7 @@
 /**
- * CONTRAT DE MODULE « reports » — responsable : chantier BAO-7 (UC-15, UC-21, UC-29 en partie ; D-259).
- * Les méthodes de ce module sont préfixées par `report.`. Seul le responsable du module modifie ce fichier.
- *
- * Principes :
- * - un **point d'avancement** = un jour (`AAAA-MM-JJ`), une **météo choisie par une personne** (jamais calculée par le
- *   produit), un commentaire borné et un **cliché** du projet à cette date ;
- * - la météo actuelle d'un projet est celle de son dernier point (aucun champ sur le projet, Demande BAO-7-D1) ;
- * - le cliché est pris **par le serveur** à la création, sur `items.list` lu sous les droits du compte ; il ne garde,
- *   par élément non supprimé, que l'identifiant, la référence, le titre, le type, la catégorie d'état et l'échéance :
- *   **aucun champ libre, aucun nom** ; 5 000 éléments au plus ;
- * - le cliché ne change jamais ; `report.update` ne change que la météo et le commentaire ;
- * - toute lecture ne rend du cliché que les éléments que le **lecteur** lit maintenant ;
- * - `report.create` valide le point entier (`reportRecordSchema`, cliché compris) avant de l'écrire.
- * - MANDAT-AUTONOMIE, tranche l3-1 (L3.8-b, L3.8-g, L3.8-h, S07-b ; D-288) : le cliché garde aussi, par ajout, les **valeurs du
- *   rapport au jour du point** (`ReportFrozen` : phase, retards, blocages, décisions attendues, prochaine action et réunion,
- *   risques ouverts, écarts à la référence en jours de travail de l'équipe), prises par le serveur à la création sous les droits
- *   de l'auteur, sans aucun nom. Le rapport d'un point (exports, `report.get`, `report.latest`) ne lit que ces valeurs figées,
- *   réduites aux éléments que le lecteur lit ; un point qui ne les a pas (point plus ancien) est dit « historique incomplet » et
- *   n'est jamais complété avec les données du jour.
- * - MANDAT-AUTONOMIE, tranche l3-4 (L3.7-b, L3.8-d, S31 ; D-288) : par ajout, les valeurs figées gardent aussi les **mesures de la
- *   charge** de l'encart « Avancement » au jour du point (`ReportFrozenMeasures`) et les **pièces du point** choisies à la création
- *   (`ReportFrozenPiece` : documents du projet liés par identifiant, sans copie de contenu). Le rapport d'un point rend ses
- *   **indicateurs de comité** (`CommitteeIndicators` : valeur, unité, date d'arrêté, règle, exclusions, sources lisibles par le
- *   lecteur), calculés par la seule fonction `committeeIndicators` du noyau, la même que l'encart « Avancement » du jour.
- * - MANDAT-AUTONOMIE, tranche l3-4b (L3.8-e, L3.8-d, S31 ; D-288) : par ajout, un point porte une **annexe** (`ReportAnnex`), gardée à
- *   part du cliché (colonne `annex`, jamais dans `snapshot`), en ajout seul et sans aucun nom : ses **éditions diffusées** (versions
- *   de documents du projet où l'export du point a été rangé, avec numéro, nom de fichier, empreinte, taille et date de la version) et
- *   ses **pièces ajoutées après le point** (distinctes des pièces figées à la création). `report.update` les reçoit (`edition`,
- *   `addedPieces`) ; le serveur relit chaque document sous les droits du compte. Diffuser n'est pas approuver (Q16, choix de la
- *   session) : aucun état, aucun visa, aucune décision n'est posé.
+ * CONTRAT DE MODULE « reports » (UC-15, UC-21, UC-29) : points d’avancement d’un projet, méthodes `report.*`.
+ * Un point = un jour, une météo choisie par une personne, un commentaire, un cliché et des valeurs figées qui ne changent jamais,
+ * et une annexe en ajout seul (éditions diffusées, pièces ajoutées). Diffuser n’est pas approuver.
  */
 import { z } from 'zod';
 import type { StateCategory } from '../method';
@@ -80,9 +53,8 @@ export interface ReportFrozenEntry {
   /** Date utile (échéance, date de la décision ou de la réunion), `AAAA-MM-JJ`, ou `null`. */
   date: string | null;
   /**
-   * Tranche l3-5 (D-290 Q13) : personne responsable d'un élément **en retard**, telle qu'écrite dans le champ « personne » de l'élément
-   * au jour du point (personne de l'équipe ou nom saisi ; aucun compte exigé) ; figée, jamais relue dans l'élément du jour. `null` :
-   * personne n'est nommé. Absent : point plus ancien, ou partie autre que les retards (blocages, décisions : aucun nom gardé).
+   * Personne responsable d’un élément en retard, telle qu’écrite au jour du point ; jamais relue dans l’élément du jour.
+   * `null` : personne. Absent : point ancien, ou partie autre que les retards.
    */
   assignee?: string | null;
 }
@@ -111,10 +83,7 @@ export interface ReportFrozenGaps {
   lines: ReportFrozenGapLine[];
 }
 
-/**
- * Parties du rapport d'un point qui dépendent des types d'éléments lus par l'auteur (relecture R1 de la tranche l3-1) : avancement,
- * retards, blocages, décisions attendues, prochaine action, prochaine réunion, risques ouverts.
- */
+/** Parties du rapport d’un point qu’un point ancien peut dire incomplètes (`incompleteParts`). */
 export const REPORT_FROZEN_PARTS = ['progress', 'overdue', 'blocked', 'pendingDecisions', 'nextAction', 'nextMeeting', 'risks'] as const;
 export type ReportFrozenPart = (typeof REPORT_FROZEN_PARTS)[number];
 
@@ -125,9 +94,8 @@ export type ReportFrozenPart = (typeof REPORT_FROZEN_PARTS)[number];
 export type ReportFrozenMeasure<T> = ({ status: 'ok' } & T) | { status: 'na'; reason: string };
 
 /**
- * Mesures de la charge de l'encart « Avancement » au jour du point (tranche l3-4, L3.7-b ; règle unique `computeProgressMeasures`),
- * calculées par le serveur sous les droits de l'auteur ; le nombre d'éléments terminés n'y est pas : il est recompté sur le cliché
- * réduit au lecteur. Rendues seulement à un lecteur qui lit chaque élément du projet (sinon : « non communiquée »).
+ * Mesures de la charge de l’encart « Avancement » au jour du point (règle unique `computeProgressMeasures`).
+ * Le nombre d’éléments terminés n’y est pas : il est recompté sur le cliché.
  */
 export interface ReportFrozenMeasures {
   /** Unité de la charge de la méthode ; `null` : la méthode ne suit pas la charge. */
@@ -145,11 +113,7 @@ export interface ReportFrozenMeasures {
 /** Pièces d'un point au plus (tranche l3-4, L3.8-d). */
 export const REPORT_PIECES_MAX = 50;
 
-/**
- * Pièce d'un point (tranche l3-4, L3.8-d) : un document du projet lié **par identifiant** (l'élément document), avec la référence,
- * le titre et le numéro de sa version courante au jour du point ; aucun contenu n'est copié. Lue seulement par un lecteur qui lit
- * ce document.
- */
+/** Pièce d’un point : document du projet lié par identifiant, avec sa version courante au jour du point ; aucun contenu copié. */
 export interface ReportFrozenPiece {
   id: string;
   ref: string;
@@ -162,10 +126,8 @@ export interface ReportFrozenPiece {
 export const REPORT_EDITIONS_MAX = 50;
 
 /**
- * Édition diffusée d'un point (tranche l3-4b, L3.8-e) : une **version** d'un document du projet où l'export du point (PDF, Word ou
- * diaporama) a été rangé par « Diffuser… ». Relue par le serveur dans le module Documents au rattachement (numéro, nom du fichier,
- * empreinte, taille, date d'enregistrement de la version) ; aucun nom n'est gardé avec le point (l'auteur de la version se lit dans
- * l'historique du document). Lue seulement par un lecteur qui lit ce document ; consultable par `documents.viewVersion`.
+ * Édition diffusée d’un point : version d’un document du projet où l’export du point a été rangé par « Diffuser… ».
+ * Relue par le serveur au rattachement ; aucun nom gardé.
  */
 export interface ReportEdition {
   documentId: string;
@@ -180,27 +142,20 @@ export interface ReportEdition {
   at: Timestamp;
 }
 
-/**
- * Annexe d'un point (tranche l3-4b ; L3.8-e, L3.8-d) : gardée **à part** du cliché et des valeurs figées (jamais dans `snapshot`), en
- * ajout seul : éditions diffusées et pièces ajoutées après le point (documents liés par identifiant, distincts des pièces figées à la
- * création). Réduite aux documents que le lecteur lit.
- */
+/** Annexe d’un point, gardée à part du cliché, en ajout seul : éditions diffusées et pièces ajoutées après le point. */
 export interface ReportAnnex {
   editions: ReportEdition[];
   /** Pièces ajoutées après la création du point (référence, titre et version courante au jour de l'ajout ; aucun contenu). */
   addedPieces: ReportFrozenPiece[];
-  /**
-   * **Rendu seulement, jamais gardé** : éditions dont le document a été supprimé depuis, dites par leur nombre, sans titre, au seul
-   * lecteur qui lit chaque élément du projet, supprimés compris (même règle que `piecesRemoved`).
-   */
+  /** Rendu seulement, jamais gardé : nombre d’éditions dont le document a été supprimé depuis, sans titre. */
   editionsRemoved?: number;
   /** **Rendu seulement** : pièces ajoutées supprimées depuis, même règle. */
   addedPiecesRemoved?: number;
 }
 
 /**
- * Indicateur de comité (tranche l3-4, L3.7-b) : valeur dite avec son unité, sa date d'arrêté, sa règle, ses exclusions et ses
- * sources **lisibles par le lecteur**. Même forme pour l'encart « Avancement » du jour et pour la photographie d'un point.
+ * Indicateur de comité : valeur, unité, date d’arrêté, règle, exclusions et sources.
+ * Même forme pour l’encart « Avancement » du jour et pour la photographie d’un point.
  */
 export interface CommitteeIndicator {
   key: string;
@@ -226,56 +181,42 @@ export interface CommitteeIndicators {
 }
 
 /**
- * Valeurs du rapport figées à la création d'un point (tranche l3-1, L3.8-b) : calculées par le serveur sous les droits de
- * l'auteur, au jour du point, jamais recalculées. Lues réduites aux éléments que le lecteur lit maintenant.
+ * Valeurs du rapport figées à la création d’un point, au jour du point, jamais recalculées.
+ * Lues sans les éléments supprimés depuis.
  */
 export interface ReportFrozen {
   /** Jour de référence des retards et de la date du rapport (le jour du point), `AAAA-MM-JJ`. */
   asOf: string;
   /** Phase du projet à la création du point. */
   phase: string | null;
-  /** Types comptés dans l'avancement (comptes refaits sur le cliché réduit au lecteur). */
+  /** Types comptés dans l'avancement (comptes refaits sur le cliché). */
   progressTypes: { typeKey: string; label: string }[];
   overdue: ReportFrozenEntry[];
   blocked: ReportFrozenEntry[];
   pendingDecisions: ReportFrozenEntry[];
   nextAction: ReportFrozenEntry | null;
   nextMeeting: ReportFrozenEntry | null;
-  /** `null` : registre des risques non lu par l'auteur, non configuré, ou non lu par le lecteur. */
+  /** `null` : registre des risques non lu, non configuré, ou section non demandée. */
   risks: ReportFrozenRisk[] | null;
-  /** `null` : aucune référence comparée (aucune, ou non lue par l'auteur ou le lecteur). */
+  /** `null` : aucune référence comparée, ou section non demandée. */
   baselineGaps: ReportFrozenGaps | null;
   /**
-   * Relecture R1 : parties que l'auteur ne pouvait pas voir entières (il ne lisait pas tous les types qui y entrent, ou pas chaque
-   * élément du projet). Pour **tout** lecteur, elles restent « à compléter » et une mention le dit : jamais « aucune décision en
-   * attente » affirmé d'après une lecture partielle. Liste vide : l'auteur lisait tout ce qui y entre.
+   * Parties qu’un point ancien n’a pas vues entières : elles restent « à compléter » et une mention le dit.
+   * Toujours vide pour un point neuf.
    */
   incompleteParts: ReportFrozenPart[];
-  /**
-   * Tranche l3-4 (L3.7-b) : mesures de la charge au jour du point ; absent : point enregistré avant leur conservation (dit, jamais
-   * remplacé par le jour) ; `null` : mesures non communiquées au lecteur (il ne lit pas chaque élément du projet).
-   */
+  /** Mesures de la charge au jour du point ; absentes ou `null` : non conservées (point ancien), dit et jamais remplacé par le jour. */
   measures?: ReportFrozenMeasures | null;
-  /** Tranche l3-4 (L3.8-d) : pièces du point (documents liés par identifiant), réduites aux documents que le lecteur lit. */
+  /** Pièces du point (documents liés par identifiant), sans les documents supprimés depuis. */
   pieces?: ReportFrozenPiece[];
   /**
-   * Tranche l3-5 (D-291 Q26) : éléments du cliché retirés de l'avancement — documents des éditions diffusées des points du projet, à la
-   * création, qui ne portent aucun document attendu par la méthode (`editionsOutOfProgress`). Retirés de tout recompte de ce point
-   * (cliché réduit et cliché entier). Absent : point plus ancien, comptes d'avant (photographie historique, S31). Réduit au lecteur.
-   * Posé sur chaque point créé depuis la tranche (vide sans édition) : il marque aussi un point qui garde le responsable de ses retards.
+   * Éléments du cliché retirés de l’avancement : éditions diffusées hors de la méthode (`editionsOutOfProgress`).
+   * Posé sur chaque point neuf (vide sans édition) ; absent : point ancien, sans responsable de ses retards.
    */
   progressExcluded?: string[];
-  /**
-   * Relecture de la tranche l3-4 (R2, S31) — **rendu seulement, jamais gardé** (absent du schéma enregistré) : éléments terminés
-   * par type comptés sur le cliché **entier** du point, rendus au seul lecteur qui lit chaque élément du projet, supprimés compris.
-   * Un élément supprimé après le point ne change donc plus ses comptes. Présent seulement quand un élément du cliché a été supprimé
-   * depuis ; absent : comptes refaits sur le cliché réduit au lecteur (les mêmes quand rien n'a été supprimé).
-   */
+  /** Rendu seulement, jamais gardé : éléments terminés comptés sur le cliché entier, quand un élément a été supprimé depuis le point. */
   wholeProgress?: ReportFrozenProgress[];
-  /**
-   * Relecture de la tranche l3-4 (R3) — **rendu seulement, jamais gardé** : nombre de pièces du point supprimées depuis, dit au seul
-   * lecteur qui lit chaque élément du projet, supprimés compris (sans leur titre, comme tout élément supprimé après le point).
-   */
+  /** Rendu seulement, jamais gardé : nombre de pièces du point supprimées depuis, sans leur titre. */
   piecesRemoved?: number;
 }
 
@@ -305,9 +246,8 @@ export interface ProgressReportSummary {
   updatedBy: string;
   rev: number;
   /**
-   * Tranche l3-5 (D-291 Q26) — **rendu seulement par `report.list`, jamais gardé** : documents des éditions diffusées de ce point que le
-   * lecteur lit (même règle que l'annexe, `readableAnnex`), pour les retirer de l'avancement du jour (`editionsOutOfProgress`).
-   * Absent : aucune édition lisible.
+   * Rendu seulement par `report.list` : documents des éditions diffusées de ce point, à retirer de l’avancement du jour.
+   * Absent : aucune édition.
    */
   editionDocumentIds?: string[];
   /**
@@ -318,33 +258,20 @@ export interface ProgressReportSummary {
   historyIncomplete?: true;
 }
 
-/** Point d'avancement complet : cliché réduit aux éléments que le lecteur lit maintenant. */
+/** Point d'avancement complet : cliché sans les éléments supprimés depuis. */
 export interface ProgressReport extends ProgressReportSummary {
   snapshot: ReportSnapshotItem[];
   /** Référence comparée (dernière référence lue par le créateur), ou `null`. */
   baselineId: string | null;
   /** Totaux du budget au jour du point, ou `null` (non configuré, ou non lu par le créateur). */
   budget: ReportBudgetTotals | null;
-  /**
-   * Tranche l3-1 (L3.8-a, L3.8-b) : valeurs figées du point réduites aux éléments que le lecteur lit (risques et écarts seulement
-   * s'il lit le registre des risques et la comparaison aux références ; décision à blanc), ou `null` (historique incomplet).
-   * Rendu par `report.get` et `report.create`.
-   */
+  /** Valeurs figées du point, ou `null` (historique incomplet). Rendu par `report.get` et `report.create`. */
   frozen?: ReportFrozen | null;
-  /**
-   * Tranche l3-1 (L3.8-a) : valeurs de rapport de **ce** point (sections que le lecteur lit, décidées par le serveur à blanc),
-   * pour préparer son rapport depuis l'onglet « Communications ». Rendu par `report.get` et `report.create`.
-   */
+  /** Valeurs de rapport de ce point, pour l’onglet « Communications ». Rendu par `report.get` et `report.create`. */
   context?: ReportContextValues;
-  /**
-   * Tranche l3-4 (L3.7-b, S31) : indicateurs de comité du point, **photographie** au jour du point (date d'arrêté = jour du point),
-   * réduits à ce que le lecteur lit ; `null` : historique incomplet. Rendu par `report.get` et `report.create`.
-   */
+  /** Indicateurs de comité du point, au jour du point ; `null` : historique incomplet. Rendu par `report.get` et `report.create`. */
   indicators?: CommitteeIndicators | null;
-  /**
-   * Tranche l3-4b (L3.8-e, L3.8-d) : annexe du point (éditions diffusées, pièces ajoutées après le point), réduite aux documents que le
-   * lecteur lit. Absente : le point n'a ni édition ni pièce ajoutée. Rendu par `report.get`.
-   */
+  /** Annexe du point, sans les documents supprimés depuis ; absente : ni édition ni pièce ajoutée. Rendu par `report.get`. */
   annex?: ReportAnnex;
   /**
    * Tranche b3-editeur (ajout ; choix provisoire de la coordination, question 1 de b3-notes) : choix « Notes et images du
@@ -354,11 +281,6 @@ export interface ProgressReport extends ProgressReportSummary {
   deck?: ReportDeckOptions;
   /** Tranche b3-editeur (ajout) : le point a été diffusé en diaporama ; ses choix sont ceux de cette diffusion et ne changent plus. */
   deckFrozen?: true;
-  /**
-   * Tranche b3-editeur, relance 1 (ajout) : le compte ne lit pas tout le projet et son budget ; les choix gardés ne lui sont pas rendus
-   * et il ne peut pas les remplacer (`report.update`, `deck` : `VALIDATION`). Ses choix servent alors à l'export sans être gardés.
-   */
-  deckHidden?: true;
 }
 
 /** Sections facultatives d'un rapport : l'écran n'envoie que celles qu'il demande. */
@@ -374,8 +296,8 @@ export interface ReportContextValues {
   weather: string;
   weatherNote: string | null;
   /**
-   * Lignes de « fait depuis le dernier point » ; vide : `sinceEmpty` est la phrase rendue ; `null` : rien de comparable (les
-   * deux points, ou le lecteur, n'ont aucun type d'élément lu en commun) : variable « à compléter ».
+   * Lignes de « fait depuis le dernier point » ; vide : `sinceEmpty` est la phrase rendue.
+   * `null` : deux points anciens sans aucun type d’élément en commun, variable « à compléter ».
    */
   since: string[] | null;
   sinceEmpty: string;
@@ -383,7 +305,7 @@ export interface ReportContextValues {
   gaps: string[] | null;
 }
 
-/** Dernier point d'un projet et ses valeurs de rapport (sections permises seulement). */
+/** Dernier point d'un projet et ses valeurs de rapport (sections demandées seulement). */
 export interface LatestReport {
   report: ProgressReportSummary;
   context: ReportContextValues;
@@ -422,7 +344,7 @@ export const reportSnapshotItemSchema = z.strictObject({
 export const reportSnapshotSchema = z
   .array(reportSnapshotItemSchema)
   .max(REPORT_SNAPSHOT_MAX, `Cliché trop grand (${REPORT_SNAPSHOT_MAX} éléments au plus).`);
-/** Portée d'un cliché : types d'éléments lus par le créateur, `null` : tout le projet. */
+/** Portée d'un cliché : types d'éléments pris, `null` : tout le projet (toujours le cas d'un point neuf). */
 export const reportScopeSchema = z.array(z.string().min(1).max(200)).max(500).nullable();
 export const reportBudgetSchema = z.strictObject({
   currency: z.string().max(16),
@@ -565,10 +487,7 @@ export const reportRecordSchema = z.strictObject({
   weather,
   weatherNote: note,
   snapshot: reportSnapshotSchema,
-  /**
-   * Portée du cliché (relance 1) : types d'éléments que le créateur lisait (`null` : tout le projet). « Fait depuis » ne
-   * compare deux points que sur l'intersection de leurs portées.
-   */
+  /** Portée du cliché (`null` : tout le projet). « Fait depuis » ne compare deux points que sur leurs types communs. */
   snapshotScope: reportScopeSchema,
   baselineId: idSchema.nullable(),
   budget: reportBudgetSchema.nullable(),
@@ -583,12 +502,9 @@ export type ReportRecordParams = z.infer<typeof reportRecordSchema>;
 export const reportParams = {
   /** Points du projet, du plus récent au plus ancien (jour, puis création). */
   'report.list': z.strictObject({ projectId: idSchema }),
-  /**
-   * Un point, cliché réduit aux éléments que le lecteur lit ; avec ses valeurs figées (`frozen`) et ses valeurs de rapport
-   * (`context`), sections décidées à blanc par le serveur (tranche l3-1 : préparer le rapport d'un point choisi).
-   */
+  /** Un point, avec ses valeurs figées (`frozen`), ses valeurs de rapport (`context`) et ses indicateurs. */
   'report.get': z.strictObject({ id: idSchema }),
-  /** Dernier point du projet et ses valeurs de rapport (sections permises seulement) ; `null` : aucun point. */
+  /** Dernier point du projet et ses valeurs de rapport (sections demandées seulement) ; `null` : aucun point. */
   'report.latest': z.strictObject({ projectId: idSchema, sections }),
   /** Nouveau point : météo choisie par la personne ; le cliché est pris par le serveur. */
   'report.create': z.strictObject({
@@ -596,10 +512,7 @@ export const reportParams = {
     reportDate: isoDay,
     weather,
     weatherNote: note,
-    /**
-     * Tranche l3-4 (L3.8-d) : pièces du point, documents du projet choisis par identifiant (éléments documents que l'auteur lit) ;
-     * gardées avec les valeurs figées (référence, titre, version courante), sans copie de contenu. Absent : aucune pièce.
-     */
+    /** Pièces du point : documents du projet choisis par identifiant, sans copie de contenu. Absent : aucune pièce. */
     pieces: z
       .array(idSchema)
       .max(REPORT_PIECES_MAX, `Un point garde ${REPORT_PIECES_MAX} pièces au plus.`)
@@ -607,11 +520,9 @@ export const reportParams = {
       .optional(),
   }),
   /**
-   * Change la météo et le commentaire ; le cliché ne change jamais. `rev` : révision lue (règle commune).
-   * Tranche l3-4b (ajout) : `edition` rattache au point une **édition diffusée** (version d'un document du projet que le compte lit,
-   * relue par le serveur ; la même version deux fois ne change rien) ; `addedPieces` ajoute des **pièces après le point** (documents
-   * du projet que le compte lit ; une pièce figée à la création est refusée, une pièce déjà ajoutée ne change rien ; pièces figées et
-   * ajoutées : `REPORT_PIECES_MAX` au plus). En ajout seul : rien n'est retiré. Aucun chemin local (l'opération reste captée).
+   * Change la météo et le commentaire, jamais le cliché. `rev` : révision lue (règle commune).
+   * `edition` et `addedPieces` s’ajoutent à l’annexe, sans rien retirer ; déjà rattachées, elles ne changent rien.
+   * Pièces figées et ajoutées : `REPORT_PIECES_MAX` au plus.
    */
   'report.update': z.strictObject({
     id: idSchema,
@@ -632,15 +543,11 @@ export const reportParams = {
     deck: reportDeckOptionsSchema.unwrap().nullable().optional(),
   }),
   'report.remove': z.strictObject({ id: idSchema }),
-  /**
-   * Dernière météo des projets donnés que le compte lit (portefeuille) : un projet illisible, inconnu ou sans point
-   * n'apparaît pas, sans le dire ; jamais un niveau inventé.
-   */
+  /** Dernière météo des projets donnés (portefeuille) : un projet inconnu ou sans point n’apparaît pas, jamais un niveau inventé. */
   'report.latestByProject': z.strictObject({ projectIds: z.array(idSchema).max(REPORT_PROJECTS_MAX) }),
   /**
-   * Fichier Word du rapport d'un point : le serveur refait le contexte (tableau de bord sur `items.list` sous les droits du
-   * compte, point et point précédent, sections permises) et rend la copie du projet du texte « Rapport d'avancement ou de
-   * comité », sinon le texte fourni. Écrit hors de l'espace, au chemin choisi (R-41) ; jamais capté (chemin local).
+   * Fichier Word du rapport d’un point : texte « Rapport d’avancement ou de comité » du projet, sinon le texte fourni.
+   * Écrit hors de l’espace, au chemin choisi (R-41).
    */
   'report.exportWord': z.strictObject({
     projectId: idSchema,

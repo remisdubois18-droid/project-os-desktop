@@ -116,17 +116,17 @@ export type StoredPolicy = Extract<ConnectorPolicyInput, { mode: 'policy' }> & {
   configuredBy: string;
   configuredAt: string;
   scope: string;
-  /** Compte qui a configuré la politique : les écritures par politique se font en son nom (D3-3, point 7). */
+  /** Profil qui a configuré la politique, écrit dans l'historique ; absent d'une politique ancienne. */
   configuredById?: string;
 };
 
-/** Compte au nom duquel une synchronisation écrit dans le projet (opération de service, D3-3). */
+/** Auteur écrit dans l'historique pour une synchronisation (`ServiceOperation`). */
 export interface WriteAccount {
   accountId: string;
   accountName: string;
 }
 
-export const POLICY_WITHOUT_ACCOUNT = 'La politique a été enregistrée sans le compte qui l’a configurée : reconfirmez-la (ses écritures se font au nom de ce compte).';
+export const POLICY_WITHOUT_ACCOUNT = 'La politique a été enregistrée sans le nom de la personne qui l’a réglée : enregistrez-la à nouveau.';
 
 /** Annulation volontaire de la simulation des écritures (aucune trace). */
 export class RollbackSimulation extends Error {}

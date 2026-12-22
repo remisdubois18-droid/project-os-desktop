@@ -162,8 +162,8 @@ export const CAPTURE_SIGNATURES: Record<CaptureMimeType, readonly number[]> = {
 };
 
 /**
- * Empreinte d'un jeton d'accord d'envoi, liée au compte qui l'a émis (M2R2-K-4) : présenté sous un autre compte, le
- * jeton ne correspond à aucun accord (refus, rien n'est envoyé). Seule l'empreinte est gardée.
+ * Empreinte d'un jeton d'accord d'envoi, liée au profil de ce poste : le jeton ne vaut rien dans une copie de
+ * l'espace ouverte sur un autre poste (refus, rien n'est envoyé). Seule l'empreinte est gardée.
  */
 export const tokenHash = (token: string, actorId: string) => sha256(`${actorId}\u0000${token}`);
 

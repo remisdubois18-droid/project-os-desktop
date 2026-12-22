@@ -17,7 +17,6 @@ import {
   checkAnswers,
   effectiveThreshold,
   fromTemplate,
-  respondentAccountFor,
   type SurveyMode,
 } from '../../../core/surveys';
 import { call, toApiError, type ApiError } from '../../api/client';
@@ -41,14 +40,6 @@ import {
   URN_CODE_HINT,
   URN_ELSEWHERE_NOTE,
   BACKUP_OPEN_NOTE,
-  TEAM_REFUSED_ANSWER_NOTE,
-  closingUndoneNamedNote,
-  closingUndoneNote,
-  heldBallotsRemovedNote,
-  uncountedClosedNote,
-  uncountedNamedNote,
-  uncountedDraftNote,
-  uncountedOpenNote,
 } from './messages';
 import { QuestionsEditor, type DraftValues } from './QuestionsEditor';
 import { SummaryView } from './SummaryView';
@@ -201,8 +192,8 @@ export function EntryForm({
 }: {
   survey: Survey;
   onRecorded: () => void;
-  /** Facultatif (panneau d'une réunion) : nom proposé au départ et compte relié de cette personne. */
-  start?: { name: string; accountId: string | null } | null;
+  /** Facultatif (panneau d'une réunion) : nom proposé au départ. */
+  start?: { name: string } | null;
 }) {
   const id = useId();
   const toast = useToast();
@@ -257,10 +248,8 @@ export function EntryForm({
         toast.success('Bulletin enregistré');
       } else {
         // Même nom déjà présent : choix explicite (remplacer, garder les deux, annuler) ; toute fermeture annule l'envoi.
-        // Compte relié du répondant proposé au départ : transmis seulement si le nom saisi est resté le sien.
-        const accountId = respondentAccountFor(start, name);
         const sent = await sendWithDuplicateChoice((onDuplicate) =>
-          call('survey.answer', { surveyId: survey.id, respondentName: name, ...(accountId ? { respondentAccountId: accountId } : {}), answers: checked.values, ...(onDuplicate ? { onDuplicate } : {}) }),
+          call('survey.answer', { surveyId: survey.id, respondentName: name, answers: checked.values, ...(onDuplicate ? { onDuplicate } : {}) }),
         );
         if (sent === null) {
           // Envoi annulé : rien n'est enregistré, la saisie reste à l'écran.
@@ -429,10 +418,6 @@ function SurveyDetail({ id, onGone, onSelect }: { id: string; onGone: () => void
   if (detail.error) return <ErrorBanner error={detail.error} />;
   if (!survey) return <p className="small muted">Ce sondage n’a pas pu être lu.</p>;
   const anonymous = survey.mode === 'anonymous';
-  // Bulletins anonymes bruts encore tenus sur ce poste sans pouvoir être comptés. Le serveur dit s'il en reste (`uncountedRaw`) :
-  // le nombre gardé ne le dit pas (clos, clôture défaite, ou clos puis rouvert : ils sont déjà supprimés).
-  const heldRaw = survey.uncountedRaw && survey.uncounted !== null ? survey.uncounted : null;
-
   const save = async (values: DraftValues): Promise<boolean> => {
     const r = await run(() => call('survey.update', { id: survey.id, rev: survey.rev, questionnaire: values.questionnaire, mode: values.mode, threshold: values.threshold }));
     if (r) toast.success('Brouillon enregistré');
@@ -442,21 +427,16 @@ function SurveyDetail({ id, onGone, onSelect }: { id: string; onGone: () => void
     const message = anonymous
       ? 'Une fois ouvert, le questionnaire, le mode et le seuil ne changent plus. Ce poste devient le poste de l’urne : les bulletins y restent jusqu’à la clôture. Un sondage anonyme clos ne se rouvre pas.'
       : 'Une fois ouvert, le questionnaire et le mode ne changent plus.';
-    // Bulletins d'une ouverture non retenue encore tenus ici : leur suppression est dite avant d'être demandée.
-    // Sondage nominatif : ouvrir ne supprime aucun bulletin (ils partent à la clôture, et l'écran le dit).
-    const held = anonymous ? survey.uncounted : null;
-    if (!(await askConfirm({ title: 'Ouvrir ce sondage ?', message: held ? `${message}\n\n${uncountedDraftNote(held)}` : message, confirmLabel: held ? 'Ouvrir le sondage et supprimer ces bulletins' : 'Ouvrir le sondage', cancelLabel: 'Le laisser en brouillon', danger: held !== null }))) return;
-    // L'ouverture dit ce qu'elle fige (questionnaire, mode, seuil) : le point la refuse si ce n'est pas le sondage de l'équipe,
-    // et les autres postes reçoivent ce questionnaire avec elle.
-    await run(() => call('survey.open', { id: survey.id, rev: survey.rev, station: survey.station, definition: surveyDefinition(survey), ...(held ? { discardBallots: true } : {}) }));
+    if (!(await askConfirm({ title: 'Ouvrir ce sondage ?', message, confirmLabel: 'Ouvrir le sondage', cancelLabel: 'Le laisser en brouillon', danger: false }))) return;
+    // L'ouverture dit ce qu'elle fige (questionnaire, mode, seuil) : elle est refusée si le sondage a changé depuis.
+    await run(() => call('survey.open', { id: survey.id, rev: survey.rev, definition: surveyDefinition(survey) }));
   };
   const close = async () => {
     const message = anonymous
       ? `La synthèse sera calculée maintenant, puis les bulletins seront supprimés. Sous ${effectiveThreshold(survey.threshold)} réponses, aucune synthèse ne sera montrée. Un sondage anonyme clos ne se rouvre pas.`
-      : `Le sondage ne recevra plus de réponse. Vous pourrez le rouvrir.${heldRaw ? ` ${heldBallotsRemovedNote(heldRaw)}` : ''}`;
+      : 'Le sondage ne recevra plus de réponse. Vous pourrez le rouvrir.';
     if (!(await askConfirm({ title: 'Clore ce sondage ?', message, confirmLabel: 'Clore le sondage', cancelLabel: 'Le laisser ouvert', danger: anonymous }))) return;
-    // La clôture dit le sondage que cet écran montre : la révision seule est un compteur, deux postes peuvent en être au même
-    // numéro sur deux questionnaires. Le point refuse si ce n'est pas le sondage de l'équipe.
+    // La clôture dit le sondage que cet écran montre : elle est refusée s'il a changé depuis.
     if (await run(() => call('survey.close', { id: survey.id, rev: survey.rev, definition: surveyDefinition(survey) }))) results.reload();
   };
   const reopen = () => run(() => call('survey.open', { id: survey.id, rev: survey.rev, definition: surveyDefinition(survey) }));
@@ -470,7 +450,6 @@ function SurveyDetail({ id, onGone, onSelect }: { id: string; onGone: () => void
   const remove = async () => {
     const message = `Le sondage passe à la corbeille avec ses réponses et sa synthèse : vous pourrez le restaurer depuis la rubrique « Éléments supprimés ».${anonymous && survey.state === 'open' ? ` ${REMOVE_OPEN_ANONYMOUS}` : ''}`;
     if (!(await askConfirm({ title: 'Mettre ce sondage à la corbeille ?', message, confirmLabel: 'Mettre à la corbeille', cancelLabel: 'Garder le sondage', danger: false }))) return;
-    // Le retrait dit aussi le sondage montré : le point ne retire jamais, pour l'équipe, un sondage que ce poste n'a pas vu.
     if (await run(() => call('survey.remove', { id: survey.id, rev: survey.rev, definition: surveyDefinition(survey) }))) onGone();
   };
   const startUrn = async (code: string) => {
@@ -490,17 +469,6 @@ function SurveyDetail({ id, onGone, onSelect }: { id: string; onGone: () => void
         </span>
       </header>
       <ErrorBanner error={error} />
-      {survey.closingUndone && (
-        <p className="banner banner-warning" role="alert" data-survey="cloture-defaite">
-          {anonymous ? closingUndoneNote(survey.uncounted, survey.state) : closingUndoneNamedNote(survey.uncounted)}
-        </p>
-      )}
-      {!survey.closingUndone && survey.uncounted !== null && (
-        <p className="banner banner-warning" role="alert" data-survey="non-comptes">
-          {!anonymous ? uncountedNamedNote(survey.uncounted, survey.state, survey.uncountedRaw) : survey.state === 'closed' ? uncountedClosedNote(survey.uncounted) : survey.state === 'open' ? uncountedOpenNote(survey.uncounted) : uncountedDraftNote(survey.uncounted)}
-        </p>
-      )}
-
       {survey.state === 'draft' && (
         <>
           <QuestionsEditor key={`${survey.id}-${survey.rev}`} survey={survey} busy={busy} onSave={save} />
@@ -572,12 +540,6 @@ function SurveyDetail({ id, onGone, onSelect }: { id: string; onGone: () => void
             {OTHER_STATION_NOTE}
           </p>
         </>
-      )}
-
-      {!anonymous && survey.station !== null && survey.state !== 'draft' && (
-        <p className="small muted" role="note" data-survey="equipe-refus">
-          {TEAM_REFUSED_ANSWER_NOTE}
-        </p>
       )}
 
       {(survey.state === 'closed' || (survey.state === 'open' && !anonymous)) && (

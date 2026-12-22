@@ -126,7 +126,7 @@ export class FolderAccess implements ProjectFolderAccess {
 
   /** La personne vient de montrer ou d'accepter ce dossier sur ce poste. */
   accept(folder: KnownFolder): void {
-    const inUse = this.s.db.all<{ id: string }>('SELECT folder_id AS id FROM project_folders UNION SELECT folder_id FROM project_folder_moves UNION SELECT folder_id FROM project_folder_removals');
+    const inUse = this.s.db.all<{ id: string }>('SELECT folder_id AS id FROM project_folders UNION SELECT folder_id FROM project_folder_moves UNION SELECT folder_id FROM project_folder_removals UNION SELECT folder_id FROM project_copy_folders');
     acceptedFoldersOf(this.s.db)?.accept(folder, new Set(inUse.map((f) => f.id)));
   }
 
@@ -160,7 +160,10 @@ export class FolderAccess implements ProjectFolderAccess {
         const before = this.known.get(row.project_id)?.cause ?? null;
         this.known.set(row.project_id, { cause: readable ? null : cause, at: Date.now() });
         // Le dossier est revenu : les comptes rendus qui l'attendaient s'écrivent.
-        if (readable && before !== null) inBackground(() => setImmediate(() => this.onMinutes(row.project_id)));
+        if (readable && before !== null) {
+          inBackground(() => setImmediate(() => this.onMinutes(row.project_id)));
+          this.back(row.project_id);
+        }
         if (write && readable) this.writing.set(row.project_id, cause);
         return cause ?? this.writing.get(row.project_id) ?? null;
       })
@@ -174,6 +177,14 @@ export class FolderAccess implements ProjectFolderAccess {
     this.known.delete(projectId);
     this.writing.delete(projectId);
     if (reachable) this.known.set(projectId, { cause: null, at: Date.now() });
+    this.back(projectId);
+  }
+
+  /** Posés par le module « projectcopy » : le dossier est revenu ou vient de changer ; retrait de la clé et des copies d'un dossier rendu. */
+  onFolder: (projectId: string) => void = () => undefined;
+  clearCopies: ((target: Pick<FolderRow, 'project_id' | 'folder_id' | 'folder' | 'real_folder'>) => Promise<{ left: string[]; others: number }>) | null = null;
+  private back(projectId: string): void {
+    inBackground(() => setImmediate(() => this.onFolder(projectId)));
   }
 
   hasFolder(projectId: string): boolean {

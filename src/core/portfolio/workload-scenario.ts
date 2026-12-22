@@ -75,7 +75,7 @@ export interface WorkloadScenarioBase {
 
 /** Phrases de la simulation (une seule source pour l'écran, le guide et les essais). */
 export const SCENARIO_NOTHING_WRITTEN = 'Simulation : rien n’est écrit. Projets, éléments, personnes et capacités restent inchangés tant que vous n’appliquez pas un scénario.';
-export const SCENARIO_UNKNOWN_ITEM = 'élément introuvable ou non lu par votre compte';
+export const SCENARIO_UNKNOWN_ITEM = 'élément introuvable';
 export const SCENARIO_RULES: readonly string[] = [
   SCENARIO_NOTHING_WRITTEN,
   'Chaque scénario est recalculé par la règle de la charge partagée (celle de la rubrique « Charge » de chaque projet) : mêmes capacités, mêmes jours de travail, même règle du retard.',
@@ -273,7 +273,7 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
           count += 1;
           slipped.add(hit.item.id);
         }
-        if (count === 0) refused.push({ index, text: `${label} non simulé : aucun élément déplacé de cette unité n’est lu par votre compte.` });
+        if (count === 0) refused.push({ index, text: `${label} non simulé : aucun élément déplacé de cette unité n’a été trouvé.` });
         else applied.push({ index, text: `Glissement simulé aux dates du plan : ${amount(count, 'élément déplacé', 'éléments déplacés')}.`, warning: null });
         return;
       }
@@ -379,7 +379,7 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
         .map((l) => ({ pred: l.pred, succ: l.succ, ...(l.type ? { type: l.type } : {}), ...(l.lag ? { lag: l.lag } : {}), ...(!ids.has(l.pred) || !ids.has(l.succ) ? { external: true } : {}) }));
       const plan = planSuccessorShift({
         moved: { id: item.id, start, end },
-        tasks: tasks.map((t) => ({ id: t.id, start: t.start, end: t.end, milestone: t.milestone, category: t.category, calendar: t.calendar, mention: t.mention ?? null })),
+        tasks: tasks.map((t) => ({ id: t.id, start: t.start, end: t.end, milestone: t.milestone, category: t.category, calendar: t.calendar })),
         links,
         calendar: team,
         projectItemIds: ids,

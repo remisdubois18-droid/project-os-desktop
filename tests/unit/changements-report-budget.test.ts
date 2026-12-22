@@ -99,24 +99,21 @@ describe('ligne nouvelle', () => {
 
 describe('enveloppe relevée avec le report (relance 1, D-274 réponse 14)', () => {
   it('enveloppe 10 000, impact 1 000 : 10 000 → 11 000 ; montant décimal arrondi au centime', () => {
-    expect(envelopeRaiseOf('enveloppe_budgetaire', 10000, 1000, true)).toEqual({ kind: 'raise', field: 'enveloppe_budgetaire', before: 10000, after: 11000 });
-    expect(envelopeRaiseOf('enveloppe_budgetaire', 0.1, 0.2, true)).toEqual({ kind: 'raise', field: 'enveloppe_budgetaire', before: 0.1, after: 0.3 });
+    expect(envelopeRaiseOf('enveloppe_budgetaire', 10000, 1000)).toEqual({ kind: 'raise', field: 'enveloppe_budgetaire', before: 10000, after: 11000 });
+    expect(envelopeRaiseOf('enveloppe_budgetaire', 0.1, 0.2)).toEqual({ kind: 'raise', field: 'enveloppe_budgetaire', before: 0.1, after: 0.3 });
   });
   it('sans champ d’enveloppe dans la méthode : rien à relever', () => {
-    expect(envelopeRaiseOf(null, 10000, 1000, true)).toEqual({ kind: 'no_field' });
+    expect(envelopeRaiseOf(null, 10000, 1000)).toEqual({ kind: 'no_field' });
   });
   it('champ vide (ou non numérique) : jamais 0 + impact', () => {
-    for (const v of [undefined, null, '', 'dix mille', Number.NaN]) expect(envelopeRaiseOf('enveloppe_budgetaire', v as never, 1000, true)).toEqual({ kind: 'empty' });
+    for (const v of [undefined, null, '', 'dix mille', Number.NaN]) expect(envelopeRaiseOf('enveloppe_budgetaire', v as never, 1000)).toEqual({ kind: 'empty' });
   });
   it('enveloppe saisie à 0 : relevée (0 est une valeur saisie)', () => {
-    expect(envelopeRaiseOf('enveloppe_budgetaire', 0, 1000, true)).toEqual({ kind: 'raise', field: 'enveloppe_budgetaire', before: 0, after: 1000 });
-  });
-  it('compte sans projects.update : rien à relever', () => {
-    expect(envelopeRaiseOf('enveloppe_budgetaire', 10000, 1000, false)).toEqual({ kind: 'no_right' });
+    expect(envelopeRaiseOf('enveloppe_budgetaire', 0, 1000)).toEqual({ kind: 'raise', field: 'enveloppe_budgetaire', before: 0, after: 1000 });
   });
   it('impact nul ou négatif : rien, enveloppe comprise', () => {
-    expect(envelopeRaiseOf('enveloppe_budgetaire', 10000, -500, true)).toEqual({ kind: 'nothing' });
-    expect(envelopeRaiseOf('enveloppe_budgetaire', 10000, 0, true)).toEqual({ kind: 'nothing' });
+    expect(envelopeRaiseOf('enveloppe_budgetaire', 10000, -500)).toEqual({ kind: 'nothing' });
+    expect(envelopeRaiseOf('enveloppe_budgetaire', 10000, 0)).toEqual({ kind: 'nothing' });
   });
 });
 
@@ -146,7 +143,7 @@ describe('décisions approuvées et effet posé (EXT-D5)', () => {
   it('EXT-D3 : une économie n’a jamais de montant reportable, ni de hausse d’enveloppe (garde « aucun négatif »)', () => {
     expect(budgetReportAmount(true, v(-500))).toEqual({ ok: false, status: 'negative' });
     expect(budgetReportAmount(true, v(-0.01))).toEqual({ ok: false, status: 'negative' });
-    expect(envelopeRaiseOf('enveloppe_budgetaire', 10000, -500, true)).toEqual({ kind: 'nothing' });
+    expect(envelopeRaiseOf('enveloppe_budgetaire', 10000, -500)).toEqual({ kind: 'nothing' });
     expect(DECISIONS.find((d) => d.ref === 'C-2')!.effect.kind).toBe('saving');
   });
   it('une trace existante est dite, même pour un montant devenu négatif (ce qui est posé est montré)', () => {

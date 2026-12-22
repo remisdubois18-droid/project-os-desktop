@@ -8,8 +8,7 @@
  * opération rejouée depuis un autre poste garde l'heure de son origine sous un numéro plus tardif). Limite : l'instant est
  * l'horloge du poste qui a fait la transition. Élément rouvert et non terminé :
  * aucune date. Élément terminé sans telle entrée dans l'historique lu (créé terminé, par exemple à l'import) : « date
- * réelle inconnue ». Les événements sont ceux que le compte lit (`history.list`, déjà filtré par les droits) : un
- * élément absent de `items` est ignoré. Limite écrite : un élément marqué terminé en retard montre la date du marquage.
+ * réelle inconnue ». Un élément absent de `items` est ignoré. Limite écrite : un élément marqué terminé en retard montre la date du marquage.
  * Jour tiré de l'instant de l'événement par la même conversion que `doneDateSentence` (`board-done.ts`).
  */
 import type { Change, HistoryEvent, Item } from '../contracts/entities';

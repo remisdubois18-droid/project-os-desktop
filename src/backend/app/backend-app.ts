@@ -26,9 +26,10 @@ import { MemorySecretStore, scopedSecrets, type SecretStore } from './secrets';
 /**
  * Exceptions nominatives à l'isolement des secrets par module (revue NOUVEAU-KLMN-10). SM-35 (ADR-0030, Demande D1 de la fiche, à ratifier
  * par ORCH) : le module du Studio signe un fichier de méthode avec **la même clé du poste** que le fichier de projet, qui vit sous
- * `projectfile/…` : cette seule clé lui est ouverte, par les fonctions de F1B (`ensureOwnSigner`), sans second mécanisme.
+ * `projectfile/…` : cette seule clé lui est ouverte, par les fonctions de F1B (`ensureOwnSigner`), sans second mécanisme. De même pour la
+ * copie d'un projet déposée dans son dossier (`projectcopy`, D-485).
  */
-export const SHARED_SECRET_KEYS: Readonly<Record<string, readonly string[]>> = { studio: ['projectfile/signing-key'] };
+export const SHARED_SECRET_KEYS: Readonly<Record<string, readonly string[]>> = { studio: ['projectfile/signing-key'], projectcopy: ['projectfile/signing-key'] };
 import { createVaultHandlers, type VaultManager } from './vault';
 import { MicrophoneGate, scopedMediaGate } from './media-gate';
 import { LOCK_CALM_WAIT_MS, lockedError, type LockOutcome, type LockReadiness, type LockReason } from './workspace-lock';
@@ -83,12 +84,6 @@ export interface BackendAppOptions {
    */
   printer?: HtmlPrinter;
   /**
-   * Exigence de code dérivée de l'équipe (UC-36, D-50) : `by-team` (défaut produit) l'applique dès que `team = 1` ;
-   * `off` ne sert qu'au harnais d'essai (constructions directes qui supposent la sélection libre) : le processus
-   * principal ne la fournit jamais. Une exigence posée explicitement sur le poste reste appliquée.
-   */
-  codeRequirement?: 'by-team' | 'off';
-  /**
    * Chiffrement du système pour les clés des espaces gardées sur ce poste (D-315) : le processus principal passe
    * `safeStorage` (protection des données de Windows, trousseau macOS, libsecret). Absent (essais) ou indisponible
    * (Linux sans trousseau) : clés gardées sans protection supplémentaire, ce que `workspace.keyStatus` dit.
@@ -131,7 +126,7 @@ export class BackendApp {
   /** Disques montés sans lettre autorisés sur ce poste et mémoire des refus récents (D233-DISQUE-SANS-LETTRE). */
   private readonly mountPermits: MountPermits;
   /**
-   * Répartiteur d'API, **privé** (SEC-D1, D-46) : le reste du produit passe par `invoke`, `call`, `checkAccess`, `registerHandlers`.
+   * Répartiteur d'API, **privé** (SEC-D1, D-46) : le reste du produit passe par `invoke`, `call`, `registerHandlers`.
    * `private` TypeScript (pas `#`) : l'essai
    * d'enregistrements (zone M) lit encore le champ par conversion de type.
    */
@@ -147,6 +142,7 @@ export class BackendApp {
   readonly microphone = new MicrophoneGate();
   readonly modules: BackendModule[];
   private readonly manager: WorkspaceManager;
+  private readonly contexts: ReadonlyMap<BackendModule, ModuleContext>;
   private session: WorkspaceSession | null = null;
   private unsubscribeSession: (() => void) | null = null;
   private readonly changeListeners = new Set<(n: ChangeNotice[]) => void>();
@@ -208,7 +204,7 @@ export class BackendApp {
       verifiedFiles: new VerifiedFiles(join(opts.settingsDir, VERIFIED_FILES_FILE)),
       ...(opts.clock ? { clock: opts.clock } : {}),
     });
-    const contexts = new Map<BackendModule, ModuleContext>(
+    const contexts = (this.contexts = new Map<BackendModule, ModuleContext>(
       this.modules.map((m) => [
         m,
         {
@@ -220,7 +216,7 @@ export class BackendApp {
           print: scopedPrintPort(printer ?? null, m.id),
         },
       ]),
-    );
+    ));
     // Coffre du poste (CH-87) : ses opérations appartiennent à l'application, pas à un module ; elles
     // ne rendent que l'état du coffre (aucune valeur de secret ne traverse l'API).
     this.dispatcher.register({
@@ -258,11 +254,6 @@ export class BackendApp {
     const r = await this.dispatcher.invoke(method, args[0]);
     if (!r.ok) throw new PosError(r.error.code, r.error.message, r.error.details);
     return r.data as ApiResult<M>;
-  }
-
-  /** Port backend de revalidation ; aucune méthode IPC ni permission privilégiée n’est ajoutée. */
-  checkAccess<M extends ApiMethod>(method: M, ...args: undefined extends ApiParams<M> ? [params?: ApiParams<M>] : [params: ApiParams<M>]): Promise<void> {
-    return this.dispatcher.checkAccess(method, args[0]);
   }
 
   onChange(listener: (n: ChangeNotice[]) => void): () => void {
@@ -345,8 +336,8 @@ export class BackendApp {
   }
 
   /**
-   * Trace du nom dans l'historique de l'espace ouvert : seulement dans un espace individuel (un espace d'équipe n'emploie pas ce nom,
-   * l'acteur y est le compte), texte fixe dans le résumé, les noms dans `changes`. Événement propre au poste (action en `profile.`).
+   * Trace du nom dans l'historique de l'espace ouvert : texte fixe dans le résumé, les noms dans `changes`. Événement propre au poste
+   * (action en `profile.`).
    * Jamais fatale : si l'écriture est refusée ou impossible, `nameHistory` reste la seule trace.
    */
   private traceName(action: string, summary: string, before: string, after: string, profileId: string): void {
@@ -472,8 +463,16 @@ export class BackendApp {
         session.record({ projectId: null, entityKind: 'workspace', entityId: session.info.id, action: e.action, ...(e.data ? { data: e.data } : {}) }),
       );
     }
+    for (const m of this.modules) m.onWorkspaceReady?.(session, this.contexts.get(m)!);
     for (const l of this.workspaceListeners) l(info);
     return info;
+  }
+
+  /** Avant une fermeture voulue : laisse les modules finir ce qui a besoin de l'espace ouvert (`beforeClose`), quelques secondes au plus. */
+  async settleModules(hurry = false): Promise<void> {
+    const session = this.session;
+    if (!session || session.isClosed) return;
+    await Promise.all(this.modules.map((m) => m.beforeClose?.(session, hurry).catch(() => undefined)));
   }
 
   private detach(): void {
@@ -818,6 +817,7 @@ export class BackendApp {
     const attempts = this.attemptsKeyOf(target);
     const proves = opts.password !== undefined || opts.recovery !== undefined;
     if (proves) this.requirePasswordAttemptAllowed(attempts, target, 'WORKSPACE_KEY_NEEDED');
+    if (this.session) await this.settleModules();
     this.closeWorkspace();
     this.forgetReopenError();
     let settle!: () => void;
@@ -957,14 +957,14 @@ export class BackendApp {
   async lockWorkspace(reason: LockReason, waitMs = LOCK_CALM_WAIT_MS): Promise<LockOutcome> {
     const session = this.session;
     if (!session || !this.asksPassword()) return 'none';
+    // Avant les contrôles : une fois faits, plus rien ne doit attendre jusqu'à la fermeture.
+    if (!this.lockBusy()) await this.settleModules(true);
     for (const end = Date.now() + waitMs; ; await new Promise((resolve) => setTimeout(resolve, 50))) {
       const backup = await this.backupRunning();
       if (this.session !== session) return 'none';
       if (!backup && !this.lockBusy()) break;
       if (Date.now() >= end) return 'busy';
     }
-    // « Avant de fermer » : seul point d'appel pour ce qui devra se faire avant un verrouillage (étude n° 167, rien à y faire
-    // aujourd'hui). Une étape qui attend devra refaire les contrôles ci-dessus : plus rien ne doit attendre jusqu'à la fermeture.
     const info = { ...session.info };
     const { sheet } = this.recovery.status();
     try {
@@ -1077,6 +1077,7 @@ export class BackendApp {
       o.controller.abort();
       await o.settled;
     }
+    await this.settleModules();
     try {
       this.detach();
     } finally {

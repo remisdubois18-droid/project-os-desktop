@@ -1,7 +1,6 @@
 /**
  * Export du graphe des dépendances en diagramme Visio `.vsdx` (L-13 (2)) : dépendances lues **par l'API**, comme l'onglet
- * (`portfolio.dependencies` en appel imbriqué : contrôles et filtres des droits appliqués, objets d'un projet que le compte
- * ne lit pas masqués avant d'écrire le fichier, MC19-K-8, demande K-17), graphe construit par `core/portfolio/dependency-graph.ts`, parties
+ * (`portfolio.dependencies` en appel imbriqué), graphe construit par `core/portfolio/dependency-graph.ts`, parties
  * écrites par l'écrivain pur de L (`core/formats/vsdx-writer.ts`), archive composée en mémoire puis écrite par le
  * mécanisme commun des exports (R-41 : jamais dans le dossier de l'espace ; remplacement seulement confirmé, atomique).
  */
@@ -24,8 +23,7 @@ export async function exportDependenciesVsdx(ctx: ModuleContext, p: ApiParams<'p
     what: 'Le graphe des dépendances exporté',
     example: 'C:\\Users\\vous\\Documents\\Dépendances.vsdx',
   });
-  // Appel imbriqué (MC19-K-8, K-17) : le fichier ne contient que ce que le compte peut lire ; le module ne peut pas
-  // importer le module des droits (frontières), le filtre des résultats s'applique ici comme pour l'onglet.
+  // Appel imbriqué : le fichier contient ce que montre l'onglet.
   const overview = await ctx.app.call('portfolio.dependencies', {
     today: p.today,
     ...(p.projectId !== undefined ? { projectId: p.projectId } : {}),

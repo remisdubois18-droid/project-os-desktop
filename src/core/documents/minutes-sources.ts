@@ -5,7 +5,7 @@
  * - catalogue des sources permises (`cr.*`, `reunion.*`, `project.name|code`, `generation.*`, liste `@cr.sections`) ;
  * - validation d'un modèle de compte rendu contre la liste fermée, et refus des sources réservées dans tout autre modèle ;
  * - résolution des valeurs depuis la **version publiée** du compte rendu (jamais le brouillon, jamais la liste vivante des
- *   participants) et la réunion lue par l'API sous les droits du compte de l'appel.
+ *   participants) et la réunion lue par l'API.
  * Aucune valeur inventée : une source absente ou hors de la liste donne `null`, signalé dans le rapport. Aucun élément du
  * projet n'est jamais lu ici (aucune liste d'éléments, aucun champ de type `reference`).
  */
@@ -40,7 +40,7 @@ import type { RenderCell, RenderModel } from './wordml';
  */
 export const MINUTES_RENDER_SERVICE = 'documents.minutesRender';
 
-/** Lecture de la réunion **par l'API**, sous le compte de l'appel (`ctx.app.call('meetings.get', …)`) : refus propagé tel quel. */
+/** Lecture de la réunion **par l'API** (`ctx.app.call('meetings.get', …)`) : refus propagé tel quel. */
 export type MinutesMeetingReader = (meetingId: string) => Promise<MeetingDetail>;
 
 export type MinutesOutputFormat = 'docx' | 'odt' | 'pdf';
@@ -227,7 +227,7 @@ export function reservedMinutesIssues(bindings: readonly Binding[]): BindingIssu
 
 /* ------------------------------------------------------------------ Résolution */
 
-/** Données d'un rendu : la version publiée choisie et la réunion lue par l'API (droits du compte de l'appel). */
+/** Données d'un rendu : la version publiée choisie et la réunion lue par l'API. */
 export interface MinutesData {
   version: MinutesVersion;
   meeting: { ref: string; title: string; date: string | null; stateLabel: string | null; typeLabel: string | null; fields: Record<string, unknown>; fieldDefs: readonly FieldDef[] };

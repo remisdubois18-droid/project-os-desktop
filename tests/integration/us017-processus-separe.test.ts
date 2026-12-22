@@ -191,7 +191,7 @@ describe('partie locale servie à part, vue du processus principal', () => {
     const service = serveBackend(backendSide, {
       build: (init, deps) => {
         printer = deps.printer;
-        built = new BackendApp({ ...init, codeRequirement: 'off', vault: deps.vault, printer: deps.printer, keyCipher: deps.keyCipher });
+        built = new BackendApp({ ...init, vault: deps.vault, printer: deps.printer, keyCipher: deps.keyCipher });
         return built;
       },
       exit: () => void (exited = true),

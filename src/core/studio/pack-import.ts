@@ -134,20 +134,10 @@ export function unknownModulesNote(count: number): string {
   return `Cette méthode configure ${what} : sa configuration est gardée telle quelle, à vérifier après une mise à jour du logiciel.`;
 }
 
-export interface ImportRoute {
-  call: 'methods.importDefinition' | 'studio.importPack';
-  /** Vrai : la méthode reste sur ce poste, non partagée avec l'équipe (dit à l'écran). */
-  localOnly: boolean;
-}
-
 /**
- * Chemin d'import de l'écran (droits de SM-12 (3)) : la définition lue est importée au premier niveau, donc partagée en équipe,
- * pour qui a le droit d'importer une définition ; sinon, ou si le fichier porte ce que la définition seule perdrait (identité,
- * filiation, note de version, « À quels projets »), le fichier lui-même est importé sur ce poste, et l'écran le dit.
- * `hasIdentity` : le fichier porte au moins l'un de ces éléments d'origine.
+ * Méthode d'API qui importe le fichier : la définition seule suffit d'ordinaire. Le fichier lui-même est importé s'il n'a pas de
+ * définition lisible, ou s'il porte ce que la définition perdrait (`hasIdentity` : identité, filiation, note de version, « À quels projets »).
  */
-export function importRoute(input: { canShare: boolean; envelope: 1 | 2; hasIdentity: boolean; hasDefinition: boolean }): ImportRoute {
-  if (!input.hasDefinition || !input.canShare) return { call: 'studio.importPack', localOnly: true };
-  if (input.envelope === 2 && input.hasIdentity) return { call: 'studio.importPack', localOnly: true };
-  return { call: 'methods.importDefinition', localOnly: false };
+export function importRoute(input: { envelope: 1 | 2; hasIdentity: boolean; hasDefinition: boolean }): 'methods.importDefinition' | 'studio.importPack' {
+  return !input.hasDefinition || (input.envelope === 2 && input.hasIdentity) ? 'studio.importPack' : 'methods.importDefinition';
 }

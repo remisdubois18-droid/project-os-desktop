@@ -68,6 +68,8 @@ interface Location {
 export interface GestureOptions {
   /** Silence toléré ; plus court à l'intérieur d'une opération en plusieurs étapes. */
   silenceMs?: number;
+  /** Plus personne n'attend ce geste : il cesse au morceau suivant et retire son provisoire. Rendu comme un geste sans réponse. */
+  signal?: AbortSignal | undefined;
 }
 
 export class SharedFolders {
@@ -94,7 +96,7 @@ export class SharedFolders {
       const at = this.at(location, path);
       // Dans une opération en plusieurs étapes, un emplacement muet n'est pas essayé de nouveau : il l'a été juste avant.
       if (at.muteSince !== null && (place?.inBatch || !(await this.answersAgain(at)))) return { silent: 'noAnswer' as const };
-      const answer = await this.send(at, name, args, limit);
+      const answer = await this.send(at, name, args, limit, options.signal);
       if ('silent' in answer) place?.cancelBatch();
       return answer as Answer<GestureResult<N>>;
     });
@@ -159,8 +161,12 @@ export class SharedFolders {
     return at.trial;
   }
 
-  private send(at: Location, name: GestureName, args: unknown, limit: number): Promise<Answer<unknown>> {
+  private send(at: Location, name: GestureName, args: unknown, limit: number, signal?: AbortSignal): Promise<Answer<unknown>> {
     return new Promise((done, fail) => {
+      if (signal?.aborted) {
+        done({ silent: 'notChecked' });
+        return;
+      }
       try {
         at.runner ??= this.start(at);
       } catch (e) {
@@ -177,6 +183,12 @@ export class SharedFolders {
       at.pending.set(id, p);
       this.watch(at, id, p);
       at.runner.send({ id, do: name, args });
+      signal?.addEventListener('abort', () => {
+        if (!at.pending.has(id)) return;
+        at.runner?.send({ id, drop: true });
+        this.forget(at, id, p);
+        done({ silent: 'notChecked' });
+      }, { once: true });
     });
   }
 

@@ -39,10 +39,8 @@ describe('BAO-4 R-c : espace individuel', () => {
     await a.call('timesheets.set', { projectId: alpha, entries: [{ itemId: item.id, day: '2026-11-16', quantity: 2 }] });
     await a.call('timesheets.setReviewSettings', { projectId: alpha, mode: 'visa', period: 'month' });
     const s = await a.call('timesheets.reviewSettings', { projectId: alpha });
-    expect(s.gestures).toEqual({ settings: true, approve: true, refuse: true, unapprove: true });
     const mine = (x: TimesheetReviewSettings) => x.periods!.find((r) => r.personId === self && r.start === NOV.start)!;
     expect(mine(s)).toMatchObject({ state: 'to_review' });
-    expect(mine(s).own).toBeUndefined();
     expect(mine(await a.call('timesheets.refuse', { projectId: alpha, personId: self, ...NOV, reason: 'À reprendre' }))).toMatchObject({ state: 'refused' });
     expect(mine(await a.call('timesheets.approve', { projectId: alpha, personId: self, ...NOV }))).toMatchObject({ state: 'approved', decidedBy: me });
     expect(mine(await a.call('timesheets.unapprove', { projectId: alpha, personId: self, ...NOV }))).toMatchObject({ state: 'to_review' });

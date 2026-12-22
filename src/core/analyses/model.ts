@@ -121,8 +121,7 @@ export interface ParetoSource {
   /** Heure du comptage (ISO). */
   countedAt: string;
   /**
-   * Comptage fait par un compte qui ne lisait pas tous les éléments du projet (ou dans une copie) : l'instantané est partiel,
-   * et l'écran le dit. Absent : lecture entière.
+   * Comptage enregistré comme partiel (ancien instantané, ou fait dans une copie) : l'écran le dit. Absent : lecture entière.
    */
   partial?: true;
 }

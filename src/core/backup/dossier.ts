@@ -220,8 +220,6 @@ export interface DossierIndexInput {
   generatedBy: string;
   appVersion: string;
   encrypted: boolean;
-  /** Espace d'équipe : un visa reçu est inscrit par un compte (sinon, sous le profil du poste). */
-  team: boolean;
   project: {
     name: string;
     code: string | null;
@@ -260,9 +258,9 @@ export function instantText(iso: string): string {
 export const visaDate = (iso: string | null): string => (iso ? `${formatDateFr(iso.slice(0, 10)) || iso} (UTC)` : 'date inconnue');
 
 /** Phrase d'un relecteur dans l'index : la ligne de visa (`visaLine`), ou « visa attendu ». */
-export function reviewerLine(r: DossierReviewer, team: boolean): string {
+export function reviewerLine(r: DossierReviewer): string {
   if (r.verdict === null) return `${r.name} : visa attendu`;
-  const line = visaLine({ name: r.name, verdict: r.verdict, inscribed: r.inscribed, source: r.source, byName: r.byName ?? 'une personne', date: visaDate(r.givenAt), team });
+  const line = visaLine({ name: r.name, verdict: r.verdict, inscribed: r.inscribed, source: r.source, byName: r.byName ?? 'une personne', date: visaDate(r.givenAt) });
   // Rôle au moment du visa et date déclarée (mandat D-288, j4b ; passage de la coordination) : jour d'inscription par le jour
   // LOCAL, même règle que l'encart des visas.
   const more = visaStandingText({ givenAs: r.givenAs ?? null, todayLabels: [], receivedOn: r.receivedOn ?? null, inscribedOn: dayOfInstant(r.givenAt) });
@@ -345,7 +343,7 @@ export function dossierIndexHtml(input: DossierIndexInput): string {
       out.push(`<h4>${e('Circuits de visa')}</h4><ul>`);
       for (const c of d.circuits) {
         out.push(`<li>${e(`Version ${c.version} — ${CIRCUIT_STATE_LABELS[c.state]}, ouvert le ${instantText(c.openedAt)}`)}<ul>`);
-        for (const r of c.reviewers) out.push(`<li>${e(reviewerLine(r, input.team))}</li>`);
+        for (const r of c.reviewers) out.push(`<li>${e(reviewerLine(r))}</li>`);
         out.push('</ul></li>');
       }
       out.push('</ul>');

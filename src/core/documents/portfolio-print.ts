@@ -62,7 +62,7 @@ function detailRow(r: PortfolioProjectRow, weather: ReadonlyMap<string, WeatherL
     budget('committed'),
     budget('actual'),
     cell(r.budget, (b) => (b.overrun ? 'Oui' : 'Non')),
-    cell(r.budget, (b) => `${paidOverrunAlertLabel(b.paidOverrunKind ?? undefined) ?? NO_VALUE}${b.partialRead ? ' (lignes lues)' : ''}`),
+    cell(r.budget, (b) => paidOverrunAlertLabel(b.paidOverrunKind ?? undefined) ?? NO_VALUE),
     r.lastActivity ? `${formatDateFr(r.lastActivity.at.slice(0, 10))} · ${r.lastActivity.summary}` : NO_VALUE,
   ];
 }

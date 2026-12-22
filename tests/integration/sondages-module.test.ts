@@ -22,10 +22,10 @@ afterEach(() => {
   kit = undefined;
 });
 
-async function setup() {
+async function setup(password?: string) {
   env = testEnv();
   const app = env.makeApp();
-  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Espace' });
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Espace', ...(password ? { password } : {}) });
   const project = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
   return { app, project };
 }
@@ -47,7 +47,7 @@ const count = (app: BackendApp, table: string) => Number(app.requireSession().db
 
 async function opened(app: BackendApp, projectId: string, mode: 'named' | 'anonymous') {
   const draft = await app.call('survey.create', { projectId, mode, questionnaire: QUESTIONNAIRE });
-  return app.call('survey.open', { id: draft.id, rev: draft.rev, station: draft.station });
+  return app.call('survey.open', { id: draft.id, rev: draft.rev });
 }
 
 describe('SONDAGES — module inscrit', () => {
@@ -58,7 +58,6 @@ describe('SONDAGES — module inscrit', () => {
       replicatedTables: ['survey_defs', 'survey_responses'],
       stationTables: ['survey_ballot_answers', 'survey_ballot_counts'],
     });
-    expect(mod.replication!.uncapturedMethods).toContain('survey.castBallot');
     expect(mod.tableScopes).toEqual({
       survey_defs: { kind: 'project', project: { column: 'project_id' } },
       survey_responses: { kind: 'project', project: { column: 'project_id' } },
@@ -66,6 +65,36 @@ describe('SONDAGES — module inscrit', () => {
     const { app } = await setup();
     const tables = app.requireSession().db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'survey_%' ORDER BY name`).map((t) => t.name);
     expect(tables).toEqual(['survey_ballot_answers', 'survey_ballot_counts', 'survey_defs', 'survey_responses']);
+  });
+
+  it('espace repris sur un autre ordinateur, sondage anonyme ouvert : l’urne suit avec ses bulletins et se clôt', async () => {
+    const password = 'essai-chiffrement';
+    const { app, project } = await setup(password);
+    const s = await opened(app, project.id, 'anonymous');
+    for (let i = 0; i < 2; i++) await app.call('survey.castBallot', { id: s.id, answers: ANSWERS });
+    expect(await app.call('survey.get', { id: s.id })).toMatchObject({ urn: 'here', responses: 2 });
+    await app.call('workspace.close', {});
+
+    const other = env!.makeApp({ settingsDir: join(env!.root, 'autre-poste') });
+    await other.call('workspace.open', { directory: join(env!.workspacesDir, 'ws'), password });
+    const seen = await other.call('survey.get', { id: s.id });
+    expect(seen).toMatchObject({ urn: 'here', responses: 2 });
+    for (let i = 0; i < 3; i++) await other.call('survey.castBallot', { id: s.id, answers: ANSWERS });
+    expect(await other.call('survey.close', { id: s.id, rev: seen.rev })).toMatchObject({ state: 'closed', responses: 5 });
+    expect(count(other, 'survey_ballot_answers')).toBe(0);
+  });
+
+  it('projet effacé définitivement : aucun bulletin anonyme ni compteur ne reste dans la base ; ceux d’un autre projet restent', async () => {
+    const { app, project } = await setup();
+    const kept = await app.call('projects.create', { name: 'Gardé', methodKey: 'builtin.simple' });
+    for (const id of [project.id, kept.id]) await app.call('survey.castBallot', { id: (await opened(app, id, 'anonymous')).id, answers: ANSWERS });
+    const answers = count(app, 'survey_ballot_answers');
+    expect(count(app, 'survey_ballot_counts')).toBe(2);
+    await app.call('projects.delete', { id: project.id, rev: (await app.call('projects.get', { id: project.id })).project.rev });
+    await app.call('trash.purgeProject', { projectId: project.id, confirmName: 'Alpha' });
+    expect(count(app, 'survey_defs')).toBe(1);
+    expect(count(app, 'survey_ballot_counts')).toBe(1);
+    expect(count(app, 'survey_ballot_answers')).toBe(answers / 2);
   });
 
   it('`survey.recordClosing` (ancienne méthode de rejeu, retirée, D-460) : méthode inconnue, le sondage reste ouvert', async () => {
@@ -152,7 +181,7 @@ describe('SONDAGES — saisie par le chef de projet (façon C)', () => {
     const { app, project } = await setup();
     const s = await opened(app, project.id, 'named');
     const first = await app.call('survey.answer', { surveyId: s.id, respondentName: '  Ana Dupont ', answers: ANSWERS });
-    expect(first).toMatchObject({ respondentName: 'Ana Dupont', respondentAccountId: null, answers: ANSWERS });
+    expect(first).toMatchObject({ respondentName: 'Ana Dupont', answers: ANSWERS });
     const dup = await rejected(app.call('survey.answer', { surveyId: s.id, respondentName: 'Ana Dupont', answers: { note: 2 } }), 'CONFLICT');
     expect(dup.details).toMatchObject({ reason: 'duplicate_respondent' });
     expect(count(app, 'survey_responses')).toBe(1);

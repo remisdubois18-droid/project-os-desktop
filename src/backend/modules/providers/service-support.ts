@@ -192,7 +192,7 @@ export interface AssistantInput {
   targetTypeKey: string;
   text: string;
   sourceItemId?: string | undefined;
-  recordingGuard?: { transcriptId: string; consentId: string; defer?: boolean | undefined } | undefined;
+  recordingGuard?: { transcriptId: string; consentId: string } | undefined;
 }
 
 /** Préparation complète d'un envoi (publique et données d'exécution). */

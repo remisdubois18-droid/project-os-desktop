@@ -260,14 +260,4 @@ describe('BAO-4 D4 : la fusion confirmée déplace les temps (espace individuel)
     expect(table.rows.map((r) => r.person_id)).toEqual([w.paul]);
     expect(w.held()).toEqual([[w.paul, MON, 4]]);
   }, 120_000);
-
-  it('8 (f). espace individuel : la personne gardée porte l’identifiant du profil du poste, les temps suivent quand même (l’exception ne vaut qu’en équipe)', async () => {
-    const w = await solo();
-    const item = await w.action(w.alpha, 'Migration');
-    await w.setFor(w.alpha, w.claire, [{ itemId: item.id, day: MON, quantity: 4 }]);
-    // État laissé par un ancien lien : Paul porte l'identifiant de l'acteur du poste.
-    w.db().run('UPDATE people SET account_id = ? WHERE id = ?', w.a.requireSession().actor.id, w.paul);
-    await w.merge('Paul', 'Claire');
-    expect(w.held()).toEqual([[w.paul, MON, 4]]);
-  }, 120_000);
 });

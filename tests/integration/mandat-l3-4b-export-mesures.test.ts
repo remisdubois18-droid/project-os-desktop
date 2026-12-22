@@ -6,8 +6,6 @@
  * - Titres des tableaux inchangés (tableau des indicateurs et remarques sans titre).
  * - `timesheets.summary` lu seulement si l'encart « Avancement » est repris **et** la méthode suit la charge.
  * - Panne : tableau « Temps » illisible → réalisé et reste « non lus » (`MEASURE_TIMES_UNREAD_TEXT`), jamais 0.
- * - Accès limité : lecteur partiel → mention `PARTIAL_READ_DASHBOARD_NOTE`, sources « que votre compte lit », ni la charge ni le temps
- *   d'un élément qu'il ne lit pas ; aucun refus inscrit.
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';

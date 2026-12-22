@@ -135,7 +135,7 @@ describe('mandat-l4-2 — fenêtre de simulation : comparaison rendue telle que 
     expect(a).toContain('École Ferry · A-1 Baies : repoussé de 5 jours de travail');
     expect(a).toContain('fin du projet 11/12/2026 → 18/12/2026');
     const b = renderToStaticMarkup(createElement(OptionOutcome, { option: result.options[1]!, letter: 'B' }));
-    expect(b).toContain('Changement 1 non simulé : élément introuvable ou non lu par votre compte.');
+    expect(b).toContain('Changement 1 non simulé : élément introuvable.');
   });
 
   it('guide 07 : la simulation est dite, et « rien n’est écrit »', () => {

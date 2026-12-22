@@ -1,14 +1,7 @@
 /**
- * Réglage des données envoyées à l'IA et accords par classe (UC-41, tranche T15 ; contrat
- * `src/core/contracts/api/assistantSettings.ts`, règles pures `src/core/providers/data-classes.ts`).
- *
- * - `provider_data_settings` : une seule ligne (`id = 'space'`), les classes cochées par l'administrateur. Absente,
- *   illisible, ou liste qui contient une clé inconnue : aucune classe (le plus strict), pas même les clés connues.
- * - `provider_data_consents` : accord par classe d'une connexion, lié à sa destination et à la date de son accord général.
- *   Décocher une classe la retire de tous les accords, dans la même transaction.
- * - Les deux tables sont **propres au poste** tant que le réglage n'est pas répliqué (zone « équipe complète » en
- *   pause) : en équipe, un poste qui rejoint n'a aucune ligne, donc aucune classe. Chaque changement est écrit au journal,
- *   sans aucune donnée de projet.
+ * Réglage des données envoyées à l'IA (`provider_data_settings`, une ligne) et accords par classe d'une connexion
+ * (`provider_data_consents`), propres au poste. Un réglage absent, illisible ou avec une clé inconnue vaut « aucune classe »,
+ * le plus strict. Décocher une classe la retire de tous les accords ; le Journal ne reçoit aucune donnée de projet.
  */
 import type { DataClassAccordState, DataClassesState } from '../../../core/contracts/api/assistantSettings';
 import type { ProviderConfig } from '../../../core/contracts/api/providers';
@@ -113,7 +106,7 @@ export class DataClassStore {
         action: 'updated',
         data: {
           ref: 'Données envoyées à l’IA',
-          summary: classes.length ? `Données envoyées à l’IA : ${classNouns(classes)} autorisés par l’administrateur (en plus du minimum)` : 'Données envoyées à l’IA : le minimum seul (textes longs, personnes et montants retirés)',
+          summary: classes.length ? `Données envoyées à l’IA : ${classNouns(classes)} autorisés (en plus du minimum)` : 'Données envoyées à l’IA : le minimum seul (textes longs, personnes et montants retirés)',
           classes,
         },
       });
@@ -181,7 +174,7 @@ export class DataClassStore {
   }
 
   /** État montré à l'écran : classes, dernier réglage, accords des connexions activées qui nomment l'assistant Projet. */
-  state(configs: readonly ProviderConfig[], team: boolean): DataClassesState {
+  state(configs: readonly ProviderConfig[]): DataClassesState {
     const setting = this.setting();
     const accords: DataClassAccordState[] = configs
       .filter((c) => c.enabled && !c.archivedAt && c.consent && namesClassAssistant(c.consent))
@@ -205,7 +198,6 @@ export class DataClassStore {
       classes: DATA_CLASSES.map((c) => ({ key: c.key, label: c.label, description: c.description, allowed: setting.classes.includes(c.key) })),
       setAt: setting.setAt,
       setBy: setting.setBy,
-      stationOnly: team,
       accords,
     };
   }

@@ -56,13 +56,11 @@ export function activityLineMeta(line: ActivityLine, when: string): string {
       ? `${by} vous a mentionné`
       : line.kind === 'assigned'
         ? `${by} vous a désigné`
-        : line.kind === 'visa_request'
-          ? `${by} vous demande votre visa${version}`
-          : line.kind === 'visa_given'
-            ? `${by} a posé son visa${version}${verdict}`
-            : line.kind === 'visa_changed'
-              ? `${by} a changé son visa${version}${verdict}`
-              : `${by} a commenté un élément qui vous désigne`;
+        : line.kind === 'visa_given'
+          ? `${by} a posé son visa${version}${verdict}`
+          : line.kind === 'visa_changed'
+            ? `${by} a changé son visa${version}${verdict}`
+            : `${by} a commenté un élément qui vous désigne`;
   return `${what} · ${line.projectName} · ${when}`;
 }
 

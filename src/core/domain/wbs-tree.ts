@@ -66,7 +66,7 @@ export interface WbsTreeInput {
  * - `cycle` : boucle reçue (aucun élément de la boucle n'est atteignable depuis la racine) ;
  * - `parent_deleted` : parent supprimé (dans la liste, ou connu supprimé par `deletedIds`) ;
  * - `parent_outside` : parent du projet, mais hors de la liste (vue limitée à des types, filtre) — `outsideIds` ;
- * - `parent_missing` : parent introuvable (hors de la vue du compte, ou absent).
+ * - `parent_missing` : parent introuvable (absent de la vue).
  */
 export type WbsDetachReason = 'cycle' | 'parent_deleted' | 'parent_outside' | 'parent_missing';
 

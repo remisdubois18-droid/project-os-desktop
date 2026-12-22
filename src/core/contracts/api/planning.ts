@@ -8,8 +8,7 @@
  * - une entrée par **calendrier distinct**, jamais une par ligne ; sa **clé est discriminée** (`{ kind: 'team' }` ou `{ kind: 'person', name }`) : une personne peut
  *   s'appeler « Équipe » (les noms sont libres), donc jamais une chaîne qui mêle l'équipe et les noms, ni un rang, ni une empreinte ;
  * - les plages d'un calendrier sont limitées à la réunion des périodes de ses lignes (un jour hors de toute période d'un élément lu n'est jamais rendu) ;
- * - ni rythme, ni motif, ni date retirée, ni compte, ni « qui », ni « quand » ;
- * - droits : cible `{ projectId }` seule ; un compte qui ne lit pas tout l'espace ne reçoit que les lignes des éléments qu'il lit (filtre d'`access/service.ts`).
+ * - ni rythme, ni motif, ni date retirée, ni compte, ni « qui », ni « quand ».
  */
 import { z } from 'zod';
 import { isIsoDate } from '../../domain/dates';

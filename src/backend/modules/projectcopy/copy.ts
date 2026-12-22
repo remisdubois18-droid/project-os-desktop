@@ -10,21 +10,21 @@ import { PROJECT_FILE_PHRASES, type ProjectFileHeader, type ProjectFileLimits } 
 import type { SignerJudgement } from '../../../core/contracts/project-signature';
 import type { SecretStore } from '../../app/secrets';
 import type { WorkspaceSession } from '../../workspace/session';
+import { flowProjectFile, type FlowedProjectFile } from '../projectfile/flow';
 import { makeJudge } from '../projectfile/judge';
 import { readProjectFileBytes, requireResumable, type ReadFile } from '../projectfile/read';
-import { fabricateProjectFile } from '../projectfile/service';
 import { ensureOwnSigner, verifyHeaderSignature } from '../projectfile/signature';
 import type { BackendModule } from '../types';
 import { copyError } from './crypto';
 import type { ProjectKeyring } from './key-file';
 import type { ProjectKeys } from './keys';
-import { openSealedFile, sealFile } from './sealed-file';
+import { openSealedFile, sealParts } from './sealed-file';
 
 export interface ProjectCopy {
-  /** Contenu exact du fichier chiffré. */
-  data: Buffer;
   sealed: ProjectSealedHeader;
-  /** En-tête du contenu, avant chiffrement : date, historique, nombres de lignes. */
+  /** Octets du fichier chiffré, par morceaux, à écrire une seule fois. */
+  parts: Iterable<Buffer>;
+  /** En-tête du contenu, avant chiffrement : date, historique, nombres de lignes, empreinte du corps. */
   header: ProjectFileHeader;
   /** Taille du contenu avant chiffrement. */
   contentBytes: number;
@@ -37,10 +37,15 @@ export interface CopyInput {
   secrets: SecretStore;
   keys: ProjectKeys;
   projectId: string;
+  /** Appelé entre deux tranches de travail ; lève pour abandonner. */
+  check?: () => void;
 }
 
+/** Nouveaux essais quand le projet change pendant la fabrication ; au-delà, la copie attend un moment plus calme (`changed`). */
+const ATTEMPTS = 3;
+
 /**
- * Fabrique la copie d'un projet. Projet au-delà des bornes : refus `too_big`, rien n'est coupé. Coffre du poste verrouillé ou inutilisable :
+ * Fabrique la copie d'un projet, par petites tranches : l'application répond pendant ce temps. Projet au-delà des bornes : refus `too_big`, rien n'est coupé. Coffre du poste verrouillé ou inutilisable :
  * l'erreur du coffre remonte, aucune copie sans signature.
  */
 export async function buildProjectCopy(input: CopyInput, limits: ProjectFileLimits = PROJECT_COPY_LIMITS): Promise<ProjectCopy> {
@@ -53,18 +58,23 @@ export async function buildProjectCopy(input: CopyInput, limits: ProjectFileLimi
     own = signedBy.fingerprint;
     return signedBy;
   };
-  const fabricated = await fabricateProjectFile(
-    // `plain` : le contenu fabriqué ici ne quitte la mémoire que chiffré.
-    { session, modules: input.modules, profile: input.profile, projectId, plain: true, signing: { kind: 'sign', signer, domain: projectCopySignatureDomain(ring.folderId) } },
-    { limits },
-  ).catch((e: unknown) => {
-    if (!PosError.is(e) || (e.details as { reason?: string } | undefined)?.reason !== 'too_big') throw e;
-    throw new PosError('VALIDATION', 'Ce projet est trop gros pour qu’une copie en soit faite dans son dossier. Aucune copie n’a été faite. La dernière copie reste en place.', { reason: 'too_big', detail: e.message });
-  });
+  const signing = { kind: 'sign' as const, signer, domain: projectCopySignatureDomain(ring.folderId) };
+  let made: FlowedProjectFile | null = null;
+  for (let attempt = 1; made === null; attempt++) {
+    // Une opération en plusieurs étapes peut encore être annulée : rien de ce qu'elle écrit ne se lit avant sa fin.
+    for (; session.inBatch && !session.isClosed; input.check?.()) await new Promise((done) => setTimeout(done, 50));
+    try {
+      made = await flowProjectFile({ session, modules: input.modules, profile: input.profile, projectId, signing, ...(input.check ? { check: input.check } : {}) }, limits);
+    } catch (e) {
+      const reason = PosError.is(e) ? (e.details as { reason?: string } | undefined)?.reason : undefined;
+      if (reason === 'too_big') throw new PosError('VALIDATION', 'Ce projet est trop gros pour qu’une copie en soit faite dans son dossier. Aucune copie n’a été faite. La dernière copie reste en place.', { reason: 'too_big', detail: (e as PosError).message });
+      if (reason !== 'changed' || session.isClosed || attempt >= ATTEMPTS) throw e;
+    }
+  }
   // Notée avant que la copie ne sorte : sur un ordinateur neuf, elle restera reconnue comme faite ici.
   await keys.signedWith(own);
-  const { data, header: sealed } = await sealFile(ring, 'state', fabricated.data);
-  return { data, sealed, header: fabricated.header, contentBytes: fabricated.data.length };
+  const { parts, header: sealed } = sealParts(ring, 'state', made.packed, 'gzip');
+  return { parts, sealed, header: made.header, contentBytes: made.contentBytes };
 }
 
 export type CopyJudge = (header: ProjectFileHeader) => SignerJudgement;

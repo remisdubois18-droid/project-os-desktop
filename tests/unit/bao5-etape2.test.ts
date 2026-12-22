@@ -22,7 +22,7 @@ function action(fields: FieldValues, over: Partial<Item> = {}): Item {
   seq++;
   return { id: `id-${seq}`, projectId: 'p', typeKey: 'action', ref: `A-${seq}`, title: `Élément ${seq}`, state: 'a_faire', fields, provenance: { kind: 'manual' }, rev: 1, createdAt: '2026-01-01T00:00:00Z', createdBy: 't', updatedAt: '2026-01-01T00:00:00Z', updatedBy: 't', deletedAt: null, ...over } as unknown as Item;
 }
-const people: PeopleDirectory = { people: [{ id: 'm', name: 'Marie Durand', accountId: null, aliases: [] }, { id: 'p', name: 'Paul Petit', accountId: null, aliases: [] }] };
+const people: PeopleDirectory = { people: [{ id: 'm', name: 'Marie Durand', aliases: [] }, { id: 'p', name: 'Paul Petit', aliases: [] }] };
 const alpha = { id: 'pa', name: 'Alpha' } as unknown as Project;
 const beta = { id: 'pb', name: 'Beta' } as unknown as Project;
 const SPLIT = [{ resource: 'Marie Durand', percent: 60 }, { resource: 'Paul Petit', percent: 40 }];

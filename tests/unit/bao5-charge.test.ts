@@ -20,7 +20,7 @@ function action(fields: FieldValues): Item {
 }
 const person = (name: string, over: Partial<PersonCalendarData> = {}): PersonCalendarData => ({ name, rhythm: null, off: [], worked: [], rhythms: [], account: null, ...over });
 const cals = (people: PersonCalendarData[] = []): WorkcalCalendars => ({ team: null, people, project: null });
-const people: PeopleDirectory = { people: [{ id: 'm', name: 'Marie Durand', accountId: null, aliases: ['M. Durand'] }, { id: 'p', name: 'Paul Petit', accountId: null, aliases: [] }] };
+const people: PeopleDirectory = { people: [{ id: 'm', name: 'Marie Durand', aliases: ['M. Durand'] }, { id: 'p', name: 'Paul Petit', aliases: [] }] };
 const total = (w: ReturnType<typeof computeWorkload>, name: string | null) => w.resources.find((r) => r.resource === name)?.total;
 
 describe('BAO-5 — charge répartie par affectation', () => {

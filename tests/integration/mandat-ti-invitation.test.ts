@@ -33,7 +33,6 @@ beforeEach(async () => {
     defaultWorkspacesDir: join(root, 'ws'),
     defaultUserName: 'Claire',
     secrets: new MemorySecretStore(),
-    codeRequirement: 'off',
   });
   await app.call('workspace.create', { directory: join(root, 'ws', 'espace'), name: 'WS' });
   projectId = (await app.call('projects.create', { name: 'Partenariat', methodKey: 'builtin.simple' })).id;

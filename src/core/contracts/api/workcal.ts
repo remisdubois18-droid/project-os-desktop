@@ -213,9 +213,9 @@ export const lentPersonCopySchema = z.strictObject({
 });
 
 export const workcalParams = {
-  /** Jours de l'équipe (tout compte) et jours des personnes que ce compte lit ; l'identité de l'appelant (`self`). */
+  /** Jours de l'équipe et des personnes ; l'identité de l'appelant (`self`). */
   'workcal.get': noParams,
-  /** Jours de **toutes** les personnes et dates retirées : réservé à qui lit tout l'espace (catalogue, lecture sur l'espace). */
+  /** Jours de **toutes** les personnes et dates retirées. */
   'workcal.people': noParams,
   /**
    * Jours d'**une** personne, **valeurs absolues** (comme `workcal.setTeam`) : `account` (jours rattachés à ce compte) **ou** `name`

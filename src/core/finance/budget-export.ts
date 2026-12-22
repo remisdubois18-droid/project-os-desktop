@@ -1,7 +1,6 @@
 /**
  * BAO-8, étape 2 (UC-18 ; UC-17 en lecture) — budget du projet → document imprimable. Fonction pure : à partir du
- * `BudgetSummary` (et des registres des risques) **déjà filtrés** par les droits du compte (lus par le serveur sous contrôle
- * d'accès), elle rend **un seul** `PrintDocument`, qui sert au PDF (`printHtml` : texte mis en forme) et au classeur
+ * `BudgetSummary` (et des registres des risques) lus par le serveur, elle rend **un seul** `PrintDocument`, qui sert au PDF (`printHtml` : texte mis en forme) et au classeur
  * (`printWorkbook` : même document, avec la valeur typée de chaque cellule, option CH-160). Aucun calcul du budget ici :
  * tout vient de `computeBudget` (chiffres, prévision, ventilations, explications).
  *
@@ -31,7 +30,7 @@ import type { PrintDocument, PrintTable } from '../documents/print-html';
 import type { PrintWorkbookCell, PrintWorkbookTyped } from '../documents/print-workbook';
 import { linkedPiecesText } from './budget';
 import { paidOverrunAlertKind, plannedSplitSignal } from './budget-outlook';
-import { BUDGET_OVERRUN_END_LABEL, BUDGET_OVERRUN_GESTURE_LABEL, BUDGET_OVERRUN_LINE_NO_HISTORY, BUDGET_OVERRUN_LOOSE, overrunActor, overrunDay, overrunGestureLabel, overrunPresentText, overrunStepText, type BudgetOverrunEpisode, type BudgetOverrunSection } from './budget-overruns';
+import { BUDGET_OVERRUN_END_LABEL, BUDGET_OVERRUN_GESTURE_LABEL, BUDGET_OVERRUN_LOOSE, overrunActor, overrunDay, overrunGestureLabel, overrunPresentText, overrunStepText, type BudgetOverrunEpisode, type BudgetOverrunSection } from './budget-overruns';
 import { formatMoney, roundAmount } from './format';
 
 /** Valeur absente écrite dans le document (jamais 0 ni une case vide qui se lirait comme une valeur). */
@@ -140,8 +139,8 @@ export interface BudgetExportInput {
   /** Méthode du projet : type des champs de traitement des risques (date, nombre) ; absente, le traitement reste du texte. */
   method?: MethodDefinition | undefined;
   /**
-   * Étape 4d (D-271, réponse 14) : dépassements passés et présents des lignes de `summary`, déjà reconstruits sous les droits
-   * du compte (`budgetOverrunSection`) ; sans historique, l'état présent seulement et la phrase. Absent : aucun tableau.
+   * Dépassements passés et présents des lignes de `summary` (`budgetOverrunSection`) ; sans historique, l’état présent et la phrase.
+   * Absent : aucun tableau.
    */
   overruns?: BudgetOverrunSection | undefined;
 }
@@ -242,7 +241,7 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
       });
     }
 
-    // Étape 3 : coût des ressources, totaux seulement (déjà réduits par le serveur selon les droits du compte) ; hors de
+    // Étape 3 : coût des ressources, totaux seulement ; hors de
     // l'état « montré », la phrase et « — », jamais un montant ; réalisé valorisé sans montant tant qu'il n'est pas relié.
     const res = o?.resources;
     if (res) {
@@ -334,21 +333,14 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
       const lineOf = new Map(s.lines.map((l) => [l.id, l]));
       const at = (v: string | null): Cell => day(overrunDay(v));
       const rows: Cell[][] = [];
-      // Relance 1 de 4d (réponse 20) : ligne lue dont l'historique est refusé au compte — état présent et la phrase de CETTE ligne.
-      const refused = new Set(ov.refused.map((r) => r.lineId));
       const said = new Set<string>();
       const none = (n: number): Cell[] => Array.from({ length: n }, () => text(null));
-      /** Lignes du tableau propres à une ligne du budget, après ses dépassements : gestes sans dépassement (m3), phrase de la ligne refusée sans dépassement présent. */
+      /** Gestes sans dépassement (m3) d'une ligne du budget, après ses dépassements. */
       const closeLine = (lineId: string | null) => {
         for (const x of lineId === null ? ov.loose : ov.loose.filter((y) => y.lineId === lineId)) {
-          if (!lineOf.has(x.lineId) || said.has(`g${x.lineId}`)) continue;
-          said.add(`g${x.lineId}`);
+          if (!lineOf.has(x.lineId) || said.has(x.lineId)) continue;
+          said.add(x.lineId);
           for (const g of x.gestures) rows.push([text(x.ref), text(x.title), ...none(4), text(overrunGestureLabel(g)), text(g.cause), money(g.cost), money(g.treatedFor), text(overrunActor(g.by)), at(g.at), text(null), text(BUDGET_OVERRUN_LOOSE)]);
-        }
-        for (const r of lineId === null ? ov.refused : ov.refused.filter((y) => y.lineId === lineId)) {
-          if (!lineOf.has(r.lineId) || said.has(r.lineId)) continue;
-          said.add(r.lineId);
-          rows.push([text(r.ref), text(r.title), ...none(11), text(BUDGET_OVERRUN_LINE_NO_HISTORY)]);
         }
       };
       let last: string | null = null;
@@ -358,10 +350,6 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
         if (last !== null && last !== ep.lineId) closeLine(last);
         last = ep.lineId;
         const end = overrunEndCells(ep, ep.present ? paidOverrunLabel(l, plain) : null);
-        if (!ep.historyRead && refused.has(ep.lineId)) {
-          end.reason = [end.reason, BUDGET_OVERRUN_LINE_NO_HISTORY].filter((x) => x !== '').join(' ; ');
-          said.add(ep.lineId);
-        }
         const tail = [at(end.goneAt), text(end.reason)];
         if (!ep.historyRead) {
           // État présent seulement : cause, coût saisi, « vu » et somme gardée de la ligne lue ; ni date ni auteur.

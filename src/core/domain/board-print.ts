@@ -5,7 +5,7 @@
  * la colonne est plus courte) ; une cellule = numéro, titre et échéance (écrite en date lisible, **jamais « aujourd'hui »** : le
  * document ne dépend pas du jour). Le titre du document est le nom du projet, le sous-titre le nom de la vue.
  *
- * Aucune base, aucun écran : les cartes sont déjà croisées avec ce que le compte lit (`documents.exportBoardPdf`). Les noms de
+ * Aucune base, aucun écran : les cartes sont déjà lues par `documents.exportBoardPdf`. Les noms de
  * colonnes viennent de l'écran : nettoyés ici par `printColumnLabel`, **idempotent** (`f(f(x)) = f(x)`), et échappés par `printHtml`
  * (rien de ce que l'on imprime n'est cru comme du HTML).
  */
