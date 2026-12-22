@@ -13,6 +13,10 @@
  * - régler une programmation vaut réponse à la proposition (elle ne revient pas si la programmation est retirée) ;
  * - avec une programmation réglée, rien de tout cela : le rappel « Sauvegarde ancienne » de D-251 reste seul.
  *
+ * Dossiers de projet (D-485) : la sauvegarde d'un Espace de travail peut réussir sans les fichiers d'un projet dont le dossier ne répond
+ * pas. Chaque sauvegarde note donc, projet par projet, si son dossier a été pris ; un projet manqué depuis plus de 7 jours est nommé, même
+ * quand la dernière sauvegarde est récente. Avec ou sans programmation.
+ *
  * Les réponses (« Plus tard », report) sont propres au **poste**, comme la programmation : fichier `backup/rappels.json`
  * des réglages, par identifiant d'espace. Un fichier illisible n'empêche rien : il vaut « aucune réponse » (au pire le
  * rappel revient), et il est réécrit à la réponse suivante.
@@ -20,8 +24,10 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
-import type { UnscheduledReminder } from '../../../core/contracts/api/backup';
+import type { BackupFreshness, UnscheduledReminder } from '../../../core/contracts/api/backup';
+import type { ProjectFolderBackupReport } from '../../../core/contracts/project-folder';
 import { writePrivateFileDurable } from '../../util/files';
+import type { WorkspaceSession } from '../../workspace/session';
 import { SCHEDULE_DIR } from './schedule-store';
 
 const DAY_MS = 86_400_000;
@@ -35,7 +41,14 @@ export const SNOOZE_DAYS = 30;
 const SLACK_MS = 10 * 60 * 1000;
 export const REMINDER_FILE = 'rappels.json';
 
-const answerSchema = z.object({ offerAnsweredAt: z.string().optional(), snoozedUntil: z.string().optional(), firstSeenAt: z.string().optional() });
+/** Dossier d'un projet : dernière sauvegarde qui l'a pris, dernière qui l'a manqué. */
+const folderSchema = z.object({ savedAt: z.string().optional(), missedAt: z.string().optional() });
+const answerSchema = z.object({
+  folders: z.record(z.string(), folderSchema).optional(),
+  offerAnsweredAt: z.string().optional(),
+  snoozedUntil: z.string().optional(),
+  firstSeenAt: z.string().optional(),
+});
 const fileSchema = z.object({ version: z.literal(1), workspaces: z.record(z.string(), z.unknown()) });
 export type ReminderAnswers = z.infer<typeof answerSchema>;
 
@@ -72,6 +85,40 @@ export class ReminderStore {
     mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
     writePrivateFileDurable(this.file, `${JSON.stringify({ version: 1, workspaces }, null, 2)}\n`);
   }
+}
+
+const folderRows = (s: WorkspaceSession) =>
+  s.db.all<{ id: string; name: string; chosenAt: string }>('SELECT p.id, p.name, f.chosen_at AS chosenAt FROM project_folders f JOIN projects p ON p.id = f.project_id ORDER BY p.name');
+
+/** Note, projet par projet, ce qu'une sauvegarde réussie a pris ; les projets qui n'ont plus de dossier sortent de la liste. Jamais bloquant. */
+export function noteSavedFolders(store: ReminderStore, s: WorkspaceSession, reports: readonly ProjectFolderBackupReport[] | undefined): void {
+  if (reports === undefined || s.isClosed) return;
+  const at = s.now();
+  const before = store.get(s.info.id).folders ?? {};
+  const folders = Object.fromEntries(
+    folderRows(s).map(({ id }) => {
+      const report = reports.find((r) => r.projectId === id);
+      return [id, { ...before[id], ...(report === undefined ? {} : report.taken ? { savedAt: at } : { missedAt: at }) }];
+    }),
+  );
+  try {
+    store.set(s.info.id, { folders });
+  } catch {
+    /* réglages non inscriptibles : noté à la sauvegarde suivante */
+  }
+}
+
+/** Projets que les dernières sauvegardes ont manqués depuis plus de `threshold` jours. */
+export function lateFolders(answers: ReminderAnswers, s: WorkspaceSession, now: number, threshold: number): Pick<BackupFreshness, 'folders'> {
+  const late = folderRows(s).flatMap(({ id, name, chosenAt }) => {
+    const known = answers.folders?.[id];
+    const saved = pastTime(known?.savedAt, now);
+    const missed = pastTime(known?.missedAt, now);
+    if (missed === null || (saved !== null && saved >= missed)) return [];
+    const since = now - Math.min(saved ?? pastTime(chosenAt, now) ?? now, now);
+    return since > threshold * DAY_MS ? [{ projectId: id, name, days: Math.floor(since / DAY_MS), never: saved === null }] : [];
+  });
+  return late.length === 0 ? {} : { folders: late };
 }
 
 /** Date lisible et pas au-delà de l'heure du poste (marge comprise) ; sinon `null`. */
