@@ -62,6 +62,17 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'workspace.setPassword': (p) => ctx.app.setWorkspacePassword(p.current, p.password, p.renewKey === true),
     'workspace.stationProtection': () => ctx.app.stationProtection(),
     'workspace.rememberOnStation': (p) => ctx.app.setRememberOnStation(p.remember, p.password),
+    'workspace.recoveryStatus': () => ctx.app.recovery.status(),
+    'workspace.recoveryPrepare': (p) => ctx.app.recovery.prepare(p.password),
+    'workspace.recoveryConfirm': (p) => ctx.app.recovery.confirm(p.mark),
+    'workspace.recoveryRemove': (p) => ctx.app.recovery.remove(p.password),
+    'workspace.openWithRecovery': (p) =>
+      ctx.app.openWorkspaceWithRecovery(p.directory, p.passphrase, {
+        ...(p.takeOverLock ? { takeOverLock: p.takeOverLock } : {}),
+        ...(p.documentsFolderPath ? { documentsFolderPath: p.documentsFolderPath } : {}),
+        ...(p.withoutMissingDocuments ? { withoutMissingDocuments: true } : {}),
+      }),
+    'workspace.recoverySetPassword': (p) => ctx.app.setPasswordAfterRecovery(p.password),
     'workspace.lockSettings': () => ctx.app.lockSettings(),
     'workspace.setLockAfter': (p) => ctx.app.setLockAfter(p.minutes),
     'workspace.close': () => ctx.app.closeWorkspace(),
