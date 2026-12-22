@@ -414,6 +414,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Accueil : sur un écran de portable (1366 × 768), le bouton « Créer l'espace » se voit de nouveau sans faire défiler.
 - Réunions : une note tapée juste avant de fermer l’application n’est plus perdue ; la fermeture attend un court instant
   (trois secondes au plus) que sa copie de secours soit écrite dans l’espace.
+- L’espace se verrouille tout seul quand vous verrouillez l’ordinateur, quand il se met en veille ou après 15 minutes sans
+  activité ; son mot de passe est alors redemandé. Ce que vous étiez en train d’écrire est mis à l’abri et proposé à la
+  réouverture. La durée se règle dans Paramètres > Coffre à mots de passe (« Jamais » est possible).
 
 ## 0.9.0
 

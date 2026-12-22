@@ -57,11 +57,12 @@ const STRUCTURED_TABLES = new Set(['method_versions', 'projects', 'items', 'link
  *   ouvert, propres au poste de l'urne ;
  * - `meeting_private_notes` (r3-avant, D-299) : notes privées de l'animateur, propres au poste.
  * - `meeting_unsaved_copies` (SAP-01, audit du 21/12/2026) : copies de secours des saisies non enregistrées, propres au poste.
+ * - `ui_unsaved_copies` (FDP-04, même audit) : saisies mises à l'abri avant le verrouillage de l'espace, propres au poste.
  *
  * `event_chain` (D-397) : empreintes du Journal. Celle du contenu d'une ligne effacée définitivement (D-326) permettrait de confirmer
  * un contenu deviné, celles des lignes renommées par l'anonymisation de retrouver les noms : jamais dans un export.
  */
-export const STATION_ONLY_TABLES: ReadonlySet<string> = new Set(['project_signers', 'survey_ballot_answers', 'survey_ballot_counts', 'meeting_private_notes', 'meeting_unsaved_copies', 'document_origin_marks', 'template_origin_marks', 'event_chain']);
+export const STATION_ONLY_TABLES: ReadonlySet<string> = new Set(['project_signers', 'survey_ballot_answers', 'survey_ballot_counts', 'meeting_private_notes', 'meeting_unsaved_copies', 'ui_unsaved_copies', 'document_origin_marks', 'template_origin_marks', 'event_chain']);
 
 type TableDump = { name: string; columns: string[]; rows: Record<string, unknown>[] };
 

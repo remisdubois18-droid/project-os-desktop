@@ -38,6 +38,8 @@ import { docReviewsFeature } from './docreviews';
 import { decisionsFeature } from './decisions';
 // Mise à jour de l'application (audit du 2026-12-11, SEC-04, D-338).
 import { updatesFeature } from './updates';
+// Verrouillage de l'espace (audit du 21/12/2026, FDP-04, D-465).
+import { lockingFeature } from './locking';
 import type { CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, MeetingTranscriber, ModulePanel, ModulePanelPlacement, ProjectSheetPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
@@ -78,6 +80,7 @@ export const FEATURES: FeatureModule[] = [
   docReviewsFeature,
   decisionsFeature,
   updatesFeature,
+  lockingFeature,
 ];
 
 export function workspaceSections(): WorkspaceSection[] {
