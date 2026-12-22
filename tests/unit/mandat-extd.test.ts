@@ -16,7 +16,7 @@ import {
   type OpportunityReconciliation,
 } from '../../src/core/analyses/opportunity';
 import { opportunityPrintDocument } from '../../src/core/analyses/opportunity-print';
-import { formatAmount } from '../../src/core/finance/format';
+import { formatAmount, formatMoney } from '../../src/core/finance/format';
 
 const DOSSIER: OpportunityData = {
   context: 'Portail attendu.',
@@ -34,7 +34,7 @@ const DOSSIER: OpportunityData = {
 };
 const BUDGET = { currency: '€', planned: 13_000, committed: 9_000, actual: 4_500, envelope: 15_000, forecast: 13_500 };
 const AT = '2026-12-07T10:15:00.000Z';
-const euros = (n: number) => `${formatAmount(n)} €`;
+const euros = (n: number) => `${formatMoney(n)} €`;
 
 describe('rapprochement : copie figée, montants tapés jamais remplacés', () => {
   it('copie des hypothèses (investissement, somme des coûts, devise) et des totaux, avec date et auteur ; le dossier reçu est inchangé', () => {

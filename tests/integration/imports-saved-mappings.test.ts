@@ -117,7 +117,7 @@ describe('parcours budget : import, second export, correspondance réappliquée,
     let budget = await app.call('finance.budget', { projectId });
     expect(budget.totals).toEqual({ planned: 14234.56, committed: 13100, actual: 5100 });
     expect(budget.explanations.find((e) => e.key === 'committed')!.text).toContain('1 ligne sans montant, comptée pour 0');
-    expect(budget.alerts.map((a) => spaces(a.message))).toEqual(['Seuil d’alerte atteint : le total commandé (13 100 €) atteint 92 % du prévu (seuil : 90 %).']);
+    expect(budget.alerts.map((a) => spaces(a.message))).toEqual(['Seuil d’alerte atteint : le total commandé (13 100,00 €) atteint 92 % du prévu (seuil : 90 %).']);
     const items = await app.call('items.list', { projectId });
     expect(items.map((i) => i.title).sort()).toEqual(['Formation', 'Licences', 'Serveurs']);
     // Le n° d’engagement n’a pas été pris pour la référence Project OS.
@@ -143,7 +143,7 @@ describe('parcours budget : import, second export, correspondance réappliquée,
     expect(batch2.counts).toMatchObject({ created: 1, updated: 2, unchanged: 1, error: 0 });
     budget = await app.call('finance.budget', { projectId });
     expect(budget.totals).toEqual({ planned: 15734.56, committed: 14900, actual: 8100 });
-    expect(budget.alerts.map((a) => spaces(a.message))).toEqual(expect.arrayContaining([expect.stringContaining('« Serveurs » : commandé 12 500 € supérieur au prévu 12 000 €.')]));
+    expect(budget.alerts.map((a) => spaces(a.message))).toEqual(expect.arrayContaining([expect.stringContaining('« Serveurs » : commandé 12 500,00 € supérieur au prévu 12 000,00 €.')]));
     expect(budget.variances.committed).toBe(834.56);
     expect((await app.call('items.list', { projectId })).length).toBe(4);
 

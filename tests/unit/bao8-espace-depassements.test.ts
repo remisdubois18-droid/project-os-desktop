@@ -24,7 +24,7 @@ import {
   budgetOverrunReplay,
   budgetOverrunSection,
   computeBudget,
-  formatAmount,
+  formatMoney,
   gatedOverrunHistory,
   paidOverrunLabel,
   readOverrunHistory,
@@ -40,7 +40,7 @@ const def: MethodDefinition = (() => {
   return d;
 })();
 const cfgs = resolveFinanceConfig(def).config!.budget!.types;
-const money = (n: number) => `${formatAmount(n)} €`;
+const money = (n: number) => `${formatMoney(n)} €`;
 /** Espaces de `formatAmount` (insécables fines) ramenées à l'espace simple, pour écrire les textes attendus à la main. */
 const norm = (s: string) => s.replace(/[\u202f\u00a0]/g, ' ');
 
@@ -112,8 +112,8 @@ describe('4d — reconstruction : apparition, gestes, disparition par la marque'
     expect(eps[1]).toMatchObject({ appearedAt: '2026-05-02T10:00:00.000Z', paidAtAppearance: 7300, committedAtAppearance: 7000, highest: 300, endedAt: null, endReason: null, present: true });
     expect(eps[1]!.gestures).toEqual([{ at: '2026-05-05T10:00:00.000Z', by: 'Compte B', kind: 'cause', cause: 'Frais de port', cost: null, treatedFor: 300 }]);
     expect(texts).toEqual([
-      'dépassement apparu le 01/03/2026 (payé 6 500 €, commandé 6 000 €), « vu » pour 500 € le 03/03/2026 par Compte A, disparu le 10/04/2026 (commande relevée)',
-      'dépassement apparu le 02/05/2026 (payé 7 300 €, commandé 7 000 €), cause « Frais de port » le 05/05/2026 par Compte B, présent : expliqué',
+      'dépassement apparu le 01/03/2026 (payé 6 500,00 €, commandé 6 000,00 €), « vu » pour 500,00 € le 03/03/2026 par Compte A, disparu le 10/04/2026 (commande relevée)',
+      'dépassement apparu le 02/05/2026 (payé 7 300,00 €, commandé 7 000,00 €), cause « Frais de port » le 05/05/2026 par Compte B, présent : expliqué',
     ]);
   });
 
@@ -133,10 +133,10 @@ describe('4d — reconstruction : apparition, gestes, disparition par la marque'
     const { eps, texts } = episodes([created('2026-03-01', 'A', F0), upd('2026-03-10', 'A', { montant_realise: [6500, 5900] }), upd('2026-03-20', 'A', { montant_realise: [5900, 6300] })]);
     expect(eps).toHaveLength(1);
     expect(eps[0]).toMatchObject({ endedAt: null, present: true, highest: 500, steps: [{ kind: 'no_overrun', from: '2026-03-10T10:00:00.000Z', to: '2026-03-20T10:00:00.000Z' }] });
-    expect(texts[0]).toBe('dépassement apparu le 01/03/2026 (payé 6 500 €, commandé 6 000 €), sans dépassement du 10/03/2026 au 20/03/2026, présent : de 300 €');
+    expect(texts[0]).toBe('dépassement apparu le 01/03/2026 (payé 6 500,00 €, commandé 6 000,00 €), sans dépassement du 10/03/2026 au 20/03/2026, présent : de 300,00 €');
     const still = episodes([created('2026-03-01', 'A', F0), upd('2026-03-10', 'A', { montant_realise: [6500, 5900] })]);
     expect(still.eps[0]).toMatchObject({ present: false, endedAt: null, steps: [{ kind: 'no_overrun', from: '2026-03-10T10:00:00.000Z', to: null }] });
-    expect(still.texts[0]).toBe('dépassement apparu le 01/03/2026 (payé 6 500 €, commandé 6 000 €), sans dépassement depuis le 10/03/2026');
+    expect(still.texts[0]).toBe('dépassement apparu le 01/03/2026 (payé 6 500,00 €, commandé 6 000,00 €), sans dépassement depuis le 10/03/2026');
   });
 
   it('une ligne sans dépassement, jamais : aucun dépassement ; le dépassement peut apparaître après la création', () => {
@@ -153,7 +153,7 @@ describe('4d — étapes sans marque (réponse 16) : le même dépassement', () 
     const { eps, texts } = episodes([created('2026-03-01', 'A', F0), upd('2026-03-03', 'A', SEEN), state('2026-04-12', 'B', 'demande', 'annulee'), state('2026-04-13', 'B', 'annulee', 'demande')]);
     expect(eps).toHaveLength(1);
     expect(eps[0]).toMatchObject({ present: true, endedAt: null, steps: [{ kind: 'cancelled', from: '2026-04-12T10:00:00.000Z', to: '2026-04-13T10:00:00.000Z' }] });
-    expect(texts[0]).toBe('dépassement apparu le 01/03/2026 (payé 6 500 €, commandé 6 000 €), « vu » pour 500 € le 03/03/2026 par A, ligne annulée du 12/04/2026 au 13/04/2026, présent : vu');
+    expect(texts[0]).toBe('dépassement apparu le 01/03/2026 (payé 6 500,00 €, commandé 6 000,00 €), « vu » pour 500,00 € le 03/03/2026 par A, ligne annulée du 12/04/2026 au 13/04/2026, présent : vu');
   });
 
   it('ligne encore annulée : étape ouverte « ligne annulée depuis le … », pas de dépassement présent', () => {
@@ -186,7 +186,7 @@ describe('4d — retour exact aux montants du geste (réponses 17 et 18, R1)', (
     const { eps, texts } = episodes([...wrong(), upd('2026-04-12', 'B', { montant_engage: [7000, 6000], [T.gone]: [true, null] })]);
     expect(eps).toHaveLength(1);
     expect(eps[0]).toMatchObject({ endedAt: null, endReason: null, present: true, steps: [{ kind: 'gone_returned', from: '2026-04-10T10:00:00.000Z', to: '2026-04-12T10:00:00.000Z' }] });
-    expect(texts[0]).toBe('dépassement apparu le 01/03/2026 (payé 6 500 €, commandé 6 000 €), « vu » pour 500 € le 03/03/2026 par A, disparu du 10/04/2026 au 12/04/2026, revenu aux montants du geste, présent : vu');
+    expect(texts[0]).toBe('dépassement apparu le 01/03/2026 (payé 6 500,00 €, commandé 6 000,00 €), « vu » pour 500,00 € le 03/03/2026 par A, disparu du 10/04/2026 au 12/04/2026, revenu aux montants du geste, présent : vu');
   });
 
   it('(74) un retrait par l’outil n’est jamais lu comme un geste : un seul geste, celui du 03/03', () => {
@@ -205,7 +205,7 @@ describe('4d — retour exact aux montants du geste (réponses 17 et 18, R1)', (
     expect(eps).toHaveLength(2);
     expect(eps[0]).toMatchObject({ endedAt: '2026-04-10T10:00:00.000Z', endReason: 'committed_raised', present: false });
     expect(eps[1]).toMatchObject({ appearedAt: '2026-04-12T10:00:00.000Z', paidAtAppearance: 6100, committedAtAppearance: 6000, highest: 100, present: true, gestures: [] });
-    expect(texts[1]).toBe('dépassement apparu le 12/04/2026 (payé 6 100 €, commandé 6 000 €), présent : de 100 € — nouveau : le précédent, traité pour 500 €, a disparu ; sa trace reste dans l’historique de la ligne');
+    expect(texts[1]).toBe('dépassement apparu le 12/04/2026 (payé 6 100,00 €, commandé 6 000,00 €), présent : de 100,00 € — nouveau : le précédent, traité pour 500,00 €, a disparu ; sa trace reste dans l’historique de la ligne');
   });
 
   it('(75) R1 : avoir 5 900 € (marque), 6 300 € (nouveau, non traité), 6 500 € (retour exact) : le dépassement de 300 € se clôt « revenu aux montants du geste précédent », le premier reprend', () => {
@@ -220,7 +220,7 @@ describe('4d — retour exact aux montants du geste (réponses 17 et 18, R1)', (
     expect(eps[0]).toMatchObject({ appearedAt: '2026-03-01T10:00:00.000Z', endedAt: null, present: true, steps: [{ kind: 'gone_returned', from: '2026-04-10T10:00:00.000Z', to: '2026-04-20T10:00:00.000Z' }] });
     expect(eps[1]).toMatchObject({ appearedAt: '2026-04-15T10:00:00.000Z', highest: 300, endedAt: '2026-04-20T10:00:00.000Z', endReason: 'returned_to_previous', present: false, gestures: [] });
     expect(eps.filter((e) => e.present)).toHaveLength(1);
-    expect(texts[1]).toBe('dépassement apparu le 15/04/2026 (payé 6 300 €, commandé 6 000 €), disparu le 20/04/2026 (revenu aux montants du geste précédent)');
+    expect(texts[1]).toBe('dépassement apparu le 15/04/2026 (payé 6 300,00 €, commandé 6 000,00 €), disparu le 20/04/2026 (revenu aux montants du geste précédent)');
   });
 
   it('R1, suite : le dépassement de 300 € reçoit un « vu » (geste qui retire la marque) ; le premier reste clos, le geste va au nouveau', () => {
@@ -245,7 +245,7 @@ describe('4d — gestes : hausse, causes successives, auteur de chaque geste', (
     const { eps, texts } = episodes([created('2026-03-01', 'A', F0), upd('2026-03-03', 'A', SEEN), upd('2026-03-20', 'B', { montant_realise: [6500, 6800] }), upd('2026-03-25', 'B', { montant_realise: [6800, 6700] })]);
     expect(eps).toHaveLength(1);
     expect(eps[0]).toMatchObject({ highest: 800, present: true });
-    expect(texts[0]).toContain('présent : de 700 € — revenue : traitée pour 500 €');
+    expect(texts[0]).toContain('présent : de 700,00 € — revenue : traitée pour 500,00 €');
   });
 
   it('(57) causes successives d’un même dépassement : toutes gardées, dans l’ordre ; (56) chaque geste à l’auteur de SON événement', () => {
@@ -262,21 +262,21 @@ describe('4d — gestes : hausse, causes successives, auteur de chaque geste', (
       { at: '2026-03-09T10:00:00.000Z', by: 'Compte C', kind: 'seen', cause: 'Serveurs', cost: null, treatedFor: 500 },
     ]);
     expect(texts[0]).toBe(
-      'dépassement apparu le 01/03/2026 (payé 6 500 €, commandé 6 000 €), cause « Licences » (coût 450 €) le 03/03/2026 par Compte A, cause « Serveurs » le 08/03/2026 par Compte B, « vu » pour 500 € le 09/03/2026 par Compte C, présent : expliqué',
+      'dépassement apparu le 01/03/2026 (payé 6 500,00 €, commandé 6 000,00 €), cause « Licences » (coût 450,00 €) le 03/03/2026 par Compte A, cause « Serveurs » le 08/03/2026 par Compte B, « vu » pour 500,00 € le 09/03/2026 par Compte C, présent : expliqué',
     );
   });
 
   it('geste retiré (« vu » remis à vide) et coût saisi seul : gardés comme gestes, avec leur auteur', () => {
     const { eps, texts } = episodes([created('2026-03-01', 'A', F0), upd('2026-03-03', 'A', SEEN), upd('2026-03-04', 'B', { [T.seen]: [true, null] }), upd('2026-03-05', 'C', { [T.cost]: [null, 420] })]);
     expect(eps[0]!.gestures.map((g) => [g.kind, g.by, g.cost])).toEqual([['seen', 'A', null], ['removed', 'B', null], ['cost', 'C', 420]]);
-    expect(texts[0]).toContain('geste retiré le 04/03/2026 par B, coût saisi 420 € le 05/03/2026 par C');
+    expect(texts[0]).toContain('geste retiré le 04/03/2026 par B, coût saisi 420,00 € le 05/03/2026 par C');
   });
 
   it('auteur inconnu (événement sans nom) : « par un compte non connu »', () => {
     const c = created('2026-03-01', 'A', F0);
     const e = upd('2026-03-03', 'A', SEEN);
     const { texts } = episodes([c, { ...e, actorName: null }]);
-    expect(texts[0]).toContain('« vu » pour 500 € le 03/03/2026 par un compte non connu');
+    expect(texts[0]).toContain('« vu » pour 500,00 € le 03/03/2026 par un compte non connu');
   });
 });
 
@@ -288,7 +288,7 @@ describe('4d — départ non connu, événements d’une autre ligne, ordre', ()
     expect(eps).toHaveLength(1);
     expect(eps[0]).toMatchObject({ appearedAt: null, paidAtAppearance: 6500, committedAtAppearance: 6000, present: true });
     expect(eps[0]!.gestures).toHaveLength(1);
-    expect(norm(budgetOverrunEpisodeText(eps[0]!, money, paidOverrunLabel(line, money)))).toBe('dépassement présent au début de l’historique lu (date d’apparition non connue ; payé 6 500 €, commandé 6 000 €), « vu » pour 500 € le 03/03/2026 par A, présent : vu');
+    expect(norm(budgetOverrunEpisodeText(eps[0]!, money, paidOverrunLabel(line, money)))).toBe('dépassement présent au début de l’historique lu (date d’apparition non connue ; payé 6 500,00 €, commandé 6 000,00 €), « vu » pour 500,00 € le 03/03/2026 par A, présent : vu');
   });
 
   it('aucun événement lu pour une ligne en dépassement : l’état présent, départ non connu, aucun geste', () => {
@@ -481,11 +481,11 @@ describe('4d, relance 1 — marque retirée à la main (m2, D25 a), geste hors d
       upd('2026-03-02', 'B', { [T.cause]: [null, 'Port'], [T.treated]: [null, 10], [T.committed]: [null, 6000] }),
       upd('2026-03-05', 'C', { montant_realise: [5000, 6400] }),
     ]);
-    expect(norm(paidOverrunLabel(line, money) ?? '')).toMatch(/revenue.*traitée pour 10 €/);
+    expect(norm(paidOverrunLabel(line, money) ?? '')).toMatch(/revenue.*traitée pour 10,00 €/);
     expect(eps).toHaveLength(1);
     expect(eps[0]).toMatchObject({ appearedAt: '2026-03-05T10:00:00.000Z', paidAtAppearance: 6400, committedAtAppearance: 6000, highest: 400, present: true });
     expect(eps[0]!.gestures).toEqual([{ at: '2026-03-02T10:00:00.000Z', by: 'B', kind: 'cause', cause: 'Port', cost: null, treatedFor: 10, beforeOverrun: true }]);
-    expect(texts[0]).toContain('dépassement apparu le 05/03/2026 (payé 6 400 €, commandé 6 000 €), cause « Port » écrite le 02/03/2026 avant le dépassement, par B, présent : ');
+    expect(texts[0]).toContain('dépassement apparu le 05/03/2026 (payé 6 400,00 €, commandé 6 000,00 €), cause « Port » écrite le 02/03/2026 avant le dépassement, par B, présent : ');
   });
 
   it('(79) geste écrit à la création, sans dépassement, puis dépassement : rattaché de même', () => {
@@ -506,7 +506,7 @@ describe('4d, relance 1 — marque retirée à la main (m2, D25 a), geste hors d
     const { doc: d } = budgetExportDocument({ summary, projectName: 'P', projectCode: null, today: '2026-11-25', footer: 'f', overruns: section });
     const t = d.tables.find((x) => (x.heading ?? '').startsWith('Dépassements ('))!;
     expect(t.heading).toBe('Dépassements (0)');
-    expect(t.rows.map((r) => r.map(norm))).toEqual([['LB-3', 'Licences', '—', '—', '—', '—', 'Cause écrite', 'Port', '—', '10 €', 'B', '02/03/2026', '—', 'geste sans dépassement']]);
+    expect(t.rows.map((r) => r.map(norm))).toEqual([['LB-3', 'Licences', '—', '—', '—', '—', 'Cause écrite', 'Port', '—', '10,00 €', 'B', '02/03/2026', '—', 'geste sans dépassement']]);
   });
 
   it('un geste sous la marque, sans dépassement nouveau, puis dépassement nouveau : rattaché au nouveau, jamais perdu', () => {
@@ -539,8 +539,8 @@ describe('4d, relance 1 — marque retirée à la main (m2, D25 a), geste hors d
     const { doc: d } = budgetExportDocument({ summary, projectName: 'P', projectCode: null, today: '2026-11-25', footer: 'f', overruns });
     const rows = d.tables.find((t) => (t.heading ?? '').startsWith('Dépassements ('))!.rows.map((r) => r.map(norm));
     expect(rows).toEqual([
-      ['LB-3', 'Licences', '—', '—', '—', '—', 'Cause écrite', 'Frais de port', '—', '300 €', '—', '—', '—', `présent : expliqué ; ${BUDGET_OVERRUN_LINE_NO_HISTORY}`],
-      ['LB-10', 'Serveurs', '01/02/2026', '6 500 €', '6 000 €', '500 €', '—', '—', '—', '—', '—', '—', '—', 'présent : de 500 €'],
+      ['LB-3', 'Licences', '—', '—', '—', '—', 'Cause écrite', 'Frais de port', '—', '300,00 €', '—', '—', '—', `présent : expliqué ; ${BUDGET_OVERRUN_LINE_NO_HISTORY}`],
+      ['LB-10', 'Serveurs', '01/02/2026', '6 500,00 €', '6 000,00 €', '500,00 €', '—', '—', '—', '—', '—', '—', '—', 'présent : de 500,00 €'],
     ]);
     expect(JSON.stringify(d)).not.toContain('Compte A');
     expect(d.tables.some((t) => (t.heading ?? '').startsWith('Dépassements — historique'))).toBe(false);
@@ -585,9 +585,9 @@ describe('4d — export : tableau « Dépassements »', () => {
     expect(t.heading).toBe('Dépassements (3)');
     expect(t.columns).toEqual(COLUMNS);
     expect(t.rows.map((r) => r.map(norm))).toEqual([
-      ['LB-3', 'Licences', '01/03/2026', '6 500 €', '6 000 €', '500 €', 'Vu', '—', '—', '500 €', 'Compte A', '03/03/2026', '10/04/2026', 'commande relevée'],
-      ['LB-3', 'Licences', '02/05/2026', '7 300 €', '7 000 €', '300 €', 'Cause écrite', 'Frais de port', '—', '300 €', 'Compte B', '05/05/2026', '—', 'présent : expliqué'],
-      ['LB-10', 'Serveurs', '01/02/2026', '6 500 €', '6 000 €', '500 €', '—', '—', '—', '—', '—', '—', '—', 'présent : de 500 €'],
+      ['LB-3', 'Licences', '01/03/2026', '6 500,00 €', '6 000,00 €', '500,00 €', 'Vu', '—', '—', '500,00 €', 'Compte A', '03/03/2026', '10/04/2026', 'commande relevée'],
+      ['LB-3', 'Licences', '02/05/2026', '7 300,00 €', '7 000,00 €', '300,00 €', 'Cause écrite', 'Frais de port', '—', '300,00 €', 'Compte B', '05/05/2026', '—', 'présent : expliqué'],
+      ['LB-10', 'Serveurs', '01/02/2026', '6 500,00 €', '6 000,00 €', '500,00 €', '—', '—', '—', '—', '—', '—', '—', 'présent : de 500,00 €'],
     ]);
     expect(headings.some((h) => h.startsWith('Dépassements — historique'))).toBe(false);
   });
@@ -627,8 +627,8 @@ describe('4d — export : tableau « Dépassements »', () => {
     expect(t.heading).toBe('Dépassements (2)');
     expect(t.columns).toEqual(COLUMNS);
     expect(t.rows.map((r) => r.map(norm))).toEqual([
-      ['LB-3', 'Licences', '—', '—', '—', '—', 'Cause écrite', 'Frais de port', '—', '300 €', '—', '—', '—', 'présent : expliqué'],
-      ['LB-10', 'Serveurs', '—', '—', '—', '—', '—', '—', '—', '—', '—', '—', '—', 'présent : de 500 €'],
+      ['LB-3', 'Licences', '—', '—', '—', '—', 'Cause écrite', 'Frais de port', '—', '300,00 €', '—', '—', '—', 'présent : expliqué'],
+      ['LB-10', 'Serveurs', '—', '—', '—', '—', '—', '—', '—', '—', '—', '—', '—', 'présent : de 500,00 €'],
     ]);
     expect(typed.tables[at]![0]![9]).toEqual({ kind: 'amount', value: 300 });
     const notice = d.tables[at + 1]!;

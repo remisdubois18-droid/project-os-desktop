@@ -16,7 +16,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { reconciliationOf, type OpportunityData } from '../../src/core/analyses/opportunity';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance';
-import { formatAmount } from '../../src/core/finance/format';
+import { formatAmount, formatMoney } from '../../src/core/finance/format';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { fakePrinter, type FakePrinter } from '../helpers/print';
@@ -139,7 +139,7 @@ describe('suites-v2 — montants du rapprochement figé au PDF, en mode individu
     for (const amount of AMOUNTS) expect(html, amount).toContain(amount);
     expect(html).not.toContain(MENTION);
     // Montants tapés jamais remplacés.
-    expect(html).toContain(`${formatAmount(12_000)} €`);
+    expect(html).toContain(`${formatMoney(12_000)} €`);
     expect(exportCalls()).toEqual(['analysis.get', 'projects.get']);
     expect(calls.filter((m) => m.startsWith('finance.'))).toEqual([]);
   });

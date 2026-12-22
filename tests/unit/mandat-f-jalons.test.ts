@@ -114,7 +114,7 @@ describe('EXT-F-3 — jalons menacés par un prédécesseur en retard (conflits 
     const lines = computeMilestoneWatch([project([amont, jalon])], TODAY, calOf, edges);
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({ ref: 'J3', reason: 'threatened', assignee: 'Bruno Morel', date: '2027-02-01', group: 'milestones' });
-    expect(lines[0]!.threats).toEqual([{ itemId: 'a1', projectId: 'p', ref: 'A1', title: 'Élément a1', message: edges[0]!.conflicts[0]!.message }]);
+    expect(lines[0]!.threats).toEqual([{ itemId: 'a1', projectId: 'p', projectName: 'Médiathèque', ref: 'A1', title: 'Élément a1', message: edges[0]!.conflicts[0]!.message }]);
     expect(lines[0]!.work).toBeDefined(); // compte en jours de travail, comme une ligne des rappels
   });
 

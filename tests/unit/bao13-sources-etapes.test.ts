@@ -187,7 +187,7 @@ describe('BAO-13 étape 2 — résolution et modèle de rendu', () => {
 
   it('totaux du budget : phrase du budget ; compte qui ne lit pas tout le budget : rien (texte vide, aucune valeur absente signalée)', () => {
     const full = ctxOf({ budget: () => ({ configured: true, currency: '€', amounts: [{ label: 'prévu', value: 120000 }, { label: 'commandé', value: 104000 }, { label: 'payé', value: 98500 }] }) });
-    expect(resolveScalar('budget.totals', full).text).toBe(nb('Budget : prévu 120 000 €, commandé 104 000 €, payé 98 500 €'));
+    expect(resolveScalar('budget.totals', full).text).toBe(nb('Budget : prévu 120 000,00 €, commandé 104 000,00 €, payé 98 500,00 €'));
     const b: Binding = { slot: 'totaux_du_budget', kind: 'scalar', source: 'budget.totals', label: 'Budget — Totaux du budget' };
     const omitted = buildRenderModel([b], ctxOf({ budget: () => null }));
     expect(omitted.model.scalars.totaux_du_budget!.text).toBe('');

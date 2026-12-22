@@ -39,7 +39,7 @@
 import type { EarnedValueSummary, WorkloadPeriod, WorkloadPeriodKind } from '../contracts/api/finance';
 import { dayNumber, formatDateFr, fromDayNumber, isIsoDate } from '../domain/dates';
 import { MAX_DATE, MIN_DATE, workWeightBetween, type WorkCalendar } from '../domain/workdays';
-import { formatAmount, roundAmount } from './format';
+import { formatAmount, formatMoney, roundAmount } from './format';
 import { periodOf, periodsBetween } from './workload';
 
 /* ------------------------------------------------------------------------------------------------------------------ Entrées */
@@ -470,9 +470,9 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
       const late = roundAmount(e.late);
       const spent = e.kind === 'line' ? 'payé' : 'réalisé valorisé';
       const parts = [
-        counted !== 0 ? `${spent} compté au coût réel : ${formatAmount(counted)}` : null,
-        undated !== 0 ? (e.kind === 'actual' ? `${formatAmount(undated)}, non compté` : `${spent} sans date, non compté : ${formatAmount(undated)}`) : null,
-        late !== 0 ? `${spent} daté après le ${date}, non compté : ${formatAmount(late)}` : null,
+        counted !== 0 ? `${spent} compté au coût réel : ${formatMoney(counted)}` : null,
+        undated !== 0 ? (e.kind === 'actual' ? `${formatMoney(undated)}, non compté` : `${spent} sans date, non compté : ${formatMoney(undated)}`) : null,
+        late !== 0 ? `${spent} daté après le ${date}, non compté : ${formatMoney(late)}` : null,
       ].filter((x): x is string => x !== null);
       return {
         kind: e.kind,
@@ -494,22 +494,22 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
   const explanations: EarnedValueResult['explanations'] = [
     {
       key: 'plannedValue',
-      text: `Valeur planifiée : ${formatAmount(plannedValue)} — coût budgété du travail prévu jusqu’au ${date} inclus : périodes finies, plus la période en cours au prorata de ses ${dayWord} jusqu’à cette date, plus le prévu des lignes budgétaires datées jusqu’à cette date.`,
+      text: `Valeur planifiée : ${formatMoney(plannedValue)} — coût budgété du travail prévu jusqu’au ${date} inclus : périodes finies, plus la période en cours au prorata de ses ${dayWord} jusqu’à cette date, plus le prévu des lignes budgétaires datées jusqu’à cette date.`,
     },
     {
       key: 'earnedValue',
-      text: `Valeur acquise : ${formatAmount(earnedValue)} — coût budgété du travail fait : avancement de chaque tâche × son coût budgété (terminée : 100 % ; sinon temps passé ÷ (temps passé + reste à faire) quand le reste est saisi — tant que la tâche n’est pas terminée et que personne n’a réestimé son reste à faire, au plus 90 % ; quand le temps passé dépasse le prévu, au plus prévu ÷ passé ; un reste réestimé à la main, même à 0, est respecté (100 % à 0) ; sinon 0 %), plus le prévu des lignes budgétaires terminées.`,
+      text: `Valeur acquise : ${formatMoney(earnedValue)} — coût budgété du travail fait : avancement de chaque tâche × son coût budgété (terminée : 100 % ; sinon temps passé ÷ (temps passé + reste à faire) quand le reste est saisi — tant que la tâche n’est pas terminée et que personne n’a réestimé son reste à faire, au plus 90 % ; quand le temps passé dépasse le prévu, au plus prévu ÷ passé ; un reste réestimé à la main, même à 0, est respecté (100 % à 0) ; sinon 0 %), plus le prévu des lignes budgétaires terminées.`,
     },
     {
       key: 'actualCost',
-      text: `Coût réel : ${formatAmount(actualCost)} — réalisé valorisé daté jusqu’au ${date} inclus, plus le payé des lignes budgétaires datées jusqu’à cette date${
+      text: `Coût réel : ${formatMoney(actualCost)} — réalisé valorisé daté jusqu’au ${date} inclus, plus le payé des lignes budgétaires datées jusqu’à cette date${
         excludedSpentRounded !== 0
-          ? `, dont ${formatAmount(excludedSpentRounded)} de réalisé valorisé ou de payé d’éléments écartés de la valeur acquise (annulés, sans coût, sans date, sans avancement)`
+          ? `, dont ${formatMoney(excludedSpentRounded)} de réalisé valorisé ou de payé d’éléments écartés de la valeur acquise (annulés, sans coût, sans date, sans avancement)`
           : ''
       } ; un réalisé valorisé ou un payé sans date n’est pas compté.`,
     },
-    { key: 'costVariance', text: `Écart de coût : ${formatAmount(costVariance)} — valeur acquise − coût réel (négatif : plus cher que prévu).` },
-    { key: 'scheduleVariance', text: `Écart de délai : ${formatAmount(scheduleVariance)} — valeur acquise − valeur planifiée (négatif : en retard sur le prévu).` },
+    { key: 'costVariance', text: `Écart de coût : ${formatMoney(costVariance)} — valeur acquise − coût réel (négatif : plus cher que prévu).` },
+    { key: 'scheduleVariance', text: `Écart de délai : ${formatMoney(scheduleVariance)} — valeur acquise − valeur planifiée (négatif : en retard sur le prévu).` },
     {
       key: 'cpi',
       text:
@@ -528,14 +528,14 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
     },
     {
       key: 'budgetAtCompletion',
-      text: `Budget à l’achèvement : ${formatAmount(budgetAtCompletion)} — coûts budgétés des tâches comptées, plus le prévu des lignes budgétaires comptées.`,
+      text: `Budget à l’achèvement : ${formatMoney(budgetAtCompletion)} — coûts budgétés des tâches comptées, plus le prévu des lignes budgétaires comptées.`,
     },
     {
       key: 'estimateAtCompletion',
       text:
         estimateAtCompletion === null
           ? `Projection par la valeur acquise ${cpi === null ? notComputable('le coût réel') : notComputable('la valeur acquise', 'nulle')} (le CPI ne permet pas de la calculer).`
-          : `Projection par la valeur acquise : ${formatAmount(estimateAtCompletion)} — budget à l’achèvement ÷ CPI (CPI non arrondi) ; un constat, pas une décision.`,
+          : `Projection par la valeur acquise : ${formatMoney(estimateAtCompletion)} — budget à l’achèvement ÷ CPI (CPI non arrondi) ; un constat, pas une décision.`,
     },
   ];
 
