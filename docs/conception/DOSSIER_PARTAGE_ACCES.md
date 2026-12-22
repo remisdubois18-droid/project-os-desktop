@@ -134,6 +134,9 @@ hors de `s.now()`, `newId()`, `gestureTime()` et `freshTemporary()`, et ne garde
 Les mêmes gestes servent aux lectures : la vue répond, et ce qui manque est apporté par le programme à part, jamais lu directement. Un fichier
 à montrer ou à exporter est copié dans le dossier de passage, et y reste jusqu'à la fin de l'appel.
 
+**Abandonner un geste** n'a qu'une forme : son `signal` (`GestureOptions`). Le programme à part s'arrête au morceau suivant et retire son
+fichier provisoire. Un ordre déjà parti vers un serveur muet ne finit qu'à son retour, comme pour un geste sans réponse.
+
 Dossier muet : la vue rend le code d'un serveur coupé, et le service dit ce qu'il a l'habitude de dire. Les listes et les fiches s'affichent
 depuis la base, sans dire qu'un fichier manque (règle 3).
 
