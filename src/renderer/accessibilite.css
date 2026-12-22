@@ -171,6 +171,10 @@ main.content,
   .page {
     padding: 12px 14px 24px;
   }
+  .studio-editor > .page-header {
+    margin: -12px -14px 14px;
+    padding: 12px 14px 10px;
+  }
 }
 @media (max-width: 620px) {
   /* La liste s'ouvre sous la barre : rien ne doit la couper. */
