@@ -256,12 +256,12 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await expect(direct).toHaveAttribute('data-capture', 'en-cours');
     await expect(panneau).toContainText('Enregistrement en cours');
     await expect(panneau).toContainText('Enregistrement accordé le');
-    await page.waitForTimeout(2_000);
+    await page.waitForTimeout(2_000); // attente voulue : quelques secondes de son enregistrées avant la pause
     await panneau.getByRole('button', { name: 'Pause' }).click();
     await expect(direct).toHaveAttribute('data-capture', 'pause');
     await panneau.getByRole('button', { name: 'Reprendre' }).click();
     await expect(direct).toHaveAttribute('data-capture', 'en-cours');
-    await page.waitForTimeout(2_000);
+    await page.waitForTimeout(2_000); // attente voulue : quelques secondes de son enregistrées avant l'arrêt
     await ecran(page, 'enregistrement en cours');
     await shot(page, 'w3-3-03-capture');
     await panneau.getByRole('button', { name: 'Arrêter et conserver' }).click();
