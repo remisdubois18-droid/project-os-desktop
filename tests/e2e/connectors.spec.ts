@@ -5,13 +5,12 @@
  * réécrit → export d'agenda ICS → fermer, relancer : connexions, état et historique conservés.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { CSV_BOM, csvLines, readCsvCell } from '../../src/core/domain/csv';
 import { decodeBytes, readTable } from '../../src/core/imports';
 import { unfoldIcs } from '../../src/core/connectors/ics';
-import { TEMP_SUFFIX } from '../../src/backend/util/files';
 import { ZipReader } from '../../src/backend/util/zip';
 import type { Item } from '../../src/core/contracts/entities';
 import { dateStyles, readSheet as readXlsxSheet, sharedStrings, workbookSheets } from '../../src/core/imports';
@@ -228,15 +227,15 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   const conflict = page.getByRole('group', { name: `Conflit sur « Échéance » de ${a2.ref} « Choisir le prestataire »` });
   await conflict.getByLabel('Prendre la valeur du fichier').check();
   await expect(r2).toHaveAttribute('data-status', 'update');
-  // Échec d'écriture du fichier (le fichier temporaire ne peut pas être créé) : rien n'est modifié, cause affichée.
-  mkdirSync(`${sheet}${TEMP_SUFFIX}`);
+  // Échec d'écriture du fichier (protégé en écriture) : rien n'est modifié, cause affichée.
+  chmodSync(sheet, 0o444);
   await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'La synchronisation n’a pas été appliquée' })).toContainText('suivi-partage.csv');
   await expect(page.getByRole('alert').filter({ hasText: 'La synchronisation n’a pas été appliquée' })).toContainText('Rien n’a été modifié');
   expect(readSheet(sheet)[3]).toEqual(['', 'Former les agents', '02/11/2026', 'Suspendue', 'nouvelle']);
   await shot(page, 'j02b-echec');
   // Reprise : cause levée, analyse relancée, conflit tranché à nouveau, application.
-  rmSync(`${sheet}${TEMP_SUFFIX}`, { recursive: true });
+  chmodSync(sheet, 0o644);
   await page.getByRole('button', { name: 'Relancer l’analyse' }).click();
   await expect(r2).toHaveAttribute('data-status', 'conflict');
   await conflict.getByLabel('Prendre la valeur du fichier').check();

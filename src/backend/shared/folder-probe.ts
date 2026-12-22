@@ -1,10 +1,10 @@
-/** Contrôle d'un dossier de projet : existe-t-il, est-ce bien le sien, peut-on y écrire. Jamais synchrone, borné par `LocationGate`. */
+/** Contrôle d'un dossier de projet : existe-t-il, est-ce bien le sien, peut-on y écrire. Tourne dans le programme à part (`gestures.ts`). */
 import { readdir, stat, unlink, writeFile } from 'node:fs/promises';
 import { relative } from 'node:path';
-import type { MarkerReading, ProjectFolderCause, ProjectFolderMarker } from '../../../core/contracts/project-folder';
-import { locationOf, type LocationGate } from './location';
+import type { MarkerReading, ProjectFolderCause, ProjectFolderMarker } from '../../core/contracts/project-folder';
+import { locationOf } from './location';
 import { codeOf, ensureDir, hasLinkedDir, isAbsent, readMarker, temporaryIn } from './marker';
-import { SHARED_FOLDER_RULES } from './shared-folder-rules';
+import type { Tick } from './tick';
 
 /** Point d'injection des essais (emplacement muet, plateforme) ; le produit ne le change jamais. */
 export const PROBE_HOOKS: { before?: ((folder: string) => Promise<void>) | undefined } = {};
@@ -77,38 +77,25 @@ export function markerCause(reading: MarkerReading, expected: Expected): Project
  * État du dossier connu d'un projet ; `null` : joignable, bon dossier. `write` : essaie aussi d'y écrire. Cet essai crée puis efface un
  * fichier, que les services de synchronisation voient passer : jamais à chaque rafraîchissement d'un écran.
  */
-export async function probeProjectFolder(
-  gate: LocationGate,
-  { folder, real }: { folder: string; real: string },
-  expected: Expected,
-  own: string,
-  write: boolean,
-): Promise<ProjectFolderCause | null> {
-  const answer = await gate.run<ProjectFolderCause | null>(
-    locationOf(real),
-    async (expired) => {
-      await PROBE_HOOKS.before?.(folder);
-      const absent = await folderPresence(folder, real);
-      if (absent !== null) return absent;
-      let reading: MarkerReading | null;
-      try {
-        reading = await readMarker(folder);
-      } catch (e) {
-        return isDenied(e) ? 'noAccess' : 'location';
-      }
-      // Le dossier du projet est lui-même le point de montage, et il est vide : le disque n'est pas là.
-      if (reading === null) return relative(locationOf(real), real) === '' && (await locationAbsent(locationOf(real))) ? 'location' : 'noMarker';
-      const wrong = markerCause(reading, expected);
-      if (wrong !== null) return wrong;
-      try {
-        if (await hasLinkedDir(folder)) return 'linkedDir';
-      } catch (e) {
-        return isDenied(e) ? 'noAccess' : 'location';
-      }
-      if (!write || expired()) return null;
-      return writeRefusal(folder);
-    },
-    { timeoutMs: SHARED_FOLDER_RULES.probeMs, own },
-  );
-  return 'silent' in answer ? answer.silent : answer.value;
+export async function projectFolderCause({ folder, real, expected, write }: { folder: string; real: string; expected: Expected; write: boolean }, tick: Tick): Promise<ProjectFolderCause | null> {
+  await PROBE_HOOKS.before?.(folder);
+  const absent = await folderPresence(folder, real);
+  if (absent !== null) return absent;
+  let reading: MarkerReading | null;
+  try {
+    reading = await readMarker(folder);
+  } catch (e) {
+    return isDenied(e) ? 'noAccess' : 'location';
+  }
+  // Le dossier du projet est lui-même le point de montage, et il est vide : le disque n'est pas là.
+  if (reading === null) return relative(locationOf(real), real) === '' && (await locationAbsent(locationOf(real))) ? 'location' : 'noMarker';
+  const wrong = markerCause(reading, expected);
+  if (wrong !== null) return wrong;
+  try {
+    if (await hasLinkedDir(folder)) return 'linkedDir';
+  } catch (e) {
+    return isDenied(e) ? 'noAccess' : 'location';
+  }
+  if (!write || tick.late()) return null;
+  return writeRefusal(folder);
 }

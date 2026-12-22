@@ -10,18 +10,37 @@ import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { PROJECT_FOLDER_CAUSES } from '../../../core/contracts/project-folder';
 import { PosError } from '../../../core/contracts/errors';
+import { awayFromQueue } from '../../shared/call-place';
+import { COPY_HOOKS, explainCopy } from '../../shared/files-io';
+import type { GestureArgs, GestureName, GestureResult } from '../../shared/gestures';
 import { sharedDocumentPath } from '../../workspace/integrity';
 import { backupControlOf, type FolderBackup, type FolderBackupControl, type FolderBackupReport } from '../../workspace/project-folders';
 import { blocksReading, type FolderAccess } from './access';
-import { contentOf, COPY_HOOKS, copyToNew, explainCopy, requirePlain } from './files-io';
 import { trackedFiles } from './tracked';
 
 /**
- * Temps laissé au dossier d'un projet. Un dossier muet est abandonné après `SHARED_FOLDER_RULES.chunkMs` ; celui-ci répond, mais si
- * lentement que les autres projets attendraient. Mesuré à 1,3 s par fichier au pire (`DOSSIER_RESEAU_ESSAIS.md`) : plus de mille fichiers.
+ * Temps laissé au dossier d'un projet. Un dossier muet est déjà abandonné par `shared/folders.ts` ; celui-ci répond, mais si lentement
+ * que les autres projets attendraient. Mesuré à 1,3 s par fichier au pire (`DOSSIER_RESEAU_ESSAIS.md`) : plus de mille fichiers.
  */
 export const BACKUP_FOLDER_LIMIT = { ms: 30 * 60_000 };
 const tooSlow = () => new PosError('NOT_FOUND', 'Son dossier répond trop lentement. Vérifiez la connexion à ce dossier, puis refaites une sauvegarde.', { reason: 'tooSlow' });
+
+/**
+ * Rend `work`, ou l'abandon une fois `limit` passée. La course entière se mène hors de la file des opérations de l'écran : abandonné ou
+ * non, le relevé y reprend sa place avant de relire la base.
+ */
+function beforeLimit<T>(limit: number, work: () => Promise<T>): Promise<T> {
+  if (Date.now() >= limit) return Promise.reject(tooSlow());
+  return awayFromQueue(async () => {
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<never>((_, fail) => void (timer = setTimeout(() => fail(tooSlow()), limit - Date.now())));
+    try {
+      return await Promise.race([work(), late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+}
 
 /** Arrête un relevé dont plus personne n'a besoin : sauvegarde annulée, Espace de travail fermé. */
 function requireWanted(access: FolderAccess, control: FolderBackupControl | null): void {
@@ -33,7 +52,14 @@ function requireWanted(access: FolderAccess, control: FolderBackupControl | null
 async function collectBackup(access: FolderAccess, control: FolderBackupControl | null, spent: Map<string, number>): Promise<FolderBackup> {
   const { s } = access;
   const directory = mkdtempSync(join(control?.workDir() ?? tmpdir(), 'project-os-sauvegarde-'));
-  const out: FolderBackup = { files: [], projects: [], dispose: () => rmSync(directory, { recursive: true, force: true }) };
+  const dispose = () => {
+    try {
+      rmSync(directory, { recursive: true, force: true });
+    } catch {
+      /* copie abandonnée, encore tenue par le programme des dossiers partagés : part avec le dossier de travail de la sauvegarde */
+    }
+  };
+  const out: FolderBackup = { files: [], projects: [], dispose };
   try {
     let n = 0;
     for (const row of access.rows()) {
@@ -44,17 +70,7 @@ async function collectBackup(access: FolderAccess, control: FolderBackupControl 
       control?.onProject?.(name);
       const started = Date.now();
       const limit = started + BACKUP_FOLDER_LIMIT.ms - (spent.get(row.project_id) ?? 0);
-      const bounded = async <T>(work: Promise<T>): Promise<T> => {
-        work.catch(() => undefined);
-        if (Date.now() >= limit) throw tooSlow();
-        let timer: NodeJS.Timeout | undefined;
-        const late = new Promise<never>((_, fail) => void (timer = setTimeout(() => fail(tooSlow()), limit - Date.now())));
-        try {
-          return await Promise.race([work, late]);
-        } finally {
-          clearTimeout(timer);
-        }
-      };
+      const ask = <N extends GestureName>(gesture: N, args: GestureArgs<N>): Promise<GestureResult<N>> => beforeLimit(limit, () => access.ask(row, gesture, args));
       const cause = await access.probe(row, false);
       if (blocksReading(cause)) {
         report.message = PROJECT_FOLDER_CAUSES[cause].message;
@@ -66,8 +82,8 @@ async function collectBackup(access: FolderAccess, control: FolderBackupControl 
           requireWanted(access, control);
           const place = access.placeOf(file.rel);
           if (place === null) continue;
-          await requirePlain(place.root, relative(place.root, place.path).split(sep).join('/'));
-          const now = await bounded(contentOf(place.path));
+          const from = { root: place.root, name: relative(place.root, place.path).split(sep).join('/') };
+          const now = await ask('content', from);
           if (now === null) {
             report.missing.push(file.label);
             continue;
@@ -78,7 +94,7 @@ async function collectBackup(access: FolderAccess, control: FolderBackupControl 
           let content = now;
           if (abs === null) {
             abs = join(directory, String(n++));
-            const copied = await bounded(copyToNew(place.path, abs));
+            const copied = await ask('bring', { from, target: abs, reread: false });
             if (copied === null) {
               report.missing.push(file.label);
               continue;

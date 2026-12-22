@@ -494,7 +494,9 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
       )}
       {d.workingCopy === 'unreachable' && (
         <div className="banner banner-warning" role="status">
-          Le fichier de ce document ne peut pas être lu : le dossier du projet est absent, ou un autre logiciel tient le fichier. La carte « Dossier du projet » de la Fiche projet dit si le dossier répond.
+          {d.inProjectFolder === true
+            ? 'Le fichier de ce document ne peut pas être lu : le dossier du projet est absent, ou un autre logiciel tient le fichier. La carte « Dossier du projet » de la Fiche projet dit si le dossier répond.'
+            : 'Le dossier des documents ne répond pas : ce fichier ne peut pas être lu pour l’instant. Paramètres > Dossier des documents dit si le dossier répond.'}
         </div>
       )}
       {d.workingCopy === 'missing' && d.inProjectFolder === true && (

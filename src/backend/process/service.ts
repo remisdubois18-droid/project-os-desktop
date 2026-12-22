@@ -27,7 +27,7 @@ import { registerNodeProcessHost, type NodeChild, type NodeProcessHost } from '.
 import { registerPdfPageReader } from '../util/pdf-text';
 import { projectFoldersOf } from '../workspace/project-folders';
 import { documentsFolderOf } from '../workspace/integrity';
-import type { BackendInit, BackendMirror, InvokeRequest, NodeForkRequest, NodeOut, SettingsPatch } from './protocol';
+import type { BackendInit, BackendMirror, InvokeRequest, NodeForkRequest, NodeMessage, NodeOut, SettingsPatch } from './protocol';
 import type { RpcPeer } from './rpc';
 
 export interface BackendService {
@@ -335,6 +335,7 @@ function relayedNodeHost(peer: RpcPeer): NodeProcessHost {
     setImmediate(() => emit(c.events));
   };
   peer.on<NodeOut>('node.out', ({ id, stream, chunk }) => children.get(id)?.[stream].write(Buffer.from(chunk)));
+  peer.on<NodeMessage>('node.message', ({ id, message }) => children.get(id)?.events.emit('message', message));
   peer.on<{ id: number; code: number | null }>('node.exit', ({ id, code }) => finish(id, (e) => e.emit('exit', code)));
   peer.on<{ id: number; message: string }>('node.error', ({ id, message }) => finish(id, (e) => e.emit('error', new Error(message))));
   return {
@@ -350,6 +351,9 @@ function relayedNodeHost(peer: RpcPeer): NodeProcessHost {
         stderr,
         kill: () => {
           if (children.has(id)) peer.emit('node.kill', { id });
+        },
+        send: (message: unknown) => {
+          if (children.has(id)) peer.emit('node.send', { id, message } satisfies NodeMessage);
         },
       }) as EventEmitter & NodeChild;
     },

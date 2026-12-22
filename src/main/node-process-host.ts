@@ -55,6 +55,7 @@ export const electronNodeProcessHost: NodeProcessHost = {
       s.once('error', close);
     }
     let alive = true;
+    child.on('message', (m: unknown) => events.emit('message', m));
     // ATQ-04 : plafond de mémoire surveillé (les options de Node sont ignorées par un processus utilitaire) ; au-delà, arrêt.
     let stopWatch = (): void => undefined;
     if (options.maxMemoryBytes !== undefined) {
@@ -98,6 +99,9 @@ export const electronNodeProcessHost: NodeProcessHost = {
       pid: child.pid,
       kill: () => {
         if (alive) child.kill();
+      },
+      send: (message: unknown) => {
+        if (alive) child.postMessage(message);
       },
     });
   },

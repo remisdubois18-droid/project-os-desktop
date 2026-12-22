@@ -50,9 +50,6 @@ const DECLARED_EXCEPTIONS = [
   { from: 'backend/modules/projectcopy/copy.ts', to: 'backend/modules/projectfile/signature.ts', names: ['ensureOwnSigner', 'verifyHeaderSignature'] },
   { from: 'backend/modules/projectcopy/index.ts', to: 'backend/modules/projectfolder/index.ts', names: ['projectFolderService'] },
   { from: 'backend/modules/projectcopy/keys.ts', to: 'backend/modules/projectfolder/access.ts', names: ['FolderAccess', 'FolderRow'] },
-  { from: 'backend/modules/projectcopy/keys.ts', to: 'backend/modules/projectfolder/location.ts', names: ['locationOf'] },
-  { from: 'backend/modules/projectcopy/keys.ts', to: 'backend/modules/projectfolder/marker.ts', names: ['codeOf', 'ensureDir', 'readSmall', 'writeWhole'] },
-  { from: 'backend/modules/projectcopy/keys.ts', to: 'backend/modules/projectfolder/shared-folder-rules.ts', names: ['SHARED_FOLDER_RULES'] },
   // F2 (dépôt dans le dossier partagé) : le dépôt contrôle que le Dossier des documents est joignable et inscriptible par le contrôle
   // borné du module des documents, sans le recopier ; passage accordé le 2026-10-29 par ORCH (P-6).
   { from: 'backend/modules/projectfile/shared.ts', to: 'backend/modules/documents/folder.ts', names: ['probeFolder'] },

@@ -2,11 +2,12 @@
  * Documents — copie en flux des fichiers, sources choisies et refus de place, partagés par les couches du service (`service.ts`, US-053).
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { chmodSync, closeSync, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readSync, renameSync, statSync, unlinkSync, writeSync, type BigIntStats, type Stats } from 'node:fs';
-import { basename, dirname, extname, join, relative, sep } from 'node:path';
+import { chmodSync, closeSync, fstatSync, fsyncSync, lstatSync, openSync, readSync, statSync, unlinkSync, writeSync, type BigIntStats, type Stats } from 'node:fs';
+import { basename, extname, join, relative, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
-import { makeWritable, publishWithoutReplace, TEMP_SUFFIX } from '../../util/files';
+import { makeWritable, publishWithoutReplace, renameWithRetrySync, TEMP_SUFFIX } from '../../util/files';
+import { ensureFolderOf, presentSync, writeRefusal } from '../../util/temp-files';
 import { openNoFollowSync, READ_NONBLOCK, readBoundedFile } from '../../util/bounded-file';
 import { samePlace } from '../../util/place';
 import { MOUNT_ADVICE } from '../../workspace/mount-port';
@@ -65,14 +66,16 @@ export function systemCodeOf(e: unknown): string | undefined {
 
 /**
  * Échec d'une écriture dans l'espace pendant une copie : place insuffisante (`ENOSPC`, `EDQUOT`) dite telle quelle, avec
- * ce qui n'a pas été fait (`what`) ; autre échec : message commun d'écriture (fichier ouvert dans un éditeur ?).
+ * ce qui n'a pas été fait (`what`) ; avec `target`, fichier ouvert ailleurs, dossier muet et nom trop long sont dits aussi
+ * (`writeRefusal`) ; autre échec : message commun d'écriture (fichier ouvert dans un éditeur ?).
  */
-export function copyWriteFailure(e: unknown, what: string): PosError {
+export function copyWriteFailure(e: unknown, what: string, target?: { path: string; replacing?: boolean }): PosError {
   if (PosError.is(e)) return e;
   const code = systemCodeOf(e);
   if (code && NO_SPACE_CODES.has(code)) {
     return new PosError('INTERNAL', `Place insuffisante sur le disque de l’espace : ${what} ; rien n’a été remplacé. Libérez de la place, puis réessayez.`, { systemCode: code });
   }
+  if (target) return writeRefusal(e, target.path, WRITE_FAILURE, target.replacing);
   return new PosError('INTERNAL', WRITE_FAILURE, { message: e instanceof Error ? e.message : String(e), ...(code ? { systemCode: code } : {}) });
 }
 
@@ -97,15 +100,16 @@ export const tempBeside = (target: string): string => `${target}.${randomUUID()}
  * (éditeur qui enregistre) ; `longer` si elle dépasse `maxBytes` (lecture arrêtée là). Une écriture impossible (place
  * insuffisante, droits) lève un refus explicite (`copyWriteFailure`). Hors d'une copie réussie, `temp` est retiré.
  */
-export function copyToNewFile(source: string, temp: string, what: string, opts: { noFollow?: boolean; maxBytes?: number } = {}): CopyOutcome {
+export function copyToNewFile(source: string, temp: string, what: string, opts: { noFollow?: boolean; maxBytes?: number; unread?: (e: unknown) => void } = {}): CopyOutcome {
   let input: number;
   try {
     input = opts.noFollow ? openNoFollowSync(source, READ_NONBLOCK) : openSync(source, READ_NONBLOCK);
   } catch (e) {
+    opts.unread?.(e);
     return isAbsent(e) ? 'absent' : 'unreadable';
   }
   try {
-    return copyFdToNewFile(input, temp, what, opts.maxBytes === undefined ? {} : { maxBytes: opts.maxBytes });
+    return copyFdToNewFile(input, temp, what, { ...(opts.maxBytes === undefined ? {} : { maxBytes: opts.maxBytes }), ...(opts.unread ? { unread: opts.unread } : {}) });
   } finally {
     closeSync(input);
   }
@@ -119,7 +123,7 @@ export function copyToNewFile(source: string, temp: string, what: string, opts: 
  * processus, comme avant). Mêmes résultats que `copyToNewFile` ; hors d'une copie réussie, `temp` est retiré s'il a été créé ici.
  * Une copie par genre (CH-12) : la copie asynchrone est `copyFileAtomic` (`util/files.ts`) ; aucune des deux n'appelle l'autre.
  */
-export function copyFdToNewFile(input: number, temp: string, what: string, opts: { maxBytes?: number; mode?: number } = {}): CopyOutcome {
+export function copyFdToNewFile(input: number, temp: string, what: string, opts: { maxBytes?: number; mode?: number; unread?: (e: unknown) => void } = {}): CopyOutcome {
   let output: number | null = null;
   let created = false;
   let complete = false;
@@ -132,11 +136,11 @@ export function copyFdToNewFile(input: number, temp: string, what: string, opts:
     }
     if (!before.isFile()) return 'unreadable';
     try {
-      mkdirSync(dirname(temp), { recursive: true });
+      ensureFolderOf(temp);
       output = opts.mode === undefined ? openSync(temp, 'wx') : openSync(temp, 'wx', opts.mode);
       created = true;
     } catch (e) {
-      throw copyWriteFailure(e, what);
+      throw copyWriteFailure(e, what, { path: temp });
     }
     const hash = createHash('sha256');
     const chunk = (copyChunk ??= Buffer.allocUnsafe(DOCUMENT_CHUNK_BYTES));
@@ -145,7 +149,8 @@ export function copyFdToNewFile(input: number, temp: string, what: string, opts:
       let n: number;
       try {
         n = documentCopyIo.read(input, chunk);
-      } catch {
+      } catch (e) {
+        opts.unread?.(e);
         return 'unreadable';
       }
       if (n === 0) break;
@@ -157,7 +162,7 @@ export function copyFdToNewFile(input: number, temp: string, what: string, opts:
       try {
         for (let done = 0; done < n; ) done += documentCopyIo.write(output, done === 0 ? chunk : chunk.subarray(done), n - done);
       } catch (e) {
-        throw copyWriteFailure(e, what);
+        throw copyWriteFailure(e, what, { path: temp });
       }
     }
     try {
@@ -171,7 +176,7 @@ export function copyFdToNewFile(input: number, temp: string, what: string, opts:
       output = null;
       closeSync(fd);
     } catch (e) {
-      throw copyWriteFailure(e, what);
+      throw copyWriteFailure(e, what, { path: temp });
     }
     complete = true;
     return { size: total, sha256: hash.digest('hex') };
@@ -193,11 +198,11 @@ export function copyFdToNewFile(input: number, temp: string, what: string, opts:
  */
 export function publishVersionFile(staged: StagedFile, target: string): void {
   try {
-    mkdirSync(dirname(target), { recursive: true });
+    ensureFolderOf(target);
     publishWithoutReplace(staged.path, target);
   } catch (e) {
     if (PosError.is(e) && e.code === 'CONFLICT') throw new PosError('CONFLICT', 'Un fichier de version existe déjà à cet emplacement : rien n’a été remplacé.', { target });
-    throw copyWriteFailure(e, 'la version n’a pas été enregistrée');
+    throw copyWriteFailure(e, 'la version n’a pas été enregistrée', { path: target });
   }
   chmodSync(target, 0o444);
 }
@@ -208,8 +213,10 @@ export function publishVersionFile(staged: StagedFile, target: string): void {
  * remplacement échoue (fichier encore ouvert dans un éditeur ?).
  */
 export function replaceWithFile(temp: string, target: string): void {
+  let replacing = false;
   try {
-    if (existsSync(target)) {
+    replacing = presentSync(target);
+    if (replacing) {
       makeWritable(target);
       try {
         chmodSync(temp, statSync(target).mode & 0o7777);
@@ -217,10 +224,10 @@ export function replaceWithFile(temp: string, target: string): void {
         /* droits par défaut */
       }
     }
-    renameSync(temp, target);
+    renameWithRetrySync(temp, target);
   } catch (e) {
     removeTemp(temp);
-    throw copyWriteFailure(e, 'la copie de travail n’a pas été remplacée');
+    throw copyWriteFailure(e, 'la copie de travail n’a pas été remplacée', { path: target, replacing });
   }
 }
 
@@ -234,11 +241,12 @@ export function copyCheckedTo(
   target: string,
   expected: { size: number; sha256: string },
   what: string,
-  refuse: { missing: (outcome: 'absent' | 'unreadable') => PosError; altered: () => PosError },
+  refuse: { missing: (outcome: 'absent' | 'unreadable', cause: unknown) => PosError; altered: () => PosError },
 ): void {
   const temp = tempBeside(target);
-  const copied = copyToNewFile(source, temp, what, { maxBytes: expected.size });
-  if (copied === 'absent' || copied === 'unreadable') throw refuse.missing(copied);
+  let cause: unknown;
+  const copied = copyToNewFile(source, temp, what, { maxBytes: expected.size, unread: (e) => (cause = e) });
+  if (copied === 'absent' || copied === 'unreadable') throw refuse.missing(copied, cause);
   if (copied === 'longer' || copied.size !== expected.size || copied.sha256 !== expected.sha256) {
     removeTemp(temp);
     throw refuse.altered();
