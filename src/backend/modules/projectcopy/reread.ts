@@ -63,7 +63,7 @@ export async function rereadCopy(dir: AppDir, name: string, ring: ProjectKeyring
           if (line.length > PROJECT_COPY_LIMITS.headerBytes) throw copyError('altered');
           continue;
         }
-        header = headerOf(line.subarray(0, eol), ring);
+        header = headerOf(line.subarray(0, eol + 1), ring);
         if (!whole) return { sealed, header, size };
         body.update(line.subarray(eol + 1));
         bytes += line.length - eol - 1;

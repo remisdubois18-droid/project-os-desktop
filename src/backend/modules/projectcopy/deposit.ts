@@ -53,6 +53,8 @@ export const COPY_TIMES = {
   lockMs: 2_000,
   /** Après l'ouverture, le temps que la personne retrouve son écran. */
   openMs: 15_000,
+  /** Projet quitté, dossier choisi ou revenu : le geste en cours finit d'abord. */
+  soonMs: 2_000,
   /** Nouvel essai d'une copie en attente ; le retour du dossier en fait un aussitôt. */
   retryMs: 10 * 60_000,
   tickMs: 5_000,
@@ -169,8 +171,7 @@ export class ProjectCopies {
   soon(projectId: string): void {
     if (this.s.isClosed || !this.access.hasFolder(projectId)) return;
     const now = Date.now();
-    this.due.set(projectId, { first: this.due.get(projectId)?.first ?? now, last: now - COPY_TIMES.idleMs, notBefore: 0 });
-    setImmediate(() => this.tick());
+    this.due.set(projectId, { first: this.due.get(projectId)?.first ?? now, last: now - COPY_TIMES.idleMs, notBefore: now + COPY_TIMES.soonMs });
   }
 
   /** La personne quitte le projet : ses changements partent sans attendre ; rien n'a changé, rien ne se fait. */

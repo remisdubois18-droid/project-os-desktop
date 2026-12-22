@@ -1,7 +1,7 @@
 /**
  * D-485, chantier `etat-depose`, demande A : la clé de chaque dossier de projet et sa copie chiffrée, sur de vrais espaces et de vrais
- * dossiers temporaires. Aucun vrai serveur de fichiers : un dossier absent est un dossier renommé. Le produit ne tire encore aucune clé
- * (demande B) : l'essai appelle le service du module, comme le fera le dépôt.
+ * dossiers temporaires. Aucun vrai serveur de fichiers : un dossier absent est un dossier renommé. Le dépôt
+ * automatique est essayé dans `copie-deposee.test.ts` : ici, l'essai appelle le service du module.
  */
 import { randomUUID } from 'node:crypto';
 import { cpSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -12,6 +12,7 @@ import type { MemorySecretStore } from '../../src/backend/app/secrets';
 import { projectKeysOf } from '../../src/backend/modules/projectcopy';
 import { buildProjectCopy, copyJudge, openProjectCopy, strangerJudge, type ProjectCopy } from '../../src/backend/modules/projectcopy/copy';
 import { sha256Hex } from '../../src/backend/modules/projectcopy/crypto';
+import { COPY_TIMES, ProjectCopies } from '../../src/backend/modules/projectcopy/deposit';
 import { drawProjectKey, openWithPassword, openWithRecovery, openWithWorkspace, parseKeyFile, renewProjectKey, serializeKeyFile, withProjectPassword, type ProjectKeyFile, type ProjectKeyring, type ProjectsKey } from '../../src/backend/modules/projectcopy/key-file';
 import { openSealedFile } from '../../src/backend/modules/projectcopy/sealed-file';
 import { applyProjectFile } from '../../src/backend/modules/projectfile/apply';
@@ -46,6 +47,9 @@ const attach = (app: BackendApp, id: string, path: string) => call(app, 'project
 const newProject = async (app: BackendApp, name: string) => (await call(app, 'projects.create', { name, methodKey: METHOD_KEY })).id as string;
 
 beforeEach(async () => {
+  // Le dépôt automatique a ses propres essais : ici, chaque geste est appelé par l'essai.
+  COPY_TIMES.tickMs = 24 * 3600_000;
+  vi.spyOn(ProjectCopies.prototype, 'settle').mockResolvedValue();
   env = testEnv();
   a = await poste(env, 'Alice');
   projectId = await newProject(a.app, 'École Jaurès');

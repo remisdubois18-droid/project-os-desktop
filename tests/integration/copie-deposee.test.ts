@@ -1,0 +1,518 @@
+/**
+ * D-485, chantier `etat-depose`, demande B : la copie d'un projet se dépose toute seule dans son dossier. Vrais espaces, vrais dossiers
+ * temporaires ; un dossier absent est un dossier renommé, une coupure est posée par `COPY_HOOKS`. Aucun vrai serveur de fichiers ici.
+ */
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { hostname, userInfo } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { projectKeysOf } from '../../src/backend/modules/projectcopy';
+import { copyJudge, openProjectCopy } from '../../src/backend/modules/projectcopy/copy';
+import { COPY_TIMES } from '../../src/backend/modules/projectcopy/deposit';
+import { COPY_HOOKS } from '../../src/backend/modules/projectfolder/files-io';
+import { projectFoldersOf } from '../../src/backend/workspace/project-folders';
+import { parseProjectCopyName, PROJECT_HOLDER_FILE, type ProjectCopyState } from '../../src/core/contracts/project-copy';
+import type { ProjectFileBody } from '../../src/core/contracts/project-file';
+import { METHOD_KEY, poste, sql, testEnv, type TestEnv } from './f1a-montage';
+
+type Station = { app: BackendApp; directory: string; secrets: MemorySecretStore };
+/** Mot de passe que `poste` donne à chaque espace d'essai. */
+const SPACE_PW = 'essai-chiffrement';
+const TIMES = { ...COPY_TIMES };
+
+let env: TestEnv;
+let a: Station;
+let folder: string;
+let projectId: string;
+
+const call = (app: BackendApp, m: string, p?: unknown): Promise<any> => (app.call as (m: string, p?: unknown) => Promise<any>).call(app, m, p);
+const state = (app = a.app, id = projectId): Promise<ProjectCopyState> => call(app, 'projectcopy.state', { projectId: id });
+const update = (app = a.app, id = projectId): Promise<ProjectCopyState> => call(app, 'projectcopy.update', { projectId: id });
+const work = async (title: string, app = a.app) => (await call(app, 'items.create', { projectId, typeKey: 'action', title })).id as string;
+const inside = (path = folder) => readdirSync(join(path, '.project-os')).sort();
+const copies = (path = folder) => inside(path).filter((name) => parseProjectCopyName(name) !== null);
+const at = (name: string, path = folder) => join(path, '.project-os', name);
+/** Ouvre une copie avec la clé de l'espace ; rend les titres d'éléments qu'elle contient. */
+const titlesIn = async (name: string, station: Station = a): Promise<string[]> => {
+  const ring = projectKeysOf(station.app.requireSession()).ring(projectId)!;
+  const { bodyValue } = await openProjectCopy(readFileSync(at(name)), ring, copyJudge(station.app.requireSession(), station.secrets, projectKeysOf(station.app.requireSession()), ring.folderId));
+  const items = (bodyValue as ProjectFileBody).tables.find((t) => t.name === 'items')!;
+  const title = items.columns.indexOf('title');
+  return items.rows.map((r) => String(r[title]));
+};
+/** Dossiers des copies posées, d'après la base. */
+const recorded = (app = a.app) => sql<{ file_name: string; state: string }>(app, 'SELECT file_name, state FROM project_copies ORDER BY made_at');
+
+beforeEach(async () => {
+  Object.assign(COPY_TIMES, TIMES, { tickMs: 24 * 3600_000 });
+  env = testEnv();
+  a = await poste(env, 'Alice');
+  projectId = (await call(a.app, 'projects.create', { name: 'École Jaurès', methodKey: METHOD_KEY })).id;
+  folder = join(env.root, 'entreprise', 'École');
+  mkdirSync(folder, { recursive: true });
+  await call(a.app, 'projectfolder.move', { projectId, folderPath: folder });
+});
+afterEach(() => {
+  delete COPY_HOOKS.step;
+  Object.assign(COPY_TIMES, TIMES);
+  env.cleanup();
+});
+
+describe('dépôt', () => {
+  it('le bouton dépose une copie relue, qui s’ouvre et contient le travail', async () => {
+    expect(await state()).toMatchObject({ status: 'never', copyAt: null });
+    await work('Commander les tables');
+    const done = await update();
+    expect(done).toMatchObject({ status: 'upToDate', waiting: null, others: [], late: false, running: false });
+    expect(copies()).toHaveLength(1);
+    expect(await titlesIn(copies()[0]!)).toContain('Commander les tables');
+    expect(recorded()).toEqual([{ file_name: copies()[0], state: 'placed' }]);
+  });
+
+  it('rien n’a changé : le bouton relit la copie en place, sans en faire une autre ni toucher un fichier', async () => {
+    await update();
+    const before = inside().map((name) => readFileSync(at(name)).toString('base64'));
+    expect(await update()).toMatchObject({ status: 'upToDate' });
+    expect(inside().map((name) => readFileSync(at(name)).toString('base64'))).toEqual(before);
+  });
+
+  it('un changement se voit aussitôt ; trois copies au plus, chacune s’ouvre', async () => {
+    for (let i = 1; i <= 5; i++) {
+      await work(`Étape ${i}`);
+      expect((await state()).status).toBe(i === 1 ? 'never' : 'behind');
+      await update();
+    }
+    expect(copies()).toHaveLength(3);
+    expect(recorded()).toHaveLength(3);
+    const seen = await Promise.all(copies().map((name) => titlesIn(name)));
+    expect(seen.map((titles) => titles.filter((t) => t.startsWith('Étape')).length).sort()).toEqual([3, 4, 5]);
+  });
+});
+
+describe('quand', () => {
+  it('après un temps sans changement, jamais avant ; rien de plus ensuite', async () => {
+    Object.assign(COPY_TIMES, { tickMs: 20, idleMs: 400, openMs: 0, soonMs: 0 });
+    await call(a.app, 'workspace.close', {});
+    await call(a.app, 'workspace.open', { directory: a.directory, password: SPACE_PW });
+    await vi.waitFor(async () => expect((await state()).status).toBe('upToDate'), 5_000);
+    const first = copies();
+    for (let i = 0; i < 6; i++) {
+      await work(`Saisie ${i}`);
+      await new Promise((done) => setTimeout(done, 100));
+      expect(copies()).toEqual(first);
+    }
+    await vi.waitFor(async () => expect((await state()).status).toBe('upToDate'), 5_000);
+    expect(copies()).toHaveLength(first.length + 1);
+    const after = inside();
+    await new Promise((done) => setTimeout(done, 700));
+    expect(inside()).toEqual(after);
+  });
+
+  it('travail continu : une copie quand même au bout du temps fixé', async () => {
+    Object.assign(COPY_TIMES, { tickMs: 20, idleMs: 60_000, atMostMs: 300, calmMs: 0, openMs: 3600_000 });
+    await call(a.app, 'workspace.close', {});
+    const before = copies().length;
+    await call(a.app, 'workspace.open', { directory: a.directory, password: SPACE_PW });
+    Object.assign(COPY_TIMES, { openMs: 0 });
+    // L'ouverture a mis le projet en attente ; un changement le remet au régime ordinaire.
+    await update();
+    await vi.waitFor(async () => {
+      await work('Encore');
+      expect(copies().length).toBeGreaterThan(before + 1);
+    }, { timeout: 5_000, interval: 50 });
+  });
+
+  it('à la fermeture de l’Espace de travail, ce qui a changé part avant ; rien n’a changé, rien n’est écrit', async () => {
+    await work('Dernière minute');
+    await call(a.app, 'workspace.close', {});
+    expect(copies()).toHaveLength(1);
+    await call(a.app, 'workspace.open', { directory: a.directory, password: SPACE_PW });
+    expect(await state()).toMatchObject({ status: 'upToDate' });
+    expect(await titlesIn(copies()[0]!)).toContain('Dernière minute');
+    const before = inside();
+    await call(a.app, 'workspace.close', {});
+    expect(inside()).toEqual(before);
+  });
+
+  it('à l’arrêt de l’application et au verrouillage aussi', async () => {
+    await call(a.app, 'workspace.rememberOnStation', { remember: false, password: SPACE_PW });
+    await work('Avant la pause');
+    expect(await a.app.lockWorkspace('idle')).toBe('locked');
+    expect(copies()).toHaveLength(1);
+    await call(a.app, 'workspace.open', { directory: a.directory, password: SPACE_PW });
+    await work('Avant le soir');
+    await a.app.shutdown();
+    expect(copies()).toHaveLength(2);
+  });
+});
+
+describe('dossier absent, disque plein, coupure', () => {
+  const away = () => `${folder} (débranché)`;
+
+  it('dossier absent : dit, sans gêner le travail ni la fermeture ; repris au retour du dossier', async () => {
+    await update();
+    const first = await state();
+    renameSync(folder, away());
+    await work('Hors ligne');
+    expect(await update()).toMatchObject({ status: 'waiting', copyAt: first.copyAt, waiting: { cause: 'gone' }, late: false });
+    const t0 = Date.now();
+    await call(a.app, 'workspace.close', {});
+    expect(Date.now() - t0).toBeLessThan(3_000);
+    expect(existsSync(folder)).toBe(false);
+    renameSync(away(), folder);
+    Object.assign(COPY_TIMES, { tickMs: 20, openMs: 0 });
+    await call(a.app, 'workspace.open', { directory: a.directory, password: SPACE_PW });
+    await vi.waitFor(async () => expect(await state()).toMatchObject({ status: 'upToDate', waiting: null }), 5_000);
+    expect(await titlesIn(copies().find((name) => name !== recorded()[0]!.file_name)!)).toContain('Hors ligne');
+  });
+
+  it('dossier rebranché pendant le travail : le premier contrôle qui répond relance la copie', async () => {
+    Object.assign(COPY_TIMES, { tickMs: 20, soonMs: 0 });
+    await call(a.app, 'workspace.close', {});
+    Object.assign(COPY_TIMES, { openMs: 3600_000 });
+    renameSync(folder, away());
+    await call(a.app, 'workspace.open', { directory: a.directory, password: SPACE_PW });
+    await work('Pendant l’absence');
+    await update();
+    expect((await state()).status).toBe('waiting');
+    renameSync(away(), folder);
+    await call(a.app, 'projectfolder.state', { projectId });
+    await vi.waitFor(async () => expect((await state()).status).toBe('upToDate'), 5_000);
+  });
+
+  it.each([
+    ['disque plein', 'copy', 'ENOSPC', 'full'],
+    ['droit d’écrire perdu', 'publish', 'EACCES', 'noWrite'],
+    ['serveur coupé', 'publish', 'ENETUNREACH', 'location'],
+  ])('%s : la copie d’avant reste lisible, aucun fichier provisoire, jamais « à jour »', async (_what, step, code, cause) => {
+    await work('Première');
+    await update();
+    const before = copies();
+    const copyAt = (await state()).copyAt;
+    await work('Deuxième');
+    COPY_HOOKS.step = (name, path) => {
+      if (name === step && path.includes('copie-')) throw Object.assign(new Error(code), { code });
+    };
+    expect(await update()).toMatchObject({ status: 'waiting', waiting: { cause }, copyAt });
+    expect(copies()).toEqual(before);
+    expect(inside().filter((name) => name.startsWith('provisoire'))).toEqual([]);
+    expect(await titlesIn(before[0]!)).toContain('Première');
+    delete COPY_HOOKS.step;
+    expect(await update()).toMatchObject({ status: 'upToDate', waiting: null });
+    expect(copies()).toHaveLength(2);
+  });
+
+  it('dossier retiré au milieu : rien n’est écrit ailleurs, la copie attend', async () => {
+    await update();
+    await work('Au milieu');
+    COPY_HOOKS.step = (name, path) => {
+      if (name === 'publish' && path.includes('copie-')) renameSync(folder, away());
+    };
+    expect((await update()).status).toBe('waiting');
+    expect(existsSync(folder)).toBe(false);
+    expect(copies(away())).toHaveLength(1);
+  });
+
+  it('arrêt brutal entre la pose et l’inscription : la copie est relue, puis compte', async () => {
+    await work('Juste avant la panne');
+    COPY_HOOKS.step = (name, path) => {
+      if (name === 'verify' && path.includes('copie-')) throw Object.assign(new Error('panne'), { code: 'EIO' });
+    };
+    expect((await update()).status).toBe('waiting');
+    delete COPY_HOOKS.step;
+    expect(recorded().map((r) => r.state)).toEqual(['placing']);
+    const [placed] = copies();
+    expect(await update()).toMatchObject({ status: 'upToDate', others: [] });
+    expect(copies()).toEqual([placed]);
+    expect(recorded()).toEqual([{ file_name: placed, state: 'placed' }]);
+  });
+
+  it('copie qui ne se relit pas : retirée, jamais annoncée', async () => {
+    COPY_HOOKS.step = (name, path) => {
+      if (name !== 'verify' || !path.includes('copie-')) return;
+      const bytes = readFileSync(path);
+      bytes[bytes.length - 20]! ^= 1;
+      writeFileSync(path, bytes);
+    };
+    expect(await update()).toMatchObject({ status: 'waiting', copyAt: null, waiting: { cause: 'notReadBack' } });
+    expect(copies()).toEqual([]);
+    expect(recorded()).toEqual([]);
+  });
+
+  it('fermeture trop courte : abandonnée sans rien laisser, reprise ensuite', async () => {
+    await work('Pressé');
+    Object.assign(COPY_TIMES, { closeMs: 40 });
+    COPY_HOOKS.step = (name, path) => (name === 'publish' && path.includes('copie-') ? new Promise((done) => setTimeout(done, 400)) : undefined);
+    const t0 = Date.now();
+    await call(a.app, 'workspace.close', {});
+    expect(Date.now() - t0).toBeLessThan(390);
+    await vi.waitFor(() => expect(inside().filter((name) => name.startsWith('provisoire'))).toEqual([]), 3_000);
+    delete COPY_HOOKS.step;
+    expect(copies()).toEqual([]);
+    await call(a.app, 'workspace.open', { directory: a.directory, password: SPACE_PW });
+    expect((await state()).status).toBe('never');
+    expect((await update()).status).toBe('upToDate');
+  });
+
+  it('signature du poste indisponible : la copie attend, la dernière reste', async () => {
+    await update();
+    await work('Sans coffre');
+    const get = vi.spyOn(a.secrets, 'get').mockImplementation(() => {
+      throw new Error('coffre inutilisable');
+    });
+    expect(await update()).toMatchObject({ status: 'waiting', waiting: { cause: 'signature' } });
+    expect(copies()).toHaveLength(1);
+    get.mockRestore();
+    expect((await update()).status).toBe('upToDate');
+  });
+
+  it('en retard : dit seulement après plusieurs jours, à partir du premier changement non copié', async () => {
+    await update();
+    renameSync(folder, away());
+    await work('Oublié');
+    expect((await update()).late).toBe(false);
+    Object.assign(COPY_TIMES, { lateMs: 0 });
+    expect((await state()).late).toBe(true);
+  });
+});
+
+describe('copies abîmées, remises ou en double', () => {
+  it('dernière copie effacée, ou une plus ancienne remise à sa place : dit, et refaite', async () => {
+    await work('Un');
+    await update();
+    const old = copies()[0]!;
+    await work('Deux');
+    await update();
+    rmSync(at(copies().find((name) => name !== old)!));
+    const done = await update();
+    expect(done.status).toBe('upToDate');
+    expect(done.lostAt).not.toBeNull();
+    expect(copies()).toHaveLength(2);
+    expect((await call(a.app, 'projectcopy.acknowledge', { projectId })).lostAt).toBeNull();
+  });
+
+  it('un octet changé : le bouton le voit et refait la copie, même si le projet n’a pas changé', async () => {
+    await update();
+    const [name] = copies();
+    const bytes = readFileSync(at(name!));
+    bytes[bytes.length - 30]! ^= 1;
+    writeFileSync(at(name!), bytes);
+    const done = await update();
+    expect(done).toMatchObject({ status: 'upToDate' });
+    expect(done.lostAt).not.toBeNull();
+    // L'abîmée n'est plus inscrite : elle n'est pas à retirer d'ici.
+    expect(copies()).toHaveLength(2);
+    expect(recorded()).toHaveLength(1);
+  });
+
+  it('copie en double faite par une synchronisation : ni lue, ni comptée, ni effacée', async () => {
+    await update();
+    const [name] = copies();
+    const twin = name!.replace('.project-os', ' (1).project-os');
+    const machine = name!.replace('.project-os', '-PC-DE-MARIE.project-os');
+    for (const n of [twin, machine]) cpSync(at(name!), at(n));
+    for (let i = 0; i < 4; i++) {
+      await work(`Suite ${i}`);
+      await update();
+    }
+    expect(await state()).toMatchObject({ others: [], lostAt: null, formerFiles: 0 });
+    expect(inside()).toEqual(expect.arrayContaining([twin, machine]));
+    expect(copies()).toHaveLength(3);
+  });
+});
+
+describe('deux postes', () => {
+  /** Le même Espace de travail, recopié tel quel sur un autre ordinateur, avec le même dossier de projet. */
+  const secondStation = async (): Promise<Station> => {
+    await call(a.app, 'workspace.close', {});
+    const directory = join(env.root, 'espaces', 'copie-bruno');
+    cpSync(a.directory, directory, { recursive: true });
+    await call(a.app, 'workspace.open', { directory: a.directory, password: SPACE_PW });
+    const secrets = new MemorySecretStore();
+    const app = env.makeApp({ settingsDir: join(env.root, 'reglages-bruno'), defaultUserName: 'Bruno', secrets });
+    await call(app, 'workspace.open', { directory, password: SPACE_PW });
+    await call(app, 'projectfolder.accept', { projectId });
+    return { app, directory, secrets };
+  };
+
+  it('deux suites différentes : dites des deux côtés, aucune n’est fusionnée ni retirée', async () => {
+    await work('Commun');
+    const b = await secondStation();
+    const common = copies();
+    await work('Chez Alice');
+    await update();
+    await work('Chez Bruno', b.app);
+    expect((await update(b.app)).others).toMatchObject([{ by: 'Alice' }]);
+    expect((await update()).others).toHaveLength(1);
+    expect(copies()).toHaveLength(common.length + 2);
+    const fromBruno = recorded(b.app).at(-1)!.file_name;
+    for (let i = 0; i < 4; i++) {
+      await work(`Encore Alice ${i}`);
+      await update();
+    }
+    expect(copies()).toContain(fromBruno);
+    expect((await state()).others).toMatchObject([{ fileId: parseProjectCopyName(fromBruno)!.fileId }]);
+    // Lu, il n'est plus signalé ; une copie nouvelle de l'autre côté l'est.
+    expect((await call(a.app, 'projectcopy.acknowledge', { projectId })).others).toEqual([]);
+    expect(copies()).toContain(fromBruno);
+    await work('Bruno continue', b.app);
+    await update(b.app);
+    expect((await update()).others).toHaveLength(1);
+  });
+
+  it('les deux en même temps : chacun son fichier, rien n’est écrasé', async () => {
+    const b = await secondStation();
+    await Promise.all([work('Côté A'), work('Côté B', b.app)]);
+    const [x, y] = await Promise.all([update(), update(b.app)]);
+    expect([x.status, y.status]).toEqual(['upToDate', 'upToDate']);
+    const tags = new Set(copies().map((name) => parseProjectCopyName(name)!.stationTag));
+    expect(tags.size).toBe(2);
+    expect(await titlesIn(recorded().at(-1)!.file_name)).toContain('Côté A');
+    expect(await titlesIn(recorded(b.app).at(-1)!.file_name, b)).toContain('Côté B');
+  });
+
+  it('le dernier passage nomme le compte, jamais l’ordinateur', async () => {
+    const b = await secondStation();
+    await work('Bruno', b.app);
+    await update(b.app);
+    await work('Alice');
+    // Même compte du système dans cet essai : l'écran dit « un autre ordinateur », sans le nommer.
+    expect((await update()).holder).toMatchObject({ sameAccount: true });
+    const text = readFileSync(at(PROJECT_HOLDER_FILE), 'utf8');
+    expect(Object.keys(JSON.parse(text)).sort()).toEqual(['account', 'at', 'folderId', 'format', 'formatVersion', 'stationTag']);
+    for (const secret of [hostname(), 'École', 'Alice', env.root]) expect(text).not.toContain(secret);
+    expect(text).toContain(userInfo().username);
+  });
+});
+
+describe('clé du dossier', () => {
+  const keyName = () => inside().find((name) => name.startsWith('cle-') && !name.includes('cote'))!;
+
+  it('fichier de clé remplacé : la copie attend ; « remettre » le met de côté sans le détruire', async () => {
+    await update();
+    await work('Suite');
+    writeFileSync(at(keyName()), '{"autre":"clé"}');
+    expect(await update()).toMatchObject({ status: 'waiting', waiting: { cause: 'key' }, keyRefusal: 'damaged' });
+    expect(await call(a.app, 'projectcopy.restoreKey', { projectId })).toMatchObject({ status: 'upToDate', keyRefusal: null });
+    const aside = inside().find((name) => name.startsWith('cle-mise-de-cote-'))!;
+    expect(readFileSync(at(aside), 'utf8')).toBe('{"autre":"clé"}');
+    expect(await titlesIn(copies()[0]!)).toBeInstanceOf(Array);
+  });
+});
+
+describe('retrait', () => {
+  const erase = async () => {
+    await call(a.app, 'projects.delete', { id: projectId, rev: (await call(a.app, 'projects.get', { id: projectId })).project.rev });
+    return (await call(a.app, 'trash.purgeProject', { projectId, confirmName: 'École Jaurès' })).projectFolder;
+  };
+  const strange = 'note de la personne.txt';
+
+  it('projet effacé : clé, copies et marque partent ; un fichier de la personne reste', async () => {
+    await work('À effacer');
+    await update();
+    writeFileSync(at(strange), 'à moi');
+    expect(await erase()).toMatchObject({ message: null });
+    expect(inside()).toEqual([strange]);
+    expect(recorded()).toEqual([]);
+    expect(sql(a.app, 'SELECT 1 FROM project_copy_folders')).toEqual([]);
+  });
+
+  it('projet effacé, copie d’un autre poste comprise', async () => {
+    await update();
+    const [name] = copies();
+    const { stationTag, fileId } = parseProjectCopyName(name!)!;
+    // Posée par un autre poste : la base ne la connaît pas, mais elle dit être à ce projet.
+    const other = name!.replace(stationTag, 'abcdefabcdef').replace(fileId, crypto.randomUUID());
+    cpSync(at(name!), at(other));
+    await erase();
+    expect(readdirSync(folder)).toEqual([]);
+  });
+
+  it('dossier absent à l’effacement : retiré à son retour', async () => {
+    await update();
+    renameSync(folder, `${folder} (débranché)`);
+    expect((await erase()).message).toContain('réessaiera');
+    renameSync(`${folder} (débranché)`, folder);
+    await projectFoldersOf(a.app.requireSession().db)!.finishRemovals();
+    expect(readdirSync(folder)).toEqual([]);
+  });
+
+  it('dossier perdu puis projet repris ailleurs : l’effacement passe aussi par l’ancien dossier', async () => {
+    await update();
+    const lost = `${folder} (débranché)`;
+    renameSync(folder, lost);
+    await call(a.app, 'projectfolder.recover', { projectId });
+    const next = join(env.root, 'entreprise', 'Nouveau');
+    mkdirSync(next);
+    await call(a.app, 'projectfolder.move', { projectId, folderPath: next });
+    await update();
+    renameSync(lost, folder);
+    await erase();
+    await projectFoldersOf(a.app.requireSession().db)!.finishRemovals();
+    expect(readdirSync(next)).toEqual([]);
+    expect(existsSync(join(folder, '.project-os')) ? inside() : []).toEqual([]);
+  });
+
+  it('ramené dans l’Espace de travail : ce que l’application a posé part', async () => {
+    await update();
+    await call(a.app, 'projectfolder.bringBack', { projectId });
+    expect(readdirSync(folder)).toEqual([]);
+    expect(await state()).toMatchObject({ status: 'none' });
+    expect(sql(a.app, 'SELECT 1 FROM project_copy_folders')).toEqual([]);
+    expect(sql(a.app, 'SELECT 1 FROM project_copy_keys')).toEqual([]);
+  });
+
+  it('ramené, une copie inconnue dans le dossier : elle reste, avec la clé qui l’ouvre', async () => {
+    await update();
+    const [name] = copies();
+    const { stationTag, fileId } = parseProjectCopyName(name!)!;
+    const other = name!.replace(stationTag, 'abcdefabcdef').replace(fileId, crypto.randomUUID());
+    cpSync(at(name!), at(other));
+    await call(a.app, 'projectfolder.bringBack', { projectId });
+    expect(inside()).toEqual([expect.stringMatching(/^cle-/), other]);
+  });
+
+  it('copie tenue par un autre logiciel : le retour le dit et reprend plus tard', async () => {
+    await update();
+    COPY_HOOKS.step = (name, path) => {
+      if (name === 'remove' && path.includes('copie-')) throw Object.assign(new Error('tenu'), { code: 'EBUSY' });
+    };
+    expect((await call(a.app, 'projectfolder.bringBack', { projectId })).move).toMatchObject({ direction: 'back', step: 'switched' });
+    expect(copies()).toHaveLength(1);
+    delete COPY_HOOKS.step;
+    expect((await call(a.app, 'projectfolder.resume', { projectId })).move).toBeNull();
+    expect(readdirSync(folder)).toEqual([]);
+  });
+
+  it('élément effacé de la corbeille : aucune copie posée ici ne le contient encore', async () => {
+    const id = await work('SECRET-A-OUBLIER');
+    await update();
+    await work('Autre');
+    await update();
+    await call(a.app, 'items.delete', { id, rev: (await call(a.app, 'items.get', { id })).rev });
+    await call(a.app, 'trash.purge', { projectId, targets: [{ kind: 'item', id }] });
+    await update();
+    expect(copies()).toHaveLength(1);
+    expect(await titlesIn(copies()[0]!)).not.toContain('SECRET-A-OUBLIER');
+  });
+});
+
+it('copies d’un ancien rattachement : comptées, retirées seulement à la demande', async () => {
+  await update();
+  const former = inside().filter((name) => name !== PROJECT_HOLDER_FILE);
+  await call(a.app, 'workspace.close', {});
+  // Un autre Espace de travail a repris le dossier, puis celui-ci le reprend : nouvel identifiant.
+  const markerPath = join(folder, 'projet-project-os.json');
+  const marker = JSON.parse(readFileSync(markerPath, 'utf8'));
+  writeFileSync(markerPath, JSON.stringify({ ...marker, folderId: crypto.randomUUID(), workspaceId: crypto.randomUUID() }));
+  await call(a.app, 'workspace.open', { directory: a.directory, password: SPACE_PW });
+  await call(a.app, 'projectfolder.relocate', { projectId, folderPath: folder, takeOver: true });
+  await work('Après la reprise');
+  expect(await update()).toMatchObject({ status: 'upToDate', formerFiles: 2 });
+  expect(inside()).toEqual(expect.arrayContaining(former));
+  expect(await call(a.app, 'projectcopy.clearFormer', { projectId })).toMatchObject({ status: 'upToDate', formerFiles: 0 });
+  for (const name of former) expect(inside()).not.toContain(name);
+  expect(copies()).toHaveLength(1);
+});

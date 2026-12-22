@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import { PROJECTS_KEY_META } from '../../src/backend/workspace/project-keys';
 import { openWorkspaceDbWithPassword, testEnv, type TestEnv } from '../helpers/backend';
 
 const FIXTURES = join(__dirname, '..', 'fixtures', 'espaces-livres');
@@ -53,7 +54,7 @@ it('espace livré en 0.9.0 : l’ouvrir ne déplace rien ; chaque projet part da
   await app.call('workspace.close', {});
   expect(files(join(directory, 'files'))).toEqual(restored);
   const before = rows(directory);
-  for (const t of Object.keys(before).filter((name) => name.startsWith('project_folder'))) expect(before[t], t).toEqual([]);
+  for (const t of Object.keys(before).filter((name) => name.startsWith('project_folder') || name.startsWith('project_cop'))) expect(before[t], t).toEqual([]);
 
   await open();
   const projects = await app.call('projects.list', {});
@@ -88,7 +89,9 @@ it('espace livré en 0.9.0 : l’ouvrir ne déplace rien ; chaque projet part da
   const after = rows(directory);
   // Le Journal garde toutes ses lignes et en gagne ; les tables du dossier de projet sont vides, sauf la liste des fichiers mis de côté.
   for (const t of Object.keys(before)) {
-    if (t === 'project_folder_asides') continue;
+    // La clé des projets et l'empreinte de la signature du poste restent : elles ouvriront et reconnaîtront les copies à venir.
+    if (t === 'project_folder_asides' || t === 'project_copy_own_signatures') continue;
+    if (t === 'workspace_meta') after[t] = after[t]!.filter((r) => !r.includes(PROJECTS_KEY_META));
     if (t === 'events' || t === 'event_chain') expect(before[t]!.filter((r) => !after[t]!.includes(r)), t).toEqual([]);
     // Dernière visite du compte du poste : l'espace a été rouvert.
     else if (t === 'actors') expect(after[t]!.length).toBe(before[t]!.length);
