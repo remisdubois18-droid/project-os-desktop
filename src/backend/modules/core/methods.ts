@@ -19,7 +19,8 @@ import {
 } from '../../../core/contracts/method';
 import { assertGuardedJson } from '../../../core/domain/input-guard';
 import { newId } from '../../../core/domain/ids';
-import { interpretMethod, minimalForm, readDraft, storedFormatRefusal, UNKNOWN_FORMAT_SENTENCE, type MethodModel } from '../../../core/domain/method-reader';
+import { toFormat2 } from '../../../core/domain/method-convert';
+import { interpretMethod, readDraft, storedFormatRefusal, UNKNOWN_FORMAT_SENTENCE, type MethodModel } from '../../../core/domain/method-reader';
 import { draftReservedKeyIssues, methodBoundIssues, validateMethodDefinition, validateMethodDraft } from '../../../core/domain/method-validation';
 import { bumpMinor, compareSemver, maxSemver } from '../../../core/domain/semver';
 import { slugify } from '../../../core/domain/text';
@@ -210,7 +211,7 @@ export class MethodService {
     return new PosError('VALIDATION', UNKNOWN_FORMAT_SENTENCE);
   }
 
-  /** Lecture de structure d'un brouillon (garde déjà passée) : la définition rendue a la plus ancienne forme qui suffit. */
+  /** Lecture de structure d'un brouillon (garde déjà passée) ; le format 2 est posé ensuite, à l'écriture (`toFormat2`). */
   private draftStructure(input: unknown, method: string, ref: string | undefined): MethodDefinition {
     const read = readDraft(input);
     if (read.ok) return read.definition;
@@ -430,11 +431,11 @@ export class MethodService {
               withAnalysesTabOnCopy({ ...structuredClone(source.definition), key, version, name }, source.key)
             : emptyDefinition(key, version, name);
       }
-      // La plus ancienne forme qui suffit (SM-13, ARB-R-01), quelle que soit l'origine de la définition construite. Un document reçu
-      // l'a déjà (lecture de structure) ; une copie ou une nouvelle version reprend une définition stockée, jamais rejugée : la mise
-      // en forme s'y applique directement, et une source d'une forme inattendue donne un refus, jamais une erreur interne.
+      // Tout brouillon s'écrit au format 2 (STU-05, D-470), le seul qui se signe, quelle que soit l'origine de la définition construite.
+      // Une copie ou une nouvelle version reprend une définition stockée, jamais rejugée : une source d'une forme inattendue donne un
+      // refus, jamais une erreur interne.
+      definition = toFormat2(definition);
       if (!initial && source) {
-        definition = minimalForm(definition);
         try {
           this.assertWritable(definition, { bar: false, draft: true });
         } catch (e) {
@@ -501,7 +502,8 @@ export class MethodService {
       const row = this.row(key, version);
       if (row.status !== 'draft') throw new PosError('IMMUTABLE', 'Une version publiée ne peut plus être modifiée : créez une nouvelle version.');
       assertGuardedJson(input);
-      const definition: MethodDefinition = { ...this.draftStructure(input, 'methods.updateDraft', `${key}@${version}`), key, version };
+      // Format 2 (STU-05) : un brouillon commencé au format 1 y passe à son premier enregistrement.
+      const definition = toFormat2({ ...this.draftStructure(input, 'methods.updateDraft', `${key}@${version}`), key, version });
       this.assertWritable(definition, { bar: false, draft: true });
       const checksum = checksumOf(definition);
       if (checksum === row.checksum) return this.record(row);
@@ -852,16 +854,22 @@ export class MethodService {
       if (latest && compareSemver(version, latest) <= 0) {
         throw new PosError('VALIDATION', `La version doit être supérieure à la dernière version publiée (${latest}).`);
       }
+      // STU-05 : un brouillon encore au format 1 (commencé avant ce changement, jamais réenregistré depuis) passe au format 2 avant d'être
+      // figé ; le contenu est le même. Un brouillon au format 2 est figé tel quel.
+      const content = v.definition?.formatVersion === 1 ? toFormat2(v.definition) : null;
+      const frozen = content ? { definition: JSON.stringify(content), checksum: checksumOf(content) } : { definition: row.definition, checksum: row.checksum };
       const now = this.s.now();
       this.s.db.run(
-        `UPDATE method_versions SET status = 'published', published_at = ?, published_by = ?, release_note = ? WHERE method_key = ? AND version = ?`,
+        `UPDATE method_versions SET status = 'published', definition = ?, checksum = ?, published_at = ?, published_by = ?, release_note = ? WHERE method_key = ? AND version = ?`,
+        frozen.definition,
+        frozen.checksum,
         now,
         this.s.actor.name,
         releaseNote?.trim() || null,
         key,
         version,
       );
-      this.s.record({ projectId: null, entityKind: 'method', entityId: `${key}@${version}`, action: 'published', data: { checksum: row.checksum } });
+      this.s.record({ projectId: null, entityKind: 'method', entityId: `${key}@${version}`, action: 'published', data: { checksum: frozen.checksum } });
       return this.get(key, version);
     });
   }

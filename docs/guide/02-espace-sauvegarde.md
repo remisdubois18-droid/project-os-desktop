@@ -104,8 +104,10 @@ possible** — il n’est gardé ni affiché nulle part.
 
 **Vérifier une sauvegarde…** contrôle un fichier existant (empreintes) sans rien restaurer. Pour une sauvegarde
 chiffrée, son mot de passe est demandé ; un mot de passe faux, un fichier qui n’est pas une sauvegarde Project OS,
-un fichier tronqué ou altéré sont refusés sans rien laisser (« Mot de passe incorrect ou fichier
-modifié/endommagé »). Les sauvegardes faites à la main ne sont **jamais purgées** automatiquement (pour les sauvegardes
+un fichier tronqué ou altéré sont refusés sans rien laisser. Le message « Ce fichier est abîmé ou incomplet… » veut dire que
+le mot de passe n’est pas en cause : prenez une autre copie du fichier. « Mot de passe incorrect ou fichier modifié/endommagé »
+reste affiché quand l’application ne peut pas savoir lequel des deux est en cause. Une clé USB au format FAT32 n’accepte
+pas de fichier de 4 Go ou plus : l’application le dit, choisissez alors un dossier du PC ou un support exFAT ou NTFS. Les sauvegardes faites à la main ne sont **jamais purgées** automatiquement (pour les sauvegardes
 programmées, voir « Anciennes sauvegardes » ci-dessous ; pour les sauvegardes de sécurité d’avant mise à jour, voir plus
 haut). Les anciennes sauvegardes en
 clair (versions antérieures) restent vérifiables et restaurables sans mot de passe.
@@ -506,7 +508,7 @@ exporté…**. La fenêtre ne lit ni n’écrit rien dans l’espace. Sur un pos
 l’accueil, sous « Autres façons de commencer ».
 
 1. **Choisir le fichier du dossier…** ; pour un `.posdossier`, saisissez le **mot de passe du dossier**. Un mot de passe
-   faux est refusé (« Mot de passe incorrect ou fichier modifié/endommagé ») et rien n’est écrit.
+   faux est refusé, un fichier abîmé est dit abîmé, et rien n’est écrit.
 2. **Que faire du dossier ?**
    - **L’extraire dans un dossier (recommandé)** : donnez le nom d’un dossier nouveau (ou vide) ; vous y trouvez
      `index.html`, `LISEZMOI.txt`, `journal.csv`, `dossier.json` et les pièces. Ouvrez `index.html` dans un navigateur :

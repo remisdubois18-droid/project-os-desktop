@@ -25,7 +25,7 @@ import { displayValue } from '../domain/fields';
 import { parseBoolean, parseDate, parseNumber } from '../domain/values';
 import { findState, findType, findWorkflow, roleField } from '../domain/method-model';
 // BAO-13 étape 2 : mise en forme des montants du noyau (lue, jamais recopiée ni modifiée).
-import { formatAmount } from '../finance/format';
+import { formatMoney } from '../finance/format';
 import type { RenderCell, RenderModel } from './wordml';
 
 /* ------------------------------------------------------------------ Catalogue */
@@ -351,6 +351,11 @@ function renamedField(fields: FieldDef[], label: string): FieldDef | undefined {
   return wanted ? fields.find((f) => norm(f.label) === wanted) : undefined;
 }
 
+/** Méthode dite par son nom et sa version (STU-12, audit du 21/12/2026) : jamais son nom court dans un message. */
+export function methodWords(def: Pick<MethodDefinition, 'name' | 'version'>): string {
+  return `« ${def.name} » (version ${def.version})`;
+}
+
 export interface ValidationTarget {
   def: MethodDefinition;
   docTypeKey: string;
@@ -361,11 +366,11 @@ function checkScalarSource(b: { slot: string; source: SourcePath; label: string 
   if (isRedactionSource(b.source) || isListColumnSource(b.source)) return null;
   const d = parseDerivedSource(b.source);
   if (d) {
-    if (d.scope === 'phases' && def.phases.length === 0) return { slot: b.slot, severity: 'error', message: `« ${b.slot} » : la méthode ${def.key} ${def.version} ne déclare aucune étape (${b.source}).` };
+    if (d.scope === 'phases' && def.phases.length === 0) return { slot: b.slot, severity: 'error', message: `« ${b.slot} » : la méthode ${methodWords(def)} n’a aucune étape.`, detail: b.source };
     return null;
   }
   const p = parseSource(b.source);
-  if (!p) return { slot: b.slot, severity: 'error', message: `« ${b.slot} » : source inconnue (${b.source}).` };
+  if (!p) return { slot: b.slot, severity: 'error', message: `« ${b.slot} » : la donnée « ${b.label || b.slot} » n’est pas connue de Project OS.`, detail: b.source };
   if ('field' in p) {
     const fields = p.scope === 'project' ? def.projectFields : docType.fields;
     if (fields.some((f) => f.key === p.field)) return null;
@@ -376,8 +381,9 @@ function checkScalarSource(b: { slot: string; source: SourcePath; label: string 
       slot: b.slot,
       severity: 'error',
       message: renamed
-        ? `« ${b.slot} » : le champ ${owner} « ${fieldPartOf(b.label)} » (${p.field}) n’existe plus dans la méthode ${def.key} ${def.version} ; il semble avoir été renommé en « ${renamed.key} ».`
-        : `« ${b.slot} » : le champ ${owner} « ${fieldPartOf(b.label)} » (${p.field}) a été supprimé ou renommé dans la méthode ${def.key} ${def.version}.`,
+        ? `« ${b.slot} » : le champ ${owner} « ${fieldPartOf(b.label)} » n’existe plus dans la méthode ${methodWords(def)}. Un champ de même nom existe : « ${renamed.label} ».`
+        : `« ${b.slot} » : le champ ${owner} « ${fieldPartOf(b.label)} » a été supprimé ou renommé dans la méthode ${methodWords(def)}.`,
+      detail: renamed ? `${p.field} → ${renamed.key}` : p.field,
       suggestion: renamed ? { source: `${prefix}${renamed.key}`, label: renamed.label } : undefined,
     };
   }
@@ -387,7 +393,7 @@ function checkScalarSource(b: { slot: string; source: SourcePath; label: string 
 /** Contrôle d'une correspondance vers la liste des étapes : méthode sans étape = type absent ; colonne inconnue = erreur. */
 function checkPhasesList(b: ListBinding, slot: TemplateSlot | undefined, def: MethodDefinition): BindingIssue[] {
   if (def.phases.length === 0) {
-    return [{ slot: b.slot, severity: 'error', message: `« ${b.slot} » : le type d’élément « ${PHASES_LIST_LABEL} » (${PHASES_LIST}) n’existe pas dans la méthode ${def.key} ${def.version}.` }];
+    return [{ slot: b.slot, severity: 'error', message: `« ${b.slot} » : le type d’élément « ${PHASES_LIST_LABEL} » n’existe pas dans la méthode ${methodWords(def)}.`, detail: PHASES_LIST }];
   }
   return checkReservedColumns(b, slot, (source) => parsePhaseColumn(source) !== null);
 }
@@ -399,7 +405,7 @@ function checkPhasesList(b: ListBinding, slot: TemplateSlot | undefined, def: Me
 function checkReservedColumns(b: ListBinding, slot: TemplateSlot | undefined, known: (source: SourcePath) => boolean): BindingIssue[] {
   const issues: BindingIssue[] = [];
   for (const c of b.columns) {
-    if (!known(c.source)) issues.push({ slot: b.slot, severity: 'error', message: `« ${b.slot}.${c.column} » : colonne inconnue (${c.source}).` });
+    if (!known(c.source)) issues.push({ slot: b.slot, severity: 'error', message: `« ${b.slot}.${c.column} » : la donnée « ${c.label || c.column} » n’est pas connue pour cette liste.`, detail: c.source });
   }
   for (const col of slot?.columns ?? []) {
     if (!b.columns.some((c) => c.column === col)) issues.push({ slot: b.slot, severity: 'error', message: `« ${b.slot}.${col} » : colonne du modèle sans correspondance.` });
@@ -417,16 +423,17 @@ function checkReservedColumns(b: ListBinding, slot: TemplateSlot | undefined, kn
 function checkRelatedColumn(b: ListBinding, c: ListBinding['columns'][number], def: MethodDefinition): BindingIssue | null {
   const r = parseRelatedColumn(c.source);
   const type = r ? relatableType(def, b.typeKey, r.typeKey) : undefined;
-  if (!r || !type) return { slot: b.slot, severity: 'error', message: `« ${b.slot}.${c.column} » : colonne inconnue (${c.source}).` };
+  if (!r || !type) return { slot: b.slot, severity: 'error', message: `« ${b.slot}.${c.column} » : la donnée « ${c.label || c.column} » n’est pas connue pour cette liste.`, detail: c.source };
   if ('field' in r.column && !type.fields.some((f) => 'field' in r.column && f.key === r.column.field)) {
     return {
       slot: b.slot,
       severity: 'error',
-      message: `« ${b.slot}.${c.column} » : le champ « ${c.label} » (${r.column.field}) du type relié « ${type.label} » a été supprimé ou renommé dans la méthode ${def.key} ${def.version} (${c.source}).`,
+      message: `« ${b.slot}.${c.column} » : le champ « ${c.label} » du type relié « ${type.label} » a été supprimé ou renommé dans la méthode ${methodWords(def)}.`,
+      detail: c.source,
     };
   }
   if (!relatableColumn(type, r.column)) {
-    return { slot: b.slot, severity: 'error', message: `« ${b.slot}.${c.column} » : un champ « référence » d’un élément relié ne peut pas être repris (${c.source}).` };
+    return { slot: b.slot, severity: 'error', message: `« ${b.slot}.${c.column} » : un champ « référence » d’un élément relié ne peut pas être repris.`, detail: c.source };
   }
   return null;
 }
@@ -443,8 +450,9 @@ function checkList(b: ListBinding, slot: TemplateSlot | undefined, def: MethodDe
       slot: b.slot,
       severity: 'error',
       message: renamed
-        ? `« ${b.slot} » : le type « ${b.label} » (${b.typeKey}) n’existe plus dans la méthode ${def.key} ${def.version} ; il semble avoir été renommé en « ${renamed.key} ».`
-        : `« ${b.slot} » : le type d’élément « ${b.label} » (${b.typeKey}) n’existe pas dans la méthode ${def.key} ${def.version}.`,
+        ? `« ${b.slot} » : le type « ${b.label} » n’existe plus dans la méthode ${methodWords(def)}. Un type de même nom existe : « ${renamed.pluralLabel} ».`
+        : `« ${b.slot} » : le type d’élément « ${b.label} » n’existe pas dans la méthode ${methodWords(def)}.`,
+      detail: renamed ? `${b.typeKey} → ${renamed.key}` : b.typeKey,
       suggestion: renamed ? { typeKey: renamed.key, label: renamed.pluralLabel } : undefined,
     });
     return issues;
@@ -457,15 +465,16 @@ function checkList(b: ListBinding, slot: TemplateSlot | undefined, def: MethodDe
     }
     const p = parseColumn(c.source);
     if (!p) {
-      issues.push({ slot: b.slot, severity: 'error', message: `« ${b.slot}.${c.column} » : colonne inconnue (${c.source}).` });
+      issues.push({ slot: b.slot, severity: 'error', message: `« ${b.slot}.${c.column} » : la donnée « ${c.label || c.column} » n’est pas connue pour cette liste.`, detail: c.source });
     } else if ('field' in p && !type.fields.some((f) => f.key === p.field)) {
       const renamed = renamedField(type.fields, c.label);
       issues.push({
         slot: b.slot,
         severity: 'error',
         message: renamed
-          ? `« ${b.slot}.${c.column} » : le champ « ${c.label} » (${p.field}) du type « ${type.label} » n’existe plus ; il semble avoir été renommé en « ${renamed.key} ».`
-          : `« ${b.slot}.${c.column} » : le champ « ${c.label} » (${p.field}) du type « ${type.label} » a été supprimé ou renommé dans la méthode ${def.key} ${def.version}.`,
+          ? `« ${b.slot}.${c.column} » : le champ « ${c.label} » du type « ${type.label} » n’existe plus. Un champ de même nom existe : « ${renamed.label} ».`
+          : `« ${b.slot}.${c.column} » : le champ « ${c.label} » du type « ${type.label} » a été supprimé ou renommé dans la méthode ${methodWords(def)}.`,
+        detail: renamed ? `${p.field} → ${renamed.key}` : p.field,
         suggestion: renamed ? { column: c.column, source: `fields.${renamed.key}`, label: renamed.label } : undefined,
       });
     }
@@ -492,10 +501,10 @@ export function validateBindings(bindings: Binding[], slots: TemplateSlot[], tar
   const issues: BindingIssue[] = [];
   const docType = findType(def, docTypeKey);
   if (!docType) {
-    return [{ slot: null, severity: 'error', message: `Le type de document « ${docTypeKey} » n’existe pas dans la méthode ${def.key} ${def.version}.` }];
+    return [{ slot: null, severity: 'error', message: `Le type de document de ce modèle n’existe pas dans la méthode ${methodWords(def)}.`, detail: docTypeKey }];
   }
   if (!docType.traits.includes('document')) {
-    issues.push({ slot: null, severity: 'error', message: `Le type « ${docType.label} » n’est pas un type de document (usage « document ») dans la méthode ${def.key} ${def.version}.` });
+    issues.push({ slot: null, severity: 'error', message: `Le type « ${docType.label} » n’est pas un type de document (usage « document ») dans la méthode ${methodWords(def)}.` });
   }
   const seen = new Set<string>();
   for (const b of bindings) {
@@ -638,7 +647,7 @@ function present(text: string | null, raw: FieldValue, provenance: string, itemI
 function resolveDerived(d: DerivedSource, source: SourcePath, ctx: DataContext): ResolvedValue {
   if (d.scope === 'phases') {
     const prov = `Étapes du projet ${projectLabel(ctx.project)}`;
-    if (ctx.def.phases.length === 0 || !ctx.phases) return absent(`Aucune étape dans la méthode ${ctx.def.key} ${ctx.def.version}`, prov);
+    if (ctx.def.phases.length === 0 || !ctx.phases) return absent(`Aucune étape dans la méthode ${methodWords(ctx.def)}`, prov);
     const data = ctx.phases();
     if (!data) return absent(PHASES_UNREAD, prov);
     const text = d.attr === 'current' ? data.current : data.milestone;
@@ -658,7 +667,7 @@ function resolveDerived(d: DerivedSource, source: SourcePath, ctx: DataContext):
   // valeur absente dont le motif dirait les droits du compte).
   if (!b) return { text: '', raw: null, reason: null, provenance: source, itemId: null };
   if (!b.configured) return absent('Budget non configuré dans la méthode du projet', prov);
-  const text = `Budget : ${b.amounts.map((a) => `${a.label} ${formatAmount(a.value)} ${b.currency}`).join(', ')}`;
+  const text = `Budget : ${b.amounts.map((a) => `${a.label} ${formatMoney(a.value)} ${b.currency}`).join(', ')}`;
   return present(text, text, prov, null);
 }
 
@@ -669,7 +678,7 @@ export function resolveScalar(source: SourcePath, ctx: DataContext): ResolvedVal
   const d = parseDerivedSource(source);
   if (d) return resolveDerived(d, source, ctx);
   const p = parseSource(source);
-  if (!p) return absent('Source inconnue', source);
+  if (!p) return absent('Donnée inconnue de Project OS', 'Donnée introuvable');
   if (p.scope === 'generation') {
     const prov = 'Génération du document';
     if (p.attr === 'date') return present(formatDateFr(ctx.generation.date), ctx.generation.date, prov, null);
@@ -680,7 +689,7 @@ export function resolveScalar(source: SourcePath, ctx: DataContext): ResolvedVal
     const where = `du projet ${projectLabel(ctx.project)}`;
     if ('field' in p) {
       const f = ctx.def.projectFields.find((x) => x.key === p.field);
-      if (!f) return absent(`Champ « ${p.field} » absent de la méthode ${ctx.def.key} ${ctx.def.version}`, `Champ « ${p.field} » ${where}`);
+      if (!f) return absent(`Ce champ n’existe pas dans la méthode ${methodWords(ctx.def)}`, `Champ introuvable ${where}`);
       const raw = ctx.project.fields[f.key] ?? null;
       return present(fieldText(f, raw, ctx.items), raw, `Champ « ${f.label} » ${where}`, null);
     }
@@ -693,7 +702,7 @@ export function resolveScalar(source: SourcePath, ctx: DataContext): ResolvedVal
   const docLabel = doc ? `${doc.ref} « ${doc.title} »` : `(${ctx.docType.label} à créer)`;
   if ('field' in p) {
     const f = ctx.docType.fields.find((x) => x.key === p.field);
-    if (!f) return absent(`Champ « ${p.field} » absent du type « ${ctx.docType.label} »`, `Champ « ${p.field} » du document ${docLabel}`, doc?.id ?? null);
+    if (!f) return absent(`Ce champ n’existe pas dans le type « ${ctx.docType.label} »`, `Champ introuvable du document ${docLabel}`, doc?.id ?? null);
     const raw = doc?.fields[f.key] ?? null;
     return present(fieldText(f, raw, ctx.items), raw, `Champ « ${f.label} » du document ${docLabel}`, doc?.id ?? null);
   }
@@ -710,10 +719,10 @@ export function resolveScalar(source: SourcePath, ctx: DataContext): ResolvedVal
  */
 export const relatedNoneReason = (typeLabel: string): string => `Aucun élément « ${typeLabel} » relié à reprendre`;
 
-function resolveRelated(r: RelatedColumn, source: SourcePath, item: Item, ctx: DataContext): ResolvedValue {
+function resolveRelated(r: RelatedColumn, item: Item, ctx: DataContext): ResolvedValue {
   const where = `${item.ref} « ${item.title} »`;
   const type = findType(ctx.def, r.typeKey);
-  if (!type) return absent(`Type « ${r.typeKey} » absent de la méthode ${ctx.def.key} ${ctx.def.version}`, `${source} de ${where}`, item.id);
+  if (!type) return absent(`Ce type d’élément n’existe pas dans la méthode ${methodWords(ctx.def)}`, `Élément relié de ${where}`, item.id);
   const prov = `« ${type.label} » relié à ${where}`;
   if (!ctx.related || !relatableColumn(type, r.column)) return absent(relatedNoneReason(type.label), prov, item.id);
   const seq = (ref: string) => Number(ref.slice(ref.lastIndexOf('-') + 1)) || 0;
@@ -727,13 +736,13 @@ function resolveRelated(r: RelatedColumn, source: SourcePath, item: Item, ctx: D
 
 export function resolveColumn(source: SourcePath, item: Item, type: ObjectTypeDef, ctx: DataContext): ResolvedValue {
   const rel = parseRelatedColumn(source);
-  if (rel) return resolveRelated(rel, source, item, ctx);
+  if (rel) return resolveRelated(rel, item, ctx);
   const p = parseColumn(source);
   const where = `${item.ref} « ${item.title} »`;
-  if (!p) return absent('Colonne inconnue', `${source} de ${where}`, item.id);
+  if (!p) return absent('Donnée inconnue de Project OS', `Colonne introuvable de ${where}`, item.id);
   if ('field' in p) {
     const f = type.fields.find((x) => x.key === p.field);
-    if (!f) return absent(`Champ « ${p.field} » absent du type « ${type.label} »`, `Champ « ${p.field} » de ${where}`, item.id);
+    if (!f) return absent(`Ce champ n’existe pas dans le type « ${type.label} »`, `Champ introuvable de ${where}`, item.id);
     const raw = item.fields[f.key] ?? null;
     return present(fieldText(f, raw, ctx.items), raw, `Champ « ${f.label} » de ${where}`, item.id);
   }
@@ -747,7 +756,7 @@ export function resolveColumn(source: SourcePath, item: Item, type: ObjectTypeDe
 export function resolvePhaseColumn(source: SourcePath, row: PhaseRow): ResolvedValue {
   const col = parsePhaseColumn(source);
   const where = `l’étape « ${row.label} »`;
-  if (!col) return absent('Colonne inconnue', `${source} de ${where}`);
+  if (!col) return absent('Donnée inconnue de Project OS', `Colonne introuvable de ${where}`);
   const label = PHASE_COLUMNS.find((c) => c.key === col)!.label;
   const prov = `${label} de ${where}`;
   if (col === 'label') return present(row.label, row.label, prov, null);
@@ -829,7 +838,7 @@ export function buildRenderModel(bindings: Binding[], ctx: DataContext): BuiltMo
     if (!type) {
       out.model.lists[b.slot] = { label, rows: [] };
       out.rows[b.slot] = [];
-      out.missing.push({ slot: b.slot, rowKey: null, column: null, label, reason: `Type « ${b.typeKey} » absent de la méthode ${ctx.def.key} ${ctx.def.version}` });
+      out.missing.push({ slot: b.slot, rowKey: null, column: null, label, reason: `Ce type d’élément n’existe pas dans la méthode ${methodWords(ctx.def)}` });
       continue;
     }
     const items = listItems(b, ctx);
@@ -858,7 +867,7 @@ function buildPhasesList(out: BuiltModel, b: ListBinding, label: string, ctx: Da
   out.model.lists[b.slot] = { label, rows: [] };
   out.rows[b.slot] = [];
   if (ctx.def.phases.length === 0 || !ctx.phases) {
-    out.missing.push({ slot: b.slot, rowKey: null, column: null, label, reason: `Type « ${b.typeKey} » absent de la méthode ${ctx.def.key} ${ctx.def.version}` });
+    out.missing.push({ slot: b.slot, rowKey: null, column: null, label, reason: `Ce type d’élément n’existe pas dans la méthode ${methodWords(ctx.def)}` });
     return;
   }
   const data = ctx.phases();

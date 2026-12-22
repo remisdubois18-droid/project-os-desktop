@@ -8,7 +8,7 @@
  * (b) projet resté en `pret.etapes` 2.2.0 (donnée manquante : la 2.3.0 n'est pas encore dans l'espace) : l'avis dit que
  *     l'administrateur peut ajouter la version depuis « Méthodes prêtes à l'emploi… » ; ajout de `pret.etapes` 2.3.0 par ce geste,
  *     projet neuf, même geste : la fenêtre s'ouvre ;
- * (c) projet existant en `builtin.phases` 1.3.0 : l'avis nomme la 1.11.0 et le geste exact ; « Examiner la migration vers 1.11.0 »,
+ * (c) projet existant en `builtin.phases` 1.3.0 : l'avis nomme la 1.11.0 et le geste exact ; « Examiner le passage à la version 1.11.0 »,
  *     migration ; la décision suivante ouvre la fenêtre.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -139,17 +139,17 @@ test('(a)(c) méthode par phases : fenêtre d’office dans un projet neuf ; pro
   const notice = page.locator('[data-reserve-follow="avis"]');
   await expect(notice).toContainText('La méthode de ce projet n’a pas de type de réserve suivie');
   await expect(notice).toContainText(
-    'La version 1.11.0 de cette méthode a un type « Réserve » : changez de version depuis la rubrique « Fiche projet », section « Version de la méthode », bouton « Examiner la migration vers 1.11.0 », pour suivre vos réserves.',
+    'La version 1.11.0 de cette méthode a un type « Réserve » : changez de version depuis la rubrique « Fiche projet », section « Version de la méthode », bouton « Examiner le passage à la version 1.11.0 », pour suivre vos réserves.',
   );
   await expect(page.getByRole('dialog', { name: 'Suivre ces réserves ?' })).toHaveCount(0);
   await shot(page, 'mandat-ch-rd-m-avis');
   expect((await api<ItemLite[]>(page, 'items.list', { projectId: ancien.id })).filter((i) => i.typeKey === 'reserve')).toEqual([]);
   await notice.getByRole('button', { name: 'Fermer l’avis' }).click();
 
-  // Le geste nommé : « Fiche projet », « Examiner la migration vers 1.11.0 », migration.
+  // Le geste nommé : « Fiche projet », « Examiner le passage à la version 1.11.0 », migration.
   await ongletProjet(page, 'Fiche projet');
-  await page.getByRole('button', { name: 'Examiner la migration vers 1.11.0' }).click();
-  await dialog.getByRole('button', { name: 'Migrer vers la version 1.11.0' }).click();
+  await page.getByRole('button', { name: 'Examiner le passage à la version 1.11.0' }).click();
+  await dialog.getByRole('button', { name: 'Passer à la version 1.11.0' }).click();
   await expect(dialog).toBeHidden();
   await expect.poll(async () => (await api<{ project: { methodVersion: string } }>(page, 'projects.get', { id: ancien.id })).project.methodVersion).toBe('1.11.0');
 

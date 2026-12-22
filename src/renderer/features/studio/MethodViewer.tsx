@@ -16,6 +16,7 @@ import { formSections, TRAIT_LABELS } from '../../../core/domain/method-model';
 import { interpretMethod } from '../../../core/domain/method-reader';
 import { moduleColumns } from '../../../core/domain/view-columns';
 import type { ReactNode } from 'react';
+import { ShortText } from '../../components/short-text';
 import { Badge, formatDateTime } from '../../components/ui';
 import { useExtensionOrigins } from '../projects/extension-origins';
 import { FindingsList } from './SimulationPanel';
@@ -352,7 +353,7 @@ export function MethodOverview({ record }: { record: MethodVersionRecord }) {
           {versionAuthorship(record)} · {projectsCount(record.projectCount)}
         </span>
       </p>
-      {record.definition.description && <p>{record.definition.description}</p>}
+      {record.definition.description && <ShortText text={record.definition.description} testId="method-description" />}
       {record.appliesTo && <p data-applies-to>À quels projets : {record.appliesTo}</p>}
       {record.releaseNote && <p data-release-note>Note de version : {record.releaseNote}</p>}
       {record.deprecation && (

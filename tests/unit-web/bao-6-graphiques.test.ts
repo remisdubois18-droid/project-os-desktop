@@ -44,13 +44,13 @@ const model = (over: Partial<ChartModel> = {}): ChartModel => ({
 group('modèle neutre : description et tableau', () => {
   it('description écrite par le produit, en français, montants suivis de la devise', () => {
     expect(describe(model())).toBe(
-      'Budget par catégorie : 3 catégories. Matériel : prévu 12\u00a0000 EUR, engagé 13\u00a0500 EUR ; dépassement. Prestations : prévu 5\u00a0000 EUR, engagé non renseigné. Logiciels : prévu 0 EUR, engagé 0 EUR.',
+      'Budget par catégorie : 3 catégories. Matériel : prévu 12\u00a0000,00 EUR, engagé 13\u00a0500,00 EUR ; dépassement. Prestations : prévu 5\u00a0000,00 EUR, engagé non renseigné. Logiciels : prévu 0,00 EUR, engagé 0,00 EUR.',
     );
   });
   it('valeur absente : jamais 0, « — » dans le tableau, dite dans la description', () => {
     const rows = tableRows(model());
-    expect(rows[1]!.cells).toEqual(['5\u00a0000 EUR', '—']);
-    expect(rows[2]!.cells).toEqual(['0 EUR', '0 EUR']);
+    expect(rows[1]!.cells).toEqual(['5\u00a0000,00 EUR', '—']);
+    expect(rows[2]!.cells).toEqual(['0,00 EUR', '0,00 EUR']);
     expect(rows[0]!.note).toBe('dépassement');
   });
   it('texte d’absence propre à l’écran (« Sans objet »)', () => {
@@ -60,9 +60,9 @@ group('modèle neutre : description et tableau', () => {
     expect(describe(m)).toContain('Logiciels : aucun objet de travail.');
   });
   it('repère (enveloppe) dit dans la description ; aucune donnée → phrase explicite', () => {
-    expect(describe(model({ marker: { label: 'Enveloppe', value: 20000 } }))).toMatch(/Enveloppe : 20\u00a0000 EUR\.$/);
+    expect(describe(model({ marker: { label: 'Enveloppe', value: 20000 } }))).toMatch(/Enveloppe : 20\u00a0000,00 EUR\.$/);
     expect(describe(model({ categories: [] }))).toBe('Budget par catégorie : aucune donnée.');
-    expect(describe(model({ categories: ['Seule'], notes: [], series: [{ key: 'a', label: 'Prévu', tone: 'planned', values: [1] }] }))).toBe('Budget par catégorie : 1 catégorie. Seule : 1 EUR.');
+    expect(describe(model({ categories: ['Seule'], notes: [], series: [{ key: 'a', label: 'Prévu', tone: 'planned', values: [1] }] }))).toBe('Budget par catégorie : 1 catégorie. Seule : 1,00 EUR.');
   });
   it('pour cent arrondi à l’entier', () => {
     expect(valueText({ kind: 'percent' }, 66.66)).toBe('67 %');
@@ -90,17 +90,17 @@ group('option ECharts (fonction pure)', () => {
   it('info-bulle sans formatter HTML ; classe pour l’impression ; valeurs avec devise', () => {
     expect(option.tooltip.formatter).toBeUndefined();
     expect(option.tooltip.className).toBe('chart-tooltip');
-    expect(option.tooltip.valueFormatter(1500)).toBe('1\u00a0500 EUR');
+    expect(option.tooltip.valueFormatter(1500)).toBe('1\u00a0500,00 EUR');
     expect(option.tooltip.valueFormatter('-')).toBe('—');
-    expect(option.yAxis.axisLabel.formatter(2000)).toBe('2\u00a0000 EUR');
+    expect(option.yAxis.axisLabel.formatter(2000)).toBe('2\u00a0000,00 EUR');
   });
   it('repère de l’enveloppe en ligne sur la première série seulement', () => {
     expect(option.series[0].markLine.data).toEqual([{ yAxis: 20000 }]);
     // Relance 1 : formatter fonction (une chaîne interpréterait `{a}`, `{b}`… d'un libellé).
     expect(typeof option.series[0].markLine.label.formatter).toBe('function');
-    expect(option.series[0].markLine.label.formatter()).toBe('Enveloppe : 20\u00a0000 EUR');
+    expect(option.series[0].markLine.label.formatter()).toBe('Enveloppe : 20\u00a0000,00 EUR');
     const brut = buildOption(model({ marker: { label: '{a} {b} {c}', value: 1 } }), COLORS) as any;
-    expect(brut.series[0].markLine.label.formatter()).toBe('{a} {b} {c} : 1 EUR');
+    expect(brut.series[0].markLine.label.formatter()).toBe('{a} {b} {c} : 1,00 EUR');
     expect(option.series[1].markLine).toBeUndefined();
     expect(option.yAxis.max({ max: 13500 })).toBe(20000);
     expect(option.yAxis.max({ max: 25000 })).toBe(25000);
@@ -157,7 +157,7 @@ group('rendu statique de l’enveloppe (sans ECharts)', () => {
     expect(html).toContain('<details class="chart-data"><summary>Voir les données du graphique</summary>');
     expect(html).toContain('<caption>Budget par catégorie</caption>');
     expect(html).toContain('<th scope="col">Catégorie</th><th scope="col" class="chart-num">Prévu</th><th scope="col" class="chart-num">Engagé</th><th scope="col">Remarque</th>');
-    expect(html).toContain('<th scope="row">Matériel</th><td class="chart-num">12\u00a0000 EUR</td><td class="chart-num">13\u00a0500 EUR</td><td>dépassement</td>');
+    expect(html).toContain('<th scope="row">Matériel</th><td class="chart-num">12\u00a0000,00 EUR</td><td class="chart-num">13\u00a0500,00 EUR</td><td>dépassement</td>');
     expect(html).not.toContain(CHART_FAILED_TEXT);
   });
   it('échec du chargement : message simple, tableau ouvert, pas de zone de dessin vide', () => {
@@ -181,7 +181,7 @@ group('rendu statique de l’enveloppe (sans ECharts)', () => {
   });
   it('repère dans le pied du tableau', () => {
     const h = renderToStaticMarkup(createElement(ChartView, { model: model({ marker: { label: 'Enveloppe', value: 20000 } }), name: 'essai', status: 'ready', height: 200 }));
-    expect(h).toContain('<tfoot><tr><th scope="row">Enveloppe</th><td class="chart-num" colSpan="3">20\u00a0000 EUR</td></tr></tfoot>');
+    expect(h).toContain('<tfoot><tr><th scope="row">Enveloppe</th><td class="chart-num" colSpan="3">20\u00a0000,00 EUR</td></tr></tfoot>');
   });
 });
 
@@ -350,7 +350,7 @@ group('encart Budget du tableau de bord', () => {
     expect(m.categories).toEqual(['Prévu', 'Engagé', 'Enveloppe']);
     expect(m.series[0]!.values).toEqual([17000, 13500, 20000]);
     expect(m.categoryTones).toEqual(['planned', 'committed', 'envelope']);
-    expect(describe(m)).toBe('Totaux du budget : 3 montants. Prévu : 17\u00a0000 EUR. Engagé : 13\u00a0500 EUR. Enveloppe : 20\u00a0000 EUR.');
+    expect(describe(m)).toBe('Totaux du budget : 3 montants. Prévu : 17\u00a0000,00 EUR. Engagé : 13\u00a0500,00 EUR. Enveloppe : 20\u00a0000,00 EUR.');
   });
   it('enveloppe nulle : pas de barre d’enveloppe', () => {
     expect(budgetCockpitChartModel(summary({ envelope: { label: 'Enveloppe', value: null } })).categories).toEqual(['Prévu', 'Engagé']);

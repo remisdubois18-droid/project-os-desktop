@@ -27,7 +27,7 @@ import { findType, roleDate } from '../domain/method-model';
 import { plural } from '../domain/text';
 import type { ResourceCost } from '../resources/cost';
 import { resolveFinanceConfig } from './config';
-import { formatAmount, roundAmount } from './format';
+import { formatAmount, formatMoney, roundAmount } from './format';
 
 /** Champs de prévision d'une ligne (ajoutés à `BudgetLine`). */
 export interface BudgetLineOutlook {
@@ -437,7 +437,7 @@ function sumOf(lines: BudgetLine[], key: 'forecast' | 'toCommit' | 'toPay' | 'fo
 }
 
 export function computeBudgetOutlook(p: BudgetOutlookInput): BudgetOutlook {
-  const money = (n: number) => `${formatAmount(n)} ${p.currency}`;
+  const money = (n: number) => `${formatMoney(n)} ${p.currency}`;
   const counted = p.lines.filter((l) => !l.excluded);
   const excluded = p.lines.length - counted.length;
   const can = {
@@ -700,7 +700,7 @@ export function resourceCostForBudget(r: { configured: boolean; cost: ResourceCo
  * dans tout autre état le champ est absent, pour qu'un compte sans le droit reçoive la même réponse quel que soit le coût.
  */
 export function resourcesOutlook(p: ResourcesOutlookInput): BudgetOutlookResources {
-  const money = (n: number) => `${formatAmount(n)} ${p.currency}`;
+  const money = (n: number) => `${formatMoney(n)} ${p.currency}`;
   const valuedActual = { value: null, message: VALUED_ACTUAL_UNLINKED };
   const valuedExplanation: BudgetExplanation = {
     key: 'valued_actual',

@@ -8,7 +8,7 @@ import type { Binding, ListBinding, TemplateSlot } from '../../src/core/contract
 import type { Item, Project } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { hybride_1_0_0 } from '../../src/core/methods/library';
-import { buildRenderModel, parseDerivedSource, parseSource, PHASES_LIST, resolveScalar, sourceCatalog, validateBindings, type DataContext } from '../../src/core/documents/sources';
+import { buildRenderModel, parseDerivedSource, parseSource, PHASES_LIST, resolveScalar, sourceCatalog, validateBindings, methodWords, type DataContext } from '../../src/core/documents/sources';
 import { noteMethod } from '../fixtures/documents/method';
 
 const hyb = hybride_1_0_0 as MethodDefinition;
@@ -112,20 +112,20 @@ describe('BAO-13 étape 2 — analyse et contrôle', () => {
 
   it('colonne inconnue d’« @etapes » : erreur', () => {
     const bad = [{ ...ETAPES, columns: [...ETAPES.columns.slice(0, 4), { column: 'validee_le', source: 'fields.x', label: 'X' }] }, ok[1]!];
-    expect(validateBindings(bad, slots, { def: hyb, docTypeKey: 'document' })).toEqual([{ slot: 'etapes', severity: 'error', message: '« etapes.validee_le » : colonne inconnue (fields.x).' }]);
+    expect(validateBindings(bad, slots, { def: hyb, docTypeKey: 'document' })).toEqual([{ slot: 'etapes', severity: 'error', message: '« etapes.validee_le » : la donnée « X » n’est pas connue pour cette liste.', detail: 'fields.x' }]);
   });
 
   it('source dérivée inconnue : erreur', () => {
     const bad: Binding[] = [ETAPES, { slot: 'en_retard', kind: 'scalar', source: 'stats.retards', label: 'X' }];
-    expect(validateBindings(bad, slots, { def: hyb, docTypeKey: 'document' })).toEqual([{ slot: 'en_retard', severity: 'error', message: '« en_retard » : source inconnue (stats.retards).' }]);
+    expect(validateBindings(bad, slots, { def: hyb, docTypeKey: 'document' })).toEqual([{ slot: 'en_retard', severity: 'error', message: '« en_retard » : la donnée « X » n’est pas connue de Project OS.', detail: 'stats.retards' }]);
   });
 
   it('méthode sans étape : une correspondance vers « @etapes » est signalée « type absent »', () => {
     const def = noteMethod();
     const issues = validateBindings([ETAPES], [slots[0]!], { def, docTypeKey: 'note' });
-    expect(issues).toEqual([{ slot: 'etapes', severity: 'error', message: `« etapes » : le type d’élément « Étapes du projet » (@etapes) n’existe pas dans la méthode ${def.key} ${def.version}.` }]);
+    expect(issues).toEqual([{ slot: 'etapes', severity: 'error', message: `« etapes » : le type d’élément « Étapes du projet » n’existe pas dans la méthode ${methodWords(def)}.`, detail: '@etapes' }]);
     const valeurs = validateBindings([{ slot: 'x', kind: 'scalar', source: 'phases.current', label: 'Étapes — Étape actuelle' }], [{ slot: 'x', kind: 'scalar', columns: [], occurrences: 1 }], { def, docTypeKey: 'note' });
-    expect(valeurs).toEqual([{ slot: 'x', severity: 'error', message: `« x » : la méthode ${def.key} ${def.version} ne déclare aucune étape (phases.current).` }]);
+    expect(valeurs).toEqual([{ slot: 'x', severity: 'error', message: `« x » : la méthode ${methodWords(def)} n’a aucune étape.`, detail: 'phases.current' }]);
   });
 });
 
@@ -174,7 +174,7 @@ describe('BAO-13 étape 2 — résolution et modèle de rendu', () => {
     const def = noteMethod();
     const built = buildRenderModel([ETAPES], ctxOf({ phases: () => PHASES }, def));
     expect(built.rows.etapes).toEqual([]);
-    expect(built.missing).toEqual([{ slot: 'etapes', rowKey: null, column: null, label: 'Étapes du projet', reason: `Type « @etapes » absent de la méthode ${def.key} ${def.version}` }]);
+    expect(built.missing).toEqual([{ slot: 'etapes', rowKey: null, column: null, label: 'Étapes du projet', reason: `Ce type d’élément n’existe pas dans la méthode ${methodWords(def)}` }]);
   });
 
   it('nombres d’éléments : rendus tels quels ; non lisibles : absents', () => {
@@ -187,7 +187,7 @@ describe('BAO-13 étape 2 — résolution et modèle de rendu', () => {
 
   it('totaux du budget : phrase du budget ; compte qui ne lit pas tout le budget : rien (texte vide, aucune valeur absente signalée)', () => {
     const full = ctxOf({ budget: () => ({ configured: true, currency: '€', amounts: [{ label: 'prévu', value: 120000 }, { label: 'commandé', value: 104000 }, { label: 'payé', value: 98500 }] }) });
-    expect(resolveScalar('budget.totals', full).text).toBe(nb('Budget : prévu 120 000 €, commandé 104 000 €, payé 98 500 €'));
+    expect(resolveScalar('budget.totals', full).text).toBe(nb('Budget : prévu 120 000,00 €, commandé 104 000,00 €, payé 98 500,00 €'));
     const b: Binding = { slot: 'totaux_du_budget', kind: 'scalar', source: 'budget.totals', label: 'Budget — Totaux du budget' };
     const omitted = buildRenderModel([b], ctxOf({ budget: () => null }));
     expect(omitted.model.scalars.totaux_du_budget!.text).toBe('');

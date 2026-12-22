@@ -135,7 +135,7 @@ describe('EXT-F-3 — jalons à surveiller dans « Mon travail »', () => {
       ['J1', 'overdue', 'Bruno', true],
       ['J2', 'threatened', 'Carla', false],
     ]);
-    expect(rows[1]!.l.threats).toEqual([{ itemId: 'a1', projectId: 'p1', ref: 'A1', title: 'Élément a1', message: 'L’élément amont A1 « Élément a1 » est en retard.' }]);
+    expect(rows[1]!.l.threats).toEqual([{ itemId: 'a1', projectId: 'p1', projectName: 'Travaux', ref: 'A1', title: 'Élément a1', message: 'L’élément amont A1 « Élément a1 » est en retard.' }]);
     expect(watchMeta(rows[0]!.l)).toBe(`Travaux · responsable : Bruno · dépassé · prévu le ${formatDateFr(addDays(today, -2))}`);
     expect(watchMeta(rows[1]!.l)).toBe(`Travaux · responsable : Carla · menacé par un prédécesseur en retard · prévu le ${formatDateFr(addDays(today, 90))}`);
     expect(watchCoverage(w)).toEqual({ dependencies: { rights: 0, errors: 0 }, workdays: false });

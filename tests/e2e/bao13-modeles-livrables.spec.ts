@@ -170,7 +170,7 @@ test('bilan de projet v2 : étapes, jalon, nombres d’éléments et totaux du b
   expect(text).toContain('Étape actuelle : Conception générale');
   expect(text).toContain('Jalon à franchir : Conception validée');
   expect(text).toContain('Éléments en retard : 1');
-  expect(text).toContain('Budget : prévu 120\u00a0000 €, commandé 104\u00a0000 €, payé 98\u00a0500 €');
+  expect(text).toContain('Budget : prévu 120\u00a0000,00 €, commandé 104\u00a0000,00 €, payé 98\u00a0500,00 €');
   expect(text).toMatch(/Cadrage.*Passée.*Lancement décidé/s);
 
   await app.close();

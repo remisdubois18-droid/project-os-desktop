@@ -18,7 +18,7 @@ import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { countedFromLine, itemPaidOverrun, paidOverrunAlertKind, paidOverrunGesture, type BudgetPaidOverrun, type PaidOverrunGesture } from '../../../core/finance/budget-outlook';
 import { PAID_OVERRUN_COST_SOURCE, PAID_OVERRUN_OLD_CAUSE_HINT, paidOverrunLabel } from '../../../core/finance/budget-export';
-import { formatAmount } from '../../../core/finance/format';
+import { formatMoney } from '../../../core/finance/format';
 import { ApiError, call } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 
@@ -53,7 +53,7 @@ async function writeGesture(item: Item, paid: BudgetPaidOverrun, gesture: PaidOv
 export function BudgetOverrunState({ line, currency }: { line: BudgetLine; currency: string }) {
   const p = line.paidOverrun;
   if (!p) return null;
-  const money = (n: number) => `${formatAmount(n)} ${currency}`;
+  const money = (n: number) => `${formatMoney(n)} ${currency}`;
   const alert = paidOverrunAlertKind(p) !== null;
   return (
     <span className="finance-overrun-state" data-finance="depassement-commande">
@@ -136,7 +136,7 @@ export function BudgetOverrunActions({ line, currency, canWrite, deps, onDone }:
 
 /** Boîte « Écrire la cause… » : relit la ligne à l'ouverture, écrit la cause, le coût facultatif et la somme gardée. */
 export function BudgetOverrunDialog({ line, currency, deps, onClose, onSaved }: { line: BudgetLine; currency: string; deps: Deps; onClose: () => void; onSaved: () => void }) {
-  const money = (n: number) => `${formatAmount(n)} ${currency}`;
+  const money = (n: number) => `${formatMoney(n)} ${currency}`;
   const [fresh, setFresh] = useState<{ item: Item; paid: BudgetPaidOverrun | null } | null>(null);
   const [cause, setCause] = useState(line.paidOverrun?.causeText ?? '');
   const [cost, setCost] = useState(line.paidOverrun?.costSource === 'tool' ? String(line.paidOverrun.cost) : '');

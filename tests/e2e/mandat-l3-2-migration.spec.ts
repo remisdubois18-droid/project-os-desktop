@@ -258,12 +258,12 @@ test.describe('Mandat D-288, l3-2 — deux projets en 1.0.0, un seul migré vers
     etat.avantB = await instantane(page, b.id);
     await ouvrirProjet(page, 'Intervention A');
     await ongletProjet(page, 'Fiche projet');
-    await page.getByRole('button', { name: 'Examiner la migration vers 1.1.0' }).click();
+    await page.getByRole('button', { name: 'Examiner le passage à la version 1.1.0' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('Ce qui change pour ce projet');
     await expect(dialog).toContainText('Procès-verbal de réception');
     expect(await instantane(page, a.id)).toEqual(avantA); // examiner n'écrit rien
-    await dialog.getByRole('button', { name: 'Migrer vers la version 1.1.0' }).click();
+    await dialog.getByRole('button', { name: 'Passer à la version 1.1.0' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByTitle(`Méthode du projet : ${NOM}, version 1.1.0.`)).toBeVisible();
 
@@ -297,10 +297,10 @@ test.describe('Mandat D-288, l3-2 — deux projets en 1.0.0, un seul migré vers
     // Le geste du chef de projet : ouvrir l'examen de la migration de B à l'écran.
     await ouvrirProjet(page, 'Intervention B');
     await ongletProjet(page, 'Fiche projet');
-    await page.getByRole('button', { name: 'Examiner la migration vers 1.1.0' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Migration vers la version 1.1.0' });
+    await page.getByRole('button', { name: 'Examiner le passage à la version 1.1.0' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Passage à la version 1.1.0' });
     await expect(dialog).toContainText('Ce qui change pour ce projet');
-    await expect(dialog.getByRole('button', { name: 'Migrer vers la version 1.1.0' })).toBeEnabled();
+    await expect(dialog.getByRole('button', { name: 'Passer à la version 1.1.0' })).toBeEnabled();
     // Pendant ce temps, B est modifié hors de cette fenêtre (simulé par l'API) : sa révision avance.
     await api(page, 'projects.update', { id: lu.id, rev: lu.rev, description: 'Créneau d’intervention déplacé.' });
     const apresModif = await instantane(page, lu.id);

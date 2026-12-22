@@ -228,7 +228,7 @@ describe('compteur, périmètre des synthèses et cas limites', () => {
     expect(html).toContain('des devises différentes ne sont jamais additionnées');
     expect(html).toContain('data-portfolio="totaux-perimetre"');
     expect(html).toContain('les 2 projets retenus par le filtre du portefeuille (actifs)');
-    expect(html).toContain('la recherche et les filtres d’affichage ne modifient pas ces valeurs');
+    expect(html).toContain('La recherche et les filtres d’affichage ne changent pas ces valeurs');
   });
 
   it('périmètre élargi aux clôturés et archivés annoncé quand le filtre les inclut', () => {

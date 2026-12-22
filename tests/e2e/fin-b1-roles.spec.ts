@@ -83,11 +83,11 @@ test('rôles de projet : attribuer, retirer, relancer, rôle absent de la versio
   await expect(page.getByLabel('Personne du rôle « Chef de projet »')).toHaveValue('');
   await expect(page.locator('[data-phases="roles-phase"]')).toContainText('Décideur attendu du jalon : Sponsor (Dominique Durand)');
 
-  // Migration vers la version 1.1.0, qui n'a plus le rôle « Sponsor ».
+  // Passage à la version 1.1.0, qui n'a plus le rôle « Sponsor ».
   await ongletProjet(page, 'Fiche projet');
-  await page.getByRole('button', { name: 'Examiner la migration vers 1.1.0' }).click();
+  await page.getByRole('button', { name: 'Examiner le passage à la version 1.1.0' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Migrer vers la version 1.1.0' }).click();
+  await dialog.getByRole('button', { name: 'Passer à la version 1.1.0' }).click();
   await expect(dialog).toBeHidden();
   await ongletProjet(page, 'Étapes et jalons');
 

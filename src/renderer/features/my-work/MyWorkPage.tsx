@@ -16,10 +16,11 @@
  * proche, jalons menacés par un prédécesseur en retard, chacun avec son projet et son responsable ; le prédécesseur (l'objet bloquant) s'ouvre
  * depuis la ligne. Placé après « Décisions à prendre » quand la disposition enregistrée ne le connaît pas encore.
  *
- * D-454 (audit de simplicité du 17/12/2026, « Ma journée ») : une seule colonne ; en tête, la liste unique « À faire aujourd’hui » (retards
- * puis semaine, par date) remplace les encarts « En retard » et « À faire cette semaine » ; les autres familles ne paraissent qu’avec un élément.
+ * D-454 (audit de simplicité du 17/12/2026, « Ma journée ») : une seule colonne ; en tête, « À faire aujourd’hui » (retards et jour
+ * même, puis « Plus tard cette semaine », ERG-15) remplace les encarts « En retard » et « À faire cette semaine » ; les autres familles ne paraissent qu’avec un élément.
  */
 import { useEffect, useState, type ReactNode } from 'react';
+import { lineRef, qualifiedRef } from '../../../core/domain/qualified-ref';
 import type { HomeLayout } from '../../../core/ui/layout';
 import { formatDateFr } from '../../../core/domain/dates';
 import { useQuery } from '../../api/hooks';
@@ -64,6 +65,7 @@ import {
   type ScopeMemory,
 } from './data';
 import { MyWorkFullList } from './MyWorkFullList';
+import { TodaySection } from './MyWorkToday';
 import { LIST_TITLES, UpcomingSection } from './MyWorkUpcoming';
 import { lazyScreen } from '../../components/lazy-screen';
 import './my-work-today.css';
@@ -246,61 +248,23 @@ export function MyWorkPage() {
   const mineTail = scope === 'mine' ? ' qui vous concerne' : '';
 
   const render: Record<string, () => ReactNode> = {
-    // D-454 (audit de simplicité, « Ma journée ») : une liste unique « À faire aujourd’hui » remplace les encarts « En retard » et
-    // « À faire cette semaine » : les retards d’abord, puis la semaine, chacun par date ; douze lignes au plus, le surplus de chaque famille
-    // s’ouvre en entier (UI-09). Elle prend la place du premier des deux encarts dans la disposition ; masquer l’un retire ses lignes.
-    [TODAY]: () => {
-      const overdue = encarts.includes('overdue') ? workRows(w, 'overdue') : [];
-      const week = encarts.includes(MY_WORK_WEEK) ? workRows(w, 'week') : [];
-      const lines = [...overdue.map((r) => ({ kind: 'overdue' as const, r })), ...week.map((r) => ({ kind: 'week' as const, r }))];
-      const shownLines = lines.slice(0, 12);
-      const shownOverdue = shownLines.filter((l) => l.kind === 'overdue').length;
-      const shownWeek = shownLines.length - shownOverdue;
-      return (
-        <section className="my-work-today" aria-labelledby="my-work-today-title" data-cockpit="my-work-today">
-          <h2 id="my-work-today-title">
-            À faire aujourd’hui
-            <span className="cockpit-count">{lines.length}</span>
-          </h2>
-          {lines.length === 0 ? (
-            <p className="muted small">Aucun élément en retard ni à faire cette semaine{mineTail}.</p>
-          ) : (
-            <ul className="cockpit-list my-work-today-list">
-              {shownLines.map(({ kind, r: { p, e } }) => (
-                <li key={e.id} className="cockpit-entry" data-item-ref={e.ref} data-today={kind}>
-                  <button type="button" className="link-button" onClick={() => openItem(p.project.id, e.id)}>
-                    <span className="ref">{e.ref}</span> {e.title}
-                  </button>
-                  <span className="small muted">
-                    {kind === 'overdue' && <strong className="my-work-late">En retard · </strong>}
-                    {rowMeta(kind, { p, e })}
-                  </span>
-                </li>
-              ))}
-              {overdue.length > shownOverdue && (
-                <li className="cockpit-entry">
-                  <Button variant="ghost" size="sm" onClick={() => setFullList('overdue')}>
-                    Voir les {overdue.length} éléments
-                    <span className="sr-only"> en retard</span>
-                  </Button>
-                </li>
-              )}
-              {week.length > shownWeek && (
-                <li className="cockpit-entry">
-                  <Button variant="ghost" size="sm" onClick={() => setFullList('week')}>
-                    Voir les {week.length} éléments
-                    <span className="sr-only"> à faire cette semaine</span>
-                  </Button>
-                </li>
-              )}
-            </ul>
-          )}
-          {encarts.includes(MY_WORK_WEEK) && (
-            <UpcomingSection w={w} mine={scope === 'mine'} onOpen={openItem} onAll={() => setFullList('open')} onFull={() => setFullList('upcoming')} />
-          )}
-        </section>
-      );
-    },
+    // D-454 (audit de simplicité, « Ma journée ») et ERG-15 : retards et jour même sous « À faire aujourd’hui », puis « Plus tard cette
+    // semaine » (`MyWorkToday.tsx`). La partie prend la place du premier des deux encarts « En retard » et « À faire cette semaine » dans la
+    // disposition ; masquer l’un retire ses lignes.
+    [TODAY]: () => (
+      <TodaySection
+        today={w?.today}
+        overdue={encarts.includes('overdue') ? workRows(w, 'overdue') : []}
+        week={encarts.includes(MY_WORK_WEEK) ? workRows(w, 'week') : []}
+        mineTail={mineTail}
+        onOpen={openItem}
+        onFull={setFullList}
+      >
+        {encarts.includes(MY_WORK_WEEK) && (
+          <UpcomingSection w={w} mine={scope === 'mine'} onOpen={openItem} onAll={() => setFullList('open')} onFull={() => setFullList('upcoming')} />
+        )}
+      </TodaySection>
+    ),
     'meetings-week': () => {
       const rows = (w?.projects.flatMap((p) => p.meetings.map((m) => ({ p, m }))) ?? []).sort((a, b) => (a.m.date! < b.m.date! ? -1 : 1));
       return (
@@ -323,7 +287,7 @@ export function MyWorkPage() {
                       navigate({ kind: 'project', projectId: p.project.id, tab: 'tab:meetings' });
                     }}
                   >
-                    <span className="ref">{m.item.ref}</span> {m.item.title}
+                    <span className="ref">{qualifiedRef(p.project, m.item.ref)}</span> {m.item.title}
                   </button>
                   <span className="small muted">
                     {p.project.name} · {formatDateFr(m.date!)}
@@ -362,7 +326,7 @@ export function MyWorkPage() {
               {rows.slice(0, 12).map(({ p, e }) => (
                 <li key={e.id} className="cockpit-entry" data-item-ref={e.ref}>
                   <button type="button" className="link-button" onClick={() => openItem(p.project.id, e.id)}>
-                    <span className="ref">{e.ref}</span> {e.title}
+                    <span className="ref">{qualifiedRef(p.project, e.ref)}</span> {e.title}
                   </button>
                   <span className="small muted">{rowMeta('decisions', { p, e })}</span>
                 </li>
@@ -414,7 +378,7 @@ export function MyWorkPage() {
               {rows.map(({ p, l }) => (
                 <li key={`${p.project.id}:${l.itemId ?? `exit:${l.phaseKey}`}`} className="cockpit-entry" {...(l.ref ? { 'data-milestone-ref': l.ref } : { 'data-milestone-exit': l.phaseKey ?? '' })}>
                   <button type="button" className="link-button" onClick={() => (l.itemId === null ? navigate({ kind: 'project', projectId: l.projectId, tab: 'phases' }) : openItem(l.projectId, l.itemId))}>
-                    {l.ref && <span className="ref">{l.ref}</span>} {l.title}
+                    {l.ref && <span className="ref">{lineRef(l, l.ref)}</span>} {l.title}
                   </button>
                   <span className="small muted">{watchMeta(l)}</span>
                   {/* Échéance à part (suites-v2, EXT-F-3) : jours de travail de la personne responsable, sinon de l'équipe ; non lus, jours du calendrier. */}
@@ -428,7 +392,7 @@ export function MyWorkPage() {
                       {l.threats.map((t) => (
                         <li key={t.itemId} data-threat-ref={t.ref}>
                           <button type="button" className="link-button small" onClick={() => openItem(t.projectId, t.itemId)}>
-                            Prédécesseur en retard : <span className="ref">{t.ref}</span> {t.title}
+                            Prédécesseur en retard : <span className="ref">{lineRef(t, t.ref)}</span> {t.title}
                           </button>
                           <span className="small muted">{t.message}</span>
                         </li>

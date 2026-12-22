@@ -205,7 +205,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await controlerEcran(page, 'Fiche de la décision');
   await fenetreOuverteVisible(page, 'Fiche de la décision');
   await dialog().getByRole('button', { name: 'Enregistrer la décision' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'D-1 : Prise' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /» : Prise \(D-1\)/ })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog()).toBeHidden();
 

@@ -11,7 +11,7 @@ Huit pages, une par sujet, pour créer et faire vivre une méthode sans programm
 | [5. Essayer sa méthode](05-essayer-sa-methode.md) | Jouer des scénarios sans rien enregistrer. |
 | [6. Publier](06-publier.md) | Corriger les problèmes, puis publier la version. |
 | [7. Créer une nouvelle version](07-creer-une-nouvelle-version.md) | Faire évoluer une méthode publiée. |
-| [8. Migrer un projet](08-migrer-un-projet.md) | Passer un projet à la version plus récente. |
+| [8. Passer un projet à une nouvelle version](08-migrer-un-projet.md) | Passer un projet à la version plus récente. |
 
 ## Bon à savoir
 

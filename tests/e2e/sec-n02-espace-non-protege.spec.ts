@@ -21,8 +21,8 @@ test('base en clair refusée sur le poste qui connaît l’espace ; ancien espac
   const s = sandbox();
   const dir = join(s.workspaces, 'protege');
   let { app, page } = await launch(s);
-  // SEC-N03 : en une phrase sous le mot de passe ; texte exact déplié par « Ce que protège ce mot de passe » (F1, D-384).
-  await expect(page.getByText('Il chiffre les données des projets, pas les fichiers du dossier.', { exact: false })).toBeVisible();
+  // SEC-N03 : dit dès la phrase d'accueil (D-475) ; texte exact déplié par « Ce que protège ce mot de passe » (F1, D-384).
+  await expect(page.getByText('Le mot de passe chiffre leurs données ; les fichiers joints restent lisibles.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Ce que protège ce mot de passe' }).click();
   await expect(page.getByText('Il ne chiffre pas les fichiers', { exact: false })).toBeVisible();
   await expect(page.getByText('chiffre les données de vos projets', { exact: false })).toBeVisible();

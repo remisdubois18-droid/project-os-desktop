@@ -32,7 +32,7 @@ import type { PrintWorkbookCell, PrintWorkbookTyped } from '../documents/print-w
 import { linkedPiecesText } from './budget';
 import { paidOverrunAlertKind, plannedSplitSignal } from './budget-outlook';
 import { BUDGET_OVERRUN_END_LABEL, BUDGET_OVERRUN_GESTURE_LABEL, BUDGET_OVERRUN_LINE_NO_HISTORY, BUDGET_OVERRUN_LOOSE, overrunActor, overrunDay, overrunGestureLabel, overrunPresentText, overrunStepText, type BudgetOverrunEpisode, type BudgetOverrunSection } from './budget-overruns';
-import { formatAmount, roundAmount } from './format';
+import { formatMoney, roundAmount } from './format';
 
 /** Valeur absente écrite dans le document (jamais 0 ni une case vide qui se lirait comme une valeur). */
 export const BUDGET_EXPORT_NO_VALUE = '—';
@@ -205,7 +205,7 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
   const s = input.summary;
   const currency = s.currency;
   const money = (v: number | null | undefined): Cell =>
-    v === null || v === undefined || !Number.isFinite(v) ? text(null) : { text: `${formatAmount(v)} ${currency}`, typed: { kind: 'amount', value: roundAmount(v) } };
+    v === null || v === undefined || !Number.isFinite(v) ? text(null) : { text: `${formatMoney(v)} ${currency}`, typed: { kind: 'amount', value: roundAmount(v) } };
   const day = (v: string | null | undefined): Cell => {
     const fr = formatDateFr(v);
     return fr ? { text: fr, typed: { kind: 'date', value: v! } } : text(null);
@@ -295,7 +295,7 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
     const showEnd = showDate && s.lines.some((l) => l.endDate != null);
     const natures = !!o?.natureConfigured;
     const lineCols = lineMeasures(s);
-    const plain = (n: number) => `${formatAmount(n)} ${currency}`;
+    const plain = (n: number) => `${formatMoney(n)} ${currency}`;
     // Sous-étape 4c-3 (D-274) : pièces d'achat liées, seulement si une ligne rendue en porte ; mêmes mots qu'à l'écran, jamais une alerte.
     const showPieces = s.lines.some((l) => l.linked);
     // Relance 1 de 4a (D-271, m1, m7) : état, cause, coût (cellule montant), origine du coût et « vu » ; « — » sur une ligne annulée.

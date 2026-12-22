@@ -156,11 +156,11 @@ const record = (definition: MethodDefinition, checksum = 'empreinte-lue'): Metho
 const v1 = (): MethodDefinition => ({ ...structuredClone(phasesMethod), key: 'user.essai', version: '1.0.0' });
 /** v2 dont les seuls membres neufs sont de ceux que la forme minimale retire ou qu'une retouche d'écran fait disparaître. */
 const v2 = (): MethodDefinition => ({ ...v1(), formatVersion: 2, durationUnit: 'work' }) as MethodDefinition;
-/** Ce que le service enregistre et rend : la plus ancienne forme qui suffit (ici, sans membre neuf : 1, tableau vide retiré). */
+/** Ce que le service enregistre et rend : les membres vides retirés, toujours au format 2 (STU-05). */
 const formeMinimale = (d: MethodDefinition): MethodDefinition => {
   const { deliverables, durationUnit, ...reste } = d as MethodDefinition & Json;
   const garde = { ...(deliverables?.length ? { deliverables } : {}), ...(durationUnit === 'work' ? { durationUnit } : {}) };
-  return { ...reste, ...garde, formatVersion: Object.keys(garde).length ? 2 : 1 } as MethodDefinition;
+  return { ...reste, ...garde, formatVersion: 2 } as MethodDefinition;
 };
 
 let leftEditor = 0;
@@ -208,7 +208,7 @@ beforeEach(() => {
 afterEach(() => fake.unmount());
 
 describe('SM-13 (i) : l’éditeur prend la définition que le service a enregistrée', () => {
-  it('brouillon v2 dont le dernier membre neuf disparaît : après « Enregistrer », la réponse (format 1) est prise — « Toutes les modifications sont enregistrées », sortie sans confirmation', async () => {
+  it('brouillon v2 dont le dernier membre neuf disparaît : après « Enregistrer », la réponse (membre vide retiré, STU-05 : toujours au format 2) est prise — « Toutes les modifications sont enregistrées », sortie sans confirmation', async () => {
     // Brouillon tel qu'un autre poste ou l'API l'a écrit : déclaré 2, membre neuf vide (rendu tel quel par `methods.get`).
     stored = { ...v1(), formatVersion: 2, deliverables: [] } as unknown as MethodDefinition;
     let tree = await settle();
@@ -221,7 +221,7 @@ describe('SM-13 (i) : l’éditeur prend la définition que le service a enregis
     expect(called('methods.updateDraft')).toHaveLength(1);
     const envoye = called('methods.updateDraft')[0]!.params as { definition: MethodDefinition & Json };
     expect(envoye.definition.formatVersion).toBe(2);
-    expect(stored.formatVersion).toBe(1);
+    expect(stored.formatVersion).toBe(2);
     expect('deliverables' in stored).toBe(false);
     expect(canonicalJson(stored)).not.toBe(canonicalJson(envoye.definition));
     expect(etat(tree)).toBe('Toutes les modifications sont enregistrées');

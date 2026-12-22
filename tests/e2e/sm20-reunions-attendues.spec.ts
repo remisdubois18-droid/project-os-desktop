@@ -1,6 +1,6 @@
 /**
  * SM-20 — réunions attendues dans l'application assemblée (Electron réel ; UC-09, UC-20, UC-30 ; critères (1), (3) du plan).
- * Parcours : méthode copiée par le pont d'API (format 1) ; à l'écran, au clavier, une réunion « Obligatoire » ajoutée et nommée à l'étape
+ * Parcours : méthode copiée par le pont d'API (enregistrée au format 2) ; à l'écran, au clavier, une réunion « Obligatoire » ajoutée et nommée à l'étape
  * « Cadrage », la case « Contrôler les présences » décochée ; enregistrement (format 2 en silence) ; publication ; projet créé sur la
  * version (aucune réunion créée d'office) ; « Réunions à tenir » : « À tenir », « Planifier cette réunion » ; le passage de l'étape reste
  * refusé tant que la réunion n'est pas tenue ; réunion « Annulée » : pas tenue ; « Tenue » : tenue, passage permis ; la réunion se
@@ -47,7 +47,7 @@ test('réunions attendues : saisie au clavier, « À tenir », « Planifier cett
   const source = (await api(page, 'methods.get', { key: 'builtin.phases', version: '1.3.0' })).definition as Json;
   Object.assign(source, { key, version: '1.0.0', name: 'Méthode à réunions' });
   const cree = await api(page, 'methods.createDraft', { key, version: '1.0.0', name: source.name, definition: source });
-  expect(cree.definition.formatVersion).toBe(1);
+  expect(cree.definition.formatVersion).toBe(2); // STU-05 : tout brouillon est au format 2
 
   await rubrique(page, 'Méthodes');
   await page.locator(`tr[data-method="${key}@1.0.0"]`).getByRole('button', { name: /Modifier/ }).click();

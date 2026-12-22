@@ -14,6 +14,7 @@
  * charge), ouvrent la relève d'une personne indisponible (`HandoverDialog`) ; après une relève, la ligne de la personne qui reprend le dit.
  */
 import { useState, type FormEvent } from 'react';
+import { codedRef } from '../../../core/domain/qualified-ref';
 import type { WorkloadPeriodKind } from '../../../core/contracts/api/finance';
 import type { SharedContribution, SharedResource, SharedWorkload, SharedWorkloadGroup } from '../../../core/contracts/api/portfolio';
 import { formatAmount } from '../../../core/finance/format';
@@ -48,8 +49,8 @@ function LateList({ items, unit }: { items: SharedContribution[]; unit: string }
       <ul>
         {items.map((x, i) => (
           <li key={`${x.projectId}:${x.itemId}:${i}`}>
-            <SourceLink projectId={x.projectId} tab="tab:timesheets" label={`${x.projectName} · ${x.ref} ${x.title} : ${formatAmount(x.load)} ${unit} en retard — ouvrir « À replanifier » (rubrique « Temps » du projet)`}>
-              {x.projectName} · {x.ref} {x.title}
+            <SourceLink projectId={x.projectId} tab="tab:timesheets" label={`${x.projectName} · ${codedRef(x, x.ref)} ${x.title} : ${formatAmount(x.load)} ${unit} en retard — ouvrir « À replanifier » (rubrique « Temps » du projet)`}>
+              {x.projectName} · {codedRef(x, x.ref)} {x.title}
             </SourceLink>{' '}
             : {formatAmount(x.load)} {unit}
           </li>
@@ -194,7 +195,7 @@ function GroupTable({
                   {/* S12-d : la personne qui reprend voit ce qu'elle reprend sur sa ligne (dernière relève faite ici, jusqu'à « Annuler »). */}
                   {r.resource !== null && taken !== null && taken.to === r.resource && (
                     <span className="handover-taken muted small" data-portfolio="repris">
-                      {takenOverLine(taken.from, taken.to, taken.written.length)} — {taken.written.map((c) => `${c.ref} (${c.projectName})`).join(', ')}
+                      {takenOverLine(taken.from, taken.to, taken.written.length)} — {taken.written.map((c) => `${codedRef(c, c.ref)} (${c.projectName})`).join(', ')}
                     </span>
                   )}
                 </th>
@@ -210,7 +211,7 @@ function GroupTable({
                     key={c.period}
                     className={`portfolio-num ${c.overload ? 'portfolio-overload' : ''}`}
                     data-period={c.period}
-                    title={c.contributions.map((x) => `${x.projectName} · ${x.ref} ${x.title} : ${formatAmount(x.load)} ${g.unit}`).join('\n')}
+                    title={c.contributions.map((x) => `${x.projectName} · ${codedRef(x, x.ref)} ${x.title} : ${formatAmount(x.load)} ${g.unit}`).join('\n')}
                   >
                     {c.load === 0 ? <span className="muted">—</span> : `${formatAmount(c.load)} ${g.unit}`}
                     {c.overload && <span className="portfolio-overload-mark"> ▲ surcharge</span>}
@@ -259,8 +260,8 @@ function GroupTable({
                     c.contributions.map((x) => (
                       <li key={`${c.period}:${x.itemId}`}>
                         {label(c.period)} —{' '}
-                        <SourceLink projectId={x.projectId} tab="tab:workload" label={`${x.projectName} · ${x.ref} ${x.title} : ${formatAmount(x.load)} ${g.unit} — ouvrir la charge du projet`}>
-                          {x.projectName} · {x.ref} {x.title}
+                        <SourceLink projectId={x.projectId} tab="tab:workload" label={`${x.projectName} · ${codedRef(x, x.ref)} ${x.title} : ${formatAmount(x.load)} ${g.unit} — ouvrir la charge du projet`}>
+                          {x.projectName} · {codedRef(x, x.ref)} {x.title}
                         </SourceLink>{' '}
                         : {formatAmount(x.load)} {g.unit}
                       </li>
@@ -279,8 +280,8 @@ function GroupTable({
               .filter((x) => !x.late)
               .map((x, i) => (
                 <li key={`${x.projectId}:${x.itemId}:${i}`}>
-                  <SourceLink projectId={x.projectId} tab="tab:workload" label={`${x.projectName} · ${x.ref} ${x.title} — ouvrir la charge du projet`}>
-                    {x.projectName} · {x.ref} {x.title}
+                  <SourceLink projectId={x.projectId} tab="tab:workload" label={`${x.projectName} · ${codedRef(x, x.ref)} ${x.title} — ouvrir la charge du projet`}>
+                    {x.projectName} · {codedRef(x, x.ref)} {x.title}
                   </SourceLink>{' '}
                   : {formatAmount(x.load)} {g.unit}
                 </li>

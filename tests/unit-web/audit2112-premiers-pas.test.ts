@@ -5,6 +5,7 @@
  * `tests/unit/audit2112-premiers-pas-sources.test.ts` (côté Node).
  */
 import { describe, expect, it } from 'vitest';
+import { workspacePasswordProblem } from '../../src/core/domain/workspace-password';
 import { displayNameFromAccount } from '../../src/core/domain/account-name';
 import { HOW_TO, PASSWORD_FORGOTTEN_TEXT } from '../../src/core/ui/how-to';
 import { findGestures } from '../../src/renderer/features/search/gestures';
@@ -163,11 +164,24 @@ describe('ERG-17 — raison du refus du mot de passe dite une seule fois', () =>
     const { createElement } = await import('react');
     const { renderToStaticMarkup } = await import('react-dom/server');
     const { PasswordStrength } = await import('../../src/renderer/components/password-strength');
-    const alone = renderToStaticMarkup(createElement(PasswordStrength, { value: 'court' }));
-    const withField = renderToStaticMarkup(createElement(PasswordStrength, { value: 'court', problemShown: true }));
-    expect(alone).toContain('fait au moins 12 caractères');
-    expect(withField).not.toContain('fait au moins 12 caractères');
+    // Assez long mais trop courant : la règle le refuse et dit pourquoi, sauf si le champ l'affiche déjà.
+    const courant = 'a'.repeat(12);
+    const raison = workspacePasswordProblem(courant)!;
+    const alone = renderToStaticMarkup(createElement(PasswordStrength, { value: courant }));
+    const withField = renderToStaticMarkup(createElement(PasswordStrength, { value: courant, problemShown: true }));
+    expect(alone).toContain(raison);
+    expect(withField).not.toContain(raison);
     expect(withField).not.toContain('phrase de quatre mots');
     expect(withField).toContain('Refusé');
+  });
+
+  it('NOV-08 : trop court, l’indicateur compte les caractères au lieu de dire « Refusé »', async () => {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { PasswordStrength } = await import('../../src/renderer/components/password-strength');
+    const html = (value: string) => renderToStaticMarkup(createElement(PasswordStrength, { value })).replace(/<!-- -->/g, '');
+    expect(html('c')).toContain('1 caractère sur 12');
+    expect(html('court')).toContain('5 caractères sur 12');
+    expect(html('court')).not.toContain('Refusé');
   });
 });

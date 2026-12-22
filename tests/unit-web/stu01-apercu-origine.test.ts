@@ -57,7 +57,7 @@ const forged = (over: Partial<PackPreview> = {}): PackPreview => ({
   signature: sig('unsigned'),
   ...over,
 });
-const render = (p: PackPreview) => renderToStaticMarkup(createElement(PackPreviewBody, { preview: p, sharing: 'shared' }));
+const render = (p: PackPreview) => renderToStaticMarkup(createElement(PackPreviewBody, { preview: p }));
 
 describe('STU-01 — aperçu d’un fichier non signé qui ajoute une version à une méthode existante', () => {
   const html = render(forged());
