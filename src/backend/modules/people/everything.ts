@@ -28,7 +28,25 @@ const ITEM_COLUMNS = ['item_id', 'meeting_id', 'document_id', 'target_item_id', 
 const DATE_COLUMNS = ['updated_at', 'created_at', 'at', 'added_at', 'given_at', 'decided_at', 'day', 'from_day'];
 
 /** Recherche dans le texte des pièces jointes (méthode `search.run`), fournie par le module. */
-export type FileSearch = (query: string) => Promise<SearchHit[]>;
+export interface FileSearch {
+  /** Lit d'abord le texte de toutes les pièces ; rend les noms de celles qui n'ont pas pu l'être. */
+  readAll(): Promise<string[]>;
+  find(query: string): Promise<{ hits: SearchHit[]; cut: boolean }>;
+}
+
+const CLOSED_MESSAGE = 'L’espace a été fermé pendant la recherche : ouvrez-le et recommencez.';
+/** Pièces illisibles nommées au plus dans la phrase ; au-delà, leur nombre. */
+const UNREAD_NAMED = 10;
+
+/** Ce qui n'a pas été cherché, à dire : une demande d'accès incomplète ne doit pas passer pour complète. */
+function missingSentences(unread: readonly string[], cut: boolean): string[] {
+  const more = unread.length - UNREAD_NAMED;
+  const names = `${unread.slice(0, UNREAD_NAMED).join(', ')}${more > 0 ? ` et ${plural(more, 'autre', 'autres')}` : ''}`;
+  return [
+    ...(unread.length === 0 ? [] : [`${plural(unread.length, 'pièce jointe n’a pas pu être lue', 'pièces jointes n’ont pas pu être lues')} (fichier absent, modifié ou trop gros), à vérifier à la main : ${names}.`]),
+    ...(cut ? ['Trop de pièces jointes portent ces mots : leur liste est incomplète. Cherchez aussi dans « Rechercher ou demander ».'] : []),
+  ];
+}
 
 const yieldTurn = () => new Promise<void>((done) => setImmediate(done));
 
@@ -179,6 +197,8 @@ class Gatherer {
       { projectId, itemId, owner: itemId === null ? null : this.items.get(itemId)! },
       null,
       [...new Set(passages)].join(JOIN),
+      // Le motif d'un gel reste sur ce poste, au Journal comme dans sa table.
+      row.action === 'retention.held',
     );
   }
 
@@ -206,12 +226,17 @@ export async function gatherPerson(s: WorkspaceSession, people: readonly PersonR
         else g.row(t, row);
       }
       await yieldTurn();
-      if (s.isClosed) throw new PosError('CONFLICT', 'L’espace a été fermé pendant la recherche : ouvrez-le et recommencez.');
+      if (s.isClosed) throw new PosError('CONFLICT', CLOSED_MESSAGE);
     }
   }
+  const unread = await searchFiles.readAll();
+  if (s.isClosed) throw new PosError('CONFLICT', CLOSED_MESSAGE);
+  let cut = false;
   const seen = new Set<string>();
   for (const name of names) {
-    for (const h of await searchFiles(name)) {
+    const found = await searchFiles.find(name);
+    cut ||= found.cut;
+    for (const h of found.hits) {
       if (seen.has(h.id)) continue;
       seen.add(h.id);
       const owner: Owner = { projectId: h.projectId, ref: h.ref, title: h.title, type: null, trashed: h.state === 'trash' };
@@ -220,5 +245,5 @@ export async function gatherPerson(s: WorkspaceSession, people: readonly PersonR
   }
   const all = g.finish();
   const kept = exported ? all.filter((t) => !t.privateToStation) : all;
-  return { name: p.name, names, at: s.now(), total: kept.length, groups: groupTraces(kept, max), privateCount: all.filter((t) => t.privateToStation).length };
+  return { name: p.name, names, at: s.now(), total: kept.length, groups: groupTraces(kept, max), privateCount: all.filter((t) => t.privateToStation).length, missing: missingSentences(unread, cut) };
 }

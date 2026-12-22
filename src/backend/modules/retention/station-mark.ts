@@ -10,7 +10,8 @@ import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import { writePrivateFileDurable } from '../../util/files';
 
-const fileSchema = z.object({ version: z.literal(1), workspaces: z.record(z.string(), z.string()) });
+const fileSchema = z.object({ version: z.literal(1), workspaces: z.record(z.string(), z.string()), days: z.record(z.string(), z.object({ last: z.string(), before: z.string().nullable() })).optional() });
+type Marks = z.infer<typeof fileSchema>;
 
 export class StationMarks {
   readonly file: string;
@@ -23,24 +24,43 @@ export class StationMarks {
     return createHash('sha256').update(`${workspaceId}\u0000${realpathSync(directory)}`).digest('hex');
   }
 
-  private load(): Record<string, string> {
+  private load(): Marks {
     try {
-      return fileSchema.parse(JSON.parse(readFileSync(this.file, 'utf8'))).workspaces;
+      return fileSchema.parse(JSON.parse(readFileSync(this.file, 'utf8')));
     } catch {
-      return {};
+      return { version: 1, workspaces: {} };
     }
   }
 
+  private save(marks: Marks): void {
+    mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
+    writePrivateFileDurable(this.file, `${JSON.stringify(marks, null, 2)}\n`);
+  }
+
+  /**
+   * Note un passage du jour ; rend le jour du passage **précédent** (un autre jour), ou `null`. Une vieille copie de sécurité se juge à ce
+   * jour-là : une horloge avancée par erreur n'en efface aucune tant qu'elle n'est pas restée fausse d'un jour à l'autre.
+   */
+  passed(workspaceId: string, directory: string, today: string): string | null {
+    const marks = this.load();
+    const key = this.key(workspaceId, directory);
+    const known = marks.days?.[key];
+    if (known?.last === today) return known.before;
+    const before = known && known.last < today ? known.last : null;
+    this.save({ ...marks, days: { ...marks.days, [key]: { last: today, before } } });
+    return before;
+  }
+
   get(workspaceId: string, directory: string): string | null {
-    return this.load()[this.key(workspaceId, directory)] ?? null;
+    return this.load().workspaces[this.key(workspaceId, directory)] ?? null;
   }
 
   set(workspaceId: string, directory: string, mark: string | null): void {
-    const workspaces = this.load();
+    const marks = this.load();
+    const workspaces = marks.workspaces;
     const key = this.key(workspaceId, directory);
     if (mark === null) delete workspaces[key];
     else workspaces[key] = mark;
-    mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
-    writePrivateFileDurable(this.file, `${JSON.stringify({ version: 1, workspaces }, null, 2)}\n`);
+    this.save(marks);
   }
 }

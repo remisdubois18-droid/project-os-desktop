@@ -3,8 +3,8 @@
  * autres écritures, forme du résultat, limites à dire, page lisible d'un export.
  *
  * Répond à une demande d'accès (RGPD, art. 15) **sans rien modifier**. La recherche se fait par le nom : sans égard à la casse, aux
- * accents ni à la ponctuation entre les mots (« Jean Dupont », « jean-dupont », « jean.dupont@… »), et dans les deux ordres (« Dupont
- * Jean »). Un surnom, une faute de frappe, un prénom ou un nom seul lui échappent, et un homonyme est trouvé à tort : le résultat est à
+ * accents ni à la ponctuation entre les mots (« Jean Dupont », « jean-dupont », « jean.dupont@… »), prénom ou nom devant (« Dupont
+ * Jean », « LE GOFF Marie »). Un surnom, une faute de frappe, un prénom ou un nom seul lui échappent, et un homonyme est trouvé à tort : le résultat est à
  * relire par une personne avant d'être remis (`PERSON_TRACE_LIMITS`, dit à l'écran et dans l'export).
  */
 import { formatDateFr, toIsoDate } from '../domain/dates';
@@ -14,7 +14,14 @@ import { escapeXml } from '../documents/xml';
 
 /* ------------------------------------------------------------------ recherche du nom */
 
-const fold = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** Lettres liées ou barrées, écrites souvent sans leur signe (« Œuvrard », « Oeuvrard »). */
+const LETTERS: Readonly<Record<string, string>> = { œ: 'oe', æ: 'ae', ß: 'ss', ø: 'o', ł: 'l' };
+const fold = (s: string): string =>
+  s
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[œæßøł]/g, (c) => LETTERS[c]!);
 const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Entre deux mots d'un même nom : quelques signes qui ne sont ni une lettre ni un chiffre (blanc, trait d'union, point, virgule…). */
 const GAP = String.raw`[^\p{L}\p{N}]{1,6}`;
@@ -35,9 +42,8 @@ export function nameMatcher(names: readonly string[]): NameMatcher {
       .filter(Boolean)
       .map(escapeRegExp);
     if (words.length === 0) continue;
-    patterns.add(words.join(GAP));
-    // « Dupont Jean », « DUPONT, Jean » : le dernier mot passé devant.
-    if (words.length > 1) patterns.add([words.at(-1)!, ...words.slice(0, -1)].join(GAP));
+    // Le nom écrit devant le prénom (« DUPONT, Jean », « LE GOFF Marie ») : les mêmes mots à la suite, en partant de chacun.
+    for (let i = 0; i < words.length; i++) patterns.add([...words.slice(i), ...words.slice(0, i)].join(GAP));
   }
   const source = patterns.size === 0 ? null : `(?<!\\p{L})(?:${[...patterns].join('|')})(?!\\p{L})`;
   const quick = source === null ? null : new RegExp(source, 'u');
@@ -119,6 +125,8 @@ export interface PersonTraces {
   groups: { key: PersonTraceGroup; label: string; total: number; entries: PersonTrace[] }[];
   /** Passages trouvés dans des données propres au poste, jamais écrites dans un export (notes privées…) : à relire à l'écran. */
   privateCount: number;
+  /** Ce qui n'a pas pu être cherché cette fois (pièces illisibles, liste coupée) : phrases dites à l'écran et dans l'export. */
+  missing: string[];
 }
 
 /** Limites de la recherche, dites à l'écran et dans l'export. */
@@ -178,7 +186,7 @@ ${g.entries
 </head><body>
 <h1>${e(`Données concernant ${r.name}`)}</h1>
 <p>${e(`Espace « ${workspaceName} », recherche faite le ${traceDay(r.at)}. Écritures cherchées : ${r.names.join(' ; ')}. ${plural(r.total, 'donnée trouvée', 'données trouvées', 'Aucune donnée trouvée')}.`)}</p>
-<div class="note"><p><strong>${e(PERSON_TRACE_REVIEW)}</strong></p><ul>${[...PERSON_TRACE_LIMITS, ...(note === null ? [] : [note])].map((l) => `<li>${e(l)}</li>`).join('')}</ul></div>
+<div class="note"><p><strong>${e(PERSON_TRACE_REVIEW)}</strong></p><ul>${[...PERSON_TRACE_LIMITS, ...(note === null ? [] : [note]), ...r.missing].map((l) => `<li>${e(l)}</li>`).join('')}</ul></div>
 ${r.groups.map(section).join('\n')}
 </body></html>
 `;

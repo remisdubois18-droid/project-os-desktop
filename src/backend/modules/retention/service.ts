@@ -34,7 +34,7 @@ interface RuleRow {
 interface ProjectRow {
   id: string;
   name: string;
-  status: 'closed' | 'archived';
+  status: 'active' | 'closed' | 'archived';
   deleted_at: string | null;
   closed_at: string | null;
   lent: number;
@@ -66,7 +66,7 @@ const PROJECTS_SQL = `
   FROM projects p
   LEFT JOIN retention_holds h ON h.project_id = p.id
   LEFT JOIN retention_announcements a ON a.project_id = p.id
-  WHERE p.status IN ('closed', 'archived')
+  WHERE p.status IN ('closed', 'archived') OR h.project_id IS NOT NULL
   ORDER BY closed_at, p.name, p.id`;
 
 export class RetentionService {
@@ -89,7 +89,7 @@ export class RetentionService {
     return this.s.db.get<RuleRow>('SELECT * FROM retention_rule WHERE id = 1') ?? null;
   }
 
-  /** Les projets clôturés ou archivés sous une règle de `n` années (`null` : aucune), avec leur annonce telle qu'elle est notée. */
+  /** Les projets clôturés ou archivés (et un projet rouvert encore gelé, que rien ne rend « à échéance ») sous une règle de `n` années (`null` : aucune), avec leur annonce telle qu'elle est notée. */
   private projects(n: number | null): Reviewed[] {
     const today = this.s.today();
     return this.s.db.all<ProjectRow>(PROJECTS_SQL).map((r) => {
@@ -358,17 +358,27 @@ export class RetentionService {
   async pass(): Promise<'idle' | 'erased' | 'blocked'> {
     const s = this.s;
     if (this.busy || s.inBatch || s.isClosed) return 'idle';
-    this.port<BackupPort>(BACKUP_PORT).pruneSafetyCopies(new Date(Date.parse(s.now()) - RETENTION_RULES.safetyCopyDays * 86_400_000).toISOString());
+    this.pruneCopies();
     if (!this.checked) this.opened();
     const ready = this.review();
     if (ready.length === 0 || this.rule()!.failed_on === s.today()) return 'idle';
     try {
-      await this.erase(() => this.review(), true);
-      return 'erased';
+      return (await this.erase(() => this.review(), true)) > 0 ? 'erased' : 'idle';
     } catch (e) {
-      if (!s.isClosed && !s.inBatch) this.block(PosError.is(e) ? e.message : 'L’effacement à l’échéance a échoué : rien n’a été effacé.');
+      // Un autre geste s'est ouvert pendant la copie : repris au passage suivant.
+      if (s.isClosed || s.inBatch) return 'idle';
+      this.block(PosError.is(e) ? e.message : 'L’effacement à l’échéance a échoué : rien n’a été effacé.');
       return 'blocked';
     }
+  }
+
+  /** Copies de sécurité gardées `safetyCopyDays` jours entiers, jugées au jour du passage précédent (`StationMarks.passed`). */
+  private pruneCopies(): void {
+    const s = this.s;
+    const backup = this.port<BackupPort>(BACKUP_PORT);
+    if (backup.safetyCopies().length === 0) return;
+    const before = this.marks.passed(s.info.id, s.info.directory, s.today());
+    if (before !== null) backup.pruneSafetyCopies(`${addDays(before, 1 - RETENTION_RULES.safetyCopyDays)}T00:00:00.000Z`);
   }
 
   private block(message: string): void {
@@ -392,28 +402,38 @@ export class RetentionService {
     return this.state();
   }
 
-  /** `ready` est relu **après** la copie de sécurité : un projet rouvert, gelé ou prêté entre-temps ne part pas. */
-  private async erase(ready: () => Reviewed[], automatic: boolean): Promise<void> {
+  /**
+   * `ready` est relu **après** la copie de sécurité : un projet rouvert, gelé ou prêté entre-temps ne part pas. Rend le nombre de projets
+   * effacés ; aucun : la copie, inutile, est retirée.
+   */
+  private async erase(ready: () => Reviewed[], automatic: boolean): Promise<number> {
     const s = this.s;
     if (this.busy) throw new PosError('CONFLICT', 'Un effacement est déjà en cours : attendez sa fin.');
     this.busy = true;
+    const backup = this.port<BackupPort>(BACKUP_PORT);
+    let copy: { fileName: string } | null = null;
+    let erased = 0;
     try {
-      const copy = await this.port<BackupPort>(BACKUP_PORT).safetyCopy();
-      if (s.isClosed) return;
+      copy = await backup.safetyCopy();
+      const { fileName } = copy;
+      if (s.isClosed) return 0;
       if (s.inBatch) throw new PosError('CONFLICT', 'Un autre geste est en cours : l’effacement sera repris plus tard. Rien n’a été effacé.');
       const fiches = this.port<PeopleFichesPort>(PEOPLE_FICHES_PORT);
       const trash = this.port<TrashPort>(TRASH_PORT);
       const reportId = newId();
       const n = this.rule()!.years;
       let failure: unknown = null;
-      for (const p of ready()) {
+      const projects = ready();
+      // Fiches citées avant, tenues à jour d'un projet à l'autre : une seule lecture de l'espace de plus par projet.
+      let cited = projects.length > 0 ? fiches.cited() : new Set<string>();
+      for (const p of projects) {
+        let still = cited;
         try {
-          const before = fiches.cited();
           const r = trash.eraseClosedProject(p.id, {
             summary: `${automatic ? 'Effacement à échéance' : 'Effacement à la demande, échéance dépassée'} (${ruleSentence(n)})`,
-            afterRows: () => {
-              const still = fiches.cited(before);
-              const people = fiches.erase(new Set([...before].filter((id) => !still.has(id))));
+            afterRows: (purgeId) => {
+              still = fiches.cited(cited);
+              const people = fiches.erase(new Set([...cited].filter((id) => !still.has(id))), purgeId);
               // Compte rendu dans la même transaction : un arrêt entre deux projets ne le fait pas mentir.
               s.db.run(
                 `INSERT INTO retention_reports (id, at, automatic, projects, items, files, people, files_left, copy_name) VALUES (?, ?, ?, 1, ?, ?, ?, 0, ?)
@@ -424,9 +444,9 @@ export class RetentionService {
                 p.items,
                 p.files,
                 people,
-                copy.fileName,
+                fileName,
               );
-              return { retention: { years: n, automatic }, people, copy: copy.fileName };
+              return { retention: { years: n, automatic }, people, copy: fileName };
             },
           });
           if (r.filesLeft.length > 0) s.tx(() => s.db.run('UPDATE retention_reports SET files_left = files_left + ? WHERE id = ?', r.filesLeft.length, reportId));
@@ -434,12 +454,19 @@ export class RetentionService {
           // Un projet qui résiste n'empêche pas les autres ; il est dit, et retenté le lendemain.
           failure = e;
         }
+        // Jugé sur la base, pas sur l'exception : un incident **après** la validation (fichiers à retirer) laisse le projet effacé, et la copie sert.
+        if (s.db.get('SELECT 1 AS x FROM projects WHERE id = ?', p.id) === undefined) {
+          erased += 1;
+          cited = still;
+        }
       }
       this.renewMark();
       s.tx(() => s.db.run('UPDATE retention_rule SET blocked_at = NULL, blocked_message = NULL, failed_on = ?', failure === null || !automatic ? null : s.today()));
       if (failure !== null) throw failure;
+      return erased;
     } finally {
       this.busy = false;
+      if (copy !== null && erased === 0) backup.discardSafetyCopy(copy.fileName);
     }
   }
 }

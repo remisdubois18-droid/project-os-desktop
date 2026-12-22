@@ -9,8 +9,11 @@ export const TRASH_PORT = 'trash.port';
 export interface ProjectEraseOptions {
   /** Phrase de la trace au Journal : nature et règle, jamais un nom ni un titre. */
   summary: string;
-  /** Appelé dans la même transaction, une fois les lignes effacées ; ce qu'il rend s'ajoute à la trace. Une erreur annule tout. */
-  afterRows?: () => Record<string, unknown>;
+  /**
+   * Appelé dans la même transaction, une fois les lignes effacées ; ce qu'il rend s'ajoute à la trace. Une erreur annule tout. `purgeId` :
+   * identifiant de l'effacement, pour le jeton d'un événement qui perd son contenu (`PurgedEventData`).
+   */
+  afterRows?: (purgeId: string) => Record<string, unknown>;
 }
 
 export interface TrashPort {

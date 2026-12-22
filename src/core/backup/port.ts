@@ -36,6 +36,8 @@ export interface BackupPort {
   safetyCopies(): { fileName: string; at: string }[];
   /** Efface les copies de sécurité faites avant `before` (ISO) ; rend le nombre effacé. Une copie en lecture seule reste. */
   pruneSafetyCopies(before: string): number;
+  /** Retire une copie de sécurité qui n'a servi à rien (aucun projet effacé après elle). Sans effet sur un autre fichier. */
+  discardSafetyCopy(fileName: string): void;
   /** Écrit `content` dans un fichier chiffré par mot de passe (enveloppe POSENC, genre `export`) ; jamais de clair sur le disque. */
   encryptedExport(input: EncryptedExportInput, content: () => string | Promise<string>): Promise<{ path: string; replaced: boolean }>;
   /** Texte d'un export chiffré, ouvert avec son mot de passe ; refus expliqué si ce n'en est pas un. */

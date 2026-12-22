@@ -55,12 +55,12 @@ export function isDue(c: RetentionCandidate, years: number, today: string): bool
 
 /**
  * L'annonce après un passage, le jour `today`. Un projet qui n'est plus concerné (rouvert, gelé, prêté, durée allongée) perd la sienne :
- * s'il le redevient, tout le délai recommence. Une annonce datée du futur (horloge reculée) recommence. Le second rappel est noté quand
+ * s'il le redevient, tout le délai recommence. Une annonce ou un rappel daté du futur (horloge avancée puis remise à l'heure) recommence. Le second rappel est noté quand
  * l'écran l'a **montré** (`withReminder`), jamais par le passage du jour : l'application restée fermée ou réduite n'efface rien.
  */
 export function nextNotice(c: RetentionCandidate, years: number, notice: RetentionNotice | null, today: string): RetentionNotice | null {
   if (!isDue(c, years, today)) return null;
-  if (notice === null || notice.closedOn !== c.closedOn || notice.announcedOn > today) {
+  if (notice === null || notice.closedOn !== c.closedOn || notice.announcedOn > today || (notice.remindedOn !== null && notice.remindedOn > today)) {
     return { closedOn: c.closedOn!, announcedOn: today, eraseOn: addDays(today, RETENTION_RULES.noticeDays), remindedOn: null };
   }
   return notice;

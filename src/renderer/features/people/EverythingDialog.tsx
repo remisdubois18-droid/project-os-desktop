@@ -103,6 +103,11 @@ export function EverythingDialog({ person, onClose }: { person: PersonRecord; on
           <p role="status" data-people="tout-total">
             {plural(r.total, 'donnée trouvée', 'données trouvées', 'Aucune donnée trouvée')}. Écritures cherchées : {r.names.join(' ; ')}.
           </p>
+          {r.missing.map((m) => (
+            <p key={m} className="banner banner-warning" data-people="tout-manque">
+              {m}
+            </p>
+          ))}
           <div className="people-everything" tabIndex={0} role="region" aria-label="Données trouvées">
             {r.groups.map((g) => (
               <details key={g.key} open={r.total <= 30} data-trace-group={g.key}>

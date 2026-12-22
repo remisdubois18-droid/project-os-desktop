@@ -504,6 +504,8 @@ export interface ProjectDossierCheck {
 }
 
 export interface AutomaticBackup {
+  /** Ce qui l'a fait faire : une mise à jour de l'espace, ou un effacement à l'échéance (FDP-09, D-469). */
+  reason: 'update' | 'erasure';
   path: string;
   fileName: string;
   size: number;
