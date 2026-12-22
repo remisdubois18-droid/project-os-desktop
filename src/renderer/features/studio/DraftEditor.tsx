@@ -12,7 +12,7 @@ import type { Issue } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { canonicalJson } from '../../../core/domain/canonical';
 import { countProblems, moduleIssuesOf, problemsFromReports, reviewButtonLabel, translateDetails, type Problem } from '../../../core/studio/issue-text';
-import { afterLeaveGuards, answerClose, registerClosePresenter, useDirtyGuard } from '../../components/leave-guard';
+import { afterLeaveGuards, answerClose, registerClosePresenter, useDirtyGuard, useLockSave } from '../../components/leave-guard';
 import { isLibraryKey } from '../../../core/studio/library';
 import { simulateMethod, type SimulationReport } from '../../../core/studio/simulation';
 import type { ApiParams } from '../../../core/contracts/api';
@@ -188,12 +188,14 @@ export function DraftEditor({
 
   // Garde de fermeture : tant que cet éditeur est affiché, une fermeture de la fenêtre avec un brouillon modifié ouvre le
   // dialogue ; sans modification, la fenêtre se ferme directement (leave-guard.ts répond sans rien demander).
-  useEffect(() => registerClosePresenter({ dirty: () => dirtyRef.current, ask: () => setCloseAsk(true) }), []);
+  useEffect(() => registerClosePresenter({ guarded: true, dirty: () => dirtyRef.current, ask: () => setCloseAsk(true) }), []);
 
   // Garde de sortie (U-11, MC71-UA-5 ; RCI-05) : l'éditeur passe par le registre commun des saisies non enregistrées. Le cadre de
   // l'espace le consulte avant d'ouvrir une autre rubrique, un projet ou une entrée du cadre, et au nouveau clic sur « Méthodes » ;
   // même confirmation que « Retour aux méthodes » et que tous les autres formulaires. Retirée au démontage de l'éditeur.
+  // Verrouillage de l'espace (FDP-04) : le brouillon est enregistré, comme par « Enregistrer » ; la garde de sortie ne le propose pas.
   useDirtyGuard(() => dirtyRef.current);
+  useLockSave(dirty, () => saveRef.current());
 
   // ERG-10 : la hauteur de la barre fixe est publiée à la feuille de style (`--studio-bar`), pour que ni la liste de gauche des
   // réglages ni un élément amené à l'écran (bloc des problèmes, champ mis au point) ne se retrouvent cachés dessous.

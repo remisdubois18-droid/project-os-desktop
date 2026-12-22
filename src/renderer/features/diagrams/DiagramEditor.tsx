@@ -219,7 +219,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   // Un libellé saisi et pas encore validé compte comme un changement non enregistré.
   const draftPending = !readOnly && ((selected !== null && labelDraft?.id === selected.id && cleanLabel(labelDraft.text) !== selected.label) || linkDraft !== null);
   // En lecture seule (projet non actif, droit absent, version ancienne), la garde de sortie ne propose pas d'enregistrer.
-  useDirtyGuard(dirty || draftPending, readOnly ? undefined : save);
+  useDirtyGuard(dirty || draftPending, readOnly ? undefined : save, 'save');
 
   // Geste explicite : enregistrer depuis la version ancienne ouverte (jamais pour un format plus récent).
   const restart = () => {

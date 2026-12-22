@@ -28,6 +28,13 @@ function missingDocumentsFile(e: { code: string; details?: unknown }): boolean {
   return e.code === 'WORKSPACE_INVALID' && d?.integrity === 'missing_file' && typeof d.path === 'string' && d.path.startsWith('files/documents/');
 }
 
+/** Espace verrouillé tout seul (FDP-04, D-465) : son nom et pourquoi ; `null` pour tout autre refus. */
+function lockedOf(e: { code: string; details?: unknown } | null | undefined): { name: string; why: string } | null {
+  const l = e?.code === 'WORKSPACE_KEY_NEEDED' ? (e.details as { locked?: { reason?: unknown; name?: unknown } } | undefined)?.locked : undefined;
+  if (!l || typeof l.name !== 'string') return null;
+  return { name: l.name, why: l.reason === 'idle' ? 'après un moment sans activité' : l.reason === 'suspend' ? 'à la mise en veille de l’ordinateur' : 'en même temps que votre session de l’ordinateur' };
+}
+
 /**
  * Espace chiffré dont la clé n'est pas sur ce poste (D-315) : mot de passe de l'espace à saisir. `passwordSet` faux : aucun
  * mot de passe n'existe, l'espace ne s'ouvre que sur le poste qui l'a créé (message seul, sans saisie).
@@ -368,6 +375,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   };
 
   // Reprise en attente du mot de passe (FSE-01) : seule l'invite du mot de passe est montrée.
+  const lockedHere = keyPrompt && keyPrompt.directory === startupDirectory ? lockedOf(startupError) : null;
   const foreignLock = keyPrompt?.takeOver || docsPrompt?.takeOver ? null : (foreignLockOf(error, attempted) ?? (error ? null : foreignLockOf(startupError, startupDirectory)));
   const takeOver = (lock: ForeignLock) =>
     void run(async () => {
@@ -663,10 +671,16 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
       {settingsRepaired && <SettingsRepairedNotice repaired={settingsRepaired} canBrowse={info.data?.desktop ?? false} busy={busy} onReopen={browseOpen} />}
       {keyPrompt && (
         <section className="card" aria-labelledby="ws-key-title" data-workspace-key-prompt>
-          <h2 id="ws-key-title">{nameOf(keyPrompt.directory) ? `Ouvrir « ${nameOf(keyPrompt.directory)} »` : 'Mot de passe de l’espace'}</h2>
-          <p className="muted">
-            L’espace « {keyPrompt.directory} » est chiffré. Saisissez le mot de passe choisi pour lui.
-          </p>
+          <h2 id="ws-key-title">{lockedHere ? `« ${lockedHere.name} » est verrouillé` : nameOf(keyPrompt.directory) ? `Ouvrir « ${nameOf(keyPrompt.directory)} »` : 'Mot de passe de l’espace'}</h2>
+          {lockedHere ? (
+            <p className="muted" data-workspace-locked>
+              L’espace s’est verrouillé {lockedHere.why}. Saisissez son mot de passe pour reprendre : si vous étiez en train d’écrire, votre saisie vous sera proposée.
+            </p>
+          ) : (
+            <p className="muted">
+              L’espace « {keyPrompt.directory} » est chiffré. Saisissez le mot de passe choisi pour lui.
+            </p>
+          )}
           {keyPrompt.takeOver && (
             <p className="small" data-workspace-key-takeover>
               L’espace sera repris sur ce poste une fois le mot de passe vérifié. Tant qu’il n’est pas saisi, rien n’est repris.

@@ -246,7 +246,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
     ((selected !== null && textDraft?.id === selected.id && cleanFor(selected, textDraft.text) !== selected.label) ||
       (selectedImage !== null && textDraft?.id === selectedImage.id && cleanLabel(textDraft.text) !== (selectedImage.label ?? '')) ||
       arrowDraft !== null);
-  useDirtyGuard(dirty || draftPending, readOnly ? undefined : save);
+  useDirtyGuard(dirty || draftPending, readOnly ? undefined : save, 'save');
 
   const restart = () => {
     if (!older || older.newerFormat !== null || older.restarted || !mayEdit) return;

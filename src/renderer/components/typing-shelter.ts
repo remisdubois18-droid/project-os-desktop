@@ -1,0 +1,275 @@
+/**
+ * Mise à l'abri de ce qui est en train d'être écrit, avant que l'espace se verrouille tout seul (FDP-04, D-465).
+ *
+ * L'ordre compte : relever les champs, quitter le champ actif (certains n'enregistrent qu'à la sortie), attendre les appels en
+ * cours, enregistrer ce qui sait s'enregistrer (`LockChoice`), écrire les copies de secours des réunions, puis garder tout le reste
+ * dans **une** copie de la base chiffrée (`ui.keepUnsaved`). Une saisie connue qu'on ne sait pas garder : réponse `failed`, l'espace
+ * reste ouvert et l'écran le dit. Rien n'est créé ni envoyé à la place de la personne.
+ */
+import { call, onAppEvent, watchCalls } from '../api/client';
+import { runBeforeClose } from './before-close';
+import { guardsForLock, presenterRefusesLock, type DirtyGuard } from './leave-guard';
+import { fieldAt, trackedField } from './typing-fields';
+import { TypingLedger, type KeptField, type Snapshot } from './typing-ledger';
+
+export type ShelterAnswer = 'ok' | 'busy' | 'failed';
+
+/** Durée au plus de la mise à l'abri ; au-delà l'écran renonce et rend la main (avant le délai du processus principal). */
+export const SHELTER_TIMEOUT_MS = 10_000;
+/** Voile au plus : le processus principal répond toujours avant. */
+const VEIL_MAX_MS = 40_000;
+/** Attente au plus de la fin des appels en cours. */
+const QUIET_WAIT_MS = 5000;
+
+/** Écran affiché, pour dire d'où vient la saisie et y revenir. */
+export interface TypingPlace {
+  name: string;
+  route: Record<string, string> | null;
+  projectId: string | null;
+}
+
+export interface ShelterSteps {
+  ledger: TypingLedger;
+  guards: () => DirtyGuard[];
+  /** Écran qui interdit de fermer (urne d'un vote ouverte). */
+  refuses: () => boolean;
+  leaveField: () => void;
+  /** Attend que l'écran soit au calme (rendu fait, plus d'appel en cours) ; faux s'il ne l'est pas à temps. */
+  quiet: () => Promise<boolean>;
+  flush: () => Promise<void>;
+  keep: (fields: KeptField[]) => Promise<string>;
+}
+
+export interface Sheltered {
+  answer: ShelterAnswer;
+  /** Copie écrite, à retirer si l'espace finalement ne se verrouille pas ; `null` : rien à garder. */
+  copyId: string | null;
+  /** Vrai si un champ relevé a disparu de l'écran : la copie est alors la seule trace, elle reste. */
+  onlyTrace: boolean;
+}
+
+const saves = (g: DirtyGuard): boolean => g.onLock === 'save';
+const result = (answer: ShelterAnswer, copyId: string | null = null, onlyTrace = false): Sheltered => ({ answer, copyId, onlyTrace });
+
+export async function shelterTyping(s: ShelterSteps): Promise<Sheltered> {
+  if (s.refuses()) return result('failed');
+  const copied = (): DirtyGuard[] => s.guards().filter((g) => !saves(g));
+  const oldest = (): number | null => {
+    const since = copied().map((g) => g.since ?? 0);
+    return since.length ? Math.min(...since) : null;
+  };
+  const before = s.ledger.collect(oldest());
+  s.leaveField();
+  if (!(await s.quiet())) return result('busy');
+  for (const g of s.guards().filter(saves)) {
+    // Enregistré entre-temps par le précédent (même écran déclaré deux fois) : rien à refaire.
+    if (!g.dirty()) continue;
+    if (!g.save || !(await g.save())) return result('failed');
+    if (!(await s.quiet())) return result('busy');
+  }
+  await s.flush();
+  if (!(await s.quiet())) return result('busy');
+  const rest = copied();
+  // Un formulaire modifié sans aucun champ relevé : la modification vient d'ailleurs (bouton, glisser), une copie la perdrait.
+  if (rest.some((g) => g.onLock === 'refuse' || !s.ledger.knows(g.since ?? 0))) return result('failed');
+  const after = s.ledger.collect(oldest());
+  const seen = new Set(after.map((x) => x.key));
+  // Relevé avant la sortie du champ, plus là ensuite et pas enregistré : l'éditeur s'est refermé en l'abandonnant.
+  const lost: Snapshot[] = before.filter((x) => !seen.has(x.key) && !s.ledger.isKept(x.key) && !s.ledger.isConnected(x.key));
+  const fields = [...after, ...lost].flatMap((x) => x.fields);
+  if (fields.length === 0) return result('ok');
+  try {
+    return result('ok', await s.keep(fields), [...after, ...lost].some((x) => !s.ledger.isConnected(x.key)));
+  } catch {
+    return result('failed');
+  }
+}
+
+/* ------------------------------------------------------------------ branchement à la page */
+
+interface LockBridge {
+  onShelter(listener: (id: number) => void): () => void;
+  answer(id: number, word: ShelterAnswer): void;
+  onRefused(listener: (why: 'busy' | 'failed') => void): () => void;
+}
+
+/** L'espace n'a pas pu se verrouiller : écran où la saisie est restée, jusqu'à ce que la personne ferme le message. */
+let notice: string | null = null;
+const noticeListeners = new Set<() => void>();
+function setNotice(next: string | null): void {
+  notice = next;
+  noticeListeners.forEach((l) => l());
+}
+export const lockNotice = {
+  get: (): string | null => notice,
+  close: (): void => setNotice(null),
+  subscribe(listener: () => void): () => void {
+    noticeListeners.add(listener);
+    return () => void noticeListeners.delete(listener);
+  },
+};
+
+/** Lectures qui portent le texte saisi sans rien garder (doublons, aperçu, recherche) : elles ne comptent pas comme une écriture. */
+const READS = /\.(get|list|search|find|preview|check|similar|suggest|inspect|validate|estimate|compare|read)[A-Z]?/;
+
+/** Voile posé pendant la mise à l'abri : plus aucune frappe ne peut arriver après le relevé. */
+function veil(): () => void {
+  const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const box = document.createElement('dialog');
+  box.className = 'typing-veil';
+  box.setAttribute('aria-label', 'Verrouillage de l’espace');
+  box.textContent = 'Votre saisie est mise à l’abri avant le verrouillage de l’espace…';
+  box.addEventListener('cancel', (e) => e.preventDefault());
+  document.body.append(box);
+  active?.blur();
+  box.showModal();
+  return () => {
+    box.close();
+    box.remove();
+    if (active?.isConnected) active.focus();
+  };
+}
+
+/**
+ * Suit les champs de la page et répond aux demandes de mise à l'abri, tant que l'espace est ouvert ; rend l'arrêt, qui oublie tout.
+ */
+export function installTypingShelter(place: () => TypingPlace): () => void {
+  const ledger = new TypingLedger();
+  const off: (() => void)[] = [];
+  let running = 0;
+  const idle: (() => void)[] = [];
+  let writes = 0;
+  let lift: (() => void) | null = null;
+  let turn = 0;
+  let last: Sheltered | null = null;
+
+  const unveil = (): void => {
+    lift?.();
+    lift = null;
+  };
+  const listen = (type: string, fn: (e: Event) => void): void => {
+    document.addEventListener(type, fn, true);
+    off.push(() => document.removeEventListener(type, fn, true));
+  };
+  const watched = new WeakSet<HTMLElement>();
+  const redraws = new MutationObserver((records) => {
+    for (const el of new Set(records.map((r) => fieldAt(r.target instanceof HTMLElement ? r.target : r.target.parentElement)))) if (el) ledger.redrawn(el);
+  });
+  off.push(() => redraws.disconnect());
+  const visit = (e: Event): void => {
+    const el = fieldAt(e.target);
+    if (!el) return;
+    ledger.prune(guardsForLock().length > 0);
+    ledger.visit(el, () => trackedField(el));
+    // L'éditeur riche écrit lui-même dans la page et retient l'événement `input` : ses frappes se voient à son contenu.
+    if (el.isContentEditable && !watched.has(el)) {
+      watched.add(el);
+      redraws.observe(el, { childList: true, characterData: true, subtree: true });
+    }
+  };
+  const touch = (e: Event): void => {
+    const el = fieldAt(e.target);
+    if (el) ledger.touch(el, () => trackedField(el));
+  };
+  listen('focusin', visit);
+  listen('pointerdown', visit);
+  listen('beforeinput', visit);
+  listen('input', touch);
+  listen('change', touch);
+
+  off.push(onAppEvent('data.changed', () => void writes++));
+  // Une fenêtre du système laissée ouverte (`shell.*`) n'est pas un appel à attendre.
+  const pending = new Map<string, number[]>();
+  watchCalls({
+    started(method) {
+      if (!method.startsWith('shell.')) running++;
+      pending.set(method, [...(pending.get(method) ?? []), writes]);
+    },
+    ended(method, params, ok) {
+      if (!method.startsWith('shell.')) running--;
+      if (running === 0) for (const r of idle.splice(0)) r();
+      const from = pending.get(method)?.shift() ?? writes;
+      if (!pending.get(method)?.length) pending.delete(method);
+      if (!ok) return;
+      if (method === 'meetings.saveRecovery') ledger.saved(params, 'copy');
+      else if (writes > from && !READS.test(method)) ledger.saved(params, 'write');
+    },
+  });
+  off.push(() => watchCalls(null));
+
+  const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+  const quiet = async (): Promise<boolean> => {
+    const late = pause(QUIET_WAIT_MS).then(() => 'late' as const);
+    const settled = async (): Promise<'calm'> => {
+      // Deux allers-retours de suite sans autre appel : un geste en plusieurs appels laisse un creux entre deux. Aucune minuterie
+      // en boucle : Chromium les espace d'une minute quand la fenêtre est cachée (zone de notification, session verrouillée).
+      for (let calm = 0; calm < 2; ) {
+        while (running > 0) await new Promise<void>((r) => void idle.push(r));
+        await call('workspace.current');
+        calm = running === 0 ? calm + 1 : 0;
+      }
+      return 'calm';
+    };
+    return (await Promise.race([settled().catch(() => 'late' as const), late])) === 'calm';
+  };
+  const discard = (id: string): void => void call('ui.discardUnsaved', { id }).catch(() => undefined);
+
+  const run = async (): Promise<ShelterAnswer> => {
+    const mine = ++turn;
+    const at = place();
+    unveil();
+    last = null;
+    const steps: ShelterSteps = {
+      ledger,
+      guards: guardsForLock,
+      refuses: presenterRefusesLock,
+      leaveField: () => {
+        // Relevé fait, plus aucune frappe ensuite ; le voile part de lui-même si aucune réponse ne vient.
+        const remove = veil();
+        const forgotten = setTimeout(unveil, VEIL_MAX_MS);
+        lift = () => {
+          clearTimeout(forgotten);
+          remove();
+        };
+      },
+      quiet,
+      flush: runBeforeClose,
+      keep: async (fields) => (await call('ui.keepUnsaved', { place: at.name, route: at.route, projectId: at.projectId, fields })).id,
+    };
+    const work = shelterTyping(steps).catch(() => result('failed'));
+    const done = await Promise.race([work, pause(SHELTER_TIMEOUT_MS).then(() => null)]);
+    if (turn !== mine) return 'busy';
+    if (done?.answer === 'ok') {
+      last = done;
+      return 'ok';
+    }
+    // Trop long : la copie qui arriverait encore ne sert plus, la saisie est toujours à l'écran.
+    if (!done) void work.then((late) => late.copyId && !late.onlyTrace && discard(late.copyId));
+    unveil();
+    if (done?.answer === 'busy') return 'busy';
+    setNotice(at.name);
+    return 'failed';
+  };
+
+  const bridge = (globalThis as { projectOsLock?: LockBridge }).projectOsLock;
+  if (bridge) {
+    off.push(bridge.onShelter((id) => void run().then((answer) => bridge.answer(id, answer))));
+    off.push(
+      bridge.onRefused((why) => {
+        unveil();
+        // Espace resté ouvert, saisie toujours à l'écran : la copie ferait double emploi.
+        if (last?.copyId && !last.onlyTrace) discard(last.copyId);
+        last = null;
+        if (why === 'failed') setNotice(notice ?? place().name);
+      }),
+    );
+  }
+
+  return () => {
+    turn++;
+    for (const f of off.splice(0)) f();
+    unveil();
+    ledger.clear();
+    setNotice(null);
+  };
+}

@@ -22,6 +22,7 @@ import { portableFileName } from '../../../core/domain/archive-paths';
 import { parseRichText, renderPlain } from '../../../core/domain/rich-text';
 import { call, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { useLockSave } from '../../components/leave-guard';
 import { RichEditor } from '../../components/rich-editor/RichEditor';
 import { spansToMarks } from '../../components/rich-editor/marks-text';
 import { Badge, Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
@@ -240,7 +241,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
     setEditing(true);
   };
 
-  const save = async (baseVersion: number) => {
+  const save = async (baseVersion: number): Promise<boolean> => {
     setConflict(null);
     const sourceVersion = doc.version !== baseVersion ? { sourceVersion: doc.version } : {};
     // Doc-G : seuls les paragraphes ou cellules modifiés sont envoyés ; `blocks` vide.
@@ -258,7 +259,10 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
       setOther(null);
       onShowVersion(saved.versions[saved.versions.length - 1]?.id);
     }
+    return !!saved;
   };
+  // Verrouillage de l'espace (FDP-04) : le texte en cours devient une version du document, les précédentes restent.
+  useLockSave(editing && dirty, () => save(base));
 
   /** Doc-H : relit la dernière version et ouvre la comparaison avec le brouillon (rien n'est écrit avant le choix de la personne). */
   const openMerge = async () => {

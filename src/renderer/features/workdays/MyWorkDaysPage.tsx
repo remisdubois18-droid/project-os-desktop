@@ -162,7 +162,7 @@ export function MyWorkDaysPage() {
   const dataStamp = view ? JSON.stringify(person) : '';
   // Garde de sortie (UI-02) : un brouillon modifié n'est jamais perdu sans avertissement (changer de personne, quitter la rubrique).
   const dirty = view ? draftDirty(draft, person) : false;
-  useDirtyGuard(dirty);
+  useDirtyGuard(dirty, undefined, 'refuse');
 
   // Le brouillon repart de l'état lu quand la personne change ou quand l'état change sous elle (chargement, enregistrement).
   useEffect(() => {
