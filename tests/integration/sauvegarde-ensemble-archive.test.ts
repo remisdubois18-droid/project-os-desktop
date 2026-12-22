@@ -4,12 +4,12 @@
  * une copie restaurée n'écrit jamais dans les dossiers de l'original.
  */
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createArchive, readArchiveManifest } from '../../src/backend/modules/backup/archive';
-import { MARKER_FILE } from '../../src/backend/modules/backup/operation';
+import { cleanStaleTemps, MARKER_FILE, releaseTemp, writeMarker } from '../../src/backend/modules/backup/operation';
 import { runScheduleTick } from '../../src/backend/modules/backup/schedule';
 import { BACKUP_FOLDER_LIMIT } from '../../src/backend/modules/projectfolder/backup';
 import { COPY_HOOKS } from '../../src/backend/modules/projectfolder/files-io';
@@ -145,6 +145,46 @@ describe('sauvegarde coupée', () => {
     await backup();
     expect(leftovers()).toEqual(['.posbackup-en-cours-autre']);
     expect(existsSync(join(t.dest, 'copie.posbackup'))).toBe(true);
+  });
+
+  describe('dossier marqué du numéro de ce programme', () => {
+    const PREFIX = '.posbackup-en-cours-';
+    const folder = (name: string) => {
+      const dir = join(t.dest, `${PREFIX}${name}`);
+      mkdirSync(dir);
+      return dir;
+    };
+    const marked = (name: string, startedAt: string) =>
+      writeFileSync(join(folder(name), MARKER_FILE), JSON.stringify({ pid: process.pid, host: hostname(), startedAt, kind: 'sauvegarde' }));
+
+    it('marque d’avant le lancement (numéro repris à un programme arrêté) : retiré', () => {
+      marked('ancien', new Date(Date.now() - process.uptime() * 1000 - 60_000).toISOString());
+      expect(cleanStaleTemps(t.dest, PREFIX)).toEqual([join(t.dest, `${PREFIX}ancien`)]);
+      expect(leftovers()).toEqual([]);
+    });
+
+    it('marque d’après le lancement ou illisible, dossier inconnu de la liste : gardé', () => {
+      marked('recent', new Date().toISOString());
+      marked('sans-date', 'date illisible');
+      expect(cleanStaleTemps(t.dest, PREFIX)).toEqual([]);
+      expect(leftovers()).toHaveLength(2);
+    });
+
+    it('opération en cours vue sous un autre nom : gardée ; finie, elle part sous son nom', () => {
+      const dir = folder('travail');
+      writeMarker(dir, 'sauvegarde');
+      const other = `${t.dest}-autre-nom`;
+      symlinkSync(t.dest, other, 'junction');
+      try {
+        expect(cleanStaleTemps(other, PREFIX)).toEqual([]);
+        expect(cleanStaleTemps(t.dest, PREFIX)).toEqual([]);
+        expect(existsSync(join(dir, MARKER_FILE))).toBe(true);
+        releaseTemp(dir);
+        expect(cleanStaleTemps(t.dest, PREFIX)).toEqual([dir]);
+      } finally {
+        rmSync(other, { force: true });
+      }
+    });
   });
 });
 
