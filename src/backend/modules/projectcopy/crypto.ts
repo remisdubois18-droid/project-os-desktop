@@ -57,7 +57,7 @@ export function openKey(kek: Uint8Array, closed: ClosedKey, aad: Uint8Array): Bu
 }
 
 /** Calcul lent du mot de passe d'un projet : mêmes paramètres que le mot de passe de l'Espace de travail. */
-export const PASSWORD_KDF = { N: 2 ** 17, r: 8, p: 1 } as const;
+export const SCRYPT_COST = { N: 2 ** 17, r: 8, p: 1 } as const;
 /** Ce qu'accepte un lecteur : un fichier modifié ne doit pas faire travailler le poste sans fin (256 Mio au plus). */
 export const PASSWORD_KDF_BOUNDS = { minN: 2 ** 15, maxN: 2 ** 18, r: 8, maxP: 4 } as const;
 const PASSWORD_MAXMEM = 300 * 1024 * 1024;
