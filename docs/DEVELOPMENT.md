@@ -89,6 +89,7 @@ ne voit que les étiquettes du clone : lancer `git fetch --tags` avant de constr
 - Chaque chantier travaille sur sa branche, ouvre une PR vers `main` et met à jour la ligne de `docs/STATUS.md` qu'il
   change ; les vérifications automatiques (`.github/workflows/verifications.yml`) tournent sur chaque PR.
 - Recette Windows : `.github/workflows/recette-windows.yml`.
+- Essai sur un vrai dossier partagé (à la main seulement) : `.github/workflows/essai-dossier-partage.yml` et `tests/reseau/` ; constats et règles dans `docs/conception/DOSSIER_RESEAU_ESSAIS.md`.
 - **Navigation dans les e2e** (D-260, D-261, mise à jour pour les cinq parties D-348) : un essai (e2e, aide de
   `tests/fixtures/` ou essai de `tests/qualite/` : la règle vaut aussi pour ces deux dossiers) n'ouvre, n'attend ni ne
   liste une rubrique du menu du projet (nav « Menu du projet », huit espaces depuis D-443 : seul l'espace ouvert montre ses rubriques ; l'aide ouvre l'espace d'abord) que par
