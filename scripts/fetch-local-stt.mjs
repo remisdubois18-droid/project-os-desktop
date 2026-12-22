@@ -26,11 +26,12 @@
 // Usage : node scripts/fetch-local-stt.mjs [--source=github|hf] [--sans-modele]
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createReadStream, createWriteStream, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
+import { bunzip2, tarMember } from './bzip2.mjs';
 
 export const ENGINE = join('build', 'engine');
 /** Bibliothèque de sherpa-onnx livrée sous Windows (electron-builder.yml, `win.extraResources`). */
@@ -168,42 +169,54 @@ async function fetchModelHf(dir) {
   }
 }
 
-/** Télécharge une archive officielle dans build/engine/dl/, en extrait les seuls `files` et les range dans `dir`, empreintes contrôlées. */
-async function fetchFromArchive(source, files, dir, hint) {
+/** Archive officielle, prise dans build/engine/dl/ si elle y est conforme, téléchargée sinon. */
+async function officialArchive(source) {
   const archive = join(ENGINE, 'dl', source.url.slice(source.url.lastIndexOf('/') + 1));
   if (await conforming(archive, source)) console.log(`  archive officielle présente et conforme : ${archive}`);
   else {
     console.log(`  téléchargement de l'archive officielle (${(source.bytes / 1024 / 1024).toFixed(0)} Mio) : ${source.url}`);
     await download(source.url, archive, source);
+    console.log(`  archive téléchargée et vérifiée : ${archive}`);
   }
+  return archive;
+}
+
+async function fetchModelGithub(dir) {
+  const archive = await officialArchive(MODEL_ARCHIVE);
   // Extraction des seuls fichiers voulus dans un dossier temporaire voisin, puis contrôle de chaque empreinte.
   const tmp = mkdtempSync(join(ENGINE, 'dl', 'extraction-'));
   try {
-    const members = files.map((f) => `${source.folder}/${f.name}`);
+    const members = MODEL_FILES.map((f) => `${MODEL_ARCHIVE.folder}/${f.name}`);
     // Windows : bsdtar du système d'abord (le GNU tar de Git ou MSYS lit « C:\… » comme un hôte distant).
     const systemTar = process.platform === 'win32' && process.env.SystemRoot ? join(process.env.SystemRoot, 'System32', 'tar.exe') : null;
     const tar = systemTar && existsSync(systemTar) ? systemTar : 'tar';
-    const r = spawnSync(tar, ['-xjf', archive, '-C', tmp, ...members], { stdio: 'inherit' });
-    if (r.status !== 0) throw new Error(`extraction impossible avec « tar » (code ${r.status ?? r.error?.message}) — ${hint}`);
+    // Un « tar » qui ne lit pas bzip2 lui-même peut attendre sans fin : arrêté au bout de dix minutes.
+    const r = spawnSync(tar, ['-xjf', archive, '-C', tmp, ...members], { stdio: 'inherit', timeout: 10 * 60_000 });
+    if (r.status !== 0) throw new Error(`extraction impossible avec « tar » (code ${r.status ?? r.error?.message}) — réessayez avec --source=hf`);
     mkdirSync(dir, { recursive: true });
-    for (const f of files) {
-      const from = join(tmp, source.folder, f.name);
+    for (const f of MODEL_FILES) {
+      const from = join(tmp, MODEL_ARCHIVE.folder, f.name);
       const h = await sha256File(from);
       if (h !== f.sha256 || statSync(from).size !== f.bytes) throw new Error(`REFUSÉ ${f.name} extrait de l'archive : sha256 ${h} (attendu ${f.sha256})`);
       renameSync(from, join(dir, f.name));
-      console.log(`  extrait et vérifié : ${join(dir, f.name)}${f.label ? ` — ${f.label}` : ''}`);
+      console.log(`  extrait et vérifié : ${join(dir, f.name)} — ${f.label}`);
     }
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
 }
 
-const fetchModelGithub = (dir) => fetchFromArchive(MODEL_ARCHIVE, MODEL_FILES, dir, 'réessayez avec --source=hf');
-
+/** Bibliothèque sans synthèse de la parole : extraite sans le `tar` du système, qui ne lit pas bzip2 partout (scripts/bzip2.mjs). */
 async function fetchSherpaWindows() {
-  const { library } = SHERPA_WINDOWS;
-  if (await conforming(join(ENGINE_WINDOWS, library.name), library)) return console.log(`  présent et conforme : ${join(ENGINE_WINDOWS, library.name)}`);
-  await fetchFromArchive(SHERPA_WINDOWS, [library], ENGINE_WINDOWS, 'le « tar » de ce poste doit lire bzip2 (Windows 11 à jour, Linux)');
+  const { library, folder } = SHERPA_WINDOWS;
+  const dest = join(ENGINE_WINDOWS, library.name);
+  if (await conforming(dest, library)) return console.log(`  présent et conforme : ${dest}`);
+  const content = tarMember(bunzip2(readFileSync(await officialArchive(SHERPA_WINDOWS))), `${folder}/${library.name}`);
+  const h = content && createHash('sha256').update(content).digest('hex');
+  if (h !== library.sha256) throw new Error(`REFUSÉ ${library.name} de l'archive : sha256 ${h ?? 'absente'} (attendu ${library.sha256})`);
+  mkdirSync(ENGINE_WINDOWS, { recursive: true });
+  writeFileSync(dest, content);
+  console.log(`  extrait et vérifié : ${dest}`);
 }
 
 export async function main(argv = process.argv.slice(2)) {
