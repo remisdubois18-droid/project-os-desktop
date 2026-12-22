@@ -129,7 +129,7 @@ test('budget : « Exporter… » en Excel (cellules typées, risques) et en PDF 
   const flat = read.text.replace(/\s+/g, ' ');
   expect(flat).toContain('Refonte intranet');
   expect(flat).toContain('Situation au');
-  expect(flat).toMatch(/1\s?500,5\s?€/);
+  expect(flat).toMatch(/1\s?500,50\s?€/);
   expect(flat).toContain('Retard du prestataire');
 
   await app.close();
