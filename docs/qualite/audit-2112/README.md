@@ -115,7 +115,7 @@ Journal du 22/12/2026 (heure universelle), un fil du projet par chantier :
 | `dossiers-projet-1`, `essai-dossier-partage` | un fil chacun | 18 h 02 | 1605a58e3 et 432ed8df1 |
 | `cle-secours` | session_01FeHsbjdKd4WgjiUQSDHwrp | 18 h 53 | 4b29c8982 |
 | `etat-depose` | un fil | 20 h 01 | 9dd5e1af2 |
-| `restes-securite`, `documents-types` | un fil chacun, ouverture demandée | 20 h 03 | dernière révision de la demande 193 |
+| `restes-securite`, `documents-types` | un fil chacun | 20 h 03 | 0633c681a |
 
 Résultat de la vérification (demande 181, `VERIFICATION.md`) : 120 lignes contrôlées, 82 réglées, 27 en partie, 1 non réglée
 (STU-04), 8 écartées par décision, 2 confiées ailleurs. Défauts trouvés V-01 à V-23, répartis entre `corrections-verification`
