@@ -196,10 +196,11 @@ function expectIsolatedSuite(report: Report): void {
   // Coupure par la session elle-même (au-delà du retrait des API) : requête annulée et comptée, rien reçu.
   expect(report.sessionFetch).toMatch(/^refus/);
   expect(report.sessionBlocked).toBeGreaterThan(0);
-  // X4-3, MC12-N-2 : requête émise au nom de la fenêtre isolée pendant une exécution : coupée par la session, comptée
-  // par l'hôte réel pour ce processus, remise avec l'issue et tracée au journal de l'exécution ; rien n'est reçu.
+  // X4-3, MC12-N-2 : deux requêtes émises au nom de la fenêtre isolée (dès sa création, puis pendant l'exécution) :
+  // coupées par la session, toutes deux comptées par l'hôte réel, remises avec l'issue et tracées au journal de
+  // l'exécution ; rien n'est reçu.
   expect(report.transmission, JSON.stringify(report.transmission)).toMatchObject({ found: true, outcome: 'completed' });
-  expect(report.transmission.journal).toContainEqual(expect.objectContaining({ capability: 'isolation', allowed: false, code: 'isolation_blocked', message: expect.stringMatching(/^[1-9]\d* requêtes? du processus isolé coupées?/) }));
+  expect(report.transmission.journal).toContainEqual(expect.objectContaining({ capability: 'isolation', allowed: false, code: 'isolation_blocked', message: expect.stringMatching(/^2 requêtes du processus isolé coupées/) }));
   expect(report.hits).toEqual([]);
   // Plafond global : sur 5 exécutions simultanées, au moins une arrêtée à la limite, au plus 4 terminées.
   const done = report.parallel.filter((p) => p.outcome === 'completed').length;
