@@ -11,6 +11,7 @@ import { inspectRtf, parseRtf, readRtfControls, renderRtf, rtfIdentifying, rtfPa
 import { summarizeInspection } from '../../../core/documents/wordml';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
 import { writeFileAtomic } from '../../util/files';
+import { readRefusal } from '../../util/temp-files';
 import type { DocumentFormatAdapter } from './adapters';
 import { packageRemarks, readCapacityError, READ_TOOL_MAX_BYTES } from './package';
 import { plural } from '../../../core/domain/text';
@@ -24,8 +25,7 @@ function read(file: string): RtfParse {
     if (!st.isFile()) throw new PosError('VALIDATION', 'Le chemin indiqué n’est pas un fichier.', { path: file });
     size = st.size;
   } catch (e) {
-    if (PosError.is(e)) throw e;
-    throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: file });
+    throw readRefusal(e, file);
   }
   // Capacité du moteur RTF (`READ_TOOL_MAX_BYTES`), jamais celle du document (D-SD-5).
   if (size > READ_TOOL_MAX_BYTES) throw readCapacityError(size);

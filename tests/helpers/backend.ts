@@ -1,4 +1,5 @@
 /** Outils de test : application backend réelle sur un dossier temporaire. */
+import { sharedFolders } from '../../src/backend/shared/folders';
 import { existsSync, mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -40,6 +41,7 @@ export function testEnv(): TestEnv {
     },
     cleanup() {
       for (const a of apps) a.dispose();
+      sharedFolders.stopAll();
       // Pas de rmSync : sous le Node d'Electron (Windows, rejeu de la recette), il refuse les fichiers en lecture seule
       // que l'espace contient (magasin, versions). Reprises bornées pour un verrou passager (antivirus, indexation).
       retirerAvecReprises(root);

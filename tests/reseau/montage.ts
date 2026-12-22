@@ -98,6 +98,18 @@ export class Poste {
   arreter(): void {
     this.enfant.kill('SIGKILL');
   }
+  /** Arrête le poste et rend la durée jusqu'à sa fin, `null` s'il est encore là après `plafond`. */
+  tuer(plafond: number): Promise<number | null> {
+    const debut = Date.now();
+    return new Promise((rendre) => {
+      const minuterie = setTimeout(() => rendre(null), plafond);
+      this.enfant.once('exit', () => {
+        clearTimeout(minuterie);
+        rendre(Date.now() - debut);
+      });
+      this.arreter();
+    });
+  }
 }
 
 export const attendre = (ms: number) => new Promise((r) => setTimeout(r, ms));
