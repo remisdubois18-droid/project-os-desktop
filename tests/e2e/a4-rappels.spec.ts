@@ -132,7 +132,7 @@ test('notification au lancement (nombres seulement), centre « Rappels », une l
   await expect(again.page.getByTestId('reminders-button')).toBeVisible({ timeout: 20_000 });
   await again.page.reload();
   await expect(again.page.getByTestId('reminders-button')).toBeVisible({ timeout: 20_000 });
-  await again.page.waitForTimeout(4_000);
+  await again.page.waitForTimeout(4_000); // attente voulue : vérification négative : pas deux notifications dans un lancement
   expect(lines(file)).toHaveLength(2); // un lancement de plus (« au lancement »), jamais deux dans le même lancement
   await again.app.close();
 });
@@ -161,7 +161,7 @@ test('interrupteur et fréquence réglés à l’écran, écrits par l’applica
 
   ({ app, page } = await launchWithFake(s, file));
   await waitReady(page);
-  await page.waitForTimeout(4_000);
+  await page.waitForTimeout(4_000); // attente voulue : vérification négative : réglage coupé, aucune notification
   expect(lines(file)).toHaveLength(1);
   await expect(page.getByTestId('reminders-button')).toHaveAccessibleName('Rappels du jour : 2');
   // Rallumé à l'écran.
@@ -179,7 +179,7 @@ test('interrupteur et fréquence réglés à l’écran, écrits par l’applica
   // Même jour : le jour est déjà inscrit (notification du premier lancement) : aucune seconde notification.
   ({ app, page } = await launchWithFake(s, file));
   await waitReady(page);
-  await page.waitForTimeout(4_000);
+  await page.waitForTimeout(4_000); // attente voulue : vérification négative : même jour, aucune seconde notification
   expect(lines(file)).toHaveLength(1);
   await app.close();
 

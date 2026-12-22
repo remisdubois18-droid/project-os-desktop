@@ -86,7 +86,7 @@ test('réinitialiser la comparaison d’une source Redmine après un coffre remp
     const dialog = page.getByRole('alertdialog');
     await expect(dialog).toContainText('Aucun lien n’est supprimé et aucun objet n’est modifié');
     const revBefore = (await api<{ rev: number }>(page, 'connectors.get', { id: conn.id })).rev;
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(300); // attente voulue : vérification négative : le premier geste ne change rien
     expect((await api<{ rev: number }>(page, 'connectors.get', { id: conn.id })).rev).toBe(revBefore);
     await dialog.getByRole('button', { name: 'Confirmer la réinitialisation' }).click();
 

@@ -279,9 +279,16 @@ describe('D-341 : composants de formats exigés dans un paquet Windows (Java liv
     expect(inspectUnpacked(unpacked({ real: true }), prints).filter((p) => p.startsWith('access') || p.startsWith('mpp') || p.startsWith('libreoffice') || p.startsWith('resources/java'))).toEqual([]);
   });
 
-  it('lecteur .mpp : empreintes identiques à celles du lecteur ; bibliothèque altérée, entrée en trop ou notice de remplacement absente refusées', () => {
+  it('lecteur .mpp : empreintes du contrôle du paquet identiques à celles du lecteur', () => {
     expect(MPP_LIBRARY_HASHES).toEqual(SRC_MPP_HASHES);
-    if (!existsSync(preparedMpp)) return;
+  });
+
+  it('lecteur .mpp : bibliothèque altérée, entrée en trop ou notice de remplacement absente refusées', (ctx) => {
+    // EFC-04 : sans composant préparé, l'essai est dit ignoré (motif au journal), jamais réussi à vide ; exigé, il échoue.
+    if (!existsSync(preparedMpp)) {
+      if (process.env.PROJECT_OS_REQUIRE_MPP === '1') throw new Error('PROJECT_OS_REQUIRE_MPP=1 : composant .mpp absent de build/mpp (npm run prepare:mpp).');
+      return ctx.skip('Composant .mpp absent de build/mpp (npm run prepare:mpp) : contrôle du paquet .mpp non exercé.');
+    }
     const dir = mkdtempSync(join(tmpdir(), 'mpp-paquet-'));
     dirs.push(dir);
     copyMpp(dir);
