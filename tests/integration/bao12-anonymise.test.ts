@@ -109,5 +109,44 @@ describe('export anonymisé et parties prenantes', () => {
     const personnes = [lu('automation_runs', 'started_account'), lu('automation_due_occurrences', 'account'), lu('workcal_people', 'account')];
     expect(personnes[0]).toMatch(/^Personne \d+$/);
     expect(new Set(personnes).size).toBe(1);
+    // Le nom et l'identifiant d'une même ligne sont la même personne.
+    expect(lu('automation_runs', 'started_by')).toBe(personnes[0]);
+  });
+
+  it('nom écrit à un seul endroit (prêt d’un projet, case cochée, modèle relié, geste annulé, méthode retirée) : remplacé', async () => {
+    const { app, projectId, exporter } = await espace();
+    const { db } = app.requireSession();
+    const at = '2026-11-02T08:00:00.000Z';
+    const [preteur, auteur] = [newId(), newId()];
+    const a = await app.call('items.create', { projectId, typeKey: 'action', title: 'Préparer', fields: {} });
+    const noms = ['Odile Prêt', 'Basile Case', 'Lucien Modèle', 'Renée Annule', 'Gaston Retire'];
+    db.run(
+      `INSERT INTO project_relays (id, project_id, role, kind, state, closed_reason, offer_id, counterpart_id, counterpart_name, opened_at, closed_at)
+       VALUES (?, ?, 'gave', 'lend', 'closed', 'returned', 'o', ?, ?, ?, ?)`,
+      newId(), projectId, preteur, noms[0], at, at,
+    );
+    db.run(
+      `INSERT INTO checklist_items (id, item_id, project_id, position, text, done, done_at, done_by, created_at, created_by, updated_at, updated_by)
+       VALUES (?, ?, ?, 0, 'Case', 1, ?, ?, ?, 'Testeur', ?, 'Testeur')`,
+      newId(), a.id, projectId, at, noms[1], at, at,
+    );
+    db.run(
+      `INSERT INTO card_comments (id, item_id, project_id, author_id, text, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, 'Vu', ?, 'Testeur bis', ?, 'Testeur bis')`,
+      newId(), a.id, projectId, auteur, at, at,
+    );
+    db.exec('PRAGMA foreign_keys = OFF'); // seul le nom compte ici : aucun modèle à créer
+    db.run('INSERT INTO document_template_links (method_key, deliverable_id, template_id, linked_at, linked_by) VALUES (?, ?, ?, ?, ?)', 'test.parties', 'd', 'modele', at, noms[2]);
+    db.exec('PRAGMA foreign_keys = ON');
+    db.run(
+      `INSERT INTO automation_runs (id, project_id, source_kind, source_id, status, started_at, started_by, started_account, started_station, undone_at, undone_by)
+       VALUES (?, ?, 'button', 'b', 'done', ?, 'Testeur', ?, 'poste', ?, ?)`,
+      newId(), projectId, at, app.requireSession().actor.id, at, noms[3],
+    );
+    db.run("UPDATE method_versions SET status = 'deprecated', deprecated_at = ?, deprecated_by = ? WHERE method_key = 'test.parties'", at, noms[4]);
+    const attendus = [...noms, preteur, auteur];
+    const complet = (await exporter('complet.json', false)).raw;
+    expect(attendus.filter((v) => !complet.includes(v))).toEqual([]);
+    const { raw } = await exporter('anonyme.json', true);
+    expect(attendus.filter((v) => raw.includes(v))).toEqual([]);
   });
 });

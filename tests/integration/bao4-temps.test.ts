@@ -105,6 +105,11 @@ describe('BAO-4 : saisie des temps', () => {
     expect(w.person).toEqual({ id: claire, name: 'Claire' });
     await app.call('timesheets.set', { projectId: alpha, entries: [{ itemId: a.id, day: MON, quantity: 1 }] });
     expect(entries().map((e) => e.person_id)).toEqual([claire]);
+    // « Moi » change pendant que la feuille de Claire est affichée : rien n'est écrit chez l'autre.
+    await app.call('people.setMe', { id: paul });
+    const r = await refused(app.call('timesheets.set', { projectId: alpha, expectedPersonId: claire, entries: [{ itemId: a.id, day: TUE, quantity: 1 }] }));
+    expect(r.code).toBe('CONFLICT');
+    expect(entries()).toHaveLength(1);
   });
 
   it('refus : type sans charge, élément d’un autre projet, élément inconnu, personne hors liste, date impossible, case en double — rien n’est écrit', async () => {
