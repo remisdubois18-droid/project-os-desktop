@@ -69,9 +69,9 @@ export const HOW_TO: readonly HowTo[] = [
     steps: [
       'Ouvrez la réunion : depuis la rubrique « Réunions » du projet, ou depuis « Réunions » dans la partie « Portefeuille ».',
       'Pendant ou après la séance, notez les décisions et les actions. Puis « Marquer la réunion comme tenue ».',
-      'Le brouillon du compte rendu est préparé dans l’onglet « Compte rendu » de la réunion.',
+      'Le brouillon se prépare alors tout seul, dans l’onglet « Compte rendu ». Pour l’avoir plus tôt : « Commencer le compte rendu ».',
       'Relisez-le, corrigez-le, puis « Enregistrer les corrections ».',
-      'Publiez-le pour le figer : il peut ensuite être exporté ou envoyé par courriel.',
+      '« Valider le compte rendu » le fige : il peut ensuite être exporté ou envoyé par courriel.',
     ],
   },
   {
@@ -81,7 +81,7 @@ export const HOW_TO: readonly HowTo[] = [
     entry: 'shell:projects',
     steps: [
       'Ouvrez le projet, espace « Documents », rubrique « Documents ».',
-      'Cliquez « Créer un livrable… » et choisissez « Note de cadrage ».',
+      'Cliquez « Créer un livrable (note de cadrage…) » : les documents proposés s’affichent, « Note de cadrage » en fait partie.',
       'Cliquez « Créer ce livrable » : le document est préparé avec les informations déjà saisies dans le projet ; une information absente est signalée, jamais inventée.',
       'Complétez le document, puis rangez-le dans le projet.',
       'Si la rubrique « Documents » n’existe pas, la méthode du projet ne prévoit pas de documents.',
@@ -94,7 +94,7 @@ export const HOW_TO: readonly HowTo[] = [
     entry: 'shell:projects',
     steps: [
       'Ouvrez le projet, espace « Budget et achats », rubrique « Budget ».',
-      'Ajoutez une ligne budgétaire : ce qu’elle paie, sa catégorie, les montants prévu, commandé et payé.',
+      'Cliquez « + Ligne budgétaire » : ce qu’elle paie, sa catégorie, les montants prévu, commandé et payé.',
       'La rubrique fait les totaux, montre les écarts et prévient d’un dépassement.',
       'Les marchés, devis et commandes se suivent dans la rubrique voisine, quand la méthode la prévoit.',
       'Si l’espace « Budget et achats » n’existe pas, la méthode du projet ne prévoit pas de budget.',

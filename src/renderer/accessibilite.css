@@ -76,3 +76,364 @@ main.content,
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+
+/*
+ * ==========================================================================================================
+ * Audit du 21/12/2026, chantier « Accessibilité ». Aucun préfixe : la couche `accessibilite` (couches.css) passe devant toutes les
+ * autres, feuilles des écrans à la demande comprises. Largeurs limites : 720 px et 1200 px
+ * (`shell/menu-fold.ts`), 620 px (barre des parties). Essai : `tests/e2e/audit2112-accessibilite.spec.ts`.
+ * ==========================================================================================================
+ */
+
+/* ---------- ERG-04 : menu de gauche repliable à toute largeur ---------- */
+.nav-toggle {
+  display: inline-flex;
+  position: static;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  margin: 0;
+  padding: 5px 10px;
+  min-height: 32px;
+  font: inherit;
+  font-weight: var(--weight-medium);
+  color: var(--topbar-text);
+  background: transparent;
+  border: 1px solid var(--btn-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.nav-toggle:hover,
+.spaces-toggle:hover {
+  background: var(--topbar-hover);
+}
+@media (min-width: 721px) {
+  .layout.nav-hidden {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .layout.nav-hidden .sidebar {
+    display: none;
+  }
+}
+
+/* ---------- DSA-01 : barre du haut au grand et au très grand zoom ---------- */
+.spaces-bar {
+  position: relative;
+}
+.spaces-toggle {
+  display: none;
+}
+/* « Rappels » (DSA-16) : toujours à droite de la barre du haut, son panneau dans la fenêtre. */
+.reminders {
+  position: fixed;
+  top: 10px;
+  right: 16px;
+  z-index: 40;
+  margin: 0;
+}
+.reminders-panel {
+  width: min(560px, calc(100vw - 16px));
+  max-height: min(70vh, 640px, calc(100vh - 64px));
+}
+@media (max-width: 1199.98px) {
+  .spaces-bar {
+    gap: 8px;
+  }
+}
+@media (max-width: 720px) {
+  .spaces-bar {
+    padding: 8px 118px 8px 8px;
+    min-height: 50px;
+  }
+  .space-tab {
+    padding-left: 9px;
+    padding-right: 9px;
+  }
+  .nav-toggle-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  /* Repère du libellé caché ; annule la place que l'ancien bouton flottant prenait dans la page. */
+  .nav-toggle {
+    position: relative;
+    inset: auto;
+  }
+  .reminders {
+    right: 8px;
+  }
+  /* Détail des nombres : déjà dans le nom lu du bouton et dans le panneau. */
+  .reminders-cards-count {
+    display: none;
+  }
+  .page {
+    padding: 12px 14px 24px;
+  }
+}
+@media (max-width: 620px) {
+  /* La liste s'ouvre sous la barre : rien ne doit la couper. */
+  .spaces-bar {
+    overflow: visible;
+    gap: 6px;
+  }
+  .spaces-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    position: relative;
+    min-height: 32px;
+    padding: 5px 8px;
+    font: inherit;
+    font-weight: var(--weight-strong);
+    color: var(--topbar-active-text);
+    background: var(--topbar-active);
+    border: 1px solid transparent;
+    border-radius: 8px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .spaces-list {
+    display: none;
+  }
+  .parts-open .spaces-list {
+    display: grid;
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 8px;
+    z-index: 42;
+    min-width: 200px;
+    max-height: calc(100vh - 64px);
+    overflow-y: auto;
+    padding: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-pop);
+  }
+  .parts-open .space-tab {
+    width: 100%;
+    text-align: left;
+  }
+}
+
+/* ---------- DSA-02 : étapes et outils repliés en petite fenêtre seulement ---------- */
+.small-group,
+.small-group-body {
+  display: contents;
+}
+.small-group-toggle {
+  display: none;
+}
+/* Les outils de la vue gardent leur place sur la ligne de « Filtrer » (mêmes règles qu'en enfants directs, apparence.css). */
+.kanban-filter-row .small-group-body > .view-toolbar-inline {
+  display: contents;
+}
+.kanban-filter-row .small-group-body > .kanban-mode {
+  margin: 0;
+  gap: 4px 16px;
+}
+.kanban-filter-row .small-group-body > .gantt-plan-bar {
+  margin: 0;
+  gap: 2px 12px;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.kanban-filter-row .small-group-body > .gantt-plan-bar > p {
+  flex-basis: auto;
+}
+.kanban-filter-row .view-toolbar-inline input[type='search'] {
+  max-width: 270px;
+}
+@media (max-width: 720px) {
+  .small-group-toggle {
+    display: inline-flex;
+    min-height: 28px;
+    margin-block: 2px 4px;
+  }
+  .small-group-body {
+    display: none;
+  }
+  .small-group.is-open .small-group-body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    flex-basis: 100%;
+    width: 100%;
+    margin: 6px 0;
+  }
+  /* Titre et création sur une ligne ; ils passent à la ligne seulement si la place manque. */
+  .project-header {
+    gap: 6px 12px;
+    margin-bottom: 8px;
+  }
+  .project-header .project-title {
+    flex: 1 1 200px;
+    min-width: 0;
+  }
+  .project-header .create-group .btn {
+    min-height: 32px;
+    padding: 4px 10px;
+  }
+  .cockpit-personal-bar {
+    margin: 4px 0 8px;
+  }
+}
+
+/* ---------- DSA-05 : rubrique affichée, à côté du nom du projet ---------- */
+.project-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+}
+.project-tab-title {
+  margin: 0;
+  font-size: var(--size-lead);
+  font-weight: var(--weight-medium);
+  color: var(--text-2);
+}
+
+/* ---------- DSA-03 : partie, rubrique et filtres actifs repérables autrement que par une teinte ---------- */
+.nav-item.active,
+.nav-sub.active {
+  box-shadow: inset 3px 0 0 var(--sidebar-accent);
+}
+.space-tab.active {
+  text-decoration: underline 3px var(--sidebar-accent);
+  text-underline-offset: 6px;
+}
+.btn-secondary[aria-pressed='true'] {
+  border-color: var(--primary);
+}
+/* Coche à l'œil seulement : l'état « enfoncé » est déjà lu (texte de remplacement vide). Dessinée, pas écrite
+   (charte §6). Pas dans la barre d'un texte mis en
+   forme, dont les boutons ne portent qu'une lettre et gardent leur largeur. */
+.btn-secondary[aria-pressed='true']:not(.rich-editor-bar *)::before {
+  content: '' / '';
+  display: inline-block;
+  flex: none;
+  width: 0.35em;
+  height: 0.7em;
+  margin: 0 0.5em 0.1em 0.1em;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+/* ---------- DSA-04 : un lien d'action posé dans un texte est souligné en permanence ---------- */
+/* Titres d'éléments d'une liste, d'un tableau, d'une carte ou de la frise : reconnus par leur place, soulignés au survol. */
+.sidebar-link,
+.sidebar-footer .btn-ghost,
+.kanban-mode .btn-ghost,
+.link-button:not(:has(.ref), table *, .kanban-card *, .timeline-label-col *, .cockpit-list *, .risks-cell-refs *) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ---------- DSA-15 : cibles d'au moins 24 px, 32 px pour les choix du Planning ---------- */
+.link-button,
+.help summary {
+  min-height: 24px;
+}
+/* Une seule ligne de réglages à 1280 px malgré des choix plus hauts : elle passe sous le bouton « Frise / Gantt », qui flotte à
+   droite, au lieu de se serrer à côté ; la marge de chaque choix remplace l'écart qui les séparait. */
+.timeline-controls {
+  clear: right;
+}
+.timeline-radios {
+  align-items: center;
+  gap: 0;
+}
+.timeline-radio {
+  align-items: center;
+  gap: 3px;
+  min-height: 32px;
+  padding: 2px 3px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.timeline-radio:hover {
+  background: var(--surface-2);
+}
+.timeline-radio:has(input:checked) {
+  background: var(--primary-soft);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.timeline-radio input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.gantt-switch-option {
+  min-height: 32px;
+}
+.gantt-switch-option input {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------- DSA-10 : la zone du Gantt qui défile au clavier est cernée ---------- */
+.pos-gantt :focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.gantt-skip:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- DSA-11 : icône du calendrier d'un champ de date ---------- */
+input::-webkit-calendar-picker-indicator:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+  border-radius: 3px;
+}
+
+/* ---------- DSA-23 : taille du texte (Paramètres › Apparence), posée par `shell/text-size.ts` ; les jetons `--size-…` sont en rem et suivent ---------- */
+html[data-text-size='grande'] {
+  font-size: 16px;
+  --sidebar: 284px;
+}
+html[data-text-size='tres-grande'] {
+  font-size: 18px;
+  --sidebar: 312px;
+}
+.text-size-sample {
+  display: inline-block;
+  line-height: 1;
+}
+
+/* ---------- DSA-12 : couleurs forcées de Windows ---------- */
+@media (forced-colors: active) {
+  .progress {
+    border: 1px solid CanvasText;
+  }
+  .progress-bar {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  /* Les ombres sont retirées par le système : le repère de retard ou d'alerte redevient une vraie bordure. */
+  .kanban-card.is-overdue,
+  .cockpit-danger,
+  .cockpit-warning {
+    border-left: 5px solid CanvasText;
+  }
+  .link-button,
+  .sidebar-link,
+  .kanban-mode .btn-ghost,
+  .btn-link {
+    text-decoration: underline;
+  }
+  .timeline-radio:has(input:checked),
+  .gantt-switch-option.is-checked {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

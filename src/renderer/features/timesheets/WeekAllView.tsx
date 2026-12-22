@@ -336,7 +336,7 @@ export function WeekAllView({ ids, data, drafts, open, sticky = false, busy, rep
               )}
               {editable && (
                 <div className="timesheets-actions">
-                  <Button type="submit" variant="primary" disabled={busy || pending === 0 || invalid}>
+                  <Button data-shortcut="save" type="submit" variant="primary" disabled={busy || pending === 0 || invalid}>
                     Enregistrer la semaine
                   </Button>
                   <Button onClick={onCancel} disabled={busy || drafts.size === 0}>

@@ -116,7 +116,7 @@ export function WorkDaysView(p: WorkDaysViewProps) {
       </MoreHelp>
 
       <section className="workdays-block" aria-labelledby="workdays-team-week-h" data-testid="workdays-team-week">
-        <h3 id="workdays-team-week-h">{TEAM_WEEK_TITLE}</h3>
+        <h3 id="workdays-team-week-h" aria-level={2}>{TEAM_WEEK_TITLE}</h3>
         <MoreHelp>
           <p>{TEAM_WEEK_HINT}</p>
         </MoreHelp>
@@ -140,7 +140,7 @@ export function WorkDaysView(p: WorkDaysViewProps) {
       <TeamRhythms view={view} draft={draft} today={p.today ?? ''} disabled={off} onDraft={p.onDraft} />
 
       <section className="workdays-block" aria-labelledby="workdays-team-closed-h" data-testid="workdays-team-closed">
-        <h3 id="workdays-team-closed-h">{TEAM_CLOSED_TITLE}</h3>
+        <h3 id="workdays-team-closed-h" aria-level={2}>{TEAM_CLOSED_TITLE}</h3>
         <MoreHelp>
           <p>{TEAM_CLOSED_HINT}</p>
         </MoreHelp>
@@ -178,7 +178,7 @@ export function WorkDaysView(p: WorkDaysViewProps) {
       </section>
 
       <section className="workdays-block" aria-labelledby="workdays-team-holidays-h" data-testid="workdays-team-holidays">
-        <h3 id="workdays-team-holidays-h">{TEAM_HOLIDAYS_TITLE}</h3>
+        <h3 id="workdays-team-holidays-h" aria-level={2}>{TEAM_HOLIDAYS_TITLE}</h3>
         <MoreHelp lead="Les fériés légaux de métropole sont comptés comme non travaillés.">
           <p>{TEAM_HOLIDAYS_HINT}</p>
         </MoreHelp>
@@ -249,7 +249,7 @@ function TeamRhythms({ view, draft, today, disabled, onDraft }: { view: WorkcalV
   const startedRemoved = removedStartedNote(draft, today);
   return (
     <section className="workdays-block" aria-labelledby="workdays-team-dated-h" data-testid={RHYTHM_SECTION_ID}>
-      <h3 id="workdays-team-dated-h">{RHYTHM_TITLE}</h3>
+      <h3 id="workdays-team-dated-h" aria-level={2}>{RHYTHM_TITLE}</h3>
       <MoreHelp>
         <p>{RHYTHM_HINT}</p>
       </MoreHelp>

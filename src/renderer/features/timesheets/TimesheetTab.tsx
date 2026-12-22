@@ -320,7 +320,7 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
       )}
       {writable ? (
         <div className="timesheets-actions">
-          <Button type="submit" variant="primary" disabled={busy || changes.entries.length === 0 || blocked}>
+          <Button data-shortcut="save" type="submit" variant="primary" disabled={busy || changes.entries.length === 0 || blocked}>
             Enregistrer la semaine
           </Button>
           <Button

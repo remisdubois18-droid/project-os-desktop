@@ -48,6 +48,7 @@ import { studioInserts } from '../registry';
 import type { StudioInsertTarget } from '../types';
 import { STATUS_LABELS } from './labels';
 import { focusFirst } from './focus';
+import { Fold } from './Fold';
 import { fid, INITIAL_PLACE, pathSegments, stepIndexOf, targetOf, type EditorTab, type ProjectSection, type SettingsPlace } from './paths';
 import { RevealContext, type RevealRequest } from './reveal-context';
 import { AdaptList } from './AdaptList';
@@ -333,6 +334,8 @@ export function DraftEditor({
     () => moduleIssuesOf(issues),
     [issues],
   );
+  // V-19 : problèmes des modules réglés sous « Types d'éléments » (risques et problèmes, qualité…), dits sur le titre du bloc replié.
+  const insertIssues = moduleIssues.filter((i) => !/^modules\.(?:risks|finance|meetings|starter)\b/.test(i.path ?? '')).length;
 
   if (record.error) return <ErrorBanner error={record.error} />;
   if (!record.data || !def) return <Spinner />;
@@ -735,7 +738,7 @@ export function DraftEditor({
           <span className="sr-only" role="status" data-history-note>
             {historyNote}
           </span>
-          <Button variant={dirty ? 'primary' : 'secondary'} disabled={busy || !dirty} onClick={() => void save()}>
+          <Button data-shortcut="save" variant={dirty ? 'primary' : 'secondary'} disabled={busy || !dirty} onClick={() => void save()}>
             Enregistrer le brouillon
           </Button>
           <Button disabled={busy} onClick={openTrial}>
@@ -898,9 +901,9 @@ export function DraftEditor({
                 reveal={fieldReveal}
               />
             )}
-            {tab === 'types' && <StudioInserts target="types" def={def} setDef={setDef} />}
+            {tab === 'types' && <StudioInserts target="types" def={def} setDef={setDef} alerts={insertIssues} />}
             {tab === 'workflows' && <WorkflowsEditor def={def} onChange={setDef} selected={workflowIndex} onSelect={setWorkflowIndex} />}
-            {tab === 'workflows' && <StudioInserts target="workflows" def={def} setDef={setDef} />}
+            {tab === 'workflows' && <StudioInserts target="workflows" def={def} setDef={setDef} alerts={0} />}
             {tab === 'views' && <ViewsEditor def={def} onChange={setDef} selected={place.viewIndex} onSelect={(viewIndex) => setPlace({ ...place, viewIndex })} />}
             {tab === 'dashboard' && <DashboardEditor def={def} onChange={setDef} />}
             {tab === 'phases' && <PhasesEditor def={def} onChange={setDef} avoidKeys={avoidKeys} selected={place.phasesItem} onSelect={(phasesItem) => setPlace({ ...place, phasesItem })} />}
@@ -1095,14 +1098,22 @@ export function DraftEditor({
  * Emplacements des modules dans le brouillon (écart EC-39 : « Insérer depuis un pack ») : chaque module rend un
  * brouillon complet modifié, appliqué comme une modification ordinaire. Rien n'est affiché si aucun module n'en déclare.
  */
-function StudioInserts({ target, def, setDef }: { target: StudioInsertTarget; def: MethodDefinition; setDef: (next: MethodDefinition) => void }) {
+/** Titre du bloc replié qui range, sous une partie, ce que les modules y ajoutent (V-18). */
+const INSERTS_TITLE: Record<StudioInsertTarget, string> = {
+  types: 'Ajouts prêts à l’emploi et réglages des modules (risques, qualité, marchés…)',
+  workflows: 'Ajouts prêts à l’emploi pour les statuts',
+};
+
+function StudioInserts({ target, def, setDef, alerts }: { target: StudioInsertTarget; def: MethodDefinition; setDef: (next: MethodDefinition) => void; alerts: number }) {
   const inserts = studioInserts(target);
   if (!inserts.length) return null;
   return (
     <div className="studio-inserts" data-testid={`studio-inserts-${target}`}>
-      {inserts.map((i) => (
-        <div key={i.key}>{i.render({ draft: def, apply: setDef })}</div>
-      ))}
+      <Fold title={INSERTS_TITLE[target]} alerts={alerts}>
+        {inserts.map((i) => (
+          <div key={i.key}>{i.render({ draft: def, apply: setDef })}</div>
+        ))}
+      </Fold>
     </div>
   );
 }

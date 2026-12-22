@@ -3,8 +3,8 @@
  * toute l'interface : fenêtre grise, sans menu ni message, saisie perdue. Posée à trois niveaux :
  *
  * - `window` : autour de toute l'application (`main.tsx`) — « Project OS a rencontré un problème » et « Recharger la fenêtre » ;
- * - `screen` : autour du contenu de chaque écran de l'espace (`WorkspaceLayout.tsx`) — le menu reste utilisable,
- *   « Réessayer cet écran » ; changer d'écran efface l'incident (`resetKey`) ;
+ * - `screen` : autour du contenu de chaque écran de l'espace (`WorkspaceLayout.tsx`) et de l'onglet ouvert d'un projet
+ *   (`ProjectPage.tsx`, V-10) — le menu reste utilisable, « Réessayer cet écran » ; changer d'écran efface l'incident (`resetKey`) ;
  * - `dialog` : dans le corps d'une fenêtre de dialogue (`Modal`) — sa croix de fermeture reste disponible.
  *
  * L'erreur est écrite au journal technique du poste (`techlog.note`) : classe et endroits du code seulement, jamais le message
@@ -56,6 +56,10 @@ interface Props {
   level: ErrorBoundaryLevel;
   /** Valeur qui, en changeant (autre écran), efface l'incident et réaffiche le contenu. */
   resetKey?: string;
+  /** Prévenu quand l'affichage échoue (V-10 : l'onglet en panne n'est pas retenu comme onglet de réouverture). */
+  onFail?: () => void;
+  /** Cadre du repli : une fiche qui échoue avant sa propre fenêtre reste une fenêtre, avec sa croix (V-10). */
+  frame?: (panel: ReactNode) => ReactNode;
   children: ReactNode;
 }
 
@@ -85,6 +89,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   override componentDidCatch(error: unknown, _info: ErrorInfo): void {
     reportRenderError(this.props.level, error);
+    this.props.onFail?.();
   }
 
   private retry = (): void => {
@@ -100,7 +105,7 @@ export class ErrorBoundary extends Component<Props, State> {
     if (!this.state.failed) return <ErrorBoundaryContent key={this.state.attempt}>{children}</ErrorBoundaryContent>;
     const text = ERROR_BOUNDARY_TEXT[level];
     const Title = level === 'window' ? 'h1' : 'h2';
-    return (
+    const panel = (
       <div
         className={`error-boundary error-boundary-${level} banner banner-error`}
         role="alert"
@@ -116,6 +121,7 @@ export class ErrorBoundary extends Component<Props, State> {
         </p>
       </div>
     );
+    return this.props.frame ? this.props.frame(panel) : panel;
   }
 }
 

@@ -121,7 +121,7 @@ il en donne le nom, la version, la taille et l’empreinte SHA-256. L’égalit�
 remis n’est donc pas vérifiable à l’œil pour la pièce. Pour la messagerie du projet, le message préparé par l’application et le message reçu
 par le serveur sont égaux octet pour octet, pièce comprise ; vous pouvez contrôler l’empreinte de la pièce reçue.
 
-**Phrase d’envoi du compte rendu (réglage du projet).** Sous la communication, la section **Phrase d’envoi du compte
+**Phrase d’envoi du compte rendu (réglage du projet).** En bas de la page, sous **Texte d’envoi des comptes rendus** (replié), la section **Phrase d’envoi du compte
 rendu (projet)** règle le texte prérempli des panneaux d’envoi du compte rendu d’une réunion (messagerie du projet et
 Outlook) pour ce projet ; elle l’emporte sur la phrase de l’espace (page Connecteurs), qui l’emporte sur celle du
 produit. Le champ part de la phrase employée aujourd’hui ; **Régler pour ce projet** l’enregistre, **Revenir à la

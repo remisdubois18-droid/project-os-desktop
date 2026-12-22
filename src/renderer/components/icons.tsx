@@ -45,6 +45,7 @@ import {
   KeyRound,
   LayoutDashboard,
   ListChecks,
+  Menu,
   MessagesSquare,
   Mic,
   Package,
@@ -169,6 +170,7 @@ const SIGNS = {
   starred: Star,
   recording: Circle,
   paused: Pause,
+  menu: Menu,
   undo: Undo2,
   redo: Redo2,
 } satisfies Record<string, LucideIcon>;

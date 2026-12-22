@@ -13,6 +13,7 @@ import { consentCovers } from '../../../core/providers/consent';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
+import { ProcessingPlace } from '../../components/processing-place';
 import { useRunner } from './common';
 import { localFirst } from '../../../core/providers/local-first';
 
@@ -117,6 +118,8 @@ export function MinutesAiSummary({ detail, source, connections, onChanged }: { d
                 Destination : {preview.config.destination} ({preview.config.model}).{' '}
                 <strong>{preview.config.sendsOutside ? 'Ce texte quitte ce poste.' : 'Ce texte reste sur ce poste.'}</strong> Taille : {preview.size.toLocaleString('fr-FR')} caractères, en une seule demande.
               </p>
+              {/* V-14 (FDP-07) : lieu du traitement, comme dans les autres aperçus avant envoi. */}
+              <ProcessingPlace provider={preview.config.providerLabel} sendsOutside={preview.config.sendsOutside} destination={preview.config.destination} />
               {preview.notices.map((n) => (
                 <p key={n} className="small muted">
                   {n}
