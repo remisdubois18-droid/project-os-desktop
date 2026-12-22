@@ -5,7 +5,8 @@
  *
  * V-08 : la base peut être ouverte par une autre personne, ou depuis un autre poste. Une saisie porte donc son auteur (le profil du
  * poste, V1 sans comptes) et le poste où elle a été tapée. Son contenu n'est rendu qu'à cette personne sur ce poste ; ailleurs, seul le
- * fait qu'elle attend est rendu. La même personne, sur un autre poste (ordinateur changé ou renommé), peut la reprendre d'un geste.
+ * fait qu'elle attend est rendu. Une autre personne peut la lire ou l'effacer après une confirmation (choix du propriétaire, 22/12/2026) :
+ * lire n'écrit rien, effacer passe par la transaction de la session, qui relit le verrou de l'espace. La même personne, sur un autre poste (ordinateur changé ou renommé), peut la reprendre d'un geste.
  * Une saisie gardée avant cette règle n'a pas d'auteur : elle reste rendue à tous, pour ne pas être perdue.
  *
  * V-13 : elle garde aussi l'identifiant de la fiche où elle était en cours. Référence, titre et suppression sont relus à chaque lecture :
@@ -63,24 +64,28 @@ export function keepUnsaved(
   return { id };
 }
 
+const COLUMNS = 'id, place, route, fields, created_at, kept_by, about_kind, about_id';
+
+const copyOf = (s: WorkspaceSession, r: Row): UnsavedCopy => ({
+  id: r.id,
+  place: r.place,
+  route: r.route ? (JSON.parse(r.route) as Record<string, string>) : null,
+  about: r.about_kind !== null && r.about_id !== null ? aboutOf(s, r.about_kind, r.about_id) : null,
+  fields: JSON.parse(r.fields) as UnsavedField[],
+  at: r.created_at,
+  authorKnown: r.kept_by !== null,
+});
+
 /** Saisies à proposer ici : celles de cette personne sur ce poste, et celles d'avant V-08, sans auteur. */
 export function unsavedCopies(s: WorkspaceSession, station: string): UnsavedCopy[] {
   return s.db
     .all<Row>(
-      `SELECT id, place, route, fields, created_at, kept_by, about_kind, about_id FROM ui_unsaved_copies
+      `SELECT ${COLUMNS} FROM ui_unsaved_copies
        WHERE kept_by IS NULL OR (kept_by = ? AND station_id = ?) ORDER BY created_at DESC, rowid DESC`,
       s.actor.id,
       station,
     )
-    .map((r) => ({
-      id: r.id,
-      place: r.place,
-      route: r.route ? (JSON.parse(r.route) as Record<string, string>) : null,
-      about: r.about_kind !== null && r.about_id !== null ? aboutOf(s, r.about_kind, r.about_id) : null,
-      fields: JSON.parse(r.fields) as UnsavedField[],
-      at: r.created_at,
-      authorKnown: r.kept_by !== null,
-    }));
+    .map((r) => copyOf(s, r));
 }
 
 /** Saisies qui attendent quelqu'un d'autre, ou la même personne sur un autre poste : jamais leur contenu, ni l'écran d'où elles viennent. */
@@ -95,27 +100,55 @@ export function unsavedWaiting(s: WorkspaceSession, station: string): UnsavedWai
     .map((r) => ({ id: r.id, person: r.kept_by_name, mine: r.kept_by === s.actor.id, at: r.created_at }));
 }
 
-/** Refuse le geste sur la saisie d'une autre personne ; faux si elle n'existe plus. */
-function assertOwn(s: WorkspaceSession, id: string): boolean {
-  const row = s.db.get<{ kept_by: string | null; kept_by_name: string }>('SELECT kept_by, kept_by_name FROM ui_unsaved_copies WHERE id = ?', id);
-  if (row && row.kept_by !== null && row.kept_by !== s.actor.id) {
-    throw new PosError('FORBIDDEN', `Ce texte non enregistré appartient à « ${row.kept_by_name} » : rien n’a été changé.`);
-  }
-  return row !== undefined;
+const noLongerWaiting = () => new PosError('NOT_FOUND', 'Ce texte n’attend plus : il a déjà été repris ou supprimé.');
+
+/** Contenu d'une saisie qui attend quelqu'un d'autre, une fois la lecture confirmée. Aucune écriture : elle reste à son auteur. */
+export function readOtherUnsaved(s: WorkspaceSession, id: string): UnsavedCopy {
+  const row = s.db.get<Row>(`SELECT ${COLUMNS} FROM ui_unsaved_copies WHERE id = ?`, id);
+  if (!row) throw noLongerWaiting();
+  return copyOf(s, row);
 }
+
+interface Keeper {
+  kept_by: string | null;
+  kept_by_name: string;
+  created_at: string;
+}
+
+const keeperOf = (s: WorkspaceSession, id: string): Keeper | undefined => s.db.get<Keeper>('SELECT kept_by, kept_by_name, created_at FROM ui_unsaved_copies WHERE id = ?', id);
+
+const ofOther = (s: WorkspaceSession, k: Keeper): boolean => k.kept_by !== null && k.kept_by !== s.actor.id;
+
+const notYours = (k: Keeper) => new PosError('FORBIDDEN', `Ce texte non enregistré appartient à « ${k.kept_by_name} » : rien n’a été changé.`);
 
 /** Reprend sur ce poste une saisie que la même personne a laissée sur un autre. */
 export function claimUnsaved(s: WorkspaceSession, station: string, id: string): null {
   s.tx(() => {
-    if (!assertOwn(s, id)) throw new PosError('NOT_FOUND', 'Ce texte n’attend plus : il a déjà été repris ou supprimé.');
+    const keeper = keeperOf(s, id);
+    if (!keeper) throw noLongerWaiting();
+    if (ofOther(s, keeper)) throw notYours(keeper);
     s.db.run('UPDATE ui_unsaved_copies SET station_id = ? WHERE id = ? AND kept_by IS NOT NULL', station, id);
   });
   return null;
 }
 
-export function discardUnsaved(s: WorkspaceSession, id: string): null {
+/** `confirmedOther` : la suppression du texte d'une autre personne a été confirmée ; elle est inscrite au Journal, sans le texte. */
+export function discardUnsaved(s: WorkspaceSession, id: string, confirmedOther: boolean): null {
   s.tx(() => {
-    if (assertOwn(s, id)) s.db.run('DELETE FROM ui_unsaved_copies WHERE id = ?', id);
+    const keeper = keeperOf(s, id);
+    if (!keeper) return;
+    if (ofOther(s, keeper)) {
+      if (!confirmedOther) throw notYours(keeper);
+      const person = keeper.kept_by_name;
+      s.record({
+        projectId: null,
+        entityKind: 'workspace',
+        entityId: s.info.id,
+        action: 'ui.unsaved_discarded',
+        data: { person, keptAt: keeper.created_at, summary: `Texte non enregistré de « ${person} » supprimé sans être repris` },
+      });
+    }
+    s.db.run('DELETE FROM ui_unsaved_copies WHERE id = ?', id);
   });
   return null;
 }

@@ -3,7 +3,7 @@
  * une fermeture normale ; jamais pendant un enregistrement ou un geste en cours, ni pour un espace que ce poste rouvre sans mot de
  * passe ; la saisie mise à l'abri attend dans la base chiffrée et n'en sort pas (Journal, export).
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -146,7 +146,7 @@ describe('V-08 : une saisie mise à l’abri n’est proposée qu’à son auteu
     await to.call('workspace.open', { directory, password: WS_PW });
   };
 
-  it('autre personne : elle sait qu’un texte attend, jamais ce qu’il contient ; elle ne peut ni le reprendre ni l’effacer', async () => {
+  it('autre personne : elle sait qu’un texte attend, jamais ce qu’il contient ; sans confirmation, elle ne peut ni le lire ni l’effacer', async () => {
     const { e, app: alice, directory, projectId } = await open();
     const { id } = await keep(alice, projectId);
     const bob = station(e, 'poste-bob', 'Bob');
@@ -157,6 +157,7 @@ describe('V-08 : une saisie mise à l’abri n’est proposée qu’à son auteu
     expect(waiting).toEqual([{ id, person: 'Testeur', mine: false, at: expect.any(String) }]);
     expect(JSON.stringify(waiting)).not.toContain('Salle des fêtes');
     for (const method of ['ui.claimUnsaved', 'ui.discardUnsaved'] as const) await expect(bob.call(method, { id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(bob.call('ui.readOtherUnsaved', { id } as never)).rejects.toMatchObject({ code: 'VALIDATION' });
     // Ce que Bob écrit est à lui, sans toucher au texte d'Alice.
     await keep(bob, projectId, 'Texte de Bob');
     expect((await bob.call('ui.unsaved')).map((c) => c.fields[0]!.value)).toEqual(['Texte de Bob']);
@@ -164,6 +165,48 @@ describe('V-08 : une saisie mise à l’abri n’est proposée qu’à son auteu
     await reopen(bob, alice, directory);
     expect(await alice.call('ui.unsaved')).toMatchObject([{ id, authorKnown: true, fields: [{ label: 'Titre', value: TEXTE }] }]);
     expect(await alice.call('ui.unsavedWaiting')).toMatchObject([{ person: 'Bob', mine: false }]);
+  });
+
+  it('autre personne, après confirmation : elle lit sans rien changer ; elle efface, et le Journal le dit sans le texte', async () => {
+    const { e, app: alice, directory, projectId } = await open();
+    const { id } = await keep(alice, projectId);
+    const bob = station(e, 'poste-bob', 'Bob');
+    await reopen(alice, bob, directory);
+    const row = () => bob.currentSession!.db.get('SELECT * FROM ui_unsaved_copies WHERE id = ?', id);
+    const before = row();
+    expect(await bob.call('ui.readOtherUnsaved', { id, confirmed: true })).toMatchObject({ id, place: 'Salle des fêtes', fields: [{ label: 'Titre', value: TEXTE }] });
+    // Lire ne la prend pas : elle attend toujours son auteur.
+    expect(row()).toEqual(before);
+    expect(await bob.call('ui.unsaved')).toEqual([]);
+
+    await bob.call('ui.discardUnsaved', { id, confirmedOther: true });
+    expect(await bob.call('ui.unsavedWaiting')).toEqual([]);
+    await expect(bob.call('ui.readOtherUnsaved', { id, confirmed: true })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    const journal = await bob.call('history.list', { limit: 200 });
+    expect(journal.find((x) => x.action === 'ui.unsaved_discarded')?.data).toEqual({ person: 'Testeur', keptAt: expect.any(String), summary: 'Texte non enregistré de « Testeur » supprimé sans être repris' });
+    expect(JSON.stringify(journal)).not.toContain(TEXTE);
+  });
+
+  it('le verrou de l’espace n’est jamais contourné : espace ouvert ailleurs, rien à lire ni à effacer ; espace repris, l’effacement est refusé', async () => {
+    const { e, app: alice, directory, projectId } = await open();
+    const { id } = await keep(alice, projectId);
+    const bob = station(e, 'poste-bob', 'Bob');
+    const count = (app: BackendApp) => app.currentSession!.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM ui_unsaved_copies')!.n;
+    // Alice a l'espace ouvert : Bob ne l'ouvre pas, et aucun de ces gestes n'atteint la base.
+    await expect(bob.call('workspace.open', { directory, password: WS_PW })).rejects.toMatchObject({ code: 'WORKSPACE_LOCKED' });
+    await expect(bob.call('ui.readOtherUnsaved', { id, confirmed: true })).rejects.toMatchObject({ code: 'WORKSPACE_NOT_OPEN' });
+    await expect(bob.call('ui.discardUnsaved', { id, confirmedOther: true })).rejects.toMatchObject({ code: 'WORKSPACE_NOT_OPEN' });
+    expect(count(alice)).toBe(1);
+
+    // Bob l'a ouvert, puis Alice le reprend depuis son poste : la session de Bob n'écrit plus.
+    await reopen(alice, bob, directory);
+    const owner = join(directory, '.project-os.lock');
+    const file = readdirSync(owner).map((n) => join(owner, n)).find((p) => p.endsWith('.json'))!;
+    const info = JSON.parse(readFileSync(file, 'utf8')) as { since: string };
+    writeFileSync(file, JSON.stringify({ ...info, host: 'poste-de-bob' }));
+    await alice.call('workspace.open', { directory, password: WS_PW, takeOverLock: { host: 'poste-de-bob', since: info.since } });
+    await expect(bob.call('ui.discardUnsaved', { id, confirmedOther: true })).rejects.toMatchObject({ code: 'WORKSPACE_LOCKED', details: { lockLost: true } });
+    expect((await alice.call('ui.unsaved')).map((c) => c.id)).toEqual([id]);
   });
 
   it('même personne sur un autre poste : rien d’office, elle la reprend d’un geste', async () => {
