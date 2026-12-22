@@ -269,7 +269,7 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 .module-cell-danger { color: var(--danger); font-weight: var(--weight-strong); }
 .module-cell-success { color: var(--success); }
 .module-cell-info { color: var(--info); }
-.prio-haute { color: var(--danger); font-weight: var(--weight-strong); }
+.prio-haute { color: var(--text); font-weight: var(--weight-strong); }
 
 .timeline-scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 .timeline-grid { position: relative; }
