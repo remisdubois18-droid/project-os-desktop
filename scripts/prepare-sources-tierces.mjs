@@ -18,7 +18,6 @@
 //
 // Cache : build/sources-tierces-dl/ (≈ 200 Mo). Node doit utiliser le proxy configuré du poste (NODE_USE_ENV_PROXY=1).
 // `npm run update:sign` refuse de signer une version sans ce dossier, complet et intact (checkSourcesTierces).
-import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, createReadStream, createWriteStream, existsSync, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, relative, resolve, sep } from 'node:path';

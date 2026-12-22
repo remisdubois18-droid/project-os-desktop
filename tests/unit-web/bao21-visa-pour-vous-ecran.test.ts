@@ -39,7 +39,7 @@ function serve(method: string, params: Record<string, unknown> | undefined) {
       return { project: { id: 'p1' }, method: { definition: simpleMethod } };
     case 'history.list':
       // Le noyau ne rend que les genres demandés.
-      return (params?.kinds as string[]).includes('document_review') ? [opened] : [];
+      return (params?.kinds as string[] | undefined)?.includes('document_review') ? [opened] : [];
     default:
       return null;
   }

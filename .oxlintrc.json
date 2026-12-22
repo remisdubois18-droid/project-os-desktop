@@ -1,15 +1,41 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react"],
-  "categories": { "correctness": "off" },
+  "plugins": ["react", "typescript", "oxc"],
+  "categories": { "correctness": "error" },
   "rules": {
     "no-unreachable": "error",
-    "no-unsafe-finally": "error"
+    "no-unsafe-finally": "error",
+    // Un bloc d'erreur vide cache une panne : dire pourquoi elle est ignorée suffit à le rendre valable.
+    "no-empty": "error",
+    // `\-` et `\[` dans une classe de caractères évitent de lire un intervalle là où il n'y en a pas.
+    "no-useless-escape": ["error", { "allowRegexCharacters": ["-", "["] }],
+
+    // Exceptions (RCI-08). Refuser les caractères de contrôle d'un texte reçu est justement le rôle de ces expressions.
+    "no-control-regex": "off",
+    // Règles du compilateur React, que Project OS n'utilise pas : elles visent ce qu'il ne saurait pas transformer.
+    // `refs` : référence tenue à jour pendant le rendu, pour qu'un écouteur lise la dernière valeur.
+    "react/refs": "off",
+    // `set-state-in-effect` : formulaire remis à zéro quand l'élément affiché change.
+    "react/set-state-in-effect": "off",
+    // `purity` : date du jour lue pendant le rendu.
+    "react/purity": "off",
+    // `immutability` : fonction citée dans un effet avant sa déclaration, élément de page réglé après affichage.
+    "react/immutability": "off",
+    // `preserve-manual-memoization` : mémoire d'un calcul que le compilateur ne saurait pas garder.
+    "react/preserve-manual-memoization": "off"
   },
   "overrides": [
     {
       "files": ["src/renderer/**/*.ts", "src/renderer/**/*.tsx"],
-      "rules": { "react/rules-of-hooks": "error", "react/exhaustive-deps": "warn" }
+      "rules": {
+        "react/rules-of-hooks": "error",
+        "react/exhaustive-deps": "warn"
+      }
+    },
+    {
+      // Les essais montent leurs composants par `createElement`, sans JSX : les enfants y passent par les propriétés.
+      "files": ["tests/**"],
+      "rules": { "react/no-children-prop": "off", "react/exhaustive-deps": "off" }
     }
   ],
   "ignorePatterns": ["scripts/sheetjs/vendor/**", "dist/**", "release/**", "test-results/**"]
