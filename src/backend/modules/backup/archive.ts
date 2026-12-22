@@ -26,6 +26,7 @@ import { basename, dirname, extname, join, posix, resolve, sep, win32, type Plat
 import { fsErrorMessage, formatBytesFr, isTransientFsError } from '../../../core/backup/errors';
 import { LONG_WORKSPACE_PATH, sqliteSystemCode } from '../../workspace/fs-failure';
 import { DIAGNOSTIC_PHASE, diagnoseSharedDocuments } from '../../workspace/shared-documents-diagnostic';
+import { detachProjectFolders, projectFoldersOf, type FolderBackup } from '../../workspace/project-folders';
 import { orphanPaths } from '../../workspace/orphan-files';
 import { DOCUMENTS_FILES_PREFIX, EXCLUDED_DOCUMENTS_META, documentsFolderOf, requireDataIntegrity, requiredFiles, requireFileInventory, type RequiredFile } from '../../workspace/integrity';
 import {
@@ -349,7 +350,7 @@ const ARCHIVE_TEMP_NAME = 'archive.zip';
  * Création d'une archive, en pas élémentaires (un par bloc de 256 Kio). Le premier pas — instantané
  * de la base — est exécuté dès le premier `next()`, avant toute reprise de la boucle d'événements.
  */
-function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<void, BackupInfo> {
+function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, ctl?: RunControl): Generator<void, BackupInfo> {
   const destination = resolve(input.destination);
   const destDir = dirname(destination);
   if (!existsSync(destDir) || !statSync(destDir).isDirectory()) {
@@ -379,7 +380,12 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
     // Relevé sur la base vive dans le même pas synchrone que l'instantané : rien n'a pu l'écrire entre les deux. Jamais pour la
     // sauvegarde de sécurité d'avant une mise à jour (ancienne structure de la base : tout part, comme avant).
     const orphans = (input.pendingMigrations?.length ?? 0) > 0 ? new Set<string>() : orphanPaths(input.db, input.directory);
-    const files = listManagedFiles(input.directory, orphans).map((f) => ({ ...f, stat: statSync(f.abs) }));
+    // Dossiers de projet (D-485) : leurs fichiers entrent sous le chemin qu'ils auraient dans l'Espace de travail.
+    const inFolders = new Set(folders?.files.map((f) => f.rel));
+    const files = [
+      ...listManagedFiles(input.directory, orphans).filter((f) => !inFolders.has(f.rel)).map((f) => ({ ...f, stat: statSync(f.abs) })),
+      ...(folders?.files.map((f) => ({ rel: f.rel, abs: f.abs, stat: { size: f.size, mtime: f.mtime } })) ?? []),
+    ];
     let meta: Record<string, string>;
     let migrations: { id: string; module: string }[];
     let summary: BackupSummary;
@@ -392,7 +398,7 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
     try {
       // Dossiers de projet (D-485) : un projet restauré est rangé dans l'Espace de travail restauré. Sans cela, la copie et l'original se
       // serviraient du même dossier. Un dossier encore en place se reprend par « Retrouver le dossier… ».
-      if (tableExists(marking, 'project_folders')) marking.run('DELETE FROM project_folders');
+      detachProjectFolders(marking, folders?.projects ?? [], now.toISOString());
       // Sans dossier réglé, une note héritée d'une restauration ne doit pas survivre : tout est dans l'archive.
       const shared = sharedFolder === null ? [] : [...new Set(requiredFiles(marking).filter((f) => f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_')).map((f) => f.path))].sort();
       if (shared.length > 0) {
@@ -536,8 +542,19 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
 }
 
 /** Création asynchrone : rend la main entre deux blocs (interface réactive) ; annulable. */
-export function createArchive(input: CreateArchiveInput, ctl?: RunControl): Promise<BackupInfo> {
-  return runAsync(createSteps(input, ctl), ctl);
+export async function createArchive(input: CreateArchiveInput, ctl?: RunControl): Promise<BackupInfo> {
+  const access = projectFoldersOf(input.db);
+  // Aucun projet n'a son dossier : l'instantané se fait sans attendre, comme toujours.
+  const collecting = access?.backup() ?? null;
+  if (access === null || collecting === null) return runAsync(createSteps(input, null, ctl), ctl);
+  const folders = await collecting;
+  try {
+    const info = await runAsync(createSteps(input, folders, ctl), ctl);
+    access.backupDone(folders.projects);
+    return { ...info, projectFolders: folders.projects };
+  } finally {
+    folders.dispose();
+  }
 }
 
 export function toInfo(path: string, m: BackupManifest, encrypted = false): BackupInfo {
