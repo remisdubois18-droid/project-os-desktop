@@ -45,7 +45,8 @@ reprises quand on touche à l'écran. Arrondis : `--radius` (10 px), `--radius-l
 
 ## 4. Texte
 
-Police : Inter (`--font-ui`). Cinq tailles, trois graisses, rien sous 12 px.
+Police : Inter (`--font-ui`). Cinq tailles, trois graisses, rien sous 12 px. Les jetons sont écrits en `rem` : le réglage
+« Taille du texte » change la base (14 px) et toutes les tailles suivent.
 
 | Jeton | Taille | Emploi |
 |---|---|---|

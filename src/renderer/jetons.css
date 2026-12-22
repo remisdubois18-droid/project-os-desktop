@@ -102,12 +102,13 @@
   --sidebar-border: #e4e6eb;
   --sidebar-link: #4338ca;
   --sidebar-focus: #4f46e5;
-  /* Texte (CHARTE.md §4) : cinq tailles, trois graisses, rien sous 12 px. */
-  --size-small: 12px;
-  --size-body: 14px;
-  --size-lead: 16px;
-  --size-title: 20px;
-  --size-page: 24px;
+  /* Texte (CHARTE.md §4) : cinq tailles, trois graisses, rien sous 12 px. Écrites par rapport à la taille de base
+     (14 px, `:root` de styles.css) : quand le réglage « Taille du texte » la change, toutes suivent. */
+  --size-small: calc(12rem / 14);
+  --size-body: calc(14rem / 14);
+  --size-lead: calc(16rem / 14);
+  --size-title: calc(20rem / 14);
+  --size-page: calc(24rem / 14);
   --weight-normal: 400;
   --weight-medium: 560;
   --weight-strong: 650;

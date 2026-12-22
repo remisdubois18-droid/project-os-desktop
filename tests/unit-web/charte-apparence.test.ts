@@ -89,7 +89,7 @@ describe('charte — jetons', () => {
 
 describe('charte — texte (ERG-13, DSA-06)', () => {
   const jetons = sheets.find((s) => s.f === 'jetons.css')!.css;
-  const px = (name: string) => Number(new RegExp(`--${name}: (\\d+)(?:px)?;`).exec(jetons)![1]);
+  const px = (name: string) => Number(new RegExp(`--${name}: (?:calc\\((\\d+)rem / 14\\)|(\\d+));`).exec(jetons)!.slice(1).find(Boolean));
 
   it('cinq tailles, trois graisses, rien sous 12 px', () => {
     expect([...jetons.matchAll(/--size-(\w+):/g)].map((m) => px(`size-${m[1]}`))).toEqual([12, 14, 16, 20, 24]);
@@ -103,6 +103,8 @@ describe('charte — texte (ERG-13, DSA-06)', () => {
         const allowed = value === 'inherit' || /^var\(--(size|weight)-\w+\)$/.test(value)
           // Page imprimée : en points. Losange d'un jalon : texte masqué par une taille nulle, lu par l'infobulle.
           || (f === 'components/print/print.css' && /^\d+pt(?: !important)?$/.test(value))
+          // Base des cinq tailles, en rem : la seule taille en pixels (le réglage « Taille du texte » la remplace).
+          || (f === 'styles.css' && value === '14px')
           || (f === 'features/projects/milestones/milestones.css' && value === '0');
         expect(allowed, `${f} : ${m[1]}: ${value}`).toBe(true);
       }
