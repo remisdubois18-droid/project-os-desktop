@@ -82,4 +82,24 @@ export const projectcopyMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'projectcopy.0003_take_over',
+    description: 'Projet repris depuis son dossier : événements d’une suite gardée à part, et postes dont les copies reviennent à cet Espace de travail',
+    up(db) {
+      db.exec(`
+        -- Deux suites d'un même projet : celle que la personne n'a pas choisie reste au Journal, et n'est plus dans le projet. Voir
+        -- workspace/aside-events.ts.
+        CREATE TABLE project_events_aside (
+          event_id TEXT PRIMARY KEY,
+          of_project TEXT NOT NULL,
+          set_aside_at TEXT NOT NULL
+        );
+        CREATE INDEX idx_project_events_aside_project ON project_events_aside (of_project);
+
+        -- Empreintes des postes dont les copies étaient là quand le dossier a été repris (liste JSON) : une fois relues, elles se retirent
+        -- comme les nôtres, sinon rien ne les enlèverait après un effacement définitif.
+        ALTER TABLE project_copy_folders ADD COLUMN inherited TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(inherited));
+      `);
+    },
+  },
 ];

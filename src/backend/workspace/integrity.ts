@@ -69,10 +69,11 @@ export function reinstateRecoveredFiles(db: Db, directory: string): LostFile[] {
   return back;
 }
 
-/** Ajoute une pièce à la liste des pièces déclarées perdues (sans doublon). À appeler dans une transaction. */
-export function writeDeclaredLost(db: Db, file: LostFile): void {
-  const list = declaredLostFiles(db).filter((f) => lostKey(f) !== lostKey(file));
-  list.push(file);
+/** Ajoute des pièces à la liste des pièces déclarées perdues (sans doublon). À appeler dans une transaction. */
+export function writeDeclaredLost(db: Db, ...files: readonly LostFile[]): void {
+  if (files.length === 0) return;
+  const added = new Set(files.map(lostKey));
+  const list = [...declaredLostFiles(db).filter((f) => !added.has(lostKey(f))), ...files];
   db.run('INSERT INTO workspace_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', LOST_FILES_META, JSON.stringify(list));
 }
 const documentsFolders = new WeakMap<Db, string>();

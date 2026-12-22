@@ -17,10 +17,11 @@ import { validateMethodDefinition } from '../../../core/domain/method-validation
 import { displayText, historyRelation, migrationSides, parseProjectFileBody } from '../../../core/domain/project-file';
 import { plural } from '../../../core/domain/text';
 import { isLibraryKey, libraryEntry, matchesLibrary } from '../../../core/studio/library';
-import { SqliteDb } from '../../db/sqlite';
+import { SqliteDb, type Db } from '../../db/sqlite';
 import { checksumOf } from '../../util/hash';
 import { documentsFolderOf, requireDataIntegrity, requiredFiles } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
+import { asideEvents } from '../../workspace/aside-events';
 import { isStationHistory, stationDataOf } from './station-data';
 import { rowVerdict, scopedTables, type ScopeReader } from './scopes';
 import type { BackendModule } from '../types';
@@ -43,6 +44,17 @@ export interface VerifyInput {
   read: ReadFile;
   /** F3 : un projet déjà présent est jugé pour une mise à jour (gardes U1 à U13 de `update.ts`) au lieu de l'obstacle `already_present`. */
   forUpdate?: boolean;
+  /**
+   * Copie reprise dans le dossier de son projet (D-485) : ses documents y sont déjà, aucun Dossier des documents n'est demandé et rien n'est
+   * cherché sur ce poste. `replace` : la personne a vu deux suites différentes et choisit celle-ci.
+   */
+  folder?: FolderSource | undefined;
+}
+
+export interface FolderSource {
+  replace: boolean;
+  /** Base de contrôle, avec les lignes du fichier, avant sa fermeture : de quoi relever ce que le dossier doit contenir. */
+  onRows?: (rows: Db) => void;
 }
 
 export interface Verified {
@@ -371,6 +383,7 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
     }
     if (control.all('PRAGMA foreign_key_check').length > 0) throw hostile();
     found = judgeRows(control, modules, header, body, now, classes);
+    input.folder?.onRows?.(control);
   } finally {
     control.close();
   }
@@ -384,14 +397,15 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
   let plan: UpdatePlan | null = null;
   if (present) {
     const kinds = new Set(stationDataOf(modules).eventKinds);
+    const aside = asideEvents(session.db, P);
     const local = session.db
       .all<{ id: string; action: string; entity_kind: string }>('SELECT id, action, entity_kind FROM events WHERE project_id = ?', P)
-      .filter((e) => !isStationHistory(e, kinds))
+      .filter((e) => !isStationHistory(e, kinds) && !aside.has(e.id))
       .map((e) => e.id);
     relation = historyRelation(local, fileEvents);
     if (!input.forUpdate) blockers.push({ reason: 'already_present', message: PROJECT_FILE_PHRASES.already_present });
     else {
-      const planned = planUpdate({ session, modules, header, body });
+      const planned = planUpdate({ session, modules, header, body, folder: input.folder });
       plan = planned.plan;
       blockers.push(...planned.blockers);
       // Un projet présent que ce poste n'a jamais donné ni rendu ne se met pas à jour : il reste aussi « déjà présent » (F1A, F2).
@@ -419,11 +433,11 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
   if (method.blocker) blockers.push(method.blocker);
   const documentsFolder = documentsFolderOf(session.db);
   const documentVersions = present && input.forUpdate ? (plan?.newDocumentVersions ?? 0) : (body.tables.find((t) => t.name === 'document_versions')?.rows.length ?? 0);
-  if (documentVersions > 0 && documentsFolder === null) blockers.push({ reason: 'documents_folder_required', message: PROJECT_FILE_PHRASES.documents_folder_required });
+  if (documentVersions > 0 && documentsFolder === null && !input.folder) blockers.push({ reason: 'documents_folder_required', message: PROJECT_FILE_PHRASES.documents_folder_required });
 
   // État des fichiers chez le receveur (existence et taille seulement).
   const files: ProjectFileInspectedFile[] = [];
-  for (const f of body.files) {
+  for (const f of input.folder ? [] : body.files) {
     const t = body.tables.find((x) => x.name === f.table);
     const decl = modules.flatMap((m) => m.replication?.managedFiles ?? []).find((d) => d.table === f.table);
     const row = t?.rows.find((r) => String(r[t.columns.indexOf('id')]) === f.rowId);

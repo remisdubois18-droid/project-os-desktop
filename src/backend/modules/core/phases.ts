@@ -56,6 +56,7 @@ import type { StepCounting } from '../../../core/domain/step-durations';
 import { logTech, type TechEvent } from '../../app/tech-log';
 import { parseJson } from '../../util/json';
 import { readCalendarOf } from '../workcal/read';
+import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
 import { plannedEndConflict, requireRev } from './errors';
 import { settleRolePerson } from './person-names';
@@ -427,7 +428,7 @@ export class PhaseService {
   /** Changements de version de la méthode du projet (événement « migrated » du projet), du plus ancien au plus récent, avec le modèle d'avant. */
   private versionChanges(project: Project): RuleVersionChange[] {
     const rows = this.s.db.all<{ at: string; changes: string }>(
-      `SELECT at, changes FROM events WHERE project_id = ? AND entity_kind = 'project' AND action = 'migrated' ORDER BY seq`,
+      `SELECT at, changes FROM events WHERE project_id = ? AND entity_kind = 'project' AND action = 'migrated' AND ${liveEvent(this.s.db, 'events')} ORDER BY seq`,
       project.id,
     );
     return rows.map((r) => {
@@ -447,7 +448,7 @@ export class PhaseService {
   /** Réponses du projet changées au fil du temps, du plus ancien au plus récent, lues à l'historique en ajout seul. */
   private fieldChanges(projectId: string): RuleFieldChange[] {
     const rows = this.s.db.all<{ at: string; changes: string }>(
-      `SELECT at, changes FROM events WHERE project_id = ? AND entity_kind = 'project' AND action = 'updated' ORDER BY seq`,
+      `SELECT at, changes FROM events WHERE project_id = ? AND entity_kind = 'project' AND action = 'updated' AND ${liveEvent(this.s.db, 'events')} ORDER BY seq`,
       projectId,
     );
     return rows.flatMap((r) =>

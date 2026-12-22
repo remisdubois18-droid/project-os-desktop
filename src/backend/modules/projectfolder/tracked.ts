@@ -28,7 +28,7 @@ export interface TrackedFile {
 }
 
 /** Documents gérés et pièces jointes du projet. */
-export const trackedFiles = (s: WorkspaceSession, projectId: string): TrackedFile[] => [...trackedDocuments(s, projectId), ...trackedAttachments(s, projectId)];
+export const trackedFiles = (s: Pick<WorkspaceSession, 'db'>, projectId: string): TrackedFile[] => [...trackedDocuments(s, projectId), ...trackedAttachments(s, projectId)];
 
 interface AttachmentRow {
   id: string;
@@ -41,7 +41,7 @@ interface AttachmentRow {
 }
 
 /** Pièces jointes des éléments et des réunions. Jamais produites par Project OS : toutes portent la marque « venu d'Internet ». */
-function trackedAttachments(s: WorkspaceSession, projectId: string): TrackedFile[] {
+function trackedAttachments(s: Pick<WorkspaceSession, 'db'>, projectId: string): TrackedFile[] {
   const select = (table: string, owner: string) =>
     `SELECT a.id AS id, a.relative_path AS rel, a.file_name AS fileName, a.sha256, i.ref, i.title, i.deleted_at IS NOT NULL AS dormant, a.added_at AS addedAt FROM ${table} a JOIN items i ON i.id = a.${owner} WHERE i.project_id = ?`;
   return s.db
@@ -64,7 +64,7 @@ function trackedAttachments(s: WorkspaceSession, projectId: string): TrackedFile
 const isManagedAttachment = (rel: string): boolean => /^files\/(cards|meetings)\/[0-9a-f-]{36}\/[^/\\:\0]+$/i.test(rel);
 
 /** Documents gérés du projet qui ont au moins une version. Le nom de la copie de travail (référence et titre) est déjà lisible. */
-function trackedDocuments(s: WorkspaceSession, projectId: string): TrackedFile[] {
+function trackedDocuments(s: Pick<WorkspaceSession, 'db'>, projectId: string): TrackedFile[] {
   const versions = new Map<string, TrackedFile['versions']>();
   for (const v of s.db.all<{ id: string; rel: string; sha256: string; version: number }>(
     `SELECT v.document_id AS id, v.relative_path AS rel, v.sha256, v.version FROM document_versions v JOIN document_details d ON d.document_id = v.document_id
