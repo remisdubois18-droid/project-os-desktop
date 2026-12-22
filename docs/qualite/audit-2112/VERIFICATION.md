@@ -360,7 +360,9 @@ par phases ; 107 fiches sur 132 dépassent la limite de l'essai, qui mesure l'an
 **V-23. Aucune recette Windows verte depuis les corrections.** La dernière terminée (passage 51081609176) a 129 parcours en échec sur 919, surtout à cause de
 l'outil d'essai, corrigé depuis (demandes 177 et 179). Une nouvelle recette (51112944383) était en cours pendant ce contrôle : son résultat est à lire.
 Résultat lu le 22/12 à 18 h 35 (heure universelle) : installation et transcription réussies, 930 parcours verts, 2 refusés, corrigés depuis par la suite de la
-demande 185. Il manque encore un passage sur l'ensemble assemblé.
+demande 185.
+Passage 51178865552, terminé le 22/12 à 23 h 27 (heure universelle), sur l'ensemble assemblé de la demande 201 : 954 parcours verts, 1 refusé, déjà corrigé dans
+cette même demande ; 15 sur 15 avec LibreOffice ; transcription réelle réussie. Reste à lancer avant la remise : la partie des essais unitaires et des droits Windows.
 
 ## Effets de bord entre corrections
 
