@@ -34,7 +34,7 @@ let p1: string;
 let p2: string;
 let action1: string;
 let decisionP2: string;
-/** Contrôle d'accès de test (chantier K simulé) : méthodes refusées au compte courant. */
+/** Garde de test (`guardApi`) : méthodes refusées par l'API. */
 const forbidden = new Set<string>();
 
 const guardModule: BackendModule = {
@@ -329,7 +329,7 @@ describe('courtier en lecture seule (double de l’hôte)', () => {
     expect(host.requests[0]!.token).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it('refus du contrôle d’accès du compte (chantier K) : appliqué (lectures par le dispatcher), rendu comme la réponse unique, texte de K seulement tracé', async () => {
+  it('refus de l’API (garde d’un module) : appliqué, rendu comme la réponse unique, son texte seulement tracé', async () => {
     await installCode(buildCodeExtension(file('code.posext'), CODE), { grants: [grantP1Actions] });
     forbidden.add('items.list');
     host.program = async (ctx) => ctx.call('items.list', { projectId: p1 });
@@ -441,7 +441,7 @@ describe('courtier en lecture seule (double de l’hôte)', () => {
     console.info(`RW-N-1, limite d’appels : ${Math.round(performance.now() - started)} ms (délai : ${LOAD_TEST_TIMEOUT_MS === undefined ? 'global' : `${LOAD_TEST_TIMEOUT_MS} ms`}, ${process.platform})`);
   }, LOAD_TEST_TIMEOUT_MS);
 
-  it('politique de signature réappliquée à l’exécution ; changement de compte pendant l’exécution : arrêt', async () => {
+  it('politique de signature réappliquée à l’exécution', async () => {
     await installCode(buildCodeExtension(file('code.posext'), CODE), { grants: [grantP1Actions] });
     await app.call('extensions.setPolicy', { requireSignature: true, approvedPublishers: [] });
     await expect(app.call('extensions.run', { id: 'exemple.lecture' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('exige une extension signée') });
@@ -449,16 +449,6 @@ describe('courtier en lecture seule (double de l’hôte)', () => {
     await expect(app.call('extensions.run', { id: 'exemple.lecture' })).rejects.toMatchObject({ message: expect.stringContaining('éditeurs approuvés') });
     expect(host.requests).toEqual([]);
     await app.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] });
-    const session = app.currentSession!;
-    host.program = async (ctx) => {
-      await ctx.call('items.list', { projectId: p1 });
-      session.actor = { id: 'autre-compte', name: 'Autre compte' };
-      const after = await ctx.call('items.list', { projectId: p1 });
-      return after;
-    };
-    const { run } = await app.call('extensions.run', { id: 'exemple.lecture' });
-    expect(run.outcome).toBe('stopped');
-    expect(await host.programDone).toMatchObject({ ok: false, error: { code: 'account' } });
   });
 });
 

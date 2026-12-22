@@ -31,7 +31,6 @@ export async function exportOfficeFile(ctx: ModuleContext, d: DocumentService, p
   if (converterFamilyOf(v.fileName) !== format.family) throw new PosError('UNSUPPORTED', `Export ${format.label} : le document source n’appartient pas à cette famille de formats.`);
   if (p.format === 'xlsb') {
     if (p.acknowledgeLosses !== true) throw new PosError('VALIDATION', 'Confirmez les limites de l’export XLSB avant de choisir sa destination. Rien n’a été écrit.');
-    const actorId = session.actor.id;
     const source = readBoundedFile(v.path, XLSB_LIMITS.sourceBytes, 'La version source XLSB', { noFollow: true, checkMtime: true });
     if (sha256(source) !== v.sha256) throw new PosError('WORKSPACE_INVALID', 'Les octets de la version ne correspondent pas à son empreinte enregistrée. Rien n’a été écrit.');
     let result: XlsbExportResult | undefined;
@@ -43,21 +42,17 @@ export async function exportOfficeFile(ctx: ModuleContext, d: DocumentService, p
     // avertissement ni trace).
     const leftover = result?.warnings.filter((w) => !(XLSB_WARNINGS as readonly string[]).includes(w)) ?? [];
     const requireCurrentSession = () => {
-      if (session.isClosed || ctx.requireSession() !== session || session.actor.id !== actorId) throw new PosError('FORBIDDEN', 'L’espace ou le compte a changé pendant l’export XLSB. Rien n’a été écrit.');
+      if (session.isClosed || ctx.requireSession() !== session) throw new PosError('FORBIDDEN', 'L’espace a changé pendant l’export XLSB. Rien n’a été écrit.');
     };
     try {
       requireCurrentSession();
-      await ctx.app.checkAccess('documents.exportOfficeFile', p);
-      requireCurrentSession();
     } catch (error) {
-      // Espace, compte ou droits changés pendant la conversion : rien de la conversion n'est transmis, ni son refus (règle
-      // ci-dessous), ni l'emplacement d'une copie du classeur restée, que le compte qui reçoit ce refus n'a peut-être pas
-      // le droit de lire. Trace au journal du poste seulement ; un refus de conversion y porte son propre avertissement.
+      // Espace changé pendant la conversion : ni son résultat ni son refus n'est transmis à l'espace ouvert depuis. Trace au
+      // journal du poste seulement.
       if (leftover.length) console.error(`[documents] export XLSB refusé après la conversion : ${leftover.join(' ')}`);
-      if (failure !== undefined) console.error('[documents] export XLSB : refus de la conversion non transmis (espace, compte ou droits changés) :', PosError.is(failure) ? failure.message : failure);
+      if (failure !== undefined) console.error('[documents] export XLSB : refus de la conversion non transmis (espace changé) :', PosError.is(failure) ? failure.message : failure);
       throw error;
     }
-    // Even conversion refusals may reveal document characteristics; check access before returning them.
     if (failure !== undefined) throw failure;
     if (!result) throw new PosError('INTERNAL', 'L’export XLSB n’a pas produit de résultat. Rien n’a été écrit.');
     try {

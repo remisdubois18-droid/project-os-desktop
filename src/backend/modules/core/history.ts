@@ -69,8 +69,7 @@ export interface HistoryListParams {
   /**
    * Ajoute aux événements du projet ceux des liens d'autres projets qui le visent (`data.toProjectId`, écrit par
    * `links.create` et `links.delete`) : une dépendance entre projets apparaît aussi dans l'historique du projet amont,
-   * sans second événement stocké. L'événement garde son `projectId` (celui du projet aval, propriétaire du lien) ; le
-   * filtre des droits (`filterResult`) le traite donc comme un événement de ce projet-là.
+   * sans second événement stocké. L'événement garde son `projectId` (celui du projet aval, propriétaire du lien).
    */
   includeIncomingLinks?: boolean | undefined;
   /** Genres d'événement à garder (TL2) : filtrés dans la requête, avant la borne ; absent : tous. Valeurs déjà validées par le contrat. */
@@ -78,8 +77,7 @@ export interface HistoryListParams {
 }
 
 /**
- * Borne par défaut de `list` (COORD-FUITES-D268, relance 1, B1) : exportée pour que le filtre d'accès complète la page rendue
- * jusqu'à la même borne que la lecture, sans la recopier.
+ * Borne par défaut de `list` (COORD-FUITES-D268, relance 1, B1).
  */
 export const HISTORY_DEFAULT_LIMIT = 200;
 

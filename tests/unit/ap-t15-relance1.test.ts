@@ -64,12 +64,13 @@ describe('M4 — « Personnes » : par où un nom peut partir quand même', () =
 
 describe('M5 — classe coupée par la borne : la consigne est dans le texte envoyé', () => {
   const items = Array.from({ length: 60 }, (_, i) => ({ id: `k${i}`, ref: `A-${i + 1}`, title: `Élément ${i + 1}` }));
-  const base = () => buildContextPack({ project: { name: 'Refonte', phase: null }, types: [{ key: 'action', label: 'Action', readEntire: true, items }], question: 'Q', token: TOKEN });
+  const tooMany = Array.from({ length: 1200 }, (_, i) => ({ id: `r${i}`, ref: `R-${i + 1}`, title: `Risque ${i + 1}` }));
+  const base = () => buildContextPack({ project: { name: 'Refonte', phase: null }, types: [{ key: 'action', label: 'Action', items }], question: 'Q', token: TOKEN });
   const many = new Map<string, ClassValue[]>();
   for (const it of items) many.set(it.id, [{ key: 'project.long-text', label: 'Description', value: 'y'.repeat(LONG_TEXT_MAX) }, { key: 'project.people', label: 'Responsable', value: 'Zoé Petit' }]);
 
   it('la consigne est celle du paquet partiel, mot pour mot', () => {
-    const partial = buildContextPack({ project: { name: 'Refonte', phase: null }, types: [{ key: 'risque', label: 'Risque', readEntire: false, items: [] }], question: 'Q', token: TOKEN });
+    const partial = buildContextPack({ project: { name: 'Refonte', phase: null }, types: [{ key: 'risque', label: 'Risque', items: tooMany }], question: 'Q', token: TOKEN });
     expect(partial.text.split('\n')).toContain(CLASS_CUT_INSTRUCTION);
     expect(CLASS_CUT_INSTRUCTION).toContain('ne t’ont pas été transmis');
   });
@@ -90,8 +91,8 @@ describe('M5 — classe coupée par la borne : la consigne est dans le texte env
     const partial = buildContextPack({
       project: { name: 'Refonte', phase: null },
       types: [
-        { key: 'action', label: 'Action', readEntire: true, items },
-        { key: 'risque', label: 'Risque', readEntire: false, items: [] },
+        { key: 'action', label: 'Action', items },
+        { key: 'risque', label: 'Risque', items: tooMany },
       ],
       question: 'Q',
       token: TOKEN,

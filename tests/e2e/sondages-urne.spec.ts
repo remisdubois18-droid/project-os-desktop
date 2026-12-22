@@ -16,7 +16,7 @@ test('urne : réponse enregistrée puis page vide, sortie protégée par le code
   test.setTimeout(240_000);
   const { app, page, projectId } = await ouvrirSondages('Urne');
   const draft = await api<SurveyLite>(page, 'survey.create', { projectId, mode: 'anonymous', questionnaire: fromTemplate('satisfaction') });
-  await api(page, 'survey.open', { id: draft.id, rev: draft.rev, station: draft.station });
+  await api(page, 'survey.open', { id: draft.id, rev: draft.rev });
   await page.locator('[data-survey="liste"] button').first().click();
   const detail = page.locator('[data-survey="detail"]');
   await expect(detail).toHaveAttribute('data-survey-mode', 'anonymous');

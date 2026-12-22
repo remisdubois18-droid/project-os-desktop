@@ -17,7 +17,7 @@
  * US-053 (D-343) : le service est découpé par sous-domaine en couches qui s'héritent, chacune n'appelant que les
  * couches au-dessous d'elle : socle (`service-base.ts` : cible, écriture d'une ligne, lots, retours en arrière) →
  * lecture des sources et analyse simulée (`service-sources.ts`) → ce fichier (exécution, application confirmée,
- * réplication, retour en arrière, rapport, documents). Aides sans état : `service-support.ts`.
+ * retour en arrière, rapport, documents). Aides sans état : `service-support.ts`.
  */
 import { readdirSync, statSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
@@ -382,9 +382,8 @@ export class ImportService extends ImportSources {
   }
 
   /**
-   * Compte rendu CSV d'un lot. SEC-4A (R1) : le détail est lu par l'appelant, par l'appel filtré (`imports.get` en appel
-   * imbriqué : contrôles, garde « lit tout le projet » et filtre des droits ; aucune seconde règle ici), après le
-   * contrôle de la destination ; jamais par la lecture interne `get()`.
+   * Compte rendu CSV d'un lot. Le détail est lu par l'appelant (`imports.get` en appel imbriqué), après le contrôle de la
+   * destination.
    */
   async exportReport(read: () => Promise<ImportBatchDetail>, targetPath: string, overwrite?: boolean | undefined): Promise<{ path: string; replaced: boolean }> {
     // Destination contrôlée par l'aide commune des exports (R-41) : jamais dans l'espace (un compte rendu ne remplace

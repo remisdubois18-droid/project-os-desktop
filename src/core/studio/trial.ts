@@ -20,7 +20,7 @@
  * `computeProjectRow` (`portfolio/indicators.ts`) qui en décide, appelé sur un projet sans élément — aucune règle recopiée ici.
  *
  * Ce que l'essai des cartes ne joue pas : les phases et jalons, les modules, les références entre éléments, les conditions « objets liés »
- * (dites non essayées : elles échouent avec la raison du moteur, `linkedNotTried` le signale), les droits, les rappels, les crochets
+ * (dites non essayées : elles échouent avec la raison du moteur, `linkedNotTried` le signale), les rappels, les crochets
  * de transition, les vues Planning et Calendrier. Voir « Limites » de la fiche.
  */
 import type { FieldValues, Item } from '../contracts/entities';

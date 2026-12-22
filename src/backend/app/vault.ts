@@ -37,7 +37,7 @@ import { plural } from '../../core/domain/text';
 import { secretPasswordProblem } from '../../core/domain/workspace-password';
 import type { Handlers } from '../modules/types';
 import type { Clock } from '../workspace/session';
-import { assertSecretKey, FileSecretStore, isVaultLockedError, vaultLockedError, type SecretStore } from './secrets';
+import { assertSecretKey, FileSecretStore, vaultLockedError, type SecretStore } from './secrets';
 
 /* ------------------------------------------------------------------ constantes */
 
@@ -455,95 +455,6 @@ export class DelegatingSecretStore implements SecretStore {
   }
 }
 
-/** SEC-001 : inventaire local non secret, indépendant du coffre déclaré et des espaces ouverts. */
-class AccountCodeProtections {
-  private keys = new Set<string>();
-  private cleared = new Set<string>();
-  private observed = new Set<string>();
-  constructor(private readonly file: string) {
-    if (!existsSync(file)) return;
-    try {
-      const value = z.strictObject({ version: z.literal(1), keys: z.array(z.string().startsWith('access/pin.')).max(5000), cleared: z.array(z.string().startsWith('access/pin.')).max(5000).default([]), observed: z.array(z.string()).max(5000) }).parse(JSON.parse(readFileSync(file, 'utf8')));
-      this.keys = new Set(value.keys);
-      this.cleared = new Set(value.cleared);
-      this.observed = new Set(value.observed);
-    } catch {
-      throw new PosError('VALIDATION', 'Le registre local des protections de comptes est illisible. Restaurez ce fichier depuis une sauvegarde du poste ; il ne peut pas être ignoré comme un registre vide.', { path: file });
-    }
-  }
-  has(key: string): boolean { return this.keys.has(key); }
-  wasCleared(key: string): boolean { return this.cleared.has(key); }
-  list(): string[] { return [...this.keys]; }
-  known(source: string): boolean { return this.observed.has(source); }
-  remember(key: string): void {
-    if (!key.startsWith('access/pin.') || this.keys.has(key)) return;
-    const wasCleared = this.cleared.delete(key);
-    this.keys.add(key);
-    try { this.save(); } catch (e) { this.keys.delete(key); if (wasCleared) this.cleared.add(key); throw e; }
-  }
-  forget(key: string): void {
-    if (!key.startsWith('access/pin.')) return;
-    const previous = this.keys.delete(key);
-    const alreadyCleared = this.cleared.has(key);
-    this.cleared.add(key);
-    try { this.save(); } catch (e) { if (previous) this.keys.add(key); if (!alreadyCleared) this.cleared.delete(key); throw e; }
-  }
-  observe(source: string, keys: string[]): void {
-    const previousKeys = new Set(this.keys);
-    const previousObserved = new Set(this.observed);
-    const previousCleared = new Set(this.cleared);
-    let changed = !this.observed.has(source);
-    for (const key of keys) {
-      if (key.startsWith('access/pin.') && !this.keys.has(key) && !this.cleared.has(key)) { this.keys.add(key); changed = true; }
-    }
-    this.observed.add(source);
-    if (changed) {
-      try { this.save(); } catch (e) { this.keys = previousKeys; this.observed = previousObserved; this.cleared = previousCleared; throw e; }
-    }
-  }
-  private save(): void {
-    mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
-    writePrivateFileDurable(this.file, JSON.stringify({ version: 1, keys: [...this.keys].sort(), cleared: [...this.cleared].sort(), observed: [...this.observed].sort() }));
-  }
-}
-
-/** La disparition du vérificateur ne signifie jamais que le compte n'a pas de code. */
-class ProtectedAccountSecretStore implements SecretStore {
-  constructor(private readonly target: SecretStore, private readonly protections: AccountCodeProtections) {}
-  available(): boolean { return this.target.available(); }
-  get(key: string): string | null {
-    // Métadonnée réservée à access, jamais un secret ni une clé écrite dans le coffre. Un retrait autorisé
-    // doit aussi être reconnu dans une autre copie locale de l'espace portant les mêmes identifiants.
-    if (key.startsWith('access/pin-cleared.')) return this.protections.wasCleared(`access/pin.${key.slice('access/pin-cleared.'.length)}`) ? '1' : null;
-    const value = this.target.get(key);
-    if (value !== null) this.protections.remember(key);
-    else if (this.protections.has(key)) {
-      throw new PosError('VALIDATION', 'Le code de ce compte est absent du coffre actif ; sa protection sur ce poste est conservée. Rétablissez le coffre d’origine ou utilisez un autre gestionnaire autorisé.', { accountCode: 'missing-verifier' });
-    }
-    return value;
-  }
-  set(key: string, value: string): void {
-    // Marquer avant l'écriture du secret : un arrêt entre les deux doit rester fermé, jamais effacer la protection.
-    const previous = this.protections.has(key);
-    if (this.target.available()) this.protections.remember(key);
-    try { this.target.set(key, value); } catch (e) {
-      if (!previous) this.protections.forget(key);
-      throw e;
-    }
-    this.protections.remember(key);
-  }
-  delete(key: string): boolean {
-    const deleted = this.target.delete(key);
-    this.protections.forget(key); // uniquement via l'opération autorisée de retrait, jamais par changement de coffre.
-    return deleted;
-  }
-  keys(prefix = ''): string[] {
-    const keys = this.target.keys(prefix);
-    for (const key of keys) this.protections.remember(key);
-    return [...new Set([...keys, ...this.protections.list().filter((key) => key.startsWith(prefix))])].sort();
-  }
-}
-
 /**
  * Aucun coffre en service (ni OS, ni applicatif) : les écritures sont refusées avec un
  * message qui guide vers le choix — jamais d'écriture en clair silencieuse ; lectures et liste vides.
@@ -606,7 +517,6 @@ export class VaultManager {
   private readonly configFile: string;
   private readonly refused = refusedSecrets();
   private readonly legacy: FileSecretStore | null;
-  private readonly accountProtections: AccountCodeProtections;
   private config: VaultConfig;
   private appVault: AppVaultSecretStore | null = null;
   /** `vault.json` présent mais illisible au lancement : dit dans l'état du coffre, jamais une remise à zéro muette. */
@@ -618,7 +528,6 @@ export class VaultManager {
 
   constructor(private readonly opts: VaultManagerOptions) {
     this.configFile = join(opts.settingsDir, VAULT_CONFIG_FILE);
-    this.accountProtections = new AccountCodeProtections(join(opts.settingsDir, 'account-code-protections.json'));
     this.legacy = opts.legacyStore ?? (opts.osStore instanceof FileSecretStore ? opts.osStore : null);
     this.config = this.loadConfig();
     // D-325 : un fichier de secrets en clair laissé par une version antérieure est supprimé (best effort, jamais relu).
@@ -628,10 +537,7 @@ export class VaultManager {
       /* suppression impossible (droits) : le fichier n'est de toute façon plus lu */
     }
     if (this.config.vault !== null) this.appVault = this.newAppVault(this.config.vault.path);
-    this.store = new DelegatingSecretStore(new ProtectedAccountSecretStore(this.activeStore(), this.accountProtections));
-    // Un coffre ancien verrouillé/illisible reste indéterminé. Le statut et la reprise restent accessibles ;
-    // toute bascule rejoue l'inventaire et rend l'erreur tant qu'il n'est pas établi.
-    try { this.observeAccountProtections(); } catch { /* inventaire inconnu, jamais marqué comme vide */ }
+    this.store = new DelegatingSecretStore(this.activeStore());
   }
 
   private now(): string {
@@ -706,24 +612,13 @@ export class VaultManager {
     return this.refused;
   }
 
-  private protectionSource(): string {
-    return this.config.vault ? `app:${resolve(this.config.vault.path)}` : this.opts.osStore.available() ? 'os' : 'none';
-  }
-
-  private observeAccountProtections(): void {
-    if (this.legacy) this.accountProtections.observe('legacy-file', this.legacy.keys('access/pin.'));
-    const source = this.protectionSource();
-    try {
-      this.accountProtections.observe(source, this.activeStore().keys('access/pin.'));
-    } catch (e) {
-      // Un coffre déjà inventorié est sûr à retirer même verrouillé : toutes ses poses passent par le proxy.
-      if (isVaultLockedError(e) && this.accountProtections.known(source)) return;
-      throw e;
-    }
+  /** `secrets.json` illisible : l'erreur remonte avant tout changement de coffre, sinon ses secrets seraient oubliés sans un mot. */
+  private assertLegacyReadable(): void {
+    this.legacy?.keys();
   }
 
   private refresh(): void {
-    this.store.current = new ProtectedAccountSecretStore(this.activeStore(), this.accountProtections);
+    this.store.current = this.activeStore();
   }
 
   status(): VaultStatusInfo {
@@ -768,7 +663,7 @@ export class VaultManager {
     if (this.appVault !== null) {
       throw new PosError('VALIDATION', 'Un coffre applicatif est déjà déclaré : retirez-le d’abord (« Retirer la déclaration »), ou déverrouillez-le.', { vaultPath: this.config.vault?.path });
     }
-    this.observeAccountProtections();
+    this.assertLegacyReadable();
     const target = resolve(params.path ?? join(this.opts.settingsDir, DEFAULT_VAULT_FILE));
     const store = this.newAppVault(target);
     store.create(params.password); // CONFLICT si le fichier existe : jamais écrasé.
@@ -776,7 +671,6 @@ export class VaultManager {
     this.config = { ...this.config, vault: { kind: 'app-vault', path: target } };
     this.saveConfig();
     this.refresh();
-    this.observeAccountProtections();
     return this.status();
   }
 
@@ -785,7 +679,7 @@ export class VaultManager {
     if (this.appVault !== null) {
       throw new PosError('VALIDATION', 'Un coffre applicatif est déjà déclaré : retirez-le d’abord (« Retirer la déclaration »).', { vaultPath: this.config.vault?.path });
     }
-    this.observeAccountProtections();
+    this.assertLegacyReadable();
     const target = resolve(params.path);
     if (!existsSync(target)) {
       throw new PosError('NOT_FOUND', 'Le fichier indiqué est introuvable : choisissez un fichier coffre « .posvault » existant.', { path: target });
@@ -812,7 +706,6 @@ export class VaultManager {
       throw new PosError('VALIDATION', 'Aucun coffre applicatif n’est déclaré : créez-en un ou déclarez un fichier « .posvault » d’abord.');
     }
     this.appVault.unlock(params.password);
-    this.observeAccountProtections();
     this.refresh();
     return this.status();
   }
@@ -823,7 +716,6 @@ export class VaultManager {
       throw new PosError('VALIDATION', 'Aucun coffre applicatif n’est déclaré : créez-en un ou déclarez un fichier « .posvault » d’abord.');
     }
     this.appVault.changePassword(params.password, params.newPassword);
-    this.observeAccountProtections();
     this.refresh();
     return this.status();
   }
@@ -837,7 +729,7 @@ export class VaultManager {
 
   /** Retire la déclaration du coffre applicatif (le fichier n'est pas touché). */
   forget(): VaultStatusInfo {
-    this.observeAccountProtections();
+    this.assertLegacyReadable();
     this.appVault = null;
     this.vaultAclWarning = null;
     this.vaultAclConsole = '';
@@ -911,7 +803,7 @@ export class VaultManager {
         continue;
       }
       try {
-        new ProtectedAccountSecretStore(this.appVault, this.accountProtections).set(k, value);
+        this.appVault.set(k, value);
       } catch {
         // Coffre en défaut (écriture) : les entrées restantes ne peuvent pas basculer.
         failed.push(k, ...keys.slice(i + 1));

@@ -540,6 +540,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   manque, il le dit et ne le lance pas ; le reste de l’application fonctionne.
 - Sécurité : les fenêtres de Project OS n’ouvrent plus aucune connexion par elles-mêmes, même par les fonctions d’appel vidéo du
   navigateur intégré.
+- Les messages ne parlent plus d’un administrateur, d’une équipe ni d’un compte de Project OS, qui n’existent pas. Les comptes
+  d’autres services (Claude, ChatGPT, GLPI, Jira…) gardent leur nom.
+- Projet effacé définitivement : les bulletins de ses sondages anonymes encore ouverts sont maintenant effacés avec lui.
+- Copie d’une réunion reçue dans un ancien espace : le bouton « Récupérer » de ses pièces jointes est retiré, il ne pouvait plus marcher.
 
 ## 0.9.0
 

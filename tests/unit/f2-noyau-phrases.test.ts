@@ -69,7 +69,7 @@ describe('F2 — table de phrases de l’écran', () => {
 });
 
 describe('F2 — ce qui n’est pas repris', () => {
-  const KEYS = ['links', 'meeting_minutes_drafts', 'link_ends', 'recording_shares', 'recording_share_grants', 'connector_mail_accounts', 'connector_mail_proposals', 'connector_mail_sends', 'ui_preferences', 'ui_team_templates'];
+  const KEYS = ['links', 'meeting_minutes_drafts', 'link_ends', 'recording_shares', 'recording_share_grants', 'connector_mail_accounts', 'connector_mail_proposals', 'connector_mail_sends', 'ui_preferences'];
   it('chaque clé connue a sa phrase, accordée en nombre, sans la clé brute', () => {
     for (const key of KEYS) {
       for (const n of [1, 3]) {

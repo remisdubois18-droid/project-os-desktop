@@ -30,7 +30,7 @@ function ROLE(key: string, label: string, person: string | null, o: Partial<Proj
   return { key, label, description: null, person, accountId: null, inMethod: true, phases: [], ...o };
 }
 const reviewer = (o: Partial<DocReviewReviewer>): DocReviewReviewer => ({
-  id: 'r1', position: 0, accountId: null, name: 'Paul Durand', verdict: null, reason: null, inscribed: false, source: null, givenByName: null, givenAt: null, changeCause: null, canGive: false, canInscribe: false, canChange: false, ...o,
+  id: 'r1', position: 0, accountId: null, name: 'Paul Durand', verdict: null, reason: null, inscribed: false, source: null, givenByName: null, givenAt: null, changeCause: null, canInscribe: false, canChange: false, ...o,
 });
 const circuit = (o: Partial<DocReviewCircuit>): DocReviewCircuit => ({
   id: 'c1', documentId: 'd1', version: 2, versionId: 'v2', dueOn: null, state: 'closed', openedByName: 'Claire', openedAt: '2026-12-12T09:00:00.000Z', endedByName: 'Claire', endedAt: '2026-12-12T10:00:00.000Z', rev: 2, reviewers: [], ...o,

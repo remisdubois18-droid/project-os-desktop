@@ -95,12 +95,12 @@ describe('espace individuel : sondages, ressources, temps passés, rapport, comm
 
     // SONDAGES : un sondage nominatif (deux réponses) et un sondage anonyme encore ouvert (cinq bulletins).
     const named = await a.call('survey.create', { projectId: alpha, mode: 'named', questionnaire: QUESTIONNAIRE });
-    const namedOpen = await a.call('survey.open', { id: named.id, rev: named.rev, station: named.station });
+    const namedOpen = await a.call('survey.open', { id: named.id, rev: named.rev });
     await a.call('survey.answer', { surveyId: namedOpen.id, respondentName: 'Ana Petitjean', answers: { note: 4, duree: true, commentaire: 'Bien menée' } });
     await a.call('survey.answer', { surveyId: namedOpen.id, respondentName: 'Claire V.', answers: { note: 5, duree: true } });
     await a.call('survey.answer', { surveyId: namedOpen.id, respondentName: 'Bruno Tessier', answers: { note: 2, duree: false } });
     const anonymous = await a.call('survey.create', { projectId: alpha, mode: 'anonymous', questionnaire: QUESTIONNAIRE });
-    const anonymousOpen = await a.call('survey.open', { id: anonymous.id, rev: anonymous.rev, station: anonymous.station });
+    const anonymousOpen = await a.call('survey.open', { id: anonymous.id, rev: anonymous.rev });
     for (let i = 0; i < 5; i++) await a.call('survey.castBallot', { id: anonymousOpen.id, answers: { note: 4, duree: true, commentaire: i === 2 ? REPERE : `Avis ${i}` } });
 
     // BAO-7 : un point d'avancement dont la note de météo cite une personne.

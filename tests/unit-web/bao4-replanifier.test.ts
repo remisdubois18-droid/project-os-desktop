@@ -12,7 +12,7 @@ vi.mock('../../src/renderer/api/client', async (orig) => {
     net.calls.push({ method, params });
     if (method === 'items.list') return ((params as { ids?: string[] }).ids ?? []).map((id) => ({ id }));
     if (method === 'finance.workload') return { configured: true, resources: [], unscheduled: [] };
-    if (method === 'people.list') return { people: [{ id: 'c', name: 'Claire Martin', accountId: null, aliases: [{ name: 'C. Martin' }] }], distinct: [] };
+    if (method === 'people.list') return { people: [{ id: 'c', name: 'Claire Martin', aliases: [{ name: 'C. Martin' }] }], distinct: [] };
     if (method === 'resources.project') return { items: [{ itemId: 'a-1', parts: [{ personId: 'c', name: 'Claire Martin', percent: 40 }], rest: 60 }] };
     if (method === 'items.update') {
       if (net.refuse) throw Object.assign(new Error(net.refuse), { code: 'CONFLICT' });
@@ -94,7 +94,6 @@ describe('R-d — liste « À replanifier » (pure)', () => {
       asOf,
       configured: true,
       unit: 'j',
-      canManage: true,
       rows: [
         { itemId: 'a-1', ref: 'A-1', title: 'Migration', typeKey: 'action', status: 'open', planned: 10, plannedCounted: true, actual: 4, remaining: 6, remainingSource: 'computed', estimate: null, variance: 0, mine: 0, canReestimate: false, otherUnitEntries: 0 },
         { itemId: 'a-2', ref: 'A-2', title: 'Recette', typeKey: 'action', status: 'done', planned: 2, plannedCounted: true, actual: 1, remaining: 0, remainingSource: 'done', estimate: null, variance: -1, mine: 0, canReestimate: false, otherUnitEntries: 0 },
@@ -127,7 +126,7 @@ describe('R-d — liste « À replanifier » (pure)', () => {
   });
 
   describe('relecture m5 — personne en charge résolue, capacité non lue, affectation réelle', () => {
-    const people = directoryOf({ people: [{ id: 'c', name: 'Claire Martin', accountId: null, aliases: [{ name: 'C. Martin' }] }] });
+    const people = directoryOf({ people: [{ id: 'c', name: 'Claire Martin', aliases: [{ name: 'C. Martin' }] }] });
     const alias = [item('a-1', { responsable: 'C. Martin', debut: '2026-09-24', echeance: '2026-10-07' })];
     // Claire Martin travaille le lundi et le mardi seulement (jours notés sous son nom).
     const calendars: WorkcalCalendars = { team: null, people: [{ name: 'Claire Martin', rhythm: { weeks: [[1, 2].map((day) => ({ day, part: 'day' as const }))], anchor: null }, off: [], worked: [] }], project: null };
@@ -146,7 +145,7 @@ describe('R-d — liste « À replanifier » (pure)', () => {
 
     it('charge du projet non lue : « capacité non lue », jamais « aucune capacité saisie »', () => {
       const e = buildReplan({ def, summary: summary('2026-10-08'), items: alias, workload: null, calendars, people }).entries[0]!;
-      expect(e.capacity).toEqual({ date: null, text: 'Selon la capacité : pas de proposition, capacité non lue (la charge du projet, rubrique « Charge », n’est pas lisible par ce compte).' });
+      expect(e.capacity).toEqual({ date: null, text: 'Selon la capacité : pas de proposition, capacité non lue (la lecture de la charge du projet, rubrique « Charge », a échoué).' });
     });
 
     it('« plusieurs affectés » vient de l’affectation réelle : une part à la personne en charge elle-même n’en fait pas deux ; sans affectations lues, rien n’est dit', () => {

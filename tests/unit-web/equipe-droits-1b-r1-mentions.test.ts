@@ -36,9 +36,9 @@ describe('relance 1 de 1b, point 4 : une seule mention « non consultable ici »
     expect(detail).toBe('A-1 « Action Alpha » dépend de A-2 « Amont »');
   });
 
-  it('règles de la vue des dépendances : la dernière dit l’élément non consultable (copie ou élément non lu d’un autre projet), sans l’ancien texte', () => {
+  it('règles de la vue des dépendances : la dernière dit l’élément non consultable (absent de la copie), sans l’ancien texte', () => {
     expect(DEPENDENCY_RULES.at(-1)).toBe(
-      'Un élément non consultable ici (absent de la copie détenue, ou élément d’un autre projet que votre compte ne lit pas) est montré par sa référence, son titre et son état — jamais son projet ; il n’est pas ouvrable et les conflits sont calculés sur ces seules données.',
+      'Un élément non consultable ici (absent de la copie détenue) est montré par sa référence, son titre et son état — jamais son projet ; il n’est pas ouvrable et les conflits sont calculés sur ces seules données.',
     );
     expect(DEPENDENCY_RULES.join('\n')).not.toMatch(/Un élément amont hors de la copie détenue|charge servie par le lien/);
     expect(DEPENDENCY_RULES).toHaveLength(6);

@@ -146,7 +146,6 @@ export interface PanelEntry {
   version: string;
   placement: ExtensionPanelPlacement;
   projectId: string | null;
-  accountId: string;
   runId: string;
   description: PanelDescription;
   publishedAt: string;

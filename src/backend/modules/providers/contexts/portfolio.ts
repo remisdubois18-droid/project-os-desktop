@@ -313,7 +313,7 @@ export const portfolioContext: ContextBuilder = {
     const partial = notSent.length > 0;
     const text = render(partial);
     if (text.split(`<${delimiter}>`).length !== 2 || text.split(`</${delimiter}>`).length !== 2) throw new Error('Délimiteur du contexte non unique.');
-    const partialNotice = partial ? `Réponse fondée sur un contexte partiel : ${notSent.map((n) => `${n.label.toLowerCase()} au-delà des bornes (${n.reason === 'limit' ? n.count : 0} non envoyés)`).join(' ; ')}.` : null;
+    const partialNotice = partial ? `Réponse fondée sur un contexte partiel : ${notSent.map((n) => `${n.label.toLowerCase()} au-delà des bornes (${n.count} non envoyés)`).join(' ; ')}.` : null;
     const notices = [PORTFOLIO_FOUND_NOTICE, ...(extracts ? [] : [PORTFOLIO_NO_EXTRACTS]), ...(partialNotice ? [partialNotice] : [])];
     const projectIds = [...new Set(sections.flatMap((s) => s.entries.map((e) => e.projectId!)))];
     return {

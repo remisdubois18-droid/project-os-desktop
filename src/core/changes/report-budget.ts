@@ -7,10 +7,10 @@
  *   ni répartition, ni fin de la ligne), aucune date inventée (D-265) ; seuls les champs obligatoires du type sont demandés à la personne.
  *
  * - enveloppe (relance 1, D-274 réponse 14 : « Oui, l'enveloppe monte aussi ») : relevée du même montant que la ligne, en une seule action
- *   annulable ; cas prudents : méthode sans champ d'enveloppe, champ vide (jamais 0 + impact), compte sans `projects.update` : la ligne seule.
+ *   annulable ; cas prudents : méthode sans champ d'enveloppe, champ vide (jamais 0 + impact) : la ligne seule.
  *
  * Les autres lignes ne sont jamais changées : le report crée une ligne ordinaire, comptée par `finance.budget` comme toute autre.
- * Ce fichier ne lit jamais le budget (D-267) : seulement la demande (lue par le compte), la méthode et la valeur du champ d'enveloppe reçue.
+ * Ce fichier ne lit jamais le budget (D-267) : seulement la demande, la méthode et la valeur du champ d'enveloppe reçue.
  *
  * Mandat D-288, tranche x-d2 (EXT-D2 ; décision D-290, Q10 « au choix de la personne ») : effet d'une **économie** approuvée, trois issues
  * choisies par la personne — libérer (baisse de l'enveloppe ; la baisse du prévu de la ligne choisie, qui porte la trace, est facultative et
@@ -89,20 +89,18 @@ export function budgetLineParams(
 }
 
 /**
- * Enveloppe relevée par le report (relance 1, D-274 réponse 14) : `raise` (avant, après = avant + montant, arrondi au centime), sinon le cas prudent :
- * `no_field` (budget sans `envelopeField`), `empty` (champ vide ou non numérique : jamais 0 + impact), `no_right` (compte sans `projects.update`),
- * `nothing` (montant nul ou négatif : rien n'est reporté, enveloppe comprise). Pur : la valeur du champ est reçue, jamais lue.
+ * Enveloppe relevée par le report (D-274) : `raise` (arrondi au centime) ; `no_field`, budget sans `envelopeField` ;
+ * `empty`, champ vide ou non numérique (jamais 0 + impact) ; `nothing`, montant nul ou négatif.
  */
 export type EnvelopeRaise =
   | { kind: 'raise'; field: string; before: number; after: number }
   | { kind: 'no_field' }
   | { kind: 'empty' }
-  | { kind: 'no_right' }
   | { kind: 'nothing' };
 
-export function envelopeRaiseOf(field: string | null | undefined, value: FieldValue | undefined, amount: number, canUpdate: boolean): EnvelopeRaise {
+export function envelopeRaiseOf(field: string | null | undefined, value: FieldValue | undefined, amount: number): EnvelopeRaise {
   if (!(Number.isFinite(amount) && amount > 0)) return { kind: 'nothing' };
-  const e = envelopeOrCaution(field, value, canUpdate);
+  const e = envelopeOrCaution(field, value);
   if (e.kind !== 'ok') return e;
   return { kind: 'raise', field: e.field, before: e.before, after: roundCents(e.before + amount) };
 }
@@ -110,18 +108,13 @@ export function envelopeRaiseOf(field: string | null | undefined, value: FieldVa
 /** Arrondi au centime (règle unique des montants écrits par le report et par l'effet d'une économie). */
 const roundCents = (n: number) => Math.round(n * 100) / 100;
 
-/**
- * Cas prudents communs à la hausse (report) et à la baisse (économie libérée) de l'enveloppe : budget sans `envelopeField`, champ vide ou non
- * numérique (jamais 0 ± montant), compte sans `projects.update` ; sinon le champ et sa valeur.
- */
+/** Cas prudents communs à la hausse et à la baisse de l’enveloppe : budget sans `envelopeField`, champ vide ou non numérique. */
 function envelopeOrCaution(
   field: string | null | undefined,
   value: FieldValue | undefined,
-  canUpdate: boolean,
-): { kind: 'no_field' } | { kind: 'empty' } | { kind: 'no_right' } | { kind: 'ok'; field: string; before: number } {
+): { kind: 'no_field' } | { kind: 'empty' } | { kind: 'ok'; field: string; before: number } {
   if (!field) return { kind: 'no_field' };
   if (typeof value !== 'number' || !Number.isFinite(value)) return { kind: 'empty' };
-  if (!canUpdate) return { kind: 'no_right' };
   return { kind: 'ok', field, before: value };
 }
 
@@ -138,21 +131,19 @@ export function savingAmount(approved: boolean, cost: ImpactValue): number | nul
 }
 
 /**
- * Enveloppe libérée par une économie (D-290, « libérer » : baisse de l'enveloppe) : `release` (avant, après = avant − montant, arrondi au
- * centime), sinon le cas prudent : `no_field`, `empty` (jamais 0 − montant), `no_right` (les trois cas de la hausse, même aide),
- * `insufficient` (l'enveloppe est inférieure à l'économie : refusé, jamais de montant négatif), `nothing` (montant nul ou négatif).
+ * Enveloppe libérée par une économie (D-290) : `release` (arrondi au centime) ; `no_field` et `empty` comme pour la hausse ;
+ * `insufficient`, enveloppe inférieure à l’économie (jamais de montant négatif) ; `nothing`, montant nul ou négatif.
  */
 export type EnvelopeRelease =
   | { kind: 'release'; field: string; before: number; after: number }
   | { kind: 'no_field' }
   | { kind: 'empty' }
-  | { kind: 'no_right' }
   | { kind: 'insufficient'; field: string; before: number }
   | { kind: 'nothing' };
 
-export function envelopeReleaseOf(field: string | null | undefined, value: FieldValue | undefined, amount: number, canUpdate: boolean): EnvelopeRelease {
+export function envelopeReleaseOf(field: string | null | undefined, value: FieldValue | undefined, amount: number): EnvelopeRelease {
   if (!(Number.isFinite(amount) && amount > 0)) return { kind: 'nothing' };
-  const e = envelopeOrCaution(field, value, canUpdate);
+  const e = envelopeOrCaution(field, value);
   if (e.kind !== 'ok') return e;
   const after = roundCents(e.before - amount);
   if (after < 0) return { kind: 'insufficient', field: e.field, before: e.before };
@@ -175,7 +166,7 @@ export interface SavingLine {
 /**
  * Lignes qui peuvent porter ou recevoir une économie, dans l'ordre reçu : lignes des types budgétaires qui suivent le prévu (`setup.types`,
  * préparés par l'appelant avec `budgetLineTypes`), non supprimées, dont le prévu est un nombre saisi (ni vide, ni calculé par une formule) et
- * dont l'état n'est pas de catégorie « annulé » (la règle d'exclusion des totaux du budget). Pur : seulement les éléments reçus (lus par le compte).
+ * dont l'état n'est pas de catégorie « annulé » (la règle d'exclusion des totaux du budget). Pur : seulement les éléments reçus.
  */
 export function savingLineCandidates(
   def: MethodDefinition,
@@ -291,7 +282,7 @@ export type BudgetVarianceMeasure = 'planned' | 'envelope' | 'committed' | 'actu
  * référence** (chaque report crée une ligne dont le prévu égale l'impact) + effet au prévu des économies **posées après la référence** (lu
  * des traces, une par écriture : libérée avec le prévu, − montant ; libérée sur l'enveloppe seule, 0 ; réaffectée, 0 ; réaffectation
  * interrompue, source seule baissée, − montant) et `unexplained` = écart − cette somme (modifications à la main, lignes créées sans décision) ;
- * `null` ailleurs : l'enveloppe peut ne pas avoir été relevée (droit, champ vide) et rien ne le prouve ici.
+ * `null` ailleurs : l'enveloppe peut ne pas avoir été relevée (champ vide) et rien ne le prouve ici.
  */
 export interface BudgetVarianceRow {
   measure: BudgetVarianceMeasure;

@@ -67,7 +67,7 @@ async function setup(opts: { chosenRoots?: string[]; packaged?: boolean } = {}) 
   const [mainSide, backendSide] = pair();
   let built: BackendApp | null = null;
   serveBackend(backendSide, {
-    build: (init, deps) => (built = new BackendApp({ ...init, codeRequirement: 'off', vault: deps.vault, printer: deps.printer, keyCipher: deps.keyCipher })),
+    build: (init, deps) => (built = new BackendApp({ ...init, vault: deps.vault, printer: deps.printer, keyCipher: deps.keyCipher })),
     exit: () => undefined,
   });
   const dialogs: Dialogs = { open: null, save: null, directory: null, confirm: false, confirmed: [] };

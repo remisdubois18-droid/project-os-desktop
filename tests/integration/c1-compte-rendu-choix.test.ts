@@ -11,7 +11,6 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { MeetingService } from '../../src/backend/modules/meetings/service';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 
 const KEY = 'sk-transcription-SIMULEE-QXZW-0001';
@@ -40,7 +39,6 @@ beforeEach(async () => {
     defaultUserName: 'Testeur',
     clock: () => new Date('2026-10-01T09:00:00Z'),
     secrets: new MemorySecretStore(),
-    codeRequirement: 'off',
   });
   await app.call('workspace.create', { directory: join(root, 'ws', 'espace'), name: 'WS' });
   projectId = (await app.call('projects.create', { name: 'Refonte', methodKey: 'builtin.simple' })).id;
@@ -285,19 +283,5 @@ describe('C1 : choix du mode et texte parlé classé par point', () => {
     expect(docx.attachment?.size).toBeGreaterThan(1000); // compressé : le texte est très répétitif
     app.currentSession!.db.run('UPDATE recording_transcripts SET segments = ?', JSON.stringify([{ startMs: 0, endMs: 1000, text: 'x'.repeat(150_001), speaker: null }]));
     await expect(gen()).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Rien n’a été coupé/) });
-  });
-});
-
-describe('C1 : espace d’équipe et copie d’invité', () => {
-  it('copie d’invité : le brouillon au texte parlé n’est pas remis, les versions publiées le sont', async () => {
-    await transcribed();
-    const service = new MeetingService(app.currentSession!);
-    await gen();
-    expect(service.guestDocument(meetingId)!.minutesDraft).not.toBeNull();
-    await app.call('meetings.setMinutesMode', { meetingId, mode: 'transcription' });
-    await gen();
-    expect(service.guestDocument(meetingId)!.minutesDraft).toBeNull();
-    await app.call('meetings.publishMinutes', { meetingId });
-    expect(service.guestDocument(meetingId)!.minutesVersions).toHaveLength(1);
   });
 });

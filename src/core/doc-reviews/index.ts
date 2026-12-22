@@ -1,19 +1,7 @@
 /**
- * Circuit de visa d'un document (BAO-21, étape 3 ; UC-27, UC-36) : règles pures, sans état. Lu par le service, par l'écran et par
- * les essais : une seule source pour chaque mot, chaque borne et chaque garde. Ce fichier n'importe rien hors du noyau.
- *
- * **Aucune fonction d'ici ne pose un visa ni ne change un statut** : elles disent seulement si le geste d'une personne est permis.
- * Le circuit informe ; il ne bloque rien et ne décide rien (UC-27, R-07).
- *
- * Gardes (appliquées **toujours** par le service : à l'origine, au point et au rejeu) :
- * - poser son visa : `actorId === reviewer.accountId`. Le nom n'est qu'un libellé, jamais comparé ;
- * - inscrire un visa reçu (réponse du propriétaire à la Q1, D-259) : seulement pour un relecteur **sans compte**, seulement par la
- *   personne qui a ouvert le circuit. Un relecteur qui a un compte n'est jamais inscriptible par un autre ;
- * - changer un visa (réponse du propriétaire à la Q7, D-274 : « oui tant que c'est ouvert mais il faut un historique avec la cause
- *   du changement ») : circuit ouvert, par le relecteur lui-même, ou, pour un visa reçu, par l'ouvreur qui l'avait inscrit ;
- * - clore ou retirer : circuit ouvert.
- * Contrôles d'usage (à l'origine et au point seulement) : motif exigé pour une réserve ou un refus, cause exigée pour un
- * changement, source exigée pour un visa reçu, bornes des textes, relecteurs nommés (homonyme d'un compte actif refusé).
+ * Circuit de visa d'un document (BAO-21, étape 3 ; UC-27, UC-36) : règles pures, lues par le service, l'écran et les essais.
+ * Chaque visa est un visa reçu, inscrit avec sa source par la personne qui a ouvert le circuit ; il se change avec une cause (D-274).
+ * Le circuit informe : rien ici ne pose un visa ni ne change l'état du document (R-07).
  */
 import { formatDateFr, isIsoDate } from '../domain/dates';
 import { absencePeriodText, shortDay } from '../domain/role-absence';
@@ -82,31 +70,14 @@ export function checkSource(raw: string | null | undefined): ReviewCheck<string>
   return pass(source);
 }
 
-/** Relecteur nommé : un compte de l'équipe (`accountId`), ou une personne sans compte (`accountId: null`). Le nom est un libellé. */
+/** Relecteur nommé à l'ouverture. `accountId`, toujours `null`, garde la forme des événements déjà écrits. */
 export interface ReviewerIdentity {
-  accountId: string | null;
+  accountId: null;
   name: string;
 }
 
-export interface ReviewAccount {
-  id: string;
-  name: string;
-  active: boolean;
-}
-
-/** Phrase du refus d'un relecteur « sans compte » qui porte le nom d'un compte actif. */
-export const homonymMessage = (name: string): string =>
-  `« ${name} » est le nom d’un compte de l’équipe : choisissez ce compte comme relecteur. Son visa ne peut être posé que par cette personne elle-même.`;
-
-/** Vrai si le nom est, par `sameName`, celui d'un compte actif. */
-export const isActiveAccountName = (name: string, accounts: readonly ReviewAccount[]): boolean => accounts.some((a) => a.active && sameName(a.name, name));
-
-/**
- * Relecteurs nommés à l'ouverture (contrôle d'usage : à l'origine et au point). Un compte doit être actif et son libellé doit être
- * son nom (un libellé qui dirait un autre nom tromperait sur qui vise). Un relecteur sans compte dont le nom est celui d'un compte
- * actif est refusé (R2-1) : son visa pourrait sinon être inscrit par un autre.
- */
-export function checkReviewers(raw: readonly ReviewerIdentity[], accounts: readonly ReviewAccount[]): ReviewCheck<ReviewerIdentity[]> {
+/** Relecteurs nommés à l'ouverture : au moins un, noms bornés, jamais deux fois le même nom (`sameName`). */
+export function checkReviewers(raw: readonly { name: string }[]): ReviewCheck<ReviewerIdentity[]> {
   if (raw.length === 0) return refuse('VALIDATION', 'Nommez au moins un relecteur.', 'reviewers');
   if (raw.length > REVIEWERS_MAX) return refuse('VALIDATION', `Un circuit de visa nomme au plus ${REVIEWERS_MAX} relecteurs.`, 'reviewers');
   const out: ReviewerIdentity[] = [];
@@ -114,17 +85,8 @@ export function checkReviewers(raw: readonly ReviewerIdentity[], accounts: reado
     const name = normalizeReviewText(r.name);
     if (name === '') return refuse('VALIDATION', 'Le nom d’un relecteur est vide.', 'reviewers');
     if (count(name) > REVIEWER_NAME_MAX) return refuse('VALIDATION', `Le nom d’un relecteur est trop long : ${REVIEWER_NAME_MAX} caractères au plus.`, 'reviewers');
-    if (r.accountId === null) {
-      if (isActiveAccountName(name, accounts)) return refuse('VALIDATION', homonymMessage(name), 'reviewers');
-      if (out.some((o) => o.accountId === null && sameName(o.name, name))) return refuse('VALIDATION', `« ${name} » est nommé deux fois.`, 'reviewers');
-    } else {
-      const account = accounts.find((a) => a.id === r.accountId);
-      if (!account || !account.active || !sameName(account.name, name)) {
-        return refuse('VALIDATION', `Le compte du relecteur « ${name} » n’est pas un compte actif de l’équipe : rouvrez la liste et choisissez-le de nouveau.`, 'reviewers');
-      }
-      if (out.some((o) => o.accountId === r.accountId)) return refuse('VALIDATION', `« ${name} » est nommé deux fois.`, 'reviewers');
-    }
-    out.push({ accountId: r.accountId, name });
+    if (out.some((o) => sameName(o.name, name))) return refuse('VALIDATION', `« ${name} » est nommé deux fois.`, 'reviewers');
+    out.push({ accountId: null, name });
   }
   return pass(out);
 }
@@ -132,43 +94,24 @@ export function checkReviewers(raw: readonly ReviewerIdentity[], accounts: reado
 /** Ce que les gardes lisent d'un circuit et d'un relecteur. */
 export interface CircuitFacts {
   state: CircuitState;
-  /** Acteur qui a ouvert le circuit (compte en équipe, profil du poste hors équipe). */
+  /** Profil du poste qui a ouvert le circuit. */
   createdByActorId: string;
 }
 
-export interface ReviewerFacts extends ReviewerIdentity {
+export interface ReviewerFacts {
+  name: string;
   verdict: VisaVerdict | null;
-  /** Vrai : visa reçu, inscrit par un autre que le relecteur. */
-  inscribed: boolean;
   givenByActorId: string | null;
 }
 
 const ended = (circuit: CircuitFacts): ReviewRefusal | null =>
   circuit.state === 'open' ? null : refuse('IMMUTABLE', `Ce circuit de visa est ${circuit.state === 'closed' ? 'clos' : 'retiré'} : ses visas ne changent plus.`);
 
-/** Seul le compte nommé pose son visa : comparaison des **identifiants**, jamais des noms. */
-export const isReviewerAccount = (reviewer: ReviewerIdentity, actorId: string): boolean => reviewer.accountId !== null && reviewer.accountId !== '' && reviewer.accountId === actorId;
-
 /** Seule la personne qui a ouvert le circuit inscrit un visa reçu. */
 export const isOpener = (circuit: CircuitFacts, actorId: string): boolean => circuit.createdByActorId !== '' && circuit.createdByActorId === actorId;
 
-/** Poser son visa. */
-export function guardGive(circuit: CircuitFacts, reviewer: ReviewerFacts, actorId: string): ReviewCheck<null> {
-  if (reviewer.accountId === null) {
-    return refuse('FORBIDDEN', `${reviewer.name} n’a pas de compte : son visa ne se pose pas ici. La personne qui a ouvert le circuit inscrit le visa reçu, avec sa source.`);
-  }
-  if (!isReviewerAccount(reviewer, actorId)) return refuse('FORBIDDEN', `Seul le relecteur nommé pose son visa : celui-ci est demandé à ${reviewer.name}.`);
-  const over = ended(circuit);
-  if (over) return over;
-  if (reviewer.verdict !== null) return refuse('IMMUTABLE', 'Votre visa est déjà posé : pour le changer, utilisez « Changer mon visa » et dites la cause du changement.');
-  return PASS;
-}
-
-/** Inscrire un visa reçu (relecteur sans compte). */
+/** Inscrire un visa reçu. */
 export function guardInscribe(circuit: CircuitFacts, reviewer: ReviewerFacts, actorId: string): ReviewCheck<null> {
-  if (reviewer.accountId !== null) {
-    return refuse('FORBIDDEN', `${reviewer.name} a un compte : son visa ne peut être posé que par cette personne elle-même, jamais inscrit par un autre.`);
-  }
   if (!isOpener(circuit, actorId)) return refuse('FORBIDDEN', 'Seule la personne qui a ouvert le circuit inscrit un visa reçu.');
   const over = ended(circuit);
   if (over) return over;
@@ -178,14 +121,8 @@ export function guardInscribe(circuit: CircuitFacts, reviewer: ReviewerFacts, ac
 
 /** Changer un visa en place. */
 export function guardChange(circuit: CircuitFacts, reviewer: ReviewerFacts, actorId: string): ReviewCheck<null> {
-  const allowed = reviewer.accountId !== null ? isReviewerAccount(reviewer, actorId) : isOpener(circuit, actorId) && reviewer.givenByActorId !== null && reviewer.givenByActorId === actorId;
-  if (!allowed) {
-    return refuse(
-      'FORBIDDEN',
-      reviewer.accountId !== null
-        ? `Seul le relecteur change son visa : celui-ci est celui de ${reviewer.name}.`
-        : `Le visa reçu de ${reviewer.name} ne se change que par la personne qui a ouvert le circuit et qui l’avait inscrit.`,
-    );
+  if (!isOpener(circuit, actorId) || reviewer.givenByActorId !== actorId) {
+    return refuse('FORBIDDEN', `Le visa reçu de ${reviewer.name} ne se change que par la personne qui a ouvert le circuit et qui l’avait inscrit.`);
   }
   const over = ended(circuit);
   if (over) return over;
@@ -239,16 +176,13 @@ export interface VisaLineInput {
   byName: string;
   /** Date déjà mise en forme. */
   date: string;
-  /** Faux : poste seul (aucun compte ; tout visa est un visa reçu, inscrit sous le profil du poste). */
-  team: boolean;
 }
 
-/** Phrase d'un visa. Un visa inscrit par un autre n'est **jamais** présenté comme posé par le relecteur. */
+/** Phrase d'un visa. Un visa inscrit n'est **jamais** présenté comme posé par le relecteur ; `inscribed` faux : ligne ancienne seulement. */
 export function visaLine(v: VisaLineInput): string {
   const head = `Visa de ${v.name} : ${VISA_LABELS[v.verdict]}`;
   if (!v.inscribed) return `${head}, posé par ${v.byName} le ${v.date}`;
-  const who = v.team ? `inscrit par ${v.byName}` : `inscrit sur ce poste par ${v.byName} (nom du profil)`;
-  return `${head}, ${who} le ${v.date}, source : ${v.source ?? 'non dite'}`;
+  return `${head}, inscrit sur ce poste par ${v.byName} (nom du profil) le ${v.date}, source : ${v.source ?? 'non dite'}`;
 }
 
 /** « — visa donné le 19/12/2026 » : date déclarée d'un visa reçu (j4b, D-301) ; rien sans elle (texte d'avant). */
@@ -257,26 +191,23 @@ const givenOnWords = (receivedOn: string | null | undefined): string => (receive
 /** Fait d'un événement du circuit, pour son résumé. */
 export type ReviewEventFacts =
   | { kind: 'opened'; version: number; reviewers: number; dueOn: string | null }
-  | { kind: 'visaGiven' | 'visaInscribed'; version: number; name: string; verdict: VisaVerdict; reason: string | null; source: string | null; receivedOn?: string | null }
-  | { kind: 'visaChanged'; version: number; name: string; inscribed: boolean; before: VisaVerdict | null; verdict: VisaVerdict; reason: string | null; cause: string; source: string | null; receivedOn?: string | null }
+  | { kind: 'visaInscribed'; version: number; name: string; verdict: VisaVerdict; reason: string | null; source: string | null; receivedOn?: string | null }
+  | { kind: 'visaChanged'; version: number; name: string; before: VisaVerdict | null; verdict: VisaVerdict; reason: string | null; cause: string; source: string | null; receivedOn?: string | null }
   | { kind: 'closed' | 'withdrawn'; version: number };
 
 /**
- * Résumé en français d'un événement du circuit (`data.summary`) : la ligne que montre l'historique de la fiche de l'élément, sans
- * clé technique. L'auteur et la date sont ceux de l'événement. Un changement dit l'ancien visa, le nouveau et la cause. Le nom du
- * relecteur n'y est écrit que pour un visa reçu (l'auteur de l'événement n'est alors pas le relecteur). Aucun identifiant.
+ * Résumé en français d'un événement du circuit (`data.summary`), montré par l'historique de l'élément : sans clé technique ni
+ * identifiant. Un changement dit l'ancien visa, le nouveau et la cause.
  */
 export function reviewEventSummary(e: ReviewEventFacts): string {
   const on = `(version ${e.version})`;
   switch (e.kind) {
     case 'opened':
       return `Circuit de visa ouvert sur la version ${e.version} : ${plural(e.reviewers, 'relecteur', 'relecteurs')}${e.dueOn ? `, visas souhaités pour le ${e.dueOn.split('-').reverse().join('/')}` : ''}`;
-    case 'visaGiven':
-      return `Visa posé ${on} : ${VISA_LABELS[e.verdict]}${e.reason ? ` — motif : ${e.reason}` : ''}`;
     case 'visaInscribed':
       return `Visa reçu de ${e.name} inscrit ${on} : ${VISA_LABELS[e.verdict]}${e.reason ? ` — motif : ${e.reason}` : ''}${e.source ? ` — source : ${e.source}` : ''}${givenOnWords(e.receivedOn)}`;
     case 'visaChanged':
-      return `Visa ${e.inscribed ? `reçu de ${e.name} ` : ''}changé ${on} : ${e.before ? VISA_LABELS[e.before] : 'aucun'} → ${VISA_LABELS[e.verdict]}${e.reason ? ` — motif : ${e.reason}` : ''} — cause : ${e.cause}${e.inscribed && e.source ? ` — source : ${e.source}` : ''}${givenOnWords(e.receivedOn)}`;
+      return `Visa reçu de ${e.name} changé ${on} : ${e.before ? VISA_LABELS[e.before] : 'aucun'} → ${VISA_LABELS[e.verdict]}${e.reason ? ` — motif : ${e.reason}` : ''} — cause : ${e.cause}${e.source ? ` — source : ${e.source}` : ''}${givenOnWords(e.receivedOn)}`;
     case 'closed':
       return `Circuit de visa clos ${on}`;
     case 'withdrawn':
@@ -284,9 +215,9 @@ export function reviewEventSummary(e: ReviewEventFacts): string {
   }
 }
 
-/** Limite dite à l'écran et au guide sur un poste seul. */
-export const SOLO_LIMIT_MESSAGE =
-  'Sur un poste seul, aucun relecteur n’a de compte : chaque visa est un visa reçu, inscrit sous le profil de ce poste avec sa source. Le logiciel ne peut pas prouver que le relecteur a lui-même donné son visa.';
+/** Limite dite à l'écran. */
+export const VISA_LIMIT_MESSAGE =
+  'Chaque visa est un visa reçu, inscrit sous le nom de votre profil avec sa source. Le logiciel ne peut pas prouver que le relecteur l’a lui-même donné.';
 
 /* ------------------------------------------------------------------ Rôle au moment du visa et date déclarée (mandat D-288, j4b) */
 

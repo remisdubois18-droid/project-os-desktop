@@ -1,7 +1,6 @@
 /**
  * Fusion à trois points du brouillon partagé d'un compte rendu (R-48, lot L4.6 ; arbitrage
- * `REP-20261009-0910-K-L46.md`) — fonction **pure et déterministe**, appelée seulement au poste qui
- * enregistre, jamais au rejeu (le texte fusionné voyage dans les paramètres de l'opération).
+ * `REP-20261009-0910-K-L46.md`) — fonction **pure et déterministe**.
  *
  * La fusion se fait **par section** (clé stable), sur le corps éditable seul : clés, genres et titres
  * ne sont jamais fusionnés (ils viennent du brouillon courant). Pour chaque section :
