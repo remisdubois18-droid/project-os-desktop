@@ -1,0 +1,384 @@
+/**
+ * RCD-08 — fabrication d'un espace RÉALISTE avec le code de la dernière version livrée 0.9.0
+ * (commit bb119e7976f9915a2e3c1a5f3752e38a0c903986, parent du passage en 0.9.1).
+ *
+ * Lancé dans une copie de travail détachée de ce commit (jamais dans le dépôt courant) :
+ *   npx vitest run tests/integration/zz-fabrique-090.test.ts
+ * avec la variable `FABRIQUE_090_SORTIE` = dossier de sortie (archive `0.9.0.zip` et description `0.9.0.json`).
+ *
+ * Tout passe par `app.call` (aucune écriture directe en base). Données fictives seulement : nom de compte « Camille Martin »,
+ * personnes, projets et fichiers inventés ; mots de passe = valeurs d'essai. Chaque appel doit réussir : la moindre erreur
+ * arrête la fabrication (pas d'espace à moitié peuplé). Après la sauvegarde, l'archive est restaurée sur un poste neuf,
+ * ouverte avec le mot de passe de l'espace, et le nombre de lignes de chaque table est comparé à celui de l'espace d'origine.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, it } from 'vitest';
+import { etapes_2_3_0 } from '../../src/core/methods/library';
+import { workspacePaths } from '../../src/backend/workspace/layout';
+import { openWorkspaceDbWithPassword, testEnv } from '../helpers/backend';
+import { teamsDocx } from '../helpers/teams-docx';
+
+const VERSION = '0.9.0';
+const COMMIT = 'bb119e7976f9915a2e3c1a5f3752e38a0c903986';
+const NOM_ESPACE = 'Espace livré 0.9.0';
+const COMPTE = 'Camille Martin';
+const MOT_DE_PASSE_ESPACE = 'essai-espace-090';
+/**
+ * L'application de bureau 0.9.0 refuse `backup.create` sans mot de passe (SAV-1b-2 : « une sauvegarde est toujours chiffrée ») ;
+ * seul le harnais (`desktop: false`) l'accepte, comme `construire.ts`. Archive réaliste : chiffrée (POSENC), clé de la base jointe.
+ */
+const MOT_DE_PASSE_SAUVEGARDE: string | null = 'essai-sauvegarde-090';
+const SORTIE = process.env.FABRIQUE_090_SORTIE ?? '/tmp/claude-0/s/270634774317/scratchpad/espaces-livres';
+
+type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+/** Nombre de lignes de chaque table de la base (hors tables internes de SQLite), lu directement dans le fichier. */
+function compterTables(directory: string): { tables: Record<string, number>; migrations: string[] } {
+  const db = openWorkspaceDbWithPassword(directory, MOT_DE_PASSE_ESPACE, { readOnly: true });
+  try {
+    const noms = db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").map((r) => r.name);
+    const tables: Record<string, number> = {};
+    for (const n of noms) tables[n] = db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM "${n.replace(/"/g, '""')}"`)!.n;
+    const migrations = db.all<{ id: string }>('SELECT id FROM _migrations ORDER BY rowid').map((m) => m.id);
+    return { tables, migrations };
+  } finally {
+    db.close();
+  }
+}
+
+it('fabrique l’espace livré 0.9.0, le sauvegarde et vérifie sa restauration', async () => {
+  const env = testEnv();
+  const peuple: string[] = [];
+  const note = (s: string) => peuple.push(s);
+  try {
+    const app = env.makeApp({ defaultUserName: COMPTE, appVersion: VERSION });
+    const call = async (m: string, p?: Any): Promise<Any> => {
+      try {
+        return await (app.call as Any)(m, p);
+      } catch (e) {
+        throw new Error(`${m} ${JSON.stringify(p)?.slice(0, 300)} → ${(e as Error).message} ${JSON.stringify((e as Any).details ?? (e as Any).data ?? null)}`);
+      }
+    };
+    const directory = join(env.workspacesDir, 'espace-livre-090');
+    await call('workspace.create', { directory, name: NOM_ESPACE, password: MOT_DE_PASSE_ESPACE });
+    note('espace chiffré avec mot de passe, compte « Camille Martin »');
+
+    // Petits fichiers fabriqués ici (aucun fichier réel).
+    const fichiers = join(env.root, 'fichiers');
+    mkdirSync(fichiers, { recursive: true });
+    const txt = join(fichiers, 'note-de-cadrage.txt');
+    writeFileSync(txt, 'Note de cadrage (exemple)\n\nObjectif : remplacer l’outil de prêt de matériel.\nPérimètre : trois sites.\n', 'utf8');
+    const csv = join(fichiers, 'inventaire-postes.csv');
+    writeFileSync(csv, 'site;postes;ecrans\nSite A;42;50\nSite B;18;20\nSite C;7;7\n', 'utf8');
+    const docx = join(fichiers, 'plan-de-projet.docx');
+    writeFileSync(docx, teamsDocx(['Plan de projet (exemple)', 'Étape 1 : préparation des postes.', 'Étape 2 : déploiement par site.']));
+    const docx2 = join(fichiers, 'cahier-des-charges.docx');
+    writeFileSync(docx2, teamsDocx(['Cahier des charges (exemple)', 'Exigence 1 : réservation en ligne.', 'Exigence 2 : rappel de retour.']));
+    const pj = join(fichiers, 'photo-salle.txt');
+    writeFileSync(pj, 'Pièce jointe d’exemple : description de la salle de formation.\n', 'utf8');
+
+    // Personnes de l'espace (fictives) et méthode fournie ajoutée par l'utilisateur.
+    for (const nom of [COMPTE, 'Léa Dubois', 'Hugo Bernard', 'Sophie Laurent', 'Karim Benali', 'Julie Moreau']) await call('people.add', { name: nom });
+    const personnes = (await call('people.list')).people as Any[];
+    const pid = (nom: string) => personnes.find((p) => p.name === nom)!.id as string;
+    note(`${personnes.length} personnes dans la liste`);
+    await call('resources.setRate', { personId: pid('Léa Dubois'), amount: 450, currency: '€', unit: 'j' });
+    await call('resources.setRate', { personId: pid('Hugo Bernard'), amount: 520, currency: '€', unit: 'j' });
+    await call('resources.setCapacity', { personId: pid('Léa Dubois'), unit: 'j', period: 'week', capacity: 4 });
+    await call('resources.setCapacity', { personId: pid('Hugo Bernard'), unit: 'j', period: 'week', capacity: 5 });
+    note('taux et capacités de deux personnes');
+    await call('methods.importDefinition', { definition: etapes_2_3_0 });
+    note('méthode fournie « Étapes contrôlées » 2.3.0 ajoutée');
+
+    // Portefeuille : un programme, une demande.
+    const programme = await call('portfolio.saveProgram', { name: 'Modernisation des services', description: 'Programme d’exemple.' });
+    await call('portfolio.createRequest', { title: 'Application de réservation de salles', requester: 'Sophie Laurent', direction: 'Services généraux', need: 'Réserver les salles en ligne.', urgency: 'normal', programId: programme.id });
+    note('portefeuille : 1 programme, 1 demande');
+
+    const creer = async (projectId: string, typeKey: string, title: string, fields?: Record<string, unknown>, extra?: Record<string, unknown>) =>
+      call('items.create', { projectId, typeKey, title, ...(fields ? { fields } : {}), ...(extra ?? {}) });
+    const passer = async (item: Any, ...etats: string[]) => {
+      let cur = item;
+      for (const etat of etats) {
+        // « état|commentaire » : transition qui exige un commentaire justificatif.
+        const [to, comment] = etat.split('|');
+        cur = await call('items.transition', { id: cur.id, rev: cur.rev, to, ...(comment ? { comment } : {}) });
+      }
+      return cur;
+    };
+
+    /* ---------------------------------------------------------------- Projet 1 : Méthode simple */
+    const p1 = await call('projects.create', {
+      name: 'Renouvellement du parc informatique',
+      code: 'RPI-2026',
+      description: 'Remplacement des postes de plus de six ans sur trois sites.',
+      methodKey: 'builtin.simple',
+      fields: { objectifs: 'Remplacer 67 postes avant la fin de l’année.', chef_projet: 'Léa Dubois', date_debut: '2026-09-01', date_fin: '2026-12-18', enveloppe_budgetaire: 85000 },
+    });
+    await call('portfolio.classifyProject', { projectId: p1.id, programId: programme.id, direction: 'Direction du numérique' });
+    const a11 = await creer(p1.id, 'action', 'Recenser les postes à remplacer', { responsable: 'Léa Dubois', priorite: 'haute', debut: '2026-09-01', echeance: '2026-09-15', description: 'Inventaire par site.' });
+    const a12 = await creer(p1.id, 'action', 'Choisir le modèle de poste', { responsable: 'Hugo Bernard', priorite: 'haute', debut: '2026-09-16', echeance: '2026-10-02' });
+    const a13 = await creer(p1.id, 'action', 'Préparer le master d’installation', { responsable: 'Karim Benali', priorite: 'normale', debut: '2026-10-05', echeance: '2026-10-23' });
+    const a14 = await creer(p1.id, 'action', 'Déployer le site A', { responsable: 'Karim Benali', priorite: 'normale', debut: '2026-11-02', echeance: '2026-11-20' });
+    const a15 = await creer(p1.id, 'action', 'Former les correspondants', { responsable: 'Julie Moreau', priorite: 'basse', echeance: '2026-11-27' });
+    const a16 = await creer(p1.id, 'action', 'Commander les sacoches', { responsable: 'Sophie Laurent', priorite: 'basse', echeance: '2026-10-10' });
+    await passer(a11, 'en_cours', 'terminee');
+    await passer(a12, 'en_cours', 'terminee');
+    await passer(a13, 'en_cours');
+    await passer(a14, 'bloquee');
+    await passer(a16, 'annulee');
+    await call('items.setProgress', { id: a13.id, percentComplete: 60, actualStart: '2026-10-05', actualEnd: null });
+    const r11 = await creer(p1.id, 'risque', 'Retard de livraison du fournisseur', { probabilite: 'probable', impact: 'fort', strategie: 'reduire', plan_traitement: 'Commander quatre semaines plus tôt.', proprietaire: 'Hugo Bernard', echeance_traitement: '2026-10-01' });
+    await passer(r11, 'en_traitement');
+    await creer(p1.id, 'risque', 'Indisponibilité des utilisateurs pendant le déploiement', { probabilite: 'possible', impact: 'modere', strategie: 'accepter', proprietaire: 'Léa Dubois' });
+    const d11 = await creer(p1.id, 'decision', 'Retenir le modèle de poste portable', { decideur: 'Léa Dubois', date_decision: '2026-10-02', description: 'Portable 14 pouces pour tous.' });
+    await passer(d11, 'prise');
+    const reu11 = await creer(p1.id, 'reunion', 'Point hebdomadaire du 5 octobre', { date_reunion: '2026-10-05', lieu: 'Salle B12', participants: 'Léa Dubois, Hugo Bernard, Karim Benali' });
+    await passer(reu11, 'tenue');
+    await creer(p1.id, 'hypothese', 'Les licences actuelles restent valables', { verificateur: 'Hugo Bernard', date_verification: '2026-09-30' });
+    const pb11 = await creer(p1.id, 'probleme', 'Prise réseau défectueuse au site B', { pilote: 'Karim Benali', echeance: '2026-11-06' });
+    await passer(pb11, 'en_cours');
+    await creer(p1.id, 'partie_prenante', 'Correspondants informatiques des sites', { personne: 'Julie Moreau', influence: 'moyenne', interet: 'fort', attentes: 'Être prévenus une semaine avant.' });
+    await call('links.create', { projectId: p1.id, fromId: a14.id, toId: a13.id, kind: 'depends_on' });
+    await call('links.create', { projectId: p1.id, fromId: a13.id, toId: a12.id, kind: 'depends_on', dependencyType: 'fs', lagDays: 2 });
+    await call('links.create', { projectId: p1.id, fromId: r11.id, toId: a14.id, kind: 'relates' });
+    await call('links.create', { projectId: p1.id, fromId: d11.id, toId: a12.id, kind: 'relates' });
+    await call('comment.add', { itemId: a14.id, text: 'Bloqué : attente de la livraison des postes (prévue le 9 novembre).' });
+    await call('comment.add', { itemId: a14.id, text: 'Le fournisseur confirme la livraison partielle.' });
+    await call('comment.add', { itemId: a13.id, text: 'Master validé sur deux postes pilotes.' });
+    const cl = await call('checklist.add', { itemId: a14.id, text: 'Prévenir les utilisateurs' });
+    await call('checklist.add', { itemId: a14.id, text: 'Vérifier les prises réseau', listId: cl.lists[0].id });
+    const cl2 = await call('checklist.add', { itemId: a14.id, text: 'Reprendre les anciens postes', listId: cl.lists[0].id });
+    await call('checklist.toggle', { id: cl2.entries[0].id, done: true });
+    let lab = await call('label.create', { projectId: p1.id, name: 'Urgent', color: 'rouge' });
+    lab = await call('label.create', { projectId: p1.id, name: 'Site A', color: 'bleu' });
+    const labId = (n: string) => lab.labels.find((l: Any) => l.name === n).id as string;
+    await call('label.attach', { itemId: a14.id, labelId: labId('Urgent') });
+    await call('label.attach', { itemId: a14.id, labelId: labId('Site A') });
+    await call('label.attach', { itemId: pb11.id, labelId: labId('Urgent') });
+    await call('cardfile.add', { itemId: a15.id, sourcePath: pj });
+    const doc11 = await call('documents.importFile', { projectId: p1.id, typeKey: 'document', sourcePath: txt, title: 'Note de cadrage' });
+    const doc12 = await call('documents.importFile', { projectId: p1.id, typeKey: 'document', sourcePath: csv, title: 'Inventaire des postes' });
+    const csv2 = join(fichiers, 'inventaire-postes-v2.csv');
+    writeFileSync(csv2, 'site;postes;ecrans\nSite A;44;50\nSite B;18;20\nSite C;7;8\n', 'utf8');
+    await call('documents.importVersion', { documentId: doc12.item.id, sourcePath: csv2, note: 'Inventaire recompté au site A' });
+    await call('report.create', { projectId: p1.id, reportDate: '2026-10-30', weather: 'watch', weatherNote: 'Livraison des postes en retard ; déploiement du site A décalé.', pieces: [doc11.item.id] });
+    // Corbeille : une action créée par erreur, supprimée.
+    const errone = await creer(p1.id, 'action', 'Action créée par erreur', { responsable: 'Julie Moreau' });
+    await call('items.delete', { id: errone.id, rev: errone.rev });
+    const corbeille1 = await call('trash.list', { projectId: p1.id });
+    expect(corbeille1.length).toBeGreaterThan(0);
+    note('projet 1 (Méthode simple) : 6 actions (terminées, en cours, bloquée, annulée, à faire), 2 risques, décision, réunion, hypothèse, problème, partie prenante, 4 liens, 3 commentaires, liste de 3 cases (1 cochée), 2 étiquettes, pièce jointe, 2 documents (.txt, .csv), point d’avancement, 1 élément en corbeille');
+
+    /* ---------------------------------------------------------------- Projet 2 : Méthode par phases */
+    const p2 = await call('projects.create', {
+      name: 'Nouveau portail des démarches',
+      code: 'PORTAIL',
+      description: 'Portail en ligne pour les démarches des usagers.',
+      methodKey: 'builtin.phases',
+      fields: { objectifs: 'Ouvrir 10 démarches en ligne.', chef_projet: 'Hugo Bernard', date_debut: '2026-06-01', date_fin: '2027-06-30', enveloppe_budgetaire: 120000, perimetre: 'Démarches état civil et voirie.' },
+    });
+    await call('portfolio.classifyProject', { projectId: p2.id, programId: programme.id, direction: 'Direction du numérique' });
+    const l21 = await creer(p2.id, 'livrable', 'Dossier de spécifications', { responsable: 'Hugo Bernard', echeance: '2026-07-15', description: 'Spécifications fonctionnelles.' });
+    await passer(l21, 'en_redaction', 'a_valider', 'valide');
+    const a21 = await creer(p2.id, 'action', 'Recueillir les besoins des services', { responsable: 'Sophie Laurent', priorite: 'haute', debut: '2026-06-01', echeance: '2026-06-30' });
+    await passer(a21, 'en_cours', 'terminee');
+    const a22 = await creer(p2.id, 'action', 'Rédiger le cahier des charges', { responsable: 'Hugo Bernard', priorite: 'haute', debut: '2026-07-01', echeance: '2026-07-31' });
+    await passer(a22, 'en_cours', 'terminee');
+    const r21 = await creer(p2.id, 'risque', 'Faible adoption par les usagers', { probabilite: 'possible', impact: 'fort', strategie: 'reduire', plan_traitement: 'Campagne d’information.', proprietaire: 'Sophie Laurent' });
+    const d21 = await creer(p2.id, 'decision', 'Lancer une consultation', { decideur: 'Hugo Bernard', date_decision: '2026-07-31' });
+    await passer(d21, 'prise');
+    await call('links.create', { projectId: p2.id, fromId: a22.id, toId: a21.id, kind: 'depends_on' });
+    await call('links.create', { projectId: p2.id, fromId: l21.id, toId: a22.id, kind: 'produced_by' });
+    await call('links.create', { projectId: p2.id, fromId: r21.id, toId: l21.id, kind: 'relates' });
+    const doc21 = await call('documents.importFile', { projectId: p2.id, typeKey: 'document', sourcePath: docx2, title: 'Cahier des charges' });
+    // Jalon de sortie du cadrage : planifié puis décidé.
+    let ov2 = await call('phases.overview', { projectId: p2.id });
+    const rev2 = (await call('projects.get', { id: p2.id })).project.rev;
+    ov2 = await call('phases.decide', { projectId: p2.id, rev: rev2, phaseKey: ov2.current, kind: ov2.canApprove ? 'approved' : 'derogation', comment: 'Cadrage validé en comité du 31 juillet.' });
+    const realisation = ov2.phases.find((x: Any) => x.key === 'realisation');
+    await call('phases.plan', { projectId: p2.id, phaseKey: 'realisation', plannedEnd: '2027-03-31', previousPlannedEnd: realisation?.plannedEnd ?? null });
+    // Réalisation : achats et recette.
+    const f21 = await creer(p2.id, 'fournisseur', 'Société Exemple Web', { contact: 'Karim Benali', notes: 'Titulaire fictif.' });
+    const m21 = await creer(p2.id, 'marche', 'Marché portail 2026', { numero: 'M-2026-014', titulaire: f21.id, montant_initial: 95000, plafond: 110000, date_debut: '2026-09-01', date_fin: '2027-08-31', gestionnaire: 'Hugo Bernard' });
+    await passer(m21, 'notifie');
+    const c21 = await creer(p2.id, 'commande', 'Bon de commande n° 1', { marche: m21.id, fournisseur: f21.id, montant: 30000, date_piece: '2026-09-15' });
+    await passer(c21, 'en_cours');
+    const ch21 = await creer(p2.id, 'changement', 'Ajouter la démarche « inscription scolaire »', { demandeur: 'Sophie Laurent', justification: 'Demande des écoles.', impact_delai: 10, impact_cout: 6000 });
+    await passer(ch21, 'en_instruction');
+    const ct21 = await creer(p2.id, 'cas_de_test', 'Déposer une demande d’acte de naissance', { scenario: 'Remplir le formulaire et envoyer.', resultat_attendu: 'Accusé de réception reçu.', livrable: l21.id });
+    await passer(ct21, 'pret');
+    await creer(p2.id, 'action', 'Paramétrer les formulaires', { responsable: 'Karim Benali', priorite: 'normale', debut: '2026-10-01', echeance: '2026-12-15' });
+    await call('baselines.capture', { projectId: p2.id, label: 'Référence après cadrage' });
+    await call('report.create', { projectId: p2.id, reportDate: '2026-11-15', weather: 'good', weatherNote: 'Réalisation dans les délais.', pieces: [doc21.item.id] });
+    note('projet 2 (Méthode par phases) : livrable validé, 3 actions, risque, décision, 3 liens, document .docx, décision du jalon de cadrage, fin de réalisation planifiée, fournisseur + marché + commande, demande de changement, cas de test, référence (baseline), point d’avancement');
+
+    /* ---------------------------------------------------------------- Projet 3 : Étapes contrôlées (budget, réunion, charge) */
+    const p3 = await call('projects.create', {
+      name: 'Prêt de matériel aux associations',
+      code: 'PRET-ASSO',
+      description: 'Outil de réservation et de prêt de matériel.',
+      methodKey: 'pret.etapes',
+      fields: { justification: 'Les demandes de prêt sont traitées sur papier.', benefices: 'Délai de réponse divisé par deux.', chef_projet: 'Léa Dubois', commanditaire: 'Sophie Laurent', enveloppe_budgetaire: 40000, tolerance_delai: 15, tolerance_cout: 10, date_debut: '2026-09-01', date_fin: '2027-04-30' },
+    });
+    await call('phases.assignRole', { projectId: p3.id, roleKey: 'comite', person: 'Sophie Laurent' });
+    await call('phases.assignRole', { projectId: p3.id, roleKey: 'chef_projet', person: 'Léa Dubois' });
+    const a31 = await creer(p3.id, 'action', 'Lister le matériel prêtable', { responsable: 'Julie Moreau', priorite: 'haute', debut: '2026-09-07', echeance: '2026-09-25', charge: 4 });
+    const a32 = await creer(p3.id, 'action', 'Écrire le règlement de prêt', { responsable: 'Léa Dubois', priorite: 'normale', debut: '2026-09-14', echeance: '2026-10-09', charge: 3 });
+    const a33 = await creer(p3.id, 'action', 'Configurer l’outil de réservation', { responsable: 'Hugo Bernard', priorite: 'haute', debut: '2026-10-12', echeance: '2026-11-13', charge: 8 });
+    await passer(a31, 'en_cours', 'terminee');
+    await passer(a32, 'en_cours');
+    await passer(a33, 'bloquee');
+    await call('resources.assign', { projectId: p3.id, itemId: a33.id, parts: [{ personId: pid('Hugo Bernard'), percent: 70 }, { personId: pid('Léa Dubois'), percent: 30 }] });
+    await call('resources.assign', { projectId: p3.id, itemId: a32.id, parts: [{ personId: pid('Léa Dubois'), percent: 100 }] });
+    const r31 = await creer(p3.id, 'risque', 'Matériel rendu endommagé', { probabilite: 'probable', impact: 'modere', reponse: 'reduire', plan_traitement: 'État des lieux à chaque retour.', proprietaire: 'Julie Moreau' });
+    await passer(r31, 'en_traitement');
+    const r32 = await creer(p3.id, 'risque', 'Outil retenu abandonné par l’éditeur', { probabilite: 'rare', impact: 'fort', reponse: 'accepter', proprietaire: 'Hugo Bernard' });
+    await passer(r32, 'ecarte|Éditeur racheté, maintenance garantie dix ans.');
+    const b31 = await creer(p3.id, 'ligne_budgetaire', 'Abonnement à l’outil de réservation', { categorie: 'logiciel', montant_prevu: 6000, montant_engage: 6000, montant_realise: 3000, responsable: 'Hugo Bernard', date_commande: '2026-10-01' });
+    await passer(b31, 'commandee');
+    const b32 = await creer(p3.id, 'ligne_budgetaire', 'Étiquettes et lecteurs de codes', { categorie: 'materiel', montant_prevu: 2500, montant_engage: 2300, montant_realise: 2300, responsable: 'Julie Moreau', date_commande: '2026-09-20' });
+    await passer(b32, 'commandee', 'receptionnee', 'payee');
+    await creer(p3.id, 'ligne_budgetaire', 'Accompagnement au paramétrage', { categorie: 'prestation', montant_prevu: 9000, responsable: 'Léa Dubois' });
+    const pr31 = await creer(p3.id, 'produit', 'Règlement de prêt approuvé', { responsable: 'Léa Dubois', echeance: '2026-10-09', criteres_qualite: 'Relu par le service juridique.' });
+    await passer(pr31, 'en_production');
+    const d31 = await creer(p3.id, 'decision', 'Prêt gratuit pour les associations locales', { decideur: 'Sophie Laurent', date_decision: '2026-09-30' });
+    await passer(d31, 'prise');
+    await creer(p3.id, 'probleme', 'Demande d’ajout des salles municipales', { nature: 'demande_changement', emetteur: 'Sophie Laurent', responsable: 'Léa Dubois', impact_delai: 5, impact_cout: 1500, hors_tolerance: false });
+    await creer(p3.id, 'enseignement', 'Associer les associations dès le cadrage', { recommandation: 'Inviter deux associations au comité.' });
+    await call('links.create', { projectId: p3.id, fromId: a33.id, toId: a31.id, kind: 'depends_on' });
+    await call('links.create', { projectId: p3.id, fromId: b31.id, toId: a33.id, kind: 'relates' });
+    await call('links.create', { projectId: p3.id, fromId: pr31.id, toId: a32.id, kind: 'produced_by' });
+    await call('comment.add', { itemId: a33.id, text: 'En attente du bon de commande signé.' });
+    const cl3 = await call('checklist.add', { itemId: a32.id, text: 'Relecture juridique' });
+    await call('checklist.add', { itemId: a32.id, text: 'Validation par le comité', listId: cl3.lists[0].id });
+    await call('checklist.toggle', { id: cl3.entries[0].id, done: true });
+    const lab3 = await call('label.create', { projectId: p3.id, name: 'À arbitrer', color: 'orange' });
+    await call('label.attach', { itemId: a33.id, labelId: lab3.labels[0].id });
+    const doc31 = await call('documents.importFile', { projectId: p3.id, typeKey: 'document', sourcePath: docx, title: 'Plan de projet', fields: { nature: 'plan_projet', redacteur: 'Léa Dubois' } });
+    await call('documents.importFile', { projectId: p3.id, typeKey: 'document', sourcePath: csv, title: 'Liste du matériel', fields: { nature: 'autre' } });
+    // Réunion : comité de lancement avec participants, ordre du jour, notes et compte rendu publié.
+    const reu = await call('meetings.schedule', { projectId: p3.id, title: 'Comité de lancement', date: '2026-09-30', meetingType: 'comite', fields: { lieu: 'Salle du conseil' } });
+    const meetingId = reu.meeting.id as string;
+    await call('meetings.addParticipant', { meetingId, name: 'Sophie Laurent', role: 'Commanditaire', attendance: 'present' });
+    await call('meetings.addParticipant', { meetingId, name: 'Léa Dubois', role: 'Cheffe de projet', attendance: 'present' });
+    await call('meetings.addParticipant', { meetingId, name: 'Karim Benali', role: 'Technique', attendance: 'excused' });
+    const pt = await call('meetings.addAgendaPoint', { meetingId, title: 'Budget de l’étape suivante' });
+    await call('meetings.updateAgendaPoint', { id: pt.id, notes: 'Enveloppe de 40 000 € confirmée.' });
+    await call('meetings.addAgendaPoint', { meetingId, itemId: d31.id });
+    await call('meetings.updateNotes', { meetingId, generalNotes: 'Le comité confirme le lancement et la gratuité du prêt.' });
+    await call('meetings.generateMinutes', { meetingId });
+    await call('meetings.publishMinutes', { meetingId });
+    // Jalon de sortie du lancement : décision (dérogation si les contrôles ne sont pas remplis).
+    const ov3 = await call('phases.overview', { projectId: p3.id });
+    const rev3 = (await call('projects.get', { id: p3.id })).project.rev;
+    await call('phases.decide', { projectId: p3.id, rev: rev3, phaseKey: ov3.current, kind: ov3.canApprove ? 'approved' : 'derogation', comment: 'Lancement accepté par le comité du 30 septembre.' });
+    await call('report.create', { projectId: p3.id, reportDate: '2026-11-13', weather: 'bad', weatherNote: 'Configuration bloquée : bon de commande non signé.', pieces: [doc31.item.id] });
+    // Saisie des temps de la personne du compte, communication de projet, colonne de tableau Kanban.
+    await call('resources.assign', { projectId: p3.id, itemId: a31.id, parts: [{ personId: pid(COMPTE), percent: 50 }, { personId: pid('Julie Moreau'), percent: 50 }] });
+    await call('timesheets.set', { projectId: p3.id, entries: [
+      { itemId: a31.id, day: '2026-09-14', quantity: 1, note: 'Inventaire du local associatif' },
+      { itemId: a31.id, day: '2026-09-15', quantity: 0.5 },
+      { itemId: a32.id, day: '2026-09-16', quantity: 1 },
+    ] });
+    await call('communications.create', { projectId: p3.id, title: 'Annonce aux associations', subject: 'Nouveau service de prêt de matériel', body: 'Bonjour,\n\nÀ partir de janvier, le matériel se réserve en ligne.\n\nL’équipe projet' });
+    const colonne = await call('board.createColumn', { projectId: p1.id, viewKey: 'kanban', label: 'À valider', rank: 'm' });
+    const col = (colonne.columns as Any[]).find((c) => c.label === 'À valider');
+    await call('board.placeCard', { itemId: a15.id, viewKey: 'kanban', columnId: col.id });
+    note(`projet 3 (Étapes contrôlées 2.3.0) : 3 actions avec charge et affectations, 2 risques, 3 lignes budgétaires (commandée, payée, prévue), produit, décision, demande de changement, enseignement, 3 liens, commentaire, cases, étiquette, 2 documents (.docx, .csv), réunion de comité (3 participants, 2 points, notes, compte rendu publié), rôles du projet, décision du jalon de lancement, point d’avancement, 3 saisies de temps (2,5 j), communication de projet ; projet 1 : colonne Kanban « À valider » avec une carte`);
+
+    /* ---------------------------------------------------------------- Projet 4 : clos puis archivé */
+    const p4 = await call('projects.create', { name: 'Déménagement du service courrier', code: 'COURRIER', methodKey: 'builtin.simple', fields: { objectifs: 'Installer le service au rez-de-chaussée.', chef_projet: 'Julie Moreau', date_debut: '2026-03-02', date_fin: '2026-05-29' } });
+    const a41 = await creer(p4.id, 'action', 'Organiser le transfert des armoires', { responsable: 'Julie Moreau', priorite: 'normale', echeance: '2026-04-17' });
+    await passer(a41, 'en_cours', 'terminee');
+    const a42 = await creer(p4.id, 'action', 'Mettre à jour la signalétique', { responsable: 'Karim Benali', priorite: 'basse', echeance: '2026-05-15' });
+    await passer(a42, 'terminee');
+    const d41 = await creer(p4.id, 'decision', 'Valider le nouvel emplacement', { decideur: 'Sophie Laurent', date_decision: '2026-03-10' });
+    await passer(d41, 'prise');
+    await call('report.create', { projectId: p4.id, reportDate: '2026-05-29', weather: 'good', weatherNote: 'Déménagement terminé.' });
+    const clo = await call('projects.closureOverview', { id: p4.id });
+    let pr4 = (await call('projects.get', { id: p4.id })).project;
+    pr4 = await call('projects.close', { id: p4.id, rev: pr4.rev, kind: clo.canApprove === false ? 'derogation' : 'approved', comment: 'Bilan : déménagement réalisé dans les délais, sans interruption du service.' });
+    await call('projects.archive', { id: p4.id, rev: pr4.rev });
+    note('projet 4 (Méthode simple) : 2 actions terminées, décision, point d’avancement, projet clos puis archivé');
+
+    /* ---------------------------------------------------------------- Sauvegarde et description */
+    mkdirSync(SORTIE, { recursive: true });
+    const archive = join(SORTIE, `${VERSION}.zip`);
+    const info = await call('backup.create', { destination: archive, ...(MOT_DE_PASSE_SAUVEGARDE ? { password: MOT_DE_PASSE_SAUVEGARDE } : {}) });
+    const projets = (await call('projects.list', { status: ['active', 'closed', 'archived'] })) as Any[];
+    const elementsParProjet: Record<string, number> = {};
+    for (const p of projets) elementsParProjet[p.id] = (await call('items.list', { projectId: p.id })).length;
+    // Comptage dans le fichier de base de l'espace d'origine, juste après la sauvegarde (espace encore ouvert, lecture seule).
+    const origine = compterTables(directory);
+    expect(origine.migrations).toEqual(info.migrations);
+    await call('workspace.close');
+    const origineFermee = compterTables(directory);
+
+    // Vérification : restauration sur un poste neuf avec le seul mot de passe de la sauvegarde (la clé de la base y est jointe),
+    // puis ouverture avec le mot de passe de l'espace.
+    const poste2 = env.makeApp({ settingsDir: join(env.root, 'poste-neuf'), defaultWorkspacesDir: join(env.root, 'espaces-poste-neuf'), defaultUserName: 'Vérificateur', appVersion: VERSION });
+    const call2 = (m: string, p?: Any): Promise<Any> => (poste2.call as Any)(m, p);
+    const restaure = join(env.root, 'restaure');
+    const inspection = await call2('backup.inspect', { path: archive, ...(MOT_DE_PASSE_SAUVEGARDE ? { password: MOT_DE_PASSE_SAUVEGARDE } : {}) });
+    expect(inspection.valid).toBe(true);
+    await call2('backup.restore', { path: archive, directory: restaure, ...(MOT_DE_PASSE_SAUVEGARDE ? { password: MOT_DE_PASSE_SAUVEGARDE } : {}) });
+    // (1) Fichier de base restauré, lu AVANT toute ouverture (comme l'essai sm21) : identique, table par table, à l'origine.
+    const restauree = compterTables(restaure);
+    expect(restauree.migrations).toEqual(origine.migrations);
+    const diffAvant: Record<string, [number, number]> = {};
+    for (const t of new Set([...Object.keys(origine.tables), ...Object.keys(restauree.tables)])) if (origine.tables[t] !== restauree.tables[t]) diffAvant[t] = [origine.tables[t] ?? -1, restauree.tables[t] ?? -1];
+    // Seul écart permis : l'événement « backup.created », inscrit dans l'espace d'origine APRÈS l'écriture de l'archive.
+    expect(diffAvant).toEqual({ events: [restauree.tables.events + 1, restauree.tables.events] });
+    {
+      const db = openWorkspaceDbWithPassword(directory, MOT_DE_PASSE_ESPACE, { readOnly: true });
+      try {
+        expect(db.get<{ action: string }>('SELECT action FROM events ORDER BY seq DESC LIMIT 1')!.action).toBe('backup.created');
+      } finally {
+        db.close();
+      }
+    }
+    // (2) Ouverture avec ce même code et le mot de passe de l'espace.
+    const ouvert = await call2('workspace.open', { directory: restaure, password: MOT_DE_PASSE_ESPACE });
+    expect(ouvert.name).toBe(NOM_ESPACE);
+    const projetsRestaures = (await call2('projects.list', { status: ['active', 'closed', 'archived'] })) as Any[];
+    expect(projetsRestaures.map((p) => p.name).sort()).toEqual(projets.map((p) => p.name).sort());
+    for (const p of projets) expect((await call2('items.list', { projectId: p.id })).length).toBe(elementsParProjet[p.id]);
+    await call2('workspace.close');
+    const apresOuverture = compterTables(restaure);
+    const difference = (a: Record<string, number>, b: Record<string, number>) => {
+      const d: Record<string, [number, number]> = {};
+      for (const t of new Set([...Object.keys(a), ...Object.keys(b)])) if (a[t] !== b[t]) d[t] = [a[t] ?? -1, b[t] ?? -1];
+      return d;
+    };
+    const ecartsFermeture = difference(origine.tables, origineFermee.tables);
+    const ecartsOuverture = difference(restauree.tables, apresOuverture.tables);
+
+    const description = {
+      version: VERSION,
+      commit: COMMIT,
+      espace: NOM_ESPACE,
+      compte: COMPTE,
+      motDePasseEspace: MOT_DE_PASSE_ESPACE,
+      motDePasseSauvegarde: MOT_DE_PASSE_SAUVEGARDE,
+      archive: { fichier: `${VERSION}.zip`, octets: info.size, chiffree: info.encrypted, appVersion: info.appVersion },
+      migrations: restauree.migrations,
+      /** Lignes par table dans le fichier de base de l'archive (lu après `backup.restore`, avant toute ouverture). */
+      tables: restauree.tables,
+      resume: info.summary,
+      projets: projets.map((p) => ({ nom: p.name, code: p.code ?? null, methode: p.methodKey, version: p.methodVersion, statut: p.status, elements: elementsParProjet[p.id] })),
+      peuple,
+      verification: {
+        restauration: 'backup.inspect puis backup.restore sur un poste neuf (mot de passe de la sauvegarde seul), puis workspace.open avec le mot de passe de l’espace',
+        tablesIdentiquesAvantOuverture: 'oui, sauf events : l’origine compte en plus l’événement « backup.created », inscrit après l’écriture de l’archive',
+        ecartsOrigineApresSauvegarde: diffAvant,
+        ecartsApresFermetureDeLOrigine: ecartsFermeture,
+        ecartsApresOuvertureSurPosteNeuf: ecartsOuverture,
+      },
+    };
+    writeFileSync(join(SORTIE, `${VERSION}.json`), `${JSON.stringify(description, null, 2)}\n`, 'utf8');
+  } finally {
+    env.cleanup();
+  }
+}, 300_000);

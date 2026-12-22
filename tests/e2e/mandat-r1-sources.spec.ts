@@ -149,7 +149,7 @@ test('(a)(b)(d)(f) transcription d’un tiers importée avec sa provenance, repr
     await panel.getByRole('button', { name: 'Démarrer l’enregistrement' }).click();
     const caps = () => api<Cap[]>(page, 'recordings.captures', { meetingId: meeting.id });
     await expect.poll(async () => (await caps())[0]?.bytes ?? 0, { timeout: 15_000 }).toBeGreaterThan(0);
-    await page.waitForTimeout(1_500);
+    await page.waitForTimeout(1_500); // attente voulue : quelques secondes d'enregistrement avant l'arrêt brutal
     await arretBrutal(app);
     ({ app, page } = await launch(s, { fakeMedia: true }));
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace partenaire');
@@ -188,10 +188,10 @@ test('(c) faux micro : pause puis reprise ; la carte dit « Propos non recueilli
     await expect.poll(async () => (await caps())[0]?.status, { timeout: 10_000 }).toBe('paused');
     // Pendant la pause, le panneau dit déjà l'intervalle ouvert.
     await expect(panel.locator('[data-capture-gaps]')).toContainText(/Propos non recueillis à partir de \d\d:\d\d \(pause\)/);
-    await page.waitForTimeout(1_500);
+    await page.waitForTimeout(1_500); // attente voulue : durée de la pause dans l'enregistrement
     await panel.getByRole('button', { name: 'Reprendre' }).click();
     await expect.poll(async () => (await caps())[0]?.status, { timeout: 10_000 }).toBe('active');
-    await page.waitForTimeout(1_500);
+    await page.waitForTimeout(1_500); // attente voulue : temps d'enregistrement après la reprise
     await panel.getByRole('button', { name: 'Arrêter et conserver' }).click();
     await expect.poll(async () => (await caps())[0]?.status, { timeout: 15_000 }).toBe('finished');
     const card = panel.locator('[data-recording^="capture-"]');
