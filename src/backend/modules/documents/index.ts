@@ -417,7 +417,17 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       return { ...target, protectedView: documents.markForOpening(p.documentId, target.path), activeContent: activeContentOf(target.path) };
     },
     'documents.recreateWorkingCopy': (p) => d().recreateWorkingCopy(p.documentId),
-    'documents.prepareFileOpen': (p) => prepareReceivedFileOpen([ctx.requireSession().info.directory, ...(projectFoldersOf(ctx.requireSession().db)?.folders() ?? [])], p.path),
+    'documents.prepareFileOpen': async (p) => {
+      const s = ctx.requireSession();
+      const folders = projectFoldersOf(s.db);
+      const own = folders?.containing(p.path) ?? null;
+      if (own === null) return prepareReceivedFileOpen(s.info.directory, p.path);
+      // Le seul dossier de ce fichier, contrôlé d'abord : celui d'un autre projet peut être sur un serveur coupé.
+      await folders!.ready(own.projectId);
+      const refused = folders!.unreachable(own.projectId);
+      if (refused) throw refused;
+      return prepareReceivedFileOpen(own.folder, p.path);
+    },
     'documents.previewFile': (p) => {
       const documents = d(), version = documents.versionFile(p.documentId, p.versionId);
       if (extname(version.fileName).toLowerCase() !== '.one') return previewFileText(documents, p, version);

@@ -42,8 +42,8 @@ export const mayComeBack = (cause: ProjectFolderCause): boolean => ['otherStatio
 
 const entries = (path: string): Promise<string[]> => within(readdir(path)).catch(() => []);
 
-/** `whole` : retire aussi la fiche et les sous-dossiers vides ; `unlessEdited` : seulement si aucun document ni pièce jointe n'a été modifié (un compte rendu se réécrit depuis Project OS). */
-export async function clearFolder(access: FolderAccess, target: FolderTarget, files: readonly PlacedFile[], whole: boolean, unlessEdited = false): Promise<Cleared> {
+/** `inUse` : ce nom est de nouveau celui d'un fichier suivi, il est laissé. `whole` : retire aussi la fiche et les sous-dossiers vides ; `unlessEdited` : seulement si aucun document ni pièce jointe n'a été modifié (un compte rendu se réécrit depuis Project OS). */
+export async function clearFolder(access: FolderAccess, target: FolderTarget, files: readonly PlacedFile[], whole: boolean, unlessEdited = false, inUse: (f: PlacedFile) => boolean = () => false): Promise<Cleared> {
   const expected = access.expected(target);
   const cause = await access.contact(target, false);
   const out: Cleared = { cause, left: [], again: [], edited: [], others: 0 };
@@ -63,6 +63,7 @@ export async function clearFolder(access: FolderAccess, target: FolderTarget, fi
         }
       }
       await COPY_HOOKS.step?.('remove', path);
+      if (inUse(f)) continue;
       await within(unlink(path));
     } catch (e) {
       if (isAbsent(e)) continue;
@@ -135,7 +136,9 @@ async function removeAll(access: FolderAccess): Promise<FolderRemovalReport[]> {
   if (s.isClosed || s.lockLost) return [];
   const reports: FolderRemovalReport[] = [];
   for (const row of s.db.all<RemovalRow>('SELECT *, of_project AS project_id FROM project_folder_removals ORDER BY rowid')) {
-    const done = await clearFolder(access, row, JSON.parse(row.files) as PlacedFile[], row.whole === 1);
+    // Copie d'une pièce en cours : elle est à retirer seulement si elle n'aboutit pas.
+    if (access.placing.has(row.id)) continue;
+    const done = await clearFolder(access, row, JSON.parse(row.files) as PlacedFile[], row.whole === 1, false, (f) => access.uses(row, f));
     // Un effacement demandé n'est pas oublié parce que le dossier a été renommé ou déplacé : il peut reprendre sa place.
     // Projet effacé, dossier jamais accepté ici : plus aucune carte ne permettra de l'accepter.
     const erased = s.db.get('SELECT 1 AS x FROM projects WHERE id = ?', row.project_id) === undefined;

@@ -1,5 +1,5 @@
 /** D-485, demande C : pièces jointes et comptes rendus validés dans le dossier d'un projet. */
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -216,6 +216,78 @@ describe('pièces jointes', () => {
     expect((await find()).hits.map((h) => h.kind)).toEqual(['file']);
   });
 
+  it('retirée pendant qu’un logiciel la tient, puis ajoutée de nouveau : le retrait en attente ne la touche pas', async () => {
+    await move();
+    const first = await addToCard('plan.txt', 'plan');
+    const [name] = pieces() as [string];
+    COPY_HOOKS.step = (step) => {
+      if (step === 'remove') throw Object.assign(new Error('tenu'), { code: 'EBUSY' });
+    };
+    await app.call('cardfile.remove', { id: first.id });
+    await vi.waitFor(async () => expect((await state()).removalsPending).toBe(true));
+    await projectFoldersOf(app.currentSession!.db)!.finishRemovals();
+    delete COPY_HOOKS.step;
+    rmSync(join(folder, 'Pièces jointes', name));
+    await addToCard('plan.txt', 'plan');
+    expect(pieces()).toEqual([name]);
+    await projectFoldersOf(app.currentSession!.db)!.finishRemovals();
+    expect(pieces()).toEqual([name]);
+    expect((await state()).removalsPending).toBe(false);
+  });
+
+  it.each(['publish', 'verify'])('ajout coupé (%s) : rien n’en reste dans le dossier', async (at) => {
+    await move();
+    COPY_HOOKS.step = (step) => {
+      if (step === at) throw Object.assign(new Error('coupé'), { code: 'EIO' });
+    };
+    await expect(addToCard('plan.txt', 'plan')).rejects.toBeTruthy();
+    delete COPY_HOOKS.step;
+    expect(pieces()).toEqual([]);
+    expect(await state()).toMatchObject({ removalsPending: false });
+  });
+
+  it('Espace de travail fermé pendant l’ajout : la copie est retirée à l’ouverture suivante', async () => {
+    await move();
+    COPY_HOOKS.step = async (step) => {
+      if (step === 'verify') await app.call('workspace.close', {});
+    };
+    await expect(addToCard('plan.txt', 'plan')).rejects.toBeTruthy();
+    delete COPY_HOOKS.step;
+    expect(pieces()).toHaveLength(1);
+    await app.call('workspace.open', { directory: ws });
+    await vi.waitFor(() => expect(pieces()).toEqual([]));
+  });
+
+  it('ouvrir une pièce ne contacte que son dossier ; le sien absent, elle est refusée', async () => {
+    await move();
+    const { absolutePath } = await addToCard('plan.txt', 'plan');
+    expect(projectFoldersOf(app.currentSession!.db)!.containing(absolutePath!)).toEqual({ projectId: project, folder });
+    expect(await app.call('documents.prepareFileOpen', { path: absolutePath! })).toMatchObject({ activeContent: [] });
+    await expect(app.call('documents.prepareFileOpen', { path: join(folder, '..', 'ailleurs.txt') })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    renameSync(folder, `${folder}-parti`);
+    await state();
+    await expect(app.call('documents.prepareFileOpen', { path: absolutePath! })).rejects.toMatchObject({ details: expect.objectContaining({ projectFolder: true }) });
+  });
+
+  it('extension longue : jamais coupée en celle d’un programme', async () => {
+    await move();
+    await addToMeeting('outil.applicationx', 'x');
+    expect(pieces()).toEqual([`${meetingRef} Revue 1 - outil_applicationx.fichier`]);
+  });
+
+  it('contenu d’origine abîmé : « Le recréer » n’écrit rien', async () => {
+    await move();
+    const card = await addToCard('plan.txt', 'plan');
+    rmSync(join(folder, 'Pièces jointes', pieces()[0]!));
+    const kept = join(ws, 'files', '.contents');
+    for (const f of readdirSync(kept)) {
+      rmSync(join(kept, f), { force: true });
+      writeFileSync(join(kept, f), 'abîmé');
+    }
+    await expect(app.call('projectfolder.recreateAttachment', { fileId: card.id })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(pieces()).toEqual([]);
+  });
+
   it('dossier perdu : « Reprendre sans le dossier… » remet les pièces depuis leur contenu gardé', async () => {
     await addToCard('plan.txt', 'plan');
     await move();
@@ -279,6 +351,32 @@ describe('comptes rendus validés', () => {
     await state();
     await vi.waitFor(() => expect(minutes()).toHaveLength(1));
     expect((await state()).minutesWaiting).toBe(0);
+  });
+
+  it('deux validations rapprochées : les deux sont écrites, sans rouvrir la Fiche projet', async () => {
+    await move();
+    let second: Promise<void> | undefined;
+    COPY_HOOKS.step = async (step) => {
+      if (step === 'verify') await (second ??= publish('deux', 'Oubli'));
+    };
+    await publish('un');
+    await vi.waitFor(() => expect(minutes()).toHaveLength(2));
+  });
+
+  it('copie plus ancienne du dossier retrouvée : le compte rendu qui y manque est réécrit, un renommé ne l’est pas', async () => {
+    await move();
+    await publish('un');
+    await vi.waitFor(() => expect(minutes()).toHaveLength(1));
+    const [first] = minutes() as [string];
+    const old = join(env.root, 'copie', 'École');
+    cpSync(folder, old, { recursive: true });
+    renameSync(join(old, 'Comptes rendus', first), join(old, 'Comptes rendus', 'Le premier.docx'));
+    await publish('deux', 'Oubli');
+    await vi.waitFor(() => expect(minutes()).toHaveLength(2));
+    rmSync(folder, { recursive: true });
+    await state();
+    await app.call('projectfolder.relocate', { projectId: project, folderPath: old });
+    await vi.waitFor(() => expect(inDir('Comptes rendus', old)).toEqual(['Le premier.docx', first.replace('v1', 'v2')]));
   });
 
   it('effacé par la personne : jamais récrit ; un fichier du même nom n’est pas remplacé', async () => {

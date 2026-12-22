@@ -55,7 +55,7 @@ export interface ProjectFolderAccess {
    * Copie une pièce jointe dans le dossier, contrôlée, sous un nom libre. L'appelant appelle `commit` dans sa transaction : le fichier y
    * devient suivi. `undo` retire la copie si cette transaction échoue.
    */
-  place(projectId: string, attachment: { rel: string; wanted: string; source: string }): Promise<{ commit(): void; undo(): Promise<void> }>;
+  place(projectId: string, attachment: { rel: string; wanted: string; source: string; sha256: string }): Promise<{ commit(): void; undo(): Promise<void> }>;
   /** Remet dans le dossier, sous le nom connu, une pièce jointe qui n'y est plus. */
   replace(rel: string, source: string): Promise<void>;
   /** Dans la transaction de l'appelant : ce fichier n'est plus suivi ; il est retiré du dossier s'il n'a pas été modifié. */
@@ -67,6 +67,8 @@ export interface ProjectFolderAccess {
   backupDone(projects: readonly FolderBackupReport[]): void;
   /** Termine les retraits demandés par un effacement définitif. */
   finishRemovals(): Promise<FolderRemovalReport[]>;
+  /** Projet dont le dossier, accepté sur ce poste, contient ce chemin. */
+  containing(path: string): { projectId: string; folder: string } | null;
   /** Dossiers des projets acceptés sur ce poste (ouverture d'un fichier par le système). */
   folders(): string[];
 }
@@ -113,8 +115,10 @@ export const folderSourcesOf = (db: Db): ProjectFolderSources => sources.get(db)
 
 /** Nom lisible d'une pièce jointe ou d'un compte rendu dans le dossier : à quoi il appartient, puis son propre nom. */
 export function folderFileName(owner: { ref: string; title: string }, own: string): string {
-  const ext = extname(own).slice(0, 12);
-  const name = portableFileName(own.slice(0, own.length - extname(own).length), 'fichier', FOLDER_NAME_MAX - OWNER_NAME_MAX - 3 - ext.length);
+  // Jamais d'extension coupée : elle pourrait devenir celle d'un programme.
+  const long = extname(own).length > 12;
+  const ext = long ? '.fichier' : extname(own);
+  const name = portableFileName(long ? own.replaceAll('.', '_') : own.slice(0, own.length - ext.length), 'fichier', FOLDER_NAME_MAX - OWNER_NAME_MAX - 3 - ext.length);
   return `${portableFileName(`${owner.ref} ${owner.title}`, 'Projet', OWNER_NAME_MAX)} - ${name}${ext}`;
 }
 /** 150 signes de dossier, 16 de « Pièces jointes » : le chemin reste sous les 259 signes de Windows, « (12) » compris. */
