@@ -90,16 +90,15 @@ import type { Item } from '../../src/core/contracts/entities';
 import type { ObjectTypeDef } from '../../src/core/contracts/method';
 import { copyCardRanks, copyColumnName, rankAfterSource } from '../../src/core/domain/board-arrange';
 import { displayOrder } from '../../src/core/domain/board-sort';
-import { runCardCopy, type CopyCall, type CopyResult, type CopyRights } from '../../src/renderer/features/projects/views/card-copy-run';
+import { runCardCopy, type CopyCall, type CopyResult } from '../../src/renderer/features/projects/views/card-copy-run';
 
-export const ALL_RIGHTS: CopyRights = { readLabels: true, readChecklist: true, attachLabels: true, addEntries: true, placeCard: true, reorder: true };
 export const callOf = (app: BackendApp): CopyCall => (m, p) => (app.call as (m: string, p: unknown) => Promise<unknown>)(m, p);
 
 /**
  * Ce que fait l'écran pour « Copier la colonne » : le nom (« Copie de X »), le rang à droite de la source, `board.copyColumn` ; puis, pour
  * « avec ses cartes », le moteur de copie d'une carte de T5 (`runCardCopy`), carte par carte, vers la colonne neuve. Aucune règle de copie de carte ici.
  */
-export async function copyLikeTheScreen(app: BackendApp, projectId: string, sourceId: string, withCards: boolean, rights: CopyRights = ALL_RIGHTS, name?: string) {
+export async function copyLikeTheScreen(app: BackendApp, projectId: string, sourceId: string, withCards: boolean, name?: string) {
   const board = await app.call('board.get', { projectId, viewKey: VIEW });
   const source = board.columns.find((c) => c.id === sourceId)!;
   const rank = rankAfterSource(board.columns, sourceId);
@@ -114,7 +113,7 @@ export async function copyLikeTheScreen(app: BackendApp, projectId: string, sour
     const items = (await app.call('items.list', { projectId })) as Item[];
     for (const c of cards) {
       const item = items.find((i) => i.id === c.id)!;
-      const result = await runCardCopy(callOf(app), item, types.find((t) => t.key === item.typeKey)!, { viewKey: VIEW, columnId: id, rank: ranks.get(c.id)! }, rights);
+      const result = await runCardCopy(callOf(app), item, types.find((t) => t.key === item.typeKey)!, { viewKey: VIEW, columnId: id, rank: ranks.get(c.id)! });
       results.push(result);
       if (!result.item) break;
     }

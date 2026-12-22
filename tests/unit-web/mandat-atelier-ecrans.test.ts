@@ -156,19 +156,16 @@ describe('atelier — carte d’un sondage de la réunion', () => {
   });
   const card = (over: Partial<Parameters<typeof panel.MeetingSurveyCard>[0]>) =>
     renderToStaticMarkup(
-      createElement(panel.MeetingSurveyCard, { survey: entry({}), presents: null, canWrite: true, canReadResponses: true, minutes: 'hidden', onEnter: noop, onAdd: noop, ...over }),
+      createElement(panel.MeetingSurveyCard, { survey: entry({}), presents: null, editable: true, minutes: 'hidden', onEnter: noop, onAdd: noop, ...over }),
     );
 
   it('garde : sondage clos et geste offert par l’écran de la réunion ; sinon rien', () => {
-    const gate = (over: Partial<Parameters<typeof panel.proposeGate>[0]>) => panel.proposeGate({ survey: entry({}), offered: true, canReadResults: true, ...over });
+    const gate = (over: Partial<Parameters<typeof panel.proposeGate>[0]>) => panel.proposeGate({ survey: entry({}), offered: true, ...over });
     expect(gate({})).toBe(true);
     expect(gate({ survey: entry({ mode: 'named' }) })).toBe(true);
     for (const state of ['draft', 'open'] as const) expect(gate({ survey: entry({ state }) }), state).toBe(false);
-    // Geste non offert par l'écran de la réunion (le passage n'offre `propose` qu'avec le droit de proposer, sur une réunion
-    // modifiable) : rien. La garde du droit elle-même est dans le passage ; elle est essayée par l'e2e une fois intégrée.
+    // Geste non offert par l'écran de la réunion (le passage n'offre `propose` que sur une réunion modifiable) : rien.
     expect(gate({ offered: false })).toBe(false);
-    // Synthèse non lisible par le compte : pas de geste mort.
-    expect(gate({ canReadResults: false })).toBe(false);
   });
 
   it('le bouton n’apparaît que si la carte reçoit `onPropose`', () => {

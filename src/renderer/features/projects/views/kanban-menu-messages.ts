@@ -86,15 +86,13 @@ export const addedGone = (ref: string): string => `${ref} a été ajoutée, puis
 export const CLOSE_TITLE = 'Clôturer le projet';
 export const CLOSE_SEE_CHECKS = 'Voir les contrôles';
 export const CLOSE_DISMISS = 'Fermer';
-/** Le compte peut clôturer mais ne lit pas les contrôles de clôture : la fenêtre ne devine rien. */
-export const CLOSE_CHECKS_UNREADABLE = 'Les contrôles de clôture ne peuvent pas être lus avec votre compte : ouvrez la fiche du projet.';
 
 // ---- Historique du projet : « Commentaires uniquement » et « Afficher plus » (TL2, lecture seulement)
 export const HISTORY_COMMENTS_ONLY = 'Commentaires uniquement';
 export const HISTORY_MORE = 'Afficher plus';
-/** Compte qui ne lit pas tout le projet : le filtre ne porte que sur ce qui est déjà affiché ; on n'affirme jamais qu'il n'y a rien de plus ancien. */
+/** Le filtre ne porte que sur ce qui est déjà affiché ; on n'affirme jamais qu'il n'y a rien de plus ancien. */
 export const HISTORY_LOCAL_NOTE = 'Seuls les événements déjà affichés sont filtrés.';
-/** Fin exacte, dite seulement pour un compte qui lit tout le projet. */
+/** Fin exacte, dite seulement quand tout l'historique a été lu. */
 export const HISTORY_END = 'Aucun événement plus ancien.';
 export const HISTORY_NO_COMMENT = 'Aucun commentaire dans ce projet.';
 export const HISTORY_NO_COMMENT_LOCAL = 'Aucun commentaire parmi les événements affichés.';

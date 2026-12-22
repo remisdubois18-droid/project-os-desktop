@@ -71,6 +71,6 @@ test('planification : intervalle saisi et borné, accord affiché avec le compte
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const detail = await api<{ grants: { permission: string; schedule: { everyMinutes: number; nextDueAt: string | null } | null }[] }>(page, 'extensions.get', { id: 'exemple.planif' });
   expect(detail.grants).toEqual([expect.objectContaining({ permission: 'schedule', schedule: { everyMinutes: 30, nextDueAt: expect.any(String) } })]);
-  await expect(page.getByRole('region', { name: 'Exécution isolée' })).toContainText(/Toutes les 30 min, sous le compte .* prochaine échéance/);
+  await expect(page.getByRole('region', { name: 'Exécution isolée' })).toContainText(/Toutes les 30 min, au nom de .* prochaine échéance/);
   await app.close();
 });

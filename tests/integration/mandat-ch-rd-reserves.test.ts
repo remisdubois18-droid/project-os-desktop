@@ -1,15 +1,12 @@
 /**
  * Mandat D-288, tranche CH-RD (D-293 Q27) — réserves suivies sur une application réelle (base temporaire), par un pont d'essai
- * (comme `mandat-x-q-chaines`) : le vrai client de l'interface, le vrai déroulé (`ReserveFollowRun`), la vraie lecture des droits.
+ * (comme `mandat-x-q-chaines`) : le vrai client de l'interface, le vrai déroulé (`ReserveFollowRun`).
  *
  * - décision « Validé avec réserves » enregistrée par `phases.decide` ; décision retrouvée (`latestDecision`) ; réserve et action à
  *   l'état initial ; lien `relates` action → réserve ; provenance retrouvée par la règle unique (`followedFrom`) ;
  * - « Annuler » : éléments à la corbeille, liens retirés ;
  * - tableau (`board.get`) : l'action n'a aucun rangement (colonne des cartes nouvelles) ;
- * - panne de `links.create` : « Relier à nouveau » donne un seul élément de chaque et un seul lien ;
- * - espace d'équipe simulé : Observatrice (aucun droit d'écrire, aucun appel d'écriture, aucun refus inscrit) ; compte sans
- *   `items.create` sur le type réserve (rien créé, motif dit) ; compte sans `links.create` (non offert ; si l'appel part quand même,
- *   réserve et action gardées, « Relier à nouveau »).
+ * - panne de `links.create` : « Relier à nouveau » donne un seul élément de chaque et un seul lien.
  */
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -30,11 +27,8 @@ type Snapshot = {
   undo: { removed: Item[]; kept: { item: Item; why: string }[]; removedLinks: number } | null;
 };
 type Run = { create(i: unknown): Promise<Snapshot>; resume(): Promise<Snapshot>; undo(): Promise<Snapshot> };
-type Rights = { create: string; link: string; remove: string; unlink: string };
 let call: (m: string, p?: unknown) => Promise<never>;
 let newRun: () => Run;
-let readFollowRights: (projectId: string) => Promise<Rights>;
-let canFollow: (r: Rights | null) => boolean;
 
 let current: BackendApp | null = null;
 const sent: string[] = [];
@@ -94,12 +88,9 @@ describe('réserves suivies sur une application réelle', () => {
     ({ call } = client);
     const f = (await import(RUNTIME.follow)) as {
       ReserveFollowRun: new (c: unknown, onChange?: unknown, atomic?: unknown) => Run;
-      readFollowRights: typeof readFollowRights;
-      canFollow: typeof canFollow;
     };
     newRun = () => new f.ReserveFollowRun(call);
     newScreenRun = () => new f.ReserveFollowRun(call, undefined, (client as unknown as { withBatch: unknown }).withBatch);
-    ({ readFollowRights, canFollow } = f);
     env = testEnv();
     app = env.makeApp();
     current = app;

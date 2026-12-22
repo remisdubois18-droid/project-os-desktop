@@ -1,7 +1,7 @@
 /**
- * BAO-4 relance 5 (relecture m6 et m9, UC-18) — rendu statique (`react-dom/server`) de la section « À replanifier » : sans droit ou avec un
- * droit partiel de modifier les éléments (`canApply` faux, décidé par `loadReplan` : seul `'yes'` l'ouvre), aucun bouton « Appliquer »,
- * les propositions se lisent et une phrase dit à qui revient le changement ; avec le droit, un bouton par date proposée. Et la phrase de
+ * BAO-4 relance 5 (relecture m6 et m9, UC-18) — rendu statique (`react-dom/server`) de la section « À replanifier » : sur un
+ * projet non modifiable (`canApply` faux), aucun bouton « Appliquer », les propositions se lisent et une phrase dit pourquoi ;
+ * sinon, un bouton par date proposée. Et la phrase de
  * l'élément annulé qui porte des temps (pourquoi l'écart total ne se recalcule pas à la main depuis le pied du tableau).
  */
 import { createElement } from 'react';
@@ -30,8 +30,8 @@ const render = (canApply: boolean) =>
     createElement(ReplanView, { ids: 'r', text: '1 élément à replanifier : …', entries: [entry], canApply, unit: 'j', asOf: '2026-10-08', busy: false, errors: new Map(), onApply: noop, onDismiss: noop, onOpen: noop }),
   );
 
-describe('relecture m6 — « Appliquer cette date » seulement avec le droit sans condition', () => {
-  it('aucun droit, ou droit partiel (`canApply` faux) : aucun bouton « Appliquer », la proposition se lit, la phrase de lecture est là', () => {
+describe('relecture m6 — « Appliquer cette date » seulement sur un projet modifiable', () => {
+  it('projet non modifiable (`canApply` faux) : aucun bouton « Appliquer », la proposition se lit, la phrase de lecture est là', () => {
     const html = render(false);
     expect(html).not.toContain('Appliquer cette date');
     expect(html).not.toMatch(/aria-label="Appliquer le/);
@@ -41,7 +41,7 @@ describe('relecture m6 — « Appliquer cette date » seulement avec le droit sa
     expect(html).toContain('Ne pas appliquer');
   });
 
-  it('droit sans condition : un bouton pour la seule proposition qui a une date, pas de phrase de lecture', () => {
+  it('projet modifiable : un bouton pour la seule proposition qui a une date, pas de phrase de lecture', () => {
     const html = render(true);
     expect(html.match(/Appliquer cette date/g)?.length).toBe(1);
     expect(html).toContain('Appliquer cette date (15/10/2026)');

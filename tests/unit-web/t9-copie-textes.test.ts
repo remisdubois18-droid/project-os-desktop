@@ -21,7 +21,6 @@ describe('phrases exactes', () => {
       'Les commentaires, les pièces jointes et la marque « Terminé » ne sont pas copiés.',
       'Les dates sont reprises : changez-les si besoin.',
       'Les boutons et les répétitions ne sont pas copiés.',
-      'Aucun droit n’est copié : ce tableau sera à vous seul.',
       'Le tableau d’origine n’est pas modifié.',
     ]);
     expect(copy.boardCopyProgress(37, 120)).toBe('Copie en cours : 37 cartes sur 120');

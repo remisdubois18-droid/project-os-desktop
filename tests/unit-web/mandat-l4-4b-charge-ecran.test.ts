@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { SharedCapacity, SharedWorkload, WorkloadScenarioRequest } from '../../src/core/contracts/api/portfolio';
 import type { Item, Link, Project } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
+import { dueDaysFrom } from '../../src/renderer/features/projects/views/automation-run';
 import { calendarFor } from '../../src/core/domain/workcal-resolve';
 import { withRecommendedFinance } from '../../src/core/finance';
 // Base figée sans budget : la 1.12.0 en porte un, que l'exemple recommandé ne remplace pas (D-393).
@@ -54,7 +55,8 @@ const link = (id: string, succ: Item, pred: Item): Link =>
 const team = calendarFor(null, { team: null, people: [], project: null });
 const capacities: SharedCapacity[] = [{ resource: 'Claire', unit: 'j', period: 'week', capacity: 5, updatedAt: '', updatedBy: '' }];
 
-type Opts = { pasteur?: boolean; after?: 'core' | 'hidden' | 'fail' | 'none'; workload?: 'none' | 'fail'; start?: Item; noPerson?: boolean };
+const days = dueDaysFrom({ team: null, people: [], project: null }, '2031-10-08');
+type Opts = { pasteur?: boolean; after?: 'core' | 'none' | 'fail'; workload?: 'fail'; start?: Item; noPerson?: boolean };
 /** Lectures écrites à la main ; la charge (aujourd'hui et après) est celle du noyau sur les mêmes éléments. */
 function reads(opts: Opts = {}): Reads & { asked: WorkloadScenarioRequest[] } {
   const start = opts.start ?? fibre;
@@ -75,16 +77,15 @@ function reads(opts: Opts = {}): Reads & { asked: WorkloadScenarioRequest[] } {
     items: async (id) => find(id)[2],
     links: async (id) => links.filter((l) => l.projectId === id || find(id)[2].some((i) => i.id === l.toId)),
     team: async () => team,
-    people: async () => null,
+    people: async () => days,
     workload: async () => {
       if (opts.workload === 'fail') throw new Error('lecture en échec');
-      return opts.workload === 'none' ? null : today;
+      return today;
     },
     workloadAfter: async (request) => {
       asked.push(request);
       if (opts.after === 'fail') throw new Error('lecture en échec');
-      if (opts.after === 'none') return null;
-      if (opts.after === 'hidden') return today;
+      if (opts.after === 'none') return today;
       return { ...today, scenario: simulateWorkloadScenario(base, request, today) };
     },
   };
@@ -144,26 +145,16 @@ describe('mandat-l4-4b — fenêtre « Simuler un glissement » : charge de chaq
     expect(part).toContain('data-scenario-person="Lucie"');
   });
 
-  it('lecture en échec : dit, sans tableau ; lecture non rendue (lecteur partiel) : dite ; charge partagée non lue : dite', async () => {
-    const failed = okOf(await simulate(reads({ after: 'fail' })));
-    expect(failed.after).toEqual([{ unit: 'j', resource: 'Claire', state: 'failed' }]);
-    const f = block(render(createElement(SlipOutcomeView, { outcome: failed })));
-    expect(f).toContain('data-slip-after-state="failed"');
-    expect(f).toContain('Charge après glissement (j) : la lecture a échoué. Rien n’est écrit ; réessayez.');
-    expect(f).not.toContain('data-scenario="comparaison"');
-    for (const mode of ['hidden', 'none'] as const) {
-      const hidden = okOf(await simulate(reads({ after: mode })));
-      expect(hidden.after, mode).toEqual([{ unit: 'j', resource: 'Claire', state: 'hidden' }]);
-      const h = block(render(createElement(SlipOutcomeView, { outcome: hidden })));
-      expect(h, mode).toContain('Charge après glissement (j) : non rendue pour votre compte, qui ne lit pas la charge partagée ou pas tous les éléments des projets concernés.');
-      expect(h, mode).not.toContain('data-scenario="comparaison"');
+  it('lecture en échec ou réponse sans simulation : dit, sans tableau ; charge partagée d’aujourd’hui en échec : dite', async () => {
+    for (const mode of ['fail', 'none'] as const) {
+      const failed = okOf(await simulate(reads({ after: mode })));
+      expect(failed.after, mode).toEqual([{ unit: 'j', resource: 'Claire', state: 'failed' }]);
+      const f = block(render(createElement(SlipOutcomeView, { outcome: failed })));
+      expect(f, mode).toContain('data-slip-after-state="failed"');
+      expect(f, mode).toContain('Charge après glissement (j) : la lecture a échoué. Rien n’est écrit ; réessayez.');
+      expect(f, mode).not.toContain('data-scenario="comparaison"');
     }
-    const r = reads({ workload: 'none' });
-    const unread = okOf(await simulate(r));
-    expect(unread.after).toBeNull();
-    expect(r.asked).toEqual([]);
-    expect(block(render(createElement(SlipOutcomeView, { outcome: unread })))).toContain('Charge après glissement non calculée : la charge partagée n’est pas lue par votre compte.');
-    // Lecture de la charge d'aujourd'hui en échec : dite comme un échec, pas comme un droit ; aucune demande.
+    // Lecture de la charge d'aujourd'hui en échec : dite ; aucune demande.
     const r2 = reads({ workload: 'fail' });
     const broken = okOf(await simulate(r2));
     expect(broken.after).toBe('failed');
@@ -172,7 +163,6 @@ describe('mandat-l4-4b — fenêtre « Simuler un glissement » : charge de chaq
     const html = render(createElement(SlipOutcomeView, { outcome: broken }));
     expect(html.split('data-slip="charge"')[1]!.split('data-slip="charge-apres"')[0]).toContain(SLIP_WORKLOAD_FAILED);
     expect(block(html)).toContain(SLIP_WORKLOAD_FAILED);
-    expect(html).not.toContain('Charge partagée non lue par votre compte');
   });
 });
 

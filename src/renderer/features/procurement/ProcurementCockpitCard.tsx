@@ -1,7 +1,7 @@
 /**
  * Encart « Marchés et achats » du tableau de bord (UC-15, UC-18, BAO-10) : nombre de marchés ouverts, consommé et alertes,
  * issus du même calcul que l'onglet (`procurement.summary`) ; chiffres par `procurementCockpitFigures` du noyau (même règle que
- * l'export du tableau de bord, demande BAO-16-R3). Lecture par `call` ; réponse vide (`null`) : l'encart le dit.
+ * l'export du tableau de bord, demande BAO-16-R3).
  */
 import { procurementCockpitFigures } from '../../../core/procurement';
 import { formatMoney } from '../../../core/finance/format';
@@ -23,10 +23,10 @@ export function ProcurementCockpitCard({ ctx }: { ctx: ProjectContext }) {
       </DashboardCard>
     );
   }
-  if (s === null || !s.configured) {
+  if (!s.configured) {
     return (
       <DashboardCard title={TITLE} testId="marches">
-        <p className="muted small">{s === null ? 'Lecture des marchés et achats non accordée à votre rôle.' : s.explanations[0]?.text}</p>
+        <p className="muted small">{s.explanations[0]?.text}</p>
       </DashboardCard>
     );
   }

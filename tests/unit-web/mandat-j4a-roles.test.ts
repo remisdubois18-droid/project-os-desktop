@@ -1,7 +1,7 @@
 /**
  * Mandat D-288, tranche j4a (S04-b, UC-09, UC-20 ; D-297) : écrans de l'absence datée du titulaire, rendu réel par `react-dom/server`.
  * - « Rôles du projet » : bouton « Absence du titulaire… » sur la ligne d'un rôle attribué, absences listées (en vigueur, à venir,
- *   passées, retirées) avec « Retirer » ; sans droit d'écrire : lecture seule, sans bouton ;
+ *   passées, retirées) avec « Retirer » ; projet archivé : lecture seule, sans bouton ;
  * - fenêtre de saisie : deux dates, « Enregistrer », refus dit dans la fenêtre (règle unique du noyau, début après fin) ;
  * - `ApprovalNote` pendant l'absence : « Absence de Marie Martin du … au … : Luc Petit peut décider à sa place » ;
  * - sans absence : rendu identique à celui de la base, au caractère près (relevé sur `1362d06f`).
@@ -14,15 +14,12 @@ import type { MilestoneApprovalView, PhaseOverview, ProjectRoleAbsenceView, Proj
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin/phases';
 
-type Rights = ((m: string) => boolean) | null;
-let rights: Rights = null;
 let overview: unknown = null;
 
 vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: (fn: () => Promise<unknown>) => {
     const src = fn.toString();
     const q = (data: unknown) => ({ data, error: null, loading: false, reload: () => undefined });
-    if (src.includes('readProjectRights')) return { data: rights ? { can: rights } : undefined, error: null, loading: rights === null, reload: () => undefined };
     if (src.includes('phases.overview')) return q(overview);
     return q(undefined);
   },
@@ -36,7 +33,6 @@ const { PhasesTab, ApprovalNote } = tab;
 const nav = { route: { kind: 'section', key: 'portfolio' }, navigate: () => undefined } as never;
 const render = (el: ReactElement) => renderToStaticMarkup(createElement(ToastProvider, null, createElement(NavigationContext.Provider, { value: nav }, el)));
 const text = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/&#x27;/g, '’').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
-const allow = (...denied: string[]): Rights => (m) => !denied.includes(m);
 
 const def = (() => {
   const d = structuredClone(phasesMethod) as MethodDefinition;
@@ -71,8 +67,7 @@ const section = (html: string) => {
   expect(start).toBeGreaterThan(-1);
   return html.slice(start, html.indexOf('</section>', start) + '</section>'.length);
 };
-const rolesHtml = (r: ProjectRoleView[], can: Rights, status = 'active') => {
-  rights = can;
+const rolesHtml = (r: ProjectRoleView[], status = 'active') => {
   overview = view(r);
   return section(render(createElement(PhasesTab, { ctx: ctx(status) })));
 };
@@ -89,17 +84,17 @@ const approval = (holderAbsence?: MilestoneApprovalView['holderAbsence']): Miles
 
 /** Rendus de la base `1362d06f`, relevés avec le même montage (sans absence). */
 const BASE_ROLES = "<section class=\"card\" aria-labelledby=\"project-roles-title\" data-phases=\"roles\"><h2 id=\"project-roles-title\">Rôles du projet</h2><p class=\"small muted\">Rôles prévus par la méthode ; information seulement : ils ne donnent ni ne retirent aucun droit.</p><div class=\"table-wrap\"><table class=\"table\"><thead><tr><th scope=\"col\">Rôle</th><th scope=\"col\">Dans la méthode</th><th scope=\"col\">Personne</th></tr></thead><tbody><tr data-role=\"resp_budget\"><td>Responsable du budget</td><td class=\"small\"><span class=\"muted\">—</span></td><td><form class=\"inline-form\"><input aria-label=\"Personne du rôle « Responsable du budget »\" maxLength=\"200\" id=\"project-role-resp_budget\" type=\"text\" autoComplete=\"off\" value=\"Marie Martin\"/><span class=\"person-near small\" id=\"project-role-resp_budget-person-near\" role=\"status\"></span><button type=\"submit\" class=\"btn btn-secondary btn-sm\" disabled=\"\">Enregistrer</button></form></td></tr><tr data-role=\"suppleant\"><td>Suppléant</td><td class=\"small\"><span class=\"muted\">—</span></td><td><form class=\"inline-form\"><input aria-label=\"Personne du rôle « Suppléant »\" maxLength=\"200\" id=\"project-role-suppleant\" type=\"text\" autoComplete=\"off\" value=\"\"/><span class=\"person-near small\" id=\"project-role-suppleant-person-near\" role=\"status\"></span><button type=\"submit\" class=\"btn btn-secondary btn-sm\" disabled=\"\">Enregistrer</button></form></td></tr></tbody></table></div></section>";
-const BASE_ROLES_READONLY = "<section class=\"card\" aria-labelledby=\"project-roles-title\" data-phases=\"roles\"><h2 id=\"project-roles-title\">Rôles du projet</h2><p class=\"small muted\">Rôles prévus par la méthode ; information seulement : ils ne donnent ni ne retirent aucun droit.</p><p class=\"small muted\" role=\"note\" data-pilot-note=\"true\">Vous n’avez pas le droit d’attribuer les rôles du projet.</p><div class=\"table-wrap\"><table class=\"table\"><thead><tr><th scope=\"col\">Rôle</th><th scope=\"col\">Dans la méthode</th><th scope=\"col\">Personne</th></tr></thead><tbody><tr data-role=\"resp_budget\"><td>Responsable du budget</td><td class=\"small\"><span class=\"muted\">—</span></td><td>Marie Martin</td></tr><tr data-role=\"suppleant\"><td>Suppléant</td><td class=\"small\"><span class=\"muted\">—</span></td><td><span class=\"muted\">non attribué</span></td></tr></tbody></table></div></section>";
+const BASE_ROLES_READONLY = "<section class=\"card\" aria-labelledby=\"project-roles-title\" data-phases=\"roles\"><h2 id=\"project-roles-title\">Rôles du projet</h2><p class=\"small muted\">Rôles prévus par la méthode ; information seulement : ils ne donnent ni ne retirent aucun droit.</p><div class=\"table-wrap\"><table class=\"table\"><thead><tr><th scope=\"col\">Rôle</th><th scope=\"col\">Dans la méthode</th><th scope=\"col\">Personne</th></tr></thead><tbody><tr data-role=\"resp_budget\"><td>Responsable du budget</td><td class=\"small\"><span class=\"muted\">—</span></td><td>Marie Martin</td></tr><tr data-role=\"suppleant\"><td>Suppléant</td><td class=\"small\"><span class=\"muted\">—</span></td><td><span class=\"muted\">non attribué</span></td></tr></tbody></table></div></section>";
 const BASE_NOTE = "<div class=\"small\" data-approval=\"reserved\"><p>Approbation de ce point réservée au rôle Responsable du budget (Marie Martin) ; délégataires prévus par la méthode : Suppléant (Luc Petit).</p></div><div class=\"toasts\" aria-live=\"polite\"></div>";
 
 describe('« Rôles du projet » : absence du titulaire', () => {
-  it('sans absence : rendu identique à la base, au caractère près (avec et sans droit d’écrire), sauf le bouton nouveau de la ligne attribuée', () => {
-    const html = rolesHtml(roles(), allow());
+  it('sans absence : rendu identique à la base, au caractère près (projet modifiable ou archivé), sauf le bouton nouveau de la ligne attribuée', () => {
+    const html = rolesHtml(roles());
     // Seul ajout : le bouton « Absence du titulaire… » de la ligne attribuée.
     const button = /<button[^>]*data-role-absence="open"[^>]*>Absence du titulaire…<\/button>/;
     expect(html).toMatch(button);
     expect(html.replace(button, '')).toBe(BASE_ROLES);
-    expect(rolesHtml(roles(), allow('phases.assignRole'))).toBe(BASE_ROLES_READONLY);
+    expect(rolesHtml(roles(), 'archived')).toBe(BASE_ROLES_READONLY);
   });
 
   it('absences listées par état, avec « Retirer » sauf pour la retirée', () => {
@@ -110,7 +105,6 @@ describe('« Rôles du projet » : absence du titulaire', () => {
         abs('a3', '2027-02-01', '2027-02-03', 'upcoming', { delegates: [] }),
         abs('a4', '2026-12-01', '2026-12-02', 'withdrawn', { withdrawnAt: '2026-11-30T10:00:00.000Z' }),
       ]),
-      allow(),
     );
     const t = text(html);
     expect(t).toContain('En vigueur : absence de Marie Martin du 10/12 au 20/12 — délégataire prévu : Luc Petit (« Suppléant »)');
@@ -123,14 +117,12 @@ describe('« Rôles du projet » : absence du titulaire', () => {
     expect(html).toContain('aria-label="Retirer l’absence de Marie Martin du 10/12 au 20/12"');
   });
 
-  it('sans droit d’écrire (ou projet archivé) : absences lues, aucun bouton', () => {
-    for (const [can, status] of [[allow('phases.assignRole'), 'active'], [allow(), 'archived']] as const) {
-      const html = rolesHtml(roles([abs('a2', '2026-12-10', '2026-12-20', 'current')]), can, status);
-      expect(text(html)).toContain('En vigueur : absence de Marie Martin du 10/12 au 20/12');
-      expect(html).not.toContain('data-role-absence="open"');
-      expect(html).not.toContain('data-role-absence-withdraw');
-      expect(html).not.toContain('<button');
-    }
+  it('projet archivé : absences lues, aucun bouton', () => {
+    const html = rolesHtml(roles([abs('a2', '2026-12-10', '2026-12-20', 'current')]), 'archived');
+    expect(text(html)).toContain('En vigueur : absence de Marie Martin du 10/12 au 20/12');
+    expect(html).not.toContain('data-role-absence="open"');
+    expect(html).not.toContain('data-role-absence-withdraw');
+    expect(html).not.toContain('<button');
   });
 });
 
@@ -171,7 +163,7 @@ describe('fenêtre « Absence du titulaire »', () => {
 
 describe('note d’approbation pendant l’absence du titulaire', () => {
   it('sans absence : identique à la base, au caractère près', () => {
-    expect(render(createElement(ApprovalNote, { approval: approval(), what: 'de ce point', refusalOpen: true, canDecideRight: true }))).toBe(BASE_NOTE);
+    expect(render(createElement(ApprovalNote, { approval: approval(), what: 'de ce point', refusalOpen: true, showReason: true }))).toBe(BASE_NOTE);
   });
   it('pendant l’absence : qui peut décider à sa place', () => {
     const html = render(
@@ -179,7 +171,7 @@ describe('note d’approbation pendant l’absence du titulaire', () => {
         approval: approval({ id: 'a2', from: '2026-12-10', to: '2026-12-20', holder: 'Marie Martin', delegates: [{ key: 'suppleant', label: 'Suppléant', person: 'Luc Petit' }] }),
         what: 'de ce point',
         refusalOpen: true,
-        canDecideRight: true,
+        showReason: true,
       }),
     );
     expect(html).toContain('data-approval="holder-absence"');
@@ -189,14 +181,14 @@ describe('note d’approbation pendant l’absence du titulaire', () => {
   it('une seule source (C5) : le Suppléant a changé depuis la déclaration — la note cite Luc, relevé, et dit le changement', () => {
     const a = { ...approval({ id: 'a2', from: '2026-12-10', to: '2026-12-20', holder: 'Marie Martin', delegates: [{ key: 'suppleant', label: 'Suppléant', person: 'Luc Petit' }] }) };
     a.delegates = [{ key: 'suppleant', label: 'Suppléant', person: 'Paul Durand' }];
-    const t = text(render(createElement(ApprovalNote, { approval: a, what: 'de ce point', refusalOpen: true, canDecideRight: true })));
+    const t = text(render(createElement(ApprovalNote, { approval: a, what: 'de ce point', refusalOpen: true, showReason: true })));
     expect(t).toContain('délégataires prévus par la méthode : Suppléant (Luc Petit)');
     expect(t).not.toContain('Suppléant (Paul Durand)');
     expect(t).toContain('Luc Petit peut décider à sa place. Depuis la déclaration de l’absence, le rôle « Suppléant » est tenu par Paul Durand.');
   });
   it('point sans délégataire, alors qu’un autre jalon du même rôle en prévoit : la phrase parle du jalon (C5)', () => {
     const a = { ...approval({ id: 'a2', from: '2026-12-10', to: '2026-12-20', holder: 'Marie Martin', delegates: [] }), delegates: [] };
-    const t = text(render(createElement(ApprovalNote, { approval: a, what: 'de ce point', refusalOpen: true, canDecideRight: true })));
+    const t = text(render(createElement(ApprovalNote, { approval: a, what: 'de ce point', refusalOpen: true, showReason: true })));
     expect(t).toContain('la méthode ne prévoit aucun délégataire pour ce jalon.');
     expect(t).not.toContain('pour ce rôle');
   });

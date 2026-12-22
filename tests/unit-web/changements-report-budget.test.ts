@@ -1,6 +1,6 @@
 /**
  * BAO-15, étape 4 — section « Report au budget » et son aperçu, rendus réels (lectures simulées, comme `changements-report.test.ts`) : bouton seulement
- * pour une demande approuvée à impact sur le coût positif, avec `items.create` **et** `links.create` sur un projet modifiable ; impact négatif ou nul
+ * pour une demande approuvée à impact sur le coût positif, sur un projet modifiable ; impact négatif ou nul
  * dit, sans bouton ; second report refusé tant que la trace existe ; budget sans prévu : phrase ; aperçu (titre, prévu = impact dans la devise du
  * budget, choix du type s'il y en a plusieurs, champs obligatoires demandés) ; l'aperçu ne lit pas le budget (D-267). Relance 1 (D-274, réponse 14) :
  * l'aperçu dit l'enveloppe relevée (« Enveloppe : 10 000 € → 11 000 € ») ou la phrase de son cas prudent, en lisant la seule valeur du champ
@@ -17,7 +17,7 @@ import { withRecommendedFinance } from '../../src/core/finance';
 import { phasesMethod_1_9_0 as phasesMethod } from '../../src/core/methods/builtin';
 
 let reported: unknown = [];
-let rights: unknown = { report: true, unlink: true, remove: true, envelope: true };
+let reportedFails = false;
 const calls: string[] = [];
 vi.mock('../../src/renderer/api/client', async (orig) => ({
   ...(await orig<object>()),
@@ -31,8 +31,7 @@ vi.mock('../../src/renderer/api/hooks', async (orig) => ({
   useQuery: (fn: () => Promise<unknown>) => {
     const src = fn.toString();
     const q = (data: unknown) => ({ data, error: null, loading: false, reload: () => undefined });
-    if (src.includes('loadReportedLinks')) return q(reported);
-    if (src.includes('loadBudgetReportRights')) return q(rights);
+    if (src.includes('loadReportedLinks')) return reportedFails ? { ...q(undefined), error: { message: 'Fichier verrouillé.' } } : q(reported);
     return q(undefined);
   },
 }));
@@ -76,7 +75,6 @@ const entry = (html: string, ref: string) => new RegExp(`data-budget-report="${r
 describe('section « Report au budget »', () => {
   it('bouton pour l’approuvée à impact positif, montant dans la devise ; nul et négatif dits ; demande en attente absente', () => {
     reported = [];
-    rights = { report: true, unlink: true, remove: true };
     const html = render(method({ currency: 'CHF' }));
     expect(entry(html, 'C1')).toContain('aria-label="Aperçu du report au budget de C1"');
     expect(entry(html, 'C1')).toContain('+1 000,00 CHF');
@@ -88,19 +86,19 @@ describe('section « Report au budget »', () => {
     expect(html).toContain('les autres lignes ne changent pas');
   });
 
-  it('sans items.create ou links.create : aucun bouton, phrase ; projet non modifiable : aucun bouton', () => {
+  it('traces non lues (lecture en échec) : aucun bouton, phrase ; projet non modifiable : aucun bouton', () => {
     reported = [];
-    rights = { report: false, unlink: true, remove: true };
+    reportedFails = true;
     let html = render();
-    expect(html).toContain(S.BUDGET_NO_RIGHTS);
+    expect(html).toContain(S.BUDGET_LINKS_UNREAD);
     expect(html).not.toContain('Aperçu du report au budget de');
-    rights = { report: true, unlink: true, remove: true };
+    reportedFails = false;
     html = render(method(), 'archived');
+    expect(html).toContain(S.BUDGET_READONLY);
     expect(html).not.toContain('Aperçu du report au budget de');
   });
 
   it('budget non configuré ou sans prévu : phrase, aucun bouton', () => {
-    rights = { report: true, unlink: true, remove: true };
     for (const def of [method({ noBudget: true }), method({ noPlanned: true })]) {
       const html = render(def);
       expect(html).toContain('Le budget de la méthode ne suit pas le prévu : rien à reporter.');
@@ -109,7 +107,6 @@ describe('section « Report au budget »', () => {
   });
 
   it('second report refusé tant que la trace vers une ligne existe ; une trace du planning ne le bloque pas', () => {
-    rights = { report: true, unlink: true, remove: true };
     reported = [link('r1', 'c5', 'b1', 'changes.reported'), link('r2', 'c1', 'a9', 'changes.reported')];
     const html = render();
     expect(entry(html, 'C5')).toContain('Déjà reportée au budget (B1)');
@@ -124,8 +121,8 @@ describe('section « Report au budget »', () => {
 
 describe('aperçu du report au budget', () => {
   const row = rowsOf(method()).find((r) => r.ref === 'C1')!;
-  const preview = (def: MethodDefinition, answers = {}, envelope: { value: unknown; canRaise: boolean } = { value: 10000, canRaise: true }) => {
-    const p = B.budgetPreviewOf(def, row, { value: envelope.value as never, rev: 4, canRaise: envelope.canRaise });
+  const preview = (def: MethodDefinition, answers = {}, envelope: unknown = 10000) => {
+    const p = B.budgetPreviewOf(def, row, { value: envelope as never, rev: 4 });
     return renderToStaticMarkup(createElement(S.BudgetPreview, { preview: p!, typeKey: p!.types[0]!.typeKey, answers, busy: false, onType: () => undefined, onAnswer: () => undefined, onConfirm: () => undefined, onClose: () => undefined }));
   };
 
@@ -142,20 +139,19 @@ describe('aperçu du report au budget', () => {
     expect(calls).toEqual([]);
   });
 
-  it('enveloppe : vide, sans droit, absente de la méthode : la ligne seule, phrase dite ; aucun appel', () => {
+  it('enveloppe : vide, absente de la méthode : la ligne seule, phrase dite ; aucun appel', () => {
     calls.length = 0;
-    expect(preview(method(), {}, { value: null, canRaise: true })).toContain('Enveloppe non saisie : rien à relever.');
-    expect(preview(method(), {}, { value: 10000, canRaise: false })).toContain('L’enveloppe n’est pas relevée : votre compte ne peut pas modifier la fiche du projet.');
+    expect(preview(method(), {}, null)).toContain('Enveloppe non saisie : rien à relever.');
     const noField = method();
     delete (noField.modules!.finance as { budget: { envelopeField?: string } }).budget.envelopeField;
-    const html = preview(noField, {}, { value: 10000, canRaise: true });
+    const html = preview(noField);
     expect(html).toContain('Pas d’enveloppe dans la méthode : seule la ligne est créée.');
     expect(html).not.toContain('→');
     expect(calls).toEqual([]);
   });
 
   it('l’aperçu garde le rev du projet lu au moment de l’ouverture', () => {
-    expect(B.budgetPreviewOf(method(), row, { value: 10000, rev: 4, canRaise: true })!.projectRev).toBe(4);
+    expect(B.budgetPreviewOf(method(), row, { value: 10000, rev: 4 })!.projectRev).toBe(4);
   });
 
   it('plusieurs types : la personne choisit ; champ obligatoire demandé, confirmation fermée tant qu’il manque', () => {

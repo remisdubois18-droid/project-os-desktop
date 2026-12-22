@@ -1,9 +1,8 @@
 /**
  * BAO-12, relance 1 — écriture d'une case de la matrice RACI (`applyRaciChange`), client d'API simulé.
- * - la relecture part par `call` (V1 sans comptes ni droits, D-428 : plus d'appel épinglé) ; créations et retraits partent
+ * - la relecture part par `call` ; créations et retraits partent
  *   dans **un seul lot** (`withBatch`, DATA-01, D-351 : « lot » dans les relevés ci-dessous) ;
  * - l'activité ou la partie prenante disparue entre le choix et l'écriture : rien n'est écrit, et c'est **dit** ;
- * - un plan qui demande un retrait n'est pas lancé sans le droit de retirer ;
  * - un échec en chemin annule le lot : rien n'est écrit, et c'est dit.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -47,7 +46,7 @@ describe('écriture d’une case de la matrice RACI', () => {
   it('relecture par `call` ; création puis retrait dans un seul lot', async () => {
     const applyRaciChange = await load();
     impl = (method) => (method === 'links.list' ? [lien('l-c', RACI_KINDS.C), lien('l-autre', 'depends_on')] : null);
-    const r = await applyRaciChange({ ...base, target: 'A', mayRemove: true });
+    const r = await applyRaciChange({ ...base, target: 'A' });
     expect(r).toEqual({ done: 2, total: 2, failure: null });
     expect(pinned).toEqual([
       { account: 'direct', method: 'links.list', params: { projectId: 'p' } },
@@ -60,26 +59,18 @@ describe('écriture d’une case de la matrice RACI', () => {
   it('activité disparue entre le choix et l’écriture : rien n’est écrit, aucun appel, et c’est dit', async () => {
     const applyRaciChange = await load();
     impl = () => [];
-    const r = await applyRaciChange({ ...base, items: [claire, { ...action, deletedAt: '2026-11-19T10:00:00Z' }], target: 'A', mayRemove: true });
+    const r = await applyRaciChange({ ...base, items: [claire, { ...action, deletedAt: '2026-11-19T10:00:00Z' }], target: 'A' });
     expect(r.done).toBe(0);
-    expect(r.failure).toBe('Le changement n’a pas été fait : l’activité de cette case n’est plus dans le projet (supprimée, d’un type sorti de la matrice, ou plus lue avec vos droits).');
+    expect(r.failure).toBe('Le changement n’a pas été fait : l’activité de cette case n’est plus dans le projet (supprimée, ou d’un type sorti de la matrice).');
     expect(pinned).toEqual([]);
   });
 
   it('partie prenante disparue : rien n’est écrit, et c’est dit', async () => {
     const applyRaciChange = await load();
     impl = () => [];
-    const r = await applyRaciChange({ ...base, items: [action], target: null, mayRemove: true });
-    expect(r.failure).toBe('Le changement n’a pas été fait : la partie prenante de cette case n’est plus dans le projet (supprimée, ou plus lue avec vos droits).');
+    const r = await applyRaciChange({ ...base, items: [action], target: null });
+    expect(r.failure).toBe('Le changement n’a pas été fait : la partie prenante de cette case n’est plus dans le projet (supprimée).');
     expect(pinned).toEqual([]);
-  });
-
-  it('plan qui demande un retrait, sans le droit de retirer : rien n’est créé', async () => {
-    const applyRaciChange = await load();
-    impl = (method) => (method === 'links.list' ? [lien('l-c', RACI_KINDS.C)] : null);
-    const r = await applyRaciChange({ ...base, target: 'A', mayRemove: false });
-    expect(r).toEqual({ done: 0, total: 2, failure: 'Le changement n’a pas été fait : il demande de retirer une lettre, et il vous manque le droit de supprimer un lien.' });
-    expect(pinned.map((c) => c.method)).toEqual(['links.list']);
   });
 
   it('retrait refusé après la création : le lot est annulé, rien n’est écrit, l’erreur du noyau citée', async () => {
@@ -89,7 +80,7 @@ describe('écriture d’une case de la matrice RACI', () => {
       if (method === 'links.delete') throw new Error('Lien introuvable.');
       return null;
     };
-    const r = await applyRaciChange({ ...base, target: 'A', mayRemove: true });
+    const r = await applyRaciChange({ ...base, target: 'A' });
     expect(r.done).toBe(0);
     expect(r.total).toBe(2);
     expect(r.failure).toBe('Le changement n’a pas été fait : Lien introuvable.');
@@ -99,7 +90,7 @@ describe('écriture d’une case de la matrice RACI', () => {
   it('doublon : garder la lettre retire le lien en trop, sans rien créer', async () => {
     const applyRaciChange = await load();
     impl = (method) => (method === 'links.list' ? [lien('l-1', RACI_KINDS.R), lien('l-2', RACI_KINDS.R)] : null);
-    expect(await applyRaciChange({ ...base, target: 'R', mayRemove: true })).toEqual({ done: 1, total: 1, failure: null });
+    expect(await applyRaciChange({ ...base, target: 'R' })).toEqual({ done: 1, total: 1, failure: null });
     expect(pinned.map((c) => [c.method, c.params])).toEqual([
       ['links.list', { projectId: 'p' }],
       ['links.delete', { id: 'l-2' }],
@@ -109,7 +100,7 @@ describe('écriture d’une case de la matrice RACI', () => {
   it('rien à faire (lettre déjà là) : aucune écriture, aucun message', async () => {
     const applyRaciChange = await load();
     impl = (method) => (method === 'links.list' ? [lien('l-c', RACI_KINDS.C)] : null);
-    expect(await applyRaciChange({ ...base, target: 'C', mayRemove: false })).toEqual({ done: 0, total: 0, failure: null });
+    expect(await applyRaciChange({ ...base, target: 'C' })).toEqual({ done: 0, total: 0, failure: null });
     expect(pinned.map((c) => c.method)).toEqual(['links.list']);
     expect(batches).toEqual([]);
   });

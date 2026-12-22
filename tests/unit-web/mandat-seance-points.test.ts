@@ -239,11 +239,6 @@ describe('L2bis-D4 : schémas natifs projetés', () => {
     expect((await slides.projectDocuments('p1', ask)).map((d) => d.item.id)).toEqual(['pdf1']);
   });
 
-  it('sans droit de lister les schémas : ni schémas ni documents', async () => {
-    const ask = (async (m: string) => (m === 'documents.list' ? [summary('pdf1')] : null)) as never;
-    expect(await slides.projectSlideDocuments('p1', ask)).toEqual({ documents: [], diagrams: [] });
-  });
-
   it('un schéma s’ouvre comme une image : SVG du noyau (version rangée relue), libellés en texte', async () => {
     const log: Array<[string, unknown]> = [];
     const content = { schemaVersion: 1, kind: 'mindmap', nodes: [{ id: 'n1', label: 'Déploiement <tablettes>', x: 0, y: 0 }], edges: [] };

@@ -112,12 +112,11 @@ describe('sources : le composant ne fait qu’appeler ces gestes', () => {
     expect(source('SendByMail.tsx')).not.toMatch(/[^A-Za-z]call\(/);
     expect(source('routes.ts')).not.toMatch(/connectors\.(mailPreviewSend|mailSend|m365MailPreview|m365MailSend)/);
   });
-  it('le composant passe la saisie à la clé, à l’aperçu et à l’envoi, et écoute les avis', () => {
+  it('le composant passe la saisie à la clé, à l’aperçu et à l’envoi', () => {
     const box = source('SendByMail.tsx');
     expect(box).toContain('inputKeyOf(what)');
     expect(box).toContain('askPreview(inputKey, what)');
     expect(box).toContain('attemptSend(state, inputKey, what)');
-    expect(box).toContain("onAppEvent('data.changed', (notices) => setState((s) => afterNotices(s, notices)))");
     expect(box).toContain('useEffect(() => setState((s) => afterInput(s, inputKey)), [inputKey])');
   });
 });

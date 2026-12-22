@@ -1,25 +1,23 @@
 /**
  * Chantier BAO-12 — matrice RACI d'un projet. Lignes : les activités (types choisis par la méthode) ; colonnes : les parties
  * prenantes ; une lettre = un lien du noyau (`links.create` / `links.delete`, tels quels). Calcul par la règle pure
- * `computeRaciMatrix` sur `ctx.items` (éléments que le compte lit) : un lien vers un élément supprimé n'est pas montré.
+ * `computeRaciMatrix` sur `ctx.items` : un lien vers un élément supprimé n'est pas montré.
  *
- * Les liens sont toujours lus (V1 sans comptes ni droits, D-428) ; un projet en lecture seule n'offre aucune écriture
- * (`raciWriteRights`).
+ * Un projet en lecture seule n'offre aucune écriture.
  * Écriture (`applyRaciChange`) : un changement à la fois, chacun relisant d'abord les liens ; la nouvelle lettre est créée
  * **puis** l'ancienne retirée ; après un échec, l'écran relit et montre l'état réel (deux lettres peuvent rester : « à
- * corriger »). Retirer ou changer demande le droit de supprimer un lien, distinct du droit d'en créer : sans lui, seules les
- * cellules vides se remplissent, et l'écran le dit.
+ * corriger »).
  * Une même lettre portée par deux liens (le même lien créé sur deux postes) est dite « en double », avec le geste qui retire
  * le lien en trop.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeNotice, Link } from '../../../core/contracts/entities';
 import { projectWritable } from '../../../core/domain/project-writable';
-import { RACI_LABELS, RACI_LETTERS, computeRaciMatrix, isRaciKind, raciWriteRights, type RaciCell, type RaciLetter, type RaciScope, type StakeholdersConfig } from '../../../core/stakeholders';
+import { RACI_LABELS, RACI_LETTERS, computeRaciMatrix, isRaciKind, type RaciCell, type RaciLetter, type RaciScope, type StakeholdersConfig } from '../../../core/stakeholders';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
-import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
+import { ErrorBanner, FormField, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { applyRaciChange } from './raci-write';
 
@@ -33,20 +31,17 @@ function lettersText(cell: RaciCell): string {
 
 /**
  * Liste d'une case. Elle n'est jamais désactivée pendant une écriture (elle perdrait le focus du clavier) : la valeur choisie
- * est montrée tout de suite (`pending`), puis l'écran relit l'état réel. Sans droit de retrait, une case remplie ne propose
- * que sa lettre (la liste reste, pour garder le focus).
+ * est montrée tout de suite (`pending`), puis l'écran relit l'état réel.
  */
 function CellControl({
   cell,
   label,
-  canRemove,
   pending,
   onChange,
   onLeave,
 }: {
   cell: RaciCell;
   label: string;
-  canRemove: boolean;
   pending: RaciLetter | '' | undefined;
   onChange: (target: RaciLetter | null) => void;
   /** La liste perd le focus : le choix en attente est écrit tout de suite. */
@@ -81,13 +76,13 @@ function CellControl({
         </>
       ) : (
         <>
-          {(canRemove || current === '') && <option value="">—</option>}
-          {RACI_LETTERS.filter((l) => canRemove || current === '' || l === current).map((l) => (
+          <option value="">—</option>
+          {RACI_LETTERS.map((l) => (
             <option key={l} value={l}>
               {l}
             </option>
           ))}
-          {canRemove && current !== '' && cell.duplicates > 0 && <option value="dedupe">Retirer le doublon de {current}</option>}
+          {current !== '' && cell.duplicates > 0 && <option value="dedupe">Retirer le doublon de {current}</option>}
         </>
       )}
     </select>
@@ -104,8 +99,6 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
   const def = ctx.method.definition;
   const items = ctx.items;
   const [scope, setScope] = useState<RaciScope>('open');
-  /** Geste explicite : essayer d'écrire malgré un droit « selon l'élément ». */
-  const [writeAnyway, setWriteAnyway] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   /** Valeurs choisies en attente d'écriture, par case : montrées tout de suite, effacées quand l'écran a relu l'état réel. */
   const [pending, setPending] = useState<Record<string, RaciLetter | ''>>({});
@@ -114,8 +107,6 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
   /** Dernier choix de chaque case, pas encore écrit : au clavier, chaque flèche change la liste ; seule la dernière valeur compte. */
   const targets = useRef(new Map<string, { cell: RaciCell; target: RaciLetter | null }>());
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  /** Droit de retirer un lien, tel que la dernière lecture l'a établi (lu par la file d'écritures). */
-  const mayRemove = useRef(false);
   /** Éléments du projet au moment d'écrire (pas ceux du moment du choix) : une activité supprimée entre-temps est vue. */
   const latestItems = useRef(items);
   latestItems.current = items;
@@ -147,7 +138,7 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
       waiting.current++;
       queue.current = queue.current.then(async () => {
         try {
-          const result = await applyRaciChange({ projectId, def, config, items: latestItems.current, cell, target, mayRemove: mayRemove.current });
+          const result = await applyRaciChange({ projectId, def, config, items: latestItems.current, cell, target });
           if (result.failure) setFailure(result.failure);
         } finally {
           waiting.current--;
@@ -183,8 +174,6 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
 
   const matrix = computeRaciMatrix(def, config, ctx.items, links.filter((l) => isRaciKind(l.kind)), { scope });
   const writable = projectWritable(ctx.project);
-  const { canCreate, canRemove, notice } = raciWriteRights({ writable, create: 'yes', remove: 'yes', tryAnyway: writeAnyway });
-  mayRemove.current = canRemove;
 
   return (
     <section className="stk-block" aria-labelledby="stk-raci-title" data-stk="raci">
@@ -200,35 +189,11 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
       <p className="small" data-stk="raci-legende">
         {RACI_LETTERS.map((l) => `${l} = ${RACI_LABELS[l]}`).join(' ; ')}. Une lettre par case. Lignes : {activityLabels}.
       </p>
-      {notice === 'read-only' ? (
+      {!writable && (
         <p className="small muted" role="status" data-stk="raci-lecture">
           Projet en lecture seule : la matrice ne peut pas être modifiée.
         </p>
-      ) : notice === 'no-create' ? (
-        <p className="small muted" role="status" data-stk="raci-lecture">
-          Matrice en lecture : vous n’avez pas le droit de créer un lien dans ce projet.
-        </p>
-      ) : notice === 'ask-create' ? (
-        <div className="banner banner-warning" role="status" data-stk="raci-ecriture-partielle">
-          <p>
-            Matrice en lecture : vos droits d’écriture dépendent de l’élément. Poser une lettre demande le droit de créer un lien pour tout le projet ; un essai
-            refusé est inscrit au Journal.
-          </p>
-          <Button onClick={() => setWriteAnyway(true)}>Essayer de modifier quand même</Button>
-        </div>
-      ) : notice === 'ask-remove' ? (
-        <div className="banner banner-warning" role="status" data-stk="raci-retrait-partiel">
-          <p>
-            Vous pouvez poser une lettre dans une case vide. Changer ou retirer une lettre demande de supprimer un lien, et ce droit dépend de l’élément : rien
-            n’est tenté sans votre accord ; un essai refusé est inscrit au Journal.
-          </p>
-          <Button onClick={() => setWriteAnyway(true)}>Essayer de changer ou de retirer quand même</Button>
-        </div>
-      ) : notice === 'no-remove' ? (
-        <p className="banner banner-warning" role="status" data-stk="raci-sans-retrait">
-          Vous pouvez poser une lettre dans une case vide, mais ni la changer ni la retirer : il vous manque le droit de supprimer un lien.
-        </p>
-      ) : null}
+      )}
       {failure && (
         <p className="banner banner-error" role="alert" data-stk="raci-echec">
           {failure}
@@ -243,7 +208,7 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
       {matrix.duplicates > 0 && (
         <p className="banner banner-warning" role="status" data-stk="raci-doublons">
           <strong>À corriger : {plural(matrix.duplicates, 'case porte', 'cases portent')} deux fois la même lettre.</strong> Cela arrive quand deux postes ont posé la
-          même lettre avant de se synchroniser. {canRemove ? 'Dans la case « en double », choisissez « Retirer le doublon ».' : 'Retirer le doublon demande le droit de supprimer un lien.'}
+          même lettre avant de se synchroniser. {writable ? 'Dans la case « en double », choisissez « Retirer le doublon ».' : ''}
         </p>
       )}
       {matrix.columns.length === 0 ? (
@@ -278,11 +243,10 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
                   </th>
                   {r.cells.map((cell, i) => {
                     const column = matrix.columns[i]!;
-                    const editable = canCreate && (canRemove || !cell.conflict);
                     return (
                       <td key={cell.stakeholderId} data-stakeholder={column.ref} data-letters={cell.letters.map((l) => l.letter).join('')} data-duplicates={cell.duplicates} className={cell.conflict || cell.duplicates > 0 ? 'stk-raci-conflict' : undefined}>
-                        {editable ? (
-                          <CellControl cell={cell} label={`${r.activity.title} — ${column.title}`} canRemove={canRemove} pending={pending[cellKey(cell)]} onChange={(t) => change(cell, t)} onLeave={() => flush(cellKey(cell))} />
+                        {writable ? (
+                          <CellControl cell={cell} label={`${r.activity.title} — ${column.title}`} pending={pending[cellKey(cell)]} onChange={(t) => change(cell, t)} onLeave={() => flush(cellKey(cell))} />
                         ) : cell.letters.length === 0 ? (
                           <span className="muted">
                             <span aria-hidden="true">—</span>

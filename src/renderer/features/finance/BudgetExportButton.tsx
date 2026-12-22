@@ -2,7 +2,7 @@
  * BAO-8, étape 2 (UC-18 ; UC-17 en lecture) — « Exporter… » de l'onglet Budget : PDF ou Excel par `finance.exportBudget`,
  * dans la boîte commune des exports d'écran (`ScreenExportButton`, BAO-16). Case « Inclure les risques » : la demande des
  * risques part si elle est cochée. Le serveur relit tout : l'écran n'envoie que des choix.
- * Étape 4d (D-271, réponses 14 et 20) : l'historique des dépassements (`overrunHistory`) est toujours demandé (V1 sans droits, D-428).
+ * Étape 4d (D-271, réponses 14 et 20) : l'historique des dépassements (`overrunHistory`) est toujours demandé.
  */
 import { useState } from 'react';
 import type { ScreenExportFormat } from '../../../core/contracts/api/documents-exports';
@@ -13,9 +13,9 @@ import { ScreenExportButton } from '../../components/print/ScreenExportDialog';
 export const BUDGET_EXPORT_NOTES = [
   'Une seule feuille ou un seul document, par blocs : chiffres, prévision, alertes, par année, par nature, par catégorie, par état, lignes et explications.',
   'Dans le classeur Excel, un montant est un nombre au format de la devise du budget : Excel peut l’additionner.',
-  'Le fichier ne contient que les lignes et les risques que votre compte lit.',
-  'Le tableau « Dépassements » liste les dépassements passés et présents des lignes dont votre compte lit l’historique, avec leurs causes et qui les a traités ; pour une autre ligne, l’état présent seulement.',
-  'Le total du coût des ressources y figure seulement si votre compte lit les taux des personnes (jamais une personne ni un taux) : transmettez alors le fichier en connaissance de cause.',
+  'Le fichier contient les lignes du budget, et le registre des risques si vous l’incluez.',
+  'Le tableau « Dépassements » liste les dépassements passés et présents des lignes, avec leurs causes et qui les a traités.',
+  'Le total du coût des ressources y figure si des taux sont saisis, sans nommer une personne ni un taux. Transmettez alors le fichier en connaissance de cause.',
 ];
 
 /**
@@ -36,9 +36,7 @@ export async function sendBudgetExport(
   args: { format: ScreenExportFormat; targetPath: string; overwrite: boolean; withRisks: boolean },
   deps: BudgetExportDeps = { call },
 ) {
-  const risks = args.withRisks;
-  const overrunHistory = true;
-  return deps.call('finance.exportBudget', { projectId, format: args.format, targetPath: args.targetPath, overwrite: args.overwrite, ...(risks ? { risks: true } : {}), ...(overrunHistory ? { overrunHistory: true } : {}) });
+  return deps.call('finance.exportBudget', { projectId, format: args.format, targetPath: args.targetPath, overwrite: args.overwrite, ...(args.withRisks ? { risks: true } : {}), overrunHistory: true });
 }
 
 export function BudgetExportButton({ projectId, projectName, projectCode }: { projectId: string; projectName: string; projectCode: string | null }) {
@@ -50,8 +48,6 @@ export function BudgetExportButton({ projectId, projectName, projectCode }: { pr
         Inclure les risques
       </label>
       <ScreenExportButton
-        method="finance.exportBudget"
-        projectId={projectId}
         testId="budget"
         title="Exporter le budget"
         intro={`Le budget du projet à la date du jour${withRisks ? ', avec le registre des risques' : ''}.`}

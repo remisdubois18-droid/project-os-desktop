@@ -32,7 +32,7 @@ const summary = async (documentId: string) => {
 describe('suites-libelles, point 7 — Journal de la génération', () => {
   it('note de cadrage : « 13 sections à rédiger », jamais comptées comme valeurs absentes', async () => {
     const projectId = (await app.call('projects.create', { name: 'Messagerie fictive', code: 'SVC', methodKey: services_2_2_0.key, fields: { chef_projet: 'Claire Martin' } })).id;
-    const r = await createDeliverable(stepCall, { libraryKey: 'generique.note_cadrage', def: services_2_2_0, docTypeKey: 'document', writeRefusal: null });
+    const r = await createDeliverable(stepCall, { libraryKey: 'generique.note_cadrage', def: services_2_2_0, docTypeKey: 'document' });
     if (!r.ok) throw new Error('livrable non créé');
     const g = await app.call('documents.generate', { projectId, templateId: r.templateId, title: 'Note de cadrage' });
     const toWrite = g.report.missing.filter(isRedactionMissing).length;
@@ -47,7 +47,7 @@ describe('suites-libelles, point 7 — Journal de la génération', () => {
 
   it('une vraie valeur absente (code du projet vide) reste dite à part des sections à rédiger', async () => {
     const projectId = (await app.call('projects.create', { name: 'Messagerie fictive', methodKey: services_2_2_0.key })).id;
-    const r = await createDeliverable(stepCall, { libraryKey: 'generique.note_cadrage', def: services_2_2_0, docTypeKey: 'document', writeRefusal: null });
+    const r = await createDeliverable(stepCall, { libraryKey: 'generique.note_cadrage', def: services_2_2_0, docTypeKey: 'document' });
     if (!r.ok) throw new Error('livrable non créé');
     const g = await app.call('documents.generate', { projectId, templateId: r.templateId, title: 'Note de cadrage' });
     const absent = g.report.missing.filter((m) => !isRedactionMissing(m)).length;

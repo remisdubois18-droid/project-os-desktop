@@ -1,10 +1,10 @@
 /**
  * Onglet « Points d'avancement » (BAO-7, UC-15) : liste datée des points (météo, commentaire, auteur), « Nouveau point » et
  * « Modifier la météo ». La météo est **choisie par la personne** : le produit ne propose aucun niveau calculé ; il montre à
- * côté les retards et l'avancement du tableau de bord. Boutons absents sans droit (`readProjectRights`, sans trace).
+ * côté les retards et l'avancement du tableau de bord. Boutons d'écriture absents sur un projet qui ne se modifie pas.
  * Étape 2 : « Préparer le rapport » ouvre l'onglet « Communications » (le texte « Rapport d'avancement ou de comité » s'y
  * choisit ; ouverture directe sur ce texte : Demande BAO-7-D6) ; « Exporter en Word » écrit le fichier du rapport du point au
- * chemin choisi (`report.exportWord`, sections lues seulement si permises) ; étape 2 b : « Exporter en PDF », même texte
+ * chemin choisi (`report.exportWord`) ; étape 2 b : « Exporter en PDF », même texte
  * (`report.exportPdf`, application de bureau seulement : ailleurs, l'erreur `UNSUPPORTED` est dite). Étape 4 : « Exporter le diaporama » écrit la
  * présentation neutre de comité (`report.exportDeck`, mêmes données).
  *
@@ -13,13 +13,13 @@
  * incomplet » (L3.8-h) : ses rapports ne reprennent rien de la date du jour.
  *
  * MANDAT-AUTONOMIE, tranche l3-4 (D-288 ; L3.7-b, L3.8-d, S31) : « Nouveau point » propose de lier des **pièces** (documents du
- * projet que le compte lit, par identifiant, sans copie) ; « Voir la photographie » montre, sous le titre « Photographie du
+ * projet, par identifiant, sans copie) ; « Voir la photographie » montre, sous le titre « Photographie du
  * JJ/MM/AAAA », les indicateurs de comité gardés au jour du point (valeur, unité, date d'arrêté, règle, exclusions, sources lisibles)
  * et ses pièces, distincts du pilotage du jour (tableau de bord, « Aujourd'hui »).
  *
  * MANDAT-AUTONOMIE, tranche l3-4b (D-288 ; L3.8-e, L3.8-d, S31) : « Diffuser… » (geste explicite, `DiffuseDialog`) range l'export du
  * point dans les documents du projet et le rattache au point ; la photographie montre ses **éditions diffusées** (consultables dans
- * la visionneuse commune, `documents.viewVersion`, seulement si le compte peut l'appeler) et ses **pièces ajoutées après le point**
+ * la visionneuse commune, `documents.viewVersion`) et ses **pièces ajoutées après le point**
  * (« Ajouter des pièces… », distinctes des pièces figées). Diffuser n'est pas approuver (Q16).
  *
  * MANDAT-AUTONOMIE, tranche b3-notes (D-288 ; L2bis-B4, B5, B6, B8, B10) : « Notes et images du diaporama… » ouvre, sous le point, les
@@ -64,8 +64,8 @@ import { isPresentationName } from '../../components/viewer/viewer-text';
 import { typesWithTrait } from '../../../core/domain/method-model';
 import { projectWritable } from '../../../core/domain/project-writable';
 import type { ProjectContext } from '../types';
-import { concernsReports, permittedSections, useReportRights, type ReportRights } from './data';
-import { carrierAllowed, DiffuseDialog } from './DiffuseDialog';
+import { concernsReports, REPORT_SECTIONS, reportsWritable } from './data';
+import { DiffuseDialog } from './DiffuseDialog';
 import { carrierTitlesOf, chooseTarget, editionLine, EXPORT_KINDS, readCarriers, type Caller, type ExportKind } from './diffuse-steps';
 import { WeatherTag } from './Weather';
 
@@ -78,10 +78,9 @@ interface Draft {
 }
 
 /**
- * Pièces du point (tranche l3-4, L3.8-d) : documents du projet que le compte lit (`documents.list` lu seulement si permis, sans
- * trace), cochés par la personne ; liés par identifiant, aucun contenu copié. Sans droit de lecture des documents : dit.
- * Relecture R1 : une pièce cochée qui n'est plus listée (document supprimé, droit retiré, pendant que le formulaire est ouvert)
- * reste montrée, cochée, avec ce qui lui arrive : la personne la décoche et enregistre, sans perdre sa météo ni son commentaire.
+ * Pièces du point (tranche l3-4, L3.8-d) : documents du projet cochés par la personne ; liés par identifiant, aucun contenu copié.
+ * Relecture R1 : une pièce cochée qui n'est plus listée (document supprimé pendant que le formulaire est ouvert) reste montrée,
+ * cochée, avec ce qui lui arrive : la personne la décoche et enregistre, sans perdre sa météo ni son commentaire.
  */
 function PiecesChoice({
   projectId,
@@ -113,8 +112,6 @@ function PiecesChoice({
         <ErrorBanner error={docs.error} />
       ) : list === undefined ? (
         <Spinner />
-      ) : list === null ? (
-        <p className="small muted">Votre compte ne lit pas les documents du projet : aucune pièce ne peut être liée.</p>
       ) : list.length === 0 ? (
         <p className="small muted">Aucun document dans le projet.</p>
       ) : (
@@ -139,7 +136,7 @@ function PiecesChoice({
       {gone.map((id) => (
         <label key={id} className="report-piece-option" data-piece-gone="">
           <input type="checkbox" checked onChange={(e) => toggle(id, e.target.checked)} /> {seen.get(id) ?? 'Pièce cochée'}{' '}
-          <span className="small">— n’est plus un document que votre compte lit dans ce projet (supprimé, ou droit retiré) : décochez-la pour enregistrer le point.</span>
+          <span className="small">— n’est plus dans les documents de ce projet (document supprimé) : décochez-la pour enregistrer le point.</span>
         </label>
       ))}
     </fieldset>
@@ -148,9 +145,9 @@ function PiecesChoice({
 
 /**
  * Photographie d'un point (tranche l3-4, L3.7-b, L3.8-d, S31) : indicateurs de comité au jour du point et pièces, tels que le serveur
- * les rend au lecteur (`report.get`). Rien n'est recalculé ici ; une valeur absente dit pourquoi.
+ * les rend (`report.get`). Rien n'est recalculé ici ; une valeur absente dit pourquoi.
  */
-function PointPhotograph({ reportId, projectId, rights }: { reportId: string; projectId: string; rights: ReportRights | null }) {
+function PointPhotograph({ reportId, projectId, writable }: { reportId: string; projectId: string; writable: boolean }) {
   const got = useQuery(() => call('report.get', { id: reportId }), [reportId], concernsReports(projectId));
   const [viewing, setViewing] = useState<ReportEdition | null>(null);
   const [adding, setAdding] = useState(false);
@@ -197,7 +194,7 @@ function PointPhotograph({ reportId, projectId, rights }: { reportId: string; pr
       )}
       <h4>Pièces du point</h4>
       {pieces.length === 0 ? (
-        <p className="small muted" data-report-pieces="none">Aucune pièce liée à ce point que votre compte puisse lire.</p>
+        <p className="small muted" data-report-pieces="none">Aucune pièce liée à ce point.</p>
       ) : (
         <ul data-report-pieces="">
           {pieces.map((line, i) => (
@@ -209,7 +206,7 @@ function PointPhotograph({ reportId, projectId, rights }: { reportId: string; pr
       <h4>{ADDED_PIECES_TITLE}</h4>
       {added.length === 0 ? (
         <p className="small muted" data-report-added-pieces="none">
-          Aucune pièce ajoutée après le point que votre compte puisse lire.
+          Aucune pièce ajoutée après le point.
         </p>
       ) : (
         <ul data-report-added-pieces="">
@@ -218,7 +215,7 @@ function PointPhotograph({ reportId, projectId, rights }: { reportId: string; pr
           ))}
         </ul>
       )}
-      {rights?.addPieces &&
+      {writable &&
         (adding ? (
           <AddPiecesForm report={got.data} linked={linked} onDone={() => setAdding(false)} />
         ) : (
@@ -230,7 +227,7 @@ function PointPhotograph({ reportId, projectId, rights }: { reportId: string; pr
       <h4>Éditions diffusées</h4>
       {editions.length === 0 && !annex?.editionsRemoved ? (
         <p className="small muted" data-report-editions="none">
-          Aucune édition diffusée de ce point que votre compte puisse lire.
+          Aucune édition diffusée de ce point.
         </p>
       ) : (
         <ul data-report-editions="">
@@ -263,10 +260,6 @@ function EditionViewer({ projectId, edition, onClose }: { projectId: string; edi
         <ErrorBanner error={view.error} />
       ) : view.data === undefined ? (
         <Spinner />
-      ) : view.data === null ? (
-        <p className="small muted" role="note">
-          Votre compte ne peut pas ouvrir ce document dans Project OS.
-        </p>
       ) : failed ? (
         <ErrorBanner error={{ message: failed }} />
       ) : (
@@ -277,7 +270,7 @@ function EditionViewer({ projectId, edition, onClose }: { projectId: string; edi
 }
 
 /**
- * Pièces ajoutées après le point (tranche l3-4b, L3.8-d) : documents du projet que le compte lit, hors pièces déjà liées ; le point
+ * Pièces ajoutées après le point (tranche l3-4b, L3.8-d) : documents du projet, hors pièces déjà liées ; le point
  * est relu (révision, météo et commentaire) puis changé par `report.update`, en ajout seul. Refus (document supprimé…) : dit.
  */
 function AddPiecesForm({ report, linked, onDone }: { report: { id: string; projectId: string }; linked: ReadonlySet<string>; onDone(): void }) {
@@ -327,12 +320,9 @@ function AddPiecesForm({ report, linked, onDone }: { report: { id: string; proje
 }
 
 /**
- * Fenêtre « Diffuser… » ouverte sur un point : l'annexe lue par le compte et les documents qui acceptent encore une version
- * (`documents.list` : ni archivés ni supprimés ; droit exigé par le bouton) disent où ranger (nouvelle version ou nouveau document).
- * Tranche l3-5b : les éléments de ces documents donnent les porteurs d'un document attendu, relus (`documents.get`) avant tout export,
- * seulement avec les droits de les lire et d'y importer une version (lus sans trace ; lecture des droits en échec : aucun porteur, le
- * chemin par défaut reste ouvert). Relance 1 (B1) : les titres des porteurs listés, quels que soient les droits, disent si la dernière
- * édition d'un format est dans un porteur.
+ * Fenêtre « Diffuser… » ouverte sur un point : l'annexe du point et les documents qui acceptent encore une version (`documents.list` : ni
+ * archivés ni supprimés) disent où ranger (nouvelle version ou nouveau document). Les porteurs d'un document attendu sont relus
+ * (`documents.get`) avant tout export ; leurs titres disent si la dernière édition d'un format est dans un porteur.
  */
 function DiffuseFor({
   projectId,
@@ -353,7 +343,7 @@ function DiffuseFor({
   const got = useQuery(() => call('report.get', { id: report.id }), [report.id]);
   const docs = useQuery(async () => {
     const list = await call('documents.list', { projectId });
-    const carriers = await readCarriers(call as Caller, def, list, await carrierAllowed(projectId));
+    const carriers = await readCarriers(call as Caller, def, list);
     return { list, carriers, titles: carrierTitlesOf(def, list) };
   }, [projectId, def]);
   const error = got.error ?? docs.error;
@@ -608,7 +598,7 @@ let nextImageId = 1;
  * Choix du diaporama d'un point (tranche b3-notes) : notes par diapositive, provenance, frise des jalons, images. Tout est facultatif ;
  * les choix sont gardés avec le point à la fermeture du panneau (tranche b3-editeur).
  */
-function DeckChoices({ projectId, notKept = false, draft, update, onClose }: { projectId: string; notKept?: boolean; draft: DeckDraft; update(change: (d: DeckDraft) => DeckDraft): void; onClose(): void }) {
+function DeckChoices({ projectId, draft, update, onClose }: { projectId: string; draft: DeckDraft; update(change: (d: DeckDraft) => DeckDraft): void; onClose(): void }) {
   // Mises à jour fonctionnelles : une image ajoutée après son encodage ne reprend pas un brouillon ancien (saisie gardée).
   const onChange = (d: Partial<DeckDraft>) => update((prev) => ({ ...prev, ...d }));
   const id = useId();
@@ -653,13 +643,7 @@ function DeckChoices({ projectId, notKept = false, draft, update, onClose }: { p
   return (
     <div className="card report-deck-choices" data-testid="report-deck-choices" role="group" aria-label="Notes et images du diaporama">
       <h3>Notes et images du diaporama</h3>
-      {notKept ? (
-        <p className="small" role="note" data-deck-not-kept="">
-          Votre compte ne lit pas tout le projet et son budget : les notes et images gardées avec ce point ne vous sont pas montrées, et ces choix-ci ne sont pas gardés. Ils servent à « Exporter le diaporama » et au diaporama de « Diffuser… » tant que cet onglet reste ouvert.
-        </p>
-      ) : (
-        <p className="small muted">Facultatif. Ces choix sont gardés avec le point (à la fermeture de ce panneau) ; ils servent à « Exporter le diaporama » et au diaporama de « Diffuser… » de ce point. Sans choix, le diaporama reste celui d’avant.</p>
-      )}
+      <p className="small muted">Facultatif. Ces choix sont gardés avec le point (à la fermeture de ce panneau) ; ils servent à « Exporter le diaporama » et au diaporama de « Diffuser… » de ce point. Sans choix, le diaporama reste celui d’avant.</p>
       <fieldset>
         <legend>Notes de l’orateur</legend>
         <p className="small muted">Les notes voyagent avec le fichier diffusé ; elles ne sont pas montrées sur les diapositives.</p>
@@ -808,7 +792,7 @@ export function prepareMeetingFromPoint(ctx: Pick<ProjectContext, 'showTab'>, re
 
 /**
  * Bouton « Préparer la réunion de comité… » d'un point : offert seulement si la méthode a un type de réunion et que le projet est
- * modifiable (la réunion peut devoir être créée). Les droits fins restent contrôlés par l'onglet « Réunions » et le serveur.
+ * modifiable (la réunion peut devoir être créée).
  */
 export function PrepareMeetingAction({ ctx, reportId, reportDate }: { ctx: ProjectContext; reportId: string; reportDate: string }) {
   // Méthode inconnue (contexte partiel) : aucun bouton plutôt qu'une supposition.
@@ -824,8 +808,8 @@ export function PrepareMeetingAction({ ctx, reportId, reportDate }: { ctx: Proje
 export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
   const projectId = ctx.project.id;
   const toast = useToast();
-  const rights = useReportRights(ctx.project);
-  const list = useQuery(async () => (await call('report.list', { projectId })) ?? null, [projectId], concernsReports(projectId));
+  const writable = reportsWritable(ctx.project);
+  const list = useQuery(() => call('report.list', { projectId }), [projectId], concernsReports(projectId));
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [shown, setShown] = useState<string | null>(null);
@@ -836,8 +820,6 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
   // Tranche b3-editeur : choix gardés avec chaque point (forme comparée) et points diffusés en diaporama (choix figés).
   const [savedDecks, setSavedDecks] = useState<Readonly<Record<string, string | null>>>({});
   const [frozenDecks, setFrozenDecks] = useState<Readonly<Record<string, boolean>>>({});
-  // Relance 1 (C2) : points dont les choix gardés ne sont pas lus par ce compte (ils ne sont alors ni montrés ni remplacés).
-  const [hiddenDecks, setHiddenDecks] = useState<Readonly<Record<string, boolean>>>({});
   const [deckError, setDeckError] = useState<ApiError | null>(null);
 
   /**
@@ -858,7 +840,6 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
         setDecks((prev) => ({ ...prev, [r.id]: prev[r.id] ?? deckDraftOf(got.deck) }));
         setSavedDecks((prev) => ({ ...prev, [r.id]: got.deck ? JSON.stringify(got.deck) : null }));
         setFrozenDecks((prev) => ({ ...prev, [r.id]: got.deckFrozen === true }));
-        setHiddenDecks((prev) => ({ ...prev, [r.id]: got.deckHidden === true }));
       } catch (e) {
         setDeckError(e as ApiError);
         return;
@@ -881,7 +862,7 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
    */
   const persistDeck = async (r: ProgressReportSummary): Promise<boolean> => {
     const draft = decks[r.id];
-    if (draft === undefined || frozenDecks[r.id] || hiddenDecks[r.id]) return true;
+    if (draft === undefined || frozenDecks[r.id]) return true;
     const key = deckKey(draft);
     if (key === (savedDecks[r.id] ?? null)) return true;
     try {
@@ -939,7 +920,7 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
     try {
       const target = await chooseTarget(call as Caller, kind, ctx.project.name, r);
       if (!target) return;
-      const params = { projectId, reportId: r.id, targetPath: target.path, overwrite: target.replaceConfirmed, sections: await permittedSections(projectId) };
+      const params = { projectId, reportId: r.id, targetPath: target.path, overwrite: target.replaceConfirmed, sections: REPORT_SECTIONS };
       const done = await withDeck(call as Caller, kind === 'deck' ? deckParams(decks[r.id]) : undefined)(k.method, params);
       toast.success(`${k.done} enregistré : ${done.written.path}`);
     } catch (e) {
@@ -952,7 +933,7 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
     <div className="reports-tab" data-testid="reports-tab">
       <div className="reports-toolbar">
         <h2>Points d’avancement</h2>
-        {rights?.create && !creating && (
+        {writable && !creating && (
           <Button variant="primary" onClick={() => setCreating(true)}>
             Nouveau point
           </Button>
@@ -976,10 +957,8 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
       {deckError && <ErrorBanner error={deckError} />}
       {rows === undefined ? (
         !list.error && <Spinner />
-      ) : rows === null ? (
-        <p className="muted small">Vous ne pouvez pas lire les points d’avancement de ce projet.</p>
       ) : rows.length === 0 ? (
-        <EmptyState title="Aucun point d’avancement.">{rights?.create ? 'Faites un premier point pour poser la météo du projet.' : null}</EmptyState>
+        <EmptyState title="Aucun point d’avancement.">{writable ? 'Faites un premier point pour poser la météo du projet.' : null}</EmptyState>
       ) : (
         <ul className="report-list">
           {rows.map((r) => (
@@ -1006,7 +985,7 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
                 <>
                   {r.weatherNote && <p className="weather-note">{r.weatherNote}</p>}
                   <div className="reports-actions">
-                    {rights?.update && (
+                    {writable && (
                       <Button size="sm" variant="ghost" onClick={() => setEditing(r.id)} aria-label={`Modifier la météo du point du ${formatDateFr(r.reportDate)}`}>
                         Modifier la météo
                       </Button>
@@ -1040,8 +1019,8 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
                     >
                       Notes et images du diaporama…
                     </Button>
-                    {/* Tranche l3-4b (L3.8-e) : geste explicite, seulement avec les droits de changer le point et de ranger un document. */}
-                    {rights?.diffuse && (
+                    {/* Tranche l3-4b (L3.8-e) : geste explicite, seulement sur un projet modifiable. */}
+                    {writable && (
                       <Button
                         size="sm"
                         variant="ghost"
@@ -1066,7 +1045,7 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
                     >
                       {shown === r.id ? 'Masquer la photographie' : 'Voir la photographie'}
                     </Button>
-                    {rights?.remove && (
+                    {writable && (
                       <Button size="sm" variant="ghost" onClick={() => void remove(r)} aria-label={`Mettre à la corbeille le point du ${formatDateFr(r.reportDate)}`}>
                         Mettre à la corbeille
                       </Button>
@@ -1076,14 +1055,14 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
                     (frozenDecks[r.id] ? (
                       <FrozenDeckChoices draft={decks[r.id] ?? EMPTY_DECK} onClose={() => setDeckOpen(null)} />
                     ) : (
-                      <DeckChoices projectId={projectId} notKept={hiddenDecks[r.id] === true} draft={decks[r.id] ?? EMPTY_DECK} update={(change) => setDecks((prev) => ({ ...prev, [r.id]: change(prev[r.id] ?? EMPTY_DECK) }))} onClose={() => void toggleDeck(r)} />
+                      <DeckChoices projectId={projectId} draft={decks[r.id] ?? EMPTY_DECK} update={(change) => setDecks((prev) => ({ ...prev, [r.id]: change(prev[r.id] ?? EMPTY_DECK) }))} onClose={() => void toggleDeck(r)} />
                     ))}
                   {deckOpen !== r.id && deckSummary(decks[r.id]) && (
                     <p className="small muted" data-deck-summary="">
                       {deckSummary(decks[r.id])}
                     </p>
                   )}
-                  {shown === r.id && <PointPhotograph reportId={r.id} projectId={projectId} rights={rights} />}
+                  {shown === r.id && <PointPhotograph reportId={r.id} projectId={projectId} writable={writable} />}
                 </>
               )}
             </li>

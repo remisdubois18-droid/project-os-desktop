@@ -8,12 +8,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { readButtonContext, type RunCall } from '../../src/renderer/features/projects/views/automation-run';
-import { createdNextOf, CREATED_REV, isStatusRun, runStatusRepeat, undoStatusRepeat, type StatusRepeatRights } from '../../src/renderer/features/projects/status-repeat/status-repeat-run';
+import { createdNextOf, CREATED_REV, isStatusRun, runStatusRepeat, undoStatusRepeat } from '../../src/renderer/features/projects/status-repeat/status-repeat-run';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const RULE = { unit: 'month', every: 1, anchorDay: 10 } as const;
-const RIGHTS: StatusRepeatRights = { readLabels: true, readChecklist: true, attachLabels: true, addEntries: true, addLists: true, placeCard: true, reorder: true, create: true, press: true };
-const READ = { labels: true, done: true, templates: false };
 let env: TestEnv;
 afterEach(() => env?.cleanup());
 const callOf = (app: BackendApp): RunCall => (m, p) => (app.call as (m: string, p: unknown) => Promise<unknown>)(m, p);
@@ -31,8 +29,8 @@ async function advanced() {
   const def = (await app.call('projects.get', { id: projectId })).method.definition as MethodDefinition;
   const it0 = await app.call('items.get', { id: action.id });
   await app.call('items.transition', { id: action.id, rev: it0.rev, to: 'fait' });
-  const ctx = await readButtonContext(callOf(app), { projectId, viewKey: 'kanban', def, me: 'Moi', read: READ });
-  const r = await runStatusRepeat(callOf(app), { ctx, item: await app.call('items.get', { id: action.id }), series, rule: RULE, today: '2026-03-10', station: 'poste-A', rights: RIGHTS });
+  const ctx = await readButtonContext(callOf(app), { projectId, viewKey: 'kanban', def, me: 'Moi' });
+  const r = await runStatusRepeat(callOf(app), { ctx, item: await app.call('items.get', { id: action.id }), series, rule: RULE, today: '2026-03-10', station: 'poste-A' });
   const run = (await app.call('automation.list', { projectId })).runs[0]!;
   return { app, projectId, action, def, r, run };
 }
@@ -47,7 +45,7 @@ describe('BAO-18 relance 1 : « Annuler » depuis la fenêtre « Automatisations
     expect(isStatusRun(def, items, run)).toBe(true);
     // Une exécution dont la carte n'est pas lisible n'est pas prise pour une action à statuts sur une supposition.
     expect(isStatusRun(def, [], run)).toBe(false);
-    const out = await undoStatusRepeat(callOf(app), { projectId, run, nextId: createdNextOf(run)!, nextRev: CREATED_REV, state: await app.call('automation.list', { projectId }), rights: { trash: true, press: true } });
+    const out = await undoStatusRepeat(callOf(app), { projectId, run, nextId: createdNextOf(run)!, nextRev: CREATED_REV, state: await app.call('automation.list', { projectId }) });
     expect(out).toMatchObject({ ok: true, trashed: true });
     expect((await app.call('items.get', { id: r.next!.id })).deletedAt).not.toBeNull();
     expect((await app.call('board.getArchive', { projectId, viewKey: 'kanban' })).cards).toEqual([]);
@@ -59,7 +57,7 @@ describe('BAO-18 relance 1 : « Annuler » depuis la fenêtre « Automatisations
     const { app, projectId, r, run } = await advanced();
     const n = await app.call('items.get', { id: r.next!.id });
     await app.call('items.update', { id: n.id, rev: n.rev, title: 'Relevé de mars' });
-    const out = await undoStatusRepeat(callOf(app), { projectId, run, nextId: n.id, nextRev: CREATED_REV, state: await app.call('automation.list', { projectId }), rights: { trash: true, press: true } });
+    const out = await undoStatusRepeat(callOf(app), { projectId, run, nextId: n.id, nextRev: CREATED_REV, state: await app.call('automation.list', { projectId }) });
     expect(out.ok).toBe(false);
     expect((await app.call('items.get', { id: n.id })).deletedAt).toBeNull();
     expect((await app.call('automation.list', { projectId })).runs[0]!.status).toBe('done');

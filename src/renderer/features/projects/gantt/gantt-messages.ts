@@ -19,9 +19,9 @@ export const KEYSHORTCUTS = 'Alt+ArrowRight Alt+ArrowLeft Alt+Shift+ArrowRight A
 
 export const READONLY_COPY = 'Copie partielle : le Gantt est en lecture seule.';
 export const READONLY_PROJECT = 'Ce projet n’est pas modifiable : le Gantt est en lecture seule.';
-export const READONLY_RIGHTS = 'Votre compte ne peut pas modifier les éléments de ce projet : le Gantt est en lecture seule.';
-export const LINKS_READONLY = 'Votre compte ne peut pas créer ni retirer de dépendance dans ce projet.';
-export const LINKS_UNREAD = 'Les dépendances ne sont pas lues pour votre compte : aucune flèche n’est dessinée et le calcul des marges les ignore.';
+/** Phrase de la lecture seule : copie, sinon projet non modifiable. */
+export const readOnlySentence = (copy: boolean): string => (copy ? READONLY_COPY : READONLY_PROJECT);
+export const LINKS_UNREAD = 'Les dépendances n’ont pas pu être lues : aucune flèche n’est dessinée et le calcul des marges les ignore.';
 
 export const CALENDAR_UNREAD =
   'Les jours de travail de l’équipe ne sont pas lus : aucune marge ni chemin critique n’est affiché, et les flèches du clavier déplacent d’un jour du calendrier.';
@@ -112,7 +112,6 @@ export const CHANGE_LINK = (ref: string) => `Changer le type ou le décalage du 
 export const CHANGE_LINK_TITLE = (succ: string, pred: string) => `Lien : ${succ} dépend de ${pred}`;
 export const CHANGE_SUBMIT = 'Enregistrer le lien';
 export const CHANGE_CLOSE = 'Fermer';
-export const LINK_NO_TIMING_RIGHT = 'Votre compte ne peut pas changer le type ni le décalage d’un lien dans ce projet.';
 export const typeLabel = (t: DependencyType): string => DEPENDENCY_TYPE_LABELS[t];
 /** Prédécesseur dans la liste : « R-12 » pour « fin → début, 0 jour » (comme avant), sinon « R-12 (début → début, + 2 j) ». */
 export const predText = (ref: string, type: DependencyType, lag: number): string => (isDefaultTiming({ type, lag }) ? ref : `${ref} (${timingShort(type, lag)})`);
@@ -143,7 +142,6 @@ export const keptSentence = (kept: readonly { ref: string; why: KeptWhy | { text
 export const SHIFT_CYCLE = 'Dépendances en boucle entre les successeurs : rien n’est écrit. Retirez un lien de la boucle, puis recommencez.';
 export const SHIFT_TOO_MANY = (max: number) => `Trop d’éléments à repousser (plus de ${max}) : rien n’est écrit. Déplacez une tâche plus proche de la fin.`;
 export const SHIFT_NO_CALENDAR = 'Jours de l’équipe non lus : aucun successeur n’est repoussé.';
-export const SHIFT_NO_RIGHTS = 'Votre compte ne peut pas changer les dates : aucun successeur n’est repoussé.';
 /** Arrêt en cours d'écriture : ce qui est écrit, ce qui ne l'est pas, et pourquoi ; « Annuler » reste offert pour la partie écrite. */
 export const shiftStopped = (failed: string, why: string, notWritten: readonly string[]) =>
   `Arrêt : ${failed} n’a pas été repoussé (${why}). Non écrits : ${notWritten.join(', ')}. « Annuler » remet ce qui a été écrit.`;
@@ -164,7 +162,6 @@ export const LINK_CHANGED_SINCE = 'le lien a été changé depuis';
 /* Suites de la relecture de BAO-3 (point 4). */
 export const BUSY = 'Un changement est en cours : réessayez dans un instant.';
 export const ITEM_GONE = 'Cet élément n’est plus dans la liste du projet : la vue va être relue.';
-export const ACCOUNT_UNREAD = 'Le compte de cet écran n’a pas pu être lu : jours de l’équipe.';
 
 /* -------------------------------------------------------------------------------------------------- Arbre (FINITIONS-D280 F2) */
 
@@ -193,7 +190,6 @@ export const RESCHEDULE_APPLY = 'Appliquer';
 export const RESCHEDULE_CLOSE = 'Fermer';
 export const RESCHEDULE_NOTHING = 'Le planning est déjà à jour : aucune tâche à déplacer.';
 export const RESCHEDULE_NO_CALENDAR = 'Jours de l’équipe non lus : le planning ne peut pas être recalculé.';
-export const RESCHEDULE_NO_RIGHTS = 'Votre compte ne peut pas changer les dates de ce projet : le recalcul est seulement montré.';
 export const rescheduleCycle = (refs: readonly string[]) => `Dépendances en boucle entre ${refs.join(', ')} : rien n’est calculé. Retirez un lien de la boucle, puis recommencez.`;
 export const RESCHEDULE_COL_TASK = 'Tâche';
 export const RESCHEDULE_COL_BEFORE = 'Avant';

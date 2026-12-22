@@ -1,12 +1,12 @@
 /**
  * « Documents à fournir » d'une étape, ou de la fin du projet (SM-17, UC-20, UC-22, §17 ; D-139 Q-FOURNI, ARB-R-05). Calculé à la lecture
- * depuis la méthode du projet et les éléments que le compte lit : rien n'est stocké, rien n'est créé d'office ; « Créer ce document »
+ * depuis la méthode du projet et ses éléments : rien n'est stocké, rien n'est créé d'office ; « Créer ce document »
  * crée l'élément qui le porte. Un document est « fourni » quand un élément qui le porte est dans un état de catégorie « fait » :
  * « Abandonné », « Annulé », la coche du tableau et l'archivage d'une carte ne comptent jamais (ARB-I-09). Quand la méthode exige
  * davantage (mandat D-288, L2.4 : pièce, version identifiée, visas nominatifs), la ligne dit ce qui manque et où le fournir, par la
- * même règle que le passage (`carrierEvidence`), sur les faits que le compte lit. Tranche j2b (D-291, Q23) : pour un tel document, la
+ * même règle que le passage (`carrierEvidence`), sur les faits lus. Tranche j2b (D-291, Q23) : pour un tel document, la
  * ligne dit aussi combien de sections restent « à rédiger » dans la version qui fait preuve (sinon la version courante) ; ce nombre
- * informe, il ne bloque rien ; une version illisible (refus, panne, fichier qui n'est pas un DOCX) n'en dit rien.
+ * informe, il ne bloque rien ; une version illisible (panne, fichier qui n'est pas un DOCX) n'en dit rien.
  */
 import { useState } from 'react';
 import type { DocumentDetail, DocumentVersion } from '../../../core/contracts/api/documents';
@@ -102,7 +102,7 @@ export interface CarrierSections {
 /**
  * Lecture du nombre de sections pour les porteurs dont la fiche a été lue (j2b, relance 1 : requête à part de « Documents à
  * fournir ») : la version courante (montrée tant que la preuve n'est pas faite) et la version validée seulement si elle peut faire
- * preuve (niveau « version », ou visas de la version validée). Une lecture refusée ou impossible ne dit rien.
+ * preuve (niveau « version », ou visas de la version validée). Une lecture impossible ne dit rien.
  */
 export async function readCarrierSections(
   projectId: string,
@@ -138,10 +138,10 @@ function evidenceTargets(model: MethodModel, items: readonly Item[], phaseKey: s
 
 /**
  * Faits des pièces et des visas des porteurs d'une étape (mandat D-288, L2.4-h ; extrait pour la demande de décision, v4-suites D,
- * CH-12) : seulement pour un document qui exige plus qu'une déclaration ; `documents.get`, et `docReview.list` au niveau « visas »,
- * sous les droits du compte. Une pièce illisible (refus, panne, pas de fichier géré) n'a aucun fait : la preuve n'est pas faite.
+ * CH-12) : seulement pour un document qui exige plus qu'une déclaration ; `documents.get`, et `docReview.list` au niveau « visas ».
+ * Une pièce illisible (panne, pas de fichier géré) n'a aucun fait : la preuve n'est pas faite.
  * `keep` (facultatif) reçoit la fiche lue de chaque porteur (`details`) et l'échec de sa lecture (`failures`), pour qu'une lecture
- * suivante n'appelle pas une seconde fois (ni un second refus).
+ * suivante n'appelle pas une seconde fois.
  */
 export async function readEvidenceFacts(
   model: MethodModel,
@@ -160,7 +160,7 @@ export async function readEvidenceFacts(
       out.set(i.id, evidenceFactsOf(detail, circuits));
       keep?.details?.set(i.id, detail);
     } catch (e) {
-      // Pièce illisible pour ce compte (ou pas encore de fichier géré) : aucun fait, la preuve n'est pas faite.
+      // Pièce illisible (ou pas encore de fichier géré) : aucun fait, la preuve n'est pas faite.
       keep?.failures?.set(i.id, e);
     }
   }
@@ -193,8 +193,8 @@ export function ExpectedDocuments({ ctx, phaseKey }: { ctx: ProjectContext; phas
   // L'obligation effective vient du noyau : l'écran et le passage d'étape disent la même chose (D4 de SM-22).
   const overview = useQuery(() => call('phases.overview', { projectId: ctx.project.id }), [ctx.project.id, ctx.project.rev], (n) => n.some((x) => x.projectId === ctx.project.id));
   const views = overview.data?.expected?.documents;
-  // Preuve exigée au jalon (mandat D-288, L2.4-h) : faits lus par l'API sous les droits du compte (fiche du document, circuits de
-  // visa), seulement pour un document qui exige plus qu'une déclaration ; une pièce que le compte ne lit pas reste « non vérifiable ».
+  // Preuve exigée au jalon (mandat D-288, L2.4-h) : faits lus par l'API (fiche du document, circuits de
+  // visa), seulement pour un document qui exige plus qu'une déclaration ; une pièce non lue reste « non vérifiable ».
   const { wanted, carriers } = evidenceTargets(model, ctx.items, phaseKey);
   const factsKey = carriers.map((i) => `${i.id}:${i.rev}`).join(',');
   const facts = useQuery(
@@ -340,7 +340,7 @@ export function ExpectedDocuments({ ctx, phaseKey }: { ctx: ProjectContext; phas
   );
 }
 
-/** Circuits de visa d'un document, lus sous les droits du compte ; refus : aucun circuit lu (la preuve des visas n'est pas faite). */
+/** Circuits de visa d'un document, lus par l'API ; échec : aucun circuit lu (la preuve des visas n'est pas faite). */
 async function readCircuits(documentId: string) {
   try {
     return (await call('docReview.list', { documentId })).circuits;

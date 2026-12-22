@@ -1,6 +1,6 @@
 /**
  * Module d'interface « workdays » — chantier CAL-JOURS-DE-TRAVAIL, lot CAL-c (D-136 Q2, D-150) puis CAL-d (D-158). Rubrique « Mes jours de travail » : les jours et
- * absences de la personne, la vue de l'Administrateur (jours de tout le monde), puis les jours de l'équipe (les règles d'échéance du tableau les comptent).
+ * absences de chaque personne, puis les jours de l'équipe (les règles d'échéance du tableau les comptent).
  */
 import type { FeatureModule } from '../types';
 // Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.

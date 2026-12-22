@@ -20,7 +20,7 @@ const TemplatesPage = lazyScreen(() => import('./TemplatesPage'), 'TemplatesPage
 import './documents.css';
 import { lazyScreen } from '../../components/lazy-screen';
 import { call, withBatch, type Atomic } from '../../api/client';
-import { createDeliverable, deliverableRights } from './create-deliverable-steps';
+import { createDeliverable } from './create-deliverable-steps';
 import type { StepCall } from './example-model-steps';
 
 const stepCall: StepCall = (method, params) => (call as unknown as (m: string, p: unknown) => Promise<never>)(method, params);
@@ -58,10 +58,7 @@ export const documentsFeature: FeatureModule = {
     render: (ctx, request, close) => (
       <GenerateDialog ctx={ctx} templateId={request.templateId ?? null} restrictLists={request.restrictLists} restrictNotes={request.restrictNotes} onClose={close} onDone={() => close()} />
     ),
-    // D-386 (FUN-N18) : modèle fourni (procès-verbal de recette) préparé à la demande, par le geste de « Créer un livrable… » (droits lus sans trace).
-    prepareTemplate: async (def, libraryKey, docTypeKey) => {
-      const writeRefusal = await deliverableRights(async () => 'yes');
-      return createDeliverable(stepCall, { libraryKey, def, docTypeKey, writeRefusal, atomic: withBatch as unknown as Atomic<StepCall> });
-    },
+    // D-386 (FUN-N18) : modèle fourni (procès-verbal de recette) préparé à la demande, par le geste de « Créer un livrable… ».
+    prepareTemplate: (def, libraryKey, docTypeKey) => createDeliverable(stepCall, { libraryKey, def, docTypeKey, atomic: withBatch as unknown as Atomic<StepCall> }),
   },
 };

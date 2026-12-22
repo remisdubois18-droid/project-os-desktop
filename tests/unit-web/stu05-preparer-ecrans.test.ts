@@ -22,7 +22,7 @@ const resume = (over: Partial<MethodVersionSummary> = {}): MethodVersionSummary 
   key: 'user.atelier', version: '1.0.0', name: 'Méthode Atelier', description: '', status: 'published', origin: 'user',
   createdAt: '2026-10-01T10:00:00.000Z', publishedAt: '2026-10-02T10:00:00.000Z', projectCount: 0, deprecation: null, ...over,
 });
-const exporter = (onPrepare?: () => void) => renderToStaticMarkup(createElement(ExportDialog, { method: resume(), onClose: noop, onPrepare }));
+const exporter = (onPrepare: () => void) => renderToStaticMarkup(createElement(ExportDialog, { method: resume(), onClose: noop, onPrepare }));
 const preparer = (from: MethodVersionSummary, methods: MethodVersionSummary[] = [from]) =>
   renderToStaticMarkup(createElement(CreateDialog, { request: prepareForSigning(from), methods, onClose: noop, onCreated: noop }));
 
@@ -33,11 +33,6 @@ describe('STU-05 : fenêtre d’export', () => {
     expect(html).toMatch(/<input type="checkbox" disabled=""[^>]*aria-describedby="studio-export-sign-hint"/);
     expect(plain(html)).toContain('Signature impossible : cette version est dans l’ancien format');
     expect(plain(html)).toContain('Préparer pour la signature…');
-  });
-  it('sans le droit de créer un brouillon : la raison, sans le bouton', () => {
-    lu.format = 1;
-    expect(plain(exporter())).toContain('Signature impossible');
-    expect(plain(exporter())).not.toContain('Préparer pour la signature');
   });
   it('format qui se signe : case active, ni raison ni bouton', () => {
     lu.format = 2;

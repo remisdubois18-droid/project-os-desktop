@@ -34,11 +34,9 @@ export const archiveEntryWithCount = (n: number): string => `Éléments archivé
 // ---- Panneau « Éléments archivés »
 export const PANEL_TITLE = 'Éléments archivés';
 export const PANEL_EMPTY = 'Rien n’est archivé sur ce tableau.';
-export const PANEL_NO_COLUMN_RIGHT = 'Votre compte ne peut pas restaurer de colonnes.';
 export const PANEL_LOADING = 'Chargement des éléments archivés…';
 export const PANEL_UNREADABLE = 'Impossible de lire les éléments archivés.';
 export const PANEL_READ_ONLY = 'Ce tableau est en lecture seule : les cartes archivées ne peuvent pas être restaurées ici.';
-export const PANEL_NO_RIGHT = 'Votre compte ne peut pas restaurer de cartes.';
 export const PANEL_CLOSE = 'Fermer';
 export const panelHeading = (n: number): string => plural(n, 'carte archivée', 'cartes archivées', 'Aucune carte archivée');
 export const RESTORE_BUTTON = 'Restaurer';

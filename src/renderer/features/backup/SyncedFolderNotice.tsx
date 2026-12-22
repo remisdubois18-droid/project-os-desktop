@@ -2,8 +2,7 @@
  * Avis « dossier synchronisé » (SAV-6b, REV-DE-3 e ; UC-02, UC-03 ; chantier SAV-FINALISATION, tranche T-B) : le dossier
  * choisi pour un espace, à l'accueil ou à la restauration, est sous OneDrive, Dropbox ou un service semblable. L'écran le
  * **dit** et propose un dossier du PC par un bouton « Utiliser <dossier> » ; jamais un refus (la personne garde son choix).
- * La vérification (`backup.checkDirectory`) est toujours permise et ne lit qu'un chemin du poste : aucun droit à lire avant
- * l'appel, aucun refus possible au Journal.
+ * La vérification (`backup.checkDirectory`) ne lit qu'un chemin du poste.
  */
 import { useEffect, useState } from 'react';
 import type { DirectoryCheck } from '../../../core/contracts/api/backup';

@@ -1,7 +1,6 @@
 /**
  * Tranche SEC-2b (chantier `sec-fuites-modules`, UC-06 ; REV-DO-3 c « un dossier = ligne Import ») — partie écran et examen
- * du dossier. L'enchaînement réel de l'écran (`src/renderer/features/imports/DocumentsImport.tsx` : `folderImportAllowed`,
- * `importFolder`) est exécuté contre une application backend réelle, à travers le vrai client de l'interface
+ * du dossier. L'enchaînement réel de l'écran (`src/renderer/features/imports/DocumentsImport.tsx` : `importFolder`) est exécuté contre une application backend réelle, à travers le vrai client de l'interface
  * (`src/renderer/api/client.ts`) branché sur un pont de test qui transmet chaque appel à `app.call` (comme le preload). Rien
  * n'est simulé côté noyau.
  *
@@ -28,7 +27,6 @@ interface FolderImportReport {
   batch: ImportBatchDetail | null;
   batchError: { code: string; message: string } | null;
 }
-let folderImportAllowed: (projectId: string) => Promise<boolean>;
 let importFolder: (projectId: string, scan: DocumentScan, typeKey: string, selected: ReadonlySet<string>) => Promise<FolderImportReport>;
 
 /** Pont de test : chaque appel du client de l'interface part vers l'application. */
@@ -49,8 +47,7 @@ const bridge = {
 
 describe('SEC-2b — écran d’import d’un dossier', () => {
   beforeAll(async () => {
-    ({ folderImportAllowed, importFolder } = (await import(RUNTIME.screen)) as {
-      folderImportAllowed: typeof folderImportAllowed;
+    ({ importFolder } = (await import(RUNTIME.screen)) as {
       importFolder: typeof importFolder;
     });
   }, 120_000);
@@ -66,7 +63,6 @@ describe('SEC-2b — écran d’import d’un dossier', () => {
       const dir = join(solo.root, 'docs');
       mkdirSync(dir);
       writeFileSync(join(dir, 'Seul.docx'), 'x');
-      expect(await folderImportAllowed(projectId)).toBe(true);
       const scan = await soloApp.call('imports.scanDocuments', { projectId, directory: dir });
       expect(scan.files.map((f) => f.problem)).toEqual([null]);
       const report = await importFolder(projectId, scan, scan.typeKey!, new Set(['Seul.docx']));

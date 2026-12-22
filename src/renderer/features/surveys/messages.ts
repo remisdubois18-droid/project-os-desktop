@@ -33,7 +33,7 @@ export const URN_NOTICE =
   'Attention : la personne qui tient l’urne voit qui répond ; un commentaire peut révéler son auteur ; si tout le monde répond la même chose, la réponse de chacun est connue.';
 
 export const URN_RECORDED = 'Réponse enregistrée. Merci. La page est vide pour la personne suivante.';
-/** Bulletin refusé parce que le sondage a été retiré ou un droit changé pendant l'urne : phrase neutre, qui n'en dit pas la raison. */
+/** Bulletin refusé parce que le sondage a été retiré pendant l'urne : phrase neutre, qui n'en dit pas la raison. */
 export const URN_REFUSED = 'Votre réponse n’a pas pu être enregistrée, et rien n’en a été gardé. Prévenez la personne qui tient l’urne.';
 export const URN_CODE_HINT = 'Ce code ferme l’urne. Il n’est gardé nulle part : notez-le. Sans lui, l’urne ne se ferme qu’en arrêtant l’application.';
 export const URN_CODE_WRONG = 'Ce n’est pas le code de l’urne.';

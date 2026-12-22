@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CardReuse, CardReuseView, type CardReuseViewProps } from '../../src/renderer/features/projects/CardReuse';
 
-const base: CardReuseViewProps = { archived: false, hasSteps: false, dirty: false, busy: false, outcome: null, onCopy: () => undefined, onClose: () => undefined };
+const base: CardReuseViewProps = { archived: false, hasSteps: false, dirty: false, busy: false, outcome: null, onCopy: () => undefined, onSave: () => undefined, onClose: () => undefined };
 const html = (props: Partial<CardReuseViewProps> = {}) => renderToStaticMarkup(createElement(CardReuseView, { ...base, ...props }));
 
 describe('section « Réutiliser cette carte »', () => {

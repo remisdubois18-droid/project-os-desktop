@@ -1,8 +1,8 @@
 /**
  * RES-PERS2 (UC-18, UC-16) — écran : le refus mémorisé (« Ce sont deux personnes différentes ») dans la fenêtre de fusion, la section
- * « Personnes distinctes » et « Proposer à nouveau » dans la liste, les droits lus au serveur (aucun rôle codé à l'écran), une seule
+ * « Personnes distinctes » et « Proposer à nouveau » dans la liste, une seule
  * fabrique de la liste lue par les calculs. Gardes de source et textes ; le parcours réel est dans `tests/e2e/res-pers2-*.spec.ts`.
- * Relance 1 : un **rendu réel** de la liste (`react-dom/server`) selon les droits lus — les gardes de source ne prouvent pas le rendu.
+ * Relance 1 : un **rendu réel** de la liste (`react-dom/server`) — les gardes de source ne prouvent pas le rendu.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -19,20 +19,15 @@ vi.mock('../../src/renderer/api/client', async () => ({
 }));
 
 /**
- * Rendu réel : les lectures de l'écran (`useQuery`) sont servies ici, sans attente — la liste, l'état de l'équipe, et chaque droit
- * (`usePeopleRight` passe le nom de la capacité en dépendance). Le reste est le vrai code : `PeopleList`, `PersonRow`, `usePeopleRight`.
+ * Rendu réel : les lectures de l'écran (`useQuery`) sont servies ici, sans attente. Le reste est le vrai code : `PeopleList`, `PersonRow`.
  */
-type Right = 'yes' | 'no';
-const screen: { rights: Record<string, Right>; list: unknown; plain: number } = { rights: {}, list: null, plain: 0 };
+const screen: { list: unknown; error: unknown } = { list: undefined, error: null };
 vi.mock('../../src/renderer/api/hooks', () => ({
-  useQuery: (fetcher: () => unknown, deps: unknown[]) => {
-    const state = (data: unknown) => ({ data, error: null, loading: false, reload: () => undefined });
-    if (deps.length === 1 && typeof deps[0] === 'string') return state(screen.rights[deps[0]]);
+  useQuery: (fetcher: () => unknown) => {
+    const state = (data: unknown, error: unknown = null) => ({ data, error, loading: false, reload: () => undefined });
     // D-328 : la colonne « Capacité » lit les capacités des fiches (aucune ici).
     if (fetcher.toString().includes('resources.capacities')) return state([]);
-    screen.plain += 1;
-    // Dans `PeopleList` : d'abord la liste, puis `access.status`.
-    return state(screen.plain % 2 === 1 ? screen.list : { team: false });
+    return state(screen.list, screen.error);
   },
 }));
 vi.mock('../../src/renderer/components/toast', () => ({ useToast: () => ({ success: () => undefined, error: () => undefined }) }));
@@ -42,11 +37,9 @@ const LIST = {
   people: [{ id: 'p1', name: 'Ana Presta', accountId: null, aliases: [{ name: 'A. Presta', confirmedAt: '2026-10-05T08:00:00.000Z', confirmedBy: 'Rita Chef' }] }],
   distinct: [{ names: ['J. Martin', 'Jean Martin'], decidedAt: '2026-10-05T08:00:00.000Z', decidedBy: 'Rita Chef' }],
 };
-const ALL: Record<string, Right> = { 'people.merge': 'yes', 'people.remove': 'yes', 'people.unmarkDistinct': 'yes' };
-function render(rights: Record<string, Right>, list: unknown = LIST): string {
-  screen.rights = rights;
+function render(list: unknown, error: unknown = null): string {
   screen.list = list;
-  screen.plain = 0;
+  screen.error = error;
   return renderToStaticMarkup(createElement(PeopleList));
 }
 const REMOVE = 'aria-label="Retirer Ana Presta de la liste"';
@@ -57,41 +50,23 @@ const messages = (await import('../../src/renderer/features/people/people-messag
 const SCREENS = [contextSource, blockSource, dialogSource, pageSource, providerSource];
 const count = (src: string, needle: string) => src.split(needle).length - 1;
 
-describe('droits : la liste est tenue par l’Administrateur et les responsables de projet', () => {
-  it('le texte « sans le droit » ne dit plus « seul l’Administrateur »', () => {
-    expect(messages.PEOPLE_NO_RIGHT).toBe('Vous pouvez consulter la liste des personnes ; l’Administrateur et les responsables de projet l’écrivent et confirment une fusion.');
-    // D-256 (« Oui, eux aussi ») : plus aucune note « retirer reste réservé à l'Administrateur ».
-    expect(messages.PEOPLE_REMOVE_NOTE).toBeUndefined();
-    for (const src of SCREENS) expect(src).not.toMatch(/PEOPLE_REMOVE_NOTE|note-retirer|réservé à l’Administrateur/);
-  });
-  it('garde de source : aucun rôle ni préréglage codé dans les écrans — V1 locale sans droits (D-428) : chaque geste est acquis', () => {
-    for (const src of SCREENS) {
-      expect(src).not.toMatch(/responsable-projet|administrateur'|fromPreset|roleName|\.roles\b/);
-    }
-    expect(dialogSource).toMatch(/export function usePeopleRight\(_method: PeopleWrite\): boolean \{\s*return true;/);
-    expect(dialogSource).toMatch(/export function useCanMerge\(\)[^}]*usePeopleRight\('people\.merge'\)/);
-  });
-  it('garde de source : « Retirer » n’est offert qu’avec le droit de retirer, lu à part (un rôle fait main peut tenir la liste sans lui) ; il passe par la fenêtre de confirmation', () => {
-    expect(pageSource).toContain("const canRemove = usePeopleRight('people.remove') === true;");
-    expect(pageSource).toMatch(/\{canRemove && \(\s*<Button size="sm" disabled=\{busy\} onClick=\{\(\) => void remove\(\)\}/);
+describe('retirer une personne', () => {
+  it('garde de source : « Retirer » passe par la fenêtre de confirmation', () => {
     expect(count(pageSource, 'void remove()')).toBe(1);
     expect(count(pageSource, "call('people.remove'")).toBe(1);
     expect(pageSource).toMatch(/const remove = async \(\) => \{\s*const ok = await askConfirm\(\{\s*title: 'Retirer cette personne de la liste \?',[\s\S]*?\}\);\s*if \(ok\) await run\(\(\) => call\('people\.remove', \{ id: p\.id \}\)\);/);
   });
 });
 
-describe('rendu réel de la liste selon les droits lus (aucun rôle : seulement la réponse du serveur, capacité par capacité)', () => {
-  it('qui tient la liste et peut retirer (Administrateur, responsable de projet) : « Renommer », « Retirer », « Défaire la fusion », « Proposer à nouveau », inscription ; aucune note', () => {
-    const html = render(ALL);
+describe('rendu réel de la liste', () => {
+  it('« Renommer », « Retirer », « Défaire la fusion », « Proposer à nouveau », inscription', () => {
+    const html = render(LIST);
     for (const piece of [RENAME, REMOVE, AGAIN, 'data-people="ajout"', 'data-people="fusion-libre"', 'Défaire la fusion']) expect(html, piece).toContain(piece);
     expect(count(html, '>Retirer</button>')).toBe(1);
-    expect(html).not.toContain('note-retirer');
-    expect(html).not.toContain('réservé à l’Administrateur');
-    expect(html).not.toContain(messages.PEOPLE_NO_RIGHT as string);
   });
   it('liste non lue : l’écran le dit et n’affiche aucune personne', () => {
-    const closed = render(ALL, null);
-    expect(closed).toContain(messages.PEOPLE_LIST_NO_RIGHT as string);
+    const closed = render(undefined, { code: 'INTERNAL', message: 'Fichier verrouillé.' });
+    expect(closed).toContain('Fichier verrouillé.');
     expect(closed).not.toContain('data-person=');
     expect(closed).not.toContain(REMOVE);
   });
@@ -116,9 +91,8 @@ describe('refus mémorisé : fenêtre de fusion', () => {
     expect(count(dialogSource, "call('people.merge'")).toBe(1);
     expect(count(dialogSource, ', confirmed: true }')).toBe(1);
   });
-  it('garde de source : le bouton n’est offert que pour une paire proposée, avec le droit ; « Ne rien fusionner » garde le focus et n’écrit rien', () => {
-    expect(dialogSource).toContain("const canRefuse = usePeopleRight('people.markDistinct') === true && refusable;");
-    expect(dialogSource).toMatch(/\{canRefuse && \(\s*<Button onClick=\{refuse\} disabled=\{busy\} data-people="personnes-differentes">\s*\{DISTINCT_BUTTON\}/);
+  it('garde de source : le bouton n’est offert que pour une paire proposée ; « Ne rien fusionner » garde le focus et n’écrit rien', () => {
+    expect(dialogSource).toMatch(/\{refusable && \(\s*<Button onClick=\{refuse\} disabled=\{busy\} data-people="personnes-differentes">\s*\{DISTINCT_BUTTON\}/);
     expect(dialogSource).toMatch(/<Button onClick=\{onClose\} disabled=\{busy\} data-autofocus>\s*Ne rien fusionner/);
     expect(count(dialogSource, 'data-autofocus')).toBe(1);
     // Depuis la charge : toujours une proposition. Depuis la saisie libre de la liste : seulement si la paire saisie est une proposition en cours.
@@ -136,10 +110,9 @@ describe('refus mémorisé : liste des personnes', () => {
     );
     expect((messages.againToast as (n: [string, string]) => string)(['J. Martin', 'Jean Martin'])).toBe('La fusion de « J. Martin » et « Jean Martin » peut de nouveau être proposée');
   });
-  it('garde de source : un seul appel de `people.unmarkDistinct`, dans la liste, avec le droit ; il passe par `run` (liste relue, écrans prévenus)', () => {
+  it('garde de source : un seul appel de `people.unmarkDistinct`, dans la liste ; il passe par `run` (liste relue, écrans prévenus)', () => {
     expect(SCREENS.map((src) => count(src, "call('people.unmarkDistinct'"))).toEqual([0, 0, 0, 1, 0]);
-    expect(pageSource).toContain("const canUnmark = usePeopleRight('people.unmarkDistinct') === true;");
-    expect(pageSource).toMatch(/\{canUnmark && \(\s*<Button[\s\S]*?void run\(\(\) => call\('people\.unmarkDistinct', \{ names: \[d\.names\[0\], d\.names\[1\]\] \}\), againToast\(d\.names\)\)/);
+    expect(pageSource).toMatch(/<Button[\s\S]*?void run\(\(\) => call\('people\.unmarkDistinct', \{ names: \[d\.names\[0\], d\.names\[1\]\] \}\), againToast\(d\.names\)\)/);
     expect(pageSource).toMatch(/const run = async[\s\S]*?await work\(\);\s*notifyPeopleChanged\(\);/);
     expect(pageSource).toContain('data-people="distinctes"');
     expect(pageSource).toContain('DISTINCT_RULE');

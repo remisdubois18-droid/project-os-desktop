@@ -3,7 +3,7 @@
  * poste change application ouverte — même rythme que les rappels de bureau (`launch-reminder.ts`) : un pilote d'écran, pas un minuteur du processus
  * principal. **Rien ne tourne application fermée**, rien pour un projet non affiché, rien pour ce qu'un autre poste reçoit.
  *
- * Droits : tous accordés (`readProjectRights`, V1 sans comptes ni droits, D-428) ; les appels partent directement. Le jour est celui du poste, **envoyé comme valeur absolue** (`today`, horloge injectable pour les essais).
+ * Les appels partent directement. Le jour est celui du poste, **envoyé comme valeur absolue** (`today`, horloge injectable pour les essais).
  * Projet prêté depuis ce poste : aucune écriture, aucune fenêtre de confirmation — le saut est dit (D-87).
  */
 import { useEffect, useRef } from 'react';
@@ -11,9 +11,8 @@ import type { MethodDefinition } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { call as apiCall } from '../../../api/client';
 import { loadCalendarsFor } from '../../../api/workcal';
-import { readProjectRights } from '../../../components/permissions';
 import { isLentFromHere } from './automation-open';
-import { createDueTourGate, DUE_METHODS, onDueWake, runDueTour, wakeAfterPause } from './rules-due';
+import { createDueTourGate, onDueWake, runDueTour, wakeAfterPause } from './rules-due';
 import type { RunCall } from './rules-run';
 import { STATION } from './use-automations';
 
@@ -29,7 +28,7 @@ export interface DueRulesOptions {
   projectId: string;
   viewKey: string;
   def: MethodDefinition;
-  /** `false` : copie partielle ou compte non choisi — aucune règle n'agit, aucun appel. */
+  /** `false` : copie partielle — aucune règle n'agit, aucun appel. */
   active: boolean;
   /** `false` : projet clos, archivé ou reçu en lecture seule — les règles dues sont dites non appliquées, rien n'est écrit. */
   writable: boolean;
@@ -54,10 +53,7 @@ function markTourDone(): void {
 export async function dueTourFor(o: DueRulesOptions, day: string): Promise<void> {
   if (!gate.enter(o.projectId)) return; // un tour est déjà en cours pour ce projet
   try {
-    const rights = await readProjectRights(DUE_METHODS);
-    const who = 'poste';
-    if (!gate.once(o.projectId, who, day)) return; // le poste a déjà eu son tour ce jour-là
-    const ok = await rights.forProject(o.projectId);
+    if (!gate.once(o.projectId, day)) return; // le poste a déjà eu son tour ce jour-là
     const call: RunCall = (m, p) => (apiCall as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
     let blocked = false;
     const result = await runDueTour({
@@ -66,8 +62,6 @@ export async function dueTourFor(o: DueRulesOptions, day: string): Promise<void>
       },
       call,
       readCalendars: () => loadCalendarsFor(o.projectId),
-      ok,
-      solo: true,
       isLent: async () => isLentFromHere((await call('projectfile.relays', {})) as { projectId: string; role: string; state: string }[], o.projectId),
       projectId: o.projectId,
       viewKey: o.viewKey,
@@ -78,8 +72,8 @@ export async function dueTourFor(o: DueRulesOptions, day: string): Promise<void>
     });
     // Un tour bloqué (pause, lecture seule, prêt) n'a rien écrit : le jour n'est pas consommé, et sa phrase n'est dite qu'une fois par jour.
     if (blocked) {
-      gate.release(o.projectId, who, day);
-      if (!gate.saidOnce(o.projectId, who, day)) return;
+      gate.release(o.projectId, day);
+      if (!gate.saidOnce(o.projectId, day)) return;
     }
     for (const line of result.lines) o.onSay?.(line);
   } catch {

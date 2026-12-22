@@ -28,7 +28,7 @@ export function isPointMilestone(def: MethodDefinition, typeKey: string): boolea
 
 /**
  * Le jalon tombe-t-il un jour non travaillé ? `bar` : jours rendus par la partie locale pour cet élément (`barDays`) ; `null` (jours non
- * lus, droit refusé, échec, élément absent de la réponse) : `false`, rien n'est dit (l'écran ne devine jamais).
+ * lus, échec, élément absent de la réponse) : `false`, rien n'est dit (l'écran ne devine jamais).
  */
 export function milestoneOffDay(bar: BarDays | null, date: string): boolean {
   return bar !== null && bar.off.some((s) => s.part === 'day' && s.from <= date && date <= s.to);

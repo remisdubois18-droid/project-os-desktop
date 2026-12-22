@@ -14,8 +14,10 @@ describe('textes du Planning', () => {
   });
   it('raisons des entrées inactives', () => {
     expect(m.SCALE_TOO_FINE).toBe('Cette échelle est trop fine pour une durée aussi longue.');
-    expect(m.LABELS_UNREAD).toBe('Votre compte ne lit pas les étiquettes de ce projet.');
-    expect(m.COLUMNS_UNREAD).toBe('Votre compte ne lit pas les colonnes du tableau.');
+    expect(m.LABELS_COPY).toBe('Cette copie ne montre pas les étiquettes.');
+    expect(m.COLUMNS_COPY).toBe('Cette copie ne montre pas les colonnes du tableau.');
+    expect(m.LABELS_UNREAD).toBe('Les étiquettes de ce projet n’ont pas pu être lues.');
+    expect(m.COLUMNS_UNREAD).toBe('Les colonnes du tableau n’ont pas pu être lues.');
     expect(m.NO_ASSIGNEE).toBe('Les éléments de cette vue n’ont pas de responsable.');
     expect(m.columnsReason('none')).toBe('Possible avec un tableau Kanban ; ce projet n’en a pas.');
     // ERG-06 (audit du 21/12) : Planning sans élément daté.

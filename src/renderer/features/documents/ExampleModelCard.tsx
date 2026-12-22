@@ -7,7 +7,7 @@ import { useQuery } from '../../api/hooks';
 import { Button } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { concernsDocuments } from './common';
-import { addExampleModel, exampleModelRights, type StepCall } from './example-model-steps';
+import { addExampleModel, type StepCall } from './example-model-steps';
 
 const stepCall: StepCall = (method, params) => (call as unknown as (m: string, p: unknown) => Promise<never>)(method, params);
 
@@ -15,12 +15,11 @@ export function ExampleModelCard({ ctx, onReady }: { ctx: ProjectContext; onRead
   const def = ctx.method.definition;
   const docTypes = typesWithTrait(def, 'document');
   const templates = useQuery(() => call('documents.listTemplates', { methodKey: ctx.project.methodKey }), [ctx.project.methodKey], concernsDocuments(null));
-  const rights = useQuery(async () => ({ reason: await exampleModelRights(async () => 'yes') }), []);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<{ message: string; done: string; kept: boolean } | null>(null);
 
   const usable = (templates.data ?? []).filter((t) => t.publishedVersion !== null && !!t.typeKey && docTypes.some((d) => d.key === t.typeKey));
-  if (!templates.data || !rights.data || usable.length > 0) return null;
+  if (!templates.data || usable.length > 0) return null;
   const docType = docTypes[0] ? findType(def, docTypes[0].key) : undefined;
   if (!docType) return null;
   const bindings = exampleModelBindings(def, docType);
@@ -32,14 +31,6 @@ export function ExampleModelCard({ ctx, onReady }: { ctx: ProjectContext; onRead
       </div>
     );
   }
-  if (rights.data.reason) {
-    return (
-      <div className="banner banner-info" role="status" data-example-model="no-right">
-        {rights.data.reason}
-      </div>
-    );
-  }
-
   const add = async () => {
     if (busy) return;
     setBusy(true);

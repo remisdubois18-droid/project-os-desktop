@@ -1,14 +1,14 @@
 /**
  * BAO-4 étape 3 (UC-18, D-274) — feuille de la semaine tous projets, modèle d'écran et chargement : totaux **par unité** (jamais
- * additionnés entre unités), cases verrouillées jamais envoyées, saisie offerte seulement avec le droit acquis sans condition, lignes
+ * additionnés entre unités), cases verrouillées jamais envoyées, saisie offerte seulement sur un projet modifiable, lignes
  * dépliées par défaut, phrases fixes ; chargement : un `timesheets.week` par projet rendu par `projects.list`, copies rendues retirées,
- * projet introuvable omis sans nom ni compte, **un seul** `workcal.get` ; enregistrement projet par projet, sans personne en paramètre.
- * Le client d'API est remplacé par un faux noyau qui note chaque appel : les aides réelles (`readProjectRights`,
- * `loadCalendarsByProject`) tournent contre lui.
+ * projet introuvable omis sans être compté, **un seul** `workcal.get` ; enregistrement projet par projet, sans personne en paramètre.
+ * Le client d'API est remplacé par un faux noyau qui note chaque appel : l'aide réelle `loadCalendarsByProject`
+ * tourne contre lui.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TimesheetWeek, TimesheetWeekRow } from '../../src/core/contracts/api/timesheets';
-import { READ_ONLY_ACCOUNT, READ_ONLY_PROJECT } from '../../src/renderer/features/timesheets/model';
+import { READ_ONLY_PROJECT } from '../../src/renderer/features/timesheets/model';
 
 type Handler = (params: Record<string, unknown>) => unknown;
 const noyau: { calls: [string, unknown][]; handlers: Record<string, Handler> } = { calls: [], handlers: {} };
@@ -116,7 +116,7 @@ describe('BAO-4 étape 3 : cases à enregistrer d’un projet', () => {
   });
 
   it('projet en lecture seule : rien n’est envoyé', () => {
-    const p = shown('a', 'j', [row('x')], { access: { editable: false, reason: READ_ONLY_ACCOUNT } });
+    const p = shown('a', 'j', [row('x')], { access: { editable: false, reason: READ_ONLY_PROJECT } });
     expect(projectChanges(p, draft(['x', TUE, '2'])).entries).toEqual([]);
   });
 
@@ -149,7 +149,7 @@ describe('BAO-4 étape 3 : lignes dépliées par défaut', () => {
 
 describe('BAO-4 étape 3 : phrases', () => {
   it('phrase fixe (R3-6), bouton, projets sans suivi des temps, projets non lus', () => {
-    expect(WEEK_ALL_NOTE).toBe('Seuls vos temps saisis sur ce poste, dans les projets que vous pouvez lire, sont montrés.');
+    expect(WEEK_ALL_NOTE).toBe('Seuls vos temps saisis sur ce poste, dans les projets actifs, sont montrés.');
     expect(WEEK_ALL_OPEN).toBe('Saisir mes temps de la semaine');
     expect(notTrackedText(0)).toBeNull();
     expect(notTrackedText(1)).toBe('1 projet ne suit pas les temps (sa méthode ne configure pas la charge).');
@@ -170,11 +170,9 @@ interface Listed {
 }
 const project = (id: string, more: Partial<Listed> = {}): Listed => ({ id, name: `Projet ${id}`, status: 'active', ...more });
 
-function backend(opts: { team?: boolean; projects: Listed[]; weeks: Record<string, TimesheetWeek | Error>; capabilities?: Record<string, string> }) {
+function backend(opts: { projects: Listed[]; weeks: Record<string, TimesheetWeek | Error> }) {
   noyau.calls = [];
   noyau.handlers = {
-    'access.status': () => (opts.team ? { team: true, currentAccount: { id: 'compte-anna', name: 'Anna' } } : { team: false, currentAccount: null }),
-    'access.myPermissions': (p) => ({ account: { id: 'compte-anna' }, capabilities: [{ method: 'timesheets.set', decision: opts.capabilities?.[(p.projectId as string | undefined) ?? 'espace'] ?? 'denied' }] }),
     'projects.list': () => opts.projects,
     'timesheets.week': (p) => {
       const w = opts.weeks[p.projectId as string];
@@ -206,7 +204,7 @@ describe('BAO-4 étape 3 : chargement de la semaine tous projets', () => {
     expect(data.days).toEqual(DAYS);
   });
 
-  it('copie rendue : retirée avant toute lecture ; projet introuvable entre les deux appels : omis sans nom ni compte ; autre erreur : comptée, sans détail ; méthode sans charge : comptée', async () => {
+  it('copie rendue : retirée avant toute lecture ; projet introuvable entre les deux appels : omis sans être compté ; autre erreur : comptée, sans détail ; méthode sans charge : comptée', async () => {
     backend({
       projects: [project('a'), project('rendu', { handedBack: { to: 'Paul', at: '2026-11-01T09:00:00.000Z' } }), project('perdu'), project('casse'), project('sans')],
       weeks: {
@@ -240,24 +238,20 @@ describe('BAO-4 étape 3 : chargement de la semaine tous projets', () => {
 });
 
 describe('BAO-4 étape 3 : rien à dire', () => {
-  const base = (projects: ProjectWeek[], more: Partial<WeekAll> = {}): WeekAll => ({ days: DAYS, team: true, self: ME, projects, notTracked: 0, failed: 0, ...more });
-  const readOnly = { access: { editable: false, reason: READ_ONLY_ACCOUNT } };
-  it('aucun droit de saisir nulle part et aucun temps de la semaine : rien ; un temps de la semaine, ou un droit : le panneau est rendu', () => {
+  const base = (projects: ProjectWeek[], more: Partial<WeekAll> = {}): WeekAll => ({ days: DAYS, self: ME, projects, notTracked: 0, failed: 0, ...more });
+  const readOnly = { access: { editable: false, reason: READ_ONLY_PROJECT } };
+  it('aucun projet modifiable et aucun temps de la semaine : rien ; un temps de la semaine, ou un projet modifiable : le panneau est rendu', () => {
     expect(somethingToSay(base([shown('a', 'j', [row('x')], readOnly)]))).toBe(false);
     expect(somethingToSay(base([shown('a', 'j', [row('x', [[MON, 1]])], readOnly)]))).toBe(true);
     expect(somethingToSay(base([shown('a', 'j', [row('x')])]))).toBe(true);
     expect(somethingToSay(base([], { notTracked: 4 }))).toBe(false);
     expect(somethingToSay(base([], { failed: 1 }))).toBe(true);
   });
-  it('projet qui ne se modifie plus : raison du projet', () => {
-    expect(READ_ONLY_PROJECT).toContain('ne se modifie plus');
-  });
 });
 
 describe('BAO-4 étape 3 : enregistrer la semaine, projet par projet', () => {
   const data = (): WeekAll => ({
     days: DAYS,
-    team: true,
     self: ME,
     projects: [shown('a', 'h', [row('x')]), shown('b', 'j', [row('y')]), shown('c', 'j', [row('z')]), shown('d', 'j', [row('w')])],
     notTracked: 0,

@@ -3,7 +3,7 @@
  * relevé de décisions, procès-verbal de mise en production. Le choix prépare la copie du modèle fourni pour la méthode du
  * projet (`create-deliverable-steps.ts`). Un emplacement sans donnée de même nom est laissé « à rédiger dans le document »
  * (Doc-B3) ; une donnée de même nom inutilisable arrête la préparation, nommée, **avant toute écriture** : rien n'est ajouté,
- * publié ni inventé. Droits lus sans trace (`deliverableRights`), phrase propre à ce geste.
+ * publié ni inventé.
  *
  * NOV-01 (audit du 21/12/2026) : une fois la copie prête, la génération suit **dans cette même fenêtre**, sans seconde fenêtre
  * « Générer un document » : d'abord, si des rubriques de la fiche projet reprises par le document sont vides, la fenêtre les nomme
@@ -21,11 +21,10 @@ import { isRedactionMissing } from '../../../core/documents/sources';
 import { findType, typesWithTrait } from '../../../core/domain/method-model';
 import { signatairesWarning } from '../../../core/quality/proces-verbal';
 import { call, withBatch, type Atomic } from '../../api/client';
-import { useQuery } from '../../api/hooks';
 import { Button, FormField, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
-import { createDeliverable, deliverableRights } from './create-deliverable-steps';
+import { createDeliverable } from './create-deliverable-steps';
 import type { StepCall } from './example-model-steps';
 import { MOTS } from './mots-modeles';
 import { sectionToOpen, sheetGaps, sheetSectionAnchor, type SheetGap } from './sheet-gaps';
@@ -59,7 +58,6 @@ export function CreateDeliverableDialog({
   const toast = useToast();
   const docTypes = typesWithTrait(def, 'document');
   const [docTypeKey, setDocTypeKey] = useState(docTypes[0]?.key ?? '');
-  const rights = useQuery(() => deliverableRights(async () => 'yes'), []);
   const [busy, setBusy] = useState<string | null>(null);
   const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
@@ -90,11 +88,11 @@ export function CreateDeliverableDialog({
   };
 
   const create = async (key: string, label: string) => {
-    if (busy || rights.loading) return;
+    if (busy) return;
     setBusy(key);
     setFailure(null);
     try {
-      const r = await createDeliverable(stepCall, { libraryKey: key, def, docTypeKey, writeRefusal: rights.data ?? null, atomic: withBatch as unknown as Atomic<StepCall> });
+      const r = await createDeliverable(stepCall, { libraryKey: key, def, docTypeKey, atomic: withBatch as unknown as Atomic<StepCall> });
       if (!r.ok) {
         setFailure({ key, message: r.message });
         return;
@@ -130,9 +128,9 @@ export function CreateDeliverableDialog({
     ctx.showTab('sheet', section ? { anchor: sheetSectionAnchor(section) } : undefined);
   };
 
-  // Livrable demandé dès l'ouverture (« Créer une note de cadrage »), une seule fois, une fois les droits lus.
+  // Livrable demandé dès l'ouverture (« Créer une note de cadrage »), une seule fois.
   useEffect(() => {
-    if (!start || started.current || rights.loading) return;
+    if (!start || started.current) return;
     const d = PROJECT_DELIVERABLES.find((x) => x.key === start);
     if (!d) return;
     started.current = true;
@@ -201,7 +199,7 @@ export function CreateDeliverableDialog({
             </p>
             <p className="small muted">{d.summary}</p>
             {/* NOV-01 : un seul bouton bleu, celui de la note de cadrage (le premier livrable d'un projet). */}
-            <Button variant={i === 0 ? 'primary' : undefined} disabled={busy !== null || rights.loading} onClick={() => void create(d.key, d.label)} aria-label={`Créer ce livrable : ${d.label}`}>
+            <Button variant={i === 0 ? 'primary' : undefined} disabled={busy !== null} onClick={() => void create(d.key, d.label)} aria-label={`Créer ce livrable : ${d.label}`}>
               {busy === d.key ? 'Préparation…' : 'Créer ce livrable'}
             </Button>
             {failure?.key === d.key && (

@@ -5,18 +5,12 @@
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { computePareto } from '../../src/core/analyses/pareto';
 
-type Decision = 'granted' | 'denied' | 'partial';
-const server: { caps: Record<string, Decision>; calls: string[] } = { caps: {}, calls: [] };
 vi.mock('../../src/renderer/api/client', async () =>
   ({
     call: (method: string) => {
-      server.calls.push(method);
-      if (method === 'access.status') return Promise.resolve({ team: true, currentAccount: { id: 'acc-1' } });
-      if (method === 'access.myPermissions')
-        return Promise.resolve({ account: { id: 'acc-1' }, capabilities: Object.entries(server.caps).map(([m, decision]) => ({ method: m, decision })) });
       if (method === 'items.list') return Promise.reject(new Error('items.list ne doit jamais être appelé pour voir'));
       if (method === 'board.getArchive')
         return Promise.resolve({ projectId: 'p1', viewKey: null, cards: [{ itemId: 'c1', archivedAt: 'x', archivedBy: 'R', columnId: null }], columns: [{ columnId: 'k', archivedAt: 'x', archivedBy: 'R', cardIds: ['c2', 'c3'] }], intakeColumnId: null });
@@ -27,7 +21,7 @@ vi.mock('../../src/renderer/api/client', async () =>
 );
 vi.mock('../../src/renderer/components/chart/Chart', () => ({ Chart: ({ name }: { name: string }) => createElement('figure', { 'data-chart': name }) }));
 
-const { loadArchivedIds, readsAllItems } = await import('../../src/renderer/features/analyses/data');
+const { loadArchivedIds } = await import('../../src/renderer/features/analyses/data');
 const { paretoChartModel } = await import('../../src/renderer/features/analyses/pareto-chart');
 const { ParetoContent } = await import('../../src/renderer/features/analyses/ParetoContent');
 const { IshikawaContent } = await import('../../src/renderer/features/analyses/IshikawaContent');
@@ -35,15 +29,9 @@ const { cleanIshikawa, cleanPareto, localDayText, percentText } = await import('
 const featureSources = import.meta.glob('../../src/renderer/features/analyses/*.tsx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const paretoSource = (await import('../../src/renderer/features/analyses/ParetoContent.tsx?raw')).default;
 
-beforeEach(() => {
-  server.caps = {};
-  server.calls = [];
-});
-
 describe('cartes archivées', () => {
   it('cartes archivées une à une et cartes des colonnes archivées', async () => {
-    server.caps = { 'board.getArchive': 'granted' };
-    expect([...(await loadArchivedIds('p1'))!].sort()).toEqual(['c1', 'c2', 'c3']);
+    expect([...(await loadArchivedIds('p1'))].sort()).toEqual(['c1', 'c2', 'c3']);
   });
   it('garde de source : le comptage lit `ctx.items` et les cartes archivées par `loadArchivedIds`, aucun `call(` direct', () => {
     expect(paretoSource).toMatch(/countParetoFromItems\(ctx\.method\.definition, ctx\.items,/);
@@ -140,16 +128,11 @@ describe('relance 1', () => {
     expect(Object.keys(featureSources).length).toBeGreaterThanOrEqual(4);
     for (const [file, src] of Object.entries(featureSources)) expect(src, file).not.toMatch(/At\.slice\(0, 10\)/);
   });
-  it('lecture de tous les éléments : projet qui n’est pas une copie ; aucun appel `items.list`', async () => {
-    expect(await readsAllItems({ id: 'p1' })).toBe(true);
-    expect(await readsAllItems({ id: 'p1', copy: true })).toBe(false);
-    expect(server.calls).not.toContain('items.list');
-  });
-  it('instantané fait par un compte à lecture partielle : dit partiel à l’écran', () => {
+  it('instantané marqué partiel : dit partiel à l’écran', () => {
     const source = { typeKey: 'action', typeLabel: 'Actions', fieldKey: 'priorite', fieldLabel: 'Priorité', countedAt: '2026-11-19T10:00:00.000Z' };
     const partial = renderToStaticMarkup(createElement(ParetoContent, { data: { source: { ...source, partial: true }, categories: [{ label: 'Haute', count: 1 }] }, editable: false, onChange: () => undefined, ctx }));
     expect(partial).toContain('data-pareto="partiel"');
-    expect(partial).toContain('Comptage partiel : fait par un compte qui ne lisait qu’une partie des éléments du projet ; d’autres éléments peuvent manquer.');
+    expect(partial).toContain('Comptage partiel : une partie seulement des éléments du projet a été comptée ; d’autres peuvent manquer.');
     const full = renderToStaticMarkup(createElement(ParetoContent, { data: { source, categories: [{ label: 'Haute', count: 1 }] }, editable: false, onChange: () => undefined, ctx }));
     expect(full).not.toContain('data-pareto="partiel"');
   });

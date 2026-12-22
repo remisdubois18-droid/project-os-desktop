@@ -27,14 +27,12 @@ export function NoticeStepView({
   notice,
   consentInForce,
   informed,
-  canSetNotice,
   onInformed,
   form,
 }: {
   notice: RecordingNotice | null;
   consentInForce: boolean;
   informed: boolean;
-  canSetNotice: boolean;
   onInformed(v: boolean): void;
   form: ReactNode;
 }) {
@@ -46,7 +44,7 @@ export function NoticeStepView({
           Avant d’enregistrer ou d’importer un son, les participants doivent être prévenus. Voici un brouillon : remplacez les passages entre crochets par le texte de votre organisation (Project OS ne fournit aucun avis juridique), puis
           enregistrez-le.
         </p>
-        {canSetNotice ? form : <p className="small muted">{ASK_NOTICE}</p>}
+        {form}
       </div>
     );
   }
@@ -65,8 +63,6 @@ export function NoticeStepView({
     </div>
   );
 }
-
-export const ASK_NOTICE = 'Demandez à un responsable d’enregistrer la notice aux participants.';
 
 /** Phrase listant les passages encore à compléter (formulaire de la notice). */
 export function placeholdersSentence(notice: RecordingNotice): string | null {

@@ -1,8 +1,7 @@
 /**
  * T4a, étape 2 (UC-16, UC-37) — l'écran de l'archive des cartes, rendu statique (modèle : `tl2-menu-ecrans.test.ts`) : le bouton à
  * texte visible dont le nom accessible cite la référence et le titre entiers, le message « Carte archivée · Annuler » (région
- * d'état), le panneau (vide, chargement, échec, lignes, lecture seule), la mention des autres vues, l'entrée du menu du tableau et le
- * modèle pur des droits. Le comportement (clic, clavier, focus) est prouvé par `tests/e2e/t4-archiver-cartes.spec.ts`. Essai écrit
+ * d'état), le panneau (vide, chargement, échec, lignes, lecture seule), la mention des autres vues, l'entrée du menu du tableau. Le comportement (clic, clavier, focus) est prouvé par `tests/e2e/t4-archiver-cartes.spec.ts`. Essai écrit
  * dans la même passe que le code (écart à la règle « essais d'abord », dit au journal de la fiche).
  */
 import { createElement } from 'react';
@@ -11,7 +10,6 @@ import { describe, expect, it } from 'vitest';
 import { boardMenuEntries } from '../../src/core/domain/board-menu';
 import { ToastProvider } from '../../src/renderer/components/toast';
 import { ArchiveMention, ArchivePanel, ArchiveUndoBar, KanbanArchiveButton, type ArchivePanelProps } from '../../src/renderer/features/projects/views/KanbanArchivePanel';
-import { archiveAccess } from '../../src/renderer/features/projects/views/use-archive-state';
 
 const html = (node: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(node);
 
@@ -73,7 +71,6 @@ describe('panneau « Éléments archivés »', () => {
     columns: [{ id: 'c1', label: 'À faire' }, { id: 'c2', label: 'Fait' }],
     ready: true,
     failed: false,
-    canRestore: true,
     readOnly: false,
     onRestore: async () => undefined,
     onClose: () => undefined,
@@ -103,14 +100,9 @@ describe('panneau « Éléments archivés »', () => {
     expect(failed).not.toContain('Rien n’est archivé');
   });
   it('lecture seule : « Restaurer » absent et la raison dite', () => {
-    const out = panel({ readOnly: true, canRestore: false });
+    const out = panel({ readOnly: true });
     expect(out).not.toContain('archive-restore');
     expect(out).toContain('Ce tableau est en lecture seule');
-  });
-  it('sans droit de restaurer : « Restaurer » absent et la raison dite', () => {
-    const out = panel({ canRestore: false });
-    expect(out).not.toContain('archive-restore');
-    expect(out).toContain('Votre compte ne peut pas restaurer de cartes.');
   });
   it('carte introuvable : le titre n’est pas inventé, aucun bouton', () => {
     const out = panel({ items: [] });
@@ -119,23 +111,16 @@ describe('panneau « Éléments archivés »', () => {
   });
 });
 
-describe('entrée du menu du tableau et droits (modèle pur)', () => {
+describe('entrée du menu du tableau (modèle pur)', () => {
   const state = { status: 'active' as const, canColumns: true, copy: false, canLabels: true, canClose: true, canReopen: false };
   it('« Éléments archivés… » est offerte à qui lit l’archive, avant l’historique', () => {
     expect(boardMenuEntries({ ...state, canArchive: true })).toEqual(['columns', 'labels', 'archive', 'history', 'close']);
   });
-  it('absente en lecture limitée, en copie reçue et sur un projet clos ou archivé ; le modèle sans la clé garde ses anciennes entrées', () => {
+  it('absente si elle n’est pas permise, en copie reçue et sur un projet clos ou archivé ; le modèle sans la clé garde ses anciennes entrées', () => {
     expect(boardMenuEntries({ ...state, canArchive: false })).not.toContain('archive');
     expect(boardMenuEntries(state)).toEqual(['columns', 'labels', 'history', 'close']);
     expect(boardMenuEntries({ ...state, copy: true, canArchive: true })).not.toContain('archive');
     expect(boardMenuEntries({ ...state, status: 'closed', canArchive: true })).not.toContain('archive');
     expect(boardMenuEntries({ ...state, status: 'archived', canArchive: true })).not.toContain('archive');
-  });
-  it('droits : écrire demande les deux droits, lire seul garde la lecture ; lecture refusée ou partielle : limité', () => {
-    expect(archiveAccess({ readOnly: false, read: 'yes', archive: 'yes', restore: 'yes' })).toMatchObject({ limited: false, canWrite: true });
-    expect(archiveAccess({ readOnly: false, read: 'yes', archive: 'yes', restore: 'no' })).toMatchObject({ limited: false, canWrite: false });
-    expect(archiveAccess({ readOnly: true, read: 'yes', archive: 'yes', restore: 'yes' })).toMatchObject({ limited: false, canWrite: false });
-    expect(archiveAccess({ readOnly: false, read: 'partial', archive: 'yes', restore: 'yes' })).toMatchObject({ limited: true, canWrite: false });
-    expect(archiveAccess({ readOnly: false, read: 'no', archive: 'yes', restore: 'yes' })).toMatchObject({ limited: true, canWrite: false });
   });
 });

@@ -15,13 +15,13 @@ import type { ObjectTypeDef } from '../../../core/contracts/method';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { projectWritable } from '../../../core/domain/project-writable';
-import { computeCommunicationPlan, creationOffer, type PlanCommunication, type PlanRow, type StakeholdersConfig } from '../../../core/stakeholders';
+import { computeCommunicationPlan, type PlanCommunication, type PlanRow, type StakeholdersConfig } from '../../../core/stakeholders';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
 import { Button, FormField, Modal, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
-import { CreationNotice } from '../../components/creation-right';
+import { isCopy } from '../projects/copy-text';
 import './comm-plan.css';
 
 function CommunicationCell({ row, onOpen }: { row: PlanRow; onOpen: (title: string) => void }) {
@@ -35,7 +35,7 @@ function CommunicationCell({ row, onOpen }: { row: PlanRow; onOpen: (title: stri
         : c.status === 'ambiguous'
           ? 'plusieurs communications portent ce titre'
           : c.status === 'unread'
-            ? 'communications du projet non lues (droit absent)'
+            ? 'les communications du projet n’ont pas pu être lues'
             : null;
   return (
     <span data-communication={c.status}>
@@ -125,7 +125,7 @@ function NewLineDialog({
             htmlFor="comm-plan-communication"
             hint={
               communications === null
-                ? 'Les communications du projet ne sont pas lues avec vos droits : vous pourrez écrire le titre dans la fiche.'
+                ? 'Les communications du projet n’ont pas pu être lues : vous pourrez écrire le titre dans la fiche.'
                 : live.length === 0
                   ? 'Aucune communication dans ce projet : préparez-en une sous le plan, dans « Vos communications ».'
                   : 'Une communication du projet (« Vos communications »). Le plan garde son titre.'
@@ -159,7 +159,7 @@ export function CommunicationPlanView({ ctx, config, onOpen }: { ctx: ProjectCon
   const def = ctx.method.definition;
   const [creating, setCreating] = useState(false);
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId);
-  // Lecture facultative, sans trace : `null` si le droit n'est pas acquis (aucun appel « pour voir »).
+  // Lecture facultative : en échec, `null`, et le plan le dit.
   const q = useQuery(() => call('communications.list', { projectId, includeArchived: true }), [projectId], concerns);
   const communications = useMemo<PlanCommunication[] | null>(() => (q.data ? q.data.map((c) => ({ id: c.id, title: c.title, archived: c.archived })) : null), [q.data]);
   const today = toIsoDate(new Date());
@@ -169,8 +169,7 @@ export function CommunicationPlanView({ ctx, config, onOpen }: { ctx: ProjectCon
   if (q.loading && q.data === undefined) return <Spinner />;
   const type = def.objectTypes.find((t) => t.key === plan.typeKey)!;
   const workflow = findWorkflow(def, plan.typeKey);
-  // Bouton de création selon le droit du compte (lu sans trace) : refusé → aucun bouton, et c'est dit.
-  const offer = creationOffer(projectWritable(ctx.project), 'yes');
+  const writable = projectWritable(ctx.project);
   const late = plan.rows.filter((r) => r.late).length;
 
   return (
@@ -179,13 +178,12 @@ export function CommunicationPlanView({ ctx, config, onOpen }: { ctx: ProjectCon
         {type.pluralLabel} ({plan.rows.length})
       </h2>
       <div className="comm-plan-toolbar">
-        {offer.offered && (
+        {writable && (
           <Button variant="primary" onClick={() => setCreating(true)}>
             Nouvel élément : {type.label}
           </Button>
         )}
       </div>
-      <CreationNotice offer={offer} />
       <MoreHelp lead="L’application n’envoie rien : préparez le texte, copiez-le, puis marquez la ligne comme faite.">
         <p data-comm-plan="plan-avis">
           Chaque ligne ouverte qui a une échéance apparaît dans les rappels : « Échéances proches » à l’approche de la date, puis « En retard ». L’application
@@ -194,7 +192,7 @@ export function CommunicationPlanView({ ctx, config, onOpen }: { ctx: ProjectCon
       </MoreHelp>
       {!q.loading && communications === null && (
         <p className="banner banner-warning" role="status" data-comm-plan="plan-communications-non-lues">
-          Les communications du projet ne sont pas lues avec vos droits : le plan montre les titres tels qu’ils sont écrits, sans dire s’ils existent encore.
+          Les communications du projet n’ont pas pu être lues : le plan montre les titres tels qu’ils sont écrits, sans dire s’ils existent encore.
         </p>
       )}
       {late > 0 && (
@@ -232,7 +230,7 @@ export function CommunicationPlanView({ ctx, config, onOpen }: { ctx: ProjectCon
                         {r.audience.title}
                       </button>
                     ) : r.audience.status === 'missing' ? (
-                      <span className="comm-plan-mention">partie prenante introuvable (supprimée, ou non lue avec vos droits)</span>
+                      <span className="comm-plan-mention">{isCopy(ctx.project) ? 'partie prenante introuvable (supprimée, ou absente de cette copie)' : 'partie prenante introuvable (supprimée)'}</span>
                     ) : (
                       <span className="muted">—</span>
                     )}

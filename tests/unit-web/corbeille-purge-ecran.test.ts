@@ -39,7 +39,6 @@ describe('rendu statique avec suppression définitive', () => {
       groups,
       scope: 'all',
       typeLabel: () => 'Action',
-      canRestore: true,
       busyId: null,
       onRestore: () => undefined,
       onRestoreOther: () => undefined,
@@ -59,11 +58,6 @@ describe('rendu statique avec suppression définitive', () => {
   it('projet clôturé : suppression définitive et vidage désactivés', () => {
     expect(html).toMatch(/aria-label="Supprimer définitivement A-1 Titre A-1"[^>]*disabled/);
     expect(html).toMatch(/disabled=""[^>]*aria-label="Vider la corbeille du projet Beta"|aria-label="Vider la corbeille du projet Beta"[^>]*disabled/);
-  });
-
-  it('sans droit de supprimer définitivement : boutons désactivés', () => {
-    const h = renderToStaticMarkup(createElement(TrashTable, { groups: [groups[0]!], scope: 'project', typeLabel: () => 'Action', canRestore: true, canPurge: false, busyId: null, onRestore: () => undefined, onPurge: () => undefined }));
-    expect(h).toMatch(/aria-label="Supprimer définitivement A-3 Titre A-3"[^>]*disabled/);
   });
 });
 

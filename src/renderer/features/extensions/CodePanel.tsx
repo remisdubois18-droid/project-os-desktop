@@ -196,7 +196,7 @@ export function GrantFields({
           />
         </FormField>
         <p className="small muted">
-          De {SCHEDULE_MIN_MINUTES} minutes à {SCHEDULE_MAX_MINUTES / 1440} jours. Exécutions seulement pendant que l’application est ouverte, sous votre compte, avec les
+          De {SCHEDULE_MIN_MINUTES} minutes à {SCHEDULE_MAX_MINUTES / 1440} jours. Exécutions seulement pendant que l’application est ouverte, avec les
           seules permissions accordées et les mêmes limites ; aucune exécution rattrapée.
         </p>
       </div>
@@ -341,7 +341,7 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
                     {g.hosts && <div className="small">Hôtes : {grantHostsText(g.hosts)}</div>}
                     {g.schedule && (
                       <div className="small">
-                        Toutes les {g.schedule.everyMinutes} min, sous le compte {g.grantedBy}
+                        Toutes les {g.schedule.everyMinutes} min, au nom de {g.grantedBy}
                         {/* Reprise SEC-2d (m-5) : aucune échéance annoncée là où rien ne sera lancé. */}
                         {g.schedule.nextDueAt && !codeBlocked ? ` — prochaine échéance : ${formatDateTime(g.schedule.nextDueAt)}` : ''}
                         {codeBlocked && platformRefusal ? ' — non lancée sur ce poste' : ''}

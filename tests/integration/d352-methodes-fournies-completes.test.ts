@@ -52,7 +52,7 @@ const CADRAGE: Record<string, string | number> = {
 const stepCall = ((m: string, p: unknown) => app.call(m as never, p as never)) as StepCall;
 
 async function noteDeCadrage(def: MethodDefinition, projectId: string): Promise<string> {
-  const r = await createDeliverable(stepCall, { libraryKey: 'generique.note_cadrage', def, docTypeKey: 'document', writeRefusal: null });
+  const r = await createDeliverable(stepCall, { libraryKey: 'generique.note_cadrage', def, docTypeKey: 'document' });
   expect(r.ok).toBe(true);
   if (!r.ok) throw new Error('note de cadrage non préparée');
   const g = await app.call('documents.generate', { projectId, templateId: r.templateId, title: 'Note de cadrage' });

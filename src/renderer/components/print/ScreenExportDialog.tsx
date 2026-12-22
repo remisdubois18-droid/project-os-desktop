@@ -1,10 +1,10 @@
 /**
  * Boîte « Exporter… » commune des écrans (BAO-16, UC-15, UC-21) : choix du format (PDF ou Excel), puis emplacement par
  * la fenêtre du système (`shell.chooseSaveTarget`), puis appel de la méthode d'export de l'écran (`onExport`). Le
- * serveur relit tout sous les droits du compte : la boîte n'envoie que des choix. Modèle : `TimelinePrintDialog.tsx`.
+ * serveur relit tout : la boîte n'envoie que des choix. Modèle : `TimelinePrintDialog.tsx`.
  *
  * `ScreenExportButton` : bouton « Exporter… » qui ouvre la boîte ; il porte `data-export` (attribut propre à chaque
- * écran, mode strict de Playwright) ; toujours montré (V1 locale sans comptes ni droits, D-428).
+ * écran, mode strict de Playwright).
  */
 import { useState } from 'react';
 import type { ScreenExportFormat, ScreenExportResult } from '../../../core/contracts/api/documents-exports';
@@ -30,7 +30,7 @@ export interface ScreenExportProps {
   title: string;
   /** Ce qui sera exporté, dit à la personne. */
   intro: string;
-  /** Promesses écrites sous l'introduction (lecture des droits, contenu non repris…). */
+  /** Promesses écrites sous l'introduction (contenu non repris…). */
   notes?: string[];
   /** Nom de fichier proposé, sans extension. */
   fileStem: string;
@@ -118,8 +118,8 @@ export function ScreenExportDialog({ title, intro, notes, fileStem, onExport, te
   );
 }
 
-/** Bouton « Exporter… » : montré seulement si le compte a le droit d'appeler `method` (aucun appel refusé). */
-export function ScreenExportButton({ method, projectId, ...props }: ScreenExportProps & { method: string; projectId?: string | null }) {
+/** Bouton « Exporter… » et sa boîte. */
+export function ScreenExportButton(props: ScreenExportProps) {
   const [open, setOpen] = useState(false);
   return (
     <>

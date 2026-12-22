@@ -1,6 +1,5 @@
 /**
- * BAO-14 relance 1 — l'onglet « Recette » lit `links.list` et `phases.overview` par le client (`call` ; V1 sans comptes ni droits,
- * D-428 : plus d'aperçu des droits). Les lectures de `useQuery` sont exécutées au rendu par un double de `useQuery` ; le rendu ne
+ * BAO-14 relance 1 — l'onglet « Recette » lit `links.list` et `phases.overview` par le client (`call`). Les lectures de `useQuery` sont exécutées au rendu par un double de `useQuery` ; le rendu ne
  * lève pas (garde de la déclaration tardive d'un `call` local, corrigée au lot 2).
  */
 import { createElement } from 'react';

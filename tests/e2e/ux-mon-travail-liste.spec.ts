@@ -63,7 +63,7 @@ test('UI-09 — « Voir les N éléments » : dialogue complet, recherche, filtr
   // Le dialogue complet de la catégorie : périmètre rappelé, tous les identifiants atteignables.
   const dialog = page.getByRole('dialog', { name: 'En retard' });
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText('Éléments des projets actifs accessibles à votre compte.');
+  await expect(dialog).toContainText('Éléments de vos projets actifs.');
   const list = dialog.getByTestId('my-work-overdue-full-list');
   await expect(list.locator('li[data-item-id]')).toHaveCount(25);
   await expect(dialog.getByTestId('my-work-overdue-full-total')).toHaveText('25 éléments');

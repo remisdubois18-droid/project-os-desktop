@@ -318,7 +318,7 @@ export interface MinutesTemplateOption {
 /**
  * Modèles de compte rendu **publiés** de l'espace, le dernier publié d'abord (présélection C-b). Marque déduite (C-d, règle écrite :
  * sans rattachement à une méthode, non archivé, correspondances de la dernière version nommant `cr.*`, `reunion.*` ou
- * `@cr.sections`, `isMinutesTemplate`). Sans droit de lire les modèles ou en cas d'erreur : liste vide, l'export sans modèle reste
+ * `@cr.sections`, `isMinutesTemplate`). En cas d'erreur : liste vide, l'export sans modèle reste
  * possible. (Cette lecture est l'écho de celle de l'écran des modèles : un module d'interface n'en importe pas un autre.)
  */
 async function loadMinutesTemplates(): Promise<MinutesTemplateOption[]> {

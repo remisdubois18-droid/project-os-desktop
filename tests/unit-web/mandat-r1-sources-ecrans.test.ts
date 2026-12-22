@@ -15,6 +15,8 @@ vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: () => ({ data: queue.results[queue.index++], error: null, loading: false, reload: () => undefined }),
 }));
 
+vi.mock('../../src/renderer/components/toast', () => ({ useToast: () => ({ success: () => undefined, error: () => undefined, info: () => undefined }) }));
+
 const { TranscriptImportView, importFormProblems, EMPTY_IMPORT_FORM } = await import('../../src/renderer/features/recordings/TranscriptImportDialog');
 const { RecordingCard, TranscriptPanel, PublishedMinutesRetention } = await import('../../src/renderer/features/recordings/RecordingsPage');
 const { CaptureGapsView } = await import('../../src/renderer/features/recordings/TranscriptionPanel');
@@ -156,7 +158,7 @@ describe('r1-sources — capture en cours, réglages, case du son', () => {
   it('étape « Transcrire » : case « Ne pas garder le son après la transcription », décochée par défaut', () => {
     const html = renderToStaticMarkup(
       h(TranscribeView, {
-        fileName: 'comite.wav', access: 'ok', canWrite: true, showEngine: false, engine: model.engineView({ state: 'ready', detail: '', configId: 'c' }, true),
+        fileName: 'comite.wav', access: 'ok', showEngine: false, engine: model.engineView({ state: 'ready', detail: '', configId: 'c' }),
         choices: [{ id: 'local', label: 'Sur ce poste', embedded: true }], choiceId: 'local', language: 'fr', duration: model.durationNote(null, null), phase: 'idle',
         progress: null, confirmCancel: false, cancelRequested: false, failure: null, online: null, busy: false, localUsable: true,
         onChoice: noop, onLanguage: noop, onTranscribe: noop, onPreview: noop, onChecked: noop, onAskCancel: noop, onConfirmCancel: noop, onKeepGoing: noop,

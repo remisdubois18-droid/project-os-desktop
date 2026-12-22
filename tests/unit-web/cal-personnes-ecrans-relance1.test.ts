@@ -1,5 +1,5 @@
 /**
- * CAL-c, relance 1 (D-156) — écran « Mes jours de travail », points 3, 6, 7, 8, 10 : personnes proposées par leur identité (compte ou nom),
+ * CAL-c, relance 1 (D-156) — écran « Mes jours de travail », points 3, 6, 7, 8, 10 : personnes proposées par leur identité (identifiant ou nom),
  * jours retirés reconnus par l'identité de la ligne, brouillon gardé tant qu'il n'est pas enregistré, rythme sans date refusé en phrase.
  * Essais écrits ROUGES avant le correctif. Dates écrites en dur.
  */
@@ -22,9 +22,9 @@ const marc: WorkcalPerson = { name: 'Marc', account: 'acc-marc', rhythm: null, r
 const wd = (person: string, account: string | null, from: string): WorkcalWithdrawn => ({ scope: 'person', person, account, kind: 'off', from, to: from, part: 'day', key: '', removedAt: 'x', removedBy: 'x' });
 const state = (over: Partial<WorkcalState> & { self: WorkcalState['self'] }): WorkcalState => ({ team: { source: 'default', rhythm: null, closed: [], worked: [], alsaceMoselle: false, holidaysOff: [], updatedAt: null, updatedBy: null }, people: [], project: null, withdrawn: [], holidaysConfirmed: true, ...over });
 const view = (s: WorkcalState): WorkcalView => {
-  return { state: s, canEditTeam: true, calendarOf: () => { throw new Error('non lu'); } };
+  return { state: s, calendarOf: () => { throw new Error('non lu'); } };
 };
-const props = (v: WorkcalView, over: Partial<MyWorkDaysViewProps> = {}): MyWorkDaysViewProps => ({ view: v, accounts: [], picked: targetOptions(v.state.self, v.state.people)[0]?.value ?? '', otherName: '', draft: emptyDraft(), busy: false, error: null, problem: null, saved: false, onPick: () => undefined, onOtherName: () => undefined, onDraft: () => undefined, onSave: () => undefined, onRestore: () => undefined, ...over });
+const props = (v: WorkcalView, over: Partial<MyWorkDaysViewProps> = {}): MyWorkDaysViewProps => ({ view: v, picked: targetOptions(v.state.self, v.state.people)[0]?.value ?? '', otherName: '', draft: emptyDraft(), busy: false, error: null, problem: null, saved: false, onPick: () => undefined, onOtherName: () => undefined, onDraft: () => undefined, onSave: () => undefined, onRestore: () => undefined, ...over });
 
 describe('point 3 : mode individuel, jours rattachés à un compte', () => {
   const self = { name: 'Marc' };
@@ -44,13 +44,13 @@ describe('point 6 : jours retirés reconnus par l’identité de la ligne', () =
     expect(withdrawnOf(all, { account: null, name: 'Clara' }).map((w) => w.from)).toEqual(['2031-02-02']);
     expect(withdrawnOf(all, { account: null, name: ' Clara ' }).map((w) => w.from)).toEqual(['2031-02-02']);
   });
-  it('la ligne par nom dont le nom est celui d’une ligne à compte le dit (jours d’avant le compte, non comptés)', () => {
+  it('la ligne par nom dont le nom est celui d’une ligne à compte le dit (jours non comptés)', () => {
     const v = view(state({ self: { name: 'Marc' }, people: [marc, claraAccount, claraName] }));
     const options = targetOptions(v.state.self, v.state.people);
     expect(options.map((o) => o.target)).toEqual([{ account: 'acc-marc', name: null }, { account: 'acc-clara', name: null }, { account: null, name: 'Clara' }]);
     const named = html(props(v, { picked: options[2]!.value }));
-    expect(named).toContain('jours d’avant le compte, non comptés');
-    expect(html(props(v, { picked: options[1]!.value }))).not.toContain('jours d’avant le compte, non comptés');
+    expect(named).toContain('Une autre ligne de la liste porte ce nom : ces jours-ci ne sont pas comptés.');
+    expect(html(props(v, { picked: options[1]!.value }))).not.toContain('Une autre ligne de la liste porte ce nom : ces jours-ci ne sont pas comptés.');
   });
 });
 const html = (p: MyWorkDaysViewProps) => renderToStaticMarkup(createElement(MyWorkDaysView, p));

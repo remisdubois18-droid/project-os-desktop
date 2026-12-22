@@ -134,7 +134,6 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
   const envelopeField = resolveFinanceConfig(def).config?.budget?.envelopeField;
   const envelopeSection = envelopeField ? def.projectForm?.sections.find((x) => x.fields.includes(envelopeField)) : undefined;
   const envelopeWhere = envelopeSection ? `Fiche projet › ${envelopeSection.label}` : 'Fiche projet';
-  const canWriteOverrun = writable;
   const explanation = (key: string) => s.explanations.find((e) => e.key === key);
   const kpis = [
     ...s.measures.filter((m) => m.available).map((m) => ({ key: m.key, label: `Total ${m.label.toLowerCase()}`, value: s.totals[m.key] })),
@@ -292,7 +291,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                         <>
                           {l.overruns.length > 0 && ' '}
                           <BudgetOverrunState line={l} currency={s.currency} />
-                          <BudgetOverrunActions line={l} currency={s.currency} canWrite={canWriteOverrun} deps={overrunDeps} onDone={q.reload} />
+                          <BudgetOverrunActions line={l} currency={s.currency} canWrite={writable} deps={overrunDeps} onDone={q.reload} />
                         </>
                       )}
                       {!splitSignal(l) && (l.excluded || (l.overruns.length === 0 && !l.paidOverrun)) && <span className="muted small">—</span>}
@@ -312,7 +311,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                             {pieces(l)!.gap}
                           </p>
                         )}
-                        <BudgetPiecesAlign line={l} cfgs={overrunDeps.cfgs} canWrite={canWriteOverrun} onDone={q.reload} />
+                        <BudgetPiecesAlign line={l} cfgs={overrunDeps.cfgs} canWrite={writable} onDone={q.reload} />
                       </td>
                     </tr>
                   )}

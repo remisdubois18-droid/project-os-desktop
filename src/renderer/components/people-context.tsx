@@ -1,6 +1,6 @@
 /**
  * Personnes proposées dans les champs « personne » (tranche PIL-P) : le nom du profil, complété par la liste des personnes
- * (`withPeopleList`) ; aucune saisie libre (D-319) : on choisit une personne ou on en ajoute une (`PersonInput`). La V1 est individuelle (D-313) : aucun compte d'équipe. La valeur
+ * (`withPeopleList`) ; aucune saisie libre (D-319) : on choisit une personne ou on en ajoute une (`PersonInput`). La valeur
  * enregistrée reste le nom (champ `person` en texte, `core/contracts/method.ts`).
  *
  * Le contexte est posé par le cadre de l'espace (`WorkspaceLayout`) autour des écrans des projets, de « Mon travail » et des
@@ -13,7 +13,7 @@ import { sameName } from '../../core/domain/workcal-resolve';
 import { closeNames } from '../../core/people';
 
 /**
- * Personne proposée : nom à enregistrer, compte de l'équipe (`null` : personne sans compte, ou hors équipe). RES-PERS : `aliases`, les
+ * Personne proposée : nom à enregistrer. `accountId` : toujours `null`. RES-PERS : `aliases`, les
  * autres écritures de la personne dans la liste des personnes (fusion confirmée) — jamais proposées à la saisie, seulement reconnues.
  */
 export interface PersonChoice {
@@ -36,13 +36,6 @@ export function peopleFrom(profile: { name: string | null | undefined } | null |
   if (!profile) return null;
   const name = profile.name?.trim();
   return name ? [{ name, accountId: null, self: true }] : [];
-}
-
-/** Compte désigné exactement par ce nom ; `null` si aucun, ou si deux comptes portent ce nom (ambigu). */
-export function choiceNamed(value: string, choices: readonly PersonChoice[]): PersonChoice | null {
-  const v = value.trim();
-  const same = choices.filter((c) => c.name === v);
-  return same.length === 1 ? same[0]! : null;
 }
 
 /**
@@ -70,10 +63,10 @@ export function aliasChoice(value: string, choices: readonly PersonChoice[]): Pe
 }
 
 /**
- * RES-PERS : la liste proposée dans tout champ « personne » — les personnes d'avant (comptes actifs de l'équipe, ou le nom du profil)
- * **plus** les personnes de la liste des personnes. Une personne de la liste liée à un compte proposé, ou de même nom qu'une personne
+ * RES-PERS : la liste proposée dans tout champ « personne » — le nom du profil
+ * **plus** les personnes de la liste des personnes. Une personne de la liste de même nom qu'une personne
  * proposée, ne fait pas de doublon : elle lui apporte ses autres écritures. `null` tant que la liste d'avant n'est pas lue ; une liste
- * des personnes non lue (ou refusée) laisse la liste d'avant telle quelle.
+ * des personnes non lue laisse la liste d'avant telle quelle.
  */
 export function withPeopleList(base: readonly PersonChoice[] | null, list: PeopleState | null | undefined): readonly PersonChoice[] | null {
   if (!base) return null;
@@ -81,11 +74,9 @@ export function withPeopleList(base: readonly PersonChoice[] | null, list: Peopl
   const out: PersonChoice[] = base.map((c) => ({ ...c }));
   for (const p of list.people) {
     const aliases = p.aliases.map((a) => a.name);
-    const known = (p.accountId ? out.find((c) => c.accountId === p.accountId) : undefined) ?? out.find((c) => sameName(c.name, p.name));
+    const known = out.find((c) => sameName(c.name, p.name));
     if (known) {
-      // Le nom du compte fait foi : si la personne liée porte encore un autre nom, il est reconnu comme une autre écriture.
-      const extra = sameName(known.name, p.name) ? aliases : [p.name, ...aliases];
-      known.aliases = [...(known.aliases ?? []), ...extra];
+      known.aliases = [...(known.aliases ?? []), ...aliases];
     } else if (p.name.trim() !== '') {
       out.push({ name: p.name, accountId: null, aliases });
     }

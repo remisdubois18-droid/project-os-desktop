@@ -112,7 +112,7 @@ describe('page d’une version (StudioPage, lecture du source)', () => {
   });
   it('un seul bouton principal, « Utiliser pour un projet », sous la règle du « Utiliser » de la galerie', () => {
     expect(page.match(/variant="primary"/g)).toHaveLength(1);
-    expect(page).toMatch(/const canUse = summary\?\.status === 'published' && rights\.use;/);
+    expect(page).toMatch(/const canUse = summary\?\.status === 'published';/);
     expect(page).toMatch(/\{canUse && \(\s*<Button variant="primary" onClick=\{\(\) => onUse\(\{ key: summary\.key, version: summary\.version \}\)\}>\s*Utiliser pour un projet\s*<\/Button>/);
     // « Utiliser pour un projet » ouvre la création d'un projet avec cette version (même fenêtre que la galerie).
     expect(studioPageSource).toMatch(/onUse=\{setUsing\}/);

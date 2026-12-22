@@ -1,9 +1,7 @@
 /**
- * BAO-18, étape A — côté écran, sans React : lire les droits **sans trace**, puis créer l'action suivante (`runStatusRepeat`) ou l'annuler
+ * BAO-18, étape A — côté écran, sans React : créer l'action suivante (`runStatusRepeat`) ou l'annuler
  * (`undoStatusRepeat`). Appelé seulement par le geste d'une personne : un statut terminé choisi dans la fiche (canal `status-events.ts`) ou le bouton
  * « Créer l'action suivante ». Rien ne tourne seul : pas de minuterie, rien application fermée, rien pour ce qu'un autre poste reçoit.
- * Droits lus comme `use-due-repeat.ts` (un `access.status`, un `access.myPermissions`) : « selon l'élément » compte pour « non ». Jamais un appel
- * « pour voir » (aucun refus inscrit au Journal en équipe).
  */
 import type { AutomationState, RunRecord } from '../../../../core/contracts/api/automations';
 import type { Item } from '../../../../core/contracts/entities';
@@ -15,10 +13,7 @@ import { dueLentRefused } from '../views/automation-due-messages';
 import { loadDueDays, STATION } from '../views/use-automations';
 import { readScreenScope } from '../views/use-current-person';
 import { runStatusRepeat, undoStatusRepeat, type StatusCall } from './status-repeat-run';
-import { readStatusRights } from './status-rights';
-
-export { readStatusRights };
-import { STATUS_NO_RIGHT, STATUS_PAUSED_NOTE, STATUS_PROJECT_PAUSED_NOTE, STATUS_UNDONE, statusCreated, statusPartial, statusRefused } from './status-repeat-messages';
+import { STATUS_PAUSED_NOTE, STATUS_PROJECT_PAUSED_NOTE, STATUS_UNDONE, statusCreated, statusPartial, statusRefused } from './status-repeat-messages';
 
 /** Ce qu'il faut pour annuler tout de suite : l'exécution, l'action suivante et sa version au moment de la création. */
 export interface StatusUndoInfo {
@@ -36,26 +31,22 @@ const screenCall: StatusCall = (m, p) => (call as unknown as (m: string, p: unkn
 
 /**
  * Crée l'action suivante de l'action `itemId` (qui vient d'être passée à un statut terminé) et rend le message, ou `null` quand il n'y a rien à dire (aucune
- * répétition sur cette action, ou le compte ne lit pas les répétitions). `stillHere` : l'écran est resté sur ce projet.
+ * répétition sur cette action). `stillHere` : l'écran est resté sur ce projet.
  */
 export async function advanceStatus(cur: { projectId: string; def: MethodDefinition }, itemId: string, stillHere: () => boolean): Promise<StatusNote | null> {
   try {
-    const r = await readStatusRights(cur.projectId);
-    if (!r.list) return null;
     const state = (await call('automation.list', { projectId: cur.projectId })) as AutomationState;
     if (!stillHere()) return null;
     const repeat = state.dueRepeats.find((x) => x.cardId === itemId && x.archivedAt === null);
     if (!repeat) return null;
     if (state.paused) return { text: STATUS_PROJECT_PAUSED_NOTE, undo: null };
     if (repeat.paused) return { text: STATUS_PAUSED_NOTE, undo: null };
-    if (!r.board || !r.run.press || !r.run.create) return { text: STATUS_NO_RIGHT, undo: null };
-    const pinned = screenCall;
     const scope = await readScreenScope();
-    const item = (await pinned('items.get', { id: itemId })) as Item;
+    const item = (await screenCall('items.get', { id: itemId })) as Item;
     const today = toIsoDate(new Date());
-    const dueDays = repeat.unit === 'workday' ? await loadDueDays(scope.me ?? '', today, cur.projectId) : undefined;
-    const ctx = await readButtonContext(pinned, { projectId: cur.projectId, viewKey: repeat.viewKey, def: cur.def, me: scope.me ?? '', read: r.read, ...(dueDays ? { dueDays } : {}) });
-    const out = await runStatusRepeat(pinned, { ctx, item, series: repeat.series, rule: { unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, today, station: STATION, rights: r.run });
+    const dueDays = repeat.unit === 'workday' ? await loadDueDays(today, cur.projectId) : undefined;
+    const ctx = await readButtonContext(screenCall, { projectId: cur.projectId, viewKey: repeat.viewKey, def: cur.def, me: scope.me ?? '', withoutTemplates: true, ...(dueDays ? { dueDays } : {}) });
+    const out = await runStatusRepeat(screenCall, { ctx, item, series: repeat.series, rule: { unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, today, station: STATION });
     if (!stillHere()) return null;
     if (!out.started) return { text: statusRefused(out.refusal ?? 'la création n’a pas pu démarrer.'), undo: null };
     if (out.failures.some((f) => f.reason === LENT_REASON)) return { text: dueLentRefused, undo: null };
@@ -70,10 +61,8 @@ export async function advanceStatus(cur: { projectId: string; def: MethodDefinit
 /** « Annuler » juste après la création. Rend la phrase à dire. */
 export async function undoStatus(projectId: string, info: StatusUndoInfo): Promise<string> {
   try {
-    const r = await readStatusRights(projectId);
-    if (!r.list || !r.board) return statusRefused('votre compte ne lit pas les répétitions ou les actions du tableau.');
     const state = (await call('automation.list', { projectId })) as AutomationState;
-    const out = await undoStatusRepeat(screenCall, { projectId, run: info.run, nextId: info.nextId, nextRev: info.nextRev, state, rights: { trash: r.trash, press: r.run.press } });
+    const out = await undoStatusRepeat(screenCall, { projectId, run: info.run, nextId: info.nextId, nextRev: info.nextRev, state });
     return out.ok ? STATUS_UNDONE : (out.why ?? STATUS_UNDONE);
   } catch (e) {
     return toApiError(e).message;

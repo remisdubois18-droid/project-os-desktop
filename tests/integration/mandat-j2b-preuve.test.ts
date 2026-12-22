@@ -190,7 +190,7 @@ describe('j2b (b) — sections « à rédiger » de la Note de cadrage (D-291, Q
     def.deliverables.find((d: Json) => d.id === 'doc_fiche_service').evidence = { level: 'version' };
     await app.call('methods.importDefinition', { definition: def });
     const id = (await app.call('projects.create', { name: 'Messagerie fictive', code: 'SVC', methodKey: def.key, fields: { chef_projet: 'Claire Exemple' } })).id;
-    const r = await createDeliverable(stepCall, { libraryKey: 'generique.note_cadrage', def, docTypeKey: 'document', writeRefusal: null });
+    const r = await createDeliverable(stepCall, { libraryKey: 'generique.note_cadrage', def, docTypeKey: 'document' });
     expect(r).toMatchObject({ ok: true });
     if (!r.ok) return;
     const fiche = (await app.call('items.create', { projectId: id, typeKey: 'document', title: 'Note de cadrage', methodElement: 'doc_fiche_service' } as never)) as Json;
@@ -222,7 +222,7 @@ describe('j2b (b) — sections « à rédiger » de la Note de cadrage (D-291, Q
     expect(await docCheck(id)).toMatchObject({ ok: true });
     const wanted = [{ id: 'doc_pv', evidence: { level: 'file' as const } }];
     // Avant la panne : lisible, aucune section (0 lu, que l'écran tait).
-    let loaded = await loadVisaPanel(id, pv.id);
+    let loaded = await loadVisaPanel(pv.id);
     expect(await loadVisaSections(id, pv.id, loaded)).toEqual(new Map([[1, 0]]));
     const detail = await app.call('documents.get', { documentId: pv.id });
     expect(await readCarrierSections(id, wanted, [pv as never], new Map([[pv.id, detail]]))).toEqual(new Map([[pv.id, { current: 1, counts: new Map([[1, 0]]) }]]));
@@ -231,7 +231,7 @@ describe('j2b (b) — sections « à rédiger » de la Note de cadrage (D-291, Q
     const after = await app.call('documents.get', { documentId: pv.id });
     expect(after.versions[0]!.intact).toBe(false);
     // Les vrais chargeurs : aucun nombre.
-    loaded = await loadVisaPanel(id, pv.id);
+    loaded = await loadVisaPanel(pv.id);
     expect(await loadVisaSections(id, pv.id, loaded)).toEqual(new Map());
     expect(await readCarrierSections(id, wanted, [pv as never], new Map([[pv.id, after]]))).toEqual(new Map([[pv.id, { current: 1, counts: new Map() }]]));
     // Même si la version était crue intacte, readNative refuse le fichier altéré : la lecture rend null.
@@ -260,6 +260,6 @@ describe('j2b (b) — sections « à rédiger » de la Note de cadrage (D-291, Q
     // Ancienne règle (blocs verrouillés ignorés) : 1 au lieu de 3.
     expect(sectionsToWrite(doc.blocks)).toBeLessThan(3);
     expect(sectionsToWriteOf(doc)).toBeNull();
-    expect(await loadVisaSections(id, pv.id, await loadVisaPanel(id, pv.id))).toEqual(new Map());
+    expect(await loadVisaSections(id, pv.id, await loadVisaPanel(pv.id))).toEqual(new Map());
   });
 });

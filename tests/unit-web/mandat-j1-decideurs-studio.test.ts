@@ -36,8 +36,8 @@ function methode(): MethodDefinition {
   } as MethodDefinition;
 }
 const noop = () => undefined;
-const panel = (stepKey: string, canEdit: boolean, onChangeDef?: (d: MethodDefinition) => void) =>
-  renderToStaticMarkup(createElement(StepPanel, { def: methode(), stepKey, canEdit, onRename: noop, onOpenSettings: noop, ...(onChangeDef ? { onChangeDef } : {}) }));
+const panel = (stepKey: string) =>
+  renderToStaticMarkup(createElement(StepPanel, { def: methode(), stepKey, onRename: noop, onOpenSettings: noop, onChangeDef: noop }));
 /**
  * Le bloc seul : de son marqueur au titre qui le suit dans le panneau. STU-18 (audit du 21/12/2026) : l'ancien titre « Réunions »
  * placé après les décideurs a disparu (les réunions de départ sont dites dans le bloc des réunions, plus haut) ; « Activités » le suit.
@@ -54,28 +54,14 @@ const first = phasesMethod.phases[0]!.key;
 const last = phasesMethod.phases[phasesMethod.phases.length - 1]!.key;
 
 describe('EXT-A-10 : décideurs attendus au panneau d’étape', () => {
-  it('sans droit d’écrire : du texte seul, aucune liste ni choix ; libellé, « aucun » et « Rôle absent de la méthode »', () => {
-    const html = block(panel(first, false));
-    expect(html).not.toContain('<select');
-    expect(html).not.toContain('— Aucun —');
-    expect(html).toContain('<ul>');
-    const t = text(html);
-    expect(t).toContain('Rôle décideur du point « Revue du dossier » : Sponsor');
-    expect(t).toContain('Rôle décideur du point « Point libre » : aucun');
-    expect(t).toContain('Rôle décideur du point « Point ancien » : Rôle absent de la méthode');
-    expect(t).not.toContain('comite_retire');
+  it('dernière étape : le décideur de la clôture, avec le rôle choisi', () => {
+    const html = block(panel(last));
+    expect(text(html)).toContain('Rôle décideur du jalon de clôture');
+    expect(html).toMatch(/<option value="sponsor" selected="">Sponsor<\/option>/);
   });
 
-  it('droit d’écrire mais aucun éditeur de méthode branché : lecture seule aussi', () => {
-    expect(block(panel(first, true))).not.toContain('<select');
-  });
-
-  it('dernière étape, sans droit d’écrire : le décideur de la clôture en texte', () => {
-    expect(text(block(panel(last, false)))).toContain('Rôle décideur du jalon de clôture : Sponsor');
-  });
-
-  it('avec le droit d’écrire : une liste par point, au chemin du contrat, avec le choix vide « — Aucun — »', () => {
-    const html = block(panel(first, true, noop));
+  it('une liste par point, au chemin du contrat, avec le choix vide « — Aucun — »', () => {
+    const html = block(panel(first));
     expect(html).not.toContain('<ul>');
     expect(html.match(/<select/g)).toHaveLength(3);
     expect(html).toMatch(/<label for="studio-phases-0-points-0-deciderRole">Rôle décideur du point « Revue du dossier »<\/label>/);

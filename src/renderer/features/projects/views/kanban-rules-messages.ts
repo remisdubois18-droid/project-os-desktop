@@ -20,7 +20,6 @@ export const RULES_HELP = [
   'Une règle agit toute seule quand vous faites un geste sur ce tableau : ranger une carte, en ajouter une, poser une étiquette ou cocher « Terminé ». Une règle d’échéance agit, elle, quand vous ouvrez l’application.',
   'Une règle peut ranger la carte, poser ou enlever une étiquette, la cocher « Terminé », ajouter un commentaire ou l’archiver. Elle ne change jamais l’échéance, le responsable ni le statut.',
   'Ce que fait une règle ne réveille pas une autre règle.',
-  'Une règle agit avec vos droits : elle ne fait pas ce que vous ne pouvez pas faire vous-même.',
   'Une règle d’échéance agit une seule fois par carte et par échéance : si l’échéance de la carte change, elle peut agir de nouveau. Elle ne touche jamais l’échéance elle-même.',
   'Une règle « dans N jours de travail ou moins » agit aussi après l’échéance, une seule fois, si elle existait déjà avant l’échéance : une règle créée ensuite n’agit pas sur les cartes déjà en retard.',
   'Rien ne tourne quand l’application est fermée, et rien ne part de cet ordinateur.',

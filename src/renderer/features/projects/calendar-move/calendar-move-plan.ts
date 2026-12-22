@@ -96,7 +96,7 @@ export function spanAfterMove(def: MethodDefinition, item: Item, fields: Record<
   return planningSpan(def, { ...item, fields: { ...item.fields, ...fields } });
 }
 
-/** Phrases des suivantes après un geste écrit, et « Repousser les suivantes » offert ou non. `null` : liens non lus (droit absent ou pas encore lus). */
+/** Phrases des suivantes après un geste écrit, et « Repousser les suivantes » offert ou non. `null` : liens non lus (échec, ou pas encore lus). */
 export function successorsReport(late: SuccessorWrites | null): { parts: string[]; push: boolean } {
   if (late === null) return { parts: [DEPS_UNREAD], push: false };
   if (!late.ok) return { parts: [successorsUnplanned(late.why)], push: false };

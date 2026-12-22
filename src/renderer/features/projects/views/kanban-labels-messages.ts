@@ -12,9 +12,6 @@ export const labelsButtonName = (ref: string, hasLabels: boolean): string => (ha
 /** Groupe de pastilles annoncé aux technologies d'assistance. */
 export const chipsGroupName = (names: readonly string[]): string => `Étiquettes : ${names.join(', ')}`;
 
-/** Compte sans le droit de lire les étiquettes du projet entier : on ne lui montre ni pastille ni commande. */
-export const LABELS_LIMITED = 'Les étiquettes de ce projet ne vous sont pas montrées.';
-
 /* ------------------------------------------------------------------------------------------------ Fenêtre */
 export const labelsDialogTitle = (ref: string): string => `${ref} — Étiquettes`;
 /** Fenêtre ouverte depuis le menu du tableau, sans carte (TL2) : on gère les étiquettes, on n'en pose pas. */

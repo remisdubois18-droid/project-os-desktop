@@ -1,6 +1,6 @@
 /**
  * « Réunions à tenir » d'une étape, ou de la fin du projet (SM-20, UC-20, UC-22, §7 ; D-139 Q-FOURNI, ARB-I-09, ARB-R-05). Calculé à la
- * lecture depuis la méthode du projet et les éléments que le compte lit : rien n'est stocké, rien n'est créé d'office ; « Planifier cette
+ * lecture depuis la méthode du projet et ses éléments : rien n'est stocké, rien n'est créé d'office ; « Planifier cette
  * réunion » crée l'élément qui la porte. Une réunion est « tenue » quand un élément qui la porte est dans un état de catégorie « fait » :
  * une réunion annulée, la coche du tableau et l'archivage d'une carte ne comptent jamais.
  */

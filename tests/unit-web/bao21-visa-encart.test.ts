@@ -2,8 +2,7 @@
  * BAO-21, étape 3 (UC-27, UC-36) : encart « Visas » de la fiche d'un document, rendu statique. L'état est écrit (« 2 visas sur 3,
  * 1 réserve »), jamais seulement une couleur ; un visa inscrit par un autre n'est jamais dit « posé par » le relecteur ; la version
  * visée et la version non visée sont dites ; un changement montre sa cause ; les gestes proposés suivent les gardes rendues par le
- * noyau ; un compte qui ne lit pas les visas voit « Visas non lus par votre compte » ; poste seul : la limite est dite ; aucun
- * avertissement n'est tiré des droits d'un autre ; l'encart ne s'affiche que pour un type qui porte le trait `document`.
+ * noyau ; une lecture en échec est dite ; poste seul : la limite est dite ; l'encart ne s'affiche que pour un type qui porte le trait `document`.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -13,10 +12,10 @@ import type { Item } from '../../src/core/contracts/entities';
 import type { ObjectTypeDef } from '../../src/core/contracts/method';
 import { SOLO_LIMIT_MESSAGE } from '../../src/core/doc-reviews';
 import { docReviewsFeature } from '../../src/renderer/features/docreviews';
-import { VisaPanelView, type VisaPanelViewProps } from '../../src/renderer/features/docreviews/VisaPanelView';
+import { VisaPanelView, VisasUnread, type VisaPanelViewProps } from '../../src/renderer/features/docreviews/VisaPanelView';
 import {
   VISAS_NOT_DECIDING,
-  VISAS_NO_WRITE,
+  VISAS_NO_VERSIONS,
   VISAS_NONE,
   VISAS_UNREAD,
   checkOpenDraft,
@@ -47,7 +46,6 @@ const props = (o: Partial<VisaPanelViewProps> = {}): VisaPanelViewProps => ({
   list: list(),
   versions: [{ id: 'v1', version: 1 }, { id: 'v2', version: 2 }],
   currentVersion: 2,
-  canWrite: true,
   mode: { kind: 'idle' },
   busy: false,
   error: null,
@@ -102,7 +100,7 @@ describe('encart « Visas » : état écrit', () => {
 
   it('aucun circuit, visas non lus, poste seul', () => {
     expect(text({ list: list([]) })).toContain(VISAS_NONE);
-    const unread = text({ list: null });
+    const unread = renderToStaticMarkup(createElement(VisasUnread));
     expect(unread).toContain(VISAS_UNREAD);
     expect(unread).not.toContain('Ouvrir un circuit');
     const solo = text({ list: list([circuit({ reviewers: [reviewer({ accountId: null, name: 'Lucie', verdict: 'favorable', inscribed: true, source: 'papier signé', givenByName: 'Rémi', givenAt: '2027-03-03T10:00:00.000Z' })] })]) });
@@ -131,22 +129,14 @@ describe('encart « Visas » : gestes proposés', () => {
     expect(reviewerActions(reviewer({}))).toEqual([]);
   });
 
-  it('sans l’écriture des documents : aucun geste, et c’est dit', () => {
-    const mine = circuit({ reviewers: [reviewer({ id: 'r1', canGive: true })] });
-    const h = html({ list: list([mine]), canWrite: false });
-    expect(h).not.toContain('data-testid="visa-give-r1"');
-    expect(h).not.toContain('data-testid="visa-close"');
-    expect(h).not.toContain('data-testid="visa-open"');
-    expect(h).toContain(VISAS_NO_WRITE);
-  });
-
   it('ouvrir : proposé sans circuit ouvert, pas pendant un circuit ouvert ; la version courante est proposée', () => {
     expect(html()).not.toContain('data-testid="visa-open"');
     expect(html({ list: list([]) })).toContain('data-testid="visa-open"');
     expect(html({ list: list([circuit({ state: 'closed' })]) })).toContain('data-testid="visa-open"');
-    // Versions non lues (`documents.get` non accordé) : pas d'ouverture, et c'est dit.
-    const noVersions = html({ list: list([]), versions: null });
+    // Document sans version : pas d'ouverture, et c'est dit.
+    const noVersions = html({ list: list([]), versions: [] });
     expect(noVersions).not.toContain('data-testid="visa-open"');
+    expect(noVersions).toContain(VISAS_NO_VERSIONS);
     const draft = emptyOpenDraft([{ id: 'v1', version: 1 }, { id: 'v2', version: 2 }], 2);
     expect(draft).toMatchObject({ versionId: 'v2', reviewers: [], extra: '', dueOn: '' });
     const form = html({ list: list([]), mode: { kind: 'open', draft } });
@@ -195,15 +185,13 @@ describe('contrôles avant l’appel (les mêmes règles que le noyau)', () => {
     expect(visaParams('inscribe', 'r3', d)).toEqual({ reviewerId: 'r3', verdict: 'favorable', source: ' courriel ' });
   });
 
-  it('ouverture : au moins un relecteur ; homonyme d’un compte refusé avec la phrase qui demande de choisir le compte', () => {
+  it('ouverture : au moins un relecteur, jamais deux fois le même nom', () => {
     const versions = [{ id: 'v1', version: 1 }, { id: 'v2', version: 2 }];
-    const people = [{ name: 'Lucie', accountId: 'acc-lucie' }, { name: 'Marc', accountId: 'acc-marc' }];
     const draft = emptyOpenDraft(versions, 2);
-    expect(checkOpenDraft(draft, people)).toMatchObject({ path: 'reviewers' });
-    const homonym = checkOpenDraft({ ...draft, reviewers: [{ accountId: null, name: 'Lucie' }] }, people);
-    expect(homonym?.message).toContain('choisissez ce compte');
-    const ok = { ...draft, reviewers: [{ accountId: 'acc-lucie', name: 'Lucie' }, { accountId: null, name: 'Maître Durand' }], dueOn: '2027-03-12' };
-    expect(checkOpenDraft(ok, people)).toBeNull();
+    expect(checkOpenDraft(draft)).toMatchObject({ path: 'reviewers' });
+    expect(checkOpenDraft({ ...draft, reviewers: [{ accountId: null, name: 'Lucie' }, { accountId: null, name: 'Lucie' }] })).toMatchObject({ path: 'reviewers' });
+    const ok = { ...draft, reviewers: [{ accountId: null, name: 'Lucie' }, { accountId: null, name: 'Maître Durand' }], dueOn: '2027-03-12' };
+    expect(checkOpenDraft(ok)).toBeNull();
     expect(openParams('d1', ok, versions)).toEqual({ documentId: 'd1', versionId: 'v2', version: 2, reviewers: ok.reviewers, dueOn: '2027-03-12' });
     expect(openParams('d1', { ...ok, dueOn: '' }, versions)).toEqual({ documentId: 'd1', versionId: 'v2', version: 2, reviewers: ok.reviewers });
   });

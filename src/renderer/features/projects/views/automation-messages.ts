@@ -26,6 +26,8 @@ export const BUTTON_RESTORE = 'Remettre en service';
 export const BUTTON_PAUSE = 'Mettre en pause';
 export const BUTTON_RESUME = 'Reprendre le bouton';
 export const BUTTON_ILLEGIBLE = 'Illisible';
+/** Bouton grisé d'un projet clos, archivé ou rendu. */
+export const BUTTON_READ_ONLY = 'Ce projet ne se modifie pas : le bouton ne s’appuie pas.';
 export const BUTTON_ILLEGIBLE_HELP = 'Ce bouton est illisible : mettez-le de côté et recréez-le.';
 export const BUTTONS_ASIDE = 'Boutons mis de côté';
 export const PROJECT_PAUSE = 'Mettre les automatisations en pause';

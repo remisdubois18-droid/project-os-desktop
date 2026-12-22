@@ -12,10 +12,10 @@
  *   précédente ; aucun « Annuler », aucun brouillon gardé ; le message d'accusé ne recopie rien ;
  * - aucun événement n'est écrit à l'ouverture ni à la fermeture de l'urne : ce sont des gestes de l'écran seulement ;
  * - **elle ne dépend d'aucun rechargement** (relance 1) : `openUrn` la monte dans sa propre racine React, hors de l'arbre de
- *   l'application, sur une **copie figée** du sondage. Rien de ce que l'application recharge derrière elle (sondage retiré ou
- *   droit changé depuis un autre poste, liste relue, erreur d'une lecture) ne peut la démonter : sinon le répondant se
+ *   l'application, sur une **copie figée** du sondage. Rien de ce que l'application recharge derrière elle (sondage retiré,
+ *   liste relue, erreur d'une lecture) ne peut la démonter : sinon le répondant se
  *   retrouverait dans la session de l'organisateur. Le code reste la seule sortie ; un envoi refusé le dit dans l'urne ;
- * - **bulletin refusé parce que le sondage a été retiré ou un droit changé** (relance 2) : le formulaire est vidé comme après
+ * - **bulletin refusé parce que le sondage a été retiré** (relance 2) : le formulaire est vidé comme après
  *   un envoi (nouvelle clé) et l'urne dit une phrase neutre, qui ne donne pas la raison ; la réponse refusée ne reste pas
  *   affichée. Un refus qui tient à la saisie (réponse à corriger) garde la saisie, avec sa phrase ;
  * - **code de l'urne** : après chaque code faux, un délai qui double (1 s, 2 s, 4 s… 30 s au plus) pendant lequel aucun code
@@ -64,7 +64,7 @@ function Ballot({ survey, onRecorded, onRefused }: { survey: Survey; onRecorded:
       onRecorded();
     } catch (err) {
       const api = toApiError(err);
-      // Refus qui ne dit aucune réponse à corriger (sondage retiré, droit perdu, sondage clos, panne…) : ce formulaire est
+      // Refus qui ne dit aucune réponse à corriger (sondage retiré, sondage clos, panne…) : ce formulaire est
       // démonté, rien de la réponse ne reste affiché.
       if (urnRefusalClearsForm(api.code, api.details)) {
         onRefused();
@@ -120,7 +120,7 @@ function Urn({ survey, code, nav, onClosed }: { survey: Survey; code: string; na
   /** Numéro du passage : change à chaque réponse enregistrée, et démonte le formulaire précédent. */
   const [turn, setTurn] = useState(0);
   const [recorded, setRecorded] = useState(false);
-  /** Dernier bulletin refusé sans que la saisie y soit pour rien (sondage retiré, droit perdu) : phrase neutre. */
+  /** Dernier bulletin refusé sans que la saisie y soit pour rien (sondage retiré) : phrase neutre. */
   const [refused, setRefused] = useState(false);
   const [closing, setClosing] = useState(false);
   const [typed, setTyped] = useState('');

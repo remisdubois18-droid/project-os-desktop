@@ -1,7 +1,7 @@
 /**
  * Mandat D-288, tranche x-e, étape x-e-rex (EXT-E4) — encart « Enseignements des projets clos de cette méthode » de l'assistant de
  * création : règle de lecture (`readClosedLessons`, `isLessonDocument`) sur des lectures simulées, et vue (`ClosedLessonsView`) en
- * rendu statique. Données fictives. Le filtre par droits réel est essayé en intégration (`mandat-x-e.test.ts`), le geste en e2e.
+ * rendu statique. Données fictives. La lecture réelle est essayée en intégration (`mandat-x-e.test.ts`), le geste en e2e.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -31,7 +31,7 @@ describe('x-e-rex — règle de lecture des enseignements', () => {
     expect(isLessonDocument(doc('d', 'DOC-1', 'Synthèse', { templateName: 'Bilan de projet (modèle générique)' }))).toBe(true);
   });
 
-  it('projets clos ou archivés de la même méthode seulement, les plus récents d’abord ; sans droit de lister : absent ; pas de version, archivé : écarté', async () => {
+  it('projets clos ou archivés de la même méthode seulement, les plus récents d’abord ; pas de version, archivé : écarté', async () => {
     const asked: string[] = [];
     const lessons = await readClosedLessons('builtin.simple', {
       projects: async () => [
@@ -40,16 +40,14 @@ describe('x-e-rex — règle de lecture des enseignements', () => {
         projet('p3', 'Projet en cours', 'active', '2026-12-05'),
         projet('p4', 'Autre méthode', 'closed', '2026-12-05', { methodKey: 'library.services' }),
         projet('p5', 'Projet supprimé', 'closed', '2026-12-06', { deletedAt: '2026-12-07' } as Partial<ProjectSummary>),
-        projet('p6', 'Projet caché', 'closed', '2026-12-08'),
       ],
       documents: async (id) => {
         asked.push(id);
-        if (id === 'p6') return null;
         if (id === 'p1') return [doc('d1', 'DOC-1', 'Bilan de projet'), doc('d2', 'DOC-2', 'REX sans fichier', { currentVersion: null }), doc('d3', 'DOC-3', 'Bilan archivé', { archived: true })];
         return [doc('d4', 'DOC-1', 'REX — bascule de nuit', { currentVersion: 2 }), doc('d5', 'DOC-2', 'Plan de transition')];
       },
     });
-    expect(asked).toEqual(['p6', 'p2', 'p1']);
+    expect(asked).toEqual(['p2', 'p1']);
     expect(lessons.map((l) => [l.projectName, l.ref, l.title, l.version])).toEqual([
       ['Archives fictives', 'DOC-1', 'REX — bascule de nuit', 2],
       ['Paie fictive', 'DOC-1', 'Bilan de projet', 1],

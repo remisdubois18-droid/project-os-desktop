@@ -1,7 +1,6 @@
 /**
  * TL1B, étape 2a (UC-15, UC-16 ; D-66, D-69) — le chargeur du centre « Rappels » lit les cartes du tableau et leur marque
- * « Terminé » : seulement pour un projet qui a une carte candidate datée, seulement si le droit est acquis (aucun appel
- * refusé), une lecture en échec comptée jamais levée, rien de plus relu quand « Me prévenir » change. Le champ `reminders`
+ * « Terminé » : seulement pour un projet qui a une carte candidate datée, une lecture en échec comptée jamais levée, rien de plus relu quand « Me prévenir » change. Le champ `reminders`
  * du résultat est identique avec ou sans données de tableau. `call` simulé.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -26,20 +25,12 @@ const item = (id: string, projectId: string, typeKey: string, fields: Record<str
 const summary = (id: string, extra: Record<string, unknown> = {}) => ({ id, name: `Projet ${id}`, ...extra });
 
 interface World {
-  team?: boolean;
-  projects: { id: string; def: unknown; items: unknown[]; done?: unknown; mayDone?: boolean; mayItems?: boolean; copy?: boolean }[];
+  projects: { id: string; def: unknown; items: unknown[]; done?: unknown; copy?: boolean }[];
 }
 function world(w: World): Fn {
   return (method, params) => {
     const p = w.projects.find((x) => x.id === (params?.projectId ?? params?.id));
     switch (method) {
-      case 'access.status':
-        return { team: !!w.team };
-      case 'access.myPermissions': {
-        if (!p) return { account: null, capabilities: [{ method: 'projects.list', decision: 'always' }] }; // droits de l'espace : rien d'accordé pour tout l'espace, chaque projet est relu
-        const caps = (ok: boolean, m: string) => (ok ? [{ method: m, decision: 'always' }] : []);
-        return { account: null, capabilities: [{ method: 'projects.get', decision: 'always' }, ...caps(p?.mayItems !== false, 'items.list'), ...caps(p?.mayDone !== false, 'board.getDone'), { method: 'phases.overview', decision: 'always' }] };
-      }
       case 'projects.list':
         return w.projects.map((x) => summary(x.id, x.copy ? { copy: true } : {}));
       case 'projects.get':
@@ -123,7 +114,7 @@ describe('le résultat existant ne change pas', () => {
 });
 
 describe('chargements', () => {
-  it('une lecture dépassée ne laisse aucun état et change de compte : rien de l’ancien', async () => {
+  it('une lecture dépassée ne laisse aucun état : rien de l’ancien', async () => {
     const { loadReminders, cancelReminders } = await import('../../src/renderer/features/reminders/data');
     impl = world({ projects: [{ id: 'a', def: boardMethod_1_2_0, items: [item('1', 'a', 'carte', TODAY_CARD)] }] });
     const first = loadReminders();
@@ -133,12 +124,5 @@ describe('chargements', () => {
     const third = loadReminders();
     cancelReminders();
     await expect(third).rejects.toMatchObject({ name: 'SupersededLoadError' });
-  });
-
-  it('liste des projets illisible : aucun projet de tableau', async () => {
-    impl = (m) => (m === 'access.status' ? { team: true } : m === 'access.myPermissions' ? { account: null, capabilities: [] } : null);
-    const r = await load();
-    expect(r.boardProjects).toEqual([]);
-    expect(r.skipped.list).toBe(true);
   });
 });

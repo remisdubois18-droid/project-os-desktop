@@ -3,7 +3,7 @@
  * section de la fiche. Un simple repère du tableau (D-66) : cela ne change ni l'étape, ni l'avancement du projet. Mot visible
  * « Terminé », nom accessible « Terminé : A-3 — {titre} » (référence et titre en entier), aucune icône. Pas de `disabled` sur
  * l'élément qui a le focus : `aria-busy` pendant l'écriture. Deux niveaux pour la fiche : `ItemDoneView` (affichage pur, essayé
- * sans écran) et `ItemDoneSection` (lecture, droits, geste).
+ * sans écran) et `ItemDoneSection` (lecture, geste).
  */
 import { useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
@@ -71,12 +71,12 @@ export function ItemDoneView({ itemRef, title, isDone, doneAt, box, status = '' 
   );
 }
 
-/** Section de la fiche d'une carte : seulement pour une carte qui peut porter la case et si le compte lit les marques. */
+/** Section de la fiche d'une carte : seulement pour une carte qui peut porter la case. */
 export function ItemDoneSection({ item, def, projectId }: { item: Item; def: MethodDefinition; projectId: string }) {
   const [status, setStatus] = useState('');
   const active = useProjectActive(projectId);
   const done = useDoneState({ projectId, readOnly: !active || !!item.deletedAt, copy: false });
-  if (!cardHasDoneBox(def, item.typeKey) || done.limited || !done.ready) return null;
+  if (!cardHasDoneBox(def, item.typeKey) || !done.ready) return null;
   const isDone = markedOnBoard(done.rows, [item.id]).has(item.id);
   const doneAt = done.rows.find((r) => r.itemId === item.id)?.doneAt ?? null;
   if (!done.canSet && !isDone) return null;

@@ -33,10 +33,10 @@ function state(over: Partial<WorkcalState> & { self: WorkcalState['self'] }): Wo
   return { team: { source: 'default', rhythm: null, closed: [], worked: [], alsaceMoselle: false, holidaysOff: [], updatedAt: null, updatedBy: null }, people: [], project: null, withdrawn: [], holidaysConfirmed: true, ...over };
 }
 function view(s: WorkcalState): WorkcalView {
-  return { state: s, canEditTeam: true, calendarOf: () => { throw new Error('non lu'); } };
+  return { state: s, calendarOf: () => { throw new Error('non lu'); } };
 }
 const props = (v: WorkcalView, over: Partial<MyWorkDaysViewProps> = {}): MyWorkDaysViewProps => ({
-  view: v, accounts: [], picked: targetOptions(v.state.self, v.state.people)[0]?.value ?? '', otherName: '', draft: emptyDraft(), busy: false, error: null, problem: null, saved: false,
+  view: v, picked: targetOptions(v.state.self, v.state.people)[0]?.value ?? '', otherName: '', draft: emptyDraft(), busy: false, error: null, problem: null, saved: false,
   onPick: () => undefined, onOtherName: () => undefined, onDraft: () => undefined, onSave: () => undefined, onRestore: () => undefined, ...over,
 });
 const html = (p: MyWorkDaysViewProps) => renderToStaticMarkup(createElement(MyWorkDaysView, p));
@@ -49,7 +49,7 @@ describe('CAL-c : écran « Mes jours de travail »', () => {
     expect(out).toContain(ONLY_RECORDED_NOTE);
     expect(out).toContain('Rémi (moi)');
     expect(out).toContain('Prestataire Durand');
-    expect(out).toContain('Une autre personne sans compte…');
+    expect(out).toContain('Une autre personne…');
     expect(out).not.toMatch(/[Mm]otif\s*:|<label[^>]*>[^<]*[Mm]otif/);
     expect(out).not.toMatch(/\(s\)/);
   });

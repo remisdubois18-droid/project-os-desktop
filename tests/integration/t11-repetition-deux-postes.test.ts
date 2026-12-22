@@ -6,11 +6,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { addDays, toIsoDate } from '../../src/core/domain/dates';
-import { runOpening, type OpenRights } from '../../src/renderer/features/projects/views/automation-open';
+import { runOpening } from '../../src/renderer/features/projects/views/automation-open';
 import { callOf, context, VIEW } from './t11-exec-montage';
 import { call as raw, relayKit, type RelayKit } from './f3-montage';
 
-const RIGHTS: OpenRights = { create: true, placeCard: true, readLabels: true, attachLabels: true, addEntries: true, edit: true, press: true };
 const TODAY = toIsoDate(new Date());
 const FIRST = addDays(TODAY, -16); // hebdomadaire : FIRST, FIRST+7, FIRST+14 sont venues (une seule carte au rattrapage, deux dates manquées)
 let kit: RelayKit | null = null;
@@ -19,9 +18,9 @@ afterEach(() => {
   kit = null;
 });
 
-const open = async (x: BackendApp, pid: string, rights: OpenRights = RIGHTS) => {
+const open = async (x: BackendApp, pid: string) => {
   const st = await x.call('automation.list', { projectId: pid });
-  return runOpening(callOf(x), { ctx: await context(x, pid), repeats: st.cardRepeats, today: TODAY, station: 'poste', rights });
+  return runOpening(callOf(x), { ctx: await context(x, pid), repeats: st.cardRepeats, today: TODAY, station: 'poste' });
 };
 
 describe('T11c : le cas du dossier partagé (projet donné, repris par un autre poste)', () => {

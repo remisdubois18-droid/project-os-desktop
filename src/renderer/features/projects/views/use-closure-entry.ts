@@ -12,7 +12,7 @@ import { useToast } from '../../../components/toast';
 import type { ProjectContext } from '../../types';
 
 export type ClosureOverview = ApiResult<'projects.closureOverview'>;
-export type ClosureShown = { kind: 'close'; overview: ClosureOverview | null } | { kind: 'reopen' } | null;
+export type ClosureShown = { kind: 'close'; overview: ClosureOverview } | { kind: 'reopen' } | null;
 
 export interface ClosureEntry {
   shown: ClosureShown;

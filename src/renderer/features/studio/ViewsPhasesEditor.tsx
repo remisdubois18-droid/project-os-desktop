@@ -225,7 +225,7 @@ export function ViewsEditor({ def, onChange, selected = 0, onSelect }: { def: Me
 
 /**
  * Rôles de projet de la méthode (UC-09, ADR-R7) : déclarés ici, cités comme pilote d'une phase ou décideur d'un jalon,
- * attribués dans chaque projet. Information seulement : aucun droit (les droits sont ceux de l'espace d'équipe).
+ * attribués dans chaque projet. Information seulement.
  */
 function ProjectRolesEditor({ def, onChange }: { def: MethodDefinition; onChange: (def: MethodDefinition) => void }) {
   const [label, setLabel] = useState('');

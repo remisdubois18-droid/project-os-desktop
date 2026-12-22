@@ -36,7 +36,7 @@ test('seulement la structure : projet neuf « Copie de … », colonnes et limit
   await expect(dialog.getByTestId('board-copy-name')).toBeFocused();
   await expect(dialog.getByTestId('board-copy-name')).toHaveValue('Copie de Origine');
   await expect(dialog.getByRole('radio', { name: 'Seulement la structure' })).toBeChecked();
-  for (const phrase of ['Les cartes archivées ne sont pas copiées.', 'Les commentaires, les pièces jointes et la marque « Terminé » ne sont pas copiés.', 'Les dates sont reprises : changez-les si besoin.', 'Aucun droit n’est copié : ce tableau sera à vous seul.', 'Le tableau d’origine n’est pas modifié.']) await expect(dialog.getByTestId('board-copy-promises')).toContainText(phrase);
+  for (const phrase of ['Les cartes archivées ne sont pas copiées.', 'Les commentaires, les pièces jointes et la marque « Terminé » ne sont pas copiés.', 'Les dates sont reprises : changez-les si besoin.', 'Le tableau d’origine n’est pas modifié.']) await expect(dialog.getByTestId('board-copy-promises')).toContainText(phrase);
   await shot(page, 't9-copier-fenetre');
   await dialog.getByTestId('board-copy-submit').click();
   await expect(dialog.getByTestId('board-copy-outcome')).toContainText('Le tableau « Copie de Origine » est créé : 3 colonnes');

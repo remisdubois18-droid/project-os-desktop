@@ -43,11 +43,11 @@ describe('T7b : repère « 1 case en retard »', () => {
     expect(done).not.toContain('en retard');
     expect(done).toContain('Cases 0/3');
   });
-  it('le panneau passe la date du jour en paramètre, n’appelle une écriture que si le droit est acquis, garde « En retard » en mots', () => {
+  it('le panneau passe la date du jour en paramètre, n’offre la conversion que pour une carte vivante, garde « En retard » en mots', () => {
     expect(panelSource).toContain('isCaseLate(entry, ctx.today)');
     expect(panelSource).toContain('todayProp ?? toIsoDate(new Date())');
     expect(panelSource).toContain('CASE_LATE');
-    expect(panelSource).toContain('useConvertRights(projectId, deleted || !convert)');
+    expect(panelSource).toContain('const canConvert = !!convert && !deleted;');
     // D-319 : la date s'enregistre au départ du champ ; la personne, choisie dans la liste, dès qu'elle est choisie.
     expect(panelSource).toContain('onBlur={() => save()}');
     expect(panelSource).toContain('save(v);');

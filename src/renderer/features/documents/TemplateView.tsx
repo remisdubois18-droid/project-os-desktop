@@ -307,7 +307,7 @@ function BindingsEditor({ t, version, catalog, issues: savedIssues, minutes, edi
   );
 }
 
-/** Réunions dont le compte rendu est publié, lisibles par le compte (une lecture refusée est ignorée) : données de l'aperçu d'un modèle de compte rendu. */
+/** Réunions dont le compte rendu est publié (une lecture en échec est ignorée) : données de l'aperçu d'un modèle de compte rendu. */
 function usePublishedMeetings(enabled: boolean) {
   return useQuery(
     async () => {

@@ -126,7 +126,7 @@ const v2 = (): MethodDefinition => {
   ];
   return d as MethodDefinition;
 };
-const monte = (def: MethodDefinition, canEdit = true, onChange: (d: MethodDefinition) => void = () => undefined) => rendre(StepPoints, { def, stepKey: 'cadrage', canEdit, onChange });
+const monte = (def: MethodDefinition, onChange: (d: MethodDefinition) => void = () => undefined) => rendre(StepPoints, { def, stepKey: 'cadrage', onChange });
 const selectNiveau = (tree: El, label: string) => findAll(tree, (e) => e.type === 'select' && String(e.props['aria-label']).startsWith('Niveau') && String(e.props['aria-label']).includes(label))[0];
 const boutons = (tree: El, label: string) => findAll(tree, (e) => e.type === Button && texte(e.props.children) === label);
 
@@ -150,7 +150,7 @@ describe('SM-14 (1) — deux points par étape, deux niveaux écrits en toutes l
 
   it('retoucher un point remplace ce point dans la méthode, sans toucher aux autres', () => {
     const recu: MethodDefinition[] = [];
-    const tree = monte(v2(), true, (d) => recu.push(d));
+    const tree = monte(v2(), (d) => recu.push(d));
     const editeur = findAll(tree, (e) => e.type === MilestoneEditor)[1]!;
     editeur.props.onChange({ id: 'pt_revue', label: 'Revue finale', level: 'required', derogable: true, checks: [] });
     const points = (recu[0]!.phases[0] as Souple).points;
@@ -159,7 +159,7 @@ describe('SM-14 (1) — deux points par étape, deux niveaux écrits en toutes l
 
   it('ajouter, monter, descendre, retirer : un bouton chacun, au clavier', () => {
     const recu: MethodDefinition[] = [];
-    const tree = monte(v2(), true, (d) => recu.push(d));
+    const tree = monte(v2(), (d) => recu.push(d));
     (boutons(tree, 'Ajouter un point de validation')[0]!.props.onClick as () => void)();
     expect((recu.at(-1)!.phases[0] as Souple).points).toHaveLength(3);
     (boutons(tree, 'Descendre')[0]!.props.onClick as () => void)();
@@ -169,24 +169,15 @@ describe('SM-14 (1) — deux points par étape, deux niveaux écrits en toutes l
     expect(boutons(tree, 'Monter')[0]!.props.disabled).toBe(true);
     expect(boutons(tree, 'Descendre')[1]!.props.disabled).toBe(true);
   });
-
-  it('sans droit d’écrire : aucun champ ni bouton d’écriture, les niveaux restent écrits', () => {
-    const tree = monte(v2(), false);
-    expect(findAll(tree, (e) => e.type === 'select')).toHaveLength(0);
-    expect(findAll(tree, (e) => e.type === Button)).toHaveLength(0);
-    const t = texte(tree);
-    expect(t).toContain('Pour information');
-    expect(t).toContain('Obligatoire');
-  });
 });
 
 describe('SM-14 (4) — « pour information » refusé quand un document obligatoire demande le point', () => {
   it('le niveau ne change pas ; la phrase nomme le document ; elle disparaît quand le niveau est rétabli', () => {
     const recu: MethodDefinition[] = [];
-    let tree = monte(v2(), true, (d) => recu.push(d));
+    let tree = monte(v2(), (d) => recu.push(d));
     (selectNiveau(tree, 'Revue de cadrage')!.props.onChange as (e: unknown) => void)({ target: { value: 'info' } });
     expect(recu).toHaveLength(0);
-    tree = monte(v2(), true, (d) => recu.push(d));
+    tree = monte(v2(), (d) => recu.push(d));
     const alerte = findAll(tree, (e) => e.props.role === 'alert')[0];
     expect(alerte, 'phrase de refus affichée').toBeDefined();
     expect(texte(alerte)).toContain('Note de cadrage');
@@ -204,32 +195,27 @@ describe('SM-14 (5) — la couleur n’est jamais seule', () => {
     if (value) d.phases[0].color = value;
     return d;
   };
-  const couleur = (def: MethodDefinition, canEdit = true, onChange: (d: MethodDefinition) => void = () => undefined) => rendre(StepColor, { def, stepKey: 'cadrage', canEdit, onChange });
-  /** Nom écrit : en édition, le texte de l'option choisie (une seule option porte la valeur) ; en lecture seule, `.studio-color-name`. */
+  const couleur = (def: MethodDefinition, onChange: (d: MethodDefinition) => void = () => undefined) => rendre(StepColor, { def, stepKey: 'cadrage', onChange });
+  /** Nom écrit : le texte de l'option choisie (une seule option porte la valeur). */
   const nomAffiche = (tree: El): string => {
-    const liste = findAll(tree, (e) => e.type === 'select')[0];
-    if (liste) {
-      const choisie = findAll(liste, (e) => e.type === 'option' && e.props.value === liste.props.value);
-      expect(choisie, 'une option porte la valeur de la liste').toHaveLength(1);
-      return texte(choisie[0]!.props.children);
-    }
-    return texte(findAll(tree, (e) => String(e.props.className ?? '').includes('studio-color-name'))[0]);
+    const liste = findAll(tree, (e) => e.type === 'select')[0]!;
+    const choisie = findAll(liste, (e) => e.type === 'option' && e.props.value === liste.props.value);
+    expect(choisie, 'une option porte la valeur de la liste').toHaveLength(1);
+    return texte(choisie[0]!.props.children);
   };
   const echantillons = (tree: El) => findAll(tree, (e) => String(e.props.className ?? '').includes('studio-swatch'));
 
   it('chaque couleur de la liste est écrite avec son nom, à côté d’un échantillon caché aux lecteurs d’écran', () => {
     expect(STEP_COLORS).toHaveLength(8);
     for (const c of STEP_COLORS) {
-      for (const canEdit of [true, false]) {
-        fake.unmount();
-        const tree = couleur(avecCouleur(c.value), canEdit);
-        expect(nomAffiche(tree), `${c.name} (${canEdit ? 'édition' : 'lecture'})`).toBe(c.name);
-        const echantillon = echantillons(tree);
-        expect(echantillon).toHaveLength(1);
-        expect(echantillon[0]!.props['aria-hidden']).toBe(true);
-      }
+      fake.unmount();
+      const tree = couleur(avecCouleur(c.value));
+      expect(nomAffiche(tree), c.name).toBe(c.name);
+      const echantillon = echantillons(tree);
+      expect(echantillon).toHaveLength(1);
+      expect(echantillon[0]!.props['aria-hidden']).toBe(true);
     }
-    // En édition, la liste est nommée par son libellé visible.
+    // La liste est nommée par son libellé visible.
     fake.unmount();
     const tree = couleur(avecCouleur(STEP_COLORS[0]!.value));
     const libelle = findAll(tree, (e) => e.type === 'label')[0]!;
@@ -237,40 +223,30 @@ describe('SM-14 (5) — la couleur n’est jamais seule', () => {
     expect(libelle.props.htmlFor).toBe(findAll(tree, (e) => e.type === 'select')[0]!.props.id);
   });
 
-  it('une couleur de la liste écrite avec une autre casse (méthode reçue) garde son nom, en édition comme en lecture', () => {
+  it('une couleur de la liste écrite avec une autre casse (méthode reçue) garde son nom', () => {
     const c = STEP_COLORS.find((x) => x.value !== x.value.toUpperCase()) ?? STEP_COLORS[0]!;
     const autreCasse = c.value === c.value.toUpperCase() ? c.value.toLowerCase() : c.value.toUpperCase();
-    for (const canEdit of [true, false]) {
-      fake.unmount();
-      const tree = couleur(avecCouleur(autreCasse), canEdit);
-      expect(nomAffiche(tree), canEdit ? 'édition' : 'lecture').toBe(c.name);
-      expect(echantillons(tree)).toHaveLength(1);
-    }
+    const tree = couleur(avecCouleur(autreCasse));
+    expect(nomAffiche(tree)).toBe(c.name);
+    expect(echantillons(tree)).toHaveLength(1);
   });
 
   it('sans couleur : « Aucune » ; couleur inconnue : « Couleur personnalisée ‹valeur› »', () => {
-    for (const canEdit of [true, false]) {
-      fake.unmount();
-      const sans = couleur(avecCouleur(undefined), canEdit);
-      expect(nomAffiche(sans)).toBe('Aucune');
-      expect(echantillons(sans), 'aucun échantillon sans couleur').toHaveLength(0);
-      fake.unmount();
-      expect(nomAffiche(couleur(avecCouleur('#123456'), canEdit))).toBe('Couleur personnalisée #123456');
-    }
+    const sans = couleur(avecCouleur(undefined));
+    expect(nomAffiche(sans)).toBe('Aucune');
+    expect(echantillons(sans), 'aucun échantillon sans couleur').toHaveLength(0);
+    fake.unmount();
+    expect(nomAffiche(couleur(avecCouleur('#123456')))).toBe('Couleur personnalisée #123456');
   });
 
-  it('choisir une couleur pose sa valeur sur l’étape ; « Aucune » la retire ; en lecture seule le nom reste écrit', () => {
+  it('choisir une couleur pose sa valeur sur l’étape ; « Aucune » la retire', () => {
     const recu: MethodDefinition[] = [];
-    const tree = couleur(avecCouleur(undefined), true, (d) => recu.push(d));
+    const tree = couleur(avecCouleur(undefined), (d) => recu.push(d));
     const liste = findAll(tree, (e) => e.type === 'select')[0]!;
     (liste.props.onChange as (e: unknown) => void)({ target: { value: STEP_COLORS[1]!.value } });
     expect(recu.at(-1)!.phases[0]!.color).toBe(STEP_COLORS[1]!.value);
     (liste.props.onChange as (e: unknown) => void)({ target: { value: '' } });
     expect(recu.at(-1)!.phases[0]).not.toHaveProperty('color');
-    fake.unmount();
-    const lecture = couleur(avecCouleur(STEP_COLORS[3]!.value), false);
-    expect(findAll(lecture, (e) => e.type === 'select')).toHaveLength(0);
-    expect(nomAffiche(lecture)).toBe(STEP_COLORS[3]!.name);
   });
 
   it('la couleur n’est plus dans `StepPoints` (une seule liste de couleurs dans le panneau)', () => {

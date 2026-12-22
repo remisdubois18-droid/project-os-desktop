@@ -22,8 +22,6 @@ export function rankText(row: Pick<PortfolioPriorityRow, 'rank' | 'tied'>): stri
 /** Score dit en toutes lettres (jamais 0 quand il n'y en a pas). */
 export function scoreText(row: PortfolioPriorityRow): string {
   switch (row.state) {
-    case 'not_read':
-      return 'Notes non lues';
     case 'no_criteria':
       return 'Aucun critère';
     case 'incomplete':

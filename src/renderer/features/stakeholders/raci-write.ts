@@ -1,11 +1,11 @@
 /**
- * Chantier BAO-12 — écriture d'une case de la matrice RACI. La relecture des liens part par `call` (V1 sans comptes ni droits,
- * D-428) ; créations et retraits partent dans un seul lot (`withBatch`, DATA-01, D-351).
+ * Chantier BAO-12 — écriture d'une case de la matrice RACI. La relecture des liens part par `call` ;
+ * créations et retraits partent dans un seul lot (`withBatch`, DATA-01, D-351).
  *
  * Le plan part de l'état réel : les liens sont relus, et la case est cherchée dans les éléments que l'écran tient au moment
- * d'écrire. Si l'activité ou la partie prenante n'y est plus (supprimée, type sorti de la matrice, plus lue), **rien n'est
- * écrit et c'est dit** — jamais un changement qui disparaît en silence. Création d'abord, retraits ensuite ; un plan qui demande
- * un retrait n'est pas lancé sans le droit de retirer ; les écritures forment un seul lot (DATA-01, D-351) : le premier refus annule tout.
+ * d'écrire. Si l'activité ou la partie prenante n'y est plus (supprimée, type sorti de la matrice), **rien n'est
+ * écrit et c'est dit** — jamais un changement qui disparaît en silence. Création d'abord, retraits ensuite ;
+ * les écritures forment un seul lot (DATA-01, D-351) : le premier refus annule tout.
  */
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
@@ -21,8 +21,6 @@ export interface RaciWriteInput {
   cell: { stakeholderId: string; activityId: string };
   /** Lettre voulue ; `null` : aucune. La lettre déjà là : seuls les liens en trop (doublon) sont retirés. */
   target: RaciLetter | null;
-  /** Droit de retirer un lien, tel que l'écran l'a établi. */
-  mayRemove: boolean;
 }
 
 export interface RaciWriteResult {
@@ -44,10 +42,10 @@ export async function applyRaciChange(input: RaciWriteInput): Promise<RaciWriteR
     // Sans liens : dit qui manque, de l'activité (ligne) ou de la partie prenante (colonne), avant tout appel.
     const frame = computeRaciMatrix(def, config, items, [], { scope: 'all' });
     if (!frame.columns.some((c) => c.id === cell.stakeholderId)) {
-      return { done, total, failure: `${NOT_DONE}la partie prenante de cette case n’est plus dans le projet (supprimée, ou plus lue avec vos droits).` };
+      return { done, total, failure: `${NOT_DONE}la partie prenante de cette case n’est plus dans le projet (supprimée).` };
     }
     if (!frame.rows.some((r) => r.activity.id === cell.activityId)) {
-      return { done, total, failure: `${NOT_DONE}l’activité de cette case n’est plus dans le projet (supprimée, d’un type sorti de la matrice, ou plus lue avec vos droits).` };
+      return { done, total, failure: `${NOT_DONE}l’activité de cette case n’est plus dans le projet (supprimée, ou d’un type sorti de la matrice).` };
     }
     const fresh = (await call('links.list', { projectId })).filter((l) => isRaciKind(l.kind));
     const now = computeRaciMatrix(def, config, items, fresh, { scope: 'all' })
@@ -55,9 +53,6 @@ export async function applyRaciChange(input: RaciWriteInput): Promise<RaciWriteR
       .cells.find((c) => c.stakeholderId === cell.stakeholderId)!;
     const steps = planRaciChange(now, target);
     total = steps.length;
-    if (!input.mayRemove && steps.some((s) => s.op === 'delete')) {
-      return { done, total, failure: `${NOT_DONE}il demande de retirer une lettre, et il vous manque le droit de supprimer un lien.` };
-    }
     // Un seul lot (DATA-01, D-351) : la case change en entier ou pas du tout (jamais deux lettres laissées par une écriture à moitié).
     if (steps.length > 0)
       await withBatch(async (c) => {

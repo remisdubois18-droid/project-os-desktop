@@ -1,6 +1,6 @@
 /**
- * BAO-17 (D-259), étape 1 — onglet « Feuille de route » rendu par `react-dom/server` : états chargement, erreur, droit
- * refusé, vide, données. Une ligne par projet (bouton qui ouvre le projet), barre seulement pour un projet daté, « Aucune
+ * BAO-17 (D-259), étape 1 — onglet « Feuille de route » rendu par `react-dom/server` : états chargement, erreur,
+ * vide, données. Une ligne par projet (bouton qui ouvre le projet), barre seulement pour un projet daté, « Aucune
  * date » sinon, marques de forme distincte (▲ fin prévue, ◆ jalon), repère « aujourd'hui », « Étapes non lues », phrase
  * du lecteur d'écran qui dit la même chose ; placement en pour cent sur l'échelle commune.
  */
@@ -51,11 +51,6 @@ describe('BAO-17 — onglet « Feuille de route » : états', () => {
   it('erreur', () => {
     const html = render({ kind: 'error', error: new ApiError('INTERNAL', 'Lecture impossible du portefeuille.') });
     expect(html).toContain('Lecture impossible du portefeuille.');
-  });
-  it('droit refusé : dit, sans tableau', () => {
-    const html = render({ kind: 'refused' });
-    expect(html).toContain('Votre rôle ne permet pas de lire la feuille de route');
-    expect(html).not.toContain('roadmap-row');
   });
   it('vide : explique quoi faire', () => {
     const html = render({ kind: 'data', data: data([]) });

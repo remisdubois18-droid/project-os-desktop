@@ -41,17 +41,17 @@ export interface KanbanCardProps {
   onDragStart: (e: DragEvent<HTMLElement>) => void;
   onDragEnd: () => void;
   onKeyDown: (e: KeyboardEvent<HTMLElement>) => void;
-  /** Étiquettes de la carte (D2a) et ouverture de la fenêtre « Étiquettes » : absent sans le droit ou en lecture seule. */
+  /** Étiquettes de la carte (D2a) et ouverture de la fenêtre « Étiquettes » : absent en lecture seule. */
   labels?: readonly LabelRecord[];
   onLabels?: (() => void) | undefined;
   /** Compteurs de la carte (D2B) : commentaires ; absent ou à zéro, rien n'est affiché. */
   counts?: CardCount | undefined;
   /**
-   * Case « Terminé » (D3), un simple repère du tableau : absent quand la carte n'en porte pas (type à étapes, type hors tableau)
-   * ou quand le compte ne lit pas les marques. `box: null` : lecture seule, le mot sans la case.
+   * Case « Terminé » (D3), un simple repère du tableau : absent quand la carte n'en porte pas (type à étapes, type hors tableau).
+   * `box: null` : lecture seule, le mot sans la case.
    */
   done?: { isDone: boolean; doneAt: string | null; box: DoneBoxHandlers | null } | undefined;
-  /** Archiver (T4a) : le bouton « Archiver », après « Étiquettes » dans l'ordre de tabulation ; absent sans le droit ou en lecture seule. */
+  /** Archiver (T4a) : le bouton « Archiver », après « Étiquettes » dans l'ordre de tabulation ; absent en lecture seule. */
   archive?: { busy: boolean; onArchive: () => void } | undefined;
   /** Mode « Choisir des cartes » (T5a) : la case de choix, juste après le bouton d'ouverture ; le glisser est désactivé tant que le mode est ouvert. */
   choice?: { checked: boolean; onChange: () => void } | undefined;

@@ -1,7 +1,7 @@
 /**
- * BAO-19, relance 1 — câblage de `Burndown.tsx` : dépendances réelles (`BURNDOWN_DEPS` : `call('history.list')` ; V1 sans comptes
- * ni droits, D-428 ; jours de l'équipe par `isWorkday`), copie partielle transmise (aucun appel), relecture seulement sur un
- * avis d'élément du projet, de droits ou de `workcal.` ; `SprintsTab.tsx` ne relit pas le bloc à chaque rendu.
+ * BAO-19, relance 1 — câblage de `Burndown.tsx` : dépendances réelles (`BURNDOWN_DEPS` : `call('history.list')` ;
+ * jours de l'équipe par `isWorkday`), copie partielle transmise (aucun appel), relecture seulement sur un
+ * avis d'élément du projet ou de `workcal.` ; `SprintsTab.tsx` ne relit pas le bloc à chaque rendu.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createWorkCalendar } from '../../src/core/domain/workdays';
@@ -52,7 +52,7 @@ describe('Burndown.tsx : dépendances réelles', () => {
 
 describe('Burndown.tsx : chargement', () => {
   it('copie partielle transmise : aucun appel', async () => {
-    expect(await fetchBurndown('p', true, '2031-01-06', 'ok')).toEqual({ kind: 'denied' });
+    expect(await fetchBurndown('p', true, '2031-01-06', 'ok')).toEqual({ kind: 'partial-copy' });
     expect(calls).toEqual([]);
   });
 
@@ -71,9 +71,8 @@ describe('Burndown.tsx : chargement', () => {
 describe('relecture du burndown', () => {
   const refresh = burndownRefresh('p');
   const notice = (entityKind: string, projectId: string | null, action = 'updated') => ({ entityKind, entityId: 'x', projectId, action });
-  it('avis d’élément du projet, de droits ou de jours de travail : relu', () => {
+  it('avis d’élément du projet ou de jours de travail : relu', () => {
     expect(refresh([notice('item', 'p')])).toBe(true);
-    expect(refresh([notice('access_grant', null)])).toBe(true);
     expect(refresh([notice('workcal', null, 'workcal.set')])).toBe(true);
   });
   it('autre écriture du projet, ou élément d’un autre projet : pas relu', () => {

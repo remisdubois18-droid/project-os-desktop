@@ -4,7 +4,7 @@
  * 3) seulement si la méthode en propose : éléments de départ décochables, créés après le projet (Q-STU-4, stu-T7).
  *
  * Mandat D-288, tranche x-e (EXT-E4, étape x-e-rex) : aux étapes 1 et 2, l'encart « Enseignements des projets clos » montre les
- * bilans et retours d'expérience des projets clos (ou archivés) **de la même méthode** que le compte peut lire (`readClosedLessons`),
+ * bilans et retours d'expérience des projets clos (ou archivés) **de la même méthode** (`readClosedLessons`),
  * chacun à ouvrir d'un clic ; rien n'est recopié dans le nouveau projet.
  */
 import { shortText } from '../../../core/ui/lexique';
@@ -23,7 +23,6 @@ import { ApiError, call, toApiError, withBatch, type CallFn } from '../../api/cl
 import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
 import { Button, ConfirmClose, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
-import type { Permission } from '../../components/permissions';
 import { NavigationContext } from '../../shell/navigation';
 import { requestDocument } from '../../shell/menu/document-request';
 import { fieldDiffers, focusField, issueTargetId, useDirtyGuard } from '../../components/leave-guard';
@@ -118,7 +117,7 @@ const LESSON_READS: LessonReads = {
 };
 
 export const LESSONS_TITLE = 'Enseignements des projets clos de cette méthode';
-export const LESSONS_NONE = 'Aucun bilan ni retour d’expérience dans les projets clos de cette méthode que vous pouvez lire.';
+export const LESSONS_NONE = 'Aucun bilan ni retour d’expérience dans les projets clos de cette méthode.';
 export const LESSONS_FAILED = 'Les enseignements des projets clos n’ont pas pu être lus. Rouvrez « Nouveau projet » pour réessayer.';
 
 /** Vue de l'encart (sans état propre). `onOpen` absent : aucune navigation possible, le bouton n'est pas proposé. */
@@ -175,11 +174,11 @@ function ClosedLessons({ methodKey }: { methodKey: string }) {
   }, [methodKey]);
   const open = async (l: ClosedLesson) => {
     if (!nav) return;
-    // Dernière version, lue seulement avec le droit (aucun refus inscrit) ; sans elle, l'onglet « Documents » s'ouvre sans document choisi.
+    // Dernière version ; si elle n'est pas lue, l'onglet « Documents » s'ouvre sans document choisi.
     let versionId: string | null = null;
     try {
       const d = await call('documents.get', { documentId: l.documentId });
-      versionId = (d?.versions.find((x) => x.version === d.currentVersion) ?? d?.versions.at(-1))?.id ?? null;
+      versionId = (d.versions.find((x) => x.version === d.currentVersion) ?? d.versions.at(-1))?.id ?? null;
     } catch {
       versionId = null;
     }
@@ -260,7 +259,7 @@ export async function createStarterItems(args: {
 
 /**
  * Étape « Éléments de départ » (stu-T7, Q-STU-4) : le projet existe déjà ; chaque élément coché est créé un par un, au nom
- * de la personne et avec ses droits (droit lu sur le projet créé). Un échec n'annule ni le projet ni les éléments déjà
+ * de la personne. Un échec n'annule ni le projet ni les éléments déjà
  * créés : il est listé avec sa raison et peut être réessayé. Rien n'est créé pour un élément décoché. Fermer l'étape après
  * l'avoir modifiée demande confirmation (UI-02) ; impossible pendant la création.
  */
@@ -276,9 +275,7 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
   const running = useRef(false);
   const listRef = useRef<HTMLUListElement>(null);
   const isMeeting = (i: StarterItemDef) => isStarterMeeting(def, i);
-  // V1 sans comptes ni droits (D-428) : éléments et réunions de départ se créent toujours.
-  const right = (_i: StarterItemDef): Permission => 'yes';
-  const pending = items.filter((i) => checked[i.key] && outcomes[i.key]?.ok !== true && right(i) !== 'no');
+  const pending = items.filter((i) => checked[i.key] && outcomes[i.key]?.ok !== true);
   const failures = items.filter((i) => outcomes[i.key]?.ok === false);
   const touched =
     Object.values(outcomes).some((o) => o.ok) ||
@@ -320,7 +317,7 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
     const next = await createStarterItems({ def, projectId, pending, asked, outcomes, running, onProgress: setOutcomes });
     if (!next) return; // un autre envoi était en cours : c'est lui qui termine l'étape
     setBusy(false);
-    if (items.every((i) => !checked[i.key] || next[i.key]?.ok === true || right(i) === 'no')) onDone();
+    if (items.every((i) => !checked[i.key] || next[i.key]?.ok === true)) onDone();
     else focusFirst('[data-starter-failed] input[type="checkbox"]');
   };
 
@@ -356,7 +353,6 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
         {items.map((item) => {
           const type = def.objectTypes.find((t) => t.key === item.typeKey);
           const phase = typeof item.phase === 'string' ? def.phases.find((p) => p.key === item.phase)?.label : undefined;
-          const r = right(item);
           const outcome = outcomes[item.key];
           const toAsk = starterFieldsToAsk(def, item);
           const fieldIssue = (key: string) =>
@@ -370,8 +366,8 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
               <label>
                 <input
                   type="checkbox"
-                  checked={!!checked[item.key] && r !== 'no'}
-                  disabled={busy || r === 'no' || outcome?.ok === true}
+                  checked={!!checked[item.key]}
+                  disabled={busy || outcome?.ok === true}
                   onChange={(e) => setChecked({ ...checked, [item.key]: e.target.checked })}
                 />{' '}
                 {item.title}{' '}
@@ -381,9 +377,7 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
                 </span>
               </label>
               {item.description && <p className="muted small">{item.description}</p>}
-              {r === 'no' && <p className="muted small">Votre compte ne peut pas créer ce type d’élément dans ce projet.</p>}
-              {r === 'partial' && <p className="muted small">Création permise selon le type : un refus éventuel sera signalé.</p>}
-              {checked[item.key] && r !== 'no' && outcome?.ok !== true &&
+              {checked[item.key] && outcome?.ok !== true &&
                 toAsk.map((f) => {
                   const err = fieldIssue(f.key);
                   return (

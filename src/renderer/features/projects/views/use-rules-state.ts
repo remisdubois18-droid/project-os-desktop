@@ -1,8 +1,7 @@
 /**
- * État de la fenêtre « Règles automatiques » (T12a/T12b, UC-37) : lecture des règles, des colonnes et des étiquettes du tableau, droits tous accordés
- * (`readProjectRights`, V1 sans comptes ni droits, D-428), écritures directes.
- * Un compte qui ne lit pas les règles ne voit ni entrée, ni fenêtre (une fois, sans refus inscrit). Copie partielle : aucun appel. L'état est propre à chaque
- * tableau et à chaque compte : tout est relu quand `projectId`, `viewKey` ou le compte change ; aucune valeur de l'ancien n'est gardée (leçon 6). La pause est
+ * État de la fenêtre « Règles automatiques » (T12a/T12b, UC-37) : lecture des règles, des colonnes et des étiquettes du tableau,
+ * écritures directes. Copie partielle : aucun appel, ni entrée, ni fenêtre. L'état est propre à chaque tableau : tout est relu quand `projectId` ou
+ * `viewKey` change ; aucune valeur de l'ancien n'est gardée (leçon 6). La pause est
  * celle de T11 (`automation.setPaused`).
  */
 import { useCallback, useMemo, useState } from 'react';
@@ -11,32 +10,23 @@ import type { RuleSpec } from '../../../../core/domain/automation-rules';
 import type { NameLookup } from '../../../../core/domain/automation-rule-text';
 import { call, toApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
-import { readProjectRights } from '../../../components/permissions';
 import { wakeAfterPause } from './rules-due';
-
-const METHODS = ['rule.list', 'rule.create', 'rule.setCap', 'automation.setPaused', 'board.get', 'board.getArchive', 'label.get'] as const;
 
 interface Loaded {
   hidden: boolean;
   state: RulesState | null;
-  write: boolean;
-  pause: boolean;
-  cap: boolean;
   columns: { id: string; label: string }[];
   allColumns: { id: string; label: string }[];
   labels: { id: string; name: string }[];
 }
-const EMPTY: Loaded = { hidden: true, state: null, write: false, pause: false, cap: false, columns: [], allColumns: [], labels: [] };
+const EMPTY: Loaded = { hidden: true, state: null, columns: [], allColumns: [], labels: [] };
 
 export interface RulesUi {
   ready: boolean;
   error: string | null;
-  /** Le compte ne lit pas les règles : ni entrée, ni fenêtre. */
+  /** Copie, ou règles pas encore lues : ni entrée, ni fenêtre. */
   hidden: boolean;
   state: RulesState | null;
-  canWrite: boolean;
-  canPause: boolean;
-  canSetCap: boolean;
   /** Projet modifiable (actif, pas une copie) : sinon les règles se lisent seulement. */
   writable: boolean;
   busy: boolean;
@@ -57,18 +47,15 @@ export function useRulesState(a: { projectId: string; viewKey: string; skip: boo
   const q = useQuery<Loaded>(
     async () => {
       if (skip) return EMPTY;
-      const rights = await readProjectRights(METHODS);
-      const ok = await rights.forProject(projectId);
-      if (!ok('rule.list') || !ok('board.get')) return EMPTY;
       const state = (await call('rule.list', { projectId })) as RulesState;
       const board = (await call('board.get', { projectId, viewKey })) as { columns: { id: string; label: string }[] };
-      const archived = ok('board.getArchive') ? ((await call('board.getArchive', { projectId, viewKey })) as { columns: { columnId: string }[] }).columns.map((c) => c.columnId) : [];
-      const labels = ok('label.get') ? ((await call('label.get', { projectId })) as { labels: { id: string; name: string }[] }).labels : [];
+      const archived = ((await call('board.getArchive', { projectId, viewKey })) as { columns: { columnId: string }[] }).columns.map((c) => c.columnId);
+      const labels = ((await call('label.get', { projectId })) as { labels: { id: string; name: string }[] }).labels;
       const all = board.columns.map((c) => ({ id: c.id, label: c.label }));
-      return { hidden: false, state, write: ok('rule.create'), pause: ok('automation.setPaused'), cap: ok('rule.setCap'), columns: all.filter((c) => !archived.includes(c.id)), allColumns: all, labels: labels.map((l) => ({ id: l.id, name: l.name })) };
+      return { hidden: false, state, columns: all.filter((c) => !archived.includes(c.id)), allColumns: all, labels: labels.map((l) => ({ id: l.id, name: l.name })) };
     },
     [projectId, viewKey, skip],
-    (notices) => notices.some((n) => (n.projectId === projectId && (n.entityKind === 'board' || n.entityKind === 'label')) || n.entityKind.startsWith('access') || (n.entityKind === 'project' && n.entityId === projectId)),
+    (notices) => notices.some((n) => (n.projectId === projectId && (n.entityKind === 'board' || n.entityKind === 'label')) || (n.entityKind === 'project' && n.entityId === projectId)),
   );
   const [busy, setBusy] = useState(false);
   const data = q.data ?? EMPTY;
@@ -98,9 +85,6 @@ export function useRulesState(a: { projectId: string; viewKey: string; skip: boo
     error: q.error ? q.error.message : null,
     hidden: data.hidden,
     state: data.state,
-    canWrite: data.write && writable,
-    canPause: data.pause && writable,
-    canSetCap: data.cap && writable,
     writable,
     busy,
     columns: data.columns,

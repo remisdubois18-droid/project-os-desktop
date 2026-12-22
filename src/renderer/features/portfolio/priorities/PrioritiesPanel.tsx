@@ -3,8 +3,7 @@
  * par projet et par critère (saisie au clavier), score pondéré, rang proposé et détail, graphique en barres du score
  * (`Chart` de BAO-6, pour cent du score maximal). **Le score est une aide, jamais une décision** : la phrase
  * « Aide à la décision : ce classement ne change rien aux projets. » reste toujours visible.
- * Critères toujours modifiables sur le poste (V1 sans comptes ni droits, D-428) ; une note modifiable seulement si le
- * projet est actif et lu. Sinon lecture seule, dite.
+ * Une note n'est modifiable que si le projet est actif.
  */
 import { useState } from 'react';
 import type { PortfolioCriterion, PortfolioCriterionDirection, PortfolioPriorities, PortfolioPriorityRow } from '../../../../core/contracts/api/portfolio';
@@ -19,13 +18,11 @@ import './priorities.css';
 
 export interface PrioritiesData {
   data: PortfolioPriorities;
-  /** Critères modifiables (`portfolio.saveCriterion` accordé). */
-  canEditCriteria: boolean;
-  /** Projets dont la note est modifiable (`portfolio.setScore` accordé, projet actif, notes lues). */
+  /** Projets dont la note est modifiable : les projets actifs. */
   writable: ReadonlySet<string>;
 }
 
-export type PrioritiesState = { kind: 'loading' } | { kind: 'error'; error: ApiError } | { kind: 'refused' } | { kind: 'data'; value: PrioritiesData };
+export type PrioritiesState = { kind: 'loading' } | { kind: 'error'; error: ApiError } | { kind: 'data'; value: PrioritiesData };
 
 export interface PrioritiesActions {
   onOpen: (row: PortfolioPriorityRow) => void;
@@ -97,8 +94,7 @@ function CriterionForm({
   );
 }
 
-function Criteria({ value, actions }: { value: PrioritiesData; actions: PrioritiesActions }) {
-  const { data, canEditCriteria } = value;
+function Criteria({ data, actions }: { data: PortfolioPriorities; actions: PrioritiesActions }) {
   const [editing, setEditing] = useState<string | null>(null);
   const active = activeCriteria(data);
   const archived = data.criteria.filter((c) => c.archivedAt !== null);
@@ -119,17 +115,13 @@ function Criteria({ value, actions }: { value: PrioritiesData; actions: Prioriti
     ) : (
       <li key={c.id} data-criterion={c.name}>
         <strong>{c.name}</strong> <span className="muted">· poids {c.weight} · {DIRECTION_LABEL[c.direction].toLocaleLowerCase('fr')}</span>
-        {canEditCriteria && (
-          <>
-            {' '}
-            <button type="button" className="link-button" onClick={() => setEditing(c.id)} aria-label={`Modifier le critère ${c.name}`}>
-              Modifier
-            </button>{' '}
-            <button type="button" className="link-button" onClick={() => void actions.onArchive(c.id, true)} aria-label={`Mettre de côté le critère ${c.name}`}>
-              Mettre de côté
-            </button>
-          </>
-        )}
+        {' '}
+        <button type="button" className="link-button" onClick={() => setEditing(c.id)} aria-label={`Modifier le critère ${c.name}`}>
+          Modifier
+        </button>{' '}
+        <button type="button" className="link-button" onClick={() => void actions.onArchive(c.id, true)} aria-label={`Mettre de côté le critère ${c.name}`}>
+          Mettre de côté
+        </button>
       </li>
     );
   return (
@@ -137,17 +129,16 @@ function Criteria({ value, actions }: { value: PrioritiesData; actions: Prioriti
       <h3 id="priorites-criteres">Critères</h3>
       {active.length === 0 ? (
         <p className="muted" data-priorities="sans-critere">
-          Aucun critère. {canEditCriteria ? 'Ajoutez un critère ci-dessous : un nom, un poids de 1 à 10 et un sens (« plus haut = mieux » ou « plus haut = moins bien »). Les notes vont de 1 à 5.' : 'Une personne qui peut modifier le portefeuille peut en ajouter.'}
+          Aucun critère. Ajoutez un critère ci-dessous : un nom, un poids de 1 à 10 et un sens (« plus haut = mieux » ou « plus haut = moins bien »). Les notes vont de 1 à 5.
         </p>
       ) : (
         <ul className="priorities-criteria">{active.map(row)}</ul>
       )}
-      {canEditCriteria &&
-        (active.length < data.maxActiveCriteria ? (
-          <CriterionForm idPrefix="critere-nouveau" initial={{ name: '', weight: 1, direction: 'higher_better' }} weights={weights} submitLabel="Ajouter le critère" onSubmit={(v) => actions.onSaveCriterion({ ...v, position: nextPosition })} />
-        ) : (
-          <p className="muted">{data.maxActiveCriteria} critères actifs au plus : mettez-en un de côté pour en ajouter un.</p>
-        ))}
+      {active.length < data.maxActiveCriteria ? (
+        <CriterionForm idPrefix="critere-nouveau" initial={{ name: '', weight: 1, direction: 'higher_better' }} weights={weights} submitLabel="Ajouter le critère" onSubmit={(v) => actions.onSaveCriterion({ ...v, position: nextPosition })} />
+      ) : (
+        <p className="muted">{data.maxActiveCriteria} critères actifs au plus : mettez-en un de côté pour en ajouter un.</p>
+      )}
       {archived.length > 0 && (
         <details className="priorities-archived">
           <summary>{plural(archived.length, 'critère mis de côté', 'critères mis de côté')}</summary>
@@ -155,14 +146,10 @@ function Criteria({ value, actions }: { value: PrioritiesData; actions: Prioriti
             {archived.map((c) => (
               <li key={c.id} data-criterion-archived={c.name}>
                 {c.name} <span className="muted">· poids {c.weight}</span>
-                {canEditCriteria && (
-                  <>
-                    {' '}
-                    <button type="button" className="link-button" onClick={() => void actions.onArchive(c.id, false)} aria-label={`Remettre le critère ${c.name}`}>
-                      Remettre
-                    </button>
-                  </>
-                )}
+                {' '}
+                <button type="button" className="link-button" onClick={() => void actions.onArchive(c.id, false)} aria-label={`Remettre le critère ${c.name}`}>
+                  Remettre
+                </button>
               </li>
             ))}
           </ul>
@@ -173,7 +160,6 @@ function Criteria({ value, actions }: { value: PrioritiesData; actions: Prioriti
 }
 
 function ScoreCell({ row, criterion, editable, bounds, onScore }: { row: PortfolioPriorityRow; criterion: PortfolioCriterion; editable: boolean; bounds: { min: number; max: number }; onScore: PrioritiesActions['onScore'] }) {
-  if (row.state === 'not_read') return <span className="muted">—</span>;
   const current = row.scores[criterion.id];
   if (!editable) return <span>{current ?? '—'}</span>;
   return (
@@ -231,29 +217,14 @@ export function PrioritiesBody({ state, actions, error }: { state: PrioritiesSta
         <ErrorBanner error={state.error} />
       </>
     );
-  if (state.kind === 'refused')
-    return (
-      <>
-        {notice}
-        <p className="muted" data-priorities="refus">
-          Votre rôle ne permet pas de lire les priorités du portefeuille.
-        </p>
-      </>
-    );
-  const { data, writable, canEditCriteria } = state.value;
+  const { data, writable } = state.value;
   const criteria = activeCriteria(data);
   const rows = orderedRows(data.rows);
-  const readOnly = !canEditCriteria && writable.size === 0;
   return (
     <div className="portfolio-panel priorities" data-priorities="onglet">
       {notice}
-      {readOnly && (
-        <p className="muted" data-priorities="lecture-seule">
-          Lecture seule : votre rôle ne permet pas de modifier les critères ni les notes.
-        </p>
-      )}
       <ErrorBanner error={error ?? null} />
-      <Criteria value={state.value} actions={actions} />
+      <Criteria data={data} actions={actions} />
       {rows.length === 0 ? (
         <p className="muted" data-priorities="vide">
           Aucun projet à classer. Créez un projet, ou cochez « Inclure les projets clôturés et archivés ».
@@ -313,18 +284,16 @@ export function PrioritiesBody({ state, actions, error }: { state: PrioritiesSta
   );
 }
 
-export async function loadPriorities(includeClosed: boolean): Promise<PrioritiesData | null> {
+export async function loadPriorities(includeClosed: boolean): Promise<PrioritiesData> {
   const data = await call('portfolio.priorities', { includeClosed });
-  if (!data) return null;
-  const candidates = data.rows.filter((r) => r.state !== 'not_read' && r.status === 'active');
-  return { data, canEditCriteria: true, writable: new Set(candidates.map((r) => r.projectId)) };
+  return { data, writable: new Set(data.rows.filter((r) => r.status === 'active').map((r) => r.projectId)) };
 }
 
 export function PrioritiesPanel({ includeClosed }: { includeClosed: boolean }) {
   const open = useOpenProject();
   const [error, setError] = useState<ApiError | null>(null);
   const q = useQuery(() => loadPriorities(includeClosed), [includeClosed]);
-  const state: PrioritiesState = q.error ? { kind: 'error', error: q.error } : q.data === undefined ? { kind: 'loading' } : q.data === null ? { kind: 'refused' } : { kind: 'data', value: q.data };
+  const state: PrioritiesState = q.error ? { kind: 'error', error: q.error } : q.data === undefined ? { kind: 'loading' } : { kind: 'data', value: q.data };
   const run = (p: Promise<unknown>): Promise<void> =>
     p.then(
       () => {

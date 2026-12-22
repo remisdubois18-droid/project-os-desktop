@@ -1,5 +1,5 @@
 /**
- * Lectures de l'onglet « RAID » (BAO-11), sans JSX ; droits tous accordés (V1 sans comptes ni droits, D-428).
+ * Lectures de l'onglet « RAID » (BAO-11), sans JSX.
  */
 import type { RiskLevelRef, RiskRegister, RiskRow } from '../../../core/contracts/api/risks';
 import type { Link } from '../../../core/contracts/entities';
@@ -14,11 +14,10 @@ import { loadCalendarsFor } from '../../api/workcal';
 
 /**
  * Registre des risques (règle unique `risks.register`, tous les états) : cotation, niveau, matrice et colonnes de traitement de la
- * section « Risques » du RAID, qui remplace l'ancien onglet « Risques » (audit US-020). `denied` : réponse vide (`null`) du registre (inatteignable en V1, gardé, voir D-460).
+ * section « Risques » du RAID, qui remplace l'ancien onglet « Risques » (audit US-020).
  * `typeKey` : type de risque choisi quand la méthode en a plusieurs (sinon le premier).
  */
 export type RiskLevels =
-  | { status: 'denied' }
   | { status: 'unconfigured'; explanation: string; issues: string[] }
   | {
       status: 'ready';
@@ -31,14 +30,13 @@ export type RiskLevels =
 
 export async function loadRiskLevels(projectId: string, typeKey?: string): Promise<RiskLevels> {
   const reg = await call('risks.register', { projectId, scope: 'all', ...(typeKey ? { typeKey } : {}) });
-  if (reg === null) return { status: 'denied' };
   if (!reg.configured) return { status: 'unconfigured', explanation: reg.explanations[0] ?? '', issues: reg.issues.map((i) => i.message) };
   // La liste de la section montre tous les types de risque : chaque ligne garde la cotation de son propre type (un registre par type) ;
   // la matrice, elle, ne montre que le type choisi (`register`).
   const others = await Promise.all(
     reg.types.filter((t) => t.typeKey !== reg.typeKey).map((t) => call('risks.register', { projectId, scope: 'all', typeKey: t.typeKey })),
   );
-  const allRows = [...reg.rows, ...others.flatMap((o) => (o?.configured ? o.rows : []))];
+  const allRows = [...reg.rows, ...others.flatMap((o) => (o.configured ? o.rows : []))];
   return {
     status: 'ready',
     register: reg,
@@ -67,9 +65,9 @@ export interface ReviewCalendar {
 }
 
 /**
- * Calendrier des revues, le même que les rappels : celui de la personne en charge si le compte le lit, sinon celui de
+ * Calendrier des revues, le même que les rappels : celui de la personne en charge, sinon celui de
  * l'équipe (`calendarFor`, origine gardée pour la mention). Lecture pour ce projet.
- * `null` : aucun calendrier lu (refus, échec, copie illisible).
+ * `null` : aucun calendrier lu (échec, copie illisible).
  */
 export async function loadReviewCalendar(projectId: string, today: string): Promise<ReviewCalendar | null> {
   try {
@@ -87,11 +85,6 @@ export async function loadReviewCalendar(projectId: string, today: string): Prom
   }
 }
 
-/** Droit de créer, modifier ou lier dans le projet : toujours accordé (V1 sans comptes ni droits, D-428 ; le projet modifiable reste vérifié à part). */
-export async function canWrite(_method: 'items.create' | 'items.update' | 'items.delete' | 'links.create' | 'links.delete', _projectId: string): Promise<boolean> {
-  return true;
-}
-
 /** « Marquer revu » : une seule écriture ordinaire de l'élément (`items.update`, avec sa révision). */
 export async function markReviewed(item: { id: string; rev: number }, fields: Record<string, string>): Promise<void> {
   await call('items.update', { id: item.id, rev: item.rev, fields });
@@ -100,7 +93,7 @@ export async function markReviewed(item: { id: string; rev: number }, fields: Re
 /* ------------------------------------------------------------------ Étape 3 : décisions et réunions */
 
 /** Liens « décision prise en réunion » du projet, lus par `call`. */
-export async function loadDecisionLinks(projectId: string): Promise<Link[] | null> {
+export async function loadDecisionLinks(projectId: string): Promise<Link[]> {
   return call('links.list', { projectId, kind: DECIDED_IN });
 }
 
@@ -116,26 +109,9 @@ export async function unlinkMeeting(linkId: string): Promise<void> {
 
 /* ------------------------------------------------------------------ Mandat D-288, X-Q : chaînes du risque */
 
-/** Liens `relates` du projet et droits des gestes de chaîne ; `links: null` : liens non lus. */
-export interface TreatmentData {
-  links: Link[] | null;
-  /** « Créer une action de traitement » et « Le risque s’est réalisé » : `items.create` et `links.create` à « oui ». */
-  create: boolean;
-  /** « Annuler » : de plus `items.delete` et `links.delete` à « oui ». */
-  undo: boolean;
-}
-
-/**
- * Chargeur de la colonne « Traitement » : liens lus par `call` ; droits d'écrire par `canWrite` (toujours acquis en V1, D-428),
- * et seulement si les liens sont lus et si le projet se modifie (`writable`). Aucun geste
- * sans liens lus : l'écran ne montrerait pas ce qu'il vient de relier.
- */
-export async function loadTreatments(projectId: string, writable: boolean): Promise<TreatmentData> {
-  const links = await call('links.list', { projectId, kind: CHAIN_LINK_KIND });
-  if (links === null || !writable) return { links, create: false, undo: false };
-  const create = (await canWrite('items.create', projectId)) && (await canWrite('links.create', projectId));
-  const undo = create && (await canWrite('items.delete', projectId)) && (await canWrite('links.delete', projectId));
-  return { links, create, undo };
+/** Liens `relates` du projet, pour la colonne « Traitement ». */
+export async function loadTreatments(projectId: string): Promise<Link[]> {
+  return call('links.list', { projectId, kind: CHAIN_LINK_KIND });
 }
 
 /* ------------------------------------------------------------------ Audit US-035 : dépendances dans le RAID */
@@ -143,6 +119,6 @@ export async function loadTreatments(projectId: string, writable: boolean): Prom
 /**
  * Dépendances du projet, par la règle unique `portfolio.dependencies` (conflits compris), lue par `call`.
  */
-export async function loadDependencies(projectId: string, today: string): Promise<DependencyOverview | null> {
+export async function loadDependencies(projectId: string, today: string): Promise<DependencyOverview> {
   return call('portfolio.dependencies', { today, projectId });
 }

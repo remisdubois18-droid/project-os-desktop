@@ -12,11 +12,11 @@ import { displayValue } from '../../../../core/domain/fields';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { isModuleColumn } from '../../../../core/domain/view-columns';
 import { viewColumn, viewColumnKeys, viewRows } from '../../../../core/domain/view-table';
+import { plural } from '../../../components/text';
 import { EmptyState, ErrorBanner } from '../../../components/ui';
 import { OverdueTag, overdueIds } from '../../../components/overdue';
 import type { ProjectContext, ViewExportScope } from '../../types';
 import { COPY_EMPTY_DETAIL, COPY_EMPTY_TITLE, copyScopeCount, isCopy } from '../copy-text';
-import { readItemCountLabel, useReadsEachItem } from '../reads-each-item';
 import { useViewTableOptions } from '../projectNavAdapter';
 import { StateBadge } from '../StateBadge';
 import { typesOf } from './common';
@@ -24,7 +24,7 @@ import { ExportScopePublisher } from './export-scope-publisher';
 import { ArchiveMention } from './KanbanArchivePanel';
 import { KanbanFilterBar } from './KanbanFilterBar';
 import { FILTER_EMPTY_LIST } from './kanban-filter-messages';
-import { LIST_LABELS_HEADER, LIST_LABELS_LIMITED } from './list-labels-messages';
+import { LIST_LABELS_HEADER } from './list-labels-messages';
 import { ListLabelsCell } from './ListLabelsCell';
 import { ModuleCellView, useModuleColumnValues } from './module-columns';
 import { useViewFilter } from './use-shared-filter';
@@ -33,8 +33,6 @@ import { ViewActions } from './view-actions';
 export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
   const copy = isCopy(ctx.project);
-  // EQUIPE-DROITS 1b-suite (suite de la décision (f)) : le nombre de la liste n'est dit comme celui du projet qu'à qui lit chaque élément.
-  const readsEach = useReadsEachItem(ctx.project);
   const types = typesOf(def, view.typeKeys);
   // Colonnes, libellés, filtre et tri : règle unique du noyau (`viewColumnKeys`, `viewColumn`, `viewRows`, P3-4),
   // partagée avec l'export des vues.
@@ -66,12 +64,11 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   // Retard : règle du noyau (R1), affiché à côté du statut (ou du titre sans colonne de statut).
   const late = useMemo(() => overdueIds(def, ctx.items), [def, ctx.items]);
   const lateColumn = columns.includes('state') ? 'state' : 'title';
-  // Colonne d'écran « Étiquettes » (T8) : après les colonnes de la méthode, jamais dans l'export ni dans le tri ; seulement si le compte
-  // lit les étiquettes (sinon une phrase) et si l'une d'elles est posée sur un élément de la vue. Lues par le filtre commun : aucune lecture de plus.
+  // Colonne d'écran « Étiquettes » (T8) : après les colonnes de la méthode, jamais dans l'export ni dans le tri ; seulement si l'une
+  // d'elles est posée sur un élément de la vue. Lues par le filtre commun : aucune lecture de plus.
   const labels = filter.labels;
-  const labelsLimited = !copy && labels.limited;
   const labelledIds = useMemo(() => new Set((labels.state?.assignments ?? []).map((a) => a.itemId)), [labels.state]);
-  const showLabels = !copy && !labels.limited && rows.some((i) => labelledIds.has(i.id));
+  const showLabels = !copy && rows.some((i) => labelledIds.has(i.id));
 
   return (
     <div className="view view-list" data-view={view.key} data-filter-frame="" {...filter.frameProps}>
@@ -94,17 +91,12 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
               <input type="checkbox" checked={hideClosed} onChange={(e) => setHideClosed(e.target.checked)} />
               Masquer les éléments terminés ou annulés
             </label>
-            <span className="muted small" data-testid="list-item-count">{copy ? copyScopeCount(rows.length) : readsEach === null ? '' : readItemCountLabel(rows.length, readsEach)}</span>
+            <span className="muted small" data-testid="list-item-count">{copy ? copyScopeCount(rows.length) : plural(rows.length, 'élément', 'éléments', 'Aucun élément')}</span>
             <ViewActions view={view} ctx={ctx} options={options} />
           </span>
         }
       />
       <ArchiveMention count={filter.archived} withExport={true} exportRule="choice" />
-      {labelsLimited && (
-        <p className="muted small" data-testid="list-labels-limited">
-          {LIST_LABELS_LIMITED}
-        </p>
-      )}
       {computed.error && <ErrorBanner error={computed.error} />}
       {rows.length === 0 ? (
         copy ? (

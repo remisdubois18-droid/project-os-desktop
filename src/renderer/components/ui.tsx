@@ -306,7 +306,7 @@ export function Modal({
 /**
  * Demande de sortie d'un formulaire modifié (UI-02) : « Continuer la saisie » (choix par défaut, focus et Échap),
  * « Abandonner les modifications », et « Enregistrer et fermer » seulement quand l'enregistrement est proposé
- * (formulaire valide et droit acquis). Empilée au-dessus du formulaire : Échap et le fond n'annulent qu'elle.
+ * (formulaire valide). Empilée au-dessus du formulaire : Échap et le fond n'annulent qu'elle.
  */
 export function ConfirmClose({
   onContinue,
@@ -320,7 +320,7 @@ export function ConfirmClose({
   onContinue: () => void;
   /** Fermer sans enregistrer : la saisie est perdue, jamais sauvegardée au passage. */
   onDiscard: () => void;
-  /** « Enregistrer et fermer » : proposé seulement si le formulaire est valide et le droit acquis. */
+  /** « Enregistrer et fermer » : proposé seulement si le formulaire est valide. */
   onSave?: (() => void) | undefined;
   busy?: boolean | undefined;
   saveLabel?: string | undefined;

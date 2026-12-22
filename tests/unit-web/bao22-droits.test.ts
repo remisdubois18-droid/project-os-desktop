@@ -1,6 +1,6 @@
 /**
- * BAO-22 (D-259), étape 1a — écran « Analyses » et droit d'écrire : la liste passe par `call('analysis.list')` ; en V1 locale
- * sans comptes ni droits (D-313, D-428), l'écriture suit le seul projet modifiable : un projet clos, une copie ou une copie
+ * BAO-22 (D-259), étape 1a — écran « Analyses » : la liste passe par `call('analysis.list')` ;
+ * l'écriture suit le seul projet modifiable : un projet clos, une copie ou une copie
  * rendue voient l'onglet en lecture, **sans bouton ni champ**, et aucun appel d'écriture n'est fait. Rendus réels
  * (`react-dom/server`). Fichier `.test.ts` : la configuration des essais n'inclut pas `.test.tsx`.
  */
@@ -31,8 +31,7 @@ vi.mock('../../src/renderer/api/hooks', () => ({
 const { loadAnalyses } = await import('../../src/renderer/features/analyses/data');
 const { AnalysesTab } = await import('../../src/renderer/features/analyses/AnalysesTab');
 const { AnalysisEditor } = await import('../../src/renderer/features/analyses/editors');
-const { ANALYSES_NO_READ, ANALYSES_READ_ONLY } = await import('../../src/renderer/features/analyses/analyses-text');
-const dataSource = (await import('../../src/renderer/features/analyses/data.ts?raw')).default;
+const { ANALYSES_READ_ONLY } = await import('../../src/renderer/features/analyses/analyses-text');
 
 const SWOT: AnalysisRecord = {
   id: 'a1',
@@ -56,7 +55,7 @@ beforeEach(() => {
   server.records = [SWOT];
 });
 
-describe('lecture des analyses et droit d’écrire', () => {
+describe('lecture des analyses et projet modifiable', () => {
   it('écriture offerte sur un projet actif ; jamais sur un projet clos, une copie ou une copie rendue', async () => {
     expect((await loadAnalyses(ACTIVE, true)).canWrite).toBe(true);
     expect((await loadAnalyses({ id: 'p1', status: 'closed' }, false)).canWrite).toBe(false);
@@ -68,17 +67,11 @@ describe('lecture des analyses et droit d’écrire', () => {
     expect(await loadAnalyses(ACTIVE, false)).toEqual({ records: [SWOT], canWrite: true });
     expect(server.calls).toEqual(['analysis.list']);
   });
-
-  it('garde de source : la liste passe par `call` ; le droit d’écrire suit le seul projet modifiable (V1 sans comptes ni droits, D-428)', () => {
-    expect(dataSource).toMatch(/call\('analysis\.list'/);
-    expect(dataSource).not.toMatch(/permissionFor|callIfAllowed/);
-    expect(dataSource).toMatch(/const canWrite = projectWritable\(project\);/);
-  });
 });
 
 const ctx = (project: Record<string, unknown> = ACTIVE) => ({ project, method: {}, items: [] }) as never;
 
-describe('rendu de l’onglet selon les droits', () => {
+describe('rendu de l’onglet, modifiable ou non', () => {
   it('lecture seule : la phrase est dite, aucun bouton « Créer », aucun champ', () => {
     screen.view = { records: [SWOT], canWrite: false };
     const html = renderToStaticMarkup(createElement(AnalysesTab, { ctx: ctx() }));
@@ -87,14 +80,7 @@ describe('rendu de l’onglet selon les droits', () => {
     expect(html).not.toMatch(/<select|<input(?![^>]*type="checkbox")/);
   });
 
-  it('sans droit de lire : seule la phrase est rendue', () => {
-    screen.view = { records: null, canWrite: false };
-    const html = renderToStaticMarkup(createElement(AnalysesTab, { ctx: ctx() }));
-    expect(html).toContain(ANALYSES_NO_READ);
-    expect(html).not.toContain('<button');
-  });
-
-  it('avec droit : « Nouvelle analyse » offre les sortes livrées (SWOT, Pareto, Ishikawa, matrice de décision, dossier d’opportunité)', () => {
+  it('modifiable : « Nouvelle analyse » offre les sortes livrées (SWOT, Pareto, Ishikawa, matrice de décision, dossier d’opportunité)', () => {
     screen.view = { records: [], canWrite: true };
     const html = renderToStaticMarkup(createElement(AnalysesTab, { ctx: ctx() }));
     expect(html).toContain('Nouvelle analyse');
@@ -109,7 +95,7 @@ describe('rendu de l’onglet selon les droits', () => {
     expect(html).not.toContain('<input');
   });
 
-  it('éditeur de la matrice sans droit d’écrire : notes et score lisibles, phrase de l’aide ; aucun bouton, champ ni liste', () => {
+  it('éditeur de la matrice en lecture : notes et score lisibles, phrase de l’aide ; aucun bouton, champ ni liste', () => {
     const matrix: AnalysisRecord = {
       ...SWOT,
       id: 'a2',
@@ -124,7 +110,7 @@ describe('rendu de l’onglet selon les droits', () => {
     expect(server.calls).toEqual([]);
   });
 
-  it('éditeur SWOT avec droit : champs, « Enregistrer » et « Archiver » ; archivée : « Restaurer » seul, sans champ', () => {
+  it('éditeur SWOT modifiable : champs, « Enregistrer » et « Archiver » ; archivée : « Restaurer » seul, sans champ', () => {
     const html = renderToStaticMarkup(createElement(AnalysisEditor, { ctx: ctx(), record: SWOT, canWrite: true }));
     expect(html).toContain('Enregistrer');
     expect(html).toContain('Archiver');

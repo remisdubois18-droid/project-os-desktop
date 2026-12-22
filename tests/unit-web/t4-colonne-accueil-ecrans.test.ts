@@ -14,7 +14,6 @@ import { KanbanColumnMenu } from '../../src/renderer/features/projects/views/Kan
 import { KanbanColumnsPanel } from '../../src/renderer/features/projects/views/KanbanColumnsPanel';
 import * as A from '../../src/renderer/features/projects/views/kanban-archive-messages';
 import { COLUMN_ENTRY } from '../../src/renderer/features/projects/views/kanban-menu-messages';
-import { archiveAccess } from '../../src/renderer/features/projects/views/use-archive-state';
 import { buildColumns } from '../../src/renderer/features/projects/views/use-board-state';
 import type { BoardState } from '../../src/core/contracts/api/boards';
 import type { Item } from '../../src/core/contracts/entities';
@@ -24,7 +23,7 @@ const text = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
 describe('entrée « Faire de cette colonne celle des cartes nouvelles »', () => {
   const on = { provisional: false, locked: false, canRename: true, canAddTop: true, canLimit: true, canMoveAll: true, canArchiveCards: true, canIntake: true, canArchive: true };
-  it('dans l’ordre : après « Archiver toutes les cartes », avant « Archiver la colonne » ; absente sans le droit, en lecture seule, colonne provisoire', () => {
+  it('dans l’ordre : après « Archiver toutes les cartes », avant « Archiver la colonne » ; absente quand elle n’est pas permise, en lecture seule, colonne provisoire', () => {
     expect(columnMenuEntries(on)).toEqual(['rename', 'addTop', 'limit', 'moveAll', 'archiveCards', 'intake', 'archive']);
     expect(columnMenuEntries({ ...on, canIntake: false })).not.toContain('intake');
     expect(columnMenuEntries({ ...on, locked: true })).toEqual([]);
@@ -38,13 +37,6 @@ describe('entrée « Faire de cette colonne celle des cartes nouvelles »', () =
     expect(text(out)).toContain('Cette colonne reçoit déjà les cartes nouvelles.');
     const other = html(createElement(KanbanColumnMenu, { label: 'En cours', keys: ['rename', 'intake'], onSelect: () => undefined, defaultOpen: true }));
     expect(other).not.toMatch(/aria-disabled="true"/);
-  });
-  it('le droit demande le réglage du projet, lu sans trace', () => {
-    const rights = { archive: 'yes', restore: 'yes', intake: 'yes' } as const;
-    expect(archiveAccess({ readOnly: false, read: 'yes', ...rights }).canIntake).toBe(true);
-    expect(archiveAccess({ readOnly: false, read: 'yes', ...rights, intake: 'no' }).canIntake).toBe(false);
-    expect(archiveAccess({ readOnly: true, read: 'yes', ...rights }).canIntake).toBe(false);
-    expect(archiveAccess({ readOnly: false, read: 'partial', ...rights }).canIntake).toBe(false);
   });
 });
 
@@ -74,7 +66,7 @@ describe('colonnes affichées avec la colonne d’accueil', () => {
   };
   const items = [item('x'), item('y'), item('z')];
   const cardsOf = (intakeId?: string | null) =>
-    buildColumns({ mode: 'free', workflow: null, items, board, limited: false, ...(intakeId !== undefined ? { intakeId } : {}) }).columns.map((c) => c.cards.map((i) => i.id));
+    buildColumns({ mode: 'free', workflow: null, items, board, ...(intakeId !== undefined ? { intakeId } : {}) }).columns.map((c) => c.cards.map((i) => i.id));
   it('sans réglage : la première colonne (comportement d’avant) ; avec : les cartes sans rangement vont à la colonne choisie, les rangées restent', () => {
     expect(cardsOf()).toEqual([['x', 'y', 'z'], []]);
     expect(cardsOf(null)).toEqual([['x', 'y', 'z'], []]);

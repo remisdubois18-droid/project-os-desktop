@@ -117,7 +117,7 @@ describe('panneau « Éléments supprimés » (rendu statique)', () => {
     { project: p2, items: [item({ ref: 'A-1', projectId: 'p2', deletedAt: '2026-10-04T10:00:00.000Z', updatedBy: 'Alex' })] },
   ];
   const html = renderToStaticMarkup(
-    createElement(TrashTable, { groups, scope: 'all', typeLabel: () => 'Action', canRestore: true, busyId: null, onRestore: () => undefined }),
+    createElement(TrashTable, { groups, scope: 'all', typeLabel: () => 'Action', busyId: null, onRestore: () => undefined }),
   );
 
   it('montre la portée, les colonnes et un bouton nommé avec la référence', () => {
@@ -134,17 +134,9 @@ describe('panneau « Éléments supprimés » (rendu statique)', () => {
     expect(html).not.toMatch(/Vider|définitivement|Supprimer/);
   });
 
-  it('sans le droit de restaurer : boutons désactivés avec la phrase de droits', () => {
-    const noRight = renderToStaticMarkup(
-      createElement(TrashTable, { groups: [groups[0]!], scope: 'project', typeLabel: () => 'Action', canRestore: false, busyId: null, onRestore: () => undefined }),
-    );
-    expect(noRight).toMatch(/aria-label="Restaurer A-3"[^>]*disabled/);
-    expect(noRight).toContain('Votre compte ne peut pas restaurer d’élément dans ce projet.');
-  });
-
   it('état vide', () => {
     const empty = renderToStaticMarkup(
-      createElement(TrashTable, { groups: [], scope: 'project', typeLabel: () => '', canRestore: true, busyId: null, onRestore: () => undefined }),
+      createElement(TrashTable, { groups: [], scope: 'project', typeLabel: () => '', busyId: null, onRestore: () => undefined }),
     );
     expect(empty).toContain('Aucun élément supprimé dans ce projet.');
   });

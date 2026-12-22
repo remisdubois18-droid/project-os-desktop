@@ -1,7 +1,6 @@
 /**
  * Carte d'une méthode dans la galerie (SM-12, E01) : nom, lignes, actions de la version décrite, « Plus ▾ ». Les textes, les
- * noms accessibles et le choix des actions selon les droits viennent de `core/studio/gallery.ts` : sans droit, un bouton est
- * absent, jamais grisé (REV-ST-3 (b)). Aucun nom court de méthode n'est rendu, ni en texte ni en attribut.
+ * noms accessibles et le choix des actions viennent de `core/studio/gallery.ts`. Aucun nom court de méthode n'est rendu, ni en texte ni en attribut.
  *
  * Clavier : « Plus ▾ » s'ouvre à Entrée ou Espace et pose le focus sur sa première entrée ; Échap le ferme et rend le focus à
  * « Plus ▾ » ; une entrée activée rend d'abord le focus à « Plus ▾ », pour qu'une fenêtre refermée l'y ramène.

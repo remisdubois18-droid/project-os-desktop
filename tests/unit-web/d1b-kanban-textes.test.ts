@@ -79,7 +79,7 @@ describe('D1B : textes du tableau', () => {
       expect(T.stepNote('En cours')).toBe('Statut « En cours »');
       expect(T.columnPosition(2, 5)).toBe('2 sur 5');
       expect(T.MODE_MIXED).toBe('Ce tableau mélange des cartes avec et sans statuts : il ne peut pas s’afficher. Corrigez la méthode (menu Méthodes).');
-      expect(T.LIMITED_STEPS).toBe('Vous voyez ici les cartes rangées selon leurs statuts, en lecture seule : l’organisation en colonnes du chef de projet ne vous est pas montrée.');
+      expect(T.COPY_STEPS).toBe('Cette copie ne montre pas les colonnes du tableau : les cartes sont rangées selon leurs statuts, en lecture seule.');
     });
   });
 
@@ -104,9 +104,9 @@ describe('D1B : textes du tableau', () => {
       expect(T.ARCHIVE_COLUMN_LAST).toBe('Gardez au moins une colonne visible.');
       expect(Object.keys(T)).not.toEqual(expect.arrayContaining(['removeAsk', 'REMOVE_FINAL']));
     });
-    it('ordre impossible et lecture limitée', () => {
+    it('ordre impossible et copie partielle', () => {
       expect(T.ORDER_IMPOSSIBLE).toBe('Cette colonne a été déplacée trop de fois à cet endroit : placez-la ailleurs.');
-      expect(T.LIMITED_FREE).toBe('Les colonnes de ce tableau ne vous sont pas montrées : toutes les cartes que vous pouvez lire sont rangées ici.');
+      expect(T.COPY_FREE).toBe('Cette copie ne montre pas les colonnes du tableau : toutes ses cartes sont rangées ici.');
     });
   });
 });

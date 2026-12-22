@@ -2,8 +2,8 @@
  * Vue en arbre d'une vue Liste (BAO-2, D-259, UC-16) : les mêmes éléments, colonnes, recherche, masquage et filtre que la
  * Liste, plus le numéro hiérarchique et les cumuls (charge, dates, avancement ; calculés, jamais écrits). Motif `treegrid`
  * de WAI-ARIA : une ligne active (tabindex 0), ↑ ↓ → ← Entrée, Alt + Maj + → « abaisser », Alt + Maj + ← « remonter ».
- * Chaque changement est annoncé (`aria-live`) avec « Annuler ». Les gestes ne s'affichent que si le projet est modifiable
- * (V1 sans comptes ni droits, D-428). Copie partielle : arbre à plat, aucune écriture, une phrase.
+ * Chaque changement est annoncé (`aria-live`) avec « Annuler ». Les gestes ne s'affichent que si le projet est modifiable.
+ * Copie partielle : arbre à plat, aucune écriture, une phrase.
  */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { MethodDefinition, ViewDef } from '../../../../core/contracts/method';

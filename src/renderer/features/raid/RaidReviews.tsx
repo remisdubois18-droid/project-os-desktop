@@ -1,7 +1,7 @@
 /**
  * Section « Revues des risques » de l'onglet RAID (BAO-11, étape 2) : revues en retard, à faire et à planifier, criticité
- * résiduelle (règle du registre), calendrier des rappels avec sa mention. « Marquer revu » n'existe que si le compte peut
- * modifier les éléments du projet (droit lu sans trace) : une seule écriture `items.update`.
+ * résiduelle (règle du registre), calendrier des rappels avec sa mention. « Marquer revu » n'existe que sur un
+ * projet modifiable : une seule écriture `items.update`.
  */
 import { useState } from 'react';
 import type { Item } from '../../../core/contracts/entities';
@@ -56,7 +56,7 @@ export function ReviewForm({ row, item, today, onDone }: { row: RiskReviewRow; i
   );
 }
 
-export function RaidReviews({ ctx, reviews, today, canReview }: { ctx: ProjectContext; reviews: RiskReviews; today: string; canReview: boolean }) {
+export function RaidReviews({ ctx, reviews, today, writable }: { ctx: ProjectContext; reviews: RiskReviews; today: string; writable: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
   const residual = reviews.rows.some((r) => r.residual.status !== 'not-configured');
   return (
@@ -80,7 +80,7 @@ export function RaidReviews({ ctx, reviews, today, canReview }: { ctx: ProjectCo
                 <th scope="col">Prochaine revue</th>
                 <th scope="col">Revue</th>
                 {residual && <th scope="col">Résiduel</th>}
-                {canReview && <th scope="col">Action</th>}
+                {writable && <th scope="col">Action</th>}
               </tr>
             </thead>
             <tbody>
@@ -103,7 +103,7 @@ export function RaidReviews({ ctx, reviews, today, canReview }: { ctx: ProjectCo
                       {cal && <span className="small muted"> ({cal})</span>}
                     </td>
                     {residual && <td>{residualText(r.residual) || <span className="muted">—</span>}</td>}
-                    {canReview && (
+                    {writable && (
                       <td>
                         {open === r.id && item ? (
                           <ReviewForm row={r} item={item} today={today} onDone={() => setOpen(null)} />

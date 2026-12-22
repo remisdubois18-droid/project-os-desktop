@@ -41,7 +41,7 @@ describe('AD-2 : Ishikawa à l’écran', () => {
   });
 
   it('« Dessin » (lecture) : image du SVG du noyau, texte de remplacement, plan textuel dessous', () => {
-    rememberChoice(null, { ishikawa: 'drawing' });
+    rememberChoice({ ishikawa: 'drawing' });
     const html = content(DATA, false);
     expect(html).not.toContain('data-ishikawa="tableau"');
     expect(decode(html)).toBe(ishikawaDrawing(DATA, 'Ishikawa').svg);
@@ -52,7 +52,7 @@ describe('AD-2 : Ishikawa à l’écran', () => {
   });
 
   it('« Dessin » (saisie) : le formulaire reste, le dessin vient dessous, depuis la saisie nettoyée comme à l’enregistrement', () => {
-    rememberChoice(null, { ishikawa: 'drawing' });
+    rememberChoice({ ishikawa: 'drawing' });
     const html = content({ effect: ' E ', families: [{ label: 'Méthodes', causes: ['', 'A'] }] }, true);
     expect(html).toContain('<input');
     expect(html.indexOf('Ajouter une famille')).toBeLessThan(html.indexOf('<img'));

@@ -27,7 +27,7 @@ import { columnsSource, useBoardColumnsView } from './board-columns-view';
 import { TimelineControls } from './TimelineControls';
 import { MilestoneOffWord } from '../milestones/MilestoneWord';
 import { isPointMilestone, milestoneOffDay, milestoneTimelineName, milestoneTimelineTitle } from '../milestones/milestone-marks';
-import { COLUMNS_UNREAD, DAYS_UNREAD, NOTHING_DATED, LABELS_UNREAD, MANY_LABELS_NOTE, NO_ASSIGNEE, PERSONS_DENIED, PERSONS_FAILED, SCALE_TOO_FINE, announceGroup, announceScale, barOrigin, columnsReason, daysSentence, groupTitle, notDrawn, offList } from './timeline-messages';
+import { COLUMNS_COPY, COLUMNS_UNREAD, DAYS_UNREAD, NOTHING_DATED, LABELS_COPY, LABELS_UNREAD, MANY_LABELS_NOTE, NO_ASSIGNEE, PERSONS_FAILED, SCALE_TOO_FINE, announceGroup, announceScale, barOrigin, columnsReason, daysSentence, groupTitle, notDrawn, offList } from './timeline-messages';
 import './timeline-days.css';
 import { TimelinePrintDialog } from './TimelinePrintDialog';
 import { TIMELINE_PRINT_ENTRY, TIMELINE_PRINT_ENTRY_HINT, TIMELINE_PRINT_WAIT, type TimelinePrintSnapshot } from './timeline-print-messages';
@@ -113,17 +113,18 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
     previousWidth.current = dayWidth;
   }, [dayWidth]);
 
-  // Regrouper par : ce que le compte lit (étiquettes, colonnes), jamais d'appel direct (lectures des crochets existants).
+  // Regrouper par : étiquettes et colonnes des crochets existants, jamais d'appel direct.
   const source = useMemo(() => columnsSource(def, view), [def, view]);
   const board = useBoardColumnsView(ctx, source.ok ? source.view : null);
   const labels = filter.labels;
-  const labelsRead = !copy && !labels.limited;
   const hasAssignee = view.typeKeys.some((k) => findType(def, k)?.roles?.assignee !== undefined);
-  const columnsReadable = source.ok && board.available && (board.columnsRead || board.mode === 'fixed');
+  const columnsReadable = !board.ready || board.columnsRead || board.mode === 'fixed';
   const groupReasons: Partial<Record<CardGroupBy, string>> = {};
   if (!hasAssignee) groupReasons.assignee = NO_ASSIGNEE;
-  if (!labelsRead) groupReasons.label = LABELS_UNREAD;
+  if (copy) groupReasons.label = LABELS_COPY;
+  else if (labels.ready && labels.state === null) groupReasons.label = LABELS_UNREAD;
   if (!source.ok) groupReasons.column = columnsReason(source.reason);
+  else if (copy) groupReasons.column = COLUMNS_COPY;
   else if (!columnsReadable) groupReasons.column = COLUMNS_UNREAD;
   const scaleReasons: Partial<Record<TimelineScale, string>> = {};
   for (const s of TIMELINE_SCALES) if (!scaleAvailable(s, days)) scaleReasons[s] = SCALE_TOO_FINE;
@@ -249,9 +250,9 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
           <p className="muted small" data-testid="timeline-days-sentence">
             {daysSentence(planDays.team.origin)}
           </p>
-          {(planDays.persons === 'denied' || planDays.persons === 'failed') && (
+          {planDays.persons === 'failed' && (
             <p className="muted small" role="status" data-testid="timeline-persons-note">
-              {planDays.persons === 'denied' ? PERSONS_DENIED : PERSONS_FAILED}
+              {PERSONS_FAILED}
             </p>
           )}
         </>

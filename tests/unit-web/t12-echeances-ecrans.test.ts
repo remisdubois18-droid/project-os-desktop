@@ -1,6 +1,6 @@
 /**
  * T12c — logique de l'écran des règles d'échéance, sans .tsx ni jsdom : brouillon ↔ règle pour les trois déclencheurs, un seul tour par projet et par jour (jamais
- * doublé, repris le lendemain), le jour envoyé au serveur est celui de l'horloge passée par l'écran, aucun appel refusé (droits lus avant), rien sans règle
+ * doublé, repris le lendemain), le jour envoyé au serveur est celui de l'horloge passée par l'écran, rien sans règle
  * ni carte concernée, ordre déterministe, carte à étapes ignorée. Le clavier, le focus et le jour qui change application ouverte sont prouvés par l'e2e `t12-echeances`.
  * Note honnête : écrits dans la même passe que le code.
  */
@@ -39,17 +39,16 @@ describe('T12c : brouillon ↔ règle d’échéance', () => {
   });
 });
 
-describe('T12c : un tour par projet, par compte et par jour', () => {
-  it('le premier tour passe, le second du même jour non ; le lendemain oui ; chaque projet et chaque compte a le sien', () => {
+describe('T12c : un tour par projet et par jour', () => {
+  it('le premier tour passe, le second du même jour non ; le lendemain oui ; chaque projet a le sien', () => {
     const gate = createDueTourGate();
-    expect(gate.once('p1', 'camille', DAY)).toBe(true);
-    expect(gate.once('p1', 'camille', DAY)).toBe(false); // déjà fait ce jour-là
-    expect(gate.once('p2', 'camille', DAY)).toBe(true); // autre projet
-    expect(gate.once('p1', 'nina', DAY)).toBe(true); // autre compte : ses droits ne sont pas ceux du précédent
-    expect(gate.once('p1', 'camille', '2026-03-11')).toBe(true); // le jour a changé application ouverte
-    expect(gate.once('p1', 'camille', '2026-03-11')).toBe(false);
+    expect(gate.once('p1', DAY)).toBe(true);
+    expect(gate.once('p1', DAY)).toBe(false); // déjà fait ce jour-là
+    expect(gate.once('p2', DAY)).toBe(true); // autre projet
+    expect(gate.once('p1', '2026-03-11')).toBe(true); // le jour a changé application ouverte
+    expect(gate.once('p1', '2026-03-11')).toBe(false);
     gate.reset();
-    expect(gate.once('p1', 'camille', '2026-03-11')).toBe(true); // session neuve : les marques du serveur protègent, pas la mémoire
+    expect(gate.once('p1', '2026-03-11')).toBe(true); // session neuve : les marques du serveur protègent, pas la mémoire
   });
   it('un tour en cours n’est jamais doublé (deux ouvertures rapprochées), puis le projet est libre', () => {
     const gate = createDueTourGate();
@@ -94,7 +93,7 @@ function server(opts: { rules: unknown[]; items: unknown[]; paused?: boolean; fi
   };
   return { call, calls, count: (m: string) => calls.filter((c) => c.m === m).length };
 }
-const deps = (s: ReturnType<typeof server>, o: Partial<DueTourDeps> = {}): DueTourDeps => ({ call: s.call as never, ok: () => true, solo: true, isLent: async () => false, projectId: 'p', viewKey: 'kanban', def, writable: true, today: DAY, station: 'poste', ...o });
+const deps = (s: ReturnType<typeof server>, o: Partial<DueTourDeps> = {}): DueTourDeps => ({ call: s.call as never, isLent: async () => false, projectId: 'p', viewKey: 'kanban', def, writable: true, today: DAY, station: 'poste', ...o });
 
 describe('T12c : le tour de l’écran', () => {
   it('le jour envoyé au serveur est celui de l’horloge passée par l’écran, jamais celui du poste qui exécute', async () => {
@@ -137,19 +136,7 @@ describe('T12c : le tour de l’écran', () => {
     await runDueTour(deps(s));
     expect(s.calls.filter((c) => c.m === 'rule.claimFired').map((c) => c.p.itemId)).toEqual(['b']);
   });
-  it('jamais d’appel d’une méthode refusée : chaque droit manquant retire son appel', async () => {
-    const acts = [rule(R1, 1, { kind: 'dueToday' }, [{ kind: 'archive' }])];
-    for (const refused of ['rule.claimFired', 'rule.begin', 'rule.finish', 'rule.skip', 'board.archiveCards']) {
-      const s = server({ rules: acts, items: [item('a', DAY)] });
-      await runDueTour(deps(s, { ok: (m) => m !== refused }));
-      expect(s.count(refused), refused).toBe(0);
-      expect(s.count('board.archiveCards') + s.count('rule.claimFired') + s.count('rule.begin') <= 1 || refused === 'board.archiveCards', refused).toBe(true);
-    }
-    const noRead = server({ rules: acts, items: [item('a', DAY)] });
-    expect(await runDueTour(deps(noRead, { ok: (m) => m !== 'rule.list' }))).toEqual({ lines: [], wrote: false });
-    expect(noRead.calls).toEqual([]); // sans le droit de lire : aucun appel du tout
-  });
-  it('pause, lecture seule, prêt : une phrase, aucune écriture ; le prêt n’est lu qu’hors équipe et seulement si une règle devait agir', async () => {
+  it('pause, lecture seule, prêt : une phrase, aucune écriture ; le prêt n’est lu que si une règle devait agir', async () => {
     const mk = () => server({ rules: [rule(R1, 1, { kind: 'dueToday' })], items: [item('a', DAY), item('b', DAY)] });
     let lentAsked = 0;
     const lent = async () => (lentAsked++, true);
@@ -162,21 +149,18 @@ describe('T12c : le tour de l’écran', () => {
     const lentS = mk();
     expect((await runDueTour(deps(lentS, { isLent: lent }))).lines[0]).toMatch(/2 cartes : le projet est prêté/);
     expect(lentAsked).toBe(1);
-    const team = mk();
-    expect((await runDueTour(deps(team, { solo: false, isLent: lent }))).wrote).toBe(true);
-    expect(lentAsked).toBe(1); // en équipe, la garde de prêt n'existe pas : rien n'est lu
     for (const s of [paused, ro, lentS]) for (const m of ['rule.claimFired', 'rule.begin', 'board.archiveCards']) expect(s.count(m), m).toBe(0);
   });
   it('un serveur qui échoue ne fait jamais lever le tour', async () => {
     const boom = { ...deps(server({ rules: [], items: [] })), call: async () => { throw new Error('panne'); } };
     expect(await runDueTour(boom as never)).toEqual({ lines: [], wrote: false });
   });
-  it('planDue : un tour ne planifie jamais deux fois la même carte pour la même règle, et ignore une condition qu’il ne peut pas vérifier', async () => {
+  it('planDue : un tour ne planifie jamais deux fois la même carte pour la même règle ; une carte cochée « Terminé » est écartée par sa condition', async () => {
     const withNotDone = { ...rule(R1, 1, { kind: 'overdue' }), spec: { when: { kind: 'overdue' }, only: [{ kind: 'notDone' }], then: [{ kind: 'archive' }] } };
     const s = server({ rules: [withNotDone], items: [item('a', '2026-01-01')] });
-    const ctx = await readButtonContext(s.call as never, { projectId: 'p', viewKey: 'kanban', def, me: '', read: { labels: false, done: false, templates: false } });
+    const ctx = await readButtonContext(s.call as never, { projectId: 'p', viewKey: 'kanban', def, me: '', withoutTemplates: true });
     const state = (await s.call('rule.list', {})) as RulesState;
-    expect(planDue(ctx, state, new Set(), DAY, { done: true, labels: true })).toHaveLength(1);
-    expect(planDue(ctx, state, new Set(), DAY, { done: false, labels: true })).toEqual([]);
+    expect(planDue(ctx, state, new Set(), DAY)).toHaveLength(1);
+    expect(planDue({ ...ctx, doneIds: new Set(['a']) }, state, new Set(), DAY)).toEqual([]);
   });
 });

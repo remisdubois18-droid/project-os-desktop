@@ -10,7 +10,7 @@ export function pointsText(value: number, unit: string): string {
 }
 
 export const SCOPE_NOTE = 'Totaux et vélocité d’après l’appartenance actuelle des éléments aux sprints et leurs points actuels.';
-export const COPY_SCOPE_NOTE = 'Copie partielle : les totaux ne portent que sur les éléments visibles dans votre périmètre ; d’autres éléments peuvent exister dans ce projet.';
+export const COPY_SCOPE_NOTE = 'Copie partielle : les totaux ne portent que sur les éléments de cette copie ; d’autres éléments peuvent exister dans le projet.';
 
 export function cancelledNote(n: number): string {
   return `${plural(n, 'élément annulé est exclu', 'éléments annulés sont exclus')} des totaux.`;
@@ -22,7 +22,7 @@ export function velocitySentence(average: number | null, counted: number, window
   return `Vélocité moyenne sur ${plural(counted, 'sprint terminé', 'derniers sprints terminés')}${asked} : ${pointsText(average, unit)}, d’après l’appartenance actuelle des éléments aux sprints.`;
 }
 
-export const BURNDOWN_DENIED = 'Burndown indisponible : historique partiel.';
+export const BURNDOWN_PARTIAL_COPY = 'Burndown indisponible : cette copie ne porte pas tout l’historique du projet.';
 export const BURNDOWN_TOO_LONG = 'Burndown indisponible : l’historique du projet est trop long pour être relu ici.';
 export const BURNDOWN_SCOPE = 'Calculé sur les éléments et les points actuels du sprint.';
 export const BURNDOWN_CALENDAR_DAYS = 'Jours calendaires : les jours de travail de l’équipe n’ont pas pu être lus.';

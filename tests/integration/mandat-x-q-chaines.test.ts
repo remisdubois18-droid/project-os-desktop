@@ -7,9 +7,7 @@
  * - risque réalisé → problème, puis « Annuler » : corbeille et lien retiré ; un élément modifié depuis sa création est gardé ;
  * - panne de `links.create` : un seul élément, un seul lien après « Relier à nouveau » ;
  * - exécution en échec → réserve (état initial, campagne remplie), rendue bloquante par la personne → procès-verbal refusé ;
- *   réserve levée → procès-verbal ouvert ; matrice : la réserve reliée à l'exécution est comptée dans son exigence ;
- * - accès limité : Observateur (aucun droit d'écrire, aucun refus inscrit) ; compte sans le groupe « Liens » (rien lu, rien
- *   appelé, la phrase).
+ *   réserve levée → procès-verbal ouvert ; matrice : la réserve reliée à l'exécution est comptée dans son exigence.
  */
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -38,7 +36,7 @@ type Snapshot = { phase: string; item: Item | null; link: Link | null; error: st
 type Creation = { create(i: unknown): Promise<Snapshot>; relink(): Promise<Snapshot>; undo(): Promise<Snapshot>; snapshot: Snapshot };
 let call: (m: string, p?: unknown) => Promise<never>;
 let newCreation: () => Creation;
-let loadTreatments: (projectId: string, writable: boolean) => Promise<{ links: Link[] | null; create: boolean; undo: boolean }>;
+let loadTreatments: (projectId: string) => Promise<Link[]>;
 let requestProcesVerbal: (p: unknown) => Promise<'opened' | 'refused'>;
 
 let current: BackendApp | null = null;
@@ -115,7 +113,7 @@ describe('chaînes X-Q sur une application réelle', () => {
     const history = await app.call('history.list', { projectId: raidProject });
     expect(history.some((e) => e.entityKind === 'item' && e.entityId === action.id && e.action === 'created')).toBe(true);
     expect(history.some((e) => e.entityKind === 'link' && e.entityId === links[0]!.id && e.action === 'created')).toBe(true);
-    const t = computeTreatments(raidDef, resolveRaidConfig(raidDef), await items(raidProject), (await loadTreatments(raidProject, true)).links!);
+    const t = computeTreatments(raidDef, resolveRaidConfig(raidDef), await items(raidProject), await loadTreatments(raidProject));
     expect(t.byRisk.get(risk.id)!.actions.map((a) => a.id)).toEqual([action.id]);
     expect(t.risksOf.get(action.id)!.map((r) => r.id)).toEqual([risk.id]);
   }, 60_000);

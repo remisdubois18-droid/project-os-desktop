@@ -7,13 +7,13 @@
  *    même format** qui accepte encore une version (`documents.importVersion`, relecture B1 : un document garde une seule extension),
  *    sinon nouveau document du premier type « document » de la méthode (`documents.importFile`) ;
  * 3. l'**empreinte** de la version rangée est comparée à celle du fichier écrit : différente, rien n'est rattaché ;
- * 4. la version est **rattachée** au point (`report.update` avec `edition`) : le serveur la relit sous les droits du compte.
+ * 4. la version est **rattachée** au point (`report.update` avec `edition`) : le serveur la relit.
  *
  * Reprise : si le rattachement échoue (point modifié entre-temps, point supprimé, coupure), la version reste rangée et « Réessayer le
  * rattachement » ne rejoue que l'étape 4 (`attachEdition`, après relecture du point) : jamais un second export ni un second import.
- * Aucune écriture serveur enchaînée (choix de la session, à confirmer) : chaque étape est un appel ordinaire, sous les droits du compte ;
+ * Aucune écriture serveur enchaînée (choix de la session, à confirmer) : chaque étape est un appel ordinaire ;
  * l'écran passe en plus le lot (`atomic`, D-420) : rangement et rattachement s'enregistrent alors ensemble ou pas du tout.
- * Ce module n'importe rien du client de l'écran (droits et appels lui sont passés) : l'essai d'intégration le rejoue sur l'application
+ * Ce module n'importe rien du client de l'écran (les appels lui sont passés) : l'essai d'intégration le rejoue sur l'application
  * réelle (relecture B1).
  * Diffuser n'est pas approuver (Q16, choix de la session) : aucun état du document, aucun visa, aucune décision.
  */
@@ -62,7 +62,7 @@ const ofKind = (fileName: string, kind: ExportKind) => fileName.toLowerCase().en
 
 /**
  * Document où ranger une nouvelle diffusion du point au format `kind` (relecture B1) : celui de la **dernière édition du même format**
- * que le compte lit et qui accepte encore une version (`versionable` : documents du projet listés par `documents.list`, donc ni archivés
+ * qui accepte encore une version (`versionable` : documents du projet listés par `documents.list`, donc ni archivés
  * ni supprimés) ; une nouvelle diffusion en fait une **nouvelle version** (choix de la session, à confirmer). Aucun : `null`, nouveau
  * document. Un document garde une seule extension (`documents.importVersion` refuse les autres) : une diffusion en Word après une
  * diffusion en PDF range donc un nouveau document, jamais une version refusée après l'écriture du fichier.
@@ -121,13 +121,10 @@ export interface CarrierOption {
 }
 
 /**
- * Documents du projet qui portent un document attendu et peuvent recevoir une version : listés par `documents.list` (donc lus par le
- * compte : un porteur non lu n'est jamais nommé), ni archivés ni supprimés, avec le droit de lire un document et d'en importer une
- * version (`canVersion` : `documents.get` et `documents.importVersion`, droits lus
- * sans trace ; sans lui, aucun). Critère de porteur : règle unique `expectedDocumentCarriers`.
+ * Documents du projet qui portent un document attendu et peuvent recevoir une version : ni archivés ni supprimés. Critère de porteur :
+ * règle unique `expectedDocumentCarriers`.
  */
-export function carrierDocuments(def: MethodDefinition, docs: readonly DocumentSummary[], canVersion: boolean): DocumentSummary[] {
-  if (!canVersion) return [];
+export function carrierDocuments(def: MethodDefinition, docs: readonly DocumentSummary[]): DocumentSummary[] {
   const open = docs.filter((d) => !d.archived && !d.item.deletedAt);
   const carriers = expectedDocumentCarriers(def, open.map((d) => d.item));
   return open.filter((d) => carriers.has(d.item.id));
@@ -144,17 +141,14 @@ export function documentExtension(d: Pick<DocumentDetail, 'workingPath' | 'versi
   return ext ? ext.slice(1) : null;
 }
 
-/** Droits exigés pour proposer un porteur (lus sans trace par l'écran) : relire le document, puis y ranger une version. */
-export const CARRIER_RIGHTS = ['documents.get', 'documents.importVersion'] as const;
-
 /**
  * Porteurs proposés, lus **avant tout export** (règle de l3-4b : jamais une version refusée après l'écriture du fichier) : pour chaque
  * porteur de `carrierDocuments`, `documents.get` dit l'extension de son fichier. Un porteur que la lecture refuse, archivé ou supprimé
  * entre-temps, ou qui ne porte plus le document attendu, n'est pas proposé.
  */
-export async function readCarriers(call: Caller, def: MethodDefinition, docs: readonly DocumentSummary[], canVersion: boolean): Promise<CarrierOption[]> {
+export async function readCarriers(call: Caller, def: MethodDefinition, docs: readonly DocumentSummary[]): Promise<CarrierOption[]> {
   const out: CarrierOption[] = [];
-  for (const d of carrierDocuments(def, docs, canVersion)) {
+  for (const d of carrierDocuments(def, docs)) {
     const detail = await call('documents.get', { documentId: d.item.id }).catch(() => null);
     if (!detail || detail.archived || detail.item.deletedAt) continue;
     const label = expectedDocumentCarriers(def, [detail.item]).get(detail.item.id);
@@ -187,8 +181,8 @@ export function carrierWarningText(title: string): string {
 }
 
 /**
- * Relance 1 (B1) : titres des porteurs d'un document attendu parmi les documents listés (`documents.list`, donc lus), quels que soient les
- * droits — pour savoir si le document de la dernière édition d'un point est un porteur. Règle unique `expectedDocumentCarriers`.
+ * Titres des porteurs d'un document attendu parmi les documents listés (`documents.list`), proposés ou non : disent si le document de la
+ * dernière édition d'un point est un porteur. Règle unique `expectedDocumentCarriers`.
  */
 export function carrierTitlesOf(def: MethodDefinition, docs: readonly DocumentSummary[]): Map<string, string> {
   const carriers = expectedDocumentCarriers(def, docs.map((d) => d.item));
@@ -202,15 +196,15 @@ export interface EditionTarget {
   carrier: CarrierOption | null;
   /** Vrai : la dernière édition de ce format est dans ce porteur ; il est repris comme coché (case grisée). */
   locked: boolean;
-  /** Titre du porteur de la dernière édition que le compte ne peut pas reprendre (droits, relecture) : nouveau document, et c'est dit. */
-  carrierWithoutRight: string | null;
+  /** Titre du porteur de la dernière édition qui ne peut pas être repris (non relu, autre format) : nouveau document, et c'est dit. */
+  carrierUnavailable: string | null;
 }
 
 /**
  * Document où ranger l'édition (règle unique de la fenêtre et de ses essais) :
  * - porteur coché, proposé pour ce format : sa nouvelle version ;
  * - sinon, la dernière édition du même format (règle de l3-4b, `editionDocument`) ; si son document est un porteur (relance 1, B1), il
- *   est **repris comme coché** — même avertissement, même relecture avant l'export — s'il est proposé (droits acquis, fichier de ce
+ *   est **repris comme coché** — même avertissement, même relecture avant l'export — s'il est proposé (relu, fichier de ce
  *   format) ; sinon il n'est pas repris : nouveau document, et la fenêtre le dit ;
  * - sinon, nouveau document.
  */
@@ -222,36 +216,33 @@ export function editionTarget(p: {
   carrierTitles: ReadonlyMap<string, string>;
   chosen: CarrierOption | null;
 }): EditionTarget {
-  if (p.chosen && carriersFor([p.chosen], p.kind).proposed.length > 0) return { documentId: p.chosen.documentId, carrier: p.chosen, locked: false, carrierWithoutRight: null };
+  if (p.chosen && carriersFor([p.chosen], p.kind).proposed.length > 0) return { documentId: p.chosen.documentId, carrier: p.chosen, locked: false, carrierUnavailable: null };
   const last = editionDocument(p.annex, p.kind, p.versionable);
   const title = last ? p.carrierTitles.get(last) : undefined;
   if (last && title !== undefined) {
     const option = carriersFor(p.carriers, p.kind).proposed.find((c) => c.documentId === last);
-    return option ? { documentId: last, carrier: option, locked: true, carrierWithoutRight: null } : { documentId: null, carrier: null, locked: false, carrierWithoutRight: title };
+    return option ? { documentId: last, carrier: option, locked: true, carrierUnavailable: null } : { documentId: null, carrier: null, locked: false, carrierUnavailable: title };
   }
-  return { documentId: last, carrier: null, locked: false, carrierWithoutRight: null };
+  return { documentId: last, carrier: null, locked: false, carrierUnavailable: null };
 }
 
 /** Case grisée : la dernière édition de ce format est déjà dans ce porteur. */
 export const carrierLockedLabel = (title: string) => `Rangée comme nouvelle version de « ${title} » (déjà choisi pour ce point)`;
 
 /** Le porteur de la dernière édition ne peut pas être repris : nouveau document. */
-export const carrierWithoutRightText = (title: string) =>
-  `La dernière édition de ce format est rangée dans « ${title} » (document prévu par la méthode), mais votre compte ne peut pas y ranger une nouvelle version : le fichier sera rangé comme nouveau document.`;
+export const carrierUnavailableText = (title: string) =>
+  `La dernière édition de ce format est rangée dans « ${title} » (document prévu par la méthode). Ce document n’a pas pu être relu ou son fichier a changé de format : le fichier sera rangé comme nouveau document.`;
 
 /**
  * Relecture du porteur coché, **avant l'export** : toujours lisible, ni archivé ni supprimé, porteur d'un document attendu, avec un
  * fichier de la même extension que le format, sans copie de travail modifiée hors de l'application. Sinon : refus, rien n'est exporté (la fenêtre a pu rester ouverte longtemps).
  */
-export async function checkCarrier(call: Caller, def: MethodDefinition, documentId: string, title: string, kind: ExportKind, allowed?: () => Promise<boolean>): Promise<void> {
+export async function checkCarrier(call: Caller, def: MethodDefinition, documentId: string, title: string, kind: ExportKind): Promise<void> {
   const refuse = (why: string, name = `« ${title} »`) => new Error(`${name} ne peut plus recevoir l’édition : ${why} Rien n’a été exporté ; rouvrez « Diffuser… ».`);
-  // Droits relus à l'envoi (lus sans trace) : un compte changé entre-temps ne fait ni export ni import refusé après l'écriture.
-  if (allowed && !(await allowed().catch(() => false))) throw refuse('votre compte n’a plus le droit de le lire ou d’y ranger une version.', 'Le document coché');
   let detail: DocumentDetail;
   try {
     detail = await call('documents.get', { documentId });
   } catch {
-    // Le compte ne le lit peut-être plus : il n'est pas nommé.
     throw refuse('il n’a pas pu être relu.', 'Le document coché');
   }
   if (detail.archived || detail.item.deletedAt) throw refuse('il a été archivé ou supprimé.');
@@ -398,14 +389,9 @@ export async function diffuseReport(
      * Tranche l3-5b : `documentId` est le porteur coché d'un document attendu (méthode du projet, titre lu à l'ouverture). Il est relu
      * avant l'export (`checkCarrier`) ; un import refusé après l'export le dit.
      */
-    carrier?: {
-      def: MethodDefinition;
-      title: string;
-      /** Droits de lire le porteur et d'y ranger une version, relus sans trace juste avant l'export ; absent : non relus. */
-      allowed?: () => Promise<boolean>;
-    };
-    /** Sections facultatives que le compte lit (`permittedSections` de l'écran : droits lus sans trace). */
-    sections(): Promise<ReportSection[]>;
+    carrier?: { def: MethodDefinition; title: string };
+    /** Sections facultatives demandées (`REPORT_SECTIONS` pour l'écran). */
+    sections: ReportSection[];
   },
   step: (what: string) => void = () => undefined,
   /**
@@ -429,7 +415,7 @@ export async function diffuseReport(
     if (!target) return { kind: 'cancelled' };
     if (p.carrier && p.documentId) {
       step('Relecture du document qui recevra l’édition…');
-      await checkCarrier(call, p.carrier.def, p.documentId, p.carrier.title, p.kind, p.carrier.allowed);
+      await checkCarrier(call, p.carrier.def, p.documentId, p.carrier.title, p.kind);
     }
     step('Export et rangement dans les documents du projet…');
     stored = await storeExport(call, {
@@ -439,7 +425,7 @@ export async function diffuseReport(
       typeKey: p.typeKey,
       documentId: p.documentId,
       target,
-      sections: await p.sections(),
+      sections: p.sections,
       ...(p.carrier && p.documentId ? { carrierTitle: p.carrier.title } : {}),
     });
   } catch (e) {
@@ -465,7 +451,7 @@ async function diffuseInOneLot(call: Caller, p: Parameters<typeof diffuseReport>
       typeKey: p.typeKey,
       documentId: null,
       target,
-      sections: await p.sections(),
+      sections: p.sections,
     };
     written = await exportEdition(call, params);
   } catch (e) {

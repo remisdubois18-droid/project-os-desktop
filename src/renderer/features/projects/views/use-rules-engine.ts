@@ -1,7 +1,7 @@
 /**
  * Abonne la suite d'exécution des règles (`rules-run.ts`) au concentrateur d'événements de T11 (T12a, UC-37). Une règle n'agit que **sur ce poste**,
  * **à l'occasion d'un geste de la personne** (le concentrateur ne remet que les événements d'origine `person`) : rien ne tourne application fermée.
- * Droits tous accordés (V1 sans comptes ni droits, D-428) ; les appels partent directement. Les événements d'un même projet sont traités **un à un**
+ * Les appels partent directement. Les événements d'un même projet sont traités **un à un**
  * (file) : deux gestes rapprochés ne se mélangent pas. Ne lève jamais : un échec n'annule jamais le geste de la personne, déjà écrit.
  */
 import { useEffect, useRef } from 'react';
@@ -11,44 +11,30 @@ import { CAP_SENTENCE } from '../../../../core/domain/automation-rule-text';
 import { RULE_HOUR_MS } from '../../../../core/domain/automation-rules';
 import type { CardEventKind } from '../../../../core/domain/automation-events';
 import { call as apiCall } from '../../../api/client';
-import { readProjectRights } from '../../../components/permissions';
 import { subscribeCardEvents } from './automation-events';
 import { readButtonContext } from './automation-run';
 import { takeLabelPosed } from './rules-events';
-import { runRulesForEvent, type RuleRights, type RunCall } from './rules-run';
+import { runRulesForEvent, type RunCall } from './rules-run';
 import { STATION } from './use-automations';
-
-export const RULE_METHODS = ['rule.list', 'rule.begin', 'rule.finish', 'rule.skip', 'board.get', 'board.getArchive', 'items.list', 'board.placeCard', 'board.setDone', 'label.attach', 'label.detach', 'board.archiveCards', 'comment.add', 'label.get', 'board.getDone'] as const;
 
 export interface RulesEngineOptions {
   projectId: string;
   viewKey: string;
   def: MethodDefinition;
-  /** `false` : copie partielle, projet clos ou archivé, ou compte non choisi — aucune règle n'agit. */
+  /** `false` : copie partielle, projet clos ou archivé — aucune règle n'agit. */
   active: boolean;
   /** Phrase à dire (plafond atteint) ; au plus une fois par heure. */
   onSay?: (text: string) => void;
 }
 
-/** Lit les droits et exécute les règles pour un événement. Exporté pour les essais d'écran ; ne lève jamais. */
+/** Exécute les règles pour un événement. Exporté pour les essais d'écran ; ne lève jamais. */
 export async function handleRuleEvent(o: RulesEngineOptions & { event: { kind: CardEventKind; itemId: string; labelId?: string | undefined }; lastCapSaid: { at: number } }): Promise<void> {
   try {
-    const rights = await readProjectRights(RULE_METHODS);
-    const ok = await rights.forProject(o.projectId);
-    if (!ok('rule.list') || !ok('board.get') || !ok('items.list')) return;
     const call: RunCall = (m, p) => (apiCall as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
     const state = (await call('rule.list', { projectId: o.projectId })) as RulesState;
     if (state.paused || !state.rules.some((r) => r.viewKey === o.viewKey && r.archivedAt === null && r.enabled && r.problem === null)) return;
-    const ctx = await readButtonContext(call, { projectId: o.projectId, viewKey: o.viewKey, def: o.def, me: '', read: { labels: ok('label.get'), done: ok('board.getDone'), templates: false } });
-    const r: RuleRights = {
-      place: ok('board.placeCard'),
-      setDone: ok('board.setDone'),
-      labels: ok('label.attach') && ok('label.detach'),
-      archive: ok('board.archiveCards'),
-      comment: ok('comment.add'),
-      trace: ok('rule.begin') && ok('rule.finish') && ok('rule.skip'),
-    };
-    const result = await runRulesForEvent(call, ctx, { state, event: o.event, rights: r, station: STATION });
+    const ctx = await readButtonContext(call, { projectId: o.projectId, viewKey: o.viewKey, def: o.def, me: '', withoutTemplates: true });
+    const result = await runRulesForEvent(call, ctx, { state, event: o.event, station: STATION });
     if (result.capped && Date.now() - o.lastCapSaid.at > RULE_HOUR_MS) {
       o.lastCapSaid.at = Date.now();
       o.onSay?.(CAP_SENTENCE);

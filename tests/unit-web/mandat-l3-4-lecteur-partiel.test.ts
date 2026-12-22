@@ -1,13 +1,9 @@
 /**
- * Mandat D-288, tranche l3-4 (L3.7-b), relecture R6 — l'écran (`CockpitView.tsx`, encart « Avancement ») d'un compte qui ne lit pas
- * chaque élément du projet : sous les quatre mesures, le dépliant « Unité, date d'arrêté, exclusions et sources » dit des sources
- * « que votre compte lit », jamais « du projet » ; un compte qui lit tout le projet lit « du projet ». Réponse de l'aide commune
- * `useReadsEachItem` encore inconnue : aucun dépliant (rien n'est dit comme complet).
+ * Mandat D-288, tranche l3-4 (L3.7-b), relecture R6 — l'écran (`CockpitView.tsx`, encart « Avancement ») : sous les quatre
+ * mesures, le dépliant « Unité, date d'arrêté, exclusions et sources » dit des sources « du projet ».
  *
  * Rendu statique (`react-dom/server`, sans DOM), même double de `useQuery` que `mandat-l3-3-temps-panne.test.ts` : un premier rendu
- * recueille les lectures, l'essai attend leur issue réelle, puis un second rendu les rend dans le même ordre. L'aide commune
- * `useReadsEachItem` est remplacée par sa réponse (oui, non, pas encore lue) : en V1 (D-313), « non » est la réponse pour une copie
- * reçue, qui ne porte qu'une partie des éléments. Seul `call` est simulé (`timesheets.summary` rend le résumé de l'essai).
+ * recueille les lectures, l'essai attend leur issue réelle, puis un second rendu les rend dans le même ordre. Seul `call` est simulé (`timesheets.summary` rend le résumé de l'essai).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -21,8 +17,6 @@ const Q = vi.hoisted(() => ({
   fetchers: [] as (() => Promise<unknown>)[],
   settled: null as null | { data: unknown; error: unknown }[],
   next: 0,
-  /** Réponse de l'aide commune « le compte lit chaque élément du projet » (`null` : pas encore lue). */
-  readsEach: null as boolean | null,
   timesheets: (): Promise<unknown> => Promise.resolve(null),
 }));
 
@@ -35,16 +29,12 @@ vi.mock('../../src/renderer/api/hooks', () => ({
     return { data: undefined, error: null, loading: true, reload };
   },
 }));
-vi.mock('../../src/renderer/features/projects/reads-each-item', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  useReadsEachItem: () => Q.readsEach,
-}));
 vi.mock('../../src/renderer/shell/menu/usePreferences', () => ({
   usePrefs: () => ({ canSave: true, cannotSaveReason: null, dashboard: () => null, save: async () => undefined, reset: async () => undefined }),
 }));
 vi.mock('../../src/renderer/api/client', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  call: (m: string) => (m === 'timesheets.summary' ? Q.timesheets() : Promise.resolve(null)),
+  call: (m: string) => (m === 'timesheets.summary' ? Q.timesheets() : Promise.resolve(['proposals.list', 'history.list'].includes(m) ? [] : null)),
 }));
 vi.mock('../../src/renderer/features/registry', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../src/renderer/features/registry')>();
@@ -80,7 +70,7 @@ const item = (id: string, state: string, fields: FieldValues): Item =>
     deletedAt: null,
   }) as Item;
 
-/** Ce que lit le compte : deux actions (1 j terminée, 9 j à faire). */
+/** Éléments du projet : deux actions (1 j terminée, 9 j à faire). */
 const items = (): Item[] => [item('1', 'terminee', { charge: 1 }), item('2', 'a_faire', { charge: 9 })];
 
 function html(list: Item[]): string {
@@ -112,31 +102,13 @@ const indicators = (page: string): string | null => {
   return m ? m[1]!.replace(/<[^>]+>/g, '').replace(/&#x27;|&#39;/g, '’') : null;
 };
 
-describe('mandat-l3-4 — dépliant des indicateurs du jour, compte limité (relecture R6)', () => {
-  it('compte qui ne lit pas chaque élément : sources « que votre compte lit », jamais « du projet »', async () => {
-    Q.readsEach = false;
-    const list = items();
-    Q.timesheets = () => Promise.resolve(summarize(def, workload, list, [], []));
-    const text = indicators(await settledHtml(list));
-    expect(text).not.toBeNull();
-    expect(text).toContain('Sources : éléments « Actions » que votre compte lit (2)');
-    expect(text).toContain('Sources : charge prévue des éléments que votre compte lit');
-    expect(text).not.toContain('du projet');
-  });
+describe('mandat-l3-4 — dépliant des indicateurs du jour (relecture R6)', () => {
 
-  it('témoin : compte qui lit chaque élément du projet — sources « du projet »', async () => {
-    Q.readsEach = true;
+  it('sources « du projet », jamais un compte', async () => {
     const list = items();
     Q.timesheets = () => Promise.resolve(summarize(def, workload, list, [], []));
     const text = indicators(await settledHtml(list));
     expect(text).toContain('Sources : éléments « Actions » du projet (2)');
-    expect(text).not.toContain('que votre compte lit');
-  });
-
-  it('réponse de l’aide pas encore lue : aucun dépliant (rien n’est dit comme complet)', async () => {
-    Q.readsEach = null;
-    const list = items();
-    Q.timesheets = () => Promise.resolve(summarize(def, workload, list, [], []));
-    expect(indicators(await settledHtml(list))).toBeNull();
+    expect(text).not.toContain('votre compte');
   });
 });

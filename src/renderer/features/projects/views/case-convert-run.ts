@@ -11,17 +11,6 @@ import type { ObjectTypeDef } from '../../../../core/contracts/method';
 import { planCaseToCard, type CaseToCardPlan } from '../../../../core/domain/checklist-cases';
 import type { CopyCall, CopyFailure, CopyPlacement } from './card-copy-run';
 
-export interface ConvertRights {
-  /** `items.create`. */
-  create: boolean;
-  /** `board.placeCard` (colonne d'arrivée ordinaire). */
-  placeCard: boolean;
-  /** `items.reorder` (colonne des cartes nouvelles : seul le rang change). */
-  reorder: boolean;
-  /** `checklist.markConverted`. */
-  markConverted: boolean;
-}
-
 export type ConvertStage = 'create' | 'place' | 'mark';
 
 export interface ConvertFailure extends Omit<CopyFailure, 'stage'> {
@@ -49,22 +38,12 @@ function failureOf(stage: ConvertStage, e: unknown): ConvertFailure {
   };
 }
 
-/** Droits manquants pour convertir : phrases du manque, vide quand tout est permis. */
-export function missingConvertRights(r: ConvertRights, placementWanted: boolean): string[] {
-  const out: string[] = [];
-  if (!r.create) out.push('créer une carte');
-  if (!r.markConverted) out.push('noter la carte sur la case');
-  if (placementWanted && !r.placeCard && !r.reorder) out.push('ranger la carte');
-  return out;
-}
-
 export async function runCaseConvert(
   call: CopyCall,
   card: Pick<Item, 'projectId' | 'typeKey'>,
   type: ObjectTypeDef,
   entry: { id: string; text: string; assignee: string | null; dueOn: string | null },
   placement: CopyPlacement | null,
-  rights: ConvertRights,
 ): Promise<ConvertResult> {
   const plan = planCaseToCard(type, entry);
   const result: ConvertResult = { item: null, placed: false, marked: false, plan, failures: [] };
@@ -76,7 +55,7 @@ export async function runCaseConvert(
     return result;
   }
   result.item = made;
-  if (placement && placement.rank !== null && (placement.columnId === null ? rights.reorder : rights.placeCard)) {
+  if (placement && placement.rank !== null) {
     try {
       if (placement.columnId === null) await call('items.reorder', { id: made.id, rank: placement.rank });
       else await call('board.placeCard', { itemId: made.id, viewKey: placement.viewKey, columnId: placement.columnId, rank: placement.rank });
@@ -85,13 +64,11 @@ export async function runCaseConvert(
       result.failures.push(failureOf('place', e));
     }
   }
-  if (rights.markConverted) {
-    try {
-      await call('checklist.markConverted', { id: entry.id, itemId: made.id });
-      result.marked = true;
-    } catch (e) {
-      result.failures.push(failureOf('mark', e));
-    }
-  } else result.failures.push({ stage: 'mark', message: 'Vous ne pouvez pas noter la carte sur la case.', code: 'FORBIDDEN', reason: null });
+  try {
+    await call('checklist.markConverted', { id: entry.id, itemId: made.id });
+    result.marked = true;
+  } catch (e) {
+    result.failures.push(failureOf('mark', e));
+  }
   return result;
 }

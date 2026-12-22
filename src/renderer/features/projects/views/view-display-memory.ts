@@ -9,7 +9,6 @@
 import { useState } from 'react';
 import type { CardGroupBy } from '../../../../core/domain/card-groups';
 import type { TimelineScale } from '../../../../core/domain/timeline-scale';
-import { navScopeChanged } from '../projectNavAdapter';
 import { useCurrentPerson } from './use-current-person';
 
 /** `anchor` : jour de repère (date ISO) ; `null` : le jour courant, lu à l'écran, jamais par la mémoire. */
@@ -55,7 +54,6 @@ export function resetDisplayMemory(): void {
 
 /** Aligne la mémoire sur (compte, projet) : un autre projet ou un autre compte efface ce qui était gardé. */
 function align(projectId: string, accountKey: string): void {
-  if (navScopeChanged(accountKey)) memory.values = new Map();
   if (memory.accountKey !== null && memory.accountKey !== accountKey) memory.values = new Map();
   if (memory.projectId !== projectId) memory.values = new Map();
   memory.accountKey = accountKey;

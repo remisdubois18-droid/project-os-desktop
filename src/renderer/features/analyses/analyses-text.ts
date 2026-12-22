@@ -5,8 +5,7 @@ import { ANALYSIS_KIND_LABELS, DELIVERED_KINDS, MATRIX_SCORE_BOUNDS, SWOT_BOXES,
 
 export const ANALYSES_INTRO =
   'Les analyses rangent des réflexions du projet (SWOT, Pareto, Ishikawa, matrice de décision, dossier d’opportunité…). Ce sont des instantanés : rien n’y est recalculé seul, rien n’y est décidé.';
-export const ANALYSES_NO_READ = 'Vous ne pouvez pas lire les analyses de ce projet.';
-export const ANALYSES_READ_ONLY = 'Vous pouvez lire les analyses de ce projet ; les modifier demande le droit de modifier le projet, et un projet modifiable.';
+export const ANALYSES_READ_ONLY = 'Ce projet se consulte seulement : ses analyses ne peuvent pas être modifiées.';
 export const ANALYSES_EMPTY = 'Aucune analyse dans ce projet.';
 export const BLANK_LINES_NOTE = 'Les lignes vides ne sont pas gardées à l’enregistrement.';
 
@@ -37,8 +36,7 @@ export function cleanSwot(data: SwotData): SwotData {
 
 export const PARETO_SCOPE_NOTE =
   'Le comptage prend tous les éléments du type choisi dans le projet, sans le filtre des vues ; un parent et ses sous-tâches comptent chacun. Les éléments archivés et ceux de la corbeille sont écartés. Le résultat est un instantané : il ne se met pas à jour seul.';
-export const PARETO_NO_ARCHIVE_READ = 'Le comptage a besoin de lire les cartes archivées du projet, pour les écarter ; votre compte ne le peut pas.';
-export const PARETO_PARTIAL_NOTE = 'Comptage partiel : fait par un compte qui ne lisait qu’une partie des éléments du projet ; d’autres éléments peuvent manquer.';
+export const PARETO_PARTIAL_NOTE = 'Comptage partiel : une partie seulement des éléments du projet a été comptée ; d’autres peuvent manquer.';
 export const PARETO_MARKER_NOTE = 'Repère des 80 % : les premières catégories qui, ensemble, atteignent 80 % du total. C’est un repère d’usage, pas une règle.';
 
 /** Pareto prête à l'envoi : libellés rognés, lignes sans libellé et à zéro retirées. */

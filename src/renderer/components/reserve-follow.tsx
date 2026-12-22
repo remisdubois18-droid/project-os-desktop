@@ -9,9 +9,9 @@
  *   initial), `items.create` de l'action « Lever la réserve : … » (état initial, jamais rangée au tableau), puis `links.create`
  *   action → réserve (`CHAIN_LINK_KIND`). Un seul déroulé à la fois ; panne : arrêt, phrase, « Reprendre » ou « Relier à
  *   nouveau » sans jamais recréer un élément déjà créé.
- * - « Annuler » (droits `items.delete` et `links.delete` à « oui ») : corbeille de chaque action et de chaque réserve avec sa
+ * - « Annuler » : corbeille de chaque action et de chaque réserve avec sa
  *   révision de création, puis retrait des liens posés ; un élément modifié depuis (`CONFLICT`) est gardé avec son lien.
- * - V1 locale sans comptes ni droits (D-428) : aucun droit lu ; les appels partent directement (`call`). Le noyau contrôle chaque appel (droits par type compris) : un refus arrête le déroulé, avec son motif.
+ * - Le noyau contrôle chaque appel : un refus arrête le déroulé, avec son motif.
  * - Avis non modal d'une méthode non éligible (tranche CH-RD-M, D-294) : le motif, puis la version publiée de la même méthode qui
  *   porte un type réserve et le geste exact de changement de version, ou, à défaut, la version de la bibliothèque à faire ajouter
  *   (`followUpgradeHint`, noyau). Versions lues après la décision seulement, jamais au rendu ; aucune écriture.
@@ -41,7 +41,6 @@ import {
   type FollowedReserve,
 } from '../../core/quality/reserve-follow';
 import { atomicWhy, call, toApiError, withBatch, type Atomic } from '../api/client';
-import type { Permission } from './permissions';
 import { plural } from './text';
 import { Button, Modal } from './ui';
 import './reserve-follow.css';
@@ -223,7 +222,7 @@ export class ReserveFollowRun {
   /**
    * « Annuler tout » : pour chaque ligne, la réserve et l'action sont relues (`items.get`) ; si l'une a été modifiée depuis sa création,
    * **la paire** est gardée, avec son lien, et c'est dit. Sinon : corbeille de l'action puis de la réserve (révision de création), puis
-   * retrait du lien. Un refus autre qu'une modification (droit, coupure) laisse « Annuler » offert pour réessayer, sans rejouer ce qui
+   * retrait du lien. Un refus autre qu'une modification (coupure…) laisse « Annuler » offert pour réessayer, sans rejouer ce qui
    * est déjà retiré.
    */
   undo(): Promise<FollowSnapshot> {
@@ -353,24 +352,6 @@ export function FollowSummary(p: {
   );
 }
 
-export interface FollowRights {
-  create: Permission;
-  link: Permission;
-  remove: Permission;
-  unlink: Permission;
-  /** Lecture des droits en échec : son motif (aucun droit n'est alors supposé). */
-  error?: string | undefined;
-}
-
-/** Droits du geste : tout est permis en V1 (sans comptes ni droits, D-428). */
-export function readFollowRights(): Promise<FollowRights> {
-  return Promise.resolve({ create: 'yes', link: 'yes', remove: 'yes', unlink: 'yes' });
-}
-
-/** Le geste est offert : créer et relier ne sont pas refusés d'avance (`partial` : le noyau décide selon le type). */
-export const canFollow = (r: FollowRights | null): boolean => !!r && r.create !== 'no' && r.link !== 'no';
-export const NO_FOLLOW_RIGHT = 'Votre compte ne peut pas créer d’éléments ou poser de liens dans ce projet : les réserves restent en texte.';
-
 export interface DraftLine {
   text: string;
   /** Texte de la ligne dans la décision (avant modification). */
@@ -404,7 +385,6 @@ export interface FollowViewProps {
   dropped: number;
   actionTypes: ObjectTypeDef[];
   actionTypeKey: string;
-  rights: FollowRights | null;
   snapshot: FollowSnapshot;
   busy: boolean;
   onLine: (index: number, patch: Partial<DraftLine>) => void;
@@ -426,13 +406,11 @@ const refs = (items: (Item | null)[]) =>
 /** Compte rendu du déroulé (sans état propre : essayé par un rendu statique). */
 export function FollowOutcome({
   snapshot: s,
-  canUndo,
   busy,
   onResume,
   onUndo,
 }: {
   snapshot: FollowSnapshot;
-  canUndo: boolean;
   busy: boolean;
   onResume: () => void;
   onUndo: () => void;
@@ -471,7 +449,7 @@ export function FollowOutcome({
       {undoReport(s.undo)}
     </div>
   );
-  const undo = canUndo && (
+  const undo = (
     <Button size="sm" disabled={busy} onClick={onUndo}>
       Annuler
     </Button>
@@ -521,8 +499,6 @@ export function FollowOutcome({
 export function ReserveFollowView(p: FollowViewProps) {
   const engaged = p.snapshot.phase !== 'idle';
   const chosen = chosenLines(p.lines);
-  const allowed = canFollow(p.rights);
-  const canUndo = !!p.rights && p.rights.remove === 'yes' && p.rights.unlink === 'yes';
   const footer: ReactNode = engaged ? (
     <Button variant="primary" disabled={p.busy} onClick={p.onClose}>
       Terminer
@@ -530,11 +506,9 @@ export function ReserveFollowView(p: FollowViewProps) {
   ) : (
     <>
       <Button onClick={p.onNothing}>Ne rien suivre</Button>
-      {allowed && (
-        <Button variant="primary" disabled={p.busy || chosen.length === 0} aria-busy={p.busy || undefined} onClick={p.onFollow}>
-          {chosen.length === 1 ? 'Suivre la réserve' : chosen.length === 0 ? 'Suivre les réserves' : `Suivre les ${chosen.length} réserves`}
-        </Button>
-      )}
+      <Button variant="primary" disabled={p.busy || chosen.length === 0} aria-busy={p.busy || undefined} onClick={p.onFollow}>
+        {chosen.length === 1 ? 'Suivre la réserve' : chosen.length === 0 ? 'Suivre les réserves' : `Suivre les ${chosen.length} réserves`}
+      </Button>
     </>
   );
   return (
@@ -544,12 +518,6 @@ export function ReserveFollowView(p: FollowViewProps) {
           Décision « {RESERVES_DECISION_LABEL} » — {p.place}, par {p.decision.decidedBy}. Chaque ligne cochée devient une réserve à suivre jusqu’à sa levée,
           avec une action « Lever la réserve : … » au tableau, reliée à elle ; les deux rappellent la décision. Décochez ce qui ne mérite pas de suivi.
         </p>
-        {!p.rights && <p className="small muted">Lecture de vos droits…</p>}
-        {p.rights && !allowed && (
-          <p className="small" role="note" data-reserve-follow="sans-droit">
-            {p.rights.error ? `Vos droits n’ont pas pu être lus (${p.rights.error}) : les réserves restent en texte.` : NO_FOLLOW_RIGHT}
-          </p>
-        )}
         <ol className="reserve-follow-lines" aria-label="Réserves de la décision">
           {p.lines.map((l, i) => (
             <li key={i} data-reserve-line={i + 1} data-followed={l.followed ? l.followed.ref : undefined}>
@@ -590,7 +558,7 @@ export function ReserveFollowView(p: FollowViewProps) {
             </select>
           </p>
         )}
-        <FollowOutcome snapshot={p.snapshot} canUndo={canUndo} busy={p.busy} onResume={p.onResume} onUndo={p.onUndo} />
+        <FollowOutcome snapshot={p.snapshot} busy={p.busy} onResume={p.onResume} onUndo={p.onUndo} />
       </div>
     </Modal>
   );
@@ -630,7 +598,7 @@ export interface KeptRun {
   actionTypeKey: string;
 }
 
-/** Fenêtre complète : droits lus à l'ouverture, lignes modifiables, un `ReserveFollowRun` par décision (verrou compris). */
+/** Fenêtre complète : lignes modifiables, un `ReserveFollowRun` par décision (verrou compris). */
 export function ReserveFollowDialog(p: ReserveFollowDialogProps) {
   // Déroulé inachevé (panne, ou écritures en cours), gardé au niveau du module (`RUNS`) : une fenêtre fermée, un onglet quitté ou un
   // écran remonté se rouvre sur le même déroulé (« Reprendre », « Relier à nouveau », « Annuler ») ; achevé ou annulé : nouvelle fenêtre.
@@ -641,16 +609,12 @@ export function ReserveFollowDialog(p: ReserveFollowDialogProps) {
   const [start] = useState(() => draftLines(p.decision.reserves ?? '', p.followed));
   const [lines, setLines] = useState<DraftLine[]>(kept?.lines ?? start.lines);
   const [actionTypeKey, setActionTypeKey] = useState(kept?.actionTypeKey ?? p.actionTypes[0]!.key);
-  const [rights, setRights] = useState<FollowRights | null>(null);
   const [snapshot, setSnapshot] = useState<FollowSnapshot>(kept?.run.snapshot ?? IDLE);
   const [busy, setBusy] = useState(false);
   const runRef = useRef<ReserveFollowRun | null>(kept?.run ?? null);
   useEffect(() => {
     let live = true;
     runRef.current?.listen((s) => live && setSnapshot(s));
-    readFollowRights()
-      .then((r) => live && setRights(r))
-      .catch((e: unknown) => live && setRights({ create: 'no', link: 'no', remove: 'no', unlink: 'no', error: toApiError(e).message }));
     return () => {
       live = false;
     };
@@ -683,7 +647,6 @@ export function ReserveFollowDialog(p: ReserveFollowDialogProps) {
       dropped={start.dropped}
       actionTypes={p.actionTypes}
       actionTypeKey={actionTypeKey}
-      rights={rights}
       snapshot={snapshot}
       busy={writing}
       onLine={(i, patch) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)))}

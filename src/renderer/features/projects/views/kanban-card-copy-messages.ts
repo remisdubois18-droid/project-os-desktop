@@ -22,7 +22,7 @@ export const OPEN_COPY = 'Ouvrir la copie';
 export const openCopyName = (ref: string): string => `Ouvrir l’élément copié ${ref}`;
 export const COPY_CLOSE = 'Fermer ce message';
 
-/** Raison dite pour un échec : la perte de la confirmation du prêt est nommée, jamais confondue avec un droit manquant. */
+/** Raison dite pour un échec : la perte de la confirmation du prêt est nommée. */
 export const LENT_REASON = 'lent_confirmation_required';
 export const reasonOf = (f: CopyFailure): string => (f.reason === LENT_REASON ? 'la confirmation du prêt a été retirée ou a expiré' : f.message.replace(/[.\s]+$/, ''));
 

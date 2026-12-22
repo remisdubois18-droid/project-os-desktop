@@ -7,15 +7,14 @@
  * `core/leveling/leveling.ts` ; les écritures sont celles du Gantt (`planMove`, `writeShift`, `undoChange` : `items.update` avec `rev`, l'annulation
  * relit chaque élément et ne remet que ce qui porte encore la valeur écrite).
  *
- * Droit de modifier (relance 1, D-274, m3 et m4) : « no » pour une copie ou un projet non modifiable, « yes » sinon (V1 sans comptes
- * ni droits, D-313). Sans droit entier, **aucune proposition n'est calculée ni montrée** (ni cases, ni bouton) : seule la phrase qui dit
- * pourquoi (`levelingAccess`). Mention des jours de l'équipe (m5) : règle `levelMentionOf`.
+ * Copie ou projet non modifiable : **aucune proposition n'est calculée ni montrée** (ni cases, ni bouton), seule la phrase qui dit
+ * pourquoi (`readOnlySentence`).
  */
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { ChangeNotice, Item } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
 import { projectWritable } from '../../../core/domain/project-writable';
-import { calendarFor } from '../../../core/domain/workcal-resolve';
+import { calendarFor, type WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import type { WorkCalendar } from '../../../core/domain/workdays';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { workloadDaysResolver } from '../../../core/finance/workload';
@@ -26,29 +25,23 @@ import { call, withBatch } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { loadCalendarsFor } from '../../api/workcal';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
-import { readScreenScope } from '../projects/views/use-current-person';
 import { isCopy } from '../projects/copy-text';
 import * as G from '../projects/gantt/gantt-messages';
 import { buildGanttModel, isMilestoneType } from '../projects/gantt/gantt-model';
-import { accessChanged } from '../projects/gantt/gantt-shift';
+import { workspaceChanged } from '../projects/gantt/gantt-shift';
 import { undoChange, writeShift, type Atomic, type GanttCall, type GanttUndo } from '../projects/gantt/gantt-write';
 import { planRefresh } from '../projects/views/use-plan-days';
 import type { ProjectContext } from '../types';
-import { levelingAccess, levelMentionOf, type ItemsUpdatePermission, type LevelDaysRead } from './leveling-access';
 import * as M from './leveling-messages';
 import { LevelingProposals } from './LevelingProposals';
 import { keepLevelingMessage, readLevelingMessage, type LevelingMessage } from './leveling-undo';
 import { levelingWrites } from './leveling-writes';
 
-/**
- * Jours lus par le compte pour ce projet : calendrier de l'équipe et calendriers de la charge ; `null` : non lus. Et ce qu'il faut pour la mention
- * (m5) : droit `workcal.people` (sans trace) et personne de l'écran, comme les échéances (`loadDueDays`) et le Gantt.
- */
-async function loadLevelDays(projectId: string): Promise<{ team: WorkCalendar; calendars: LevelDaysRead['calendars']; read: LevelDaysRead } | null> {
+/** Jours de travail du projet : calendrier de l'équipe et calendriers de la charge ; `null` : non lus. */
+async function loadLevelDays(projectId: string): Promise<{ team: WorkCalendar; calendars: WorkcalCalendars } | null> {
   try {
     const calendars = await loadCalendarsFor(projectId);
-    const scope = await readScreenScope();
-    return { team: calendarFor(null, calendars).calendar, calendars, read: { calendars, readsPeople: true, me: scope.me ?? '' } };
+    return { team: calendarFor(null, calendars).calendar, calendars };
   } catch {
     return null;
   }
@@ -61,17 +54,12 @@ export function LevelingTab({ ctx }: { ctx: ProjectContext }) {
   const projectId = ctx.project.id;
   const copy = isCopy(ctx.project);
   const writable = projectWritable(ctx.project);
-  const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId || x.action.startsWith('workcal.') || x.entityKind.startsWith('workcal')) || accessChanged(n);
+  const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId || x.action.startsWith('workcal.') || x.entityKind.startsWith('workcal')) || workspaceChanged(n);
   const workload = useQuery(() => call('finance.workload', { projectId }), [projectId], concerns);
   const days = useQuery(() => loadLevelDays(projectId), [projectId], planRefresh(projectId));
   const links = useQuery(() => call('links.list', { projectId, kind: 'depends_on', includeIncoming: true }), [projectId], concerns);
-  const rights = useQuery<ItemsUpdatePermission>(
-    () => Promise.resolve(copy || !writable ? 'no' : 'yes'),
-    [projectId, copy, writable],
-    accessChanged,
-  );
-  const access = levelingAccess(copy, writable, rights.data);
-  const can = access.can;
+  const readOnly = M.readOnlySentence(copy, writable);
+  const can = readOnly === null;
 
   const [result, setResult] = useState<LevelingResult | null>(null);
   const [checked, setChecked] = useState<Set<string>>(new Set());
@@ -110,14 +98,13 @@ export function LevelingTab({ ctx }: { ctx: ProjectContext }) {
     const who = assigneeOf(def, item);
     return who && resolver ? resolver(who).calendar : null;
   };
-  const mentionOf = (item: Item): string | null => (days.data ? levelMentionOf(assigneeOf(def, item), days.data.read, today) : null);
 
   const propose = () => {
     const w = workload.data;
-    if (!can || !w || !days.data || !resolver || links.data === null || links.data === undefined) return;
+    if (!can || !w || !days.data || !resolver || !links.data) return;
     const items = ctx.items.map((i) => currentItem(i.id) ?? i);
     const model = buildGanttModel({ def, viewItems: items, kept: items, projectItems: items, links: links.data, phases: null });
-    const tasks = levelTasksOf(def, items, resolveFinanceConfig(def).config?.workload, (k) => isMilestoneType(def, k), calendarOf, mentionOf);
+    const tasks = levelTasksOf(def, items, resolveFinanceConfig(def).config?.workload, (k) => isMilestoneType(def, k), calendarOf);
     const r = proposeLeveling({ workload: w, tasks, links: model.cpmLinks, calendar: days.data.team, days: resolver, today });
     setResult(r);
     setChecked(new Set(r.status === 'ok' ? r.proposals.filter((p) => p.margin !== 'end').map((p) => p.id) : []));
@@ -181,7 +168,7 @@ export function LevelingTab({ ctx }: { ctx: ProjectContext }) {
   if (workload.error) return <ErrorBanner error={workload.error} title="Impossible de lire la charge." />;
   if (!workload.data) return <Spinner />;
   const w = workload.data;
-  const ready = !!days.data && links.data !== undefined && links.data !== null;
+  const ready = !!days.data && !!links.data;
   const statusText =
     result === null
       ? null
@@ -207,8 +194,8 @@ export function LevelingTab({ ctx }: { ctx: ProjectContext }) {
         </ul>
         {!w.configured && <p className="muted">{LEVEL_NOT_CONFIGURED}</p>}
         {w.configured && days.data === null && <p className="muted">{LEVEL_NO_CALENDAR}</p>}
-        {w.configured && links.data === null && <p className="muted">{M.LINKS_UNREAD}</p>}
-        {access.sentence && <p className="muted small" data-leveling="lecture-seule">{access.sentence}</p>}
+        {w.configured && !links.data && links.error && <p className="muted">{M.LINKS_UNREAD}</p>}
+        {readOnly && <p className="muted small" data-leveling="lecture-seule">{readOnly}</p>}
         {can && (
           <Button onClick={propose} disabled={!w.configured || !ready || busy}>
             {M.PROPOSE}

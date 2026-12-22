@@ -2,9 +2,8 @@
  * Onglet « Temps » d'un projet (BAO-4, UC-18) : grille de la semaine d'une personne (lignes : éléments ; colonnes : jours) et tableau
  * « prévu, réalisé, reste à faire, écart » par élément.
  *
- * Droits : le **serveur** décide, par projet et par élément. La saisie de ses temps est offerte sur un projet modifiable (droit
- * « yes » en V1 sans comptes ni droits, D-313) ; la réestimation, que si le serveur le dit par ligne (`canReestimate`) ; la saisie pour
- * une autre personne, que s'il le dit (`canManage`). Chaque appel part par `call`.
+ * La saisie est offerte sur un projet modifiable, pour toute personne de la liste ; la réestimation, que si le serveur le dit par ligne
+ * (`canReestimate`).
  * Aucune surveillance : aucun classement, aucune alerte de feuille non remplie, aucun total comparé entre personnes.
  */
 import { useCallback, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
@@ -43,7 +42,6 @@ import {
   FOOTER_WORDS,
   minePlannedText,
   nextEnabledRow,
-  NO_PERSON_TEAM,
   otherUnitGridText,
   parseQuantity,
   personLine,
@@ -53,18 +51,15 @@ import {
   splitRows,
   varianceText,
   type Draft,
-  type EntryPermission,
   type NoteDraft,
 } from './model';
 
 interface Loaded {
   week: TimesheetWeek;
   summary: TimesheetSummary;
-  /** Jours de travail lus (`workcal.get`, réduit par le service pour un compte limité) ; `null` : non lus, rien n'est signalé. */
+  /** Jours de travail lus (`workcal.get`) ; `null` : non lus, rien n'est signalé. */
   calendars: WorkcalCalendars | null;
-  /** Droit de saisir les temps de la personne affichée dans ce projet (toujours « yes » en V1, D-428). */
-  entry: EntryPermission;
-  /** R-c : réglage de la validation des temps (tout lecteur du projet) et, au viseur, les états par personne et période. */
+  /** R-c : réglage de la validation des temps et, en mode visa, les états par personne et période. */
   review: TimesheetReviewSettings;
 }
 
@@ -82,9 +77,9 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
   const unit = week.unit ?? '';
   const person = week.person!;
   const own = week.self?.id === person.id;
-  // Saisie offerte seulement si le projet se modifie et si le compte en tient le droit ; sinon lecture seule, raison dite sous la grille
+  // Saisie offerte seulement si le projet se modifie ; sinon lecture seule, raison dite sous la grille
   // et rattachée à chaque case désactivée (`aria-describedby`).
-  const access = entryAccess({ projectWritable: projectWritable(ctx.project), permission: data.entry });
+  const access = entryAccess(projectWritable(ctx.project));
   const writable = access.editable;
   const reasonId = `timesheets-readonly-${useId()}`;
   // R-a (D-264, question 9 : « Autorisé ») : un temps se saisit aussi sur un élément terminé ou annulé ; ces lignes sont rangées dans un
@@ -201,7 +196,7 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
   );
 
   if (week.rows.length === 0) {
-    return <p className="muted small" data-timesheets="aucun-element">Aucun élément qui porte une charge, parmi ceux que vous lisez dans ce projet.</p>;
+    return <p className="muted small" data-timesheets="aucun-element">Aucun élément qui porte une charge dans ce projet.</p>;
   }
   return (
     <form onSubmit={save} noValidate>
@@ -346,8 +341,7 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
 
 /**
  * R-d — section « À replanifier » : éléments ouverts dont la fin est passée et qui gardent un reste à faire (jour du serveur), avec deux
- * propositions de date calculées par le produit, sans IA. « Appliquer cette date » écrit la fin par `items.update` (droit sans condition
- * seulement) ; « Ne pas appliquer » ferme la proposition, rien n'est gardé : elle revient tant que la condition tient.
+ * propositions de date calculées par le produit, sans IA. « Appliquer cette date » écrit la fin par `items.update` ; « Ne pas appliquer » ferme la proposition, rien n'est gardé : elle revient tant que la condition tient.
  */
 export function ReplanSection({ data, ctx }: { data: Pick<Loaded, 'summary' | 'calendars'>; ctx: ProjectContext }) {
   const projectId = ctx.project.id;
@@ -359,7 +353,7 @@ export function ReplanSection({ data, ctx }: { data: Pick<Loaded, 'summary' | 'c
   const q = useQuery(
     () => loadReplan(projectId, candidates),
     [projectId, candidateKey],
-    (n) => n.some((x) => (x.projectId === projectId && !x.action.startsWith('timesheets.')) || x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
+    (n) => n.some((x) => (x.projectId === projectId && !x.action.startsWith('timesheets.')) || x.entityKind === 'workspace'),
   );
   usePeopleChanged(q.reload);
   // Relance 6 (r2) : parts des affectations lues une fois par ouverture de l'onglet (dès qu'il y a un candidat), jamais à chaque changement
@@ -399,7 +393,7 @@ export function ReplanSection({ data, ctx }: { data: Pick<Loaded, 'summary' | 'c
       ids={ids}
       text={list.text}
       entries={list.entries.filter((e) => !dismissed.has(e.itemId))}
-      canApply={q.data.canApply && projectWritable(ctx.project)}
+      canApply={projectWritable(ctx.project)}
       unit={data.summary.unit ?? ''}
       asOf={data.summary.asOf}
       busy={busy}
@@ -484,7 +478,7 @@ function SummaryTable({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectCont
       </p>
       <ErrorBanner error={error} title="Modification non enregistrée." />
       {summary.rows.length === 0 ? (
-        <p className="muted small">Aucun élément qui porte une charge, parmi ceux que vous lisez dans ce projet.</p>
+        <p className="muted small">Aucun élément qui porte une charge dans ce projet.</p>
       ) : (
         <div className="table-wrap">
           <table className="table timesheets-summary">
@@ -631,7 +625,7 @@ function SummaryTable({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectCont
 export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
   const projectId = ctx.project.id;
   const [weekOf, setWeekOf] = useState(() => toIsoDate(new Date()));
-  /** Personne affichée ; `undefined` : celle du compte. */
+  /** Personne affichée ; `undefined` : soi. */
   const [personId, setPersonId] = useState<string | undefined>(undefined);
   const ids = useId();
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId || x.action.startsWith('workcal.') || x.entityKind.startsWith('workcal') || x.entityKind === 'workspace');
@@ -639,13 +633,10 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
     async () => {
       const week = await call('timesheets.week', { projectId, weekOf, ...(personId ? { personId } : {}) });
       const summary = await call('timesheets.summary', { projectId });
-      // Jours de travail : lecture toujours permise, réduite par le service pour un compte limité ; illisibles : rien n'est signalé.
+      // Jours de travail illisibles : rien n'est signalé.
       const calendars = await loadCalendarsFor(projectId).catch(() => null);
-      // Droit de saisir : toujours accordé (V1 sans comptes ni droits, D-428) ; le projet modifiable reste vérifié par `entryAccess`.
-      const entry: EntryPermission = 'yes';
-      // R-c : lecture toujours permise (le service rend le réglage à tout lecteur du projet, les états au seul viseur).
       const review = await call('timesheets.reviewSettings', { projectId });
-      return { week, summary, calendars, entry, review };
+      return { week, summary, calendars, review };
     },
     [projectId, weekOf, personId],
     concerns,
@@ -653,7 +644,7 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
   const reload = useCallback(() => q.reload(), [q.reload]);
   usePeopleChanged(reload);
   const data = q.data;
-  // Une relecture refusée ne laisse jamais affichée la feuille lue avant (droit perdu, compte changé) : l'erreur seule, et le retour à sa feuille.
+  // Une relecture en échec ne laisse jamais affichée la feuille lue avant : l'erreur seule, et le retour à sa feuille.
   if (q.error) {
     return (
       <div className="timesheets">
@@ -675,7 +666,6 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
     );
   }
   const shown = week.person;
-  const choose = week.canManage && week.people.length > 0;
   return (
     <div className="timesheets">
       <ReplanSection data={data} ctx={ctx} />
@@ -683,11 +673,7 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
         <h2 id={`${ids}-title`}>Feuille de temps de la semaine</h2>
         <p className="timesheets-purpose" role="note" data-timesheets="usage">
           Les temps servent à suivre l’avancement et le reste à faire des éléments, pas à évaluer les personnes.{' '}
-          {week.canManage
-            ? week.team
-              ? 'Vous voyez et saisissez les temps de toutes les personnes de la liste dans ce projet.'
-              : 'Vous saisissez les temps de toute personne de la liste.'
-            : `${data.entry === 'yes' ? 'Vous voyez et saisissez vos propres temps' : 'Vous voyez vos propres temps, sans pouvoir en saisir (aucun de vos rôles ne porte sans condition le droit de saisir ses temps dans ce projet)'} ; un responsable du projet voit ceux de tous. Les autres comptes voient seulement le total cumulé par élément. Limite : pour un élément porté par une seule personne, ce total est le sien, et un compte qui relit ce total chaque jour en déduit le temps de chaque jour.`}{' '}
+          Vous saisissez les temps de toute personne de la liste.{' '}
           Les temps sont enregistrés dans cet espace, sur ce poste.
         </p>
         <div className="timesheets-toolbar">
@@ -713,7 +699,7 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
               }}
             />
           </div>
-          {choose && (
+          {week.people.length > 0 && (
             <div>
               <label htmlFor={`${ids}-person`}>Personne</label>{' '}
               <select id={`${ids}-person`} value={shown?.id ?? ''} onChange={(e) => {
@@ -739,11 +725,9 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
           <Grid key={`${shown.id}:${week.days[0]}`} data={data} ctx={ctx} onSaved={reload} />
         ) : (
           <p className="timesheets-note" role="note" data-timesheets="sans-personne">
-            {week.team && !week.canManage
-              ? NO_PERSON_TEAM
-              : week.people.length === 0
-                ? 'La liste des personnes est vide : inscrivez d’abord les personnes (liste des personnes, ouverte depuis la rubrique « Charge »), puis choisissez pour qui saisir.'
-                : 'Choisissez la personne dont vous saisissez les temps.'}
+            {week.people.length === 0
+              ? 'La liste des personnes est vide : inscrivez d’abord les personnes (liste des personnes, ouverte depuis la rubrique « Charge »), puis choisissez pour qui saisir.'
+              : 'Choisissez la personne dont vous saisissez les temps.'}
           </p>
         )}
       </section>
@@ -753,7 +737,7 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
   );
 }
 
-/** R-c — section « Validation des temps » : appels du réglage et des décisions, sous le compte lu au chargement ; aucun appel « pour voir ». */
+/** R-c — section « Validation des temps » : appels du réglage et des décisions. */
 function ReviewSection({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectContext; onChanged: () => void }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);

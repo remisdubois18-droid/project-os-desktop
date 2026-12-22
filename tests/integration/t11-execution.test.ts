@@ -1,12 +1,12 @@
 /**
  * T11a (UC-16, UC-37) — suite d'exécution d'un bouton contre le vrai module : « Clôturer la semaine » déplace 7 cartes, en coche, pose une étiquette,
- * une échéance et un responsable ; plafond de 20 cartes ; droits manquants (bouton grisé, aucun appel) ; échec au milieu (partielle, dite) ; plantage
+ * une échéance et un responsable ; plafond de 20 cartes ; échec au milieu (partielle, dite) ; plantage
  * entre la réclamation et le bilan (ligne « démarrée », aucune exécution silencieuse) ; carte à étapes jamais touchée ; carte créée depuis un modèle.
  * Aucun jour courant. Essai écrit dans la même passe que le code (écart dit au journal de la fiche).
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ButtonSpec } from '../../src/core/domain/automation-steps';
-import { ALL, callOf, context, press, saveButton, setup, spy, TODAY, VIEW } from './t11-exec-montage';
+import { callOf, context, press, saveButton, setup, spy, TODAY, VIEW } from './t11-exec-montage';
 import type { TestEnv } from '../helpers/backend';
 
 let env: TestEnv | undefined;
@@ -53,7 +53,7 @@ describe('T11a : exécution d’un bouton de tableau', () => {
     const button = await saveButton(w.app, w.projectId, 'board', 'Tout déplacer', spec);
     const ctx = await context(w.app, w.projectId);
     const { previewOf } = await import('../../src/renderer/features/projects/views/automation-run');
-    const plan = previewOf(ctx, spec, null, ALL, TODAY);
+    const plan = previewOf(ctx, spec, null, TODAY);
     expect(plan.willDo).toHaveLength(20);
     expect(plan.overflow).toBe(5);
     expect(plan.notTouched.every((n) => n.why.includes('plafond de 20'))).toBe(true);
@@ -62,26 +62,13 @@ describe('T11a : exécution d’un bouton de tableau', () => {
     expect((await w.app.call('board.get', { projectId: w.projectId, viewKey: VIEW })).placements.filter((p) => p.columnId === w.doing)).toHaveLength(20);
   }, 300_000);
 
-  it('droits manquants : bouton grisé avec sa phrase, AUCUN appel d’écriture ni de réclamation, aucune ligne', async () => {
-    const w = await setup(3);
-    env = w.env;
-    const spec = closeWeek(w.todo, w.fait);
-    const button = await saveButton(w.app, w.projectId, 'board', 'B', spec);
-    const s = spy(w.app);
-    const r = await press(w.app, w.projectId, button, spec, null, { ...ALL, setDone: false, archive: false }, s.call);
-    expect(r.started).toBe(false);
-    expect(r.refusal).toBe('Ce bouton fait aussi : cocher « Terminé » — que votre compte ne peut pas faire.');
-    expect(s.calls.filter((m) => !/^(board\.get|board\.getArchive|board\.getDone|items\.list|label\.get|board\.getTemplates|projects\.get)$/.test(m))).toEqual([]);
-    expect((await w.app.call('automation.list', { projectId: w.projectId })).runs).toEqual([]);
-  }, 300_000);
-
   it('échec au milieu : exécution « partielle », la phrase dit laquelle, les autres cartes sont faites ; le bilan couvre ce qui a été fait', async () => {
     const w = await setup(4);
     env = w.env;
     const spec: ButtonSpec = { target: { kind: 'column', column: w.todo, doneOnly: false }, steps: [{ kind: 'label', mode: 'add', name: 'Semaine close' }, { kind: 'done', done: true }] };
     const button = await saveButton(w.app, w.projectId, 'board', 'B', spec);
     const s = spy(w.app, (m, _p, n) => m === 'label.attach' && n === 2);
-    const r = await press(w.app, w.projectId, button, spec, null, ALL, s.call);
+    const r = await press(w.app, w.projectId, button, spec, null, s.call);
     expect(r.status).toBe('partial');
     expect(r.failures).toHaveLength(1);
     expect(r.failures[0]!.message).toBe('Échec simulé.');
@@ -96,7 +83,7 @@ describe('T11a : exécution d’un bouton de tableau', () => {
     const spec = closeWeek(w.todo, w.fait);
     const button = await saveButton(w.app, w.projectId, 'board', 'B', spec);
     const s = spy(w.app, (m) => m === 'automation.finishRun');
-    const r = await press(w.app, w.projectId, button, spec, null, ALL, s.call);
+    const r = await press(w.app, w.projectId, button, spec, null, s.call);
     expect(r.failures.some((f) => f.message === 'Échec simulé.')).toBe(true);
     expect(s.count('automation.beginRun')).toBe(1);
     const state = await w.app.call('automation.list', { projectId: w.projectId });

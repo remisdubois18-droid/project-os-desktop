@@ -51,8 +51,8 @@ export interface FilterContextArgs {
   today: string;
   me: string | null;
   doneRows: readonly BoardDoneRecord[];
-  /** Le compte ne lit pas la marque (ou copie partielle). */
-  doneLimited: boolean;
+  /** La marque ne se lit pas ici : copie partielle, ou aucun type de la vue ne la porte. */
+  doneLimited?: boolean;
   /** La marque est chargée. */
   doneReady: boolean;
 }
@@ -65,7 +65,7 @@ export function computeFilterContext(a: FilterContextArgs): FilterContext {
   const datePassed = cardDatePassedIds(a.def, a.items, a.today, doneIds, doneReadable, late);
   const lateOnBoard: ReadonlySet<string> = datePassed.size === 0 ? late : new Set([...late, ...datePassed]);
   const env: FilterEnv = makeFilterEnv({ def: a.def, items: a.allItems, assignments: a.assignments, late: lateOnBoard, today: a.today, me: a.me });
-  // « Terminé » ne masque rien quand la marque n'est pas lisible ici (refusée, en chargement, ou aucun type de la vue ne la porte).
+  // « Terminé » ne masque rien quand la marque n'est pas lisible ici (copie, en chargement, ou aucun type de la vue ne la porte).
   if (doneReadable && withBox.length > 0) env.doneIds = doneIds;
   return { late, datePassed, lateOnBoard, doneIds, boxCards: withBox.length, env };
 }
@@ -119,8 +119,8 @@ const NOTICE_MS = 6000;
 
 /**
  * Touches `f` (ouvrir le filtre) et `x` (l'effacer) d'une vue (TL3). Le gestionnaire se pose sur le cadre de la vue (jamais
- * `window`) : la touche n'agit que si un contrôle de la vue, ou le cadre lui-même, a le focus. Le réglage du poste est lu une fois,
- * après vérification du droit sans trace ; en cas d'échec ou de refus, les touches restent coupées. Ouvrir donne d'abord le focus au
+ * `window`) : la touche n'agit que si un contrôle de la vue, ou le cadre lui-même, a le focus. Le réglage du poste est lu une fois ;
+ * en cas d'échec, les touches restent coupées. Ouvrir donne d'abord le focus au
  * bouton « Filtrer » : la fenêtre le rend à sa fermeture. Effacer passe par le bouton « Effacer » du bandeau (qui rend le focus à « Filtrer »).
  */
 export function useFilterKeys(active: boolean, what: FilterNoun): { frameProps: { tabIndex: -1; onKeyDown: (e: KeyboardEvent<HTMLElement>) => void }; keys: FilterKeys } {
@@ -181,8 +181,7 @@ export function useFilterKeys(active: boolean, what: FilterNoun): { frameProps: 
 
 /**
  * Ce que le filtre lit pour une vue autre que le Kanban, et seulement quand cela sert : les étiquettes ne se lisent pas en copie
- * partielle ; la marque « Terminé » ne se lit que si un type de la vue peut la porter (et jamais en copie). Lectures par `call`
- * (`useLabelsState` et `useDoneState`).
+ * partielle ; la marque « Terminé » ne se lit que si un type de la vue peut la porter (et jamais en copie).
  */
 export function viewFilterReads(a: { def: MethodDefinition; typeKeys: readonly string[]; copy: boolean }): { labels: boolean; done: boolean } {
   return { labels: !a.copy, done: !a.copy && a.typeKeys.some((k) => cardHasDoneBox(a.def, k)) };
@@ -215,10 +214,10 @@ export function useViewFilter(ctx: ProjectContext, typeKeys: readonly string[], 
   const reads = viewFilterReads({ def, typeKeys, copy });
   const labels = useLabelsState(ctx, readOnly);
   const done = useDoneState({ projectId: ctx.project.id, readOnly, copy: !reads.done });
-  const known = labels.limited || !reads.labels ? null : (labels.state?.labels ?? null);
+  const known = labels.state?.labels ?? null;
   const shared = useSharedFilter(ctx.project.id, known ? known.map((l) => l.id) : null);
-  // Archive (T4a) : un second critère, hors filtre, au même point d'application. Aucune écriture ici (readOnly) : le droit de lire est
-  // lu sans trace et un compte à lecture limitée, une copie partielle ou un projet sans vue Kanban ne masquent rien.
+  // Archive (T4a) : un second critère, hors filtre, au même point d'application. Aucune écriture ici (readOnly) ; une copie partielle
+  // ou un projet sans vue Kanban ne masquent rien.
   const archive = useArchiveState({ projectId: ctx.project.id, readOnly: true, copy });
   const unarchived = withoutArchived(items, archive.hidden);
   const { env } = computeFilterContext({
@@ -229,13 +228,13 @@ export function useViewFilter(ctx: ProjectContext, typeKeys: readonly string[], 
     today: toIsoDate(new Date()),
     me: shared.me,
     doneRows: done.rows,
-    doneLimited: done.limited || !reads.done,
+    doneLimited: !reads.done,
     doneReady: done.ready,
   });
   const { frameProps, keys } = useFilterKeys(shared.active, 'éléments');
   const kept = applyToItems(unarchived, shared.filter, env);
   const hidden = unarchived.length - kept.length;
-  const boxes = reads.done && !done.limited ? unarchived.filter((i) => cardHasDoneBox(def, i.typeKey)).length : 0;
+  const boxes = reads.done ? unarchived.filter((i) => cardHasDoneBox(def, i.typeKey)).length : 0;
   return {
     kept,
     hidden,
@@ -256,7 +255,6 @@ export function useViewFilter(ctx: ProjectContext, typeKeys: readonly string[], 
       hidden,
       doneInfo: boxes > 0 ? { done: env.doneIds ? env.doneIds.size : 0, total: boxes } : null,
       otherView: true,
-      labelsLimited: reads.labels && labels.limited,
     },
   };
 }

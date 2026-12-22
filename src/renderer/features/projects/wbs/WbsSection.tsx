@@ -1,8 +1,7 @@
 /**
  * Section « Découpage » de la fiche d'un élément (BAO-2, D-259) : parent (choix parmi les éléments du projet, ou « aucun »),
  * sous-éléments, « Ajouter un sous-élément » (titre seul, `items.create` avec `parentId`, puis ouverture de la fiche).
- * Lecture : toujours (les éléments sont déjà lus). Gestes : seulement si le projet est modifiable (V1 sans comptes
- * ni droits, D-428). Le choix d'un parent passe par la règle unique (`judgeParentMove`) avant l'appel.
+ * Lecture : toujours (les éléments sont déjà lus). Gestes : seulement si le projet est modifiable. Le choix d'un parent passe par la règle unique (`judgeParentMove`) avant l'appel.
  */
 import { useEffect, useMemo, useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
@@ -56,8 +55,8 @@ export interface WbsSectionViewProps {
   items: readonly Item[];
   /** Éléments supprimés du projet (comptés dans les niveaux, jamais proposés). */
   deleted?: readonly Item[] | undefined;
-  canMove: boolean;
-  canCreate: boolean;
+  /** Projet modifiable : choix du parent et ajout d'un sous-élément. */
+  writable: boolean;
   busy: boolean;
   live: { text: string; move: ParentMove | null } | null;
   onParent(parentId: string | null): void;
@@ -71,13 +70,13 @@ export function WbsSectionView(p: WbsSectionViewProps) {
   const [title, setTitle] = useState('');
   const children = p.items.filter((i) => i.parentId === p.item.id && !i.deletedAt).sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
   const parent = p.item.parentId ? p.items.find((i) => i.id === p.item.parentId) : undefined;
-  const choices = useMemo(() => (p.canMove ? parentChoices(p.item, p.items, p.deleted) : []), [p.canMove, p.item, p.items, p.deleted]);
+  const choices = useMemo(() => (p.writable ? parentChoices(p.item, p.items, p.deleted) : []), [p.writable, p.item, p.items, p.deleted]);
   const selectId = `wbs-parent-${p.item.id}`;
   const addId = `wbs-add-${p.item.id}`;
   return (
     <section className="wbs-section" data-testid="wbs-section" aria-labelledby={`wbs-section-${p.item.id}`}>
       <h3 id={`wbs-section-${p.item.id}`}>{SECTION_TITLE}</h3>
-      {p.canMove ? (
+      {p.writable ? (
         <p className="small">
           <label htmlFor={selectId}>{PARENT_LABEL} </label>
           <select id={selectId} value={p.item.parentId ?? ''} disabled={p.busy} onChange={(e) => p.onParent(e.target.value === '' ? null : e.target.value)} data-testid="wbs-parent">
@@ -96,7 +95,7 @@ export function WbsSectionView(p: WbsSectionViewProps) {
         </p>
       ) : (
         <p className="small" data-testid="wbs-parent-text">
-          {PARENT_LABEL} : {parent ? `${parent.ref} « ${parent.title} »` : p.item.parentId ? 'supprimé ou hors de votre vue' : PARENT_NONE}
+          {PARENT_LABEL} : {parent ? `${parent.ref} « ${parent.title} »` : p.item.parentId ? 'supprimé' : PARENT_NONE}
         </p>
       )}
       <p className="small">{CHILDREN_LABEL} :</p>
@@ -113,7 +112,7 @@ export function WbsSectionView(p: WbsSectionViewProps) {
           ))}
         </ul>
       )}
-      {p.canCreate && (
+      {p.writable && (
         <form
           className="wbs-section-add"
           onSubmit={(e) => {
@@ -145,10 +144,6 @@ export function WbsSectionView(p: WbsSectionViewProps) {
 export function WbsSection({ item, def, projectId, items, onOpenItem }: { item: Item; def: MethodDefinition; projectId: string; items: Item[]; onOpenItem?: ((id: string) => void) | undefined }) {
   const project = useQuery(() => call('projects.get', { id: projectId }).then((d) => d?.project ?? null), [projectId]);
   const writable = !item.deletedAt && !item.copy && project.data != null && !isCopy(project.data) && projectWritable(project.data);
-  const rights = useQuery(
-    async () => ({ move: writable, create: writable }),
-    [projectId, writable],
-  );
   // Supprimés du projet, lus seulement si le geste est permis : niveaux comptés comme le service.
   const loader = useMemo(createDeletedItemsLoader, []);
   useEffect(() => () => loader.cancel(), [loader]);
@@ -156,9 +151,9 @@ export function WbsSection({ item, def, projectId, items, onOpenItem }: { item: 
   // chaque avis de changement (`refreshOn` : jamais ; la liste `items`, relue par la fiche, porte déjà ces avis).
   const reloadKey = useMemo(() => deletedReloadKey(items), [items]);
   const deleted = useQuery(
-    () => (rights.data?.move && project.data ? loader.load(project.data) : Promise.resolve([] as Item[])),
-    // Identifiant et copie du projet, pas l'objet : `projects.get` relu rend un objet neuf à chaque avis.
-    [rights.data?.move, project.data?.id, project.data ? isCopy(project.data) : false, reloadKey],
+    () => (writable && project.data ? loader.load(project.data) : Promise.resolve([] as Item[])),
+    // Identifiant du projet, pas l'objet : `projects.get` relu rend un objet neuf à chaque avis.
+    [writable, project.data?.id, reloadKey],
     () => false,
   );
   const [busy, setBusy] = useState(false);
@@ -199,8 +194,7 @@ export function WbsSection({ item, def, projectId, items, onOpenItem }: { item: 
       item={item}
       items={all}
       deleted={deleted.data ?? undefined}
-      canMove={!!rights.data?.move}
-      canCreate={!!rights.data?.create}
+      writable={writable}
       busy={busy}
       live={live}
       onParent={(id) => void onParent(id)}
