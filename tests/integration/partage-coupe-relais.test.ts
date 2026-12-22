@@ -10,7 +10,7 @@ import { sharedFolders } from '../../src/backend/shared/folders';
 import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
 import { PENDING_WRITES_DIR, pendingWritesOf } from '../../src/backend/workspace/pending-writes';
 import { PartageMuet } from '../helpers/partage-muet';
-import { call, relayKit, type RelayKit } from './f3-montage';
+import { call, callConfirmed, relayKit, type RelayKit } from './f3-montage';
 import { takeAt } from './f3-retour-montage';
 
 const rules = { ...SHARED_FOLDER_RULES };
@@ -138,4 +138,19 @@ it.each([['absent', false], ['vide', true]] as const)('main reprise pendant que 
   await writes.settle(true);
   expect(carnet(kit.paul.directory)).toEqual([]);
   expect(kit.files()).not.toContain(don.fileName);
+});
+
+it('projet donné dont le fichier attend encore : l’effacer est refusé, puis possible une fois la main reprise, sans rien garder', async () => {
+  partage.muetA = 'depositNew';
+  await donner();
+  const { projectId } = kit.seed;
+  const { project } = await call(kit.paul.app, 'projects.get', { id: projectId });
+  kit.paul.app.requireSession().db.run("UPDATE projects SET deleted_at = '2026-01-01T00:00:00.000Z' WHERE id = ?", projectId);
+  const effacer = () => callConfirmed(kit.paul.app, 'trash.purgeProject', { projectId, confirmName: project.name });
+  await expect(effacer()).rejects.toThrow(/attend encore de partir/);
+  await call(kit.paul.app, 'projectfile.reclaim', { projectId, motive: 'Le dossier ne répond plus' });
+  await effacer();
+  await expect.poll(() => carnet(kit.paul.directory).filter((n) => n.endsWith('fichier'))).toEqual([]);
+  await retour();
+  expect(kit.files()).toEqual([]);
 });
