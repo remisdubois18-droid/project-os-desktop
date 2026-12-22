@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Demandes, programmes et arbitrages du portefeuille (audit du 2026-12-11, FUN-02, FUN-03, FUN-08). Feuille neuve : aucune valeur d'une feuille antérieure n'est changée. */
 .demand-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0.5rem 0 0.75rem; }
 .demand-toolbar input[type='search'] { min-width: 18rem; }
@@ -24,3 +25,4 @@
 .demand-arbitration h3 { margin: 0; font-size: 1rem; }
 .demand-pre { white-space: pre-wrap; }
 .demand-inputs { margin-top: 0.5rem; }
+}

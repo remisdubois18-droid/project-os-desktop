@@ -1,3 +1,4 @@
+@layer ecrans {
 /* ANALYSES-DESSIN — bascule et vues dessinées des analyses ; classes préfixées « analyses-dessin- ». */
 .analyses-dessin-toggles { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .analyses-dessin-toggle { display: inline-flex; gap: 4px; }
@@ -15,3 +16,8 @@
 .analyses-dessin-step-3 { background: var(--analysis-cell-3); }
 .analyses-dessin-step-4 { background: var(--analysis-cell-4); }
 .analyses-dessin-step-5 { background: var(--analysis-cell-5); }
+}
+/* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
+@layer apparence {
+.analyses-dessin-toggle .btn[aria-pressed="true"] { border-color: var(--accent, currentColor); font-weight: 650; }
+}

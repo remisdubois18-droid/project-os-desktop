@@ -1,5 +1,7 @@
+@layer ecrans {
 /* Module Jours de travail — classes préfixées « workdays- » (ne pas modifier styles.css). */
-.workdays-page { display: grid; gap: 14px; max-width: 880px; }
+.workdays-page { display: grid; gap: 14px; }
+.workdays-page:not(.page) { max-width: 880px; }
 .workdays-note { border-left: 4px solid var(--warning, #b7791f); padding-left: 10px; margin: 0; }
 .workdays-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; }
 .workdays-block h2, .workdays-block h3 { margin-top: 0; }
@@ -14,3 +16,4 @@
 .workdays-problem { color: var(--danger, #b42318); margin: 0; }
 .workdays-page h1:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .workdays-team { margin-top: 28px; }
+}

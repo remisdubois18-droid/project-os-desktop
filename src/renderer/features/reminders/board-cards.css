@@ -1,5 +1,7 @@
-/* Cartes du tableau (TL1B) — classes préfixées « board-cards » et « reminders- » ; jetons de styles.css seulement. */
+@layer ecrans {
+/* Cartes du tableau (TL1B) — classes préfixées « board-cards » et « reminders- » ; jetons de jetons.css seulement. */
 .board-cards-group h4 { font-size: 0.9rem; margin: var(--space-2) 0 var(--space-1); }
 .reminders-cards-count { display: inline-block; padding: 0 var(--space-2); border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); font-weight: 700; font-size: 0.86rem; }
 .reminders-lead { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; min-height: 24px; }
 .reminders-lead select { min-height: 28px; font: inherit; }
+}

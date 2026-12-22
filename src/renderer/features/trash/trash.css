@@ -1,4 +1,5 @@
-/* Module Corbeille (A4) — classes préfixées « trash- » ; jetons de styles.css seulement. */
+@layer ecrans {
+/* Module Corbeille (A4) — classes préfixées « trash- » ; jetons de jetons.css seulement. */
 .trash-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
 .trash-heading { font-size: 1.1rem; margin: 0; }
 .trash-heading:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
@@ -15,3 +16,8 @@
 .trash-action { white-space: normal; }
 .trash-action .btn { min-height: 28px; min-width: 24px; }
 .trash-reason { display: block; margin-top: var(--space-1); max-width: 28ch; }
+}
+/* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
+@layer apparence {
+.trash-table .ref { font-weight: 700; }
+}

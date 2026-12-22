@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Packs d'éléments (chantier G, mission 2) — classes préfixées « packs- ». */
 .packs-split { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.4fr); gap: 20px; align-items: start; }
 .packs-table tr.packs-selected td { background: var(--primary-soft); }
@@ -16,3 +17,4 @@
 .packs-compare-box { display: grid; gap: 2px; margin: 6px 0; }
 .packs-result { display: grid; gap: 6px; justify-items: start; }
 @media (max-width: 1100px) { .packs-split { grid-template-columns: 1fr; } }
+}

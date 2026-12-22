@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Onglet « Ressources » et fiche ressource (BAO-5). Reprend les blocs et tableaux du module finance. */
 .resources-parts {
   display: grid;
@@ -44,4 +45,5 @@
 }
 .resources-card dd {
   margin: 0;
+}
 }

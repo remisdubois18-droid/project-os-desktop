@@ -17,7 +17,6 @@
  */
 import { MoreHelp } from '../../../components/MoreHelp';
 import { Gantt, type IApi, type ITask } from '@svar-ui/react-gantt';
-import '@svar-ui/react-gantt/style.css';
 import './gantt-recalc.css';
 import './gantt-plan.css';
 import './gantt-actual.css';

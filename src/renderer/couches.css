@@ -1,0 +1,18 @@
+/*
+ * Ordre des feuilles de style (charte : docs/ergonomie/CHARTE.md, « Couches »). Première feuille importée par main.tsx : la
+ * couche de droite l'emporte toujours sur celle de gauche, quels que soient la précision des sélecteurs et l'ordre de chargement.
+ *
+ * - tiers         : feuilles des composants externes (Gantt, schémas), importées avec `layer(tiers)` ;
+ * - jetons        : variables (jetons.css) ;
+ * - base          : éléments et composants communs (styles.css) ;
+ * - ecrans        : feuille propre à un écran ou à un composant (`@layer ecrans { … }` dans le fichier) ;
+ * - apparence     : direction « claire et aérée » (apparence.css) ;
+ * - accessibilite : corrections d'accessibilité (accessibilite.css), toujours devant l'apparence.
+ *
+ * Une règle hors couche passerait devant toutes les autres : refusé par tests/unit-web/charte-apparence.test.ts.
+ */
+@layer tiers, jetons, base, ecrans, apparence, accessibilite;
+@import './jetons.css' layer(jetons);
+@import './styles.css' layer(base);
+@import './apparence.css' layer(apparence);
+@import './accessibilite.css' layer(accessibilite);

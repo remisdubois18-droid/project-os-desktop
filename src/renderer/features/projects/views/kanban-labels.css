@@ -1,3 +1,4 @@
+@layer ecrans {
 /*
  * Étiquettes du tableau Kanban (D2a) : pastilles, palette de huit couleurs nommées et fenêtre « Étiquettes ». Le nom de
  * l'étiquette est toujours écrit sur la pastille ; la couleur ne porte jamais le sens seule. Chaque couleur est un trio
@@ -39,3 +40,4 @@
 .kanban-labels-confirm p { margin: 0; }
 .kanban-labels-error { color: var(--danger); margin: 0; }
 .kanban-labels-limited { margin: 0; }
+}

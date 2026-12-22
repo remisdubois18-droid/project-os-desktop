@@ -57,6 +57,8 @@ describe('SVAR React Gantt : édition gratuite seulement', () => {
     expect(css).not.toMatch(/url\(\s*['"]?https?:/);
     expect(css).not.toContain('cdn.svar.dev');
     const ours = readFileSync(join(dir, 'gantt.css'), 'utf8');
-    expect(code(ours)).not.toMatch(/url\(|@import|@font-face|https?:/);
+    // Seul import : la feuille du composant, rangée dans la couche « tiers » (docs/ergonomie/CHARTE.md, « Couches »).
+    expect([...code(ours).matchAll(/@import[^;]*;/g)].map((m) => m[0])).toEqual(["@import '@svar-ui/react-gantt/style.css' layer(tiers);"]);
+    expect(code(ours)).not.toMatch(/url\(|@font-face|https?:/);
   });
 });

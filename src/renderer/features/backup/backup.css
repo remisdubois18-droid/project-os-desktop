@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Module « backup » — classes préfixées backup-. */
 .backup-grid {
   display: grid;
@@ -23,7 +24,6 @@
 }
 .backup-result {
   margin: 16px 0;
-  border-left: 4px solid var(--success);
 }
 .backup-path {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -152,7 +152,7 @@
   margin: 8px 0;
 }
 .backup-rotation-note {
-  margin: 8px 0;
+  margin-top: 8px;
 }
 .backup-fresh-banner {
   margin: 0 0 12px;
@@ -160,4 +160,5 @@
 /* Barre d'un passage programmé en tête des autres écrans (§ 4.A 6) : même espacement que le rappel de fraîcheur. */
 .backup-scheduled-banner .backup-progress {
   margin: 0 0 12px;
+}
 }

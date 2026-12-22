@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Module « Dossiers à autoriser » — classes préfixées « mounts- » (ne pas modifier styles.css). */
 .mounts-header { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; margin-bottom: 10px; }
 .mounts-header > div:first-child { min-width: 0; flex: 1; }
@@ -8,3 +9,4 @@
 .mounts-row-text { min-width: 0; flex: 1 1 18rem; }
 .mounts-warning { border-left: 3px solid var(--warning); padding-left: 10px; }
 .mounts-status { color: var(--success, #166534); }
+}

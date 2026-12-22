@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Rubrique « Durées de conservation » (FDP-09, D-469) : espace entre les trois cadres. */
 .retention-page {
   display: grid;
@@ -11,10 +12,11 @@
 
 /* Bandeaux en tête d'écran, alignés sur ceux de la sauvegarde. */
 .retention-banner {
-  margin: 16px 36px 0;
+  margin: 16px 36px 12px;
 }
 @media (max-width: 720px) {
   .retention-banner {
-    margin: 12px 12px 0;
+    margin: 12px;
   }
+}
 }
