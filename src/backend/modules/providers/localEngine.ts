@@ -9,13 +9,13 @@
  * (SEC-A-2).
  */
 import { nodeProcessHost, type NodeChild } from '../../util/node-process';
-import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOCAL_STT_PASSAGES_SUFFIX } from '../../../core/contracts/api/recordings';
 import { LOCAL_STT_DEFAULT_TIMEOUT_MS, LOCAL_STT_MODEL_FILES, LOCAL_STT_VAD_FILE } from '../../../core/providers/localStt';
 import { appIsPackaged } from '../../app/packaged';
 import { distrustStationModel, stationModelDir, stationModelReady, verifiedModelProblem } from './localModel';
+import { sha256 } from '../../util/hash';
 
 /** Dossier des réglages du poste (modèle rangé sur le poste, D-334) : posé par le module à la création des gestionnaires. */
 let stationDir: string | null = null;
@@ -184,7 +184,7 @@ export function workerIntegrityProblem(path: string, expected: string | null = e
   if (!expected) return 'l’empreinte attendue du moteur manque dans cette construction';
   let actual: string;
   try {
-    actual = createHash('sha256').update(readFileSync(path)).digest('hex');
+    actual = sha256(readFileSync(path));
   } catch {
     return 'le script du moteur est illisible';
   }

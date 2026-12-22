@@ -140,7 +140,7 @@ const DEF = quartier();
 const de = 'de la règle de la méthode « Petit montant »';
 type RuleProps = Parameters<typeof RuleSentence>[0];
 const phrase = (def: MethodDefinition = DEF, over: Partial<RuleProps> = {}) =>
-  rendre(RuleSentence, { def, rule: def.conditionalRules![0]!, canEdit: true, onChange: () => undefined, onDuplicate: () => undefined, onRemove: () => undefined, ...over } as RuleProps);
+  rendre(RuleSentence, { def, rule: def.conditionalRules![0]!, onChange: () => undefined, onDuplicate: () => undefined, onRemove: () => undefined, ...over } as RuleProps);
 const avecQuand = (when: Souple): MethodDefinition => ({ ...structuredClone(DEF), conditionalRules: [{ ...structuredClone(DEF.conditionalRules![0]!), when }] }) as MethodDefinition;
 
 beforeEach(() => fake.unmount());
@@ -222,11 +222,6 @@ describe('D1 — « Montant estimé » est inférieur à « 40 000 », à l’é
     expect(lister(comparaison)).toEqual(['est', 'est inférieur à']);
     expect(texte(arbre)).toContain('« Montant estimé » n’est ni un nombre ni une date : « est inférieur à » ne s’applique pas.');
   });
-  it('lecture seule : la phrase et la note, aucune liste', () => {
-    const arbre = phrase(DEF, { canEdit: false });
-    expect(findAll(arbre, (e) => e.type === 'select')).toHaveLength(0);
-    expect(texte(arbre)).toContain('Sans réponse à « Montant estimé »');
-  });
 });
 
 describe('D2 — « Ajouter le type « Réunion » » à côté de l’alerte', () => {
@@ -239,8 +234,8 @@ describe('D2 — « Ajouter le type « Réunion » » à côté de l’alerte', 
   };
   const etape = (def: MethodDefinition) => def.phases[0]!.key;
   type MeetProps = Parameters<typeof StepMeetings>[0];
-  const monte = (def: MethodDefinition, onChange: (d: MethodDefinition) => void = () => undefined, canEdit = true) =>
-    rendre(StepMeetings, { def, stepKey: etape(def), canEdit, onChange, withAttendanceOption: false } as MeetProps);
+  const monte = (def: MethodDefinition, onChange: (d: MethodDefinition) => void = () => undefined) =>
+    rendre(StepMeetings, { def, stepKey: etape(def), onChange, withAttendanceOption: false } as MeetProps);
   const ALERTE = 'Ajoutez d’abord une sorte d’élément « réunion » pour porter les réunions attendues.';
   const BOUTON = 'Ajouter le type « Réunion »';
 
@@ -283,10 +278,6 @@ describe('D2 — « Ajouter le type « Réunion » » à côté de l’alerte', 
     arbre = monte(plein);
     expect(texte(findAll(arbre, (e) => e.props.role === 'alert')[0])).toContain('réunions attendues au plus');
     expect(bouton(arbre, BOUTON)).toBeUndefined();
-  });
-  it('lecture seule : aucun bouton', () => {
-    const arbre = monte(sansReunion(), () => undefined, false);
-    expect(findAll(arbre, (e) => e.type === Button)).toHaveLength(0);
   });
 });
 

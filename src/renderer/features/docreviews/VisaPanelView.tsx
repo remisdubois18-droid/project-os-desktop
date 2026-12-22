@@ -1,7 +1,7 @@
 /**
  * Encart « Visas » de la fiche d'un document (BAO-21, étape 3 ; UC-27, UC-36) : présentation seule, rendu statique essayé. L'état
  * est **écrit** (« 2 visas sur 3, 1 réserve »), jamais seulement une couleur. Les gestes proposés sont ceux que les gardes du noyau
- * permettent à la personne de l'écran ; rien n'est dit des droits d'une autre personne. Aucun bouton ne valide le document.
+ * permettent à la personne de l'écran. Aucun bouton ne valide le document.
  * Tranche j2b (D-291, Q23) : « 3 sections à rédiger dans la version 2 — le visa reste possible », près de la version à viser et
  * sur chaque circuit, quand le nombre est lu (jamais supposé nul).
  */
@@ -18,7 +18,6 @@ import {
   VISAS_NONE,
   VISAS_NOT_DECIDING,
   VISAS_NO_VERSIONS,
-  VISAS_NO_WRITE,
   VISAS_OPEN,
   VISAS_REVIEWERS_FIXED,
   VISAS_TITLE,
@@ -46,17 +45,14 @@ import {
 } from './visa-model';
 
 export interface VisaPanelViewProps {
-  /** `null` : visas non lus par le compte (l'encart s'abstient, sans appel refusé). */
-  list: DocReviewList | null;
-  /** Versions du document ; `null` : non lues. */
-  versions: readonly VersionChoice[] | null;
+  list: DocReviewList;
+  /** Versions du document. */
+  versions: readonly VersionChoice[];
   currentVersion: number | null;
   /** Sections « à rédiger » par numéro de version (j2b) ; absent ou version absente : rien n'est dit. */
   sections?: ReadonlyMap<number, number> | null;
   /** Rôles du projet (s24a, nature de l'avis) ; absent ou `null` : non lus, rien n'est dit et l'encart est celui d'avant. */
   roles?: readonly ProjectRoleView[] | null;
-  /** Le compte a l'écriture des documents (les gardes du noyau décident ensuite de chaque geste). */
-  canWrite: boolean;
   /** Jour d'aujourd'hui (j4b, « Date du visa reçu » proposée) ; absent : lu à l'horloge de l'écran. */
   today?: string;
   mode: VisaMode;
@@ -236,7 +232,7 @@ function OpenForm({ mode, versions, sections, busy, fieldError, onMode, onSubmit
         disabled={busy}
         data-testid="visa-open-add"
         onClick={() => {
-          const added = addNamedReviewer(d, null);
+          const added = addNamedReviewer(d);
           set(added.draft, added.issue);
         }}
       >
@@ -275,18 +271,20 @@ function OpenForm({ mode, versions, sections, busy, fieldError, onMode, onSubmit
   );
 }
 
+/** Lecture des visas en échec : dite, jamais prise pour « aucun circuit ». */
+export function VisasUnread() {
+  return (
+    <section className="doc-visas" aria-label={VISAS_TITLE} data-testid="visa-panel">
+      <h3>{VISAS_TITLE}</h3>
+      <p className="muted small" data-testid="visa-unread">
+        {VISAS_UNREAD}
+      </p>
+    </section>
+  );
+}
+
 export function VisaPanelView(p: VisaPanelViewProps) {
   const { list, mode } = p;
-  if (list === null) {
-    return (
-      <section className="doc-visas" aria-label={VISAS_TITLE} data-testid="visa-panel">
-        <h3>{VISAS_TITLE}</h3>
-        <p className="muted small" data-testid="visa-unread">
-          {VISAS_UNREAD}
-        </p>
-      </section>
-    );
-  }
   const current = openCircuit(list);
   const past = list.circuits.filter((c) => c !== current);
   const editing = mode.kind === 'visa' ? (current?.reviewers.find((r) => r.id === mode.reviewerId) ?? null) : null;
@@ -307,7 +305,7 @@ export function VisaPanelView(p: VisaPanelViewProps) {
           sections={p.sections}
           roles={p.roles}
           renderActions={(r) =>
-            p.canWrite && idle
+            idle
               ? reviewerActions(r).map((a) => (
                   <Button key={a.action} size="sm" disabled={p.busy} data-testid={`visa-${a.action}-${r.id}`} onClick={() => p.onMode({ kind: 'visa', action: a.action, reviewerId: r.id, draft: a.action === 'change' ? emptyVisaDraft(r, p.today ?? localToday()) : emptyVisaDraft(undefined, a.action === 'inscribe' ? (p.today ?? localToday()) : '') })}>
                     {a.label}
@@ -318,7 +316,7 @@ export function VisaPanelView(p: VisaPanelViewProps) {
         />
       )}
       {mode.kind === 'visa' && editing && <VisaForm name={editing.name} mode={mode} inscribed={editing.inscribed} receivedHint={receivedOnHint(editing)} busy={p.busy} fieldError={p.fieldError} onMode={p.onMode} onSubmit={p.onSubmit} />}
-      {mode.kind === 'open' && p.versions && <OpenForm mode={mode} versions={p.versions} sections={p.sections} busy={p.busy} fieldError={p.fieldError} onMode={p.onMode} onSubmit={p.onSubmit} />}
+      {mode.kind === 'open' && <OpenForm mode={mode} versions={p.versions} sections={p.sections} busy={p.busy} fieldError={p.fieldError} onMode={p.onMode} onSubmit={p.onSubmit} />}
       {mode.kind === 'end' && (
         <div className="doc-visas-form" role="group" aria-label={mode.end === 'close' ? VISAS_CLOSE : VISAS_WITHDRAW} data-testid="visa-end-confirm">
           <p>{VISAS_END_TEXT[mode.end]}</p>
@@ -333,7 +331,7 @@ export function VisaPanelView(p: VisaPanelViewProps) {
         </div>
       )}
       <ErrorBanner error={p.error} />
-      {p.canWrite && idle && current && (
+      {idle && current && (
         <div className="doc-visas-actions">
           <Button size="sm" disabled={p.busy} data-testid="visa-close" onClick={() => p.onMode({ kind: 'end', end: 'close', circuitId: current.id })}>
             {VISAS_CLOSE}
@@ -343,13 +341,12 @@ export function VisaPanelView(p: VisaPanelViewProps) {
           </Button>
         </div>
       )}
-      {p.canWrite && idle && !current && p.versions && p.versions.length > 0 && (
-        <Button size="sm" disabled={p.busy} data-testid="visa-open" onClick={() => p.onMode({ kind: 'open', draft: emptyOpenDraft(p.versions!, p.currentVersion) })}>
+      {idle && !current && p.versions.length > 0 && (
+        <Button size="sm" disabled={p.busy} data-testid="visa-open" onClick={() => p.onMode({ kind: 'open', draft: emptyOpenDraft(p.versions, p.currentVersion) })}>
           {VISAS_OPEN}
         </Button>
       )}
-      {p.canWrite && !current && (!p.versions || p.versions.length === 0) && <p className="muted small">{VISAS_NO_VERSIONS}</p>}
-      {!p.canWrite && <p className="muted small">{VISAS_NO_WRITE}</p>}
+      {!current && p.versions.length === 0 && <p className="muted small">{VISAS_NO_VERSIONS}</p>}
       {past.length > 0 && (
         <details className="doc-visas-past" data-testid="visa-past">
           <summary>Circuits précédents ({past.length})</summary>

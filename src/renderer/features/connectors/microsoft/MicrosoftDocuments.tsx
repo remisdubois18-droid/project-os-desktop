@@ -6,12 +6,13 @@
  */
 import { useId, useState } from 'react';
 import type { M365Account, M365DepositPreview, M365Folder, M365Place } from '../../../../core/contracts/api/connectors';
+import { formatSize } from '../../../../core/domain/text';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../../components/ui';
-import { useRun } from './shared';
+import { useRunner } from '../../../components/use-runner';
 
-const sizeOf = (n: number | null) => (n === null ? '' : n < 1024 ? `${n} o` : n < 1024 * 1024 ? `${Math.round(n / 1024)} Ko` : `${(n / 1024 / 1024).toFixed(1)} Mo`);
+const sizeOf = (n: number | null) => (n === null ? '' : formatSize(n));
 
 function Deposit({ account, folder, onDone }: { account: M365Account; folder: M365Folder; onDone: () => void }) {
   const uid = useId();
@@ -25,7 +26,7 @@ function Deposit({ account, folder, onDone }: { account: M365Account; folder: M3
   const [consent, setConsent] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [remoteName, setRemoteName] = useState('');
-  const [busy, error, run] = useRun();
+  const { busy, error, run } = useRunner();
   const named = remoteName.trim();
   const input = { id: account.id, projectId: chosen, documentId: doc, driveId: folder.driveId, folderId: folder.folderId, ...(named ? { remoteName: named } : {}) };
   const reset = () => {
@@ -111,7 +112,7 @@ export function MicrosoftDocuments({ account }: { account: M365Account }) {
   const [problems, setProblems] = useState<string[]>([]);
   const [folder, setFolder] = useState<M365Folder | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [busy, error, run] = useRun();
+  const { busy, error, run } = useRunner();
   const look = (siteSearch?: string) =>
     run(async () => {
       const r = await call('connectors.m365Places', { id: account.id, ...(siteSearch ? { siteSearch } : {}) });

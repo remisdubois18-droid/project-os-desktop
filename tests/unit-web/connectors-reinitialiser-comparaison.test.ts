@@ -56,7 +56,7 @@ describe('CF-Tb : sortie proposée après un refus de la clé de comparaison', (
     const text = plain(html);
     expect(text).toContain('Aucun lien n’est supprimé et aucun objet n’est modifié');
     expect(text).toContain('les champs dont les deux valeurs diffèrent seront à arbitrer');
-    expect(text).toContain('réservée à l’administration');
+    expect(text).toContain('Cette action est inscrite au Journal.');
     expect(buttons(html)).toEqual(['Confirmer la réinitialisation', 'Annuler']);
     expect(html).toContain('role="alertdialog"');
     expect(buttons(offer('running'))).toEqual(['Réinitialisation en cours…']);

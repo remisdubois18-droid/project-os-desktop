@@ -1,7 +1,7 @@
 /**
  * Lignes en attente d'une synchronisation (fiche `connecteurs-familles` v11, tranche CF-E0) : lignes signalées
  * (`signal` : ligne disparue du fichier, objet supprimé…) et lignes en erreur (`error` : seconde ligne d'une référence
- * en double, ligne invalide, refus d'accès ou de droit…). Elles ne sont pas écrites ; l'écran les cite pour que
+ * en double, ligne invalide…). Elles ne sont pas écrites ; l'écran les cite pour que
  * « Rien à synchroniser » ou « Synchronisation appliquée » ne les taise pas.
  *
  * Règle des messages face au filtre d'accès (R9 c de la fiche) : la liste est calculée **seulement** à partir des

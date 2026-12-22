@@ -32,8 +32,8 @@ const person = (name: string, account: string | null, over: Record<string, unkno
 const calendars = (people: ReturnType<typeof person>[], team: WorkcalCalendars['team'] = null): WorkcalCalendars => ({ team, people, project: null }) as never;
 
 describe('CAL-f — choix des jours d’une carte (Q1 : la personne, sinon l’équipe ; PD-4 : jamais deviner)', () => {
-  const full = (people: ReturnType<typeof person>[], team: WorkcalCalendars['team'] = null) => dueDaysFrom({ calendars: calendars(people, team), readsPeople: true, me: 'Camille' }, TODAY);
-  it('compte qui lit tout l’espace : les jours de la personne nommée, sinon ceux de l’équipe, l’origine dite', () => {
+  const full = (people: ReturnType<typeof person>[], team: WorkcalCalendars['team'] = null) => dueDaysFrom(calendars(people, team), TODAY);
+  it('les jours de la personne nommée, sinon ceux de l’équipe, l’origine dite', () => {
     const days = full([person('Paul', null, { off: off('2026-08-06') })]);
     const paul = days('Paul');
     expect(paul.ok && paul.origin).toBe('jours de Paul');
@@ -47,21 +47,7 @@ describe('CAL-f — choix des jours d’une carte (Q1 : la personne, sinon l’�
     const r = full([person('Paul', null)])(' Paul ');
     expect(r.ok && r.origin).toBe('jours de Paul');
   });
-  it('compte limité (ne lit pas workcal.people) : ses propres jours et ceux de l’équipe ; la carte d’une autre personne : jours non lus', () => {
-    const days = dueDaysFrom({ calendars: calendars([person('Camille', 'a1')]), readsPeople: false, me: 'Camille' }, TODAY);
-    const own = days('Camille');
-    expect(own.ok && own.origin).toBe('jours de Camille');
-    const team = days(null);
-    expect(team.ok && team.origin).toBe('lundi à vendredi hors fériés, jours de départ');
-    expect(days('Paul')).toEqual({ ok: false, why: 'les jours de travail de Paul ne se lisent pas depuis ce compte' });
-  });
-  it('compte limité sans jours notés pour lui-même : ses jours sont ceux de l’équipe (il se lit lui-même), pas « non lus »', () => {
-    const days = dueDaysFrom({ calendars: calendars([]), readsPeople: false, me: 'Camille' }, TODAY);
-    const r = days('Camille');
-    expect(r.ok && r.origin).toBe('lundi à vendredi hors fériés, jours de départ');
-    expect(days('Paul').ok).toBe(false);
-  });
-  it('jours non lus (refus, échec) : rien n’est deviné, aucune exception', () => {
+  it('jours non lus (échec) : rien n’est deviné, aucune exception', () => {
     const days = dueDaysFrom(null, TODAY);
     for (const who of [null, 'Paul']) expect(days(who)).toEqual({ ok: false, why: DUE_DAYS_UNREAD });
   });

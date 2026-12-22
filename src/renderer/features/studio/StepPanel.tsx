@@ -1,8 +1,7 @@
 /**
  * Panneau de l'étape choisie (SM-09, §17, E06) : nom et couleur, documents, réunions (un seul bloc, STU-18), points de validation
  * (la sortie, puis les points ajoutés : SM-14), activités.
- * Titre mis au point à l'ouverture ; Échap rend le focus à l'étape de la frise. Aucune clé ni JSON à l'écran. Sans droit
- * d'écrire, le nom est du texte et rien ne s'édite.
+ * Titre mis au point à l'ouverture ; Échap rend le focus à l'étape de la frise. Aucune clé ni JSON à l'écran.
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { STARTER_MODULE_ID, type MethodDefinition, type MilestoneDef, type ObjectTypeDef } from '../../../core/contracts/method';
@@ -39,7 +38,6 @@ function starterLines(def: MethodDefinition, stepKey: string): StarterLine[] {
 export function StepPanel({
   def,
   stepKey,
-  canEdit,
   onRename,
   onChangeDef,
   onOpenSettings,
@@ -49,10 +47,9 @@ export function StepPanel({
 }: {
   def: MethodDefinition;
   stepKey: string;
-  canEdit: boolean;
   onRename: (label: string) => void;
-  /** Remplace la méthode (points de validation et couleur de l'étape, SM-14) ; sans lui, le panneau reste en lecture. */
-  onChangeDef?: (def: MethodDefinition) => void;
+  /** Remplace la méthode (points de validation et couleur de l'étape, SM-14). */
+  onChangeDef: (def: MethodDefinition) => void;
   onOpenSettings: () => void;
   /** Échap dans le panneau : le focus retourne à l'étape de la frise. */
   onEscape?: () => void;
@@ -102,18 +99,16 @@ export function StepPanel({
       </h2>
       {/* ERG-20 : le nom et la couleur de l'étape sur une même ligne, avant tout le reste. */}
       <div className="studio-step-identity">
-        {canEdit && (
-          <div className="studio-label studio-step-name">
-            <label htmlFor={nameId}>{FRISE.stepName}</label>
-            <input id={nameId} ref={name} value={step.label} maxLength={120} aria-describedby={sameName ? `${nameId}-same` : undefined} onChange={(e) => onRename(e.target.value)} />
-            {sameName && (
-              <span className="hint studio-hint-warning" id={`${nameId}-same`} role="status" data-same-step-name>
-                {duplicateStepLabelMessage(step.label)}
-              </span>
-            )}
-          </div>
-        )}
-        <StepColor def={def} stepKey={stepKey} canEdit={canEdit && onChangeDef !== undefined} onChange={onChangeDef ?? (() => undefined)} />
+        <div className="studio-label studio-step-name">
+          <label htmlFor={nameId}>{FRISE.stepName}</label>
+          <input id={nameId} ref={name} value={step.label} maxLength={120} aria-describedby={sameName ? `${nameId}-same` : undefined} onChange={(e) => onRename(e.target.value)} />
+          {sameName && (
+            <span className="hint studio-hint-warning" id={`${nameId}-same`} role="status" data-same-step-name>
+              {duplicateStepLabelMessage(step.label)}
+            </span>
+          )}
+        </div>
+        <StepColor def={def} stepKey={stepKey} onChange={onChangeDef} />
       </div>
       <h3>Documents à fournir</h3>
       {documents.length === 0 ? (
@@ -125,21 +120,20 @@ export function StepPanel({
           ))}
         </ul>
       )}
-      <StepDeliverables def={def} stepKey={stepKey} canEdit={canEdit && onChangeDef !== undefined} onChange={onChangeDef ?? (() => undefined)} />
+      <StepDeliverables def={def} stepKey={stepKey} onChange={onChangeDef} />
       {def.phases[def.phases.length - 1]?.key === stepKey && (
-        <StepDeliverables def={def} stepKey={null} canEdit={canEdit && onChangeDef !== undefined} onChange={onChangeDef ?? (() => undefined)} />
+        <StepDeliverables def={def} stepKey={null} onChange={onChangeDef} />
       )}
       {/* STU-18 : un seul bloc pour les réunions de l'étape ; les réunions créées au départ du projet y sont dites, s'il y en a. */}
       <StepMeetings
         def={def}
         stepKey={stepKey}
-        canEdit={canEdit && onChangeDef !== undefined}
-        onChange={onChangeDef ?? (() => undefined)}
+        onChange={onChangeDef}
         withAttendanceOption={def.phases[0]?.key === stepKey}
         starters={meetings.map((m) => m.title)}
       />
       {def.phases[def.phases.length - 1]?.key === stepKey && (
-        <StepMeetings def={def} stepKey={null} canEdit={canEdit && onChangeDef !== undefined} onChange={onChangeDef ?? (() => undefined)} withAttendanceOption={false} />
+        <StepMeetings def={def} stepKey={null} onChange={onChangeDef} withAttendanceOption={false} />
       )}
       <h3>Points de validation</h3>
       {exit ? (
@@ -155,8 +149,8 @@ export function StepPanel({
       ) : (
         <p className="muted">Le passage à l’étape suivante se décide sans prérequis propres à la sortie.</p>
       )}
-      <StepPoints def={def} stepKey={stepKey} canEdit={canEdit && onChangeDef !== undefined} onChange={onChangeDef ?? (() => undefined)} />
-      <StepDeciders def={def} stepKey={stepKey} canEdit={canEdit && onChangeDef !== undefined} onChange={onChangeDef ?? (() => undefined)} />
+      <StepPoints def={def} stepKey={stepKey} onChange={onChangeDef} />
+      <StepDeciders def={def} stepKey={stepKey} onChange={onChangeDef} />
       <h3>Activités</h3>
       {activities.length + startActivities.length === 0 ? (
         <p className="muted">Aucune activité attendue ni proposée au départ.</p>
@@ -185,7 +179,7 @@ export function StepPanel({
  * Identifiants au chemin du contrat (`phases[i].points[j].deciderRole`, `closure.deciderRole`) : une erreur de validation y mène.
  * Un rôle cité mais absent de la méthode reste affiché (« Rôle absent de la méthode ») pour être corrigé, jamais effacé en silence.
  */
-function StepDeciders({ def, stepKey, canEdit, onChange }: { def: MethodDefinition; stepKey: string; canEdit: boolean; onChange: (def: MethodDefinition) => void }) {
+function StepDeciders({ def, stepKey, onChange }: { def: MethodDefinition; stepKey: string; onChange: (def: MethodDefinition) => void }) {
   const [refusal, setRefusal] = useState<string | null>(null);
   const index = def.phases.findIndex((p) => p.key === stepKey);
   const step = def.phases[index];
@@ -243,8 +237,8 @@ function StepDeciders({ def, stepKey, canEdit, onChange }: { def: MethodDefiniti
           {refusal}
         </p>
       )}
-      {canEdit && roles.length === 0 && <p className="muted small">Déclarez d’abord un rôle de projet (réglages avancés, partie « Étapes », fiche « Rôles de projet ») pour désigner un décideur.</p>}
-      {canEdit && roles.length > 0 ? (
+      {roles.length === 0 && <p className="muted small">Déclarez d’abord un rôle de projet (réglages avancés, partie « Étapes », fiche « Rôles de projet ») pour désigner un décideur.</p>}
+      {roles.length > 0 ? (
         lines.map((l) => (
           <div key={l.id}>
             <div className="studio-label">
@@ -287,7 +281,7 @@ interface DeciderLine {
   name: string;
 }
 
-/** Approbation d'un jalon en lecture seule (mandat D-288, EXT-A-4) : rien pour un jalon indicatif (texte d'avant). */
+/** Approbation d'un jalon en toutes lettres (mandat D-288, EXT-A-4) : rien pour un jalon indicatif (texte d'avant). */
 export function approvalWords(def: MethodDefinition, m: MilestoneDef | undefined): string {
   if (m?.approval !== 'reserved' || !m.deciderRole) return '';
   const labels = (m.delegateRoles ?? []).map((k) => def.projectRoles?.find((r) => r.key === k)?.label ?? 'Rôle absent de la méthode');
@@ -359,7 +353,7 @@ export function MilestoneApprovalControls({
               {r.label}
             </label>
           ))}
-          <span className="hint">Le compte attribué à un délégataire décide à la place du titulaire, avec un motif gardé avec la décision.</span>
+          <span className="hint">La personne qui tient un rôle de délégataire décide à la place du titulaire, avec un motif gardé avec la décision.</span>
         </fieldset>
       )}
       {refusal && (

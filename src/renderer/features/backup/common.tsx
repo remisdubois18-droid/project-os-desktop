@@ -2,40 +2,17 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import type { BackupInspection, BackupProgress } from '../../../core/contracts/api/backup';
 import type { BackupSummary } from '../../../core/backup/format';
-import { formatBytesFr } from '../../../core/backup/errors';
+import { formatSize } from '../../../core/domain/text';
 import { call, toApiError } from '../../api/client';
 import { MoreHelp } from '../../components/MoreHelp';
 import { Button, formatDateTime } from '../../components/ui';
 import { plural } from '../../components/text';
 import { Sign } from '../../components/icons';
 
-/**
- * Droit de lire la sauvegarde programmée (`backup.scheduleGet`) ou sa fraîcheur (`backup.freshness`) : toujours acquis en V1 (sans
- * comptes ni droits, D-428). Gardé comme point unique des cartes de l'écran.
- */
-export function useScheduleAccess(method: 'backup.scheduleGet' | 'backup.freshness'): { known: boolean; allowed: boolean } {
-  return useBackupAccess(method);
-}
-
-/** Même réponse pour les cartes de l'écran (`backup.create`, `backup.restore`, `backup.exportData`…) : toujours permises en V1. */
-export function useBackupAccess(_method: 'backup.scheduleGet' | 'backup.freshness' | 'backup.create' | 'backup.restore' | 'backup.exportData' | 'backup.diagnoseDocuments'): { known: boolean; allowed: boolean } {
-  return { known: true, allowed: true };
-}
-
-/** Phrase qui dit pourquoi des cartes manquent (sans nom de méthode) ; `null` si aucune ne manque ou si les droits ne sont pas lus. */
-export function missingBackupActionsText(missing: { save: boolean; restore: boolean; exportData: boolean }): string | null {
-  const parts = [missing.save && 'de sauvegarder cet espace', missing.restore && 'de restaurer une sauvegarde', missing.exportData && 'd’exporter les données'].filter((x): x is string => !!x);
-  if (parts.length === 0) return null;
-  const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} ni ${parts[parts.length - 1]}`;
-  return `Votre compte n’a pas le droit ${list}.`;
-}
-
 export const BACKUP_FILTERS = [{ name: 'Sauvegarde Project OS', extensions: ['posbackup'] }];
 
 /** Extension proposée pour l'export **chiffré** (enveloppe POSENC, pas du JSON lisible ; REV-DE-2, SAV-1). */
 export const EXPORT_EXTENSION = 'posexport';
-
-export const formatBytes = formatBytesFr;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -249,9 +226,8 @@ export function cancelledMessage(e: unknown): string {
 }
 
 /**
- * Demande l'annulation de l'opération en cours. Rend le message du refus, sinon `null` : un passage de la sauvegarde
- * programmée ne s'annule qu'avec le droit de sauvegarder l'espace (fiche SAV § 4.A 6) ; le refus est dit à la personne,
- * jamais avalé (revue D-250).
+ * Demande l'annulation de l'opération en cours. Rend le message du refus, sinon `null` : un passage programmé d'un autre
+ * espace ne s'annule que depuis cet espace, et la personne doit le savoir.
  */
 export async function askCancel(): Promise<string | null> {
   try {
@@ -305,7 +281,7 @@ export function OperationProgress({
       <progress max={100} value={pct ?? undefined} aria-label={progress?.scheduled ? `${phase} (sauvegarde programmée)` : phase} />
       <div className="backup-progress-foot">
         <span className="muted small">
-          {progress && progress.totalBytes > 0 ? `${formatBytes(progress.doneBytes)} sur ${formatBytes(progress.totalBytes)}` : 'Préparation…'}
+          {progress && progress.totalBytes > 0 ? `${formatSize(progress.doneBytes)} sur ${formatSize(progress.totalBytes)}` : 'Préparation…'}
           {!head && progress?.currentEntry ? ` · ${progress.currentEntry}` : ''}
         </span>
         <Button

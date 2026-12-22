@@ -1,8 +1,8 @@
 /**
  * Cartes qui se répètent, côté écran (T11c, UC-16, UC-37, UC-42) : à l'**affichage** d'un tableau (la première fois dans cette session pour ce projet),
  * cet écran — sur ce poste seulement — crée la carte des répétitions dont une date est venue (`automation-open.ts`). **Rien ne tourne seul** : pas de
- * minuterie, rien application fermée, rien pour un projet non affiché, rien pour ce qu'un autre poste reçoit. Avant d'écrire, tout se lit **sans trace**
- * (V1 sans comptes ni droits, D-428) : pause du projet, projet clos ou archivé, projet
+ * minuterie, rien application fermée, rien pour un projet non affiché, rien pour ce qu'un autre poste reçoit. Avant d'écrire, tout se lit
+ * d'abord : pause du projet, projet clos ou archivé, projet
  * prêté depuis ce poste (`projectfile.relays`). Dans tous ces cas **aucune écriture, aucune
  * fenêtre de confirmation de prêt**, et le bandeau dit ce qui n'a pas été fait et pourquoi. État propre à chaque projet (L6).
  */
@@ -11,8 +11,8 @@ import type { AutomationState } from '../../../../core/contracts/api/automations
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { call, toApiError } from '../../../api/client';
-import { createMissed, isLentFromHere, LENT_PHRASE, needsDaysBeforePlan, needsDaysForMissed, openBlocker, planOpenings, runOpening, type OpenCall, type OpenCreated, type OpenMissed, type OpenResult, type OpenRights } from './automation-open';
-import { readButtonContext, type RunRights } from './automation-run';
+import { createMissed, isLentFromHere, LENT_PHRASE, needsDaysBeforePlan, needsDaysForMissed, openBlocker, planOpenings, runOpening, type OpenCall, type OpenCreated, type OpenMissed, type OpenResult } from './automation-open';
+import { readButtonContext } from './automation-run';
 import { undoRun } from './automation-undo';
 import { blockedAtOpening, countedDateSaid, createdAtOpening, dueSaid, incomplete, missedCreated, missedDates, notApplicable, overCap, undoKept, undoneOpening } from './automation-repeat-messages';
 import { loadDueDays, STATION } from './use-automations';
@@ -28,28 +28,6 @@ export interface OpenNote {
   lines: string[];
   created: OpenCreated[];
   missed: OpenMissed[];
-}
-
-interface Rights {
-  list: boolean;
-  open: OpenRights;
-  run: RunRights;
-  read: { labels: boolean; done: boolean; templates: boolean };
-}
-
-/** Droits lus **sans trace** (un seul `access.status`, un seul `access.myPermissions`) ; « selon l'élément » compte pour « non » : jamais appliqué à moitié. */
-export async function readOpenRights(projectId: string): Promise<Rights> {
-  // V1 individuelle (D-313) : tout est permis sur ce poste.
-  void projectId;
-  const ok = (_m: string): boolean => true;
-  const press = ok('automation.beginRun') && ok('automation.finishRun') && ok('automation.markUndone');
-  const placeCard = ok('board.placeCard');
-  return {
-    list: ok('automation.list') && ok('board.getTemplates'),
-    open: { create: ok('items.create') && placeCard, placeCard, readLabels: ok('label.get'), attachLabels: ok('label.attach'), addEntries: ok('checklist.add'), edit: ok('items.update'), press },
-    run: { place: placeCard, setDone: ok('board.setDone'), labels: ok('label.attach') && ok('label.detach'), edit: ok('items.update'), archive: ok('board.archiveCards'), comment: ok('comment.add'), create: ok('items.create') && placeCard, press, restore: ok('board.restoreCards'), readLabels: ok('label.get'), readDone: ok('board.getDone') },
-    read: { labels: ok('label.get'), done: ok('board.getDone'), templates: ok('board.getTemplates') },
-  };
 }
 
 export interface OpenRepeatsUi {
@@ -108,16 +86,14 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
   const open = useCallback(async (): Promise<void> => {
     const cur = live.current;
     try {
-      const r = await readOpenRights(cur.projectId);
-      if (!r.list) return; // le compte ne lit pas les répétitions : rien à faire, rien à dire (aucun appel refusé)
       const pinned: OpenCall = (m, p) => (call as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
       const state = (await call('automation.list', { projectId: cur.projectId })) as AutomationState;
       if (live.current.projectId !== cur.projectId) return;
       const today = toIsoDate(new Date());
       const scope = await readScreenScope();
-      const ctx = await readButtonContext(pinned, { projectId: cur.projectId, viewKey: cur.viewKey, def: cur.def, me: scope.me ?? '', read: r.read });
+      const ctx = await readButtonContext(pinned, { projectId: cur.projectId, viewKey: cur.viewKey, def: cur.def, me: scope.me ?? '' });
       // Jours de travail (CAL-l) : lus AVANT le plan quand une répétition compte en jours de travail (le plan en dépend), et seulement alors.
-      const readDays = () => loadDueDays(scope.me ?? '', today, cur.projectId);
+      const readDays = () => loadDueDays(today, cur.projectId);
       if (needsDaysBeforePlan(state.cardRepeats)) ctx.dueDays = await readDays();
       const planned = planOpenings(ctx, state.cardRepeats, today);
       if (planned.length === 0) return; // rien n'est dû : aucun bandeau
@@ -126,7 +102,7 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
       if (!ctx.dueDays && planned.some((p) => p.notApplicable === null && p.rule.dueOffset !== null)) ctx.dueDays = await readDays();
       // Rien n'est écrit, aucune fenêtre n'est montrée, et le bandeau dit pourquoi.
       const blocked = async (): Promise<string | null> => {
-        const first = openBlocker({ projectPaused: state.paused, writable: cur.writable, canCreate: r.open.create, canPress: r.open.press });
+        const first = openBlocker({ projectPaused: state.paused, writable: cur.writable });
         if (first !== null) return first;
         // Projet donné ou prêté depuis ce poste : l'écriture demanderait une confirmation que personne n'a demandée.
         const relays = (await call('projectfile.relays', {})) as { projectId: string; role: string; state: string }[];
@@ -137,7 +113,7 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
         setNote({ lines: [blockedAtOpening(due, why)], created: [], missed: [] });
         return;
       }
-      const result = await runOpening(pinned, { ctx, repeats: state.cardRepeats, today, station: STATION, rights: r.open });
+      const result = await runOpening(pinned, { ctx, repeats: state.cardRepeats, today, station: STATION });
       if (live.current.projectId !== cur.projectId) return;
       const lines = linesOf(result, () => '');
       if (lines.length > 0) setNote({ lines, created: result.created, missed: result.missed });
@@ -158,15 +134,14 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
     if (made.length === 0) return;
     setBusy(true);
     try {
-      const r = await readOpenRights(cur.projectId);
       const pinned: OpenCall = (m, p) => (call as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
       const scope = await readScreenScope();
-      const ctx = await readButtonContext(pinned, { projectId: cur.projectId, viewKey: cur.viewKey, def: cur.def, me: scope.me ?? '', read: r.read });
+      const ctx = await readButtonContext(pinned, { projectId: cur.projectId, viewKey: cur.viewKey, def: cur.def, me: scope.me ?? '' });
       let restored = 0;
       const kept: string[] = [];
       for (const c of made) {
         if (!c.run) continue;
-        const out = await undoRun(pinned, { ctx, runId: c.run.id, effects: { cards: [{ id: c.item.id, created: true, changes: [] }] }, rights: r.run, read: r.read });
+        const out = await undoRun(pinned, { ctx, runId: c.run.id, effects: { cards: [{ id: c.item.id, created: true, changes: [] }] } });
         restored += out.restored;
         for (const k of out.kept) kept.push(`${k.ref} : ${k.why}`);
         if (out.failure) kept.push(out.failure);
@@ -185,14 +160,13 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
     if (wanted.length === 0) return;
     setBusy(true);
     try {
-      const r = await readOpenRights(cur.projectId);
       const pinned: OpenCall = (m, p) => (call as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
       const state = (await call('automation.list', { projectId: cur.projectId })) as AutomationState;
       const scope = await readScreenScope();
-      const ctx = await readButtonContext(pinned, { projectId: cur.projectId, viewKey: cur.viewKey, def: cur.def, me: scope.me ?? '', read: r.read });
+      const ctx = await readButtonContext(pinned, { projectId: cur.projectId, viewKey: cur.viewKey, def: cur.def, me: scope.me ?? '' });
       const today = toIsoDate(new Date());
-      if (needsDaysForMissed(state.cardRepeats, wanted)) ctx.dueDays = await loadDueDays(scope.me ?? '', today, cur.projectId);
-      const out = await createMissed(pinned, { ctx, repeats: state.cardRepeats, today, station: STATION, rights: r.open, missed: wanted });
+      if (needsDaysForMissed(state.cardRepeats, wanted)) ctx.dueDays = await loadDueDays(today, cur.projectId);
+      const out = await createMissed(pinned, { ctx, repeats: state.cardRepeats, today, station: STATION, missed: wanted });
       const lines = missedLinesOf(out);
       setNote({ lines: lines.length > 0 ? lines : [missedCreated([])], created: [...(note?.created ?? []), ...out.created], missed: [] });
     } catch (e) {

@@ -12,7 +12,7 @@ const page = (ids: string[], extra: Partial<SearchResult> = {}): SearchResult =>
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 function controller(search: SearchDeps['search']) {
-  const deps: SearchDeps = { search, accountChosen: async () => true, setTimer: () => 0, clearTimer: () => undefined };
+  const deps: SearchDeps = { search, setTimer: () => 0, clearTimer: () => undefined };
   return new SearchController(deps, () => undefined);
 }
 

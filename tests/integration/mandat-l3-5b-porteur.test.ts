@@ -95,9 +95,9 @@ async function world(evidence?: DeliverableEvidence) {
 type W = Awaited<ReturnType<typeof world>>;
 
 /** Porteurs que la fenêtre propose pour le Word (lecture avant tout export). */
-async function proposed(w: W, canVersion = true) {
+async function proposed(w: W) {
   const docs = await w.app.call('documents.list', { projectId: w.proj.id });
-  return carriersFor(await readCarriers(w.call, w.def, docs, canVersion), 'word');
+  return carriersFor(await readCarriers(w.call, w.def, docs), 'word');
 }
 
 /** « Diffuser… » en Word, porteur coché (`carrier`) ou chemin par défaut. */
@@ -111,19 +111,19 @@ async function diffuse(w: W, carrier: { documentId: string; title: string } | nu
     typeKey: 'cr',
     documentId: carrier?.documentId ?? null,
     ...(carrier ? { carrier: { def: w.def, title: carrier.title } } : {}),
-    sections: async () => [],
+    sections: [],
   });
 }
 
 /**
  * Relance 1 (B1) : où la fenêtre rangera l'édition Word, rien de coché, telle que `DiffuseFor` et `DiffuseDialog` la calculent (annexe
- * du point, documents listés, porteurs lus avec ou sans le droit de ranger une version).
+ * du point, documents listés, porteurs relus).
  */
-async function target(w: W, canVersion = true) {
+async function target(w: W) {
   const docs = await w.app.call('documents.list', { projectId: w.proj.id });
   const annex = (await w.app.call('report.get', { id: w.point.id })).annex;
   const versionable = new Set(docs.filter((d) => !d.archived && !d.item.deletedAt).map((d) => d.item.id));
-  return editionTarget({ annex, kind: 'word', versionable, carriers: await readCarriers(w.call, w.def, docs, canVersion), carrierTitles: carrierTitlesOf(w.def, docs), chosen: null });
+  return editionTarget({ annex, kind: 'word', versionable, carriers: await readCarriers(w.call, w.def, docs), carrierTitles: carrierTitlesOf(w.def, docs), chosen: null });
 }
 
 async function progress(w: W) {
@@ -162,7 +162,7 @@ describe('mandat-l3-5b — l’édition rangée comme nouvelle version du porteu
     expect((await diffuse(w, (await proposed(w)).proposed[0]!)).kind).toBe('done');
     // Rien n'est coché à la réouverture : la dernière édition Word du point est dans le porteur, la fenêtre le reprend comme coché.
     const t = await target(w);
-    expect(t).toMatchObject({ documentId: w.carrier.id, locked: true, carrierWithoutRight: null, carrier: { documentId: w.carrier.id, title: 'Rapport de comité' } });
+    expect(t).toMatchObject({ documentId: w.carrier.id, locked: true, carrierUnavailable: null, carrier: { documentId: w.carrier.id, title: 'Rapport de comité' } });
     // Porteur archivé pendant que la fenêtre est ouverte : refus avant l'export (le porteur est transmis à `diffuseReport`).
     await w.app.call('documents.setArchived', { documentId: w.carrier.id, archived: true });
     const exports = () => w.calls.filter((m) => m.startsWith('report.export')).length;
@@ -180,11 +180,13 @@ describe('mandat-l3-5b — l’édition rangée comme nouvelle version du porteu
     expect((await w.app.call('report.list', { projectId: w.proj.id }))[0]!.editionDocumentIds).toEqual([w.carrier.id]);
   }, 120_000);
 
-  it('relance 1 (B1) : seconde diffusion sans le droit de ranger une version — le porteur n’est pas repris ; nouveau document, et c’est dit', async () => {
+  it('relance 1 (B1) : seconde diffusion, porteur non relu — le porteur n’est pas repris ; nouveau document, et c’est dit', async () => {
     const w = await world();
     expect((await diffuse(w, (await proposed(w)).proposed[0]!)).kind).toBe('done');
-    const t = await target(w, false);
-    expect(t).toEqual({ documentId: null, carrier: null, locked: false, carrierWithoutRight: 'Rapport de comité' });
+    w.setSpy((m) => (m === 'documents.get' ? new Error('Lecture impossible.') : undefined));
+    const t = await target(w);
+    w.setSpy(null);
+    expect(t).toEqual({ documentId: null, carrier: null, locked: false, carrierUnavailable: 'Rapport de comité' });
     const outcome = await diffuse(w, null);
     expect(outcome.kind).toBe('done');
     expect((outcome as { stored: { documentId: string } }).stored.documentId).not.toBe(w.carrier.id);
@@ -194,7 +196,7 @@ describe('mandat-l3-5b — l’édition rangée comme nouvelle version du porteu
   it('PDF ou diaporama : le porteur (fichier Word) n’est pas proposé ; il est dit « non proposé »', async () => {
     const w = await world();
     const docs = await w.app.call('documents.list', { projectId: w.proj.id });
-    const options = await readCarriers(w.call, w.def, docs, true);
+    const options = await readCarriers(w.call, w.def, docs);
     expect(carriersFor(options, 'pdf')).toMatchObject({ proposed: [], other: [{ documentId: w.carrier.id }] });
     expect(carriersFor(options, 'deck').proposed).toEqual([]);
   }, 120_000);

@@ -5,8 +5,8 @@
  * Réagit à **un événement publié par la personne** (le concentrateur de T11 ne remet rien d'autre à un abonné). Ordre fixe :
  * (a) la pause, la carte (supprimée, archivée, à étapes), puis toutes les règles du tableau sont **jugées sur l'état de la carte au moment du geste**
  *     — avant qu'aucune n'agisse : ce que fait une règle ne réveille donc jamais une autre règle (boucle impossible) ;
- * (b) pour chaque règle retenue, dans l'ordre (rang puis identifiant) : garde-fous (plafond de l'heure compris), droits **déjà lus** (jamais d'appel d'une
- *     méthode refusée), `rule.begin`, les actions par les méthodes existantes, `rule.finish` ;
+ * (b) pour chaque règle retenue, dans l'ordre (rang puis identifiant) : garde-fous (plafond de l'heure compris), `rule.begin`, les actions par les
+ *     méthodes existantes, `rule.finish` ;
  * (c) une règle qui ne peut pas agir laisse une ligne « sautée » avec sa raison de la liste fermée ; le geste de la personne, lui, est déjà écrit et continue.
  * Les écritures de la règle sont des appels directs : **aucun événement n'est publié** (origine `rule` jamais remise). Une règle ne change jamais
  * l'échéance, le responsable ni l'étape. S'arrête au premier refus de confirmation de prêt au lieu de le répéter.
@@ -24,17 +24,6 @@ import {
 import { LENT_REASON, columnOf, planCard, type ButtonContext, type RunCall } from './automation-run';
 
 export type { RunCall };
-
-/** Droits **déjà lus** sans trace : la suite n'appelle jamais une méthode qu'ils refusent. `partial` compte pour « non ». */
-export interface RuleRights {
-  place: boolean;
-  setDone: boolean;
-  labels: boolean;
-  archive: boolean;
-  comment: boolean;
-  /** `rule.begin`, `rule.finish` et `rule.skip` : sans eux, rien n'est tenté (une règle n'agit jamais sans laisser sa trace). */
-  trace: boolean;
-}
 
 export interface RuleEventInput {
   kind: CardEventKind;
@@ -70,22 +59,6 @@ export function reasonOf(e: unknown): SkipReason {
   if (x.code === 'FORBIDDEN') return 'rights';
   return 'cardGone';
 }
-
-/** Droit que demande une action. */
-export const needs = (a: RuleAction, r: RuleRights): boolean => {
-  switch (a.kind) {
-    case 'move':
-      return r.place;
-    case 'done':
-      return r.setDone;
-    case 'label':
-      return r.labels;
-    case 'archive':
-      return r.archive;
-    case 'comment':
-      return r.comment;
-  }
-};
 
 export type Applied = 'changed' | 'unchanged' | { skip: SkipReason };
 
@@ -160,7 +133,7 @@ export function rulesMatching(state: RulesState, viewKey: string, ctx: ButtonCon
 export async function runRulesForEvent(
   call: RunCall,
   ctx: ButtonContext,
-  a: { state: RulesState; event: RuleEventInput; rights: RuleRights; station: string },
+  a: { state: RulesState; event: RuleEventInput; station: string },
 ): Promise<RulesRunResult> {
   const result: RulesRunResult = { outcomes: [], capped: false, started: 0 };
   const item = ctx.items.find((i) => i.id === a.event.itemId);
@@ -182,7 +155,6 @@ export async function runRulesForEvent(
   };
   const skip = async (rule: RuleRecord, reason: SkipReason): Promise<void> => {
     result.outcomes.push({ ruleId: rule.id, status: 'skipped', reason });
-    if (!a.rights.trace) return;
     await trace(() => call('rule.skip', { projectId: ctx.projectId, ruleId: rule.id, cardId: item.id, reason, station: a.station }));
   };
   for (const rule of chosen) {
@@ -201,16 +173,9 @@ export async function runRulesForEvent(
       continue;
     }
     const actions = rule.spec!.then;
-    const allowed = actions.filter((x) => needs(x, a.rights));
-    if (!a.rights.trace || allowed.length === 0) {
-      // Aucun droit pour aucune action (ou pas de droit de laisser une trace) : jamais d'appel refusé ; la raison est dite quand on peut la tracer.
-      if (a.rights.trace) await skip(rule, 'rights');
-      else result.outcomes.push({ ruleId: rule.id, status: 'skipped', reason: 'rights' });
-      continue;
-    }
     // Rien à faire (tout est déjà dans l'état demandé) : ni exécution ni ligne — cela ne consomme pas le plafond.
-    const todo = pendingActions(ctx, item.id, allowed);
-    if (todo.length === 0 && allowed.length === actions.length) {
+    const todo = pendingActions(ctx, item.id, actions);
+    if (todo.length === 0) {
       result.outcomes.push({ ruleId: rule.id, status: 'nothing', reason: null });
       continue;
     }
@@ -230,8 +195,8 @@ export async function runRulesForEvent(
     }
     used += 1;
     result.started += 1;
-    let reason: SkipReason | null = allowed.length < actions.length ? 'rights' : null;
-    for (const action of allowed) {
+    let reason: SkipReason | null = null;
+    for (const action of actions) {
       try {
         const done = await applyAction(call, ctx, item.id, action);
         if (typeof done === 'object') reason ??= done.skip;

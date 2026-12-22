@@ -1,7 +1,7 @@
 /**
  * Logique de la fenêtre « Rechercher » (T10), sans écran : une recherche part **après une pause de saisie (300 ms) ou à Entrée** ;
  * **un compteur de requêtes écarte toute réponse plus ancienne que la dernière demande** (jamais d'écrasement par une réponse en
- * retard) ; la recherche part par `call('search.run')` ; une réponse vide (`null`) est dite par une phrase. **Rien n'est gardé** : ni stockage du navigateur, ni liste de
+ * retard). **Rien n'est gardé** : ni stockage du navigateur, ni liste de
  * recherches récentes ; l'état meurt avec la fenêtre.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -13,11 +13,11 @@ import { call } from '../../api/client';
 import { requestDocument } from '../../shell/menu/document-request';
 import { requestMeeting } from '../../shell/menu/meeting-request';
 import type { Route } from '../../shell/navigation';
-import { KIND_ORDER, SEARCH_DENIED, SEARCH_ERROR, SEARCH_NO_ACCOUNT, SEARCH_TOO_SHORT_MESSAGE } from './search-messages';
+import { KIND_ORDER, SEARCH_ERROR, SEARCH_TOO_SHORT_MESSAGE } from './search-messages';
 
 export const SEARCH_PAUSE_MS = 300;
 
-export type SearchStatus = 'idle' | 'short' | 'loading' | 'ready' | 'error' | 'denied' | 'no-account';
+export type SearchStatus = 'idle' | 'short' | 'loading' | 'ready' | 'error';
 
 export interface SearchState {
   query: string;
@@ -35,10 +35,7 @@ export interface SearchState {
 }
 
 export interface SearchDeps {
-  /** Appelle `search.run` si le droit est acquis ; `null` : droit absent, aucun appel n'a été fait. */
-  search(params: { query: string; includeArchived: boolean; includeTrash: boolean; sort: SearchSort; offset: number; limit: number }): Promise<SearchResult | null>;
-  /** Un compte est-il choisi sur ce poste (espace d'équipe) ? Faux seulement en équipe sans compte choisi. */
-  accountChosen(): Promise<boolean>;
+  search(params: { query: string; includeArchived: boolean; includeTrash: boolean; sort: SearchSort; offset: number; limit: number }): Promise<SearchResult>;
   setTimer(fn: () => void, ms: number): unknown;
   clearTimer(handle: unknown): void;
 }
@@ -147,12 +144,6 @@ export class SearchController {
     try {
       const result = await this.deps.search({ query: asked, includeArchived, includeTrash, sort, offset, limit: SEARCH_PAGE });
       if (mine !== this.seq) return; // une demande plus récente a été faite : cette réponse est écartée
-      if (result === null) {
-        const chosen = await this.deps.accountChosen();
-        if (mine !== this.seq) return;
-        this.set({ status: chosen ? 'denied' : 'no-account', hits: [], total: 0, more: false, capped: false, answered: '', message: chosen ? SEARCH_DENIED : SEARCH_NO_ACCOUNT });
-        return;
-      }
       this.set({
         status: 'ready',
         hits: offset === 0 ? result.hits : [...this.s.hits, ...result.hits],
@@ -175,11 +166,10 @@ export class SearchController {
   }
 }
 
-/** Dépendances réelles : le droit sans trace, puis l'appel. */
+/** Dépendances réelles. */
 export function realDeps(): SearchDeps {
   return {
     search: (p) => call('search.run', p),
-    accountChosen: () => Promise.resolve(true),
     setTimer: (fn, ms) => setTimeout(fn, ms),
     clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
   };

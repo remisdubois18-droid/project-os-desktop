@@ -213,7 +213,7 @@ test('cas 3 — aucune source lisible : la même phrase, annoncée', async () =>
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Reprendre depuis', { exact: true }).selectOption({ label: 'Un document d’un autre projet de la même méthode' });
   const empty = dialog.locator('[data-reuse-no-source]');
-  await expect(empty).toHaveText('Aucun autre projet de la même méthode ne contient de document que vous puissiez lire.');
+  await expect(empty).toHaveText('Aucun autre projet de la même méthode ne contient de document.');
   await expect(empty).toHaveAttribute('role', 'status');
   await shot(page, 'b4-reprise-liste-vide');
   await app.close();

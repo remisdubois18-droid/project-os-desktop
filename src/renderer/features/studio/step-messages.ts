@@ -3,6 +3,7 @@
  * de la confirmation de retrait (ce qui cite l'étape) et le nom d'une étape neuve.
  */
 import type { StepCitations } from '../../../core/studio/editing';
+import { plural } from '../../../core/domain/text';
 
 export const stepMovedMessage = (position: number, total: number): string => `Étape déplacée en position ${position} sur ${total}`;
 export const stepAddedMessage = (position: number, total: number): string => `Étape ajoutée en position ${position} sur ${total}`;
@@ -17,8 +18,6 @@ export const defaultStepName = (count: number): string => `Étape ${count + 1}`;
 
 export const removeStepTitle = (label: string): string => `Retirer l’étape « ${label} » ?`;
 export const REMOVE_REASSURANCE = 'Les projets qui suivent une version publiée ne changent pas.';
-
-const plural = (n: number, one: string, many: string): string => `${n} ${n > 1 ? many : one}`;
 
 /** « Elle est citée par 1 point de validation, 2 types d’éléments attendus et 1 élément de départ. » */
 export function citationsSentence(c: StepCitations): string {

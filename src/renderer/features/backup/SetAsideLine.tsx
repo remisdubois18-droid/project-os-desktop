@@ -9,7 +9,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import { formatBytes } from './common';
+import { formatSize } from '../../../core/domain/text';
 import { plural } from '../../components/text';
 
 const filesText = (n: number) => plural(n, 'fichier', 'fichiers');
@@ -47,7 +47,7 @@ export function SetAsideLine({ busy }: { busy: boolean }) {
       {data && (
         <>
           <p className="muted" data-testid="backup-set-aside-count">
-            {filesText(data.files)} ({formatBytes(data.bytes)}) {data.files > 1 ? 'ont été mis' : 'a été mis'} de côté après un arrêt brutal : plus rien ne {data.files > 1 ? 'les' : 'le'} cite et{' '}
+            {filesText(data.files)} ({formatSize(data.bytes)}) {data.files > 1 ? 'ont été mis' : 'a été mis'} de côté après un arrêt brutal : plus rien ne {data.files > 1 ? 'les' : 'le'} cite et{' '}
             {data.files > 1 ? 'ils ne sont' : 'il n’est'} dans aucune sauvegarde.
           </p>
           <Button disabled={busy || working} onClick={() => setConfirm(true)}>
@@ -69,7 +69,7 @@ export function SetAsideLine({ busy }: { busy: boolean }) {
           }
         >
           <p data-testid="backup-set-aside-confirm">
-            {filesText(data.files)} ({formatBytes(data.bytes)}) du dossier « fichiers-mis-de-cote » de l’espace {data.files > 1 ? 'seront supprimés' : 'sera supprimé'} définitivement.
+            {filesText(data.files)} ({formatSize(data.bytes)}) du dossier « fichiers-mis-de-cote » de l’espace {data.files > 1 ? 'seront supprimés' : 'sera supprimé'} définitivement.
           </p>
           <p>
             {data.files > 1 ? 'Ces fichiers ne sont' : 'Ce fichier n’est'} dans aucune sauvegarde : {data.files > 1 ? 'ils ne pourront pas être récupérés' : 'il ne pourra pas être récupéré'}. Si vous

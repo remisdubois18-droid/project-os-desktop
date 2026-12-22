@@ -5,9 +5,9 @@
  *
  * - fournisseur : le module des documents rend `GenerateDialog` avec `templateId`, `restrictLists` et `restrictNotes` de la demande ;
  * - page : un fournisseur → `generateDocument` présent ; aucun (ou copie partielle) → absent ; état de la demande hors du `useMemo` ;
- * - bouton : absent sans `generateDocument`, sans le droit `documents.generate` (« non », « partiel », pas encore lu), projet clos ;
+ * - bouton : absent sans `generateDocument` ou projet clos ;
  *   présent une fois par campagne sinon ; au clic, modèles lus par le lecteur donné (`screenPvRead` à l'écran), demande = celle
- *   de `pvDialogProps`, listes limitées à la campagne. Rendu statique, `useQuery` simulé (décisions données).
+ *   de `pvDialogProps`, listes limitées à la campagne. Rendu statique, `useQuery` simulé.
  */
 import { createElement, isValidElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -22,17 +22,14 @@ import type { GenerateDocumentRequest, ProjectContext } from '../../src/renderer
 import { item } from '../fixtures/bao14/items';
 import { methodePV, PV_BINDINGS } from '../fixtures/bao14/methode';
 
-type Perm = 'yes' | 'no' | 'partial';
-let pvDecision: { permission: Perm; account: undefined } | undefined;
 const fetchers: (() => unknown)[] = [];
 vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: (fetcher: () => unknown) => {
     const f = String(fetcher);
     fetchers.push(fetcher);
-    if (f.includes('documents.generate')) return { data: pvDecision, error: null, loading: pvDecision === undefined, reload: () => undefined };
     if (f.includes('links.list')) return { data: [], error: null, loading: false, reload: () => undefined };
     if (f.includes('phases.overview')) return { data: null, error: null, loading: false, reload: () => undefined };
-    return { data: { permission: 'no', account: undefined }, error: null, loading: false, reload: () => undefined };
+    return { data: undefined, error: null, loading: false, reload: () => undefined };
   },
 }));
 vi.mock('../../src/renderer/components/toast', () => ({ useToast: () => ({ success: () => undefined, error: () => undefined, info: () => undefined }), ToastProvider: () => null }));
@@ -120,21 +117,19 @@ describe('page projet : `generateDocument` seulement avec un fournisseur', () =>
 });
 
 describe('bouton « Procès-verbal » par campagne', () => {
-  it('avec `generateDocument`, le droit « oui » et un projet qui s’écrit : un bouton par campagne', () => {
-    pvDecision = { permission: 'yes', account: undefined };
+  it('avec `generateDocument` et un projet qui s’écrit : un bouton par campagne', () => {
     const html = tab(ctxOf({ generateDocument: () => undefined }));
     expect(buttons(html)).toBe(2);
     expect(html).toContain(`>${PV_BUTTON}<`);
     expect(html).toContain('aria-label="Procès-verbal de la campagne CP-1 — Recette 1"');
   });
 
-  it('sans `generateDocument` (aucun fournisseur) : aucun bouton ; avec : un bouton par campagne (V1 sans comptes ni droits, D-428)', () => {
+  it('sans `generateDocument` (aucun fournisseur) : aucun bouton ; avec : un bouton par campagne', () => {
     expect(buttons(tab(ctxOf()))).toBe(0);
     expect(buttons(tab(ctxOf({ generateDocument: () => undefined })))).toBe(2);
   });
 
-  it('projet clos ou archivé : aucun bouton, même avec le droit', () => {
-    pvDecision = { permission: 'yes', account: undefined };
+  it('projet clos ou archivé : aucun bouton', () => {
     expect(buttons(tab(ctxOf({ generateDocument: () => undefined }, { status: 'closed' } as Partial<Project>)))).toBe(0);
     expect(buttons(tab(ctxOf({ generateDocument: () => undefined }, { status: 'archived' } as Partial<Project>)))).toBe(0);
   });
@@ -166,9 +161,9 @@ describe('bouton « Procès-verbal » par campagne', () => {
     expect(request.restrictNotes[0]).toBe('Listes limitées à la campagne « CP-1 — Recette 1 ».');
   });
 
-  it('au clic, droit de lire les modèles non acquis (lecteur → null) : la fenêtre s’ouvre sans modèle imposé, listes toujours limitées', async () => {
+  it('au clic, aucun modèle dans l’espace : la fenêtre s’ouvre sans modèle imposé, listes toujours limitées', async () => {
     const generate = vi.fn();
-    await openProcesVerbal({ ctx: ctxOf(), config, campaign: items[1]!, read: (async () => null) as never, generate });
+    await openProcesVerbal({ ctx: ctxOf(), config, campaign: items[1]!, read: (async () => []) as never, generate });
     const request = generate.mock.calls[0]![0] as GenerateDocumentRequest;
     expect(request.templateId).toBeNull();
     expect(Object.fromEntries(request.restrictLists.map((r) => [r.typeKey, r.itemIds]))).toEqual({ execution: ['x2'], cas_test: ['t2'], anomalie: ['a2'], reserve: ['r2'] });

@@ -130,7 +130,7 @@ describe('T7b : responsable, échéance et conversion ne changent aucun nombre h
     expect(await survey(app, ids)).toBe(was);
     // Conversion : +1 carte (échéance à venir : aucun retard), tout le reste égal hors les clés qui comptent les cartes du projet.
     const type = ((await app.call('projects.get', { id: libre.id })).method.definition as MethodDefinition).objectTypes.find((t) => t.key === 'action')!;
-    const r = await runCaseConvert((m, p) => (app.call as (m: string, p: unknown) => Promise<unknown>)(m, p), late, type, { id: entry.id, text: 'Une case', assignee: 'Nina', dueOn: '2099-01-01' }, null, { create: true, placeCard: true, reorder: true, markConverted: true });
+    const r = await runCaseConvert((m, p) => (app.call as (m: string, p: unknown) => Promise<unknown>)(m, p), late, type, { id: entry.id, text: 'Une case', assignee: 'Nina', dueOn: '2099-01-01' }, null);
     expect(r.failures).toEqual([]);
     const before = JSON.parse(was) as Record<string, unknown>;
     const after = JSON.parse(await survey(app, ids)) as Record<string, unknown>;

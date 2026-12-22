@@ -1,9 +1,9 @@
 /**
- * Section « À replanifier » de l'onglet « Temps » (BAO-4, relance D-264, étape R-d, UC-18) — lectures, droit d'appliquer, écriture, et
+ * Section « À replanifier » de l'onglet « Temps » (BAO-4, relance D-264, étape R-d, UC-18) — lectures, écriture, et
  * construction de la liste (pure). Les propositions sont **calculées par le produit, sans IA** (`core/timesheets/replan.ts`) ; une
  * personne les valide ou non.
  *
- * Droits : tous accordés (V1 sans comptes ni droits, D-428). L'écriture est la modification ordinaire de l'élément (`items.update` :
+ * L'écriture est la modification ordinaire de l'élément (`items.update` :
  * Journal et réplication d'un élément) ; un refus du service est
  * rendu tel quel et **rien n'est gardé**. Le jour de référence est celui du serveur (`summary.asOf`), jamais l'horloge de l'écran.
  *
@@ -11,8 +11,8 @@
  * candidat ; la personne en charge est résolue par la liste des personnes (`people.list`, autres écritures comprises) pour ses jours et
  * sa capacité ; « plusieurs affectés » vient des affectations réelles ; la charge non lue dit « capacité non lue ».
  *
- * Relance 6 (r2) : il n'existe aucune lecture des seules affectations sous les droits (`resources.project` et `resources.person` rendent
- * aussi la charge, et le coût et les taux à qui a ce droit). `resources.project` est donc lu **à part** (`loadShares`), une fois par
+ * Relance 6 (r2) : il n'existe aucune lecture des seules affectations (`resources.project` et `resources.person` rendent
+ * aussi la charge, le coût et les taux). `resources.project` est donc lu **à part** (`loadShares`), une fois par
  * ouverture de l'onglet (et de nouveau seulement quand une affectation du projet change), jamais à chaque relecture des candidats ; seules
  * les **parts** (nom et pourcentage) en sont gardées.
  */
@@ -30,14 +30,12 @@ import { itemDates, lateItems, lateItemsText, proposeEnd, type DateProposal } fr
 import { call, toApiError, type ApiError } from '../../api/client';
 
 export interface ReplanData {
-  /** Éléments candidats lus ; `null` : lecture non permise sans condition (aucun appel fait). */
-  items: Item[] | null;
-  /** Charge du projet (capacités) ; `null` : non lue (droit, erreur) — la capacité est dite « non lue ». */
+  /** Éléments candidats lus. */
+  items: Item[];
+  /** Charge du projet (capacités) ; `null` : non lue — la capacité est dite « non lue ». */
   workload: WorkloadSummary | null;
   /** Liste des personnes (autres écritures comprises) ; `null` : non lue, les noms sont pris tels qu'écrits. */
   people: PeopleDirectory | null;
-  /** « Appliquer cette date » est offert (droit `items.update` sans condition dans ce projet). */
-  canApply: boolean;
 }
 
 /** Taille d'un lot de `items.list` (`ids`, contrat : 5 000 au plus). */
@@ -52,25 +50,22 @@ export function replanCandidates(summary: Pick<TimesheetSummary, 'configured' | 
   return summary.rows.filter((r) => r.status === 'open' && r.remaining !== null && r.remaining > 0).map((r) => r.itemId);
 }
 
-/** Lectures de la section, sans aucun appel refusé : rien n'est lu sans le droit des éléments, ni sans candidat. */
+/** Lectures de la section : rien n'est lu sans candidat. */
 export async function loadReplan(projectId: string, ids: readonly string[]): Promise<ReplanData> {
-  const none: ReplanData = { items: [], workload: null, people: null, canApply: false };
+  const none: ReplanData = { items: [], workload: null, people: null };
   if (ids.length === 0) return none;
   const items: Item[] = [];
   for (let i = 0; i < ids.length; i += IDS_MAX) {
     const part = await call('items.list', { projectId, ids: ids.slice(i, i + IDS_MAX) });
-    if (part === null) return { ...none, items: null };
     items.push(...part);
   }
   if (items.length === 0) return none;
   const workload = await call('finance.workload', { projectId }).catch(() => null);
   const list = await call('people.list', undefined).catch(() => null);
-  const canApply = true;
   return {
     items,
     workload,
     people: list ? directoryOf(list) : null,
-    canApply,
   };
 }
 
@@ -129,7 +124,7 @@ function sharedOf(parts: readonly { name: string | null; percent: number }[] | u
 export function buildReplan(input: {
   def: MethodDefinition;
   summary: TimesheetSummary;
-  items: readonly Item[] | null;
+  items: readonly Item[];
   workload: WorkloadSummary | null;
   calendars: WorkcalCalendars | null;
   people?: PeopleDirectory | null;
@@ -141,7 +136,7 @@ export function buildReplan(input: {
 } {
   const { def, summary, items, workload, calendars } = input;
   const cfg = resolveFinanceConfig(def).config?.workload;
-  if (!cfg || items === null || !summary.configured) return { text: null, entries: [] };
+  if (!cfg || !summary.configured) return { text: null, entries: [] };
   const byId = new Map(items.map((i) => [i.id, i]));
   const keys = workloadDateKeys(def, cfg);
   const candidates = summary.rows.flatMap((r) => {

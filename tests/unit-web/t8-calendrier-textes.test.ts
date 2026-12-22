@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import * as m from '../../src/renderer/features/projects/views/calendar-messages';
 import { dayLongName, weekTitle } from '../../src/core/domain/calendar-weeks';
-import { LIST_LABELS_HEADER, LIST_LABELS_LIMITED } from '../../src/renderer/features/projects/views/list-labels-messages';
+import { LIST_LABELS_HEADER } from '../../src/renderer/features/projects/views/list-labels-messages';
 import messagesSource from '../../src/renderer/features/projects/views/calendar-messages.ts?raw';
 
 describe('textes du Calendrier', () => {
@@ -28,10 +28,9 @@ describe('textes du Calendrier', () => {
   });
   it('colonne « Étiquettes » de la Liste', () => {
     expect(LIST_LABELS_HEADER).toBe('Étiquettes');
-    expect(LIST_LABELS_LIMITED).toBe('Les étiquettes de ce projet ne sont pas montrées à votre compte.');
   });
   it('aucun « (s) », aucun mot interdit, aucun « couloir »', () => {
     expect(messagesSource).not.toMatch(/\(s\)/);
-    for (const w of ['workflow', 'objet', 'trait', 'Studio', 'dérogation', 'couloir']) expect(messagesSource + LIST_LABELS_LIMITED, w).not.toContain(w);
+    for (const w of ['workflow', 'objet', 'trait', 'Studio', 'dérogation', 'couloir']) expect(messagesSource, w).not.toContain(w);
   });
 });

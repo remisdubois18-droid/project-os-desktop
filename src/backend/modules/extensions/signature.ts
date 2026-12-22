@@ -3,7 +3,7 @@
  * octets exacts de `extension.json`, empreinte de la clé de l'éditeur. Aucune dépendance. La signature atteste
  * l'identité (clé) et l'intégrité ; elle n'autorise rien.
  */
-import { createHash, createPublicKey, sign, verify, type KeyObject } from 'node:crypto';
+import { createPublicKey, sign, verify, type KeyObject } from 'node:crypto';
 import type { ExtensionSignatureInfo } from '../../../core/contracts/api/extensions';
 import {
   EXTENSION_SIGNATURE_ALGORITHM,
@@ -13,6 +13,7 @@ import {
   parseSignatureFile,
   serializeSignatureFile,
 } from '../../../core/extensions';
+import { sha256 } from '../../util/hash';
 
 export const UNSIGNED: ExtensionSignatureInfo = {
   status: 'unsigned',
@@ -23,7 +24,7 @@ export const UNSIGNED: ExtensionSignatureInfo = {
 
 /** Empreinte d'une clé publique : SHA-256 de sa forme SPKI DER. */
 export function keyFingerprint(spkiDer: Uint8Array): string {
-  return createHash('sha256').update(spkiDer).digest('hex');
+  return sha256(spkiDer);
 }
 
 /** Vérifie la signature `sigText` (contenu de `extension.sig`, ou `null`) des octets du manifeste. */

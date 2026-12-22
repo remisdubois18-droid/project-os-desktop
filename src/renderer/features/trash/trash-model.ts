@@ -62,7 +62,7 @@ export function groupTrash(entries: readonly { project: Project; items: readonly
 }
 
 // Réexportés du composant partagé (A5, Demande 7) : la fiche d'un élément supprimé s'en sert aussi.
-export { NO_RESTORE_RIGHT, restoreBlockedReason, restoreMessage } from '../../components/restore-item';
+export { restoreBlockedReason, restoreMessage } from '../../components/restore-item';
 
 export function trashSummary(count: number): string {
   return plural(count, 'élément supprimé', 'éléments supprimés', 'Aucun élément supprimé');

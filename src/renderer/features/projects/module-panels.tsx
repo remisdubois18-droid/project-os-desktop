@@ -8,5 +8,5 @@ import type { ModulePanelContext, ModulePanelPlacement } from '../types';
 import { ModulePanelList } from './module-panel-list';
 
 export function ModulePanels({ placement, projectId, openItem }: { placement: ModulePanelPlacement; projectId: string | null; openItem: ModulePanelContext['openItem'] }) {
-  return <ModulePanelList accountKey="local" ctx={{ placement, projectId, openItem }} panels={modulePanels(placement)} />;
+  return <ModulePanelList ctx={{ placement, projectId, openItem }} panels={modulePanels(placement)} />;
 }

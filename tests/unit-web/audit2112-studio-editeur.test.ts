@@ -408,19 +408,17 @@ const avecReunionDeDepart = (): MethodDefinition => {
     modules: { ...(d.modules ?? {}), [STARTER_MODULE_ID]: { items: [{ typeKey: 'reunion_essai', title: 'Réunion de lancement', phase: d.phases[0]!.key }] } },
   } as MethodDefinition;
 };
-const panneau = (def: MethodDefinition, stepKey: string, canEdit = true) =>
-  renderToStaticMarkup(createElement(StepPanel, { def, stepKey, canEdit, onRename: () => undefined, onOpenSettings: () => undefined, onChangeDef: () => undefined }));
+const panneau = (def: MethodDefinition, stepKey: string) =>
+  renderToStaticMarkup(createElement(StepPanel, { def, stepKey, onRename: () => undefined, onOpenSettings: () => undefined, onChangeDef: () => undefined }));
 
 describe('Panneau de l’étape', () => {
   it('STU-18 : un seul titre « Réunions… », qui dit aussi les réunions créées au départ du projet', () => {
     const def = avecReunionDeDepart();
-    for (const canEdit of [true, false]) {
-      const html = panneau(def, def.phases[0]!.key, canEdit);
-      expect(html.match(/<h3>Réunions/g), canEdit ? 'édition' : 'lecture').toHaveLength(1);
-      const bloc = html.slice(html.indexOf('data-step-meetings'));
-      expect(bloc).toMatch(/data-starter-meetings[^>]*>Réunion créée au départ du projet : (<!-- -->)?Réunion de lancement(<!-- -->)?\./);
-      expect(html).not.toContain('Aucune réunion de départ');
-    }
+    const html = panneau(def, def.phases[0]!.key);
+    expect(html.match(/<h3>Réunions/g)).toHaveLength(1);
+    const bloc = html.slice(html.indexOf('data-step-meetings'));
+    expect(bloc).toMatch(/data-starter-meetings[^>]*>Réunion créée au départ du projet : (<!-- -->)?Réunion de lancement(<!-- -->)?\./);
+    expect(html).not.toContain('Aucune réunion de départ');
     // Sans réunion de départ : toujours un seul titre, et pas de phrase de départ.
     const sans = panneau(phasesMethod, phasesMethod.phases[0]!.key);
     expect(sans.match(/<h3>Réunions/g)).toHaveLength(1);
@@ -428,16 +426,14 @@ describe('Panneau de l’étape', () => {
   });
 
   it('ERG-20 : la couleur de l’étape est rendue une fois, sous son nom, avant « Documents à fournir »', () => {
-    for (const canEdit of [true, false]) {
-      const html = panneau(phasesMethod, phasesMethod.phases[1]!.key, canEdit);
-      expect(html.match(/data-step-color/g)).toHaveLength(1);
-      const titre = html.indexOf('<h2');
-      const couleur = html.indexOf('data-step-color');
-      const documents = html.indexOf('<h3>Documents à fournir');
-      expect(titre).toBeGreaterThan(-1);
-      expect(couleur).toBeGreaterThan(titre);
-      expect(documents).toBeGreaterThan(couleur);
-    }
+    const html = panneau(phasesMethod, phasesMethod.phases[1]!.key);
+    expect(html.match(/data-step-color/g)).toHaveLength(1);
+    const titre = html.indexOf('<h2');
+    const couleur = html.indexOf('data-step-color');
+    const documents = html.indexOf('<h3>Documents à fournir');
+    expect(titre).toBeGreaterThan(-1);
+    expect(couleur).toBeGreaterThan(titre);
+    expect(documents).toBeGreaterThan(couleur);
   });
 
   it('STU-07 : deux étapes du même nom : l’avertissement sous le nom, relié au champ ; nom unique : rien', () => {
