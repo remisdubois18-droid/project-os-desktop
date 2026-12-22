@@ -263,7 +263,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
         </p>
       )}
       {planned.length === 0 &&
-        (filterEmptiesPlanning({ active: filter.active, total: viewItems.length, kept: filter.kept.length, hasDated: viewItems.some((i) => planningSpan(def, i) !== null) }) ? (
+        (filterEmptiesPlanning({ active: filter.active, total: filter.unarchived.length, kept: filter.kept.length, hasDated: filter.unarchived.some((i) => planningSpan(def, i) !== null) }) ? (
           <FilterHidesAll text={FILTER_EMPTY_PLANNING} />
         ) : copy ? (
           <p className="muted">Aucun élément daté dans votre périmètre.</p>
