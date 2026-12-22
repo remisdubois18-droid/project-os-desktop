@@ -8,7 +8,7 @@
 import type { DocReviewCircuit, DocReviewList, DocReviewReviewer } from '../../../core/contracts/api/docReviews';
 import type { ProjectRoleView } from '../../../core/contracts/entities';
 import { sectionsToWriteText } from '../../../core/documents/sources';
-import { SOLO_LIMIT_MESSAGE, VISA_CAUSE_MAX, VISA_REASON_MAX, VISA_SOURCE_MAX, VISA_VERDICTS, versionNotice, visaReasonRequired } from '../../../core/doc-reviews';
+import { VISA_CAUSE_MAX, VISA_LIMIT_MESSAGE, VISA_REASON_MAX, VISA_SOURCE_MAX, VISA_VERDICTS, versionNotice, visaReasonRequired } from '../../../core/doc-reviews';
 import type { ApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import {
@@ -123,7 +123,7 @@ function CircuitBlock({ c, currentVersion, sections, roles, renderActions }: { c
   );
 }
 
-function VisaForm({ name, mode, inscribed, receivedHint, busy, fieldError, onMode, onSubmit }: { name: string; mode: Extract<VisaMode, { kind: 'visa' }>; inscribed: boolean; receivedHint?: string | null; busy: boolean; fieldError: FieldIssue | null; onMode: VisaPanelViewProps['onMode']; onSubmit: () => void }) {
+function VisaForm({ name, mode, receivedHint, busy, fieldError, onMode, onSubmit }: { name: string; mode: Extract<VisaMode, { kind: 'visa' }>; receivedHint?: string | null; busy: boolean; fieldError: FieldIssue | null; onMode: VisaPanelViewProps['onMode']; onSubmit: () => void }) {
   const d = mode.draft;
   const set = (patch: Partial<VisaDraft>) => onMode({ ...mode, draft: { ...d, ...patch } });
   const err = (path: string) => (fieldError?.path === path ? fieldError.message : undefined);
@@ -156,34 +156,30 @@ function VisaForm({ name, mode, inscribed, receivedHint, busy, fieldError, onMod
           <textarea id="visa-cause" rows={2} value={d.cause} onChange={(e) => set({ cause: e.target.value })} />
         </FormField>
       )}
-      {(mode.action === 'inscribe' || (mode.action === 'change' && inscribed)) && (
-        <FormField
-          label="Date du visa reçu"
-          htmlFor="visa-received-on"
-          hint={
-            mode.action === 'change' && receivedHint
-              ? `Gardée telle quelle (${receivedHint}) ; changez-la seulement si le visa a été redonné un autre jour. Jamais dans le futur ni avant l’ouverture du circuit.`
-              : 'Le jour où le visa a été donné (courriel, papier, réunion) ; aujourd’hui par défaut. Jamais dans le futur ni avant l’ouverture du circuit. La date d’inscription reste gardée à côté.'
-          }
-          error={err('receivedOn')}
-        >
-          <input id="visa-received-on" type="date" value={d.receivedOn ?? ''} onChange={(e) => set({ receivedOn: e.target.value })} data-testid="visa-received-on" />
-        </FormField>
-      )}
-      {(mode.action === 'inscribe' || (mode.action === 'change' && inscribed)) && (
-        <FormField
-          label="Source du visa reçu"
-          htmlFor="visa-source"
-          required={mode.action === 'inscribe'}
-          hint={mode.action === 'inscribe' ? `D’où vient ce visa : courriel du…, papier signé, réunion du… (${VISA_SOURCE_MAX} caractères au plus).` : 'Laissez vide pour garder la source déjà dite.'}
-          error={err('source')}
-        >
-          <input id="visa-source" type="text" value={d.source} onChange={(e) => set({ source: e.target.value })} />
-        </FormField>
-      )}
+      <FormField
+        label="Date du visa reçu"
+        htmlFor="visa-received-on"
+        hint={
+          mode.action === 'change' && receivedHint
+            ? `Gardée telle quelle (${receivedHint}) ; changez-la seulement si le visa a été redonné un autre jour. Jamais dans le futur ni avant l’ouverture du circuit.`
+            : 'Le jour où le visa a été donné (courriel, papier, réunion) ; aujourd’hui par défaut. Jamais dans le futur ni avant l’ouverture du circuit. La date d’inscription reste gardée à côté.'
+        }
+        error={err('receivedOn')}
+      >
+        <input id="visa-received-on" type="date" value={d.receivedOn ?? ''} onChange={(e) => set({ receivedOn: e.target.value })} data-testid="visa-received-on" />
+      </FormField>
+      <FormField
+        label="Source du visa reçu"
+        htmlFor="visa-source"
+        required={mode.action === 'inscribe'}
+        hint={mode.action === 'inscribe' ? `D’où vient ce visa : courriel du…, papier signé, réunion du… (${VISA_SOURCE_MAX} caractères au plus).` : 'Laissez vide pour garder la source déjà dite.'}
+        error={err('source')}
+      >
+        <input id="visa-source" type="text" value={d.source} onChange={(e) => set({ source: e.target.value })} />
+      </FormField>
       <div className="doc-visas-actions">
         <Button type="submit" variant="primary" disabled={busy} data-testid="visa-submit">
-          {mode.action === 'change' ? 'Enregistrer le changement' : mode.action === 'inscribe' ? 'Inscrire ce visa reçu' : 'Poser mon visa'}
+          {mode.action === 'change' ? 'Enregistrer le changement' : 'Inscrire ce visa reçu'}
         </Button>
         <Button disabled={busy} onClick={() => onMode({ kind: 'idle' })} data-testid="visa-cancel">
           Annuler
@@ -197,7 +193,6 @@ function OpenForm({ mode, versions, sections, busy, fieldError, onMode, onSubmit
   const d = mode.draft;
   const set = (draft: OpenDraft, issue: FieldIssue | null = null) => onMode({ kind: 'open', draft }, issue);
   const err = (path: string) => (fieldError?.path === path ? fieldError.message : undefined);
-  const named = d.reviewers.filter((r) => r.accountId === null);
   const sorted = [...versions].sort((a, b) => b.version - a.version);
   return (
     <form
@@ -238,9 +233,9 @@ function OpenForm({ mode, versions, sections, busy, fieldError, onMode, onSubmit
       >
         Ajouter ce relecteur
       </Button>
-      {named.length > 0 && (
+      {d.reviewers.length > 0 && (
         <ul className="doc-visas-list" data-testid="visa-open-named">
-          {named.map((r) => (
+          {d.reviewers.map((r) => (
             <li key={r.name}>
               {r.name}{' '}
               <Button size="sm" disabled={busy} aria-label={`Retirer ${r.name} des relecteurs`} onClick={() => set({ ...d, reviewers: d.reviewers.filter((x) => x !== r) })}>
@@ -307,7 +302,7 @@ export function VisaPanelView(p: VisaPanelViewProps) {
           renderActions={(r) =>
             idle
               ? reviewerActions(r).map((a) => (
-                  <Button key={a.action} size="sm" disabled={p.busy} data-testid={`visa-${a.action}-${r.id}`} onClick={() => p.onMode({ kind: 'visa', action: a.action, reviewerId: r.id, draft: a.action === 'change' ? emptyVisaDraft(r, p.today ?? localToday()) : emptyVisaDraft(undefined, a.action === 'inscribe' ? (p.today ?? localToday()) : '') })}>
+                  <Button key={a.action} size="sm" disabled={p.busy} data-testid={`visa-${a.action}-${r.id}`} onClick={() => p.onMode({ kind: 'visa', action: a.action, reviewerId: r.id, draft: a.action === 'change' ? emptyVisaDraft(r, p.today ?? localToday()) : emptyVisaDraft(undefined, p.today ?? localToday()) })}>
                     {a.label}
                   </Button>
                 ))
@@ -315,7 +310,7 @@ export function VisaPanelView(p: VisaPanelViewProps) {
           }
         />
       )}
-      {mode.kind === 'visa' && editing && <VisaForm name={editing.name} mode={mode} inscribed={editing.inscribed} receivedHint={receivedOnHint(editing)} busy={p.busy} fieldError={p.fieldError} onMode={p.onMode} onSubmit={p.onSubmit} />}
+      {mode.kind === 'visa' && editing && <VisaForm name={editing.name} mode={mode} receivedHint={receivedOnHint(editing)} busy={p.busy} fieldError={p.fieldError} onMode={p.onMode} onSubmit={p.onSubmit} />}
       {mode.kind === 'open' && <OpenForm mode={mode} versions={p.versions} sections={p.sections} busy={p.busy} fieldError={p.fieldError} onMode={p.onMode} onSubmit={p.onSubmit} />}
       {mode.kind === 'end' && (
         <div className="doc-visas-form" role="group" aria-label={mode.end === 'close' ? VISAS_CLOSE : VISAS_WITHDRAW} data-testid="visa-end-confirm">
@@ -357,7 +352,7 @@ export function VisaPanelView(p: VisaPanelViewProps) {
       )}
       <p className="muted small">{VISAS_NOT_DECIDING}</p>
       {list.circuits.length > 0 && <p className="muted small">{VISAS_HISTORY_NOTE}</p>}
-      <p className="muted small">{SOLO_LIMIT_MESSAGE}</p>
+      <p className="muted small">{VISA_LIMIT_MESSAGE}</p>
     </section>
   );
 }

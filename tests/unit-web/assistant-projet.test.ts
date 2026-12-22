@@ -88,7 +88,6 @@ const preview = (over: Partial<AskPreview> = {}): AskPreview => ({
   ],
   sent: [{ label: 'Action', count: 2 }],
   notSent: [
-    { label: 'Décision', reason: 'unreadable', count: null },
     { label: 'Risque', reason: 'limit', count: 7 },
   ],
   notices: ['Seuls les éléments listés partent ; la réponse n’est pas officielle.'],
@@ -102,10 +101,8 @@ const preview = (over: Partial<AskPreview> = {}): AskPreview => ({
 describe('PreviewView : aperçu exact avant envoi', () => {
   const html = renderToStaticMarkup(createElement(PreviewView, { preview: preview() }));
 
-  it('montre éléments envoyés, types non lisibles en entier nommés, limite, mention fixe, classes, coûts, requête exacte', () => {
+  it('montre éléments envoyés, limite, mention fixe, classes, coûts, requête exacte', () => {
     expect(html).toContain('Action');
-    expect(html).toContain('Décision');
-    expect(html).toContain('non lisible en entier');
     expect(html).toContain('Risque');
     expect(html).toContain('7');
     expect(html).toContain('Seuls les éléments listés partent');
@@ -118,12 +115,6 @@ describe('PreviewView : aperçu exact avant envoi', () => {
     // Le corps exact est montré en texte, jamais interprété.
     expect(html).toContain('&quot;corps&quot;');
     expect(html).toContain('&lt;b&gt;x&lt;/b&gt;');
-  });
-
-  it('un type non lisible n’est jamais montré avec un nombre', () => {
-    const only = renderToStaticMarkup(createElement(PreviewView, { preview: preview({ sent: [], notSent: [{ label: 'Décision', reason: 'unreadable', count: null }] }) }));
-    expect(only).toMatch(/Décision — non lisible en entier/);
-    expect(only).not.toMatch(/Décision[^<]*\d/);
   });
 
   it('coûts saisis montrés tels quels', () => {

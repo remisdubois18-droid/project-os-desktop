@@ -75,6 +75,17 @@ export interface Db {
 }
 
 /**
+ * Marque de l'état d'une base : `total_changes()` compte toute ligne écrite par cette connexion (même dans une transaction annulée :
+ * l'invalidation est alors seulement superflue) ; `PRAGMA data_version` change dès qu'une autre connexion a validé une écriture ; la
+ * génération, à chaque annulation ou réouverture. Marque identique = aucune donnée changée.
+ */
+export function dbStamp(db: Db): string {
+  const changes = db.get<{ n: number }>('SELECT total_changes() AS n')?.n ?? -1;
+  const version = db.get<{ data_version: number }>('PRAGMA data_version')?.data_version ?? -1;
+  return `${changes}:${version}:${db.generation}`;
+}
+
+/**
  * Identifiant SQL cité (CH-80, constat D-1) : encadré de guillemets, tout guillemet interne doublé —
  * forme qui ne peut jamais rompre la chaîne ni s'interpréter comme mot-clé. À employer pour tout nom
  * interpolé dans le SQL dynamique (tables ou colonnes venant d'une introspection ou d'une déclaration

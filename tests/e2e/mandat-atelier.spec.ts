@@ -42,7 +42,7 @@ test('atelier : depuis la synthèse d’un sondage de la réunion, proposer une 
 
   // Sondage anonyme rattaché, six bulletins, encore ouvert.
   const draft = await api<SurveyLite>(page, 'survey.create', { projectId, mode: 'anonymous', questionnaire: { ...fromTemplate('satisfaction'), title: 'Bilan de l’atelier' }, meetingId });
-  const opened = await api<SurveyLite>(page, 'survey.open', { id: draft.id, rev: draft.rev, station: draft.station });
+  const opened = await api<SurveyLite>(page, 'survey.open', { id: draft.id, rev: draft.rev });
   for (let i = 0; i < 6; i++) await api(page, 'survey.castBallot', { id: draft.id, answers: { note: (i % 5) + 1, duree: i % 2 === 0, commentaire: i === 3 ? REPERE : `Avis ${i}` } });
 
   await ongletProjet(page, 'Réunions', { exact: true });
@@ -108,7 +108,7 @@ test('atelier : depuis la synthèse d’un sondage de la réunion, proposer une 
 
   // 7. Panne : sondage anonyme sous le seuil, clos ; la synthèse n'est que la phrase, aucun bouton.
   const low = await api<SurveyLite>(page, 'survey.create', { projectId, mode: 'anonymous', questionnaire: { ...fromTemplate('satisfaction'), title: 'Avis trop rares' }, meetingId });
-  const lowOpen = await api<SurveyLite>(page, 'survey.open', { id: low.id, rev: low.rev, station: low.station });
+  const lowOpen = await api<SurveyLite>(page, 'survey.open', { id: low.id, rev: low.rev });
   for (let i = 0; i < 3; i++) await api(page, 'survey.castBallot', { id: low.id, answers: { note: 3, commentaire: `Rare ${i}` } });
   await api(page, 'survey.close', { id: low.id, rev: lowOpen.rev });
   const lowCard = panel.locator(`[data-survey-meeting-item="${low.id}"]`);

@@ -3,9 +3,9 @@
 Décision D-485 (constat FDP-01, seconde moitié). Contrat : `src/core/contracts/project-copy.ts`. Code : `src/backend/modules/projectcopy/`.
 Dossier du projet et fiche d'identité : `FICHE_DOSSIER_PROJET.md`. Contenu de la copie : `POSPROJET.md`. Clé de secours : `WORKSPACE_KEY.md`.
 
-**État.** Le format, la lecture et l'écriture sont faits et essayés. L'application ne tire encore aucune clé et ne dépose encore aucune
-copie : ce sera l'étape suivante (dépôt automatique et écran). Le mot de passe d'un projet et le renouvellement de sa clé sont dans le
-format, pas encore à l'écran.
+**État.** Tout projet rangé dans son propre dossier a sa clé et sa copie, déposée toute seule ; la Fiche projet en montre l'état. **Reprendre
+un projet** depuis sa copie n'est pas encore à l'écran (chantier `reprise-projet`), ni le mot de passe d'un projet, ni le renouvellement de sa
+clé : ils ne sont que dans le format.
 
 ## À quoi cela sert
 
@@ -24,6 +24,8 @@ porte exactement ce que porte un fichier `.posprojet`, lignes propres au poste e
 | Espace de travail ouvert | tout son contenu | la clé de chacun de ses projets |
 | Feuille de secours et dossier | — | la clé de ce projet, sans aucune base ; donc sa copie complète et ses anciennes versions |
 | Mot de passe du projet et dossier | — | la même chose, pour ce projet seul |
+
+La marque `dernier-passage.json`, en clair, porte un compte du système et une date (voir plus bas).
 
 Le fichier de clé et les en-têtes ne portent ni nom, ni titre, ni compte, ni date. Ils portent des identifiants tirés au hasard. Deux projets du
 même Espace de travail montrent le même identifiant de clé des projets et la même clé publique de secours : on voit qu'ils vont ensemble.
@@ -102,14 +104,78 @@ copie d'un autre dossier. L'Espace de travail garde l'empreinte de ses propres c
 ordinateur neuf, il reconnaît ses copies. Ouverte avec la feuille seule, une copie est d'un signataire inconnu : elle est refusée avant que son
 contenu soit regardé, avec le nom et l'empreinte à montrer, puis relue si la personne accepte cette empreinte.
 
+Écart avec un fichier `.posprojet` ordinaire, sans effet sur sa lecture : le contenu est fabriqué par morceaux, donc le corps a ses membres
+dans l'ordre `tables`, `method`, `files`, `notCarried`, `meta`, et le `gzip` est fait de deux membres à la suite (en-tête, corps). La copie ne
+cherche pas les fichiers du projet sur le disque : tous y portent `presentAtOrigin: "unreachable"`.
+
 **Bornes de la copie** (`PROJECT_COPY_LIMITS`) : 128 Mio de contenu, 500 000 lignes, 400 000 par table. Le fichier chiffré est mesuré avant tout
 déchiffrement, et la décompression s'arrête à la même borne. Les listes et les valeurs du contenu sont comptées avant d'être décodées. Première ligne : 4 Kio. Blocs de 4 Kio à 4 Mio. Au-delà, la copie est refusée en
 entier et le refus est dit : **jamais de copie coupée**, et la copie d'avant reste.
 
-**Mesuré** (session Linux à 4 cœurs, projet d'essai de 5 000 éléments et 60 000 événements, fait de textes répétitifs) : 16 Mio de contenu,
-0,4 Mio une fois compressé et chiffré ; 0,7 à 0,9 s et 80 à 135 Mio de mémoire en plus pour fabriquer la copie ; 0,3 s pour la relire. Un vrai
-projet se compresse moins. Près des bornes, un contenu fabriqué de 113 Mio a figé la partie locale 2,7 s et pris 1,4 Gio : à mesurer sur un vrai
-projet avant tout dépôt automatique. Non mesuré sous Windows.
+**Mesuré** (session Linux à 4 cœurs, projet d'essai de 5 000 éléments et 60 000 événements, 16 Mio de contenu, 0,4 Mio dans le dossier) :
+0,9 s pour fabriquer, écrire, relire et déchiffrer la copie, et 40 ms au plus sans que la partie locale réponde. Temps ajouté à la fermeture :
+0,01 s si rien n'a changé, 0,85 s avec une copie à faire, 0,03 s si le dossier est absent. Un contenu de 113 Mio, près de la borne : 7 s, et
+0,1 s au plus sans répondre. Non mesuré sous Windows ni sur un vrai serveur.
+
+## Le dépôt
+
+**Noms.** `.project-os/copie-<poste>-<id>.project-os`. `<poste>` : 12 chiffres hexadécimaux, empreinte de l'identifiant du poste et du dossier
+(deux dossiers ne disent pas qu'ils servent au même ordinateur). `<id>` : l'identifiant du fichier chiffré. Deux postes n'écrivent donc
+jamais le même fichier. Seuls ces noms exacts comptent : une copie en double faite par OneDrive (« … (1) », « …-PC2 ») n'est ni lue ni effacée.
+
+**Quand** (`COPY_TIMES`, durées proposées) :
+
+| Moment | Durée | Pourquoi |
+|---|---|---|
+| après le dernier changement du projet | 2 min | une série de petites modifications ne fait qu'une copie, jamais pendant la frappe |
+| travail sans pause | 30 min, au premier calme de 10 s | borner ce qui manquerait dans le dossier |
+| copie interrompue par du travail, même dans un autre projet | au premier calme de 10 s | la copie doit montrer un seul état de la base |
+| projet quitté, dossier choisi ou revenu | 2 s | le geste en cours finit d'abord |
+| fermeture de l'Espace de travail ou de l'application | 5 s au plus ; un dossier qui ne répond pas en 0,5 s est laissé | au-delà, on croit l'application bloquée |
+| verrouillage, veille | 2 s au plus | le système n'attend pas |
+| après l'ouverture | 15 s | rendre l'écran d'abord |
+| copie en attente | 10 min, ou dès que le dossier répond | ne pas harceler un serveur absent |
+| alerte à l'écran | 3 jours sans copie d'un changement | un week-end débranché n'est pas une alerte |
+
+Rien n'est copié si l'historique du projet n'a pas avancé, ou si le contenu est le même. Un seul dépôt à la fois. Une opération en
+plusieurs étapes est attendue : ce qui peut encore être annulé n'est jamais copié. Ce qui n'est pas fini à la fermeture est abandonné, et
+repris à l'ouverture suivante. **À la fin d'une session Windows, aucune copie n'est tentée** : le système n'attend pas ; elle se fait aussi à
+l'ouverture suivante.
+
+**Comment.** Le projet est lu dans une même vue de la base, par tranches. Le fichier est écrit sous un nom provisoire, vidé sur le disque,
+publié d'un geste sans rien remplacer, puis **relu dans le dossier, déchiffré et contrôlé en entier** : alors seulement l'écran dit « à jour ».
+Il est inscrit dans la base avant d'être écrit : un arrêt au milieu ne laisse pas un fichier inconnu. Le nom provisoire porte l'empreinte du
+poste (`provisoire-copie-<poste>-<id>.project-os.project-os-tmp`) : un arrêt brutal peut en laisser un, que ce poste retire au passage
+suivant. Aux passages suivants, seules sa présence et sa taille sont contrôlées ; le bouton « Mettre à jour la copie maintenant » relit tout.
+
+**Par où.** Tout accès au dossier passe par le programme à part des dossiers partagés (`src/backend/shared`, D-490), que l'application arrête
+quand un serveur se tait. Il ne reçoit ni clé ni contenu en clair : la copie est chiffrée d'abord dans le dossier de passage de l'Espace de
+travail (`.passage`, vidé à la fin de chaque geste), puis portée dans le dossier ; la relecture fait le chemin inverse. Il faut donc sur
+l'ordinateur la place d'une copie. Un silence est une attente, jamais une copie perdue. Un fichier qui semble absent n'est dit disparu
+qu'après un nouveau contrôle du dossier.
+
+**Combien.** Trois copies par Espace de travail. Seule part une copie que cette base a posée, inchangée, et dont le dernier événement est
+dans son historique. Après un effacement définitif depuis la corbeille, quel qu'en soit le genre, toutes les copies d'avant partent dès que la
+suivante est relue. Une copie de ce poste que la base ne suit plus (publiée après coup par un geste abandonné) est relue, inscrite de nouveau, et
+part à son tour.
+
+**Deux suites différentes** (deux ordinateurs, ou une ancienne sauvegarde rouverte). Une copie dont le dernier événement est inconnu ici est
+montrée, avec sa date et son auteur. Rien n'est fusionné, choisi ni retiré.
+
+**Marque de passage** : `.project-os/dernier-passage.json`, en clair, 4 Kio au plus.
+
+```json
+{ "format": "project-os/project-holder", "formatVersion": 1, "folderId": "uuid", "account": "compte du système", "stationTag": "12 hex", "at": "ISO 8601" }
+```
+
+Écrite à chaque dépôt, et une fois par jour au plus sinon. Celle d'avant une reprise du dossier est remplacée ; celle d'une version plus
+récente est laissée. Elle nomme le compte du système, jamais l'ordinateur (D-471). **C'est un avis, pas une
+protection** : chacun peut l'écrire, et elle n'empêche personne d'ouvrir le projet.
+
+**Retrait.** Projet effacé pour de bon : la clé, toutes ses copies, même posées par un autre poste, et la marque partent, y compris des
+anciens dossiers que la base connaît. Un dossier absent est repris à son retour. Projet ramené dans l'Espace de travail : seulement ce que
+cette base a posé ; s'il reste une copie inconnue, le fichier de clé reste avec elle. Le dossier n'a alors plus de fiche : effacer ensuite le
+projet n'y retire plus rien, et l'écran invite à le faire soi-même. Un fichier au nom inconnu n'est jamais effacé.
 
 ## La base est la référence
 
@@ -137,9 +203,8 @@ nouveau fichier de clé. L'ancien reste à côté ; `former` rend les clés de c
 Une sauvegarde restaurée « comme copie » ne dépose rien tant que la personne n'a pas repris un dossier.
 
 **Dossier repris par un autre Espace de travail** : même règle. L'ancien fichier de clé et ses copies restent, car eux seuls permettent à la
-personne d'avant de les relire. Rien ne les retire tout seul. L'écran proposera de les effacer, en disant ce qui sera perdu. **À faire avec le
-dépôt** : l'effacement définitif du projet, demandé par la personne, devra retirer aussi les fichiers de clé et les fichiers chiffrés ; il ne
-retire aujourd'hui de `.project-os/` que les fichiers provisoires.
+personne d'avant de les relire. Rien ne les retire tout seul. L'écran propose de les
+effacer, une fois la copie d'aujourd'hui relue, en disant ce qui sera perdu.
 
 **Clé de secours créée, refaite ou retirée** : l'enveloppe de chaque dossier est refaite dans la même opération que celle de l'Espace de travail,
 puis posée. Un dossier absent est nommé et mis à jour à son retour.
@@ -159,6 +224,6 @@ puis posée. Un dossier absent est nommé et mis à jour à son retour.
 - **Copie lue sans base.** Avec la feuille ou le mot de passe seuls, rien ne prouve qui a signé : l'application doit montrer le signataire.
 - **Place occupée.** Un fichier étranger ou illisible à la place du fichier de clé n'est pas remplacé. Si la base a déjà une clé, les copies
   restent lisibles par l'Espace de travail, mais ni par la feuille ni par le mot de passe. Si elle n'en a pas encore, aucune copie n'est faite.
-  Le projet est nommé dans les deux cas ; le geste pour remettre le bon fichier viendra avec l'écran.
+  L'écran le dit dans les deux cas. « Remettre le bon fichier » garde l'autre à côté (`cle-mise-de-cote-…json`), sans le détruire.
 - **Dossier et base perdus**, sans feuille ni mot de passe de projet ni sauvegarde : la copie chiffrée est irrécupérable.
 - La clé et la copie déchiffrée passent par la mémoire de l'application ; JavaScript ne permet pas de les y effacer à coup sûr.

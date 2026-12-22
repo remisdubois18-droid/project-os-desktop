@@ -27,7 +27,7 @@ function action(fields: FieldValues, over: Partial<Item> = {}): Item {
   seq++;
   return { id: `ra-${seq}`, projectId: 'p', typeKey: 'action', ref: `A-${seq}`, title: `Élément ${seq}`, state: 'a_faire', fields, provenance: { kind: 'manual' }, rev: 1, createdAt: '2026-01-01T00:00:00Z', createdBy: 't', updatedAt: '2026-01-01T00:00:00Z', updatedBy: 't', deletedAt: null, ...over } as unknown as Item;
 }
-const people: PeopleDirectory = { people: [{ id: 'm', name: 'Marie Durand', accountId: null, aliases: [] }] };
+const people: PeopleDirectory = { people: [{ id: 'm', name: 'Marie Durand', aliases: [] }] };
 const time = (itemId: string, quantity: number, over: Partial<TimeEntry> = {}): TimeEntry => ({ itemId, personId: 'm', day: '2026-10-05', quantity, unit: 'j', ...over });
 const cellsOf = (w: ReturnType<typeof computeWorkload>, name: string | null) => Object.fromEntries((w.resources.find((r) => r.resource === name)?.cells ?? []).map((c) => [c.period, c.load]));
 const W1 = '2026-10-05';

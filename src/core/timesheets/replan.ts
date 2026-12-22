@@ -1,6 +1,6 @@
 /**
  * Temps passés (chantier BAO-4, relance D-264, étape R-d, UC-18) — **éléments à replanifier** et **propositions de date de fin**,
- * calculées par le produit, **sans IA**. Noyau pur : ni base, ni horloge, ni droit.
+ * calculées par le produit, **sans IA**. Noyau pur : ni base, ni horloge.
  *
  * Réponse du propriétaire (D-264, question 4, mot pour mot dans `docs/DECISIONS.md`) : le reste d'une tâche dont la fin est passée reste
  * « non planifié », « par contre il faudrai avoir une alerte […] qui nous dit qu'il faut le planifier et le mettre a jour pour avoir le
@@ -20,7 +20,7 @@
  *   jour du calendrier, comme dans la charge (`capacityOf`) ;
  * - bornes (relecture m4) : le reste s'épuise dans les **10 ans** à partir du jour du serveur, sinon aucune proposition, avec une phrase ;
  * - aucune proposition calculable : la phrase dit pourquoi ; **jamais de date inventée**.
- * La date retenue s'écrit par la modification ordinaire de l'élément (`items.update`), par une personne qui en a le droit.
+ * La date retenue s'écrit par la modification ordinaire de l'élément (`items.update`).
  */
 import type { WorkloadConfig } from '../contracts/api/finance';
 import type { Item } from '../contracts/entities';
@@ -84,10 +84,7 @@ export interface ProposeInput {
   owner: string | null;
   /** Élément affecté à plusieurs personnes (BAO-5) : le calcul emploie la personne en charge, et c'est dit. */
   shared: boolean;
-  /**
-   * Capacité saisie de la personne en charge, dans l'unité et la période de la méthode ; `null` : aucune ; `'unread'` : la charge du
-   * projet n'a pas été lue (droit, erreur) — on ne sait pas s'il y en a une, et la phrase le dit.
-   */
+  /** Capacité saisie de la personne en charge ; `null` : aucune ; `'unread'` : la lecture de la charge a échoué, et la phrase le dit. */
   capacity: { value: number; period: 'week' | 'month' } | null | 'unread';
 }
 
@@ -170,7 +167,7 @@ function byCapacity(input: ProposeInput): DateProposal {
   const label = 'Selon la capacité';
   if (input.owner === null) return { date: null, text: `${label} : pas de proposition, l’élément n’a pas de personne en charge.` };
   if (input.capacity === 'unread') {
-    return { date: null, text: `${label} : pas de proposition, capacité non lue (la charge du projet, rubrique « Charge », n’est pas lisible par ce compte).` };
+    return { date: null, text: `${label} : pas de proposition, capacité non lue (la lecture de la charge du projet, rubrique « Charge », a échoué).` };
   }
   if (input.capacity === null || !(input.capacity.value > 0)) {
     return { date: null, text: `${label} : pas de proposition, aucune capacité saisie pour ${input.owner} dans l’unité et la période de la méthode (rubrique « Charge »).` };

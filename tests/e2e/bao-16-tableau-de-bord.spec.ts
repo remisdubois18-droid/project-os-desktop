@@ -1,8 +1,7 @@
 /**
  * BAO-16, étape 1, résultat 3 (UC-15) — application construite : « Exporter… » du tableau de bord, à la souris réelle.
  * PDF réel A4 portrait produit par le port d'impression et relu par `pdfjs-dist` ; classeur `.xlsx` réel relu par le
- * lecteur du produit ; aucun refus (`access.denied`) inscrit pendant le parcours. Le cas du compte sans droit sur le budget a été
- * retiré avec le travail en équipe (D-313). Dates fixes lointaines : aucun essai ne dépend du jour. Postes simulés,
+ * lecteur du produit ; aucun refus (`access.denied`) inscrit pendant le parcours. Dates fixes lointaines : aucun essai ne dépend du jour. Postes simulés,
  * jamais Windows.
  *
  * Relance D-264, étape E1 : le fichier suit **la disposition choisie** — « Personnaliser le tableau de bord » à la souris
@@ -11,12 +10,11 @@
  * liste entière.
  *
  * Étapes E3 et E4 : méthode avec le bloc `modules.procurement` et un point d'avancement publié : « Météo du projet » (texte
- * de l'encart) et « Marchés et achats » (chiffres de l'encart) dans le PDF et le classeur ; Lou, qui lit les points mais pas
- * les marchés, reçoit la météo et la phrase de l'écran pour les marchés, sans refus inscrit.
+ * de l'encart) et « Marchés et achats » (chiffres de l'encart) dans le PDF et le classeur.
  *
  * Étape E5 : la méthode montre **tous** les encarts (budget, risques, documents, météo, marchés) ; le PDF réel porte la
  * figure du graphique du budget (texte du dessin et couleur de la palette relus dans le PDF) puis son tableau ; le classeur
- * porte ses valeurs en tableau ; `omitted` est vide ; Lou, qui ne lit pas le budget, n'a ni graphique ni tableau.
+ * porte ses valeurs en tableau ; `omitted` est vide.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -76,7 +74,7 @@ const xlsxRows = (file: string) => {
   return readSheet(sheet, [], new Set(), false).records.map((r) => r.cells);
 };
 
-test('tableau de bord : « Exporter… » en PDF réel et en Excel ; compte sans droit sur le budget : aucun refus inscrit par l’export', async () => {
+test('tableau de bord : « Exporter… » en PDF réel et en Excel ; aucun refus inscrit par l’export', async () => {
   test.setTimeout(300_000);
   const s = sandbox();
   const { app, page } = await launch(s);

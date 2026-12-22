@@ -29,9 +29,9 @@ const text: FieldDef = { key: 'titre', label: 'Titre', type: 'text' } as FieldDe
 
 /** Personnes proposées (liste des personnes, sans compte), dans l'ordre où le contexte les donne. */
 const listed = [
-  { name: 'Bruno', accountId: null },
-  { name: 'Carla', accountId: null },
-  { name: 'Zoé', accountId: null },
+  { name: 'Bruno' },
+  { name: 'Carla' },
+  { name: 'Zoé' },
 ];
 
 function render(def: FieldDef, value: string, people: ReturnType<typeof peopleFrom> | undefined): string {
@@ -42,7 +42,7 @@ function render(def: FieldDef, value: string, people: ReturnType<typeof peopleFr
 
 describe('PIL-P — personnes proposées', () => {
   it('le nom du profil, sans compte', () => {
-    expect(peopleFrom({ name: '  Camille  ' })).toEqual([{ name: 'Camille', accountId: null, self: true }]);
+    expect(peopleFrom({ name: '  Camille  ' })).toEqual([{ name: 'Camille', self: true }]);
     expect(peopleFrom({ name: '' })).toEqual([]);
     // Profil pas encore lu : rien n'est proposé plutôt qu'une liste fausse.
     expect(peopleFrom(undefined)).toBeNull();
@@ -81,8 +81,8 @@ describe('PIL-P — personnes proposées', () => {
     expect(closeChoice('', people)).toBeNull();
     // Deux personnes proches de la saisie : aucune aide (ambiguïté), aucun choix fait à la place de la personne.
     const twins = [
-      { name: 'Léa', accountId: 'a' },
-      { name: 'LEA', accountId: 'b' },
+      { name: 'Léa' },
+      { name: 'LEA' },
     ];
     expect(closeChoice('lea', twins)).toBeNull();
     // D-319 : l'aide est montrée pendant l'ajout d'une personne (essai à l'écran : d319-fiches-personnes.spec.ts) ; une valeur enregistrée

@@ -2,7 +2,6 @@
  * Mandat D-288, tranche decision-motif (Demande D4 de s05 ; UC-20) : la fenêtre de décision dit pourquoi « Validé » n'est pas proposé.
  * - Point bloqué par un document : la phrase écrite sous le point (`CheckList`) est reprise, par `missingTexts` (importée, jamais
  *   recopiée : l'appel est compté).
- * - Approbation réservée à un autre compte : la phrase du noyau (`approval.reason`).
  * - Jalon avec des points obligatoires non décidés : `missingPointsText`, par `missingTexts`.
  * - Clôture : prérequis et étapes non passées (`PHASES_FIRST_NOTE`).
  * - Aucun bloc quand « Validé » est proposé ; décisions proposées inchangées (`pointKinds`, `exitKinds`, `closureKinds`).
@@ -11,7 +10,7 @@
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CheckResult, MilestoneApprovalView, MilestoneDecisionKind, PhaseOverview, PointOverview } from '../../src/core/contracts/entities';
+import type { CheckResult, MilestoneDecisionKind, PhaseOverview, PointOverview } from '../../src/core/contracts/entities';
 
 const calls = { missingTexts: 0 };
 vi.mock('../../src/renderer/features/projects/DecisionRequestDialog', async (importOriginal) => {
@@ -50,16 +49,6 @@ const block = (html: string) => /<div id="decision-why"[^>]*>[\s\S]*?<\/div>/.ex
 const DETAIL = '0 sur 1 fourni. Manquant : « Délibération budgétaire » (visa de Marie Martin (« Responsable du budget ») manquant sur la version 1)';
 const docCheck: CheckResult = { message: 'Documents obligatoires fournis', ok: false, detail: DETAIL, failing: [] };
 const okCheck: CheckResult = { message: 'Fiche de demande validée', ok: true, detail: '1 sur 1 conforme', failing: [] };
-const REASON = 'L’approbation de ce jalon est réservée à Marie Martin (rôle « Sponsor ») ou à un délégataire prévu par la méthode : Luc Petit (rôle « Suppléant »).';
-const reserved = (canDecide: boolean): MilestoneApprovalView => ({
-  mode: 'reserved',
-  role: { key: 'sponsor', label: 'Sponsor', person: 'Marie Martin' },
-  delegates: [{ key: 'suppleant', label: 'Suppléant', person: 'Luc Petit' }],
-  canDecide,
-  as: canDecide ? 'holder' : null,
-  reason: canDecide ? null : REASON,
-});
-
 const point = (patch: Partial<PointOverview> = {}): PointOverview =>
   ({ key: 'pt_budget', label: 'Arbitrage budgétaire', level: 'required', state: 'undecided', canApprove: false, derogable: true, checks: [docCheck, okCheck], ...patch }) as PointOverview;
 
@@ -100,33 +89,6 @@ describe('decision-motif : point bloqué par un document', () => {
   });
 });
 
-describe('decision-motif : approbation réservée à un autre compte', () => {
-  it('seul « Refusé » est proposé ; le bloc dit la phrase du noyau', () => {
-    const p = point({ level: 'info', canApprove: true, checks: [okCheck], approval: reserved(false) });
-    const kinds = pointKinds(p);
-    expect(kinds).toEqual(['rejected']);
-    const why = pointWhy(p, kinds);
-    expect(why).toEqual([REASON]);
-    expect(text(block(dialog(kinds, why)))).toContain(REASON);
-  });
-
-  it('réservée et prérequis manquant : la phrase du noyau d’abord, puis ce qui manque', () => {
-    const p = point({ approval: reserved(false) });
-    expect(pointWhy(p, pointKinds(p))).toEqual([REASON, `Documents obligatoires fournis : ${DETAIL}`]);
-  });
-
-  it('point « pour information » réservé, prérequis non rempli : la phrase du noyau seule (le prérequis n’arrête pas ce point)', () => {
-    const p = point({ level: 'info', canApprove: true, checks: [docCheck], approval: reserved(false) });
-    expect(pointKinds(p)).toEqual(['rejected']);
-    expect(pointWhy(p, pointKinds(p))).toEqual([REASON]);
-  });
-
-  it('compte qui peut décider : aucune phrase du noyau', () => {
-    const p = point({ approval: reserved(true) });
-    expect(pointWhy(p, pointKinds(p))).toEqual([`Documents obligatoires fournis : ${DETAIL}`]);
-  });
-});
-
 describe('decision-motif : jalon avec des points obligatoires non décidés', () => {
   it('le bloc reprend la phrase écrite sous « Jalon » (`missingPointsText`) et les prérequis manquants', () => {
     const o = { canApprove: false, derogable: true, checks: [docCheck], missingPoints: [{ key: 'pt_budget', label: 'Arbitrage budgétaire' }] } as unknown as PhaseOverview;
@@ -139,10 +101,6 @@ describe('decision-motif : jalon avec des points obligatoires non décidés', ()
     expect(b).toContain('Points obligatoires à décider avant le passage : « Arbitrage budgétaire ».');
   });
 
-  it('jalon réservé à un autre compte : la phrase du noyau', () => {
-    const o = { canApprove: true, derogable: false, checks: [], missingPoints: [], approval: reserved(false) } as unknown as PhaseOverview;
-    expect(exitWhy(o, exitKinds(o))).toEqual([REASON]);
-  });
 });
 
 describe('decision-motif : clôture', () => {
@@ -187,8 +145,8 @@ describe('decision-motif : aucun bloc quand « Validé » est proposé', () => {
     expect(dialog(['approved', 'rejected'], [])).toBe(dialog(['approved', 'rejected']));
   });
 
-  it('decisionWhy : « Validé » dans les décisions, rien même avec une raison du noyau', () => {
-    expect(decisionWhy({ kinds: ['approved', 'rejected'], checks: [docCheck], approval: reserved(false) })).toEqual([]);
+  it('decisionWhy : « Validé » dans les décisions, rien même avec un prérequis manquant', () => {
+    expect(decisionWhy({ kinds: ['approved', 'rejected'], checks: [docCheck] })).toEqual([]);
   });
 });
 

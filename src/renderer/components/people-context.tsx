@@ -4,7 +4,7 @@
  * enregistrée reste le nom (champ `person` en texte, `core/contracts/method.ts`).
  *
  * Le contexte est posé par le cadre de l'espace (`WorkspaceLayout`) autour des écrans des projets, de « Mon travail » et des
- * réunions seulement ; le Studio ne le reçoit pas : aucun nom de compte réel n'entre dans une définition de méthode
+ * réunions seulement ; le Studio ne le reçoit pas : aucun nom réel n'entre dans une définition de méthode
  * (D-PIL-13). Sans contexte, un champ « personne » reste une simple saisie de texte.
  */
 import { createContext, createElement, useContext, useEffect, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
@@ -13,12 +13,11 @@ import { sameName } from '../../core/domain/workcal-resolve';
 import { closeNames } from '../../core/people';
 
 /**
- * Personne proposée : nom à enregistrer. `accountId` : toujours `null`. RES-PERS : `aliases`, les
- * autres écritures de la personne dans la liste des personnes (fusion confirmée) — jamais proposées à la saisie, seulement reconnues.
+ * Personne proposée : nom à enregistrer. RES-PERS : `aliases`, les autres écritures de la personne dans la liste des personnes
+ * (fusion confirmée) — jamais proposées à la saisie, seulement reconnues.
  */
 export interface PersonChoice {
   name: string;
-  accountId: string | null;
   aliases?: readonly string[];
   /** La personne qui utilise l'application (nom du profil) : montrée « Moi (nom) » en tête de liste (NOV-10, audit du 21/12/2026). */
   self?: true;
@@ -35,7 +34,7 @@ export function usePeople(): readonly PersonChoice[] | null {
 export function peopleFrom(profile: { name: string | null | undefined } | null | undefined): readonly PersonChoice[] | null {
   if (!profile) return null;
   const name = profile.name?.trim();
-  return name ? [{ name, accountId: null, self: true }] : [];
+  return name ? [{ name, self: true }] : [];
 }
 
 /**
@@ -78,7 +77,7 @@ export function withPeopleList(base: readonly PersonChoice[] | null, list: Peopl
     if (known) {
       known.aliases = [...(known.aliases ?? []), ...aliases];
     } else if (p.name.trim() !== '') {
-      out.push({ name: p.name, accountId: null, aliases });
+      out.push({ name: p.name, aliases });
     }
   }
   return out.sort((a, b) => Number(!!b.self) - Number(!!a.self) || a.name.localeCompare(b.name, 'fr'));

@@ -1,32 +1,7 @@
 /**
- * Tableau de bord d'un projet → document imprimable (BAO-16, UC-15). Fonctions pures : le **plan** de l'export
- * (`dashboardExportPlan`, la disposition choisie, D-264) et sa mise en tableaux (`dashboardPrintDocument`) à partir du
- * calcul unique du tableau de bord (`computeCockpit`, `viewCardEntries`, `core/domain/cockpit.ts`) et des lectures
- * facultatives faites par le serveur (jalon de l'étape, budget, risques, propositions, dernières modifications, documents,
- * météo, marchés et achats). Le même
- * document sert au PDF (`printHtml`) et au classeur (`printWorkbook`).
- *
- * Disposition suivie (relance D-264) : la composition de la méthode (`dashboard.cards`) ou, sans composition, la
- * composition par défaut du projet (`projectDefaultDashboard`, règle unique partagée avec l'écran), à laquelle s'applique la
- * surcouche personnelle du compte (`applyOverlay`, `core/ui/dashboard.ts`) : mêmes encarts, même ordre, encarts masqués
- * absents, listes de vues comprises. Les listes sont **entières** (l'écran n'en montre que les premières), sauf
- * « Dernières modifications », bornée à 8 comme l'écran. Prochain jalon : même règle que l'écran (`CockpitView.tsx`) — jalon
- * de sortie de l'étape courante s'il a été lu, sinon prochain élément de trait `milestone`. Aucune date relative
- * (« aujourd'hui ») : la date de situation est écrite en tête. Tous les encarts connus sont repris (« Documents à
- * examiner » depuis l'étape E2, « Météo du projet » et « Marchés et achats » depuis les étapes E3 et E4, D-265) ; seul un
- * encart de module inconnu, ajouté plus tard sans lecture pour l'export, est nommé (`omitted`, tableau « Encarts non
- * repris »). Météo et marchés : texte et chiffres par les règles du noyau de leurs modules (`weatherCardText`,
- * `procurementCockpitFigures`), les mêmes que les encarts de l'écran (CH-12). Graphique du budget (étape E5) : une figure
- * « graphique » du document (`budgetCockpitChartModel`, la règle de l'écran, modèle validé par `checkChartModel`), placée
- * après les tableaux et suivie de son tableau de valeurs dans le PDF ; dans le classeur, ses valeurs en tableau. Il n'est là
- * que si le budget a été lu (section `budgetChart` demandée, encart « Budget » affiché) : sinon, aucun signe du graphique.
- *
- * MANDAT-AUTONOMIE, tranche l3-4b (D-288 ; suites de l3-3 et l3-4, complète L3.7-b) : sous le tableau « Avancement », les quatre
- * mesures de l'avancement en indicateurs de comité (`indicators`, faits par la seule fonction `committeeIndicators` du noyau, la
- * même que l'encart de l'écran et que la photographie d'un point) : un tableau **sans titre** aux colonnes du diaporama
- * (`DECK_INDICATOR_COLUMNS`, cellules `committeeIndicatorCells`), puis les remarques (phrases dites sous les mesures, rappel
- * `MEASURE_DISTINCT_TEXT`). Seulement si les indicateurs portent une mesure de la charge (prédicat unique `showsLoadIndicators`) :
- * une méthode qui ne suit pas la charge donne un fichier identique à l'octet. Sans titre : les titres des tableaux ne changent pas.
+ * Tableau de bord d’un projet → document imprimable (UC-15), pour le PDF comme pour le classeur. Fonctions pures.
+ * Mêmes encarts, même ordre et mêmes règles de calcul que l’écran ; listes entières, sauf les dernières modifications (8).
+ * Un encart sans lecture prévue est nommé dans « Encarts non repris ».
  */
 import type { DocumentSummary } from '../contracts/api/documents';
 import type { DashboardExportSection } from '../contracts/api/documents-exports';
@@ -53,6 +28,9 @@ import { committeeIndicatorCells, DECK_INDICATOR_COLUMNS, showsLoadIndicators } 
 import { budgetCockpitChartModel, checkChartModel } from './chart-svg';
 import type { PrintDocument, PrintFigure, PrintTable } from './print-html';
 
+/** Encart affiché dont la lecture n'a pas été demandée (`sections`). */
+export const NOT_ASKED = 'Non demandé pour ce fichier.';
+
 /** Valeur absente écrite dans le document (jamais 0 ni une case vide qui se lirait comme une valeur). */
 export const NO_VALUE = '—';
 
@@ -67,7 +45,7 @@ export interface DashboardExportPlan {
   cards: DashboardPlanCard[];
   /** Encarts affichés que le fichier ne reprend pas (nommés à l'écran et dans le fichier). */
   omitted: { label: string; reason: string }[];
-  /** Lectures facultatives utiles aux encarts affichés (l'écran n'en demande que celles que le compte lit). */
+  /** Lectures facultatives utiles aux encarts affichés (l'écran les demande toutes). */
   sections: DashboardExportSection[];
 }
 
@@ -145,7 +123,7 @@ export interface DashboardPrintInput {
   /** Définition de la méthode du projet (listes de vues). */
   def: MethodDefinition;
   cockpit: Cockpit;
-  /** Éléments lus sous les droits du compte (listes de vues, objet des dernières modifications). */
+  /** Éléments du projet (listes de vues, objet des dernières modifications). */
   items: Item[];
   /** Encarts du plan (`dashboardExportPlan`), dans l'ordre. */
   cards: DashboardPlanCard[];
@@ -245,7 +223,7 @@ function warningsTable(c: Cockpit): PrintTable {
 }
 
 function proposalsTable(list: Proposal[] | undefined): PrintTable {
-  if (!list) return note('Propositions à valider', 'Votre compte ne lit pas les propositions de ce projet.');
+  if (!list) return note('Propositions à valider', NOT_ASKED);
   return {
     heading: counted('Propositions à valider', list.length),
     columns: ['Proposition', 'Origine', 'Proposé par', 'Le'],
@@ -255,12 +233,11 @@ function proposalsTable(list: Proposal[] | undefined): PrintTable {
 }
 
 /**
- * « Dernières modifications » : date, auteur, action en clair (`journalActionText`, table unique du Journal) et objet
- * (référence et titre d'un élément lu, sinon la référence et le titre portés par l'événement servi sous les droits).
- * Écart avec l'écran (limite) : la phrase détaillée de l'écran (`describeProjectEvent`, interface) n'est pas reprise.
+ * « Dernières modifications » : date, auteur, action en clair (`journalActionText`) et objet.
+ * La phrase détaillée de l’écran (`describeProjectEvent`) n’est pas reprise.
  */
 function activityTable(list: HistoryEvent[] | undefined, items: Item[]): PrintTable {
-  if (!list) return note('Dernières modifications', 'Votre compte ne lit pas l’historique de ce projet.');
+  if (!list) return note('Dernières modifications', NOT_ASKED);
   const byId = new Map(items.map((i) => [i.id, i]));
   const subject = (ev: HistoryEvent): string => {
     if (ev.entityKind === 'project') return 'Projet';
@@ -342,7 +319,7 @@ function builtinTables(key: DashboardBuiltinCard, input: DashboardPrintInput): P
  * `documentReviewSignal`, comme l'encart de l'écran et la colonne « À examiner ») ; liste entière (l'écran en montre 5).
  */
 function documentsTable(list: DocumentSummary[] | undefined): PrintTable {
-  if (!list) return note('Documents à examiner', 'Vous n’avez pas accès aux documents de ce projet.');
+  if (!list) return note('Documents à examiner', NOT_ASKED);
   const rows = list.flatMap((d) => {
     const cell = documentReviewCell(d);
     return cell ? [[d.item.ref, d.item.title, d.typeLabel, or(d.stateLabel), d.currentVersion === null ? NO_VALUE : String(d.currentVersion), or(cell.detail)]] : [];
@@ -350,24 +327,16 @@ function documentsTable(list: DocumentSummary[] | undefined): PrintTable {
   return { heading: counted('Documents à examiner', rows.length), columns: ['Réf.', 'Titre', 'Type', 'État', 'Version', 'À examiner'], rows };
 }
 
-/**
- * « Météo du projet » (étape E3) : les lignes de l'encart, par la règle du noyau de BAO-7 (`weatherCardText`, Demande
- * BAO-16-R2) : météo en mot et symbole, point (date et auteur), commentaire. Sans point (`null`), « Aucun point
- * d'avancement. » ; compte qui ne lit pas les points (section non demandée, `undefined`), la phrase « non lu » de la même
- * règle, comme l'encart (BAO-7, relance D-267, constat n1 ; passage borné CH-153).
- */
+/** « Météo du projet » : les lignes de l’encart (`weatherCardText`) ; `null` : aucun point ; `undefined` : lecture non demandée. */
 function weatherTable(src: WeatherCardSource | null | undefined): PrintTable {
-  return { heading: 'Météo du projet', columns: ['Situation'], rows: weatherCardText(src === undefined ? 'unread' : src).lines.map((l) => [l]) };
+  if (src === undefined) return note('Météo du projet', NOT_ASKED);
+  return { heading: 'Météo du projet', columns: ['Situation'], rows: weatherCardText(src).lines.map((l) => [l]) };
 }
 
-/**
- * « Marchés et achats » (étape E4) : chiffres par la règle du noyau de BAO-10 (`procurementCockpitFigures`, Demande
- * BAO-16-R3), libellés de l'encart ; alertes « danger » d'abord, **toutes** (l'écran en montre 4). Non lu, non configuré :
- * la phrase de l'écran.
- */
+/** « Marchés et achats » : chiffres et alertes par la règle de l’encart (`procurementCockpitFigures`), toutes les alertes. */
 function procurementTables(s: ProcurementSummary | undefined): PrintTable[] {
   const heading = 'Marchés et achats';
-  if (!s) return [note(heading, 'Lecture des marchés et achats non accordée à votre rôle.')];
+  if (!s) return [note(heading, NOT_ASKED)];
   if (!s.configured) return [note(heading, s.explanations[0]?.text ?? NO_VALUE)];
   const f = procurementCockpitFigures(s);
   const amount = (v: number) => `${formatMoney(v)} ${f.currency}`;
@@ -393,8 +362,8 @@ function moduleTables(key: string, input: DashboardPrintInput): PrintTable[] {
   if (key === 'reports') return [weatherTable(input.weather)];
   if (key === 'procurement') return procurementTables(input.procurement);
   if (key === 'documents') return [documentsTable(input.documents)];
-  if (key === 'finance') return input.budget ? [...budgetTables(input.budget), ...budgetChartRefused(input)] : [note('Budget', 'Votre compte ne lit pas le budget de ce projet.')];
-  if (key === 'risks') return input.risks ? [risksTable(input.risks)] : [note(RISKS_HEADING, 'Votre compte ne lit pas les risques de ce projet.')];
+  if (key === 'finance') return input.budget ? [...budgetTables(input.budget), ...budgetChartRefused(input)] : [note('Budget', NOT_ASKED)];
+  if (key === 'risks') return input.risks ? [risksTable(input.risks)] : [note(RISKS_HEADING, NOT_ASKED)];
   return [];
 }
 

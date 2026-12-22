@@ -23,5 +23,5 @@ export const boardModelsModule: BackendModule = {
   id: 'boardmodels',
   migrations: boardModelsMigrations,
   createHandlers: createBoardModelHandlers,
-  replication: { stationTables: ['board_models'], uncapturedMethods: ['boardmodel.*'] },
+  replication: { stationTables: ['board_models'] },
 };

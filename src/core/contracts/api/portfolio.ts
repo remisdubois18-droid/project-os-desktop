@@ -95,16 +95,10 @@ export interface PortfolioBudget {
    * BAO-8 (CH-172 ; D-271, réponse 21) : sorte de l'alerte du dépassement du payé au-delà du commandé, la plus forte parmi les
    * lignes comptées du projet — `paid_overrun` (cause obligatoire, « Dépassement à expliquer ») l'emporte sur
    * `paid_overrun_optional` (facultative, « Dépassement du commandé ») ; `null` sans alerte (aucun dépassement, ou tous vus
-   * ou expliqués). Jamais tirée du texte d'une alerte ; `overrun` n'en dépend pas. Pour un compte qui ne lit pas tous les éléments
-   * du projet : calculée sur les seules lignes qu'il lit, avec `alerts` vidées et `partialRead` (EQUIPE-DROITS étape 2, CH-294 ;
-   * avant : remise à `null`, CH-171). Absente d'une réponse d'avant ce champ : aucune marque.
+   * ou expliqués). Jamais tirée du texte d'une alerte ; `overrun` n'en dépend pas.
+   * Absente d'une réponse d'avant ce champ : aucune marque.
    */
   paidOverrunKind?: 'paid_overrun' | 'paid_overrun_optional' | null;
-  /**
-   * EQUIPE-DROITS étape 2 (CH-294) : montants, « Dépassement » et marque calculés sur les seules lignes que le compte lit
-   * (« Lignes que vous lisez ») — au moins un élément vivant du projet ne lui est pas lu. Absent pour un lecteur de tout le projet.
-   */
-  partialRead?: true;
 }
 
 export interface PortfolioActivity {
@@ -313,7 +307,7 @@ export interface SharedResource {
   overloadedPeriods: number;
   /** Charge totale par projet. */
   byProject: { projectId: Id; projectName: string; total: number }[];
-  /** Origine des jours de travail comptés pour cette ressource (CAL-g) ; absente pour un compte qui ne lit aucun élément de la ressource. */
+  /** Origine des jours de travail comptés pour cette ressource (CAL-g) ; absente si aucun jour n'a été lu. */
   days?: WorkloadDays;
 }
 
@@ -544,7 +538,7 @@ export interface PortfolioRoadmapPhase {
   late: boolean;
 }
 
-/** Jalon daté : élément de trait `milestone` lu par le compte, avec sa date (rôles `date`, `due`, `start`). */
+/** Jalon daté : élément de trait `milestone` avec sa date (rôles `date`, `due`, `start`). */
 export interface PortfolioRoadmapMilestone {
   itemId: Id;
   ref: string;
@@ -616,18 +610,14 @@ export interface PortfolioPriorityDetail {
 
 export interface PortfolioPriorityRow {
   projectId: Id;
-  /** Code du projet ; null sans lecture de la fiche. */
   code: string | null;
   name: string;
   status: ProjectStatus;
-  /**
-   * Notes et score lus : seulement si le compte lit la fiche du projet. Sinon `not_read` : ni note, ni score, ni rang.
-   * `incomplete` : une note manque sur un critère actif (ni score ni rang, jamais 0) ; `no_criteria` : aucun critère actif.
-   */
-  state: 'complete' | 'incomplete' | 'no_criteria' | 'not_read';
-  /** Notes par identifiant de critère (critères actifs et mis de côté) ; vide si non lues. */
+  /** `incomplete` : une note manque sur un critère actif (ni score ni rang, jamais 0) ; `no_criteria` : aucun critère actif. */
+  state: 'complete' | 'incomplete' | 'no_criteria';
+  /** Notes par identifiant de critère (critères actifs et mis de côté). */
   scores: Record<Id, number>;
-  /** Score pondéré en pour cent du score maximal ; null si incomplet, sans critère ou non lu. */
+  /** Score pondéré en pour cent du score maximal ; null si incomplet ou sans critère. */
   score: number | null;
   /** Critères actifs notés et nombre de critères actifs. */
   rated: number;

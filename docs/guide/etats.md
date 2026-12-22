@@ -21,7 +21,7 @@ projet par fichier entre deux postes reste décrit au [chapitre 16](16-partage-d
 |---|---|---|---|
 | UC-01 | Installer et lancer | vérifié (Linux) | [1](01-installer-demarrer.md) |
 | UC-02 | Espace local | vérifié (Linux) ; ouverture malgré un fichier conservé abîmé (D-372) | [2](02-espace-sauvegarde.md) |
-| UC-03 | Sauvegarde, export, restauration | vérifié (Linux) ; copie proposée à la création d’un espace, rappel « jamais sauvegardé » sans programmation (D-371) | [2](02-espace-sauvegarde.md) |
+| UC-03 | Sauvegarde, export, restauration | vérifié (Linux) ; copie proposée à la création d’un espace, rappel « jamais sauvegardé » sans programmation (D-371) ; copie chiffrée d’un projet déposée toute seule dans son dossier, reprise depuis cette copie à venir (D-485) | [2](02-espace-sauvegarde.md) |
 | UC-04 | Choisir une méthode | vérifié (Linux) ; méthodes prêtes à l’emploi proposées dans « Nouveau projet » (D-356) | [1](01-installer-demarrer.md) |
 | UC-05 | Créer un projet guidé/expert | vérifié (Linux) | [1](01-installer-demarrer.md), [4](04-projets-vues.md) |
 | UC-06 | Importer un projet | vérifié (Linux) pour CSV et XLSX ; `.vcf`, `.mpx`, XML de projet, Access `.mdb`/`.accdb` et ODB (Linux Debian 13 seulement) intégrés ; `.mpp` binaire non pris en charge, dit clairement (pièce et assistant d’import, vérifié Linux) | [10](10-import.md) |

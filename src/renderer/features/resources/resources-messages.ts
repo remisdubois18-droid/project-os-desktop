@@ -97,7 +97,7 @@ const rowKey = (p: { personId: string | null; name: string | null }): string => 
  */
 export function personRows(r: ProjectResources): PersonRow[] {
   const names = new Map(r.people.map((p) => [p.personId, p.name]));
-  const rates = new Map((r.rates ?? []).map((x) => [x.personId, x]));
+  const rates = new Map(r.rates.map((x) => [x.personId, x]));
   const costs = new Map((r.cost?.people ?? []).map((p) => [rowKey(p), { cost: p.cost, unratedLoad: p.unratedLoad }]));
   const rows: PersonRow[] = r.loads.map((l) => ({
     key: rowKey(l),
