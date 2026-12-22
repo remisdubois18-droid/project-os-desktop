@@ -14,7 +14,7 @@
 | `npm run build` | Construit `dist/` (processus principal, preload, interface) ; inscrit la version, le commit court et la date de construction (« Aide > À propos », `app.info`) |
 | `npm start` | Lance l'application construite (`npm run dev` = build + lancement) |
 | `npm run typecheck` | Contrôle des types (Node et interface) |
-| `npm run lint` | Analyse courte du code (oxlint, `.oxlintrc.json`, D-426) : règles de justesse, hooks React dans l'interface, code inatteignable, `finally` dangereux, bloc d'erreur vide, `eslint-disable` inutiles ; exceptions nommées et justifiées dans la configuration ; zéro erreur, avertissements plafonnés (`scripts/lint.mjs`) ; moins d'une seconde |
+| `npm run lint` | Analyse courte du code (oxlint, `.oxlintrc.json`, D-426) : règles de justesse, hooks React dans l'interface, code inatteignable, `finally` dangereux, bloc d'erreur vide, imports en cercle, `eslint-disable` inutiles ; exceptions nommées et justifiées dans la configuration ; zéro erreur, avertissements plafonnés (`scripts/lint.mjs`) ; moins d'une seconde |
 | `npm run lint:boundaries` | Frontières d'architecture et isolement des modules ; une exception morte (fichier absent, passage ou nom plus emprunté) fait échouer |
 | `npm run lint:taille` | Taille des fichiers : 1 500 lignes dans `src/`, 2 000 dans `tests/` ; plafonds des fichiers tolérés à abaisser quand ils raccourcissent |
 | `npm run mesures` | À la demande seulement (jamais programmé) : build + banc du Studio et parcours de qualité de `tests/qualite/` ; chiffres de référence dans `docs/STATUS.md` |

@@ -2,7 +2,7 @@
  * B2 (UC-23) — noms d'emplacement accentués : une seule grammaire (toute lettre, forme NFC), la même dans
  * `parsePlaceholder`, `parseTag`, le contrat (`bindingSchema`) et la liste des classeurs ODF.
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { bindingSchema } from '../../src/core/contracts/api/documents';
 import { cellTag, emptyListTag, inspectPart, parsePlaceholder, parseTag, scalarTag, SLOT_NAME_PATTERN, summarizeInspection, type PartInspection } from '../../src/core/documents/wordml';
@@ -111,7 +111,9 @@ describe('contrat : slotName', () => {
 
 describe('une seule écriture de la grammaire', () => {
   it('plus aucune expression « A-Za-z » de nom d’emplacement hors des connecteurs', () => {
-    for (const f of ['src/core/documents/wordml-slots.ts', 'src/core/documents/wordml-render.ts', 'src/core/spreadsheets/ods.ts', 'src/core/contracts/api/documents.ts']) {
+    const decoupes = ['src/core/documents', 'src/core/contracts/api'].flatMap((d) => readdirSync(d).filter((n) => /^(wordml|documents)/.test(n)).map((n) => `${d}/${n}`));
+    expect(decoupes.length).toBeGreaterThan(10);
+    for (const f of [...decoupes, 'src/core/spreadsheets/ods.ts']) {
       expect(readFileSync(f, 'utf8'), f).not.toMatch(/A-Za-z\]\[A-Za-z0-9_/);
     }
   });
