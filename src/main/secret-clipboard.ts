@@ -10,8 +10,8 @@
  * `CanUploadToCloudClipboard` à 0) : il n'entre ni dans l'historique du presse-papiers (Windows + V) ni dans sa
  * synchronisation entre appareils. Si cette écriture échoue, le texte seul est copié (comportement d'avant).
  */
-import { createHash } from 'node:crypto';
 import { PosError } from '../core/contracts/errors';
+import { sha256 } from '../backend/util/hash';
 
 /** Partie du presse-papiers d'Electron utilisée (asynchrone depuis Electron 44) : remplaçable dans les tests. */
 export interface ClipboardLike {
@@ -71,7 +71,6 @@ export const SECRET_CLEAR_AFTER_SECONDS = 60;
  */
 export const SECRET_COPY_MAX_CHARS = 4096;
 
-const digest = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex');
 
 export class SecretClipboard {
   private owned: string | null = null;
@@ -99,7 +98,7 @@ export class SecretClipboard {
     }
     await this.write(text);
     this.cancelTimer();
-    this.owned = digest(text);
+    this.owned = sha256(text);
     this.timer = this.timers.setTimeout(() => {
       this.timer = null;
       void this.clearIfOwned().catch(() => false);
@@ -124,7 +123,7 @@ export class SecretClipboard {
     for (const board of [this.clipboard, this.clipboard.selection]) {
       if (!board) continue;
       try {
-        if (digest(await board.readText()) !== owned) continue;
+        if (sha256(await board.readText()) !== owned) continue;
         board.clear();
         cleared = true;
       } catch (error) {

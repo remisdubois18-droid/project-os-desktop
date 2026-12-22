@@ -1,7 +1,6 @@
 /**
  * T10a étape 5 — logique de la fenêtre « Rechercher », sans .tsx ni jsdom : pause de saisie, Entrée, **la réponse la plus récente
- * gagne** (deux appels qui se croisent), états (chargement, aucun résultat, erreur, droit refusé, compte non choisi), un seul appel
- * de droit sans trace avant le premier appel, aucun stockage du navigateur, raccourci Ctrl + K, ouverture d'un résultat, brouillon.
+ * gagne** (deux appels qui se croisent), états (chargement, aucun résultat, erreur), aucun stockage du navigateur, raccourci Ctrl + K, ouverture d'un résultat, brouillon.
  * Le focus rendu et la fenêtre réutilisée d'un compte à l'autre sont prouvés par l'e2e `t10-recherche-globale` et `t10-comptes-limites`.
  * Note honnête : écrits dans la même passe que le code.
  */
@@ -9,17 +8,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SearchHit, SearchResult } from '../../src/core/contracts/api/search';
 import { registerDirtyGuard } from '../../src/renderer/components/leave-guard';
 import { groupedHits, hasUnsavedDraft, initialSearchState, realDeps, routeOfHit, SearchController, SEARCH_PAUSE_MS, shortcutOpensSearch, type SearchDeps, type SearchState } from '../../src/renderer/features/search/use-search';
-import { SEARCH_DENIED, SEARCH_ERROR, SEARCH_NO_ACCOUNT, SEARCH_TOO_SHORT_MESSAGE } from '../../src/renderer/features/search/search-messages';
+import { SEARCH_ERROR, SEARCH_TOO_SHORT_MESSAGE } from '../../src/renderer/features/search/search-messages';
 
 const hit = (kind: SearchHit['kind'], id: string, title = id): SearchHit => ({ kind, id, projectId: 'P', itemId: kind === 'project' ? null : id, projectName: 'Projet', title, ref: '', typeLabel: '', state: null, snippet: '', snippetField: null });
 const result = (hits: SearchHit[], extra: Partial<SearchResult> = {}): SearchResult => ({ hits, total: hits.length, more: false, capped: false, ...extra });
 
-function harness(search: SearchDeps['search'], accountChosen: () => Promise<boolean> = async () => true) {
+function harness(search: SearchDeps['search']) {
   const timers: { fn: () => void; ms: number; id: number; live: boolean }[] = [];
   let n = 0;
   const deps: SearchDeps = {
     search,
-    accountChosen,
     setTimer: (fn, ms) => {
       const t = { fn, ms, id: ++n, live: true };
       timers.push(t);
@@ -140,18 +138,6 @@ describe('t10 — états', () => {
     await h.flush();
     expect(h.c.state).toMatchObject({ status: 'error', message: SEARCH_ERROR });
     expect(h.c.state.message).not.toMatch(/SQLITE|secretmot|espace\.db/);
-  });
-  it('droit absent : phrase « droit refusé » ; compte non choisi : phrase propre, jamais confondus', async () => {
-    const h = harness(async () => null, async () => true);
-    h.c.setQuery('kiwi');
-    h.c.submit();
-    await h.flush();
-    expect(h.c.state).toMatchObject({ status: 'denied', message: SEARCH_DENIED });
-    const g = harness(async () => null, async () => false);
-    g.c.setQuery('kiwi');
-    g.c.submit();
-    await g.flush();
-    expect(g.c.state).toMatchObject({ status: 'no-account', message: SEARCH_NO_ACCOUNT });
   });
   it('démontée, la fenêtre écarte toute réponse en route ; l’état initial est vide', async () => {
     const pending: ((r: SearchResult) => void)[] = [];

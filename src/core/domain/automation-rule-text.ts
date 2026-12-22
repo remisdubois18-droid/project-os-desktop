@@ -27,7 +27,7 @@ export const RULE_SUMMARY = {
 
 /** Raisons de saut : liste fermée. */
 export const SKIP_TEXT: Record<SkipReason, string> = {
-  rights: 'vos droits ne le permettent pas',
+  rights: 'la modification a été refusée',
   cardGone: 'la carte n’existe plus',
   columnGone: 'la colonne n’existe plus',
   labelGone: 'l’étiquette n’existe plus',

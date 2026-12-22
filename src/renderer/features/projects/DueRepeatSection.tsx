@@ -1,7 +1,6 @@
 /**
  * « Échéance qui se répète » dans la fiche d'une carte (T11b, UC-16, UC-37) : régler tous les N jours, semaines ou mois (case « Répéter l'échéance »,
- * à décocher), mettre la répétition en pause, lire les occurrences rangées (« Mois précédents »). Lecture seule sans droit (projet clos, carte supprimée,
- * compte sans le droit de modifier la carte) : la section se lit, rien ne se règle. Le jour d'ancrage d'un mois est le jour de l'échéance de la carte.
+ * à décocher), mettre la répétition en pause, lire les occurrences rangées (« Mois précédents »). Lecture seule (projet clos, carte supprimée) : la section se lit, rien ne se règle. Le jour d'ancrage d'un mois est le jour de l'échéance de la carte.
  * L'avance elle-même se fait quand on coche « Terminé » depuis le tableau (`use-due-repeat.ts`) ; la section le dit. Aucun état de l'ancienne carte n'est
  * gardé (l'appelant pose `key={item.id}`). La case suit l'écriture au serveur : elle ne change qu'après la réponse (jamais de case « devinée »).
  */
@@ -30,7 +29,6 @@ const DUE_UNIT_LABEL: Record<RepeatUnit, string> = { day: DUE_UNIT_DAY, workday:
 export function DueModeChangeDialog({
   repeat,
   dueOn,
-  who,
   days,
   initial,
   error,
@@ -40,7 +38,6 @@ export function DueModeChangeDialog({
 }: {
   repeat: DueRepeatRecord;
   dueOn: string;
-  who: string | null;
   days: DueDaysResult | null;
   initial?: { unit: RepeatUnit; every: number } | undefined;
   error?: string | null | undefined;
@@ -51,7 +48,7 @@ export function DueModeChangeDialog({
   const units = otherModeUnits(repeat.unit);
   const [unit, setUnit] = useState<RepeatUnit>(initial?.unit ?? units[0]!);
   const [every, setEvery] = useState(String(initial?.every ?? repeat.every));
-  const preview = previewDueModeChange({ repeat, dueOn, newUnit: unit, newEvery: Number(every), who, days });
+  const preview = previewDueModeChange({ repeat, dueOn, newUnit: unit, newEvery: Number(every), days });
   return (
     <Modal title={REPEAT_MODE_TITLE} onClose={onClose}>
       <div className="automation-editor" data-testid="due-mode-dialog">
@@ -114,7 +111,7 @@ export function DueRepeatSection({ item, def, projectId, ui, writable }: { item:
   const [error, setError] = useState<string | null>(null);
   const [previous, setPrevious] = useState(false);
   const previousRow = useRef<HTMLParagraphElement>(null);
-  const [mode, setMode] = useState<{ who: string | null; days: DueDaysResult | null } | null>(null);
+  const [mode, setMode] = useState<{ days: DueDaysResult | null } | null>(null);
   const [modeError, setModeError] = useState<string | null>(null);
   const section = useRef<HTMLElement>(null);
   // La cadence affichée suit la répétition réglée (relue du serveur) ; rien ne reste de l'ancienne carte.
@@ -123,7 +120,7 @@ export function DueRepeatSection({ item, def, projectId, ui, writable }: { item:
     setEvery(String(repeat?.every ?? 1));
   }, [repeat?.series, repeat?.unit, repeat?.every]);
 
-  const canSet = writable && ui.dueSet && !item.deletedAt;
+  const canSet = writable && !item.deletedAt;
   const everyNumber = Number(every);
   const everyValid = Number.isInteger(everyNumber) && everyNumber >= 1 && everyNumber <= REPEAT_EVERY_MAX;
 
@@ -148,9 +145,9 @@ export function DueRepeatSection({ item, def, projectId, ui, writable }: { item:
     try {
       // La personne de la carte créée (valeur de la carte, sinon valeur par défaut du champ) et ses jours, lus pour ce projet.
       const who = templateAssigneeOf(def, item.typeKey, item.fields);
-      const daysOf = await loadDueDays(ui.me, ui.today(), projectId);
+      const daysOf = await loadDueDays(ui.today(), projectId);
       setModeError(null);
-      setMode({ who, days: daysOf(who) });
+      setMode({ days: daysOf(who) });
     } catch (e) {
       setError(toApiError(e).message);
     } finally {
@@ -262,7 +259,6 @@ export function DueRepeatSection({ item, def, projectId, ui, writable }: { item:
         <DueModeChangeDialog
           repeat={repeat}
           dueOn={due}
-          who={mode.who}
           days={mode.days}
           error={modeError}
           busy={busy}

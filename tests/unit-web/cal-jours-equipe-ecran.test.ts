@@ -10,7 +10,6 @@ import type { WorkcalView } from '../../src/renderer/api/workcal';
 import { WorkDaysView, type WorkDaysViewProps } from '../../src/renderer/features/workdays/WorkDaysPage';
 import {
   TEAM_PHRASE,
-  TEAM_READ_ONLY,
   draftOfTeam,
   holidayKept,
   paramsOfTeamDraft,
@@ -25,9 +24,9 @@ const guide04 = guide04File.replace(/\r\n/g, '\n');
 const guide13 = guide13File.replace(/\r\n/g, '\n');
 
 const baseTeam: WorkcalTeam = { source: 'default', rhythm: null, closed: [], worked: [], alsaceMoselle: false, holidaysOff: [], updatedAt: null, updatedBy: null };
-const stateOf = (team: WorkcalTeam, admin: boolean): WorkcalState => ({ team, people: [], project: null, withdrawn: [], holidaysConfirmed: true, self: { name: admin ? 'Camille' : 'Lou' } });
-function view(team: WorkcalTeam, admin: boolean): WorkcalView {
-  return { state: stateOf(team, admin), canEditTeam: admin, calendarOf: () => { throw new Error('non lu'); } };
+const stateOf = (team: WorkcalTeam): WorkcalState => ({ team, people: [], project: null, withdrawn: [], holidaysConfirmed: true, self: { name: 'Camille' } });
+function view(team: WorkcalTeam): WorkcalView {
+  return { state: stateOf(team), calendarOf: () => { throw new Error('non lu'); } };
 }
 const props = (v: WorkcalView, over: Partial<WorkDaysViewProps> = {}): WorkDaysViewProps => ({
   view: v, draft: draftOfTeam(v.state.team), year: 2031, busy: false, error: null, problem: null, saved: false, onDraft: () => undefined, onYear: () => undefined, onSave: () => undefined, ...over,
@@ -40,7 +39,7 @@ describe('CAL-d : écran des jours de l’équipe', () => {
       'Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance, les répétitions « tous les N jours de travail », la charge, le planning, les écarts des références et l’échéance des prêts comptent ces jours ; les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont toutes celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent comptées en jours du calendrier.',
     );
     expect(TEAM_PHRASE).not.toContain('suivront');
-    expect(html(props(view(baseTeam, true)))).toContain(TEAM_PHRASE);
+    expect(html(props(view(baseTeam)))).toContain(TEAM_PHRASE);
   });
   it('CAL-h, à l’intégration : le guide 13 recopie la phrase de l’équipe et sa « Limite actuelle » dit que le planning compte ces jours', () => {
     expect(guide13).toContain(`**${TEAM_PHRASE}**`);
@@ -67,24 +66,17 @@ describe('CAL-d : écran des jours de l’équipe', () => {
     );
   });
   it('jours de départ dits (rien de réglé) ; lundi à vendredi cochés, samedi et dimanche non', () => {
-    const out = html(props(view(baseTeam, true)));
+    const out = html(props(view(baseTeam)));
     expect(out).toContain('lundi au vendredi');
     for (const d of ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi']) expect(out).toMatch(new RegExp(`aria-label="Jour travaillé de l’équipe : ${d}"[^>]*checked`));
     for (const d of ['samedi', 'dimanche']) expect(out).not.toMatch(new RegExp(`aria-label="Jour travaillé de l’équipe : ${d}"[^>]*checked`));
   });
-  it('tout le monde voit ; qui n’est pas Administrateur ne peut rien changer (cases désactivées, pas de bouton d’enregistrement)', () => {
-    const out = html(props(view({ ...baseTeam, source: 'team', closed: [{ from: '2031-08-04', to: '2031-08-15', part: 'day' }] }, false)));
-    expect(out).toContain(TEAM_READ_ONLY);
-    expect(out).toContain('value="2031-08-04"');
-    expect(out).not.toContain('Enregistrer pour l’équipe');
-    expect(out).not.toMatch(/<input(?![^>]*disabled)[^>]*type="checkbox"/);
-  });
-  it('l’Administrateur a le bouton ; les fériés de l’année affichée sont gardés d’office ; Alsace-Moselle ajoute le Vendredi saint', () => {
-    const out = html(props(view(baseTeam, true)));
+  it('le bouton est là ; les fériés de l’année affichée sont gardés d’office ; Alsace-Moselle ajoute le Vendredi saint', () => {
+    const out = html(props(view(baseTeam)));
     expect(out).toContain('Enregistrer pour l’équipe');
     expect(out).toContain('Férié gardé : Noël 2031');
     expect(out).not.toContain('Férié gardé : Vendredi saint');
-    const alsace = html(props(view({ ...baseTeam, alsaceMoselle: true }, true), { draft: draftOfTeam({ ...baseTeam, alsaceMoselle: true }) }));
+    const alsace = html(props(view({ ...baseTeam, alsaceMoselle: true }), { draft: draftOfTeam({ ...baseTeam, alsaceMoselle: true }) }));
     expect(alsace).toContain('Férié gardé : Vendredi saint 2031');
     expect(alsace).toContain('Férié gardé : Saint-Étienne (26 décembre) 2031');
   });
@@ -93,7 +85,7 @@ describe('CAL-d : écran des jours de l’équipe', () => {
     const d = draftOfTeam(team);
     expect(holidayKept(d, 2031, 'lundi-de-pentecote')).toBe(false);
     expect(holidayKept(d, 2032, 'lundi-de-pentecote')).toBe(true);
-    expect(html(props(view(team, true), { draft: d }))).toMatch(/aria-label="Férié gardé : Lundi de Pentecôte 2031"(?![^>]*checked)/);
+    expect(html(props(view(team), { draft: d }))).toMatch(/aria-label="Férié gardé : Lundi de Pentecôte 2031"(?![^>]*checked)/);
   });
   it('brouillon ↔ valeurs absolues : rythme de départ = aucun rythme ; samedi coché = sept cases ; fermetures rangées ; rien changé = pas de brouillon en attente', () => {
     const team = { ...baseTeam, source: 'team' as const };
@@ -120,6 +112,6 @@ describe('CAL-d : écran des jours de l’équipe', () => {
     const d = draftOfTeam(team);
     expect(d.weekdays).toBeNull();
     expect(paramsOfTeamDraft(d).rhythm).toEqual(half);
-    expect(html(props(view(team, true), { draft: d }))).toContain('particulier');
+    expect(html(props(view(team), { draft: d }))).toContain('particulier');
   });
 });

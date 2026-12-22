@@ -13,8 +13,8 @@ import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { services_2_2_0 } from '../../src/core/methods/library/services-2.2.0';
 import { agile_1_0_0 } from '../../src/core/methods/library/agile-1.0.0';
 import type { TemplateSummary } from '../../src/core/contracts/api/documents';
-import { createDeliverable, deliverableRights } from '../../src/renderer/features/documents/create-deliverable-steps';
-import type { StepCall, StepPermission } from '../../src/renderer/features/documents/example-model-steps';
+import { createDeliverable } from '../../src/renderer/features/documents/create-deliverable-steps';
+import type { StepCall } from '../../src/renderer/features/documents/example-model-steps';
 
 const slotsOf = (key: string) => previewLibrary(LIBRARY.find((t) => t.key === key)!).slots;
 const docType = (def: MethodDefinition) => def.objectTypes.find((t) => t.traits.includes('document'))!;
@@ -148,19 +148,6 @@ describe('Doc-B2 — livrables proposés depuis le projet', () => {
     expect(sources(r.bindings).chef_projet).toBe('redaction.texte');
   });
 
-  it('droits de « Créer ce livrable » (lus sans trace) : règle du modèle d’exemple, phrase propre au geste pour « selon l’élément »', async () => {
-    const reads: string[] = [];
-    const rights = (answer: Record<string, StepPermission>) => deliverableRights(async (m) => (reads.push(m), answer[m] ?? 'yes'));
-    expect(await rights({})).toBeNull();
-    expect(reads).toEqual(['documents.addFromLibrary', 'documents.associateTemplate', 'documents.setBindings', 'documents.publishTemplateVersion']);
-    expect(await rights({ 'documents.setBindings': 'no' })).toBe('Vous n’avez pas le droit d’ajouter, relier et publier un modèle : demandez-le à un administrateur.');
-    const partial = await rights({ 'documents.associateTemplate': 'partial' });
-    expect(partial).toBe('Votre droit sur les modèles dépend de l’élément visé : Project OS ne peut pas préparer ce livrable pour vous. Ajoutez-le depuis « Modèles de documents » ou demandez le droit à un administrateur.');
-    expect(partial).not.toContain('modèle d’exemple');
-    // Premier refus lu : « non » avant « selon l'élément » donne la phrase du refus.
-    expect(await rights({ 'documents.addFromLibrary': 'no', 'documents.setBindings': 'partial' })).toContain('Vous n’avez pas le droit');
-  });
-
   it('copie archivée par la personne : jamais réutilisée, même si la liste reçue la contient (garde de l’enchaînement)', async () => {
     // Relecture doc-b2 (R9) : `documents.listTemplates` sans option écarte déjà les modèles archivés (service) ; la garde de
     // l'enchaînement est vérifiée ici sur une liste qui en contient un. Tout appel autre que les lectures arrête l'essai.
@@ -171,7 +158,7 @@ describe('Doc-B2 — livrables proposés depuis le projet', () => {
       if (m === 'documents.listTemplates') return [archived];
       throw new Error(`arrêt d’essai : ${m}`);
     }) as StepCall;
-    const r = await createDeliverable(call, { libraryKey: 'generique.releve_decisions', def: hybride_1_0_0, docTypeKey: 'document', writeRefusal: null });
+    const r = await createDeliverable(call, { libraryKey: 'generique.releve_decisions', def: hybride_1_0_0, docTypeKey: 'document' });
     expect(r).toEqual({ ok: false, templateId: null, message: 'arrêt d’essai : documents.library', remaining: [] });
     expect(calls).toEqual(['documents.listTemplates', 'documents.library']);
   });

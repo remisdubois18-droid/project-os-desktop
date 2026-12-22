@@ -29,7 +29,7 @@ function End({ ctx, end }: { ctx: ProjectContext; end: DependencyEnd }) {
   );
 }
 
-export function RaidDependenciesSection(p: { ctx: ProjectContext; data: RaidDependencies | null; loading: boolean; error: ApiError | null; denied: boolean }) {
+export function RaidDependenciesSection(p: { ctx: ProjectContext; data: RaidDependencies | null; loading: boolean; error: ApiError | null }) {
   const { ctx, data } = p;
   const shown = data?.rows.length ?? 0;
   return (
@@ -46,11 +46,6 @@ export function RaidDependenciesSection(p: { ctx: ProjectContext; data: RaidDepe
       </p>
       {p.loading && !data && <Spinner label="Lecture des dépendances…" />}
       {p.error && <ErrorBanner error={p.error} title="Impossible de lire les dépendances du projet." />}
-      {p.denied && (
-        <p className="small muted" data-raid="dependances-sans-droit">
-          Les dépendances de ce projet ne peuvent pas être lues.
-        </p>
-      )}
       {data && data.rows.length === 0 && <p className="muted small">Aucune dépendance dans cette sélection.</p>}
       {data && data.rows.length > 0 && (
         <div className="table-wrap">

@@ -53,7 +53,6 @@ const pw = (id: string, name: string, over: Partial<ProjectWork> = {}): ProjectW
   decisions: [],
   meetings: [],
   proposals: [],
-  skipped: [],
   failed: [],
   ...over,
 });
@@ -109,7 +108,7 @@ vi.mock('../../src/renderer/features/my-work/data', async () => ({
 
 const { MyWorkPage } = await import('../../src/renderer/features/my-work/MyWorkPage');
 const { MyWorkFullList } = await import('../../src/renderer/features/my-work/MyWorkFullList');
-const { workRows, filterWorkRows, listCoverage } = await import('../../src/renderer/features/my-work/data');
+const { workRows, filterWorkRows, listUnreadProjects } = await import('../../src/renderer/features/my-work/data');
 
 const page = () => renderToStaticMarkup(createElement(MyWorkPage));
 const fullList = (kind: 'overdue' | 'decisions', w: MyWork, extra: { initialQuery?: string; initialProject?: string } = {}) =>
@@ -176,7 +175,7 @@ describe('liste complète de la catégorie', () => {
   it('périmètre, total et contrôles affichés', () => {
     W = work([pw('p-1', 'Chantier nord', { overdue: entries(25) }), pw('p-2', 'Suivi sud', { overdue: entries(1, 'b') })]);
     const html = fullList('overdue', W);
-    expect(html).toContain('projets actifs accessibles à votre compte');
+    expect(html).toContain('Éléments de vos projets actifs.');
     expect(html).toContain('26 éléments');
     expect(html).toContain('id="my-work-overdue-full-search"');
     expect(html).toContain('for="my-work-overdue-full-search"');
@@ -216,19 +215,16 @@ describe('liste complète de la catégorie', () => {
     expect(html).not.toContain('data-project-id="p-1"');
   });
 
-  it('lecture partielle ou échouée visible dans la liste', () => {
+  it('lecture échouée visible dans la liste', () => {
     W = work([
       pw('p-1', 'Chantier nord', { overdue: entries(25) }),
-      pw('p-2', 'Suivi sud', { skipped: ['projects.get', 'items.list'] }),
       pw('p-3', 'Atelier est', { failed: ['items.list'] }),
-      // Sans rapport avec la catégorie : aucune note pour un refus de réunions.
-      pw('p-4', 'Bureau ouest', { skipped: ['meetings.list'] }),
+      // Sans rapport avec la catégorie : aucune note pour un échec de lecture des réunions.
+      pw('p-4', 'Bureau ouest', { failed: ['meetings.list'] }),
     ]);
     const html = fullList('overdue', W);
-    expect(html).toContain('1 projet lu en partie');
     expect(html).toContain('1 projet n’a pas pu être lu en entier');
-    expect(html).toContain('la liste peut être incomplète');
-    expect(html.match(/la liste peut être incomplète/g)).toHaveLength(2);
+    expect(html.match(/la liste peut être incomplète/g)).toHaveLength(1);
     expect(html).not.toContain('Bureau ouest');
   });
 });
@@ -266,18 +262,17 @@ describe('sélections de la liste (data.ts réel)', () => {
     expect(filterWorkRows(rows, '  ', '')).toHaveLength(before);
   });
 
-  it('listCoverage : partiel et échec comptés par catégorie, lectures sans rapport ignorées', () => {
+  it('listUnreadProjects : échecs comptés par catégorie, lectures sans rapport ignorées', () => {
     W = work([
       pw('p-1', 'Chantier nord'),
-      pw('p-2', 'Suivi sud', { skipped: ['items.list'] }),
       pw('p-3', 'Atelier est', { failed: ['projects.get', 'items.list'] }),
-      pw('p-4', 'Bureau ouest', { skipped: ['meetings.list'], failed: ['proposals.list'] }),
+      pw('p-4', 'Bureau ouest', { failed: ['meetings.list', 'proposals.list'] }),
     ]);
-    expect(listCoverage(W, 'overdue')).toEqual({ partial: 1, failed: 1 });
-    expect(listCoverage(W, 'decisions')).toEqual({ partial: 1, failed: 1 });
+    expect(listUnreadProjects(W, 'overdue')).toBe(1);
+    expect(listUnreadProjects(W, 'decisions')).toBe(1);
   });
 
-  it('données relues (autre compte) : seules les lignes des données courantes sont rendues', () => {
+  it('données relues : seules les lignes des données courantes sont rendues', () => {
     const first = work([pw('p-1', 'Chantier nord', { overdue: entries(25, 'a') })]);
     const second = work([pw('p-9', 'Autre espace', { overdue: entries(2, 'z') })]);
     expect(fullList('overdue', first)).toContain('data-item-ref="A-25"');

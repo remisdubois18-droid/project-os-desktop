@@ -7,15 +7,15 @@
  *
  * Aucune voie nouvelle : `connectors.mailPreviewSend` puis `connectors.mailSend` avec le champ `invitation`, aperçu exact
  * et accord explicite (boîte commune `components/send-by-mail/consent.ts`, mêmes règles que l'envoi du compte rendu).
- * Le panneau ne rend rien sans messagerie du projet utilisable par ce compte.
+ * Le panneau ne rend rien sans messagerie du projet.
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { invitationDefaults } from '../../../core/connectors/microsoft/invitation';
 import { recipientsOf, type SendRoute } from '../../../core/connectors/send-choice';
 import { findType } from '../../../core/domain/method-model';
-import { onAppEvent, toApiError, type ApiError } from '../../api/client';
+import { toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { afterInput, afterNotices, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from '../../components/send-by-mail/consent';
+import { afterInput, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from '../../components/send-by-mail/consent';
 import { AddParticipants } from '../../components/send-by-mail/AddParticipants';
 import { ExactPreview } from '../../components/send-by-mail/ExactPreview';
 import { useRecipientsTarget } from '../../components/send-by-mail/recipients-reuse';
@@ -93,7 +93,6 @@ export function InvitationMailForm(props: {
 
   useRecipientsTarget(props.meetingId, 'Inviter par la messagerie du projet', (r) => setToText(r.join(', ')), props.editable);
   useEffect(() => setState((s) => afterInput(s, inputKey)), [inputKey]);
-  useEffect(() => onAppEvent('data.changed', (notices) => setState((s) => afterNotices(s, notices))), []);
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);

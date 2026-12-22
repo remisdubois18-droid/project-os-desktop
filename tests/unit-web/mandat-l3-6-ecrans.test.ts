@@ -59,7 +59,7 @@ describe('la ligne du tableau', () => {
     expect(t).toContain('Aucune colonne de ce tableau ne correspond à un statut de la méthode : déplacer une carte ne fait que la ranger.');
   });
   it('sans `follow` (tableau sans statuts communs) : aucune ligne de choix', () => {
-    const html = render(createElement(KanbanModeNote, { steps: false, methodName: 'Libre', limited: false }));
+    const html = render(createElement(KanbanModeNote, { steps: false, methodName: 'Libre', copy: false }));
     expect(html).not.toContain('data-status-follow');
     expect(text(html)).not.toContain('choix du chef de projet');
   });

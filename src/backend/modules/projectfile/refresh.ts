@@ -10,7 +10,6 @@
  * d'historique, les comptes et le schéma viennent du corps recoupé. Aucun sceau n'est créé s'il n'y a rien à refaire ; coffre
  * verrouillé ou inutilisable : rien n'est fait, sans invite.
  */
-import { createHash } from 'node:crypto';
 import { readFileSync, renameSync } from 'node:fs';
 import type { ProjectFileRefreshed } from '../../../core/contracts/api/projectfile';
 import type { Actor } from '../../../core/contracts/entities';
@@ -24,9 +23,9 @@ import { readProjectFile, readProjectFileHeader } from './read';
 import { ensureOwnSigner, readOwnSigner, signHeader } from './signature';
 import { writeNewFile } from './write';
 import { DEPOSIT_MODE } from './shared';
+import { sha256 } from '../../util/hash';
 
 const REFRESH_SUFFIX = '.project-os-refresh';
-const sha = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex');
 const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /** Ce poste a-t-il déposé ce projet avec ce corps ? (enregistrement propre au poste, écrit par le dépôt.) */
@@ -61,7 +60,7 @@ async function refreshOne(session: WorkspaceSession, secrets: SecretStore, profi
   const raw = readFileSync(path);
   const eol = raw.indexOf(10);
   const bodyBytes = raw.subarray(eol + 1);
-  if (eol < 0 || bodyBytes.length !== h.body.bytes || sha(bodyBytes) !== h.body.sha256) return 'left';
+  if (eol < 0 || bodyBytes.length !== h.body.bytes || sha256(bodyBytes) !== h.body.sha256) return 'left';
 
   let signer;
   try {

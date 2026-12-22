@@ -9,8 +9,8 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { AutomationState } from '../../src/core/contracts/api/automations';
 import type { Item } from '../../src/core/contracts/entities';
 import { DUE_UNDO_NEWER } from '../../src/renderer/features/projects/views/automation-due-messages';
-import { runDueRepeat, undoDueRun, type DueRights } from '../../src/renderer/features/projects/views/automation-due';
-import { ALL, callOf, context, READ, setup, VIEW } from './t11-exec-montage';
+import { runDueRepeat, undoDueRun } from '../../src/renderer/features/projects/views/automation-due';
+import { callOf, context, setup, VIEW } from './t11-exec-montage';
 import type { TestEnv } from '../helpers/backend';
 
 let env: TestEnv | undefined;
@@ -19,7 +19,6 @@ afterEach(() => {
   env = undefined;
 });
 
-const RIGHTS: DueRights = { readLabels: true, readChecklist: true, attachLabels: true, addEntries: true, addLists: true, placeCard: true, reorder: true, create: true, archive: true, press: true };
 const RULE = { unit: 'month', every: 1, anchorDay: 10 } as const;
 const STATION = 'poste-essai';
 
@@ -44,12 +43,12 @@ const visible = async (app: BackendApp, projectId: string, title: string) => {
   return (await app.call('items.list', { projectId })).filter((i) => i.title === title && !i.deletedAt && !archived.has(i.id));
 };
 
-async function tick(w: Awaited<ReturnType<typeof world>>, id: string, today: string, rights: DueRights = RIGHTS) {
+async function tick(w: Awaited<ReturnType<typeof world>>, id: string, today: string) {
   await w.app.call('board.setDone', { itemId: id, done: true });
   const state = await w.app.call('automation.list', { projectId: w.projectId });
   const repeat = state.dueRepeats.find((r) => r.cardId === id)!;
   const item = await w.app.call('items.get', { id });
-  return runDueRepeat(callOf(w.app), { ctx: await context(w.app, w.projectId), item, series: repeat.series, rule: { unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, today, station: STATION, rights });
+  return runDueRepeat(callOf(w.app), { ctx: await context(w.app, w.projectId), item, series: repeat.series, rule: { unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, today, station: STATION });
 }
 
 describe('T11b — la règle', () => {
@@ -132,7 +131,7 @@ describe('T11b — cocher « Terminé » : l’occurrence est rangée telle quel
     const w = await world();
     const first = await tick(w, w.card.id, '2026-03-10');
     expect(first.started).toBe(true);
-    const again = await runDueRepeat(callOf(w.app), { ctx: await context(w.app, w.projectId), item: await w.app.call('items.get', { id: w.card.id }), series: w.series, rule: RULE, today: '2026-03-10', station: STATION, rights: RIGHTS });
+    const again = await runDueRepeat(callOf(w.app), { ctx: await context(w.app, w.projectId), item: await w.app.call('items.get', { id: w.card.id }), series: w.series, rule: RULE, today: '2026-03-10', station: STATION });
     expect(again.started).toBe(false);
     expect(again.refusal).toMatch(/déjà avancé|ne porte plus/);
     expect(await visible(w.app, w.projectId, w.card.title)).toHaveLength(1);
@@ -143,7 +142,7 @@ describe('T11b — cocher « Terminé » : l’occurrence est rangée telle quel
     const w = await world();
     const r = await tick(w, w.card.id, '2026-03-10');
     const state = await w.app.call('automation.list', { projectId: w.projectId });
-    const out = await undoDueRun(callOf(w.app), { ctx: await context(w.app, w.projectId), run: state.runs[0]!, state, rights: ALL, read: READ });
+    const out = await undoDueRun(callOf(w.app), { ctx: await context(w.app, w.projectId), run: state.runs[0]!, state });
     expect(out).toMatchObject({ status: 'undone', restored: 2, failure: null });
     const archived = (await w.app.call('board.getArchive', { projectId: w.projectId, viewKey: VIEW })).cards.map((c) => c.itemId);
     expect(archived).toEqual([r.next!.id]);
@@ -165,7 +164,7 @@ describe('T11b — cocher « Terminé » : l’occurrence est rangée telle quel
     const state = await w.app.call('automation.list', { projectId: w.projectId });
     const firstRun = state.runs.find((x) => x.occurrenceOn === '2026-03-10')!;
     const ops = (await w.app.call('items.list', { projectId: w.projectId })).length;
-    const out = await undoDueRun(callOf(w.app), { ctx: await context(w.app, w.projectId), run: firstRun, state, rights: ALL, read: READ });
+    const out = await undoDueRun(callOf(w.app), { ctx: await context(w.app, w.projectId), run: firstRun, state });
     expect(out.failure).toBe(DUE_UNDO_NEWER);
     expect(out.restored).toBe(0);
     expect((await w.app.call('items.list', { projectId: w.projectId })).length).toBe(ops);
@@ -176,7 +175,7 @@ describe('T11b — cocher « Terminé » : l’occurrence est rangée telle quel
 });
 
 describe('T11b — ce qui n’avance rien (la carte reste cochée « Terminé », rien n’est écrit)', () => {
-  it('projet en pause, répétition en pause, règle mise de côté, droit manquant', async () => {
+  it('projet en pause, répétition en pause, règle mise de côté', async () => {
     const w = await world();
     const count = async () => (await w.app.call('items.list', { projectId: w.projectId })).length;
     const base = await count();
@@ -188,9 +187,6 @@ describe('T11b — ce qui n’avance rien (la carte reste cochée « Terminé »
     await w.app.call('automation.setDueRepeat', { projectId: w.projectId, itemId: w.card.id, rule: RULE, paused: true });
     expect((await tick(w, w.card.id, '2026-03-10')).refusal).toMatch(/pause/);
     await w.app.call('automation.setDueRepeat', { projectId: w.projectId, itemId: w.card.id, rule: RULE, paused: false });
-    const noRight = await tick(w, w.card.id, '2026-03-10', { ...RIGHTS, archive: false });
-    expect(noRight).toMatchObject({ started: false });
-    expect(noRight.refusal).toMatch(/ne peut pas ranger/);
     await w.app.call('automation.setDueRepeat', { projectId: w.projectId, itemId: w.card.id, rule: null });
     expect((await tick(w, w.card.id, '2026-03-10')).refusal).toMatch(/mise de côté/); // l'écran n'appelle rien pour une règle de côté ; le service refuse de toute façon
     expect(await count()).toBe(base);
@@ -216,7 +212,7 @@ describe('T11b — ce qui n’avance rien (la carte reste cochée « Terminé »
       if (m === 'items.create') throw Object.assign(new Error('Échec simulé.'), { code: 'INTERNAL' });
       return callOf(w.app)(m, p);
     };
-    const r = await runDueRepeat(failing, { ctx: await context(w.app, w.projectId), item: await w.app.call('items.get', { id: w.card.id }), series: state.dueRepeats[0]!.series, rule: RULE, today: '2026-03-10', station: STATION, rights: RIGHTS });
+    const r = await runDueRepeat(failing, { ctx: await context(w.app, w.projectId), item: await w.app.call('items.get', { id: w.card.id }), series: state.dueRepeats[0]!.series, rule: RULE, today: '2026-03-10', station: STATION });
     expect(r).toMatchObject({ started: true, status: 'partial', archived: false, next: null });
     expect((await w.app.call('board.getArchive', { projectId: w.projectId, viewKey: VIEW })).cards).toEqual([]);
     expect((await w.app.call('automation.list', { projectId: w.projectId })).dueRepeats[0]!.cardId).toBe(w.card.id);
@@ -230,12 +226,12 @@ describe('T11b — ce qui n’avance rien (la carte reste cochée « Terminé »
       if (m === 'automation.finishRun') throw Object.assign(new Error('Plantage simulé.'), { code: 'INTERNAL' });
       return callOf(w.app)(m, p);
     };
-    const r = await runDueRepeat(spyCall, { ctx: await context(w.app, w.projectId), item: await w.app.call('items.get', { id: w.card.id }), series: w.series, rule: RULE, today: '2026-03-10', station: STATION, rights: RIGHTS });
+    const r = await runDueRepeat(spyCall, { ctx: await context(w.app, w.projectId), item: await w.app.call('items.get', { id: w.card.id }), series: w.series, rule: RULE, today: '2026-03-10', station: STATION });
     expect(r.failures.map((f) => f.stage)).toContain('finish');
     const st = await w.app.call('automation.list', { projectId: w.projectId });
     expect(st.runs[0]).toMatchObject({ status: 'started', sourceKind: 'due' });
     // Cocher de nouveau la même carte ne recrée rien : la clé est prise.
-    const again = await runDueRepeat(callOf(w.app), { ctx: await context(w.app, w.projectId), item: await w.app.call('items.get', { id: w.card.id }), series: w.series, rule: RULE, today: '2026-03-10', station: STATION, rights: RIGHTS });
+    const again = await runDueRepeat(callOf(w.app), { ctx: await context(w.app, w.projectId), item: await w.app.call('items.get', { id: w.card.id }), series: w.series, rule: RULE, today: '2026-03-10', station: STATION });
     expect(again.started).toBe(false);
   }, 180_000);
 });

@@ -1,6 +1,6 @@
 /**
  * BAO-19, étape 3 — lecture du burndown : sur une copie partielle, AUCUN appel `history.list` ; sinon lecture page par page jusqu'au
- * début du sprint (V1 sans comptes ni droits, D-428 : plus de lecture de droit ni de compte décidé).
+ * début du sprint.
  */
 import { describe, expect, it } from 'vitest';
 import type { HistoryEvent } from '../../src/core/contracts/entities';
@@ -28,7 +28,7 @@ const ev = (seq: number, at: string): HistoryEvent => ({ seq, id: `e${seq}`, at,
 describe('burndown : copie partielle', () => {
   it('copie partielle : rien n’est appelé', async () => {
     const { d, calls } = deps();
-    expect(await loadBurndownData('p', true, '2031-01-06', d)).toEqual({ kind: 'denied' });
+    expect(await loadBurndownData('p', true, '2031-01-06', d)).toEqual({ kind: 'partial-copy' });
     expect(calls).toEqual([]);
   });
 });

@@ -29,12 +29,7 @@ describe('id-mono : cases d’une carte faite d’un modèle, horloge figée', (
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 60_000 });
     const frozen = Date.now();
     for (let run = 0; run < 20; run++) {
-      const made = await runTemplateCard(callOf(app), project.id, { typeKey: 'action', fields: {}, labelNames: [], entries: ENTRIES }, `Carte ${run + 1}`, null, {
-        readLabels: true,
-        attachLabels: true,
-        addEntries: true,
-        placeCard: true,
-      });
+      const made = await runTemplateCard(callOf(app), project.id, { typeKey: 'action', fields: {}, labelNames: [], entries: ENTRIES }, `Carte ${run + 1}`, null);
       expect(made.failures).toEqual([]);
       expect(made.entriesDone).toBe(20);
       const list = await app.call('checklist.list', { itemId: made.item!.id });
@@ -55,12 +50,7 @@ describe('id-mono : cases d’une carte faite d’un modèle, horloge figée', (
       if (m === 'checklist.add' && (n += 1) === 13) throw Object.assign(new Error('Refus simulé'), { code: 'FORBIDDEN' });
       return callOf(app)(m, p);
     };
-    const made = await runTemplateCard(flaky, project.id, { typeKey: 'action', fields: {}, labelNames: [], entries: ENTRIES }, 'Carte coupée', null, {
-      readLabels: true,
-      attachLabels: true,
-      addEntries: true,
-      placeCard: true,
-    });
+    const made = await runTemplateCard(flaky, project.id, { typeKey: 'action', fields: {}, labelNames: [], entries: ENTRIES }, 'Carte coupée', null);
     expect(made.failures.map((f) => f.stage)).toEqual(['entries']);
     expect(made.entriesDone).toBe(12);
     const list = await app.call('checklist.list', { itemId: made.item!.id });

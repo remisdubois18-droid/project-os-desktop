@@ -237,7 +237,7 @@ export function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProposalScop
       {p.status !== 'pending' && (
         <p className="small muted">
           {p.decisionMode === 'policy'
-            ? `Appliquée par la politique « ${p.decisionRef ?? ''} » (compte ${p.decidedBy ?? ''})`
+            ? `Appliquée par la politique « ${p.decisionRef ?? ''} » (par ${p.decidedBy ?? ''})`
             : `${p.status === 'accepted' ? 'Acceptée' : 'Rejetée'} par ${p.decidedBy ?? ''}`}{' '}
           le {p.decidedAt ? formatDateTime(p.decidedAt) : ''}
           {p.decisionNote ? ` — « ${p.decisionNote} »` : ''}

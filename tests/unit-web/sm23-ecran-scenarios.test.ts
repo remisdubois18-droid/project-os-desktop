@@ -113,9 +113,9 @@ describe('trial-view : fonctions pures', () => {
     expect(view.presenceWord('optional')).toBe('facultatif');
     expect(view.presenceWord('absent')).toBe('absent');
   });
-  it('limites dites : phases propres à un vrai projet, modules, droits', () => {
+  it('limites dites : phases propres à un vrai projet, rappels', () => {
     expect(view.SCENARIO_NOT_SHOWN.join(' ')).toMatch(/décisions|dates/);
-    expect(view.SCENARIO_NOT_SHOWN.join(' ')).toMatch(/droits/);
+    expect(view.SCENARIO_NOT_SHOWN.join(' ')).toMatch(/rappels/);
   });
   it('la phrase d’écart d’un point présent d’un seul côté', () => {
     const s = view.diffSentences([{ kind: 'point', key: 'pt', label: 'Revue intermédiaire', stepLabel: 'Étude', a: 'required', b: 'absent', because: [] }], 'Scénario 1', 'Scénario 2');

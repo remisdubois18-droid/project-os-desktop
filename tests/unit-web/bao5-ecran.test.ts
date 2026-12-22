@@ -1,6 +1,6 @@
 /**
  * BAO-5 (UC-18) — écran : règles pures de l'onglet « Ressources » et de la fiche ressource (textes des parts et du reste, contrôle des
- * parts saisies, lignes du tableau des personnes avec et sans le droit des taux), et garde-fous lus dans les sources : aucune lecture
+ * parts saisies, lignes du tableau des personnes avec et sans taux), et garde-fous lus dans les sources : aucune lecture
  * « pour voir », aucun mot d'évaluation. Le parcours réel est dans `tests/e2e/bao5-ressources.spec.ts`.
  */
 import { describe, expect, it } from 'vitest';
@@ -8,7 +8,6 @@ import type { ProjectResources } from '../../src/core/contracts/api/resources';
 import cardSource from '../../src/renderer/features/resources/ResourceCardDialog.tsx?raw';
 import tabSource from '../../src/renderer/features/resources/ResourcesTab.tsx?raw';
 import messagesSource from '../../src/renderer/features/resources/resources-messages.ts?raw';
-import readSource from '../../src/renderer/features/resources/resources-read.ts?raw';
 import { resourcesFeature } from '../../src/renderer/features/resources';
 import { checkDraft, costText, parseAmount, partsText, personRows, rateCellText, restText } from '../../src/renderer/features/resources/resources-messages';
 
@@ -118,12 +117,8 @@ describe('BAO-5 — garde-fous lus dans les sources', () => {
     expect(tab.isAvailable(ctx(undefined))).toBe(false);
     expect(resourcesFeature.sections ?? []).toEqual([]);
   });
-  it('lectures simples (V1 locale sans droits, D-428) ; l’onglet lit par `readProjectResources`', () => {
-    // L'onglet lit par `readProjectResources` : une seule lecture, toujours partie.
-    expect(tabSource).toContain('readProjectResources(projectId)');
-    expect(tabSource).not.toContain("'resources.project'");
-    expect(readSource).toContain("call('resources.project', { projectId })");
-    expect([...readSource.matchAll(/[^A-Za-z]call\(/g)]).toHaveLength(1);
+  it('lectures simples : l’onglet lit les ressources du projet en un seul appel', () => {
+    expect(tabSource.split("call('resources.project', { projectId })")).toHaveLength(2);
     // L'écran ne calcule plus la charge : ni produit, ni arrondi dans les lignes des personnes.
     const rowsCode = messagesSource.slice(messagesSource.indexOf('export function personRows'));
     for (const sign of ['Math.round', '* p.percent', 'it.load', 'r.items']) expect(rowsCode, sign).not.toContain(sign);
@@ -134,7 +129,7 @@ describe('BAO-5 — garde-fous lus dans les sources', () => {
   });
   it('aucun mot d’évaluation ni de comparaison entre personnes dans les écrans', () => {
     // Commentaires retirés : seuls le code et les textes affichés sont lus.
-    const shown = `${tabSource}\n${cardSource}\n${messagesSource}\n${readSource}`
+    const shown = `${tabSource}\n${cardSource}\n${messagesSource}`
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/^\s*\/\/.*$/gm, '')
       .toLowerCase();

@@ -5,7 +5,7 @@
  * fictives) : Claire, 4 j de capacité partagée, 3 j sur « École Jaurès » et 3 j sur « École Ferry » cette semaine, et 2 j en retard sur Jaurès.
  *
  * L'application (`renderer/features/portfolio/scenario-writes.ts`) reçoit l'appel du serveur de l'espace (`app.call`, le même que celui de l'écran,
- * contrôle d'accès compris) et un `decide` qui répond « yes » (V1 sans comptes ni droits, D-313). La concurrence entre deux postes est hors V1
+ * contrôle d'accès compris). La concurrence entre deux postes est hors V1
  * (D-289 Q4, D-282) : elle est simulée par une écriture faite entre la nouvelle simulation et l'écriture (`rev` dépassé).
  */
 import { join } from 'node:path';
@@ -18,7 +18,6 @@ import {
   D274_REQUIRED,
   undoScenario,
   type ScenarioCall,
-  type ScenarioDecide,
 } from '../../src/renderer/features/portfolio/scenario-writes';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -43,10 +42,6 @@ const db = (a: BackendApp) => a.requireSession().db;
 /** Valeurs des éléments et parts d'affectation (sans les révisions : une annulation remet les valeurs, pas le numéro de révision). */
 const values = (a: BackendApp) => JSON.stringify([db(a).all('SELECT id, fields FROM items ORDER BY id'), db(a).all('SELECT item_id, person_id, percent FROM resources_assignments ORDER BY item_id, person_id')]);
 const callOf = (a: BackendApp): ScenarioCall => ((method: string, params: unknown) => a.call(method as never, params as never)) as unknown as ScenarioCall;
-/** Décision passée à l'application : « yes », seule réponse en V1 (poste seul, D-313). */
-const decideOf =
-  (_a: BackendApp): ScenarioDecide =>
-  async () => ({ permission: 'yes' });
 
 async function seeded() {
   env = testEnv();
@@ -86,10 +81,10 @@ describe('mandat-l4-3 — appliquer un scénario sur le vrai serveur, puis « An
     const before = values(s.a);
     const request = ask([{ kind: 'postpone', itemId: s.baies.id, workdays: 5 }], [{ kind: 'reassign', itemId: s.baies.id, to: 'Paul' }]);
     // « Baies » est commencé et son report repousse « Recette des baies » et la fin de Ferry : sans la case D-274, rien n'est écrit.
-    const unchecked = await applyScenario(callOf(s.a), decideOf(s.a), await shown(s.a, request, 0, false));
+    const unchecked = await applyScenario(callOf(s.a), await shown(s.a, request, 0, false));
     expect(unchecked).toEqual({ ok: false, text: D274_REQUIRED });
     expect(values(s.a)).toBe(before);
-    const r = await applyScenario(callOf(s.a), decideOf(s.a), await shown(s.a, request));
+    const r = await applyScenario(callOf(s.a), await shown(s.a, request));
     expect(r.ok, r.text).toBe(true);
     if (!r.ok) return;
     expect(r.text).toBe(`Scénario A appliqué : 2 éléments écrits (École Ferry : ${s.baies.ref}, ${s.recette.ref}). Un seul « Annuler » défait l’ensemble.`);
@@ -109,7 +104,7 @@ describe('mandat-l4-3 — appliquer un scénario sur le vrai serveur, puis « An
     const ask1 = await shown(s.a, ask([{ kind: 'catchUp', itemId: s.ancien.id, periods: 1 }]));
     // La simulation seule n'a rien écrit.
     expect(await fieldsOf(s.a, s.ancien.id)).toMatchObject({ echeance: '2026-11-27' });
-    const r = await applyScenario(callOf(s.a), decideOf(s.a), ask1);
+    const r = await applyScenario(callOf(s.a), ask1);
     expect(r.ok, r.text).toBe(true);
     if (!r.ok) return;
     expect(await fieldsOf(s.a, s.ancien.id)).toMatchObject({ debut: TODAY, echeance: '2026-12-11' });
@@ -125,7 +120,7 @@ describe('mandat-l4-3 — appliquer un scénario sur le vrai serveur, puis « An
   it('renfort de Paul à 50 % : une part d’affectation écrite par `resources.assign` ; la charge partagée la compte ; « Annuler » la retire', async () => {
     const s = await seeded();
     const before = values(s.a);
-    const r = await applyScenario(callOf(s.a), decideOf(s.a), await shown(s.a, ask([{ kind: 'reassign', itemId: s.baies.id, to: 'Paul', percent: 50 }])));
+    const r = await applyScenario(callOf(s.a), await shown(s.a, ask([{ kind: 'reassign', itemId: s.baies.id, to: 'Paul', percent: 50 }])));
     expect(r.ok, r.text).toBe(true);
     if (!r.ok) return;
     const res = await s.a.call('resources.project', { projectId: s.ferry.id });
@@ -147,7 +142,7 @@ describe('mandat-l4-3 — pannes : rien n’est écrit, ou tout est défait', ()
     const cur = await s.a.call('items.get', { id: s.baies.id });
     await s.a.call('items.update', { id: s.baies.id, rev: cur.rev, fields: { echeance: '2026-12-10' } });
     const before = values(s.a);
-    const r = await applyScenario(callOf(s.a), decideOf(s.a), a1);
+    const r = await applyScenario(callOf(s.a), a1);
     expect(r).toMatchObject({ ok: false, text: CHANGED_SINCE_SHOWN });
     expect(r.ok === false && r.fresh?.options[0]!.writes[0]!.before).toMatchObject({ echeance: '2026-12-10' });
     expect(values(s.a)).toBe(before);
@@ -165,7 +160,7 @@ describe('mandat-l4-3 — pannes : rien n’est écrit, ou tout est défait', ()
       }
       return s.a.call(method as never, params as never);
     }) as unknown as ScenarioCall;
-    const r = await applyScenario(racing, decideOf(s.a), a1);
+    const r = await applyScenario(racing, a1);
     expect(r.ok).toBe(false);
     expect(r.text).toContain(`Arrêt sur ${s.baies.ref} (École Ferry)`);
     expect(r.text).toContain(`Remis comme avant : ${s.ancien.ref} (École Jaurès)`);
@@ -178,14 +173,14 @@ describe('mandat-l4-3 — pannes : rien n’est écrit, ou tout est défait', ()
     const a1 = await shown(s.a, ask([{ kind: 'postpone', itemId: s.cablage.id, workdays: 1 }, { kind: 'reassign', itemId: s.baies.id, to: 'Paul', percent: 50 }]));
     const before = values(s.a);
     const events = s.a.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events')!.n;
-    const refused = await applyScenario(callOf(s.a), decideOf(s.a), a1, await lotOf<ScenarioCall>(s.a, { fail: (m) => m === 'resources.assign' }));
+    const refused = await applyScenario(callOf(s.a), a1, await lotOf<ScenarioCall>(s.a, { fail: (m) => m === 'resources.assign' }));
     expect(refused).toEqual({ ok: false, text: `Arrêt sur ${s.baies.ref} (École Ferry) : Refus simulé. Rien n’a été écrit.` });
-    const cut = await applyScenario(callOf(s.a), decideOf(s.a), a1, await lotOf<ScenarioCall>(s.a, { cut: true }));
+    const cut = await applyScenario(callOf(s.a), a1, await lotOf<ScenarioCall>(s.a, { cut: true }));
     expect(cut).toEqual({ ok: false, text: 'L’enregistrement n’a pas abouti (Coupure simulée avant la validation) : rien n’a été écrit. Recommencez.' });
     expect(values(s.a)).toBe(before);
     expect(s.a.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events')!.n).toBe(events);
     // Le même scénario dans un lot qui aboutit : tout est écrit.
-    const done = await applyScenario(callOf(s.a), decideOf(s.a), a1, await lotOf<ScenarioCall>(s.a));
+    const done = await applyScenario(callOf(s.a), a1, await lotOf<ScenarioCall>(s.a));
     expect(done.ok, done.text).toBe(true);
     expect(values(s.a)).not.toBe(before);
   }, 60_000);
@@ -201,7 +196,7 @@ describe('mandat-l4-3 — pannes : rien n’est écrit, ou tout est défait', ()
       }
       return s.a.call(method as never, params as never);
     }) as unknown as ScenarioCall;
-    const r = await applyScenario(cutting, decideOf(s.a), a1);
+    const r = await applyScenario(cutting, a1);
     expect(r.ok).toBe(false);
     expect(r.text).toContain(`Arrêt sur ${s.baies.ref} (École Ferry)`);
     expect(r.text).toContain(`Remis comme avant : ${s.cablage.ref} (École Jaurès)`);

@@ -148,7 +148,7 @@ describe('D-319 : un champ « personne » porte le nom exact d’une fiche', () 
     const fiche = (await a.call('people.list')).people.find((p) => p.me)!;
     await a.call('people.rename', { id: fiche.id, name: 'Rémi Nouveau Nom' });
     expect(await listed(a)).toEqual(expect.arrayContaining([['Rémi Nouveau Nom', true]]));
-    expect(await currentPerson()).toEqual({ name: 'Rémi Nouveau Nom', accountId: null });
+    expect(await currentPerson()).toEqual({ name: 'Rémi Nouveau Nom' });
     expect(await ids()).toEqual([mine1.id, mine2.id].sort());
     // Choisir une autre fiche « moi » : la marque la suit.
     const claire = (await a.call('people.list')).people.find((p) => p.name === 'Claire')!;

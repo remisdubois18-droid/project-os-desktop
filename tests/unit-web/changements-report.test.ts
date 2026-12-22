@@ -1,6 +1,6 @@
 /**
  * BAO-15, étape 3 — section « Report au planning » et son aperçu, rendus réels (lectures simulées, comme `changements-fins.test.ts`) : bouton seulement
- * avec `items.update` **et** `links.create` sur un projet modifiable ; impact nul, négatif ou décimal dit, sans bouton ; second report refusé tant que
+ * sur un projet modifiable et si les liens sont lus ; impact nul, négatif ou décimal dit, sans bouton ; second report refusé tant que
  * la trace existe ; aperçu (concernés puis successeurs, nouvelles dates, éléments non déplacés, mention des jours) calculé par le vrai code.
  * Jours de l'équipe du lundi au vendredi ; valeurs comptées à la main (octobre 2031 : 13 lu, 17 ve, 20 lu, 24 ve).
  */
@@ -14,7 +14,7 @@ import { phasesMethod } from '../../src/core/methods/builtin';
 
 let reported: unknown = [];
 let deps: unknown = [];
-let rights: unknown = { report: true, unlink: true };
+let failing: string | null = null;
 let team: unknown = null;
 let dueRefresh: ((n: readonly { action: string; entityKind: string; projectId: string | null }[]) => boolean) | null = null;
 vi.mock('../../src/renderer/api/client', async (orig) => ({ ...(await orig<object>()), call: async () => ({}) }));
@@ -22,12 +22,14 @@ vi.mock('../../src/renderer/api/hooks', async (orig) => ({
   ...(await orig<object>()),
   useQuery: (fn: () => Promise<unknown>, _deps: unknown, refresh?: typeof dueRefresh) => {
     const src = fn.toString();
-    const q = (data: unknown) => ({ data, error: null, loading: false, reload: () => undefined });
+    const q = (data: unknown) =>
+      failing !== null && src.includes(failing)
+        ? { data: undefined, error: { message: 'Fichier verrouillé.' }, loading: false, reload: () => undefined }
+        : { data, error: null, loading: false, reload: () => undefined };
     if (src.includes('loadReportedLinks')) return q(reported);
     if (src.includes('loadDependencyLinks')) return q(deps);
-    if (src.includes('loadReportRights')) return q(rights);
     if (src.includes('loadTeamCalendar')) return q(team);
-    if (src.includes('readScreenScope')) {
+    if (src.includes('loadDueDays')) {
       dueRefresh = refresh ?? null;
       return q({ of: () => ({ ok: false }) });
     }
@@ -63,7 +65,6 @@ describe('section « Report au planning »', () => {
   it('bouton pour l’approuvée à impact positif ; impact nul, négatif, décimal dits ; demande en attente absente', () => {
     reported = [];
     deps = DEPS;
-    rights = { report: true, unlink: true };
     team = TEAM;
     const html = render();
     expect(entry(html, 'C1')).toContain('aria-label="Aperçu du report de C1"');
@@ -76,26 +77,30 @@ describe('section « Report au planning »', () => {
     expect(html).toContain('les jalons d’étape ne bougent pas');
   });
 
-  it('sans items.update ou links.create : aucun bouton, phrase ; projet non modifiable : aucun bouton', () => {
-    rights = { report: false, unlink: true };
-    const html = render();
-    expect(html).not.toContain('Aperçu du report de C1');
-    expect(html).toContain(S.REPORT_NO_RIGHTS);
-    rights = { report: true, unlink: true };
+  it('projet non modifiable : aucun bouton, phrase', () => {
     const closed = render('archived');
     expect(closed).not.toContain('Aperçu du report de C1');
     expect(closed).toContain(S.REPORT_READONLY);
   });
 
-  it('second report refusé tant que la trace `changes.reported` existe ; dépendances non lues dites', () => {
+  it('second report refusé tant que la trace `changes.reported` existe', () => {
     reported = [link('r1', 'c1', 'a1', 'changes.reported')];
-    deps = null;
     const html = render();
     expect(entry(html, 'C1')).not.toContain('Aperçu du report de C1');
     expect(entry(html, 'C1')).toContain(S.REPORT_ALREADY(['A1']));
-    expect(html).toContain(S.REPORT_DEPS_UNREAD);
     reported = [];
-    deps = DEPS;
+  });
+
+  it('traces ou dépendances non lues (lecture en échec) : aucun bouton, la phrase le dit, jamais une roue sans fin', () => {
+    for (const [loader, sentence] of [['loadReportedLinks', S.REPORT_LINKS_UNREAD], ['loadDependencyLinks', S.REPORT_DEPS_UNREAD]] as const) {
+      failing = loader;
+      const html = render();
+      expect(html).toContain(sentence);
+      expect(html).not.toContain('Aperçu du report de C1');
+      expect(entry(html, 'C1')).toContain('+3 jours de travail');
+    }
+    failing = null;
+    expect(entry(render(), 'C1')).toContain('Aperçu du report de C1');
   });
 
   it('aperçu : concerné repoussé de 3 jours de travail, successeur juste assez avec la mention de l’équipe, terminé non déplacé', () => {
@@ -129,23 +134,21 @@ describe('section « Report au planning »', () => {
     expect(S.reportDone(1)).toBe('1 élément repoussé.');
   });
 
-  it('relance 1 : « Annuler » sans links.delete n’appelle pas links.delete et le dit ; avec le droit, il retire les traces', async () => {
+  it('« Annuler » retire les traces et le dit ; une trace refusée est dite', async () => {
     const calls: string[] = [];
+    let refused = false;
     const fake = (async (method: string) => {
       calls.push(method);
+      if (refused) throw new Error('lien introuvable');
       return {};
     }) as never;
     const undo = { shift: { kind: 'shift' as const, steps: [] }, linkIds: ['t1', 't2'] };
-    const kept = await R.undoReport(fake, undo, { unlink: false });
-    expect(calls).toEqual([]);
-    expect(kept.linksKept).toEqual([]);
-    expect(kept.linksNoRight).toBe(2);
-    expect(S.undoLinksSentence(kept)).toBe(S.REPORT_TRACES_KEPT_NO_RIGHT);
-    expect(S.REPORT_TRACES_KEPT_NO_RIGHT).toBe('Traces gardées : votre compte ne peut pas retirer de lien.');
-    const removed = await R.undoReport(fake, undo, { unlink: true });
+    const removed = await R.undoReport(fake, undo);
     expect(calls).toEqual(['links.delete', 'links.delete']);
-    expect(removed.linksNoRight).toBe(0);
+    expect(removed.linksKept).toEqual([]);
     expect(S.undoLinksSentence(removed)).toBe('Traces du report retirées.');
+    refused = true;
+    expect(S.undoLinksSentence(await R.undoReport(fake, undo))).toBe('2 traces du report non retirées (lien introuvable).');
   });
 
   it('relance 1 : élément introuvable au moment des écritures → jamais l’identifiant brut', () => {
@@ -155,12 +158,12 @@ describe('section « Report au planning »', () => {
     expect(JSON.stringify(r.kept)).not.toContain('zz-identifiant-interne');
   });
 
-  it('relance 1 : jours des personnes relus sur toute écriture du projet et sur les droits (comme le Gantt)', () => {
+  it('relance 1 : jours des personnes relus sur toute écriture du projet et au changement d’espace (comme le Gantt)', () => {
     dueRefresh = null;
     render();
     expect(dueRefresh).not.toBeNull();
     expect(dueRefresh!([{ action: 'items.update', entityKind: 'item', projectId: 'p1' }])).toBe(true);
-    expect(dueRefresh!([{ action: 'access.assign', entityKind: 'workspace', projectId: null }])).toBe(true);
+    expect(dueRefresh!([{ action: 'workspace.open', entityKind: 'workspace', projectId: null }])).toBe(true);
     expect(dueRefresh!([{ action: 'items.update', entityKind: 'item', projectId: 'p2' }])).toBe(false);
   });
 });

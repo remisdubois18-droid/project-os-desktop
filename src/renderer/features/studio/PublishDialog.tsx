@@ -85,7 +85,6 @@ export function PublishDialog({
   busy,
   error,
   reminder,
-  canPublish = true,
   onCancel,
   onConfirm,
   onTryFirst,
@@ -103,8 +102,6 @@ export function PublishDialog({
   onCancel: () => void;
   /** La note de version saisie (vide : aucune note n'est envoyée). */
   onConfirm: (releaseNote: string) => void;
-  /** Droit de publier (SM-10, ARB-I-11) : sans lui, le bouton de publication est absent, jamais grisé. */
-  canPublish?: boolean;
   /** Ferme ce dialogue puis ouvre l'essai. */
   onTryFirst: () => void;
   /** Ferme ce dialogue puis met au point l'élément du problème (E11 : « Voir le problème »). */
@@ -129,11 +126,9 @@ export function PublishDialog({
       footer={
         <>
           <Button onClick={onCancel}>Annuler</Button>
-          {canPublish && (
-            <Button variant="primary" disabled={busy || blocked || docsPending || (docsAtRisk && !docsAcknowledged)} onClick={() => onConfirm(releaseNote.trim())}>
-              {publishButtonLabel(def.version, warnings.length)}
-            </Button>
-          )}
+          <Button variant="primary" disabled={busy || blocked || docsPending || (docsAtRisk && !docsAcknowledged)} onClick={() => onConfirm(releaseNote.trim())}>
+            {publishButtonLabel(def.version, warnings.length)}
+          </Button>
         </>
       }
     >

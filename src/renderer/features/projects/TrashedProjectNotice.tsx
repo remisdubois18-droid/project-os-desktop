@@ -6,18 +6,15 @@
 import { useEffect, useRef, useState, type Ref } from 'react';
 import type { Project } from '../../../core/contracts/entities';
 import { call, toApiError, type ApiError } from '../../api/client';
-import { useQuery } from '../../api/hooks';
-import { readProjectRights } from '../../components/permissions';
 import { Button, ErrorBanner } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { useNavigation } from '../../shell/navigation';
-import { NO_RESTORE_PROJECT_RIGHT, projectRestoredMessage, trashedNoticeBody, trashedNoticeTitle } from './project-trash-model';
+import { projectRestoredMessage, trashedNoticeBody, trashedNoticeTitle } from './project-trash-model';
 import './project-trash.css';
 
-/** Avis (présentation seule, rendu statique testé) : `canRestore` nul tant que le droit n'est pas lu (ni bouton ni phrase). */
+/** Avis (présentation seule, rendu statique testé). */
 export function TrashedProjectNoticeView({
   project,
-  canRestore,
   busy,
   error,
   onRestore,
@@ -25,7 +22,6 @@ export function TrashedProjectNoticeView({
   sectionRef,
 }: {
   project: Pick<Project, 'name' | 'deletedAt' | 'updatedBy'>;
-  canRestore: boolean | null;
   busy: boolean;
   error: ApiError | null;
   onRestore: () => void;
@@ -38,13 +34,10 @@ export function TrashedProjectNoticeView({
         <h1 id="ptrash-notice-title">{trashedNoticeTitle(project.name)}</h1>
         <p>{trashedNoticeBody(project)}</p>
         <ErrorBanner error={error} />
-        {canRestore === false && <p className="muted small">{NO_RESTORE_PROJECT_RIGHT}</p>}
         <div className="ptrash-actions">
-          {canRestore === true && (
-            <Button variant="primary" aria-disabled={busy ? 'true' : undefined} onClick={() => !busy && onRestore()}>
-              Restaurer le projet
-            </Button>
-          )}
+          <Button variant="primary" aria-disabled={busy ? 'true' : undefined} onClick={() => !busy && onRestore()}>
+            Restaurer le projet
+          </Button>
           <Button onClick={onBack}>Retour aux projets</Button>
         </div>
       </section>
@@ -58,12 +51,6 @@ export function TrashedProjectNotice({ project }: { project: Project }) {
   const ref = useRef<HTMLElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
-  // Droit lu sans trace ; lecture en échec : pas de bouton (le noyau déciderait à l'appel).
-  const right = useQuery(
-    async () => (await (await readProjectRights(['projects.restore'])).forProject(project.id))('projects.restore'),
-    [project.id],
-    (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
-  );
   useEffect(() => {
     ref.current?.focus();
   }, [project.id]);
@@ -84,7 +71,6 @@ export function TrashedProjectNotice({ project }: { project: Project }) {
   return (
     <TrashedProjectNoticeView
       project={project}
-      canRestore={right.error ? false : (right.data ?? null)}
       busy={busy}
       error={error}
       onRestore={() => void restore()}

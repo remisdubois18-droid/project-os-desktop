@@ -8,12 +8,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../src/core/contracts/method';
-import { runCardCopy, runTemplateCard, type CopyCall, type CopyRights } from '../../src/renderer/features/projects/views/card-copy-run';
+import { runCardCopy, runTemplateCard, type CopyCall } from '../../src/renderer/features/projects/views/card-copy-run';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
 afterEach(() => env?.cleanup());
-const ALL: CopyRights = { readLabels: true, readChecklist: true, attachLabels: true, addEntries: true, addLists: true, placeCard: true, reorder: true };
 const callOf = (app: BackendApp): CopyCall => (m, p) => (app.call as (m: string, p: unknown) => Promise<unknown>)(m, p);
 
 async function setup() {
@@ -38,7 +37,7 @@ describe('T7a : copie de carte avec plusieurs listes', () => {
   it('trois listes : mêmes titres, mêmes textes, même ordre, toutes décochées ; la carte d’origine est intacte', async () => {
     const { app, project, type, original } = await setup();
     const before = await app.call('checklist.list', { itemId: original.id });
-    const r = await runCardCopy(callOf(app), original as Item, type, null, ALL);
+    const r = await runCardCopy(callOf(app), original as Item, type, null);
     expect(r.failures).toEqual([]);
     expect(r.entriesTotal).toBe(3);
     expect(r.entriesDone).toBe(3);
@@ -52,24 +51,6 @@ describe('T7a : copie de carte avec plusieurs listes', () => {
     expect((await app.call('items.list', { projectId: project.id })).length).toBe(2);
   });
 
-  it('sans le droit d’ajouter une liste : les cases vont à la suite dans une seule liste « Liste à cocher »', async () => {
-    const { app, type, original } = await setup();
-    const r = await runCardCopy(callOf(app), original as Item, type, null, { ...ALL, addLists: false });
-    expect(r.failures).toEqual([]);
-    const copy = await app.call('checklist.list', { itemId: r.item!.id });
-    expect(shape(copy as never)).toEqual([['Liste à cocher', [['Écrire', false], ['Relire', false], ['Envoyer', false]]]]);
-  });
-
-  it('droit de lecture ou d’ajout partiel : la copie dit ce qu’elle n’a pas pu faire, la carte est créée', async () => {
-    const { app, type, original } = await setup();
-    const noRead = await runCardCopy(callOf(app), original as Item, type, null, { ...ALL, readChecklist: false });
-    expect(noRead.item).not.toBeNull();
-    expect(noRead.entriesTotal).toBe(0);
-    expect((await app.call('checklist.list', { itemId: noRead.item!.id })).lists).toEqual([]);
-    const noAdd = await runCardCopy(callOf(app), original as Item, type, null, { ...ALL, addEntries: false });
-    expect(noAdd.failures.map((f) => [f.stage, f.message])).toEqual([['entries', 'Vous ne pouvez pas ajouter de case à la liste.']]);
-  });
-
   it('échec au milieu : la suite s’arrête, ce qui est écrit reste, la phrase de l’écran le dit par le nombre de cases reprises', async () => {
     const { app, type, original } = await setup();
     let n = 0;
@@ -77,7 +58,7 @@ describe('T7a : copie de carte avec plusieurs listes', () => {
       if (m === 'checklist.add' && (n += 1) === 2) throw Object.assign(new Error('Refus simulé'), { code: 'FORBIDDEN' });
       return callOf(app)(m, p);
     };
-    const r = await runCardCopy(flaky, original as Item, type, null, ALL);
+    const r = await runCardCopy(flaky, original as Item, type, null);
     expect(r.failures.map((f) => f.stage)).toEqual(['entries']);
     expect(r.entriesDone).toBe(1);
     expect(r.entriesTotal).toBe(3);
@@ -88,7 +69,7 @@ describe('T7a : copie de carte avec plusieurs listes', () => {
 describe('T7a : modèle de carte (P8)', () => {
   it('une carte créée depuis un modèle reçoit ses cases à la suite dans une seule liste « Liste à cocher » (les titres de listes ne sont pas gardés)', async () => {
     const { app, project } = await setup();
-    const made = await runTemplateCard(callOf(app), project.id, { typeKey: 'action', fields: {}, labelNames: [], entries: ['Un', 'Deux', 'Trois'] }, 'Depuis le modèle', null, { readLabels: true, attachLabels: true, addEntries: true, placeCard: true });
+    const made = await runTemplateCard(callOf(app), project.id, { typeKey: 'action', fields: {}, labelNames: [], entries: ['Un', 'Deux', 'Trois'] }, 'Depuis le modèle', null);
     expect(made.failures).toEqual([]);
     const list = await app.call('checklist.list', { itemId: made.item!.id });
     expect(shape(list as never)).toEqual([['Liste à cocher', [['Un', false], ['Deux', false], ['Trois', false]]]]);

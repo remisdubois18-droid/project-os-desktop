@@ -1,8 +1,8 @@
 /**
  * BAO-15, étape 1 — onglet « Changements » et emplacement du Studio, rendus réels (client et lectures simulés, comme
  * `aud-2-references.test.ts`) : bloc absent (phrase « impacts non réglés », demandes listées), cumul des approuvées et
- * des demandes en attente, impacts négatifs et non chiffrés nommés, gestes de lien selon les droits, colonne absente
- * sans lecture des liens.
+ * des demandes en attente, impacts négatifs et non chiffrés nommés, gestes de lien sur un projet modifiable, colonne
+ * absente quand la lecture des liens a échoué.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -12,15 +12,14 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
 
 let links: unknown = [];
-let rights: unknown = { link: true, unlink: true };
+let linksError: unknown = null;
 vi.mock('../../src/renderer/api/client', async (orig) => ({ ...(await orig<object>()), call: async () => ({}) }));
 vi.mock('../../src/renderer/api/hooks', async (orig) => ({
   ...(await orig<object>()),
   useQuery: (fn: () => Promise<unknown>) => {
     const src = fn.toString();
     const q = (data: unknown) => ({ data, error: null, loading: false, reload: () => undefined });
-    if (src.includes('loadAffectsLinks')) return q(links);
-    if (src.includes('loadChangeRights')) return q(rights);
+    if (src.includes('loadAffectsLinks')) return linksError ? { ...q(undefined), error: linksError } : q(links);
     return q(undefined);
   },
 }));
@@ -74,27 +73,25 @@ describe('onglet Changements', () => {
     expect(html).toContain('Les impacts sur le délai sont comptés en jours de travail.');
   });
 
-  it('gestes de lien : présents avec les droits, absents sans eux, absents sur un projet non modifiable', () => {
+  it('gestes de lien : présents sur un projet modifiable, absents sinon', () => {
     links = [{ id: 'l1', projectId: 'p1', fromId: 'c1', toId: 'a1', kind: 'changes.affects', createdAt: '', createdBy: '' }];
-    rights = { link: true, unlink: true };
     const yes = render(withBlock(BLOCK));
     expect(yes).toContain('aria-label="Délier A1 de C1"');
     expect(yes).toContain('aria-label="Lier à C2"');
     expect(yes).toMatch(/data-affected="A1"/);
-    rights = { link: false, unlink: false };
-    const no = render(withBlock(BLOCK));
+    const no = render(withBlock(BLOCK), 'archived');
     expect(no).not.toContain('Délier');
     expect(no).not.toContain('aria-label="Lier');
     expect(no).toMatch(/data-affected="A1"/);
-    rights = { link: true, unlink: true };
-    expect(render(withBlock(BLOCK), 'archived')).not.toContain('Délier');
   });
 
-  it('sans lecture des liens : pas de colonne « Éléments concernés »', () => {
-    links = null;
+  it('lecture des liens en échec : dite par le bandeau et par le report, pas de colonne « Éléments concernés »', () => {
+    linksError = { message: 'Fichier verrouillé.' };
     const html = render(withBlock(BLOCK));
-    expect(html).not.toContain('Éléments concernés');
-    links = [];
+    expect(html).not.toContain('<th scope="col">Éléments concernés</th>');
+    expect(html).toContain('Fichier verrouillé.');
+    expect(html).toContain('Les éléments concernés ou les traces des reports n’ont pas pu être lus : le report n’est pas offert.');
+    linksError = null;
   });
 });
 

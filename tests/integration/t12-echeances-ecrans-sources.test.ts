@@ -16,7 +16,7 @@ describe('T12c : les promesses tiennent dans le code', () => {
     expect(hook).not.toMatch(/setTimeout|requestIdleCallback|Worker\(|child_process|node:|ipcRenderer|shell\./);
     expect(hook).toContain('60_000');
     expect(read('rules-due.ts')).not.toMatch(/setInterval|setTimeout|Date\.now|new Date\(/); // le jour est toujours passé, jamais lu ici
-    expect(hook).toMatch(/gate\.once\(o\.projectId, /); // un tour par projet, par compte et par jour
+    expect(hook).toMatch(/gate\.once\(o\.projectId, /); // un tour par projet et par jour
     expect(hook).toMatch(/if \(day === lastDay\) return;/); // rien n'est appelé tant que le jour est le même
   });
   it('« une fois par carte et par échéance » : la marque est réclamée avant tout geste, avec l’échéance de la carte et le seuil dans la clé', () => {

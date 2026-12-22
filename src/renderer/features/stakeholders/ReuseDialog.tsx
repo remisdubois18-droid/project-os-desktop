@@ -34,14 +34,13 @@ export function ReuseDialog({ ctx, config, onClose }: { ctx: ProjectContext; con
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
 
-  const projects = useQuery(async () => ((await call('projects.list', undefined)) ?? []).filter((p) => p.id !== projectId && !p.copy && !p.deletedAt).sort((a, b) => a.name.localeCompare(b.name, 'fr')), [projectId]);
+  const projects = useQuery(async () => (await call('projects.list', undefined)).filter((p) => p.id !== projectId && !p.copy && !p.deletedAt).sort((a, b) => a.name.localeCompare(b.name, 'fr')), [projectId]);
   const source = useQuery(
     async () => {
       if (!sourceId) return null;
       const detail = await call('projects.get', { id: sourceId });
-      const items = detail ? await call('items.list', { projectId: sourceId }) : null;
-      if (!detail || !items) return { sourceId, readable: false as const };
-      return { sourceId, readable: true as const, definition: detail.method.definition, items };
+      const items = await call('items.list', { projectId: sourceId });
+      return { sourceId, definition: detail.method.definition, items };
     },
     [sourceId],
   );
@@ -50,11 +49,11 @@ export function ReuseDialog({ ctx, config, onClose }: { ctx: ProjectContext; con
   const loaded = source.data && source.data.sourceId === sourceId && !source.loading && !source.error ? source.data : null;
   // Calculés une fois par projet d'origine lu : `sourceConfig` garde la même identité d'un rendu à l'autre, donc le plan
   // n'est refait que si l'origine, le type choisi ou le projet courant change.
-  const sourceTypes = useMemo(() => (loaded?.readable ? reuseSourceTypes(loaded.definition) : []), [loaded]);
+  const sourceTypes = useMemo(() => (loaded ? reuseSourceTypes(loaded.definition) : []), [loaded]);
   const sourceConfig = (sourceTypes.find((t) => t.typeKey === sourceTypeKey) ?? sourceTypes[0])?.config;
   const targetLabel = ctx.method.definition.objectTypes.find((t) => t.key === config.typeKey)?.label ?? config.typeKey;
   const plan = useMemo(
-    () => (loaded?.readable && sourceConfig ? planStakeholderReuse({ definition: loaded.definition, config: sourceConfig, items: loaded.items }, { definition: ctx.method.definition, config, items: ctx.items }) : null),
+    () => (loaded && sourceConfig ? planStakeholderReuse({ definition: loaded.definition, config: sourceConfig, items: loaded.items }, { definition: ctx.method.definition, config, items: ctx.items }) : null),
     [loaded, sourceConfig, ctx.method.definition, config, ctx.items],
   );
   const chosenItems = itemIds ?? plan?.candidates.filter((c) => !c.alreadyThere).map((c) => c.id) ?? [];
@@ -138,7 +137,7 @@ export function ReuseDialog({ ctx, config, onClose }: { ctx: ProjectContext; con
         <FormField
           label="Projet d’origine"
           htmlFor="stk-reuse-project"
-          hint={projects.data && projects.data.length === 0 ? 'Aucun autre projet lisible avec vos droits.' : 'Seuls les projets que vous pouvez lire sont proposés.'}
+          hint={projects.data && projects.data.length === 0 ? 'Aucun autre projet à proposer.' : 'Les copies et les projets à la corbeille ne sont pas proposés.'}
         >
           <select id="stk-reuse-project" value={sourceId} onChange={(e) => pick(e.target.value)} data-autofocus>
             <option value="">— choisir —</option>
@@ -150,12 +149,7 @@ export function ReuseDialog({ ctx, config, onClose }: { ctx: ProjectContext; con
           </select>
         </FormField>
         {sourceId && source.loading && <Spinner />}
-        {sourceId && !source.loading && loaded && !loaded.readable && (
-          <p className="banner banner-warning" role="status" data-stk="reprise-non-lisible">
-            Vos droits ne permettent pas de lire les éléments de ce projet : rien n’en est montré.
-          </p>
-        )}
-        {sourceId && !source.loading && loaded?.readable && !sourceConfig && (
+        {sourceId && !source.loading && loaded && !sourceConfig && (
           <p className="banner banner-warning" role="status" data-stk="reprise-non-configure">
             La méthode de ce projet n’a pas de parties prenantes configurées.
           </p>

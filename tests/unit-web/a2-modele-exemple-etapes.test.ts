@@ -1,11 +1,10 @@
 /**
  * A2-METHODES-DOCUMENT, étape 3 : enchaînement « Ajouter le modèle d'exemple » avec un `call` simulé : ordre exact, reprise
- * après un échec à chacune des quatre étapes sans recréer ce qui existe, jamais deux modèles d'exemple, droits lus avant
- * toute écriture. L'API réelle est exercée par `tests/integration/a2-modele-exemple.test.ts`.
+ * après un échec à chacune des quatre étapes sans recréer ce qui existe, jamais deux modèles d'exemple. L'API réelle est exercée par `tests/integration/a2-modele-exemple.test.ts`.
  */
 import { describe, expect, it } from 'vitest';
 import type { Binding, TemplateDetail } from '../../src/core/contracts/api/documents';
-import { addExampleModel, exampleModelRights, EXAMPLE_WRITES } from '../../src/renderer/features/documents/example-model-steps';
+import { addExampleModel } from '../../src/renderer/features/documents/example-model-steps';
 
 const BINDINGS: Binding[] = [{ slot: 'projet', kind: 'scalar', source: 'project.name', label: 'Projet — Nom' }];
 const ENV = { methodKey: 'builtin.simple', docTypeKey: 'document', bindings: BINDINGS };
@@ -83,26 +82,5 @@ describe('enchaînement', () => {
     const r = await addExampleModel(f.call, ENV);
     expect(r.ok).toBe(false);
     expect(f.log).toEqual(['documents.listTemplates']);
-  });
-});
-
-describe('droits lus avant toute écriture', () => {
-  const perm = (answers: Record<string, 'yes' | 'no' | 'partial'>) => async (method: string) => answers[method] ?? 'yes';
-  it('les quatre écritures sont lues, dans l’ordre', () => {
-    expect(EXAMPLE_WRITES).toEqual(['documents.addFromLibrary', 'documents.associateTemplate', 'documents.setBindings', 'documents.publishTemplateVersion']);
-  });
-  it('tout permis : rien à dire', async () => {
-    expect(await exampleModelRights(perm({}))).toBeNull();
-  });
-  it.each(['no', 'partial'] as const)('un droit « %s » : la carte n’est pas offerte et la raison est dite', async (p) => {
-    const reason = await exampleModelRights(perm({ 'documents.publishTemplateVersion': p }));
-    expect(reason).toMatch(/droit/);
-    expect(reason).not.toMatch(/trait|type d['’]usage|workflow|rattachement|association|\(s\)/i);
-  });
-  it('un droit refusé : aucun appel d’écriture n’est jamais fait', async () => {
-    const f = fake();
-    const reason = await exampleModelRights(perm({ 'documents.setBindings': 'no' }));
-    expect(reason).not.toBeNull();
-    expect(f.log).toEqual([]);
   });
 });

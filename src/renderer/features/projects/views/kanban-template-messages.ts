@@ -27,8 +27,6 @@ export const saveFailed = (reason: string): string => `Le modèle de carte n’a
 export const SAVE_TOO_LONG = 'Le titre d’un modèle tient en 500 signes au plus.';
 export const SAVE_EMPTY = 'Le nom du modèle est obligatoire.';
 export const SAVE_SAVE_FIRST = 'Le modèle de carte reprend lui aussi l’état enregistré.';
-export const SAVE_LABELS_UNREAD = 'Les étiquettes de la carte n’ont pas été reprises : vous ne pouvez pas les lire.';
-export const SAVE_ENTRIES_UNREAD = 'La liste à cocher de la carte n’a pas été reprise : vous ne pouvez pas la lire.';
 
 // ---- Fenêtre « Modèles de carte… »
 export const TEMPLATES_TITLE = 'Modèles de carte';
@@ -71,7 +69,6 @@ export const fromTemplateLimit = (column: string, counted: number, limit: number
   `La colonne « ${cutColumnName(column)} » compte ${plural(counted, 'carte', 'cartes')} sur ${limit} : y ajouter une carte dépasse sa limite. Vous pouvez la créer quand même.`;
 export const fromTemplateDone = (ref: string): string => `Carte créée : ${ref}.`;
 export const fromTemplateMissingLabels = (names: readonly string[]): string => `${names.length > 1 ? 'Ces étiquettes n’existent plus et n’ont pas été posées' : 'Cette étiquette n’existe plus et n’a pas été posée'} : ${names.map((n) => `« ${n} »`).join(', ')}.`;
-export const fromTemplateLabelsDenied = 'Les étiquettes du modèle n’ont pas été posées : vous ne pouvez pas les lire ou les poser.';
 export const fromTemplateEntriesFailed = (done: number, total: number, reason: string): string => `${plural(done, 'case ajoutée', 'cases ajoutées')} sur ${total} (${reason}). La carte existe ; les cases suivantes ne sont pas ajoutées.`;
 export const fromTemplatePlaceFailed = (column: string, reason: string): string => `La carte est créée, mais elle est restée dans la première colonne : elle n’a pas pu être rangée dans « ${cutColumnName(column)} » (${reason}).`;
 export const fromTemplateFailed = (reason: string): string => `La carte n’a pas été créée (${reason}).`;

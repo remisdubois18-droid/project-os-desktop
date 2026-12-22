@@ -7,7 +7,7 @@
  * quelle** (commentaires, cases cochées, informations : archive de T4, consultable, restaurable, jamais supprimée) et **une seule carte propre**
  * reste sur le tableau : échéance suivante, commentaires vides, cases décochées, titre, étiquettes et champs gardés (la recette de la copie de T5a).
  *
- * Ordre fixe : (a) tout se vérifie **avant d'écrire** (droits déjà lus, échéance valide, jours) ; (b) `automation.beginRun` (clé = série + ancienne
+ * Ordre fixe : (a) tout se vérifie **avant d'écrire** (échéance valide, jours) ; (b) `automation.beginRun` (clé = série + ancienne
  * échéance : cocher deux fois la même échéance n'avance qu'une fois) ; (c) la carte propre est créée et rangée sous l'occurrence ; (d) l'occurrence
  * est archivée **seulement si la copie est complète** ; (e) `automation.finishRun` (bilan et carte suivante). Un plantage entre (b) et (e) laisse une
  * ligne « interrompue » : jamais de seconde carte en silence. Aucune écriture d'ici ne publie `card.done` (`call` direct, origine `due-repeat`).
@@ -19,19 +19,12 @@ import { templateAssigneeOf } from '../../../../core/domain/automation-repeat';
 import { DUE_DAYS_UNREAD, serializeEffects, type RunEffects } from '../../../../core/domain/automation-steps';
 import type { BoardState } from '../../../../core/contracts/api/boards';
 import { findType } from '../../../../core/domain/method-model';
-import { LENT_REASON, type ButtonContext, type RunRights } from './automation-run';
+import { LENT_REASON, type ButtonContext } from './automation-run';
 import { undoRun, type UndoResult } from './automation-undo';
-import { planCopyPlacements, runCardCopy, type CopyCall, type CopyRights } from './card-copy-run';
-import { dueSkipped, DUE_NO_DATE, DUE_NO_RIGHT, DUE_NOT_ON_BOARD, DUE_UNDO_NEWER } from './automation-due-messages';
+import { planCopyPlacements, runCardCopy, type CopyCall } from './card-copy-run';
+import { dueSkipped, DUE_NO_DATE, DUE_NOT_ON_BOARD, DUE_UNDO_NEWER } from './automation-due-messages';
 
 export type DueCall = CopyCall;
-
-/** Droits **déjà lus** sans trace : créer et ranger la carte propre, archiver l'occurrence, réclamer l'exécution. */
-export interface DueRights extends CopyRights {
-  create: boolean;
-  archive: boolean;
-  press: boolean;
-}
 
 export interface DueFailure {
   stage: 'begin' | 'create' | 'place' | 'copy' | 'archive' | 'finish';
@@ -40,7 +33,7 @@ export interface DueFailure {
 }
 
 export interface DueRunResult {
-  /** `false` : rien n'a été écrit (droit manquant, déjà avancé, pause…). La carte reste cochée « Terminé ». */
+  /** `false` : rien n'a été écrit (déjà avancé, pause…). La carte reste cochée « Terminé ». */
   started: boolean;
   refusal: string | null;
   run: RunRecord | null;
@@ -74,7 +67,6 @@ export interface DueArgs {
   /** AAAA-MM-JJ, passé par l'écran : jamais lu ici. */
   today: string;
   station: string;
-  rights: DueRights;
 }
 
 /** Relance 1, R4 : une raison de refus se termine par un point final (les raisons qui en ont déjà un restent telles quelles). */
@@ -114,10 +106,9 @@ export function planDue(
 }
 
 export async function runDueRepeat(call: DueCall, a: DueArgs): Promise<DueRunResult> {
-  const { ctx, item, rights } = a;
+  const { ctx, item } = a;
   const plan = planDue(ctx, item, a.rule, a.today);
   if (!plan.ok) return empty(plan.why);
-  if (!rights.press || !rights.create || !rights.archive) return empty(DUE_NO_RIGHT);
   const type = findType(ctx.def, item.typeKey)!;
   const oldDue = item.fields[plan.dueKey] as string;
   const result = empty(null);
@@ -165,7 +156,7 @@ export async function runDueRepeat(call: DueCall, a: DueArgs): Promise<DueRunRes
     const f = errOf(e);
     result.failures.push({ stage: 'place', message: f.message, reason: f.reason });
   }
-  const copy = await runCardCopy(call, { ...item, fields }, type, placement, rights);
+  const copy = await runCardCopy(call, { ...item, fields }, type, placement);
   for (const f of copy.failures) result.failures.push({ stage: f.stage === 'create' ? 'create' : f.stage === 'place' ? 'place' : 'copy', message: f.message, reason: f.reason });
   result.next = copy.item;
   const complete = copy.item !== null && copy.labelsDone === copy.labelsTotal && copy.entriesDone === copy.entriesTotal;
@@ -210,13 +201,13 @@ export async function runDueRepeat(call: DueCall, a: DueArgs): Promise<DueRunRes
  * revient sur l'occurrence. Refusée **sans rien écrire** si une occurrence plus récente existe (la série a déjà avancé depuis). Les écritures
  * passent par `call` direct : aucun événement n'est publié, rien ne se redéclenche.
  */
-export async function undoDueRun(call: DueCall, a: { ctx: ButtonContext; run: RunRecord; state: AutomationState; rights: RunRights; read: { labels: boolean; done: boolean; templates: boolean } }): Promise<UndoResult> {
+export async function undoDueRun(call: DueCall, a: { ctx: ButtonContext; run: RunRecord; state: AutomationState }): Promise<UndoResult> {
   const occurrence = a.state.dueOccurrences.find((o) => o.id === a.run.id);
   const series = a.state.dueRepeats.find((r) => r.series === a.run.sourceId);
   if (occurrence && series && series.cardId !== occurrence.nextCardId) {
     return { restored: 0, kept: [], commentsLeft: 0, status: 'partly_undone', run: null, failure: DUE_UNDO_NEWER };
   }
-  return undoRun(call, { ctx: a.ctx, runId: a.run.id, effects: a.run.effects ?? { cards: [] }, rights: a.rights, read: a.read });
+  return undoRun(call, { ctx: a.ctx, runId: a.run.id, effects: a.run.effects ?? { cards: [] } });
 }
 
 export { dueSkipped };

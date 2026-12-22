@@ -19,12 +19,12 @@ export interface BurndownDeps {
 }
 
 export type BurndownData =
-  | { kind: 'denied' }
+  | { kind: 'partial-copy' }
   | { kind: 'too-long' }
   | { kind: 'ok'; events: HistoryEvent[]; isWorkday: ((iso: string) => boolean) | null };
 
 export async function loadBurndownData(projectId: string, copy: boolean, start: string, deps: BurndownDeps): Promise<BurndownData> {
-  if (copy) return { kind: 'denied' };
+  if (copy) return { kind: 'partial-copy' };
   const events: HistoryEvent[] = [];
   let beforeSeq: number | undefined;
   for (let page = 0; ; page += 1) {
@@ -39,9 +39,9 @@ export async function loadBurndownData(projectId: string, copy: boolean, start: 
 
 /**
  * Relecture du burndown (relance 1) : seulement sur un avis d'élément de CE projet (état, sprint, points, suppression,
- * migration), de droits (`access*`) ou de jours de travail (`workcal.*`) ; jamais à chaque autre écriture du projet.
+ * migration) ou de jours de travail (`workcal.*`) ; jamais à chaque autre écriture du projet.
  */
 export const burndownRefresh =
   (projectId: string) =>
   (notices: readonly ChangeNotice[]): boolean =>
-    notices.some((n) => (n.entityKind === 'item' && n.projectId === projectId) || n.entityKind.startsWith('access') || n.action.startsWith('workcal.'));
+    notices.some((n) => (n.entityKind === 'item' && n.projectId === projectId) || n.action.startsWith('workcal.'));

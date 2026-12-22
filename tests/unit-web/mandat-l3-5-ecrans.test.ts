@@ -51,6 +51,7 @@ vi.mock('../../src/renderer/api/client', async (importOriginal) => ({
   call: (m: string) => {
     Q.called.push(m);
     if (Q.answers[m]) return Q.answers[m]!();
+    if (m === 'proposals.list' || m === 'history.list') return Promise.resolve([]);
     return Promise.resolve(m === 'profile.get' ? { name: 'Claire' } : null);
   },
 }));
