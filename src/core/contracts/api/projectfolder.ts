@@ -31,10 +31,12 @@ export const projectfolderParams = {
   'projectfolder.resume': z.strictObject({ projectId: idSchema }),
   /** Avant la bascule : retire les copies faites. Après : cesse de vouloir ranger les anciens fichiers. */
   'projectfolder.cancel': z.strictObject({ projectId: idSchema }),
-  /** « Retrouver le fichier… » d'un document renommé ou déplacé dans l'Explorateur. */
-  'projectfolder.findFile': z.strictObject({ documentId: idSchema, filePath: z.string().min(1).max(4096) }),
-  /** La personne a comparé les deux contenus d'un document. Aucun fichier n'est touché. */
-  'projectfolder.settle': z.strictObject({ documentId: idSchema }),
+  /** « Retrouver le fichier… » d'un document ou d'une pièce jointe (`fileId`) renommé ou déplacé dans l'Explorateur. */
+  'projectfolder.findFile': z.strictObject({ fileId: idSchema, filePath: z.string().min(1).max(4096) }),
+  /** La personne a comparé les deux contenus d'un fichier. Aucun n'est touché. */
+  'projectfolder.settle': z.strictObject({ fileId: idSchema }),
+  /** Remet dans le dossier une pièce jointe effacée, depuis son contenu gardé dans l'Espace de travail. */
+  'projectfolder.recreateAttachment': z.strictObject({ fileId: idSchema }),
   /**
    * « Retrouver le dossier… » : la fiche du dossier montré est vérifiée, puis son chemin est repris. `CONFLICT` avec
    * `details.reason = 'otherWorkspace'` si un autre Espace de travail s'en sert : `takeOver` le reprend quand même, après un accord
@@ -65,6 +67,7 @@ export interface ProjectfolderResults {
   'projectfolder.cancel': { state: ProjectFolderState; message: string | null };
   'projectfolder.findFile': { fileName: string };
   'projectfolder.settle': { settled: true };
+  'projectfolder.recreateAttachment': { fileName: string };
   'projectfolder.relocate': ProjectFolderState;
   'projectfolder.accept': ProjectFolderState;
   'projectfolder.restoreMarker': ProjectFolderState;

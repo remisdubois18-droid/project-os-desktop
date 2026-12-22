@@ -2,7 +2,9 @@
  * Hypothèses sur les dossiers partagés (serveur de fichiers, disque amovible, dossier synchronisé), réunies ici et nulle part ailleurs.
  *
  * Mesurées le 22/12/2026 par le chantier `essai-dossier-partage` sur un partage Samba, entre deux postes Linux : 1, 2 et 3 (hors
- * antivirus). AUCUNE ne l'est encore sous Windows ; ce chantier les y confirmera ou les corrigera.
+ * antivirus). Même chantier, vrai partage SMB sur une machine Windows Server 2025 (passage 51140576009) :
+ * remplacer un fichier tenu par un autre poste est refusé (`EPERM`) sans abîmer l'ancien ; un serveur coupé rend `UNKNOWN`, seul `ENOENT`
+ * dit « absent ». Reste à essayer : deux ordinateurs distincts et un vrai serveur d'entreprise.
  * 1. Un serveur coupé tient un appel au disque de 10 s à plus de 4 minutes. L'appel ne s'interrompt pas : on cesse seulement de
  *    l'attendre, et rien d'autre n'est demandé à cet emplacement tant qu'il n'est pas revenu. Un appel synchrone fige alors toute la
  *    partie locale : ceux qui restent (relire la fiche, ouvrir ou écrire un document) ne partent qu'après un contrôle réussi depuis
@@ -27,6 +29,10 @@ export const SHARED_FOLDER_RULES = {
   /** Durée pendant laquelle un contrôle réussi, ou manqué, sert sans être refait. */
   reachableForMs: 2_000,
   unreachableForMs: 5_000,
+  /** Marge laissée à l'appel qui suit un contrôle réussi pour toucher encore au dossier. */
+  callMs: 1_000,
+  /** Attente d'une page qu'on relit alors que le dossier ne répondait déjà pas : le contrôle continue sans elle. */
+  glanceMs: 300,
   /** Silence toléré pendant la copie d'un fichier, à chaque morceau lu ou écrit. */
   chunkMs: 30_000,
   /**

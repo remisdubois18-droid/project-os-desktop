@@ -25,8 +25,9 @@ function createProjectfolderHandlers(ctx: ModuleContext): Handlers<keyof Project
     'projectfolder.bringBack': (p) => svc().bringBack(p.projectId),
     'projectfolder.resume': (p) => svc().resume(p.projectId),
     'projectfolder.cancel': (p) => svc().cancel(p.projectId),
-    'projectfolder.findFile': (p) => svc().findFile(p.documentId, p.filePath),
-    'projectfolder.settle': (p) => svc().settle(p.documentId),
+    'projectfolder.findFile': (p) => svc().findFile(p.fileId, p.filePath),
+    'projectfolder.settle': (p) => svc().settle(p.fileId),
+    'projectfolder.recreateAttachment': (p) => svc().recreateAttachment(p.fileId),
     'projectfolder.check': (p) => svc().check(p.projectId, p.folderPath),
     'projectfolder.relocate': (p) => svc().relocate(p.projectId, p.folderPath, p.takeOver === true),
     'projectfolder.accept': (p) => svc().accept(p.projectId),
@@ -58,5 +59,6 @@ export const projectfolderModule: BackendModule = {
       'project_folder_removals',
       'project_folder_asides',
       'project_folder_traces',
+      'project_folder_minutes',
     ], uncapturedMethods: ['projectfolder.*'] },
 };
