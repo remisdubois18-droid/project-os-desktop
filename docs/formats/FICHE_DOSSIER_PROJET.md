@@ -146,7 +146,7 @@ fichier… » ou « Le recréer » depuis la dernière version.
 
 Le contrôle attend cinq secondes au plus, attente derrière d'autres contrôles comprise. Un emplacement muet n'est plus sollicité tant que son dernier appel n'est pas revenu :
 l'ouverture de l'Espace de travail et les autres projets n'attendent pas. Les hypothèses sur les dossiers partagés sont réunies dans
-`src/backend/modules/projectfolder/shared-folder-rules.ts` ; **aucune n'a été vérifiée sur un vrai serveur Windows**. L'essai d'écriture
+`src/backend/shared/rules.ts` ; **aucune n'a été vérifiée sur un vrai serveur Windows**. L'essai d'écriture
 n'a lieu qu'à l'ouverture, avant un geste qui écrit, et sur « Réessayer ».
 
 ## Choisir, retrouver, reprendre

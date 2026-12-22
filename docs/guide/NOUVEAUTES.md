@@ -526,6 +526,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   Paramètres > Coffre à mots de passe. La feuille ouvre tout : rangez-la comme la clé d’un coffre.
 - Dossier partagé coupé ou fichier ouvert ailleurs : le message dit maintenant ce qui se passe vraiment, et l’ancien fichier reste
   intact. Après une coupure, vous pouvez enregistrer de nouveau sous le même nom.
+- Serveur de fichiers muet : la liste des projets, les réunions et la fermeture de Project OS n’attendent plus le contrôle du dossier
+  d’un projet. Ce dossier est dit « ne répond pas », puis redevient joignable sans relancer l’application.
 
 ## 0.9.0
 
