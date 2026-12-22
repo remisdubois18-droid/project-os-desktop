@@ -158,7 +158,7 @@ test('mandat-doc-h — deux brouillons concurrents : refus, « Comparer et fusio
   await shot(page, 'doch-fusion-v3');
 
   expect(await app.evaluate(() => (globalThis as unknown as { __opened: string[] }).__opened)).toEqual([]);
-  expect(requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u))).toEqual([]);
+  expect(requests.filter((u) => !/^(app|data|blob|devtools|chrome-extension|about):/i.test(u))).toEqual([]);
   await app.close();
 });
 
@@ -306,6 +306,6 @@ test('mandat-doc-h — version reçue : « Comparer avec la version 1 » en lect
   await panel.getByRole('button', { name: 'Fermer la comparaison' }).click();
   await expect(editor.getByTestId('native-compare')).toHaveCount(0);
   expect((await api<{ versions: Version[] }>(page, 'documents.get', { documentId })).versions.map((v) => v.version)).toEqual([1, 2]);
-  expect(requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u))).toEqual([]);
+  expect(requests.filter((u) => !/^(app|data|blob|devtools|chrome-extension|about):/i.test(u))).toEqual([]);
   await app.close();
 });

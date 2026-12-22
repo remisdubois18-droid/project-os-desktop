@@ -42,6 +42,17 @@ export function ConfirmDialog({ request, onConfirm, onCancel }: { request: Confi
   );
 }
 
+const openQuestions = new Set<() => void>();
+/** Fenêtre montée à part, hors de l'écran de l'espace : `refuse` la ferme sans rien faire ; rend le retrait. */
+export function openQuestion(refuse: () => void): () => void {
+  openQuestions.add(refuse);
+  return () => void openQuestions.delete(refuse);
+}
+/** Espace fermé (verrouillage, FDP-04) : les questions encore posées n'ont plus d'objet et citeraient son contenu ; réponse « non ». */
+export function refuseOpenConfirms(): void {
+  for (const refuse of [...openQuestions]) refuse();
+}
+
 /**
  * Pose la fenêtre et rend la réponse : `true` seulement si la personne a cliqué le bouton du geste. Rien n'est fait avant :
  * l'appelant attend (`if (!(await askConfirm(...))) return;`). Montée à part dans la page (aucun hôte à déclarer dans l'écran).
@@ -53,10 +64,12 @@ export function askConfirm(request: ConfirmRequest): Promise<boolean> {
     document.body.appendChild(host);
     const root = createRoot(host);
     const done = (answer: boolean) => {
+      release();
       root.unmount();
       host.remove();
       resolve(answer);
     };
+    const release = openQuestion(() => done(false));
     root.render(<ConfirmDialog request={request} onConfirm={() => done(true)} onCancel={() => done(false)} />);
   });
 }

@@ -15,7 +15,7 @@ const { DocumentsTab } = await import('../../src/renderer/features/documents/Doc
 
 const INTERNAL = /trait|type d['’]usage|workflow|statut documentaire|rattachement|association|empreinte|convertisseur|Studio|\(s\)/i;
 const BODY =
-  'Ici, vous rangez les fichiers du projet (PDF, images, Word, Excel, PowerPoint) et vous préparez des documents remplis avec les données du projet. Chaque nouvelle version est gardée. « Voir » affiche tout de suite un PDF ou une image. Pour un fichier Word, Excel ou PowerPoint, il faut que LibreOffice soit installé. Sinon, ouvrez-le dans l’éditeur de votre poste.';
+  'Ici, vous rangez les fichiers du projet (PDF, images, Word, Excel, PowerPoint) et vous préparez des documents remplis avec les données du projet. Chaque nouvelle version est gardée. « Voir » affiche tout de suite un PDF ou une image. Un fichier Word, Excel ou PowerPoint s’affiche si ce logiciel, ou LibreOffice, est installé sur votre poste. Sinon, ouvrez-le dans l’éditeur de votre poste.';
 
 const ctx = (status: string) => ({ project: { id: 'p', status, methodKey: 'builtin.simple' }, method: { definition: simpleMethod_1_6_0 } }) as never;
 const render = (status = 'active') => renderToStaticMarkup(createElement(ToastProvider, null, createElement(DocumentsTab, { ctx: ctx(status) })));
@@ -25,7 +25,7 @@ describe('état vide', () => {
   it('titre conservé (documents.spec.ts le cherche), phrase exacte, les deux gestes', () => {
     const html = render();
     expect(html).toContain('Aucun document pour l’instant');
-    expect(plain(html)).toContain(BODY.replace(/’/g, '’'));
+    expect(plain(html)).toContain(BODY);
     expect(html).toContain('Générer un document');
     expect(html).toContain('Ajouter un document…');
   });

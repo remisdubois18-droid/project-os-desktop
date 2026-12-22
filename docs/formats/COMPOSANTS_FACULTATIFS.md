@@ -15,12 +15,11 @@ fidèle des fichiers Office étaient souvent indisponibles faute de composant in
 | OneNote `.one` | inactif sous Windows (W3d) | module WebAssembly (D-57) **actif et livré** (`resources/one/win32-x64`) | même module essayé sous Linux par l'hôte WebAssembly (`one-wasm-component.test.ts`) ; Windows : non exécuté |
 | Aperçu fidèle, export PDF, diapositives d'un `.pptx`, exports 97–2003, import `.doc`/`.xls`/`.ppt` | LibreOffice à installer | LibreOffice s'il est là, **sinon Word, Excel, PowerPoint du poste** (`documents/office-converter.ts`) | chemin du produit prouvé avec un lanceur d'essai (`d341-office-convertisseur.test.ts`, e2e `d341-diapositives-office.spec.ts`) ; script exécuté par PowerShell 7 sous Linux ; Office réel : non exécuté |
 | `.mpp` | lecteur à préparer + Java | lecteur MPXJ **livré** (`resources/mpp`, réponse du propriétaire à IMP-MPP-Q1 le 2026-12-15) avec le runtime Java ; MPXJ remplaçable par la personne (`mpxj.jar` dans `<réglages du poste>/composants/mpp/`, `REMPLACER-MPXJ.txt`) | Linux : `d341-mpp-remplacement.test.ts` (application installée, remplacement, remplacement incompatible, lien refusé), e2e `imp-mpp-import.spec.ts` (composant de `build/mpp`, pas un paquet installé) ; Windows : non exécuté |
-| LibreOffice (aperçu fidèle, PDF, dessins, Visio, Publisher) | à installer à part | **embarqué** : LibreOffice 26.8.3.1 (MSI officiel) proposé par une case de l'installation (cochée par défaut), installé pour le compte sans droits d'administrateur dans `%LOCALAPPDATA%\Programs\Project OS LibreOffice`, retenu en premier par le convertisseur | script d'installation compilé par makensis (`d341-installateur-libreoffice.test.ts`), MSI vérifié par le contrôle du paquet ; installation réelle : non exécutée (pas de Windows ici, Wine inutilisable) |
+| LibreOffice (dessins, Visio, Publisher ; aperçu fidèle et PDF sans Office) | à installer à part | livré de D-341 au 2026-12-22, **puis retiré de l'installateur** (décision du propriétaire) : de nouveau installé à part, retenu en premier par le convertisseur s'il est là ; la copie posée par une version antérieure est retirée à l'installation et à la désinstallation | script d'installation compilé par makensis (`installateur-sans-libreoffice.test.ts`), paquet refusé s'il contient LibreOffice ; retrait réel : recette Windows |
 | ODB | LibreOffice | inchangé (Debian 13 seulement) | — |
 
 Préparation avant `npm run dist:win` : `npm run prepare:composants` (runtime Java des deux cibles, lecteurs Access et
-`.mpp` compilés avec le JDK téléchargé : aucun Java à installer sur le poste de construction ; installateur de
-LibreOffice) et `node scripts/one/build.mjs
+`.mpp` compilés avec le JDK téléchargé : aucun Java à installer sur le poste de construction) et `node scripts/one/build.mjs
 --target wasm` (après `prepare-wasm.mjs`). `scripts/check-package.mjs` refuse un paquet Windows sans runtime Java, sans
 lecteur Access, sans lecteur OneNote ou sans lecteur `.mpp` (`npm run prepare:mpp`).
 
@@ -37,21 +36,11 @@ Points ouverts pour le propriétaire :
   Project OS, ou installer LibreOffice (prioritaire quand il est présent).
 - **Arrêt au-delà du délai** : si la personne ouvre un document dans la même application PowerPoint pendant une
   conversion bloquée, l'arrêt ferme aussi ce document.
-- **LibreOffice** : l'installateur pèse environ 360 Mo de plus, que la case soit cochée ou non. L'installation par
-  extraction administrative du MSI (sans droits d'administrateur) n'a jamais été exécutée sur un vrai Windows ; si une
-  règle de l'organisation interdit `msiexec`, l'installation de Project OS le dit et continue sans LibreOffice.
-  À vérifier à la recette Windows (journal `%TEMP%\project-os-libreoffice.log`) : que l'extraction range bien le runtime
-  Visual C++ dans `System64` (copies x64 seules recopiées à côté de `soffice.exe`, les copies ARM64 de même nom sont
-  écartées) et ses polices dans `Fonts` (rangées dans `LibreOffice\share\fonts\truetype`), puis que LibreOffice démarre
-  et convertit sur un poste sans runtime Visual C++ installé. Installation « pour tous les utilisateurs » : la page n'est
-  pas proposée (LibreOffice s'installe par compte). Mise à jour silencieuse (D-338) : le dernier choix est gardé ; un
-  poste qui n'a jamais choisi n'en reçoit pas. Taille : installateur léger estimé à environ 540 Mo, complet à environ
-  900 Mo, sous la limite de 1,5 Gio des mises à jour (`UPDATE_INSTALLER_MAX_BYTES`) ; estimation, non mesurée sur un
-  installateur construit.
-- **Sources de Java et de LibreOffice (D-361, D-382, réglé)** : publiées en ligne automatiquement (publication GitHub
+- **Sans LibreOffice ni Office** (poste sans suite bureautique) : aperçu fidèle, export PDF, diapositives et import des
+  anciens formats sont indisponibles et l'écran dit quoi installer. Dessins (`.odg`, Visio, Publisher) : LibreOffice seul.
+- **Sources de Java et des autres logiciels libres (D-361, D-382, réglé)** : publiées en ligne automatiquement (publication GitHub
   `sources-tierces-<clé>` du dépôt, adresse donnée par l'avis livré), et au besoin à côté de l'installateur dans
-  `sources-tierces/` (`scripts/prepare-sources-tierces.mjs`, ≈ 1,6 Go : sources Temurin, sources LibreOffice et les 150
-  bibliothèques que nomme son `download.lst`, FFmpeg d'Electron, dictionnaires) ; `npm run update:sign` refuse de signer
+  `sources-tierces/` (`scripts/prepare-sources-tierces.mjs`, ≈ 200 Mo : sources Temurin, FFmpeg d'Electron, dictionnaires) ; `npm run update:sign` refuse de signer
   une version sans elles. L'avis `LOGICIELS-LIBRES.txt` livré le dit, offre une copie sur demande et accorde les droits
   LGPL (§ 6). Détail : `docs/DEPENDENCIES.md`, D-361.
 

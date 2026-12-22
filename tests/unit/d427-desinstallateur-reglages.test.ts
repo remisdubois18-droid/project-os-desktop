@@ -2,7 +2,7 @@
  * D-427 (OPS-N05) — case « Effacer aussi les réglages et les clés gardées sur ce poste » du désinstallateur Windows :
  * décochée par défaut, limitée au dossier des réglages (%APPDATA%\Project OS), jamais en mode silencieux, à une mise
  * à jour ni pour une installation « pour tous les utilisateurs ». Le script est lu et vérifié ; la compilation par
- * makensis est faite dans d341-installateur-libreoffice.test.ts (le banc y insère la page). Rien n'est exécuté sous
+ * makensis est faite dans installateur-sans-libreoffice.test.ts (le banc y insère la page). Rien n'est exécuté sous
  * Windows ici.
  */
 import { readFileSync } from 'node:fs';
@@ -23,7 +23,9 @@ describe('désinstallateur : effacer aussi les réglages (D-427)', () => {
     expect(builder).toMatch(/^productName: Project OS$/m);
     expect(nsh).toContain('!define POS_SETTINGS_DIR "$APPDATA\\${PRODUCT_NAME}"');
     const effacements = unInstall.match(/RMDir \/r "[^"]*"/g) ?? [];
-    expect(effacements.sort()).toEqual(['RMDir /r "${POS_LO_DIR}"', 'RMDir /r "${POS_SETTINGS_DIR}"']);
+    expect(effacements).toEqual(['RMDir /r "${POS_SETTINGS_DIR}"']);
+    // Seul autre dossier effacé par le script : l'ancienne copie de LibreOffice que Project OS avait installée.
+    expect(new Set(nsh.match(/RMDir \/r "[^"]*"/g))).toEqual(new Set(['RMDir /r "${POS_OLD_LO_DIR}"', 'RMDir /r "${POS_SETTINGS_DIR}"']));
     expect(nsh).not.toMatch(/RMDir \/r "[^"]*(DOCUMENTS|PROFILE|Documents)[^"]*"/i);
     expect(nsh).not.toMatch(/\$DOCUMENTS|\$PROFILE/);
   });

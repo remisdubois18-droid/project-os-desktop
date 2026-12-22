@@ -35,9 +35,8 @@ Excel, PowerPoint, texte…) :
   entier mais son texte n’est pas cherchable (la note de version le dit).
 - Les **anciens formats** (`.doc`, `.dot`, `.xls`, `.xlt`, `.xlsb`, `.ppt`, `.pot`, `.pps`) sont **convertis par LibreOffice**
   (ou, sous Windows sans LibreOffice, par Word, Excel ou PowerPoint du poste) avant d’être rangés (en `.docx`, `.xlsx`,
-  `.pptx`) ; sans convertisseur, l’ajout est refusé avec une explication et rien n’est créé. Sous Windows, l’installation de
-  Project OS propose d’installer LibreOffice avec lui (case « Installer LibreOffice », cochée par défaut) ; décochée, rien
-  n’est installé. La désinstallation de Project OS retire le LibreOffice qu’elle avait installé.
+  `.pptx`) ; sans convertisseur, l’ajout est refusé avec une explication et rien n’est créé. Project OS
+  n’installe pas LibreOffice : avec Word, Excel et PowerPoint sur le poste, vous n’en avez pas besoin.
 - **Le fichier d’origine est gardé** (`.doc`, `.xls`, `.ppt`…) : la ligne de la version le dit (« Fichier d’origine
   gardé : « cadrage.doc » ») et **Exporter l’original (.doc)…** le réécrit à l’identique, à l’octet, à l’emplacement
   choisi (jamais dans l’espace ; l’extension doit rester celle de l’original). C’est vrai pour la version 1 comme pour
@@ -320,12 +319,13 @@ de version ou de document ferme le panneau. La visionneuse ne modifie jamais le 
 - **Images** (PNG, JPEG, GIF, WebP) : l’image est ajustée à la fenêtre ; **Taille réelle** puis **Ajuster à la fenêtre**.
   Les autres formats d’image (SVG, BMP, TIFF, HEIC) ne sont pas lus.
 - **Présentations, textes, classeurs et dessins** (par exemple `.pptx`, `.docx`, `.xlsx`, `.odt`, `.ods`, `.odp`,
-  `.odg`) : le fichier est converti en pages par **LibreOffice**, puis montré comme un PDF. Pour une présentation, les
+  `.odg`) : le fichier est converti en pages par **LibreOffice** s’il est installé, sinon (sous Windows) par **Word, Excel ou
+  PowerPoint** du poste, puis montré comme un PDF. Pour une présentation, les
   notes de l’orateur d’un `.pptx` s’affichent sous la diapositive. La première conversion peut prendre quelques secondes
   (mesure sur le poste de développement : environ 3 secondes pour un document Word d’une page, démarrage à froid compris) ;
   rien n’est gardé ensuite, rouvrir convertit de nouveau.
 - **LibreOffice** est un logiciel libre et gratuit, **installé à part** : Project OS ne l’installe pas et ne l’ouvre jamais
-  de lui-même. Quand il manque, la visionneuse l’écrit simplement — « Pour voir ce fichier dans l’application, installez
+  de lui-même. Sans lui ni Word, Excel ou PowerPoint, la visionneuse l’écrit simplement — « Pour voir ce fichier dans l’application, installez
   LibreOffice (gratuit). » — avec la marche à suivre en quatre pas ; l’adresse de téléchargement s’affiche **en texte à
   copier** (aucun lien ne s’ouvre). Après l’installation, **Vérifier de nouveau** reprend l’affichage, sans fermer
   Project OS. Les PDF et les images s’affichent sans LibreOffice. Le même texte d’aide figure dans « Formats pris en
@@ -337,8 +337,8 @@ de version ou de document ferme le panneau. La visionneuse ne modifie jamais le 
 - **Copie de travail modifiée** : la visionneuse montre la version enregistrée et le dit (« Vous voyez la version N
   enregistrée… ») ; les modifications non enregistrées de votre copie ne sont pas montrées.
 
-**Limites** : l’affichage est celui de
-LibreOffice, pas celui de PowerPoint, Word ou Excel (polices remplacées, graphiques et SmartArt possiblement différents ;
+**Limites** : quand LibreOffice est installé, l’affichage est
+le sien, pas celui de PowerPoint, Word ou Excel (polices remplacées, graphiques et SmartArt possiblement différents ;
 ni animations, ni transitions, ni vidéos ; un classeur est montré tel qu’il s’imprime). Un
 LibreOffice installé hors des dossiers habituels n’est pas trouvé. Il n’y a pas de visionneuse pour un invité de réunion.
 

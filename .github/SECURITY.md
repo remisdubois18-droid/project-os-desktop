@@ -22,7 +22,7 @@ ce qu'elle permet. Ne joignez aucune donnée réelle de projet ni aucun mot de p
 
 - Le propriétaire accuse réception dès que possible.
 - Correction dans la version suivante, avec une ligne dans `docs/guide/NOUVEAUTES.md` une fois l'installateur remis.
-- Les composants tiers (Electron, LibreOffice, Java…) sont suivis chaque semaine (`.github/dependabot.yml`) ; une faille
+- Les composants tiers (Electron, Java, moteur de transcription…) sont suivis chaque semaine (`.github/dependabot.yml`) ; une faille
   qui vient d'eux est signalée à leur éditeur et corrigée par une montée de version.
 
 ## Hors du champ

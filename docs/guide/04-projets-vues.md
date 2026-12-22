@@ -1407,8 +1407,9 @@ sauvegardes déjà faites gardent leur copie jusqu’à leur remplacement : apr�
 sauvegardes ?** dit lesquelles et quand les sauvegardes programmées seront remplacées. Les documents rangés dans un
 dossier partagé hors de l’espace ne sont pas touchés. Un projet clôturé ou archivé se restaure et se rouvre avant de pouvoir être effacé.
 
-**Ce qui n’est pas fait.** Aucun délai d’effacement automatique : un projet supprimé reste supprimé jusqu’à ce que vous
-le restauriez ou l’effaciez. Tant qu’il est seulement supprimé, les dépendances d’autres projets vers lui ne sont pas retirées. Tant que le projet est
+**Ce qui n’est pas fait.** Un projet supprimé reste supprimé jusqu’à ce que vous le restauriez ou l’effaciez. Seul un projet
+clôturé ou archivé peut être effacé à l’échéance, si vous l’avez demandé
+([durées de conservation](02-espace-sauvegarde.md#durées-de-conservation-des-projets-clos)). Tant qu’il est seulement supprimé, les dépendances d’autres projets vers lui ne sont pas retirées. Tant que le projet est
 supprimé, la fiche d’un de ses éléments supprimés ne s’ouvre pas (restaurez d’abord le projet) ; ensuite, elle s’ouvre par
 l’Historique, la rubrique « Éléments supprimés » ou un lien direct, comme décrit dans « Éléments supprimés ».
 
@@ -1709,7 +1710,8 @@ bureau, ces réglages sont grisés.
   (la croix quitte, rien ne démarre avec Windows, rien n’est rappelé application fermée). Aucun service ni tâche planifiée
   n’est installé, et rien n’est envoyé hors de ce poste.
 - Quand l’espace demande son mot de passe, Project OS montre sa fenêtre à l’ouverture de session pour que vous le saisissiez ;
-  il reste ensuite ouvert dans la zone de notification. Si le mot de passe n’est pas saisi à l’heure du rappel, une seule
+  il reste ensuite ouvert dans la zone de notification, jusqu’à ce qu’il se verrouille (voir « Verrouillage automatique », page
+  Espace de travail et sauvegarde). Si le mot de passe n’est pas saisi à l’heure du rappel, une seule
   notification vous y invite, sans aucun nombre : « Ouvrez Project OS et saisissez le mot de passe de l’espace pour voir vos
   rappels du jour. »
 - La notification de bureau ne contient que des nombres (par exemple « 1 élément en retard, 1 échéance proche »), jamais

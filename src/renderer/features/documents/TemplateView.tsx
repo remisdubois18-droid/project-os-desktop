@@ -65,7 +65,7 @@ function BindingsEditor({ t, version, catalog, issues: savedIssues, minutes, edi
   const [proposal, setProposal] = useState<AutoBindResult | null>(null);
   const { run, error, busy } = useRunner();
   // Liens modifiés non enregistrés : la sortie de l'écran (autre rubrique, « Méthodes »…) demande confirmation (garde commune, UI-02).
-  useDirtyGuard(dirty && editable);
+  useDirtyGuard(dirty && editable, undefined, 'refuse');
   useEffect(() => {
     setBindings(version.bindings);
     setDirty(false);
@@ -665,7 +665,7 @@ export function TemplateView({ templateId, onCopied, minutesIntent = false }: { 
         <section className="documents-block" aria-labelledby="documents-minutes-choice-title" data-minutes-choice="true">
           <h3 id="documents-minutes-choice-title">Compte rendu de réunion</h3>
           <p className="small">
-            Ce modèle peut aussi servir à remplir le compte rendu publié d’une réunion (Word ou ODT ; PDF si LibreOffice est installé) : ses champs se relient alors aux
+            Ce modèle peut aussi servir à remplir le compte rendu publié d’une réunion (Word ou ODT ; PDF si Word ou LibreOffice est installé) : ses champs se relient alors aux
             données du compte rendu, jamais à un élément du projet. Un modèle de compte rendu n’est rattaché à aucune méthode.
           </p>
           <Button onClick={() => setMinutesChoice(true)}>Utiliser comme modèle de compte rendu de réunion</Button>

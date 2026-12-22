@@ -202,7 +202,7 @@ test('lien en lecture : bouton sans adresse dans la page, confirmation posée pa
   expect(state.opened).toHaveLength(5);
   // Aucune fenêtre de plus, aucune navigation, rien d'écrit dans l'espace.
   expect(state.windows).toBe(1);
-  expect(await page.evaluate('location.protocol')).toBe('file:');
+  expect(await page.evaluate('location.protocol')).toBe('app:');
   expect((await api<Item>(page, 'items.get', { id: item.id })).rev).toBe(item.rev);
   await app.close();
 });

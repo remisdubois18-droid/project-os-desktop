@@ -6,6 +6,7 @@
 import { useId, useState } from 'react';
 import { validateButtonName, validateSpec, type ButtonScope, type ButtonSpec, type Step, type StepKind, STEP_KINDS } from '../../../../core/domain/automation-steps';
 import { BUTTON_MAX_STEPS } from '../../../../core/domain/automation-limits';
+import { useLockGuard } from '../../../components/leave-guard';
 import { Button, Modal } from '../../../components/ui';
 import { PersonInput } from '../../../components/PersonInput';
 import { usePeople } from '../../../components/people-context';
@@ -96,6 +97,9 @@ export function ButtonEditorDialog({ scope, initial, columns, templates, labelNa
   const [column, setColumn] = useState(start && start.target.kind !== 'card' ? start.target.column : firstColumn);
   const [template, setTemplate] = useState(start?.target.kind === 'new' ? start.target.template : (usableTemplates[0]?.id ?? ''));
   const [steps, setSteps] = useState<Draft[]>(start ? start.steps.map((s) => toDraft(s, firstColumn, firstLabel)) : []);
+  const [startSteps] = useState(steps);
+  // Verrouillage de l'espace (FDP-04) : étapes ajoutées, retirées ou déplacées par des boutons, qu'une copie ne rendrait pas.
+  useLockGuard(steps !== startSteps, 'refuse');
   const [adding, setAdding] = useState<StepKind>('done');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);

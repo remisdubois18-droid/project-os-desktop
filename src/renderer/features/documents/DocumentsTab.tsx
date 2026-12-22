@@ -32,9 +32,9 @@ export const HANDOVER_HINT =
 /** Le livrable créé est-il le dossier d'exploitation ? Reconnu par sa clé (relance 1, passage P-2), jamais par son libellé. */
 export const isHandover = (key: string | undefined): boolean => key === HANDOVER_DELIVERABLE;
 
-/** Phrase de l'état vide : exacte sur ce que la visionneuse fait sans LibreOffice (A2-METHODES-DOCUMENT). */
+/** Phrase de l'état vide : exacte sur ce que la visionneuse fait selon ce que le poste a (A2-METHODES-DOCUMENT). */
 const EMPTY_TEXT =
-  'Ici, vous rangez les fichiers du projet (PDF, images, Word, Excel, PowerPoint) et vous préparez des documents remplis avec les données du projet. Chaque nouvelle version est gardée. « Voir » affiche tout de suite un PDF ou une image. Pour un fichier Word, Excel ou PowerPoint, il faut que LibreOffice soit installé. Sinon, ouvrez-le dans l’éditeur de votre poste.';
+  'Ici, vous rangez les fichiers du projet (PDF, images, Word, Excel, PowerPoint) et vous préparez des documents remplis avec les données du projet. Chaque nouvelle version est gardée. « Voir » affiche tout de suite un PDF ou une image. Un fichier Word, Excel ou PowerPoint s’affiche si ce logiciel, ou LibreOffice, est installé sur votre poste. Sinon, ouvrez-le dans l’éditeur de votre poste.';
 
 function DocumentRow({ d, ctx, selected, onSelect, excerpt }: { d: DocumentSummary; ctx: ProjectContext; selected: boolean; onSelect: () => void; excerpt?: string | null }) {
   return (

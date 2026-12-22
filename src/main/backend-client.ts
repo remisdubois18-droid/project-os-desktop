@@ -15,6 +15,7 @@ import { PosError, type PosErrorData } from '../core/contracts/errors';
 import { MicrophoneGate } from '../backend/app/media-gate';
 import type { HtmlPrinter, PrintOptions } from '../backend/app/print-gate';
 import type { AppSettings } from '../backend/app/settings';
+import type { LockOutcome, LockReadiness, LockReason } from '../backend/app/workspace-lock';
 import type { ExtensionHost, HostCall, HostReply, HostRunRequest, RunClock } from '../backend/modules/extensions/host-port';
 import type { HandlerTable } from '../backend/modules/types';
 import type { NodeChild, NodeProcessHost } from '../backend/util/node-process';
@@ -182,6 +183,16 @@ export class BackendClient {
 
   reopenLast(): Promise<{ info: WorkspaceInfo | null; error: PosErrorData | null }> {
     return this.peer.request<{ info: WorkspaceInfo | null; error: PosErrorData | null }>('reopenLast').catch(() => ({ info: null, error: GONE }));
+  }
+
+  /** L'espace ouvert peut-il se verrouiller maintenant (FDP-04) ? */
+  lockReadiness(): Promise<LockReadiness> {
+    return this.peer.request<LockReadiness>('lockReadiness');
+  }
+
+  /** Verrouille l'espace ouvert : fermé, clé oubliée ; à n'appeler qu'une fois les saisies de l'écran à l'abri. */
+  lockWorkspace(reason: LockReason): Promise<LockOutcome> {
+    return this.peer.request<LockOutcome>('lockWorkspace', { reason });
   }
 
   /** Fermeture : ouverture en cours annulée puis attendue, espace fermé (verrou et base libérés). */

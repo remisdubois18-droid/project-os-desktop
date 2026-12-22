@@ -11,24 +11,24 @@
  * 4. les événements du projet gardent leur ligne (numéro, date, auteur, nature) mais perdent leur contenu (jeton `purged`) ; un
  *    événement d'un autre projet qui cite le projet ou l'un de ses éléments aussi : le Journal garde sa suite, sans trou ;
  * 5. une trace minimale au Journal de l'espace : qui, quand, combien, **sans nom** de projet.
+ * La règle de conservation (D-469) passe par le même effacement (`eraseClosedProject`), pour un projet clôturé ou archivé à l'échéance.
  * Après la validation : fichiers du projet retirés (pièces, documents, réunions, enregistrements, imports), puis contenus rangés
  * qui ne sont plus cités. Le code du projet redevient libre. Les sauvegardes déjà faites gardent leur copie (limite écrite).
  */
 import { forgetChainCheck } from '../../workspace/event-chain';
-import { existsSync, lstatSync, realpathSync, rmSync } from 'node:fs';
-import { join, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
 import { isProjectTrashed } from '../../../core/domain/project-trash';
 import type { ProjectPurgeResult, PurgedEventData } from '../../../core/trash';
+import type { ProjectEraseOptions } from '../../../core/trash/port';
+import { RETENTION_HOLDS_PORT, type RetentionHolds } from '../../../core/retention/port';
 import { quoteIdent } from '../../db/sqlite';
-import { removeQuietly } from '../../util/files';
-import { workspacePaths } from '../../workspace/layout';
 import type { WorkspaceSession } from '../../workspace/session';
 import { pruneDamagedFiles } from '../../workspace/file-checks';
 import { projectRowQueries } from '../projectfile/select';
 import type { BackendModule, PurgeOwned } from '../types';
-import { purgeableFile, safeOnDisk, TRASH_IN_BATCH_MESSAGE, withProtectionsLifted } from './purge';
+import { notePendingFiles, removePendingFiles } from './pending-files';
+import { purgeableFile, TRASH_IN_BATCH_MESSAGE, withProtectionsLifted } from './purge';
 
 
 export const PROJECT_NOT_TRASHED_MESSAGE = 'Seul un projet supprimé peut être effacé définitivement : supprimez-le d’abord. Rien n’a été effacé.';
@@ -48,32 +48,27 @@ const STATION_FILE_DIRS = [
 ] as const;
 const placeholders = (n: number) => Array.from({ length: n }, () => '?').join(', ');
 
-/** Dossier `files/<dir>/<id>/` d'un objet effacé : retiré s'il n'est ni un lien ni hors du dossier `files/` réel de l'espace. */
-function removeObjectDir(directory: string, dir: string, id: string): 'removed' | 'left' | 'none' {
-  if (!/^[A-Za-z0-9_-]+$/.test(id) || !/^[a-z0-9][a-z0-9_-]*(\/[a-z0-9][a-z0-9_-]*)*$/.test(dir)) return 'none';
-  const parts = ['files', ...dir.split('/'), id];
-  let at = directory;
-  try {
-    for (const p of parts) {
-      at = join(at, p);
-      if (!existsSync(at)) return 'none';
-      if (lstatSync(at).isSymbolicLink()) return 'none';
-    }
-    const root = realpathSync(join(directory, 'files'));
-    if (!realpathSync(at).startsWith(root + sep)) return 'none';
-    rmSync(at, { recursive: true, force: true });
-  } catch {
-    /* fichier retenu par un autre programme : rendu dans `filesLeft` */
-  }
-  return existsSync(at) ? 'left' : 'removed';
-}
-
 export function purgeProject(s: WorkspaceSession, modules: readonly BackendModule[], projectId: string, confirmName: string): ProjectPurgeResult {
   const project = s.projects.get(projectId);
   if (!isProjectTrashed(project)) throw new PosError('VALIDATION', PROJECT_NOT_TRASHED_MESSAGE);
   if (project.status !== 'active') throw new PosError('FORBIDDEN', PROJECT_NOT_ACTIVE_MESSAGE);
   s.projects.assertLentConfirmed(project);
+  const held = s.service<RetentionHolds>(RETENTION_HOLDS_PORT, () => ({ reason: () => null })).reason(projectId);
+  if (held !== null) throw new PosError('FORBIDDEN', `Ce projet est gelé (motif : ${held}) : dégelez-le dans « Durées de conservation » avant de l’effacer. Rien n’a été effacé.`);
   if (confirmName.trim() !== project.name.trim()) throw new PosError('VALIDATION', PROJECT_NAME_MISMATCH_MESSAGE);
+  return eraseProject(s, modules, projectId, { summary: PROJECT_PURGE_SUMMARY });
+}
+
+/** Effacement demandé par la règle de conservation (D-469) : même mécanisme, pour un projet clôturé ou archivé. */
+export function eraseClosedProject(s: WorkspaceSession, modules: readonly BackendModule[], projectId: string, options: ProjectEraseOptions): ProjectPurgeResult {
+  const project = s.projects.get(projectId);
+  if (project.status === 'active') throw new PosError('FORBIDDEN', 'Un projet en cours n’est jamais effacé par la règle de conservation. Rien n’a été effacé.');
+  s.projects.assertLentConfirmed(project);
+  return eraseProject(s, modules, projectId, options);
+}
+
+/** L'effacement lui-même, une fois les refus propres à l'appelant passés. */
+function eraseProject(s: WorkspaceSession, modules: readonly BackendModule[], projectId: string, options: ProjectEraseOptions): ProjectPurgeResult {
   if (s.inBatch) throw new PosError('CONFLICT', TRASH_IN_BATCH_MESSAGE);
 
   const queries = projectRowQueries(s.db, modules, projectId);
@@ -82,6 +77,7 @@ export function purgeProject(s: WorkspaceSession, modules: readonly BackendModul
   const contents = new Set<string>();
   const objectDirs: { dir: string; id: string }[] = [];
   const itemIds = s.db.all<{ id: string }>('SELECT id FROM items WHERE project_id = ?', projectId).map((r) => r.id);
+  const purgedItems = new Set(itemIds);
   let rows = 0;
 
   const events = s.tx(() =>
@@ -158,57 +154,28 @@ export function purgeProject(s: WorkspaceSession, modules: readonly BackendModul
       }
       if (db.get('SELECT 1 AS x FROM projects WHERE id = ?', projectId)) throw new PosError('INTERNAL', 'Le projet n’a pas pu être effacé : rien n’a été modifié.');
       if (db.all('PRAGMA foreign_key_check').length > 0) throw new PosError('INTERNAL', 'L’effacement laisserait une référence rompue : rien n’a été effacé.');
+      // Fichiers à retirer : notés dans la même transaction (D-469). Un arrêt juste après elle ne laisse plus de fichier oublié :
+      // l'ouverture suivante reprend la liste (`removePendingFiles`).
+      notePendingFiles(s, purgeId, projectId, [
+        ...[...files].flatMap((rel) => purgeableFile(rel, purgedItems)?.join('/') ?? []).map((path) => ({ kind: 'file' as const, path })),
+        ...objectDirs.filter(({ dir, id }) => /^[A-Za-z0-9_-]+$/.test(id) && /^[a-z0-9][a-z0-9_-]*(\/[a-z0-9][a-z0-9_-]*)*$/.test(dir)).map(({ dir, id }) => ({ kind: 'dir' as const, path: `files/${dir}/${id}` })),
+        ...[...contents].filter((sha) => /^[0-9a-f]{64}$/.test(sha)).map((path) => ({ kind: 'content' as const, path })),
+      ]);
+      const extra = options.afterRows?.(purgeId) ?? {};
       forgetChainCheck(s.db); // contenus déjà vérifiés remplacés par le jeton (D-397)
       s.record({
         projectId: null,
         entityKind: 'workspace',
         entityId: s.info.id,
         action: 'project_purged',
-        data: { purgeId, items: itemIds.length, rows, events: n, summary: PROJECT_PURGE_SUMMARY, ...(earlierPurges.length > 0 ? { earlierPurges } : {}) },
+        data: { purgeId, items: itemIds.length, rows, events: n, ...extra, summary: options.summary, ...(earlierPurges.length > 0 ? { earlierPurges } : {}) },
       });
       return n;
     }),
   );
 
   // Après la validation : fichiers, dossiers d'objets, puis contenus rangés qui ne sont plus cités.
-  const directory = s.info.directory;
-  const filesLeft: string[] = [];
-  let removed = 0;
-  const purgedItems = new Set(itemIds);
-  for (const rel of files) {
-    const parts = purgeableFile(rel, purgedItems);
-    if (!parts) continue;
-    if (!safeOnDisk(directory, parts)) continue;
-    const abs = join(directory, ...parts);
-    removeQuietly(abs);
-    if (existsSync(abs)) filesLeft.push(parts.join('/'));
-    else removed++;
-  }
-  for (const { dir, id } of objectDirs) {
-    const r = removeObjectDir(directory, dir, id);
-    if (r === 'removed') removed++;
-    else if (r === 'left') filesLeft.push(`files/${dir}/${id}`);
-  }
-  const store = workspacePaths(directory).contents;
-  for (const sha of contents) {
-    if (!/^[0-9a-f]{64}$/.test(sha) || stillCited(s, sha)) continue;
-    const abs = join(store, sha);
-    if (!existsSync(abs)) continue;
-    removeQuietly(abs);
-    if (existsSync(abs)) filesLeft.push(`files/.contents/${sha}`);
-    else removed++;
-  }
+  const { removed, left } = removePendingFiles(s, purgeId);
   pruneDamagedFiles(s.db);
-  return { purgeId, items: itemIds.length, rows, events, files: removed, filesLeft };
-}
-
-/** Un contenu rangé n'est retiré que si aucune colonne d'empreinte ne le cite plus. */
-function stillCited(s: WorkspaceSession, sha256: string): boolean {
-  const tables = s.db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'");
-  for (const t of tables) {
-    for (const c of s.db.all<{ name: string }>('SELECT name FROM pragma_table_info(?)', t.name).filter((x) => /sha256$/i.test(x.name))) {
-      if (s.db.get(`SELECT 1 AS x FROM ${quoteIdent(t.name)} WHERE ${quoteIdent(c.name)} = ? LIMIT 1`, sha256)) return true;
-    }
-  }
-  return false;
+  return { purgeId, items: itemIds.length, rows, events, files: removed, filesLeft: left };
 }

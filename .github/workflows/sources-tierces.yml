@@ -1,7 +1,7 @@
 name: Sources des logiciels libres
 
 # D-382 (demande du propriétaire du 2026-12-17, suite de D-361) : le code source des logiciels libres livrés avec
-# l'installateur (runtime Java, LibreOffice et ses bibliothèques, FFmpeg d'Electron, dictionnaires) est publié en ligne,
+# l'installateur (runtime Java, FFmpeg d'Electron, dictionnaires) est publié en ligne,
 # en libre téléchargement, à l'adresse que donne l'avis livré resources/LOGICIELS-LIBRES.txt :
 # https://github.com/<ce dépôt>/releases/tag/sources-tierces-<clé> (clé : empreinte de la liste épinglée,
 # scripts/publier-sources-tierces.mjs). Publication automatique à chaque fusion dans main qui touche ces listes, et à la
@@ -11,8 +11,6 @@ on:
     branches: [main]
     paths:
       - scripts/prepare-sources-tierces.mjs
-      - scripts/sources-tierces-libreoffice.json
-      - scripts/prepare-libreoffice.mjs
       - scripts/publier-sources-tierces.mjs
       - resources/LOGICIELS-LIBRES.txt
       - .github/workflows/sources-tierces.yml

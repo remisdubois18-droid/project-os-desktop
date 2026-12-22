@@ -614,6 +614,22 @@ export class SearchService {
     }
   }
 
+  /**
+   * Lit toutes les pièces jointes, puis met l'index à jour (demande d'accès, FDP-08) ; rend les noms de celles dont le fichier est absent,
+   * remplacé, trop gros ou illisible. Un format sans texte (image, son) n'en fait pas partie.
+   */
+  async readAllFiles(): Promise<string[]> {
+    const rows = this.s.db.all<{ kind: 'cardfile' | 'meetingfile'; id: string; itemId: string; fileName: string; relativePath: string; sha256: string }>(
+      `SELECT 'cardfile' AS kind, id, item_id AS itemId, file_name AS fileName, relative_path AS relativePath, sha256 FROM card_files
+       UNION ALL SELECT 'meetingfile', id, meeting_id, file_name, relative_path, sha256 FROM meeting_attachments`,
+    );
+    for (const r of rows) this.files.request(r);
+    await this.files.settled();
+    await this.warm();
+    await this.files.settled();
+    return rows.filter((r) => this.files.text(r.sha256) === null).map((r) => r.fileName);
+  }
+
   /** Fin des lectures de pièces jointes en cours (essais). */
   async filesSettled(): Promise<void> {
     await this.files.settled();

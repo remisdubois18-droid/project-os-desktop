@@ -98,7 +98,7 @@ test('libellé du jalon : même texte dans « Étapes et jalons » et sur la feu
   await shot(page, 'bao13-libelle-jalon-sombre');
   await page.evaluate(`localStorage.setItem('projectos.ui.theme', 'clair')`);
 
-  const outside = requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u));
+  const outside = requests.filter((u) => !/^(app|data|blob|devtools|chrome-extension|about):/i.test(u));
   expect(outside).toEqual([]);
   await app.close();
 });

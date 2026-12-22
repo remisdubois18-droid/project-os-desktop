@@ -46,6 +46,9 @@ const MODULES: Readonly<Record<ConverterFamily, string>> = {
   drawing: 'des dessins (Draw)',
 };
 
+/** Nom de l'état du convertisseur quand Word, Excel et PowerPoint du poste servent à la place de LibreOffice (D-341). */
+export const OFFICE_CONVERTER_NAME = 'Microsoft Office';
+
 /** Phrase quand LibreOffice est installé mais qu'un module manque pour la famille du fichier. */
 export function libreOfficeModuleMissing(family: ConverterFamily): string {
   return `LibreOffice est installé, mais il lui manque le module ${MODULES[family]} : réinstallez-le avec l’installation complète.`;

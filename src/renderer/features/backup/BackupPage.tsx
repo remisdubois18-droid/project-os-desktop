@@ -3,6 +3,7 @@ import { useContext, useEffect, useState } from 'react';
 import type { AutomaticBackup, BackupInfo, BackupInspection, ScheduleRhythmView, ScheduleView } from '../../../core/contracts/api/backup';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { RETENTION_RULES } from '../../../core/retention/rules';
 import { Badge, Button, EmptyState, ErrorBanner, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { RestoreBackupDialog } from './RestoreBackupDialog';
@@ -419,7 +420,7 @@ export function DeleteAutomaticConfirm({ backup, busy, onCancel, onConfirm }: { 
     >
       <p data-testid="backup-auto-delete-text">
         La sauvegarde du {formatDateTime(backup.createdAt)} ({formatBytes(backup.size)}) sera effacée de ce PC, sans corbeille. Elle permettait de revenir à l’état de
-        l’espace d’avant cette mise à jour.
+        l’espace d’avant {backup.reason === 'erasure' ? 'l’effacement de projets clos : sans elle, ces projets ne pourront plus être retrouvés sur ce PC' : 'cette mise à jour'}.
       </p>
       <p>Vos autres sauvegardes ne sont pas touchées.</p>
     </Modal>
@@ -800,7 +801,8 @@ export function BackupPage() {
         <h2 id="backup-autos-title">Sauvegardes automatiques</h2>
         <p className="muted small">
           Créées avant chaque mise à jour de structure de l’espace, dans le dossier <code>files/backup/auto</code> de l’espace
-          (exclues des sauvegardes manuelles). Les {BEFORE_UPDATE_KEEP} plus récentes sont gardées : les plus anciennes sont effacées après une mise à jour réussie.
+          (exclues des sauvegardes manuelles). Les {BEFORE_UPDATE_KEEP} plus récentes sont gardées : les plus anciennes sont effacées après une mise à jour réussie. Une copie est aussi faite juste avant l’effacement de projets clos
+          (« Durées de conservation ») et gardée {RETENTION_RULES.safetyCopyDays} jours.
         </p>
         <p className="muted small" data-testid="backup-autos-local">
           Elles restent sur ce PC et ne s’ouvrent qu’ici : elles ne remplacent pas une sauvegarde gardée hors du PC (clé USB, disque externe, lecteur réseau).
@@ -831,7 +833,7 @@ export function BackupPage() {
                   <tr key={a.path}>
                     <td className="nowrap">{formatDateTime(a.createdAt)}</td>
                     <td>{a.valid ? a.appVersion : <Badge tone="warning">Illisible</Badge>}</td>
-                    <td>{a.valid ? a.pendingMigrations.join(', ') : a.error}</td>
+                    <td>{!a.valid ? a.error : a.reason === 'erasure' ? 'Aucune : faite avant l’effacement de projets clos' : a.pendingMigrations.join(', ')}</td>
                     <td className="nowrap">{formatBytes(a.size)}</td>
                     <td className="nowrap">
                       <Button size="sm" onClick={() => void inspect(a.path)} aria-label={`Vérifier la sauvegarde automatique du ${formatDateTime(a.createdAt)}`}>

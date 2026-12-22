@@ -19,6 +19,7 @@ import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
 import { notifyPeopleChanged, usePeopleChanged } from '../../components/people-context';
 import { MergeDialog, useCanMerge, usePeopleRight } from './merge-dialog';
+import { EverythingDialog } from './EverythingDialog';
 import { NoRightNote } from '../../components/pilot-rights';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, formatDateTime, Modal, Spinner } from '../../components/ui';
@@ -59,6 +60,7 @@ function PersonRow({
   run: (work: () => Promise<PeopleState>, done?: string) => Promise<boolean>;
 }) {
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [everything, setEverything] = useState(false);
   const submitRename = async (e: FormEvent) => {
     e.preventDefault();
     if (renaming === null) return;
@@ -160,6 +162,11 @@ function PersonRow({
                 Retirer
               </Button>
             )}
+            {/* FDP-08 (D-469) : demande d'accès d'une personne ; lecture seule. */}
+            <Button size="sm" disabled={busy} onClick={() => setEverything(true)} data-people="tout">
+              Tout ce qui la concerne<span className="sr-only"> : {p.name}</span>
+            </Button>
+            {everything && <EverythingDialog person={p} onClose={() => setEverything(false)} />}
           </div>
         </td>
       )}

@@ -92,6 +92,28 @@ export interface AppBuild {
   builtAt: string;
 }
 
+/** Composant tiers livré avec l'application (EFC-06, EFC-13, audit du 21/12/2026), lu dans la liste écrite à la construction. */
+export interface ShippedComponent {
+  name: string;
+  version: string;
+  license: string;
+  /** À quoi il sert, en français ; `null` pour une bibliothèque npm. */
+  role: string | null;
+  /** Nombre d'autres composants qu'il réunit. */
+  parts: number;
+  /** Précision sur ces composants, en français. */
+  note: string | null;
+}
+
+/** Ce que l'onglet « Logiciels libres » de l'Aide montre. */
+export interface ShippedComponents {
+  components: ShippedComponent[];
+  /** `LOGICIELS-LIBRES.txt` : codes sources et droits accordés. */
+  freeSoftware: string;
+  /** `THIRD_PARTY_NOTICES.txt` : textes des licences. */
+  notices: string;
+}
+
 /* ---------------------------------------------------------------- Méthodes */
 
 export interface MethodVersionSummary {

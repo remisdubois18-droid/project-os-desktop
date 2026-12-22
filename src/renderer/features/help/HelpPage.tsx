@@ -1,7 +1,7 @@
 /**
  * Entrée « Aide » (chantier U, lot U3) : repères pour commencer, « Comment faire… » (douze fiches des tâches de base, audit du
  * 21/12/2026, NOV-02), « Les fonctions principales » (A1), « Comprendre les champs » pendant la saisie risque/budget (UI-05), le
- * guide complet et les nouveautés. Toujours dans le menu, jamais masquée (R-51).
+ * guide complet, les nouveautés et les logiciels libres livrés (EFC-13). Toujours dans le menu, jamais masquée (R-51).
  * L'onglet « État de vérification » est retiré de l'application (choix du propriétaire, 21/12/2026) : l'état des fonctions reste
  * dans l'annexe technique `docs/guide/etats.md`, pour l'équipe du produit.
  * Ouverte depuis une rubrique qui a sa fiche, ou par un résultat « Aide : … » de la recherche, l'Aide montre cette fiche.
@@ -20,9 +20,10 @@ import { FieldsHelp } from '../projects/fields-help';
 import { FunctionsHelp, panelFor } from './functions-help';
 import { HowToHelp, howToFor } from './how-to-help';
 import { GuideHelp } from './guide-help';
+import { FreeSoftwareHelp } from './free-software-help';
 import { onHelpTopic, takeHelpTopic } from '../../shell/menu/help-request';
 
-type Panel = 'start' | 'comment' | 'fonctions' | 'champs' | 'guide' | 'nouveautes';
+type Panel = 'start' | 'comment' | 'fonctions' | 'champs' | 'guide' | 'nouveautes' | 'logiciels';
 
 /**
  * `from` : clé de l'entrée du menu d'où l'on vient. Une fiche « Comment faire… » demandée (recherche) ou liée à cette rubrique
@@ -82,6 +83,7 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
           { key: 'champs', label: 'Comprendre les champs' },
           { key: 'guide', label: 'Guide complet' },
           { key: 'nouveautes', label: 'Nouveautés' },
+          { key: 'logiciels', label: 'Logiciels libres' },
         ]}
       >
         {panel === 'start' && (
@@ -112,6 +114,7 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
         )}
         {panel === 'guide' && <GuideHelp />}
         {panel === 'nouveautes' && <ReleaseNotes />}
+        {panel === 'logiciels' && <FreeSoftwareHelp />}
       </Tabs>
       {/* Audit de simplicité (S4) : geste rare, en bas de l'Aide sous « Autres gestes », plus en tête de page. */}
       <OtherActions>
