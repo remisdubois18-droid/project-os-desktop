@@ -59,6 +59,14 @@ export const ACTION_LABELS: Record<string, string> = {
   // Audit du 21/12/2026 (RCD-09, FSE-11) : sauvegardes de sécurité d'avant mise à jour, les 3 plus récentes gardées.
   'backup.auto_pruned': 'Anciennes sauvegardes de sécurité retirées',
   'backup.auto_deleted': 'Sauvegarde de sécurité supprimée',
+  // FDP-08 et FDP-09 (D-469) : recherche d'une personne exportée ; règle de conservation des projets clos, gels et rappels.
+  'people.everything_exported': 'Export de tout ce qui concerne une personne',
+  'retention.rule_set': 'Durée de conservation des projets clos réglée',
+  'retention.rule_cleared': 'Durée de conservation des projets clos retirée',
+  'retention.held': 'Projet gelé (conservation)',
+  'retention.released': 'Projet dégelé (conservation)',
+  'retention.announced': 'Effacement à l’échéance annoncé',
+  'retention.reminded': 'Effacement à l’échéance rappelé',
   'data.exported': 'Export des données',
   // Mandat D-288, s36a1 : dossier complet d'un projet (événement d'espace ; forme, projet et nom du fichier dans les données).
   'dossier.exported': 'Export du dossier d’un projet',

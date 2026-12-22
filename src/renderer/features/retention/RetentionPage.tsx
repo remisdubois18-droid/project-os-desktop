@@ -16,8 +16,9 @@ import { plural } from '../../components/text';
 import { useToast } from '../../components/toast';
 import { Badge, Button, EmptyState, ErrorBanner, formatDateTime, Modal, Spinner } from '../../components/ui';
 import { NavigationContext } from '../../shell/navigation';
+import './retention.css';
 
-const contents = (p: RetentionProject) => `${plural(p.items, 'élément', 'éléments')}, dont ${plural(p.meetings, 'réunion', 'réunions')} ; ${plural(p.files, 'fichier', 'fichiers')}`;
+const contents = (p: RetentionProject) => `${plural(p.items, 'élément', 'éléments')}, ${plural(p.meetings, 'réunion', 'réunions')}, ${plural(p.files, 'fichier', 'fichiers')}`;
 
 function stateText(p: RetentionProject, state: RetentionState): string {
   if (p.block === 'held') return `Gelé par ${p.hold!.by} le ${formatDateTime(p.hold!.at)} : ${p.hold!.reason}`;
@@ -228,7 +229,7 @@ export function RetentionPage() {
   const s = schedule.data?.settings;
   const longCopies = rule !== null && !!s && copiesOutliveRule({ keep: s.keep, rhythm: s.rhythm.kind }, rule.years);
   return (
-    <div className="page" data-testid="retention-page">
+    <div className="page retention-page" data-testid="retention-page">
       <header className="page-header">
         <div>
           <h1>Durées de conservation</h1>
@@ -290,10 +291,10 @@ export function RetentionPage() {
               <tbody>
                 {data.projects.map((p) => (
                   <tr key={p.id} data-retention-project={p.name}>
-                    <th scope="row">
-                      {p.name} {p.trashed && <Badge>Supprimé</Badge>}
+                    <td>
+                      <strong>{p.name}</strong> {p.trashed && <Badge>Supprimé</Badge>}
                       <div className="small muted">{contents(p)}</div>
-                    </th>
+                    </td>
                     <td>{p.closedOn === null ? 'Inconnue' : formatDateFr(p.closedOn)}</td>
                     <td>
                       {p.due && <Badge tone="warning">Échéance dépassée</Badge>} {stateText(p, data)}
