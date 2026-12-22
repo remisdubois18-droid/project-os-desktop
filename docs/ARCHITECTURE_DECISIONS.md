@@ -297,6 +297,11 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
   `conditionalRules`, `points` vide d'une étape, `durationUnit: 'calendar'`. Puis `formatVersion` 2 s'il reste un membre neuf à
   une profondeur quelconque (demandé au schéma), sinon 1. Rien d'autre n'est touché. Une copie de v1 reste v1 ; une v1 importée
   « déclarée 2 » est gardée telle quelle, sa copie est une v1.
+  **Remplacé pour l'écriture d'un brouillon** (STU-05, audit du 21/12/2026) : le numéro de format n'est plus le plus ancien qui
+  suffit. Tout brouillon créé ou enregistré (page vide, copie, nouvelle version, assistant) est écrit au format 2 par
+  `toFormat2` (`core/domain/method-convert.ts`), et un ancien brouillon encore au format 1 l'est à sa publication, pour qu'une
+  méthode soit toujours signable (ADR-0030). La liste fermée des membres retirés ci-dessus vaut toujours. Restent telles quelles :
+  les versions publiées, les méthodes importées et les méthodes fournies.
 - **Deux accès** : la **définition stockée** sert l'API, le Studio, la copie, l'export, l'empreinte et la reconnaissance d'un
   import identique — jamais complétée de valeurs par défaut, jamais réécrite à la lecture ; à la lecture d'une version
   enregistrée, seul un numéro de format plus récent est refusé (aucune structure rejugée). Le **modèle interprété**

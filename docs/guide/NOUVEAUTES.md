@@ -371,8 +371,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   ajouté s’affiche tout de suite à l’écran.
 - Changement de version d’une méthode : quand un statut disparaît et que plusieurs autres conviennent, aucun n’est choisi
   d’avance, vous choisissez ; les valeurs retirées sont nommées par le nom du champ (« Coût estimé »), plus par sa clé.
-- Export d’une méthode au format 1 (méthodes fournies, leurs copies, méthodes de l’assistant) : la case « Signer » est
-  grisée, avec la raison, au lieu d’échouer à l’export.
+- Export d’une méthode dans l’ancien format (méthodes fournies, versions déjà publiées) : la case « Signer » est grisée,
+  avec la raison, au lieu d’échouer à l’export.
 - Reprendre un espace ouvert sur un autre poste : le mot de passe de l’espace est demandé dans l’écran, et le verrou de
   l’autre poste n’est touché qu’une fois le mot de passe vérifié. Si l’ouverture échoue malgré tout, le verrou de l’autre
   poste est remis tel quel. Le poste dont l’espace a été repris ne peut plus rien enregistrer : un message le dit et
@@ -421,6 +421,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Modèles de documents : les problèmes de correspondance citent les noms affichés. Les noms internes sont sous « Détails ».
 - Méthodes et éléments réutilisables : une phrase de description, la suite sous « En savoir plus ». Les phrases trop longues des
   pages les plus utilisées ont été raccourcies.
+- Signer ses méthodes : toute méthode créée, copiée ou modifiée peut maintenant être signée à l’export. Pour une version
+  déjà publiée dans l’ancien format, la fenêtre d’export propose « Préparer pour la signature… » : Project OS crée une
+  nouvelle version (ou une copie, pour une méthode fournie) avec le même contenu, à publier puis à signer. La version
+  publiée et vos projets ne changent pas.
 - Moteur d'affichage mis à jour (Electron 44.13.3) : un correctif de sécurité de plus dans la lecture des vidéos
   (format Ogg).
 - « Aide > À propos » : la date de la construction est celle de la version du code dont elle vient (et non plus l'heure

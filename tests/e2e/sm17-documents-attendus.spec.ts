@@ -1,6 +1,6 @@
 /**
  * SM-17 — documents attendus dans l'application assemblée (Electron réel ; UC-09, UC-20, UC-42 ; critères (1), (2), (6)).
- * Parcours : méthode copiée par le pont d'API (format 1) ; à l'écran, au clavier, un document « Obligatoire » ajouté et nommé à l'étape
+ * Parcours : méthode copiée par le pont d'API (enregistrée au format 2) ; à l'écran, au clavier, un document « Obligatoire » ajouté et nommé à l'étape
  * « Cadrage », une catégorie ; enregistrement (la méthode passe au format 2 en silence) ; publication ; projet créé sur la version
  * (aucun document créé d'office) ; « Documents à fournir » : « À fournir », « Créer ce document » ; le passage de l'étape reste refusé
  * tant que le document n'est pas fourni (réussi) ; document « Abandonné » : pas fourni ; « Validé » : fourni, passage permis ; après
@@ -47,7 +47,7 @@ test('documents attendus : saisie au clavier, « À fournir », « Créer ce doc
   const source = (await api(page, 'methods.get', { key: 'builtin.phases', version: '1.3.0' })).definition as Json;
   Object.assign(source, { key, version: '1.0.0', name: 'Méthode à documents' });
   const cree = await api(page, 'methods.createDraft', { key, version: '1.0.0', name: source.name, definition: source });
-  expect(cree.definition.formatVersion).toBe(1);
+  expect(cree.definition.formatVersion).toBe(2); // STU-05 : tout brouillon est au format 2
 
   await rubrique(page, 'Méthodes');
   await page.locator(`tr[data-method="${key}@1.0.0"]`).getByRole('button', { name: /Modifier/ }).click();

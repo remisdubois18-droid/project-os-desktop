@@ -168,7 +168,7 @@ test('Studio : « Préciser davantage » garde les réponses, brouillon repris d
   await simple.getByRole('button', { name: /^Plus d’actions pour « Méthode simple »/ }).click();
   await simple.getByRole('button', { name: /^Exporter la version .* de « Méthode simple »/ }).click();
   const exp = page.getByRole('dialog');
-  await expect(exp.locator('[data-studio-export-unsignable]')).toContainText('cette méthode est au format 1, qui ne se signe pas');
+  await expect(exp.locator('[data-studio-export-unsignable]')).toContainText('cette version est dans l’ancien format, qui ne se signe pas');
   await expect(exp.getByLabel('Signer avec la clé de ce poste')).toBeDisabled();
   await shot(page, 'stu05-signature-grisee');
   await exp.getByRole('button', { name: 'Annuler' }).click();
