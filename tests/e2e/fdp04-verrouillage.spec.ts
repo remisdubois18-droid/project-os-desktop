@@ -159,7 +159,9 @@ test('mot de passe retenu sur ce poste : aucun verrouillage, le réglage l’exp
     await rubrique(page, 'Coffre à mots de passe');
     await expect(page.locator('[data-lock-after]')).toContainText('Sans effet pour cet espace');
     await power(app, 'lock-screen');
-    await page.waitForTimeout(1500);
+    // Le travail continue sans rien redemander : un verrouillage lancé à tort couperait la création du projet.
+    await rubrique(page, 'Projets');
+    await createProject(page, 'Suite du travail');
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Retenu');
     await expect(page.locator('[data-workspace-locked]')).toHaveCount(0);
   } finally {
