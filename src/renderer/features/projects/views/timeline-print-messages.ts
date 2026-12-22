@@ -1,7 +1,7 @@
 /**
  * Textes de « Exporter la frise en PDF… » (PLAN-PDF, UC-16) : une seule source, en français clair. Chaque phrase est comparée au comportement par un essai
  * (`plan-pdf-textes`, `plan-pdf-api`, l'e2e `plan-pdf-frise`). La frise imprime **ce que l'écran montre** (échelle, regroupement, filtre).
- * Deux boutons PDF cohabitent sur la vue Planning : « Exporter… » (la vue en tableau, avec choix du format) et celui-ci (la frise dessinée) ; leurs libellés le disent.
+ * La fenêtre « Exporter… » propose la vue en tableau, avec choix du format, et la frise dessinée ; leurs libellés le disent.
  */
 import { TIMELINE_PRINT_MAX_GROUPS, TIMELINE_PRINT_MAX_IDS, TIMELINE_PRINT_MAX_IDS_PER_GROUP, TIMELINE_PRINT_MAX_UNITS, LEVEL_WORDS, type TimelinePrintGroupBy, type TimelinePrintLevel } from '../../../../core/documents/timeline-print';
 import { plural } from '../../../components/text';
@@ -21,7 +21,7 @@ export const TIMELINE_PRINT_FILE_TYPE = 'Document PDF (.pdf)';
 export const TIMELINE_PRINT_NONE = 'Aucun élément à imprimer.';
 export const TIMELINE_PRINT_EXISTS = 'Un fichier existe déjà à cet emplacement : rien n’a été remplacé. Choisissez un autre nom.';
 export const TIMELINE_PRINT_FAILED = 'La frise n’a pas pu être imprimée.';
-export const TIMELINE_PRINT_WAIT = 'Le regroupement se charge : réessayez dans un instant.';
+export const TIMELINE_PRINT_WAIT = 'Le regroupement se charge : un instant.';
 
 const GROUP_BY_WORDS = { none: '', assignee: ', regroupée par responsable', label: ', regroupée par étiquette', column: ', regroupée par colonne' } as const;
 

@@ -154,7 +154,7 @@
 .studio-gallery-state { font-weight: var(--weight-strong); }
 .studio-gallery-line { font-size: var(--size-body); }
 .studio-gallery-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: auto; padding-top: 8px; position: relative; }
-/* En surimpression : ouvrir ou refermer « Plus ▾ » ne déplace aucun autre bouton de la page. */
+/* En surimpression : ouvrir ou refermer « Plus » ne déplace aucun autre bouton de la page. */
 .studio-gallery-menu { position: absolute; top: 100%; left: 0; z-index: 5; min-width: 200px; max-width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px; margin-top: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-lg); }
 .studio-gallery-archived > summary, .studio-gallery-more > summary { font-size: var(--size-lead); }
 .studio-gallery-versions { margin: 4px 0 16px; }

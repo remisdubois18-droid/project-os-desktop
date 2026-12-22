@@ -157,4 +157,10 @@
   overflow: hidden;
   overflow-wrap: anywhere;
 }
+/* La sélection se montre par son cadre et par la forme choisie : pas de second contour (règles de la bibliothèque, passées derrière `base`). */
+.react-flow__nodesselection-rect:focus-visible,
+.react-flow__selection:focus-visible,
+.react-flow__edge:focus-visible {
+  outline: none;
+}
 }

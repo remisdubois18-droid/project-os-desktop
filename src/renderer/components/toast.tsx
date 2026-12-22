@@ -37,6 +37,8 @@ interface ToastApi {
 
 const ToastContext = createContext<ToastApi | null>(null);
 let counter = 0;
+/** Notifications qui portent un geste affichées en même temps, au plus. */
+export const MAX_GESTURE_TOASTS = 3;
 /** Erreurs affichées en même temps, au plus (les plus récentes) ; les autres restent comptées (MC69-U-7). */
 export const MAX_SHOWN_ERRORS = 3;
 /** Durée d'affichage de base d'un succès ou d'une information. */
@@ -84,13 +86,15 @@ export function createDismissTimer(delayMs: number, onDone: () => void) {
 
 /**
  * Ajoute une notification. Un succès ou une information remplace le précédent (NOV-20) ; les erreurs ne sont jamais retirées. Une
- * notification qui porte un geste n'est remplacée que par une autre du même genre : enregistrer autre chose dans les dix secondes
- * ne fait pas perdre « Annuler ».
+ * notification qui porte un geste reste jusqu'à son délai (trois au plus) : supprimer A puis B ne fait pas perdre l'« Annuler » de A.
  */
 export function addToast(all: Toast[], next: Toast): Toast[] {
   if (next.tone === 'error') return [...all, next];
   const withGesture = (t: Toast) => (t.actions?.length ?? 0) > 0;
-  return [...all.filter((t) => t.tone === 'error' || withGesture(t) !== withGesture(next)), next];
+  const kept = all.filter((t) => t.tone === 'error' || withGesture(t));
+  const gestures = [...kept, next].filter((t) => t.tone !== 'error' && withGesture(t));
+  const tooOld = new Set(gestures.slice(0, Math.max(0, gestures.length - MAX_GESTURE_TOASTS)));
+  return [...kept, next].filter((t) => !tooOld.has(t));
 }
 
 const clearers = new Set<() => void>();
