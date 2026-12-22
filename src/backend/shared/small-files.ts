@@ -4,15 +4,22 @@
  */
 import { createHash } from 'node:crypto';
 import { opendir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { folderIdOfKeyFile } from '../../core/contracts/project-copy';
 import { PROJECT_FOLDER_DIRS } from '../../core/contracts/project-folder';
 import { sweepLeftovers } from '../util/temp-files';
-import { codeOf, ensureDir, isAbsent, readSmall, writeWhole } from './marker';
+import { codeOf, ensureDir, isAbsent, lstatOrNull, readSmall, writeWhole } from './marker';
 import type { Tick } from './tick';
 
-/** Contenu d'un fichier de `max` octets au plus ; `null` : absent ; `unfit` : un lien, un dossier ou un fichier trop gros a pris sa place. */
-export const readSmallFile = ({ path, max }: { path: string; max: number }): Promise<Uint8Array | 'unfit' | null> => readSmall(path, max);
+/**
+ * Contenu d'un fichier de `max` octets au plus ; `null` : absent ; `unfit` : un lien, un dossier ou un fichier trop gros a pris sa place ;
+ * `notAFolder` : son dossier est un lien ou un fichier, rien n'y est lu.
+ */
+export async function readSmallFile({ path, max }: { path: string; max: number }): Promise<Uint8Array | 'unfit' | 'notAFolder' | null> {
+  const dir = await lstatOrNull(dirname(path));
+  if (dir === null) return null;
+  return dir.isDirectory() ? readSmall(path, max) : 'notAFolder';
+}
 
 export interface SmallFile {
   /** Dossier du projet : le provisoire est écrit dans son `.project-os/`, créé s'il manque. */

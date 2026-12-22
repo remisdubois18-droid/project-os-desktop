@@ -75,6 +75,8 @@ describe('programme à part', () => {
     expect(await lit()).toBe('unfit');
     expect(await pose('trois', null)).toBe('changed');
     expect(readFileSync(join(racine, 'ailleurs'), 'utf8')).toBe('à quelqu’un');
+    symlinkSync(racine, join(partage(), 'detour'));
+    expect(await dossiers.ask('A', partage(), 'readSmallFile', { path: join(partage(), 'detour', 'ailleurs'), max: 1_024 })).toBe('notAFolder');
   });
 
   it('dates, grands nombres et refus du système traversent intacts', async () => {
