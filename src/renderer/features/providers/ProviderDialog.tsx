@@ -14,6 +14,7 @@ import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { badgeText, splitTechnical } from './technical';
 import { VerificationPanel } from './VerificationPanel';
 import { CheckSign } from '../../components/icons';
+import { formatDateTime } from '../../components/dates';
 
 export function TestSteps({ test }: { test: ProviderTestResult }) {
   return (
@@ -21,7 +22,7 @@ export function TestSteps({ test }: { test: ProviderTestResult }) {
       <p>
         {test.ok ? <Badge tone="success">Test réussi</Badge> : <Badge tone="danger">Test échoué</Badge>}{' '}
         <span className="small muted">
-          {new Date(test.at).toLocaleString('fr-FR')} par {test.by} · {test.durationMs} ms{!test.current ? ' · réglage modifié depuis' : ''}
+          {formatDateTime(test.at)} par {test.by} · {test.durationMs} ms{!test.current ? ' · réglage modifié depuis' : ''}
         </span>
       </p>
       <ul className="providers-steps">

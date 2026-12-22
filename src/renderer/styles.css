@@ -158,7 +158,7 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 .sidebar-ws-name { display: block; font-size: var(--size-lead); overflow-wrap: anywhere; }
 .sidebar-nav, .sidebar-sub { list-style: none; margin: 0; padding: 0; }
 .sidebar-sub { margin: 2px 0 8px 10px; }
-.nav-item, .nav-sub { width: 100%; text-align: left; background: none; border: none; color: inherit; font: inherit; padding: 7px 10px; border-radius: 6px; cursor: pointer; }
+.nav-item, .nav-sub { width: 100%; text-align: left; background: none; border: none; color: inherit; font: inherit; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
 .nav-item { font-weight: var(--weight-strong); font-size: var(--size-body); }
 .nav-sub { font-size: var(--size-body); color: var(--sidebar-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nav-item:hover, .nav-sub:hover { background: var(--sidebar-hover); }

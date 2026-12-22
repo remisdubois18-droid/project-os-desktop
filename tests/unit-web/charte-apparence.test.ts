@@ -115,3 +115,12 @@ describe('charte — texte (ERG-13, DSA-06)', () => {
     }
   });
 });
+
+describe('charte — dates (ERG-21)', () => {
+  it('une date ne se met en forme que dans components/dates.ts', () => {
+    for (const { f, css } of code) {
+      if (f === 'components/dates.ts') continue;
+      expect(/toLocale(?:Date|Time)String|dateStyle|timeStyle|new Date\([^()]*\)\.toLocaleString/.test(css), f).toBe(false);
+    }
+  });
+});

@@ -16,6 +16,7 @@ import { policyPendingMessage } from './pending-rows';
 import { SOURCE_REMOTE_KINDS } from '../../../core/contracts/api/connectors';
 import { plural } from '../../components/text';
 import { CheckSign } from '../../components/icons';
+import { formatDayOf } from '../../components/dates';
 
 export function ConnectionAccess({ connection, onChanged }: { connection: ConnectorSummary; onChanged: () => void }) {
   const uid = useId();
@@ -184,7 +185,7 @@ export function ConnectionAccess({ connection, onChanged }: { connection: Connec
           </Button>
           {current && (
             <span className="hint">
-              En vigueur : configurée par {current.configuredBy} le {new Date(current.configuredAt).toLocaleDateString('fr-FR')}
+              En vigueur : configurée par {current.configuredBy} le {formatDayOf(current.configuredAt)}
               {current.current ? '' : ' — connexion modifiée depuis : à reconfirmer'}
             </span>
           )}

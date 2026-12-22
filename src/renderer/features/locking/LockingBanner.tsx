@@ -8,6 +8,7 @@ import { useToast } from '../../components/toast';
 import { installTypingShelter, lockNotice, onCopyLeft, type TypingPlace } from '../../components/typing-shelter';
 import { Button } from '../../components/ui';
 import { NavigationContext, type Route } from '../../shell/navigation';
+import { formatDateTime } from '../../components/dates';
 import './locking.css';
 
 /** Écran affiché : son titre de fenêtre (« Écran — Espace — Project OS ») et sa route, réduite à ses mots. */
@@ -39,7 +40,7 @@ function Recovered({ copy, onGone }: { copy: UnsavedCopy; onGone: () => void }) 
       .catch((e: unknown) => toast.error('Suppression impossible', [String((e as Error).message)]))
       .finally(() => setBusy(false));
   };
-  const at = new Date(copy.at).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' });
+  const at = formatDateTime(copy.at);
   return (
     <section className="banner banner-info unsaved-copy" aria-label={`Saisie retrouvée, ${copy.place}`} data-unsaved-copy>
       <p>
