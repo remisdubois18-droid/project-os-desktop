@@ -32,7 +32,7 @@ const auditFilters = {
  * (`secretPasswordProblem`, mêmes phrases que l'écran). Ne vaut qu'à l'écriture : un fichier déjà écrit avec un mot de
  * passe plus court s'ouvre toujours (`backup.inspect`, `backup.restore` et les lectures gardent `min(1)`).
  */
-const backupPassword = z
+export const backupPassword = z
   .string()
   .max(1024)
   .superRefine((value, ctx) => {
@@ -605,6 +605,8 @@ export interface BackupCopiesBefore {
   } | null;
   /** Sauvegardes de sécurité faites avant une mise à jour de l'espace, avant `at` (sous-dossier de l'espace) : les 3 plus récentes gardées après chaque mise à jour réussie (RCD-09). */
   beforeUpdate: { count: number; oldest: string | null; newest: string | null };
+  /** Copies de sécurité faites juste avant un effacement à l'échéance (D-469), avant `at` ou à cet instant ; absent s'il n'y en a pas. */
+  beforeErasure?: { count: number; oldest: string; newest: string };
   /** Dernière sauvegarde faite à la main (journal de l'espace) avant `at`, ou `null`. */
   lastManual: string | null;
 }
