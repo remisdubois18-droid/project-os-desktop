@@ -42,6 +42,10 @@ export interface ProjectFolderAccess {
   hasFolder(projectId: string): boolean;
   /** Refait le contrôle si le dernier est trop ancien ; `null` : ce projet n'a pas de dossier, rien à attendre. */
   ready(projectId: string): Promise<void> | null;
+  /** Pour une page relue souvent : comme `ready`, mais n'attend presque pas un dossier qui ne répondait déjà pas. */
+  glance(projectId: string): Promise<void> | null;
+  /** Un contrôle vient de réussir : une lecture synchrone dans le dossier est permise. */
+  fresh(projectId: string): boolean;
   /** Le dossier du projet ne peut pas être lu : le refus à rendre. */
   unreachable(projectId: string): PosError | null;
   /** Dernier contrôle avant une écriture : le dossier est là et c'est toujours le nôtre. */
@@ -128,22 +132,25 @@ const OWNER_NAME_MAX = 44;
 /**
  * Avant un appel qui touche des fichiers d'un projet, l'accès à son dossier est contrôlé, borné, hors de la boucle principale. Les services
  * synchrones se fient ensuite à ce contrôle. Un projet rangé dans l'Espace de travail n'attend rien. `projectOf` : projet visé par l'appel.
+ * `only` : les seuls appels qui attendent, et comment ; sans lui, tous attendent. Les autres ne touchent pas au dossier.
  */
-export function whenFolderReady<H extends object>(current: () => { db: Db; isClosed: boolean } | null, projectOf: (db: Db, params: Record<string, unknown>) => string | undefined, handlers: H): H {
-  const wrapped = Object.entries(handlers as Record<string, (p: unknown) => unknown>).map(([method, handler]) => [
-    method,
-    (p: unknown) => {
+export function whenFolderReady<H extends object>(current: () => { db: Db; isClosed: boolean } | null, projectOf: (db: Db, params: Record<string, unknown>) => string | undefined, handlers: H, only?: Readonly<Record<string, 'ready' | 'glance'>>): H {
+  const wrapped = Object.entries(handlers as Record<string, (p: unknown) => unknown>).map(([method, handler]) => {
+    const how = only === undefined ? 'ready' : only[method];
+    if (how === undefined) return [method, handler];
+    const waited = (p: unknown) => {
       const session = current();
       const folders = session ? projectFoldersOf(session.db) : null;
       const projectId = session && folders ? projectOf(session.db, (p ?? {}) as Record<string, unknown>) : undefined;
-      const waiting = projectId === undefined ? null : folders!.ready(projectId);
+      const waiting = projectId === undefined ? null : folders![how](projectId);
       if (waiting === null) return handler(p);
       return waiting.then(() => {
         if (session!.isClosed || current() !== session) throw new PosError('CONFLICT', 'L’Espace de travail a changé pendant la lecture du dossier du projet. Recommencez.');
         return handler(p);
       });
-    },
-  ]);
+    };
+    return [method, waited];
+  });
   return Object.fromEntries(wrapped) as H;
 }
 

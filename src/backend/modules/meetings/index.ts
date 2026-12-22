@@ -148,6 +148,12 @@ const projectOfCall = (db: Db, { meetingId, id }: Record<string, unknown>): stri
   return typeof id === 'string' ? db.get<{ id: string }>('SELECT project_id AS id FROM meeting_attachments WHERE id = ?', id)?.id : undefined;
 };
 
+/**
+ * Seuls appels qui attendent le dossier du projet (D-485) : ceux qui lisent ou écrivent une pièce jointe. Les autres (notes, ordre du
+ * jour, journal de séance) s'enregistrent sans l'attendre, même s'il ne répond plus en pleine réunion.
+ */
+const WAIT_FOR_FOLDER = { 'meetings.get': 'glance', 'meetings.addAttachment': 'ready', 'meetings.restoreAttachmentFile': 'ready', 'meetings.slideDeck': 'ready' } as const;
+
 /** Chemin d'une ligne vers son projet par la réunion (objet du noyau, `items.project_id`). */
 const viaMeeting = (column: string): ProjectPath => ({ column, via: [{ table: 'items', key: 'id', column: 'project_id' }] });
 
@@ -181,7 +187,7 @@ export const meetingsModule: BackendModule = {
   },
   validateMethodBlock: (block) => validateMeetingsConfig(block).issues,
   migrations: meetingsMigrations,
-  createHandlers: (ctx) => whenFolderReady(() => ctx.app.currentSession, projectOfCall, createMeetingsHandlers(ctx)),
+  createHandlers: (ctx) => whenFolderReady(() => ctx.app.currentSession, projectOfCall, createMeetingsHandlers(ctx), WAIT_FOR_FOLDER),
   /** Comptes rendus validés, pour le dossier du projet (D-485) : versions publiées seulement, jamais une réunion supprimée. */
   onSessionOpen: ({ db }) =>
     attachFolderSources(db, {
