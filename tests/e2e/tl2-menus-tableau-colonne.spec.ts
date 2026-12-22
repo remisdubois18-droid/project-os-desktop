@@ -389,12 +389,17 @@ test('menu du tableau : étiquettes sans carte, historique du projet, clôturer 
 test('historique du projet : « Commentaires uniquement » (filtré avant la borne) et « Afficher plus », souris et clavier, annonces, focus', async () => {
   test.setTimeout(300_000);
   const s = sandbox();
-  const { app, page, projectId } = await setupBoard(s, 'Projet historique', 1);
-  const card = (await api<{ id: string; rev: number }[]>(page, 'items.list', { projectId }))[0]!;
+  const { app, page, projectId } = await setupBoard(s, 'Projet historique', 2);
+  const cards = await api<{ id: string; rev: number }[]>(page, 'items.list', { projectId });
+  const card = cards[0]!;
   // Trois commentaires très anciens, puis plus de 300 événements d'une autre nature : sans filtre serveur, ils sortiraient de la page.
   for (const t of ['Premier mot', 'Deuxième mot', 'Troisième mot']) await api(page, 'comment.add', { itemId: card.id, text: t });
-  let rev = card.rev;
-  for (let i = 0; i < 310; i++) rev = (await api<{ rev: number }>(page, 'items.update', { id: card.id, rev, title: `Titre ${i}` })).rev;
+  // Deux cartes modifiées tour à tour : à la suite sur la même carte, ces modifications se liraient sur une seule ligne (D-478).
+  const revs = cards.map((c) => c.rev);
+  for (let i = 0; i < 310; i++) {
+    const n = i % 2;
+    revs[n] = (await api<{ rev: number }>(page, 'items.update', { id: cards[n]!.id, rev: revs[n]!, title: `Titre ${i}` })).rev;
+  }
   await ongletProjet(page, 'Historique');
   const rows = page.locator('.project-history tbody tr');
   const only = page.getByLabel('Commentaires uniquement');
