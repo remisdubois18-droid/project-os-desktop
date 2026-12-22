@@ -541,7 +541,4 @@ export function DashboardCard({
   );
 }
 
-export function formatDateTime(iso: string): string {
-  const d = new Date(iso);
-  return d.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
-}
+export { formatDateTime } from './dates';

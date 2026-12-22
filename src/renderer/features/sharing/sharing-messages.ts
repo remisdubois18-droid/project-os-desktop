@@ -11,6 +11,7 @@ import { NAME_PHRASES } from '../../../core/domain/session-name';
 import { notCarriedText, refusalSentence, refusalText, type RefusalSide } from '../../../core/domain/sharing-text';
 import { displayText } from '../../../core/domain/project-file';
 import { plural } from '../../components/text';
+import { formatDayOf } from '../../components/dates';
 
 export const SHARING_TITLE = 'Partage de projets';
 
@@ -90,11 +91,6 @@ export function entryTitle(e: ProjectFileListEntry): string {
   return e.summary?.name || displayText(e.fileName);
 }
 
-export function formatDay(iso: string): string {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-}
-
 /** « 12 éléments, 1 réunion, 2 documents ». Les décisions sont des éléments : elles sont comptées avec eux. */
 export function countsLine(counts: Record<string, number>): string {
   const parts = [
@@ -110,7 +106,7 @@ export function countsLine(counts: Record<string, number>): string {
 export function entryDetail(e: ProjectFileListEntry): string {
   const s = e.summary;
   if (!s) return displayText(e.fileName);
-  const by = `enregistré par ${s.createdBy.name || 'une personne'}${s.createdAt ? ` le ${formatDay(s.createdAt)}` : ''}`;
+  const by = `enregistré par ${s.createdBy.name || 'une personne'}${s.createdAt ? ` le ${formatDayOf(s.createdAt)}` : ''}`;
   return `${by} · ${countsLine(s.counts)}`;
 }
 
@@ -168,7 +164,7 @@ export function previewView(i: ProjectFileInspection, name: NameStatus | null): 
     title: i.project.name,
     meta: [
       `Code : ${i.project.code || '—'} · méthode : ${i.method.name || i.method.key}`,
-      `Enregistré par ${i.createdBy.name || 'une personne'}${i.createdAt ? ` le ${formatDay(i.createdAt)}` : ''}, dans l’espace « ${i.origin.workspaceName} »`,
+      `Enregistré par ${i.createdBy.name || 'une personne'}${i.createdAt ? ` le ${formatDayOf(i.createdAt)}` : ''}, dans l’espace « ${i.origin.workspaceName} »`,
       `Auteurs des actions : ${i.authors.map((a) => `${a.name || 'inconnu'} (${plural(a.events, 'action', 'actions')})`).join(', ') || 'aucun'}`,
       countsLine(i.counts),
     ],
@@ -229,7 +225,7 @@ export function nameView(s: NameStatus): { state: string; hint: string; canChang
 
 /** « Mes noms » : les noms adoptés depuis la confirmation, du plus ancien au plus récent. */
 export function nameHistoryItems(s: NameStatus): string[] {
-  return s.history.map((h) => `${h.name}${h.at ? ` · depuis le ${formatDay(h.at)}` : ''}`);
+  return s.history.map((h) => `${h.name}${h.at ? ` · depuis le ${formatDayOf(h.at)}` : ''}`);
 }
 
 /* ------------------------------------------------------------------ Focus ------------------------------------- */
