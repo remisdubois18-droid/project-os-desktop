@@ -166,6 +166,7 @@ ensemble sur une branche d'intégration, vérifiée par GitHub avant fusion) :
 | n° 149, 161 | Studio éditeur, Fiabilité suite | Fusionnées le 21/12 par la demande 164 (b1399b0) | D-471 (FDP-15 et A-6, arrondi, RCD-19), D-472 (Annuler / Rétablir) |
 | n° 160 | Navigation | Fusionnée le 21/12 par la demande 165 (6805ee3) | D-473 (réunion, Planning, Portefeuille, « Choisir un projet ») |
 | n° 152 | Essais et fabrication, avec la correction de la copie de secours à la fermeture (SAP-01, chantier Données personnelles) et la montée de `plist` (GHSA-rwwr-mcmf-whxp) | Fusionnées le 22/12 par la demande 166 (78c0bd7) | D-474 (P1, P2, P4, couverture) |
+| n° 169 | Mots et messages, première demande | Assemblée le 22/12 (lots suivants, première intégration) | D-475 (lexique unique, « changement de version ») |
 
 Vague 2, réglages d'assemblage faits par la coordination : guide de la sauvegarde (12 caractères de la n° 150 et
 « garder les 10 dernières » de la n° 154 réunis, sans trace de conception, D-466) ; `BackupPage.tsx` (contrôle du mot de
