@@ -51,12 +51,21 @@ function parsed(raw: string | null): LocalCopy | null {
   }
 }
 
+const watchers = new Set<(key: string) => void>();
+
+/** Prévient quand une ancienne note quitte le poste (reprise par l'écran de sa réunion, ou supprimée) ; rend l'arrêt. */
+export function onOldNoteRemoved(fn: (key: string) => void): () => void {
+  watchers.add(fn);
+  return () => void watchers.delete(fn);
+}
+
 export function removeOldNote(key: string): void {
   try {
     window.localStorage.removeItem(LEGACY_LOCAL_PREFIX + key);
   } catch {
-    /* sans effet */
+    return;
   }
+  for (const fn of watchers) fn(key);
 }
 
 function oldKeys(): string[] {
@@ -104,7 +113,8 @@ export async function readAndAdopt(key: string): Promise<{ copy: LocalCopy | nul
     return { copy: stored };
   }
   if (stored) {
-    if (stored.value !== old.value) return { copy: stored.at >= old.at ? stored : old, refused: 'OTHER_COPY' };
+    // La réunion propose celle de la base, l'encadré montre l'ancienne : écarter l'une ne touche jamais l'autre.
+    if (stored.value !== old.value) return { copy: stored, refused: 'OTHER_COPY' };
     removeOldNote(key);
     return { copy: stored };
   }
@@ -136,7 +146,7 @@ const UNREADABLE = 'Elle est abîmée : elle est montrée telle quelle.';
 /** Refus qui tiennent à la note elle-même ; tout autre échec (espace fermé ou repris) ne dit rien d'elle : elle n'est pas montrée. */
 const REASONS: Record<string, string> = {
   IMMUTABLE: 'Sa réunion est annulée ou supprimée. Si vous la rétablissez, la note sera reprise à la prochaine ouverture de l’espace.',
-  FORBIDDEN: 'Son projet est clôturé, archivé ou supprimé. Si vous le rouvrez, la note sera reprise à la prochaine ouverture de l’espace.',
+  FORBIDDEN: 'Son projet n’est plus modifiable ici : clôturé, archivé, supprimé ou rendu. S’il le redevient, la note sera reprise à la prochaine ouverture de l’espace.',
   NOT_FOUND: 'Sa réunion n’est pas dans cet espace. Si vous avez un autre espace, ouvrez-le d’abord : la note y sera peut-être reprise.',
   POINT_NOT_FOUND: 'Son point de l’ordre du jour n’est pas dans cet espace. Si vous avez un autre espace, ouvrez-le d’abord : la note y sera peut-être reprise.',
   VALIDATION: 'Elle n’a pas la forme attendue.',
