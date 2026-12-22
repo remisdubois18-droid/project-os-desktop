@@ -70,7 +70,7 @@ const TABLES_FIGEES = [
   'retention_announcements', 'retention_holds', 'retention_reports', 'retention_rule', 'trash_pending_files',
   // D-485 : dossier de chaque projet sur ce poste.
   'project_folders',
-  'project_folder_asides', 'project_folder_files', 'project_folder_move_files', 'project_folder_moves', 'project_folder_removals', 'project_folder_traces',
+  'project_folder_asides', 'project_folder_files', 'project_folder_minutes', 'project_folder_move_files', 'project_folder_moves', 'project_folder_removals', 'project_folder_traces',
 ];
 
 /**
@@ -94,6 +94,7 @@ const HORS_EXPORT: Record<string, string> = {
   project_folders: 'chemin du dossier de chaque projet sur ce poste (D-485) : il ne vaut pas ailleurs et peut porter un nom de compte',
   project_folder_asides: 'anciens fichiers mis de côté par un déplacement sur ce poste (D-485)',
   project_folder_files: 'noms des fichiers dans le dossier du projet, valables sur ce poste (D-485)',
+  project_folder_minutes: 'comptes rendus validés déjà écrits dans le dossier du projet sur ce poste (D-485)',
   project_folder_move_files: 'déplacement en cours sur ce poste (D-485)',
   project_folder_moves: 'déplacement en cours sur ce poste (D-485)',
   project_folder_removals: 'retraits à finir dans un dossier, avec son chemin sur ce poste (D-485)',

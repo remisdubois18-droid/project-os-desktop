@@ -6,7 +6,7 @@
  * disparaît ; un fichier dont l'empreinte diffère est refusé et rien ne change ; une base réellement abîmée reste refusée, avec
  * la marche à suivre ; pièces de cartes comprises.
  */
-import { appendFileSync, chmodSync, closeSync, copyFileSync, existsSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync, writeSync } from 'node:fs';
+import { appendFileSync, chmodSync, closeSync, copyFileSync, existsSync, fstatSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DAMAGED_DATABASE_MESSAGE } from '../../src/backend/workspace/manager';
@@ -192,9 +192,9 @@ describe('D-372 : ouverture tolérante', () => {
     const { app, directory } = await workspaceWithDocuments();
     await app.call('workspace.close');
     const db = join(directory, 'workspace.sqlite');
-    const size = statSync(db).size;
     const fd = openSync(db, 'r+');
     try {
+      const size = fstatSync(fd).size;
       writeSync(fd, Buffer.alloc(4096, 0x5a), 0, 4096, Math.max(4096, Math.floor(size / 2 / 4096) * 4096));
     } finally {
       closeSync(fd);
