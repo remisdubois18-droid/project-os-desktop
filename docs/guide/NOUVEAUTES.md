@@ -464,6 +464,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   sauvegarde manquée se fait juste après l’enregistrement, avec le nouveau réglage.
 - Changer d’espace pendant la préparation d’un aperçu PDF ou de diapositives : aucun fichier lisible ne reste sur le poste.
   Un message le dit.
+- **Un texte non enregistré reste à la personne qui l’a écrit.** Quand l’espace se verrouille, il n’est proposé qu’à elle, sur son
+  poste. Une autre personne qui ouvre l’espace lit seulement qu’un texte attend, et de qui. Rien n’est perdu.
 
 ## 0.9.0
 

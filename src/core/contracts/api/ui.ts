@@ -40,6 +40,18 @@ export interface UnsavedCopy {
   route: Record<string, string> | null;
   fields: UnsavedField[];
   at: string;
+  /** Faux : gardée par une version qui ne notait pas l'auteur (avant V-08) ; elle est montrée à tous plutôt que perdue. */
+  authorKnown: boolean;
+}
+
+/** Saisie qui attend ailleurs (V-08) : une autre personne, ou la même sur un autre poste. Son contenu n'est jamais rendu ici. */
+export interface UnsavedWaiting {
+  id: string;
+  /** Nom de la personne au moment où elle a écrit. */
+  person: string;
+  /** Vrai : la personne de ce poste l'a écrite sur un autre ; elle peut la reprendre ici (`ui.claimUnsaved`). */
+  mine: boolean;
+  at: string;
 }
 
 export const uiParams = {
@@ -68,9 +80,13 @@ export const uiParams = {
     projectId: idSchema.nullable(),
     fields: z.array(z.strictObject({ label: z.string().max(UNSAVED_LABEL_MAX), value: z.string().max(UNSAVED_VALUE_MAX).nullable() })).min(1).max(UNSAVED_FIELDS_MAX),
   }),
-  /** Saisies mises à l'abri et pas encore écartées, la plus récente en premier. */
+  /** Saisies mises à l'abri par la personne de ce poste, sur ce poste, et pas encore écartées ; la plus récente en premier (V-08). */
   'ui.unsaved': noParams,
-  /** Écarte une saisie mise à l'abri (reprise, ou plus utile). Sans effet si elle n'existe plus. */
+  /** Saisies d'une autre personne ou d'un autre poste : qui et quand, jamais le contenu (V-08). */
+  'ui.unsavedWaiting': noParams,
+  /** Reprend sur ce poste une saisie que la même personne a laissée sur un autre ; `FORBIDDEN` pour celle de quelqu'un d'autre. */
+  'ui.claimUnsaved': z.strictObject({ id: idSchema }),
+  /** Écarte une saisie mise à l'abri (reprise, ou plus utile). Sans effet si elle n'existe plus ; `FORBIDDEN` pour celle d'une autre personne. */
   'ui.discardUnsaved': z.strictObject({ id: idSchema }),
   /** Retire un modèle d'équipe ; les dispositions adoptées ne changent pas. */
   'ui.retireTeamTemplate': z.strictObject({ id: idSchema, rev: revSchema, reason: z.string().trim().max(500).optional() }),
@@ -113,6 +129,8 @@ export interface UiResults {
   'ui.publishTeamTemplate': UiTemplate;
   'ui.keepUnsaved': { id: string };
   'ui.unsaved': UnsavedCopy[];
+  'ui.unsavedWaiting': UnsavedWaiting[];
+  'ui.claimUnsaved': null;
   'ui.discardUnsaved': null;
   'ui.retireTeamTemplate': { id: string; retiredAt: string };
 }

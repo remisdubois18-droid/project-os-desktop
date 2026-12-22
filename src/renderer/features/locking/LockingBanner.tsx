@@ -1,6 +1,6 @@
 /** Saisies retrouvées après un verrouillage, et message d'un verrouillage qui n'a pas pu se faire (FDP-04, D-465). */
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { UnsavedCopy } from '../../../core/contracts/api/ui';
+import type { UnsavedCopy, UnsavedWaiting } from '../../../core/contracts/api/ui';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
@@ -19,6 +19,8 @@ function placeOf(route: Route | undefined): TypingPlace {
     projectId: route?.kind === 'project' ? route.projectId : null,
   };
 }
+
+const moment = (iso: string): string => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' });
 
 const asText = (c: UnsavedCopy): string => c.fields.map((f) => `${f.label}\n${f.value ?? '(non gardé : à retaper)'}`).join('\n\n');
 
@@ -39,12 +41,13 @@ function Recovered({ copy, onGone }: { copy: UnsavedCopy; onGone: () => void }) 
       .catch((e: unknown) => toast.error('Suppression impossible', [String((e as Error).message)]))
       .finally(() => setBusy(false));
   };
-  const at = new Date(copy.at).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' });
   return (
     <section className="banner banner-info unsaved-copy" aria-label={`Saisie retrouvée, ${copy.place}`} data-unsaved-copy>
       <p>
-        <strong>Saisie retrouvée : « {copy.place} ».</strong> Vous étiez en train d’écrire quand l’espace s’est verrouillé, le {at}. Rien n’a été enregistré à votre place : recopiez ce que
-        vous voulez garder.
+        <strong>Saisie retrouvée : « {copy.place} ».</strong>{' '}
+        {copy.authorKnown
+          ? `Vous étiez en train d’écrire quand l’espace s’est verrouillé, le ${moment(copy.at)}. Rien n’a été enregistré à votre place : recopiez ce que vous voulez garder.`
+          : `Quelqu’un était en train d’écrire quand l’espace s’est verrouillé, le ${moment(copy.at)}. La version d’alors ne notait pas qui : si ce texte n’est pas à vous, laissez-le.`}
       </p>
       <details className="unsaved-copy-fields" open={copy.fields.length <= 3}>
         <summary>{copy.fields.length > 1 ? `Voir les ${copy.fields.length} champs` : 'Voir le texte'}</summary>
@@ -87,6 +90,65 @@ function Recovered({ copy, onGone }: { copy: UnsavedCopy; onGone: () => void }) 
   );
 }
 
+/** Annonces déjà fermées depuis le lancement : l'espace se verrouille souvent, la même phrase ne revient pas à chaque réouverture. */
+const closedNotices = new Set<string>();
+
+/** Textes non enregistrés d'une autre personne, ou laissés par celle-ci sur un autre poste (V-08) : dits, jamais montrés. */
+function Waiting({ items, onChange }: { items: readonly UnsavedWaiting[]; onChange: () => void }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [, redraw] = useState(0);
+  const shown = items.filter((w) => !closedNotices.has(w.id));
+  const close = (list: readonly UnsavedWaiting[]) => {
+    for (const w of list) closedNotices.add(w.id);
+    redraw((n) => n + 1);
+  };
+  const claim = (id: string) => {
+    setBusy(true);
+    call('ui.claimUnsaved', { id })
+      .then(onChange)
+      .catch((e: unknown) => toast.error('Reprise impossible', [String((e as Error).message)]))
+      .finally(() => setBusy(false));
+  };
+  const people = [...new Set(shown.filter((w) => !w.mine).map((w) => w.person))].map((person) => shown.filter((w) => !w.mine && w.person === person));
+  return (
+    <>
+      {shown
+        .filter((w) => w.mine)
+        .map((w) => (
+          <section key={w.id} className="banner banner-info unsaved-copy" aria-label="Texte laissé sur un autre poste" data-unsaved-waiting="mine">
+            <p>
+              <strong>Vous avez laissé un texte non enregistré sur un autre poste</strong>, le {moment(w.at)}. Reprenez-le ici, ou retrouvez-le là-bas.
+            </p>
+            <p className="unsaved-copy-actions">
+              <Button size="sm" disabled={busy} onClick={() => claim(w.id)}>
+                Le reprendre ici
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => close([w])}>
+                Plus tard
+              </Button>
+            </p>
+          </section>
+        ))}
+      {people.map((list) => (
+        <section key={list[0]!.id} className="banner banner-info unsaved-copy" aria-label={`Texte non enregistré de ${list[0]!.person}`} data-unsaved-waiting="other">
+          <p>
+            <strong>
+              {list.length > 1 ? `${list.length} textes non enregistrés de « ${list[0]!.person} » attendent` : `Un texte non enregistré de « ${list[0]!.person} » attend`} dans cet espace
+            </strong>
+            , depuis le {moment(list[list.length - 1]!.at)}. Seule cette personne peut lire ce qu’elle a écrit, sur son poste. Rien n’est perdu.
+          </p>
+          <p className="unsaved-copy-actions">
+            <Button size="sm" variant="ghost" onClick={() => close(list)}>
+              J’ai compris
+            </Button>
+          </p>
+        </section>
+      ))}
+    </>
+  );
+}
+
 export function LockingBanner() {
   const route = useContext(NavigationContext)?.route;
   const routeRef = useRef(route);
@@ -94,8 +156,13 @@ export function LockingBanner() {
   useEffect(() => installTypingShelter(() => placeOf(routeRef.current)), []);
   const failedAt = useSyncExternalStore(lockNotice.subscribe, lockNotice.get, lockNotice.get);
   const copies = useQuery(() => call('ui.unsaved'), [], () => false);
-  const reload = useRef(copies.reload);
-  reload.current = copies.reload;
+  const waiting = useQuery(() => call('ui.unsavedWaiting'), [], () => false);
+  const reloadAll = () => {
+    copies.reload();
+    waiting.reload();
+  };
+  const reload = useRef(reloadAll);
+  reload.current = reloadAll;
   useEffect(() => onCopyLeft(() => reload.current()), []);
   return (
     <>
@@ -111,6 +178,7 @@ export function LockingBanner() {
       {(copies.data ?? []).map((c) => (
         <Recovered key={c.id} copy={c} onGone={copies.reload} />
       ))}
+      <Waiting items={waiting.data ?? []} onChange={reloadAll} />
     </>
   );
 }
