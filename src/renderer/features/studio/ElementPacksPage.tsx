@@ -12,6 +12,7 @@ import { compareContents } from '../../../core/packs/elements';
 import { uniqueKey } from '../../../core/studio/editing';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { ShortText } from '../../components/short-text';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { statutsSansPrefixe } from '../../components/text';
 import { useToast } from '../../components/toast';
@@ -347,12 +348,13 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
       {preview && p && (
         <section className="packs-preview" aria-label="Aperçu de l’ensemble d’éléments réutilisables">
           <h3>
-            {p.name} <span className="muted">v{p.version}</span> <code className="packs-key">{p.key}</code>
+            {p.name} <span className="muted">v{p.version}</span>
           </h3>
           <p className="small">
             Auteur : {p.author || '(non indiqué)'} · créé le {formatDateTime(p.createdAt)} · {p.software.name} {p.software.version}
           </p>
-          {p.description && <p>{p.description}</p>}
+          {p.description && <ShortText text={p.description} />}
+          <PackKey value={p.key} />
           <ul className="small">
             <PackWorkflowsLine labels={p.content.workflows.map((w) => w.workflow.label)} />
             <li>Formulaires : {p.content.forms.map((f) => f.label).join(', ') || 'aucun'}</li>
@@ -368,6 +370,16 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
         </section>
       )}
     </Modal>
+  );
+}
+
+/** Nom court d'un ensemble, replié : il sert seulement à le reconnaître d'un fichier à l'autre (STU-12). */
+function PackKey({ value }: { value: string }) {
+  return (
+    <details className="studio-details small">
+      <summary>Détails techniques</summary>
+      Nom court : <code className="packs-key">{value}</code>
+    </details>
   );
 }
 
@@ -389,10 +401,11 @@ function PackDetailPanel({ pack, all, onExport }: { pack: PackSummary; all: Pack
         <Button onClick={onExport}>Exporter…</Button>
       </header>
       <p className="small">
-        <code className="packs-key">{d.key}</code> · auteur : {d.author || '(non indiqué)'} · {d.origin === 'created' ? 'créé' : d.source ? `importé par l’extension « ${d.source.extensionId} » version ${d.source.extensionVersion}` : 'importé'} le {formatDateTime(d.addedAt)} par{' '}
+        Auteur : {d.author || '(non indiqué)'} · {d.origin === 'created' ? 'créé' : d.source ? `importé par l’extension « ${d.source.extensionId} » version ${d.source.extensionVersion}` : 'importé'} le {formatDateTime(d.addedAt)} par{' '}
         {d.addedBy} · code de contrôle <code className="packs-key">{d.checksum.slice(0, 12)}…</code>
       </p>
-      {d.description && <p>{d.description}</p>}
+      {d.description && <ShortText text={d.description} />}
+      <PackKey value={d.key} />
       <h3>Statuts</h3>
       {d.content.workflows.length === 0 ? (
         <p className="muted small">Aucun.</p>

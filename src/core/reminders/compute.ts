@@ -7,6 +7,7 @@
  * nombres de la notification de bureau sont ceux de ce calcul : une seule fonction pour le centre et la notification
  * (six nombres, `modules` compris).
  */
+import { withProjectCode } from '../domain/qualified-ref';
 import type { DependencyConflictKind, DependencyEdge } from '../contracts/api/portfolio';
 import type { Item, PhaseState } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
@@ -62,6 +63,8 @@ export interface ReminderPhases {
 export interface ReminderProject {
   id: string;
   name: string;
+  /** Code du projet, écrit devant les références des lignes (RCD-19). */
+  code?: string | null;
   definition: MethodDefinition;
   items: readonly Item[];
   phases?: ReminderPhases | null;
@@ -83,6 +86,8 @@ export interface ReminderLine {
   group: ReminderGroupKey;
   projectId: string;
   projectName: string;
+  /** Code du projet, absent s'il n'en a pas (RCD-19). */
+  projectCode?: string;
   /** `null` pour la sortie d'une phase (aucun élément). */
   itemId: string | null;
   ref: string | null;
@@ -158,7 +163,7 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
     const afterOf = (item: Item | null, date: string): number => workOf(item, date).work?.after ?? dayNumber(date) - base;
     const add = (group: ReminderGroupKey, item: Item, date: string | null) => {
       placed.add(item.id);
-      lines[group].push({ group, projectId: p.id, projectName: p.name, itemId: item.id, ref: item.ref, title: item.title, date, days: gap(date), phaseKey: null, ...workOf(item, date) });
+      lines[group].push({ group, projectId: p.id, projectName: p.name, ...withProjectCode(p), itemId: item.id, ref: item.ref, title: item.title, date, days: gap(date), phaseKey: null, ...workOf(item, date) });
     };
     const isOpen = (i: Item) => {
       const category = findState(findWorkflow(def, i.typeKey), i.state)?.category ?? null;
@@ -196,6 +201,7 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
         group: 'milestones',
         projectId: p.id,
         projectName: p.name,
+        ...withProjectCode(p),
         itemId: null,
         ref: null,
         title: `Sortie de l’étape « ${current.label} »`,
@@ -249,6 +255,9 @@ export const LATE_PREDECESSOR_KINDS: readonly DependencyConflictKind[] = ['upstr
 export interface MilestoneThreat {
   itemId: string;
   projectId: string;
+  /** Projet du prédécesseur, écrit devant sa référence (RCD-19) : il peut être dans un autre projet que le jalon. */
+  projectName: string;
+  projectCode?: string;
   ref: string;
   title: string;
   /** Explication des conflits retenus, mot pour mot celle de l'onglet « Dépendances » (`dependencyConflicts`). */
@@ -297,7 +306,7 @@ export function computeMilestoneWatch(
       .flatMap((e) => {
         // Un prédécesseur par arête : ses conflits retenus dits ensemble (retard et écart de dates d'un même amont).
         const late = e.conflicts.filter((c) => LATE_PREDECESSOR_KINDS.includes(c.kind));
-        return late.length === 0 ? [] : [{ itemId: e.upstream.itemId, projectId: e.upstream.projectId, ref: e.upstream.ref, title: e.upstream.title, message: late.map((c) => c.message).join(' ') }];
+        return late.length === 0 ? [] : [{ itemId: e.upstream.itemId, projectId: e.upstream.projectId, projectName: e.upstream.projectName, ...withProjectCode({ code: e.upstream.projectCode }), ref: e.upstream.ref, title: e.upstream.title, message: late.map((c) => c.message).join(' ') }];
       });
 
   const out: MilestoneWatchLine[] = [];
@@ -331,6 +340,7 @@ export function computeMilestoneWatch(
       group: 'milestones',
       projectId: p.id,
       projectName: p.name,
+      ...withProjectCode(p),
       itemId: item.id,
       ref: item.ref,
       title: item.title,

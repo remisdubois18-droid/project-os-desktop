@@ -115,7 +115,7 @@ test('S07-c, S07-d : site fermé, jalon glissé ; même date au planning, au Gan
     // Feuille de route du portefeuille : le même jalon, la même date.
     await rubrique(page, 'Vue d’ensemble');
     await vuePortefeuille(page, 'Feuille de route');
-    await expect(page.locator('[data-roadmap-row="Équipement des écoles"] [data-roadmap-milestone="J-1"]')).toHaveAttribute('title', 'J-1 Livraison du fournisseur : 03/03/2027');
+    await expect(page.locator('[data-roadmap-row="Équipement des écoles"] [data-roadmap-milestone="J-1"]')).toHaveAttribute('title', /^Équipement des écol…\s·\sJ-1 Livraison du fournisseur : 03\/03\/2027$/);
 
     // Écart : « +1 jour de travail » (mercredi fermé non compté), aux Références puis au rapport du point.
     await ecartsLus(page, '+1 jour de travail');

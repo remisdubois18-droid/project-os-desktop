@@ -40,9 +40,9 @@ describe('BAO-8 étape 3 — section « Coût des ressources »', () => {
     ]);
     const out = html(s);
     expect(out).toContain('data-finance-resources="shown"');
-    expect(out).toContain('5 400 €');
-    expect(out).toContain('3 600 €');
-    expect(out).toContain('7 400 €');
+    expect(out).toContain('5 400,00 €');
+    expect(out).toContain('3 600,00 €');
+    expect(out).toContain('7 400,00 €');
     expect(out).toContain('Réalisé valorisé non relié dans cette version.');
     expect(out).not.toMatch(/Durand|450|reste à faire/i);
   });
@@ -76,9 +76,9 @@ describe('BAO-8 étape 3 — section « Coût des ressources »', () => {
 
 describe('BAO-8, sous-étape 4b — écran : alerte du budget complet et explication nouvelle', () => {
   const RATE = [{ personId: 'marie', amount: 450, currency: '€', unit: 'j' }];
-  const ALERT = 'Budget complet au-delà de l’enveloppe : le budget complet (7 400 €) dépasse « Enveloppe budgétaire » (7 000 €) de 400 €.';
+  const ALERT = 'Budget complet au-delà de l’enveloppe : le budget complet (7 400,00 €) dépasse « Enveloppe budgétaire » (7 000,00 €) de 400,00 €.';
   const EXPLAIN =
-    'Somme des coûts finaux estimés des lignes + coût prévu des ressources : 2 000 € + 5 400 € = 7 400 €. Les coûts finaux estimés ne comptent que les lignes du budget que votre compte lit ; le coût des ressources ne compte que les éléments que votre compte lit. Montré à part : les totaux des lignes, le coût final estimé et les alertes du budget ne changent pas. Si des lignes du budget comptent déjà le coût de personnes, il est compté deux fois ici.';
+    'Somme des coûts finaux estimés des lignes + coût prévu des ressources : 2 000,00 € + 5 400,00 € = 7 400,00 €. Les coûts finaux estimés ne comptent que les lignes du budget que votre compte lit ; le coût des ressources ne compte que les éléments que votre compte lit. Montré à part : les totaux des lignes, le coût final estimé et les alertes du budget ne changent pas. Si des lignes du budget comptent déjà le coût de personnes, il est compté deux fois ici.';
 
   it('état `shown`, enveloppe 7 000 € : l’alerte est lue dans la section ; l’explication nouvelle est montrée', () => {
     const out = html(withResourcesOutlook(summary(7000), cost(RATE)));

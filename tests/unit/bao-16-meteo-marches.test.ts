@@ -20,7 +20,7 @@ import { dashboardExportPlan, dashboardPrintDocument, type DashboardPrintInput }
 import { printHtml } from '../../src/core/documents/print-html';
 import { printWorkbook } from '../../src/core/documents/print-workbook';
 import { withRecommendedFinance } from '../../src/core/finance';
-import { formatAmount } from '../../src/core/finance/format';
+import { formatMoney } from '../../src/core/finance/format';
 import { simpleMethod } from '../../src/core/methods/builtin';
 import { procurementCockpitFigures } from '../../src/core/procurement/screen';
 import { WEATHER_CARD_EMPTY, WEATHER_CARD_UNREAD, weatherCardText, type WeatherCardSource } from '../../src/core/reports/weather';
@@ -126,12 +126,12 @@ describe('étape E4 : « Marchés et achats »', () => {
     expect(t.heading).toBe('Marchés et achats');
     expect(t.rows).toEqual([
       ['Marchés ouverts', String(f.openContracts)],
-      ['Consommé (marchés ouverts)', `${formatAmount(f.consumed)} ${f.currency}`],
-      ['Facturé (marchés ouverts)', `${formatAmount(f.invoiced)} ${f.currency}`],
+      ['Consommé (marchés ouverts)', `${formatMoney(f.consumed)} ${f.currency}`],
+      ['Facturé (marchés ouverts)', `${formatMoney(f.invoiced)} ${f.currency}`],
     ]);
     expect(t.rows[0]![1]).toBe('2');
     // Arrondi du noyau (1 334,76), jamais une somme recalculée ici.
-    expect(t.rows[1]![1]).toBe(`${formatAmount(1334.76)} EUR`);
+    expect(t.rows[1]![1]).toBe(`${formatMoney(1334.76)} EUR`);
     const a = table(d, 'Alertes des marchés et achats')!;
     expect(a.heading).toBe('Alertes des marchés et achats (6)');
     expect(a.rows.map((r) => r[1])).toEqual(f.alerts.map((x) => x.message));

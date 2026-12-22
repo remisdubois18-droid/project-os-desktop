@@ -86,7 +86,7 @@ describe('réglage de la phrase (projet et espace)', () => {
     expect(html).not.toContain('{{version');
     for (const l of ['Projet', 'Réunion', 'Version du compte rendu', 'Date']) expect(html).toMatch(new RegExp(`<button[^>]*>${l}</button>`));
     expect(PHRASE_SYNTAX_HELP).toContain('{{nom}}');
-    expect(PHRASE_SYNTAX_HELP).toContain('les crochets qui entourent une variable ne sont jamais envoyés');
+    expect(PHRASE_SYNTAX_HELP).toContain('Les crochets qui entourent une variable ne sont jamais envoyés');
   });
 
   it('projet réglé : le champ porte la phrase du projet, « Revenir à la phrase de l’espace » proposé', () => {

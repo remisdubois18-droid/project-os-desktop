@@ -169,22 +169,24 @@ describe('SM-13 (8) : cycle v2 complet par l’API', () => {
   }, 60_000);
 });
 
-describe('SM-13 (5) : la plus ancienne forme qui suffit', () => {
-  it('TÉMOIN — copie d’une v1 fournie : `formatVersion` 1, même contenu hors `key`, `version`, `name`, unité inchangée', async () => {
+describe('SM-13 (5), STU-05 : un brouillon s’écrit toujours au format 2', () => {
+  it('TÉMOIN — copie d’une v1 fournie : `formatVersion` 2, même contenu hors `key`, `version`, `name`, unité inchangée', async () => {
     const app = await espace();
     const source = await app.call('methods.get', { key: 'builtin.phases', version: '1.3.0' });
     const copie = await app.call('methods.createDraft', { from: { key: 'builtin.phases', version: '1.3.0' } });
-    expect(copie.definition.formatVersion).toBe(1);
-    expect(copie.definition).toEqual({ ...source.definition, key: copie.key, version: copie.version, name: copie.name });
+    expect(copie.definition).toEqual({ ...source.definition, formatVersion: 2, key: copie.key, version: copie.version, name: copie.name });
+    // La version de départ ne change pas.
+    expect(source.definition.formatVersion).toBe(1);
+    expect(await app.call('methods.get', { key: 'builtin.phases', version: '1.3.0' })).toEqual(source);
     expect('durationUnit' in copie.definition).toBe(false);
     expect(copie.checksum).toBe(checksumOf(copie.definition));
   });
 
-  it('`updateDraft` d’une définition DÉCLARÉE 1 qui porte `durationUnit: "work"` → enregistrée en 2, sans paramètre de plus ; retrait → 1 et empreinte d’avant', async () => {
+  it('`updateDraft` d’une définition DÉCLARÉE 1 qui porte `durationUnit: "work"` → enregistrée en 2, sans paramètre de plus ; retrait → empreinte d’avant, toujours en 2', async () => {
     const app = await espace();
     const d = await app.call('methods.createDraft', { key: 'user.sm13', name: 'Méthode SM-13', definition: v1() });
-    expect(d.definition.formatVersion).toBe(1);
-    const avec = await app.call('methods.updateDraft', { key: d.key, version: d.version, definition: { ...d.definition, durationUnit: 'work' } as never });
+    expect(d.definition.formatVersion).toBe(2);
+    const avec = await app.call('methods.updateDraft', { key: d.key, version: d.version, definition: { ...d.definition, formatVersion: 1, durationUnit: 'work' } as never });
     expect(avec.definition.formatVersion).toBe(2);
     expect((avec.definition as Json).durationUnit).toBe('work');
     expect(avec.checksum).toBe(checksumOf({ ...d.definition, formatVersion: 2, durationUnit: 'work' }));
@@ -192,7 +194,7 @@ describe('SM-13 (5) : la plus ancienne forme qui suffit', () => {
     const { durationUnit: _u, ...sans } = avec.definition as Souple;
     void _u;
     const retour = await app.call('methods.updateDraft', { key: d.key, version: d.version, definition: sans as never });
-    expect(retour.definition.formatVersion).toBe(1);
+    expect(retour.definition.formatVersion).toBe(2);
     expect(retour.checksum).toBe(d.checksum);
     expect(retour.definition).toEqual(d.definition);
     // Tableau vide et « jours du calendrier » : égaux à l'absence, retirés.
@@ -202,11 +204,11 @@ describe('SM-13 (5) : la plus ancienne forme qui suffit', () => {
     const cree = await app.call('methods.createDraft', { key: 'user.sm13_b', name: 'B', definition: { ...v1(), durationUnit: 'work' } as never });
     expect(cree.definition.formatVersion).toBe(2);
     const creeNu = await app.call('methods.createDraft', { key: 'user.sm13_c', name: 'C', definition: { ...v1(), formatVersion: 2, conditionalRules: [] } as never });
-    expect(creeNu.definition.formatVersion).toBe(1);
+    expect(creeNu.definition.formatVersion).toBe(2);
     expect('conditionalRules' in creeNu.definition).toBe(false);
   });
 
-  it('(3) import d’une v1 déclarée 2 : stockée telle quelle, même empreinte, projet créé comme sur la v1 ; sa copie puis sa nouvelle version : brouillons en `formatVersion` 1, même contenu', async () => {
+  it('(3) import d’une v1 déclarée 2 : stockée telle quelle, même empreinte, projet créé comme sur la v1 ; sa copie puis sa nouvelle version : brouillons en `formatVersion` 2, même contenu', async () => {
     const app = await espace();
     const declaree2 = { ...v1('user.sm13_declaree'), formatVersion: 2 } as unknown as MethodDefinition;
     const r = await app.call('methods.importDefinition', { definition: declaree2 });
@@ -221,11 +223,9 @@ describe('SM-13 (5) : la plus ancienne forme qui suffit', () => {
     const vue = async (id: string) => JSON.stringify(await app.call('phases.overview', { projectId: id })).replaceAll(id, 'P').replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, 'T');
     expect(await vue(p2.id)).toBe(await vue(p1.id));
     const copie = await app.call('methods.createDraft', { from: { key: 'user.sm13_declaree', version: '1.0.0' }, key: 'user.sm13_copie' });
-    expect(copie.definition.formatVersion).toBe(1);
-    expect(copie.definition).toEqual({ ...v1('user.sm13_copie'), name: copie.name });
+    expect(copie.definition).toEqual({ ...v1('user.sm13_copie'), formatVersion: 2, name: copie.name });
     const suivante = await app.call('methods.createDraft', { from: { key: 'user.sm13_declaree', version: '1.0.0' } });
-    expect(suivante.definition.formatVersion).toBe(1);
-    expect(suivante.definition).toEqual({ ...v1('user.sm13_declaree'), version: '1.1.0' });
+    expect(suivante.definition).toEqual({ ...v1('user.sm13_declaree'), formatVersion: 2, version: '1.1.0' });
   });
 });
 

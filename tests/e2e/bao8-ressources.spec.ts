@@ -75,7 +75,7 @@ test('budget : coût des ressources en totaux (sans taux, avec taux, compte sans
   // 4b : enveloppe du projet 6 000 € (au-dessus des lignes seules, en dessous du budget complet).
   const detail = await api<{ project: { rev: number } }>(page, 'projects.get', { id: projectId });
   await api(page, 'projects.update', { id: projectId, rev: detail.project.rev, fields: { enveloppe_budgetaire: 6000 } });
-  const ALERT = /Budget complet au-delà de l’enveloppe : le budget complet \(6\s800\s€\) dépasse « Enveloppe budgétaire » \(6\s000\s€\) de 800\s€\./;
+  const ALERT = /Budget complet au-delà de l’enveloppe : le budget complet \(6\s800,00\s€\) dépasse « Enveloppe budgétaire » \(6\s000,00\s€\) de 800,00\s€\./;
   const alerts = page.locator('[data-finance="cout-ressources-alertes"]');
 
   // Sans taux : non calculé, jamais 0.
@@ -94,18 +94,18 @@ test('budget : coût des ressources en totaux (sans taux, avec taux, compte sans
   await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Budget');
   await expect(section).toHaveAttribute('data-finance-resources', 'shown');
-  await expect(section.locator('[data-finance="cout-ressources-resources_cost"] .finance-kpi-value')).toHaveText(/^4\s800\s€$/);
-  await expect(section.locator('[data-finance="cout-ressources-resources_remaining"] .finance-kpi-value')).toHaveText(/^3\s600\s€$/);
-  await expect(section.locator('[data-finance="cout-ressources-budget_complete"] .finance-kpi-value')).toHaveText(/^6\s800\s€$/);
+  await expect(section.locator('[data-finance="cout-ressources-resources_cost"] .finance-kpi-value')).toHaveText(/^4\s800,00\s€$/);
+  await expect(section.locator('[data-finance="cout-ressources-resources_remaining"] .finance-kpi-value')).toHaveText(/^3\s600,00\s€$/);
+  await expect(section.locator('[data-finance="cout-ressources-budget_complete"] .finance-kpi-value')).toHaveText(/^6\s800,00\s€$/);
   await expect(section).not.toContainText(/Marie|Paul|450|reste à faire/i);
   // 4b : l'alerte du budget complet, dans la section seulement ; l'explication nouvelle (coûts finaux estimés).
   await expect(alerts.locator('li')).toHaveCount(1);
   await expect(alerts).toContainText(ALERT);
-  await expect(section.locator('[data-finance="cout-ressources-budget_complete"]')).toContainText(/Somme des coûts finaux estimés des lignes \+ coût prévu des ressources : 2\s000\s€ \+ 4\s800\s€ = 6\s800\s€\./);
+  await expect(section.locator('[data-finance="cout-ressources-budget_complete"]')).toContainText(/Somme des coûts finaux estimés des lignes \+ coût prévu des ressources : 2\s000,00\s€ \+ 4\s800,00\s€ = 6\s800,00\s€\./);
   await expect(page.locator('[data-finance="alertes"]')).not.toContainText('Budget complet');
   await expect(page.locator('[data-finance="prevision-alertes"]')).not.toContainText('Budget complet');
   // Les chiffres des lignes et la prévision ne changent pas : coût final estimé = prévu des lignes (rien de commandé).
-  await expect(page.locator('[data-finance="prevision-forecast"] .finance-kpi-value')).toHaveText(/^2\s000\s€$/);
+  await expect(page.locator('[data-finance="prevision-forecast"] .finance-kpi-value')).toHaveText(/^2\s000,00\s€$/);
   await section.scrollIntoViewIfNeeded();
   await shot(page, 'bao8-03-cout-ressources');
 

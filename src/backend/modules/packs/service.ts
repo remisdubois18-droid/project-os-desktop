@@ -130,7 +130,7 @@ export class PacksService {
       const existing = this.row(p.key, p.version);
       if (existing) {
         if (existing.checksum === p.checksum) return;
-        throw new PosError('CONFLICT', `La version ${p.version} de l’ensemble « ${p.key} » existe déjà dans l’espace : elle n’est jamais remplacée. Choisissez une autre version ou un autre nom court.`);
+        throw new PosError('CONFLICT', `La version ${p.version} de l’ensemble « ${p.name} » existe déjà dans l’espace : elle n’est jamais remplacée. Choisissez une autre version ou un autre nom court.`);
       }
       this.s.db.run(
         `INSERT INTO packs_versions (pack_key, version, name, description, author, created_at, software, checksum, content, origin, added_at, added_by, source)
@@ -175,7 +175,7 @@ export class PacksService {
       throw new PosError('VALIDATION', 'Choisissez au moins un jeu de statuts, un formulaire ou une référence de modèle.');
     }
     if (this.row(p.key, p.version)) {
-      throw new PosError('CONFLICT', `La version ${p.version} de l’ensemble « ${p.key} » existe déjà : choisissez une version supérieure.`);
+      throw new PosError('CONFLICT', `La version ${p.version} de l’ensemble « ${p.name} » existe déjà : choisissez une version supérieure.`);
     }
     const def = this.s.methods.get(p.methodKey, p.methodVersion).definition;
     const refs: TemplateRef[] = [];
@@ -257,11 +257,11 @@ export class PacksService {
 
   private stateOf(pack: ElementPack): { state: PackFileState; message: string } {
     const existing = this.row(pack.key, pack.version);
-    if (!existing) return { state: 'absent', message: `La version ${pack.version} de l’ensemble « ${pack.key} » sera ajoutée à la bibliothèque, à côté des autres versions.` };
+    if (!existing) return { state: 'absent', message: `La version ${pack.version} de l’ensemble « ${pack.name} » sera ajoutée à la bibliothèque, à côté des autres versions.` };
     if (existing.checksum === pack.checksum) return { state: 'identical', message: 'Cette version est déjà dans la bibliothèque à l’identique : l’import ne changera rien.' };
     return {
       state: 'conflict',
-      message: `La version ${pack.version} de l’ensemble « ${pack.key} » existe déjà avec un autre contenu : elle ne sera jamais remplacée. Importez une copie sous un autre nom court.`,
+      message: `La version ${pack.version} de l’ensemble « ${pack.name} » existe déjà avec un autre contenu : elle ne sera jamais remplacée. Importez une copie sous un autre nom court.`,
     };
   }
 
@@ -313,8 +313,8 @@ export class PacksService {
       throw new PosError(
         'CONFLICT',
         p.via
-          ? `La version ${pack.version} de l’ensemble « ${pack.key} » existe déjà avec un autre contenu : l’extension « ${p.via.extensionId} » ne la remplace pas.`
-          : `La version ${pack.version} de l’ensemble « ${pack.key} » existe déjà avec un autre contenu : elle n’est pas remplacée. Importez une copie sous un autre nom court.`,
+          ? `La version ${pack.version} de l’ensemble « ${pack.name} » existe déjà avec un autre contenu : l’extension « ${p.via.extensionId} » ne la remplace pas.`
+          : `La version ${pack.version} de l’ensemble « ${pack.name} » existe déjà avec un autre contenu : elle n’est pas remplacée. Importez une copie sous un autre nom court.`,
       );
     }
     const copyNote = pack.key !== read.key ? ` (copie de « ${read.key} »)` : '';

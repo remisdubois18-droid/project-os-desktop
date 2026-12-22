@@ -9,6 +9,7 @@
  * simulation, Échap ferme ; l'issue est annoncée (`aria-live`).
  */
 import { useState, type FormEvent } from 'react';
+import { codedRef } from '../../../core/domain/qualified-ref';
 import { SLIP_MAX_DAYS, SLIP_MIN_DAYS, SLIP_NOTHING_WRITTEN, SLIP_UNREAD } from '../../../core/portfolio/dependency-slip';
 import { Button, Modal } from '../../components/ui';
 import { todayIso } from './shared';
@@ -124,13 +125,13 @@ export function SlipOutcomeView({ outcome }: { outcome: SlipOutcome }) {
               {r.links.map((l) => (
                 <tr key={l.linkId} data-slip-link={l.linkId} data-slip-outcome={l.outcome}>
                   <td>
-                    {l.pred.ref} {l.pred.title}
+                    {codedRef(l.pred, l.pred.ref)} {l.pred.title}
                     <div className="muted small">Projet {l.pred.projectName}</div>
                   </td>
                   <td>
                     {l.succ ? (
                       <>
-                        {l.succ.ref} {l.succ.title}
+                        {codedRef(l.succ, l.succ.ref)} {l.succ.title}
                         <div className="muted small">Projet {l.succ.projectName}</div>
                       </>
                     ) : (

@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BUDGET_LINE_TOOL_FIELDS, type BudgetSummary, type FinanceConfig } from '../../src/core/contracts/api/finance';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { formatAmount } from '../../src/core/finance/format';
+import { formatMoney } from '../../src/core/finance/format';
 import { readSheet } from '../../src/core/imports/xlsx';
 import { zipEntries } from '../fixtures/formats/odf-builder';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 const TODAY = '2026-11-23';
-const money = (n: number) => `${formatAmount(n)} €`;
+const money = (n: number) => `${formatMoney(n)} €`;
 const MESSAGE = `B-1 « Licences » : payé ${money(6500)} au-delà du commandé ${money(6000)} — dépassement de ${money(500)}`;
 
 /** Méthode : les champs et les clés de 4a sont posés par l'essai ; second type « Frais », même forme. */

@@ -20,7 +20,7 @@ import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
 
-const eur = (s: string) => new RegExp(s.replace(' ', '\\s') + '\\s€');
+const eur = (s: string) => new RegExp(s.replace(' ', '\\s') + (s.includes(',') ? '' : ',00') + '\\s€');
 const plain = (s: string) => s.replace(/[  ]/g, ' ');
 
 const api = async <T>(page: Page, method: string, params: unknown): Promise<T> =>
@@ -109,9 +109,9 @@ test('facture payée saisie dans « Marchés et achats », relue dans l’onglet
   // Rangée des pièces, juste sous la ligne.
   const row = page.locator(`[data-finance="lignes"] tr[data-item-ref="${line.ref}"] + tr[data-pieces-of="${line.ref}"]`);
   expect(plain(await row.locator('[data-finance="pieces"]').innerText())).toBe(
-    'Commandé selon les pièces : 1 commande non annulée liée ; facturé selon les pièces : 3 000 € (2 factures non annulées liées), dont payé : 2 000 € ; champ lu : « Montant ». Montants saisis gardés sur la ligne ; les pièces liées comptent à leur place.',
+    'Commandé selon les pièces : 1 commande non annulée liée ; facturé selon les pièces : 3 000,00 € (2 factures non annulées liées), dont payé : 2 000,00 € ; champ lu : « Montant ». Montants saisis gardés sur la ligne ; les pièces liées comptent à leur place.',
   );
-  expect(plain(await row.locator('[data-finance="ecart-pieces"]').innerText())).toBe('Écart avec les pièces : payé compté d’après les factures liées 2 000 € (saisi sur la ligne 3 000 €, non compté)');
+  expect(plain(await row.locator('[data-finance="ecart-pieces"]').innerText())).toBe('Écart avec les pièces : payé compté d’après les factures liées 2 000,00 € (saisi sur la ligne 3 000,00 €, non compté)');
   // D-335 (réponse du propriétaire du 2026-12-15) : le réel des pièces compte, l'écart avec la saisie est une alerte du projet.
   await expect(page.locator('[data-finance="alertes"]')).toContainText('Alertes (1)');
   await expect(page.locator('[data-finance="alertes"]')).toContainText('payé d’après les pièces');
@@ -135,8 +135,8 @@ test('facture payée saisie dans « Marchés et achats », relue dans l’onglet
   const head = rows.findIndex((r) => r[0] === 'Réf.' && r.includes('Pièces d’achat'));
   expect(head).toBeGreaterThan(yearHead);
   const cell = (col: string) => plain(String(rows.find((r, i) => i > head && r[0] === line.ref)![rows[head]!.indexOf(col)]));
-  expect(cell('Pièces d’achat')).toContain('dont payé : 2 000 €');
-  expect(cell('Écart avec les pièces')).toBe('Écart avec les pièces : payé compté d’après les factures liées 2 000 € (saisi sur la ligne 3 000 €, non compté)');
+  expect(cell('Pièces d’achat')).toContain('dont payé : 2 000,00 €');
+  expect(cell('Écart avec les pièces')).toBe('Écart avec les pièces : payé compté d’après les factures liées 2 000,00 € (saisi sur la ligne 3 000,00 €, non compté)');
   expect(cell('Alerte')).toBe('—'); // colonne des dépassements du prévu ; l'écart avec les pièces est dans le tableau « Alertes » du classeur
 
   // Geste « Reprendre le montant des pièces » : la saisie prend le payé des factures (2 000), l'écart et l'alerte disparaissent.

@@ -96,7 +96,7 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
     findings.push({
       severity: 'info',
       code: 'upgrade',
-      message: `Mise à jour de la version ${input.installed!.version} vers ${manifest.version} : les nouvelles versions de méthodes s’ajoutent aux précédentes ; les projets existants restent sur leur version (migration explicite).`,
+      message: `Mise à jour de la version ${input.installed!.version} vers ${manifest.version} : les nouvelles versions de méthodes s’ajoutent aux précédentes ; les projets existants restent sur leur version tant que vous ne la changez pas.`,
     });
   }
   if (input.installed?.state === 'uninstalled') {
@@ -131,7 +131,7 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
       const p = f.preview;
       const pack = { key: p.pack.key, version: p.pack.version, name: p.pack.name, counts: p.pack.counts };
       if (p.state === 'conflict') {
-        const message = `La version ${p.pack.version} de l’ensemble « ${p.pack.key} » existe déjà dans la bibliothèque des éléments réutilisables avec un autre contenu : une extension ne la remplace pas et ne l’importe pas sous une autre clé. L’extension doit être corrigée par son auteur (nouvelle version ou autre clé).`;
+        const message = `La version ${p.pack.version} de l’ensemble « ${p.pack.name} » existe déjà dans la bibliothèque des éléments réutilisables avec un autre contenu : une extension ne la remplace pas et ne l’importe pas sous une autre clé. L’extension doit être corrigée par son auteur (nouvelle version ou autre clé).`;
         findings.push({ severity: 'blocking', code: 'element_pack_conflict', message: `Contribution « ${c.id} » : ${message}`, contributionId: c.id });
         return { ...base, pack, action: 'refused', message };
       }
@@ -182,7 +182,7 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
           code: 'method_key_used',
           message: `Contribution « ${c.id} » : la clé « ${p.key} » est déjà utilisée dans l’espace par une méthode qui n’est pas issue de cette extension (${others.length > 1 ? 'versions' : 'version'} ${others
             .map((v) => v.version)
-            .join(', ')}) : la version ${p.version} s’ajoutera à cette méthode et pourra être proposée comme cible de migration de ses projets.`,
+            .join(', ')}) : la version ${p.version} s’ajoutera à cette méthode et pourra être proposée comme version pour ses projets.`,
           contributionId: c.id,
         });
       }

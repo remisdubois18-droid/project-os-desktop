@@ -53,7 +53,8 @@ describe('brouillon créé par l’assistant sur le vrai moteur', () => {
     const written = await app.call('methods.updateDraft', { key, version, definition: { ...built, key, version } });
     const read = await app.call('methods.get', { key, version });
     expect(read.checksum).toBe(written.checksum);
-    expect(canonicalJson({ ...read.definition, key: '', version: '' })).toBe(canonicalJson({ ...built, key: '', version: '' }));
+    // STU-05 : même contenu, enregistré au format 2 (celui qui se signe).
+    expect(canonicalJson({ ...read.definition, key: '', version: '' })).toBe(canonicalJson({ ...built, key: '', version: '', formatVersion: 2 }));
     expect(read.definition.key).toBe(key);
     expect(read.definition.version).toBe(version);
     // Le brouillon se lit et se revalide comme n'importe quel brouillon fait à la main.

@@ -115,6 +115,7 @@ test('description mise en forme : marques, rendu, balise écrite telle quelle, p
   await ongletProjet(page, 'Kanban');
   await expect(card(page, 'A-1').locator('[data-count="description"]')).toContainText('Description');
   await card(page, 'A-1').locator('.kanban-card-open').click();
+  await page.getByRole('dialog').locator('#item-f-description [contenteditable="true"]').focus(); // ERG-03 : la barre paraît quand on écrit ; sans cela, le bouton n'est là que pendant le chargement de l'éditeur.
   await page.getByRole('dialog').getByRole('button', { name: 'Modifier avec les signes de mise en forme' }).click();
   await expect(page.getByRole('dialog').locator('#item-f-description')).toHaveValue(TEXT);
   await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();

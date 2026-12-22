@@ -103,13 +103,13 @@ test('S33-a — au clavier seul depuis « Mon travail » : décisions, objet blo
   // Noms accessibles : chaque encart est une région nommée par son titre ; chaque ligne est un bouton qui dit la référence et le titre.
   await expect(page.getByRole('region', { name: /Décisions à prendre/ })).toBeVisible();
   await expect(page.getByRole('region', { name: /Jalons à surveiller/ })).toBeVisible();
-  const boutonBudget = decisions.getByRole('button', { name: /^D-\d+ Valider le budget$/ });
-  const boutonPrestataire = decisions.getByRole('button', { name: /^D-\d+ Choisir le prestataire$/ });
-  const boutonJalon = jalons.getByRole('button', { name: /^J-\d+ Ouverture au public$/ });
-  const boutonBloquant = jalons.getByRole('button', { name: /^Prédécesseur en retard : A-\d+ Livrer le câblage$/ });
-  const boutonAction = retard.getByRole('button', { name: /^A-\d+ Livrer le câblage$/ });
+  const boutonBudget = decisions.getByRole('button', { name: /^Accueil numérique\s·\sD-\d+ Valider le budget$/ });
+  const boutonPrestataire = decisions.getByRole('button', { name: /^Accueil numérique\s·\sD-\d+ Choisir le prestataire$/ });
+  const boutonJalon = jalons.getByRole('button', { name: /^Accueil numérique\s·\sJ-\d+ Ouverture au public$/ });
+  const boutonBloquant = jalons.getByRole('button', { name: /^Prédécesseur en retard : Accueil numérique\s·\sA-\d+ Livrer le câblage$/ });
+  const boutonAction = retard.getByRole('button', { name: /^Accueil numérique\s·\sA-\d+ Livrer le câblage$/ });
   await expect(decisions).toContainText('décideur : Léa Martin');
-  await expect(jalons.getByRole('list', { name: /Prédécesseurs en retard de J-\d+ Ouverture au public/ })).toBeVisible();
+  await expect(jalons.getByRole('list', { name: /Prédécesseurs en retard de (Accueil numérique\s·\s)?J-\d+ Ouverture au public/ })).toBeVisible();
 
   // Ordre de tabulation : celui de la lecture (action suivante, décisions, jalon, puis son objet bloquant).
   const ordre: string[] = [];
@@ -120,7 +120,7 @@ test('S33-a — au clavier seul depuis « Mon travail » : décisions, objet blo
   }
   const rang = (re: RegExp) => ordre.findIndex((n) => re.test(n));
   // Décisions dans l'ordre du noyau (date attendue, puis sans date) : la décision datée vient d'abord.
-  const rangs = [/^A-\d+ Livrer le câblage$/, /Choisir le prestataire$/, /Valider le budget$/, /^J-\d+ Ouverture au public$/, /^Prédécesseur en retard/].map(rang);
+  const rangs = [/^Accueil numérique\s·\sA-\d+ Livrer le câblage$/, /Choisir le prestataire$/, /Valider le budget$/, /^Accueil numérique\s·\sJ-\d+ Ouverture au public$/, /^Prédécesseur en retard/].map(rang);
   expect(rangs.every((r) => r >= 0), `ordre relevé : ${ordre.join(' | ')}`).toBe(true);
   expect([...rangs].sort((a, b) => a - b)).toEqual(rangs);
 

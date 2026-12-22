@@ -15,6 +15,7 @@
  * Accès : l'appelant ne donne que ce que le compte lit. Un élément non lu, ou un projet non lu, n'est **jamais nommé** : le lien qui y mène est dit
  * « non consultable ici, à vérifier » (`REPLACEMENT_END_LABEL`), sans titre, date, identifiant ni projet.
  */
+import { withProjectCode } from '../domain/qualified-ref';
 import type { SharedWorkload, WorkloadScenarioRequest, WorkloadScenarioSlipChange } from '../contracts/api/portfolio';
 import type { Item, Project } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
@@ -126,8 +127,8 @@ export type SlipLinkOutcome = 'moved' | 'margin' | 'kept' | 'unread';
 /** Un lien suivi depuis un élément qui glisse, avec sa source (S10-a) et ce qu'il devient. Extrémité non lue : `null`, jamais nommée. */
 export interface SlipLinkResult {
   linkId: string;
-  pred: { itemId: string; ref: string; title: string; projectName: string };
-  succ: { itemId: string; ref: string; title: string; projectName: string } | null;
+  pred: { itemId: string; ref: string; title: string; projectName: string; projectCode?: string };
+  succ: { itemId: string; ref: string; title: string; projectName: string; projectCode?: string } | null;
   crossProject: boolean;
   source: string;
   outcome: SlipLinkOutcome;
@@ -305,8 +306,8 @@ export function simulateDependencySlip(input: SlipInput): SlipResult {
     const p = read.get(l.pred)!;
     // Aval non lu (élément ou projet) : jamais nommé, ni par son titre, ni par son projet, ni par le projet qui tient le lien.
     const s = read.get(l.succ);
-    const pred = { itemId: p.item.id, ref: p.item.ref, title: p.item.title, projectName: p.input.project.name };
-    const succ = s ? { itemId: s.item.id, ref: s.item.ref, title: s.item.title, projectName: s.input.project.name } : null;
+    const pred = { itemId: p.item.id, ref: p.item.ref, title: p.item.title, projectName: p.input.project.name, ...withProjectCode(p.input.project) };
+    const succ = s ? { itemId: s.item.id, ref: s.item.ref, title: s.item.title, projectName: s.input.project.name, ...withProjectCode(s.input.project) } : null;
     const holder = succ ? nameOfProject.get(l.projectId) : undefined;
     const timing = timingShort(l.type ?? 'fs', l.lag ?? 0);
     const source = holder

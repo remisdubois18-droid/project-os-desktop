@@ -21,7 +21,7 @@ export const MOTS = {
   problemesSyntaxe: (n: number) => `${plural(n, 'problème de syntaxe signalé', 'problèmes de syntaxe signalés')} après import.`,
   importe: (name: string, n: number) => `Modèle importé : ${name} (${plural(n, 'champ à remplir détecté', 'champs à remplir détectés')})`,
   nouvelleVersionIndice: 'Les liens des champs conservés sont repris.',
-  corrigerLiens: 'et corrigez les liens avant de migrer les projets.',
+  corrigerLiens: 'et corrigez les liens avant de changer la version des projets.',
 
   /** Méthode du modèle (ex-rattachement, association). */
   sansMethode: 'Sans méthode',

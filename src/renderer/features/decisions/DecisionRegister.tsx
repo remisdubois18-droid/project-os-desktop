@@ -3,6 +3,7 @@
  * de l'espace. Lignes lues par `decisions.register` (lecture seule) ; filtres calculés par `filterDecisions` (`src/core/decisions`).
  */
 import { useMemo, useState, type ReactNode } from 'react';
+import { qualifiedRef } from '../../../core/domain/qualified-ref';
 import { DECISION_OUTCOMES, DECISION_OUTCOME_LABELS, decisionSources, filterDecisions, type DecisionEntry, type DecisionOutcome, type DecisionRegister } from '../../../core/decisions';
 import { formatDateFr } from '../../../core/domain/dates';
 import { plural } from '../../components/text';
@@ -40,6 +41,13 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
   const [moreOpen, setMoreOpen] = useState(false);
   const sources = useMemo(() => decisionSources(register.entries), [register.entries]);
   const names = useMemo(() => new Map(register.projects.map((p) => [p.id, p.name])), [register.projects]);
+  const codes = useMemo(() => new Map(register.projects.map((p) => [p.id, p])), [register.projects]);
+  // RCD-19 : dans le registre de tous les projets, le code du projet précède la référence d'un élément. Un arbitrage ou une demande de
+  // portefeuille garde sa référence propre, qui n'est pas celle d'un projet.
+  const refIn = (e: DecisionEntry, ref: string): string => {
+    const project = workspace && e.projectIds.length === 1 && e.target?.kind !== 'section' ? codes.get(e.projectIds[0]!) : undefined;
+    return project ? qualifiedRef(project, ref) : ref;
+  };
   const shown = useMemo(
     () =>
       filterDecisions(register.entries, {
@@ -180,13 +188,13 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
                   <td>{e.sourceLabel}</td>
                   <td>
                     {e.target ? (
-                      <button type="button" className="link-button" aria-label={`${e.ref ? `${e.ref} ` : ''}${e.title} — ouvrir`} onClick={() => onOpen(e)}>
-                        {e.ref && <span className="ref">{e.ref} </span>}
+                      <button type="button" className="link-button" aria-label={`${e.ref ? `${refIn(e, e.ref)} ` : ''}${e.title} — ouvrir`} onClick={() => onOpen(e)}>
+                        {e.ref && <span className="ref">{refIn(e, e.ref)} </span>}
                         {e.title}
                       </button>
                     ) : (
                       <>
-                        {e.ref && <span className="ref">{e.ref} </span>}
+                        {e.ref && <span className="ref">{refIn(e, e.ref)} </span>}
                         {e.title}
                       </>
                     )}
@@ -205,7 +213,7 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
                       </div>
                     )}
                   </td>
-                  <td>{e.meetings.length === 0 ? <span className="muted">—</span> : e.meetings.map((m) => `${m.ref} ${m.title}`).join(', ')}</td>
+                  <td>{e.meetings.length === 0 ? <span className="muted">—</span> : e.meetings.map((m) => `${refIn(e, m.ref)} ${m.title}`).join(', ')}</td>
                 </tr>
               ))}
             </tbody>

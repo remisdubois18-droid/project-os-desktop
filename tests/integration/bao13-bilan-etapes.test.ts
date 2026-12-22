@@ -13,7 +13,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Binding, TemplateSlot } from '../../src/core/contracts/api/documents';
 import { computeCockpit } from '../../src/core/domain/cockpit';
 import { toIsoDate } from '../../src/core/domain/dates';
-import { formatAmount } from '../../src/core/finance/format';
+import { formatMoney } from '../../src/core/finance/format';
 import { hybride_1_0_0 } from '../../src/core/methods/library';
 import { readPart } from '../fixtures/documents/docx-builder';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
@@ -144,8 +144,8 @@ describe('BAO-13 étape 2 — bilan v2 généré par le propriétaire (mode indi
     // Totaux : ceux que le serveur rend à ce compte.
     const b = await w.app.call('finance.budget', { projectId: w.projectId });
     expect(b.totals).toEqual({ planned: 120000, committed: 104000, actual: 98500 });
-    expect(slotText(xml, 'totaux_du_budget')).toBe(`Budget : prévu ${formatAmount(b.totals.planned)} €, commandé ${formatAmount(b.totals.committed)} €, payé ${formatAmount(b.totals.actual)} €`);
-    expect(slotText(xml, 'totaux_du_budget')).toBe(nb('Budget : prévu 120 000 €, commandé 104 000 €, payé 98 500 €'));
+    expect(slotText(xml, 'totaux_du_budget')).toBe(`Budget : prévu ${formatMoney(b.totals.planned)} €, commandé ${formatMoney(b.totals.committed)} €, payé ${formatMoney(b.totals.actual)} €`);
+    expect(slotText(xml, 'totaux_du_budget')).toBe(nb('Budget : prévu 120 000,00 €, commandé 104 000,00 €, payé 98 500,00 €'));
     expect(g.report.missing.map((m) => m.slot).filter((s) => s !== 'etapes')).toEqual([]);
   }, 120_000);
 });
@@ -195,7 +195,7 @@ describe('BAO-13 étape 2 — méthode sans étape', () => {
     await app.call('documents.setBindings', { versionId: t.versions[0]!.id, bindings });
     const v = await app.call('documents.validateBindings', { versionId: t.versions[0]!.id });
     expect(v.valid).toBe(false);
-    expect(v.issues).toContainEqual({ slot: 'etapes', severity: 'error', message: `« etapes » : le type d’élément « Étapes du projet » (@etapes) n’existe pas dans la méthode ${def.key} ${def.version}.` });
+    expect(v.issues).toContainEqual({ slot: 'etapes', severity: 'error', message: `« etapes » : le type d’élément « Étapes du projet » n’existe pas dans la méthode « ${def.name} » (version ${def.version}).`, detail: '@etapes' });
     await expect(app.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id })).rejects.toMatchObject({ code: 'VALIDATION' });
   }, 120_000);
 });
