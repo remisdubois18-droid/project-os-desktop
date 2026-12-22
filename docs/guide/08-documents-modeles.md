@@ -631,7 +631,7 @@ n’est jamais écrit dans l’espace à la place.
 
 **Si le serveur se coupe pendant un enregistrement**, le message dit que rien n’est enregistré. Un fichier a pu arriver quand même dans
 le dossier. Dès que le dossier répond, Project OS le retire ou remet l’ancien contenu. Un fichier que quelqu’un a modifié entre-temps
-reste tel quel, et le Journal le dit.
+reste tel quel. L’ancien contenu est alors mis de côté dans l’Espace de travail. Le Journal le dit, et dit où.
 
 **Limites** :
 
