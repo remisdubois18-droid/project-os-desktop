@@ -129,6 +129,7 @@ jamais le même fichier. Seuls ces noms exacts comptent : une copie en double fa
 |---|---|---|
 | après le dernier changement du projet | 2 min | une série de petites modifications ne fait qu'une copie, jamais pendant la frappe |
 | travail sans pause | 30 min, au premier calme de 10 s | borner ce qui manquerait dans le dossier |
+| copie interrompue par du travail, même dans un autre projet | au premier calme de 10 s | la copie doit montrer un seul état de la base |
 | projet quitté, dossier choisi ou revenu | 2 s | le geste en cours finit d'abord |
 | fermeture de l'Espace de travail ou de l'application | 5 s au plus | au-delà, on croit l'application bloquée |
 | verrouillage, veille | 2 s au plus | le système n'attend pas |
@@ -136,16 +137,21 @@ jamais le même fichier. Seuls ces noms exacts comptent : une copie en double fa
 | copie en attente | 10 min, ou dès que le dossier répond | ne pas harceler un serveur absent |
 | alerte à l'écran | 3 jours sans copie d'un changement | un week-end débranché n'est pas une alerte |
 
-Rien n'est copié si l'historique du projet n'a pas avancé, ou si le contenu est le même. Un seul dépôt à la fois. Ce qui n'est pas fini à la
-fermeture est abandonné sans rien laisser, et repris à l'ouverture suivante. À la fin d'une session Windows, le système peut couper avant.
+Rien n'est copié si l'historique du projet n'a pas avancé, ou si le contenu est le même. Un seul dépôt à la fois. Une opération en
+plusieurs étapes est attendue : ce qui peut encore être annulé n'est jamais copié. Ce qui n'est pas fini à la fermeture est abandonné, et
+repris à l'ouverture suivante. **À la fin d'une session Windows, aucune copie n'est tentée** : le système n'attend pas ; elle se fait aussi à
+l'ouverture suivante.
 
 **Comment.** Le projet est lu dans une même vue de la base, par tranches. Le fichier est écrit sous un nom provisoire, vidé sur le disque,
 publié d'un geste sans rien remplacer, puis **relu dans le dossier, déchiffré et contrôlé en entier** : alors seulement l'écran dit « à jour ».
-Il est inscrit dans la base avant d'être écrit : un arrêt au milieu ne laisse pas un fichier inconnu. Aux passages suivants, seules sa présence
+Il est inscrit dans la base avant d'être écrit : un arrêt au milieu ne laisse pas un fichier inconnu. Le nom provisoire porte l'empreinte du
+poste (`provisoire-copie-<poste>-<id>.project-os.project-os-tmp`) : un arrêt brutal peut en laisser un, que ce poste retire au passage
+suivant. Aux passages suivants, seules sa présence
 et sa taille sont contrôlées ; le bouton « Mettre à jour la copie maintenant » relit tout.
 
 **Combien.** Trois copies par Espace de travail. Seule part une copie que cette base a posée, inchangée, et dont le dernier événement est
-dans son historique. Des éléments effacés pour de bon : toutes les copies d'avant partent dès que la suivante est relue.
+dans son historique. Après un effacement définitif depuis la corbeille, quel qu'en soit le genre, toutes les copies d'avant partent dès que la
+suivante est relue.
 
 **Deux suites différentes** (deux ordinateurs, ou une ancienne sauvegarde rouverte). Une copie dont le dernier événement est inconnu ici est
 montrée, avec sa date et son auteur. Rien n'est fusionné, choisi ni retiré.
@@ -156,12 +162,14 @@ montrée, avec sa date et son auteur. Rien n'est fusionné, choisi ni retiré.
 { "format": "project-os/project-holder", "formatVersion": 1, "folderId": "uuid", "account": "compte du système", "stationTag": "12 hex", "at": "ISO 8601" }
 ```
 
-Écrite à chaque dépôt, et une fois par jour au plus sinon. Elle nomme le compte du système, jamais l'ordinateur (D-471). **C'est un avis, pas une
+Écrite à chaque dépôt, et une fois par jour au plus sinon. Celle d'avant une reprise du dossier est remplacée ; celle d'une version plus
+récente est laissée. Elle nomme le compte du système, jamais l'ordinateur (D-471). **C'est un avis, pas une
 protection** : chacun peut l'écrire, et elle n'empêche personne d'ouvrir le projet.
 
 **Retrait.** Projet effacé pour de bon : la clé, toutes ses copies, même posées par un autre poste, et la marque partent, y compris des
 anciens dossiers que la base connaît. Un dossier absent est repris à son retour. Projet ramené dans l'Espace de travail : seulement ce que
-cette base a posé ; s'il reste une copie inconnue, le fichier de clé reste avec elle. Un fichier au nom inconnu n'est jamais effacé.
+cette base a posé ; s'il reste une copie inconnue, le fichier de clé reste avec elle. Le dossier n'a alors plus de fiche : effacer ensuite le
+projet n'y retire plus rien, et l'écran invite à le faire soi-même. Un fichier au nom inconnu n'est jamais effacé.
 
 ## La base est la référence
 

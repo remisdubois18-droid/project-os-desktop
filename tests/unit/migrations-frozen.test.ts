@@ -436,7 +436,7 @@ const INTEGRATED: Record<string, string> = {
   // D-485 : clé du dossier de chaque projet et empreintes de signature de l'espace ; tables créées vides, aucune lecture.
   'projectcopy.0001_keys': '14ee963e0c91e51524009a971ffc0d51b03f0dedbb5703ea3c583dac73021d05',
   // D-485 : copies posées dans les dossiers de projet et état du dernier passage ; tables créées vides, aucune lecture.
-  'projectcopy.0002_copies': '9b08c4bd353d332c5160ee9deb69a77eebdaa36c6705c8e4aea8931a69e999c5',
+  'projectcopy.0002_copies': '00fe965c6f92e33734de4ca723afa996ac1e3ce8952313f21e197902ab5f3172',
 };
 
 /**

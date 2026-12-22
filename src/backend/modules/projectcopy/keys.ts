@@ -288,9 +288,14 @@ export class ProjectKeys {
         if (found === null) return { state: 'none' };
         const judged = this.judge(found, identityOf(folder), this.row(folderId));
         if (judged === 'wanted' || judged === 'ours') return { state: 'none' };
-        if (found === 'unfit' || judged === 'tooNew') return { state: 'refused', refusal: judged };
+        if (judged === 'tooNew') return { state: 'refused', refusal: judged };
+        const aside = setAsideKeyName(folderId, randomUUID());
+        if (found === 'unfit') {
+          await dir.moveAside(name, aside);
+          return { state: 'none' };
+        }
         const still = () => this.stillThere(folder);
-        if ((await dir.write(setAsideKeyName(folderId, randomUUID()), [found], { replace: false, still })) === null) return { state: 'none' };
+        if ((await dir.write(aside, [found], { replace: false, still })) === null) return { state: 'none' };
         await dir.remove(name, sha256Hex(found));
         return { state: 'none' };
       });

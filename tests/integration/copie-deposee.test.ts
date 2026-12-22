@@ -2,7 +2,7 @@
  * D-485, chantier `etat-depose`, demande B : la copie d'un projet se dépose toute seule dans son dossier. Vrais espaces, vrais dossiers
  * temporaires ; un dossier absent est un dossier renommé, une coupure est posée par `COPY_HOOKS`. Aucun vrai serveur de fichiers ici.
  */
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { hostname, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +13,7 @@ import { copyJudge, openProjectCopy } from '../../src/backend/modules/projectcop
 import { COPY_TIMES } from '../../src/backend/modules/projectcopy/deposit';
 import { openSealedFile } from '../../src/backend/modules/projectcopy/sealed-file';
 import { COPY_HOOKS } from '../../src/backend/modules/projectfolder/files-io';
+import { withProtectionsLifted } from '../../src/backend/modules/trash/purge';
 import { projectFoldersOf } from '../../src/backend/workspace/project-folders';
 import { parseProjectCopyName, PROJECT_COPY_LIMITS, PROJECT_HOLDER_FILE, type ProjectCopyState } from '../../src/core/contracts/project-copy';
 import type { ProjectFileBody } from '../../src/core/contracts/project-file';
@@ -257,14 +258,20 @@ describe('dossier absent, disque plein, coupure', () => {
     expect((await update()).status).toBe('upToDate');
   });
 
-  it('signature du poste indisponible : la copie attend, la dernière reste', async () => {
+  it('coffre du poste inutilisable : la copie attend, le dit sans promettre de l’ouvrir, et la dernière reste', async () => {
     await update();
     await work('Sans coffre');
     const get = vi.spyOn(a.secrets, 'get').mockImplementation(() => {
       throw new Error('coffre inutilisable');
     });
-    expect(await update()).toMatchObject({ status: 'waiting', waiting: { cause: 'signature' } });
+    expect(await update()).toMatchObject({ status: 'waiting', waiting: { cause: 'noVault' } });
     expect(copies()).toHaveLength(1);
+    // Aucun coffre sur ce poste (Linux) : le bouton propose d'en créer un ; sans la personne, la copie attend seulement.
+    get.mockReturnValue(null);
+    const available = vi.spyOn(a.secrets, 'available').mockReturnValue(false);
+    await expect(update()).rejects.toMatchObject({ details: { vaultMissing: true } });
+    expect(await state()).toMatchObject({ status: 'waiting', waiting: { cause: 'noVault' } });
+    available.mockRestore();
     get.mockRestore();
     expect((await update()).status).toBe('upToDate');
   });
@@ -291,7 +298,8 @@ describe('copies abîmées, remises ou en double', () => {
     expect(done.status).toBe('upToDate');
     expect(done.lostAt).not.toBeNull();
     expect(copies()).toHaveLength(2);
-    expect((await call(a.app, 'projectcopy.acknowledge', { projectId })).lostAt).toBeNull();
+    expect((await call(a.app, 'projectcopy.acknowledge', { projectId, what: 'others' })).lostAt).not.toBeNull();
+    expect((await call(a.app, 'projectcopy.acknowledge', { projectId, what: 'lost' })).lostAt).toBeNull();
   });
 
   it('un octet changé : le bouton le voit et refait la copie, même si le projet n’a pas changé', async () => {
@@ -358,7 +366,7 @@ describe('deux postes', () => {
     expect(copies()).toContain(fromBruno);
     expect((await state()).others).toMatchObject([{ fileId: parseProjectCopyName(fromBruno)!.fileId }]);
     // Lu, il n'est plus signalé ; une copie nouvelle de l'autre côté l'est.
-    expect((await call(a.app, 'projectcopy.acknowledge', { projectId })).others).toEqual([]);
+    expect((await call(a.app, 'projectcopy.acknowledge', { projectId, what: 'others' })).others).toEqual([]);
     expect(copies()).toContain(fromBruno);
     await work('Bruno continue', b.app);
     await update(b.app);
@@ -610,4 +618,185 @@ it('copies d’un ancien rattachement : comptées, retirées seulement à la dem
   expect(await call(a.app, 'projectcopy.clearFormer', { projectId })).toMatchObject({ status: 'upToDate', formerFiles: 0 });
   for (const name of former) expect(inside()).not.toContain(name);
   expect(copies()).toHaveLength(1);
+});
+
+describe('cas trouvés à la relecture', () => {
+  const OTHER_TAG = 'abcdefabcdef';
+  const reattach = async () => {
+    const markerPath = join(folder, 'projet-project-os.json');
+    const marker = JSON.parse(readFileSync(markerPath, 'utf8'));
+    writeFileSync(markerPath, JSON.stringify({ ...marker, folderId: crypto.randomUUID(), workspaceId: crypto.randomUUID() }));
+    await call(a.app, 'projectfolder.relocate', { projectId, folderPath: folder, takeOver: true });
+  };
+
+  it('opération en plusieurs étapes annulée pendant un dépôt : rien n’en reste dans la copie', async () => {
+    await work('Validé');
+    const lot = (await a.app.invoke('batch.begin', {})) as { data: { id: string } };
+    const batch = { batch: lot.data.id };
+    expect(await a.app.invoke('items.create', { projectId, typeKey: 'action', title: 'JAMAIS-VALIDE' }, batch)).toMatchObject({ ok: true });
+    const copying = update();
+    await new Promise((done) => setTimeout(done, 300));
+    expect(copies()).toEqual([]);
+    await a.app.invoke('batch.abort', { id: lot.data.id }, batch);
+    expect(await copying).toMatchObject({ status: 'upToDate', others: [] });
+    const titles = await titlesIn(copies()[0]!);
+    expect(titles).toContain('Validé');
+    expect(titles).not.toContain('JAMAIS-VALIDE');
+  });
+
+  it('point d’avancement effacé de la corbeille : aucune copie posée ici ne le contient encore', async () => {
+    const r = await call(a.app, 'report.create', { projectId, reportDate: '2026-12-01', weather: 'watch', weatherNote: 'POINT-A-OUBLIER' });
+    await update();
+    await work('Un');
+    await update();
+    await call(a.app, 'report.remove', { id: r.id });
+    await call(a.app, 'trash.purge', { projectId, targets: [{ kind: 'report', id: r.id }] });
+    await update();
+    expect(copies()).toHaveLength(1);
+  });
+
+  it('effacement pendant un dépôt : la copie en cours part aussi au dépôt suivant', async () => {
+    const id = await work('SECRET-A-OUBLIER');
+    const { rev } = await call(a.app, 'items.get', { id });
+    await call(a.app, 'items.delete', { id, rev });
+    COPY_HOOKS.step = async (name, path) => {
+      if (name !== 'publish' || !path.includes('copie-')) return;
+      delete COPY_HOOKS.step;
+      await call(a.app, 'trash.purge', { projectId, targets: [{ kind: 'item', id }] });
+    };
+    await update();
+    expect(await titlesIn(copies()[0]!)).toContain('SECRET-A-OUBLIER');
+    await update();
+    expect(copies()).toHaveLength(1);
+    expect(await titlesIn(copies()[0]!)).not.toContain('SECRET-A-OUBLIER');
+  });
+
+  it('copie d’avant un effacement, tenue par un autre logiciel : retirée au passage suivant, même sans changement', async () => {
+    const id = await work('SECRET-A-OUBLIER');
+    await update();
+    await call(a.app, 'items.delete', { id, rev: (await call(a.app, 'items.get', { id })).rev });
+    await call(a.app, 'trash.purge', { projectId, targets: [{ kind: 'item', id }] });
+    COPY_HOOKS.step = (name, path) => {
+      if (name === 'remove' && path.includes('copie-')) throw Object.assign(new Error('tenu'), { code: 'EBUSY' });
+    };
+    await update();
+    expect(copies()).toHaveLength(2);
+    delete COPY_HOOKS.step;
+    await update();
+    expect(copies()).toHaveLength(1);
+  });
+
+  it('fichier provisoire laissé par un arrêt brutal : retiré au passage suivant ; celui d’un autre poste reste', async () => {
+    await update();
+    const { stationTag } = parseProjectCopyName(copies()[0]!)!;
+    const temp = (tag: string) => `provisoire-copie-${tag}-${crypto.randomUUID()}.project-os.project-os-tmp`;
+    const [mine, theirs] = [temp(stationTag), temp(OTHER_TAG)];
+    for (const name of [mine, theirs]) writeFileSync(at(name), 'moitié de copie');
+    // Le nom est bien celui qu'emploie un dépôt.
+    let seen: string[] = [];
+    COPY_HOOKS.step = (name, path) => void (name === 'publish' && path.includes('copie-') && (seen = inside().filter((n) => n.startsWith(`provisoire-copie-${stationTag}-`))));
+    await work('Suite');
+    await update();
+    expect(seen).toHaveLength(1);
+    expect(seen).not.toContain(mine);
+    expect(inside()).not.toContain(mine);
+    expect(inside()).toContain(theirs);
+  });
+
+  it('dossier repris : la marque de passage est refaite, et ne se plaint pas de ce même poste', async () => {
+    await update();
+    const before = JSON.parse(readFileSync(at(PROJECT_HOLDER_FILE), 'utf8'));
+    await reattach();
+    expect((await update()).holder).toBeNull();
+    const after = JSON.parse(readFileSync(at(PROJECT_HOLDER_FILE), 'utf8'));
+    expect(after.folderId).not.toBe(before.folderId);
+    expect(after.folderId).toBe(JSON.parse(readFileSync(join(folder, 'projet-project-os.json'), 'utf8')).folderId);
+  });
+
+  it('marque abîmée : refaite ; d’une version plus récente : laissée', async () => {
+    await update();
+    const newer = JSON.stringify({ format: 'project-os/project-holder', formatVersion: 2 });
+    writeFileSync(at(PROJECT_HOLDER_FILE), newer);
+    await work('Un');
+    await update();
+    expect(readFileSync(at(PROJECT_HOLDER_FILE), 'utf8')).toBe(newer);
+    writeFileSync(at(PROJECT_HOLDER_FILE), '{');
+    await work('Deux');
+    await update();
+    expect(JSON.parse(readFileSync(at(PROJECT_HOLDER_FILE), 'utf8'))).toMatchObject({ formatVersion: 1 });
+  });
+
+  it('retard : un changement propre à ce poste (affectation) n’en fait pas un', async () => {
+    const itemId = await work('Réserver');
+    const personId = (await call(a.app, 'people.add', { name: 'Zoé Tilleul' })).people.find((p: { name: string }) => p.name === 'Zoé Tilleul').id;
+    await update();
+    await call(a.app, 'resources.assign', { projectId, itemId, parts: [{ personId, percent: 37 }] });
+    const old = '2026-01-01T00:00:00.000Z';
+    const session = a.app.requireSession();
+    const { db } = session;
+    const own = db.get<{ seq: number }>('SELECT MAX(seq) AS seq FROM events WHERE project_id = ?', projectId)!.seq;
+    session.tx(() => withProtectionsLifted(db, () => db.run('UPDATE events SET at = ? WHERE seq = ?', old, own)));
+    expect((await state()).status).toBe('upToDate');
+    await work('À l’instant');
+    expect(await state()).toMatchObject({ status: 'behind', late: false });
+  });
+
+  it('`.project-os` remplacé par un lien : rien n’est lu ni retiré là où il mène', async () => {
+    await update();
+    const elsewhere = join(env.root, 'ailleurs');
+    renameSync(join(folder, '.project-os'), elsewhere);
+    symlinkSync(elsewhere, join(folder, '.project-os'), 'junction');
+    const kept = readdirSync(elsewhere).sort();
+    expect((await update()).status).toBe('waiting');
+    await call(a.app, 'projects.delete', { id: projectId, rev: (await call(a.app, 'projects.get', { id: projectId })).project.rev });
+    await call(a.app, 'trash.purgeProject', { projectId, confirmName: 'École Jaurès' });
+    expect(readdirSync(elsewhere).sort()).toEqual(kept);
+  });
+
+  it('travail continu dans un autre projet : la copie d’un gros projet attend un moment calme, sans se dire en échec', { timeout: 60_000 }, async () => {
+    const id = await seedBigProject(a.app);
+    const big = join(env.root, 'entreprise', 'Gros');
+    mkdirSync(big);
+    await call(a.app, 'projectfolder.move', { projectId: id, folderPath: big });
+    const inBig = () => (existsSync(join(big, '.project-os')) ? copies(big) : []);
+    Object.assign(COPY_TIMES, { tickMs: 20, idleMs: 0, openMs: 0, soonMs: 0, calmMs: 500, closeMs: 0 });
+    await call(a.app, 'workspace.close', {});
+    await call(a.app, 'workspace.open', { directory: a.directory, password: SPACE_PW });
+    for (let i = 0; i < 60; i++) {
+      await work(`Ailleurs ${i}`);
+      await new Promise((done) => setTimeout(done, 40));
+    }
+    expect(inBig()).toEqual([]);
+    expect(await state(a.app, id)).toMatchObject({ status: 'never', waiting: null });
+    await vi.waitFor(async () => expect(await state(a.app, id)).toMatchObject({ status: 'upToDate' }), { timeout: 20_000, interval: 100 });
+    expect(inBig()).toHaveLength(1);
+  });
+
+  it('ancien fichier de clé illisible : ni compté, ni proposé au retrait', async () => {
+    await update();
+    writeFileSync(at(`cle-${crypto.randomUUID()}.json`), 'illisible');
+    await work('Suite');
+    expect((await update()).formerFiles).toBe(0);
+  });
+
+  it('place de la clé prise par un fichier trop gros : « remettre » le met de côté tel quel', async () => {
+    await update();
+    const key = inside().find((name) => name.startsWith('cle-'))!;
+    writeFileSync(at(key), 'x'.repeat(200_000));
+    await work('Suite');
+    expect((await update()).keyRefusal).toBe('damaged');
+    expect((await call(a.app, 'projectcopy.restoreKey', { projectId })).keyRefusal).toBeNull();
+    expect(readFileSync(at(inside().find((name) => name.startsWith('cle-mise-de-cote-'))!), 'utf8')).toHaveLength(200_000);
+    expect(JSON.parse(readFileSync(at(key), 'utf8')).format).toBe('project-os/project-key');
+  });
+
+  it('copie datée du futur par une horloge déréglée : la suivante compte quand même comme la dernière', async () => {
+    await update();
+    a.app.requireSession().db.run("UPDATE project_copies SET made_at = '2199-01-01T00:00:00.000Z'");
+    await work('Suite');
+    await update();
+    const names = copies();
+    expect((await update()).status).toBe('upToDate');
+    expect(copies()).toEqual(names);
+  });
 });
