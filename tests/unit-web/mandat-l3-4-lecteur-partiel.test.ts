@@ -10,6 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { FieldValues, Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
+import { withoutTags } from '../helpers/texte-html';
 
 (globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined };
 
@@ -99,7 +100,7 @@ async function settledHtml(list: Item[]): Promise<string> {
 /** Texte du dépliant des indicateurs (sans balises), ou `null` s'il n'est pas rendu. */
 const indicators = (page: string): string | null => {
   const m = /data-testid="indicateurs-comite"[^>]*>([\s\S]*?)<\/details>/.exec(page);
-  return m ? m[1]!.replace(/<[^>]+>/g, '').replace(/&#x27;|&#39;/g, '’') : null;
+  return m ? withoutTags(m[1]!).replace(/&#x27;|&#39;/g, '’') : null;
 };
 
 describe('mandat-l3-4 — dépliant des indicateurs du jour (relecture R6)', () => {
