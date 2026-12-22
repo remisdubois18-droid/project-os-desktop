@@ -116,12 +116,12 @@ describe('copie de secours d’une saisie de réunion, côté écran (SAP-01)', 
     expect(store.has(`${LEGACY_LOCAL_PREFIX}general:m4`)).toBe(true);
   });
 
-  it('copie déjà dans la base : identique, l’ancienne est retirée ; différente, les deux restent et la plus récente est proposée', async () => {
+  it('copie déjà dans la base : identique, l’ancienne est retirée ; différente, les deux restent, celle de la base est proposée', async () => {
     const ancienne = { value: 'ancien', at: '2026-12-01T08:00:00.000Z' };
     for (const [value, at, proposee, reste] of [
       ['ancien', '2026-12-21T09:00:00.000Z', 'ancien', 0],
       ['récent', '2026-12-21T09:00:00.000Z', 'récent', 1],
-      ['plus vieux', '2026-11-21T09:00:00.000Z', 'ancien', 1],
+      ['plus vieux', '2026-11-21T09:00:00.000Z', 'plus vieux', 1],
     ] as const) {
       calls.length = 0;
       store.set(`${LEGACY_LOCAL_PREFIX}general:m5`, JSON.stringify(ancienne));

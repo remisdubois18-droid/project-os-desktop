@@ -147,6 +147,17 @@ describe('copie de secours d’une saisie de réunion (SAP-01)', () => {
     expect(await call('meetings.recovery', { key: `general:${meetingId}` })).toBeNull();
   });
 
+  it('refus : projet rendu depuis ce poste ; l’écran ne pourrait plus proposer la copie', async () => {
+    db().run(
+      `INSERT INTO project_relays (id, project_id, role, kind, state, closed_reason, offer_id, opened_at, closed_at)
+       VALUES ('r1', ?, 'holds', 'lend', 'closed', 'handed_back', 'o1', '2026-12-01T08:00:00.000Z', '2026-12-02T08:00:00.000Z')`,
+      projectId,
+    );
+    expect((await call('meetings.get', { meetingId })).editable.content).toBe(false);
+    await expect(call('meetings.saveRecovery', { key: `general:${meetingId}`, value: GENERAL })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(await call('meetings.saveRecovery', { key: `general:${meetingId}`, value: null })).toBeNull();
+  });
+
   it('point retiré de l’ordre du jour : sa copie, sans objet, est effacée à la lecture', async () => {
     await saveCopies();
     await call('meetings.removeAgendaPoint', { id: pointId });
