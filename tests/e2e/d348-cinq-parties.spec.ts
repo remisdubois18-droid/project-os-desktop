@@ -115,7 +115,7 @@ test('cinq parties, menu de chaque partie, menu du projet, reprise du dernier é
 
   // Reprise du dernier écran de chaque partie : RAID du projet, puis Studio, puis retour au projet sur RAID.
   await ongletProjet(page, 'RAID', { exact: true });
-  await expect(page).toHaveTitle(/^Refonte du portail — Cinq parties — Project OS$/);
+  await expect(page).toHaveTitle(/^RAID — Refonte du portail — Cinq parties — Project OS$/);
   await rubrique(page, 'Modèles de documents');
   await expect(partieOuverte(page)).toHaveText('Studio');
   await partie(page, 'Projet');

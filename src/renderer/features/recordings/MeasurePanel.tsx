@@ -56,7 +56,7 @@ export function MeasureView(p: MeasureViewProps) {
           <p className="small muted">Aucune mesure pour l’instant.</p>
         ) : (
           <>
-            <table className="transcription-measure-table">
+            <table aria-label="Mesures de la transcription" className="transcription-measure-table">
               <thead>
                 <tr>
                   <th scope="col">Date</th>

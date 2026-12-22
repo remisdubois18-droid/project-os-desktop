@@ -5,7 +5,7 @@
  * la session. « Aide » toujours en bas ; compte, changement d'espace et bandeaux jamais masqués.
  */
 import { distinctProjectNames } from '../../core/domain/project-homonyms';
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import type { WorkspaceInfo } from '../../core/contracts/entities';
 import { call } from '../api/client';
 import { useQuery } from '../api/hooks';
@@ -18,6 +18,7 @@ import { useToast } from '../components/toast';
 import { PeopleContext, peopleFrom } from '../components/people-context';
 import { PeopleListProvider } from '../features/people/PeopleListProvider'; // RES-PERS
 import { FEATURES, workspaceSections } from '../features/registry';
+import { currentProjectNav, subscribeProjectNav } from '../features/projects/current-project-nav';
 import { PanelBoundary } from '../features/projects/module-panel-list';
 // Écrans chargés à la demande (US-018, D-327) : déclarés à la place de leur import, pour garder l'ordre des feuilles de style.
 const ProjectPage = lazyScreen(() => import('../features/projects/ProjectPage'), 'ProjectPage');
@@ -37,6 +38,8 @@ import { closeWorkspaceGuarded, guardedNavigator, keyOfRoute, routeOf, SHELL_ENT
 import { PreferencesContext, usePreferences } from './menu/usePreferences';
 import { ProjectMenuSlotContext } from './project-menu-slot';
 import { ProjectChoicePage } from './ProjectChoicePage';
+import { keepMenuShown, menuShown, onWindowSize, windowSize } from './menu-fold';
+import { appShortcut, newButton, saveButton } from './shortcuts';
 import './espaces.css';
 import { startLaunchReminder } from './launch-reminder';
 import { NavigationContext, type LeaveGuard, type Route } from './navigation';
@@ -75,7 +78,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     },
   );
   // Menu repliable (UI-12) : sous ~720 px la barre latérale se replie derrière le bouton « Menu » (clavier :
-  // Entrée/Espace ouvre, Échap replie, le voile referme au pointeur ; voir `.nav-toggle` dans styles.css).
+  // Entrée/Espace ouvre, Échap replie, le voile referme au pointeur ; voir `.nav-toggle` dans accessibilite.css).
   const [navOpen, setNavOpen] = useState(false);
   const sidebarRef = useRef<HTMLElement>(null);
   const navToggleRef = useRef<HTMLButtonElement>(null);
@@ -85,6 +88,44 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   }, [navOpen]);
   const navOpenRef = useRef(navOpen);
   navOpenRef.current = navOpen;
+  // ERG-04 (audit du 21/12/2026) : au-delà de 720 px, le même bouton montre ou masque le menu, choix retenu sur ce poste.
+  const [size, setSize] = useState(() => windowSize());
+  const [navShown, setNavShown] = useState(() => menuShown(windowSize()));
+  useEffect(
+    () =>
+      onWindowSize((next) => {
+        setSize(next);
+        setNavShown(menuShown(next));
+        setNavOpen(false);
+      }),
+    [],
+  );
+  const small = size === 'petite';
+  const menuVisible = small ? navOpen : navShown;
+  // Menu masqué par un redimensionnement ou un zoom alors que le clavier y était : le focus va au bouton qui le rouvre.
+  // Écouteur du DOM, pas de React : le menu du projet est posé dans la barre par un portail. Le focus peut être encore sur
+  // l'élément qui vient d'être masqué : le navigateur ne le retire qu'à l'affichage suivant.
+  const navHadFocus = useRef(false);
+  useEffect(() => {
+    const bar = sidebarRef.current;
+    const onFocus = (e: FocusEvent) => (navHadFocus.current = bar?.contains(e.target as Node) ?? false);
+    document.addEventListener('focusin', onFocus);
+    return () => document.removeEventListener('focusin', onFocus);
+  }, []);
+  useEffect(() => {
+    if (menuVisible || !navHadFocus.current) return;
+    navHadFocus.current = false;
+    const active = document.activeElement;
+    if (!active || active === document.body || sidebarRef.current?.contains(active)) navToggleRef.current?.focus();
+  }, [menuVisible]);
+  const toggleMenu = () => {
+    if (small) return setNavOpen((v) => !v);
+    keepMenuShown(size, !navShown);
+    setNavShown(!navShown);
+  };
+  // DSA-01 : au très grand zoom, les cinq parties se rangent sous un bouton qui porte le nom de la partie ouverte.
+  const [partsOpen, setPartsOpen] = useState(false);
+  const partsToggleRef = useRef<HTMLButtonElement>(null);
   // Échap replie le menu ouvert (petite fenêtre) et rend le focus au bouton « Menu ». Écouteur du DOM, pas de React : le menu
   // du projet est posé dans la barre par un portail, dont les événements React remontent à la page du projet, pas ici.
   useEffect(() => {
@@ -131,6 +172,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   const menuGroups = spaceMenu(space, available);
   const help = available.find((e) => e.key === SHELL_KEYS.help);
   const openSpace = (target: SpaceKey) => {
+    setPartsOpen(false);
     const remembered = lastRouteOf.current.get(target);
     go(remembered ?? spaceLandingRoute(target, spaceMenu(target, available)[0]?.entries[0]?.key));
   };
@@ -170,6 +212,32 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
       if (!shortcutOpensSearch(e, { searchOpen: searchOpenRef.current, otherDialogOpen: otherDialogOpen() })) return;
       e.preventDefault();
       setSearchOpen(true);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+  // ERG-18 : Ctrl + N, Ctrl + S et Ctrl + 1 à 5. Une fenêtre ouverte garde la main, sauf pour Ctrl + S, qui enregistre la sienne.
+  const openSpaceRef = useRef(openSpace);
+  openSpaceRef.current = openSpace;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const s = appShortcut(e);
+      if (!s) return;
+      e.preventDefault();
+      if (s.kind === 'save') {
+        const button = saveButton();
+        if (button === 'auto') sayRef.current('Cette fiche s’enregistre toute seule.');
+        else if (button === 'none') sayRef.current('Ctrl + S ne sert pas ici : utilisez les boutons de l’écran.');
+        else if (button === 'idle') sayRef.current('Rien à enregistrer pour le moment, ou il manque une information.');
+        else if (button === 'several') sayRef.current('Placez d’abord le curseur dans ce que vous voulez enregistrer.');
+        else button.click();
+        return;
+      }
+      if (searchOpenRef.current || otherDialogOpen()) return;
+      if (s.kind === 'space') return openSpaceRef.current(SPACES[s.index]!.key);
+      const button = newButton();
+      if (button) button.click();
+      else sayRef.current('Rien à créer sur cet écran.');
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -242,9 +310,12 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     : route.kind === 'project-choice'
       ? 'Choisir un projet'
       : available.find((e) => e.key === activeKey)?.label;
+  // DSA-05 (audit du 21/12/2026) : dans un projet, la rubrique affichée d'abord (« Kanban — Intranet — … »).
+  const projectNav = useSyncExternalStore(subscribeProjectNav, currentProjectNav, currentProjectNav);
+  const tabName = openProjectId && projectNav?.projectId === openProjectId ? projectNav.activeLabel : undefined;
   useEffect(() => {
-    document.title = [screenName, workspace.name, 'Project OS'].filter(Boolean).join(' — ');
-  }, [screenName, workspace.name]);
+    document.title = [tabName, screenName, workspace.name, 'Project OS'].filter(Boolean).join(' — ');
+  }, [tabName, screenName, workspace.name]);
   useEffect(() => () => void (document.title = 'Project OS'), []);
   // D-336 (RGAA 12.7, WCAG 2.4.1) : lien d'évitement vers la zone principale, premier arrêt de la tabulation.
   const mainRef = useRef<HTMLElement>(null);
@@ -292,7 +363,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     <NavigationContext.Provider value={nav}>
       <PreferencesContext.Provider value={prefs}>
       <ProjectMenuSlotContext.Provider value={projectMenuSlot}>
-      <div className={navOpen ? 'layout nav-open' : 'layout'}>
+      <div className={`${navOpen ? 'layout nav-open' : 'layout'}${!small && !navShown ? ' nav-hidden' : ''}`}>
         <button
           type="button"
           className="skip-link"
@@ -304,8 +375,37 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           Aller au contenu
         </button>
         {/* D-348 : choix de la partie de l'application (« espace » dans le code), en haut de l'écran ; le menu de gauche suit. */}
-        <nav className="spaces-bar" aria-label="Parties de l’application">
-          <ul className="spaces-list">
+        <nav
+          className={partsOpen ? 'spaces-bar parts-open' : 'spaces-bar'}
+          aria-label="Parties de l’application"
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape' || !partsOpen) return;
+            e.stopPropagation();
+            setPartsOpen(false);
+            partsToggleRef.current?.focus();
+          }}
+          onBlur={(e) => {
+            if (partsOpen && !e.currentTarget.contains(e.relatedTarget as Node | null)) setPartsOpen(false);
+          }}
+        >
+          {/* ERG-04 : montre ou masque le menu de gauche, à toute largeur ; en petite fenêtre, il s'ouvre par-dessus la page. */}
+          <button
+            type="button"
+            className="nav-toggle"
+            ref={navToggleRef}
+            aria-expanded={menuVisible}
+            aria-controls="workspace-menu"
+            title={menuVisible ? 'Masquer le menu' : 'Afficher le menu'}
+            onClick={toggleMenu}
+          >
+            <span aria-hidden="true">☰</span> <span className="nav-toggle-label">Menu</span>
+          </button>
+          {/* Montré seulement au très grand zoom (accessibilite.css) : la liste s'ouvre alors sous lui. */}
+          <button type="button" className="spaces-toggle" ref={partsToggleRef} aria-expanded={partsOpen} aria-controls="spaces-list" onClick={() => setPartsOpen((v) => !v)}>
+            {SPACES.find((s) => s.key === space)?.label}
+            <span className="sr-only"> : changer de partie</span> <span aria-hidden="true">▾</span>
+          </button>
+          <ul className="spaces-list" id="spaces-list">
             {SPACES.map((s) => (
               <li key={s.key}>
                 <button type="button" className={s.key === space ? 'space-tab active' : 'space-tab'} aria-current={s.key === space ? 'true' : undefined} data-space={s.key} onClick={() => openSpace(s.key)}>
@@ -317,6 +417,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           {/* S8 (D-444) : une seule entrée, toujours au même endroit, pour chercher, aller à un geste ou demander à l'assistant. */}
           <SearchButton onOpen={() => setSearchOpen(true)} />
         </nav>
+        {/* DSA-16 : posé à droite de la barre du haut, donc juste après elle dans l'ordre du clavier (avant le menu de gauche). */}
+        <ReminderCenter />
         <nav
           className="sidebar"
           id="workspace-menu"
@@ -410,7 +512,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             footer={
               <>
                 <Button onClick={() => setEditingName(null)}>Annuler</Button>
-                <Button variant="primary" type="submit" form="profile-form" disabled={!editingName.trim()}>
+                <Button data-shortcut="save" variant="primary" type="submit" form="profile-form" disabled={!editingName.trim()}>
                   Enregistrer
                 </Button>
               </>
@@ -425,17 +527,6 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
         )}
         {/* D-336 (RGAA 12.6) : zone principale identifiée ; focalisable par le lien d'évitement seulement. */}
         <main className="content" id="contenu" ref={mainRef}>
-          {/* Replié sous ~720 px : ouvre la barre latérale par-dessus le contenu (styles.css, `.nav-toggle`). */}
-          <button
-            type="button"
-            className="nav-toggle"
-            ref={navToggleRef}
-            aria-expanded={navOpen}
-            aria-controls="workspace-menu"
-            onClick={() => setNavOpen((v) => !v)}
-          >
-            Menu ▾
-          </button>
           {banners.length > 0 && (
             <div className="module-banners" data-module-banners="">
               {banners.map((b) => (
@@ -447,7 +538,6 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           )}
           {workspace.networkShare && <NetworkShareNotice />}
           <DeepFolderNotice directory={workspace.directory} />
-          <ReminderCenter />
           <RelayEndNotices />
           {searchOpen && <SearchDialog entries={available} onClose={() => setSearchOpen(false)} />}
           <LentConfirmGate />

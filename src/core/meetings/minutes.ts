@@ -118,6 +118,10 @@ export function liftLine(l: AgendaLift): string {
   return `${l.typeLabel} ${l.ref} « ${l.title} » ${l.stateLabel.toLocaleLowerCase('fr')} le ${isIsoDate(l.on) ? formatDateFr(l.on) : l.on}`;
 }
 
+/** Section réservée des notes de la réunion quand le type de réunion n'a pas de rubrique « Faits et échanges » (V-05). */
+export const NOTES_SECTION_KEY = '_notes';
+export const NOTES_SECTION_TITLE = 'Notes de la réunion';
+
 /** Section réservée de la mention « séance sans source orale » (TI-5). */
 export const NO_SPOKEN_SOURCE_KEY = '_sans_source_orale';
 export const NO_SPOKEN_SOURCE_TITLE = 'Source du compte rendu';
@@ -252,10 +256,50 @@ export function decidedHereLine(method: MethodDefinition, i: Item): string {
   return `- ${i.ref} [${findType(method, i.typeKey)?.label ?? i.typeKey}] ${i.title}${keyFacts(method, i.typeKey, i.fields)} — prise en séance${stateLabel ? ` (${stateLabel})` : ''}`;
 }
 
+const hasSection = (input: MinutesInput, kind: MinutesSectionConfig['kind']): boolean => input.meetingType.sections.some((x) => x.kind === kind);
+
+/**
+ * Titre numéroté d'un point sous les faits. V-05 (vérification de l'audit du 21/12/2026) : un type de réunion sans rubrique « Points
+ * incertains » garde ses points incertains à leur place, avec cette mention ; avant, leur note manquait sans avertissement.
+ */
+const pointHeading = (input: MinutesInput, p: AgendaPoint): string =>
+  `${input.agenda.indexOf(p) + 1}. ${p.title}${p.uncertain && !hasSection(input, 'uncertain') ? ' — point incertain' : ''}`;
+
+const generalNotesBlock = (input: MinutesInput) => `Notes générales\n${indent(input.generalNotes)}`;
+
+/**
+ * Notes, changements d'état et texte parlé, point par point. Une note ou un texte parlé d'un point incertain va dans la rubrique « Points
+ * incertains » quand le type de réunion en a une, ici sinon : toujours à un endroit, jamais à deux. `every` : chaque point devient un
+ * sous-titre, même sans note (NOV-07) ; `filled` : seulement les points qui ont un contenu.
+ */
+function sessionBlocks(input: MinutesInput, spoken: ClassifiedSpoken | null, keep: 'every' | 'filled'): string[] {
+  const hasUncertain = hasSection(input, 'uncertain');
+  return input.agenda.flatMap((p) => {
+    const here = !p.uncertain || !hasUncertain;
+    const parts: string[] = [];
+    if (here && p.notes.trim()) parts.push(indent(p.notes));
+    // Mandat D-288, suites-cr (D-310 Q7) : changement d'état d'un élément du point pendant la réunion, dit sous le point
+    // (point incertain compris : c'est un fait, pas une note).
+    for (const l of input.lifts ?? []) if (l.agendaId === p.id) parts.push(indent(liftLine(l)));
+    if (here && spoken?.byPoint.has(p.id)) parts.push(indent(spokenBlock(spoken.byPoint.get(p.id)!)));
+    return parts.length > 0 || (keep === 'every' && here) ? [[pointHeading(input, p), ...parts].join('\n')] : [];
+  });
+}
+
+/**
+ * Vrai si une note ou un changement d'état de la réunion manquait au brouillon avant la correction V-05 : point incertain sans rubrique pour lui, ou type de
+ * réunion sans rubrique « Faits et échanges ». Sert à l'empreinte : un tel brouillon, préparé avant, est dit à régénérer.
+ */
+export function noteFormerlyLeftOut(input: MinutesInput): boolean {
+  const facts = hasSection(input, 'facts');
+  const uncertain = hasSection(input, 'uncertain');
+  return (!facts && (!!input.generalNotes.trim() || (input.lifts ?? []).length > 0)) || input.agenda.some((p) => !!p.notes.trim() && (p.uncertain ? !uncertain : !facts));
+}
+
 function sectionBody(section: MinutesSectionConfig, input: MinutesInput): string {
   const kind = section.kind;
   const { method, agenda } = input;
-  const hasUncertain = input.meetingType.sections.some((x) => x.kind === 'uncertain');
+  const hasUncertain = hasSection(input, 'uncertain');
   const typeLabel = (key: string) => findType(method, key)?.label ?? key;
   switch (kind) {
     case 'participants':
@@ -264,22 +308,8 @@ function sectionBody(section: MinutesSectionConfig, input: MinutesInput): string
       return agenda.map((p, i) => `${i + 1}. ${p.title}`).join('\n');
     case 'facts': {
       const spoken = spokenClassification(input);
-      const here = (p: AgendaPoint) => !p.uncertain || !hasUncertain;
-      // Mandat D-288, suites-cr (D-310 Q7) : changement d'état d'un élément du point pendant la réunion, dit sous le point
-      // (point incertain compris : c'est un fait, pas une note).
-      const liftsOf = (p: AgendaPoint) => (input.lifts ?? []).filter((l) => l.agendaId === p.id).map(liftLine);
-      // Audit du 21/12/2026 (NOV-07) : chaque point de l'ordre du jour (hors point incertain) devient un sous-titre, même sans
-      // note : la personne écrit dessous au lieu d'effacer « Aucun élément. ».
-      const blocks = agenda
-        .filter((p) => !p.uncertain || (spoken?.byPoint.has(p.id) && here(p)) || liftsOf(p).length > 0)
-        .map((p) => {
-          const parts = [`${agenda.indexOf(p) + 1}. ${p.title}`];
-          if (!p.uncertain && p.notes.trim()) parts.push(indent(p.notes));
-          for (const line of liftsOf(p)) parts.push(indent(line));
-          if (spoken?.byPoint.has(p.id) && here(p)) parts.push(indent(spokenBlock(spoken.byPoint.get(p.id)!)));
-          return parts.join('\n');
-        });
-      if (input.generalNotes.trim()) blocks.push(`Notes générales\n${indent(input.generalNotes)}`);
+      const blocks = sessionBlocks(input, spoken, 'every');
+      if (input.generalNotes.trim()) blocks.push(generalNotesBlock(input));
       if (spoken?.unclassified) blocks.push(`${SPOKEN_UNCLASSIFIED_TITLE}\n${indent(spoken.unclassified)}`);
       return blocks.join('\n\n');
     }
@@ -326,7 +356,9 @@ function sectionBody(section: MinutesSectionConfig, input: MinutesInput): string
 
 /** Texte parlé à porter par la section réservée quand le type de réunion n'a pas de section « faits ». */
 function reservedSpokenBody(input: MinutesInput, spoken: ClassifiedSpoken): string {
-  const blocks = input.agenda.filter((p) => spoken.byPoint.has(p.id)).map((p) => `${input.agenda.indexOf(p) + 1}. ${p.title}\n${indent(spokenBlock(spoken.byPoint.get(p.id)!))}`);
+  // V-05 : le texte d'un point incertain est déjà dans « Points incertains » quand cette rubrique existe.
+  const elsewhere = (p: AgendaPoint) => p.uncertain && hasSection(input, 'uncertain');
+  const blocks = input.agenda.filter((p) => spoken.byPoint.has(p.id) && !elsewhere(p)).map((p) => `${pointHeading(input, p)}\n${indent(spokenBlock(spoken.byPoint.get(p.id)!))}`);
   if (spoken.unclassified) blocks.push(`${SPOKEN_UNCLASSIFIED_TITLE}\n${indent(spoken.unclassified)}`);
   return blocks.join('\n\n');
 }
@@ -341,6 +373,12 @@ export function buildMinutes(input: MinutesInput): MinutesSection[] {
   });
   const factsAt = input.meetingType.sections.findIndex((s) => s.kind === 'facts');
   const reserved: MinutesSection[] = [];
+  if (factsAt < 0) {
+    // V-05 : type de réunion sans rubrique de faits : les notes écrites ont leur propre rubrique, seulement s'il y en a.
+    const blocks = sessionBlocks(input, null, 'filled');
+    if (input.generalNotes.trim()) blocks.push(generalNotesBlock(input));
+    if (blocks.length) reserved.push({ key: NOTES_SECTION_KEY, kind: 'free', title: NOTES_SECTION_TITLE, body: blocks.join('\n\n') });
+  }
   if (spoken && factsAt < 0) {
     const body = reservedSpokenBody(input, spoken);
     if (body) reserved.push({ key: SPOKEN_SECTION_KEY, kind: 'free', title: SPOKEN_SECTION_TITLE, body });

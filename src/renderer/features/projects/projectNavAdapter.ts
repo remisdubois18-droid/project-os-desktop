@@ -292,6 +292,13 @@ export function rememberNavTab(projectId: string, tab: string, space?: ProjectSp
   if (space) session.spaceTabs.set(space, tab);
 }
 
+/** V-10 : oublie un onglet dont l'affichage a échoué ; le projet se rouvre alors sur son premier onglet, l'espace sur sa première rubrique. */
+export function forgetNavTab(projectId: string, tab: string): void {
+  const session = sessionFor(projectId);
+  if (session.tab === tab) session.tab = null;
+  for (const [space, remembered] of session.spaceTabs) if (remembered === tab) session.spaceTabs.delete(space);
+}
+
 /**
  * S6 (D-443) : rubrique ouverte en entrant dans un espace — la dernière ouverte dans cet espace pendant la session si elle y est
  * encore, sinon la première de l'espace.

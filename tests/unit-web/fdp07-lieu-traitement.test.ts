@@ -7,7 +7,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { hostOfDestination, PROCESSING_ZONES, PROVIDER_CATALOG, processingLines, processingPlaceOf } from '../../src/core/providers/catalog';
-import { ProcessingPlace, ProcessingPlaceShort } from '../../src/renderer/features/providers/ProcessingPlace';
+import { ProcessingPlace, ProcessingPlaceShort } from '../../src/renderer/components/processing-place';
 import providersPage from '../../src/renderer/features/providers/ProvidersPage.tsx?raw';
 import { withoutTags } from '../helpers/texte-html';
 
