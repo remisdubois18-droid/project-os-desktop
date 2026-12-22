@@ -487,6 +487,8 @@ export class SurveyService {
       if (!t.ok) throw new PosError('VALIDATION', t.message);
       const now = this.s.now();
       this.s.db.run(`UPDATE survey_defs SET state = 'closed', closed_at = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?`, now, now, this.s.actor.name, row.id);
+      // Bulletins d'une ancienne version anonyme : rien de brut ne survit à un sondage clos.
+      this.dropBallots(row.id);
       const n = Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM survey_responses WHERE survey_id = ?', row.id)?.n ?? 0);
       this.record(row, 'closed', `Sondage clos : ${n} réponse${n > 1 ? 's' : ''}`);
       return this.toSurvey(this.row(row.id));
@@ -709,6 +711,12 @@ export function purgeSurveys(s: WorkspaceSession, projectId: string, ids: readon
     s.db.run('DELETE FROM survey_defs WHERE id = ?', id);
   }
   return { entityIds };
+}
+
+/** Effacement définitif d'un projet : ses bulletins anonymes, sans colonne de projet, ne partent pas avec ses autres lignes. */
+export function purgeProjectBallots(s: WorkspaceSession, projectId: string): number {
+  const ofProject = 'WHERE survey_id IN (SELECT id FROM survey_defs WHERE project_id = ?)';
+  return s.db.run(`DELETE FROM survey_ballot_answers ${ofProject}`, projectId).changes + s.db.run(`DELETE FROM survey_ballot_counts ${ofProject}`, projectId).changes;
 }
 
 /** Réunions effacées définitivement : les sondages qui y étaient rattachés restent, sans réunion. */

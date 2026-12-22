@@ -529,6 +529,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Échap tapé à l’instant où une fenêtre s’ouvre la ferme : la touche n’est plus perdue.
 - Les messages ne parlent plus d’un administrateur, d’une équipe ni d’un compte de Project OS, qui n’existent pas. Les comptes
   d’autres services (Claude, ChatGPT, GLPI, Jira…) gardent leur nom.
+- Projet effacé définitivement : les bulletins de ses sondages anonymes encore ouverts sont maintenant effacés avec lui.
 - Copie d’une réunion reçue dans un ancien espace : le bouton « Récupérer » de ses pièces jointes est retiré, il ne pouvait plus marcher.
 
 ## 0.9.0
