@@ -4,7 +4,7 @@
  * `view-display-memory.ts`, jamais écrits. Un élément à plusieurs étiquettes est dans chacun de ses groupes ; l'export et le
  * compte « N éléments » le comptent une fois (`shownIds` = ce que le filtre retient).
  */
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { dayNumber, formatDateFr, fromDayNumber, toIsoDate } from '../../../../core/domain/dates';
 import { stateCategory, findType } from '../../../../core/domain/method-model';
@@ -13,7 +13,6 @@ import { sortLabels } from '../../../../core/domain/labels';
 import { graduations, monthSegments, planScale, rescaleScroll, scaleAvailable, spansToPixels, TIMELINE_SCALES, type TimelineScale } from '../../../../core/domain/timeline-scale';
 import { barDays, nonWorkingSpans, planningSpan, PLANNING_MAX_DAYS } from '../../../../core/domain/workday-spans';
 import { unitOf } from '../../../../core/documents/timeline-print';
-import { Button } from '../../../components/ui';
 import { OverdueTag, overdueIds } from '../../../components/overdue';
 import type { ProjectContext, ViewExportScope } from '../../types';
 import { isCopy } from '../copy-text';
@@ -35,6 +34,9 @@ import { usePlanDays } from './use-plan-days';
 import { useViewFilter } from './use-shared-filter';
 import { TIMELINE_DEFAULT, useDisplay, type TimelineDisplay } from './view-display-memory';
 
+/** Largeur de la colonne des noms, en pixels (DSA-22) ; la feuille la lit dans `--timeline-names`. */
+const NAMES_WIDTH = 320;
+
 type Row = { item: ProjectContext['items'][number]; start: string; end: string };
 
 export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
@@ -48,10 +50,14 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const filter = useViewFilter(ctx, view.typeKeys, viewItems);
   const items = [...filter.kept].sort((a, b) => refNumber(a.ref) - refNumber(b.ref));
 
+  // DSA-22 : « Exporter la frise en PDF… » est offert par la fenêtre « Exporter… » ; le geste lit la frise au moment du clic.
+  const openPrint = useRef<() => void>(() => undefined);
+  const [printWaiting, setPrintWaiting] = useState(false);
+  const hasDates = useMemo(() => filter.kept.some((i) => planningSpan(def, i) !== null), [filter.kept, def]);
   // Ce que l'export peut offrir (TL3C) : tout ce que le filtre retient est affiché (lignes datées et « Non planifiés »), chaque élément une fois.
   const exportScope = useMemo<ViewExportScope>(
-    () => ({ total: viewItems.length, shownIds: filter.kept.map((i) => i.id), filterActive: filter.active, archived: filter.archived }),
-    [viewItems.length, filter.kept, filter.active, filter.archived],
+    () => ({ total: viewItems.length, shownIds: filter.kept.map((i) => i.id), filterActive: filter.active, archived: filter.archived, ...(hasDates ? { drawing: { label: TIMELINE_PRINT_ENTRY, hint: TIMELINE_PRINT_ENTRY_HINT, wait: printWaiting ? TIMELINE_PRINT_WAIT : null, open: () => openPrint.current() } } : {}) }),
+    [viewItems.length, filter.kept, filter.active, filter.archived, hasDates, printWaiting],
   );
 
   const rows = useMemo(
@@ -188,7 +194,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
             {hatches.map((h) => (
               <span key={`${h.from}-${h.part}`} className="timeline-bar-off" aria-hidden="true" data-from={h.from} data-to={h.to} data-part={h.part} style={{ left: h.left, width: h.width }} />
             ))}
-            {hatches.length > 0 ? <span className="timeline-bar-text">{w > 60 ? item.title : ''}</span> : w > 60 ? item.title : ''}
+            {w > 60 && (hatches.length > 0 ? <span className="timeline-bar-text">{item.title}</span> : item.title)}
           </button>
         </div>
       </div>
@@ -196,7 +202,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   };
   const rowById = new Map(drawn.map((r) => [r.item.id, r]));
 
-  // Cliché de la frise telle que l'écran la montre (échelle réellement dessinée, regroupement, filtre) : pris au clic, envoyé tel quel à `documents.exportTimelinePdf`.
+  // Cliché de la frise telle que l'écran la montre (échelle réellement dessinée, regroupement, filtre) : pris au clic (fenêtre « Exporter… »), envoyé tel quel à `documents.exportTimelinePdf`.
   const groupsReady = groupBy === 'none' || lanes !== null;
   const takePrintSnapshot = (): TimelinePrintSnapshot => {
     const groups = lanes ? lanes.groups.map((g) => ({ label: g.none ? null : g.label, ids: g.ids.filter((id) => rowById.has(id)) })).filter((g) => g.ids.length > 0) : [{ label: null, ids: drawn.map((r) => r.item.id) }];
@@ -211,6 +217,11 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
       units: drawn.length > 0 ? hi - lo + 1 : 0,
     };
   };
+
+  useLayoutEffect(() => {
+    openPrint.current = () => setPrinting(takePrintSnapshot());
+    setPrintWaiting(!groupsReady);
+  });
 
   return (
     <div className="view timeline" data-view={view.key} data-filter-frame="" {...filter.frameProps}>
@@ -272,14 +283,9 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
           <p className="muted" data-testid="timeline-empty">{NOTHING_DATED}</p>
         ))}
       {!nothingDated && <div className="timeline-scroll" role="region" aria-label="Planning" tabIndex={0} ref={scroller}>
-        <div className="timeline-grid" style={{ width: width + 260 }}>
+        <div className="timeline-grid" style={{ width: width + NAMES_WIDTH, '--timeline-names': `${NAMES_WIDTH}px` } as CSSProperties}>
           <div className="timeline-header">
-            {/* Coin vide de l'en-tête (collant à gauche et en haut) : le bouton ne coûte aucune ligne à l'écran (la frise reste visible à 1280×813, essai t8). */}
-            <div className="timeline-label-col">
-              <Button onClick={() => setPrinting(takePrintSnapshot())} disabled={!groupsReady} title={groupsReady ? TIMELINE_PRINT_ENTRY_HINT : TIMELINE_PRINT_WAIT} data-testid="timeline-print-open">
-                {TIMELINE_PRINT_ENTRY}
-              </Button>
-            </div>
+            <div className="timeline-label-col">Éléments</div>
             <div className="timeline-scale" style={{ width }}>
               {months.map((m) => (
                 <div key={m.label + m.left} className="timeline-month" style={{ left: m.left, width: m.width }}>
@@ -297,11 +303,11 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
             {bands.length > 0 && (
               <div className="timeline-off-layer" aria-hidden="true">
                 {bands.map((b) => (
-                  <div key={`${b.from}-${b.part}`} className="timeline-off-band" data-from={b.from} data-to={b.to} data-part={b.part} style={{ left: 260 + b.left, width: b.width }} />
+                  <div key={`${b.from}-${b.part}`} className="timeline-off-band" data-from={b.from} data-to={b.to} data-part={b.part} style={{ left: NAMES_WIDTH + b.left, width: b.width }} />
                 ))}
               </div>
             )}
-            {todayLeft >= 0 && dayNumber(today) <= lastDrawn && <div className="timeline-today" style={{ left: 260 + todayLeft }} aria-hidden="true" />}
+            {todayLeft >= 0 && dayNumber(today) <= lastDrawn && <div className="timeline-today" style={{ left: NAMES_WIDTH + todayLeft }} aria-hidden="true" />}
             {lanes
               ? lanes.groups.map((g) => {
                   const titleId = `lane-${view.key}-${g.key.replace(/\W/g, '_')}`;

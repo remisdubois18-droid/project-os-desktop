@@ -18,6 +18,7 @@ import { simulateMethod, type SimulationReport } from '../../../core/studio/simu
 import type { ApiParams } from '../../../core/contracts/api';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { Sign } from '../../components/icons';
 import { Badge, Button, ErrorBanner, Modal, Spinner, TabGroups, Tabs } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { reconcileCriticality, setCriticality } from '../../../core/studio/criticality';
@@ -726,10 +727,10 @@ export function DraftEditor({
             </Button>
           )}
           <Button disabled={busy || !canUndo(history.current)} aria-label="Annuler la dernière modification" title="Annuler la dernière modification (Ctrl+Z)" onClick={() => stepBack('undo')}>
-            ↶ Annuler
+            <Sign kind="undo" /> Annuler
           </Button>
           <Button disabled={busy || !canRedo(history.current)} aria-label="Rétablir la modification annulée" title="Rétablir la modification annulée (Ctrl+Y)" onClick={() => stepBack('redo')}>
-            ↷ Rétablir
+            <Sign kind="redo" /> Rétablir
           </Button>
           <span className="sr-only" role="status" data-history-note>
             {historyNote}
@@ -741,7 +742,7 @@ export function DraftEditor({
             {TRY_LABEL}
           </Button>
           {canPublish && (
-            <Button variant="primary" disabled={busy} onClick={() => void openPublish()}>
+            <Button variant={dirty ? 'secondary' : 'primary'} disabled={busy} onClick={() => void openPublish()}>
               Publier…
             </Button>
           )}

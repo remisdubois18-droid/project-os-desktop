@@ -133,6 +133,24 @@ export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
               ))}
             </select>
           </FormField>
+          {snapshot?.drawing && (
+            <div className="export-drawing">
+              <p id="view-export-drawing-hint" className="muted small">
+                {snapshot.drawing.wait ?? snapshot.drawing.hint}
+              </p>
+              <Button
+                disabled={snapshot.drawing.wait !== null}
+                aria-describedby="view-export-drawing-hint"
+                data-testid="timeline-print-open"
+                onClick={() => {
+                  setOpen(false);
+                  snapshot.drawing!.open();
+                }}
+              >
+                {snapshot.drawing.label}
+              </Button>
+            </div>
+          )}
           <ErrorBanner error={error} />
         </Modal>
       )}
