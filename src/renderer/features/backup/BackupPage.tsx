@@ -368,7 +368,7 @@ function ScheduleState({ data }: { data: ScheduleView }) {
         <dl className="backup-facts">
           <dt>Programmée</dt>
           <dd>
-            {describeRhythm(settings.rhythm)} · {settings.keep == null ? 'tout est gardé' : `les ${settings.keep} dernières sont gardées`}
+            {describeRhythm(settings.rhythm)} · {settings.keep == null ? 'tout est gardé' : settings.keep === 1 ? 'la dernière est gardée' : `les ${settings.keep} dernières sont gardées`}
           </dd>
           <dt>Dernière réussite</dt>
           <dd data-testid="backup-schedule-last">
@@ -461,7 +461,7 @@ export function BackupResult({ result, onRestore }: { result: Result; onRestore:
             {formatSize(result.info.size)} · <SummaryLine summary={result.info.summary} />
             {result.info.encrypted ? ' · chiffrée' : ''}
           </p>
-          <FolderReport folders={result.info.projectFolders ?? []} others={result.info.summary.projects - (result.info.projectFolders?.length ?? 0)} />
+          <FolderReport folders={result.info.projectFolders ?? []} others={result.info.otherProjects ?? 0} />
         </>
       )}
       {result.kind === 'inspected' && (

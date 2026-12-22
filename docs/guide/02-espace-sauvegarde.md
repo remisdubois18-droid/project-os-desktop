@@ -261,7 +261,11 @@ qui ne l’est pas, et pourquoi. Un fichier n’est dit sauvegardé que s’il a
   30 minutes est abandonné pour cette fois. Vous pouvez travailler, annuler ou fermer l’application pendant ce temps.
 - **Dernière copie gardée.** Quand le dossier d’un projet manque, la dernière sauvegarde qui contient ses fichiers n’est pas
   effacée. Elle reste en plus du nombre choisi, et l’écran dit laquelle et pour quel projet. C’est vrai aussi pour un seul
-  fichier manquant. Quand une nouvelle sauvegarde a repris les fichiers, elle s’efface comme les autres.
+  fichier manquant. Quand une nouvelle sauvegarde a repris les fichiers, elle s’efface comme les autres. Si ces fichiers ne
+  doivent pas revenir, supprimez cette sauvegarde vous-même : elle garde aussi tout ce que l’espace contenait ce jour-là.
+- **Reprendre sans le dossier.** Le projet repart de ses dernières versions enregistrées. Un travail fait dans Word et jamais
+  enregistré comme version n’est alors que dans vos anciennes sauvegardes, qui s’effacent à leur tour. Mettez-en une de côté
+  si vous en avez besoin.
 - **Projet effacé définitivement.** Aucune sauvegarde n’est gardée pour lui : elles partent à leur tour.
 - **Rappel.** Un cadre jaune **Fichiers de projet non sauvegardés.** nomme les projets dont le dossier manque aux sauvegardes
   depuis plus de 7 jours. Il apparaît même si la dernière sauvegarde est récente.

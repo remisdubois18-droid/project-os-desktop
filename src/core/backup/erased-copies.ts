@@ -48,7 +48,7 @@ export function erasedCopiesSentences(v: BackupCopiesBefore): string[] {
       }
       if (s.held) {
         const which = s.held === s.before ? (s.held === 1 ? 'elle reste' : 'elles restent') : s.held === 1 ? 'une d’elles reste' : `${s.held} d’entre elles restent`;
-        parts.push(`${which} tant que les suivantes n’ont pas les fichiers d’un projet dont le dossier ne répond plus ; effacez-${s.held === 1 ? 'la' : 'les'} à la main si besoin`);
+        parts.push(`${which} pour les fichiers d’un projet que les suivantes n’ont pas ; effacez-${s.held === 1 ? 'la' : 'les'} à la main si besoin`);
       }
       if (s.outside > 0) {
         if (s.outside === s.before) parts.push('la rotation ne les effacera pas (ancien dossier de sauvegarde, sauvegardes mises à l’écart ou en lecture seule) ; effacez-les à la main si besoin');

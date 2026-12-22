@@ -60,5 +60,6 @@ Même espace de 300 Mio de fichiers, dont 135 Mio de contenus différents, sur l
 ## Réglage de la sauvegarde programmée
 
 `backup/programmation.json`, dans les réglages du poste, passe en version 3 **seulement tant qu'une sauvegarde suivie est
-incomplète**. Il note alors, pour chaque sauvegarde, les projets ou les fichiers absents, sans aucun nom de fichier. C'est ce qui
+incomplète**. Il note alors, pour chaque sauvegarde, les projets ou les fichiers absents, d'après la liste de ce qu'elle contient vraiment. Aucun nom
+de fichier n'y figure : chacun est désigné par une empreinte. C'est ce qui
 désigne la dernière copie à garder. Une application plus ancienne suspend la programmation et le dit, sans rien effacer.

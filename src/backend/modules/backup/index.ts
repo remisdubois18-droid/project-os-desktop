@@ -32,7 +32,7 @@ import { exportData, writePosencExport } from './export';
 import { exportProjectDossier, verifyProjectDossier } from './project-dossier';
 import { DIAGNOSTIC_PHASE, replayDocumentsDiagnostic } from '../../workspace/shared-documents-diagnostic';
 import { DOSSIER_CHECK_PHASES, DOSSIER_PHASES, hasEncryptedExtension } from '../../../core/backup/dossier';
-import { trackedProjects } from './last-copies';
+import { folderReport, trackedProjects, watchBackup } from './last-copies';
 import { ReminderStore, noteSavedFolders } from './reminder';
 import { ScheduleRunner, attachSchedule, copiesPlacement } from './schedule';
 import { beforeErasureCopies, beforeUpdateCopies, lastManualBefore, scheduledCopies } from './erased-copies';
@@ -407,8 +407,11 @@ export const backupModule: BackendModule = {
           // Mot de passe fourni (sauvegarde manuelle, toujours par l'interface) : POSENC ; absent :
           // archive héritée en clair pour les instantanés internes (point de synchronisation, archive
           // initiale d'un point) — transport interne hors périmètre SEC-01.
+          const watch = watchBackup(s.db);
           const info = await createArchive(
             {
+              ...watch.hooks,
+              isClosed: () => s.isClosed,
               db: s.db,
               directory: s.info.directory,
               destination,
@@ -423,8 +426,10 @@ export const backupModule: BackendModule = {
           );
           // L'espace a pu être fermé ou repris ailleurs pendant la copie : la sauvegarde reste valable, sans inscription au journal.
           recordAfterCopy(ctx, s, 'backup.created', { path: info.path, fileName: basename(info.path), size: info.size, summary: info.summary, encrypted: info.encrypted });
-          if (info.encrypted) noteSavedFolders(new ReminderStore(ctx.app.opts.settingsDir), s, info.projectFolders);
-          return info;
+          if (s.isClosed) return info;
+          const { folders, others } = folderReport(s.db, watch.absent(info.projectFolders), info.createdAt);
+          if (info.encrypted) noteSavedFolders(new ReminderStore(ctx.app.opts.settingsDir), s, folders);
+          return folders.length === 0 ? info : { ...info, projectFolders: folders, otherProjects: others };
         }).catch((e: unknown) => {
           logBackupFailure(e, 'backup.create');
           // F2 (DATA-R01) : pièce absente, modifiée ou illisible nommée, avec la sortie (« Fichiers à vérifier »).

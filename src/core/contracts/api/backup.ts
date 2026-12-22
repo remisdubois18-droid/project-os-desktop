@@ -330,6 +330,8 @@ export interface BackupInfo {
   summary: BackupSummary;
   /** Dossiers de projet (D-485), au moment où la sauvegarde est faite : ceux dont les fichiers y sont, et pourquoi d'autres n'y sont pas. */
   projectFolders?: ProjectFolderBackupReport[];
+  /** Avec `projectFolders` : nombre des autres projets, dont tous les fichiers y sont ; 0 aussi quand on ne peut pas l'affirmer. */
+  otherProjects?: number;
 }
 
 export interface BackupInspection extends BackupInfo {
@@ -589,7 +591,7 @@ export interface ScheduleView {
   heldCopies?: { fileName: string; createdAt: string; projects: { name: string; files: string[] | null }[] }[];
   /** Ce que la dernière sauvegarde programmée a pris de chaque dossier de projet ; absent : aucun projet n'a son dossier. */
   lastFolders?: ProjectFolderBackupReport[];
-  /** Avec `lastFolders` : nombre des autres projets, dont les fichiers sont dans l'Espace de travail. */
+  /** Avec `lastFolders` : comme `otherProjects`. */
   lastOthers?: number;
   /** Le minuteur interne tourne (application de bureau) ; sinon seul « Sauvegarder maintenant » exécute. */
   automatic: boolean;

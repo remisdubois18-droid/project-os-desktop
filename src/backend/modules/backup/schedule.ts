@@ -41,13 +41,12 @@ import { PosError } from '../../../core/contracts/errors';
 import { isVaultLockedError, vaultLockedError } from '../../app/secrets';
 import { READ_NONBLOCK } from '../../util/bounded-file';
 import { isWithinDirectory, realPathOf, refuseInsideDirectory } from '../../util/paths';
-import type { FolderBackup } from '../../workspace/project-folders';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { ModuleContext } from '../types';
 import { createArchive, publishOnReservedName } from './archive';
 import { explainBackupRefusal } from './damaged-files';
 import { peekPosencHeader, readPosencHeader } from './crypto';
-import { absentFrom, lastCopies, lastFoldersNote, trackedProjects, withoutReasons, type HeldFor, type TrackedProject } from './last-copies';
+import { folderReport, lastCopies, lastFoldersNote, trackedProjects, watchBackup, withoutReasons, type HeldFor, type TrackedProject } from './last-copies';
 import { recordAfterCopy } from './copy-journal';
 import type { OperationTracker } from './operation';
 import {
@@ -591,7 +590,7 @@ function dryRun(files: readonly ScheduleWrittenFile[], when: 'last' | 'next', de
  * la liste ; `justWritten` n'est jamais effacée. `justWritten` absente ou pas en dernier : rien n'est fait.
  *
  * Une candidate qui est la dernière à contenir des fichiers d'un projet reste, en plus des N (D-485, `lastCopies`) : seules comptent
- * alors les sauvegardes dont l'identité est vérifiée ; `projects` : projets et fichiers suivis, d'après la base.
+ * alors les sauvegardes retrouvées, et l'identité d'une candidate est vérifiée ; `projects` : projets et fichiers suivis, d'après la base.
  *
  * Une candidate n'est effacée que si : son nom est un seul nom de fichier portable ; le dossier de destination est le même
  * dossier réel que celui de l'écriture et n'est pas un lien ; le fichier est ordinaire, hors de l'espace, de même taille,
@@ -703,7 +702,9 @@ function prune(input: PruneInput, hooks: PruneHooks): PruneResult {
       suffix,
       (f) => {
         const where = locate(f);
-        return where !== 'unsafe' && where !== 'elsewhere' && identityAt(where, f, pass.open) === 'match';
+        if (where === 'unsafe' || where === 'elsewhere') return false;
+        // L'en-tête n'est lu que pour une candidate : sur un support lent ou en ligne, chaque lecture coûte.
+        return suffix.indexOf(f) >= boundary ? presentAt(where, f) : identityAt(where, f, pass.open) === 'match';
       },
       input.projects ?? none,
     );
@@ -1342,7 +1343,7 @@ export class ScheduleRunner {
         this.dropEmptyReservation(store, s, entry);
         const started = this.now();
         const target = join(entry.destination, scheduledFileName(s.info.name, s.info.id, started));
-        let missing: FolderBackup['absent'] = [];
+        const watch = watchBackup(s.db);
         const info = await createArchive(
           {
             db: s.db,
@@ -1355,7 +1356,8 @@ export class ScheduleRunner {
             encryption: { password },
             // Clé de la base dans l'archive chiffrée (D-315) : restaurable sur un autre poste avec le seul mot de passe.
             workspaceKey: stationKeyOf(this.ctx.app.keys, s.info.directory),
-            onAbsentFiles: (absent) => (missing = absent),
+            ...watch.hooks,
+            isClosed: () => s.isClosed,
             // Jamais de remplacement : le nom est réservé, noté dans l'état, puis l'archive y est renommée.
             publish: (archive, destination) =>
               publishOnReservedName(archive, destination, (reserved) => {
@@ -1366,7 +1368,7 @@ export class ScheduleRunner {
         );
         const header = peekPosencHeader(info.path);
         if (!header) throw new PosError('INTERNAL', 'La sauvegarde écrite n’a pas l’en-tête chiffré attendu : elle n’est pas comptée.');
-        const absent = absentFrom(s.db, info.projectFolders ?? [], missing);
+        const absent = watch.absent(info.projectFolders);
         const written: ScheduleWrittenFile = {
           directory: realPathOf(dirname(info.path)),
           name: basename(info.path),
@@ -1376,7 +1378,7 @@ export class ScheduleRunner {
           noncePrefix: header.cipher.noncePrefix,
           ...(absent ? { absent } : {}),
         };
-        noteSavedFolders(this.reminders(), s, info.projectFolders);
+        noteSavedFolders(this.reminders(), s, folderReport(s.db, absent, info.createdAt).folders);
         const end = this.now().toISOString();
         const saved = this.writeState(s, entry, (st) => ({
           lastSuccessAt: end,

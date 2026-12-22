@@ -104,7 +104,7 @@ test('deux projets, un dossier absent : sauvegarder, garder la dernière copie, 
     await schedule.getByRole('button', { name: 'Sauvegarder maintenant' }).click();
     await expect(state.getByTestId('backup-folders-missing')).toContainText('École : les fichiers de son dossier ne sont pas dans cette sauvegarde.');
     await expect(state.getByTestId('backup-folders-taken')).toContainText('Piscine : les fichiers de son dossier sont sauvegardés.');
-    await expect(state.getByTestId('backup-schedule-held')).toContainText('c’est la dernière qui contient les fichiers du projet « École »');
+    await expect(state.getByTestId('backup-schedule-held')).toContainText('C’est la dernière qui contient les fichiers du projet « École »');
     await expect(state.getByTestId('backup-schedule-held')).toContainText(complete);
     await state.evaluate((e) => e.scrollIntoView());
     await shot(page, 'd485-sauvegarde-ensemble');
