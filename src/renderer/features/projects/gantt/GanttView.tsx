@@ -40,6 +40,8 @@ import { loadDueDays } from '../views/use-automations';
 import { readScreenScope } from '../views/use-current-person';
 import { loadTeamCalendar, planRefresh } from '../views/use-plan-days';
 import { useViewFilter } from '../views/use-shared-filter';
+import { FilterHidesAll, filterEmptiesPlanning } from '../views/FilterHidesAll';
+import { FILTER_EMPTY_PLANNING } from '../views/kanban-filter-messages';
 import { rowDaysOf, type RowDays } from './gantt-row-days';
 import { dropShift, isoOf, stepper } from './gantt-dates';
 import * as M from './gantt-messages';
@@ -691,6 +693,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
           {M.REF_UNREAD}
         </p>
       )}
+      {model.rows.length === 0 &&
+        filterEmptiesPlanning({ active: filter.active, total: viewItems.length, kept: filter.kept.length, hasDated: viewItems.some((i) => planningSpan(def, i) !== null) }) && <FilterHidesAll text={FILTER_EMPTY_PLANNING} />}
       {criticalOnly && shownRows.length === 0 && (
         <p className="muted small" role="note" data-testid="gantt-critical-empty">
           {M.CRITICAL_ONLY_EMPTY}

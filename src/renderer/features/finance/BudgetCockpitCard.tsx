@@ -7,6 +7,7 @@ import { formatMoney } from '../../../core/finance/format';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
 import { Button, DashboardCard, ErrorBanner, Spinner } from '../../components/ui';
+import { useFoldAlerts } from '../../components/fold-alerts';
 import type { ProjectContext } from '../types';
 import { plural } from '../../components/text';
 import { BudgetCockpitChart } from './BudgetCockpitChart';
@@ -18,6 +19,7 @@ export function BudgetCockpitCard({ ctx }: { ctx: ProjectContext }) {
   // Lecture du budget par `call` ; réponse vide (`null`) : la carte le dit.
   const q = useQuery(() => call('finance.budget', { projectId: ctx.project.id }), [ctx.project.id], concerns);
   const s = q.data;
+  useFoldAlerts('budget', s?.configured ? s.alerts.length : 0, s?.alerts.some((a) => a.level === 'danger') ?? false);
   if (s === null) {
     return (
       <DashboardCard title="Budget" testId="budget">
