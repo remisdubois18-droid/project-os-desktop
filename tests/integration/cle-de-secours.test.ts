@@ -10,10 +10,11 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { drawRecoveryKey, recoveryMark } from '../../src/backend/workspace/recovery-key';
-import { sealRecoveryFor } from '../../src/backend/workspace/recovery-file';
+import { RECOVERY_META, sealRecoveryFor } from '../../src/backend/workspace/recovery-file';
 import { RENEW_KEY_FILE } from '../../src/backend/workspace/key-renewal';
 import { KEY_COPY_FILE, KEY_FILE, openKeyFile, readKeyFile, STATION_KEYS_FILE, withRecovery, type WorkspaceKeyFile } from '../../src/backend/workspace/keys';
 import { DB_FILE, MANIFEST_FILE } from '../../src/backend/workspace/layout';
+import { fileContains } from '../fixtures/sondages/fichiers';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const cut = vi.hoisted(() => ({ write: false }));
@@ -539,4 +540,55 @@ it('aucun mot de la feuille dans les fichiers du poste et de l’espace, ni dans
 it('le repère ne dit rien des mots : il vient de la seule partie publique', () => {
   const { publicKey } = drawRecoveryKey();
   expect(recoveryMark(publicKey)).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{2}$/);
+});
+
+describe('la ligne de la clé de secours reste dans la base', () => {
+  /** Ce que la base note de la feuille : la preuve et la partie publique, à ne retrouver dans aucune sortie. */
+  const noted = (app: BackendApp) => {
+    const row = app.requireSession().db.get<{ value: string }>('SELECT value FROM workspace_meta WHERE key = ?', RECOVERY_META)!;
+    return JSON.parse(row.value) as { proof: string; publicKey: string };
+  };
+
+  it('« Tout ce qui la concerne » ne la lit pas, même pour un nom qui s’y trouve', async () => {
+    const { app } = await workspace();
+    await sheet(app);
+    const { proof } = noted(app);
+    const project = (await app.call('projects.list', {}))[0]!;
+    // Pire cas : une personne dont le nom est un morceau de la preuve ferait sortir le texte qui l'entoure.
+    const name = proof.split(/[+/=]/).sort((a, b) => b.length - a.length)[0]!;
+    const id = (await app.call('people.add', { name })).people.find((p) => p.name === name)!.id;
+    await app.call('projects.update', { id: project.id, rev: project.rev, name: `Projet de ${name}` });
+    const { groups } = await app.call('people.everything', { id });
+    const traces = groups.flatMap((g) => g.entries);
+    expect(traces.some((t) => t.text.includes(`Projet de ${name}`))).toBe(true);
+    expect(traces.filter((t) => t.label === 'Espace')).toEqual([]);
+    expect(JSON.stringify(groups)).not.toContain(proof);
+  });
+
+  for (const anonymize of [false, true]) {
+    it(`l’export des données ${anonymize ? 'anonymisé' : 'complet'} ne la prend pas, le reste de la table y est`, async () => {
+      const { app } = await workspace();
+      await sheet(app);
+      const { proof, publicKey } = noted(app);
+      const destination = join(env.root, 'export.json');
+      await app.call('backup.exportData', { destination, plain: true, ...(anonymize ? { privacy: { anonymizeOthers: true } } : {}) });
+      const text = readFileSync(destination, 'utf8');
+      const tables = (JSON.parse(text) as { tables: { name: string; rows: { key: string }[] }[] }).tables;
+      const keys = tables.find((t) => t.name === 'workspace_meta')!.rows.map((r) => r.key);
+      expect(keys).toContain('created_at');
+      expect(keys).not.toContain(RECOVERY_META);
+      expect(text).not.toContain(proof);
+      expect(text).not.toContain(publicKey);
+    });
+  }
+
+  it('le fichier d’un projet ne la prend pas', async () => {
+    const { app } = await workspace();
+    await sheet(app);
+    const { proof, publicKey } = noted(app);
+    const filePath = join(env.root, 'projet.posprojet');
+    await app.call('projectfile.build', { projectId: (await app.call('projects.list', {}))[0]!.id, filePath, plain: true });
+    expect(fileContains(filePath, 'Projet témoin')).toBe(true);
+    for (const secret of [proof, publicKey, RECOVERY_META]) expect(fileContains(filePath, secret)).toBe(false);
+  });
 });
