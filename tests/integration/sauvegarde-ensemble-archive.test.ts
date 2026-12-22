@@ -12,8 +12,13 @@ import { createArchive, readArchiveManifest } from '../../src/backend/modules/ba
 import { cleanStaleTemps, MARKER_FILE, releaseTemp, writeMarker } from '../../src/backend/modules/backup/operation';
 import { runScheduleTick } from '../../src/backend/modules/backup/schedule';
 import { BACKUP_FOLDER_LIMIT } from '../../src/backend/modules/projectfolder/backup';
-import { COPY_HOOKS } from '../../src/backend/modules/projectfolder/files-io';
+import { COPY_HOOKS } from '../../src/backend/shared/files-io';
+import { PROBE_HOOKS } from '../../src/backend/shared/folder-probe';
+import { sharedFolders } from '../../src/backend/shared/folders';
+import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
+import { launchHere } from '../../src/backend/shared/runner';
 import { PASSWORD, tree, twoProjects, type TwoProjects } from '../helpers/ensemble';
+import { PartageMuet } from '../helpers/partage-muet';
 
 const LIVRES = join(__dirname, '..', 'fixtures', 'espaces-livres');
 const limit = BACKUP_FOLDER_LIMIT.ms;
@@ -23,6 +28,8 @@ beforeEach(async () => {
 });
 afterEach(() => {
   delete COPY_HOOKS.step;
+  delete PROBE_HOOKS.before;
+  sharedFolders.useProgram(launchHere);
   BACKUP_FOLDER_LIMIT.ms = limit;
   t.cleanup();
 });
@@ -197,6 +204,39 @@ describe('dossier lent ou muet', () => {
     const info = await backup();
     expect(info.projectFolders).toMatchObject([{ name: 'École', taken: false, message: expect.stringContaining('trop lentement'), missing: [] }]);
     expect((await manifest()).entries.filter((e) => e.path.startsWith('files/')).length).toBeGreaterThan(2);
+  });
+
+  it('serveur muet au milieu du relevé : le projet est nommé, la sauvegarde se fait, les autres écrans répondent', async () => {
+    const server = new PartageMuet(t.folder);
+    server.muetA = 'content';
+    sharedFolders.useProgram(server.launch);
+    SHARED_FOLDER_RULES.chunkMs = 1_000;
+    const running = t.app.invoke('backup.create', { destination: join(t.dest, 'copie.posbackup'), password: PASSWORD });
+    await expect.poll(() => server.muet).toBe(true);
+    const started = Date.now();
+    expect(await t.app.invoke('projects.list', {})).toMatchObject({ ok: true });
+    expect(Date.now() - started).toBeLessThan(500);
+    expect(await running).toMatchObject({ ok: true, data: { projectFolders: [{ name: 'École', taken: false, message: expect.stringContaining('ne répond pas') }] } });
+    server.retour();
+  });
+
+  it('abandonné pendant l’opération d’un autre écran : la sauvegarde attend sa fin avant de relire la base', async () => {
+    const server = new PartageMuet(t.folder);
+    sharedFolders.useProgram(server.launch);
+    // Le contrôle répond, la lecture du premier fichier n'aboutit pas dans le temps laissé.
+    PROBE_HOOKS.before = async () => void (server.delaiMs = 4_000);
+    BACKUP_FOLDER_LIMIT.ms = 1_500;
+    SHARED_FOLDER_RULES.beforeBatchMs = 10;
+    let done = false;
+    const running = t.app.invoke('backup.create', { destination: join(t.dest, 'copie.posbackup'), password: PASSWORD }).finally(() => (done = true));
+    await expect.poll(() => server.gestes).toContain('content');
+    const other = await t.app.invoke('batch.begin', undefined);
+    if (!other.ok) throw new Error(other.error.message);
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    expect(done).toBe(false);
+    expect(await t.app.call('backup.progress')).toMatchObject({ phase: 'Lecture du dossier du projet « École »' });
+    await t.app.invoke('batch.abort', { id: (other.data as { id: string }).id });
+    expect(await running).toMatchObject({ ok: true, data: { projectFolders: [{ name: 'École', taken: false, message: expect.stringContaining('trop lentement') }] } });
   });
 
   it.each(['annulation', 'fermeture'] as const)('muet : l’application répond, et l’%s n’attend pas', async (how) => {

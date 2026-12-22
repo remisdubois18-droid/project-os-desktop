@@ -78,7 +78,7 @@ Un champ ajouté plus tard est **facultatif** et nommé au contrat par la tranch
 ## Sécurité — limites écrites
 
 - **Authenticité (v2) et ses limites** : un fichier n'est repris que s'il est signé par un ordinateur que ce poste a reconnu (voir ci-dessous). Toute personne qui peut écrire dans le dossier peut encore y déposer un fichier, mais il est refusé s'il n'est pas signé par un signataire reconnu ; les gardes de F1A (validation ligne à ligne, refus de tout écrasement, absence d'effet sur les autres projets, code de contrôle attendu) restent **intactes** : un fichier signé par une personne reconnue passe toute la validation de F1A, pas moins. **Limite** : la signature dit d'où vient le fichier, pas que la personne est de confiance ni que son poste est sain ; un collègue reconnu qui envoie un fichier piégé l'envoie signé.
-- **Le fichier est en clair** : toute personne qui peut le lire lit tout le projet, **y compris les éléments supprimés et le texte des commentaires supprimés** (gardés dans `events.changes`). La fabrication exige `plain: true` et le crée en mode `0600`, dans un fichier temporaire voisin `<nom>.project-os-tmp` (un lecteur de dossier doit ignorer ces noms).
+- **Le fichier est en clair** : toute personne qui peut le lire lit tout le projet, **y compris les éléments supprimés et le texte des commentaires supprimés** (gardés dans `events.changes`). La fabrication exige `plain: true` et le crée en mode `0600`, dans un fichier temporaire voisin `<nom>.<poste>-<programme>-<n>.project-os-tmp`, propre au poste qui écrit (un lecteur de dossier doit ignorer ces noms).
 - Un nom de fichier qui est un programme est accepté comme donnée mais n'est jamais ouvert.
 
 ## Dossier partagé (F2-DEPOT-DOSSIER) — le format ne changeait pas

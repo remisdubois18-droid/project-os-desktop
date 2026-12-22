@@ -72,6 +72,11 @@ signale par `INEFFECTIVE_DYNAMIC_IMPORT`).
 | `src/preload` | `core` (contrat du pont) | `electron` |
 | `src/renderer` | `core`, `renderer` | `react`, `react-dom` ; `lucide-react` dans `renderer/components/icons.tsx` seulement |
 
+**Dossiers partagés** (D-490, `docs/conception/DOSSIER_PARTAGE_ACCES.md`) : `src/backend/shared` est le chemin des accès aux dossiers rangés
+hors de l'Espace de travail. La partie locale demande un geste entier (`folders.ts`, `gestures.ts`) à un programme à part
+(`dist/main/shared-program.js`), un par emplacement, qu'elle arrête quand l'emplacement se tait. Un appel de l'écran sort de la file des
+opérations pendant cette attente (`call-place.ts`, `app/batch-gate.ts`). Les accès des documents n'y passent pas encore.
+
 Règles d'isolement pour le travail parallèle : `backend/modules/<a>` n'importe que `modules/core` et `modules/types` ;
 `renderer/features/<a>` n'importe que `features/projects`, `features/types` et le registre. Exceptions nominatives,
 chacune fixée par un contrat, fichier → fichier et pour les seuls noms permis par `import { … }` (jamais une

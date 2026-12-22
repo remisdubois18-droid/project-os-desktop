@@ -1,14 +1,13 @@
 /** Fiche d'identité et sous-dossiers d'un dossier de projet : lecture bornée, écriture entière, jamais à travers un lien. */
-import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { copyFile, link, lstat, mkdir, open, rename, unlink, writeFile } from 'node:fs/promises';
+import { copyFile, link, lstat, mkdir, open, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { isTransientFsError } from '../../../core/backup/errors';
-import { PROJECT_FOLDER_DIRS, PROJECT_FOLDER_MARKER, PROJECT_FOLDER_MARKER_MAX_BYTES, parseProjectFolderMarker, serializeProjectFolderMarker, type MarkerReading, type ProjectFolderDir, type ProjectFolderMarker } from '../../../core/contracts/project-folder';
-import { TEMP_SUFFIX } from '../../util/files';
-import { SHARED_FOLDER_RULES } from './shared-folder-rules';
+import { PROJECT_FOLDER_DIRS, PROJECT_FOLDER_MARKER, PROJECT_FOLDER_MARKER_MAX_BYTES, parseProjectFolderMarker, serializeProjectFolderMarker, type MarkerReading, type ProjectFolderDir, type ProjectFolderMarker } from '../../core/contracts/project-folder';
+import { removeTemporary, temporaryFor } from '../util/temp-files';
+import { codeOf, renameOver } from './rename';
 
-export const codeOf = (e: unknown): string => String((e as NodeJS.ErrnoException | undefined)?.code ?? '');
+export { codeOf };
+
 export const isAbsent = (e: unknown): boolean => ['ENOENT', 'ENOTDIR'].includes(codeOf(e));
 
 /** Relevé sans suivre de lien ; `null` si rien ne porte ce nom. Toute autre erreur est rendue. */
@@ -96,9 +95,7 @@ export async function ensureDir(folder: string, dir: ProjectFolderDir): Promise<
   return (await lstat(path)).isDirectory();
 }
 
-export const temporaryIn = (folder: string): string => join(folder, PROJECT_FOLDER_DIRS.app, `provisoire-${randomUUID()}${TEMP_SUFFIX}`);
-
-const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+export const temporaryIn = (folder: string): string => temporaryFor(join(folder, PROJECT_FOLDER_DIRS.app, 'provisoire'));
 
 /**
  * Écrit un petit fichier de l'application, `target`, dans le dossier `folder` : fichier provisoire dans `.project-os/`, vidé sur le
@@ -121,17 +118,9 @@ export async function writeWhole(folder: string, target: string, content: string
       }
       return;
     }
-    for (let attempt = 0; ; attempt++) {
-      try {
-        await rename(temp, target);
-        return;
-      } catch (e) {
-        if (attempt >= SHARED_FOLDER_RULES.renameAttempts || !isTransientFsError(codeOf(e))) throw e;
-        await wait(50 * (attempt + 1));
-      }
-    }
+    await renameOver(temp, target);
   } finally {
-    await unlink(temp).catch(() => undefined);
+    removeTemporary(temp);
   }
 }
 

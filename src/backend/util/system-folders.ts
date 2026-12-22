@@ -57,6 +57,8 @@ export interface BroadFolderOptions {
    * l'espace lui-même (création, restauration).
    */
   allowRoot?: boolean;
+  /** Chemin réel de `path`, déjà relevé ailleurs : le dossier, peut-être sur un serveur coupé, n'est alors pas touché ici. */
+  real?: string | undefined;
 }
 
 /**
@@ -186,7 +188,8 @@ export function broadFolderOf(path: string, opts: BroadFolderOptions = {}): Broa
     if (given === null) return [];
     if (!host || isNetworkPath(given, platform)) return [given];
     // Chemin réel ramené lui aussi à sa forme ordinaire (`Z:\` relié à `\\localhost\C$` est `C:\`).
-    const real = text(realPathOf(given)) ?? realPathOf(given);
+    const found = opts.real !== undefined && p === path ? opts.real : realPathOf(given);
+    const real = text(found) ?? found;
     return real === given ? [given] : [given, real];
   };
   if (text(path) === null) return 'system';
