@@ -16,6 +16,7 @@ import { recoveryReference } from '../../workspace/recovery-file';
 import type { RecoveryRecipient, RecoverySecret } from '../../workspace/recovery-key';
 import type { WorkspaceSession } from '../../workspace/session';
 import { awayFromQueue, inBackground } from '../../shared/call-place';
+import { SHARED_FOLDER_RULES } from '../../shared/rules';
 import type { FolderAccess, FolderRow } from '../projectfolder/access';
 import { base64Of, copyError, KEY_BYTES, sha256Hex } from './crypto';
 import { drawProjectKey, onlyLacksEnvelopes, openWithRecovery, openWithWorkspace, parseKeyFile, serializeKeyFile, takeOverKeyFile, withRecoverySheet, type ProjectIdentity, type ProjectKeyFile, type ProjectKeyring, type ProjectsKey } from './key-file';
@@ -59,6 +60,15 @@ function openQuietly(file: ProjectKeyFile, projects: ProjectsKey | null, sheet: 
     return null;
   }
 }
+
+/** Le dossier ne peut pas servir pour l'instant : la clé attend. */
+class Waiting extends Error {
+  constructor(readonly folderCause: ProjectFolderCause) {
+    super(folderCause);
+  }
+}
+/** Un fichier de clé tient en quelques Kio : un serveur muet ne retient pas longtemps la clé des autres projets. */
+const quick = () => ({ silenceMs: SHARED_FOLDER_RULES.gestureMs });
 
 export class ProjectKeys {
   /** Un seul fichier de clé posé à la fois : l'ouverture et un geste sur la clé de secours peuvent se croiser. */
@@ -154,19 +164,21 @@ export class ProjectKeys {
 
   /** Contenu du fichier de clé `folderId` ; `null` : absent. */
   private async read(folder: FolderRow, folderId = folder.folder_id): Promise<Buffer | 'unfit' | null> {
-    const found = await this.access.ask(folder, 'readSmallFile', { path: pathOf(folder.folder, folderId), max: PROJECT_KEY_MAX_BYTES });
+    const found = await this.access.ask(folder, 'readSmallFile', { path: pathOf(folder.folder, folderId), max: PROJECT_KEY_MAX_BYTES }, quick());
+    if (found === 'notAFolder') throw new Waiting('notAFolder');
     return found === null || found === 'unfit' ? found : Buffer.from(found);
   }
 
   /** Travail dans `.project-os/`, après un contrôle du dossier. Un silence ou une erreur du disque devient une attente. */
   private async inFolder(folder: FolderRow, work: () => Promise<KeyPlacement>): Promise<KeyPlacement> {
-    const cause = await this.access.probe(folder, true);
-    if (cause !== null) return { state: 'waiting', cause };
     try {
-      return await work();
+      const cause = await this.access.probe(folder, true);
+      return cause === null ? await work() : { state: 'waiting', cause };
     } catch (e) {
+      if (e instanceof Waiting) return { state: 'waiting', cause: e.folderCause };
       if (PosError.is(e)) {
         const { reason, cause: silent } = (e.details ?? {}) as { reason?: string; cause?: ProjectFolderCause };
+        if (reason === 'programStopped') return { state: 'waiting', cause: 'notChecked' };
         if (reason === 'notReachable' && silent !== undefined) return { state: 'waiting', cause: silent };
         throw e;
       }
@@ -178,12 +190,13 @@ export class ProjectKeys {
   /**
    * Que faire du fichier trouvé ? `wanted` : c'est celui que la base veut. `ours` : l'application l'avait posé, il peut être remplacé. Une
    * clé que la base a déjà remplacée est dans le même cas, même posée par un autre état de la base, comme le fichier voulu à qui il ne
-   * manque qu'une enveloppe.
+   * manque qu'une enveloppe, ou que son début : une pose a été coupée là où le dossier n'accepte pas de lien physique.
    */
   private judge(found: Buffer | 'unfit', identity: ProjectIdentity, row: KeyRow | null): 'wanted' | 'ours' | ProjectKeyRefusal {
     if (found === 'unfit') return 'damaged';
     const sha = sha256Hex(found);
     if (row && sha === sha256Hex(row.key_file)) return 'wanted';
+    if (row && Buffer.from(row.key_file).subarray(0, found.length).equals(found)) return 'ours';
     if (row && (JSON.parse(row.known_sha256) as string[]).includes(sha)) return 'ours';
     const reading = parseKeyFile(found, identity);
     if (reading.kind !== 'ok') return reading.kind === 'otherFolder' ? 'foreign' : reading.kind;
@@ -215,7 +228,7 @@ export class ProjectKeys {
       if (judged !== 'ours') return { state: 'refused', refusal: judged };
       this.access.requireOwned();
       const over = found instanceof Buffer ? sha256Hex(found) : null;
-      const answer = await this.access.ask(folder, 'writeSmallFile', { folder: folder.folder, path: pathOf(folder.folder, folderId), content: row.key_file, over });
+      const answer = await this.access.ask(folder, 'writeSmallFile', { folder: folder.folder, path: pathOf(folder.folder, folderId), content: row.key_file, over }, quick());
       // `changed` : un autre fichier vient de prendre la place ; il sera jugé au prochain essai.
       return answer === 'written' ? { state: 'placed' } : { state: 'waiting', cause: answer === 'notAFolder' ? 'notAFolder' : 'location' };
     });
@@ -305,7 +318,7 @@ export class ProjectKeys {
     const looked = await this.inFolder(folder, async () => {
       // Ceux que la base connaît d'abord : des fichiers déposés par un autre ne les cachent pas.
       const ids = new Set(this.rows().flatMap((row) => (row.project_id === projectId ? [row.folder_id] : [])));
-      const listed = await this.access.ask(folder, 'listKeyFiles', { dir: dirOf(folder.folder), known: [...ids, folder.folder_id], max: PROJECT_KEY_MAX_FORMER });
+      const listed = await this.access.ask(folder, 'listKeyFiles', { dir: dirOf(folder.folder), known: [...ids, folder.folder_id], max: PROJECT_KEY_MAX_FORMER }, quick());
       more = listed.more;
       for (const id of listed.ids) ids.add(id);
       ids.delete(folder.folder_id);
