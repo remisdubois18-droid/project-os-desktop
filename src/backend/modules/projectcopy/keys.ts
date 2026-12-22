@@ -7,7 +7,7 @@
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { folderIdOfKeyFile, PROJECT_KEY_MAX_BYTES, PROJECT_KEY_MAX_FORMER, projectKeyFileName, type PendingProjectKey, type ProjectKeyRefusal } from '../../../core/contracts/project-copy';
+import { folderIdOfKeyFile, PROJECT_KEY_MAX_BYTES, PROJECT_KEY_MAX_FORMER, projectKeyFileName, setAsideKeyName, type PendingProjectKey, type ProjectKeyRefusal } from '../../../core/contracts/project-copy';
 import type { ProjectFolderCause } from '../../../core/contracts/project-folder';
 import { PROJECTS_KEY_META } from '../../workspace/project-keys';
 import { recoveryReference } from '../../workspace/recovery-file';
@@ -266,6 +266,46 @@ export class ProjectKeys {
         this.store(takeOverKeyFile(file, ring, known, { projects: this.ensureProjectsKey(), sheet: recoveryReference(this.s.db) }), bytes);
       });
       return this.place(projectId);
+    });
+  }
+
+  /** Pourquoi le fichier trouvé dans le dossier n'a pas été remplacé, d'après le dernier essai. */
+  refusalOf(folderId: string): ProjectKeyRefusal | null {
+    return this.s.db.get<{ refusal: ProjectKeyRefusal | null }>('SELECT refusal FROM project_copy_keys WHERE folder_id = ?', folderId)?.refusal ?? null;
+  }
+
+  /**
+   * « Remettre le bon fichier » : celui qui occupe la place est mis de côté à l'identique, jamais détruit, puis la clé de la base est posée
+   * (ou tirée, si le dossier n'en avait pas encore reçu). Un fichier d'une version plus récente de Project OS n'est pas touché.
+   */
+  async restore(projectId: string): Promise<KeyPlacement> {
+    const cleared = await this.exclusive(async () => {
+      const folder = this.access.row(projectId);
+      if (!folder) return { state: 'none' } as const;
+      const { folder_id: folderId } = folder;
+      return this.inFolder(folder, async (dir, name) => {
+        const found = await dir.small(name, PROJECT_KEY_MAX_BYTES);
+        if (found === null) return { state: 'none' };
+        const judged = this.judge(found, identityOf(folder), this.row(folderId));
+        if (judged === 'wanted' || judged === 'ours') return { state: 'none' };
+        if (found === 'unfit' || judged === 'tooNew') return { state: 'refused', refusal: judged };
+        const still = () => this.stillThere(folder);
+        if ((await dir.write(setAsideKeyName(folderId, randomUUID()), [found], { replace: false, still })) === null) return { state: 'none' };
+        await dir.remove(name, sha256Hex(found));
+        return { state: 'none' };
+      });
+    });
+    return cleared.state === 'none' ? this.ensure(projectId) : cleared;
+  }
+
+  /** Retire du dossier `dir` le fichier de clé que cette base y a posé ; `false` : il n'est pas d'ici, il est laissé. */
+  withdraw(dir: AppDir, identity: ProjectIdentity): Promise<boolean> {
+    return this.exclusive(async () => {
+      const name = projectKeyFileName(identity.folderId);
+      const found = await dir.small(name, PROJECT_KEY_MAX_BYTES);
+      if (found === null) return true;
+      const judged = this.judge(found, identity, this.row(identity.folderId));
+      return found !== 'unfit' && (judged === 'wanted' || judged === 'ours') && dir.remove(name, sha256Hex(found));
     });
   }
 

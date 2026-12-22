@@ -33,6 +33,8 @@ export interface Cleared {
   again: PlacedFile[];
   /** Modifiés depuis leur contrôle : gardés. */
   edited: PlacedFile[];
+  /** Fichiers de clé et copies du projet encore dans « .project-os » : à retirer plus tard. */
+  copiesLeft: number;
   /** Ce qui n'est pas à l'application. */
   others: number;
 }
@@ -46,7 +48,7 @@ const entries = (path: string): Promise<string[]> => within(readdir(path)).catch
 export async function clearFolder(access: FolderAccess, target: FolderTarget, files: readonly PlacedFile[], whole: boolean, unlessEdited = false, inUse: (f: PlacedFile) => boolean = () => false): Promise<Cleared> {
   const expected = access.expected(target);
   const cause = await access.contact(target, false);
-  const out: Cleared = { cause, left: [], again: [], edited: [], others: 0 };
+  const out: Cleared = { cause, left: [], again: [], edited: [], copiesLeft: 0, others: 0 };
   if (cause !== null) return out;
   for (const f of files) {
     access.requireOwned();
@@ -73,6 +75,15 @@ export async function clearFolder(access: FolderAccess, target: FolderTarget, fi
     }
   }
   if (whole && out.left.length === 0 && !(unlessEdited && out.edited.some((f) => f.dir !== 'minutes'))) {
+    // Avant la fiche : sans elle, plus rien ne prouverait que ce dossier est à ce projet, et le reste ne pourrait plus être repris.
+    const copies = await access.clearCopies?.(target);
+    if (copies !== undefined) {
+      out.left.push(...copies.left);
+      out.copiesLeft = copies.left.length;
+      out.others += copies.others;
+    }
+  }
+  if (whole && out.left.length === 0 && !(unlessEdited && out.edited.some((f) => f.dir !== 'minutes'))) {
     access.requireOwned();
     const reading = await readMarker(target.folder).catch(() => null);
     if (reading?.kind === 'ok' && isExpected(reading.marker, expected)) {
@@ -87,9 +98,9 @@ export async function clearFolder(access: FolderAccess, target: FolderTarget, fi
   }
   const ours = new Set<string>([PROJECT_FOLDER_MARKER, ...Object.values(PROJECT_FOLDER_DIRS)]);
   const present = await entries(target.folder);
-  out.others = present.filter((name) => !ours.has(name)).length;
+  out.others += present.filter((name) => !ours.has(name)).length;
   for (const name of [PROJECT_FOLDER_DIRS.documents, PROJECT_FOLDER_DIRS.minutes, PROJECT_FOLDER_DIRS.attachments]) if (present.includes(name)) out.others += (await entries(join(target.folder, name))).length;
-  out.others -= out.left.filter((name) => name !== PROJECT_FOLDER_MARKER).length;
+  out.others -= out.left.filter((name) => name !== PROJECT_FOLDER_MARKER).length - out.copiesLeft;
   return out;
 }
 

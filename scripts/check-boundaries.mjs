@@ -44,15 +44,22 @@ const DECLARED_EXCEPTIONS = [
   { from: 'backend/modules/projectfolder/service.ts', to: 'backend/modules/backup/synced-folder.ts', names: ['detectSyncedFolder'] },
   // D-485 : la copie chiffrée d'un projet est un fichier du projet (même fabrication, même lecture, même signature), et sa clé ne se pose dans
   // le dossier du projet que par l'accès borné du module des dossiers. Aucun des deux n'est recopié.
+  { from: 'backend/modules/projectcopy/clear.ts', to: 'backend/modules/projectfolder/access.ts', names: ['FolderAccess'] },
+  { from: 'backend/modules/projectcopy/copy.ts', to: 'backend/modules/projectfile/flow.ts', names: ['flowProjectFile', 'FlowedProjectFile'] },
   { from: 'backend/modules/projectcopy/copy.ts', to: 'backend/modules/projectfile/judge.ts', names: ['makeJudge'] },
   { from: 'backend/modules/projectcopy/copy.ts', to: 'backend/modules/projectfile/read.ts', names: ['readProjectFileBytes', 'requireResumable', 'ReadFile'] },
-  { from: 'backend/modules/projectcopy/copy.ts', to: 'backend/modules/projectfile/service.ts', names: ['fabricateProjectFile'] },
   { from: 'backend/modules/projectcopy/copy.ts', to: 'backend/modules/projectfile/signature.ts', names: ['ensureOwnSigner', 'verifyHeaderSignature'] },
+  { from: 'backend/modules/projectcopy/deposit.ts', to: 'backend/modules/projectfile/signature.ts', names: ['readOwnSigner'] },
+  { from: 'backend/modules/projectcopy/deposit.ts', to: 'backend/modules/projectfile/station-data.ts', names: ['isStationHistory', 'stationDataOf'] },
+  { from: 'backend/modules/projectcopy/deposit.ts', to: 'backend/modules/projectfolder/access.ts', names: ['FolderAccess', 'FolderRow'] },
   { from: 'backend/modules/projectcopy/index.ts', to: 'backend/modules/projectfolder/index.ts', names: ['projectFolderService'] },
   { from: 'backend/modules/projectcopy/keys.ts', to: 'backend/modules/projectfolder/access.ts', names: ['FolderAccess', 'FolderRow'] },
-  { from: 'backend/modules/projectcopy/keys.ts', to: 'backend/modules/projectfolder/location.ts', names: ['locationOf'] },
-  { from: 'backend/modules/projectcopy/keys.ts', to: 'backend/modules/projectfolder/marker.ts', names: ['codeOf', 'ensureDir', 'readSmall', 'writeWhole'] },
-  { from: 'backend/modules/projectcopy/keys.ts', to: 'backend/modules/projectfolder/shared-folder-rules.ts', names: ['SHARED_FOLDER_RULES'] },
+  { from: 'backend/modules/projectcopy/reread.ts', to: 'backend/modules/projectfile/signature.ts', names: ['verifyHeaderSignature'] },
+  // Seul fichier de ce module à toucher au disque d'un dossier : c'est lui que le chantier `partage-coupe` (D-490) branchera.
+  { from: 'backend/modules/projectcopy/store.ts', to: 'backend/modules/projectfolder/access.ts', names: ['FolderAccess', 'FolderRow'] },
+  { from: 'backend/modules/projectcopy/store.ts', to: 'backend/modules/projectfolder/files-io.ts', names: ['contentOf', 'COPY_HOOKS', 'openFile', 'within'] },
+  { from: 'backend/modules/projectcopy/store.ts', to: 'backend/modules/projectfolder/marker.ts', names: ['codeOf', 'ensureDir', 'isAbsent', 'readSmall', 'temporaryIn'] },
+  { from: 'backend/modules/projectcopy/store.ts', to: 'backend/modules/projectfolder/shared-folder-rules.ts', names: ['SHARED_FOLDER_RULES'] },
   // F2 (dépôt dans le dossier partagé) : le dépôt contrôle que le Dossier des documents est joignable et inscriptible par le contrôle
   // borné du module des documents, sans le recopier ; passage accordé le 2026-10-29 par ORCH (P-6).
   { from: 'backend/modules/projectfile/shared.ts', to: 'backend/modules/documents/folder.ts', names: ['probeFolder'] },

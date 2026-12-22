@@ -1,0 +1,670 @@
+/**
+ * Dépôt des copies : quand, dans quel ordre, et ce que l'écran en sait.
+ *
+ * Un projet n'est copié que si son historique a avancé depuis la dernière copie, ou si celle-ci a disparu du dossier. Le travail se fait par
+ * tranches, un projet à la fois, et n'arrête jamais la personne : un dossier absent, une signature indisponible ou un manque de temps à la
+ * fermeture laissent une attente, reprise plus tard ou à la prochaine ouverture. Une copie n'est dite « à jour » qu'après avoir été relue
+ * dans le dossier et déchiffrée en entier.
+ *
+ * Aucune copie n'est fusionnée ni choisie. Un état du projet que cette base ne connaît pas est dit à l'écran, et laissé en place.
+ */
+import { createHash } from 'node:crypto';
+import type { Actor, ChangeNotice } from '../../../core/contracts/entities';
+import { PosError } from '../../../core/contracts/errors';
+import {
+  folderIdOfKeyFile,
+  parseProjectCopyName,
+  parseProjectHolder,
+  PROJECT_COPIES_KEPT,
+  PROJECT_COPY_WAITS,
+  PROJECT_HOLDER_FILE,
+  PROJECT_HOLDER_FORMAT,
+  PROJECT_HOLDER_MAX_BYTES,
+  projectCopyFileName,
+  type OtherProjectCopy,
+  type ProjectCopyState,
+  type ProjectCopyWait,
+  type ProjectHolder,
+} from '../../../core/contracts/project-copy';
+import { PROJECT_FOLDER_CAUSES, type ProjectFolderCause } from '../../../core/contracts/project-folder';
+import type { SecretStore } from '../../app/secrets';
+import type { WorkspaceSession } from '../../workspace/session';
+import { readOwnSigner } from '../projectfile/signature';
+import { isStationHistory, stationDataOf } from '../projectfile/station-data';
+import type { FolderAccess, FolderRow } from '../projectfolder/access';
+import type { BackendModule } from '../types';
+import { withdrawFormer } from './clear';
+import { buildProjectCopy } from './copy';
+import type { ProjectKeyring } from './key-file';
+import { LISTING_MS, type ProjectKeys } from './keys';
+import { isUnbelievable, rereadCopy, sealedHeaderOf, type WholeReread } from './reread';
+import { ProjectStore, type AppDir } from './store';
+
+/** Durées proposées (D-485) ; les essais les raccourcissent. */
+export const COPY_TIMES = {
+  /** Temps sans aucun changement du projet avant de le copier : une série de petites modifications ne fait qu'une copie. */
+  idleMs: 2 * 60_000,
+  /** Travail continu : une copie quand même au bout de ce temps, au premier moment calme. */
+  atMostMs: 30 * 60_000,
+  calmMs: 10_000,
+  /** Fermeture de l'application ou de l'Espace de travail : attente au plus. */
+  closeMs: 5_000,
+  /** Verrouillage et mise en veille : le système n'attend pas. */
+  lockMs: 2_000,
+  /** Après l'ouverture, le temps que la personne retrouve son écran. */
+  openMs: 15_000,
+  /** Nouvel essai d'une copie en attente ; le retour du dossier en fait un aussitôt. */
+  retryMs: 10 * 60_000,
+  tickMs: 5_000,
+  /** Alerte : des changements ne sont pas copiés depuis ce temps. */
+  lateMs: 3 * 24 * 3600_000,
+  /** Le passage dans le dossier est noté au plus une fois par jour, hors dépôt. */
+  holderMs: 24 * 3600_000,
+};
+
+/** Ce que l'application donne au service, une fois l'Espace de travail ouvert. */
+export interface CopyHost {
+  modules: readonly BackendModule[];
+  secrets: SecretStore;
+  profile(): Actor;
+  /** Identifiant de ce poste : seule une empreinte, propre à chaque dossier, en sort. */
+  stationId: string;
+  /** Compte du système. */
+  account: string;
+}
+
+interface CopyRow {
+  file_id: string;
+  folder_id: string;
+  file_name: string;
+  state: 'placing' | 'placed';
+  size: number | null;
+  sha256: string | null;
+  body_sha256: string | null;
+  head_event: string | null;
+  made_at: string;
+}
+interface CopyFolderRow {
+  folder_id: string;
+  head_event: string | null;
+  copy_at: string | null;
+  waiting: ProjectFolderCause | ProjectCopyWait | null;
+  waiting_since: string | null;
+  lost_at: string | null;
+  others: string;
+  seen: string;
+  holder: string | null;
+  former_files: number;
+  forget: number;
+}
+
+/** Projet à regarder : premier et dernier changement vus, et moment avant lequel rien n'est tenté. */
+interface Due {
+  first: number;
+  last: number;
+  notBefore: number;
+}
+
+/** Travail abandonné : temps écoulé, Espace de travail fermé, projet rangé ailleurs. Rien n'est à dire, la suite est reprise plus tard. */
+class Stopped extends Error {}
+class Waits extends Error {
+  constructor(readonly wait: ProjectCopyWait) {
+    super(wait);
+  }
+}
+
+const NO_EVENT = '';
+/** Copies inconnues dont l'en-tête est lu à chaque passage : quelqu'un peut en avoir déposé des milliers. */
+const PEEKS_MAX = 40;
+
+export class ProjectCopies {
+  private readonly due = new Map<string, Due>();
+  private queue: Promise<unknown> = Promise.resolve();
+  private readonly running = new Set<string>();
+  private current: AbortController | null = null;
+  private timer: NodeJS.Timeout | null = null;
+  private closingUntil = 0;
+  private readonly eventKinds: ReadonlySet<string>;
+  private readonly files: ProjectStore;
+  /** En-têtes déjà lus de copies qui ne sont pas d'ici : un fichier publié ne change plus sous le même nom. */
+  private readonly peeked = new Map<string, { at: string; by: string; head: string } | null>();
+
+  constructor(
+    private readonly s: WorkspaceSession,
+    private readonly access: FolderAccess,
+    private readonly keys: ProjectKeys,
+    private readonly host: CopyHost,
+  ) {
+    this.files = new ProjectStore(access);
+    this.eventKinds = new Set(stationDataOf(host.modules).eventKinds);
+  }
+
+  /* ------------------------------------------------------------------ Quand */
+
+  start(): void {
+    const now = Date.now();
+    for (const row of this.access.rows()) this.due.set(row.project_id, { first: now, last: now - COPY_TIMES.idleMs, notBefore: now + COPY_TIMES.openMs });
+    this.access.onFolder = (projectId) => this.soon(projectId);
+    this.s.onChange((notices) => this.changed(notices));
+    this.timer = setInterval(() => this.tick(), COPY_TIMES.tickMs);
+    this.timer.unref();
+  }
+
+  dispose(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    this.current?.abort();
+  }
+
+  private changed(notices: readonly ChangeNotice[]): void {
+    const now = Date.now();
+    for (const projectId of new Set(notices.map((n) => n.projectId))) {
+      if (projectId === null || !this.access.hasFolder(projectId)) continue;
+      const before = this.due.get(projectId);
+      this.due.set(projectId, { first: before?.first ?? now, last: now, notBefore: before?.notBefore ?? 0 });
+    }
+  }
+
+  /** Le dossier vient d'être choisi, retrouvé ou rebranché, ou la personne quitte le projet. */
+  soon(projectId: string): void {
+    if (this.s.isClosed || !this.access.hasFolder(projectId)) return;
+    const now = Date.now();
+    this.due.set(projectId, { first: this.due.get(projectId)?.first ?? now, last: now - COPY_TIMES.idleMs, notBefore: 0 });
+    setImmediate(() => this.tick());
+  }
+
+  /** La personne quitte le projet : ses changements partent sans attendre ; rien n'a changé, rien ne se fait. */
+  leave(projectId: string): void {
+    if (this.behind(projectId)) this.soon(projectId);
+  }
+
+  private tick(): void {
+    if (this.s.isClosed || this.s.lockLost || this.running.size > 0) return;
+    const now = Date.now();
+    if (now < this.closingUntil) return;
+    for (const [projectId, d] of this.due) {
+      const calm = now - d.last;
+      if (now < d.notBefore || (calm < COPY_TIMES.idleMs && (now - d.first < COPY_TIMES.atMostMs || calm < COPY_TIMES.calmMs))) continue;
+      void this.run(projectId, false).catch(() => undefined);
+      return;
+    }
+  }
+
+  /**
+   * Avant la fermeture ou le verrouillage : copie ce qui a changé, `ms` au plus. Ce qui n'est pas fini est abandonné sans rien laisser dans
+   * le dossier, et repris à la prochaine ouverture.
+   */
+  async settle(ms: number): Promise<void> {
+    if (this.s.isClosed || this.s.lockLost) return;
+    const until = Date.now() + ms;
+    const waiting = (projectId: string): number => (this.folderOf(projectId)?.waiting ? 1 : 0);
+    const todo = this.access
+      .rows()
+      .map((row) => row.project_id)
+      .filter((id) => this.behind(id))
+      .sort((a, b) => waiting(a) - waiting(b));
+    if (todo.length === 0 && this.running.size === 0) return;
+    this.closingUntil = until + 1_000;
+    const work = (async () => {
+      await this.queue;
+      for (const projectId of todo) if (Date.now() < until) await this.run(projectId, false).catch(() => undefined);
+    })();
+    let timer: NodeJS.Timeout | undefined;
+    const stop = new Promise<void>((done) => (timer = setTimeout(done, ms)));
+    await Promise.race([work, stop]);
+    clearTimeout(timer);
+    this.current?.abort();
+  }
+
+  /** Un seul dépôt à la fois ; le retrait des copies d'un dossier passe par la même file. */
+  exclusive<T>(work: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(work);
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  /** « Mettre à jour la copie maintenant ». Coffre verrouillé : son erreur remonte, l'écran demande à l'ouvrir. */
+  async update(projectId: string): Promise<ProjectCopyState> {
+    await this.run(projectId, true);
+    return this.state(projectId);
+  }
+
+  private run(projectId: string, asked: boolean): Promise<void> {
+    return this.exclusive(async () => {
+      const folder = this.access.row(projectId);
+      if (!folder || this.s.isClosed || this.s.lockLost || !this.isLive(projectId)) return void this.due.delete(projectId);
+      this.running.add(projectId);
+      const controller = (this.current = new AbortController());
+      const check = () => {
+        if (controller.signal.aborted || this.s.isClosed || this.s.lockLost || this.access.row(projectId)?.folder_id !== folder.folder_id) throw new Stopped();
+      };
+      const before = this.due.get(projectId);
+      try {
+        const wait = await this.pass(folder, asked, check);
+        check();
+        await this.note(folder, wait);
+        const now = Date.now();
+        if (wait !== null) this.due.set(projectId, { first: now, last: now, notBefore: now + COPY_TIMES.retryMs });
+        // Changé pendant le dépôt : la suite attend un nouveau moment calme.
+        else if (this.behind(projectId)) this.due.set(projectId, { first: now, last: now, notBefore: 0 });
+        else if (this.due.get(projectId) === before) this.due.delete(projectId);
+      } catch (e) {
+        if (e instanceof Stopped || this.s.isClosed) return;
+        const now = Date.now();
+        this.due.set(projectId, { first: now, last: now, notBefore: now + COPY_TIMES.retryMs });
+        if (asked && isVaultLocked(e)) {
+          await this.note(folder, 'signature');
+          throw e;
+        }
+        await this.note(folder, waitOf(e)).catch(() => undefined);
+      } finally {
+        this.running.delete(projectId);
+        this.current = null;
+      }
+    });
+  }
+
+  /* ------------------------------------------------------------------ Un passage dans le dossier */
+
+  /** Rend la raison d'attendre, ou `null` : la copie du dossier est à jour, ou la suite le dira (`behind`). */
+  private async pass(folder: FolderRow, asked: boolean, check: () => void): Promise<ProjectFolderCause | ProjectCopyWait | null> {
+    const { folder_id: folderId, project_id: projectId } = folder;
+    await this.access.write(() => this.know(folder));
+    const key = await this.keys.ensure(projectId);
+    check();
+    if (key.state === 'waiting') return key.cause;
+    if (key.state === 'refused') return 'key';
+    if (key.state === 'none') throw new Stopped();
+    const ring = this.keys.ring(projectId);
+    if (!ring) throw new Stopped();
+    const entered = await this.files.enter(folder, true, async (dir) => {
+      check();
+      let last = await this.look(dir, folder, ring, check);
+      if (last !== null && last.head_event === this.headOf(projectId)) {
+        if (!asked || (await this.stillWhole(dir, last, ring, check))) {
+          await this.passed(dir, folderId, false, check);
+          return;
+        }
+        last = null;
+      }
+      await this.deposit(dir, folder, ring, last, check);
+      await this.passed(dir, folderId, true, check);
+    });
+    return 'waiting' in entered ? entered.waiting : null;
+  }
+
+  /** Fabrique, pose, relit, inscrit, puis retire les plus anciennes. */
+  private async deposit(dir: AppDir, folder: FolderRow, ring: ProjectKeyring, last: CopyRow | null, check: () => void): Promise<void> {
+    const { folder_id: folderId, project_id: projectId } = folder;
+    const { secrets } = this.host;
+    const signer = readOwnSigner(secrets).state;
+    if (signer === 'locked') throw vaultLocked(secrets);
+    if (signer === 'unavailable') throw new Waits('signature');
+    const made = await buildProjectCopy({ session: this.s, modules: this.host.modules, profile: this.host.profile(), secrets, keys: this.keys, projectId, check });
+    check();
+    const head = made.header.history.head?.eventId ?? NO_EVENT;
+    const forget = this.folderRow(folderId)?.forget === 1;
+    if (last !== null && last.body_sha256 === made.header.body.sha256 && !forget) {
+      // Même contenu qu'avant (un changement a été défait, ou ne va pas dans une copie) : le fichier du dossier suffit.
+      await this.access.write(() => {
+        this.s.db.run('UPDATE project_copies SET head_event = ? WHERE file_id = ?', head, last.file_id);
+        this.s.db.run('UPDATE project_copy_folders SET head_event = ?, copy_at = ? WHERE folder_id = ?', head, last.made_at, folderId);
+      });
+      return;
+    }
+    const { id } = made.sealed;
+    const name = projectCopyFileName(this.tag(folderId), id);
+    await this.access.write(() => {
+      check();
+      this.s.db.run("INSERT INTO project_copies (file_id, folder_id, of_project, file_name, state, made_at) VALUES (?, ?, ?, ?, 'placing', ?)", id, folderId, projectId, name, made.header.createdAt);
+    });
+    const still = () => {
+      try {
+        check();
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    // Une erreur laisse la ligne : si seule la réponse du serveur s'est perdue, le prochain passage retrouve le fichier et le relit.
+    const written = await dir.write(name, made.parts, { replace: false, still });
+    if (written === null) {
+      if (!this.s.isClosed) await this.access.write(() => this.s.db.run('DELETE FROM project_copies WHERE file_id = ?', id));
+      throw new Stopped();
+    }
+    let reread: WholeReread | null = null;
+    try {
+      reread = await rereadCopy(dir, name, ring, true, check);
+    } catch (e) {
+      if (!isUnbelievable(e)) throw e;
+    }
+    if (reread === null || reread.sha256 !== written.sha256 || reread.header.body.sha256 !== made.header.body.sha256) {
+      await dir.remove(name, null).catch(() => undefined);
+      await this.access.write(() => this.s.db.run('DELETE FROM project_copies WHERE file_id = ?', id));
+      throw new Waits('notReadBack');
+    }
+    await this.inscribe(folderId, id, reread);
+    await this.rotate(dir, folderId, id, forget, check);
+  }
+
+  private inscribe(folderId: string, id: string, copy: WholeReread): Promise<void> {
+    const head = copy.header.history.head?.eventId ?? NO_EVENT;
+    return this.access.write(() => {
+      this.s.db.run("UPDATE project_copies SET state = 'placed', size = ?, sha256 = ?, body_sha256 = ?, head_event = ? WHERE file_id = ?", copy.size, copy.sha256, copy.header.body.sha256, head, id);
+      this.s.db.run('UPDATE project_copy_folders SET head_event = ?, copy_at = ? WHERE folder_id = ?', head, copy.header.createdAt, folderId);
+    });
+  }
+
+  /**
+   * Garde les dernières copies. Seules partent celles que cette base a inscrites, encore telles qu'elle les a posées, et dont le dernier
+   * événement est dans l'historique d'aujourd'hui : la nouvelle en est la suite. `forget` : aucune copie d'avant un effacement ne reste.
+   */
+  private async rotate(dir: AppDir, folderId: string, newest: string, forget: boolean, check: () => void): Promise<void> {
+    const old = this.placed(folderId).filter((c) => c.file_id !== newest);
+    let left = 0;
+    for (const c of forget ? old : old.slice(PROJECT_COPIES_KEPT - 1)) {
+      check();
+      if (!this.knows(c.head_event)) continue;
+      try {
+        await dir.remove(c.file_name, c.sha256);
+      } catch (e) {
+        // Tenue par une synchronisation ou un antivirus : elle partira au prochain dépôt.
+        if (this.s.isClosed) throw e;
+        left += 1;
+        continue;
+      }
+      await this.access.write(() => this.s.db.run('DELETE FROM project_copies WHERE file_id = ?', c.file_id));
+    }
+    if (forget && left === 0) await this.access.write(() => this.s.db.run('UPDATE project_copy_folders SET forget = 0 WHERE folder_id = ?', folderId));
+  }
+
+  /** Copie déjà posée, relue en entier à la demande de la personne. Abîmée : elle ne compte plus, une autre est faite. */
+  private async stillWhole(dir: AppDir, copy: CopyRow, ring: ProjectKeyring, check: () => void): Promise<boolean> {
+    try {
+      if ((await rereadCopy(dir, copy.file_name, ring, true, check))?.sha256 === copy.sha256) return true;
+    } catch (e) {
+      if (!isUnbelievable(e)) throw e;
+    }
+    await this.lose(copy.folder_id, [copy.file_id]);
+    return false;
+  }
+
+  private lose(folderId: string, ids: readonly string[]): Promise<void> {
+    return this.access.write(() => {
+      for (const id of ids) this.s.db.run('DELETE FROM project_copies WHERE file_id = ?', id);
+      // L'écran ne parle plus que de ce qui reste.
+      const last = this.placed(folderId)[0];
+      this.s.db.run('UPDATE project_copy_folders SET lost_at = ?, head_event = ?, copy_at = ? WHERE folder_id = ?', this.s.now(), last?.head_event ?? null, last?.made_at ?? null, folderId);
+    });
+  }
+
+  /**
+   * Compare le dossier à ce que la base en sait, avant toute écriture. Rend la dernière copie encore en place. Seuls les noms exacts de
+   * l'application comptent : une copie en double faite par une synchronisation n'est ni lue ni touchée.
+   */
+  private async look(dir: AppDir, folder: FolderRow, ring: ProjectKeyring, check: () => void): Promise<CopyRow | null> {
+    const { folder_id: folderId } = folder;
+    const present = new Map<string, string>();
+    const until = Date.now() + LISTING_MS;
+    let all = true;
+    let former = 0;
+    for await (const name of dir.names()) {
+      check();
+      if (Date.now() > until) {
+        all = false;
+        break;
+      }
+      const copy = parseProjectCopyName(name);
+      if (copy) present.set(copy.fileId, name);
+      const keyOf = folderIdOfKeyFile(name);
+      if (keyOf !== null && keyOf !== folderId) former += 1;
+    }
+
+    // Écrite mais pas inscrite : l'arrêt est tombé entre les deux. Relue maintenant, elle compte ; illisible, elle part.
+    for (const c of this.inscribed(folderId).filter((r) => r.state === 'placing')) {
+      let copy: WholeReread | null = null;
+      try {
+        if (present.has(c.file_id)) copy = await rereadCopy(dir, c.file_name, ring, true, check);
+      } catch (e) {
+        if (!isUnbelievable(e)) throw e;
+        await dir.remove(c.file_name, null);
+        present.delete(c.file_id);
+      }
+      if (copy !== null) await this.inscribe(folderId, c.file_id, copy);
+      else if (all) await this.access.write(() => this.s.db.run('DELETE FROM project_copies WHERE file_id = ?', c.file_id));
+    }
+
+    const placed = this.placed(folderId);
+    const known = new Set(placed.map((c) => c.file_id));
+    if (all) {
+      const gone = placed.filter((c) => !present.has(c.file_id));
+      if (gone.some((c) => c === placed[0])) await this.lose(folderId, gone.map((c) => c.file_id));
+      else if (gone.length > 0) await this.access.write(() => gone.forEach((c) => this.s.db.run('DELETE FROM project_copies WHERE file_id = ?', c.file_id)));
+    }
+    let last = this.placed(folderId)[0] ?? null;
+    // Taille d'un coup d'œil ; le contenu entier est relu à la pose et quand la personne le demande.
+    if (last !== null && present.has(last.file_id) && (await dir.read(last.file_name, (_parts, size) => Promise.resolve(size)).catch((e: unknown) => (isUnbelievable(e) ? null : Promise.reject(e as Error)))) !== last.size) {
+      known.delete(last.file_id);
+      await this.lose(folderId, [last.file_id]);
+      last = this.placed(folderId)[0] ?? null;
+    }
+
+    const others: OtherProjectCopy[] = [];
+    let peeks = 0;
+    for (const [fileId, name] of present) {
+      if (known.has(fileId)) continue;
+      check();
+      if (++peeks > PEEKS_MAX) break;
+      const seen = await this.peek(dir, fileId, name, folder, ring);
+      if (seen === 'former') former += 1;
+      else if (seen !== null && !this.knows(seen.head)) others.push({ fileId, at: seen.at, by: seen.by });
+    }
+    others.sort((a, b) => b.at.localeCompare(a.at));
+    const text = JSON.stringify(others);
+    const before = this.folderRow(folderId);
+    if (all && (before?.others !== text || before.former_files !== former)) {
+      await this.access.write(() => this.s.db.run('UPDATE project_copy_folders SET others = ?, former_files = ? WHERE folder_id = ?', text, former, folderId));
+    }
+    return last;
+  }
+
+  /** En-tête d'une copie que la base n'a pas inscrite ; `former` : posée sous un ancien rattachement du dossier ; `null` : on n'en sait rien. */
+  private async peek(dir: AppDir, fileId: string, name: string, folder: FolderRow, ring: ProjectKeyring): Promise<{ at: string; by: string; head: string } | 'former' | null> {
+    const before = this.peeked.get(fileId);
+    if (before !== undefined) return before;
+    try {
+      const line = await sealedHeaderOf(dir, name);
+      if (line === null || line.id !== fileId || line.projectId !== folder.project_id) return null;
+      if (line.folderId !== folder.folder_id) return 'former';
+      const read = await rereadCopy(dir, name, ring, false);
+      if (read === null) return null;
+      const seen = { at: read.header.createdAt, by: read.header.createdBy.name, head: read.header.history.head?.eventId ?? NO_EVENT };
+      this.peeked.set(fileId, seen);
+      return seen;
+    } catch (e) {
+      if (!isUnbelievable(e)) throw e;
+      return null;
+    }
+  }
+
+  /** Note le passage de ce compte, et retient celui qu'un autre y a laissé. Un avis seulement : un échec ne retient pas la copie. */
+  private async passed(dir: AppDir, folderId: string, deposited: boolean, check: () => void): Promise<void> {
+    try {
+      const bytes = await dir.small(PROJECT_HOLDER_FILE, PROJECT_HOLDER_MAX_BYTES);
+      const found = bytes instanceof Buffer ? parseProjectHolder(bytes) : null;
+      // Illisible, ou venu d'un autre dossier : laissé tel quel.
+      if (bytes !== null && found?.folderId !== folderId) return;
+      const tag = this.tag(folderId);
+      const mine = found?.stationTag === tag && found.account === this.host.account;
+      if (found !== null && !mine) {
+        const text = JSON.stringify({ account: found.account, at: found.at } satisfies Pick<ProjectHolder, 'account' | 'at'>);
+        if (this.folderRow(folderId)?.holder !== text) await this.access.write(() => this.s.db.run('UPDATE project_copy_folders SET holder = ? WHERE folder_id = ?', text, folderId));
+      }
+      const at = this.s.now();
+      if (mine && !deposited && Math.abs(Date.parse(at) - Date.parse(found.at)) < COPY_TIMES.holderMs) return;
+      const holder: ProjectHolder = { format: PROJECT_HOLDER_FORMAT, formatVersion: 1, folderId, account: this.host.account, stationTag: tag, at };
+      await dir.write(PROJECT_HOLDER_FILE, [Buffer.from(`${JSON.stringify(holder, null, 2)}\n`, 'utf8')], { replace: found !== null, still: () => !this.s.isClosed });
+    } catch {
+      check();
+    }
+  }
+
+  /* ------------------------------------------------------------------ Base */
+
+  /** Poste, vu de ce dossier seulement : deux dossiers ne disent pas qu'ils servent au même ordinateur. */
+  tag(folderId: string): string {
+    return createHash('sha256').update(`project-os/project-copy-station/v1\n${folderId}\n${this.host.stationId}`).digest('hex').slice(0, 12);
+  }
+
+  private isLive(projectId: string): boolean {
+    return this.s.db.get('SELECT 1 AS x FROM projects WHERE id = ? AND deleted_at IS NULL', projectId) !== undefined;
+  }
+
+  private know(folder: FolderRow): void {
+    this.s.db.run(
+      `INSERT INTO project_copy_folders (folder_id, of_project, folder, real_folder, own_tag) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (folder_id) DO UPDATE SET folder = excluded.folder, real_folder = excluded.real_folder, own_tag = excluded.own_tag
+       WHERE folder IS NOT excluded.folder OR real_folder IS NOT excluded.real_folder OR own_tag IS NOT excluded.own_tag`,
+      folder.folder_id,
+      folder.project_id,
+      folder.folder,
+      folder.real_folder,
+      this.tag(folder.folder_id),
+    );
+  }
+
+  private async note(folder: FolderRow, wait: ProjectFolderCause | ProjectCopyWait | null): Promise<void> {
+    const before = this.folderRow(folder.folder_id);
+    if (before === null || before.waiting === wait) return;
+    await this.access.write(() => this.s.db.run('UPDATE project_copy_folders SET waiting = ?, waiting_since = ? WHERE folder_id = ?', wait, wait === null ? null : (before.waiting_since ?? this.s.now()), folder.folder_id));
+  }
+
+  private folderRow(folderId: string): CopyFolderRow | null {
+    return this.s.db.get<CopyFolderRow>('SELECT * FROM project_copy_folders WHERE folder_id = ?', folderId) ?? null;
+  }
+  private folderOf(projectId: string): CopyFolderRow | null {
+    const folder = this.access.row(projectId);
+    return folder && this.folderRow(folder.folder_id);
+  }
+
+  private inscribed(folderId: string): CopyRow[] {
+    return this.s.db.all<CopyRow>('SELECT * FROM project_copies WHERE folder_id = ? ORDER BY made_at DESC, rowid DESC', folderId);
+  }
+  private placed(folderId: string): CopyRow[] {
+    return this.inscribed(folderId).filter((c) => c.state === 'placed');
+  }
+
+  /** Cet événement est dans l'historique d'ici : la copie qui s'y arrête est un état passé de cette base. */
+  private knows(eventId: string | null): boolean {
+    return eventId === NO_EVENT || (eventId !== null && this.s.db.get('SELECT 1 AS x FROM events WHERE id = ?', eventId) !== undefined);
+  }
+
+  /** Dernier événement du projet qui va dans une copie. */
+  private headOf(projectId: string): string {
+    let before = Number.MAX_SAFE_INTEGER;
+    for (;;) {
+      const events = this.s.db.all<{ id: string; seq: number; action: string; entity_kind: string }>('SELECT id, seq, action, entity_kind FROM events WHERE project_id = ? AND seq < ? ORDER BY seq DESC LIMIT 20', projectId, before);
+      const found = events.find((e) => !isStationHistory(e, this.eventKinds));
+      if (found) return found.id;
+      if (events.length < 20) return NO_EVENT;
+      before = events[events.length - 1]!.seq;
+    }
+  }
+
+  private behind(projectId: string): boolean {
+    return this.isLive(projectId) && this.folderOf(projectId)?.head_event !== this.headOf(projectId);
+  }
+
+  /* ------------------------------------------------------------------ Écran */
+
+  /** D'après la base et la mémoire seules : jamais un appel au dossier. */
+  state(projectId: string): ProjectCopyState {
+    this.s.projects.get(projectId);
+    const folder = this.access.row(projectId);
+    const none: ProjectCopyState = { projectId, status: 'none', copyAt: null, waiting: null, late: false, others: [], lostAt: null, keyRefusal: null, holder: null, formerFiles: 0, running: false };
+    if (!folder) return none;
+    const running = this.running.has(projectId);
+    const row = this.folderRow(folder.folder_id);
+    const behind = this.behind(projectId);
+    const since = behind ? this.behindSince(projectId, row?.head_event ?? null, folder.chosen_at) : null;
+    const late = since !== null && Date.parse(this.s.now()) - Date.parse(since) >= COPY_TIMES.lateMs;
+    if (!row) return { ...none, status: 'never', late, running };
+    const seen = new Set(JSON.parse(row.seen) as string[]);
+    const holder = row.holder === null ? null : (JSON.parse(row.holder) as { account: string; at: string });
+    return {
+      projectId,
+      status: row.waiting !== null ? 'waiting' : row.copy_at === null ? 'never' : behind ? 'behind' : 'upToDate',
+      copyAt: row.copy_at,
+      waiting: row.waiting === null ? null : { cause: row.waiting, message: messageOf(row.waiting), since: row.waiting_since ?? this.s.now() },
+      late,
+      others: (JSON.parse(row.others) as OtherProjectCopy[]).filter((o) => !seen.has(o.fileId)),
+      lostAt: row.lost_at,
+      keyRefusal: this.keys.refusalOf(folder.folder_id),
+      holder: holder && { account: holder.account, sameAccount: holder.account === this.host.account, at: holder.at },
+      formerFiles: row.former_files,
+      running,
+    };
+  }
+
+  /** Date du premier changement qui n'est pas dans la dernière copie. */
+  private behindSince(projectId: string, head: string | null, chosenAt: string): string {
+    if (head === null) return chosenAt;
+    return this.s.db.get<{ at: string }>('SELECT at FROM events WHERE project_id = ? AND seq > COALESCE((SELECT seq FROM events WHERE id = ?), 0) ORDER BY seq LIMIT 1', projectId, head)?.at ?? chosenAt;
+  }
+
+  /** La personne a lu l'avis : ces copies restent dans le dossier et ne sont plus signalées ; de même pour une copie disparue. */
+  acknowledge(projectId: string): ProjectCopyState {
+    const row = this.folderOf(projectId);
+    if (row) {
+      const ids = (JSON.parse(row.others) as OtherProjectCopy[]).map((o) => o.fileId);
+      this.s.tx(() => this.s.db.run('UPDATE project_copy_folders SET seen = ?, lost_at = NULL, holder = NULL WHERE folder_id = ?', JSON.stringify(ids), row.folder_id));
+    }
+    return this.state(projectId);
+  }
+
+  /** Reprend la clé du dossier, puis dépose. Le refus éventuel est dans l'état rendu. */
+  async adoptKey(projectId: string): Promise<ProjectCopyState> {
+    await this.exclusive(() => this.keys.adopt(projectId));
+    return this.update(projectId);
+  }
+
+  async restoreKey(projectId: string): Promise<ProjectCopyState> {
+    await this.exclusive(() => this.keys.restore(projectId));
+    return this.update(projectId);
+  }
+
+  /** Retire les restes d'anciens rattachements, une fois la copie d'aujourd'hui relue en entier. */
+  async clearFormer(projectId: string): Promise<ProjectCopyState> {
+    const now = await this.update(projectId);
+    if (now.status !== 'upToDate') throw new PosError('CONFLICT', 'La copie du projet n’est pas à jour. Mettez-la à jour d’abord : les anciennes n’ont pas été retirées.');
+    await this.exclusive(async () => {
+      const folder = this.access.row(projectId);
+      if (!folder) return;
+      const done = await this.files.enter(folder, true, (dir) => withdrawFormer(this.s, dir, folder));
+      if ('waiting' in done) throw new PosError('CONFLICT', `${messageOf(done.waiting)} Des anciennes copies sont encore dans le dossier.`);
+    });
+    return this.update(projectId);
+  }
+}
+
+const isVaultLocked = (e: unknown): boolean => PosError.is(e) && (e.details as { vaultLocked?: unknown } | undefined)?.vaultLocked === true;
+
+/** L'erreur du coffre lui-même, que l'écran sait traduire en demande d'ouverture. */
+function vaultLocked(secrets: SecretStore): unknown {
+  try {
+    secrets.get('projectfile/signing-key');
+    return new Waits('signature');
+  } catch (e) {
+    return e;
+  }
+}
+
+function waitOf(e: unknown): ProjectCopyWait {
+  if (e instanceof Waits) return e.wait;
+  const reason = PosError.is(e) ? (e.details as { reason?: unknown } | undefined)?.reason : undefined;
+  if (reason === 'too_big') return 'tooBig';
+  if (reason === 'changed') return 'busy';
+  return isVaultLocked(e) || reason === 'signing_unavailable' ? 'signature' : 'failed';
+}
+
+const messageOf = (wait: ProjectFolderCause | ProjectCopyWait): string => (wait in PROJECT_COPY_WAITS ? PROJECT_COPY_WAITS[wait as ProjectCopyWait] : PROJECT_FOLDER_CAUSES[wait as ProjectFolderCause].message);

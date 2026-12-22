@@ -122,20 +122,29 @@ export class AppDir {
       if (cause !== null) throw new NotNow(cause);
       this.access.requireOwned();
       if (!opts.still() || !(await publish(temp, path, opts.replace))) return null;
+      await COPY_HOOKS.step?.('verify', path);
       return { size, sha256: hash.digest('hex') };
     } finally {
       await within(unlink(temp)).catch(() => undefined);
     }
   }
 
-  /** Retire un fichier dont le contenu est encore celui attendu. `false` : absent, ou changé depuis (il est alors gardé). */
-  async remove(name: string, sha256: string): Promise<boolean> {
+  /**
+   * Retire un fichier dont le contenu est encore celui attendu ; `null` : quel que soit son contenu (effacement demandé). `false` : absent,
+   * ou changé depuis (il est alors gardé).
+   */
+  async remove(name: string, sha256: string | null): Promise<boolean> {
     const path = this.path(name);
-    if ((await contentOf(path))?.sha256 !== sha256) return false;
+    if (sha256 !== null && (await contentOf(path))?.sha256 !== sha256) return false;
     this.access.requireOwned();
     await COPY_HOOKS.step?.('remove', path);
-    await within(unlink(path));
-    return true;
+    try {
+      await within(unlink(path));
+      return true;
+    } catch (e) {
+      if (isAbsent(e)) return false;
+      throw e;
+    }
   }
 }
 
