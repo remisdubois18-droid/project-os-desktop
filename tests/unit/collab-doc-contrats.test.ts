@@ -63,9 +63,10 @@ describe('formes validées avant l’écriture (modèles, packs)', () => {
     expect(templateRecordSchema.safeParse({ ...SAMPLES.template, version: templateVersion({ contentIndex: 1 }) }).success).toBe(false);
   });
 
-  it('modules/types.ts : le champ facultatif `locate` n’est posé que par le module des documents (DOC-1a)', () => {
+  it('modules/types.ts : `locate` seulement par les modules dont un fichier peut être dans le dossier d’un projet (D-485)', () => {
+    const outside = ['documents', 'cardfiles', 'meetings'];
     for (const m of BACKEND_MODULES) {
-      for (const d of m.replication?.managedFiles ?? []) if (m.id !== 'documents') expect(Object.keys(d), `${m.id}.${d.table}`).not.toContain('locate');
+      for (const d of m.replication?.managedFiles ?? []) if (!outside.includes(m.id)) expect(Object.keys(d), `${m.id}.${d.table}`).not.toContain('locate');
     }
     const docs = BACKEND_MODULES.find((m) => m.id === 'documents')!;
     expect((docs.replication?.managedFiles ?? []).some((d) => 'locate' in d)).toBe(true);

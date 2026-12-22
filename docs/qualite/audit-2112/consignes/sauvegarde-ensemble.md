@@ -24,7 +24,8 @@ Deux demandes, dans cet ordre.
 5. **Restaurer.** À l'identique ou comme copie : les projets sont rangés dans l'Espace de travail, et un dossier encore en place se reprend par « Choisir le dossier… » ou « Retrouver le dossier… ». Une copie restaurée est détachée : elle n'écrit dans aucun dossier de l'Espace de travail d'origine tant que la personne ne l'a pas rattachée, projet par projet. Prouve-le, y compris pour les comptes rendus validés et les retraits en attente.
 6. **Compte rendu de la sauvegarde** : ce qui est pris, ce qui ne l'est pas et pourquoi, projet par projet, en une phrase chacun. Rien n'est dit « sauvegardé » qui n'a pas été relu.
 7. **Dossier lent ou absent** : la sauvegarde programmée ne fige ni l'application ni sa fermeture ; elle passe au projet suivant. Sers-toi de l'accès borné existant et des mesures de `essai-dossier-partage`.
-8. **Sauvegarde d'un seul projet** : l'étude la propose, le propriétaire ne l'a pas demandée. Ne la construis pas. Dis en cinq lignes si elle sert encore à quelque chose à côté de l'archive à lire, du fichier d'échange et de la copie déposée dans le dossier.
+8. **Sauvegarde coupée au milieu** (demande 194) : le reste `.posbackup-en-cours-…` est retiré à la sauvegarde suivante, sans attendre que l'application soit relancée, et lui seul.
+9. **Sauvegarde d'un seul projet** : l'étude la propose, le propriétaire ne l'a pas demandée. Ne la construis pas. Dis en cinq lignes si elle sert encore à quelque chose à côté de l'archive à lire, du fichier d'échange et de la copie déposée dans le dossier.
 
 ### Demande B : la clé de secours ouvre les sauvegardes (après la réponse du propriétaire)
 
