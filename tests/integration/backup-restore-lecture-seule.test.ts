@@ -19,7 +19,7 @@
  * Windows avec le Node d'Electron (`ELECTRON_RUN_AS_NODE=1`), seul à montrer le défaut.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -78,7 +78,7 @@ import { BackendApp } from '../../src/backend/app/backend-app';
 import { WorkspaceContentStore } from '../../src/backend/content-store/store';
 import { restoreArchive } from '../../src/backend/modules/backup/archive';
 import { keptDbKey } from '../helpers/backend';
-import { cleanStaleTemps, MARKER_FILE } from '../../src/backend/modules/backup/operation';
+import { cleanStaleTemps, finishTemp, MARKER_FILE, writeMarker } from '../../src/backend/modules/backup/operation';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule } from '../../src/backend/modules/types';
 import { removeTreeSync, WORK_DIRECTORY_REMOVAL_ATTEMPTS } from '../../src/backend/util/files';
@@ -312,6 +312,25 @@ describe('M2 — cleanStaleTemps : restes d’une restauration interrompue (cont
     fault.locked = null;
     expect(cleanStaleTemps(parent, '.espace.restauration-')).toEqual([dir]);
     expect(existsSync(dir)).toBe(false);
+  });
+
+  it('fin d’une opération, contenu retenu : la marque reste, le dossier part même après un redémarrage', () => {
+    const parent = root();
+    fault.sorted = true;
+    const dir = join(parent, '.espace.restauration-fini');
+    mkdirSync(dir);
+    writeMarker(dir, 'sauvegarde');
+    writeFileSync(join(dir, 'retenu'), 'contenu de la personne');
+    fault.locked = /retenu$/;
+    finishTemp(dir);
+    const marker = JSON.parse(readFileSync(join(dir, MARKER_FILE), 'utf8')) as Record<string, unknown>;
+    // Redémarrage : le même reste, dont ce programme ne sait rien, marqué par un programme disparu.
+    const after = join(parent, '.espace.restauration-redemarre');
+    renameSync(dir, after);
+    writeFileSync(join(after, MARKER_FILE), JSON.stringify({ ...marker, pid: DEAD_PID }));
+    fault.locked = null;
+    expect(cleanStaleTemps(parent, '.espace.restauration-')).toEqual([after]);
+    expect(readdirSync(parent)).toEqual([]);
   });
 
   it('un lien au nom d’un reste est retiré lui-même, jamais suivi', () => {
