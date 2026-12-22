@@ -33,6 +33,8 @@
  */
 import { z } from 'zod';
 import { PERSON_NAME_MAX } from '../../people';
+import type { PersonTraces } from '../../people/everything';
+import { backupPassword } from './backup';
 import { idSchema, noParams, type ModuleApi } from './common';
 
 /** Autre écriture du nom d'une personne, posée par une fusion confirmée (`people.merge`, ou lien confirmé à un compte d'un autre nom). */
@@ -69,6 +71,8 @@ export interface PeopleState {
 }
 
 const name = z.string().trim().min(1, 'Le nom de la personne est obligatoire.').max(PERSON_NAME_MAX, `Le nom d’une personne tient en ${PERSON_NAME_MAX} signes au plus.`);
+
+const exportPath = z.string().min(1).max(4096);
 
 export const peopleParams = {
   'people.list': noParams,
@@ -107,7 +111,22 @@ export const peopleParams = {
   'people.unmarkDistinct': z.strictObject({ names: z.tuple([name, name]) }),
   /** D-319 — désigne la fiche « moi » de ce poste (la marque quitte l'ancienne). */
   'people.setMe': z.strictObject({ id: idSchema }),
+  /**
+   * FDP-08 (D-469) — « Tout ce qui la concerne » : données de l'espace qui citent la personne (nom et autres écritures), rattachées à sa
+   * fiche ou écrites par elle. Lecture seule ; `EVERYTHING_SHOWN_MAX` lignes rendues par famille, totaux entiers.
+   */
+  'people.everything': z.strictObject({ id: idSchema }),
+  /**
+   * FDP-08 — le même résultat, entier, écrit dans un fichier **chiffré** par mot de passe (`.posexport`, page lisible). Les données propres
+   * au poste (notes privées…) n'y sont pas. Inscrit au Journal sans le nom de la personne.
+   */
+  'people.exportEverything': z.strictObject({ id: idSchema, destination: exportPath, password: backupPassword, overwrite: z.boolean().optional() }),
+  /** FDP-08 — ouvre un fichier écrit par `people.exportEverything` et en écrit la page lisible, **en clair**, à l'emplacement choisi. */
+  'people.openEverything': z.strictObject({ path: exportPath, password: z.string().min(1).max(1024), destination: exportPath, overwrite: z.boolean().optional() }),
 };
+
+/** Lignes rendues à l'écran par famille de « Tout ce qui la concerne » : au-delà, l'écran dit combien restent, l'export les a toutes. */
+export const EVERYTHING_SHOWN_MAX = 200;
 
 export interface PeopleResults {
   'people.list': PeopleState;
@@ -119,6 +138,9 @@ export interface PeopleResults {
   'people.markDistinct': PeopleState;
   'people.unmarkDistinct': PeopleState;
   'people.setMe': PeopleState;
+  'people.everything': PersonTraces;
+  'people.exportEverything': { path: string; total: number; privateCount: number; replaced: boolean };
+  'people.openEverything': { path: string; replaced: boolean };
 }
 
 export type PeopleApi = ModuleApi<typeof peopleParams, PeopleResults>;

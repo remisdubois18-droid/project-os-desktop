@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { LOCAL_STT_PASSAGES_SUFFIX } from '../../../core/contracts/api/recordings';
 import { LOCAL_STT_DEFAULT_TIMEOUT_MS, LOCAL_STT_MODEL_FILES, LOCAL_STT_VAD_FILE } from '../../../core/providers/localStt';
 import { appIsPackaged } from '../../app/packaged';
-import { stationModelDir, stationModelReady } from './localModel';
+import { distrustStationModel, stationModelDir, stationModelReady, verifiedModelProblem } from './localModel';
 
 /** Dossier des réglages du poste (modèle rangé sur le poste, D-334) : posé par le module à la création des gestionnaires. */
 let stationDir: string | null = null;
@@ -291,10 +291,34 @@ async function exclusive<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * Modèle contrôlé avant usage (EFC-09 de l'audit du 21/12/2026) : ses fichiers sont dans un dossier que la session peut
+ * modifier, et l'état affiché n'en relit que la taille. Dans l'application installée, leurs empreintes sont relues une fois
+ * par lancement ; un modèle rangé sur le poste et devenu différent perd son témoin (l'écran propose de le réinstaller).
+ * Hors de l'application installée : rien n'est contrôlé (modèle d'essai), comme pour le script du moteur.
+ */
+async function trustedModelDir(): Promise<string | null> {
+  const dir = modelDir();
+  if (!dir || !appIsPackaged()) return dir;
+  const problem = await verifiedModelProblem(dir);
+  if (!problem) return dir;
+  if (problem.kind === 'unreadable') {
+    throw new LocalSttError('model_unreadable', `Le modèle de transcription n’a pas pu être lu (${problem.file}) : un autre programme l’utilise peut-être (antivirus, sauvegarde). Recommencez dans un instant.`);
+  }
+  const onStation = stationDir !== null && dir === stationModelDir(stationDir);
+  if (onStation) distrustStationModel(stationDir!);
+  throw new LocalSttError(
+    'model_modified',
+    `Le modèle de transcription a changé depuis son installation (${problem.file}) : il n’a pas été utilisé. ${onStation ? 'Téléchargez-le de nouveau, ou copiez-le depuis un dossier.' : 'Réinstallez Project OS pour le remettre en état.'}`,
+  );
+}
+
 /** Transcription par le moteur du poste ; `hooks` (facultatif) reçoit l'avancement et la fermeture d'annulation. */
 export async function runLocalTranscription(job: LocalSttJob, timeoutMs = LOCAL_STT_DEFAULT_TIMEOUT_MS, hooks: LocalSttHooks = {}): Promise<LocalSttOutput> {
   return exclusive(async () => {
-    const { line } = await spawnWorker({ mode: 'transcribe', engineDir: engineDir(), modelDir: modelDir(), ...job }, timeoutMs, hooks);
+    // Une annulation demandée pendant ce contrôle est gardée par le suivi : elle arrête le moteur dès son lancement.
+    const model = await trustedModelDir();
+    const { line } = await spawnWorker({ mode: 'transcribe', engineDir: engineDir(), modelDir: model, ...job }, timeoutMs, hooks);
     return (line.result ?? {}) as LocalSttOutput;
   });
 }
@@ -302,7 +326,7 @@ export async function runLocalTranscription(job: LocalSttJob, timeoutMs = LOCAL_
 /** Contrôle du moteur du poste (« test de connexion » d'une connexion locale) : fichiers, chargement, essai sur un court silence. */
 export async function localSelfTest(timeoutMs = 5 * 60 * 1000): Promise<{ ok: boolean; detail: string; engine: Record<string, unknown> | null }> {
   try {
-    const { line } = await spawnWorker({ mode: 'selftest', engineDir: engineDir(), modelDir: modelDir(), maxSeconds: 0, threads: 2 }, timeoutMs);
+    const { line } = await spawnWorker({ mode: 'selftest', engineDir: engineDir(), modelDir: await trustedModelDir(), maxSeconds: 0, threads: 2 }, timeoutMs);
     const r = line.result as { engine?: Record<string, unknown> } | undefined;
     // Les versions du moteur restent en donnée (`engine`), pas dans la phrase montrée.
     return { ok: true, detail: 'Le contrôle du moteur a réussi.', engine: r?.engine ?? null };

@@ -3,8 +3,6 @@
  * permissions, IPC), borne de charge utile et relevé des options de lancement affaiblissantes. Logique pure,
  * sans Electron (`src/main/trust.ts`).
  */
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -13,9 +11,7 @@ import {
   APP_WEAKENING_SWITCHES,
   devUrlOk,
   IPC_PARAMS_MAX_BYTES,
-  isAppFileUrl,
   isTrustedSender,
-  localFileRequestAllowed,
   measureIpcBytes,
   packagedLaunchRefusal,
   pageRequestRefused,
@@ -24,11 +20,12 @@ import {
 } from '../../src/main/trust';
 import { readFileSync } from 'node:fs';
 
-const appDir = mkdtempSync(join(tmpdir(), 'pos-appdir-'));
-const fileUrl = (p: string) => pathToFileURL(p).href;
+const APP = 'app://project-os/index.html';
+/** Fichier de l'interface elle-même, tel qu'il était ouvert avant SAP-11 : plus jamais de confiance. */
+const interfaceFile = pathToFileURL(join(__dirname, '../../dist/renderer/index.html')).href;
 /** Contexte « développement » (serveur Vite local) et « empaqueté » (aucune origine distante). */
-const dev = { devOrigin: 'http://localhost:5173', appDir };
-const prod = { devOrigin: null, appDir };
+const dev = { devOrigin: 'http://localhost:5173' };
+const prod = { devOrigin: null };
 
 describe('URL de développement (SEC-A-1)', () => {
   it('accepte http(s) sur une boucle locale avec un port explicite', () => {
@@ -55,33 +52,11 @@ describe('URL de développement (SEC-A-1)', () => {
   });
 });
 
-describe('URL « file: » de l’application (SEC-A-3)', () => {
-  it('accepte les fichiers sous le dossier applicatif (index.html et ressources)', () => {
-    expect(isAppFileUrl(fileUrl(join(appDir, 'renderer', 'index.html')), join(appDir, 'renderer'))).toBe(true);
-    expect(isAppFileUrl(fileUrl(join(appDir, 'renderer', 'assets', 'index.js')), join(appDir, 'renderer'))).toBe(true);
-  });
-
-  it('refuse tout fichier hors de l’application, les remontées et les autres protocoles', () => {
-    for (const u of [
-      fileUrl(join(tmpdir(), 'evil.html')),
-      fileUrl(join(appDir, '..', 'evil.html')),
-      'file:///etc/passwd',
-      `${fileUrl(appDir)}/../evil.html`,
-      `${fileUrl(appDir)}/%2e%2e/evil.html`,
-      'file://',
-      'pas une url',
-    ]) {
-      expect(isAppFileUrl(u, appDir), u).toBe(false);
-    }
-    expect(isAppFileUrl('https://localhost:5173/', appDir)).toBe(false);
-  });
-});
-
 describe('origine de confiance du canal privilégié (SEC-A-3)', () => {
-  it('en développement : origine exacte du serveur local ; « file: » confiné à l’application', () => {
+  it('en développement : origine exacte du serveur local et de l’interface, jamais « file: »', () => {
     expect(isTrustedSender('http://localhost:5173/', dev)).toBe(true);
     expect(isTrustedSender('http://localhost:5173/page?q=1#x', dev)).toBe(true);
-    expect(isTrustedSender(fileUrl(join(appDir, 'index.html')), dev)).toBe(true);
+    expect(isTrustedSender(APP, dev)).toBe(true);
     for (const bad of [
       'https://good.dev.evil.fr',
       'http://localhost:5173.evil.fr',
@@ -91,7 +66,7 @@ describe('origine de confiance du canal privilégié (SEC-A-3)', () => {
       'http://localhost:51730/',
       'http://localhost:51731/page',
       'https://localhost:5173/',
-      fileUrl(join(tmpdir(), 'evil.html')),
+      interfaceFile,
       'file:///etc/passwd',
       'about:blank',
       'data:text/html,<b>x</b>',
@@ -102,11 +77,11 @@ describe('origine de confiance du canal privilégié (SEC-A-3)', () => {
     }
   });
 
-  it('en empaqueté : aucune origine distante ; « file: » confiné à l’application', () => {
-    expect(isTrustedSender(fileUrl(join(appDir, 'renderer', 'index.html')), prod)).toBe(true);
+  it('en empaqueté : l’origine exacte de l’interface, ni « file: » ni origine distante', () => {
+    expect(isTrustedSender(APP, prod)).toBe(true);
+    for (const bad of ['app://project-os.evil/', 'app://evil/index.html', 'app://x@project-os/', 'app://project-os:80/', 'app:project-os', 'apps://project-os/', interfaceFile]) expect(isTrustedSender(bad, prod), bad).toBe(false);
     expect(isTrustedSender('http://localhost:5173/', prod)).toBe(false);
     expect(isTrustedSender('https://anything.example/', prod)).toBe(false);
-    expect(isTrustedSender(fileUrl(join(tmpdir(), 'evil.html')), prod)).toBe(false);
     expect(isTrustedSender('file:///etc/passwd', prod)).toBe(false);
   });
 });
@@ -163,7 +138,7 @@ describe('lancement de l’application installée avec des options affaiblissant
       expect(message).toContain('ne démarre donc pas');
     }
     expect(packagedLaunchRefusal(['remote-debugging-port', 'no-sandbox'], false)).toContain('--remote-debugging-port, --no-sandbox');
-    // Posée par Electron lui-même au lancement d'une interface `file:` (relevé sur le paquet Linux) : jamais refusée.
+    // Posée par Electron lui-même à chaque lancement (relevé sur le paquet Linux) : jamais refusée.
     expect(weakeningSwitchesPresent((s) => s === 'allow-file-access-from-files')).toEqual([]);
   });
   it('laisse démarrer sans option affaiblissante', () => {
@@ -190,13 +165,13 @@ describe('lancement de l’application installée avec des options affaiblissant
 });
 
 describe('requêtes de la fenêtre principale (SAP-10)', () => {
-  it('page installée : fichiers de l’interface seulement, aucune adresse réseau', () => {
-    expect(pageRequestRefused(fileUrl(join(appDir, 'index.html')), true, prod)).toBe(false);
-    expect(pageRequestRefused(fileUrl('/etc/passwd'), true, prod)).toBe(true);
+  it('page installée : l’interface seulement, aucun fichier du poste (SEC-N01, SAP-11), aucune adresse réseau', () => {
+    expect(pageRequestRefused(APP, true, prod)).toBe(false);
+    for (const u of [interfaceFile, 'file:///etc/passwd', 'FILE:///etc/passwd', ' file:///etc/passwd', 'file://serveur/partage/x', 'app://autre/index.html']) expect(pageRequestRefused(u, true, prod), u).toBe(true);
     for (const u of ['https://exemple.fr/x', 'http://127.0.0.1:8080/', 'ws://localhost:5173/', 'wss://exemple.fr/', 'ftp://exemple.fr/', 'pos-inconnu://x', 'pas une adresse']) {
       expect(pageRequestRefused(u, true, prod), u).toBe(true);
     }
-    for (const u of ['data:image/png;base64,AA==', 'blob:file:///0b3c', 'devtools://devtools/bundled/x.html']) expect(pageRequestRefused(u, true, prod), u).toBe(false);
+    for (const u of ['data:image/png;base64,AA==', 'blob:app://project-os/0b3c', 'devtools://devtools/bundled/x.html']) expect(pageRequestRefused(u, true, prod), u).toBe(false);
   });
   it('développement : l’origine exacte du serveur local (http et ws), rien d’autre', () => {
     expect(pageRequestRefused('http://localhost:5173/src/main.tsx', true, dev)).toBe(false);
@@ -205,33 +180,8 @@ describe('requêtes de la fenêtre principale (SAP-10)', () => {
     expect(pageRequestRefused('https://localhost:5173/', true, dev)).toBe(true);
     expect(pageRequestRefused('https://exemple.fr/', true, dev)).toBe(true);
   });
-  it('requête du processus principal (sans cadre ni origine) : laissée à ses règles, sauf un fichier hors de l’interface', () => {
+  it('requête du processus principal (sans cadre ni origine) : laissée à ses règles, sauf un fichier du poste', () => {
     expect(pageRequestRefused('https://mises-a-jour.exemple.fr/latest.json', false, prod)).toBe(false);
-    expect(pageRequestRefused(fileUrl('/etc/passwd'), false, prod)).toBe(true);
-  });
-});
-
-describe('lectures de fichiers locaux des fenêtres (SEC-N01, D-396)', () => {
-  it('admet les fichiers du dossier de l’interface seulement', () => {
-    expect(localFileRequestAllowed(fileUrl(join(appDir, 'index.html')), appDir)).toBe(true);
-    expect(localFileRequestAllowed(fileUrl(join(appDir, 'assets', 'police.woff2')), appDir)).toBe(true);
-  });
-  it('refuse tout autre fichier : poste, remontées, encodages, adresse illisible', () => {
-    for (const u of [
-      'file:///etc/hostname',
-      'file:///C:/Users/agent/Documents/note.docx',
-      fileUrl(join(appDir, '..', 'secret.txt')),
-      `${fileUrl(appDir)}/%2e%2e/secret.txt`,
-      `${fileUrl(`${appDir}-voisin`)}/index.html`,
-      'file://serveur/partage/fichier.txt',
-      'FILE:///etc/passwd',
-    ]) {
-      expect(localFileRequestAllowed(u, appDir), u).toBe(false);
-    }
-  });
-  it('ne décide pas des autres schémas (règle de la page et navigation)', () => {
-    for (const u of ['https://example.com/', 'http://localhost:5173/index.html', 'data:image/png;base64,AAAA', 'devtools://devtools/bundled/inspector.html']) {
-      expect(localFileRequestAllowed(u, appDir), u).toBeNull();
-    }
+    expect(pageRequestRefused('file:///etc/passwd', false, prod)).toBe(true);
   });
 });

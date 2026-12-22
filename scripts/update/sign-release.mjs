@@ -1,8 +1,12 @@
 #!/usr/bin/env node
 // Signe une version à publier (D-338) : écrit l'avis de version `project-os-update.json` à côté de l'installateur.
 //
-//   npm run update:sign -- <installateur .exe> [<second installateur .exe>] --key <clé privée> [--notes <fichier texte>] [--version X.Y.Z] [--date AAAA-MM-JJ]
+//   npm run update:sign -- <installateur .exe> [<second installateur .exe>] --key <clé privée> [--notes <fichier texte>] [--version X.Y.Z] [--date AAAA-MM-JJ] [--valable <jours>]
+//   npm run update:sign -- --renouveler <project-os-update.json> --key <clé privée> [--valable <jours>]
 //
+// Durée de validité (SAP-14, audit du 21/12/2026) : l'avis porte une date de fin signée, 30 jours après sa signature par défaut
+// (--valable, 1 à 90 jours). Passé ce jour, les postes le refusent. `--renouveler` re-signe l'avis de la version courante avec
+// une nouvelle date de fin, sans rien changer d'autre : l'avis d'avant doit être signé par la même clé.
 // Deux installateurs (D-334) : le léger (`Project-OS-Setup-X.Y.Z.exe`) et le complet (`…-complet.exe`), dans le même dossier ;
 // l'un ou les deux. Chaque poste prend celui de son édition.
 // La clé peut aussi être donnée par la variable PROJECT_OS_UPDATE_KEY_FILE. La version vient par défaut de package.json, et le
@@ -19,6 +23,9 @@ import { fileURLToPath } from 'node:url';
 import { checkSourcesTierces } from '../prepare-sources-tierces.mjs';
 
 const MANIFEST = 'project-os-update.json';
+/** Durée de validité par défaut : UPDATE_NOTICE_VALID_DAYS de src/core/updates/manifest.ts (tenu par l'essai d338). */
+const VALID_DAYS = 30;
+const MAX_VALID_DAYS = 90;
 const args = process.argv.slice(2);
 const opt = (name) => {
   const i = args.indexOf(name);
@@ -63,9 +70,19 @@ async function askHidden(prompt) {
   });
 }
 
-if (positional.length === 0 || positional.length > 2) fail('Indiquez l’installateur léger, le complet, ou les deux (.exe).');
+const renewed = args.includes('--renouveler') ? resolve(opt('--renouveler') ?? fail('Indiquez l’avis à renouveler (--renouveler <project-os-update.json>).')) : null;
+const validDays = args.includes('--valable') ? Number(opt('--valable')) : VALID_DAYS;
+if (!Number.isInteger(validDays) || validDays < 1 || validDays > MAX_VALID_DAYS) fail(`Durée de validité refusée (--valable : 1 à ${MAX_VALID_DAYS} jours).`);
+/** Dernier jour de validité, à l'heure locale de ce poste (AAAA-MM-JJ). */
+const expiresAt = (() => {
+  const d = new Date();
+  d.setDate(d.getDate() + validDays);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+})();
+if (renewed && positional.length > 0) fail('--renouveler reprend l’avis tel quel : n’indiquez pas d’installateur.');
+if (!renewed && (positional.length === 0 || positional.length > 2)) fail('Indiquez l’installateur léger, le complet, ou les deux (.exe).');
 const files = positional.map((p) => resolve(p));
-if (new Set(files.map((f) => dirname(f))).size !== 1) fail('Les deux installateurs doivent être dans le même dossier (l’avis est posé à côté).');
+if (!renewed && new Set(files.map((f) => dirname(f))).size !== 1) fail('Les deux installateurs doivent être dans le même dossier (l’avis est posé à côté).');
 const keyFile = opt('--key') ?? process.env.PROJECT_OS_UPDATE_KEY_FILE ?? fail('Indiquez la clé privée (--key ou PROJECT_OS_UPDATE_KEY_FILE).');
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const version = opt('--version') ?? JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
@@ -123,6 +140,33 @@ if (expiresField !== undefined) {
 }
 if (/role: 'secours'/.test(keyBlock)) console.warn(`ATTENTION : la clé ${keyId} est la clé de secours. Elle ne sert qu’à publier la version qui retire une clé perdue ou volée (docs/exploitation/MISES_A_JOUR.md).`);
 
+/** Signe `payload` (texte JSON exact), contrôle la signature et écrit l'avis dans `out`. */
+function writeNotice(payload, out) {
+  const signature = sign(null, Buffer.from(payload, 'utf8'), privateKey).toString('base64');
+  if (!verify(null, Buffer.from(payload, 'utf8'), publicKey, Buffer.from(signature, 'base64'))) fail('Vérification de la signature produite en échec.');
+  writeFileSync(out, `${JSON.stringify({ format: 1, keyId, payload, signature }, null, 2)}\n`);
+  console.log(`Avis de version écrit : ${out}`);
+  console.log(`  valable jusqu’au ${expiresAt} inclus ; à renouveler avant (npm run update:sign -- --renouveler <avis> --key <clé>), sinon les postes le refuseront`);
+  console.log(`  clé ${keyId}`);
+  if (!trusted.includes(`'${keyId}'`)) console.warn(`ATTENTION : la clé ${keyId} n'est pas dans src/main/updates/trusted-keys.ts : les postes installés refuseront cet avis.`);
+}
+
+if (renewed) {
+  let previous;
+  try {
+    previous = JSON.parse(readFileSync(renewed, 'utf8'));
+  } catch {
+    fail(`Avis illisible : ${renewed}`);
+  }
+  if (previous?.keyId !== keyId || typeof previous.payload !== 'string' || !verify(null, Buffer.from(previous.payload, 'utf8'), publicKey, Buffer.from(String(previous.signature), 'base64'))) {
+    fail('Cet avis n’est pas signé par cette clé, ou il a été modifié : rien n’a été renouvelé. Signez de nouveau la version avec ses installateurs.');
+  }
+  const content = JSON.parse(previous.payload);
+  writeNotice(JSON.stringify({ ...content, expiresAt }), renewed);
+  console.log(`  version ${content.version} renouvelée. Déposez cet avis à la place du précédent, dans le dossier ou à l’adresse de mise à jour.`);
+  process.exit(0);
+}
+
 const sourcesDir = resolve(opt('--sources') ?? join(dirname(files[0]), 'sources-tierces'));
 const testPins = process.env.PROJECT_OS_SOURCES_TIERCES_TEST_PINS;
 let sourceOptions;
@@ -137,14 +181,7 @@ if (testPins) {
 const sourceProblems = await checkSourcesTierces(sourcesDir, sourceOptions);
 if (sourceProblems.length > 0) fail(`Sources des logiciels libres incomplètes (${sourcesDir}) : signature refusée.\n- ${sourceProblems.join('\n- ')}\nPréparez-les : node scripts/prepare-sources-tierces.mjs --out ${join(dirname(files[0]), 'sources-tierces')}`);
 
-const payload = JSON.stringify({ product: 'project-os', version, publishedAt, notes, platform: 'win32-x64', installers });
-const signature = sign(null, Buffer.from(payload, 'utf8'), privateKey).toString('base64');
-if (!verify(null, Buffer.from(payload, 'utf8'), publicKey, Buffer.from(signature, 'base64'))) fail('Vérification de la signature produite en échec.');
 const out = join(dirname(files[0]), MANIFEST);
-writeFileSync(out, `${JSON.stringify({ format: 1, keyId, payload, signature }, null, 2)}\n`);
-
-console.log(`Avis de version écrit : ${out}`);
+writeNotice(JSON.stringify({ product: 'project-os', version, publishedAt, expiresAt, notes, platform: 'win32-x64', installers }), out);
 for (const [edition, i] of Object.entries(installers)) console.log(`  version ${version}, ${edition} : ${i.file}, ${i.size} octets, sha256 ${i.sha256}`);
-console.log(`  clé ${keyId}`);
-if (!trusted.includes(`'${keyId}'`)) console.warn(`ATTENTION : la clé ${keyId} n'est pas dans src/main/updates/trusted-keys.ts : les postes installés refuseront cet avis.`);
 console.log('Déposez le ou les installateurs, cet avis ET le dossier sources-tierces, ensemble, dans le dossier ou à l’adresse de mise à jour.');
