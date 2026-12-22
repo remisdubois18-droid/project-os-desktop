@@ -25,15 +25,15 @@ import { DEPARTURE_DAYS } from '../../src/core/domain/workday-words';
 import { calendarsOf } from '../../src/core/domain/workcal-resolve';
 import { createWorkCalendar } from '../../src/core/domain/workdays';
 import { canonicalRows } from '../../src/core/domain/project-relay';
-import { runDueRepeat, type DueRights } from '../../src/renderer/features/projects/views/automation-due';
+import { runDueRepeat } from '../../src/renderer/features/projects/views/automation-due';
 import { dueAdvanced, dueOffNote } from '../../src/renderer/features/projects/views/automation-due-messages';
 import { countedDateSaid, missedCreated } from '../../src/renderer/features/projects/views/automation-repeat-messages';
-import { createMissed, planOpenings, runOpening, type OpenRights } from '../../src/renderer/features/projects/views/automation-open';
+import { createMissed, planOpenings, runOpening } from '../../src/renderer/features/projects/views/automation-open';
 import { dueDaysFrom, readButtonContext } from '../../src/renderer/features/projects/views/automation-run';
 import { demenagementMethod, introduce, seedDemenagement, testEnv as f1aTestEnv, type TestEnv as F1aEnv } from './f1a-montage';
 import { call as rawCall, clockAt, relayKit, spaceFingerprint, type RelayKit, type Station } from './f3-montage';
 import { pathIn, setDay, takeAt } from './f3-retour-montage';
-import { callOf, context, publishWithOwner, READ, setup as execSetup, spy, VIEW } from './t11-exec-montage';
+import { callOf, context, publishWithOwner, setup as execSetup, spy, VIEW } from './t11-exec-montage';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 /* ------------------------------------------------------------------------------------------------ Phrases (fiche, mot pour mot ; ’ = U+2019) */
@@ -60,8 +60,6 @@ const station = 'poste-essai';
 const span = (from: string, to: string = from) => ({ from, to, part: 'day' as const });
 /** Appel non typé : le contrat d'avant le code ne connaît ni `'workday'` ni les champs de la marque. */
 const call = (app: BackendApp, method: string, params?: unknown): Promise<any> => (app.call as (m: string, p?: unknown) => Promise<unknown>)(method, params) as Promise<any>;
-const RIGHTS: OpenRights = { create: true, placeCard: true, readLabels: true, attachLabels: true, addEntries: true, edit: true, press: true };
-const DUE_RIGHTS: DueRights = { readLabels: true, readChecklist: true, attachLabels: true, addEntries: true, addLists: true, placeCard: true, reorder: true, create: true, archive: true, press: true };
 
 let env: TestEnv | undefined;
 let other: { cleanup(): void }[] = [];
@@ -398,7 +396,7 @@ describe('CAL-l 2.10 à 2.13 — ouverture et avance par l’écran sur le vrai 
     env = w.env;
     const tpl = await call(w.app, 'board.saveTemplate', { projectId: w.projectId, typeKey: 'action', title: 'Point', fields: {}, labelNames: [], entries: [] });
     const st = await call(w.app, 'automation.saveRepeat', { projectId: w.projectId, viewKey: VIEW, templateId: tpl.id, column: w.doing, unit: 'workday', every: 2, firstOn: '2026-08-03', dueOffset: null });
-    const out = await runOpening(callOf(w.app), { ctx: await context(w.app, w.projectId), repeats: st.cardRepeats, today: '2026-08-07', station, rights: RIGHTS });
+    const out = await runOpening(callOf(w.app), { ctx: await context(w.app, w.projectId), repeats: st.cardRepeats, today: '2026-08-07', station });
     expect(out.failures).toEqual([]);
     expect(out.created).toHaveLength(1);
     expect(out.created[0]).toMatchObject({ date: '2026-08-07' });
@@ -410,7 +408,7 @@ describe('CAL-l 2.10 à 2.13 — ouverture et avance par l’écran sur le vrai 
       'La date de « Point » (07/08/2026) est comptée en jours de travail (lundi à vendredi hors fériés, jours de départ).',
     );
     // Une seconde ouverture ne crée rien (une date n'est jamais refaite).
-    const again = await runOpening(callOf(w.app), { ctx: await context(w.app, w.projectId), repeats: (await call(w.app, 'automation.list', { projectId: w.projectId })).cardRepeats, today: '2026-08-07', station, rights: RIGHTS });
+    const again = await runOpening(callOf(w.app), { ctx: await context(w.app, w.projectId), repeats: (await call(w.app, 'automation.list', { projectId: w.projectId })).cardRepeats, today: '2026-08-07', station });
     expect(again.created).toEqual([]);
   });
 
@@ -419,14 +417,14 @@ describe('CAL-l 2.10 à 2.13 — ouverture et avance par l’écran sur le vrai 
     const rep = (await w.save({ unit: 'workday', every: 2, firstOn: '2026-08-03' })).cardRepeats;
     const def = (await call(w.app, 'projects.get', { id: w.projectId })).method.definition as MethodDefinition;
     const ctxOf = async (withDays: boolean) =>
-      readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Basile', read: READ, ...(withDays ? { dueDays: dueDaysFrom({ calendars: calendarsOf(await call(w.app, 'workcal.get')), readsPeople: false, me: 'Basile' }, w.today()) } : {}) });
-    const opened = await runOpening(callOf(w.app), { ctx: await ctxOf(true), repeats: rep, today: w.today(), station, rights: RIGHTS });
+      readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Basile', ...(withDays ? { dueDays: dueDaysFrom(calendarsOf(await call(w.app, 'workcal.get')), w.today()) } : {}) });
+    const opened = await runOpening(callOf(w.app), { ctx: await ctxOf(true), repeats: rep, today: w.today(), station });
     expect(opened.missed).toEqual([expect.objectContaining({ dates: ['2026-08-03', '2026-08-05'] })]);
     const none = spy(w.app);
-    const blind = await createMissed(none.call, { ctx: await ctxOf(false), repeats: (await w.list()).cardRepeats, today: w.today(), station, rights: RIGHTS, missed: opened.missed });
+    const blind = await createMissed(none.call, { ctx: await ctxOf(false), repeats: (await w.list()).cardRepeats, today: w.today(), station, missed: opened.missed });
     expect(none.count('automation.beginRun')).toBe(0);
     expect(blind.created).toEqual([]);
-    const made = await createMissed(callOf(w.app), { ctx: await ctxOf(true), repeats: (await w.list()).cardRepeats, today: w.today(), station, rights: RIGHTS, missed: opened.missed });
+    const made = await createMissed(callOf(w.app), { ctx: await ctxOf(true), repeats: (await w.list()).cardRepeats, today: w.today(), station, missed: opened.missed });
     expect(made.failures).toEqual([]);
     expect(made.created.map((c) => c.date)).toEqual(['2026-08-03', '2026-08-05']);
   });
@@ -438,13 +436,13 @@ describe('CAL-l 2.10 à 2.13 — ouverture et avance par l’écran sur le vrai 
     await call(w.app, 'workcal.setPerson', { account: null, name: 'Claire', rhythms: [], off: [span('2026-08-08', '2999-12-31')], worked: [] });
     w.day('2026-08-10');
     const def = (await call(w.app, 'projects.get', { id: w.projectId })).method.definition as MethodDefinition;
-    const ctxOf = async () => readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Claire', read: READ, dueDays: dueDaysFrom({ calendars: calendarsOf(await call(w.app, 'workcal.get')), readsPeople: false, me: 'Claire' }, w.today()) });
-    const opened = await runOpening(callOf(w.app), { ctx: await ctxOf(), repeats: (await w.list()).cardRepeats, today: w.today(), station, rights: RIGHTS });
+    const ctxOf = async () => readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Claire', dueDays: dueDaysFrom(calendarsOf(await call(w.app, 'workcal.get')), w.today()) });
+    const opened = await runOpening(callOf(w.app), { ctx: await ctxOf(), repeats: (await w.list()).cardRepeats, today: w.today(), station });
     expect(opened.failures).toEqual([]);
     expect(opened.created.map((c) => c.date)).toEqual(['2026-08-07']);
     expect(opened.missed).toEqual([expect.objectContaining({ dates: ['2026-08-06'], older: 0 })]);
     // Le bandeau est cliqué : la répétition est relue (la dernière carte faite est maintenant le 07) ; plus rien n'est dû, la suite est hors bornes.
-    const made = await createMissed(callOf(w.app), { ctx: await ctxOf(), repeats: (await w.list()).cardRepeats, today: w.today(), station, rights: RIGHTS, missed: opened.missed });
+    const made = await createMissed(callOf(w.app), { ctx: await ctxOf(), repeats: (await w.list()).cardRepeats, today: w.today(), station, missed: opened.missed });
     expect(made.failures).toEqual([]);
     expect(made.created.map((c) => c.date)).toEqual(['2026-08-06']);
     const said = missedCreated(made.created.map((c) => c.item.title));
@@ -453,45 +451,42 @@ describe('CAL-l 2.10 à 2.13 — ouverture et avance par l’écran sur le vrai 
     expect(w.db().all<{ occurrence_on: string }>(`SELECT occurrence_on FROM automation_runs WHERE source_kind = 'repeat' ORDER BY occurrence_on`).map((r) => r.occurrence_on)).toEqual(['2026-08-03', '2026-08-04', '2026-08-05', '2026-08-06', '2026-08-07']);
   });
 
-  it('2.11 [rouge attendu] compte qui ne lit pas les jours de la personne : aucune date calculée, aucun `automation.beginRun`, aucune manquée, la phrase est dite ; Claire, elle, crée la carte', async () => {
+  it('2.11 [rouge attendu] jours de travail non lus : aucune date calculée, aucun `automation.beginRun`, aucune manquée, la phrase est dite ; à l’ouverture suivante, jours lus, la carte est créée', async () => {
     const w = await world({ templateAssignee: 'Claire' });
     const id = (await w.save({ unit: 'workday', every: 2 })).cardRepeats[0].id as string;
     const def = (await call(w.app, 'projects.get', { id: w.projectId })).method.definition as MethodDefinition;
-    const ctxOf = async (me: string, readsPeople: boolean) => {
-      const calendars = calendarsOf(await call(w.app, 'workcal.get'));
-      return readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me, read: READ, dueDays: dueDaysFrom({ calendars, readsPeople, me }, w.today()) });
-    };
-    // Basile : son compte ne lit pas les jours de Claire.
-    const basile = await ctxOf('Basile', false);
+    const ctxOf = async (read: boolean) =>
+      readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Moi', dueDays: dueDaysFrom(read ? calendarsOf(await call(w.app, 'workcal.get')) : null, w.today()) });
+    const unread = await ctxOf(false);
     const repeats = (await w.list()).cardRepeats;
-    const planned = planOpenings(basile, repeats, w.today());
+    const planned = planOpenings(unread, repeats, w.today());
     expect(planned).toHaveLength(1);
     expect(planned[0]!.due).toBeNull();
     expect(planned[0]!.missed).toEqual([]);
-    expect(planned[0]!.notApplicable).toContain('se compte avec les jours de travail de Claire, que votre compte ne lit pas');
+    expect(planned[0]!.notApplicable).toContain('les jours de travail n’ont pas pu être lus');
     const s = spy(w.app);
-    const out = await runOpening(s.call, { ctx: basile, repeats, today: w.today(), station, rights: RIGHTS });
+    const out = await runOpening(s.call, { ctx: unread, repeats, today: w.today(), station });
     expect(s.count('automation.beginRun')).toBe(0);
     expect(out.created).toEqual([]);
     expect(out.missed).toEqual([]);
     expect(JSON.stringify(out)).not.toMatch(/jours de l’équipe|jours de départ/); // aucun repli sur les jours de l’équipe ni sur ceux du départ
     expect(w.db().all('SELECT id FROM automation_runs')).toEqual([]);
-    // Claire (son propre compte) la crée à son ouverture, avec ses jours : une personne n'a « ses » jours (origine « jours de Claire ») que si une ligne de jours est notée pour elle.
+    // Jours lus : la carte est créée avec les jours de Claire. Une personne n'a « ses » jours (origine « jours de Claire ») que si une ligne de jours est notée pour elle.
     await call(w.app, 'workcal.setPerson', { account: null, name: 'Claire', rhythms: [], off: [span('2026-09-01')], worked: [] });
-    const claire = await ctxOf('Claire', false);
-    const made = await runOpening(callOf(w.app), { ctx: claire, repeats, today: w.today(), station, rights: RIGHTS });
+    const read = await ctxOf(true);
+    const made = await runOpening(callOf(w.app), { ctx: read, repeats, today: w.today(), station });
     expect(made.created).toHaveLength(1);
     expect(JSON.stringify(made.created[0])).toContain('jours de Claire');
     expect(id).toBeTruthy();
   });
 
-  it('2.11 ter [témoin ; relance 2, Q2, QL-4] « Créer aussi les cartes manquées » avec des jours non lus (compte qui ne lit pas ceux de Claire) : aucune requête `automation.beginRun`, aucune carte', async () => {
+  it('2.11 ter [témoin ; relance 2, Q2, QL-4] « Créer aussi les cartes manquées » avec des jours non lus : aucune requête `automation.beginRun`, aucune carte', async () => {
     const w = await world({ templateAssignee: 'Claire' });
     const id = (await w.save({ unit: 'workday', every: 2 })).cardRepeats[0].id as string;
     const def = (await call(w.app, 'projects.get', { id: w.projectId })).method.definition as MethodDefinition;
-    const basile = await readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Basile', read: READ, dueDays: dueDaysFrom({ calendars: calendarsOf(await call(w.app, 'workcal.get')), readsPeople: false, me: 'Basile' }, w.today()) });
+    const unread = await readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Moi', dueDays: dueDaysFrom(null, w.today()) });
     const s = spy(w.app);
-    const out = await createMissed(s.call, { ctx: basile, repeats: (await w.list()).cardRepeats, today: w.today(), station, rights: RIGHTS, missed: [{ repeatId: id, title: 'Point', dates: ['2026-08-03', '2026-08-05'], older: 0 }] });
+    const out = await createMissed(s.call, { ctx: unread, repeats: (await w.list()).cardRepeats, today: w.today(), station, missed: [{ repeatId: id, title: 'Point', dates: ['2026-08-03', '2026-08-05'], older: 0 }] });
     expect(s.count('automation.beginRun')).toBe(0);
     expect(out.created).toEqual([]);
     expect(w.db().all('SELECT id FROM automation_runs')).toEqual([]);
@@ -502,16 +497,16 @@ describe('CAL-l 2.10 à 2.13 — ouverture et avance par l’écran sur le vrai 
     await w.save({ unit: 'workday', every: 2 });
     const def = (await call(w.app, 'projects.get', { id: w.projectId })).method.definition as MethodDefinition;
     const calendars = calendarsOf(await call(w.app, 'workcal.get'));
-    const ctx = await readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Basile', read: READ, dueDays: dueDaysFrom({ calendars, readsPeople: false, me: 'Basile' }, w.today()) });
-    const out = await runOpening(callOf(w.app), { ctx, repeats: (await w.list()).cardRepeats, today: w.today(), station, rights: RIGHTS });
+    const ctx = await readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Basile', dueDays: dueDaysFrom(calendars, w.today()) });
+    const out = await runOpening(callOf(w.app), { ctx, repeats: (await w.list()).cardRepeats, today: w.today(), station });
     expect(out.created).toHaveLength(1);
     expect(out.created[0]).toMatchObject({ date: '2026-08-07' });
     const b = await world({ templateAssignee: 'Basile' });
     await call(b.app, 'workcal.setPerson', { account: null, name: 'Basile', rhythms: [], off: [span('2026-09-01')], worked: [] }); // ses jours notés : origine « jours de Basile »
     await b.save({ unit: 'workday', every: 2 });
     const bdef = (await call(b.app, 'projects.get', { id: b.projectId })).method.definition as MethodDefinition;
-    const bctx = await readButtonContext(callOf(b.app), { projectId: b.projectId, viewKey: VIEW, def: bdef, me: 'Basile', read: READ, dueDays: dueDaysFrom({ calendars: calendarsOf(await call(b.app, 'workcal.get')), readsPeople: false, me: 'Basile' }, b.today()) });
-    const bout = await runOpening(callOf(b.app), { ctx: bctx, repeats: (await b.list()).cardRepeats, today: b.today(), station, rights: RIGHTS });
+    const bctx = await readButtonContext(callOf(b.app), { projectId: b.projectId, viewKey: VIEW, def: bdef, me: 'Basile', dueDays: dueDaysFrom(calendarsOf(await call(b.app, 'workcal.get')), b.today()) });
+    const bout = await runOpening(callOf(b.app), { ctx: bctx, repeats: (await b.list()).cardRepeats, today: b.today(), station });
     expect(bout.created).toHaveLength(1);
     expect(JSON.stringify(bout.created[0])).toContain('jours de Basile');
   });
@@ -527,11 +522,11 @@ describe('CAL-l 2.10 à 2.13 — ouverture et avance par l’écran sur le vrai 
     const advance = async () => {
       const state = await call(w.app, 'workcal.get');
       const def = (await call(w.app, 'projects.get', { id: w.projectId })).method.definition as MethodDefinition;
-      const ctx = await readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Moi', read: READ, dueDays: dueDaysFrom({ calendars: calendarsOf(state), readsPeople: true, me: 'Moi' }, w.today()) });
+      const ctx = await readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Moi', dueDays: dueDaysFrom(calendarsOf(state), w.today()) });
       await w.app.call('board.setDone', { itemId: card.id, done: true });
       const repeat = (await w.list()).dueRepeats[0];
       const item = await w.app.call('items.get', { id: card.id });
-      return { ctx, out: await runDueRepeat(callOf(w.app), { ctx, item, series, rule: { unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, today: w.today(), station, rights: DUE_RIGHTS }) };
+      return { ctx, out: await runDueRepeat(callOf(w.app), { ctx, item, series, rule: { unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, today: w.today(), station }) };
     };
     const { ctx, out } = await advance();
     expect(out.refusal).toBeNull();
@@ -549,10 +544,10 @@ describe('CAL-l 2.10 à 2.13 — ouverture et avance par l’écran sur le vrai 
     const card = await w.card('Rapport', '2026-08-07');
     const series = (await call(w.app, 'automation.setDueRepeat', { projectId: w.projectId, itemId: card.id, rule: { unit: 'workday', every: 2, anchorDay: 1 } })).dueRepeats[0].series as string;
     const def = (await call(w.app, 'projects.get', { id: w.projectId })).method.definition as MethodDefinition;
-    const ctx = await readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Moi', read: READ, dueDays: dueDaysFrom({ calendars: calendarsOf(await call(w.app, 'workcal.get')), readsPeople: true, me: 'Moi' }, w.today()) });
+    const ctx = await readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Moi', dueDays: dueDaysFrom(calendarsOf(await call(w.app, 'workcal.get')), w.today()) });
     await w.app.call('board.setDone', { itemId: card.id, done: true });
     const repeat = (await w.list()).dueRepeats[0];
-    const out = await runDueRepeat(callOf(w.app), { ctx, item: await w.app.call('items.get', { id: card.id }), series, rule: { unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, today: w.today(), station, rights: DUE_RIGHTS });
+    const out = await runDueRepeat(callOf(w.app), { ctx, item: await w.app.call('items.get', { id: card.id }), series, rule: { unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, today: w.today(), station });
     expect(out.refusal).toBeNull();
     expect(out.nextDue).toBe('2026-08-11');
     expect(out.counted).toEqual({ origin: DEPARTURE_DAYS });
@@ -561,7 +556,7 @@ describe('CAL-l 2.10 à 2.13 — ouverture et avance par l’écran sur le vrai 
     expect(said).not.toContain('tombe un jour non travaillé');
   });
 
-  it('2.13 bis [rouge attendu] compte qui ne lit pas les jours de la personne de la carte, ou jours non lus : rien n’avance, rien n’est écrit, la raison est dite', async () => {
+  it('2.13 bis [rouge attendu] jours non lus : rien n’avance, rien n’est écrit, la raison est dite', async () => {
     const w = await world({ templateAssignee: null, defaultAssignee: 'Claire' });
     const card = await w.card('Rapport', '2026-08-07');
     const series = (await call(w.app, 'automation.setDueRepeat', { projectId: w.projectId, itemId: card.id, rule: { unit: 'workday', every: 2, anchorDay: 1 } })).dueRepeats[0].series as string;
@@ -570,23 +565,17 @@ describe('CAL-l 2.10 à 2.13 — ouverture et avance par l’écran sur le vrai 
     const item = await w.app.call('items.get', { id: card.id });
     const rule = { unit: 'workday' as never, every: 2, anchorDay: 1 };
     const before = w.snapshot();
-    // Basile ne lit pas les jours des personnes ; la carte créée est celle de Claire.
-    const limited = await readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Basile', read: READ, dueDays: dueDaysFrom({ calendars: calendarsOf(await call(w.app, 'workcal.get')), readsPeople: false, me: 'Basile' }, w.today()) });
-    const refused = await runDueRepeat(callOf(w.app), { ctx: limited, item: { ...item, fields: { ...item.fields, responsable: 'Claire' } }, series, rule, today: w.today(), station, rights: DUE_RIGHTS });
-    expect(refused.started).toBe(false);
-    expect(refused.refusal).toMatch(/jours de travail de Claire/);
-    expect(w.snapshot()).toBe(before);
     // Jours non lus du tout.
-    const unread = await readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Moi', read: READ, dueDays: () => ({ ok: false, why: 'Les jours de travail n’ont pas pu être lus.' }) });
-    const none = await runDueRepeat(callOf(w.app), { ctx: unread, item, series, rule, today: w.today(), station, rights: DUE_RIGHTS });
+    const unread = await readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Moi', dueDays: () => ({ ok: false, why: 'Les jours de travail n’ont pas pu être lus.' }) });
+    const none = await runDueRepeat(callOf(w.app), { ctx: unread, item, series, rule, today: w.today(), station });
     expect(none.started).toBe(false);
     expect(none.refusal).toMatch(/jours de travail n’ont pas pu être lus/);
     expect(w.snapshot()).toBe(before);
     // Jours non lus (aucune lecture du tout) : la phrase vient du produit (`dueDaysFrom(null, …)`), pas de l’essai ; le refus est cette phrase, terminée par un point.
     const unreadDays = dueDaysFrom(null, w.today())('Claire');
     expect(unreadDays).toEqual({ ok: false, why: DUE_DAYS_UNREAD });
-    const unreadCtx = await readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Moi', read: READ, dueDays: dueDaysFrom(null, w.today()) });
-    const product = await runDueRepeat(callOf(w.app), { ctx: unreadCtx, item, series, rule, today: w.today(), station, rights: DUE_RIGHTS });
+    const unreadCtx = await readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Moi', dueDays: dueDaysFrom(null, w.today()) });
+    const product = await runDueRepeat(callOf(w.app), { ctx: unreadCtx, item, series, rule, today: w.today(), station });
     expect(product.started).toBe(false);
     expect(product.refusal).toBe(`${DUE_DAYS_UNREAD}.`);
     expect(w.snapshot()).toBe(before);
@@ -906,10 +895,10 @@ describe('CAL-l 2.23 — changer la façon de compter d’une échéance qui se 
     // Le 07, « Terminé » par l'écran sur le vrai module.
     w.day('2026-08-07');
     const def = (await call(w.app, 'projects.get', { id: w.projectId })).method.definition as MethodDefinition;
-    const ctx = await readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Moi', read: READ, dueDays: dueDaysFrom({ calendars: calendarsOf(await call(w.app, 'workcal.get')), readsPeople: true, me: 'Moi' }, '2026-08-07') });
+    const ctx = await readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Moi', dueDays: dueDaysFrom(calendarsOf(await call(w.app, 'workcal.get')), '2026-08-07') });
     await w.app.call('board.setDone', { itemId: card.id, done: true });
     const repeat = (await w.list()).dueRepeats[0];
-    const out = await runDueRepeat(callOf(w.app), { ctx, item: await w.app.call('items.get', { id: card.id }), series, rule: { unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, today: '2026-08-07', station, rights: DUE_RIGHTS });
+    const out = await runDueRepeat(callOf(w.app), { ctx, item: await w.app.call('items.get', { id: card.id }), series, rule: { unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, today: '2026-08-07', station });
     expect(out.nextDue).toBe('2026-08-11'); // 09 en jours du calendrier
   });
 

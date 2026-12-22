@@ -1,6 +1,6 @@
 /**
- * Données du bloc « Personnes reconnues » (F1B) : les personnes reconnues par ce poste et l'état du repère de cet ordinateur. Lecture
- * seule, par `call` ; une lecture vide ou en échec : rien n'est affiché. Aucune clé n'est créée par ces lectures.
+ * Données du bloc « Personnes reconnues » (F1B) : les personnes reconnues par ce poste et l'état du repère de cet ordinateur. Aucune clé
+ * n'est créée par ces lectures.
  */
 import type { ProjectSignerSelf, ProjectSignerView } from '../../../core/contracts/api/projectfile';
 import { call } from '../../api/client';
@@ -12,23 +12,9 @@ export interface SignersData {
   reload: () => void;
 }
 
-export function useSigners(enabled: boolean): SignersData {
-  const signers = useQuery(async () => {
-    if (!enabled) return [];
-    try {
-      return (await call('projectfile.signers', {})) ?? [];
-    } catch {
-      return [];
-    }
-  }, [enabled]);
-  const self = useQuery(async () => {
-    if (!enabled) return null;
-    try {
-      return await call('projectfile.signer', {});
-    } catch {
-      return null;
-    }
-  }, [enabled]);
+export function useSigners(): SignersData {
+  const signers = useQuery(() => call('projectfile.signers', {}), []);
+  const self = useQuery(() => call('projectfile.signer', {}), []);
   return {
     signers,
     self,

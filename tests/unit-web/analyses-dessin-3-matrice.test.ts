@@ -103,7 +103,7 @@ describe('AD-3 : à l’écran', () => {
   });
 
   it('« Dessin », barres : graphique de l’enveloppe à la place du tableau du score ; phrase de l’aide visible ; notes gardées', () => {
-    rememberChoice(null, { decision_matrix: 'drawing' });
+    rememberChoice({ decision_matrix: 'drawing' });
     const html = render(DATA);
     expect(html).toContain('data-chart="matrice-scores"');
     expect(html).not.toContain('data-matrice="score"');
@@ -115,7 +115,7 @@ describe('AD-3 : à l’écran', () => {
   });
 
   it('« Dessin », grille : grille à la place du tableau des notes en lecture ; note et sens écrits ; « — » neutre', () => {
-    rememberChoice(null, { decision_matrix: 'drawing', matrixDrawing: 'grid' });
+    rememberChoice({ decision_matrix: 'drawing', matrixDrawing: 'grid' });
     const html = render(DATA);
     expect(html).toContain('data-matrice="grille"');
     expect(html).not.toContain('data-matrice="notes"');
@@ -129,14 +129,14 @@ describe('AD-3 : à l’écran', () => {
   });
 
   it('« Dessin » en saisie : les listes de notes restent ; la grille vient en plus', () => {
-    rememberChoice(null, { decision_matrix: 'drawing', matrixDrawing: 'grid' });
+    rememberChoice({ decision_matrix: 'drawing', matrixDrawing: 'grid' });
     const html = render(DATA, true);
     expect(html).toContain('data-matrice="notes"');
     expect(html).toContain('data-matrice="grille"');
   });
 
   it('contenu refusé par le schéma strict : aucun dessin, phrase dite', () => {
-    rememberChoice(null, { decision_matrix: 'drawing' });
+    rememberChoice({ decision_matrix: 'drawing' });
     const bad: DecisionMatrixData = { ...DATA, criteria: [...DATA.criteria, { id: 'c3', label: 'Coût', weight: 1, direction: 'higher_better' }] };
     expect(validatedMatrix(bad)).toBeNull();
     const html = render(bad);

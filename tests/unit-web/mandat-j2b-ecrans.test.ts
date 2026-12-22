@@ -37,9 +37,8 @@ vi.mock('../../src/renderer/api/client', async (orig) => ({
   call: (m: string, p: unknown) => (m !== 'documents.readNative' && mocks.call.getMockImplementation() ? mocks.call(m, p) : mocks.readCall(m, p)),
 }));
 vi.mock('../../src/renderer/components/toast', () => ({ useToast: () => ({ success: () => undefined, info: () => undefined, error: () => undefined }) }));
-vi.mock('../../src/renderer/features/studio/ArchiveDialogs', () => ({ useCan: () => false }));
 
-const { StepDeliverables, evidenceText } = await import('../../src/renderer/features/studio/StepDeliverables');
+const { StepDeliverables } = await import('../../src/renderer/features/studio/StepDeliverables');
 const { ExpectedDocuments, readCarrierSections, readSectionsToWrite, whereToProvide } = await import('../../src/renderer/features/projects/ExpectedDocuments');
 const { loadVisaPanel, loadVisaSections } = await import('../../src/renderer/features/docreviews/VisaPanel');
 
@@ -65,7 +64,7 @@ beforeEach(() => {
 });
 
 describe('Studio — la case des réserves', () => {
-  const studio = (def: MethodDefinition, canEdit = true) => renderToStaticMarkup(createElement(StepDeliverables, { def, stepKey: def.phases[0]!.key, canEdit, onChange: () => undefined }));
+  const studio = (def: MethodDefinition) => renderToStaticMarkup(createElement(StepDeliverables, { def, stepKey: def.phases[0]!.key, onChange: () => undefined }));
 
   it('au niveau « visas » : la case est sous les rôles, non cochée par défaut, cochée quand la méthode exclut les réserves', () => {
     const off = studio(methode(VISA));
@@ -77,10 +76,8 @@ describe('Studio — la case des réserves', () => {
     expect(on.indexOf('Visa du rôle « Sponsor »')).toBeLessThan(on.indexOf(CASE));
   });
 
-  it('hors du niveau « visas », aucune case ; en lecture seule, l’option est dite', () => {
+  it('hors du niveau « visas », aucune case', () => {
     expect(studio(methode({ level: 'version' }))).not.toContain(CASE);
-    expect(studio(methode(EXCLU), false)).toContain(`preuve exigée : Visas nominatifs (Sponsor) sur la version courante — ${CASE}`);
-    expect(evidenceText(methode(VISA), methode(VISA).deliverables![0]!)).toBe('Visas nominatifs (Sponsor) sur la version courante');
   });
 });
 
@@ -165,7 +162,7 @@ describe('Encart « Visas » — sections à rédiger, le visa reste possible', 
   });
   const list = (circuits: DocReviewCircuit[]): DocReviewList => ({ documentId: 'd1', circuits });
   const props = (o: Partial<VisaPanelViewProps>): VisaPanelViewProps => ({
-    list: list([circuit()]), versions: [{ id: 'v1', version: 1 }, { id: 'v2', version: 2 }], currentVersion: 2, canWrite: true,
+    list: list([circuit()]), versions: [{ id: 'v1', version: 1 }, { id: 'v2', version: 2 }], currentVersion: 2,
     mode: { kind: 'idle' }, busy: false, error: null, fieldError: null, notice: null, onMode: () => undefined, onSubmit: () => undefined, ...o,
   });
   const html = (o: Partial<VisaPanelViewProps>) => renderToStaticMarkup(createElement(VisaPanelView, props(o)));
@@ -189,12 +186,6 @@ describe('Encart « Visas » — sections à rédiger, le visa reste possible', 
     expect(html({ sections: new Map([[2, 0]]) })).not.toContain('à rédiger');
     const past = html({ list: list([circuit({ id: 'c0', version: 1, state: 'closed', endedAt: '2026-12-07T11:00:00.000Z', endedByName: 'Claire' })]), sections: new Map([[1, 13]]) });
     expect(past).toContain('13 sections à rédiger dans la version 1');
-  });
-
-  it('accès limité : visas non lus par le compte — ni nombre ni version', () => {
-    const out = html({ list: null, versions: null, currentVersion: null, sections: new Map([[2, 3]]) });
-    expect(out).not.toContain('à rédiger');
-    expect(out).not.toContain('version 2');
   });
 });
 
@@ -261,11 +252,11 @@ describe('VisaPanel.load (relance 1) — l’encart se charge sans le nombre, le
   const MARK = '[Valeur absente : À rédiger — contexte]';
   const doc = (n: number) => ({ editable: true, blocks: Array.from({ length: n }, () => ({ kind: 'text', text: MARK, links: [{ key: 'k', text: MARK, missing: true }], spans: [] })) });
 
-  it('loadVisaPanel : circuits, versions et droit ; aucune lecture en blocs', async () => {
+  it('loadVisaPanel : circuits et versions ; aucune lecture en blocs', async () => {
     mocks.readCall.mockImplementation(async (m: string) => (m === 'docReview.list' ? list : m === 'documents.get' ? { versions, currentVersion: 2 } : null));
-    const loaded = await loadVisaPanel('p1', 'd1');
+    const loaded = await loadVisaPanel('d1');
     expect(mocks.readCall.mock.calls.map((c) => c[0])).toEqual(['docReview.list', 'documents.get']);
-    expect(loaded).toMatchObject({ list, currentVersion: 2, canWrite: true, versions: [{ id: 'v1', version: 1 }, { id: 'v2', version: 2 }, { id: 'v3', version: 3 }] });
+    expect(loaded).toMatchObject({ list, currentVersion: 2, versions: [{ id: 'v1', version: 1 }, { id: 'v2', version: 2 }, { id: 'v3', version: 3 }] });
   });
 
   it('loadVisaSections : version courante et versions à circuit (DOCX seulement) ; une version en panne n’est pas dite', async () => {
@@ -275,7 +266,7 @@ describe('VisaPanel.load (relance 1) — l’encart se charge sans le nombre, le
       if (p.versionId === 'v1') throw new Error('Le fichier de la version 1 a été altéré sur le disque.');
       return doc(p.versionId === 'v2' ? 11 : 13);
     });
-    const loaded = await loadVisaPanel('p1', 'd1');
+    const loaded = await loadVisaPanel('d1');
     mocks.readCall.mockClear();
     const sections = await loadVisaSections('p1', 'd1', loaded);
     // v3 n'est pas un DOCX : aucun appel ; v1 en panne : absente (jamais 0).
@@ -283,13 +274,16 @@ describe('VisaPanel.load (relance 1) — l’encart se charge sans le nombre, le
     expect(sections).toEqual(new Map([[2, 11]]));
   });
 
-  it('visas non lus (list null) ou versions non lues — aucune lecture du nombre', async () => {
-    mocks.readCall.mockResolvedValue(null);
-    const loaded = await loadVisaPanel('p1', 'd1');
-    expect(loaded).toEqual({ list: null, versions: null, currentVersion: null, canWrite: false, files: null });
+  it('visas ou versions en panne : l’encart échoue ; encart non chargé : aucune lecture du nombre', async () => {
+    for (const panne of ['docReview.list', 'documents.get']) {
+      mocks.readCall.mockImplementation(async (m: string) => {
+        if (m === panne) throw new Error('base verrouillée');
+        return list;
+      });
+      await expect(loadVisaPanel('d1'), panne).rejects.toThrow('base verrouillée');
+    }
     mocks.readCall.mockClear();
-    expect(await loadVisaSections('p1', 'd1', loaded)).toEqual(new Map());
-    expect(await loadVisaSections('p1', 'd1', { ...loaded, list: list as Souple, files: null })).toEqual(new Map());
+    expect(await loadVisaSections('p1', 'd1', undefined)).toEqual(new Map());
     expect(mocks.readCall).not.toHaveBeenCalled();
   });
 });

@@ -43,7 +43,7 @@ vi.mock('../../src/renderer/shell/menu/usePreferences', () => ({
 vi.mock('../../src/renderer/api/client', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   call: (m: string) => {
-    if (m !== 'timesheets.summary') return Promise.resolve(null);
+    if (m !== 'timesheets.summary') return Promise.resolve(['proposals.list', 'history.list'].includes(m) ? [] : null);
     Q.calledTimes = true;
     return Q.timesheets();
   },

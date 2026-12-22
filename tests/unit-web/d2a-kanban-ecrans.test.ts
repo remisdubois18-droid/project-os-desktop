@@ -1,6 +1,6 @@
 /**
  * D2a, étapes 4, 5, 7a et 7b : écrans du tableau, rendu statique (modèle : `d1b-kanban-ecrans.test.ts`). Étape 4 : pastilles
- * d'étiquette, bouton de la carte, fenêtre « Étiquettes », droits et repli de la lecture limitée.
+ * d'étiquette, bouton de la carte, fenêtre « Étiquettes ».
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -17,8 +17,6 @@ import { KanbanModeNote } from '../../src/renderer/features/projects/views/Kanba
 import { EMPTY_FILTER, type KanbanFilter } from '../../src/renderer/features/projects/views/kanban-filter';
 import { KanbanLimitConfirm, KanbanLimitDialog } from '../../src/renderer/features/projects/views/KanbanLimitDialog';
 import { limitSentenceFor } from '../../src/renderer/features/projects/views/use-limit-guard';
-import { limitAccess } from '../../src/renderer/features/projects/views/use-board-state';
-import { labelAccess } from '../../src/renderer/features/projects/views/use-labels-state';
 
 const INTERNAL = /(?<![\p{L}\p{N}])(?:workflows?|transitions?|rangs?|revs?|clés?|identifiants?|builtin|wip|tags?|badges?|labels?)(?![\p{L}\p{N}])|\(s\)/iu;
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ');
@@ -36,34 +34,14 @@ const state: LabelState = {
     { itemId: 'i2', labelId: 'l-client' },
   ],
 };
-const full = { canCreate: true, canAttach: true, canManage: true };
-const dialog = (o: Partial<{ state: LabelState; access: typeof full; initialEdit: string; initialRemove: string; item: { id: string; ref: string } }> = {}) =>
+const dialog = (o: Partial<{ state: LabelState; canEdit: boolean; initialEdit: string; initialRemove: string; item: { id: string; ref: string } }> = {}) =>
   renderToStaticMarkup(
     createElement(
       ToastProvider,
       null,
-      createElement(KanbanLabelsDialog, { item: o.item ?? { id: 'i1', ref: 'A-3' }, projectId: 'p', state: o.state ?? state, access: o.access ?? full, onClose: () => undefined, onState: () => undefined, ...(o.initialEdit ? { initialEdit: o.initialEdit } : {}), ...(o.initialRemove ? { initialRemove: o.initialRemove } : {}) }),
+      createElement(KanbanLabelsDialog, { item: o.item ?? { id: 'i1', ref: 'A-3' }, projectId: 'p', state: o.state ?? state, canEdit: o.canEdit ?? true, onClose: () => undefined, onState: () => undefined, ...(o.initialEdit ? { initialEdit: o.initialEdit } : {}), ...(o.initialRemove ? { initialRemove: o.initialRemove } : {}) }),
     ),
   );
-
-describe('droits des étiquettes (fonction pure)', () => {
-  const yes = { read: 'yes', create: 'yes', attach: 'yes', manage: 'yes' } as const;
-  it('compte qui lit et peut tout faire : créer, poser, gérer', () => {
-    expect(labelAccess({ readOnly: false, ...yes })).toEqual({ limited: false, canCreate: true, canAttach: true, canManage: true });
-  });
-  it('copie partielle ou projet non actif (lecture seule) : jamais de commande', () => {
-    expect(labelAccess({ readOnly: true, ...yes })).toEqual({ limited: false, canCreate: false, canAttach: false, canManage: false });
-  });
-  it('Contributeur : crée et pose, ne gère pas', () => {
-    expect(labelAccess({ readOnly: false, ...yes, manage: 'no' })).toEqual({ limited: false, canCreate: true, canAttach: true, canManage: false });
-  });
-  it('droit partiel ou refusé : aucune commande', () => {
-    expect(labelAccess({ readOnly: false, ...yes, create: 'partial', attach: 'no' })).toEqual({ limited: false, canCreate: false, canAttach: false, canManage: true });
-  });
-  it('lecture partielle ou refusée : repli, aucune commande', () => {
-    for (const read of ['no', 'partial'] as const) expect(labelAccess({ readOnly: false, ...yes, read })).toEqual({ limited: true, canCreate: false, canAttach: false, canManage: false });
-  });
-});
 
 describe('pastilles et bouton de la carte', () => {
   it('chaque pastille porte son nom écrit et sa couleur par la clé ; le groupe est annoncé', () => {
@@ -111,25 +89,21 @@ describe('fenêtre « A-3 — Étiquettes »', () => {
     for (const c of LABEL_COLORS) expect(text(html)).toContain(c.name);
     expect(text(html)).toContain('Créer et poser sur A-3');
   });
-  it('« Modifier » et « Retirer l’étiquette… » par ligne pour qui gère', () => {
+  it('« Modifier » et « Retirer l’étiquette… » par ligne', () => {
     const html = dialog();
     expect(html.match(/data-testid="label-edit"/g)).toHaveLength(2);
     expect(html.match(/data-testid="label-remove"/g)).toHaveLength(2);
     expect(text(html)).toContain('Modifier');
     expect(text(html)).toContain('Retirer l’étiquette…');
   });
-  it('commandes absentes sans le droit : Contributeur sans gestion, sans création, sans pose', () => {
-    const contributor = dialog({ access: { canCreate: true, canAttach: true, canManage: false } });
-    expect(contributor).not.toContain('data-testid="label-edit"');
-    expect(contributor).not.toContain('data-testid="label-remove"');
-    expect(text(contributor)).toContain('Créer et poser sur A-3');
-    const noCreate = dialog({ access: { canCreate: false, canAttach: true, canManage: false } });
-    expect(noCreate).not.toContain('Nouvelle étiquette');
-    expect(noCreate).not.toContain('type="radio"');
-    const noAttach = dialog({ access: { canCreate: true, canAttach: false, canManage: false } });
-    expect(noAttach).toContain('disabled');
-    expect(text(noAttach)).toContain('Créer l’étiquette');
-    expect(text(noAttach)).not.toContain('Créer et poser');
+  it('projet qui ne se modifie pas : ni création, ni modification, ni pose', () => {
+    const html = dialog({ canEdit: false });
+    expect(html).not.toContain('data-testid="label-edit"');
+    expect(html).not.toContain('data-testid="label-remove"');
+    expect(html).not.toContain('Nouvelle étiquette');
+    expect(html).not.toContain('type="radio"');
+    expect(text(html)).not.toContain('Créer et poser');
+    expect(html).toContain('disabled');
   });
   it('projet sans étiquette : l’invite à en créer une', () => {
     const html = dialog({ state: { projectId: 'p', labels: [], assignments: [] } });
@@ -199,7 +173,7 @@ describe('barre et fenêtre du filtre', () => {
     expect(text(html)).toContain('2 cartes masquées par le filtre');
   });
   it('deux lignes distinctes : la ligne du tableau (K-LIBRE : plus de colonnes masquées) et « cartes masquées par le filtre · Effacer »', () => {
-    const modeNote = renderToStaticMarkup(createElement(KanbanModeNote, { steps: true, methodName: 'Simple', limited: false }));
+    const modeNote = renderToStaticMarkup(createElement(KanbanModeNote, { steps: true, methodName: 'Simple', copy: false }));
     const filterBanner = bar({ filter: f({ text: 'x' }), hidden: 4 });
     expect(text(modeNote)).not.toContain('masquée');
     expect(text(modeNote)).not.toContain('Afficher');
@@ -223,19 +197,6 @@ describe('barre et fenêtre du filtre', () => {
 /* ------------------------------------------------------------------------------------------------ Étape 7a : limite de cartes */
 const header = (o: Partial<{ label: string; count: number; total: number; limit: number | null; provisional: boolean }> = {}) =>
   renderToStaticMarkup(createElement(KanbanColumnHeader, { label: o.label ?? 'En cours', count: o.count ?? 3, ...(o.total !== undefined ? { total: o.total } : {}), ...(o.limit !== undefined ? { limit: o.limit } : {}), ...(o.provisional ? { provisional: true } : {}) }));
-
-describe('droit de régler la limite (fonction pure)', () => {
-  it('compte qui lit et peut régler, projet actif : oui', () => {
-    expect(limitAccess({ readOnly: false, read: 'yes', limit: 'yes' })).toBe(true);
-  });
-  it('copie partielle, projet non actif, lecture limitée, droit partiel ou refusé : non', () => {
-    expect(limitAccess({ readOnly: true, read: 'yes', limit: 'yes' })).toBe(false);
-    expect(limitAccess({ readOnly: false, read: 'partial', limit: 'yes' })).toBe(false);
-    expect(limitAccess({ readOnly: false, read: 'no', limit: 'yes' })).toBe(false);
-    expect(limitAccess({ readOnly: false, read: 'yes', limit: 'partial' })).toBe(false);
-    expect(limitAccess({ readOnly: false, read: 'yes', limit: 'no' })).toBe(false);
-  });
-});
 
 describe('en-tête de colonne et limite', () => {
   it('sans limite : le nombre, inchangé ; aucun état de limite ; aucun bouton sans le droit', () => {

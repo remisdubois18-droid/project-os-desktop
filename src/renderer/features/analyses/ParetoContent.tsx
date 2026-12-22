@@ -10,8 +10,8 @@ import { computePareto, countableFields, countParetoFromItems, paretoCountProble
 import { Chart } from '../../components/chart/Chart';
 import { Button } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { localDayText, PARETO_MARKER_NOTE, PARETO_NO_ARCHIVE_READ, PARETO_PARTIAL_NOTE, PARETO_SCOPE_NOTE, percentText } from './analyses-text';
-import { loadArchivedIds, readsAllItems } from './data';
+import { localDayText, PARETO_MARKER_NOTE, PARETO_PARTIAL_NOTE, PARETO_SCOPE_NOTE, percentText } from './analyses-text';
+import { loadArchivedIds } from './data';
 import { paretoChartModel } from './pareto-chart';
 
 interface Props {
@@ -136,11 +136,6 @@ function ParetoCounter({ ctx, data, onChange }: { ctx: ProjectContext; data: Par
     setMessage(null);
     try {
       const archived = await loadArchivedIds(ctx.project.id);
-      if (archived === null) {
-        setMessage(PARETO_NO_ARCHIVE_READ);
-        return;
-      }
-      const full = await readsAllItems(ctx.project);
       const r = countParetoFromItems(ctx.method.definition, ctx.items, f.typeKey, f.fieldKey, archived, new Date().toISOString());
       if (!r) return;
       // Trop de catégories : dit tout de suite, rien n'est recopié ni regroupé (l'enregistrement le refuserait).
@@ -149,9 +144,9 @@ function ParetoCounter({ ctx, data, onChange }: { ctx: ProjectContext; data: Par
         setMessage(problem);
         return;
       }
-      onChange({ source: full ? r.source : { ...r.source, partial: true }, categories: r.categories });
+      onChange({ source: r.source, categories: r.categories });
       setMessage(
-        `${full ? '' : `${PARETO_PARTIAL_NOTE} `}${r.counted} ${r.counted > 1 ? 'éléments comptés' : 'élément compté'}${r.withoutValue > 0 ? `, dont ${r.withoutValue} sans valeur` : ''}${r.ignored > 0 ? ` ; ${r.ignored} écarté${r.ignored > 1 ? 's' : ''} (archivé ou à la corbeille)` : ''}. Enregistrez pour garder ce comptage.`,
+        `${r.counted} ${r.counted > 1 ? 'éléments comptés' : 'élément compté'}${r.withoutValue > 0 ? `, dont ${r.withoutValue} sans valeur` : ''}${r.ignored > 0 ? ` ; ${r.ignored} écarté${r.ignored > 1 ? 's' : ''} (archivé ou à la corbeille)` : ''}. Enregistrez pour garder ce comptage.`,
       );
     } catch {
       setMessage('Le comptage n’a pas pu lire les éléments archivés : réessayez.');

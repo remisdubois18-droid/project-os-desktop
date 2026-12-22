@@ -2,7 +2,6 @@
  * Carte « Exporter le dossier d'un projet » de l'écran « Sauvegarde et restauration » (mandat D-288, tranche s36a1, ligne
  * S36-a ; UC-03, UC-22, UC-27, UC-37 ; décisions D-302 et D-303).
  *
- * - Toujours montrée (V1 locale sans comptes ni droits, D-428).
  * - Un projet à la fois, choisi dans la liste des projets (projets à la corbeille exclus).
  * - « Dossier chiffré par un mot de passe (recommandé) » coché au départ ; mot de passe confirmé, jamais gardé.
  * - « Dossier en clair, lisible sans Project OS » : avertissement « Exporter le dossier en clair ? », « Exporter en clair » ou
@@ -249,9 +248,8 @@ export function DossierPlainWarning({ busy, onCancel, onConfirm }: { busy: boole
 export const dossierShortcutShown = (project: { copy?: unknown; deletedAt?: string | null }): boolean => !project.copy && !project.deletedAt;
 
 /**
- * Raccourci de la fiche du projet (s36a2) : **Exporter le dossier du projet…**, près de « Clôturer ». Montré seulement avec le
- * droit (V1 : toujours) ; ouvre la même fenêtre que la carte de « Sauvegarde et
- * restauration », projet déjà choisi.
+ * Raccourci de la fiche du projet : **Exporter le dossier du projet…**, près de « Clôturer ». Ouvre la même fenêtre que la
+ * carte de « Sauvegarde et restauration », projet déjà choisi.
  */
 export function ProjectDossierShortcut({ project }: { project: { id: string; name: string; copy?: unknown; deletedAt?: string | null } }) {
   const [open, setOpen] = useState(false);

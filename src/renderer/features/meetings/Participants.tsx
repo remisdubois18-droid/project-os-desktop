@@ -13,7 +13,8 @@ import { useState, type FormEvent } from 'react';
 import { ATTENDANCES, PARTICIPANT_EMAIL_MAX, type Attendance, type MeetingDetail, type Participant } from '../../../core/contracts/api/meetings';
 import { call } from '../../api/client';
 import { Badge, Button, ErrorBanner } from '../../components/ui';
-import { ATTENDANCE_LABELS, useRunner } from './common';
+import { ATTENDANCE_LABELS } from './common';
+import { useRunner } from '../../components/use-runner';
 
 export function Participants({ detail }: { detail: MeetingDetail }) {
   const [name, setName] = useState('');

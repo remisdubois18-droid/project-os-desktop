@@ -1,7 +1,7 @@
 /**
  * BAO-15, étape 2 — section « Dates réelles de fin », rendu réel (lectures simulées) : prévu (référence) / prévu (actuel)
- * / réel, écarts en jours de travail par `workdayGap` (lundi à vendredi, valeurs écrites à la main) ; sans le droit
- * `history.list`, pas de colonne « Fin réelle » ; sans jours de travail, aucun écart.
+ * / réel, écarts en jours de travail par `workdayGap` (lundi à vendredi, valeurs écrites à la main) ; sans jours de travail,
+ * aucun écart.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -26,7 +26,7 @@ vi.mock('../../src/renderer/api/hooks', async (orig) => ({
   },
 }));
 
-const { ActualEndsSection, NO_HISTORY_NOTE, PARTIAL_HISTORY_NOTE, TEAM_LOADING_NOTE } = await import('../../src/renderer/features/changes/ActualEndsSection');
+const { ActualEndsSection, TEAM_LOADING_NOTE, TEAM_UNREAD_NOTE } = await import('../../src/renderer/features/changes/ActualEndsSection');
 const { historyRefresh } = await import('../../src/renderer/features/changes/load-ends');
 const loadModule = await import('../../src/renderer/features/changes/load');
 
@@ -59,28 +59,6 @@ describe('dates réelles de fin', () => {
     expect(html).toContain('Fin réelle');
   });
 
-  it('sans le droit history.list : pas de colonne « Fin réelle », la phrase le dit', () => {
-    events = 'no';
-    const html = render();
-    expect(html).not.toContain('Fin réelle');
-    expect(html).not.toContain('data-col="reel"');
-    expect(html).toContain(NO_HISTORY_NOTE.replace(/’/g, '’'));
-    expect(cell(html, 'L1', 'reference')).toBe('26/02/2027');
-  });
-
-  it('droit partiel sur history.list : phrase distincte de l’absence de droit, pas de colonne', () => {
-    events = 'partial';
-    comparison = COMPARISON;
-    team = TEAM;
-    const html = render();
-    expect(html).not.toContain('data-col="reel"');
-    expect(html).toContain(PARTIAL_HISTORY_NOTE);
-    expect(html).not.toContain(NO_HISTORY_NOTE);
-    expect(PARTIAL_HISTORY_NOTE).not.toBe(NO_HISTORY_NOTE);
-    events = 'no';
-    expect(render()).toContain(NO_HISTORY_NOTE);
-  });
-
   it('jours de travail en cours de lecture : la phrase le dit, sans prétendre qu’ils ne se lisent pas ; non lus : pas « depuis ce poste »', () => {
     events = EVENTS;
     comparison = COMPARISON;
@@ -91,6 +69,7 @@ describe('dates réelles de fin', () => {
     expect(cell(loading, 'L1', 'ecart-actuel')).toBe('');
     team = null;
     const unread = render();
+    expect(unread).toContain(TEAM_UNREAD_NOTE);
     expect(unread).not.toContain('depuis ce poste');
     expect(unread).not.toContain(TEAM_LOADING_NOTE);
   });

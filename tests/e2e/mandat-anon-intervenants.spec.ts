@@ -106,7 +106,7 @@ test('VTT d’un partenaire, compte rendu publié, export anonymisé : « Paul D
     // Export anonymisé par l'écran de sauvegarde.
     await rubrique(page, 'Sauvegarde et restauration');
     await autresGestes(page);
-    await page.getByRole('checkbox', { name: /Anonymiser les données des autres comptes/ }).check();
+    await page.getByRole('checkbox', { name: /Anonymiser les données des autres personnes/ }).check();
     await page.getByRole('radio', { name: /En clair/ }).check();
     // Panne : fenêtre d'enregistrement annulée → rien n'est écrit, aucune erreur.
     const out = join(s.root, 'sorties', 'export-anonyme.json');
@@ -123,7 +123,7 @@ test('VTT d’un partenaire, compte rendu publié, export anonymisé : « Paul D
     const warning = page.getByRole('dialog', { name: 'Exporter en clair ?' });
     await expect(warning).toContainText('leurs noms seront remplacés par des pseudonymes');
     await warning.getByRole('button', { name: 'Exporter en clair' }).click();
-    await expect(page.getByText('Données exportées (en clair) (autres comptes anonymisés)')).toBeVisible();
+    await expect(page.getByText('Données exportées (en clair) (autres personnes anonymisées)')).toBeVisible();
     await shot(page, 'anon-intervenants-01-export');
 
     const raw = readFileSync(out, 'utf8');

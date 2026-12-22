@@ -19,12 +19,6 @@ export const NO_TRIAL_REMINDER = 'Vous n’avez pas encore essayé cette méthod
 export const TRY_FIRST_LABEL = 'Essayer d’abord';
 export const TRY_LABEL = 'Essayer ma méthode';
 
-/** Message d'un refus de publier : publier est réservé aux administrateurs. */
-export const PUBLISH_FORBIDDEN = 'Publier est réservé aux administrateurs : demandez à un administrateur de publier cette version.';
-export function publishErrorMessage(e: { code: string; message: string }): string {
-  return e.code === 'FORBIDDEN' ? PUBLISH_FORBIDDEN : e.message;
-}
-
 /** Marque d'une définition essayée : sa forme canonique, comparée à celle de la définition à publier. */
 export function triedMark(def: MethodDefinition): string {
   return canonicalJson(def);
@@ -78,7 +72,6 @@ export { statutsSansPrefixe } from '../../components/text';
 export const FRISE = {
   title: 'Frise des étapes',
   announcementLabel: 'Annonce de la frise',
-  empty: 'Aucune étape.',
   emptyEditable: 'Aucune étape : ajoutez la première.',
   add: 'Ajouter une étape',
   earlier: 'Déplacer l’étape plus tôt',

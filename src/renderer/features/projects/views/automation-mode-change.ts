@@ -7,13 +7,13 @@
 import type { CardRepeatRecord, DueRepeatRecord } from '../../../../core/contracts/api/automations';
 import { REPEAT_EVERY_MAX, RULE_EVERY_MESSAGE, repeatModeOf, type RepeatUnit } from '../../../../core/domain/automation-dates';
 import { datesDroppedByModeChange, MODE_SAME_CARD_MESSAGE, MODE_SAME_DUE_MESSAGE, modeChangeStart, readRepeat } from '../../../../core/domain/automation-repeat';
-import { DUE_DAYS_UNREAD, dueUnreadFor, type DueDaysResult } from '../../../../core/domain/automation-steps';
+import { DUE_DAYS_UNREAD, type DueDaysResult } from '../../../../core/domain/automation-steps';
 import { formatDateFr } from '../../../../core/domain/dates';
 import { isWorkday } from '../../../../core/domain/workdays';
 import { plural } from '../../../components/text';
-import { dueModeNext, dueModeUnreadPeople, DUE_MODE_UNREAD_DAYS } from './automation-due-messages';
+import { dueModeNext, DUE_MODE_UNREAD_DAYS } from './automation-due-messages';
 import {
-  frDates, listUnreadPeople, LIST_UNREAD_DAYS, modeUnreadPeople, MODE_UNREAD_DAYS, REPEAT_MODE_BANNER_FIRST, REPEAT_MODE_CREATE_FIRST,
+  frDates, LIST_UNREAD_DAYS, MODE_UNREAD_DAYS, REPEAT_MODE_BANNER_FIRST, REPEAT_MODE_CREATE_FIRST,
 } from './automation-repeat-messages';
 
 /**
@@ -62,23 +62,17 @@ export const otherModeUnits = (unit: RepeatUnit): RepeatUnit[] => (repeatModeOf(
 
 const everyValid = (n: number): boolean => Number.isInteger(n) && n >= 1 && n <= REPEAT_EVERY_MAX;
 
-/** Phrase quand les jours de travail ne se lisent pas : la personne que ce compte ne lit pas, ou les jours non lus du tout. */
-function unreadKind(days: DueDaysResult | null, who: string | null): { people: string | null } {
-  return { people: days !== null && !days.ok && who !== null && days.why === dueUnreadFor(who) ? who : null };
-}
-
 /** Aperçu du changement d'une carte qui se répète. Ne lève jamais. */
-export function previewRepeatModeChange(a: { repeat: CardRepeatRecord; newUnit: RepeatUnit; newEvery: number; today: string; who: string | null; days: DueDaysResult | null }): RepeatModePreview {
-  const { repeat, newUnit, newEvery, today, who, days } = a;
+export function previewRepeatModeChange(a: { repeat: CardRepeatRecord; newUnit: RepeatUnit; newEvery: number; today: string; days: DueDaysResult | null }): RepeatModePreview {
+  const { repeat, newUnit, newEvery, today, days } = a;
   if (!everyValid(newEvery)) return { ok: false, sentence: RULE_EVERY_MESSAGE };
   if (repeatModeOf(newUnit) === repeatModeOf(repeat.unit)) return { ok: false, sentence: MODE_SAME_CARD_MESSAGE };
   const old = readRepeat(repeat.unit, repeat.every, repeat.firstOn, repeat.dueOffset);
   if (!old) return { ok: false, sentence: MODE_SAME_CARD_MESSAGE };
   const toWork = repeatModeOf(newUnit) === 'workday';
   const read = days !== null && days.ok ? days : null;
-  const kind = unreadKind(days, who);
   // Vers les jours de travail : sans jours lus, aucune date n'est calculée et le changement n'est pas proposé (D-184 QL-4).
-  if (toWork && read === null) return { ok: false, sentence: kind.people !== null ? modeUnreadPeople(kind.people) : MODE_UNREAD_DAYS };
+  if (toWork && read === null) return { ok: false, sentence: MODE_UNREAD_DAYS };
   const start = modeChangeStart({ unit: newUnit, every: newEvery }, { firstOn: repeat.firstOn, lastOn: repeat.lastOn }, today, toWork ? read!.calendar : null);
   if (!start.ok) return { ok: false, sentence: start.why };
   const nonWorkday = toWork && !isWorkday(read!.calendar, start.firstOn);
@@ -98,7 +92,7 @@ export function previewRepeatModeChange(a: { repeat: CardRepeatRecord; newUnit: 
       sentences.push(`Ces dates n’ont pas donné de carte et ne seront plus proposées : ${frDates(dropped.dates)}${dropped.older > 0 ? ` et ${plural(dropped.older, 'autre plus ancienne', 'autres plus anciennes')}` : ''}.`);
       sentences.push(REPEAT_MODE_CREATE_FIRST);
     }
-  } else if (dropped.why === DUE_DAYS_UNREAD) sentences.push(kind.people !== null ? listUnreadPeople(kind.people) : LIST_UNREAD_DAYS);
+  } else if (dropped.why === DUE_DAYS_UNREAD) sentences.push(LIST_UNREAD_DAYS);
   // Relance 1, R6 : toute autre raison (bornes, trop de dates) est dite telle quelle, jamais « Les jours de travail n’ont pas pu être lus ».
   else sentences.push(dropped.why);
   sentences.push(REPEAT_MODE_BANNER_FIRST);
@@ -138,19 +132,16 @@ export type DueModePreview =
 
 /**
  * Aperçu du changement d'une échéance qui se répète : rien n'est calculé (l'échéance de la carte ne bouge pas ; la prochaine avance compte avec la nouvelle façon).
- * Vers les jours de travail, un compte qui ne lit pas les jours de la personne de la carte reste autorisé, et la fenêtre dit que l'échéance n'avancera pas depuis ce compte.
+ * Vers les jours de travail, des jours illisibles n'empêchent pas le changement : la fenêtre dit que l'échéance n'avancera pas.
  */
-export function previewDueModeChange(a: { repeat: DueRepeatRecord; dueOn: string; newUnit: RepeatUnit; newEvery: number; who: string | null; days: DueDaysResult | null }): DueModePreview {
-  const { repeat, dueOn, newUnit, newEvery, who, days } = a;
+export function previewDueModeChange(a: { repeat: DueRepeatRecord; dueOn: string; newUnit: RepeatUnit; newEvery: number; days: DueDaysResult | null }): DueModePreview {
+  const { repeat, dueOn, newUnit, newEvery, days } = a;
   if (!everyValid(newEvery)) return { ok: false, sentence: RULE_EVERY_MESSAGE };
   if (repeatModeOf(newUnit) === repeatModeOf(repeat.unit)) return { ok: false, sentence: MODE_SAME_DUE_MESSAGE };
   const toWork = repeatModeOf(newUnit) === 'workday';
   const read = days !== null && days.ok ? days : null;
   const sentences = [dueModeNext(toWork ? 'workday' : 'calendar', toWork && read ? read.origin : null, dueOn)];
-  if (toWork && read === null) {
-    const kind = unreadKind(days, who);
-    sentences.push(kind.people !== null ? dueModeUnreadPeople(kind.people) : DUE_MODE_UNREAD_DAYS);
-  }
+  if (toWork && read === null) sentences.push(DUE_MODE_UNREAD_DAYS);
   return { ok: true, sentences, request: { rule: { unit: newUnit, every: newEvery, anchorDay: Number(dueOn.slice(8, 10)) || repeat.anchorDay }, paused: repeat.paused, modeChange: true } };
 }
 

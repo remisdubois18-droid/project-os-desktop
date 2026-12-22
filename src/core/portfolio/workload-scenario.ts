@@ -99,7 +99,8 @@ interface Working {
 
 const span = (s: { start: string | null; end: string | null }): string =>
   s.start && s.end && s.start !== s.end ? `du ${formatDateFr(s.start)} au ${formatDateFr(s.end)}` : s.end || s.start ? `le ${formatDateFr(s.end ?? s.start)}` : 'sans date';
-const plural = (n: number, one: string, many: string) => `${formatAmount(n)} ${n >= 2 ? many : one}`;
+/** Quantité (jours, heures) : pluriel à partir de deux, nombre écrit à la française — pas la règle des nombres entiers de `domain/text.ts`. */
+const amount = (n: number, one: string, many: string) => `${formatAmount(n)} ${n >= 2 ? many : one}`;
 
 /** Clé du champ personne de la charge d'un type (`resourceField`, sinon rôle « personne responsable »), comme la règle de l'onglet « Charge ». */
 function resourceKeyOf(def: WorkloadProjectInput['def'], typeKey: string): string | undefined {
@@ -273,7 +274,7 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
           slipped.add(hit.item.id);
         }
         if (count === 0) refused.push({ index, text: `${label} non simulé : aucun élément déplacé de cette unité n’est lu par votre compte.` });
-        else applied.push({ index, text: `Glissement simulé aux dates du plan : ${plural(count, 'élément déplacé', 'éléments déplacés')}.`, warning: null });
+        else applied.push({ index, text: `Glissement simulé aux dates du plan : ${amount(count, 'élément déplacé', 'éléments déplacés')}.`, warning: null });
         return;
       }
       const found = findItem(work, change.itemId);
@@ -390,7 +391,7 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
       const before = { start: task.start, end: task.end };
       writeSpan(input, item, start, end);
       touch(w, item.id);
-      const text = `repoussé de ${plural(change.workdays, 'jour de travail', 'jours de travail')}, ${span({ start, end })} (avant : ${span(before)})`;
+      const text = `repoussé de ${amount(change.workdays, 'jour de travail', 'jours de travail')}, ${span({ start, end })} (avant : ${span(before)})`;
       addMove(projectId, { itemId: item.id, ref: item.ref, title: item.title, role: 'lead', before, after: { start, end }, text });
       for (const s of plan.shifts) {
         const follower = w.items.find((i) => i.id === s.id);
@@ -405,7 +406,7 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
           role: t.milestone ? 'milestone' : 'follower',
           before: { start: t.start, end: t.end },
           after: { start: s.start, end: s.end },
-          text: `${t.milestone ? 'jalon repoussé' : 'tâche qui suit repoussée'} de ${plural(s.days, 'jour de travail', 'jours de travail')}, ${span({ start: s.start, end: s.end })} (avant : ${span({ start: t.start, end: t.end })})`,
+          text: `${t.milestone ? 'jalon repoussé' : 'tâche qui suit repoussée'} de ${amount(s.days, 'jour de travail', 'jours de travail')}, ${span({ start: s.start, end: s.end })} (avant : ${span({ start: t.start, end: t.end })})`,
         });
       }
       for (const k of plan.kept) {

@@ -3,9 +3,9 @@ import { identicalCopyExtension, OFFICE_EXPORTS, officeExportsFor, type OfficeEx
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { call } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
-import type { useRunner } from './common';
+import type { Runner } from '../../components/use-runner';
 
-export function ExportOfficeAction({ documentId, versionId, version, fileName, title, runner }: { documentId: string; versionId: string; version: number; fileName: string; title: string; runner: ReturnType<typeof useRunner> }) {
+export function ExportOfficeAction({ documentId, versionId, version, fileName, title, runner }: { documentId: string; versionId: string; version: number; fileName: string; title: string; runner: Runner }) {
   const formats = officeExportsFor(fileName);
   const [open, setOpen] = useState(false);
   const [format, setFormat] = useState<OfficeExportFormat>(formats[0] ?? 'doc');
@@ -42,7 +42,7 @@ export function ExportOfficeAction({ documentId, versionId, version, fileName, t
  * format, à l'emplacement choisi (pour un destinataire), sans programme tiers (`documents.exportNative`, format `original`). Nom
  * proposé et filtre : extension de la version (`identicalCopyExtension`) ; jamais dans l'espace, remplacement confirmé (R-41).
  */
-export function ExportCopyAction({ documentId, versionId, version, fileName, title, runner }: { documentId: string; versionId: string; version: number; fileName: string; title: string; runner: ReturnType<typeof useRunner> }) {
+export function ExportCopyAction({ documentId, versionId, version, fileName, title, runner }: { documentId: string; versionId: string; version: number; fileName: string; title: string; runner: Runner }) {
   const extension = identicalCopyExtension(fileName);
   const { run, busy } = runner;
   const label = extension ? `Exporter une copie (${extension})…` : 'Exporter une copie…';

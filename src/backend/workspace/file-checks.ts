@@ -19,6 +19,7 @@ import { join } from 'node:path';
 import type { Db } from '../db/sqlite';
 import { writeFileAtomic } from '../util/files';
 import { attachmentFiles, damagedFilesOf, requiredFiles, setDamagedFiles, type FileProblem, type FileProblemKind, type RequiredFile, type SkippedDocuments } from './integrity';
+import { sha256 } from '../util/hash';
 
 export const VERIFIED_FILES_FILE = 'fichiers-verifies.json';
 const VERSION = 1;
@@ -26,7 +27,7 @@ const VERSION = 1;
 const MAX_ENTRIES_PER_WORKSPACE = 50_000;
 
 /** Clé d'un chemin dans la mémoire : son empreinte, pour ne pas écrire le nom du fichier dans les réglages du poste. */
-const keyOf = (path: string): string => createHash('sha256').update(path).digest('hex').slice(0, 32);
+const keyOf = (path: string): string => sha256(path).slice(0, 32);
 
 /** Repère d'un fichier dont ce poste a vérifié l'empreinte : taille, dates (ms) et empreinte vérifiée. */
 type Stamp = [size: number, mtimeMs: number, ctimeMs: number, sha256: string];

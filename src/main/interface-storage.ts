@@ -40,7 +40,6 @@
  * la même page vide, servie depuis la mémoire (vaut aussi quand le fusible `GrantFileProtocolExtraPrivileges` est coupé).
  * L'adresse ouverte est celle qu'avait l'interface, car Chromium garde le zoom d'une page `file:` à son adresse entière.
  */
-import { createHash } from 'node:crypto';
 import { closeSync, existsSync, fsyncSync, openSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -48,6 +47,7 @@ import { WebContentsView, type Session, type WebContents } from 'electron';
 import { errorFieldsOf, logTech } from '../backend/app/tech-log';
 import { renameWithRetrySync } from '../backend/util/files';
 import { INTERFACE_HOST, INTERFACE_SCHEME } from './interface-protocol';
+import { sha256 } from '../backend/util/hash';
 
 export const ORIGIN_STATE_FILE = 'interface-origin.json';
 /** Valeurs de l'interface gardées à part pendant le nettoyage : préférences seulement, jamais un texte de réunion. */
@@ -114,7 +114,7 @@ export interface StoragePage {
 
 type Entries = [string, string][];
 
-const digestOf = (entries: Entries): string => createHash('sha256').update(JSON.stringify(entries)).digest('hex');
+const digestOf = (entries: Entries): string => sha256(JSON.stringify(entries));
 
 /** Valeurs de la page ouverte, triées par clé. */
 async function readEntries(page: StoragePage): Promise<Entries> {

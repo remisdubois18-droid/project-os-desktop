@@ -4,7 +4,7 @@
  * touchés, lien vers l'historique — avec un rappel quand l'accès au réseau de l'extension était en vigueur pendant une
  * partie de l'exécution. Rien n'est affiché quand rien n'a été appliqué ; tant qu'un accord réseau est en vigueur,
  * rien ne peut être appliqué (SEC-G-1, CH-86 : acceptation humaine consignée exigée). Référence et titre des objets
- * lus par l'interface sous le compte.
+ * lus par l'interface.
  */
 import { useContext } from 'react';
 import type { ExtensionAppliedWrites } from '../../../core/contracts/api/extensions';
@@ -47,16 +47,11 @@ export function AppliedWritesNotice({
         {when ? `par l’exécution du ${when}` : 'par cette exécution'} (politique « Appliquer sans confirmation ») ; chacune est tracée dans
         l’historique.
       </p>
-      {applied.items.length === 0 ? (
-        // Exécution masquée pour ce compte (décision SEC-2) : le nombre reste, les objets écrits ne sont pas présentés.
-        <p className="small">Objets écrits non présentés : cette exécution a touché un élément ou un projet que ce compte ne lit pas.</p>
-      ) : (
-        <ul>
-          {applied.items.slice(0, APPLIED_ITEMS_SHOWN).map((i) => (
-            <AppliedItem key={i.itemId} itemId={i.itemId} projectId={i.projectId} kind={(i.kinds?.length ? i.kinds : [i.kind]).map((k) => KIND_LABELS[k]).join(', ')} open={open} />
-          ))}
-        </ul>
-      )}
+      <ul>
+        {applied.items.slice(0, APPLIED_ITEMS_SHOWN).map((i) => (
+          <AppliedItem key={i.itemId} itemId={i.itemId} projectId={i.projectId} kind={(i.kinds?.length ? i.kinds : [i.kind]).map((k) => KIND_LABELS[k]).join(', ')} open={open} />
+        ))}
+      </ul>
       {applied.items.length > APPLIED_ITEMS_SHOWN && (
         <p className="small">
           et {applied.items.length - APPLIED_ITEMS_SHOWN} autre{applied.items.length - APPLIED_ITEMS_SHOWN > 1 ? 's' : ''} objet
@@ -82,7 +77,7 @@ export function AppliedWritesNotice({
 
 function AppliedItem({ itemId, projectId, kind, open }: { itemId: string; projectId: string; kind: string; open: ((projectId: string, itemId: string) => void) | null }) {
   const item = useQuery(() => call('items.get', { id: itemId }), [itemId]);
-  const label = item.data ? `${item.data.ref} — ${item.data.title}` : item.error ? 'objet non lisible par ce compte' : '…';
+  const label = item.data ? `${item.data.ref} — ${item.data.title}` : item.error ? 'objet qui n’a pas pu être lu' : '…';
   return (
     <li>
       {open && item.data ? (

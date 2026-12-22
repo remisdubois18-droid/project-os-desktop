@@ -77,7 +77,7 @@ export function PortfolioConversation({ connections, onOpenSource }: PortfolioCo
   useEffect(() => {
     if (focusAnswer > 0) answerRef.current?.focus();
   }, [focusAnswer]);
-  const kept = useQuery(() => call('providers.answers', undefined).catch(() => []), [], () => false);
+  const kept = useQuery(() => call('providers.answers', undefined), [], () => false);
   const dataClasses = useQuery(() => call('assistantSettings.dataClasses', undefined).catch(() => null), [], () => false);
   const chosen = connections.find((c) => c.id === configId) ?? localFirst(connections);
   const mine = (kept.data ?? []).filter((a) => a.assistant === PORTFOLIO_ASSISTANT);
@@ -292,7 +292,9 @@ export function PortfolioConversation({ connections, onOpenSource }: PortfolioCo
 
       <details className="providers-details" data-kept-answers-block>
         <summary>Réponses gardées sur ce poste</summary>
-        {mine.length === 0 ? (
+        {kept.error && !kept.data ? (
+          <p className="small providers-error">Les réponses gardées n’ont pas pu être lues.</p>
+        ) : mine.length === 0 ? (
           <p className="muted small">Aucune réponse gardée.</p>
         ) : (
           <ul className="providers-proposals" data-kept-answers>

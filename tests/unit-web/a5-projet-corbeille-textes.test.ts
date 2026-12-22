@@ -51,8 +51,6 @@ describe('phrases exactes (à ratifier par ORCH)', () => {
     expect(T.projectDeletedMessage('Alpha')).toBe('« Alpha » a été supprimé. Rien n’est effacé : retrouvez-le dans « Projets », rubrique « Supprimés ».');
     expect(T.projectRestoredMessage('Alpha')).toBe('« Alpha » a été restauré : il revient dans vos projets.');
     expect(T.deleteDialogTitle('Alpha')).toBe('Supprimer le projet « Alpha » ?');
-    expect(T.NO_DELETE_PROJECT_RIGHT).toBe('Vous n’avez pas le droit de supprimer ce projet.');
-    expect(T.NO_RESTORE_PROJECT_RIGHT).toBe('Votre compte ne peut pas restaurer ce projet.');
     expect(T.trashedNoticeTitle('Alpha')).toBe('« Alpha » est supprimé');
   });
 
@@ -83,8 +81,6 @@ describe('aucun mot interne ni pluriel entre parenthèses', () => {
       T.trashedChipLabel(0),
       T.trashedChipLabel(5),
       T.TRASHED_EMPTY,
-      T.NO_DELETE_PROJECT_RIGHT,
-      T.NO_RESTORE_PROJECT_RIGHT,
       T.projectDeletedMessage('Alpha'),
       T.projectRestoredMessage('Alpha'),
       T.deleteDialogTitle('Alpha'),

@@ -19,7 +19,6 @@ const ZONES = [
     known: new Map([
       ['src/core/documents/wordml.ts', 1886],
       ['src/core/contracts/api/documents.ts', 1705],
-      ['src/renderer/features/projects/views/KanbanView.tsx', 1537],
       ['src/core/connectors/spreadsheet.ts', 1532],
     ]),
   },
