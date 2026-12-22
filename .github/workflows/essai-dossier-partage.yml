@@ -7,9 +7,6 @@ name: Essai dossier partagé (à la main)
 # Résultats et limites : docs/conception/DOSSIER_RESEAU_ESSAIS.md.
 on:
   workflow_dispatch:
-  push: # TEMPORAIRE (chantier partage-coupe) : retiré avant de rendre
-    branches: [claude/project-thread-ugtzbq]
-    paths: [.github/workflows/essai-dossier-partage.yml]
 
 permissions:
   contents: read
