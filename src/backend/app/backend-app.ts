@@ -121,7 +121,7 @@ export function sanitizeFileName(name: string): string {
 
 /** V-02 : espace repris ailleurs entre la bascule du renouvellement de la clé et son inscription au Journal. */
 const RENEWED_THEN_LOST_MESSAGE =
-  'Le mot de passe de l’espace a bien été changé, et c’est le nouveau qui l’ouvre désormais. Mais l’espace vient d’être repris depuis un autre poste ou une autre fenêtre du logiciel : ce changement n’est pas inscrit au Journal, et plus rien n’est enregistré ici. Fermez l’espace (« Changer d’espace »), et donnez le nouveau mot de passe à la personne qui l’a repris.';
+  'Le mot de passe de l’espace a bien été changé : seul le nouveau l’ouvre désormais. Mais un autre poste, ou une autre fenêtre du logiciel, vient de reprendre l’espace. Plus rien n’est enregistré ici, et ce changement n’est pas inscrit au Journal. Fermez l’espace (« Changer d’espace »), et donnez le nouveau mot de passe à la personne qui l’a repris.';
 
 export class BackendApp {
   readonly settings: AppSettingsStore;

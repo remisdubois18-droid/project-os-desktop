@@ -75,9 +75,9 @@ const PROJECTS_SQL = `
   WHERE p.status IN ('closed', 'archived') OR h.project_id IS NOT NULL
   ORDER BY closed_at, p.name, p.id`;
 
-/** Où est la copie faite juste avant un effacement, avec les mots de la rubrique qui la montre. */
+/** Où est la copie faite juste avant un effacement. */
 const copySentence = (fileName: string) =>
-  `Une copie de sécurité chiffrée de l’espace a été faite juste avant : « ${fileName} », gardée ${RETENTION_RULES.safetyCopyDays} jours dans l’espace (dossier « ${AUTO_BACKUP_DIR} ») et montrée dans « Sauvegarde et restauration ».`;
+  `Une copie de sécurité chiffrée de l’espace a été faite juste avant. Elle reste ${RETENTION_RULES.safetyCopyDays} jours dans le dossier « ${AUTO_BACKUP_DIR} » de l’espace, sous le nom « ${fileName} ».`;
 
 export class RetentionService {
   /** Un effacement est demandé, copie de sécurité comprise : pas de second effacement en même temps. */
