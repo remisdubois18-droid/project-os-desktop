@@ -1,0 +1,185 @@
+/**
+ * « Tout ce qui la concerne » (FDP-08, option A, D-469 ; audit du 21/12/2026) — noyau pur : recherche d'une personne par son nom et ses
+ * autres écritures, forme du résultat, limites à dire, page lisible d'un export.
+ *
+ * Répond à une demande d'accès (RGPD, art. 15) **sans rien modifier**. La recherche se fait par le nom : sans égard à la casse, aux
+ * accents ni à la ponctuation entre les mots (« Jean Dupont », « jean-dupont », « jean.dupont@… »), et dans les deux ordres (« Dupont
+ * Jean »). Un surnom, une faute de frappe, un prénom ou un nom seul lui échappent, et un homonyme est trouvé à tort : le résultat est à
+ * relire par une personne avant d'être remis (`PERSON_TRACE_LIMITS`, dit à l'écran et dans l'export).
+ */
+import { formatDateFr, toIsoDate } from '../domain/dates';
+import { plural } from '../domain/text';
+import { PRINT_CSP } from '../documents/print-html';
+import { escapeXml } from '../documents/xml';
+
+/* ------------------------------------------------------------------ recherche du nom */
+
+const fold = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Entre deux mots d'un même nom : quelques signes qui ne sont ni une lettre ni un chiffre (blanc, trait d'union, point, virgule…). */
+const GAP = String.raw`[^\p{L}\p{N}]{1,6}`;
+
+export interface NameMatcher {
+  /** Vrai si le texte cite l'une des écritures. */
+  test(text: string): boolean;
+  /** Passages du texte autour de chaque citation (`around` signes de part et d'autre ; citations voisines réunies). */
+  passages(text: string, around: number): string[];
+}
+
+/** Cherche l'une des écritures d'une personne. Une écriture sans aucune lettre ni chiffre est ignorée. */
+export function nameMatcher(names: readonly string[]): NameMatcher {
+  const patterns = new Set<string>();
+  for (const name of names) {
+    const words = fold(name)
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter(Boolean)
+      .map(escapeRegExp);
+    if (words.length === 0) continue;
+    patterns.add(words.join(GAP));
+    // « Dupont Jean », « DUPONT, Jean » : le dernier mot passé devant.
+    if (words.length > 1) patterns.add([words.at(-1)!, ...words.slice(0, -1)].join(GAP));
+  }
+  const source = patterns.size === 0 ? null : `(?<!\\p{L})(?:${[...patterns].join('|')})(?!\\p{L})`;
+  const quick = source === null ? null : new RegExp(source, 'u');
+  return {
+    test: (text) => quick !== null && quick.test(fold(text)),
+    passages(text, around) {
+      if (source === null || !quick!.test(fold(text))) return [];
+      // Places dans le texte d'origine : le pli peut changer la longueur (accents décomposés, ligatures).
+      let folded = '';
+      const at: number[] = [];
+      let i = 0;
+      for (const ch of text) {
+        const f = fold(ch);
+        for (let k = 0; k < f.length; k++) at.push(i);
+        folded += f;
+        i += ch.length;
+      }
+      at.push(text.length);
+      const spans: [number, number][] = [];
+      for (const m of folded.matchAll(new RegExp(source, 'gu'))) {
+        const from = Math.max(0, at[m.index]! - around);
+        const to = Math.min(text.length, at[m.index + m[0].length]! + around);
+        const last = spans.at(-1);
+        if (last && from <= last[1]) last[1] = Math.max(last[1], to);
+        else spans.push([from, to]);
+      }
+      return spans.map(([a, b]) => `${a > 0 ? '…' : ''}${text.slice(a, b).replace(/\s+/g, ' ').trim()}${b < text.length ? '…' : ''}`);
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ résultat */
+
+/** Familles du résultat, dans l'ordre de l'écran et de l'export. */
+export const PERSON_TRACE_GROUPS = [
+  ['fiche', 'Fiche de la personne, capacité et jours de travail'],
+  ['elements', 'Projets et éléments (champs)'],
+  ['commentaires', 'Commentaires et listes de contrôle'],
+  ['reunions', 'Réunions, notes et comptes rendus'],
+  ['enregistrements', 'Enregistrements et transcriptions'],
+  ['documents', 'Documents et pièces'],
+  ['suivi', 'Suivi : temps passés, affectations, visas, décisions, rapports'],
+  ['echanges', 'Échanges, imports et assistants'],
+  ['portefeuille', 'Portefeuille et organisation'],
+  ['autres', 'Autres données de l’espace'],
+  ['auteur', 'Ce que la personne a écrit (auteur)'],
+  ['journal', 'Journal'],
+] as const;
+export type PersonTraceGroup = (typeof PERSON_TRACE_GROUPS)[number][0];
+
+/** Une donnée de l'espace qui concerne la personne. */
+export interface PersonTrace {
+  group: PersonTraceGroup;
+  /** Nature de la donnée (« Commentaire », « Point d'une réunion »). */
+  label: string;
+  projectId: string | null;
+  projectName: string | null;
+  itemId: string | null;
+  /** Élément, réunion ou document : référence et titre ; `null` hors d'un élément. */
+  ref: string | null;
+  title: string | null;
+  /** Champ qui la cite ; `null` quand la nature suffit. */
+  field: string | null;
+  /** Passage autour du nom, ou valeurs de la ligne rattachée à la fiche. */
+  text: string;
+  at: string | null;
+  /** Élément ou projet dans la corbeille. */
+  trashed: boolean;
+  /** Donnée propre à ce poste (note privée…) : montrée à l'écran, jamais écrite dans l'export. */
+  privateToStation: boolean;
+}
+
+export interface PersonTraces {
+  name: string;
+  /** Écritures cherchées : le nom, puis les autres écritures de la fiche. */
+  names: string[];
+  at: string;
+  total: number;
+  groups: { key: PersonTraceGroup; label: string; total: number; entries: PersonTrace[] }[];
+  /** Passages trouvés dans des données propres au poste, jamais écrites dans un export (notes privées…) : à relire à l'écran. */
+  privateCount: number;
+}
+
+/** Limites de la recherche, dites à l'écran et dans l'export. */
+export const PERSON_TRACE_LIMITS: readonly string[] = [
+  'La recherche se fait par le nom et ses autres écritures : un surnom, une faute de frappe, un prénom seul ou des initiales ne sont pas trouvés, et un homonyme peut l’être à tort.',
+  'Le contenu d’une pièce jointe n’est trouvé que si Project OS sait lire son texte ; le son et les images ne sont pas cherchés.',
+  'Les réponses d’un sondage anonyme ne sont jamais rattachées à une personne. Les sauvegardes déjà faites, les fichiers exportés et les documents rangés ailleurs ne sont pas lus.',
+  'Un passage peut citer d’autres personnes : relisez tout, et masquez ce qui ne concerne pas la personne avant de remettre quoi que ce soit.',
+];
+export const PERSON_TRACE_REVIEW = 'À relire par une personne avant d’être remis.';
+
+/** Phrase des passages gardés hors de l'export, ou `null`. */
+export function privateNote(n: number): string | null {
+  return n === 0
+    ? null
+    : `${plural(n, 'passage trouvé dans des notes privées ou d’autres données propres à ce poste n’est pas écrit', 'passages trouvés dans des notes privées ou d’autres données propres à ce poste ne sont pas écrits')} dans l’export : relisez-${n > 1 ? 'les' : 'le'} à l’écran.`;
+}
+
+/** Range les données trouvées par famille ; `max` borne ce qui est rendu par famille, jamais les totaux. */
+export function groupTraces(traces: readonly PersonTrace[], max: number): PersonTraces['groups'] {
+  return PERSON_TRACE_GROUPS.flatMap(([key, label]) => {
+    const all = traces.filter((t) => t.group === key);
+    return all.length === 0 ? [] : [{ key, label, total: all.length, entries: all.slice(0, max) }];
+  });
+}
+
+/* ------------------------------------------------------------------ page lisible */
+
+/** Jour local d'un instant, ou jour tel quel (« AAAA-MM-JJ »). */
+export function traceDay(iso: string | null): string {
+  if (iso === null) return '';
+  const at = new Date(iso);
+  return formatDateFr(iso.length === 10 || Number.isNaN(at.getTime()) ? iso.slice(0, 10) : toIsoDate(at));
+}
+
+const MARK = '<meta name="generator" content="Project OS, tout ce qui concerne une personne">';
+/** Vrai si le texte est une page écrite par `personTracesHtml` (relue avant d'en écrire une version en clair). */
+export const isPersonTracesHtml = (page: string): boolean => page.startsWith('<!DOCTYPE html>') && page.slice(0, 2000).includes(MARK);
+
+/** Page HTML autonome (aucun script, aucune ressource extérieure) : le contenu de l'export chiffré. */
+export function personTracesHtml(r: PersonTraces, workspaceName: string): string {
+  const e = escapeXml;
+  const section = (g: PersonTraces['groups'][number]) => `<h2>${e(g.label)} (${g.total})</h2>
+<table><thead><tr><th>Nature</th><th>Projet</th><th>Élément</th><th>Champ</th><th>Passage</th><th>Date</th></tr></thead><tbody>
+${g.entries
+  .map(
+    (t) =>
+      `<tr><td>${e(t.label)}</td><td>${e(t.projectName ?? '')}</td><td>${e([t.ref, t.title].filter(Boolean).join(' '))}${t.trashed ? ' (supprimé)' : ''}</td><td>${e(t.field ?? '')}</td><td>${e(t.text)}</td><td>${e(traceDay(t.at))}</td></tr>`,
+  )
+  .join('\n')}
+</tbody></table>`;
+  const note = privateNote(r.privateCount);
+  return `<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${PRINT_CSP}">${MARK}
+<title>${e(`Données concernant ${r.name}`)}</title>
+<style>body{font-family:system-ui,sans-serif;margin:2rem;color:#1a1a1a}table{border-collapse:collapse;width:100%;margin-bottom:1.5rem}th,td{border:1px solid #bbb;padding:.35rem .5rem;text-align:left;vertical-align:top;font-size:.9rem}th{background:#eee}.note{border:1px solid #b58900;padding:.5rem 1rem;margin-bottom:1rem}</style>
+</head><body>
+<h1>${e(`Données concernant ${r.name}`)}</h1>
+<p>${e(`Espace « ${workspaceName} », recherche faite le ${traceDay(r.at)}. Écritures cherchées : ${r.names.join(' ; ')}. ${plural(r.total, 'donnée trouvée', 'données trouvées', 'Aucune donnée trouvée')}.`)}</p>
+<div class="note"><p><strong>${e(PERSON_TRACE_REVIEW)}</strong></p><ul>${[...PERSON_TRACE_LIMITS, ...(note === null ? [] : [note])].map((l) => `<li>${e(l)}</li>`).join('')}</ul></div>
+${r.groups.map(section).join('\n')}
+</body></html>
+`;
+}
