@@ -29,6 +29,7 @@ import {
 import { PROJECT_FOLDER_CAUSES, type ProjectFolderCause } from '../../../core/contracts/project-folder';
 import type { SecretStore } from '../../app/secrets';
 import { awayFromQueue, inBackground } from '../../shared/call-place';
+import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
 import { readOwnSigner } from '../projectfile/signature';
 import { isStationHistory, stationDataOf } from '../projectfile/station-data';
@@ -654,21 +655,21 @@ export class ProjectCopies {
     return this.inscribed(folderId).filter((c) => c.state === 'placed');
   }
 
-  /** Cet événement est dans l'historique d'ici : la copie qui s'y arrête est un état passé de cette base. */
+  /** Cet événement est dans l'historique d'ici, et pas dans une suite gardée à part : la copie qui s'y arrête est un état passé de cette base. */
   private knows(eventId: string | null): boolean {
     return this.seqOf(eventId) !== null;
   }
-  /** Place d'un événement dans l'historique d'ici ; `null` : il n'y est pas. */
+  /** Place d'un événement dans l'historique d'ici ; `null` : il n'y est pas, ou plus. */
   private seqOf(eventId: string | null): number | null {
     if (eventId === null) return null;
-    return eventId === NO_EVENT ? 0 : (this.s.db.get<{ seq: number }>('SELECT seq FROM events WHERE id = ?', eventId)?.seq ?? null);
+    return eventId === NO_EVENT ? 0 : (this.s.db.get<{ seq: number }>(`SELECT seq FROM events WHERE id = ? AND ${liveEvent(this.s.db, 'events')}`, eventId)?.seq ?? null);
   }
 
   /** Dernier événement du projet qui va dans une copie. */
   private headOf(projectId: string): string {
     let before = Number.MAX_SAFE_INTEGER;
     for (;;) {
-      const events = this.s.db.all<{ id: string; seq: number; action: string; entity_kind: string }>('SELECT id, seq, action, entity_kind FROM events WHERE project_id = ? AND seq < ? ORDER BY seq DESC LIMIT 20', projectId, before);
+      const events = this.s.db.all<{ id: string; seq: number; action: string; entity_kind: string }>(`SELECT id, seq, action, entity_kind FROM events WHERE project_id = ? AND seq < ? AND ${liveEvent(this.s.db, 'events')} ORDER BY seq DESC LIMIT 20`, projectId, before);
       const found = events.find((e) => !isStationHistory(e, this.eventKinds));
       if (found) return found.id;
       if (events.length < 20) return NO_EVENT;
@@ -715,7 +716,7 @@ export class ProjectCopies {
   private behindSince(projectId: string, head: string | null, chosenAt: string): string {
     if (head === null) return chosenAt;
     for (let after = this.seqOf(head) ?? 0; ; ) {
-      const events = this.s.db.all<{ at: string; seq: number; action: string; entity_kind: string }>('SELECT at, seq, action, entity_kind FROM events WHERE project_id = ? AND seq > ? ORDER BY seq LIMIT 50', projectId, after);
+      const events = this.s.db.all<{ at: string; seq: number; action: string; entity_kind: string }>(`SELECT at, seq, action, entity_kind FROM events WHERE project_id = ? AND seq > ? AND ${liveEvent(this.s.db, 'events')} ORDER BY seq LIMIT 50`, projectId, after);
       const found = events.find((e) => !isStationHistory(e, this.eventKinds));
       if (found || events.length < 50) return found?.at ?? chosenAt;
       after = events[events.length - 1]!.seq;

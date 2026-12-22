@@ -38,6 +38,7 @@ import { detectSyncedFolder } from '../backup/synced-folder';
 import { folderSourcesOf, projectFolderOverlapping, type ValidatedMinutes } from '../../workspace/project-folders';
 import { relationOf } from '../../util/folder-relation';
 import { blocksReading, FolderAccess, type FolderRow } from './access';
+import { bindFiles, type BoundFile } from './bind';
 import { listed, FolderMoves, type MoveRow } from './move';
 import { freeName, nameKey } from './names';
 import { trackedFiles, type TrackedFile } from './tracked';
@@ -67,6 +68,15 @@ const refuse = (reason: ProjectFolderRefusal, message: string, details: Record<s
   new PosError(code, `${message} ${UNCHANGED}`, { reason, ...details });
 
 const refuseCause = (cause: ProjectFolderCause, folder: string) => new PosError('NOT_FOUND', `${PROJECT_FOLDER_CAUSES[cause].message} ${UNCHANGED}`, { reason: 'notReachable' satisfies ProjectFolderRefusal, cause, folder });
+
+const refuseNoMarker = (folder: string) => refuse('noMarker', `Ce dossier n’a pas de fiche « ${PROJECT_FOLDER_MARKER} » : ce n’est pas le dossier d’un projet. Montrez le dossier qui la contient.`, { folder });
+
+/** Dossier d'un projet montré par la personne, tel que sa fiche le décrit. */
+export interface ShownFolder {
+  folder: string;
+  real: string;
+  marker: ProjectFolderMarker;
+}
 
 export class ProjectFolderService {
   private readonly busy = new Set<string>();
@@ -213,13 +223,15 @@ export class ProjectFolderService {
     return folder;
   }
 
-  /** Contrôles communs au choix et à « Retrouver le dossier… ». N'écrit rien. */
-  private async assess(projectId: string, folder: string): Promise<Assessed> {
+  /** Contrôles communs au choix, à « Retrouver le dossier… » et à la reprise (`of` nul : le projet est celui de la fiche). N'écrit rien. */
+  private async assess(of: string | null, folder: string): Promise<Assessed> {
     const seen = await this.shown(folder, 'look', { folder, workspace: this.s.info.directory });
     if ('absent' in seen) throw refuseCause(seen.absent, folder);
     const { real, dirs, marker } = seen;
     refuseBroadFolder(folder, 'le dossier d’un projet', UNCHANGED, { allowRoot: true, real });
-    await this.refuseOverlap(projectId, folder, seen);
+    const projectId = of ?? (marker?.kind === 'ok' ? marker.marker.projectId : null);
+    if (projectId === null && marker === null) throw refuseNoMarker(folder);
+    if (projectId !== null) await this.refuseOverlap(projectId, folder, seen);
     if (dirs.blocked !== null) throw refuse('subfolder', `Dans ce dossier, « ${dirs.blocked} » est un fichier ou un lien. Renommez-le, ou choisissez un autre dossier.`, { folder, name: dirs.blocked });
     if (marker?.kind === 'newer') throw refuse('markerNewer', PROJECT_FOLDER_CAUSES.markerNewer.message, { folder });
     if (marker?.kind === 'damaged') throw refuse('markerDamaged', `La fiche « ${PROJECT_FOLDER_MARKER} » de ce dossier est illisible. Choisissez un autre dossier.`, { folder });
@@ -297,8 +309,12 @@ export class ProjectFolderService {
   /* ------------------------------------------------------------------ Gestes */
 
   /** Un geste à la fois par projet, jamais au milieu d'un lot (les fichiers ne s'annulent pas avec lui). */
-  private async exclusive<T>(projectId: string, gesture: () => Promise<T>): Promise<T> {
+  private exclusive<T>(projectId: string, gesture: () => Promise<T>): Promise<T> {
     this.s.projects.get(projectId);
+    return this.alone(projectId, gesture);
+  }
+
+  private async alone<T>(projectId: string, gesture: () => Promise<T>): Promise<T> {
     if (this.s.inBatch || this.busy.has(projectId)) throw new PosError('CONFLICT', `Un autre geste est en cours sur ce projet : réessayez dans un instant. ${UNCHANGED}`);
     this.busy.add(projectId);
     try {
@@ -687,7 +703,7 @@ export class ProjectFolderService {
       const before = this.row(projectId);
       if (before === null) await this.moves.refuseOpened(this.moves.openable(projectId, 'out'), null);
       const { marker: found, real } = await this.assess(projectId, folder);
-      if (found === null) throw refuse('noMarker', `Ce dossier n’a pas de fiche « ${PROJECT_FOLDER_MARKER} » : ce n’est pas le dossier d’un projet. Montrez le dossier qui la contient.`, { folder });
+      if (found === null) throw refuseNoMarker(folder);
       if (found.projectId !== projectId) throw refuse('otherProject', `Ce dossier est celui d’un autre projet, « ${found.projectName} ». Montrez celui de ce projet.`, { folder });
       const known = before !== null && isExpected(found, this.access.expected(before));
       if (!known && !takeOver) {
@@ -722,6 +738,101 @@ export class ProjectFolderService {
       if (relationOf(folder, before.folder) !== 'same') await this.forgetAbsentMinutes(projectId);
       return this.state(projectId, true);
     });
+  }
+
+  /* ------------------------------------------------------------------ Reprise d'un projet depuis son dossier (module « projectcopy ») */
+
+  /** Dossier montré pour y reprendre un projet, que cet Espace de travail connaisse ce projet ou non. N'écrit rien. */
+  async show(folderPath: string): Promise<ShownFolder> {
+    const folder = this.absolute(folderPath);
+    const { real, marker } = await this.assess(null, folder);
+    this.requireOpen();
+    return { folder, real, marker: marker! };
+  }
+
+  /** Reprise d'un projet, seul geste sur lui le temps de `gesture`. */
+  taking<T>(projectId: string, gesture: () => Promise<T>): Promise<T> {
+    return this.alone(projectId, async () => {
+      this.refuseStartedMove(projectId);
+      if (this.row(projectId) === null) await this.moves.refuseOpened(this.moves.openable(projectId, 'out'), null);
+      return gesture();
+    });
+  }
+
+  /** Fichiers d'un projet dans le dossier montré. `files` : ceux que ce projet doit y avoir. */
+  bind(shown: ShownFolder, files: readonly TrackedFile[]): Promise<BoundFile[]> {
+    const { projectId } = shown.marker;
+    const known = this.s.db.all<{ rel: string; name: string }>('SELECT rel, file_name AS name FROM project_folder_files WHERE project_id = ?', projectId);
+    return bindFiles((name, args) => this.access.ask({ folder: shown.folder, real_folder: shown.real }, name, args), shown.folder, files, new Map(known.map((f) => [f.rel, f.name])));
+  }
+
+  /**
+   * Rattache la fiche du dossier à cet Espace de travail, sous le même identifiant : la clé et les copies du dossier restent valables, et le
+   * poste d'avant, qui ne se reconnaît plus dans la fiche, cesse d'y écrire. La fonction rendue remet la fiche d'avant.
+   */
+  async claim(shown: ShownFolder, projectName: string): Promise<() => Promise<void>> {
+    const { folder, real, marker: before } = shown;
+    const mine: ProjectFolderMarker = { ...before, projectName: projectName.slice(0, 500) || '—', workspaceId: this.s.info.id, createdAt: this.s.now() };
+    const already = before.workspaceId === mine.workspaceId;
+    const putBack = async () => {
+      if (!already) await this.putMarker(folder, before, mine);
+    };
+    try {
+      await this.putMarker(folder, already ? before : mine, before, ALL_DIRS);
+    } catch (e) {
+      // Un silence pendant l'écriture : la fiche a pu être posée quand même.
+      await putBack().catch(() => undefined);
+      throw e;
+    }
+    this.access.accept({ folder_id: mine.folderId, folder, real_folder: real });
+    return putBack;
+  }
+
+  /**
+   * Inscrit le dossier repris, dans la transaction de l'appelant. Un projet déjà rangé dans l'Espace de travail (`stored`) y vient par un
+   * déplacement, que `settleIn` mène au bout : ses fichiers sont rattachés à ceux du dossier, et ce qui diffère est gardé à côté.
+   */
+  register(shown: ShownFolder, files: readonly BoundFile[], stored: boolean): void {
+    const { folder, real, marker } = shown;
+    const { projectId, folderId } = marker;
+    const { db } = this.s;
+    const before = this.row(projectId);
+    this.refuseOtherProject(projectId, [folder, real]);
+    const others = new Map(db.all<{ rel: string; name: string; other: string | null }>('SELECT rel, file_name AS name, other FROM project_folder_files WHERE project_id = ?', projectId).map((f) => [`${f.rel}\0${f.name}`, f.other]));
+    db.run('DELETE FROM project_folder_files WHERE project_id = ?', projectId);
+    for (const f of files) db.run('INSERT INTO project_folder_files (rel, project_id, dir, file_name, other) VALUES (?, ?, ?, ?, ?)', f.rel, projectId, f.dir, f.name, others.get(`${f.rel}\0${f.name}`) ?? null);
+    const now = this.s.now();
+    if (before !== null) {
+      db.run('UPDATE project_folders SET folder_id = ?, folder = ?, real_folder = ?, located_at = ? WHERE project_id = ?', folderId, folder, real, now, projectId);
+      db.run('UPDATE project_folder_removals SET folder = ?, real_folder = ? WHERE of_project = ? AND folder_id = ?', folder, real, projectId, folderId);
+    } else if (stored) {
+      this.moves.begin({ project_id: projectId, direction: 'out', rebind: 1, folder_id: folderId, folder, real_folder: real, created_dirs: JSON.stringify(ALL_DIRS) });
+      return;
+    } else {
+      db.run('INSERT INTO project_folders (project_id, folder_id, folder, real_folder, chosen_at, located_at, created_dirs) VALUES (?, ?, ?, ?, ?, ?, ?)', projectId, folderId, folder, real, now, now, JSON.stringify(ALL_DIRS));
+    }
+    this.trace(projectId, 'projectfolder.relocated', 'Dossier du projet repris');
+  }
+
+  /** Après la transaction : fin du déplacement s'il y en a un, comptes rendus déjà dans le dossier reconnus. Une erreur se reprend plus tard. */
+  async settleIn(projectId: string): Promise<void> {
+    if (this.moves.row(projectId) !== null) await this.moves.run(projectId);
+    this.access.forget(projectId);
+    const row = this.row(projectId);
+    if (row === null) return;
+    const present = new Map(((await this.access.ask(row, 'names', { dir: join(row.folder, PROJECT_FOLDER_DIRS.minutes) })) ?? []).map((n) => [nameKey(n), n]));
+    for (const m of this.minutesToWrite(projectId)) {
+      const name = present.get(nameKey(m.wanted));
+      if (name === undefined) continue;
+      let sha256: string;
+      try {
+        // Empreinte de ce que l'application écrirait : un compte rendu retouché à la main reste vu comme tel.
+        sha256 = createHash('sha256').update(folderSourcesOf(this.s.db).minutesContent!(m.id)).digest('hex');
+      } catch {
+        continue;
+      }
+      await this.access.write(() => this.s.db.run('INSERT OR REPLACE INTO project_folder_minutes (minutes_id, project_id, meeting_id, file_name, sha256) VALUES (?, ?, ?, ?, ?)', m.id, projectId, m.meetingId, name, sha256));
+    }
   }
 
   /**

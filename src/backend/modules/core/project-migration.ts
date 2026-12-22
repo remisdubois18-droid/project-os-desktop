@@ -14,6 +14,7 @@ import { currentLeftBehind, deliverableObligations, EVIDENCE_LABELS, evidenceOf 
 import type { MethodModel } from '../../../core/domain/method-reader';
 import { logTech } from '../../app/tech-log';
 import { parseJson } from '../../util/json';
+import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound, requireRev } from './errors';
 import { isProjectTrashed, PROJECT_TRASHED_PHRASE } from '../../../core/domain/project-trash';
@@ -407,7 +408,7 @@ export class ProjectMigrationService {
    */
   private revertible(row: MigrationRow): boolean {
     if (row.reverted_at) return false;
-    const later = this.s.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE project_id = ? AND seq > ? AND entity_kind <> 'access_denial'`, row.project_id, row.event_seq);
+    const later = this.s.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE project_id = ? AND seq > ? AND entity_kind <> 'access_denial' AND ${liveEvent(this.s.db, 'events')}`, row.project_id, row.event_seq);
     return Number(later?.n ?? 0) === 0;
   }
 
