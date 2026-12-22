@@ -1,15 +1,60 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react"],
-  "categories": { "correctness": "off" },
+  "plugins": ["react", "typescript", "oxc", "import"],
+  "categories": { "correctness": "error" },
   "rules": {
     "no-unreachable": "error",
-    "no-unsafe-finally": "error"
+    "no-unsafe-finally": "error",
+    // Un bloc d'erreur vide cache une panne : dire pourquoi elle est ignorée suffit à le rendre valable.
+    "no-empty": "error",
+    // `\-` et `\[` dans une classe de caractères évitent de lire un intervalle là où il n'y en a pas.
+    "no-useless-escape": ["error", { "allowRegexCharacters": ["-", "["] }],
+
+    // Deux fichiers qui s'importent l'un l'autre : une constante peut être lue avant d'exister, sans aucune erreur.
+    "import/no-cycle": ["error", { "ignoreTypes": true }],
+
+    // Exceptions (RCI-08). Refuser les caractères de contrôle d'un texte reçu est justement le rôle de ces expressions.
+    "no-control-regex": "off",
+    // Les imports de Vite (`?raw`, `?url`) donnent une valeur par défaut que l'outil ne voit pas ; `tsc` contrôle les autres.
+    "import/default": "off",
+    // Règles du compilateur React, que Project OS n'utilise pas : elles visent ce qu'il ne saurait pas transformer.
+    // `refs` : référence tenue à jour pendant le rendu, pour qu'un écouteur lise la dernière valeur, ou lue à ce moment.
+    "react/refs": "off",
+    // `set-state-in-effect` : formulaire remis à zéro quand l'élément affiché change, début d'un chargement.
+    "react/set-state-in-effect": "off",
+    // `purity` : date du jour lue pendant le rendu.
+    "react/purity": "off",
+    // `immutability` : fonction citée dans un effet avant sa déclaration, élément de page réglé après affichage, compteur local.
+    "react/immutability": "off",
+    // `preserve-manual-memoization` : mémoire d'un calcul que le compilateur ne saurait pas garder.
+    "react/preserve-manual-memoization": "off"
   },
   "overrides": [
     {
       "files": ["src/renderer/**/*.ts", "src/renderer/**/*.tsx"],
-      "rules": { "react/rules-of-hooks": "error", "react/exhaustive-deps": "warn" }
+      "rules": {
+        "react/rules-of-hooks": "error",
+        "react/exhaustive-deps": "warn"
+      }
+    },
+    {
+      // Cycles déjà présents, sans danger (tout y est lu à l'appel d'une fonction) : à défaire quand le fichier est repris, jamais à compléter.
+      "files": [
+        "src/core/domain/workday-spans.ts",
+        "src/core/domain/wbs-rollup.ts",
+        "src/core/domain/cockpit.ts",
+        "src/core/reminders/compute.ts",
+        "src/backend/modules/projectfile/*.ts",
+        "src/backend/modules/projectfolder/*.ts",
+        "src/renderer/features/workdays/*-messages.ts",
+        "src/renderer/features/meetings/{BeforeSession,MinutesMode,SessionConsole,SpokenText}.tsx"
+      ],
+      "rules": { "import/no-cycle": "off" }
+    },
+    {
+      // Les essais montent leurs composants par `createElement`, sans JSX : les enfants y passent par les propriétés.
+      "files": ["tests/**"],
+      "rules": { "react/no-children-prop": "off", "react/exhaustive-deps": "off" }
     }
   ],
   "ignorePatterns": ["scripts/sheetjs/vendor/**", "dist/**", "release/**", "test-results/**"]

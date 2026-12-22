@@ -247,7 +247,7 @@ const INVISIBLE_CHAR = new RegExp(`^(?:[\\p{Cc}\\u2028\\u2029\\u061c${DIRECTION}
 const SUSPECT = new RegExp(`[\\p{Cc}\\u2028\\u2029\\u061c${DIRECTION}\\p{Default_Ignorable_Code_Point}\\p{Noncharacter_Code_Point}\\u200d\\ufe0e\\ufe0f\\u20e3\\u{1f3f4}\\u{e0000}-\\u{e007f}]|[\\ud800-\\udfff]`, 'u');
 const PICTOGRAPH = /^\p{Extended_Pictographic}$/u;
 /** Ce qui peut séparer un pictogramme du ZWJ qui le suit : sélecteur de variante U+FE0E, U+FE0F, modificateur de teinte. */
-const EMOJI_MARK = /^[\ufe0e\ufe0f\u{1f3fb}-\u{1f3ff}]$/u;
+const EMOJI_MARK = /^(?:\ufe0e|\ufe0f|[\u{1f3fb}-\u{1f3ff}])$/u;
 /** Base d'une touche (`1` U+FE0F U+20E3) : U+FE0F n'y est admis que suivi de U+20E3. */
 const KEYCAP_BASE = /^[0-9#*]$/;
 /** Étiquettes d'un drapeau de subdivision (UTS #51) : lettres minuscules U+E0061 à U+E007A, chiffres U+E0030 à U+E0039. */
