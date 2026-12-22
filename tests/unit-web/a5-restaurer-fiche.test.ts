@@ -7,7 +7,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Item } from '../../src/core/contracts/entities';
-import { DeletedItemBanner, NO_RESTORE_RIGHT, restoreBlockedReason, restoreMessage } from '../../src/renderer/components/restore-item';
+import { DeletedItemBanner, restoreBlockedReason, restoreMessage } from '../../src/renderer/components/restore-item';
 import * as FromTrashModel from '../../src/renderer/features/trash/trash-model';
 import * as FromTrashButton from '../../src/renderer/features/trash/RestoreItemButton';
 import * as Shared from '../../src/renderer/components/restore-item';
@@ -32,7 +32,7 @@ const item = (over: Partial<Item> = {}): Item => ({
 } as Item);
 const noop = () => undefined;
 const html = (props: Partial<Parameters<typeof DeletedItemBanner>[0]> = {}) =>
-  renderToStaticMarkup(createElement(DeletedItemBanner, { item: item(), project: { status: 'active' }, right: 'yes', busy: false, onRestore: noop, ...props }));
+  renderToStaticMarkup(createElement(DeletedItemBanner, { item: item(), project: { status: 'active' }, busy: false, onRestore: noop, ...props }));
 
 describe('bandeau « supprimé » de la fiche', () => {
   it('la date, puis le bouton « Restaurer A-1 » (nom accessible avec la référence)', () => {
@@ -63,14 +63,6 @@ describe('bandeau « supprimé » de la fiche', () => {
     expect(restoreBlockedReason({ status: 'active' })).toBeNull();
   });
 
-  it('sans droit : la phrase, pas de bouton ; « selon l’élément » : essayable ; droit pas encore lu : le bouton (le noyau décide)', () => {
-    const no = html({ right: 'no' });
-    expect(no).toContain(NO_RESTORE_RIGHT);
-    expect(no).not.toContain('Restaurer A-1');
-    expect(html({ right: 'partial' })).toContain('aria-label="Restaurer A-1"');
-    expect(html({ right: undefined })).toContain('aria-label="Restaurer A-1"');
-  });
-
   it('absent pour un élément vivant et pour une copie partielle', () => {
     expect(html({ item: item({ deletedAt: null }) })).toBe('');
     expect(html({ item: item({ copy: true }) })).toBe('');
@@ -94,7 +86,6 @@ describe('voie (b) : le composant partagé et les réexportations d’A4', () =>
   it('messages identiques à ceux d’A4', () => {
     expect(restoreMessage(item({ ref: 'A-3', title: 'Relancer' }), { name: 'Alpha' })).toBe('A-3 « Relancer » est revenu dans le projet « Alpha ».');
     expect(restoreMessage(item({ ref: 'A-3', title: 'Relancer' }))).toBe('A-3 « Relancer » est revenu dans ce projet.');
-    expect(NO_RESTORE_RIGHT).toBe('Votre compte ne peut pas restaurer d’élément dans ce projet.');
     expect(restoreBlockedReason({ status: 'closed' })).toBe('Ce projet est clôturé : rouvrez-le pour restaurer cet élément.');
     expect(restoreBlockedReason({ status: 'archived' })).toBe('Ce projet est archivé : désarchivez-le pour restaurer cet élément.');
   });

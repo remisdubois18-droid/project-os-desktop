@@ -10,6 +10,7 @@
  * 6. Élément supprimé, projet clôturé : lecture seule, aucune écriture.
  * 7. Espace verrouillé tout seul (D-481), curseur dans un champ : la saisie est enregistrée ; celle qui ne peut pas l'être, et elle seule,
  *    est proposée à la réouverture.
+ * 8. « Supprimer » aussitôt après une saisie du titre : la question et le message nomment le nouveau titre.
  */
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -316,6 +317,24 @@ test('D-478 et D-481 : espace verrouillé avec le curseur dans la fiche, rien n�
     await expect(copie).toContainText('Début');
     await expect(copie).toContainText('Saisie incomplète : à retaper.');
     await expect(copie).not.toContainText('Priorité');
+  } finally {
+    await app.close();
+  }
+});
+
+test('D-478 : « Supprimer » aussitôt après une saisie du titre nomme le nouveau titre', async () => {
+  test.setTimeout(90_000);
+  const s = sandbox();
+  const { app, page, a1 } = await preparer(s);
+  try {
+    const fiche = await ouvrirFiche(page, 'Commander le matériel');
+    await fiche.locator('#item-title').fill('Commander le câblage');
+    await fiche.getByRole('button', { name: 'Supprimer', exact: true }).click();
+    const question = page.getByRole('dialog').filter({ hasText: 'Supprimer cet élément ?' }).last();
+    await expect(question).toContainText(`Supprimer ${a1.ref} « Commander le câblage » ?`);
+    await question.getByRole('button', { name: 'Supprimer l’élément' }).click();
+    await expect(page.getByText(`« Commander le câblage » est dans la corbeille (${a1.ref})`).first()).toBeVisible();
+    expect((await lu(page, a1.id)).title).toBe('Commander le câblage');
   } finally {
     await app.close();
   }

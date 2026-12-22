@@ -34,7 +34,6 @@ import './item-read-only.css';
 import { FormSections } from './FormSections';
 import { StateBadge } from './StateBadge';
 import { ATTENDANCE_LABELS } from '../../components/attendance';
-import type { Permission } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { FIELDS_HELP_TITLE, FieldsHelpModal, fieldsHelpApplies } from './fields-help';
 import { ChecklistPanel } from './ChecklistPanel';
@@ -64,7 +63,7 @@ import './item-editor-lead.css';
  * Section « Éléments reliés » de la fiche (mandat D-288, tranche suites-libelles, suite de ch-rd) : les éléments reliés par le lien
  * simple (`CHAIN_LINK_KIND`, `relates`) ou le lien livrable → document (`DELIVERABLE_LINK_KIND`, D-366), dans les deux sens, chacun avec un lien vers sa fiche ; puis, pour une réserve suivie (la fiche
  * elle-même ou un élément relié), la décision « Validé avec réserves » dont elle vient (règle unique `followedFrom`). Seuls les éléments
- * déjà lus par la fiche sont montrés (un élément relié hors de la vue du compte n'est jamais nommé). Rien n'est écrit.
+ * déjà lus par la fiche sont montrés (un élément relié absent de la vue n'est jamais nommé). Rien n'est écrit.
  */
 export const RELATED_TITLE = 'Éléments reliés';
 /**
@@ -98,7 +97,7 @@ const dateFr = (iso: string) => {
 /**
  * Provenance lisible d'un élément repris d'un outil (S35-a, mandat D-288 x-c-connecteurs) : « Repris de <outil> le <date> »,
  * la référence externe quand elle existe, le détail de la source et, pour une connexion, l'issue de sa dernière
- * synchronisation (lue seulement si le compte lit les connexions ; sinon rien de plus n'est dit).
+ * synchronisation si elle a pu être lue.
  */
 function TakenFrom({ item, projectId }: { item: Item; projectId: string }) {
   const origin = item.origin;
@@ -317,8 +316,6 @@ export function ItemEditor({
     () => (item && !item.deletedAt && workflow ? call('items.availableTransitions', { id: item.id }) : Promise.resolve([] as TransitionOption[])),
     [item?.id, item?.rev],
   );
-  // V1 sans comptes ni droits (D-428) : restaurer est permis, sur la fiche d'un élément supprimé seulement (A5).
-  const restoreRight: Permission | undefined = item?.deletedAt ? 'yes' : undefined;
   const deletedProject =
     useQuery(
       () => (item?.deletedAt ? call('projects.get', { id: projectId }).then((d) => d?.project ?? null) : Promise.resolve(null)),
@@ -542,17 +539,19 @@ export function ItemEditor({
   const remove = async () => {
     if (!item || !engine) return;
     await engine.flush();
+    // La saisie du titre vient peut-être de partir : la question nomme ce qui est enregistré, pas la version affichée au clic.
+    const current = engine.snapshot().item ?? item;
     // Dépendances entrantes (UC-21) : d'autres éléments, éventuellement d'autres projets, attendent celui-ci.
     const incoming = await call('links.list', { projectId, itemId: item.id, kind: 'depends_on', includeIncoming: true })
       .then((links) => links.filter((l) => l.toId === item.id).length)
       .catch(() => 0);
     const warning = (incoming > 0 ? `\n\nAttention : ${plural(incoming, 'élément en dépend', 'éléments en dépendent')} ; la dépendance sera signalée en conflit.` : '') + childrenWarning(items, item.id);
-    if (!(await askConfirm({ title: 'Supprimer cet élément ?', message: `Supprimer ${item.ref} « ${item.title} » ? Vous pourrez le restaurer depuis la rubrique « Éléments supprimés » du projet.${warning}`, confirmLabel: 'Supprimer l’élément', cancelLabel: 'Garder l’élément' }))) return;
+    if (!(await askConfirm({ title: 'Supprimer cet élément ?', message: `Supprimer ${current.ref} « ${current.title} » ? Vous pourrez le restaurer depuis la rubrique « Éléments supprimés » du projet.${warning}`, confirmLabel: 'Supprimer l’élément', cancelLabel: 'Garder l’élément' }))) return;
     try {
       const deleted = await engine.exclusive((latest) => call('items.delete', { id: latest.id, rev: latest.rev }));
       // NOV-19, ERG-05 (audit du 21/12) : le titre, « Annuler » pendant au moins 10 secondes (restauration ordinaire, mêmes contrôles
       // que depuis la corbeille), et le chemin vers les éléments supprimés.
-      toast.success(`« ${item.title} » est dans la corbeille (${item.ref})`, {
+      toast.success(`« ${deleted.title} » est dans la corbeille (${deleted.ref})`, {
         actions: [
           {
             label: 'Annuler',
@@ -701,7 +700,7 @@ export function ItemEditor({
           </ul>
         </div>
       )}
-      {item && <DeletedItemBanner item={item} project={deletedProject} right={restoreRight} busy={restoring.busyId === item.id} onRestore={() => void restoreHere()} />}
+      {item && <DeletedItemBanner item={item} project={deletedProject} busy={restoring.busyId === item.id} onRestore={() => void restoreHere()} />}
       {restoring.error && <ErrorBanner error={restoring.error} />}
       <div className="editor">
         <form
@@ -901,7 +900,7 @@ export function ItemEditor({
                     })()}
                     ){' '}
                     {item.origin.policy
-                      ? `appliquée par la politique « ${item.origin.policy} » (compte ${item.origin.validatedBy})`
+                      ? `appliquée par la politique « ${item.origin.policy} » (par ${item.origin.validatedBy})`
                       : `validée par ${item.origin.validatedBy}`}{' '}
                     le {formatDateTime(item.origin.validatedAt)}
                     {item.origin.modified && ' — modifiée avant validation'}
@@ -916,7 +915,6 @@ export function ItemEditor({
             {/* UX-N08 (C5) : « Statut » en tête de la colonne ; « Terminé » et « Archiver » en bas, après l'historique. */}
             <section>
               <h3>Historique</h3>
-              {history.data === null && <p className="muted small">Votre compte ne lit pas l’historique de cet élément.</p>}
               {history.error && <ReadFailed what="l’historique de l’élément" error={history.error} onRetry={history.reload} stale={!!history.data} testId="historique-non-lu" />}
               {/* ACC-N08 (lot G4) : liste qui défile, atteignable au clavier pour être lue en entier. */}
               <ItemHistoryList events={history.data ?? []} describe={(ev) => describeItemEvent(ev, type, method, type.key, itemsById)} />
