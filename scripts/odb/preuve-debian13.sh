@@ -8,6 +8,7 @@
 #   scripts/odb/preuve-debian13.sh DOSSIER verifier    # racine == fichier de versions, bwrap 0.12.0, Debian 13 ; sinon arrêt
 #   scripts/odb/preuve-debian13.sh DOSSIER preparer    # compte d'essai non root + copie du dépôt et de node_modules
 #   scripts/odb/preuve-debian13.sh DOSSIER bornes      # mesure entrées et octets du runtime vu par l'empreinte (2 Gio, 30 000)
+#   scripts/odb/preuve-debian13.sh DOSSIER droits      # nomme tout composant du runtime que l'empreinte refuserait (propriétaire, modes)
 #   scripts/odb/preuve-debian13.sh DOSSIER essais      # joue les essais dans la racine, journaux dans DOSSIER/journaux
 #   scripts/odb/preuve-debian13.sh DOSSIER dans CMD…   # lance CMD dans la racine sous le compte d'essai
 #
@@ -21,7 +22,7 @@ umask 022
 ICI=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 DEPOT=$(cd "$ICI/../.." && pwd)
 VERSIONS="$ICI/debian13-versions.txt"
-[ $# -ge 2 ] || { sed -n '2,13p' "$0"; exit 2; }
+[ $# -ge 2 ] || { sed -n '2,14p' "$0"; exit 2; }
 W=$(realpath -m "$1"); ETAPE=$2; shift 2
 case "$W/" in "$DEPOT/"*) echo "DOSSIER doit être hors du dépôt" >&2; exit 2;; esac
 RACINE="$W/racine"; DEBS="$W/debs"; CONF="$W/confiance"; JOURNAUX="$W/journaux"
@@ -165,13 +166,25 @@ preparer() {
   echo "projet copié (commit $(cat "$JOURNAUX/commit.txt")), compte $UTIL ($UID_ESSAI)"
 }
 
-bornes() {  # Même parcours que fingerprintOdbRuntime : chemins réels, sans suivre les liens internes.
-  local cibles; cibles=$(grep -o "target: '[^']*'" "$DEPOT/src/backend/util/odb-isolation.ts" | cut -d"'" -f2 \
+cibles_runtime() {  # Chemins réels du runtime vus par fingerprintOdbRuntime.
+  grep -o "target: '[^']*'" "$DEPOT/src/backend/util/odb-isolation.ts" | cut -d"'" -f2 \
     | sed 's#^/system-libs/#/usr/lib/x86_64-linux-gnu/#; s#^/usr/bin/python3$#/usr/bin/python3.13#; s#^/lib64/#/usr/lib/x86_64-linux-gnu/#' \
-    | grep -Ev '^/etc/(passwd|group|nsswitch.conf|hosts|resolv.conf)$')
+    | grep -Ev '^/etc/(passwd|group|nsswitch.conf|hosts|resolv.conf)$'
+}
+
+bornes() {  # Même parcours que fingerprintOdbRuntime : chemins réels, sans suivre les liens internes.
+  local cibles; cibles=$(cibles_runtime)
   dans_racine root /bin/sh -c 'n=0; t=0; for c in "$@"; do r=$(readlink -f "$c") || exit 3; [ -e "$r" ] || { echo "absent: $c" >&2; exit 4; }
       n=$((n + $(find "$r" | wc -l))); t=$((t + $(find "$r" -type f -printf "%s\n" | awk "{s+=\$1} END {print s+0}")))
     done; n=$((n + 1)); echo "entrées=$n octets=$t (bornes : 30000 entrées, 2147483648 octets) cibles=$#"' sh $cibles /usr/bin/bwrap
+}
+
+droits() {  # Même refus que fingerprintOdbRuntime, mais en nommant les fichiers : le message du produit ne les dit pas.
+  local cibles refus; cibles=$(cibles_runtime | grep -v '^/etc/firebird/')
+  refus=$(dans_racine root /bin/sh -c 'for c in "$@"; do r=$(readlink -f "$c") || exit 3
+      find "$r" \( \( ! -uid 0 ! -uid '$UID_ESSAI' \) -o \( ! -type l -perm /022 \) \) -printf "%M %U:%G %p\n"; done' sh $cibles /usr/bin/bwrap) || arret "droits du runtime illisibles"
+  [ -z "$refus" ] || { head -40 <<<"$refus" >&2; arret "$(wc -l <<<"$refus") composant(s) du runtime modifiable(s) par un autre compte"; }
+  echo "droits : aucun composant du runtime modifiable par un autre compte"
 }
 
 essai() {  # nom, puis commande ; journal et code de sortie consignés, sans arrêter la suite.
@@ -200,6 +213,6 @@ essais() {
 
 case "$ETAPE" in
   confiance) confiance ;; racine) racine ;; figer) figer ;; verifier) verifier ;; preparer) preparer ;;
-  bornes) verifier >/dev/null; bornes ;; essais) essais ;; dans) verifier >/dev/null; dans_racine essai "$@" ;;
+  bornes) verifier >/dev/null; bornes ;; droits) verifier >/dev/null; droits ;; essais) essais ;; dans) verifier >/dev/null; dans_racine essai "$@" ;;
   *) arret "étape inconnue : $ETAPE" ;;
 esac
