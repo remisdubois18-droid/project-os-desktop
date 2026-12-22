@@ -63,9 +63,10 @@ describe('écran et opération en plusieurs étapes', () => {
     muet.muet = true;
     Object.assign(SHARED_FOLDER_RULES, { reachableForMs: 0, unreachableForMs: 0, probeMs: 400, glanceMs: 50, beforeBatchMs: 10 });
     await app.call('projectfolder.state', { projectId: project, retry: true });
-    const ouvert = await lot();
     let revenue = false;
     const lecture = app.invoke('meetings.get', { meetingId: meeting.id }).then((r) => ((revenue = true), r));
+    const ouvert = await lot();
+    expect(revenue).toBe(false);
     await pause(200);
     expect(revenue).toBe(false);
     await app.invoke('batch.abort', { id: ouvert });
