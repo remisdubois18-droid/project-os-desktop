@@ -9,9 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
-import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import type { AskInput } from '../../src/core/contracts/api/providers';
-import { matchesMethodPattern } from '../../src/core/contracts/capture';
 import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -104,7 +102,6 @@ describe('par défaut : le minimum seul', () => {
       ['project.amounts', false],
     ]);
     expect(state.setAt).toBeNull();
-    expect(state.stationOnly).toBe(false);
     expect(settingRows()).toEqual([]);
     const { preview, result, body } = await askAll(c.id);
     expect(result.run.outcome).toBe('answered');
@@ -297,14 +294,11 @@ describe('enregistrement du réglage', () => {
   });
 });
 
-describe('droits et équipe', () => {
-
-
-  it('sans réplication : tables propres au poste, méthodes jamais captées (un poste qui rejoint part du plus strict)', () => {
+describe('réglage du poste', () => {
+  it('tables propres au poste, jamais dans un fichier de projet', () => {
     const providers = BACKEND_MODULES.find((m) => m.id === 'providers')!;
     expect(providers.replication?.stationTables).toEqual(expect.arrayContaining(['provider_data_settings', 'provider_data_consents']));
     expect(providers.replication?.replicatedTables ?? []).toEqual([]);
     expect(providers.tableScopes).toBeUndefined();
-    for (const m of Object.keys(API_MODULE_PARAMS.assistantSettings!)) expect(matchesMethodPattern(m, providers.replication?.uncapturedMethods ?? []), m).toBe(true);
   });
 });

@@ -124,7 +124,7 @@ describe('R-d — P2 « selon la capacité »', () => {
   it('relecture m5 — charge du projet non lue : « capacité non lue », jamais « aucune capacité saisie »', () => {
     expect(proposeEnd({ ...base, capacity: 'unread' }).capacity).toEqual({
       date: null,
-      text: 'Selon la capacité : pas de proposition, capacité non lue (la charge du projet, rubrique « Charge », n’est pas lisible par ce compte).',
+      text: 'Selon la capacité : pas de proposition, capacité non lue (la lecture de la charge du projet, rubrique « Charge », a échoué).',
     });
   });
 

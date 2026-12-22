@@ -1,27 +1,7 @@
 /**
- * Service des temps passés (BAO-4, UC-18). Tables **propres au poste** tant que le partage en équipe est en pause.
- *
- * Droits (fiche BAO-4 ; réponses du propriétaire : 2026-11-19, D-260, un Observateur ne saisit pas ; 2026-11-20, D-261, un Valideur
- * saisit ses propres temps, pas ceux des autres, même sans droit de modifier les éléments) —
- * **saisir ses temps** (`timesheets.set`) et **réestimer** (`timesheets.setRemaining`) sont des écritures ordinaires du catalogue (groupe
- * des éléments, portée : le projet). Ce sont des **droits nommés**, portés par les rôles : par l'écriture des éléments (Contributeur,
- * Responsable de projet, Administrateur) ou **par leur nom** (Valideur, rôle sur mesure). Le contrôle d'accès refuse, avant ce service,
- * tout compte dont aucun rôle ne les porte dans le projet (Observateur). Aucun rôle n'est reconnu ici par son nom. Les lectures restent toujours permises au catalogue ; le service décide alors lui-même, pour le
- * compte de l'appel, **à blanc et sans trace** (`reads.ts`) :
- *   - **par élément** : un temps, un total ou une réestimation d'un élément que le compte ne lit pas (décision de lecture d'`items.get`)
- *     n'est ni rendu, ni compté, ni écrit ; élément inconnu, supprimé, d'un autre projet ou non lu : **le même refus** (`UNKNOWN_ITEM`) ;
- *     projet inconnu, supprimé ou dont le compte ne lit rien : le même refus (`UNKNOWN_PROJECT`) — aucun signe d'existence ;
- *   - **par personne** : chacun saisit et lit les temps de **sa** personne (personne de la liste liée à son compte) ; avec le droit
- *     `timesheets.setFor` sur le projet (Responsable de projet, Administrateur ; en espace individuel, la seule personne du poste), on
- *     saisit pour toute personne de la liste et on lit le détail de toutes ; sans lui, on ne reçoit des autres que le total **cumulé**
- *     par élément ; le **prévu** des autres personnes (parts des affectations de BAO-5) exige en plus la lecture des affectations
- *     (`resources.project`) — chacun reçoit toujours le sien ;
- *   - réestimer le reste à faire : la personne en charge de l'élément (champ de ressource du bloc `workload`, résolu par la liste des
- *     personnes) ou le droit `timesheets.setFor`.
- * Journal : une ligne par enregistrement, qui dit qui a saisi et pour qui — **ni jour ni quantité, ni note** ; jamais une ligne par case.
- * Note facultative (relance D-264, R-b) : rendue par `week` seulement (la personne, ou le droit `timesheets.setFor`) ; jamais par
- * `summary`, la charge ou le réalisé valorisé.
- * Aucune surveillance : aucun classement, aucune alerte, aucun total comparé entre personnes.
+ * Service des temps passés (BAO-4, UC-18). Tables propres au poste. La personne du poste saisit pour toute personne de la liste.
+ * Élément inconnu, supprimé ou d'un autre projet : le même refus (`UNKNOWN_ITEM`). Journal : une ligne par enregistrement, qui dit pour
+ * qui, jamais le jour, la quantité ni la note. La note ne sort que par `week`. Aucune surveillance.
  */
 import type {
   TimesheetPerson,
@@ -134,7 +114,7 @@ const unknownItem = (): PosError => new PosError('NOT_FOUND', UNKNOWN_ITEM);
 const unknownProject = (): PosError => new PosError('NOT_FOUND', UNKNOWN_PROJECT);
 const NOT_CONFIGURED = 'La méthode de ce projet ne configure pas la charge : aucun temps ne se saisit.';
 const NO_PERSON =
-  'Votre compte n’est rattaché à aucune personne de la liste des personnes : demandez ce rattachement à un responsable (liste des personnes) avant de saisir des temps. Aucune personne n’est créée automatiquement.';
+  'Aucune fiche de la liste des personnes ne porte le nom de votre profil. Inscrivez-vous dans cette liste, ou choisissez la personne dont vous saisissez les temps.';
 
 const toEntry = (r: EntryRow): TimeEntry => ({ itemId: r.item_id, personId: r.person_id, day: r.day, quantity: r.quantity, unit: r.unit });
 const toEstimate = (r: RemainingRow): RemainingEstimate => ({ itemId: r.item_id, remaining: r.remaining, unit: r.unit, estimatedAt: r.updated_at, estimatedBy: r.updated_by });
@@ -147,22 +127,12 @@ export class TimesheetsService {
     return this.s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory();
   }
 
-  /**
-   * La personne de la liste du compte de l'appel : celle liée à ce compte (`people.accountId`). Espace individuel (aucun compte) : la
-   * personne qui porte le nom du profil du poste, à l'écriture exacte (`sameName`). `null` : aucune — rien n'est créé en silence.
-   */
+  /** La fiche de la liste qui porte le nom du profil du poste, à l'écriture exacte (`sameName`). `null` : aucune ; rien n'est créé en silence. */
   private selfOf(dir: PeopleDirectory): PersonEntry | null {
-    const actor = this.s.actor;
-    const linked = dir.people.find((p) => p.accountId !== null && p.accountId === actor.id);
-    if (linked) return linked;
-    return dir.people.find((p) => sameName(p.name, actor.name)) ?? null;
+    return dir.people.find((p) => sameName(p.name, this.s.actor.name)) ?? null;
   }
 
-  /**
-   * Projet et ses éléments vivants. Lignes relues une à une (`readRow`, jamais d'exception) avant de charger par les services du noyau
-   * (`items.list` borné à leurs identifiants) : un élément qui ne se relit plus est écarté sans rien dire. V1 sans équipe (D-313) : la
-   * personne du poste lit tout ; le décideur de lecture (`readDecider`) est retiré (D-428, lot 3).
-   */
+  /** Projet et ses éléments vivants. Chaque ligne est relue une à une (`readRow`) : un élément illisible est écarté sans bloquer les autres. */
   private scope(projectId: string): Scope {
     const row = this.s.db.get<{ deleted_at: string | null }>('SELECT deleted_at FROM projects WHERE id = ?', projectId);
     if (!row || row.deleted_at) throw unknownProject();
@@ -186,7 +156,7 @@ export class TimesheetsService {
     return r;
   }
 
-  /** Projet d'une écriture (après la décision par élément) : modifiable (ni supprimé, ni clôturé, ni archivé, ni prêté sans accord), charge configurée. */
+  /** Projet d'une écriture : modifiable (ni supprimé, ni clôturé, ni archivé, ni prêté sans accord), charge configurée. */
   private writable(projectId: string): { project: Project; def: MethodDefinition; workload: WorkloadConfig } {
     const project = this.s.projects.get(projectId);
     this.s.projects.assertWritable(project);
@@ -252,8 +222,7 @@ export class TimesheetsService {
    * Personnes : un temps suit la personne gardée depuis la fusion (port D4) ; une personne qui n'est plus dans la liste n'a aucun taux.
    * Éléments : seuls les éléments vivants du projet (élément à la corbeille écarté) ; rien d'un autre élément n'entre, même dans
    * `unratedQuantity`. Un jour n'apparaît que s'il porte un temps qui a un taux appliqué ; un élément sans
-   * aucun tel temps est absent. **Aucun contrôle de droit ici** : seul son consommateur le fait ; jamais appelé par une méthode de
-   * l'API. Jamais d'erreur : projet inconnu ou à la corbeille, charge non configurée, aucun lecteur des taux : `null`.
+   * aucun tel temps est absent. Jamais appelé par une méthode de l'API. Jamais d'erreur : projet inconnu ou à la corbeille, charge non configurée, aucun lecteur des taux : `null`.
    */
   valuedForEarnedValue(projectId: string, options: { until: string }): ValuedByItem | null {
     try {
@@ -309,10 +278,7 @@ export class TimesheetsService {
     const base = {
       projectId,
       days,
-      // V1 sans équipe (D-313, D-428) : la personne du poste saisit pour toute personne de la liste et lit le détail de toutes.
-      team: false,
       self: self ? named(self) : null,
-      canManage: true,
       people: dir.people.map(named).sort(byName),
       person: person ? named(person) : null,
       personAliases: person ? [...person.aliases] : [],
@@ -344,13 +310,12 @@ export class TimesheetsService {
         const status = category === 'cancelled' ? ('cancelled' as const) : category === 'done' ? ('done' as const) : ('open' as const);
         // R-a (D-264, question 9 : « Autorisé ») : un élément terminé ou annulé est rendu même sans temps de la semaine — un temps s'y saisit
         // (saisie tardive) ; l'écran le range dans un groupe replié.
-        // Étape 3 (D-274) : la personne **affichée** (pas celle du compte) est-elle en charge de cet élément lu ? Sert au dépliage de la
-        // feuille tous projets ; le champ de ressource d'un élément lu est déjà lisible par ce compte.
+        // Étape 3 (D-274) : la personne **affichée** est-elle en charge de cet élément ? Sert au dépliage de la feuille tous projets.
         const charge = this.inCharge(sc.def, sc.workload!, i, person, dir) ? { inCharge: true as const } : {};
         return [{ itemId: i.id, ref: i.ref, title: i.title, typeKey: i.typeKey, status, cells, ...charge }];
       });
     const out: TimesheetWeek = { ...base, configured: true, unit, rows, otherUnitEntries };
-    // R-c : verrou des jours de la personne affichée et, à elle-même ou au viseur seulement, ses périodes refusées avec leur motif.
+    // R-c : jours verrouillés de la personne affichée, et ses périodes refusées avec leur motif.
     const review = this.reviewOf(projectId);
     if (review.mode === 'visa' && person) {
       const visas = this.visasOf(projectId, person.id).map(visaLine);
@@ -368,7 +333,7 @@ export class TimesheetsService {
   summary(projectId: string): TimesheetSummary {
     const sc = this.scope(projectId);
     if (!sc.workload) {
-      return { projectId, asOf: this.today(), configured: false, unit: null, canManage: true, rows: [], totals: { planned: 0, actual: 0, remaining: 0, variance: 0 }, otherUnitEntries: 0, otherUnitEstimates: 0 };
+      return { projectId, asOf: this.today(), configured: false, unit: null, rows: [], totals: { planned: 0, actual: 0, remaining: 0, variance: 0 }, otherUnitEntries: 0, otherUnitEstimates: 0 };
     }
     const dir = this.directory();
     const self = this.selfOf(dir);
@@ -415,7 +380,7 @@ export class TimesheetsService {
         .sort((a, b) => (a.name === null ? 1 : 0) - (b.name === null ? 1 : 0) || (a.name ?? '').localeCompare(b.name ?? '', 'fr') || (a.personId < b.personId ? -1 : 1));
       return out;
     });
-    const out: TimesheetSummary = { projectId, asOf: this.today(), configured: true, unit: core.unit, canManage: true, rows, totals: core.totals, otherUnitEntries: otherUnit(), otherUnitEstimates: core.otherUnitEstimates };
+    const out: TimesheetSummary = { projectId, asOf: this.today(), configured: true, unit: core.unit, rows, totals: core.totals, otherUnitEntries: otherUnit(), otherUnitEstimates: core.otherUnitEstimates };
     // R-c (D-265, question 20 : « Compté tout de suite ») : tout est compté ; en mode visa, la part qu'aucun visa posé ne couvre
     // (refusée comprise), sur les seuls temps comptés (éléments vivants, unité de la méthode).
     if (this.reviewOf(projectId).mode === 'visa') {
@@ -435,9 +400,7 @@ export class TimesheetsService {
   }
 
   /**
-   * Enregistre des temps (valeurs absolues par case). `personId` absent : la personne du compte de l'appel (« chacun saisit les siens »,
-   * droit nommé `timesheets.set` déjà contrôlé par le dispatcher : un compte qui ne le tient pas n'arrive pas ici, D-260 et D-261) ;
-   * présent : une personne de la liste, avec le droit `timesheets.setFor` (déjà contrôlé par le dispatcher, redécidé ici sans trace).
+   * Enregistre des temps (valeurs absolues par case), pour `personId` ou, absent, pour la personne du poste (`selfOf`).
    * Tout est refusé si une case l'est ; rien n'est écrit avant la fin des contrôles.
    */
   set(projectId: string, personId: string | undefined, cells: readonly CellInput[], expectedSelf?: string): TimesheetWriteResult {
@@ -468,9 +431,9 @@ export class TimesheetsService {
       let person: PersonEntry;
       if (personId === undefined) {
         if (!self) throw new PosError('FORBIDDEN', NO_PERSON);
-        // La grille affichée était celle d'une personne : si le compte n'est plus rattaché à elle, rien n'est écrit pour une autre.
+        // La grille affichée était celle d'une personne : si le nom du profil désigne maintenant une autre fiche, rien n'est écrit.
         if (expectedSelf !== undefined && expectedSelf !== self.id) {
-          throw new PosError('CONFLICT', 'Votre compte n’est plus rattaché à la personne dont la feuille était affichée : rien n’a été enregistré. Rechargez la feuille de temps.');
+          throw new PosError('CONFLICT', 'La feuille affichée était celle d’une autre personne que vous : rien n’a été enregistré. Rechargez la feuille de temps.');
         }
         person = self;
       } else {
@@ -635,7 +598,7 @@ export class TimesheetsService {
    * ligne n'y est écrite — ni temps, ni visa ; les temps de la personne absorbée y restent sous son identifiant. L'état est lu sans lever
    * d'erreur (le port ne refuse jamais une fusion pour un projet clos). Aucun rattrapage à la réouverture.
    *
-   * Aucun droit contrôlé ici (c'est `people.merge` qui est décidée), aucun événement (la liste des personnes n'en inscrit pas).
+   * Aucun événement (la liste des personnes n'en inscrit pas).
    */
   personMerged(absorbedId: string, keepId: string): number {
     if (typeof absorbedId !== 'string' || absorbedId === '' || typeof keepId !== 'string' || keepId === '') {
@@ -712,7 +675,7 @@ export class TimesheetsService {
       : this.s.db.all<VisaRow>(`SELECT ${VISA_COLUMNS} FROM timesheets_visas WHERE project_id = ? AND person_id = ? ORDER BY period_start`, projectId, personId);
   }
 
-  /** Temps d'une personne (ou de toutes) sur les éléments vivants et lus du projet, entre deux jours inclus. */
+  /** Temps d'une personne (ou de toutes) sur les éléments vivants du projet, entre deux jours inclus. */
   private reviewEntries(projectId: string, items: readonly Item[], range?: PeriodRange, personId?: string): EntryRow[] {
     const live = new Set(items.map((i) => i.id));
     return this.s.db
@@ -720,16 +683,11 @@ export class TimesheetsService {
       .filter((e) => live.has(e.item_id) && (personId === undefined || e.person_id === personId) && (range === undefined || (range.start <= e.day && e.day <= range.end)));
   }
 
-  /**
-   * Réglage et, au viseur en mode visa, les états par (personne, période). Tout lecteur du projet le lit ; un compte qui ne lit pas le
-   * projet reçoit le refus d'un projet inconnu (`scope`, m6).
-   */
+  /** Réglage et, en mode visa, les états par (personne, période). */
   reviewSettings(projectId: string): TimesheetReviewSettings {
     const sc = this.scope(projectId);
     const settings = this.reviewOf(projectId);
-    // V1 sans équipe (D-313, D-428) : la personne du poste règle, vise, refuse et retire (m4 : tous les gestes sont offerts).
-    const gestures = { settings: true, approve: true, refuse: true, unapprove: true };
-    const out: TimesheetReviewSettings = { projectId, asOf: this.today(), mode: settings.mode, period: settings.period, canManage: true, canReview: true, gestures };
+    const out: TimesheetReviewSettings = { projectId, asOf: this.today(), mode: settings.mode, period: settings.period };
     if (settings.mode !== 'visa') return out;
     const dir = this.directory();
     const unit = sc.workload?.unit ?? null;
@@ -770,7 +728,7 @@ export class TimesheetsService {
     return out;
   }
 
-  /** Règle la validation des temps du projet (droit `timesheets.setFor`) ; une ligne au Journal si le réglage change, sans nom de personne. */
+  /** Règle la validation des temps du projet ; une ligne au Journal si le réglage change, sans nom de personne. */
   setReviewSettings(projectId: string, mode: ReviewMode, period: ReviewPeriod): TimesheetReviewSettings {
     this.s.tx(() => {
       const sc = this.scope(projectId);
@@ -809,7 +767,6 @@ export class TimesheetsService {
   decide(projectId: string, personId: string, range: PeriodRange, decision: 'approved' | 'refused' | null, reasonIn: string | null): TimesheetReviewSettings {
     this.s.tx(() => {
       const sc = this.scope(projectId);
-      // m3 : seul sur le poste, le compte vise aussi ses propres temps (D-428).
       this.s.projects.assertWritable(sc.project);
       const key = [projectId, personId, range.start, range.end] as const;
       const posed = this.s.db.get<VisaRow>(`SELECT ${VISA_COLUMNS} FROM timesheets_visas WHERE project_id = ? AND person_id = ? AND period_start = ? AND period_end = ?`, ...key);

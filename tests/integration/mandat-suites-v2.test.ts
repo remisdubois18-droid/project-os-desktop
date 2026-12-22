@@ -95,7 +95,6 @@ describe('suites-v2 — montants du rapprochement figé au PDF, en mode individu
   /** Rapprochement figé (copie posée par l'écran d'un lecteur du budget) : montants repérables du budget. */
   const FROZEN = reconciliationOf(DOSSIER, { currency: '€', planned: 98_765, committed: 4_321, actual: 1_234, envelope: 150_000, forecast: 99_999 }, '2026-12-07T10:15:00.000Z', 'Rita');
   const AMOUNTS = [98_765, 4_321, 1_234, 150_000, 99_999].map((n) => formatAmount(n));
-  const MENTION = 'par Rita : ses montants ne sont pas montrés ici, ils sont réservés aux comptes qui lisent le budget du projet.';
 
   beforeEach(async () => {
     env = testEnv();
@@ -137,7 +136,6 @@ describe('suites-v2 — montants du rapprochement figé au PDF, en mode individu
     const html = lastHtml();
     expect(html).toMatch(/Rapprochement figé le \d\d\/\d\d\/\d{4} par Rita/);
     for (const amount of AMOUNTS) expect(html, amount).toContain(amount);
-    expect(html).not.toContain(MENTION);
     // Montants tapés jamais remplacés.
     expect(html).toContain(`${formatMoney(12_000)} €`);
     expect(exportCalls()).toEqual(['analysis.get', 'projects.get']);

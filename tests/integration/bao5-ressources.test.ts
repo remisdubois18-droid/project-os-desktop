@@ -42,7 +42,7 @@ const loads = (w: { resources: { resource: string | null; total: number }[] }) =
 describe('BAO-5 — module propre au poste et catalogue', () => {
   it('quatre tables propres au poste, aucune méthode captée, événements du poste', () => {
     const m = BACKEND_MODULES.find((x) => x.id === 'resources')!;
-    expect(m.replication).toEqual({ stationTables: TABLES, uncapturedMethods: ['resources.*'], stationEventKinds: ['resource_rate', 'resource_assignment', 'resource_capacity'] });
+    expect(m.replication).toEqual({ stationTables: TABLES, stationEventKinds: ['resource_rate', 'resource_assignment', 'resource_capacity'] });
     expect(m.tableScopes).toBeUndefined();
     expect(m.migrations.map((x) => x.id)).toEqual(['resources.0001_init', 'resources.0002_capacities']);
   });
@@ -232,7 +232,7 @@ describe('BAO-5 — affectations d’un élément à plusieurs personnes', () =>
     await assign([{ personId: marie, percent: 60 }, { personId: paul, percent: 40 }]);
     const recette = await action(beta.id, 'Recette', { responsable: 'M. Durand', charge: 2 });
     const card = await a.call('resources.person', { personId: marie });
-    expect(card.person).toEqual({ id: marie, name: 'Marie Durand', aliases: ['M. Durand'], accountId: null });
+    expect(card.person).toEqual({ id: marie, name: 'Marie Durand', aliases: ['M. Durand'] });
     expect(card.rate!.entries.map((e) => [e.amount, e.currency, e.unit])).toEqual([[450, '€', 'j']]);
     expect(card.projects).toEqual([
       { projectId: alpha.id, name: 'Alpha', unit: 'j', currency: '€', load: 6, cost: { cost: 2700, unratedLoad: 0, rateNote: null }, assignments: [{ itemId: item.id, ref: item.ref, title: 'Serveurs', percent: 60, load: 6 }] },

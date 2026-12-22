@@ -79,31 +79,6 @@ export class ApiDispatcher {
     return this.dispatch(method, rawParams);
   }
 
-  /**
-   * Revalide l’accès après une attente, sans handler ni nouvelle opération.
-   * Le demandeur garde la responsabilité de vérifier sa session et son acteur avant/après l’attente.
-   */
-  async checkAccess(method: string, rawParams: unknown): Promise<void> {
-    const schema = API_PARAM_SCHEMAS[method];
-    if (!schema || !this.handlers.has(method)) throw new PosError('NOT_FOUND', 'Méthode d’API inconnue.');
-    const parsed = schema.safeParse(rawParams);
-    if (!parsed.success) throw new PosError('VALIDATION', 'Paramètres invalides.',
-      parsed.error.issues.map((issue) => ({ path: issue.path.map(String).join('.'), message: issue.message })));
-    const parent = currentCall();
-    const control = parent ? { ...parent, method, phase: 'control' as const } : undefined;
-    for (const guard of this.guards) {
-      try {
-        const check = () => guard({ method, params: parsed.data });
-        if (control) await runInCall(control, check);
-        else await check();
-      } catch (error) {
-        if (PosError.is(error)) throw error;
-        printInternal(`revalidation des droits ${method}`, internalErrorData(error, ''), error);
-        throw new PosError('INTERNAL', 'Le contrôle des droits a échoué : l’opération est refusée.');
-      }
-    }
-  }
-
   private async dispatch(method: string, rawParams: unknown): Promise<ApiResponse> {
     const schema = API_PARAM_SCHEMAS[method];
     const handler = this.handlers.get(method);

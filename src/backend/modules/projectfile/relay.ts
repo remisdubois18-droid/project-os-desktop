@@ -62,7 +62,7 @@ export function commonStateRelay(session: WorkspaceSession, projectId: string, i
 
 /**
  * Jour AAAA-MM-JJ **local** du poste : l'horloge de ce processus (`clockNow()`, injectée dans les essais), lue à l'heure locale
- * (`toIsoDate`), jamais le jour UTC ni l'heure d'origine d'un rejeu (CAL-j, Demande 5 ; précédent `ruleDayOf`, D-160).
+ * (`toIsoDate`), jamais le jour UTC (CAL-j).
  */
 export function todayOf(session: WorkspaceSession): string {
   return toIsoDate(new Date(session.clockNow()));
@@ -70,7 +70,7 @@ export function todayOf(session: WorkspaceSession): string {
 
 /**
  * Les jours de travail qui comptent pour l'échéance du prêt d'un projet (CAL-j, D-136 Q1, Q4 (a), Q5 (a)), résolus **par le serveur** avec le nom `null` : jamais le nom de
- * la personne qui reçoit ni celui du compte du poste, donc jamais les jours d'une personne. Chez celui qui prête : les jours de l'équipe de ce poste ; chez celui qui tient le
+ * la personne qui reçoit ni celui de la personne du poste, donc jamais les jours d'une personne. Chez celui qui prête : les jours de l'équipe de ce poste ; chez celui qui tient le
  * projet par un prêt : les jours portés par le prêt (copie illisible : `null`, jours du calendrier ; jamais un repli sur les jours de l'emprunteur) ; prêt fait avant la mise à
  * jour : l'équipe du poste de l'emprunteur.
  */

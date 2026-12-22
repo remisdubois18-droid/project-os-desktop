@@ -7,7 +7,7 @@
  * - étapes, fins prévues et jalons de sortie : seulement pour un projet dont la vue des étapes est donnée ; sinon
  *   « Étapes non lues » (marque `card` retirée, D-428 lot 3) ;
  * - conflits de dépendance : nombre fourni par l'appelant (`portfolio.overview`), jamais recompté ici.
- * Les éléments donnés sont ceux que le compte lit (règle « projet vu » du service) ; un élément supprimé est ignoré.
+ * Un élément supprimé est ignoré.
  */
 import type { Indicator, PortfolioRoadmapMilestone, PortfolioRoadmapPhase, PortfolioRoadmapRow } from '../contracts/api/portfolio';
 import type { Item, Project } from '../contracts/entities';
@@ -24,17 +24,16 @@ const NO_PHASES = 'Sans objet : la méthode n’a pas d’étapes.';
 export interface RoadmapProjectInput {
   project: Pick<Project, 'id' | 'code' | 'name' | 'status'>;
   def: MethodDefinition;
-  /** Éléments que le compte lit dans ce projet. */
   items: readonly Item[];
-  /** Vue des étapes (méthode à étapes, fiche lue) ; null sinon. */
+  /** Vue des étapes (méthode à étapes) ; null sinon. */
   phases: PortfolioPhasesView | null;
   dependencyConflicts: number;
 }
 
 export const ROADMAP_RULES: readonly string[] = [
-  'Période d’un projet : du plus petit début à la plus grande fin de ses éléments datés que vous lisez (même règle que la frise du planning). Un projet sans élément daté n’a pas de barre : « Aucune date ».',
+  'Période d’un projet : du plus petit début à la plus grande fin de ses éléments datés (même règle que la frise du planning). Un projet sans élément daté n’a pas de barre : « Aucune date ».',
   'Jalons : éléments de type jalon qui ont une date. Un jalon sans date n’est pas placé.',
-  'Étapes et fins prévues : seulement pour les projets dont vous lisez la fiche ; sinon « Étapes non lues ». Une fin prévue dépassée de l’étape en cours d’un projet actif est signalée.',
+  'Étapes et fins prévues : celles de chaque projet ; « Étapes non lues » si elles n’ont pas pu être lues. Une fin prévue dépassée de l’étape en cours d’un projet actif est signalée.',
   'Conflits : nombre de dépendances en conflit du projet, comme dans la rubrique « Dépendances ».',
   'La feuille de route ne change rien aux projets : elle se lit seulement.',
 ];

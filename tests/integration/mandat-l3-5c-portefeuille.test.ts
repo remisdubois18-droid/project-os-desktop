@@ -7,8 +7,6 @@
  * - Point supprimé : l'édition compte de nouveau. Annexe illisible : rien n'est retiré. Port absent : rien n'est retiré.
  * - Cache : une écriture de l'annexe seule fait recalculer la synthèse.
  * - Export BAO-16 du portefeuille identique avant et après la diffusion.
- * - Accès limité (espace d'équipe simulé, D-291 Q25) : un lecteur partiel n'a d'exclusion que parmi les éléments qu'il lit ; un compte
- *   qui ne lit pas les points (`report.list`) n'a aucune exclusion, comme à son tableau de bord ; aucun refus inscrit.
  */
 import { join } from 'node:path';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';

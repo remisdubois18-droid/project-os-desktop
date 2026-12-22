@@ -67,10 +67,16 @@ function modelPaths(engineDir: string, modelDir?: string | null) {
   };
 }
 
+/**
+ * Module chargé par son chemin exact, celui que l'application vient de contrôler (`util/shipped-files.ts`) : par son nom, Node
+ * suivrait d'abord un `package.json` de ce nom ajouté à côté du moteur ou dans un dossier au-dessus. Depuis les sources, le
+ * dossier du moteur n'a pas de bibliothèques : elles viennent de celles du dépôt.
+ */
 function loadSherpa(engineDir: string): SherpaModule {
   const req = createRequire(join(engineDir, 'stt-worker.js'));
+  const delivered = join(engineDir, 'node_modules', 'sherpa-onnx-node', 'sherpa-onnx.js');
   try {
-    return req('sherpa-onnx-node') as SherpaModule;
+    return req(existsSync(delivered) ? delivered : 'sherpa-onnx-node') as SherpaModule;
   } catch (e) {
     return fail('engine_missing', `Le moteur de transcription est introuvable ou ne se charge pas : ${e instanceof Error ? e.message : String(e)}`);
   }

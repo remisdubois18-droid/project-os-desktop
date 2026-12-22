@@ -74,7 +74,7 @@ test('urne : le sondage retiré pendant l’urne ne la démonte pas ; délai apr
   test.setTimeout(240_000);
   const { app, page, projectId } = await ouvrirSondages('UrneTenue');
   const draft = await api<SurveyLite>(page, 'survey.create', { projectId, mode: 'anonymous', questionnaire: fromTemplate('satisfaction') });
-  const open = await api<SurveyLite>(page, 'survey.open', { id: draft.id, rev: draft.rev, station: draft.station });
+  const open = await api<SurveyLite>(page, 'survey.open', { id: draft.id, rev: draft.rev });
   await page.locator('[data-survey="liste"] button').first().click();
   const urn = await ouvrirUrne(page, '2468');
 

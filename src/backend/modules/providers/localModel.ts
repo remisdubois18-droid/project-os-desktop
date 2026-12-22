@@ -23,6 +23,7 @@ import { pipeline } from 'node:stream/promises';
 import { LOCAL_STT_MODEL_ARCHIVE, LOCAL_STT_MODEL_MANIFEST, type LocalSttModelArchive, type LocalSttModelFile } from '../../../core/providers/localStt';
 import { runExternal } from '../../util/external-process';
 import { sha256File } from '../../util/hash';
+import { fileIdentity } from '../../util/shipped-files';
 
 /** Sous-dossier des réglages du poste qui reçoit le modèle. */
 export const STATION_MODEL_SUBDIR = join('transcription', 'whisper-small');
@@ -74,12 +75,6 @@ export function stationModelReady(settingsDir: string): boolean {
 /** Fichiers déjà relus pendant ce lancement : identité (taille, dates, numéro) au moment du contrôle conforme. */
 const verified = new Map<string, string>();
 
-/** Identité d'un fichier : tant qu'elle ne change pas, son empreinte n'est pas recalculée. */
-function fileIdentity(path: string): string {
-  const s = statSync(path);
-  return `${s.size}:${s.mtimeMs}:${s.ctimeMs}:${s.ino}`;
-}
-
 export interface ModelProblem {
   /** `modified` : absent, taille ou empreinte différente. `unreadable` : fichier retenu ou illisible pour l'instant. */
   kind: 'modified' | 'unreadable';
@@ -96,12 +91,12 @@ export async function verifiedModelProblem(dir: string, manifest: readonly Local
     const path = join(dir, f.name);
     for (let attempt = 0; ; attempt++) {
       try {
-        const identity = fileIdentity(path);
+        const identity = await fileIdentity(path);
         if (verified.get(path) === identity) break;
         verified.delete(path);
         if (statSync(path).size !== f.bytes || (await sha256File(path)) !== f.sha256) return { kind: 'modified', file: f.name };
         // Date changée pendant la lecture : contenu bon, mais à relire la prochaine fois.
-        if (fileIdentity(path) === identity) verified.set(path, identity);
+        if ((await fileIdentity(path)) === identity) verified.set(path, identity);
         break;
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { kind: 'modified', file: f.name };

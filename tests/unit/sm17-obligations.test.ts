@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { interpretMethod } from '../../src/core/domain/method-reader';
-import { checkCoverage, INCOMPLETE_CHECK, isItemCheckDetail, partialCheckDetail } from '../../src/core/domain/phases';
 import {
   DELIVERABLES_CHECK_MESSAGE,
   deliverableObligations,
@@ -154,42 +153,6 @@ describe('SM-17 — un prérequis de plus, à la forme existante', () => {
   it('un point sans document obligatoire : aucun prérequis', () => {
     expect(deliverablesCheck(statusesAt(deliverableStatuses(MODEL, []), { kind: 'point', phaseKey: 'cadrage', pointId: 'autre' }))).toBeNull();
     expect(deliverablesCheck([])).toBeNull();
-  });
-});
-
-describe('SM-17 (4) — lecture partielle : nombres des éléments lus, phrase unique', () => {
-  const MODEL2 = interpretMethod({ ...structuredClone(DEF), deliverables: [
-    { id: 'doc_a', label: 'Document A', phase: 'realisation', typeKey: 'livrable', obligation: 'required' },
-    { id: 'doc_b', label: 'Document B', phase: 'realisation', typeKey: 'livrable', obligation: 'required' },
-    { id: 'doc_c', label: 'Document C', phase: 'realisation', typeKey: 'livrable', obligation: 'required' },
-  ] } as MethodDefinition);
-  const a = item({ methodElement: 'doc_a', state: 'valide' });
-  const b = item({ methodElement: 'doc_b', state: 'valide' });
-  const c1 = item({ methodElement: 'doc_c', state: 'en_redaction' });
-  const calcul = () => deliverablesCheck(statusesAt(deliverableStatuses(MODEL2, [a, b, c1]), { kind: 'exit', phaseKey: 'realisation' }))!;
-
-  it('le prérequis déclare sa couverture : tous les éléments qui portent un document attendu', () => {
-    const result = calcul();
-    expect(result.detail).toBe('2 sur 3 fournis. Manquant : « Document C ».');
-    expect(checkCoverage(result)).toMatchObject({ kind: 'deliverables', ids: [a.id, b.id, c1.id], matchingIds: [a.id, b.id] });
-  });
-
-  it('un compte qui ne lit qu’une partie : nombres recomptés + phrase ; qui ne lit rien : phrase seule', () => {
-    const cov = checkCoverage(calcul())!;
-    expect(partialCheckDetail(cov, new Set([a.id]))).toBe('1 sur 3 fournis. ' + INCOMPLETE_CHECK);
-    expect(partialCheckDetail(cov, new Set())).toBe(INCOMPLETE_CHECK);
-    for (const lu of [new Set([a.id]), new Set([b.id, c1.id]), new Set<string>()]) {
-      const texte = partialCheckDetail(cov, lu);
-      expect(texte).not.toContain('Document');
-      expect(texte).not.toContain(a.title);
-    }
-  });
-
-  it('texte gardé avec une décision : reconnu comme un texte d’éléments (remplacé par la phrase pour qui ne lit pas tout)', () => {
-    expect(isItemCheckDetail('2 sur 3 fournis. Manquant : « Document C ».')).toBe(true);
-    expect(isItemCheckDetail('0 sur 1 fourni.')).toBe(true);
-    expect(isItemCheckDetail('Conforme.')).toBe(false);
-    expect(isItemCheckDetail('Un texte libre sur 3 fournis.')).toBe(false);
   });
 });
 
@@ -356,14 +319,13 @@ describe('L2.4-c à L2.4-g — jugement d’un porteur (une seule règle, lue pa
     const at = { kind: 'point', phaseKey: 'cadrage', pointId: 'pt_recette' } as const;
     const sans = deliverablesCheck(statusesAt(deliverableStatuses(model, [a, b], undefined, undefined, sources([[a.id, facts({ versions: 0, currentVersion: null })]])), at))!;
     expect(sans.detail).toBe('0 sur 1 fourni. Manquant : « Procès-verbal de recette » (aucun fichier déposé).');
-    expect(isItemCheckDetail(sans.detail)).toBe(true);
     const avec = deliverableStatuses(model, [a, b], undefined, undefined, sources([[b.id, facts()], [a.id, facts()]]));
     expect(avec[0]).toMatchObject({ provided: true, providedIds: [a.id], evidence: { level: 'file', gaps: [], proof: { itemId: a.id, version: 1 } } });
     // Sans sources (module absent) : jamais fourni.
     expect(deliverableStatuses(model, [a])[0]!.provided).toBe(false);
   });
 
-  it('relecture de j2 (D-267) — raison selon le lecteur : faits, sans les faits (texte de l’écran), texte gardé avec une décision', () => {
+  it('raison d’un document manquant : faits des pièces, pièces non lues, texte gardé avec une décision', () => {
     const d: Souple = structuredClone(DEF);
     d.projectRoles = [{ key: 'sponsor', label: 'Sponsor' }];
     d.deliverables = [{ id: 'doc_pv', label: 'Procès-verbal de recette', phase: 'cadrage', point: 'pt_recette', typeKey: 'livrable', obligation: 'required', evidence: { level: 'visa', visaRoles: ['sponsor'] } }];
@@ -371,16 +333,12 @@ describe('L2.4-c à L2.4-g — jugement d’un porteur (une seule règle, lue pa
     const a = item({ state: 'valide' });
     const sources: EvidenceSources = { documents: new Map([[a.id, facts({ circuits: [visa(1, 'unfavorable')] })]]), role: role('Lucie', 'acc_lucie').role };
     const statuses = statusesAt(deliverableStatuses(model, [a], undefined, undefined, sources), { kind: 'point', phaseKey: 'cadrage', pointId: 'pt_recette' });
-    expect(statuses[0]!.evidence.gapsWithoutFacts.map((g) => g.kind)).toEqual(['unreadable']);
     const lu = deliverablesCheck(statuses)!;
     expect(lu.detail).toBe('0 sur 1 fourni. Manquant : « Procès-verbal de recette » (visa défavorable de Lucie (« Sponsor ») sur la version 1).');
-    const sansFaits = deliverablesCheck(statuses, 'withoutFacts')!;
+    const sansFaits = deliverablesCheck(statusesAt(deliverableStatuses(model, [a], undefined, undefined, { ...sources, documents: new Map() }), { kind: 'point', phaseKey: 'cadrage', pointId: 'pt_recette' }))!;
     expect(sansFaits).toMatchObject({ ok: false, detail: '0 sur 1 fourni. Manquant : « Procès-verbal de recette » (pièce non vérifiable sur ce poste).' });
-    // Même texte que l'écran pour ce compte (lectures refusées : aucun fait).
-    expect(sansFaits.detail).toBe(deliverablesCheck(statusesAt(deliverableStatuses(model, [a], undefined, undefined, { ...sources, documents: new Map() }), { kind: 'point', phaseKey: 'cadrage', pointId: 'pt_recette' }))!.detail);
     const garde = deliverablesCheck(statuses, 'record')!;
     expect(garde.detail).toBe('0 sur 1 fourni. Manquant : « Procès-verbal de recette » (preuve exigée : visas nominatifs).');
-    expect(isItemCheckDetail(garde.detail)).toBe(true);
     for (const t of [sansFaits.detail, garde.detail]) for (const secret of ['Lucie', 'défavorable', 'version']) expect(t).not.toContain(secret);
   });
 });

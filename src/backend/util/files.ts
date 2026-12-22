@@ -540,7 +540,7 @@ const PATH_SEPARATOR = Buffer.from(sep);
 
 /**
  * Retrait synchrone d'un chemin (fichier, lien ou dossier entier) **sans `rmSync`**, pour les appelants synchrones
- * (réalignement, préparation d'un espace rejoint, nettoyage des restes de restauration, magasin des contenus) : même
+ * (nettoyage des restes de restauration, magasin des contenus) : même
  * défaut que `removeWorkDirectory` — sous Windows, le `rmSync` du processus principal et du point (Node d'Electron, lié
  * à libc++) refuse en EPERM un fichier à l'attribut lecture seule (contenus en 0o400, versions en 0o444), et peut
  * s'arrêter à mi-chemin. Parcours ascendant par `unlinkSync` et `rmdirSync`, qui passent par libuv : son effacement

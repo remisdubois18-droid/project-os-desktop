@@ -18,6 +18,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { services_2_2_0 } from '../../src/core/methods/library/services-2.2.0';
+import { missingMarker } from '../../src/core/documents/missing-marker';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
@@ -67,7 +68,7 @@ test('C — éditeur de Project OS sur une note de cadrage générée : « Parag
   await expect(editor).toHaveAttribute('data-native-mode', 'edit');
 
   // La section « Contexte » : son champ porte le marqueur en indication et se nomme « Paragraphe N (à rédiger) ».
-  const contexte = editor.locator('textarea[placeholder="[Valeur absente : À rédiger — contexte]"]');
+  const contexte = editor.locator(`textarea[placeholder="${missingMarker('À rédiger — contexte')}"]`);
   await expect(contexte).toHaveCount(1);
   const id = (await contexte.getAttribute('id'))!;
   const label = editor.locator(`label[for="${id}"]`);
@@ -78,7 +79,7 @@ test('C — éditeur de Project OS sur une note de cadrage générée : « Parag
   // Les sections à rédiger de la note sont toutes dites ainsi ; aucune ne se dit « valeur reliée ».
   const aRediger = editor.locator('label', { hasText: /^Paragraphe \d+ \(à rédiger\)$/ });
   expect(await aRediger.count()).toBeGreaterThan(1);
-  for (const t of await editor.locator('textarea[placeholder^="[Valeur absente : À rédiger"]').all()) {
+  for (const t of await editor.locator('textarea[placeholder*="À rédiger : "]').all()) {
     await expect(editor.locator(`label[for="${(await t.getAttribute('id'))!}"]`)).toHaveText(/\(à rédiger\)$/);
   }
   // Une valeur reliée ordinaire (responsable du projet) garde son badge.

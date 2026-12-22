@@ -7,7 +7,7 @@
  * bloc, pour l'éditeur de sections.
  *
  * Présentation uniquement : une section regroupe et ordonne des champs ; ce n'est jamais une permission (un champ
- * reste lu, validé, historisé, exporté et affiché dans les vues quelle que soit sa section ; droits : UC-36).
+ * reste lu, validé, historisé, exporté et affiché dans les vues quelle que soit sa section).
  */
 import type { FieldDef, FormLayoutDef, FormSectionDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { move, uniqueKey } from './editing';

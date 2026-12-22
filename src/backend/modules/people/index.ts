@@ -93,5 +93,5 @@ export const peopleModule: BackendModule = {
     // D-469 : fiches qui ne sont plus citées après l'effacement d'un projet à l'échéance.
     session.service<PeopleFichesPort>(PEOPLE_FICHES_PORT, peopleFiches);
   },
-  replication: { stationTables: ['people', 'people_aliases', 'people_distinct'], uncapturedMethods: ['people.*'] },
+  replication: { stationTables: ['people', 'people_aliases', 'people_distinct'] },
 };

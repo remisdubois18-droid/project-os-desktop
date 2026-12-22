@@ -6,8 +6,7 @@
  *    des décisions qui arrivent dans un état terminé. En cas d'échec, rien n'est modifié : la cause est affichée et
  *    « Relancer l'analyse » permet de reprendre.
  *
- * Tranche CF-E0 (fiche `connecteurs-familles` v11) : bandeau d'équipe avant l'analyse et la confirmation ; quand rien
- * n'est à écrire, les lignes signalées sont citées au lieu de « Rien à synchroniser … à jour ».
+ * Quand rien n'est à écrire, les lignes signalées sont citées au lieu de « Rien à synchroniser … à jour ».
  *
  * CF-FINALISATION T1 (= CF-Tb, fiche §3.5 point 8) : une analyse refusée parce que la clé de comparaison manque, est
  * indéchiffrable ou n'est pas celle des liens (`details.linkKeyMissing`) propose « Réinitialiser la comparaison de cette

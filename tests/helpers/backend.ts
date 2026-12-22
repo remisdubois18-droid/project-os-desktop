@@ -31,8 +31,6 @@ export function testEnv(): TestEnv {
         desktop: false,
         defaultWorkspacesDir: join(root, 'workspaces'),
         defaultUserName: 'Testeur',
-        // Harnais seulement : la sélection de compte reste libre (le défaut produit est `by-team`, D-50).
-        codeRequirement: 'off',
         // Harnais seulement (D-396, SEC-N10) : sans trousseau (essais), « Se souvenir sur ce poste » reste permis ; le produit le refuse.
         rememberWithoutProtection: true,
         ...overrides,

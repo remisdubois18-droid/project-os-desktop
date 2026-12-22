@@ -19,13 +19,10 @@
  *   ne sert qu'une fois » de `mail-service.ts` est privée et liée à SMTP : elle est rejouée ici à l'identique sur la
  *   table des envois Microsoft 365 (demande M365-D3 de la fiche : la partager).
  * - **Sans connexion** : chaque méthode qui lirait ou enverrait refuse nettement, avant tout réseau.
- * - **À qui est le compte** (CONN-M365-2 ; réponse du propriétaire du 2026-11-18, « Aussi les chefs de projet ») : le
- *   compte Microsoft 365 est celui de la personne qui l'a relié (`owner_id`). Elle seule s'en sert (`assertMine`) ; elle
- *   seule le déconnecte ou le retire, sauf un compte qui administre les connecteurs sur tout l'espace
- *   (`assertMineOrAdmin`), qui garde ce geste sûr sans jamais se servir du compte ; la liste ne rend à un compte que
- *   les siens, sauf à cette même administration.
+ * - **À qui est le compte** : la personne qui l'a relié (`owner_id`, profil du poste) s'en sert seule (`assertMine`). Un compte
+ *   relié sous un autre profil (espace repris d'un autre poste) est listé ; il peut seulement être déconnecté ou retiré.
  * - **Compte rendu joint** (CONN-M365-2, « Joindre le document ») : le fichier d'une version **publiée** est obtenu par
- *   l'appel imbriqué `meetings.exportMinutes` (contrôle d'accès du compte qui envoie compris), dans un dossier de
+ *   l'appel imbriqué `meetings.exportMinutes`, dans un dossier de
  *   travail privé créé puis effacé ici ; il part en pièce jointe d'un message `multipart/mixed`. L'empreinte de
  *   l'accord couvre le message entier, pièce comprise, et la dernière version publiée.
  */
@@ -88,16 +85,8 @@ const RECONNECT = 'Reconnexion nécessaire : la connexion de ce compte Microsoft
 
 const secretKey = (id: string) => `connectors/m365-${id}`;
 
-/**
- * Ce que le service demande au reste du produit, fourni par `handlers.ts` : toujours par l'API (`ctx.app.call`), donc
- * avec le contrôle d'accès du compte de l'appel — jamais autour.
- */
+/** Ce que le service demande au reste du produit, fourni par `handlers.ts` : toujours par l'API (`ctx.app.call`). */
 export interface MicrosoftPorts {
-  /**
-   * Vrai si le compte de l'appel administre les connecteurs sur tout l'espace (ou si l'espace est individuel, sans
-   * contrôle de droits) : il voit tous les comptes Microsoft 365 du poste, peut déconnecter et retirer celui d'un autre.
-   */
-  administers(): Promise<boolean>;
   /** Réunion et ses versions publiées (`meetings.get`). */
   meeting(meetingId: string): Promise<MeetingDetail>;
   /** Fichier d'une version publiée du compte rendu, écrit à `targetPath` (`meetings.exportMinutes`). */
@@ -277,7 +266,7 @@ export class MicrosoftService {
 
   private toAccount(r: AccountRow): M365Account {
     const mine = r.owner_id === this.s.actor.id;
-    // L'adresse d'autorisation porte le `state` de la connexion : rendue au seul compte qui l'a ouverte.
+    // L'adresse d'autorisation porte le `state` de la connexion : rendue au seul profil qui l'a ouverte.
     const p = mine ? this.pending.get(r.id) : undefined;
     const uses = this.usesOf(r);
     return {
@@ -305,7 +294,7 @@ export class MicrosoftService {
   /**
    * Vie du compte : genre propre au poste (`stationEventKinds`), jamais rattaché à un projet. Le résumé ne porte que le
    * **libellé** du compte (relance 1 de CONN-M365-2, réponse « Seulement le sien ») : ni l'adresse, ni le nom de la
-   * personne, ni l'application, ni l'annuaire — ils restent dans la table, rendue par `list` à qui en a le droit.
+   * personne, ni l'application, ni l'annuaire — ils restent dans la table, rendue par `list`.
    */
   protected record(r: AccountRow, action: string, summary: string): void {
     this.s.record({ projectId: null, entityKind: M365_ENTITY, entityId: r.id, action, data: { ref: 'Microsoft 365', title: r.label, summary } });
@@ -316,16 +305,12 @@ export class MicrosoftService {
     this.s.record({ projectId, entityKind: M365_SEND_ENTITY, entityId: sendId, action, data: { ref: 'Microsoft 365', title, summary, sendId, ...(meetingId ? { meetingId } : {}) } });
   }
 
-  /**
-   * Comptes du poste. Un compte ne voit que ceux qu'il a reliés (adresse et nom de la personne compris) ; seul un compte
-   * qui administre les connecteurs sur tout l'espace les voit tous (choix prudent, question 2 de la fiche CONN-M365-2).
-   */
-  async list(p: { includeArchived?: boolean | undefined } = {}): Promise<M365Account[]> {
-    const me = this.s.actor.id;
-    const rows = this.s.db.all<AccountRow>('SELECT * FROM connector_m365_accounts ORDER BY created_at, id').filter((r) => p.includeArchived || !r.archived_at);
-    // Les permissions ne sont relues que s'il existe un compte relié par un autre : sinon la réponse ne change rien.
-    const all = rows.some((r) => r.owner_id !== me) && (await this.ports.administers());
-    return rows.filter((r) => all || r.owner_id === me).map((r) => this.toAccount(r));
+  /** Comptes Microsoft 365 de l'espace, y compris ceux reliés sous un autre profil (`mine` faux). */
+  list(p: { includeArchived?: boolean | undefined } = {}): M365Account[] {
+    return this.s.db
+      .all<AccountRow>('SELECT * FROM connector_m365_accounts ORDER BY created_at, id')
+      .filter((r) => p.includeArchived || !r.archived_at)
+      .map((r) => this.toAccount(r));
   }
 
   create(p: { label: string; clientId: string; tenant: string; uses: Partial<M365Uses>; authority?: string | undefined; graph?: string | undefined }): M365Account {
@@ -388,19 +373,7 @@ export class MicrosoftService {
     this.refreshing.clear();
   }
 
-  /**
-   * Déconnecter ou retirer : la personne qui a relié le compte, ou un compte qui administre les connecteurs sur tout
-   * l'espace (geste sûr : il efface des jetons, il ne s'en sert pas). Contrôlé **avant** tout effet : ni jeton effacé,
-   * ni connexion en attente fermée, ni ligne écrite pour le compte d'un autre.
-   */
-  private async assertMineOrAdmin(r: AccountRow): Promise<void> {
-    if (r.owner_id === this.s.actor.id) return;
-    if (await this.ports.administers()) return;
-    throw new PosError('FORBIDDEN', `Ce compte Microsoft 365 a été relié par ${r.created_by} : lui seul, ou une personne qui administre les connecteurs de l’espace, peut le déconnecter ou le retirer. Rien n’a été modifié.`);
-  }
-
-  async disconnect(p: { id: string }): Promise<M365Account> {
-    await this.assertMineOrAdmin(this.row(p.id));
+  disconnect(p: { id: string }): M365Account {
     const r = this.row(p.id);
     this.forget(r.id);
     this.s.tx(() => {
@@ -410,8 +383,7 @@ export class MicrosoftService {
     return this.toAccount(this.row(r.id));
   }
 
-  async archive(p: { id: string; rev: number }): Promise<M365Account> {
-    await this.assertMineOrAdmin(this.row(p.id));
+  archive(p: { id: string; rev: number }): M365Account {
     this.s.tx(() => {
       const r = this.row(p.id);
       requireRev(Number(r.rev), p.rev);
@@ -431,12 +403,12 @@ export class MicrosoftService {
   /* ---------------------------------------------------------------------------------------- Connexion */
 
   /**
-   * Compte personnel : seul le compte Project OS qui l'a relié s'en sert (connexion, lecture, envoi). Sur un poste
-   * partagé, un autre compte — même administrateur — n'agit jamais au nom de cette personne chez Microsoft.
+   * Compte relié sous un autre profil (espace repris d'un autre poste) : jamais utilisé ici, pour ne pas agir au nom d'une autre
+   * personne chez Microsoft. Il se retire, puis se relie à nouveau.
    */
   protected assertMine(r: AccountRow): void {
     if (r.owner_id !== this.s.actor.id) {
-      throw new PosError('FORBIDDEN', `Ce compte Microsoft 365 a été relié par ${r.created_by} : lui seul peut s’en servir sur ce poste. Rien n’a été lu ni envoyé.`);
+      throw new PosError('FORBIDDEN', `Ce compte Microsoft 365 a été relié sous un autre profil (${r.created_by}). Retirez-le, puis reliez-le à nouveau. Rien n’a été lu ni envoyé.`);
     }
   }
 

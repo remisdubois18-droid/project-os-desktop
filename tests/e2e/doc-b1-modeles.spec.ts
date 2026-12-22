@@ -12,6 +12,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { services_2_2_0 } from '../../src/core/methods/library/services-2.2.0';
+import { missingMarker } from '../../src/core/documents/missing-marker';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
@@ -102,7 +103,7 @@ test('relevé de décisions et PV de mise en production : ajout à mes modèles,
   expect(releve).toContain('Relevé de décisions — Messagerie fictive');
   expect(releve).toMatch(/D-1\nLancer le projet\nAlex Exemple\n01\/10\/2026\nPrise/);
   expect(releve).toMatch(/D-2\nReporter la bascule\nDominique Exemple\n20\/11\/2026\nAbandonnée/);
-  expect(releve).toMatch(/D-3\nArbitrer la formation\n\[Valeur absente : D-3 — Décideur\]/);
+  expect(releve).toMatch(/D-3\nArbitrer la formation\n[\u200c\u200d]{24}À compléter : décideur/);
 
   // Procès-verbal de mise en production : ajout et méthode par l'écran ; correspondances et publication par l'API (comme BAO-13).
   await rubrique(page, 'Modèles de documents');
@@ -129,7 +130,7 @@ test('relevé de décisions et PV de mise en production : ajout à mes modèles,
   await generer(page, 'Procès-verbal de mise en production (modèle générique)', 'PV de mise en production');
   const texte = await texteDuDocument(page, project.id, 'PV de mise en production');
   expect(texte).toContain('Procès-verbal de mise en production — Messagerie fictive');
-  expect(texte).toContain('Décision (go / no-go) : [Valeur absente : Document — Description]');
+  expect(texte).toContain(`Décision (go / no-go) : ${missingMarker('Document — Description')}`);
   expect(texte).toContain('Formulations possibles : « go », « go avec réserves », « no-go ».');
   await app.close();
 });

@@ -7,6 +7,8 @@ import { displayedTexts } from './textes-affiches';
 
 const SOURCES = import.meta.glob('../../src/renderer/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const FILES = Object.entries(SOURCES).map(([path, source]) => ({ file: path.replace('../../src/renderer/', ''), source }));
+/** RCD-11 : phrases et refus écrits par le noyau et le moteur, montrés tels quels à l'écran. */
+const ENGINE = Object.entries(import.meta.glob(['../../src/{core,backend}/**/*.ts', '!**/migrations.ts'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>).map(([path, source]) => ({ file: path.replace('../../src/', ''), source }));
 
 const REFUSED = /votre compte|vos droits|(?:pas|sans) le droit|que votre compte|sous le compte|\(compte …\)/iu;
 
@@ -22,25 +24,50 @@ const OTHER_SYSTEMS: { file: string; text: RegExp }[] = [
   { file: 'features/sharing/sharing-messages.ts', text: /votre poste n’a pas le droit de le lire/ },
 ];
 
+const OTHER_SYSTEMS_ENGINE: { file: string; text: RegExp }[] = [
+  { file: 'backend/modules/documents/folder.ts', text: /votre compte n’y a pas le droit d’écrire/ },
+  { file: 'backend/modules/projectfile/shared.ts', text: /n’est pas lisible avec vos droits/ },
+  { file: 'backend/modules/projectfolder/files-io.ts', text: /Vérifiez vos droits sur ce dossier/ },
+  { file: 'backend/util/errors.ts', text: /Vérifiez vos droits sur ce fichier/ },
+  { file: 'core/contracts/project-folder.ts', text: /Votre compte n’a pas accès à ce dossier/ },
+  { file: 'core/domain/sharing-text.ts', text: /pas le droit d’y écrire/ },
+  { file: 'backend/modules/providers/chatgpt-account.ts', text: /votre compte ChatGPT/i },
+  { file: 'backend/modules/providers/claude-code-runner.ts', text: /votre compte Claude/ },
+  { file: 'backend/modules/providers/service.ts', text: /connexion par compte|ChatGPT|avec votre compte, jamais par une clé|votre compte Claude/ },
+  { file: 'core/providers/claude-code.ts', text: /votre compte Claude/ },
+  { file: 'core/providers/protocols.ts', text: /votre compte Claude/ },
+  { file: 'core/connectors/descriptors/glpi.ts', text: /votre compte GLPI/ },
+  { file: 'core/connectors/descriptors/jira.ts', text: /votre compte Atlassian/ },
+  { file: 'core/connectors/descriptors/trello-cards.ts', text: /pour votre compte, en lecture/ },
+  { file: 'core/communications/library.ts', text: /ci-dessous le compte rendu/ },
+];
+
+function refusedTexts(files: readonly { file: string; source: string }[], allowed: readonly { file: string; text: RegExp }[]) {
+  const used = new Set<number>();
+  const refused = files.flatMap(({ file, source }) =>
+    displayedTexts(source, file)
+      .filter((t) => REFUSED.test(t.text))
+      .filter((t) => {
+        const i = allowed.findIndex((x) => x.file === file && x.text.test(t.text));
+        if (i >= 0) used.add(i);
+        return i < 0;
+      })
+      .map((t) => `${file}:${t.line} ${t.text}`),
+  );
+  return { refused, unused: allowed.filter((_, i) => !used.has(i)).map((x) => `${x.file} ${x.text}`) };
+}
+
 describe('RCI-07 — plus de compte ni de droits dans les écrans', () => {
   it('la règle reconnaît les anciennes phrases', () => {
     for (const t of ['Votre compte ne lit pas l’historique de cet élément.', 'Vos droits ne le permettent pas.', 'Vous n’avez pas le droit d’archiver.']) expect(t).toMatch(REFUSED);
   });
 
   it('aucun texte affiché ne parle d’un compte ou de droits de Project OS', () => {
-    const used = new Set<number>();
-    const refused = FILES.flatMap(({ file, source }) =>
-      displayedTexts(source, file)
-        .filter((t) => REFUSED.test(t.text))
-        .filter((t) => {
-          const i = OTHER_SYSTEMS.findIndex((x) => x.file === file && x.text.test(t.text));
-          if (i >= 0) used.add(i);
-          return i < 0;
-        })
-        .map((t) => `${file}:${t.line} ${t.text}`),
-    );
-    expect(refused).toEqual([]);
-    expect(OTHER_SYSTEMS.filter((_, i) => !used.has(i)).map((x) => `${x.file} ${x.text}`)).toEqual([]);
+    expect(refusedTexts(FILES, OTHER_SYSTEMS)).toEqual({ refused: [], unused: [] });
+  });
+
+  it('aucune phrase du noyau ni du moteur non plus (RCD-11)', () => {
+    expect(refusedTexts(ENGINE, OTHER_SYSTEMS_ENGINE)).toEqual({ refused: [], unused: [] });
   });
 
   it('les aides de droits retirées ne reviennent pas', () => {

@@ -19,10 +19,10 @@ import { PeopleContext, type PersonChoice } from '../../src/renderer/components/
 import { CommentsPanel, type CommentsModel } from '../../src/renderer/features/projects/CardComments';
 
 const PEOPLE: PersonChoice[] = [
-  { name: 'Élodie Petit', accountId: 'a3' },
-  { name: 'Jean', accountId: null },
-  { name: 'Jean Martin', accountId: 'a2' },
-  { name: 'Lucie', accountId: 'a1', aliases: ['L. Morel'] },
+  { name: 'Élodie Petit' },
+  { name: 'Jean' },
+  { name: 'Jean Martin' },
+  { name: 'Lucie', aliases: ['L. Morel'] },
 ];
 const withPeople = (node: ReactNode, people: readonly PersonChoice[] | null = PEOPLE) => renderToStaticMarkup(createElement(PeopleContext.Provider, { value: people }, node));
 
@@ -50,9 +50,9 @@ describe('personnes proposées', () => {
     expect(mentionProposals(PEOPLE, '').map((p) => p.name)).toEqual(PEOPLE.map((p) => p.name));
   });
   it('au plus huit, sans doublon de nom', () => {
-    const many = Array.from({ length: 12 }, (_, i) => ({ name: `Nom ${i}`, accountId: null }));
-    expect(mentionProposals([...many, { name: 'Nom 0', accountId: 'x' }], 'nom')).toHaveLength(MENTION_PROPOSALS_MAX);
-    expect(mentionProposals([{ name: 'Lucie', accountId: 'a' }, { name: ' Lucie', accountId: 'b' }], '')).toHaveLength(1);
+    const many = Array.from({ length: 12 }, (_, i) => ({ name: `Nom ${i}` }));
+    expect(mentionProposals([...many, { name: 'Nom 0' }], 'nom')).toHaveLength(MENTION_PROPOSALS_MAX);
+    expect(mentionProposals([{ name: 'Lucie' }, { name: ' Lucie' }], '')).toHaveLength(1);
   });
   it('insertion : « @Nom » et une espace remplacent la requête, le curseur après', () => {
     expect(insertMention('Merci @Lu et bravo', 6, 9, 'Lucie')).toEqual({ value: 'Merci @Lucie et bravo', caret: 13 });

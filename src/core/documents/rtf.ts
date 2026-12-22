@@ -18,7 +18,8 @@
  * pour chaque élément. Le reste de la source est repris à l'identique.
  */
 import { PosError } from '../contracts/errors';
-import { cellTag, emptyListTag, EMPTY_LIST_TEXT, missingMarker, MISSING_MARKER_RE, parsePlaceholder, parseTag, PLACEHOLDER_RE, RenderBudget, scalarTag, type PartInspection, type ReadControl, type RenderModel, type RenderReport } from './wordml';
+import { cellTag, emptyListTag, EMPTY_LIST_TEXT, missingMarker, parsePlaceholder, parseTag, PLACEHOLDER_RE, RenderBudget, scalarTag, type PartInspection, type ReadControl, type RenderModel, type RenderReport } from './wordml';
+import { readValue } from './missing-marker';
 import { xmlLineText } from './xml';
 
 export const MAX_RTF_DEPTH = 256;
@@ -741,7 +742,7 @@ export function readRtfControls(p: RtfParse): ReadControl[] {
     const parsed = parseTag(b.name);
     if (!parsed) continue;
     const raw = p.text.slice(from, b.at);
-    out.push({ tag: b.name, parsed, raw, text: MISSING_MARKER_RE.test(raw.trim()) ? null : raw });
+    out.push({ tag: b.name, parsed, raw, text: readValue(raw) });
   }
   return out;
 }

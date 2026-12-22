@@ -153,17 +153,17 @@ describe('API Documents ONE : courses et pannes avec lecteur doublé', () => {
     expect(await app.call('documents.list', { projectId })).toEqual([]);
   });
 
-  it('changement de compte pendant lecture : refus avant toute écriture', async () => {
+  it('changement de nom du profil pendant lecture : refus avant toute écriture', async () => {
     const session = app.requireSession();
     vi.spyOn(one, 'readOne').mockImplementation(async (source) => {
       session.actor = { id: 'autre-compte-test', name: 'Autre personne' };
       return fakeRead(source);
     });
-    await expect(app.call('documents.importFile', params())).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('compte actif') });
+    await expect(app.call('documents.importFile', params())).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('nom de votre profil') });
     expect(countVersions()).toBe(0);
   });
 
-  it('aucun texte rendu après changement de compte pendant un aperçu', async () => {
+  it('aucun texte rendu après changement de nom du profil pendant un aperçu', async () => {
     const read = double();
     const doc = await app.call('documents.importFile', params());
     read.mockImplementation(async (source) => {
@@ -174,12 +174,12 @@ describe('API Documents ONE : courses et pannes avec lecteur doublé', () => {
     expect(countVersions()).toBe(1);
   });
 
-  it('ne restitue pas non plus les diagnostics dérivés de la source après changement de compte', async () => {
+  it('ne restitue pas non plus les diagnostics dérivés de la source après changement de nom du profil', async () => {
     vi.spyOn(one, 'readOne').mockImplementation(async () => {
       app.requireSession().actor = { id: 'autre-compte-test', name: 'Autre personne' };
       throw new PosError('UNSUPPORTED', 'Détail dérivé de la section devenue interdite.', { one: { losses: [{ kind: 'INK_NOT_RENDERED', count: 2 }] } });
     });
-    await expect(app.call('documents.importFile', params())).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('compte actif') });
+    await expect(app.call('documents.importFile', params())).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('nom de votre profil') });
     expect(countVersions()).toBe(0);
   });
 

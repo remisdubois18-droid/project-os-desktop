@@ -186,7 +186,7 @@ describe('export XLSB par l’API : avertissement d’un dossier de travail rest
     const document = await importDocument();
     fault.remaining = 1000;
     const { error } = await heldExport(document.item.id, async () => { await app.call('workspace.close', {}); });
-    expect(error).toMatchObject({ code: 'FORBIDDEN', message: 'L’espace ou le compte a changé pendant l’export XLSB. Rien n’a été écrit.' });
+    expect(error).toMatchObject({ code: 'FORBIDDEN', message: 'L’espace a changé pendant l’export XLSB. Rien n’a été écrit.' });
     expect(journalNotices()).toHaveLength(1);
   });
 });

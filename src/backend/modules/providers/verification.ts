@@ -53,7 +53,6 @@ export const FICTIVE_TYPES: readonly PackType[] = [
   {
     key: 'action',
     label: label('action'),
-    readEntire: true,
     items: [
       { id: 'verif-a1', ref: 'A-1', title: 'Relancer le prestataire de paie', state: stateLabel('action', 'a_faire'), dates: [{ role: 'échéance', value: '2027-01-20' }] },
       { id: 'verif-a2', ref: 'A-2', title: 'Livrer le module de paie', state: stateLabel('action', 'en_cours'), dates: [{ role: 'échéance', value: '2027-03-14' }] },
@@ -62,7 +61,6 @@ export const FICTIVE_TYPES: readonly PackType[] = [
   {
     key: 'decision',
     label: label('decision'),
-    readEntire: true,
     items: [{ id: 'verif-d1', ref: 'D-1', title: 'Retenir l’hébergement interne', state: stateLabel('decision', 'prise') }],
   },
 ];

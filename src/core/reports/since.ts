@@ -1,19 +1,14 @@
 /**
- * « Fait depuis le dernier point » (BAO-7, UC-15) : comparaison pure de deux clichés, chacun déjà réduit aux éléments que le
- * lecteur lit. Éléments passés à « terminé », nouveaux, annulés, échéances déplacées ou retirées. Un élément absent du cliché
- * courant (supprimé, ou illisible) n'est pas commenté : rien n'est inventé.
- *
- * Portées (relance 1) : chaque cliché garde la **portée** lue par son créateur (types d'éléments lus, `null` : tout le
- * projet). Deux points pris avec des droits différents ne se comparent que sur l'**intersection** des portées (et de celle du
- * lecteur) : un élément d'un type que le créateur du point précédent ne lisait pas n'est jamais dit « Nouveau ». Aucune
- * portée commune : `lines` vaut `null` (variable « à compléter »), jamais « Aucun changement ».
+ * « Fait depuis le dernier point » (UC-15) : comparaison pure de deux clichés, sans les éléments supprimés depuis.
+ * Un point ancien peut garder une portée limitée à des types : la comparaison ne porte que sur les types communs aux deux points.
+ * Aucun type commun : `lines` vaut `null` (« à compléter »), jamais « Aucun changement ».
  */
 import type { ReportSnapshotItem } from '../contracts/api/reports';
 import { formatDateFr } from '../domain/dates';
 
 export const FIRST_REPORT = 'Premier point : rien à comparer.';
 
-/** Types d'éléments lus lors d'un cliché ou par un lecteur ; `null` : tout le projet. */
+/** Types d’éléments pris dans un cliché ; `null` : tout le projet (toujours le cas d’un point neuf). */
 export type ReportScope = readonly string[] | null;
 
 export interface SinceResult {
@@ -38,12 +33,11 @@ const sameScope = (a: ReportScope, b: ReportScope) => (a === null || b === null 
 export function sinceLastReport(
   previous: { reportDate: string; snapshot: readonly ReportSnapshotItem[]; scope?: ReportScope } | null,
   current: readonly ReportSnapshotItem[],
-  scopes: { current?: ReportScope; reader?: ReportScope } = {},
+  currentScope: ReportScope = null,
 ): SinceResult {
   if (!previous) return { lines: [], empty: FIRST_REPORT };
   const prevScope = previous.scope ?? null;
-  const curScope = scopes.current ?? null;
-  const common = intersectScopes(prevScope, curScope, scopes.reader ?? null);
+  const common = intersectScopes(prevScope, currentScope);
   if (common !== null && common.length === 0) return { lines: null, empty: '' };
   const inCommon = (s: ReportSnapshotItem) => common === null || common.includes(s.typeKey);
   const before = new Map(previous.snapshot.filter(inCommon).map((s) => [s.id, s]));
@@ -65,7 +59,7 @@ export function sinceLastReport(
       else if (b.due) moved.push(`Échéance retirée : ${label(c)} (était le ${formatDateFr(b.due)})`);
     }
   }
-  const partial = !sameScope(prevScope, curScope);
+  const partial = !sameScope(prevScope, currentScope);
   const lines = [...done, ...added, ...cancelled, ...moved];
   if (partial && lines.length > 0) lines.push(PARTIAL_NOTE);
   const day = formatDateFr(previous.reportDate);
@@ -75,6 +69,6 @@ export function sinceLastReport(
   };
 }
 
-const PARTIAL_REASON = 'les deux points n’ont pas été pris avec les mêmes droits';
+const PARTIAL_REASON = 'les deux points ne portent pas sur les mêmes types d’éléments';
 /** Ligne ajoutée quand la comparaison ne porte que sur une partie des éléments. */
 export const PARTIAL_NOTE = `Comparaison limitée aux éléments comparables : ${PARTIAL_REASON}.`;

@@ -35,7 +35,6 @@ import {
   type DueDaysResult,
   type Plan,
   type PlanCard,
-  type PlanRights,
   type PlanState,
   type RunEffects,
   type Step,
@@ -48,9 +47,6 @@ import { calendarFor, normalizeName, type ResolvedCalendar, type WorkcalCalendar
 import { runTemplateCard, type CopyCall } from './card-copy-run';
 
 export type RunCall = CopyCall;
-
-/** L'aperçu du noyau demande encore quels gestes sont permis : tous le sont. */
-const ALL_STEPS: PlanRights = { place: true, setDone: true, labels: true, edit: true, archive: true, comment: true, create: true };
 
 /** État du tableau lu une fois : tout ce que l'aperçu, l'exécution et l'annulation savent des cartes. */
 export interface ButtonContext {
@@ -193,7 +189,6 @@ export function planCard(ctx: ButtonContext, item: Item): PlanCard {
     onSteps: !!type?.workflow,
     archived: ctx.archivedCards.has(item.id),
     deleted: !!item.deletedAt,
-    canEdit: true,
     labelNames: ctx.labels.filter((l) => labelIds.has(l.id)).map((l) => l.name),
     due: typeof dueValue === 'string' ? dueValue : null,
     assignee: typeof who === 'string' && who !== '' ? who : null,
@@ -243,7 +238,7 @@ export function targetCards(ctx: ButtonContext, spec: ButtonSpec, pressedId: str
 
 /** Aperçu d'un bouton sur l'état lu. */
 export function previewOf(ctx: ButtonContext, spec: ButtonSpec, pressedId: string | null, today: string): Plan {
-  return planButtonRun(spec, targetCards(ctx, spec, pressedId), planState(ctx), ALL_STEPS, today);
+  return planButtonRun(spec, targetCards(ctx, spec, pressedId), planState(ctx), today);
 }
 
 /* ------------------------------------------------------------------------------------------------ Gestes */

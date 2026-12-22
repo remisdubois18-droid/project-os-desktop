@@ -12,7 +12,7 @@ import { sha256 } from '../../util/hash';
 import { runExternal } from '../../util/external-process';
 import { readBoundedFile } from '../../util/bounded-file';
 import { runInWorkDirectory } from '../../util/files';
-import { locateJava } from '../../util/java-runtime';
+import { trustedJava, type TrustedJava } from '../../util/java-runtime';
 
 const ENGINE_HASH = 'e2b74b2b5bec1a0bef7673161660a6d85ed52f2815fbc51a80ed1a66ec06b6af';
 const identitySchema = z.object({ protocol: z.literal(1), engineVersion: z.literal('5.0.3'), engineSha256: z.literal(ENGINE_HASH), bridgeSha256: z.string().regex(/^[a-f0-9]{64}$/), javaMin: z.literal(21) });
@@ -41,12 +41,12 @@ function loadComponent(): Component {
   const { javaMin: _javaMin, ...identity } = manifest;
   return { identity, engine, bridge };
 }
-function javaExecutable(): string | null {
+async function javaExecutable(): Promise<TrustedJava> {
   const override = appIsPackaged() ? undefined : process.env.PROJECT_OS_ACCESS_JAVA;
-  if (override?.toLowerCase() === 'none') return null;
-  if (!override) return locateJava(); // runtime livré d'abord, puis Java du poste (D-341)
-  try { if (isAbsolute(override) && statSync(override).isFile()) { accessSync(override, process.platform === 'win32' ? constants.F_OK : constants.X_OK); return override; } } catch { /* essai : Java désigné inutilisable */ }
-  return null;
+  if (override?.toLowerCase() === 'none') return { path: null, problem: null };
+  if (!override) return trustedJava(); // runtime livré d'abord (contrôlé), puis Java du poste (D-341)
+  try { if (isAbsolute(override) && statSync(override).isFile()) { accessSync(override, process.platform === 'win32' ? constants.F_OK : constants.X_OK); return { path: override, problem: null }; } } catch { /* essai : Java désigné inutilisable */ }
+  return { path: null, problem: null };
 }
 function javaEnvironment(): NodeJS.ProcessEnv {
   return Object.fromEntries(Object.entries(process.env).filter(([key]) => !['CLASSPATH', 'JAVA_TOOL_OPTIONS', 'JDK_JAVA_OPTIONS', '_JAVA_OPTIONS'].includes(key.toUpperCase())));
@@ -84,7 +84,8 @@ export const WORK_DIRECTORY_LEFT = 'WORK_DIRECTORY_LEFT';
  */
 const readLeftover = (directory: string): string => `Le dossier de travail temporaire de la lecture Access n’a pas pu être supprimé : il contient une copie de la base. Supprimez les dossiers « ${READ_PREFIX}… » restés dans ${dirname(directory)}.`;
 export async function accessStatus(refresh = false): Promise<AccessReaderStatus> {
-  const java = javaExecutable();
+  const { path: java, problem } = await javaExecutable();
+  if (problem) return { state: 'incomplete', message: `${problem} D’ici là, les bases Access ne peuvent pas être importées.`, runtime: null, component: null };
   if (!java) return { state: 'missing', message: 'Java 21 minimum est nécessaire pour importer les tables MDB/ACCDB. Aucun runtime Java utilisable trouvé sur ce poste.', runtime: null, component: null };
   let c: Component;
   try { c = loadComponent(); }

@@ -29,21 +29,15 @@ export const connectorsModule: BackendModule = {
   // Onglet de projet « Connecteurs » affiché seulement pour un projet qui a une connexion (écart EC-21).
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM connector_connections WHERE project_id = ? LIMIT 1', projectId),
   migrations: connectorsMigrations,
-  // Portées des tables (R-48, lot L0 de K ; LIV-20261006-1610-M ; choix réversibles de M, écrits dans sa fiche) :
-  // - connexions de tableur ou d'agenda, leurs liens et leurs synchronisations : **propres au poste** (chemin d'un
-  //   fichier de ce poste, copies de sauvegarde locales, base de la comparaison à trois points ; MC86-K-8) ;
+  // - connexions de tableur ou d'agenda, leurs liens et leurs synchronisations : **propres au poste** (chemin d'un fichier
+  //   de ce poste, copies de sauvegarde locales, base de la comparaison à trois points), comme leurs copies d'échange ;
   // - messagerie : du projet (serveurs sans secret ; mot de passe dans le coffre de chaque poste).
-  // Aucune méthode du module n'est captée (`connectors.*`), comme avant cette déclaration.
-  // Copies d'échange (version précédente du fichier, `files/connectors/<connexion>/`, `service.ts`) : propres au poste
-  // comme les connexions qui les désignent — jamais dans l'état initial ni dans un état servi (constat voisin du
-  // chantier `sync-fichiers-hors-portee`, fiche `sync-documents` §2.15).
   replication: {
     // CONN-M365 (passage borné, 2026-11-18) : comptes Microsoft 365 et traces de leurs envois, propres au poste (jetons au coffre du poste).
     stationTables: ['connector_connections', 'connector_links', 'connector_syncs', 'connector_m365_accounts', 'connector_m365_sends'],
     stationFileDirs: ['connectors'],
     // CONN-M365, relance 1 (I3) : la vie du compte Microsoft 365 (genre `m365_account`) ne quitte pas le poste.
     stationEventKinds: [...M365_STATION_EVENT_KINDS],
-    uncapturedMethods: ['connectors.*'],
   },
   tableScopes: {
     connector_mail_accounts: { kind: 'project', project: { column: 'project_id' } },

@@ -71,7 +71,7 @@ describe('D-352 — modules des méthodes fournies courantes', () => {
 
   for (const [label, key, version] of [
     ['Méthode simple', 'builtin.simple', '1.14.0'],
-    ['Méthode par phases', 'builtin.phases', '1.11.0'],
+    ['Méthode par phases', 'builtin.phases', '1.12.0'],
   ] as const) {
     it(`${label} : projet neuf en ${version}, partie prenante et communication prévue, note de cadrage complète`, async () => {
       const p = await app.call('projects.create', { name: 'Demandes', code: 'DEM', methodKey: key, fields: { ...CADRAGE, chef_projet: 'Camille Exemple' } });
@@ -84,7 +84,7 @@ describe('D-352 — modules des méthodes fournies courantes', () => {
 
       const def = (await app.call('methods.get', { key, version })).definition;
       const text = await noteDeCadrage(def, p.id);
-      expect(text).not.toContain('[Valeur absente');
+      expect(text).not.toContain('À compléter : ');
       expect(text).not.toMatch(/À rédiger/);
       for (const v of ['Outil de demandes vieillissant', 'Services techniques, accueil', 'Comité mensuel', 'Délai moyen sous dix jours', 'Camille Exemple', 'Retard du prestataire']) expect(text).toContain(v);
     });

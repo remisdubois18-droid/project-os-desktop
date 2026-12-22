@@ -26,6 +26,7 @@ import { parseBoolean, parseDate, parseNumber } from '../domain/values';
 import { findState, findType, findWorkflow, roleField } from '../domain/method-model';
 // BAO-13 étape 2 : mise en forme des montants du noyau (lue, jamais recopiée ni modifiée).
 import { formatMoney } from '../finance/format';
+import { containsRedactionMarker, isRedactionMarker, REDACTION_LABEL, REDACTION_PREFIX } from './missing-marker';
 import type { RenderCell, RenderModel } from './wordml';
 
 /* ------------------------------------------------------------------ Catalogue */
@@ -49,7 +50,7 @@ const GENERATION_ATTRS: { key: string; label: string }[] = [
 
 /*
  * Étapes, nombres d'éléments et totaux du budget (BAO-13 étape 2, UC-22 ; D-274, réponse 6). Données **dérivées**, rendues
- * par le service des documents (`DataContext`) sous les droits du compte de l'appel, jamais recalculées ici :
+ * par le service des documents (`DataContext`), jamais recalculées ici :
  * - liste réservée `@etapes` (« Étapes du projet » : `@` est impossible dans une clé de type, `KEY_PATTERN`), une ligne par
  *   étape de la méthode, clé de ligne = clé de l'étape, aucun élément ; colonnes `label`, `status`, `milestone`,
  *   `plannedEnd`, `exitedAt` ; filtre `open` = à venir et en cours, `closed` = passées ;
@@ -85,7 +86,6 @@ const PHASE_STATUS_LABELS: Record<PhaseStatus, string> = { pending: 'À venir', 
  * inconnu de la méthode).
  */
 export const REDACTION_SOURCE = 'redaction.texte';
-const REDACTION_LABEL = 'À rédiger dans le document';
 const REDACTION_GROUP = 'Rédaction';
 export const FILL_LIST = '@a_remplir';
 const FILL_LIST_LABEL = 'Tableau à remplir dans le document';
@@ -113,7 +113,7 @@ export function isRedactionSource(source: SourcePath): boolean {
  * marqueur du document, le titre de son contrôle (DOCX) et le compte rendu de génération disent **quelle** section rédiger.
  */
 export function redactionLabel(slot: string): string {
-  return `À rédiger — ${slot}`;
+  return `${REDACTION_PREFIX}${slot}`;
 }
 
 /**
@@ -124,16 +124,6 @@ export function isRedactionMissing(m: Pick<MissingValue, 'reason'>): boolean {
   return m.reason === REDACTION_LABEL;
 }
 
-/**
- * Marqueur d'une section « à rédiger » encore en place (`missingMarker` de `wordml.ts` appliqué à `redactionLabel(slot)`, ou à
- * l'ancien libellé « À rédiger dans le document ») ; la forme du marqueur est reprise ici pour ne pas importer `wordml.ts`, qui
- * importe ce fichier (l'essai `mandat-j2b-preuve` lie les deux). Les espaces autour du marqueur sont retirés avant la comparaison,
- * comme pour `MISSING_MARKER_RE` (relance 1).
- */
-const REDACTION_MARKER_RE = new RegExp(`^\\[Valeur absente : (?:${redactionLabel('')}.+|${REDACTION_LABEL})\\]$`, 's');
-
-/** Début du marqueur d'une section « à rédiger » (libellé nommé ou ancien libellé), cherché dans l'aperçu d'un bloc verrouillé. */
-const REDACTION_MARKER_START = `[Valeur absente : ${REDACTION_LABEL.slice(0, 'À rédiger'.length)}`;
 /** Borne de l'aperçu d'un bloc verrouillé (`lockedPreview` de `wordml.ts` : 300 caractères, puis « … »). */
 const LOCKED_PREVIEW_MAX = 300;
 
@@ -144,7 +134,7 @@ const LOCKED_PREVIEW_MAX = 300;
  * comptés ici : `sectionsToWriteOf` refuse de dire un nombre quand l'un d'eux peut porter un marqueur (relance 1, B1).
  */
 export function sectionsToWrite(blocks: readonly NativeBlock[]): number {
-  const isSection = (l: { text: string; missing: boolean }) => l.missing && REDACTION_MARKER_RE.test(l.text.trim());
+  const isSection = (l: { text: string; missing: boolean }) => l.missing && isRedactionMarker(l.text);
   let n = 0;
   for (const b of blocks) {
     if (b.kind === 'locked') continue;
@@ -160,7 +150,7 @@ export function sectionsToWrite(blocks: readonly NativeBlock[]): number {
  * suit n'est pas lisible (relance 1, B1).
  */
 function lockedMayHideSection(b: Extract<NativeBlock, { kind: 'locked' }>): boolean {
-  return b.preview.includes(REDACTION_MARKER_START) || b.preview.length > LOCKED_PREVIEW_MAX || b.preview.endsWith('…');
+  return containsRedactionMarker(b.preview) || b.preview.length > LOCKED_PREVIEW_MAX || b.preview.endsWith('…');
 }
 
 /**
@@ -178,8 +168,7 @@ export function sectionsToWriteText(n: number | null | undefined, version: numbe
   if (n === null || n === undefined || n === 0) return null;
   return `${plural(n, 'section à rédiger', 'sections à rédiger')} dans la version ${version}`;
 }
-const PHASES_UNREAD = 'Étapes du projet non lisibles par ce compte';
-const COUNTS_UNREAD = 'Nombres d’éléments non lisibles par ce compte';
+const COUNTS_UNREAD = 'Nombres d’éléments non lus';
 
 function derivedOptions(scope: 'phases' | 'stats' | 'budget'): SourceOption[] {
   const { group, attrs } = DERIVED_ATTRS[scope];
@@ -200,11 +189,8 @@ export function itemColumnOptions(type: ObjectTypeDef): SourceOption[] {
 
 /*
  * Colonnes d'élément relié (mandat D-288, tranche x-e, passage P-1) : `lien.<type>.<colonne>`, où `<colonne>` est une colonne
- * d'élément (`title`, `ref`, `state`, `fields.<champ>`) d'un élément du type `<type>` relié à la ligne par un lien simple
- * (`relates`, celui que « Suivre ces réserves » pose entre une réserve et son action). Les éléments reliés sont lus par le
- * service **sous les droits du compte de l'appel** (`DataContext.related`) : un élément relié que le compte ne lit pas n'est
- * jamais repris (ni titre, ni personne, ni date) ; la cellule est vide et le motif dit. Une cellule reliée n'est jamais une
- * valeur de référence (aucun écart proposé vers l'élément relié). Plusieurs éléments reliés lisibles : valeurs jointes par « ; ».
+ * d'élément (`title`, `ref`, `state`, `fields.<champ>`) d'un élément du type `<type>` relié à la ligne par un lien simple.
+ * Jamais une valeur de référence (aucun écart proposé vers l'élément relié) ; plusieurs éléments reliés : joints par « ; ».
  */
 export const RELATED_PREFIX = 'lien';
 
@@ -221,8 +207,8 @@ function relatableType(def: MethodDefinition, listTypeKey: string, typeKey: stri
 }
 
 /**
- * Colonne d'un élément relié admise (relance 2) : `title`, `ref`, `state`, ou un champ qui n'est pas une **référence** (le texte
- * d'une référence nommerait un autre élément, peut-être illisible pour le compte).
+ * Colonne d'un élément relié admise : `title`, `ref`, `state`, ou un champ qui n'est pas une **référence** (son texte nommerait
+ * un troisième élément).
  */
 function relatableColumn(type: ObjectTypeDef, column: ParsedColumn): boolean {
   if (!('field' in column)) return true;
@@ -557,23 +543,18 @@ export interface DataContext {
    */
   restrict?: ReadonlyMap<string, ReadonlySet<string>> | undefined;
   /**
-   * Données dérivées (BAO-13 étape 2), lues **à la demande** par le service sous les droits du compte de l'appel, jamais
-   * calculées ici. Absente : aucune donnée fournie (méthode sans étape, contexte qui ne les lit pas) ; la fonction rend
-   * `null` quand le compte ne les lit pas (étapes : « Lire les étapes et jalons » ; nombres : chaque élément vivant).
+   * Données dérivées (BAO-13 étape 2), lues **à la demande** par le service, jamais calculées ici. Absente : aucune donnée
+   * fournie (méthode sans étape, contexte qui ne les lit pas).
    */
-  phases?: (() => PhasesData | null) | undefined;
-  counts?: (() => ItemCounts | null) | undefined;
-  /**
-   * Totaux du budget (D-274, réponse 6) : `null` quand le compte ne lit pas **tout** le budget du projet — rien n'est
-   * alors repris (texte vide, aucune valeur absente signalée : le document ne dit rien du budget ni des droits).
-   */
-  budget?: (() => BudgetTotals | null) | undefined;
+  phases?: (() => PhasesData) | undefined;
+  counts?: (() => ItemCounts) | undefined;
+  /** Totaux du budget (D-274, réponse 6). */
+  budget?: (() => BudgetTotals) | undefined;
   /**
    * Éléments reliés (x-e, P-1) : pour un élément listé, les éléments non supprimés du type donné reliés par un lien simple
-   * (`relates`, dans les deux sens), **lus sous les droits du compte de l'appel** par le service ; `unread` compte ceux que le
-   * compte ne lit pas, jamais nommés. Absente : aucun lien fourni (la cellule reliée est vide et le motif dit).
+   * (`relates`, dans les deux sens). Absente : aucun lien fourni (la cellule reliée est vide et le motif dit).
    */
-  related?: ((itemId: string, typeKey: string) => { items: Item[]; unread: number }) | undefined;
+  related?: ((itemId: string, typeKey: string) => Item[]) | undefined;
 }
 
 export interface PhaseRow {
@@ -644,12 +625,11 @@ function present(text: string | null, raw: FieldValue, provenance: string, itemI
   return text === null || text.trim() === '' ? absent(emptyReason, provenance, itemId) : { text, raw, reason: null, provenance, itemId };
 }
 
-function resolveDerived(d: DerivedSource, source: SourcePath, ctx: DataContext): ResolvedValue {
+function resolveDerived(d: DerivedSource, ctx: DataContext): ResolvedValue {
   if (d.scope === 'phases') {
     const prov = `Étapes du projet ${projectLabel(ctx.project)}`;
     if (ctx.def.phases.length === 0 || !ctx.phases) return absent(`Aucune étape dans la méthode ${methodWords(ctx.def)}`, prov);
     const data = ctx.phases();
-    if (!data) return absent(PHASES_UNREAD, prov);
     const text = d.attr === 'current' ? data.current : data.milestone;
     return text === null ? absent('Aucune étape en cours', prov) : present(text, text, prov, null);
   }
@@ -663,9 +643,6 @@ function resolveDerived(d: DerivedSource, source: SourcePath, ctx: DataContext):
   const prov = `Budget du projet ${projectLabel(ctx.project)} au ${formatDateFr(ctx.generation.date)}`;
   if (!ctx.budget) return absent('Budget non lu', prov);
   const b = ctx.budget();
-  // Compte qui ne lit pas tout le budget : rien n'est repris, et rien n'est dit dans le document (texte vide, jamais une
-  // valeur absente dont le motif dirait les droits du compte).
-  if (!b) return { text: '', raw: null, reason: null, provenance: source, itemId: null };
   if (!b.configured) return absent('Budget non configuré dans la méthode du projet', prov);
   const text = `Budget : ${b.amounts.map((a) => `${a.label} ${formatMoney(a.value)} ${b.currency}`).join(', ')}`;
   return present(text, text, prov, null);
@@ -676,7 +653,7 @@ export function resolveScalar(source: SourcePath, ctx: DataContext): ResolvedVal
   if (isRedactionSource(source)) return absent(REDACTION_LABEL, REDACTION_LABEL);
   if (isListColumnSource(source)) return absent(LIST_COLUMN_REASON, LIST_COLUMN_LABEL);
   const d = parseDerivedSource(source);
-  if (d) return resolveDerived(d, source, ctx);
+  if (d) return resolveDerived(d, ctx);
   const p = parseSource(source);
   if (!p) return absent('Donnée inconnue de Project OS', 'Donnée introuvable');
   if (p.scope === 'generation') {
@@ -713,10 +690,7 @@ export function resolveScalar(source: SourcePath, ctx: DataContext): ResolvedVal
   return present(stateText(ctx.def, doc), doc.state, `${label} du document ${docLabel}`, doc.id);
 }
 
-/**
- * Motif d'une cellule d'élément relié vide (x-e) : **un seul motif neutre** (relance 2, choix de la coordination, comme D-267 pour
- * le budget) : aucun élément relié, ou aucun que le compte lit ; le document ne dit rien des droits.
- */
+/** Motif d'une cellule d'élément relié vide (x-e) : aucun élément de ce type n'est relié à la ligne. */
 export const relatedNoneReason = (typeLabel: string): string => `Aucun élément « ${typeLabel} » relié à reprendre`;
 
 function resolveRelated(r: RelatedColumn, item: Item, ctx: DataContext): ResolvedValue {
@@ -726,8 +700,7 @@ function resolveRelated(r: RelatedColumn, item: Item, ctx: DataContext): Resolve
   const prov = `« ${type.label} » relié à ${where}`;
   if (!ctx.related || !relatableColumn(type, r.column)) return absent(relatedNoneReason(type.label), prov, item.id);
   const seq = (ref: string) => Number(ref.slice(ref.lastIndexOf('-') + 1)) || 0;
-  const { items } = ctx.related(item.id, r.typeKey);
-  const linked = items.filter((x) => x.typeKey === r.typeKey && !x.deletedAt).sort((a, z) => seq(a.ref) - seq(z.ref));
+  const linked = ctx.related(item.id, r.typeKey).filter((x) => x.typeKey === r.typeKey && !x.deletedAt).sort((a, z) => seq(a.ref) - seq(z.ref));
   if (linked.length === 0) return absent(relatedNoneReason(type.label), prov, item.id);
   const texts = linked.map((x) => resolveColumn(r.inner, x, type, ctx).text).filter((t): t is string => t !== null);
   const text = texts.length > 0 ? texts.join(' ; ') : null;
@@ -871,10 +844,6 @@ function buildPhasesList(out: BuiltModel, b: ListBinding, label: string, ctx: Da
     return;
   }
   const data = ctx.phases();
-  if (!data) {
-    out.missing.push({ slot: b.slot, rowKey: null, column: null, label, reason: PHASES_UNREAD });
-    return;
-  }
   const rows = phaseRows(b, data);
   out.rows[b.slot] = rows.map((r) => r.key);
   out.model.lists[b.slot]!.rows = rows.map((row) => {

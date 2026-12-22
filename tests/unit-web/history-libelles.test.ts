@@ -77,7 +77,7 @@ describe('libellés d’historique (MC18-R-3)', () => {
   it('toute action inscrite par le backend a un libellé au Journal et dans l’historique du projet', () => {
     const actions = recordedActions();
     expect(actions.size).toBeGreaterThan(20);
-    for (const a of ['reset_from_point', 'role_assigned', 'sent', 'send_failed', 'proposed', 'tested', 'key_set']) expect(actions.has(a), a).toBe(true);
+    for (const a of ['role_assigned', 'sent', 'send_failed', 'proposed', 'tested', 'key_set']) expect(actions.has(a), a).toBe(true);
     const missing = [...actions].filter(([a]) => !JOURNAL_LABELS[a] || actionLabel(event(a)) === a).map(([a, f]) => `${a} (${f})`);
     expect(missing).toEqual([]);
   });

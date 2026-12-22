@@ -1,14 +1,13 @@
 /**
  * Mandat D-288, tranche x-d (EXT-D4) — règles pures du rapprochement du dossier d'opportunité (`src/core/analyses/opportunity.ts`,
  * `opportunity-print.ts`) : copie des hypothèses tapées et des totaux du budget, rangées et écarts (une seule règle pour l'écran et le
- * PDF), devises différentes sans écart, schéma strict (un dossier d'avant sans rapprochement reste valide), PDF sans montants pour un compte
- * qui ne lit pas le budget. Valeurs écrites à la main, données fictives.
+ * PDF), devises différentes sans écart, schéma strict (un dossier d'avant sans rapprochement reste valide), PDF
+ * du rapprochement figé. Valeurs écrites à la main, données fictives.
  */
 import { describe, expect, it } from 'vitest';
 import { parseAnalysisData } from '../../src/core/analyses/model';
 import {
   OPPORTUNITY_RECONCILIATION_PROBLEM,
-  reconciliationAccess,
   reconciliationBudgetOf,
   reconciliationOf,
   reconciliationRows,
@@ -16,7 +15,7 @@ import {
   type OpportunityReconciliation,
 } from '../../src/core/analyses/opportunity';
 import { opportunityPrintDocument } from '../../src/core/analyses/opportunity-print';
-import { formatAmount, formatMoney } from '../../src/core/finance/format';
+import { formatMoney } from '../../src/core/finance/format';
 
 const DOSSIER: OpportunityData = {
   context: 'Portail attendu.',
@@ -100,19 +99,6 @@ describe('totaux lus du budget (`reconciliationBudgetOf`)', () => {
   });
 });
 
-describe('une seule règle d’accès au rapprochement (`reconciliationAccess`)', () => {
-  it('ouvert seulement sur un poste en mode individuel avec « Lire le budget » ; en équipe : fermé ; sans le droit : fermé', () => {
-    expect(reconciliationAccess(true, 'yes')).toBe('open');
-    expect(reconciliationAccess(false, 'yes')).toBe('team');
-    for (const p of ['no', 'partial', null] as const) {
-      expect(reconciliationAccess(true, p)).toBe('no_right');
-      expect(reconciliationAccess(false, p)).toBe('no_right');
-    }
-    // Mode inconnu (lecture du statut en échec ou pas encore faite) : rien d'offert.
-    expect(reconciliationAccess(null, 'yes')).toBe('unknown');
-  });
-});
-
 describe('schéma du dossier', () => {
   it('dossier d’avant (sans la clé) : valide et rendu tel quel ; rapprochement figé accepté ; null accepté', () => {
     const old = parseAnalysisData('opportunity', DOSSIER);
@@ -142,7 +128,7 @@ describe('schéma du dossier', () => {
 });
 
 describe('PDF du dossier (document imprimable)', () => {
-  const doc = (reconciliation: OpportunityReconciliation | null, budgetReadable?: boolean) =>
+  const doc = (reconciliation: OpportunityReconciliation | null) =>
     opportunityPrintDocument({
       title: 'Dossier',
       archived: false,
@@ -151,24 +137,15 @@ describe('PDF du dossier (document imprimable)', () => {
       projectCode: null,
       matrix: { status: 'none' },
       footer: 'pied',
-      ...(budgetReadable === undefined ? {} : { budgetReadable }),
     });
   const text = (d: ReturnType<typeof doc>) => JSON.stringify(d.tables);
 
   it('sans rapprochement : aucune table de plus (dossier d’avant inchangé)', () => {
-    expect(doc(null).tables.map((t) => t.heading)).toEqual(doc(null, true).tables.map((t) => t.heading));
     expect(text(doc(null))).not.toContain('Rapprochement');
   });
 
-  it('par défaut (compte dont la lecture du budget n’est pas dite) : la mention, date et auteur, jamais les montants du budget', () => {
+  it('rapprochement figé : tableau des rangées, écarts signés et règle', () => {
     const d = doc(reconciliationOf(DOSSIER, BUDGET, AT, 'Marc'));
-    const t = d.tables.find((x) => x.heading === 'Rapprochement figé')!;
-    expect(t.rows[0]![0]).toMatch(/^Rapprochement figé le \d\d\/\d\d\/2026 par Marc : ses montants ne sont pas montrés ici/);
-    for (const n of [13_000, 9_000, 4_500, 15_000, 13_500]) expect(text(d)).not.toContain(formatAmount(n));
-  });
-
-  it('compte qui lit le budget : tableau des rangées, écarts signés et règle', () => {
-    const d = doc(reconciliationOf(DOSSIER, BUDGET, AT, 'Marc'), true);
     const t = d.tables.find((x) => x.heading?.startsWith('Rapprochement figé le'))!;
     expect(t.columns).toEqual(['Rubrique', 'Mesure', 'Montant', 'Écart à l’investissement']);
     expect(t.rows[2]).toEqual(['Budget approuvé', 'Prévu au budget', euros(13_000), `+${euros(1_000)}`]);

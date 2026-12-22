@@ -406,7 +406,7 @@ jamais 0. « Voir les données du graphique » en donne le tableau.
 **sans aucun chiffre** :
 
 - « **Valeur acquise non calculée : la méthode de ce projet ne configure pas à la fois le budget et la charge.** » ;
-- « **Valeur acquise non calculée : une lecture a échoué (ni un droit manquant, ni un montant nul).** » ;
+- « **Valeur acquise non calculée : une lecture a échoué (ce n’est pas un montant nul).** » ;
 - « **Valeur acquise non lue : sa lecture a échoué. Rouvrez l’onglet Budget pour la relire.** » : la section n’a pas pu
   relire ses chiffres ; elle n’en garde aucun de la lecture précédente.
 

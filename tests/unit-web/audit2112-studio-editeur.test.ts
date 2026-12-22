@@ -512,3 +512,19 @@ describe('`revealedIndex` : rang de la ligne repliée à déplier', () => {
     expect(revealedIndex({ segments: ['closure', 'checks', '2', 'message'], n: 1 }, ['closure', 'checks'])).toBe(2);
   });
 });
+
+/* ------------------------------------------------------------------ FormLayoutEditor */
+
+describe('Volet « Formulaire » (ERG-01) : une longue liste de champs arrive repliée', () => {
+  it('Méthode par phases, type « Document » : trois champs montrés, six et dix repliés sur une ligne qui dit leur nombre', async () => {
+    const { FormLayoutEditor } = await import('../../src/renderer/features/studio/FormLayoutEditor');
+    const ti = phasesMethod.objectTypes.findIndex((t) => t.key === 'document');
+    const html = renderToStaticMarkup(createElement(FormLayoutEditor, { type: phasesMethod.objectTypes[ti]!, ti, onChange: () => undefined }));
+    const plis = [...html.matchAll(/<details class="studio-details studio-fold"( open="")?><summary>([^<]*)/g)].map((m) => [m[2], m[1] !== undefined]);
+    expect(plis).toEqual([
+      ['3 champs dans cette section', true],
+      ['6 champs dans cette section', false],
+      ['10 champs dans cette section', false],
+    ]);
+  });
+});

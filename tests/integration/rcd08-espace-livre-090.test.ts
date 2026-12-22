@@ -58,6 +58,7 @@ const projeter = (lignes: Ligne[], colonnes: string[]) =>
  * écrits sans être lus ; leurs noms d'auteur restent dans d'autres colonnes). Toute autre colonne disparue fait échouer.
  */
 const COLONNES_RETIREES: Record<string, string[]> = {
+  people: ['account_id'],
   provider_answers: ['account_id'],
   provider_data_consents: ['account_id'],
   provider_data_settings: ['set_by_account_id'],
@@ -68,6 +69,8 @@ const COLONNES_RETIREES: Record<string, string[]> = {
   recordings: ['created_by_account_id'],
   timesheets_visas: ['created_by_account_id'],
 };
+/** Tables du mode équipe retirées par `ui.0005` (RCD-11). Dans l'espace livré, elles ne portent aucune saisie. */
+const TABLES_RETIREES = ['ui_meta', 'ui_station_preferences', 'ui_team_templates'];
 /**
  * Tables dont l'ouverture AJOUTE des lignes (jamais n'en retire ni n'en change) : migrations appliquées, journal des
  * événements (ouverture et mise à jour tracées), compte du poste qui ouvre, méthodes fournies parues depuis 0.9.0.
@@ -115,8 +118,14 @@ describe('RCD-08 — espace réel de la version 0.9.0 mis à jour par la version
     const attendu = BACKEND_MODULES.flatMap((m) => m.migrations.map((x) => x.id));
     expect(apres.lignes._migrations!.map((m) => String(m.id)).sort()).toEqual([...attendu].sort());
 
+    expect(Object.keys(avant.lignes).filter((t) => !apres.lignes[t]).sort()).toEqual(TABLES_RETIREES);
+    expect(avant.lignes.ui_team_templates).toEqual([]);
+    expect(avant.lignes.ui_station_preferences).toEqual([]);
+    expect(avant.lignes.ui_meta!.map((r) => r.key)).toEqual(['installed_at']);
+
     const colonnesRetirees: Record<string, string[]> = {};
     for (const t of Object.keys(avant.lignes)) {
+      if (TABLES_RETIREES.includes(t)) continue;
       expect(apres.lignes[t], `table ${t} disparue`).toBeDefined();
       const gardees = avant.colonnes[t]!.filter((c) => apres.colonnes[t]!.includes(c));
       const retirees = avant.colonnes[t]!.filter((c) => !apres.colonnes[t]!.includes(c));

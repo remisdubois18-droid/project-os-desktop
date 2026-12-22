@@ -14,7 +14,7 @@ import { calendarFor, type PersonCalendarData, type WorkcalCalendars } from '../
 import { computeWorkloadDetailed, resolveFinanceConfig, withRecommendedFinance, workloadDaysResolver } from '../../src/core/finance';
 import { simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
 import { levelTasksOf, proposeLeveling, type LevelingResult, type LevelTask } from '../../src/core/leveling/leveling';
-import { LEVEL_GUIDE_LOOPS, LEVEL_RULES, LEVEL_STARTED_NOTE, LEVEL_TEAM_MENTION, MARGIN_WORDS } from '../../src/core/leveling/messages';
+import { LEVEL_GUIDE_LOOPS, LEVEL_RULES, LEVEL_STARTED_NOTE, MARGIN_WORDS } from '../../src/core/leveling/messages';
 import { isOverload } from '../../src/core/finance/workload';
 import { readFileSync } from 'node:fs';
 
@@ -55,14 +55,13 @@ interface Run {
   today?: string;
   max?: number;
   patch?: (tasks: LevelTask[]) => LevelTask[];
-  mentionOf?: (item: Item) => string | null;
 }
 function run(r: Run): { result: LevelingResult; tasks: LevelTask[] } {
   const calendars: WorkcalCalendars = { team: null, people: r.people ?? [], project: null };
   const days = workloadDaysResolver({ calendars });
   const summary = computeWorkloadDetailed(def, state, r.items, r.capacities, { calendars }).summary;
   const team = calendarFor(null, calendars).calendar;
-  const built = levelTasksOf(def, r.items, state.config?.workload, () => false, (i) => (typeof i.fields.responsable === 'string' ? days(i.fields.responsable).calendar : null), r.mentionOf);
+  const built = levelTasksOf(def, r.items, state.config?.workload, () => false, (i) => (typeof i.fields.responsable === 'string' ? days(i.fields.responsable).calendar : null));
   const tasks = r.patch ? r.patch(built) : built;
   const result = proposeLeveling({ workload: summary, tasks, links: r.links ?? [], calendar: team, days, ...(r.today ? { today: r.today } : {}), ...(r.max ? { max: r.max } : {}) });
   return { result, tasks };
@@ -423,22 +422,6 @@ describe('lissage : cas limites de la relecture (m2)', () => {
     expect(r.proposals[0]).toMatchObject({ ref: 'A-2', days: 4, after: { start: '2027-03-08', end: '2027-03-10' }, margin: 'free' });
     const after = loadAfter(items, { Claire: 4 }, r.proposals, [claire]);
     expect(after.alerts).toEqual([]);
-  });
-});
-
-describe('lissage : mention des jours de l’équipe (m5)', () => {
-  it('jours de la personne non lisibles : la proposition porte la mention ; sinon aucune', () => {
-    const items = [t('A-1', 'Claire', 5, '2027-03-01', '2027-03-05'), t('A-2', 'Claire', 3, '2027-03-01', '2027-03-03'), t('A-3', 'Dan', 2, '2027-03-08', '2027-03-19')];
-    const r = ok(run({ items, links: [link('A-1', 'A-3')], capacities: { Claire: 5 }, mentionOf: (i) => (i.ref === 'A-2' ? LEVEL_TEAM_MENTION : null) }).result);
-    expect(LEVEL_TEAM_MENTION).toBe('Calculé sur les jours de l’équipe : ceux de la personne ne sont pas lisibles par votre compte.');
-    expect(r.proposals.map((p) => [p.ref, p.mention])).toEqual([['A-2', LEVEL_TEAM_MENTION]]);
-    const plain = ok(run({ items, links: [link('A-1', 'A-3')], capacities: { Claire: 5 } }).result);
-    expect(plain.proposals.map((p) => [p.ref, p.mention])).toEqual([['A-2', null]]);
-  });
-  it('une suivante dont les jours ne sont pas lisibles : la mention est sur sa ligne', () => {
-    const items = [t('A-0', 'Claire', 5, '2027-03-01', '2027-03-05'), t('A-1', 'Claire', 3, '2027-03-01', '2027-03-03'), t('A-4', 'Dan', 1, '2027-03-04', '2027-03-04'), t('A-5', 'Dan', 2, '2027-03-08', '2027-03-19')];
-    const r = ok(run({ items, links: [link('A-0', 'A-5'), link('A-1', 'A-4')], capacities: { Claire: 5 }, mentionOf: (i) => (i.ref === 'A-4' ? LEVEL_TEAM_MENTION : null) }).result);
-    expect(r.proposals[0]).toMatchObject({ ref: 'A-1', mention: null, followers: [{ ref: 'A-4', mention: LEVEL_TEAM_MENTION }] });
   });
 });
 

@@ -11,7 +11,7 @@
  *
  * Revue du pré-câblage P3-6 (`docs/chantiers/controle/revues/2026-09-29-precablage-P3-6.md`) : aucune justification par
  * défaut (une transition qui exige un commentaire exige une note) ; **application par politique** (`applyByPolicy`,
- * RC-01, RC-04) distincte d'une validation humaine (mode, politique, opération, compte ; jamais pour une proposition
+ * RC-01, RC-04) distincte d'une validation humaine (mode, politique, opération, auteur ; jamais pour une proposition
  * d'IA ni vers un état terminé ; événement `policy_applied`) ; source lisible écrite par le module qui ouvre l'opération de service.
  */
 import { sensitiveOperationLabel } from '../../../core/contracts/sensitive-operations';
@@ -136,7 +136,6 @@ export class ProposalService {
 
   create(params: ProposalCreateParams): Proposal {
     return this.s.tx(() => {
-      // Fuite n° 11 (EQUIPE-DROITS 1a, CH-264) : projet introuvable décidé comme un projet non lu pendant une opération de service.
       const project = this.s.projects.get(params.projectId);
       this.s.projects.assertWritable(project);
       const def = this.s.projects.methodOf(project);
@@ -258,8 +257,7 @@ export class ProposalService {
 
   /**
    * Une décision humaine n'est jamais prise dans une opération de service (connecteur, import, extension, assistant) :
-   * elle y serait tracée comme la validation du compte du poste (revue de levée LP36-1). Une politique passe par
-   * `applyByPolicy`.
+   * elle y serait tracée comme validée par la personne (LP36-1). Une politique passe par `applyByPolicy`.
    */
   private assertHumanDecision(): void {
     if (this.s.callInfo().service) {
@@ -268,13 +266,9 @@ export class ProposalService {
   }
 
   /**
-   * **Application par politique** (RC-01, RC-04 ; revue P3-6, P36-5) : une politique de l'espace applique la proposition
-   * sans confirmation ligne à ligne. Réservée au module qui l'exécute (aucune méthode d'API), **dans une opération de
-   * service** (`session.runServiceOperation`, compte qui a configuré ou lancé l'opération). Refusée pour une proposition d'IA (D-08 : toujours validée par une
-   * personne), pour une proposition d'une autre source que l'opération (LP36-3), pour une transition vers un état
-   * terminé (catégorie sensible « Décision arrivant dans un état terminé », toujours confirmée) et pour une transition
-   * dont le workflow exige un commentaire (LP36-2) ; jamais de justification par défaut. Tracée comme telle : mode
-   * `policy`, politique, opération, compte ; événement `policy_applied` ; provenance `policy` d'un objet créé.
+   * **Application par politique** (RC-01, RC-04), sans confirmation ligne à ligne : réservée au module qui l'exécute, dans une opération de
+   * service. Refusée pour une proposition d'IA (D-08), d'une autre source, vers un état terminé, ou si un commentaire est exigé : une
+   * personne valide. Tracée comme telle (mode `policy`, événement `policy_applied`).
    */
   applyByPolicy(params: { id: string; policyRef: string; note?: string | undefined }): { proposal: Proposal; item: Item } {
     return this.s.tx(() => {
@@ -420,142 +414,4 @@ export class ProposalService {
       return this.get(p.id);
     });
   }
-
-  /**
-   * K-15, MC16-K-5, MC17-R-5 (chantier R) : enregistre, telle que le point l'a prise, la décision d'une proposition que ce
-   * poste ne peut pas rejouer (proposition périmée ici), avec sa ligne d'historique écrite par `session.record()`
-   * (heure et auteur du point, `recordedAs` ; écouteurs avertis). Aucun contenu n'est appliqué (ni objet créé ni
-   * modifié). Une décision locale contraire est **remplacée** (la décision de l'équipe fait foi) et l'état local d'avant
-   * est rendu (`previous`) pour que K le présente. Idempotent sur l'opération du point (`decision_operation`) : un
-   * second appel avec la même opération ne change rien (`changed: false`). Décision du point **de même statut** qu'une
-   * décision locale déjà prise (autre opération, MC18-R-2, règle de la coordination, choix réversible) : rien n'est
-   * remplacé (objet résultat, auteur, date et note locaux gardés, aucune ligne d'historique) ; seule l'opération du point
-   * est inscrite (`decision_operation`), et seulement si la proposition n'en porte aucune et que la décision locale ne
-   * vient pas d'une politique (MC19-R-2) ; `changed: false`. Appelée par la synchronisation de K (`alignReceivedDecision`,
-   * `src/backend/modules/sync/service.ts`) dans son opération de réception, où la transaction suit le même crochet de
-   * capture que les écritures de réception de K (aucun renvoi au point) (MC19-R-5).
-   */
-  recordReplicatedDecision(params: ReplicatedDecision): ReplicatedDecisionResult {
-    return this.s.tx(() => {
-      const row = this.s.db.get<ProposalRow>('SELECT * FROM proposals WHERE id = ?', params.id);
-      if (!row) throw notFound('Proposition', params.id);
-      const previous = snapshotDecision(row);
-      if (row.decision_operation === params.pointOperationId && row.status === params.status) {
-        return { proposal: this.get(row.id), previous, changed: false };
-      }
-      if (row.status === params.status) {
-        // MC19-R-2 : une opération déjà portée (du point, ou d'une politique) ou une décision de politique n'est jamais
-        // écrasée (les écritures d'une exécution d'extension se comptent par `decision_operation`).
-        if (row.decision_operation === null && row.decision_mode !== 'policy') {
-          this.s.db.run('UPDATE proposals SET decision_operation = ? WHERE id = ?', params.pointOperationId, row.id);
-        }
-        return { proposal: this.get(row.id), previous, changed: false };
-      }
-      const mode: ProposalDecisionMode = params.decisionMode ?? 'human';
-      const note = params.note?.trim() || null;
-      const result = params.status === 'accepted' ? (params.resultItemId ?? null) : null;
-      this.s.db.run(
-        `UPDATE proposals SET status = ?, decided_at = ?, decided_by = ?, decision_note = ?, result_item_id = ?, decision_mode = ?, decision_ref = ?, decision_operation = ? WHERE id = ?`,
-        params.status,
-        params.decidedAt,
-        params.decidedBy.name,
-        note,
-        result,
-        mode,
-        mode === 'policy' ? (params.decisionRef ?? null) : null,
-        params.pointOperationId,
-        row.id,
-      );
-      this.s.record({
-        projectId: row.project_id,
-        entityKind: 'proposal',
-        entityId: row.id,
-        // Action cohérente avec `accept` et `reject` du noyau (`policy_applied` pour une politique).
-        action: params.status === 'rejected' ? 'rejected' : mode === 'policy' ? 'policy_applied' : 'accepted',
-        data: {
-          note,
-          receivedFromPoint: true,
-          syncOperation: params.pointOperationId,
-          ...(previous.status !== 'pending' && previous.status !== params.status ? { replaced: previous.status } : {}),
-          ...(mode === 'policy' ? { mode: 'policy', policy: params.decisionRef ?? null } : {}),
-        },
-        correlationId: row.id,
-        recordedAs: { at: params.decidedAt, actorId: params.decidedBy.accountId, actorName: `${params.decidedBy.name} — décision reçue du point` },
-      });
-      return { proposal: this.get(row.id), previous, changed: true };
-    });
-  }
-
-  /**
-   * Remise « en attente » d'une proposition décidée sur ce poste, avant le rejeu d'une acceptation du point (chemin de K :
-   * rejetée ici, acceptée au point). Idempotente : une proposition déjà en attente est rendue telle quelle. Tracée
-   * (heure et auteur du point). Rend l'état d'avant.
-   */
-  resetReplicatedDecision(params: { id: string; pointOperationId: string; decidedBy: { accountId: string | null; name: string }; at: string }): ReplicatedDecisionResult {
-    return this.s.tx(() => {
-      const row = this.s.db.get<ProposalRow>('SELECT * FROM proposals WHERE id = ?', params.id);
-      if (!row) throw notFound('Proposition', params.id);
-      const previous = snapshotDecision(row);
-      if (row.status === 'pending') return { proposal: this.get(row.id), previous, changed: false };
-      this.s.db.run(
-        `UPDATE proposals SET status = 'pending', decided_at = NULL, decided_by = NULL, decision_note = NULL, result_item_id = NULL, decision_mode = 'human', decision_ref = NULL, decision_operation = NULL WHERE id = ?`,
-        row.id,
-      );
-      this.s.record({
-        projectId: row.project_id,
-        entityKind: 'proposal',
-        entityId: row.id,
-        action: 'reset_from_point',
-        data: { receivedFromPoint: true, syncOperation: params.pointOperationId, replaced: previous.status },
-        correlationId: row.id,
-        recordedAs: { at: params.at, actorId: params.decidedBy.accountId, actorName: `${params.decidedBy.name} — décision reçue du point` },
-      });
-      return { proposal: this.get(row.id), previous, changed: true };
-    });
-  }
-}
-
-/** Décision reçue du point (K-15) : voir `ProposalService.recordReplicatedDecision`. */
-export interface ReplicatedDecision {
-  id: string;
-  status: 'accepted' | 'rejected';
-  decidedBy: { accountId: string | null; name: string };
-  /** Horodatage de l'opération du point (ISO). */
-  decidedAt: string;
-  /** Opération du point : idempotence, inscrite dans `decision_operation` et dans la ligne d'historique. */
-  pointOperationId: string;
-  decisionMode?: ProposalDecisionMode;
-  decisionRef?: string | null;
-  note?: string | null;
-  /** Objet visé s'il existe sur ce poste (acceptation), sinon `null`. */
-  resultItemId?: string | null;
-}
-
-/** État de la décision d'une proposition sur ce poste, avant l'enregistrement de celle du point. */
-export interface DecisionSnapshot {
-  status: ProposalStatus;
-  decidedAt: string | null;
-  decidedBy: string | null;
-  resultItemId: string | null;
-  decisionMode: ProposalDecisionMode;
-  decisionOperationId: string | null;
-}
-
-export interface ReplicatedDecisionResult {
-  proposal: Proposal;
-  previous: DecisionSnapshot;
-  /** Faux si la décision n'a pas changé : même opération du point déjà enregistrée, même statut déjà décidé ici (seule
-   * l'opération du point est alors inscrite), ou déjà en attente. */
-  changed: boolean;
-}
-
-function snapshotDecision(row: ProposalRow): DecisionSnapshot {
-  return {
-    status: row.status,
-    decidedAt: row.decided_at,
-    decidedBy: row.decided_by,
-    resultItemId: row.result_item_id,
-    decisionMode: row.decision_mode ?? 'human',
-    decisionOperationId: row.decision_operation ?? null,
-  };
 }

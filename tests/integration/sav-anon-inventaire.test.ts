@@ -49,8 +49,8 @@ const TABLES_FIGEES = [
   'provider_answers', 'provider_configs', 'provider_data_consents', 'provider_data_settings', 'provider_fills', 'provider_formula_runs',
   'provider_runs', 'provider_tests', 'provider_verifications', 'recording_audio_purges', 'recording_captures', 'recording_consents', 'recording_excerpts',
   'recording_extractions', 'recording_retention_runs', 'recording_settings',   'recording_transcripts', 'recordings',
-  'ref_counters', 'rule_fired', 'rule_runs', 'rule_settings',     'ui_meta', 'ui_preferences', 'ui_station_preferences', 'ui_unsaved_copies',
-  'ui_team_templates', 'workcal_people', 'workcal_person_days', 'workcal_person_rhythms', 'workcal_project_copies', 'workcal_team', 'workcal_team_days',
+  'ref_counters', 'rule_fired', 'rule_runs', 'rule_settings',     'ui_preferences', 'ui_unsaved_copies',
+  'workcal_people', 'workcal_person_days', 'workcal_person_rhythms', 'workcal_project_copies', 'workcal_team', 'workcal_team_days',
   'workcal_team_rhythms', 'workspace_meta',
   // Vagues D-258 et D-259 (intégration D-260).
   'activity_seen', 'analyses', 'portfolio_criteria', 'portfolio_scores', 'progress_reports', 'resources_assignments', 'resources_known_people',
@@ -71,6 +71,7 @@ const TABLES_FIGEES = [
   // D-485 : dossier de chaque projet sur ce poste.
   'project_folders',
   'project_folder_asides', 'project_folder_files', 'project_folder_minutes', 'project_folder_move_files', 'project_folder_moves', 'project_folder_removals', 'project_folder_traces',
+  'project_copy_keys', 'project_copy_own_signatures',
 ];
 
 /**
@@ -98,6 +99,8 @@ const HORS_EXPORT: Record<string, string> = {
   project_folder_move_files: 'déplacement en cours sur ce poste (D-485)',
   project_folder_moves: 'déplacement en cours sur ce poste (D-485)',
   project_folder_removals: 'retraits à finir dans un dossier, avec son chemin sur ce poste (D-485)',
+  project_copy_keys: 'fichier de clé du dossier de chaque projet (D-485) : des enveloppes, sans valeur hors de cet Espace de travail',
+  project_copy_own_signatures: 'empreintes des clés de signature de cet Espace de travail (D-485)',
   project_folder_traces: 'nom du dossier qu’avait le projet sur ce poste, laissé par une sauvegarde (D-485)',
   trash_pending_files: 'fichiers d’un effacement interrompu, encore à retirer de ce poste (FDP-09)',
 };

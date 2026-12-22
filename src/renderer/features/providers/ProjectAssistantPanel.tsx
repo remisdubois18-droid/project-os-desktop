@@ -57,7 +57,7 @@ export function PreviewView({ preview }: { preview: AskPreview }) {
           <ul className="small">
             {preview.notSent.map((n) => (
               <li key={`${n.label}-${n.reason}`} data-not-sent={n.reason}>
-                {n.reason === 'unreadable' ? `${n.label} — non lisible en entier : rien n’en est envoyé` : `${n.label} — ${plural(n.count, 'élément lisible', 'éléments lisibles')} au-delà de la limite de taille`}
+                {n.label} — {plural(n.count, 'élément', 'éléments')} au-delà de la limite de taille
               </li>
             ))}
           </ul>

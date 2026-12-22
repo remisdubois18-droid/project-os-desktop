@@ -63,7 +63,7 @@ describe('texte enrichi (.rtf) — banc du corpus', () => {
     expect(text).toContain('Objectif : Valeur objectif é');
     expect(text).toContain('Rédacteur : Valeur redacteur é — statut Valeur statut é');
     expect(text).toContain('Recenser {les} besoins');
-    expect(text).toContain('[Valeur absente : Échéance]');
+    expect(text).toContain('À compléter : échéance');
     expect(text).toContain('Généré le Valeur date é.');
     expect(r.paragraphs.filter((p) => p === 'A-1' || p === 'A-2')).toEqual(['A-1', 'A-2']);
     expect(r.report.missing).toEqual([{ slot: 'actions', rowKey: 'A-2', column: 'echeance', label: 'Échéance' }]);

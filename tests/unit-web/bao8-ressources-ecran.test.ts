@@ -23,7 +23,7 @@ const state = resolveFinanceConfig(def);
 let seq = 0;
 const item = (typeKey: string, fields: FieldValues, st: string): Item =>
   ({ id: `id-${++seq}`, projectId: 'p', typeKey, ref: `X-${seq}`, title: `Objet ${seq}`, state: st, fields, provenance: { kind: 'manual' }, rev: 1, createdAt: '', createdBy: 't', updatedAt: '', updatedBy: 't', deletedAt: null }) as unknown as Item;
-const people = { people: [{ id: 'marie', name: 'Marie Durand-PERS', accountId: null, aliases: [] }] };
+const people = { people: [{ id: 'marie', name: 'Marie Durand-PERS', aliases: [] }] };
 // 8 j à faire × 450 € = 3 600 € ; 4 j terminés × 450 € = 1 800 € ; coût prévu 5 400 €, restant 3 600 € ; coût final estimé des lignes 2 000 € → 7 400 €.
 const actions = [item('action', { responsable: 'Marie Durand-PERS', charge: 8 }, 'a_faire'), item('action', { responsable: 'Marie Durand-PERS', charge: 4 }, 'terminee')];
 const cost = (rates: { personId: string; amount: number; currency: string; unit: string }[]) => computeResourceCost(def, state, actions, { people, parts: new Map(), rates });
@@ -47,13 +47,12 @@ describe('BAO-8 étape 3 — section « Coût des ressources »', () => {
     expect(out).not.toMatch(/Durand|450|reste à faire/i);
   });
 
-  it('sans le droit, sans taux, ou lecture en panne : la phrase, aucun montant', () => {
-    for (const [c, status, phrase, unavailable] of [
-      [null, 'hidden', 'Coût des ressources non montré (droit).', false],
-      [cost([]), 'no_rate', 'Coût des ressources non calculé (aucun taux).', false],
-      [null, 'unavailable', 'Coût des ressources non lu : sa lecture a échoué.', true],
+  it('sans taux, ou lecture en panne : la phrase, aucun montant', () => {
+    for (const [c, status, phrase] of [
+      [cost([]), 'no_rate', 'Coût des ressources non calculé (aucun taux).'],
+      [null, 'unavailable', 'Coût des ressources non lu : sa lecture a échoué.'],
     ] as const) {
-      const s = withResourcesOutlook(summary(), c, { unavailable });
+      const s = withResourcesOutlook(summary(), c);
       expect(resourcesKpis(s)).toEqual([]);
       const out = html(s);
       expect(out).toContain(`data-finance-resources="${status}"`);
@@ -78,7 +77,7 @@ describe('BAO-8, sous-étape 4b — écran : alerte du budget complet et explica
   const RATE = [{ personId: 'marie', amount: 450, currency: '€', unit: 'j' }];
   const ALERT = 'Budget complet au-delà de l’enveloppe : le budget complet (7 400,00 €) dépasse « Enveloppe budgétaire » (7 000,00 €) de 400,00 €.';
   const EXPLAIN =
-    'Somme des coûts finaux estimés des lignes + coût prévu des ressources : 2 000,00 € + 5 400,00 € = 7 400,00 €. Les coûts finaux estimés ne comptent que les lignes du budget que votre compte lit ; le coût des ressources ne compte que les éléments que votre compte lit. Montré à part : les totaux des lignes, le coût final estimé et les alertes du budget ne changent pas. Si des lignes du budget comptent déjà le coût de personnes, il est compté deux fois ici.';
+    'Somme des coûts finaux estimés des lignes + coût prévu des ressources : 2 000,00 € + 5 400,00 € = 7 400,00 €. Montré à part : les totaux des lignes, le coût final estimé et les alertes du budget ne changent pas. Si des lignes du budget comptent déjà le coût de personnes, il est compté deux fois ici.';
 
   it('état `shown`, enveloppe 7 000 € : l’alerte est lue dans la section ; l’explication nouvelle est montrée', () => {
     const out = html(withResourcesOutlook(summary(7000), cost(RATE)));
@@ -97,14 +96,13 @@ describe('BAO-8, sous-étape 4b — écran : alerte du budget complet et explica
     }
   });
 
-  it('autres états (droit, aucun taux, panne), même enveloppe dépassée : aucune alerte, et l’écran ne montre pas une alerte reçue par erreur hors de `shown`', () => {
-    for (const [c, status, unavailable] of [
-      [null, 'hidden', false],
-      [cost([]), 'no_rate', false],
-      [cost(RATE), 'unavailable', true],
+  it('autres états (aucun taux, panne), même enveloppe dépassée : aucune alerte, et l’écran ne montre pas une alerte reçue par erreur hors de `shown`', () => {
+    for (const [c, status] of [
+      [cost([]), 'no_rate'],
+      [null, 'unavailable'],
     ] as const) {
       for (const envelope of [7000, 100]) {
-        const s = withResourcesOutlook(summary(envelope), c, { unavailable });
+        const s = withResourcesOutlook(summary(envelope), c);
         const out = html(s);
         expect(out).toContain(`data-finance-resources="${status}"`);
         expect(out, status).not.toMatch(/cout-ressources-alertes|Budget complet au-delà|Budget complet \(lignes/);

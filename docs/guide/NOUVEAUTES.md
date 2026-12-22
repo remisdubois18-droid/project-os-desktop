@@ -476,6 +476,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   déjà effacé : le message le dit et indique où est la copie.
 - Espace repris par un autre poste, puis refermé là-bas : le premier poste n’y écrit plus rien avant de l’avoir fermé et
   rouvert, et le dit. Ses sauvegardes programmées s’arrêtent aussi. Une coupure du réseau n’écarte personne.
+- Compte rendu : ce que vous tapez juste après avoir enregistré (Ctrl + S) n’est plus perdu, et le curseur reste où vous écriviez.
 - Compte rendu : la note d’un point marqué incertain y figure toujours. Avec certains types de réunion, elle manquait sans
   avertissement ; régénérez un brouillon préparé avant cette version. Les comptes rendus déjà validés ne changent pas.
 - Changer un projet de version de méthode : quand un statut disparaît, vous choisissez son remplaçant ; l’application ne
@@ -517,6 +518,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Couleurs : le rouge signale un retard, un blocage ou une erreur. « Haute » est maintenant une pastille neutre en gras, et le chemin
   critique du Gantt un contour épais avec « ! ».
 - Studio des méthodes : un seul bouton bleu, « Enregistrer le brouillon » quand il reste des changements, sinon « Publier… ».
+- Studio, volet « Formulaire » : une section de plus de cinq champs montre leur nombre ; un clic ouvre la liste.
 - Chaque projet peut avoir son propre dossier, où vous voulez (Fiche projet, « Choisir le dossier de ce projet… »). Ses
   documents s’y ouvrent avec Word ou l’Explorateur, même sans Project OS. Vos fichiers déjà présents ne sont jamais
   remplacés. « Ramener dans l’Espace de travail » fait le chemin inverse.
@@ -529,6 +531,20 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Les tailles de fichiers s’écrivent partout de la même façon : « 1,5 Mo », « 2 Ko ».
 - Fiche d’un élément : « Supprimer » juste après avoir changé le titre nomme le nouveau titre.
 - Échap tapé à l’instant où une fenêtre s’ouvre la ferme : la touche n’est plus perdue.
+- Documents produits : une rubrique vide se lit maintenant « À compléter : contexte » (ou « À rédiger : … »), toujours surlignée
+  dans un document texte. Vos anciens documents, avec « [Valeur absente : …] », restent reconnus. « Générer un document » dit
+  aussi, avant de produire, quelles rubriques de la fiche projet sont vides, avec un lien pour les remplir.
+- Méthode par phases 1.12.0 : le procès-verbal de mise en production et le dossier d'exploitation se remplissent presque
+  entièrement depuis la fiche du document. Vos projets restent dans leur version ; le changement est proposé, sans rien perdre.
+  Un modèle déjà préparé est gardé : « Créer ce livrable » en prépare un second, au nom de la nouvelle version.
+- Sécurité : Project OS vérifie son moteur de transcription et son Java avant de les utiliser. Si un fichier a été modifié ou
+  manque, il le dit et ne le lance pas ; le reste de l’application fonctionne.
+- Sécurité : les fenêtres de Project OS n’ouvrent plus aucune connexion par elles-mêmes, même par les fonctions d’appel vidéo du
+  navigateur intégré.
+- Les messages ne parlent plus d’un administrateur, d’une équipe ni d’un compte de Project OS, qui n’existent pas. Les comptes
+  d’autres services (Claude, ChatGPT, GLPI, Jira…) gardent leur nom.
+- Projet effacé définitivement : les bulletins de ses sondages anonymes encore ouverts sont maintenant effacés avec lui.
+- Copie d’une réunion reçue dans un ancien espace : le bouton « Récupérer » de ses pièces jointes est retiré, il ne pouvait plus marcher.
 
 ## 0.9.0
 
