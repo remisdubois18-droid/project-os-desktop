@@ -25,6 +25,7 @@ import { ElectronPdfTextReader } from './pdf-text-host';
 import { createCommunicationsHandlers, createShellHandlers } from './shell-handlers';
 import { cleanStalePreviews } from '../backend/modules/documents/conversions';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
+import { CloseFlush } from './close-flush';
 import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, localFileRequestAllowed, measureIpcBytes, nativeModuleProblem, packagedLaunchRefusal, pageRequestRefused, weakeningSwitchesPresent } from './trust';
 import { choosePublicDisplay, describeDisplays, isMainWindowSender, parseDisplayRequest, parsePublicState, planDisplayChange, PUBLIC_KEY_EVENT, PUBLIC_SCREEN_METHODS, PUBLIC_STATE_CHANNEL, PublicScreenRelay, publicScreenMode, publicWindowKey, type DisplayChoice, type PublicPlacement } from './public-screen';
 import { toIsoDate } from '../core/domain/dates';
@@ -102,6 +103,15 @@ const CLOSE_ANSWER_TIMEOUT_MS = 3000;
 /** Attente au plus de la fermeture propre de la partie locale avant de quitter (US-017). */
 const SHUTDOWN_WAIT_MS = 15_000;
 let closeConfirmed = false;
+/**
+ * Écritures en attente de l'écran vidées avant la fermeture réelle de la fenêtre (SAP-01, course du 22/12/2026) : notification
+ * sans donnée, réponse « écrit » sans donnée, au plus 3 s (`close-flush.ts`). Mêmes noms que dans le préchargement.
+ */
+const FLUSH_REQUEST_CHANNEL = 'pos:window-flush-request';
+const FLUSH_DONE_CHANNEL = 'pos:window-flush-done';
+const closeFlush = new CloseFlush(() => {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(FLUSH_REQUEST_CHANNEL);
+});
 // Arrêt demandé au niveau de l'application (`app.quit()` : arrêt système, relance, harnais d'essai) : la fenêtre se ferme sans question.
 // La croix, Alt+F4 et « Fichier > Quitter » ferment la fenêtre d'abord : ils passent par la garde.
 let appQuitting = false;
@@ -522,7 +532,12 @@ function createWindow(): void {
   wc.on('did-start-loading', () => backend?.abortOpenBatch());
   wc.on('render-process-gone', () => backend?.abortOpenBatch());
   mainWindow.on('close', (e) => {
-    if (closeConfirmed || appQuitting) return;
+    if (closeConfirmed || appQuitting) {
+      // La fenêtre va vraiment se fermer : l'écran écrit d'abord ses écritures en attente (copie de secours d'une saisie).
+      // Un écran planté, absent ou en chargement ne retient rien.
+      if (!wc.isDestroyed() && !wc.isCrashed() && !wc.isLoading() && closeFlush.intercept(() => mainWindow?.close())) e.preventDefault();
+      return;
+    }
     // Arrière-plan (EP-14) : la croix cache la fenêtre, rien n'est perdu, aucune question ; les rappels continuent.
     if (background?.hidesOnClose(quitRequested) && mainWindow && !mainWindow.isDestroyed()) {
       e.preventDefault();
@@ -553,6 +568,7 @@ function createWindow(): void {
     recordCleanStop('session-end'); // FSE-13 : fin de session de Windows, une fois l'espace fermé.
   });
   mainWindow.on('closed', () => {
+    closeFlush.reset();
     clearCloseAskTimer();
     closeConfirmed = false;
     mainWindow = null;
@@ -866,6 +882,12 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       }
     }, 60_000);
     app.once('will-quit', () => clearInterval(lockedTimer));
+    // Écritures en attente vidées (SAP-01) : seule la fenêtre principale, de confiance, sans donnée.
+    ipcMain.on(FLUSH_DONE_CHANNEL, (event) => {
+      if (!event.senderFrame || !isTrustedSender(event.senderFrame.url)) return;
+      if (!isMainWindowSender(event.sender.id, mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents.id : null)) return;
+      closeFlush.answered();
+    });
     // Réponse de la garde de fermeture (SM-10) : seule la fenêtre principale, de confiance, et seulement un booléen.
     ipcMain.on(CLOSE_ANSWER_CHANNEL, (event, answer: unknown) => {
       if (typeof answer !== 'boolean') return;
