@@ -14,10 +14,7 @@ afterEach(() => env?.cleanup());
 
 const q = <T>(x: BackendApp, sql: string, ...args: unknown[]) => x.requireSession().db.all<T>(sql, ...args);
 
-/**
- * Le chargeur de l'écran, sans écran, en mode individuel (D-313) : aucun compte, tout est permis ; les personnes sont le nom du
- * profil (même règle que `peopleFrom`, `src/renderer/components/people-context.tsx`).
- */
+/** Le chargeur de l'écran, sans écran : les personnes sont le nom du profil (même règle que `peopleFrom`, `people-context.tsx`). */
 async function forYou(x: BackendApp): Promise<{ result: ActivityResult; skipped: number; read: number }> {
   const profile = await x.call('profile.get');
   const list = await x.call('projects.list', { status: ['active'] });
@@ -27,7 +24,7 @@ async function forYou(x: BackendApp): Promise<{ result: ActivityResult; skipped:
     inputs.push({ id: p.id, name: p.name, definition: detail.method.definition, events: await x.call('history.list', { projectId: p.id, kinds: ['item', 'comment'], limit: 200 }) });
   }
   const name = profile.name.trim();
-  return { result: computeForYou(inputs, { team: false, accountId: null, actorId: profile.id, name: profile.name }, name ? [{ name, accountId: null }] : []), skipped: 0, read: inputs.length };
+  return { result: computeForYou(inputs, { actorId: profile.id, name: profile.name }, name ? [{ name }] : []), skipped: 0, read: inputs.length };
 }
 
 describe('poste seul', () => {
@@ -47,11 +44,11 @@ describe('poste seul', () => {
     expect(skipped).toBe(0);
     expect(result).toEqual({ lines: [], mentionsUnread: false });
     // Sans l'exclusion de ses propres gestes, la même lecture ferait deux lignes (la preuve n'est pas vide par accident).
-    const other = computeForYou([{ id: project.id, name: 'Alpha', definition: (await app.call('projects.get', { id: project.id })).method.definition, events }], { team: false, accountId: null, actorId: 'un-autre-poste', name: profile.name }, [{ name: profile.name, accountId: null }]);
+    const other = computeForYou([{ id: project.id, name: 'Alpha', definition: (await app.call('projects.get', { id: project.id })).method.definition, events }], { actorId: 'un-autre-poste', name: profile.name }, [{ name: profile.name }]);
     expect(other.lines.map((l) => l.kind)).toEqual(['mention', 'assigned']);
 
-    expect(await app.call('activity.seen')).toEqual({ available: true, seq: null });
-    expect(await app.call('activity.markSeen', { seq: 7 })).toEqual({ available: true, seq: 7 });
+    expect(await app.call('activity.seen')).toEqual({ seq: null });
+    expect(await app.call('activity.markSeen', { seq: 7 })).toEqual({ seq: 7 });
     expect(q(app, 'SELECT account_key, seq FROM activity_seen')).toEqual([{ account_key: 'local', seq: 7 }]);
   });
 });

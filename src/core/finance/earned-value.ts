@@ -1,5 +1,5 @@
 /**
- * Valeur acquise d'un projet (chantier BAO-24, étape 1 ; UC-18) — calcul **pur** : aucune base, aucune horloge, aucun droit.
+ * Valeur acquise d'un projet (chantier BAO-24, étape 1 ; UC-18) — calcul **pur** : aucune base, aucune horloge.
  *
  * Règles (fiche `docs/chantiers/BAO-24-VALEUR-ACQUISE.md`, « Règles de calcul », fixées avant le code) :
  *   - VP (valeur planifiée) à la date d'état = coût budgété des périodes **finies avant** la date d'état, plus la période en cours
@@ -560,73 +560,22 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
 
 /* ------------------------------------------------------------------------------------ Vers le contrat (étape 2a, D-274) */
 
-/**
- * Le compte lit-il **tout** le projet ? Lu dans l'aperçu de ses permissions (`access.myPermissions` demandé avec le projet, qui
- * n'inscrit aucun refus), **avant** toute autre lecture de `finance.earnedValue`. Espace individuel (aucun compte) : oui. En équipe :
- * seulement une décision entière (`always`, `granted`) sur `items.list` **et** sur `items.get` ; une décision partielle (compte limité
- * à un type, à un objet, sous règle) ou absente vaut non — la valeur acquise d'une partie d'un projet n'est pas calculée (choix
- * prudent, D-267).
- * `items.get` (EQUIPE-DROITS, relance 1 de l'étape 1b, demande 1b-D1 ; décision 2 de la coordination, D-274) : depuis 1b, `items.list`
- * ne rend que les éléments lus ; un compte qui liste tout sans tout lire (« Lister les objets » plus large que « Lire un objet »)
- * recevait un total fait des seuls éléments lus, présenté comme celui du projet. C'est le prédicat commun « lit chaque élément du
- * projet » de l'aperçu des droits : les écrans le réemploient (décision (f), CH-12 : aucune autre aide).
- */
-const WHOLE_PROJECT_READS = ['items.list', 'items.get'] as const;
-/**
- * Mention du tableau de bord d'un compte qui ne lit pas chaque élément (décision (f) de la relance 1 de 1b, demande 1b-D5) : sous le
- * titre, à l'écran comme dans le fichier exporté (`documents.exportDashboard`). Une seule phrase pour les deux.
- */
-export const PARTIAL_READ_DASHBOARD_NOTE = 'Tableau de bord établi sur les éléments que votre compte lit (lecture partielle du projet).';
-export function wholeProjectReadable(mine: { account: unknown; capabilities: readonly { method: string; decision: string }[] }): boolean {
-  if (!mine.account) return true;
-  return WHOLE_PROJECT_READS.every((method) => {
-    const decision = mine.capabilities.find((c) => c.method === method)?.decision;
-    return decision === 'always' || decision === 'granted';
-  });
-}
-
-/** Lectures que `finance.earnedValue` fait sous les droits du compte, en plus d'`items.list` et de `resources.project`. */
-const EARNED_VALUE_READS = ['finance.config', 'finance.budget', 'projects.get'] as const;
-
-/**
- * Relance 1 de l'étape 2a (R1) : les lectures que la méthode fait ensuite sous les droits du compte sont-elles toutes permises ?
- * Lu dans le **même** aperçu que `wholeProjectReadable`, juste après elle et avant `resourcesReadable`. Espace individuel : oui. En
- * équipe : une décision entière (`always`, `granted`) pour chacune ; sinon la méthode rend « lecture partielle » sans en appeler
- * aucune — un appel refusé inscrirait un refus au Journal. `resources.project` garde sa propre décision (`resourcesReadable`,
- * « coût des personnes »).
- */
-export function earnedValueReadsDecided(mine: { account: unknown; capabilities: readonly { method: string; decision: string }[] }): boolean {
-  if (!mine.account) return true;
-  return EARNED_VALUE_READS.every((method) => {
-    const decision = mine.capabilities.find((c) => c.method === method)?.decision;
-    return decision === 'always' || decision === 'granted';
-  });
-}
-
 /** Phrases fixes de `finance.earnedValue` : aucune ne dépend d'une donnée lue (ni nom, ni montant, ni texte d'erreur). */
 export const EARNED_VALUE_TEXT = {
-  partialRead: 'Valeur acquise non calculée : lecture partielle du projet.',
-  noRight: 'Valeur acquise non calculée : votre compte ne lit pas le coût des personnes.',
   notConfigured: 'Valeur acquise non calculée : la méthode de ce projet ne configure pas à la fois le budget et la charge.',
-  unavailable: 'Valeur acquise non calculée : une lecture a échoué (ni un droit manquant, ni un montant nul).',
+  unavailable: 'Valeur acquise non calculée : une lecture a échoué (ce n’est pas un montant nul).',
   noRate: 'Coût des personnes non compté : aucun taux appliqué. Seules les lignes du budget entrent dans ces chiffres.',
   noLoad: 'Coût des personnes non compté : aucune charge ni aucun temps passé. Seules les lignes du budget entrent dans ces chiffres.',
 } as const;
 
-/** États sans aucun chiffre ; `no_right` est rendu `shown` avec `peopleReason: 'no_right'` (contrat C1). */
-export type EarnedValueHiddenState = 'partial_read' | 'no_right' | 'not_configured' | 'unavailable';
+/** États sans aucun chiffre. */
+export type EarnedValueHiddenState = 'not_configured' | 'unavailable';
 
-/**
- * Réponse sans chiffre : tous les montants et indices à `null`, listes vides, et **les mêmes valeurs fixes** pour la devise, la
- * période et les jours — rien n'y vient du projet, pour que deux projets (deux taux, deux méthodes) rendent la même réponse à un
- * compte qui ne doit rien en apprendre. Seule la date d'état demandée y figure.
- */
+/** Réponse sans chiffre : montants et indices à `null`, listes vides, et une phrase fixe. Seule la date d’état demandée y figure. */
 export function earnedValueHidden(state: EarnedValueHiddenState, asOf: string): EarnedValueSummary {
-  const message =
-    state === 'partial_read' ? EARNED_VALUE_TEXT.partialRead : state === 'no_right' ? EARNED_VALUE_TEXT.noRight : state === 'not_configured' ? EARNED_VALUE_TEXT.notConfigured : EARNED_VALUE_TEXT.unavailable;
   return {
-    status: state === 'no_right' ? 'shown' : state,
-    peopleReason: state === 'no_right' ? 'no_right' : null,
+    status: state,
+    peopleReason: null,
     linesCounted: false,
     currency: '',
     asOf,
@@ -644,7 +593,7 @@ export function earnedValueHidden(state: EarnedValueHiddenState, asOf: string): 
     periods: [],
     excluded: [],
     explanations: [],
-    message,
+    message: state === 'not_configured' ? EARNED_VALUE_TEXT.notConfigured : EARNED_VALUE_TEXT.unavailable,
   };
 }
 

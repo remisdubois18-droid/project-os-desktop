@@ -62,7 +62,6 @@ beforeEach(async () => {
     defaultUserName: 'Claire',
     clock: () => now,
     secrets: new MemorySecretStore(),
-    codeRequirement: 'off',
   });
   beforeTranscribe = null;
   afterTranscribe = null;

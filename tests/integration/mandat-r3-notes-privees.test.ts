@@ -14,7 +14,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { openWorkspaceDb } from '../helpers/backend';
-import { MeetingService } from '../../src/backend/modules/meetings/service';
 import { fileContains } from '../fixtures/sondages/fichiers';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 
@@ -53,7 +52,6 @@ const makeApp = () =>
     defaultWorkspacesDir: join(root, 'ws'),
     defaultUserName: 'Claire',
     secrets: new MemorySecretStore(),
-    codeRequirement: 'off',
   });
 
 beforeEach(async () => {
@@ -82,7 +80,7 @@ describe('notes privées (RD-2g, D-299)', () => {
   it('écrites et relues à part ; jamais dans meetings.get ; aucun événement du Journal ; aucune opération captée', async () => {
     const eventsBefore = db().all('SELECT seq FROM events').length;
     const r = await savePrivate();
-    expect(r).toEqual({ available: true, general: GENERAL, points: [{ agendaId: budget.id, text: POINT }] });
+    expect(r).toEqual({ general: GENERAL, points: [{ agendaId: budget.id, text: POINT }] });
     expect(await call('meetings.privateNotes', { meetingId })).toEqual(r);
     absent(await call('meetings.get', { meetingId }));
     absent(await call('meetings.list', { projectId }));
@@ -96,7 +94,7 @@ describe('notes privées (RD-2g, D-299)', () => {
     expect(meetings.replication?.replicatedTables).not.toContain('meeting_private_notes');
     // Texte vide : la note est retirée.
     const cleared = await call('meetings.savePrivateNotes', { meetingId, agendaId: budget.id, text: '   ' });
-    expect(cleared).toEqual({ available: true, general: GENERAL, points: [] });
+    expect(cleared).toEqual({ general: GENERAL, points: [] });
   });
 
   it('absente du brouillon, de la régénération, de l’empreinte, de la version publiée et des exports HTML et DOCX', async () => {
@@ -117,15 +115,12 @@ describe('notes privées (RD-2g, D-299)', () => {
     fileAbsent(docx.attachment.absolutePath);
   });
 
-  it('absente de la recherche et de la copie d’un invité', async () => {
+  it('absente de la recherche', async () => {
     await savePrivate();
     const hits = await call('search.run', { query: 'PRIVE' });
     absent(hits);
     expect(hits.total).toBe(0);
     expect((await call('search.run', { query: 'séance ouverte' })).total).toBeGreaterThan(0);
-    const guest = app.requireSession().service('meetings', (s) => new MeetingService(s)).guestDocument(meetingId);
-    expect(guest).not.toBeNull();
-    absent(guest);
   });
 
   it('absente du fichier du projet, du dossier du projet et des exports de données (complet et anonymisé)', async () => {
@@ -167,7 +162,7 @@ describe('notes privées (RD-2g, D-299)', () => {
     app.dispose();
     app = makeApp();
     await app.call('workspace.open', { directory: wsDir });
-    expect(await call('meetings.privateNotes', { meetingId })).toEqual({ available: true, general: GENERAL, points: [{ agendaId: budget.id, text: POINT }] });
+    expect(await call('meetings.privateNotes', { meetingId })).toEqual({ general: GENERAL, points: [{ agendaId: budget.id, text: POINT }] });
   });
 
   it('refus : point d’une autre réunion, projet clôturé (lecture gardée)', async () => {

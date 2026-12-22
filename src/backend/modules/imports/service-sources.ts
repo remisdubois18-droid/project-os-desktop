@@ -79,7 +79,6 @@ export abstract class ImportSources extends ImportServiceBase {
     const ext = extname(p.sourcePath).toLowerCase();
     if (ext === '.mpp') { await this.prepareMpp(p); return undefined; } // IMP-MPP
     if (ext !== '.mdb' && ext !== '.accdb' && ext !== '.odb') return undefined;
-    const actor = JSON.stringify(this.s.actor);
     const source = this.readSource(p.sourcePath);
     const read: PreparedDatabase = ext === '.odb'
       ? { ...source, kind: 'odb', leftover: [], ...await readOdb(source.content, p.settings ?? {}) }
@@ -91,7 +90,6 @@ export abstract class ImportSources extends ImportServiceBase {
     read.result.diagnostics = read.result.diagnostics.filter((d) => !isLeftover(d));
     try {
       this.checkActive();
-      if (JSON.stringify(this.s.actor) !== actor) throw new PosError('CONFLICT', 'Le compte actif a changé pendant la lecture de la base ; relancez l’aperçu.');
     } catch (e) {
       throw withLeftoverNotice(e, read.leftover);
     }
@@ -552,7 +550,7 @@ export abstract class ImportSources extends ImportServiceBase {
             ? `Le libellé de provenance (fichier, ligne, référence d’origine, numéro de ticket) est trop long (${row.sourceLabel.length} caractères, ${IMPORT_APPLY_LIMITS.sourceLabel} au plus)`
             : null;
       if (!reason) continue;
-      row.errors.push({ column: null, message: `${reason} : la ligne ne peut pas être partagée avec l’équipe. Raccourcissez la valeur dans le fichier.` });
+      row.errors.push({ column: null, message: `${reason} : la ligne n’est pas importée. Raccourcissez la valeur dans le fichier.` });
       row.status = 'error';
       row.proposed = null;
       row.decision = null;

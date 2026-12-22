@@ -61,14 +61,13 @@ export async function receiverChecks(a: BackendApp, b: BackendApp, s: Awaited<Re
   // les gardes comparent des identifiants, ceux de l'espace d'origine.
   const list = await b.call('docReview.list', { documentId: doc.item.id });
   expect(list.circuits[0]).toMatchObject({ id: circuit.id, state: 'open', openedByName: 'Paul', version: 1 });
-  expect(list.circuits[0]!.reviewers.map((r) => [r.name, r.verdict, r.givenByName, r.canGive, r.canInscribe, r.canChange])).toEqual([
-    ['Lucie', 'favorable_with_reserves', 'Paul', false, false, false],
-    ['Maître Durand', null, null, false, false, false],
+  expect(list.circuits[0]!.reviewers.map((r) => [r.name, r.verdict, r.givenByName, r.canInscribe, r.canChange])).toEqual([
+    ['Lucie', 'favorable_with_reserves', 'Paul', false, false],
+    ['Maître Durand', null, null, false, false],
   ]);
   const [rLucie, rDurand] = circuit.reviewers;
   expect(await failure(b.call('docReview.changeVisa', { reviewerId: rLucie!.id, verdict: 'favorable', cause: 'Chez le receveur' }))).toMatchObject({ code: 'FORBIDDEN' });
   expect(await failure(b.call('docReview.inscribeVisa', { reviewerId: rDurand!.id, verdict: 'favorable', source: 'Chez le receveur' }))).toMatchObject({ code: 'FORBIDDEN' });
-  expect(await failure(b.call('docReview.giveVisa', { reviewerId: rDurand!.id, verdict: 'favorable' }))).toMatchObject({ code: 'FORBIDDEN' });
   expect(visaRows(b).reviewers).toEqual(atSender.reviewers);
   expect((await b.call('items.get', { id: doc.item.id })).state).toBe(s.stateBefore);
   // Il peut retirer le circuit reçu et en ouvrir un sous son profil (écriture du document dans son espace).

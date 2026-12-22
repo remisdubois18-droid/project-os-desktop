@@ -3,7 +3,7 @@
  *
  * Dans la Tenue, sous les notes d'un point et sous les notes générales, une zone à part, au libellé sans ambiguïté :
  * « Notes privées (restent sur ce poste, jamais dans le compte rendu) ». Elle est lue à part (`meetings.privateNotes`) et
- * enregistrée à part (`meetings.savePrivateNotes`, propre au poste, non captée, sans Journal) ; elle n'a **pas** de bouton
+ * enregistrée à part (`meetings.savePrivateNotes`, propre au poste, sans Journal) ; elle n'a **pas** de bouton
  * « Proposer… » (aucun extrait d'une note privée ne part dans une proposition). Aucune copie locale de secours : le texte
  * enregistré est relu de l'espace du poste (sauvegarde complète comprise).
  */

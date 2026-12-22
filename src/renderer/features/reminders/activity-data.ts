@@ -69,7 +69,7 @@ export async function loadActivity(now: Date = new Date()): Promise<ActivityLoad
   let seenFailed = false;
   const seen = await call('activity.seen').catch(() => {
     seenFailed = true;
-    return { available: false, seq: null };
+    return { seq: null };
   });
   ensureLatest(isLatest);
 
@@ -92,9 +92,8 @@ export async function loadActivity(now: Date = new Date()): Promise<ActivityLoad
   }
   ensureLatest(isLatest);
   const since = new Date(now.getTime() - ACTIVITY_DAYS * 86_400_000).toISOString();
-  const me = { team: false, accountId: null, actorId: profile.id, name: meName };
-  const result = computeForYou(inputs, me, people, { since });
+  const result = computeForYou(inputs, { actorId: profile.id, name: meName }, people, { since });
   let lastSeq: number | null = null;
   for (const p of inputs) for (const e of p.events) lastSeq = lastSeq === null ? e.seq : Math.max(lastSeq, e.seq);
-  return { identified: true, result, mark: seen.seq, markAvailable: seen.available, ...(seenFailed ? { seenFailed } : {}), lastSeq, skipped };
+  return { identified: true, result, mark: seen.seq, markAvailable: !seenFailed, ...(seenFailed ? { seenFailed } : {}), lastSeq, skipped };
 }

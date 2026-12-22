@@ -125,7 +125,7 @@ describe('accord et aperçu', () => {
     expect(preview.dataKinds.map((k) => k.key)).toEqual(['instructions.fixed', 'project.summary', 'project.items']);
     expect(preview.sent).toEqual([{ label: 'Action', count: 2 }]);
     expect(preview.notSent).toEqual([]);
-    expect(preview.notices).toContain('Seuls les éléments que votre compte peut lister en entier sont envoyés.');
+    expect(preview.notices).toContain('Seuls les éléments des types choisis sont envoyés.');
     expect(preview.request.body).toContain('Action visible alpha');
     expect(preview.request.body).toContain(a1.ref);
     expect(preview.request.headers.authorization ?? '').not.toContain(KEY);

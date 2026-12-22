@@ -126,7 +126,7 @@ describe('mandat-l4-5 — actions à reprendre (règle unique)', () => {
     const a = item('pf', 'Baies', { responsable: 'P. Durand' });
     const b = item('pj', 'Fibre', { responsable: 'P. Durand' });
     const c = item('pj', 'Câble', { responsable: 'Paul Durand' });
-    const directory = { people: [{ id: 'p', name: 'Paul Durand', accountId: null, aliases: ['P. Durand'] }] };
+    const directory = { people: [{ id: 'p', name: 'Paul Durand', aliases: ['P. Durand'] }] };
     const input = [
       { project: project('pf', 'École Ferry'), def, items: [a] },
       { project: project('pj', 'École Jaurès'), def, items: [b, c] },
@@ -150,15 +150,9 @@ describe('mandat-l4-5 — actions à reprendre (règle unique)', () => {
     expect(h.takenOverText('Marie Martin', 1)).toBe('reprise par Marie Martin');
   });
 
-  it('raisons de refus : révision dépassée, élément supprimé, droit, projet devenu non modifiable, autre', () => {
-    // Messages réels du contrôle des droits (`core/access/decision.ts`, `backend/modules/access/service.ts`).
-    expect(
-      h.refusalWhy({ deleted: false, stale: false, message: 'Opération refusée : le compte « Basile » n’a pas la permission « Modifier un élément » sur le projet « École Ferry » — aucun rôle. Demandez-la à une personne qui gère les droits de l’espace.' }),
-    ).toBe(h.REFUSED_RIGHT);
-    expect(h.refusalWhy({ deleted: false, stale: false, message: 'Modification refusée : votre compte ne lit pas cet élément.' })).toBe(h.REFUSED_RIGHT);
+  it('raisons de refus : révision dépassée, élément supprimé, projet devenu non modifiable, autre', () => {
     expect(h.refusalWhy({ deleted: true, stale: true, message: 'x' })).toBe(h.REFUSED_DELETED);
     expect(h.refusalWhy({ deleted: false, stale: true, message: 'x' })).toBe(h.REFUSED_STALE);
-    expect(h.refusalWhy({ deleted: false, stale: false, message: 'Accès refusé : « Modifier un élément » n’est pas accordé à votre compte.' })).toBe(h.REFUSED_RIGHT);
     expect(h.refusalWhy({ deleted: false, stale: false, message: 'Ce projet est archivé : il ne se modifie plus.', closed: true })).toBe(h.REFUSED_CLOSED);
     expect(h.refusalWhy({ deleted: false, stale: false, message: 'coupure du serveur' })).toBe('coupure du serveur');
   });

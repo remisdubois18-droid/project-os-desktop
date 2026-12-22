@@ -168,11 +168,11 @@ describe('plan de l’export : la disposition choisie', () => {
 describe('encarts repris : « À vérifier », « Propositions à valider », « Dernières modifications »', () => {
   const plan = dashboardExportPlan({ def: simpleMethod, moduleData: {}, overlay: overlay({ order: ['builtin:alertes', 'builtin:propositions', 'builtin:activite'] }), methodVersion: '1' });
 
-  it('non lus (section non demandée) : une phrase, jamais une liste vide qui se lirait « aucune »', () => {
+  it('section non demandée : une phrase, jamais une liste vide qui se lirait « aucune »', () => {
     const d = doc(simpleMethod, plan);
     const p = d.tables.find((t) => t.heading === 'Propositions à valider')!;
-    expect(p.rows).toEqual([['Votre compte ne lit pas les propositions de ce projet.']]);
-    expect(d.tables.find((t) => t.heading === 'Dernières modifications')!.rows).toEqual([['Votre compte ne lit pas l’historique de ce projet.']]);
+    expect(p.rows).toEqual([['Non demandé pour ce fichier.']]);
+    expect(d.tables.find((t) => t.heading === 'Dernières modifications')!.rows).toEqual([['Non demandé pour ce fichier.']]);
   });
 
   it('propositions lues : titre, nature, auteur, date ; « Dernières modifications » : 8 lignes au plus, action en clair', () => {
@@ -240,10 +240,10 @@ describe('étape E2 : « Documents à examiner »', () => {
     expect(JSON.stringify(t.rows)).not.toContain('Document sans signal');
   });
 
-  it('non lus (compte sans droit) : la phrase de l’écran', () => {
+  it('section non demandée : une phrase, jamais une liste vide', () => {
     const plan = dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: '1' });
     const t = doc(def, plan).tables.find((x) => x.heading === 'Documents à examiner')!;
-    expect(t.rows).toEqual([['Vous n’avez pas accès aux documents de ce projet.']]);
+    expect(t.rows).toEqual([['Non demandé pour ce fichier.']]);
   });
 });
 

@@ -259,7 +259,7 @@ describe('r3-avant — lien saisi et console de la Tenue (RD-1a)', () => {
 });
 
 describe('r3-avant — zone « Notes privées » (RD-2g, D-299)', () => {
-  const notes = { available: true, general: 'Marie hésite', points: [{ agendaId: 'a1', text: 'Relancer Paul en aparté' }] };
+  const notes = { general: 'Marie hésite', points: [{ agendaId: 'a1', text: 'Relancer Paul en aparté' }] };
   it('libellé sans ambiguïté, texte relu, aucun « Proposer… »', () => {
     const html = renderToStaticMarkup(h(PrivateNoteField, { meetingId: 'm1', agendaId: 'a1', notes, editable: true, idSuffix: 'a1', onSaved: () => undefined }));
     const text = strip(html);
