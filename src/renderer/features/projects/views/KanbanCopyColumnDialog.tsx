@@ -2,7 +2,7 @@
  * Fenêtre « Copier la colonne » (T6c, UC-16, UC-37). Affichage pur : l'écran du tableau calcule le rang, appelle `board.copyColumn`
  * puis, pour « avec ses cartes », le moteur de copie d'une carte de T5 carte par carte. Le focus initial est le champ du nom ; Échap ferme et
  * le tableau rend le focus à « Menu ▾ ». « La colonne avec ses cartes » est inactive **avec sa raison dite** (plus de cartes que la borne de T5,
- * aucune carte, pas de droit de créer). La phrase du filtre ignoré n'est dite que quand un filtre est actif.
+ * aucune carte). La phrase du filtre ignoré n'est dite que quand un filtre est actif.
  */
 import { useState } from 'react';
 import { validateColumnLabel } from '../../../../core/domain/board';
@@ -17,7 +17,6 @@ import {
   COPY_FILTER_IGNORED,
   COPY_LIMIT_KEPT,
   COPY_NAME_FIELD,
-  COPY_NO_CREATE,
   COPY_ONLY,
   COPY_PLACE,
   COPY_SUBMIT,
@@ -30,8 +29,6 @@ export interface KanbanCopyColumnDialogProps {
   label: string;
   /** Cartes de la colonne, archivées exclues, filtre ignoré. */
   cardCount: number;
-  /** Droit de créer des cartes (le moteur de T5 en a besoin). */
-  canCopyCards: boolean;
   filtering: boolean;
   busy: boolean;
   error?: string | null;
@@ -39,11 +36,11 @@ export interface KanbanCopyColumnDialogProps {
   onClose: () => void;
 }
 
-export function KanbanCopyColumnDialog({ label, cardCount, canCopyCards, filtering, busy, error, onConfirm, onClose }: KanbanCopyColumnDialogProps) {
+export function KanbanCopyColumnDialog({ label, cardCount, filtering, busy, error, onConfirm, onClose }: KanbanCopyColumnDialogProps) {
   const [name, setName] = useState(() => copyColumnName(label));
   const [withCards, setWithCards] = useState(false);
   const [problem, setProblem] = useState('');
-  const why = !canCopyCards ? COPY_NO_CREATE : (copyWithCardsProblem(cardCount, COPY_MAX_CARDS)?.reason ?? null);
+  const why = copyWithCardsProblem(cardCount, COPY_MAX_CARDS)?.reason ?? null;
   const submit = () => {
     const check = validateColumnLabel(name);
     if (!check.ok) {

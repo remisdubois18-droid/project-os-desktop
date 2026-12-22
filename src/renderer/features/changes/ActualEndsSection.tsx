@@ -1,8 +1,7 @@
 /**
- * Section « Dates réelles de fin » de l'onglet « Changements » (BAO-15, étape 2) : pour chaque élément terminé que le
- * compte lit, la date réelle (règle pure `core/changes/actual-ends.ts`, sur `history.list` lu par élément avec le droit
- * lu sans trace), l'échéance prévue à la dernière référence et l'échéance actuelle, avec les écarts en jours de travail
- * (`workdayGap`, aucune seconde règle). Sans le droit `history.list` : pas de colonne « Fin réelle », aucun refus inscrit.
+ * Section « Dates réelles de fin » de l'onglet « Changements » (BAO-15, étape 2) : pour chaque élément terminé, la date
+ * réelle (règle pure `core/changes/actual-ends.ts`, sur `history.list` lu par élément), l'échéance prévue à la dernière
+ * référence et l'échéance actuelle, avec les écarts en jours de travail (`workdayGap`, aucune seconde règle).
  */
 import { MoreHelp } from '../../components/MoreHelp';
 import { actualEndRows, actualEnds, type ActualEndRow } from '../../../core/changes/actual-ends';
@@ -17,12 +16,9 @@ import type { ProjectContext } from '../types';
 import { days, signed } from './format';
 import { historyRefresh, loadItemEvents, loadLatestComparison } from './load-ends';
 
-export const NO_HISTORY_NOTE = 'Vous n’avez pas le droit de lire l’historique : la date réelle de fin n’est pas affichée.';
-export const PARTIAL_HISTORY_NOTE =
-  'Votre droit de lire l’historique dépend des éléments : il n’est pas lu ici, par prudence, et la date réelle de fin n’est pas affichée.';
 export const TEAM_LOADING_NOTE = 'Jours de travail de l’équipe en cours de lecture : les écarts s’afficheront ensuite.';
 export const TEAM_DAYS_NOTE = 'Les écarts sont comptés en jours de travail de l’équipe.';
-export const TEAM_UNREAD_NOTE = 'Les jours de travail de l’équipe n’ont pas pu être lus (droit absent ou lecture en échec) : aucun écart n’est calculé.';
+export const TEAM_UNREAD_NOTE = 'Les jours de travail de l’équipe n’ont pas pu être lus : aucun écart n’est calculé.';
 
 function gapText(n: number | undefined): string {
   if (n === undefined) return '';
@@ -38,17 +34,14 @@ export function ActualEndsSection({ ctx }: { ctx: ProjectContext }) {
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
   const events = useQuery(() => loadItemEvents(ctx.project.id, doneIds), [ctx.project.id, key], historyRefresh(ctx.project.id));
   const comparison = useQuery(() => loadLatestComparison(ctx.project.id), [ctx.project.id], concerns);
-  const team = useQuery(() => loadTeamCalendar(ctx.project.id), [ctx.project.id], (n) => n.some((x) => x.action.startsWith('workcal.') || x.entityKind.startsWith('access')));
+  const team = useQuery(() => loadTeamCalendar(ctx.project.id), [ctx.project.id], (n) => n.some((x) => x.action.startsWith('workcal.')));
   if (events.data === undefined || comparison.data === undefined) return events.error || comparison.error ? <ErrorBanner error={events.error ?? comparison.error} /> : <Spinner />;
-  const history = Array.isArray(events.data) ? events.data : null;
-  const unread = Array.isArray(events.data) ? null : events.data;
-  const ends = history ? actualEnds(def, ctx.items, history) : null;
+  const ends = actualEnds(def, ctx.items, events.data);
   const cal = team.data ?? null;
   const teamLoading = team.data === undefined && !team.error;
   const teamNote = cal ? TEAM_DAYS_NOTE : teamLoading ? TEAM_LOADING_NOTE : TEAM_UNREAD_NOTE;
   const gap = cal ? (from: string, to: string) => workdayGap(cal.calendar, from, to) : null;
   const rows: ActualEndRow[] = actualEndRows(def, ctx.items, ends, comparison.data, gap);
-  const showReal = ends !== null;
   return (
     <section className="card" aria-labelledby="changes-ends-title" data-changes="fins">
       <h2 id="changes-ends-title">Dates réelles de fin</h2>
@@ -58,12 +51,7 @@ export function ActualEndsSection({ ctx }: { ctx: ProjectContext }) {
           {` ${teamNote}`}
         </p>
       </MoreHelp>
-      {!showReal && (
-        <p className="small muted" role="note" data-changes="sans-historique">
-          {unread === 'partial' ? PARTIAL_HISTORY_NOTE : NO_HISTORY_NOTE}
-        </p>
-      )}
-      {comparison.data === null && <p className="small muted">Aucune référence lue : la colonne « Prévu (référence) » reste vide.</p>}
+      {comparison.data === null && <p className="small muted">Aucune référence : la colonne « Prévu (référence) » reste vide.</p>}
       {rows.length === 0 ? (
         <p className="muted">Aucun élément terminé.</p>
       ) : (
@@ -75,9 +63,9 @@ export function ActualEndsSection({ ctx }: { ctx: ProjectContext }) {
                 <th scope="col">Élément</th>
                 <th scope="col">Prévu (référence)</th>
                 <th scope="col">Prévu (actuel)</th>
-                {showReal && <th scope="col">Fin réelle</th>}
-                {showReal && <th scope="col">Écart à la référence</th>}
-                {showReal && <th scope="col">Écart au prévu actuel</th>}
+                <th scope="col">Fin réelle</th>
+                <th scope="col">Écart à la référence</th>
+                <th scope="col">Écart au prévu actuel</th>
               </tr>
             </thead>
             <tbody>
@@ -90,17 +78,13 @@ export function ActualEndsSection({ ctx }: { ctx: ProjectContext }) {
                   </td>
                   <td data-col="reference">{r.addedSinceBaseline ? 'ajouté depuis' : r.baselineDue ? formatDateFr(r.baselineDue) : '—'}</td>
                   <td data-col="actuel">{r.currentDue ? formatDateFr(r.currentDue) : '—'}</td>
-                  {showReal && <td data-col="reel">{r.actual?.kind === 'date' ? formatDateFr(r.actual.date) : 'date réelle inconnue'}</td>}
-                  {showReal && (
-                    <td data-col="ecart-reference" className={(r.gapToBaseline ?? 0) > 0 ? 'text-warning' : undefined}>
-                      {gapText(r.gapToBaseline)}
-                    </td>
-                  )}
-                  {showReal && (
-                    <td data-col="ecart-actuel" className={(r.gapToCurrent ?? 0) > 0 ? 'text-warning' : undefined}>
-                      {gapText(r.gapToCurrent)}
-                    </td>
-                  )}
+                  <td data-col="reel">{r.actual?.kind === 'date' ? formatDateFr(r.actual.date) : 'date réelle inconnue'}</td>
+                  <td data-col="ecart-reference" className={(r.gapToBaseline ?? 0) > 0 ? 'text-warning' : undefined}>
+                    {gapText(r.gapToBaseline)}
+                  </td>
+                  <td data-col="ecart-actuel" className={(r.gapToCurrent ?? 0) > 0 ? 'text-warning' : undefined}>
+                    {gapText(r.gapToCurrent)}
+                  </td>
                 </tr>
               ))}
             </tbody>

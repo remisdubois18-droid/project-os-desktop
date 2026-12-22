@@ -15,7 +15,6 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
 import type { MeetingPanelContext } from '../types';
-import { meetingRecordingRead } from './reads';
 import { RecordingCard } from './RecordingsPage';
 import { CAPTURE_SOURCE_LABELS, captureLifecycle, captureSourceStore, openCaptureStream, reportDevicePanne, stillCollecting, useCaptureSource, webAudioMixer, type OpenedCapture } from './capture-lifecycle';
 import { MIC_TEST_BLOCKS_CAPTURE, useMicrophoneTestActive } from './MicrophoneTest';
@@ -80,7 +79,7 @@ export interface IntegratedMicro {
 
 export function MeetingRecordingPanel({ ctx, integrated }: { ctx: MeetingPanelContext; integrated?: IntegratedMicro }) {
   const { meetingId } = ctx;
-  const state = useQuery(() => meetingRecordingRead(meetingId, ctx.project.project.id), [meetingId], (n) => n.some((x) => x.entityKind.startsWith('recording')));
+  const state = useQuery(() => call('recordings.meeting', { meetingId }), [meetingId], (n) => n.some((x) => x.entityKind.startsWith('recording')));
   const live = useRef<Live | null>(null);
   const [running, setRunning] = useState<{ paused: boolean; stopped: boolean; bytes: number; startedMs: number; activeMs: number; maxBytes: number; maxSeconds: number; source: CaptureAudioSource } | null>(null);
   // Son du poste coupé pendant une capture mêlée : le micro continue (rd-0e).
@@ -279,12 +278,6 @@ export function MeetingRecordingPanel({ ctx, integrated }: { ctx: MeetingPanelCo
       else await call('recordings.abortCapture', { captureId: l.captureId });
     });
 
-  if (state.data === null)
-    return (
-      <section className="card" aria-label="Enregistrement de la réunion" data-unreadable="recordings">
-        <p className="muted small">Votre compte ne peut pas lire l’enregistrement ni l’accord d’enregistrement de cette réunion.</p>
-      </section>
-    );
   if (!state.data) return state.error ? <ErrorBanner error={state.error} /> : <Spinner />;
   const s = state.data;
   const orphans = s.captures.filter((c) => (c.status === 'active' || c.status === 'paused') && c.id !== live.current?.captureId);

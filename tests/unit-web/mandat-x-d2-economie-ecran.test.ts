@@ -1,6 +1,6 @@
 /**
  * Mandat D-288, tranche x-d2 (EXT-D2, EXT-D5 ; décision D-290, Q10) — effet d'une économie approuvée à l'écran, rendus réels (lectures
- * simulées comme `changements-report-budget.test.ts`) : bouton « Choisir l’effet » seulement avec `items.update` et `links.create`, un projet
+ * simulées comme `changements-report-budget.test.ts`) : bouton « Choisir l’effet » seulement avec un projet
  * modifiable, des traces lues et une ligne qui peut porter l'économie, sinon une phrase (l'économie reste à constater plus tard) ; jamais
  * « Aperçu du report » pour une économie ; la phrase du refus de report gardée mot pour mot ; panneau : « Constater plus tard » coché par
  * défaut, sans bouton qui écrit ; « Libérer » inactif avec la phrase de son cas prudent ; « Réaffecter » inactif avec une seule ligne ;
@@ -22,9 +22,8 @@ import { formatMoney } from '../../src/core/finance/format';
 import { phasesMethod_1_9_0 as phasesMethod } from '../../src/core/methods/builtin';
 
 let reported: unknown = [];
-let rights: unknown = { report: true, unlink: true, remove: true, envelope: true };
 let savingLinks: unknown = [];
-let savingRights: unknown = { effect: true, update: true, unlink: true, envelope: true };
+let savingFails = false;
 const calls: string[] = [];
 vi.mock('../../src/renderer/api/client', async (orig) => ({
   ...(await orig<object>()),
@@ -38,10 +37,8 @@ vi.mock('../../src/renderer/api/hooks', async (orig) => ({
   useQuery: (fn: () => Promise<unknown>) => {
     const src = fn.toString();
     const q = (data: unknown) => ({ data, error: null, loading: false, reload: () => undefined });
-    if (src.includes('loadSavingLinks')) return q(savingLinks);
-    if (src.includes('loadSavingRights')) return q(savingRights);
+    if (src.includes('loadSavingLinks')) return savingFails ? { ...q(undefined), error: { message: 'Fichier verrouillé.' } } : q(savingLinks);
     if (src.includes('loadReportedLinks')) return q(reported);
-    if (src.includes('loadBudgetReportRights')) return q(rights);
     return q(undefined);
   },
 }));
@@ -69,13 +66,12 @@ const entry = (html: string, ref: string) => new RegExp(`data-budget-report="${r
 const BUTTON = 'aria-label="Choisir l’effet de l’économie de C3"';
 const reset = () => {
   reported = [];
-  rights = { report: true, unlink: true, remove: true, envelope: true };
   savingLinks = [];
-  savingRights = { effect: true, update: true, unlink: true, envelope: true };
+  savingFails = false;
 };
 
 describe('rangée d’une économie approuvée', () => {
-  it('bouton « Choisir l’effet » avec les droits, un projet modifiable et des traces lues ; phrase du refus gardée ; jamais « Aperçu du report »', () => {
+  it('bouton « Choisir l’effet » avec un projet modifiable et des traces lues ; phrase du refus gardée ; jamais « Aperçu du report »', () => {
     reset();
     const html = render();
     expect(entry(html, 'C3')).toContain(S.BUDGET_REFUSAL.negative);
@@ -88,15 +84,6 @@ describe('rangée d’une économie approuvée', () => {
     expect(entry(html, 'C1')).not.toContain('Choisir l’effet');
   });
 
-  it('sans items.update ou links.create (droit lu « non » ou partiel) : aucun bouton, phrase ; l’économie reste à constater plus tard', () => {
-    reset();
-    savingRights = { effect: false, update: true, unlink: true, envelope: true };
-    const html = render();
-    expect(entry(html, 'C3')).not.toContain(BUTTON);
-    expect(entry(html, 'C3')).toContain(B.SAVING_NO_RIGHTS);
-    expect(B.SAVING_NO_RIGHTS).toContain('l’économie reste à constater plus tard');
-  });
-
   it('projet non modifiable : aucun bouton, phrase', () => {
     reset();
     const html = render(BASE, 'archived');
@@ -106,19 +93,16 @@ describe('rangée d’une économie approuvée', () => {
 
   it('traces d’économie non lues : aucun bouton, phrase ; non encore chargées : rangée comme avant, ni bouton ni phrase', () => {
     reset();
-    savingLinks = null;
+    savingFails = true;
     let html = render();
     expect(entry(html, 'C3')).not.toContain(BUTTON);
     expect(entry(html, 'C3')).toContain(B.SAVING_LINKS_UNREAD);
+    savingFails = false;
     savingLinks = undefined;
     html = render();
     expect(entry(html, 'C3')).not.toContain(BUTTON);
-    for (const t of [B.SAVING_LINKS_UNREAD, B.SAVING_NO_RIGHTS, B.SAVING_READONLY, B.SAVING_NO_LINE]) expect(entry(html, 'C3')).not.toContain(t);
+    for (const t of [B.SAVING_LINKS_UNREAD, B.SAVING_READONLY, B.SAVING_NO_LINE]) expect(entry(html, 'C3')).not.toContain(t);
     expect(entry(html, 'C3')).toContain(S.BUDGET_REFUSAL.negative);
-    savingLinks = [];
-    savingRights = undefined;
-    html = render();
-    expect(entry(html, 'C3')).not.toContain(BUTTON);
   });
 
   it('aucune ligne qui puisse porter la trace (ligne annulée, prévu vide) : aucun bouton, phrase ; une ligne au prévu inférieur à l’économie suffit pour « Libérer »', () => {
@@ -152,8 +136,9 @@ describe('rangée d’une économie approuvée', () => {
 
   it('R5 : traces d’économie non lues : le bloc des écarts est absent (jamais « à constater » sans les avoir lues) ; lues : présent', () => {
     reset();
-    savingLinks = null;
+    savingFails = true;
     expect(render()).not.toContain('data-changes="budget-ecarts"');
+    savingFails = false;
     savingLinks = undefined;
     expect(render()).not.toContain('data-changes="budget-ecarts"');
     savingLinks = [];
@@ -189,7 +174,7 @@ describe('rangée d’une économie approuvée', () => {
 
 describe('panneau « Effet de l’économie »', () => {
   const row = computeChangeImpacts(DEF, CONFIG, BASE).rows.find((r) => r.ref === 'C3')!;
-  const preview = (items: Item[] = BASE, envelope: unknown = 11000, canRelease = true) => B.savingPreviewOf(DEF, row, items, { value: envelope as never, rev: 4, canRelease })!;
+  const preview = (items: Item[] = BASE, envelope: unknown = 11000) => B.savingPreviewOf(DEF, row, items, { value: envelope as never, rev: 4 })!;
   const panel = (p: ReturnType<typeof preview>, choice: 'later' | 'release' | 'reallocate', sourceId = '', targetId = '', lowerPlanned = false) =>
     renderToStaticMarkup(
       createElement(P.SavingEffectPanel, {
@@ -229,9 +214,8 @@ describe('panneau « Effet de l’économie »', () => {
     const noField: MethodDefinition = structuredClone(DEF);
     delete (noField.modules!.finance as { budget: { envelopeField?: string } }).budget.envelopeField;
     const cases: [ReturnType<typeof preview>, string][] = [
-      [B.savingPreviewOf(noField, row, BASE, { value: 11000, rev: 4, canRelease: true })!, 'Libérer n’est pas offert : pas d’enveloppe dans la méthode.'],
+      [B.savingPreviewOf(noField, row, BASE, { value: 11000, rev: 4 })!, 'Libérer n’est pas offert : pas d’enveloppe dans la méthode.'],
       [preview(BASE, null), 'Libérer n’est pas offert : enveloppe non saisie (elle n’est jamais comptée comme 0).'],
-      [preview(BASE, 11000, false), 'Libérer n’est pas offert : votre compte ne peut pas modifier la fiche du projet.'],
       [preview(BASE, 300), `Libérer n’est pas offert : l’enveloppe (${eur(300)}) est inférieure à l’économie (${eur(500)}).`],
     ];
     for (const [p, phrase] of cases) {
@@ -301,6 +285,11 @@ describe('panneau « Effet de l’économie »', () => {
 
 describe('bloc des écarts : en-tête et textes des décisions', () => {
   const d = (effect: BudgetDecision['effect']): BudgetDecision => ({ id: 'c3', ref: 'C-3', title: 'Marché renégocié', amount: -500, effect });
+  it('références non lues ou budget non configuré : dit, sans montant', () => {
+    const block = (comparison: unknown) => renderToStaticMarkup(createElement(S.BudgetVarianceBlock, { comparison: comparison as never, decisions: [], currency: '€' }));
+    expect(block(null)).toContain('Les références du projet n’ont pas pu être lues : montants initiaux non montrés.');
+    expect(block({ status: 'ok', comparison: { baseline: {}, budgetCaptured: true, budget: null } })).toContain('Montants non montrés : la méthode ne configure pas de budget.');
+  });
   it('en-tête « Dont décisions posées depuis » ; part des décisions : hausse reportée − économie libérée avec le prévu', () => {
     const snap = (planned: number, envelope: number) => ({ currency: '€', planned, committed: 0, actual: 0, envelope: { label: 'Enveloppe', value: envelope } });
     const comparison = {
@@ -330,7 +319,7 @@ describe('bloc des écarts : en-tête et textes des décisions', () => {
     );
   });
   it('aucun « (s) » ni « Aperçu du report » dans les phrases nouvelles', () => {
-    const texts = [S.DECISION_SAVING, S.BUDGET_RULE_NOTE, B.SAVING_NO_RIGHTS, B.SAVING_READONLY, B.SAVING_LINKS_UNREAD, B.SAVING_NO_LINE, B.SAVING_LATER_NOTHING, B.REALLOCATE_NEEDS_TWO];
+    const texts = [S.DECISION_SAVING, S.BUDGET_RULE_NOTE, B.SAVING_READONLY, B.SAVING_LINKS_UNREAD, B.SAVING_NO_LINE, B.SAVING_LATER_NOTHING, B.REALLOCATE_NEEDS_TWO];
     for (const t of texts) {
       expect(t).not.toMatch(/\(s\)/);
       expect(t).not.toContain('Aperçu du report');

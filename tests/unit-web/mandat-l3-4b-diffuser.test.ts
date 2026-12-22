@@ -1,7 +1,6 @@
 /**
  * MANDAT-AUTONOMIE, tranche l3-4b (D-288 ; L3.8-e) — écran « Diffuser… » de l'onglet « Points d'avancement ».
- * - Droits (`reportRightsOf`, la règle de l'écran) : « Diffuser… » seulement avec le droit de changer le point, de lister les documents
- *   et d'importer un document et une version ; bouton absent sinon (Bob, Chloé).
+ * - « Diffuser… » seulement sur un projet modifiable (`reportsWritable`) ; bouton absent sinon.
  * - Type absent : méthode sans type « document » → la fenêtre le dit, aucun bouton « Diffuser ».
  * - Étapes (`diffuse-steps.ts`, celles de la fenêtre) : export puis rangement puis empreinte puis rattachement ; empreinte différente →
  *   rien n'est rattaché ; rattachement refusé (conflit) → « Réessayer le rattachement » ne rejoue que `report.get` et `report.update`,
@@ -25,7 +24,6 @@ import type { ProgressReportSummary, ReportAnnex } from '../../src/core/contract
 const Q = vi.hoisted(() => ({
   data: [] as unknown[],
   next: 0,
-  rights: null as null | object,
 }));
 
 vi.mock('../../src/renderer/api/hooks', () => ({
@@ -34,15 +32,11 @@ vi.mock('../../src/renderer/api/hooks', () => ({
     return { data: Q.data[i], error: null, loading: false, reload: () => undefined };
   },
 }));
-vi.mock('../../src/renderer/features/reports/data', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  useReportRights: () => Q.rights,
-}));
 
 const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { ReportsTab } = await import('../../src/renderer/features/reports/ReportsTab');
 const { DiffuseDialog } = await import('../../src/renderer/features/reports/DiffuseDialog');
-const { reportRightsOf } = await import('../../src/renderer/features/reports/data');
+const { reportsWritable } = await import('../../src/renderer/features/reports/data');
 const steps = await import('../../src/renderer/features/reports/diffuse-steps');
 const { withRecommendedDocuments } = await import('../../src/core/documents/recommended');
 const { simpleMethod_1_3_0 } = await import('../../src/core/methods/builtin');
@@ -51,12 +45,11 @@ const withDocs: MethodDefinition = withRecommendedDocuments({ ...simpleMethod_1_
 const noDocs: MethodDefinition = { ...simpleMethod_1_3_0, key: 'test.l34b-sans', version: '1.0.0' };
 const report: ProgressReportSummary = { id: 'r1', projectId: 'p', reportDate: '2027-01-14', weather: 'watch', weatherNote: 'Comité de janvier', createdAt: '', createdBy: 'Camille', updatedAt: '', updatedBy: 'Camille', rev: 3 };
 
-function tab(rights: object | null): string {
-  Q.rights = rights;
+function tab(over: object = {}): string {
   Q.data = [[report]];
   Q.next = 0;
   const ctx = {
-    project: { id: 'p', name: 'Tablettes', code: null, status: 'active', methodKey: withDocs.key, methodVersion: withDocs.version },
+    project: { id: 'p', name: 'Tablettes', code: null, status: 'active', methodKey: withDocs.key, methodVersion: withDocs.version, ...over },
     method: { key: withDocs.key, version: withDocs.version, name: withDocs.name, definition: withDocs },
     items: [],
     moduleData: {},
@@ -101,15 +94,15 @@ const store = (api: ReturnType<typeof fakeApi>, documentId: string | null = null
   steps.storeExport(api.call, { projectId: 'p', report, kind: 'pdf', typeKey: 'document', documentId, target: { path: '/sortie/r.pdf', replaceConfirmed: false }, sections: [] });
 
 describe('mandat-l3-4b — « Diffuser… » (écran)', () => {
-  it('droits : bouton présent avec tous les droits ; absent pour Bob (ne change pas le point) et Chloé (n’importe pas de document)', () => {
-    const all = (m: string) => ['report.create', 'report.update', 'report.remove', 'documents.list', 'documents.importFile', 'documents.importVersion'].includes(m);
-    expect(reportRightsOf(all)).toMatchObject({ diffuse: true, addPieces: true });
-    expect(reportRightsOf((m) => m === 'documents.list')).toMatchObject({ update: false, diffuse: false, addPieces: false });
-    expect(reportRightsOf((m) => m === 'report.update' || m === 'documents.list')).toMatchObject({ diffuse: false, addPieces: true });
-    expect(tab(reportRightsOf(all))).toContain('Diffuser…');
-    expect(tab(reportRightsOf((m) => m === 'documents.list'))).not.toContain('Diffuser…');
-    expect(tab(reportRightsOf((m) => m === 'report.update' || m === 'documents.list'))).not.toContain('Diffuser…');
-    expect(tab(null)).not.toContain('Diffuser…');
+  it('bouton présent sur un projet modifiable ; absent s’il est clôturé, archivé, supprimé, reçu en copie ou rendu', () => {
+    expect(reportsWritable({ status: 'active' })).toBe(true);
+    expect(tab()).toContain('Diffuser…');
+    for (const over of [{ status: 'closed' }, { status: 'archived' }, { deletedAt: '2027-01-01T00:00:00Z' }, { copy: true }, { handedBack: { to: 'Bob', at: '2027-01-01T00:00:00Z' } }]) {
+      const page = tab(over);
+      expect(page, JSON.stringify(over)).not.toContain('Diffuser…');
+      expect(page).not.toContain('Nouveau point');
+      expect(page).toContain('Exporter en Word');
+    }
   });
 
   it('phrase de la fenêtre : diffuser n’est pas approuver ; PDF choisi par défaut', () => {
@@ -197,13 +190,13 @@ describe('mandat-l3-4b — « Diffuser… » (écran)', () => {
 
   it('relecture R4 : « Diffuser » rattache d’abord avec la révision vue (aucune relecture du point) ; conflit → reprise proposée, rien de rejoué d’autre', async () => {
     const api = fakeApi();
-    const out = await steps.diffuseReport(api.call, { projectId: 'p', projectName: 'Tablettes', report, kind: 'pdf', typeKey: 'document', documentId: null, sections: async () => [] });
+    const out = await steps.diffuseReport(api.call, { projectId: 'p', projectName: 'Tablettes', report, kind: 'pdf', typeKey: 'document', documentId: null, sections: [] });
     expect(out).toMatchObject({ kind: 'done', stored: { documentId: 'doc1', versionId: 'v1' } });
     expect(api.calls.map((c) => c.method)).toEqual(['shell.chooseSaveTarget', 'report.exportPdf', 'documents.importFile', 'report.update']);
     expect(api.calls.at(-1)!.params).toMatchObject({ rev: 3, weather: 'watch', weatherNote: 'Comité de janvier' });
 
     const failing = fakeApi({ updateFails: 1 });
-    const first = await steps.diffuseReport(failing.call, { projectId: 'p', projectName: 'Tablettes', report, kind: 'pdf', typeKey: 'document', documentId: null, sections: async () => [] });
+    const first = await steps.diffuseReport(failing.call, { projectId: 'p', projectName: 'Tablettes', report, kind: 'pdf', typeKey: 'document', documentId: null, sections: [] });
     expect(first.kind).toBe('attach-failed');
     expect(failing.count('report.get')).toBe(0);
     expect(failing.calls.at(-1)!.params).toMatchObject({ rev: 3 });

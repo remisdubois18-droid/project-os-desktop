@@ -142,7 +142,6 @@ const repeatOf = (over: Partial<CardRepeatRecord> = {}): CardRepeatRecord => ({
 /* ================================================================================================ 1. Fonctions pures : createMissed puis missedLinesOf */
 
 describe('g30 (q2-q4-1, textes-essais-1) — createMissed dit la répétition « jours de travail » qu’il saute faute de jours lus', () => {
-  const rights = { create: true, placeCard: true, readLabels: true, attachLabels: true, addEntries: true, edit: true, press: true };
   const team = createWorkCalendar({ weekdays: [1, 2, 3, 4, 5], holidays: () => [] });
   const readDays: DueDaysOf = () => ({ ok: true, calendar: team, origin: 'jours de l’équipe' });
   /** Ce que rend `loadDueDays` quand la lecture des jours échoue ou est refusée. */
@@ -189,7 +188,7 @@ describe('g30 (q2-q4-1, textes-essais-1) — createMissed dit la répétition «
   const missedPoint: OpenMissed = { repeatId: C_POINT, title: 'Point', dates: ['2026-08-03', '2026-08-05'], older: 0 };
   const run = async (ctx: never, repeats: CardRepeatRecord[] = [point], missed: OpenMissed[] = [missedPoint]) => {
     const s = server();
-    const out = await createMissed(s.call, { ctx, repeats, today: TODAY, station: 's', rights, missed });
+    const out = await createMissed(s.call, { ctx, repeats, today: TODAY, station: 's', missed });
     return { out, begun: s.seen.filter((m) => m === 'automation.beginRun').length };
   };
 

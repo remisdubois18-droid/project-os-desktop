@@ -1,21 +1,15 @@
 /**
  * BAO-8, étape 4d et sa relance 1 (D-271, réponses 14 et 20 ; UC-18, UC-37, UC-08) — section « Dépassements » de l'onglet
- * Budget : chaque dépassement du payé au-delà du commandé, passé ou présent, des lignes du budget **que le compte lit** (les
- * lignes de `finance.budget`, jamais une autre), relu dans l'historique de ces lignes. Rien n'est écrit.
+ * Budget : chaque dépassement du payé au-delà du commandé, passé ou présent, des lignes de `finance.budget`, relu dans l'historique de ces lignes. Rien n'est écrit.
  *
- * Règle des fuites (D-267) :
  * - repliée (état de départ, à chaque ouverture de l'onglet) : l'état présent seulement, lu sur le budget déjà reçu ;
  *   **aucun appel** `history.list` ;
- * - V1 locale sans comptes ni droits (D-428) : le bouton « Afficher les dépassements passés » est toujours offert ; à l'ouverture,
- *   l'historique de chaque ligne du budget est lu par `history.list({ entityId })`, **sans `projectId`** ; une ligne que le
- *   noyau refuse reste à l'état présent, avec la phrase de la ligne ;
- * - les événements sont ceux que le filtre d'accès existant rend au compte ; la reconstruction est celle du noyau
- *   (`budgetOverrunSection`), la même que l'export.
+ * - à l'ouverture, l'historique de chaque ligne du budget est lu par `history.list({ entityId })`, **sans `projectId`** ;
+ * - la reconstruction est celle du noyau (`budgetOverrunSection`), la même que l'export.
  *
  * Relectures bornées (m4) : l'historique est lu à l'ouverture, puis seulement pour la ligne qui change (avis de changement
- * de cette ligne) ; un budget relu sans changement de ligne ne relit rien ; « Actualiser » relit tout. L'historique gardé
- * est lié au compte et à l'aperçu : tout avis `access_*` (sauf `access_denial` : un refus ne change aucun droit, et chaque
- * refus inscrit en émet un) ou `workspace`, et toute ligne sortie du budget, le vident ; il est relu sous le compte nouveau.
+ * de cette ligne) ; un budget relu sans changement de ligne ne relit rien ; « Actualiser » relit tout. Un avis
+ * `workspace` et toute ligne sortie du budget vident l'historique gardé, qui est relu.
  */
 import { useEffect, useRef, useState } from 'react';
 import './budget-overruns.css';
@@ -24,10 +18,8 @@ import type { ChangeNotice, HistoryEvent } from '../../../core/contracts/entitie
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { paidOverrunLabel } from '../../../core/finance/budget-export';
 import {
-  BUDGET_OVERRUN_LINE_NO_HISTORY,
   BUDGET_OVERRUN_LOOSE,
   BUDGET_OVERRUN_METHOD_NOTE,
-  BUDGET_OVERRUN_NO_HISTORY,
   budgetOverrunEpisodeText,
   budgetOverrunSection,
   readOverrunHistory,
@@ -39,7 +31,6 @@ import {
 } from '../../../core/finance/budget-overruns';
 import { formatMoney } from '../../../core/finance/format';
 import { call, onAppEvent, toApiError } from '../../api/client';
-import type { Permission } from '../../components/permissions';
 import { Button, ErrorBanner } from '../../components/ui';
 
 export const OVERRUN_SHOW_PAST = 'Afficher les dépassements passés';
@@ -52,36 +43,13 @@ export interface OverrunHistoryDeps {
 
 const DEFAULT_DEPS: OverrunHistoryDeps = { list: (q) => call('history.list', q) };
 
-/** Résultat d'une lecture : l'historique par ligne (`null` : rien n'a été lu). */
-interface OverrunRead {
-  history: Map<string, HistoryEvent[] | null> | null;
-}
-
-async function readAll(open: boolean, lines: readonly { id: string }[], deps: OverrunHistoryDeps): Promise<OverrunRead> {
-  return { history: open ? await readOverrunHistory(deps.list, lines) : null };
-}
-
-/**
- * Historique des lignes du budget, par ligne ; `null` sans lecture. Section fermée : aucun appel. Section ouverte : `history.list`
- * est appelé une ligne du budget après l'autre, sans `projectId`.
- */
-export async function loadOverrunHistory(
-  open: boolean,
-  _projectId: string,
-  lines: readonly { id: string }[],
-  deps: OverrunHistoryDeps = DEFAULT_DEPS,
-): Promise<BudgetOverrunHistory | null> {
-  return (await readAll(open, lines, deps)).history;
-}
-
-/** Avis qui vide l'historique gardé : droits, comptes ou espace changés — jamais un refus inscrit (`access_denial`). */
-export const overrunHistoryReset = (notices: readonly ChangeNotice[]): boolean =>
-  notices.some((n) => (n.entityKind.startsWith('access_') && n.entityKind !== 'access_denial') || n.entityKind === 'workspace');
+/** Avis qui vide l'historique gardé : l'espace a changé. */
+export const overrunHistoryReset = (notices: readonly ChangeNotice[]): boolean => notices.some((n) => n.entityKind === 'workspace');
 
 export interface OverrunHistoryState {
   open: boolean;
-  /** Historique lu ; `null` : non lu faute de droit ; `undefined` : pas (encore) lu. */
-  past: BudgetOverrunHistory | null | undefined;
+  /** Historique lu ; `undefined` : pas (encore) lu. */
+  past: BudgetOverrunHistory | undefined;
   loading: boolean;
   error: { message: string } | null;
 }
@@ -89,25 +57,23 @@ export interface OverrunHistoryState {
 /**
  * Historique gardé par la section (m4), hors de React pour être essayé tel quel : lu en entier à l'ouverture et à
  * « Actualiser » ; relu pour la seule ligne qu'un avis de changement désigne ; jamais relu parce que le budget l'a été. Il
- * est vidé, puis relu sous le compte et l'aperçu nouveaux, à tout avis de droits, de compte ou d'espace (sauf
- * `access_denial`) et dès qu'une ligne sort du budget ; fermer la section le vide aussi.
+ * est vidé, puis relu, à tout avis d'espace et dès qu'une ligne sort du budget ; fermer la section le vide aussi.
  */
 export class OverrunHistoryStore {
   private open = false;
   private lines: readonly { id: string }[] = [];
-  private read: OverrunRead | undefined;
+  private read: BudgetOverrunHistory | undefined;
   private error: { message: string } | null = null;
   private generation = 0;
   private running = 0;
 
   constructor(
-    _projectId: string,
     private readonly onChange: () => void = () => undefined,
     private readonly deps: OverrunHistoryDeps = DEFAULT_DEPS,
   ) {}
 
   state(): OverrunHistoryState {
-    return { open: this.open, past: this.open ? this.read?.history : undefined, loading: this.open && (this.running > 0 || this.read === undefined) && this.error === null, error: this.error };
+    return { open: this.open, past: this.open ? this.read : undefined, loading: this.open && (this.running > 0 || this.read === undefined) && this.error === null, error: this.error };
   }
 
   /** Ouvre ou ferme la section : fermée, rien n'est gardé ni lu ; ouverte, tout est lu. */
@@ -133,7 +99,7 @@ export class OverrunHistoryStore {
     await this.loadLines(lines.filter((l) => !known.has(l.id)).map((l) => l.id));
   }
 
-  /** Avis de changement : droits, compte ou espace → tout est vidé puis relu ; une ligne du budget changée → elle seule est relue. */
+  /** Avis de changement : espace → tout est vidé puis relu ; une ligne du budget changée → elle seule est relue. */
   async notices(notices: readonly ChangeNotice[]): Promise<void> {
     if (overrunHistoryReset(notices)) {
       this.clear();
@@ -183,29 +149,27 @@ export class OverrunHistoryStore {
   private loadAll(): Promise<void> {
     return this.run(async (generation) => {
       const lines = this.lines;
-      const read = await readAll(true, lines, this.deps);
+      const read = await readOverrunHistory(this.deps.list, lines);
       if (generation !== this.generation) return;
       this.read = read;
       // Lignes arrivées au budget pendant la lecture : lues à leur tour, elles seules.
-      const missing = read.history ? this.lines.filter((l) => !read.history!.has(l.id)).map((l) => l.id) : [];
+      const missing = this.lines.filter((l) => !read.has(l.id)).map((l) => l.id);
       if (missing.length > 0) await this.fill(generation, missing);
     });
   }
 
   private async loadLines(ids: readonly string[]): Promise<void> {
-    // Sans historique lu (lecture en cours, aperçu « no ») : rien à compléter ; la lecture entière en cours couvre le budget d'après.
-    if (ids.length === 0 || !this.read?.history) return;
+    // Lecture entière en cours : rien à compléter, elle couvre le budget d'après.
+    if (ids.length === 0 || !this.read) return;
     await this.run((generation) => this.fill(generation, ids));
   }
 
   /** Relit les lignes données de la lecture gardée. */
   private async fill(generation: number, ids: readonly string[]): Promise<void> {
-    const read = this.read;
-    if (!read?.history) return;
     for (const id of ids) {
       const events = await readOverrunLine(this.deps.list, id);
-      if (generation !== this.generation || this.read !== read) return;
-      read.history = new Map(read.history).set(id, events);
+      if (generation !== this.generation) return;
+      this.read = new Map(this.read).set(id, events);
     }
   }
 }
@@ -213,11 +177,9 @@ export class OverrunHistoryStore {
 export interface BudgetOverrunViewProps {
   summary: BudgetSummary;
   def: MethodDefinition;
-  /** Aperçu du droit de lire l'historique ; `undefined` : pas encore lu. */
-  right: Permission | undefined;
   open: boolean;
-  /** Historique lu (section ouverte) ; `null` : non lu faute de droit ; `undefined` : pas encore rendu. */
-  past: BudgetOverrunHistory | null | undefined;
+  /** Historique lu (section ouverte) ; `undefined` : pas encore rendu. */
+  past: BudgetOverrunHistory | undefined;
   loading: boolean;
   error: { message: string } | null;
   onToggle: () => void;
@@ -225,29 +187,20 @@ export interface BudgetOverrunViewProps {
   onOpenItem: (id: string) => void;
 }
 
-/** Vue de la section (sans lecture) : ce qui est montré dépend du droit et de l'historique reçu, jamais d'autre chose. */
-export function BudgetOverrunView({ summary, def, right, open, past, loading, error, onToggle, onRefresh, onOpenItem }: BudgetOverrunViewProps) {
-  // Réponse 20 : l'aperçu n'existe que pour le projet ; « yes » ou « partial » → le noyau décide ligne par ligne.
-  const canRead = right === 'yes' || right === 'partial';
-  // L'historique n'est employé que section ouverte, droit non refusé et lecture rendue ; sinon, l'état présent seulement.
-  const history = canRead && open && past instanceof Map ? (past as BudgetOverrunHistory) : null;
+/** Vue de la section (sans lecture) : ce qui est montré ne dépend que de l'historique reçu. */
+export function BudgetOverrunView({ summary, def, open, past, loading, error, onToggle, onRefresh, onOpenItem }: BudgetOverrunViewProps) {
+  // L'historique n'est employé que section ouverte et lecture rendue ; sinon, l'état présent seulement.
+  const history = open && past ? past : null;
   const section = budgetOverrunSection(def, summary, history);
-  const refused = right === 'no' || (canRead && open && past === null);
   const money = (n: number) => `${formatMoney(n)} ${summary.currency}`;
   const byLine = new Map<string, BudgetOverrunEpisode[]>();
   for (const ep of section.episodes) byLine.set(ep.lineId, [...(byLine.get(ep.lineId) ?? []), ep]);
-  const lineRefused = new Set(section.refused.map((r) => r.lineId));
   const looseOf = new Map(section.loose.map((x) => [x.lineId, x.gestures]));
-  // Lignes montrées : celles qui ont un dépassement, un geste sans dépassement, ou dont l'historique n'est pas lu par le compte.
-  const shown = [...summary.lines].sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true })).filter((l) => byLine.has(l.id) || lineRefused.has(l.id) || looseOf.has(l.id));
+  // Lignes montrées : celles qui ont un dépassement ou un geste sans dépassement.
+  const shown = [...summary.lines].sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true })).filter((l) => byLine.has(l.id) || looseOf.has(l.id));
   return (
     <section className="finance-block" aria-labelledby="finance-overruns-title" data-finance="depassements">
       <h2 id="finance-overruns-title">Dépassements ({section.episodes.length})</h2>
-      {refused && (
-        <p className="small muted" data-finance="depassements-sans-historique">
-          {BUDGET_OVERRUN_NO_HISTORY}
-        </p>
-      )}
       {section.episodes.length === 0 && <p className="muted small">{history ? 'Aucun dépassement du payé au-delà du commandé, passé ou présent.' : 'Aucun dépassement du payé au-delà du commandé.'}</p>}
       {shown.length > 0 && (
         <ul className="finance-overrun-list">
@@ -273,34 +226,26 @@ export function BudgetOverrunView({ summary, def, right, open, past, loading, er
                     {BUDGET_OVERRUN_LOOSE} : {loose.map((g) => overrunGestureText(g, money)).join(', ')}
                   </span>
                 )}
-                {lineRefused.has(line.id) && (
-                  <span className="small muted" data-overrun-line-refused="">
-                    {episodes.length > 0 && '. '}
-                    {BUDGET_OVERRUN_LINE_NO_HISTORY}
-                  </span>
-                )}
               </li>
             );
           })}
         </ul>
       )}
-      {canRead && (
-        <p className="finance-overrun-actions">
-          <Button size="sm" onClick={onToggle} aria-expanded={open} data-finance="depassements-passes">
-            {open ? OVERRUN_HIDE_PAST : OVERRUN_SHOW_PAST}
-          </Button>
-          {open && onRefresh && (
-            <>
-              {' '}
-              <Button size="sm" onClick={onRefresh} disabled={loading} data-finance="depassements-actualiser">
-                {OVERRUN_REFRESH}
-              </Button>
-            </>
-          )}
-          {open && loading && <span className="small muted"> Lecture de l’historique…</span>}
-        </p>
-      )}
-      {canRead && open && error && <ErrorBanner error={error} title="L’historique des dépassements n’a pas pu être lu." />}
+      <p className="finance-overrun-actions">
+        <Button size="sm" onClick={onToggle} aria-expanded={open} data-finance="depassements-passes">
+          {open ? OVERRUN_HIDE_PAST : OVERRUN_SHOW_PAST}
+        </Button>
+        {open && onRefresh && (
+          <>
+            {' '}
+            <Button size="sm" onClick={onRefresh} disabled={loading} data-finance="depassements-actualiser">
+              {OVERRUN_REFRESH}
+            </Button>
+          </>
+        )}
+        {open && loading && <span className="small muted"> Lecture de l’historique…</span>}
+      </p>
+      {open && error && <ErrorBanner error={error} title="L’historique des dépassements n’a pas pu être lu." />}
       {history && <p className="small muted">{BUDGET_OVERRUN_METHOD_NOTE}</p>}
     </section>
   );
@@ -314,7 +259,7 @@ export function BudgetOverrunSection({ projectId, summary, def, onOpenItem }: { 
   const linesRef = useRef(lines);
   linesRef.current = lines;
   useEffect(() => {
-    const s = new OverrunHistoryStore(projectId, () => redraw((n) => n + 1));
+    const s = new OverrunHistoryStore(() => redraw((n) => n + 1));
     store.current = s;
     void s.setLines(linesRef.current);
     const off = onAppEvent('data.changed', (notices) => void s.notices(notices));
@@ -333,7 +278,6 @@ export function BudgetOverrunSection({ projectId, summary, def, onOpenItem }: { 
     <BudgetOverrunView
       summary={summary}
       def={def}
-      right="yes"
       open={state.open}
       past={state.past}
       loading={state.loading}

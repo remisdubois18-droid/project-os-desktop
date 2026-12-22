@@ -30,9 +30,8 @@ describe('câblage de la Liste (sources)', () => {
     expect(listSource).toContain('const columns = viewColumnKeys(def, view);');
     expect(listSource).toContain('viewRows(def, view, ctx.items, options, cells)');
   });
-  it('la colonne n’existe ni en copie partielle ni sans lecture des étiquettes ; la phrase non plus en copie', () => {
-    expect(listSource).toContain('const showLabels = !copy && !labels.limited &&');
-    expect(listSource).toContain('const labelsLimited = !copy && labels.limited;');
+  it('la colonne n’existe pas en copie partielle', () => {
+    expect(listSource).toContain('const showLabels = !copy &&');
   });
   it('les étiquettes sont celles que le filtre commun lit déjà : aucune lecture de plus dans la Liste', () => {
     expect(listSource).toContain('const labels = filter.labels;');

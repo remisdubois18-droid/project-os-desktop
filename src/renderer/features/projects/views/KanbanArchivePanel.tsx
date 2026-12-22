@@ -1,7 +1,7 @@
 /**
  * Archive des cartes du tableau Kanban (T4a, UC-16, UC-37) : le panneau « Éléments archivés », le message « Carte archivée ·
  * Annuler », la mention des autres vues et la section de la fiche. Affichage pur pour le panneau, le message et la mention (essayés
- * sans écran) ; `ItemArchiveSection` lit, vérifie les droits et agit. Archiver range une carte hors du tableau et des autres vues ;
+ * sans écran) ; `ItemArchiveSection` lit et agit. Archiver range une carte hors du tableau et des autres vues ;
  * elle reste dans le projet et ne change ni son avancement ni ses rappels (D-66) : l'écran le dit en une phrase.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -24,8 +24,6 @@ import {
   NO_COLUMN,
   PANEL_EMPTY,
   PANEL_LOADING,
-  PANEL_NO_COLUMN_RIGHT,
-  PANEL_NO_RIGHT,
   PANEL_READ_ONLY,
   UNKNOWN_COLUMN_LABEL,
   columnCards,
@@ -120,15 +118,11 @@ export interface ArchivePanelProps {
   archivedColumns?: readonly BoardArchivedColumnRecord[];
   /** Toutes les colonnes du tableau, archivées comprises : le nom d'une colonne archivée vient d'ici. */
   allColumns?: readonly ArchivePanelColumn[];
-  /** Restaurer une colonne est possible (projet actif, droits acquis). */
-  canRestoreColumns?: boolean;
   onRestoreColumn?: (id: string) => Promise<void>;
   items: readonly Pick<Item, 'id' | 'ref' | 'title'>[];
   columns: readonly ArchivePanelColumn[];
   ready: boolean;
   failed: boolean;
-  /** Restaurer est possible (projet actif, droits acquis). */
-  canRestore: boolean;
   /** Le tableau est en lecture seule (projet clos, archivé, copie) : la raison est dite. */
   readOnly: boolean;
   onRestore: (rows: { itemId: string; columnId: string | null }[]) => Promise<void>;
@@ -137,7 +131,7 @@ export interface ArchivePanelProps {
   onClose: () => void;
 }
 
-export function ArchivePanel({ cards, archivedColumns = [], allColumns, canRestoreColumns = false, onRestoreColumn, items, columns, ready, failed, canRestore, readOnly, onRestore, limitNote, onClose }: ArchivePanelProps) {
+export function ArchivePanel({ cards, archivedColumns = [], allColumns, onRestoreColumn, items, columns, ready, failed, readOnly, onRestore, limitNote, onClose }: ArchivePanelProps) {
   const toast = useToast();
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -212,7 +206,7 @@ export function ArchivePanel({ cards, archivedColumns = [], allColumns, canResto
           <p role="alert">{PANEL_UNREADABLE}</p>
         ) : (
           <>
-            {readOnly ? <p className="small muted">{PANEL_READ_ONLY}</p> : !canRestore ? <p className="small muted">{PANEL_NO_RIGHT}</p> : !canRestoreColumns && archivedColumns.length > 0 ? <p className="small muted">{PANEL_NO_COLUMN_RIGHT}</p> : null}
+            {readOnly && <p className="small muted">{PANEL_READ_ONLY}</p>}
             {archivedColumns.length > 0 && (
               <>
                 <h3 data-testid="archive-columns-heading">{columnsHeading(archivedColumns.length)}</h3>
@@ -226,7 +220,7 @@ export function ArchivePanel({ cards, archivedColumns = [], allColumns, canResto
                           <span className="small muted">{columnCards(c.cardIds.length)}</span>
                           <span className="small muted">{archivedBy(c.archivedBy, formatDateTime(c.archivedAt))}</span>
                         </div>
-                        {canRestoreColumns && !readOnly && onRestoreColumn && (
+                        {!readOnly && onRestoreColumn && (
                           <Button size="sm" onClick={() => void restoreColumn(c)} aria-label={restoreColumnName(label)} {...(busy === c.columnId ? { 'aria-busy': true } : {})} data-testid="archive-restore-column">
                             {RESTORE_BUTTON}
                           </Button>
@@ -259,7 +253,7 @@ export function ArchivePanel({ cards, archivedColumns = [], allColumns, canResto
                       <span className="small muted">{originColumn(columnName(c.columnId))}</span>
                       <span className="small muted">{archivedBy(c.archivedBy, formatDateTime(c.archivedAt))}</span>
                     </div>
-                    {canRestore && !readOnly && item && (
+                    {!readOnly && item && (
                       <Button size="sm" onClick={() => void restore(c)} aria-label={restoreName(item.ref, item.title)} {...(busy === c.itemId ? { 'aria-busy': true } : {})} data-testid="archive-restore">
                         {RESTORE_BUTTON}
                       </Button>
@@ -287,15 +281,15 @@ export function ArchivePanel({ cards, archivedColumns = [], allColumns, canResto
 
 /**
  * Section « Archiver » de la fiche d'une carte : le bouton et la phrase d'aide pour une carte du tableau, ou la mention « archivée
- * du tableau » avec « Restaurer ». Absente quand le compte ne lit pas l'archive, en lecture seule, hors tableau ou pour une carte
- * supprimée. Le droit est lu sans trace avant tout appel (`useArchiveState`).
+ * du tableau » avec « Restaurer ». Absente quand l'archive n'est pas lue, en lecture seule, hors tableau ou pour une carte
+ * supprimée.
  */
 export function ItemArchiveSection({ item, kanbanViewKey, inKanban, projectId, copy, onArchived }: { item: Item; kanbanViewKey: string | null; inKanban: boolean; projectId: string; copy: boolean; onArchived: () => void }) {
   const active = useProjectActive(projectId);
   const archive = useArchiveState({ projectId, viewKey: kanbanViewKey ?? undefined, readOnly: !active || !!item.deletedAt || !inKanban, copy, skip: kanbanViewKey === null });
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
-  if (!inKanban || kanbanViewKey === null || item.deletedAt || archive.limited || !archive.ready || archive.failed) return null;
+  if (!inKanban || kanbanViewKey === null || item.deletedAt || !archive.ready || archive.failed) return null;
   const isArchived = archive.archivedCards.has(item.id);
   if (!archive.canWrite && !isArchived) return null;
   const run = async (fn: () => Promise<void>, failed: (m: string) => string, done: (() => void) | null) => {

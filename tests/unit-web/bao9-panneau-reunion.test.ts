@@ -161,11 +161,10 @@ describe('aperçu et envoi du panneau : la pièce et la réunion partent à l’
 
 describe('relecture des voies : avis qui comptent', () => {
   it('compte de messagerie ou Microsoft 365 créé, réglé ou retiré : voies relues ; autre avis : non', () => {
-    // Les actions de la messagerie ne portent pas le nom de la méthode (`secret_set`, `created`…) : le genre compte.
-    expect(routesNotice([{ action: 'secret_set', entityKind: 'mail_account' }])).toBe(true);
-    expect(routesNotice([{ action: 'created', entityKind: 'mail_account' }])).toBe(true);
-    expect(routesNotice([{ action: 'connected', entityKind: 'm365_account' as never }])).toBe(true);
-    expect(routesNotice([{ action: 'updated', entityKind: 'action' as never }])).toBe(false);
+    // Le genre seul compte, quelle que soit l'action (`secret_set`, `created`…).
+    expect(routesNotice([{ entityKind: 'mail_account' }])).toBe(true);
+    expect(routesNotice([{ entityKind: 'm365_account' }])).toBe(true);
+    expect(routesNotice([{ entityKind: 'action' }])).toBe(false);
     expect(routesNotice([])).toBe(false);
     // La boîte commune et le panneau de réunion emploient cette même règle.
     expect(SOURCES['../../src/renderer/components/send-by-mail/SendByMail.tsx']).toContain('[props.projectId], routesNotice)');

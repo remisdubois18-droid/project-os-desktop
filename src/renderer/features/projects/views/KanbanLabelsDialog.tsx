@@ -2,7 +2,7 @@
  * Fenêtre « Étiquettes » d'une carte du tableau (D2a, UC-37) : poser et enlever les étiquettes du projet (cases à cocher),
  * en créer une (nom et couleur nommée par écrit), renommer, recolorer et retirer. Rendue **une fois au niveau du tableau**
  * (comme la fenêtre de D1A) pour que ses touches ne remontent pas jusqu'au clavier de la carte. Le focus revient au bouton
- * de la carte à la fermeture (`Modal`). Chaque commande n'existe que si le droit est acquis.
+ * de la carte à la fermeture (`Modal`). Projet qui ne se modifie pas : aucune commande.
  */
 import { useState, type FormEvent } from 'react';
 import type { LabelState } from '../../../../core/contracts/api/labels';
@@ -40,7 +40,8 @@ export interface KanbanLabelsDialogProps {
   item?: { id: string; ref: string };
   projectId: string;
   state: LabelState;
-  access: { canCreate: boolean; canAttach: boolean; canManage: boolean };
+  /** Créer, poser et gérer les étiquettes. */
+  canEdit: boolean;
   onClose: () => void;
   /** État à jour rendu par un appel : le tableau l'adopte tout de suite. */
   onState: (state: LabelState) => void;
@@ -67,7 +68,7 @@ function ColorChoice({ name, value, onChange }: { name: string; value: string; o
   );
 }
 
-export function KanbanLabelsDialog({ item, projectId, state, access, onClose, onState, onAnnounce, initialEdit, initialRemove }: KanbanLabelsDialogProps) {
+export function KanbanLabelsDialog({ item, projectId, state, canEdit, onClose, onState, onAnnounce, initialEdit, initialRemove }: KanbanLabelsDialogProps) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState('');
@@ -112,7 +113,7 @@ export function KanbanLabelsDialog({ item, projectId, state, access, onClose, on
     }
     // Créer puis poser sur la carte ouverte : un seul lot (DATA-01, D-351) ; un refus de la pose n'écrit pas non plus l'étiquette.
     let made: LabelRecord | undefined;
-    const attach = !!item && access.canAttach;
+    const attach = !!item;
     const next = await run(() =>
       withBatch(async (c) => {
         const created = await c('label.create', { projectId, name: check.name, color });
@@ -176,7 +177,7 @@ export function KanbanLabelsDialog({ item, projectId, state, access, onClose, on
             <li key={l.id} className="kanban-labels-row" data-label-row={l.name}>
               {item ? (
                 <label className="kanban-labels-pick">
-                  <input type="checkbox" data-label-id={l.id} checked={mine.has(l.id)} disabled={!access.canAttach || busy} onChange={(e) => void toggle(l, e.target.checked)} />
+                  <input type="checkbox" data-label-id={l.id} checked={mine.has(l.id)} disabled={!canEdit || busy} onChange={(e) => void toggle(l, e.target.checked)} />
                   <KanbanLabelChip label={l} />
                 </label>
               ) : (
@@ -184,7 +185,7 @@ export function KanbanLabelsDialog({ item, projectId, state, access, onClose, on
                   <KanbanLabelChip label={l} />
                 </span>
               )}
-              {access.canManage && (
+              {canEdit && (
                 <span className="kanban-labels-actions">
                   <Button size="sm" data-testid="label-edit" aria-label={`${LABEL_EDIT} « ${l.name} »`} onClick={() => (setEditing(l.id), setEditName(l.name), setEditColor(displayColor(l.color)), setRemoving(null), setError(''))}>
                     {LABEL_EDIT}
@@ -231,7 +232,7 @@ export function KanbanLabelsDialog({ item, projectId, state, access, onClose, on
         </form>
       )}
 
-      {access.canCreate && (
+      {canEdit && (
         <form className="kanban-labels-new" onSubmit={(e) => void create(e)}>
           <h3>{NEW_LABEL}</h3>
           <FormField label={NEW_LABEL_FIELD} htmlFor="kanban-label-new-name">
@@ -240,7 +241,7 @@ export function KanbanLabelsDialog({ item, projectId, state, access, onClose, on
           <ColorChoice name="kanban-label-new-color" value={color} onChange={setColor} />
           <div className="kanban-labels-actions">
             <Button type="submit" variant="primary" size="sm" disabled={busy || !name.trim()} data-testid="label-create">
-              {item && access.canAttach ? createAndAttach(item.ref) : CREATE_ONLY}
+              {item ? createAndAttach(item.ref) : CREATE_ONLY}
             </Button>
           </div>
         </form>

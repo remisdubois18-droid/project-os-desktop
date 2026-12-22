@@ -9,7 +9,7 @@
  * - dates : `items.update` avec `rev`, puis « Annuler » (`gantt-write.ts`) ; un geste qui bouge un élément (ou un lien ajouté ou changé ici) repousse
  *   juste assez ses successeurs non terminés et non annulés (`successor-shift.ts` du noyau, `gantt-shift.ts`), jamais avancés (D-258), en un seul
  *   « Annuler » ;
- * - gestes : selon `projectWritable` et `isCopy` (aucun droit lu en V1, D-313) ; sinon lecture seule, dite par une phrase.
+ * - gestes : selon `projectWritable` et `isCopy` ; sinon lecture seule, dite par une phrase.
  * Accessibilité : une liste lisible au lecteur d'écran donne chaque ligne (début, fin, durée, marges, critique, prédécesseurs) ; Alt + flèches y déplacent
  * et allongent d'un jour de travail ; chaque changement est annoncé dans une zone `aria-live` ; « Annuler » est un bouton atteignable au clavier.
  * Arbre (FINITIONS-D280 F2) : sous-éléments en retrait, barre d'un parent calculée (`gantt-model.ts`), jamais déplacée (souris et clavier refusés, dit
@@ -37,7 +37,6 @@ import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 import { KanbanFilterBar } from '../views/KanbanFilterBar';
 import { loadDueDays } from '../views/use-automations';
-import { readScreenScope } from '../views/use-current-person';
 import { loadTeamCalendar, planRefresh } from '../views/use-plan-days';
 import { useViewFilter } from '../views/use-shared-filter';
 import { rowDaysOf, type RowDays } from './gantt-row-days';
@@ -51,10 +50,9 @@ import { GanttFold } from './GanttFold';
 import { PlanningSideSlot } from './planning-side-slot';
 import { createPortal } from 'react-dom';
 import { buildGanttModel, isPhaseRow, planMove, planResizeEnd, planResizeStart, type DatePlan, type GanttRow } from './gantt-model';
-import { ALWAYS_YES, ganttRights, isReadonly, NO_RIGHTS, readOnlySentence as readOnlyOf, type GanttRights } from './gantt-rights';
 import { createLink, deleteLink, undoChange, updateLink, writeProgress, writeShift, type Atomic, type GanttCall, type GanttUndo, type Outcome, type ShiftUndo, type Timing, type UndoReport } from './gantt-write';
 import { proposeReschedule, sameProposal, type RescheduleMode, type RescheduleProposal } from './gantt-reschedule';
-import { accessChanged, accountUnreadSentence, dueDaysRefresh, gestureBlocked, mouseSpan, parseLag, shiftText, successorWrites, TYPE_TO_SVAR, typeOfSvar, withLink, type ShiftContext } from './gantt-shift';
+import { dueDaysRefresh, gestureBlocked, mouseSpan, parseLag, shiftText, successorWrites, TYPE_TO_SVAR, typeOfSvar, withLink, workspaceChanged, type ShiftContext } from './gantt-shift';
 import { ganttTasks } from './gantt-tasks';
 import { endGap, referenceFinish } from './gantt-reference';
 import { draftOf, endForGap, progressByItem } from './gantt-progress';
@@ -76,8 +74,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const viewItems = useMemo(() => ctx.items.filter((i) => view.typeKeys.includes(i.typeKey)), [ctx.items, view.typeKeys]);
   const filter = useViewFilter(ctx, view.typeKeys, viewItems);
 
-  // Lectures facultatives, sans trace : appelées seulement si le droit est acquis.
-  const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId) || accessChanged(n);
+  const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId) || workspaceChanged(n);
   const links = useQuery(() => call('links.list', { projectId, kind: 'depends_on', includeIncoming: true }), [projectId], concerns);
   const hasPhases = def.phases.length > 0;
   const phases = useQuery(
@@ -88,20 +85,10 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const team = useQuery(() => loadTeamCalendar(projectId), [projectId], planRefresh(projectId));
   const calendar = team.data?.calendar ?? null;
   // Jours de chaque personne en charge (relance 1) : même lecture que les échéances en jours de travail (`loadDueDays`), aucune méthode nouvelle.
-  // Relus aussi quand les droits ou le compte changent (suite de BAO-3 : `dueDaysRefresh`). `accountKey` nul : le compte de l'écran n'a pas pu être lu.
-  const dueDays = useQuery(
-    async () => {
-      const scope = await readScreenScope();
-      // Enveloppé : une fonction rendue telle quelle serait prise par React pour une fonction de mise à jour de l'état.
-      return { of: await loadDueDays(scope.me ?? '', toIsoDate(new Date()), projectId), accountKey: scope.accountKey };
-    },
-    [projectId],
-    dueDaysRefresh(projectId),
-  );
-  const accountUnread = accountUnreadSentence(dueDays.data);
-  const rights = useQuery<GanttRights>(() => ganttRights({ projectId, copy, writable: writableProject, decide: ALWAYS_YES }), [projectId, copy, writableProject], accessChanged);
-  const can = rights.data ?? NO_RIGHTS;
-  const readOnlySentence = readOnlyOf(copy, writableProject);
+  // Enveloppé : une fonction rendue telle quelle serait prise par React pour une fonction de mise à jour de l'état.
+  const dueDays = useQuery(async () => ({ of: await loadDueDays(toIsoDate(new Date()), projectId) }), [projectId], dueDaysRefresh(projectId));
+  const canEdit = !copy && writableProject;
+  const readOnlySentence = M.readOnlySentence(copy);
 
   // Parents pliés (arbre) : état de l'écran, rien d'enregistré.
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
@@ -239,7 +226,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       }),
     );
   };
-  const refusal = (row: GanttRow): string | null => (row.phase ? M.PHASE_READONLY : !can.items ? readOnlySentence : null);
+  const refusal = (row: GanttRow): string | null => (row.phase ? M.PHASE_READONLY : !canEdit ? readOnlySentence : null);
 
   const keyMove = (row: GanttRow, n: number, resize: boolean) => {
     // Suite de BAO-3 : un geste ignoré le dit (écriture en cours, élément introuvable).
@@ -272,10 +259,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const linkShift = (pred: string, succ: string, timing: Timing): ReturnType<typeof successorWrites> => {
     const p = freshSpan(pred);
     if (!p) return { ok: true, writes: [], kept: [], note: null };
-    const w = successorWrites(shiftCtx(), { id: pred, start: p.start, end: p.end }, withLink(model.cpmLinks, pred, succ, timing), { pred, succ });
-    // Sans le droit de changer les dates : le lien est écrit, aucun successeur n'est repoussé, et la phrase le dit.
-    if (w.ok && w.writes.length > 0 && !can.items) return { ok: true, writes: [], kept: w.kept, note: M.SHIFT_NO_RIGHTS };
-    return w;
+    return successorWrites(shiftCtx(), { id: pred, start: p.start, end: p.end }, withLink(model.cpmLinks, pred, succ, timing), { pred, succ });
   };
 
   // Recalcul du planning (D-323) : proposé d'abord, écrit en un seul lot sur « Appliquer », un seul « Annuler ».
@@ -364,8 +348,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
 
   // Gestes de SVAR interceptés : la vue écrit elle-même, puis les données relues redessinent le diagramme (rien n'est appliqué par SVAR).
   const busy0 = () => busyRef.current;
-  const live = useRef({ model, can, currentItem, calOf, applyPlan, say, refusal, addLink, removeLink, ctx, busy: busy0 });
-  live.current = { model, can, currentItem, calOf, applyPlan, say, refusal, addLink, removeLink, ctx, busy: busy0 };
+  const live = useRef({ model, canEdit, readOnlySentence, currentItem, calOf, applyPlan, say, refusal, addLink, removeLink, ctx, busy: busy0 });
+  live.current = { model, canEdit, readOnlySentence, currentItem, calOf, applyPlan, say, refusal, addLink, removeLink, ctx, busy: busy0 };
   // SVAR dessine le quadrillage d'après la couleur de bordure lue au montage : le remonter quand le thème change.
   const themeName = useThemeName();
   const ganttApi = useRef<IApi | null>(null);
@@ -409,7 +393,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       const succ = String(ev.link.target);
       // Les quatre types de SVAR sont acceptés (GANTT-LIENS) et convertis par une table unique (`SVAR_TO_TYPE`).
       const type = typeOfSvar(ev.link.type);
-      if (!L.can.linkCreate) L.say(M.LINKS_READONLY);
+      if (!L.canEdit) L.say(L.readOnlySentence);
       else if (type === null) L.say(M.LINK_TYPE_REFUSED);
       else if (isPhaseRow(pred) || isPhaseRow(succ)) L.say(M.PHASE_READONLY);
       else L.addLink(pred, succ, { type, lag: 0 });
@@ -419,7 +403,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       const L = live.current;
       const link = L.model.links.find((l) => l.id === String(ev.id));
       if (!link) return false;
-      if (!L.can.linkDelete) L.say(M.LINKS_READONLY);
+      if (!L.canEdit) L.say(L.readOnlySentence);
       else L.removeLink(link.id, link.pred, link.succ, effectiveTiming(link));
       return false;
     });
@@ -485,7 +469,6 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     [calendar, scalePlan],
   );
 
-  const readonly = isReadonly(can);
   const linkable = model.rows.filter((r) => !r.phase);
   const [succSel, setSuccSel] = useState('');
   const [predSel, setPredSel] = useState('');
@@ -605,12 +588,12 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
             <button type="button" className="btn btn-link btn-sm" onClick={() => void exportMsp()} disabled={busy} title={M.EXPORT_MSP_HINT} data-testid="gantt-export-msp">
               {M.EXPORT_MSP}
             </button>
-            {!copy && writableProject && references.data !== null && capture === null && (
+            {canEdit && references.data !== null && capture === null && (
               <button type="button" className="btn btn-link btn-sm" onClick={() => setCapture(M.refDefaultName(toIsoDate(new Date())))} disabled={busy} data-testid="gantt-ref-capture">
                 {M.REF_CAPTURE}
               </button>
             )}
-            {!readonly && calendar !== null && recalc === null && (
+            {canEdit && calendar !== null && recalc === null && (
               <button type="button" ref={recalcOpen} className="btn btn-secondary btn-sm" onClick={() => openRecalc('push')} disabled={busy} data-testid="gantt-recalc-open">
                 {M.RESCHEDULE_BUTTON}
               </button>
@@ -626,13 +609,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
         }
       />
       {sideSlot !== null && createPortal(scaleSelect, sideSlot)}
-      {rights.data && readonly && (
+      {!canEdit && (
         <p className="muted small" role="note" data-testid="gantt-readonly">
-          {readOnlySentence}
-        </p>
-      )}
-      {rights.data && !readonly && !can.items && (
-        <p className="muted small" role="note" data-testid="gantt-readonly-items">
           {readOnlySentence}
         </p>
       )}
@@ -646,12 +624,6 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
           {M.CALENDAR_UNREAD}
         </p>
       )}
-      {accountUnread && (
-        <p className="muted small" role="note" data-testid="gantt-account-unread">
-          {accountUnread}
-        </p>
-      )}
-
       {/* F1 (UX-R01) : l'aide du planning, repliée ; ouverte par « Comment lire le planning ? » de la ligne d'outils. */}
       <div id={`gantt-help-${view.key}`} className="gantt-help muted small" hidden={!helpOpen} data-testid="gantt-help">
         {team.data && <p data-testid="gantt-calendar-sentence">{M.CALENDAR_SENTENCE}</p>}
@@ -660,7 +632,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
         </p>
         {isTree && <p data-testid="gantt-tree-sentence">{M.TREE_SENTENCE}</p>}
         <p id={`gantt-hint-${view.key}`}>
-          {readonly ? readOnlySentence : M.GANTT_CHART_HINT} {M.REF_LEGEND} {M.PROGRESS_LEGEND}
+          {canEdit ? M.GANTT_CHART_HINT : readOnlySentence} {M.REF_LEGEND} {M.PROGRESS_LEGEND}
         </p>
       </div>
       {capture !== null && (
@@ -697,7 +669,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
         </p>
       )}
 
-      {!readonly && calendar !== null && recalc !== null && (
+      {canEdit && calendar !== null && recalc !== null && (
         <div className="gantt-recalc" data-testid="gantt-recalc">
           <section aria-labelledby={`gantt-recalc-title-${view.key}`} className="gantt-recalc-panel" data-testid="gantt-recalc-panel">
             <h3 className="small" id={`gantt-recalc-title-${view.key}`} ref={recalcTitle} tabIndex={-1}>
@@ -774,11 +746,10 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                 {(recalc.proposal.ignoredLinks > 0 || recalc.proposal.note) && (
                   <p className="muted small">{[M.rescheduleIgnored(recalc.proposal.ignoredLinks), recalc.proposal.note ?? ''].filter((x) => x !== '').join(' ')}</p>
                 )}
-                {!can.items && <p className="muted small">{M.RESCHEDULE_NO_RIGHTS}</p>}
               </div>
             )}
             <div className="gantt-recalc-actions">
-              {recalc.proposal.ok && recalc.proposal.lines.length > 0 && can.items && (
+              {recalc.proposal.ok && recalc.proposal.lines.length > 0 && (
                 <button type="button" className="btn btn-primary btn-sm" onClick={applyRecalc} disabled={busy} data-testid="gantt-recalc-apply">
                   {M.RESCHEDULE_APPLY}
                 </button>
@@ -815,7 +786,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
             cellWidth={scalePlan.cellWidth}
             cellHeight={36}
             scaleHeight={30}
-            readonly={readonly}
+            readonly={!canEdit}
             highlightTime={highlightTime}
             taskTemplate={GanttBarText}
             init={init}
@@ -879,7 +850,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                       <button
                         type="button"
                         className="link-button"
-                        aria-keyshortcuts={can.items ? M.KEYSHORTCUTS : undefined}
+                        aria-keyshortcuts={canEdit ? M.KEYSHORTCUTS : undefined}
                         aria-describedby={`gantt-keys-${view.key}`}
                         onKeyDown={onRowKey(r)}
                         onClick={() => ctx.openItem(r.id)}
@@ -914,7 +885,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                         {preds.map((l) => (
                           <li key={l.id} data-testid="gantt-pred">
                             <span data-testid="gantt-pred-text">{M.predText(refOf(l.pred), l.type ?? 'fs', l.lag ?? 0)}</span>
-                            {can.linkUpdate && (
+                            {canEdit && (
                               <button
                                 type="button"
                                 className="btn btn-link btn-sm"
@@ -926,7 +897,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                                 {M.CHANGE_LINK_TEXT}
                               </button>
                             )}
-                            {can.linkDelete && (
+                            {canEdit && (
                               <button type="button" className="btn btn-link btn-sm" onClick={() => removeLink(l.id, l.pred, l.succ, effectiveTiming(l))} disabled={busy} aria-label={M.REMOVE_LINK(refOf(l.pred))}>
                                 ×
                               </button>
@@ -998,7 +969,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                   <td data-testid="gantt-percent">
                     {r.phase ? '—' : M.percentText(progress.get(r.id)?.computed ? (progress.get(r.id)?.percent ?? null) : (progress.get(r.id)?.percent ?? 0))}
                     {progress.get(r.id)?.computed && <span className="muted small"> ({M.PERCENT_COMPUTED})</span>}
-                    {!r.phase && !r.hasChildren && can.progress && !model.cancelled.has(r.id) && (
+                    {!r.phase && !r.hasChildren && canEdit && !model.cancelled.has(r.id) && (
                       <>
                         {' '}
                         <button
@@ -1041,7 +1012,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
           </tbody>
         </table>
 
-        {can.linkCreate && linkable.length > 1 && (
+        {canEdit && linkable.length > 1 && (
           <form
             className="gantt-add-link"
             aria-label={M.ADD_LINK_TITLE}
@@ -1092,7 +1063,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
             </button>
           </form>
         )}
-        {(can.linkCreate || can.linkUpdate) && (
+        {canEdit && (
           <p className="muted small" id={`gantt-lag-hint-${view.key}`}>
             {M.LAG_HINT}
           </p>

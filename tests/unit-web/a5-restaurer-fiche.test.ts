@@ -86,7 +86,6 @@ describe('bandeau « supprimé » de la fiche', () => {
 describe('voie (b) : le composant partagé et les réexportations d’A4', () => {
   it('trash-model et RestoreItemButton réexportent les mêmes fonctions', () => {
     expect(FromTrashModel.restoreBlockedReason).toBe(Shared.restoreBlockedReason);
-    expect(FromTrashModel.NO_RESTORE_RIGHT).toBe(Shared.NO_RESTORE_RIGHT);
     expect(FromTrashModel.restoreMessage).toBe(Shared.restoreMessage);
     expect(FromTrashButton.RestoreItemButton).toBe(Shared.RestoreItemButton);
     expect(FromTrashButton.useRestoreItem).toBe(Shared.useRestoreItem);

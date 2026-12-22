@@ -13,7 +13,7 @@ import { formatDateFr } from '../../../core/domain/dates';
 import { call, runAtomically, withBatch, type Atomic } from '../../api/client';
 import { Button, Modal } from '../../components/ui';
 import { planCopyPlacements, type CopyCall } from './views/card-copy-run';
-import { missingConvertRights, runCaseConvert, type ConvertResult, type ConvertRights } from './views/case-convert-run';
+import { runCaseConvert, type ConvertResult } from './views/case-convert-run';
 import { useCopyBoard } from './views/use-card-copy';
 import {
   CONVERT_ASSIGNEE_NONE,
@@ -30,7 +30,6 @@ import {
   convertColumnLine,
   convertDueLine,
   convertLimit,
-  convertMissing,
   convertTitleLine,
 } from './checklist-text';
 
@@ -47,7 +46,6 @@ export function ChecklistCaseConvert({
   def,
   items,
   projectId,
-  rights,
   today,
   onClose,
   onDone,
@@ -57,7 +55,6 @@ export function ChecklistCaseConvert({
   def: MethodDefinition;
   items: Item[];
   projectId: string;
-  rights: ConvertRights;
   /** Date du jour AAAA-MM-JJ, donnée par l'écran (jamais lue ici). */
   today: string;
   onClose: () => void;
@@ -72,14 +69,13 @@ export function ChecklistCaseConvert({
   const where = placement?.byOriginal.get(item.id) ?? null;
   const columnLabel = where && where.columnId !== null ? (board.input?.columns.find((c) => c.id === where.columnId)?.label ?? null) : null;
   const over = placement?.overLimit[0];
-  const missing = missingConvertRights(rights, where !== null);
   const late = entry.dueOn !== null && entry.dueOn < today;
   const go = async () => {
     setBusy(true);
     try {
       // Lot (DATA-01, D-314) : la carte et la case notée vont ensemble ; un refus en cours n'écrit rien.
       const base: CopyCall = (m, p) => (call as unknown as CopyCall)(m, p);
-      const { result, rolledBack } = await runAtomically(withBatch as unknown as Atomic<CopyCall>, base, (c) => runCaseConvert(c, item, type, entry, where, rights), (r) => !!r.item && r.marked);
+      const { result, rolledBack } = await runAtomically(withBatch as unknown as Atomic<CopyCall>, base, (c) => runCaseConvert(c, item, type, entry, where), (r) => !!r.item && r.marked);
       onDone(rolledBack ? { ...result, item: null, placed: false, marked: false } : result);
     } finally {
       setBusy(false);
@@ -91,7 +87,7 @@ export function ChecklistCaseConvert({
       onClose={onClose}
       footer={
         <>
-          <Button variant="primary" data-autofocus disabled={busy || !board.ready || missing.length > 0} onClick={() => void go()}>
+          <Button variant="primary" data-autofocus disabled={busy || !board.ready} onClick={() => void go()}>
             {busy ? CONVERT_BUSY : CONVERT_CONFIRM}
           </Button>
           <Button variant="ghost" disabled={busy} onClick={onClose}>
@@ -111,7 +107,6 @@ export function ChecklistCaseConvert({
         {late && plan.dueRole === 'date' && <p role="status">{CONVERT_LATE_REMINDER}</p>}
         <p className="small muted">{CONVERT_KEEPS}</p>
         <p className="small muted">{CONVERT_NOT_ATOMIC}</p>
-        {missing.length > 0 && <p role="alert">{convertMissing(missing)}</p>}
       </div>
     </Modal>
   );

@@ -3,10 +3,10 @@
  * (tranche l4-3 ; L4.9-g, EXT-C-c, S10-c).
  * Ouverte depuis la charge partagée, pour une personne : on compose un ou deux scénarios (report, réaffectation ou renfort, reprise du retard)
  * et l'écran montre côte à côte l'état actuel et chaque scénario — capacité, charge de la période en cours, reste en retard, surcharges, charge
- * par période, éléments déplacés, jalons et fin de chaque projet. Tout est calculé par le serveur (`portfolio.workload` avec `scenario`) sur les
- * seuls éléments lus ; la simulation n'écrit rien. Aucun calcul à l'écran.
+ * par période, éléments déplacés, jalons et fin de chaque projet. Tout est calculé par le serveur (`portfolio.workload` avec `scenario`) ;
+ * la simulation n'écrit rien. Aucun calcul à l'écran.
  * Tranche l4-3 : « Appliquer le scénario A » (ou B ; « Confirmer la reprise » pour une reprise du retard) écrit exactement les écritures que le
- * serveur a rendues (`writes`), après une nouvelle simulation identique, les droits entiers de chaque projet touché et, s'il le faut, la case D-274
+ * serveur a rendues (`writes`), après une nouvelle simulation identique et, s'il le faut, la case D-274
  * (`scenario-writes.ts`) ; un seul « Annuler ». Puis « Consigner la décision » ouvre la fiche de création d'une décision, préremplie, dans le projet
  * que la personne choisit (aucun par défaut) : rien n'est créé sans son clic. Après « Annuler », plus de décision à consigner (`afterUndo`) ; une
  * simulation affichée qui ne correspond plus aux changements composés (nouvelle simulation en échec) n'offre pas de bouton (`shownIsCurrent`).
@@ -37,7 +37,6 @@ import {
   afterUndo,
   applyLabel,
   applyScenario,
-  ALWAYS_YES,
   decisionDraft,
   needsD274,
   notApplicable,
@@ -134,7 +133,7 @@ export function WorkloadScenarioDialog({
     setWriting(true);
     setMessage(null);
     try {
-      const r = await applyScenario(scall, ALWAYS_YES, { period, includeClosed, scenario: asked, index, shown, confirmed: confirmed[index] === true }, withBatch as unknown as Atomic<ScenarioCall>);
+      const r = await applyScenario(scall, { period, includeClosed, scenario: asked, index, shown, confirmed: confirmed[index] === true }, withBatch as unknown as Atomic<ScenarioCall>);
       setMessage(r.text);
       if (r.ok) {
         const draft = decisionDraft({ result, index, written: r.written, period, today: toIsoDate(new Date()) });
@@ -208,7 +207,7 @@ export function WorkloadScenarioDialog({
         )}
         {missing && (
           <p className="muted" data-scenario="indisponible">
-            La simulation n’a pas été rendue pour votre compte : elle ne porte que sur les éléments que vous lisez.
+            La simulation n’a pas pu être calculée. Changez les scénarios ou rouvrez la fenêtre.
           </p>
         )}
         {!result && !error && !missing ? (
@@ -620,7 +619,7 @@ export function DecisionPanel({ draft, projects, onConsigned }: { draft: Decisio
     setNote(null);
     try {
       // Aucune écriture ici : la fiche s'ouvre, la décision n'est créée que si la personne l'enregistre.
-      const p = await prepareDecision(call as unknown as ScenarioCall, ALWAYS_YES, projectId, draft);
+      const p = await prepareDecision(call as unknown as ScenarioCall, projectId, draft);
       if (!p.ok) return setNote(p.why);
       setEditor({ target: { mode: 'create', typeKey: p.typeKey, preset: p.preset }, method: p.method, items: p.items, projectId, name });
     } finally {

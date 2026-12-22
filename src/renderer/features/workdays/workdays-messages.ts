@@ -1,6 +1,6 @@
 /**
  * Libellés et logique pure de la partie « Jours de travail de l'équipe » (CAL-d, D-136 Q1, Q3, Q7 et Q8, D-158) : jours de la semaine, fermetures, fériés
- * gardés ou retirés. L'Administrateur écrit (Q8), tout le monde lit ; chaque changement est inscrit au Journal avec les dates (jours de l'équipe, rien de
+ * gardés ou retirés. Chaque changement est inscrit au Journal avec les dates (jours de l'équipe, rien de
  * personnel). Aucune lecture de l'horloge ici : l'année affichée est passée par l'écran.
  */
 import type { WorkcalHolidayOff, WorkcalPart, WorkcalRhythm, WorkcalRhythmPeriod, WorkcalSpan, WorkcalTeam } from '../../../core/contracts/api/workcal';
@@ -20,7 +20,6 @@ export const TEAM_SECTION_ID = 'workdays-team';
  */
 export const TEAM_PHRASE =
   'Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance, les répétitions « tous les N jours de travail », la charge, le planning, les écarts des références et l’échéance des prêts comptent ces jours ; les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont toutes celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent comptées en jours du calendrier.';
-export const TEAM_READ_ONLY = 'Seul l’Administrateur change les jours de l’équipe : vous les voyez, vous ne pouvez pas les modifier.';
 export const TEAM_DEFAULT_NOTE = 'Personne n’a encore réglé ces jours : l’application compte du lundi au vendredi, avec les jours fériés de métropole.';
 export const TEAM_COPY_NOTE = 'Chaque changement est inscrit au Journal avec ses dates. Les jours d’une personne (rythme, absences) priment pour elle ; une fermeture de l’équipe vaut pour tous, sauf jour noté travaillé.';
 export const TEAM_COMPLEX_NOTE = 'Le rythme de l’équipe est particulier (demi-journées ou deux semaines) : il est gardé tel quel, les cases ci-dessous ne le changent pas.';

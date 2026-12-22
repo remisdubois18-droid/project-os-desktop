@@ -15,16 +15,8 @@ const MAX_ALERTS = 4;
 
 export function BudgetCockpitCard({ ctx }: { ctx: ProjectContext }) {
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id);
-  // Lecture du budget par `call` ; réponse vide (`null`) : la carte le dit.
   const q = useQuery(() => call('finance.budget', { projectId: ctx.project.id }), [ctx.project.id], concerns);
   const s = q.data;
-  if (s === null) {
-    return (
-      <DashboardCard title="Budget" testId="budget">
-        <p className="muted small">Votre compte ne lit pas le budget de ce projet.</p>
-      </DashboardCard>
-    );
-  }
   if (!s) {
     return (
       <DashboardCard title="Budget" testId="budget">

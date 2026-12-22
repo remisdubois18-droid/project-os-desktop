@@ -1,7 +1,7 @@
 /**
  * Fenêtre « Automatisations » du tableau (T11a, UC-16, UC-37) : les boutons de tableau (et de carte, pour les régler), « Appuyer » avec **aperçu et
  * « Appliquer »**, l'interrupteur « Mettre en pause » du projet, les exécutions récentes avec « Annuler cette exécution », les lignes
- * « Interrompue » (Reprendre / Laisser, seulement pour leur auteur sur ce poste). Lecture seule sans droit : la fenêtre se lit, rien ne s'appuie.
+ * « Interrompue » (Reprendre / Laisser, seulement pour leur auteur sur ce poste). Projet en lecture seule : la fenêtre se lit, rien ne s'appuie.
  * Affichage seul : l'écran décide (`useAutomations`) et appelle l'API. Les titres de cartes sont rendus par React, sans interprétation.
  * Focus : à l'ouverture dans la fenêtre, à la fermeture sur l'entrée de menu (par `Modal`) ; après un appui ou une annulation, sur le message de résultat.
  */
@@ -12,11 +12,11 @@ import type { ButtonScope, ButtonSpec, Plan } from '../../../../core/domain/auto
 import { toApiError } from '../../../api/client';
 import { Button, formatDateTime, Modal } from '../../../components/ui';
 import { ButtonEditorDialog } from './ButtonEditorDialog';
-import { blockedOf, type AutomationsUi, type PreviewState } from './use-automations';
+import type { AutomationsUi, PreviewState } from './use-automations';
 import type { ButtonContext } from './automation-run';
 import {
   AUTOMATIONS_CLOSE, AUTOMATIONS_FAILED, AUTOMATIONS_HELP, AUTOMATIONS_LOADING, AUTOMATIONS_READ_ONLY, AUTOMATIONS_TITLE, BUTTON_EDIT, BUTTON_ILLEGIBLE, BUTTON_ILLEGIBLE_HELP, BUTTON_NEW_BOARD,
-  BUTTON_NEW_CARD, BUTTON_PAUSE, BUTTON_PRESS, BUTTON_RESTORE, BUTTON_RESUME, BUTTON_SET_ASIDE, BUTTONS_ASIDE, BUTTONS_BOARD, BUTTONS_NONE, PREVIEW_APPLY, PREVIEW_ARCHIVE_NOTE,
+  BUTTON_NEW_CARD, BUTTON_PAUSE, BUTTON_PRESS, BUTTON_READ_ONLY, BUTTON_RESTORE, BUTTON_RESUME, BUTTON_SET_ASIDE, BUTTONS_ASIDE, BUTTONS_BOARD, BUTTONS_NONE, PREVIEW_APPLY, PREVIEW_ARCHIVE_NOTE,
   PREVIEW_COMMENT_NOTE, PREVIEW_EMPTY, PREVIEW_NOTHING, PROJECT_PAUSE, PROJECT_PAUSED_NOTE, PROJECT_RESUME, RUN_CLOSE, RUN_ELSEWHERE, RUN_INTERRUPTED, RUN_LEAVE, RUN_RESUME, RUN_UNDO,
   RUN_UNDO_NOW, RUNS_NONE, RUNS_TITLE, previewCreates, previewNot, previewOverflow, previewTitle, previewWill, runDone, runLine, runRefused, undoSentence, STEP_NAMES,
 } from './automation-messages';
@@ -102,13 +102,13 @@ export function PreviewDialog({ state, busy, onApply, onClose }: { state: Previe
           <Button variant="ghost" onClick={onClose} data-testid="automation-preview-cancel">
             {PREVIEW_NOTHING}
           </Button>
-          <Button variant="primary" data-autofocus disabled={busy || plan.blocked !== null || plan.willDo.length === 0} onClick={onApply} data-testid="automation-preview-apply">
+          <Button variant="primary" data-autofocus disabled={busy || plan.willDo.length === 0} onClick={onApply} data-testid="automation-preview-apply">
             {PREVIEW_APPLY}
           </Button>
         </>
       }
     >
-      {plan.blocked !== null ? <p role="alert">{plan.blocked}</p> : <PlanView plan={plan} />}
+      <PlanView plan={plan} />
       {plan.archives && <p className="small">{PREVIEW_ARCHIVE_NOTE}</p>}
       {hasComment && <p className="small muted">{PREVIEW_COMMENT_NOTE}</p>}
     </Modal>
@@ -128,7 +128,7 @@ interface PressHooks {
 }
 
 function ButtonRow({ b, ui, onPress, onEdit, busy }: PressHooks & { b: ButtonRecord; onEdit: (b: ButtonRecord) => void; busy: boolean }) {
-  const reason = b.spec ? blockedOf(b.spec, ui.rights, ui.writable, ui.partial) : BUTTON_ILLEGIBLE_HELP;
+  const reason = !b.spec ? BUTTON_ILLEGIBLE_HELP : ui.writable ? null : BUTTON_READ_ONLY;
   const why = `automation-why-${b.id}`;
   const aside = b.archivedAt !== null;
   return (
@@ -144,17 +144,17 @@ function ButtonRow({ b, ui, onPress, onEdit, busy }: PressHooks & { b: ButtonRec
             {BUTTON_PRESS}
           </Button>
         )}
-        {ui.manage && b.spec !== null && !aside && (
+        {ui.writable && b.spec !== null && !aside && (
           <Button size="sm" onClick={() => onEdit(b)} aria-label={`${BUTTON_EDIT} : ${b.title}`}>
             {BUTTON_EDIT}
           </Button>
         )}
-        {ui.manage && !aside && (
+        {ui.writable && !aside && (
           <Button size="sm" variant="ghost" onClick={() => void ui.setPaused(b.id, !b.paused)} aria-label={`${b.paused ? BUTTON_RESUME : BUTTON_PAUSE} : ${b.title}`}>
             {b.paused ? BUTTON_RESUME : BUTTON_PAUSE}
           </Button>
         )}
-        {ui.manage && (
+        {ui.writable && (
           <Button size="sm" variant="ghost" onClick={() => void ui.setAside(b.id, !aside)} aria-label={`${aside ? BUTTON_RESTORE : BUTTON_SET_ASIDE} : ${b.title}`}>
             {aside ? BUTTON_RESTORE : BUTTON_SET_ASIDE}
           </Button>
@@ -261,7 +261,7 @@ export function AutomationsDialog({ ui, onClose, editorBoard }: AutomationsDialo
           <p>{ui.ready ? AUTOMATIONS_FAILED : AUTOMATIONS_LOADING}</p>
         ) : (
           <>
-            {ui.manage && (
+            {ui.writable && (
               <p className="automation-pause">
                 <Button size="sm" onClick={() => void ui.setPaused(null, !st.paused)} aria-pressed={st.paused} data-testid="automation-project-pause">
                   {st.paused ? PROJECT_RESUME : PROJECT_PAUSE}
@@ -276,7 +276,7 @@ export function AutomationsDialog({ ui, onClose, editorBoard }: AutomationsDialo
                 <ButtonRow key={b.id} b={b} ui={ui} busy={busy} onPress={(x) => void startPress(x)} onEdit={(x) => void openEditor(x.scope, x)} />
               ))}
             </ul>
-            {ui.manage && (
+            {ui.writable && (
               <div className="automation-row-actions">
                 <Button size="sm" onClick={() => void openEditor('board')} data-testid="automation-new-board">
                   {BUTTON_NEW_BOARD}
@@ -308,7 +308,7 @@ export function AutomationsDialog({ ui, onClose, editorBoard }: AutomationsDialo
                   <li key={r.id} className="automation-row" data-testid="automation-run" data-status={r.status}>
                     <span className="automation-row-title">{runLine(name || '—', r.status, r.startedBy, formatDateTime(r.startedAt))}</span>
                     <span className="automation-row-actions">
-                      {(r.status === 'done' || r.status === 'partial') && r.effects !== null && ui.rights.press && ui.writable && (
+                      {(r.status === 'done' || r.status === 'partial') && r.effects !== null && ui.writable && (
                         <Button size="sm" disabled={busy} onClick={() => void undo(r, name)} aria-label={`${RUN_UNDO} : ${name}`} data-testid="automation-run-undo">
                           {RUN_UNDO}
                         </Button>

@@ -15,8 +15,7 @@
  * UI-10 « Repères entre vues et fiche » : le dernier sous-onglet ouvert et les options des vues Liste
  * (recherche, masquage des éléments terminés, tri) sont gardés en mémoire **pour la session seulement** —
  * aucune persistance au redémarrage, aucun `localStorage`, aucun stockage `ui.*` nouveau. Les repères des
- * autres projets sont effacés au changement de projet, et tous les repères le sont au changement de compte :
- * rien d'un autre compte n'est repris. Un tri mémorisé devenu incompatible (colonne retirée) est remis à
+ * autres projets sont effacés au changement de projet. Un tri mémorisé devenu incompatible (colonne retirée) est remis à
  * zéro, et l'écran le dit.
  */
 import { useState } from 'react';
@@ -242,13 +241,11 @@ interface ProjectNavSession {
   spaceTabs: Map<ProjectSpace, string>;
   /** Options d'affichage mémorisées par vue Liste. */
   viewOptions: Map<string, ViewSession>;
-  /** Filtre commun des quatre vues (TL3, D-84) et la clé du compte sous laquelle il a été posé ; `null` : aucun filtre. */
+  /** Filtre commun des quatre vues (TL3, D-84) et la clé sous laquelle il a été posé ; `null` : aucun filtre. */
   filter: { accountKey: string; value: KanbanFilter } | null;
 }
 
 const sessions = new Map<string, ProjectNavSession>();
-/** Empreinte du compte observé (« local », `account:<id>`) ; `undefined` tant que le compte n'est pas lu. */
-let observedScope: string | undefined;
 
 /**
  * Session de repères du projet — les repères des autres projets sont hors périmètre et effacés
@@ -262,23 +259,6 @@ function sessionFor(projectId: string): ProjectNavSession {
     sessions.set(projectId, s);
   }
   return s;
-}
-
-/**
- * Compare l'empreinte du compte courant à la dernière observée. À un changement, tous les repères de session
- * sont effacés — rien de l'ancien compte n'est repris. `null` (compte pas encore lu) : aucun effet.
- * Renvoie vrai quand un effacement a eu lieu.
- */
-export function navScopeChanged(accountKey: string | null): boolean {
-  if (accountKey === null) return false;
-  if (observedScope === undefined) {
-    observedScope = accountKey;
-    return false;
-  }
-  if (observedScope === accountKey) return false;
-  observedScope = accountKey;
-  sessions.clear();
-  return true;
 }
 
 /** Sous-onglet repris à la réouverture du projet dans la session ; `null` : premier onglet. */
@@ -303,8 +283,7 @@ export function entryTabOf(projectId: string, group: NavGroup): string | undefin
 
 /**
  * Filtre commun des quatre vues (TL3, D-84), gardé **dans la mémoire de l'écran seulement** (jamais écrit, jamais envoyé) : rendu
- * au retour dans le même projet sous le même compte, vide sinon. La clé du compte est comparée ici : l'effacement ne dépend pas de
- * `navScopeChanged` (appelée après le premier rendu) — le texte tapé par un autre compte n'est jamais rendu. Le filtre rendu est
+ * au retour dans le même projet, vide sinon. Le filtre rendu est
  * reconstruit champ par champ (`normalizeFilter`) ; un autre projet efface celui-ci avec les autres repères (`sessionFor`).
  */
 export function rememberedFilter(projectId: string, accountKey: string | null): KanbanFilter {
@@ -317,7 +296,7 @@ export function rememberedFilter(projectId: string, accountKey: string | null): 
   return normalizeFilter(session.filter.value);
 }
 
-/** Mémorise le filtre du projet pour la session ; compte pas encore lu (`null`) : rien n'est mémorisé. */
+/** Mémorise le filtre du projet pour la session ; clé pas encore lue (`null`) : rien n'est mémorisé. */
 export function rememberFilter(projectId: string, accountKey: string | null, filter: KanbanFilter): void {
   if (accountKey === null) return;
   sessionFor(projectId).filter = { accountKey, value: normalizeFilter(filter) };
@@ -369,5 +348,4 @@ export function useViewTableOptions(projectId: string, viewKey: string, validSor
 /** Essais : repartir d'une session vide. */
 export function clearNavSessionsForTests(): void {
   sessions.clear();
-  observedScope = undefined;
 }

@@ -1,7 +1,7 @@
 /**
  * Pièces communes des écrans d'assistant (UC-41, tranche ap-T5) : aperçu exact d'une demande (`PreviewView` : éléments,
  * requête, mention fixe, classes de données, coûts saisis ou « inconnu », types « non lisibles en entier » nommés),
- * textes fixes des échecs (jamais le message du fournisseur) et des blocages. Le panneau de l'assistant Projet est
+ * textes fixes des échecs (jamais le message du fournisseur). Le panneau de l'assistant Projet est
  * devenu la conversation de `AssistantConversation.tsx` (chantier ASSISTANT-IA-CLAUDE).
  */
 import { ProcessingPlace } from './ProcessingPlace';
@@ -9,13 +9,11 @@ import type { AskPreview } from '../../../core/contracts/api/providers';
 import { AnonymizedPreview } from './AnonymizedPreview';
 import { plural } from '../../components/text';
 
-export const PICK_ACCOUNT_TEXT = 'Choisissez votre compte pour utiliser l’assistant.';
-
 const FAILURES: Record<string, string> = {
   auth: 'Le fournisseur a refusé l’accès : vérifiez la clé enregistrée sur ce poste.',
   rate_limit: 'Le fournisseur limite l’utilisation pour le moment : réessayez plus tard.',
   not_found: 'Le fournisseur ne trouve pas le point d’accès ou le modèle : vérifiez la connexion.',
-  bad_request: 'La demande n’a pas pu aboutir : la connexion, l’accord ou vos droits ont changé pendant l’envoi.',
+  bad_request: 'La demande n’a pas pu aboutir : la connexion, l’accord ou le projet a changé pendant l’envoi.',
   server: 'Le fournisseur a rencontré une erreur : réessayez plus tard.',
   invalid_response: 'La réponse du fournisseur est vide ou n’a pas le format attendu.',
   network: 'Le fournisseur n’a pas pu être joint : vérifiez l’adresse et le réseau.',

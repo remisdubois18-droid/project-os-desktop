@@ -34,8 +34,8 @@ export function ExportDialog({
 }: {
   method: MethodVersionSummary;
   onClose: () => void;
-  /** « Préparer pour la signature » (STU-05) : ouvre la création de la version ou de la copie qui se signe ; absent sans le droit de créer. */
-  onPrepare?: (() => void) | undefined;
+  /** « Préparer pour la signature » (STU-05) : ouvre la création de la version ou de la copie qui se signe */
+  onPrepare: () => void;
 }) {
   const toast = useToast();
   const [path, setPath] = useState('');
@@ -116,7 +116,7 @@ export function ExportDialog({
           {unsignable ? (
             <span data-studio-export-unsignable>
               Signature impossible : cette version est dans l’ancien format, qui ne se signe pas. Le fichier s’exporte sans signature et reste importable.
-              {onPrepare ? ' Pour le signer, préparez la méthode : celle-ci ne change pas.' : ''}
+              {' Pour le signer, préparez la méthode : celle-ci ne change pas.'}
             </span>
           ) : (
             <>
@@ -124,7 +124,7 @@ export function ExportDialog({
             </>
           )}
         </p>
-        {unsignable && onPrepare && (
+        {unsignable && (
           <p>
             <Button size="sm" disabled={busy} aria-describedby="studio-export-sign-hint" onClick={onPrepare}>
               Préparer pour la signature…
@@ -295,7 +295,6 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
   const [typedName, setTypedName] = useState('');
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
-  // Import par `methods.importDefinition` (stu-T6) : toujours permis sur le poste (V1 sans comptes ni droits, D-428).
 
   const read = async (chosen: string) => {
     setBusy(true);

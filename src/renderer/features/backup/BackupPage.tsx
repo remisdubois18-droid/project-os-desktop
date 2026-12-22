@@ -14,7 +14,7 @@ import { ProjectDossierOpenCard } from './ProjectDossierOpen';
 import { DocumentsReplayCard } from './RestoreDiagnostic';
 import { FILE_PASSWORD_RULE, passwordBlocker, passwordOk } from './password';
 import { formatSize } from '../../../core/domain/text';
-import { BACKUP_FILTERS, EXPORT_EXTENSION, InspectionSummary, OperationProgress, SummaryLine, cancelledMessage, defaultBackupName, isCancelled, missingBackupActionsText, useBackupAccess, useBackupProgress, useMarkBackupPageShown, useScheduleAccess } from './common';
+import { BACKUP_FILTERS, EXPORT_EXTENSION, InspectionSummary, OperationProgress, SummaryLine, cancelledMessage, defaultBackupName, isCancelled, useBackupProgress, useMarkBackupPageShown } from './common';
 import { BACKUP_ANCHORS } from './ReminderBanner';
 import { useAnchorFocus } from '../../components/anchor-focus';
 import { NavigationContext, sectionAnchorOf } from '../../shell/navigation';
@@ -111,7 +111,6 @@ export function KeepLoweringConfirm({ lowering, busy, onCancel, onConfirm }: { l
 /** Carte de la sauvegarde programmée ; exportée pour que les essais actionnent ses vrais gestionnaires (SAV-5b, T-C r1). */
 export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (label: string | null) => void }) {
   const toast = useToast();
-  // Lecture épinglée au compte dont le droit a été lu (D-116) : après un changement de compte, refusée sans trace.
   const view = useQuery(() => call('backup.scheduleGet'), [], (n) => n.some((x) => x.entityKind === 'workspace'));
   const [error, setError] = useState<ApiError | null>(null);
   const [destination, setDestination] = useState('');
@@ -167,7 +166,6 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
       const dir = await call('shell.chooseDirectory', { title: 'Dossier des sauvegardes programmées (clé USB, disque externe…)', defaultPath: destination || '', purpose: 'backupDestination' });
       if (dir) setDestination(dir);
     });
-  // Gestes épinglés au compte dont le droit a été lu (D-116) : après un changement de compte, refusés sans trace.
   const send = () =>
     act('Enregistrement de la programmation…', async () => {
       await call('backup.scheduleSet', { destination: destination.trim(), rhythm, keep: keepAll ? null : keepN, ...(pw ? { password: pw } : {}) });
@@ -428,11 +426,8 @@ export function DeleteAutomaticConfirm({ backup, busy, onCancel, onConfirm }: { 
   );
 }
 
-/**
- * Résultat de la dernière opération. Après une vérification, « Restaurer cette sauvegarde… » n'est proposé qu'avec le droit de
- * restaurer (`backup.restore`, EQUIPE-DROITS étape 3a) ; le résultat de la vérification reste affiché.
- */
-export function BackupResult({ result, canRestore, onRestore }: { result: Result; canRestore: boolean; onRestore: (path: string) => void }) {
+/** Résultat de la dernière opération ; après une vérification, « Restaurer cette sauvegarde… » est proposé. */
+export function BackupResult({ result, onRestore }: { result: Result; onRestore: (path: string) => void }) {
   return (
     <section className="card backup-result" aria-labelledby="backup-result-title" role="status">
       {result.kind === 'created' && (
@@ -449,11 +444,9 @@ export function BackupResult({ result, canRestore, onRestore }: { result: Result
         <>
           <h2 id="backup-result-title">Sauvegarde valide</h2>
           <InspectionSummary info={result.info} />
-          {canRestore && (
-            <Button size="sm" variant="primary" onClick={() => onRestore(result.info.path)}>
-              Restaurer cette sauvegarde…
-            </Button>
-          )}
+          <Button size="sm" variant="primary" onClick={() => onRestore(result.info.path)}>
+            Restaurer cette sauvegarde…
+          </Button>
         </>
       )}
       {result.kind === 'exported' && (
@@ -471,18 +464,6 @@ export function BackupResult({ result, canRestore, onRestore }: { result: Result
 }
 
 export function BackupPage() {
-  const schedule = useScheduleAccess('backup.scheduleGet');
-  // Cartes montrées seulement avec le droit (EQUIPE-DROITS étape 3a, SAV-8) : lecture sans trace, aucun appel « pour voir ».
-  const canSave = useBackupAccess('backup.create');
-  const canRestore = useBackupAccess('backup.restore');
-  const canExport = useBackupAccess('backup.exportData');
-  // Mandat D-288, x-b4 : la carte « Pièces des documents » exige le droit de sauvegarder et celui de rejouer le diagnostic.
-  const canReplay = useBackupAccess('backup.diagnoseDocuments');
-  const missingText = missingBackupActionsText({
-    save: canSave.known && !canSave.allowed,
-    restore: canRestore.known && !canRestore.allowed,
-    exportData: canExport.known && !canExport.allowed,
-  });
   const ws = useQuery(() => call('workspace.current'), []);
   const autos = useQuery(() => call('backup.listAutomatic'), [], (n) => n.some((x) => x.entityKind === 'workspace'));
   const toast = useToast();
@@ -490,7 +471,7 @@ export function BackupPage() {
   const [error, setError] = useState<ApiError | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [restore, setRestore] = useState<{ path: string | null } | null>(null);
-  // EC-61 bis : anonymisation des autres comptes à l'export (décochée par défaut = export complet).
+  // EC-61 bis : anonymisation des autres personnes à l'export (décochée par défaut = export complet).
   const [anonymize, setAnonymize] = useState(false);
   // SEC-01 : mot de passe + confirmation pour la sauvegarde et l'export (jamais affiché, jamais conservé).
   const [createPw, setCreatePw] = useState('');
@@ -512,7 +493,7 @@ export function BackupPage() {
   // D-371 : arrivée depuis le rappel de sauvegarde (« Sauvegarder maintenant », « Programmer ») sur la carte demandée.
   const nav = useContext(NavigationContext);
   const anchor = nav ? sectionAnchorOf(nav.route, 'backup') : null;
-  useAnchorFocus(anchor, canSave.known && schedule.known, nav?.route);
+  useAnchorFocus(anchor, true, nav?.route);
   const running = !!busy || !!progress;
 
 
@@ -578,7 +559,7 @@ export function BackupPage() {
             filters: [{ name: 'Export chiffré Project OS', extensions: [EXPORT_EXTENSION] }],
           });
       if (!target) return;
-      // EC-61 bis : case d'anonymisation décochée par défaut (export complet) ; cochée, les autres comptes
+      // EC-61 bis : case d'anonymisation décochée par défaut (export complet) ; cochée, les autres personnes
       // sont remplacés par des pseudonymes stables « Personne N » dans le fichier produit.
       const privacy = { anonymizeOthers: anonymize };
       const r = await call(
@@ -590,7 +571,7 @@ export function BackupPage() {
       setExportPw('');
       setExportPw2('');
       setResult({ kind: 'exported', path: r.path, size: r.size, replaced: r.replaced, encrypted: r.encrypted });
-      toast.success(`Données exportées (${r.encrypted ? 'chiffrées' : 'en clair'})${r.anonymized ? ' (autres comptes anonymisés)' : ''}${r.replaced ? ' : fichier existant remplacé' : ''}`);
+      toast.success(`Données exportées (${r.encrypted ? 'chiffrées' : 'en clair'})${r.anonymized ? ' (autres personnes anonymisées)' : ''}${r.replaced ? ' : fichier existant remplacé' : ''}`);
     });
 
   return (
@@ -611,7 +592,7 @@ export function BackupPage() {
       {running && <OperationProgress key={busy ?? progress?.startedAt} label={busy ?? progress?.phase ?? 'Opération en cours'} progress={progress} />}
       <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />
 
-      {result && <BackupResult result={result} canRestore={canRestore.allowed} onRestore={(path) => setRestore({ path })} />}
+      {result && <BackupResult result={result} onRestore={(path) => setRestore({ path })} />}
 
       {inspectPending && (
         <section className="card" aria-labelledby="backup-pw-title">
@@ -646,52 +627,44 @@ export function BackupPage() {
         </section>
       )}
 
-      {missingText && (
-        <p className="muted small" data-testid="backup-actions-reserved">
-          {missingText} Ces actions ne vous sont donc pas proposées ; « Vérifier une sauvegarde » reste possible.
-        </p>
-      )}
-
-        {canSave.allowed && (
-          <section className="card backup-card backup-main" aria-labelledby="backup-save" data-anchor={BACKUP_ANCHORS.save}>
-            <h2 id="backup-save">Sauvegarder cet espace</h2>
-            <p className="muted">Toutes les données, relues et vérifiées avant d’être enregistrées.</p>
-            <div className="form-field">
-              <label htmlFor="backup-create-pw">Mot de passe de la sauvegarde</label>
-              <input id="backup-create-pw" type="password" autoComplete="off" value={createPw} onChange={(e) => setCreatePw(e.target.value)} />
-            </div>
-            <div className="form-field">
-              <label htmlFor="backup-create-pw2">Confirmation</label>
-              <input id="backup-create-pw2" type="password" autoComplete="off" value={createPw2} onChange={(e) => setCreatePw2(e.target.value)} />
-            </div>
-            {createPw2.length > 0 && createPw !== createPw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
-            <p className="muted small">{FILE_PASSWORD_RULE} Sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
-            <Button
-              variant="primary"
-              disabled={running || !passwordOk(createPw, createPw2)}
-              onClick={() => void create()}
-              aria-describedby={passwordBlocker(createPw, createPw2) ? 'backup-create-pw-why' : undefined}
-            >
-              Créer une sauvegarde…
-            </Button>
-            {passwordBlocker(createPw, createPw2) && (
-              <p className="muted small" id="backup-create-pw-why" data-testid="backup-create-pw-why">
-                {passwordBlocker(createPw, createPw2)}
-              </p>
-            )}
-            {/* F1 (UX-R01) : précaution de remise dépliée à la demande, après le geste. */}
-            <MoreHelp label="Ce qu’elle contient">
-              <p>Comme l’export, la sauvegarde contient les données de tous les comptes : à remettre seulement à une personne ayant le droit de tout lire.</p>
-              <p data-testid="backup-save-station-data">
-                Elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert, les demandes de congé (dates, sans motif) et les notes
-                privées des réunions ; un export n’en contient pas.
-              </p>
-            </MoreHelp>
-          </section>
+      <section className="card backup-card backup-main" aria-labelledby="backup-save" data-anchor={BACKUP_ANCHORS.save}>
+        <h2 id="backup-save">Sauvegarder cet espace</h2>
+        <p className="muted">Toutes les données, relues et vérifiées avant d’être enregistrées.</p>
+        <div className="form-field">
+          <label htmlFor="backup-create-pw">Mot de passe de la sauvegarde</label>
+          <input id="backup-create-pw" type="password" autoComplete="off" value={createPw} onChange={(e) => setCreatePw(e.target.value)} />
+        </div>
+        <div className="form-field">
+          <label htmlFor="backup-create-pw2">Confirmation</label>
+          <input id="backup-create-pw2" type="password" autoComplete="off" value={createPw2} onChange={(e) => setCreatePw2(e.target.value)} />
+        </div>
+        {createPw2.length > 0 && createPw !== createPw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
+        <p className="muted small">{FILE_PASSWORD_RULE} Sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
+        <Button
+          variant="primary"
+          disabled={running || !passwordOk(createPw, createPw2)}
+          onClick={() => void create()}
+          aria-describedby={passwordBlocker(createPw, createPw2) ? 'backup-create-pw-why' : undefined}
+        >
+          Créer une sauvegarde…
+        </Button>
+        {passwordBlocker(createPw, createPw2) && (
+          <p className="muted small" id="backup-create-pw-why" data-testid="backup-create-pw-why">
+            {passwordBlocker(createPw, createPw2)}
+          </p>
         )}
+        {/* F1 (UX-R01) : précaution de remise dépliée à la demande, après le geste. */}
+        <MoreHelp label="Ce qu’elle contient">
+          <p>Comme l’export, la sauvegarde contient toutes les données de l’espace : à remettre seulement à une personne qui peut tout lire.</p>
+          <p data-testid="backup-save-station-data">
+            Elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert, les demandes de congé (dates, sans motif) et les notes
+            privées des réunions ; un export n’en contient pas.
+          </p>
+        </MoreHelp>
+      </section>
 
       {/* Audit de simplicité (S5) : un seul geste en tête, « Sauvegarder » ; les autres sont repliés dessous. */}
-      <OtherActions openWhen={anchor === BACKUP_ANCHORS.schedule || (canSave.known && !canSave.allowed)} testId="backup-other-actions">
+      <OtherActions openWhen={anchor === BACKUP_ANCHORS.schedule} testId="backup-other-actions">
       <div className="backup-grid">
         <section className="card backup-card" aria-labelledby="backup-check">
           <h2 id="backup-check">Vérifier une sauvegarde</h2>
@@ -703,100 +676,88 @@ export function BackupPage() {
         <VerifyFilesCard disabled={running} />
         {/* D-461 : fichiers mis de côté (D-420), vidés seulement par ce geste ; rien quand il n'y en a pas. */}
         <SetAsideLine busy={running} />
-        {canRestore.allowed && (
-          <section className="card backup-card" aria-labelledby="backup-restore">
-            <h2 id="backup-restore">Restaurer une sauvegarde</h2>
-            <p className="muted">Crée un nouvel espace dans un dossier vide. L’espace ouvert n’est pas modifié.</p>
-            <Button disabled={running} onClick={() => setRestore({ path: null })}>
-              Restaurer une sauvegarde…
-            </Button>
-          </section>
-        )}
-        {canExport.allowed && (
-          <section className="card backup-card" aria-labelledby="backup-export">
-            <h2 id="backup-export">Exporter les données</h2>
-            <p className="muted">Document JSON : méthodes, projets, éléments, liens, propositions et historique.</p>
-            <p className="muted small">
-              L’export contient toutes les données de l’espace, y compris celles des autres comptes (historique,
-              opérations de synchronisation, transcriptions) : à remettre seulement à une personne ayant le droit de
-              tout lire.
-            </p>
+        <section className="card backup-card" aria-labelledby="backup-restore">
+          <h2 id="backup-restore">Restaurer une sauvegarde</h2>
+          <p className="muted">Crée un nouvel espace dans un dossier vide. L’espace ouvert n’est pas modifié.</p>
+          <Button disabled={running} onClick={() => setRestore({ path: null })}>
+            Restaurer une sauvegarde…
+          </Button>
+        </section>
+        <section className="card backup-card" aria-labelledby="backup-export">
+          <h2 id="backup-export">Exporter les données</h2>
+          <p className="muted">Document JSON : méthodes, projets, éléments, liens, propositions et historique.</p>
+          <p className="muted small">
+            L’export contient toutes les données de l’espace, y compris celles des autres personnes (historique,
+            opérations de synchronisation, transcriptions). À remettre seulement à une personne qui peut tout lire.
+          </p>
+          <label className="checkbox">
+            <input type="checkbox" checked={anonymize} onChange={(e) => setAnonymize(e.target.checked)} disabled={running} /> Anonymiser les
+            données des autres personnes (recommandé pour transmettre l’export)
+          </label>
+          <p className="muted small">Cochée : noms et identifiants des autres personnes remplacés par « Personne 1 », « Personne 2 »… ; votre nom reste. Décochée : export complet.</p>
+          <fieldset className="form-field">
+            <legend>Forme de l’export</legend>
             <label className="checkbox">
-              <input type="checkbox" checked={anonymize} onChange={(e) => setAnonymize(e.target.checked)} disabled={running} /> Anonymiser les
-              données des autres comptes (recommandé pour transmettre l’export)
+              <input type="radio" name="backup-export-form" checked={!exportPlain} onChange={() => setExportPlain(false)} disabled={running} /> Chiffré
+              par un mot de passe (recommandé)
             </label>
-            <p className="muted small">Cochée : noms et identifiants des autres comptes remplacés par « Personne 1 », « Personne 2 »… ; votre nom reste. Décochée : export complet.</p>
-            <fieldset className="form-field">
-              <legend>Forme de l’export</legend>
-              <label className="checkbox">
-                <input type="radio" name="backup-export-form" checked={!exportPlain} onChange={() => setExportPlain(false)} disabled={running} /> Chiffré
-                par un mot de passe (recommandé)
-              </label>
-              <label className="checkbox">
-                <input
-                  type="radio"
-                  name="backup-export-form"
-                  checked={exportPlain}
-                  onChange={() => {
-                    // Mot de passe jamais conservé : effacé en passant à l'export en clair.
-                    setExportPw('');
-                    setExportPw2('');
-                    setExportPlain(true);
-                  }}
-                  disabled={running}
-                /> En
-                clair, lisible par un autre logiciel
-              </label>
-            </fieldset>
-            {!exportPlain && (
-              <>
-                <div className="form-field">
-                  <label htmlFor="backup-export-pw">Mot de passe de l’export</label>
-                  <input id="backup-export-pw" type="password" autoComplete="off" value={exportPw} onChange={(e) => setExportPw(e.target.value)} />
-                </div>
-                <div className="form-field">
-                  <label htmlFor="backup-export-pw2">Confirmation</label>
-                  <input id="backup-export-pw2" type="password" autoComplete="off" value={exportPw2} onChange={(e) => setExportPw2(e.target.value)} />
-                </div>
-                {exportPw2.length > 0 && exportPw !== exportPw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
-                <p className="muted small">{FILE_PASSWORD_RULE} Sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
-                <Button
-                  disabled={running || !passwordOk(exportPw, exportPw2)}
-                  onClick={() => void exportData(false)}
-                  aria-describedby={passwordBlocker(exportPw, exportPw2) ? 'backup-export-pw-why' : undefined}
-                >
-                  Exporter les données (chiffré)…
-                </Button>
-                {passwordBlocker(exportPw, exportPw2) && (
-                  <p className="muted small" id="backup-export-pw-why" data-testid="backup-export-pw-why">
-                    {passwordBlocker(exportPw, exportPw2)}
-                  </p>
-                )}
-              </>
-            )}
-            {exportPlain && (
-              <Button disabled={running} onClick={() => setPlainWarning(true)}>
-                Exporter les données en clair…
+            <label className="checkbox">
+              <input
+                type="radio"
+                name="backup-export-form"
+                checked={exportPlain}
+                onChange={() => {
+                  // Mot de passe jamais conservé : effacé en passant à l'export en clair.
+                  setExportPw('');
+                  setExportPw2('');
+                  setExportPlain(true);
+                }}
+                disabled={running}
+              /> En
+              clair, lisible par un autre logiciel
+            </label>
+          </fieldset>
+          {!exportPlain && (
+            <>
+              <div className="form-field">
+                <label htmlFor="backup-export-pw">Mot de passe de l’export</label>
+                <input id="backup-export-pw" type="password" autoComplete="off" value={exportPw} onChange={(e) => setExportPw(e.target.value)} />
+              </div>
+              <div className="form-field">
+                <label htmlFor="backup-export-pw2">Confirmation</label>
+                <input id="backup-export-pw2" type="password" autoComplete="off" value={exportPw2} onChange={(e) => setExportPw2(e.target.value)} />
+              </div>
+              {exportPw2.length > 0 && exportPw !== exportPw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
+              <p className="muted small">{FILE_PASSWORD_RULE} Sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
+              <Button
+                disabled={running || !passwordOk(exportPw, exportPw2)}
+                onClick={() => void exportData(false)}
+                aria-describedby={passwordBlocker(exportPw, exportPw2) ? 'backup-export-pw-why' : undefined}
+              >
+                Exporter les données (chiffré)…
               </Button>
-            )}
-          </section>
-        )}
-        {/* Mandat D-288, s36a1 : dossier complet d'un projet, sous « Exporter les données » ; carte absente sans le droit. */}
+              {passwordBlocker(exportPw, exportPw2) && (
+                <p className="muted small" id="backup-export-pw-why" data-testid="backup-export-pw-why">
+                  {passwordBlocker(exportPw, exportPw2)}
+                </p>
+              )}
+            </>
+          )}
+          {exportPlain && (
+            <Button disabled={running} onClick={() => setPlainWarning(true)}>
+              Exporter les données en clair…
+            </Button>
+          )}
+        </section>
+        {/* Mandat D-288, s36a1 : dossier complet d'un projet, sous « Exporter les données ». */}
         <ProjectDossierExport busy={running} />
         {/* Mandat D-288, s36a2 : ouvrir et vérifier un dossier exporté (lecture d'un fichier hors de l'espace, sans trace). */}
         <ProjectDossierOpenCard busy={running} />
-        {canSave.allowed && canReplay.allowed && <DocumentsReplayCard busy={running} />}
+        <DocumentsReplayCard busy={running} />
       </div>
 
       {/* F1 (UX-R01) : la sauvegarde programmée vient après les gestes de la page (« Créer une sauvegarde… » d'abord). */}
-      {/* Réglage réservé à l'administrateur (§ 4.D) : sans le droit, aucun appel (aucun refus au Journal), une phrase. */}
-      {schedule.allowed ? (
-        <ScheduleCard busy={running} onRunning={setBusy} />
-      ) : schedule.known ? (
-        <p className="muted small" data-testid="backup-schedule-reserved">
-          La sauvegarde programmée est réservée à l’administrateur de l’espace.
-        </p>
-      ) : null}
+      <ScheduleCard busy={running} onRunning={setBusy} />
 
       <section className="card backup-autos" aria-labelledby="backup-autos-title">
         <h2 id="backup-autos-title">Sauvegardes automatiques</h2>
@@ -839,15 +800,10 @@ export function BackupPage() {
                     <td className="nowrap">
                       <Button size="sm" onClick={() => void inspect(a.path)} aria-label={`Vérifier la sauvegarde automatique du ${formatDateTime(a.createdAt)}`}>
                         Vérifier
-                      </Button>
-                      {canRestore.allowed && (
-                        <>
-                          {' '}
-                          <Button size="sm" onClick={() => setRestore({ path: a.path })} aria-label={`Restaurer la sauvegarde automatique du ${formatDateTime(a.createdAt)}`}>
-                            Restaurer…
-                          </Button>
-                        </>
-                      )}{' '}
+                      </Button>{' '}
+                      <Button size="sm" onClick={() => setRestore({ path: a.path })} aria-label={`Restaurer la sauvegarde automatique du ${formatDateTime(a.createdAt)}`}>
+                        Restaurer…
+                      </Button>{' '}
                       <Button size="sm" variant="ghost" disabled={running} onClick={() => setDeleteAuto(a)} aria-label={`Supprimer la sauvegarde automatique du ${formatDateTime(a.createdAt)}`}>
                         Supprimer…
                       </Button>
@@ -903,7 +859,7 @@ export function BackupPage() {
         >
           <p>Le fichier sera lisible par quiconque l’obtient : aucun mot de passe ne le protège.</p>
           <p>
-            Il contient toutes les données de l’espace, y compris celles des autres comptes
+            Il contient toutes les données de l’espace, y compris celles des autres personnes
             {anonymize ? ' (leurs noms seront remplacés par des pseudonymes)' : ' (cochez l’anonymisation pour remplacer leurs noms)'}, et des
             données propres à ce PC.
           </p>

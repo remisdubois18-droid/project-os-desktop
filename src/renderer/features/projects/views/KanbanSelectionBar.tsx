@@ -1,10 +1,9 @@
 /**
  * Barre d'actions du mode « Choisir des cartes » et enchaînement des actions groupées (T5a, UC-16, UC-37, UC-42). Quatre actions :
  * **Déplacer vers…**, **Étiqueter…** et **Archiver** s'appliquent à toutes les cartes choisies ou à aucune (une seule opération de
- * l'API, un seul « Annuler ») ; **Copier** crée les cartes une par une (jusqu'à 25, sans « Annuler »). Une action dont le droit manque
- * est **absente** ; à zéro carte choisie les actions sont présentes mais inactives, avec leur raison dite (`aria-disabled` : le focus
+ * l'API, un seul « Annuler ») ; **Copier** crée les cartes une par une (jusqu'à 25, sans « Annuler »). À zéro carte choisie les actions sont présentes mais inactives, avec leur raison dite (`aria-disabled` : le focus
  * n'est jamais perdu). Aucune action ne change l'étape d'une carte ni un nombre du projet (D-66), sauf +1 carte par copie. La
- * barre ne cite ni titre ni nombre d'une carte que le compte ne lit pas : elle ne reçoit que les cartes affichées.
+ * barre ne reçoit que les cartes affichées.
  */
 import { useEffect, useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
@@ -53,8 +52,8 @@ import {
 } from './kanban-select-messages';
 import type { LabelsUiState } from './use-labels-state';
 import type { LimitGuard } from './use-limit-guard';
-import { copyCards, type CopyRightsState } from './use-card-copy';
-import type { SelectionRights, SelectionState } from './use-selection-state';
+import { copyCards } from './use-card-copy';
+import type { SelectionState } from './use-selection-state';
 
 /** Une colonne du tableau avec **toutes** ses cartes (cartes masquées par un filtre comprises), dans l'ordre d'affichage. */
 export interface ChooseColumn {
@@ -76,9 +75,7 @@ export interface SelectionLayerProps {
   columns: ChooseColumn[];
   placement: PlacementInput;
   labels: LabelsUiState;
-  rights: SelectionRights;
   canArchive: boolean;
-  copyRights: CopyRightsState;
   guard: LimitGuard;
   /** La carte est-elle masquée par le filtre actuel ? (phrase d'une copie masquée) */
   hiddenByFilter: (item: Item) => boolean;
@@ -229,7 +226,7 @@ export function KanbanSelectionLayer(p: SelectionLayerProps) {
     if (plan.overLimit.length > 0 && !(await p.guard.ask(copyLimit(plan.overLimit.map((o) => ({ column: o.label, count: o.count, limit: o.limit })))))) return;
     await guarded(async () => {
       p.say(COPYING);
-      const results = await copyCards(entries, plan, p.copyRights.rights);
+      const results = await copyCards(entries, plan);
       const done = results.filter((r) => r.item).length;
       const last = results[results.length - 1];
       const stoppedAt = last && !last.item ? entries[results.length - 1] : undefined;
@@ -260,7 +257,6 @@ export function KanbanSelectionLayer(p: SelectionLayerProps) {
     if (none || select.busy) return;
     fn();
   };
-  const labelsReady = p.labels.state !== null && !p.labels.limited;
 
   return (
     <>
@@ -270,12 +266,10 @@ export function KanbanSelectionLayer(p: SelectionLayerProps) {
             {selectedCount(count)}
           </p>
           <div className="kanban-select-actions">
-            {p.rights.move && (
-              <Button size="sm" onClick={act(() => setDialog('move'))} {...disabledProps('kanban-select-move')}>
-                {BAR_MOVE}
-              </Button>
-            )}
-            {p.rights.label && labelsReady && (
+            <Button size="sm" onClick={act(() => setDialog('move'))} {...disabledProps('kanban-select-move')}>
+              {BAR_MOVE}
+            </Button>
+            {p.labels.state !== null && (
               <Button size="sm" onClick={act(() => setDialog('label'))} {...disabledProps('kanban-select-label')}>
                 {BAR_LABEL}
               </Button>
@@ -285,11 +279,9 @@ export function KanbanSelectionLayer(p: SelectionLayerProps) {
                 {BAR_ARCHIVE}
               </Button>
             )}
-            {p.copyRights.create && (
-              <Button size="sm" onClick={act(() => void doCopy())} {...disabledProps('kanban-select-copy')}>
-                {BAR_COPY}
-              </Button>
-            )}
+            <Button size="sm" onClick={act(() => void doCopy())} {...disabledProps('kanban-select-copy')}>
+              {BAR_COPY}
+            </Button>
             <Button size="sm" onClick={() => count > 0 && select.clear()} aria-disabled={none} data-testid="kanban-select-clear">
               {BAR_CLEAR}
             </Button>

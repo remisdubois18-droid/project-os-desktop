@@ -1,8 +1,7 @@
 /**
  * Onglet « Ressources » d'un projet (BAO-5, UC-18) : affectations des éléments à plusieurs personnes (parts en %), personnes du
- * projet avec leur charge prévue, et — pour qui a le droit des taux — taux et coût prévus. La fiche ressource s'ouvre depuis le nom
- * d'une personne. Lecture par `readProjectResources` (droit lu sans trace, aucun refus inscrit) ; le serveur rend la charge par
- * personne à tout lecteur, et ni taux ni coût sans le droit : l'écran ne calcule rien et le dit.
+ * projet avec leur charge prévue, taux et coût prévus. La fiche ressource s'ouvre depuis le nom d'une personne. Le serveur rend la
+ * charge, les taux et les coûts : l'écran ne calcule rien.
  */
 import { useId, useState } from 'react';
 import type { ProjectResources, ResourceItem } from '../../../core/contracts/api/resources';
@@ -12,7 +11,6 @@ import { ASSIGNMENT_PARTS_MAX } from '../../../core/resources';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { usePeopleChanged } from '../../components/people-context';
-import { NoRightNote } from '../../components/pilot-rights';
 import { useToast } from '../../components/toast';
 import { useLockGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
@@ -25,14 +23,12 @@ import {
   partsText,
   personRows,
   rateCellText,
-  readNote,
   REST_RULE,
   RESOURCES_INTRO,
   RESOURCES_STATION_NOTE,
   restText,
   type DraftPart,
 } from './resources-messages';
-import { readProjectResources } from './resources-read';
 import './resources.css';
 
 /** Fenêtre d'affectation d'un élément : une ligne par personne, sa part en %. Valeurs absolues : la liste remplace les parts de l'élément. */
@@ -89,7 +85,9 @@ function AssignDialog({ projectId, item, people, onClose, onSaved }: { projectId
         </p>
       )}
       {people.length === 0 ? (
-        <NoRightNote>La liste des personnes est vide ou vous ne la lisez pas : inscrivez d’abord les personnes dans la liste des personnes (rubrique « Charge »).</NoRightNote>
+        <p className="small muted" role="note">
+          La liste des personnes est vide : inscrivez d’abord les personnes dans la liste des personnes (rubrique « Charge »).
+        </p>
       ) : (
         <div className="resources-parts" data-resources="parts">
           {draft.map((d, k) => (
@@ -132,18 +130,16 @@ function AssignDialog({ projectId, item, people, onClose, onSaved }: { projectId
 export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
   const projectId = ctx.project.id;
   const q = useQuery(
-    () => readProjectResources(projectId),
+    () => call('resources.project', { projectId }),
     [projectId],
-    (n) => n.some((x) => x.projectId === projectId || x.entityKind.startsWith('resource_') || x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
+    (n) => n.some((x) => x.projectId === projectId || x.entityKind.startsWith('resource_') || x.entityKind === 'workspace'),
   );
   usePeopleChanged(q.reload);
   const [assigning, setAssigning] = useState<ResourceItem | null>(null);
   const [card, setCard] = useState<string | null>(null);
-  const read = q.data;
+  const r = q.data;
   if (q.error) return <ErrorBanner error={q.error} title="Impossible de lire les ressources du projet." />;
-  if (read === undefined) return <Spinner />;
-  if (read.state !== 'read') return <NoRightNote>{readNote(read.state)}</NoRightNote>;
-  const r = read.data;
+  if (r === undefined) return <Spinner />;
   if (!r.configured) {
     return (
       <p className="muted" data-resources="non-configure">
@@ -152,7 +148,6 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
     );
   }
   const writable = projectWritable(ctx.project);
-  const canAssign = writable;
   const rows = personRows(r);
   return (
     <div className="finance" data-resources="onglet">
@@ -161,7 +156,11 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
       </p>
       <section className="finance-block" aria-labelledby="resources-assign-title" data-resources="affectations">
         <h2 id="resources-assign-title">Affectations des éléments</h2>
-        {!writable && <NoRightNote>{NOT_WRITABLE}</NoRightNote>}
+        {!writable && (
+          <p className="small muted" role="note">
+            {NOT_WRITABLE}
+          </p>
+        )}
         {r.items.length === 0 ? (
           <p className="muted small">Aucun élément d’un type qui porte une charge.</p>
         ) : (
@@ -175,7 +174,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
                   </th>
                   <th scope="col">Personnes affectées</th>
                   <th scope="col">Reste</th>
-                  {canAssign && <th scope="col">Action</th>}
+                  {writable && <th scope="col">Action</th>}
                 </tr>
               </thead>
               <tbody>
@@ -190,7 +189,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
                     <td className="finance-num">{it.load === null ? <span className="muted">—</span> : formatAmount(it.load)}</td>
                     <td data-resources="parts-element">{partsText(it.parts)}</td>
                     <td data-resources="reste-element">{restText(it.rest, it.person)}</td>
-                    {canAssign && (
+                    {writable && (
                       <td>
                         <Button size="sm" onClick={() => setAssigning(it)} aria-label={`Affecter ${it.ref} ${it.title}`}>
                           Affecter

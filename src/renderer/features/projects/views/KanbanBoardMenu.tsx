@@ -9,7 +9,7 @@ import { Button, Modal } from '../../../components/ui';
 import type { ProjectContext } from '../../types';
 import { ClosureDialog, PHASES_FIRST_NOTE, ReopenDialog, closureBlockedNote, closureKinds, closureLines, closureWhy } from '../ClosurePanel';
 import { CheckList } from '../PhasesTab';
-import { BOARD_ARCHIVED_NOTE, BOARD_ENTRY, BOARD_MENU_BUTTON, BOARD_MENU_NAME, CLOSE_CHECKS_UNREADABLE, CLOSE_DISMISS, CLOSE_SEE_CHECKS, CLOSE_TITLE } from './kanban-menu-messages';
+import { BOARD_ARCHIVED_NOTE, BOARD_ENTRY, BOARD_MENU_BUTTON, BOARD_MENU_NAME, CLOSE_DISMISS, CLOSE_SEE_CHECKS, CLOSE_TITLE } from './kanban-menu-messages';
 import { archiveEntryWithCount } from './kanban-archive-messages';
 import { RULES_ENTRY_PAUSED } from './kanban-rules-messages';
 import type { ClosureEntry } from './use-closure-entry';
@@ -44,8 +44,8 @@ export function ClosureEntryDialogs({ ctx, entry }: { ctx: ProjectContext; entry
   if (!shown) return null;
   if (shown.kind === 'reopen') return <ReopenDialog project={ctx.project} onClose={close} />;
   const o = shown.overview;
-  const kinds = o ? closureKinds(o) : [];
-  if (o && kinds.length > 0) return <ClosureDialog project={ctx.project} kinds={kinds} why={closureWhy(o, kinds)} remaining={closureLines(ctx)} onClose={close} />;
+  const kinds = closureKinds(o);
+  if (kinds.length > 0) return <ClosureDialog project={ctx.project} kinds={kinds} why={closureWhy(o, kinds)} remaining={closureLines(ctx)} onClose={close} />;
   return (
     <Modal
       title={CLOSE_TITLE}
@@ -66,16 +66,9 @@ export function ClosureEntryDialogs({ ctx, entry }: { ctx: ProjectContext; entry
         </>
       }
     >
-      {o ? (
-        <>
-          {!o.phasesComplete && <p className="small">{PHASES_FIRST_NOTE}</p>}
-          <CheckList checks={o.checks} ctx={ctx} />
-          {/* Approbation réservée à un autre compte (mandat D-288) : la raison du noyau, pas la phrase des prérequis. */}
-          <p className="small muted">{closureBlockedNote(o)}</p>
-        </>
-      ) : (
-        <p className="small">{CLOSE_CHECKS_UNREADABLE}</p>
-      )}
+      {!o.phasesComplete && <p className="small">{PHASES_FIRST_NOTE}</p>}
+      <CheckList checks={o.checks} ctx={ctx} />
+      <p className="small muted">{closureBlockedNote(o)}</p>
     </Modal>
   );
 }

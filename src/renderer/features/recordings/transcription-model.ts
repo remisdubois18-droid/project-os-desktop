@@ -8,13 +8,13 @@ import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/ap
 import type { LocalEngineState } from '../../../core/contracts/api/providers';
 import type { TranscriptDetail } from '../../../core/contracts/api/recordings';
 import { estimateSeconds, formatDuration, planDuration, type DurationLevel } from '../../../core/recordings/transcription-plan';
-import { ASK_ADMIN, failureText, LOCAL_SENTENCE, type FailureText } from './transcription-text';
+import { failureText, LOCAL_SENTENCE, type FailureText } from './transcription-text';
 
 export type CallFn = <M extends ApiMethod>(method: M, ...args: ApiParams<M> extends undefined ? [params?: ApiParams<M>] : [params: ApiParams<M>]) => Promise<ApiResult<M>>;
 
 /* ------------------------------------------------------------------------------------------ État du moteur */
 
-export type EngineAction = 'none' | 'prepare' | 'ask_admin' | 'install' | 'install_model';
+export type EngineAction = 'none' | 'prepare' | 'install' | 'install_model';
 
 export interface EngineView {
   tone: 'success' | 'warning' | 'danger' | 'neutral';
@@ -27,13 +27,10 @@ export interface EngineView {
   action: EngineAction;
 }
 
-/**
- * Ce que l'écran dit du moteur du poste. `state` est `null` quand le compte ne peut pas lire l'état (droit refusé, lu sans
- * refus inscrit) ; `canPrepare` : le compte peut configurer un fournisseur (droit d'administration en équipe).
- */
-export function engineView(state: LocalEngineState | null, canPrepare: boolean): EngineView {
+/** Ce que l'écran dit du moteur du poste. `state` est `null` quand la lecture de l'état a échoué. */
+export function engineView(state: LocalEngineState | null): EngineView {
   if (!state) {
-    return { tone: 'neutral', title: 'Moteur de transcription : état inconnu', text: `Votre compte ne peut pas lire l’état du moteur. ${ASK_ADMIN}`, steps: [], technical: null, action: 'ask_admin' };
+    return { tone: 'neutral', title: 'Moteur de transcription : état inconnu', text: 'L’état du moteur n’a pas pu être lu.', steps: [], technical: null, action: 'none' };
   }
   switch (state.state) {
     case 'model_missing':
@@ -59,13 +56,9 @@ export function engineView(state: LocalEngineState | null, canPrepare: boolean):
         action: 'install',
       };
     case 'to_prepare':
-      return canPrepare
-        ? { tone: 'neutral', title: 'Moteur de transcription : à préparer', text: 'Il sera préparé au premier clic sur « Transcrire » (une seule fois, quelques secondes).', steps: [], technical: state.detail, action: 'prepare' }
-        : { tone: 'neutral', title: 'Moteur de transcription : à préparer', text: ASK_ADMIN, steps: [], technical: state.detail, action: 'ask_admin' };
+      return { tone: 'neutral', title: 'Moteur de transcription : à préparer', text: 'Il sera préparé au premier clic sur « Transcrire » (une seule fois, quelques secondes).', steps: [], technical: state.detail, action: 'prepare' };
     case 'failing':
-      return canPrepare
-        ? { tone: 'danger', title: 'Moteur de transcription : ne démarre pas', text: 'Le dernier contrôle du moteur a échoué. « Transcrire » refait le contrôle ; si cela échoue encore, voyez les détails techniques.', steps: [], technical: state.detail, action: 'prepare' }
-        : { tone: 'danger', title: 'Moteur de transcription : ne démarre pas', text: `Le dernier contrôle du moteur a échoué. ${ASK_ADMIN}`, steps: [], technical: state.detail, action: 'ask_admin' };
+      return { tone: 'danger', title: 'Moteur de transcription : ne démarre pas', text: 'Le dernier contrôle du moteur a échoué. « Transcrire » refait le contrôle ; si cela échoue encore, voyez les détails techniques.', steps: [], technical: state.detail, action: 'prepare' };
     case 'ready':
       return { tone: 'success', title: 'Moteur de transcription : prêt', text: LOCAL_SENTENCE, steps: [], technical: null, action: 'none' };
   }
@@ -169,7 +162,7 @@ export function failureOf(e: unknown): FailureView {
   const details = err?.details && typeof err.details === 'object' && !Array.isArray(err.details) ? (err.details as { kind?: unknown; providerMessage?: unknown }) : {};
   const kind = err?.code === 'CANCELLED' ? 'cancelled' : typeof details.kind === 'string' ? details.kind : err instanceof DecodeError ? err.kind : 'unknown';
   const base = failureText(kind);
-  // Les refus ordinaires (accord, droit, projet clôturé…) gardent leur phrase : elle est déjà écrite pour la personne.
+  // Les refus ordinaires (accord, projet clôturé…) gardent leur phrase : elle est déjà écrite pour la personne.
   const plain = !details.kind && err?.code && err.code !== 'CANCELLED' && !(err instanceof DecodeError) && typeof err.message === 'string' && kind === 'unknown';
   const technical = [typeof err?.message === 'string' ? err.message : null, typeof details.providerMessage === 'string' ? details.providerMessage : null].filter(Boolean).join(' — ') || null;
   return plain ? { kind, message: err!.message!, advice: '', technical: null } : { kind, ...base, technical };

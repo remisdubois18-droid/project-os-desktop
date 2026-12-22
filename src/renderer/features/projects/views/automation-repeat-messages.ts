@@ -53,13 +53,9 @@ export const REPEAT_MODE_CREATE_FIRST = 'Pour les créer d’abord, annulez : l�
 export const REPEAT_NA_CHANGED = 'Pas créées : ces dates ne sont plus des dates de la répétition, qui a changé depuis l’ouverture du tableau';
 export const MODE_UNREAD_DAYS = 'Les jours de travail n’ont pas pu être lus : la façon de compter n’est pas changée.';
 export const LIST_UNREAD_DAYS = 'Les jours de travail n’ont pas pu être lus : les dates de l’ancienne façon qui n’ont pas donné de carte ne sont pas listées, et ne seront plus proposées.';
-export const modeUnreadPeople = (who: string): string => `Les jours de travail de ${who} ne se lisent pas depuis ce compte : la façon de compter n’est pas changée ici ; un compte qui lit ces jours peut la changer.`;
-export const listUnreadPeople = (who: string): string => `Les jours de travail de ${who} ne se lisent pas depuis ce compte : les dates de l’ancienne façon qui n’ont pas donné de carte ne sont pas listées, et ne seront plus proposées.`;
 /** Date comptée en jours de travail d'une carte créée à l'ouverture, avec l'origine des jours ; la première date peut tomber un jour non travaillé (gardée, Q4 (a)). */
 export const countedDateSaid = (title: string, date: string, origin: string, nonWorkday: boolean): string =>
   `La date de « ${title} » (${formatDateFr(date)}) est comptée en jours de travail (${origin})${nonWorkday ? ' : elle tombe un jour non travaillé' : ''}.`;
-/** Compte qui ne lit pas les jours de la personne du modèle (D-184 QL-4) : la carte n'est ni calculée ni créée ici, jamais avec les jours de l'équipe. */
-export const unreadPeopleCard = (title: string, who: string): string => `La carte « ${title} » se compte avec les jours de travail de ${who}, que votre compte ne lit pas : elle n’est créée qu’à l’ouverture du tableau par un compte qui les lit.`;
 export const unreadDaysCard = (title: string): string => `La carte « ${title} » n’est pas créée : les jours de travail n’ont pas pu être lus.`;
 /** Carte non créée parce que le calcul s'arrête (bornes, aucun jour de travail avant 2999, trop de dates) : la raison est dite telle quelle. */
 export const cardNotMade = (title: string, why: string): string => `La carte « ${title} » n’est pas créée : ${why.charAt(0).toLowerCase()}${why.slice(1).replace(/\.$/, '')}.`;
@@ -113,7 +109,6 @@ export const blockedAtOpening = (n: number, why: string): string => `${why} : ${
 export const BLOCK_LENT = 'Projet prêté';
 export const BLOCK_PAUSED = 'Les automatisations du projet sont en pause';
 export const BLOCK_READ_ONLY = 'Ce projet ne se modifie pas';
-export const BLOCK_RIGHT = 'Votre compte ne peut pas créer de carte ici';
 export const overCap = (n: number): string => `${plural(n, 'répétition attend', 'répétitions attendent')} la prochaine ouverture (${OPEN_MAX_CARDS_CREATED} cartes au plus sont créées à une ouverture).`;
 export const notApplicable = (title: string, why: string): string => `${why} (${title}).`;
 export const incomplete = (title: string, why: string): string => `La carte « ${title} » a été créée mais incomplète : ${why.charAt(0).toLowerCase()}${why.slice(1)}`;

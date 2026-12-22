@@ -289,8 +289,8 @@ export interface MinutesTemplateChoice {
 }
 
 /**
- * Modèles de compte rendu de l'espace, le dernier publié d'abord (présélection C-b). Sans droit de lire les modèles, ou en cas
- * d'erreur : liste vide (l'export sans modèle reste possible). Règle écrite de la marque : sans rattachement à une méthode, non
+ * Modèles de compte rendu de l'espace, le dernier publié d'abord (présélection C-b). En cas d'erreur : liste
+ * vide (l'export sans modèle reste possible). Règle écrite de la marque : sans rattachement à une méthode, non
  * archivé, correspondances de la dernière version nommant `cr.*`, `reunion.*` ou `@cr.sections` (`isMinutesTemplate`).
  */
 export function useMinutesTemplates() {

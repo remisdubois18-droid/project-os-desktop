@@ -416,7 +416,6 @@ export function RecordingCard({
   onChanged,
   compact,
   access,
-  canWrite,
   captureSeconds,
 }: {
   rec: RecordingSummary;
@@ -424,7 +423,6 @@ export function RecordingCard({
   /** Dans le panneau « Transcription » de la réunion : ni partage, ni ligne d'état du moteur (le panneau la montre). */
   compact?: boolean;
   access?: Access;
-  canWrite?: boolean;
   captureSeconds?: number | null;
 }) {
   const project = useQuery(() => call('projects.get', { id: rec.projectId }), [rec.projectId]);
@@ -458,7 +456,7 @@ export function RecordingCard({
           Son : {retentionDueSentence(rec.audioRetention, new Date())}
         </p>
       )}
-      {!imported && !rec.audioDeletedAt && <TranscribeStep rec={rec} access={access ?? own} canWrite={canWrite ?? true} captureSeconds={captureSeconds ?? null} showEngine={!compact} onChanged={onChanged} />}
+      {!imported && !rec.audioDeletedAt && <TranscribeStep rec={rec} access={access ?? own} captureSeconds={captureSeconds ?? null} showEngine={!compact} onChanged={onChanged} />}
       {rec.transcripts
         .filter((t) => !t.replacedBy)
         .map((t) => (

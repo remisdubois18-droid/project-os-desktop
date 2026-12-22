@@ -20,7 +20,6 @@ describe('T12a : phrases de la fenêtre', () => {
   });
   it('les promesses de l’aide sont exactement celles que le code tient', () => {
     expect(m.RULES_HELP).toContain('Ce que fait une règle ne réveille pas une autre règle.');
-    expect(m.RULES_HELP).toContain('Une règle agit avec vos droits : elle ne fait pas ce que vous ne pouvez pas faire vous-même.');
     expect(m.RULES_HELP).toContain('Rien ne tourne quand l’application est fermée, et rien ne part de cet ordinateur.');
     expect(m.RULES_HELP.join(' ')).toContain('Elle ne change jamais l’échéance, le responsable ni le statut.');
     expect(m.RULES_HELP.join(' ')).toContain('Copier, coller, restaurer, trier, choisir plusieurs cartes à la fois, ou appuyer sur un bouton ne réveille aucune règle.');

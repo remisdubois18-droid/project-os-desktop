@@ -22,7 +22,7 @@ export const PNG_TOO_LARGE = 'Ce schéma est trop grand pour une image PNG sur c
 
 /**
  * Phrase d'un refus de l'export PNG : le renvoi au SVG ou au PDF n'est ajouté qu'à un refus **de taille ou de dimensions** du
- * service (`details.reason = 'png_too_large'`) ; un PNG altéré, un désaccord avec le dessin ou un droit gardent le seul message.
+ * service (`details.reason = 'png_too_large'`) ; un PNG altéré ou un désaccord avec le dessin gardent le seul message.
  */
 export function pngRefusalSentence(error: { message: string; details?: unknown }): string {
   const reason = typeof error.details === 'object' && error.details !== null ? (error.details as { reason?: unknown }).reason : undefined;

@@ -2,7 +2,7 @@
  * Lecture des jours de travail du Planning (CAL-h, D-132 (2), D-136 Q1 et Q2 (1), D-121, D-170, D-175). Deux lectures, dans cet ordre :
  *  1. les jours de l'**équipe** (en-tête et colonnes) : `loadCalendarsFor` **pour ce projet** (reprise H1, ORCH : un projet emprunté compte avec
  *     les jours portés par le prêt ; copie illisible : jours non lus) ;
- *  2. les jours de la **personne responsable** de chaque élément (hachures des barres) : `planning.workdays` (V1 sans comptes ni droits, D-428).
+ *  2. les jours de la **personne responsable** de chaque élément (hachures des barres) : `planning.workdays`.
  * L'écran ne calcule jamais les jours d'une personne : les hachures viennent de la seule réponse du serveur. Un échec ne lève jamais.
  * Hors de l'échelle « par jour », le composant ne demande la lecture que pour le signal des jalons ponctuels, sur la fenêtre du premier
  * au dernier jalon dessiné (jalon-ferme, CH-390) ; jamais pour une fenêtre de plus de 1 200 jours.
@@ -18,8 +18,8 @@ import { loadCalendarsFor } from '../../../api/workcal';
 export interface PlanDays {
   /** Jours de l'équipe (en-tête et colonnes) ; `null` : non lus, rien n'est grisé. */
   team: ResolvedCalendar | null;
-  /** Jours des responsables : `idle` (rien demandé), `ready`, `denied` (droit « non » ou « selon l'élément »), `failed`. */
-  persons: 'idle' | 'ready' | 'denied' | 'failed';
+  /** Jours des responsables : `idle` (rien demandé), `ready`, `failed`. */
+  persons: 'idle' | 'ready' | 'failed';
   response: PlanningDays | null;
 }
 
@@ -63,11 +63,11 @@ export async function loadTeamCalendar(projectId: string): Promise<ResolvedCalen
   }
 }
 
-/** Relecture sur les jours de travail (`workcal.*`), les droits (`access*`) et toute écriture du projet. */
+/** Relecture sur les jours de travail (`workcal.*`) et toute écriture du projet. */
 export const planRefresh =
   (projectId: string) =>
   (notices: readonly { action: string; entityKind: string; projectId: string | null }[]): boolean =>
-    notices.some((n) => n.action.startsWith('workcal.') || n.entityKind.startsWith('access') || n.projectId === projectId);
+    notices.some((n) => n.action.startsWith('workcal.') || n.projectId === projectId);
 
 /**
  * Jours lus pour la fenêtre demandée par le composant (la fenêtre dessinée à l'échelle « par jour », celle des jalons ponctuels dessinés

@@ -25,13 +25,11 @@ import {
   type ReviewerIdentity,
   type VisaVerdict,
 } from '../../../core/doc-reviews';
-import type { PersonChoice } from '../../components/people-context';
 
 export const VISAS_TITLE = 'Visas';
 export const VISAS_NONE = 'Aucun circuit de visa sur ce document.';
-export const VISAS_UNREAD = 'Visas non lus par votre compte.';
-export const VISAS_NO_WRITE = 'Votre compte ne modifie pas les documents de ce projet : vous lisez les visas, sans pouvoir en poser ni ouvrir de circuit.';
-export const VISAS_NO_VERSIONS = 'Les versions de ce document ne sont pas lues par votre compte : un circuit de visa ne peut pas être ouvert d’ici.';
+export const VISAS_UNREAD = 'Les visas n’ont pas pu être lus.';
+export const VISAS_NO_VERSIONS = 'Ce document n’a encore aucune version : un circuit de visa ne peut pas être ouvert.';
 export const VISAS_NOT_DECIDING =
   'Le logiciel ne pose aucun visa et ne change jamais l’état du document : chaque relecteur donne son visa lui-même, et valider le document reste votre geste.';
 export const VISAS_HISTORY_NOTE = 'Chaque visa et chaque changement, avec sa cause, son auteur et sa date, est gardé dans l’historique de cet élément.';
@@ -93,7 +91,7 @@ export const emptyVisaDraft = (r?: Pick<DocReviewReviewer, 'verdict' | 'reason' 
 
 /**
  * Jour d'un visa **reçu** en place (relance 2, R1) : sa date déclarée, sinon le jour local de son inscription — la règle du jalon
- * (`visaDayOf`), sans copie. Visa posé par un compte, ou sans visa : `null`.
+ * (`visaDayOf`), sans copie. Visa donné sans inscription, ou sans visa : `null`.
  */
 const visaDayOfReceived = (r: Pick<DocReviewReviewer, 'receivedOn'> & Partial<Pick<DocReviewReviewer, 'inscribed' | 'givenAt'>>): string | null =>
   r.receivedOn ? r.receivedOn : r.inscribed ? visaDayOf({ givenAt: r.givenAt ?? null, receivedOn: null }) : null;
@@ -158,7 +156,7 @@ export function changedText(r: DocReviewReviewer, formatDate: (iso: string) => s
   return `Changé le ${r.givenAt ? formatDate(r.givenAt) : 'date inconnue'} — cause : ${r.changeCause}`;
 }
 
-/** Gestes proposés pour un relecteur, d'après les gardes rendues par le noyau (jamais d'après les droits d'un autre). */
+/** Gestes proposés pour un relecteur, d'après les gardes rendues par le noyau. */
 export function reviewerActions(r: DocReviewReviewer): { action: VisaAction; label: string }[] {
   const out: { action: VisaAction; label: string }[] = [];
   if (r.canGive) out.push({ action: 'give', label: 'Poser mon visa' });
@@ -213,34 +211,22 @@ export interface VisaExtra {
   today: string;
 }
 
-/** Comptes proposés comme relecteurs : les personnes de l'écran qui ont un compte (leur nom seul ; rien de leurs droits). */
-export const accountChoices = (people: readonly PersonChoice[] | null): { accountId: string; name: string }[] =>
-  (people ?? []).flatMap((p) => (p.accountId ? [{ accountId: p.accountId, name: p.name }] : []));
-
-/** Premier manque d'un brouillon d'ouverture (mêmes règles que le noyau, d'après les comptes proposés à l'écran). */
-export function checkOpenDraft(d: OpenDraft, people: readonly PersonChoice[] | null): FieldIssue | null {
+/** Premier manque d'un brouillon d'ouverture (mêmes règles que le noyau). */
+export function checkOpenDraft(d: OpenDraft): FieldIssue | null {
   if (d.versionId === '') return { path: 'versionId', message: 'Choisissez la version à viser.' };
-  const accounts = accountChoices(people).map((a) => ({ id: a.accountId, name: a.name, active: true }));
-  const check = checkReviewers(d.reviewers, accounts);
+  const check = checkReviewers(d.reviewers, []);
   if (!check.ok) return { path: 'reviewers', message: check.message };
   if (d.dueOn !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(d.dueOn)) return { path: 'dueOn', message: 'La date souhaitée n’est pas une date.' };
   return null;
 }
 
-/** Ajoute un relecteur sans compte au brouillon, ou dit pourquoi non (vide, homonyme d'un compte, doublon). */
-export function addNamedReviewer(d: OpenDraft, people: readonly PersonChoice[] | null): { draft: OpenDraft; issue: FieldIssue | null } {
+/** Ajoute un relecteur au brouillon, ou dit pourquoi non (vide, doublon). */
+export function addNamedReviewer(d: OpenDraft): { draft: OpenDraft; issue: FieldIssue | null } {
   const name = normalizeReviewText(d.extra);
   if (name === '') return { draft: d, issue: { path: 'extra', message: 'Écrivez le nom du relecteur.' } };
   const next = { ...d, reviewers: [...d.reviewers, { accountId: null, name }], extra: '' };
-  const accounts = accountChoices(people).map((a) => ({ id: a.accountId, name: a.name, active: true }));
-  const check = checkReviewers(next.reviewers, accounts);
+  const check = checkReviewers(next.reviewers, []);
   return check.ok ? { draft: next, issue: null } : { draft: d, issue: { path: 'extra', message: check.message } };
-}
-
-/** Coche ou décoche un compte comme relecteur. */
-export function toggleAccountReviewer(d: OpenDraft, account: { accountId: string; name: string }): OpenDraft {
-  const has = d.reviewers.some((r) => r.accountId === account.accountId);
-  return { ...d, reviewers: has ? d.reviewers.filter((r) => r.accountId !== account.accountId) : [...d.reviewers, { accountId: account.accountId, name: account.name }] };
 }
 
 export function openParams(documentId: string, d: OpenDraft, versions: readonly VersionChoice[]): ApiParams<'docReview.open'> {

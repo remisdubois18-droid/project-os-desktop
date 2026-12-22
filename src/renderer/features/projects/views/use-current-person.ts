@@ -26,12 +26,12 @@ export async function readScreenScope(): Promise<ScreenScope> {
   }
 }
 
-/** Lecture une fois à l'ouverture de la vue, relue après un changement de compte ou d'espace. */
+/** Lecture une fois à l'ouverture de la vue, relue après un changement de profil ou d'espace. */
 export function useCurrentPerson(): ScreenScope {
   const q = useQuery(
     readScreenScope,
     [],
-    (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace' || x.entityKind === 'profile'),
+    (n) => n.some((x) => x.entityKind === 'workspace' || x.entityKind === 'profile'),
   );
   return q.data ?? { me: null, accountKey: null };
 }

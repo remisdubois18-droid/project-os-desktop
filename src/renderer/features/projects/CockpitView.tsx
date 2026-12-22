@@ -42,8 +42,6 @@ import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { describeProjectEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
 import { plural } from '../../components/text';
-import { PARTIAL_READ_DASHBOARD_NOTE } from '../../../core/finance/earned-value';
-import { useReadsEachItem } from './reads-each-item';
 import { committeeIndicators } from '../../../core/reports/report-values';
 import { EDITIONS_UNREAD_TEXT, editionIdsOf, editionsExcludedText, editionsOutOfProgress } from '../../../core/reports/edition-progress';
 import type { CommitteeIndicators } from '../../../core/contracts/api/reports';
@@ -108,8 +106,8 @@ function ViewListCard({ card, index, ctx }: { card: Extract<DashboardCardDef, { 
  * tableau « Temps » est en cours de lecture.
  */
 /**
- * Tranche l3-4 (L3.7-b, S31) : les mesures du jour en indicateurs de comité — unité, date d'arrêté, règle, exclusions et sources que
- * le compte lit. Aucun calcul ici : `committeeIndicators` (noyau) met en forme les mesures déjà calculées.
+ * Tranche l3-4 (L3.7-b, S31) : les mesures du jour en indicateurs de comité — unité, date d'arrêté, règle, exclusions et sources.
+ * Aucun calcul ici : `committeeIndicators` (noyau) met en forme les mesures déjà calculées.
  */
 function TodayIndicators({ set }: { set: CommitteeIndicators }) {
   return (
@@ -131,7 +129,7 @@ function TodayIndicators({ set }: { set: CommitteeIndicators }) {
   );
 }
 
-function ProgressMeasuresList({ m, timesLoading, indicators }: { m: ProgressMeasures; timesLoading: boolean; indicators: CommitteeIndicators | null }) {
+function ProgressMeasuresList({ m, timesLoading, indicators }: { m: ProgressMeasures; timesLoading: boolean; indicators: CommitteeIndicators }) {
   const pct = (r: number) => `${Math.round(r * 100)} %`;
   const qty = (n: number) => `${formatAmount(n)} ${m.unit ?? ''}`.trim();
   const reading = <span className="muted">Lecture des temps saisis…</span>;
@@ -188,7 +186,7 @@ function ProgressMeasuresList({ m, timesLoading, indicators }: { m: ProgressMeas
           </MoreHelp>
         </>
       )}
-      {!timesLoading && indicators && <TodayIndicators set={indicators} />}
+      {!timesLoading && <TodayIndicators set={indicators} />}
     </div>
   );
 }
@@ -362,7 +360,7 @@ function DashboardPersonalization({
               disabled={!prefs.canSave || !overlay}
               onClick={() =>
                 void prefs
-                  .reset(scope, build(cards.map((c) => ({ id: c.id, hidden: false }))))
+                  .reset(scope)
                   .then(() => setOpen(false))
                   .catch((e: Error) => toast.error('Impossible de revenir à la méthode', [e.message]))
               }
@@ -401,14 +399,12 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   const progressShown = (!composedIds || composedIds.includes(PROGRESS_CARD_ID)) && !(prefs?.dashboard(ctx.method.key)?.hidden.includes(PROGRESS_CARD_ID) ?? false);
   // ERG-11 : « En retard » montré ? (composition de la méthode, puis surcouche personnelle) — règle de « Prochaine action ».
   const overdueShown = (!composedIds || composedIds.includes('builtin:retards')) && !(prefs?.dashboard(ctx.method.key)?.hidden.includes('builtin:retards') ?? false);
-  // Tranche l3-5 (D-291 Q26) : éditions diffusées des points (`report.list`, réduit par le serveur aux documents lus, lecture permise
-  // seulement), retirées de l'avancement si elles ne portent aucun document attendu par la méthode (règle unique `editionsOutOfProgress`).
+  // Tranche l3-5 (D-291 Q26) : éditions diffusées des points (`report.list`), retirées de l'avancement si elles ne portent aucun document attendu par la méthode (règle unique `editionsOutOfProgress`).
   // Lecture en échec : rien n'est retiré, et l'encart le dit (choix de la session, à confirmer).
   const reports = useQuery(() => (progressShown ? call('report.list', { projectId: ctx.project.id }) : Promise.resolve(null)), [ctx.project.id, progressShown], concerns);
   const editionIds = reports.error ? '' : [...editionIdsOf(reports.data ?? [])].sort().join('\n');
   const excluded = useMemo(() => editionsOutOfProgress(ctx.method.definition, ctx.items, editionIds ? editionIds.split('\n') : []), [ctx.method.definition, ctx.items, editionIds]);
   const cockpit = useMemo(() => computeCockpit(ctx.method.definition, ctx.items, today, excluded), [ctx.method.definition, ctx.items, today, excluded]);
-  // Lectures facultatives : appelées seulement si le droit est acquis (lecture sans trace, MC69-U-2).
   const pending = useQuery(() => call('proposals.list', { projectId: ctx.project.id, status: ['pending'] }), [ctx.project.id], concerns);
   const recent = useQuery(() => call('history.list', { projectId: ctx.project.id, limit: 8 }), [ctx.project.id], concerns);
   const byId = useMemo(() => new Map(ctx.items.map((i) => [i.id, i])), [ctx.items]);
@@ -426,9 +422,9 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
       : phases.data === undefined
         ? <p className="muted small">{READ_LOADING}</p>
         : null;
-  // Mandat D-288, lot 3, point 7 : le tableau « Temps » (prévu, réalisé, reste) n'est lu que si la méthode suit la charge. Le service ne
-  // rend que les éléments que le compte lit, avec un réalisé cumulé par élément. Lecture non permise (`null`) ou en échec (`times.error`,
-  // y compris après une lecture réussie : l'ancien tableau n'est plus montré) : non lu, et dit ; jamais lu comme un zéro ni « en cours ».
+  // Mandat D-288, lot 3, point 7 : le tableau « Temps » (prévu, réalisé, reste) n'est lu que si la méthode suit la charge.
+  // Lecture en échec (`times.error`, y compris après une lecture réussie : l'ancien tableau n'est plus montré) : non lu, et dit ;
+  // jamais lu comme un zéro ni « en cours ».
   const tracksLoad = !!resolveFinanceConfig(ctx.method.definition).config?.workload;
   const times = useQuery(
     () => (tracksLoad && progressShown ? call('timesheets.summary', { projectId: ctx.project.id }) : Promise.resolve(null)),
@@ -438,13 +434,8 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   const timesRead = times.error ? null : (times.data ?? null);
   const timesLoading = tracksLoad && !times.error && times.data === undefined;
   const measures = useMemo(() => computeProgressMeasures(ctx.method.definition, ctx.items, timesRead, excluded), [ctx.method.definition, ctx.items, timesRead, excluded]);
-  // Tranche l3-4 : mêmes mesures en indicateurs de comité du jour ; sources « que votre compte lit » s'il ne lit pas chaque élément
-  // (aide commune `useReadsEachItem`, la même que la phrase sous le titre du tableau de bord).
-  const readsEach = useReadsEachItem(ctx.project);
-  const indicators = useMemo(
-    () => (readsEach === null ? null : committeeIndicators({ asOf: today, progress: measures.done, measures, readerPartial: !readsEach })),
-    [today, measures, readsEach],
-  );
+  // Tranche l3-4 : mêmes mesures en indicateurs de comité du jour.
+  const indicators = useMemo(() => committeeIndicators({ asOf: today, progress: measures.done, measures, readerPartial: false }), [today, measures]);
 
   // UX-N06 (C5) : barres des types d'actions et de livrables en tête (au plus deux autres types sinon), le reste replié.
   const mainTraits = new Set(ctx.method.definition.objectTypes.filter((t) => t.traits.includes('action') || t.traits.includes('deliverable')).map((t) => t.key));
@@ -609,7 +600,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
       </DashboardCard>
     ),
     propositions: () => (
-      <DashboardCard title="Propositions à valider" count={pending.error || pending.data === undefined ? undefined : (pending.data?.length ?? 0)} testId="propositions" empty={!pending.error && !!pending.data && pending.data.length === 0}>
+      <DashboardCard title="Propositions à valider" count={pending.error || pending.data === undefined ? undefined : pending.data.length} testId="propositions" empty={!pending.error && !!pending.data && pending.data.length === 0}>
         {pending.error ? (
           <ReadFailed what="les propositions du projet" error={pending.error} onRetry={pending.reload} testId="propositions-non-lues" />
         ) : pending.data && pending.data.length > 0 ? (
@@ -628,7 +619,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
           </ul>
         ) : (
           <p className="muted small">
-            {pending.data === null ? 'Votre compte ne lit pas les propositions de ce projet.' : pending.data === undefined ? READ_LOADING : 'Aucune proposition en attente de validation.'}
+            {pending.data === undefined ? READ_LOADING : 'Aucune proposition en attente de validation.'}
           </p>
         )}
       </DashboardCard>
@@ -654,7 +645,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
             })}
           </ul>
         ) : (
-          <p className="muted small">{recent.data === null ? 'Votre compte ne lit pas l’historique de ce projet.' : recent.data === undefined ? READ_LOADING : 'Aucune activité.'}</p>
+          <p className="muted small">{recent.data === undefined ? READ_LOADING : 'Aucune activité.'}</p>
         )}
       </DashboardCard>
     ),
@@ -784,17 +775,9 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
 
 /** Tableau de bord : le corps actuel, puis (T8) la section de répartition des cartes du tableau, qui n'est pas un encart de la méthode. */
 export function CockpitView({ ctx }: { ctx: ProjectContext }) {
-  // EQUIPE-DROITS, relance 1 de 1b, décision (f) : mêmes compteurs que le tableau de bord exporté (BAO-16), même phrase sous le titre pour un
-  // compte qui ne lit pas chaque élément du projet (aide commune, sans trace) ; imprimée avec le tableau.
-  const readsEach = useReadsEachItem(ctx.project);
   return (
     <div data-print-root="dashboard">
       <PrintHeading title={`Tableau de bord — ${ctx.project.code ? `${ctx.project.code} — ` : ''}${ctx.project.name}`} subtitle={`Imprimé le ${formatDateFr(toIsoDate(new Date()))}`} />
-      {readsEach === false && !ctx.project.copy && (
-        <p className="small muted" role="note" data-testid="dashboard-partial-read">
-          {PARTIAL_READ_DASHBOARD_NOTE}
-        </p>
-      )}
       <div className="screen-export-bar" data-print-hide="">
         <DashboardExportButton project={ctx.project} definition={ctx.method.definition} moduleData={ctx.moduleData} />
         <PrintButton root="dashboard" />

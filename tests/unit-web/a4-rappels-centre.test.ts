@@ -74,13 +74,13 @@ describe('groupes du centre', () => {
 
 describe('panneau « Rappels du jour » (rendu statique)', () => {
   const settings = { available: true, enabled: true, frequency: 'launch' as const, hour: 9, background: false };
-  const render = (r: Reminders, s = settings, extra: { skipped?: { projects: number; failed: number; phases: number } } = {}) =>
+  const render = (r: Reminders, s = settings, extra: { skipped?: { failed: number; phases: number } } = {}) =>
     renderToStaticMarkup(
       createElement(ReminderPanel, {
         reminders: r,
         today: '2026-10-28',
         settings: s,
-        skipped: extra.skipped ?? { projects: 0, failed: 0, phases: 0 },
+        skipped: extra.skipped ?? { failed: 0, phases: 0 },
         onOpen: () => undefined,
         onSettings: () => undefined,
         settingsError: null,
@@ -126,8 +126,7 @@ describe('panneau « Rappels du jour » (rendu statique)', () => {
   });
 
   it('lectures sautées : dites au lieu d’une liste vide trompeuse', () => {
-    const html = render(reminders([]), settings, { skipped: { projects: 2, failed: 1, phases: 0 } });
-    expect(html).toContain('Votre compte ne lit pas 2 projets : leurs rappels ne sont pas comptés.');
+    const html = render(reminders([]), settings, { skipped: { failed: 1, phases: 0 } });
     expect(html).toContain('La lecture de 1 projet a échoué : ses rappels ne sont pas comptés.');
     expect(html).not.toContain(REMINDERS_EMPTY);
   });

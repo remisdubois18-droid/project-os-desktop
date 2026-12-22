@@ -2,7 +2,7 @@
  * Documents attendus d'une étape, ou de la fin du projet, dans le Studio (SM-17, §7, §17, D-139 Q-FOURNI). Un document a un nom, une
  * obligation (« Obligatoire » : le passage est refusé tant qu'il n'est pas fourni ; « Facultatif » : jamais), une catégorie et, s'il y en
  * a, le point de validation qui le demande ; sans point, il est contrôlé à la sortie de l'étape (à la clôture pour la fin du projet).
- * Sans droit d'écrire, rien ne s'édite : tout reste écrit. Aucune clé ni aucun identifiant à l'écran.
+ * Aucune clé ni aucun identifiant à l'écran.
  * Mandat D-288 (L2.4-a) : « Preuve exigée au jalon » — déclaration simple (par défaut, comportement d'avant), pièce obligatoire,
  * version identifiée ou visas nominatifs des rôles choisis, sur la version courante ou la version validée. Tranche j2b (D-291, Q14) :
  * au niveau « visas », l'auteur peut cocher « Un visa « Favorable avec réserves » ne suffit pas » (non coché : il suffit, comme avant).
@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { linkedTemplate, templateChoices } from '../../../core/documents/template-serving';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { Deliverable, DeliverableEvidence, EvidenceLevel, VisaTarget } from '../../../core/contracts/method-v2';
-import { EVIDENCE_LABELS, evidenceOf, RESERVES_EXCLUDED_LABEL, VISA_TARGET_LABELS, withDeliverableEvidence } from '../../../core/domain/obligations';
+import { EVIDENCE_LABELS, evidenceOf, RESERVES_EXCLUDED_LABEL, withDeliverableEvidence } from '../../../core/domain/obligations';
 import {
   addCategory,
   addDeliverable,
@@ -27,43 +27,27 @@ import {
 import { call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button } from '../../components/ui';
-import { useCan } from './ArchiveDialogs';
 
 const OBLIGATION_LABELS = { required: 'Obligatoire', optional: 'Facultatif' } as const;
 const EXIT_CHOICE = 'La sortie de l’étape';
 const LEVELS: readonly EvidenceLevel[] = ['state', 'file', 'version', 'visa'];
 
-/** Preuve exigée au jalon en toutes lettres (mandat D-288, L2.4-a) ; déclaration simple : rien à dire (comportement d'avant). */
-export function evidenceText(def: MethodDefinition, d: Deliverable): string | null {
-  const e = evidenceOf(d);
-  if (e.level === 'state') return null;
-  if (e.level !== 'visa') return EVIDENCE_LABELS[e.level];
-  const label = (key: string) => (def.projectRoles ?? []).find((r) => r.key === key)?.label ?? 'rôle absent de la méthode';
-  const reserves = e.reserves === 'excluded' ? ` — ${RESERVES_EXCLUDED_LABEL}` : '';
-  return `${EVIDENCE_LABELS.visa} (${e.visaRoles.map(label).join(', ') || 'aucun rôle'}) ${VISA_TARGET_LABELS[e.visaOf]}${reserves}`;
-}
-
-export function StepDeliverables({ def, stepKey, canEdit, onChange }: { def: MethodDefinition; stepKey: string | null; canEdit: boolean; onChange: (def: MethodDefinition) => void }) {
+export function StepDeliverables({ def, stepKey, onChange }: { def: MethodDefinition; stepKey: string | null; onChange: (def: MethodDefinition) => void }) {
   // Dernier refus ou dernière information de l'écran : il disparaît à l'action suivante.
   const [refusal, setRefusal] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [newCategory, setNewCategory] = useState('');
   // Modèles de document de la méthode (module Documents) : le lien d'un modèle à un document attendu n'est jamais dans la définition.
   const templates = useQuery(() => call('documents.listTemplates', { methodKey: def.key }), [def.key]);
-  const canLink = useCan('documents.setDeliverableTemplate');
   const documents = deliverablesAt(def, stepKey);
   const categories = def.deliverableCategories ?? [];
   const types = documentTypes(def);
   const choices = stepKey === null ? [] : pointChoices(def, stepKey);
-  const categoryName = (d: Deliverable) => categories.find((c) => c.id === d.category)?.label;
-  const pointName = (d: Deliverable) => choices.find((p) => p.id === d.point)?.label;
   const apply = (next: MethodDefinition) => {
     setRefusal(null);
     setNotice(null);
     onChange(next);
   };
-  // Lecture seule et rien à dire : la liste des sortes d'élément attendues de l'étape (`StepPanel`) reste seule.
-  if (!canEdit && documents.length === 0) return null;
   const link = (d: Deliverable, templateId: string) => {
     setRefusal(null);
     setNotice(null);
@@ -99,17 +83,6 @@ export function StepDeliverables({ def, stepKey, canEdit, onChange }: { def: Met
       )}
       {documents.length === 0 && <p className="muted small">{stepKey === null ? 'Aucun document attendu à la fin du projet.' : 'Aucun document nommé : ajoutez-en un ci-dessous.'}</p>}
       {documents.map((d, j) => {
-        if (!canEdit) {
-          return (
-            <p key={d.id} className="small" data-document={j + 1}>
-              <strong>{d.label}</strong> — {OBLIGATION_LABELS[d.obligation]}
-              {categoryName(d) ? ` — ${categoryName(d)}` : ''}
-              {pointName(d) ? ` — demandé pour « ${pointName(d)} »` : ''}
-              {evidenceText(def, d) ? ` — preuve exigée : ${evidenceText(def, d)}` : ''}
-              {linkedTemplate(templates.data ?? [], d.id) ? ` — modèle « ${linkedTemplate(templates.data ?? [], d.id)!.name} »` : ''}
-            </p>
-          );
-        }
         return (
           <fieldset key={d.id} className="studio-card studio-document" data-document={j + 1}>
             <legend>
@@ -163,19 +136,17 @@ export function StepDeliverables({ def, stepKey, canEdit, onChange }: { def: Met
                   </select>
                 </label>
               )}
-              {canLink && (
-                <label className="studio-inline-label">
-                  Modèle de document{' '}
-                  <select aria-label={`Modèle de document du document « ${d.label} »`} value={linkedTemplate(templates.data ?? [], d.id)?.id ?? ''} onChange={(e) => link(d, e.target.value)}>
-                    <option value="">Aucun</option>
-                    {templateChoices(templates.data ?? [], { methodKey: def.key, typeKey: d.typeKey }).map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
+              <label className="studio-inline-label">
+                Modèle de document{' '}
+                <select aria-label={`Modèle de document du document « ${d.label} »`} value={linkedTemplate(templates.data ?? [], d.id)?.id ?? ''} onChange={(e) => link(d, e.target.value)}>
+                  <option value="">Aucun</option>
+                  {templateChoices(templates.data ?? [], { methodKey: def.key, typeKey: d.typeKey }).map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <label className="studio-inline-label">
                 Preuve exigée au jalon{' '}
                 <select
@@ -265,58 +236,56 @@ export function StepDeliverables({ def, stepKey, canEdit, onChange }: { def: Met
           </fieldset>
         );
       })}
-      {canEdit && (
-        <>
-          <p>
+      <>
+        <p>
+          <Button
+            size="sm"
+            onClick={() => {
+              const r = addDeliverable(def, stepKey);
+              if ('refused' in r) setRefusal(r.refused);
+              else apply(r.def);
+            }}
+          >
+            Ajouter un document
+          </Button>
+        </p>
+        <details className="studio-categories">
+          <summary>Catégories de documents</summary>
+          {categories.length === 0 && <p className="muted small">Aucune catégorie.</p>}
+          {categories.map((c) => (
+            <p key={c.id} className="studio-inline-label">
+              <input aria-label={`Nom de la catégorie « ${c.label} »`} value={c.label} maxLength={120} onChange={(e) => apply(renameCategory(def, c.id, e.target.value))} />{' '}
+              <Button
+                size="sm"
+                aria-label={`Retirer la catégorie « ${c.label} »`}
+                onClick={() => {
+                  const r = removeCategory(def, c.id);
+                  apply(r.def);
+                  if (r.released.length > 0) setNotice(`Catégorie « ${c.label} » retirée : ${r.released.map((x) => `« ${x} »`).join(', ')} n’a plus de catégorie.`);
+                }}
+              >
+                Retirer la catégorie
+              </Button>
+            </p>
+          ))}
+          <p className="studio-inline-label">
+            <input aria-label="Nom de la nouvelle catégorie" value={newCategory} maxLength={120} onChange={(e) => setNewCategory(e.target.value)} />{' '}
             <Button
               size="sm"
               onClick={() => {
-                const r = addDeliverable(def, stepKey);
+                const r = addCategory(def, newCategory);
                 if ('refused' in r) setRefusal(r.refused);
-                else apply(r.def);
+                else {
+                  setNewCategory('');
+                  apply(r.def);
+                }
               }}
             >
-              Ajouter un document
+              Ajouter une catégorie
             </Button>
           </p>
-          <details className="studio-categories">
-            <summary>Catégories de documents</summary>
-            {categories.length === 0 && <p className="muted small">Aucune catégorie.</p>}
-            {categories.map((c) => (
-              <p key={c.id} className="studio-inline-label">
-                <input aria-label={`Nom de la catégorie « ${c.label} »`} value={c.label} maxLength={120} onChange={(e) => apply(renameCategory(def, c.id, e.target.value))} />{' '}
-                <Button
-                  size="sm"
-                  aria-label={`Retirer la catégorie « ${c.label} »`}
-                  onClick={() => {
-                    const r = removeCategory(def, c.id);
-                    apply(r.def);
-                    if (r.released.length > 0) setNotice(`Catégorie « ${c.label} » retirée : ${r.released.map((x) => `« ${x} »`).join(', ')} n’a plus de catégorie.`);
-                  }}
-                >
-                  Retirer la catégorie
-                </Button>
-              </p>
-            ))}
-            <p className="studio-inline-label">
-              <input aria-label="Nom de la nouvelle catégorie" value={newCategory} maxLength={120} onChange={(e) => setNewCategory(e.target.value)} />{' '}
-              <Button
-                size="sm"
-                onClick={() => {
-                  const r = addCategory(def, newCategory);
-                  if ('refused' in r) setRefusal(r.refused);
-                  else {
-                    setNewCategory('');
-                    apply(r.def);
-                  }
-                }}
-              >
-                Ajouter une catégorie
-              </Button>
-            </p>
-          </details>
-        </>
-      )}
+        </details>
+      </>
     </div>
   );
 }

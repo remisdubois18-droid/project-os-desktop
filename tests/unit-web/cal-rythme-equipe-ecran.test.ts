@@ -32,8 +32,8 @@ const baseTeam: WorkcalTeam = { source: 'team', rhythm: MON_FRI, rhythms: [], cl
 const dated: WorkcalTeam = { ...baseTeam, rhythms: [{ from: '2031-09-08', rhythm: MON_THU }] };
 const TODAY = '2031-09-15';
 const stateOf = (team: WorkcalTeam, withdrawn: WorkcalWithdrawn[] = []): WorkcalState => ({ team, people: [], project: null, withdrawn, holidaysConfirmed: true, self: { name: 'Camille' } });
-function view(team: WorkcalTeam, admin = true, withdrawn: WorkcalWithdrawn[] = []): WorkcalView {
-  return { state: stateOf(team, withdrawn), canEditTeam: admin, calendarOf: () => { throw new Error('non lu'); } };
+function view(team: WorkcalTeam, withdrawn: WorkcalWithdrawn[] = []): WorkcalView {
+  return { state: stateOf(team, withdrawn), calendarOf: () => { throw new Error('non lu'); } };
 }
 const props = (v: WorkcalView, over: Partial<WorkDaysViewProps> = {}): WorkDaysViewProps => ({
   view: v, draft: draftOfTeam(v.state.team, TODAY), today: TODAY, year: 2031, busy: false, error: null, problem: null, saved: false, onDraft: () => undefined, onYear: () => undefined, onSave: () => undefined, ...over,
@@ -145,7 +145,7 @@ describe('CAL-k : écran', () => {
   });
   it('rythme retiré : montré « retiré » avec « Rétablir »', () => {
     const w = withdrawnRhythm('2031-09-08', MON_THU);
-    const out = html(props(view(baseTeam, true, [w])));
+    const out = html(props(view(baseTeam, [w])));
     expect(out).toContain('À partir du 8 septembre 2031 : lundi, mardi, mercredi, jeudi — retiré');
     expect(out).toContain('aria-label="Rétablir le rythme à partir du 8 septembre 2031"');
   });
@@ -157,15 +157,6 @@ describe('CAL-k : écran', () => {
     expect(html(props(view(dated), { draft: removeRhythm(draftOfTeam(dated, TODAY), '2031-09-08') }))).toContain(REMOVED_STARTED_NOTE);
     expect(html(props(view(dated), { draft: removeRhythm(draftOfTeam(dated, TODAY), '2031-09-08'), today: '2031-09-01' }))).not.toContain(REMOVED_STARTED_NOTE);
     expect(html(props(view(dated)))).not.toContain(REMOVED_STARTED_NOTE);
-    // D-174 : un compte qui ne peut pas changer le rythme ne lit pas « cochez d’autres jours ».
-    expect(html(props(view(baseTeam, false)))).toContain('Le rythme de l’équipe est le même pour tous les jours.');
-    expect(html(props(view(baseTeam, false)))).not.toContain('cochez d’autres jours');
     expect(html(props(view(baseTeam)))).toContain('cochez d’autres jours');
-  });
-  it('qui n’est pas Administrateur voit la liste sans pouvoir rien changer', () => {
-    const out = html(props(view(dated, false)));
-    expect(out).toContain('À partir du 8 septembre 2031');
-    expect(out).not.toContain('Retirer le rythme');
-    expect(out).not.toMatch(/<input(?![^>]*disabled)[^>]*type="(checkbox|date)"/);
   });
 });

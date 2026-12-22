@@ -1,8 +1,7 @@
 /**
  * Section « À replanifier » de l'onglet « Temps » (BAO-4, R-d, UC-18) — présentation seule, sans lecture ni écriture : la liste et les
- * propositions viennent de `buildReplan`, le droit d'appliquer de `loadReplan` (aperçu des droits : `'yes'` seulement). Sans ce droit
- * (`canApply` faux : aucun droit, droit partiel, projet non modifiable), **aucun bouton « Appliquer »** : les propositions se lisent, une
- * phrase dit à qui revient le changement. Séparée pour l'essai de rendu (relecture m6).
+ * propositions viennent de `buildReplan`, Projet non modifiable (`canApply` faux) : **aucun bouton
+ * « Appliquer »**, les propositions se lisent et une phrase dit pourquoi. Séparée pour l'essai de rendu (relecture m6).
  */
 import type { ApiError } from '../../api/client';
 import { formatDateFr } from '../../../core/domain/dates';
@@ -72,7 +71,7 @@ export function ReplanView({ ids, text, entries, canApply, unit, asOf, busy, err
       </ul>
       {!canApply && (
         <p className="muted small" role="note" data-timesheets="a-replanifier-lecture">
-          Vous lisez ces propositions ; changer la date d’un élément revient à un compte qui peut modifier les éléments de ce projet.
+          Ce projet ne se modifie plus : ces propositions se lisent, elles ne s’appliquent pas.
         </p>
       )}
     </section>

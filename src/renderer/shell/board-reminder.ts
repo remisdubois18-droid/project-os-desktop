@@ -11,7 +11,7 @@ import { computeBoardCardReminders, normalizeBoardLead } from '../../core/remind
 import { call } from '../api/client';
 import { loadRemindersShared, localToday } from '../features/reminders/data';
 
-/** `SupersededLoadError` de `components/permissions` (reconnue par son nom). */
+/** `SupersededLoadError` de `api/load-generations` (reconnue par son nom). */
 const isSuperseded = (e: unknown): boolean => e instanceof Error && e.name === 'SupersededLoadError';
 
 export interface BoardCounts {

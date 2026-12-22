@@ -9,7 +9,6 @@ import type { ProjectSummary } from '../../../core/contracts/entities';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Button, EmptyState, ErrorBanner, Modal, formatDateTime } from '../../components/ui';
 import {
-  NO_RESTORE_PROJECT_RIGHT,
   PURGE_PROJECT_BUTTON,
   PURGE_PROJECT_CONFIRM_LABEL,
   PURGE_PROJECT_LINES,
@@ -44,16 +43,14 @@ export function ProjectsNoticeRegion({ message }: { message: string }) {
   );
 }
 
-/** Tableau (présentation seule, rendu statique testé). `canRestore` : droit par projet ; sans droit, une phrase remplace le bouton. */
+/** Tableau (présentation seule, rendu statique testé). */
 export function TrashedProjectsTable({
   projects,
-  canRestore,
   busyId,
   onRestore,
   onPurge,
 }: {
   projects: readonly ProjectSummary[];
-  canRestore: (projectId: string) => boolean;
   busyId: string | null;
   onRestore: (project: ProjectSummary) => void;
   onPurge?: (project: ProjectSummary) => void;
@@ -76,7 +73,6 @@ export function TrashedProjectsTable({
             </thead>
             <tbody>
               {rows.map((p) => {
-                const allowed = canRestore(p.id);
                 const busy = busyId === p.id;
                 return (
                   <tr key={p.id} data-project-id={p.id}>
@@ -88,23 +84,17 @@ export function TrashedProjectsTable({
                       le {formatDateTime(p.deletedAt ?? p.updatedAt)} par {p.updatedBy}
                     </td>
                     <td className="ptrash-action">
-                      {allowed ? (
-                        <>
-                          <Button size="sm" aria-label={`Restaurer ${p.name}`} aria-disabled={busy ? 'true' : undefined} onClick={() => !busy && onRestore(p)}>
-                            {busy ? 'Restauration…' : 'Restaurer'}
+                      <Button size="sm" aria-label={`Restaurer ${p.name}`} aria-disabled={busy ? 'true' : undefined} onClick={() => !busy && onRestore(p)}>
+                        {busy ? 'Restauration…' : 'Restaurer'}
+                      </Button>
+                      {onPurge &&
+                        (p.status === 'active' ? (
+                          <Button size="sm" variant="danger" aria-label={`Effacer définitivement ${p.name}`} disabled={busy} onClick={() => onPurge(p)}>
+                            {PURGE_PROJECT_BUTTON}
                           </Button>
-                          {onPurge &&
-                            (p.status === 'active' ? (
-                              <Button size="sm" variant="danger" aria-label={`Effacer définitivement ${p.name}`} disabled={busy} onClick={() => onPurge(p)}>
-                                {PURGE_PROJECT_BUTTON}
-                              </Button>
-                            ) : (
-                              <span className="muted small"> {PURGE_PROJECT_NOT_ACTIVE}</span>
-                            ))}
-                        </>
-                      ) : (
-                        <span className="muted small">{NO_RESTORE_PROJECT_RIGHT}</span>
-                      )}
+                        ) : (
+                          <span className="muted small"> {PURGE_PROJECT_NOT_ACTIVE}</span>
+                        ))}
                     </td>
                   </tr>
                 );
@@ -120,13 +110,11 @@ export function TrashedProjectsTable({
 /** Restaure un projet supprimé : succès → message de la région d'annonce de la page, focus à la ligne suivante ou au titre. */
 export function TrashedProjects({
   projects,
-  canRestore,
   announce,
   focusTitle,
   onErased,
 }: {
   projects: readonly ProjectSummary[];
-  canRestore: (projectId: string) => boolean;
   announce: (message: string) => void;
   focusTitle: () => void;
   /** D-421 (SEC-N15) : instant de l'effacement définitif, pour que la page dise quelles sauvegardes en gardent une copie. */
@@ -163,7 +151,7 @@ export function TrashedProjects({
   return (
     <div ref={box}>
       <ErrorBanner error={error} />
-      <TrashedProjectsTable projects={projects} canRestore={canRestore} busyId={busyId} onRestore={(p) => void restore(p)} onPurge={setPurging} />
+      <TrashedProjectsTable projects={projects} busyId={busyId} onRestore={(p) => void restore(p)} onPurge={setPurging} />
       {purging && (
         <PurgeProjectDialog
           project={purging}

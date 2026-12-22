@@ -15,11 +15,11 @@ export const BACKGROUND_NOTE = 'Fermer la fenêtre la range dans la zone de noti
 export const STATION_NOTE = 'Ce réglage vaut pour ce poste.';
 export const SETTINGS_UNAVAILABLE = 'Les réglages des notifications de bureau ne sont disponibles que dans l’application de bureau.';
 
-/** Jours de travail non lus : le compte retombe en jours du calendrier, et l'écran le dit (D-162, CAL-e). */
-export const WORKDAYS_UNREAD = 'Les jours de travail ne sont pas lus par ce compte : les nombres de jours restent comptés en jours du calendrier.';
+/** Jours de travail non lus : les nombres retombent en jours du calendrier, et l'écran le dit (D-162, CAL-e). */
+export const WORKDAYS_UNREAD = 'Les jours de travail n’ont pas pu être lus : les nombres de jours restent comptés en jours du calendrier.';
 /** Phrase de transition (D-162) : ce que comptent les rappels, et avec les jours de qui. Affichée par le centre (Demande 28). */
 export const WORKDAYS_NOTE =
-  'Les échéances et les retards sont comptés en jours de travail : ceux de la personne responsable si votre compte les lit, sinon ceux de l’équipe.';
+  'Les échéances et les retards sont comptés en jours de travail : ceux de la personne responsable s’ils sont renseignés, sinon ceux de l’équipe.';
 
 export const GROUP_LABELS: Record<ReminderGroupKey, string> = {
   overdue: 'En retard',
@@ -103,17 +103,13 @@ export function lineRoute(line: ReminderLine): Route {
 }
 
 export interface Skipped {
-  /** Projets dont les éléments ne sont pas lus (droit manquant). */
-  projects: number;
   /** Projets dont la lecture a échoué. */
   failed: number;
   /** Projets à phases dont la sortie de phase n'est pas lue. */
   phases: number;
-  /** La liste des projets elle-même n'est pas lue. */
-  list?: boolean;
   /** Projets dont la marque « Terminé » des cartes n'est pas lue (TL1B) : leurs cartes ne sont pas rappelées. Absent : aucun. */
   doneUnread?: number;
-  /** Les jours de travail ne sont pas lus par ce compte : les nombres de jours restent en jours du calendrier (CAL-e). */
+  /** Les jours de travail n'ont pas pu être lus : les nombres de jours restent en jours du calendrier (CAL-e). */
   workdaysUnread?: boolean;
   /** CAL-i : noms des projets tenus par un prêt, comptés avec les jours de travail portés par le prêt. */
   carried?: string[];
@@ -121,19 +117,17 @@ export interface Skipped {
   carriedUnread?: string[];
 }
 
-export const NO_SKIPPED: Skipped = { projects: 0, failed: 0, phases: 0 };
+export const NO_SKIPPED: Skipped = { failed: 0, phases: 0 };
 
 /** Lectures manquantes, dites (jamais une liste vide trompeuse). */
 export function skippedMessages(s: Skipped): string[] {
   const own = (n: number) => (n === 1 ? 'ses' : 'leurs');
   return [
-    ...(s.list ? ['Votre compte ne peut pas lister les projets : aucun rappel n’est calculé.'] : []),
-    ...(s.projects > 0 ? [`Votre compte ne lit pas ${plural(s.projects, 'projet', 'projets')} : ${own(s.projects)} rappels ne sont pas comptés.`] : []),
     ...(s.failed > 0 ? [`La lecture de ${plural(s.failed, 'projet', 'projets')} a échoué : ${own(s.failed)} rappels ne sont pas comptés.`] : []),
     ...(s.phases > 0 ? [`Les sorties d’étape de ${plural(s.phases, 'projet', 'projets')} ne sont pas lues.`] : []),
     ...(s.workdaysUnread ? [WORKDAYS_UNREAD] : []),
     ...(s.carried ?? []).map((n) => `Projet « ${n} » : compté avec les jours de travail portés par le prêt.`),
     ...(s.carriedUnread ?? []).map((n) => `Projet « ${n} » : ses jours de travail portés ne se lisent pas ; ses rappels restent en jours du calendrier.`),
-    ...((s.doneUnread ?? 0) > 0 ? [`Votre compte ne lit pas les cartes terminées de ${plural(s.doneUnread!, 'projet', 'projets')} : ${(s.doneUnread ?? 0) === 1 ? 'ses' : 'leurs'} cartes ne sont pas rappelées.`] : []),
+    ...((s.doneUnread ?? 0) > 0 ? [`Les cartes terminées de ${plural(s.doneUnread!, 'projet', 'projets')} n’ont pas pu être lues : ${own(s.doneUnread!)} cartes ne sont pas rappelées.`] : []),
   ];
 }

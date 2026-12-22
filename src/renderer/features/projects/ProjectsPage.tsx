@@ -6,15 +6,13 @@ import { toIsoDate } from '../../../core/domain/dates';
 import { matchesProjectSearch, searchFieldShown } from '../../../core/domain/project-marks';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { Badge, Button, EmptyState, Spinner } from '../../components/ui';
-import { readProjectRights } from '../../components/permissions';
+import { Badge, Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { plural } from '../../components/text';
 import { projectsFilterOf, useNavigation } from '../../shell/navigation';
 import { copyScopeCount, isCopy, neutralDateTime } from './copy-text';
 import { ModulePanels } from './module-panels';
 // Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
 const NewProjectWizard = lazyScreen(() => import('./NewProjectWizard'), 'NewProjectWizard');
-import { ListErrorNotice } from './partial-read-notice';
 import { TrashedProjects, ProjectsNoticeRegion, takeProjectsNotice } from './TrashedProjects';
 import { trashedChipLabel, trashedProjects, TRASHED_LIST_TITLE } from './project-trash-model';
 import { NewBoardField } from './NewBoardField';
@@ -23,7 +21,6 @@ import { FROM_MODEL_ENTRY } from './new-from-model-messages';
 import { NEW_BOARD } from './new-board-messages';
 import { FavoriteStar, FAVORITES_TITLE_ID, MarksReason, ProjectMarksBlocks } from './ProjectMarks';
 import { ProjectSearchField } from './ProjectSearchField';
-import { CARD_PARTIAL_READ, readsEachItem } from './reads-each-item';
 import { FAVORITE_FAILED, FAVORITES_FULL, LIST_TITLE, RECENT_CLEARED, cutName, favoriteAnnounced } from './project-marks-messages';
 import { useProjectMarks } from './use-project-marks';
 import { ProjectCopyDialog } from './project-copy/ProjectCopyDialog';
@@ -78,15 +75,14 @@ export function ProjectsPage() {
     boardTrigger.current = e.currentTarget;
     setNewBoard(true);
   };
-  // Retards par projet (R1) : calcul du noyau servi par `portfolio.overview`, appelé seulement si le droit est acquis
-  // (lecture sans trace, MC69-U-2) ; sinon les cartes restent sans mention (aucun calcul refait à l'écran).
+  // Retards par projet (R1) : calcul du noyau servi par `portfolio.overview` ; aucun calcul refait à l'écran.
   const overview = useQuery(() => call('portfolio.overview', { today: toIsoDate(new Date()), includeClosed: filter !== 'active' }), [filter]);
   const overdueByProject = useMemo(() => {
     const map = new Map<string, number>();
     for (const row of overview.data?.rows ?? []) if (row.overdue.applicable) map.set(row.projectId, row.overdue.value.length);
     return map;
   }, [overview.data]);
-  // Projets supprimés (A5), après les lectures existantes : lus sans trace ; un compte qui ne peut pas les restaurer n'en reçoit aucun.
+  // Projets supprimés (A5), après les lectures existantes.
   const trashed = useQuery(() => call('projects.list', { deleted: 'only' }), []);
   const trashedList = useMemo(() => trashedProjects(Array.isArray(trashed.data) ? trashed.data : []), [trashed.data]);
   const [notice, setNotice] = useState('');
@@ -111,38 +107,19 @@ export function ProjectsPage() {
   useEffect(() => {
     if (filter === 'trashed' && trashed.data && trashedList.length === 0) setFilter('active');
   }, [filter, trashed.data, trashedList.length]);
-  const rightsOf = useQuery(
-    async () => {
-      if (trashedList.length === 0) return {} as Record<string, boolean>;
-      const rights = await readProjectRights(['projects.restore']);
-      const out: Record<string, boolean> = {};
-      for (const p of trashedList) out[p.id] = (await rights.forProject(p.id))('projects.restore');
-      return out;
-    },
-    [trashedList.map((p) => p.id).join(',')],
-  );
   // Lectures de T9a placées après les lectures existantes (l'ordre des lectures de la page ne change pas).
   const marks = useProjectMarks();
-  const everyone = useQuery(() => call('projects.list', {}).then((r) => r ?? ([] as ProjectSummary[])).catch(() => [] as ProjectSummary[]), []);
+  const everyone = useQuery(() => call('projects.list', {}).catch(() => [] as ProjectSummary[]), []);
 
   const listed = filter === 'trashed' ? [] : (projects.data ?? []);
   const fieldShown = filter !== 'trashed' && searchFieldShown(listed.length);
   const searchText = fieldShown ? query : '';
   const searching = searchText.trim() !== '';
   const shown = searching ? listed.filter((p) => matchesProjectSearch(searchText, p)) : listed;
-  // EQUIPE-DROITS 1b-suite (m6, suite de (f)) : le compte lit-il chaque élément de chaque projet montré (cartes, favoris, récents) ? Aide
-  // commune, lue sans trace après les lectures existantes ; une lecture en échec vaut non (au plus prudent). Sans réponse : aucun nombre.
-  const cardIds = [...new Set([...listed, ...(everyone.data ?? [])].filter((p) => !isCopy(p)).map((p) => p.id))].sort().join(',');
-  const readsEachRead = useQuery(
-    async () => new Map(await Promise.all(cardIds.split(',').filter((id) => id !== '').map(async (id) => [id, await readsEachItem({ id }).catch(() => false)] as const))),
-    [cardIds],
-    (notices) => notices.some((n) => n.entityKind.startsWith('access') || n.entityKind === 'workspace'),
-  );
-  const readsEachBy = readsEachRead.data ?? new Map<string, boolean>();
   const onlyClosedExist = (everyone.data ?? []).some((p) => p.status !== 'active' && p.handedBack === undefined);
   const byId = useMemo(() => new Map((everyone.data ?? []).map((p) => [p.id, p] as const)), [everyone.data]);
   const knownIds = useMemo(() => new Set(byId.keys()), [byId]);
-  // Un identifiant qu'aucune liste ne montre (projet supprimé, projet que le compte ne lit plus) est ignoré, sans le dire.
+  // Un identifiant qu'aucune liste ne montre (projet supprimé) est ignoré, sans le dire.
   const favoriteProjects = marks.favorites.map((id) => byId.get(id)).filter((p): p is ProjectSummary => !!p);
   const recentProjects = marks.recent.map((id) => byId.get(id)).filter((p): p is ProjectSummary => !!p);
   const showBlocks = filter !== 'trashed' && !searching;
@@ -235,8 +212,7 @@ export function ProjectsPage() {
         </p>
       )}
       <ProjectsNoticeRegion message={notice} />
-      {/* Liste refusée : message expliqué avec « Détails » (fiche `uc08-visibilite`, T0) ; autre erreur : bandeau habituel. */}
-      <ListErrorNotice error={projects.error} />
+      <ErrorBanner error={projects.error} />
       {overview.error && (
         <p className="muted small" role="status" data-testid="overdue-unavailable">
           Les retards par projet n’ont pas pu être lus : {overview.error.message}
@@ -247,7 +223,6 @@ export function ProjectsPage() {
           <h2 className="ptrash-heading">{TRASHED_LIST_TITLE}</h2>
           <TrashedProjects
             projects={trashedList}
-            canRestore={(id) => rightsOf.data?.[id] === true}
             announce={setNotice}
             focusTitle={() => title.current?.focus()}
             onErased={setErasedAt}
@@ -281,7 +256,6 @@ export function ProjectsPage() {
           favorites={favoriteProjects}
           recent={recentProjects}
           lateOf={(id) => overdueByProject.get(id) ?? 0}
-          readsEachOf={(id) => readsEachBy.get(id) ?? null}
           canSave={marks.canSave}
           onOpen={(id) => navigate({ kind: 'project', projectId: id })}
           onRemoveFavorite={(p) => {
@@ -302,7 +276,6 @@ export function ProjectsPage() {
           // Copie partielle (L5-3b) : compteurs et dates du périmètre seulement — jamais de totaux implicites
           // (les éléments d'une copie ne portent pas d'état) ni de date invalide ; badge de réception conservé.
           const copy = isCopy(p);
-          const readsEach = copy ? null : (readsEachBy.get(p.id) ?? null);
           // D-422 (FUN-N23) : même compte que l'avancement (types de travail).
           const { open, done } = cardWorkCounts(p);
           const late = overdueByProject.get(p.id) ?? 0;
@@ -326,7 +299,7 @@ export function ProjectsPage() {
                 <span className="project-card-counts">
                   {copy ? (
                     copyScopeCount(p.counts.total)
-                  ) : readsEach === null ? null : (
+                  ) : (
                     <>
                       <span title={WORK_COUNTS_TITLE}>{open} en cours ou à faire · {plural(done, 'terminé', 'terminés')}</span>
                       {late > 0 && (
@@ -337,7 +310,6 @@ export function ProjectsPage() {
                           </span>
                         </>
                       )}
-                      {readsEach === false && <span data-testid="project-card-partial"> ({CARD_PARTIAL_READ})</span>}
                     </>
                   )}
                 </span>

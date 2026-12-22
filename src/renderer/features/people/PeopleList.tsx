@@ -18,9 +18,8 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
 import { notifyPeopleChanged, usePeopleChanged } from '../../components/people-context';
-import { MergeDialog, useCanMerge, usePeopleRight } from './merge-dialog';
+import { MergeDialog } from './merge-dialog';
 import { EverythingDialog } from './EverythingDialog';
-import { NoRightNote } from '../../components/pilot-rights';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, formatDateTime, Modal, Spinner } from '../../components/ui';
 import {
@@ -31,9 +30,7 @@ import {
   ME_BADGE,
   ME_NOTE,
   PEOPLE_INTRO,
-  PEOPLE_LIST_NO_RIGHT,
   PEOPLE_MERGE_RULE,
-  PEOPLE_NO_RIGHT,
   PEOPLE_SECTION_LABEL,
   PEOPLE_STATION_NOTE,
   proposalText,
@@ -44,8 +41,6 @@ import './people.css';
 
 function PersonRow({
   p,
-  canEdit,
-  canRemove,
   busy,
   run,
   capacities,
@@ -53,9 +48,6 @@ function PersonRow({
   p: PersonRecord;
   /** D-328 : capacités de la personne ; `null` : illisibles. */
   capacities: readonly PersonCapacity[] | null;
-  canEdit: boolean;
-  /** RES-PERS2 : droit de retirer lu à part (`people.remove`) — qui tient la liste l'a d'ordinaire (D-256), mais un rôle fait main peut ne pas l'accorder. */
-  canRemove: boolean;
   busy: boolean;
   run: (work: () => Promise<PeopleState>, done?: string) => Promise<boolean>;
 }) {
@@ -126,11 +118,9 @@ function PersonRow({
                 <span className="small muted">
                   confirmée par {a.confirmedBy}, le {formatDateTime(a.confirmedAt)}
                 </span>
-                {canEdit && (
-                  <Button size="sm" disabled={busy} onClick={() => void unmerge(a.name)} aria-label={`Défaire la fusion de « ${a.name} » avec « ${p.name} »`}>
-                    Défaire la fusion
-                  </Button>
-                )}
+                <Button size="sm" disabled={busy} onClick={() => void unmerge(a.name)} aria-label={`Défaire la fusion de « ${a.name} » avec « ${p.name} »`}>
+                  Défaire la fusion
+                </Button>
               </li>
             ))}
           </ul>
@@ -142,34 +132,30 @@ function PersonRow({
         ) : (
           <details>
             <summary>{capacities.length === 0 ? 'Aucune' : capacities.map(capacityText).join(' ; ')}</summary>
-            <PersonCapacityEditor person={p} capacities={capacities} disabled={!canEdit} />
+            <PersonCapacityEditor person={p} capacities={capacities} />
           </details>
         )}
       </td>
-      {canEdit && (
-        <td>
-          <div className="people-actions">
-            <Button size="sm" disabled={busy || renaming !== null} onClick={() => setRenaming(p.name)} aria-label={`Renommer ${p.name}`}>
-              Renommer
+      <td>
+        <div className="people-actions">
+          <Button size="sm" disabled={busy || renaming !== null} onClick={() => setRenaming(p.name)} aria-label={`Renommer ${p.name}`}>
+            Renommer
+          </Button>
+          {!p.me && (
+            <Button size="sm" disabled={busy} onClick={() => void run(() => call('people.setMe', { id: p.id }), `« ${p.name} » est marquée « moi »`)}>
+              C’est moi<span className="sr-only"> : {p.name}</span>
             </Button>
-            {!p.me && (
-              <Button size="sm" disabled={busy} onClick={() => void run(() => call('people.setMe', { id: p.id }), `« ${p.name} » est marquée « moi »`)}>
-                C’est moi<span className="sr-only"> : {p.name}</span>
-              </Button>
-            )}
-            {canRemove && (
-              <Button size="sm" disabled={busy} onClick={() => void remove()} aria-label={`Retirer ${p.name} de la liste`}>
-                Retirer
-              </Button>
-            )}
-            {/* FDP-08 (D-469) : demande d'accès d'une personne ; lecture seule. */}
-            <Button size="sm" disabled={busy} onClick={() => setEverything(true)} data-people="tout">
-              Tout ce qui la concerne<span className="sr-only"> : {p.name}</span>
-            </Button>
-            {everything && <EverythingDialog person={p} onClose={() => setEverything(false)} />}
-          </div>
-        </td>
-      )}
+          )}
+          <Button size="sm" disabled={busy} onClick={() => void remove()} aria-label={`Retirer ${p.name} de la liste`}>
+            Retirer
+          </Button>
+          {/* FDP-08 (D-469) : demande d'accès d'une personne ; lecture seule. */}
+          <Button size="sm" disabled={busy} onClick={() => setEverything(true)} data-people="tout">
+            Tout ce qui la concerne<span className="sr-only"> : {p.name}</span>
+          </Button>
+          {everything && <EverythingDialog person={p} onClose={() => setEverything(false)} />}
+        </div>
+      </td>
     </tr>
   );
 }
@@ -197,17 +183,11 @@ export function PeoplePage() {
 
 export function PeopleList() {
   const toast = useToast();
-  // I1 (relance 1) : lue seulement avec le droit (`null` : pas le droit — l'écran le dit, aucun refus inscrit au Journal).
   const list = useQuery(() => call('people.list', undefined), [], (n) => n.some((x) => x.entityKind === 'workspace'));
   usePeopleChanged(list.reload);
   // D-328 : la capacité unique de chaque personne.
   const caps = useQuery(() => call('resources.capacities', undefined), [], capacityChanged);
   usePeopleChanged(caps.reload);
-  const canMerge = useCanMerge();
-  const canEdit = canMerge === true;
-  // RES-PERS2 : droits lus à part, capacité par capacité — retirer, lever un refus mémorisé.
-  const canRemove = usePeopleRight('people.remove') === true;
-  const canUnmark = usePeopleRight('people.unmarkDistinct') === true;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [name, setName] = useState('');
@@ -260,25 +240,22 @@ export function PeopleList() {
         </p>
       </MoreHelp>
       <ErrorBanner error={list.error ?? error} />
-      {list.data === null ? <NoRightNote>{PEOPLE_LIST_NO_RIGHT}</NoRightNote> : canMerge === false && <NoRightNote>{PEOPLE_NO_RIGHT}</NoRightNote>}
       {!list.data ? (
-        list.data !== null && !list.error && <Spinner />
+        !list.error && <Spinner />
       ) : (
         <>
           <section aria-labelledby="people-list-title" data-people="liste">
             <h3 id="people-list-title">Personnes ({people.length})</h3>
             {/* Audit de simplicité (S4, D-450) : inscrire une personne, le geste de la page, avant la liste. */}
-            {canEdit && (
-              <form className="people-form" onSubmit={add} data-people="ajout">
-                <div>
-                  <label htmlFor="people-new-name">Personne à inscrire</label>
-                  <input id="people-new-name" value={name} maxLength={PERSON_NAME_MAX} onChange={(e) => setName(e.target.value)} disabled={busy} />
-                </div>
-                <Button type="submit" disabled={busy || !name.trim()}>
-                  Inscrire dans la liste
-                </Button>
-              </form>
-            )}
+            <form className="people-form" onSubmit={add} data-people="ajout">
+              <div>
+                <label htmlFor="people-new-name">Personne à inscrire</label>
+                <input id="people-new-name" value={name} maxLength={PERSON_NAME_MAX} onChange={(e) => setName(e.target.value)} disabled={busy} />
+              </div>
+              <Button type="submit" disabled={busy || !name.trim()}>
+                Inscrire dans la liste
+              </Button>
+            </form>
             {people.length === 0 ? (
               <p className="muted">Aucune personne inscrite. Une personne choisie dans un champ « personne » y est inscrite.</p>
             ) : (
@@ -289,7 +266,7 @@ export function PeopleList() {
                       <th scope="col">Personne</th>
                       <th scope="col">Autres façons d’écrire le nom</th>
                       <th scope="col">Capacité (tous les projets)</th>
-                      {canEdit && <th scope="col">Modifier</th>}
+                      <th scope="col">Modifier</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -297,8 +274,6 @@ export function PeopleList() {
                       <PersonRow
                         key={p.id}
                         p={p}
-                        canEdit={canEdit}
-                        canRemove={canRemove}
                         busy={busy}
                         run={run}
                         capacities={caps.data ? caps.data.filter((c) => c.personId === p.id) : null}
@@ -324,32 +299,28 @@ export function PeopleList() {
                 {proposals.map((p) => (
                   <li key={p.names.join('\u0000')} data-people-proposal={p.names.join(' | ')}>
                     <span>{proposalText(p)}</span>
-                    {canEdit && (
-                      <Button size="sm" disabled={busy} onClick={() => setMerging(p.names)} aria-label={`Fusionner « ${p.names[0]} » et « ${p.names[1]} »…`}>
-                        Fusionner…
-                      </Button>
-                    )}
+                    <Button size="sm" disabled={busy} onClick={() => setMerging(p.names)} aria-label={`Fusionner « ${p.names[0]} » et « ${p.names[1]} »…`}>
+                      Fusionner…
+                    </Button>
                   </li>
                 ))}
               </ul>
             )}
-            {canEdit && (
-              <OtherActions label="Fusionner deux autres écritures…" openWhen={keep !== '' || absorb !== ''}>
-              <form className="people-form" onSubmit={askMerge} data-people="fusion-libre">
-                <div>
-                  <label htmlFor="people-merge-a">Première écriture</label>
-                  <input id="people-merge-a" value={keep} maxLength={PERSON_NAME_MAX} onChange={(e) => setKeep(e.target.value)} disabled={busy} />
-                </div>
-                <div>
-                  <label htmlFor="people-merge-b">Seconde écriture</label>
-                  <input id="people-merge-b" value={absorb} maxLength={PERSON_NAME_MAX} onChange={(e) => setAbsorb(e.target.value)} disabled={busy} />
-                </div>
-                <Button type="submit" disabled={busy || !keep.trim() || !absorb.trim() || keep.trim() === absorb.trim()}>
-                  Fusionner…
-                </Button>
-              </form>
-              </OtherActions>
-            )}
+            <OtherActions label="Fusionner deux autres écritures…" openWhen={keep !== '' || absorb !== ''}>
+            <form className="people-form" onSubmit={askMerge} data-people="fusion-libre">
+              <div>
+                <label htmlFor="people-merge-a">Première écriture</label>
+                <input id="people-merge-a" value={keep} maxLength={PERSON_NAME_MAX} onChange={(e) => setKeep(e.target.value)} disabled={busy} />
+              </div>
+              <div>
+                <label htmlFor="people-merge-b">Seconde écriture</label>
+                <input id="people-merge-b" value={absorb} maxLength={PERSON_NAME_MAX} onChange={(e) => setAbsorb(e.target.value)} disabled={busy} />
+              </div>
+              <Button type="submit" disabled={busy || !keep.trim() || !absorb.trim() || keep.trim() === absorb.trim()}>
+                Fusionner…
+              </Button>
+            </form>
+            </OtherActions>
           </section>
           {distinct.length > 0 && (
             <section aria-labelledby="people-distinct-title" data-people="distinctes">
@@ -366,16 +337,14 @@ export function PeopleList() {
                     <span className="small muted">
                       noté par {d.decidedBy}, le {formatDateTime(d.decidedAt)}
                     </span>
-                    {canUnmark && (
-                      <Button
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => void run(() => call('people.unmarkDistinct', { names: [d.names[0], d.names[1]] }), againToast(d.names))}
-                        aria-label={`${DISTINCT_AGAIN} la fusion de « ${d.names[0]} » et « ${d.names[1]} »`}
-                      >
-                        {DISTINCT_AGAIN}
-                      </Button>
-                    )}
+                    <Button
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => void run(() => call('people.unmarkDistinct', { names: [d.names[0], d.names[1]] }), againToast(d.names))}
+                      aria-label={`${DISTINCT_AGAIN} la fusion de « ${d.names[0]} » et « ${d.names[1]} »`}
+                    >
+                      {DISTINCT_AGAIN}
+                    </Button>
                   </li>
                 ))}
               </ul>

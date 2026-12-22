@@ -2,10 +2,8 @@
  * Encart « Météo du projet » du tableau de bord (BAO-7, UC-15) : météo du dernier point d'avancement (posée par une personne,
  * jamais calculée), date du point, commentaire, lien vers les points. Le texte vient de la règle du noyau `weatherCardText`
  * (Demande BAO-16-R2), que l'export du tableau de bord lit aussi.
- * Relance D-267, constat n1 : `report.latest` rend lui-même `null` quand le projet n'a aucun point. V1 sans comptes ni droits
- * (D-428) : la météo se lit toujours.
+ * `report.latest` rend `null` quand le projet n'a aucun point.
  */
-import type { ApiResult } from '../../../core/contracts/api';
 import { weatherCardText } from '../../../core/reports';
 import { useQuery } from '../../api/hooks';
 import { Button, DashboardCard, ErrorBanner, Spinner } from '../../components/ui';
@@ -14,18 +12,10 @@ import type { ProjectContext } from '../types';
 import { concernsReports } from './data';
 import { WeatherTag } from './Weather';
 
-/** Lecture de l'encart : `read: false` si le compte ne lit pas la météo ; sinon `latest` (`null` : aucun point). */
-export type WeatherCardLoad = { read: false } | { read: true; latest: ApiResult<'report.latest'> };
-
-export async function loadWeatherCard(projectId: string): Promise<WeatherCardLoad> {
-  return { read: true, latest: await call('report.latest', { projectId }) };
-}
-
 export function ReportsCockpitCard({ ctx }: { ctx: ProjectContext }) {
   const projectId = ctx.project.id;
-  const q = useQuery(() => loadWeatherCard(projectId), [projectId], concernsReports(projectId));
-  const data = q.data;
-  const text = !data ? null : weatherCardText(data.read ? (data.latest?.report ?? null) : 'unread');
+  const q = useQuery(() => call('report.latest', { projectId }), [projectId], concernsReports(projectId));
+  const text = q.data === undefined ? null : weatherCardText(q.data?.report ?? null);
   return (
     <DashboardCard title="Météo du projet" testId="meteo">
       {!text ? (
@@ -41,7 +31,7 @@ export function ReportsCockpitCard({ ctx }: { ctx: ProjectContext }) {
           {text.note && <p className="small weather-note">{text.note}</p>}
         </div>
       )}
-      {data?.read && (
+      {text && (
         <Button size="sm" variant="ghost" onClick={() => ctx.showTab('reports')}>
           Points d’avancement
         </Button>

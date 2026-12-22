@@ -27,25 +27,24 @@ import { useQuery } from '../../api/hooks';
 import { useToast } from '../../components/toast';
 import { RetentionLine } from '../../components/RetentionReminder';
 import { plural } from '../../components/text';
-import { Button, DashboardCard, EmptyState, Spinner } from '../../components/ui';
+import { Button, DashboardCard, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { usePrefs } from '../../shell/menu/usePreferences';
 import { useNavigation } from '../../shell/navigation';
 import { requestMeeting } from '../../shell/menu/meeting-request';
 import { ModulePanels } from '../projects/module-panels';
 // Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
 const NewProjectWizard = lazyScreen(() => import('../projects/NewProjectWizard'), 'NewProjectWizard');
-import { ListErrorNotice } from '../projects/partial-read-notice';
 import {
   cancelMyWork,
   currentPerson,
-  exitCoverage,
+  exitsUnreadProjects,
   exitMeta,
   exitReservation,
   hasDeciding,
   hasMine,
   hasWatching,
   loadMyWork,
-  mineCoverage,
+  mineIncomplete,
   myWorkEncarts,
   MY_WORK_MILESTONES,
   MY_WORK_WEEK,
@@ -54,10 +53,10 @@ import {
   rowMeta,
   scopeOf,
   scopeWork,
-  watchCoverage,
   watchDue,
   watchMeta,
   watchRows,
+  watchUnreadOf,
   workRows,
   type MyWork,
   type MyWorkListKind,
@@ -121,8 +120,7 @@ export function encartsToSave(home: HomeLayout, list: { key: string; hidden: boo
  * son rendu ; un encart inconnu (extension) est toujours montré.
  */
 export function encartHasContent(key: string, w: MyWork, loaded: MyWork | undefined, scope: MyWorkScope): boolean {
-  const exitsUnread = exitCoverage(w);
-  const exitNote = exitsUnread.rights > 0 || exitsUnread.errors > 0;
+  const exitNote = exitsUnreadProjects(w) > 0;
   switch (key) {
     case 'overdue':
       return workRows(w, 'overdue').length > 0;
@@ -134,9 +132,8 @@ export function encartHasContent(key: string, w: MyWork, loaded: MyWork | undefi
     case 'decisions':
       return workRows(w, 'decisions').length > 0 || w.projects.some((p) => (p.exits ?? []).length > 0) || exitNote;
     case MY_WORK_MILESTONES: {
-      const cov = watchCoverage(w);
       const hidden = scope === 'mine' && loaded ? watchRows(loaded).length - watchRows(w).length : 0;
-      return watchRows(w).length > 0 || hidden > 0 || exitNote || cov.dependencies.rights > 0 || cov.dependencies.errors > 0;
+      return watchRows(w).length > 0 || hidden > 0 || exitNote || watchUnreadOf(w).dependencies > 0;
     }
     case 'proposals':
       return w.projects.some((p) => p.proposals.length > 0);
@@ -209,7 +206,7 @@ function Customizer({ home, onSave, onReset, onClose, canSave, reason }: { home:
   );
 }
 
-const RELOAD_KINDS = /^(project|item|link|meeting.*|proposal|access_.*|workspace|method)$/;
+const RELOAD_KINDS = /^(project|item|link|meeting.*|proposal|workspace|method)$/;
 
 export function MyWorkPage() {
   const { navigate } = useNavigation();
@@ -217,7 +214,7 @@ export function MyWorkPage() {
   const toast = useToast();
   // Écran quitté : le chargement en cours cesse d'appeler le noyau (LIV-20261006-0735-U).
   useEffect(() => () => cancelMyWork(), []);
-  // Relu seulement quand ce qu'il montre peut changer : projets, éléments, réunions, propositions, droits, espace
+  // Relu seulement quand ce qu'il montre peut changer : projets, éléments, réunions, propositions, espace
   // (MC73-UB-7) ; jamais pour une préférence d'interface.
   const data = useQuery(() => loadMyWork(currentPerson, { stageExits: true, milestones: true }), [], (n) => n.some((x) => RELOAD_KINDS.test(x.entityKind)));
   const [creating, setCreating] = useState(false);
@@ -242,7 +239,7 @@ export function MyWorkPage() {
   // Note de repli (G2) : seulement quand, sur les données du moment, rien de ce qui est affiché ne concerne la personne.
   const fallback =
     !!loaded && scope === 'all' && nextMemory?.chosen == null && loaded.activeCount > 0 && !hasMine(loaded, encarts) && !hasDeciding(loaded, encarts) && !hasWatching(loaded, encarts);
-  const coverage = loaded ? mineCoverage(loaded) : { rights: false, errors: false };
+  const incomplete = !!loaded && mineIncomplete(loaded);
   const w: MyWork | undefined = loaded ? scopeWork(loaded, scope) : undefined;
   const otherExist = (w?.otherCount ?? 0) > 0;
   const mineTail = scope === 'mine' ? ' qui vous concerne' : '';
@@ -271,8 +268,8 @@ export function MyWorkPage() {
         <DashboardCard title="Réunions de la semaine" count={rows.length} testId="my-work-meetings">
           {rows.length === 0 ? (
             <p className="muted small">
-              {w?.projects.some((p) => p.skipped.includes('meetings.list') || p.failed.includes('meetings.list'))
-                ? `Aucune réunion${mineTail} dans les sept prochains jours, dans les projets que votre compte peut lire.`
+              {w?.projects.some((p) => p.failed.includes('meetings.list'))
+                ? `Aucune réunion${mineTail} dans les sept prochains jours, parmi les projets dont les réunions ont pu être lues.`
                 : `Aucune réunion${mineTail} dans les sept prochains jours.`}
             </p>
           ) : (
@@ -303,7 +300,7 @@ export function MyWorkPage() {
       const rows = workRows(w, 'decisions');
       // Fins d'étape à décider (X-F1, EXT-F-1) : une ligne par projet, avant les décisions ; ouvre « Étapes et jalons ».
       const exits = w?.projects.flatMap((p) => (p.exits ?? []).map((x) => ({ p, x }))) ?? [];
-      const unread = w ? exitCoverage(w) : { rights: 0, errors: 0 };
+      const unread = w ? exitsUnreadProjects(w) : 0;
       return (
         <DashboardCard title="Décisions à prendre" count={rows.length + exits.length} testId="my-work-decisions">
           {rows.length === 0 && exits.length === 0 ? (
@@ -341,14 +338,9 @@ export function MyWorkPage() {
               )}
             </ul>
           )}
-          {(unread.rights > 0 || unread.errors > 0) && (
+          {unread > 0 && (
             <p className="muted small" role="status" data-testid="my-work-exits-note">
-              {[
-                unread.rights > 0 ? `Fins d’étape non affichées pour ${plural(unread.rights, 'projet', 'projets')} : votre compte ne lit pas les étapes.` : null,
-                unread.errors > 0 ? `Fins d’étape non lues pour ${plural(unread.errors, 'projet', 'projets')} (erreur).` : null,
-              ]
-                .filter(Boolean)
-                .join(' ')}
+              Fins d’étape non lues pour {plural(unread, 'projet', 'projets')} (erreur).
             </p>
           )}
         </DashboardCard>
@@ -358,16 +350,12 @@ export function MyWorkPage() {
       // Jalons à surveiller (X-F2, EXT-F-3) : tous affichés (aucune liste complète à ouvrir), chacun avec son projet et son responsable.
       const rows = watchRows(w);
       const hidden = scope === 'mine' && loaded ? watchRows(loaded).length - rows.length : 0;
-      const cov = w ? watchCoverage(w) : null;
-      const exitsUnread = w ? exitCoverage(w) : { rights: 0, errors: 0 };
+      const watchUnread = w ? watchUnreadOf(w) : { dependencies: 0, workdays: false };
+      const exitsUnread = w ? exitsUnreadProjects(w) : 0;
       const notes = [
-        cov && cov.dependencies.rights > 0
-          ? `Jalons menacés non vérifiés pour ${plural(cov.dependencies.rights, 'projet', 'projets')} : votre compte ne lit pas les dépendances.`
-          : null,
-        cov && cov.dependencies.errors > 0 ? `Jalons menacés non vérifiés pour ${plural(cov.dependencies.errors, 'projet', 'projets')} (erreur).` : null,
-        exitsUnread.rights > 0 ? `Sorties d’étape non vérifiées pour ${plural(exitsUnread.rights, 'projet', 'projets')} : votre compte ne lit pas les étapes.` : null,
-        exitsUnread.errors > 0 ? `Sorties d’étape non vérifiées pour ${plural(exitsUnread.errors, 'projet', 'projets')} (erreur).` : null,
-        cov?.workdays ? 'Les jours de travail ne sont pas lus par ce compte : la proximité des jalons est comptée en jours du calendrier.' : null,
+        watchUnread.dependencies > 0 ? `Jalons menacés non vérifiés pour ${plural(watchUnread.dependencies, 'projet', 'projets')} (erreur).` : null,
+        exitsUnread > 0 ? `Sorties d’étape non vérifiées pour ${plural(exitsUnread, 'projet', 'projets')} (erreur).` : null,
+        watchUnread.workdays ? 'Les jours de travail n’ont pas pu être lus : la proximité des jalons est comptée en jours du calendrier.' : null,
       ].filter(Boolean);
       return (
         <DashboardCard title="Jalons à surveiller" count={rows.length} testId="my-work-milestones">
@@ -443,10 +431,8 @@ export function MyWorkPage() {
   // S1 (D-431, règle C5 « rien de vide affiché ») : un encart sans élément ni note ne s'affiche pas ; tous vides, une phrase les remplace.
   const shown = w ? todayLayout(encarts).filter((k) => (k === TODAY ? todayHasContent(encarts, w, loaded, scope) : encartHasContent(k, w, loaded, scope))) : [];
 
-  const skipped = w ? w.projects.filter((p) => p.skipped.length > 0).length : 0;
   const failed = w ? w.projects.filter((p) => p.failed.length > 0).length : 0;
-  // Projets tenus en copie partielle (L5-3) : leurs totaux ne couvrent que le périmètre du compte — dit, pas un
-  // compte global masqué (arbitrage REP-20261009-2200, adaptation de la coordination).
+  // Projets tenus en copie partielle (L5-3) : leurs nombres ne couvrent que les éléments reçus, et c'est dit.
   const copies = w ? w.projects.filter((p) => p.project.copy === true).length : 0;
 
   return (
@@ -492,7 +478,7 @@ export function MyWorkPage() {
         />
       )}
       {/* Liste des projets refusée : message expliqué avec « Détails » (fiche `uc08-visibilite`, T0). */}
-      <ListErrorNotice error={data.error} />
+      <ErrorBanner error={data.error} />
       {/* FDP-09 (D-469) : projets clos arrivés à échéance ; rien sans durée choisie. */}
       <RetentionLine />
       {data.loading && !w && <Spinner />}
@@ -526,15 +512,15 @@ export function MyWorkPage() {
       {fallback && loaded && (
         <p className="muted small" role="status" data-testid="my-work-scope-note">
           {!loaded.me
-            ? 'Votre compte ou votre nom n’est pas connu de cet écran : tous vos projets sont affichés.'
-            : coverage.rights
-              ? 'Rien de ce qui vous concerne ne demande votre attention, parmi ce que votre compte peut lire : tous vos projets sont affichés.'
+            ? 'Votre nom n’est pas connu de cet écran : tous vos projets sont affichés.'
+            : incomplete
+              ? 'Rien de ce qui vous concerne ne demande votre attention, parmi ce qui a pu être lu : tous vos projets sont affichés.'
               : 'Rien de ce qui vous concerne ne demande votre attention dans vos projets actifs : tous vos projets sont affichés.'}
         </p>
       )}
-      {scope === 'mine' && loaded && coverage.rights && (
+      {scope === 'mine' && incomplete && (
         <p className="muted small" role="status" data-testid="my-work-scope-partial">
-          « Ce qui me concerne » ne couvre que ce que votre compte peut lire.
+          « Ce qui me concerne » peut être incomplet : des données n’ont pas pu être lues.
         </p>
       )}
       {w && w.activeCount > 0 && shown.length === 0 && (
@@ -552,11 +538,6 @@ export function MyWorkPage() {
       {copies > 0 && (
         <p className="muted small" role="status" data-testid="my-work-copy-note">
           {plural(copies, 'projet affiché est une copie partielle : les nombres ne couvrent que les éléments visibles dans votre périmètre.', 'projets affichés sont des copies partielles : les nombres ne couvrent que les éléments visibles dans votre périmètre.')}
-        </p>
-      )}
-      {skipped > 0 && (
-        <p className="muted small" role="status">
-          {plural(skipped, 'projet est lu en partie : votre compte n’a pas le droit de lire tout son contenu.', 'projets sont lus en partie : votre compte n’a pas le droit de lire tout leur contenu.')}
         </p>
       )}
       {failed > 0 && (

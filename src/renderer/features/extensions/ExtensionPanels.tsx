@@ -28,7 +28,6 @@ function safeName(name: string): string {
 }
 
 export function ExtensionPanels({ ctx }: { ctx: ModulePanelContext }) {
-  // Droit lu sans trace avant l'appel (MC71-UB-7, U-12) : voir `panels-load.ts`.
   const list = useQuery(() => loadExtensionPanels(ctx), [ctx.placement, ctx.projectId]);
   if (!list.data || list.data.length === 0) return null;
   return (
@@ -223,7 +222,7 @@ function Block({ block, ctx }: { block: PanelBlock; ctx: ModulePanelContext }) {
   }
 }
 
-/** Lien vers un objet : référence et titre lus par l'interface sous le compte ; la légende de l'extension n'est qu'une légende. */
+/** Lien vers un objet : référence et titre lus par l'interface ; la légende de l'extension n'est qu'une légende. */
 function PanelLink({ itemId, caption, ctx }: { itemId: string; caption: string | undefined; ctx: ModulePanelContext }) {
   const item = useQuery(() => call('items.get', { id: itemId }), [itemId]);
   if (item.error || (item.data && item.data.deletedAt !== null)) return <p className="small muted">Lien indisponible</p>;

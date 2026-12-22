@@ -35,7 +35,7 @@ import { useRunner } from '../../components/use-runner';
 
 /* ----------------------------------------------------------------------------------------------- Source (RD-3c) */
 
-/** Lectures qui servent à la source des propositions d'une réunion (toutes facultatives : sans droit, rien n'est dit). */
+/** Lectures qui servent à la source des propositions d'une réunion (toutes facultatives : rien n'est dit d'une lecture en échec). */
 export interface SourceData {
   captures: CaptureWindow[];
   /** Journal de séance utile à l'enregistrement retenu (`meetings.minutesSource`), avec l'heure et les intervalles de sa capture. */
@@ -503,7 +503,7 @@ export function AssistantCard({ p, ctx, pending }: { p: Proposal; ctx: ProjectCo
   );
 }
 
-/** Propositions de l'assistant rattachées à la réunion (source « assistant »), lues avec les droits du compte. */
+/** Propositions de l'assistant rattachées à la réunion (source « assistant »). */
 function AssistantProposals({ detail, ctx }: { detail: MeetingDetail; ctx: ProjectContext }) {
   const q = useQuery(() => call('proposals.list', { projectId: ctx.project.id, sourceKind: 'ai', sourceId: detail.meeting.id }), [detail.meeting.id, ctx.project.id]);
   // Toutes les propositions en attente du projet (doublons de toute origine, comme l'onglet « Assistants »).

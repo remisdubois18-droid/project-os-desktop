@@ -10,15 +10,12 @@ import type { PhaseOverview, ProjectRoleAbsenceView, ProjectRoleView } from '../
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin/phases';
 
-type Rights = ((m: string) => boolean) | null;
-let rights: Rights = null;
 let overview: unknown = null;
 
 vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: (fn: () => Promise<unknown>) => {
     const src = fn.toString();
     const q = (data: unknown) => ({ data, error: null, loading: false, reload: () => undefined });
-    if (src.includes('readProjectRights')) return { data: rights ? { can: rights } : undefined, error: null, loading: rights === null, reload: () => undefined };
     if (src.includes('phases.overview')) return q(overview);
     return q(undefined);
   },
@@ -32,7 +29,6 @@ const { PhasesTab } = tab;
 const nav = { route: { kind: 'section', key: 'portfolio' }, navigate: () => undefined } as never;
 const render = (el: ReactElement) => renderToStaticMarkup(createElement(ToastProvider, null, createElement(NavigationContext.Provider, { value: nav }, el)));
 const text = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/&#x27;/g, '’').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
-const allow = (...denied: string[]): Rights => (m) => !denied.includes(m);
 
 const def = (() => {
   const d = structuredClone(phasesMethod) as MethodDefinition;
@@ -58,8 +54,7 @@ const section = (html: string) => {
   expect(start).toBeGreaterThan(-1);
   return html.slice(start, html.indexOf('</section>', start) + '</section>'.length);
 };
-const rolesHtml = (r: ProjectRoleView[], can: Rights, status = 'active') => {
-  rights = can;
+const rolesHtml = (r: ProjectRoleView[], status = 'active') => {
   overview = view(r);
   return section(render(createElement(PhasesTab, { ctx: ctx(status) })));
 };
@@ -87,7 +82,6 @@ describe('jalons-suites — « Rôles du projet » : ce que chaque rôle décide
           { kind: 'closure', phaseKey: null, pointKey: null, label: 'Clôture du projet', reserved: false },
         ],
       }),
-      allow(),
     );
     expect(usesCell(html, 'resp_budget')).toBe(
       'pilote de « Cadrage » ; décide le jalon de « Cadrage » (approbation réservée) ; décide le point « Arbitrage budgétaire » (approbation réservée) ; décide la clôture « Clôture du projet »',
@@ -95,14 +89,14 @@ describe('jalons-suites — « Rôles du projet » : ce que chaque rôle décide
   });
 
   it('en lecture seule : mêmes mots', () => {
-    const html = rolesHtml(decider({ phases: [], decides: [{ kind: 'point', phaseKey: 'cadrage', pointKey: 'pt_info', label: 'Point d’information', reserved: false }] }), allow('phases.assignRole'));
+    const html = rolesHtml(decider({ phases: [], decides: [{ kind: 'point', phaseKey: 'cadrage', pointKey: 'pt_info', label: 'Point d’information', reserved: false }] }), 'archived');
     expect(usesCell(html, 'resp_budget')).toBe('décide le point « Point d’information »');
   });
 
   it('rôle sans décision ni réserve : rendu d’avant au caractère près (cellule « — », « décide le jalon de » d’avant)', () => {
-    const base = rolesHtml(roles(), allow());
+    const base = rolesHtml(roles());
     expect(usesCell(base, 'resp_budget')).toBe('—');
-    const exitOnly = rolesHtml(decider({ phases: [{ key: 'cadrage', label: 'Cadrage', as: 'decider' }] }), allow());
+    const exitOnly = rolesHtml(decider({ phases: [{ key: 'cadrage', label: 'Cadrage', as: 'decider' }] }));
     expect(usesCell(exitOnly, 'resp_budget')).toBe('décide le jalon de « Cadrage »');
   });
 });

@@ -37,7 +37,7 @@ import { SendByMail } from '../../components/send-by-mail/SendByMail';
 import { MinutesPhraseSettings } from '../../components/send-by-mail/PhraseSettings';
 import type { ProjectContext } from '../types';
 import { CommunicationPlanView } from './CommunicationPlan';
-import { REPORT_STANDARD_KEY, reportStandardCopy, useCanWrite, useChosenPoint, useCommunicationContext, type ChosenPointState } from './data';
+import { REPORT_STANDARD_KEY, reportStandardCopy, useChosenPoint, useCommunicationContext, type ChosenPointState } from './data';
 
 const variableLabel = (name: string) => COMMUNICATION_VARIABLES.find((v) => v.name === name)?.label ?? name;
 
@@ -50,7 +50,6 @@ interface Draft {
 export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
   const projectId = ctx.project.id;
   const toast = useToast();
-  const canWrite = useCanWrite(ctx.project);
   // Tranche l3-1b : point choisi par « Préparer le rapport » (lu une fois ici, pour le bandeau et pour le texte), ou `null`.
   const chosen = useChosenPoint(ctx);
   const [showArchived, setShowArchived] = useState(false);
@@ -148,37 +147,31 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
         <label className="small">
           <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Afficher les archivées
         </label>
-        {canWrite ? (
-          <>
-            <div className="comm-field">
-              <label htmlFor={standardId}>Modèle standard</label>
-              <select id={standardId} value={standardKey} onChange={(e) => setStandardKey(e.target.value)}>
-                {STANDARD_COMMUNICATIONS.map((s) => (
-                  <option key={s.key} value={s.key}>
-                    {s.title}
-                  </option>
-                ))}
-              </select>
-              {standard && <span className="small muted">{standard.purpose}</span>}
-            </div>
-            <div className="comm-row">
-              <Button size="sm" disabled={busy} onClick={() => void addStandard()}>
-                Ajouter ce standard
-              </Button>
-              <Button size="sm" disabled={busy} onClick={() => void create()}>
-                Nouvelle communication
-              </Button>
-            </div>
-          </>
-        ) : (
-          canWrite === false && <p className="small muted" role="note">Vous pouvez lire et copier les communications ; les modifier demande le droit de modification du projet.</p>
-        )}
+        <div className="comm-field">
+          <label htmlFor={standardId}>Modèle standard</label>
+          <select id={standardId} value={standardKey} onChange={(e) => setStandardKey(e.target.value)}>
+            {STANDARD_COMMUNICATIONS.map((s) => (
+              <option key={s.key} value={s.key}>
+                {s.title}
+              </option>
+            ))}
+          </select>
+          {standard && <span className="small muted">{standard.purpose}</span>}
+        </div>
+        <div className="comm-row">
+          <Button size="sm" disabled={busy} onClick={() => void addStandard()}>
+            Ajouter ce standard
+          </Button>
+          <Button size="sm" disabled={busy} onClick={() => void create()}>
+            Nouvelle communication
+          </Button>
+        </div>
         <ErrorBanner error={error} />
       </aside>
       <section className="comm-main" aria-label="Communication">
-        {chosen && <ChosenPointBanner chosen={chosen} hasCopy={reportCopy !== null} canWrite={canWrite} />}
+        {chosen && <ChosenPointBanner chosen={chosen} hasCopy={reportCopy !== null} />}
         {selected ? (
-          <Editor key={selected.id} ctx={ctx} record={selected} kept={drafts[selected.id]} onKeep={keepDraft} canWrite={canWrite === true} onChanged={(r) => setSelectedId(r.id)} onError={setError} run={run} chosen={chosen} />
+          <Editor key={selected.id} ctx={ctx} record={selected} kept={drafts[selected.id]} onKeep={keepDraft} onChanged={(r) => setSelectedId(r.id)} onError={setError} run={run} chosen={chosen} />
         ) : (
           <EmptyState title="Choisissez une communication">Le texte s’affiche avec les valeurs réelles du projet (retards, décisions, prochaine réunion…), prêt à copier.</EmptyState>
         )}
@@ -193,9 +186,9 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
 
 /**
  * Tranche l3-1b : bandeau de l'onglet ouvert sur un point choisi. Il dit la date du point lu, ou que le point est introuvable ou
- * illisible pour ce compte (aucune date, rien du dernier point) ; sans copie du texte du rapport, il dit comment l'ajouter.
+ * illisible (aucune date, rien du dernier point) ; sans copie du texte du rapport, il dit comment l'ajouter.
  */
-function ChosenPointBanner({ chosen, hasCopy, canWrite }: { chosen: ChosenPointState; hasCopy: boolean; canWrite: boolean | null }) {
+function ChosenPointBanner({ chosen, hasCopy }: { chosen: ChosenPointState; hasCopy: boolean }) {
   const state = chosen.loading ? 'lecture' : chosen.found ? 'lu' : 'introuvable';
   return (
     <div className="banner banner-info" role="status" data-comm="point-choisi" data-point={state}>
@@ -212,12 +205,7 @@ function ChosenPointBanner({ chosen, hasCopy, canWrite }: { chosen: ChosenPointS
           <span className="small"> Les valeurs du rapport restent « à compléter » ; le dernier point n’est pas repris à sa place.</span>
         </>
       )}
-      {!hasCopy &&
-        (canWrite === false ? (
-          <p className="small" data-comm="point-sans-texte">Ce projet n’a pas de texte « Rapport d’avancement ou de comité » ; l’ajouter demande le droit de modification du projet.</p>
-        ) : (
-          canWrite === true && <p className="small" data-comm="point-sans-texte">Ajoutez le standard « Rapport d’avancement ou de comité » (déjà choisi dans « Modèle standard ») pour préparer ce rapport.</p>
-        ))}
+      {!hasCopy && <p className="small" data-comm="point-sans-texte">Ajoutez le standard « Rapport d’avancement ou de comité » (déjà choisi dans « Modèle standard ») pour préparer ce rapport.</p>}
     </div>
   );
 }
@@ -227,7 +215,6 @@ function Editor({
   record,
   kept,
   onKeep,
-  canWrite,
   onChanged,
   onError,
   run,
@@ -238,7 +225,6 @@ function Editor({
   /** Texte non enregistré gardé par la liste, s'il y en a un. */
   kept: Draft | undefined;
   onKeep: (id: string, draft: Draft | null) => void;
-  canWrite: boolean;
   onChanged: (r: CommunicationRecord) => void;
   onError: (e: ApiError | null) => void;
   run: <T>(fn: () => Promise<T>) => Promise<T | null>;
@@ -297,42 +283,40 @@ function Editor({
     <>
       <div className="comm-field">
         <label htmlFor={ids.title}>Titre</label>
-        <input id={ids.title} value={draft.title} readOnly={!canWrite} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+        <input id={ids.title} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
       </div>
       <div className="comm-field">
         <label htmlFor={ids.subject}>Objet</label>
-        <input id={ids.subject} value={draft.subject} readOnly={!canWrite} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} />
+        <input id={ids.subject} value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} />
       </div>
       <div className="comm-field">
         <label htmlFor={ids.body}>Corps du message</label>
-        <textarea id={ids.body} ref={bodyRef} className="comm-body" value={draft.body} readOnly={!canWrite} onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
+        <textarea id={ids.body} ref={bodyRef} className="comm-body" value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
         <span className="small muted">« ## » devant une ligne en fait un intertitre, « - » une puce, « {'{{nom}}'} » une valeur du projet.</span>
       </div>
-      {canWrite && (
-        <div className="comm-row">
-          <label htmlFor={ids.variable} className="small">Insérer une valeur</label>
-          <select
-            id={ids.variable}
-            value=""
-            onChange={(e) => {
-              if (e.target.value) insertVariable(e.target.value);
-            }}
-          >
-            <option value="">Choisir…</option>
-            {COMMUNICATION_VARIABLES.map((v) => (
-              <option key={v.name} value={v.name} title={v.description}>
-                {v.label}
-              </option>
-            ))}
-          </select>
-          <Button variant="primary" size="sm" disabled={!dirty || !draft.title.trim()} onClick={() => void save()}>
-            Enregistrer
-          </Button>
-          <Button size="sm" onClick={() => void archive()}>
-            {record.archived ? 'Restaurer' : 'Archiver'}
-          </Button>
-        </div>
-      )}
+      <div className="comm-row">
+        <label htmlFor={ids.variable} className="small">Insérer une valeur</label>
+        <select
+          id={ids.variable}
+          value=""
+          onChange={(e) => {
+            if (e.target.value) insertVariable(e.target.value);
+          }}
+        >
+          <option value="">Choisir…</option>
+          {COMMUNICATION_VARIABLES.map((v) => (
+            <option key={v.name} value={v.name} title={v.description}>
+              {v.label}
+            </option>
+          ))}
+        </select>
+        <Button variant="primary" size="sm" disabled={!dirty || !draft.title.trim()} onClick={() => void save()}>
+          Enregistrer
+        </Button>
+        <Button size="sm" onClick={() => void archive()}>
+          {record.archived ? 'Restaurer' : 'Archiver'}
+        </Button>
+      </div>
 
       <h2>Aperçu et copie</h2>
       {wantsAssignee && (

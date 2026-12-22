@@ -21,8 +21,6 @@ export const REMOVE_OLD_FILE = 'Pour retirer un ancien fichier, supprimez-le dan
 export const REFRESH_HINT = 'Rien reçu pour l’instant ? Un dossier partagé peut mettre un moment à montrer un nouveau fichier.';
 export const HEADER_HINT = 'Le nom du projet, l’auteur et les décomptes viennent de l’en-tête du fichier : ils sont recoupés quand vous voyez ce que le fichier contient.';
 export const FOLDER_STAYS = 'Si vous changez de dossier partagé, les fichiers de projet restent dans l’ancien dossier.';
-export const TEAM_GESTURES = 'Dans un espace d’équipe, les projets se partagent par les droits et le point de synchronisation.';
-export const TEAM_NAME = 'Dans un espace d’équipe, votre nom est celui de votre compte.';
 
 /* ------------------------------------------------------------------ Dossier partagé --------------------------- */
 
@@ -40,7 +38,7 @@ export function sharedFolderView(f: SharedFolder): { text: string; word: 'joigna
 
 /* ------------------------------------------------------------------ Liste ------------------------------------- */
 
-export type EntryWord = 'Déjà sur ce poste' | 'Enregistré avec une autre version de Project OS' | 'Fichier incomplet' | 'Pas un fichier de projet' | 'Trop gros' | 'Illisible avec vos droits' | 'Plus récent que votre Project OS';
+export type EntryWord = 'Déjà sur ce poste' | 'Enregistré avec une autre version de Project OS' | 'Fichier incomplet' | 'Pas un fichier de projet' | 'Trop gros' | 'Illisible sur ce poste' | 'Plus récent que votre Project OS';
 
 /** Le mot qui accompagne une entrée (jamais la couleur seule) ; `null` : entrée ordinaire, à ouvrir. */
 export function entryWord(e: ProjectFileListEntry): EntryWord | null {
@@ -52,7 +50,7 @@ export function entryWord(e: ProjectFileListEntry): EntryWord | null {
     case 'too-big':
       return 'Trop gros';
     case 'unreadable':
-      return 'Illisible avec vos droits';
+      return 'Illisible sur ce poste';
     case 'too-new':
       return 'Plus récent que votre Project OS';
     case 'ok':

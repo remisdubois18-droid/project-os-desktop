@@ -292,8 +292,7 @@ export function ComparisonResetOffer({
   return (
     <div className="banner banner-warning" data-comparison-reset={step}>
       <p>
-        Les liens de cette connexion ne peuvent plus être comparés sur ce poste. {REFUSAL_WHY[refusal]} Une personne qui administre l’espace peut
-        réinitialiser la comparaison.
+        Les liens de cette connexion ne peuvent plus être comparés sur ce poste. {REFUSAL_WHY[refusal]} Vous pouvez réinitialiser la comparaison.
       </p>
       {step === 'offer' && (
         <div className="connectors-actions">
@@ -307,8 +306,7 @@ export function ComparisonResetOffer({
           </p>
           <p>
             Le dernier état connu de chaque lien est oublié et la prochaine analyse tirera une clé de comparaison neuve : les champs dont les deux valeurs
-            diffèrent seront à arbitrer, les autres reprendront leur comparaison. Aucun lien n’est supprimé et aucun objet n’est modifié. Action réservée à
-            l’administration de l’espace, inscrite au Journal.
+            diffèrent seront à arbitrer, les autres reprendront leur comparaison. Aucun lien n’est supprimé et aucun objet n’est modifié. Cette action est inscrite au Journal.
           </p>
           <div className="connectors-actions">
             {step === 'confirm' ? (

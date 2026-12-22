@@ -39,6 +39,7 @@ vi.mock('../../src/renderer/api/hooks', async (importOriginal) => ({
     return { data: resolved[cursor++], error: null, loading: false, reload: () => undefined };
   },
 }));
+vi.mock('../../src/renderer/components/toast', () => ({ useToast: () => ({ success: () => undefined, error: () => undefined, info: () => undefined }) }));
 const { MicrosoftMeetingPanel } = await import('../../src/renderer/features/connectors/microsoft/MicrosoftMeetingPanel');
 const { loadMeetingSends } = await import('../../src/renderer/components/send-by-mail/MeetingSends');
 

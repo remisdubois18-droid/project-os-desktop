@@ -19,7 +19,7 @@ import { barOf, markOf, monthsOf, rowSentence, scaleOf, type RoadmapScale } from
 import './roadmap.css';
 import './roadmap-mois.css';
 
-export type RoadmapState = { kind: 'loading' } | { kind: 'error'; error: ApiError } | { kind: 'refused' } | { kind: 'data'; data: PortfolioRoadmap };
+export type RoadmapState = { kind: 'loading' } | { kind: 'error'; error: ApiError } | { kind: 'data'; data: PortfolioRoadmap };
 
 const projectLabel = (r: PortfolioRoadmapRow) => `${r.code ? `${r.code} — ` : ''}${r.name}`;
 const STATUS_WORD: Record<string, string> = { closed: 'clôturé', archived: 'archivé' };
@@ -86,12 +86,6 @@ function Row({ row, scale, today, onOpen, onConflicts }: { row: PortfolioRoadmap
 export function RoadmapBody({ state, onOpen, onConflicts }: { state: RoadmapState; onOpen: (row: PortfolioRoadmapRow) => void; onConflicts?: () => void }) {
   if (state.kind === 'loading') return <Spinner />;
   if (state.kind === 'error') return <ErrorBanner error={state.error} />;
-  if (state.kind === 'refused')
-    return (
-      <p className="muted" data-roadmap="refus">
-        Votre rôle ne permet pas de lire la feuille de route du portefeuille.
-      </p>
-    );
   const d = state.data;
   const scale = scaleOf(d.range);
   return (
@@ -140,6 +134,6 @@ export const loadRoadmap = (today: string, includeClosed: boolean) => call('port
 export function RoadmapPanel({ today, includeClosed, onShowDependencies }: { today: string; includeClosed: boolean; onShowDependencies?: () => void }) {
   const open = useOpenProject();
   const q = useQuery(() => loadRoadmap(today, includeClosed), [today, includeClosed]);
-  const state: RoadmapState = q.error ? { kind: 'error', error: q.error } : q.data === undefined ? { kind: 'loading' } : q.data === null ? { kind: 'refused' } : { kind: 'data', data: q.data };
+  const state: RoadmapState = q.error ? { kind: 'error', error: q.error } : q.data === undefined ? { kind: 'loading' } : { kind: 'data', data: q.data };
   return <RoadmapBody state={state} onOpen={(r) => open(r.projectId, r.phases.applicable ? 'phases' : 'cockpit')} {...(onShowDependencies ? { onConflicts: onShowDependencies } : {})} />;
 }

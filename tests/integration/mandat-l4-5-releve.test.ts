@@ -4,7 +4,7 @@
  *
  * Le vrai code de l'écran est branché sur l'application : lectures (`handover-load.ts`, par `call`) par un pont
  * d'essai (`window.projectOs`), comme `mandat-l4-4-glissement.test.ts` ; écritures (`handover-writes.ts`) avec l'appel du serveur (`app.call`,
- * contrôle d'accès compris) et un `decide` qui répond « yes » (V1, D-313). S12-d : avec Marie Martin pour personne courante,
+ * contrôle d'accès compris). S12-d : avec Marie Martin pour personne courante,
  * « Mon travail » (`loadMyWork` avec `currentPerson`) montre les actions reprises dans « Ce qui me concerne ». Données fictives.
  */
 import { join } from 'node:path';
@@ -13,7 +13,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { handoverMessages } from '../../src/core/communications/handover-message';
 import { REFUSED_DELETED, REFUSED_STALE, type HandoverPlan } from '../../src/core/resources/handover';
-import { reassignActions, undoHandover, type HandoverCall, type HandoverDecide } from '../../src/renderer/features/portfolio/handover-writes';
+import { reassignActions, undoHandover, type HandoverCall } from '../../src/renderer/features/portfolio/handover-writes';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { lotOf } from '../helpers/lot-ecran';
@@ -28,7 +28,7 @@ const bridge = {
 
 /* Code de l'interface chargé à l'exécution : `tsconfig.node.json` n'a pas les types du DOM. */
 const RUNTIME = { load: '../../src/renderer/features/portfolio/handover-load', myWork: '../../src/renderer/features/my-work/data', client: '../../src/renderer/api/client' };
-type Load = { kind: 'ok'; plan: HandoverPlan; failed: number; partial: number } | { kind: 'failed' };
+type Load = { kind: 'ok'; plan: HandoverPlan; failed: number } | { kind: 'failed' };
 let screenHandoverReads: () => unknown;
 let loadHandover: (reads: unknown, person: string) => Promise<Load>;
 beforeAll(async () => {
@@ -52,9 +52,6 @@ const db = (a: BackendApp) => a.requireSession().db;
 const values = (a: BackendApp) => JSON.stringify(db(a).all('SELECT id, fields FROM items ORDER BY id'));
 const parts = (a: BackendApp) => JSON.stringify(db(a).all('SELECT item_id, person_id, percent FROM resources_assignments ORDER BY item_id, person_id'));
 const callOf = (a: BackendApp): HandoverCall => ((method: string, params: unknown) => a.call(method as never, params as never)) as unknown as HandoverCall;
-const decideOf =
-  (_a: BackendApp): HandoverDecide =>
-  async () => ({ permission: 'yes' });
 const assignee = async (a: BackendApp, id: string) => (await a.call('items.get', { id })).fields.responsable;
 
 async function seeded() {
@@ -87,7 +84,7 @@ const planOf = async () => {
   if (r.kind !== 'ok') throw new Error('lecture attendue');
   return r;
 };
-const relieve = (s: Seed, plan: HandoverPlan, a: BackendApp = s.a) => reassignActions(callOf(a), decideOf(a), { from: 'Paul', to: 'Marie Martin', candidates: plan.candidates });
+const relieve = (s: Seed, plan: HandoverPlan, a: BackendApp = s.a) => reassignActions(callOf(a), { from: 'Paul', to: 'Marie Martin', candidates: plan.candidates });
 
 describe('mandat-l4-5 — relève sur le vrai serveur', () => {
   it('S12-a, S12-b : actions de Paul dans les deux écoles, projet clos compté ; écriture avec révision, historique ; « Annuler » remet tout', async () => {
@@ -141,10 +138,10 @@ describe('mandat-l4-5 — relève sur le vrai serveur', () => {
     const s = await seeded();
     const before = values(s.a);
     const plan = (await planOf()).plan;
-    const cut = await reassignActions(callOf(s.a), decideOf(s.a), { from: 'Paul', to: 'Marie Martin', candidates: plan.candidates }, await lotOf<HandoverCall>(s.a, { cut: true }));
+    const cut = await reassignActions(callOf(s.a), { from: 'Paul', to: 'Marie Martin', candidates: plan.candidates }, await lotOf<HandoverCall>(s.a, { cut: true }));
     expect(cut).toEqual({ ok: false, text: 'L’enregistrement n’a pas abouti (Coupure simulée avant la validation) : rien n’a été écrit. Recommencez.' });
     expect(values(s.a)).toBe(before);
-    const r = await reassignActions(callOf(s.a), decideOf(s.a), { from: 'Paul', to: 'Marie Martin', candidates: plan.candidates }, await lotOf<HandoverCall>(s.a));
+    const r = await reassignActions(callOf(s.a), { from: 'Paul', to: 'Marie Martin', candidates: plan.candidates }, await lotOf<HandoverCall>(s.a));
     expect(r.ok && r.text).toBe('3 réaffectées à Marie Martin, aucune refusée. Un seul « Annuler » défait la relève.');
     for (const it of [s.baies, s.recette, s.fibre]) expect(await assignee(s.a, it.id)).toBe('Marie Martin');
   }, 60_000);

@@ -1,6 +1,6 @@
 /**
  * Validation des temps (BAO-4, relance D-264 étape R-c) — aides pures de l'écran, sans appel ni horloge : libellés des états, jours
- * verrouillés de la grille, phrase d'une période refusée. Le serveur décide tout (droits, états, verrou).
+ * verrouillés de la grille, phrase d'une période refusée. Le serveur décide tout (états, verrou).
  */
 import type { TimesheetWeek } from '../../../core/contracts/api/timesheets';
 import { formatDateFr } from '../../../core/domain/dates';
@@ -23,7 +23,7 @@ export function lockedDays(review: TimesheetWeek['review']): ReadonlyMap<string,
   return new Map((review?.locks ?? []).map((l) => [l.day, lockMessage(l.approvedAt, l.approvedBy)]));
 }
 
-/** Phrase d'une période refusée, lue par la personne (et le viseur) : le motif, et ce qu'il faut faire. */
+/** Phrase d'une période refusée, lue dans la feuille de la personne : le motif, et ce qu'il faut faire. */
 export function refusalText(r: { start: string; end: string; reason: string }): string {
   return `Vos temps ${periodText(r)} ont été refusés : « ${r.reason} ». Corrigez-les : la période repassera « à viser ».`;
 }

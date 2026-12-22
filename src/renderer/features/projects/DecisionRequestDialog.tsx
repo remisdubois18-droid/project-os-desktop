@@ -1,9 +1,8 @@
 /**
  * « Préparer la demande de décision… » (mandat D-288, EXT-A-5 ; D-290 Q19 : pas de suivi dans la V1, un message prêt à copier).
  * La personne qui pilote copie le message et le colle dans sa messagerie : Project OS n'envoie rien, n'écrit rien, ne garde aucune
- * trace. Lectures seules : `documents.get` (version courante et version validée de chaque document contrôlé au jalon, sous les droits
- * du compte ; un document illisible n'est jamais nommé) et, pour un document à visas, `docReview.list` (mêmes lectures que « Documents
- * à fournir », v4-suites D) ; copie : `communications.copy` (une lecture au sens des droits). Aucun appel
+ * trace. Lectures seules : `documents.get` (version courante et version validée de chaque document contrôlé au jalon) et, pour un document à visas, `docReview.list` (mêmes lectures que « Documents
+ * à fournir », v4-suites D) ; copie : `communications.copy`. Aucun appel
  * `phases.*`, d'envoi de courriel ni de connecteur. Le message vient du noyau (`milestoneDecisionRequest`, texte standard « Demande de
  * décision »). Le texte reste affiché et sélectionnable, même si la copie échoue.
  */
@@ -61,7 +60,7 @@ export const deciderNamed = (r: { person: string | null } | null | undefined): b
 export const missingPointsText = (points: readonly { label: string }[]): string => `Points obligatoires à décider avant le passage : ${points.map((p) => `« ${p.label} »`).join(', ')}.`;
 
 /**
- * Ce qui manque : le texte des prérequis non remplis, tel que le noyau le rend au compte, les points obligatoires non décidés et les
+ * Ce qui manque : le texte des prérequis non remplis, tel que le noyau le rend, les points obligatoires non décidés et les
  * autres manques que l'écran dit déjà (clôture : étapes non passées).
  */
 export function missingTexts(target: Pick<DecisionRequestTarget, 'checks' | 'missingPoints' | 'extraMissing'>): string[] {
@@ -72,7 +71,7 @@ export function missingTexts(target: Pick<DecisionRequestTarget, 'checks' | 'mis
   return out;
 }
 
-/** Document lu pour la demande, avec l'élément qui le porte (lien « Ouvrir le document ») ; jamais un élément que le compte ne lit pas. */
+/** Document lu pour la demande, avec l'élément qui le porte (lien « Ouvrir le document »). */
 export interface ReadDocument extends DecisionRequestDocument {
   itemId: string | null;
   /** Bouton exact de la fiche pour la version à transmettre (« Exporter une copie (.docx)… ») ; `null` sans version intacte. */
@@ -80,14 +79,13 @@ export interface ReadDocument extends DecisionRequestDocument {
 }
 
 /**
- * Documents contrôlés à ce jalon (`statusesAt` sur `expectedDocumentRows`) et version de chacun, lue par `documents.get` sous les
- * droits du compte. Lecture refusée (`FORBIDDEN`) : document marqué illisible (ni libellé, ni référence, ni version dans la liste) ;
- * autre échec (panne) : référence citée, version non lue.
+ * Documents contrôlés à ce jalon (`statusesAt` sur `expectedDocumentRows`) et version de chacun, lue par `documents.get`.
+ * Lecture en échec : référence citée, version non lue.
  *
  * Porteur cité : le même que « Documents à fournir », sans seconde règle (mandat D-288, v4-suites D, CH-12) : les faits des pièces
  * et des visas sont lus par `readEvidenceFacts` de l'écran (mêmes lectures : `documents.get`, `docReview.list`), jugés avec les rôles
  * du projet, puis `providedIds[0] ?? openCarrierIds[0]` à tous les niveaux. La fiche lue pour les faits sert aussi à la version
- * citée (aucun second `documents.get`, ni un second refus). Rôles absents : aucun, comme l'écran avant la lecture des rôles
+ * citée (aucun second `documents.get`). Rôles absents : aucun, comme l'écran avant la lecture des rôles
  * (`roles ?? []`, relance 1 de v4-suites).
  */
 export async function readDecisionDocuments(
@@ -123,7 +121,7 @@ export async function readDecisionDocuments(
       continue;
     }
     try {
-      // Fiche déjà lue (ou déjà refusée) pour les faits : aucun second appel.
+      // Fiche déjà lue (ou déjà en échec) pour les faits : aucun second appel.
       if (failures.has(carrier.id)) throw failures.get(carrier.id);
       const detail = details.get(carrier.id) ?? (await call('documents.get', { documentId: carrier.id }));
       const current = detail.versions.find((v) => v.version === detail.currentVersion);
@@ -136,9 +134,8 @@ export async function readDecisionDocuments(
         // Même libellé que le bouton de la fiche (`ExportCopyAction`), proposé seulement pour une version intacte.
         exportLabel: current?.intact ? (extension ? `Exporter une copie (${extension})…` : 'Exporter une copie…') : null,
       });
-    } catch (e) {
-      if (toApiError(e).code === 'FORBIDDEN') out.push({ label, evidence, carrier: null, itemId: null, exportLabel: null, unreadable: true });
-      else out.push({ label, evidence, carrier: { ref: carrier.ref, currentVersion: null, validatedVersion: null, readFailed: true }, itemId: carrier.id, exportLabel: null });
+    } catch {
+      out.push({ label, evidence, carrier: { ref: carrier.ref, currentVersion: null, validatedVersion: null, readFailed: true }, itemId: carrier.id, exportLabel: null });
     }
   }
   return out;

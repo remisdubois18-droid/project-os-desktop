@@ -21,16 +21,15 @@ export const PRIVATE_NOTES_TEXTS = {
   hint: 'Pour vous seul : jamais reprises dans le brouillon, la version publiée, un export, la recherche ni une demande à l’IA. Gardées par la sauvegarde complète de ce poste.',
   save: 'Enregistrer la note privée',
   saved: 'Note privée enregistrée sur ce poste',
-  unavailable: 'Notes privées indisponibles en espace d’équipe : d’autres comptes pourraient les lire sur ce poste.',
 } as const;
 
-/** Notes privées de la réunion (lecture sans refus inscrit ; `null` : le compte ne peut pas les lire). */
-export function usePrivateNotes(meetingId: string, _projectId: string) {
+/** Notes privées de la réunion. */
+export function usePrivateNotes(meetingId: string) {
   return useQuery(() => call('meetings.privateNotes', { meetingId }), [meetingId]);
 }
 
 /** Texte enregistré d'un point (`agendaId`) ou de la note générale (`null`). */
-export function privateTextOf(notes: MeetingPrivateNotes | null | undefined, agendaId: string | null): string {
+export function privateTextOf(notes: MeetingPrivateNotes | undefined, agendaId: string | null): string {
   if (!notes) return '';
   return agendaId === null ? notes.general : (notes.points.find((p) => p.agendaId === agendaId)?.text ?? '');
 }
@@ -45,8 +44,8 @@ export function PrivateNoteField({
 }: {
   meetingId: string;
   agendaId: string | null;
-  /** `undefined` : en lecture ; `null` : illisible pour ce compte (rien n'est montré). */
-  notes: MeetingPrivateNotes | null | undefined;
+  /** `undefined` : pas encore lues, rien ne se saisit. */
+  notes: MeetingPrivateNotes | undefined;
   editable: boolean;
   idSuffix: string;
   onSaved: () => void;
@@ -55,16 +54,8 @@ export function PrivateNoteField({
   const [value, setValue] = useState(saved);
   useEffect(() => setValue(saved), [saved]);
   const { run, error, busy } = useRunner();
-  if (notes === null) return null;
   const id = `meetings-private-${idSuffix}`;
   const label = agendaId === null ? PRIVATE_NOTES_TEXTS.generalLabel : PRIVATE_NOTES_TEXTS.label;
-  if (notes && !notes.available) {
-    return (
-      <p className="small muted meetings-private" data-private-notes="indisponible">
-        {PRIVATE_NOTES_TEXTS.unavailable}
-      </p>
-    );
-  }
   const dirty = value !== saved;
   const save = () =>
     void run(() => call('meetings.savePrivateNotes', { meetingId, agendaId, text: value }), PRIVATE_NOTES_TEXTS.saved).then((r) => {

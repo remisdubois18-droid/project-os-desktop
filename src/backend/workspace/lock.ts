@@ -6,13 +6,12 @@
  * un ancien binaire peut encore les remplacer sans protocole de génération. Sous Windows, le
  * renommage remplace un fichier : refus explicite et réserve dans `refuseFileReplacement`.
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { hostname, uptime } from 'node:os';
 import { join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { logTech, systemCodeOf } from '../app/tech-log';
-import { sha256 } from '../util/hash';
 
 export interface LockInfo {
   pid: number;
@@ -157,7 +156,7 @@ export function stationIdIn(settingsDir: string, computer: string = hostname()):
       secret = fresh;
     }
   }
-  return `poste-${sha256(`${secret}\n${computer.toLowerCase()}`).slice(0, 32)}`;
+  return `poste-${createHash('sha256').update(`${secret}\n${computer.toLowerCase()}`).digest('hex').slice(0, 32)}`;
 }
 const incomplete = () => new PosError('WORKSPACE_LOCKED', 'Le verrou de cet espace est incomplet ou illisible. Il peut être en cours de publication : aucune reprise automatique n’a été faite. Fermez les autres instances avant de faire examiner ce verrou.');
 

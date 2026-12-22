@@ -1,7 +1,7 @@
 /**
  * F2 étape 5 — rubrique « Partage de projets » : fonctions pures seulement (vitest n'inclut que `tests/unit-web/**\/*.test.ts`, pas de
  * `.tsx`). Choix du texte de chaque état, mise en phrase de l'aperçu, ordre du focus décrit comme une suite d'états, textes de
- * « Mon nom », états d'équipe, balayages statiques du module. **Cet essai ne prouve ni un focus réel ni une réinitialisation réelle des
+ * « Mon nom », balayages statiques du module. **Cet essai ne prouve ni un focus réel ni une réinitialisation réelle des
  * états du détail : c'est l'essai de bout en bout de l'étape 6.**
  */
 import { describe, expect, it } from 'vitest';
@@ -11,8 +11,6 @@ import { SHARING_FORBIDDEN_WORDS } from '../../src/core/domain/sharing-text';
 import {
   FOCUS_IDS,
   PLAIN_WARNING,
-  TEAM_GESTURES,
-  TEAM_NAME,
   countsLine,
   createResultView,
   depositResultView,
@@ -98,7 +96,7 @@ describe('F2 — liste : le texte de chaque état', () => {
     expect(entryWord(entry({ status: 'not-project-file', summary: null }))).toBe('Pas un fichier de projet');
     expect(entryWord(entry({ status: 'too-big', summary: null }))).toBe('Trop gros');
     expect(entryWord(entry({ status: 'too-new', summary: null }))).toBe('Plus récent que votre Project OS');
-    expect(entryWord(entry({ status: 'unreadable', summary: null }))).toBe('Illisible avec vos droits');
+    expect(entryWord(entry({ status: 'unreadable', summary: null }))).toBe('Illisible sur ce poste');
     expect(entryExplanation(entry({ status: 'unreadable', summary: null }))).toMatch(/n’a pas le droit de le lire.*d’en ouvrir la lecture/);
   });
   it('un nom de fichier venu du dossier est nettoyé avant d’être montré (titre, détail, résultat du dépôt)', () => {
@@ -219,7 +217,7 @@ describe('F2 — dépôt, création, refus', () => {
   });
 });
 
-describe('F2 — Mon nom, équipe, lecture seule', () => {
+describe('F2 — Mon nom, lecture seule', () => {
   it('non confirmé, confirmé (modifiable une fois), verrouillé', () => {
     expect(nameView(status())).toMatchObject({ canChange: false, state: 'proposé par ce poste, pas encore confirmé' });
     expect(nameView(status()).hint).toContain('« Modifier mon nom »');
@@ -231,14 +229,6 @@ describe('F2 — Mon nom, équipe, lecture seule', () => {
   it('« Mes noms » : les noms adoptés, du plus ancien au plus récent', () => {
     expect(nameHistoryItems(status({ history: [{ name: 'Paul', at: '2026-10-29T10:00:00.000Z' }, { name: 'Pierre', at: '2026-11-02T10:00:00.000Z' }] }))).toEqual(['Paul · depuis le 29 octobre 2026', 'Pierre · depuis le 2 novembre 2026']);
     expect(nameHistoryItems(status())).toEqual([]);
-  });
-  it('espace d’équipe : phrases de remplacement exactes, aucun geste', () => {
-    expect(TEAM_GESTURES).toBe('Dans un espace d’équipe, les projets se partagent par les droits et le point de synchronisation.');
-    expect(TEAM_NAME).toBe('Dans un espace d’équipe, votre nom est celui de votre compte.');
-    const page = SOURCES['SharingPage.tsx']!;
-    expect(page).toMatch(/team \? \(/);
-    expect(page.indexOf('TEAM_GESTURES')).toBeLessThan(page.indexOf('<SaveProjectPanel'));
-    expect(SOURCES['NameBlock.tsx']).toContain('TEAM_NAME');
   });
 });
 

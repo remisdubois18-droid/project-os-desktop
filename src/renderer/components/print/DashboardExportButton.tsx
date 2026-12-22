@@ -3,7 +3,7 @@
  * choisie** (relance D-264). La boîte dit les encarts que le fichier reprend, calculés par la règle unique
  * `dashboardExportPlan` (disposition lue par `usePrefs`, la même que l'écran) ; le serveur la relit lui-même
  * (`ui.getPreferences`) : l'écran n'envoie aucune disposition. Les lectures facultatives demandées sont celles des encarts
- * **affichés** (un encart masqué n'est jamais demandé ; V1 sans droits, D-428).
+ * **affichés** (un encart masqué n'est jamais demandé).
  */
 import { useEffect, useState } from 'react';
 import type { DashboardExportSection, ScreenExportFormat } from '../../../core/contracts/api/documents-exports';
@@ -14,19 +14,6 @@ import { dashboardExportPlan, type DashboardExportPlan } from '../../../core/doc
 import { call } from '../../api/client';
 import { usePrefs } from '../../shell/menu/usePreferences';
 import { ScreenExportButton } from './ScreenExportDialog';
-
-/** Méthode lue par chaque lecture facultative (droit vérifié avant de la demander). */
-export const DASHBOARD_SECTION_METHODS: Record<DashboardExportSection, string> = {
-  milestone: 'phases.overview',
-  budget: 'finance.budget',
-  risks: 'risks.register',
-  proposals: 'proposals.list',
-  activity: 'history.list',
-  documents: 'documents.list',
-  weather: 'report.latest',
-  procurement: 'procurement.summary',
-  budgetChart: 'finance.budget',
-};
 
 /** Lectures facultatives à demander : celles des encarts affichés (`plan.sections`). */
 export function dashboardExportSections(plan: Pick<DashboardExportPlan, 'sections'>): DashboardExportSection[] {
@@ -39,15 +26,13 @@ export const DASHBOARD_CHART_NOTE = 'Le graphique du budget est dans le PDF, sui
 /**
  * Texte de la boîte : les encarts repris, dans l'ordre. « Non repris » n'apparaît que pour un encart de module inconnu,
  * ajouté plus tard sans lecture pour l'export (`omitted` non vide) ; tout encart connu est repris (D-265, m5). Le graphique
- * du budget n'est annoncé que si sa lecture fait partie des `sections` **envoyées** au serveur (`dashboardExportSections`,
- * même plan, mêmes droits : relance 3, m3) : un compte qui ne lit pas le budget ne le voit pas promis.
+ * du budget n'est annoncé que si sa lecture fait partie des `sections` **envoyées** au serveur (`dashboardExportSections`).
  */
 export function dashboardExportText(plan: DashboardExportPlan, sections: readonly DashboardExportSection[]): { intro: string; notes: string[] } {
   return {
     intro: `Le tableau de bord du projet à la date du jour, tel que vous le voyez : ${plan.cards.map((c) => c.label).join(', ')}.`,
     notes: [
       'Les listes sont complètes (l’écran n’en montre que les premières), sauf les dernières modifications (8 au plus, comme l’écran).',
-      'Un encart que votre compte ne lit pas le dit dans le fichier.',
       ...(plan.omitted.length > 0 ? [`Non repris dans le fichier : ${plan.omitted.map((o) => o.label).join(', ')}.`] : []),
       ...(sections.includes('budgetChart') ? [DASHBOARD_CHART_NOTE] : []),
     ],
@@ -55,9 +40,7 @@ export function dashboardExportText(plan: DashboardExportPlan, sections: readonl
 }
 
 /**
- * Envoi de l'export (relance 4, m6) : les lectures facultatives sont **relues au clic**, juste avant l'envoi, avec les droits
- * du compte à cet instant ; les `sections` envoyées sont celles qu'on rend à la boîte (`onSections`), qui dit donc ce qui part
- * réellement. Un droit retiré après l'affichage ne fait partir ni la section ni un appel refusé (piège D-257).
+ * Envoi de l'export : les `sections` envoyées sont celles qu'on rend à la boîte (`onSections`), qui dit donc ce qui part réellement.
  */
 export async function sendDashboardExport(
   plan: Pick<DashboardExportPlan, 'sections'>,
@@ -86,8 +69,6 @@ export function DashboardExportButton({ project, definition, moduleData }: { pro
   const text = dashboardExportText(plan, shownSections(sent, ahead));
   return (
     <ScreenExportButton
-      method="documents.exportDashboard"
-      projectId={project.id}
       testId="dashboard"
       title="Exporter le tableau de bord"
       intro={text.intro}

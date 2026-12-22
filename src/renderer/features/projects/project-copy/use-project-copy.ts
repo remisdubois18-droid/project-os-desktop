@@ -4,7 +4,7 @@
  */
 import { useRef, useState } from 'react';
 import type { ProjectDetail, ProjectSummary } from '../../../../core/contracts/entities';
-import { copyableTypes, isLentToHere, sourceRefusal, SOURCE_UNREAD, type DateChoice } from '../../../../core/domain/project-copy';
+import { copyableTypes, isLentToHere, sourceRefusal, type DateChoice } from '../../../../core/domain/project-copy';
 import { call, withBatch, type Atomic } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { performProjectCopy, type CopyCall, type ProjectCopyProgress, type ProjectCopyResult } from './project-copy-run';
@@ -20,21 +20,18 @@ export function copyCandidates(projects: readonly ProjectSummary[]): ProjectSumm
 export interface SourceView {
   ready: boolean;
   detail: ProjectDetail | null;
-  /** Refus dit avant le clic (forme du projet, prêt à ce poste) ; droits et prêt sont relus au clic. */
+  /** Refus dit avant le clic (forme du projet, prêt à ce poste) ; le prêt est relu au clic. */
   refusal: string | null;
 }
 
-/** La source choisie, lue sans trace ; `null` : rien de choisi. */
+/** La source choisie ; `null` : rien de choisi. */
 export function useCopySource(projectId: string | null): SourceView {
   const q = useQuery(async (): Promise<SourceView> => {
     if (projectId === null) return { ready: true, detail: null, refusal: null };
     const detail = await call('projects.get', { id: projectId });
-    if (!detail) return { ready: true, detail: null, refusal: SOURCE_UNREAD };
     const def = detail.method.definition;
     const p = detail.project;
-    // Prêt à ce poste : relais lus seulement si le droit est acquis (sans trace).
-    const relays = await call('projectfile.relays', {});
-    const lentHere = relays !== null && isLentToHere(relays, p.id);
+    const lentHere = isLentToHere(await call('projectfile.relays', {}), p.id);
     const refusal = sourceRefusal({ copy: p.copy, handedBack: p.handedBack, deletedAt: p.deletedAt, methodKey: p.methodKey, methodStatus: detail.method.status, methodVersion: p.methodVersion, phases: def.phases.length, types: def.objectTypes, lentHere });
     return { ready: true, detail, refusal };
   }, [projectId]);

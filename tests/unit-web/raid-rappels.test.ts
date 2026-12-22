@@ -28,7 +28,7 @@ const render = (raid: boolean | Record<string, unknown>) =>
       reminders: computeReminders([project(raid)], TODAY),
       today: TODAY,
       settings: { available: true, enabled: true, frequency: 'launch' as const, hour: 9, background: false },
-      skipped: { projects: 0, failed: 0, phases: 0 },
+      skipped: { failed: 0, phases: 0 },
       onOpen: () => undefined,
       onSettings: () => undefined,
       settingsError: null,

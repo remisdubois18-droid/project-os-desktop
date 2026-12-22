@@ -12,15 +12,7 @@ import { concernsDocuments } from './common';
 const MAX = 5;
 
 export function DocumentsCockpitCard({ ctx }: { ctx: ProjectContext }) {
-  // Sans le droit de lire les documents, aucun appel n'est fait (donc aucun refus inscrit au Journal) : la carte le dit.
   const docs = useQuery(() => call('documents.list', { projectId: ctx.project.id }), [ctx.project.id], concernsDocuments(ctx.project.id));
-  if (docs.data === null) {
-    return (
-      <DashboardCard title="Documents à examiner" testId="documents">
-        <p className="muted small">Vous n’avez pas accès aux documents de ce projet.</p>
-      </DashboardCard>
-    );
-  }
   if (!docs.data) {
     return (
       <DashboardCard title="Documents à examiner" testId="documents">

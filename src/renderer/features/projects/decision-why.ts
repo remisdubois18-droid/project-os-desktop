@@ -3,7 +3,7 @@
  * UC-20). Fonction pure, sans appel : elle ne fait que reprendre ce que l'écran du jalon dit déjà.
  *
  * Une seule source de texte (CH-12) :
- * - la phrase du noyau quand l'approbation est réservée à un autre compte (`approval.reason`, même phrase que son refus) ;
+ * - la phrase du noyau quand l'approbation est réservée à une autre personne (`approval.reason`, même phrase que son refus) ;
  * - ce qui manque, par `missingTexts` (importée de la demande de décision, jamais recopiée) : prérequis non remplis tels que le noyau
  *   les rend, points obligatoires non décidés, autres manques déjà dits à l'écran (clôture : étapes non passées).
  *
@@ -22,7 +22,7 @@ export interface DecisionWhyInput {
   missingPoints?: readonly { label: string }[];
   /** Autres manques que l'écran dit déjà hors des prérequis (clôture : `PHASES_FIRST_NOTE`). */
   extraMissing?: readonly string[];
-  /** Approbation réservée, vue par le compte de l'appel. */
+  /** Approbation réservée à une personne nommée. */
   approval?: Pick<MilestoneApprovalView, 'canDecide' | 'reason'> | undefined;
 }
 

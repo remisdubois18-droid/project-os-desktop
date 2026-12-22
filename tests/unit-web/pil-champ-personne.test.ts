@@ -22,7 +22,7 @@ vi.mock('../../src/renderer/api/client', async () => ({
 }));
 
 const { FieldInput } = await import('../../src/renderer/components/FieldInput');
-const { PeopleContext, choiceNamed, closeChoice, peopleFrom } = await import('../../src/renderer/components/people-context');
+const { PeopleContext, closeChoice, peopleFrom } = await import('../../src/renderer/components/people-context');
 
 const person: FieldDef = { key: 'responsable', label: 'Responsable', type: 'person' } as FieldDef;
 const text: FieldDef = { key: 'titre', label: 'Titre', type: 'text' } as FieldDef;
@@ -89,14 +89,6 @@ describe('PIL-P — personnes proposées', () => {
     // voisine reste montrée « hors liste », sans rien corriger.
     const html = render(person, 'carla', people);
     expect(html).toContain('<option value="carla" selected="">carla (hors liste)</option>');
-  });
-
-  it('nom exact : la personne proposée ; deux personnes du même nom : ambigu, aucune', () => {
-    const people = listed;
-    expect(choiceNamed('Carla', people)).toEqual({ name: 'Carla', accountId: null });
-    expect(choiceNamed(' Carla ', people)).toEqual({ name: 'Carla', accountId: null });
-    expect(choiceNamed('carla', people)).toBeNull();
-    expect(choiceNamed('Léa', [{ name: 'Léa', accountId: 'a' }, { name: 'Léa', accountId: 'b' }])).toBeNull();
   });
 
   it('aucune lecture par champ : le champ « personne » ne lit rien lui-même (garde de source)', () => {

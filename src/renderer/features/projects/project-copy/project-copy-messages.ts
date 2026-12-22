@@ -48,7 +48,7 @@ export const PROJECT_COPY_NEVER: readonly string[] = [
   'L’historique, les commentaires, les pièces jointes, les documents et leurs versions.',
   'Les réunions, les décisions de jalon et les références (lignes de base).',
   'Le budget, les temps passés, les automatisations et les répétitions.',
-  'Les rôles de projet et les droits : le projet neuf est à vous.',
+  'Les personnes qui tiennent les rôles du projet.',
   'Les colonnes propres du tableau : le projet neuf a les colonnes de départ.',
   'Les dépendances vers un autre projet.',
   'Les cartes archivées du tableau.',

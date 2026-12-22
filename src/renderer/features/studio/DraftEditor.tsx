@@ -15,7 +15,6 @@ import { countProblems, moduleIssuesOf, problemsFromReports, reviewButtonLabel, 
 import { afterLeaveGuards, answerClose, registerClosePresenter, useDirtyGuard, useLockSave } from '../../components/leave-guard';
 import { isLibraryKey } from '../../../core/studio/library';
 import { simulateMethod, type SimulationReport } from '../../../core/studio/simulation';
-import type { ApiParams } from '../../../core/contracts/api';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Modal, Spinner, TabGroups, Tabs } from '../../components/ui';
@@ -24,7 +23,7 @@ import { reconcileCriticality, setCriticality } from '../../../core/studio/criti
 import { projectLayoutType, withProjectFields, withProjectForm } from '../../../core/studio/form-layout';
 import { FieldsEditor } from './FieldsEditor';
 import { addStep, citedStepKeys, collectOtherStepKeys, duplicateStep, moveStep, moveStepTo, removeStep, renameStep, restoreStepKeyed, stepCitations, type RemovedStep } from '../../../core/studio/editing';
-import { ABANDON_LABEL, FRISE, needsTrialReminder, publishErrorMessage, TRY_LABEL, triedMark } from './mots-methodes';
+import { ABANDON_LABEL, FRISE, needsTrialReminder, TRY_LABEL, triedMark } from './mots-methodes';
 import { SIMULATION_TRIAL_LINK } from './trial-view';
 import { TrialPanel } from './TrialPanel';
 import { FormLayoutEditor } from './FormLayoutEditor';
@@ -79,13 +78,6 @@ function safeSimulate(def: MethodDefinition): SimulationReport | null {
   }
 }
 
-/**
- * Écrit le brouillon (V1 sans comptes ni droits, D-428 : appel direct). `null` n'est plus rendu, le type le garde pour l'écran.
- */
-export async function writeDraft(params: ApiParams<'methods.updateDraft'>): Promise<MethodVersionRecord | null> {
-  return call('methods.updateDraft', params);
-}
-
 /** Région des problèmes : cible du bouton « Vérifier la méthode (n problèmes) » de l'en-tête (E05). */
 const PROBLEMS_REGION_ID = 'studio-problems-region';
 
@@ -136,17 +128,12 @@ export function DraftEditor({
   // Essai à l'écran (UC-12) : fenêtre ouverte, et marque de la dernière définition ouverte dans l'essai (rappel avant publication).
   const [trying, setTrying] = useState(false);
   const [tried, setTried] = useState<string | null>(null);
-  // « Abandonner ce brouillon », écrire et publier : toujours offerts (V1 sans comptes ni droits, D-428).
-  const canAbandon = true;
   const [archiving, setArchiving] = useState(false);
   // Erreur propre à la fenêtre d'archivage (constat 17) : jamais celle d'un enregistrement refusé plus tôt.
   const [archiveError, setArchiveError] = useState<ApiError | null>(null);
   const savedChecksumRef = useRef<string | null>(null);
   const pendingFocus = useRef<string[] | null>(null);
   // Frise des étapes (SM-09) : étape choisie, annonce, mises au point demandées, retrait annulable, clés des autres versions.
-  const canEdit = true;
-  // Publier (SM-10, ARB-I-11).
-  const canPublish = true;
   // Fermeture de la fenêtre (SM-10, ARB-R-17) : dialogue à trois choix, ouvert quand le processus principal le demande.
   const [closeAsk, setCloseAsk] = useState(false);
   const dirtyRef = useRef(false);
@@ -430,7 +417,7 @@ export function DraftEditor({
     navigate(problem.path);
   };
 
-  /** Conflit (stu-T5a) : relit la version actuelle (soumise au droit de lecture) et ouvre le choix. */
+  /** Conflit (stu-T5a) : relit la version actuelle et ouvre le choix. */
   const openConflict = async () => {
     setConflictError(null);
     try {
@@ -451,11 +438,7 @@ export function DraftEditor({
     setConflictError(null);
     try {
       const sent = def;
-      const r = await writeDraft({ key: methodKey, version, definition: sent, ...(base ? { baseChecksum: base } : {}) });
-      if (!r) {
-        report(Object.assign(new Error('Enregistrer ce brouillon n’est pas permis à ce compte.'), { code: 'FORBIDDEN' }) as ApiError);
-        return false;
-      }
+      const r = await call('methods.updateDraft', { key: methodKey, version, definition: sent, ...(base ? { baseChecksum: base } : {}) });
       const stored = canonicalJson(r.definition);
       setSaved(stored);
       // SM-13 : le service peut enregistrer autre chose que ce qu'il a reçu (le format 2, un libellé rogné).
@@ -546,9 +529,7 @@ export function DraftEditor({
       setPublishing(false);
       onPublished(r);
     } catch (e) {
-      const err = inFrench(toApiError(e));
-      err.message = publishErrorMessage(err);
-      setError(err);
+      setError(inFrench(toApiError(e)));
     } finally {
       setBusy(false);
     }
@@ -740,24 +721,20 @@ export function DraftEditor({
           <Button disabled={busy} onClick={openTrial}>
             {TRY_LABEL}
           </Button>
-          {canPublish && (
-            <Button variant="primary" disabled={busy} onClick={() => void openPublish()}>
-              Publier…
-            </Button>
-          )}
-          {canAbandon && (
-            <Button
-              variant="danger"
-              disabled={busy}
-              onClick={() => {
-                setError(null);
-                setArchiveError(null);
-                setArchiving(true);
-              }}
-            >
-              {ABANDON_LABEL}
-            </Button>
-          )}
+          <Button variant="primary" disabled={busy} onClick={() => void openPublish()}>
+            Publier…
+          </Button>
+          <Button
+            variant="danger"
+            disabled={busy}
+            onClick={() => {
+              setError(null);
+              setArchiveError(null);
+              setArchiving(true);
+            }}
+          >
+            {ABANDON_LABEL}
+          </Button>
         </div>
       </header>
 
@@ -797,7 +774,6 @@ export function DraftEditor({
           <PhaseTimeline
             phases={def.phases}
             selectedKey={stepKey}
-            canEdit={canEdit}
             announcement={announcement}
             announcementId={announcementId}
             onSelect={selectStep}
@@ -809,7 +785,7 @@ export function DraftEditor({
             focusKey={timelineFocus}
             onFocused={() => setTimelineFocus(null)}
           />
-          {canEdit && undo && (
+          {undo && (
             <div className="banner banner-info studio-undo">
               Étape « {undo.label} » retirée.{' '}
               <Button size="sm" onClick={undoRemove}>
@@ -821,7 +797,6 @@ export function DraftEditor({
             <StepPanel
               def={def}
               stepKey={stepKey}
-              canEdit={canEdit}
               onRename={(label) => setDef(renameStep(def, stepKey, label))}
               onChangeDef={setDef}
               onOpenSettings={() => openSettingsFor(stepKey)}
@@ -905,7 +880,7 @@ export function DraftEditor({
             {tab === 'phases' && <PhasesEditor def={def} onChange={setDef} avoidKeys={avoidKeys} selected={place.phasesItem} onSelect={(phasesItem) => setPlace({ ...place, phasesItem })} />}
             {tab === 'rules' && (
               <div className="studio-panel">
-                <RulesEditor def={def} canEdit={canEdit} onChange={setDef} />
+                <RulesEditor def={def} onChange={setDef} />
               </div>
             )}
             {tab === 'modules' && <ModulesEditor def={def} issues={moduleIssues} onChange={setDef} onNavigate={navigate} />}
@@ -1023,7 +998,6 @@ export function DraftEditor({
           busy={busy}
           error={error}
           reminder={needsTrialReminder(def, tried)}
-          canPublish={canPublish}
           onCancel={() => setPublishing(false)}
           onConfirm={(note) => void publish(note)}
           onTryFirst={openTrial}
@@ -1055,7 +1029,6 @@ export function DraftEditor({
       {trying && (
         <TrialPanel
           def={def}
-          canAbandon={canAbandon}
           onClose={() => setTrying(false)}
           onPublish={() => {
             setTrying(false);

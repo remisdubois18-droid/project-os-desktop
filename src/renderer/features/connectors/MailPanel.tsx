@@ -5,8 +5,8 @@
  *
  * Aperçu et accord (CF-COURRIEL-SUITES, BAO-9-D4) : ceux de la boîte commune (`components/send-by-mail/ExactPreview.tsx`
  * et `consent.ts`), comme le panneau de réunion `features/mailsend/`. Un aperçu et un accord ne valent que pour une
- * saisie exacte et un compte ; toute saisie changée, tout avis sur les comptes ou les droits, tout envoi (réussi ou
- * refusé) les vide. L'aperçu et l'envoi partent par `call`. Les champs, le bouton « Voir le message exact » et le découpage des adresses (l'espace sépare
+ * saisie exacte et un compte ; toute saisie changée, tout envoi (réussi ou refusé) les
+ * vide. L'aperçu et l'envoi partent par `call`. Les champs, le bouton « Voir le message exact » et le découpage des adresses (l'espace sépare
  * aussi) sont ceux de ce panneau.
  *
  * Tranche CF-E0 (fiche `connecteurs-familles` v11) : bandeau d'équipe en tête du panneau — comptes de messagerie et
@@ -19,9 +19,9 @@ import { MoreHelp } from '../../components/MoreHelp';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { MailAccount, MailListing, ConnectorRemoteTest } from '../../../core/contracts/api/connectors';
 import { mailNeedsSecret } from '../../../core/connectors/send-choice';
-import { call, onAppEvent } from '../../api/client';
+import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { afterInput, afterNotices, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from '../../components/send-by-mail/consent';
+import { afterInput, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from '../../components/send-by-mail/consent';
 import { ExactPreview, sentNotice } from '../../components/send-by-mail/ExactPreview';
 import '../../components/send-by-mail/send-by-mail.css';
 import { Badge, Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
@@ -175,8 +175,6 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
   const consent = consentOf(state, inputKey);
   // Toute saisie changée (destinataires, objet, texte) vide l'aperçu et l'accord, pour de bon.
   useEffect(() => setState((s) => afterInput(s, inputKey)), [inputKey]);
-  // Tout avis sur les comptes ou les droits (`access.*`) vide l'aperçu et l'accord.
-  useEffect(() => onAppEvent('data.changed', (notices) => setState((s) => afterNotices(s, notices))), []);
   const requestPreview = () =>
     run(async () => {
       setState(NOTHING);

@@ -28,7 +28,6 @@ const line = (o: Partial<ActivityLine>): ActivityLine => ({
 const load = (o: Partial<ActivityLoad> = {}): ActivityLoad => ({
   ...EMPTY_ACTIVITY,
   identified: true,
-  team: true,
   markAvailable: true,
   result: { lines: [line({}), line({ key: 'assigned:i2', kind: 'assigned', itemId: 'i2', ref: 'A-2', title: 'Préparer', seq: 5 })], mentionsUnread: false },
   lastSeq: 12,
@@ -59,21 +58,18 @@ describe('section « Pour vous »', () => {
     expect(empty).toContain('Rien pour vous dans cette période.');
   });
 
-  it('lectures sautées et liste des personnes non lue : dites, jamais une liste vide trompeuse', () => {
-    const html = render(load({ skipped: { projects: 2, failed: 1 }, result: { lines: [], mentionsUnread: true } }));
-    expect(html).toContain('Historique de 2 projets non lu (droit de lecture absent).');
+  it('lectures en échec et liste des personnes non lue : dites, jamais une liste vide trompeuse', () => {
+    const html = render(load({ skipped: { failed: 1 }, result: { lines: [], mentionsUnread: true } }));
     expect(html).toContain('Historique d’un projet non lu (lecture en échec).');
     expect(html).toContain(ACTIVITY_PEOPLE_UNREAD);
-    expect(render(load({ skipped: { projects: 0, failed: 0, list: true } }))).toContain('Liste des projets non lue');
   });
 
-  it('poste seul : la phrase « normalement vide » est dite ; en équipe, non', () => {
-    expect(render(load({ team: false }))).toContain(ACTIVITY_SOLO_NOTE.replace(/’/g, '’'));
-    expect(render(load({ team: true }))).not.toContain('Sur un poste seul');
+  it('la phrase « normalement vide » est dite', () => {
+    expect(render(load())).toContain(ACTIVITY_SOLO_NOTE.replace(/’/g, '’'));
   });
 
   it('personne de l’écran inconnue : dit, sans ligne', () => {
-    const html = render({ ...EMPTY_ACTIVITY, team: true });
+    const html = render({ ...EMPTY_ACTIVITY });
     expect(html).toContain(ACTIVITY_UNIDENTIFIED.replace(/’/g, '’'));
     expect(html).not.toContain('reminders-line');
   });

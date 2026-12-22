@@ -37,18 +37,18 @@ export function useCardCounts(ctx: ProjectContext): CardCounts {
   const comments = useQuery<CommentCounts | null>(
     () => (copy ? Promise.resolve(null) : call('comment.counts', { projectId })),
     [projectId, copy],
-    (n) => n.some((x) => (x.entityKind === 'comment' && x.projectId === projectId) || x.entityKind.startsWith('access')),
+    (n) => n.some((x) => x.entityKind === 'comment' && x.projectId === projectId),
   ).data;
   const files = useQuery<CardFileCounts | null>(
     () => (copy ? Promise.resolve(null) : call('cardfile.counts', { projectId })),
     [projectId, copy],
-    (n) => n.some((x) => (x.entityKind === 'card_file' && x.projectId === projectId) || x.entityKind.startsWith('access')),
+    (n) => n.some((x) => x.entityKind === 'card_file' && x.projectId === projectId),
   ).data;
   const today = toIsoDate(new Date());
   const cases = useQuery<ChecklistCounts | null>(
     () => (copy ? Promise.resolve(null) : call('checklist.counts', { projectId })),
     [projectId, copy],
-    (n) => n.some((x) => (x.entityKind === 'checklist' && x.projectId === projectId) || x.entityKind.startsWith('access')),
+    (n) => n.some((x) => x.entityKind === 'checklist' && x.projectId === projectId),
   ).data;
   return {
     of: (itemId) => {

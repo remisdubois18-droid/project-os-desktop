@@ -127,7 +127,7 @@ const v2 = (): MethodDefinition => {
   ];
   return d as MethodDefinition;
 };
-const monte = (def: MethodDefinition, stepKey: string | null = 'cadrage', canEdit = true, onChange: (d: MethodDefinition) => void = () => undefined) => rendre(StepDeliverables, { def, stepKey, canEdit, onChange });
+const monte = (def: MethodDefinition, stepKey: string | null = 'cadrage', onChange: (d: MethodDefinition) => void = () => undefined) => rendre(StepDeliverables, { def, stepKey, onChange });
 const champ = (tree: El, type: string, label: string) => findAll(tree, (e) => e.type === type && String(e.props['aria-label']) === label)[0];
 const boutons = (tree: El, label: string) => findAll(tree, (e) => e.type === Button && texte(e.props.children) === label);
 const change = (el: El | undefined, value: unknown) => (el!.props.onChange as (e: unknown) => void)({ target: { value } });
@@ -164,14 +164,14 @@ describe('SM-17 (1) — la liste des documents d’une étape, écrite en toutes
 describe('SM-17 (1) — saisir : ajouter, nommer, obligation, catégorie, point, retirer', () => {
   it('ajouter un document à l’étape ; il est facultatif', () => {
     const recu: MethodDefinition[] = [];
-    (boutons(monte(v2(), 'realisation', true, (d) => recu.push(d)), 'Ajouter un document')[0]!.props.onClick as () => void)();
+    (boutons(monte(v2(), 'realisation', (d) => recu.push(d)), 'Ajouter un document')[0]!.props.onClick as () => void)();
     expect(recu.at(-1)!.deliverables!.filter((d) => d.phase === 'realisation')).toHaveLength(1);
     expect(recu.at(-1)!.deliverables!.at(-1)).toMatchObject({ phase: 'realisation', obligation: 'optional' });
   });
 
   it('nom, obligation, catégorie, point : un champ nommé par le document, une liste en toutes lettres', () => {
     const recu: MethodDefinition[] = [];
-    const tree = monte(v2(), 'cadrage', true, (d) => recu.push(d));
+    const tree = monte(v2(), 'cadrage', (d) => recu.push(d));
     change(champ(tree, 'input', 'Nom du document « Planning »'), 'Planning général');
     expect(recu.at(-1)!.deliverables!.find((d) => d.id === 'doc_plan')!.label).toBe('Planning général');
     const obligation = champ(tree, 'select', 'Obligation du document « Planning »');
@@ -188,39 +188,30 @@ describe('SM-17 (1) — saisir : ajouter, nommer, obligation, catégorie, point,
 
   it('retirer un document : un bouton nommé', () => {
     const recu: MethodDefinition[] = [];
-    (boutons(monte(v2(), 'cadrage', true, (d) => recu.push(d)), 'Retirer')[0]!.props.onClick as () => void)();
+    (boutons(monte(v2(), 'cadrage', (d) => recu.push(d)), 'Retirer')[0]!.props.onClick as () => void)();
     expect(recu.at(-1)!.deliverables!.map((d) => d.id)).toEqual(['doc_plan', 'doc_bilan']);
   });
 
   it('une catégorie neuve : nom saisi, bouton « Ajouter une catégorie »', () => {
     const recu: MethodDefinition[] = [];
-    const tree = monte(v2(), 'cadrage', true, (d) => recu.push(d));
+    const tree = monte(v2(), 'cadrage', (d) => recu.push(d));
     expect(champ(tree, 'input', 'Nom de la nouvelle catégorie')).toBeDefined();
     expect(boutons(tree, 'Ajouter une catégorie')).toHaveLength(1);
   });
 
   it('obligatoire refusé sur un point « pour information » : la phrase nomme le point, rien n’est écrit', () => {
     const recu: MethodDefinition[] = [];
-    let tree = monte(v2(), 'cadrage', true, (d) => recu.push(d));
+    let tree = monte(v2(), 'cadrage', (d) => recu.push(d));
     change(champ(tree, 'select', 'Point de validation qui demande le document « Planning »'), 'pt_info');
     expect(recu).toHaveLength(1); // un document facultatif peut dépendre d'un point « pour information »
     const d: Souple = v2();
     d.deliverables[1].point = 'pt_info';
-    tree = monte(d as MethodDefinition, 'cadrage', true, (x) => recu.push(x));
+    tree = monte(d as MethodDefinition, 'cadrage', (x) => recu.push(x));
     change(champ(tree, 'select', 'Obligation du document « Planning »'), 'required');
     expect(recu).toHaveLength(1);
-    tree = monte(d as MethodDefinition, 'cadrage', true, (x) => recu.push(x));
+    tree = monte(d as MethodDefinition, 'cadrage', (x) => recu.push(x));
     const alerte = findAll(tree, (e) => e.props.role === 'alert')[0];
     expect(texte(alerte)).toContain('pour information');
-  });
-});
-
-describe('SM-17 — sans droit d’écrire : rien ne s’édite, tout reste écrit', () => {
-  it('aucun champ ni bouton ; le texte garde nom, obligation, catégorie, point', () => {
-    const tree = monte(v2(), 'cadrage', false);
-    expect(findAll(tree, (e) => e.type === 'select' || e.type === 'input' || e.type === Button)).toHaveLength(0);
-    const t = texte(tree);
-    for (const mot of ['Note de cadrage', 'Obligatoire', 'Facultatif', 'Pilotage', 'Revue de cadrage']) expect(t).toContain(mot);
   });
 });
 

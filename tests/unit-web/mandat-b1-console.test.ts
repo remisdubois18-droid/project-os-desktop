@@ -76,21 +76,19 @@ describe('L2bis-D4 : sources projetables', () => {
     for (const f of ['note.docx', 'plan.svg', 'scan.bmp', 'scan.tif', 'photo.heic', '.pdf']) expect(isPdfOrImageFile(f), f).toBe(false);
   });
   const doc = (id: string, over: Partial<DocumentSummary> = {}): DocumentSummary => ({ item: { id, title: `Doc ${id}` } as DocumentSummary['item'], typeLabel: 'Document', stateLabel: null, category: null, templateId: null, templateName: null, currentVersion: 1, archived: false, workingCopy: 'unchanged', awaitingReview: false, updatedAt: '2026-12-07T09:00:00Z', ...over });
-  /** Lecteur injecté à la place de `call` : `droits` dit, par méthode, si la lecture rend sa liste (« yes »), rien (`null`) ou échoue (« panne »). */
-  const asker = (droits: Record<string, 'yes' | 'no' | 'panne'>, listed: DocumentSummary[], diagrams: DocumentSummary[]) => {
+  /** Lecteur injecté à la place de `call` : `etats` dit, par méthode, si la lecture rend sa liste (« yes ») ou échoue (« panne »). */
+  const asker = (etats: Record<string, 'yes' | 'panne'>, listed: DocumentSummary[], diagrams: DocumentSummary[]) => {
     const calls: Array<[string, unknown, unknown]> = [];
     const ask = (async (method: string, params: unknown, projectId: unknown) => {
       calls.push([method, params, projectId]);
-      const d = droits[method] ?? 'no';
-      if (d === 'panne') throw new Error('refusé par le noyau');
-      if (d !== 'yes') return null;
+      if (etats[method] !== 'yes') throw new Error('base verrouillée');
       return method === 'documents.list' ? listed : diagrams;
     }) as unknown as Ask;
     return { ask, calls };
   };
-  it('lecture vide de documents.list (`null`) : aucun document du projet n’est proposé', async () => {
-    const { ask, calls } = asker({ 'documents.list': 'no', 'documents.listDiagrams': 'yes' }, [doc('d1')], []);
-    expect(await projectDocuments('p1', ask)).toEqual([]);
+  it('liste des documents en panne : la lecture échoue, jamais une liste vide trompeuse', async () => {
+    const { ask, calls } = asker({ 'documents.list': 'panne', 'documents.listDiagrams': 'yes' }, [doc('d1')], []);
+    await expect(projectDocuments('p1', ask)).rejects.toThrow('base verrouillée');
     // Lectures pour le projet de la réunion (pas pour l'espace).
     for (const [, params] of calls) expect(params).toEqual({ projectId: 'p1' });
   });
@@ -98,11 +96,9 @@ describe('L2bis-D4 : sources projetables', () => {
     const { ask } = asker({ 'documents.list': 'yes', 'documents.listDiagrams': 'yes' }, [doc('d1'), doc('schema'), doc('arch', { archived: true }), doc('vide', { currentVersion: null }), doc('d2')], [doc('schema')]);
     expect((await projectDocuments('p1', ask)).map((d) => d.item.id)).toEqual(['d1', 'd2']);
   });
-  it('liste des schémas refusée, partielle ou en panne : aucun document plutôt que des schémas qui échoueraient à l’ouverture', async () => {
-    for (const etat of ['no', 'panne'] as const) {
-      const { ask } = asker({ 'documents.list': 'yes', 'documents.listDiagrams': etat }, [doc('d1'), doc('schema')], [doc('schema')]);
-      expect(await projectDocuments('p1', ask), etat).toEqual([]);
-    }
+  it('liste des schémas en panne : la lecture échoue, plutôt que des schémas qui échoueraient à l’ouverture', async () => {
+    const { ask } = asker({ 'documents.list': 'yes', 'documents.listDiagrams': 'panne' }, [doc('d1'), doc('schema')], [doc('schema')]);
+    await expect(projectDocuments('p1', ask)).rejects.toThrow('base verrouillée');
   });
   it('page de reprise bornée au document rouvert (document raccourci depuis)', () => {
     expect(clampStartPage(4, 2)).toBe(2);

@@ -35,8 +35,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { PersonInput } from '../../components/PersonInput';
-import { choiceNamed, usePeople } from '../../components/people-context';
-import { NoRightNote, usePilotRights, type PilotRights } from '../../components/pilot-rights';
+import { usePeople } from '../../components/people-context';
 import type { ProjectContext } from '../types';
 import { DecisionRequestButton, DecisionRequestDialog, missingPointsText, type DecisionRequestTarget } from './DecisionRequestDialog';
 import { CarriedOverItems } from './CarriedOverItems';
@@ -69,7 +68,7 @@ export const POINT_LEVEL_LABELS = { info: 'Pour information', required: 'Obligat
 
 /**
  * Décisions offertes pour un point : « pour information » n'a ni prérequis bloquant ni exception ; « obligatoire » comme une sortie.
- * Approbation réservée à un autre que le compte de l'appel (mandat D-288) : seul « Refusé » reste proposé.
+ * Approbation réservée à une autre personne (mandat D-288) : seul « Refusé » reste proposé.
  */
 export function pointKinds(p: Pick<PointOverview, 'level' | 'canApprove' | 'derogable' | 'approval'>): MilestoneDecisionKind[] {
   if (p.approval && !p.approval.canDecide) return ['rejected'];
@@ -88,10 +87,10 @@ const roleWords = (r: { label: string; person: string | null }) => `${r.label} (
 
 /**
  * Approbation réservée d'un jalon, dite à l'écran (mandat D-288, EXT-A-1, EXT-A-6 à EXT-A-8) : qui décide, les délégataires prévus et,
- * pour un compte qui ne peut pas valider, la raison donnée par le noyau (même phrase que son refus). `refusalOpen` : sortie d'étape et
- * point, où un refus reste possible ; la clôture n'en a pas.
+ * pour qui ne peut pas valider, la raison donnée par le noyau. `refusalOpen` : sortie d'étape et point, où un refus reste possible ;
+ * `showReason` faux : la raison est dite ailleurs (clôture) ou ne sert à rien (projet clôturé).
  */
-export function ApprovalNote({ approval, what, refusalOpen, canDecideRight }: { approval: MilestoneApprovalView; what: string; refusalOpen: boolean; canDecideRight: boolean }) {
+export function ApprovalNote({ approval, what, refusalOpen, showReason }: { approval: MilestoneApprovalView; what: string; refusalOpen: boolean; showReason: boolean }) {
   // Pendant l'absence du titulaire (j4a, relance 1, C5) : une seule source, le relevé de l'absence ; un changement depuis est dit à part.
   const away = approval.holderAbsence;
   const delegates = away ? away.delegates : approval.delegates;
@@ -110,7 +109,7 @@ export function ApprovalNote({ approval, what, refusalOpen, canDecideRight }: { 
           {changed ? ` ${changed}` : ''}
         </p>
       )}
-      {canDecideRight && !approval.canDecide && approval.reason && (
+      {showReason && !approval.canDecide && approval.reason && (
         <p data-approval="reason" role="note">
           {approval.reason}
           {refusalOpen ? ' Vous pouvez seulement enregistrer un refus.' : ''}
@@ -355,12 +354,11 @@ function PlannedDateInput({ label, value, onCommit }: { label: string; value: st
  * Date suggérée par la méthode (durée indicative, décision R-11, écart EC-38) : affichée avec son calcul, appliquée
  * seulement sur action de l'utilisateur, puis libre de changer ; chaque modification est tracée.
  */
-function MilestonePlanning({ ctx, overview, can, reload }: { ctx: ProjectContext; overview: PhaseOverview; can: PilotRights | null; reload: () => void }) {
+function MilestonePlanning({ ctx, overview, reload }: { ctx: ProjectContext; overview: PhaseOverview; reload: () => void }) {
   const toast = useToast();
   const [error, setError] = useState<ApiError | null>(null);
   const def = ctx.method.definition;
-  const allowed = !!can?.('phases.plan');
-  const writable = ctx.project.status === 'active' && allowed;
+  const writable = ctx.project.status === 'active';
   // Contrôle de version (DATA-08, US-010, D-351) : la date montrée part avec la saisie ; changée entre-temps, le refus dit la date actuelle
   // et le tableau est relu (la saisie suivante part de la date à jour).
   // Dernière date écrite par cet écran pour une étape, tant que le tableau n'est pas relu : deux saisies rapides de suite ne se heurtent pas à
@@ -387,7 +385,6 @@ function MilestonePlanning({ ctx, overview, can, reload }: { ctx: ProjectContext
         <h2 id="milestone-planning-title">Planning des jalons</h2>
         <WordHelp word="jalon" />
       </div>
-      {ctx.project.status === 'active' && can && !allowed && <NoRightNote>Vous pouvez consulter les dates prévues ; vous n’avez pas le droit de les modifier.</NoRightNote>}
       <ErrorBanner error={error} />
       <div className="table-wrap">
         <table className="table milestone-planning">
@@ -441,7 +438,7 @@ function MilestonePlanning({ ctx, overview, can, reload }: { ctx: ProjectContext
  * Rôles de projet (UC-09, ADR-R7) : rôles déclarés par la méthode, attribués ici à une personne ; information seulement,
  * aucun droit donné ni retiré. Un rôle retiré de la méthode reste listé (« absent de la version ») tant qu'il est attribué.
  */
-function ProjectRoles({ ctx, roles, can }: { ctx: ProjectContext; roles: ProjectRoleView[]; can: PilotRights | null }) {
+function ProjectRoles({ ctx, roles }: { ctx: ProjectContext; roles: ProjectRoleView[] }) {
   const def = ctx.method.definition;
   const toast = useToast();
   const [error, setError] = useState<ApiError | null>(null);
@@ -451,22 +448,19 @@ function ProjectRoles({ ctx, roles, can }: { ctx: ProjectContext; roles: Project
   useDirtyGuard(Object.entries(drafts).some(([key, d]) => d.trim() !== (roles.find((r) => r.key === key)?.person ?? '').trim()));
   // Absence du titulaire (mandat D-288, j4a) : rôle dont la fenêtre de saisie est ouverte.
   const [absenceOf, setAbsenceOf] = useState<ProjectRoleView | null>(null);
-  const allowed = !!can?.('phases.assignRole');
-  const writable = ctx.project.status === 'active' && allowed;
-  // Personnes proposées (PIL-P) : un nom choisi parmi les comptes de l'équipe relie le rôle à ce compte (`accountId`).
+  const writable = ctx.project.status === 'active';
   const people = usePeople();
   const assign = async (r: ProjectRoleView, person: string | null) => {
     setError(null);
-    const account = person && people ? choiceNamed(person, people) : null;
     try {
-      await call('phases.assignRole', { projectId: ctx.project.id, roleKey: r.key, person, ...(account?.accountId ? { accountId: account.accountId } : {}) });
+      await call('phases.assignRole', { projectId: ctx.project.id, roleKey: r.key, person });
       setDrafts(({ [r.key]: _d, ...rest }) => rest);
       toast.success(person ? `Rôle « ${r.label} » attribué à ${person}` : `Attribution du rôle « ${r.label} » retirée`);
     } catch (e) {
       setError(toApiError(e));
     }
   };
-  // Absence datée : l'appel n'écrit que l'absence ; le compte associé au rôle est gardé (aucun `accountId` envoyé).
+  // Absence datée : l'appel n'écrit que l'absence ; le titulaire est gardé.
   // Le relevé (titulaire, délégataires prévus) est celui que la fenêtre montre ; le noyau le contrôle (règle unique `delegatesAt`).
   const saveAbsence = async (r: ProjectRoleView, from: string, to: string) => {
     const relevé = roleAbsenceRecord(def, r, roles);
@@ -495,7 +489,6 @@ function ProjectRoles({ ctx, roles, can }: { ctx: ProjectContext; roles: Project
     <section className="card" aria-labelledby="project-roles-title" data-phases="roles">
       <h2 id="project-roles-title">Rôles du projet</h2>
       <p className="small muted">Rôles prévus par la méthode ; information seulement : ils ne donnent ni ne retirent aucun droit.</p>
-      {ctx.project.status === 'active' && can && !allowed && <NoRightNote>Vous n’avez pas le droit d’attribuer les rôles du projet.</NoRightNote>}
       <ErrorBanner error={error} />
       <div className="table-wrap">
         <table className="table">
@@ -534,8 +527,7 @@ function ProjectRoles({ ctx, roles, can }: { ctx: ProjectContext; roles: Project
                             choices={people}
                             onChange={(v) => setDrafts({ ...drafts, [r.key]: v })}
                           />
-                          {/* Aussi pour relier au compte un rôle déjà attribué au même nom sans compte (avant PIL-P). */}
-                          <Button size="sm" type="submit" disabled={draft.trim() === (r.person ?? '') && (choiceNamed(draft, people ?? [])?.accountId ?? null) === (r.accountId ?? null)}>
+                          <Button size="sm" type="submit" disabled={draft.trim() === (r.person ?? '') && !r.accountId}>
                             Enregistrer
                           </Button>
                         </form>
@@ -698,8 +690,6 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
   // Demande de décision à copier (mandat D-288, EXT-A-5 ; D-290 Q19) : lecture seule, rien n'est écrit ni envoyé.
   // Jalon visé seulement : la cible (prérequis, documents) est recalculée à chaque lecture de la vue, jamais figée à l'ouverture.
   const [requesting, setRequesting] = useState<{ kind: 'exit' } | { kind: 'point'; key: string } | null>(null);
-  // Droits du pilotage (PIL-B) : lus une fois pour l'onglet, passés au planning et aux rôles.
-  const can = usePilotRights(ctx.project);
   const def = ctx.method.definition;
   // Réserves d'un « Validé avec réserves » suivies une à une (mandat D-288, CH-RD ; D-293 Q27) : fenêtre ouverte d'office après la décision.
   const follow = useReserveFollow({ def, project: ctx.project, items: ctx.items, openItem: ctx.openItem });
@@ -710,7 +700,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
   const missing = o.missingPoints ?? [];
   // Un point obligatoire manquant ne se règle pas par l'exception de la sortie : chaque point a la sienne (SM-14).
   const kinds = exitKinds(o);
-  const canDecide = ctx.project.status === 'active' && !!can?.('phases.decide');
+  const canDecide = ctx.project.status === 'active';
   const roleOf = (key: string | undefined) => (key ? o.roles?.find((r) => r.key === key) : undefined);
   // Décideur d'un jalon : celui de l'approbation réservée, sinon la personne du rôle décideur de la méthode.
   const deciderOf = (approval: PointOverview['approval'], roleKey: string | undefined) => approval?.role ?? roleOf(roleKey);
@@ -764,7 +754,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
               )}
             </>
           )}
-          <CarriedOverItems ctx={ctx} phaseKey={phaseDef.key} canReport={ctx.project.status === 'active' && !!can?.('phases.decide')} />
+          <CarriedOverItems ctx={ctx} phaseKey={phaseDef.key} canReport={canDecide} />
           <ExpectedDocuments ctx={ctx} phaseKey={phaseDef.key} />
           <ExpectedMeetings ctx={ctx} phaseKey={phaseDef.key} />
           {(() => {
@@ -802,7 +792,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
                       </span>
                     )}
                     {p.description && <div className="small muted">{p.description}</div>}
-                    {p.approval && <ApprovalNote approval={p.approval} what="de ce point" refusalOpen canDecideRight={canDecide} />}
+                    {p.approval && <ApprovalNote approval={p.approval} what="de ce point" refusalOpen showReason={canDecide} />}
                     <CheckList checks={p.checks} ctx={ctx} />
                     {canDecide && (
                       <Button size="sm" onClick={() => setDecidingPoint(p)}>
@@ -828,7 +818,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
               {missingPointsText(missing)}
             </p>
           )}
-          {o.approval && <ApprovalNote approval={o.approval} what="du jalon" refusalOpen canDecideRight={canDecide} />}
+          {o.approval && <ApprovalNote approval={o.approval} what="du jalon" refusalOpen showReason={canDecide} />}
           <CheckList checks={o.checks} ctx={ctx} />
           {ctx.project.status === 'active' && (
             <DecisionRequestButton
@@ -837,8 +827,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
               onOpen={() => setRequesting({ kind: 'exit' })}
             />
           )}
-          {ctx.project.status === 'active' && can && !can('phases.decide') && <NoRightNote>Vous pouvez suivre ce jalon ; vous n’avez pas le droit de le décider.</NoRightNote>}
-          {ctx.project.status === 'active' && can?.('phases.decide') && (
+          {canDecide && (
             <p>
               <Button variant="primary" onClick={() => setDeciding(true)}>
                 Décider le jalon…
@@ -857,8 +846,8 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
           )}
         </section>
       )}
-      <MilestonePlanning ctx={ctx} overview={o} can={can} reload={overview.reload} />
-      {(o.roles ?? []).length > 0 && <ProjectRoles ctx={ctx} roles={o.roles!} can={can} />}
+      <MilestonePlanning ctx={ctx} overview={o} reload={overview.reload} />
+      {(o.roles ?? []).length > 0 && <ProjectRoles ctx={ctx} roles={o.roles!} />}
       <section className="card">
         <h2>Décisions de jalon</h2>
         <DecisionHistory decisions={o.decisions} label={(d) => decisionPlace(def, d)} follow={follow.summary} anchor={ctx.opening} />

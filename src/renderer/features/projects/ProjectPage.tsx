@@ -24,12 +24,11 @@ import { afterLeaveGuards } from '../../components/leave-guard';
 import { MenuButton } from '../../components/Menu';
 import { documentGenerator, projectTabs } from '../registry';
 import { type DocumentGenerator, type GenerateDocumentRequest, type ProjectContext, type TabOpening } from '../types';
-import { entryTabOf, projectNavGroups, rememberedNavTab, rememberNavTab, navScopeChanged, spaceOfTab, SPACE_PURPOSES } from './projectNavAdapter';
+import { entryTabOf, projectNavGroups, rememberedNavTab, rememberNavTab, spaceOfTab, SPACE_PURPOSES } from './projectNavAdapter';
 import { BaselinesTab, hasChangeType } from './BaselinesTab';
 import { CockpitView } from './CockpitView';
 import { CopyBanner, CopyItemView, CopyItemsTable, CopyProjectSheet } from './copy';
 import { copyScopeCount, isCopy, methodHeaderLabel, methodHeaderTitle } from './copy-text';
-import { readItemCountLabel, useReadsEachItem } from './reads-each-item';
 import { PhaseStepper, PhasesTab } from './PhasesTab';
 import { ItemEditor, type EditorTarget } from './ItemEditor';
 import { ModulePanels } from './module-panels';
@@ -46,6 +45,7 @@ import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../../core/domain/view-table';
 import { TrashedProjectNotice } from './TrashedProjectNotice';
 import { createDeletedItemsLoader } from './deleted-items';
 import { useRecordRecent } from './use-record-recent';
+import { plural } from '../../components/text';
 import { projectReadOnlyReason, projectWritable } from '../../../core/domain/project-writable';
 import { absorbingModule } from '../../../core/ui/register-views';
 import { groupedCreateTypes, primaryCreateType } from './create-menu';
@@ -97,17 +97,11 @@ export function ProjectPage({
 }) {
   const { navigate, route } = useNavigation();
   const menuSlot = useProjectMenuSlot();
-  // Changement de compte ou d'espace : les lectures du projet repartent sous le nouveau compte (UI-10 —
-  // aucun résultat de l'ancien compte), et les repères de session sont effacés (plus bas).
+  // Changement d'espace : les lectures du projet repartent.
   const concerns = (n: ChangeNotice[]) =>
     n.some((x) => x.projectId === projectId || x.entityKind === 'workspace');
-  // V1 individuelle (D-313) : une seule clé de repères, celle du poste.
-  const accountKey = 'local';
   const detail = useQuery(() => call('projects.get', { id: projectId }), [projectId], concerns);
   const items = useQuery(() => call('items.list', { projectId }), [projectId], concerns);
-  // EQUIPE-DROITS, relance 1 de 1b, décision (f) : la liste ne rend que les éléments lus ; l'en-tête ne dit « N éléments » qu'à un compte qui
-  // lit chaque élément (aide commune, sans trace), sinon « N éléments que vous lisez » ; rien tant que ce n'est pas lu.
-  const readsEach = useReadsEachItem({ id: projectId, copy: detail.data?.project.copy });
   useRecordRecent(projectId, !!detail.data?.project && !detail.data.project.deletedAt); // T9a : un projet ouvert remonte dans les récents
   // Copie partielle : ni phases ni propositions ne sont rendues — aucun appel (les données ne sont pas rendues en copie).
   const phases = useQuery(
@@ -119,7 +113,6 @@ export function ProjectPage({
     concerns,
   );
   // Propositions du projet (P3-6) : l'onglet « Propositions » n'apparaît que s'il y en a.
-  // Lectures facultatives : appelées seulement si le droit est acquis (lecture sans trace, MC69-U-2).
   const proposals = useQuery(
     () => (detail.data && !isCopy(detail.data.project) ? call('proposals.list', { projectId }) : Promise.resolve(null)),
     [projectId, detail.data],
@@ -128,7 +121,7 @@ export function ProjectPage({
   // UI-10 : sous-onglet repris de la session à l'arrivée (le lien demandé, `initialTab`, prime toujours).
   const [tab, setTab] = useState<string | null>(initialTab ?? rememberedNavTab(projectId));
   // Tranche l3-1b (L3.8-a) : paramètre d'ouverture de l'onglet demandé par `showTab(clé, opening)` (« Préparer le rapport » d'un
-  // point). Il vit avec cet onglet seul : tout autre changement d'onglet (barre, vue, lien, projet, compte) l'oublie (`goTab`).
+  // point). Il vit avec cet onglet seul : tout autre changement d'onglet (barre, vue, lien, projet) l'oublie (`goTab`).
   const [opening, setOpening] = useState<{ tab: string; seq: number; value: TabOpening } | null>(null);
   const openingSeq = useRef(0);
   const goTab = (key: string | null, value?: TabOpening) => {
@@ -181,8 +174,8 @@ export function ProjectPage({
   const openedCtx = useMemo(() => (ctx && opening ? { ...ctx, opening: opening.value } : ctx), [ctx, opening]);
 
   // Fiche demandée par un panneau de module ou un lien direct (P3-7) : un élément absent de ce projet n'est jamais ouvert ici.
-  // Un élément supprimé (A5B) se lit par une lecture ciblée, pour qui lit tout le projet ; pour tout autre échec (introuvable,
-  // d'un autre projet, droit non acquis, copie partielle) la même phrase, afin que rien ne dise si un identifiant existe.
+  // Un élément supprimé (A5B) se lit par une lecture ciblée ; pour tout autre échec (introuvable, d'un autre projet, copie partielle),
+  // une phrase le dit.
   const deletedLoader = useMemo(createDeletedItemsLoader, []);
   const alive = useRef(true);
   const latestProject = useRef(detail.data?.project);
@@ -202,8 +195,6 @@ export function ProjectPage({
   }, [route, projectId]);
   useEffect(() => {
     if (!pendingItem) return;
-    // Lecture de base abstenue (droit partiel ou absent) : la demande est oubliée, elle ne suit pas un changement de compte.
-    if (detail.data === null || items.data === null) return setPendingItem(null);
     if (!items.data || !detail.data) return;
     const id = pendingItem;
     const project = detail.data.project;
@@ -268,12 +259,6 @@ export function ProjectPage({
       if (!document.activeElement || document.activeElement === document.body) heading.current?.focus();
     }, 0);
   };
-
-  // UI-10 : les repères mémorisés appartiennent au compte observé ; à un changement de compte ils sont
-  // effacés et l'écran repart du premier onglet (ou du lien explicitement demandé).
-  useEffect(() => {
-    if (navScopeChanged(accountKey)) goTab(initialTab ?? null);
-  }, [accountKey]);
 
   // Lien profond arrivé pendant que la page reste montée (autre onglet du même projet) ou changement de
   // projet : le repère demandé gagne ; sans lien, la mémoire du projet (vidée pour un autre projet).
@@ -388,11 +373,11 @@ export function ProjectPage({
           <div className="project-meta">
             <Badge title={methodHeaderTitle(ctx.method, project)}>{methodHeaderLabel(ctx.method)}</Badge>
             {project.status !== 'active' && <Badge tone="warning">{project.status === 'closed' ? 'Clôturé' : 'Archivé'}</Badge>}
-            <span className="muted small" data-testid="project-item-count">{copy ? copyScopeCount(ctx.items.length) : readsEach === null ? '' : readItemCountLabel(ctx.items.length, readsEach)}</span>
+            <span className="muted small" data-testid="project-item-count">{copy ? copyScopeCount(ctx.items.length) : plural(ctx.items.length, 'élément', 'éléments', 'Aucun élément')}</span>
             {phases.data && <PhaseStepper overview={phases.data} />}
           </div>
         </div>
-        {!copy && projectWritable(project) && primaryType && <CreateItemGroup projectId={project.id} primaryType={primaryType} creatable={planningView ? [] : creatable} onCreate={ctx.createItem} />}
+        {!copy && projectWritable(project) && primaryType && <CreateItemGroup primaryType={primaryType} creatable={planningView ? [] : creatable} onCreate={ctx.createItem} />}
       </header>
       {copy && <CopyBanner projectName={project.name} />}
       {itemNotice && (
@@ -464,22 +449,18 @@ export function ProjectPage({
   );
 }
 
-/**
- * Bouton et menu de création d'un élément (EQUIPE-DROITS étape 3a, inventaire n° 27, première moitié) : toujours montrés
- * (V1 sans comptes ni droits, D-428). Le noyau contrôle chaque création.
- */
+/** Bouton et menu de création d'un élément ; le noyau contrôle chaque création. */
 export function CreateItemGroup({
   primaryType,
   creatable,
   onCreate,
 }: {
-  projectId: string;
   primaryType: { key: string; label: string };
   creatable: readonly { key: string; label: string; traits?: readonly string[] }[];
   onCreate: (typeKey: string) => void;
 }) {
   return (
-    <div className="create-group" data-create-right="yes">
+    <div className="create-group">
       <Button variant="primary" onClick={() => onCreate(primaryType.key)}>
         + {primaryType.label}
       </Button>

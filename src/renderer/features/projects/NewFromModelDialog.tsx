@@ -13,7 +13,7 @@ import { Button, FormField, Modal } from '../../components/ui';
 import { CopyRunPanel } from './views/KanbanCopyBoardDialog';
 import { BOARD_COPY_CANCEL, BOARD_COPY_NAME_TOO_LONG, BOARD_COPY_OPEN, BOARD_COPY_PROMISES, BOARD_COPY_STOP, BOARD_COPY_STRUCTURE, BOARD_COPY_WITH_CARDS } from './views/kanban-board-copy-messages';
 import { keepContentAsModel, setModelArchived, useBoardModels } from './views/use-board-models';
-import { useBoardCopyRights, useBoardCopyRun } from './views/use-board-copy';
+import { useBoardCopyRun } from './views/use-board-copy';
 import {
   FROM_MODEL_ARCHIVE, FROM_MODEL_ARCHIVED, FROM_MODEL_BOARD_FIELD, FROM_MODEL_BOARD_NONE, FROM_MODEL_BOARD_UNREADABLE, FROM_MODEL_BOARDS, FROM_MODEL_CHOOSE, FROM_MODEL_CLOSE, FROM_MODEL_KEEP, FROM_MODEL_KEPT,
   FROM_MODEL_MINE, FROM_MODEL_NAME, FROM_MODEL_NAME_REQUIRED, FROM_MODEL_NO_ARCHIVED, FROM_MODEL_NONE, FROM_MODEL_PICK, FROM_MODEL_PROVIDED, FROM_MODEL_PROVIDED_HELP, FROM_MODEL_RESTORE,
@@ -24,8 +24,7 @@ import './views/board-models.css';
 type Pick = { kind: 'model'; id: string } | { kind: 'provided'; key: string } | { kind: 'board'; id: string } | null;
 
 export function NewFromModelDialog({ projects, onClose, onOpen }: { projects: readonly ProjectSummary[]; onClose: () => void; onOpen: (projectId: string) => void }) {
-  const rights = useBoardCopyRights(false);
-  const models = useBoardModels(rights.ready && rights.model);
+  const models = useBoardModels();
   const [pick, setPick] = useState<Pick>(null);
   const [name, setName] = useState('');
   const [boardId, setBoardId] = useState('');
@@ -87,7 +86,7 @@ export function NewFromModelDialog({ projects, onClose, onOpen }: { projects: re
         run.phase === 'form' ? (
           <>
             <Button onClick={onClose}>{BOARD_COPY_CANCEL}</Button>
-            <Button variant="primary" disabled={!rights.create} onClick={() => void submit()} data-testid="from-model-submit">{FROM_MODEL_SUBMIT}</Button>
+            <Button variant="primary" onClick={() => void submit()} data-testid="from-model-submit">{FROM_MODEL_SUBMIT}</Button>
           </>
         ) : run.phase === 'running' ? (
           <Button onClick={run.stop} data-testid="board-copy-stop">{BOARD_COPY_STOP}</Button>
@@ -138,7 +137,7 @@ export function NewFromModelDialog({ projects, onClose, onOpen }: { projects: re
             {PROVIDED_MODELS.map((m) => (
               <div className="from-model-row" key={m.key}>
                 {radio(`from-model-provided-${m.key}`, pick?.kind === 'provided' && pick.key === m.key, m.name, () => choose({ kind: 'provided', key: m.key }, m.name), m.content.columns.map((c) => c.name).join(' · '))}
-                <Button size="sm" disabled={!rights.model || models.active.some((x) => x.name === m.name) || kept.includes(m.key)} onClick={() => void afterListChange(keepContentAsModel(m.name, m.content).then((r) => { if (r === null) setKept((k) => [...k, m.key]); return r; }))} data-testid={`from-model-keep-${m.key}`}>
+                <Button size="sm" disabled={models.active.some((x) => x.name === m.name) || kept.includes(m.key)} onClick={() => void afterListChange(keepContentAsModel(m.name, m.content).then((r) => { if (r === null) setKept((k) => [...k, m.key]); return r; }))} data-testid={`from-model-keep-${m.key}`}>
                   {kept.includes(m.key) ? FROM_MODEL_KEPT : FROM_MODEL_KEEP}
                 </Button>
               </div>

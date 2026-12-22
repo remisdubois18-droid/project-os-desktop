@@ -43,7 +43,7 @@ describe('phrases des modèles de carte (exactes)', () => {
   it('un nom de colonne cité est entier ou coupé de façon idempotente ; « modèle » est toujours « modèle de carte » ; aucun jargon', () => {
     const cut = M.fromTemplateTitle('é'.repeat(80));
     expect(cut).toBe(M.fromTemplateTitle(cut.slice('Ajouter une carte depuis un modèle dans « '.length, -' »'.length)));
-    const texts = [M.TEMPLATE_HELP, M.TEMPLATE_NO_EDIT, M.TEMPLATES_NONE, M.TEMPLATE_UNUSABLE, M.FROM_TEMPLATE_BOTTOM, M.FROM_TEMPLATE_STEPS, M.FROM_TEMPLATE_NONE, M.SAVE_SAVE_FIRST, M.SAVE_LABELS_UNREAD, M.SAVE_ENTRIES_UNREAD, M.TEMPLATES_READ_ONLY].join(' ');
+    const texts = [M.TEMPLATE_HELP, M.TEMPLATE_NO_EDIT, M.TEMPLATES_NONE, M.TEMPLATE_UNUSABLE, M.FROM_TEMPLATE_BOTTOM, M.FROM_TEMPLATE_STEPS, M.FROM_TEMPLATE_NONE, M.SAVE_SAVE_FIRST, M.TEMPLATES_READ_ONLY].join(' ');
     expect(texts).not.toMatch(/\bcopie\b/i);
     expect(texts).not.toMatch(/workflow|objet|trait\b|Studio|dérogation|supprim/i);
     for (const sentence of [M.TEMPLATES_NONE, M.TEMPLATES_ARCHIVED, M.FROM_TEMPLATE_NONE]) expect(sentence.replace(/modèle de carte|modèles de carte|Modèles de carte|Modèles archivés|Garder comme modèle de carte/g, '')).not.toMatch(/modèle/i);
@@ -109,20 +109,18 @@ describe('fenêtre « Ajouter une carte depuis un modèle… »', () => {
 });
 
 describe('fiche : « Garder comme modèle de carte »', () => {
-  const base: CardReuseViewProps = { archived: false, hasSteps: false, dirty: false, busy: false, outcome: null, onCopy: () => undefined, onClose: () => undefined };
+  const base: CardReuseViewProps = { onSave: () => undefined, archived: false, hasSteps: false, dirty: false, busy: false, outcome: null, onCopy: () => undefined, onClose: () => undefined };
   const view = (over: Partial<CardReuseViewProps> = {}) => renderToStaticMarkup(createElement(CardReuseView, { ...base, ...over }));
-  it('proposé avec le droit seulement ; inactif tant que la carte a des modifications non enregistrées, avec la raison', () => {
-    expect(view()).not.toContain('card-reuse-save');
-    const out = view({ canSave: true, onSave: () => undefined });
+  it('proposé sur une carte vivante ; inactif tant que la carte a des modifications non enregistrées, avec la raison', () => {
+    const out = view();
     expect(out).toContain('data-testid="card-reuse-save"');
     expect(out).toContain('>Garder comme modèle de carte<');
-    const dirty = view({ canSave: true, onSave: () => undefined, dirty: true });
+    const dirty = view({ dirty: true });
     expect(dirty).toContain('Enregistrez d’abord l’élément : la copie reprend l’état enregistré.');
     expect(dirty).toContain('id="card-reuse-save-why"');
     expect(dirty).toContain('Le modèle de carte reprend lui aussi l’état enregistré.');
-    expect(view({ dirty: true })).not.toContain('card-reuse-save-why');
-    expect(view({ archived: true, canSave: true })).not.toContain('card-reuse-save');
-    expect(view({ canSave: true, saveMessage: 'Modèle de carte enregistré.' })).toContain('data-testid="card-reuse-save-status"');
+    expect(view({ archived: true })).not.toContain('card-reuse-save');
+    expect(view({ saveMessage: 'Modèle de carte enregistré.' })).toContain('data-testid="card-reuse-save-status"');
   });
   it('petite fenêtre : un seul champ, le nom du modèle (titre de la future carte), prérempli', () => {
     const out = renderToStaticMarkup(createElement(SaveTemplateDialog, { initialName: 'Titre de la carte', save: async () => '', onDone: () => undefined, onCancel: () => undefined }));

@@ -24,7 +24,6 @@ import { focusWhenReady } from '../../components/focus-when-ready';
 import { Button, ErrorBanner } from '../../components/ui';
 import { ChecklistCaseConvert } from './ChecklistCaseConvert';
 import type { ConvertResult } from './views/case-convert-run';
-import { useConvertRights } from './views/use-case-convert';
 import {
   ADD_CASE,
   ADD_LIST,
@@ -412,10 +411,9 @@ export function ChecklistPanel({
   const stopFocus = useRef<() => void>(() => undefined);
   const editable = !deleted;
   const today = todayProp ?? toIsoDate(new Date());
-  const convertRights = useConvertRights(projectId, deleted || !convert);
   const [converting, setConverting] = useState<ChecklistEntry | null>(null);
   const [convertMessage, setConvertMessage] = useState('');
-  const canConvert = !!convert && convertRights.ready && convertRights.rights.create && convertRights.rights.markConverted;
+  const canConvert = !!convert && !deleted;
   const onConvertDone = (entry: ChecklistEntry, result: ConvertResult) => {
     setConverting(null);
     setConvertMessage(convertOutcome({ itemRef: result.item?.ref ?? null, placed: result.placed, marked: result.marked, failures: result.failures }));
@@ -556,7 +554,6 @@ export function ChecklistPanel({
           def={convert.def}
           items={convert.items}
           projectId={projectId}
-          rights={convertRights.rights}
           today={today}
           onClose={() => setConverting(null)}
           onDone={(r) => onConvertDone(converting, r)}

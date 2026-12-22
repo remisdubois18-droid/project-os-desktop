@@ -1,7 +1,7 @@
 /**
  * Galerie des méthodes (SM-12, E01 et E01b) : bandeau « Créer une méthode » (quatre chemins), rubriques de cartes, « Méthodes
  * prêtes à l’emploi », puis « Plus d’options » (replié) qui garde le tableau de toutes les versions (D-133). Composant de rendu :
- * classement, textes, noms et droits viennent de `core/studio/gallery.ts` ; les lectures et les gestes restent à la page.
+ * classement, textes et noms viennent de `core/studio/gallery.ts` ; les lectures et les gestes restent à la page.
  *
  * Les cartes sont une liste, jamais une table ; aucun attribut lu par les essais du tableau n'est repris (préfixe `data-gallery-`).
  */
@@ -11,12 +11,10 @@ import {
   cardReads,
   contentKey,
   GALLERY,
-  galleryRights,
   type CardAction,
   type CardContent,
   type GalleryCard,
   type GalleryModel,
-  type GalleryRights,
   type GallerySection,
   type PathId,
 } from '../../../core/studio/gallery';
@@ -25,13 +23,6 @@ import { Button } from '../../components/ui';
 import { MethodCard } from './MethodCard';
 import { MoreHelp } from '../../components/MoreHelp';
 import { OtherActions } from '../../components/OtherActions';
-
-const ALL_RIGHTS: GalleryRights = galleryRights(() => true);
-
-/** Droits de la page « Méthodes » : tous accordés sur le poste (V1 sans comptes ni droits, D-428). */
-export function useGalleryRights(): GalleryRights {
-  return ALL_RIGHTS;
-}
 
 /**
  * Contenu de la version décrite par chaque carte : une lecture `methods.get` par carte, lancées ensemble et indépendantes (une

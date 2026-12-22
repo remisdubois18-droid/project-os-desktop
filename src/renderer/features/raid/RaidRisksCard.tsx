@@ -15,16 +15,8 @@ const MAX = 5;
 
 export function RaidRisksCard({ ctx }: { ctx: ProjectContext }) {
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id);
-  // Registre des risques lu par `call` ; réponse vide (`null`) : la carte le dit (D9, D-267).
   const reg = useQuery(() => call('risks.register', { projectId: ctx.project.id, scope: 'open' }), [ctx.project.id], concerns);
   const r = reg.data;
-  if (r === null) {
-    return (
-      <DashboardCard title="Risques principaux" testId="risques">
-        <p className="muted small">Votre compte ne lit pas les risques de ce projet.</p>
-      </DashboardCard>
-    );
-  }
   if (!r) {
     return (
       <DashboardCard title="Risques principaux" testId="risques">

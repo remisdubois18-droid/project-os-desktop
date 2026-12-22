@@ -13,8 +13,8 @@ export const ONLY_RECORDED_NOTE =
   'Pour l’instant, seules les règles d’échéance du tableau comptent ces jours, avec les rappels du projet, les rappels du tableau, les messages, les boutons d’échéance et les répétitions « tous les N jours de travail » (pour les cartes et les éléments dont vous êtes le responsable), la charge (dont vous êtes la ressource) et le planning (les barres dont vous êtes le responsable) : les autres alertes ne les utilisent pas, et les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois » restent comptées en jours du calendrier.';
 export const SAVED_MESSAGE = 'Jours enregistrés.';
 export const PICK_LABEL = 'Personne';
-export const OTHER_PERSON = 'Une autre personne sans compte…';
-export const OTHER_NAME_LABEL = 'Nom de la personne sans compte';
+export const OTHER_PERSON = 'Une autre personne…';
+export const OTHER_NAME_LABEL = 'Nom de la personne';
 export const WITHDRAWN_TITLE = 'Jours retirés';
 export const WITHDRAWN_NOTE = 'Un jour retiré est gardé, marqué « retiré » ; il se rétablit d’un geste. Pour rétablir un rythme, saisissez-le de nouveau à la même date.';
 
@@ -133,11 +133,8 @@ export function draftProblem(d: PersonDraft): string | null {
 export const withdrawnText = (w: { kind: string; from: string; to: string; part: WorkcalPart }): string =>
   w.kind === 'rhythm' ? `Rythme à partir du ${frDate(w.from)}` : `${w.kind === 'off' ? 'Jour non travaillé' : 'Jour travaillé'} ${spanText(w)}`;
 
-/** Résumé d'une personne pour la liste : « Paul — compte », « Prestataire — sans compte ». */
-export const personOptionText = (p: { name: string; account: string | null }): string => (p.account === null ? `${p.name} (sans compte)` : p.name);
-
-/** Ligne « par nom » dont le nom est celui d'un compte (D-156 (c)) : le compte l'emporte dans le calcul. */
-export const BEFORE_ACCOUNT_NOTE = 'Ce nom est aussi celui d’un compte : ces jours sont des jours d’avant le compte, non comptés.';
+/** Ligne « par nom » dont le nom est aussi celui d'une ligne à identifiant : celle-ci l'emporte dans le calcul. */
+export const BEFORE_ACCOUNT_NOTE = 'Une autre ligne de la liste porte ce nom : ces jours-ci ne sont pas comptés.';
 /** « Une autre personne » dont le nom est déjà une ligne : l'enregistrer écraserait ses jours (valeurs absolues). */
 export const ALREADY_THERE_PROBLEM = 'Cette personne existe déjà : choisissez-la dans la liste pour modifier ses jours.';
-export const ACCOUNT_NAME_PROBLEM = 'Ce nom est celui d’un compte : choisissez ce compte dans la liste pour saisir ses jours.';
+export const ACCOUNT_NAME_PROBLEM = 'Ce nom est déjà dans la liste : choisissez cette personne dans la liste pour saisir ses jours.';

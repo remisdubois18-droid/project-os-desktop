@@ -3,10 +3,10 @@
  * les étiquettes et la liste à cocher (cases décochées) ; elle ne change ni la carte d'origine, ni une étape, ni la clôture (D-66). Elle
  * est rangée juste sous son original dans le premier tableau du projet qui contient le type de la carte (limite écrite : la fiche ne
  * connaît pas le tableau d'où elle a été ouverte) ; sans tableau lisible elle n'est pas rangée et la phrase le dit.
- * Absente : carte supprimée, copie reçue, projet en lecture seule (clos, archivé), compte sans droit de créer. Carte archivée : la
+ * Absente : carte supprimée, copie reçue, projet en lecture seule (clos, archivé). Carte archivée : la
  * phrase dit de la restaurer d'abord. Le focus revient au bouton « Copier la carte » après la copie.
  * T5b : « Garder comme modèle de carte » (un modèle de carte garde le titre, les champs saisis, les noms d'étiquettes et les cases ; il appartient
- * au projet) ; absent sans le droit d'en enregistrer ; le focus revient au bouton après l'enregistrement.
+ * au projet) ; le focus revient au bouton après l'enregistrement.
  */
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import './views/kanban-select.css';
@@ -22,12 +22,11 @@ import { TEMPLATE_TITLE_MAX } from '../../../core/domain/board-templates';
 import { copyRecipe } from '../../../core/domain/card-copy';
 import { isCopy } from './copy-text';
 import { planCopyPlacements, readCopySource, type CopyCall } from './views/card-copy-run';
-import { SAVE_BUSY, SAVE_BUTTON, SAVE_CANCEL, SAVE_CONFIRM, SAVE_DONE, SAVE_EMPTY, SAVE_ENTRIES_UNREAD, SAVE_FIELD, SAVE_LABELS_UNREAD, SAVE_SAVE_FIRST, SAVE_TITLE, SAVE_TOO_LONG, saveFailed } from './views/kanban-template-messages';
-import { useTemplateRights } from './views/use-templates-state';
+import { SAVE_BUSY, SAVE_BUTTON, SAVE_CANCEL, SAVE_CONFIRM, SAVE_DONE, SAVE_EMPTY, SAVE_FIELD, SAVE_SAVE_FIRST, SAVE_TITLE, SAVE_TOO_LONG, saveFailed } from './views/kanban-template-messages';
 import { COPY_ARCHIVED, COPY_BUSY, COPY_BUTTON, COPY_CLOSE, COPY_DATES, COPY_HELP, COPY_SAVE_FIRST, COPY_STEPS, OPEN_COPY, REUSE_HELP_TOGGLE, REUSE_TITLE, copyOutcome, openCopyName } from './views/kanban-card-copy-messages';
 import { KanbanLimitConfirm } from './views/KanbanLimitDialog';
 import { copyLimit } from './views/kanban-select-messages';
-import { copyCards, useCopyBoard, useCopyRights } from './views/use-card-copy';
+import { copyCards, useCopyBoard } from './views/use-card-copy';
 import { useLimitGuard } from './views/use-limit-guard';
 import { useArchiveState } from './views/use-archive-state';
 import { projectWritable } from '../../../core/domain/project-writable';
@@ -36,11 +35,9 @@ export function CardReuse({ item, def, projectId, items, dirty, onOpenItem }: { 
   const type = def.objectTypes.find((t) => t.key === item.typeKey);
   const project = useQuery(() => call('projects.get', { id: projectId }).then((d) => d?.project ?? null), [projectId]);
   const writable = !item.deletedAt && project.data != null && !isCopy(project.data) && projectWritable(project.data);
-  const rights = useCopyRights(projectId, !writable);
-  const board = useCopyBoard(projectId, def, item.typeKey, items, writable && rights.create);
+  const board = useCopyBoard(projectId, def, item.typeKey, items, writable);
   const archive = useArchiveState({ projectId, viewKey: board.viewKey ?? undefined, readOnly: true, copy: false, skip: !writable || board.viewKey === null });
   const guard = useLimitGuard();
-  const templateRights = useTemplateRights(projectId, !writable);
   const [saveOpen, setSaveOpen] = useState(false);
   const [saveMessage, setSaveMessage] = useState('');
   const actions = useRef<HTMLDivElement>(null);
@@ -55,7 +52,7 @@ export function CardReuse({ item, def, projectId, items, dirty, onOpenItem }: { 
     refocusCopy.current = false;
     focusCopy();
   }, [busy]);
-  if (!writable || !rights.ready || !rights.create || !type) return null;
+  if (!writable || !type) return null;
 
   const archived = archive.archivedCards.has(item.id);
   const hasSteps = !!type.workflow;
@@ -65,7 +62,7 @@ export function CardReuse({ item, def, projectId, items, dirty, onOpenItem }: { 
     try {
       const plan = board.input ? planCopyPlacements(board.input, [item.id]) : null;
       if (plan && plan.overLimit.length > 0 && !(await guard.ask(copyLimit(plan.overLimit.map((o) => ({ column: o.label, count: o.count, limit: o.limit })))))) return;
-      const [result] = await copyCards([{ item, type }], plan, rights.rights);
+      const [result] = await copyCards([{ item, type }], plan);
       if (!result) return;
       const text = copyOutcome(result, { placementWanted: plan !== null, hidden: false }).text;
       setOutcome({ text, copyId: result.item?.id ?? null, ref: result.item?.ref ?? '' });
@@ -77,14 +74,14 @@ export function CardReuse({ item, def, projectId, items, dirty, onOpenItem }: { 
     }
   };
   const focusSave = () => actions.current?.querySelector<HTMLElement>('[data-testid="card-reuse-save"]')?.focus();
-  /** Enregistre le modèle : la recette de la carte (la même que la copie), lue avec les droits acquis seulement. Rend la phrase de résultat. */
+  /** Enregistre le modèle : la recette de la carte (la même que la copie). Rend la phrase de résultat. */
   const saveTemplate = async (name: string): Promise<string> => {
-    const source = await readCopySource(call as unknown as CopyCall, item, type, { readLabels: rights.rights.readLabels, readChecklist: rights.rights.readChecklist });
+    const source = await readCopySource(call as unknown as CopyCall, item, type);
     const recipe = copyRecipe(item, type, source.labels.map((l) => l.name), source.entries);
     const labelNames = [...new Set(recipe.labelNames.map(cleanLine).filter((n) => n !== ''))];
     const entries = recipe.entries.map(cleanLine).filter((t) => t !== '');
     await call('board.saveTemplate', { projectId, typeKey: recipe.typeKey, title: name, fields: recipe.fields as never, labelNames, entries });
-    return [SAVE_DONE, rights.rights.readLabels ? '' : SAVE_LABELS_UNREAD, type.traits.includes('action') && !rights.rights.readChecklist ? SAVE_ENTRIES_UNREAD : ''].filter(Boolean).join(' ');
+    return SAVE_DONE;
   };
   const openCopy = () => {
     if (!outcome?.copyId || !onOpenItem) return;
@@ -102,7 +99,6 @@ export function CardReuse({ item, def, projectId, items, dirty, onOpenItem }: { 
         outcome={outcome}
         actionsRef={actions}
         onCopy={() => void copy()}
-        canSave={templateRights.save}
         onSave={() => {
           setSaveMessage('');
           setSaveOpen(true);
@@ -144,14 +140,13 @@ export interface CardReuseViewProps {
   onCopy: () => void;
   onOpenCopy?: (() => void) | undefined;
   onClose: () => void;
-  /** T5b : « Garder comme modèle de carte » proposé (droit acquis) et sa phrase de résultat. */
-  canSave?: boolean | undefined;
-  onSave?: (() => void) | undefined;
+  /** T5b : « Garder comme modèle de carte » et sa phrase de résultat. */
+  onSave: () => void;
   saveMessage?: string | undefined;
 }
 
 /** Affichage pur de la section (essai de rendu statique) : états « archivée », « à enregistrer d'abord », « en cours », message de résultat. */
-export function CardReuseView({ archived, hasSteps, dirty, busy, outcome, actionsRef, onCopy, onOpenCopy, onClose, canSave, onSave, saveMessage }: CardReuseViewProps) {
+export function CardReuseView({ archived, hasSteps, dirty, busy, outcome, actionsRef, onCopy, onOpenCopy, onClose, onSave, saveMessage }: CardReuseViewProps) {
   return (
     <section className="card-reuse" data-testid="card-reuse" aria-labelledby="card-reuse-title">
       <h3 id="card-reuse-title">{REUSE_TITLE}</h3>
@@ -172,13 +167,11 @@ export function CardReuseView({ archived, hasSteps, dirty, busy, outcome, action
             <Button onClick={onCopy} disabled={dirty || busy} aria-describedby={dirty ? 'card-reuse-why' : 'card-reuse-help'} {...(busy ? { 'aria-busy': true } : {})} data-testid="card-reuse-copy">
               {busy ? COPY_BUSY : COPY_BUTTON}
             </Button>
-            {canSave === true && (
-              <Button onClick={onSave} disabled={dirty || busy} aria-describedby={dirty ? 'card-reuse-save-why' : 'card-reuse-help'} data-testid="card-reuse-save">
-                {SAVE_BUTTON}
-              </Button>
-            )}
+            <Button onClick={onSave} disabled={dirty || busy} aria-describedby={dirty ? 'card-reuse-save-why' : 'card-reuse-help'} data-testid="card-reuse-save">
+              {SAVE_BUTTON}
+            </Button>
           </div>
-          {dirty && canSave === true && (
+          {dirty && (
             <p className="small" id="card-reuse-save-why" data-testid="card-reuse-save-why">
               {SAVE_SAVE_FIRST}
             </p>

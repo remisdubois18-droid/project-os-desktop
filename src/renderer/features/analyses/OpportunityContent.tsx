@@ -6,12 +6,9 @@
  * budget ». Les matrices citables sont lues par `call` (`loadCitableMatrices`). Le dossier n'est pas
  * l'ancienne « Expression_Besoin » : aucun besoin détaillé.
  *
- * Mandat D-288, tranche x-d (EXT-D4) : section facultative « Rapprochement » **sur demande**, selon une seule règle
- * (`reconciliationAccess`, noyau) : offerte seulement sur un poste en mode individuel avec le droit « Lire le budget » (aperçu des droits,
- * sans trace). Le bouton « Rapprocher du budget » lit le budget une fois (`call`), montre côte à côte les hypothèses tapées, le
+ * Mandat D-288, tranche x-d (EXT-D4) : section facultative « Rapprochement » **sur demande**. Le bouton « Rapprocher du budget » lit le budget une fois (`call`), montre côte à côte les hypothèses tapées, le
  * budget approuvé et le réalisé, puis « Figer ce rapprochement » en pose une copie datée et signée dans le dossier (enregistrée par
- * « Enregistrer », comme le reste). Les montants tapés ne sont jamais remplacés. Ailleurs (en équipe, ou sans le droit), un rapprochement
- * figé se dit par sa date et son auteur, jamais par ses montants ; le retrait reste offert à qui lit le budget.
+ * « Enregistrer », comme le reste). Les montants tapés ne sont jamais remplacés.
  */
 import { useId, useState } from 'react';
 import {
@@ -27,7 +24,6 @@ import {
 } from '../../../core/analyses/opportunity';
 import {
   RECONCILIATION_RULE,
-  reconciliationAccess,
   reconciliationBudgetOf,
   reconciliationCurrencyNote,
   reconciliationOf,
@@ -36,7 +32,7 @@ import {
   type OpportunityReconciliation,
   type ReconciliationBudget,
 } from '../../../core/analyses/opportunity';
-import { money, OPPORTUNITY_NO_RATE, rateText, reconciliationAmount, reconciliationFrozenText, reconciliationGap, reconciliationHiddenText } from '../../../core/analyses/opportunity-print';
+import { money, OPPORTUNITY_NO_RATE, rateText, reconciliationAmount, reconciliationFrozenText, reconciliationGap } from '../../../core/analyses/opportunity-print';
 import { computeRoi, paybackText, ROI_DEFINITIONS, roiPercentText } from '../../../core/analyses/roi';
 import { call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -119,11 +115,8 @@ function SectionView({ section, text, editable, onChange }: { section: Opportuni
 export const RECONCILIATION_INTRO =
   'Facultatif : rapprocher, à la date du jour, les hypothèses tapées dans ce dossier du budget approuvé et du réalisé du projet. Rien n’est repris dans les montants tapés.';
 export const RECONCILIATION_NOT_CONFIGURED = 'La méthode du projet ne configure pas de budget : rien à rapprocher.';
-export const RECONCILIATION_UNREAD = 'Votre compte ne lit pas le budget de ce projet : le rapprochement n’est pas offert.';
 export const RECONCILIATION_FREEZE_NOTE =
-  'Figé, le rapprochement entre dans le dossier et dans l’historique du projet, avec sa date et son auteur. À l’écran, ses montants ne sont montrés que sur un poste en mode individuel qui lit le budget ; le PDF ne les porte pas.';
-export const RECONCILIATION_TEAM =
-  'Le rapprochement avec le budget n’est pas offert dans cet espace.';
+  'Figé, le rapprochement entre dans le dossier et dans l’historique du projet, avec sa date et son auteur. Le PDF du dossier porte aussi ses montants.';
 export const RECONCILIATION_FROZEN_SAVE = 'Rapprochement figé dans le dossier : enregistrez le dossier pour le garder.';
 export const RECONCILIATION_REMOVED_SAVE = 'Rapprochement figé retiré : enregistrez le dossier pour confirmer (l’historique du projet garde l’enregistrement qui l’avait figé).';
 export const RECONCILIATION_NO_NAME = 'Votre nom n’est pas connu sur ce poste : le rapprochement ne peut pas être figé sans auteur.';
@@ -162,17 +155,12 @@ function ReconciliationTable({ r, caption }: { r: Omit<OpportunityReconciliation
   );
 }
 
-type LiveReconciliation = { status: 'ok'; budget: ReconciliationBudget; at: string } | { status: 'not_configured' } | { status: 'unread' } | { status: 'failed'; why: string };
+type LiveReconciliation = { status: 'ok'; budget: ReconciliationBudget; at: string } | { status: 'not_configured' } | { status: 'failed'; why: string };
 
-/** Section « Rapprochement » (EXT-D4) : sur demande, réservée aux comptes qui lisent le budget ; figée par « Figer ce rapprochement ». */
+/** Section « Rapprochement » (EXT-D4) : sur demande ; figée par « Figer ce rapprochement ». */
 function ReconciliationSection({ data, editable, onChange, ctx }: Props) {
   const projectId = ctx.project.id;
-  const budgetRight = 'yes';
-  const canBudget = true;
-  const { me, accountKey } = useCurrentPerson();
-  // Une seule règle (noyau) : ouvert seulement en mode individuel (`local`) avec le droit ; compte pas encore lu : mode inconnu.
-  const state = reconciliationAccess(accountKey === null ? null : accountKey === 'local', budgetRight);
-  const open = state === 'open';
+  const { me } = useCurrentPerson();
   const [live, setLive] = useState<LiveReconciliation | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -182,9 +170,8 @@ function ReconciliationSection({ data, editable, onChange, ctx }: Props) {
     setBusy(true);
     setNote('');
     try {
-      const summary = await call('finance.budget', { projectId });
-      const budget = summary === null ? null : reconciliationBudgetOf(summary);
-      setLive(summary === null ? { status: 'unread' } : budget === null ? { status: 'not_configured' } : { status: 'ok', budget, at: new Date().toISOString() });
+      const budget = reconciliationBudgetOf(await call('finance.budget', { projectId }));
+      setLive(budget === null ? { status: 'not_configured' } : { status: 'ok', budget, at: new Date().toISOString() });
     } catch (e) {
       setLive({ status: 'failed', why: toApiError(e).message });
     } finally {
@@ -192,49 +179,37 @@ function ReconciliationSection({ data, editable, onChange, ctx }: Props) {
     }
   };
   const freeze = () => {
-    if (!open || live?.status !== 'ok' || me === null) return;
+    if (live?.status !== 'ok' || me === null) return;
     onChange({ ...data, reconciliation: reconciliationOf(data, live.budget, new Date().toISOString(), me) });
     setLive(null);
     setNote(RECONCILIATION_FROZEN_SAVE);
   };
   const remove = () => {
-    if (!canBudget) return;
     onChange({ ...data, reconciliation: null });
     setNote(RECONCILIATION_REMOVED_SAVE);
   };
-  // Rien à montrer : section fermée (sans le droit, ou mode inconnu) et aucun rapprochement figé.
-  if (!open && state !== 'team' && frozen === null) return null;
-  const draft = open && live?.status === 'ok' ? reconciliationOf(data, live.budget, live.at, me ?? '') : null;
+  const draft = live?.status === 'ok' ? reconciliationOf(data, live.budget, live.at, me ?? '') : null;
 
   return (
     <section className="analyses-field" data-dossier="rapprochement" aria-label="Rapprochement avec le budget">
       <h3>Rapprochement avec le budget</h3>
-      {open && <p className="small muted">{RECONCILIATION_INTRO}</p>}
-      {state === 'team' && <p className="small muted">{RECONCILIATION_TEAM}</p>}
-      {frozen !== null &&
-        (open ? (
-          <div data-dossier="rapprochement-fige">
-            <ReconciliationTable r={frozen} caption={reconciliationFrozenText(frozen)} />
-          </div>
-        ) : (
-          <p className="small" data-dossier="rapprochement-fige">
-            {reconciliationHiddenText(frozen)}
-          </p>
-        ))}
-      {frozen !== null && editable && canBudget && (
+      <p className="small muted">{RECONCILIATION_INTRO}</p>
+      {frozen !== null && (
+        <div data-dossier="rapprochement-fige">
+          <ReconciliationTable r={frozen} caption={reconciliationFrozenText(frozen)} />
+        </div>
+      )}
+      {frozen !== null && editable && (
         <Button size="sm" variant="ghost" onClick={remove}>
           Retirer le rapprochement figé
         </Button>
       )}
-      {open && (
-        <p>
-          <Button size="sm" disabled={busy} onClick={() => void read()}>
-            Rapprocher du budget
-          </Button>
-        </p>
-      )}
+      <p>
+        <Button size="sm" disabled={busy} onClick={() => void read()}>
+          Rapprocher du budget
+        </Button>
+      </p>
       {live?.status === 'not_configured' && <p className="small muted">{RECONCILIATION_NOT_CONFIGURED}</p>}
-      {live?.status === 'unread' && <p className="small muted">{RECONCILIATION_UNREAD}</p>}
       {live?.status === 'failed' && <p className="small text-warning">{`Budget non lu (${live.why}) : rien n’est rapproché.`}</p>}
       {draft !== null && (
         <div data-dossier="rapprochement-apercu">
@@ -257,7 +232,8 @@ function ReconciliationSection({ data, editable, onChange, ctx }: Props) {
 }
 
 export function OpportunityContent({ data, editable, onChange, ctx }: Props) {
-  const matrices = useQuery(() => loadCitableMatrices(ctx.project.id), [ctx.project.id, 'matrices'], (n) => n.some((x) => x.entityKind === 'analysis')).data ?? null;
+  const matricesRead = useQuery(() => loadCitableMatrices(ctx.project.id), [ctx.project.id, 'matrices'], (n) => n.some((x) => x.entityKind === 'analysis'));
+  const matrices = matricesRead.data ?? null;
   const roi = computeRoi(data);
   const cur = data.currency.trim() || '?';
   const matrixId = useId();
@@ -291,8 +267,9 @@ export function OpportunityContent({ data, editable, onChange, ctx }: Props) {
             </select>
           </>
         ) : (
-          <p className="small">{data.matrixId === null ? OPPORTUNITY_NO_MATRIX : cited ? `${cited.title}${cited.archived ? ' (archivée)' : ''}` : 'Matrice citée introuvable dans ce projet.'}</p>
+          <p className="small">{data.matrixId === null ? OPPORTUNITY_NO_MATRIX : cited ? `${cited.title}${cited.archived ? ' (archivée)' : ''}` : matrices === null ? '' : 'Matrice citée introuvable dans ce projet.'}</p>
         )}
+        {matrices === null && matricesRead.error && <p className="small text-warning">Les matrices de ce projet n’ont pas pu être lues.</p>}
       </section>
 
       <section className="analyses-dossier-roi" data-dossier="montants" aria-label="Retour sur investissement">

@@ -26,7 +26,7 @@ const AllMeetingsPage = lazyScreen(() => import('../features/meetings/AllMeeting
 import { loadRemindersShared, localToday } from '../features/reminders/data';
 const MyWorkPage = lazyScreen(() => import('../features/my-work/MyWorkPage'), 'MyWorkPage');
 const HelpPage = lazyScreen(() => import('../features/help/HelpPage'), 'HelpPage');
-// Écran d'arrivée par défaut (`DEFAULT_LANDING`, « Mon travail ») et pages des projets : lus avec le cadre, sans attendre leur
+// Écran d'arrivée par défaut (« Mon travail ») et pages des projets : lus avec le cadre, sans attendre leur
 // premier affichage ni la lecture en tâche de fond (ouvrir un projet est le geste le plus courant).
 preloadScreen(MyWorkPage);
 preloadScreen(ProjectsPage);
@@ -160,8 +160,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   const people = useMemo(() => peopleFrom(profile.data), [profile.data]);
   const toast = useToast();
   // Recherche globale (T10) : fenêtre montée seulement ouverte (rien n'est gardé) ; Ctrl + K (Cmd + K) l'ouvre tant que l'espace
-  // est ouvert, sauf dans un texte riche ou un commentaire, pendant une composition ou quand un autre dialogue est ouvert ; un
-  // changement de compte la ferme.
+  // est ouvert, sauf dans un texte riche ou un commentaire, pendant une composition ou quand un autre dialogue est ouvert.
   const [searchOpen, setSearchOpen] = useState(false);
   const searchOpenRef = useRef(false);
   searchOpenRef.current = searchOpen;
@@ -270,7 +269,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // FUN-N24 : deux projets actifs de même nom se distinguent par leur code, sinon par leur date de création.
   const sidebarNames = distinctProjectNames(projects.data ?? []);
   const projectLinks = !projects.error && projects.data && projects.data.length > 0 && (
-    // Lecture refusée (aucun compte choisi, droits retirés) : rien de la liste précédente (MC26-COORD-12).
+    // Lecture en échec : rien de la liste précédente.
     <ul className="sidebar-sub">
       {projects.data.slice(0, 12).map((p) => (
         <li key={p.id}>
@@ -456,7 +455,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           {/* Liste des personnes : écrans des projets, de « Mon travail » et des réunions seulement ; les rubriques (Studio
               compris) ne la reçoivent pas (D-PIL-13). */}
           <PeopleContext.Provider value={people}>
-            {/* RES-PERS : la liste des personnes de l'espace complète les comptes proposés (personnes sans compte, autres écritures). */}
+            {/* RES-PERS : la liste des personnes de l'espace complète le nom du profil (autres personnes, autres écritures). */}
             <PeopleListProvider>
             {route.kind === 'my-work' && <MyWorkPage />}
             {route.kind === 'meetings' && <AllMeetingsPage />}

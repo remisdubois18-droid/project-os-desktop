@@ -4,7 +4,7 @@
  * projet et Outlook, Q6 : « Oui, la même »). La phrase est rendue par `minutesMailBody` (`core/connectors/send-choice.ts`).
  *
  * R-2 (D-265) : la phrase réglée par le projet, sinon par l'espace, passe avant celle du produit (`useMinutesPhrases` de
- * `PhraseSettings.tsx`, lue sans trace ; sans droit de lecture : la phrase du produit) ; cette aide-ci n'appelle rien ; elle suit la même règle « texte touché ».
+ * `PhraseSettings.tsx`) ; cette aide-ci n'appelle rien ; elle suit la même règle « texte touché ».
  *
  * Attente (relance 2 de R-2, m5) : tant que les réglages ne sont pas lus (`waiting`), le champ ne montre rien (ni la phrase du
  * produit, ni un texte provisoire) et le panneau le rend inactif ; un texte déjà modifié reste montré tel quel.

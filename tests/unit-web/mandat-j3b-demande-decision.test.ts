@@ -4,7 +4,7 @@
  * - la lecture des documents n'appelle que `documents.get` (et `docReview.list` pour un document à visas : les lectures de « Documents à
  *   fournir », v4-suites D), la copie que `communications.copy` ; aucune écriture, aucun envoi ;
  * - v4-suites D (CH-12) : le porteur cité est celui de « Documents à fournir » (faits des pièces et des visas, rôles du projet) ;
- * - une version illisible (lecture refusée) n'est jamais nommée ;
+ * - une version non lue est dite « version non lue », jamais inventée ;
  * - si la copie échoue (presse-papiers indisponible), l'erreur s'affiche et le texte reste affiché, sélectionnable ;
  * - sans personne nommée au rôle décideur, le bouton est remplacé par la consigne « Nommez le décideur dans « Rôles du projet » » ;
  * - le bouton apparaît sous le jalon, sur le point qui a un décideur et à la clôture.
@@ -23,7 +23,6 @@ import personSource from '../../src/renderer/features/projects/views/use-current
 
 const calls: string[] = [];
 let copyFails = false;
-const denied = new Set<string>();
 const broken = new Set<string>();
 const damaged = new Set<string>();
 /** v4-suites D : fiche et circuits de visa propres à un porteur (sinon la fiche commune ci-dessous, aucun circuit). */
@@ -38,7 +37,6 @@ vi.mock('../../src/renderer/api/client', async () => {
       calls.push(method);
       if (method === 'documents.get') {
         const id = params.documentId as string;
-        if (denied.has(id)) throw new real.ApiError('FORBIDDEN', 'Accès refusé');
         if (broken.has(id)) throw new Error('Base occupée');
         if (details.has(id)) return details.get(id);
         return { currentVersion: 2, lastValidatedVersion: 1, versions: [{ version: 1, intact: true, fileName: 'PV.docx' }, { version: 2, intact: !damaged.has(id), fileName: 'PV v2.xlsx' }] };
@@ -59,7 +57,6 @@ vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: (fn: () => Promise<unknown>) => {
     const src = fn.toString();
     const q = (data: unknown) => ({ data, error: null, loading: false, reload: () => undefined });
-    if (src.includes('readProjectRights')) return { data: { can: () => true }, error: null, loading: false, reload: () => undefined };
     if (src.includes('closureOverview')) return q(closure);
     if (src.includes('phases.overview')) return q(overview);
     return q(undefined);
@@ -129,46 +126,43 @@ const phaseOverview = (person: string | null) => ({
 
 const reset = () => {
   calls.length = 0;
-  for (const set of [denied, broken, damaged]) set.clear();
+  for (const set of [broken, damaged]) set.clear();
   details.clear();
   circuits.clear();
 };
 const atPoint = { phaseKey: first.key, at: { kind: 'point', phaseKey: first.key, pointId: 'pt_go' } } as const;
 
 describe('j3b — lecture seule : documents.get et communications.copy, rien d’autre', () => {
-  it('documents du point : versions lues par documents.get ; lecture refusée : ni libellé, ni référence, ni version ; copie : communications.copy', async () => {
+  it('documents du point : versions lues par documents.get ; lecture en échec : référence citée, aucune version ; copie : communications.copy', async () => {
     reset();
-    denied.add('i-secret');
+    broken.add('i-secret');
     const docs = await readDecisionDocuments({ method: { definition: def } as never, items }, undefined, atPoint, () => 'Sponsor');
     expect(docs).toEqual([
       { label: 'PV de recette', evidence: 'Visas nominatifs (Sponsor) sur la version courante', carrier: { ref: 'PV-1', currentVersion: 2, validatedVersion: 1 }, itemId: 'i-pv', exportLabel: 'Exporter une copie (.xlsx)…' },
-      { label: 'Dossier secret', evidence: 'Déclaration simple', carrier: null, itemId: null, exportLabel: null, unreadable: true },
+      { label: 'Dossier secret', evidence: 'Déclaration simple', carrier: { ref: 'PV-2', currentVersion: null, validatedVersion: null, readFailed: true }, itemId: 'i-secret', exportLabel: null },
     ]);
     const r = milestoneDecisionRequest(
       { project: 'Mise en production', date: '07/12/2026', author: 'Claire', milestone: { kind: 'point', phaseLabel: first.label, label: 'Go MEP' }, decider: { label: 'Sponsor', person: 'Marie Martin' }, delegates: [], documents: docs, missing: [] },
       'mail',
     )!;
     expect(r.text).toContain('PV-1 « PV de recette » : version 2 à transmettre (version validée : 1)');
-    expect(r.text).not.toContain('Dossier secret');
-    expect(r.text).not.toContain('PV-2');
+    expect(r.text).toContain('PV-2 « Dossier secret » : version non lue (la lecture a échoué, réessayez)');
     copyFails = false;
     expect(await copyDecisionRequest('p1', r)).toEqual({ ok: true, withHtml: false });
     // v4-suites D : les lectures de « Documents à fournir » (fiche et visas du porteur à visas), la fiche lue sert aussi à la version citée.
     expect(calls).toEqual(['documents.get', 'docReview.list', 'documents.get', 'communications.copy']);
   });
 
-  it('panne de lecture (pas un refus) : la référence est citée, « version non lue », jamais « pas lisible avec vos droits »', async () => {
+  it('panne de lecture : la référence est citée, « version non lue »', async () => {
     reset();
     broken.add('i-pv');
     const docs = await readDecisionDocuments({ method: { definition: def } as never, items }, undefined, atPoint, () => 'Sponsor');
     expect(docs[0]).toMatchObject({ carrier: { ref: 'PV-1', readFailed: true }, exportLabel: null });
-    expect(docs[0]!.unreadable).toBeUndefined();
     const r = milestoneDecisionRequest(
       { project: 'P', date: '07/12/2026', author: 'Claire', milestone: { kind: 'closure' }, decider: { label: 'Sponsor', person: 'Marie Martin' }, delegates: [], documents: docs.slice(0, 1), missing: [] },
       'text',
     )!;
     expect(r.body).toContain('PV-1 « PV de recette » : version non lue (la lecture a échoué, réessayez)');
-    expect(r.body).not.toContain('vos droits');
   });
 
   it('bouton d’export : libellé exact de la fiche (extension de la version à transmettre), seulement pour une version intacte', async () => {
@@ -230,12 +224,7 @@ describe('j3b — porteur cité : celui de « Documents à fournir », sans seco
     expect(read).toEqual(['documents.get', 'docReview.list', 'documents.get', 'docReview.list']);
   });
 
-  it('v4-suites D : fiche d’un porteur à visas refusée : document non nommé, une seule lecture (aucun second refus)', async () => {
-    reset();
-    denied.add('i-pv');
-    const docs = await readDecisionDocuments({ method: { definition: def } as never, items: [items[0]!] }, undefined, atPoint, () => 'Sponsor', [sponsor('Marie Martin')]);
-    expect(docs[0]).toEqual({ label: 'PV de recette', evidence: 'Visas nominatifs (Sponsor) sur la version courante', carrier: null, itemId: null, exportLabel: null, unreadable: true });
-    expect(calls).toEqual(['documents.get']);
+  it('v4-suites D : fiche d’un porteur à visas non lue : document cité, version non lue, une seule lecture', async () => {
     reset();
     broken.add('i-pv');
     const panne = await readDecisionDocuments({ method: { definition: def } as never, items: [items[0]!] }, undefined, atPoint, () => 'Sponsor', [sponsor('Marie Martin')]);

@@ -16,7 +16,6 @@ export const EXPORT_PLAIN_WARNING = 'Ce fichier est en clair : toute personne qu
 export const EXPORT_PLAIN_MORE = 'Les éléments supprimés et les anciens textes voyagent aussi dans le fichier.';
 export const EXPORT_SIGNED = 'Le fichier est signé par ce poste.';
 export const EXPORT_NOT_INCLUDED = 'Les documents et les pièces jointes ne sont pas dans ce fichier.';
-export const EXPORT_TEAM = 'Dans un espace d’équipe, un projet ne s’exporte pas dans un fichier : les projets se partagent par les droits.';
 export const EXPORT_LENT = 'Ce projet est prêté ou donné : il ne peut pas être exporté tant que le prêt dure ou que vous ne l’avez pas repris.';
 export const EXPORT_PICK_PROJECT = 'Projet à exporter';
 export const EXPORT_SUBMIT = 'Choisir l’emplacement et exporter';

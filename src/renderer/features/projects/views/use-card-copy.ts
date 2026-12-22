@@ -1,5 +1,5 @@
 /**
- * Copier une ou plusieurs cartes (T5a, UC-16, UC-37) : droits (tous accordés, D-428), lecture
+ * Copier une ou plusieurs cartes (T5a, UC-16, UC-37) : lecture
  * du tableau pour ranger la copie sous son original, et enchaînement des copies une par une (`runCardCopy`, sans React). Aucune
  * étape ne change et aucun nombre du projet ne bouge autrement que +1 carte par copie (D-66). « Archivée » se lit par
  * `useArchiveState` et la marque « Terminé » par `useDoneState` : ce fichier ne lit ni l'une ni l'autre directement.
@@ -9,24 +9,9 @@ import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../../../core/contracts/method';
 import { call, runAtomically, withBatch, type Atomic } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
-import { runCardCopy, type CopyCall, type CopyResult, type CopyRights, type PlacementInput, type PlacementPlan } from './card-copy-run';
+import { runCardCopy, type CopyCall, type CopyResult, type PlacementInput, type PlacementPlan } from './card-copy-run';
 import { useArchiveState } from './use-archive-state';
 import { useDoneState } from './use-done-state';
-
-export interface CopyRightsState {
-  /** Créer une carte (`items.create`) : sans ce droit, aucune commande de copie. */
-  create: boolean;
-  rights: CopyRights;
-  ready: boolean;
-}
-
-const ALL: CopyRightsState = { create: true, ready: true, rights: { readLabels: true, readChecklist: true, attachLabels: true, addEntries: true, addLists: true, placeCard: true, reorder: true } };
-const NONE: CopyRightsState = { create: false, ready: false, rights: { readLabels: false, readChecklist: false, attachLabels: false, addEntries: false, placeCard: false, reorder: false } };
-
-/** Droits de la suite de copie : tous accordés (V1 sans comptes ni droits, D-428), aucun quand `skip` est vrai. */
-export function useCopyRights(_projectId: string, skip: boolean): CopyRightsState {
-  return skip ? { ...NONE, ready: true } : ALL;
-}
 
 export interface CopyBoardInput {
   /** Données pour ranger la copie ; `null` : aucun tableau lisible (la copie n'est pas rangée). */
@@ -37,7 +22,7 @@ export interface CopyBoardInput {
 
 /**
  * Le tableau où ranger la copie d'une carte ouverte depuis sa fiche : la première vue Kanban du projet dont les types contiennent
- * celui de la carte. Aucun tableau, ou un tableau que le compte ne lit pas : `input` est `null` et la copie n'est pas rangée.
+ * celui de la carte. Aucun tableau, ou un tableau pas lu : `input` est `null` et la copie n'est pas rangée.
  */
 export function useCopyBoard(projectId: string, def: MethodDefinition, typeKey: string, items: readonly Item[], enabled: boolean): CopyBoardInput {
   const view = def.views.find((v) => v.kind === 'kanban' && v.typeKeys.includes(typeKey)) ?? null;
@@ -54,7 +39,7 @@ export function useCopyBoard(projectId: string, def: MethodDefinition, typeKey: 
   );
   return useMemo(() => {
     const state = board.data ?? null;
-    if (!view || !state || state.mode !== 'free' || archive.limited) return { input: null, viewKey, ready: board.data !== undefined && archive.ready };
+    if (!view || !state || state.mode !== 'free') return { input: null, viewKey, ready: board.data !== undefined && archive.ready };
     return {
       viewKey,
       ready: archive.ready,
@@ -70,7 +55,7 @@ export function useCopyBoard(projectId: string, def: MethodDefinition, typeKey: 
         doneIds: new Set(done.rows.map((d) => d.itemId)),
       },
     };
-  }, [board.data, view, viewKey, archive.limited, archive.ready, archive.archivedColumns, archive.archivedCards, archive.intakeId, items, done.rows]);
+  }, [board.data, view, viewKey, archive.ready, archive.archivedColumns, archive.archivedCards, archive.intakeId, items, done.rows]);
 }
 
 /** Une copie de carte entière : la carte et toutes ses étiquettes et cases (un rangement manqué la laisse où arrivent les cartes nouvelles). */
@@ -85,7 +70,6 @@ export const cardCopyComplete = (r: CopyResult): boolean => !!r.item && r.failur
 export async function copyCards(
   items: readonly { item: Item; type: ObjectTypeDef }[],
   plan: PlacementPlan | null,
-  rights: CopyRights,
   onEach?: (done: number, result: CopyResult) => void,
   callFn?: CopyCall,
   atomic: Atomic<CopyCall> | undefined = callFn ? undefined : (withBatch as unknown as Atomic<CopyCall>),
@@ -93,7 +77,7 @@ export async function copyCards(
   const run = async (c: CopyCall): Promise<CopyResult[]> => {
     const results: CopyResult[] = [];
     for (const { item, type } of items) {
-      const result = await runCardCopy(c, item, type, plan?.byOriginal.get(item.id) ?? null, rights);
+      const result = await runCardCopy(c, item, type, plan?.byOriginal.get(item.id) ?? null);
       results.push(result);
       if (!atomic) onEach?.(results.length, result);
       if (!result.item || (atomic && !cardCopyComplete(result))) break;

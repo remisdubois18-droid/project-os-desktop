@@ -23,7 +23,6 @@ vi.mock('../../src/renderer/api/hooks', () => ({
 vi.mock('../../src/renderer/api/client', () => ({ call: async (m: string) => void state.calls.push(m) }));
 
 const { RaidTab } = await import('../../src/renderer/features/raid/RaidTab');
-const { canWrite } = await import('../../src/renderer/features/raid/raid-data');
 const { ReviewForm } = await import('../../src/renderer/features/raid/RaidReviews');
 
 const REVIEW = { typeKey: 'risque', nextReviewField: 'prochaine_revue', lastReviewField: 'derniere_revue', residualProbabilityField: 'probabilite_residuelle', residualImpactField: 'impact_residuel', reviewEveryDays: 30 };
@@ -36,12 +35,12 @@ const items = (): Item[] => {
   Object.assign(all.find((i) => i.ref === 'RQ-2')!.fields, { prochaine_revue: yesterday, probabilite_residuelle: 'possible', impact_residuel: 'modere' });
   return all;
 };
-const ctx = { project: { id: 'p1', name: 'P', status: 'active' } as Project, method: { definition: def } as unknown as MethodVersionRecord, items: items(), moduleData: {}, openItem: () => undefined, createItem: () => undefined, showTab: () => undefined, showView: () => undefined } as never;
+const ctxOf = (status: string) => ({ project: { id: 'p1', name: 'P', status } as Project, method: { definition: def } as unknown as MethodVersionRecord, items: items(), moduleData: {}, openItem: () => undefined, createItem: () => undefined, showTab: () => undefined, showView: () => undefined }) as never;
 const ready = { data: { status: 'ready', register: { configured: true, issues: [], types: [], typeKey: null, scope: 'all', rows: [], matrix: null, legend: [], explanations: [], treatmentColumns: [], ownerLabel: null, scoreLabel: 'Criticité' }, rows: new Map(), scoreLabel: 'Criticité', scores: new Map(), levels: new Map() }, error: null, loading: false };
-const render = (levels: unknown, side: unknown) => {
+const render = (levels: unknown, side: unknown, status = 'active') => {
   state.levels = levels;
   state.side = side;
-  return renderToStaticMarkup(createElement(RaidTab, { ctx }));
+  return renderToStaticMarkup(createElement(RaidTab, { ctx: ctxOf(status) }));
 };
 
 beforeEach(() => {
@@ -50,7 +49,7 @@ beforeEach(() => {
 
 describe('revues dans l’onglet RAID', () => {
   it('nombres, état et mention du calendrier, résiduel ; bouton « Marquer revu » quand le projet se modifie', () => {
-    const h = render(ready, { data: { calendar: { calOf: departureCalendarOf, originOf: () => 'team' }, canReview: true }, error: null, loading: false });
+    const h = render(ready, { data: { calendar: { calOf: departureCalendarOf, originOf: () => 'team' } }, error: null, loading: false });
     expect(h).toContain('data-raid="revues"');
     expect(h).toContain('En retard : 1 · À faire : 0 · À planifier : 2');
     expect(h).toMatch(/data-review-ref="RQ-2" data-review-status="late"/);
@@ -61,22 +60,18 @@ describe('revues dans l’onglet RAID', () => {
     expect(state.calls).toEqual([]);
   });
 
-  it('projet non modifiable (`canReview` faux) : aucun bouton ; aucun calendrier lu : mention', () => {
-    const h = render(ready, { data: { calendar: null, canReview: false }, error: null, loading: false });
+  it('projet non modifiable (clôturé) : aucun bouton ; aucun calendrier lu : mention', () => {
+    const h = render(ready, { data: { calendar: null }, error: null, loading: false }, 'closed');
     expect(h).not.toContain('Marquer revu');
     expect(h).not.toContain('scope="col">Action<');
     expect(h).toContain('Aucun calendrier de travail ne se lit : les écarts sont comptés en jours du calendrier.');
   });
 
-  it('registre non lu (`denied`) : aucune revue, la phrase seule', () => {
-    const h = render({ data: { status: 'denied' }, error: null, loading: false }, { data: { calendar: null, canReview: true }, error: null, loading: false });
+  it('registre en échec : aucune revue, l’erreur seule', () => {
+    const h = render({ data: undefined, error: { message: 'Fichier verrouillé.' }, loading: false }, { data: null, error: null, loading: false });
     expect(h).not.toContain('data-raid="revues"');
     expect(h).not.toContain('Marquer revu');
-    expect(h).toContain('Votre compte ne peut pas lire le registre des risques');
-  });
-
-  it('droit d’écrire : toujours acquis en V1 locale sans droits (D-428)', async () => {
-    expect(await canWrite('items.update', 'p1')).toBe(true);
+    expect(h).toContain('Impossible de lire le registre des risques.');
   });
 
   it('« La dernière revue sera datée d’aujourd’hui » seulement si le bloc règle la dernière revue', () => {

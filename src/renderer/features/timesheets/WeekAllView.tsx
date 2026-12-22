@@ -12,7 +12,7 @@ import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
 import { formatAmount } from '../../../core/finance/format';
 import { nonWorkedText, TIME_DAY_MAX, TIME_DAY_MIN } from '../../../core/timesheets';
 import { Button } from '../../components/ui';
-import { calendarOf, cellText, DAY_SHORT, NO_PERSON_TEAM, nextEnabledRow, otherUnitGridText, parseQuantity, rowTotal } from './model';
+import { calendarOf, cellText, DAY_SHORT, nextEnabledRow, otherUnitGridText, parseQuantity, rowTotal } from './model';
 import { lockedDays, refusalText } from './review';
 import {
   failedText,
@@ -35,9 +35,9 @@ import type { Draft } from './model';
 import type { TimesheetWeekRow } from '../../../core/contracts/api/timesheets';
 
 const NO_DRAFT: Draft = new Map();
-const NO_PERSON_SOLO =
+const NO_PERSON =
   'Aucune personne de la liste des personnes ne porte le nom de votre profil : vos temps ne peuvent pas être rattachés à vous ici. Inscrivez-vous dans la liste des personnes, ou saisissez dans la rubrique « Temps » d’un projet en choisissant la personne. Aucune personne n’est créée automatiquement.';
-const LOST_NOTE = 'Les cases non enregistrées ne sont gardées nulle part : elles sont perdues si vous changez de semaine, quittez « Mon travail », changez de compte ou fermez l’application.';
+const LOST_NOTE = 'Les cases non enregistrées ne sont gardées nulle part : elles sont perdues si vous changez de semaine, quittez « Mon travail » ou fermez l’application.';
 
 export interface WeekAllViewProps {
   ids: string;
@@ -211,12 +211,12 @@ export function WeekAllView({ ids, data, drafts, open, sticky = false, busy, rep
           {noPerson ? (
             editable && (
               <p className="timesheets-note" role="note" data-timesheets="tous-sans-personne">
-                {data.team ? NO_PERSON_TEAM : NO_PERSON_SOLO}
+                {NO_PERSON}
               </p>
             )
           ) : projects.length === 0 ? (
             <p className="muted small" data-timesheets="tous-aucun-projet">
-              Aucun projet actif que vous lisez ne suit les temps cette semaine.
+              Aucun projet actif ne suit les temps cette semaine.
             </p>
           ) : (
             <form onSubmit={submit} noValidate>

@@ -2,7 +2,7 @@
  * Colonne « Traitement » de l'onglet RAID (mandat D-288, tranche X-Q ; CH-RA, S22) : pour un risque, ses actions et ses
  * problèmes reliés (lien `relates`), et les gestes « Créer une action de traitement » et « Le risque s’est réalisé » ; pour une
  * action ou un problème, le risque relié. Calcul : `computeTreatments` (noyau pur). Gestes : `LinkedCreate` (geste commun,
- * `components/linked-create.tsx`), montrés seulement si les droits sont à « oui » ET si le projet se modifie.
+ * `components/linked-create.tsx`), montrés seulement si le projet se modifie.
  *
  * Choix de la session, à confirmer : « Le risque s’est réalisé » crée un problème relié sans changer l'état du risque (Q22) ;
  * aucune notification n'est envoyée au sponsor (Q7) ; l'action n'a ni personne ni échéance préremplies.
@@ -16,10 +16,9 @@ import type { RaidConfigState } from '../../../core/raid/config';
 import { call } from '../../api/client';
 import { LinkedCreate, type LinkedCall } from '../../components/linked-create';
 import type { ProjectContext } from '../types';
-import type { TreatmentData } from './raid-data';
 
 export const TREATMENT_HEAD = 'Traitement';
-export const TREATMENT_NO_LINKS = 'Votre compte ne peut pas lire les liens de ce projet : les traitements des risques ne sont pas affichés.';
+export const TREATMENT_NO_LINKS = 'Les liens de ce projet n’ont pas pu être lus : les traitements des risques ne sont pas affichés.';
 
 const writeCall: LinkedCall = (m, p) => call(m, p as never) as never;
 
@@ -47,8 +46,8 @@ export interface ChainTypes {
 /** Ce que la cellule d'un risque lit du projet : l'onglet « RAID » et la fiche du risque (ERG-12) le fournissent. */
 export type RiskCellContext = Pick<ProjectContext, 'openItem'> & { project: { id: string }; method: Pick<ProjectContext['method'], 'definition'> };
 
-export function RiskCell(p: { ctx: RiskCellContext; risk: Item; t: RaidTreatments; types: ChainTypes; gestures: { create: boolean; undo: boolean } }) {
-  const { ctx, risk, t, types, gestures } = p;
+export function RiskCell(p: { ctx: RiskCellContext; risk: Item; t: RaidTreatments; types: ChainTypes; writable: boolean }) {
+  const { ctx, risk, t, types, writable } = p;
   const entry = t.byRisk.get(risk.id) ?? { actions: [], problems: [], assumptions: [] };
   const def = ctx.method.definition;
   const several = (list: ObjectTypeDef[]) => list.length > 1;
@@ -73,7 +72,7 @@ export function RiskCell(p: { ctx: RiskCellContext; risk: Item; t: RaidTreatment
           <Refs ctx={ctx} refs={entry.problems} />
         </div>
       )}
-      {gestures.create && (
+      {writable && (
         <div className="raid-treatment-actions">
           {types.actions.map((type) => (
             <LinkedCreate
@@ -81,7 +80,6 @@ export function RiskCell(p: { ctx: RiskCellContext; risk: Item; t: RaidTreatment
               label={several(types.actions) ? `Créer une action de traitement (${type.label})` : 'Créer une action de traitement'}
               ariaLabel={several(types.actions) ? `Créer une action de traitement (${type.label}) pour ${risk.ref}` : `Créer une action de traitement pour ${risk.ref}`}
               sourceRef={risk.ref}
-              canUndo={gestures.undo}
               call={writeCall}
               onOpen={ctx.openItem}
               input={() => ({ projectId: ctx.project.id, sourceId: risk.id, draft: actionDraft(def, risk, type.key) })}
@@ -95,7 +93,6 @@ export function RiskCell(p: { ctx: RiskCellContext; risk: Item; t: RaidTreatment
               label={several(types.problems) ? `Le risque s’est réalisé (${type.label})` : 'Le risque s’est réalisé'}
               ariaLabel={several(types.problems) ? `${risk.ref} : le risque s’est réalisé (${type.label})` : `${risk.ref} : le risque s’est réalisé`}
               sourceRef={risk.ref}
-              canUndo={gestures.undo}
               note={REALIZED_NOTE}
               offered={entry.problems.length === 0}
               call={writeCall}
@@ -109,9 +106,9 @@ export function RiskCell(p: { ctx: RiskCellContext; risk: Item; t: RaidTreatment
   );
 }
 
-/** Hypothèse : risques qui en sont issus, et geste « Transformer en risque » (statut « invalidée », droits et projet modifiable). */
-function AssumptionCell(p: { ctx: ProjectContext; assumption: Item; t: RaidTreatments; types: ChainTypes; gestures: { create: boolean; undo: boolean }; raid: RaidConfigState }) {
-  const { ctx, assumption, t, types, gestures, raid } = p;
+/** Hypothèse : risques qui en sont issus, et geste « Transformer en risque » (statut « invalidée », projet modifiable). */
+function AssumptionCell(p: { ctx: ProjectContext; assumption: Item; t: RaidTreatments; types: ChainTypes; writable: boolean; raid: RaidConfigState }) {
+  const { ctx, assumption, t, types, writable, raid } = p;
   const risks = t.risksOf.get(assumption.id) ?? [];
   const def = ctx.method.definition;
   const offered = assumptionCanBecomeRisk(raid, assumption);
@@ -125,7 +122,7 @@ function AssumptionCell(p: { ctx: ProjectContext; assumption: Item; t: RaidTreat
       ) : (
         <span className="muted small">Aucun risque relié</span>
       )}
-      {gestures.create && (
+      {writable && (
         <div className="raid-treatment-actions">
           {types.risks.map((type) => (
             <LinkedCreate
@@ -133,7 +130,6 @@ function AssumptionCell(p: { ctx: ProjectContext; assumption: Item; t: RaidTreat
               label={types.risks.length > 1 ? `Transformer en risque (${type.label})` : 'Transformer en risque'}
               ariaLabel={types.risks.length > 1 ? `Transformer ${assumption.ref} en risque (${type.label})` : `Transformer ${assumption.ref} en risque`}
               sourceRef={assumption.ref}
-              canUndo={gestures.undo}
               note={ASSUMPTION_RISK_NOTE}
               offered={offered && risks.length === 0}
               call={writeCall}
@@ -149,26 +145,24 @@ function AssumptionCell(p: { ctx: ProjectContext; assumption: Item; t: RaidTreat
 
 /**
  * Colonne « Traitement » d'une section (risques, hypothèses, problèmes, actions) ; `undefined` : pas de colonne (liens non lus, ou section
- * sans chaîne). `writable` : projet modifiable ; sans lui, aucun geste, quelle que soit la donnée reçue.
+ * sans chaîne). `writable` : projet modifiable ; sans lui, aucun geste.
  */
 export function treatmentColumn(
   ctx: ProjectContext,
   section: RaidSectionKey,
   t: RaidTreatments | null,
-  data: TreatmentData | undefined | null,
   types: ChainTypes,
   writable: boolean,
   raid: RaidConfigState = { config: null, source: 'none', issues: [] },
 ): { head: string[]; cells: (r: { id: string }) => ReactNode[] } | undefined {
-  if (!t || !data?.links || section === 'decisions') return undefined;
+  if (!t || section === 'decisions') return undefined;
   const byId = new Map(ctx.items.map((i) => [i.id, i]));
-  const gestures = { create: writable && data.create, undo: writable && data.create && data.undo };
   if (section === 'risks') {
     return {
       head: [TREATMENT_HEAD],
       cells: (r) => {
         const risk = byId.get(r.id);
-        return [risk ? <RiskCell ctx={ctx} risk={risk} t={t} types={types} gestures={gestures} /> : null];
+        return [risk ? <RiskCell ctx={ctx} risk={risk} t={t} types={types} writable={writable} /> : null];
       },
     };
   }
@@ -177,7 +171,7 @@ export function treatmentColumn(
       head: ['Risque'],
       cells: (r) => {
         const a = byId.get(r.id);
-        return [a ? <AssumptionCell ctx={ctx} assumption={a} t={t} types={types} gestures={gestures} raid={raid} /> : null];
+        return [a ? <AssumptionCell ctx={ctx} assumption={a} t={t} types={types} writable={writable} raid={raid} /> : null];
       },
     };
   }
@@ -200,11 +194,10 @@ export function treatmentColumn(
   };
 }
 
-/** Phrase de la section « Risques » quand les liens ne sont pas lus (aucune liste, aucun geste). */
-export function TreatmentsNote({ data }: { data: TreatmentData | undefined | null }) {
-  if (!data || data.links !== null) return null;
+/** Phrase de la section « Risques » quand la lecture des liens a échoué (aucune liste, aucun geste). */
+export function TreatmentsNote() {
   return (
-    <p className="small muted" data-raid="traitements-sans-droit">
+    <p className="small muted" data-raid="traitements-non-lus">
       {TREATMENT_NO_LINKS}
     </p>
   );

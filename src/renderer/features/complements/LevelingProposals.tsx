@@ -2,7 +2,7 @@
  * Propositions d'un lissage (BAO-26, étape 4 et sa relance 1, D-274) : tableaux « Dans les marges » puis « Repoussent la fin du projet », surcharges
  * qui restent, bouton « Appliquer les propositions cochées ». Rendu seul, sans lecture ni écriture.
  *
- * Droits (m4) : sans `can` (droit `items.update` entier, hors copie et projet clos), **rien** n'est rendu — ni ligne, ni case, ni bouton.
+ * Sans `can` (copie ou projet clos), **rien** n'est rendu — ni ligne, ni case, ni bouton.
  */
 import { LEVEL_MAX, type LevelingResult, type LevelProposal } from '../../../core/leveling/leveling';
 import { EXCLUSION_WORDS, LEVEL_STARTED_NOTE, MARGIN_WORDS, levelBounded } from '../../../core/leveling/messages';

@@ -17,7 +17,6 @@ export const RHYTHM_HINT = 'Un nouveau rythme vaut à partir de la date choisie 
 export const RHYTHM_FROM_TEXT = 'À partir du';
 export const RHYTHM_NONE = 'Le rythme de l’équipe est le même pour tous les jours : cochez d’autres jours puis choisissez la date à partir de laquelle ils valent.';
 /** Même phrase pour qui ne peut pas changer le rythme (D-174) : rien à cocher. */
-export const RHYTHM_NONE_READ = 'Le rythme de l’équipe est le même pour tous les jours.';
 export const RHYTHM_NEEDS_DATE = 'Indiquez la date à partir de laquelle le nouveau rythme vaut.';
 export const RHYTHM_OUT_OF_RANGE = 'Les dates vont du 1er janvier 2000 au 31 décembre 2999.';
 export const PAST_NOTE_PREFIX = 'Cette date est déjà passée';
