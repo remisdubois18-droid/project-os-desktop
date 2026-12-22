@@ -124,12 +124,13 @@ export function verifyHeaderSignature(header: ProjectFileHeader, domain?: string
  * (après tous les autres contrôles, avant toute écriture). `placeholder` : l'aperçu d'un don, qui ne fabrique qu'en mémoire — il
  * réserve la taille d'un membre `signature` fictif et **ne touche jamais au coffre**.
  */
-export type Signing = { kind: 'sign'; signer: () => OwnSigner } | { kind: 'placeholder' };
+export type Signing = { kind: 'sign'; signer: () => OwnSigner; domain?: string | undefined } | { kind: 'placeholder' };
 
-export const signingFor = (secrets: SecretStore, now: () => string): Signing => ({ kind: 'sign', signer: () => ensureOwnSigner(secrets, now) });
+/** `domain` : domaine de signature propre à l'usage (copie déposée dans le dossier d'un projet) ; absent : fichier d'échange. */
+export const signingFor = (secrets: SecretStore, now: () => string, domain?: string): Signing => ({ kind: 'sign', signer: () => ensureOwnSigner(secrets, now), domain });
 export const PLACEHOLDER_SIGNING: Signing = { kind: 'placeholder' };
 
 /** Pose le membre `signature` (vrai, ou fictif de même longueur) dans l'en-tête. */
 export function applySigning(header: ProjectFileHeader, signing: Signing): void {
-  header.signature = signing.kind === 'sign' ? signHeader(header, signing.signer()) : { ...PLACEHOLDER_SIGNATURE_MEMBER };
+  header.signature = signing.kind === 'sign' ? signHeader(header, signing.signer(), signing.domain) : { ...PLACEHOLDER_SIGNATURE_MEMBER };
 }

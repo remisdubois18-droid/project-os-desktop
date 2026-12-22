@@ -432,6 +432,8 @@ const INTEGRATED: Record<string, string> = {
   'projectfolder.0001_folders': '0f3f86a24ab2c18aee39c1abca3acdc02106b9bb73b9df225f30535cdf7f6e34',
   // D-485 : fichiers suivis, déplacements, retraits et trace d'une sauvegarde ; tables créées vides, aucune lecture.
   'projectfolder.0002_files': 'f11f5e52b7be4cc510752ebe6f9782a3bfabf86b80d91fa4072eb5369d44c9d8',
+  // D-485 : clé du dossier de chaque projet et empreintes de signature de l'espace ; tables créées vides, aucune lecture.
+  'projectcopy.0001_keys': '14ee963e0c91e51524009a971ffc0d51b03f0dedbb5703ea3c583dac73021d05',
 };
 
 /**
