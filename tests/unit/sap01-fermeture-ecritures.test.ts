@@ -59,14 +59,15 @@ describe('fermeture retenue le temps des écritures de l’écran (processus pri
     expect(closes).toBe(1);
   });
 
-  it('demande impossible (fenêtre détruite) : la fermeture repart aussitôt ; fenêtre recréée : on redemande', () => {
+  it('demande impossible (fenêtre détruite) : rien n’est retenu, la fermeture en cours continue ; fenêtre recréée : on redemande', () => {
     const timers = fakeTimers();
     let closes = 0;
     const flush = new CloseFlush(() => {
       throw new Error('fenêtre détruite');
     }, timers);
-    expect(flush.intercept(() => closes++)).toBe(true);
-    expect(closes).toBe(1);
+    expect(flush.intercept(() => closes++)).toBe(false);
+    expect(closes).toBe(0);
+    expect(timers.pending).toBe(0);
     flush.reset();
     let requests = 0;
     const again = new CloseFlush(() => requests++, timers);

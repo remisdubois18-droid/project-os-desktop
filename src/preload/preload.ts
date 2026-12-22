@@ -46,7 +46,7 @@ const FLUSH_REQUEST_CHANNEL = 'pos:window-flush-request';
 const FLUSH_DONE_CHANNEL = 'pos:window-flush-done';
 const flushListeners = new Set<() => unknown>();
 ipcRenderer.on(FLUSH_REQUEST_CHANNEL, () => {
-  void Promise.allSettled([...flushListeners].map((l) => l())).then(() => ipcRenderer.send(FLUSH_DONE_CHANNEL));
+  void Promise.allSettled([...flushListeners].map((l) => Promise.resolve().then(l))).then(() => ipcRenderer.send(FLUSH_DONE_CHANNEL));
 });
 contextBridge.exposeInMainWorld('projectOsClose', {
   onRequest(listener: () => void): () => void {

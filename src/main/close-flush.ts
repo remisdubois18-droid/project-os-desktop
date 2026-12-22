@@ -7,6 +7,9 @@
  * confirmée ou arrêt de l'application), sa fermeture est retenue le temps que l'écran dise « écrit » (notification sans
  * donnée), **au plus `CLOSE_FLUSH_TIMEOUT_MS`** : un écran planté ne retient jamais la fenêtre. Une seule demande par
  * fermeture ; une fermeture suivante (fenêtre recréée) en refait une.
+ *
+ * Pendant un arrêt de l'application (`app.quit()`), retenir la fenêtre **annule l'arrêt** (règle d'Electron) : la reprise
+ * passée à `intercept` doit donc redemander l'arrêt (`app.quit()`), pas seulement refermer la fenêtre (`main.ts`).
  */
 import type { TimerLike } from './secret-clipboard';
 
@@ -35,12 +38,15 @@ export class CloseFlush {
     this.onReady = ready;
     if (this.state === 'idle') {
       this.state = 'waiting';
-      this.timer = this.timers.setTimeout(() => this.finish(), this.timeoutMs);
       try {
         this.request();
       } catch {
-        this.finish();
+        // Demande impossible (fenêtre déjà détruite) : rien à attendre, la fermeture en cours continue normalement.
+        this.state = 'done';
+        this.onReady = null;
+        return false;
       }
+      this.timer = this.timers.setTimeout(() => this.finish(), this.timeoutMs);
     }
     return true;
   }
