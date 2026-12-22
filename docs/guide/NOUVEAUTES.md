@@ -491,6 +491,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Communications et « Impacts et fins réelles » : une page encore vide tient en un écran. Le texte d’envoi des comptes rendus
   est replié en bas de « Communications ».
 - Planning : quand un filtre cache tout, l’écran le dit et propose « Effacer le filtre ».
+- Types de fichiers lus : sans Office ni LibreOffice sur le poste, l’écran dit en phrases plus courtes ce qui reste à faire.
 
 ## 0.9.0
 
