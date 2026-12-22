@@ -9,9 +9,6 @@
  * vide. L'aperçu et l'envoi partent par `call`. Les champs, le bouton « Voir le message exact » et le découpage des adresses (l'espace sépare
  * aussi) sont ceux de ce panneau.
  *
- * Tranche CF-E0 (fiche `connecteurs-familles` v11) : bandeau d'équipe en tête du panneau — comptes de messagerie et
- * propositions créés ici restent sur ce poste.
- *
  * Mandat D-288, tranche envois (L2bis-A7) : réglage « Envoi seul » — une messagerie sans boîte à lire (relais SMTP de
  * l'organisation) ; l'identifiant peut rester vide pour un relais ouvert à ce poste (aucun mot de passe alors).
  */

@@ -27,7 +27,7 @@ const items = [
 /** Liste d'une variable du contexte (`kind: 'list'`). */
 const listOf = (v: unknown) => (v as { items: string[] | null }).items;
 const snapshot: ReportSnapshotItem[] = items.map((i) => ({ id: i.id, ref: i.ref, title: i.title, typeKey: i.typeKey, category: 'todo', due: null }));
-const frozen = buildReportFrozen(def, items, { reportDate: '2027-06-15', phase: null, risks: null, baselineGaps: null, author: { scope: null, everyItem: true } });
+const frozen = buildReportFrozen(def, items, { reportDate: '2027-06-15', phase: null, risks: null, baselineGaps: null });
 
 describe('mandat-l3-5 — gel du nom du responsable d’un retard (Q13)', () => {
   it('retards : le nom écrit dans l’élément ; aucun nom : `null` ; blocages et décisions : aucun nom', () => {
@@ -76,26 +76,26 @@ describe('mandat-l3-5 — gel du nom du responsable d’un retard (Q13)', () => 
     expect(pointDeckInput(ancien, snapshot, null).assigneeColumn).toBe(false);
   });
 
-  it('point plus ancien sans aucun retard, ou lecteur partiel qui n’en lit aucun : jamais « aucun retard pour Marie Martin » (relecture, constat 1)', () => {
+  it('point plus ancien sans aucun retard, ou dont les retards ont tous été supprimés : jamais « aucun retard pour Marie Martin » (relecture, constat 1)', () => {
     const { progressExcluded: _p, ...ancien } = { ...frozen, overdue: [] };
     const ctx = pointCommunicationContext({ base: { projectName: 'Tablettes', assignee: 'Marie Martin' }, reportDate: '2027-06-15', frozen: ancien, snapshot, report: null });
     expect(ctx.retards_responsable).toMatchObject({ kind: 'list', items: null });
     expect(pointDeckInput(ancien, snapshot, null).assigneeColumn).toBe(false);
     const { progressExcluded: _q, ...ancienComplet } = frozen;
-    const reduit = readableFrozen({ ...ancienComplet, overdue: ancienComplet.overdue.map(({ assignee: _a, ...e }) => e) }, new Set(['a3']), { risks: false, baseline: false });
+    const reduit = readableFrozen({ ...ancienComplet, overdue: ancienComplet.overdue.map(({ assignee: _a, ...e }) => e) }, new Set(['a3']), { risks: false, baseline: false }, snapshot);
     expect(reduit.overdue).toEqual([]);
     expect(listOf(pointCommunicationContext({ base: { projectName: 'Tablettes', assignee: 'Marie Martin' }, reportDate: '2027-06-15', frozen: reduit, snapshot, report: null }).retards_responsable)).toBeNull();
   });
 
   it('nouveau point sans retard : « Aucun élément en retard pour Marie Martin. » (le point garde les noms)', () => {
-    const sans = buildReportFrozen(def, items.filter((i) => i.typeKey !== 'action'), { reportDate: '2027-06-15', phase: null, risks: null, baselineGaps: null, author: { scope: null, everyItem: true } });
+    const sans = buildReportFrozen(def, items.filter((i) => i.typeKey !== 'action'), { reportDate: '2027-06-15', phase: null, risks: null, baselineGaps: null });
     expect(sans.progressExcluded).toEqual([]);
     const ctx = pointCommunicationContext({ base: { projectName: 'Tablettes', assignee: 'Marie Martin' }, reportDate: '2027-06-15', frozen: sans, snapshot, report: null });
     expect(ctx.retards_responsable).toMatchObject({ kind: 'list', items: [], empty: 'Aucun élément en retard pour Marie Martin.' });
   });
 
-  it('lecteur partiel : il n’a que le nom des éléments qu’il lit', () => {
-    const r = readableFrozen(frozen, new Set(['a2']), { risks: false, baseline: false });
+  it('élément supprimé depuis : le nom de son responsable n’est plus rendu', () => {
+    const r = readableFrozen(frozen, new Set(['a2']), { risks: false, baseline: false }, snapshot);
     expect(JSON.stringify(r)).not.toContain('Marie Martin');
     expect(r.overdue.map((e) => e.id)).toEqual(['a2']);
   });

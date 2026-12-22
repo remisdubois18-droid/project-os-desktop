@@ -47,23 +47,17 @@ describe('mandat-l3-4b — contrat de `report.update` et de l’annexe', () => {
   });
 });
 
-describe('mandat-l3-4b — lecture réduite au lecteur (`readableAnnex`)', () => {
-  it('éditions et pièces ajoutées des seuls documents lus ; aucun compte de supprimés pour un lecteur partiel', () => {
+describe('mandat-l3-4b — documents supprimés depuis (`readableAnnex`)', () => {
+  it('nombre d’éditions et de pièces supprimées, sans titre', () => {
     const a = annex();
-    expect(readableAnnex(a, new Set([DOC]), false)).toEqual({ editions: a.editions.slice(0, 2), addedPieces: [] });
-    expect(readableAnnex(a, new Set(), false)).toEqual({ editions: [], addedPieces: [] });
-  });
-
-  it('lecteur de tout le projet, supprimés compris : nombre d’éditions et de pièces supprimées, sans titre', () => {
-    const a = annex();
-    const got = readableAnnex(a, new Set([DOC]), true);
+    const got = readableAnnex(a, new Set([DOC]));
     expect(got.editionsRemoved).toBe(1);
     expect(got.addedPiecesRemoved).toBe(1);
     expect(JSON.stringify(got)).not.toContain('Cahier de recette');
     expect(removedEditionsText(1)).toBe('1 édition supprimée');
     expect(removedEditionsText(2)).toBe('2 éditions supprimées');
     // Rien de supprimé : aucune clé ajoutée (réponse identique).
-    expect(readableAnnex(a, new Set([DOC, OTHER]), true)).toEqual(a);
+    expect(readableAnnex(a, new Set([DOC, OTHER]))).toEqual(a);
   });
 });
 

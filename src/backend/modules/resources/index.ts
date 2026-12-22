@@ -2,13 +2,13 @@
  * Module backend « resources » — responsable : chantier BAO-5 (ressources : taux, affectations multiples, coût prévu ; UC-18).
  * Migrations : identifiants `resources.NNNN_nom`. Méthodes d'API : `resources.*` (contrat : src/core/contracts/api/resources.ts).
  *
- * **Propre au poste** tant que le partage en équipe est en pause, comme la liste des personnes (`people`) que ses tables désignent :
+ * **Propre au poste**, comme la liste des personnes (`people`) que ses tables désignent :
  * les trois tables ne sont ni répliquées ni dans le fichier d'un projet, aucune méthode n'est captée ni rejouée, et ses événements
  * (`resource_rate`, `resource_assignment`) restent dans l'historique de ce poste. Un projet ouvert sur un autre poste n'a donc ni
  * taux ni affectations (limite écrite au guide).
  *
  * **Lecteur interne des taux** (`RESOURCE_RATES_SERVICE`, D-274, S1-D1) : inscrit à l'ouverture de l'espace pour la source du réalisé
- * valorisé (BAO-4) ; aucune méthode de l'API ni aucun écran ne l'expose et il ne contrôle **aucun droit** : seul son consommateur filtre.
+ * valorisé (BAO-4) ; aucune méthode de l'API ni aucun écran ne l'expose.
  */
 import type { ResourcesApi } from '../../../core/contracts/api';
 import { RESOURCE_ASSIGNMENTS_SERVICE, RESOURCE_CAPACITIES_SERVICE, RESOURCE_RATES_SERVICE, type ResourceAssignmentsSource, type ResourceCapacitiesSource, type ResourceRatesSource } from '../../../core/resources';
@@ -39,8 +39,8 @@ export const resourcesModule: BackendModule = {
   migrations: resourcesMigrations,
   createHandlers: createResourcesHandlers,
   /**
-   * Lecteur des affectations pour la charge du projet et son recalcul en lecture partielle, retrouvé par sa clé (des noms et des parts,
-   * jamais un taux) ; lecteur interne des taux enregistrés pour le réalisé valorisé (sans droit : seul le consommateur filtre).
+   * Lecteur des affectations pour la charge du projet , retrouvé par sa clé (des noms et des parts,
+   * jamais un taux) ; lecteur interne des taux enregistrés pour le réalisé valorisé.
    */
   onSessionOpen(session) {
     session.service<ResourceAssignmentsSource>(RESOURCE_ASSIGNMENTS_SERVICE, (s) => ({

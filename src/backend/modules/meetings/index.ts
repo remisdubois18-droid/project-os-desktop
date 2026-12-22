@@ -55,7 +55,7 @@ async function slideDeck(ctx: ModuleContext, id: string): Promise<SlideDeckResul
   if (!row) throw new PosError('NOT_FOUND', 'Pièce jointe introuvable.', { id });
   const root = resolve(session.info.directory);
   const path = resolve(root, ...row.relative_path.split('/'));
-  // Ligne répliquée : un chemin qui sortirait du dossier de l'espace n'est jamais lu.
+  // La ligne peut venir d'un fichier de projet : un chemin qui sortirait du dossier de l'espace n'est jamais lu.
   if (!path.startsWith(root + sep)) throw new PosError('VALIDATION', `Le chemin de « ${row.file_name} » sort du dossier de l’espace ; rien n’a été lu.`, { id });
   const st = lstatSync(path, { throwIfNoEntry: false });
   if (!st || !st.isFile() || st.isSymbolicLink()) throw new PosError('NOT_FOUND', `Le fichier de « ${row.file_name} » n’est pas disponible sur ce poste ; rétablissez la pièce jointe d’abord.`, { id });
@@ -67,16 +67,13 @@ async function slideDeck(ctx: ModuleContext, id: string): Promise<SlideDeckResul
 }
 
 function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi & string> {
-  // Le service est gardé en cache par session ; le port des invités peut l'avoir créé sans contexte de module :
-  // `attachDeps` pose le canal contenus (magasin de l'espace + appel capturable) sur l'instance en place.
+  // Le service est gardé en cache par session et peut avoir été créé sans contexte de module : `attachDeps` y pose le
+  // magasin des fichiers de l'espace.
   const m = () => {
     const svc = ctx.requireSession().service('meetings', (s) => new MeetingService(s));
     svc.attachDeps({
       files: ctx.files,
       call: (p) => ctx.app.call('meetings.addAttachment', p),
-      // Méthodes facultatives d'un autre module (`sync.fetchContent`, K) : `invoke` rend `UNSUPPORTED` tant
-      // que la méthode n'est pas branchée — consommation défensive, jamais une erreur levée à l'appel.
-      invoke: (method, params) => ctx.app.invoke(method, params),
     });
     return svc;
   };
@@ -118,7 +115,7 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
     'meetings.publishMinutes': (p) => m().publishMinutes(p.meetingId, p.reason),
     'meetings.exportMinutes': (p) => exportMinutes(ctx, p),
     'meetings.slideDeck': (p) => slideDeck(ctx, p.id),
-    // R-48 (lot L4.1, lecture des copies en L4.5) : réunions invitées remises à ce poste (`sync_copy_documents`).
+    // Copies de réunion déjà reçues par ce poste (`sync_copy_documents`, ancien espace partagé).
     'meetings.listInvited': (p) => m().listInvited(p),
     'meetings.getGuestCopy': (p) => m().getGuestCopy(p.meetingId),
   };
@@ -172,24 +169,14 @@ export const meetingsModule: BackendModule = {
     session.service('meetings', (s) => new MeetingService(s)).assertClosureAllowed(p.id, p.to, p.derogation?.reason);
   },
   /**
-   * Portées (R-48, lot L0) : toutes de portée projet, par la réunion (objet du noyau).
-   * Réplication déclarée au lot L4.4 : les sept tables `meeting_*` sont répliquées ; les identifiants des lignes
-   * qu'écrivent les opérations captées sont créés par `session.newEntityId()` et imposés au rejeu (`createdIds`) —
-   * rejeu idempotent vérifié par les essais. L4.7 : `meetings.addAttachment` est capturée en forme `fileRef` (la
-   * forme `sourcePath`, non captée, dépose le contenu au magasin puis appelle la même méthode par `outsideOperation`)
-   * ; `meeting_attachments` est déclarée en `managedFiles` — empreinte, taille et **projet** (`project_id`,
-   * `meetings.0003`) forment la référence du contenu, `relative_path` son chemin de matérialisation propre au poste.
+   * Portée projet, par la réunion (objet du noyau). `managedFiles` : empreinte, taille et projet (`project_id`, `meetings.0003`)
+   * forment la référence du contenu, `relative_path` est son chemin sur ce poste.
    */
   replication: {
     replicatedTables: ['meeting_details', 'meeting_agenda', 'meeting_participants', 'meeting_attachments', 'meeting_proposals', 'meeting_minutes_drafts', 'meeting_minutes'],
     managedFiles: [{ table: 'meeting_attachments', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id' }],
-    // Réparation propre au poste (REP-20261009-2130) : aucune ligne modifiée ni événement — déclarée pour
-    // qu'une écriture future dans ce gestionnaire ne soit jamais captée ni transportée.
-    uncapturedMethods: ['meetings.restoreAttachmentFile', 'meetings.setMinutesMode', 'meetings.setSpokenMark', 'meetings.logSession', 'meetings.savePrivateNotes', 'meetings.saveRecovery'],
-    // C1 : choix du compte rendu et repères de point, propres au poste (le texte parlé reste sur le poste).
-    // Mandat D-288, r2-seance : journal de séance et repères de séance retirés, propres au poste eux aussi.
-    // Mandat D-288, r3-avant (D-299) : notes privées de l'animateur, propres au poste (jamais répliquées ni exportées).
-    // Constat SAP-01 (audit du 21/12/2026) : copies de secours des saisies non enregistrées, propres au poste elles aussi.
+    // Propres au poste, jamais dans le fichier de projet : choix du compte rendu, repères, journal de séance, notes privées de
+    // l'animateur (D-299) et copies de secours des saisies non enregistrées (SAP-01).
     stationTables: ['meeting_minutes_choice', 'meeting_spoken_marks', 'meeting_session_log', 'meeting_session_mark_refusals', 'meeting_private_notes', 'meeting_unsaved_copies'],
   },
   tableScopes: {
@@ -202,13 +189,8 @@ export const meetingsModule: BackendModule = {
     meeting_minutes: { kind: 'project', project: viaMeeting('meeting_id') },
   },
   /**
-   * Dossier de fichiers qui suit sa réunion (R-48 b, tranche T1 de `sync-documents`, second tour du chantier
-   * `sync-fichiers-hors-portee`) : pièces jointes sous `files/meetings/<réunion>/` (`service.ts`, `addAttachment`, qui
-   * pose `meeting_details` dans la même transaction que la pièce). Retiré des copies servies avec la ligne de la
-   * réunion — y compris l'orphelin d'une pièce retirée dont l'effacement a échoué (`removeAttachment`, fichier
-   * verrouillé), qu'aucune ligne `managedFiles` ne désigne plus. Portée des fichiers seulement : la réplication
-   * ci-dessus est inchangée.
+   * Dossier de fichiers qui suit sa réunion : pièces jointes sous `files/meetings/<réunion>/`, y compris l'orphelin d'une
+   * pièce retirée dont l'effacement a échoué (fichier verrouillé), qu'aucune ligne `managedFiles` ne désigne plus.
    */
   objectFileDirs: [{ table: 'meeting_details', idColumn: 'meeting_id', dir: 'meetings' }],
-  /** Port des invités (R-48, lot L4.3) : lu par le contrôle d'accès (`projectReach` « invité », permission dérivée). */
 };

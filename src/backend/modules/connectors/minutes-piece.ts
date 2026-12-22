@@ -5,8 +5,8 @@
  *
  * Une seule règle pour les deux voies :
  * - seule une version **publiée** se joint (jamais le brouillon) ;
- * - la réunion et le fichier sont lus par l'API (`meetings.get`, `meetings.exportMinutes`), donc avec le contrôle
- *   d'accès du compte de l'appel : aucune seconde fabrication du document ;
+ * - la réunion et le fichier sont lus par l'API (`meetings.get`, `meetings.exportMinutes`) :
+ *   aucune seconde fabrication du document ;
  * - le fichier passe par un dossier de travail privé du poste, hors de l'espace, effacé dans tous les cas ; seul un
  *   fichier écrit dans ce dossier est lu ;
  * - une seule limite de taille (`M365_ATTACHMENT_MAX_BYTES`), lue sur le disque puis en mémoire ;
@@ -24,10 +24,7 @@ import { PosError } from '../../../core/contracts/errors';
 import { sha256 } from '../../util/hash';
 import { isWithinDirectory } from '../../util/paths';
 
-/**
- * Lectures demandées au reste du produit, toujours par l'API (`ctx.app.call`, voir `microsoft/handlers.ts`) : le
- * contrôle d'accès du compte de l'appel s'applique — jamais autour.
- */
+/** Lectures demandées au reste du produit, toujours par l'API (`ctx.app.call`, voir `microsoft/handlers.ts`). */
 export interface MinutesPiecePorts {
   /** Réunion et ses versions publiées (`meetings.get`). */
   meeting(meetingId: string): Promise<MeetingDetail>;
@@ -48,10 +45,8 @@ export interface Piece {
 }
 
 /**
- * Fichier d'une version **publiée** du compte rendu, pour la pièce jointe. Lecture de la réunion et fabrication du
- * fichier par l'API (`meetings.get`, `meetings.exportMinutes`) : droits du compte de l'appel, version non publiée
- * refusée, aucune seconde fabrication du document. Le fichier passe par un dossier de travail privé du poste, hors
- * de l'espace, effacé dans tous les cas.
+ * Fichier d'une version **publiée** du compte rendu, pour la pièce jointe ; une version non publiée est refusée. Le
+ * fichier passe par un dossier de travail privé du poste, hors de l'espace, effacé dans tous les cas.
  */
 export async function minutesPiece(ports: MinutesPiecePorts, meetingId: string | undefined, want: { version: number; format: 'docx' | 'html' }): Promise<Piece> {
   if (!meetingId) throw new PosError('VALIDATION', 'Le compte rendu joint est celui d’une réunion : envoyez-le depuis l’écran de cette réunion. Rien n’a été envoyé.');

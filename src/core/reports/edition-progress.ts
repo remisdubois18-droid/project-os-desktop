@@ -15,10 +15,7 @@ import { interpretMethod } from '../domain/method-reader';
 import { deliverableStatuses, type DeliverableObligation } from '../domain/obligations';
 import { plural } from '../domain/text';
 
-/**
- * Documents des éditions de tous les points d'un projet (`report.list`, champ `editionDocumentIds`, déjà réduit par le serveur aux
- * documents que le lecteur lit), sans doublon.
- */
+/** Documents des éditions de tous les points d’un projet (`report.list`, champ `editionDocumentIds`), sans doublon. */
 export function editionIdsOf(reports: readonly Pick<ProgressReportSummary, 'editionDocumentIds'>[]): Set<string> {
   return new Set(reports.flatMap((r) => r.editionDocumentIds ?? []));
 }

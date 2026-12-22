@@ -1,16 +1,16 @@
 /**
  * T9a — favoris et récents : le document de préférences `projects` du module `ui`, sur l'application backend réelle.
  * Aucune méthode neuve, aucune table. Ce que l'essai établit (et que le guide et les phrases de l'écran affirment) :
- * documents forgés refusés en entier, version future ignorée sans rien effacer, compte sans clé, fichier du projet sans
- * favori, sauvegarde puis restauration, tables propres au poste, jonction, adoption de l'espace individuel, file d'écritures.
- * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
+ * documents forgés refusés en entier, version future ignorée sans rien effacer, fichier du projet sans favori, sauvegarde puis
+ * restauration, file d'écritures.
  */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { DB_FILE } from '../../src/backend/workspace/layout';
-import { createMarksQueue, EMPTY_MARKS, type MarksIO, type MarksSnapshot, type ProjectMarks } from '../../src/core/domain/project-marks';
+import { createMarksQueue, EMPTY_MARKS, type MarksIO, type ProjectMarks } from '../../src/core/domain/project-marks';
+import { providedMenu } from '../../src/core/ui/templates';
 import { openWorkspaceDbFile, testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -34,7 +34,7 @@ describe('document `projects` : écrire et relire', () => {
     const r = await app.call('ui.setPreferences', { scope: 'projects', data: doc([uuid(1), uuid(2)], [uuid(2)]) });
     expect(r).toMatchObject({ scope: 'projects', rev: 1 });
     const e = await entryOf(app);
-    expect(e).toMatchObject({ scope: 'projects', savedOn: 'workspace', data: { favorites: [uuid(1), uuid(2)], recent: [uuid(2)] } });
+    expect(e).toMatchObject({ scope: 'projects', data: { favorites: [uuid(1), uuid(2)], recent: [uuid(2)] } });
     expect((await app.call('history.list', { limit: 1000 })).length).toBe(before);
   });
 
@@ -62,7 +62,6 @@ describe('documents forgés : refusés en entier, rien n’est écrit', () => {
   for (const [name, data] of forged) {
     it(name, async () => {
       await expect(call(app, 'ui.setPreferences', { scope: 'projects', data })).rejects.toMatchObject({ code: 'VALIDATION' });
-      await expect(call(app, 'ui.setStationPreferences', { scope: 'projects', data })).rejects.toBeDefined();
       expect(await entryOf(app)).toBeUndefined();
     });
   }
@@ -79,7 +78,7 @@ describe('document d’une version future : ignoré, jamais effacé', () => {
     const future = JSON.stringify({ format: 'project-os/ui-projects', version: 2, favorites: [uuid(9)], recent: [], autre: true });
     app.requireSession().db.run("INSERT INTO ui_preferences (account_key, scope, data, rev, updated_at) VALUES ('local', 'projects', ?, 1, '2026-01-01T00:00:00.000Z')", future);
     expect(await entryOf(app)).toBeUndefined();
-    await app.call('ui.adoptTemplate', { from: 'essentiel' });
+    await app.call('ui.setPreferences', { scope: 'menu', data: providedMenu('essentiel') });
     expect(app.requireSession().db.get<{ data: string }>("SELECT data FROM ui_preferences WHERE account_key = 'local' AND scope = 'projects'")!.data).toBe(future);
   });
 });
@@ -128,15 +127,13 @@ describe('file d’écritures : deux gestes rapprochés ne se perdent pas', () =
       get writes() {
         return state.writes;
       },
-      async read(): Promise<MarksSnapshot | null> {
+      async read(): Promise<ProjectMarks> {
         const prefs = await a.call('ui.getPreferences');
         const e = prefs.entries.find((x) => x.scope === 'projects');
-        const marks: ProjectMarks = e && e.scope === 'projects' ? { favorites: e.data.favorites, recent: e.data.recent } : EMPTY_MARKS;
-        return { marks, accountKey: prefs.accountKey, writesTo: prefs.writesTo };
+        return e && e.scope === 'projects' ? { favorites: e.data.favorites, recent: e.data.recent } : EMPTY_MARKS;
       },
-      async write(marks, target) {
+      async write(marks) {
         state.writes += 1;
-        expect(target).toBe('workspace');
         await a.call('ui.setPreferences', { scope: 'projects', data: doc(marks.favorites, marks.recent) });
       },
     };
@@ -157,16 +154,14 @@ describe('file d’écritures : deux gestes rapprochés ne se perdent pas', () =
     expect(x.writes).toBe(3);
   });
 
-  it('une écriture qui échoue ne bloque pas la suivante ; sans compte choisi : « impossible », rien d’écrit', async () => {
+  it('une écriture qui échoue ne bloque pas la suivante', async () => {
     const queue = createMarksQueue({
-      read: async () => ({ marks: EMPTY_MARKS, accountKey: 'local', writesTo: 'workspace' }),
+      read: async () => EMPTY_MARKS,
       write: async () => {
         throw new Error('disque plein');
       },
     });
     await expect(queue.update((m) => ({ ...m, recent: [uuid(1)] }))).rejects.toThrow('disque plein');
     expect(await queue.update((m) => m)).toBe('unchanged');
-    const none = createMarksQueue({ read: async () => ({ marks: EMPTY_MARKS, accountKey: null, writesTo: null }), write: async () => Promise.reject(new Error('jamais')) });
-    expect(await none.update((m) => ({ ...m, recent: [uuid(1)] }))).toBe('impossible');
   });
 });

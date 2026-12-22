@@ -38,7 +38,7 @@ const project = (id: string, name: string) => ({ id, name, status: 'active' }) a
 const person = (name: string, over: Partial<PersonCalendarData> = {}): PersonCalendarData => ({ name, rhythm: null, off: [], worked: [], rhythms: [], account: null, ...over });
 const cals = (people: PersonCalendarData[] = []): WorkcalCalendars => ({ team: null, people, project: null });
 
-const people: PeopleDirectory = { people: [{ id: 'p1', name: 'Jean Martin', accountId: null, aliases: ['J. Martin'] }] };
+const people: PeopleDirectory = { people: [{ id: 'p1', name: 'Jean Martin', aliases: ['J. Martin'] }] };
 // Semaine du lundi 5 octobre 2026.
 const items = () => [
   action({ responsable: 'Jean Martin', charge: 3, echeance: '2026-10-07' }),

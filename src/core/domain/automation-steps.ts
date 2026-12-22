@@ -1,10 +1,6 @@
 /**
- * Gestes fermés d'un bouton du Kanban (T11a, UC-16, UC-37, UC-42) : règles pures, sans état. Lu par le service (validation à l'origine
- * et au rejeu), par la suite d'exécution de l'écran, par l'aperçu et par les essais. Aucun geste n'est un texte qui s'exécute : un
- * bouton est une liste de gestes choisis dans un menu, jamais de script (D-112). Les gestes d'une automatisation ne changent
- * **jamais** l'étape d'une carte, ne clôturent pas, ne supprime rien, ne touchent aucun nombre du projet (D-66, D-69).
- *
- * Ce fichier n'importe que le noyau (`dates`, `automation-limits`).
+ * Gestes fermés d'un bouton du Kanban (T11a) : règles pures, lues par le service, l'écran et l'aperçu. Un bouton est une liste
+ * de gestes choisis dans un menu, jamais un script (D-112) ; aucun geste ne change l'étape, ne clôture ni ne supprime (D-66, D-69).
  */
 import { DEPARTURE_DAYS } from './workday-words';
 import { addDays, formatDateFr, isIsoDate } from './dates';
@@ -193,26 +189,6 @@ export function serializeSpec(spec: ButtonSpec): string {
   return JSON.stringify({ target: spec.target, steps: spec.steps });
 }
 
-/** Gestes qui ont besoin d'un droit chacun, et le verbe qui le dit. */
-export const STEP_RIGHT: Record<StepKind, 'place' | 'setDone' | 'labels' | 'edit' | 'archive' | 'comment'> = {
-  move: 'place',
-  done: 'setDone',
-  label: 'labels',
-  due: 'edit',
-  assignee: 'edit',
-  archive: 'archive',
-  comment: 'comment',
-};
-export const STEP_VERB: Record<StepKind, string> = {
-  move: 'déplacer des cartes',
-  done: 'cocher « Terminé »',
-  label: 'poser ou retirer une étiquette',
-  due: 'changer l’échéance',
-  assignee: 'changer le responsable',
-  archive: 'archiver des cartes',
-  comment: 'écrire un commentaire',
-};
-
 /** Un bouton qui archive passe toujours par l'aperçu (opération sensible, catégorie suppression : cet appui vaut confirmation). */
 export const needsPreview = (spec: ButtonSpec): boolean => spec.target.kind !== 'card' || spec.steps.some((s) => s.kind === 'archive');
 
@@ -231,8 +207,6 @@ export interface PlanCard {
   onSteps: boolean;
   archived: boolean;
   deleted: boolean;
-  /** `true` : le compte peut modifier cette carte (droit partiel : carte par carte). */
-  canEdit: boolean;
   labelNames: readonly string[];
   due: string | null;
   assignee: string | null;
@@ -255,8 +229,6 @@ export interface PlanState {
   dueDays?: DueDaysOf;
 }
 
-export type PlanRights = Record<'place' | 'setDone' | 'labels' | 'edit' | 'archive' | 'comment' | 'create', boolean>;
-
 export interface PlanItem {
   cardId: string | null;
   ref: string;
@@ -271,8 +243,6 @@ export interface Plan {
   notTouched: { cardId: string; ref: string; title: string; why: string }[];
   /** Cartes de plus que le plafond : non touchées. */
   overflow: number;
-  /** Phrase si le compte ne peut pas faire tous les gestes (bouton grisé), sinon `null`. */
-  blocked: string | null;
   archives: boolean;
   /** Cartes créées par cet appui. */
   creates: number;
@@ -282,12 +252,9 @@ export const WHY = {
   deleted: 'la carte est supprimée',
   archived: 'la carte est archivée',
   onSteps: 'la carte suit les statuts de la méthode',
-  noRight: 'votre compte ne peut pas la modifier',
   nothing: 'aucun geste ne s’applique',
   alreadyDone: 'déjà dans cet état',
 } as const;
-
-export const blockedSentence = (kinds: readonly StepKind[]): string => `Ce bouton fait aussi : ${[...new Set(kinds)].map((k) => STEP_VERB[k]).join(', ')} — que votre compte ne peut pas faire.`;
 
 /** Date « aujourd'hui + N jours » en jours du calendrier (avant CAL-f ; plus employée par les gestes, gardée pour qui veut une date civile). */
 export function dueFromToday(today: string, days: number): string {
@@ -307,7 +274,6 @@ export type DueOutcome = { due: string; origin: string; nonWorkday: boolean } | 
 export const DUE_DAYS_UNREAD = 'les jours de travail n’ont pas pu être lus';
 export const DUE_NO_WORKDAY = 'aucun jour de travail trouvé avant l’an 2999';
 export const NON_WORKDAY_PHRASE = 'tombe un jour non travaillé';
-export const dueUnreadFor = (who: string): string => `les jours de travail de ${who} ne se lisent pas depuis ce compte`;
 export const dueCountedNote = (origin: string): string =>
   origin === DEPARTURE_DAYS ? `Échéance comptée en jours de travail (${DEPARTURE_DAYS}).` : `Échéance comptée avec les ${origin}.`;
 export const dueNonWorkdayNote = (ref: string, due: string): string => `${ref} : l’échéance du ${formatDateFr(due)} ${NON_WORKDAY_PHRASE}.`;
@@ -393,14 +359,8 @@ export function stepOnCard(step: Step, card: PlanCard, state: PlanState, today: 
  * Ce qu'un bouton va faire, et ce qu'il ne touchera pas, **sans jour courant implicite** (`today` en paramètre). `cards` : les cartes visées
  * dans l'ordre d'affichage. Les plafonds (20 cartes) s'appliquent ici : les cartes en trop sont dites, jamais touchées.
  */
-export function planButtonRun(spec: ButtonSpec, cards: readonly PlanCard[], state: PlanState, rights: PlanRights, today: string): Plan {
-  const plan: Plan = { willDo: [], notTouched: [], overflow: 0, blocked: null, archives: spec.steps.some((s) => s.kind === 'archive'), creates: 0 };
-  const missing = spec.steps.filter((s) => !rights[STEP_RIGHT[s.kind]]).map((s) => s.kind);
-  if (spec.target.kind === 'new' && !rights.create) missing.push('move');
-  if (missing.length > 0) {
-    plan.blocked = blockedSentence(missing);
-    return plan;
-  }
+export function planButtonRun(spec: ButtonSpec, cards: readonly PlanCard[], state: PlanState, today: string): Plan {
+  const plan: Plan = { willDo: [], notTouched: [], overflow: 0, archives: spec.steps.some((s) => s.kind === 'archive'), creates: 0 };
   if (spec.target.kind === 'new') {
     const t = state.templates.find((x) => x.id === (spec.target as { template: string }).template);
     const col = colLabel(state, spec.target.column);
@@ -427,7 +387,7 @@ export function planButtonRun(spec: ButtonSpec, cards: readonly PlanCard[], stat
   }
   let touched = 0;
   for (const card of cards) {
-    const why = card.deleted ? WHY.deleted : card.archived ? WHY.archived : card.onSteps ? WHY.onSteps : !card.canEdit ? WHY.noRight : null;
+    const why = card.deleted ? WHY.deleted : card.archived ? WHY.archived : card.onSteps ? WHY.onSteps : null;
     if (why !== null) {
       plan.notTouched.push({ cardId: card.id, ref: card.ref, title: card.title, why });
       continue;

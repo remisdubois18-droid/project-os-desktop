@@ -7,7 +7,7 @@
  *   suivent le projet entre les postes et dans le fichier du projet ;
  * - `survey_ballot_answers` et `survey_ballot_counts` (bulletins **anonymes** et leur compteur) sont **propres au poste de l'urne**
  *   et n'en sortent jamais : ni réplication, ni fichier du projet, ni dossier de récupération. Raison (réponse du propriétaire du
- *   2026-11-19, « Non, anonymat total ») : une écriture répliquée porte son compte, son heure et ses paramètres dans le journal de
+ *   2026-11-19, « Non, anonymat total ») : une écriture répliquée porte son auteur, son heure et ses paramètres dans le journal de
  *   la synchronisation et dans l'historique ; un bulletin qui voyagerait dirait donc quand, et dans quel ordre, chacun a répondu.
  *   Seule la synthèse figée à la clôture est gardée, sur le sondage, et les bulletins sont alors supprimés. `survey.castBallot` est déclarée non captée et écrit hors de l'opération (voir `service.ts`).
  */
@@ -20,11 +20,6 @@ import { purgeSurveyItemData, purgeSurveys, restoreSurvey, surveysInTrash, Surve
 
 function createSurveyHandlers(ctx: ModuleContext): Handlers<keyof SurveysApi & string> {
   const svc = () => ctx.requireSession().service('surveys', (s) => new SurveyService(s));
-  /**
-   * Identifiant de ce poste (nœud inscrit au point ; `null` hors d'une équipe inscrite), lu par la méthode du module `sync`
-   * **hors de l'opération en cours** : un appel imbriqué à une méthode du poste rendrait l'opération entière non répliquée
-   * (règle du dispatcher). Jamais lu pendant un rejeu : le poste de l'urne vient alors des paramètres de l'opération.
-   */
   // V1 sans synchronisation (D-312) : aucun nœud de poste.
   const station = async (): Promise<string | null> => null;
   return {

@@ -44,7 +44,7 @@ function fakeEngine() {
   for (const f of ['small-encoder.int8.onnx', 'small-decoder.int8.onnx', 'small-tokens.txt']) writeFileSync(join(engineDir, 'models', 'whisper-small', f), 'modèle factice');
   writeFileSync(join(engineDir, 'vad', 'silero_vad.onnx'), 'vad factice');
 }
-const options = () => ({ settingsDir: join(root, 'settings'), appName: 'Project OS', appVersion: '0.0.0-test', platform: process.platform, desktop: false, defaultWorkspacesDir: join(root, 'ws'), defaultUserName: 'Claire', secrets: new MemorySecretStore(), codeRequirement: 'off' as const });
+const options = () => ({ settingsDir: join(root, 'settings'), appName: 'Project OS', appVersion: '0.0.0-test', platform: process.platform, desktop: false, defaultWorkspacesDir: join(root, 'ws'), defaultUserName: 'Claire', secrets: new MemorySecretStore() });
 
 beforeEach(async () => {
   root = mkdtempSync(join(tmpdir(), 'pos-rd4g-'));

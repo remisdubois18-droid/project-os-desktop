@@ -17,7 +17,7 @@ import { budgetCockpitChartModel, chartTable } from '../../src/core/documents/ch
 import { withRecommendedFinance } from '../../src/core/finance';
 import { formatMoney } from '../../src/core/finance/format';
 import { procurementCockpitFigures, withRecommendedProcurement } from '../../src/core/procurement';
-import { WEATHER_CARD_EMPTY, WEATHER_CARD_UNREAD, weatherCardText } from '../../src/core/reports/weather';
+import { WEATHER_CARD_EMPTY, weatherCardText } from '../../src/core/reports/weather';
 import { readSheet } from '../../src/core/imports/xlsx';
 import { withRecommendedRisks } from '../../src/core/risks/recommended';
 import type { DashboardOverlay } from '../../src/core/ui/layout';
@@ -104,7 +104,7 @@ describe('tableau de bord exporté : les nombres du calcul unique', () => {
     // Lectures non demandées : ni budget, ni risques, ni jalon d'étape ; leurs encarts le disent (jamais une liste vide).
     expect(html).not.toContain('Licences');
     expect(html).not.toContain('Retard du prestataire');
-    expect(html).toContain('Votre compte ne lit pas le budget de ce projet.');
+    expect(html).toContain('Non demandé pour ce fichier.');
     expect(html).not.toContain('Secret ailleurs');
     // Disposition de la méthode (aucune personnalisation) : 7 encarts de base, Météo (E3), Risques, Budget, Documents à
     // examiner (E2), « À vérifier », Propositions, Dernières modifications ; plus rien d'omis (méthode sans marchés). Mandat D-288,
@@ -343,12 +343,12 @@ describe('étape E2 : « Documents à examiner » (lecture `documents.list` sous
     expect(calls).not.toContain('documents.list');
     const rows = xlsxRows(r.path);
     const at = rows.findIndex((x) => x[0] === 'Documents à examiner');
-    expect(rows[at + 2]).toEqual(['Vous n’avez pas accès aux documents de ce projet.']);
+    expect(rows[at + 2]).toEqual(['Non demandé pour ce fichier.']);
   });
 
 });
 
-describe('étape E3 : « Météo du projet » (lecture `report.latest` sous les droits)', () => {
+describe('étape E3 : « Météo du projet » (lecture `report.latest`)', () => {
   // Lignes du tableau `heading` (après sa ligne de colonnes), jusqu'au tableau suivant de cette méthode (« Risques
   // principaux », rang 20) : le lecteur du produit saute les lignes vides.
   const rowsAfter = (rows: string[][], heading: string) => {
@@ -374,7 +374,7 @@ describe('étape E3 : « Météo du projet » (lecture `report.latest` sous les 
     expect(h[h.findIndex((x) => x.startsWith('Propositions à valider')) + 1]).toBe('Météo du projet');
   });
 
-  it('sans point : la phrase de l’écran ; section non demandée : aucun appel `report.latest`, « non lue » (BAO-7-D14, D-267)', async () => {
+  it('sans point : la phrase de l’écran ; section non demandée : aucun appel `report.latest`, dite « non demandée »', async () => {
     const r = await exportTo('sans-point.xlsx', { format: 'xlsx', sections: ['weather'] });
     expect(rowsAfter(xlsxRows(r.path), 'Météo du projet')).toEqual([[WEATHER_CARD_EMPTY]]);
     await app.call('report.create', { projectId, reportDate: '2031-01-28', weather: 'good', weatherNote: 'Point publié non lu.' });
@@ -388,7 +388,7 @@ describe('étape E3 : « Météo du projet » (lecture `report.latest` sous les 
     const x = await exportDashboard(ctx, { projectId, today: TODAY, sections: [], format: 'xlsx', targetPath: join(env.root, 'non-lu.xlsx'), overwrite: false });
     expect(calls).not.toContain('report.latest');
     const rows = xlsxRows(x.path);
-    expect(rowsAfter(rows, 'Météo du projet')).toEqual([[WEATHER_CARD_UNREAD]]);
+    expect(rowsAfter(rows, 'Météo du projet')).toEqual([['Non demandé pour ce fichier.']]);
     expect(JSON.stringify(rows)).not.toContain('Point publié non lu.');
   });
 

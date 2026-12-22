@@ -166,11 +166,11 @@ describe('liste jointe à la demande d’un champ « référence »', () => {
   });
 });
 
-describe('la liste envoyée est la seule garde de la lisibilité par le compte', () => {
+describe('la liste envoyée est la seule garde de ce que la réponse peut désigner', () => {
   it('la liste vient du seul `items.list` du dispatcher : un élément absent de sa réponse n’est ni envoyé ni désignable', async () => {
     const c = await connect();
     const seen = await story('Histoire lisible');
-    const hidden = await story('Histoire que le compte ne lit pas ZQV');
+    const hidden = await story('Histoire absente de la liste ZQV');
     const real = app.call.bind(app) as (m: string, p: unknown) => Promise<unknown>;
     const lists: unknown[] = [];
     vi.spyOn(app as unknown as { call: (m: string, p: unknown) => Promise<unknown> }, 'call').mockImplementation(async (method, params) => {
@@ -194,17 +194,16 @@ describe('la liste envoyée est la seule garde de la lisibilité par le compte',
     expect((await real('items.get', { id: taskId }) as Item).fields.histoire ?? null).toBeNull();
   });
 
-  it('`items.list` refusé au compte : refus clair, aucun envoi', async () => {
+  it('`items.list` en échec : la demande échoue, aucun envoi', async () => {
     const c = await connect();
     await story('Histoire');
     const real = app.call.bind(app) as (m: string, p: unknown) => Promise<unknown>;
     vi.spyOn(app as unknown as { call: (m: string, p: unknown) => Promise<unknown> }, 'call').mockImplementation(async (method, params) => {
-      if (method === 'items.list' && JSON.stringify((params as { typeKeys?: string[] }).typeKeys) === '["histoire"]') throw new PosError('FORBIDDEN', 'Lecture refusée.');
+      if (method === 'items.list' && JSON.stringify((params as { typeKeys?: string[] }).typeKeys) === '["histoire"]') throw new PosError('INTERNAL', 'Lecture en échec.');
       return real(method, params);
     });
     const refusal = await rejected(app.call('assistantFill.preview', input(c.id)));
-    expect(refusal.code).toBe('FORBIDDEN');
-    expect(refusal.message).toContain('rien n’a été envoyé');
+    expect(refusal.code).toBe('INTERNAL');
     expect(chats()).toHaveLength(0);
   });
 

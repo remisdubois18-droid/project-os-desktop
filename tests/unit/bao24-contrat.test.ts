@@ -9,33 +9,16 @@ import {
   earnedValueHidden,
   earnedValueShown,
   earnedValueUnratedText,
-  wholeProjectReadable,
 } from '../../src/core/finance';
-
-// 1b-R1-D1 (D-274, intégration) : la lecture de tout le projet exige `items.list` et `items.get` entiers ; l'aperçu d'essai porte les deux, même décision.
-const mine = (decision: string | null, account: unknown = { id: 'a' }) => ({ account, capabilities: decision === null ? [] : [{ method: 'items.list', decision }, { method: 'items.get', decision }] });
-
-describe('BAO-24 étape 2a — `wholeProjectReadable`', () => {
-  it('mode individuel : oui ; en équipe : seulement une décision entière', () => {
-    expect(wholeProjectReadable(mine(null, null))).toBe(true);
-    expect(wholeProjectReadable(mine('always'))).toBe(true);
-    expect(wholeProjectReadable(mine('granted'))).toBe(true);
-    expect(wholeProjectReadable(mine('partial'))).toBe(false);
-    expect(wholeProjectReadable(mine('denied'))).toBe(false);
-    expect(wholeProjectReadable(mine(null))).toBe(false);
-  });
-});
 
 describe('BAO-24 étape 2a — états sans chiffre', () => {
   it.each([
-    ['partial_read', 'partial_read', null, 'Valeur acquise non calculée : lecture partielle du projet.'],
-    ['no_right', 'shown', 'no_right', 'Valeur acquise non calculée : votre compte ne lit pas le coût des personnes.'],
-    ['not_configured', 'not_configured', null, 'Valeur acquise non calculée : la méthode de ce projet ne configure pas à la fois le budget et la charge.'],
-    ['unavailable', 'unavailable', null, 'Valeur acquise non calculée : une lecture a échoué (ni un droit manquant, ni un montant nul).'],
-  ] as const)('%s : tout à `null`, listes vides, phrase fixe', (state, status, peopleReason, message) => {
-    expect(earnedValueHidden(state, '2026-03-31')).toEqual({
+    ['not_configured', 'Valeur acquise non calculée : la méthode de ce projet ne configure pas à la fois le budget et la charge.'],
+    ['unavailable', 'Valeur acquise non calculée : une lecture a échoué (ce n’est pas un montant nul).'],
+  ] as const)('%s : tout à `null`, listes vides, phrase fixe', (status, message) => {
+    expect(earnedValueHidden(status, '2026-03-31')).toEqual({
       status,
-      peopleReason,
+      peopleReason: null,
       linesCounted: false,
       currency: '',
       asOf: '2026-03-31',

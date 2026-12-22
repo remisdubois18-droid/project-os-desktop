@@ -15,9 +15,7 @@ import { BUDGET_LINE_TOOL_FIELDS, type BudgetLine, type BudgetSummary } from '..
 import type { FieldValues, HistoryEvent, Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import {
-  BUDGET_OVERRUN_LINE_NO_HISTORY,
   BUDGET_OVERRUN_NOT_IN_FILE,
-  BUDGET_OVERRUN_NO_HISTORY,
   budgetExportDocument,
   budgetOverrunEpisodeText,
   budgetOverrunEpisodes,
@@ -25,7 +23,6 @@ import {
   budgetOverrunSection,
   computeBudget,
   formatMoney,
-  gatedOverrunHistory,
   paidOverrunLabel,
   readOverrunHistory,
   resolveFinanceConfig,
@@ -272,11 +269,11 @@ describe('4d — gestes : hausse, causes successives, auteur de chaque geste', (
     expect(texts[0]).toContain('geste retiré le 04/03/2026 par B, coût saisi 420,00 € le 05/03/2026 par C');
   });
 
-  it('auteur inconnu (événement sans nom) : « par un compte non connu »', () => {
+  it('auteur inconnu (événement sans nom) : « par une personne non connue »', () => {
     const c = created('2026-03-01', 'A', F0);
     const e = upd('2026-03-03', 'A', SEEN);
     const { texts } = episodes([c, { ...e, actorName: null }]);
-    expect(texts[0]).toContain('« vu » pour 500,00 € le 03/03/2026 par un compte non connu');
+    expect(texts[0]).toContain('« vu » pour 500,00 € le 03/03/2026 par une personne non connue');
   });
 });
 
@@ -354,8 +351,8 @@ describe('4d — données de la section (budgetOverrunSection)', () => {
   it('(54) sans historique : l’état présent seulement (dépassements d’aujourd’hui), la phrase, aucun geste, aucune date', () => {
     const s = budgetOverrunSection(def, twoLines(), null);
     expect(s.history).toBe(false);
-    expect(s.notice).toBe(BUDGET_OVERRUN_NO_HISTORY);
-    expect(BUDGET_OVERRUN_NO_HISTORY).toBe('L’historique des dépassements n’est pas montré : votre compte ne lit pas l’historique de ce projet.');
+    expect(s.notice).toBe(BUDGET_OVERRUN_NOT_IN_FILE);
+    expect(BUDGET_OVERRUN_NOT_IN_FILE).toBe('L’historique des dépassements n’est pas dans ce fichier.');
     expect(s.episodes.map((e) => [e.ref, e.present, e.historyRead, e.appearedAt, e.gestures.length, e.steps.length, e.endedAt])).toEqual([
       ['LB-3', true, false, null, 0, 0, null],
       ['LB-10', true, false, null, 0, 0, null],
@@ -402,23 +399,8 @@ describe('4d, relance 1 — lecture ligne par ligne, sans projectId (readOverrun
     expect([n, out.size]).toEqual([0, 0]);
   });
 
-  it('(82) refus FORBIDDEN d’une ligne : attrapé pour cette ligne seule (entrée `null`), les autres lignes sont lues, un seul appel pour la ligne refusée', async () => {
-    const calls: string[] = [];
-    const out = await readOverrunHistory(
-      async (p: Q) => {
-        calls.push(p.entityId);
-        if (p.entityId === 'id-LB-3') throw refusal('FORBIDDEN');
-        return page(2, 10, p.entityId);
-      },
-      [{ id: 'id-LB-3' }, { id: 'id-LB-10' }, { id: 'id-LB-11' }],
-    );
-    expect(calls).toEqual(['id-LB-3', 'id-LB-10', 'id-LB-11']);
-    expect(out.get('id-LB-3')).toBeNull();
-    expect([out.get('id-LB-10')!.length, out.get('id-LB-11')!.length]).toEqual([2, 2]);
-  });
-
-  it('(86) toute autre erreur remonte (jamais cachée en « ligne non lue »)', async () => {
-    for (const code of ['VALIDATION', 'INTERNAL', 'CONFLICT', undefined]) {
+  it('(86) toute erreur de lecture remonte (jamais cachée en « ligne non lue »)', async () => {
+    for (const code of ['VALIDATION', 'FORBIDDEN', 'INTERNAL', 'CONFLICT', undefined]) {
       const failing = readOverrunHistory(
         async () => {
           throw code === undefined ? new Error('panne') : refusal(code);
@@ -429,26 +411,9 @@ describe('4d, relance 1 — lecture ligne par ligne, sans projectId (readOverrun
     }
   });
 
-  it('(81) garde de l’écran : aperçu « yes » ou « partial » → lecture ligne par ligne ; « no » ou section fermée → aucun appel', async () => {
-    for (const [open, permission, expected] of [[true, 'yes', 2], [true, 'partial', 2], [true, 'no', 0], [false, 'yes', 0], [false, 'partial', 0]] as const) {
-      const calls: unknown[] = [];
-      const out = await gatedOverrunHistory(
-        open,
-        async () => ({ permission, account: 'c1' }),
-        async (account, q) => {
-          calls.push([account, q]);
-          return [];
-        },
-        [{ id: 'id-LB-3' }, { id: 'id-LB-10' }],
-      );
-      expect(calls.length, `${open} ${permission}`).toBe(expected);
-      expect(out === null, `${open} ${permission}`).toBe(expected === 0);
-      if (expected) expect(calls[0]).toEqual(['c1', { entityId: 'id-LB-3', kinds: ['item'], limit: 1000 }]);
-    }
-  });
 });
 
-describe('4d, relance 1 — marque retirée à la main (m2, D25 a), geste hors dépassement (m3), ligne à historique non lu (réponse 20)', () => {
+describe('4d, relance 1 — marque retirée à la main (m2, D25 a), geste hors dépassement (m3), ligne pas encore lue', () => {
   it('(78) marque retirée sans geste ni changement de montant : le dépassement d’avant reprend ; le retrait est un geste, avec sa date et son auteur ; l’étape garde « disparu du … au … »', () => {
     const { eps, texts } = episodes([
       created('2026-03-01', 'Compte A', F0),
@@ -524,45 +489,9 @@ describe('4d, relance 1 — marque retirée à la main (m2, D25 a), geste hors d
   const A = () => example14();
   const two = () => summaryOf([item('LB-3', today(A()).fields), item('LB-10', F0, 'demande', 'Serveurs'), item('LB-2', { montant_prevu: 100, montant_engage: 100, montant_realise: 50 }, 'demande', 'Sans dépassement')]);
 
-  it('(83, 84) ligne lue dont l’historique est refusé (`null`) : état présent seulement, la phrase de CETTE ligne ; les autres lignes sont lues normalement ; aucune phrase générale', () => {
-    const section = budgetOverrunSection(def, two(), new Map<string, HistoryEvent[] | null>([['id-LB-3', null], ['id-LB-10', [created('2026-02-01', 'A', F0, 'id-LB-10')]], ['id-LB-2', null]]));
-    expect([section.history, section.notice]).toEqual([true, null]);
-    expect(section.refused).toEqual([{ lineId: 'id-LB-2', ref: 'LB-2', title: 'Sans dépassement' }, { lineId: 'id-LB-3', ref: 'LB-3', title: 'Licences' }]);
-    expect(section.episodes.map((e) => [e.ref, e.historyRead, e.present, e.appearedAt, e.gestures.length])).toEqual([['LB-3', false, true, null, 0], ['LB-10', true, true, '2026-02-01T10:00:00.000Z', 0]]);
-    expect(BUDGET_OVERRUN_LINE_NO_HISTORY).toBe('Historique de cette ligne non lu par votre compte.');
-    expect(BUDGET_OVERRUN_LINE_NO_HISTORY).not.toMatch(/LB-|Licences|Serveurs/);
-  });
-
-  it('(83) des événements glissés pour une ligne refusée ne peuvent pas exister : l’entrée est `null`, rien de passé n’en sort à l’export ; la phrase est sur la seule ligne refusée', () => {
-    const summary = two();
-    const overruns = budgetOverrunSection(def, summary, new Map<string, HistoryEvent[] | null>([['id-LB-3', null], ['id-LB-10', [created('2026-02-01', 'A', F0, 'id-LB-10')]], ['id-LB-2', []]]));
-    const { doc: d } = budgetExportDocument({ summary, projectName: 'P', projectCode: null, today: '2026-11-25', footer: 'f', overruns });
-    const rows = d.tables.find((t) => (t.heading ?? '').startsWith('Dépassements ('))!.rows.map((r) => r.map(norm));
-    expect(rows).toEqual([
-      ['LB-3', 'Licences', '—', '—', '—', '—', 'Cause écrite', 'Frais de port', '—', '300,00 €', '—', '—', '—', `présent : expliqué ; ${BUDGET_OVERRUN_LINE_NO_HISTORY}`],
-      ['LB-10', 'Serveurs', '01/02/2026', '6 500,00 €', '6 000,00 €', '500,00 €', '—', '—', '—', '—', '—', '—', '—', 'présent : de 500,00 €'],
-    ]);
-    expect(JSON.stringify(d)).not.toContain('Compte A');
-    expect(d.tables.some((t) => (t.heading ?? '').startsWith('Dépassements — historique'))).toBe(false);
-  });
-
-  it('ligne refusée sans dépassement présent : une ligne du tableau avec la seule phrase (le passé n’est pas dit absent)', () => {
-    const summary = two();
-    const overruns = budgetOverrunSection(def, summary, new Map<string, HistoryEvent[] | null>([['id-LB-3', A()], ['id-LB-10', []], ['id-LB-2', null]]));
-    const { doc: d } = budgetExportDocument({ summary, projectName: 'P', projectCode: null, today: '2026-11-25', footer: 'f', overruns });
-    const rows = d.tables.find((t) => (t.heading ?? '').startsWith('Dépassements ('))!.rows.map((r) => r.map(norm));
-    expect(rows.find((r) => r[0] === 'LB-2')).toEqual(['LB-2', 'Sans dépassement', '—', '—', '—', '—', '—', '—', '—', '—', '—', '—', '—', BUDGET_OVERRUN_LINE_NO_HISTORY]);
-  });
-
-  it('(85) phrase du fichier sans historique : celle du compte qui ne le lit pas par défaut ; « n’est pas dans ce fichier » si le compte le lit et ne l’a pas demandé', () => {
-    expect(budgetOverrunSection(def, two(), null).notice).toBe(BUDGET_OVERRUN_NO_HISTORY);
-    expect(budgetOverrunSection(def, two(), null, { notice: BUDGET_OVERRUN_NOT_IN_FILE }).notice).toBe('L’historique des dépassements n’est pas dans ce fichier.');
-    expect(budgetOverrunSection(def, two(), new Map(), { notice: BUDGET_OVERRUN_NOT_IN_FILE }).notice).toBeNull();
-  });
-
   it('ligne du budget absente de l’historique reçu (pas encore lue) : état présent seulement, sans phrase', () => {
-    const section = budgetOverrunSection(def, two(), new Map<string, HistoryEvent[] | null>([['id-LB-10', [created('2026-02-01', 'A', F0, 'id-LB-10')]]]));
-    expect(section.refused).toEqual([]);
+    const section = budgetOverrunSection(def, two(), new Map([['id-LB-10', [created('2026-02-01', 'A', F0, 'id-LB-10')]]]));
+    expect([section.history, section.notice]).toEqual([true, null]);
     expect(section.episodes.map((e) => [e.ref, e.historyRead])).toEqual([['LB-3', false], ['LB-10', true]]);
   });
 });
@@ -632,7 +561,7 @@ describe('4d — export : tableau « Dépassements »', () => {
     ]);
     expect(typed.tables[at]![0]![9]).toEqual({ kind: 'amount', value: 300 });
     const notice = d.tables[at + 1]!;
-    expect([notice.heading, notice.columns, notice.rows]).toEqual(['Dépassements — historique', ['Message'], [[BUDGET_OVERRUN_NO_HISTORY]]]);
+    expect([notice.heading, notice.columns, notice.rows]).toEqual(['Dépassements — historique', ['Message'], [[BUDGET_OVERRUN_NOT_IN_FILE]]]);
     const all = JSON.stringify(d);
     expect(all).not.toContain('Compte A');
     expect(all).not.toContain('03/03/2026');

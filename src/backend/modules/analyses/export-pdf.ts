@@ -3,7 +3,7 @@
  * `finance/budget-export.ts` :
  * - destination contrôlée **avant toute lecture** (aide R-41 `prepareExportTarget` : jamais dans l'espace, remplacement
  *   seulement confirmé, dossier absent refusé, extension « .pdf » imposée) ;
- * - lectures **par l'API, sous les droits du compte** (`ctx.app.call`) : `projects.get`, `analysis.get` du dossier, et
+ * - lectures **par l'API** (`ctx.app.call`) : `projects.get`, `analysis.get` du dossier, et
  *   seulement si le dossier cite une matrice, `analysis.get` de cette matrice. **Aucun appel `finance.*`** : les montants du
  *   dossier sont ceux que la personne a tapés (D-274, aucune reprise du budget) ;
  * - sorte autre que `opportunity` refusée avec une phrase ; matrice citée absente ou archivée : une phrase dans le PDF ;
@@ -11,17 +11,13 @@
  * - document par `opportunityPrintDocument` (noyau, pur), HTML par `printHtml` (texte échappé, bornes `PRINT_HTML_LIMITS`),
  *   PDF par le port d'impression du module (`analyses` admis, CH-238), contrôle `%PDF-`, écriture par `writeExportFile`.
  *   Rien n'est écrit dans l'espace ; aucun événement.
- * - mandat D-288, tranche suites-v2 (EXT-D4) : les **montants** d'un rapprochement figé sont imprimés par la règle unique de l'écran
- *   (`reconciliationAccess`) : seulement sur un poste en **mode individuel** (aucun compte : tout le budget est lu ; V1 = un poste seul,
- *   D-289 Q4) ; en équipe, même pour un lecteur de tout le budget, la mention seule (date et auteur). Le mode (individuel en V1, D-428) est lu
- *   **après** le contrôle de la destination et **seulement** si le dossier porte un rapprochement ;
- *   toujours aucun appel `finance.*`.
+ * - les montants d'un rapprochement figé dans le dossier sont imprimés tels quels (EXT-D4).
  */
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import { opportunityPrintDocument, type CitedMatrix } from '../../../core/analyses/opportunity-print';
 import { ANALYSIS_KIND_LABELS, type DecisionMatrixData } from '../../../core/analyses/model';
-import { reconciliationAccess, type OpportunityData } from '../../../core/analyses/opportunity';
+import type { OpportunityData } from '../../../core/analyses/opportunity';
 import { printedBy, printHtml } from '../../../core/documents/print-html';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { ModuleContext } from '../types';
@@ -59,8 +55,6 @@ export async function exportOpportunityPdf(ctx: ModuleContext, p: ApiParams<'ana
   if (record.kind !== 'opportunity') throw new PosError('VALIDATION', notAnOpportunity(ANALYSIS_KIND_LABELS[record.kind]), [{ path: 'id', message: notAnOpportunity(ANALYSIS_KIND_LABELS[record.kind]) }]);
   const detail = await ctx.app.call('projects.get', { id: p.projectId });
   const data = record.data as OpportunityData;
-  // Rapprochement figé (EXT-D4) : montants imprimés (V1 sans droits, D-312).
-  const budgetReadable = !!data.reconciliation && reconciliationAccess(true, 'yes') === 'open';
   const doc = opportunityPrintDocument({
     title: record.title,
     archived: record.archived,
@@ -69,7 +63,6 @@ export async function exportOpportunityPdf(ctx: ModuleContext, p: ApiParams<'ana
     projectCode: detail.project.code ?? null,
     matrix: await citedMatrix(ctx, p.projectId, data.matrixId),
     footer: printedBy(new Date()),
-    budgetReadable,
   });
 
   // Bornes du document imprimable contrôlées par `printHtml` avant tout appel au port.

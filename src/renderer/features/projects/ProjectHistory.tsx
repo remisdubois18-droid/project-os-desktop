@@ -18,7 +18,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, EmptyState, ErrorBanner } from '../../components/ui';
 import type { HistoryEvent } from '../../../core/contracts/entities';
-import { HISTORY_PAGE, endState, historyMode, mergeOlder, oldestSeq } from '../../../core/domain/history-page';
+import { HISTORY_PAGE, endState, mergeOlder, oldestSeq } from '../../../core/domain/history-page';
 import type { ProjectContext } from '../types';
 import { COPY_HISTORY_NOTE, isCopy } from './copy-text';
 import { isDerogation } from './history-text';
@@ -28,10 +28,8 @@ import { createDeletedItemsLoader, withDeleted } from './deleted-items';
 import {
   HISTORY_COMMENTS_ONLY,
   HISTORY_END,
-  HISTORY_LOCAL_NOTE,
   HISTORY_MORE,
   HISTORY_NO_COMMENT,
-  HISTORY_NO_COMMENT_LOCAL,
   eventsAdded,
   eventsShown,
 } from './views/kanban-menu-messages';
@@ -44,9 +42,8 @@ export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
   const projectId = ctx.project.id;
   const [onlyDerogations, setOnlyDerogations] = useState(false);
   const [commentsOnly, setCommentsOnly] = useState(false);
-  // V1 sans comptes ni droits (D-428) : tout le projet se lit ; une copie garde sa propre règle (`historyMode`).
-  const mode = historyMode({ copy, permission: copy ? null : 'yes' });
-  const serverFilter = commentsOnly && mode === 'server';
+  // Une copie n'a ni filtre des commentaires ni page plus ancienne : elle dit seulement ce que son fichier porte.
+  const serverFilter = commentsOnly && !copy;
   const history = useQuery(
     () => call('history.list', { projectId, limit: HISTORY_PAGE, includeIncomingLinks: true, ...(serverFilter ? { kinds: ['comment'] } : {}) }),
     [projectId, serverFilter],
@@ -64,7 +61,7 @@ export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
   const projects = useQuery(() => call('projects.list', {}), []);
   const projectName = new Map((projects.data ?? []).map((p) => [p.id, p.name]));
   // Éléments supprimés (A5B) : lus à part de l'historique (une panne ici ne touche pas l'historique), une fois par projet, relus
-  // quand la liste des éléments change ; seulement pour qui lit tout le projet (jamais une copie, aucun refus inscrit).
+  // quand la liste des éléments change, jamais dans une copie.
   const loader = useMemo(createDeletedItemsLoader, []);
   useEffect(() => () => loader.cancel(), [loader]);
   const deleted = useQuery(() => loader.load(ctx.project), [ctx.project.id, ctx.items], () => false);
@@ -72,8 +69,8 @@ export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
 
   const loaded = mergeOlder(history.data ?? [], older?.events ?? []);
   const events = loaded.filter((ev) => (!onlyDerogations || isDerogation(ev)) && (!commentsOnly || ev.entityKind === 'comment'));
-  const state = endState(mode, older ? older.lastCount : (history.data?.length ?? 0));
-  const canMore = mode === 'server' && state === 'more';
+  const state = copy ? null : endState(older ? older.lastCount : (history.data?.length ?? 0));
+  const canMore = state === 'more';
 
   // Annonce du nombre affiché quand la case change (une fois la lecture revenue).
   useEffect(() => {
@@ -117,8 +114,6 @@ export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
     }
   };
 
-  const emptyText = commentsOnly ? (mode === 'server' ? HISTORY_NO_COMMENT : HISTORY_NO_COMMENT_LOCAL) : null;
-
   return (
     <div className="project-history" ref={root}>
       <ErrorBanner error={history.error ?? moreError} />
@@ -140,7 +135,7 @@ export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
           />
           Exceptions justifiées uniquement
         </label>
-        {mode !== 'none' && (
+        {!copy && (
           <label className="checkbox">
             <input
               type="checkbox"
@@ -155,20 +150,15 @@ export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
           </label>
         )}
       </div>
-      {commentsOnly && mode === 'local' && (
-        <p className="small muted" data-testid="history-local-note">
-          {HISTORY_LOCAL_NOTE}
-        </p>
-      )}
       {history.data && history.data.length === 0 && !commentsOnly && <EmptyState title={copy ? 'Aucun événement visible dans votre périmètre.' : 'Aucun événement'} />}
-      {commentsOnly && history.data && events.length === 0 && emptyText && <EmptyState title={emptyText} />}
+      {commentsOnly && history.data && events.length === 0 && <EmptyState title={HISTORY_NO_COMMENT} />}
       <HistoryEventsTable events={events} method={ctx.method} byId={byId} projectName={projectName} projectId={ctx.project.id} openItem={ctx.openItem} />
       {canMore && (
         <Button size="sm" data-testid="history-more" disabled={busy} onClick={() => void loadMore()}>
           {HISTORY_MORE}
         </Button>
       )}
-      {mode === 'server' && state === 'end' && (commentsOnly || older !== null) && (
+      {state === 'end' && (commentsOnly || older !== null) && (
         <p className="small muted" data-testid="history-end">
           {HISTORY_END}
         </p>

@@ -87,21 +87,17 @@ describe('SM-18 — modules exigés', () => {
   });
 });
 
-describe('SM-18 (7) — chemin d’import et avertissement « sur ce poste seulement » (droits de SM-12 (3))', () => {
-  it('témoin : avec le droit de partager et un fichier v1, l’import est celui d’avant (répliqué)', () => {
-    expect(importRoute({ canShare: true, envelope: 1, hasIdentity: false, hasDefinition: true })).toEqual({ call: 'methods.importDefinition', localOnly: false });
+describe('SM-18 (7) — chemin d’import', () => {
+  it('fichier v1 : la définition est importée', () => {
+    expect(importRoute({ envelope: 1, hasIdentity: false, hasDefinition: true })).toBe('methods.importDefinition');
   });
-  it('sans le droit de partager : fichier local, avertissement', () => {
-    expect(importRoute({ canShare: false, envelope: 1, hasIdentity: false, hasDefinition: true })).toEqual({ call: 'studio.importPack', localOnly: true });
-    expect(importRoute({ canShare: false, envelope: 2, hasIdentity: true, hasDefinition: true })).toEqual({ call: 'studio.importPack', localOnly: true });
-  });
-  it('enveloppe 2 avec identité : le fichier porte ce que la définition seule perdrait, donc import local, avertissement', () => {
-    expect(importRoute({ canShare: true, envelope: 2, hasIdentity: true, hasDefinition: true })).toEqual({ call: 'studio.importPack', localOnly: true });
+  it('enveloppe 2 avec identité : le fichier porte ce que la définition seule perdrait, donc le fichier est importé', () => {
+    expect(importRoute({ envelope: 2, hasIdentity: true, hasDefinition: true })).toBe('studio.importPack');
   });
   it('enveloppe 2 sans identité : comme une v1', () => {
-    expect(importRoute({ canShare: true, envelope: 2, hasIdentity: false, hasDefinition: true })).toEqual({ call: 'methods.importDefinition', localOnly: false });
+    expect(importRoute({ envelope: 2, hasIdentity: false, hasDefinition: true })).toBe('methods.importDefinition');
   });
   it('aperçu sans définition (erreurs) : toujours le chemin du fichier', () => {
-    expect(importRoute({ canShare: true, envelope: 1, hasIdentity: false, hasDefinition: false })).toEqual({ call: 'studio.importPack', localOnly: true });
+    expect(importRoute({ envelope: 1, hasIdentity: false, hasDefinition: false })).toBe('studio.importPack');
   });
 });

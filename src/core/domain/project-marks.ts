@@ -84,21 +84,13 @@ export function searchFieldShown(projectCount: number): boolean {
 
 /* ------------------------------------------------------------------ File d'écritures (sans lien avec l'écran) */
 
-export type MarksTarget = 'workspace' | 'station';
-
-/** Ce que la file lit juste avant d'écrire. `null` : lecture non permise. */
-export interface MarksSnapshot {
-  marks: ProjectMarks;
-  accountKey: string | null;
-  writesTo: MarksTarget | null;
-}
-
+/** Ce que la file lit juste avant d'écrire, et ce qu'elle écrit. */
 export interface MarksIO {
-  read(): Promise<MarksSnapshot | null>;
-  write(marks: ProjectMarks, target: MarksTarget): Promise<void>;
+  read(): Promise<ProjectMarks>;
+  write(marks: ProjectMarks): Promise<void>;
 }
 
-export type UpdateStatus = 'written' | 'unchanged' | 'impossible';
+export type UpdateStatus = 'written' | 'unchanged';
 
 const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 export const sameMarks = (a: ProjectMarks, b: ProjectMarks) => sameList(a.favorites, b.favorites) && sameList(a.recent, b.recent);
@@ -112,11 +104,10 @@ export function createMarksQueue(io: MarksIO) {
   let tail: Promise<unknown> = Promise.resolve();
   function update(mutate: (current: ProjectMarks) => ProjectMarks): Promise<UpdateStatus> {
     const run = async (): Promise<UpdateStatus> => {
-      const snap = await io.read();
-      if (!snap || snap.accountKey === null || snap.writesTo === null) return 'impossible';
-      const next = mutate(snap.marks);
-      if (sameMarks(next, snap.marks)) return 'unchanged';
-      await io.write(next, snap.writesTo);
+      const current = await io.read();
+      const next = mutate(current);
+      if (sameMarks(next, current)) return 'unchanged';
+      await io.write(next);
       return 'written';
     };
     const result = tail.then(run, run);

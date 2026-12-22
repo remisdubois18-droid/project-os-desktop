@@ -156,11 +156,8 @@ function slotTextOrNull(xml: string, tag: string): string | null {
   return t.startsWith('[Valeur absente') ? null : t;
 }
 
-/** Phrase dite au seul compte qui génère (D4) : elle dit le droit du compte, jamais l'existence d'une ligne. */
-const PHRASE = 'Totaux du budget non repris : votre compte ne lit pas tout le budget du projet.';
-
 describe('BAO-13 étape 2 — budget non configuré (D-274, réponse 6)', () => {
-  it('budget non configuré dans la méthode : « Budget non configuré » pour qui lit le budget, jamais la phrase', async () => {
+  it('budget non configuré dans la méthode : « Budget non configuré »', async () => {
     env = testEnv();
     const app = env.makeApp();
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
@@ -174,7 +171,6 @@ describe('BAO-13 étape 2 — budget non configuré (D-274, réponse 6)', () => 
     const g = await app.call('documents.generate', { projectId: p.id, templateId: t.id, title: 'Bilan' });
     expect(slotText(readPart(g.version.absolutePath), 'totaux_du_budget')).toMatch(/^\[Valeur absente/);
     expect(g.report.missing.find((m) => m.slot === 'totaux_du_budget')?.reason).toBe('Budget non configuré dans la méthode du projet');
-    expect(g.report.notices ?? []).not.toContain(PHRASE);
   }, 120_000);
 });
 

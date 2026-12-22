@@ -9,7 +9,7 @@
  *   - un nom qui ne diffère d'une personne de la liste que par la casse, les accents, la ponctuation ou les espaces (`closeNames`
  *     « writing ») : **refusé** — rien n'est deviné ; l'écran propose la personne de la liste, ou l'inscription explicite d'une autre
  *     personne (`people.add`) ;
- *   - tout autre nom : une **nouvelle fiche** à inscrire dans la même transaction (import, assistant, rejeu d'un fichier de projet,
+ *   - tout autre nom : une **nouvelle fiche** à inscrire dans la même transaction (import, assistant, lecture d'un fichier de projet,
  *     choix « Ajouter une personne » de l'écran).
  * Seules les valeurs **changées** par l'écriture sont réglées : une valeur déjà enregistrée n'empêche jamais une autre modification.
  */
@@ -28,7 +28,7 @@ export type PersonValuesPlan = { ok: true; values: FieldValues; register: string
 
 /**
  * Règle les champs « personne » de `after` (valeurs normalisées à écrire) par rapport à `before` (valeurs enregistrées ; `{}` à la
- * création). `lenient` : rejeu d'une opération d'origine (fichier de projet) — un nom voisin n'est pas refusé, il devient une fiche.
+ * création). `lenient` : lecture d'un fichier de projet — un nom voisin n'est pas refusé, il devient une fiche.
  */
 export function settlePersonValues(
   defs: readonly FieldDef[],
@@ -126,7 +126,7 @@ export const NO_PERSON_NAMES: PersonNamesPort = { usage: () => ({ items: 0, proj
 /**
  * D-328 (suite de D-319) — un nom de personne tenu **hors** des champs « personne » (personne d'un rôle de projet, responsable d'une case
  * de liste de contrôle, personne d'une étape de bouton) suit la même règle : nom d'une fiche gardé, autre écriture remplacée par le nom de
- * la fiche, écriture voisine refusée (`lenient` : rejeu, inscrite), nom nouveau inscrit comme fiche dans la transaction de l'écriture.
+ * la fiche, écriture voisine refusée (`lenient` : fichier de projet, inscrite), nom nouveau inscrit comme fiche dans la transaction de l'écriture.
  * `label` : nom de la donnée dans le message de refus. Rend le nom à enregistrer.
  */
 export function settlePersonName(registry: PeopleRegistry, raw: string, label: string, opts: { lenient?: boolean } = {}): { ok: true; name: string } | { ok: false; message: string } {

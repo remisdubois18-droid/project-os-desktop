@@ -18,10 +18,8 @@ import { projectWritable } from '../../../core/domain/project-writable';
 import { MergeProposals, usePeopleChanged } from '../../components/people-context';
 import { capacityChanged, useSavePersonCapacity } from '../../components/person-capacity';
 
-/** Aide du bouton « Enregistrer » sur une valeur inchangée, en espace d'équipe (tranche T6, relecture du second tour). */
-
 /** Bouton « Enregistrer » d'une capacité : inactif tant que la valeur ne change pas. */
-function SaveCapacityButton({ changed, disabled }: { id: string; changed: boolean; empty: boolean; disabled: boolean }) {
+function SaveCapacityButton({ changed, disabled }: { changed: boolean; disabled: boolean }) {
   return (
     <Button type="submit" size="sm" disabled={disabled || !changed}>
       Enregistrer
@@ -63,7 +61,7 @@ function CapacityInput({ r, unit, period, disabled, onSave }: { r: WorkloadResou
         aria-invalid={invalid ? true : undefined}
         aria-describedby={invalid ? `${id}-error` : undefined}
       />
-      <SaveCapacityButton id={id} changed={changed} empty={r.capacity === null} disabled={disabled} />
+      <SaveCapacityButton changed={changed} disabled={disabled} />
       {invalid && (
         <span id={`${id}-error`} className="field-error" role="alert">
           {invalid}

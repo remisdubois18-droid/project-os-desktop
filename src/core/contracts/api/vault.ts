@@ -18,8 +18,7 @@
  *   (déverrouillage paresseux) ; jamais de repli en clair ;
  * - sans coffre utilisable : la sauvegarde automatique avant mise à jour échoue
  *   explicitement (`details.vaultRequired`), l'ouverture guide vers le réglage du coffre ;
- * - méthodes du poste : jamais captées ni rejouées (`STATION_METHOD_PATTERNS`) ; le mot de passe
- *   (`password`) et le chemin déclaré (`path`) sont exclus de la capture par les règles communes ;
+ * - méthodes du poste : le mot de passe (`password`) et le chemin déclaré (`path`) ne sont jamais journalisés ;
  * - temporisation anti-force-brute (CH-95) : chaque échec de `vault.unlock` impose en session une
  *   fenêtre d'attente croissante (0,5 s → 30 s, `docs/formats/POSVAULT.md`) avant la tentative
  *   suivante ; pendant la fenêtre l'appel rend `VALIDATION` avec `details.retryAfterMs` — aucune
@@ -39,7 +38,7 @@ import { noParams, type ModuleApi } from './common';
 const vaultPath = z.string().min(1).max(1024);
 
 /**
- * **Nouveau** mot de passe du coffre (jamais capté — `SECRET_PARAM`) : même règle que l'espace (audit du 21/12/2026,
+ * **Nouveau** mot de passe du coffre (jamais journalisé — `SECRET_PARAM`) : même règle que l'espace (audit du 21/12/2026,
  * SAP-05) — douze caractères au moins, mots de passe courants refusés (`secretPasswordProblem`, mêmes phrases que
  * l'écran). Un coffre déjà créé avec un mot de passe plus court s'ouvre toujours (`vault.unlock` garde `min(1)`) ;
  * l'écran propose alors d'en changer (`VaultStatusInfo.weakPassword`, `vault.changePassword`).

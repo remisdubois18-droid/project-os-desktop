@@ -435,7 +435,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   const timesLoading = tracksLoad && !times.error && times.data === undefined;
   const measures = useMemo(() => computeProgressMeasures(ctx.method.definition, ctx.items, timesRead, excluded), [ctx.method.definition, ctx.items, timesRead, excluded]);
   // Tranche l3-4 : mêmes mesures en indicateurs de comité du jour.
-  const indicators = useMemo(() => committeeIndicators({ asOf: today, progress: measures.done, measures, readerPartial: false }), [today, measures]);
+  const indicators = useMemo(() => committeeIndicators({ asOf: today, progress: measures.done, measures }), [today, measures]);
 
   // UX-N06 (C5) : barres des types d'actions et de livrables en tête (au plus deux autres types sinon), le reste replié.
   const mainTraits = new Set(ctx.method.definition.objectTypes.filter((t) => t.traits.includes('action') || t.traits.includes('deliverable')).map((t) => t.key));

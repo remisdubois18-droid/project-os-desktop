@@ -263,14 +263,12 @@ describe('liens typés : règle propre conservée (dates contrôlées dans le Ga
   });
 });
 
-describe('texte affiché : quels jours comptent pour un lecteur aux droits partiels', () => {
-  // Le serveur (`edgeContext`, portfolio/service.ts) ne compte sur les jours d'une personne que pour qui les lit (`workcal.people`) ou pour elle-même ;
-  // un projet tenu par un prêt compte sur les jours portés. La règle affichée et le guide le disent.
+describe('texte affiché : quels jours comptent', () => {
+  // Un projet tenu par un prêt compte sur les jours portés : la règle affichée et le guide le disent.
   it('règle sous la vue des dépendances et guide « Portefeuille »', () => {
     const rule = DEPENDENCY_RULES.find((r) => r.startsWith('Conflit signalé'))!;
-    expect(rule).toContain('sur les jours de travail du responsable de l’amont si votre compte peut lire ses jours, sinon ceux de son équipe ; pour un projet tenu par un prêt, ceux que porte le prêt ;');
+    expect(rule).toContain('sur les jours de travail du responsable de l’amont, sinon ceux de son équipe ; pour un projet tenu par un prêt, ceux que porte le prêt ;');
     const guide = readFileSync(join(__dirname, '../../docs/guide/07-portefeuille.md'), 'utf8').replace(/\s+/g, ' ');
-    // Guide d’une application locale (D-313) : plus de « si votre compte peut lire ses jours ».
     expect(guide).toContain('en jours de travail du responsable de l’amont (sinon en jours de l’équipe ; pour un projet tenu par un prêt, en jours portés par le prêt)');
   });
 });

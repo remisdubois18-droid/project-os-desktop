@@ -82,7 +82,7 @@ describe('x-e-run — dossier d’exploitation dans « Créer ce livrable »', (
     expect(propose(services_2_3_0, [mine]).bindings.filter((b) => b.slot === 'reserves_suivies')).toEqual([mine]);
   });
 
-  it('génération : chaque réserve porte l’action reliée, son responsable et son échéance ; sans action : dite ; action non lue : vide et dite, jamais son nom', () => {
+  it('génération : chaque réserve porte l’action reliée, son responsable et son échéance ; sans action reliée : cellule vide, motif dit', () => {
     const def = services_2_3_0 as MethodDefinition;
     const project = { id: 'p1', name: 'Messagerie fictive', code: 'SVC', fields: { service: 'Messagerie des agents', chef_projet: 'Claire Martin' }, methodKey: def.key, methodVersion: def.version } as unknown as Project;
     const it = (id: string, typeKey: string, ref: string, title: string, state: string, fields: Record<string, unknown> = {}): Item =>
@@ -93,15 +93,11 @@ describe('x-e-run — dossier d’exploitation dans « Créer ce livrable »', (
       it('r3', 'reserve', 'RS-3', 'Journal non relu', 'ouverte'),
       it('a1', 'action', 'A-1', 'Lever la réserve : Sauvegarde non vérifiée', 'en_cours', { responsable: 'Marie Martin', echeance: '2026-12-18' }),
       it('a2', 'action', 'A-2', 'Former les agents', 'terminee', { responsable: 'Luc Petit', echeance: '2026-12-01' }),
-      it('a3', 'action', 'A-3', 'CACHE-XE action secrète', 'a_faire', { responsable: 'Zoé Secret', echeance: '2026-12-20' }),
     ];
-    const links: Record<string, string[]> = { r1: ['a1'], r3: ['a3'] };
+    const links: Record<string, string[]> = { r1: ['a1'] };
     const ctx: DataContext = {
       def, project, methodName: def.name, doc: null, docType: docTypeOf(def), items, generation: { date: '2026-12-10', author: 'Claire Martin', version: 1 },
-      related: (itemId, typeKey) => {
-        const linked = (links[itemId] ?? []).map((id) => items.find((x) => x.id === id)!).filter((x) => x.typeKey === typeKey);
-        return { items: linked.filter((x) => x.id !== 'a3'), unread: linked.filter((x) => x.id === 'a3').length };
-      },
+      related: (itemId, typeKey) => (links[itemId] ?? []).map((id) => items.find((x) => x.id === id)!).filter((x) => x.typeKey === typeKey),
     };
     const built = buildRenderModel(propose(def).bindings, ctx);
     const cols = ['ref', 'titre', 'statut', 'action', 'responsable', 'echeance'];
@@ -111,12 +107,8 @@ describe('x-e-run — dossier d’exploitation dans « Créer ce livrable »', (
       ['RS-3', 'Journal non relu', 'Ouverte', null, null, null],
     ]);
     const why = (row: string, col: string) => built.missing.find((m) => m.slot === 'reserves_suivies' && m.rowKey === row && m.column === col)?.reason;
-    // Relance 2 (choix de la coordination, comme D-267) : un seul motif neutre ; le document ne dit rien des droits.
     expect(why('RS-2', 'responsable')).toBe('Aucun élément « Action » relié à reprendre');
     expect(why('RS-3', 'responsable')).toBe('Aucun élément « Action » relié à reprendre');
-    expect(JSON.stringify(built)).not.toMatch(/non lu|votre compte|droit/);
-    expect(JSON.stringify(built)).not.toContain('CACHE-XE');
-    expect(JSON.stringify(built)).not.toContain('Zoé Secret');
     // Une cellule reliée n'est jamais une valeur de référence : aucun écart proposé vers l'action.
     expect(Object.keys(built.values).filter((k) => k.startsWith('reserves_suivies[') && /\.(action|responsable|echeance)$/.test(k))).toEqual([]);
     expect(built.model.lists.pieces_a_remettre!.rows).toEqual([]);
@@ -134,7 +126,7 @@ describe('x-e-run — dossier d’exploitation dans « Créer ce livrable »', (
     expect(reserve.columns.filter((c) => c.source.startsWith('lien.')).map((c) => c.source)).toEqual(expect.arrayContaining(['lien.action.title', 'lien.action.fields.responsable', 'lien.action.fields.echeance']));
   });
 
-  it('relance 2 — cas mixte : une action lisible et une non lue sur la même réserve : seule la lisible est reprise, sans rien dire de l’autre', () => {
+  it('deux actions reliées à la même réserve : valeurs jointes par « ; », dans l’ordre des références', () => {
     const def = services_2_3_0 as MethodDefinition;
     const project = { id: 'p1', name: 'Messagerie fictive', code: 'SVC', fields: {}, methodKey: def.key, methodVersion: def.version } as unknown as Project;
     const it = (id: string, typeKey: string, ref: string, title: string, state: string, fields: Record<string, unknown> = {}): Item =>
@@ -142,20 +134,19 @@ describe('x-e-run — dossier d’exploitation dans « Créer ce livrable »', (
     const items = [
       it('r1', 'reserve', 'RS-1', 'Sauvegarde non vérifiée', 'ouverte'),
       it('a1', 'action', 'A-1', 'Vérifier la sauvegarde', 'en_cours', { responsable: 'Marie Martin', echeance: '2026-12-18' }),
-      it('a2', 'action', 'A-2', 'CACHE-XE seconde action', 'a_faire', { responsable: 'Zoé Secret', echeance: '2026-12-20' }),
+      it('a2', 'action', 'A-2', 'Former les agents', 'a_faire', { responsable: 'Luc Petit', echeance: '2026-12-20' }),
     ];
     const ctx: DataContext = {
       def, project, methodName: def.name, doc: null, docType: docTypeOf(def), items, generation: { date: '2026-12-10', author: 'Claire Martin', version: 1 },
-      related: (itemId, typeKey) => (itemId === 'r1' && typeKey === 'action' ? { items: [items[1]!], unread: 1 } : { items: [], unread: 0 }),
+      related: (itemId, typeKey) => (itemId === 'r1' && typeKey === 'action' ? [items[2]!, items[1]!] : []),
     };
     const built = buildRenderModel(propose(def).bindings, ctx);
     const row = built.model.lists.reserves_suivies!.rows[0]!;
-    expect(['action', 'responsable', 'echeance'].map((k) => row.cells[k]?.text)).toEqual(['Vérifier la sauvegarde', 'Marie Martin', '18/12/2026']);
+    expect(['action', 'responsable', 'echeance'].map((k) => row.cells[k]?.text)).toEqual(['Vérifier la sauvegarde ; Former les agents', 'Marie Martin ; Luc Petit', '18/12/2026 ; 20/12/2026']);
     expect(built.missing.filter((m) => m.slot === 'reserves_suivies')).toEqual([]);
-    for (const mot of ['CACHE-XE', 'Zoé Secret', '20/12/2026', 'non lu']) expect(JSON.stringify(built)).not.toContain(mot);
   });
 
-  it('relance 2 — colonne reliée : jamais un champ « référence » (il nommerait un élément peut-être illisible) ; type relié = type d’action seulement', () => {
+  it('relance 2 — colonne reliée : jamais un champ « référence » (il nommerait un troisième élément) ; type relié = type d’action seulement', () => {
     const base = services_2_3_0 as MethodDefinition;
     const def = {
       ...base,
@@ -179,7 +170,7 @@ describe('x-e-run — dossier d’exploitation dans « Créer ce livrable »', (
     const ctx: DataContext = {
       def, project, methodName: def.name, doc: null, docType: docTypeOf(def), items, generation: { date: '2026-12-10', author: 'Claire Martin', version: 1 },
       restrict: new Map([['reserve', new Set(['r1'])]]),
-      related: (itemId) => (itemId === 'r1' ? { items: [items[2]!], unread: 0 } : { items: [], unread: 0 }),
+      related: (itemId) => (itemId === 'r1' ? [items[2]!] : []),
     };
     const built = buildRenderModel(withCol('lien.action.fields.reserve_liee'), ctx);
     expect(built.model.lists.reserves_suivies!.rows[0]!.cells.responsable!.text).toBeNull();

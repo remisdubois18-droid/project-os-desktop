@@ -24,7 +24,7 @@ import type { Binding, DocumentDetail, DocumentVersion, GenerationReport, Templa
 import type { FieldValues, Item } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { DIAGRAM_FILE_EXTENSION, diagramOutline, encodeDiagram } from '../../../core/diagrams';
-import { buildRenderModel, isRedactionMissing, parseDerivedSource, validateBindings } from '../../../core/documents/sources';
+import { buildRenderModel, isRedactionMissing, validateBindings } from '../../../core/documents/sources';
 import { findType, stateCategory } from '../../../core/domain/method-model';
 import { sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
@@ -231,20 +231,16 @@ export class DocumentService extends DocumentReuse {
             version,
           });
         }
-        // D4 (BAO-13, D-274 réponse 6) : totaux demandés par le modèle et non repris pour ce compte (droit du compte, jamais l'existence d'une ligne).
-        const budgetUnread = bindings.some((b) => b.kind === 'scalar' && parseDerivedSource(b.source)?.scope === 'budget') && ctx.budget?.() === null;
         // D-345 : dossier du document créé, retiré si le lot qui l'a créé est annulé (la ligne disparaît avec la base).
         const createdDir = creating ? dirname(this.abs(details.working_path)) : null;
-        return { documentId: item.id, versionId, report, budgetUnread, createdDir };
+        return { documentId: item.id, versionId, report, createdDir };
       });
       if (result.createdDir) {
         const dir = result.createdDir;
         this.s.onBatchAbort(() => rmSync(dir, { recursive: true, force: true }));
       }
       const document = this.get(result.documentId);
-      // Phrase dite au seul compte qui génère : sur une copie du compte rendu de la réponse, jamais dans le compte rendu rangé (`plans[].report`).
-      const report = result.budgetUnread ? { ...result.report, notices: [...(result.report.notices ?? []), 'Totaux du budget non repris : votre compte ne lit pas tout le budget du projet.'] } : result.report;
-      return { document, version: document.versions.find((v) => v.id === result.versionId)!, report };
+      return { document, version: document.versions.find((v) => v.id === result.versionId)!, report: result.report };
     } catch (e) {
       // Aucune écriture partielle : fichiers produits retirés si la transaction échoue. La copie de travail
       // d'un document existant n'a pas été touchée avant la transaction (relevé copié à côté seulement).

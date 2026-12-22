@@ -198,6 +198,6 @@ export const DAY_SHORT = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'
 /** Calendrier de la personne affichée : jours notés sous son nom, sinon sous une de ses autres écritures ; `null` : jours non lus. */
 export function calendarOf(calendars: WorkcalCalendars | null, week: Pick<TimesheetWeek, 'person' | 'personAliases'>): WorkCalendar | null {
   if (!calendars || !week.person) return null;
-  const people = personResolver({ people: [{ id: week.person.id, name: week.person.name, accountId: null, aliases: week.personAliases }] });
+  const people = personResolver({ people: [{ id: week.person.id, name: week.person.name, aliases: week.personAliases }] });
   return workloadDaysResolver({ calendars }, people)(week.person.name).calendar;
 }

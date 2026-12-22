@@ -34,9 +34,9 @@ function input(def: MethodDefinition, items: Item[], extra: Partial<DashboardPri
 }
 
 /** Indicateurs tels que le serveur les fait (`exportDashboard`) : mesures du jour, comptes du tableau de bord. */
-function indicatorsOf(def: MethodDefinition, items: Item[], entries: TimeEntry[] | null, readerPartial = false) {
+function indicatorsOf(def: MethodDefinition, items: Item[], entries: TimeEntry[] | null) {
   const times = entries === null ? null : summarize(def, workload, items, entries, []);
-  return committeeIndicators({ asOf: TODAY, progress: computeCockpit(def, items, TODAY).progress, measures: computeProgressMeasures(def, items, times), readerPartial });
+  return committeeIndicators({ asOf: TODAY, progress: computeCockpit(def, items, TODAY).progress, measures: computeProgressMeasures(def, items, times) });
 }
 
 describe('mandat-l3-4b — quatre mesures dans l’export du tableau de bord (noyau)', () => {
@@ -64,14 +64,6 @@ describe('mandat-l3-4b — quatre mesures dans l’export du tableau de bord (no
     const before = dashboardPrintDocument(input(withLoad, items));
     expect(doc.tables.filter((t) => t.heading).map((t) => t.heading)).toEqual(before.tables.map((t) => t.heading));
     expect(doc.tables).toHaveLength(before.tables.length + 2);
-  });
-
-  it('lecteur partiel (`readerPartial`) : sources « que votre compte lit » ; lecteur de tout le projet : « du projet »', () => {
-    const items = recette();
-    const sources = (partial: boolean) => dashboardPrintDocument(input(withLoad, items, { indicators: indicatorsOf(withLoad, items, [entry('2', 2)], partial) })).tables.flatMap((t) => (t.columns[5] === 'Sources' ? t.rows.map((r) => r[5]) : []));
-    expect(sources(true).every((s) => s!.includes('que votre compte lit'))).toBe(true);
-    expect(sources(false).every((s) => !s!.includes('que votre compte lit'))).toBe(true);
-    expect(sources(false)).toContain('charge prévue des éléments du projet');
   });
 
   it('tableau « Temps » non lu : réalisé et reste « non disponibles » avec leur raison, jamais 0', () => {

@@ -12,7 +12,7 @@
  * `always`) ; le titre d'un document ou le nom d'un modèle n'est rendu qu'au compte que la règle des fichiers sources du module des
  * droits laisse lire ce dossier ; les messages de refus ne disent plus « qui peut autoriser ».
  */
-import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as fsp from 'node:fs/promises';
 import { dirname, join, sep } from 'node:path';
@@ -590,14 +590,6 @@ describe('contrat : workspace.mounts, allowMount, forgetMount', () => {
     expect((await app.call('workspace.open', { directory })).directory).toBe(directory);
     expect(app.settings.get().recent).toEqual(before.recent);
     expect(app.settings.get().lastWorkspace).toEqual(before.lastWorkspace);
-  });
-
-  it('les trois méthodes sont propres au poste : jamais captées', async () => {
-    const { STATION_METHOD_PATTERNS } = await import('../../src/core/contracts/capture');
-    for (const method of ['workspace.mounts', 'workspace.allowMount', 'workspace.forgetMount']) {
-      expect(STATION_METHOD_PATTERNS.some((p) => p === method || (p.endsWith('.*') && method.startsWith(p.slice(0, -1)))), method).toBe(true);
-    }
-    expect(readFileSync(join(__dirname, '..', '..', 'src/core/contracts/capture.ts'), 'utf8')).toContain("'workspace.*'");
   });
 });
 

@@ -39,12 +39,10 @@ const EXCEPTIONS: { fichier: string; ligne: string; raison: string }[] = [
   { fichier: 'features/history/JournalPage.tsx', ligne: "sync_point: 'Point de synchronisation'", raison: 'libellé d’entrées anciennes du Journal (mode équipe retiré)' },
   { fichier: 'features/projects/history-text.ts', ligne: "sync: 'point de synchronisation'", raison: 'libellé d’entrées anciennes de l’historique' },
   { fichier: 'features/projects/history-text.ts', ligne: "sync_point: 'Point de synchronisation'", raison: 'libellé d’entrées anciennes de l’historique' },
-  { fichier: 'features/meetings/GuestCopyPanel.tsx', ligne: 'depuis le point de synchronisation', raison: 'invitations d’un espace d’équipe ancien (mode retiré, ARCH-N02)' },
   { fichier: 'features/surveys/messages.ts', ligne: 'désigne un autre poste comme poste de l’urne', raison: 'sondage d’un espace d’équipe ancien (ARCH-N02)' },
   { fichier: 'features/surveys/messages.ts', ligne: 'clos depuis un autre poste', raison: 'sondage d’un espace d’équipe ancien (ARCH-N02)' },
   { fichier: 'features/surveys/messages.ts', ligne: 'ou un autre poste l’a ouvert le premier', raison: 'sondage d’un espace d’équipe ancien (ARCH-N02)' },
   { fichier: 'features/surveys/messages.ts', ligne: 'mais un autre poste en est le poste de l’urne', raison: 'sondage d’un espace d’équipe ancien (ARCH-N02)' },
-  { fichier: 'features/surveys/messages.ts', ligne: 'En équipe : une réponse saisie sur ce poste', raison: 'affiché seulement pour un poste inscrit à un point (espace d’équipe ancien, ARCH-N02)' },
 ];
 
 /** Texte sans les commentaires (`/* … *\/` et `// …`), lignes gardées à leur place. */

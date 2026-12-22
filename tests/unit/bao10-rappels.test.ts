@@ -52,8 +52,8 @@ const project = (over: Partial<ReminderProject> = {}): ReminderProject => ({ id:
 const modules = (r: ReturnType<typeof computeReminders>) => r.groups.find((g) => g.key === 'modules')!.lines;
 
 describe('aide « préavis du marché »', () => {
-  it('est inscrite dans la liste fermée, sous le droit de lire les marchés et achats', () => {
-    expect(MODULE_DEADLINES.find((e) => e.helper === procurementNoticeDeadlines)).toEqual({ needs: 'procurement.summary', helper: procurementNoticeDeadlines });
+  it('est inscrite dans la liste fermée', () => {
+    expect(MODULE_DEADLINES).toContain(procurementNoticeDeadlines);
   });
 
   it('marchés ouverts dont la limite de préavis est passée ou proche (jours de travail), avec sa date et son titre', () => {
@@ -83,13 +83,6 @@ describe('aide « préavis du marché »', () => {
     const soonGroup = r.groups.find((g) => g.key === 'soon')!.lines.map((l) => l.ref);
     expect(soonGroup).toContain('MA-8');
     expect(r.counts.modules).toBe(2);
-  });
-
-  it('sans le droit `procurement.summary` : ni ligne ni nombre', () => {
-    const r = computeReminders([project({ canRead: (m) => m !== 'procurement.summary' })], TODAY);
-    expect(modules(r)).toEqual([]);
-    expect(r.counts.modules).toBe(0);
-    expect(computeReminders([project({ canRead: () => true })], TODAY).counts.modules).toBe(2);
   });
 
   it('sans bloc `modules.procurement` : aucune échéance, résultat identique', () => {

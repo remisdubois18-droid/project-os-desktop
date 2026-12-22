@@ -2,7 +2,7 @@
  * Réunions — constantes, lignes de la base et aides sans état partagées par les couches du service (`service.ts`, US-053).
  */
 import type { FileRef } from '../../../core/contracts/capture';
-import { type AgendaPoint, type Attendance, type MeetingHours, type MeetingModality, type MeetingsConfigState, type MinutesDraft, type MinutesRegeneration, type MinutesSection, type MinutesVersion, type Participant, type PresentedSource, MINUTES_SECTION_BODY_MAX, MINUTES_TRANSPORT_MAX_SECTIONS, MEETING_ACCESS_LINK_REFUSAL, MEETING_HOURS_ORDER_REFUSAL, MEETING_TIME_PATTERN, meetingAccessLink } from '../../../core/contracts/api/meetings';
+import { type AgendaPoint, type Attendance, type MeetingHours, type MeetingModality, type MeetingsConfigState, type MinutesDraft, type MinutesRegeneration, type MinutesSection, type MinutesVersion, type Participant, type PresentedSource, MINUTES_SECTION_BODY_MAX, MINUTES_MAX_SECTIONS, MEETING_ACCESS_LINK_REFUSAL, MEETING_HOURS_ORDER_REFUSAL, MEETING_TIME_PATTERN, meetingAccessLink } from '../../../core/contracts/api/meetings';
 import { isKnownTimeZone } from '../../../core/connectors/ics';
 import type { Item, Project } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
@@ -56,10 +56,6 @@ export interface ParticipantRow {
   name: string;
   role: string | null;
   attendance: Attendance;
-  /** Compte de l'équipe relié (invitation R-48, `meetings.0002`) ; NULL : nom libre. */
-  account_id: string | null;
-  /** Nom courant du compte relié (jointure `access_accounts`) ; NULL : sans compte ou compte disparu. */
-  account_name?: string | null;
   /** Mandat D-288, suites-cr (D-310 Q6, `meetings.0011`) : adresse facultative ; NULL sans adresse. */
   email?: string | null;
 }
@@ -122,14 +118,10 @@ export const toAgenda = (r: AgendaRow): AgendaPoint => ({
 export const toParticipant = (r: ParticipantRow): Participant => ({
   id: r.id,
   meetingId: r.meeting_id,
-  // Compte relié : le nom affiché est celui du compte, renommage suivi (R-48 L4.2) ; le nom stocké reste
-  // le repli si le compte venait à manquer de la table (données reçues avant le compte).
-  name: r.account_name ?? r.name,
+  name: r.name,
   role: r.role,
   attendance: r.attendance,
   position: Number(r.position),
-  member: r.account_id !== null,
-  accountId: r.account_id,
   email: r.email ?? null,
 });
 export const toDraft = (r: DraftRow): MinutesDraft => ({
@@ -145,7 +137,6 @@ export const toDraft = (r: DraftRow): MinutesDraft => ({
   regenerationBase: r.generated_sections != null,
 });
 
-/** Paramètres de `meetings.generateMinutes` (mandat D-288, r1-regen ; `mergedSections`/`generatedSections` écrits par le service seul). */
 /**
  * Mandat D-288, suites-cr (relances 2 et 3, D-311) : ce qui n'a pas pu être reconstitué d'un élément au jour de la réunion.
  * `history` : historique absent, ou seul l'état troué ; `parts` : titre, état ou champs affichés troués ; `after` : créé après ce
@@ -176,8 +167,6 @@ export interface MinutesGenerateParams {
   meetingId: string;
   expectedRev?: number | undefined;
   resolutions?: MinutesGenerateResolution[] | undefined;
-  mergedSections?: MinutesSection[] | undefined;
-  generatedSections?: MinutesSection[] | undefined;
   /** Mandat D-288, suites-cr (relance 1) : reprendre l'état d'aujourd'hui des éléments liés. */
   todayState?: true | undefined;
 }
@@ -202,13 +191,10 @@ export function unionSpeakers(previous: string | null | undefined, spoken: Spoke
   return distinct.length > 0 ? JSON.stringify(distinct.map((speaker) => ({ speaker }))) : null;
 }
 
-/**
- * Relance 1 r1-regen : le texte retenu et la base voyagent dans les paramètres de l'opération ; leurs bornes (contrat) sont
- * tenues **à l'origine**, sinon une génération réussie donnerait une opération refusée au rejeu.
- */
-export function assertTransportable(sections: MinutesSection[], generated: MinutesSection[]): void {
+/** Bornes d'un brouillon généré : nombre de sections et longueur de chacune (textes retenus et base gardée). */
+export function assertMinutesBounds(sections: MinutesSection[], generated: MinutesSection[]): void {
   for (const list of [sections, generated]) {
-    if (list.length > MINUTES_TRANSPORT_MAX_SECTIONS) throw new PosError('VALIDATION', `Le compte rendu compte plus de ${MINUTES_TRANSPORT_MAX_SECTIONS} sections : réduisez le type de réunion.`);
+    if (list.length > MINUTES_MAX_SECTIONS) throw new PosError('VALIDATION', `Le compte rendu compte plus de ${MINUTES_MAX_SECTIONS} sections : réduisez le type de réunion.`);
     const long = list.find((x) => x.body.length > MINUTES_SECTION_BODY_MAX);
     if (long) throw new PosError('VALIDATION', `La section « ${long.title} » dépasse ${MINUTES_SECTION_BODY_MAX.toLocaleString('fr-FR')} caractères : raccourcissez les notes de la réunion avant de générer le brouillon.`);
   }
@@ -221,7 +207,7 @@ export function withRegeneration(draft: MinutesDraft, r: MinutesRegeneration | n
 
 /**
  * Bilan d'une régénération fusionnée (r1-regen), déduit des seuls textes : brouillon d'avant (« mien »), nouvelle
- * génération (« leur ») et texte écrit. Même règle à l'origine et au rejeu (journal concordant), sans refaire de fusion.
+ * génération (« leur ») et texte écrit. Ne refait pas de fusion.
  */
 export function regenerationOf(mine: MinutesSection[], theirs: MinutesSection[], written: MinutesSection[]): MinutesRegeneration {
   const out: MinutesRegeneration = { kept: [], merged: [], taken: [], added: [], removed: [] };
@@ -261,7 +247,7 @@ export function safeFileName(name: string): string {
 /** Phrase d'un identifiant de réunion ou de pièce jointe qui n'a pas la forme d'un identifiant de l'application. */
 export const MEETING_PATH_ID_MESSAGE = 'Identifiant de réunion ou de pièce jointe invalide : rien n’a été appliqué.';
 
-/** Paramètres de l'appel capturable qui écrit la ligne de pièce jointe (forme transportée, L4.7). */
+/** Paramètres de l'appel qui écrit la ligne d'une pièce jointe dont le contenu est déjà au magasin de l'espace. */
 export interface AttachmentRefCall {
   meetingId: string;
   fileRef: FileRef;
@@ -291,8 +277,6 @@ export function parsePresentedEvent(data: string | null): { proposalId: string; 
   if (slide !== null && !(typeof slide === 'number' && Number.isInteger(slide) && slide >= 1)) return null;
   return { proposalId, presented: { attachmentId, fileName, sha256: hash, slide } };
 }
-
-/** Notes privées en espace d'équipe (hors V1, D-289 Q4). */
 
 /**
  * Heures demandées → heures gardées (mandat D-288, heures) : fin après le début (le contrat la refuse déjà : seconde garde) ; fuseau

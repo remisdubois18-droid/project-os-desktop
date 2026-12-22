@@ -229,7 +229,7 @@ export interface FabricateInput {
 
 /**
  * Fabrique le fichier d'un projet en mémoire : contrôles du moins cher au plus cher, aucune écriture. `beforeCollect` est
- * appelé après les contrôles d'entrée (clair, équipe, projet connu) et avant la collecte des lignes : c'est là que `build`
+ * appelé après les contrôles d'entrée (clair, projet connu) et avant la collecte des lignes : c'est là que `build`
  * contrôle sa destination et que le dépôt contrôle le dossier partagé (placement, F2).
  */
 export async function fabricateProjectFile(input: FabricateInput, internals: BuildInternals = {}, beforeCollect?: (project: { id: string; name: string }) => void | Promise<void>): Promise<Fabricated> {

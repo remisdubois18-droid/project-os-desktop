@@ -111,9 +111,6 @@ export const closingUndoneNamedNote = (n: number | null) => {
 };
 /** Dit avant une clôture nominative ou un retrait faits sur un poste qui tient encore des bulletins anonymes non comptés. */
 export const heldBallotsRemovedNote = (n: number) => (n > 1 ? `Les ${ballots(n)} anonymes tenus sur ce poste seront supprimés sans être comptés.` : 'Le bulletin anonyme tenu sur ce poste sera supprimé sans être compté.');
-/** Sondage nominatif, poste inscrit à un point : une écriture refusée par le point reste sur le poste qui l'a faite. */
-export const TEAM_REFUSED_ANSWER_NOTE =
-  'En équipe : une réponse saisie sur ce poste et refusée par le point de synchronisation reste sur ce poste seulement. La liste et la synthèse de ce poste peuvent alors différer de celles des autres postes ; le compte rendu de la synchronisation signale l’opération refusée. Saisissez-la de nouveau après la synchronisation.';
 /** Sondage anonyme ouvert, sur le poste de l'urne (réponse du propriétaire du 2026-11-19, D-260 : « Garder et prévenir »). */
 export const BACKUP_OPEN_NOTE =
   'Tant que ce sondage est ouvert, une sauvegarde complète de l’espace faite sur ce poste contient ses bulletins, sans nom ni date ; elle les garde même après la clôture. L’export des données de l’espace ne les contient pas.';

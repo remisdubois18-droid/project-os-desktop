@@ -11,7 +11,6 @@ import type { Db } from '../../db/sqlite';
 export interface PersonRow {
   id: string;
   name: string;
-  account_id: string | null;
   me: number;
 }
 export interface AliasRow {
@@ -32,11 +31,10 @@ export interface DistinctRow {
 export function readPeople(db: Db): PeopleState {
   const aliases = db.all<AliasRow>('SELECT alias, person_id, confirmed_at, confirmed_by FROM people_aliases ORDER BY person_id, position, alias');
   const people: PersonRecord[] = db
-    .all<PersonRow>('SELECT id, name, account_id, me FROM people')
+    .all<PersonRow>('SELECT id, name, me FROM people')
     .map((p) => ({
       id: p.id,
       name: p.name,
-      accountId: p.account_id,
       aliases: aliases.filter((a) => a.person_id === p.id).map((a) => ({ name: a.alias, confirmedAt: a.confirmed_at, confirmedBy: a.confirmed_by })),
       me: p.me === 1,
     }))

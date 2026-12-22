@@ -1,6 +1,6 @@
 /**
  * Temps passés (chantier BAO-4, étape 2, UC-18) — ce que la **charge du projet** lit des temps : les restes à faire connus, et le prévu
- * par personne d'après les affectations de BAO-5. Noyau pur : ni base, ni horloge, ni droit.
+ * par personne d'après les affectations de BAO-5. Noyau pur : ni base, ni horloge.
  *
  * Règle (fiche BAO-4) : la charge compte, pour un élément **ouvert** qui a des temps comptés ou un reste réestimé, son **reste à faire**
  * au lieu de sa charge entière (`computeWorkload`, paramètre `remaining`), réparti à partir du jour du serveur inclus. Un élément sans aucun

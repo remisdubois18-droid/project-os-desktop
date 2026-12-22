@@ -52,7 +52,7 @@ const LUC_RELEVE = {
   delegations: [{ roleKey: 'resp_budget', label: 'Responsable du budget', holder: 'Marie Martin', from: '2026-12-10', to: '2026-12-20', asKey: 'suppleant', asLabel: 'Suppléant' }],
 };
 const reviewer = (o: Partial<DocReviewReviewer>): DocReviewReviewer => ({
-  id: 'r1', position: 0, accountId: null, name: 'Luc Petit', verdict: null, reason: null, inscribed: false, source: null, givenByName: null, givenAt: null, changeCause: null, canGive: false, canInscribe: false, canChange: false, ...o,
+  id: 'r1', position: 0, accountId: null, name: 'Luc Petit', verdict: null, reason: null, inscribed: false, source: null, givenByName: null, givenAt: null, changeCause: null, canInscribe: false, canChange: false, ...o,
 });
 const circuit = (o: Partial<DocReviewCircuit>): DocReviewCircuit => ({
   id: 'c1', documentId: 'd1', version: 2, versionId: 'v2', dueOn: null, state: 'open', openedByName: 'Claire', openedAt: new Date(2026, 11, 5, 9).toISOString(), endedByName: null, endedAt: null, rev: 1, reviewers: [], ...o,
@@ -97,8 +97,8 @@ describe('encart « Visas » : rôle au moment du visa (D-298), délégation (D-
     const memeJour = luc({ receivedOn: undefined });
     expect(emptyVisaDraft(memeJour, '2026-12-22').receivedOn).toBe('2026-12-21');
     expect(receivedOnHint(memeJour)).toBe('date du visa reçu : 21/12/2026');
-    // Visa posé par un compte : aucune date de visa reçu.
-    expect(emptyVisaDraft(luc({ receivedOn: undefined, inscribed: false, accountId: 'acc' }), '2026-12-22').receivedOn).toBe('2026-12-22');
+    // Ligne ancienne d'un visa « posé » (`inscribed` faux) : aucune date de visa reçu.
+    expect(emptyVisaDraft(luc({ receivedOn: undefined, inscribed: false }), '2026-12-22').receivedOn).toBe('2026-12-22');
     expect(receivedOnHint(luc({ receivedOn: undefined, inscribed: false }))).toBeNull();
     // Relance 1, R2 : changer un visa reçu daté du 19/12 part de sa date déclarée (corriger la source ne le sort pas de l'absence).
     expect(emptyVisaDraft(luc(), '2026-12-22').receivedOn).toBe('2026-12-19');
@@ -107,26 +107,23 @@ describe('encart « Visas » : rôle au moment du visa (D-298), délégation (D-
     expect(change).toMatch(/<input id="visa-received-on" type="date" data-testid="visa-received-on"[^>]* value="2026-12-19"\/>/);
     expect(change).toContain('Gardée telle quelle (date du visa reçu : 19/12/2026)');
     // Changement sans toucher la date : elle est renvoyée telle quelle.
-    expect(visaParams('change', 'r-luc', { ...emptyVisaDraft(luc(), '2026-12-22'), cause: 'faute dans la source', source: 'courriel du 19/12 (Luc Petit)' }, true, { today: '2026-12-22' })).toMatchObject({ receivedOn: '2026-12-19' });
+    expect(visaParams('change', 'r-luc', { ...emptyVisaDraft(luc(), '2026-12-22'), cause: 'faute dans la source', source: 'courriel du 19/12 (Luc Petit)' }, { today: '2026-12-22' })).toMatchObject({ receivedOn: '2026-12-19' });
     const open = list(reviewer({ id: 'r-luc', canInscribe: true }));
     const h = html({ list: open, mode: { kind: 'visa', action: 'inscribe', reviewerId: 'r-luc', draft } });
     expect(h).toContain('id="visa-received-on-label"');
     expect(h).toContain('Date du visa reçu');
     expect(h).toMatch(/<input id="visa-received-on" type="date" data-testid="visa-received-on"[^>]* value="2026-12-21"\/>/);
-    const issue = checkVisaDraft('inscribe', { ...draft, source: 'courriel', receivedOn: '2026-12-22' }, false, { today: '2026-12-21', openedOn: '2026-12-05' });
+    const issue = checkVisaDraft('inscribe', { ...draft, source: 'courriel', receivedOn: '2026-12-22' }, { today: '2026-12-21', openedOn: '2026-12-05' });
     expect(issue).toEqual({ path: 'receivedOn', message: 'La date du visa reçu (22/12/2026) est dans le futur : saisissez le jour où le visa a été donné.' });
     const refused = html({ list: open, mode: { kind: 'visa', action: 'inscribe', reviewerId: 'r-luc', draft: { ...draft, receivedOn: '2026-12-22' } }, fieldError: issue });
     expect(refused).toContain('data-testid="visa-form"');
     expect(refused).toContain('est dans le futur');
-    // Visa posé dans Project OS (relecteur avec compte) : aucune date déclarée.
-    expect(html({ list: list(reviewer({ id: 'r-luc', accountId: 'acc', canGive: true })), mode: { kind: 'visa', action: 'give', reviewerId: 'r-luc', draft: emptyVisaDraft() } })).not.toContain('visa-received-on');
   });
 
   it('paramètres envoyés : date déclarée seulement si ce n’est pas aujourd’hui ; jamais le rôle (calculé par le service, relance 1 R1)', () => {
     const draft = { ...emptyVisaDraft(undefined, '2026-12-21'), source: 'courriel du 19/12', receivedOn: '2026-12-19' };
-    expect(visaParams('inscribe', 'r-luc', draft, true, { today: '2026-12-21' })).toEqual({ reviewerId: 'r-luc', verdict: 'favorable', source: 'courriel du 19/12', receivedOn: '2026-12-19' });
-    expect(visaParams('inscribe', 'r-luc', { ...draft, receivedOn: '2026-12-21' }, true, { today: '2026-12-21' })).toEqual({ reviewerId: 'r-luc', verdict: 'favorable', source: 'courriel du 19/12' });
-    expect(visaParams('give', 'r-luc', emptyVisaDraft(), false, { today: '2026-12-21' })).toEqual({ reviewerId: 'r-luc', verdict: 'favorable' });
+    expect(visaParams('inscribe', 'r-luc', draft, { today: '2026-12-21' })).toEqual({ reviewerId: 'r-luc', verdict: 'favorable', source: 'courriel du 19/12', receivedOn: '2026-12-19' });
+    expect(visaParams('inscribe', 'r-luc', { ...draft, receivedOn: '2026-12-21' }, { today: '2026-12-21' })).toEqual({ reviewerId: 'r-luc', verdict: 'favorable', source: 'courriel du 19/12' });
     expect(reviewerRoleText(luc({ givenAs: undefined, receivedOn: undefined }), null)).toBeNull();
   });
 });

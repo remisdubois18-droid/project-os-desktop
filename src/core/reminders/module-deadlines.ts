@@ -20,12 +20,3 @@ export interface ModuleDeadline {
  * `computeReminders` (une seule règle) ; un élément déjà placé dans un groupe précédent, ou par une aide précédente, n'y revient pas.
  */
 export type ModuleDeadlineHelper = (definition: MethodDefinition, items: readonly Item[], today: string, calOf: CalendarOfPerson | null) => ModuleDeadline[];
-
-/**
- * Entrée de la liste fermée : l'aide et le droit de lecture qu'elle exige (nom d'une méthode du catalogue des droits). Sans ce droit
- * dans le projet, l'aide n'est pas appelée : ses échéances ne sortent ni en ligne ni en nombre (centre et notification de bureau).
- */
-export interface ModuleDeadlineEntry {
-  needs: string;
-  helper: ModuleDeadlineHelper;
-}

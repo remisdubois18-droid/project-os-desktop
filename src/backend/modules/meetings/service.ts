@@ -15,32 +15,29 @@ import { PosError } from '../../../core/contracts/errors';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import { findWorkflow, stateCategory } from '../../../core/domain/method-model';
 import { isDerogableTransition, unqualifiedAttendanceReason, unqualifiedAttendees } from '../../../core/meetings/closure';
-import { buildGuestDocument } from '../../../core/meetings/guest';
 import { mergeMinutesSections, mergeRegeneratedSections } from '../../../core/meetings/merge';
 import { plural } from '../../../core/domain/text';
 import { fingerprintMinutesSource } from '../../../core/meetings/fingerprint';
 import { buildMinutes, spokenClassification, SURVEYS_SECTION_KEY, SURVEYS_SECTION_TITLE, type MinutesInput } from '../../../core/meetings/minutes';
-import { AI_SUMMARY_SECTION_KEY, classifySpoken, SPOKEN_SECTION_KEY, spokenTooLong } from '../../../core/meetings/spoken';
-import { meetingDate } from '../../../core/meetings/preparation';
-import { meetingTypeOf } from '../../../core/meetings/config';
+import { classifySpoken, spokenTooLong } from '../../../core/meetings/spoken';
 import { checksumOf, sha256 } from '../../util/hash';
 import { readSpokenTranscripts } from './spoken';
 import { SESSION_LOG_MAX_ENTRIES, sameAsLast, type SessionLogEntry, type SessionLogKind } from '../../../core/meetings/session-log';
-import { type MeetingContext, type MinutesGenerateParams, type MinutesGenerateResolution, type MinutesRow, assertTransportable, regenerationOf, toVersion, unionSpeakers, withRegeneration } from './service-support';
+import { type MeetingContext, type MinutesGenerateParams, type MinutesGenerateResolution, type MinutesRow, assertMinutesBounds, regenerationOf, toVersion, unionSpeakers, withRegeneration } from './service-support';
 import { MeetingContent } from './service-content';
 
 
 export class MeetingService extends MeetingContent {
   /**
    * Écrit une entrée du journal de séance (console de la Tenue) : heure du service ; point et pièce **de cette réunion**
-   * seulement, nom et empreinte de la pièce relus ici. Propre au poste, non captée, sans événement au Journal. Entrée
+   * seulement, nom et empreinte de la pièce relus ici. Propre au poste, sans événement au Journal. Entrée
    * identique à la précédente, ou borne atteinte : rien n'est écrit (`written` faux), la séance continue.
    */
   logSession(p: { meetingId: string; kind: SessionLogKind; agendaId?: string | undefined; attachmentId?: string | undefined; slide?: number | undefined }): { written: boolean } {
     return this.s.tx(() => {
       const c = this.context(p.meetingId);
       // Relance 1 (D2) : projet clôturé, archivé ou supprimé refusé, réunion annulée refusée ; **sans** la confirmation d'un projet
-      // prêté ou donné (garde F3B) : le journal est propre au poste, jamais répliqué ni transporté.
+      // prêté ou donné (garde F3B) : le journal est propre au poste, jamais dans le fichier de projet.
       const refusal = projectWriteRefusal(c.project);
       if (refusal) throw new PosError('FORBIDDEN', refusal);
       if (c.category === 'cancelled') throw new PosError('IMMUTABLE', 'Cette réunion est annulée : son contenu n’est plus modifiable.');
@@ -239,15 +236,11 @@ export class MeetingService extends MeetingContent {
    * enregistrées sont fusionnées avec le nouveau texte (`mergeRegeneratedSections`) ; un conflit non résolu refuse
    * `CONFLICT` sans rien écrire ; la personne tranche section par section (`resolutions`). Brouillon ancien sans base :
    * comportement d'avant (tout est remplacé). Section « Sondages » : règle d'avant, hors fusion.
-   * `mergedSections` et `generatedSections` ne sont jamais acceptés de l'appelant (capture et rejeu retirés, D-428).
    */
   generateMinutes(meetingId: string, params: MinutesGenerateParams = { meetingId }): MinutesDraft {
     return this.s.tx(() => {
       const c = this.context(meetingId);
       this.assertContentWritable(c);
-      if (params.mergedSections !== undefined || params.generatedSections !== undefined) {
-        throw new PosError('VALIDATION', 'Le texte retenu et la base de la génération sont écrits par Project OS, jamais par l’appelant.');
-      }
       const details = this.ensureDetails(c);
       const meetingType = this.meetingTypeFor(c);
       // Mandat D-288, suites-cr (relance 1) : « Reprendre l'état d'aujourd'hui » : la génération lit l'état actuel des éléments
@@ -290,14 +283,11 @@ export class MeetingService extends MeetingContent {
       // sauf si son texte a été vidé (relance 1, SR-D9 : vider la section la retire).
       const surveysSection = existing?.sections.find((x) => x.key === SURVEYS_SECTION_KEY);
       if (surveysSection && surveysSection.body.trim() !== '') sections.push(surveysSection);
-      assertTransportable(sections, generated);
+      assertMinutesBounds(sections, generated);
       this.writeDraftedChoice(meetingId, input.mode ?? 'notes', spoken !== null, sections, generated);
       const draft = this.writeGeneratedMinutes(c, existing, meetingType, sections, generated, fingerprint);
       keepSpeakers();
       if (today) this.retakeDayItems(c, meetingId);
-      // Transport : texte retenu, nouvelle base et révision de départ, posés tels quels au rejeu.
-      params.mergedSections = sections.map((x) => ({ ...x }));
-      params.generatedSections = generated.map((x) => ({ ...x }));
       if (existing) params.expectedRev = existing.rev;
       else delete params.expectedRev;
       this.recordGeneration(c, meetingType, how, regeneration);
@@ -408,7 +398,7 @@ export class MeetingService extends MeetingContent {
     return draft;
   }
 
-  /** Journal de la génération : libellé d'avant, ou bilan chiffré de la régénération fusionnée (mêmes mots à l'origine et au rejeu). */
+  /** Journal de la génération : libellé d'avant, ou bilan chiffré de la régénération fusionnée. */
   private recordGeneration(c: MeetingContext, meetingType: MeetingTypeConfig, how: string, regeneration: MinutesRegeneration | null): void {
     if (!regeneration) {
       this.record(c, 'minutes_generated', `Brouillon du compte rendu généré (${meetingType.label})${how}`);
@@ -431,23 +421,20 @@ export class MeetingService extends MeetingContent {
    * - `rev` dépassée : fusion à trois points **par section** (`mergeMinutesSections`, `node-diff3`) entre le
    *   texte mémorisé à `baseRev` — la révision lue au début de l'édition, `rev` à défaut —, les sections
    *   proposées et le brouillon courant. Base introuvable ou recouvrement dans une même section :
-   *   `CONFLICT` + rechargement, jamais d'écrasement silencieux ;
-   * - `mergedSections` présent : corps proposés à la place de `sections` (même règle de révision).
+   *   `CONFLICT` + rechargement, jamais d'écrasement silencieux.
    */
   saveMinutesDraft(params: {
     meetingId: string;
     rev: number;
     baseRev?: number | undefined;
     sections: { key: string; body: string }[];
-    mergedSections?: { key: string; body: string }[] | undefined;
   }): MinutesDraft {
     return this.s.tx(() => {
       const c = this.context(params.meetingId);
       this.assertContentWritable(c);
       const draft = this.draft(params.meetingId);
       if (!draft) throw new PosError('NOT_FOUND', 'Aucun brouillon de compte rendu : générez-le d’abord.');
-      // Corps proposés : le texte fusionné transporté par l'opération (`mergedSections`) sinon l'édition.
-      const bodies = new Map((params.mergedSections ?? params.sections).map((s) => [s.key, s.body]));
+      const bodies = new Map(params.sections.map((s) => [s.key, s.body]));
       const absent = [...bodies.keys()].filter((k) => !draft.sections.some((s) => s.key === k));
       // Section réservée des sondages (chantier SONDAGES-REUNIONS, accord SR-D1) : absente du brouillon, elle n'est admise
       // qu'à révision concordante, et ajoutée alors en fin de brouillon ; sinon refus `CONFLICT` — la fusion ne l'ajoute jamais.
@@ -513,19 +500,10 @@ export class MeetingService extends MeetingContent {
     });
   }
 
-  /**
-   * Point de contrôle unique de la publication d'un compte rendu. Aujourd'hui (mode local individuel,
-   * UC-36 non réalisé), tout utilisateur de l'espace peut publier. Proposition à la coordination :
-   * une permission `minutes.publish` vérifiée ici par le contrôle des droits du noyau.
-   */
-  private assertCanPublish(c: MeetingContext): void {
-    this.assertContentWritable(c);
-  }
-
   publishMinutes(meetingId: string, reason?: string | undefined): MinutesVersion {
     return this.s.tx(() => {
       const c = this.context(meetingId);
-      this.assertCanPublish(c);
+      this.assertContentWritable(c);
       const draft = this.draft(meetingId);
       if (!draft) throw new PosError('NOT_FOUND', 'Aucun brouillon de compte rendu : générez-le d’abord.');
       if (this.draftSourceChanged(c, draft)) {
@@ -547,7 +525,7 @@ export class MeetingService extends MeetingContent {
       // Mandat D-288, anon-v2 : la version publiée recopie les intervenants gardés avec le brouillon (export anonymisé).
       const speakers = this.s.db.get<{ speakers: string | null }>('SELECT speakers FROM meeting_minutes_drafts WHERE meeting_id = ?', meetingId)?.speakers ?? null;
       // Mandat D-288, suites-cr (D-310 Q8) : à la version 1, l'état du jour des sections « éléments » est relevé du texte de la
-      // dernière génération (brouillon répliqué, jamais recalculé au rejeu ; le brouillon est à jour : contrôle ci-dessus).
+      // dernière génération (le brouillon est à jour : contrôle ci-dessus).
       const daySections = version === 1 ? this.dayItemsOfDraft(meetingId, draft) : null;
       // Relance 3 : les trous de la reconstitution sont relevés avec le texte (l'encadré ne les recalcule plus après la V1).
       const dayItems = daySections ? JSON.stringify({ sections: daySections, gaps: this.rebuiltAtMeetingDay(c)?.gaps ?? [] }) : null;
@@ -572,58 +550,11 @@ export class MeetingService extends MeetingContent {
   }
 
   /**
-   * Document de la réunion pour un invité (L4.3 ; le port `MeetingGuestPorts` est retiré, D-428 lot 3) : construit par
-   * `buildGuestDocument` (noyau, déterministe) — intitulés neutres des points repris d'un élément, compte
-   * rendu et brouillon tels quels, métadonnées seules des pièces jointes. `null` si l'identifiant n'est pas
-   * une réunion (inconnue, objet d'un autre trait, supprimée) — jamais d'erreur au port.
-   */
-  guestDocument(meetingId: string): GuestMeetingDocument | null {
-    let c: MeetingContext;
-    try {
-      c = this.context(meetingId);
-    } catch (e) {
-      if (PosError.is(e)) return null;
-      throw e;
-    }
-    const details = this.details(meetingId);
-    const draft = this.draft(meetingId);
-    return buildGuestDocument({
-      method: c.def,
-      meeting: c.meeting,
-      projectName: c.project.name,
-      meetingTypeLabel: meetingTypeOf(c.config.config, details?.meeting_type).label,
-      category: c.category,
-      date: meetingDate(c.def, c.meeting),
-      generalNotes: details?.general_notes ?? '',
-      agenda: this.agenda(meetingId),
-      participants: this.participants(meetingId),
-      attachments: this.attachments(meetingId),
-      produced: this.produced(c),
-      // Q-1 : la copie d'un invité ne porte jamais de transcription — un brouillon qui reprend du texte parlé ou un résumé
-      // n'est pas remis (les versions publiées le sont, inchangées). Même règle pour la section « Sondages » (réponse du
-      // propriétaire, D-272 : « Rien avant la publication ») : tant qu'elle porte un texte, le brouillon n'est pas remis.
-      minutesDraft: draft && this.draftWithheldFromGuest(meetingId, draft) ? null : draft,
-      minutesVersions: this.versions(meetingId),
-      computedAt: this.s.now(),
-    });
-  }
-
-  private draftWithheldFromGuest(meetingId: string, draft: MinutesDraft): boolean {
-    if (this.choiceRow(meetingId)?.drafted_spoken === 1) return true;
-    return draft.sections.some((x) => (x.key === SPOKEN_SECTION_KEY || x.key === AI_SUMMARY_SECTION_KEY || x.key === SURVEYS_SECTION_KEY) && x.body.trim() !== '');
-  }
-
-  /**
-   * Copies de réunion reçues par ce poste (R-48, lot L4.5) : lignes `sync_copy_documents` de genre `meeting`,
-   * table propre au poste écrite par la synchronisation seule (L2-f). Chaque document stocké est relu et
-   * validé par le contrat (`guestMeetingDocumentSchema`) ; une ligne illisible ou qui ne s'accorde pas à sa
-   * clé rend `doc: null` — signalée dans la liste, refusée à l'ouverture (`INTERNAL` : donnée corrompue, jamais
-   * une absence silencieuse ; revue du 2026-10-14 zone 2 m4 : les copies saines restent lisibles). Sans la table
-   * (espace sans module `sync`) : aucune copie.
+   * Copies de réunion reçues au temps de la synchronisation (table `sync_copy_documents` d'un ancien espace, plus jamais écrite) :
+   * relues et validées par le contrat. Une ligne illisible rend `doc: null`, signalée dans la liste, jamais masquée.
    */
   private guestCopies(): { id: string; doc: GuestMeetingDocument | null }[] {
     if (!this.s.db.get<{ x: number }>(`SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'sync_copy_documents'`)) return [];
-    // Sans comptes (D-313, D-428) : plus d'attribution des copies par compte titulaire ; les copies déjà reçues restent listées.
     return this.s.db.all<{ id: string; document: string }>(`SELECT id, document FROM sync_copy_documents WHERE kind = 'meeting' ORDER BY id`).map((row) => {
       try {
         const doc = guestMeetingDocumentSchema.parse(JSON.parse(row.document));

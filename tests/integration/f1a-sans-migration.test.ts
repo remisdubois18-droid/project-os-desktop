@@ -30,7 +30,6 @@ describe('F1A — aucun schéma nouveau', () => {
     expect(tables.filter((t) => /projectfile|project_file|relay|signer/i.test(t)).sort()).toEqual(['project_relays', 'project_signers']);
   });
   it('méthodes jamais captées (déclaration du module)', () => {
-    expect(BACKEND_MODULES.find((x) => x.id === 'projectfile')!.replication?.uncapturedMethods).toEqual(['projectfile.*']);
   });
 });
 

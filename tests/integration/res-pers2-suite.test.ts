@@ -21,7 +21,7 @@ afterEach(() => {
 
 const METHOD = pilotageSimpleMethod();
 type Distinct = { names: [string, string]; decidedAt: string; decidedBy: string };
-type State = { people: { id: string; name: string; accountId: string | null; aliases: { name: string }[] }[]; distinct?: Distinct[] };
+type State = { people: { id: string; name: string; aliases: { name: string }[] }[]; distinct?: Distinct[] };
 /** Appel d'une méthode que le contrat ne déclare pas encore au premier passage (essais rouges d'abord). */
 const callAny = (a: BackendApp, method: string, params?: unknown) => (a.call as unknown as (m: string, p?: unknown) => Promise<State>)(method, params);
 const mark = (a: BackendApp, x: string, y: string) => callAny(a, 'people.markDistinct', { names: [x, y] });
@@ -190,7 +190,7 @@ describe('RES-PERS2 — données personnelles : export anonymisé, propre au pos
   it('le module déclare ses tables propres au poste et aucune méthode captée', async () => {
     const { BACKEND_MODULES } = await import('../../src/backend/modules/registry');
     const m = BACKEND_MODULES.find((x) => x.id === 'people')!;
-    expect(m.replication).toEqual({ stationTables: ['people', 'people_aliases', 'people_distinct'], uncapturedMethods: ['people.*'] });
+    expect(m.replication).toEqual({ stationTables: ['people', 'people_aliases', 'people_distinct'] });
     expect(m.tableScopes).toBeUndefined();
     expect(m.migrations!.map((x) => x.id)).toEqual(['people.0001_init', 'people.0002_distinct', 'people.0003_account_links', 'people.0004_drop_account_links', 'people.0005_me']);
   });

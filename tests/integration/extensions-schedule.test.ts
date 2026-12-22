@@ -1,7 +1,7 @@
 /**
  * Exécutions planifiées (permission `schedule`, mission 3 du chantier N, lot X3 partie 2 ; ADR-N7) : accord explicite et
- * borné, exécution sous le compte qui a accordé, pendant que l'application est ouverte, tracée ; plan de sécurité §4 :
- * refus hors accord, compte différent ou privé de la permission, révocation pendant l'exécution, épuisement,
+ * borné, exécution sous le profil qui a accordé, pendant que l'application est ouverte, tracée ; plan de sécurité §4 :
+ * refus hors accord, accord donné sous un autre profil, révocation pendant l'exécution, épuisement,
  * désactivation, plafond, aucun rattrapage.
  *
  * L'hôte est le DOUBLE DE TEST `FakeHost` (aucune isolation) ; l'heure des échéances est passée explicitement à
@@ -73,9 +73,9 @@ describe('accord de planification', () => {
     await expect(
       app.call('extensions.install', { path: other, checksum: io.checksum, acceptUnsigned: true, grants: [{ permission: 'data.read', scope: WS, schedule: { everyMinutes: 60 } }] }),
     ).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('Planification') });
-    // Journal de l'accord : intervalle et compte.
+    // Journal de l'accord : intervalle et nom.
     const ev = app.currentSession!.db.get<{ data: string }>("SELECT data FROM events WHERE action = 'extensions.permission_granted' ORDER BY rowid DESC");
-    expect((JSON.parse(ev!.data) as { summary: string }).summary).toContain('toutes les 15 min, sous le compte');
+    expect((JSON.parse(ev!.data) as { summary: string }).summary).toContain('toutes les 15 min, au nom de ');
   });
 });
 
@@ -210,6 +210,17 @@ describe('lancement porté par l’appel (M3-N-5, M3-N-6)', () => {
       .all<{ data: string }>("SELECT data FROM events WHERE action = 'extensions.run_completed' ORDER BY rowid")
       .map((e) => (JSON.parse(e.data) as { trigger: string }).trigger);
     expect(events).toEqual(['manual', 'schedule']);
+  });
+});
+
+describe('espace repris d’un autre poste', () => {
+  it('planification accordée sous un autre profil : rien ne s’exécute, report tracé', async () => {
+    const r = await install([scheduleGrant(60)]);
+    app.currentSession!.db.run("UPDATE extension_grants SET granted_by_id = 'autre-profil', granted_by = 'Marie'");
+    const tick = await runScheduledTick(app, plus(r.extension.grants[0]!.grantedAt, 60));
+    expect(tick.started).toEqual([]);
+    expect(skipped()).toEqual(['planification accordée sous un autre profil (Marie) : accordez-la à nouveau sur ce poste']);
+    expect(await runs()).toEqual([]);
   });
 });
 

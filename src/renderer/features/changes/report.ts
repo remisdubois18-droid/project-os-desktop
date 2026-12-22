@@ -120,7 +120,7 @@ export function compareOf(d: CompareData, rows: readonly [ChangeRow, ChangeRow],
   return compareOptions({
     ...planInputOf(d, reportRowDays(d)),
     options: [option(rows[0]), option(rows[1])],
-    budget: { lineTypes: setup.types.length, envelopeField: setup.envelopeField, envelopeValue: envelopeValueOf(setup, d.project), canRaise: true },
+    budget: { lineTypes: setup.types.length, envelopeField: setup.envelopeField, envelopeValue: envelopeValueOf(setup, d.project) },
   });
 }
 

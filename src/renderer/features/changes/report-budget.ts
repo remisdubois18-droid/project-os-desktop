@@ -125,7 +125,7 @@ export function budgetPreviewOf(def: MethodDefinition, row: ChangeRow, project: 
     amount: a.amount,
     currency: s.currency,
     types: s.types,
-    envelope: envelopeRaiseOf(s.envelopeField, project.value, a.amount, true),
+    envelope: envelopeRaiseOf(s.envelopeField, project.value, a.amount),
     projectRev: project.rev,
   };
 }
@@ -449,7 +449,7 @@ export function savingPreviewOf(def: MethodDefinition, row: ChangeRow, items: re
     amount,
     currency: s.currency,
     lines: savingLineCandidates(def, s, items, amount),
-    envelope: envelopeReleaseOf(s.envelopeField, project.value, amount, true),
+    envelope: envelopeReleaseOf(s.envelopeField, project.value, amount),
     projectRev: project.rev,
     splitSignalOf,
   };

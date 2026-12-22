@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest';
 import { REMINDER_COUNT_MAX } from '../../src/core/contracts/api/shell';
 import { applyOverlay } from '../../src/core/ui/dashboard';
 import type { DashboardOverlay } from '../../src/core/ui/layout';
-import { existedBeforeModule } from '../../src/backend/modules/ui/service';
 import { exportResultView } from '../../src/renderer/components/export-project-messages';
 import { boundedCounts } from '../../src/renderer/shell/launch-reminder';
 
@@ -28,12 +27,6 @@ describe('AUD-8 — trous relevés par mutation', () => {
     expect(r.shown).toEqual(['builtin:retards', 'builtin:avancement']);
     // Avec une liste connue, l’encart qui n’y est pas est nouveau.
     expect(applyOverlay(['builtin:avancement', 'builtin:retards'], overlay({ known: ['builtin:avancement'] }), '1.0.0').added).toEqual(['builtin:retards']);
-  });
-
-  it('un espace créé 60 secondes avant le module n’« existait » pas avant lui, 60,001 secondes si (mutation : borne comprise)', () => {
-    const created = '2026-01-01T00:00:00.000Z';
-    expect(existedBeforeModule(created, '2026-01-01T00:01:00.000Z')).toBe(false);
-    expect(existedBeforeModule(created, '2026-01-01T00:01:00.001Z')).toBe(true);
   });
 
   it('export du projet : un genre à zéro élément non emporté n’ajoute aucune phrase (mutation : une phrase « 0 … » apparaissait)', () => {

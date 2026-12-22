@@ -63,8 +63,6 @@ export interface LevelTask {
   loadDates: boolean;
   /** Jours de la personne responsable ; `null` : ceux de l'équipe. */
   calendar: WorkCalendar | null;
-  /** Repli sur les jours de l'équipe faute de lire ceux de la personne : la mention de la ligne (`LEVEL_TEAM_MENTION`). */
-  mention?: string | null;
 }
 
 export interface LevelingInput {
@@ -92,8 +90,6 @@ export interface LevelMove {
   days: number;
   before: { start: string; end: string };
   after: { start: string; end: string };
-  /** Calculé sur les jours de l'équipe faute de lire ceux de la personne (`LEVEL_TEAM_MENTION`) ; `null` sinon. */
-  mention: string | null;
 }
 
 export interface LevelProposal extends LevelMove {
@@ -137,8 +133,7 @@ export type LevelingResult =
 /**
  * Éléments du lissage tirés des éléments du projet : période du planning (`planningSpan`), début et fin écrits (rôles du type), catégorie d'état,
  * sous-éléments (BAO-2), et si la charge suit ces dates (`workloadDateKeys` : champ du bloc de charge, sinon rôle). `milestoneOf` : la règle du Gantt
- * (`isMilestoneType`) ; `calendarOf` : jours de la personne responsable, `null` pour ceux de l'équipe ; `mentionOf` : mention de la ligne quand les
- * jours de la personne ne sont pas lisibles par le compte.
+ * (`isMilestoneType`) ; `calendarOf` : jours de la personne responsable, `null` pour ceux de l'équipe.
  */
 export function levelTasksOf(
   def: MethodDefinition,
@@ -146,7 +141,6 @@ export function levelTasksOf(
   config: Pick<WorkloadConfig, 'types'> | undefined,
   milestoneOf: (typeKey: string) => boolean,
   calendarOf: (item: Item) => WorkCalendar | null,
-  mentionOf?: (item: Item) => string | null,
 ): LevelTask[] {
   const live = items.filter((i) => !i.deletedAt);
   const parents = new Set(live.flatMap((i) => (i.parentId ? [i.parentId] : [])));
@@ -170,7 +164,6 @@ export function levelTasksOf(
       parent: parents.has(i.id),
       loadDates: !k || (k.start === startKey && k.end === dueKey),
       calendar: calendarOf(i),
-      mention: mentionOf ? mentionOf(i) : null,
     };
   });
 }
@@ -310,7 +303,7 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
 
   const moveOf = (id: string, days: number, after: { start: string; end: string }): LevelMove => {
     const t = taskById.get(id)!;
-    return { id, ref: t.ref, title: t.title, days, before: { ...dates.get(id)! }, after, mention: t.mention ?? null };
+    return { id, ref: t.ref, title: t.title, days, before: { ...dates.get(id)! }, after };
   };
 
   /** Essaie de repousser `id` de `k` jours de travail pour réduire la surcharge (resource, period) ; `null` si refusé. */
@@ -329,7 +322,6 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
         milestone: t.milestone,
         category: t.category,
         calendar: t.calendar,
-        mention: t.mention ?? null,
       })),
       links: a.links,
       calendar: team,
@@ -344,7 +336,7 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
       // Une suivante qui ne peut pas bouger (jalon, déjà proposée, parent, charge sur d'autres dates, commencée) : refusé.
       if (!t || t.milestone || moved.has(s.id) || t.parent || (!t.loadDates && parts.has(s.id))) return 'stop';
       if (started.has(s.id)) return 'stop';
-      followers.push({ ...moveOf(s.id, s.days, { start: s.start, end: s.end }), mention: s.mention ?? t.mention ?? null });
+      followers.push(moveOf(s.id, s.days, { start: s.start, end: s.end }));
     }
     const lastEnd = [end, ...followers.map((f) => f.after.end)].reduce((m, x) => (x > m ? x : m));
     const margin: LevelMargin = finish !== null && lastEnd > finish ? 'end' : followers.length > 0 ? 'total' : 'free';

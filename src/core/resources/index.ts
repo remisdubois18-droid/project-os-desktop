@@ -16,7 +16,7 @@
  *   comptée en charge, sans personne et sans coût.
  *
  * Données personnelles : le taux d'une personne dit sa rémunération ou le prix d'un prestataire, et tout coût le révèle
- * (coût ÷ charge). Ces fonctions sont pures ; c'est le service qui ne rend ni taux ni coût sans le droit (`resources.setRate`).
+ * (coût ÷ charge). Ces fonctions sont pures ; l'appelant ne les envoie ni à une IA ni au journal.
  */
 import { normalizeName } from '../domain/workcal-resolve';
 import { formatAmount } from '../finance/format';
@@ -60,8 +60,8 @@ export const NO_ASSIGNMENTS_SOURCE: ResourceAssignmentsSource = { forProject: ()
 
 /**
  * D-274, S1-D1 — lecteur interne des **taux enregistrés**, pour le réalisé valorisé (BAO-4, source S1 ; BAO-24 étape 2a). Le module
- * `resources` l'inscrit à l'ouverture de l'espace sous cette clé ; aucune méthode de l'API ni aucun écran ne l'expose. **Aucun contrôle
- * de droit ici** : seul le consommateur filtre. `rates` : les taux d'aujourd'hui, chaque `personId` déjà résolu (personne absorbée →
+ * `resources` l'inscrit à l'ouverture de l'espace sous cette clé ; aucune méthode de l'API ni aucun écran ne l'expose.
+ * `rates` : les taux d'aujourd'hui, chaque `personId` déjà résolu (personne absorbée →
  * personne gardée ; personne retirée : absente) ; `resolvePerson` : personne de la liste d'aujourd'hui → elle-même ; sinon `null` (règle
  * D4 : les temps d'une personne absorbée suivent par le port `personMerged`, jamais par l'empreinte).
  * Jamais d'erreur : `null`.

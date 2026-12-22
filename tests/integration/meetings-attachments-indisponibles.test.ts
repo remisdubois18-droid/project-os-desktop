@@ -16,7 +16,6 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
-import { MeetingService } from '../../src/backend/modules/meetings/service';
 import type { ModuleContext } from '../../src/backend/modules/types';
 import type { Attachment } from '../../src/core/contracts/api/meetings';
 import { PosError } from '../../src/core/contracts/errors';
@@ -241,21 +240,33 @@ describe('REP-20261009-2130 — état du fichier d’une pièce jointe, relevé 
     expect(added!.data).toMatchObject({ attachmentId: att.id, fileName: 'annexe.txt' });
   });
 
-  it('document invité inchangé : métadonnées seules des pièces jointes (ni état ni chemin)', async () => {
+  it('copies de réunion déjà reçues (ancien espace partagé) : listées et lisibles ; une copie illisible est signalée', async () => {
     env = testEnv();
-    const { a, wsDir, meetingId } = await meeting();
-    const { att, sha } = await attach(a, meetingId, 'annexe.txt', 'PIECE-INVITEE');
-    unlinkSync(join(wsDir, ...att.relativePath.split('/')));
+    const { a, meetingId } = await meeting();
+    expect(await a.call('meetings.listInvited', {})).toEqual([]);
+    const { projectId } = (await a.call('meetings.get', { meetingId })).meeting;
+    const doc = {
+      meetingId, projectId, projectName: 'Alpha', title: 'Réunion reçue', date: '2026-10-10', meetingTypeLabel: 'Réunion', category: null, generalNotes: '', agenda: [],
+      participants: [{ position: 1, name: 'Ève', role: null, attendance: 'present', member: true }],
+      attachments: [], produced: [], minutesDraft: null, minutesVersions: [], computedAt: '2026-10-11T08:00:00.000Z',
+    };
+    const db = a.requireSession().db;
+    db.exec('CREATE TABLE sync_copy_documents (kind TEXT, id TEXT, document TEXT)');
+    db.run("INSERT INTO sync_copy_documents VALUES ('meeting', ?, ?), ('meeting', 'illisible', '{}')", meetingId, JSON.stringify(doc));
+    const list = await a.call('meetings.listInvited', {});
+    expect(list).toHaveLength(2);
+    expect(list.find((x) => x.meetingId === meetingId)).toMatchObject({ title: 'Réunion reçue', projectName: 'Alpha' });
+    expect(list.find((x) => x.meetingId === 'illisible')).toMatchObject({ unreadable: true });
+    expect(await a.call('meetings.getGuestCopy', { meetingId })).toEqual(doc);
+  });
 
-    const svc = a.requireSession().service('meetings', (s) => new MeetingService(s));
-    const doc = svc.guestDocument(meetingId);
-    expect(doc).not.toBeNull();
-    expect(doc!.attachments).toEqual([{ id: att.id, fileName: 'annexe.txt', size: att.size, sha256: sha }]);
-    // Contrat invité figé : ni état ni chemin ne sortent — `file` reste une donnée propre au poste.
-    expect(Object.keys(doc!.attachments[0]!).sort()).toEqual(['fileName', 'id', 'sha256', 'size']);
-    const json = JSON.stringify(doc);
-    for (const forbidden of ['absolutePath', 'relativePath', 'restorable', 'files/meetings']) {
-      expect(json, forbidden).not.toContain(forbidden);
-    }
+  it('participant gardé avec un ancien compte relié (colonne `account_id`) : lu et modifiable par son nom, colonne inchangée', async () => {
+    env = testEnv();
+    const { a, meetingId } = await meeting();
+    const p = await a.call('meetings.addParticipant', { meetingId, name: 'Ève' });
+    const db = a.requireSession().db;
+    db.run("UPDATE meeting_participants SET account_id = 'ancien-compte' WHERE id = ?", p.id);
+    expect(await a.call('meetings.updateParticipant', { id: p.id, name: 'Ève Martin', attendance: 'present' })).toMatchObject({ name: 'Ève Martin', attendance: 'present' });
+    expect(db.get<{ account_id: string }>('SELECT account_id FROM meeting_participants WHERE id = ?', p.id)!.account_id).toBe('ancien-compte');
   });
 });

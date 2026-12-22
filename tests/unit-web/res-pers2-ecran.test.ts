@@ -34,7 +34,7 @@ vi.mock('../../src/renderer/components/toast', () => ({ useToast: () => ({ succe
 
 const { PeopleList } = await import('../../src/renderer/features/people/PeopleList');
 const LIST = {
-  people: [{ id: 'p1', name: 'Ana Presta', accountId: null, aliases: [{ name: 'A. Presta', confirmedAt: '2026-10-05T08:00:00.000Z', confirmedBy: 'Rita Chef' }] }],
+  people: [{ id: 'p1', name: 'Ana Presta', aliases: [{ name: 'A. Presta', confirmedAt: '2026-10-05T08:00:00.000Z', confirmedBy: 'Rita Chef' }] }],
   distinct: [{ names: ['J. Martin', 'Jean Martin'], decidedAt: '2026-10-05T08:00:00.000Z', decidedBy: 'Rita Chef' }],
 };
 function render(list: unknown, error: unknown = null): string {

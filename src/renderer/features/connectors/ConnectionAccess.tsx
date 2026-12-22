@@ -4,8 +4,7 @@
  * (défaut) ou application par politique dans un périmètre explicite, les opérations sensibles restant confirmées — et
  * application selon la politique.
  *
- * Tranche CF-E0 (fiche `connecteurs-familles` v11) : bandeau d'équipe près de l'application par politique ; le compte
- * rendu de `connectors.run` cite les lignes signalées ou en erreur de `runResult.analysis` (lignes rendues, jamais le
+ * Le compte rendu de `connectors.run` cite les lignes signalées ou en erreur de `runResult.analysis` (lignes rendues, jamais le
  * texte des raisons), qui ne sont pas traitées par la politique.
  */
 import { useId, useState } from 'react';
@@ -203,8 +202,8 @@ export function ConnectionAccess({ connection, onChanged }: { connection: Connec
 
 /**
  * Compte rendu d'une application par politique (`connectors.run`) : appliquée ou non, puis les lignes signalées ou en
- * erreur de `runResult.analysis`, que la politique n'a pas traitées (tranche CF-E0). Les lignes citées sont calculées
- * à partir des lignes rendues (filtrées par le contrôle d'accès), jamais à partir du texte des raisons.
+ * erreur de `runResult.analysis`, que la politique n'a pas traitées . Les lignes citées sont calculées
+ * à partir des lignes rendues, jamais à partir du texte des raisons.
  */
 export function PolicyRunReport({ runResult }: { runResult: ConnectorPolicyRun }) {
   const pending = policyPendingMessage(runResult.analysis.rows);

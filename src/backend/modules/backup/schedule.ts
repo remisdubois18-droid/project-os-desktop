@@ -845,15 +845,11 @@ export const SCHEDULE_FIRST_PASS_MS = 2 * 60 * 1000;
 export const MISSED_AFTER_MS = 2 * SCHEDULE_TICK_MS;
 /** Rythme par défaut proposé à l'écran : vendredi à 12:00 (décision par défaut de la fiche P8b). */
 export const DEFAULT_RHYTHM: ScheduleRhythm = { kind: 'weekly', day: 5, time: '12:00' };
-/** Un refus de droit n'est retracé au journal qu'une fois par heure et par compte (le minuteur passe toutes les 5 minutes). */
-const DENIAL_RETRACE_MS = 60 * 60 * 1000;
 
 const STATUS_MESSAGES: Record<Exclude<ScheduleStatus, 'off' | 'ready'>, string> = {
   'vault-locked': 'Le coffre du poste est verrouillé : déverrouillez-le (« Coffre à mots de passe »). Aucune sauvegarde programmée n’est faite tant qu’il l’est ; elle reprend dès son déverrouillage.',
   'vault-unusable':
     'Le mot de passe de la sauvegarde programmée ne peut pas être gardé ni relu : aucun coffre chiffré n’est utilisable sur ce poste (ou le stockage en clair a été accepté). Ouvrez « Coffre à mots de passe », créez ou déclarez un coffre chiffré, puis refaites le réglage.',
-  'other-account': 'Cette sauvegarde a été programmée par un autre compte : seul ce compte la déclenche sur ce poste. Refaites le réglage avec votre compte pour la reprendre.',
-  'not-allowed': 'Votre compte n’a pas le droit de créer des sauvegardes de cet espace : la sauvegarde programmée est suspendue. Demandez le droit à un administrateur.',
   'other-host': 'Ce réglage a été fait sur un autre poste : il ne sauvegarde pas ici. Refaites le réglage sur ce PC.',
   moved: 'L’espace n’est plus dans le dossier où la sauvegarde avait été réglée (déplacé ou copié) : refaites le réglage.',
   unreadable: 'Le réglage de la sauvegarde programmée est illisible (une copie est gardée à côté) : refaites-le.',
@@ -902,8 +898,6 @@ interface Evaluated {
  * manuelle, une restauration ou un export. Le mot de passe n'est lu qu'au passage et n'est jamais écrit hors du coffre.
  */
 export class ScheduleRunner {
-  private readonly denials = new Map<string, number>();
-
   constructor(
     private readonly ctx: ModuleContext,
     private readonly ops: OperationTracker,
@@ -922,11 +916,6 @@ export class ScheduleRunner {
   private store = (): ScheduleStore => new ScheduleStore(this.ctx.app.opts.settingsDir, this.now, this.host);
 
   /* ---------------------------------------------------------------- contexte */
-
-  private async accountId(): Promise<string | null> {
-    // V1 sans comptes (D-312) : profil du poste.
-    return this.ctx.app.profile().id;
-  }
 
   private async vaultState(): Promise<ScheduleVault> {
     let hasVault = true;
@@ -951,28 +940,9 @@ export class ScheduleRunner {
     if (!entry) return { ...base, status: 'off' };
     if (!sameHost(entry.host, this.store().host)) return { ...base, status: 'other-host' };
     if (entry.workspaceDir !== realPathOf(session.info.directory)) return { ...base, status: 'moved' };
-    if ((await this.accountId()) !== entry.accountId) return { ...base, status: 'other-account' };
     if (vault === 'locked') return { ...base, status: 'vault-locked' };
     if (vault !== 'usable') return { ...base, status: 'vault-unusable' };
     return { ...base, status: 'ready' };
-  }
-
-  /** Droit de sauvegarder pour le compte courant (mode équipe) ; refus retracé au plus une fois par heure. */
-  private async allowed(entry: ScheduleEntry): Promise<boolean> {
-    const key = `${this.ctx.requireSession().info.id}:${entry.accountId}`;
-    const until = this.denials.get(key);
-    if (until !== undefined && until > this.now().getTime()) return false;
-    try {
-      await this.ctx.app.checkAccess('backup.create', { destination: entry.destination });
-      this.denials.delete(key);
-      return true;
-    } catch (e) {
-      if (PosError.is(e) && e.code === 'FORBIDDEN') {
-        this.denials.set(key, this.now().getTime() + DENIAL_RETRACE_MS);
-        return false;
-      }
-      throw e;
-    }
   }
 
   /* ---------------------------------------------------------------- lecture */
@@ -1116,7 +1086,7 @@ export class ScheduleRunner {
       return { entry: ev.status === 'newer' || ev.status === 'unreadable' ? null : ev.entry, running, now: this.now(), session: ev.session };
     } catch (e) {
       if (isVaultLockedError(e)) throw e;
-      // État du coffre ou du compte illisible : le réglage seul, sans promettre de date de remplacement.
+      // État du coffre illisible : le réglage seul, sans promettre de date de remplacement.
       const session = this.ctx.requireSession();
       const read = this.store().get(session.info.id, session.info.createdAt);
       return { entry: read.newer || read.unreadable ? null : read.entry, running: false, now: this.now(), session };
@@ -1156,8 +1126,7 @@ export class ScheduleRunner {
     if (p.password === undefined && this.ctx.secrets.get(key) === null) {
       throw new PosError('VALIDATION', 'Choisissez un mot de passe pour les sauvegardes programmées : sans lui les fichiers seraient illisibles, aucune récupération possible.');
     }
-    const accountId = await this.accountId();
-    if (accountId === null) throw new PosError('FORBIDDEN', 'Choisissez d’abord votre compte sur ce poste pour programmer une sauvegarde.');
+    const accountId = this.ctx.app.profile().id;
     const store = this.store();
     const previous = store.get(s.info.id, s.info.createdAt).entry;
     const at = this.now().toISOString();
@@ -1237,7 +1206,6 @@ export class ScheduleRunner {
     if (!isDue(ev.entry, this.now()).due) return 'idle';
     const unsaved = this.unsaved.get(unsavedKey(ev.session, ev.entry));
     if (unsaved && this.now().getTime() - unsaved.at < retryDelay(unsaved.streak)) return 'idle';
-    if (!(await this.allowed(ev.entry))) return 'idle';
     try {
       await this.pass(ev.session, ev.entry);
     } catch (e) {
@@ -1254,7 +1222,6 @@ export class ScheduleRunner {
     if (ev.status === 'off' || !ev.entry) throw new PosError('VALIDATION', 'Aucune sauvegarde programmée n’est réglée pour cet espace.');
     if (ev.status === 'vault-locked') throw vaultLockedError();
     if (ev.status !== 'ready') throw new PosError('VALIDATION', STATUS_MESSAGES[ev.status as Exclude<ScheduleStatus, 'off' | 'ready'>]);
-    if (!(await this.allowed(ev.entry))) throw new PosError('FORBIDDEN', STATUS_MESSAGES['not-allowed']);
     await this.pass(ev.session, ev.entry);
     return this.view();
   }

@@ -1,9 +1,9 @@
 /**
  * MANDAT-AUTONOMIE, tranche l3-4 (D-288 ; L3.7-b, L3.8-d, S31, L2bis-B9) — noyau pur.
  * - L3.7-b : `committeeIndicators`, seule mise en indicateurs de comité des mesures de l'encart « Avancement » (valeur, unité, date
- *   d'arrêté, règle, exclusions, sources lisibles) ; donnée absente dite, jamais 0 ; lecteur partiel dit ; auteur partiel « à compléter ».
- * - Valeurs figées : mesures de la charge et pièces gardées par `buildReportFrozen` (schéma du contrat), réduites au lecteur par
- *   `readableFrozen` (mesures tues à qui ne lit pas chaque élément, pièces non lues retirées).
+ *   d'arrêté, règle, exclusions, sources lisibles) ; donnée absente dite, jamais 0 ; auteur partiel d'un point ancien « à compléter ».
+ * - Valeurs figées : mesures de la charge et pièces gardées par `buildReportFrozen` (schéma du contrat), relues par
+ *   `readableFrozen` (éléments et pièces supprimés depuis retirés).
  * - L2bis-B9 et diaporama d'un point : options de `reportDeckSlides` (retards inconnus, colonne « Responsable », décisions figées
  *   reliées, indicateurs, pièces) composées par `pointDeckInput` ; plus aucune adaptation après coup par le titre.
  * - Fichiers Word et PDF : `pointAnnexBlocks` (indicateurs et pièces à la suite du texte).
@@ -20,7 +20,6 @@ import {
   committeeIndicators,
   INDICATOR_AUTHOR_PARTIAL,
   INDICATOR_MEASURES_NOT_KEPT,
-  INDICATOR_MEASURES_WITHHELD,
   frozenCockpit,
   pieceLines,
   pointAnnexBlocks,
@@ -46,7 +45,7 @@ const loadMeasures: ReportFrozenMeasures = {
 
 describe('mandat-l3-4 — L3.7-b : indicateurs de comité (fonction unique)', () => {
   it('recette 1 j / 9 j : 50 % des actions, 10 % de la charge ; chaque indicateur a unité, date d’arrêté, règle, exclusions et sources', () => {
-    const set = committeeIndicators({ asOf: '2027-01-14', progress: [actions], measures: loadMeasures, readerPartial: false });
+    const set = committeeIndicators({ asOf: '2027-01-14', progress: [actions], measures: loadMeasures });
     expect(set.asOf).toBe('2027-01-14');
     expect(set.indicators.map((i) => i.key)).toEqual(['termines:action', 'part-charge', 'charge-realisee', 'reste']);
     const [done, share, actual, rest] = set.indicators;
@@ -72,10 +71,10 @@ describe('mandat-l3-4 — L3.7-b : indicateurs de comité (fonction unique)', ()
       { id: 'a2', projectId: 'p', typeKey: 'action', ref: 'A-2', title: 'Réaliser', state: 'a_faire', fields: { charge: 9 }, parentId: null, rank: 'b' },
     ] as unknown as Item[];
     const live = computeProgressMeasures(def, items, null);
-    const frozen = buildReportFrozen(def, items, { reportDate: '2027-01-14', phase: null, risks: null, baselineGaps: null, author: { scope: null, everyItem: true }, measures: live });
+    const frozen = buildReportFrozen(def, items, { reportDate: '2027-01-14', phase: null, risks: null, baselineGaps: null, measures: live });
     expect(reportFrozenSchema.parse(frozen)).toEqual(frozen);
-    const a = committeeIndicators({ asOf: '2027-01-14', progress: live.done, measures: live, readerPartial: false });
-    const b = pointIndicators(frozen, items.map((i) => ({ id: i.id, ref: i.ref, title: i.title, typeKey: i.typeKey, category: i.state === 'terminee' ? 'done' : 'todo', due: null })) as ReportSnapshotItem[], false);
+    const a = committeeIndicators({ asOf: '2027-01-14', progress: live.done, measures: live });
+    const b = pointIndicators(frozen, items.map((i) => ({ id: i.id, ref: i.ref, title: i.title, typeKey: i.typeKey, category: i.state === 'terminee' ? 'done' : 'todo', due: null })) as ReportSnapshotItem[]);
     expect(b).toEqual(a);
     // Tableau « Temps » non lu : réalisé et reste dits non lus, jamais « 0 j ».
     const unread = a.indicators.find((i) => i.key === 'charge-realisee')!;
@@ -83,27 +82,24 @@ describe('mandat-l3-4 — L3.7-b : indicateurs de comité (fonction unique)', ()
     expect(unread.missing).toMatch(/n’ont pas pu être lus/);
   });
 
-  it('données absentes : méthode sans charge, mesures non conservées (point ancien), mesures tues au lecteur partiel ; reste inconnu dit', () => {
-    const noLoad = committeeIndicators({ asOf: '2027-01-14', progress: [actions], measures: { ...loadMeasures, unit: null, loadShare: { status: 'na', reason: WBS_NO_LOAD_TEXT } }, readerPartial: false });
+  it('données absentes : méthode sans charge, mesures non conservées (point ancien) ; reste inconnu dit', () => {
+    const noLoad = committeeIndicators({ asOf: '2027-01-14', progress: [actions], measures: { ...loadMeasures, unit: null, loadShare: { status: 'na', reason: WBS_NO_LOAD_TEXT } } });
     expect(noLoad.indicators.map((i) => i.key)).toEqual(['termines:action']);
     expect(noLoad.notes).toEqual([WBS_NO_LOAD_TEXT]);
-    const old = committeeIndicators({ asOf: '2027-01-14', progress: [actions], measures: undefined, readerPartial: false });
+    const old = committeeIndicators({ asOf: '2027-01-14', progress: [actions], measures: undefined });
     expect(old.indicators.map((i) => i.key)).toEqual(['termines:action']);
     expect(old.notes).toEqual([INDICATOR_MEASURES_NOT_KEPT]);
-    const withheld = committeeIndicators({ asOf: '2027-01-14', progress: [actions], measures: null, readerPartial: true });
-    expect(withheld.notes).toEqual([INDICATOR_MEASURES_WITHHELD]);
-    expect(JSON.stringify(withheld)).not.toContain('10 j');
-    // Lecteur partiel : les sources le disent.
-    expect(withheld.indicators[0]!.sources).toEqual(['éléments « Actions » que votre compte lit (2)']);
+    const nulled = committeeIndicators({ asOf: '2027-01-14', progress: [actions], measures: null });
+    expect(nulled.notes).toEqual([INDICATOR_MEASURES_NOT_KEPT]);
     // Reste inconnu : exclusion dite ; tous annulés : raison, jamais « 0 % ».
-    const unknown = committeeIndicators({ asOf: '2027-01-14', progress: [{ ...actions, done: 0, cancelled: 2, open: 0, ratio: null }], measures: { ...loadMeasures, remaining: { status: 'ok', value: 9, unknown: 1 } }, readerPartial: false });
+    const unknown = committeeIndicators({ asOf: '2027-01-14', progress: [{ ...actions, done: 0, cancelled: 2, open: 0, ratio: null }], measures: { ...loadMeasures, remaining: { status: 'ok', value: 9, unknown: 1 } } });
     expect(unknown.indicators.find((i) => i.key === 'reste')!.exclusions).toEqual([unknownRemainingText(1)]);
     expect(unknown.indicators[0]).toMatchObject({ value: null, exclusions: ['2 éléments annulés'] });
     expect(unknown.indicators[0]!.missing).toMatch(/annulés/);
   });
 
   it('auteur qui ne lisait pas tout (R1) : toutes les valeurs « à compléter », aucune phrase de ses mesures', () => {
-    const set = committeeIndicators({ asOf: '2027-01-14', progress: [actions], measures: { ...loadMeasures, notes: ['phrase de l’auteur'] }, readerPartial: false, authorPartial: true });
+    const set = committeeIndicators({ asOf: '2027-01-14', progress: [actions], measures: { ...loadMeasures, notes: ['phrase de l’auteur'] }, authorPartial: true });
     for (const i of set.indicators) expect(i, i.key).toMatchObject({ value: null, detail: null, missing: INDICATOR_AUTHOR_PARTIAL });
     expect(set.notes).toEqual([]);
   });
@@ -132,7 +128,7 @@ const snapshot: ReportSnapshotItem[] = [
   { id: 'a2', ref: 'A2', title: 'Cadrer', typeKey: 'action', category: 'done', due: null },
 ];
 
-describe('mandat-l3-4 — valeurs figées réduites au lecteur (L3.7-b, L3.8-d)', () => {
+describe('mandat-l3-4 — valeurs figées relues (L3.7-b, L3.8-d)', () => {
   it('schéma du contrat : mesures et pièces acceptées ; mesure abîmée refusée ; point sans elles toujours valide', () => {
     expect(reportFrozenSchema.parse(frozenPoint)).toEqual(frozenPoint);
     const { measures: _m, pieces: _p, ...older } = frozenPoint;
@@ -141,39 +137,34 @@ describe('mandat-l3-4 — valeurs figées réduites au lecteur (L3.7-b, L3.8-d)'
     expect(reportFrozenSchema.safeParse({ ...frozenPoint, pieces: [{ id: 'doc', ref: '', title: 'Plan', version: 1, contenu: 'copie' }] }).success).toBe(false);
   });
 
-  it('lecteur qui ne lit pas chaque élément : mesures tues (null) ; méthode sans charge : rien à taire ; pièce non lue retirée', () => {
+  it('mesures du jour du point gardées même après une suppression ; pièce supprimée retirée et comptée ; point plus ancien : aucune clé ajoutée', () => {
     const all = new Set(['a1', 'a2', 'd1', 'doc']);
-    expect(readableFrozen(frozenPoint, all, { risks: true, baseline: true, whole: { snapshot } }).measures).toEqual(loadMeasures);
-    const partial = readableFrozen(frozenPoint, new Set(['a1', 'a2']), { risks: true, baseline: true });
-    expect(partial.measures).toBeNull();
+    expect(readableFrozen(frozenPoint, all, { risks: true, baseline: true }, snapshot).measures).toEqual(loadMeasures);
+    const partial = readableFrozen(frozenPoint, new Set(['a1', 'a2']), { risks: true, baseline: true }, snapshot);
+    expect(partial.measures).toEqual(loadMeasures);
     expect(partial.pieces).toEqual([]);
-    const noLoad = { ...frozenPoint, measures: { ...loadMeasures, unit: null } };
-    expect(readableFrozen(noLoad, all, { risks: true, baseline: true }).measures).toEqual(noLoad.measures);
+    expect(partial.piecesRemoved).toBe(1);
     // Point d'avant la tranche : pas de clé ajoutée (mesures « non conservées »).
     const { measures: _m, pieces: _p, ...older } = frozenPoint;
-    const r = readableFrozen(older, all, { risks: true, baseline: true, whole: { snapshot } });
+    const r = readableFrozen(older, all, { risks: true, baseline: true }, snapshot);
     expect('measures' in r).toBe(false);
     expect('pieces' in r).toBe(false);
     expect('piecesRemoved' in r).toBe(false);
   });
 
-  it('relecture R2, R3 : lecteur de tout le projet, supprimés compris — comptes sur le cliché entier, pièce supprimée comptée (sans titre) ; autre lecteur : comptes réduits, rien dit', () => {
-    // Après le point, « a2 » (terminée) et le document sont supprimés : ils ne sont plus dans la liste du lecteur.
+  it('relecture R2, R3 : éléments supprimés depuis — comptes sur le cliché entier, pièce supprimée comptée (sans titre)', () => {
+    // Après le point, « a2 » (terminée) et le document sont supprimés : ils ne sont plus dans la liste du projet.
     const live = new Set(['a1', 'd1']);
-    const whole = readableFrozen(frozenPoint, live, { risks: true, baseline: true, whole: { snapshot } });
+    const whole = readableFrozen(frozenPoint, live, { risks: true, baseline: true }, snapshot);
     expect(whole.wholeProgress).toEqual([{ typeKey: 'action', label: 'Actions', total: 2, done: 1, cancelled: 0, open: 1, ratio: 0.5 }]);
     expect(whole.pieces).toEqual([]);
     expect(whole.piecesRemoved).toBe(1);
     const reduced = readableSnapshot(snapshot, live);
     expect(frozenCockpit(whole, reduced).progress).toEqual(whole.wholeProgress);
-    expect(pointIndicators(whole, reduced, false)!.indicators[0]).toMatchObject({ value: '50 %', detail: '1 sur 2' });
+    expect(pointIndicators(whole, reduced)!.indicators[0]).toMatchObject({ value: '50 %', detail: '1 sur 2' });
     expect(pieceLines(whole.pieces, whole.piecesRemoved)).toEqual(['1 pièce supprimée depuis le point']);
     // Rien de supprimé : aucune clé ajoutée (réponse d'avant), les comptes réduits sont les mêmes.
-    expect('wholeProgress' in readableFrozen(frozenPoint, new Set(['a1', 'a2', 'd1', 'doc']), { risks: true, baseline: true, whole: { snapshot } })).toBe(false);
-    const other = readableFrozen(frozenPoint, live, { risks: true, baseline: true });
-    expect('wholeProgress' in other).toBe(false);
-    expect('piecesRemoved' in other).toBe(false);
-    expect(pointIndicators(other, reduced, true)!.indicators[0]).toMatchObject({ value: '0 %', detail: '0 sur 1', sources: ['éléments « Actions » que votre compte lit (1)'] });
+    expect('wholeProgress' in readableFrozen(frozenPoint, new Set(['a1', 'a2', 'd1', 'doc']), { risks: true, baseline: true }, snapshot)).toBe(false);
   });
 
   it('valeurs rendues seulement : `wholeProgress` et `piecesRemoved` ne sont jamais gardées (schéma enregistré strict)', () => {
@@ -188,7 +179,7 @@ const context = buildCommunicationContext({ projectName: 'Alpha', today: '2027-0
 
 describe('mandat-l3-4 — diaporama d’un point par options (L2bis-B9)', () => {
   it('décisions figées du point reliées à leurs objets ; retards sans colonne « Responsable » ; indicateurs et pièces', () => {
-    const indicators = pointIndicators(frozenPoint, snapshot, false);
+    const indicators = pointIndicators(frozenPoint, snapshot);
     const slides = reportDeckSlides({ projectLabel: 'Alpha', reportDate: '2027-01-14', context, ...pointDeckInput(frozenPoint, snapshot, indicators) });
     const decision = slides.find((s) => s.title === 'Décisions attendues')!;
     expect(decision).toMatchObject({ kind: 'decision', decisions: [{ id: 'd1', ref: 'D1', label: 'Choisir l’hébergeur', status: 'À décider', date: '2027-01-20', decider: null }] });
@@ -225,14 +216,14 @@ describe('mandat-l3-4 — diaporama d’un point par options (L2bis-B9)', () => 
 
   it('méthode sans charge : la tuile porte l’avancement, aucune diapositive d’indicateurs de plus', () => {
     const f = { ...frozenPoint, measures: { ...loadMeasures, unit: null, loadShare: { status: 'na' as const, reason: WBS_NO_LOAD_TEXT } }, pieces: [] };
-    const slides = reportDeckSlides({ projectLabel: 'Alpha', reportDate: '2027-01-14', context, ...pointDeckInput(f, snapshot, pointIndicators(f, snapshot, false)) });
+    const slides = reportDeckSlides({ projectLabel: 'Alpha', reportDate: '2027-01-14', context, ...pointDeckInput(f, snapshot, pointIndicators(f, snapshot)) });
     expect(slides).toHaveLength(10);
   });
 });
 
 describe('mandat-l3-4 — Word et PDF d’un point : indicateurs et pièces à la suite du texte', () => {
   it('photographie datée du jour du point, une ligne par indicateur, puis les pièces ; rien pour un point à l’historique incomplet', () => {
-    const blocks = pointAnnexBlocks(pointIndicators(frozenPoint, snapshot, false), frozenPoint);
+    const blocks = pointAnnexBlocks(pointIndicators(frozenPoint, snapshot), frozenPoint);
     expect(blocks[0]).toEqual({ type: 'heading', text: 'Indicateurs du comité — photographie du 14/01/2027' });
     expect(blocks[1]).toMatchObject({ type: 'bullets' });
     expect(blocks[1]!.type === 'bullets' && blocks[1]!.items[0]).toBe(

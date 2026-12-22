@@ -65,7 +65,7 @@ export function otherUnitText(count: number, unit: string): string | null {
     : `${count} temps ont été saisis dans une autre unité que celle de la méthode (« ${unit} ») : ils ne sont ni comptés ni convertis.`;
 }
 
-/** Refus unique d'un élément inconnu, supprimé, d'un autre projet ou non lu : le même message, aucun signe d'existence. */
-export const UNKNOWN_ITEM = 'Élément introuvable dans ce projet, ou que vous ne lisez pas : aucun temps n’est enregistré.';
-/** Refus unique d'un projet inconnu, supprimé ou non lu. */
-export const UNKNOWN_PROJECT = 'Projet introuvable, ou que vous ne lisez pas.';
+/** Refus unique d'un élément inconnu, supprimé ou d'un autre projet. */
+export const UNKNOWN_ITEM = 'Élément introuvable dans ce projet : aucun temps n’est enregistré.';
+/** Refus unique d'un projet inconnu ou supprimé. */
+export const UNKNOWN_PROJECT = 'Projet introuvable.';

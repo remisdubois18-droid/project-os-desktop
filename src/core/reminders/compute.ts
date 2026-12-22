@@ -1,11 +1,7 @@
 /**
- * Rappels du jour (A4, UC-15, UC-20, UC-29) : calcul pur, sans lecture ni écriture. Les retards et les décisions
- * attendues viennent de `computeCockpit` (aucune seconde règle de retard) ; les échéances proches, les jalons et les
- * réunions s'y ajoutent. Un élément n'apparaît qu'une fois, dans le premier groupe qui le concerne :
- * « En retard », « Jalons », « Réunions », « Échéances proches », « Décisions à prendre », puis « Échéances des
- * modules » (BAO-11 : aides de la liste fermée `MODULE_DEADLINES`, chacune sous le droit de lecture qu'elle exige). Les
- * nombres de la notification de bureau sont ceux de ce calcul : une seule fonction pour le centre et la notification
- * (six nombres, `modules` compris).
+ * Rappels du jour (A4, UC-15, UC-20, UC-29) : calcul pur. Retards et décisions viennent de `computeCockpit`, une seule règle de retard.
+ * Un élément n'apparaît que dans le premier groupe qui le concerne ; les échéances des modules (`MODULE_DEADLINES`) viennent en dernier.
+ * Le centre et la notification de bureau prennent leurs nombres ici.
  */
 import { withProjectCode } from '../domain/qualified-ref';
 import type { DependencyConflictKind, DependencyEdge } from '../contracts/api/portfolio';
@@ -19,10 +15,10 @@ import { calendarFor, type WorkcalCalendars } from '../domain/workcal-resolve';
 import type { WorkCalendar } from '../domain/workdays';
 import { riskReviewDeadlines } from '../raid/review';
 import { procurementNoticeDeadlines } from '../procurement/reminders';
-import type { ModuleDeadlineEntry } from './module-deadlines';
+import type { ModuleDeadlineHelper } from './module-deadlines';
 import { assigneeOf, reminderWork, SOON_DAYS, type CalendarOfPerson, type ReminderWork } from './work';
 
-export type { ModuleDeadline, ModuleDeadlineEntry, ModuleDeadlineHelper } from './module-deadlines';
+export type { ModuleDeadline, ModuleDeadlineHelper } from './module-deadlines';
 export { assigneeOf, reminderWork, SOON_DAYS, type CalendarOfPerson, type ReminderWork } from './work';
 
 /** Réunions rappelées : aujourd'hui et le prochain jour de travail (« demain » compté en jours de travail ; à ratifier). */
@@ -75,11 +71,6 @@ export interface ReminderProject {
    * des jours portés par un prêt illisible) : les lignes de ce projet restent en jours du calendrier ; **une fonction**, ce calendrier (projet tenu par un prêt).
    */
   calendarOf?: CalendarOfPerson | null;
-  /**
-   * Droits de lecture du compte dans ce projet, tels que l'écran les a déjà lus (aucun appel de plus) : une aide « échéances des modules »
-   * n'est appelée que si le droit qu'elle exige (`ModuleDeadlineEntry.needs`) est acquis. **Absent** : aucune restriction (calcul pur, hors équipe).
-   */
-  canRead?: (method: string) => boolean;
 }
 
 export interface ReminderLine {
@@ -108,11 +99,8 @@ export interface Reminders {
   total: number;
 }
 
-/**
- * Liste fermée des aides « échéances des modules », dans l'ordre d'appel, chacune avec le droit de lecture qu'elle exige
- * (`ReminderProject.canRead`). Types : `module-deadlines.ts`. Un module ajoute ici une ligne, rien d'autre.
- */
-export const MODULE_DEADLINES: readonly ModuleDeadlineEntry[] = [{ needs: 'risks.register', helper: riskReviewDeadlines }, { needs: 'procurement.summary', helper: procurementNoticeDeadlines }];
+/** Aides « échéances des modules », dans l'ordre d'appel. Un module ajoute ici une ligne, rien d'autre. */
+export const MODULE_DEADLINES: readonly ModuleDeadlineHelper[] = [riskReviewDeadlines, procurementNoticeDeadlines];
 
 const REF_ORDER = new Intl.Collator('fr', { numeric: true });
 
@@ -226,9 +214,7 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
     }
 
     // 6. Échéances des modules : les aides de `MODULE_DEADLINES`, après tous les autres groupes.
-    // Une aide dont le droit manque dans ce projet n'est pas appelée : ni ligne, ni nombre.
-    for (const { needs, helper } of MODULE_DEADLINES) {
-      if (p.canRead && !p.canRead(needs)) continue;
+    for (const helper of MODULE_DEADLINES) {
       for (const d of helper(def, items, today, calOf)) {
         if (placed.has(d.item.id) || !byId.has(d.item.id)) continue;
         add('modules', d.item, d.date);

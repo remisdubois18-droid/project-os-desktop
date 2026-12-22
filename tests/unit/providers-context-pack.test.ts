@@ -7,7 +7,7 @@ import { buildContextPack, CONTEXT_MAX_CHARS, CONTEXT_MAX_ITEMS, type PackItem, 
 
 const item = (prefix: string, n: number, over: Partial<PackItem> = {}): PackItem => ({ id: `${prefix}-id-${n}`, ref: `${prefix}-${n}`, title: `Titre ${prefix} ${n}`, state: 'ouvert', phase: 'Réalisation', dates: [], ...over });
 const list = (prefix: string, count: number): PackItem[] => Array.from({ length: count }, (_, i) => item(prefix, i + 1));
-const type = (key: string, label: string, items: PackItem[], readEntire = true): PackType => ({ key, label, readEntire, items });
+const type = (key: string, label: string, items: PackItem[]): PackType => ({ key, label, items });
 const base = { project: { name: 'Alpha', phase: 'Réalisation' }, question: 'Quelles actions bloquent le jalon Recette ?' };
 const pack = (types: PackType[], extra: Record<string, unknown> = {}) => buildContextPack({ ...base, types, ...extra });
 
@@ -40,37 +40,6 @@ describe('contenu envoyé', () => {
     const b = pack([type('action', 'Action', [item('A', 1), item('A', 3)]), type('risque', 'Risque', [item('R', 1), item('R', 2)])], { token: 'abcdef0123456789' });
     expect(a.entries.map((e) => e.ref)).toEqual(['A-1', 'A-3', 'R-1', 'R-2']);
     expect(b.entries.map((e) => e.ref)).toEqual(a.entries.map((e) => e.ref));
-  });
-});
-
-describe('types non lisibles en entier (A1)', () => {
-  it('un type non lisible est nommé, `count` nul, et aucun de ses titres ni références ne part (recherche brute)', () => {
-    const secret = [item('R', 1, { title: 'TITRE-RISQUE-CONFIDENTIEL-1' }), item('R', 2, { title: 'TITRE-RISQUE-CONFIDENTIEL-2' })];
-    const p = pack([type('action', 'Action', list('A', 2)), type('risque', 'Risque', secret, false)]);
-    expect(p.notSent).toEqual([{ label: 'Risque', reason: 'unreadable', count: null }]);
-    expect(p.sent).toEqual([{ label: 'Action', count: 2 }]);
-    for (const w of ['TITRE-RISQUE-CONFIDENTIEL-1', 'TITRE-RISQUE-CONFIDENTIEL-2', 'R-1', 'R-2', 'R-id-1', 'Risque']) {
-      expect(p.text).not.toContain(w);
-      expect(JSON.stringify(p.entries)).not.toContain(w);
-    }
-    expect(p.partialNotice).toContain('Réponse fondée sur un contexte partiel');
-    expect(p.partialNotice).toContain('Risque');
-    expect(p.partialNotice).toContain('non lisible en entier');
-    expect(p.partialNotice).not.toMatch(/\d/); // jamais un nombre d'objets illisibles
-  });
-
-  it('le même type, lu en entier par le compte : ses titres partent', () => {
-    const p = pack([type('risque', 'Risque', [item('R', 1, { title: 'TITRE-RISQUE-CONFIDENTIEL-1' })], true)]);
-    expect(p.text).toContain('TITRE-RISQUE-CONFIDENTIEL-1');
-    expect(p.notSent).toEqual([]);
-    expect(p.partialNotice).toBeNull();
-  });
-
-  it('aucun type lisible : rien n’est envoyé sauf le projet, tout est nommé', () => {
-    const p = pack([type('action', 'Action', list('A', 3), false), type('risque', 'Risque', list('R', 3), false)]);
-    expect(p.entries).toEqual([]);
-    expect(p.sent).toEqual([]);
-    expect(p.notSent.map((n) => n.label).sort()).toEqual(['Action', 'Risque']);
   });
 });
 
@@ -117,12 +86,12 @@ describe('bornes et coupure par type entier (A5)', () => {
     expect([0, 10]).toContain(count('J'));
   });
 
-  it('la mention de contexte partiel nomme les types au-delà des bornes, et celui non lisible', () => {
-    const p = pack([type('action', 'Action', list('A', 1200)), type('jalon', 'Jalon', list('J', 2)), type('risque', 'Risque', list('R', 2), false)]);
+  it('la mention de contexte partiel nomme les types au-delà des bornes, et eux seuls', () => {
+    const p = pack([type('action', 'Action', list('A', 1200)), type('jalon', 'Jalon', list('J', 2))]);
     expect(p.partialNotice).toMatch(/^Réponse fondée sur un contexte partiel/);
     expect(p.partialNotice).toContain('Action');
     expect(p.partialNotice).toContain('1200');
-    expect(p.partialNotice).toContain('Risque');
+    expect(p.partialNotice).not.toContain('Jalon');
     expect(p.notices).toContain(p.partialNotice);
   });
 });

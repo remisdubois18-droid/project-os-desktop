@@ -2,8 +2,7 @@
  * Interface des pièces jointes indisponibles (REP-20261009-2130) — rendu statique (`react-dom/server`,
  * harnais `tests/unit-web/`) : état par ligne (`data-file-state`), badge et message exacts, « Ouvrir »
  * jamais actif sans fichier, « Rétablir le fichier » / « Réessayer » selon l'état, titre de section.
- * Le rendu côté serveur ne charge pas `sync.status` : le texte « sans point » est le repli attendu.
- * Copie invitée : métadonnées seules, « Récupérer » tant que le fichier n'est pas posé (contrat K).
+ * Copie remise : nom et taille des pièces, jamais un bouton (le fichier n'est pas sur ce poste).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -146,7 +145,7 @@ describe('état du fichier d’une pièce jointe, par ligne (REP-20261009-2130)'
   });
 });
 
-describe('copie invitée : pièces en métadonnées, récupération explicite', () => {
+describe('copie remise : nom et taille des pièces seulement', () => {
   const doc: GuestMeetingDocument = {
     meetingId: 'mc1',
     projectId: 'pc1',
@@ -168,20 +167,21 @@ describe('copie invitée : pièces en métadonnées, récupération explicite', 
     computedAt: '2026-10-09T12:00:00Z',
   };
 
-  it('« Récupérer » par pièce, « Ouvrir » jamais avant récupération, aucun chemin local exposé', () => {
+  it('aucun bouton, phrase « pas sur ce poste », aucun chemin local exposé', () => {
     const html = renderToStaticMarkup(createElement(ToastProvider, null, createElement(GuestAttachments, { doc })));
     expect(html).toContain('Pièces jointes (2)');
-    expect(html.match(/Récupérer/g)!.length).toBeGreaterThanOrEqual(2);
-    expect(html).not.toContain('Ouvrir');
+    expect(html).toContain('note-amie.pdf');
+    expect(html).toContain('Ces fichiers ne sont pas sur ce poste.');
+    expect(html).not.toContain('<button');
     expect(html).not.toContain('files/meetings');
     expect(html).not.toContain('.contents');
     // Le document invité ne porte que les métadonnées : aucune clé d'état de fichier locale.
     for (const a of doc.attachments) expect(Object.keys(a).sort()).toEqual(['fileName', 'id', 'sha256', 'size']);
   });
 
-  it('aucune pièce : message explicite, pas de « Récupérer »', () => {
+  it('aucune pièce : message explicite', () => {
     const html = renderToStaticMarkup(createElement(ToastProvider, null, createElement(GuestAttachments, { doc: { ...doc, attachments: [] } })));
     expect(html).toContain('Aucune pièce jointe dans cette copie.');
-    expect(html).not.toContain('Récupérer');
+    expect(html).not.toContain('Ces fichiers ne sont pas');
   });
 });

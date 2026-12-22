@@ -1,10 +1,6 @@
 /**
- * Module backend « docreviews » — responsable : chantier BAO-21, étape 3 (circuit de visa d'un document ; UC-27, UC-36, UC-37,
- * UC-42). Migrations : identifiants `docreviews.NNNN_nom`. Méthodes d'API : `docReview.*` (contrat :
- * src/core/contracts/api/docReviews.ts).
- *
- * Le module n'importe pas `documents` : la version visée est lue par l'API (`ctx.app.call('documents.get', …)`), sous les droits
- * du compte de l'appel, à l'origine et au point. Aucun gestionnaire n'écrit dans un élément ni ne fait une transition.
+ * Module backend « docreviews » (BAO-21, étape 3) : circuit de visa d'un document. Contrat : src/core/contracts/api/docReviews.ts.
+ * La version visée est lue par `documents.get`, sans importer `documents`. Aucun gestionnaire n'écrit dans un élément.
  */
 import type { DocReviewsApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
@@ -23,7 +19,6 @@ function createDocReviewHandlers(ctx: ModuleContext): Handlers<keyof DocReviewsA
       const detail = await ctx.app.call('documents.get', { documentId: p.documentId });
       return service.open(p, detail);
     },
-    'docReview.giveVisa': (p) => c().giveVisa(p),
     'docReview.changeVisa': (p) => c().changeVisa(p),
     'docReview.inscribeVisa': (p) => c().inscribeVisa(p),
     'docReview.close': (p) => c().close(p.circuitId),

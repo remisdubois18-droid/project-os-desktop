@@ -21,7 +21,7 @@ const entry: ReplanEntry = {
   end: '2026-10-07',
   start: '2026-09-24',
   pace: { date: '2026-10-15', rhythm: 1, text: 'Au rythme prévu : …' },
-  capacity: { date: null, text: 'Selon la capacité : pas de proposition, capacité non lue (la charge du projet, rubrique « Charge », n’est pas lisible par ce compte).' },
+  capacity: { date: null, text: 'Selon la capacité : pas de proposition, capacité non lue (la lecture de la charge du projet, rubrique « Charge », a échoué).' },
   note: null,
 };
 const noop = () => undefined;

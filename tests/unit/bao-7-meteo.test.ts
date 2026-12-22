@@ -12,7 +12,6 @@ import {
   readableSnapshot,
   validateReportInput,
   WEATHER_CARD_EMPTY,
-  WEATHER_CARD_UNREAD,
   WEATHER_DISPLAY,
   weatherCardText,
   weatherText,
@@ -82,12 +81,6 @@ describe('BAO-7 — texte de l’encart « Météo du projet » (Demande BAO-16-
   it('aucun point : la phrase de l’encart vide, jamais un niveau inventé', () => {
     expect(WEATHER_CARD_EMPTY).toBe('Aucun point d’avancement.');
     expect(weatherCardText(null)).toEqual({ kind: 'empty', lines: ['Aucun point d’avancement.'] });
-  });
-  // Relance D-267, constat n1 : un compte qui ne lit pas la météo ne lit jamais « aucun point ».
-  it('compte qui ne lit pas la météo : la phrase « non lu », distincte de « aucun point »', () => {
-    expect(WEATHER_CARD_UNREAD).toBe('Votre compte ne lit pas la météo de ce projet.');
-    expect(weatherCardText('unread')).toEqual({ kind: 'unread', lines: ['Votre compte ne lit pas la météo de ce projet.'] });
-    expect(weatherCardText('unread').lines).not.toEqual(weatherCardText(null).lines);
   });
 });
 

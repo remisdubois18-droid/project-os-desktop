@@ -40,11 +40,9 @@ describe('groupe « Échéances des modules »', () => {
     expect(computeReminders([project()], TODAY).groups.map((g) => g.key)).toEqual(['overdue', 'milestones', 'meetings', 'soon', 'decisions', 'modules']);
   });
 
-  it('liste fermée : l’aide des revues de risques y est, avec le droit qu’elle exige', () => {
-    // Pas de longueur figée : un autre module (BAO-10) y ajoutera son aide.
-    const entry = MODULE_DEADLINES.find((e) => e.helper === riskReviewDeadlines);
-    expect(entry).toEqual({ needs: 'risks.register', helper: riskReviewDeadlines });
-    for (const e of MODULE_DEADLINES) expect([typeof e.needs, e.needs !== '', typeof e.helper]).toEqual(['string', true, 'function']);
+  it('liste fermée : l’aide des revues de risques y est', () => {
+    // Pas de longueur figée : BAO-10 y ajoute son aide.
+    expect(MODULE_DEADLINES).toContain(riskReviewDeadlines);
     const def = raidMethod({ riskReviews: [REVIEW] });
     const list = items();
     expect(riskReviewDeadlines(def, list, TODAY, departureCalendarOf).map((d) => d.item.ref)).toEqual(['RQ-5', 'RQ-1', 'RQ-2']); // en retard (10/11, 18/11), puis à faire
@@ -124,45 +122,6 @@ describe('sans aide de module ou sans bloc : résultat identique à aujourd’hu
       counts: { overdue: 0, milestones: 0, meetings: 0, soon: 0, decisions: 0, modules: 0 },
       total: 0,
     });
-  });
-});
-
-describe('droit exigé par une aide (relance 1 de l’étape 4) : sans `risks.register`, aucune revue', () => {
-  const others = ['overdue', 'milestones', 'meetings', 'soon', 'decisions'];
-
-  it('droit absent : groupe `modules` vide, les autres groupes et leur total inchangés', () => {
-    const asked: string[] = [];
-    const denied = computeReminders([project({ canRead: (m) => (asked.push(m), m !== 'risks.register') })], TODAY);
-    const without = computeReminders([project({ definition: raidMethod(false) })], TODAY);
-    expect(refs(denied, 'modules')).toEqual([]);
-    expect(denied.counts.modules).toBe(0);
-    // Même résultat qu'un projet sans bloc : ni ligne, ni nombre, ni total ne trahit une revue.
-    expect(denied).toEqual(without);
-    expect(denied.total).toBe(2); // RQ-5 (échéance proche) et D-1 (décision attendue), écrits à la main
-    for (const k of others) expect([k, refs(denied, k)]).toEqual([k, refs(without, k)]);
-    // Seuls les droits des aides de la liste fermée sont demandés (un par aide : `risks.register`, puis ceux qu'un module
-    // y ajoute, comme `procurement.summary` de BAO-10 étape 5) : aucune autre question posée au lecteur des droits.
-    expect([...new Set(asked)]).toEqual([...new Set(MODULE_DEADLINES.map((e) => e.needs))]);
-    expect(asked).toContain('risks.register');
-  });
-
-  it('droit présent : les revues sortent ; `canRead` absent (calcul pur, hors équipe) : aucune restriction', () => {
-    expect(refs(computeReminders([project({ canRead: () => true })], TODAY), 'modules')).toEqual(['RQ-1', 'RQ-2']);
-    expect(refs(computeReminders([project()], TODAY), 'modules')).toEqual(['RQ-1', 'RQ-2']);
-  });
-
-  it('le droit se lit projet par projet', () => {
-    const r = computeReminders([project({ id: 'p1', canRead: () => false }), project({ id: 'p2', name: 'Autre', canRead: () => true })], TODAY);
-    expect(r.groups.find((g) => g.key === 'modules')!.lines.map((l) => [l.projectId, l.ref])).toEqual([
-      ['p2', 'RQ-1'],
-      ['p2', 'RQ-2'],
-    ]);
-  });
-
-  it('un risque dont la revue est cachée ne devient pas « déjà placé » : son échéance proche reste dans son groupe', () => {
-    const r = computeReminders([project({ canRead: () => false })], TODAY);
-    expect(refs(r, 'soon')).toContain('RQ-5');
-    expect(r.groups.flatMap((g) => g.lines).some((l) => l.title.startsWith('Revue du risque'))).toBe(false);
   });
 });
 

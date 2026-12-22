@@ -510,7 +510,7 @@ export class MethodService {
       // stu-T5a : brouillon modifié depuis sa lecture (autre fenêtre, autre personne sur ce poste, réception) : jamais écrasé
       // en silence.
       if (baseChecksum !== undefined && baseChecksum !== row.checksum) {
-        // Seule l'empreinte actuelle est rendue : le contenu se relit par `methods.get`, soumis au droit de lecture (relecture F5).
+        // Seule l'empreinte actuelle est rendue : le contenu se relit par `methods.get` (relecture F5).
         throw new PosError('CONFLICT', 'Ce brouillon a été modifié depuis que vous l’avez ouvert : choisissez quelle version garder.', {
           currentChecksum: row.checksum,
         });

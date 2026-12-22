@@ -1,31 +1,7 @@
 /**
- * Moteur des demandes aux assistants « Projet » et « Administration » (UC-41 ; fiche `assistants-projet-admin` v14.2).
- *
- * - **Projet** (tranche T1b) : `askPreview` montre l'aperçu exact (éléments, requête, mention fixe, coûts), `ask` envoie
- *   par le registre des envois (`RunLedger` : connexion, requête avec la clé liée à l'adresse, envoi, relecture,
- *   épuration, traces), lit la réponse par `readAnswer` et ne trace que des compteurs, `askRuns` liste les traces des
- *   projets que le compte lit en entier. Aucun `assertWritable` : une demande ne modifie pas le projet. Le contexte est
- *   assemblé côté serveur (`contexts/project.ts`) selon les droits du compte appelant.
- * - **Administration** (tranche T2) : même chemin, contexte assemblé par `contexts/admin.ts` (versions publiées des
- *   méthodes, liste blanche de `admin-context.ts`) ; la demande vise l'espace : aucun projet dans l'aperçu, la trace, la
- *   réponse gardée (portée nulle) ni l'historique.
- *
- * Sécurité des envois : accord par assistant contrôlé avant tout réseau puis relu après la réponse ; corps envoyé =
- * aperçu (le jeton du délimiteur de l'aperçu est repris à l'envoi, une seule fois) ; une seule demande en cours par
- * compte et connexion ; connexion, accord, compte et lectures relus après la réponse (sinon trace seule) ; la clé ne
- * sort jamais du registre (`spec` va tel quel à `send`) ; une trace ne garde que le texte fixe `kept`, jamais le message
- * du fournisseur, la question ni la réponse.
- *
- * Données choisies par l'administrateur (tranche T15) : pour l'assistant Projet (et « Tous les projets », D-354, qui n'en
- * reprend que les textes longs et les montants), les classes cochées dans le réglage
- * (`data-classes.ts`) sont lues à chaque aperçu et à chaque envoi ; une classe cochée que l'accord de la connexion ne
- * couvre pas refuse la demande avant toute lecture de donnée et avant tout réseau ; les classes entrent dans l'empreinte
- * (un réglage changé depuis l'aperçu refuse l'envoi) ; le réglage, l'accord général et l'accord par classe sont **relus
- * juste avant l'envoi**, après les lectures asynchrones du contexte et sans attente entre cette relecture et l'appel du
- * registre (un réglage différent de celui du contexte, ou un accord qui ne le couvre plus : refus, rien ne part) ; ils
- * sont relus encore après la réponse (sinon trace seule). La trace d'échec nomme les classes jointes à l'envoi (noms de
- * classe seulement, jamais une valeur). Sans réglage : aucune classe, le minimum seul. La trace d'un envoi réussi garde
- * les clés des classes parties (`AskRun.classes`, AP-FIN-B2) ; `null` pour les autres assistants et les échecs.
+ * Moteur des demandes aux assistants (aperçu, envoi, traces) : le corps envoyé est celui de l'aperçu, une seule fois.
+ * Connexion, accords, réglage des données et lectures sont relus après la réponse : si l'un a changé, seule la trace reste.
+ * Une trace ne garde jamais la question, la réponse ni le message du fournisseur.
  */
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { AskInput, AskPreview, AskResult, AskRun, AskSendInput } from '../../../core/contracts/api/providers';
@@ -41,7 +17,7 @@ import { MEETING_SUMMARY_SYSTEM } from './contexts/meeting';
 import { PORTFOLIO_SYSTEM } from './contexts/portfolio';
 import { PROJECT_SYSTEM } from './contexts/project';
 import type { FailedRunBase, LedgerConnection, LedgerRequest, RunLedger } from './service-support';
-import { AnswerStore, ANSWER_NOT_KEPT, ANSWERS_PICK_ACCOUNT } from './answers';
+import { AnswerStore, ANSWER_NOT_KEPT } from './answers';
 import { maskIfOutside, type MaskedForSend } from './anonymize';
 import { PreviewMemory } from './preview-memory';
 import { retentionNotice } from '../../../core/providers/retention';
@@ -52,13 +28,11 @@ import { askProposalExcerpt, readAskProposals, type AskProposalDraft } from '../
 import { plural } from '../../../core/domain/text';
 import { toIsoDate } from '../../../core/domain/dates';
 
-export const ASK_PICK_ACCOUNT = ANSWERS_PICK_ACCOUNT;
 export const ASK_IN_FLIGHT = 'Une demande est déjà en cours.';
 const CHANGED_SINCE_PREVIEW = 'Les données à envoyer ou le réglage ont changé depuis l’aperçu : rien n’a été envoyé. Revoyez l’aperçu puis confirmez.';
 const CONNECTION_CHANGED = 'La connexion a été modifiée ou désactivée pendant l’envoi : réponse reçue après l’arrêt de l’envoi, non conservée.';
 const CONSENT_LOST = 'L’accord sur les données envoyées a été retiré ou ne couvre plus cette demande pendant l’envoi : réponse reçue après l’arrêt de l’envoi, non conservée.';
-const ACCOUNT_CHANGED = 'Le compte de ce poste a changé pendant l’envoi : réponse reçue après l’arrêt de l’envoi, non conservée.';
-const READ_LOST = 'Un droit de lecture a été retiré pendant l’envoi : réponse reçue après l’arrêt de l’envoi, non conservée.';
+const READ_LOST = 'Une donnée de la demande n’a pas pu être relue après l’envoi (projet ou élément retiré) : réponse reçue, non conservée.';
 const RECORDING_CONSENT_LOST = 'L’accord d’enregistrement a été retiré, ou la transcription supprimée, pendant l’envoi : réponse reçue après l’arrêt de l’envoi, non conservée.';
 const NOT_KEPT = 'aucune réponse gardée';
 const RUNS_MAX = 200;
@@ -134,11 +108,6 @@ const draftLabel = (d: AskProposalDraft): string => (d.kind === 'create' ? `« $
 /** Connexion vue par l'accord par classe : destination et date de son accord général. */
 const accordTarget = (conn: LedgerConnection): AccordTarget => ({ configId: conn.configId, destination: conn.destination, consentAt: conn.consent?.at ?? null });
 
-interface Actor {
-  /** Compte choisi (mode équipe) ; `null` hors équipe. */
-  accountId: string | null;
-}
-
 interface Prepared {
   preview: AskPreview;
   conn: LedgerConnection;
@@ -150,30 +119,24 @@ interface Prepared {
 }
 
 export class AskService {
-  /** Demandes en cours, par compte et connexion (une seule à la fois). */
+  /** Demandes en cours, par connexion (une seule à la fois). */
   readonly #inFlight = new Set<string>();
-  /** Jetons de délimiteur des aperçus faits, par empreinte (usage unique) : le corps envoyé est celui de l'aperçu. */
-  /** Réponses gardées (T6) : seule l'écriture sert ici, la relecture des droits est celle de `providers.answers` (index.ts). */
+  /** Réponses gardées (T6) : seule l'écriture sert ici ; la lecture est celle de `providers.answers` (index.ts). */
   readonly answers: AnswerStore;
   /** Réglage des données envoyées à l'IA et accords par classe (T15) : lus ici, jamais écrits. */
   readonly dataClasses: DataClassStore;
-  /** Jetons de délimiteur des aperçus faits, par empreinte et par compte (usage unique, D-344). */
+  /** Jetons de délimiteur des aperçus faits, par empreinte (usage unique, D-344). */
   readonly #previews = new PreviewMemory<string>();
 
   constructor(
     readonly session: WorkspaceSession,
     /** Registre des envois de `ProviderService` (seul accès aux connexions, aux clés et aux traces). */
     readonly ledger: RunLedger,
-    /** Appel d'API par le dispatcher (contrôles et filtres du compte appelant compris). */
+    /** Appel d'API par le dispatcher. */
     readonly call: <M extends ApiMethod>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>>,
   ) {
-    this.answers = new AnswerStore(session, call as never, () => Promise.reject(new PosError('INTERNAL', 'Contrôle d’accès indisponible.')));
+    this.answers = new AnswerStore(session, call as never);
     this.dataClasses = new DataClassStore(session);
-  }
-
-  /** Compte qui interroge : aucun en V1 (sans comptes, D-312). */
-  async #actor(): Promise<Actor> {
-    return { accountId: null };
   }
 
   async #prepare(p: AskInput, moment: 'preview' | 'run', token?: string): Promise<Prepared> {
@@ -217,32 +180,29 @@ export class AskService {
   }
 
   async askPreview(p: AskInput): Promise<AskPreview> {
-    await this.#actor();
     const prepared = await this.#prepare(p, 'preview');
-    this.#previews.remember(prepared.preview.fingerprint, prepared.token, this.session.actor.id);
+    this.#previews.remember(prepared.preview.fingerprint, prepared.token);
     return prepared.preview;
   }
 
   async ask(p: AskSendInput): Promise<AskResult> {
-    const actor = await this.#actor();
-    const key = `${actor.accountId ?? 'poste'}|${p.configId}`;
     // Contrôle et prise sans attente entre les deux : deux envois simultanés ne passent jamais tous les deux (A12).
-    if (this.#inFlight.has(key)) throw new PosError('CONFLICT', ASK_IN_FLIGHT);
-    this.#inFlight.add(key);
+    if (this.#inFlight.has(p.configId)) throw new PosError('CONFLICT', ASK_IN_FLIGHT);
+    this.#inFlight.add(p.configId);
     try {
-      return await this.#send(p, actor);
+      return await this.#send(p);
     } finally {
-      this.#inFlight.delete(key);
+      this.#inFlight.delete(p.configId);
     }
   }
 
-  async #send(p: AskSendInput, actor: Actor): Promise<AskResult> {
-    const token = this.#previews.peek(p.fingerprint, this.session.actor.id);
-    // Les refus d'accord et de droits passent avant le constat d'un aperçu inconnu : leur message dit quoi faire ; ils ne
+  async #send(p: AskSendInput): Promise<AskResult> {
+    const token = this.#previews.peek(p.fingerprint);
+    // Les refus d'accord passent avant le constat d'un aperçu inconnu : leur message dit quoi faire ; ils ne
     // consomment pas l'aperçu (D-344).
     const prepared = await this.#prepare(p, 'run', token ?? undefined);
     if (!token || prepared.preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', CHANGED_SINCE_PREVIEW);
-    if (this.#previews.take(p.fingerprint, this.session.actor.id) !== token) throw new PosError('CONFLICT', CHANGED_SINCE_PREVIEW);
+    if (this.#previews.take(p.fingerprint) !== token) throw new PosError('CONFLICT', CHANGED_SINCE_PREVIEW);
     const { preview, conn, built, context, masked } = prepared;
     // Garde d'envoi propre à l'assistant (accord d'enregistrement), avant tout réseau.
     const stopBefore = context.sendGuard ? await context.sendGuard(this.call as unknown as ContextCall) : null;
@@ -290,7 +250,7 @@ export class AskService {
     }
     const usage = JSON.stringify(reply.usage);
 
-    // Relectures après la réponse : connexion, accord, compte, lectures notées. Sinon : trace seule.
+    // Relectures après la réponse : connexion, accord, lectures notées. Sinon : trace seule.
     if (!this.ledger.unchanged(conn)) return fail(new AssistantError('bad_request', CONNECTION_CHANGED), usage);
     try {
       checkConsent(this.ledger.connection(conn.configId).consent, { assistant: p.assistant, task: p.task });
@@ -309,11 +269,6 @@ export class AskService {
       } catch {
         return fail(new AssistantError('bad_request', SETTING_CHANGED_DURING_SEND), usage);
       }
-    }
-    try {
-      if ((await this.#actor()).accountId !== actor.accountId) return fail(new AssistantError('bad_request', ACCOUNT_CHANGED), usage);
-    } catch {
-      return fail(new AssistantError('bad_request', ACCOUNT_CHANGED), usage);
     }
     try {
       for (const r of context.reads) await (this.call as (m: string, params: unknown) => Promise<unknown>)(r.method, r.params);
@@ -341,7 +296,7 @@ export class AskService {
     const changes = context.proposable && context.projectId
       ? readAskProposals(restored, { method: context.proposable.method, entries: context.entries, people: context.proposable.people })
       : { drafts: [], warnings: [], dropped: 0 };
-    // Réponse gardée pour son seul auteur, après l'envoi réussi : si l'écriture échoue, la réponse est rendue avec
+    // Réponse gardée après l'envoi réussi : si l'écriture échoue, la réponse est rendue avec
     // l'avertissement « non gardée » (jamais perdue en silence) et la trace d'envoi est conservée, sans le message d'erreur.
     const warnings = [...answer.warnings];
     const at = this.session.now();
@@ -439,9 +394,9 @@ export class AskService {
     return this.session.proposals.create({ ...base, kind: 'update', itemId: item.id, baseRev: item.rev, payload: { fields: d.fields } });
   }
 
-  /** Traces des demandes, sans contenu : projets que le compte lit en entier (relu à chaque appel) et Administration. */
+  /** Traces des demandes, sans contenu ; celles d'un projet absent de ce poste ne sont pas listées. */
   async askRuns(p: AskRunFilter): Promise<AskRun[]> {
-    await this.#actor();
+    if (p.projectId) await this.call('projects.get', { id: p.projectId });
     const where = ['r.task IS NOT NULL'];
     const args: unknown[] = [];
     if (p.configId) {
@@ -462,13 +417,14 @@ export class AskService {
        WHERE ${where.join(' AND ')} ORDER BY r.at DESC, r.rowid DESC`,
       ...args,
     );
-    // Lecture du projet entier exigée (une fois par projet) ; un projet disparu ou illisible n'est pas listé.
+    // Projet lu une fois ; un projet disparu ou illisible n'est pas listé.
     const readable = new Map<string, boolean>();
     const mayRead = async (projectId: string): Promise<boolean> => {
       if (!readable.has(projectId)) {
         let ok = false;
         try {
-          ok = !(await this.call('projects.get', { id: projectId })).project.copy;
+          await this.call('projects.get', { id: projectId });
+          ok = true;
         } catch {
           ok = false;
         }
@@ -476,7 +432,6 @@ export class AskService {
       }
       return readable.get(projectId)!;
     };
-    if (p.projectId && !(await mayRead(p.projectId))) throw new PosError('FORBIDDEN', 'Vous ne pouvez pas lire ce projet en entier : ses demandes à l’assistant ne sont pas affichées.');
     const out: AskRun[] = [];
     for (const row of rows) {
       if (row.project_id !== null && !(await mayRead(row.project_id))) continue;

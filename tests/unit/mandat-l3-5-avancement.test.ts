@@ -110,7 +110,6 @@ describe('mandat-l3-5 — valeurs figées d’un point : `progressExcluded` (S31
     phase: null,
     risks: null,
     baselineGaps: null,
-    author: { scope: null, everyItem: true },
     progressExcluded: editionsOutOfProgress(def, items, ['ed']),
   });
 
@@ -120,8 +119,8 @@ describe('mandat-l3-5 — valeurs figées d’un point : `progressExcluded` (S31
     expect(docs(frozenCockpit(frozen, snapshot).progress)).toMatchObject({ total: 2, done: 1 });
   });
 
-  it('cliché entier (lecteur de tout le projet, un élément supprimé depuis) : l’édition reste hors du compte', () => {
-    const r = readableFrozen(frozen, new Set(['plan', 'cahier', 'ed', 'a1']), { risks: false, baseline: false, whole: { snapshot } });
+  it('cliché entier (un élément supprimé depuis) : l’édition reste hors du compte', () => {
+    const r = readableFrozen(frozen, new Set(['plan', 'cahier', 'ed', 'a1']), { risks: false, baseline: false }, snapshot);
     expect(docs(r.wholeProgress!)).toMatchObject({ total: 2, done: 1 });
   });
 
@@ -130,7 +129,7 @@ describe('mandat-l3-5 — valeurs figées d’un point : `progressExcluded` (S31
     expect(docs(frozenCockpit(ancien, snapshot).progress)).toMatchObject({ total: 3, done: 1 });
   });
 
-  it('lecteur partiel : seules les exclusions des éléments qu’il lit lui sont rendues', () => {
-    expect(readableFrozen(frozen, new Set(['a1']), { risks: false, baseline: false }).progressExcluded).toEqual([]);
+  it('édition supprimée depuis : son exclusion n’est plus rendue', () => {
+    expect(readableFrozen(frozen, new Set(['a1']), { risks: false, baseline: false }, snapshot).progressExcluded).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 /**
  * Panneaux d'extension (`ui.panel`, mission 3 du chantier N, ADR-N8 corrigée ; revue `2026-09-29-adr-N8-ui-panel.md`,
  * tests T1 à T13, T15, T17) : description décrite par des données, publiée à l'issue `completed` d'une exécution lancée
- * depuis le panneau, gardée en mémoire, revérifiée à chaque lecture, liée au compte, retirée à chaque changement.
+ * depuis le panneau, gardée en mémoire, revérifiée à chaque lecture, retirée à chaque changement.
  *
  * L'hôte est le DOUBLE DE TEST `FakeHost` (aucune isolation) ; le parcours dans l'hôte isolé réel est dans
  * `tests/e2e/extensions-host.spec.ts` (T14).

@@ -9,8 +9,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { withAnalysisView, withMatrixDrawing } from '../../src/core/analyses/view-preference';
 
-type Prefs = { accountKey: 'local'; writesTo: 'workspace'; entries: { scope: string; data: unknown }[] };
-const EMPTY: Prefs = { accountKey: 'local', writesTo: 'workspace', entries: [] };
+type Prefs = { entries: { scope: string; data: unknown }[] };
+const EMPTY: Prefs = { entries: [] };
 let prefs: Prefs = EMPTY;
 let failWrite = false;
 const calls: { method: string; params: unknown }[] = [];
@@ -82,7 +82,7 @@ describe('AD-1 : écriture de la préférence', () => {
   const change = (doc: Parameters<typeof withAnalysisView>[0]) => withMatrixDrawing(withAnalysisView(doc, 'decision_matrix', 'drawing'), 'grid');
 
   it('espace : `ui.setPreferences`, document relu juste avant puis complété', async () => {
-    prefs = { accountKey: 'local', writesTo: 'workspace', entries: [{ scope: 'analyses', data: withAnalysisView(null, 'ishikawa', 'drawing') }] };
+    prefs = { entries: [{ scope: 'analyses', data: withAnalysisView(null, 'ishikawa', 'drawing') }] };
     expect(await saveAnalysesView(change)).toBe('saved');
     expect(calls.map((c) => c.method)).toEqual(['ui.getPreferences', 'ui.setPreferences']);
     expect(calls[1]!.params).toEqual({ scope: 'analyses', data: { format: 'project-os/ui-analyses', version: 1, views: { ishikawa: 'drawing', decision_matrix: 'drawing' }, matrixDrawing: 'grid' } });
