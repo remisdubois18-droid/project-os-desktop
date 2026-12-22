@@ -534,8 +534,9 @@ function createWindow(): void {
   mainWindow.on('close', (e) => {
     if (closeConfirmed || appQuitting) {
       // La fenêtre va vraiment se fermer : l'écran écrit d'abord ses écritures en attente (copie de secours d'une saisie).
-      // Un écran planté, absent ou en chargement ne retient rien.
-      if (!wc.isDestroyed() && !wc.isCrashed() && !wc.isLoading() && closeFlush.intercept(() => mainWindow?.close())) e.preventDefault();
+      // Un écran planté, absent ou en chargement ne retient rien. Retenir la fenêtre annule un arrêt en cours (Electron) :
+      // la reprise redemande l'arrêt, qui ferme alors la fenêtre sans plus la retenir.
+      if (!wc.isDestroyed() && !wc.isCrashed() && !wc.isLoading() && closeFlush.intercept(() => (appQuitting ? app.quit() : mainWindow?.close()))) e.preventDefault();
       return;
     }
     // Arrière-plan (EP-14) : la croix cache la fenêtre, rien n'est perdu, aucune question ; les rappels continuent.
