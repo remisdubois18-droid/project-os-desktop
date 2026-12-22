@@ -64,11 +64,19 @@ export function sentencesOf(text: string): string[] {
     .filter((s) => s !== '');
 }
 
+/** Suite de `whole` après sa première phrase, retours à la ligne gardés (`first` a ses espaces réduits : seuls les signes se comptent). */
+function afterFirst(whole: string, first: string): string {
+  let signs = first.replace(/\s/gu, '').length;
+  let end = 0;
+  for (; end < whole.length && signs > 0; end += 1) if (!/\s/u.test(whole[end]!)) signs -= 1;
+  return whole.slice(end).trim();
+}
+
 /** Au plus 25 mots visibles d'une description (STU-21) ; `rest` : ce qui reste à lire sous « En savoir plus ». */
 export function shortText(text: string, max: number = MAX_SENTENCE_WORDS): { head: string; rest: string } {
   const whole = text.trim();
   const first = sentencesOf(whole)[0] ?? '';
-  if (wordCount(first) <= max) return { head: first, rest: whole.slice(first.length).trim() };
+  if (wordCount(first) <= max) return { head: first, rest: afterFirst(whole, first) };
   // Première phrase trop longue : coupée à une ponctuation si elle en a une assez loin, sinon au dernier mot permis ; le texte entier suit.
   const words = first.split(' ');
   let end = 0;

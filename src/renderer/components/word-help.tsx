@@ -2,7 +2,7 @@
  * Infobulle d'un mot métier gardé (NOV-04, audit du 21/12/2026) : un petit « ? » après le mot. Son explication vient du lexique unique
  * (`src/core/ui/lexique.ts`). Elle paraît au survol, au clavier (focus) et au clic ; Échap la ferme sans fermer la fenêtre autour.
  */
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { BUSINESS_WORDS, type BusinessWord } from '../../core/ui/lexique';
 import './word-help.css';
 
@@ -12,6 +12,19 @@ export function WordHelp({ word }: { word: BusinessWord }) {
   const [focused, setFocused] = useState(false);
   const { label, meaning } = BUSINESS_WORDS[word];
   const open = hovered || focused;
+  // Échap ferme d'abord la bulle, même ouverte à la souris avec le focus ailleurs dans la fenêtre.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      e.preventDefault();
+      setHovered(false);
+      setFocused(false);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [open]);
   return (
     <span className="word-help" data-word-help={word} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
       <button
@@ -22,13 +35,6 @@ export function WordHelp({ word }: { word: BusinessWord }) {
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         onClick={() => setFocused(true)}
-        onKeyDown={(e) => {
-          if (e.key !== 'Escape' || !open) return;
-          e.stopPropagation();
-          e.preventDefault();
-          setHovered(false);
-          setFocused(false);
-        }}
       >
         ?
       </button>

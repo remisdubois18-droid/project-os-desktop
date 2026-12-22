@@ -77,13 +77,24 @@ function copiedAsIs(path: string): boolean {
   }
 }
 
-/** Refuse la sauvegarde avant d'écrire quand elle dépassera à coup sûr ce que le support accepte. `dir` : dossier de travail, sur ce support. */
-export function refuseTooBigForSupport(dir: string, files: readonly { abs: string; size: number }[], probe: SupportProbe = SYSTEM): void {
-  if (files.reduce((n, f) => n + f.size, 0) <= FAT32_MAX_FILE_BYTES) return;
+/**
+ * Refuse la sauvegarde avant d'écrire quand elle dépassera à coup sûr ce que le support accepte. `dir` : dossier de travail, sur ce
+ * support. Le support est interrogé d'abord : sur un disque ordinaire, aucun fichier n'est lu. Sinon les plus gros fichiers sont lus
+ * en premier, la main est rendue après chacun, et la lecture s'arrête dès que la réponse est connue.
+ */
+export function* refuseTooBigForSupport(dir: string, files: readonly { abs: string; size: number }[], probe: SupportProbe = SYSTEM): Generator<void, void, void> {
+  let possible = files.reduce((n, f) => n + f.size, 0);
+  if (possible <= FAT32_MAX_FILE_BYTES || !supportLimitedTo4Go(dir, probe)) return;
   let certain = 0;
-  for (const f of files) if (copiedAsIs(f.abs)) certain += f.size;
-  if (certain <= FAT32_MAX_FILE_BYTES || !supportLimitedTo4Go(dir, probe)) return;
-  throw new PosError('VALIDATION', `La sauvegarde n’a pas été commencée. ${FILE_TOO_BIG_FOR_SUPPORT}`, { code: 'EFBIG', atLeast: certain });
+  for (const f of [...files].sort((x, y) => y.size - x.size)) {
+    if (copiedAsIs(f.abs)) certain += f.size;
+    else possible -= f.size;
+    if (certain > FAT32_MAX_FILE_BYTES) {
+      throw new PosError('VALIDATION', `La sauvegarde n’a pas été commencée. ${FILE_TOO_BIG_FOR_SUPPORT}`, { code: 'EFBIG', atLeast: certain });
+    }
+    if (possible <= FAT32_MAX_FILE_BYTES) return;
+    yield;
+  }
 }
 
 /** Écriture arrêtée par la taille maximale d'un fichier, et non par un disque plein. `path` : fichier en cours d'écriture. */

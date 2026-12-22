@@ -868,7 +868,7 @@ export class VaultManager {
    */
   migrateSecrets(): { status: VaultStatusInfo; migratedKeys: number; remainingKeys: number; backupFile: string | null } {
     if (this.appVault === null) {
-      throw new PosError('VALIDATION', 'Aucun coffre applicatif n’est déclaré : la migration demande un coffre « .posvault » cible, créé ou déclaré puis déverrouillé.');
+      throw new PosError('VALIDATION', 'Aucun coffre applicatif n’est déclaré : le déplacement des secrets demande un coffre « .posvault » cible, créé ou déclaré puis déverrouillé.');
     }
     if (this.appVault.locked) throw vaultLockedError();
     const legacy = this.legacy;
@@ -945,7 +945,7 @@ export class VaultManager {
     if (failed.length > 0) {
       throw new PosError(
         'INTERNAL',
-        `Migration partielle : ${plural(migrated, 'secret basculé', 'secrets basculés')} vers le coffre applicatif, ${plural(failed.length, 'non migré et conservé', 'non migrés et conservés')} dans « secrets.json » (copie complète : ${basename(backupFile)}).`,
+        `Déplacement partiel : ${plural(migrated, 'secret déplacé', 'secrets déplacés')} dans le coffre applicatif, ${plural(failed.length, 'non déplacé et conservé', 'non déplacés et conservés')} dans « secrets.json » (copie complète : ${basename(backupFile)}).`,
         { migratedKeys: migrated, remainingKeys: failed.length, failedKeys: failed.map(maskSecretKey), backupFile },
       );
     }
@@ -1000,7 +1000,7 @@ export function createVaultHandlers(vault: VaultManager, record: (action: string
           record('security.vault.secrets_migrated', {
             migratedKeys: r.migratedKeys,
             backupFile: r.backupFile === null ? null : basename(r.backupFile),
-            summary: `Migration guidée des secrets du poste : ${plural(r.migratedKeys, 'secret basculé', 'secrets basculés')} de « secrets.json » vers le coffre applicatif ; copie de sécurité « ${r.backupFile === null ? '' : basename(r.backupFile)} » conservée à côté.`,
+            summary: `Secrets du poste rangés dans le coffre : ${plural(r.migratedKeys, 'secret déplacé', 'secrets déplacés')} de « secrets.json » vers le coffre applicatif ; copie de sécurité « ${r.backupFile === null ? '' : basename(r.backupFile)} » conservée à côté.`,
           });
         }
         return r.status;
@@ -1012,7 +1012,7 @@ export function createVaultHandlers(vault: VaultManager, record: (action: string
             migratedKeys: d.migratedKeys,
             remainingKeys: d.remainingKeys,
             failedKeys: d.failedKeys ?? [],
-            summary: `Migration guidée partielle : ${plural(d.migratedKeys, 'secret basculé', 'secrets basculés')} vers le coffre applicatif, ${plural(d.remainingKeys, 'non migré et conservé', 'non migrés et conservés')} dans « secrets.json ».`,
+            summary: `Secrets du poste rangés en partie dans le coffre : ${plural(d.migratedKeys, 'secret déplacé', 'secrets déplacés')}, ${plural(d.remainingKeys, 'non déplacé et conservé', 'non déplacés et conservés')} dans « secrets.json ».`,
           });
         }
         throw e;

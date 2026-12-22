@@ -44,14 +44,25 @@ describe('support limité à 4 Go', () => {
 });
 
 describe('refus avant d’écrire', () => {
+  /** Contrôle mené jusqu'au bout ; rend le nombre de fois où il a rendu la main. */
+  const check = (...args: Parameters<typeof refuseTooBigForSupport>): number => [...refuseTooBigForSupport(...args)].length;
+
   it('fichiers déjà compressés de plus de 4 Go sur un support limité : refus clair, avant toute écriture', () => {
-    expect(() => refuseTooBigForSupport(dir, [{ abs: compressed, size: 5 * GO }], FAT)).toThrowError(FILE_TOO_BIG_FOR_SUPPORT);
+    expect(() => check(dir, [{ abs: compressed, size: 5 * GO }], FAT)).toThrowError(FILE_TOO_BIG_FOR_SUPPORT);
   });
 
   it('jamais de refus dans le doute : support normal, total sous la limite, ou textes qui tiendront une fois compressés', () => {
-    expect(() => refuseTooBigForSupport(dir, [{ abs: compressed, size: 5 * GO }], windows())).not.toThrow();
-    expect(() => refuseTooBigForSupport(dir, [{ abs: compressed, size: 3 * GO }], FAT)).not.toThrow();
-    expect(() => refuseTooBigForSupport(dir, [{ abs: text, size: 5 * GO }], FAT)).not.toThrow();
+    expect(() => check(dir, [{ abs: compressed, size: 5 * GO }], windows())).not.toThrow();
+    expect(() => check(dir, [{ abs: compressed, size: 3 * GO }], FAT)).not.toThrow();
+    expect(() => check(dir, [{ abs: text, size: 5 * GO }], FAT)).not.toThrow();
+  });
+
+  it('disque ordinaire : aucun fichier n’est lu ; support limité : les plus gros d’abord, arrêt dès que la réponse est connue', () => {
+    const absent = { abs: join(dir, 'absent.jpg'), size: 5 * GO };
+    expect(() => check(dir, [absent], windows())).not.toThrow();
+    // Le petit fichier absent n'est jamais ouvert : les gros textes suffisent à savoir que rien n'est certain.
+    expect(check(dir, [{ abs: join(dir, 'absent.jpg'), size: 1 * GO }, { abs: text, size: 5 * GO }], FAT)).toBe(0);
+    expect(check(dir, [{ abs: compressed, size: 3 * GO }, { abs: text, size: 2 * GO }], FAT)).toBe(1);
   });
 });
 

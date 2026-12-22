@@ -13,7 +13,7 @@ import { ElementPackContentSchema, type ElementPackContent, type TemplateRef } f
 import { type ModuleApi } from './common';
 
 const pathSchema = z.string().min(1).max(1024);
-const packKey = z.string().regex(KEY_PATTERN, 'Clé de pack invalide : minuscules, chiffres et « _ », commençant par une lettre.').max(80);
+const packKey = z.string().regex(KEY_PATTERN, 'Nom court invalide : minuscules, chiffres et « _ », commençant par une lettre.').max(80);
 const version = z.string().regex(SEMVER_PATTERN, 'Version attendue au format MAJEUR.MINEUR.CORRECTIF.');
 const ref = z.strictObject({ key: packKey, version });
 

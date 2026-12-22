@@ -116,7 +116,7 @@ test('ensembles d’éléments réutilisables : créer, exporter, importer dans 
   await dialog.getByRole('button', { name: 'Créer l’ensemble' }).click();
   await expect(dialog).toBeHidden();
   const detail = page.getByRole('region', { name: 'Ensemble Suivi des tâches v1.0.0' });
-  await expect(detail).toContainText('auteur : (non indiqué)');
+  await expect(detail).toContainText('Auteur : (non indiqué)');
   await expect(detail).toContainText('Pilotage (Responsable) ; Coûts (Charge, Taux, Coût)');
   await expect(detail).toContainText('champs supposés : Responsable');
   await shot(page, 'packs-01-bibliotheque');

@@ -24,7 +24,7 @@ export function internalErrorData(e: unknown, message: string): PosErrorData {
 
 /** Droits, partage ou antivirus (FSE-03) : ce que la personne peut vérifier quand le système refuse l'accès. */
 const ACCESS_ADVICE =
-  'Vérifiez vos droits sur le dossier de l’espace et que le disque ou le partage réseau est bien connecté. Si un antivirus ou un outil de synchronisation surveille ce dossier, attendez un instant, puis réessayez.';
+  'Vérifiez vos droits sur ce fichier et sur le dossier de l’espace, et que le disque ou le partage réseau est bien connecté. Si un antivirus ou un outil de synchronisation les surveille, attendez un instant, puis réessayez.';
 
 /**
  * Disque qui refuse l'écriture (DATA-N06) : la base (`SQLITE_FULL`, `SQLITE_IOERR…`, `SQLITE_READONLY…`, codes étendus
