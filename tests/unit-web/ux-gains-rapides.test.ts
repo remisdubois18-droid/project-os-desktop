@@ -83,12 +83,14 @@ describe('notifications (R9)', () => {
     expect(all.map((x) => x.id)).toEqual([5]);
   });
 
-  it('ce qui propose « Annuler » n’est remplacé que par un autre geste, jamais par un simple succès', () => {
+  it('ce qui propose « Annuler » n’est jamais remplacé par la suite ; trois au plus', () => {
     const gesture = (id: number): Toast => ({ ...t(id, 'success'), actions: [{ label: 'Annuler', run: () => {} }] });
     let all = addToast(addToast([], gesture(1)), t(2, 'success'));
     all = addToast(all, t(3, 'success'));
     expect(all.map((x) => x.id)).toEqual([1, 3]);
-    expect(addToast(all, gesture(4)).map((x) => x.id)).toEqual([3, 4]);
+    all = addToast(all, gesture(4));
+    expect(all.map((x) => x.id)).toEqual([1, 4]); // les deux « Annuler » restent offerts
+    expect([5, 6].reduce((l, id) => addToast(l, gesture(id)), all).map((x) => x.id)).toEqual([4, 5, 6]);
   });
 
   it('ne retire jamais une erreur', () => {

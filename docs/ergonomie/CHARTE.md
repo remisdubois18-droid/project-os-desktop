@@ -93,14 +93,15 @@ Une seule famille (`lucide-react`), déclarée dans `src/renderer/components/ico
 
 Une date s'écrit partout de la même façon, par `src/renderer/components/dates.ts` : `22/12/2026`, avec l'heure
 `22/12/2026 14:05`. La forme longue (`mardi 22 décembre 2026`) sert au titre d'un jour ou d'une période et à ce qu'un lecteur d'écran prononce.
+Exception : une suite de dates dans une phrase (« 2, 9 et 16 novembre »).
 La saisie se fait dans le champ de date du navigateur intégré : il montre « jj/mm/aaaa » parce que l'application se déclare en
 français (`src/main/main.ts`) ; sous Linux seulement, il suit la langue du système.
 
 ## 8. Notifications
 
 Une à la fois, en bas à droite : à côté d'une fenêtre ouverte quand la place le permet, sinon au-dessus de son pied. Un succès
-remplace le précédent, sauf si celui-ci propose encore « Annuler ». Une réussite se ferme seule
-après 4 secondes ; une notification qui propose « Annuler » reste 10 secondes ; une erreur reste jusqu'à sa fermeture.
+remplace le précédent, sauf si celui-ci propose encore un geste (« Annuler »). Une réussite se ferme seule
+après 4 secondes, davantage si son texte est long ; une notification qui propose « Annuler » reste 10 secondes ; une erreur reste jusqu'à sa fermeture.
 
 ## 9. Couches
 

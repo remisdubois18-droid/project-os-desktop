@@ -44,8 +44,8 @@
   html.pos-printing [data-print-active] .btn,
   html.pos-printing [data-print-active] [data-print-hide],
   html.pos-printing [data-print-active] [role='tooltip'] { display: none !important; }
-  html.pos-printing [data-print-active] * { color: var(--paper-text) !important; border-color: var(--paper-text); }
+  html.pos-printing [data-print-active] * { color: var(--paper-text) !important; border-color: var(--paper-text) !important; }
   html.pos-printing [data-print-active] .print-heading { display: block; margin: 0 0 4mm; }
-  html.pos-printing [data-print-active] .print-heading h1 { font-size: 15pt; margin: 0 0 1mm; }
+  html.pos-printing [data-print-active] .print-heading h1 { font-size: 15pt !important; margin: 0 0 1mm; }
 }
 }

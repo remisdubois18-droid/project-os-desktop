@@ -102,7 +102,7 @@ describe('charte — texte (ERG-13, DSA-06)', () => {
         const value = m[2]!.trim();
         const allowed = value === 'inherit' || /^var\(--(size|weight)-\w+\)$/.test(value)
           // Page imprimée : en points. Losange d'un jalon : texte masqué par une taille nulle, lu par l'infobulle.
-          || (f === 'components/print/print.css' && /^\d+pt$/.test(value))
+          || (f === 'components/print/print.css' && /^\d+pt(?: !important)?$/.test(value))
           || (f === 'features/projects/milestones/milestones.css' && value === '0');
         expect(allowed, `${f} : ${m[1]}: ${value}`).toBe(true);
       }
@@ -120,7 +120,7 @@ describe('charte — dates (ERG-21)', () => {
   it('une date ne se met en forme que dans components/dates.ts', () => {
     for (const { f, css } of code) {
       if (f === 'components/dates.ts') continue;
-      expect(/toLocale(?:Date|Time)String|dateStyle|timeStyle|new Date\([^()]*\)\.toLocaleString/.test(css), f).toBe(false);
+      expect(/toLocale(?:Date|Time)String|Intl\.DateTimeFormat\([^)]*\b(?:month|day):|dateStyle|timeStyle|new Date\([^()]*\)\.toLocaleString/.test(css), f).toBe(false);
     }
   });
 });

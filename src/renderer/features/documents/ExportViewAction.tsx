@@ -41,6 +41,17 @@ export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
     setSnapshot(undefined);
     setChoice('all');
   }, [projectId, ctx.view.key]);
+  // Le regroupement de la frise se charge encore : son bouton devient disponible sans rouvrir la fenêtre (le cliché des lignes ne bouge pas).
+  const { readScope } = ctx;
+  const waiting = open && !!snapshot?.drawing?.wait;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => {
+      const drawing = readScope?.()?.drawing;
+      if (drawing?.wait === null) setSnapshot((s) => (s ? { ...s, drawing } : s));
+    }, 300);
+    return () => clearInterval(timer);
+  }, [waiting, readScope]);
   const offered = exportChoiceOffered(snapshot);
   const sentences = snapshot ? exportSentences(snapshot, restriction, ctx.view.kind) : null;
   const applied = effectiveChoice(choice, snapshot);

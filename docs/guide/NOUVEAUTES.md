@@ -460,9 +460,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   font avec Word, Excel et PowerPoint de votre poste. Sans eux, ou pour les dessins (Visio, Publisher, Draw), installez
   LibreOffice (gratuit) : Project OS s’en sert dès qu’il est là. La copie installée par une ancienne version est retirée.
 - Transcription sur ce poste : le moteur livré ne contient plus la synthèse de la parole, dont Project OS ne se servait pas.
+- Graphiques des documents : ils prennent la couleur de l’application (indigo au lieu de bleu).
 - Lecture : plus aucun texte minuscule, cinq tailles de caractères seulement, et les mêmes icônes sur tous les postes.
 - Dates : elles s’écrivent partout de la même façon, « 22/12/2026 » ou « 22/12/2026 14:05 ».
-- Messages en bas à droite : un seul à la fois, fermé après 4 secondes, et placé à côté de la fenêtre ouverte quand il y a la
+- Messages en bas à droite : un seul à la fois, fermé après 4 secondes (plus si le texte est long), et placé à côté de la fenêtre ouverte quand il y a la
   place. Un message qui propose « Annuler » reste 10 secondes ; une erreur reste jusqu’à ce que vous la fermiez.
 - Planning : la colonne des noms est plus large et le titre d’une barre reste lisible sur les jours non travaillés. « Exporter la
   frise en PDF… » se trouve maintenant dans la fenêtre « Exporter… ».
