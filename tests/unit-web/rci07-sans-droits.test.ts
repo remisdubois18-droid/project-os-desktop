@@ -26,8 +26,8 @@ const OTHER_SYSTEMS: { file: string; text: RegExp }[] = [
 
 const OTHER_SYSTEMS_ENGINE: { file: string; text: RegExp }[] = [
   { file: 'backend/modules/documents/folder.ts', text: /votre compte n’y a pas le droit d’écrire/ },
-  { file: 'backend/modules/projectfile/shared.ts', text: /n’est pas lisible avec vos droits/ },
-  { file: 'backend/modules/projectfolder/files-io.ts', text: /Vérifiez vos droits sur ce dossier/ },
+  { file: 'backend/shared/files-io.ts', text: /vos droits ne suffisent pas/ },
+  { file: 'backend/shared/reserved.ts', text: /n’est pas lisible avec vos droits/ },
   { file: 'backend/util/errors.ts', text: /Vérifiez vos droits sur ce fichier/ },
   { file: 'core/contracts/project-folder.ts', text: /Votre compte n’a pas accès à ce dossier/ },
   { file: 'core/domain/sharing-text.ts', text: /pas le droit d’y écrire/ },
