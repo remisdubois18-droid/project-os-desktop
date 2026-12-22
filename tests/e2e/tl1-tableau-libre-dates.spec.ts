@@ -185,7 +185,7 @@ test('rappels : une carte à échéance dépassée ne déclenche pas la notifica
     delete process.env.PROJECT_OS_FAKE_NOTIFICATION;
   }
   await expect(next.page.getByRole('navigation', { name: 'Navigation de l’espace' })).toBeVisible({ timeout: 15_000 });
-  await next.page.waitForTimeout(8_000);
+  await next.page.waitForTimeout(8_000); // attente voulue : notifications du lancement ; l'égalité exacte vérifie aussi une absence
   // TL1B (D-69) : la carte a sa propre notification, nombres seulement ; la notification des rappels du projet ne la compte pas.
   const sent = existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { title: string; body: string }) : [];
   expect(sent).toEqual([{ title: 'Project OS · Cartes du tableau', body: '1 carte en retard' }]);

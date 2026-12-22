@@ -43,7 +43,7 @@ test('navigations vers des origines non fiables empêchées (SEC-A-3, SEC-A-4)',
     await page.evaluate((u) => {
       (globalThis as unknown as { location: { href: string } }).location.href = u;
     }, target);
-    await page.waitForTimeout(400);
+    await page.waitForTimeout(400); // attente voulue : vérification négative : navigation refusée
     expect(page.url(), `navigation vers ${target}`).toBe(home);
   }
   // Sous-frame vers un fichier local : refusée comme la navigation principale (will-frame-navigate).
@@ -53,7 +53,7 @@ test('navigations vers des origines non fiables empêchées (SEC-A-3, SEC-A-4)',
     f.src = 'file:///C:/Windows/win.ini';
     d.body.appendChild(f);
   });
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(400); // attente voulue : vérification négative : sous-frame refusée
   expect(page.frames().map((f) => f.url())).not.toContain('file:///C:/Windows/win.ini');
   await app.close();
 });

@@ -184,11 +184,11 @@ test('B1 : menus et calendrier lisibles en sombre ; la page ne défile jamais, s
   ];
   for (const [taille, l, h, z] of TAILLES) {
     await fenetre(app, l, h, z);
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(300); // attente voulue : taille accordée selon l'écran (1920×1080, zoom 150 %) : pas d'état sûr
     for (const [ecran, aller] of ECRANS) {
       await aller();
       await expect(page.locator('.spinner')).toHaveCount(0, { timeout: 15_000 });
-      await page.waitForTimeout(200);
+      await page.waitForTimeout(200); // attente voulue : rendus qui suivent le chargement, sans signe commun aux écrans
       const g = await geometrie(page);
       const lieu = `${ecran} à ${taille}`;
       expect.soft(g.hauteur, `${lieu} : hauteur de la page`).toBeLessThanOrEqual(g.visible);

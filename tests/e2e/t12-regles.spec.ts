@@ -72,7 +72,7 @@ test('écrire une règle, la voir agir au glisser-déposer, pause d’un clic, r
   const c2 = await refOf(page, projectId, 'Carte 2');
   await dragCardToColumn(page, c2.ref, { id: last.id });
   await expect.poll(async () => (await boardOf(page, projectId)).placements.find((p) => p.itemId === c2.id)?.columnId).toBe(last.id);
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(800); // attente voulue : vérification négative : en pause, aucune règle ne s'applique
   expect(await doneIds(page, projectId)).toEqual([c1.id]); // en pause : rien de plus
   // Reprendre.
   await openRules(page);

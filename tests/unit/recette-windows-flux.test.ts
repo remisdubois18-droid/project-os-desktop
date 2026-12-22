@@ -240,7 +240,7 @@ const PORTE_COMPOSANT_ONE = "needs.demande.outputs.autorise == 'true' && needs.d
 describe('tâches : composant OneNote, parts, LibreOffice', () => {
   it('composant-one : Ubuntu, même autorisation que les tests, révision vérifiée, outils du dépôt, cache propre au lancement', () => {
     const bloc = tache('composant-one');
-    expect(bloc).toContain('runs-on: ubuntu-latest');
+    expect(bloc).toContain('runs-on: ubuntu-24.04');
     expect(bloc).toContain(`if: \${{ ${PORTE_COMPOSANT_ONE} }}`);
     expect(bloc).toMatch(/timeout-minutes: \d+/);
     expect(bloc).toContain('ref: ${{ github.sha }}');
