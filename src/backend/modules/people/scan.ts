@@ -23,9 +23,7 @@ export const UNSCANNED_TABLES: ReadonlySet<string> = new Set([
   'event_chain',
   'survey_ballot_answers',
   'survey_ballot_counts',
-  'ui_meta',
   'ui_preferences',
-  'ui_station_preferences',
   'activity_seen',
 ]);
 

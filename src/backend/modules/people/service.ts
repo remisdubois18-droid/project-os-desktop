@@ -9,7 +9,6 @@
  * l'ancien nom comme autre écriture de la fiche (le renommage en est la confirmation) ; `add` n'en pose jamais (`rename` vers une écriture
  * déjà fusionnée échange seulement les deux écritures, en gardant la confirmation d'origine). **Une fusion ne déplace que l'écriture confirmée** (B3, `planMerge`).
  *
- * La colonne `account_id` (ancien lien à un compte, retiré : D-313) n'est ni lue ni écrite.
  *
  * RES-PERS2 — **refus mémorisé** (`markDistinct`, `unmarkDistinct`) : une ligne de `people_distinct` par paire de noms, signée (qui, quand).
  * Ni alias ni personne écrits : un refus n'est jamais une fusion, sa levée non plus ; `merge` ne lit pas les refus (une fusion volontaire
