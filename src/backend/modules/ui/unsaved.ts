@@ -97,7 +97,7 @@ export function unsavedWaiting(s: WorkspaceSession, station: string): UnsavedWai
       s.actor.id,
       station,
     )
-    .map((r) => ({ id: r.id, person: r.kept_by_name, mine: r.kept_by === s.actor.id, at: r.created_at }));
+    .map((r) => ({ id: r.id, person: r.kept_by_name, by: r.kept_by, mine: r.kept_by === s.actor.id, at: r.created_at }));
 }
 
 const noLongerWaiting = () => new PosError('NOT_FOUND', 'Ce texte n’attend plus : il a déjà été repris ou supprimé.');

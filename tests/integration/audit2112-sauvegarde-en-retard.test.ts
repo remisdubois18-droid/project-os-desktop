@@ -60,6 +60,21 @@ describe('V-04 : un réglage enregistré ne fait jamais disparaître un retard',
     expect(copies(c.dest)).toHaveLength(1);
   });
 
+  it('réglage refait pendant le rattrapage : refusé avec la raison, une seule sauvegarde, comptée', async () => {
+    const c = await setup(true);
+    c.clock.t = new Date(2026, 9, 6, 18, 0, 0).getTime();
+    await again(c);
+    await expect.poll(async () => (await c.app.call('backup.progress'))?.scheduled, { timeout: 10_000, interval: 5 }).toBe(true);
+    await expect(again(c, { keep: 8 })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('Une sauvegarde programmée est en cours') });
+    await noOperation(c);
+    expect(await c.app.call('backup.scheduleGet')).toMatchObject({ settings: { keep: 9 }, due: false, lastSuccessAt: new Date(c.clock.t).toISOString() });
+    await again(c, { keep: 8 });
+    await noOperation(c);
+    expect(await runScheduleTick(c.app)).toBe('idle');
+    expect(copies(c.dest)).toHaveLength(1);
+    expect(Object.values(stationFile().workspaces)[0]!.files).toHaveLength(1);
+  });
+
   it('premier réglage, ou réglage refait sans retard : rien ne se lance', async () => {
     const c = await setup(true);
     expect(copies(c.dest)).toEqual([]);

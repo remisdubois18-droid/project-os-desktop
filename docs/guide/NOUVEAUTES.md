@@ -464,12 +464,12 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   sauvegarde manquée se fait juste après l’enregistrement, avec le nouveau réglage.
 - Changer d’espace pendant la préparation d’un aperçu PDF ou de diapositives : aucun fichier lisible ne reste sur le poste.
   Un message le dit.
-- **Un texte non enregistré reste à la personne qui l’a écrit.** Quand l’espace se verrouille, il n’est proposé qu’à elle, sur son
+- Un texte non enregistré reste à la personne qui l’a écrit. Quand l’espace se verrouille, il n’est proposé qu’à elle, sur son
   poste. Une autre personne qui ouvre l’espace voit qu’un texte attend, et de qui. Elle peut le lire ou le supprimer après une
   confirmation.
-- **« Saisie retrouvée » dit où vous écriviez.** L’encadré donne la référence et le titre de l’élément, de la réunion, du document ou
-  du brouillon de méthode. **Ouvrir la page** mène à sa fiche. S’il a été supprimé depuis, l’encadré le dit et le texte reste à copier.
-- **Une mise à jour de l’espace ratée ne fait plus disparaître vos anciennes copies de sécurité.** Plusieurs copies faites avant la
+- « Saisie retrouvée » dit où vous écriviez. L’encadré donne la référence et le titre de l’élément, de la réunion, du document ou
+  du brouillon de méthode. « Ouvrir la page » mène à sa fiche. S’il a été supprimé depuis, l’encadré le dit et le texte reste à copier.
+- Une mise à jour de l’espace ratée ne fait plus disparaître vos anciennes copies de sécurité. Plusieurs copies faites avant la
   même mise à jour, sans travail entre elles, ne comptent plus que pour une. Celles des deux états d’avant restent.
 
 ## 0.9.0
