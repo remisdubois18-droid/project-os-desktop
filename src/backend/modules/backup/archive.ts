@@ -429,7 +429,7 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
     // 2. Archive en flux : manifeste de l'espace, base, fichiers, puis manifeste de sauvegarde.
     const dbSize = statSync(snapshot).size;
     // Support FAT32 (FSE-12) : refus avant d'écrire quand la sauvegarde dépassera à coup sûr la taille d'un fichier qu'il accepte.
-    refuseTooBigForSupport(tmp, files.map((f) => ({ abs: f.abs, size: f.stat.size })));
+    yield* refuseTooBigForSupport(tmp, files.map((f) => ({ abs: f.abs, size: f.stat.size })));
     const total = wsManifestRaw.length + (keyFileRaw?.length ?? 0) + (keySecretRaw?.length ?? 0) + dbSize + files.reduce((n, f) => n + f.stat.size, 0);
     let done = 0;
     const zipPath = join(tmp, ARCHIVE_TEMP_NAME);

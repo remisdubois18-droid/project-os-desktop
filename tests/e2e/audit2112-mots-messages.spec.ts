@@ -54,6 +54,13 @@ test('mots et messages : mot de passe compté, espace nommé, fichier manquant d
     await page.keyboard.press('Escape');
     await expect(bulle).toBeHidden();
     await expect(dialog).toBeVisible();
+    // Ouverte à la souris, le focus dans la note : Échap ferme encore la bulle seule.
+    await dialog.getByLabel('Note de version (facultatif)').focus();
+    await aide.hover();
+    await expect(bulle).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(bulle).toBeHidden();
+    await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
 
