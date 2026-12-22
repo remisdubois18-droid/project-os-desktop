@@ -274,6 +274,8 @@ travail » et « volets » à l'écran et dans l'aide (Mots et messages, après 
 Défauts nouveaux relevés par les chantiers, inscrits dans `docs/STATUS.md` (« Limites connues ») par la vague 5 : Points d'avancement,
 « Fermer » le panneau du diaporama puis « Diffuser… » très vite peut afficher « modifié entre-temps » au lieu d'ouvrir la
 fenêtre (enregistrement du diaporama lancé deux fois sur la même révision ; relevé par Essais et fabrication, n° 152).
-Parcours `extensions-host` : la ligne « requêtes du processus isolé coupées » a manqué une fois sur GitHub (22/12, passage 51065267624) ;
-non reproduit en six passages locaux avec bac à sable, dont cinq sous charge. Cause non établie, à suivre par Qualité du code 2.
+Parcours `extensions-host` : la ligne « requêtes du processus isolé coupées » a manqué deux fois sur GitHub (22/12, passages 51065267624
+et 51071809064). Cause établie : l'hôte comptait les requêtes coupées par numéro de processus ; une requête émise avant que le
+processus de la fenêtre isolée existe portait le numéro 0 et n'arrivait pas au journal (elle était bien coupée, rien ne sortait).
+Corrigé dans la demande 170 : compte tenu par fenêtre ; l'essai émet une requête dès la création de la fenêtre et exige les deux.
 Mesure de la couverture des essais : composant ajouté par la n° 152 (accord de la coordination).

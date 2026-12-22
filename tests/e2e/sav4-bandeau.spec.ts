@@ -9,11 +9,11 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { randomBytes } from 'node:crypto';
-import { closeSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BackupProgress } from '../../src/core/contracts/api/backup';
 import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
+import { ensureTestVault, launch, remplacerReglage, sandbox, type Sandbox } from './app';
 import { stubSaveDialog } from './w3-6-aide';
 import { rubrique } from './helpers/espaces';
 
@@ -104,7 +104,7 @@ test('bandeau « sauvegarde ancienne » en tête de chaque écran, annoncé sans
     const fichier = join(reglagesDuPoste(poste), 'backup', 'programmation.json');
     const data = JSON.parse(readFileSync(fichier, 'utf8')) as { workspaces: Record<string, { configuredAt: string }> };
     for (const e of Object.values(data.workspaces)) e.configuredAt = new Date(Date.now() - 7 * 86_400_000 - 3_600_000).toISOString();
-    writeFileSync(fichier, JSON.stringify(data));
+    remplacerReglage(fichier, data);
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace bandeau');
@@ -151,7 +151,7 @@ test('sauvegarde faite à la main (« Créer une sauvegarde… ») : le bandeau 
       e.configuredAt = new Date(Date.now() - 7 * 86_400_000 - 3_600_000).toISOString();
       e.lastAttemptAt = new Date().toISOString();
     }
-    writeFileSync(fichier, JSON.stringify(data));
+    remplacerReglage(fichier, data);
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace main');

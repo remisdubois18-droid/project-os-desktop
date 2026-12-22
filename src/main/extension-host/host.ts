@@ -65,7 +65,10 @@ export class ElectronExtensionHost implements ExtensionHost {
   private readonly preloadDir = preparePreloadDir();
   private readonly preloadPath = join(this.preloadDir, 'channel-preload.js');
   private readonly preloadHash = createHash('sha256').update(PRELOAD_SOURCE).digest('hex');
-  /** Requêtes réseau annulées par la session, par processus (compte rendu). */
+  /**
+   * Requêtes réseau annulées par la session, par fenêtre isolée (compte rendu). Pas par processus : une requête émise
+   * avant que le processus de la fenêtre existe porte le numéro 0, et serait perdue.
+   */
   private readonly blocked = new Map<number, number>();
   /** Requêtes annulées par la session isolée depuis le démarrage (toutes origines, essais de sécurité). */
   private blockedCount = 0;
@@ -103,8 +106,8 @@ export class ElectronExtensionHost implements ExtensionHost {
           callback({ cancel: false });
           return;
         }
-        const pid = details.webContents?.getOSProcessId();
-        if (pid !== undefined) this.blocked.set(pid, (this.blocked.get(pid) ?? 0) + 1);
+        const id = details.webContentsId;
+        if (id !== undefined) this.blocked.set(id, (this.blocked.get(id) ?? 0) + 1);
         this.blockedCount++;
         callback({ cancel: true });
       });
@@ -182,6 +185,7 @@ export class ElectronExtensionHost implements ExtensionHost {
         },
       });
       const wc = win.webContents;
+      const contentsId = wc.id;
       const running: Running = { runId: request.runId, win, pid: null, finish: () => undefined };
       this.runs.set(request.runId, running);
       let isolation: IsolationReport | null = null;
@@ -223,11 +227,10 @@ export class ElectronExtensionHost implements ExtensionHost {
           clearInterval(t);
         }
         this.runs.delete(request.runId);
-        const pid = running.pid;
         // Requêtes du processus isolé coupées par l'isolation (session) : nombre remis avec l'issue, tracé au journal
         // de l'exécution (X4-3).
-        const blockedRequests = pid !== null ? (this.blocked.get(pid) ?? 0) : 0;
-        if (pid !== null) this.blocked.delete(pid);
+        const blockedRequests = this.blocked.get(contentsId) ?? 0;
+        this.blocked.delete(contentsId);
         o = { ...o, blockedRequests };
         // Session partagée par les exécutions (en mémoire, origines opaques, stockage retiré du Worker) : vidée à chaque
         // fin, pour qu'aucune donnée d'une exécution ne subsiste pour la suivante (R1-N-6).
@@ -373,11 +376,6 @@ export class ElectronExtensionHost implements ExtensionHost {
     if (!r) return false;
     r.finish({ outcome: 'stopped', message: `Exécution arrêtée : ${reason}.`, isolation: null });
     return true;
-  }
-
-  /** Nombre de requêtes réseau annulées pour un processus (compte rendu des essais). */
-  blockedRequests(pid: number): number {
-    return this.blocked.get(pid) ?? 0;
   }
 
   /** Nombre total de requêtes annulées par la session isolée. */

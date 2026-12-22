@@ -368,8 +368,9 @@ async function main(): Promise<Record<string, unknown>> {
   const sessionBlocked = host.blockedTotal() - before;
   // Transmission par l'hôte réel du nombre de requêtes coupées (X4-3, MC12-N-2) : pendant une exécution, le harnais
   // émet une requête au nom de la fenêtre isolée (aucune requête du code n'atteint la session : API retirées, politique
-  // de contenu) ; la session la coupe, l'hôte la compte pour ce processus et la remet avec l'issue ; le journal de
-  // l'exécution la trace.
+  // de contenu) ; la session la coupe, l'hôte la compte pour cette fenêtre et la remet avec l'issue ; le journal de
+  // l'exécution la trace. Deux requêtes : la première dès la création de la fenêtre, quand son processus peut ne pas
+  // encore exister (comptée par processus, elle était perdue : parcours Linux du 22/12, run 51071809064).
   const transmission = await (async () => {
     const id = 'essai.transmission';
     // Exécution de 6 s (sous le plafond de 10 s) : sur une machine chargée, la fenêtre isolée peut n'apparaître qu'après
@@ -379,6 +380,9 @@ async function main(): Promise<Record<string, unknown>> {
     const inspection = await backend.call('extensions.inspect', { path });
     await backend.call('extensions.install', { path, checksum: inspection.checksum, grants: [{ permission: 'data.read', scope: { kind: 'type', typeKey: 'action', projectId } }] });
     const known = new Set(BrowserWindow.getAllWindows().map((w) => w.id));
+    app.once('browser-window-created', (_e, w) => {
+      setImmediate(() => w.webContents.downloadURL(`${canaryUrl}/transmission-creation`));
+    });
     const running = backend.call('extensions.run', { id });
     let win: BrowserWindow | undefined;
     for (let n = 0; n < 100 && !win; n++) {
