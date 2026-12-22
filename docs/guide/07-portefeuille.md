@@ -135,7 +135,7 @@ de la personne, réduite des jours non travaillés de la ressource ; elle est di
 Vue **Feuille de route** (sous **Autres vues**) : une ligne par projet que vous voyez, sur une même échelle de temps, en lecture seule. Elle
 ne change rien aux projets.
 
-- La **barre** va du plus petit début à la plus grande fin des éléments datés que vous lisez dans le projet (même règle
+- La **barre** va du plus petit début à la plus grande fin des éléments datés du projet (même règle
   que la frise du planning). Un projet sans élément daté n’a pas de barre : la ligne dit « Aucune date ».
 - **▲** marque la fin prévue d’une étape (planifiée dans l’onglet Étapes du projet) ; **▲!** dit qu’elle est dépassée
   pour l’étape en cours d’un projet actif. **◆** marque un jalon daté (élément de type jalon qui a une date) ; un jalon

@@ -460,6 +460,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   font avec Word, Excel et PowerPoint de votre poste. Sans eux, ou pour les dessins (Visio, Publisher, Draw), installez
   LibreOffice (gratuit) : Project OS s’en sert dès qu’il est là. La copie installée par une ancienne version est retirée.
 - Transcription sur ce poste : le moteur livré ne contient plus la synthèse de la parole, dont Project OS ne se servait pas.
+- Les écrans ne parlent plus de « votre compte » ni de « vos droits » dans Project OS, qui n’a ni l’un ni l’autre. Quand une
+  lecture échoue, l’écran le dit, au lieu d’attendre sans fin ou d’afficher une liste vide.
+- Les tailles de fichiers s’écrivent partout de la même façon : « 1,5 Mo », « 2 Ko ».
+- Fiche d’un élément : « Supprimer » juste après avoir changé le titre nomme le nouveau titre.
 
 ## 0.9.0
 

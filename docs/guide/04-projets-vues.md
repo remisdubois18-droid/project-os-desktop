@@ -207,7 +207,7 @@ reviendraient dans la colonne où elles sont rangées.
 
 Avec **Oui**, les **colonnes de départ** (celles qui portent le nom d’un statut de la méthode, créées avec le projet ou à la
 mise à jour) suivent ce statut : une carte s’y affiche dans la colonne de son statut, et la **déposer** (ou **Alt + ←/→**) dans
-la colonne d’un autre statut **change son statut**, exactement comme le volet **Statut** de la fiche — mêmes droits, mêmes
+la colonne d’un autre statut **change son statut**, exactement comme le volet **Statut** de la fiche — mêmes
 conditions, commentaire demandé si la méthode l’exige, **Exception justifiée…** avec un motif quand la méthode la permet. Un
 passage que la méthode ne prévoit pas, ou refusé, laisse la carte à sa place et dit pourquoi. Le statut changé se voit
 partout : fiche, liste, tableau de bord (dont la répartition des cartes par colonne), Planning regroupé par colonne, chiffres du

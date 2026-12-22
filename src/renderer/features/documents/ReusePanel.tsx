@@ -22,7 +22,7 @@ export const REUSE_OPTIONS: Record<ReuseMode, string> = {
   project: 'Un autre document de ce projet',
   other_project: 'Un document d’un autre projet de la même méthode',
 };
-export const NO_OTHER_SOURCE = 'Aucun autre projet de la même méthode ne contient de document que vous puissiez lire.';
+export const NO_OTHER_SOURCE = 'Aucun autre projet de la même méthode ne contient de document.';
 export const OTHER_PROJECT_FIRST = 'Choisissez d’abord un projet d’origine.';
 export const REUSE_REMINDER =
   'Rien n’est repris sans que vous le voyiez ici. Les données du projet ne sont pas modifiées : pour qu’une valeur devienne la donnée du projet, utilisez « Reporter dans la donnée » dans les écarts du document.';
