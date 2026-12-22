@@ -91,7 +91,7 @@ describe.each(COUPURES)('coupure %s', (nom, commande) => {
     noter(`Coupure ${nom} : contrôle « joignable » borné`, 'injoignable, en 6 s au plus', dit(borne), borne.ok && borne.valeur !== null && borne.ms < 6000);
     noter(`Coupure ${nom} : contrôle « joignable » d’avant une écriture (non borné)`, 'injoignable, en 6 s au plus', dit(sync), sync.ok && sync.valeur !== null && sync.ms < 6000);
     noter(`Coupure ${nom} : écrire un petit fichier`, 'refusé, en 30 s au plus', dire(ecrire), !ecrire.ok && ecrire.ms < 30_000);
-    noter(`Coupure ${nom} : un fichier du partage est-il là ?`, 'injoignable, pas « absent » (ENOENT)', presence.ok ? `${presence.valeur} en ${presence.ms} ms` : dire(presence), presence.valeur !== 'ENOENT');
+    noter(`Coupure ${nom} : un fichier du partage est-il là ?`, 'injoignable, pas « absent » (ENOENT)', presence.ok ? `${presence.valeur} en ${presence.ms} ms` : dire(presence), presence.ok && presence.valeur !== 'ENOENT');
     noter(`Coupure ${nom} : lire un fichier du disque du poste après 4 contrôles sans réponse`, 'immédiat', bouche.ok ? `${bouche.valeur} ms d’attente` : dire(bouche), bouche.ok && bouche.valeur < 1000);
     for (const p of postes) p.arreter();
     const delai = await retablir();

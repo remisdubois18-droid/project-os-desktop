@@ -1,0 +1,167 @@
+# Dossier partagé Windows : ce qui a été essayé, ce qui en découle
+
+Essai du 22/12/2026, demandé par la question 8 de D-485. Il se lance à la main :
+`.github/workflows/essai-dossier-partage.yml`, onglet Actions de GitHub, « Run workflow ». Le code est dans `tests/reseau/`.
+
+## Comment c'est mesuré
+
+- Un vrai partage SMB sur une machine Windows Server 2025 jetable. Le client et le serveur sont ceux de Windows.
+- Deux « postes » : deux programmes séparés, chacun avec sa propre connexion au partage (`\\localhost\pos` et
+  `\\<nom de la machine>\pos`).
+- Un lecteur `P:` passe par un relais (`tests/reseau/relais.mjs`). Le relais coupe le partage de deux façons : coupure
+  **franche** (la connexion est refusée) et coupure **muette** (plus rien ne répond, comme un câble débranché).
+- Les gestes sont faits par les **fonctions du produit** (`writeFileAtomic`, `renameWithRetrySync`, `probeFolder`,
+  `WorkspaceLock`, API `documents.*`, `backup.*`, `workspace.*`), pas par des copies.
+- Les écritures et les coupures sont rejouées sous Linux avec Samba, comme second avis.
+- Un **écart** est décrit et ne rend pas le passage rouge. Une donnée perdue ou mélangée le rend rouge.
+
+Passages cités : **W** = @W@ (Windows) ; **L** = @L@ (Linux). Le journal de chaque tâche porte le tableau complet.
+
+## Constats
+
+### Écrire, renommer, verrouiller
+
+| Geste | Attendu | Constaté | Preuve |
+|---|---|---|---|
+| Écrire puis remplacer un fichier de 1 Mo | réussi, un seul fichier | réussi en 20 à 35 ms, par l'adresse réseau comme par la lettre | W, L |
+| Remplacer un fichier que l'autre poste lit | aucune lecture tronquée | 460 remplacements, 1 200 lectures, aucune abîmée | W, L |
+| Déposer un fichier dont le nom existe déjà | refusé, rien d'écrasé | refusé (`CONFLICT`), premier fichier intact | W, L |
+| Deux postes écrivent sans arrêt le même fichier | fichier final entier | entier ; mais environ un geste sur trois échoue, car les deux postes partagent le même nom provisoire | W, L |
+| Renommer un dossier de 50 fichiers | réussi | réussi en 2 ms | W, L |
+| Renommer un dossier par-dessus un dossier vide | réussi ou refusé, rien de perdu | **refusé sous Windows** (`EPERM`), accepté sous Linux | W, L |
+| Renommer un dossier dont l'autre poste lit un fichier | réussi, ou refusé et intact | **refusé** en 1,9 s (`EPERM`), dossier intact ; réussi une fois le fichier fermé. Linux l'accepte | W, L |
+| Retirer un fichier que l'autre poste lit, puis réécrire ce nom | nom libre tout de suite | **écart** : le retrait est dit réussi, mais le nom reste pris jusqu'à la fermeture ; réécrire échoue (`EPERM`, 1,9 s) | W |
+| Deux postes prennent et rendent le même verrou | jamais tenu à deux | plus de 500 prises chacun, jamais à deux ; 20 refus sur 20 juste après la prise | W, L |
+| Écrire un fichier à la racine même du partage | réussi | @RACINE@ | W |
+
+### Fichier tenu ouvert par un autre programme
+
+Trois façons de tenir le fichier : fermé à tous, lecture permise (comme Word), tout permis. Résultat identique (W) :
+
+| Geste | Attendu | Constaté |
+|---|---|---|
+| Le remplacer | remplacé, ou refusé et intact | refusé en 1,9 s (`EPERM`), ancien fichier intact, aucun reste |
+| Renommer son dossier | refusé, dossier intact | refusé en 1,9 s (`EPERM`), dossier intact |
+| Le lire | possible, sauf fermé à tous | possible ; `EBUSY` immédiat s'il est fermé à tous |
+| Recommencer une fois le fichier fermé | réussi | réussi en moins de 20 ms |
+
+Le produit réessaie huit fois pendant 1,8 s : c'est le délai mesuré. Il ne dit pas que le fichier est ouvert ailleurs.
+
+### Partage coupé, puis rétabli
+
+| Geste | Attendu | Franche | Muette | Preuve |
+|---|---|---|---|---|
+| Coupure pendant le remplacement d'un gros fichier : ancien fichier | intact | intact, un reste `.project-os-tmp` | intact, même reste | W, L |
+| Même geste : quand l'échec est-il dit ? | moins de 30 s | 9 s | **écart** : 227 s | W |
+| Retour du partage, réécrire ce fichier | réussi, sans reste | réussi, reste retiré | réussi, reste retiré | W, L |
+| Retour du partage, **déposer de nouveau** un fichier neuf sous le même nom | réussi | **écart** : refusé (`CONFLICT`) tant qu'on n'efface pas le reste à la main | **écart** : même refus | W |
+| Contrôle « joignable » de l'écran (`probeFolder`) | dit injoignable en 6 s | 5 s | 5 s | W, L |
+| Contrôle d'avant une écriture (`probeFolderSync`) | dit injoignable en 6 s | 6 s | **écart** : plus de 240 s | W |
+| Écrire un petit fichier | refusé en 30 s | 6 s | **écart** : plus de 240 s | W |
+| Un fichier du partage est-il là ? | « injoignable », pas « absent » | code `UNKNOWN` en 6 s | **écart** : pas de réponse en 240 s | W |
+| Lire le disque du poste après quatre contrôles sans réponse | immédiat | 1 s d'attente | **écart** : plus de 240 s | W |
+| Générer un document (application entière) | refusé, message juste | **écart** : 6 s, mais « le fichier du modèle est illisible » au lieu de « injoignable » | **écart** : plus de 240 s | W |
+| Lire la liste des projets pendant ce temps | moins de 1 s | **écart** : 6 s | **écart** : plus de 240 s | W |
+| Le partage redevient joignable | sans relancer | 30 s | moins de 1 s | W |
+| Générer un document après le retour | réussi sans relancer | réussi | réussi | W |
+
+Douze coupures franches à un instant quelconque pendant des remplacements : fichier entier douze fois sur douze, six
+restes provisoires (W ; dix sous L). La lettre du lecteur reste utilisable. Linux bloque dans les mêmes cas, un peu plus
+longtemps en coupure franche (10 à 20 s ; plus de 240 s pour un gros fichier).
+
+### Retard entre deux postes
+
+| Geste de l'autre poste | Windows | Linux |
+|---|---|---|
+| Fichier neuf, remplacé, retiré ; dossier renommé | vu en 16 ms au plus | vu en 0,6 à 1,6 s |
+| Contenu remplacé par un autre de même taille, relu sans arrêt | vu en 15 ms | **pas vu en 40 s** (mémoire du client Linux) |
+
+### Noms, chemins, droits, place
+
+| Geste | Attendu | Constaté | Preuve |
+|---|---|---|---|
+| Accents, « œ », emoji, `CON`, `a:b?c*d`, point final, passés par `portableFileName` | écrits et vus de l'autre poste | conforme | W, L |
+| Mêmes noms interdits **sans** `portableFileName` | refusés | `CON.txt`, « fin. » et « espace  » sont **acceptés**, alors que l'Explorateur les ouvre mal ; `a:b` et `a?b` sont refusés | W |
+| « été » écrit de deux façons (Unicode NFC, NFD) | mesure | deux fichiers distincts | W, L |
+| `Note.txt` puis `NOTE.TXT` | un seul fichier | un seul sous Windows, et il prend le second nom | W |
+| Chemin de 378 et 391 signes, dossier renommé compris | réussi | réussi | W, L |
+| Nom de 254 signes | refus clair | refusé (`ENOENT`) : le nom provisoire ajoute 16 signes | W |
+| Partage en lecture seule | dit, rien de touché | le contrôle dit que le droit d'écrire manque ; écriture refusée, fichier intact | W, L |
+| Disque du serveur plein | refusé, ancien fichier intact, aucun reste | @PLEIN@ | W, L |
+
+### Copier beaucoup de fichiers
+
+200 fichiers de 100 Ko, un par un, avec la copie du produit :
+
+| Réseau | Windows | Linux |
+|---|---|---|
+| Disque du poste | 2,0 s | 0,4 s |
+| Partage, sans retard | 3,3 s | 0,9 s |
+| Partage à 10 ms aller-retour | 264 s (1,3 s par fichier) | 22,5 s (0,1 s par fichier) |
+| Partage à 40 ms aller-retour | @LENT@ | 85,7 s (0,4 s par fichier) |
+
+Le relais retarde chaque paquet, et les minuteries de Windows sont plus grossières : le chiffre Windows est **sans doute
+exagéré**. Le sens reste sûr : la durée dépend du nombre de fichiers et du retard, bien plus que de leur taille.
+
+### Documents, sauvegarde, Espace de travail
+
+| Geste | Attendu | Constaté (W) |
+|---|---|---|
+| Dossier des documents (D-33) réglé sur le partage, document généré | réussi | réussi en 0,2 s |
+| Sauvegarde de 160 Mo vers le partage, contrôlée, restaurée | réussi | 4,5 s, 1,4 s et 2,3 s |
+| Coupure franche pendant la sauvegarde | échec dit, rien sous le nom final | conforme ; sauvegarde précédente intacte |
+| Sauvegarde suivante | réussie, sans reste | **écart** : réussie, mais le dossier `.posbackup-en-cours-…` de la première reste |
+| Espace de travail créé sur le partage (jamais conseillé) | réussi, signalé « dossier réseau » | conforme, par l'adresse et par la lettre |
+| L'ouvrir depuis un second poste | refusé | refusé (`WORKSPACE_LOCKED`) |
+| Coupure franche pendant la saisie | erreur dite, rien de faussement enregistré | conforme : 125 éléments dits enregistrés, 125 retrouvés |
+
+Sur un montage Linux (Samba), la sauvegarde échoue (« database is locked ») et l'Espace de travail ne se crée pas : la
+base SQLite ne supporte pas ce montage. Windows n'est pas touché.
+
+Essais existants rejoués avec leurs dossiers sur le partage : @PARCOURS@
+
+## Règles à suivre
+
+Pour tout code qui lit ou écrit dans un dossier partagé (dossier de projet de D-485 compris). Chaque règle se vérifie par
+le geste indiqué, que `tests/reseau/` sait rejouer.
+
+1. **Jamais d'accès au partage dans la partie locale sans délai.** Un appel bloqué y arrête tout, même la liste des
+   projets. Faire l'accès dans un programme ou un fil à part que l'on peut abandonner. *Vérifier : partage coupé en
+   muet, la liste des projets répond en moins d'une seconde.*
+2. **Un seul contrôle « joignable » en cours par dossier.** Chaque contrôle sans réponse garde un fil de Node ; au
+   quatrième, même le disque du poste attend. *Vérifier : quatre contrôles pendant une coupure, puis une lecture locale
+   immédiate.*
+3. **« Absent » et « injoignable » sont deux réponses.** Lire le code d'erreur (`ENOENT` seul veut dire absent). Ne
+   jamais conclure avec `existsSync`, qui répond « non » dans les deux cas. Windows rend `UNKNOWN` pendant une coupure. *Vérifier : partage coupé, aucun fichier
+   n'est dit manquant.*
+4. **Un fichier refusé en `EPERM` ou `EBUSY` est ouvert ailleurs, ou protégé.** Garder l'ancien, le dire (« ouvert par
+   un autre programme »), réessayer plus tard. *Vérifier : fichier tenu ouvert, message clair, ancien contenu intact.*
+5. **Ne pas compter sur le renommage d'un dossier de projet.** Il est refusé dès qu'une personne y a un fichier ouvert.
+   Le nom affiché peut changer sans que le dossier change ; le renommage attend. *Vérifier : dossier dont un fichier est
+   ouvert, le projet reste utilisable sous l'ancien nom.*
+6. **Un nouveau nom pour un nouveau fichier.** Ne pas réécrire un nom tout juste supprimé ; ne pas renommer un dossier
+   par-dessus un autre, même vide. *Vérifier : supprimer un fichier lu ailleurs, puis publier.*
+7. **Un seul poste écrit un fichier donné.** Sinon, un nom provisoire propre à chaque poste. *Vérifier : deux postes
+   écrivent ensemble, aucun échec.*
+8. **Tout nom passe par `portableFileName` et par la forme Unicode NFC**, et se compare sans tenir compte des majuscules.
+   Un nom fait 230 signes au plus. *Vérifier : `CON`, « fin. », « été » sous ses deux formes.*
+9. **Ne rien écrire à la racine du partage** : toujours un sous-dossier. *Vérifier : dossier réglé sur
+   `\\serveur\partage`, message clair ou sous-dossier créé.*
+10. **Ranger après une coupure.** Au retour du partage, retirer les restes que l'application reconnaît
+    (`*.project-os-tmp`, `.posbackup-en-cours-*`), et seulement ceux-là. Un reste ne doit jamais empêcher un nouveau
+    dépôt. *Vérifier : coupure pendant un dépôt, puis dépôt réussi sous le même nom, aucun reste.*
+11. **Pas de base SQLite ouverte sur le partage.** La préparer sur le disque du poste, puis copier le fichier fini.
+    *Vérifier : aucun `-wal` ni `-journal` sur le partage pendant une sauvegarde.*
+12. **Copier beaucoup de fichiers se fait en arrière-plan**, avec avancement, arrêt et reprise. *Vérifier : 200 fichiers
+    avec un retard de 10 ms, l'application reste utilisable.*
+
+## Ce que cet essai ne prouve pas
+
+- Le vrai serveur de l'entreprise : sa version, ses réglages, ses copies de sécurité, un espace DFS ou un NAS.
+- L'antivirus du poste et du serveur, qui ouvrent les fichiers juste après leur écriture.
+- Les droits du domaine : ici un seul compte, administrateur de la machine.
+- Une coupure de réseau réelle : Wi-Fi, VPN, mise en veille. Le relais l'imite, sur une seule machine.
+- Deux ordinateurs distincts : les deux « postes » sont deux connexions depuis la même machine Windows.
+- Les fichiers hors connexion de Windows, et OneDrive ou SharePoint synchronisés.
+- Word lui-même : le fichier est tenu par un programme qui l'ouvre avec les mêmes permissions.
+- La durée réelle des copies sur un réseau lent (voir plus haut).
