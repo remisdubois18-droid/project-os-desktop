@@ -37,18 +37,18 @@ describe('packs de méthode (UC-13)', () => {
     const published = await publishCustom();
     const file = join(env.root, 'methode.json');
     const exported = await app.call('studio.exportPack', { key: published.key, version: published.version, path: file });
-    expect(exported.checksum).toBe(published.checksum);
     expect(exported.bytes).toBeGreaterThan(100);
     const onDisk = JSON.parse(readFileSync(file, 'utf8'));
-    expect(onDisk).toMatchObject({ format: 'project-os/method-pack', formatVersion: 1, author: 'Testeur', dependencies: [] });
+    // STU-05 : une méthode faite dans le Studio est au format 2 ; l'empreinte de la version est `methodChecksum`, celle du fichier couvre tout.
+    expect(onDisk).toMatchObject({ format: 'project-os/method-pack', formatVersion: 2, author: 'Testeur', dependencies: [], methodChecksum: published.checksum, checksum: exported.checksum });
     expect(onDisk.software).toEqual({ name: 'Project OS', version: '0.0.0-test' });
     const history = await app.call('history.list', { entityId: `${published.key}@${published.version}` });
     expect(history.map((e) => e.action)).toContain('exported');
     // Export anonyme (partage, revue C-I-7) : aucun nom de profil dans le pack ; même définition, même empreinte.
     const anonymousFile = join(env.root, 'methode-anonyme.json');
     const anonymous = await app.call('studio.exportPack', { key: published.key, version: published.version, path: anonymousFile, anonymous: true });
-    expect(anonymous.checksum).toBe(published.checksum);
-    expect(JSON.parse(readFileSync(anonymousFile, 'utf8')).author).toBe('');
+    expect(anonymous.checksum).toBe(JSON.parse(readFileSync(anonymousFile, 'utf8')).checksum);
+    expect(JSON.parse(readFileSync(anonymousFile, 'utf8'))).toMatchObject({ author: '', methodChecksum: published.checksum });
     expect(readFileSync(anonymousFile, 'utf8')).not.toContain('Testeur');
     // Fichier intermédiaire destiné à une archive (création d'une extension, NOUVEAU-R-10) : l'historique dit « pour une archive »,
     // sans chemin ni nom de fichier (SM-04, ARB-R-18).

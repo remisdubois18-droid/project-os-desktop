@@ -26,7 +26,16 @@ async function browse(kind: 'open' | 'save', defaultPath?: string): Promise<stri
   return kind === 'open' ? call('shell.chooseFile', opts) : call('shell.chooseSaveFile', opts);
 }
 
-export function ExportDialog({ method, onClose }: { method: MethodVersionSummary; onClose: () => void }) {
+export function ExportDialog({
+  method,
+  onClose,
+  onPrepare,
+}: {
+  method: MethodVersionSummary;
+  onClose: () => void;
+  /** « Préparer pour la signature » (STU-05) : ouvre la création de la version ou de la copie qui se signe ; absent sans le droit de créer. */
+  onPrepare?: (() => void) | undefined;
+}) {
   const toast = useToast();
   const [path, setPath] = useState('');
   const [error, setError] = useState<ApiError | null>(null);
@@ -38,8 +47,8 @@ export function ExportDialog({ method, onClose }: { method: MethodVersionSummary
   const [signed, setSigned] = useState(false);
   /**
    * STU-05 (audit du 21/12/2026) : une méthode au format 1 ne se signe pas (enveloppe 1, `withSignature`) : la case est désactivée,
-   * avec la raison, au lieu d'être proposée puis refusée à l'export. Format lu sur la version (pas encore lu : case active, le noyau
-   * reste l'autorité). Convertir au format 2 relève du point ouvert D4 de D-212 : non fait ici.
+   * avec la raison et le geste « Préparer pour la signature » (D-470). Format lu sur la version (pas encore lu : case active, le noyau
+   * reste l'autorité).
    */
   const format = useQuery(() => call('methods.get', { key: method.key, version: method.version }).then((r) => r.definition.formatVersion), [method.key, method.version]);
   const unsignable = format.data === 1;
@@ -105,14 +114,22 @@ export function ExportDialog({ method, onClose }: { method: MethodVersionSummary
         <p className="hint small" id="studio-export-sign-hint">
           {unsignable ? (
             <span data-studio-export-unsignable>
-              Signature impossible : cette méthode est au format 1, qui ne se signe pas (c’est le cas des méthodes fournies, de leurs copies et des méthodes créées par l’assistant). Le fichier s’exporte sans signature et reste importable.
+              Signature impossible : cette version est dans l’ancien format, qui ne se signe pas. Le fichier s’exporte sans signature et reste importable.
+              {onPrepare ? ' Pour le signer, préparez la méthode : celle-ci ne change pas.' : ''}
             </span>
           ) : (
             <>
-              Facultatif. La signature montre quel ordinateur a fait le fichier, et qu’il n’a pas changé depuis. Elle ne cache rien et n’autorise rien. Un fichier non signé reste importable. Une méthode au format 1 ne se signe pas. Même coché « Exporter sans mon nom », l’identifiant de cet ordinateur est dans le fichier.
+              Facultatif. La signature montre quel ordinateur a fait le fichier, et qu’il n’a pas changé depuis. Elle ne cache rien et n’autorise rien. Un fichier non signé reste importable. Même coché « Exporter sans mon nom », l’identifiant de cet ordinateur est dans le fichier.
             </>
           )}
         </p>
+        {unsignable && onPrepare && (
+          <p>
+            <Button size="sm" disabled={busy} aria-describedby="studio-export-sign-hint" onClick={onPrepare}>
+              Préparer pour la signature…
+            </Button>
+          </p>
+        )}
         <FormField label="Fichier de destination" htmlFor="studio-export-path">
           <FileChoice
             id="studio-export-path"

@@ -496,6 +496,11 @@ nouveaux projets, ou ceux que vous migrez.
   un fichier de méthode », qui montre un aperçu. Une méthode déjà présente n’est jamais remplacée en silence.
 - **Le fichier porte le nom de la personne qui exporte**, avec la date et le nom du logiciel ; **Exporter sans mon nom** le laisse
   vide. Un nom écrit dans la méthode elle-même (description, textes) y reste.
+- **Signer avec la clé de ce poste** permet à la personne qui importe de vérifier de quel poste vient le fichier. Si la case
+  est grisée parce que la version est dans l’ancien format (méthodes fournies, versions publiées avant la 0.9.1), cliquez sur
+  **Préparer pour la signature…** : Project OS crée en brouillon une nouvelle version, ou une copie pour une méthode fournie,
+  avec le même contenu. Publiez-la, puis exportez-la : la case est disponible. La version d’origine et les projets qui la
+  suivent ne changent pas.
 - **Avant d’importer, l’aperçu dit « Ce qui change »** par rapport à la version précédente de la même méthode, et rien n’est écrit
   tant que vous n’avez pas validé. Un fichier d’une méthode au format 2 garde aussi son origine (la note de version, « À quels
   projets », la filiation) : s’il vient de la même méthode que celle de l’espace, il s’ajoute comme **nouvelle version** ; s’il vient
