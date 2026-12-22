@@ -1,6 +1,6 @@
 /**
  * D-361 (décision du propriétaire du 2026-12-15 : « rester dans les règles et ne pas être attaquable ») — sources des
- * logiciels libres livrés (runtime Java GPLv2, LibreOffice MPL/LGPL) publiées avec l'installateur, avis « logiciels
+ * logiciels libres livrés (runtime Java GPLv2, FFmpeg LGPL) publiées avec l'installateur, avis « logiciels
  * libres » livré dans le paquet Windows avec les droits dus aux utilisateurs des bibliothèques LGPL (LGPL 2.1 § 6).
  */
 import { spawnSync } from 'node:child_process';
@@ -11,47 +11,12 @@ import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { afterAll, describe, expect, it } from 'vitest';
 import { FREE_SOFTWARE_NOTICE, inspectFreeSoftwareNotice } from '../../scripts/check-package.mjs';
-import { LIBREOFFICE } from '../../scripts/prepare-libreoffice.mjs';
-import { CHROMIUM_VERSION, ELECTRON_VERSION, LO_SOURCE_TARBALL, SOURCES_TIERCES, checkSourcesTierces, externalsFromDownloadList, index, readDownloadList, tarContentDigest } from '../../scripts/prepare-sources-tierces.mjs';
+import { CHROMIUM_VERSION, ELECTRON_VERSION, SOURCES_TIERCES, checkSourcesTierces, index, tarContentDigest } from '../../scripts/prepare-sources-tierces.mjs';
 
 const scratch = mkdtempSync(join(tmpdir(), 'd360-'));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const A = 'a'.repeat(64);
-const B = 'b'.repeat(64);
-
-describe('bibliothèques tierces de LibreOffice (download.lst)', () => {
-  it('variables développées, outils d’essai écartés, polices et jars pris dans extern/', () => {
-    const list = [
-      'CAIRO_VERSION_MICRO := 4',
-      `CAIRO_SHA256SUM := ${A}`,
-      'CAIRO_TARBALL := cairo-1.18.$(CAIRO_VERSION_MICRO).tar.xz',
-      `OPENSYMBOL_SHA256SUM := ${B}`,
-      `OPENSYMBOL_TTF := ${B}-opens___.ttf`,
-      `ODFVALIDATOR_SHA256SUM := ${A}`,
-      'ODFVALIDATOR_JAR := odfvalidator-0.13.0-jar-with-dependencies.jar',
-      '# commentaire',
-    ].join('\n');
-    expect(externalsFromDownloadList(list)).toEqual([
-      { file: 'cairo-1.18.4.tar.xz', sha256: A, url: 'https://dev-www.libreoffice.org/src/cairo-1.18.4.tar.xz' },
-      { file: `${B}-opens___.ttf`, sha256: B, url: `https://dev-www.libreoffice.org/extern/${B}-opens___.ttf` },
-    ]);
-  });
-
-  const cachedLo = resolve('build/sources-tierces-dl', ...LO_SOURCE_TARBALL.split('/'));
-  it.skipIf(!existsSync(cachedLo))('liste figée (sources-tierces-libreoffice.json) = download.lst des sources épinglées', () => {
-    const pinned = JSON.parse(readFileSync(resolve('scripts/sources-tierces-libreoffice.json'), 'utf8')) as { libreoffice: string; externals: unknown[] };
-    expect(pinned.libreoffice).toBe(LIBREOFFICE.version);
-    expect(pinned.externals).toEqual(externalsFromDownloadList(readDownloadList(cachedLo)));
-  }, 120_000);
-
-  it('empreinte absente, variable inconnue ou nom de fichier dangereux : refusé', () => {
-    expect(() => externalsFromDownloadList('X_TARBALL := x.tar.gz')).toThrow(/empreinte de X_TARBALL/);
-    expect(() => externalsFromDownloadList(`X_SHA256SUM := ${A}\nX_TARBALL := x-$(NOPE).tar.gz`)).toThrow(/NOPE inconnue/);
-    expect(() => externalsFromDownloadList(`X_SHA256SUM := ${A}\nX_TARBALL := ../x.tar.gz`)).toThrow(/nom de fichier refusé/);
-    expect(() => externalsFromDownloadList('# rien')).toThrow(/aucune bibliothèque/);
-  });
-});
 
 /** Archive tar minimale (fichiers ordinaires), dans l'ordre donné. */
 function tar(entries: [string, string][]): Buffer {
@@ -109,7 +74,7 @@ describe('dossier sources-tierces avant publication', () => {
 
   it('absent, archive exigée manquante, altérée, fichier non listé, lien, index d’une autre version : refusé', async () => {
     expect(await checkSourcesTierces(join(scratch, 'nulle-part'), opts)).toEqual([expect.stringMatching(/dossier des sources tierces absent/)]);
-    expect(await checkSourcesTierces(folder('autre'), { required: [...required, { path: 'libreoffice/lo.tar.xz', sha256: A }], expectedIndex: null })).toEqual(['libreoffice/lo.tar.xz : source exigée absente ou à une autre empreinte.']);
+    expect(await checkSourcesTierces(folder('autre'), { required: [...required, { path: 'electron/ffmpeg.tar.gz', sha256: A }], expectedIndex: null })).toEqual(['electron/ffmpeg.tar.gz : source exigée absente ou à une autre empreinte.']);
     const altered = folder('alteree');
     writeFileSync(join(altered, 'java', 'src.tar.gz'), 'autre chose');
     expect(await checkSourcesTierces(altered, opts)).toEqual(['java/src.tar.gz : empreinte différente de SHA256SUMS.']);
@@ -139,14 +104,14 @@ describe('dossier sources-tierces avant publication', () => {
   });
 
   const prepared = resolve('release/sources-tierces');
-  it.skipIf(!existsSync(prepared))('dossier réellement préparé : complet (Java, LibreOffice et ses bibliothèques, FFmpeg, dictionnaires)', async () => {
+  it.skipIf(!existsSync(prepared))('dossier réellement préparé : complet (Java, FFmpeg, dictionnaires)', async () => {
     expect(await checkSourcesTierces(prepared)).toEqual([]);
   }, 300_000);
 
   it('index : versions livrées et où trouver les autres sources', () => {
     const text = index();
     expect(text).toContain('Eclipse Temurin 21.0.13+9');
-    expect(text).toContain(`LibreOffice ${LIBREOFFICE.version}`);
+    expect(text).not.toContain('LibreOffice');
     expect(text).toContain('FFmpeg');
     expect(text).toContain('--strip-debug --no-header-files --no-man-pages --compress zip-9');
     expect(readFileSync(resolve('scripts/prepare-java.mjs'), 'utf8')).toContain("'--strip-debug', '--no-header-files', '--no-man-pages', '--compress', 'zip-9'");
@@ -158,7 +123,8 @@ describe('avis des logiciels libres livré (LOGICIELS-LIBRES.txt)', () => {
   const notice = readFileSync(resolve('resources', FREE_SOFTWARE_NOTICE), 'utf8');
 
   it('versions identiques aux composants préparés ; droits LGPL 2.1 § 6 ; où trouver les sources', () => {
-    expect(notice).toContain(`LibreOffice ${LIBREOFFICE.version}`);
+    // Plus livrés depuis le 2026-12-22 (choix du propriétaire) : LibreOffice et eSpeak NG.
+    expect(notice).not.toMatch(/LibreOffice|eSpeak/);
     expect(notice).toContain('Eclipse Temurin 21.0.13+9');
     expect(readFileSync(resolve('scripts/prepare-java.mjs'), 'utf8')).toContain('jdk-21.0.13%2B9');
     expect(notice).toContain('MPXJ 16.11.0');

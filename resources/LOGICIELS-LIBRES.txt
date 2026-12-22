@@ -8,9 +8,6 @@ stipulation contraire de la licence de Project OS ; la licence de Project OS ne 
 
 - Runtime Java : Eclipse Temurin 21.0.13+9 (OpenJDK), produit depuis le JDK officiel par jlink, sans modification du
   code source — GPLv2 avec l'exception « Classpath ». Textes : resources\java\legal.
-- LibreOffice 26.8.3.1 (installateur officiel, installé seulement si la case de l'installation est cochée) — MPL-2.0,
-  avec des parties sous LGPL et GPL et des bibliothèques tierces sous leurs propres licences.
-  Textes : resources\libreoffice\LISEZMOI-LIBREOFFICE.txt et, une fois installé, le dossier de LibreOffice.
 - FFmpeg, livré avec Electron dans ffmpeg.dll — LGPL-2.1 ou ultérieure.
 - MPXJ 16.11.0 (lecteur des plannings .mpp) — LGPL-2.1 ou ultérieure. Texte : resources\mpp.
 - Lecteur OneNote (onenote_parser et ses dépendances sous MPL-2.0). Textes : resources\one\win32-x64\licenses.
@@ -20,13 +17,19 @@ stipulation contraire de la licence de Project OS ; la licence de Project OS ne 
 
 Electron et Chromium : licences et avis dans LICENSES.chromium.html et LICENSE.electron.txt, à la racine du dossier de
 l'application. Code source : https://github.com/electron/electron (version 44.13.3) et https://chromium.googlesource.com
-(Chromium 152.0.7977.169). Autres composants : avis dans les dossiers de resources.
+(Chromium 152.0.7977.169).
+Bibliothèques de l'interface et de l'application (React, pdf.js, Lexical, Apache ECharts, SVAR Gantt, React Flow, Zod et
+les autres), moteur de transcription (sherpa-onnx, ONNX Runtime, Silero VAD) et base de données (SQLite3 Multiple
+Ciphers) : textes complets des licences dans resources\THIRD_PARTY_NOTICES.txt.
+Lecteurs de fichiers (Access, .mpp, .xlsb) : textes dans resources\access, resources\mpp et resources\sheetjs.
+Liste de tous les composants livrés, avec leur version et leur licence : resources\composants.cdx.json (format
+CycloneDX), publiée aussi à côté de l'installateur. Le tout se lit dans l'application : Aide, « Logiciels libres ».
 
 3. Où trouver le code source
 
-Le code source correspondant du runtime Java, de LibreOffice, de FFmpeg et des dictionnaires est publié en ligne, en
+Le code source correspondant du runtime Java, de FFmpeg et des dictionnaires est publié en ligne, en
 libre téléchargement, à l'adresse :
-  https://github.com/remisdubois18-droid/project-os-desktop/releases/tag/sources-tierces-b842fcf3ae4b
+  https://github.com/remisdubois18-droid/project-os-desktop/releases/tag/sources-tierces-65b95d6b9fd9
 Téléchargez tous les fichiers dans un même dossier et extrayez-y chaque archive .tar : vous obtenez le dossier
 « sources-tierces » (index : SOURCES-TIERCES.txt ; empreintes : SHA256SUMS). Le même dossier peut aussi être fourni
 avec l'installateur, au même endroit. Les sources de MPXJ et du lecteur OneNote sont dans l'installateur lui-même

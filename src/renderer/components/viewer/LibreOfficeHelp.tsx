@@ -6,17 +6,20 @@
  */
 import { useState } from 'react';
 import type { ConverterFamily, ConverterStatus } from '../../../core/contracts/api/documents';
-import { LIBREOFFICE_DOWNLOAD_URL, LIBREOFFICE_MISSING, libreOfficeModuleMissing } from '../../../core/documents/view-formats';
+import { LIBREOFFICE_DOWNLOAD_URL, LIBREOFFICE_MISSING, OFFICE_CONVERTER_NAME, libreOfficeModuleMissing } from '../../../core/documents/view-formats';
 import { call } from '../../api/client';
 import { Button } from '../ui';
 import './viewer.css';
 
 export const LIBREOFFICE_STILL_ABSENT = 'LibreOffice n’est toujours pas trouvé sur ce poste. S’il vient d’être installé, vérifiez qu’il l’est dans le dossier habituel (Program Files).';
 
-/** Ce que dit l'aide après une nouvelle détection : `null` quand LibreOffice sait traiter la famille (la visionneuse reprend). */
-export function helpAfterRecheck(status: Pick<ConverterStatus, 'state' | 'families'>, family: ConverterFamily): string | null {
+/**
+ * Ce que dit l'aide après une nouvelle détection : `null` quand le poste sait traiter la famille (la visionneuse reprend).
+ * Word, Excel et PowerPoint du poste (`Microsoft Office`) trouvés sans l'application voulue : LibreOffice est toujours absent.
+ */
+export function helpAfterRecheck(status: Pick<ConverterStatus, 'state' | 'name' | 'families'>, family: ConverterFamily): string | null {
   if (status.state !== 'absent' && status.families[family]) return null;
-  return status.state === 'absent' ? LIBREOFFICE_STILL_ABSENT : libreOfficeModuleMissing(family);
+  return status.state === 'absent' || status.name === OFFICE_CONVERTER_NAME ? LIBREOFFICE_STILL_ABSENT : libreOfficeModuleMissing(family);
 }
 
 /** Explication et marche à suivre (quatre pas) ; `recheckLabel` : nom du bouton qui refait la détection à l'endroit où l'aide est montrée. */
@@ -24,11 +27,9 @@ export function LibreOfficeSteps({ recheckLabel = 'Vérifier de nouveau' }: { re
   return (
     <div className="viewer-help-steps">
       <p>
-        LibreOffice est un logiciel libre et gratuit. Project OS s’en sert, sur votre ordinateur, pour afficher les présentations, les textes et les classeurs ; le fichier reste sur votre ordinateur. Les PDF et les images s’affichent sans lui.
+        LibreOffice est un logiciel libre et gratuit, à installer à part. Une fois installé, Project OS s’en sert pour afficher vos fichiers. Rien ne quitte votre ordinateur. Vous n’en avez besoin que si Word, Excel ou PowerPoint manque, ou pour un dessin (Visio, Publisher, Draw). Les PDF et les images s’affichent sans lui.
       </p>
-      <p data-libreoffice-installer>
-        Sous Windows, le plus simple : relancez l’installation de Project OS et laissez cochée la case « Installer LibreOffice ». Sinon, installez-le vous-même :
-      </p>
+      <p>Pour l’installer :</p>
       <ol>
         <li>
           Dans votre navigateur, ouvrez cette adresse : <code className="viewer-url" data-libreoffice-url>{LIBREOFFICE_DOWNLOAD_URL}</code>

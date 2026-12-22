@@ -32,7 +32,10 @@ function UpdatesWelcomeAction() {
   );
 }
 
-/** Bandeau « nouvelle version disponible » : seulement après un avis signé vérifié, plus récent que la version installée. */
+/**
+ * Bandeau « nouvelle version disponible » : seulement après un avis signé vérifié, plus récent que la version installée. Un avis
+ * plus ancien que celui déjà lu par ce poste y est signalé aussi (SAP-14) ; toute autre lecture manquée reste dans l'écran.
+ */
 function UpdateBanner() {
   const [check, setCheck] = useState<UpdateCheck | null>(currentUpdateCheck());
   const [hidden, setHidden] = useState(false);
@@ -47,7 +50,17 @@ function UpdateBanner() {
       off();
     };
   }, []);
-  if (hidden || check?.outcome !== 'available' || !check.available) return null;
+  if (hidden) return null;
+  if (check?.outcome === 'failed' && check.alert)
+    return (
+      <div className="banner banner-warning" role="status" data-update-alert>
+        <strong>Mises à jour : avis refusé.</strong> {check.message}{' '}
+        <Button variant="ghost" size="sm" onClick={() => setHidden(true)}>
+          Masquer
+        </Button>
+      </div>
+    );
+  if (check?.outcome !== 'available' || !check.available) return null;
   return (
     <div className="banner banner-info" role="status" data-update-banner>
       <strong>Nouvelle version de Project OS disponible ({check.available.version}).</strong> Ouvrez « Mises à jour » dans le menu pour l’installer.{' '}

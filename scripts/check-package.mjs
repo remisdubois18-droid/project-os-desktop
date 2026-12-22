@@ -18,9 +18,9 @@ import { createHash } from 'node:crypto';
 import { constants, existsSync, openSync, readFileSync, readSync, closeSync, fstatSync, readdirSync, realpathSync, statSync, lstatSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { COMPONENTS_FILE, NOTICES_FILE, componentsListProblems, declaredPaths } from './composants-livres.mjs';
 import { inspectOneComponent, oneManifestPins } from './one-manifest-pins.mjs';
-import { MODEL_FILES } from './fetch-local-stt.mjs';
-import { LIBREOFFICE, LIBREOFFICE_FILES } from './prepare-libreoffice.mjs';
+import { MODEL_FILES, SHERPA_WINDOWS } from './fetch-local-stt.mjs';
 
 const MIN_COMPARED = 64;
 const ASAR_ROOT = new Set(['dist', 'package.json']);
@@ -152,10 +152,10 @@ export function inspectUnpacked(dir, prints) {
   // que s'il contient un `resources/engine`.
   const win = readdirSync(dir).some((n) => n.toLowerCase().endsWith('.exe'));
   problems.push(...inspectExtraResources(dir, { win, required: win || basename(dir).endsWith('-unpacked'), model: isCompleteBuild() ? 'required' : 'absent' }));
+  if (win) problems.push(...inspectSherpaLibrary(join(dir, 'resources', 'engine')));
   problems.push(...inspectAccessComponent(join(dir, 'resources', 'access'), win));
   problems.push(...inspectJavaComponent(join(dir, 'resources', 'java'), { win, required: win }));
   problems.push(...inspectMppComponent(join(dir, 'resources', 'mpp'), win));
-  problems.push(...inspectLibreOfficeComponent(join(dir, 'resources', 'libreoffice'), win));
   problems.push(...inspectFreeSoftwareNotice(join(dir, 'resources'), win));
   problems.push(...inspectSqliteComponent(join(dir, 'resources', 'sqlite'), win ? 'win32-x64.node' : 'linux-x64.node', win || basename(dir).endsWith('-unpacked')));
   problems.push(...inspectFuses(dir, basename(dir).endsWith('-unpacked')));
@@ -521,32 +521,6 @@ export function inspectMppComponent(dir, required = false) {
   return problems;
 }
 
-/**
- * LibreOffice livré (D-341, `scripts/prepare-libreoffice.mjs`) : exactement le MSI officiel épinglé, son manifeste et son
- * avis. `required` (paquet Windows réel) : absent = refus. L'empreinte du MSI (≈ 360 Mio) est calculée en flux.
- */
-export function inspectLibreOfficeComponent(dir, required = false) {
-  if (!existsSync(dir)) return required ? ['libreoffice : installateur de LibreOffice absent du paquet Windows (node scripts/prepare-libreoffice.mjs, D-341).'] : [];
-  if (!lstatSync(dir).isDirectory() || lstatSync(dir).isSymbolicLink()) return ['libreoffice : dossier ordinaire attendu.'];
-  const problems = [];
-  for (const { path: f, link } of walk(dir)) {
-    const rel = relative(dir, f).split(sep).join('/');
-    if (link) problems.push(`libreoffice/${rel} : lien symbolique.`);
-    else if (!LIBREOFFICE_FILES.includes(rel)) problems.push(`libreoffice/${rel} : entrée inattendue.`);
-  }
-  for (const name of LIBREOFFICE_FILES) if (!existsSync(join(dir, name)) || !lstatSync(join(dir, name)).isFile()) problems.push(`libreoffice/${name} : fichier ordinaire absent.`);
-  if (problems.length) return problems;
-  let manifest;
-  try { manifest = JSON.parse(readFileSync(join(dir, 'component.json'), 'utf8')); }
-  catch { return ['libreoffice/component.json : manifeste illisible.']; }
-  if (manifest?.protocol !== 1 || manifest.version !== LIBREOFFICE.version || manifest.sha256 !== LIBREOFFICE.sha256 || manifest.license !== 'MPL-2.0') problems.push('libreoffice/component.json : identité invalide.');
-  const msi = join(dir, 'LibreOffice.msi');
-  if (statSync(msi).size !== LIBREOFFICE.size || sha256File(msi) !== LIBREOFFICE.sha256) problems.push('libreoffice/LibreOffice.msi : empreinte incorrecte (installateur officiel attendu).');
-  const readme = readFileSync(join(dir, 'LISEZMOI-LIBREOFFICE.txt'), 'utf8');
-  if (!readme.includes('Mozilla Public License 2.0') || !readme.includes(LIBREOFFICE.sources)) problems.push('libreoffice/LISEZMOI-LIBREOFFICE.txt : licence ou sources non dites.');
-  return problems;
-}
-
 /** Avis des logiciels libres (D-361) : à la racine de `resources`, au contenu exact de `resources/LOGICIELS-LIBRES.txt` du dépôt. */
 export const FREE_SOFTWARE_NOTICE = 'LOGICIELS-LIBRES.txt';
 export function inspectFreeSoftwareNotice(resourcesDir, required = false) {
@@ -555,6 +529,51 @@ export function inspectFreeSoftwareNotice(resourcesDir, required = false) {
   if (!lstatSync(f).isFile() || lstatSync(f).isSymbolicLink()) return [`${FREE_SOFTWARE_NOTICE} : fichier ordinaire attendu.`];
   const expected = readFileSync(fileURLToPath(new URL(`../resources/${FREE_SOFTWARE_NOTICE}`, import.meta.url)));
   return readFileSync(f).equals(expected) ? [] : [`${FREE_SOFTWARE_NOTICE} : contenu différent de resources/${FREE_SOFTWARE_NOTICE} du dépôt.`];
+}
+
+/** Fichiers propres à Project OS dans `resources` : ils n'ont pas de composant dans la liste. Avis et manifestes admis. */
+const OWN_RESOURCES = new Set(['app.asar', 'odb', 'engine/stt-worker.js', 'sheetjs/worker.mjs', 'access/project-os-access.jar', 'mpp/project-os-mpp.jar', 'mpp/src/ProjectOsMpp.java']);
+const NOTICE_OR_MANIFEST = /\.(txt|json)$|(^|\/)LICENSE$/i;
+
+/** Contenu d'un fichier ordinaire, ou `null` (absent, dossier, lien) : contrôlé et lu par le même descripteur. */
+function readRegularFile(path) {
+  let fd;
+  try { fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0)); } catch { return null; }
+  try { return fstatSync(fd).isFile() ? readFileSync(fd) : null; } finally { closeSync(fd); }
+}
+
+/**
+ * Avis de licence et liste des composants livrés (EFC-13, EFC-06, audit du 21/12/2026), écrits par `scripts/build.mjs`.
+ * Les deux sont en clair dans `resources` (electron-builder les retire de app.asar), au contenu de la construction (`built`,
+ * dossier `dist/`, quand il est là). Dans un paquet Windows, la liste dit vrai dans les deux sens : chaque emplacement déclaré
+ * existe, et chaque fichier de `resources` appartient à un composant déclaré ou à Project OS. La liste ne décrit que l'installateur Windows : elle n'est pas demandée ailleurs.
+ */
+export function inspectComponentsList(dir, built = fileURLToPath(new URL('../dist/', import.meta.url))) {
+  const resources = join(dir, 'resources');
+  const win = readdirSync(dir).some((n) => n.toLowerCase().endsWith('.exe'));
+  const problems = [];
+  const contents = new Map();
+  for (const name of win ? [NOTICES_FILE, COMPONENTS_FILE] : [NOTICES_FILE]) {
+    const delivered = readRegularFile(join(resources, name));
+    const expected = readRegularFile(join(built, name));
+    contents.set(name, delivered);
+    if (!delivered) problems.push(`resources/${name} : absent du paquet (écrit par scripts/build.mjs).`);
+    else if (expected && !expected.equals(delivered)) problems.push(`resources/${name} : contenu différent de dist/${name} (paquet d'une autre construction).`);
+  }
+  if (problems.length || !win) return problems;
+  let list;
+  try { list = JSON.parse(contents.get(COMPONENTS_FILE).toString('utf8')); }
+  catch { return [`resources/${COMPONENTS_FILE} : fichier illisible.`]; }
+  problems.push(...componentsListProblems(list));
+  if (problems.length) return problems;
+  const declared = declaredPaths(list);
+  for (const p of declared) if (!existsSync(join(dir, p))) problems.push(`${COMPONENTS_FILE} : ${p} déclaré mais absent du paquet.`);
+  const covered = (path) => declared.some((p) => `resources/${path}` === p || `resources/${path}`.startsWith(`${p}/`)) || [...OWN_RESOURCES].some((p) => path === p || path.startsWith(`${p}/`));
+  for (const { path } of walk(resources)) {
+    const rel = posix(relative(resources, path));
+    if (!NOTICE_OR_MANIFEST.test(rel) && !covered(rel)) problems.push(`resources/${rel} : fichier livré sans composant dans ${COMPONENTS_FILE} (scripts/composants-livres.mjs).`);
+  }
+  return problems;
 }
 
 /** Empreinte d'un gros fichier sans le charger en entier. */
@@ -647,6 +666,18 @@ export function inspectExtraResources(dir, { win = false, required = false, mode
 }
 
 /**
+ * Bibliothèque sherpa-onnx d'un paquet Windows : construction officielle sans synthèse de la parole, exigée à l'octet. Celle du
+ * paquet npm contient eSpeak NG (GPL-3.0 ou ultérieure), que le propriétaire a choisi de retirer (2026-12-22) : refusée.
+ */
+export function inspectSherpaLibrary(engine, library = SHERPA_WINDOWS.library) {
+  const rel = `node_modules/sherpa-onnx-win-x64/${library.name}`;
+  const path = join(engine, rel);
+  if (!existsSync(path) || !statSync(path).isFile()) return [`resources/engine/${rel} : bibliothèque absente (node scripts/fetch-local-stt.mjs).`];
+  if (sha256(readFileSync(path)) !== library.sha256) return [`resources/engine/${rel} : la construction officielle sans synthèse de la parole est attendue (SHERPA_WINDOWS de scripts/fetch-local-stt.mjs).`];
+  return [];
+}
+
+/**
  * Vrai si le module d'URL `moduleUrl` est le point d'entrée de `node <fichier>` (`argv1` : `process.argv[1]`, absolu).
  * Node charge le point d'entrée par son chemin réel (liens symboliques et jonctions résolus) : comparé au seul
  * `process.argv[1]`, un appel par un lien ne lançait rien et sortait en 0 (paquet accepté sans inspection). Un script
@@ -678,7 +709,8 @@ if (isEntryPoint(import.meta.url)) {
   for (const dir of dirs) {
     const formatProblems = await inspectFormatResources(dir);
     // Do not let the general fingerprint pass open resources from an invalid format inventory.
-    const problems = formatProblems.length ? formatProblems : inspectUnpacked(dir, prints);
+    const unpackedProblems = formatProblems.length ? formatProblems : inspectUnpacked(dir, prints);
+    const problems = unpackedProblems.length ? unpackedProblems : inspectComponentsList(dir);
     if (problems.length) {
       failed = true;
       console.error(`Paquet ${dir} refusé :\n- ${problems.join('\n- ')}`);

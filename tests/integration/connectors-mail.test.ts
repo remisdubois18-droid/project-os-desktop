@@ -311,7 +311,7 @@ describe('garde-fous de la messagerie (MC11-M-1 à MC11-M-3)', () => {
   it('MC86-M-2, M-3 : options du client IMAP : aucun journal de la bibliothèque, identité vide, bornes, certificats vérifiés', () => {
     const o = imapClientOptions({ host: 'imap.exemple.test', port: 993, security: 'tls', username: 'u' }, 'p');
     expect(o.logger).toBe(false);
-    expect(o.clientInfo).toEqual({ name: '', version: '', vendor: '', 'support-url': '' });
+    expect(o.clientInfo).toEqual({ name: '', version: '', vendor: '', 'support-url': '', os: '', 'os-version': '' });
     expect(o).toMatchObject({ disableAutoIdle: true, disableCompression: true, disableAutoEnable: true, tls: { rejectUnauthorized: true, servername: 'imap.exemple.test' } });
     expect(o.maxLiteralSize).toBeLessThanOrEqual(IMAP_MAX_RESPONSE_BYTES);
     expect(o.maxResponseSize).toBeLessThan(MAIL_MAX_BYTES);

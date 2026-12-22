@@ -8,6 +8,9 @@
 //   - build/engine/models/whisper-small/ (≈ 358 Mio) — pour le développement et l'essai du vrai moteur seulement :
 //     l'installateur ne le contient plus (D-334, filtre « !models/** » d'electron-builder.yml), le poste le télécharge au
 //     premier usage (src/backend/modules/providers/localModel.ts) ;
+//   - build/engine-windows/sherpa-onnx-c-api.dll (3 Mio) — livré dans l'installateur Windows à la place de celui du paquet
+//     npm : construction officielle « no-tts » de sherpa-onnx, sans synthèse de la parole. Celle du paquet npm contient
+//     eSpeak NG (GPL-3.0 ou ultérieure), que Project OS n'emploie pas (choix du propriétaire du 2026-12-22 : le retirer) ;
 //   - build/engine/THIRD_PARTY_NOTICES.txt.
 //
 // Sources du modèle :
@@ -15,7 +18,7 @@
 //     (≈ 610 Mio, gardée dans build/engine/dl/, jamais livrée), dont on extrait les trois fichiers int8 avec `tar` du
 //     système (GNU tar sous Linux, bsdtar fourni avec Windows 10 et suivants) ;
 //   --source=hf : les trois fichiers seuls depuis le dépôt Hugging Face de l'auteur (≈ 358 Mio, mêmes empreintes) ;
-//   --sans-modele : VAD et avis seulement (construction de l'installateur allégé sans télécharger le modèle).
+//   --sans-modele : VAD, bibliothèque Windows et avis seulement (construction de l'installateur allégé sans télécharger le modèle).
 //
 // Les empreintes du modèle doivent rester celles de LOCAL_STT_MODEL_MANIFEST (src/core/providers/localStt.ts) : un essai
 // (tests/unit/fetch-local-stt.test.ts) le vérifie.
@@ -30,26 +33,28 @@ import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 
 export const ENGINE = join('build', 'engine');
+/** Bibliothèque de sherpa-onnx livrée sous Windows (electron-builder.yml, `win.extraResources`). */
+export const ENGINE_WINDOWS = join('build', 'engine-windows');
 
 /** Fichiers du modèle (mêmes valeurs que LOCAL_STT_MODEL_MANIFEST). */
 export const MODEL_FILES = [
   {
     name: 'small-encoder.int8.onnx',
-    url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main/small-encoder.int8.onnx',
+    url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/8f3c18b358db4d1f2fc1eae49d75cd20989e4309/small-encoder.int8.onnx',
     sha256: '4cbe7b22fa9026b843b60a68640c747de05bafb1a11b57edc0e66c232d9f33a9',
     bytes: 112442483,
     label: 'Whisper « small » — encodeur int8 (licence MIT, OpenAI ; adaptation sherpa-onnx Apache-2.0)',
   },
   {
     name: 'small-decoder.int8.onnx',
-    url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main/small-decoder.int8.onnx',
+    url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/8f3c18b358db4d1f2fc1eae49d75cd20989e4309/small-decoder.int8.onnx',
     sha256: 'acad50b5c782696e91b55914cc5ab4f756f1532f76e22aa6fc615f39fb69a8ee',
     bytes: 262226114,
     label: 'Whisper « small » — décodeur int8 (licence MIT, OpenAI ; adaptation sherpa-onnx Apache-2.0)',
   },
   {
     name: 'small-tokens.txt',
-    url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main/small-tokens.txt',
+    url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/8f3c18b358db4d1f2fc1eae49d75cd20989e4309/small-tokens.txt',
     sha256: 'b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126',
     bytes: 816730,
     label: 'Whisper « small » — jetons (licence MIT)',
@@ -72,18 +77,35 @@ export const VAD_FILE = {
   label: 'Silero VAD (licence MIT, snakers4)',
 };
 
+/**
+ * Construction officielle de sherpa-onnx pour Windows sans synthèse de la parole (`-DSHERPA_ONNX_ENABLE_TTS=OFF`), à la
+ * version de `sherpa-onnx-win-x64` (package-lock.json). Même édition (MT, partagée) que le paquet npm : ses deux bibliothèques
+ * ONNX Runtime sont identiques à l'octet, seule `sherpa-onnx-c-api.dll` est prise. Relevé du 2026-12-22 : elle exporte les
+ * 137 fonctions que `sherpa-onnx.node` lui demande et ne contient plus aucune fonction d'eSpeak NG. À relever de nouveau à
+ * chaque montée de sherpa-onnx.
+ */
+export const SHERPA_WINDOWS = {
+  version: '1.13.8',
+  url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-win-x64-shared-MT-Release-no-tts.tar.bz2',
+  sha256: '4b0a94f7b5c606b1b64a19a831c2127559e4b3d34e195465ebc7be73d9ed4783',
+  bytes: 23271851,
+  folder: 'sherpa-onnx-v1.13.8-win-x64-shared-MT-Release-no-tts/lib',
+  library: { name: 'sherpa-onnx-c-api.dll', sha256: '86c7807d12982aa31c5cae57c686f30df9e5d5db4309b314d1efd5c873a8333c', bytes: 3249664 },
+};
+
 const NOTICES = `Project OS — avis des composants tiers du moteur de transcription local (resources/engine)
 
 Ce dossier est embarqué dans l'installateur ; il n'est pas regroupé dans app.asar (addon natif chargé à l'exécution
 par un processus de travail).
 
 - sherpa-onnx-node et sherpa-onnx-win-x64 (k2-fsa / csukuangfj) — Apache-2.0
-  https://github.com/k2-fsa/sherpa-onnx — bibliothèque ONNX Runtime embarquée (Microsoft) — MIT
+  https://github.com/k2-fsa/sherpa-onnx — bibliothèque ONNX Runtime embarquée (Microsoft) — MIT ; autres bibliothèques
+  liées : voir la liste des composants livrés. Sous Windows, construction officielle sans synthèse de la parole (sans
+  eSpeak NG)
 - Silero VAD (snakers4) — MIT
 - Modèle Whisper « small » int8 (OpenAI, adaptation ONNX sherpa-onnx) — MIT : non livré dans l'installateur (D-334),
   téléchargé au premier usage ou copié depuis un dossier, dans le dossier des réglages du poste.
-Textes complets : licences Apache-2.0 et MIT (fichiers LICENSE des paquets npm correspondants) ;
-avis de l'application regroupée : dist/THIRD_PARTY_NOTICES.txt / resources/app.asar.
+Textes complets des licences : resources\\THIRD_PARTY_NOTICES.txt ; liste des composants : resources\\composants.cdx.json.
 `;
 
 async function sha256File(path) {
@@ -146,33 +168,42 @@ async function fetchModelHf(dir) {
   }
 }
 
-async function fetchModelGithub(dir) {
-  const archive = join(ENGINE, 'dl', 'sherpa-onnx-whisper-small.tar.bz2');
-  if (await conforming(archive, MODEL_ARCHIVE)) console.log('  archive officielle présente et conforme (build/engine/dl/)');
+/** Télécharge une archive officielle dans build/engine/dl/, en extrait les seuls `files` et les range dans `dir`, empreintes contrôlées. */
+async function fetchFromArchive(source, files, dir, hint) {
+  const archive = join(ENGINE, 'dl', source.url.slice(source.url.lastIndexOf('/') + 1));
+  if (await conforming(archive, source)) console.log(`  archive officielle présente et conforme : ${archive}`);
   else {
-    console.log(`  téléchargement de l'archive officielle (${(MODEL_ARCHIVE.bytes / 1024 / 1024).toFixed(0)} Mio) : ${MODEL_ARCHIVE.url}`);
-    await download(MODEL_ARCHIVE.url, archive, MODEL_ARCHIVE);
+    console.log(`  téléchargement de l'archive officielle (${(source.bytes / 1024 / 1024).toFixed(0)} Mio) : ${source.url}`);
+    await download(source.url, archive, source);
   }
-  // Extraction des seuls fichiers int8 dans un dossier temporaire voisin, puis contrôle de chaque empreinte.
+  // Extraction des seuls fichiers voulus dans un dossier temporaire voisin, puis contrôle de chaque empreinte.
   const tmp = mkdtempSync(join(ENGINE, 'dl', 'extraction-'));
   try {
-    const members = MODEL_FILES.map((f) => `${MODEL_ARCHIVE.folder}/${f.name}`);
+    const members = files.map((f) => `${source.folder}/${f.name}`);
     // Windows : bsdtar du système d'abord (le GNU tar de Git ou MSYS lit « C:\… » comme un hôte distant).
     const systemTar = process.platform === 'win32' && process.env.SystemRoot ? join(process.env.SystemRoot, 'System32', 'tar.exe') : null;
     const tar = systemTar && existsSync(systemTar) ? systemTar : 'tar';
     const r = spawnSync(tar, ['-xjf', archive, '-C', tmp, ...members], { stdio: 'inherit' });
-    if (r.status !== 0) throw new Error(`extraction impossible avec « tar » (code ${r.status ?? r.error?.message}) — réessayez avec --source=hf`);
+    if (r.status !== 0) throw new Error(`extraction impossible avec « tar » (code ${r.status ?? r.error?.message}) — ${hint}`);
     mkdirSync(dir, { recursive: true });
-    for (const f of MODEL_FILES) {
-      const from = join(tmp, MODEL_ARCHIVE.folder, f.name);
+    for (const f of files) {
+      const from = join(tmp, source.folder, f.name);
       const h = await sha256File(from);
       if (h !== f.sha256 || statSync(from).size !== f.bytes) throw new Error(`REFUSÉ ${f.name} extrait de l'archive : sha256 ${h} (attendu ${f.sha256})`);
       renameSync(from, join(dir, f.name));
-      console.log(`  extrait et vérifié : models/whisper-small/${f.name} — ${f.label}`);
+      console.log(`  extrait et vérifié : ${join(dir, f.name)}${f.label ? ` — ${f.label}` : ''}`);
     }
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+}
+
+const fetchModelGithub = (dir) => fetchFromArchive(MODEL_ARCHIVE, MODEL_FILES, dir, 'réessayez avec --source=hf');
+
+async function fetchSherpaWindows() {
+  const { library } = SHERPA_WINDOWS;
+  if (await conforming(join(ENGINE_WINDOWS, library.name), library)) return console.log(`  présent et conforme : ${join(ENGINE_WINDOWS, library.name)}`);
+  await fetchFromArchive(SHERPA_WINDOWS, [library], ENGINE_WINDOWS, 'le « tar » de ce poste doit lire bzip2 (Windows 11 à jour, Linux)');
 }
 
 export async function main(argv = process.argv.slice(2)) {
@@ -184,6 +215,7 @@ export async function main(argv = process.argv.slice(2)) {
   }
   try {
     await fetchVad();
+    await fetchSherpaWindows();
     if (withModel) {
       const dir = join(ENGINE, 'models', 'whisper-small');
       if (await modelPresent(dir)) console.log('  modèle présent et conforme : models/whisper-small/');
