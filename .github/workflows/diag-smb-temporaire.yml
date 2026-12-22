@@ -1,0 +1,39 @@
+name: Diagnostic SMB temporaire
+on:
+  push:
+    branches: [claude/project-thread-2coaom]
+    paths: ['.github/workflows/diag-smb-temporaire.yml']
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          New-Item -ItemType Directory -Force C:\partages\pos | Out-Null
+          New-SmbShare -Name pos -Path C:\partages\pos -FullAccess "$env:COMPUTERNAME\$env:USERNAME" | Out-Null
+          Start-Process node -ArgumentList 'tests/reseau/relais.mjs','1445','1446' -RedirectStandardOutput r.log -RedirectStandardError r.err -WindowStyle Hidden
+          Start-Sleep 3
+          Get-Content r.log, r.err
+          netstat -ano | Select-String ':1445|:1446|:445 '
+          Get-SmbClientConfiguration | Format-List *Port*, *Loopback*, *Signature*, *Insecure*, *NTLM*, *Dormant*, *Timeout*, *CacheLifetime*
+          $ip = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' } | Select-Object -First 1).IPAddress
+          Add-Content C:\Windows\System32\drivers\etc\hosts "`n$ip relaispos`n127.0.0.3 relaisloop"
+          New-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa\MSV1_0' -Name BackConnectionHostNames -PropertyType MultiString -Value 'relaispos','relaisloop' -Force | Out-Null
+          Set-SmbServerConfiguration -EnableStrictNameChecking $false -Force
+          Write-Host "ip $ip"
+          foreach ($h in '127.0.0.2', '127.0.0.1', $ip, $env:COMPUTERNAME, 'relaispos', 'relaisloop', 'localhost') {
+            Write-Host "=== $h"
+            cmd /c "net use P: \\$h\pos /TCPPORT:1445 2>&1"
+            if (Test-Path P:\) { Set-Content P:\x.txt x; Write-Host 'P: utilisable' }
+            curl.exe -s http://127.0.0.1:1446/etat; Write-Host ''
+            Get-SmbConnection | Format-Table ServerName, ShareName, Dialect | Out-String | Write-Host
+            cmd /c 'net use P: /delete /y 2>&1' | Out-Null
+          }
+          Get-WinEvent -LogName Microsoft-Windows-SmbClient/Connectivity -MaxEvents 12 | Format-List Id, Message
+          exit 0
