@@ -243,7 +243,7 @@ test('passage programmé : barre d’avancement avec « Annuler » en tête de �
     const debut = Date.now();
     while (Date.now() - debut < 1_500) {
       expect(await contenu.locator('.backup-progress').count()).toBe(0);
-      await page.waitForTimeout(100);
+      await page.waitForTimeout(100); // attente voulue : vérification négative répétée pendant 1,5 s
     }
     // Elle tournait encore pendant le contrôle ; puis elle est annulée (rien n'est gardé).
     expect((await api<BackupProgress | null>(page, 'backup.progress'))?.scheduled).toBe(false);
@@ -354,7 +354,7 @@ test('détection câblée et économe (lectures comptées côté processus princ
     await nav(page, 'Projets');
     await expect(page.locator('.content h1').first()).toBeVisible();
     const repos = Date.now();
-    await page.waitForTimeout(11_000);
+    await page.waitForTimeout(11_000); // attente voulue : fenêtre de 11 s où l'on compte les lectures
     const auRepos = await lectures(repos, Date.now());
     expect(auRepos.length).toBeGreaterThanOrEqual(2);
     expect(auRepos.length).toBeLessThanOrEqual(3);
@@ -368,7 +368,7 @@ test('détection câblée et économe (lectures comptées côté processus princ
     await expect(page.getByRole('heading', { name: 'Sauvegarde et restauration', level: 1 })).toBeVisible();
     const ecartMin = (t: number[]) => Math.min(...t.slice(1).map((x, i) => x - t[i]!));
     const ecranRepos = Date.now();
-    await page.waitForTimeout(6_000);
+    await page.waitForTimeout(6_000); // attente voulue : fenêtre de 6 s où l'on compte les lectures
     const surEcranAuRepos = await lectures(ecranRepos, Date.now());
     expect(surEcranAuRepos.length).toBeGreaterThanOrEqual(15);
     expect(ecartMin(surEcranAuRepos)).toBeGreaterThanOrEqual(240);
@@ -378,7 +378,7 @@ test('détection câblée et économe (lectures comptées côté processus princ
     });
     await expect(propre.getByTestId('backup-progress-scheduled')).toBeVisible();
     const debut = Date.now();
-    await page.waitForTimeout(2_000);
+    await page.waitForTimeout(2_000); // attente voulue : fenêtre de 2 s où l'on compte les lectures pendant le passage
     const fin = Date.now();
     const pendant = await lectures(debut, fin);
     // Le passage tournait encore à la fin de la fenêtre.

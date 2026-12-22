@@ -125,7 +125,7 @@ test('« Plus tard », puis rappel après 7 jours, report de 30 jours, « Sauveg
     await avancer(8 + 29);
     ({ app, page } = await launch(s, { env }));
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace rappel');
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(500); // attente voulue : vérification négative : le rappel reporté ne revient pas
     await expect(rappel(page)).toHaveCount(0);
     await app.close();
     await avancer(8 + 31);

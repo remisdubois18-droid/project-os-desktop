@@ -59,13 +59,39 @@ Studio assistant), NOV-16 (Navigation → Premiers pas), FSE-13 (Installation �
 
 | Chantier | Raison |
 |---|---|
-| Mots et messages | Change des textes dans presque tous les écrans : à lancer après Navigation et les deux Studio |
 | Accessibilité | Feuilles de style et composants communs touchés par Navigation et Studio |
 | Apparence et cohérence visuelle | Même raison ; jetons de couleur et de taille communs |
-| Composants tiers et mises à jour | Liste des composants livrés et scripts de fabrication proches de Essais et fabrication ; EFC-07 (LibreOffice) demande une décision |
 | Qualité du code, suite | Code mort et analyseur (RCI-07, RCI-08) touchent beaucoup de fichiers : après intégration des autres |
 
 Un audit ciblé des vagues 1 et 2 est prévu une fois leurs demandes intégrées, avant la vague 3 restante.
+
+## Lots suivants, lancés le 22/12/2026
+
+Choisis parce qu'ils ne dépendent ni des neuf questions de l'étude « Espace de travail et projets » (n° 167), ni de la
+demande 166 (sauf `verrouillage`, `composants-tiers` et `interface-app`, ouverts après elle). Un fil par chantier, ouvert par la coordination du
+projet. Modèle et effort selon la grille de `CLAUDE.md` ; « Opus » veut dire Opus 5.6
+(`claude-opus-5-6`) depuis le 22/12/2026, choix du propriétaire, pour les sessions comme pour les sous-agents.
+
+| Code | Chantier | Constats | Modèle, effort | Pourquoi ce niveau |
+|---|---|---|---|---|
+| `mots-messages` | Mots et messages | NOV-04, 08, 21, 22 ; STU-12, 20, 21, 22 ; FSE-03, 04, 12, 14 ; FDP-13, 14 ; puis « Espace de travail » et « volets » en seconde demande | Opus 5.6, moyen | Textes de presque tous les écrans, sans changement de données |
+| `fiches-vues` | Fiches et vues transverses | RCD-19 à l'écran, ERG-15, NOV-11, ERG-14, ERG-19, reste d'ERG-12, montants par `formatMoney` ; ERG-07 en proposition | Opus 5.6, moyen | Développement courant, sans changement de structure |
+| `outils-rgpd` | Outils RGPD | FDP-08 A, FDP-09 A et B | Opus 5.6, élevé | Données personnelles, effacement définitif |
+| `verrouillage` | Verrouillage de l'Espace de travail | FDP-04 | Opus 5.6, élevé | Sécurité, risque de perdre une saisie |
+| `methodes-format-2` | Méthodes au format 2 | STU-05 | Opus 5.6, élevé | Méthodes enregistrées et leur compatibilité |
+| `composants-tiers` | Composants tiers et mises à jour | EFC-06, EFC-09, EFC-13, SAP-14 ; EFC-07 en proposition ; Dependabot 146 à 148 | Opus 5.6, élevé | Intégrité de ce qui est livré |
+| `interface-app` | Interface servie par `app://` | SAP-11 | Opus 5.6, élevé | Sécurité, confiance de toutes les fenêtres |
+
+Fichiers séparés entre ces sept chantiers : voir la section « Fichiers » de chaque consigne. Ordre d'intégration prévu :
+`fiches-vues`, `methodes-format-2`, première demande de `mots-messages`, `outils-rgpd`, `verrouillage`, puis la seconde
+demande de `mots-messages` (nouveaux mots), qui touche presque tous les fichiers.
+
+Journal : `fiches-vues`, `methodes-format-2` et `mots-messages` ouverts le 22/12/2026 vers 11 h 45 (heure universelle),
+consignes lues à la révision e8fa9835d ; `outils-rgpd` ensuite, si ces trois démarrent bien ; `verrouillage` une fois la
+demande 166 dans `main`.
+
+Attendent encore : Accessibilité, Apparence et Qualité du code suite (après l'audit ciblé des vagues 1 et 2) ; tout ce qui
+touche aux dossiers de projet (réponses à l'étude).
 
 ## Gestes et décisions réservés au propriétaire
 
@@ -130,8 +156,8 @@ ensemble sur une branche d'intégration, vérifiée par GitHub avant fusion) :
 | n° 151, 153, 155, 157 | Qualité du code 1, Fichiers reçus, Durcissement, Premiers pas | Fusionnées le 21/12 par la demande 162 (5e48747) | D-464 (types refusés), D-465 (SAP-03, FDP-04, SAP-11), D-466 (accueil, aide) |
 | n° 150, 154, 158, 159 | Chiffrement, Installation, Studio assistant, Données personnelles | Fusionnées le 21/12 par la demande 163 (ccae4e4) | D-467 à D-470 |
 | n° 149, 161 | Studio éditeur, Fiabilité suite | Fusionnées le 21/12 par la demande 164 (b1399b0) | D-471 (FDP-15 et A-6, arrondi, RCD-19), D-472 (Annuler / Rétablir) |
-| n° 160 | Navigation | Assemblée par la demande d'intégration de la vague 4 | D-473 (réunion, Planning, Portefeuille, « Choisir un projet ») |
-| n° 152 | Essais et fabrication | Chantier en cours ; il fusionne main lui-même | À reporter à son intégration |
+| n° 160 | Navigation | Fusionnée le 21/12 par la demande 165 (6805ee3) | D-473 (réunion, Planning, Portefeuille, « Choisir un projet ») |
+| n° 152 | Essais et fabrication, avec la correction de la copie de secours à la fermeture (SAP-01, chantier Données personnelles) et la montée de `plist` (GHSA-rwwr-mcmf-whxp) | Assemblées par la demande d'intégration 166 | D-474 (P1, P2, P4, couverture) |
 
 Vague 2, réglages d'assemblage faits par la coordination : guide de la sauvegarde (12 caractères de la n° 150 et
 « garder les 10 dernières » de la n° 154 réunis, sans trace de conception, D-466) ; `BackupPage.tsx` (contrôle du mot de
@@ -142,9 +168,9 @@ gitleaks de la n° 150 (mot de passe d'essai) inscrite par son empreinte dans `.
 Numéros de décision : D-463 est pris (repli sur LibreOffice, demande 143) ; l'audit du 21/12 commence à D-464.
 
 Vague 3 : le parcours `ux-gains-rapides` attendait encore la Méthode simple 1.13.0 (montée en 1.14.0 par la n° 158) ;
-corrigé dans la demande 164. Les parcours d'écran ne tournent pas sur GitHub avant la n° 152 : deux autres parcours
+corrigé dans la demande 164. Avant la n° 152, les parcours d'écran ne tournaient pas sur GitHub : deux autres parcours
 cassés par la n° 151 (`f1-premier-ecran`, bas de « Créer l'espace » à 777 px pour 768 ; `res-pers-personnes`,
-« Moi (nom) » en tête de liste, voulu par NOV-10) sont confiés au chantier Essais et fabrication, qui les voit rouges.
+« Moi (nom) » en tête de liste, voulu par NOV-10) ont été réparés par le chantier Essais et fabrication (n° 152).
 Une exception de vulnérabilité devenue inutile (GHSA-c6wh-w8c3-cv3g, `glob`) rendait « contrôles et tests unitaires »
 rouge sur `main` ; la n° 160 (et la n° 152) retirent sa ligne.
 
@@ -233,7 +259,7 @@ référence dans les écrans (RCD-19), après les demandes de Fiabilité et de N
 (SAP-11) ; étude « Espace de travail et dossiers de projet » (lancée, avant FDP-11 et FDP-03) ; nouveaux mots « Espace de
 travail » et « volets » à l'écran et dans l'aide (Mots et messages, après Navigation) ; verrouillage de l'espace (FDP-04), après la tranche 2 de Fiabilité, qui pose la garde commune des saisies.
 
-Défauts nouveaux relevés par les chantiers, à inscrire dans `docs/STATUS.md` à l'intégration : Points d'avancement,
+Défauts nouveaux relevés par les chantiers, inscrits dans `docs/STATUS.md` (« Limites connues ») par la vague 5 : Points d'avancement,
 « Fermer » le panneau du diaporama puis « Diffuser… » très vite peut afficher « modifié entre-temps » au lieu d'ouvrir la
 fenêtre (enregistrement du diaporama lancé deux fois sur la même révision ; relevé par Essais et fabrication, n° 152).
 Mesure de la couverture des essais : composant ajouté par la n° 152 (accord de la coordination).

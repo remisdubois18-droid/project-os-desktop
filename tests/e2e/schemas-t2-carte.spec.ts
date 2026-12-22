@@ -228,7 +228,7 @@ test('carte d’idées : créer, éditer au clavier seul, enregistrer, rouvrir, 
   // Mention de la bibliothèque : un clic n'ouvre rien (ni fenêtre, ni requête, ni erreur).
   const windows = app.windows().length;
   await mention.click();
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(300); // attente voulue : vérification négative : le clic n'ouvre aucune fenêtre
   expect(app.windows().length).toBe(windows);
 
   // Fermer avec un changement en attente : question, puis retour à la liste ; rouvrir rend le schéma enregistré.
