@@ -147,6 +147,12 @@ transcription livré vérifié, 129 parcours refusés sur 919 sur l'application 
 chemin refusé, un par un, par la confirmation du produit ; les parcours refusés se rejouent sans Windows avec
 `PROJECT_OS_E2E_COMME_INSTALLE=1` (profil simulé, règle des chemins entière).
 
+Second passage le 22/12 (51112944383, version 02680c05f, avant les demandes 183 à 185) : installation, transcription par le
+moteur livré, fusibles et désinstallation réussis ; 930 parcours verts, 74 ignorés avec leur motif, 2 refusés ; seconde passe
+avec LibreOffice : 15 verts, 1 ignoré. Les deux refus, confiés au fil des corrections d'écran : une phrase de 29 mots dans
+« Types de fichiers lus » sur un poste sans Office ni LibreOffice ; un essai du verrouillage qui lit, sous Windows, un fichier
+du profil tenu par l'application. Un passage de contrôle reste à faire sur l'ensemble assemblé.
+
 ## Gestes et décisions réservés au propriétaire
 
 - Réglages de GitHub : protéger `main` (statuts exigés, base à jour ou file de fusion, pas de poussée forcée) —
