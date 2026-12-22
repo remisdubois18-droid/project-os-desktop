@@ -260,8 +260,9 @@ export class PendingWrites {
     this.wake(PENDING_WRITES_RULES.retryMs);
   }
 
-  private attemptAlone(line: PendingLine): Promise<void> {
-    return shareTrafficOf(this.s).write([this.whereNow(line).location], false, () => this.attempt(line));
+  private async attemptAlone(line: PendingLine): Promise<void> {
+    if (this.s.isClosed) return;
+    await shareTrafficOf(this.s).write([this.whereNow(line).location], false, () => this.attempt(line));
   }
 
   private async attempt(line: PendingLine): Promise<void> {
