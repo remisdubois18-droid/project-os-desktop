@@ -1,11 +1,10 @@
 /**
  * Documents — relevé des copies modifiées hors application et documents OneNote (US-053).
  */
-import { randomUUID } from 'node:crypto';
 import { basename, extname } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
-import { TEMP_SUFFIX } from '../../util/files';
+import { freshTemporary } from '../../util/temp-files';
 import { sha256 } from '../../util/hash';
 import { ONE_TOO_LARGE_NOTE, oneBeyondReader } from './one';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
@@ -67,7 +66,7 @@ export abstract class DocumentSync extends DocumentVersions {
     const oneRefusal = () => new PosError('UNSUPPORTED', 'Cette copie OneNote a changé. Actualisez les documents pour la relire avant de créer une version ; la copie modifiée est conservée.');
     if (isOne && !oneBeyondReader(workingPath)) throw oneRefusal();
     // Copie en flux à côté des versions (même volume : publiée ensuite par lien, sans recopie).
-    const temp = this.absWrite(`files/documents/${details.document_id}/versions/.releve-${randomUUID()}${TEMP_SUFFIX}`);
+    const temp = freshTemporary(this.absWrite(`files/documents/${details.document_id}/versions`), '.releve-');
     // Lien jamais suivi, quel que soit le format (D229-COPIES-SANS-LIEN).
     const copied = copyToNewFile(workingPath, temp, 'la modification n’a pas été enregistrée comme version et reste sur le disque', { noFollow: true });
     if (typeof copied !== 'object') {

@@ -21,7 +21,7 @@ import { parseXml } from '../../../core/documents/xml';
 import { planMerge } from '../../../core/documents/merge-list';
 import { ZipReader } from '../../util/zip';
 import type { Handlers } from '../types';
-import type { DocumentService } from './service';
+import type { Documents } from './on-shares';
 
 /** Enregistrements lus au plus : assez pour dire « trop de lignes » sans lire tout un grand fichier. */
 const MAX_RECORDS = 2 * (MERGE_MAX_ROWS + 1);
@@ -105,9 +105,9 @@ export function readListRecords(sourcePath: string, sheet: string | undefined): 
 }
 
 /** Liste lue et rapprochée de la dernière version publiée du modèle. */
-export function readMergeList(documents: DocumentService, p: ApiParsedParams<'documents.readMergeList'>): MergeList {
+export async function readMergeList(documents: Pick<Documents, 'checkNewGeneration'>, p: ApiParsedParams<'documents.readMergeList'>): Promise<MergeList> {
   // Mêmes contrôles que la génération, avant tout lot : un refus prévisible est dit ici, jamais au milieu des lignes.
-  const tv = documents.checkNewGeneration(p.projectId, p.templateId);
+  const tv = await documents.checkNewGeneration(p.projectId, p.templateId);
   const read = readListRecords(p.sourcePath, p.sheet);
   const table = tableFromRecords(read.parsed);
   if (table.headers.length === 0) throw new PosError('VALIDATION', 'La liste est vide : la première ligne doit donner les noms des colonnes, puis une ligne par document.');
@@ -137,7 +137,7 @@ export function readMergeList(documents: DocumentService, p: ApiParsedParams<'do
 }
 
 /** Gestionnaires des méthodes du contrat `documents-merge`. */
-export function documentsMergeHandlers(d: () => DocumentService): Handlers<keyof DocumentsMergeApi & string> {
+export function documentsMergeHandlers(d: () => Documents): Handlers<keyof DocumentsMergeApi & string> {
   return {
     'documents.readMergeList': (p) => readMergeList(d(), p),
     'documents.generateMerged': (p) =>

@@ -8,7 +8,7 @@
  * Limite écrite : cette dernière lecture, et l'écriture qui suit, sont synchrones. Un serveur qui se coupe à cet instant précis fait
  * attendre la partie locale jusqu'à ce que le système abandonne.
  */
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readSync } from '../../util/fs';
+import { closeSync, constants, fstatSync, isMissingFact, lstatSync, mkdirSync, openSync, readdirSync, readSync } from '../../util/fs';
 import { join, relative, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { PROJECT_FOLDER_CAUSES, PROJECT_FOLDER_DIRS, PROJECT_FOLDER_MARKER, PROJECT_FOLDER_MARKER_MAX_BYTES, parseProjectFolderMarker, type MarkerReading, type ProjectFolderCause } from '../../../core/contracts/project-folder';
@@ -27,6 +27,7 @@ import type { GestureArgs, GestureName, GestureResult } from '../../shared/gestu
 import { locationOf } from '../../shared/location';
 import { codeOf, isAbsent } from '../../shared/marker';
 import { SHARED_FOLDER_RULES } from '../../shared/rules';
+import type { ShareRoot } from '../../shared/view';
 import { settledBackup } from './backup';
 import { freeName, nameKey } from './names';
 import { finishRemovals } from './removal';
@@ -203,6 +204,15 @@ export class FolderAccess implements ProjectFolderAccess {
     return new PosError('NOT_FOUND', `${PROJECT_FOLDER_CAUSES[cause].message} Les documents de ce projet sont dans son dossier : rien n’a été ouvert ni écrit ailleurs.`, { projectFolder: true, cause, projectId });
   }
 
+  shares(): ShareRoot[] {
+    return this.rows().map((row) => ({
+      root: row.folder,
+      location: locationOf(row.real_folder),
+      dead: !this.accepted(row) ? 'EACCES' : this.unreachable(row.project_id) !== null ? 'ETIMEDOUT' : null,
+      silent: (cause) => void this.known.set(row.project_id, { cause, at: Date.now() }),
+    }));
+  }
+
   requireWritable(projectId: string): void {
     const refused = this.unreachable(projectId);
     if (refused) throw refused;
@@ -215,6 +225,7 @@ export class FolderAccess implements ProjectFolderAccess {
       const dirs = [PROJECT_FOLDER_DIRS.documents, PROJECT_FOLDER_DIRS.minutes, PROJECT_FOLDER_DIRS.attachments];
       if (cause === null && dirs.some((dir) => lstatSync(join(row.folder, dir), { throwIfNoEntry: false })?.isDirectory() === false)) cause = 'linkedDir';
     } catch (e) {
+      if (isMissingFact(e)) throw e;
       cause = ['EACCES', 'EPERM'].includes(codeOf(e)) ? 'noAccess' : 'location';
     }
     if (cause === null) return;

@@ -1,9 +1,8 @@
 /**
  * Documents — versions : lecture, écriture des fichiers de version, originaux gardés, copie de travail à ouvrir (US-053).
  */
-import { randomUUID } from 'node:crypto';
-import { lstatSync } from '../../util/fs';
-import { basename, dirname, extname, join } from 'node:path';
+import { inView, lstatSync } from '../../util/fs';
+import { basename, dirname, extname } from 'node:path';
 import type { Binding, DocumentDetail, DocumentSummary, DocumentVersion, GenerationReport, SearchHit, VersionSource, WorkingCopyStatus } from '../../../core/contracts/api/documents';
 import type { FieldValues, Item, Project, Provenance } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
@@ -11,8 +10,8 @@ import { withoutSignature } from '../../../core/documents/missing-marker';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { findState, findType, findWorkflow, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
-import { TEMP_SUFFIX, writeFileAtomic } from '../../util/files';
-import { presentSync, writeRefusal } from '../../util/temp-files';
+import { writeFileAtomic } from '../../util/files';
+import { freshTemporary, presentSync, writeRefusal } from '../../util/temp-files';
 import { sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { adapterFor } from './adapters';
@@ -381,7 +380,7 @@ export abstract class DocumentVersions extends DocumentRendering {
     if (isOne && (converted || !oneBeyondReader(sourcePath))) throw oneRefusal();
     // D234-IMPORT-DOCUMENT-SANS-LIEN : source choisie sous une racine (par le texte ou le chemin réel), copiée sur le descripteur
     // contrôlé, jamais lue à travers un lien ni un second nom (`stageChosenImport`) ; hors des racines (`null`), rien ne change.
-    const newTemp = (): string => join(this.absWrite('files/documents'), `.import-${randomUUID()}${TEMP_SUFFIX}`);
+    const newTemp = (): string => freshTemporary(this.absWrite('files/documents'), '.import-');
     const notRead = () => new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: sourcePath });
     if (isOne) {
       let staged = this.stageChosenImport(sourcePath, newTemp, false);
@@ -481,6 +480,8 @@ export abstract class DocumentVersions extends DocumentRendering {
     // Le fichier a bougé sur le disque, la ligne est dans la transaction de la version : si cette transaction est annulée ensuite
     // (copie de travail retenue, autre plan en échec), la ligne disparaît alors que le fichier reste mis de côté. Relue dès la fin
     // de l'enregistrement (transaction synchrone, finie avant toute micro-tâche) et réécrite seule si elle manque.
+    // Sur une vue, rien n'a encore bougé : le geste est retenu ou annulé en entier.
+    if (inView()) return;
     const session = this.s;
     queueMicrotask(() => {
       try {
@@ -618,7 +619,7 @@ export abstract class DocumentVersions extends DocumentRendering {
    * contrôlée qu'il a faite sous une racine, ou le fichier choisi ailleurs (même règle que l'import).
    */
   protected stageOriginal(source: string): KeptOriginal {
-    const temp = join(this.absWrite('files/documents'), `.original-${randomUUID()}${TEMP_SUFFIX}`);
+    const temp = freshTemporary(this.absWrite('files/documents'), '.original-');
     const copied = copyToNewFile(source, temp, 'le document n’a pas été importé', { noFollow: true });
     if (typeof copied !== 'object') throw new PosError('NOT_FOUND', 'Le fichier d’origine est introuvable ou illisible : rien n’a été importé.', { path: source });
     return { path: temp, ...copied, fileName: basename(source) };

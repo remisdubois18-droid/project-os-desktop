@@ -2,6 +2,7 @@
  * Documents — modèles : catalogue, import, versions, publication, correspondances et rejeu des modèles déclarés (US-053).
  */
 import { fchmodSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from '../../util/fs';
+import { onShares } from '../../workspace/share-run';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import type { Binding, BindingIssue, ContentReview, BindingValidation, DocumentsResults, SourceCatalog, LibraryEntry, TemplateDetail, TemplateOrigin, TemplateScope, TemplateSlot, TemplateSummary, TemplateVersion } from '../../../core/contracts/api/documents';
@@ -210,9 +211,10 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
    * viennent donc de la même lecture, jamais d'une relecture par chemin de la source ou de la cible, qu'un lien ou une autre
    * écriture aurait pu changer. Source de l'espace (`expected`, copie d'un modèle) : lue sans suivre de lien et refusée si son
    * empreinte diffère de celle de sa ligne (CONFLICT, rien n'est écrit) ; source choisie par la personne : le chemin choisi est suivi.
-   * Asynchrone : le dossier de travail est retiré par le contrat commun (`runInWorkDirectory`, reprises comprises).
+   * `work` : dossier de travail privé, retiré par l'appelant. Le geste peut être mené plusieurs fois (`onShares`) : chaque fois a le sien.
    */
-  protected async storeTemplateFile(
+  protected storeTemplateFile(
+    work: string,
     sourcePath: string,
     templateId: string,
     version: number,
@@ -223,8 +225,6 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
       privateSource?: boolean;
       /** Source de l'espace : numéro et empreinte de la ligne qui la décrit. */
       expected?: { sha256: string; version: number };
-      /** Dernier contrôle de l'appelant, juste avant l'écriture (l'état a pu changer pendant l'attente du dossier de travail). */
-      beforeWrite?: () => void;
       /** ATQ-02 : zone relevée par le gestionnaire sur le fichier choisi (`undefined` : relevée ici sur `sourcePath`). */
       sourceZone?: number | null | undefined;
     } = {},
@@ -261,7 +261,8 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
       }
     } else source = place ? this.readChosenSource(place.controlled, limit) : this.readNoFollow(chosenPath, limit, 'Le fichier', false);
     const ext = extname(fileName);
-    const { removed, inspection, content } = await this.inPrivateDirectory(async (dir) => {
+    const dir = mkdtempSync(join(work, 'essai-'));
+    const { removed, inspection, content } = (() => {
       // Même nom que la source (les messages d'inspection le citent), dans un sous-dossier : jamais confondue avec la copie de travail.
       mkdirSync(join(dir, 'source'));
       const copy = join(dir, 'source', basename(sourcePath));
@@ -283,10 +284,9 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
       if (lstatSync(temp).isSymbolicLink()) throw linkTookPlace('La copie anonymisée');
       const inspected = adapter.inspect(temp);
       return { removed: out, inspection: inspected, content: this.readNoFollow(temp, limit, 'La copie anonymisée') };
-    });
-    // L'attente du dossier de travail a pu laisser changer le dossier ou l'état du modèle : derniers contrôles, puis écriture sans attente.
+    })();
+    // L'inspection prend du temps : le dossier a pu être remplacé par un lien.
     this.assertTemplatePathInPlace(relativePath);
-    opts.beforeWrite?.();
     // Une cible déjà présente qui a plus d'un nom (lien physique) serait remise en écriture par son chemin : le fichier visé, hors
     // de l'espace, changerait de mode. Refus avant toute écriture.
     if (hasOtherName(target)) throw templateOtherNameRefusal(target, 'import');
@@ -320,6 +320,11 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     return this.documentType(def, typeKey).label;
   }
 
+  /** Geste qui enregistre un modèle : mené d'un trait, avec un dossier de travail privé retiré ensuite. */
+  private templateGesture<T>(work: (directory: string) => T): Promise<T> {
+    return this.inPrivateDirectory(async (directory) => onShares(this.s, () => work(directory)));
+  }
+
   async importTemplate(p: {
     sourcePath: string;
     name: string;
@@ -332,13 +337,14 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     /** ATQ-02 : zone de Windows relevée par le gestionnaire sur le fichier choisi (avant copie ou conversion). */
     sourceZone?: number | null | undefined;
   }): Promise<TemplateDetail> {
+    return this.templateGesture((work) => {
     if (p.methodKey && p.typeKey) this.checkAssociation(p.methodKey, p.typeKey);
     // Identifiants pris par `newEntityId()` (imposés au rejeu, C2) : le modèle d'abord, sa première version ensuite.
     const id = this.s.newEntityId();
     const versionId = this.s.newEntityId();
     // Retrait par défaut des métadonnées identifiantes : conservées seulement sur choix explicite (modèle privé). Le
     // contenu visible n'est pas modifié (contrôle R-16 : l'interface invite à le relire).
-    const stored = await this.storeTemplateFile(p.sourcePath, id, 1, { anonymize: p.library || p.metadata !== 'keep', acceptActiveContent: p.acceptActiveContent, sourceZone: p.sourceZone });
+    const stored = this.storeTemplateFile(work, p.sourcePath, id, 1, { anonymize: p.library || p.metadata !== 'keep', acceptActiveContent: p.acceptActiveContent, sourceZone: p.sourceZone });
     this.writeNewTemplate(
       {
         templateId: id,
@@ -357,6 +363,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
       () => noteTemplateOrigin(this.s.db, versionId, stored.sourceZone, this.s.now()),
     );
     return this.getTemplate(id);
+    });
   }
 
   /**
@@ -399,15 +406,14 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
   async addFromLibrary(p: { libraryKey: string; name?: string | undefined }): Promise<TemplateDetail> {
     const lib = libraryTemplate(p.libraryKey);
     if (!lib) throw new PosError('NOT_FOUND', 'Ce modèle ne figure pas (ou plus) dans la bibliothèque de cette version de l’application.', { key: p.libraryKey });
+    return this.templateGesture((work) => {
     const id = this.s.newEntityId();
     const versionId = this.s.newEntityId();
     const fileName = safeFileName(`${lib.name}.docx`);
     // Paquet construit dans un dossier de travail privé (jamais sous modeles/<id>) et relu sans suivre de lien.
-    const stored = await this.inPrivateDirectory(async (dir) => {
-      const built = join(dir, 'bibliotheque.docx');
-      writeLibraryPackage(lib, built);
-      return this.storeTemplateFile(built, id, 1, { fileName, privateSource: true });
-    });
+    const built = join(mkdtempSync(join(work, 'modele-')), 'bibliotheque.docx');
+    writeLibraryPackage(lib, built);
+    const stored = this.storeTemplateFile(work, built, id, 1, { fileName, privateSource: true });
     const name = p.name ?? lib.name;
     this.writeNewTemplate(
       // CR-MODELE : le modèle neutre de compte rendu arrive avec ses correspondances (liste fermée) ; les autres, sans.
@@ -415,6 +421,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
       stored,
     );
     return this.getTemplate(id);
+    });
   }
 
   async copyTemplate(p: {
@@ -427,6 +434,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     typeKey?: string | undefined;
     library?: boolean | undefined;
   }): Promise<TemplateDetail> {
+    return this.templateGesture((work) => {
     const src = this.templateRow(p.templateId);
     const versions = this.templateVersions(src.id);
     const v = p.versionId ? versions.find((x) => x.id === p.versionId) : versions[versions.length - 1];
@@ -441,7 +449,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     const versionId = this.s.newEntityId();
     // Copie d'un fichier déjà dans l'espace : son contenu actif éventuel a été accepté à son import (EC-31). Source lue une seule
     // fois, sans suivre de lien, et refusée si ses octets ne portent plus l'empreinte de sa ligne.
-    const stored = await this.storeTemplateFile(path, id, 1, { anonymize: p.anonymize || p.library, fileName: v.file_name, acceptActiveContent: true, expected: { sha256: v.sha256, version: Number(v.version) } });
+    const stored = this.storeTemplateFile(work, path, id, 1, { anonymize: p.anonymize || p.library, fileName: v.file_name, acceptActiveContent: true, expected: { sha256: v.sha256, version: Number(v.version) } });
     // Correspondances reprises seulement pour le même rattachement (elles seront revalidées à la publication).
     const bindings = sameTarget ? keptBindings(parseJson<Binding[]>(v.bindings, []), stored.inspection.slots) : [];
     const keep = target;
@@ -463,6 +471,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
       () => noteTemplateOrigin(this.s.db, versionId, templateZone(this.s.db, v.id), this.s.now()),
     );
     return this.getTemplate(id);
+    });
   }
 
   associateTemplate(p: { templateId: string; methodKey: string; typeKey: string }): TemplateDetail {
@@ -506,6 +515,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
   }
 
   async importTemplateVersion(p: { templateId: string; sourcePath: string; note?: string | undefined; acceptActiveContent?: boolean | undefined; sourceZone?: number | null | undefined }): Promise<TemplateDetail> {
+    return this.templateGesture((work) => {
     const t = this.templateRow(p.templateId);
     if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le avant d’en importer une nouvelle version.');
     const versions = this.templateVersions(t.id);
@@ -516,18 +526,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     const next = (last ? Number(last.version) : 0) + 1;
     if (adapterFor(p.sourcePath).format !== t.format) throw new PosError('VALIDATION', 'Le nouveau fichier doit être du même format que le modèle.');
     const versionId = this.s.newEntityId();
-    // Le dossier de travail se fait attendre : un autre import a pu numéroter la même version pendant ce temps. Dernier contrôle
-    // juste avant l'écriture du fichier (qui porterait sinon le nom de la version de l'autre et en prendrait la place).
-    const stored = await this.storeTemplateFile(p.sourcePath, t.id, next, {
-      acceptActiveContent: p.acceptActiveContent,
-      sourceZone: p.sourceZone,
-      beforeWrite: () => {
-        const now = this.templateVersions(t.id);
-        if (now.length !== versions.length || now.some((v) => v.status === 'draft')) {
-          throw new PosError('CONFLICT', 'Une version de ce modèle a été enregistrée pendant cet import : rien n’a été écrit. Réessayez.');
-        }
-      },
-    });
+    const stored = this.storeTemplateFile(work, p.sourcePath, t.id, next, { acceptActiveContent: p.acceptActiveContent, sourceZone: p.sourceZone });
     // Reprise des correspondances des emplacements conservés (même nom, même nature) : explicites, visibles.
     const previous = last ? parseJson<Binding[]>(last.bindings, []) : [];
     const kept = keptBindings(previous, stored.inspection.slots);
@@ -542,6 +541,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
       throw e;
     }
     return this.getTemplate(t.id);
+    });
   }
 
   updateTemplate(p: { templateId: string; name?: string | undefined; description?: string | undefined; archived?: boolean | undefined }): TemplateDetail {
@@ -815,7 +815,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
   async exportTemplateFile(p: { versionId: string; targetPath: string; anonymize?: boolean | undefined; overwrite?: boolean | undefined }): Promise<{ path: string; removed: string[]; sha256: string; replaced: boolean }> {
     const v = this.versionRow(p.versionId);
     const t = this.templateRow(v.template_id);
-    const source = this.templateFile(v);
+    const source = await onShares(this.s, () => this.templateFile(v), (path, local) => local(path));
     const target = prepareExportTarget(p.targetPath, { workspaceDir: this.s.info.directory, overwrite: p.overwrite, what: 'Le fichier du modèle exporté', example: 'C:\\Users\\vous\\Documents\\modele.docx' });
     const templateLeftover = (directory: string): string => `Le dossier de travail temporaire n’a pas pu être supprimé : il peut contenir une copie du modèle, supprimez-le (${directory}).`;
     const { value, leftover } = await runInWorkDirectory(
@@ -848,7 +848,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
    * Version de modèle décidée → forme de l'opération « enregistrer » : aucun chemin, aucun octet (le contenu est désigné par
    * `fileRefs`). Les textes sont bornés comme le contrat.
    */
-  protected recordedTemplateVersion(versionId: string, number: number, stored: Awaited<ReturnType<DocumentTemplates['storeTemplateFile']>>, bindings: Binding[], note: string | null): { version: RecordedTemplateVersion; fileRefs: FileRef[] } {
+  protected recordedTemplateVersion(versionId: string, number: number, stored: ReturnType<DocumentTemplates['storeTemplateFile']>, bindings: Binding[], note: string | null): { version: RecordedTemplateVersion; fileRefs: FileRef[] } {
     const clamp = (t: string) => (t.length > 2000 ? t.slice(0, 2000) : t);
     const common = {
       versionId,
@@ -873,7 +873,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
    * puis écrit par le seul chemin d'écriture (`applyTemplateRecord`) à partir des paramètres validés. Fichier écrit avant ;
    * retiré si l'écriture échoue.
    */
-  protected writeNewTemplate(draft: Omit<RecordTemplateParams, 'fileRefs'> & { fileRefs: FileRef[] }, stored: Awaited<ReturnType<DocumentTemplates['storeTemplateFile']>>, alsoInTransaction?: () => void): void {
+  protected writeNewTemplate(draft: Omit<RecordTemplateParams, 'fileRefs'> & { fileRefs: FileRef[] }, stored: ReturnType<DocumentTemplates['storeTemplateFile']>, alsoInTransaction?: () => void): void {
     try {
       const params = templateRecordSchema.parse({ ...draft, originRef: draft.originRef == null ? null : draft.originRef.slice(0, 200) });
       this.inOneInstant(() => {

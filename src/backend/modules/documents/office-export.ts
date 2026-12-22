@@ -19,14 +19,14 @@ import { convertFile, converterFamilyOf, requireConverter } from './converter';
 import { checkFileName } from './export-board';
 import { withOutboundSource } from './pptx-outbound';
 import { readerFor } from './readers';
-import type { DocumentService } from './service';
+import type { Documents } from './on-shares';
 import { exportXlsbValues, XLSB_LIMITS, XLSB_WARNINGS, type XlsbExportResult } from './xlsb';
 
-export async function exportOfficeFile(ctx: ModuleContext, d: DocumentService, p: ApiParams<'documents.exportOfficeFile'>): Promise<ApiResult<'documents.exportOfficeFile'>> {
+export async function exportOfficeFile(ctx: ModuleContext, d: Documents, p: ApiParams<'documents.exportOfficeFile'>): Promise<ApiResult<'documents.exportOfficeFile'>> {
   const session = ctx.requireSession();
   const target = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what: 'Le document exporté', example: `C:\\Users\\vous\\Documents\\document.${p.format}` });
   if (extname(target.path).toLowerCase() !== `.${p.format}`) throw new PosError('VALIDATION', `Le fichier de destination doit porter l’extension .${p.format}.`);
-  const v = d.versionFile(p.documentId, p.versionId);
+  const v = await d.versionFile(p.documentId, p.versionId);
   const format = OFFICE_EXPORTS[p.format];
   if (converterFamilyOf(v.fileName) !== format.family) throw new PosError('UNSUPPORTED', `Export ${format.label} : le document source n’appartient pas à cette famille de formats.`);
   if (p.format === 'xlsb') {
@@ -61,7 +61,7 @@ export async function exportOfficeFile(ctx: ModuleContext, d: DocumentService, p
     if (failure !== undefined) throw failure;
     if (!result) throw new PosError('INTERNAL', 'L’export XLSB n’a pas produit de résultat. Rien n’a été écrit.');
     try {
-      const current = d.versionFile(p.documentId, p.versionId);
+      const current = await d.versionFile(p.documentId, p.versionId);
       if (current.version !== v.version || current.path !== v.path || current.fileName !== v.fileName || current.sha256 !== v.sha256 ||
         sha256(source) !== result.sourceSha256 ||
         sha256(readBoundedFile(current.path, XLSB_LIMITS.sourceBytes, 'La version source XLSB', { noFollow: true, checkMtime: true })) !== result.sourceSha256) {
@@ -137,12 +137,12 @@ export async function identicalVersionCopy(v: { path: string; fileName: string; 
  * dans l'espace, remplacement seulement confirmé, nom utilisable) ; puis la version (contrôlée par `versionFile`) ; la destination
  * doit porter l'extension du fichier de la version (règle `identicalCopyExtension`, partagée avec l'écran). Aucun programme tiers.
  */
-export async function exportVersionCopy(ctx: ModuleContext, d: DocumentService, p: ApiParsedParams<'documents.exportNative'>): Promise<ApiResult<'documents.exportNative'>> {
+export async function exportVersionCopy(ctx: ModuleContext, d: Documents, p: ApiParsedParams<'documents.exportNative'>): Promise<ApiResult<'documents.exportNative'>> {
   const session = ctx.requireSession();
   const what = 'La copie de la version';
   const target = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what, example: 'C:\\Users\\vous\\Documents\\document.xlsx', refuseTypedDirectory: true });
   checkFileName(target.path);
-  const v = d.versionFile(p.documentId, p.versionId);
+  const v = await d.versionFile(p.documentId, p.versionId);
   const extension = identicalCopyExtension(v.fileName);
   if (identicalCopyExtension(target.path) !== extension) {
     throw new PosError('VALIDATION', extension
