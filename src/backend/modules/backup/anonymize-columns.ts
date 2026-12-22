@@ -124,7 +124,7 @@ export const speakerLabel = (v: string): boolean => {
 };
 
 /** Colonnes « identifiant d'un compte » : la valeur est un identifiant, pas un nom. */
-export const PERSON_ID_COLUMN = /(^|_)(account_id|profile_id|actor_id|account_key|granted_by_id)$|^published_by$/;
+export const PERSON_ID_COLUMN = /(^|_)(account|account_id|profile_id|actor_id|account_key|granted_by_id)$|^published_by$/;
 
 /**
  * Colonnes « identifiant d'un compte » propres à une table, que le motif général ne reconnaît pas. `owner_id` : le compte

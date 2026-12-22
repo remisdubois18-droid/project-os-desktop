@@ -55,11 +55,11 @@ export interface TimesheetWeek {
   unit: string | null;
   /** Les sept jours affichés, du lundi au dimanche. */
   days: string[];
-  /** La fiche qui porte le nom du profil du poste ; `null` : aucune. */
+  /** La fiche « moi », sinon celle qui porte le nom du profil du poste ; `null` : aucune. */
   self: TimesheetPerson | null;
   /** Toute la liste des personnes, triée par nom. */
   people: TimesheetPerson[];
-  /** Personne affichée ; `null` : aucune (aucune fiche au nom du profil, ou liste vide). */
+  /** Personne affichée ; `null` : aucune (ni fiche « moi » ni fiche au nom du profil, ou liste vide). */
   person: TimesheetPerson | null;
   /** Autres écritures du nom de la personne affichée (liste des personnes) : ses jours de travail peuvent être notés sous l'une d'elles. */
   personAliases: string[];
