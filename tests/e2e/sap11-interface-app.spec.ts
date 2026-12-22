@@ -12,6 +12,7 @@ import { FuseV1Options, FuseVersion, flipFuses } from '@electron/fuses';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, moteurLocalAbsentEnv, sandbox, type Sandbox } from './app';
 
@@ -22,7 +23,10 @@ const racine = process.platform === 'linux' && process.getuid?.() === 0 ? ['--no
 const reglagesDuPoste = (s: Sandbox): string => (EMPAQUETE ? join(s.profile, 'AppData', 'Roaming', 'Project OS') : s.userData);
 
 test('chaque fenêtre ne sert que sa page et les fichiers de l’interface', async () => {
-  const { app, page } = await launch(sandbox());
+  const s = sandbox();
+  const horsInterface = join(s.root, 'fichier-du-poste.txt');
+  writeFileSync(horsInterface, 'contenu personnel');
+  const { app, page } = await launch(s);
   try {
     await expect(page).toHaveURL('app://project-os/index.html', { timeout: 15_000 });
     expect(await page.evaluate(() => (globalThis as unknown as { origin: string; isSecureContext: boolean }).origin)).toBe('app://project-os');
@@ -49,7 +53,8 @@ test('chaque fenêtre ne sert que sa page et les fichiers de l’interface', asy
       'app://project-os/absent.js',
     ];
     expect(await lire(refusees)).toEqual(Object.fromEntries(refusees.map((u) => [u, '404 vide'])));
-    const fichier = 'file:///etc/hostname';
+    // Demandé à la session elle-même, donc sans la règle de contenu de la page : preuve du filtre seul.
+    const fichier = pathToFileURL(horsInterface).href;
     expect((await lire([fichier]))[fichier]).toMatch(/^refusé/);
     // Écran public : sa session ne sert que `public.html`, sans fichier du poste ni page de l'interface ; rouvrable.
     const pont = (method: string, params?: unknown) =>
@@ -140,7 +145,7 @@ async function reprise(executable: string | undefined): Promise<void> {
   const zoom = (app: ElectronApplication) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.getZoomLevel());
 
   let { app, page } = await lancer(s, executable);
-  expect(await stockage(page)).toMatchObject({ ...VALEURS, [REPERE]: '1' });
+  expect(await stockage(page)).toMatchObject({ ...VALEURS, [REPERE]: expect.stringMatching(/^[0-9a-f]{64}$/) });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   // Chromium garde le zoom d'une page `file:` à son adresse entière : reprise vérifiable seulement au même emplacement.
   if (!EMPAQUETE) expect(await zoom(app)).toBe(1);
@@ -154,12 +159,14 @@ async function reprise(executable: string | undefined): Promise<void> {
   if (!EMPAQUETE) expect(await zoom(app)).toBe(1);
   expect(JSON.parse(readFileSync(etat, 'utf8'))).toEqual({ reprise: 'terminee' });
   await page.evaluate(() => (globalThis as unknown as { localStorage: { clear(): void } }).localStorage.clear());
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.setZoomLevel(0));
   await app.close();
 
-  // Troisième lancement : la reprise est close et l'ancien stockage vide, rien ne revient.
+  // Troisième lancement, fichier de clôture perdu : la reprise est rejouée sur un ancien stockage vide, rien ne revient.
   rmSync(etat);
   ({ app, page } = await lancer(s, executable));
   expect(await stockage(page)).not.toHaveProperty(['projectos.ui.theme']);
+  expect(await zoom(app)).toBe(0);
   await app.close();
 }
 
