@@ -424,6 +424,8 @@ const INTEGRATED: Record<string, string> = {
   // tables créées vides, propres au poste, aucune lecture.
   'trash.0002_pending_files': 'ade028a1bfade5b74a2fdf08987e0e49910031a00d902d01ad111c8405309c35',
   'retention.0001_rule': 'f33270e2c60a43cac5525c90b73e319aea161276b11a83166edbdbe54bd20be0',
+  // D-485 : dossier propre à un projet, propre au poste ; table créée vide, aucune lecture.
+  'projectfolder.0001_folders': '0f3f86a24ab2c18aee39c1abca3acdc02106b9bb73b9df225f30535cdf7f6e34',
 };
 
 /**
