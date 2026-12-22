@@ -536,6 +536,13 @@ export function inspectFreeSoftwareNotice(resourcesDir, required = false) {
 const OWN_RESOURCES = new Set(['app.asar', 'odb', 'engine/stt-worker.js', 'sheetjs/worker.mjs', 'access/project-os-access.jar', 'mpp/project-os-mpp.jar', 'mpp/src/ProjectOsMpp.java']);
 const NOTICE_OR_MANIFEST = /\.(txt|json)$|(^|\/)LICENSE$/i;
 
+/** Contenu d'un fichier ordinaire, ou `null` (absent, dossier, lien) : contrôlé et lu par le même descripteur. */
+function readRegularFile(path) {
+  let fd;
+  try { fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0)); } catch { return null; }
+  try { return fstatSync(fd).isFile() ? readFileSync(fd) : null; } finally { closeSync(fd); }
+}
+
 /**
  * Avis de licence et liste des composants livrés (EFC-13, EFC-06, audit du 21/12/2026), écrits par `scripts/build.mjs`.
  * Les deux sont en clair dans `resources` (electron-builder les retire de app.asar), au contenu de la construction (`built`,
@@ -546,14 +553,17 @@ export function inspectComponentsList(dir, built = fileURLToPath(new URL('../dis
   const resources = join(dir, 'resources');
   const win = readdirSync(dir).some((n) => n.toLowerCase().endsWith('.exe'));
   const problems = [];
+  const contents = new Map();
   for (const name of win ? [NOTICES_FILE, COMPONENTS_FILE] : [NOTICES_FILE]) {
-    const f = join(resources, name);
-    if (!existsSync(f) || !lstatSync(f).isFile()) problems.push(`resources/${name} : absent du paquet (écrit par scripts/build.mjs).`);
-    else if (existsSync(join(built, name)) && !readFileSync(join(built, name)).equals(readFileSync(f))) problems.push(`resources/${name} : contenu différent de dist/${name} (paquet d'une autre construction).`);
+    const delivered = readRegularFile(join(resources, name));
+    const expected = readRegularFile(join(built, name));
+    contents.set(name, delivered);
+    if (!delivered) problems.push(`resources/${name} : absent du paquet (écrit par scripts/build.mjs).`);
+    else if (expected && !expected.equals(delivered)) problems.push(`resources/${name} : contenu différent de dist/${name} (paquet d'une autre construction).`);
   }
   if (problems.length || !win) return problems;
   let list;
-  try { list = JSON.parse(readFileSync(join(resources, COMPONENTS_FILE), 'utf8')); }
+  try { list = JSON.parse(contents.get(COMPONENTS_FILE).toString('utf8')); }
   catch { return [`resources/${COMPONENTS_FILE} : fichier illisible.`]; }
   problems.push(...componentsListProblems(list));
   if (problems.length) return problems;
