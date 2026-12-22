@@ -8,7 +8,7 @@
  * Chaque geste relit la ligne (`items.get`) pour son `rev`, tire la somme à garder de l'aide du noyau (`itemPaidOverrun`,
  * `paidOverrunGesture` : aucun second calcul) et écrit par `items.update` avec ce `rev`. Une ligne changée entre-temps : refus
  * de version, dit dans la boîte, qui relit la ligne. Un refus du serveur est dit ; rien de la saisie n'est perdu. Rien n'est bloqué.
- * Les boutons ne sont montrés que si le projet est modifiable et si l'aperçu des droits (lu sans trace) accorde `items.update`.
+ * Les boutons ne sont montrés que si le projet est modifiable.
  * Relance 2 (D-271, réponses 13 et 15) : pour un dépassement nouveau (marque « dépassement disparu »), la boîte s'ouvre vide
  * (la cause d'avant reste dans l'historique) ; le geste remet la marque à vide (aide du noyau `paidOverrunGesture`).
  */

@@ -76,16 +76,16 @@ const engineStates = (['not_installed', 'to_prepare', 'failing', 'ready'] as con
 
 function samples(): string[] {
   const out: string[] = [];
-  for (const st of engineStates) for (const can of [true, false]) out.push(renderToStaticMarkup(h(EngineStatusView, { view: model.engineView(st, can) })));
-  out.push(renderToStaticMarkup(h(EngineStatusView, { view: model.engineView(null, false) })));
+  for (const st of engineStates) out.push(renderToStaticMarkup(h(EngineStatusView, { view: model.engineView(st) })));
+  out.push(renderToStaticMarkup(h(EngineStatusView, { view: model.engineView(null) })));
   const props = (over: object) =>
     ({
-      fileName: 'a.wav', access: 'ok', canWrite: true, showEngine: true, engine: model.engineView(engineStates[3]!, true), choices: [{ id: 'local', label: 'Sur ce poste', embedded: true }, { id: 's', label: 'Service — hors du poste', embedded: false }],
+      fileName: 'a.wav', access: 'ok', showEngine: true, engine: model.engineView(engineStates[3]!), choices: [{ id: 'local', label: 'Sur ce poste', embedded: true }, { id: 's', label: 'Service — hors du poste', embedded: false }],
       choiceId: 'local', language: 'fr', duration: model.durationNote(3700, null), phase: 'idle', progress: null, confirmCancel: false, cancelRequested: false, failure: null, online: null, busy: false, localUsable: true,
       onChoice: noop, onLanguage: noop, onTranscribe: noop, onPreview: noop, onChecked: noop, onAskCancel: noop, onConfirmCancel: noop, onKeepGoing: noop, ...over,
     }) as never;
   const progress = progressView({ recordingId: 'r', phase: 'transcribing', percent: 50, elapsedSeconds: 120, audioSeconds: 600, cancelRequested: false });
-  for (const over of [{}, { phase: 'engine' }, { phase: 'sound' }, { phase: 'running', progress }, { phase: 'running', progress, confirmCancel: true }, { phase: 'cancelled' }, { access: 'project_closed' }, { access: 'meeting_cancelled' }, { canWrite: false }, { choices: [], choiceId: '' }, { duration: model.durationNote(5 * 3600, null) }, { duration: model.durationNote(8000, 0.3) }]) {
+  for (const over of [{}, { phase: 'engine' }, { phase: 'sound' }, { phase: 'running', progress }, { phase: 'running', progress, confirmCancel: true }, { phase: 'cancelled' }, { access: 'project_closed' }, { access: 'meeting_cancelled' }, { choices: [], choiceId: '' }, { duration: model.durationNote(5 * 3600, null) }, { duration: model.durationNote(8000, 0.3) }]) {
     out.push(renderToStaticMarkup(h(TranscribeView, props(over))));
   }
   const preview = { fingerprint: 'f', config: { destination: 'api.exemple.fr', label: 'Service' }, dataSent: ['le fichier audio'], recordingConsent: { inForce: true } };
@@ -93,10 +93,10 @@ function samples(): string[] {
   for (const kind of [...Object.keys(text.FAILURES)]) out.push(renderToStaticMarkup(h(FailureBox, { failure: { kind, ...text.failureText(kind), technical: 'sherpa-onnx WAV processus' } })));
   const mrow = { at: '2026-10-28T09:57', engine: 'poste', audioSeconds: 600, decodeSeconds: 4, engineSeconds: 240, totalSeconds: 250, ratio: 0.4, passages: 42, characters: 5321, outcome: 'ok', errorKind: null };
   for (const outcome of ['ok', 'vide', 'annulée', 'échec', 'délai', 'trop long']) {
-    out.push(renderToStaticMarkup(h(MeasureView, { measures: { enabled: true, rows: [{ ...mrow, outcome, errorKind: outcome === 'ok' ? null : 'crashed' }], medianRatio: 0.4, station: { system: 'x', cores: 1, memoryMb: 1 } }, canSet: false, busy: false, copied: 'Résumé copié', error: null, onToggle: noop, onCopy: noop, onClear: noop } as never)));
+    out.push(renderToStaticMarkup(h(MeasureView, { measures: { enabled: true, rows: [{ ...mrow, outcome, errorKind: outcome === 'ok' ? null : 'crashed' }], medianRatio: 0.4, station: { system: 'x', cores: 1, memoryMb: 1 } }, busy: false, copied: 'Résumé copié', error: null, onToggle: noop, onCopy: noop, onClear: noop } as never)));
   }
-  out.push(renderToStaticMarkup(h(NoticeStepView, { notice: null, consentInForce: false, informed: false, canSetNotice: false, onInformed: noop, form: null })));
-  out.push(renderToStaticMarkup(h(NoticeStepView, { notice: { ...DEFAULT_NOTICE, purpose: 'a', controller: 'b', contact: 'c' }, consentInForce: false, informed: false, canSetNotice: true, onInformed: noop, form: null })));
+  out.push(renderToStaticMarkup(h(NoticeStepView, { notice: null, consentInForce: false, informed: false, onInformed: noop, form: null })));
+  out.push(renderToStaticMarkup(h(NoticeStepView, { notice: { ...DEFAULT_NOTICE, purpose: 'a', controller: 'b', contact: 'c' }, consentInForce: false, informed: false, onInformed: noop, form: null })));
   return out;
 }
 
@@ -115,13 +115,13 @@ describe('C2 — vocabulaire du panneau', () => {
   });
 
   it('les détails techniques, eux, peuvent nommer le moteur (le bloc replié existe là où le nom apparaît)', () => {
-    const html = renderToStaticMarkup(h(EngineStatusView, { view: model.engineView(engineStates[0]!, true) }));
+    const html = renderToStaticMarkup(h(EngineStatusView, { view: model.engineView(engineStates[0]!) }));
     expect(offenders(html)).toContain('sherpa');
     expect(offenders(visible(html))).toEqual([]);
   });
 
   it('phrases fixes : constantes du texte, durées, notice proposée, libellé et compatibilité du moteur du poste', () => {
-    const constants = [text.LANGUAGE_NOTE, text.LOCAL_SENTENCE, text.REVIEW_SENTENCE, text.EMPTY_RESULT, text.ONLINE_CANNOT_CANCEL, text.PREPARING_ENGINE, text.PREPARING_SOUND, text.ASK_ADMIN, text.CANCELLED_SENTENCE, ...Object.values(text.PHASE_LABELS), ...text.LANGUAGES.map((l) => l.label)];
+    const constants = [text.LANGUAGE_NOTE, text.LOCAL_SENTENCE, text.REVIEW_SENTENCE, text.EMPTY_RESULT, text.ONLINE_CANNOT_CANCEL, text.PREPARING_ENGINE, text.PREPARING_SOUND, text.CANCELLED_SENTENCE, ...Object.values(text.PHASE_LABELS), ...text.LANGUAGES.map((l) => l.label)];
     for (const t of constants) expect(offenders(t), t).toEqual([]);
     for (const s of [0, 3700, 7300, 15000, 20000]) expect(offenders(planDuration(s).message ?? ''), String(s)).toEqual([]);
     expect(offenders(Object.values(DEFAULT_NOTICE).join(' '))).toEqual([]);

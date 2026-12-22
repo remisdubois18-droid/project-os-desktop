@@ -4,7 +4,7 @@
  *
  * SM-12 (E02, E04) : la copie s'appelle « Adapter une méthode existante » et choisit sa méthode de départ (« Partir de ») ; le
  * nom court et le numéro de version sont rangés sous « Plus d’options » (aucune clé en vue simple), qui s'ouvre de lui-même
- * quand l'un des deux est en erreur. L'écriture lit d'abord le droit puis appelle sous le compte qui l'a décidé (D-121).
+ * quand l'un des deux est en erreur.
  */
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import type { MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
@@ -116,7 +116,6 @@ export function CreateDialog({
         request.kind === 'version'
           ? await call('methods.createDraft', { from: ref!, version, name: name.trim() || request.from.name })
           : await call('methods.createDraft', { ...(ref ? { from: ref } : {}), key: effectiveKey, version, name: name.trim() });
-      if (!record) throw Object.assign(new Error('Vous n’avez pas le droit de faire cela : demandez à un administrateur.'), { code: 'FORBIDDEN' });
       savedSnapshot.current = snapshot;
       onCreated(record);
     } catch (err) {

@@ -14,12 +14,11 @@
  * Réutilise `writeFileAtomic` et `copyFileAtomic` (`files.ts`) : aucune seconde écriture atomique. Chaque export migre
  * vers cette aide dans les fichiers de son responsable (moments B de L, N, G, M, coordination).
  */
-import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, lstatSync, statSync } from 'node:fs';
 import { basename, dirname, extname } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { copyFileAtomic, publishWithoutReplace, renameWithRetrySync, writeFileAtomic } from './files';
-import { sha256File } from './hash';
+import { sha256, sha256File } from './hash';
 import { refuseInsideDirectory, requireAbsolute } from './paths';
 import { presentSync, removeTemporary, temporaryFor, writeRefusal } from './temp-files';
 
@@ -147,7 +146,7 @@ export function writeExportFile(target: ExportTarget, content: Uint8Array | stri
       throw writeRefusal(e, target.path, failure);
     }
   }
-  return { path: target.path, size: bytes.byteLength, sha256: createHash('sha256').update(bytes).digest('hex'), replaced: exists };
+  return { path: target.path, size: bytes.byteLength, sha256: sha256(bytes), replaced: exists };
 }
 
 /**

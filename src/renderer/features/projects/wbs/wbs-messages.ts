@@ -27,8 +27,8 @@ export const ADD_CHILD_TITLE = 'Titre du sous-élément';
 
 export const DETACHED_TEXT: Readonly<Record<string, string>> = {
   cycle: 'boucle reçue : rangé à la racine',
-  parent_deleted: 'parent supprimé ou hors de votre vue',
-  parent_missing: 'parent supprimé ou hors de votre vue',
+  parent_deleted: 'parent supprimé',
+  parent_missing: 'parent introuvable',
   parent_outside: 'parent hors de cette vue',
 };
 

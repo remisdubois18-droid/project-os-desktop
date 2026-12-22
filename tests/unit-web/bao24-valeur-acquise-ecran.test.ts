@@ -3,8 +3,8 @@
  * rendue (`react-dom/server`) à partir du vrai calcul (`computeEarnedValue`, cas chiffré de la fiche) et des vraies réponses sans
  * chiffre (`earnedValueHidden`). Seuls `useQuery` et l'appel au serveur sont remplacés.
  *
- * - la section est toujours lue (V1 sans comptes ni droits, D-428), par sa dépendance `read` (à l'écran, `call`) ;
- * - chiffres seulement si `status === 'shown'` et `peopleReason !== 'no_right'` ; sinon la phrase de `message`, seule ;
+ * - la section est toujours lue par sa dépendance `read` (à l'écran, `call`) ;
+ * - chiffres seulement si `status === 'shown'` ; sinon la phrase de `message`, seule ;
  * - aucun chiffre gardé après une relecture en échec, ou pour un autre projet ;
  * - aucun calcul à l'écran : les valeurs, les explications et les notes du serveur, telles quelles.
  */
@@ -50,7 +50,7 @@ const view = (data: unknown, error: unknown = null, projectId = 'p') => renderTo
 /** Un montant suivi de sa devise, ou un indice « 0,81 » : ce qu'aucun état sans chiffre ne doit montrer. */
 const FIGURE = /\d\s?€|\d,\d\d/;
 
-describe('2b — lecture directe (V1 sans comptes ni droits, D-428)', () => {
+describe('2b — lecture directe', () => {
   const deps = (answer: EarnedValueSummary | null = shown()) => {
     const calls: unknown[][] = [];
     return {
@@ -77,7 +77,7 @@ describe('2b — lecture directe (V1 sans comptes ni droits, D-428)', () => {
     expect(view(out)).toBe('');
   });
 
-  it('source : un seul fichier de section ; ni aperçu des droits ni appel épinglé ; aucune date d’état', () => {
+  it('source : un seul fichier de section ; aucun appel épinglé ; aucune date d’état', () => {
     const dir = 'src/renderer/features/finance/';
     const files = fs.readdirSync(dir).filter((f) => /^EarnedValue.*\.tsx$/.test(f));
     expect(files).toEqual(['EarnedValueSection.tsx']);
@@ -195,8 +195,6 @@ describe('2b — section « Valeur acquise » : chiffres du serveur, tels quels'
 
 describe('2b — états sans chiffre : la phrase du serveur, seule (D-267)', () => {
   const STATES = [
-    ['partial_read', EARNED_VALUE_TEXT.partialRead],
-    ['no_right', EARNED_VALUE_TEXT.noRight],
     ['not_configured', EARNED_VALUE_TEXT.notConfigured],
     ['unavailable', EARNED_VALUE_TEXT.unavailable],
   ] as const;
@@ -210,14 +208,7 @@ describe('2b — états sans chiffre : la phrase du serveur, seule (D-267)', () 
     expect(html).not.toMatch(/—|€|<table|data-chart|valeur-acquise-(notes|regle|periodes|ecartes|date)|finance-kpi/);
   });
 
-  it('`no_right` qui porterait des chiffres par erreur : aucun n’est rendu (la section ne se fie pas qu’aux valeurs nulles)', () => {
-    const forged: EarnedValueSummary = { ...shown(), peopleReason: 'no_right', message: EARNED_VALUE_TEXT.noRight };
-    const html = view(load(forged));
-    expect(plain(html).trim()).toBe(`Valeur acquise ${EARNED_VALUE_TEXT.noRight}`);
-    expect(html).not.toMatch(/—|€|<table|data-chart|5 000|0,81/);
-  });
-
-  it.each(['partial_read', 'not_configured', 'unavailable'] as const)('%s qui porterait des chiffres par erreur : aucun n’est rendu', (status) => {
+  it.each(['not_configured', 'unavailable'] as const)('%s qui porterait des chiffres par erreur : aucun n’est rendu', (status) => {
     const forged: EarnedValueSummary = { ...shown(), status, peopleReason: null, message: 'Phrase du serveur.' };
     const html = view(load(forged));
     expect(plain(html).trim()).toBe('Valeur acquise Phrase du serveur.');
@@ -228,11 +219,11 @@ describe('2b — états sans chiffre : la phrase du serveur, seule (D-267)', () 
     expect(view(load({ ...shown(), status: 'autre' as never }))).toBe('');
     expect(view(load({ ...shown(), peopleReason: null }))).toBe('');
     expect(view(load({ ...shown(), peopleReason: 'autre' as never }))).toBe('');
-    expect(view(load({ ...earnedValueHidden('partial_read', '2026-03-31'), message: null }))).toBe('');
+    expect(view(load({ ...earnedValueHidden('unavailable', '2026-03-31'), message: null }))).toBe('');
   });
 
   it('la phrase ne dépend ni des taux ni du projet : deux réponses sans chiffre donnent le même rendu', () => {
-    expect(view(load(earnedValueHidden('no_right', '2026-03-31')))).toBe(view(load(earnedValueHidden('no_right', '2026-03-31'), 'q'), null, 'q'));
+    expect(view(load(earnedValueHidden('unavailable', '2026-03-31')))).toBe(view(load(earnedValueHidden('unavailable', '2026-03-31'), 'q'), null, 'q'));
   });
 });
 
@@ -258,7 +249,7 @@ describe('2b — aucun chiffre gardé (C4 : `useQuery` garde les données préc�
     expect(view(load(shown(), 'autre'), { code: 'INTERNAL', message: 'x' })).toBe('');
   });
 
-  it('données d’une autre forme (résumé du budget, droit seul) : rien, sans lever', () => {
+  it('données d’une autre forme (résumé du budget, texte seul) : rien, sans lever', () => {
     expect(view({ configured: true, currency: '€', totals: { planned: 5000 }, explanations: [] })).toBe('');
     expect(view('yes')).toBe('');
     expect(view(null)).toBe('');

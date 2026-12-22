@@ -58,7 +58,6 @@ test('Liste : la colonne « Étiquettes » suit le tableau, ne change ni la rech
   await expect(page.locator('table.table tbody tr[data-item-ref]')).toHaveCount(4);
   const baseHeaders = await headers();
   expect(baseHeaders.join('|')).not.toContain('Étiquettes');
-  await expect(page.getByTestId('list-labels-limited')).toHaveCount(0);
 
   // Étiquettes posées sur le tableau (écriture de D2a, pas de T8) : visibles dans la Liste sans recharger.
   const created = await api<{ labels: { id: string; name: string }[] }>(page, 'label.create', { projectId, name: 'Urgent', color: 'rouge' });

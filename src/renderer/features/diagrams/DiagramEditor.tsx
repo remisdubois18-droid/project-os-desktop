@@ -6,7 +6,7 @@
  *   déplacent, Suppr supprime, Ctrl + Z annule, Ctrl + S enregistre. Chaque changement est annoncé (zone `aria-live`).
  * - Le plan est toujours présent : c'est l'équivalent lisible par un lecteur d'écran.
  * - Enregistrer fait une **nouvelle version** du document (`baseVersion` : la version ouverte) ; un refus (version plus récente,
- *   droit, borne) est affiché tel quel et rien n'est perdu à l'écran.
+ *   borne) est affiché tel quel et rien n'est perdu à l'écran.
  * - Tout libellé est du texte : collage ou dépôt d'une image ou d'un contenu mis en forme refusé (le texte simple d'un contenu
  *   mis en forme est seul gardé).
  */
@@ -218,7 +218,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
 
   // Un libellé saisi et pas encore validé compte comme un changement non enregistré.
   const draftPending = !readOnly && ((selected !== null && labelDraft?.id === selected.id && cleanLabel(labelDraft.text) !== selected.label) || linkDraft !== null);
-  // En lecture seule (projet non actif, droit absent, version ancienne), la garde de sortie ne propose pas d'enregistrer.
+  // En lecture seule (projet non actif, version ancienne), la garde de sortie ne propose pas d'enregistrer.
   useDirtyGuard(dirty || draftPending, readOnly ? undefined : save, 'save');
 
   // Geste explicite : enregistrer depuis la version ancienne ouverte (jamais pour un format plus récent).

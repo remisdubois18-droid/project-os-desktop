@@ -63,10 +63,10 @@ export function detailLoss(a: WizardAnswers): string | null {
 /** Les appels que la création utilise (les mêmes pour les deux assistants). */
 export const GUIDED_API: GuidedApi = {
   validate: async (definition) => (await call('methods.validate', { definition })).issues,
-  // Les clés que ne portent plus que des brouillons archivés restent réservées : elles sont sautées (droit lu sans trace, sinon la liste seule).
+  // Les clés que ne portent plus que des brouillons archivés restent réservées : elles sont sautées.
   listKeys: async () => [
     ...(await call('methods.list', { includeDrafts: true })).map((m) => m.key),
-    ...((await call('methods.archivedDrafts', {})) ?? []).map((d) => d.key),
+    ...(await call('methods.archivedDrafts', {})).map((d) => d.key),
   ],
   createDraft: (p) => call('methods.createDraft', p),
 };

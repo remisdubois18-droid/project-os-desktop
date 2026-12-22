@@ -15,7 +15,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { formatDateFr } from '../../../core/domain/dates';
 import { call, withBatch, type Atomic } from '../../api/client';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
-import { permittedSections } from './data';
+import { REPORT_SECTIONS } from './data';
 import {
   DIFFUSE_KINDS,
   DIFFUSE_NO_DOCUMENT_TYPE,
@@ -28,7 +28,7 @@ import {
   EXPORT_KINDS,
   carrierChoiceLabel,
   carrierLockedLabel,
-  carrierWithoutRightText,
+  carrierUnavailableText,
   editionTarget,
   carrierNotProposedText,
   carrierPlaceText,
@@ -40,11 +40,6 @@ import {
   type DiffuseOutcome,
   type ExportKind,
 } from './diffuse-steps';
-
-/** Tranche l3-5b : droits de lire un porteur et d'y ranger une version (`CARRIER_RIGHTS`) : accordés (V1 sans comptes ni droits, D-428). */
-export async function carrierAllowed(_projectId: string): Promise<boolean> {
-  return true;
-}
 
 type Step = { kind: 'choose' } | { kind: 'running'; what: string } | Exclude<DiffuseOutcome, { kind: 'cancelled' }>;
 
@@ -65,13 +60,13 @@ export function DiffuseDialog({
   def: MethodDefinition;
   /** Le point tel que la personne l'a vu (révision, météo, commentaire) : le rattachement part de lui. */
   report: ProgressReportSummary;
-  /** Annexe du point lue par le compte (dernière édition : nouvelle version de son document) ; `undefined` : aucune. */
+  /** Annexe du point (dernière édition : nouvelle version de son document) ; `undefined` : aucune. */
   annex: ReportAnnex | undefined;
   /** Documents du projet qui acceptent encore une version (`documents.list` : ni archivés ni supprimés). */
   versionable: ReadonlySet<string>;
   /** Tranche l3-5b : porteurs d'un document attendu lus avant tout export (`readCarriers`) ; vide : rien n'est proposé. */
   carriers?: readonly CarrierOption[] | undefined;
-  /** Relance 1 (B1) : titres des porteurs parmi les documents listés, quels que soient les droits (`carrierTitlesOf`). */
+  /** Relance 1 (B1) : titres des porteurs parmi les documents listés, proposés ou non (`carrierTitlesOf`). */
   carrierTitles?: ReadonlyMap<string, string> | undefined;
   onClose(): void;
   caller?: Caller;
@@ -103,7 +98,7 @@ export function DiffuseDialog({
     show(
       await diffuseReport(
         caller,
-        { projectId, projectName, report, kind, typeKey: type.key, documentId, ...(carrier ? { carrier: { def, title: carrier.title, allowed: () => carrierAllowed(projectId) } } : {}), sections: () => permittedSections(projectId) },
+        { projectId, projectName, report, kind, typeKey: type.key, documentId, ...(carrier ? { carrier: { def, title: carrier.title } } : {}), sections: REPORT_SECTIONS },
         running,
         // Lot de l'écran (D-420) avec l'appel réel seulement : un appel d'essai injecté garde ses appels successifs.
         caller === (call as Caller) ? (withBatch as unknown as Atomic<Caller>) : undefined,
@@ -176,9 +171,9 @@ export function DiffuseDialog({
                 ))}
               </div>
             )}
-            {target.carrierWithoutRight !== null && (
-              <p className="small" role="note" data-diffuse-carrier-without-right="">
-                {carrierWithoutRightText(target.carrierWithoutRight)}
+            {target.carrierUnavailable !== null && (
+              <p className="small" role="note" data-diffuse-carrier-unavailable="">
+                {carrierUnavailableText(target.carrierUnavailable)}
               </p>
             )}
             {offer.other.map((c) => (

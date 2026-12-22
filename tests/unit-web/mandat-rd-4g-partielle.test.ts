@@ -64,7 +64,7 @@ describe('RD-4g relance 1 — étape « Transcrire »', () => {
   const view = (over: Record<string, unknown>) =>
     renderToStaticMarkup(
       h(TranscribeView, {
-        fileName: 'comite.wav', access: 'ok', canWrite: true, showEngine: false, engine: model.engineView({ state: 'ready', detail: '', configId: 'c' }, true),
+        fileName: 'comite.wav', access: 'ok', showEngine: false, engine: model.engineView({ state: 'ready', detail: '', configId: 'c' }),
         choices: [{ id: 'local', label: 'Sur ce poste', embedded: true }], choiceId: 'local', language: 'fr', duration: model.durationNote(null, null),
         phase: 'idle', progress: null, confirmCancel: false, cancelRequested: false, failure: null, online: null, busy: false, localUsable: true,
         onChoice: noop, onLanguage: noop, onTranscribe: noop, onPreview: noop, onChecked: noop, onAskCancel: noop, onConfirmCancel: noop, onKeepGoing: noop,

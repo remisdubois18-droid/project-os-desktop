@@ -30,8 +30,6 @@ export const MEASURE_SHOWN = 10;
 
 export interface MeasureViewProps {
   measures: TranscriptionMeasures;
-  /** Le compte peut régler la mesure (droit d'administration). */
-  canSet: boolean;
   busy: boolean;
   copied: string | null;
   error: ApiError | null;
@@ -49,9 +47,8 @@ export function MeasureView(p: MeasureViewProps) {
         <p className="small">{MEASURE_SENTENCE}</p>
         <ErrorBanner error={p.error} />
         <label className="recordings-check">
-          <input type="checkbox" checked={p.measures.enabled} disabled={!p.canSet || p.busy} onChange={(e) => p.onToggle(e.target.checked)} /> Mesurer les prochaines transcriptions
+          <input type="checkbox" checked={p.measures.enabled} disabled={p.busy} onChange={(e) => p.onToggle(e.target.checked)} /> Mesurer les prochaines transcriptions
         </label>
-        {!p.canSet && <p className="small muted">Demandez à un responsable pour activer la mesure.</p>}
         {rows.length === 0 ? (
           <p className="small muted">Aucune mesure pour l’instant.</p>
         ) : (
@@ -89,7 +86,7 @@ export function MeasureView(p: MeasureViewProps) {
           <Button size="sm" disabled={p.measures.rows.length === 0} onClick={p.onCopy}>
             Copier le résumé
           </Button>
-          <Button size="sm" disabled={!p.canSet || p.busy || p.measures.rows.length === 0} onClick={p.onClear}>
+          <Button size="sm" disabled={p.busy || p.measures.rows.length === 0} onClick={p.onClear}>
             Effacer les mesures
           </Button>
           {p.copied && (
@@ -111,7 +108,7 @@ export function MeasurePanel({ projectId }: { projectId: string }) {
   // Résultat du dernier réglage, montré aussitôt (la case ne doit pas rebasculer en attendant la relecture) ; remplacé par la relecture.
   const [latest, setLatest] = useState<TranscriptionMeasures | null>(null);
   useEffect(() => setLatest(null), [q.data]);
-  if (!q.data) return null; // compte sans droit de lecture : rien n'est montré, rien n'est demandé de plus
+  if (!q.data) return q.error ? <ErrorBanner error={q.error} /> : null;
   const act = async (fn: () => Promise<TranscriptionMeasures | void>) => {
     setBusy(true);
     setError(null);
@@ -129,7 +126,6 @@ export function MeasurePanel({ projectId }: { projectId: string }) {
   return (
     <MeasureView
       measures={latest ?? q.data}
-      canSet
       busy={busy}
       copied={copied}
       error={error}

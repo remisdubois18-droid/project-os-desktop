@@ -19,6 +19,7 @@ import { reminderWork } from '../../src/core/reminders/work';
 import { simpleMethod } from '../../src/core/methods/builtin/simple';
 import { addMilestoneType, milestoneViewChoices } from '../../src/core/studio-extras/milestone-type';
 import { milestoneOffDay, milestoneTimelineName, milestoneTimelineTitle, MILESTONE_OFF_WORD } from '../../src/renderer/features/projects/milestones/milestone-marks';
+import { withoutTags } from '../helpers/texte-html';
 
 let planState: unknown = null;
 const planArgs: { enabled: boolean; from: string; to: string }[] = [];
@@ -148,7 +149,7 @@ describe('jalon-ferme — frise', () => {
     expect(j[1]).toBe('J-1 — Livraison du fournisseur : jalon le 3 mars 2027, jour non travaillé');
     const label = row(html, 'J-1').split('timeline-track')[0]!;
     expect(label).toContain('data-milestone-off="true"');
-    expect(label.replace(/^[^>]*>/, '').replace(/<[^>]+>/g, '')).toMatch(/^Jour non travaillé\s*J-1 Livraison du fournisseur/);
+    expect(withoutTags(label.replace(/^[^>]*>/, ''))).toMatch(/^Jour non travaillé\s*J-1 Livraison du fournisseur/);
     const k = pointOf(html, 'J-2')!;
     expect(k[2]).toBe('J-2 Réunion de chantier, jalon le 2 mars 2027');
     expect(row(html, 'J-2')).not.toContain('data-milestone-off');
@@ -157,9 +158,8 @@ describe('jalon-ferme — frise', () => {
     expect(row(html, 'A-1')).toContain('jours non travaillés : ');
   });
 
-  it('jours des responsables refusés, en échec ou pas encore lus : rien n’est dit (l’écran ne devine jamais)', () => {
+  it('jours des responsables en échec ou pas encore lus : rien n’est dit (l’écran ne devine jamais)', () => {
     for (const s of [
-      { ...ready(items), persons: 'denied', response: null },
       { ...ready(items), persons: 'failed', response: null },
       null,
     ]) {

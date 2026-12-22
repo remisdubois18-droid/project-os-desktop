@@ -1,7 +1,6 @@
 /**
- * Modèles de tableau du poste et du compte (T9b, UC-04, UC-05) : liste (actifs et archivés), garder, archiver, restaurer. Appels directs (V1 sans
- * comptes ni droits, D-428). Aucun modèle ne se supprime : il s'archive. Un modèle ne
- * porte aucun identifiant (voir `core/domain/board-model.ts`) ; il est un repère du poste, que rien du projet ne lit (D-66).
+ * Modèles de tableau du poste (T9b, UC-04, UC-05) : liste (actifs et archivés), garder, archiver, restaurer.
+ * Aucun modèle ne se supprime : il s'archive. Un modèle ne porte aucun identifiant (voir `core/domain/board-model.ts`) ; il est un repère du poste, que rien du projet ne lit (D-66).
  */
 import type { BoardModelRecord } from '../../../../core/contracts/api/boardmodels';
 import type { ObjectTypeDef } from '../../../../core/contracts/method';
@@ -13,7 +12,7 @@ import { readBoardSource } from './board-copy-run';
 import { MODEL_NAME_REQUIRED, MODEL_NAME_TOO_LONG } from './board-models-messages';
 
 export interface BoardModelsList {
-  /** `false` : la liste n'est pas (encore) lue ; `available` seul dit si un compte est choisi. */
+  /** `false` : la liste n'est pas (encore) lue. */
   ready: boolean;
   available: boolean;
   active: BoardModelRecord[];
@@ -21,20 +20,12 @@ export interface BoardModelsList {
   reload(): void;
 }
 
-/** Les modèles du compte. Aucun appel quand `enabled` est faux (équipe sans compte : l'accès refuserait et inscrirait un refus). */
-export function useBoardModels(enabled: boolean): BoardModelsList {
-  const q = useQuery(
-    async () => {
-      if (!enabled) return null;
-      return call('boardmodel.list', {});
-    },
-    [enabled],
-    () => false,
-  );
+export function useBoardModels(): BoardModelsList {
+  const q = useQuery(() => call('boardmodel.list', {}), [], () => false);
   const models = q.data?.models ?? [];
   return {
     ready: q.data !== undefined,
-    available: enabled && (q.data?.available ?? false),
+    available: q.data?.available ?? false,
     active: models.filter((m) => m.archivedAt === null),
     archived: models.filter((m) => m.archivedAt !== null),
     reload: q.reload,

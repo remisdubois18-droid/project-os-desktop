@@ -1,7 +1,7 @@
 /**
  * Fenêtre « Règles automatiques » du tableau (T12a, UC-37) : les règles en phrases (« Quand… alors… »), leur état (Active, Désactivée, À corriger, Mise de
- * côté), l'interrupteur « Mettre en pause les automatisations » d'un clic (la pause de T11), « Ajouter une règle », les dernières exécutions. Lecture seule sans
- * droit : la fenêtre se lit, rien ne s'écrit. Affichage seul : l'écran décide (`useRulesState`) et appelle l'API. Focus : à l'ouverture dans la fenêtre, à la fermeture
+ * côté), l'interrupteur « Mettre en pause les automatisations » d'un clic (la pause de T11), « Ajouter une règle », les dernières exécutions. Projet qui ne se
+ * modifie pas : la fenêtre se lit, rien ne s'écrit. Affichage seul : l'écran décide (`useRulesState`) et appelle l'API. Focus : à l'ouverture dans la fenêtre, à la fermeture
  * sur l'entrée de menu (par `Modal`) ; après qu'une règle disparaît de la liste (mise de côté), sur la liste.
  */
 import { useId, useRef, useState } from 'react';
@@ -47,9 +47,9 @@ export function KanbanRulesDialog({ ui, onClose }: { ui: RulesUi; onClose: () =>
               ))}
               <li data-testid="rules-cap-help">{capHelp(state.capPerHour ?? RULE_CAP_DEFAULT)}</li>
             </ul>
-            {!ui.canWrite && <p className="small" data-testid="rules-read-only">{RULES_READ_ONLY}</p>}
+            {!ui.writable && <p className="small" data-testid="rules-read-only">{RULES_READ_ONLY}</p>}
             <div className="rules-pause">
-              <Button disabled={!ui.canPause || ui.busy} onClick={() => void act(async () => (await ui.setPaused(!state.paused)) ?? null, state.paused ? RESUMED_NOW : PAUSED_NOW)} data-testid="rules-pause">
+              <Button disabled={!ui.writable || ui.busy} onClick={() => void act(async () => (await ui.setPaused(!state.paused)) ?? null, state.paused ? RESUMED_NOW : PAUSED_NOW)} data-testid="rules-pause">
                 {state.paused ? PAUSE_OFF : PAUSE_ON}
               </Button>
               <span className="small muted">{PAUSE_NOTE}</span>
@@ -63,7 +63,7 @@ export function KanbanRulesDialog({ ui, onClose }: { ui: RulesUi; onClose: () =>
                 <RuleRow key={r.id} rule={r} ui={ui} onEdit={() => setEditing(r)} onAct={act} />
               ))}
             </ul>
-            {ui.canWrite && (
+            {ui.writable && (
               <p>
                 <Button variant="primary" onClick={() => setEditing('new')} data-testid="rules-add">{RULE_ADD}</Button>
               </p>
@@ -131,7 +131,7 @@ function RuleRow({ rule, ui, onEdit, onAct }: { rule: RuleRecord; ui: RulesUi; o
         {st === 'fix' && <span className="small muted" id={`rule-fix-${rule.id}`}> — {RULE_FIX_HELP}</span>}
       </span>
       <span className="rules-state" data-testid="rules-state">{RULE_STATE[st]}</span>
-      {ui.canWrite && (
+      {ui.writable && (
         <span className="rules-actions">
           {st !== 'aside' && <Button size="sm" onClick={onEdit} aria-describedby={st === 'fix' ? `rule-fix-${rule.id}` : undefined} data-testid="rules-edit">{RULE_EDIT}</Button>}
           {st !== 'aside' && (
@@ -171,7 +171,7 @@ function CapBlock({ ui, onNote }: { ui: RulesUi; onNote: (text: string) => void 
       <h3 id={`${id}-t`}>{CAP_TITLE}</h3>
       <p className="small" data-testid="rules-used">{usedLine(state.usedInHour, state.capPerHour)} {skippedLine(state.skippedInHour)}</p>
       {reached && <p role="status" data-testid="rules-cap-reached">{CAP_REACHED}</p>}
-      {ui.canSetCap && (
+      {ui.writable && (
         <div className="rules-cap">
           <label htmlFor={`${id}-n`}>
             {CAP_LABEL}

@@ -71,7 +71,7 @@ test('rappels et cartes du tableau en jours de travail : fermeture de l’équip
   await page.keyboard.press('Enter');
   const panel = page.getByTestId('reminders-panel');
   // Phrase de transition (D-162, Demande 28 faite à l'intégration, D-163).
-  await expect(page.getByTestId('reminders-workdays-note')).toHaveText('Les échéances et les retards sont comptés en jours de travail : ceux de la personne responsable si votre compte les lit, sinon ceux de l’équipe.');
+  await expect(page.getByTestId('reminders-workdays-note')).toHaveText('Les échéances et les retards sont comptés en jours de travail : ceux de la personne responsable s’ils sont renseignés, sinon ceux de l’équipe.');
   const line = (group: string, title: string) => panel.locator(`[data-group="${group}"]`).getByRole('button', { name: new RegExp(title) });
   // En retard : état de dates inchangé ; le nombre ne compte pas le jour fermé J−2 (J−1 et aujourd'hui : 2 jours de travail).
   await expect(line('overdue', 'Retard fermé')).toContainText('en retard de 2 jours de travail');

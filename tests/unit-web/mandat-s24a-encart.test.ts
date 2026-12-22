@@ -44,7 +44,7 @@ const list: DocReviewList = {
 };
 const ROLES = [ROLE('rssi', 'RSSI', 'Paul Durand'), ROLE('metier', 'Référent métier', 'Sophie Bernard')];
 const props = (o: Partial<Props> = {}): Props => ({
-  list, versions: [{ id: 'v1', version: 1 }, { id: 'v2', version: 2 }], currentVersion: 2, canWrite: true, mode: { kind: 'idle' }, busy: false, error: null, fieldError: null, notice: null, onMode: () => undefined, onSubmit: () => undefined, ...o,
+  list, versions: [{ id: 'v1', version: 1 }, { id: 'v2', version: 2 }], currentVersion: 2, mode: { kind: 'idle' }, busy: false, error: null, fieldError: null, notice: null, onMode: () => undefined, onSubmit: () => undefined, ...o,
 });
 const html = (o: Partial<Props> = {}) => renderToStaticMarkup(createElement(VisaPanelView, props(o)));
 /** Contenu d'une ligne de relecteur (rendu statique). */

@@ -1,6 +1,5 @@
 /**
- * Copier un tableau et créer un tableau depuis un modèle (T9b, UC-04, UC-05, UC-37) : la suite d'appels de `board-copy-run.ts` (V1 sans
- * comptes ni droits, D-428 : plus de décision lue ni d'appel épinglé à un compte). Un seul moteur pour les deux sources
+ * Copier un tableau et créer un tableau depuis un modèle (T9b, UC-04, UC-05, UC-37) : la suite d'appels de `board-copy-run.ts`. Un seul moteur pour les deux sources
  * (un tableau vivant, un modèle). Aucune étape du projet ni nombre d'un projet existant ne change (D-66).
  */
 import { useRef, useState } from 'react';
@@ -9,19 +8,6 @@ import { boardContentFromSource, planBoardCopy } from '../../../../core/domain/b
 import type { BoardContent } from '../../../../core/domain/board-model';
 import { call, runAtomically, withBatch, type Atomic } from '../../../api/client';
 import { readBoardSource, runBoardCopy, type BoardCopyProgress, type BoardCopyResult } from './board-copy-run';
-
-export interface BoardCopyRightsState {
-  ready: boolean;
-  /** Créer un projet : sans lui (copie partielle), ni copie ni création depuis un modèle. */
-  create: boolean;
-  /** Garder un modèle. */
-  model: boolean;
-}
-
-/** V1 sans comptes ni droits (D-428) : tout est permis, sauf sur une copie partielle (`skip`). */
-export function useBoardCopyRights(skip: boolean): BoardCopyRightsState {
-  return skip ? { ready: true, create: false, model: false } : { ready: true, create: true, model: true };
-}
 
 export type CopySource =
   | { kind: 'board'; projectId: string; viewKey: string; typeKeys: readonly string[]; types: readonly ObjectTypeDef[]; withCards: boolean }

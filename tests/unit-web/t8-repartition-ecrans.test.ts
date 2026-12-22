@@ -54,7 +54,7 @@ describe('l3-6 (D-293) : projet en « Oui », la répartition compte comme le Ka
       statusChoice: { followsStatus: true, setAt: '2026-12-08T10:00:00.000Z', setBy: 'Claire' },
       statusColumns: [{ columnId: 'k1', stateKey: 'todo' }, { columnId: 'k2', stateKey: 'doing' }],
     };
-    const assembled = assembleColumns({ mode: 'free', workflow: null, items: typed, board, limited: false, archivedColumns: new Set(), hidden: new Set(), intakeId: null });
+    const assembled = assembleColumns({ mode: 'free', workflow: null, items: typed, board, archivedColumns: new Set(), hidden: new Set(), intakeId: null });
     const t = buildSpreadTables(input({ cards: typed, columns: assembled.columns }));
     expect(t.column!.map((x) => [x.name, x.count])).toEqual([['À faire', 2], ['En cours', 1]]);
   });
@@ -87,24 +87,24 @@ describe('rendu', () => {
   });
 });
 
-describe('matrice des droits : jamais de nom ni de nombre venant de ce qui n’est pas lu', () => {
+describe('lectures en échec : jamais de nom ni de nombre venant de ce qui n’est pas lu', () => {
   it('étiquettes non lues : une phrase à la place de « Par étiquette », aucun nom d’étiquette', () => {
     const h = html({ labels: null });
-    expect(h).toContain('Votre compte ne lit pas les étiquettes de ce projet.');
+    expect(h).toContain('Les étiquettes de ce projet n’ont pas pu être lues.');
     expect(h).not.toContain('Par étiquette');
     expect(h).not.toMatch(/Urgent|Finance/);
     expect(h).toContain('Par colonne');
   });
   it('colonnes non lues : une phrase à la place de « Par colonne », aucun nom de colonne, les autres tableaux restent', () => {
     const h = html({ columns: null });
-    expect(h).toContain('Votre compte ne lit pas les colonnes du tableau.');
+    expect(h).toContain('Les colonnes du tableau n’ont pas pu être lues.');
     expect(h).not.toMatch(/Par colonne|À faire|En cours/);
     expect(h).toContain('Par responsable');
     expect(h).toContain('Par étiquette');
   });
   it('archive non lue : les cartes archivées sont comptées et la phrase le dit ; archive lue : pas de phrase', () => {
-    expect(html({}, false)).toContain('Votre compte ne lit pas l’archive : les cartes archivées sont comptées.');
-    expect(html({}, true)).not.toContain('ne lit pas l’archive');
+    expect(html({}, false)).toContain('L’archive n’a pas pu être lue : les cartes archivées sont comptées.');
+    expect(html({}, true)).not.toContain('L’archive n’a pas pu être lue');
   });
   it('un type sans responsable : une phrase', () => {
     const noOwner = { ...def, objectTypes: def.objectTypes.map((t) => ({ ...t, roles: { ...t.roles, assignee: undefined } })) } as typeof def;
@@ -137,11 +137,6 @@ describe('câblage', () => {
     expect(sectionSource + cssSource).not.toMatch(/cockpit-card|cockpit-grid/);
     expect(cockpitSource).toContain('function CockpitBody(');
     expect(cockpitSource).toMatch(/<CockpitBody ctx=\{ctx\} \/>\s*<BoardSpreadSection ctx=\{ctx\} \/>/);
-  });
-  it('aucune lecture ne part pendant un changement de compte ou de droits : les lectures du bloc sont montées seulement quand tout est calme', () => {
-    expect(sectionSource).toContain('function useQuietRights()');
-    expect(sectionSource).toContain("n.entityKind.startsWith('access')");
-    expect(sectionSource).toMatch(/return quiet \? <SpreadBlockReads ctx=\{ctx\} view=\{view\} \/> : null;/);
   });
   it('la section se replie : un bouton à aria-expanded qui reste en place (le focus ne se perd pas)', () => {
     expect(sectionSource).toContain('aria-expanded={!display.folded}');

@@ -22,7 +22,6 @@ import { calendarFor, type WorkcalCalendars } from '../../../core/domain/workcal
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { loadCalendarsFor } from '../../api/workcal';
-import { readProjectRights } from '../../components/permissions';
 import type { ProjectContext } from '../types';
 
 const isMeetingNotice = (n: { entityKind: string }[]) => n.some((x) => x.entityKind === 'meeting' || x.entityKind.startsWith('meeting_') || x.entityKind === 'item');
@@ -46,13 +45,12 @@ export { REPORT_STANDARD_KEY, reportStandardCopy } from '../../../core/communica
 const EMPTY_POINT: ChosenPoint = { reportDate: null, context: null, frozen: null, snapshot: [] };
 
 /**
- * Point choisi lu par `report.get` (sections décidées par le serveur, droit lu sans trace) : `found` faux si le point a disparu, est
- * illisible pour ce compte ou appartient à un autre projet ; jamais de repli sur `report.latest`.
+ * Point choisi lu par `report.get` : `found` faux si le point a disparu, est illisible ou appartient à un autre projet ; jamais de repli sur `report.latest`.
  */
 export async function loadChosenPoint(projectId: string, reportId: string): Promise<{ reportId: string; found: boolean; point: ChosenPoint }> {
   try {
     const r = await call('report.get', { id: reportId });
-    if (r && r.projectId === projectId && r.id === reportId) {
+    if (r.projectId === projectId && r.id === reportId) {
       return { reportId, found: true, point: { reportDate: r.reportDate, context: r.context ?? null, frozen: r.frozen ?? null, snapshot: r.snapshot } };
     }
   } catch {
@@ -85,20 +83,6 @@ export function useChosenPoint(ctx: ProjectContext): ChosenPointState | null {
   // Réponse d'un autre point (lecture précédente encore affichée) : ignorée.
   const data = q.data && q.data.reportId === reportId ? q.data : null;
   return data ? { reportId, loading: false, found: data.found, point: data.point } : { reportId, loading: true, found: false, point: EMPTY_POINT };
-}
-
-/** Le compte courant peut-il modifier les communications du projet ? `null` : pas encore lu ; lecture en échec : oui (le noyau décide à l'appel). */
-export function useCanWrite(project: { id: string; copy?: true }): boolean | null {
-  const q = useQuery(
-    async () => {
-      const can = await (await readProjectRights(['communications.create'])).forProject(project.id, project.copy === true);
-      return { write: can('communications.create') };
-    },
-    [project.id, project.copy],
-    (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
-  );
-  if (q.error && !q.data) return true;
-  return q.data?.write ?? null;
 }
 
 export interface PublishedMeeting {
@@ -185,8 +169,8 @@ export function useCommunicationContext(
     isMeetingNotice,
   );
 
-  // BAO-7 (D-259) : dernier point d'avancement et ses valeurs, calculées par le serveur pour les sections que le compte lit
-  // (droits lus sans trace) ; aucun point ou lecture non permise : `null`, les variables du rapport restent « à compléter ».
+  // BAO-7 (D-259) : dernier point d'avancement et ses valeurs, calculées par le serveur ;
+  // aucun point ou lecture en échec : `null`, les variables du rapport restent « à compléter ».
   // Tranche l3-1 (L3.8-a) : point choisi par « Préparer le rapport » : `report.get` de ce point seul (`useChosenPoint`, lu par
   // l'onglet) ; introuvable ou illisible : point vide, jamais le dernier point à sa place (aucun appel à `report.latest`).
   const choosing = chosen !== null;
@@ -204,13 +188,13 @@ export function useCommunicationContext(
     (n) => n.some((x) => x.projectId === projectId && (x.entityKind === 'report' || x.entityKind === 'item')),
   );
   // Tranche l3-5 (D-291 Q26) : avancement du jour sans les éditions diffusées des points qui ne portent aucun document attendu par la
-  // méthode (même règle que le tableau de bord, `editionsOutOfProgress`) ; lecture permise seulement, en échec : rien n'est retiré.
+  // méthode (même règle que le tableau de bord, `editionsOutOfProgress`) ; en échec : rien n'est retiré.
   // Relecture (constat 6) : sur un point choisi, l'avancement vient de ses valeurs figées : rien à lire.
   const editions = useQuery(
     async (): Promise<string[]> => {
       if (choosing) return [];
       try {
-        return [...editionIdsOf((await call('report.list', { projectId })) ?? [])].sort();
+        return [...editionIdsOf(await call('report.list', { projectId }))].sort();
       } catch {
         return [];
       }
@@ -226,7 +210,7 @@ export function useCommunicationContext(
   // Pendant la lecture du point choisi : point vide (« à compléter »), jamais les valeurs du jour à sa place.
   const point: ChosenPoint | null = chosen ? chosen.point : null;
 
-  // Pendant la lecture : le départ (lundi à vendredi) ; lecture refusée ou en échec : les jours du calendrier (`null`).
+  // Pendant la lecture : le départ (lundi à vendredi) ; lecture en échec : les jours du calendrier (`null`).
   const calendars = workdays.data ? workdays.data.calendars : undefined;
   const calendarOf = useMemo(() => (calendars === undefined ? undefined : calendars ? (who: string | null) => calendarFor(who, calendars, { asOf: today }).calendar : null), [calendars, today]);
 

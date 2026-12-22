@@ -254,7 +254,7 @@ describe('libellés d’état (Q-MOT)', () => {
 
 describe('brouillons archivés', () => {
   it('section repliée avec le nombre, la phrase annoncée, le bouton nommé par sa version et sa méthode', () => {
-    const html = inProvider(createElement(archive.ArchivedDraftsSection, { drafts: [draft()], methods: [summary({ version: '2.2.0' })], canRestore: true }));
+    const html = inProvider(createElement(archive.ArchivedDraftsSection, { drafts: [draft()], methods: [summary({ version: '2.2.0' })] }));
     expect(plain(html)).toContain('Brouillons archivés (1)');
     expect(plain(html)).toContain('Il sera restauré en version 2.3.0.');
     expect(html).toMatch(/aria-label="Restaurer le brouillon 2\.3\.0 de « Méthode Chantiers », archivé le [^"]+"/);
@@ -262,19 +262,11 @@ describe('brouillons archivés', () => {
   });
   it('version prise : la phrase annonce la mineure suivante', () => {
     const methods = [summary({ version: '2.2.0' }), summary({ version: '2.3.0', status: 'draft', publishedAt: null })];
-    const html = inProvider(createElement(archive.ArchivedDraftsSection, { drafts: [draft({ restoreAs: '2.4.0' })], methods, canRestore: true }));
+    const html = inProvider(createElement(archive.ArchivedDraftsSection, { drafts: [draft({ restoreAs: '2.4.0' })], methods }));
     expect(plain(html)).toContain('Il sera restauré en version 2.4.0 : la version 2.3.0 existe déjà.');
   });
-  it('sans droit de restaurer : aucun bouton (jamais grisé) ; sans brouillon : aucune section', () => {
-    const html = inProvider(createElement(archive.ArchivedDraftsSection, { drafts: [draft()], methods: [], canRestore: false }));
-    expect(html).not.toContain('<button');
-    expect(plain(html)).toContain('Brouillons archivés (1)');
-    expect(plain(inProvider(createElement(archive.ArchivedDraftsSection, { drafts: [], methods: [], canRestore: true })))).not.toContain('Brouillons archivés');
-  });
-  it('sans droit de lecture, l’écran n’appelle pas methods.archivedDrafts et ne montre pas la section (lecture du source)', () => {
-    expect(studioPageSource).toMatch(/canViewArchived \? \(\(await call\('methods\.archivedDrafts'/);
-    expect(studioPageSource).toMatch(/canViewArchived && <ArchivedDraftsSection/);
-    expect(studioPageSource).toContain("useCan('methods.archivedDrafts')");
+  it('sans brouillon : aucune section', () => {
+    expect(plain(inProvider(createElement(archive.ArchivedDraftsSection, { drafts: [], methods: [] })))).not.toContain('Brouillons archivés');
   });
 });
 
@@ -302,10 +294,8 @@ describe('page d’une version et fenêtre de publication', () => {
   it('l’archivage et la restauration appellent directement (V1 locale sans comptes ni droits, D-428)', () => {
     expect(archiveSource).toMatch(/\bcall\('methods\.deprecate'/);
     expect(studioPageSource).toMatch(/\bcall\('methods\.reinstate'/);
-    expect(studioPageSource).toContain("useCan('methods.deprecate')");
-    expect(studioPageSource).toContain("useCan('methods.reinstate')");
-    expect(studioPageSource).toMatch(/summary\.status === 'published' && canArchive/);
-    expect(studioPageSource).toMatch(/summary\.status === 'deprecated' && canRestore/);
+    expect(studioPageSource).toMatch(/summary\.status === 'published' && \(\s*<Button aria-label=\{`Archiver la version/);
+    expect(studioPageSource).toMatch(/summary\.status === 'deprecated' && \(\s*<Button aria-label=\{`Restaurer la version/);
     expect(draftEditorSource).toMatch(/\bcall\('methods\.archiveDraft'/);
     expect(studioPageSource).toContain('Archiver la version ${version} de « ${summary.name} »');
     expect(studioPageSource).toContain('La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.');
@@ -453,7 +443,7 @@ describe('relance 1 — noms accessibles des restaurations (constats 16, 18)', (
   it('deux brouillons archivés de la même version ont deux noms différents (date d’archivage) ; chaque bouton est relié à sa phrase', () => {
     const a = draft({ id: '0192f3b0-0000-7000-8000-00000000000a', archivedAt: '2026-11-01T09:00:00.000Z' });
     const b = draft({ id: '0192f3b0-0000-7000-8000-00000000000b', archivedAt: '2026-11-02T15:30:00.000Z' });
-    const html = inProvider(createElement(archive.ArchivedDraftsSection, { drafts: [a, b], methods: [summary({ version: '2.2.0' })], canRestore: true }));
+    const html = inProvider(createElement(archive.ArchivedDraftsSection, { drafts: [a, b], methods: [summary({ version: '2.2.0' })] }));
     const names = [...html.matchAll(/aria-label="(Restaurer le brouillon[^"]*)"/g)].map((m) => m[1]);
     expect(names).toHaveLength(2);
     expect(new Set(names).size, `noms : ${names.join(' | ')}`).toBe(2);

@@ -45,7 +45,7 @@ describe('ce que l’écran dit : ce qu’il joue, ce qu’il ne joue pas', () =
     for (const line of view.NOT_SHOWN) expect(plain(html)).toContain(line);
     expect(view.NOT_SHOWN.join(' ')).toMatch(/étapes/);
     expect(view.NOT_SHOWN.join(' ')).toMatch(/modules/);
-    expect(view.NOT_SHOWN.join(' ')).toMatch(/droits/);
+    expect(view.NOT_SHOWN.join(' ')).toMatch(/rappels/);
     expect(view.NOT_SHOWN.join(' ')).toMatch(/crochets|clôture/);
     expect(view.NOT_SHOWN.join(' ')).toMatch(/colonnes/);
     expect(plain(html)).toContain('Pour les alertes de la méthode, voyez l’onglet « Simulation ».');
@@ -139,15 +139,9 @@ describe('compteurs (fonction pure)', () => {
 });
 
 describe('fenêtre : pied de page', () => {
-  it('« Fermer », « Continuer à modifier », « Publier… » et « Archiver ce brouillon… » ; « Archiver » absent sans le droit (REV-ST-3 (b))', () => {
-    const props = { def: simpleMethod_1_6_0, onClose: noop, onPublish: noop, onAbandon: noop };
-    const withRight = plain(renderToStaticMarkup(createElement(TrialPanel, { ...props, canAbandon: true })));
-    for (const label of ['Essayer ma méthode', 'Fermer', 'Continuer à modifier', 'Publier…', 'Archiver ce brouillon…']) expect(withRight).toContain(label);
-    const without = plain(renderToStaticMarkup(createElement(TrialPanel, { ...props, canAbandon: false })));
-    // Absence réécrite avec le nouveau libellé (SM-11) : l'ancien nom serait toujours absent, la preuve serait vide.
-    expect(without).not.toContain('Archiver ce brouillon');
-    expect(without).not.toContain('Abandonner ce brouillon');
-    expect(without).toContain('Fermer');
+  it('« Fermer », « Continuer à modifier », « Publier… » et « Archiver ce brouillon… »', () => {
+    const text = plain(renderToStaticMarkup(createElement(TrialPanel, { def: simpleMethod_1_6_0, onClose: noop, onPublish: noop, onAbandon: noop })));
+    for (const label of ['Essayer ma méthode', 'Fermer', 'Continuer à modifier', 'Publier…', 'Archiver ce brouillon…']) expect(text).toContain(label);
   });
 });
 

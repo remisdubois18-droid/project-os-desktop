@@ -32,13 +32,8 @@ import { calendarsForProject } from '../../../../core/domain/workcal-lent';
 import type { WorkCalendar } from '../../../../core/domain/workdays';
 import type { WorkcalState } from '../../../../core/contracts/api/workcal';
 import { LENT_REASON, planCard, readButtonContext, type ButtonContext } from './automation-run';
-import { applyAction, cardViewOf, errOf, needs, pendingActions, reasonOf, type RuleRights, type RunCall } from './rules-run';
+import { applyAction, cardViewOf, errOf, pendingActions, reasonOf, type RunCall } from './rules-run';
 import { DUE_CAP, DUE_LENT, DUE_NO_CALENDAR, DUE_PAUSED, DUE_READ_ONLY, DUE_STOPPED, dueActed, dueBlocked, dueDenied, duePartial } from './rules-due-messages';
-
-export interface DueRights extends RuleRights {
-  /** `rule.claimFired` : sans lui, rien n'est tenté. */
-  claim: boolean;
-}
 
 export interface DuePair {
   rule: RuleRecord;
@@ -79,7 +74,6 @@ export function planDue(
   state: RulesState,
   fired: ReadonlySet<string>,
   today: string,
-  known: { done: boolean; labels: boolean } = { done: true, labels: true },
   calendarOf: CalendarOf | null = null,
 ): DuePair[] {
   const pairs: DuePair[] = [];
@@ -90,8 +84,6 @@ export function planDue(
   for (const rule of dueRulesOf(state, ctx.viewKey)) {
     const spec = rule.spec as RuleSpec;
     if (!isDueTrigger(spec.when)) continue;
-    // Une condition que le compte ne peut pas vérifier (il ne lit ni les cases « Terminé » ni les étiquettes) : la règle n'agit pas, au lieu de deviner.
-    if ((!known.done && spec.only.some((c) => c.kind === 'notDone')) || (!known.labels && spec.only.some((c) => c.kind === 'label'))) continue;
     for (const { item, due } of cards) {
       const card = planCard(ctx, item);
       if (card.deleted || card.archived || card.onSteps) continue;
@@ -120,7 +112,7 @@ export function planDue(
 /** Calendrier de travail d'une personne (`null` : l'équipe), tel que l'écran l'a lu ; mémorisé par nom pendant un tour. */
 export type CalendarOf = (who: string | null) => WorkCalendar;
 
-/** Fabrique de `CalendarOf` d'après les jours lus (équipe, personnes que ce compte lit) ; chaque jour compté prend le rythme en vigueur ce jour-là (CAL-r, Demande 21). */
+/** Fabrique de `CalendarOf` d'après les jours lus (équipe, personnes) ; chaque jour compté prend le rythme en vigueur ce jour-là (CAL-r, Demande 21). */
 export function calendarOfDay(calendars: WorkcalCalendars, today: string): CalendarOf {
   const memo = new Map<string, WorkCalendar>();
   return (who) => {
@@ -155,7 +147,7 @@ export interface DueRunResult {
   /** Cartes sur lesquelles une règle a agi (entièrement). */
   done: number;
   partial: number;
-  /** Cartes que le compte n'a pas le droit de modifier (rien n'est tenté, rien n'est écrit). */
+  /** Cartes dont l'écriture a été refusée (projet rendu ou supprimé pendant le tour) : rien n'est écrit. */
   denied: number;
   /** Marque déjà posée (par ce poste ou un autre) : rien à faire, rien à dire. */
   already: number;
@@ -168,12 +160,12 @@ export interface DueRunResult {
 const emptyRun = (): DueRunResult => ({ outcomes: [], done: 0, partial: 0, denied: 0, already: 0, capped: false, stopped: false });
 
 /**
- * Exécute le plan. Jamais d'exception. Sans le droit de réclamer la marque ou de laisser une trace, rien n'est tenté.
+ * Exécute le plan. Jamais d'exception.
  * Ordre par carte : plafond → marque → (rien à faire : la marque suffit) → `rule.begin` → gestes → `rule.finish`.
  */
-export async function runDueRules(call: RunCall, ctx: ButtonContext, a: { state: RulesState; pairs: readonly DuePair[]; today: string; rights: DueRights; station: string }): Promise<DueRunResult> {
+export async function runDueRules(call: RunCall, ctx: ButtonContext, a: { state: RulesState; pairs: readonly DuePair[]; today: string; station: string }): Promise<DueRunResult> {
   const out = emptyRun();
-  if (!a.rights.claim || !a.rights.trace || a.state.paused) return out;
+  if (a.state.paused) return out;
   let used = a.state.usedInHour;
   let capLineWritten = false;
   for (let i = 0; i < a.pairs.length; i++) {
@@ -185,11 +177,6 @@ export async function runDueRules(call: RunCall, ctx: ButtonContext, a: { state:
     const card = planCard(ctx, item);
     if (card.deleted || card.archived || card.onSteps) continue;
     const actions = (rule.spec as RuleSpec).then;
-    const allowed = actions.filter((x) => needs(x, a.rights));
-    if (allowed.length === 0) {
-      out.denied += 1;
-      continue;
-    }
     if (used >= a.state.capPerHour) {
       out.capped = true;
       if (!capLineWritten) {
@@ -212,8 +199,8 @@ export async function runDueRules(call: RunCall, ctx: ButtonContext, a: { state:
       continue;
     }
     // La marque est posée : la règle a « agi » sur cette échéance, même s'il n'y avait rien à changer (état déjà celui qui est demandé).
-    const todo = pendingActions(ctx, itemId, allowed);
-    if (todo.length === 0 && allowed.length === actions.length) {
+    const todo = pendingActions(ctx, itemId, actions);
+    if (todo.length === 0) {
       out.outcomes.push({ ruleId: rule.id, itemId, status: 'nothing', reason: null });
       continue;
     }
@@ -228,8 +215,8 @@ export async function runDueRules(call: RunCall, ctx: ButtonContext, a: { state:
       continue;
     }
     used += 1;
-    let reason: SkipReason | null = allowed.length < actions.length ? 'rights' : null;
-    for (const action of allowed) {
+    let reason: SkipReason | null = null;
+    for (const action of actions) {
       try {
         const done = await applyAction(call, ctx, itemId, action);
         if (typeof done === 'object') reason ??= done.skip;
@@ -268,11 +255,7 @@ export function dueLines(r: DueRunResult): string[] {
 
 export interface DueTourDeps {
   call: RunCall;
-  /** Droit **déjà lu** sans trace (« selon l'élément » compte pour « non »). Hors équipe : tout permis. */
-  ok: (method: string) => boolean;
-  /** `true` : hors équipe. Le prêt (relais) ne se juge que là, jamais en espace d'équipe. */
-  solo: boolean;
-  /** Le projet est-il prêté ou donné depuis ce poste (relais du poste) ? Appelée seulement hors équipe, et seulement si une règle devait agir. */
+  /** Le projet est-il prêté ou donné depuis ce poste (relais du poste) ? Appelée seulement si une règle devait agir. */
   isLent: () => Promise<boolean>;
   projectId: string;
   viewKey: string;
@@ -283,8 +266,8 @@ export interface DueTourDeps {
   today: string;
   station: string;
   /**
-   * Lecture des jours de travail (crochet unique `api/workcal.ts`, sous le compte décidé : D-121). Absente : `workcal.get` par `call`. Un échec ou un
-   * refus de lire : « dans N jours » n'agit pas et le dit (PD-4).
+   * Lecture des jours de travail (crochet unique `api/workcal.ts`). Absente : `workcal.get` par `call`.
+   * Un échec : « dans N jours » n'agit pas et le dit (PD-4).
    */
   readCalendars?: () => Promise<WorkcalCalendars>;
   /** Appelée quand le tour n'a pas pu agir à cause de la pause, de la lecture seule ou du prêt (aucune écriture). */
@@ -298,25 +281,21 @@ export interface DueTourResult {
   wrote: boolean;
 }
 
-/** Méthodes dont les droits sont lus avant le tour. */
-export const DUE_METHODS = ['workcal.get', 'rule.list', 'rule.listFired', 'rule.claimFired', 'rule.begin', 'rule.finish', 'rule.skip', 'board.get', 'board.getArchive', 'items.list', 'board.placeCard', 'board.setDone', 'label.attach', 'label.detach', 'board.archiveCards', 'comment.add', 'label.get', 'board.getDone'] as const;
-
 /**
- * Un tour complet pour un projet et un jour. Ne lève jamais. **Lecture d'abord** : sans règle d'échéance active, sans carte concernée, sans les droits de
- * lire ou de réclamer, il ne dit rien et n'écrit rien (un compte sans droit ne laisse aucune ligne de refus). Si des cartes étaient concernées mais que la
- * pause, la lecture seule ou le prêt l'interdit : une phrase, aucune écriture, aucune fenêtre.
+ * Un tour complet pour un projet et un jour. Ne lève jamais. **Lecture d'abord** : sans règle d'échéance active, sans carte concernée,
+ * il ne dit rien et n'écrit rien. Si des cartes étaient concernées mais que la pause, la lecture seule ou le prêt l'interdit :
+ * une phrase, aucune écriture, aucune fenêtre.
  */
 export async function runDueTour(d: DueTourDeps): Promise<DueTourResult> {
   const quiet: DueTourResult = { lines: [], wrote: false };
   try {
-    if (!d.ok('rule.list') || !d.ok('board.get') || !d.ok('items.list')) return quiet;
     const state = (await d.call('rule.list', { projectId: d.projectId })) as RulesState;
     if (dueRulesOf(state, d.viewKey).length === 0) return quiet;
-    const ctx = await readButtonContext(d.call, { projectId: d.projectId, viewKey: d.viewKey, def: d.def, me: '', read: { labels: d.ok('label.get'), done: d.ok('board.getDone'), templates: false } });
+    const ctx = await readButtonContext(d.call, { projectId: d.projectId, viewKey: d.viewKey, def: d.def, me: '', withoutTemplates: true });
     // Les jours de travail ne sont lus que si une règle « dans N jours » existe ; illisibles, elle n'agit pas et le dit (PD-4).
     const needsCalendar = dueRulesOf(state, d.viewKey).some((r) => (r.spec as RuleSpec).when.kind === 'dueIn');
     let calendarOf: CalendarOf | null = null;
-    if (needsCalendar && d.ok('workcal.get')) {
+    if (needsCalendar) {
       try {
         calendarOf = calendarOfDay(d.readCalendars ? await d.readCalendars() : calendarsForProject((await d.call('workcal.get', {})) as WorkcalState, d.projectId), d.today);
       } catch {
@@ -324,26 +303,16 @@ export async function runDueTour(d: DueTourDeps): Promise<DueTourResult> {
       }
     }
     const noCalendar: string[] = needsCalendar && calendarOf === null ? [DUE_NO_CALENDAR] : [];
-    const fired = d.ok('rule.listFired') ? ((await d.call('rule.listFired', { projectId: d.projectId })) as RulesFired) : null;
-    const pairs = planDue(ctx, state, firedSetOf(fired), d.today, { done: d.ok('board.getDone'), labels: d.ok('label.get') }, calendarOf);
+    const fired = (await d.call('rule.listFired', { projectId: d.projectId })) as RulesFired;
+    const pairs = planDue(ctx, state, firedSetOf(fired), d.today, calendarOf);
     if (pairs.length === 0) return noCalendar.length > 0 ? { lines: noCalendar, wrote: false } : quiet;
-    const rights: DueRights = {
-      place: d.ok('board.placeCard'),
-      setDone: d.ok('board.setDone'),
-      labels: d.ok('label.attach') && d.ok('label.detach'),
-      archive: d.ok('board.archiveCards'),
-      comment: d.ok('comment.add'),
-      trace: d.ok('rule.begin') && d.ok('rule.finish') && d.ok('rule.skip'),
-      claim: d.ok('rule.claimFired'),
-    };
-    if (!rights.claim || !rights.trace) return noCalendar.length > 0 ? { lines: noCalendar, wrote: false } : quiet; // pas le droit d'écrire : rien n'est tenté, rien n'est dit
-    const lent = d.solo && state.paused === false && d.writable ? await d.isLent() : false;
+    const lent = !state.paused && d.writable ? await d.isLent() : false;
     const why = dueBlocker({ paused: state.paused, writable: d.writable, lent });
     if (why !== null) {
       d.onBlocked?.(); // la pause, la lecture seule ou le prêt a empêché d'agir : l'écran ne compte pas ce tour pour le jour (CORR-T12-REPRISE)
       return { lines: [dueBlocked(pairs.length, why), ...noCalendar], wrote: false };
     }
-    const run = await runDueRules(d.call, ctx, { state, pairs, today: d.today, rights, station: d.station });
+    const run = await runDueRules(d.call, ctx, { state, pairs, today: d.today, station: d.station });
     // Une réclamation que le serveur refuse parce que la carte n'est pas concernée (règle créée après l'échéance, PD-2) n'écrit rien.
     const wrote = run.outcomes.length > 0 || run.already > 0 || run.denied > 0 || run.capped || run.stopped;
     return { lines: [...dueLines(run), ...noCalendar], wrote };
@@ -352,21 +321,20 @@ export async function runDueTour(d: DueTourDeps): Promise<DueTourResult> {
   }
 }
 
-/* ------------------------------------------------------------------------------------------------ Un tour par projet, par personne et par jour */
+/* ------------------------------------------------------------------------------------------------ Un tour par projet et par jour */
 
 /**
- * Registre des tours : **un seul tour utile par projet, par compte et par jour**, jamais doublé (deux ouvertures rapprochées, deux fenêtres du même poste). Le jour
- * est celui que l'écran passe ; rien n'est lu sur une horloge ici. `enter` protège un tour en cours ; `once` réclame le tour du jour pour ce compte (un autre compte,
- * dans la même session d'écran, a le sien : ses droits ne sont pas ceux du précédent). Un tour qui échoue, qui a agi, qui n'avait rien à faire ou que le plafond a
+ * Registre des tours : **un seul tour utile par projet et par jour**, jamais doublé (deux ouvertures rapprochées, deux fenêtres du même poste). Le jour
+ * est celui que l'écran passe ; rien n'est lu sur une horloge ici. `enter` protège un tour en cours ; `once` réclame le tour du jour. Un tour qui échoue, qui a agi, qui n'avait rien à faire ou que le plafond a
  * coupé reste compté pour le jour ; la marque d'échéance empêche de toute façon d'agir deux fois. **Un tour bloqué** (pause, lecture seule, prêt : aucune écriture)
- * est rendu par `release` : le tour suivant du même jour peut agir. `saidOnce` : la phrase de blocage n'est dite qu'une fois par projet, par compte et par jour.
+ * est rendu par `release` : le tour suivant du même jour peut agir. `saidOnce` : la phrase de blocage n'est dite qu'une fois par projet et par jour.
  */
 export function createDueTourGate(): {
   enter: (projectId: string) => boolean;
   leave: (projectId: string) => void;
-  once: (projectId: string, who: string, day: string) => boolean;
-  release: (projectId: string, who: string, day: string) => void;
-  saidOnce: (projectId: string, who: string, day: string) => boolean;
+  once: (projectId: string, day: string) => boolean;
+  release: (projectId: string, day: string) => void;
+  saidOnce: (projectId: string, day: string) => boolean;
   reset: () => void;
 } {
   const doneOn = new Map<string, string>();
@@ -381,20 +349,17 @@ export function createDueTourGate(): {
     leave(projectId) {
       running.delete(projectId);
     },
-    once(projectId, who, day) {
-      const key = `${projectId}|${who}`;
-      if (doneOn.get(key) === day) return false;
-      doneOn.set(key, day);
+    once(projectId, day) {
+      if (doneOn.get(projectId) === day) return false;
+      doneOn.set(projectId, day);
       return true;
     },
-    release(projectId, who, day) {
-      const key = `${projectId}|${who}`;
-      if (doneOn.get(key) === day) doneOn.delete(key);
+    release(projectId, day) {
+      if (doneOn.get(projectId) === day) doneOn.delete(projectId);
     },
-    saidOnce(projectId, who, day) {
-      const key = `${projectId}|${who}`;
-      if (saidOn.get(key) === day) return false;
-      saidOn.set(key, day);
+    saidOnce(projectId, day) {
+      if (saidOn.get(projectId) === day) return false;
+      saidOn.set(projectId, day);
       return true;
     },
     reset() {

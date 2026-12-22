@@ -16,7 +16,6 @@ import { RuleSentence } from './RuleSentence';
 
 export interface RulesEditorProps {
   def: MethodDefinition;
-  canEdit: boolean;
   onChange: (def: MethodDefinition) => void;
 }
 
@@ -28,7 +27,7 @@ function freeName(def: MethodDefinition, base: string, parens = false): string {
   return name;
 }
 
-export function RulesEditor({ def, canEdit, onChange }: RulesEditorProps) {
+export function RulesEditor({ def, onChange }: RulesEditorProps) {
   // Dernier refus de l'écran : il disparaît à l'action suivante.
   const [refusal, setRefusal] = useState<string | null>(null);
   const rules = rulesOf(def);
@@ -71,13 +70,12 @@ export function RulesEditor({ def, canEdit, onChange }: RulesEditorProps) {
           {c.text}
         </p>
       ))}
-      {rules.length === 0 && <p className="muted small">{canEdit ? 'Aucune règle de la méthode : ajoutez-en une ci-dessous.' : 'Aucune règle de la méthode.'}</p>}
+      {rules.length === 0 && <p className="muted small">Aucune règle de la méthode : ajoutez-en une ci-dessous.</p>}
       {rules.map((r, i) => (
         <div key={r.id} id={fid('conditionalRules', i)} tabIndex={-1}>
         <RuleSentence
           def={def}
           rule={r}
-          canEdit={canEdit}
           onChange={apply}
           onDuplicate={() => {
             const d = duplicateRule(def, r.id);
@@ -88,25 +86,23 @@ export function RulesEditor({ def, canEdit, onChange }: RulesEditorProps) {
         />
         </div>
       ))}
-      {canEdit && (
-        <div className="studio-card-actions" role="group" aria-label="Ajouter une règle de la méthode">
-          <Button onClick={add}>Ajouter une règle de la méthode</Button>{' '}
-          <select
-            aria-label="Choisir un modèle de règle de la méthode"
-            value=""
-            onChange={(e) => {
-              if (e.target.value) fromTemplate(e.target.value);
-            }}
-          >
-            <option value="">Choisir un modèle…</option>
-            {RULE_TEMPLATES.map((t) => (
-              <option key={t.key} value={t.key} title={t.help}>
-                {t.label}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
+      <div className="studio-card-actions" role="group" aria-label="Ajouter une règle de la méthode">
+        <Button onClick={add}>Ajouter une règle de la méthode</Button>{' '}
+        <select
+          aria-label="Choisir un modèle de règle de la méthode"
+          value=""
+          onChange={(e) => {
+            if (e.target.value) fromTemplate(e.target.value);
+          }}
+        >
+          <option value="">Choisir un modèle…</option>
+          {RULE_TEMPLATES.map((t) => (
+            <option key={t.key} value={t.key} title={t.help}>
+              {t.label}
+            </option>
+          ))}
+        </select>
+      </div>
     </section>
   );
 }

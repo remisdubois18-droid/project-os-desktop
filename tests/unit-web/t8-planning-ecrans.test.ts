@@ -71,7 +71,7 @@ function kanbanColumns(a: Parameters<typeof assembleColumns>[0]) {
   const items = withoutArchived([...a.items], a.hidden);
   const visible = withoutArchivedColumns(a.board, a.archivedColumns);
   const intake = intakeColumnId(visible?.columns ?? [], new Set(), a.intakeId);
-  return buildColumns({ mode: a.mode, workflow: a.workflow, items, board: visible, limited: a.limited, intakeId: intake }).columns.map((c) => ({ id: c.key, label: c.label, cardIds: c.cards.map((i) => i.id) }));
+  return buildColumns({ mode: a.mode, workflow: a.workflow, items, board: visible, intakeId: intake }).columns.map((c) => ({ id: c.key, label: c.label, cardIds: c.cards.map((i) => i.id) }));
 }
 const card = (n: number, state = 'todo'): Item => ({ id: `c${n}`, ref: `C-${n}`, typeKey: 'carte', title: `Carte ${n}`, state, fields: {} }) as unknown as Item;
 const board = (placements: [string, string][], cols = ['k1', 'k2', 'k3']) => ({
@@ -79,7 +79,7 @@ const board = (placements: [string, string][], cols = ['k1', 'k2', 'k3']) => ({
   columns: cols.map((id, i) => ({ id, label: `Colonne ${id}`, rank: String(i + 1) })),
   placements: placements.map(([itemId, columnId]) => ({ itemId, columnId })),
 });
-const free = { mode: 'free' as const, workflow: null, limited: false, archivedColumns: new Set<string>(), hidden: new Set<string>(), intakeId: null as string | null };
+const free = { mode: 'free' as const, workflow: null, archivedColumns: new Set<string>(), hidden: new Set<string>(), intakeId: null as string | null };
 
 describe('les colonnes du Planning et de la section sont celles du Kanban (égalité)', () => {
   const items = [1, 2, 3, 4, 5].map((n) => card(n));
@@ -91,7 +91,7 @@ describe('les colonnes du Planning et de la section sont celles du Kanban (égal
     ['colonne des cartes nouvelles archivée : repli sur la première visible', { ...free, items, intakeId: 'k1', archivedColumns: new Set(['k1']), board: board([]) }],
     ['rangement vers une colonne absente', { ...free, items, board: board([['c1', 'fantome']]) }],
     ['tableau sans colonne : colonne provisoire « Cartes »', { ...free, items, board: board([], []) }],
-    ['tableau non lu (lecture limitée) en mode libre', { ...free, items, board: null, limited: true }],
+    ['tableau non lu en mode libre', { ...free, items, board: null }],
   ];
   for (const [name, args] of cases) {
     it(name, () => {
@@ -106,13 +106,13 @@ describe('les colonnes du Planning et de la section sont celles du Kanban (égal
     expect(archived.items.map((i) => i.id)).not.toContain('c2');
     expect(assembleColumns({ ...free, items, board: board([], []) }).columns).toEqual([{ id: '', label: PROVISIONAL_COLUMN_LABEL, cardIds: ['c1', 'c2', 'c3', 'c4', 'c5'] }]);
   });
-  it('mode fixe : tableau lu, puis lecture limitée = colonnes des étapes de la méthode (sans nom venant d’un tableau non lu)', () => {
+  it('mode fixe : tableau non lu = colonnes des étapes de la méthode (sans nom venant d’un tableau non lu)', () => {
     const def = METHOD_LIBRARY.find((e) => e.definition.key === 'pret.flux')!.definition;
     const view = def.views.find((v) => v.kind === 'kanban')!;
     const info = boardMode(def, view);
     expect(info.mode).toBe('fixed');
     const typed = [{ ...card(1), typeKey: view.typeKeys[0]!, state: info.workflow!.states[0]!.key }, { ...card(2), typeKey: view.typeKeys[0]!, state: info.workflow!.states[1]!.key }] as Item[];
-    const args = { mode: 'fixed' as const, workflow: info.workflow, items: typed, board: null, limited: true, archivedColumns: new Set<string>(), hidden: new Set<string>(), intakeId: null };
+    const args = { mode: 'fixed' as const, workflow: info.workflow, items: typed, board: null, archivedColumns: new Set<string>(), hidden: new Set<string>(), intakeId: null };
     const got = assembleColumns(args);
     expect(got.columns).toEqual(kanbanColumns(args));
     expect(got.columns.map((c) => c.label)).toEqual(expect.arrayContaining([info.workflow!.states[0]!.label]));
@@ -129,9 +129,9 @@ describe('l3-6 (D-293) : projet en « Oui », le Planning range comme le Kanban'
   it('« Oui » : la carte sans rangement passée « En cours » est dans la colonne de son statut ; la colonne libre l’emporte', () => {
     expect(assembleColumns({ ...free, items, board: oui(true) }).columns.map((c) => [c.id, c.cardIds])).toEqual([['k1', ['c3']], ['k2', ['c1']], ['k3', ['c2']]]);
   });
-  it('« Non » et lecture limitée : les rangements lus, comme avant', () => {
+  it('« Non » : les rangements lus, comme avant ; tableau non lu : la colonne provisoire', () => {
     expect(assembleColumns({ ...free, items, board: oui(false) }).columns.map((c) => [c.id, c.cardIds])).toEqual([['k1', ['c1', 'c3']], ['k2', []], ['k3', ['c2']]]);
-    expect(assembleColumns({ ...free, items, board: oui(true), limited: true }).columns.map((c) => c.id)).toEqual(['']);
+    expect(assembleColumns({ ...free, items, board: null }).columns.map((c) => c.id)).toEqual(['']);
   });
 });
 
