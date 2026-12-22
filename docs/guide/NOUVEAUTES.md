@@ -462,6 +462,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Transcription sur ce poste : le moteur livré ne contient plus la synthèse de la parole, dont Project OS ne se servait pas.
 - Sauvegarde programmée en retard : modifier le réglage (nombre de copies, jour, dossier) ne fait plus oublier le retard. La
   sauvegarde manquée se fait juste après l’enregistrement, avec le nouveau réglage.
+- Changer d’espace pendant la préparation d’un aperçu PDF ou de diapositives : aucun fichier lisible ne reste sur le poste.
+  Un message le dit.
 
 ## 0.9.0
 

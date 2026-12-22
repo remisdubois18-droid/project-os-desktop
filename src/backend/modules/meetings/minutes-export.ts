@@ -108,6 +108,11 @@ export async function exportMinutes(ctx: ModuleContext, p: ApiParams<'meetings.e
   // l'autre pour la même réunion et le même nom, et le second relit les pièces avant d'ajouter (rend l'existante).
   return serialized(`${session.info.directory}\u0000${p.meetingId}\u0000${fileName}`, async () => {
     const current = await ctx.app.call('meetings.get', { meetingId: p.meetingId });
+    // V-07 : la conversion en PDF peut durer ; l'espace ouvert maintenant doit être celui de la demande, même si l'autre est
+    // une copie qui contient la même réunion.
+    if (session.isClosed || ctx.app.currentSession !== session) {
+      throw new PosError('CONFLICT', 'Compte rendu : l’espace n’est plus ouvert. Rien n’a été rangé ; rouvrez l’espace puis recommencez.');
+    }
     const existing = current.attachments.find((a) => a.fileName === fileName);
     if (existing) return { fileName, attachment: existing, written: null };
     // Le magasin lit un fichier : temporaire hors de l'espace, retiré ensuite (le nom du fichier devient le nom de la pièce).

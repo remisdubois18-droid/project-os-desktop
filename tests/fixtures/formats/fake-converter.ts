@@ -10,6 +10,7 @@
  * - `fail` : rien de produit, message d'erreur de LibreOffice ;
  * - `hang` : ne se termine jamais (délai) ; `hang-child` : lance en plus un petit-enfant qui ne se termine jamais
  *   (identifiant écrit dans `FAKE_CONVERTER_PID`), comme `soffice` lance `soffice.bin` ;
+ * - `wait` : attend que le fichier `FAKE_CONVERTER_GATE` existe, puis fait comme `ok` (espace fermé pendant la conversion) ;
  * - `not-pdf` : produit un fichier qui n'est pas un PDF ;
  * - `huge` : produit un fichier de 2 Mo.
  * Chaque lancement ajoute une ligne JSON à `FAKE_CONVERTER_LOG` (arguments, entrées, profil lu).
@@ -47,6 +48,7 @@ else if (mode === 'hang-child') {
   setInterval(() => {}, 1000);
 }
 else {
+  while (mode === 'wait' && !fs.existsSync(process.env.FAKE_CONVERTER_GATE)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
   const TEXT = /\.(fodt|odt|ott|docx|dotx|docm|dotm|doc|dot|rtf)$/i;
   for (const input of inputs) {
     if (mode === 'fail') continue;
