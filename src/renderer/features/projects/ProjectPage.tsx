@@ -16,7 +16,8 @@ import type { ViewDef } from '../../../core/contracts/method';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { useNavigation, type Route } from '../../shell/navigation';
-import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
+import { Badge, Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
+import { ErrorBoundary } from '../../components/error-boundary';
 import { ProjectMenu } from './project-menu/ProjectMenu';
 import { useProjectMenuSlot } from '../../shell/project-menu-slot';
 import { publishProjectNav } from './current-project-nav';
@@ -24,7 +25,7 @@ import { afterLeaveGuards } from '../../components/leave-guard';
 import { MenuButton } from '../../components/Menu';
 import { documentGenerator, projectTabs } from '../registry';
 import { type DocumentGenerator, type GenerateDocumentRequest, type ProjectContext, type TabOpening } from '../types';
-import { entryTabOf, projectNavGroups, rememberedNavTab, rememberNavTab, navScopeChanged, spaceOfTab, SPACE_PURPOSES } from './projectNavAdapter';
+import { entryTabOf, forgetNavTab, projectNavGroups, rememberedNavTab, rememberNavTab, navScopeChanged, spaceOfTab, SPACE_PURPOSES } from './projectNavAdapter';
 import { BaselinesTab, hasChangeType } from './BaselinesTab';
 import { CockpitView } from './CockpitView';
 import { CopyBanner, CopyItemView, CopyItemsTable, CopyProjectSheet } from './copy';
@@ -277,9 +278,12 @@ export function ProjectPage({
 
   // Lien profond arrivé pendant que la page reste montée (autre onglet du même projet) ou changement de
   // projet : le repère demandé gagne ; sans lien, la mémoire du projet (vidée pour un autre projet).
+  // V-15 (audit du 21/12/2026) : suivre deux fois le même lien change deux fois l'écran. La demande de navigation elle-même compte
+  // (`route` : un objet neuf à chaque geste), pas seulement le nom de l'onglet demandé, inchangé la seconde fois.
+  const tabRequest = route.kind === 'project' && route.projectId === projectId && route.tab ? route : null;
   useEffect(() => {
     goTab(initialTab ?? rememberedNavTab(projectId), initialTab && initialAnchor ? { anchor: initialAnchor } : undefined);
-  }, [projectId, initialTab, initialAnchor]);
+  }, [projectId, initialTab, initialAnchor, tabRequest]);
 
   // S6 (D-443) : les rubriques sont rangées en huit espaces au plus par l'adaptateur de présentation — les clés restent celles
   // attendues par `showTab`, `showView`, `initialTab` et les liens réunions/portefeuille.
@@ -317,9 +321,19 @@ export function ProjectPage({
   useEffect(() => () => publishProjectNav(null), []);
   // S6 (D-443) : la rubrique est aussi retenue pour son espace, rouverte quand on y revient.
   const activeSpace = active ? spaceOfTab(groups, active) : undefined;
+  // V-10 : un onglet dont l'affichage a échoué n'est pas retenu, pour que le projet se rouvre toujours sur un onglet qui marche. La
+  // barrière prévient avant cet effet (panne au premier affichage) ou bien après (panne à l'arrivée des données) : les deux cas sont tenus.
+  const failedTab = useRef<string | null>(null);
   useEffect(() => {
-    if (active) rememberNavTab(projectId, active, activeSpace);
+    if (!active || failedTab.current === active) return;
+    failedTab.current = null;
+    rememberNavTab(projectId, active, activeSpace);
   }, [projectId, active, activeSpace]);
+  const tabFailed = () => {
+    if (!active) return;
+    failedTab.current = active;
+    forgetNavTab(projectId, active);
+  };
   // Onglet demandé indisponible (l'écran en montre un autre) : le paramètre d'ouverture est oublié, il ne revient pas plus tard.
   useEffect(() => {
     if (opening && active !== null && opening.tab !== active) setOpening(null);
@@ -405,6 +419,8 @@ export function ProjectPage({
         : // Hors du cadre de l'espace (essais de composants) : le menu en tête de page.
           projectMenu}
       <div className="tab-panel" data-project-panel={active ?? ''}>
+        {/* V-10 : la panne d'un onglet reste dans l'onglet ; le menu du projet et l'en-tête restent là. Autre onglet : incident effacé. */}
+        <ErrorBoundary level="screen" resetKey={`${active}\u0000${opening?.seq ?? 0}`} onFail={tabFailed}>
         {active === 'cockpit' && <CockpitView ctx={ctx} />}
         {active === 'cockpit' && (
           <ModulePanels
@@ -433,7 +449,10 @@ export function ProjectPage({
         {active === 'baselines' && <BaselinesTab ctx={ctx} />}
         {active === 'history' && <ProjectHistory ctx={ctx} />}
         {active === 'proposals' && <ProposalsTab ctx={ctx} />}
+        </ErrorBoundary>
       </div>
+      {/* V-10 : une fiche ou une fenêtre de génération qui échoue ne remplace pas la page ; elle reste une fenêtre qui se ferme. */}
+      <ErrorBoundary level="dialog" resetKey={editor ? (editor.mode === 'edit' ? editor.itemId : `new-${editor.typeKey}`) : ''} frame={(panel) => <Modal title="Fiche" onClose={closeEditor}>{panel}</Modal>}>
       {editor &&
         (copy || editingItem?.copy === true ? (
           editingItem && <CopyItemView item={editingItem} method={ctx.method} projectId={project.id} onClose={closeEditor} />
@@ -459,7 +478,10 @@ export function ProjectPage({
             }}
           />
         ))}
-      {docRequest && generator && ctx.generateDocument && generator.render(ctx, docRequest, closeDocRequest)}
+      </ErrorBoundary>
+      <ErrorBoundary level="dialog" resetKey={docRequest ? 'ouverte' : ''} frame={(panel) => <Modal title="Générer un document" onClose={closeDocRequest}>{panel}</Modal>}>
+        {docRequest && generator && ctx.generateDocument && generator.render(ctx, docRequest, closeDocRequest)}
+      </ErrorBoundary>
     </div>
   );
 }
