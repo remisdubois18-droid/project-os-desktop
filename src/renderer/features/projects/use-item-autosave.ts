@@ -11,7 +11,8 @@ import { registerBeforeClose } from '../../components/before-close';
 import { usePeople } from '../../components/people-context';
 import { useToast } from '../../components/toast';
 import { ItemAutosave, KEYBOARD_CHOICE_PAUSE_MS, LONG_TEXT_PAUSE_MS, type AutosaveSnapshot, type SendWhen } from './item-autosave';
-import { shownValue, type ItemKey } from './item-merge';
+import type { ItemKey } from './item-merge';
+import { lostNotice } from './item-save-text';
 
 const NO_SNAPSHOT: AutosaveSnapshot = {
   item: null, values: new Map(), dirty: false, unsaved: new Map(), sending: false, savedAt: null, held: new Map(), conflicts: [], failure: null, pending: false, canUndo: false, undone: null, resets: new Map(),
@@ -41,11 +42,10 @@ export function useItemAutosave(itemId: string | null, method: MethodDefinition,
       typeOf,
       phaseLabel,
       onSaved: (item) => latest.current.onSaved?.(item),
-      onLost: (item, lost, error) =>
-        latest.current.toast.error(`« ${item.title} » : une saisie n’a pas été enregistrée (${item.ref})`, [
-          ...lost.map((l) => `${l.label} : ${shownValue(typeOf(item)!, l.key, l.value, phaseLabel)}`),
-          ...(error ? [error.message] : []),
-        ]),
+      onLost: (item, lost, error) => {
+        const notice = lostNotice(item, typeOf(item)!, lost, error, phaseLabel);
+        latest.current.toast.error(notice.title, notice.lines);
+      },
     });
   }, [itemId]);
   useEffect(() => {

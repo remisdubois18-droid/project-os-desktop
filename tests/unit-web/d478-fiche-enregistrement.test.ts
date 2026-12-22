@@ -9,7 +9,7 @@ import type { ObjectTypeDef } from '../../src/core/contracts/method';
 import { ApiError } from '../../src/renderer/api/client';
 import { ItemAutosave, KEYBOARD_CHOICE_PAUSE_MS, LONG_TEXT_PAUSE_MS, UNREADABLE_MESSAGE, checkPatch, type AutosaveDeps, type ItemPatch } from '../../src/renderer/features/projects/item-autosave';
 import { heldMessages } from '../../src/renderer/features/projects/item-issues';
-import { NOTHING_ANNOUNCED, SAVE_IDLE, SAVE_SENDING, SAVE_TYPING, clockText, nextAnnouncement, saveState } from '../../src/renderer/features/projects/item-save-text';
+import { NOTHING_ANNOUNCED, SAVE_IDLE, SAVE_SENDING, SAVE_TYPING, clockText, lostNotice, nextAnnouncement, saveState } from '../../src/renderer/features/projects/item-save-text';
 
 const type = {
   key: 'action',
@@ -419,6 +419,15 @@ describe('changement de statut et fermeture', () => {
 });
 
 describe('phrase et annonce', () => {
+  it('saisie perdue après la fermeture : l’élément et la valeur sont dits ; espace fermé entre-temps (verrouillage) : rien de son contenu', () => {
+    const lost = [{ key: 'title', label: 'Titre', value: 'Licenciement de Paul' }];
+    const item = { title: 'Câblage', ref: 'A-1' };
+    const said = lostNotice(item, type, lost, new ApiError('VALIDATION', 'Refusé.'), () => '');
+    expect(said).toEqual({ title: '« Câblage » : une saisie n’a pas été enregistrée (A-1)', lines: ['Titre : « Licenciement de Paul »', 'Refusé.'] });
+    const closed = lostNotice(item, type, lost, new ApiError('WORKSPACE_NOT_OPEN', 'Aucun espace de travail n’est ouvert.'), () => '');
+    expect(closed).toEqual({ title: 'Une saisie n’a pas été enregistrée : l’espace s’est fermé avant.', lines: [] });
+  });
+
   it('heure en français', () => {
     expect(clockText(new Date(2026, 0, 1, 9, 3))).toBe('9 h 03');
   });
