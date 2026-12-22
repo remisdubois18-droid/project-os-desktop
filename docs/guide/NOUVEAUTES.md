@@ -529,6 +529,13 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Les tailles de fichiers s’écrivent partout de la même façon : « 1,5 Mo », « 2 Ko ».
 - Fiche d’un élément : « Supprimer » juste après avoir changé le titre nomme le nouveau titre.
 - Échap tapé à l’instant où une fenêtre s’ouvre la ferme : la touche n’est plus perdue.
+- Sauvegarde : elle prend l’Espace de travail et les dossiers des projets, puis dit projet par projet ce qui est sauvegardé ou non.
+- Sauvegarde programmée : la dernière copie des fichiers d’un projet n’est plus effacée tant que son dossier manque. L’écran dit
+  laquelle est gardée et pourquoi. Un rappel nomme les projets dont le dossier manque depuis plus de 7 jours.
+- Sauvegarde : un même fichier présent plusieurs fois n’est écrit qu’une fois, ce qui réduit la taille. Une version précédente de
+  Project OS ne peut pas ouvrir une telle sauvegarde et demande de mettre le logiciel à jour.
+- Sauvegarde : un dossier de projet trop lent est abandonné au bout de 30 minutes, et les restes d’une sauvegarde coupée sont retirés
+  à la suivante.
 
 ## 0.9.0
 
