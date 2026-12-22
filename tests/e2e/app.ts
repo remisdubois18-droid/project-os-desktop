@@ -56,6 +56,11 @@ export function defaultWorkspacesDir(s: Sandbox): string {
 export interface LaunchOptions {
   fakeMedia?: boolean;
   /**
+   * EFC-10 : `--no-sandbox` imposé même hors root, pour un parcours qui éprouve le cas « aucun environnement isolé vérifié »
+   * (par défaut, le bac à sable de Chromium n'est coupé qu'en root, où il ne peut pas démarrer).
+   */
+  noSandbox?: boolean;
+  /**
    * CH-87 : `PROJECT_OS_NO_KEYRING=1` — simule un poste sans trousseau système (coffre applicatif,
    * acceptation du risque) ; ignoré en empaqueté, aiguillage de développement seulement.
    */
@@ -211,7 +216,9 @@ export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ ap
   // PROJECT_OS_E2E_EXECUTABLE : tester l'application empaquetée plutôt que les sources construites.
   const executablePath = process.env.PROJECT_OS_E2E_EXECUTABLE;
   const args = executablePath ? [] : [resolve('dist/main/main.js')];
-  if (process.platform === 'linux') args.unshift('--no-sandbox');
+  // EFC-10 (audit du 21/12/2026) : bac à sable de Chromium gardé hors compte root (ouvriers GitHub : AppArmor réglé par
+  // scripts/ci/preparer-linux.sh), comme sur le poste ; Chromium refuse de démarrer en root sans `--no-sandbox`.
+  if (process.platform === 'linux' && (opts.noSandbox || process.getuid?.() === 0)) args.unshift('--no-sandbox');
   if (opts.fakeMedia) args.unshift('--use-fake-device-for-media-stream');
   if (opts.args) args.push(...opts.args);
   if (executablePath && opts.libreOfficeDuPoste) libreOfficeDuPosteVisible(s);

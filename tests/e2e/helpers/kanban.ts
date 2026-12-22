@@ -368,7 +368,7 @@ async function prepare(page: Page, ref: string, column: ColumnRef, pos: Position
       );
     }
     previous = now;
-    await page.waitForTimeout(100);
+    await page.waitForTimeout(100); // attente voulue : rythme du sondage de la disposition (boucle bornée par l'échéance)
     last = await layout(page, ref, column, pos);
   }
 }
@@ -389,7 +389,7 @@ async function holdNearEdge(page: Page, probe: () => Promise<Layout>, axis: 'x' 
         ? { x: l.side.x > 0 ? v.right - 50 - (i % 3) : v.left + 50 + (i % 3), y: holdY }
         : { x: l.aimX ?? (v.left + v.right) / 2, y: l.side.y > 0 ? l.win.h - 30 - (i % 3) : Math.max(v.paneTop, 0) + 30 + (i % 3) };
     await page.mouse.move(p.x, p.y);
-    if (axis === 'y') await page.waitForTimeout(30);
+    if (axis === 'y') await page.waitForTimeout(30); // attente voulue : rythme du maintien au bord bas (défilement automatique)
     l = await probe();
     const now = `${l.view?.scrollLeft}/${l.view?.scrollTop}`;
     still = now === mark ? still + 1 : 0;
@@ -421,7 +421,7 @@ async function dragByAutoScroll(page: Page, ref: string, column: ColumnRef, pos:
   // puis remesuré jusqu'à ce qu'il ne bouge plus.
   for (let k = 0; k < 30; k++) {
     if (l.target) await page.mouse.move(l.target.x, l.target.y);
-    await page.waitForTimeout(100);
+    await page.waitForTimeout(100); // attente voulue : rythme de la visée, remesurée jusqu'à un point de dépôt stable
     const n = await probe();
     if (n.target && l.target && n.target.x === l.target.x && n.target.y === l.target.y) return { to: n.target, text: describe(n) };
     l = n;
@@ -477,7 +477,7 @@ async function dragTo(page: Page, ref: string, column: ColumnRef, pos: Position 
           // (le dernier pas d'un déplacement synthétique n'en produit pas toujours un avant le lâcher).
           for (const dy of [1, 0, 1, 0]) {
             await page.mouse.move(to.x, to.y + dy);
-            await page.waitForTimeout(60);
+            await page.waitForTimeout(60); // attente voulue : rythme des petits mouvements avant le lâcher
           }
         }
         if (onHold) await onHold();

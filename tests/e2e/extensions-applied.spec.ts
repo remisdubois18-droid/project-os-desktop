@@ -112,7 +112,9 @@ test('activité : écritures appliquées sans confirmation signalées ; rien pou
   expect(scheduled).toMatchObject({ trigger: 'schedule', appliedWrites: { count: 1 } });
   env.cleanup();
 
-  const { app, page } = await launch(s);
+  // EFC-10 : l'espace porte une extension planifiée préparée avec un hôte simulé ; bac à sable coupé comme avant, pour qu'aucune
+  // exécution réelle ne vienne s'ajouter à l'activité que ce parcours relit.
+  const { app, page } = await launch(s, { noSandbox: true });
   await page.getByLabel('Chemin d’un espace existant').fill(directory);
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
   // Espace préparé sous d'autres réglages (D-315) : son mot de passe est demandé une fois sur ce poste.
@@ -215,7 +217,7 @@ test('activité : écritures appliquées sans confirmation signalées ; rien pou
         console.warn(`[e2e] ${why}`);
         return false;
       }
-      await page.waitForTimeout(100);
+      await page.waitForTimeout(100); // attente voulue : intervalle de la boucle de sondage de la largeur (bornée à 10 s)
     }
   };
   const initial = (await geometry()).content;

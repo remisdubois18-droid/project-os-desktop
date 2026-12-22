@@ -86,11 +86,15 @@ async function preparer(page: Page, s: Sandbox): Promise<{ pdfId: string; pngId:
 const reunion = (page: Page): Locator => page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
 
 async function project(app: ElectronApplication, r1: Locator): Promise<Page> {
-  const opened = app.waitForEvent('window');
+  // EFC-02 : la première fenêtre créée après le clic n'est pas forcément l'écran public (une fenêtre passagère peut naître
+  // et se fermer : « Target page … has been closed », demande 152, 21/12) ; on attend la fenêtre de public.html elle-même.
   await r1.locator('[data-public-start]').click();
-  const pub = await opened;
-  await pub.waitForLoadState('domcontentloaded');
-  return pub;
+  let pub: Page | undefined;
+  await expect
+    .poll(() => (pub = app.windows().find((w) => !w.isClosed() && w.url().includes('public.html'))) !== undefined, { timeout: 15_000 })
+    .toBe(true);
+  await pub!.waitForLoadState('domcontentloaded');
+  return pub!;
 }
 
 /** Touche réelle (au niveau du contenu web : passe par `before-input-event`) envoyée à la fenêtre publique. */
@@ -186,7 +190,7 @@ test('mandat-b1 : PDF et image du projet projetés, clavier et télécommande, �
       (globalThis as unknown as { document: { dispatchEvent(e: unknown): void } }).document.dispatchEvent(new (globalThis as unknown as { KeyboardEvent: new (t: string, o: object) => unknown }).KeyboardEvent('keydown', { key, bubbles: true }));
     }
   });
-  await pub.waitForTimeout(300);
+  await pub.waitForTimeout(300); // attente voulue : vérification négative : les touches fabriquées ne commandent rien
   await expect(number).toHaveText('Diapositive 2 sur 3');
   await expect(pub.locator('#public')).toHaveAttribute('data-noir', 'false');
   // Ni notes, ni diapositive suivante à l'écran public (L2bis-D6).

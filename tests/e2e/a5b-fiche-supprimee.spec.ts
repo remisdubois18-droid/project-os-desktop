@@ -51,7 +51,8 @@ async function navigateTo(page: Page, route: { kind: 'project'; projectId: strin
   // La page d'un projet est montée par projet (`key`) : un lien vers le même projet depuis lui-même ne la remonte pas ; comme
   // tout lien venu d'un autre écran (portefeuille, réunions, « Mon travail »), il part d'un autre écran.
   await go(page, { kind: 'projects' });
-  await page.waitForTimeout(50);
+  // La liste des projets est montée : la page du projet précédent est démontée.
+  await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Projets', exact: true })).toBeVisible();
   await go(page, route);
 }
 async function go(page: Page, route: unknown) {

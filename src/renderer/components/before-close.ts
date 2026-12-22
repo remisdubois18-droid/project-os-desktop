@@ -1,0 +1,36 @@
+/**
+ * Écritures à terminer avant la fermeture de la fenêtre (constat SAP-01, course relevée le 22/12/2026). Le processus principal
+ * retient la fermeture réelle de la fenêtre et demande à l'écran de vider ses écritures en attente (`projectOsClose.onFlush`,
+ * préchargement) ; il attend la réponse au plus 3 s. Chaque module inscrit ici ce qu'il doit écrire avant de partir (copie de
+ * secours d'une saisie de réunion). Rien n'est demandé à la personne : la garde des saisies non enregistrées reste
+ * `leave-guard.ts`.
+ */
+
+type Flusher = () => unknown;
+
+interface FlushBridge {
+  onFlush?(listener: () => unknown): () => void;
+}
+
+const flushers = new Set<Flusher>();
+let listening = false;
+
+/** Lance toutes les écritures inscrites et attend qu'elles soient terminées (réussies ou non). */
+export async function runBeforeClose(): Promise<void> {
+  await Promise.allSettled([...flushers].map((f) => Promise.resolve().then(f)));
+}
+
+/** Inscrit une écriture à terminer avant la fermeture ; rend sa fonction de retrait. */
+export function registerBeforeClose(flusher: Flusher): () => void {
+  flushers.add(flusher);
+  if (!listening) {
+    const bridge = (globalThis as { projectOsClose?: FlushBridge }).projectOsClose;
+    if (bridge?.onFlush) {
+      listening = true;
+      bridge.onFlush(runBeforeClose);
+    }
+  }
+  return () => {
+    flushers.delete(flusher);
+  };
+}
