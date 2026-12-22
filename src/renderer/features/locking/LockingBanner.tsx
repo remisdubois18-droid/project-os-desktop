@@ -20,9 +20,12 @@ import './locking.css';
 function placeOf(route: Route | undefined): TypingPlace {
   const tab = route?.kind === 'project' ? document.querySelector<HTMLElement>('[data-project-panel]')?.dataset.projectPanel : undefined;
   const screen = { ...route, itemId: undefined, returnTo: undefined, anchor: undefined, ...(tab ? { tab } : {}) };
+  // Nom de l'espace lu dans le menu : il peut contenir « — ». Menu absent : les deux derniers morceaux du titre.
+  const end = ` — ${document.querySelector('.sidebar-ws-name')?.textContent?.trim()} — Project OS`;
+  const name = document.title.endsWith(end) ? document.title.slice(0, -end.length) : document.title.split(' — ').slice(0, -2).join(' — ');
   const words = Object.entries(screen).filter((x): x is [string, string] => typeof x[1] === 'string' && x[1].length <= 200);
   return {
-    name: (document.title.split(' — ').slice(0, -2).join(' — ') || 'Project OS').slice(0, 300),
+    name: (name || 'Project OS').slice(0, 300),
     route: route ? Object.fromEntries(words) : null,
     projectId: route?.kind === 'project' ? route.projectId : null,
   };
