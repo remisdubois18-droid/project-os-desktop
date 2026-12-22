@@ -5,12 +5,14 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
 import { afterLeaveGuards, confirmLeaveGuards } from '../../components/leave-guard';
+import { onOldNoteRemoved, removeOldNote, takeOldNotes, type OldNote } from '../../components/old-meeting-notes';
 import { useToast } from '../../components/toast';
 import { installTypingShelter, lockNotice, onCopyLeft, type TypingPlace } from '../../components/typing-shelter';
 import { Button } from '../../components/ui';
 import { requestDocument, takeRequestedDocument } from '../../shell/menu/document-request';
 import { requestMeeting, takeRequestedMeeting } from '../../shell/menu/meeting-request';
 import { NavigationContext, type Route } from '../../shell/navigation';
+import { formatDateTime } from '../../components/dates';
 import './locking.css';
 
 /**
@@ -30,8 +32,6 @@ function placeOf(route: Route | undefined): TypingPlace {
     projectId: route?.kind === 'project' ? route.projectId : null,
   };
 }
-
-const moment = (iso: string): string => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' });
 
 const asText = (c: UnsavedCopy): string => c.fields.map((f) => `${f.label}\n${f.value ?? '(non gardé : à retaper)'}`).join('\n\n');
 
@@ -68,8 +68,11 @@ const REMOVED: Record<UnsavedAbout['kind'], string> = {
   method: 'Ce brouillon de méthode n’existe plus.',
 };
 
-/** `person` : texte d'une autre personne, lu après confirmation ; sans elle, la saisie est à la personne de ce poste. */
-function Recovered({ copy, person, onGone }: { copy: UnsavedCopy; person?: string; onGone: () => void }) {
+/**
+ * `person` : texte d'une autre personne, lu après confirmation ; sans elle, la saisie est à la personne de ce poste. `old` : ancienne note
+ * de réunion, gardée sur le poste et non dans l'espace.
+ */
+function Recovered({ copy, person, old, onGone }: { copy: UnsavedCopy; person?: string; old?: OldNote; onGone: () => void }) {
   const nav = useContext(NavigationContext);
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -97,8 +100,15 @@ function Recovered({ copy, person, onGone }: { copy: UnsavedCopy; person?: strin
   const discard = async () => {
     const question = person
       ? { title: `Supprimer le texte de « ${person} » ?`, message: 'Il sera effacé pour de bon : cette personne ne le retrouvera pas. Le Journal notera la suppression, sans le texte.' }
-      : { title: 'Supprimer cette saisie ?', message: 'Le texte retrouvé sera effacé pour de bon. Vérifiez que vous l’avez repris.' };
+      : old
+        ? { title: 'Supprimer cette ancienne note ?', message: `Elle sera effacée pour de bon : copiez d’abord ce que vous voulez garder. ${old.why}` }
+        : { title: 'Supprimer cette saisie ?', message: 'Le texte retrouvé sera effacé pour de bon. Vérifiez que vous l’avez repris.' };
     if (!(await askConfirm({ ...question, confirmLabel: 'Supprimer', cancelLabel: 'Garder' }))) return;
+    if (old) {
+      removeOldNote(old.key);
+      onGone();
+      return;
+    }
     setBusy(true);
     call('ui.discardUnsaved', { id: copy.id, ...(person ? { confirmedOther: true as const } : {}) })
       .then(onGone)
@@ -106,17 +116,21 @@ function Recovered({ copy, person, onGone }: { copy: UnsavedCopy; person?: strin
       .finally(() => setBusy(false));
   };
   return (
-    <section className="banner banner-info unsaved-copy" aria-label={`${person ? `Texte de ${person}` : 'Saisie retrouvée'}, ${name ?? copy.place}`} data-unsaved-copy={person ? 'other' : 'own'}>
+    <section className="banner banner-info unsaved-copy" aria-label={old ? copy.place : `${person ? `Texte de ${person}` : 'Saisie retrouvée'}, ${name ?? copy.place}`} data-unsaved-copy={person ? 'other' : old ? 'old' : 'own'}>
       <p>
         <strong>
-          {person ? `Texte non enregistré de « ${person} »` : 'Saisie retrouvée'} : « {name ?? copy.place} »{name && copy.place !== copy.about?.title && copy.about?.kind !== 'method' ? ` (${copy.place})` : ''}.
+          {old
+            ? `${copy.place}.`
+            : `${person ? `Texte non enregistré de « ${person} »` : 'Saisie retrouvée'} : « ${name ?? copy.place} »${name && copy.place !== copy.about?.title && copy.about?.kind !== 'method' ? ` (${copy.place})` : ''}.`}
         </strong>{' '}
         {copy.about && copy.about.state !== 'present' && `${REMOVED[copy.about.kind]} Vous pouvez encore copier votre texte. `}
-        {person
-          ? `Écrit le ${moment(copy.at)}, jamais enregistré. Il attend toujours cette personne sur son poste, sauf si vous le supprimez.`
-          : copy.authorKnown
-            ? `Vous étiez en train d’écrire quand l’espace s’est verrouillé, le ${moment(copy.at)}. Rien n’a été enregistré à votre place : recopiez ce que vous voulez garder.`
-            : `Quelqu’un était en train d’écrire quand l’espace s’est verrouillé, le ${moment(copy.at)}. La version d’alors ne notait pas qui : si ce texte n’est pas à vous, laissez-le.`}
+        {old
+          ? `${old.at ? 'Jamais enregistrée. ' : ''}${old.why}`
+          : person
+            ? `Écrit le ${formatDateTime(copy.at)}, jamais enregistré. Il attend toujours cette personne sur son poste, sauf si vous le supprimez.`
+            : copy.authorKnown
+              ? `Vous étiez en train d’écrire quand l’espace s’est verrouillé, le ${formatDateTime(copy.at)}. Rien n’a été enregistré à votre place : recopiez ce que vous voulez garder.`
+              : `Quelqu’un était en train d’écrire quand l’espace s’est verrouillé, le ${formatDateTime(copy.at)}. La version d’alors ne notait pas qui : si ce texte n’est pas à vous, laissez-le.`}
       </p>
       <details className="unsaved-copy-fields" open={copy.fields.length <= 3}>
         <summary>{copy.fields.length > 1 ? `Voir les ${copy.fields.length} champs` : 'Voir le texte'}</summary>
@@ -152,7 +166,7 @@ function Recovered({ copy, person, onGone }: { copy: UnsavedCopy; person?: strin
           </Button>
         )}
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => void discard()}>
-          {person ? 'Supprimer ce texte…' : 'Supprimer cette saisie…'}
+          {person ? 'Supprimer ce texte…' : old ? 'Supprimer cette note…' : 'Supprimer cette saisie…'}
         </Button>
       </p>
     </section>
@@ -208,9 +222,9 @@ function Waiting({ items, onChange }: { items: readonly UnsavedWaiting[]; onChan
       {shown
         .filter((w) => w.mine)
         .map((w) => (
-          <section key={w.id} className="banner banner-info unsaved-copy" aria-label="Texte laissé sur un autre poste" data-unsaved-waiting="mine">
+          <section key={w.id} className="banner banner-info unsaved-copy" aria-label="Texte laissé sur un autre ordinateur" data-unsaved-waiting="mine">
             <p>
-              <strong>Vous avez laissé un texte non enregistré sur un autre poste</strong>, le {moment(w.at)}. Reprenez-le ici, ou retrouvez-le là-bas.
+              <strong>Vous avez laissé un texte non enregistré sur un autre ordinateur</strong>, le {formatDateTime(w.at)}. Reprenez-le ici, ou retrouvez-le là-bas.
             </p>
             <p className="unsaved-copy-actions">
               <Button size="sm" disabled={busy} onClick={() => claim(w.id)}>
@@ -232,7 +246,7 @@ function Waiting({ items, onChange }: { items: readonly UnsavedWaiting[]; onChan
             <strong>
               {list.length > 1 ? `${list.length} textes non enregistrés de « ${list[0]!.person} » attendent` : `Un texte non enregistré de « ${list[0]!.person} » attend`} dans cet espace
             </strong>
-            , depuis le {moment(list[list.length - 1]!.at)}. Cette personne {list.length > 1 ? 'les' : 'le'} retrouvera sur son poste. Rien n’est perdu.
+            , depuis le {formatDateTime(list[list.length - 1]!.at)}. Cette personne {list.length > 1 ? 'les' : 'le'} retrouvera sur son poste. Rien n’est perdu.
           </p>
           <p className="unsaved-copy-actions">
             <Button size="sm" disabled={busy} onClick={() => void readTexts(list)}>
@@ -244,6 +258,72 @@ function Waiting({ items, onChange }: { items: readonly UnsavedWaiting[]; onChan
           </p>
         </section>
       ))}
+    </>
+  );
+}
+
+/**
+ * Anciennes notes de réunion que l'espace ouvert ne peut pas reprendre (V-01) : dites en une ligne, montrées à la demande. Tant qu'il en
+ * reste une, le poste garde lisible le texte de toutes ; seule la personne les supprime, une à une.
+ */
+function OldNotes() {
+  const toast = useToast();
+  const [notes, setNotes] = useState<readonly OldNote[]>([]);
+  const [open, setOpen] = useState(false);
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    let live = true;
+    // Une note reprise depuis par l'écran de sa réunion ne se dit plus en attente.
+    const stop = onOldNoteRemoved((key) => setNotes((list) => list.filter((n) => n.key !== key)));
+    void takeOldNotes().then((left) => live && setNotes(left));
+    return () => {
+      live = false;
+      stop();
+    };
+  }, []);
+  const shown = notes.filter((n) => !closedNotices.has(n.key));
+  if (shown.length === 0) return null;
+  const many = shown.length > 1;
+  const gone = (key: string) => {
+    if (notes.every((n) => n.key === key)) toast.success('Plus aucune ancienne note n’attend ici.');
+  };
+  return (
+    <>
+      <section className="banner banner-info unsaved-copy" aria-label="Anciennes notes de réunion" data-old-notes>
+        <p>
+          <strong>{many ? `${shown.length} anciennes notes de réunion attendent sur ce poste.` : 'Une ancienne note de réunion attend sur ce poste.'}</strong>{' '}
+          {many
+            ? 'Gardées en clair par une version précédente, elles ne peuvent pas être reprises ici pour l’instant. Copiez ce qui vous sert, et supprimez celles dont vous n’avez plus besoin.'
+            : 'Gardée en clair par une version précédente, elle ne peut pas être reprise ici pour l’instant. Copiez ce qui vous sert, et supprimez-la si vous n’en avez plus besoin.'}{' '}
+          Tant qu’il en reste une, le texte des anciennes notes reste lisible dans les fichiers de l’application.
+        </p>
+        <p className="unsaved-copy-actions">
+          {!open && (
+            <Button size="sm" onClick={() => setOpen(true)}>
+              {many ? 'Voir ces notes' : 'Voir cette note'}
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              for (const n of shown) closedNotices.add(n.key);
+              redraw((x) => x + 1);
+            }}
+          >
+            Plus tard
+          </Button>
+        </p>
+      </section>
+      {open &&
+        shown.map((n) => (
+          <Recovered
+            key={n.key}
+            old={n}
+            copy={{ id: n.key, place: `Ancienne note de réunion${n.at ? `, écrite le ${formatDateTime(n.at)}` : ''}`, route: null, about: null, fields: n.fields, at: n.at ?? '', authorKnown: true }}
+            onGone={() => gone(n.key)}
+          />
+        ))}
     </>
   );
 }
@@ -278,6 +358,7 @@ export function LockingBanner() {
         <Recovered key={c.id} copy={c} onGone={copies.reload} />
       ))}
       <Waiting items={waiting.data ?? []} onChange={reloadAll} />
+      <OldNotes />
     </>
   );
 }

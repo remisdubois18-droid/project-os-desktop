@@ -26,7 +26,19 @@ import { DOCUMENT_RECORD_LIMITS } from '../../../core/contracts/api/documents';
 import { type ConvertedPieceText, type DetailsRow, type PreparedPieceContent, type ReferenceValues, type TemplateRow, type VersionPlan, type VersionRow, WRITE_FAILURE, fileSize, publicReport, workingFileName } from './service-support';
 import { type KeptOriginal, type OriginalAnchor, type StagedFile, capacityNote, copyCheckedTo, copyToNewFile, normSearch, publishVersionFile, removeLink, removeQuietly, removeTemp, replaceWithFile, tempBeside } from './copy-io';
 import { DocumentRendering } from './service-rendering';
+import { projectFoldersOf } from '../../workspace/project-folders';
 import { setAsideUncitedVersion } from '../../workspace/orphan-files';
+
+/** Fichier du dossier d'un projet : là, ou vraiment absent. Un serveur qui tombe est un refus, jamais une absence (`existsSync` confond les deux). */
+function presentIn(path: string): boolean {
+  try {
+    lstatSync(path);
+    return true;
+  } catch (e) {
+    if (['ENOENT', 'ENOTDIR'].includes((e as NodeJS.ErrnoException).code ?? '')) return false;
+    throw new PosError('NOT_FOUND', 'Le dossier du projet ne répond plus : rien n’a été ouvert ni écrit. Vérifiez la connexion, puis recommencez.', { projectFolder: true, path });
+  }
+}
 
 /** Couche des versions du service des documents (voir `service.ts`). */
 export abstract class DocumentVersions extends DocumentRendering {
@@ -38,10 +50,14 @@ export abstract class DocumentVersions extends DocumentRendering {
    */
   protected workingStatus(details: DetailsRow | undefined, latest: VersionRow | undefined, reuse: boolean): WorkingCopyStatus {
     if (!details || !latest) return 'unchanged';
+    // Dossier du projet coupé : ni absente, ni perdue. Rien n'est lu.
+    if (this.projectPlace(details.working_path) !== null && this.folderRefusal(details.project_id) !== null) return 'unreachable';
     // Copie remplacée par un lien, ou dans un dossier remplacé par un lien : jamais lue ; recréée à l'ouverture si seule la
     // copie est un lien (sinon l'ouverture est refusée : bandeau alors inexact, limite dite).
     if (this.copyLink(details.working_path)) return 'missing';
     const check = this.checkFile(this.abs(details.working_path), this.copyReference(details.document_id, latest), reuse);
+    // Présent mais illisible (tenu par un autre logiciel, serveur qui tombe) : dans le dossier d'un projet, jamais dit introuvable.
+    if (check === 'unreadable' && this.projectPlace(details.working_path) !== null) return 'unreachable';
     return check === 'same' ? 'unchanged' : check === 'different' ? 'modified' : 'missing';
   }
 
@@ -119,6 +135,7 @@ export abstract class DocumentVersions extends DocumentRendering {
       archivedAt: c.details?.archived_at ?? null,
       archivedBy: c.details?.archived_by ?? null,
       workingPath: c.details ? this.abs(c.details.working_path) : null,
+      ...(c.details && this.projectPlace(c.details.working_path) !== null ? { inProjectFolder: true } : {}),
       versions: rows.map((r) => this.toVersion(r)),
       lastValidatedVersion: this.lastValidatedVersion(c.item, c.def, rows),
       lastValidatedStateLabel: this.lastValidation(c.item, c.def, rows)?.stateLabel ?? null,
@@ -471,6 +488,8 @@ export abstract class DocumentVersions extends DocumentRendering {
   protected writeVersion(plan: VersionPlan, details: DetailsRow, written: string[], oneUndo?: { undo: (() => void)[]; discard: string[] }): void {
     // Rien n'est écrit à travers un lien de dossier (version, copie de travail ; D229-COPIES-SANS-LIEN (4)).
     this.assertFolderInPlace(details.document_id, dirname(plan.relativePath));
+    // Dossier du projet (D-485) : refus avant d'écrire quoi que ce soit.
+    if (plan.source !== 'external') this.requireProjectCopy(details, written);
     const target = this.absWrite(plan.relativePath);
     this.setAsideLeftVersion(plan.relativePath, target);
     const { content, stored } = plan;
@@ -730,6 +749,87 @@ export abstract class DocumentVersions extends DocumentRendering {
     return { path, version: r.version, fileName: r.file_name, sha256: r.sha256 };
   }
 
+  /**
+   * Copie de travail d'un projet qui a son dossier, avant une écriture : le dossier répond et c'est toujours le nôtre ; un document neuf y
+   * retient un nom libre (`written` : à retirer si la transaction échoue) ; un fichier renommé, déplacé ou effacé dans l'Explorateur n'est
+   * jamais recréé en silence.
+   */
+  protected requireProjectCopy(details: DetailsRow, written: string[]): void {
+    const folders = projectFoldersOf(this.s.db);
+    if (!folders?.hasFolder(details.project_id)) return;
+    const place = folders.placeOf(details.working_path);
+    if (place === null) {
+      const path = folders.reserve(details.project_id, details.working_path, 'documents', basename(details.working_path));
+      written.push(path);
+      this.s.onBatchAbort(() => removeQuietly(path));
+      return;
+    }
+    folders.requireWritable(details.project_id);
+    this.requirePresentCopy(details);
+  }
+
+  /** Fichier d'un document dans le dossier de son projet : présent, et atteint sans lien. */
+  private requirePresentCopy(details: DetailsRow): void {
+    const place = this.projectPlace(details.working_path)!;
+    if (this.copyLink(details.working_path) !== null) {
+      throw new PosError('CONFLICT', 'Dans le dossier du projet, un lien a pris la place du fichier de ce document ou de son dossier. Project OS ne le suit pas. Remettez un fichier ordinaire à sa place.', { projectFolder: true, path: place.path });
+    }
+    if (!presentIn(place.path)) {
+      throw new PosError('NOT_FOUND', `Le fichier « ${basename(place.path)} » est introuvable dans le dossier du projet. S’il a été renommé ou déplacé, choisissez « Retrouver le fichier… ». S’il a été effacé, vous pouvez le recréer.`, {
+        projectFolder: true,
+        fileMissing: true,
+        documentId: details.document_id,
+      });
+    }
+  }
+
+  /** Recrée, sur demande, le fichier d'un document effacé du dossier de son projet, depuis sa dernière version. */
+  recreateWorkingCopy(documentId: string): DocumentDetail {
+    const c = this.docContext(documentId);
+    this.assertDocWritable(c);
+    const latest = this.versionRows(documentId).at(-1);
+    const place = c.details ? this.projectPlace(c.details.working_path) : null;
+    if (!c.details || !latest || place === null) throw new PosError('VALIDATION', 'Le fichier de ce document n’est pas dans le dossier d’un projet : il se recrée à l’ouverture.');
+    const path = this.absWrite(c.details.working_path);
+    if (this.copyLink(c.details.working_path) !== null) this.requirePresentCopy(c.details);
+    if (presentIn(path)) throw new PosError('CONFLICT', 'Le fichier de ce document est de nouveau à sa place : rien n’a été recréé.');
+    this.inOneInstant(() => {
+      this.restoreWorkingCopy(latest, path, 'le fichier n’est pas recréé');
+      this.digests.delete(path);
+      this.record(c.project.id, 'document', documentId, 'copy_recreated', `Fichier recréé dans le dossier du projet depuis la version ${latest.version}`, { ref: c.item.ref, version: Number(latest.version) });
+    });
+    return this.get(documentId);
+  }
+
+  /** Copie de travail à ouvrir, dans le dossier du projet ; `null` : ce projet n'a pas de dossier. */
+  private projectCopyToOpen(details: DetailsRow, latest: VersionRow): string | null {
+    const folders = projectFoldersOf(this.s.db);
+    if (!folders?.hasFolder(details.project_id)) return null;
+    const refused = folders.unreachable(details.project_id);
+    if (refused) throw refused;
+    const place = folders.placeOf(details.working_path);
+    if (place !== null) {
+      this.requirePresentCopy(details);
+      const base = this.baseOf(details.document_id);
+      if (base && base.versionId !== latest.id && this.checkFile(place.path, base, false) === 'same') {
+        this.restoreWorkingCopy(latest, this.absWrite(details.working_path), 'la copie de travail n’en est pas rafraîchie');
+        this.digests.delete(place.path);
+      }
+      return place.path;
+    }
+    const written: string[] = [];
+    try {
+      this.inOneInstant(() => {
+        this.requireProjectCopy(details, written);
+        this.restoreWorkingCopy(latest, written[0]!, 'la copie de travail n’en est pas recréée');
+      });
+      return written[0]!;
+    } catch (e) {
+      for (const f of written) removeQuietly(f);
+      throw e;
+    }
+  }
+
   pathToOpen(documentId: string, versionId?: string): { path: string; readOnly: boolean } {
     const c = this.docContext(documentId);
     const rows = this.versionRows(documentId);
@@ -755,6 +855,8 @@ export abstract class DocumentVersions extends DocumentRendering {
     // refusée, lien gardé. Limite dite : le bandeau de la copie montrée absente (« recréée à la prochaine ouverture ») est
     // alors inexact.
     this.assertFolderInPlace(documentId, dirname(latest.relative_path), true);
+    const inProject = this.projectCopyToOpen(c.details, latest);
+    if (inProject !== null) return { path: inProject, readOnly: false };
     // Copie seule remplacée par un lien (décision (B)) : traitée comme absente ; le lien lui-même est retiré, jamais ce
     // qu'il vise, puis la copie recréée sans lui : rien n'est lu ni écrit à travers lui.
     const link = this.copyLink(c.details.working_path);

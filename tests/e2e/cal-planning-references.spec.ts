@@ -83,6 +83,10 @@ test('Planning et Références en jours de travail : en-tête grisé, barres hac
   const teamBar = page.locator('.timeline-row[data-item-ref="A-2"] .timeline-bar');
   await expect.poll(() => hatched(claireBar)).toEqual([j1, j4]);
   expect(await hatched(teamBar)).toEqual([j1, j2]);
+  // DSA-22 : le titre a un fond plein mais ne couvre que son texte : la dernière hachure reste découverte.
+  const texte = (await claireBar.locator('.timeline-bar-text').boundingBox())!;
+  const derniere = (await claireBar.locator('.timeline-bar-off').last().boundingBox())!;
+  expect(texte.x + texte.width).toBeLessThan(derniere.x + derniere.width);
   await expect(claireBar).toHaveAccessibleName(/jours de Claire/);
   await expect(teamBar).toHaveAccessibleName(/jours de l’équipe/);
   await expect(claireBar).toHaveAttribute('title', /jours de Claire/);

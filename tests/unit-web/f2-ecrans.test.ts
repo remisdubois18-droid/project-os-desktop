@@ -78,7 +78,7 @@ describe('F2 — liste : le texte de chaque état', () => {
     expect(entryWord(e)).toBeNull();
     expect(entryExplanation(e)).toBeNull();
     expect(entryOpenable(e)).toBe(true);
-    expect(entryDetail(e)).toBe('enregistré par Paul le 29 octobre 2026 · 7 éléments, 1 réunion, 2 documents');
+    expect(entryDetail(e)).toBe('enregistré par Paul le 29/10/2026 · 7 éléments, 1 réunion, 2 documents');
     expect(countsLine({ items: 1, meeting_details: 0, document_details: 1, milestone_decisions: 2 })).toBe('1 élément, 0 réunion, 1 document, 2 décisions de jalon');
   });
   it('« Déjà sur ce poste », « autre version », « incomplet » : un mot, jamais la couleur seule, et la phrase qui l’explique', () => {
@@ -168,7 +168,7 @@ describe('F2 — aperçu : la mise en phrase', () => {
     const v = previewView(inspection(), null);
     expect(v.title).toBe('Déménagement');
     expect(v.meta.join(' | ')).toContain('Méthode simple');
-    expect(v.meta.join(' | ')).toContain('Enregistré par Paul le 29 octobre 2026, dans l’espace « Espace de Paul »');
+    expect(v.meta.join(' | ')).toContain('Enregistré par Paul le 29/10/2026, dans l’espace « Espace de Paul »');
     expect(v.meta.join(' | ')).toContain('Paul (10 actions)');
     expect(v.meta.join(' | ')).toContain('7 éléments, 1 réunion, 2 documents');
     expect(v.canCreate).toBe(true);
@@ -227,7 +227,7 @@ describe('F2 — Mon nom, lecture seule', () => {
     expect(l.hint).toBe('Votre nom a déjà été changé une fois : il ne peut plus l’être. Les actions déjà faites gardent leur nom dans l’historique.');
   });
   it('« Mes noms » : les noms adoptés, du plus ancien au plus récent', () => {
-    expect(nameHistoryItems(status({ history: [{ name: 'Paul', at: '2026-10-29T10:00:00.000Z' }, { name: 'Pierre', at: '2026-11-02T10:00:00.000Z' }] }))).toEqual(['Paul · depuis le 29 octobre 2026', 'Pierre · depuis le 2 novembre 2026']);
+    expect(nameHistoryItems(status({ history: [{ name: 'Paul', at: '2026-10-29T10:00:00.000Z' }, { name: 'Pierre', at: '2026-11-02T10:00:00.000Z' }] }))).toEqual(['Paul · depuis le 29/10/2026', 'Pierre · depuis le 02/11/2026']);
     expect(nameHistoryItems(status())).toEqual([]);
   });
 });

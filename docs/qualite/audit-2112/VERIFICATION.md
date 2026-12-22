@@ -239,6 +239,7 @@ d'empreinte de Java et du moteur de transcription (V-21). Le texte ci-dessous d�
   trois autres lancements. `NOUVEAUTES.md` (lignes 344 à 347) dit pourtant ces copies « effacées ». Même chose pour un profil d'avant `app://`.
 - Cause : `features/meetings/common.ts:169` et `main/interface-storage.ts:90` marquent la valeur comme effacée, le fichier n'est pas réécrit.
 - Corrigé (demande 184) : essai `tests/e2e/sap01-anciennes-notes-effacees.spec.ts`. Une ancienne note non reprise fait attendre le nettoyage.
+  Suite (demande 190) : une note que rien ne peut reprendre est montrée à la personne, qui la copie ou la supprime.
 
 **V-02. Mot de passe changé alors que l'écran dit « pas enregistré »** (effet de bord entre RCD-02 et le changement de mot de passe).
 Reproduit par l'API réelle, deux postes simulés.

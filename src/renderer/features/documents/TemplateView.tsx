@@ -19,6 +19,7 @@ import { liveIssues } from './live-issues';
 import { MOTS } from './mots-modeles';
 import { DraftConsultNote, DraftCorrectionAdvice, RecoverFileButton, RenameTemplate, ReplaceDraftFile } from './TemplateFileActions';
 import { openReceivedFile, receivedOpenNotice } from '../../components/open-received';
+import { Sign } from '../../components/icons';
 import { useRunner } from '../../components/use-runner';
 import { formatSize } from '../../../core/domain/text';
 
@@ -697,11 +698,13 @@ export function TemplateView({ templateId, onCopied, minutesIntent = false }: { 
         {v && !t.methodKey && !minutes && <p role="status">{MOTS.publicationApresMethode}</p>}
         {v && minutes && (
           <p role="status" className={v.valid ? 'documents-ok' : 'documents-ko'}>
+            <Sign kind={v.valid ? 'yes' : 'no'} />{' '}
             {v.valid ? 'Tous les champs sont reliés à la liste de données du compte rendu : le modèle peut être publié.' : `${errors.length} problème${errors.length > 1 ? 's' : ''} à corriger avant de publier (voir les champs ci-dessus).`}
           </p>
         )}
         {v && t.methodKey && (
           <p role="status" className={v.valid ? 'documents-ok' : 'documents-ko'}>
+            <Sign kind={v.valid ? 'yes' : 'no'} />{' '}
             {v.valid ? MOTS.toutLie(t.methodName ?? '', v.methodVersion) : MOTS.problemesBloquants(errors.length, t.methodName ?? '', v.methodVersion)}
           </p>
         )}

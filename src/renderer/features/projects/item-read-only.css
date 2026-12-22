@@ -1,5 +1,7 @@
+@layer ecrans {
 /* Audit du 2026-12-16, FUN-N28 : cadre de la fiche d'un élément d'un projet en lecture. Le cadre ne dessine rien (display: contents) :
    il porte seulement l'attribut `disabled`, qui rend inactifs tous les champs et boutons de la fiche. */
 .item-read-only-frame {
   display: contents;
+}
 }

@@ -3,6 +3,7 @@
  * vides omis, état vide, pastille égale au nombre de lignes, itinéraire de chaque ligne, zone des réglages (désactivée
  * hors application desktop), aucun « (s) ».
  */
+import { dayInWords } from '../../src/renderer/components/dates';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -16,7 +17,6 @@ import {
   centerGroups,
   dueLabel,
   lineRoute,
-  todayInWords,
 } from '../../src/renderer/features/reminders/reminders-model';
 
 const line = (over: Partial<ReminderLine> & Pick<ReminderLine, 'group'>): ReminderLine => ({
@@ -47,7 +47,7 @@ describe('libellés d’échéance', () => {
     expect(dueLabel(null)).toBe('sans date');
   });
   it('la date du jour en toutes lettres', () => {
-    expect(todayInWords('2026-10-28')).toBe('mercredi 28 octobre 2026');
+    expect(dayInWords('2026-10-28')).toBe('mercredi 28 octobre 2026');
   });
   it('nom de la pastille : le nombre écrit', () => {
     expect(badgeName(3)).toBe('Rappels du jour : 3');

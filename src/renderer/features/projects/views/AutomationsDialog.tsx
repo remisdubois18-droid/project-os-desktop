@@ -10,6 +10,7 @@ import type { ButtonRecord, RunRecord } from '../../../../core/contracts/api/aut
 import { BUTTON_MAX_CARDS_TOUCHED } from '../../../../core/domain/automation-limits';
 import type { ButtonScope, ButtonSpec, Plan } from '../../../../core/domain/automation-steps';
 import { toApiError } from '../../../api/client';
+import { Sign } from '../../../components/icons';
 import { Button, formatDateTime, Modal } from '../../../components/ui';
 import { ButtonEditorDialog } from './ButtonEditorDialog';
 import type { AutomationsUi, PreviewState } from './use-automations';
@@ -45,7 +46,7 @@ export function RunMessage({ note, onUndo, onClose, messageRef, busy }: { note: 
             </Button>
           )}
           <Button size="sm" variant="ghost" onClick={onClose} aria-label={RUN_CLOSE}>
-            ×
+            <Sign kind="no" />
           </Button>
         </>
       )}

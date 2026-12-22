@@ -21,7 +21,7 @@ import { EXPORT_ENTRY } from '../../../components/export-project-messages';
 import type { BoardMenuKey, ColumnMenuKey } from '../../../../core/domain/board-menu';
 
 // ---- Menu du tableau
-export const BOARD_MENU_BUTTON = 'Menu du tableau ▾';
+export const BOARD_MENU_BUTTON = 'Menu du tableau';
 export const BOARD_MENU_NAME = 'Menu du tableau';
 
 export const BOARD_ENTRY: Record<BoardMenuKey, string> = {
@@ -46,7 +46,7 @@ export const BOARD_ENTRY: Record<BoardMenuKey, string> = {
 export const BOARD_ARCHIVED_NOTE = 'Ce projet est archivé : il ne peut plus être clôturé ni rouvert.';
 
 // ---- Menu de la colonne
-export const COLUMN_MENU_BUTTON = 'Menu ▾';
+export const COLUMN_MENU_BUTTON = 'Menu';
 /** Le nom de la colonne est cité en entier si possible ; coupé par `cutColumnName` sinon (idempotent). */
 export const columnMenuName = (column: string): string => `Menu de la colonne « ${cutColumnName(column)} »`;
 

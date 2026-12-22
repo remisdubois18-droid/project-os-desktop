@@ -236,7 +236,7 @@ export function StudioPage() {
 
   const openWizardResult = (m: CreatedMethod) => {
     setWizard(false);
-    toast.success(`Votre méthode « ${m.name} » est prête, en brouillon : essayez-la, puis publiez-la quand elle vous convient.`);
+    toast.success(`Brouillon créé : rien n’est publié. Essayez votre méthode « ${m.name} », puis publiez-la quand elle vous convient.`);
     // « Créer et essayer ma méthode » : l'essai s'ouvre dès l'ouverture du brouillon (SM-29, Demande D1 de SM-25).
     setScreen({ kind: 'edit', key: m.key, version: m.version, ...(m.tryNow === true ? { tryOnOpen: true } : {}) });
   };
@@ -342,7 +342,7 @@ export function StudioPage() {
           summary={archiving}
           onClose={() => {
             setArchiving(null);
-            // La carte archivée peut passer dans « Archivées », repliée : le focus revient à « Plus ▾ » s'il est encore là, sinon au titre.
+            // La carte archivée peut passer dans « Archivées », repliée : le focus revient à « Plus » s'il est encore là, sinon au titre.
             pendingFocus.current = { token: lastTrigger.current, wait: false };
           }}
         />

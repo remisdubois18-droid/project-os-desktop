@@ -53,6 +53,7 @@ import {
   type Draft,
   type NoteDraft,
 } from './model';
+import { Sign } from '../../components/icons';
 
 interface Loaded {
   week: TimesheetWeek;
@@ -226,7 +227,7 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
               <tr>
                 <th scope="rowgroup" colSpan={week.days.length + 2}>
                   <button type="button" className="link-button" aria-expanded={closedOpen} aria-controls={closedGroupId} onClick={() => setClosedOpen((v) => !v)}>
-                    {closedOpen ? '▾' : '▸'} Terminés et annulés ({groups.closed.length})
+                    <Sign kind={closedOpen ? 'open' : 'closed'} /> Terminés et annulés ({groups.closed.length})
                   </button>
                   <span className="muted small"> — un temps s’y saisit encore (saisie tardive) ; un élément terminé garde un reste nul, un annulé n’a pas de reste.</span>
                 </th>

@@ -25,6 +25,7 @@ import { registerExtensionHost, type ExtensionHost, type HostCall, type HostRepl
 import type { HandlerTable } from '../modules/types';
 import { registerNodeProcessHost, type NodeChild, type NodeProcessHost } from '../util/node-process';
 import { registerPdfPageReader } from '../util/pdf-text';
+import { projectFoldersOf } from '../workspace/project-folders';
 import { documentsFolderOf } from '../workspace/integrity';
 import type { BackendInit, BackendMirror, InvokeRequest, NodeForkRequest, NodeOut, SettingsPatch } from './protocol';
 import type { RpcPeer } from './rpc';
@@ -96,6 +97,7 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
       workspace: app.currentInfo(),
       opening: app.isOpening,
       documentsDir: session ? documentsFolderOf(session.db) : null,
+      projectFolders: session ? (projectFoldersOf(session.db)?.folders() ?? []) : [],
       microphone: app.microphone.snapshot(),
     };
   };

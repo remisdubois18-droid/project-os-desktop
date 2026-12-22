@@ -8,6 +8,7 @@
  * commentaires, listes, temps…), et remplace dans le journal le contenu des événements qui le concernent par un jeton : le journal
  * garde son ordre et ses lignes (seq, date, auteur, nature de l'action), plus le texte effacé.
  */
+import type { ProjectFolderRemovalReport } from '../contracts/project-folder';
 
 /** Genre d'objet de la corbeille : élément d'un projet (`item`), point d'avancement (`report`), sondage (`survey`). */
 export type TrashKind = 'item' | 'report' | 'survey';
@@ -59,6 +60,8 @@ export interface ProjectPurgeResult {
   files: number;
   /** Fichiers qui n'ont pas pu être retirés (verrouillés par une autre application) : chemins relatifs à l'espace. */
   filesLeft: string[];
+  /** Dossier du projet (D-485), s'il en avait un : ce qui a pu en être retiré. */
+  projectFolder?: ProjectFolderRemovalReport;
 }
 
 /** Jeton posé dans `events.data` d'un événement effacé ; `changes` devient `[]`. */

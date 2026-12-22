@@ -15,10 +15,10 @@
  * Arbre (FINITIONS-D280 F2) : sous-éléments en retrait, barre d'un parent calculée (`gantt-model.ts`), jamais déplacée (souris et clavier refusés, dit
  * par une phrase) ; plier et déplier par un bouton (`GanttFold`), état de l'écran seulement ; aucun raccourci nouveau.
  */
+import { Sign } from '../../../components/icons';
 import { MoreHelp } from '../../../components/MoreHelp';
 import { ReadFailed } from '../../../components/query-state';
 import { Gantt, type IApi, type ITask } from '@svar-ui/react-gantt';
-import '@svar-ui/react-gantt/style.css';
 import './gantt-recalc.css';
 import './gantt-plan.css';
 import './gantt-actual.css';
@@ -916,7 +916,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                             )}
                             {canEdit && (
                               <button type="button" className="btn btn-link btn-sm" onClick={() => removeLink(l.id, l.pred, l.succ, effectiveTiming(l))} disabled={busy} aria-label={M.REMOVE_LINK(refOf(l.pred))}>
-                                ×
+                                <Sign kind="no" />
                               </button>
                             )}
                             {editing?.linkId === l.id && (

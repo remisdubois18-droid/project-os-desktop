@@ -53,7 +53,7 @@ Constats déplacés par rapport au plan du rapport, pour éviter deux chantiers 
 Studio assistant), NOV-16 (Navigation → Premiers pas), FSE-13 (Installation → Qualité du code, tranche 1), FDP-15
 (partagé : verrou → Fiabilité, « Votre nom » → Premiers pas), NOV-10 point 3 (→ Navigation), EFC-05 montée d'Electron
 (Composants tiers → Essais et fabrication). RCI-13 est retiré : contredit par la contre-vérification (l'essai témoin
-`tests/unit-web/ui-sombre-clair-identique.test.ts:113` échoue quand l'historique manque).
+« thème clair identique » échouait quand l'historique manquait ; il est remplacé depuis par le contrôle de la charte).
 
 ## Chantiers gardés pour plus tard
 
@@ -111,6 +111,7 @@ Journal du 22/12/2026 (heure universelle), un fil du projet par chantier :
 | `corrections-verification` | session_01FeHsbkCygiVY2DGjFY125M | 17 h 06 | 9cef1e5d7 |
 | `corrections-donnees`, `corrections-ecrans` | un fil chacun | 17 h 27 | 345be767c |
 | `dossiers-projet-1`, `essai-dossier-partage` | un fil chacun | 18 h 02 | 1605a58e3 et 432ed8df1 |
+| `cle-secours` | session_01FeHsbjdKd4WgjiUQSDHwrp | 18 h 53 | 4b29c8982 |
 
 Résultat de la vérification (demande 181, `VERIFICATION.md`) : 120 lignes contrôlées, 82 réglées, 27 en partie, 1 non réglée
 (STU-04), 8 écartées par décision, 2 confiées ailleurs. Défauts trouvés V-01 à V-23, répartis entre `corrections-verification`
@@ -132,7 +133,7 @@ Tranches de la section 10 de l'étude, dans l'ordre prévu :
 | `dossiers-projet-1` | Contrat du dossier, ses états ; documents, comptes rendus et pièces jointes lisibles dans le dossier, déplacés et ramenés (2, 3) | Rien | Opus 5.6, élevé |
 | `essai-dossier-partage` | Essai automatique sur un vrai partage Windows, sans le poste du propriétaire | Rien | Opus 5.6, moyen |
 | `cle-secours` | Clé de secours à imprimer, pour l'Espace de travail d'abord (8, FDP-11) | `corrections-verification` intégré (même fichier de clé) | Opus 5.6, élevé |
-| `etat-depose` | Clé du projet, état déposé, dépôt automatique, « tenu par » (4, 5) | `dossiers-projet-1`, `essai-dossier-partage` | Opus 5.6, élevé |
+| `etat-depose` | Clé du projet, état déposé, dépôt automatique, « tenu par » (4, 5), en deux demandes | `dossiers-projet-1` étape B et `cle-secours` dans `main` (l'étape C ne touche pas les mêmes fichiers) | Opus 5.6, élevé |
 | `sauvegarde-ensemble` | Sauvegarde et restauration de l'ensemble, dernière copie jamais retirée (7) | `dossiers-projet-1` | Opus 5.6, élevé |
 | `magasin-chiffre` | Anciennes versions chiffrées et gardées une fois (9) | `etat-depose` pour la clé | Opus 5.6, élevé |
 | `reprise-projet` | Reprendre un projet depuis son dossier (6) | `etat-depose` | Opus 5.6, élevé |
@@ -232,9 +233,13 @@ ensemble sur une branche d'intégration, vérifiée par GitHub avant fusion) :
 | n° 183 | Accessibilité : grand zoom, repères, clavier, taille du texte (DSA-01 à 05, 08 à 12, 14 à 17, 23 ; ERG-04, 18) | Fusionnée le 22/12 par la demande 182 (059e039fa), relue par la coordination (code, écrans à 100, 150, 200 et 400 %). Conformité non déclarée : contrôle RGAA et lecteur d'écran à faire par une personne | D-484 |
 | n° 184 | Défauts sérieux de la vérification (V-01, V-02, V-03, V-09, essai de V-22) | Fusionnée le 22/12 par la demande 182 (059e039fa), code relu en entier par la coordination. Non essayé sur un vrai partage réseau | D-486 |
 | n° 185 | Défauts d'écran et de parcours de la vérification (V-05, 06, 10, 12, 14 à 22) | Fusionnée le 22/12 par la demande 182 (059e039fa), code relu en entier par la coordination. Non essayé sur un vrai Windows | aucune |
-| n° 185, suite | Deux refus du passage Windows 51112944383 : phrases du convertisseur absent, fichiers tenus relus application fermée | Assemblée le 22/12, relue ; à confirmer par le prochain passage Windows | aucune |
-| n° 187 | Données et sauvegardes (V-04, 07, 08, 11, 13, essais de V-22, suite de V-09) | Assemblée le 22/12, code relu en entier par la coordination. Non essayé sur un vrai Windows ni sur un vrai partage réseau | D-487 |
-| n° 186, étape A | Dossier propre à un projet : contrat, fiche d'identité, états, choix et reprise du dossier, sans écran | Assemblée le 22/12, code relu en entier, contrat accepté ; l'étape B continue sur la même demande | D-485 |
+| n° 185, suite | Deux refus du passage Windows 51112944383 : phrases du convertisseur absent, fichiers tenus relus application fermée | Fusionnée le 22/12 par la demande 189 (011d4f985), relue ; à confirmer par le prochain passage Windows | aucune |
+| n° 187 | Données et sauvegardes (V-04, 07, 08, 11, 13, essais de V-22, suite de V-09) | Fusionnée le 22/12 par la demande 189 (011d4f985), code relu en entier par la coordination. Non essayé sur un vrai Windows ni sur un vrai partage réseau | D-487 |
+| n° 190 | Suite de V-01 : anciennes notes de réunion que rien ne peut reprendre, montrées, copiées ou supprimées une à une par la personne | Assemblée le 22/12, code relu en entier par la coordination. Non essayé sur un vrai Windows | D-486 (choix de la coordination, que le propriétaire peut changer) |
+| n° 186, étape A | Dossier propre à un projet : contrat, fiche d'identité, états, choix et reprise du dossier, sans écran | Fusionnée le 22/12 par la demande 189 (011d4f985), code relu en entier, contrat accepté ; l'étape B continue sur la même demande | D-485 |
+| n° 186, étape B | Documents d'un projet dans son dossier : déplacement contrôlé, retour, carte « Dossier du projet », sauvegarde, effacement ; dossiers acceptés sur le poste seulement | Assemblée le 22/12, code relu en entier, cinq corrections demandées puis relues. Non essayé sur un vrai Windows. L'étape C (pièces jointes, comptes rendus) continue | D-485 |
+| n° 191 | Apparence et cohérence visuelle (DSA-06, 07, 13, 18, 19, 21, 22 ; ERG-13, 21 ; NOV-20 ; STU-19 ; RCI-12) | Assemblée le 22/12, code et captures avant et après relus par la coordination. Non essayé sur un vrai Windows | D-488 |
+| n° 192 | Clé de secours à imprimer (FDP-11) | Assemblée le 22/12, chiffrement et code relus par la coordination, après deux relectures d'un relecteur distinct. Ni vraie imprimante ni vrai Windows | D-489 |
 
 Vague 2, réglages d'assemblage faits par la coordination : guide de la sauvegarde (12 caractères de la n° 150 et
 « garder les 10 dernières » de la n° 154 réunis, sans trace de conception, D-466) ; `BackupPage.tsx` (contrôle du mot de

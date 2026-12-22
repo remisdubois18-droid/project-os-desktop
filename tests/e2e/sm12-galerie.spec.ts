@@ -251,7 +251,7 @@ test('(iii) carte : utiliser, ouvrir, copier, plus (nouvelle version, exporter, 
   const c = carte(page, 'Méthode Atelier');
   const dialog = page.getByRole('dialog');
   await expect(c).toContainText('Publiée · version 1.0.0');
-  await expect(c.getByRole('button')).toHaveText(['Utiliser', 'Ouvrir', 'Copier', 'Plus ▾']);
+  await expect(c.getByRole('button')).toHaveText(['Utiliser', 'Ouvrir', 'Copier', 'Plus']);
 
   // Utiliser : la création s'ouvre à l'étape des informations, méthode et version déjà choisies ; « Retour » montre le choix coché.
   await bouton(page, 'Utiliser la version 1.0.0 de « Méthode Atelier »').click();

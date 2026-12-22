@@ -1,4 +1,4 @@
-/** Menu de la colonne (TL2) : « Menu ▾ » dans l'en-tête, entrées d'après le modèle `board-menu.ts`. Absent quand il n'a aucune entrée. */
+/** Menu de la colonne (TL2) : « Menu » dans l'en-tête, entrées d'après le modèle `board-menu.ts`. Absent quand il n'a aucune entrée. */
 import type { ColumnMenuKey } from '../../../../core/domain/board-menu';
 import { MenuButton } from '../../../components/Menu';
 import { COLUMN_ENTRY, COLUMN_MENU_BUTTON, columnMenuName } from './kanban-menu-messages';

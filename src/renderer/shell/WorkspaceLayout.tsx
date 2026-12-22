@@ -11,9 +11,10 @@ import { call } from '../api/client';
 import { useQuery } from '../api/hooks';
 import { Button, ConfirmClose, FormField, Modal } from '../components/ui';
 import { answerClose, dirtyGuards, registerGeneralClosePresenter } from '../components/leave-guard';
-import { MenuIcon } from '../components/icons';
+import { MenuIcon, Sign } from '../components/icons';
 import { NetworkShareNotice } from './NetworkShareNotice';
 import { DeepFolderNotice } from './DeepFolderNotice';
+import { RecoveryGate } from './RecoveryGate';
 import { useToast } from '../components/toast';
 import { PeopleContext, peopleFrom } from '../components/people-context';
 import { PeopleListProvider } from '../features/people/PeopleListProvider'; // RES-PERS
@@ -397,12 +398,12 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             title={menuVisible ? 'Masquer le menu' : 'Afficher le menu'}
             onClick={toggleMenu}
           >
-            <span aria-hidden="true">☰</span> <span className="nav-toggle-label">Menu</span>
+            <Sign kind="menu" /> <span className="nav-toggle-label">Menu</span>
           </button>
           {/* Montré seulement au très grand zoom (accessibilite.css) : la liste s'ouvre alors sous lui. */}
           <button type="button" className="spaces-toggle" ref={partsToggleRef} aria-expanded={partsOpen} aria-controls="spaces-list" onClick={() => setPartsOpen((v) => !v)}>
             {SPACES.find((s) => s.key === space)?.label}
-            <span className="sr-only"> : changer de partie</span> <span aria-hidden="true">▾</span>
+            <span className="sr-only"> : changer de partie</span> <Sign kind="open" />
           </button>
           <ul className="spaces-list" id="spaces-list">
             {SPACES.map((s) => (
@@ -537,6 +538,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           )}
           {workspace.networkShare && <NetworkShareNotice />}
           <DeepFolderNotice directory={workspace.directory} />
+          {/* D-485 : proposée à l'arrivée dans un espace neuf seulement, avant son premier projet. */}
+          <RecoveryGate workspaceId={workspace.id} offerHere={route.kind === 'my-work' && projects.data?.length === 0} />
           <RelayEndNotices />
           {searchOpen && <SearchDialog entries={available} onClose={() => setSearchOpen(false)} />}
           <LentConfirmGate />

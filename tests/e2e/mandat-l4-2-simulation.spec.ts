@@ -111,7 +111,7 @@ test('simuler un arbitrage : report et reprise du retard (A) contre réaffectati
   // Comparaison côte à côte, semaine en cours : 6 j (état actuel), 3 + 2 = 5 j (A), 3 j (B) ; Paul : 0, 0, 3 j.
   const claireWeek = dialog.locator(`[data-scenario-person="Claire"] tr[data-scenario-period="${week}"]`);
   await expect(claireWeek.locator('[data-scenario-col="0"]')).toContainText('6 j');
-  await expect(claireWeek.locator('[data-scenario-col="0"]')).toContainText('▲ surcharge');
+  await expect(claireWeek.locator('[data-scenario-col="0"]')).toContainText('surcharge');
   await expect(claireWeek.locator('[data-scenario-col="1"]')).toContainText('5 j');
   await expect(claireWeek.locator('[data-scenario-col="2"]')).toHaveText('3 j');
   const paulWeek = dialog.locator(`[data-scenario-person="Paul"] tr[data-scenario-period="${week}"]`);
@@ -138,7 +138,7 @@ test('simuler un arbitrage : report et reprise du retard (A) contre réaffectati
   await expect(dialog.locator('[data-scenario-option="A"]')).toContainText(`Reprendre le retard de École Jaurès · ${ancien.ref} Ancien relevé sur 1 semaine`);
   await expect(dialog.locator('[data-scenario-outcome="A"]')).toContainText(`École Jaurès · ${ancien.ref} Ancien relevé : reste en retard repris cette semaine`);
   await expect(claireWeek.locator('[data-scenario-col="1"]')).toContainText('8 j');
-  await expect(claireWeek.locator('[data-scenario-col="1"]')).toContainText('▲ surcharge');
+  await expect(claireWeek.locator('[data-scenario-col="1"]')).toContainText('surcharge');
   await expect(dialog.locator('[data-scenario-person="Claire"] [data-scenario-row="synthese"] [data-scenario-col="1"]')).not.toContainText('en retard');
   await shot(page, 'mandat-l4-2-02-reprise', { hideNotifications: true });
 
