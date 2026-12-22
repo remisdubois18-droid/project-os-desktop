@@ -10,7 +10,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { projectFolderService } from '../../src/backend/modules/projectfolder';
 import { PROBE_HOOKS } from '../../src/backend/modules/projectfolder/probe';
 import { SHARED_FOLDER_RULES } from '../../src/backend/modules/projectfolder/shared-folder-rules';
-import { PROJECT_FOLDER_MARKER, type ProjectFolderMarker } from '../../src/core/contracts/project-folder';
+import { PROJECT_FOLDER_DIRS, PROJECT_FOLDER_MARKER, type ProjectFolderMarker } from '../../src/core/contracts/project-folder';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -244,11 +244,13 @@ describe('états', () => {
 
   // Le compte root écrit partout, et Windows ignore ces droits : cas joué pour un compte ordinaire seulement.
   it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('lecture seule : un dossier protégé', async () => {
-    chmodSync(folder, 0o555);
+    // Un droit retiré à un dossier l'est aussi, sur un serveur de fichiers, à ses sous-dossiers : c'est là que l'application écrit.
+    const all = [folder, ...Object.values(PROJECT_FOLDER_DIRS).map((name) => join(folder, name))];
+    for (const path of all) chmodSync(path, 0o555);
     try {
       expect(await retry()).toMatchObject({ status: 'readOnly', cause: 'noWrite' });
     } finally {
-      chmodSync(folder, 0o755);
+      for (const path of all) chmodSync(path, 0o755);
     }
   });
 

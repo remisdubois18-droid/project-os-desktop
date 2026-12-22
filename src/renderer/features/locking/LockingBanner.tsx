@@ -208,9 +208,9 @@ function Waiting({ items, onChange }: { items: readonly UnsavedWaiting[]; onChan
       {shown
         .filter((w) => w.mine)
         .map((w) => (
-          <section key={w.id} className="banner banner-info unsaved-copy" aria-label="Texte laissé sur un autre poste" data-unsaved-waiting="mine">
+          <section key={w.id} className="banner banner-info unsaved-copy" aria-label="Texte laissé sur un autre ordinateur" data-unsaved-waiting="mine">
             <p>
-              <strong>Vous avez laissé un texte non enregistré sur un autre poste</strong>, le {moment(w.at)}. Reprenez-le ici, ou retrouvez-le là-bas.
+              <strong>Vous avez laissé un texte non enregistré sur un autre ordinateur</strong>, le {moment(w.at)}. Reprenez-le ici, ou retrouvez-le là-bas.
             </p>
             <p className="unsaved-copy-actions">
               <Button size="sm" disabled={busy} onClick={() => claim(w.id)}>
