@@ -8,7 +8,7 @@
 import { expect, test } from '@playwright/test';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
+import { ensureTestVault, launch, remplacerReglage, sandbox, type Sandbox } from './app';
 import { openWorkspaceDbWithPassword } from '../helpers/backend';
 import { rubrique } from './helpers/espaces';
 import { autresGestes } from './helpers/autres-gestes';
@@ -123,7 +123,7 @@ test('FSE-02 : sauvegarde programmée en retard dite en tête, puis rattrapée a
       e.configuredAt = ilYa3Jours;
       e.lastSuccessAt = ilYa3Jours;
     }
-    writeFileSync(fichier, JSON.stringify(data));
+    remplacerReglage(fichier, data);
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace en retard');
