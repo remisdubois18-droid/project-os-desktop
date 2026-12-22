@@ -8,16 +8,17 @@
 import type * as Fs from 'node:fs';
 import type * as Promesses from 'node:fs/promises';
 
-export const partage: { racine: string; coupe: boolean; /** Coupe au n-ième appel qui touche le partage. */ coupeAu: number; /** Fichier ouvert ailleurs. */ tenu: string; appels: string[] } = {
+export const partage: { racine: string; coupe: boolean; /** Coupe au n-ième appel qui touche le partage. */ coupeAu: number; /** Fichier ouvert ailleurs. */ tenu: string; appels: string[]; /** Appels venus d'ailleurs que du programme à part (`src/backend/shared`). */ directs: string[] } = {
   racine: '',
   coupe: false,
   coupeAu: 0,
   tenu: '',
   appels: [],
+  directs: [],
 };
 
 export function retablirPartage(): void {
-  Object.assign(partage, { racine: '', coupe: false, coupeAu: 0, tenu: '', appels: [] });
+  Object.assign(partage, { racine: '', coupe: false, coupeAu: 0, tenu: '', appels: [], directs: [] });
 }
 
 const erreur = (code: string, syscall: string, path: string) => Object.assign(new Error(`${code}: ${syscall} '${path}'`), { code, syscall, path });
@@ -28,6 +29,7 @@ const dessous = (v: unknown): v is string => partage.racine !== '' && typeof v =
 
 const passe = (nom: string, sur: string): void => {
   partage.appels.push(nom);
+  if (!/[\\/]src[\\/]backend[\\/]shared[\\/]/.test(new Error().stack ?? '')) partage.directs.push(`${nom} ${sur}`);
   if (partage.coupeAu > 0 && partage.appels.length >= partage.coupeAu) partage.coupe = true;
   if (partage.coupe) throw erreur('UNKNOWN', nom, sur);
 };
@@ -81,6 +83,11 @@ export function partageFs(real: typeof Fs): typeof Fs {
       return r;
     }, vrai);
   }
+  const natif = (p: string) => {
+    if (dessous(p)) passe('realpathSync.native', p);
+    return real.realpathSync.native(p);
+  };
+  Object.assign(faux.realpathSync as object, { native: natif });
   // `existsSync` ne lève jamais : il dit « absent » d'un partage coupé, comme le vrai.
   faux.existsSync = (p: string) => !(dessous(p) && partage.coupe) && real.existsSync(p);
   faux.default = faux;

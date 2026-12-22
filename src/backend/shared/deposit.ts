@@ -34,8 +34,8 @@ export interface Deposit {
   source: string;
   dir: string;
   name: string;
-  /** Droits du fichier (sans effet sous Windows). */
-  mode: number;
+  /** Droits du fichier (sans effet sous Windows) ; absent : ceux d'un fichier ordinaire. */
+  mode?: number | undefined;
   /** Le dossier est créé s'il manque, et retiré si rien n'a pu y être posé. */
   create: boolean;
   /** Essais seulement (une fonction ne traverse pas un message) : avant la première écriture, puis juste avant la publication. */

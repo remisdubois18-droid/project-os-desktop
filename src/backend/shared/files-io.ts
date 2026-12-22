@@ -66,7 +66,7 @@ async function readThrough(path: string, use: (chunk: Buffer) => Promise<void>, 
   if (opened === null) return null;
   const { file, st } = opened;
   try {
-    if (st.size > maxBytes) throw new PosError('VALIDATION', 'Ce fichier est trop gros.', { path, size: Number(st.size) });
+    if (st.size > maxBytes) throw new PosError('VALIDATION', 'Ce fichier est trop gros.', { tooBig: true, path, size: Number(st.size) });
     const hash = createHash('sha256');
     const buffer = Buffer.allocUnsafe(CHUNK);
     let size = 0;

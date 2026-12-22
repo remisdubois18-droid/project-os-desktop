@@ -77,7 +77,7 @@ function alive(pid: number): boolean {
 
 /**
  * Retire de `folder` les restes d'écritures interrompues de ce poste, et rien d'autre : ni le provisoire d'un autre poste, ni celui d'un
- * programme qui tourne encore, ni un fichier de la personne. Le dossier n'est parcouru qu'une fois par lancement ; les restes de ce
+ * programme qui tourne encore, ni un fichier de la personne. Le dossier n'est parcouru qu'une fois par lancement, sauf reste d'un programme pas encore fini ; les restes de ce
  * programme-ci, connus par leur chemin, sont repris aussi dans ses sous-dossiers. Ne lève jamais.
  */
 export function sweepLeftovers(folder: string): void {
@@ -88,13 +88,20 @@ export function sweepLeftovers(folder: string): void {
   }
   if (swept.has(folder)) return;
   try {
+    let later = false;
     for (const name of readdirSync(folder)) {
       const own = OWN.exec(name);
-      if (own?.[1] !== STATION || alive(parseInt(own[2]!, 36))) continue;
+      if (own?.[1] !== STATION) continue;
+      const pid = parseInt(own[2]!, 36);
+      if (alive(pid)) {
+        // Programme arrêté qu'un serveur muet retient encore : son reste sera retiré à un passage suivant.
+        if (pid !== process.pid) later = true;
+        continue;
+      }
       const path = join(folder, name);
       if (lstatSync(path).isFile()) removeTemporary(path);
     }
-    swept.add(folder);
+    if (!later) swept.add(folder);
   } catch {
     /* dossier illisible à cet instant : l'écriture qui suit le dira, et la recherche sera refaite */
   }
