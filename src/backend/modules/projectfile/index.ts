@@ -17,7 +17,9 @@ import { inspectionForDisplay, verifyProjectFile } from './verify';
 import { applyProjectFile } from './apply';
 import { projectfileMigrations } from './migrations';
 import { extendRelay, givePreview, giveProject, handBackProject, listRelays, reclaimRelay } from './relay';
+import { RELAY_LINE, settleRelayFile } from './relay-file';
 import { takeProject } from './take';
+import { pendingWritesOf } from '../../workspace/pending-writes';
 import { resolve } from 'node:path';
 import { displayText } from '../../../core/domain/project-file';
 import { confirmLentWrite, handedBackOf, lentWriteGate } from './lent-guard';
@@ -29,6 +31,7 @@ export const projectfileModule: BackendModule = {
   migrations: projectfileMigrations,
   // `project_file_out` : trace du dépôt, propre au poste (F2) ; ni le fichier du projet, ni la tête d'historique, ni la relation ne la portent.
   replication: { uncapturedMethods: ['projectfile.*'], stationTables: ['project_relays', 'project_signers'], stationEventKinds: ['project_file_out', 'project_relay_out', 'project_signer_out'] },
+  onSessionOpen: (session) => pendingWritesOf(session).handle(RELAY_LINE, (line, writes) => settleRelayFile(session, line, writes)),
   lentWriteGate,
   handedBackOf,
   createHandlers: (ctx): Handlers<keyof ProjectFileApi & string> => ({
