@@ -1,0 +1,34 @@
+/**
+ * Module backend « projectfolder » — responsable : chantier dossiers-projet-1 (D-485). Migrations : `projectfolder.NNNN_nom`, tables
+ * propres au poste. Méthodes d'API : `projectfolder.*` (contrat : src/core/contracts/api/projectfolder.ts).
+ */
+import type { ProjectfolderApi } from '../../../core/contracts/api/projectfolder';
+import type { WorkspaceSession } from '../../workspace/session';
+import type { BackendModule, Handlers, ModuleContext } from '../types';
+import { LocationGate } from './location';
+import { projectfolderMigrations } from './migrations';
+import { ProjectFolderService } from './service';
+
+/** Un seul pour tout le processus : les fils du disque sont communs à tous les Espaces de travail ouverts tour à tour. */
+const gate = new LocationGate();
+
+export const projectFolderService = (s: WorkspaceSession): ProjectFolderService => s.service('projectfolder', () => new ProjectFolderService(s, gate));
+
+function createProjectfolderHandlers(ctx: ModuleContext): Handlers<keyof ProjectfolderApi & string> {
+  const svc = () => projectFolderService(ctx.requireSession());
+  return {
+    'projectfolder.state': (p) => svc().state(p.projectId),
+    'projectfolder.list': () => svc().list(),
+    'projectfolder.check': (p) => svc().check(p.projectId, p.folderPath),
+    'projectfolder.relocate': (p) => svc().relocate(p.projectId, p.folderPath, p.takeOver === true),
+    'projectfolder.restoreMarker': (p) => svc().restoreMarker(p.projectId),
+  };
+}
+
+export const projectfolderModule: BackendModule = {
+  id: 'projectfolder',
+  migrations: projectfolderMigrations,
+  createHandlers: createProjectfolderHandlers,
+  // Le chemin d'un dossier ne vaut que sur ce poste : jamais dans le fichier d'un projet, ni dans un export.
+  replication: { stationTables: ['project_folders'], uncapturedMethods: ['projectfolder.*'] },
+};

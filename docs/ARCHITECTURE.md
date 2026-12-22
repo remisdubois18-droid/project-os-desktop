@@ -141,6 +141,8 @@ configuré dans le Studio ne demande aucune migration de schéma.
   verrou `.project-os.lock` pendant l'ouverture.
 - SQLite chiffré (SQLite3 Multiple Ciphers via `better-sqlite3-multiple-ciphers`, module natif précompilé, D-315) derrière
   le port `Db` (`src/backend/db/sqlite.ts`), seul moteur de base ; `node:sqlite` est refusé dans `src/` (D-342) ; clé par espace : `src/backend/workspace/keys.ts`, `docs/formats/WORKSPACE_KEY.md`.
+- Un projet peut avoir son propre dossier, hors de l'espace (D-485, contrat et états seulement pour l'instant) : module `projectfolder`,
+  fiche d'identité et règles : `docs/formats/FICHE_DOSSIER_PROJET.md`.
 - `journal_mode = DELETE` et `synchronous = FULL` : durabilité maximale et fonctionnement sur lecteur réseau
   (le mode WAL y est déconseillé) ; `foreign_keys = ON` ; `quick_check` à chaque ouverture.
 - **Migrations par module**, identifiants `module.NNNN_nom`, jamais modifiées après livraison. Un espace contenant une

@@ -228,7 +228,7 @@ Les 15 constats majeurs :
 
 Suite donnée au 22/12/2026 : V-01, V-02, V-03, V-09 et le premier point de V-22 corrigés par la demande 184 ; V-05, V-06, V-10, V-12, V-14, V-15,
 V-17 à V-20, les points d'écran de V-21 et les deux derniers de V-22 corrigés par la demande 185, V-16 déjà réglé par D-478 et gardé par un
-parcours ; V-04, V-07, V-08, V-11, V-13 et le reste de V-22 confiés à `corrections-donnees`. Restent sans chantier : WebRTC en TCP et contrôle
+parcours ; V-04, V-07, V-08, V-11, V-13 et le reste de V-22 corrigés par la demande 187. Restent sans chantier : WebRTC en TCP et contrôle
 d'empreinte de Java et du moteur de transcription (V-21). Le texte ci-dessous décrit l'état trouvé, avant ces corrections.
 
 ### Sérieux : donnée lisible, accès perdu ou effacement non voulu
@@ -261,6 +261,7 @@ Reproduit par l'API réelle, deux postes simulés.
 - Geste : laisser passer une échéance ; depuis le bandeau, ouvrir le réglage, passer de 10 à 9 copies, enregistrer.
 - Résultat : le bandeau disparaît, aucune sauvegarde n'est faite avant l'échéance suivante (une semaine dans l'essai).
 - Cause : `backup/schedule.ts:1191-1212`. Contournement : « Sauvegarder maintenant ».
+- Corrigé (demande 187) : essai `tests/integration/audit2112-sauvegarde-en-retard.test.ts`.
 
 **V-05. La note d'un point « incertain » manque dans le compte rendu validé** (NOV-07). Reproduit dans l'application. Antérieur à l'audit.
 - Geste : méthode « Agile itératif », réunion de planification ; écrire une note, cocher « Point incertain », valider le compte rendu.
@@ -278,11 +279,13 @@ Reproduit par l'API réelle, deux postes simulés.
 - Geste : « Aperçu fidèle (PDF) », puis « Changer d'espace » avant la fin.
 - Résultat : le PDF s'écrit dans le dossier temporaire après la fermeture. D'après le code, le lancement suivant l'enlève.
 - Cause : `documents/conversions.ts:194`.
+- Corrigé (demande 187) : essai `tests/integration/audit2112-apercu-espace-ferme.test.ts`.
 
 **V-08. Une saisie mise à l'abri est montrée à une autre personne** (FDP-04). Reproduit par l'API réelle, deux postes simulés.
 - Geste : Alice écrit, l'espace se verrouille ; Bob, qui connaît le mot de passe, ouvre le même espace.
 - Résultat : le bandeau dit à Bob « Vous étiez en train d'écrire » et montre le texte d'Alice. L'auteur n'est pas gardé
   (`LockingBanner.tsx:46`, `ui/unsaved.ts:18-30`).
+- Corrigé (demande 187, D-487) : essai `tests/integration/fdp04-verrouillage-espace.test.ts`.
 
 **V-09. Un poste évincé peut de nouveau écrire quand l'autre a fermé** (FSE-01, RCD-02). Reproduit par l'API réelle.
 - Geste : B reprend l'espace de A, travaille, ferme ; A écrit.
@@ -300,6 +303,7 @@ Reproduit par l'API réelle, deux postes simulés.
 - Geste : deux mises à jour réussies, puis une troisième ratée deux fois avant de réussir.
 - Résultat : les trois copies gardées montrent le même état ; les deux plus anciennes sont effacées. L'état d'avant la dernière mise à jour est
   toujours gardé.
+- Corrigé (demande 187) : essai `tests/integration/audit2112-copies-securite.test.ts`.
 
 **V-12. Le texte « À quels projets s'applique-t-elle ? » se perd sans avertissement** (STU-02). Reproduit dans l'application.
 - Geste : « Créer ma méthode », remplir le nom et ce seul texte, « Préciser davantage ».
@@ -309,6 +313,7 @@ Reproduit par l'API réelle, deux postes simulés.
 
 **V-13. Une saisie retrouvée ne dit pas à quel élément elle appartient** (FDP-04). Reproduit. Elle donne le nom du projet et du champ, pas celui de
 l'action ; « Ouvrir la page » n'ouvre pas la fiche (`LockingBanner.tsx:14-21`).
+Corrigé (demande 187) : essai `tests/unit-web/fdp04-mise-a-l-abri.test.ts`.
 
 **V-14. Le lieu de traitement manque avant deux envois** (FDP-07). Voix : reproduit en essai d'écran (`TranscribeStep.tsx:162-182`). Résumé de compte
 rendu : lu (`MinutesAiSummary.tsx:116-119`). `NOUVEAUTES.md` l'annonce dans chaque aperçu.
@@ -352,6 +357,8 @@ par phases ; 107 fiches sur 132 dépassent la limite de l'essai, qui mesure l'an
 
 **V-23. Aucune recette Windows verte depuis les corrections.** La dernière terminée (passage 51081609176) a 129 parcours en échec sur 919, surtout à cause de
 l'outil d'essai, corrigé depuis (demandes 177 et 179). Une nouvelle recette (51112944383) était en cours pendant ce contrôle : son résultat est à lire.
+Résultat lu le 22/12 à 18 h 35 (heure universelle) : installation et transcription réussies, 930 parcours verts, 2 refusés, corrigés depuis par la suite de la
+demande 185. Il manque encore un passage sur l'ensemble assemblé.
 
 ## Effets de bord entre corrections
 
