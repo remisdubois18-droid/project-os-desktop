@@ -45,7 +45,7 @@ compte, et ne sont **pas** retrouvés après une fermeture complète de l’appl
 ## Créer et modifier des actions
 
 Onglet **Actions**, **+ Action** : **Titre**, **Responsable**, **Début**, **Échéance**, **Priorité**, puis **Créer**.
-L’action reçoit une référence (A-1). Les autres types (décision, réunion, livrable…) se créent par le bouton **Autre… ▾** placé à côté (Échap ferme le menu).
+L’action reçoit une référence (A-1). Les autres types (décision, réunion, livrable…) se créent par le bouton **Autre…** placé à côté (Échap ferme le menu).
 
 ![Liste des actions](images/03-liste.webp)
 
@@ -270,7 +270,7 @@ Le tableau a deux menus, atteignables au clavier (Tab jusqu’au bouton, Entrée
 circuler, Échap pour fermer, le focus revient au bouton) et à la souris. **« Filtrer » et « Exporter » ne sont pas
 dans ces menus** : ils restent dans la barre du tableau et celle de la vue.
 
-- **Menu de la colonne** (bouton **Menu ▾** dans l’en-tête de chaque colonne) : **Renommer la colonne** (vous pouvez aussi cliquer
+- **Menu de la colonne** (bouton **Menu** dans l’en-tête de chaque colonne) : **Renommer la colonne** (vous pouvez aussi cliquer
   sur le nom : Entrée enregistre, Échap annule, quitter le champ enregistre si le nom est valide), **Ajouter une carte en haut**
   (même formulaire que l’ajout en bas : titre, type, fiche complète si un champ est obligatoire, confirmation si la colonne est
   à sa limite ; la carte est d’abord créée, puis mise en tête de la colonne — si la seconde étape échoue, elle reste en bas et
@@ -648,7 +648,7 @@ l’archive d’une carte (toutes les vues Kanban du projet la masquent).
 
 ### Archiver une colonne, tout archiver, tout déplacer, la colonne des cartes nouvelles
 
-Quatre gestes du **menu de la colonne** (bouton **Menu ▾**), tous au clavier comme à la souris. Ils rangent ; **aucun ne change une
+Quatre gestes du **menu de la colonne** (bouton **Menu**), tous au clavier comme à la souris. Ils rangent ; **aucun ne change une
 étape, l’avancement du projet, le tableau de bord, les rappels du projet ni la clôture**, et ils n’écrivent rien dans les cartes
 (ni révision, ni date de modification). Une colonne archivée, comme une carte archivée, **reste dans le projet** : ses cartes comptent encore
 dans « N éléments », le cockpit et le portefeuille. Les mots sont toujours accompagnés de l’objet : « Archiver la colonne », « Archiver toutes
@@ -792,7 +792,7 @@ n’est pas gardée. Jusqu’à 50 cartes à la fois. »
 
 ### Copier un tableau et garder des modèles de tableau
 
-Le menu du tableau (« Menu du tableau ▾ ») offre, pour un **tableau libre** (un projet de la méthode « Tableau libre »), deux entrées :
+Le menu du tableau (« Menu du tableau ») offre, pour un **tableau libre** (un projet de la méthode « Tableau libre »), deux entrées :
 « Copier le tableau… » et « Garder comme modèle de tableau… ». Un projet clos ou archivé se copie aussi (c’est une lecture : le projet d’origine n’est pas modifié). Un projet qui suit
 une méthode (avec des étapes, des risques, un budget…) ne se copie pas de cette façon.
 
@@ -1138,7 +1138,7 @@ logiciel à jour et de refaire le fichier.
 
 **Sous-éléments (Gantt en arbre).** Quand des éléments du Planning ont des sous-éléments (voir « Sous-éléments et découpage du projet »), le Gantt les montre en arbre : chaque parent est suivi de ses sous-éléments, **en retrait** dans la liste sous le diagramme, et une phrase le rappelle au-dessus du diagramme. Entre frères, l'ordre reste celui du Gantt (numéro de la référence). La **barre d'un parent est calculée** à partir de ses sous-éléments : début le plus tôt, fin la plus tardive, sous-éléments annulés exclus (même règle que la colonne « Dates cumulées » de la vue Arbre). Elle est dessinée à part (barre sombre aux bouts en crochet) et, dans la liste, la colonne « Fin » dit « dates calculées des sous-éléments » avec les **dates propres** du parent (celles de sa fiche, ou « sans dates propres »). Quand ces dates propres ne couvrent pas les sous-éléments, la barre et la liste portent la mention **« dates propres plus courtes »**. Ces dates calculées ne sont **jamais écrites** dans le parent. La barre d'un parent **ne se déplace pas et ne s'allonge pas** : à la souris comme au clavier (Alt + flèches, Alt + Maj + flèches), le geste est refusé, rien n'est écrit, et une phrase dit de changer les dates des sous-éléments, ou les dates propres du parent dans sa fiche. Un parent sans aucune date (ni propre, ni sous-élément daté) est listé sous « Non planifiés ».
 
-Un bouton **▾ / ▸** devant chaque parent plie ou déplie ses sous-éléments (atteignable au clavier : Tab, puis Entrée ou Espace ; il dit « Replier R-12 » ou « Déplier R-12 » et s'il est ouvert). Le pli ne vaut que pour l'écran ouvert : il n'est enregistré nulle part. La barre d'un parent plié reste celle de tous ses sous-éléments. Aucun raccourci nouveau : abaisser ou remonter un élément se fait dans la vue Arbre de la Liste, pas dans le Gantt. Avec le filtre, un élément retenu garde ses parents visibles, marqués « hors filtre » ; la barre d'un parent reste celle de tous ses sous-éléments, filtrés ou non.
+Un bouton en forme de chevron devant chaque parent plie ou déplie ses sous-éléments (atteignable au clavier : Tab, puis Entrée ou Espace ; il dit « Replier R-12 » ou « Déplier R-12 » et s'il est ouvert). Le pli ne vaut que pour l'écran ouvert : il n'est enregistré nulle part. La barre d'un parent plié reste celle de tous ses sous-éléments. Aucun raccourci nouveau : abaisser ou remonter un élément se fait dans la vue Arbre de la Liste, pas dans le Gantt. Avec le filtre, un élément retenu garde ses parents visibles, marqués « hors filtre » ; la barre d'un parent reste celle de tous ses sous-éléments, filtrés ou non.
 
 Les liens ne changent pas : un lien vers ou depuis un parent reste une flèche, comme avant. Le **chemin critique et les marges** se calculent toujours sur les **dates propres** de chaque élément, parent compris : la durée, les marges et « critique » de la ligne d'un parent sont celles de ses dates propres, pas de sa barre calculée. Un parent **successeur** d'un lien voit ses **dates propres repoussées** comme tout successeur ; sa **barre affichée reste celle de ses sous-éléments**, qui, eux, ne sont pas repoussés par ce lien. Un projet sans sous-élément s'affiche exactement comme avant.
 

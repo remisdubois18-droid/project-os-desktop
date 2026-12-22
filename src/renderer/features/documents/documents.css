@@ -38,9 +38,7 @@
 .documents-issues li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .documents-dirty { color: var(--warning); font-style: italic; }
 .documents-ok { color: var(--success); }
-.documents-ok::before { content: '✓ '; }
 .documents-ko { color: var(--danger); font-weight: var(--weight-strong); }
-.documents-ko::before { content: '✗ '; }
 .documents-preview { border: 1px solid var(--border); border-radius: 6px; padding: 12px 16px; background: var(--paper); color: var(--paper-text); max-height: 420px; overflow: auto; font-family: Georgia, 'Times New Roman', serif; }
 .documents-preview p { margin: 0 0 6px; white-space: pre-wrap; }
 .documents-preview-truncated { margin: 0 0 8px; padding: 6px 10px; border-left: 3px solid var(--warning); background: var(--warning-soft); }

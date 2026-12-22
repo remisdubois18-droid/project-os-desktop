@@ -21,6 +21,7 @@ import { MoreHelp } from '../components/MoreHelp';
 import { PasswordStrength } from '../components/password-strength';
 import { WORKSPACE_PASSWORD_MIN, workspacePasswordProblem } from '../../core/domain/workspace-password';
 import { PASSWORD_FORGOTTEN_TEXT } from '../../core/ui/how-to';
+import { Sign } from '../components/icons';
 
 /** Ouverture refusée parce qu'un fichier de document manque dans l'espace (P4D) : peut être un dossier partagé non réglé. */
 function missingDocumentsFile(e: { code: string; details?: unknown }): boolean {
@@ -618,7 +619,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
         {/* S1 (D-431) : le dossier est proposé d'office, « Se souvenir » reste décoché ; tout se change ici, replié. Une erreur
             sur le dossier rouvre ce bloc. « Votre nom » est sorti du bloc (NOV-10, choix du propriétaire du 21/12/2026). */}
         <details className="welcome-more welcome-options" data-create-options open={optionsOpen} onToggle={(e) => setOptionsOpen((e.currentTarget as HTMLDetailsElement).open)}>
-          <summary>Changer l’emplacement</summary>
+          <summary><Sign kind="closed" /> Changer l’emplacement</summary>
           <FormField label="Dossier de l’espace" htmlFor="ws-dir" required hint="Le dossier sera créé s’il n’existe pas ; il doit être vide." error={fieldErrors['ws-dir']}>
             <div className="input-row">
               <input
@@ -656,7 +657,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const others = (
     <details className="welcome-more welcome-others" data-welcome-others>
       {/* Premier lancement : la sauvegarde a son lien sous la carte (FSE-15), le bloc replié ne sert plus qu'à ouvrir un espace. */}
-      <summary>{hasRecent || prompting ? 'Ouvrir un autre espace ou en créer un' : 'J’ai déjà un espace'}</summary>
+      <summary><Sign kind="closed" /> {hasRecent || prompting ? 'Ouvrir un autre espace ou en créer un' : 'J’ai déjà un espace'}</summary>
       <div className="welcome-grid">
         {prompting && recentCard}
         {openCard}
@@ -724,7 +725,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
             {/* NOV-23 : dès qu'un essai est refusé, ce qu'on peut faire en cas d'oubli ; déplié d'office au cinquième essai. */}
             {openFailures > 0 && (
               <details className="welcome-more" data-password-forgotten open={openFailures >= FORGOTTEN_OPEN_AFTER || undefined}>
-                <summary>Mot de passe oublié ?</summary>
+                <summary><Sign kind="closed" /> Mot de passe oublié ?</summary>
                 <p>{PASSWORD_FORGOTTEN_TEXT}</p>
                 <p>
                   <Button size="sm" onClick={() => setRestoring(true)} disabled={busy}>

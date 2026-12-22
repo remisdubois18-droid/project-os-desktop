@@ -21,6 +21,7 @@ import { ProgressChart } from './ProgressChart';
 import { groupTotals, matchesGroups, NO_GROUP } from '../../../core/portfolio/programs';
 // BAO-7, étape 3 (CH-259, ajout) : colonne « Météo » de « Détails par projet » (lecture et cellule : fichier de BAO-7).
 import { PortfolioWeatherCell, usePortfolioWeather, type PortfolioWeatherData } from './PortfolioWeather';
+import { Sign } from '../../components/icons';
 
 const refsTitle = (row: PortfolioProjectRow, items: PortfolioItemRef[]) => items.map((i) => `${qualifiedRef(row, i.ref)} ${i.title}${i.date ? ` (${formatDateFr(i.date)})` : ''}`).join('\n');
 
@@ -130,7 +131,7 @@ function PriorityRow({ row }: { row: PortfolioProjectRow }) {
           )}
           {row.dependencyConflicts > 0 && (
             <SourceLink projectId={row.projectId} tab={row.tabs.dependencies} label={`${plural(row.dependencyConflicts, 'dépendance en conflit', 'dépendances en conflit')} — ouvrir les dépendances du projet ${row.name}`} testId="dependencies">
-              ⚠ {plural(row.dependencyConflicts, 'dépendance en conflit', 'dépendances en conflit')}
+              <Sign kind="warning" /> {plural(row.dependencyConflicts, 'dépendance en conflit', 'dépendances en conflit')}
             </SourceLink>
           )}
         </div>
@@ -281,7 +282,7 @@ function DetailRow({ row, weather }: { row: PortfolioProjectRow; weather: Portfo
       </td>
       <td className="portfolio-num">
         <SourceLink projectId={row.projectId} tab={row.tabs.dependencies} label={`${plural(row.dependencyConflicts, 'dépendance en conflit', 'dépendances en conflit')} — ouvrir les dépendances du projet ${row.name}`} testId="dependencies">
-          {row.dependencyConflicts ? <span className="portfolio-alert">⚠ {row.dependencyConflicts}</span> : '0'}
+          {row.dependencyConflicts ? <span className="portfolio-alert"><Sign kind="warning" /> {row.dependencyConflicts}</span> : '0'}
         </SourceLink>
       </td>
       <td className="small">

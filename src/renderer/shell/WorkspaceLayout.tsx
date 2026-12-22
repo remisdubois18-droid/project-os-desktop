@@ -11,7 +11,7 @@ import { call } from '../api/client';
 import { useQuery } from '../api/hooks';
 import { Button, ConfirmClose, FormField, Modal } from '../components/ui';
 import { answerClose, dirtyGuards, registerGeneralClosePresenter } from '../components/leave-guard';
-import { MenuIcon } from '../components/icons';
+import { MenuIcon, Sign } from '../components/icons';
 import { NetworkShareNotice } from './NetworkShareNotice';
 import { DeepFolderNotice } from './DeepFolderNotice';
 import { useToast } from '../components/toast';
@@ -434,7 +434,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             aria-controls="workspace-menu"
             onClick={() => setNavOpen((v) => !v)}
           >
-            Menu ▾
+            Menu <Sign kind="open" />
           </button>
           {banners.length > 0 && (
             <div className="module-banners" data-module-banners="">

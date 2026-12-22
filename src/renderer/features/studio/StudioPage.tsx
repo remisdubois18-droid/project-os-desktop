@@ -348,7 +348,7 @@ export function StudioPage() {
           summary={archiving}
           onClose={() => {
             setArchiving(null);
-            // La carte archivée peut passer dans « Archivées », repliée : le focus revient à « Plus ▾ » s'il est encore là, sinon au titre.
+            // La carte archivée peut passer dans « Archivées », repliée : le focus revient à « Plus » s'il est encore là, sinon au titre.
             pendingFocus.current = { token: lastTrigger.current, wait: false };
           }}
         />

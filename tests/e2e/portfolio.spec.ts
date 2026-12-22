@@ -82,7 +82,7 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await page.getByRole('button', { name: 'Ajouter la dépendance' }).click();
   const row = page.locator('[data-portfolio="depend-de"] tr[data-dependency="A-1->A-1"]');
   await expect(row).toContainText('Projet Infrastructure');
-  await expect(row).toContainText('⚠ Conflit');
+  await expect(row).toContainText('Conflit');
   await expect(row).toContainText(`L’échéance de l’amont A-1 « Installer les serveurs » (projet Infrastructure) (${formatDateFr(upDue)}) dépasse le début de l’aval A-1 « Basculer la messagerie » (projet Messagerie) (${formatDateFr(downStart)}).`);
   await expect(page.locator('[data-portfolio="conflits-projet"]')).toContainText('1 dépendance de ce projet, dont 1 en conflit');
   await shot(page, 'f01-dependances-projet');
@@ -110,7 +110,7 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await expect(mess.locator('[data-portfolio-link="milestone"]')).toContainText(`(${formatDateFr(pastEnd)})`);
   await expect(mess.locator('[data-portfolio-link="milestone"]')).toContainText('Date dépassée');
   await expect(page.locator('[data-total="lateMilestones"]')).toContainText('Messagerie');
-  await expect(mess.locator('[data-portfolio-link="dependencies"]')).toContainText('⚠ 1');
+  await expect(mess.locator('[data-portfolio-link="dependencies"]')).toContainText('1');
   await expect(infra.locator('[data-portfolio-link="budget"]')).toContainText('Prévu 0,00 €');
   await expect(page.locator('[data-total="dependencyConflicts"]')).toContainText('1');
   await expect(page.locator('[data-total="dependencyConflicts"]')).toContainText('Dépendances (« dépend de »)');
@@ -150,7 +150,7 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await mess.locator('[data-portfolio-link="dependencies"]').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Messagerie' })).toBeVisible();
   await expect(rubriqueProjet(page, 'Dépendances')).toHaveAttribute('aria-current', 'page');
-  await expect(page.locator('[data-portfolio="depend-de"]')).toContainText('⚠ Conflit');
+  await expect(page.locator('[data-portfolio="depend-de"]')).toContainText('Conflit');
 
   // Le projet amont voit la dépendance entrante ; résoudre le conflit en avançant l'échéance amont.
   await rubrique(page, 'Projets');
@@ -196,7 +196,7 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await app.close();
   ({ app, page } = await launch(s));
   await rubrique(page, 'Vue d’ensemble');
-  await expect(page.locator('tr[data-project="Messagerie"] [data-portfolio-link="dependencies"]')).toContainText('⚠ 1');
+  await expect(page.locator('tr[data-project="Messagerie"] [data-portfolio-link="dependencies"]')).toContainText('1');
   await expect(page.locator('tr[data-project="Infrastructure"]')).toContainText('Méthode simple');
   await vuePortefeuille(page, 'Charge partagée');
   await expect(page.getByLabel('Capacité de Claire (j par semaine, pour tous les projets)')).toHaveValue('5');

@@ -11,11 +11,12 @@
 .studio-issues { margin: 6px 0 0; padding-left: 18px; }
 .studio-issues .link-button { text-align: left; }
 
-/* SM-10 : liste des problèmes (E09). L'icône est affichée par le style (elle n'est pas dans le texte ni lue). */
+/* SM-10 : liste des problèmes (E09). L'icône double le mot, sans être lue. */
 .studio-problems-count { margin: 0 0 6px; }
 .studio-problem-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .studio-problem { padding-left: 2px; }
-.studio-problem-icon::before { content: attr(data-icon); margin-right: 6px; }
+.studio-problem-blocking > .sign { color: var(--danger); }
+.studio-problem-check > .sign { color: var(--warning); }
 .studio-problem .link-button { text-align: left; }
 .studio-problem .link-button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .studio-publish-blocked { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

@@ -574,7 +574,7 @@ transcription faite sur ce poste. Un fichier .txt sans horodatage donne un seul 
 ### Capturer le micro
 
 Dans le panneau **Transcription**, l’étape **Source du son** propose **Démarrer l’enregistrement** seulement si l’accord est en
-vigueur ou prêt à être donné (notice enregistrée et case cochée). Pendant la capture, « ● Enregistrement en cours » s’affiche,
+vigueur ou prêt à être donné (notice enregistrée et case cochée). Pendant la capture, « Enregistrement en cours » s’affiche,
 avec **Pause**, **Reprendre** et **Arrêter et conserver**. Un retrait d’accord arrête la capture.
 
 **Tester le micro avant la séance.** Dans l'étape **Source du son**, **Tester le micro** ouvre le micro pour 30 secondes au plus,
@@ -603,7 +603,7 @@ l’enregistrement**. Les mêmes règles s’appliquent : rien n’est capté sa
 n’est ouvert qu’entre le démarrage et l’arrêt ou la pause.
 
 - Le son du poste est **mêlé** à votre micro : un seul enregistrement, transcrit comme les autres. Pendant la capture, le
-  panneau affiche « ● Enregistrement en cours » suivi de « (micro et son du poste) » ; le Journal dit la source au démarrage et à la
+  panneau affiche « Enregistrement en cours » suivi de « (micro et son du poste) » ; le Journal dit la source au démarrage et à la
   conservation.
 - **Aucune image n’est enregistrée.** Le système peut fournir une image de la fenêtre de Project OS en même temps que le
   son : elle est arrêtée aussitôt. Ni l’écran ni la fenêtre d’une autre application ne sont jamais demandés.

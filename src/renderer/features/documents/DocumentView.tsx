@@ -36,6 +36,7 @@ import { CardComments, versionTopic } from '../projects/CardComments';
 // D-288 (Doc-F, ajout) : relevé de préservation sur la ligne d'une version, original gardé d'un ancien format converti.
 import { ExportOriginalAction, VersionChangesAction } from './VersionPreservation';
 import { packageFormatOf } from '../../../core/documents/package-diff';
+import { Sign } from '../../components/icons';
 
 function ImportVersionDialog({ doc, onClose }: { doc: DocumentDetail; onClose: () => void }) {
   const [path, setPath] = useState('');
@@ -102,7 +103,7 @@ function DivergencesPanel({ doc, version, ctx }: { doc: DocumentDetail; version:
       )}
       {r && !r.unavailable && r.divergences.length === 0 && (
         <p className="documents-ok" role="status">
-          Aucun écart : le document correspond aux données de référence (comparaison avec la génération v{r.baseVersion}).
+          <Sign kind="yes" /> Aucun écart : le document correspond aux données de référence (comparaison avec la génération v{r.baseVersion}).
         </p>
       )}
       {r && r.divergences.length > 0 && (
@@ -672,7 +673,7 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
                   </p>
                 )}
                 {absent.length === 0 ? (
-                  <p className="documents-ok">{toWrite.length > 0 ? 'Toutes les valeurs reliées à une donnée étaient renseignées.' : 'Toutes les valeurs étaient renseignées.'}</p>
+                  <p className="documents-ok"><Sign kind="yes" /> {toWrite.length > 0 ? 'Toutes les valeurs reliées à une donnée étaient renseignées.' : 'Toutes les valeurs étaient renseignées.'}</p>
                 ) : (
                   <>
                     <p>{plural(absent.length, 'valeur absente signalée', 'valeurs absentes signalées')} dans le document par un marqueur surligné :</p>

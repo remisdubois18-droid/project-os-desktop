@@ -13,6 +13,7 @@ import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/u
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { badgeText, splitTechnical } from './technical';
 import { VerificationPanel } from './VerificationPanel';
+import { CheckSign } from '../../components/icons';
 
 export function TestSteps({ test }: { test: ProviderTestResult }) {
   return (
@@ -26,7 +27,7 @@ export function TestSteps({ test }: { test: ProviderTestResult }) {
       <ul className="providers-steps">
         {test.steps.map((s, i) => (
           <li key={i}>
-            <strong>{s.ok ? '✓' : '✗'} {s.label}</strong> — {s.detail}
+            <strong><CheckSign ok={s.ok} /> {s.label}</strong> — {s.detail}
           </li>
         ))}
       </ul>
