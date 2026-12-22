@@ -55,7 +55,7 @@ export const SPACES: readonly SpaceDef[] = [
     groups: [
       { key: 'application', label: 'Application', entries: ['backup', 'apparence', 'workdays', 'vault', 'updates'] },
       { key: 'branchements', label: 'Services branchés', entries: ['providers', 'connectors', 'imports'] },
-      { key: 'avance', label: 'Avancé', entries: ['extensions', 'sharing', 'documents-folder', 'disques-montes', 'documents-formats', 'journal'] },
+      { key: 'avance', label: 'Avancé', entries: ['extensions', 'sharing', 'documents-folder', 'disques-montes', 'documents-formats', 'conservation', 'journal'] },
     ],
   },
 ];

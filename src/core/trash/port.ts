@@ -1,0 +1,19 @@
+/**
+ * Port du module `trash` (D-379, D-469) : l'effacement définitif d'un projet, réutilisé par la règle de conservation. **Un seul
+ * mécanisme d'effacement** : l'appelant décide *quand* un projet part, jamais *comment*. Service interne de la session, hors de l'API.
+ */
+import type { ProjectPurgeResult } from './index';
+
+export const TRASH_PORT = 'trash.port';
+
+export interface ProjectEraseOptions {
+  /** Phrase de la trace au Journal : nature et règle, jamais un nom ni un titre. */
+  summary: string;
+  /** Appelé dans la même transaction, une fois les lignes effacées ; ce qu'il rend s'ajoute à la trace. Une erreur annule tout. */
+  afterRows?: () => Record<string, unknown>;
+}
+
+export interface TrashPort {
+  /** Efface un projet **clôturé ou archivé** ; tout ou rien. Refusé pour un projet en cours, un projet prêté, ou pendant un lot. */
+  eraseClosedProject(projectId: string, options: ProjectEraseOptions): ProjectPurgeResult;
+}
