@@ -26,7 +26,7 @@ import { refuseInflatedPresentation } from './pptx-outbound';
 import { activeContentOf, openingZone, prepareReceivedFileOpen } from './origin-mark';
 import { readZoneId } from '../../util/zone-mark';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from '../../util/fs';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { printHtml } from '../../../core/documents/print-html';
 import { checkFileName } from './export-board';

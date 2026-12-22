@@ -3,7 +3,7 @@
  * D-288 (Doc-C, ajout) : copie à l'identique d'une version de tout format, sans convertisseur (`identicalVersionCopy`,
  * `exportVersionCopy`).
  */
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from '../../util/fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import type { ApiParams, ApiParsedParams, ApiResult } from '../../../core/contracts/api';

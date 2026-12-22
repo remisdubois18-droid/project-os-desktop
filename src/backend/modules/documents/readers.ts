@@ -14,7 +14,7 @@
  * - planning MPX (`.mpx`) et XML de projet (MSPDI, en `.xml`) : lecture unique de l'import (`core/imports/{mpx,mspdi}.ts`,
  *   chantier R), réutilisée en lecture seule ; texte borné (`PLANNING_TEXT_LIMITS`, MC13-L-1 ; coupure en tête et en fin, MC14-L-3) ; `.mpp` binaire : à faire.
  */
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync, statSync } from '../../util/fs';
 import { basename, extname } from 'node:path';
 import { PREVIEW_TRUNCATED_PREFIX } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';

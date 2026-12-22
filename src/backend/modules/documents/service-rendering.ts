@@ -1,7 +1,7 @@
 /**
  * Documents — rendu : données d'un projet pour un modèle, aperçus, comptes rendus et contrôle des lectures (US-053).
  */
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from '../../util/fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Binding, BindingIssue, GenerationReport, TemplatePreview, TemplateSlot } from '../../../core/contracts/api/documents';

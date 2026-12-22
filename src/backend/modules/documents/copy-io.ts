@@ -2,7 +2,7 @@
  * Documents — copie en flux des fichiers, sources choisies et refus de place, partagés par les couches du service (`service.ts`, US-053).
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { chmodSync, closeSync, fstatSync, fsyncSync, lstatSync, openSync, readSync, statSync, unlinkSync, writeSync, type BigIntStats, type Stats } from 'node:fs';
+import { chmodSync, closeSync, fstatSync, fsyncSync, lstatSync, openSync, readSync, statSync, unlinkSync, writeSync, type BigIntStats, type Stats } from '../../util/fs';
 import { basename, extname, join, relative, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';

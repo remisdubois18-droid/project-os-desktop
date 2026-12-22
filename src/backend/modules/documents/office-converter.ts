@@ -24,7 +24,7 @@
  * poste n'est jamais confié à Office (`converter.ts`), et Word ne met à jour ni liens ni champs ; un ancien format binaire
  * (.doc, .xls, .ppt), que le produit n'inspecte pas, reste confié à Office avec ces réglages (limite écrite) ; PowerPoint de la personne repris s'il tournait déjà (rien n'y est fermé, réglages rendus), stratégie de l'organisation qui interdit l'automation (refus expliqué).
  */
-import { existsSync } from 'node:fs';
+import { existsSync } from '../../util/fs';
 import { win32 } from 'node:path';
 import { OFFICE_CONVERTER_NAME } from '../../../core/documents/view-formats';
 import type { ConverterFamily, ConverterStatus } from '../../../core/contracts/api/documents';

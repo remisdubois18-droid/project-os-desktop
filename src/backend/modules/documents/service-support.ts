@@ -2,7 +2,7 @@
  * Documents — constantes, lignes de la base, aides de fichiers et empreintes partagées par les couches du service (`service.ts`, US-053).
  */
 import { createHash } from 'node:crypto';
-import { closeSync, fstatSync, readSync, realpathSync, statSync, type BigIntStats } from 'node:fs';
+import { closeSync, fstatSync, readSync, realpathSync, statSync, type BigIntStats } from '../../util/fs';
 import { extname } from 'node:path';
 import type { Binding, GenerationReport, TemplateOrigin, TemplateScope, VersionSource } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';

@@ -1,0 +1,154 @@
+/**
+ * Écritures d'un geste sur un partage, en deux ordres : poser sous un nom provisoire, puis publier ; et leur retrait, si la base ne les a
+ * pas retenues. Un programme arrêté entre les deux ne publie jamais rien plus tard.
+ */
+import { chmod, link, lstat, mkdir, rmdir, unlink } from 'node:fs/promises';
+import { dirname } from 'node:path';
+import { PosError } from '../../core/contracts/errors';
+import { removeTemporary, sweepLeftovers } from '../util/temp-files';
+import { contentOf, copyToNew, stampOf } from './files-io';
+import { isAbsent, lstatOrNull } from './marker';
+import { codeOf, renameOver } from './rename';
+import type { Tick } from './tick';
+
+/** Dossiers du chemin tels qu'ils ont été vus : numéro sur leur disque (« 0 » : le serveur n'en donne pas). */
+export type SeenDirs = readonly { path: string; ino: string }[];
+
+async function sameDirs(dirs: SeenDirs): Promise<boolean> {
+  for (const [i, dir] of dirs.entries()) {
+    const st = await lstatOrNull(dir.path);
+    // La racine a été choisie par la personne : elle peut être un lien.
+    if (st === null || (i > 0 && !st.isDirectory())) return false;
+    if (i > 0 && dir.ino !== '0' && String((await lstat(dir.path, { bigint: true })).ino) !== dir.ino) return false;
+  }
+  return true;
+}
+
+/** Lecture seule sous Windows : un tel fichier ne se remplace ni ne se retire. */
+const release = (path: string): Promise<unknown> => (process.platform === 'win32' ? chmod(path, 0o666).catch(() => undefined) : Promise.resolve());
+/** Un serveur peut ne pas tenir les droits d'un fichier : il est posé quand même. */
+const applyMode = (path: string, mode: number): Promise<unknown> => chmod(path, mode).catch(() => undefined);
+
+/** Ce qui fait reconnaître, plus tard, le fichier que nous avons posé : même numéro ou même date, en plus du même contenu. */
+export interface OurMark {
+  ino: string;
+  mtime: string;
+}
+
+/** Copie un fichier du poste sous son nom provisoire, vidé sur le disque et relu. `made` : premier dossier créé. */
+export async function stage({ source, target, temp, dirs, sha256 }: { source: string; target: string; temp: string; dirs: SeenDirs; sha256: string }, tick: Tick): Promise<'changed' | { made: string | null; mark: OurMark }> {
+  if (!(await sameDirs(dirs))) return 'changed';
+  tick.alive();
+  const made = (await mkdir(dirname(target), { recursive: true })) ?? null;
+  await mkdir(dirname(temp), { recursive: true });
+  sweepLeftovers(dirname(temp));
+  tick.alive();
+  if ((await copyToNew(source, temp, tick)) === null) throw new Error('Le fichier à poser n’est plus sur ce poste.');
+  if ((await contentOf(temp, tick))?.sha256 !== sha256) {
+    removeTemporary(temp);
+    throw new PosError('INTERNAL', 'Un fichier copié ne se relit pas à l’identique. L’original est intact. Vérifiez le disque, puis recommencez.', { path: target });
+  }
+  const st = await lstat(temp, { bigint: true });
+  return { made, mark: { ino: String(st.ino), mtime: String(st.mtimeMs) } };
+}
+
+export type ToPublish = { op: 'put'; path: string; temp: string; mode: number; old: string | null; dirs: SeenDirs } | { op: 'remove'; path: string; old: string; dirs: SeenDirs };
+/** `done` : nombre de fichiers publiés. `taken` : la place vient d'être prise ; `changed` : le partage n'est plus tel qu'il a été vu. */
+export type Published = { done: number; refused?: 'taken' | 'changed' | { code: string }; path?: string };
+
+export async function publish({ files }: { files: readonly ToPublish[] }, tick: Tick): Promise<Published> {
+  let done = 0;
+  for (const f of files) {
+    const refuse = (refused: Published['refused']): Published => ({ done, refused, path: f.path });
+    tick.alive();
+    if (!(await sameDirs(f.dirs))) return refuse('changed');
+    const present = await lstat(f.path, { bigint: true }).catch((e: unknown) => {
+      if (isAbsent(e)) return null;
+      throw e;
+    });
+    if (f.old === null ? present !== null : present === null || stampOf(present) !== f.old) return refuse(f.old === null ? 'taken' : 'changed');
+    tick.alive();
+    try {
+      if (f.op === 'remove') {
+        await release(f.path);
+        await unlink(f.path);
+      } else if (f.old === null) await placeNew(f.temp, f.path, tick);
+      else {
+        await release(f.path);
+        await applyMode(f.temp, f.mode | 0o200);
+        await renameOver(f.temp, f.path);
+      }
+    } catch (e) {
+      if (codeOf(e) === 'EEXIST') return refuse('taken');
+      if (codeOf(e) === '' || PosError.is(e)) throw e;
+      return refuse({ code: codeOf(e) });
+    }
+    done += 1;
+    if (f.op === 'put') await applyMode(f.path, f.mode);
+  }
+  return { done };
+}
+
+async function placeNew(temp: string, target: string, tick: Tick): Promise<void> {
+  try {
+    await link(temp, target);
+  } catch (e) {
+    if (codeOf(e) === 'EEXIST') throw e;
+    // Pas de lien physique ici (FAT, certains serveurs) : copie exclusive, refusée aussi si le nom est pris.
+    await copyToNew(temp, target, tick);
+  }
+  removeTemporary(temp);
+}
+
+export interface ToUndo {
+  op: 'put' | 'remove';
+  path: string;
+  temp: string;
+  /** Notre fichier ; `null` : jamais posé, ou un retrait. */
+  ours: { sha256: string; mark: OurMark } | null;
+  /** Ancien contenu, ramené sur le poste ; `null` : la place était libre. */
+  old: { source: string; sha256: string; mode: number } | null;
+  made: string | null;
+}
+
+/** Remet un fichier comme il était. `edited` : quelqu'un l'a changé depuis, il est laissé tel quel. */
+export async function undo({ op, path, temp, ours, old, made }: ToUndo, tick: Tick): Promise<'undone' | 'edited'> {
+  await unlink(temp).catch((e: unknown) => {
+    if (!isAbsent(e)) throw e;
+  });
+  tick.alive();
+  const now = await contentOf(path, tick).catch((e: unknown) => {
+    if (PosError.is(e)) return 'notAFile' as const;
+    throw e;
+  });
+  const result = await (async (): Promise<'undone' | 'edited'> => {
+    if (now === 'notAFile') return 'edited';
+    if (old !== null && now?.sha256 === old.sha256) return 'undone';
+    if (op === 'remove') {
+      if (now !== null) return 'edited';
+    } else {
+      if (now === null) return old === null ? 'undone' : 'edited';
+      const st = await lstat(path, { bigint: true });
+      const mine = ours !== null && now.sha256 === ours.sha256 && ((ours.mark.ino !== '0' && String(st.ino) === ours.mark.ino) || String(st.mtimeMs) === ours.mark.mtime);
+      if (!mine) return ours === null && old === null ? 'undone' : 'edited';
+    }
+    tick.alive();
+    if (old === null) {
+      await release(path);
+      await unlink(path);
+      return 'undone';
+    }
+    if ((await copyToNew(old.source, temp, tick)) === null) throw new Error('L’ancien contenu n’est plus sur ce poste.');
+    tick.alive();
+    if (now === null) await placeNew(temp, path, tick);
+    else {
+      await release(path);
+      await renameOver(temp, path);
+    }
+    await applyMode(path, old.mode);
+    return 'undone';
+  })();
+  // Dossiers créés pour ce fichier : un dossier qui garde quelque chose n'est pas vide, le système refuse de le retirer.
+  if (made !== null) for (let at = dirname(path); at.length >= made.length; at = dirname(at)) if (!(await rmdir(at).then(() => true, () => false))) break;
+  return result;
+}

@@ -10,7 +10,7 @@
  * provisoire en cours : l'écriture échoue alors en le disant, et l'ancien fichier reste intact.
  */
 import { createHash } from 'node:crypto';
-import { lstatSync, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs';
+import { inView, lstatSync, mkdirSync, readdirSync, statSync, unlinkSync } from './fs';
 import { hostname, userInfo } from 'node:os';
 import { basename, dirname, join, sep } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
@@ -81,6 +81,7 @@ function alive(pid: number): boolean {
  * programme-ci, connus par leur chemin, sont repris aussi dans ses sous-dossiers. Ne lève jamais.
  */
 export function sweepLeftovers(folder: string): void {
+  if (inView()) return; // rien n'est encore écrit sur le disque : le ménage se fait à la publication
   for (const temp of [...leftBehind]) {
     if (!temp.startsWith(folder.endsWith(sep) ? folder : folder + sep)) continue;
     removeTemporary(temp);

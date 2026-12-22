@@ -15,6 +15,8 @@ import { folderPresence, isExpected, PROBE_HOOKS, projectFolderCause, writeRefus
 import { depositNew, folderWritable, putBack } from './deposit';
 import { ensureDir, inspectDirs, isAbsent, lstatOrNull, readMarker, temporaryIn, writeMarker } from './marker';
 import { listReserved } from './project-list';
+import { lookAtLevels, readWhole } from './inspect';
+import { publish, stage, undo } from './publish';
 import { lookAtReserved } from './reserved';
 import type { Tick } from './tick';
 
@@ -223,6 +225,11 @@ export const GESTURES = {
   listReserved,
   depositNew,
   putBack,
+  lookAtLevels,
+  readWhole,
+  stage,
+  publish,
+  undo,
 } satisfies Record<string, (args: never, tick: Tick) => Promise<unknown>>;
 
 export type Gestures = typeof GESTURES;

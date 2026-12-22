@@ -18,7 +18,7 @@
  */
 import { noteImportedOrigin } from './origin-mark';
 import { readZoneId } from '../../util/zone-mark';
-import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from '../../util/fs';
 import { basename, dirname, extname, join } from 'node:path';
 import type { Binding, DocumentDetail, DocumentVersion, GenerationReport, TemplateSlot } from '../../../core/contracts/api/documents';
 import type { FieldValues, Item } from '../../../core/contracts/entities';

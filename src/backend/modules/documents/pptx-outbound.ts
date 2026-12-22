@@ -21,7 +21,7 @@
  *
  * Limite : une partie binaire incorporée (classeur d'un graphique, objet OLE) n'est pas nettoyée.
  */
-import { lstatSync, mkdtempSync } from 'node:fs';
+import { lstatSync, mkdtempSync } from '../../util/fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';

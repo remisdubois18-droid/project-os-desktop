@@ -33,7 +33,7 @@
  * Un fichier relevé dont le nom désigne, à la forme Unicode ou à la casse près, un fichier cité, ou qui est le même fichier sur le
  * disque (même volume, même numéro), n'est jamais relevé.
  */
-import { lstatSync, mkdirSync, readdirSync, renameSync, rmdirSync, type BigIntStats } from 'node:fs';
+import { lstatSync, mkdirSync, readdirSync, renameSync, rmdirSync, type BigIntStats } from '../util/fs';
 import { join } from 'node:path';
 import { UUID_PATTERN } from '../../core/domain/ids';
 import { quoteIdent, type Db } from '../db/sqlite';

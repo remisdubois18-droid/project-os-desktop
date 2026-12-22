@@ -1,5 +1,5 @@
 /** Small, explicit XLSX/XLTX data profile -> XLSB. Publication and authorization belong to office-export. */
-import { mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, realpathSync, writeFileSync } from '../../util/fs';
 import { tmpdir } from 'node:os';
 import { basename, extname, join } from 'node:path';
 import { z } from 'zod';

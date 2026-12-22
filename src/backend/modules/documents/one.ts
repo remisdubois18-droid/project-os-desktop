@@ -1,5 +1,5 @@
 /** Lecteur ONE facultatif : composant épinglé, octets stables et protocole commun fermé. */
-import { chmodSync, existsSync, lstatSync, mkdtempSync, opendirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdtempSync, opendirSync, rmSync, writeFileSync } from '../../util/fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import {
