@@ -11,6 +11,10 @@
  * d'arrivée ; un second `batch.begin` attend aussi. Un lot sans appel depuis `idleMs` est annulé (écran fermé, geste
  * abandonné) ; un appel marqué d'un lot qui n'est plus ouvert est refusé (`CONFLICT`), sans rien écrire.
  *
+ * Dossiers partagés (D-490) : un appel ordinaire qui en attend un sort de la file pendant l'attente et y revient avant de toucher de
+ * nouveau la base (`shared/call-place.ts`) : un serveur muet ne retient pas le début d'un lot. Dans un lot, il y reste ; un silence de
+ * `SHARED_FOLDER_RULES.batchMs` annule le lot entier. Les partages déjà utilisés sont essayés juste avant l'ouverture, hors de la file.
+ *
  * Limites (D-314) : les écritures de fond par `tx` faites pendant un lot entrent dans ce lot (la sauvegarde programmée,
  * elle, attend la fin du lot) ; `outsideOperation` est refusée pendant un lot ; deux `withBatch` imbriqués s'attendraient ;
  * un fichier copié sur le disque par un appel du lot est retiré si le lot est annulé par ce processus et que l'appel l'a
@@ -21,6 +25,8 @@
 import { PosError } from '../../core/contracts/errors';
 import type { ApiResponse } from '../../core/contracts/api';
 import { newId } from '../../core/domain/ids';
+import { sharedFolders } from '../shared/folders';
+import { withPlace, type CallPlace } from '../shared/call-place';
 import type { WorkspaceSession } from '../workspace/session';
 
 /** Durée sans appel après laquelle un lot ouvert est annulé (une fenêtre de confirmation peut s'ouvrir au milieu d'un geste). */
@@ -76,7 +82,7 @@ export class BatchGate {
       open.inflight += 1;
       this.disarm(open);
       try {
-        return await fn();
+        return await withPlace({ inBatch: true, leave: () => undefined, comeBack: () => Promise.resolve(), cancelBatch: () => void (open.aborting = true) }, fn);
       } finally {
         open.inflight -= 1;
         if (this.open === open && open.inflight === 0) {
@@ -85,17 +91,17 @@ export class BatchGate {
         }
       }
     }
+    if (method === 'batch.begin') await sharedFolders.checkBeforeBatch();
     while (this.open || this.beginning) await new Promise<void>((resolve) => this.waiters.push(resolve));
     if (method !== 'batch.begin') {
       const works = !method.startsWith('shell.');
-      this.outside += 1;
+      const place = this.enter();
       if (works) this.working += 1;
       try {
-        return await fn();
+        return await withPlace(place, fn);
       } finally {
-        this.outside -= 1;
         if (works) this.working -= 1;
-        if (this.outside === 0) this.release();
+        place.end();
       }
     }
     // Réservé dès maintenant : les appels qui arrivent attendent ; ceux déjà en cours finissent avant l'ouverture du lot.
@@ -107,6 +113,35 @@ export class BatchGate {
       this.beginning = false;
       if (!this.open) this.release();
     }
+  }
+
+  /** Place d'un appel ordinaire dans la file : comptée dans `outside` sauf pendant qu'il attend un dossier partagé. */
+  private enter(): CallPlace & { end(): void } {
+    let counted = true;
+    let ended = false;
+    this.outside += 1;
+    const leave = () => {
+      if (!counted) return;
+      counted = false;
+      this.outside -= 1;
+      if (this.outside === 0) this.release();
+    };
+    return {
+      inBatch: false,
+      leave,
+      comeBack: async () => {
+        // Plusieurs attentes menées ensemble : la première finie reprend la place pour toutes.
+        while (!counted && !ended && (this.open || this.beginning)) await new Promise<void>((resolve) => this.waiters.push(resolve));
+        if (counted || ended) return;
+        counted = true;
+        this.outside += 1;
+      },
+      cancelBatch: () => undefined,
+      end: () => {
+        ended = true;
+        leave();
+      },
+    };
   }
 
   /** Gestionnaire de `batch.begin` : ouvre la transaction du lot sur l'espace ouvert. */

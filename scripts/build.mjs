@@ -84,6 +84,8 @@ net.checkMetafile(
   })).metafile,
 );
 net.checkMetafile((await build({ ...common, entryPoints: ['src/preload/preload-pdf-text.ts'], outfile: 'dist/preload/preload-pdf-text.js' })).metafile);
+// Programme des dossiers partagés (D-490) : dans l'archive de l'application, comme la partie locale qui le lance.
+net.checkMetafile((await build({ ...common, entryPoints: ['src/backend/shared/program.ts'], outfile: 'dist/main/shared-program.js' })).metafile);
 // Amorce des processus séparés lancés par `utilityProcess` (SEC-02) : arrête le processus quand son module a fini.
 await build({ ...common, entryPoints: ['src/main/node-entry.ts'], outfile: 'dist/main/node-entry.js' });
 await viteBuild({ configFile: 'vite.config.mts', logLevel: 'warn', plugins: [net.vitePlugin] });

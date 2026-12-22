@@ -3,6 +3,9 @@
  * `utilityProcess.fork` (`src/main/backend-host.ts`). Le canal est le `parentPort` d'Electron, réduit ici à sa forme
  * (le backend n'importe jamais `electron`).
  */
+import { join } from 'node:path';
+import { sharedFolders } from '../shared/folders';
+import { programLauncher } from '../shared/runner';
 import { RpcPeer } from './rpc';
 import { serveBackend } from './service';
 
@@ -16,6 +19,9 @@ if (!parentPort) {
   process.stderr.write('Partie locale : à lancer par le processus principal de l’application.\n');
   process.exit(64);
 }
+
+// D-490 : les dossiers partagés sont joints par un programme à part, livré à côté de celui-ci dans l'archive de l'application.
+sharedFolders.useProgram(programLauncher(join(__dirname, 'shared-program.js')));
 
 serveBackend(
   new RpcPeer({

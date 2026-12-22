@@ -26,27 +26,44 @@ const PAR_DESCRIPTEUR = ['closeSync', 'fchmodSync', 'fstatSync', 'fsyncSync', 'r
 
 const dessous = (v: unknown): v is string => partage.racine !== '' && typeof v === 'string' && (v === partage.racine || v.startsWith(`${partage.racine}/`) || v.startsWith(`${partage.racine}\\`));
 
+const passe = (nom: string, sur: string): void => {
+  partage.appels.push(nom);
+  if (partage.coupeAu > 0 && partage.appels.length >= partage.coupeAu) partage.coupe = true;
+  if (partage.coupe) throw erreur('UNKNOWN', nom, sur);
+};
+
+const PROMESSES = ['access', 'chmod', 'copyFile', 'link', 'lstat', 'mkdir', 'open', 'opendir', 'readdir', 'readFile', 'realpath', 'rename', 'rm', 'rmdir', 'stat', 'unlink', 'utimes', 'writeFile'] as const;
+
 export function partagePromesses(real: typeof Promesses): typeof Promesses {
   const faux: Record<string, unknown> = { ...real };
-  for (const nom of ['lstat', 'open', 'readdir', 'readFile', 'rename', 'rm', 'stat', 'writeFile'] as const) {
+  for (const nom of PROMESSES) {
     const vrai = real[nom] as (...a: unknown[]) => Promise<unknown>;
     faux[nom] = async (...a: unknown[]) => {
-      if (partage.coupe && dessous(a[0])) throw erreur('UNKNOWN', nom, a[0]);
-      return vrai(...a);
+      const chemin = [a[0], a[1]].find(dessous);
+      if (chemin !== undefined) passe(nom, chemin);
+      if (nom === 'rename' && partage.tenu !== '' && a[1] === partage.tenu) throw erreur('EPERM', nom, partage.tenu);
+      const r = await vrai(...a);
+      return nom === 'open' && chemin !== undefined ? fichierDuPartage(r as Promesses.FileHandle) : r;
     };
   }
   faux.default = faux;
   return faux as unknown as typeof Promesses;
 }
 
+/** Fichier ouvert sur le partage : chaque lecture ou écriture passe par le réseau ; la fermeture a toujours lieu. */
+const fichierDuPartage = (file: Promesses.FileHandle): Promesses.FileHandle =>
+  new Proxy(file, {
+    get(cible, nom) {
+      const v: unknown = Reflect.get(cible, nom, cible);
+      if (typeof v !== 'function') return v;
+      const appel = v.bind(cible) as (...a: unknown[]) => unknown;
+      return nom === 'close' ? appel : async (...a: unknown[]) => (passe(String(nom), 'fichier ouvert'), appel(...a));
+    },
+  });
+
 export function partageFs(real: typeof Fs): typeof Fs {
   const faux: Record<string, unknown> = { ...real };
   const ouverts = new Set<number>();
-  const passe = (nom: string, sur: string): void => {
-    partage.appels.push(nom);
-    if (partage.coupeAu > 0 && partage.appels.length >= partage.coupeAu) partage.coupe = true;
-    if (partage.coupe) throw erreur('UNKNOWN', nom, sur);
-  };
   for (const nom of new Set([...PAR_CHEMIN, ...PAR_DESCRIPTEUR])) {
     const vrai = real[nom] as (...a: unknown[]) => unknown;
     faux[nom] = Object.assign((...a: unknown[]) => {

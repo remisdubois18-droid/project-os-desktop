@@ -4,8 +4,7 @@
  * un écran) ; le dossier réservé n'est jamais un lien ni un fichier. Aucune écriture ici pour l'état : `inspectReserved` lit,
  * et relève l'identité du dossier réservé que la liste recoupe après sa lecture (`reservedChanged`, D229-DOSSIER-RESERVE).
  */
-import { chmodSync, mkdirSync, rmdirSync, type BigIntStats } from 'node:fs';
-import { lstat, realpath, stat } from 'node:fs/promises';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectFileDeposited } from '../../../core/contracts/api/projectfile';
 import type { Actor } from '../../../core/contracts/entities';
@@ -27,15 +26,19 @@ import { signingFor } from './signature';
 import type { SecretStore } from '../../app/secrets';
 import { canResume } from '../../../core/domain/project-signature';
 import { fabricateProjectFile, refusal, type Fabricated, type Limits, type RelayOfferInput } from './service';
-import { writeNewFile } from './write';
 import { openRelayOf } from './relay';
 import { newId } from '../../../core/domain/ids';
 import { relayFileName } from '../../../core/domain/project-relay';
-import { isSilent, sweepLeftovers } from '../../util/temp-files';
-import { NODE_PLACE_READS, placeVerdict, type PlaceStat, type PlaceVerdict } from '../../util/place';
+import { sharedFolders } from '../../shared/folders';
+import { locationOf } from '../../shared/location';
+import { RESERVED_IO, reservedPathOf, sameReserved, type ReservedIdentity, type ReservedIo } from '../../shared/reserved';
+import { SHARED_FOLDER_RULES } from '../../shared/rules';
+import { isSilent } from '../../util/temp-files';
+import { withPassage } from '../../workspace/passage';
+import { readFromShare } from './from-share';
 import { MOUNT_ADVICE, MOUNT_LABEL_SHARED, mountPermitted } from '../../workspace/mount-port';
 
-export const reservedPathOf = (folder: string): string => join(folder, PROJECT_FILES_DIR);
+export { RESERVED_IO, reservedPathOf, sameReserved, type ReservedIdentity, type ReservedIo };
 
 export type ReservedState =
   /** Aucun Dossier des documents réglé sur ce poste. */
@@ -47,180 +50,48 @@ export type ReservedState =
   /** Dossier réservé ordinaire, avec son identité relevée au contrôle (recoupée par `reservedChanged` après la lecture). */
   | { kind: 'ready'; folder: string; path: string; identity: ReservedIdentity };
 
-/**
- * Identité du dossier réservé, relevée sans suivre de lien (`lstat` en `bigint` : le numéro de fichier de Windows, sur 64
- * bits, est exact ; en nombre, il serait arrondi au-delà de 2^53). `real` : chemin réel, relevé seulement quand le volume ne
- * donne pas de numéro (`ino` à 0), `null` sinon ou s'il n'a pas pu être relevé.
- */
-export interface ReservedIdentity {
-  dev: bigint;
-  ino: bigint;
-  birthtimeNs: bigint;
-  real: string | null;
-}
-
-/** Relevés du dossier réservé : ceux de Node pour le produit ; un essai les remplace (paramètre) pour jouer un volume particulier. */
-export interface ReservedIo {
-  lstat(path: string): Promise<BigIntStats>;
-  realpath(path: string): Promise<string>;
-  /** Chemin réel pour le contrôle de place (`atItsPlace`) ; absent : `realpath` de Node. */
-  placeOf?(path: string): Promise<string>;
-  /** Plate-forme pour la comparaison des chemins (casse) ; absente : celle du processus. */
-  platform?: NodeJS.Platform;
-  /**
-   * Relevé du dossier partagé en suivant les liens (le volume du parent du dossier réservé, D233-DISQUE-SANS-LETTRE) ; absent :
-   * `NODE_PLACE_READS.stat` de `util/place.ts` (une seule définition du relevé du volume, comparé en `bigint`).
-   */
-  parentStat?(path: string): PlaceStat;
-}
-/**
- * Relevés par défaut du dossier réservé. Exporté et modifiable pour les essais seulement (réglage d'essai, sur le modèle de
- * `COPY_PLACE` : un paramètre, jamais une variable d'environnement) : le dépôt et le chemin du dispatcher prennent cet objet.
- */
-export const RESERVED_IO: ReservedIo = { lstat: (path) => lstat(path, { bigint: true }), realpath: (path) => realpath(path) };
-
-const identityOf = async (path: string, st: BigIntStats, io: ReservedIo): Promise<ReservedIdentity> => ({
-  dev: st.dev,
-  ino: st.ino,
-  birthtimeNs: st.birthtimeNs,
-  real: st.ino === 0n ? await io.realpath(path).catch(() => null) : null,
-});
-
-/**
- * Le dossier réservé est-il resté le même entre le contrôle (`a`) et le relevé d'après la lecture (`b`) ? Règle, choisie pour
- * ne jamais dire « injoignable » un dossier sain (le contenu du dossier et ses dates de modification peuvent changer, un dépôt
- * peut arriver pendant la lecture) :
- * - même volume (`dev`), toujours ;
- * - numéro de fichier (`ino`) non nul aux deux relevés : le même numéro. Sous Windows, Node donne le numéro de fichier du
- *   volume (64 bits) : il reste celui du dossier tant qu'il existe (NTFS) ; sur FAT32 et exFAT, Windows le tire de la place
- *   de l'entrée dans le dossier parent, stable tant que le dossier n'est ni renommé ni déplacé (hypothèse non éprouvée ici) ;
- * - numéro nul à l'un des relevés (volume qui n'en donne pas, certains partages réseau) : même date de création et, si le
- *   chemin réel a pu être relevé les deux fois, même chemin réel. Un chemin réel qui ne se relève pas (refus du volume) n'est
- *   pas comparé. La date de création d'un dossier ne change pas : sous Windows, Node la prend toujours du volume ; là où un
- *   volume n'en a pas, Node montre 0 (stable) ou `ctime` (documentation de Node, « Stat time values »).
- * Limites dites, sur un volume sans numéro seulement : un dossier neuf posé à la même place avec la même date de création
- * (recopiée, ou reprise par le système quand un nom est réutilisé aussitôt après son retrait) passe ; et si ce volume n'a pas
- * non plus de date de création et que Node y montre `ctime` (aucun cas connu : sous Windows la date vient du volume, sous
- * Linux et macOS le numéro n'est en pratique jamais nul), un dépôt pendant la lecture ferait dire le dossier injoignable,
- * ce que le message dit de réessayer. Autre limite dite (revue, R4) : sur un volume dont le numéro n'est pas persistant (FAT et
- * exFAT sous Linux quand l'entrée sort du cache, certains montages FUSE comme rclone ou WinFsp), le numéro peut changer entre
- * les deux relevés : refus passager « injoignable », que le message dit de réessayer.
- */
-export function sameReserved(a: ReservedIdentity, b: ReservedIdentity): boolean {
-  if (a.dev !== b.dev) return false;
-  if (a.ino !== 0n && b.ino !== 0n) return a.ino === b.ino;
-  if (a.birthtimeNs !== b.birthtimeNs) return false;
-  return a.real === null || b.real === null || a.real === b.real;
-}
-
-const down = (folder: string, why: string): string => `Le dossier partagé « ${folder} » est injoignable : ${why}`;
-
-/**
- * Verdict de place du dossier réservé (revue de D229-DOSSIER-RESERVE, R1 ; D233-DISQUE-SANS-LETTRE) : règle à deux signes de
- * `util/place.ts` (`placeVerdict`). Sous Windows, une jonction dont la cible n'est pas de la forme « lettre de lecteur »
- * (`\\??\\Volume{…}\\…`, `\\??\\GLOBALROOT\\…`) n'est pas vue comme un lien : `lstat` de Node la suit et rend un dossier.
- * - chemin réel lisible : celui du dossier partagé suivi du nom attendu (à la casse près sous Windows et macOS) ; sinon `elsewhere`,
- *   refus dur, jamais levable ;
- * - chemin réel illisible **et** volume différent de celui du dossier partagé : `unletteredMount` (refus que la personne peut lever,
- *   sur ce poste) ; chemin illisible sur le même volume : `here` (jamais un faux « injoignable » ; le recoupement d'identité
- *   après la lecture reste). Le dossier partagé lui-même (la racine choisie par la personne) n'est jamais contrôlé.
- */
-async function reservedVerdict(folder: string, path: string, st: BigIntStats, io: ReservedIo): Promise<PlaceVerdict> {
-  const place = io.placeOf ?? ((p: string) => realpath(p));
-  let expected: string | null = null;
-  let actual: string | null = null;
-  try {
-    expected = join(await place(folder), PROJECT_FILES_DIR);
-  } catch {
-    expected = null;
-  }
-  try {
-    actual = await place(path);
-  } catch {
-    actual = null;
-  }
-  let parentDev: bigint | null = null;
-  try {
-    parentDev = (io.parentStat ?? NODE_PLACE_READS.stat)(folder).dev;
-  } catch {
-    parentDev = null;
-  }
-  return placeVerdict({ parentDev, dev: st.dev, expected, actual, platform: io.platform ?? process.platform, reached: path });
-}
+export const down = (folder: string, why: string): string => `Le dossier partagé « ${folder} » est injoignable : ${why}`;
 
 /** Texte de l'état « injoignable » pour un dossier réservé qui est un disque monté sans lettre (partage de projets, pour tous les comptes). */
 const unletteredText = (folder: string): string =>
   down(folder, `« ${PROJECT_FILES_DIR} » est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) ; Project OS ne peut pas vérifier où il mène et ne le lit pas. ${MOUNT_ADVICE}.`);
+
+/** Le dossier partagé s'est tu : jamais « vide », jamais « introuvable ». */
+export const silentText = (folder: string, ms: number): string => `Le dossier partagé « ${folder} » ne répond pas (plus de ${Math.round(ms / 1000)} secondes) : réessayez dans un moment.`;
+
+const lookAt = (folder: string, io?: ReservedIo) => sharedFolders.run(locationOf(folder), folder, 'reserved', { folder, io }, { silenceMs: SHARED_FOLDER_RULES.probeMs });
 
 /**
  * Pour `app/mount-permits.ts` (autoriser) : le dossier réservé est-il un disque monté sans lettre (verdict `unletteredMount`) ?
  * Rend son volume et son numéro (`bigint`) et son libellé, sinon `null` (aucun dossier réglé, absent, lien, fichier, dossier ordinaire
  * ou qui mène ailleurs). Ne crée rien.
  */
-export async function reservedMountCandidate(db: Db, io: ReservedIo = RESERVED_IO): Promise<{ dev: bigint; ino: bigint; label: string } | null> {
+export async function reservedMountCandidate(db: Db): Promise<{ dev: bigint; ino: bigint; label: string } | null> {
   const folder = documentsFolderOf(db);
   if (folder === null) return null;
-  const path = reservedPathOf(folder);
-  try {
-    if (!(await stat(folder)).isDirectory()) return null;
-    const st = await io.lstat(path);
-    if (!st.isDirectory() || (await reservedVerdict(folder, path, st, io)) !== 'unletteredMount') return null;
-    return { dev: st.dev, ino: st.ino, label: MOUNT_LABEL_SHARED };
-  } catch {
-    return null;
-  }
+  const seen = await lookAt(folder);
+  if ('silent' in seen || seen.value.kind !== 'ready' || !seen.value.unlettered) return null;
+  const { dev, ino } = seen.value.identity;
+  return { dev, ino, label: MOUNT_LABEL_SHARED };
 }
 
-/** Relève l'état du dossier partagé et du dossier réservé sans rien écrire (ni témoin, ni dossier). */
-export async function inspectReserved(db: Db, io: ReservedIo = RESERVED_IO): Promise<ReservedState> {
+/** Relève l'état du dossier partagé et du dossier réservé sans rien écrire (ni témoin, ni dossier). `io` : essais seulement. */
+export async function inspectReserved(db: Db, io?: ReservedIo): Promise<ReservedState> {
   const folder = documentsFolderOf(db);
   if (folder === null) return { kind: 'none' };
   const path = reservedPathOf(folder);
-  try {
-    if (!(await stat(folder)).isDirectory()) return { kind: 'unreachable', folder, path, message: down(folder, 'ce n’est pas un dossier.') };
-  } catch {
-    return { kind: 'unreachable', folder, path, message: down(folder, 'il est introuvable (lecteur réseau déconnecté, dossier déplacé ou supprimé ?).') };
-  }
-  let st;
-  try {
-    st = await io.lstat(path);
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { kind: 'absent', folder, path };
-    return { kind: 'unreachable', folder, path, message: down(folder, `le dossier « ${PROJECT_FILES_DIR} » n’est pas lisible avec vos droits.`) };
-  }
-  const verdict = st.isDirectory() ? await reservedVerdict(folder, path, st, io) : 'elsewhere';
-  if (verdict === 'elsewhere') {
-    // Un lien (même vers un dossier, une jonction sous Windows) ou un fichier à cette place n'est jamais suivi ; une
-    // jonction que Node suit est vue par le contrôle de place (`reservedVerdict`).
-    return { kind: 'unreachable', folder, path, message: down(folder, `« ${PROJECT_FILES_DIR} » n’est pas un dossier ordinaire (c’est un lien ou un fichier) : il n’est pas lu.`) };
-  }
+  const seen = await lookAt(folder, io);
+  if ('silent' in seen) return { kind: 'unreachable', folder, path, message: silentText(folder, SHARED_FOLDER_RULES.probeMs) };
+  const found = seen.value;
+  if (found.kind === 'unreachable') return { kind: 'unreachable', folder, path, message: down(folder, found.why) };
+  if (found.kind === 'absent') return { kind: 'absent', folder, path };
   // Disque monté sans lettre (D233-DISQUE-SANS-LETTRE) : refus limité à ce dossier (état « injoignable », jamais une exception), levable
   // par la personne pour ce dossier, sur ce poste, tant que le dossier est celui qu'elle a autorisé (volume et numéro).
-  if (verdict === 'unletteredMount' && !mountPermitted(db, { place: 'partage', path: PROJECT_FILES_DIR, dev: st.dev, ino: st.ino }, 'partage', MOUNT_LABEL_SHARED)) {
+  const { identity } = found;
+  if (found.unlettered && !mountPermitted(db, { place: 'partage', path: PROJECT_FILES_DIR, dev: identity.dev, ino: identity.ino }, 'partage', MOUNT_LABEL_SHARED)) {
     return { kind: 'unreachable', folder, path, message: unletteredText(folder) };
   }
-  // Le contrôle ne vaut qu'au moment où il est fait : son identité est gardée pour être recoupée après la lecture
-  // (`reservedChanged`). Ce recoupement ne ferme pas un échange suivi d'une remise en place du même dossier pendant la lecture
-  // (Node n'offre pas `openat`) : risque restant, ratifié par le propriétaire (D-226 point 7, option (a)).
-  return { kind: 'ready', folder, path, identity: await identityOf(path, st, io) };
-}
-
-/**
- * Relève de nouveau le dossier réservé après la lecture (D229-DOSSIER-RESERVE) : `null` s'il est resté le même dossier
- * ordinaire (`sameReserved`), sinon le message « injoignable » à montrer à la place de la liste — remplacé par un lien ou
- * une jonction, par un fichier, par un autre dossier, déplacé ou retiré, ou plus lisible.
- */
-export async function reservedChanged(state: Extract<ReservedState, { kind: 'ready' }>, io: ReservedIo = RESERVED_IO): Promise<string | null> {
-  try {
-    const st = await io.lstat(state.path);
-    if (st.isDirectory() && sameReserved(state.identity, await identityOf(state.path, st, io))) return null;
-  } catch {
-    /* retiré ou illisible : pas le même */
-  }
-  return down(
-    state.folder,
-    `le dossier « ${PROJECT_FILES_DIR} » a été remplacé, déplacé ou retiré pendant la lecture, la liste n’est donc pas montrée. Réessayez dans un moment ; si cela se reproduit, demandez à qui gère le dossier partagé de vérifier ce dossier.`,
-  );
+  return { kind: 'ready', folder, path, identity };
 }
 
 /* ------------------------------------------------------------------ Dépôt (geste 1) ------------------------- */
@@ -234,10 +105,12 @@ const NAME_TAKEN = 'un autre fichier porte déjà ce nom dans le dossier partag�
 const nameTakenRelay = (kind: 'give' | 'return') => `Ce projet n’a pas été ${kind === 'return' ? 'rendu' : 'donné'} : ${NAME_TAKEN}`;
 const nameTaken = `Ce projet n’a pas été enregistré : ${NAME_TAKEN}`;
 
+const isSilence = (e: unknown): boolean => PosError.is(e) && (e.details as { reason?: unknown } | undefined)?.reason === 'notReachable';
+
 /** Écriture refusée par le système, dite simplement ; un dossier qui ne répond plus est dit injoignable. */
 function writeRefused(e: unknown, folder: string, done: 'rendu' | 'donné' | 'enregistré dans le dossier partagé'): PosError {
-  if (PosError.is(e)) return e;
-  if (isSilent(e)) return refusal('VALIDATION', 'folder_unreachable', `${down(folder, 'il ne répond plus (serveur ou lecteur réseau coupé ?).')} Le projet n’a pas été ${done}. Rétablissez l’accès, puis réessayez.`);
+  if (PosError.is(e) && !isSilence(e)) return e;
+  if (isSilent(e) || isSilence(e)) return refusal('VALIDATION', 'folder_unreachable', `${down(folder, 'il ne répond plus (serveur ou lecteur réseau coupé ?).')} Le projet n’a pas été ${done}. Rétablissez l’accès, puis réessayez.`);
   const why = fsErrorMessage((e as NodeJS.ErrnoException).code) ?? 'Le dossier partagé n’a pas accepté l’écriture.';
   return new PosError('INTERNAL', `Le projet n’a pas pu être ${done} : ${why} ${NOTHING_WRITTEN}`);
 }
@@ -285,14 +158,6 @@ export interface DepositInternals {
   /** Appelé avec le chemin cible, temporaire écrit, avant la publication. */
   beforePublish?: (target: string) => void;
 }
-
-const removeEmptyDir = (dir: string): void => {
-  try {
-    rmdirSync(dir); // refuse un dossier non vide : un fichier d'une autre personne n'est jamais retiré
-  } catch {
-    /* rien à retirer */
-  }
-};
 
 /**
  * Dépose le fichier d'un projet dans le dossier réservé du dossier partagé : **rien n'est écrit tant que tous les contrôles ne
@@ -368,15 +233,15 @@ async function depositProjectInner(input: DepositInput, internals: DepositIntern
   const sameAs = async (path: string): Promise<{ size: number } | null> => {
     try {
       // Un fichier qui n'est pas de ce poste ou d'une personne reconnue n'est jamais « le même » : son corps n'est même pas relu.
-      const read = await readProjectFile(path, makeJudge(session, input.secrets));
+      const read = await readFromShare(session, path, (local) => readProjectFile(local, makeJudge(session, input.secrets)));
       return read.header.project.id === f.project.id && read.bodySha256 === f.bodySha256 && read.header.body.bytes === f.bodyBytes.length ? { size: read.size } : null;
-    } catch {
+    } catch (e) {
+      if (isSilence(e)) throw writeRefused(e, folder, 'enregistré dans le dossier partagé');
       return null;
     }
   };
 
   // Pas de doublon silencieux : un fichier déjà là, du même projet, de même code de contrôle et recoupé.
-  if (state.kind === 'ready') sweepLeftovers(dir); // un reste de ce poste part même si rien n'est à écrire
   if (state.kind === 'ready' && !input.relay) {
     const maxEntries = internals.maxEntries ?? LIST_MAX_ENTRIES;
     const listed = await listProjectFiles(session, { maxEntries, maxFiles: maxEntries, secrets: input.secrets });
@@ -392,29 +257,24 @@ async function depositProjectInner(input: DepositInput, internals: DepositIntern
     }
   }
 
-  // Le dossier réservé n'est créé qu'au dernier moment, et retiré s'il a été créé par ce dépôt et que l'écriture échoue.
-  let created = false;
+  /** Pose le fichier. Le dossier réservé n'est créé qu'à ce moment, et retiré si l'écriture échoue. */
+  const put = (fileName: string): Promise<void> =>
+    withPassage(session.info.directory, async (source) => {
+      writeFileSync(source, f.data, { mode: 0o600 });
+      const seams = { beforeWrite: internals.beforeWrite, beforePublish: internals.beforePublish };
+      const done = await sharedFolders.ask(locationOf(folder), folder, 'depositNew', { source, dir, name: fileName, mode: DEPOSIT_MODE, create: state.kind === 'absent', seams });
+      if (done === 'notAFolder') throw refusal('VALIDATION', 'folder_unreachable', PROJECT_FILE_PHRASES.folder_unreachable);
+      if (done === 'taken') throw new PosError('CONFLICT', nameTaken);
+    });
+
   // La ligne de relais d'abord : si elle ne s'écrit pas, rien d'autre n'est écrit.
   input.relay?.open(f);
   try {
-    if (state.kind === 'absent') {
-      try {
-        mkdirSync(dir);
-        created = true;
-        if (process.platform !== 'win32') chmodSync(dir, 0o750);
-      } catch (e) {
-        // Un autre dépôt vient de le créer : il est à lui, jamais retiré par celui-ci ; il doit être un vrai dossier.
-        if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
-        if (!(await lstat(dir)).isDirectory()) throw refusal('VALIDATION', 'folder_unreachable', `${PROJECT_FILE_PHRASES.folder_unreachable}`);
-      }
-    }
-    internals.beforeWrite?.(target);
-    writeNewFile(target, f.data, internals.beforePublish ? { beforePublish: () => internals.beforePublish!(target) } : {}, DEPOSIT_MODE);
+    await put(name);
   } catch (e) {
     if (input.relay) {
       // Compensation : la ligne neuve est retirée et l'ancienne rouverte, dans la même transaction.
       input.relay.abort();
-      if (created) removeEmptyDir(dir);
       if (PosError.is(e) && e.code === 'CONFLICT') throw new PosError('CONFLICT', nameTakenRelay(input.relay.kind));
       throw writeRefused(e, folder, input.relay.kind === 'return' ? 'rendu' : 'donné');
     }
@@ -429,7 +289,7 @@ async function depositProjectInner(input: DepositInput, internals: DepositIntern
       // de F2 : jamais remplacé, jamais doublé.
       let blockedBySignature = false;
       try {
-        blockedBySignature = !canResume(makeJudge(session, input.secrets)((await readProjectFileHeader(target)).header).state);
+        blockedBySignature = !canResume(makeJudge(session, input.secrets)((await readFromShare(session, target, (local) => readProjectFileHeader(local))).header).state);
       } catch {
         blockedBySignature = false; // absent, illisible ou en-tête abîmé : refus de F2
       }
@@ -439,7 +299,7 @@ async function depositProjectInner(input: DepositInput, internals: DepositIntern
         if (!isListableName(candidate)) break;
         const path = join(dir, candidate);
         try {
-          writeNewFile(path, f.data, internals.beforePublish ? { beforePublish: () => internals.beforePublish!(path) } : {}, DEPOSIT_MODE);
+          await put(candidate);
           alt = { name: candidate, target: path };
         } catch (e2) {
           if (!(PosError.is(e2) && e2.code === 'CONFLICT')) throw writeRefused(e2, folder, 'enregistré dans le dossier partagé');
@@ -451,7 +311,6 @@ async function depositProjectInner(input: DepositInput, internals: DepositIntern
       name = alt.name;
       target = alt.target;
     } else {
-      if (created) removeEmptyDir(dir);
       throw writeRefused(e, folder, 'enregistré dans le dossier partagé');
     }
   }

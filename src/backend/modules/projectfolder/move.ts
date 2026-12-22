@@ -11,13 +11,14 @@ import { mkdir, readdir, unlink } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { PROJECT_FOLDER_CAUSES, PROJECT_FOLDER_DIRS, type ProjectFolderMove, type ProjectFolderRefusal } from '../../../core/contracts/project-folder';
-import { temporaryFor } from '../../util/temp-files';
+import { contentOf, explainCopy, moveAside, stampSync, type Content } from '../../shared/files-io';
+import { codeOf } from '../../shared/marker';
+import type { Under } from '../../shared/gestures';
+import { relationOf } from '../../util/folder-relation';
 import { sharedDocumentPath } from '../../workspace/integrity';
 import { newSetAsideFolder, SET_ASIDE_DIR } from '../../workspace/orphan-files';
 import type { ProjectFilesDir } from '../../workspace/project-folders';
 import { blocksReading, type FolderAccess } from './access';
-import { contentOf, copyChecked, explainCopy, markZone, moveAside, requirePlain, stampSync, within, type Content } from './files-io';
-import { codeOf, temporaryIn } from './marker';
 import { editorLocksOf, freeName, nameKey } from './names';
 import { clearFolder, mayComeBack, type FolderTarget, type PlacedFile } from './removal';
 import { trackedFiles, type TrackedFile } from './tracked';
@@ -106,9 +107,12 @@ export class FolderMoves {
   }
 
   /** Contenu d'un fichier du dossier, jamais lu à travers un lien. */
-  private async contentIn(row: FolderTarget, dir: ProjectFilesDir, name: string): Promise<Content | null> {
-    await requirePlain(join(row.folder, PROJECT_FOLDER_DIRS[dir]), name);
-    return contentOf(this.inFolder(row, dir, name));
+  private contentIn(row: FolderTarget, dir: ProjectFilesDir, name: string): Promise<Content | null> {
+    return this.access.ask(row, 'content', this.under(row, dir, name));
+  }
+
+  private under(row: FolderTarget, dir: ProjectFilesDir, name: string): Under {
+    return { root: join(row.folder, PROJECT_FOLDER_DIRS[dir]), name };
   }
 
   private inFolder(row: FolderTarget, dir: ProjectFilesDir, name: string): string {
@@ -118,12 +122,16 @@ export class FolderMoves {
   /* ------------------------------------------------------------------ Documents ouverts */
 
   /** Refuse tant qu'un document est ouvert dans Word, Excel ou LibreOffice, en le nommant. */
-  async refuseOpened(files: readonly { path: string; label: string }[]): Promise<void> {
+  async refuseOpened(files: readonly { path: string; label: string }[], row: Pick<FolderTarget, 'folder' | 'real_folder'> | null): Promise<void> {
     const seen = new Map<string, ReadonlySet<string>>();
     const opened: string[] = [];
     for (const f of files) {
       const dir = dirname(f.path);
-      if (!seen.has(dir)) seen.set(dir, new Set((await within(readdir(dir)).catch(() => [] as string[])).map(nameKey)));
+      if (!seen.has(dir)) {
+        const inFolder = row !== null && relationOf(dir, row.folder) === 'inside';
+        const names = inFolder ? await this.access.ask(row, 'names', { dir }).catch(() => null) : await readdir(dir).catch(() => null);
+        seen.set(dir, new Set((names ?? []).map(nameKey)));
+      }
       const names = seen.get(dir)!;
       if (editorLocksOf(basename(f.path)).some((lock) => names.has(lock))) opened.push(f.label);
     }
@@ -146,7 +154,7 @@ export class FolderMoves {
     try {
       if (row.step === 'copying') {
         await this.requireFolder(row, row.direction === 'out');
-        await this.refuseOpened(this.openable(projectId, row.direction));
+        await this.refuseOpened(this.openable(projectId, row.direction), row);
         if (row.direction === 'out') await this.copyOut(row);
         else await this.copyBack(row);
         this.access.forget(projectId, row.direction === 'out');
@@ -172,7 +180,7 @@ export class FolderMoves {
     const takenIn = async (dir: ProjectFilesDir): Promise<Set<string>> => {
       let taken = names.get(dir);
       if (taken === undefined) {
-        taken = new Set((await within(readdir(join(row.folder, PROJECT_FOLDER_DIRS[dir])))).map(nameKey));
+        taken = new Set(((await this.access.ask(row, 'names', { dir: join(row.folder, PROJECT_FOLDER_DIRS[dir]) })) ?? []).map(nameKey));
         names.set(dir, taken);
       }
       return taken;
@@ -185,11 +193,9 @@ export class FolderMoves {
         taken.add(nameKey(name));
         keep(name);
         this.access.requireOwned();
-        await requirePlain(join(row.folder, PROJECT_FOLDER_DIRS[dir]), name);
         try {
-          const copied = await copyChecked(source, temporaryIn(row.folder), this.inFolder(row, dir, name));
+          const copied = await this.access.ask(row, 'copyIn', { source, folder: row.folder, to: this.under(row, dir, name), zone });
           if (copied === null) throw refuse('changing', 'Un document vient d’être déplacé ou effacé.');
-          await markZone(this.inFolder(row, dir, name), zone);
           return copied;
         } catch (e) {
           if (codeOf(e) !== 'EEXIST') throw e;
@@ -239,7 +245,7 @@ export class FolderMoves {
         this.put(projectId, { ...entry, sha256: copied.sha256, state: 'copied' });
       }
       this.host.requireOpen();
-      if (this.switchOver(row, stamps, (rel) => this.inWorkspace(rel), () => this.arrive(row))) return;
+      if (this.switchOver(row, stamps, (rel) => stampSync(this.inWorkspace(rel)), () => this.arrive(row))) return;
       if (attempt >= ATTEMPTS) throw refuse('changing', 'Des documents changent pendant la copie. Fermez les logiciels qui s’en servent, puis réessayez.');
     }
   }
@@ -285,7 +291,7 @@ export class FolderMoves {
           this.put(projectId, { ...entry, state: 'planned' });
           this.access.requireOwned();
           await mkdir(dirname(target), { recursive: true });
-          const copied = await copyChecked(this.access.placeOf(file.rel)!.path, temporaryFor(target), target);
+          const copied = await this.access.ask(row, 'bring', { from: this.under(row, file.dir, entry.file_name), target, reread: true });
           if (copied === null) throw refuse('changing', 'Un document vient d’être déplacé ou effacé.');
           entry.sha256 = copied.sha256;
           stamps.set(file.rel, copied.stamp);
@@ -293,8 +299,11 @@ export class FolderMoves {
         this.put(projectId, entry);
       }
       this.host.requireOpen();
-      const places = new Map(files.map((f) => [f.rel, this.access.placeOf(f.rel)!.path]));
-      if (this.switchOver(row, stamps, (rel) => places.get(rel)!, () => this.leave(projectId))) return;
+      // Relevés juste avant la bascule, jamais pendant : un fichier enregistré entre les deux est repris ensuite (`follow`).
+      const now = await this.access.ask(row, 'stamps', { paths: files.map((f) => this.access.placeOf(f.rel)!.path) });
+      this.host.requireOpen();
+      const latest = new Map(files.map((f, i) => [f.rel, now[i]!]));
+      if (this.switchOver(row, stamps, (rel) => latest.get(rel) ?? null, () => this.leave(projectId))) return;
       if (attempt >= ATTEMPTS) throw refuse('changing', 'Des documents changent pendant la copie. Fermez les logiciels qui s’en servent, puis réessayez.');
     }
   }
@@ -306,10 +315,10 @@ export class FolderMoves {
   /* ------------------------------------------------------------------ Bascule */
 
   /** Bascule si la liste des fichiers et chaque original sont tels qu'ils ont été copiés ; sinon rien ne change. */
-  private switchOver(row: MoveRow, stamps: ReadonlyMap<string, string | null>, sourceOf: (rel: string) => string, apply: () => void): boolean {
+  private switchOver(row: MoveRow, stamps: ReadonlyMap<string, string | null>, stampNow: (rel: string) => string | null, apply: () => void): boolean {
     return this.s.tx(() => {
       const now = trackedFiles(this.s, row.project_id).filter((f) => row.direction === 'out' || this.access.placeOf(f.rel) !== null);
-      if (now.length !== stamps.size || !now.every((f) => stamps.has(f.rel) && stampSync(sourceOf(f.rel)) === stamps.get(f.rel))) return false;
+      if (now.length !== stamps.size || !now.every((f) => stamps.has(f.rel) && stampNow(f.rel) === stamps.get(f.rel))) return false;
       apply();
       this.s.db.run("UPDATE project_folder_moves SET step = 'switched' WHERE project_id = ?", row.project_id);
       return true;
@@ -387,12 +396,12 @@ export class FolderMoves {
     const target = this.inWorkspace(f.rel);
     const present = await contentOf(target);
     if (present !== null && present.sha256 !== f.sha256) return;
-    await this.refuseOpened([{ path: this.inFolder(row, f.dir, f.file_name), label: f.file_name }]);
+    await this.refuseOpened([{ path: this.inFolder(row, f.dir, f.file_name), label: f.file_name }], row);
     const now = await this.contentIn(row, f.dir, f.file_name);
     if (now === null) return;
     if (present !== null) await this.setAside(row.project_id, f.rel, target);
     this.access.requireOwned();
-    const copied = await copyChecked(this.inFolder(row, f.dir, f.file_name), temporaryFor(target), target);
+    const copied = await this.access.ask(row, 'bring', { from: this.under(row, f.dir, f.file_name), target, reread: true });
     if (copied !== null) await this.access.write(() => this.s.db.run('UPDATE project_folder_move_files SET sha256 = ? WHERE project_id = ? AND rel = ?', copied.sha256, row.project_id, f.rel));
   }
 
@@ -412,15 +421,19 @@ export class FolderMoves {
 
   /** Retire une copie que ce geste a faite, si elle est restée telle quelle. Un fichier déjà présent avant lui n'est jamais touché. */
   private async dropCopy(row: MoveRow, f: MoveFileRow): Promise<void> {
-    const remove = async (path: string, sha256: string) => {
+    const remove = async (name: string, sha256: string) => {
       this.access.requireOwned();
-      if ((await contentOf(path))?.sha256 === sha256) await within(unlink(path));
+      const file = this.under(row, f.dir, name);
+      const now = await this.access.ask(row, 'content', file);
+      if (now?.sha256 === sha256) await this.access.ask(row, 'remove', { file, stamp: now.stamp });
     };
-    if (row.direction === 'back') await remove(this.inWorkspace(f.rel), f.sha256);
-    else {
-      await requirePlain(join(row.folder, PROJECT_FOLDER_DIRS[f.dir]), f.file_name);
-      if (f.state !== 'bound' && f.other === null) await remove(this.inFolder(row, f.dir, f.file_name), f.sha256);
-      if (f.other?.startsWith('file:') && f.other_sha256 !== null) await remove(this.inFolder(row, f.dir, f.other.slice('file:'.length)), f.other_sha256);
+    if (row.direction === 'back') {
+      this.access.requireOwned();
+      const path = this.inWorkspace(f.rel);
+      if ((await contentOf(path))?.sha256 === f.sha256) await unlink(path);
+    } else {
+      if (f.state !== 'bound' && f.other === null) await remove(f.file_name, f.sha256);
+      if (f.other?.startsWith('file:') && f.other_sha256 !== null) await remove(f.other.slice('file:'.length), f.other_sha256);
     }
     await this.access.write(() => this.s.db.run('DELETE FROM project_folder_move_files WHERE project_id = ? AND rel = ?', row.project_id, f.rel));
   }
