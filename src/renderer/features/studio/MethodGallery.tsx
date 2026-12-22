@@ -25,6 +25,7 @@ import { Button } from '../../components/ui';
 import { MethodCard } from './MethodCard';
 import { MoreHelp } from '../../components/MoreHelp';
 import { OtherActions } from '../../components/OtherActions';
+import { Sign } from '../../components/icons';
 
 const ALL_RIGHTS: GalleryRights = galleryRights(() => true);
 
@@ -164,7 +165,7 @@ export function MethodGallery({
       {gallery.paths.length > 0 && (
         <details className="studio-more studio-gallery-new" data-gallery-new>
           <summary className="btn btn-primary" data-gallery-focus="new">
-            {GALLERY.newMethod}
+            {GALLERY.newMethod} <Sign kind="open" />
           </summary>
           <section className="studio-gallery-paths" data-gallery-paths>
             <h2>{GALLERY.pathsTitle}</h2>

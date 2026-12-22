@@ -123,7 +123,7 @@ test('menu de la colonne et renommer sur place : titre, entrée, Entrée, Échap
   const { app, page, projectId } = await setupBoard(s, 'Projet colonnes', 2);
   await expect.poll(() => headers(page)).toEqual(['À faire', 'En cours', 'Bloquée', 'Terminée', 'Annulée']);
   const menuBtn = columnMenuButton(page, 'À faire');
-  await expect(menuBtn).toHaveText('Menu ▾');
+  await expect(menuBtn).toHaveText('Menu');
   await expect(menuBtn).toHaveAttribute('aria-haspopup', 'menu');
 
   // Au clavier seul : le bouton « Menu » s'atteint par Tab, le menu offre les deux entrées, Échap rend le focus.
@@ -310,7 +310,7 @@ test('menu du tableau : étiquettes sans carte, historique du projet, clôturer 
   const s = sandbox();
   const { app, page } = await setupBoard(s, 'Projet tableau', 2);
   const menu = boardMenuBtn(page);
-  await expect(menu).toHaveText('Menu du tableau ▾');
+  await expect(menu).toHaveText('Menu du tableau');
   await tabUntilFocused(page, menu);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Colonnes…', 'Tout replier sauf la première', 'Étiquettes…', 'Choisir des cartes', 'Modèles de carte…', 'Automatisations…', 'Règles automatiques…', 'Éléments archivés (0)…', 'Imprimer en colonnes…', 'Exporter le projet…', 'Historique du projet', 'Clôturer le projet…']);

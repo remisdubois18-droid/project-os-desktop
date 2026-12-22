@@ -7,6 +7,7 @@ import { useState } from 'react';
 import type { ProviderConfig, ProviderVerification } from '../../../core/contracts/api/providers';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner } from '../../components/ui';
+import { CheckSign } from '../../components/icons';
 
 export const VERIFICATION_TEXT =
   'Envoie trois courtes demandes inventées (un projet fictif et un compte rendu fictif, aucune donnée de vos projets) et contrôle que les réponses suivent les règles de Project OS : bonne réponse avec ses sources, changement proposé lisible, actions relevées dans un compte rendu. Réussie, elle est gardée avec sa date et le service est indiqué « vérifié sur un compte réel ». Le fournisseur facture ces demandes comme les autres.';
@@ -24,7 +25,7 @@ function VerificationResult({ verification }: { verification: ProviderVerificati
         {verification.checks.map((c, i) => (
           <li key={i}>
             <strong>
-              {c.ok ? '✓' : '✗'} {c.label}
+              <CheckSign ok={c.ok} /> {c.label}
             </strong>{' '}
             — {c.detail}
           </li>

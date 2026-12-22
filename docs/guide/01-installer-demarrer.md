@@ -145,7 +145,7 @@ haut, à droite des parties ([voir « Chercher partout »](#chercher-partout)). 
 côté de son libellé ; la couleur ne remplace jamais le texte. En haut à droite du contenu, le bouton **Rappels** montre le
 nombre de rappels du jour.
 
-Sur une fenêtre étroite (moins d’environ 720 px de large), la barre latérale se replie derrière un bouton **Menu ▾**
+Sur une fenêtre étroite (moins d’environ 720 px de large), la barre latérale se replie derrière un bouton **Menu**
 en haut du contenu : ouvrez-le (ou appuyez sur Entrée) pour déplier le menu par-dessus la page ; **Échap** ou un
 clic sur le voile grisé le replie. Les tableaux larges défilent dans leur cadre, sans rapetisser le texte.
 

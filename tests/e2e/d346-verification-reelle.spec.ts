@@ -62,13 +62,13 @@ test('assistant IA : vérifier les réponses de Claude, échec lisible puis réu
     await expect(panel).toContainText('aucune donnée de vos projets');
     good = false;
     await panel.getByRole('button', { name: 'Vérifier les réponses' }).click();
-    await expect(panel.locator('[data-verification="echec"]')).toContainText('✗ Question avec sources : format');
+    await expect(panel.locator('[data-verification="echec"]')).toContainText('Échec : Question avec sources : format');
     await shot(page, 'd346-01-verification-echec');
 
     // 2. Réponses justes : réussite datée.
     good = true;
     await panel.getByRole('button', { name: 'Vérifier de nouveau' }).click();
-    await expect(panel.locator('[data-verification="ok"]')).toContainText('✓ Compte rendu : action relevée');
+    await expect(panel.locator('[data-verification="ok"]')).toContainText('Réussi : Compte rendu : action relevée');
     await expect(panel.locator('[data-verification="ok"]')).toContainText('modèle « claude-opus-simule »');
     await shot(page, 'd346-02-verification-reussie');
 

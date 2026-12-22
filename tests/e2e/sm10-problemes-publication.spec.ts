@@ -88,7 +88,6 @@ test('un problème est un bouton : l’élément prend le focus ; publier malgr�
 
   await expect(summary(page)).toContainText('1 problème détecté : 0 bloquant, 1 à vérifier');
   await expect(summary(page)).toContainText('À vérifier : La vue liste « Actions » n’affiche aucune colonne.');
-  await expect(summary(page)).not.toContainText('⚠');
   await expect(summary(page)).not.toContainText('views[');
   await summary(page).getByRole('button', { name: /Aller à l’élément/ }).click();
   await expect.poll(() => focusedId(page)).toMatch(/^studio-views-\d+-columns$/);

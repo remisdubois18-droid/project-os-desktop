@@ -1,7 +1,7 @@
 /**
  * Fenêtre « Trier la colonne » (T6b, UC-16, UC-37). Affichage pur : l'écran du tableau lit la colonne, calcule l'ordre (`board-sort.ts`)
  * et appelle l'API. Quatre choix (boutons radio), « Trier » et « Annuler » ; le focus initial est le premier choix ; Échap ferme et le
- * tableau rend le focus à « Menu ▾ ». Un critère sans objet (aucune échéance) est inactif **avec sa raison dite**. La phrase du filtre
+ * tableau rend le focus à « Menu ». Un critère sans objet (aucune échéance) est inactif **avec sa raison dite**. La phrase du filtre
  * ignoré n'est dite que quand un filtre est actif. Rien n'est écrit tant qu'on ne choisit pas « Trier ».
  */
 import { useState } from 'react';

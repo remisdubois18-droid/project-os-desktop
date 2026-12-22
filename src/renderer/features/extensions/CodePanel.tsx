@@ -14,6 +14,7 @@ import { AppliedWritesNotice } from './AppliedWrites';
 import { useCodePlatformGate } from './code-platform';
 import { RUN_OUTCOME_LABELS, RUN_OUTCOME_TONES } from './labels';
 import { plural } from '../../components/text';
+import { CheckSign } from '../../components/icons';
 
 const refreshOn = (n: { entityKind: string }[]) => n.some((x) => x.entityKind === 'extension');
 
@@ -476,7 +477,7 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
                       <ul>
                         {r.isolation.checks.map((c) => (
                           <li key={c.name}>
-                            {c.ok ? '✓' : '✗'} {c.name} — {c.detail}
+                            <CheckSign ok={c.ok} /> {c.name} — {c.detail}
                           </li>
                         ))}
                       </ul>

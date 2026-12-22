@@ -7,6 +7,7 @@ import { call, toApiError } from '../../api/client';
 import { MoreHelp } from '../../components/MoreHelp';
 import { Button, formatDateTime } from '../../components/ui';
 import { plural } from '../../components/text';
+import { Sign } from '../../components/icons';
 
 /**
  * Droit de lire la sauvegarde programmée (`backup.scheduleGet`) ou sa fraîcheur (`backup.freshness`) : toujours acquis en V1 (sans
@@ -85,7 +86,7 @@ export function InspectionSummary({ info }: { info: BackupInspection }) {
         <ul className="backup-checks" aria-label="Contrôles réalisés">
           {info.checks.map((c) => (
             <li key={c}>
-              <span aria-hidden="true">✓ </span>
+              <Sign kind="yes" />{' '}
               {c}
             </li>
           ))}

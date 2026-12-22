@@ -46,9 +46,9 @@ export const GALLERY = {
   pathsTitle: 'Créer une méthode',
   /**
    * Audit de simplicité (S4, D-448) : un seul bouton de création, qui propose ensuite les quatre façons. ERG-22 (audit du 21/12/2026) :
-   * il déplie la page (pas de fenêtre) : plus de points de suspension, une flèche de dépliage comme « Plus ▾ ».
+   * il déplie la page (pas de fenêtre) : plus de points de suspension, une flèche de dépliage comme « Plus ».
    */
-  newMethod: 'Nouvelle méthode ▾',
+  newMethod: 'Nouvelle méthode',
   otherActions: 'Autres gestes',
   referenceNote: 'Les méthodes de référence sont montrées d’office, dans leur ordre de priorité. Aucune n’est imposée : la « Méthode simple » reste proposée par défaut à chaque nouveau projet.',
   readyTitle: 'Méthodes prêtes à l’emploi : à ajouter si vous le souhaitez',
@@ -67,7 +67,7 @@ export const GALLERY = {
   notInSpace: 'Pas encore dans l’espace',
   nameTaken: 'Une méthode de l’espace porte déjà ce nom court avec un autre contenu : cette méthode ne peut pas être ajoutée.',
   readyOrigin: 'Prête à l’emploi',
-  more: 'Plus ▾',
+  more: 'Plus',
   versionsTitle: 'Versions',
   shownVersion: 'version affichée',
   chooseSource: 'Choisissez d’abord la méthode de départ.',
@@ -199,7 +199,7 @@ export interface CardAction {
   label: string;
   /** Nom accessible : avec la version et le nom de la méthode. */
   name: string;
-  /** Rangée sous « Plus ▾ ». */
+  /** Rangée sous « Plus ». */
   menu: boolean;
 }
 export interface GalleryCard {
@@ -217,7 +217,7 @@ export interface GalleryCard {
   /** Lignes de la carte, la première dit l'état et la version. */
   lines: string[];
   actions: CardAction[];
-  /** Nom accessible de « Plus ▾ ». */
+  /** Nom accessible de « Plus ». */
   moreName: string;
 }
 export interface GallerySection {
