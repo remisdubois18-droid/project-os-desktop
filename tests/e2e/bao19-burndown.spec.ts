@@ -117,7 +117,7 @@ test('Burndown : historique sous les droits, jours de travail, courbe et ligne i
   await section.scrollIntoViewIfNeeded();
   await shot(page, 'bao19-burndown-sombre');
 
-  const outside = requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u));
+  const outside = requests.filter((u) => !/^(app|data|blob|devtools|chrome-extension|about):/i.test(u));
   expect(outside).toEqual([]);
   expect(erreurs).toEqual([]);
   await app.close();
