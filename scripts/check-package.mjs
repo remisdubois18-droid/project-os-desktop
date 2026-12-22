@@ -18,6 +18,7 @@ import { createHash } from 'node:crypto';
 import { constants, existsSync, openSync, readFileSync, readSync, closeSync, fstatSync, readdirSync, realpathSync, statSync, lstatSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { COMPONENTS_FILE, NOTICES_FILE, componentsListProblems, declaredPaths } from './composants-livres.mjs';
 import { inspectOneComponent, oneManifestPins } from './one-manifest-pins.mjs';
 import { MODEL_FILES } from './fetch-local-stt.mjs';
 import { LIBREOFFICE, LIBREOFFICE_FILES } from './prepare-libreoffice.mjs';
@@ -558,6 +559,41 @@ export function inspectFreeSoftwareNotice(resourcesDir, required = false) {
   return readFileSync(f).equals(expected) ? [] : [`${FREE_SOFTWARE_NOTICE} : contenu différent de resources/${FREE_SOFTWARE_NOTICE} du dépôt.`];
 }
 
+/** Fichiers propres à Project OS dans `resources` : ils n'ont pas de composant dans la liste. Avis et manifestes admis. */
+const OWN_RESOURCES = new Set(['app.asar', 'odb', 'engine/stt-worker.js', 'sheetjs/worker.mjs', 'access/project-os-access.jar', 'mpp/project-os-mpp.jar', 'mpp/src/ProjectOsMpp.java']);
+const NOTICE_OR_MANIFEST = /\.(txt|json)$|(^|\/)LICENSE$/i;
+
+/**
+ * Avis de licence et liste des composants livrés (EFC-13, EFC-06, audit du 21/12/2026), écrits par `scripts/build.mjs`.
+ * Les deux sont en clair dans `resources` (electron-builder les retire de app.asar), au contenu de la construction (`built`,
+ * dossier `dist/`, quand il est là). Dans un paquet Windows, la liste dit vrai dans les deux sens : chaque emplacement déclaré
+ * existe, et chaque fichier de `resources` appartient à un composant déclaré ou à Project OS. La liste ne décrit que l'installateur Windows : elle n'est pas demandée ailleurs.
+ */
+export function inspectComponentsList(dir, built = fileURLToPath(new URL('../dist/', import.meta.url))) {
+  const resources = join(dir, 'resources');
+  const win = readdirSync(dir).some((n) => n.toLowerCase().endsWith('.exe'));
+  const problems = [];
+  for (const name of win ? [NOTICES_FILE, COMPONENTS_FILE] : [NOTICES_FILE]) {
+    const f = join(resources, name);
+    if (!existsSync(f) || !lstatSync(f).isFile()) problems.push(`resources/${name} : absent du paquet (écrit par scripts/build.mjs).`);
+    else if (existsSync(join(built, name)) && !readFileSync(join(built, name)).equals(readFileSync(f))) problems.push(`resources/${name} : contenu différent de dist/${name} (paquet d'une autre construction).`);
+  }
+  if (problems.length || !win) return problems;
+  let list;
+  try { list = JSON.parse(readFileSync(join(resources, COMPONENTS_FILE), 'utf8')); }
+  catch { return [`resources/${COMPONENTS_FILE} : fichier illisible.`]; }
+  problems.push(...componentsListProblems(list));
+  if (problems.length) return problems;
+  const declared = declaredPaths(list);
+  for (const p of declared) if (!existsSync(join(dir, p))) problems.push(`${COMPONENTS_FILE} : ${p} déclaré mais absent du paquet.`);
+  const covered = (path) => declared.some((p) => `resources/${path}` === p || `resources/${path}`.startsWith(`${p}/`)) || [...OWN_RESOURCES].some((p) => path === p || path.startsWith(`${p}/`));
+  for (const { path } of walk(resources)) {
+    const rel = posix(relative(resources, path));
+    if (!NOTICE_OR_MANIFEST.test(rel) && !covered(rel)) problems.push(`resources/${rel} : fichier livré sans composant dans ${COMPONENTS_FILE} (scripts/composants-livres.mjs).`);
+  }
+  return problems;
+}
+
 /** Empreinte d'un gros fichier sans le charger en entier. */
 function sha256File(path) {
   const hash = createHash('sha256');
@@ -679,7 +715,8 @@ if (isEntryPoint(import.meta.url)) {
   for (const dir of dirs) {
     const formatProblems = await inspectFormatResources(dir);
     // Do not let the general fingerprint pass open resources from an invalid format inventory.
-    const problems = formatProblems.length ? formatProblems : inspectUnpacked(dir, prints);
+    const unpackedProblems = formatProblems.length ? formatProblems : inspectUnpacked(dir, prints);
+    const problems = unpackedProblems.length ? unpackedProblems : inspectComponentsList(dir);
     if (problems.length) {
       failed = true;
       console.error(`Paquet ${dir} refusé :\n- ${problems.join('\n- ')}`);

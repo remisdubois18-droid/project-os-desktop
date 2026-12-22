@@ -108,6 +108,8 @@ export interface UpdateCheck {
   available?: { version: string; publishedAt: string; notes: string; size: number };
   /** Phrase à montrer (`failed` surtout). */
   message?: string;
+  /** `failed` à signaler dès le lancement, sans attendre l'écran « Mises à jour » : avis plus ancien que celui déjà lu (SAP-14). */
+  alert?: true;
 }
 export interface UpdateInstallResult {
   /**

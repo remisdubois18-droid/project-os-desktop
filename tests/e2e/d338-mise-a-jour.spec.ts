@@ -19,12 +19,12 @@ import { rubrique } from './helpers/espaces';
 const EMPAQUETE = !!process.env.PROJECT_OS_E2E_EXECUTABLE;
 const MOTIF = 'aiguillages de développement de la mise à jour ignorés par l’application installée';
 
-function publish(dir: string, privateKey: KeyObject, keyId: string, version: string, opts: { tamper?: boolean } = {}) {
+function publish(dir: string, privateKey: KeyObject, keyId: string, version: string, opts: { tamper?: boolean; expiresAt?: string } = {}) {
   mkdirSync(dir, { recursive: true });
   const file = `Project-OS-Setup-${version}.exe`;
   const bytes = Buffer.from(`installateur d'essai ${version}\n`.repeat(2000));
   writeFileSync(join(dir, file), bytes);
-  const payload = JSON.stringify({ product: 'project-os', version, publishedAt: '2026-12-15', notes: 'Nouveautés de l’essai.', platform: 'win32-x64', installers: { leger: { file, size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') } } });
+  const payload = JSON.stringify({ product: 'project-os', version, publishedAt: '2026-12-15', expiresAt: opts.expiresAt ?? new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10), notes: 'Nouveautés de l’essai.', platform: 'win32-x64', installers: { leger: { file, size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') } } });
   const signature = sign(null, Buffer.from(payload), privateKey).toString('base64');
   writeFileSync(join(dir, 'project-os-update.json'), JSON.stringify({ format: 1, keyId, payload: opts.tamper ? payload.replace('Nouveautés', 'Piège') : payload, signature }));
   return { file, bytes };
@@ -149,6 +149,23 @@ test('au lancement, dans un espace : bandeau « Nouvelle version »', async () =
     const banner = again.page.locator('[data-update-banner]');
     await expect(banner).toContainText('Nouvelle version de Project OS disponible (99.0.0)');
     await shot(again.page, 'd338-04-bandeau');
+    // SAP-14 : la source remise en arrière (avis bien signé, mais plus ancien) est refusée et signalée dans l'espace.
+    publish(source, k.privateKey, k.keyId, '98.0.0');
+    await rubrique(again.page, 'Mises à jour');
+    await again.page.getByRole('button', { name: 'Vérifier maintenant' }).click();
+    await expect(again.page.locator('[data-update-result="failed"]')).toContainText('a déjà lu un avis pour la version 99.0.0');
+    const alert = again.page.locator('[data-update-alert]');
+    await expect(alert).toContainText('Mises à jour : avis refusé.');
+    await expect(banner).toHaveCount(0);
+    // Avis arrivé à sa date de fin : refusé.
+    publish(source, k.privateKey, k.keyId, '99.0.0', { expiresAt: '2026-12-01' });
+    await again.page.getByRole('button', { name: 'Vérifier maintenant' }).click();
+    await expect(again.page.locator('[data-update-result="failed"]')).toContainText('n’est plus valable depuis le 01/12/2026');
+    await expect(alert).toHaveCount(0);
+    // Avis à jour : la nouvelle version est de nouveau annoncée.
+    publish(source, k.privateKey, k.keyId, '99.0.0');
+    await again.page.getByRole('button', { name: 'Vérifier maintenant' }).click();
+    await expect(banner).toContainText('Nouvelle version de Project OS disponible (99.0.0)');
     await banner.getByRole('button', { name: 'Plus tard' }).click();
     await expect(banner).toHaveCount(0);
     await again.app.close();

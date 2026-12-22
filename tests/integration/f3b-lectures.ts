@@ -8,6 +8,8 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'analysis.exportPdf',
   'analysis.get',
   'analysis.list',
+  // EFC-13 : liste des composants livrés et textes de licence, fichiers de l'application lus tels quels.
+  'app.components',
   'app.info',
   'app.startup',
   'assistantFill.marks',

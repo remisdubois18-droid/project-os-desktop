@@ -78,12 +78,12 @@ Ce dossier est embarqué dans l'installateur ; il n'est pas regroupé dans app.a
 par un processus de travail).
 
 - sherpa-onnx-node et sherpa-onnx-win-x64 (k2-fsa / csukuangfj) — Apache-2.0
-  https://github.com/k2-fsa/sherpa-onnx — bibliothèque ONNX Runtime embarquée (Microsoft) — MIT
+  https://github.com/k2-fsa/sherpa-onnx — bibliothèque ONNX Runtime embarquée (Microsoft) — MIT ; autres bibliothèques
+  liées, dont eSpeak NG (GPL-3.0 ou ultérieure, non employée par Project OS) : voir la liste des composants livrés
 - Silero VAD (snakers4) — MIT
 - Modèle Whisper « small » int8 (OpenAI, adaptation ONNX sherpa-onnx) — MIT : non livré dans l'installateur (D-334),
   téléchargé au premier usage ou copié depuis un dossier, dans le dossier des réglages du poste.
-Textes complets : licences Apache-2.0 et MIT (fichiers LICENSE des paquets npm correspondants) ;
-avis de l'application regroupée : dist/THIRD_PARTY_NOTICES.txt / resources/app.asar.
+Textes complets des licences : resources\\THIRD_PARTY_NOTICES.txt ; liste des composants : resources\\composants.cdx.json.
 `;
 
 async function sha256File(path) {

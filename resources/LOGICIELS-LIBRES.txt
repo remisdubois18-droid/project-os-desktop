@@ -15,12 +15,20 @@ stipulation contraire de la licence de Project OS ; la licence de Project OS ne 
 - MPXJ 16.11.0 (lecteur des plannings .mpp) — LGPL-2.1 ou ultérieure. Texte : resources\mpp.
 - Lecteur OneNote (onenote_parser et ses dépendances sous MPL-2.0). Textes : resources\one\win32-x64\licenses.
 - Dictionnaires du correcteur (fr-FR, en-US) — licences : resources\dictionaries\LICENSES-hunspell_dictionaries.txt.
+- eSpeak NG (synthèse de la parole, non employée par Project OS), contenu dans la bibliothèque sherpa-onnx du moteur de
+  transcription (sherpa-onnx-c-api.dll) — GPL-3.0 ou ultérieure. Texte : resources\THIRD_PARTY_NOTICES.txt.
 
 2. Autres logiciels libres
 
 Electron et Chromium : licences et avis dans LICENSES.chromium.html et LICENSE.electron.txt, à la racine du dossier de
 l'application. Code source : https://github.com/electron/electron (version 44.13.3) et https://chromium.googlesource.com
-(Chromium 152.0.7977.169). Autres composants : avis dans les dossiers de resources.
+(Chromium 152.0.7977.169).
+Bibliothèques de l'interface et de l'application (React, pdf.js, Lexical, Apache ECharts, SVAR Gantt, React Flow, Zod et
+les autres), moteur de transcription (sherpa-onnx, ONNX Runtime, Silero VAD) et base de données (SQLite3 Multiple
+Ciphers) : textes complets des licences dans resources\THIRD_PARTY_NOTICES.txt.
+Lecteurs de fichiers (Access, .mpp, .xlsb) : textes dans resources\access, resources\mpp et resources\sheetjs.
+Liste de tous les composants livrés, avec leur version et leur licence : resources\composants.cdx.json (format
+CycloneDX), publiée aussi à côté de l'installateur. Le tout se lit dans l'application : Aide, « Logiciels libres ».
 
 3. Où trouver le code source
 
@@ -30,7 +38,8 @@ libre téléchargement, à l'adresse :
 Téléchargez tous les fichiers dans un même dossier et extrayez-y chaque archive .tar : vous obtenez le dossier
 « sources-tierces » (index : SOURCES-TIERCES.txt ; empreintes : SHA256SUMS). Le même dossier peut aussi être fourni
 avec l'installateur, au même endroit. Les sources de MPXJ et du lecteur OneNote sont dans l'installateur lui-même
-(resources\mpp\sources et resources\one\win32-x64\sources).
+(resources\mpp\sources et resources\one\win32-x64\sources). Celles d'eSpeak NG, à la révision employée, sont à l'adresse :
+  https://github.com/csukuangfj/espeak-ng/archive/ed530aa113046142eb5115cf2fc9157854d0ffe1.zip
 
 Que Project OS ait été reçu en ligne ou autrement (copie, clé USB, partage), toute personne peut aussi obtenir ces
 sources sur simple demande écrite à l'éditeur de Project OS, déposée à l'adresse :

@@ -3,7 +3,7 @@
  * de son contenu. Aucune lecture de fichier ni de réseau ici.
  */
 import { createHash, createPublicKey, verify, type KeyObject } from 'node:crypto';
-import { parseUpdateEnvelope, parseUpdatePayload, type UpdatePayload } from '../../core/updates/manifest';
+import { dayIsOver, parseUpdateEnvelope, parseUpdatePayload, type UpdatePayload } from '../../core/updates/manifest';
 import type { TrustedUpdateKey } from './trusted-keys';
 
 /** Empreinte courte d'une clé publique Ed25519 : 16 premiers caractères hexadécimaux du sha256 de sa forme DER (SPKI). */
@@ -14,7 +14,7 @@ export function updateKeyIdOf(publicKey: KeyObject | string): string {
 
 /**
  * Vérifie l'avis lu (texte UTF-8) et rend son contenu signé. Refus (erreur à message lisible) : forme illisible, clé inconnue
- * de cette version, clé dont l'empreinte ne correspond pas, signature fausse, contenu signé refusé.
+ * de cette version, clé dont l'empreinte ne correspond pas, signature fausse, contenu signé refusé, avis arrivé à sa date de fin.
  */
 export function verifyUpdateManifest(text: string, keys: readonly TrustedUpdateKey[], now: Date = new Date()): UpdatePayload {
   const envelope = parseUpdateEnvelope(text);
@@ -29,7 +29,14 @@ export function verifyUpdateManifest(text: string, keys: readonly TrustedUpdateK
   }
   const ok = verify(null, Buffer.from(envelope.payload, 'utf8'), key, Buffer.from(envelope.signature, 'base64'));
   if (!ok) throw new Error('La signature de l’avis de version est fausse : il a été modifié ou ne vient pas de l’éditeur. Mise à jour refusée.');
-  return parseUpdatePayload(envelope.payload);
+  const payload = parseUpdatePayload(envelope.payload);
+  // SAP-14 (audit du 21/12/2026) : un vieil avis, même bien signé, ne prouve plus qu'il n'existe rien de plus récent.
+  if (dayIsOver(payload.expiresAt, now)) {
+    throw new Error(
+      `L’avis de version n’est plus valable depuis le ${payload.expiresAt.split('-').reverse().join('/')} : il est refusé, car une version plus récente peut exister. Vérifiez la date de ce poste ; si elle est juste, demandez un avis à jour à l’éditeur.`,
+    );
+  }
+  return payload;
 }
 
 /**
@@ -37,12 +44,5 @@ export function verifyUpdateManifest(text: string, keys: readonly TrustedUpdateK
  * locale du poste. Une date illisible vaut clé périmée (jamais une clé sans fin par erreur de saisie).
  */
 export function keyExpired(key: TrustedUpdateKey, now: Date): boolean {
-  if (key.expiresAt === undefined) return false;
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key.expiresAt);
-  if (!m) return true;
-  const [year, month, day] = [Number(m[1]), Number(m[2]) - 1, Number(m[3])];
-  const last = new Date(year, month, day);
-  if (last.getFullYear() !== year || last.getMonth() !== month || last.getDate() !== day) return true;
-  // Fin de validité : minuit qui suit le dernier jour, heure locale.
-  return now.getTime() >= new Date(year, month, day + 1).getTime();
+  return key.expiresAt !== undefined && dayIsOver(key.expiresAt, now);
 }

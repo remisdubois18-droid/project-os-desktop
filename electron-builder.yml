@@ -93,6 +93,10 @@ extraResources:
       - en-US-10-1.bdic
       - NOTICE.txt
       - LICENSES-hunspell_dictionaries.txt
+  # Textes de licence des composants regroupés et des composants natifs (EFC-13, audit du 21/12/2026), écrits par
+  # scripts/build.mjs : lisibles sans ouvrir app.asar, comme le demande chaque licence.
+  - from: dist/THIRD_PARTY_NOTICES.txt
+    to: THIRD_PARTY_NOTICES.txt
 # Aucune publication ni fichier latest.yml d'electron-updater (aucune dépendance à un serveur). La mise à jour de
 # l'application (D-338) passe par un avis de version signé, écrit à côté de l'installateur par `npm run update:sign`
 # (docs/exploitation/MISES_A_JOUR.md). La construction ne dépend donc pas des métadonnées git.
@@ -153,6 +157,10 @@ win:
     # scripts/check-package.mjs, au contenu du dépôt.
     - from: resources/LOGICIELS-LIBRES.txt
       to: LOGICIELS-LIBRES.txt
+    # Liste des composants livrés (EFC-06, CycloneDX 1.6), écrite par scripts/build.mjs pour l'installateur Windows ;
+    # scripts/check-package.mjs refuse un fichier qui n'y figure pas. Aussi publiée à côté de l'installateur (dist-win.mjs).
+    - from: dist/composants.cdx.json
+      to: composants.cdx.json
   # Icône du produit et propriétés de l'exécutable (nom, version, droits) écrites par electron-builder en JavaScript
   # (resedit, sans Wine ni outil Windows) ; la signature reste coupée tant que la politique de distribution et le
   # certificat ne sont pas décidés par le propriétaire (OPS-N04, SEC-N06). Essai : tests/unit/ops-n04-icone-proprietes.test.ts.
@@ -173,6 +181,9 @@ nsis:
   createStartMenuShortcut: true
   shortcutName: Project OS
   artifactName: Project-OS-Setup-${version}.${ext}
+  # elevate.exe (élévation des droits pour electron-updater, que Project OS n'emploie pas) : ajouté par défaut dans
+  # l'archive de l'installateur, après le dossier inspecté par check-package.mjs. Non livré (EFC-06).
+  packElevateHelper: false
 linux:
   target: [dir]
   icon: build/icon.png
