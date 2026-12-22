@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 test('liste à cocher d’une action : créée, cochée, conservée après relance ; absente d’une décision', async () => {
   const s = sandbox();
@@ -46,7 +47,7 @@ test('liste à cocher d’une action : créée, cochée, conservée après relan
   await block.getByRole('button', { name: 'Retirer la case « Faire valider »' }).click();
   await expect(dialog.getByTestId('checklist-counter')).toHaveText('1/2');
   await shot(page, 'checklist-01-action');
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(dialog).toBeHidden();
 
   // Relance : la liste est relue depuis l'espace.
@@ -60,7 +61,7 @@ test('liste à cocher d’une action : créée, cochée, conservée après relan
   await expect(again.locator('[data-checklist-entry]').first()).toHaveAttribute('data-checklist-entry', 'Écrire le scénario');
   await expect(again.getByRole('checkbox', { name: 'Case « Écrire le scénario »' })).toBeChecked();
   await expect(again.getByRole('checkbox', { name: 'Case « Archiver »' })).not.toBeChecked();
-  await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(page.getByRole('dialog'));
 
   // Une décision n'a pas de liste à cocher.
   await page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' }).click();

@@ -21,6 +21,7 @@ import { zipEntries } from '../fixtures/formats/odf-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
+import { enregistrerEtFermer } from './helpers/fiche';
 
 const api = async <T>(page: Page, method: string, params: unknown): Promise<T> =>
   page.evaluate(
@@ -100,7 +101,7 @@ test('dépassement du payé : cause écrite dans l’onglet Budget, « vu », re
   // Payé augmenté dans la fiche de la ligne : l'alerte revient, pour la somme nouvelle.
   await page.locator('[data-finance="lignes"]').getByRole('button', { name: 'Licences' }).click();
   await dialog.getByLabel('Montant payé').fill('6800');
-  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await enregistrerEtFermer(dialog);
   await expect(dialog).toBeHidden();
   await expect(lineRow(page, 'Licences').locator('[data-finance="depassement-etat"]')).toHaveText(/^Dépassement de 800,00\s€ — revenue : traitée pour 500,00\s€$/);
   await expect(alertes).toContainText(/« Licences » : payé 6\s800,00\s€ au-delà du commandé 6\s000,00\s€ — dépassement de 800,00\s€/);
@@ -147,7 +148,7 @@ test('relance 2 — exemple 15 : « vu », avoir, payé remonté → alerte de 3
   const saisirPaye = async (montant: string) => {
     await page.locator('[data-finance="lignes"]').getByRole('button', { name: 'Licences' }).click();
     await dialog.getByLabel('Montant payé').fill(montant);
-    await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+    await enregistrerEtFermer(dialog);
     await expect(dialog).toBeHidden();
   };
   await saisirPaye('5900');

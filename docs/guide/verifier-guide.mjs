@@ -174,7 +174,9 @@ const citationsCode = [
   ['01-installer-demarrer.md', 'src/renderer/components/toast.tsx', 'onClick={onClear}> Tout fermer', null, '**Tout fermer**'],
   ['01-installer-demarrer.md', 'src/renderer/features/projects/NewProjectWizard.tsx', '<FormField label="Description" htmlFor="np-desc"', null, '**Description**'],
   ['04-projets-vues.md', 'src/renderer/features/projects/ProjectPage.tsx', 'label={<>Autre…<span className="sr-only">', null, '**Autre… ▾**'],
-  ['04-projets-vues.md', 'src/renderer/features/projects/ItemEditor.tsx', 'Selon la version enregistrée :'],
+  // Fiche qui s'enregistre seule (ERG-07) : la phrase du bas et le bouton de retour en arrière.
+  ['04-projets-vues.md', 'src/renderer/features/projects/item-save-text.ts', 'Enregistré à'],
+  ['04-projets-vues.md', 'src/renderer/features/projects/item-save-text.ts', "UNDO_LABEL = 'Annuler la dernière modification'", null, '**Annuler la dernière modification**'],
   ['04-projets-vues.md', 'src/renderer/components/overdue.tsx', 'data-overdue="true"> En retard', null, '**En retard**'],
   ['07-portefeuille.md', 'src/renderer/features/portfolio/IndicatorsPanel.tsx', '<summary>Comment est-ce calculé ?</summary>', null, 'Comment est-ce calculé ?'],
   ['09-reunions-enregistrements.md', 'src/renderer/features/meetings/MeetingView.tsx', 'Marquer la réunion comme tenue'],

@@ -121,7 +121,7 @@ test('copier depuis la fiche : la copie est sous l’original, mêmes étiquette
   await app.close();
 });
 
-test('copier au clavier seul ; « Enregistrez d’abord la carte » quand la fiche a des modifications ; carte archivée : pas de bouton', async () => {
+test('copier au clavier seul ; copie en attente pendant une saisie ; carte archivée : pas de bouton', async () => {
   test.setTimeout(240_000);
   const s = sandbox();
   const { app, page, projectId, make } = await actionBoard(s, 'Copier au clavier');
@@ -134,10 +134,10 @@ test('copier au clavier seul ; « Enregistrez d’abord la carte » quand la fic
   await deplierPlusOptions(page.getByRole('dialog')); // NOV-17 (audit du 21/12) : copier sous « Plus d’options »
   const section = page.getByTestId('card-reuse');
   await expect(section).toBeVisible();
-  // Une modification non enregistrée désactive la copie, avec sa raison.
+  // Une saisie pas encore enregistrée désactive la copie, avec sa raison.
   await page.locator('#item-title').fill('Première carte modifiée');
   await expect(section.getByTestId('card-reuse-copy')).toBeDisabled();
-  await expect(section.getByTestId('card-reuse-why')).toHaveText('Enregistrez d’abord l’élément : la copie reprend l’état enregistré.');
+  await expect(section.getByTestId('card-reuse-why')).toHaveText('Une saisie n’est pas encore enregistrée : la copie reprend l’état enregistré.');
   await page.locator('#item-title').fill('Première carte');
   await expect(section.getByTestId('card-reuse-copy')).toBeEnabled();
   // Entrée sur le bouton : la copie est faite, le focus reste sur le bouton.

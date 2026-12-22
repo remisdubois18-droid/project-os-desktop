@@ -26,6 +26,7 @@ import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
 import { tousLesProjets } from './helpers/projets-filtre';
+import { fermerFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -142,7 +143,7 @@ test('trois chemins : Historique, onglet « Éléments supprimés », lien direc
   await expect(dialog.getByTestId('deleted-item-banner')).toContainText('Cet élément a été supprimé le');
   await expect(dialog.getByRole('button', { name: 'Restaurer A-1' })).toBeEnabled();
   await shot(page, 'a5b-fiche-supprimee-01-historique', { hideNotifications: true });
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(fromHistory).toBeFocused();
 
   // Chemin 2 — l'onglet « Éléments supprimés » : « Ouvrir A-1 », restauration dans la fiche, fermeture : le focus reste dans l'onglet.
@@ -161,7 +162,7 @@ test('trois chemins : Historique, onglet « Éléments supprimés », lien direc
   await dialog.getByRole('button', { name: 'Restaurer A-1' }).click();
   await expect.poll(() => page.evaluate<string[]>('window.__notesA5b')).toEqual(expect.arrayContaining([expect.stringContaining('A-1 « Première action » est revenu dans le projet « Alpha ».')]));
   await expect(dialog.getByLabel('Titre')).toBeFocused();
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(dialog).toBeHidden();
   // la ligne restaurée a disparu de l'onglet (liste relue) ; le focus est sur une ligne visible de l'onglet
   await expect(panel.locator('tr[data-item-id]')).toHaveCount(1);
@@ -171,7 +172,7 @@ test('trois chemins : Historique, onglet « Éléments supprimés », lien direc
   await panel.getByRole('button', { name: 'Ouvrir A-2' }).click();
   await dialog.getByRole('button', { name: 'Restaurer A-2' }).click();
   await expect(dialog.getByLabel('Titre')).toBeFocused();
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(panel.locator('tr[data-item-id]')).toHaveCount(0);
   await expect(panel.getByRole('heading', { name: 'Éléments supprimés' })).toBeFocused();
   // au clavier seul : supprimer de nouveau (API), relire l'onglet, Tab jusqu'à « Ouvrir », Entrée
@@ -188,7 +189,7 @@ test('trois chemins : Historique, onglet « Éléments supprimés », lien direc
   await navigateTo(page, { kind: 'project', projectId: made.alphaId, itemId: made.alpha.a1 });
   await expect(dialog.getByTestId('deleted-item-banner')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Restaurer A-1' })).toBeEnabled();
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(dialog).toBeHidden();
   // Focus à la fermeture d'une fiche ouverte par lien direct : un contrôle visible (le titre de l'onglet ou de la page).
   await expect(page.locator(':focus')).toHaveCount(1);
@@ -211,7 +212,7 @@ test('trois chemins : Historique, onglet « Éléments supprimés », lien direc
   await expect(page.getByRole('heading', { name: /Alpha/ }).first()).toBeVisible();
   await expect(dialog.getByTestId('deleted-item-banner')).toBeVisible();
   await expect(dialog.getByLabel('Titre')).toHaveValue('Première action');
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(dialog).toBeHidden();
 
   // Liens forgés : la même phrase que celle de ProjectPage.tsx avant la lecture ciblée ; aucun refus inscrit ; rien d'écrit.

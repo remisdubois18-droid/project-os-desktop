@@ -12,6 +12,7 @@ import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod, noteMethodRenamed } from '.
 import { isoToday, launch, sandbox, shot } from './app';
 import { ouvrirProjet, nouveauProjet } from './helpers/espaces';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { fermerFiche } from './helpers/fiche';
 
 test('examiner, accepter puis annuler une migration de méthode', async () => {
   const s = sandbox();
@@ -58,7 +59,7 @@ test('examiner, accepter puis annuler une migration de méthode', async () => {
   await ongletProjet(page, 'Actions');
   await page.getByRole('button', { name: 'Préparer le marché' }).click();
   await expect(dialog.locator('#item-f-duree')).toContainText('10');
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
 
   // Retour arrière : le projet revient en 1.0.0, la durée disparaît.
   await ongletProjet(page, 'Fiche projet');
