@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { makePng } from '../fixtures/visionneuse/image-builder';
-import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
+import { DOSSIER_DU_SYSTEME, ensureTestVault, launch, sandbox, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet, rubrique } from './helpers/espaces';
 import { autresGestes } from './helpers/autres-gestes';
@@ -162,10 +162,10 @@ test('document : tapé puis autorisé, choisi par « Parcourir… », lien refus
     await stubOpenDialog(app, parent);
     expect((await brut(page, 'shell.chooseDirectory', { purpose: 'workspaceLocation' })).ok).toBe(true);
     expect((await brut(page, 'imports.scanDocuments', { projectId, directory: parent })).error).toMatchObject({ details: { reason: 'path_not_chosen' } });
-    await stubOpenDialog(app, '/etc');
+    await stubOpenDialog(app, DOSSIER_DU_SYSTEME);
     const large = await brut(page, 'shell.chooseDirectory', { purpose: 'importDocuments' });
     expect(large.error).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('trop large') });
-    expect((await brut(page, 'imports.scanDocuments', { projectId, directory: '/etc' })).error).toMatchObject({ details: { reason: 'path_not_chosen' } });
+    expect((await brut(page, 'imports.scanDocuments', { projectId, directory: DOSSIER_DU_SYSTEME })).error).toMatchObject({ details: { reason: 'path_not_chosen' } });
     expect(existsSync(join(dir, 'journal.txt'))).toBe(false);
   } finally {
     await app.close();
@@ -215,7 +215,7 @@ test('sauvegarde programmée : dossier tapé autorisé une fois, puis reconnu (r
 
     // SAP-03 (choix du propriétaire du 21/12/2026) : un dossier trop large choisi par « Parcourir… » est refusé à l'écran ;
     // un dossier précis choisi ainsi sert à la programmation sans confirmation de plus.
-    await stubOpenDialog(app, '/etc');
+    await stubOpenDialog(app, DOSSIER_DU_SYSTEME);
     await card.getByRole('button', { name: 'Parcourir…' }).click();
     await expect(card.getByRole('alert').first()).toContainText('trop large');
     await expect(card.getByLabel('Dossier des sauvegardes')).toHaveValue(cle);
