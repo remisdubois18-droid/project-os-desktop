@@ -343,8 +343,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   effacée (le nombre se change ; les réglages déjà faits ne changent pas).
 - Réunions : une note ou une correction du compte rendu tapée sans être enregistrée n’est plus copiée en clair dans les
   fichiers du navigateur de l’application ; sa copie de secours est gardée dans l’espace chiffré et toujours proposée à la
-  reprise. Les copies laissées par une version précédente sont reprises dans l’espace puis effacées dès qu’une réunion
-  de cet espace est ouverte (sauf pour un projet clôturé ou une réunion annulée, où elles restent en attendant).
+  reprise. Les copies laissées par une version précédente sont reprises dans l’espace dès qu’une réunion de cet espace est
+  ouverte. Leur texte disparaît des fichiers de l’application au démarrage suivant, quand toutes ont été reprises. Celles
+  d’un projet clôturé, d’une réunion annulée ou supprimée, ou d’un espace pas rouvert attendent, encore lisibles. Tant
+  qu’il en reste une, rien n’est effacé.
 - Envoi à une IA en ligne : les mentions de santé (« arrêt maladie », « handicap », « hospitalisation »…) et les mots de
   passe ou clés annoncés (« mot de passe : … ») sont remplacés par des étiquettes (« Santé 1 », « Secret 1 ») avant
   l’envoi, comptés à l’aperçu et remis en clair dans la réponse sur ce poste.
@@ -458,6 +460,11 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   font avec Word, Excel et PowerPoint de votre poste. Sans eux, ou pour les dessins (Visio, Publisher, Draw), installez
   LibreOffice (gratuit) : Project OS s’en sert dès qu’il est là. La copie installée par une ancienne version est retirée.
 - Transcription sur ce poste : le moteur livré ne contient plus la synthèse de la parole, dont Project OS ne se servait pas.
+- Changer le mot de passe d’un espace repris entre-temps par un autre poste : le changement est refusé avant toute écriture,
+  et l’ancien mot de passe ouvre toujours l’espace.
+- Durées de conservation : geler un projet, changer la durée ou la retirer reste possible pendant la copie de sécurité qui
+  précède un effacement. Un projet gelé à ce moment n’est pas effacé, et la durée est relue avant d’effacer. Geler un projet
+  déjà effacé : le message le dit et indique où est la copie.
 
 ## 0.9.0
 
