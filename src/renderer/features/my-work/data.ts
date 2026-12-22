@@ -533,8 +533,10 @@ async function loadProject(project: ProjectSummary, isLatest: () => boolean, tod
       try {
         const detail = await call('meetings.get', { meetingId });
         if (detail.participants.some((p) => p.name === me.name)) meetingIds.push(meetingId);
-      } catch {
-        meetingsUnread = true;
+      } catch (e) {
+        // Réunion source à la corbeille : sa proposition attend encore, mais rien n'a échoué.
+        const { code } = e as { code?: unknown };
+        if (code !== 'IMMUTABLE' && code !== 'NOT_FOUND') meetingsUnread = true;
       }
     }
   }

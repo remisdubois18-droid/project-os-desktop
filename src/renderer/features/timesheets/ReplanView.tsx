@@ -1,6 +1,6 @@
 /**
  * Section « À replanifier » de l'onglet « Temps » (BAO-4, R-d, UC-18) — présentation seule, sans lecture ni écriture : la liste et les
- * propositions viennent de `buildReplan`, Projet non modifiable (`canApply` faux) : **aucun bouton
+ * propositions viennent de `buildReplan`. Projet non modifiable (`canApply` faux) : **aucun bouton
  * « Appliquer »**, les propositions se lisent et une phrase dit pourquoi. Séparée pour l'essai de rendu (relecture m6).
  */
 import type { ApiError } from '../../api/client';

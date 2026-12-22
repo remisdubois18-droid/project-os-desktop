@@ -14,6 +14,9 @@ describe('lecture seule du Gantt', () => {
     expect(viewSource).toContain('readonly={!canEdit}');
     expect(viewSource).toContain('aria-keyshortcuts={canEdit ? M.KEYSHORTCUTS : undefined}');
     expect(viewSource).toContain('{canEdit && linkable.length > 1 && (');
+    // Dépendances non lues : dit, et aucun recalcul proposé sans elles (les dates ne suivraient pas les liens).
+    expect(viewSource).toContain('{links.error && <ReadFailed what="les dépendances"');
+    expect(viewSource).toContain('{canEdit && calendar !== null && links.data && !links.error && recalc === null && (');
     expect(viewSource).toContain('(row.phase ? M.PHASE_READONLY : !canEdit ? readOnlySentence : null)');
   });
 });

@@ -16,6 +16,7 @@
  * par une phrase) ; plier et déplier par un bouton (`GanttFold`), état de l'écran seulement ; aucun raccourci nouveau.
  */
 import { MoreHelp } from '../../../components/MoreHelp';
+import { ReadFailed } from '../../../components/query-state';
 import { Gantt, type IApi, type ITask } from '@svar-ui/react-gantt';
 import '@svar-ui/react-gantt/style.css';
 import './gantt-recalc.css';
@@ -593,7 +594,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                 {M.REF_CAPTURE}
               </button>
             )}
-            {canEdit && calendar !== null && recalc === null && (
+            {canEdit && calendar !== null && links.data && !links.error && recalc === null && (
               <button type="button" ref={recalcOpen} className="btn btn-secondary btn-sm" onClick={() => openRecalc('push')} disabled={busy} data-testid="gantt-recalc-open">
                 {M.RESCHEDULE_BUTTON}
               </button>
@@ -614,11 +615,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
           {readOnlySentence}
         </p>
       )}
-      {links.data === null && (
-        <p className="muted small" role="note" data-testid="gantt-links-unread">
-          {M.LINKS_UNREAD}
-        </p>
-      )}
+      {links.error && <ReadFailed what="les dépendances" error={{ message: links.data ? links.error.message : M.LINKS_UNREAD }} onRetry={links.reload} stale={!!links.data} testId="gantt-links-unread" />}
       {team.data === null && (
         <p className="muted small" role="note" data-testid="gantt-calendar-unread">
           {M.CALENDAR_UNREAD}
