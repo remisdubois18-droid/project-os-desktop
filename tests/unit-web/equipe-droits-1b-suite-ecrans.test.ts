@@ -11,6 +11,7 @@ import type { ButtonSpec } from '../../src/core/domain/automation-steps';
 import { ProjectMarksBlocks } from '../../src/renderer/features/projects/ProjectMarks';
 import { AutomationsDialog } from '../../src/renderer/features/projects/views/AutomationsDialog';
 import type { AutomationsUi } from '../../src/renderer/features/projects/views/use-automations';
+import { withoutTags } from '../helpers/texte-html';
 
 const columnSpec = { target: { kind: 'column', column: 'c1', doneOnly: false }, steps: [{ kind: 'move', column: 'c2' }] } as unknown as ButtonSpec;
 const newSpec = { target: { kind: 'new', column: 'c1' }, steps: [{ kind: 'comment', text: 'Créée' }] } as unknown as ButtonSpec;
@@ -74,7 +75,7 @@ describe('nombres de la carte d’un projet', () => {
   const blocks = (over: Partial<Parameters<typeof ProjectMarksBlocks>[0]> = {}) =>
     renderToStaticMarkup(createElement(ProjectMarksBlocks, { favorites: [travaux], recent: [], lateOf: () => 0, canSave: true, onOpen: noop, onRemoveFavorite: noop, onClearRecent: noop, ...over }));
   /** Texte des nombres d'une carte (balises retirées). */
-  const counts = (html: string): string => (/<span class="project-card-counts">(.*?)<\/span><\/button>/.exec(html)?.[1] ?? 'ABSENT').replace(/<[^>]+>/g, '');
+  const counts = (html: string): string => withoutTags(/<span class="project-card-counts">(.*?)<\/span><\/button>/.exec(html)?.[1] ?? 'ABSENT');
 
   it('carte d’un projet : ses nombres, puis le retard', () => {
     expect(counts(blocks())).toBe('2 en cours ou à faire · 1 terminé');
