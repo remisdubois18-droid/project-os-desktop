@@ -7,7 +7,7 @@
  * demande de retirer cette ligne.
  */
 import { randomUUID } from 'node:crypto';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { launch, reglagesDuPoste, sandbox } from './app';
@@ -18,12 +18,13 @@ type Stockage = { localStorage: { setItem(cle: string, valeur: string): void; ge
 
 /** Fichiers d'un dossier (récursif) où `texte` se lit en clair (UTF-8 ou UTF-16, comme le stockage de Chromium). */
 const lisibleDans = (dossier: string, texte: string): string[] =>
-  readdirSync(dossier, { recursive: true, encoding: 'utf8' }).filter((nom) => {
-    const chemin = join(dossier, nom);
-    if (!statSync(chemin, { throwIfNoEntry: false })?.isFile()) return false;
-    const octets = readFileSync(chemin);
-    return octets.includes(Buffer.from(texte, 'utf8')) || octets.includes(Buffer.from(texte, 'utf16le'));
-  });
+  readdirSync(dossier, { recursive: true, withFileTypes: true })
+    .filter((entree) => entree.isFile())
+    .map((entree) => join(entree.parentPath, entree.name))
+    .filter((chemin) => {
+      const octets = readFileSync(chemin);
+      return octets.includes(Buffer.from(texte, 'utf8')) || octets.includes(Buffer.from(texte, 'utf16le'));
+    });
 
 test('SAP-01 : une ancienne note reprise dans l’espace ne se lit plus dans les fichiers du profil', async () => {
   test.setTimeout(120_000);
