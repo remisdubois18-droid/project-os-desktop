@@ -227,9 +227,6 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 /* ---------- Fiche d'élément ---------- */
 .editor { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; }
 .editor-side { border-left: 1px solid var(--border); padding-left: 24px; }
-/* DSA-21 : les parties de la colonne se lisent une par une — un filet et 20 px de part et d'autre ; une partie sans contenu n'en prend pas. */
-.editor-side > * + *:not(:empty) { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
-.editor-side > * > h3:first-child, .editor-side > * > section:first-child > h3:first-child { margin-top: 0; }
 .editor-side h3:first-child { margin-top: 0; }
 .transitions { display: grid; gap: 6px; margin-top: 10px; }
 .transition .reasons { margin: 4px 0 0; padding-left: 18px; color: var(--warning); font-size: var(--size-small); }
