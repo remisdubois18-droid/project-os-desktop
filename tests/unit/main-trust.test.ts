@@ -13,6 +13,7 @@ import {
   IPC_PARAMS_MAX_BYTES,
   isTrustedSender,
   measureIpcBytes,
+  noNetworkProxy,
   packagedLaunchRefusal,
   pageRequestRefused,
   RECETTE_DEBUG_SWITCHES,
@@ -49,6 +50,13 @@ describe('URL de développement (SEC-A-1)', () => {
     ]) {
       expect(devUrlOk(u), u).toBe(false);
     }
+  });
+});
+
+describe('session sans réseau (SAP-10, V-21)', () => {
+  it('installée : tout passe par un relais mort, boucle locale comprise ; en développement, seul le serveur local y échappe', () => {
+    expect(noNetworkProxy(null)).toEqual({ mode: 'fixed_servers', proxyRules: 'socks5://127.0.0.1:9', proxyBypassRules: '<-loopback>' });
+    expect(noNetworkProxy('http://localhost:5173').proxyBypassRules).toBe('<-loopback>;localhost:5173');
   });
 });
 

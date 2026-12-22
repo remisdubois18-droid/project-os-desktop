@@ -13,7 +13,7 @@ import { projectKeysOf } from '../../src/backend/modules/projectcopy';
 import { buildProjectCopy, copyJudge, openProjectCopy, strangerJudge, type ProjectCopy } from '../../src/backend/modules/projectcopy/copy';
 import { sha256Hex } from '../../src/backend/modules/projectcopy/crypto';
 import { COPY_TIMES, ProjectCopies } from '../../src/backend/modules/projectcopy/deposit';
-import { drawProjectKey, openWithPassword, openWithRecovery, openWithWorkspace, parseKeyFile, renewProjectKey, serializeKeyFile, withProjectPassword, type ProjectKeyFile, type ProjectKeyring, type ProjectsKey } from '../../src/backend/modules/projectcopy/key-file';
+import { drawProjectKey, openWithPassword, openWithRecovery, openWithWorkspace, parseKeyFile, renewProjectKey, serializeKeyFile, keyFileWithPassword, type ProjectKeyFile, type ProjectKeyring, type ProjectsKey } from '../../src/backend/modules/projectcopy/key-file';
 import { openSealedFile } from '../../src/backend/modules/projectcopy/sealed-file';
 import { applyProjectFile } from '../../src/backend/modules/projectfile/apply';
 import { readProjectFileBytes } from '../../src/backend/modules/projectfile/read';
@@ -222,7 +222,7 @@ describe('fichier de clé modifié hors de l’application : refusé, dit, jamai
   it('enveloppe de mot de passe ajoutée sans la clé', async () => {
     const theirs = drawProjectKey(identityIn(folder), { keyId: randomUUID(), key: Buffer.alloc(32, 7) }, null);
     const ring = openWithWorkspace(theirs, { keyId: theirs.envelopes.workspace.projectsKeyId, key: Buffer.alloc(32, 7) })!;
-    const { password } = (await withProjectPassword(theirs, ring, randomUUID())).envelopes;
+    const { password } = (await keyFileWithPassword(theirs, ring, randomUUID())).envelopes;
     await refusedWith(serializeKeyFile({ ...original, envelopes: { ...original.envelopes, password } }), 'foreign');
   });
 
@@ -253,7 +253,7 @@ describe('fichier de clé modifié hors de l’application : refusé, dit, jamai
     const renewed = await renewProjectKey(original, ring, { projects: projectsKey(), sheet: recoveryReference(a.app.requireSession().db), password: null });
     a.app.requireSession().tx(() => a.app.requireSession().db.run('UPDATE project_copy_keys SET key_file = ?', serializeKeyFile(renewed)));
     // Même ancienne clé, dans un fichier que la base n'a jamais vu.
-    writeFileSync(keyPath(), serializeKeyFile(await withProjectPassword(original, ring, randomUUID())));
+    writeFileSync(keyPath(), serializeKeyFile(await keyFileWithPassword(original, ring, randomUUID())));
     await expect(keys().adopt(projectId)).rejects.toMatchObject(reason('keyRefused'));
     expect(await keys().ensure(projectId)).toEqual({ state: 'placed' });
     expect(keyFileIn().keyId).toBe(renewed.keyId);
@@ -343,7 +343,7 @@ describe('copie du projet : aller et retour', () => {
     words = await sheet();
     await keys().ensure(projectId);
     // Le mot de passe d'un projet se choisira avec la reprise : son enveloppe est déjà dans le format.
-    file = await withProjectPassword(keyFileIn(), openWithWorkspace(keyFileIn(), projectsKey())!, PROJECT_PW);
+    file = await keyFileWithPassword(keyFileIn(), openWithWorkspace(keyFileIn(), projectsKey())!, PROJECT_PW);
     copy = await build();
   }, 60_000);
 
@@ -564,7 +564,7 @@ describe('base plus ancienne que le dossier', () => {
     await call(a.app, 'workspace.open', { directory: a.directory, password: SPACE_PW });
   };
   /** Mot de passe de projet posé après la sauvegarde, comme le fera la reprise d'un projet. */
-  const moreRecent = async (password: string) => writeFileSync(keyPath(), serializeKeyFile(await withProjectPassword(keyFileIn(), openWithWorkspace(keyFileIn(), projectsKey())!, password)));
+  const moreRecent = async (password: string) => writeFileSync(keyPath(), serializeKeyFile(await keyFileWithPassword(keyFileIn(), openWithWorkspace(keyFileIn(), projectsKey())!, password)));
 
   it('fichier de clé plus récent : laissé, dit à part, repris par un geste, avec les copies qu’il ouvre', async () => {
     const other = await newProject(a.app, 'Premier');
