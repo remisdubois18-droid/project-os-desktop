@@ -32,7 +32,7 @@ describe('section « Réutiliser cette carte »', () => {
     expect(out).toContain('disabled');
     expect(out).toContain('aria-describedby="card-reuse-why"');
     expect(out).toContain('id="card-reuse-why"');
-    expect(out).toContain('Enregistrez d’abord l’élément : la copie reprend l’état enregistré.');
+    expect(out).toContain('Une saisie n’est pas encore enregistrée : la copie reprend l’état enregistré.');
   });
   it('carte archivée : aucun bouton « Copier la carte », la phrase dit de la restaurer d’abord', () => {
     const out = html({ archived: true });

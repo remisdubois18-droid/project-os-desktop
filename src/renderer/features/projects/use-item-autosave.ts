@@ -14,7 +14,7 @@ import { ItemAutosave, KEYBOARD_CHOICE_PAUSE_MS, LONG_TEXT_PAUSE_MS, type Autosa
 import { shownValue, type ItemKey } from './item-merge';
 
 const NO_SNAPSHOT: AutosaveSnapshot = {
-  item: null, values: new Map(), dirty: false, sending: false, savedAt: null, held: new Map(), conflicts: [], failure: null, canUndo: false, undone: null, resets: new Map(),
+  item: null, values: new Map(), dirty: false, sending: false, savedAt: null, held: new Map(), conflicts: [], failure: null, pending: false, canUndo: false, undone: null, resets: new Map(),
 };
 const never = () => () => undefined;
 const none = () => NO_SNAPSHOT;

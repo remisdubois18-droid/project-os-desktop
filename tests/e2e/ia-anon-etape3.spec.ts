@@ -91,7 +91,7 @@ test('remplir un champ avec l’assistant puis annuler, depuis la fiche de l’�
     // Relance 1 (I6) : fiche avec des modifications non enregistrées — l'aperçu est bloqué, l'écran dit pourquoi.
     const title = page.locator('#item-title');
     await title.fill(`${TITLE} (modifié)`);
-    await expect(fill.locator('[data-fill-unsaved]')).toContainText('modifications non enregistrées');
+    await expect(fill.locator('[data-fill-unsaved]')).toContainText('saisie non enregistrée');
     await expect(fill.getByRole('button', { name: 'Voir ce qui serait envoyé' })).toBeDisabled();
     await title.fill(TITLE);
     await expect(fill.locator('[data-fill-unsaved]')).toHaveCount(0);

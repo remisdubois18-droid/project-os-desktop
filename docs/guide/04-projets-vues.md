@@ -59,7 +59,8 @@ long texte aussi pendant une pause de frappe. En bas de la fiche, une phrase dit
   vous prévient.
 - **Revenir en arrière** : Ctrl+Z défait votre frappe dans le champ. **Annuler la dernière modification**, en bas de la
   fiche, remet la valeur d’avant ; plusieurs clics remontent plusieurs modifications faites depuis l’ouverture.
-- **Retrouver une valeur plus ancienne** : la rubrique **Historique** de la fiche garde chaque valeur d’avant.
+- **Retrouver une valeur plus ancienne** : la rubrique **Historique** de la fiche montre chaque valeur d’avant
+  (les 200 dernières modifications ; au-delà, l’**Historique** du projet les garde toutes).
   Les modifications rapprochées y sont réunies sur une ligne ; ouvrez « … modifications, une par une » pour les lire toutes.
 - **Champ changé ailleurs pendant votre saisie** : la fiche nomme le champ et montre les deux valeurs. Choisissez **Garder
   ma saisie** ou **Prendre la version à jour** ; rien n’est remplacé sans votre accord.

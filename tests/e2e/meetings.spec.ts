@@ -208,7 +208,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await expect(dialog).toContainText('validée par Camille Test');
   await expect(dialog).toContainText('modifiée avant validation');
   await expect(dialog.getByLabel('Échéance', { exact: true })).toHaveValue(today);
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(page.locator('.view-list tr[data-item-ref="D-1"]')).toHaveCount(0);
 
   // 8. Publier le compte rendu (régénéré après examen) : version figée.
