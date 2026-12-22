@@ -1,6 +1,6 @@
 /**
- * BAO-11, étape 1 — onglet « RAID » rendu (react-dom/server) : quatre sections, nombres, section « Risques » selon le droit
- * de lire le registre. Sans droit : ni criticité ni niveau, la phrase seule ; la lecture est un simple appel (D-428).
+ * BAO-11, étape 1 — onglet « RAID » rendu (react-dom/server) : quatre sections, nombres, section « Risques » selon la
+ * lecture du registre. En échec : ni criticité ni niveau, l'erreur seule.
  * (Fichier `.test.ts` : la configuration des essais ne prend que ce suffixe dans `tests/unit-web`.)
  */
 import { createElement } from 'react';
@@ -11,19 +11,16 @@ import { raidItems, raidMethod } from '../fixtures/raid/projet';
 
 const state = vi.hoisted(() => ({
   query: { data: undefined as unknown, error: null as unknown, loading: false },
-  create: { data: undefined as unknown, error: null as unknown, loading: false },
   links: { data: undefined as unknown, error: null as unknown, loading: false },
-  perms: {} as Record<string, string>,
   allowed: null as unknown,
   calls: [] as string[],
 }));
-// Chaque lecture de l'onglet est reconnue par ce qu'elle demande (et non par son rang d'appel) : niveaux du registre,
-// droit de créer un élément ; les autres (revues, liens) restent sans donnée ici.
+// Chaque lecture de l'onglet est reconnue par ce qu'elle demande (et non par son rang d'appel) : niveaux du registre et
+// liens des décisions ; les autres (revues, traitements) restent sans donnée ici.
 vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: (fetcher: () => unknown) => {
     const src = String(fetcher);
     if (src.includes('loadRiskLevels')) return state.query;
-    if (src.includes('items.create')) return state.create;
     if (src.includes('loadDecisionLinks')) return state.links;
     return { data: undefined, error: null, loading: true };
   },
@@ -41,9 +38,9 @@ const { loadRiskLevels } = await import('../../src/renderer/features/raid/raid-d
 const { raidAvailable } = await import('../../src/renderer/features/raid/index');
 
 const def = raidMethod(true);
-const ctx = (items = raidItems()) =>
+const ctx = (items = raidItems(), status = 'active') =>
   ({
-    project: { id: 'p1', name: 'P', status: 'active' } as Project,
+    project: { id: 'p1', name: 'P', status } as Project,
     method: { key: 'm', version: '1.0.0', definition: def } as unknown as MethodVersionRecord,
     items,
     moduleData: {},
@@ -52,21 +49,18 @@ const ctx = (items = raidItems()) =>
     showTab: () => undefined,
     showView: () => undefined,
   }) as never;
-const html = () => {
-  return renderToStaticMarkup(createElement(RaidTab, { ctx: ctx() }));
-};
+const html = (status = 'active') => renderToStaticMarkup(createElement(RaidTab, { ctx: ctx(raidItems(), status) }));
+const unconfigured = { status: 'unconfigured', explanation: 'Non configuré.', issues: [] };
 
 beforeEach(() => {
   state.calls.length = 0;
   state.query = { data: undefined, error: null, loading: false };
-  state.create = { data: undefined, error: null, loading: false };
   state.links = { data: undefined, error: null, loading: false };
-  state.perms = {};
 });
 
 describe('onglet RAID', () => {
   it('quatre sections, nombres « affichés sur total », un élément une fois', () => {
-    state.query.data = { status: 'denied' };
+    state.query.data = unconfigured;
     const h = html();
     expect([...h.matchAll(/data-raid-section="(\w+)"/g)].map((m) => m[1])).toEqual(['risks', 'assumptions', 'problems', 'dependencies', 'decisions', 'actions']);
     expect(h).toContain('Risques <span class="muted small">(3 sur 4)</span>');
@@ -78,30 +72,30 @@ describe('onglet RAID', () => {
   });
 
   it('D-321 : la section « Décisions » mène au registre unique des décisions (D-317)', () => {
-    state.query.data = { status: 'denied' };
+    state.query.data = unconfigured;
     const h = html();
     expect(h).toContain('data-raid="decisions-registre"');
     expect(h).toContain('Ouvrir le registre des décisions');
     expect(h.match(/data-raid="decisions-registre"/g)).toHaveLength(1);
   });
 
-  it('sans droit de lire le registre : la phrase, ni criticité ni niveau', () => {
-    state.query.data = { status: 'denied' };
+  it('lecture du registre en échec : l’erreur, ni criticité ni niveau', () => {
+    state.query.error = { message: 'Fichier verrouillé.' };
     const h = html();
-    expect(h).toContain('Votre compte ne peut pas lire le registre des risques de ce projet : la criticité, le niveau et les revues ne sont pas affichés.');
+    expect(h).toContain('Impossible de lire le registre des risques.');
     expect(h).not.toContain('>Niveau<');
     expect(h).not.toContain('>Criticité<');
     expect(h).not.toContain('Élevé');
   });
 
-  it('avec le droit : criticité et niveau du registre (aucune seconde règle)', () => {
+  it('registre lu : criticité et niveau du registre (aucune seconde règle)', () => {
     state.query.data = { status: 'ready', register: { configured: true, issues: [], types: [], typeKey: null, scope: 'all', rows: [], matrix: null, legend: [], explanations: [], treatmentColumns: [], ownerLabel: null, scoreLabel: 'Criticité' }, rows: new Map(), scoreLabel: 'Criticité', scores: new Map([['id-RQ-1', 9]]), levels: new Map([['id-RQ-1', { key: 'eleve', label: 'Élevé', color: '#ea580c' }]]) };
     const h = html();
     // ERG-12 : la criticité est dite avec le niveau tant que sa colonne n'est pas affichée ; elle reste au choix.
     expect(h).not.toContain('<th scope="col">Criticité</th>');
     expect(h).toContain('<th scope="col">Niveau</th>');
     expect(h).toContain('data-level="eleve"');
-    expect(h).not.toContain('Votre compte ne peut pas lire');
+    expect(h).not.toContain('Impossible de lire');
   });
 
   it('audit US-020 : la section « Risques » porte la matrice, la cotation et le traitement du registre (ancien onglet « Risques »)', () => {
@@ -136,37 +130,34 @@ describe('onglet RAID', () => {
     expect(chosen).toContain('Relance hebdomadaire');
   });
 
-  it('loadRiskLevels : réponse vide = « denied », sans autre appel', async () => {
-    state.allowed = null;
-    expect(await loadRiskLevels('p1')).toEqual({ status: 'denied' });
-    expect(state.calls).toEqual(['risks.register']);
+  it('loadRiskLevels : bloc non configuré, sans autre appel', async () => {
     state.allowed = { configured: false, explanations: ['Non configuré.'], issues: [{ path: 'modules.risks', message: 'Bloc absent.' }], rows: [] };
     expect(await loadRiskLevels('p1')).toEqual({ status: 'unconfigured', explanation: 'Non configuré.', issues: ['Bloc absent.'] });
+    expect(state.calls).toEqual(['risks.register']);
   });
 
-  it('« Nouvel élément » : seulement si le droit de créer est « oui » (jamais pour un Observateur)', () => {
-    state.query.data = { status: 'denied' };
-    state.create.data = true;
+  it('« Nouvel élément » : seulement sur un projet modifiable', () => {
+    state.query.data = unconfigured;
     expect(html()).toContain('Nouvel élément : ');
-    state.create.data = false;
-    expect(html()).not.toContain('Nouvel élément');
-    state.create.data = undefined; // droit pas encore lu : pas de bouton
-    expect(html()).not.toContain('Nouvel élément');
-  });
-
-  it('droit de créer toujours acquis (V1 locale sans droits, D-428)', async () => {
-    const { canWrite } = await import('../../src/renderer/features/raid/raid-data');
-    expect(await canWrite('items.create', 'p1')).toBe(true);
+    expect(html('closed')).not.toContain('Nouvel élément');
+    expect(html('archived')).not.toContain('Nouvel élément');
   });
 
   it('décisions sans « Pourquoi » : nombre des lignes affichées, avec sa portée écrite', () => {
     const withReason = raidMethod({ problems: [{ typeKey: 'probleme' }], decisions: [{ typeKey: 'decision', reasonField: 'pourquoi' }] });
     const c = { ...(ctx() as object), method: { key: 'm', version: '1.0.0', definition: withReason } } as never;
-    state.query.data = { status: 'denied' };
-    state.links.data = { links: [], create: false, remove: false };
+    state.query.data = unconfigured;
+    state.links.data = [];
     const h = renderToStaticMarkup(createElement(RaidTab, { ctx: c }));
     // « Ouverts » : seule D-1 (à instruire, sans motif) est affichée ; D-2 (prise) ne l'est pas.
     expect(h).toContain('1 décision affichée sans « Pourquoi » (ouvertes et prises ; une décision abandonnée n’est pas signalée).');
+    expect(h).toContain('Aucune réunion liée');
+    // Liens en échec : le « Pourquoi » reste dit, la réunion manquante aussi.
+    state.links = { data: undefined, error: { message: 'Fichier verrouillé.' }, loading: false };
+    const f = renderToStaticMarkup(createElement(RaidTab, { ctx: c }));
+    expect(f).toContain('1 décision affichée sans « Pourquoi »');
+    expect(f).toContain('Les liens de ce projet n’ont pas pu être lus : la réunion de chaque décision n’est pas affichée.');
+    expect(f).not.toContain('Aucune réunion liée');
   });
 
   it('date du jour : prochain minuit local (onglet laissé ouvert après minuit)', async () => {

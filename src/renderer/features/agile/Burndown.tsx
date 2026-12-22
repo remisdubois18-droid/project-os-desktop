@@ -1,7 +1,7 @@
 /**
  * Burndown d'un sprint dans l'onglet « Suivi des sprints » (BAO-19, étape 3). Courbe des points restants jour par jour et ligne
  * idéale en pointillé (enveloppe `Chart` de BAO-6, forme `line`), tableau équivalent et phrase écrite par le produit. Lecture
- * sous les droits par `loadBurndownData` : sans droit de lire tout l'historique, une phrase le dit et rien n'est appelé.
+ * par `loadBurndownData` : sur une copie partielle, une phrase le dit et rien n'est appelé.
  */
 import { useMemo } from 'react';
 import type { AgileConfig } from '../../../core/agile/config';
@@ -16,7 +16,7 @@ import { Chart } from '../../components/chart/Chart';
 import type { ChartModel } from '../../components/chart/model';
 import { ErrorBanner, Spinner } from '../../components/ui';
 import { loadTeamCalendar } from '../projects/views/use-plan-days';
-import { BURNDOWN_DENIED, BURNDOWN_TOO_LONG, burndownSentence } from './agile-texts';
+import { BURNDOWN_PARTIAL_COPY, BURNDOWN_TOO_LONG, burndownSentence } from './agile-texts';
 import { burndownRefresh, loadBurndownData, type BurndownData, type BurndownDeps } from './burndown-load';
 
 /** Dépendances réelles du chargement (essai : `tests/unit-web/bao19-burndown-cablage.test.ts`). */
@@ -66,7 +66,7 @@ export function Burndown({ projectId, copy, def, config, sprint, items, name }: 
   if (probe.status === 'invalid-dates') return <p className="muted" data-agile="burndown-phrase">Burndown indisponible : la fin du sprint précède son début.</p>;
   if (data.error) return <ErrorBanner error={data.error} />;
   if (!data.data) return <Spinner label="Lecture de l’historique du sprint…" />;
-  if (data.data.kind === 'denied') return <p className="muted" data-agile="burndown-phrase">{BURNDOWN_DENIED}</p>;
+  if (data.data.kind === 'partial-copy') return <p className="muted" data-agile="burndown-phrase">{BURNDOWN_PARTIAL_COPY}</p>;
   if (data.data.kind === 'too-long') return <p className="muted" data-agile="burndown-phrase">{BURNDOWN_TOO_LONG}</p>;
   if (!result) return null;
   if (result.status === 'no-days') return <p className="muted" data-agile="burndown-phrase">Burndown indisponible : aucun jour de travail de l’équipe entre le début et la fin du sprint.</p>;

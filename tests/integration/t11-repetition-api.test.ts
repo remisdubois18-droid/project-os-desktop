@@ -5,9 +5,9 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AutomationState, CardRepeatRecord } from '../../src/core/contracts/api/automations';
-import { createMissed, planOpenings, runOpening, type OpenRights } from '../../src/renderer/features/projects/views/automation-open';
+import { createMissed, planOpenings, runOpening } from '../../src/renderer/features/projects/views/automation-open';
 import { undoRun } from '../../src/renderer/features/projects/views/automation-undo';
-import { ALL, callOf, context, READ, setup, spy, VIEW } from './t11-exec-montage';
+import { callOf, context, setup, spy, VIEW } from './t11-exec-montage';
 import type { TestEnv } from '../helpers/backend';
 
 let env: TestEnv | undefined;
@@ -19,7 +19,6 @@ afterEach(() => {
 const NOW = () => new Date('2026-11-18T10:00:00.000Z');
 const TODAY = '2026-11-18';
 const STATION = 'poste-essai';
-const RIGHTS: OpenRights = { create: true, placeCard: true, readLabels: true, attachLabels: true, addEntries: true, edit: true, press: true };
 
 async function world(cards = 1) {
   const w = await setup(cards, NOW);
@@ -30,9 +29,9 @@ async function world(cards = 1) {
     w.app.call('automation.saveRepeat', { projectId: w.projectId, viewKey: VIEW, templateId: tpl.id, column: w.doing, unit: 'week', every: 1, firstOn: '2026-11-02', dueOffset: 3, ...over } as never);
   return { ...w, label, tpl, save };
 }
-const open = async (w: Awaited<ReturnType<typeof world>>, state?: AutomationState, rights: OpenRights = RIGHTS, call = callOf(w.app)) => {
+const open = async (w: Awaited<ReturnType<typeof world>>, state?: AutomationState, call = callOf(w.app)) => {
   const st = state ?? (await w.app.call('automation.list', { projectId: w.projectId }));
-  return runOpening(call, { ctx: await context(w.app, w.projectId), repeats: st.cardRepeats, today: TODAY, station: STATION, rights });
+  return runOpening(call, { ctx: await context(w.app, w.projectId), repeats: st.cardRepeats, today: TODAY, station: STATION });
 };
 const titles = async (w: Awaited<ReturnType<typeof world>>) => (await w.app.call('items.list', { projectId: w.projectId })).filter((i) => i.title === 'Point hebdo');
 const archived = async (w: Awaited<ReturnType<typeof world>>) => (await w.app.call('board.getArchive', { projectId: w.projectId, viewKey: VIEW })).cards.map((c) => c.itemId);
@@ -157,10 +156,10 @@ describe('T11c — à l’ouverture du tableau', () => {
     await w.save();
     const first = await open(w);
     const st = await w.app.call('automation.list', { projectId: w.projectId });
-    const out = await createMissed(callOf(w.app), { ctx: await context(w.app, w.projectId), repeats: st.cardRepeats, today: TODAY, station: STATION, rights: RIGHTS, missed: first.missed });
+    const out = await createMissed(callOf(w.app), { ctx: await context(w.app, w.projectId), repeats: st.cardRepeats, today: TODAY, station: STATION, missed: first.missed });
     expect(out.created.map((c) => c.date)).toEqual(['2026-11-02', '2026-11-09']);
     expect(await titles(w)).toHaveLength(3);
-    const twice = await createMissed(callOf(w.app), { ctx: await context(w.app, w.projectId), repeats: st.cardRepeats, today: TODAY, station: STATION, rights: RIGHTS, missed: first.missed });
+    const twice = await createMissed(callOf(w.app), { ctx: await context(w.app, w.projectId), repeats: st.cardRepeats, today: TODAY, station: STATION, missed: first.missed });
     expect(twice.created).toEqual([]);
     expect(await titles(w)).toHaveLength(3);
     expect(await archived(w)).toEqual([]);
@@ -175,7 +174,7 @@ describe('T11c — à l’ouverture du tableau', () => {
     expect(r.missed[0]!.dates).toHaveLength(10);
     expect(r.missed[0]!.older).toBeGreaterThan(250);
     const st = await w.app.call('automation.list', { projectId: w.projectId });
-    const out = await createMissed(callOf(w.app), { ctx: await context(w.app, w.projectId), repeats: st.cardRepeats, today: TODAY, station: STATION, rights: RIGHTS, missed: r.missed });
+    const out = await createMissed(callOf(w.app), { ctx: await context(w.app, w.projectId), repeats: st.cardRepeats, today: TODAY, station: STATION, missed: r.missed });
     expect(out.created).toHaveLength(10);
     expect(await titles(w)).toHaveLength(11);
   }, 300_000);
@@ -216,21 +215,11 @@ describe('T11c — à l’ouverture du tableau', () => {
     expect(await titles(w)).toHaveLength(0);
   }, 180_000);
 
-  it('sans droit de créer ou de réclamer : aucune écriture, aucun appel refusé', async () => {
-    const w = await world();
-    await w.save();
-    const s = spy(w.app);
-    const r = await open(w, undefined, { ...RIGHTS, create: false }, s.call);
-    expect(r.created).toEqual([]);
-    expect(s.calls.filter((m) => m.startsWith('automation.begin') || m === 'items.create')).toEqual([]);
-    expect(await titles(w)).toHaveLength(0);
-  }, 120_000);
-
   it('plantage entre la réclamation et le bilan : ligne « démarrée », aucune seconde carte en silence', async () => {
     const w = await world();
     await w.save();
     const s = spy(w.app, (m) => m === 'automation.finishRun');
-    const r = await open(w, undefined, RIGHTS, s.call);
+    const r = await open(w, undefined, s.call);
     expect(r.failures.length).toBeGreaterThan(0);
     expect((await w.app.call('automation.list', { projectId: w.projectId })).runs[0]).toMatchObject({ status: 'started', sourceKind: 'repeat' });
     const again = await open(w);
@@ -242,7 +231,7 @@ describe('T11c — à l’ouverture du tableau', () => {
     const w = await world();
     await w.save();
     const s = spy(w.app, (m) => m === 'items.create');
-    const r = await open(w, undefined, RIGHTS, s.call);
+    const r = await open(w, undefined, s.call);
     expect(r.created).toEqual([]);
     expect(r.failures[0]!.message).toBeTruthy();
     expect((await w.app.call('automation.list', { projectId: w.projectId })).runs[0]).toMatchObject({ status: 'partial' });
@@ -254,7 +243,7 @@ describe('T11c — à l’ouverture du tableau', () => {
     await w.save();
     const r = await open(w);
     const made = r.created[0]!;
-    const out = await undoRun(callOf(w.app), { ctx: await context(w.app, w.projectId), runId: made.run!.id, effects: { cards: [{ id: made.item.id, created: true, changes: [] }] }, rights: ALL, read: READ });
+    const out = await undoRun(callOf(w.app), { ctx: await context(w.app, w.projectId), runId: made.run!.id, effects: { cards: [{ id: made.item.id, created: true, changes: [] }] } });
     expect(out).toMatchObject({ status: 'undone', restored: 1 });
     expect(await archived(w)).toEqual([made.item.id]);
     expect((await w.app.call('items.get', { id: made.item.id })).deletedAt).toBeNull();

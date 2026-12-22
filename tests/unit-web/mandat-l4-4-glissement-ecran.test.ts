@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { DependencyEdge, DependencyEnd, DependencyOverview, SharedWorkload } from '../../src/core/contracts/api/portfolio';
 import type { Item, Link, Project } from '../../src/core/contracts/entities';
 import { simpleMethod as def } from '../../src/core/methods/builtin';
+import { dueDaysFrom } from '../../src/renderer/features/projects/views/automation-run';
 import { calendarFor } from '../../src/core/domain/workcal-resolve';
 import { SHIFT_MAX } from '../../src/core/domain/successor-shift';
 import { SLIP_MAX_PROJECTS, SLIP_NOTHING_WRITTEN, SLIP_RULES, SLIP_UNREAD } from '../../src/core/portfolio/dependency-slip';
@@ -52,7 +53,9 @@ const link = (id: string, succ: Item, pred: Item): Link =>
 const LINKS = [link('lien-1', baies, fibre), link('lien-2', cablage, fibre)];
 const team = calendarFor(null, { team: null, people: [], project: null });
 
-type ReadOpts = { fail?: string[]; deny?: string[]; workload?: SharedWorkload | null };
+const days = dueDaysFrom({ team: null, people: [], project: null }, '2026-12-02');
+const NO_LOAD = { groups: [] } as unknown as SharedWorkload;
+type ReadOpts = { fail?: string[]; workload?: SharedWorkload };
 
 /** Lectures de la situation 10 écrites à la main. */
 const reads = (opts: ReadOpts = {}) =>
@@ -74,17 +77,19 @@ function readsOf(held: [Project, Item[]][], allLinks: Link[], opts: ReadOpts = {
   const guard = (id: string) => {
     calls.push(id);
     if (opts.fail?.includes(id)) throw new Error('lecture en échec');
-    return !opts.deny?.includes(id);
   };
   return {
     calls,
-    project: async (id) => (guard(id) ? { project: projects.get(id)!, def } : null),
+    project: async (id) => {
+      guard(id);
+      return { project: projects.get(id)!, def };
+    },
     items: async (id) => items.get(id) ?? [],
     links: async (id) => allLinks.filter((l) => l.projectId === id || items.get(id)!.some((i) => i.id === l.toId)),
     team: async () => team,
-    people: async () => null,
-    workload: async () => opts.workload ?? null,
-    workloadAfter: async () => null,
+    people: async () => days,
+    workload: async () => opts.workload ?? NO_LOAD,
+    workloadAfter: async () => NO_LOAD,
   };
 }
 
@@ -191,13 +196,12 @@ describe('mandat-l4-4 — fenêtre « Simuler un glissement »', () => {
     expect(slipAnnouncement(true, outcome)).toBe('Simulation…');
   });
 
-  it('projet lié non lu : jamais nommé, son lien dit « non consultable ici, à vérifier » ; lecture d’un projet lié en échec comptée', async () => {
-    const denied = await loadDependencySlip(reads({ deny: [JAURES.id] }), { projectId: RESEAU.id, itemId: fibre.id, workdays: 3 });
-    const html = render(createElement(SlipOutcomeView, { outcome: denied }));
+  it('lecture d’un projet lié en échec : compté, jamais nommé, son lien dit « non consultable ici, à vérifier »', async () => {
+    const failed = await loadDependencySlip(reads({ fail: [JAURES.id] }), { projectId: RESEAU.id, itemId: fibre.id, workdays: 3 });
+    const html = render(createElement(SlipOutcomeView, { outcome: failed }));
     expect(html).toContain(`Élément ${SLIP_UNREAD}`);
     for (const hidden of ['Jaurès', 'Câblage', 'J-1', 'cablage']) expect(html, hidden).not.toContain(hidden);
-    const failed = await loadDependencySlip(reads({ fail: [JAURES.id] }), { projectId: RESEAU.id, itemId: fibre.id, workdays: 3 });
-    expect(render(createElement(SlipOutcomeView, { outcome: failed }))).toContain('Un projet lié n’a pas pu être lu : ses éléments ne sont pas simulés, à vérifier.');
+    expect(html).toContain('Un projet lié n’a pas pu être lu : ses éléments ne sont pas simulés, à vérifier.');
   });
 
   it('lecture du projet de départ en échec : la fenêtre le dit, rien n’est simulé ; refus du noyau rendu tel quel', async () => {

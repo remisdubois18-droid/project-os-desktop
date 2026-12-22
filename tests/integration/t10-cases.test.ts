@@ -12,7 +12,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { SearchResult } from '../../src/core/contracts/api/search';
 import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../src/core/contracts/method';
-import { runCardCopy, type CopyCall, type CopyRights } from '../../src/renderer/features/projects/views/card-copy-run';
+import { runCardCopy, type CopyCall } from '../../src/renderer/features/projects/views/card-copy-run';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const envs: TestEnv[] = [];
@@ -20,7 +20,6 @@ afterEach(() => {
   while (envs.length) envs.pop()!.cleanup();
 });
 const run = (app: BackendApp, query: string, more: Record<string, unknown> = {}): Promise<SearchResult> => app.call('search.run', { query, ...more });
-const ALL: CopyRights = { readLabels: true, readChecklist: true, attachLabels: true, addEntries: true, addLists: true, placeCard: true, reorder: true };
 const callOf = (app: BackendApp): CopyCall => (m, p) => (app.call as (m: string, p: unknown) => Promise<unknown>)(m, p);
 
 async function espace() {
@@ -116,7 +115,7 @@ describe('t10c — cases (mode individuel)', () => {
     const original = (await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Carte à copier' }))!;
     const liste = (await app.call('checklist.addList', { itemId: original.id, title: 'Avant' })).lists[0]!;
     await app.call('checklist.add', { itemId: original.id, text: 'Écrire le bilan', listId: liste.id });
-    const copie = await runCardCopy(callOf(app), original as Item, type, null, ALL);
+    const copie = await runCardCopy(callOf(app), original as Item, type, null);
     expect(copie.failures).toEqual([]);
     const r = await run(app, 'bilan', { kinds: ['case'] });
     expect(r.total).toBe(2);

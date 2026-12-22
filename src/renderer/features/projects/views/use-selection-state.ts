@@ -2,11 +2,12 @@
  * Mode « Choisir des cartes » du tableau Kanban (T5a, UC-16, UC-37) : mode, choix, annonces, annulation, remise à zéro. Le choix suit
  * l'affichage : une carte qui n'est plus affichée (filtre, archive, suppression par un autre poste) sort du choix et une phrase le dit
  * (`pruneSelection`, règle du noyau) ; une action ne s'applique jamais à une carte que l'on ne voit pas. Tout est rangé avec le
- * tableau où il est né (leçon 6) : un tableau voisin ne reçoit rien de l'ancien. Droits tous accordés (D-428).
+ * tableau où il est né (leçon 6) : un tableau voisin ne reçoit rien de l'ancien.
  * D-66 : choisir ne change rien du projet.
  */
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { NOTHING_TO_CHOOSE, SELECT_OFF, SELECT_ON, columnChosen, noLongerShown } from './kanban-select-messages';
+import { focusWhenReady } from '../../../components/focus-when-ready';
 
 export interface UndoAction {
   /** Phrase affichée dans le message. */
@@ -15,21 +16,6 @@ export interface UndoAction {
   name: string;
   /** Défait l'opération en une seule opération ; rend la phrase d'annonce. Lève une erreur dite si c'est impossible. */
   run: () => Promise<string>;
-}
-
-export interface SelectionRights {
-  /** `board.moveCards` et `board.placeCard` acquis : « Déplacer vers… ». */
-  move: boolean;
-  /** `label.setOnCards`, `label.attach` et `label.detach` acquis : « Étiqueter… » (la lecture des étiquettes est vérifiée à part). */
-  label: boolean;
-  ready: boolean;
-}
-
-const NO_RIGHTS: SelectionRights = { move: false, label: false, ready: false };
-
-/** Droits des actions groupées : tous accordés (V1 sans comptes ni droits, D-428), aucun quand `skip` est vrai (lecture seule, repli, copie). */
-export function useSelectionRights(_projectId: string, skip: boolean): SelectionRights {
-  return skip ? { ...NO_RIGHTS, ready: true } : { move: true, label: true, ready: true };
 }
 
 interface State {
@@ -66,7 +52,7 @@ export interface SelectionState {
 
 /**
  * `allowed` : le mode est proposé (écriture possible, projet actif, hors copie et repli). Quand il cesse de l'être (clôture par un
- * autre poste, droit retiré), le mode se referme.
+ * autre poste), le mode se referme.
  */
 export function useSelectionState(a: { viewKey: string; allowed: boolean; root: RefObject<HTMLElement | null>; say: (text: string) => void }): SelectionState {
   const { viewKey, allowed, root, say } = a;
@@ -85,7 +71,7 @@ export function useSelectionState(a: { viewKey: string; allowed: boolean; root: 
     });
   const focusBoardMenu = () => window.setTimeout(() => root.current?.querySelector<HTMLElement>('[data-testid="kanban-board-menu"]')?.focus(), 0);
 
-  // Le droit disparaît (projet clos, compte changé) pendant que le mode est ouvert : il se referme, le focus va à un contrôle visible.
+  // Le projet cesse d'être modifiable pendant que le mode est ouvert : il se referme, le focus va à un contrôle visible.
   useEffect(() => {
     if (!current.active || allowed) return;
     setState({ viewKey, active: false, raw: [], undo: null, busy: false });
@@ -129,15 +115,17 @@ export function useSelectionState(a: { viewKey: string; allowed: boolean; root: 
     reset: () => setState({ viewKey, active: false, raw: [], undo: null, busy: false }),
     focusDone: () => {
       // Une fenêtre qui se ferme rend d'abord le focus à son déclencheur : on attend qu'elle ait disparu, puis le focus va à « Terminer ».
-      let tries = 0;
-      const attempt = () => {
-        const done = root.current?.querySelector<HTMLElement>('[data-testid="kanban-select-done"]');
-        if (done && !document.querySelector('[role="dialog"]')) {
+      const done = () => root.current?.querySelector<HTMLElement>('[data-testid="kanban-select-done"]');
+      focusWhenReady(() => (document.querySelector('[role="dialog"]') ? null : done()), {
+        tries: 40,
+        everyMs: 30,
+        firstMs: 0,
+        settle: (el) => {
           // Le nettoyage de la fenêtre (retour du focus à son déclencheur) passe après le rendu : on prend le focus juste après lui.
-          window.setTimeout(() => (root.current?.querySelector<HTMLElement>('[data-testid="kanban-select-done"]') ?? done).focus(), 80);
-        } else if (++tries < 40) window.setTimeout(attempt, 30);
-      };
-      window.setTimeout(attempt, 0);
+          window.setTimeout(() => (done() ?? el).focus(), 80);
+          return true;
+        },
+      });
     },
   };
 }

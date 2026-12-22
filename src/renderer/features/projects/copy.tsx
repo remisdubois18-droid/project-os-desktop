@@ -1,7 +1,7 @@
 /**
- * Vue « copie partielle » (comptes à portée `partial`, lot L5-3b ; arbitrage REP-20261009-2200-K-U-VUE-PARTIELLE) :
+ * Vue « copie partielle » (lot L5-3b ; arbitrage REP-20261009-2200-K-U-VUE-PARTIELLE) :
  * un projet rendu d'un document de copie (`project.copy === true`) n'existe pas comme ligne réelle sur ce poste —
- * seuls les éléments que le compte peut lire y sont, en lecture seule. L'écran le dit en permanence, n'affiche
+ * seuls les éléments que porte la copie y sont, en lecture seule. L'écran le dit en permanence, n'affiche
  * aucune écriture, et ne présente jamais un champ absent comme une valeur : auteurs et dates vides rendent « — »,
  * une méthode non résolue « Méthode inconnue sur ce poste », un état absent « — ».
  */
@@ -22,8 +22,8 @@ export { COPY_EMPTY_DETAIL, COPY_EMPTY_TITLE, COPY_HISTORY_NOTE, copyScopeCount,
 export function CopyBanner({ projectName }: { projectName: string }) {
   return (
     <div className="banner banner-info" role="note" aria-label="Vue partielle" data-testid="copy-banner">
-      <strong>Copie partielle — lecture seule : « {projectName} ».</strong> Vous ne voyez que les éléments que votre compte est
-      autorisé à lire ; l’absence d’un élément ne veut pas dire qu’il n’existe pas. Tableau de bord, étapes, documents, réunions
+      <strong>Copie partielle — lecture seule : « {projectName} ».</strong> Vous ne voyez que les éléments que porte
+      cette copie ; l’absence d’un élément ne veut pas dire qu’il n’existe pas. Tableau de bord, étapes, documents, réunions
       et autres rubriques : non disponibles en vue partielle.
     </div>
   );
@@ -204,9 +204,8 @@ export function CopyItemView({ item, method, onClose }: { item: Item; method: Me
           <section>
             <h3>Historique</h3>
             <p className="muted small">Historique disponible sur ce poste. {COPY_HISTORY_NOTE}</p>
-            {history.data === null && <p className="muted small">Votre compte ne lit pas l’historique de cet élément.</p>}
             {history.error && <p className="muted small">L’historique n’a pas pu être lu : {history.error.message}</p>}
-            {history.data !== null && history.data !== undefined && events.length === 0 && <p className="muted small">Aucun événement visible dans votre périmètre.</p>}
+            {history.data !== undefined && events.length === 0 && <p className="muted small">Aucun événement visible dans votre périmètre.</p>}
             {/* ACC-N08 (lot G4) : liste qui défile, atteignable au clavier pour être lue en entier. */}
             <ol className="history-list" tabIndex={0} aria-label="Historique">
               {events.map((ev) => (

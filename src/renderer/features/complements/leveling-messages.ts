@@ -19,7 +19,7 @@ export const COL_AFTER = 'Après';
 export const COL_REASON = 'Raison';
 export const COL_MARGIN = 'Marge';
 export const NONE_FOUND = 'Aucune proposition : aucun élément ne peut être repoussé sans créer une autre surcharge.';
-export const LINKS_UNREAD = 'Les dépendances ne sont pas lues pour votre compte : aucun lissage n’est proposé (les tâches qui suivent ne seraient pas vérifiées).';
+export const LINKS_UNREAD = 'Les dépendances n’ont pas pu être lues : aucun lissage n’est proposé (les tâches qui suivent ne seraient pas vérifiées).';
 export const STALE = 'La charge ou les éléments ont changé depuis la proposition : proposez un nouveau lissage.';
 export const NOTHING_CHECKED = 'Cochez au moins une proposition.';
 export const AFTER_APPLY = 'La charge est recalculée dans la rubrique « Charge ».';
@@ -33,15 +33,6 @@ export const checkLabel = (ref: string): string => `Appliquer la proposition pou
 export const applied = (refs: readonly string[]): string =>
   `${refs.length} ${refs.length > 1 ? 'éléments repoussés' : 'élément repoussé'} : ${refs.join(', ')}. ${AFTER_APPLY}`;
 export const changedSince = (ref: string): string => `${ref} a changé depuis la proposition : rien n’est écrit. Proposez un nouveau lissage.`;
-/**
- * Phrase quand le compte ne peut rien appliquer (D-274, m3 et m4) : aucune proposition n'est calculée ni montrée. `permission` : droit
- * `items.update` lu sans trace ; « partiel » ne suffit pas (rien n'est proposé sur un élément que le compte ne peut pas modifier, D-267).
- */
-export const readOnlySentence = (copy: boolean, writable: boolean, permission: 'yes' | 'partial' | 'no'): string =>
-  copy
-    ? 'Copie partielle : le lissage ne propose rien.'
-    : !writable
-      ? 'Ce projet n’est pas modifiable : le lissage ne propose rien.'
-      : permission === 'partial'
-        ? 'Votre compte ne peut modifier que certains éléments de ce projet : le lissage ne propose rien.'
-        : 'Votre compte ne peut pas modifier les éléments de ce projet : le lissage ne propose rien.';
+/** Pourquoi rien n'est proposé (copie, projet non modifiable) ; `null` : le lissage est offert. */
+export const readOnlySentence = (copy: boolean, writable: boolean): string | null =>
+  copy ? 'Copie partielle : le lissage ne propose rien.' : writable ? null : 'Ce projet n’est pas modifiable : le lissage ne propose rien.';

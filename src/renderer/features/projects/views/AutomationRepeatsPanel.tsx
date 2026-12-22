@@ -1,7 +1,7 @@
 /**
  * Section « Cartes qui se répètent » de la fenêtre « Automatisations » (T11c, UC-16) : choisir un modèle de carte de T5b, la colonne (par défaut celle des
  * cartes nouvelles), la cadence (tous les N jours, semaines ou mois), la première date et l'échéance de la carte créée (aucune, le jour même, ou N jours
- * après) ; mettre en pause ; mettre de côté (jamais supprimer). Lecture seule sans droit (projet clos, compte sans le droit de régler le tableau) : la
+ * après) ; mettre en pause ; mettre de côté (jamais supprimer). Lecture seule (projet clos) : la
  * section se lit, rien ne se règle. La création elle-même se fait à l'ouverture du tableau (`use-open-repeats.ts`), pas ici. Affichage seul : l'écran
  * décide (`useAutomations`) et appelle l'API ; la validation est celle du noyau (`validateRepeat`), la phrase de refus est montrée telle quelle.
  */
@@ -142,7 +142,6 @@ export function RepeatEditor({ initial, board, onSave, onClose }: EditorProps) {
 export function RepeatModeChangeDialog({
   repeat,
   today,
-  who,
   days,
   initial,
   error,
@@ -152,7 +151,6 @@ export function RepeatModeChangeDialog({
 }: {
   repeat: CardRepeatRecord;
   today: string;
-  who: string | null;
   days: DueDaysResult | null;
   initial?: { unit: RepeatUnit; every: number } | undefined;
   error?: string | null | undefined;
@@ -163,7 +161,7 @@ export function RepeatModeChangeDialog({
   const units = otherModeUnits(repeat.unit);
   const [unit, setUnit] = useState<RepeatUnit>(initial?.unit ?? units[0]!);
   const [every, setEvery] = useState(String(initial?.every ?? repeat.every));
-  const preview = previewRepeatModeChange({ repeat, newUnit: unit, newEvery: Number(every), today, who, days });
+  const preview = previewRepeatModeChange({ repeat, newUnit: unit, newEvery: Number(every), today, days });
   return (
     <Modal title={REPEAT_MODE_TITLE} onClose={onClose}>
       <div className="automation-editor" data-testid="repeat-mode-dialog">
@@ -209,14 +207,14 @@ export function AutomationRepeatsPanel({ ui, editorBoard }: { ui: AutomationsUi;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const opener = useRef<HTMLElement | null>(null);
-  const [modeChange, setModeChange] = useState<{ repeat: CardRepeatRecord; who: string | null; days: DueDaysResult | null } | null>(null);
+  const [modeChange, setModeChange] = useState<{ repeat: CardRepeatRecord; days: DueDaysResult | null } | null>(null);
   const [modeError, setModeError] = useState<string | null>(null);
   const st = ui.state;
   if (!st) return null;
   const all = st.cardRepeats;
   const active = all.filter((r) => r.archivedAt === null);
   const aside = all.filter((r) => r.archivedAt !== null);
-  const canEdit = ui.writable && ui.manage;
+  const canEdit = ui.writable;
   const nameOf = (r: CardRepeatRecord): string => ui.templateTitle(r.templateId);
   const columnLabel = (r: CardRepeatRecord): string => (r.column === '' ? REPEAT_COLUMN_INTAKE : (ui.columnLabel(r.column) ?? '—'));
   const run = async (fn: () => Promise<void>) => {
@@ -245,9 +243,9 @@ export function AutomationRepeatsPanel({ ui, editorBoard }: { ui: AutomationsUi;
       const board = await editorBoard();
       const template = board.templates.find((t) => t.id === r.templateId);
       const who = template ? templateAssignee(board, template) : null;
-      const daysOf = await loadDueDays(ui.me, ui.today(), board.projectId);
+      const daysOf = await loadDueDays(ui.today(), board.projectId);
       setModeError(null);
-      setModeChange({ repeat: r, who, days: daysOf(who) });
+      setModeChange({ repeat: r, days: daysOf(who) });
     });
   };
   const closeMode = () => {
@@ -307,7 +305,6 @@ export function AutomationRepeatsPanel({ ui, editorBoard }: { ui: AutomationsUi;
         <RepeatModeChangeDialog
           repeat={all.find((x) => x.id === modeChange.repeat.id) ?? modeChange.repeat}
           today={ui.today()}
-          who={modeChange.who}
           days={modeChange.days}
           error={modeError}
           busy={busy}

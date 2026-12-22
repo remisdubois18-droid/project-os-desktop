@@ -2,7 +2,7 @@
  * Suite de copie d'une carte (T5a, UC-16, UC-37, UC-42) : une suite d'opérations **existantes**, pilotée ici, sans React, avec `call`
  * injecté (un essai d'intégration la joue contre le vrai module ; aucune méthode de copie n'existe côté serveur).
  *
- * Ordre fixe : (a) lire avant d'écrire (étiquettes et liste à cocher de la carte, **seulement si `CopyRights` le permet**) ;
+ * Ordre fixe : (a) lire avant d'écrire (étiquettes et liste à cocher de la carte) ;
  * (b) `items.create` ; (c) rangement juste sous l'original (`items.reorder` dans la colonne qui reçoit les cartes nouvelles,
  * `board.placeCard` avec rang sinon) ; (d) `label.attach` pour chaque étiquette ; (e) `checklist.addList` puis `checklist.add` pour chaque liste et chaque case, dans l'ordre (T7a ; cases décochées).
  * Ni commentaires, ni pièces jointes, ni « Terminé », ni archive : la recette (`card-copy.ts`) ne les contient pas. L'écran l'exécute dans
@@ -22,20 +22,6 @@ import { compareItemsByRank } from '../../../../core/domain/rank';
 
 /** Appel d'une méthode de l'API (le `call` du renderer, ou celui d'un poste d'essai). */
 export type CopyCall = (method: string, params: unknown) => Promise<unknown>;
-
-/** Gestes permis à la copie, décidés par l'appelant avant la suite : la suite n'appelle jamais une méthode qu'ils excluent. */
-export interface CopyRights {
-  readLabels: boolean;
-  readChecklist: boolean;
-  attachLabels: boolean;
-  addEntries: boolean;
-  /** `checklist.addList` (T7a) : absent ou faux, les cases vont à la suite dans une seule liste « Liste à cocher ». */
-  addLists?: boolean | undefined;
-  /** `board.placeCard` (colonne d'arrivée ordinaire). */
-  placeCard: boolean;
-  /** `items.reorder` (colonne qui reçoit les cartes nouvelles : seul le rang change). */
-  reorder: boolean;
-}
 
 /** Où ranger la copie. `null` : aucun tableau (fiche ouverte hors d'un tableau, ou tableau non lu) : la copie n'est pas rangée. */
 export interface CopyPlacement {
@@ -94,17 +80,14 @@ function failureOf(stage: CopyStage, e: unknown): CopyFailure {
   };
 }
 
-/** Lit les noms (et identifiants) d'étiquettes et les textes de cases de la carte, **seulement** si les droits le permettent. */
-export async function readCopySource(call: CopyCall, item: Item, type: ObjectTypeDef, rights: Pick<CopyRights, 'readLabels' | 'readChecklist'>): Promise<{ labels: { id: string; name: string }[]; entries: string[]; lists: CopyList[] }> {
-  let labels: { id: string; name: string }[] = [];
-  if (rights.readLabels) {
-    const state = (await call('label.get', { projectId: item.projectId })) as LabelState;
-    const mine = new Set(state.assignments.filter((a) => a.itemId === item.id).map((a) => a.labelId));
-    labels = state.labels.filter((l) => mine.has(l.id)).map((l) => ({ id: l.id, name: l.name }));
-  }
+/** Lit les noms (et identifiants) d'étiquettes et les textes de cases de la carte. */
+export async function readCopySource(call: CopyCall, item: Item, type: ObjectTypeDef): Promise<{ labels: { id: string; name: string }[]; entries: string[]; lists: CopyList[] }> {
+  const state = (await call('label.get', { projectId: item.projectId })) as LabelState;
+  const mine = new Set(state.assignments.filter((a) => a.itemId === item.id).map((a) => a.labelId));
+  const labels = state.labels.filter((l) => mine.has(l.id)).map((l) => ({ id: l.id, name: l.name }));
   let entries: string[] = [];
   let lists: CopyList[] = [];
-  if (rights.readChecklist && type.traits.includes('action')) {
+  if (type.traits.includes('action')) {
     const list = (await call('checklist.list', { itemId: item.id })) as Checklist;
     // Listes dans leur ordre, cases dans leur ordre : titres et textes seulement (décochées, sans responsable ni échéance).
     lists = [...list.lists].sort((a, b) => a.position - b.position).map((l) => ({ title: l.title, entries: [...l.entries].sort((a, b) => a.position - b.position).map((e) => e.text) }));
@@ -119,13 +102,12 @@ export async function runCardCopy(
   item: Item,
   type: ObjectTypeDef,
   placement: CopyPlacement | null,
-  rights: CopyRights,
   options: CopyOptions = {},
 ): Promise<CopyResult> {
   const result: CopyResult = { item: null, placed: false, labelsTotal: 0, labelsDone: 0, entriesTotal: 0, entriesDone: 0, parentDropped: false, failures: [] };
   let source: Awaited<ReturnType<typeof readCopySource>>;
   try {
-    source = await readCopySource(call, item, type, rights);
+    source = await readCopySource(call, item, type);
   } catch (e) {
     result.failures.push(failureOf('create', e));
     return result;
@@ -153,7 +135,7 @@ export async function runCardCopy(
     }
   }
   result.item = copy;
-  if (placement && placement.rank !== null && (placement.columnId === null ? rights.reorder : rights.placeCard)) {
+  if (placement && placement.rank !== null) {
     try {
       if (placement.columnId === null) await call('items.reorder', { id: copy.id, rank: placement.rank });
       else await call('board.placeCard', { itemId: copy.id, viewKey: placement.viewKey, columnId: placement.columnId, rank: placement.rank });
@@ -162,7 +144,7 @@ export async function runCardCopy(
       result.failures.push(failureOf('place', e));
     }
   }
-  if (recipe.labelNames.length > 0 && rights.attachLabels) {
+  if (recipe.labelNames.length > 0) {
     const byName = new Map(source.labels.map((l) => [l.name, l.id]));
     for (const name of recipe.labelNames) {
       try {
@@ -173,45 +155,26 @@ export async function runCardCopy(
         break;
       }
     }
-  } else if (recipe.labelNames.length > 0) {
-    result.failures.push({ stage: 'labels', message: 'Vous ne pouvez pas poser d’étiquette.', code: 'FORBIDDEN', reason: null });
   }
-  if ((recipe.entries.length > 0 || recipe.lists.length > 0) && rights.addEntries) {
-    if (rights.addLists) {
-      // Une liste après l'autre : titre, puis ses cases dans l'ordre. Un échec au milieu arrête la suite et se dit (à l'écran, le lot l'annule en entier).
-      lists: for (const list of recipe.lists) {
-        let listId: string;
-        try {
-          const made = (await call('checklist.addList', { itemId: copy.id, title: list.title })) as Checklist;
-          listId = made.lists[made.lists.length - 1]!.id;
-        } catch (e) {
-          result.failures.push(failureOf('entries', e));
-          break;
-        }
-        for (const text of list.entries) {
-          try {
-            await call('checklist.add', { itemId: copy.id, text, listId });
-            result.entriesDone += 1;
-          } catch (e) {
-            result.failures.push(failureOf('entries', e));
-            break lists;
-          }
-        }
-      }
-    } else {
-      // Sans le droit d'ajouter une liste : les cases vont, à la suite, dans la liste « Liste à cocher » que la première case crée.
-      for (const text of recipe.entries) {
-        try {
-          await call('checklist.add', { itemId: copy.id, text });
-          result.entriesDone += 1;
-        } catch (e) {
-          result.failures.push(failureOf('entries', e));
-          break;
-        }
+  // Une liste après l'autre : titre, puis ses cases dans l'ordre. Un échec au milieu arrête la suite et se dit (à l'écran, le lot l'annule en entier).
+  lists: for (const list of recipe.lists) {
+    let listId: string;
+    try {
+      const made = (await call('checklist.addList', { itemId: copy.id, title: list.title })) as Checklist;
+      listId = made.lists[made.lists.length - 1]!.id;
+    } catch (e) {
+      result.failures.push(failureOf('entries', e));
+      break;
+    }
+    for (const text of list.entries) {
+      try {
+        await call('checklist.add', { itemId: copy.id, text, listId });
+        result.entriesDone += 1;
+      } catch (e) {
+        result.failures.push(failureOf('entries', e));
+        break lists;
       }
     }
-  } else if (recipe.entries.length > 0 || recipe.lists.length > 0) {
-    result.failures.push({ stage: 'entries', message: 'Vous ne pouvez pas ajouter de case à la liste.', code: 'FORBIDDEN', reason: null });
   }
   return result;
 }
@@ -284,9 +247,6 @@ export function planCopyPlacements(input: PlacementInput, originals: readonly st
 
 /* ------------------------------------------------------------------------------------ Carte créée depuis un modèle (T5b) */
 
-/** Ce que la suite lit et écrit pour une carte née d'un modèle (gestes permis décidés par l'appelant, comme `CopyRights`). */
-export type TemplateRunRights = Pick<CopyRights, 'readLabels' | 'attachLabels' | 'addEntries' | 'placeCard'>;
-
 export interface TemplateRecipe {
   typeKey: string;
   fields: Record<string, unknown>;
@@ -300,8 +260,6 @@ export interface TemplateResult {
   placed: boolean;
   /** Étiquettes du modèle qu'on n'a pas retrouvées par leur nom exact (renommées ou retirées). */
   missingLabels: string[];
-  /** `true` : les étiquettes n'ont pas été cherchées ni posées faute de droit. */
-  labelsDenied: boolean;
   labelsDone: number;
   entriesTotal: number;
   entriesDone: number;
@@ -320,9 +278,8 @@ export async function runTemplateCard(
   recipe: TemplateRecipe,
   title: string,
   place: { viewKey: string; columnId: string | null } | null,
-  rights: TemplateRunRights,
 ): Promise<TemplateResult> {
-  const out: TemplateResult = { item: null, placed: false, missingLabels: [], labelsDenied: false, labelsDone: 0, entriesTotal: recipe.entries.length, entriesDone: 0, failures: [] };
+  const out: TemplateResult = { item: null, placed: false, missingLabels: [], labelsDone: 0, entriesTotal: recipe.entries.length, entriesDone: 0, failures: [] };
   let item: Item;
   try {
     item = (await call('items.create', { projectId, typeKey: recipe.typeKey, title, fields: recipe.fields })) as Item;
@@ -331,7 +288,7 @@ export async function runTemplateCard(
     return out;
   }
   out.item = item;
-  if (place && place.columnId !== null && rights.placeCard) {
+  if (place && place.columnId !== null) {
     try {
       await call('board.placeCard', { itemId: item.id, viewKey: place.viewKey, columnId: place.columnId });
       out.placed = true;
@@ -340,36 +297,28 @@ export async function runTemplateCard(
     }
   } else if (place && place.columnId === null) out.placed = true;
   if (recipe.labelNames.length > 0) {
-    if (!rights.readLabels || !rights.attachLabels) out.labelsDenied = true;
-    else {
-      try {
-        const state = (await call('label.get', { projectId })) as LabelState;
-        const byName = new Map(state.labels.map((l) => [l.name, l.id]));
-        for (const name of recipe.labelNames) {
-          const id = byName.get(name);
-          if (id === undefined) out.missingLabels.push(name);
-          else {
-            await call('label.attach', { itemId: item.id, labelId: id });
-            out.labelsDone += 1;
-          }
+    try {
+      const state = (await call('label.get', { projectId })) as LabelState;
+      const byName = new Map(state.labels.map((l) => [l.name, l.id]));
+      for (const name of recipe.labelNames) {
+        const id = byName.get(name);
+        if (id === undefined) out.missingLabels.push(name);
+        else {
+          await call('label.attach', { itemId: item.id, labelId: id });
+          out.labelsDone += 1;
         }
-      } catch (e) {
-        out.failures.push(failureOf('labels', e));
       }
+    } catch (e) {
+      out.failures.push(failureOf('labels', e));
     }
   }
-  if (recipe.entries.length > 0) {
-    if (!rights.addEntries) out.failures.push({ stage: 'entries', message: 'Vous ne pouvez pas ajouter de case à la liste.', code: 'FORBIDDEN', reason: null });
-    else {
-      for (const text of recipe.entries) {
-        try {
-          await call('checklist.add', { itemId: item.id, text });
-          out.entriesDone += 1;
-        } catch (e) {
-          out.failures.push(failureOf('entries', e));
-          break;
-        }
-      }
+  for (const text of recipe.entries) {
+    try {
+      await call('checklist.add', { itemId: item.id, text });
+      out.entriesDone += 1;
+    } catch (e) {
+      out.failures.push(failureOf('entries', e));
+      break;
     }
   }
   return out;

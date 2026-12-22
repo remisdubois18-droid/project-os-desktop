@@ -7,18 +7,14 @@
  * - EXT-D3 : aucune ligne, aucun montant négatif, aucune baisse d'enveloppe venus de l'économie ;
  * - pannes : report antérieur à la référence (déjà dans l'initial, jamais compté deux fois) ; aucune référence ; version concurrente du
  *   dossier (le rapprochement figé n'écrase rien) ;
- * - accès limité : compte qui lit le projet et ses références mais pas le budget : aucun montant initial ni révisé, aucun refus inscrit ;
- *   le PDF du dossier ne porte les montants du rapprochement figé qu'en mode individuel (suites-v2 ; équipe : `mandat-suites-v2.test.ts`) ;
- * - EXT-D4 : rapprochement du dossier d'opportunité, lu sur demande et figé ; montants tapés jamais remplacés ; accès limité sur l'API :
- *   la règle de l'écran (`reconciliationAccess`, lue avec le vrai `readScreenScope`) n'ouvre le rapprochement
- *   qu'en mode individuel ; en équipe, rien n'est figé, et un compte sans « Lire le budget » ne reçoit aucun montant du budget par
- *   `analysis.get`, `analysis.list` ni `history.list`.
+ * - le PDF du dossier porte les montants du rapprochement figé ;
+ * - EXT-D4 : rapprochement du dossier d'opportunité, lu sur demande et figé ; montants tapés jamais remplacés.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { reconciliationAccess, reconciliationBudgetOf, reconciliationOf, type OpportunityData } from '../../src/core/analyses/opportunity';
+import { reconciliationBudgetOf, reconciliationOf, type OpportunityData } from '../../src/core/analyses/opportunity';
 import { computeChangeImpacts } from '../../src/core/changes/impacts';
 import { budgetDecisions, budgetLineParams, budgetVariances, type BudgetLineType, type BudgetTrace } from '../../src/core/changes/report-budget';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
@@ -42,7 +38,6 @@ const bridge = {
 type AnyFn = (...a: never[]) => unknown;
 let B: Record<string, AnyFn>;
 let L: Record<string, AnyFn>;
-let readScreenScope: () => Promise<{ me: string | null; accountKey: string | null }>;
 let call: AnyFn;
 const RUNTIME = {
   budget: '../../src/renderer/features/changes/report-budget',
@@ -53,7 +48,6 @@ const RUNTIME = {
 beforeAll(async () => {
   B = (await import(RUNTIME.budget)) as typeof B;
   L = (await import(RUNTIME.load)) as typeof L;
-  ({ readScreenScope } = (await import(RUNTIME.person)) as { readScreenScope: typeof readScreenScope });
   ({ call } = (await import(RUNTIME.client)) as { call: AnyFn });
 });
 
@@ -67,7 +61,7 @@ afterEach(() => {
 const CHANGES = { types: [{ typeKey: 'changement', costField: 'impact_cout' }] };
 type Setup = { currency: string; types: BudgetLineType[]; lineTypeKeys: Set<string>; envelopeField: string | null };
 type Preview = { amount: number; envelope: { kind: string; field?: string; before?: number; after?: number }; projectRev: number };
-type Initial = { status: 'no_right' } | { status: 'none' } | { status: 'ok'; comparison: BaselineComparison };
+type Initial = { status: 'none' } | { status: 'ok'; comparison: BaselineComparison };
 
 async function setup() {
   env = testEnv();
@@ -97,7 +91,7 @@ async function report(app: BackendApp, def: MethodDefinition, projectId: string,
   const items = (await app.call('items.list', { projectId })) as Item[];
   const row = computeChangeImpacts(def, CHANGES, items).rows.find((r) => r.id === changeId)!;
   const project = (await app.call('projects.get', { id: projectId })).project;
-  const preview = (B.budgetPreviewOf as AnyFn)(def as never, row as never, { value: project.fields.enveloppe_budgetaire, rev: project.rev, canRaise: true } as never) as Preview;
+  const preview = (B.budgetPreviewOf as AnyFn)(def as never, row as never, { value: project.fields.enveloppe_budgetaire, rev: project.rev } as never) as Preview;
   const e = preview.envelope;
   const envelope = e.kind === 'raise' ? { field: e.field, before: e.before, after: e.after } : null;
   const params = budgetLineParams(projectId, row, s.types[0]!, preview.amount, {});
@@ -237,19 +231,5 @@ describe('EXT-D4 : rapprochement du dossier d’opportunité', () => {
     expect(html).toContain(`${formatMoney(3000)} €`);
     expect(html).not.toContain(formatAmount(3400));
     expect(html).toContain(`${formatMoney(2500)} €`);
-  });
-
-  /** État de la section, comme l'écran : personne de l'écran, droit toujours « yes » (V1 sans comptes ni droits, D-428), puis la règle du noyau. */
-  const screenAccess = async (_projectId: string) => {
-    const { accountKey } = await readScreenScope();
-    return reconciliationAccess(accountKey === null ? null : accountKey === 'local', 'yes');
-  };
-
-  it('accès sur l’API : ouvert en mode individuel', async () => {
-    const { app, projectId, def, approve } = await setup();
-    await app.call('items.create', { projectId, typeKey: 'ligne_budgetaire', title: 'Signalétique', fields: { montant_prevu: 7777 } });
-    const hausse = await approve('Mobilier en plus', 1000);
-    await report(app, def, projectId, hausse.id);
-    expect(await screenAccess(projectId)).toBe('open');
   });
 });

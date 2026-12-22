@@ -20,8 +20,8 @@ import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
 import { useLockGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
-import { useRunner } from './common';
 import { formatElapsed } from './SessionConsole';
+import { useRunner } from '../../components/use-runner';
 
 export const PASSAGES_PER_PAGE = 100;
 

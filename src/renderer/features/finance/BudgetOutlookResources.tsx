@@ -1,8 +1,8 @@
 /**
  * BAO-8, étape 3 (UC-18 ; D-268) — section « Coût des ressources » de l'onglet « Budget » : coût prévu des ressources, coût
  * restant et budget complet (lignes + ressources), **en totaux seulement** — aucune personne, aucun taux, aucun coût par
- * élément. Tout vient de `summary.outlook.resources`, que le serveur a déjà réduit selon les droits du compte : l'écran ne
- * calcule rien et ne fait aucun appel de plus. Hors de l'état « montré » (droit, aucun taux, aucune charge, charge non
+ * élément. Tout vient de `summary.outlook.resources` : l'écran ne
+ * calcule rien et ne fait aucun appel de plus. Hors de l'état « montré » (aucun taux, aucune charge, charge non
  * configurée) : la phrase du serveur, aucun montant, jamais 0. Le réalisé valorisé n'est pas relié (demande BAO-8-D8).
  *
  * Sous-étape 4b (D-269, D-270) : le budget complet est la somme des coûts finaux estimés des lignes + le coût prévu des

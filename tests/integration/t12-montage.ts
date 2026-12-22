@@ -7,12 +7,11 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { RulesState } from '../../src/core/contracts/api/rules';
 import type { RuleSpec } from '../../src/core/domain/automation-rules';
 import { readButtonContext } from '../../src/renderer/features/projects/views/automation-run';
-import { runRulesForEvent, type RuleEventInput, type RuleRights, type RulesRunResult, type RunCall } from '../../src/renderer/features/projects/views/rules-run';
-import { callOf, defOf, READ, setup as baseSetup, spy, VIEW } from './t11-exec-montage';
+import { runRulesForEvent, type RuleEventInput, type RulesRunResult, type RunCall } from '../../src/renderer/features/projects/views/rules-run';
+import { callOf, defOf, setup as baseSetup, spy, VIEW } from './t11-exec-montage';
 
 export { callOf, spy, VIEW };
 export const T0 = Date.parse('2026-03-10T12:00:00.000Z');
-export const ALL_RULE_RIGHTS: RuleRights = { place: true, setDone: true, labels: true, archive: true, comment: true, trace: true };
 
 export interface Clock {
   t: number;
@@ -35,13 +34,13 @@ export async function addRule(app: BackendApp, projectId: string, name: string, 
 export async function fire(
   w: { app: BackendApp; projectId: string },
   event: RuleEventInput,
-  o: { rights?: Partial<RuleRights>; call?: RunCall; state?: Partial<RulesState>; mutate?: (ctx: Awaited<ReturnType<typeof readButtonContext>>) => void } = {},
+  o: { call?: RunCall; state?: Partial<RulesState>; mutate?: (ctx: Awaited<ReturnType<typeof readButtonContext>>) => void } = {},
 ): Promise<RulesRunResult> {
   const call = o.call ?? callOf(w.app);
-  const ctx = await readButtonContext(call, { projectId: w.projectId, viewKey: VIEW, def: await defOf(w.app, w.projectId), me: 'Moi', read: READ });
+  const ctx = await readButtonContext(call, { projectId: w.projectId, viewKey: VIEW, def: await defOf(w.app, w.projectId), me: 'Moi' });
   o.mutate?.(ctx);
   const state = { ...(await w.app.call('rule.list', { projectId: w.projectId })), ...(o.state ?? {}) };
-  return runRulesForEvent(call, ctx, { state, event, rights: { ...ALL_RULE_RIGHTS, ...(o.rights ?? {}) }, station: 'poste-essai' });
+  return runRulesForEvent(call, ctx, { state, event, station: 'poste-essai' });
 }
 
 export const runsOf = (app: BackendApp) => app.requireSession().db.all<{ id: string; rule: string; card: string; status: string; reason: string }>('SELECT id, rule, card, status, reason FROM rule_runs ORDER BY started_at, rowid');

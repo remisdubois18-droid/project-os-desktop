@@ -1,12 +1,17 @@
 /** Textes de la carte « Dossier du projet » : une idée par phrase, 25 mots au plus. */
-import type { ProjectFolderCheck, ProjectFolderFileIssue, ProjectFolderFormer, ProjectFolderMove } from '../../../core/contracts/project-folder';
+import type { ProjectFolderCheck, ProjectFolderFileIssue, ProjectFolderFormer, ProjectFolderMove, ProjectFolderStatus } from '../../../core/contracts/project-folder';
 import { plural } from '../../../core/domain/text';
 
 export const CARD_TITLE = 'Dossier du projet';
 export const IN_WORKSPACE = 'Ce projet est rangé dans l’Espace de travail.';
-export const CHOOSE_HINT = 'Vous pouvez lui donner son propre dossier, où vous voulez. Ses documents s’y ouvriront avec Word ou l’Explorateur, même sans Project OS.';
+export const CHOOSE_HINT = 'Vous pouvez lui donner son propre dossier, où vous voulez. Ses documents, comptes rendus et pièces jointes s’y ouvriront même sans Project OS.';
 export const OLD_VERSIONS = 'Les anciennes versions des documents restent dans l’Espace de travail.';
-export const READABLE_BY_ALL = 'Toute personne qui a accès à ce dossier pourra lire les documents du projet.';
+export const READABLE_BY_ALL = 'Toute personne qui a accès à ce dossier pourra lire les documents, les comptes rendus validés et les pièces jointes du projet.';
+export const BRING_BACK_LINES = [
+  'Les documents et les pièces jointes seront copiés dans l’Espace de travail, contrôlés, puis retirés du dossier.',
+  'Les comptes rendus y seront retirés aussi : ils restent dans Project OS.',
+  'Vos autres fichiers resteront dans le dossier.',
+];
 export const REMOVALS_PENDING = 'Des fichiers effacés restent dans ce dossier. Project OS les retirera à la prochaine ouverture de l’Espace de travail.';
 
 export const ACCEPT_LINES = ['Project OS va contacter cet emplacement avec votre compte. S’il est sur un serveur que vous ne connaissez pas, choisissez « Annuler ».'];
@@ -14,6 +19,7 @@ export const ACCEPT_LINES = ['Project OS va contacter cet emplacement avec votre
 export const OWN_FOLDER = 'Ce dossier est déjà celui de ce projet. Ses fichiers seront repris sans être recopiés. Aucun ne sera remplacé.';
 export const RECOVER_LINES = [
   'À faire seulement si le dossier est perdu. Chaque document repartira de sa dernière version enregistrée dans Project OS.',
+  'Les pièces jointes et les comptes rendus sont gardés dans Project OS.',
   'Les modifications faites depuis dans le dossier ne seront pas reprises.',
   'Rien n’est effacé dans le dossier. S’il revient, choisissez-le de nouveau : ses fichiers seront repris.',
 ];
@@ -25,6 +31,12 @@ export function chooseLines(check: ProjectFolderCheck): string[] {
   if (check.network) lines.push('Ce dossier est sur un serveur. S’il est coupé, les documents du projet ne s’ouvriront pas.');
   if (check.syncedBy !== null) lines.push(`Ce dossier est synchronisé par ${check.syncedBy}. Attendez la fin de la synchronisation avant de changer de poste.`);
   return lines;
+}
+
+/** Comptes rendus validés qui attendent le dossier. */
+export function minutesLine(waiting: number, status: ProjectFolderStatus): string {
+  const what = plural(waiting, 'compte rendu validé reste à écrire', 'comptes rendus validés restent à écrire');
+  return status === 'reachable' ? `${what} dans le dossier.` : `${what} dans le dossier. Project OS le fera dès que le dossier acceptera l’écriture.`;
 }
 
 export function moveLine(m: ProjectFolderMove): string {

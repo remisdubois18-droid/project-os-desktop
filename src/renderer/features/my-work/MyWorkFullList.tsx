@@ -1,14 +1,14 @@
 /**
  * Liste complète d'une catégorie de « Mon travail » (UI-09, constat C04) : « Voir les N éléments » ouvre ce dialogue
  * quand un encart est tronqué à douze lignes. Données déjà chargées par `data.ts` seulement — aucune lecture
- * nouvelle ; recherche, filtre par projet, total et réinitialisation ; une lecture partielle ou échouée reste
+ * nouvelle ; recherche, filtre par projet, total et réinitialisation ; une lecture échouée reste
  * visible ; le périmètre est rappelé. Navigation clavier reprise de `Modal` (Échap, boucle Tab, retour de focus).
  */
 import { useState } from 'react';
 import { Button, Modal } from '../../components/ui';
 import { plural } from '../../components/text';
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
-import { filterWorkRows, listCoverage, rowMeta, workRows, type MyWork, type MyWorkListKind, type MyWorkScope } from './data';
+import { filterWorkRows, listUnreadProjects, rowMeta, workRows, type MyWork, type MyWorkListKind, type MyWorkScope } from './data';
 
 export function MyWorkFullList({
   kind,
@@ -38,17 +38,17 @@ export function MyWorkFullList({
   const rows = workRows(work, kind);
   // Filtre par projet : seuls les projets qui fournissent au moins un élément sont proposés.
   const projects = [...new Map(rows.map(({ p }) => [p.project.id, p.project])).values()];
-  // Un choix qui ne correspond plus à la liste (données relues, autre compte) est ignoré — jamais destructeur.
+  // Un choix qui ne correspond plus à la liste (données relues) est ignoré — jamais destructeur.
   const wanted = projects.some((p) => p.id === projectId) ? projectId : '';
   const shown = filterWorkRows(rows, query, wanted);
   const filtersActive = query.trim() !== '' || projectId !== '';
-  const coverage = listCoverage(work, kind);
+  const unread = listUnreadProjects(work, kind);
   const base = `my-work-${kind}-full`;
 
   return (
     <Modal title={title} onClose={onClose} wide>
       <p className="muted small">
-        {scope === 'mine' ? 'Éléments qui vous concernent, dans les projets actifs accessibles à votre compte.' : 'Éléments des projets actifs accessibles à votre compte.'}
+        {scope === 'mine' ? 'Éléments qui vous concernent, dans vos projets actifs.' : 'Éléments de vos projets actifs.'}
       </p>
       <div className="view-toolbar" role="group" aria-label="Filtres de la liste">
         <label className="sr-only" htmlFor={`${base}-search`}>
@@ -88,19 +88,10 @@ export function MyWorkFullList({
           {filtersActive ? `${plural(shown.length, 'élément affiché', 'éléments affichés')} sur ${rows.length}` : plural(shown.length, 'élément', 'éléments')}
         </span>
       </div>
-      {coverage.partial > 0 && (
+      {unread > 0 && (
         <p className="muted small" role="status">
           {plural(
-            coverage.partial,
-            'projet lu en partie : votre compte n’a pas le droit de lire tout son contenu ; la liste peut être incomplète.',
-            'projets lus en partie : votre compte n’a pas le droit de lire tout leur contenu ; la liste peut être incomplète.',
-          )}
-        </p>
-      )}
-      {coverage.failed > 0 && (
-        <p className="muted small" role="status">
-          {plural(
-            coverage.failed,
+            unread,
             'projet n’a pas pu être lu en entier (erreur) : la liste peut être incomplète.',
             'projets n’ont pas pu être lus en entier (erreur) : la liste peut être incomplète.',
           )}

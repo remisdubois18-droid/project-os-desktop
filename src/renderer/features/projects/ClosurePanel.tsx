@@ -13,7 +13,6 @@ import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/u
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { ApprovalNote, CheckList, DECISION_LABELS, DecisionDialog, DecisionHistory } from './PhasesTab';
-import { NoRightNote, usePilotRights } from '../../components/pilot-rights';
 import { DecisionRequestButton, DecisionRequestDialog, type DecisionRequestTarget } from './DecisionRequestDialog';
 import { ExpectedDocuments } from './ExpectedDocuments';
 import { ExpectedMeetings } from './ExpectedMeetings';
@@ -25,7 +24,7 @@ import { toIsoDate } from '../../../core/domain/dates';
 
 /**
  * Genres de décision possibles pour clôturer : approuvé (avec ou sans réserves), sinon dérogation si elle est possible, sinon aucun.
- * Clôture à approbation réservée à un autre que le compte de l'appel (mandat D-288) : aucun (la clôture n'a pas de refus).
+ * Clôture à approbation réservée à une autre personne (mandat D-288) : aucun (la clôture n'a pas de refus).
  */
 export function closureKinds(o: Pick<ClosureOverview, 'canClose' | 'derogable' | 'approval'>): MilestoneDecisionKind[] {
   if (o.approval && !o.approval.canDecide) return [];
@@ -38,7 +37,7 @@ export const CLOSE_BLOCKED_NOTE = 'Clôture impossible tant que les prérequis n
 
 /**
  * Pourquoi la clôture n'est pas proposée (mêmes mots dans la fiche et dans le menu du tableau) : la raison du noyau quand
- * l'approbation est réservée à un autre compte (mandat D-288), sinon les prérequis.
+ * l'approbation est réservée à une autre personne (mandat D-288), sinon les prérequis.
  */
 export function closureBlockedNote(o: Pick<ClosureOverview, 'approval'>): string {
   return o.approval && !o.approval.canDecide && o.approval.reason ? o.approval.reason : CLOSE_BLOCKED_NOTE;
@@ -50,7 +49,7 @@ const closureExtraMissing = (o: Pick<ClosureOverview, 'phasesComplete'>): string
 /**
  * Pourquoi « Validé » n'est pas proposé dans « Clôturer le projet » (mandat D-288, decision-motif) : mêmes manques que la demande de
  * décision de la clôture (prérequis du noyau, étapes non passées), par `decisionWhy` ; vide quand « Validé » est proposé. Une clôture
- * réservée à un autre compte n'ouvre pas la fenêtre (`closureKinds` vide) : sa phrase est dite dans le panneau (`closureBlockedNote`).
+ * réservée à une autre personne n'ouvre pas la fenêtre (`closureKinds` vide) : sa phrase est dite dans le panneau (`closureBlockedNote`).
  */
 export function closureWhy(o: Pick<ClosureOverview, 'checks' | 'phasesComplete' | 'approval'>, kinds: readonly MilestoneDecisionKind[]): string[] {
   return decisionWhy({ kinds, checks: o.checks, extraMissing: closureExtraMissing(o), approval: o.approval });
@@ -119,7 +118,7 @@ export function closureLines(ctx: Pick<ProjectContext, 'method' | 'items'>, toda
   return def && Array.isArray(def.objectTypes) ? closureRemainingLines(closureRemaining(def, ctx.items ?? [], today)) : [];
 }
 
-/** Fenêtre « Rouvrir le projet » : motif obligatoire ; un refus (révision périmée, droit retiré) s'affiche dans la fenêtre. */
+/** Fenêtre « Rouvrir le projet » : motif obligatoire ; un refus (révision périmée…) s'affiche dans la fenêtre. */
 export function ReopenDialog({ project, onClose, onError }: { project: Project; onClose: () => void; onError?: (error: ApiError | null) => void }) {
   const toast = useToast();
   const [reason, setReason] = useState('');
@@ -169,7 +168,7 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
   const [closing, setClosing] = useState(false);
   const [reopening, setReopening] = useState(false);
   // Demande de décision à copier (mandat D-288, EXT-A-5) : rien n'est écrit. Obligations effectives (vue du noyau, comme « Documents à
-  // fournir ») lues seulement à l'ouverture de la fenêtre ; lecture refusée ou en échec : la méthode seule. La fenêtre est montée
+  // fournir ») lues seulement à l'ouverture de la fenêtre ; lecture en échec : la méthode seule. La fenêtre est montée
   // quand la lecture de CETTE ouverture est arrivée (jamais d'après `loading`) ; une relecture après un avis du projet garde la
   // donnée en place : la fenêtre reste montée, avec le format choisi.
   const [requesting, setRequesting] = useState<number | null>(null);
@@ -183,8 +182,6 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
     concerns,
   );
   const [error, setError] = useState<ApiError | null>(null);
-  // Boutons absents quand le refus est certain (PIL-B, D-UC08-3) ; aucun bouton tant que les droits ne sont pas lus.
-  const can = usePilotRights(project);
   // Réserves de la clôture (mandat D-288, CH-RD) : un projet clôturé est en lecture, rien ne se crée (la phrase le dit) ; après
   // réouverture, « Suivre ces réserves… » est offert dans l'historique.
   const follow = useReserveFollow({ def: ctx.method?.definition, project, items: ctx.items, openItem: ctx.openItem });
@@ -223,7 +220,7 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
         <>
           {!o.phasesComplete && <p className="small">{PHASES_FIRST_NOTE}</p>}
           {o.approval ? (
-            <ApprovalNote approval={o.approval} what="de la clôture" refusalOpen={false} canDecideRight={false} />
+            <ApprovalNote approval={o.approval} what="de la clôture" refusalOpen={false} showReason={false} />
           ) : o.decider && (
             <p className="small" data-closure="decider">
               Décideur attendu de la clôture : {o.decider.label} ({o.decider.person ?? 'non attribué'}) ; une clôture décidée par une autre personne reste possible et est tracée.
@@ -233,46 +230,31 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
           <ExpectedMeetings ctx={ctx} phaseKey={null} />
           <CheckList checks={o.checks} ctx={ctx} />
           <DecisionRequestButton decider={o.approval?.role ?? o.decider} label="Préparer la demande de décision de la clôture…" onOpen={() => setRequesting(++opened.current)} />
-          {can?.('projects.close') && (
-            <p>
-              {/* S2 (audit de simplicité) : le bouton bleu de la fiche est « Enregistrer la fiche » ; clôturer est un geste rare. */}
-              <Button disabled={kinds.length === 0} onClick={() => setClosing(true)}>
-                Clôturer le projet…
-              </Button>
-              {kinds.length === 0 && (
-                <span className="small muted" data-closure="blocked">
-                  {' '}
-                  {closureBlockedNote(o)}
-                </span>
-              )}
-            </p>
-          )}
-          {can && !can('projects.close') && <NoRightNote>Vous pouvez consulter les contrôles de clôture ; vous n’avez pas le droit de clôturer le projet.</NoRightNote>}
+          <p>
+            {/* S2 (audit de simplicité) : le bouton bleu de la fiche est « Enregistrer la fiche » ; clôturer est un geste rare. */}
+            <Button disabled={kinds.length === 0} onClick={() => setClosing(true)}>
+              Clôturer le projet…
+            </Button>
+            {kinds.length === 0 && (
+              <span className="small muted" data-closure="blocked">
+                {' '}
+                {closureBlockedNote(o)}
+              </span>
+            )}
+          </p>
         </>
       )}
-      {project.status === 'closed' && can && (can('projects.reopen') || can('projects.archive')) && (
+      {project.status === 'closed' && (
         <p className="closure-actions">
-          {can('projects.reopen') && <Button onClick={() => setReopening(true)}>Rouvrir le projet…</Button>}
-          {can('projects.archive') && (
-            <Button onClick={() => void act(() => call('projects.archive', { id: project.id, rev: project.rev }), 'Projet archivé')}>Archiver</Button>
-          )}
+          <Button onClick={() => setReopening(true)}>Rouvrir le projet…</Button>
+          <Button onClick={() => void act(() => call('projects.archive', { id: project.id, rev: project.rev }), 'Projet archivé')}>Archiver</Button>
         </p>
       )}
-      {project.status === 'closed' && can && !(can('projects.reopen') && can('projects.archive')) && (
-        <NoRightNote>
-          {!can('projects.reopen') && !can('projects.archive')
-            ? 'Vous n’avez pas le droit de rouvrir ni d’archiver le projet.'
-            : !can('projects.reopen')
-              ? 'Vous n’avez pas le droit de rouvrir le projet.'
-              : 'Vous n’avez pas le droit d’archiver le projet.'}
-        </NoRightNote>
-      )}
-      {project.status === 'archived' && can?.('projects.unarchive') && (
+      {project.status === 'archived' && (
         <p>
           <Button onClick={() => void act(() => call('projects.unarchive', { id: project.id, rev: project.rev }), 'Projet sorti des archives')}>Sortir des archives</Button>
         </p>
       )}
-      {project.status === 'archived' && can && !can('projects.unarchive') && <NoRightNote>Vous n’avez pas le droit de sortir le projet des archives.</NoRightNote>}
       <h3>Décisions de clôture</h3>
       <DecisionHistory decisions={o.decisions} label={() => 'clôture'} follow={follow.summary} anchor={ctx.opening} />
       {follow.dialog}

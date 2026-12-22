@@ -14,7 +14,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, constants as fsConstants, existsSync, fstatSync, fsyncSync, mkdirSync, openSync, readdirSync, renameSync, rmdirSync, rmSync, writeSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, relative, sep } from 'node:path';
 import type { ProjectDossierCheck, ProjectDossierResult } from '../../../core/contracts/api/backup';
 import type { DocReviewList } from '../../../core/contracts/api/docReviews';
 import type { DocumentSummary } from '../../../core/contracts/api/documents';
@@ -62,7 +62,7 @@ import { isWithinDirectory, realPathOf, requireAbsolute } from '../../util/paths
 import { isSafeArchivePath } from '../../../core/domain/archive-paths';
 import { MANIFEST_FILE } from '../../workspace/layout';
 import { parseJson } from '../../util/json';
-import { DOCUMENTS_FILES_PREFIX, documentsFolderOf, resolveDocumentPath } from '../../workspace/integrity';
+import { attachmentReadPath, DOCUMENTS_FILES_PREFIX, documentsFolderOf, resolveDocumentPath } from '../../workspace/integrity';
 import { stateBeforeHash } from '../../workspace/shared-documents-diagnostic';
 import type { WorkspaceSession } from '../../workspace/session';
 import { collectProject } from '../projectfile/select';
@@ -282,6 +282,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
         const fileName = String(r.file_name);
         if (!readable.has(workspaceDir)) readable.set(workspaceDir, rootReadable(workspaceDir));
         let absolutePath: string | null = null;
+        let readPath = relativePath;
         let before: DossierPieceState | null;
         try {
           // Chemin d'une pièce jointe : toujours dans l'espace, sous le dossier de son genre ; sinon jamais lu.
@@ -290,8 +291,10 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
           if (!isSafeArchivePath(relativePath, 4096) || !relativePath.startsWith(`${src.prefix}${it.id}/`)) {
             throw new PosError('WORKSPACE_INVALID', 'chemin hors du dossier des pièces jointes de l’élément');
           }
-          absolutePath = resolveDocumentPath(s.db, workspaceDir, relativePath);
-          before = readable.get(workspaceDir) ? pieceStateBeforeCopy(workspaceDir, '', relativePath, absolutePath, size) : 'unverified';
+          absolutePath = attachmentReadPath(s.db, workspaceDir, relativePath);
+          // Pièce rangée dans le dossier de son projet (D-485) : lue dans le contenu gardé par l'Espace de travail.
+          readPath = relative(workspaceDir, absolutePath).split(sep).join('/');
+          before = readable.get(workspaceDir) ? pieceStateBeforeCopy(workspaceDir, '', readPath, absolutePath, size) : 'unverified';
         } catch {
           absolutePath = null;
           before = 'unverified';
@@ -302,7 +305,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
           version: i + 1,
           attachment: { kind: src.kind, itemRef: str(items.get(it.id)?.ref), item: `${str(items.get(it.id)?.ref) ?? ''} ${it.title}`.trim() || 'Élément sans titre', addedAt: String(r.added_at), addedBy: str(r.added_by) ?? 'personne inconnue' },
           fileName,
-          relativePath,
+          relativePath: readPath,
           absolutePath,
           size,
           sha256: String(r.sha256),

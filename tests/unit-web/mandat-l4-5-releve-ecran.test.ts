@@ -122,9 +122,6 @@ function fake(over: Partial<St> = {}) {
   }) as never;
   return { st, calls, call, writes: () => calls.filter(([m]) => m === 'items.update') };
 }
-const decideAll =
-  (map: Record<string, 'yes' | 'partial' | 'no'> = {}) =>
-  async (method: string, projectId: string) => ({ permission: map[`${method}:${projectId}`] ?? 'yes' });
 
 describe('mandat-l4-5 — réaffecter, élément par élément, sans arrêt au premier refus', () => {
   it('le module d’écriture existe', () => {
@@ -134,7 +131,7 @@ describe('mandat-l4-5 — réaffecter, élément par élément, sans arrêt au p
   it('« 2 réaffectées, 1 refusée » : la révision dépassée de A-7 est refusée et dite, A-3 et A-4 sont écrits ; seul le champ « responsable » change', async () => {
     const f = fake();
     f.st.items.get('f')!.rev = 9; // changé depuis la lecture
-    const r = await writes.reassignActions!(f.call, decideAll(), { from: 'Paul', to: 'Marie Martin', candidates: [baies, fibre, recette] });
+    const r = await writes.reassignActions!(f.call, { from: 'Paul', to: 'Marie Martin', candidates: [baies, fibre, recette] });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.written.map((c) => c.ref)).toEqual(['A-3', 'A-4']);
@@ -151,24 +148,17 @@ describe('mandat-l4-5 — réaffecter, élément par élément, sans arrêt au p
   it('élément supprimé depuis la lecture : refusé avec sa raison, les autres écrits', async () => {
     const f = fake();
     Object.assign(f.st.items.get('r')!, { deletedAt: '2026-12-09T10:00:00.000Z', rev: 4 });
-    const r = await writes.reassignActions!(f.call, decideAll(), { from: 'Paul', to: 'Marie Martin', candidates: [baies, recette] });
+    const r = await writes.reassignActions!(f.call, { from: 'Paul', to: 'Marie Martin', candidates: [baies, recette] });
     expect(r.ok && r.refused.map((x) => x.why)).toEqual([core!.REFUSED_DELETED]);
     expect(r.ok && r.written.map((c) => c.ref)).toEqual(['A-3']);
   });
 
-  it('droit partiel sur « École Ferry » : refus avant toute écriture, sans aucun appel d’écriture', async () => {
-    const f = fake();
-    const r = await writes.reassignActions!(f.call, decideAll({ 'items.update:pf': 'partial' }), { from: 'Paul', to: 'Marie Martin', candidates: [fibre, baies] });
-    expect(r).toEqual({ ok: false, text: 'Rien n’est écrit : votre compte ne peut pas modifier tous les éléments de ce projet (« École Ferry »).' });
-    expect(f.writes()).toEqual([]);
-  });
-
   it('projet archivé entre-temps : refus avant toute écriture ; projet qui ne se lit plus : refus sans le nommer', async () => {
     const f = fake({ status: { pf: 'archived', pj: 'active' } });
-    const r = await writes.reassignActions!(f.call, decideAll(), { from: 'Paul', to: 'Marie Martin', candidates: [fibre, baies] });
+    const r = await writes.reassignActions!(f.call, { from: 'Paul', to: 'Marie Martin', candidates: [fibre, baies] });
     expect(r).toEqual({ ok: false, text: 'Rien n’est écrit : ce projet n’est pas modifiable (clos, archivé, ou copie) (« École Ferry »).' });
     const g = fake({ status: { pj: 'active' } });
-    const u = await writes.reassignActions!(g.call, decideAll(), { from: 'Paul', to: 'Marie Martin', candidates: [fibre, baies] });
+    const u = await writes.reassignActions!(g.call, { from: 'Paul', to: 'Marie Martin', candidates: [fibre, baies] });
     expect(u.ok).toBe(false);
     expect(u.text).toBe(writes.PROJECT_UNREAD);
     expect(u.text).not.toContain('Ferry');
@@ -178,15 +168,15 @@ describe('mandat-l4-5 — réaffecter, élément par élément, sans arrêt au p
 
   it('rien de coché, personne vide ou identique : rien n’est écrit, ni lu', async () => {
     const f = fake();
-    expect(await writes.reassignActions!(f.call, decideAll(), { from: 'Paul', to: 'Marie Martin', candidates: [] })).toEqual({ ok: false, text: writes.NOTHING_CHECKED });
-    expect(await writes.reassignActions!(f.call, decideAll(), { from: 'Paul', to: '  ', candidates: [baies] })).toEqual({ ok: false, text: writes.NO_REPLACEMENT });
-    expect(await writes.reassignActions!(f.call, decideAll(), { from: 'Paul', to: 'Paul', candidates: [baies] })).toEqual({ ok: false, text: writes.SAME_PERSON });
+    expect(await writes.reassignActions!(f.call, { from: 'Paul', to: 'Marie Martin', candidates: [] })).toEqual({ ok: false, text: writes.NOTHING_CHECKED });
+    expect(await writes.reassignActions!(f.call, { from: 'Paul', to: '  ', candidates: [baies] })).toEqual({ ok: false, text: writes.NO_REPLACEMENT });
+    expect(await writes.reassignActions!(f.call, { from: 'Paul', to: 'Paul', candidates: [baies] })).toEqual({ ok: false, text: writes.SAME_PERSON });
     expect(f.calls).toEqual([]);
   });
 
   it('un seul « Annuler » : remet ce qui porte encore Marie Martin ; un élément changé depuis est gardé, et c’est dit', async () => {
     const f = fake();
-    const r = await writes.reassignActions!(f.call, decideAll(), { from: 'Paul', to: 'Marie Martin', candidates: [baies, recette, fibre] });
+    const r = await writes.reassignActions!(f.call, { from: 'Paul', to: 'Marie Martin', candidates: [baies, recette, fibre] });
     if (!r.ok || !r.undo) throw new Error('relève attendue');
     // Claire change le responsable de A-4 à la main entre la relève et « Annuler ».
     const it = f.st.items.get('r')!;
@@ -217,50 +207,25 @@ describe('mandat-l4-5 — lecture : seuls les projets et éléments lus', () => 
   const it_ = (id: string, ref: string, fields: Record<string, unknown>): Item => ({ id, projectId: 'pf', typeKey: 'action', ref, title: ref, state: 'a_faire', fields, rev: 1, deletedAt: null }) as unknown as Item;
   const proj = (id: string, name: string, status = 'active') => ({ id, name, status, counts: {} }) as unknown as Project;
 
-  it('un projet non lu (droit absent) n’est ni appelé plus loin, ni nommé, ni compté ; un projet en échec est compté sans être nommé', async () => {
+  it('un projet en échec est compté sans être nommé', async () => {
     expect(typeof load.loadHandover).toBe('function');
     const reads = {
-      projects: async () => [proj('pf', 'École Ferry'), proj('ps', 'Secret'), proj('pe', 'En panne'), proj('pc', 'Ancien site', 'closed')],
-      project: async (id: string) => (id === 'ps' ? null : id === 'pe' ? Promise.reject(new Error('coupure')) : { project: proj(id, id === 'pf' ? 'École Ferry' : 'Ancien site', id === 'pc' ? 'closed' : 'active'), def }),
+      projects: async () => [proj('pf', 'École Ferry'), proj('pe', 'En panne'), proj('pc', 'Ancien site', 'closed')],
+      project: async (id: string) => (id === 'pe' ? Promise.reject(new Error('coupure')) : { project: proj(id, id === 'pf' ? 'École Ferry' : 'Ancien site', id === 'pc' ? 'closed' : 'active'), def }),
       items: async (id: string) => (id === 'pf' ? [it_('b', 'A-3', { responsable: 'Paul' })] : [it_('z', 'A-9', { responsable: 'Paul' })]),
-      resources: async () => null,
+      resources: async () => Promise.reject(new Error('coupure')),
     };
     const r = await load.loadHandover!(reads as never, 'Paul');
     if (r.kind !== 'ok') throw new Error('lecture attendue');
-    expect(r.partial).toBe(0);
     expect(r.plan.candidates.map((c) => c.ref)).toEqual(['A-3']);
     expect(r.plan.skipped.map((s) => s.projectName)).toEqual(['Ancien site']);
     expect(r.failed).toBe(1);
-    expect(JSON.stringify(r)).not.toContain('Secret');
     expect(JSON.stringify(r)).not.toContain('En panne');
     expect(load.failedText!(r.failed)).toBe('1 projet ne s’est pas lu : ses actions ne sont pas listées.');
   });
 
-  it('projet lu seulement en partie (droit « selon l’élément ») : compté, jamais nommé, ses éléments jamais lus ni comptés', async () => {
-    const asked: string[] = [];
-    const reads = {
-      projects: async () => [proj('pf', 'École Ferry'), proj('pp', 'Partielle'), proj('pq', 'Éléments partiels')],
-      project: async (id: string) => (id === 'pp' ? 'partial' : { project: proj(id, id === 'pf' ? 'École Ferry' : 'Éléments partiels'), def }),
-      items: async (id: string) => {
-        asked.push(id);
-        return id === 'pq' ? 'partial' : [it_('b', 'A-3', { responsable: 'Paul' })];
-      },
-      resources: async () => null,
-    };
-    const r = await load.loadHandover!(reads as never, 'Paul');
-    if (r.kind !== 'ok') throw new Error('lecture attendue');
-    expect(r.partial).toBe(2);
-    expect(r.failed).toBe(0);
-    expect(asked).toEqual(['pf', 'pq']);
-    expect(r.plan.candidates.map((c) => c.projectName)).toEqual(['École Ferry']);
-    expect(JSON.stringify(r)).not.toContain('Partielle');
-    expect(JSON.stringify(r)).not.toContain('Éléments partiels');
-    expect(load.partialText!(2)).toBe('2 projets que vous ne lisez qu’en partie ne sont pas listés : leurs actions ne sont pas proposées.');
-    expect(load.partialText!(0)).toBeNull();
-  });
-
   it('liste des projets illisible : la lecture échoue, dite', async () => {
-    const r = await load.loadHandover!({ projects: async () => null, project: async () => null, items: async () => null, resources: async () => null } as never, 'Paul');
+    const r = await load.loadHandover!({ projects: async () => Promise.reject(new Error('coupure')) } as never, 'Paul');
     expect(r.kind).toBe('failed');
   });
 });
@@ -303,13 +268,11 @@ describe('mandat-l4-5 — fenêtre de relève', () => {
     expect([...dialog.checkedAfterReload!([baies, recette], new Set())]).toEqual(['b', 'r']);
   });
 
-  it('`people.list` illisible (refus ou panne) : saisie libre, l’avertissement est affiché sous « Reprise par »', async () => {
+  it('`people.list` illisible : saisie libre, l’avertissement est affiché sous « Reprise par »', async () => {
     const failing = await load.loadPeopleNames!(async () => {
       throw new Error('coupure');
     });
-    const refused = await load.loadPeopleNames!(async () => null);
     expect(failing).toBeNull();
-    expect(refused).toBeNull();
     // La fenêtre lit « liste illisible » quand les noms valent `null` (`names === null`).
     expect(dialog.replacementWarning!('Marie Martin', 'Paul', [], failing === null)).toBe(dialog.PEOPLE_UNREAD);
     const ok = await load.loadPeopleNames!(async () => ({ people: [{ id: 'm', name: 'Marie Martin', accountId: null, aliases: [], me: false }], distinct: [] }));

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { COPY_HOOKS } from '../../src/backend/modules/projectfolder/files-io';
 import { projectFoldersOf } from '../../src/backend/workspace/project-folders';
@@ -91,6 +91,11 @@ describe('dossier choisi sur un autre ordinateur', () => {
   });
 
   it('aucun geste ne le contacte, puis « Utiliser ce dossier » rend tout', async () => {
+    const task = (await app.call('items.create', { projectId: project, typeKey: 'action', title: 'Carte' })).id;
+    const meeting = (await app.call('meetings.schedule', { projectId: project, title: 'Revue', date: '2026-10-10' })).meeting.id;
+    const plan = join(env.root, 'plan.txt');
+    writeFileSync(plan, 'plan');
+    await app.call('cardfile.add', { itemId: task, sourcePath: plan });
     const touched = watchDisk();
     await onOtherStation();
     const refused = { details: expect.objectContaining({ cause: 'otherStation' }) };
@@ -103,6 +108,11 @@ describe('dossier choisi sur un autre ordinateur', () => {
     await expect(app.call('projectfolder.bringBack', { projectId: project })).rejects.toMatchObject(refused);
     await expect(app.call('projectfolder.recover', { projectId: project })).rejects.toMatchObject(refused);
     await expect(app.call('projectfolder.restoreMarker', { projectId: project })).rejects.toMatchObject(refused);
+    await expect(app.call('cardfile.add', { itemId: task, sourcePath: plan })).rejects.toMatchObject(refused);
+    expect((await app.call('cardfile.list', { itemId: task })).files).toMatchObject([{ state: 'inaccessible' }]);
+    await app.call('meetings.generateMinutes', { meetingId: meeting });
+    await app.call('meetings.publishMinutes', { meetingId: meeting });
+    expect(await state()).toMatchObject({ minutesWaiting: 1 });
     await app.call('documents.get', { documentId: a });
     await app.call('documents.list', { projectId: project });
     await app.call('backup.verifyFiles', {});
@@ -119,6 +129,7 @@ describe('dossier choisi sur un autre ordinateur', () => {
     expect(projectFoldersOf(app.currentSession!.db)!.folders()).toEqual([folder]);
     await projectFoldersOf(app.currentSession!.db)!.finishRemovals();
     expect(fs.readdirSync(join(folder, 'Documents'))).toEqual([]);
+    await vi.waitFor(() => expect(fs.readdirSync(join(folder, 'Comptes rendus'))).toHaveLength(1));
     // L'accord est gardé.
     await app.call('workspace.close', {});
     await app.call('workspace.open', { directory: ws, password: PASSWORD });
@@ -176,7 +187,7 @@ describe('projet clôturé', () => {
       () => app.call('projectfolder.bringBack', { projectId: project }),
       () => app.call('projectfolder.recover', { projectId: project }),
       () => app.call('projectfolder.move', { projectId: project, folderPath: join(env.root, 'entreprise') }),
-      () => app.call('projectfolder.findFile', { documentId: a, filePath: join(folder, 'Documents', 'x.txt') }),
+      () => app.call('projectfolder.findFile', { fileId: a, filePath: join(folder, 'Documents', 'x.txt') }),
     ]) await expect(gesture()).rejects.toMatchObject({ code: 'FORBIDDEN' });
     rmSync(join(folder, PROJECT_FOLDER_MARKER));
     expect(await state()).toMatchObject({ cause: 'noMarker' });

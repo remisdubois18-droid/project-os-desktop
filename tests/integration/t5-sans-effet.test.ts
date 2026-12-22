@@ -15,7 +15,7 @@ import type { MethodDefinition, ObjectTypeDef } from '../../src/core/contracts/m
 import { computeCockpit } from '../../src/core/domain/cockpit';
 import { computeReminders } from '../../src/core/reminders/compute';
 import { computeBoardCardReminders } from '../../src/core/reminders/board-cards';
-import { runCardCopy, type CopyRights } from '../../src/renderer/features/projects/views/card-copy-run';
+import { runCardCopy } from '../../src/renderer/features/projects/views/card-copy-run';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -78,7 +78,6 @@ async function survey(app: BackendApp, ids: string[]) {
 
 
 
-const ALL: CopyRights = { readLabels: true, readChecklist: true, attachLabels: true, addEntries: true, placeCard: true, reorder: true };
 
 async function boards() {
   const x = await world();
@@ -126,7 +125,7 @@ describe('déplacer, étiqueter et archiver des cartes choisies ne change aucun 
 describe('copier une carte : les deltas exacts (P2, choix 9)', () => {
   async function copyOf(x: Awaited<ReturnType<typeof boards>>, item: Item, projectId: string) {
     const { type } = await typeOf(x.app, projectId, item.typeKey);
-    const result = await runCardCopy((m, p) => (x.app.call as (m: string, p: unknown) => Promise<unknown>)(m, p), item, type, null, ALL);
+    const result = await runCardCopy((m, p) => (x.app.call as (m: string, p: unknown) => Promise<unknown>)(m, p), item, type, null);
     expect(result.failures).toEqual([]);
     return result.item!;
   }

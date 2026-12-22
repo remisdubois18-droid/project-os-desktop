@@ -157,9 +157,8 @@ describe('jalon-ferme — frise', () => {
     expect(row(html, 'A-1')).toContain('jours non travaillés : ');
   });
 
-  it('jours des responsables refusés, en échec ou pas encore lus : rien n’est dit (l’écran ne devine jamais)', () => {
+  it('jours des responsables en échec ou pas encore lus : rien n’est dit (l’écran ne devine jamais)', () => {
     for (const s of [
-      { ...ready(items), persons: 'denied', response: null },
       { ...ready(items), persons: 'failed', response: null },
       null,
     ]) {
