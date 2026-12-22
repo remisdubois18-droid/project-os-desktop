@@ -10,6 +10,7 @@
 import type { Issue } from '../contracts/errors';
 import type { MethodDefinition } from '../contracts/method';
 import type { SimulationFinding } from './simulation';
+import { plural } from '../domain/text';
 
 export type ProblemSeverity = 'blocking' | 'check';
 /** Ce que le problème désigne : le bouton « Aller à … » en dépend. */
@@ -22,8 +23,6 @@ export interface Problem {
   path?: string;
   target?: ProblemTarget;
 }
-
-const plural = (n: number, one: string, many: string): string => `${n} ${n > 1 ? many : one}`;
 
 /** Zone de la méthode d'un chemin, en clair (ou rien) : « étapes », « vues », « champs du projet »… */
 const AREAS: Record<string, string> = {

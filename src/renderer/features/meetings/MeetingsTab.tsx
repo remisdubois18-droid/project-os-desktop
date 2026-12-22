@@ -23,7 +23,7 @@ import { useQuery } from '../../api/hooks';
 import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
-import { concernsProject, useRunner } from './common';
+import { concernsProject } from './common';
 import { MeetingView } from './MeetingView';
 import { takeRequestedMeeting } from '../../shell/menu/meeting-request';
 import { plural } from '../../components/text';
@@ -33,6 +33,7 @@ import { INVITATION_MAX_BYTES, INVITATION_REFUSALS, invitationTimeSentence, MEET
 import { prefillFromReport, prefillSentence, requestSeanceReport } from './PreparationPanel';
 import { RegisterTabs } from '../projects/RegisterTabs';
 import { meetingToClose, PastMeetingClose } from './PastMeetingClose';
+import { useRunner } from '../../components/use-runner';
 
 /* ------------------------------------------------------------------ Réunion de comité depuis un point (seance-points) */
 

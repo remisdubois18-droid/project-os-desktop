@@ -7,7 +7,7 @@
  * les aides existantes (CH-12) : `escapeXml` (textes et attributs), `PRINT_CSP` (aucun script, aucune ressource extérieure),
  * `visaLine` (phrase d'un visa : un visa inscrit n'est jamais présenté comme posé par le relecteur), `toCsv` (échappement des
  * cellules, formules neutralisées), `journalActionText` (libellés de l'écran Journal), `notCarriedText` (phrases de « ce qui n'est
- * pas repris »), `isSafeArchivePath`, `avoidReservedName`, `portableFileName`, `stripAccents`, `formatBytesFr`, `formatDateFr`.
+ * pas repris »), `isSafeArchivePath`, `avoidReservedName`, `portableFileName`, `stripAccents`, `formatSize`, `formatDateFr`.
  * Deux redites assumées, faute d'aide exportée du noyau : `fmt` (valeur d'un changement, comme le Journal) et les mots du statut
  * d'un projet ; elles sont signalées sur place.
  *
@@ -22,7 +22,7 @@ import type { Change, ProjectStatus } from '../contracts/entities';
 import { avoidReservedName, isSafeArchivePath, portableFileName, windowsReservedSegment } from '../domain/archive-paths';
 import { toCsv } from '../domain/csv';
 import { notCarriedText } from '../domain/sharing-text';
-import { plural, stripAccents } from '../domain/text';
+import { formatSize, plural, stripAccents } from '../domain/text';
 import { PosError } from '../contracts/errors';
 import { formatDateFr } from '../domain/dates';
 import { CIRCUIT_STATE_LABELS, visaLine, visaStandingText, type CircuitState, type VisaStanding, type VisaVerdict } from '../doc-reviews';
@@ -30,7 +30,6 @@ import { dayOfInstant } from '../domain/obligations';
 import { PRINT_CSP } from '../documents/print-html';
 import { escapeXml } from '../documents/xml';
 import { journalActionText } from '../journal/action-labels';
-import { formatBytesFr } from './errors';
 
 export const DOSSIER_FORMAT = 'project-os/project-dossier';
 export const DOSSIER_FORMAT_VERSION = 1;
@@ -337,7 +336,7 @@ export function dossierIndexHtml(input: DossierIndexInput): string {
         const label = pieceProblem(v.state) ? `<strong class="warn">${e(`À vérifier, ${PIECE_STATE_LABELS[v.state]}`)}</strong>` : e(PIECE_STATE_LABELS[v.state]);
         const piece = pieceCopied(v.state) ? `<a href="${e(v.entry)}">Ouvrir la pièce</a><br>${label}` : label;
         out.push(
-          `<tr><td>${e(`Version ${v.version}`)}</td><td>${e(instantText(v.createdAt))}</td><td>${e(v.createdBy)}</td><td>${e(VERSION_SOURCE_LABELS[v.source as DossierVersionSource] ?? 'autre')}</td><td>${e(v.note ?? '')}</td><td>${e(v.fileName)}</td><td>${e(formatBytesFr(v.size))}</td><td><code>${e(v.sha256)}</code></td><td>${piece}</td></tr>`,
+          `<tr><td>${e(`Version ${v.version}`)}</td><td>${e(instantText(v.createdAt))}</td><td>${e(v.createdBy)}</td><td>${e(VERSION_SOURCE_LABELS[v.source as DossierVersionSource] ?? 'autre')}</td><td>${e(v.note ?? '')}</td><td>${e(v.fileName)}</td><td>${e(formatSize(v.size))}</td><td><code>${e(v.sha256)}</code></td><td>${piece}</td></tr>`,
         );
       }
       out.push('</tbody></table>');
@@ -535,7 +534,7 @@ export function dossierAttachmentsHtml(attachments: readonly DossierAttachment[]
     const label = pieceProblem(a.state) ? `<strong class="warn">${e(`À vérifier, ${PIECE_STATE_LABELS[a.state]}`)}</strong>` : e(PIECE_STATE_LABELS[a.state]);
     const piece = pieceCopied(a.state) ? `<a href="${e(a.entry)}">Ouvrir la pièce</a><br>${label}` : label;
     out.push(
-      `<tr><td>${e(a.item)}</td><td>${e(ATTACHMENT_KIND_LABELS[a.kind])}</td><td>${e(a.fileName)}</td><td>${e(instantText(a.addedAt))}</td><td>${e(a.addedBy)}</td><td>${e(formatBytesFr(a.size))}</td><td><code>${e(a.sha256)}</code></td><td>${piece}</td></tr>`,
+      `<tr><td>${e(a.item)}</td><td>${e(ATTACHMENT_KIND_LABELS[a.kind])}</td><td>${e(a.fileName)}</td><td>${e(instantText(a.addedAt))}</td><td>${e(a.addedBy)}</td><td>${e(formatSize(a.size))}</td><td><code>${e(a.sha256)}</code></td><td>${piece}</td></tr>`,
     );
   }
   out.push('</tbody></table>');
@@ -710,9 +709,9 @@ export function dossierCheckText(c: DossierCheckCounts): string {
  * est celle de la lecture des petites entrées (`readSmall`), traduite par l'appelant.
  */
 export function dossierSizeRefusal(s: { declared: number; max: number; free: number | null; needed: number; margin: number }): string | null {
-  if (s.declared > s.max) return `Ce dossier déclare ${formatBytesFr(s.declared)}, au-delà de la taille maximale admise (${formatBytesFr(s.max)}) : rien n’a été lu ni écrit.`;
+  if (s.declared > s.max) return `Ce dossier déclare ${formatSize(s.declared)}, au-delà de la taille maximale admise (${formatSize(s.max)}) : rien n’a été lu ni écrit.`;
   if (s.needed > 0 && s.free !== null && s.free < s.needed + s.margin) {
-    return `Espace disque insuffisant pour la copie du dossier : ${formatBytesFr(s.needed)} nécessaires, ${formatBytesFr(s.free)} disponibles. Rien n’a été écrit.`;
+    return `Espace disque insuffisant pour la copie du dossier : ${formatSize(s.needed)} nécessaires, ${formatSize(s.free)} disponibles. Rien n’a été écrit.`;
   }
   return null;
 }

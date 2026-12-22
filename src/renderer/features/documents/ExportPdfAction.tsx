@@ -8,8 +8,8 @@ import { portableFileName } from '../../../core/domain/archive-paths';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
-import type { useRunner } from './common';
 import { LibreOfficeSteps } from '../../components/viewer/LibreOfficeHelp';
+import type { Runner } from '../../components/use-runner';
 
 /** Extensions que la conversion en PDF prend en charge : celles de `converterFamilyOf` (`backend/modules/documents/converter.ts`, parité éprouvée par `onenote-actions-pdf.test.ts`). */
 const PDF_CONVERTIBLE = /\.(docx|dotx|docm|dotm|odt|ott|fodt|doc|dot|rtf|xlsx|xltx|xlsm|xltm|ods|ots|fods|xls|xlt|xlsb|pptx|potx|ppsx|pptm|potm|odp|otp|fodp|ppt|pot|pps|odg|otg|fodg|vsdx|vsd|pub)$/i;
@@ -18,7 +18,7 @@ export function pdfConversionSupported(fileName: string): boolean {
   return PDF_CONVERTIBLE.test(fileName);
 }
 
-export function ExportPdfAction({ documentId, versionId, version, fileName, title, runner }: { documentId: string; versionId: string; version: number; fileName: string; title: string; runner: ReturnType<typeof useRunner> }) {
+export function ExportPdfAction({ documentId, versionId, version, fileName, title, runner }: { documentId: string; versionId: string; version: number; fileName: string; title: string; runner: Runner }) {
   const { run, busy } = runner;
   const supported = pdfConversionSupported(fileName);
   const why = /\.one$/i.test(fileName) ? 'Une section OneNote ne se convertit pas en PDF : son texte se lit avec « Aperçu du texte ».' : 'Ce format n’est pas pris en charge par la conversion en PDF.';

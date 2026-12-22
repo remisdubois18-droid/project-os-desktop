@@ -20,8 +20,8 @@ import { FieldInput } from '../../components/FieldInput';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { useRunner } from './common';
 import { fieldsToAsk, recordDecisionInSession, remainingReasons } from './decide-in-session';
+import { useRunner } from '../../components/use-runner';
 
 /** Décision ouverte traitée par le point : élément de trait `decision` dont l'état n'est ni terminé ni annulé ; sinon `null`. */
 export function pendingDecisionOf(ctx: Pick<ProjectContext, 'method' | 'items'>, point: Pick<AgendaPoint, 'itemId'>): Item | null {

@@ -16,9 +16,9 @@ import { call } from '../../api/client';
 import { FieldInput } from '../../components/FieldInput';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { useRunner } from './common';
 import { pieceText } from './ReviewPanel';
 import { presentedPiece, type PresentedPiece } from './SlidesPane';
+import { useRunner } from '../../components/use-runner';
 
 /**
  * Note de provenance posée sur le point de l'élément (relance 1, R3) : la règle unique `pieceText` (pièce, dont le nom porte sa

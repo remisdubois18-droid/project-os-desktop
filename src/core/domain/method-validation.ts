@@ -70,32 +70,33 @@ const mio = (bytes: number): string => (bytes / 1024 / 1024).toFixed(2).replace(
 export function methodBoundIssues(def: MethodDefinition): Issue[] {
   const L = METHOD_WRITE_LIMITS;
   const issues: Issue[] = [];
-  const plural = (n: number, one: string, many: string) => `${n.toLocaleString('fr-FR')} ${n > 1 ? many : one}`;
+  /** Grand nombre, écrit avec ses séparateurs de milliers. */
+  const grouped = (n: number, one: string, many: string) => `${n.toLocaleString('fr-FR')} ${n > 1 ? many : one}`;
   const bytes = jsonByteLength(def);
   if (bytes !== null && bytes > L.definitionBytes) {
     issues.push({ path: '', message: `La définition de la méthode pèse ${mio(bytes)} Mio : ${mio(L.definitionBytes)} Mio au plus.` });
   }
-  if (def.phases.length > L.phases) issues.push({ path: 'phases', message: `La méthode compte ${plural(def.phases.length, 'étape', 'étapes')} : ${L.phases} étapes au plus.` });
+  if (def.phases.length > L.phases) issues.push({ path: 'phases', message: `La méthode compte ${grouped(def.phases.length, 'étape', 'étapes')} : ${L.phases} étapes au plus.` });
   let documents = def.closure?.checks?.length ?? 0;
   def.phases.forEach((ph, i) => {
     const n = ph.exit?.checks?.length ?? 0;
     documents += n;
     if (n > L.checksPerPhase) {
-      issues.push({ path: `phases[${i}].exit.checks`, message: `L’étape « ${ph.label} » compte ${plural(n, 'prérequis', 'prérequis')} de jalon : ${L.checksPerPhase} prérequis au plus par étape.` });
+      issues.push({ path: `phases[${i}].exit.checks`, message: `L’étape « ${ph.label} » compte ${grouped(n, 'prérequis', 'prérequis')} de jalon : ${L.checksPerPhase} prérequis au plus par étape.` });
     }
   });
   if (documents > L.documents) {
-    issues.push({ path: 'phases', message: `La méthode compte ${plural(documents, 'document attendu', 'documents attendus')} (prérequis de jalon) : ${L.documents.toLocaleString('fr-FR')} documents au plus.` });
+    issues.push({ path: 'phases', message: `La méthode compte ${grouped(documents, 'document attendu', 'documents attendus')} (prérequis de jalon) : ${L.documents.toLocaleString('fr-FR')} documents au plus.` });
   }
   const rules = def.objectTypes.reduce((n, t) => n + (t.rules?.length ?? 0), def.projectRules?.length ?? 0);
-  if (rules > L.rules) issues.push({ path: 'objectTypes', message: `La méthode compte ${plural(rules, 'règle', 'règles')} : ${L.rules} règles au plus.` });
+  if (rules > L.rules) issues.push({ path: 'objectTypes', message: `La méthode compte ${grouped(rules, 'règle', 'règles')} : ${L.rules} règles au plus.` });
   if (def.objectTypes.length > L.kinds) {
-    issues.push({ path: 'objectTypes', message: `La méthode compte ${plural(def.objectTypes.length, 'sorte d’élément', 'sortes d’éléments')} : ${L.kinds.toLocaleString('fr-FR')} sortes au plus.` });
+    issues.push({ path: 'objectTypes', message: `La méthode compte ${grouped(def.objectTypes.length, 'sorte d’élément', 'sortes d’éléments')} : ${L.kinds.toLocaleString('fr-FR')} sortes au plus.` });
   }
   const fieldsOf = [...def.projectFields.map((f, j) => ({ f, path: `projectFields[${j}]` })), ...def.objectTypes.flatMap((t, i) => t.fields.map((f, j) => ({ f, path: `objectTypes[${i}].fields[${j}]` })))];
   for (const { f, path } of fieldsOf) {
     if ((f.options?.length ?? 0) > L.kinds) {
-      issues.push({ path: `${path}.options`, message: `Le champ « ${f.label} » propose ${plural(f.options!.length, 'sorte', 'sortes')} : ${L.kinds.toLocaleString('fr-FR')} sortes au plus.` });
+      issues.push({ path: `${path}.options`, message: `Le champ « ${f.label} » propose ${grouped(f.options!.length, 'sorte', 'sortes')} : ${L.kinds.toLocaleString('fr-FR')} sortes au plus.` });
     }
   }
   issues.push(...v2BoundIssues(def));

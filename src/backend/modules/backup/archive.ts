@@ -23,7 +23,8 @@ import { closeSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, rea
 import { open as openAsync, rename as renameAsync } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, posix, resolve, sep, win32, type PlatformPath } from 'node:path';
-import { fsErrorMessage, formatBytesFr, isTransientFsError } from '../../../core/backup/errors';
+import { fsErrorMessage, isTransientFsError } from '../../../core/backup/errors';
+import { formatSize } from '../../../core/domain/text';
 import { LONG_WORKSPACE_PATH, sqliteSystemCode } from '../../workspace/fs-failure';
 import { DIAGNOSTIC_PHASE, diagnoseSharedDocuments } from '../../workspace/shared-documents-diagnostic';
 import { orphanPaths } from '../../workspace/orphan-files';
@@ -700,7 +701,7 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
   if (total > BACKUP_MAX_TOTAL_BYTES) {
     throw new PosError(
       'VALIDATION',
-      `La sauvegarde déclare ${formatBytesFr(total)} d’octets utiles, au-delà de la taille maximale admise (${formatBytesFr(BACKUP_MAX_TOTAL_BYTES)}) : restauration refusée, rien n’a été extrait.`,
+      `La sauvegarde déclare ${formatSize(total)} d’octets utiles, au-delà de la taille maximale admise (${formatSize(BACKUP_MAX_TOTAL_BYTES)}) : restauration refusée, rien n’a été extrait.`,
       { total, max: BACKUP_MAX_TOTAL_BYTES },
     );
   }
@@ -720,7 +721,7 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
       // est tentée ; chaque écriture reste bornée par sa taille déclarée et la borne ci-dessus.
       checks.push('Espace disque disponible illisible : restauration tentée sans contrôle de place.');
     } else if (free < total + FREE_SPACE_MARGIN_BYTES) {
-      throw new PosError('VALIDATION', `Espace disque insuffisant pour restaurer : ${formatBytesFr(total)} nécessaires, ${formatBytesFr(free)} disponibles.`, {
+      throw new PosError('VALIDATION', `Espace disque insuffisant pour restaurer : ${formatSize(total)} nécessaires, ${formatSize(free)} disponibles.`, {
         required: total,
         available: free,
       });

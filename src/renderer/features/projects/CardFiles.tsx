@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { CardFile, CardFileList } from '../../../core/contracts/api/cardfiles';
-import { formatBytesFr } from '../../../core/backup/errors';
+import { formatSize } from '../../../core/domain/text';
 import { canOpenDirectly, NOT_OPENABLE_SHOWN, PROGRAM_OPEN_REFUSAL } from '../../../core/documents/program-files';
 import { ApiError, call, hasBridge, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -186,7 +186,7 @@ export function CardFilesPanel({ model }: { model: CardFilesModel }) {
             return (
               <li key={f.id} className="card-file" data-file-name={f.fileName} data-file-state={f.state} data-file-id={f.id}>
                 <span className="card-file-name">{f.fileName}</span>
-                <span className="small muted">{fileMeta(formatBytesFr(f.size), f.addedBy, formatDateTime(f.addedAt))}</span>
+                <span className="small muted">{fileMeta(formatSize(f.size), f.addedBy, formatDateTime(f.addedAt))}</span>
                 {line.label && <span className="small card-file-state">{line.label}</span>}
                 {line.help && <span className="small muted card-file-help">{line.help}</span>}
                 <span className="card-file-actions">

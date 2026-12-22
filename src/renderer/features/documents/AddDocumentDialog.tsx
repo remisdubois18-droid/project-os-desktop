@@ -5,7 +5,7 @@ import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { typesWithTrait } from '../../../core/domain/method-model';
 import type { ProjectContext } from '../types';
 import { ADD_COPY_NOTE, ADD_LEGACY_NOTE, addDocumentRefusal, isLegacyFormat, suggestTitle, TITLE_MAX } from './add-document';
-import { useRunner } from './common';
+import { useRunner } from '../../components/use-runner';
 
 export function AddDocumentDialog({ ctx, onClose, onDone }: { ctx: ProjectContext; onClose: () => void; onDone: (documentId: string) => void }) {
   const types = typesWithTrait(ctx.method.definition, 'document');

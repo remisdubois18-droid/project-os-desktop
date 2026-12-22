@@ -20,7 +20,8 @@ import { Badge, Button, ErrorBanner, FormField, formatDateTime } from '../../../
 import { plural } from '../../../components/text';
 import { MicrosoftDocuments } from './MicrosoftDocuments';
 import { MicrosoftPlanner } from './MicrosoftPlanner';
-import { M365_STATE_LABELS, M365_STATE_TONES, useRun } from './shared';
+import { M365_STATE_LABELS, M365_STATE_TONES } from './shared';
+import { useRunner } from '../../../components/use-runner';
 
 const SENSITIVITY_LABELS: Record<M365AgendaEntry['sensitivity'], string> = { normal: 'normal', personal: 'personnel', private: 'privé', confidential: 'confidentiel' };
 
@@ -70,7 +71,7 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
   const [planner, setPlanner] = useState(false);
   const [authority, setAuthority] = useState('');
   const [graph, setGraph] = useState('');
-  const [busy, error, run] = useRun();
+  const { busy, error, run } = useRunner();
   const submit = () =>
     run(async () => {
       await call('connectors.m365Create', {
@@ -147,7 +148,7 @@ function Agenda({ account }: { account: M365Account }) {
   const [analysis, setAnalysis] = useState<ConnectorAnalysis | null>(null);
   const [consent, setConsent] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [busy, error, run] = useRun();
+  const { busy, error, run } = useRunner();
   const chosen = projectId || projects.data?.[0]?.id || '';
   const reset = () => {
     setReading(null);
@@ -319,7 +320,7 @@ function Agenda({ account }: { account: M365Account }) {
 
 function AccountCard({ account, onChange }: { account: M365Account; onChange: () => void }) {
   const [test, setTest] = useState<ConnectorRemoteTest | null>(null);
-  const [busy, error, run] = useRun();
+  const { busy, error, run } = useRunner();
   const pending = account.pending;
   // Connexion en cours : l'état est relu jusqu'au retour du navigateur (ou l'échéance).
   useEffect(() => {

@@ -5,6 +5,7 @@
  */
 import { cutName, BOARD_COPY_CARDS_MAX } from '../../../../core/domain/board-copy';
 import type { BoardCopyResult } from './board-copy-run';
+import { plural } from '../../../../core/domain/text';
 
 export const BOARD_COPY_ENTRY = 'Copier le tableau…';
 export const BOARD_COPY_TITLE = 'Copier le tableau';
@@ -41,8 +42,6 @@ export const BOARD_COPY_STEP: Record<string, string> = {
   templates: 'Copie en cours : modèles de carte',
   intake: 'Copie en cours : colonne des cartes nouvelles',
 };
-
-const plural = (n: number, one: string, many: string): string => `${n} ${n > 1 ? many : one}`;
 
 /** Phrase finale : dit exactement ce qui est fait et ce qui ne l'est pas. */
 export function boardCopyOutcome(r: BoardCopyResult, name: string): string {

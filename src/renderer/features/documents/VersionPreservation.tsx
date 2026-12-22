@@ -12,7 +12,8 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
 import { plural } from '../../components/text';
-import { formatSize, type useRunner } from './common';
+import type { Runner } from '../../components/use-runner';
+import { formatSize } from '../../../core/domain/text';
 
 const TONE = { identical: 'success', modified: 'warning', added: 'info', removed: 'warning', absent: 'neutral' } as const;
 
@@ -96,7 +97,7 @@ const extensionOf = (name: string) => {
 };
 
 /** « Exporter l'original (.doc)… » : copie à l'identique du fichier d'origine gardé, à l'emplacement choisi. */
-export function ExportOriginalAction({ documentId, versionId, version, original, title, runner }: { documentId: string; versionId: string; version: number; original: VersionOriginal; title: string; runner: ReturnType<typeof useRunner> }) {
+export function ExportOriginalAction({ documentId, versionId, version, original, title, runner }: { documentId: string; versionId: string; version: number; original: VersionOriginal; title: string; runner: Runner }) {
   const { run, busy } = runner;
   const extension = extensionOf(original.fileName);
   const exportTo = async () => {

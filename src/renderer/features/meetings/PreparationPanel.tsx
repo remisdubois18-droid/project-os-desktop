@@ -29,10 +29,11 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
 import { LibreOfficeHelp } from '../../components/viewer/LibreOfficeHelp';
 import type { ProjectContext } from '../types';
-import { concernsProject, useRunner } from './common';
+import { concernsProject } from './common';
 import { Participants } from './Participants';
 import { BeforeSession } from './BeforeSession';
 import { effectWords, isProjectableAttachment, projectDocuments, rehearseAttachment, type Rehearsal } from './SlidesPane';
+import { useRunner } from '../../components/use-runner';
 
 /* ------------------------------------------------------------------ Règles pures du dossier de séance (essais) */
 

@@ -7,32 +7,13 @@ import { useState, type FormEvent } from 'react';
 import type { PortfolioOverview, PortfolioProjectRow } from '../../../../core/contracts/api/portfolio';
 import type { PortfolioProgram, PortfolioPrograms } from '../../../../core/contracts/api/portfolio-demand';
 import { groupTotals, type PortfolioGrouping } from '../../../../core/portfolio/programs';
-import { call, toApiError, type ApiError } from '../../../api/client';
+import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { plural } from '../../../components/text';
 import { Button, ErrorBanner, Spinner } from '../../../components/ui';
 import { useOpenProject } from '../shared';
+import { useRunner } from '../../../components/use-runner';
 import '../demand.css';
-
-function useRun(): { busy: boolean; error: ApiError | null; run: (fn: () => Promise<unknown>) => Promise<boolean> } {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ApiError | null>(null);
-  const run = async (fn: () => Promise<unknown>) => {
-    if (busy) return false;
-    setBusy(true);
-    setError(null);
-    try {
-      await fn();
-      return true;
-    } catch (e) {
-      setError(toApiError(e));
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
-  return { busy, error, run };
-}
 
 function GroupTable({ rows, by }: { rows: PortfolioProjectRow[]; by: PortfolioGrouping }) {
   const totals = groupTotals(rows, by);
@@ -153,7 +134,9 @@ function ClassifyRow({ row, programs, run, busy }: { row: PortfolioProjectRow; p
 
 export function ProgramsPanel({ overview }: { overview: PortfolioOverview | undefined }) {
   const programs = useQuery<PortfolioPrograms>(() => call('portfolio.programs'), []);
-  const { busy, error, run } = useRun();
+  const { busy, error, run: start } = useRunner({ once: true });
+  /** Vrai si l'écriture a réussi (les champs se referment alors). */
+  const run = async (fn: () => Promise<unknown>): Promise<boolean> => (await start(async () => { await fn(); return true; })) === true;
   const [by, setBy] = useState<PortfolioGrouping>('program');
   const [name, setName] = useState('');
   const create = async (e: FormEvent) => {

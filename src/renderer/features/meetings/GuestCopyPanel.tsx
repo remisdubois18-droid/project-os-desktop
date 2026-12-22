@@ -13,8 +13,9 @@ import { ApiError, bridge, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, formatDateTime, Modal, Spinner } from '../../components/ui';
-import { formatSize, useRunner } from './common';
 import { openReceivedFile, receivedOpenNotice } from '../../components/open-received';
+import { useRunner } from '../../components/use-runner';
+import { formatSize } from '../../../core/domain/text';
 
 const CATEGORY_LABELS: Record<StateCategory, string> = { todo: 'À venir', active: 'En cours', done: 'Tenue', cancelled: 'Annulée' };
 

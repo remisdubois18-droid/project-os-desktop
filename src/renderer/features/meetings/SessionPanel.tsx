@@ -11,7 +11,7 @@ import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui'
 import { unqualifiedAttendanceReason, unqualifiedAttendees } from '../../../core/meetings/closure';
 import type { ProjectContext } from '../types';
 import { naturesPhrase, offeredNatures, PROPOSAL_NATURES } from '../../../core/meetings/proposable';
-import { formatSize, useRecoverableText, useRunner } from './common';
+import { useRecoverableText } from './common';
 import { Participants } from './Participants';
 import { SessionConsole } from './SessionConsole';
 import { RecoveredBanner } from './RecoveredBanner';
@@ -21,6 +21,8 @@ import { PrivateNoteField, usePrivateNotes } from './PrivateNotes';
 import type { MeetingPrivateNotes } from '../../../core/contracts/api/meetings';
 import { openReceivedFile, receivedOpenNotice } from '../../components/open-received';
 import { DecideInSession } from './DecideInSession';
+import { useRunner } from '../../components/use-runner';
+import { formatSize } from '../../../core/domain/text';
 
 /** Notes privées de la réunion, lues une fois pour toute la Tenue. */
 type PrivateState = { notes: MeetingPrivateNotes | null | undefined; reload: () => void };

@@ -23,13 +23,13 @@
  * la même page vide, servie depuis la mémoire (vaut aussi quand le fusible `GrantFileProtocolExtraPrivileges` est coupé).
  * L'adresse ouverte est celle qu'avait l'interface, car Chromium garde le zoom d'une page `file:` à son adresse entière.
  */
-import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { WebContentsView, type Session, type WebContents } from 'electron';
 import { errorFieldsOf, logTech } from '../backend/app/tech-log';
 import { INTERFACE_HOST, INTERFACE_SCHEME } from './interface-protocol';
+import { sha256 } from '../backend/util/hash';
 
 export const ORIGIN_STATE_FILE = 'interface-origin.json';
 /** Repère de la copie (empreinte des valeurs lues), dans le stockage de la nouvelle origine : retiré à la fin de la reprise. */
@@ -76,7 +76,7 @@ async function readEntries(page: StoragePage): Promise<{ json: string; digest: s
   if (typeof raw !== 'string') throw new Error('ancien stockage illisible');
   const entries = (JSON.parse(raw) as [string, string][]).sort(([a], [b]) => (a < b ? -1 : 1));
   const json = JSON.stringify(entries);
-  return { json, digest: createHash('sha256').update(json).digest('hex') };
+  return { json, digest: sha256(json) };
 }
 
 /** Une étape de la reprise ; rend vrai quand elle est close. Voir l'en-tête du fichier pour l'ordre des écritures. */

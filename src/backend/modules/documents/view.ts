@@ -4,7 +4,6 @@
  * classeur, présentation et dessin passent par la dérivation commune du PDF (`derivePdf`). Rien n'est écrit, aucun cache.
  */
 import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
-import { createHash } from 'node:crypto';
 import { extname } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
@@ -12,6 +11,7 @@ import { derivePdf, notesOf } from './conversions';
 import { previewTooLarge, READ_TOOL_MAX_BYTES } from './package';
 import type { DocumentService } from './service';
 import { viewKindOf, type ViewKind } from '../../../core/documents/view-formats';
+import { sha256 as sha256Hex } from '../../util/hash';
 
 type ImageType = 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp';
 
@@ -106,7 +106,7 @@ export function readVerifiedBytes(path: string, sha256: string, fileName: string
       done += n;
     }
     const bytes = done === st.size ? buf : buf.subarray(0, done);
-    if (createHash('sha256').update(bytes).digest('hex') !== sha256) {
+    if (sha256Hex(bytes) !== sha256) {
       throw new PosError('WORKSPACE_INVALID', `Le fichier « ${fileName} » a été altéré sur le disque : il ne correspond plus à son empreinte.`, { path });
     }
     return bytes;
