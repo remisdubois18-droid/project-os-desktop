@@ -1,9 +1,7 @@
 /**
- * Chantier U, lot U3 (ADR-U1 v3) : documents de disposition, modèles fournis, résolution du menu, décision « espace ou
- * poste » (§4.3 ; MC71-UC-1 garde jamais au rejeu, UC-3 condition exacte), fait « espace antérieur au module » (§6.1).
+ * Chantier U, lot U3 (ADR-U1 v3) : documents de disposition, modèles fournis, surcouche des tableaux de bord.
  */
 import { describe, expect, it } from 'vitest';
-import { existedBeforeModule } from '../../src/backend/modules/ui/service';
 import { documentFitsScope, readDocument, uiScopeSchema } from '../../src/core/ui/layout';
 import { providedHome, providedMenu, SHELL_KEYS } from '../../src/core/ui/templates';
 
@@ -36,13 +34,6 @@ describe('documents de disposition', () => {
     expect(complet.groups.flatMap((g) => g.entries)).toEqual(expect.arrayContaining(['portfolio', 'studio', 'workdays', 'journal', 'backup']));
     expect(essentiel.groups.flatMap((g) => g.entries)).not.toContain('workdays');
     expect(providedHome('essentiel').encarts.map((e) => e.key)).toEqual(['overdue', 'meetings-week', 'decisions', 'proposals']);
-  });
-});
-
-describe('fait « espace antérieur au module » (§6.1)', () => {
-  it('compare la création de l’espace à l’installation du module', () => {
-    expect(existedBeforeModule('2026-10-01T08:00:00.000Z', '2026-10-05T08:00:00.000Z')).toBe(true);
-    expect(existedBeforeModule('2026-10-05T08:00:00.000Z', '2026-10-05T08:00:01.000Z')).toBe(false);
   });
 });
 

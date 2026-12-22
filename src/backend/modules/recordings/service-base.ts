@@ -1,7 +1,7 @@
 /**
  * Enregistrements — socle du service : réglages, avis, conservation, consentement, résumés des enregistrements et des transcriptions (US-053).
  */
-import { RECORDING_AUDIO_TYPES, type CaptureAudioSource, RECORDING_MAX_BYTES, type RecordingConsent, type RecordingConsentState, type RecordingNotice, type RecordingSettings, type RecordingSummary, type RetentionDue, type RetentionKind, type RetentionPreview, type RetentionRule, type RetentionRun, type RetentionSetup, type RecordingExtractionInfo, type TranscriptDetail, type TranscriptSummary } from '../../../core/contracts/api/recordings';
+import { RECORDING_AUDIO_TYPES, type CaptureAudioSource, RECORDING_MAX_BYTES, type RecordingConsent, type RecordingConsentState, type RecordingNotice, type RecordingSettings, type RecordingSummary, type RetentionDue, type RetentionKind, type RetentionPreview, type RetentionRule, type RetentionRun, type RetentionSetup, type TranscriptDetail, type TranscriptSummary } from '../../../core/contracts/api/recordings';
 import { PosError } from '../../../core/contracts/errors';
 import { plural } from '../../../core/domain/text';
 import { newId } from '../../../core/domain/ids';
@@ -374,7 +374,7 @@ export abstract class RecordingServiceBase {
 
   /**
    * Dernière décision d'enregistrement de la réunion, dans l'ordre d'enregistrement (`rowid`), jamais selon l'heure du
-   * poste, qui peut reculer (M2R1-M-5). En mode équipe, l'ordre suivra le modèle de synchronisation de K.
+   * poste, qui peut reculer (M2R1-M-5).
    */
   protected lastRecordingDecision(meetingId: string): ConsentRow | null {
     return this.s.db.get<ConsentRow>("SELECT * FROM recording_consents WHERE meeting_id = ? AND kind = 'recording' ORDER BY rowid DESC LIMIT 1", meetingId) ?? null;
@@ -453,14 +453,12 @@ export abstract class RecordingServiceBase {
 
   protected toTranscriptSummary(t: TranscriptRow): TranscriptSummary {
     const extractions = this.s.db
-      .all<{ id: string; at: string; by_name: string; proposal_ids: string; state: string; drafts: string | null }>('SELECT * FROM recording_extractions WHERE transcript_id = ? AND text_sha256 = ? ORDER BY at', t.id, t.text_sha256)
+      .all<{ id: string; at: string; by_name: string; proposal_ids: string }>('SELECT * FROM recording_extractions WHERE transcript_id = ? AND text_sha256 = ? ORDER BY at', t.id, t.text_sha256)
       .map((e) => ({
         id: e.id,
         at: e.at,
         by: e.by_name,
         proposals: parseJson<string[]>(e.proposal_ids, []).length,
-        state: (e.state || 'created') as 'created' | 'to_publish' | 'published',
-        drafts: e.state === 'to_publish' ? parseJson<RecordingExtractionInfo['drafts']>(e.drafts ?? '[]', []) : [],
       }));
     return {
       id: t.id,

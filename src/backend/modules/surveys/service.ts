@@ -4,26 +4,21 @@
  *
  * Sondage anonyme — ce que ce fichier tient (réponse du propriétaire du 2026-11-19, « Non, anonymat total ») :
  * - un bulletin (`castBallot`) n'écrit que les deux tables propres au poste (`survey_ballot_answers`, une ligne par réponse à une
- *   question, identifiant entier aléatoire ; `survey_ballot_counts`). Il n'appelle **jamais** `record` (un événement porte le compte et
+ *   question, identifiant entier aléatoire ; `survey_ballot_counts`). Il n'appelle **jamais** `record` (un événement porte l'auteur et
  *   l'heure) et n'écrit jamais `survey_defs`. Son écriture est faite **hors de l'opération** (`session.outsideOperation`).
  *   L'essai `tests/integration/sondages-anonymat.test.ts` le prouve ;
  * - la synthèse est calculée une seule fois, à la clôture, sur le poste de l'urne, **avant** toute transaction, puis écrite sur
  *   le sondage ; bulletins et compteur sont supprimés dans la même transaction (`secure_delete` actif) ;
- * - **le sondage désigne le poste de l'urne** (`urn_station`) ; un poste qui tient des bulletins sans être désigné ne reçoit
- *   plus rien et ne clôt pas. Ses bulletins ne seront jamais comptés : `Survey.uncounted` le dit, avant et après leur
- *   suppression. **Aucun bulletin n'est supprimé sans que ce soit dit** (clôture, retrait, nouvelle ouverture avec
- *   `discardBallots`) ;
+ * - l'urne est là où est le compteur : un sondage reçu ouvert dans un fichier de projet n'en a pas, il ne reçoit rien ici et ne
+ *   s'y clôt pas ;
  * - **aucun geste périmé** (relances 3 à 5). Ouverture, clôture et retrait portent la révision et la définition vues par
  *   l'appelant, contrôlées ici.
- *
- * Capture et rejeu entre postes retirés (D-313, D-428) : les branches « reçue du point » ont été retirées ; les champs
- * `uncounted`, `uncountedRaw` et `closingUndone` du contrat restent calculés sur l'état local.
  */
 import { randomInt } from 'node:crypto';
 import type { FieldValue, FieldValues, Project } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import type { ApiParsedParams } from '../../../core/contracts/api';
-import { SURVEY_MAX_RESPONSES, surveyClosingSchema, surveyParams, type Survey, type SurveyClosingParams, type SurveyDefinition, type SurveyListEntry, type SurveyResponse, type SurveyUrn } from '../../../core/contracts/api/surveys';
+import { SURVEY_MAX_RESPONSES, surveyParams, type Survey, type SurveyDefinition, type SurveyListEntry, type SurveyResponse, type SurveyUrn } from '../../../core/contracts/api/surveys';
 import type { FormLayoutDef } from '../../../core/contracts/method';
 import { findType } from '../../../core/domain/method-model';
 import { sameName } from '../../../core/domain/workcal-resolve';
@@ -54,7 +49,6 @@ export const URN_ELSEWHERE = 'Les bulletins sont tenus sur le poste qui a ouvert
 const ANONYMOUS_NO_NAMED = 'Ce sondage est anonyme : une réponse y entre par l’urne ou par la recopie d’un bulletin, jamais sous un nom.';
 const NO_FILE_ANONYMOUS = 'Ce sondage est anonyme : la réponse par fichier n’existe pas pour lui (celui qui reçoit un fichier sait qui l’envoie).';
 const ALREADY_IMPORTED = 'Ce fichier de réponse a déjà été importé dans ce sondage.';
-const UNCOUNTED_AT_OPEN = 'Ce poste tient encore des bulletins d’une ouverture précédente de ce sondage, qui n’a pas été retenue. Ils ne peuvent pas être comptés : ouvrir de nouveau le sondage les supprime.';
 /** Refus unique du rattachement à une réunion : même phrase pour tous les cas, aucune valeur reçue, rien de la réunion. */
 const MEETING_REFUSED = 'Ce sondage ne peut pas être rattaché à cette réunion. Rouvrez la réunion puis recommencez.';
 const NAMED_NO_BALLOT = 'Ce sondage est nominatif : une réponse y porte le nom du répondant.';
@@ -74,7 +68,6 @@ interface DefRow {
   threshold: number;
   state: SurveyState;
   rev: number;
-  urn_station: string | null;
   results: string | null;
   form_key: string | null;
   opened_at: string | null;
@@ -93,7 +86,6 @@ interface ResponseRow {
   id: string;
   survey_id: string;
   respondent_name: string;
-  respondent_account_id: string | null;
   answers: string;
   updated_at: string;
 }
@@ -120,7 +112,6 @@ const toResponse = (r: ResponseRow): SurveyResponse => ({
   id: r.id,
   surveyId: r.survey_id,
   respondentName: r.respondent_name,
-  respondentAccountId: r.respondent_account_id,
   answers: JSON.parse(r.answers) as FieldValues,
   updatedAt: r.updated_at,
 });
@@ -146,79 +137,30 @@ export class SurveyService {
     return parsed.success ? parsed.data : null;
   }
 
-  /**
-   * Compteur de ce poste pour ce sondage, tel qu'il est écrit, `null` s'il n'y en a pas. Positif ou nul : nombre de bulletins
-   * déposés ici. **Négatif : témoin d'une clôture faite ici puis défaite** (`undoneWitness`) — ce poste n'était pas le poste de
-   * l'urne ; `-(n + 1)` pour n bulletins que sa synthèse locale disait, `-1` quand elle ne disait aucun nombre (sous le seuil).
-   * Aucune colonne nouvelle : la migration unique n'est pas touchée.
-   */
-  private rawCount(id: string): number | null {
+  /** Nombre de bulletins déposés sur ce poste pour ce sondage, `null` sans compteur. */
+  private ballotCount(id: string): number | null {
     const row = this.s.db.get<{ count: number }>('SELECT count FROM survey_ballot_counts WHERE survey_id = ?', id);
     return row ? Number(row.count) : null;
   }
 
-  /** Nombre de bulletins dits par le compteur de ce poste (témoin compris), `null` sans compteur. */
-  private ballotCount(id: string): number | null {
-    const raw = this.rawCount(id);
-    if (raw === null) return null;
-    return raw < 0 ? -raw - 1 : raw;
+  /** L'urne est-elle ici ? Le compteur est créé à l'ouverture et ne voyage pas dans un fichier de projet. */
+  private urnHere(row: DefRow): boolean {
+    return this.ballotCount(row.id) !== null;
   }
 
-  /**
-   * Ce poste avait clos ce sondage de son côté sans être le poste de l'urne, et cette clôture a été défaite. **Sans condition
-   * de mode** (relance 4) : le témoin reste dit quand l'équipe a passé le sondage en nominatif.
-   */
-  private closingUndone(row: DefRow): boolean {
-    return (this.rawCount(row.id) ?? 0) < 0;
-  }
-
-  /**
-   * Ce poste est-il le poste de l'urne ? **Le sondage le désigne** (`urn_station`, écrit à l'ouverture et arbitré par le point) :
-   * quand le sondage désigne un poste et que ce poste connaît son identifiant, seule l'égalité compte — un compteur local ne
-   * suffit pas (deux postes qui ouvrent le même brouillon ont chacun le leur ; un seul est retenu). Le compteur local ne fait
-   * foi que si rien ne permet de comparer : sondage ouvert hors équipe (aucun poste désigné) ou identifiant de ce poste
-   * illisible pour l'instant. Le poste désigné dont le compteur a disparu peut encore clore, sur zéro bulletin.
-   */
-  private urnHere(row: DefRow, station: string | null): boolean {
-    if (row.urn_station !== null && station !== null) return row.urn_station === station;
-    // Un témoin de clôture défaite (négatif) n'est jamais le compteur d'une urne.
-    return (this.rawCount(row.id) ?? -1) >= 0;
-  }
-
-  /**
-   * Bulletins déposés sur ce poste qui ne sont pas (ou n'ont pas été) comptés, `null` s'il n'y en a pas : compteur local d'un
-   * sondage ouvert dont ce poste n'est pas le poste de l'urne, d'un brouillon (ouverture non retenue), ou d'un sondage clos
-   * depuis un autre poste (les bulletins bruts sont alors déjà supprimés ; leur nombre reste, pour que ce soit dit).
-   *
-   * **Sans condition de mode** (relance 4). Un poste qui a ouvert l'ancienne version anonyme tient des bulletins ; si l'équipe
-   * a passé le sondage en nominatif, ces bulletins existent toujours ici : leur nombre est dit dans les trois états, et la
-   * clôture nominative les supprime (`closeNamed`). Seul le poste de l'urne d'un sondage anonyme ouvert n'a rien à dire.
-   */
-  private uncounted(row: DefRow, station: string | null): number | null {
-    if (row.mode === 'anonymous' && row.state === 'open' && this.urnHere(row, station)) return null;
-    const n = this.ballotCount(row.id) ?? 0;
-    return n > 0 ? n : null;
-  }
-
-  /** Reste-t-il sur ce poste des bulletins bruts non comptés de ce sondage ? (Le compteur, lui, survit à leur suppression.) */
-  private uncountedRaw(row: DefRow, station: string | null): boolean {
-    if (this.uncounted(row, station) === null) return false;
-    return this.s.db.get('SELECT 1 AS x FROM survey_ballot_answers WHERE survey_id = ? LIMIT 1', row.id) !== undefined;
-  }
-
-  private urnOf(row: DefRow, station: string | null): SurveyUrn {
+  private urnOf(row: DefRow): SurveyUrn {
     if (row.mode !== 'anonymous' || row.state !== 'open') return 'none';
-    return this.urnHere(row, station) ? 'here' : 'elsewhere';
+    return this.urnHere(row) ? 'here' : 'elsewhere';
   }
 
-  private responseCount(row: DefRow, station: string | null): number | null {
+  private responseCount(row: DefRow): number | null {
     if (row.mode === 'named') return Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM survey_responses WHERE survey_id = ?', row.id)?.n ?? 0);
-    if (row.state === 'open') return this.urnHere(row, station) ? (this.ballotCount(row.id) ?? 0) : null;
+    if (row.state === 'open') return this.urnHere(row) ? (this.ballotCount(row.id) ?? 0) : null;
     if (row.state === 'closed') return this.resultsOf(row)?.responses ?? null;
     return 0;
   }
 
-  private toSurvey(row: DefRow, station: string | null): Survey {
+  private toSurvey(row: DefRow): Survey {
     return {
       id: row.id,
       projectId: row.project_id,
@@ -231,12 +173,8 @@ export class SurveyService {
       mode: row.mode,
       threshold: Number(row.threshold),
       state: row.state,
-      urn: this.urnOf(row, station),
-      responses: this.responseCount(row, station),
-      uncounted: this.uncounted(row, station),
-      uncountedRaw: this.uncountedRaw(row, station),
-      closingUndone: this.closingUndone(row),
-      station,
+      urn: this.urnOf(row),
+      responses: this.responseCount(row),
       createdAt: row.created_at,
       createdBy: row.created_by,
       updatedAt: row.updated_at,
@@ -268,7 +206,7 @@ export class SurveyService {
     return isMeeting;
   }
 
-  /** Identifiant de la réunion d'un sondage, **seulement** si l'appelant la lit ; `null` sinon (décision de la coordination). */
+  /** Identifiant de la réunion d'un sondage ; `null` si elle n'existe plus dans le projet. */
   private visibleMeeting(meetingId: string | null, projectId: string, seen?: Map<string, boolean>): string | null {
     if (meetingId === null || meetingId === undefined) return null;
     let ok = seen?.get(meetingId);
@@ -284,8 +222,7 @@ export class SurveyService {
   }
 
   /**
-   * Réunion d'un sondage à créer. À l'origine : réunion du même projet, non supprimée, lisible par l'appelant, sinon **un seul
-   * refus** (`MEETING_REFUSED`).
+   * Réunion d'un sondage à créer : réunion du même projet, non supprimée, sinon **un seul refus** (`MEETING_REFUSED`).
    */
   private checkedMeeting(meetingId: string | undefined, project: Project): string | null {
     if (meetingId === undefined) return null;
@@ -348,8 +285,7 @@ export class SurveyService {
   /* ------------------------------------------------------------------ lectures */
 
   /**
-   * Sondages d'un projet. `meetingId` : seulement ceux de cette réunion, **si l'appelant la lit** ; sinon une liste vide, sans
-   * refus (rien ne distingue une réunion illisible d'une réunion inconnue). Chaque ligne ne dit sa réunion qu'à qui la lit.
+   * Sondages d'un projet. `meetingId` : seulement ceux de cette réunion ; réunion supprimée ou inconnue : liste vide, sans refus.
    */
   list(projectId: string, meetingId?: string): SurveyListEntry[] {
     const project = this.s.projects.get(projectId);
@@ -374,8 +310,8 @@ export class SurveyService {
     }));
   }
 
-  get(id: string, station: string | null): Survey {
-    return this.toSurvey(this.row(id), station);
+  get(id: string): Survey {
+    return this.toSurvey(this.row(id));
   }
 
   /** Synthèse. Nominatif : calculée à la lecture. Anonyme : celle figée à la clôture, et rien avant. */
@@ -392,10 +328,10 @@ export class SurveyService {
   }
 
   private responseRows(surveyId: string): ResponseRow[] {
-    return this.s.db.all<ResponseRow>('SELECT id, survey_id, respondent_name, respondent_account_id, answers, updated_at FROM survey_responses WHERE survey_id = ? ORDER BY created_at, id', surveyId);
+    return this.s.db.all<ResponseRow>('SELECT id, survey_id, respondent_name, answers, updated_at FROM survey_responses WHERE survey_id = ? ORDER BY created_at, id', surveyId);
   }
 
-  /** Réponses nominatives une à une (droit d'écriture sur le projet, voir le contrat). Jamais pour un sondage anonyme. */
+  /** Réponses nominatives une à une. Jamais pour un sondage anonyme. */
   responses(surveyId: string): SurveyResponse[] {
     const row = this.row(surveyId);
     if (row.mode !== 'named') throw new PosError('VALIDATION', 'Un sondage anonyme n’a pas de réponses nominatives : seule sa synthèse existe, après la clôture.');
@@ -404,16 +340,16 @@ export class SurveyService {
 
   /* ------------------------------------------------------------------ définition */
 
-  create(p: ApiParsedParams<'survey.create'>, station: string | null): Survey {
+  create(p: ApiParsedParams<'survey.create'>): Survey {
     return this.write(() => {
       const project = this.writableProject(p.projectId);
       const q = this.checkedQuestionnaire(p.questionnaire);
       const meetingId = this.checkedMeeting(p.meetingId, project);
-      return this.insert(project.id, q, p.mode, p.threshold ?? SURVEY_MIN_THRESHOLD, station, meetingId);
+      return this.insert(project.id, q, p.mode, p.threshold ?? SURVEY_MIN_THRESHOLD, meetingId);
     });
   }
 
-  private insert(projectId: string, q: Questionnaire, mode: SurveyMode, threshold: number, station: string | null, meetingId: string | null): Survey {
+  private insert(projectId: string, q: Questionnaire, mode: SurveyMode, threshold: number, meetingId: string | null): Survey {
     const id = this.s.newEntityId();
     // Clé du formulaire des fichiers de réponse (sondage nominatif) : tirée **à la création** du sondage, jamais à l'ouverture.
     // Deux postes qui ouvrent le même brouillon en même temps partent ainsi de la même clé (relance 2) ; ce n'est jamais
@@ -427,7 +363,7 @@ export class SurveyService {
       id, projectId, q.title, q.intro, q.info, JSON.stringify(q.questions), q.layout ? JSON.stringify(q.layout) : null, mode, threshold, formKey, now, who, now, who, meetingId,
     );
     this.record({ id, project_id: projectId, title: q.title }, 'created', `Sondage créé : « ${q.title} »`);
-    return this.toSurvey(this.row(id), station);
+    return this.toSurvey(this.row(id));
   }
 
   /**
@@ -435,14 +371,14 @@ export class SurveyService {
    * Contrôles : révision, brouillon. *Limite* : une modification qui ne porte pas le questionnaire entier (appel direct ; l'écran
    * l'envoie toujours entier, avec le mode et le seuil) ne corrige que ce qu'elle porte.
    */
-  update(p: ApiParsedParams<'survey.update'>, station: string | null): Survey {
+  update(p: ApiParsedParams<'survey.update'>): Survey {
     return this.write(() => {
       const row = this.row(p.id);
       requireRev(Number(row.rev), p.rev);
       this.writableProject(row.project_id);
       if (row.state !== 'draft') throw new PosError('IMMUTABLE', 'Ce sondage est ouvert ou clos : il ne se modifie plus. Faites-en une copie pour le changer.');
       const q = p.questionnaire ? this.checkedQuestionnaire(p.questionnaire) : null;
-      // `state`, `opened_at`, `closed_at`, `results`, `urn_station` : valeurs d'un brouillon (elles le sont déjà).
+      // `state`, `opened_at`, `closed_at`, `results`, `urn_station` (ancien poste désigné) : valeurs d'un brouillon (elles le sont déjà).
       this.s.db.run(
         `UPDATE survey_defs SET title = ?, intro = ?, info = ?, questions = ?, layout = ?, mode = ?, threshold = ?,
            state = 'draft', opened_at = NULL, closed_at = NULL, results = NULL, urn_station = NULL, rev = ?, updated_at = ?, updated_by = ? WHERE id = ?`,
@@ -460,12 +396,12 @@ export class SurveyService {
       );
       const next = this.row(p.id);
       this.record(next, 'updated', `Sondage modifié : « ${next.title} »`);
-      return this.toSurvey(next, station);
+      return this.toSurvey(next);
     });
   }
 
   /** Copie en brouillon : même questionnaire, même mode, même seuil ; aucune réponse, aucun résultat, **aucune réunion** (le lien n'est pas copié). */
-  copy(id: string, station: string | null): Survey {
+  copy(id: string): Survey {
     return this.write(() => {
       const row = this.row(id);
       this.writableProject(row.project_id);
@@ -477,16 +413,16 @@ export class SurveyService {
         questions: this.questionsOf(row),
         ...(row.layout ? { layout: JSON.parse(row.layout) } : {}),
       });
-      return this.insert(row.project_id, q, row.mode, Number(row.threshold), station, null);
+      return this.insert(row.project_id, q, row.mode, Number(row.threshold), null);
     });
   }
 
   /**
    * Ouverture : le questionnaire, le mode et le seuil sont figés. Sondage anonyme : ce poste devient le poste de l'urne (le
-   * compteur, propre au poste, est créé ici) ; `p.station` est vérifié. L'ouverture ne vaut que pour le sondage tel que
+   * compteur, propre au poste, est créé ici). L'ouverture ne vaut que pour le sondage tel que
    * l'appelant le voyait : même révision **et** même définition (`p.definition`, relance 3), sinon elle est refusée.
    */
-  open(p: ApiParsedParams<'survey.open'>, station: string | null): Survey {
+  open(p: ApiParsedParams<'survey.open'>): Survey {
     return this.write(() => {
       const row = this.row(p.id);
       requireRev(Number(row.rev), p.rev);
@@ -497,14 +433,7 @@ export class SurveyService {
       const t = surveyTransition(row.state, row.mode, 'open');
       if (!t.ok) throw new PosError('VALIDATION', t.message);
       const mode = row.mode;
-      let urnStation: string | null = null;
       if (mode === 'anonymous') {
-        urnStation = p.station ?? null;
-        if (urnStation !== station) throw new PosError('VALIDATION', 'Le poste de l’urne a changé depuis l’affichage : rouvrez le sondage, puis ouvrez-le de nouveau.');
-        // Bulletins d'une ouverture précédente : jamais supprimés en silence, l'appelant doit l'avoir dit. (Un témoin négatif
-        // n'est pas un nombre de bulletins tenus : ils sont déjà partis.)
-        const held = Math.max(this.rawCount(row.id) ?? 0, 0);
-        if (held > 0 && p.discardBallots !== true) throw new PosError('CONFLICT', UNCOUNTED_AT_OPEN, { reason: 'uncounted_ballots', count: held });
         this.dropBallots(row.id);
         this.s.db.run('INSERT INTO survey_ballot_counts (survey_id, count) VALUES (?, 0)', row.id);
       }
@@ -514,19 +443,19 @@ export class SurveyService {
       const formKey = row.form_key ?? (mode === 'named' ? this.s.newEntityId() : null);
       const now = this.s.now();
       this.s.db.run(
-        `UPDATE survey_defs SET state = 'open', opened_at = ?, closed_at = NULL, urn_station = ?, form_key = ?, rev = ?, updated_at = ?, updated_by = ? WHERE id = ?`,
-        now, urnStation, formKey, Number(row.rev) + 1, now, this.s.actor.name, row.id,
+        `UPDATE survey_defs SET state = 'open', opened_at = ?, closed_at = NULL, form_key = ?, rev = ?, updated_at = ?, updated_by = ? WHERE id = ?`,
+        now, formKey, Number(row.rev) + 1, now, this.s.actor.name, row.id,
       );
       this.record(row, 'opened', `Sondage ouvert : « ${row.title} »`);
-      return this.toSurvey(this.row(row.id), station);
+      return this.toSurvey(this.row(row.id));
     });
   }
 
   /* ------------------------------------------------------------------ clôture */
 
-  close(p: ApiParsedParams<'survey.close'>, station: string | null): Survey {
+  close(p: ApiParsedParams<'survey.close'>): Survey {
     const row = this.row(p.id);
-    if (row.mode === 'named') return this.closeNamed(p, station);
+    if (row.mode === 'named') return this.closeNamed(p);
     // Sondage anonyme. Tout est lu et calculé ici, HORS de toute transaction, puis écrit par `applyClosing`.
     requireRev(Number(row.rev), p.rev);
     // Sondage vu par l'appelant (relance 5).
@@ -534,24 +463,21 @@ export class SurveyService {
     this.writableProject(row.project_id);
     const t = surveyTransition(row.state, row.mode, 'close');
     if (!t.ok) throw new PosError('VALIDATION', t.message);
-    if (!this.urnHere(row, station)) throw new PosError('FORBIDDEN', URN_ELSEWHERE);
+    if (!this.urnHere(row)) throw new PosError('FORBIDDEN', URN_ELSEWHERE);
     const questions = this.questionsOf(row);
     const answers: Record<string, FieldValue[]> = {};
     for (const b of this.s.db.all<{ question: string; value: string }>('SELECT question, value FROM survey_ballot_answers WHERE survey_id = ?', row.id)) {
       (answers[b.question] ??= []).push(JSON.parse(b.value) as FieldValue);
     }
     const results = anonymousSummary({ questions, answers, ballots: this.ballotCount(row.id) ?? 0, threshold: Number(row.threshold), closed: true, shuffle: systemShuffle });
-    const params = surveyClosingSchema.parse({ id: row.id, rev: p.rev, results, station });
-    return this.applyClosing(params, station);
+    return this.applyClosing(row.id, results);
   }
 
   /**
    * Clôture d'un sondage nominatif. **La révision est contrôlée** (relance 4), comme pour `open`, **et le sondage vu** (relance
-   * 5, `requireSeen`) : la clôture porte la définition que l'appelant voyait, elle doit être celle de la ligne. Bulletins
-   * anonymes tenus ici (ancienne version anonyme) : les bulletins bruts partent à cette clôture — rien de brut ne survit à un
-   * sondage clos —, et leur nombre reste dans le compteur de ce poste (`uncounted` le dit).
+   * 5, `requireSeen`) : la clôture porte la définition que l'appelant voyait, elle doit être celle de la ligne.
    */
-  private closeNamed(p: ApiParsedParams<'survey.close'>, station: string | null): Survey {
+  private closeNamed(p: ApiParsedParams<'survey.close'>): Survey {
     return this.write(() => {
       const row = this.row(p.id);
       requireRev(Number(row.rev), p.rev);
@@ -561,10 +487,11 @@ export class SurveyService {
       if (!t.ok) throw new PosError('VALIDATION', t.message);
       const now = this.s.now();
       this.s.db.run(`UPDATE survey_defs SET state = 'closed', closed_at = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?`, now, now, this.s.actor.name, row.id);
-      this.dropUncounted(row.id);
+      // Bulletins d'une ancienne version anonyme : rien de brut ne survit à un sondage clos.
+      this.dropBallots(row.id);
       const n = Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM survey_responses WHERE survey_id = ?', row.id)?.n ?? 0);
       this.record(row, 'closed', `Sondage clos : ${n} réponse${n > 1 ? 's' : ''}`);
-      return this.toSurvey(this.row(row.id), station);
+      return this.toSurvey(this.row(row.id));
     });
   }
 
@@ -572,37 +499,28 @@ export class SurveyService {
    * Écrit le résultat figé sur le sondage et supprime les bulletins et le compteur de ce poste, dans une seule transaction :
    * **rien n'est recalculé**. Un sondage déjà clos garde son résultat (jamais une synthèse remplacée par une autre).
    */
-  private applyClosing(params: SurveyClosingParams, station: string | null): Survey {
+  private applyClosing(id: string, results: SurveySummary): Survey {
     return this.write(() => {
-      const row = this.row(params.id);
+      const row = this.row(id);
       if (row.mode !== 'anonymous') throw new PosError('VALIDATION', NAMED_NO_BALLOT);
-      if (row.state === 'closed') return this.toSurvey(row, station);
+      if (row.state === 'closed') return this.toSurvey(row);
       if (row.state !== 'open') throw new PosError('VALIDATION', 'Ce sondage n’est pas encore ouvert.');
-      // Clôture calculée sur un poste que le sondage ne désigne pas : sa synthèse ignore les bulletins du poste de l'urne.
-      // Refusée ; rien n'est supprimé.
-      if (row.urn_station !== null && params.station != null && params.station !== row.urn_station) throw new PosError('FORBIDDEN', URN_ELSEWHERE);
       const now = this.s.now();
       this.s.db.run(
         `UPDATE survey_defs SET state = 'closed', closed_at = ?, results = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?`,
-        now, JSON.stringify(params.results), now, this.s.actor.name, row.id,
+        now, JSON.stringify(results), now, this.s.actor.name, row.id,
       );
       // Bulletins et compteur partent.
       this.dropBallots(row.id);
-      const n = params.results.status === 'ok' ? params.results.responses : null;
+      const n = results.status === 'ok' ? results.responses : null;
       this.record(row, 'closed', n === null ? 'Sondage clos : pas assez de réponses pour une synthèse' : `Sondage clos : ${n} réponse${n > 1 ? 's' : ''}`);
-      return this.toSurvey(this.row(row.id), station);
+      return this.toSurvey(this.row(row.id));
     });
   }
 
   private dropBallots(surveyId: string): void {
     this.s.db.run('DELETE FROM survey_ballot_answers WHERE survey_id = ?', surveyId);
     this.s.db.run('DELETE FROM survey_ballot_counts WHERE survey_id = ?', surveyId);
-  }
-
-  /** Bulletins bruts supprimés ; le compteur n'est gardé que s'il dit quelque chose (bulletins non comptés, clôture défaite). */
-  private dropUncounted(surveyId: string): void {
-    this.s.db.run('DELETE FROM survey_ballot_answers WHERE survey_id = ?', surveyId);
-    this.s.db.run('DELETE FROM survey_ballot_counts WHERE survey_id = ? AND count = 0', surveyId);
   }
 
   /**
@@ -651,12 +569,12 @@ export class SurveyService {
       const now = this.s.now();
       const who = this.s.actor.name;
       this.s.db.run(
-        `INSERT INTO survey_responses (id, survey_id, project_id, respondent_name, respondent_account_id, answers, nonce, created_at, created_by, updated_at, updated_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        id, row.id, row.project_id, p.respondentName.trim(), p.respondentAccountId ?? null, JSON.stringify(answers), p.nonce ?? null, now, who, now, who,
+        `INSERT INTO survey_responses (id, survey_id, project_id, respondent_name, answers, nonce, created_at, created_by, updated_at, updated_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, row.id, row.project_id, p.respondentName.trim(), JSON.stringify(answers), p.nonce ?? null, now, who, now, who,
       );
       this.record(row, 'answered', `Réponse enregistrée pour le sondage « ${row.title} »`);
-      return toResponse(this.s.db.get<ResponseRow>('SELECT id, survey_id, respondent_name, respondent_account_id, answers, updated_at FROM survey_responses WHERE id = ?', id)!);
+      return toResponse(this.s.db.get<ResponseRow>('SELECT id, survey_id, respondent_name, answers, updated_at FROM survey_responses WHERE id = ?', id)!);
     });
   }
 
@@ -715,18 +633,18 @@ export class SurveyService {
   }
 
   /** Garde commune de l'urne et de la recopie : sondage anonyme ouvert, projet modifiable, bulletins tenus ici. */
-  private ballotTarget(id: string, station: string | null): DefRow {
+  private ballotTarget(id: string): DefRow {
     const row = this.row(id);
     if (row.mode !== 'anonymous') throw new PosError('VALIDATION', NAMED_NO_BALLOT);
     if (row.state !== 'open') throw new PosError('VALIDATION', row.state === 'draft' ? 'Ce sondage n’est pas encore ouvert.' : 'Ce sondage est clos : il ne reçoit plus de bulletin.');
     this.writableProject(row.project_id);
-    if (!this.urnHere(row, station)) throw new PosError('FORBIDDEN', URN_ELSEWHERE);
+    if (!this.urnHere(row)) throw new PosError('FORBIDDEN', URN_ELSEWHERE);
     return row;
   }
 
   /** Vérification faite par l'écran avant d'ouvrir l'urne : n'écrit rien. Un refus arrive ici, jamais au milieu d'une urne. */
-  checkUrn(id: string, station: string | null): { ok: true } {
-    this.ballotTarget(id, station);
+  checkUrn(id: string): { ok: true } {
+    this.ballotTarget(id);
     return { ok: true };
   }
 
@@ -735,8 +653,8 @@ export class SurveyService {
    * entier aléatoire (jamais un identifiant horodaté), aucune colonne commune aux lignes d'un même bulletin ; le compteur monte de un.
    * Aucun événement, aucune écriture de `survey_defs`, écriture hors de l'opération (voir l'en-tête). Rien n'est rendu de la réponse.
    */
-  castBallot(p: ApiParsedParams<'survey.castBallot'>, station: string | null): { recorded: true } {
-    const row = this.ballotTarget(p.id, station);
+  castBallot(p: ApiParsedParams<'survey.castBallot'>): { recorded: true } {
+    const row = this.ballotTarget(p.id);
     const answers = this.checkedAnswers(this.questionsOf(row), p.answers);
     if ((this.ballotCount(row.id) ?? 0) >= SURVEY_MAX_RESPONSES) throw new PosError('VALIDATION', `Un sondage reçoit au plus ${SURVEY_MAX_RESPONSES} bulletins.`);
     this.s.outsideOperation(() =>
@@ -793,6 +711,12 @@ export function purgeSurveys(s: WorkspaceSession, projectId: string, ids: readon
     s.db.run('DELETE FROM survey_defs WHERE id = ?', id);
   }
   return { entityIds };
+}
+
+/** Effacement définitif d'un projet : ses bulletins anonymes, sans colonne de projet, ne partent pas avec ses autres lignes. */
+export function purgeProjectBallots(s: WorkspaceSession, projectId: string): number {
+  const ofProject = 'WHERE survey_id IN (SELECT id FROM survey_defs WHERE project_id = ?)';
+  return s.db.run(`DELETE FROM survey_ballot_answers ${ofProject}`, projectId).changes + s.db.run(`DELETE FROM survey_ballot_counts ${ofProject}`, projectId).changes;
 }
 
 /** Réunions effacées définitivement : les sondages qui y étaient rattachés restent, sans réunion. */

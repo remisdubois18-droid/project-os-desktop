@@ -9,7 +9,7 @@
  * - identités connues de l'espace : `actors` (profil du poste) et les couples `events.actor_id`/`actor_name` (les noms historiques d'un compte
  *   — renommages — restent ainsi rattachés à son pseudonyme) ;
  * - liaisons identifiant ↔ nom propres aux modules (`meeting_participants`,
- *   `ui_team_templates`, `recordings`, `recording_transcripts`) : un nom affiché à côté de
+ *   `recordings`, `recording_transcripts`) : un nom affiché à côté de
  *   l'identifiant du compte est un alias du même pseudonyme ;
  * - identifiants de compte oubliés de l'annuaire (colonnes `*_account_id`, `profile_id`…) ;
  * - noms « orphelins » : valeurs des colonnes et champs dédiés aux personnes (`*_by`, `by_name`,
@@ -600,8 +600,8 @@ export function buildExportAnonymizer(
   }
 
   // Liste des personnes (RES-PERS, D-255, relecture de suivi) : même règle de forme EXACTE. « sophie roy », écriture fusionnée
-  // sous le compte « Sophie Roy », n'est pas le nom de ce compte : elle reçoit son propre pseudonyme (sinon elle sortirait en clair,
-  // le remplacement ne visant que la forme exacte du compte).
+  // sous « Sophie Roy », n'est pas ce nom : elle reçoit son propre pseudonyme (sinon elle sortirait en clair,
+  // le remplacement ne visant que la forme exacte).
   if (tableExists(s, 'people')) {
     for (const r of s.db.all<{ name: string }>('SELECT name FROM people')) {
       if (typeof r.name === 'string' && r.name.trim() !== '' && norm(r.name) !== exporterName && !exactKnown.has(r.name)) orphans.add(r.name);

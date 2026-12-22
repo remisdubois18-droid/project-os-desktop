@@ -45,7 +45,7 @@ describe('RES-PERS : la liste des personnes', () => {
     expect(names(await a.call('people.add', { name: 'Jean Martin ' }))).toEqual([['Jean Martin', []]]);
     await expect(a.call('people.add', { name: '   ' })).rejects.toMatchObject({ code: 'VALIDATION' });
     const [jean] = (await a.call('people.list')).people;
-    expect(jean).toMatchObject({ accountId: null, aliases: [] });
+    expect(jean).toMatchObject({ aliases: [] });
     // D-319 : renommer garde l'ancien nom comme autre écriture de la fiche (alias signé) ; il ne peut alors plus devenir une autre personne.
     expect(names(await a.call('people.rename', { id: jean!.id, name: 'Jean Martin-Dupont' }))).toEqual([['Jean Martin-Dupont', ['Jean Martin']]]);
     expect(counts(a)).toMatchObject({ people: 1, aliases: 1 });
@@ -73,7 +73,7 @@ describe('RES-PERS : la liste des personnes', () => {
     const before = counts(a);
     expect(before.people).toBe(1);
     const state = await a.call('people.merge', { keep: 'Jean Martin', absorb: 'J. Martin', confirmed: true });
-    expect(state.people).toEqual([{ id: expect.any(String), name: 'Jean Martin', accountId: null, me: false, aliases: [{ name: 'J. Martin', confirmedAt: expect.any(String), confirmedBy: 'Testeur' }] }]);
+    expect(state.people).toEqual([{ id: expect.any(String), name: 'Jean Martin', me: false, aliases: [{ name: 'J. Martin', confirmedAt: expect.any(String), confirmedBy: 'Testeur' }] }]);
     // Un événement « modifié » pour l'élément réécrit ; aucun pour la liste elle-même.
     expect(counts(a)).toEqual({ events: before.events + 1, people: 1, aliases: 1 });
     const after = await a.call('items.get', { id: item.id });
@@ -166,7 +166,7 @@ describe('RES-PERS : propre au poste', () => {
   it('le module déclare ses tables propres au poste (RES-PERS2 : les refus mémorisés aussi) et aucune méthode captée', async () => {
     const { BACKEND_MODULES } = await import('../../src/backend/modules/registry');
     const m = BACKEND_MODULES.find((x) => x.id === 'people')!;
-    expect(m.replication).toEqual({ stationTables: ['people', 'people_aliases', 'people_distinct'], uncapturedMethods: ['people.*'] });
+    expect(m.replication).toEqual({ stationTables: ['people', 'people_aliases', 'people_distinct'] });
     expect(m.tableScopes).toBeUndefined();
   });
 });

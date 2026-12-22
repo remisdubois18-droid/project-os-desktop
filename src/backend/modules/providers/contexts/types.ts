@@ -1,12 +1,7 @@
 /**
- * Constructeurs de contexte des assistants « Projet » et « Administration » — interface **interne** au module
- * `providers`, non partagée (fiche `assistants-projet-admin`, §2.7). Le serveur assemble le contexte :
- * l'écran ne donne que la question et le périmètre ; chaque lecture passe par le dispatcher (`ctx.app.call`), donc par
- * les contrôles et les filtres du compte appelant, et est **notée** sans contenu (`{ method, params }`) pour être relue
- * après la réponse (T1, T2) et à la relecture des réponses gardées (T6).
- *
- * Le constructeur du Projet assemble le contexte dans `contexts/project.ts`, celui de l'Administration dans
- * `contexts/admin.ts`.
+ * Constructeurs de contexte des assistants, propres au module `providers`. Le moteur assemble le contexte : l'écran ne
+ * donne que la question et le périmètre. Chaque lecture passe par le dispatcher et est notée sans contenu
+ * (`{ method, params }`), pour être refaite après la réponse.
  */
 import type { AskInput } from '../../../../core/contracts/api/providers';
 import type { AskAssistantKind, DataKind } from '../../../../core/providers';
@@ -14,7 +9,7 @@ import type { DataClassKey } from '../../../../core/providers/data-classes';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import type { AskPersonChoice } from '../../../../core/providers/ask-proposals';
 
-/** Lecture faite pour assembler le contexte, notée sans contenu (relue par `ctx.app.checkAccess`). */
+/** Lecture faite pour assembler le contexte, notée sans contenu. */
 export interface ContextRead {
   method: string;
   params: unknown;
@@ -53,8 +48,8 @@ export interface AskContext {
   partialNotice: string | null;
   /** Éléments envoyés, par type (ou par méthode), et leur nombre. */
   sent: { label: string; count: number }[];
-  /** Éléments non envoyés (bornes : type et nombre ; droit manquant : nom seul, nombre nul) ; même union que `AskPreview.notSent`. */
-  notSent: ({ label: string; reason: 'limit'; count: number } | { label: string; reason: 'unreadable'; count: null })[];
+  /** Éléments non envoyés, au-delà des bornes : type et nombre ; même forme que `AskPreview.notSent`. */
+  notSent: { label: string; reason: 'limit'; count: number }[];
   reads: ContextRead[];
   /**
    * Classes de données du réglage de l'espace appliquées à ce contexte (T15 ; assistant Projet seulement) : relues après
@@ -75,7 +70,7 @@ export interface AskContext {
   proposable?: { method: MethodDefinition; people?: AskPersonChoice[] };
 }
 
-/** Appel imbriqué par le dispatcher (contrôles et filtres du compte appelant compris). */
+/** Appel imbriqué par le dispatcher. */
 export type ContextCall = (method: string, params: unknown) => Promise<unknown>;
 
 /** Constructeur de contexte d'un assistant. */

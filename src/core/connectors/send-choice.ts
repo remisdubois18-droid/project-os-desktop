@@ -21,7 +21,7 @@ export interface SendRoute {
   label: string;
 }
 
-/** Phrase montrée quand aucune voie n'est proposée (aucun compte relié, ou aucun droit d'envoi). */
+/** Phrase montrée quand aucune voie n'est proposée (aucune messagerie reliée ni compte Outlook connecté). */
 export const NO_ROUTE_MESSAGE = 'Aucune messagerie reliée à ce projet ni compte Outlook connecté : voyez la page Connecteurs.';
 
 /** Longueur maximale du texte d'un courriel (contrat `mailSendInput.body`). */
@@ -47,7 +47,7 @@ export function mailNeedsSecret(a: { imap: object | null; smtp: { username: stri
   return a.imap !== null || (a.smtp?.username ?? '') !== '';
 }
 
-/** Comptes Outlook utilisables : ceux du compte actif, connectés, ouverts au courriel (même filtre que le panneau « Outlook »). */
+/** Comptes Outlook utilisables : reliés sous ce profil (`mine`), connectés, ouverts au courriel (même filtre que le panneau « Outlook »). */
 export function usableOutlookAccounts(accounts: readonly M365Account[]): M365Account[] {
   return accounts.filter((a) => a.mine && a.state === 'connected' && a.uses.mail);
 }

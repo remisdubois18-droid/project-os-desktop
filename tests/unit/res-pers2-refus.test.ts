@@ -13,7 +13,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 
 type Plan = { ok: true; names: [string, string] } | { ok: false; message: string };
 const core = people as unknown as {
-  directoryOf?: (state: { people: { id: string; name: string; accountId: string | null; aliases: { name: string }[] }[]; distinct?: { names: [string, string] }[] }) => PeopleDirectory;
+  directoryOf?: (state: { people: { id: string; name: string; aliases: { name: string }[] }[]; distinct?: { names: [string, string] }[] }) => PeopleDirectory;
   planDistinct?: (dir: PeopleDirectory, a: string, b: string) => Plan;
   isDistinctPair?: (dir: PeopleDirectory | null | undefined, a: string, b: string) => boolean;
   PEOPLE_DISTINCT_MAX?: number;
@@ -44,7 +44,7 @@ describe('mergeProposals : une paire refusée ne se propose plus', () => {
     expect(mergeProposals(['Jean Martin', 'J. Martin'], withDistinct([['j. martin', 'Jean Martin']])).map((p) => p.names)).toEqual([['J. Martin', 'Jean Martin']]);
   });
   it('limite dite : après une fusion sous un autre nom, la proposition nouvelle (autre paire de noms) apparaît', () => {
-    const dir: PeopleDirectory = withDistinct([['J. Martin', 'Jean Martin']], { people: [{ id: 'p1', name: 'Jeanne Martin', accountId: null, aliases: ['Jean Martin'] }] });
+    const dir: PeopleDirectory = withDistinct([['J. Martin', 'Jean Martin']], { people: [{ id: 'p1', name: 'Jeanne Martin', aliases: ['Jean Martin'] }] });
     // « Jean Martin » est désormais comptée avec « Jeanne Martin » : la paire proposée n'est plus celle refusée.
     expect(mergeProposals(['Jean Martin', 'J. Martin'], dir).map((p) => p.names)).toEqual([['J. Martin', 'Jeanne Martin']]);
   });
@@ -54,10 +54,10 @@ describe('directoryOf : la seule fabrique de la liste lue par les calculs', () =
   it('rend les personnes, leurs alias dans l’ordre, et les paires refusées', () => {
     expect(core.directoryOf).toBeTypeOf('function');
     const dir = core.directoryOf!({
-      people: [{ id: 'p1', name: 'Jean Martin', accountId: 'acc', aliases: [{ name: 'J. Martin' }, { name: 'Martin J.' }] }],
+      people: [{ id: 'p1', name: 'Jean Martin', aliases: [{ name: 'J. Martin' }, { name: 'Martin J.' }] }],
       distinct: [{ names: ['Paul Roux', 'P. Roux'] }],
     });
-    expect(dir).toEqual({ people: [{ id: 'p1', name: 'Jean Martin', accountId: 'acc', aliases: ['J. Martin', 'Martin J.'] }], distinct: [['Paul Roux', 'P. Roux']] });
+    expect(dir).toEqual({ people: [{ id: 'p1', name: 'Jean Martin', aliases: ['J. Martin', 'Martin J.'] }], distinct: [['Paul Roux', 'P. Roux']] });
   });
   it('sans refus dans l’état : aucune paire', () => {
     expect(core.directoryOf!({ people: [] })).toEqual({ people: [], distinct: [] });
@@ -65,7 +65,7 @@ describe('directoryOf : la seule fabrique de la liste lue par les calculs', () =
 });
 
 describe('planDistinct : règles d’un refus, sans rien écrire', () => {
-  const dir: PeopleDirectory = { people: [{ id: 'p1', name: 'Jean Martin', accountId: null, aliases: ['J. Martin'] }] };
+  const dir: PeopleDirectory = { people: [{ id: 'p1', name: 'Jean Martin', aliases: ['J. Martin'] }] };
   it('deux écritures voisines : paire rendue dans l’ordre des propositions, espaces de bord retirés', () => {
     expect(core.planDistinct).toBeTypeOf('function');
     expect(core.planDistinct!(EMPTY_PEOPLE, ' Jean Martin ', 'J. Martin')).toEqual({ ok: true, names: ['J. Martin', 'Jean Martin'] });

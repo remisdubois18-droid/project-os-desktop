@@ -160,7 +160,7 @@ export function ResourceCardDialog({ personId, projectId, projectName, unit, cur
             </dl>
 
             <h3>Taux</h3>
-            {card.rate && <RateForm key={JSON.stringify(card.rate)} card={card} rate={card.rate} unit={unit} currency={currency} onSaved={q.reload} />}
+            <RateForm key={JSON.stringify(card.rate)} card={card} rate={card.rate} unit={unit} currency={currency} onSaved={q.reload} />
 
             <h3>Capacités et jours de travail (lecture)</h3>
             <Capacities card={card} projectId={projectId} projectName={projectName} />
@@ -191,8 +191,8 @@ export function ResourceCardDialog({ personId, projectId, projectName, unit, cur
                           {formatAmount(p.load)} {p.unit}
                         </td>
                         <td className="finance-num" data-resources="fiche-cout">
-                          {p.cost ? costText(p.cost, p.currency, p.unit) : '—'}
-                          {p.cost?.rateNote && <span className="small muted" style={{ display: 'block' }}>{p.cost.rateNote}</span>}
+                          {costText(p.cost, p.currency, p.unit)}
+                          {p.cost.rateNote && <span className="small muted" style={{ display: 'block' }}>{p.cost.rateNote}</span>}
                         </td>
                         <td>
                           {p.assignments.length === 0

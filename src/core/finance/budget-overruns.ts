@@ -2,9 +2,8 @@
  * BAO-8, étape 4d (D-271, réponse 14 ; UC-18, UC-37, UC-08) — espace des dépassements : chaque dépassement du payé au-delà du
  * commandé, passé ou présent, d'une ligne du budget, relu dans l'historique de la ligne. Fonctions pures ; rien n'est stocké.
  *
- * Règle des fuites (D-267) : ces aides ne lisent rien elles-mêmes. Elles reçoivent les lignes de `finance.budget` (celles que
- * le compte lit) et les événements que `history.list` a rendus à ce compte ; un événement d'une autre ligne est écarté, une
- * ligne absente du budget reçu n'entre ni dans la liste ni dans un nombre. Sans historique (`null`) : l'état présent seulement.
+ * Ces aides ne lisent rien elles-mêmes. Elles reçoivent les lignes de `finance.budget` et les événements de `history.list` ;
+ * un événement d'une autre ligne est écarté. Sans historique (`null`) : l'état présent seulement.
  *
  * Reconstruction (`budgetOverrunReplay`) : les événements de la ligne sont rejoués dans l'ordre (`seq`) à partir des valeurs
  * de `created` ; après chacun, le dépassement est celui de `linePaidOverrun` sur les valeurs rejouées (aucun second calcul).
@@ -22,9 +21,7 @@
  *   reprend, et le retrait est listé comme un geste (`mark_removed`), avec la date et l'auteur de son événement ;
  * - geste écrit alors qu'**aucun dépassement n'est ouvert** (m3) : rattaché au dépassement qui suit (`beforeOverrun`) ; s'il
  *   n'en suit aucun, rendu à part (`loose`, « geste sans dépassement ») ; rien n'est perdu ;
- * - lecture **ligne par ligne, sans `projectId`** (réponse 20 ; `readOverrunHistory`) : le refus (`FORBIDDEN`) d'une ligne
- *   lue dont le compte ne lit pas l'historique est attrapé pour cette ligne seule (entrée `null` : état présent et la phrase
- *   de la ligne) ; toute autre erreur remonte.
+ * - lecture **ligne par ligne, sans `projectId`** (`readOverrunHistory`) ; une erreur remonte.
  * Les champs du commandé et du payé sont ceux de la version actuelle de la méthode (limite dite sur la section).
  */
 import { BUDGET_LINE_TOOL_FIELDS, type BudgetLine, type BudgetSummary, type BudgetTypeConfig } from '../contracts/api/finance';
@@ -39,11 +36,7 @@ const TOOL = BUDGET_LINE_TOOL_FIELDS;
 /** Clés dont le changement est un geste (la marque « dépassement disparu » n'en est pas une). */
 const GESTURE_KEYS: readonly string[] = [TOOL.cause, TOOL.cost, TOOL.seen, TOOL.treated, TOOL.committed];
 
-/** Phrase dite à un compte qui lit le budget sans lire l'historique. */
-export const BUDGET_OVERRUN_NO_HISTORY = 'L’historique des dépassements n’est pas montré : votre compte ne lit pas l’historique de ce projet.';
-/** Phrase d'une ligne lue dont le compte ne lit pas l'historique (réponse 20) : son propre droit, rien d'une autre ligne. */
-export const BUDGET_OVERRUN_LINE_NO_HISTORY = 'Historique de cette ligne non lu par votre compte.';
-/** Phrase du fichier exporté sans l'historique par un compte qui le lit (D25 c). */
+/** Phrase du fichier exporté sans l'historique. */
 export const BUDGET_OVERRUN_NOT_IN_FILE = 'L’historique des dépassements n’est pas dans ce fichier.';
 /** Geste écrit alors qu'aucun dépassement n'est ouvert et qu'aucun ne suit (m3). */
 export const BUDGET_OVERRUN_LOOSE = 'geste sans dépassement';
@@ -306,7 +299,7 @@ export function budgetOverrunEpisodes(def: MethodDefinition, cfgs: readonly Budg
   return budgetOverrunReplay(def, cfgs, line, events).episodes;
 }
 
-/** Ligne du budget désignée dans la section (une ligne que le compte lit). */
+/** Ligne du budget désignée dans la section. */
 export interface BudgetOverrunLineRef {
   lineId: string;
   ref: string;
@@ -315,27 +308,23 @@ export interface BudgetOverrunLineRef {
 
 /** Données de la section « Dépassements » (écran et export). */
 export interface BudgetOverrunSection {
-  /** Vrai : historique demandé et lu (au moins tenté, ligne par ligne) ; faux : état présent seulement, avec `notice`. */
+  /** Vrai : historique lu ; faux : état présent seulement, avec `notice`. */
   history: boolean;
   notice: string | null;
   /** Par référence de ligne, puis par date. */
   episodes: BudgetOverrunEpisode[];
-  /** Lignes lues dont l'historique a été refusé au compte (réponse 20) : état présent seulement et la phrase de la ligne. */
-  refused: BudgetOverrunLineRef[];
   /** Gestes sans dépassement (m3), par ligne. */
   loose: (BudgetOverrunLineRef & { gestures: BudgetOverrunGesture[] })[];
 }
 
-/** Historique reçu, par ligne : événements rendus au compte ; `null` : lecture refusée pour cette ligne ; absente : pas lue. */
-export type BudgetOverrunHistory = ReadonlyMap<string, readonly HistoryEvent[] | null>;
+/** Historique lu, par ligne ; absente : pas encore lue. */
+export type BudgetOverrunHistory = ReadonlyMap<string, readonly HistoryEvent[]>;
 
 /**
- * Section pour les **seules** lignes de `summary` (celles que le compte lit) ; `history` : événements rendus au compte par
- * `history.list`, par identifiant de ligne, ou `null` si l'historique n'est pas lu (état présent seulement, et la phrase :
- * `options.notice`, par défaut celle du compte qui ne lit pas l'historique). Une entrée de `history` pour une ligne absente
- * de `summary` n'est jamais lue ; une ligne refusée (`null`) ou pas encore lue (absente) reste à l'état présent.
+ * Section des lignes de `summary` ; `history` : événements par identifiant de ligne, ou `null` si l’historique n’est pas lu.
+ * Une ligne pas encore lue reste à l’état présent.
  */
-export function budgetOverrunSection(def: MethodDefinition, summary: BudgetSummary, history: BudgetOverrunHistory | null, options: { notice?: string } = {}): BudgetOverrunSection {
+export function budgetOverrunSection(def: MethodDefinition, summary: BudgetSummary, history: BudgetOverrunHistory | null): BudgetOverrunSection {
   let cfgs: readonly BudgetTypeConfig[] = [];
   try {
     cfgs = resolveFinanceConfig(def).config?.budget?.types ?? [];
@@ -343,18 +332,16 @@ export function budgetOverrunSection(def: MethodDefinition, summary: BudgetSumma
     cfgs = [];
   }
   const lines = summary.configured ? [...summary.lines].sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true })) : [];
-  const out: BudgetOverrunSection = { history: history !== null, notice: history ? null : (options.notice ?? BUDGET_OVERRUN_NO_HISTORY), episodes: [], refused: [], loose: [] };
+  const out: BudgetOverrunSection = { history: history !== null, notice: history ? null : BUDGET_OVERRUN_NOT_IN_FILE, episodes: [], loose: [] };
   for (const l of lines) {
     const events = history?.get(l.id);
-    const at = { lineId: l.id, ref: l.ref, title: l.title };
     if (!events) {
       out.episodes.push(...budgetOverrunPresent(l));
-      if (history && events === null) out.refused.push(at);
       continue;
     }
     const replay = budgetOverrunReplay(def, cfgs, l, events);
     out.episodes.push(...replay.episodes);
-    if (replay.loose.length > 0) out.loose.push({ ...at, gestures: replay.loose });
+    if (replay.loose.length > 0) out.loose.push({ lineId: l.id, ref: l.ref, title: l.title, gestures: replay.loose });
   }
   return out;
 }
@@ -370,57 +357,23 @@ export interface OverrunHistoryQuery {
   beforeSeq?: number;
 }
 
-/** Refus d'accès du noyau (`FORBIDDEN`) : le seul refus attrapé ligne par ligne ; toute autre erreur remonte. */
-const isForbidden = (e: unknown): boolean => typeof e === 'object' && e !== null && (e as { code?: unknown }).code === 'FORBIDDEN';
-
-/**
- * Historique d'une ligne par la fonction donnée (`history.list`, appelée par l'écran ou le serveur **sous les droits du
- * compte**), genre `item`, page après page par `beforeSeq` tant qu'une page est pleine. `null` : le noyau a refusé la lecture
- * de l'historique de cette ligne (le refus est inscrit par le noyau, au plus un par ligne et par minute).
- */
-export async function readOverrunLine(list: (params: OverrunHistoryQuery) => Promise<HistoryEvent[]>, lineId: string): Promise<HistoryEvent[] | null> {
+/** Historique d’une ligne par la fonction donnée (`history.list`), page après page par `beforeSeq` tant qu’une page est pleine. */
+export async function readOverrunLine(list: (params: OverrunHistoryQuery) => Promise<HistoryEvent[]>, lineId: string): Promise<HistoryEvent[]> {
   const events: HistoryEvent[] = [];
   let beforeSeq: number | undefined;
   for (;;) {
-    let page: HistoryEvent[];
-    try {
-      page = await list({ entityId: lineId, kinds: ['item'], limit: BUDGET_OVERRUN_PAGE, ...(beforeSeq !== undefined ? { beforeSeq } : {}) });
-    } catch (e) {
-      if (isForbidden(e)) return null;
-      throw e;
-    }
+    const page = await list({ entityId: lineId, kinds: ['item'], limit: BUDGET_OVERRUN_PAGE, ...(beforeSeq !== undefined ? { beforeSeq } : {}) });
     events.push(...page);
     if (page.length < BUDGET_OVERRUN_PAGE) return events;
     beforeSeq = Math.min(...page.map((e) => e.seq));
   }
 }
 
-/**
- * Lit l'historique de chaque ligne donnée (les lignes de `finance.budget`, jamais une autre) : un appel par ligne, **sans
- * `projectId`** ; le filtre d'accès existant décide ligne par ligne. Rien d'autre n'est lu.
- */
-export async function readOverrunHistory(list: (params: OverrunHistoryQuery) => Promise<HistoryEvent[]>, lines: readonly { id: string }[]): Promise<Map<string, HistoryEvent[] | null>> {
-  const out = new Map<string, HistoryEvent[] | null>();
+/** Lit l’historique de chaque ligne donnée (celles de `finance.budget`) : un appel par ligne, sans `projectId`. */
+export async function readOverrunHistory(list: (params: OverrunHistoryQuery) => Promise<HistoryEvent[]>, lines: readonly { id: string }[]): Promise<Map<string, HistoryEvent[]>> {
+  const out = new Map<string, HistoryEvent[]>();
   for (const l of lines) out.set(l.id, await readOverrunLine(list, l.id));
   return out;
-}
-
-/**
- * Lecture de l'historique par l'écran, sous l'aperçu des droits : section fermée, **aucun appel** (pas même l'aperçu) ; section
- * ouverte, l'aperçu du droit de lire l'historique d'abord (`decide`, lu sans trace) : `'no'` → aucun appel (`null` : état
- * présent seulement) ; `'yes'` **ou `'partial'`** → lecture ligne par ligne pour le compte de cet aperçu (réponse 20 : l'aperçu
- * n'existe que pour le projet ; une ligne lue dont le compte ne lit pas l'historique est refusée par le noyau, refus attrapé).
- */
-export async function gatedOverrunHistory<A>(
-  open: boolean,
-  decide: () => Promise<{ permission: 'yes' | 'no' | 'partial'; account: A }>,
-  list: (account: A, params: OverrunHistoryQuery) => Promise<HistoryEvent[]>,
-  lines: readonly { id: string }[],
-): Promise<Map<string, HistoryEvent[] | null> | null> {
-  if (!open) return null;
-  const decision = await decide();
-  if (decision.permission === 'no') return null;
-  return readOverrunHistory((q) => list(decision.account, q), lines);
 }
 
 /* ------------------------------------------------------------------ Textes (écran et export) */
@@ -455,7 +408,7 @@ export const BUDGET_OVERRUN_GESTURE_LABEL: Record<BudgetOverrunGesture['kind'], 
 export const overrunGestureLabel = (g: BudgetOverrunGesture): string => `${BUDGET_OVERRUN_GESTURE_LABEL[g.kind]}${g.beforeOverrun ? ' (avant le dépassement)' : ''}`;
 
 /** Auteur d'un geste (nom porté par l'événement). */
-export const overrunActor = (by: string | null): string => by ?? 'un compte non connu';
+export const overrunActor = (by: string | null): string => by ?? 'une personne non connue';
 
 /** Étape d'un dépassement, en clair. */
 export function overrunStepText(s: BudgetOverrunStep): string {
@@ -467,7 +420,7 @@ export function overrunStepText(s: BudgetOverrunStep): string {
   return s.kind === 'gone_returned' ? `disparu ${span}, revenu aux montants du geste` : `disparu ${span}`;
 }
 
-/** Geste, en clair : « « vu » pour 500 € le 03/03/2026 par le compte A », « cause « Frais de port » le … par … ». */
+/** Geste, en clair : « « vu » pour 500 € le 03/03/2026 par A », « cause « Frais de port » le … par … ». */
 export function overrunGestureText(g: BudgetOverrunGesture, money: (n: number) => string): string {
   const tail = g.beforeOverrun ? `le ${fr(g.at)} avant le dépassement, par ${overrunActor(g.by)}` : `le ${fr(g.at)} par ${overrunActor(g.by)}`;
   const written = (word: string) => (g.beforeOverrun ? `${word} ` : '');

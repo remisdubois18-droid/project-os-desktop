@@ -30,7 +30,7 @@ const base: ProjectResources = {
     { personId: null, name: 'Zoé Externe', load: 2 },
     { personId: null, name: null, load: 5 },
   ],
-  rates: null,
+  rates: [],
   cost: null,
 };
 

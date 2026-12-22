@@ -12,7 +12,6 @@ import {
   isRaciKind,
   planRaciChange,
   raciLetterOfKind,
-  raciWriteRights,
   resolveStakeholdersConfig,
   validateStakeholdersConfig,
   withRecommendedStakeholders,
@@ -207,31 +206,3 @@ describe('doublon d’un lien dans une case (relance 1)', () => {
     expect(m).toMatchObject({ conflicts: 1, duplicates: 1 });
   });
 });
-
-describe('droits d’écriture de la matrice (relance 1)', () => {
-  const droits = (create: 'yes' | 'no' | 'partial', remove: 'yes' | 'no' | 'partial', tryAnyway = false, writable = true) => raciWriteRights({ writable, create, remove, tryAnyway });
-
-  it('projet en lecture seule, ou création refusée : rien, et la raison', () => {
-    expect(droits('yes', 'yes', true, false)).toEqual({ canCreate: false, canRemove: false, notice: 'read-only' });
-    expect(droits('no', 'yes')).toEqual({ canCreate: false, canRemove: false, notice: 'no-create' });
-  });
-
-  it('création « selon l’élément » : rien sans geste explicite', () => {
-    expect(droits('partial', 'yes')).toEqual({ canCreate: false, canRemove: false, notice: 'ask-create' });
-    expect(droits('partial', 'yes', true)).toEqual({ canCreate: true, canRemove: true, notice: null });
-  });
-
-  it('retrait « selon l’élément » : traité comme la création — aucun retrait sans geste explicite', () => {
-    expect(droits('yes', 'partial')).toEqual({ canCreate: true, canRemove: false, notice: 'ask-remove' });
-    expect(droits('yes', 'partial', true)).toEqual({ canCreate: true, canRemove: true, notice: null });
-    expect(droits('partial', 'partial')).toEqual({ canCreate: false, canRemove: false, notice: 'ask-create' });
-    expect(droits('partial', 'partial', true)).toEqual({ canCreate: true, canRemove: true, notice: null });
-  });
-
-  it('retrait refusé : poser seulement, même après le geste', () => {
-    expect(droits('yes', 'no')).toEqual({ canCreate: true, canRemove: false, notice: 'no-remove' });
-    expect(droits('partial', 'no', true)).toEqual({ canCreate: true, canRemove: false, notice: 'no-remove' });
-    expect(droits('yes', 'yes')).toEqual({ canCreate: true, canRemove: true, notice: null });
-  });
-});
-
