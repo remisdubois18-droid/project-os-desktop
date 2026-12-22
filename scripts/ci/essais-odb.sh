@@ -12,14 +12,16 @@ set -euo pipefail
 archive=$(realpath -m "$1")
 travail=/opt/essais-odb
 projet="$travail/racine/home/odbessai/projet"
-node_dir=$(dirname "$(dirname "$(readlink -f "$(command -v node)")")")
+node_dir="$travail/node"
 preuve() { sudo env "PATH=$PATH" "NODE_DIR=$node_dir" "ESSAI_ENV=${ESSAI_ENV:-}" scripts/odb/preuve-debian13.sh "$travail" "$@"; }
 
 # Bubblewrap du lecteur, lancé sans droits à l'intérieur de la racine : Ubuntu 24.04 l'interdit par défaut (AppArmor).
 sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 # Copie du dépôt faite en root (git refuse sinon un dossier d'un autre compte).
 sudo git config --global --add safe.directory "$PWD"
-sudo mkdir -p "$travail"
+# Node copié : le compte d'essai de la racine n'a pas le droit de lire celui de l'ouvrier.
+sudo mkdir -p "$travail" "$node_dir/bin"
+sudo install -m 755 "$(readlink -f "$(command -v node)")" "$node_dir/bin/node"
 
 if [ -s "$archive" ]; then
   echo "Racine Debian 13 reprise du cache."
