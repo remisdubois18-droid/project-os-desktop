@@ -7,12 +7,12 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { LIBREOFFICE_DOWNLOAD_URL, LIBREOFFICE_MISSING, libreOfficeModuleMissing } from '../../src/core/documents/view-formats';
+import { LIBREOFFICE_DOWNLOAD_URL, LIBREOFFICE_MISSING, OFFICE_CONVERTER_NAME, libreOfficeModuleMissing } from '../../src/core/documents/view-formats';
 
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, PDFWorker: class {}, getDocument: () => ({ promise: new Promise(() => undefined), destroy: async () => undefined }) }));
 (globalThis as unknown as { window: object }).window = {};
 
-const { LibreOfficeHelp, helpAfterRecheck } = await import('../../src/renderer/components/viewer/LibreOfficeHelp');
+const { LIBREOFFICE_STILL_ABSENT, LibreOfficeHelp, helpAfterRecheck } = await import('../../src/renderer/components/viewer/LibreOfficeHelp');
 import slidesSource from '../../src/renderer/features/meetings/SlidesPane.tsx?raw';
 import exportSource from '../../src/renderer/features/documents/ExportPdfAction.tsx?raw';
 
@@ -28,8 +28,8 @@ describe('aide LibreOffice — LibreOffice absent', () => {
     expect(html).toContain(`<h4>${LIBREOFFICE_MISSING}</h4>`);
   });
   it('explique ce qu’est LibreOffice et que les PDF et images s’affichent sans lui', () => {
-    expect(html).toContain('LibreOffice est un logiciel libre et gratuit.');
-    expect(html).toContain('le fichier reste sur votre ordinateur');
+    expect(html).toContain('LibreOffice est un logiciel libre et gratuit, à installer à part.');
+    expect(html).toContain('Rien ne quitte votre ordinateur.');
     expect(html).toContain('Les PDF et les images s’affichent sans lui.');
   });
   it('marche à suivre : liste numérotée de quatre pas', () => {
@@ -38,8 +38,8 @@ describe('aide LibreOffice — LibreOffice absent', () => {
     expect(items).toHaveLength(4);
     expect(html).toContain('Téléchargez LibreOffice (choisissez Windows, ou votre système), puis lancez le fichier téléchargé.');
     expect(html).toContain('Gardez les choix proposés par l’installation.');
-    // D-341 : l'installation de Project OS sait installer LibreOffice (case de l'installateur Windows).
-    expect(html).toContain('relancez l’installation de Project OS et laissez cochée la case « Installer LibreOffice »');
+    // Project OS ne livre plus LibreOffice (choix du propriétaire du 2026-12-22) : aucun renvoi à son installateur.
+    expect(html).not.toMatch(/installation de Project OS|cochée/);
     expect(html).toContain('Revenez ici et cliquez sur « Vérifier de nouveau ». Il n’est pas nécessaire de fermer Project OS.');
   });
   it('l’adresse s’écrit en clair, sélectionnable d’un clic, sans aucun lien', () => {
@@ -73,13 +73,16 @@ describe('aide LibreOffice — LibreOffice incomplet', () => {
 
 describe('après « Vérifier de nouveau »', () => {
   it('toujours absent : phrase de la suite possible ; trouvé : la visionneuse reprend (rien à dire)', () => {
-    expect(helpAfterRecheck({ state: 'absent', families: { text: false, spreadsheet: false, presentation: false, drawing: false } }, 'text')).toBe(
+    expect(helpAfterRecheck({ state: 'absent', name: null, families: { text: false, spreadsheet: false, presentation: false, drawing: false } }, 'text')).toBe(
       'LibreOffice n’est toujours pas trouvé sur ce poste. S’il vient d’être installé, vérifiez qu’il l’est dans le dossier habituel (Program Files).',
     );
-    expect(helpAfterRecheck({ state: 'incomplete', families: { text: true, spreadsheet: false, presentation: true, drawing: true } }, 'spreadsheet')).toBe(libreOfficeModuleMissing('spreadsheet'));
-    expect(helpAfterRecheck({ state: 'available', families: { text: true, spreadsheet: true, presentation: true, drawing: true } }, 'text')).toBeNull();
+    expect(helpAfterRecheck({ state: 'incomplete', name: 'LibreOffice', families: { text: true, spreadsheet: false, presentation: true, drawing: true } }, 'spreadsheet')).toBe(libreOfficeModuleMissing('spreadsheet'));
+    expect(helpAfterRecheck({ state: 'available', name: 'LibreOffice', families: { text: true, spreadsheet: true, presentation: true, drawing: true } }, 'text')).toBeNull();
     // incomplet, mais la famille voulue est là : la visionneuse peut reprendre
-    expect(helpAfterRecheck({ state: 'incomplete', families: { text: true, spreadsheet: false, presentation: true, drawing: true } }, 'text')).toBeNull();
+    expect(helpAfterRecheck({ state: 'incomplete', name: 'LibreOffice', families: { text: true, spreadsheet: false, presentation: true, drawing: true } }, 'text')).toBeNull();
+  });
+  it('Word, Excel et PowerPoint présents, dessin ouvert : LibreOffice est dit absent, jamais « installé, il lui manque un module »', () => {
+    expect(helpAfterRecheck({ state: 'available', name: OFFICE_CONVERTER_NAME, families: { text: true, spreadsheet: true, presentation: true, drawing: false } }, 'drawing')).toBe(LIBREOFFICE_STILL_ABSENT);
   });
 });
 

@@ -58,8 +58,9 @@ import { batchParams, type BatchApi } from './batch';
 import { decisionsParams, type DecisionsApi } from './decisions';
 // Corbeille commune et suppression définitive (audit du 2026-12-11, DATA-03, DATA-05, D-326).
 import { trashParams, type TrashApi } from './trash';
+import { retentionParams, type RetentionApi } from './retention';
 
-export type ApiSpec = CoreApi & ShellApi & BackupApi & StudioApi & MeetingsApi & DocumentsApi & DocumentsMergeApi & RisksApi & FinanceApi & PortfolioApi & PortfolioDemandApi & ImportsApi & ExtensionsApi & ConnectorsApi & ProvidersApi & RecordingsApi & PacksApi & UiApi & VaultApi & CommunicationsApi & ChecklistApi & BoardApi & LabelApi & CommentApi & CardFileApi & AutomationApi & ProjectFileApi & SearchApi & BoardModelApi & RulesApi & WorkcalApi & PlanningApi & PeopleApi & TechlogApi & AssistantSettingsApi & AssistantFillApi & SurveysApi & TimesheetsApi & ResourcesApi & ReportsApi & ProcurementApi & ActivityApi & AnalysesApi & MailsendApi & DocReviewsApi & BatchApi & DecisionsApi & TrashApi;
+export type ApiSpec = CoreApi & ShellApi & BackupApi & StudioApi & MeetingsApi & DocumentsApi & DocumentsMergeApi & RisksApi & FinanceApi & PortfolioApi & PortfolioDemandApi & ImportsApi & ExtensionsApi & ConnectorsApi & ProvidersApi & RecordingsApi & PacksApi & UiApi & VaultApi & CommunicationsApi & ChecklistApi & BoardApi & LabelApi & CommentApi & CardFileApi & AutomationApi & ProjectFileApi & SearchApi & BoardModelApi & RulesApi & WorkcalApi & PlanningApi & PeopleApi & TechlogApi & AssistantSettingsApi & AssistantFillApi & SurveysApi & TimesheetsApi & ResourcesApi & ReportsApi & ProcurementApi & ActivityApi & AnalysesApi & MailsendApi & DocReviewsApi & BatchApi & DecisionsApi & TrashApi & RetentionApi;
 export type ApiMethod = keyof ApiSpec & string;
 export type ApiParams<M extends ApiMethod> = ApiSpec[M]['params'];
 export type ApiParsedParams<M extends ApiMethod> = ApiSpec[M]['parsed'];
@@ -145,6 +146,8 @@ export const API_MODULE_PARAMS: Record<string, ParamSchemas> = {
   decisions: decisionsParams,
   // Corbeille commune et suppression définitive (audit du 2026-12-11, DATA-03, DATA-05, D-326) : module `trash`.
   trash: trashParams,
+  // Durée de conservation des projets clos (FDP-09, D-469) : module `retention`, propre au poste.
+  retention: retentionParams,
 };
 
 /** Toutes les méthodes connues → schéma de paramètres. */

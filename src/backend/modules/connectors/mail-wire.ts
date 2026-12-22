@@ -211,7 +211,9 @@ export function imapClientOptions(s: MailServer, password: string, timeoutMs = M
     doSTARTTLS: s.security === 'starttls',
     auth: { user: s.username, pass: password },
     logger: false as const,
-    clientInfo: { name: '', version: '', vendor: '', 'support-url': '' },
+    // `os` et `os-version` : ajoutés par la bibliothèque (2.13 et 2.14) sauf s'ils sont donnés ici ; le système du poste et sa
+    // version ne partent pas non plus.
+    clientInfo: { name: '', version: '', vendor: '', 'support-url': '', os: '', 'os-version': '' },
     disableAutoIdle: true,
     disableCompression: true,
     disableAutoEnable: true,

@@ -17,6 +17,52 @@ import { PROTECTED_SCOPE, UNPROTECTED_FILES } from '../../components/protection-
 import { PasswordStrength } from '../../components/password-strength';
 import { WORKSPACE_PASSWORD_MIN as PASSWORD_MIN, workspacePasswordProblem } from '../../../core/domain/workspace-password';
 
+/** Choix proposés, en minutes ; `null` : jamais après inactivité. */
+const LOCK_CHOICES = [5, 10, 15, 30, 60];
+
+/** « Verrouiller après … minutes » (FDP-04, D-465) : réglage de ce poste, sans effet sur un espace qui s'ouvre sans mot de passe. */
+function LockAfter({ asksPassword }: { asksPassword: boolean }) {
+  const lock = useQuery(() => call('workspace.lockSettings'), []);
+  const toast = useToast();
+  const [failure, setFailure] = useState<string | null>(null);
+  if (lock.error) return <p className="banner banner-error" role="alert">{lock.error.message}</p>;
+  if (!lock.data) return null;
+  const after = lock.data.afterMinutes;
+  const choices = after === null || LOCK_CHOICES.includes(after) ? LOCK_CHOICES : [...LOCK_CHOICES, after].sort((a, b) => a - b);
+  const save = (minutes: number | null) => {
+    setFailure(null);
+    call('workspace.setLockAfter', { minutes })
+      .then(() => {
+        toast.success(minutes === null ? 'L’espace ne se verrouillera plus après inactivité.' : `L’espace se verrouillera après ${minutes} minutes sans activité.`);
+        lock.reload();
+      })
+      .catch((err: unknown) => setFailure(toApiError(err).message));
+  };
+  return (
+    <div data-lock-after>
+      <FormField
+        label="Verrouiller l’espace sans activité"
+        htmlFor="lock-after"
+        error={failure ?? undefined}
+        hint={
+          asksPassword
+            ? 'L’espace se verrouille aussi quand vous verrouillez Windows et à la mise en veille, même avec « Jamais ». Une saisie en cours est gardée et proposée à la réouverture. Rien ne se verrouille pendant un enregistrement, une projection ou une sauvegarde.'
+            : 'Sans effet pour cet espace : ce poste l’ouvre sans demander de mot de passe. Pour qu’il se verrouille, choisissez un mot de passe et faites oublier ce poste.'
+        }
+      >
+        <select id="lock-after" value={after ?? 'jamais'} onChange={(e) => save(e.target.value === 'jamais' ? null : Number(e.target.value))}>
+          {choices.map((m) => (
+            <option key={m} value={m}>
+              Après {m} {m > 1 ? 'minutes' : 'minute'}
+            </option>
+          ))}
+          <option value="jamais">Jamais</option>
+        </select>
+      </FormField>
+    </div>
+  );
+}
+
 export function EncryptionPanel() {
   const status = useQuery(() => call('workspace.keyStatus'), []);
   const station = useQuery(() => call('workspace.stationProtection'), []);
@@ -128,6 +174,7 @@ export function EncryptionPanel() {
                 {rememberFailure}
               </p>
             )}
+            <LockAfter asksPassword={s.passwordSet && !s.remembered} />
           </div>
           {!s.passwordSet && (
             <p className="banner banner-warning" role="status">

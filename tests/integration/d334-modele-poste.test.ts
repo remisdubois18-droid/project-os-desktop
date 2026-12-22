@@ -4,15 +4,16 @@
  * gardé après un échec ou une annulation). Faux réseau (`fetchImpl`) et manifeste réduit pour les cas de contenu ; l'état
  * du moteur par l'API réelle avec le faux processus de travail (`POS_STT_ENGINE_DIR`, `POS_STT_WORKER`).
  */
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { cancelModelInstall, downloadModel, importModel, LocalModelError, MODEL_STAMP, modelInstallProgress, stationModelDir, stationModelReady } from '../../src/backend/modules/providers/localModel';
-import { LOCAL_STT_MODEL_MANIFEST, type LocalSttModelFile } from '../../src/core/providers/localStt';
+import { cancelModelInstall, distrustStationModel, downloadModel, importModel, LocalModelError, MODEL_STAMP, modelInstallProgress, stationModelDir, stationModelReady, tarReadsBzip2, verifiedModelProblem } from '../../src/backend/modules/providers/localModel';
+import { LOCAL_STT_MODEL_MANIFEST, type LocalSttModelArchive, type LocalSttModelFile } from '../../src/core/providers/localStt';
 
 let root: string;
 const saved: Record<string, string | undefined> = {};
@@ -120,6 +121,91 @@ describe('D-334 — téléchargement au premier usage', () => {
     expect(existsSync(stationModelDir(settings()))).toBe(false);
     expect(leftovers()).toEqual([]);
     expect(cancelModelInstall()).toBe(false);
+  });
+});
+
+// L'archive d'essai est faite par le `tar` du poste : celui d'un ancien Windows ne connaît pas bzip2.
+const SYSTEM_TAR = process.platform === 'win32' ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
+const noBzip2 = process.platform === 'win32' && !tarReadsBzip2(spawnSync(SYSTEM_TAR, ['--version'], { encoding: 'utf8' }).stdout ?? '');
+
+describe.skipIf(noBzip2)('EFC-09 — adresse de secours et empreintes relues avant usage', () => {
+  const FOLDER = 'modele';
+  /** Archive de secours réelle (tar et bzip2 du système), avec un fichier de plus jamais mis en place. */
+  function packed(files: Record<string, Buffer> = contents): { archive: LocalSttModelArchive; body: Buffer } {
+    const src = mkdtempSync(join(root, 'archive-'));
+    mkdirSync(join(src, FOLDER));
+    for (const [n, b] of Object.entries({ ...files, 'essai.wav': Buffer.from('son') })) writeFileSync(join(src, FOLDER, n), b);
+    expect(spawnSync(SYSTEM_TAR, ['-cjf', join(src, 'modele.tar.bz2'), '-C', src, FOLDER]).status).toBe(0);
+    const body = readFileSync(join(src, 'modele.tar.bz2'));
+    return { body, archive: { url: 'https://secours.invalid/modele.tar.bz2', bytes: body.length, sha256: sha(body), folder: FOLDER } };
+  }
+
+  it('première adresse en panne ou contenu différent : l’archive de secours prend le relais, seuls les fichiers attendus sont gardés', async () => {
+    const { archive, body } = packed();
+    for (const failure of [503, Buffer.from('autre contenu')]) {
+      const seen: string[] = [];
+      const r = await downloadModel(settings(), { fetchImpl: fakeFetch({ 'b.txt': failure, 'modele.tar.bz2': body }, seen), manifest, archive });
+      expect(seen).toEqual([...manifest.map((f) => f.url), archive.url]);
+      expect(r.bytes).toBe(manifest.reduce((n, f) => n + f.bytes, 0));
+      expect(readdirSync(stationModelDir(settings())).sort()).toEqual(['a.onnx', 'b.txt', MODEL_STAMP].sort());
+      expect(readFileSync(join(stationModelDir(settings()), 'a.onnx')).equals(contents['a.onnx']!)).toBe(true);
+      expect(leftovers()).toEqual([]);
+      rmSync(stationModelDir(settings()), { recursive: true });
+    }
+  });
+
+  it('première adresse bonne : l’archive de secours n’est pas demandée', async () => {
+    const seen: string[] = [];
+    await downloadModel(settings(), { fetchImpl: fakeFetch({}, seen), manifest, archive: packed().archive });
+    expect(seen).toEqual(manifest.map((f) => f.url));
+  });
+
+  it('archive différente, ou fichier différent dans une archive conforme : refusé, rien gardé', async () => {
+    const { archive, body } = packed();
+    const other = Buffer.from(body);
+    other[body.length - 1] = other[body.length - 1]! ^ 1;
+    await expect(downloadModel(settings(), { fetchImpl: fakeFetch({ 'a.onnx': 404, 'modele.tar.bz2': other }), manifest, archive })).rejects.toMatchObject({ kind: 'integrity' });
+    const wrong = packed({ ...contents, 'b.txt': Buffer.from('jetonZ') });
+    await expect(downloadModel(settings(), { fetchImpl: fakeFetch({ 'a.onnx': 404, 'modele.tar.bz2': wrong.body }), manifest, archive: wrong.archive })).rejects.toMatchObject({ kind: 'integrity', message: expect.stringContaining('b.txt') });
+    expect(existsSync(stationModelDir(settings()))).toBe(false);
+    expect(leftovers()).toEqual([]);
+  });
+
+  it('annulation : l’adresse de secours n’est pas essayée', async () => {
+    const seen: string[] = [];
+    const stop = new AbortController();
+    const cut = (async (url: string) => {
+      seen.push(url);
+      stop.abort();
+      throw new DOMException('annulé', 'AbortError');
+    }) as unknown as typeof fetch;
+    await expect(downloadModel(settings(), { fetchImpl: cut, manifest, archive: packed().archive, signal: stop.signal })).rejects.toMatchObject({ kind: 'cancelled' });
+    expect(seen).toHaveLength(1);
+  });
+
+  it('modèle modifié à taille égale après son installation : repéré avant usage, même déjà contrôlé pendant ce lancement', async () => {
+    await downloadModel(settings(), { fetchImpl: fakeFetch(), manifest });
+    const dir = stationModelDir(settings());
+    expect(await verifiedModelProblem(dir, manifest)).toBeNull();
+    expect(await verifiedModelProblem(dir, manifest)).toBeNull();
+    writeFileSync(join(dir, 'b.txt'), 'jetonZ'); // même taille
+    utimesSync(join(dir, 'b.txt'), new Date(), new Date(Date.now() + 5000));
+    expect(await verifiedModelProblem(dir, manifest)).toEqual({ kind: 'modified', file: 'b.txt' });
+    distrustStationModel(settings());
+    expect(existsSync(join(dir, MODEL_STAMP))).toBe(false);
+    rmSync(join(dir, 'a.onnx'));
+    expect(await verifiedModelProblem(dir, manifest)).toEqual({ kind: 'modified', file: 'a.onnx' });
+    // Lecture impossible (ici, un dossier à la place du fichier) : jamais prise pour une modification.
+    mkdirSync(join(dir, 'a.onnx'));
+    expect(await verifiedModelProblem(dir, [{ ...manifest[0]!, bytes: statSync(join(dir, 'a.onnx')).size }])).toEqual({ kind: 'unreadable', file: 'a.onnx' });
+  });
+
+  it('tar du poste sans bzip2 (Windows 10) : l’archive n’est pas téléchargée pour rien, la première panne est dite', async () => {
+    const seen: string[] = [];
+    await expect(downloadModel(settings(), { fetchImpl: fakeFetch({ 'a.onnx': 503 }, seen), manifest, archive: packed().archive, canUnpack: async () => false })).rejects.toMatchObject({ kind: 'network', message: expect.stringContaining('copiez le modèle depuis un dossier') });
+    expect(seen).toHaveLength(1);
+    expect(tarReadsBzip2('bsdtar 3.5.2 - libarchive 3.5.2 zlib/1.2.5.f-ipp')).toBe(false);
+    expect(tarReadsBzip2('bsdtar 3.8.4 - libarchive 3.8.4 zlib/1.2.13.1-motley liblzma/5.8.1 bz2lib/1.0.8 libzstd/1.5.7')).toBe(true);
   });
 });
 

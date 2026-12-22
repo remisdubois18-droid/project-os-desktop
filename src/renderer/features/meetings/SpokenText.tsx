@@ -18,6 +18,7 @@ import type { TranscriptionSegment } from '../../../core/providers/catalog';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
+import { useLockGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { useRunner } from './common';
 import { formatElapsed } from './SessionConsole';
@@ -122,6 +123,8 @@ function Passages({ detail, source, segments, transcriptId, onChanged }: { detai
   const meetingId = detail.meeting.id;
   const recordingId = source.selectedRecordingId!;
   const dirty = Object.keys(edits).length > 0;
+  // Verrouillage de l'espace (FDP-04) : un passage corrigé puis refermé (« Terminer ») reste à enregistrer.
+  useLockGuard(dirty, 'copy');
   const editable = detail.editable.content;
   const pages = pagesOf(segments.length);
   const mark = (agendaId: string, startMs: number | null) => run(() => call('meetings.setSpokenMark', { meetingId, agendaId, recordingId, startMs })).then((r) => r && (setMarkFor(null), onChanged()));

@@ -106,8 +106,10 @@ export interface UpdateCheck {
   checkedAt?: string;
   /** Version trouvée, plus récente que celle-ci (`available`), avis signé vérifié. */
   available?: { version: string; publishedAt: string; notes: string; size: number };
-  /** Phrase à montrer (`failed` surtout). */
+  /** Phrase à montrer (`failed` surtout ; `up_to_date` : avis plus ancien que l'application). */
   message?: string;
+  /** `failed` à signaler dès le lancement, sans attendre l'écran « Mises à jour » : avis plus ancien que celui déjà lu, ou arrivé à sa date de fin (SAP-14). */
+  alert?: true;
 }
 export interface UpdateInstallResult {
   /**

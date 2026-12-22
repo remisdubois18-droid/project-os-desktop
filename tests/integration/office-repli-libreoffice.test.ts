@@ -1,6 +1,6 @@
 /**
  * Repli sur LibreOffice quand Microsoft Office échoue (souhait du propriétaire, recette de son poste du 18/12/2026 :
- * PowerPoint refusait une présentation, « HRESULT E_FAIL », alors que le LibreOffice de Project OS était installé).
+ * PowerPoint refusait une présentation, « HRESULT E_FAIL », alors que LibreOffice était installé).
  * Office est simulé par le lanceur d'essai (`fake-office.ts`) ; LibreOffice est le vrai, trouvé comme le produit le trouve
  * (PATH en développement) : essai sauté sans lui.
  */

@@ -42,6 +42,10 @@ const AGENDA_FIELDS: Record<string, string> = {
   uncertain: 'Point à confirmer',
 };
 
+/** FDP-09 (D-469) : règle de conservation des projets clos (événement de l'espace). */
+const RETENTION_FIELDS: Record<string, string> = { 'retention.years': 'Nombre d’années après la clôture', 'retention.mode': 'À l’échéance' };
+const RETENTION_MODES: Record<string, string> = { announce: 'Signaler seulement', erase: 'Effacer' };
+
 /** Champ personnalisé de l'objet (ou du projet) de l'événement, par la définition de sa méthode. */
 function fieldDef(ev: AuditEvent, key: string, method: JournalMethod | null): FieldDef | undefined {
   if (!method) return undefined;
@@ -53,6 +57,7 @@ function fieldDef(ev: AuditEvent, key: string, method: JournalMethod | null): Fi
 
 export function changeLabel(ev: AuditEvent, field: string, method: JournalMethod | null): string {
   if (GENERIC_FIELDS[field]) return GENERIC_FIELDS[field]!;
+  if (RETENTION_FIELDS[field]) return RETENTION_FIELDS[field]!;
   const key = field.replace(/^fields\./, '');
   if (field.startsWith('fields.')) return fieldDef(ev, key, method)?.label ?? 'Champ personnalisé';
   const agenda = /^agenda\.[^.]+\.(title|notes|uncertain)$/.exec(field);
@@ -81,6 +86,7 @@ export function changeLabel(ev: AuditEvent, field: string, method: JournalMethod
 export function changeValue(ev: AuditEvent, field: string, v: unknown, method: JournalMethod | null): string {
   if (v === null || v === undefined || v === '') return '(vide)';
   if (field === 'status') return PROJECT_STATUS_LABELS[String(v)] ?? String(v);
+  if (field === 'retention.mode') return RETENTION_MODES[String(v)] ?? String(v);
   if (field === 'currentPhase' || field === 'phase') return method?.definition.phases.find((p) => p.key === v)?.label ?? 'une étape de la méthode';
   if (field === 'state') {
     const wf = method && ev.itemTypeKey ? findWorkflow(method.definition, ev.itemTypeKey) : undefined;
