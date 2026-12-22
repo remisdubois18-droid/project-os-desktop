@@ -1,4 +1,5 @@
-/* Colonnes du tableau Kanban (D1B) : ligne du mode, fenêtre « Colonnes », ajout de colonne. Couleurs par les jetons de styles.css. */
+@layer ecrans {
+/* Colonnes du tableau Kanban (D1B) : ligne du mode, fenêtre « Colonnes », ajout de colonne. Couleurs par les jetons de jetons.css. */
 .kanban-mode { display: grid; gap: 4px; margin: 0; }
 .kanban-mode-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .kanban-mode-line { color: var(--muted); }
@@ -22,8 +23,9 @@
 .kanban-add-column-invite { display: grid; gap: 6px; justify-items: start; }
 .kanban-add-column-invite p { margin: 0; }
 .kanban-add-column-form { display: grid; gap: 6px; }
-.kanban-add-column-form label { font-size: 0.86rem; font-weight: 600; }
+.kanban-add-column-form label { font-size: var(--size-small); font-weight: var(--weight-strong); }
 .kanban-add-column .btn-sm { min-height: 24px; min-width: 24px; }
 
 /* Colonne regroupée : chaque carte garde son étape visible (petite mention sous le titre). */
 .kanban-card-step { display: block; margin-top: 4px; }
+}

@@ -161,7 +161,7 @@ test('repères d’état, titres, couleurs forcées et taille du texte', async (
   expect(await style(page, '.space-tab.active', 'text-decoration-line')).toBe('underline');
   await ongletProjet(page, 'Calendrier', { exact: true });
   await expect(page.locator('.btn-secondary[aria-pressed="true"]').first()).toBeVisible();
-  expect(await page.evaluate(`getComputedStyle(document.querySelector('.btn-secondary[aria-pressed="true"]'), '::before').content`)).toContain('✓');
+  expect(await page.evaluate(`getComputedStyle(document.querySelector('.btn-secondary[aria-pressed="true"]'), '::before').borderBottomWidth`)).toBe('2px');
   await ongletProjet(page, 'RAID', { exact: true });
   await expect(page.getByRole('group', { name: 'Légende des niveaux' })).toHaveCount(1);
 

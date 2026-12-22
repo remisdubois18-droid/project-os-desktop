@@ -784,6 +784,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
         // Touches f et x du filtre (TL3) : réglage de ce poste.
         new KeyShortcuts({ read: () => readShortcutSettings(client().settings), write: (patch) => writeShortcutSettings(client().settings, patch) }),
         updater,
+        () => backend?.projectFolders ?? [],
       ),
       // Copie des communications (COM-1a) : seule `communications.copy` est servie ici, les autres méthodes restent à la partie locale.
       ...createCommunicationsHandlers(),

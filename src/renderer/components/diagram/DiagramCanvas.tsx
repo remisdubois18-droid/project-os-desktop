@@ -12,7 +12,6 @@
  */
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { applyNodeChanges, Background, Controls, Handle, Position, ReactFlow, type AriaLabelConfig, type ColorMode, type NodeChange, type NodeProps, type ReactFlowInstance } from '@xyflow/react';
-import '@xyflow/react/dist/style.css';
 import type { DiagramModel } from '../../../core/diagrams';
 import { toFlowEdges, toFlowNodes, type DiagramFlowNode, type DiagramNodeData, type LaneNodeData } from './flow';
 import './diagram.css';

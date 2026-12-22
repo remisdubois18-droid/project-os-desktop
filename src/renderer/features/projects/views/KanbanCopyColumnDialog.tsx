@@ -1,7 +1,7 @@
 /**
  * Fenêtre « Copier la colonne » (T6c, UC-16, UC-37). Affichage pur : l'écran du tableau calcule le rang, appelle `board.copyColumn`
  * puis, pour « avec ses cartes », le moteur de copie d'une carte de T5 carte par carte. Le focus initial est le champ du nom ; Échap ferme et
- * le tableau rend le focus à « Menu ▾ ». « La colonne avec ses cartes » est inactive **avec sa raison dite** (plus de cartes que la borne de T5,
+ * le tableau rend le focus à « Menu ». « La colonne avec ses cartes » est inactive **avec sa raison dite** (plus de cartes que la borne de T5,
  * aucune carte, pas de droit de créer). La phrase du filtre ignoré n'est dite que quand un filtre est actif.
  */
 import { useState } from 'react';

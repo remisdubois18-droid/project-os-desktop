@@ -17,7 +17,7 @@ import { FormField } from '../../src/renderer/components/ui';
 import { moduleCardLabel } from '../../src/renderer/features/projects/CockpitView';
 import { OverdueTag, overdueIds } from '../../src/renderer/components/overdue';
 import { plural } from '../../src/renderer/components/text';
-import { addToast, MAX_SHOWN_ERRORS, MAX_TRANSIENT_TOASTS, ToastList, type Toast } from '../../src/renderer/components/toast';
+import { addToast, MAX_SHOWN_ERRORS, ToastList, type Toast } from '../../src/renderer/components/toast';
 
 let n = 0;
 function item(typeKey: string, state: string | null, fields: Item['fields'] = {}, extra: Partial<Item> = {}): Item {
@@ -77,18 +77,34 @@ describe('retard visible (R1)', () => {
 describe('notifications (R9)', () => {
   const t = (id: number, tone: Toast['tone']): Toast => ({ id, tone, title: `n${id}` });
 
-  it('garde au plus trois notifications passagères, les plus récentes', () => {
+  it('un succès remplace le précédent (NOV-20)', () => {
     let all: Toast[] = [];
     for (let i = 1; i <= 5; i++) all = addToast(all, t(i, 'success'));
-    expect(all.map((x) => x.id)).toEqual([3, 4, 5]);
-    expect(all).toHaveLength(MAX_TRANSIENT_TOASTS);
+    expect(all.map((x) => x.id)).toEqual([5]);
+  });
+
+  it('deux annonces du même geste se lisent dans une seule notification ; aucune n’est perdue', () => {
+    const at = (id: number, ms: number): Toast => ({ ...t(id, 'success'), at: ms });
+    const both = addToast(addToast([], at(1, 0)), at(2, 200));
+    expect(both).toEqual([{ id: 2, tone: 'success', title: 'n1', lines: ['n2'], at: 200 }]);
+    expect(addToast(both, at(3, 5000)).map((x) => x.title)).toEqual(['n3']);
+  });
+
+  it('ce qui propose « Annuler » n’est jamais remplacé par la suite ; trois au plus', () => {
+    const gesture = (id: number): Toast => ({ ...t(id, 'success'), actions: [{ label: 'Annuler', run: () => {} }] });
+    let all = addToast(addToast([], gesture(1)), t(2, 'success'));
+    all = addToast(all, t(3, 'success'));
+    expect(all.map((x) => x.id)).toEqual([1, 3]);
+    all = addToast(all, gesture(4));
+    expect(all.map((x) => x.id)).toEqual([1, 3, 4]); // les deux « Annuler » restent offerts
+    expect([5, 6].reduce((l, id) => addToast(l, gesture(id)), all).map((x) => x.id)).toEqual([3, 4, 5, 6]);
   });
 
   it('ne retire jamais une erreur', () => {
     let all: Toast[] = [t(1, 'error'), t(2, 'error')];
     for (let i = 3; i <= 8; i++) all = addToast(all, t(i, 'info'));
     expect(all.filter((x) => x.tone === 'error').map((x) => x.id)).toEqual([1, 2]);
-    expect(all.filter((x) => x.tone !== 'error')).toHaveLength(MAX_TRANSIENT_TOASTS);
+    expect(all.filter((x) => x.tone !== 'error')).toHaveLength(1);
   });
 });
 

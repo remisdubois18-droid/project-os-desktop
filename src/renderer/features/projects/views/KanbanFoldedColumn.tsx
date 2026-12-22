@@ -9,6 +9,7 @@ import { cutColumnName, validateColumnLabel } from '../../../../core/domain/boar
 import { Button, FormField, Modal } from '../../../components/ui';
 import { FOLD_HELP, foldedLimitWords, unfoldName } from './kanban-fold-messages';
 import { INSERT_CANCEL, INSERT_FIELD, INSERT_SUBMIT, insertTitle } from './kanban-arrange-messages';
+import { Sign } from '../../../components/icons';
 import './kanban-fold.css';
 import './kanban-arrange.css';
 
@@ -43,7 +44,7 @@ export function KanbanFoldedColumn({ columnId, label, cards, limit, counted, don
     >
       <button type="button" className="kanban-fold-open" data-testid="kanban-fold-open" aria-label={name} aria-describedby={`kanban-fold-help-${columnId}`} onClick={onUnfold} {...(onKeyDown ? { onKeyDown } : {})}>
         <span className="kanban-fold-chevron" aria-hidden="true">
-          ▸
+          <Sign kind="closed" />
         </span>
         <span className="kanban-fold-label">{label}</span>
         <span className="kanban-fold-count">{cards}</span>

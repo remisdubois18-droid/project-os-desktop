@@ -17,6 +17,7 @@ import { DATA_CLASS_KEYS, type DataClassKey } from '../../../core/providers/data
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, FormField } from '../../components/ui';
 import { VerificationPanel } from './VerificationPanel';
+import { CheckSign } from '../../components/icons';
 
 export const CHATGPT_PROVIDER = 'chatgpt-account';
 export const LOCAL_PROVIDERS = ['ollama', 'lmstudio'] as const;
@@ -65,7 +66,7 @@ export function TestSteps({ test }: { test: ProviderTestResult }) {
     <ul className="small" data-claude-test={test.ok ? 'ok' : 'echec'}>
       {test.steps.map((s) => (
         <li key={s.label}>
-          {s.ok ? '✓' : '✗'} {s.label} : {s.detail}
+          <CheckSign ok={s.ok} /> {s.label} : {s.detail}
         </li>
       ))}
     </ul>

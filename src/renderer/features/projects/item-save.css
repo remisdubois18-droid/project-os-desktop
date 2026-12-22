@@ -1,7 +1,8 @@
+@layer ecrans {
 /* D-478 (ERG-07) : phrase d'enregistrement au pied de la fiche, choix d'un champ changé des deux côtés, historique regroupé. Feuille neuve. */
 /* La phrase prend la place libre : les boutons ne bougent pas quand elle change de longueur. */
 .item-save-state { flex: 1 1 0; min-width: 0; text-align: left; align-self: center; }
-.item-save-stuck { color: var(--danger); font-weight: 600; }
+.item-save-stuck { color: var(--danger); font-weight: var(--weight-strong); }
 .item-conflicts { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
 .item-conflicts li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .item-conflicts li > span { flex: 1 1 260px; }
@@ -9,3 +10,4 @@
 .history-series > ol { list-style: none; margin: 4px 0 0; padding: 0 0 0 10px; display: grid; gap: 6px; }
 /* Texte long : retours à la ligne gardés, pour pouvoir recopier la valeur d'avant telle qu'elle était. */
 .history-list .history-text, .history-series .history-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+}

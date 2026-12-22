@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { parseProjectFolderMarker, PROJECT_FOLDER_CAUSES, PROJECT_FOLDER_STATUSES, serializeProjectFolderMarker, type ProjectFolderMarker } from '../../src/core/contracts/project-folder';
 import { newId } from '../../src/core/domain/ids';
 import { LocationGate, locationOf } from '../../src/backend/modules/projectfolder/location';
-import { relationOf } from '../../src/backend/workspace/project-folders';
+import { relationOf } from '../../src/backend/util/folder-relation';
 
 const marker = (): ProjectFolderMarker => ({
   format: 'project-os/project-folder',

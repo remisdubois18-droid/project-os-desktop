@@ -80,7 +80,7 @@ test('rappels et cartes du tableau en jours de travail : fermeture de l’équip
   await expect(line('soon', 'Équipe J4')).toContainText('dans 3 jours de travail');
   // Paul est absent J+3 et J+4 : son échéance J+4 tombe un jour non travaillé pour lui ; la date n'est jamais déplacée.
   await expect(line('soon', 'Paul J4')).toContainText('tombe un jour non travaillé');
-  await expect(line('soon', 'Paul J4')).toContainText(new Date(`${p4}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }));
+  await expect(line('soon', 'Paul J4')).toContainText(new Date(`${p4}T12:00:00`).toLocaleDateString('fr-FR'));
 
   // Cartes du tableau : « Me prévenir » au clavier seul. Délai de 3 jours de travail : les deux cartes. 1 jour avant : seule celle de J+3 (1 jour de travail après aujourd'hui).
   const section = page.getByTestId('board-cards-section');

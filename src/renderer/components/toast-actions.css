@@ -1,6 +1,8 @@
+@layer ecrans {
 /* Audit du 21/12/2026 (NOV-19, ERG-05) : gestes d'une notification (« Annuler », « Voir les éléments supprimés »). Une notification
    qui porte un geste reçoit le pointeur (pause au survol), même un succès ; avec un dialogue ouvert, seuls ses boutons le reçoivent. */
 .toast.toast-with-actions { pointer-events: auto; }
 .toast-actions { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; }
-.toast-action { pointer-events: auto; font-weight: 600; }
+.toast-action { pointer-events: auto; }
 body:has(.modal-backdrop, .opening-overlay) .toasts .toast-action { pointer-events: auto; }
+}

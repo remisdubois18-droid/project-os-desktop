@@ -3,7 +3,7 @@
  * « Le tableau avec ses cartes » (jusqu'à 200), ce qui est copié et ne l'est pas, puis une barre d'avancement lisible, un bouton « Arrêter » et une
  * phrase finale qui dit exactement ce qui est fait. Affichage et état de la fenêtre seulement : la suite d'appels est `board-copy-run.ts`. Le focus
  * initial est le champ du nom (puis « Arrêter » pendant la copie, puis « Ouvrir la copie » à la fin) ; Échap ferme (ou arrête pendant la copie) ; le
- * tableau rend le focus à « Menu ▾ ». Les choix se parcourent aux flèches (boutons radio).
+ * tableau rend le focus à « Menu ». Les choix se parcourent aux flèches (boutons radio).
  */
 import { useEffect, useState } from 'react';
 import type { Project } from '../../../../core/contracts/entities';

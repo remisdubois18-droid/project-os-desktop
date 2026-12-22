@@ -201,7 +201,7 @@ test('capture du micro depuis l’écran de la réunion (source audio simulée) 
     await panel.getByRole('button', { name: 'Démarrer l’enregistrement' }).click();
     const live = panel.locator('[data-capture]');
     await expect(live).toHaveAttribute('data-capture', 'en-cours');
-    await expect(live).toContainText('● Enregistrement en cours');
+    await expect(live).toContainText('Enregistrement en cours');
     await expect.poll(async () => (await api<{ bytes: number }[]>(page, 'recordings.captures', { meetingId: meeting.id }))[0]?.bytes ?? 0, { timeout: 15_000 }).toBeGreaterThan(0);
     await shot(page, 'm05-capture');
     await panel.getByRole('button', { name: 'Pause' }).click();

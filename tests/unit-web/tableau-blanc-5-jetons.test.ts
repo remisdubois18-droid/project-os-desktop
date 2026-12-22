@@ -1,6 +1,6 @@
 /**
  * TABLEAU-BLANC TB-5 — thèmes clair et sombre par les jetons existants (point 6 du lancement, correction 5). Aucun jeton
- * `--whiteboard-…` n'est créé ; chaque `var(--…)` des feuilles du tableau blanc est défini dans `styles.css` (jetons du
+ * `--whiteboard-…` n'est créé ; chaque `var(--…)` des feuilles du tableau blanc est défini dans `jetons.css` (jetons du
  * produit, blocs clair et sombre) ou, pour `--diagram-bg` et `--diagram-border`, par les classes de couleur de `diagram.css`.
  */
 import { describe, expect, it } from 'vitest';
@@ -13,7 +13,7 @@ const code = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '');
 const defined = (text: string) => new Set([...code(text).matchAll(/(--[a-z0-9-]+)\s*:/gi)].map((m) => m[1]!));
 
 describe('TB-5 — jetons des feuilles du tableau blanc', () => {
-  const styles = readFileSync('src/renderer/styles.css', 'utf8');
+  const styles = readFileSync('src/renderer/jetons.css', 'utf8');
   const diagram = readFileSync('src/renderer/components/diagram/diagram.css', 'utf8');
   const known = new Set([...defined(styles), ...defined(diagram)]);
 
@@ -29,13 +29,13 @@ describe('TB-5 — jetons des feuilles du tableau blanc', () => {
     }
   });
 
-  it('chaque jeton employé de `styles.css` est défini dans les deux blocs (clair et sombre), sauf les jetons communs à un seul bloc', () => {
+  it('chaque jeton employé de `jetons.css` est défini dans les deux blocs (clair et sombre), sauf les jetons communs à un seul bloc', () => {
     const counts = new Map<string, number>();
     for (const m of code(styles).matchAll(/^\s*(--diagram-[a-z-]+)\s*:/gm)) counts.set(m[1]!, (counts.get(m[1]!) ?? 0) + 1);
     for (const f of SHEETS) for (const m of code(readFileSync(f, 'utf8')).matchAll(/var\(\s*(--diagram-[a-z-]+)/g)) if (counts.has(m[1]!)) expect(counts.get(m[1]!), m[1]).toBe(2);
   });
 
-  it('aucun jeton `--whiteboard-` créé, ni dans `styles.css`, ni dans les feuilles du tableau blanc', () => {
+  it('aucun jeton `--whiteboard-` créé, ni dans `jetons.css`, ni dans les feuilles du tableau blanc', () => {
     expect(styles).not.toMatch(/--whiteboard-/);
     for (const f of SHEETS) expect(readFileSync(f, 'utf8'), f).not.toMatch(/--whiteboard-[a-z-]+\s*:/);
   });

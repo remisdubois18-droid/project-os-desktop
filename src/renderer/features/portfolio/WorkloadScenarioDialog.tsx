@@ -50,6 +50,7 @@ import {
   type DecisionDraft,
   type ScenarioCall,
 } from './scenario-writes';
+import { Sign } from '../../components/icons';
 
 type Kind = WorkloadScenarioChange['kind'];
 const LETTERS = ['A', 'B'] as const;
@@ -501,12 +502,12 @@ export function Comparison({ result, columns, period }: { result: WorkloadScenar
                   <tr key={p.period} data-scenario-period={p.period}>
                     <th scope="row">
                       {p.label}
-                      {p.capacity !== null && <span className="muted small" style={{ display: 'block', fontWeight: 'normal' }}>capacité {formatAmount(p.capacity)} {unit}</span>}
+                      {p.capacity !== null && <span className="muted small" style={{ display: 'block', fontWeight: 'var(--weight-normal)' }}>capacité {formatAmount(p.capacity)} {unit}</span>}
                     </th>
                     {p.loads.map((l, i) => (
                       <td key={i} className={`portfolio-num ${p.overloads[i] ? 'portfolio-overload' : ''}`} data-scenario-col={i}>
                         {l === 0 ? <span className="muted">—</span> : `${formatAmount(l)} ${unit}`}
-                        {p.overloads[i] && <span className="portfolio-overload-mark"> ▲ surcharge</span>}
+                        {p.overloads[i] && <span className="portfolio-overload-mark"> <Sign kind="warning" /> surcharge</span>}
                       </td>
                     ))}
                   </tr>
