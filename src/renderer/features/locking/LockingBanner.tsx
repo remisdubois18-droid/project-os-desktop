@@ -14,15 +14,15 @@ import { NavigationContext, type Route } from '../../shell/navigation';
 import './locking.css';
 
 /**
- * Écran affiché : son titre de fenêtre (« Écran — Espace — Project OS ») et sa route, réduite à ses mots. Une fiche ou un repère ouverts par
- * un lien n'en font pas partie : la fiche où l'on écrit est notée à part (V-13). L'onglet du projet est celui montré, pas celui du lien.
+ * Écran affiché : son titre de fenêtre (« Rubrique — Projet — Espace — Project OS », sans les deux derniers) et sa route, réduite à ses
+ * mots. Une fiche ou un repère ouverts par un lien n'en font pas partie : la fiche où l'on écrit est notée à part (V-13). L'onglet du projet est celui montré, pas celui du lien.
  */
 function placeOf(route: Route | undefined): TypingPlace {
   const tab = route?.kind === 'project' ? document.querySelector<HTMLElement>('[data-project-panel]')?.dataset.projectPanel : undefined;
   const screen = { ...route, itemId: undefined, returnTo: undefined, anchor: undefined, ...(tab ? { tab } : {}) };
   const words = Object.entries(screen).filter((x): x is [string, string] => typeof x[1] === 'string' && x[1].length <= 200);
   return {
-    name: (document.title.split(' — ')[0] || 'Project OS').slice(0, 300),
+    name: (document.title.split(' — ').slice(0, -2).join(' — ') || 'Project OS').slice(0, 300),
     route: route ? Object.fromEntries(words) : null,
     projectId: route?.kind === 'project' ? route.projectId : null,
   };
