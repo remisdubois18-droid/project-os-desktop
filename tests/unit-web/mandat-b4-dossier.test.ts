@@ -18,17 +18,17 @@ const { attachDocumentVersion, decisionsToAdd, participantsToCopy } = await impo
 const { effectWords, isProjectableAttachment, presentedNow, rehearseAttachment, rememberPresented } = await import('../../src/renderer/features/meetings/SlidesPane');
 const { PresentedProvenance } = await import('../../src/renderer/features/meetings/MeetingView');
 
-const person = (id: string, name: string, role: string | null, accountId: string | null = null): Participant => ({ id, meetingId: 'm', name, role, attendance: 'unknown' as Participant['attendance'], position: 0, member: accountId !== null, accountId });
+const person = (id: string, name: string, role: string | null): Participant => ({ id, meetingId: 'm', name, role, attendance: 'unknown' as Participant['attendance'], position: 0 });
 
 describe('L2bis-A1 : reprise depuis la réunion précédente et le point d’avancement', () => {
-  it('participants : rôles gardés, présence jamais reprise, aucun doublon (compte relié ou même nom, casse ignorée)', () => {
-    const previous = [person('p1', 'Camille Test', 'Animatrice'), person('p2', 'Référent métier', 'Valide la recette'), person('p3', 'Lou', 'Membre', 'acc-lou'), person('p4', '  camille test ', null), person('p5', 'Lou (ancien nom)', null, 'acc-lou')];
+  it('participants : rôles gardés, présence jamais reprise, aucun doublon (même nom, casse ignorée)', () => {
+    const previous = [person('p1', 'Camille Test', 'Animatrice'), person('p2', 'Référent métier', 'Valide la recette'), person('p3', 'Lou', 'Membre'), person('p4', '  camille test ', null)];
     const current = [person('c1', 'référent MÉTIER', null)];
     expect(participantsToCopy(previous, current)).toEqual([
       { name: 'Camille Test', role: 'Animatrice' },
-      { accountId: 'acc-lou', role: 'Membre' },
+      { name: 'Lou', role: 'Membre' },
     ]);
-    expect(participantsToCopy(previous, [...current, person('c2', 'Camille Test', null), person('c3', 'Lou', null, 'acc-lou')])).toEqual([]);
+    expect(participantsToCopy(previous, [...current, person('c2', 'Camille Test', null), person('c3', 'Lou', null)])).toEqual([]);
   });
 
   it('décisions attendues du point : celles qui ne sont pas encore à l’ordre du jour, dans l’ordre du point ; point sans valeurs figées : rien', () => {

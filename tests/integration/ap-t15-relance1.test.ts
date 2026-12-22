@@ -9,7 +9,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import type { AskInput } from '../../src/core/contracts/api/providers';
-import { PosError } from '../../src/core/contracts/errors';
 import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -196,17 +195,5 @@ describe('M2 — ligne enregistrée avec une clé inconnue', () => {
     const before = server.requests.length;
     expect((await rejected(app.call('providers.askPreview', input(c.id)))).code).toBe('VALIDATION');
     expect(server.requests.length).toBe(before);
-  });
-});
-
-describe('I2 — la lecture du réglage est dans le groupe de l’IA', () => {
-
-  it('M6 — une autre erreur que le refus de droit n’est pas avalée : la lecture échoue', async () => {
-    await connect();
-    const original = app.checkAccess.bind(app) as (method: string, params?: unknown) => Promise<void>;
-    (app as unknown as { checkAccess: typeof original }).checkAccess = (method, params) =>
-      method === 'providers.list' ? Promise.reject(new PosError('INTERNAL', 'Panne simulée du contrôle d’accès.')) : original(method, params);
-    const failed = await rejected(app.call('assistantSettings.dataClasses', undefined));
-    expect(failed.code).toBe('INTERNAL');
   });
 });

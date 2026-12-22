@@ -1,13 +1,6 @@
 /**
- * Favoris et récents de la page « Projets » (T9a) : lus et écrits dans le document de préférences `projects` du module
- * `ui` (`ui.getPreferences`, `ui.setPreferences` ou `ui.setStationPreferences` selon la cible que l'espace indique).
- * Aucune méthode neuve, aucune table : le document ne porte que des identifiants de projet.
- *
- * - **Lecture** : `call` (`ui.getPreferences`).
- * - **Écriture** : `ui.setPreferences` remplace tout le document sans contrôle de révision ; les favoris (écrits par la
- *   page des projets) et les récents (écrits par la page d'un projet) partagent ce document. Chaque écriture **relit le
- *   document juste avant** et passe par **une file unique** : deux gestes rapprochés ne se perdent pas.
- * - Favoris non lus (lecture en échec) : l'étoile est inactive avec sa raison.
+ * Favoris et récents de la page « Projets » (T9a), gardés dans le document de préférences `projects` du module `ui`. Les favoris et
+ * les récents partagent ce document : chaque écriture le relit juste avant et passe par une file unique, aucun geste ne se perd.
  */
 import { useCallback, useMemo } from 'react';
 import { addFavorite, createMarksQueue, EMPTY_MARKS, removeFavorite, type MarksIO } from '../../../core/domain/project-marks';
@@ -21,13 +14,10 @@ const apiIO: MarksIO = {
   async read() {
     const prefs = await call('ui.getPreferences', undefined);
     const entry = prefs.entries.find((e) => e.scope === 'projects');
-    const marks = entry && entry.scope === 'projects' ? { favorites: entry.data.favorites, recent: entry.data.recent } : EMPTY_MARKS;
-    return { marks, accountKey: prefs.accountKey, writesTo: prefs.writesTo };
+    return entry && entry.scope === 'projects' ? { favorites: entry.data.favorites, recent: entry.data.recent } : EMPTY_MARKS;
   },
-  async write(marks, target) {
-    const data = { ...DOC, favorites: marks.favorites, recent: marks.recent };
-    if (target === 'station') await call('ui.setStationPreferences', { scope: 'projects', data });
-    else await call('ui.setPreferences', { scope: 'projects', data });
+  async write(marks) {
+    await call('ui.setPreferences', { scope: 'projects', data: { ...DOC, favorites: marks.favorites, recent: marks.recent } });
   },
 };
 
@@ -44,7 +34,7 @@ export interface ProjectMarksState {
   recent: readonly string[];
   isFavorite(id: string): boolean;
   /** Met en favori ou retire. `known` : identifiants que les listes montrent (pour libérer la place au 31e). */
-  toggleFavorite(id: string, known: ReadonlySet<string>): Promise<'added' | 'removed' | 'full' | 'impossible'>;
+  toggleFavorite(id: string, known: ReadonlySet<string>): Promise<'added' | 'removed' | 'full'>;
   clearRecent(): Promise<void>;
 }
 
@@ -58,15 +48,15 @@ export function useProjectMarks(): ProjectMarksState {
   );
   const snap = q.data ?? null;
   const reload = q.reload;
-  const favorites = snap?.marks.favorites ?? EMPTY_MARKS.favorites;
-  const recent = snap?.marks.recent ?? EMPTY_MARKS.recent;
+  const favorites = snap?.favorites ?? EMPTY_MARKS.favorites;
+  const recent = snap?.recent ?? EMPTY_MARKS.recent;
   const canSave = !!snap;
   const cannotSaveReason = snap || q.loading ? null : MARKS_UNREAD_REASON;
 
   const toggleFavorite = useCallback(
     async (id: string, known: ReadonlySet<string>) => {
       let outcome: 'added' | 'removed' | 'full' = 'added';
-      const status = await projectMarksQueue.update((cur) => {
+      await projectMarksQueue.update((cur) => {
         if (cur.favorites.includes(id)) {
           outcome = 'removed';
           return removeFavorite(cur, id);
@@ -76,7 +66,7 @@ export function useProjectMarks(): ProjectMarksState {
         return r.marks;
       });
       reload();
-      return status === 'impossible' ? ('impossible' as const) : outcome;
+      return outcome;
     },
     [reload],
   );

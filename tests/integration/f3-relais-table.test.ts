@@ -40,7 +40,6 @@ describe('F3 — la table du poste', () => {
     const m = BACKEND_MODULES.find((x) => x.id === 'projectfile')!;
     expect(m.migrations.map((x) => x.id)).toEqual(['projectfile.0001_project_relays', 'projectfile.0002_project_signers']);
     expect(m.replication?.stationTables).toEqual(['project_relays', 'project_signers']);
-    expect(m.replication?.uncapturedMethods).toEqual(['projectfile.*']);
   });
   it('la migration est enregistrée dans un espace qui avait déjà des projets, des documents et une méthode', () => {
     const ids = db().all<{ id: string }>('SELECT id FROM _migrations').map((x) => x.id);

@@ -8,7 +8,7 @@
  * `projectfile.confirmLentWrite { projectId, token }` ne vaut que pour un refus réel de ce projet, puis ouvre une fenêtre de
  * 2 minutes pour **ce projet seulement** : les écritures des gestes de la personne qui suivent passent sans nouvelle fenêtre.
  * La fenêtre s'éteint à l'expiration (horloge du poste, injectée dans les essais), au rendu ou à la reprise du prêt (la ligne
- * de relais n'est plus la même), si l'état du projet change (clôture, archivage, suppression), si le compte du poste change,
+ * de relais n'est plus la même), si l'état du projet change (clôture, archivage, suppression),
  * et avec la session (fermeture de l'application ou de l'espace : rien n'est conservé). Une écriture de fond ou d'un appelant
  * automatique n'ouvre jamais de fenêtre et reste refusée même pendant l'accord. Il est **tracé** : si la trace ne peut pas
  * s'écrire, aucun accord n'est donné (échec fermé).
@@ -45,10 +45,9 @@ interface Pending {
   paramsHash: string;
   at: number;
 }
-/** Accord de 2 minutes pour un projet : lié à la ligne de relais, au compte et à l'état du projet au moment de la confirmation. */
+/** Accord de 2 minutes pour un projet : lié à la ligne de relais et à l'état du projet au moment de la confirmation. */
 interface Window {
   relayId: string;
-  actorId: string | null;
   projectState: string;
   expiresAt: number;
 }
@@ -143,9 +142,6 @@ function projectStateOf(session: WorkspaceSession, projectId: string): string {
   return p ? `${p.status}/${p.deleted_at ? 'supprimé' : 'présent'}` : 'absent';
 }
 
-/** Compte du poste : l'accord ne passe pas à un autre compte. */
-const actorIdOf = (session: WorkspaceSession): string | null => session.actor?.id ?? null;
-
 /** Éteint ce qui a expiré (refus en attente et accords de 2 minutes). */
 function purge(session: WorkspaceSession, st: GuardState): void {
   const now = nowMs(session);
@@ -155,7 +151,7 @@ function purge(session: WorkspaceSession, st: GuardState): void {
 
 /**
  * Fonction de rappel donnée au noyau (`BackendModule.lentWriteGate`). Ne fait rien pour un projet non donné depuis ce poste, pour
- * celui qui tient le projet, pour une ligne fermée, ni pour une opération rejouée.
+ * celui qui tient le projet, ni pour une ligne fermée.
  */
 export function lentWriteGate(session: WorkspaceSession, projectId: string): void {
   const st = stateOf(session);
@@ -172,8 +168,8 @@ export function lentWriteGate(session: WorkspaceSession, projectId: string): voi
   const automatic = !op || call.service;
   const win = st.windows.get(projectId);
   if (win) {
-    // L'accord ne vaut que pour la ligne de relais, le compte et l'état du projet de la confirmation ; sinon il est éteint.
-    if (win.relayId !== row.id || win.actorId !== actorIdOf(session) || win.projectState !== projectStateOf(session, projectId)) st.windows.delete(projectId);
+    // L'accord ne vaut que pour la ligne de relais et l'état du projet de la confirmation ; sinon il est éteint.
+    if (win.relayId !== row.id || win.projectState !== projectStateOf(session, projectId)) st.windows.delete(projectId);
     else if (!automatic) return;
   }
   // Refus : jamais de jeton pour une écriture de fond ou un appelant automatique (ils n'ouvrent aucune fenêtre).
@@ -216,7 +212,7 @@ export interface LentConfirmed {
 const STALE = 'Cette confirmation n’est plus valable : refaites la modification.';
 
 /**
- * `projectfile.confirmLentWrite` : pose l'accord de la personne pour le rejeu de l'appel refusé. Refusée hors d'un appel de
+ * `projectfile.confirmLentWrite` : pose l'accord de la personne, qui refait ensuite l'appel refusé. Refusée hors d'un appel de
  * premier niveau (une extension, un connecteur ou un import ne peuvent pas s'accorder l'autorisation), et pour
  * tout jeton inconnu, éteint ou d'un autre projet : refus **en entier**, rien d'écrit.
  */
@@ -237,7 +233,7 @@ export function confirmLentWrite(session: WorkspaceSession, input: { projectId: 
   if (verdict.kind !== 'ask') throw new PosError('VALIDATION', STALE);
   // Déjà d'accord pour ce projet (gestes enchaînés pendant que la fenêtre était ouverte) : une seule trace par accord.
   const open = st.windows.get(input.projectId);
-  if (open && open.relayId === row.id && open.actorId === actorIdOf(session) && open.projectState === projectStateOf(session, input.projectId)) {
+  if (open && open.relayId === row.id && open.projectState === projectStateOf(session, input.projectId)) {
     st.refusals.delete(input.token);
     return { projectId: input.projectId, validForSeconds: Math.max(1, Math.ceil((open.expiresAt - nowMs(session)) / 1000)) };
   }
@@ -255,7 +251,6 @@ export function confirmLentWrite(session: WorkspaceSession, input: { projectId: 
   st.refusals.delete(input.token);
   st.windows.set(input.projectId, {
     relayId: row.id,
-    actorId: actorIdOf(session),
     projectState: projectStateOf(session, input.projectId),
     expiresAt: nowMs(session) + LENT_WINDOW_MS,
   });

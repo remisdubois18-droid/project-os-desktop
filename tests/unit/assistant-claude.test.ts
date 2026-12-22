@@ -24,7 +24,7 @@ const TOKEN = 'abcdef0123456789';
 const pack = (history?: { question: string; answer: string }[]) =>
   buildContextPack({
     project: { name: 'Refonte', phase: null },
-    types: [{ key: 'action', label: 'Action', readEntire: true, items: [{ id: 'i1', ref: 'A-1', title: 'Relancer' }] }],
+    types: [{ key: 'action', label: 'Action', items: [{ id: 'i1', ref: 'A-1', title: 'Relancer' }] }],
     question: 'Et ensuite ?',
     token: TOKEN,
     ...(history ? { history } : {}),

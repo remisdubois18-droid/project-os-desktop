@@ -18,6 +18,7 @@ import {
   type ProjectFileBody,
   type ProjectFileHeader,
   type ProjectFileInventoryEntry,
+  type ProjectFileLimits,
 } from '../../../core/contracts/project-file';
 import { isWindowsReservedName } from '../../../core/domain/archive-paths';
 import { parseProjectFileBody, projectFileName } from '../../../core/domain/project-file';
@@ -34,8 +35,6 @@ import { applySigning, signingFor, type Signing } from './signature';
 import type { SecretStore } from '../../app/secrets';
 import { writeNewFile } from './write';
 
-export type Limits = { -readonly [K in keyof typeof PROJECT_FILE_LIMITS]: number };
-
 export interface BuildInput {
   session: WorkspaceSession;
   modules: readonly BackendModule[];
@@ -48,9 +47,9 @@ export interface BuildInput {
   secrets: SecretStore;
 }
 
-/** Aides internes des essais : bornes injectées et échec simulé, jamais lus d'une variable d'environnement. */
+/** Bornes propres à l'usage (copie déposée dans le dossier du projet, essais) et échec simulé des essais ; jamais lus d'une variable d'environnement. */
 export interface BuildInternals {
-  limits?: Partial<Limits>;
+  limits?: Partial<ProjectFileLimits>;
   beforePublish?: () => void;
 }
 
@@ -229,11 +228,11 @@ export interface FabricateInput {
 
 /**
  * Fabrique le fichier d'un projet en mémoire : contrôles du moins cher au plus cher, aucune écriture. `beforeCollect` est
- * appelé après les contrôles d'entrée (clair, équipe, projet connu) et avant la collecte des lignes : c'est là que `build`
+ * appelé après les contrôles d'entrée (clair, projet connu) et avant la collecte des lignes : c'est là que `build`
  * contrôle sa destination et que le dépôt contrôle le dossier partagé (placement, F2).
  */
 export async function fabricateProjectFile(input: FabricateInput, internals: BuildInternals = {}, beforeCollect?: (project: { id: string; name: string }) => void | Promise<void>): Promise<Fabricated> {
-  const limits: Limits = { ...PROJECT_FILE_LIMITS, ...internals.limits };
+  const limits: ProjectFileLimits = { ...PROJECT_FILE_LIMITS, ...internals.limits };
   const { session, modules } = input;
   if (input.plain !== true)
     throw refusal('VALIDATION', null, 'Le fichier du projet est en clair : toute personne qui peut le lire lit tout le projet. Confirmez que vous voulez un fichier en clair pour continuer.');
@@ -276,7 +275,7 @@ export async function fabricateProjectFile(input: FabricateInput, internals: Bui
     notCarried: collected.notCarried,
   };
   // Ce que l'on écrit doit pouvoir être relu par le lecteur du même logiciel.
-  const judged = parseProjectFileBody(JSON.parse(JSON.stringify(body)));
+  const judged = parseProjectFileBody(JSON.parse(JSON.stringify(body)), limits);
   if (!judged.ok) throw refusal('VALIDATION', null, 'Une valeur de ce projet ne peut pas être écrite dans un fichier du projet : le fichier n’a pas été fabriqué.');
   const bodyBytes = Buffer.from(JSON.stringify(body), 'utf8');
   const bodySha256 = sha256(bodyBytes);

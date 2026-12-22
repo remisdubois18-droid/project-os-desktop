@@ -1,9 +1,6 @@
 /**
  * Portées déclarées des tables (`tableScopes` des modules) : contrôle des déclarations et appartenance d'une ligne à un
  * projet. Sert au fichier du projet (prêt, reprise, dépôt) : seules les lignes d'un projet voyagent avec lui.
- *
- * Audit du 2026-12-11 (D-312) : repris du module de synchronisation retiré de la V1, sans la portée par compte (aucun compte
- * en V1) ni l'état réduit du point.
  */
 import { PosError } from '../../../core/contracts/errors';
 import { quoteIdent } from '../../db/sqlite';
@@ -19,7 +16,7 @@ export interface ScopeProblem {
 
 export interface ScopeReport {
   problems: ScopeProblem[];
-  /** Tables répliquées ou reproduites d'un module qui déclare sa réplication, sans portée déclarée. */
+  /** Tables du contenu d'un module (`replication`), sans portée déclarée. */
   unscoped: { module: string; table: string }[];
 }
 
@@ -81,7 +78,7 @@ function scopeProblems(table: string, scope: TableScope, columnsOf?: ColumnsOf):
       path(scope.ends[1], 'seconde extrémité');
       break;
     case 'account':
-      hasColumn(table, scope.column, 'colonne du compte');
+      hasColumn(table, scope.column, 'colonne de la préférence');
       break;
   }
   return out;
@@ -164,7 +161,7 @@ export interface ScopeView {
 
 /**
  * Verdict d'une ligne selon la portée déclarée de sa table et les projets retenus : `delivered` (dans un projet retenu, ou de
- * portée espace) ; `out-of-scope` (autre projet, ou portée par compte : jamais dans un fichier de projet) ; `origin-only`
+ * portée espace) ; `out-of-scope` (autre projet, ou préférence de la personne : jamais dans un fichier de projet) ; `origin-only`
  * (jonction absente ou nulle).
  * - `project` : retenue si le projet résolu l'est ; portée espace (valeur propre nulle) : retenue partout ;
  * - `link` : **deux** extrémités, jamais leur union — retenue seulement si chaque extrémité est de portée espace ou retenue ;

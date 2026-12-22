@@ -519,7 +519,7 @@ export function computeBudgetOutlook(p: BudgetOutlookInput): BudgetOutlook {
     const f = c.natureField ? findType(p.def, c.typeKey)?.fields.find((x) => x.key === c.natureField) : undefined;
     for (const o of f?.options ?? []) if (!natureLabels.has(o.key)) natureLabels.set(o.key, o.label);
   }
-  /* Une valeur hors liste vient d'une ligne que le compte ne lit peut-être pas : jamais la valeur brute en libellé. */
+  /* Valeur retirée des options de la méthode : dite « hors liste », jamais écrite telle quelle en libellé. */
   for (const l of counted) if (l.nature && !natureLabels.has(l.nature)) natureLabels.set(l.nature, 'Valeur hors liste');
   const byNature = [...natureLabels].map(([k, label]) => group(k, label, counted.filter((l) => l.nature === k))).filter((g) => g.count > 0);
   const unnatured = counted.filter((l) => (l.nature ?? null) === null);
@@ -642,10 +642,8 @@ export function computeBudgetOutlook(p: BudgetOutlookInput): BudgetOutlook {
 export type ResourceCostTotals = Pick<ResourceCost, 'configured' | 'unit' | 'total' | 'remaining'>;
 
 export interface ResourcesOutlookInput {
-  /** Coût pris de `resources.project` (`resourceCostForBudget`) ; `null` : le compte ne lit pas les ressources du projet ou pas les taux. */
+  /** Coût pris de `resources.project` (`resourceCostForBudget`) ; `null` : sa lecture a échoué. */
   cost: ResourceCostTotals | null;
-  /** La lecture du coût a échoué pour un compte qui a les deux droits : état `unavailable`, aucun montant (`cost` n'est pas lu). */
-  unavailable?: boolean;
   /** Devise du budget (celle du coût : `budgetCurrencyOf`). */
   currency: string;
   /** Sous-étape 4b : somme des coûts finaux estimés des lignes comptées (`outlook.totals.forecast`) ; toujours un nombre. */
@@ -657,47 +655,18 @@ export interface ResourcesOutlookInput {
 /** Phrase du réalisé valorisé tant qu'aucune source ne le rend (demande BAO-8-D8 à BAO-4). */
 export const VALUED_ACTUAL_UNLINKED = 'Réalisé valorisé non relié dans cette version.';
 
-/**
- * Le compte lit-il les ressources du projet ? Lu dans l'aperçu de ses permissions (`access.myPermissions`, qui n'inscrit
- * aucun refus), **avant** tout appel à `resources.project`. Espace individuel (aucun compte) : oui. En équipe : seulement
- * une décision entière (`always`, `granted`) ; une décision partielle ou absente vaut non (choix prudent).
- */
-export function resourcesReadable(mine: { account: unknown; capabilities: readonly { method: string; decision: string }[] }): boolean {
-  if (!mine.account) return true;
-  const decision = mine.capabilities.find((c) => c.method === 'resources.project')?.decision;
-  return decision === 'always' || decision === 'granted';
-}
-
-/** Le compte lit-il les taux et les coûts (`resources.setRate` **sur l'espace**) ? Même lecture de l'aperçu, demandé sans projet. */
-export function ratesReadable(mine: { account: unknown; capabilities: readonly { method: string; decision: string }[] }): boolean {
-  if (!mine.account) return true;
-  const decision = mine.capabilities.find((c) => c.method === 'resources.setRate')?.decision;
-  return decision === 'always' || decision === 'granted';
-}
-
-/**
- * Ce que le budget prend de la réponse de `resources.project` (relance 1, m1) : méthode qui ne configure pas la charge
- * (`resources.project` rend alors `cost: null`) → totaux « non configurés » ; sinon les deux totaux et l'unité du coût
- * (taux toujours lus en V1 : champ `rateAccess` retiré, D-428).
- */
-export function resourceCostForBudget(r: { configured: boolean; cost: ResourceCostTotals | null }): ResourceCostTotals | null {
+/** Ce que le budget prend de `resources.project` : les deux totaux et l’unité ; méthode sans charge : « non configuré ». */
+export function resourceCostForBudget(r: { configured: boolean; cost: ResourceCostTotals | null }): ResourceCostTotals {
   const zero = (): BudgetResourceAmounts => ({ cost: 0, load: 0, unratedLoad: 0 });
-  if (!r.configured) return { configured: false, unit: '', total: zero(), remaining: zero() };
   const c = r.cost;
-  if (!c) return null;
+  if (!r.configured || !c) return { configured: false, unit: '', total: zero(), remaining: zero() };
   return { configured: c.configured, unit: c.unit, total: { ...zero(), cost: c.total.cost, load: c.total.load, unratedLoad: c.total.unratedLoad }, remaining: { ...zero(), cost: c.remaining.cost, load: c.remaining.load, unratedLoad: c.remaining.unratedLoad } };
 }
 
 /**
- * Coût des ressources montré au budget : totaux recopiés champ par champ (jamais l'objet reçu), phrase et explications.
- * Coût prévu = `total` (éléments terminés compris, R-a3) ; coût restant = `remaining`. Sans droit, sans charge configurée,
- * sans charge ou sans aucun taux : aucun montant (`null`), jamais 0. Le budget complet est montré à part : rien d'autre
- * du budget ne change (ni totaux, ni coût final estimé, ni alertes).
- *
- * Sous-étape 4b (D-269, D-270) : budget complet = somme des coûts finaux estimés des lignes + coût prévu des ressources,
- * calculé à l'état `shown` seulement (même quand aucun type ne suit le prévu). Son alerte « au-delà de l'enveloppe » se
- * calcule avec les taux : elle n'existe **que** dans `alerts` de ce bloc, à l'état `shown` (liste, vide sans dépassement) ;
- * dans tout autre état le champ est absent, pour qu'un compte sans le droit reçoive la même réponse quel que soit le coût.
+ * Coût des ressources montré au budget (D-269, D-270) : totaux seuls, phrase et explications, jamais l’objet reçu.
+ * Lecture en échec, aucune charge ou aucun taux : aucun montant (`null`), jamais 0.
+ * Le budget complet et son alerte restent dans ce bloc, à l’état `shown` seulement.
  */
 export function resourcesOutlook(p: ResourcesOutlookInput): BudgetOutlookResources {
   const money = (n: number) => `${formatMoney(n)} ${p.currency}`;
@@ -718,26 +687,19 @@ export function resourcesOutlook(p: ResourcesOutlookInput): BudgetOutlookResourc
     valuedActual,
     explanations: [{ key: 'resources_cost', label: 'Coût des ressources', value: null, text }, valuedExplanation],
   });
-  if (p.unavailable) {
-    return none(
-      'unavailable',
-      'Coût des ressources non lu : sa lecture a échoué.',
-      'La lecture du coût des ressources a échoué : aucun montant n’est montré (ce n’est ni un coût de 0, ni un droit manquant). Le reste du budget est lu normalement ; rouvrez le budget pour relire ce coût.',
-    );
-  }
   const c = p.cost;
   if (!c) {
     return none(
-      'hidden',
-      'Coût des ressources non montré (droit).',
-      'Le coût des ressources se calcule avec les taux des personnes, qui sont des données personnelles : il n’est montré qu’à un compte qui lit les ressources du projet et les taux des personnes. Aucun montant n’en est tiré ici.',
+      'unavailable',
+      'Coût des ressources non lu : sa lecture a échoué.',
+      'La lecture du coût des ressources a échoué : aucun montant n’est montré (ce n’est pas un coût de 0). Le reste du budget est lu normalement ; rouvrez le budget pour relire ce coût.',
     );
   }
   if (!c.configured) {
     return none('not_configured', 'Coût des ressources non calculé : la méthode de ce projet ne configure pas la charge.', 'La méthode de ce projet ne configure pas la charge : aucun coût des ressources n’est calculé.');
   }
   if (c.total.load <= 0) {
-    return none('no_load', 'Coût des ressources non calculé (aucune charge saisie).', 'Aucun élément lu ne porte de charge : aucun coût des ressources n’est calculé (ce n’est pas un coût de 0).');
+    return none('no_load', 'Coût des ressources non calculé (aucune charge saisie).', 'Aucun élément ne porte de charge : aucun coût des ressources n’est calculé (ce n’est pas un coût de 0).');
   }
   if (c.total.cost === 0 && c.total.unratedLoad >= c.total.load) {
     return none(
@@ -774,7 +736,7 @@ export function resourcesOutlook(p: ResourcesOutlookInput): BudgetOutlookResourc
         key: 'resources_cost',
         label: 'Coût prévu des ressources',
         value: total.cost,
-        text: `Charge des éléments × part × taux de chaque personne, éléments terminés compris, annulés exclus : ${money(total.cost)} pour ${load(total.load)} de charge${unrated(total)}. Ce coût ne compte que les éléments que votre compte lit. Un seul total est montré, sans personne ni taux. Montré parce que votre compte lit les taux des personnes.`,
+        text: `Charge des éléments × part × taux de chaque personne, éléments terminés compris, annulés exclus : ${money(total.cost)} pour ${load(total.load)} de charge${unrated(total)}. Un seul total est montré, sans personne ni taux.`,
       },
       {
         key: 'resources_remaining',
@@ -786,7 +748,7 @@ export function resourcesOutlook(p: ResourcesOutlookInput): BudgetOutlookResourc
         key: 'budget_complete',
         label: 'Budget complet (lignes + ressources)',
         value: complete,
-        text: `Somme des coûts finaux estimés des lignes + coût prévu des ressources : ${money(p.forecast)} + ${money(total.cost)} = ${money(complete)}. Les coûts finaux estimés ne comptent que les lignes du budget que votre compte lit ; le coût des ressources ne compte que les éléments que votre compte lit. Montré à part : les totaux des lignes, le coût final estimé et les alertes du budget ne changent pas. Si des lignes du budget comptent déjà le coût de personnes, il est compté deux fois ici.`,
+        text: `Somme des coûts finaux estimés des lignes + coût prévu des ressources : ${money(p.forecast)} + ${money(total.cost)} = ${money(complete)}. Montré à part : les totaux des lignes, le coût final estimé et les alertes du budget ne changent pas. Si des lignes du budget comptent déjà le coût de personnes, il est compté deux fois ici.`,
       },
       valuedExplanation,
     ],
@@ -794,13 +756,11 @@ export function resourcesOutlook(p: ResourcesOutlookInput): BudgetOutlookResourc
 }
 
 /**
- * Résumé du budget avec le coût des ressources (`outlook.resources`) : copie, où **seul** ce champ est ajouté. Budget non
- * configuré (aucune prévision) : rendu tel quel. Sous-étape 4b : le budget complet part du coût final estimé du résumé reçu
- * (`outlook.totals.forecast` : pour un lecteur partiel, celui de ses seules lignes lues) et de son enveloppe ; l'alerte du
- * budget complet reste dans `outlook.resources` — `summary.alerts` et `outlook.alerts` ne sont jamais touchés.
+ * Résumé du budget avec le coût des ressources (`outlook.resources`, seul champ ajouté) ; `null` : lecture du coût en échec.
+ * Budget non configuré : rendu tel quel. `summary.alerts` et `outlook.alerts` ne changent jamais.
  */
-export function withResourcesOutlook(summary: BudgetSummary, cost: ResourceCostTotals | null, opts: { unavailable?: boolean } = {}): BudgetSummary {
+export function withResourcesOutlook(summary: BudgetSummary, cost: ResourceCostTotals | null): BudgetSummary {
   if (!summary.configured || !summary.outlook) return summary;
   const envelope = summary.envelope ? { label: summary.envelope.label, value: summary.envelope.value } : null;
-  return { ...summary, outlook: { ...summary.outlook, resources: resourcesOutlook({ cost, unavailable: opts.unavailable === true, currency: summary.currency, forecast: summary.outlook.totals.forecast, envelope }) } };
+  return { ...summary, outlook: { ...summary.outlook, resources: resourcesOutlook({ cost, currency: summary.currency, forecast: summary.outlook.totals.forecast, envelope }) } };
 }

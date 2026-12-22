@@ -33,7 +33,7 @@ test('synthèse anonyme : avertissement, rien avant la clôture, seuil du sondag
 
   // 2. Quatre bulletins seulement : clôture sous le seuil, une phrase, aucun chiffre, aucun export.
   const a = await api<SurveyLite>(page, 'survey.get', { id: small!.id });
-  await api(page, 'survey.open', { id: a.id, rev: a.rev, station: a.station });
+  await api(page, 'survey.open', { id: a.id, rev: a.rev });
   for (let i = 0; i < 4; i++) await api(page, 'survey.castBallot', { id: a.id, answers: { note: 5, duree: true, commentaire: `Commentaire ${i}` } });
   await page.locator('[data-survey="liste"] button').first().click();
   await expect(detail).toHaveAttribute('data-survey-state', 'open');
@@ -50,7 +50,7 @@ test('synthèse anonyme : avertissement, rien avant la clôture, seuil du sondag
 
   // 3. Second sondage : sept bulletins, dont trois seulement répondent à « durée » (question sous le seuil).
   const d = await api<SurveyLite>(page, 'survey.create', { projectId, mode: 'anonymous', questionnaire: { ...fromTemplate('satisfaction'), title: 'Réunion de mai' } });
-  await api(page, 'survey.open', { id: d.id, rev: d.rev, station: d.station });
+  await api(page, 'survey.open', { id: d.id, rev: d.rev });
   const notes = [5, 4, 4, 3, 5, 2, 4];
   for (const [i, note] of notes.entries()) {
     await api(page, 'survey.castBallot', { id: d.id, answers: { note, ...(i < 3 ? { duree: true } : {}), ...(i < 6 ? { commentaire: `Avis numéro ${i + 1}` } : {}) } });

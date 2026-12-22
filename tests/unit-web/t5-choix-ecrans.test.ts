@@ -110,14 +110,14 @@ describe('fenêtres « Déplacer vers… » et « Étiqueter… »', () => {
 });
 
 describe('entrées de menu', () => {
-  const board = { status: 'active', canColumns: true, copy: false, canLabels: true, canClose: false, canReopen: false, canSelect: true } as const;
+  const board = { status: 'active', canColumns: true, copy: false, canLabels: true, canSelect: true } as const;
   it('« Choisir des cartes » : proposée à qui peut écrire, projet actif ; absente en copie reçue, projet clos ou archivé, sans le droit', () => {
     expect(boardMenuEntries(board)).toContain('select');
     expect(boardMenuEntries({ ...board, copy: true })).not.toContain('select');
     expect(boardMenuEntries({ ...board, status: 'closed' })).not.toContain('select');
     expect(boardMenuEntries({ ...board, status: 'archived' })).not.toContain('select');
     expect(boardMenuEntries({ ...board, canSelect: false })).not.toContain('select');
-    expect(boardMenuEntries({ status: 'active', canColumns: false, copy: false, canLabels: false, canClose: false, canReopen: false })).toEqual(['history']);
+    expect(boardMenuEntries({ status: 'active', canColumns: false, copy: false, canLabels: false })).toEqual(['history', 'close']);
   });
   it('« Choisir toutes les cartes de cette colonne » : seulement dans le mode et pour une colonne qui affiche des cartes ; jamais en lecture seule', () => {
     const column = { provisional: false, locked: false, canRename: false, canAddTop: false, canLimit: false, canSelectAll: true };

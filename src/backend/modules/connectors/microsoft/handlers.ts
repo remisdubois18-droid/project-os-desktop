@@ -20,14 +20,9 @@ export const M365_STATION_EVENT_KINDS: readonly string[] = [M365_ENTITY];
 
 type M365Method = Extract<keyof ConnectorsApi & string, `connectors.m365${string}`>;
 
-/**
- * Liens du service avec le reste du produit, toujours par l'API (`ctx.app.call`) : le contrôle d'accès du compte de
- * l'appel s'applique à la lecture de la réunion et à l'export du compte rendu, comme à tout appel imbriqué.
- */
+/** Liens du service avec le reste du produit, toujours par l'API (`ctx.app.call`). */
 export function ports(ctx: ModuleContext): MicrosoftPorts {
   return {
-    // V1 sans comptes ni droits (D-312) : la personne du poste administre ses connecteurs.
-    administers: () => Promise.resolve(true),
     meeting: (meetingId) => ctx.app.call('meetings.get', { meetingId }),
     exportMinutes: (p) => ctx.app.call('meetings.exportMinutes', p),
     document: (documentId) => ctx.app.call('documents.get', { documentId }),

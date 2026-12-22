@@ -35,9 +35,8 @@ export function copyFailureReason(e: unknown): string {
 }
 
 /**
- * Un identifiant imposé par une opération rejouée (`createdIds`) ou porté par un objet reçu d'un autre poste bâtit le chemin de
- * ses fichiers : il n'a d'autre forme que celle d'un identifiant créé par l'application (SEC-REPLAY-IDENTIFIANTS). Refus avant
- * toute écriture, au point comme au récepteur. `message` : la phrase du module appelant.
+ * Un identifiant porté par un objet reçu (fichier de projet) bâtit le chemin de ses fichiers : il n'a d'autre forme que celle
+ * d'un identifiant créé par l'application. Refus avant toute écriture. `message` : la phrase du module appelant.
  */
 export function assertPathId(id: string, message: string): void {
   if (!UUID_PATTERN.test(id)) throw new PosError('VALIDATION', message);

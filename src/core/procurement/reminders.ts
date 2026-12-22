@@ -1,7 +1,7 @@
 /**
  * Préavis du marché dans le centre « Rappels » (BAO-10, étape 5 ; UC-15, UC-18) : aide pure du point d'extension « échéances des
  * modules » de BAO-11 (`ModuleDeadlineHelper`, `src/core/reminders/module-deadlines.ts`), inscrite dans la liste fermée
- * `MODULE_DEADLINES` de `src/core/reminders/compute.ts` sous le droit `procurement.summary`.
+ * `MODULE_DEADLINES` de `src/core/reminders/compute.ts`.
  *
  * - Date limite de préavis : celle du calcul de l'onglet (`computeProcurement`, fin − préavis en jours du calendrier), jamais un
  *   second calcul.

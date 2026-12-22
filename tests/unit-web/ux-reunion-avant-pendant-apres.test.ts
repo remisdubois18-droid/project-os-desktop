@@ -116,8 +116,8 @@ function detail(over: Partial<MeetingDetail> = {}): MeetingDetail {
       { id: 'ag2', meetingId: 'm1', position: 2, title: 'Calendrier', itemId: null, notes: '', uncertain: false, updatedAt: '2026-10-09T09:00:00Z', updatedBy: 'Camille' },
     ],
     participants: [
-      { id: 'pa1', meetingId: 'm1', position: 1, name: 'Camille', role: 'Animatrice', attendance: 'present', accountId: null, member: false },
-      { id: 'pa2', meetingId: 'm1', position: 2, name: 'Karim', role: null, attendance: 'present', accountId: 'acc-k', member: true },
+      { id: 'pa1', meetingId: 'm1', position: 1, name: 'Camille', role: 'Animatrice', attendance: 'present' },
+      { id: 'pa2', meetingId: 'm1', position: 2, name: 'Karim', role: null, attendance: 'present' },
     ],
     attachments: [],
     proposals: [pendingProposal],

@@ -14,7 +14,6 @@ import { MODEL_NAME_REQUIRED, MODEL_NAME_TOO_LONG } from './board-models-message
 export interface BoardModelsList {
   /** `false` : la liste n'est pas (encore) lue. */
   ready: boolean;
-  available: boolean;
   active: BoardModelRecord[];
   archived: BoardModelRecord[];
   reload(): void;
@@ -25,7 +24,6 @@ export function useBoardModels(): BoardModelsList {
   const models = q.data?.models ?? [];
   return {
     ready: q.data !== undefined,
-    available: q.data?.available ?? false,
     active: models.filter((m) => m.archivedAt === null),
     archived: models.filter((m) => m.archivedAt !== null),
     reload: q.reload,

@@ -898,7 +898,7 @@ export function settleCreations(table: SheetTable, idIdx: number, rows: PlannedS
  * CF-E1a, R5 : motif d'une création annulée, selon l'état final de la ligne qui porte la référence : « à revoir »
  * (décider d'abord), créée ou réécrite par cette même application (relancer après), sinon à corriger. Règle R9 : le motif
  * cite la ligne qui porte la référence par son numéro et la valeur de sa cellule, sans rien dire de l'objet de cette
- * ligne (que le compte peut ne pas lire) ; les choix possibles sont dans le message de cette ligne.
+ * ligne ; les choix possibles sont dans le message de cette ligne.
  */
 export function explainCreationClashes(rows: PlannedSheetRow[], clashes: CreationClash[]): void {
   const byLine = new Map(rows.filter((r) => r.line !== null).map((r) => [r.line!, r]));
@@ -919,9 +919,8 @@ export function explainCreationClashes(rows: PlannedSheetRow[], clashes: Creatio
 /**
  * CF-E1a, R3 d : ligne dont la référence a la forme des références Project OS du type, sans objet disponible sur ce
  * poste (hors première synchronisation). Rien n'est écrit par défaut ; « create » crée l'objet, sur choix.
- * Règle R9 : la ligne n'a pas d'objet (`itemId` nul) et le filtre d'accès la garde ; un seul texte, qu'aucun objet ne
- * porte la référence, qu'il soit supprimé ou déjà relié à une autre ligne (l'état d'un objet que le compte peut ne pas
- * lire n'est pas dit).
+ * Règle R9 : la ligne n'a pas d'objet (`itemId` nul) ; un seul texte, qu'aucun objet ne porte la référence, qu'il
+ * soit supprimé ou déjà relié à une autre ligne.
  */
 function foreignRefRow(row: PlannedSheetRow, key: string, choices: SyncChoices, other: string | null, own: string): PlannedSheetRow {
   const why = other

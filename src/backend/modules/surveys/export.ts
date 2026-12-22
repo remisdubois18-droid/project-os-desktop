@@ -59,6 +59,6 @@ export function exportResults(session: WorkspaceSession, svc: SurveyService, p: 
 export function exportResponses(session: WorkspaceSession, svc: SurveyService, p: ApiParsedParams<'survey.exportResponses'>): SurveyExportResult {
   // `responses` refuse un sondage anonyme : il n'a aucune ligne par personne.
   const responses = svc.responses(p.surveyId);
-  const survey = svc.get(p.surveyId, null);
+  const survey = svc.get(p.surveyId);
   return write(session, responsesTable(survey.questions, responses, { pseudonyms: p.pseudonyms === true }), 'Réponses', p.format, p.targetPath, p.overwrite);
 }

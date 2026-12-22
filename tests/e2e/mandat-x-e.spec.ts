@@ -11,6 +11,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { services_2_3_0 } from '../../src/core/methods/library/services-2.3.0';
+import { missingMarker } from '../../src/core/documents/missing-marker';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
@@ -28,7 +29,7 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
     { method, params },
   ) as Promise<T>;
 }
-const MARK = (slot: string) => `[Valeur absente : À rédiger — ${slot}]`;
+const MARK = (section: string) => missingMarker(`À rédiger — ${section}`);
 /** Jour local décalé, au format AAAA-MM-JJ. */
 const day = (offset: number) => {
   const d = new Date();
@@ -71,7 +72,7 @@ test('(a) dossier d’exploitation : créé, complété, V2 remise ; accusé du 
   const read = editor.getByTestId('native-read');
   await expect(read).toContainText('Dossier d’exploitation — Messagerie fictive');
   await expect(read).toContainText('Messagerie des agents');
-  await expect(read).toContainText(MARK('contacts'));
+  await expect(read).toContainText('À rédiger : contacts');
   // Relance 1 : la ligne de la réserve porte l'action qui la lève, son responsable et son échéance ; plus de tableau séparé des actions.
   const ligne = read.locator('table').first().locator('tr', { hasText: 'RS-1' });
   for (const t of ['RS-1', 'Sauvegarde non vérifiée', 'Ouverte', 'Lever la réserve : Sauvegarde non vérifiée', 'Marie Martin', '18/12/2026']) await expect(ligne).toContainText(t);

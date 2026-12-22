@@ -168,7 +168,6 @@ export class LinkService {
     return this.s.atInstant(this.s.now(), () => this.s.tx(() => {
       if (!LINK_KIND_PATTERN.test(params.kind)) throw new PosError('VALIDATION', 'Genre de lien invalide.');
       if (params.fromId === params.toId) throw new PosError('VALIDATION', 'Un élément ne peut pas être lié à lui-même.');
-      // Fuite n° 11 (EQUIPE-DROITS 1a, CH-264) : projet introuvable décidé comme un projet non lu pendant une opération de service.
       const project = this.s.projects.get(params.projectId);
       this.s.projects.assertWritable(project);
       const from = this.s.items.get(params.fromId);
@@ -367,7 +366,7 @@ export class LinkService {
 
   /**
    * Change le type ou le décalage d'une dépendance (GANTT-LIENS, D-258, CH-128) : une seule écriture, un seul événement, le même identifiant (l'annulation
-   * et la réplication le suivent). Gardes de `delete` (lien introuvable, projet non modifiable) et droit comme `links.create`. Aucun changement : rien
+   * le suit). Gardes de `delete` (lien introuvable, projet non modifiable). Aucun changement : rien
    * n'est écrit ni inscrit. L'historique porte les valeurs effectives (`'fs'`, `0`), jamais `NULL`.
    */
   update(params: { id: string; dependencyType?: string | undefined; lagDays?: number | undefined }): Link {
