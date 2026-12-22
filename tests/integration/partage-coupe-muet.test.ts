@@ -6,6 +6,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import { projectKeysOf } from '../../src/backend/modules/projectcopy';
 import { sharedFolders } from '../../src/backend/shared/folders';
 import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
 import { launchHere } from '../../src/backend/shared/runner';
@@ -71,4 +72,25 @@ it('fermeture de l’application : sans attendre le serveur', async () => {
   await rapide('quitter', async () => app.dispose());
   sharedFolders.stopAll();
   await attend;
+});
+
+it('clé d’un projet : le serveur se tait à chaque étape, l’application répond, la clé attend puis se pose', async () => {
+  const keys = projectKeysOf(app.requireSession());
+  const cles = () => partage.gestes.filter((g) => ['readSmallFile', 'writeSmallFile'].includes(g));
+  // Silence dès la lecture, puis à l'écriture seulement.
+  for (const muetA of ['readSmallFile', 'writeSmallFile'] as const) {
+    Object.assign(SHARED_FOLDER_RULES, { chunkMs: 300, unreachableForMs: 0, reachableForMs: 0 });
+    partage.gestes.length = 0;
+    partage.muetA = muetA;
+    const attend = keys.ensure(project);
+    await rapide('liste des projets', () => app.call('projects.list'));
+    expect(await attend).toEqual({ state: 'waiting', cause: 'noAnswer' });
+    expect(cles().at(-1)).toBe(muetA);
+    expect(keys.pending()).toMatchObject([{ projectId: project, refusal: null }]);
+    partage.muetA = null;
+    partage.retour();
+    await new Promise((done) => setTimeout(done, 20));
+  }
+  expect(await keys.ensure(project)).toEqual({ state: 'placed' });
+  expect(keys.pending()).toEqual([]);
 });

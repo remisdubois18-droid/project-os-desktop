@@ -71,6 +71,12 @@ describe('sheetGaps', () => {
     expect(MOTS.rubriquesVides(1, 'Note de cadrage')).toBe('Une rubrique de la fiche projet reprise par « Note de cadrage » est vide : la remplir maintenant ?');
     expect(MOTS.rubriquesVides(12, 'Note de cadrage')).toBe('12 rubriques de la fiche projet reprises par « Note de cadrage » sont vides : les remplir maintenant ?');
   });
+
+  it('fenêtre « Générer un document » : la phrase compte et nomme les rubriques, trois au plus quand il y en a beaucoup', () => {
+    expect(MOTS.rubriquesVidesModele(['Contexte'])).toBe('Une rubrique de la fiche projet reprise par ce modèle est vide : Contexte.');
+    expect(MOTS.rubriquesVidesModele(['Contexte', 'Besoin'])).toBe('2 rubriques de la fiche projet reprises par ce modèle sont vides : Contexte, Besoin.');
+    expect(MOTS.rubriquesVidesModele(['A', 'B', 'C', 'D', 'E'])).toBe('5 rubriques de la fiche projet reprises par ce modèle sont vides : A, B, C et 2 autres.');
+  });
 });
 
 describe('fenêtre « Générer un document » sans modèle prêt', async () => {

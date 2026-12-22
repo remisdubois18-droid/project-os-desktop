@@ -344,7 +344,7 @@ export async function verifyProjectFile(input: VerifyInput): Promise<Verified> {
 async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
   const { session, modules, read } = input;
   const header = read.header;
-  const judged = parseProjectFileBody(read.bodyValue);
+  const judged = parseProjectFileBody(read.bodyValue, read.limits);
   if (!judged.ok) throw hostile();
   const body = judged.body;
   crossCheck(header, body);

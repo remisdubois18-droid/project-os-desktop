@@ -227,6 +227,11 @@ de données ») le fait.
   avant), et écrite sur le poste seulement si l'espace n'a pas de mot de passe.
 - Une sauvegarde non chiffrée (zip) ne contient pas la clé : sa restauration ailleurs demande le mot de passe de l'espace.
 
+## Clés des projets (D-485)
+
+La base garde aussi la « clé des projets » (`workspace_meta`, `cle_des_projets`), qui ouvre la clé de chaque dossier de projet. Elle ne dépend ni
+du mot de passe ni de la clé de la base. La feuille de secours ouvre aussi ces dossiers : `CLE_ET_COPIE_DU_PROJET.md`.
+
 ## Limites (D-315)
 
 - Mot de passe de l'espace perdu et poste perdu : l'espace est irrécupérable, sauf par sa clé de secours imprimée ou par une

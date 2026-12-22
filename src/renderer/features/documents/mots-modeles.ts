@@ -80,6 +80,14 @@ export const MOTS = {
   rubriquesVides: (n: number, label: string) =>
     `${n === 1 ? 'Une rubrique de la fiche projet reprise par' : `${n} rubriques de la fiche projet reprises par`} « ${label} » ${n === 1 ? 'est vide : la remplir maintenant ?' : 'sont vides : les remplir maintenant ?'}`,
   rubriquesVidesSuite: 'Si vous générez quand même, chaque rubrique vide est signalée dans le document, à compléter. Le modèle est déjà prêt : « Créer ce livrable » le reprendra.',
+  /** NOV-01, point 4 : la même chose, dite dans la fenêtre « Générer un document », avec un lien vers la fiche. */
+  rubriquesVidesModele: (labels: readonly string[]) => {
+    const n = labels.length;
+    const noms = n > 4 ? `${labels.slice(0, 3).join(', ')} et ${n - 3} autres` : labels.join(', ');
+    return `${n === 1 ? 'Une rubrique de la fiche projet reprise par ce modèle est vide' : `${n} rubriques de la fiche projet reprises par ce modèle sont vides`} : ${noms}.`;
+  },
+  remplirFiche: 'Remplir la fiche projet',
+  saisiePerdue: 'Le titre et les champs saisis ici ne sont pas gardés. Vous les saisirez de nouveau au retour de la fiche projet.',
   resumeRefus: (n: number, labels: string[]) => `${plural(n, 'champ est', 'champs sont')} à corriger : ${labels.join(', ')}.`,
 
   /** Panneau des champs et fichier d'un modèle. */

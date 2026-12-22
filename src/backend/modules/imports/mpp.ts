@@ -26,7 +26,7 @@ import { sha256 } from '../../util/hash';
 import { runExternal } from '../../util/external-process';
 import { readBoundedFile } from '../../util/bounded-file';
 import { runInWorkDirectory } from '../../util/files';
-import { locateJava } from '../../util/java-runtime';
+import { trustedJava, type TrustedJava } from '../../util/java-runtime';
 
 /** Bibliothèques attendues et leurs empreintes (mêmes valeurs que `scripts/prepare-mpp.mjs`) : un manifeste réécrit ne qualifie rien. */
 export const MPP_LIBRARY_HASHES: Readonly<Record<string, string>> = {
@@ -140,9 +140,9 @@ function loadComponent(options: MppReaderOptions): Component {
   }
 }
 
-function javaExecutable(options: MppReaderOptions): string | null {
-  if (options.java !== undefined) return options.java;
-  return locateJava(); // runtime livré d'abord, puis Java du poste (D-341)
+async function javaExecutable(options: MppReaderOptions): Promise<TrustedJava> {
+  if (options.java !== undefined) return { path: options.java, problem: null };
+  return trustedJava(); // runtime livré d'abord (contrôlé), puis Java du poste (D-341)
 }
 function javaEnvironment(): NodeJS.ProcessEnv {
   return Object.fromEntries(Object.entries(process.env).filter(([key]) => !['CLASSPATH', 'JAVA_TOOL_OPTIONS', 'JDK_JAVA_OPTIONS', '_JAVA_OPTIONS'].includes(key.toUpperCase())));
@@ -190,7 +190,8 @@ export async function mppStatus(options: MppReaderOptions = {}, refresh = false)
 /** État et composant lu (JAR lus et hachés une seule fois par lecture, relance 1). */
 async function inspect(options: MppReaderOptions, refresh: boolean): Promise<{ status: MppReaderStatus; component?: Component; java?: string }> {
   if (notShipped(options)) return { status: { state: 'missing', message: MPP_NOT_SHIPPED, javaVersion: null } };
-  const java = javaExecutable(options);
+  const { path: java, problem } = await javaExecutable(options);
+  if (problem) return { status: { state: 'incomplete', message: `${problem} ${MPP_FALLBACK}`, javaVersion: null } };
   if (!java) return { status:  { state: 'missing', message: `Le format .mpp (Microsoft Project binaire) n’est pas pris en charge sur ce poste : Java 21 minimum est nécessaire et aucun runtime Java utilisable n’a été trouvé. ${MPP_FALLBACK}`, javaVersion: null } };
   let c: Component;
   try { c = loadComponent(options); }

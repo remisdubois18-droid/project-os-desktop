@@ -4,10 +4,11 @@
  * de l'interface restent. Une note que rien ne peut reprendre attend : la personne la copie ou la supprime, jamais l'application seule.
  */
 import { randomUUID } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { launch, reglagesDuPoste, sandbox, shot } from './app';
+import { chercherEnClair } from './helpers/en-clair';
 import { nouveauProjet, ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
@@ -15,16 +16,6 @@ type Stockage = { localStorage: { setItem(cle: string, valeur: string): void; ge
 
 /** Valeur du stockage de l'interface. */
 const lire = (page: Page, cle: string) => page.evaluate((c) => (globalThis as unknown as Stockage).localStorage.getItem(c), cle);
-
-/** Fichiers d'un dossier (récursif) où `texte` se lit en clair (UTF-8 ou UTF-16, comme le stockage de Chromium). */
-const lisibleDans = (dossier: string, texte: string): string[] =>
-  readdirSync(dossier, { recursive: true, withFileTypes: true })
-    .filter((entree) => entree.isFile())
-    .map((entree) => join(entree.parentPath, entree.name))
-    .filter((chemin) => {
-      const octets = readFileSync(chemin);
-      return octets.includes(Buffer.from(texte, 'utf8')) || octets.includes(Buffer.from(texte, 'utf16le'));
-    });
 
 test('SAP-01 : une ancienne note reprise dans l’espace ne se lit plus dans les fichiers du profil', async () => {
   test.setTimeout(120_000);
@@ -67,7 +58,7 @@ test('SAP-01 : une ancienne note reprise dans l’espace ne se lit plus dans les
   // Profil d'une version précédente, déjà passé par la reprise des préférences (SAP-11) mais jamais nettoyé.
   const etat = join(profil, 'interface-origin.json');
   writeFileSync(etat, JSON.stringify({ reprise: 'terminee' }));
-  expect(lisibleDans(profil, texte)).not.toEqual([]);
+  expect(chercherEnClair([profil], [texte]).trouves).not.toEqual([]);
 
   // Ouverture de l'espace : sa note est reprise. L'autre attend ; seule trace d'une saisie, elle n'est ni effacée ni nettoyée.
   const encadre = () => page.locator('[data-old-notes]');
@@ -101,12 +92,11 @@ test('SAP-01 : une ancienne note reprise dans l’espace ne se lit plus dans les
   // Lancement suivant : le texte a quitté le disque avant même que la fenêtre s'ouvre, les préférences sont là.
   ({ app, page } = await launch(s, { profilDAvant: true }));
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
-  expect(lisibleDans(profil, texte)).toEqual([]);
-  expect(lisibleDans(profil, orpheline)).toEqual([]);
-  expect(lisibleDans(profil, 'meetings.unsaved')).toEqual([]);
+  // Sous Windows, les fichiers tenus par l'application ne se lisent qu'après sa fermeture, plus bas.
+  expect(chercherEnClair([profil], [texte, orpheline, 'meetings.unsaved']).trouves).toEqual([]);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await app.close();
-  expect(lisibleDans(profil, texte)).toEqual([]);
+  expect(chercherEnClair([profil], [texte, orpheline, 'meetings.unsaved'])).toEqual({ trouves: [], tenus: [] });
   expect(readFileSync(join(profil, 'interface-preferences.json'), 'utf8')).toContain('projectos.ui.theme');
 
   // Puis clôture : préférences relues du disque, fichier à part retiré ; la note reprise est toujours proposée.
@@ -121,5 +111,5 @@ test('SAP-01 : une ancienne note reprise dans l’espace ne se lit plus dans les
   // Proposée à la date où elle a été écrite, pas à celle de sa reprise.
   await expect(reunion().locator('.meetings-recovered').first()).toContainText('01/12/2026');
   await app.close();
-  expect(lisibleDans(profil, texte)).toEqual([]);
+  expect(chercherEnClair([profil], [texte])).toEqual({ trouves: [], tenus: [] });
 });

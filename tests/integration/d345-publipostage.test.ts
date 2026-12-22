@@ -172,7 +172,7 @@ describe('génération en lot', () => {
     const first = await app.call('documents.get', { documentId: r.ids[0]! });
     const missing = first.versions[0]!.report!.missing;
     expect(missing).toEqual(expect.arrayContaining([expect.objectContaining({ slot: 'Adresse', reason: 'Cellule vide dans la liste' })]));
-    expect(readPart(first.versions[0]!.absolutePath)).toContain('Valeur absente');
+    expect(readPart(first.versions[0]!.absolutePath)).toContain('À compléter : ');
     // Régénération : la ligne de la liste est réappliquée, la donnée du projet est relue.
     const pr = await app.call('projects.get', { id: projectId });
     await app.call('projects.update', { id: projectId, rev: pr.project.rev, name: 'Refonte 2' });

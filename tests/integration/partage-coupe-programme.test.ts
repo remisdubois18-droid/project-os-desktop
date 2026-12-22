@@ -2,7 +2,8 @@
  * Le vrai programme des dossiers partagés, lancé à part. Un appel au disque qui ne revient pas est joué en gelant le programme (`SIGSTOP`) :
  * comme sur un serveur muet, il ne répond plus et l'ordre de s'arrêter ne le finit pas.
  */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build } from 'esbuild';
@@ -49,6 +50,33 @@ const partage = () => join(racine, 'partage');
 const depose = (nom: string, source: string) => dossiers.ask('A', partage(), 'depositNew', { source, dir: partage(), name: nom, mode: 0o640, create: false });
 
 describe('programme à part', () => {
+  it('petit fichier entier : posé, relu, remplacé seulement s’il est resté tel qu’il a été vu', async () => {
+    const path = join(partage(), 'cle.json');
+    const pose = (content: string, over: string | null) => dossiers.ask('A', partage(), 'writeSmallFile', { folder: partage(), path, content, over });
+    const lit = async (max = 1_024) => {
+      const lu = await dossiers.ask('A', partage(), 'readSmallFile', { path, max });
+      return lu instanceof Uint8Array ? Buffer.from(lu).toString('utf8') : lu;
+    };
+    const empreinte = (texte: string) => createHash('sha256').update(texte).digest('hex');
+    expect(await lit()).toBeNull();
+    expect(await pose('un « é »', null)).toBe('written');
+    expect(await lit()).toBe('un « é »');
+    expect(await lit(3)).toBe('unfit');
+    expect(await pose('deux', null)).toBe('changed');
+    expect(await pose('deux', empreinte('autre'))).toBe('changed');
+    expect(await lit()).toBe('un « é »');
+    expect(await pose('deux', empreinte('un « é »'))).toBe('written');
+    expect(await lit()).toBe('deux');
+    expect(readdirSync(join(partage(), '.project-os'))).toEqual([]);
+    rmSync(path);
+    expect(await pose('trois', empreinte('deux'))).toBe('changed');
+    writeFileSync(join(racine, 'ailleurs'), 'à quelqu’un');
+    symlinkSync(join(racine, 'ailleurs'), path);
+    expect(await lit()).toBe('unfit');
+    expect(await pose('trois', null)).toBe('changed');
+    expect(readFileSync(join(racine, 'ailleurs'), 'utf8')).toBe('à quelqu’un');
+  });
+
   it('dates, grands nombres et refus du système traversent intacts', async () => {
     const source = join(racine, 'source.bin');
     writeFileSync(source, 'bonjour');

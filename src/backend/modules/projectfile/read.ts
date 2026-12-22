@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { constants, type Stats } from 'node:fs';
 import { type FileHandle, lstat, open } from 'node:fs/promises';
 import { PosError } from '../../../core/contracts/errors';
-import { PROJECT_FILE_LIMITS, PROJECT_FILE_PHRASES, type ProjectFileHeader, type ProjectFileReason } from '../../../core/contracts/project-file';
+import { PROJECT_FILE_LIMITS, PROJECT_FILE_PHRASES, type ProjectFileHeader, type ProjectFileLimits, type ProjectFileReason } from '../../../core/contracts/project-file';
 import type { SignerJudgement } from '../../../core/contracts/project-signature';
 import { canResume } from '../../../core/domain/project-signature';
 import { parseProjectFileHeader } from '../../../core/domain/project-file';
@@ -125,6 +125,8 @@ export interface ReadFile {
   /** Corps décodé du JSON, pas encore jugé. */
   bodyValue: unknown;
   bodySha256: string;
+  /** Bornes de ce contenu quand ce ne sont pas celles d'un fichier d'échange (copie déposée dans le dossier du projet). */
+  limits?: ProjectFileLimits;
 }
 
 export interface ReadHeader {
@@ -194,14 +196,59 @@ export async function readProjectFile(path: string, judge: HeaderJudge, limits: 
     if (after.size !== st.size || after.mtimeMs !== st.mtimeMs) throw fileError('unreadable_source');
     const bodySha256 = hash.digest('hex');
     if (bodySha256 !== header.body.sha256) throw fileError('altered');
-    let bodyValue: unknown;
-    try {
-      bodyValue = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body));
-    } catch {
-      throw fileError('hostile');
-    }
-    return { size: st.size, header, signer, bodyValue, bodySha256 };
+    return { size: st.size, header, signer, bodyValue: decodeBody(body), bodySha256 };
   } finally {
     await handle.close();
   }
+}
+
+function decodeBody(body: Uint8Array): unknown {
+  try {
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body));
+  } catch {
+    throw fileError('hostile');
+  }
+}
+
+/** Valeurs par ligne au plus, toutes tables comprises, et place laissée à la méthode et à la liste des fichiers. */
+const VALUES_PER_ROW = 64;
+const OTHER_CONTAINERS = 1_000_000;
+
+/**
+ * Compte les listes, les objets et les valeurs hors des textes, avant de décoder : un corps d'une taille permise mais fait de millions de
+ * listes vides prendrait sinon des gigaoctets et figerait l'application.
+ */
+function tooManyValues(body: Uint8Array, limits: ProjectFileLimits): boolean {
+  let containers = 0;
+  let commas = 0;
+  let inText = false;
+  for (let i = 0; i < body.length; i++) {
+    const c = body[i];
+    if (inText) {
+      if (c === 0x5c) i++;
+      else if (c === 0x22) inText = false;
+    } else if (c === 0x22) inText = true;
+    else if (c === 0x2c) commas++;
+    else if (c === 0x5b || c === 0x7b) containers++;
+  }
+  return containers > limits.rowsTotal + OTHER_CONTAINERS || commas > limits.rowsTotal * VALUES_PER_ROW;
+}
+
+/**
+ * Même lecture qu'au-dessus, d'un contenu déjà en mémoire : la copie d'un projet, une fois déchiffrée. `admit` lève si le signataire ne
+ * convient pas ; comme pour un fichier, le corps n'est regardé qu'ensuite.
+ */
+export function readProjectFileBytes(data: Uint8Array, judge: HeaderJudge, limits: ProjectFileLimits, admit: (judgement: SignerJudgement, header: ProjectFileHeader) => void = requireResumable): ReadFile {
+  if (data.length > limits.fileBytes) throw fileError('too_big');
+  const parsed = parseProjectFileHeader(data, limits);
+  if (!parsed.ok) throw fileError(parsed.reason);
+  const header = parsed.header;
+  const signer = judge(header);
+  admit(signer, header);
+  const body = data.subarray(parsed.headerBytes + 1);
+  if (body.length < header.body.bytes) throw fileError('truncated');
+  const bodySha256 = createHash('sha256').update(body).digest('hex');
+  if (body.length > header.body.bytes || bodySha256 !== header.body.sha256) throw fileError('altered');
+  if (tooManyValues(body, limits)) throw fileError('hostile');
+  return { size: data.length, header, signer, bodyValue: decodeBody(body), bodySha256, limits };
 }
