@@ -94,6 +94,19 @@ describe('BAO-4 : saisie des temps', () => {
     expect((await app.call('people.list')).people.map((p) => p.name)).toEqual(['Claire', 'Paul']);
   });
 
+  it('« moi » est la fiche marquée, même sous un autre nom que le profil ; sans marque, la fiche au nom du profil', async () => {
+    const a = await action(alpha, 'Migration', { charge: 2 });
+    const profil = (await app.call('profile.get')).name;
+    await app.call('people.add', { name: profil });
+    expect((await week()).self?.name).toBe(profil);
+    await app.call('people.setMe', { id: claire });
+    const w = await week();
+    expect(w.self).toEqual({ id: claire, name: 'Claire' });
+    expect(w.person).toEqual({ id: claire, name: 'Claire' });
+    await app.call('timesheets.set', { projectId: alpha, entries: [{ itemId: a.id, day: MON, quantity: 1 }] });
+    expect(entries().map((e) => e.person_id)).toEqual([claire]);
+  });
+
   it('refus : type sans charge, élément d’un autre projet, élément inconnu, personne hors liste, date impossible, case en double — rien n’est écrit', async () => {
     const a = await action(alpha, 'Migration', { charge: 2 });
     const other = await action(beta, 'Ailleurs', { charge: 2 });
