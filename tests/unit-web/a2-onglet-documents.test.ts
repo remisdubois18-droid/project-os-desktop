@@ -25,7 +25,7 @@ describe('état vide', () => {
   it('titre conservé (documents.spec.ts le cherche), phrase exacte, les deux gestes', () => {
     const html = render();
     expect(html).toContain('Aucun document pour l’instant');
-    expect(plain(html)).toContain(BODY.replace(/’/g, '’'));
+    expect(plain(html)).toContain(BODY);
     expect(html).toContain('Générer un document');
     expect(html).toContain('Ajouter un document…');
   });

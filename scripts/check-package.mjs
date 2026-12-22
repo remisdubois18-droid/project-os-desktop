@@ -671,9 +671,13 @@ export function inspectExtraResources(dir, { win = false, required = false, mode
  */
 export function inspectSherpaLibrary(engine, library = SHERPA_WINDOWS.library) {
   const rel = `node_modules/sherpa-onnx-win-x64/${library.name}`;
-  const path = join(engine, rel);
-  if (!existsSync(path) || !statSync(path).isFile()) return [`resources/engine/${rel} : bibliothèque absente (node scripts/fetch-local-stt.mjs).`];
-  if (sha256(readFileSync(path)) !== library.sha256) return [`resources/engine/${rel} : la construction officielle sans synthèse de la parole est attendue (SHERPA_WINDOWS de scripts/fetch-local-stt.mjs).`];
+  let content;
+  try {
+    content = readFileSync(join(engine, rel));
+  } catch {
+    return [`resources/engine/${rel} : bibliothèque absente (node scripts/fetch-local-stt.mjs).`];
+  }
+  if (sha256(content) !== library.sha256) return [`resources/engine/${rel} : la construction officielle sans synthèse de la parole est attendue (SHERPA_WINDOWS de scripts/fetch-local-stt.mjs).`];
   return [];
 }
 
