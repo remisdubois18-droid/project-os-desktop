@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFile
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { noteMethod } from '../fixtures/documents/method';
-import { launch, sandbox, shot } from './app';
+import { launch, reglagesDuPoste, sandbox, shot } from './app';
 import { autresGestes } from './helpers/autres-gestes';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
@@ -142,6 +142,25 @@ test('un projet dans son dossier : choisir, travailler, dossier absent, fichier 
     await card(page).getByRole('button', { name: 'Retrouver le dossier…' }).click();
     await expect(card(page)).toContainText('Dossier joignable');
     expect(inFolder()).toEqual(['Ma note.txt']);
+
+    // 5 bis. Réglages d'un poste qui n'a jamais accepté ce dossier : il n'est pas contacté avant l'accord de la personne.
+    await app.close();
+    for (const name of ['settings.json', 'settings.copie.json']) {
+      const file = join(reglagesDuPoste(other), name);
+      writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), projectFolders: {} }));
+    }
+    ({ app, page } = await launch(other));
+    await api(page, 'workspace.open', { directory: restored, password: PASSWORD });
+    await page.reload();
+    await openSheet(page);
+    await expect(card(page)).toContainText('Dossier à confirmer');
+    await shot(page, 'd485-dossier-a-confirmer');
+    await card(page).getByRole('button', { name: 'Utiliser ce dossier' }).click();
+    const agree = page.getByRole('dialog', { name: 'Utiliser ce dossier ?' });
+    await expect(agree).toContainText(folder);
+    await agree.getByRole('button', { name: 'Utiliser ce dossier' }).click();
+    await expect(card(page)).toContainText('Dossier joignable');
+    await stubDialogs(app, { open: folder });
 
     // 6. Sauvegarde, dossier présent : rien à signaler. Puis retour dans l'Espace de travail : seul le fichier de la personne reste.
     await backUp(app, page, join(s.root, 'avec-dossier.posbackup'));

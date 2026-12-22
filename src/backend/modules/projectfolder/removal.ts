@@ -8,10 +8,9 @@ import { PROJECT_FOLDER_CAUSES, PROJECT_FOLDER_DIRS, PROJECT_FOLDER_MARKER, type
 import type { FolderRemovalReport, ProjectFilesDir } from '../../workspace/project-folders';
 import type { FolderAccess } from './access';
 import { contentOf, COPY_HOOKS, requirePlain, within } from './files-io';
-import { locationOf } from './location';
 import { TEMP_SUFFIX } from '../../util/files';
 import { isAbsent, readMarker } from './marker';
-import { isExpected, probeProjectFolder } from './probe';
+import { isExpected } from './probe';
 
 export interface FolderTarget {
   project_id: string;
@@ -39,14 +38,14 @@ export interface Cleared {
 }
 
 /** Le dossier peut répondre plus tard ; pour les autres causes, il n'y a plus rien que l'on puisse y retirer. */
-export const mayComeBack = (cause: ProjectFolderCause): boolean => ['location', 'noAnswer', 'notChecked', 'noAccess', 'noWrite', 'notAFolder', 'full'].includes(cause);
+export const mayComeBack = (cause: ProjectFolderCause): boolean => ['otherStation', 'location', 'noAnswer', 'notChecked', 'noAccess', 'noWrite', 'notAFolder', 'full'].includes(cause);
 
 const entries = (path: string): Promise<string[]> => within(readdir(path)).catch(() => []);
 
 /** `whole` : retire aussi la fiche et les sous-dossiers vides ; `unlessEdited` : seulement si aucun fichier n'a été modifié. */
 export async function clearFolder(access: FolderAccess, target: FolderTarget, files: readonly PlacedFile[], whole: boolean, unlessEdited = false): Promise<Cleared> {
   const expected = access.expected(target);
-  const cause = await probeProjectFolder(access.gate, { folder: target.folder, real: target.real_folder }, expected, locationOf(access.s.info.directory), false);
+  const cause = await access.contact(target, false);
   const out: Cleared = { cause, left: [], again: [], edited: [], others: 0 };
   if (cause !== null) return out;
   for (const f of files) {
@@ -93,6 +92,28 @@ export async function clearFolder(access: FolderAccess, target: FolderTarget, fi
   return out;
 }
 
+/**
+ * Projet effacé : sa carte n'existe plus, aucune phrase ne peut y renvoyer. Une autre cause garde la sienne, qui ne parle que du lecteur,
+ * du serveur ou des droits.
+ */
+const ERASED: Partial<Record<ProjectFolderCause, string>> = {
+  otherStation: 'Il a été choisi sur un autre ordinateur, et Project OS ne l’a pas contacté.',
+  markerNewer: 'Sa fiche vient d’une version plus récente de Project OS.',
+  markerDamaged: 'Sa fiche est illisible : rien ne prouve plus qu’il est à ce projet.',
+  linkedDir: 'Un lien ou un fichier y occupe la place d’un sous-dossier de Project OS.',
+  noMarker: 'Il n’a plus sa fiche : rien ne prouve plus qu’il est à ce projet.',
+  otherProject: 'C’est maintenant le dossier d’un autre projet.',
+  otherFolder: 'Il a été repris par un autre Espace de travail, ou remplacé.',
+};
+
+/** Pourquoi les fichiers sont restés, et ce que la personne peut faire ; `again` : Project OS réessaiera. */
+function explain(cause: ProjectFolderCause, folder: string, erased: boolean, again: boolean): string {
+  const left = `Les fichiers du dossier « ${folder} » n’ont pas été retirés.`;
+  if (cause === 'gone') return `${left} Il n’est plus à sa place : remettez-l’y, ou effacez-le vous-même.`;
+  const why = (erased ? ERASED[cause] : undefined) ?? PROJECT_FOLDER_CAUSES[cause].message;
+  return `${left} ${why}${again ? '' : ' Si ces fichiers sont bien ceux du projet, effacez-les vous-même.'}`;
+}
+
 interface RemovalRow extends FolderTarget {
   id: string;
   files: string;
@@ -116,10 +137,11 @@ async function removeAll(access: FolderAccess): Promise<FolderRemovalReport[]> {
   for (const row of s.db.all<RemovalRow>('SELECT *, of_project AS project_id FROM project_folder_removals ORDER BY rowid')) {
     const done = await clearFolder(access, row, JSON.parse(row.files) as PlacedFile[], row.whole === 1);
     // Un effacement demandé n'est pas oublié parce que le dossier a été renommé ou déplacé : il peut reprendre sa place.
-    const again = done.cause === null ? done.left.length > 0 : done.cause === 'gone' || mayComeBack(done.cause);
+    // Projet effacé, dossier jamais accepté ici : plus aucune carte ne permettra de l'accepter.
+    const erased = s.db.get('SELECT 1 AS x FROM projects WHERE id = ?', row.project_id) === undefined;
+    const again = done.cause === null ? done.left.length > 0 : done.cause === 'gone' || (mayComeBack(done.cause) && !(erased && done.cause === 'otherStation'));
     let message: string | null = null;
-    if (done.cause === 'gone') message = `Les fichiers du dossier n’ont pas été retirés : « ${row.folder} » n’est plus à sa place. Remettez-le à sa place, ou effacez-le vous-même.`;
-    else if (done.cause !== null) message = `Les fichiers du dossier n’ont pas été retirés. ${PROJECT_FOLDER_CAUSES[done.cause].message}`;
+    if (done.cause !== null) message = explain(done.cause, row.folder, erased, again);
     else if (done.left.length > 0) message = `Des fichiers n’ont pas pu être retirés du dossier : ${done.left.join(', ')}.`;
     if (message !== null && again) message += ' Project OS réessaiera à la prochaine ouverture de l’Espace de travail.';
     reports.push({ projectId: row.project_id, folder: row.folder, message, others: done.others });

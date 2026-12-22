@@ -325,6 +325,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'projectfolder.findFile',
   'projectfolder.settle',
   'projectfolder.relocate',
+  'projectfolder.accept',
   'projectfolder.restoreMarker',
   'projectfolder.recover',
   // Même dossier : la copie de travail effacée y est recréée depuis la dernière version, sans changer le document.

@@ -256,6 +256,7 @@ describe('états', () => {
     await attach(other, dir('Piscine'));
     // L'emplacement réel compte, pas le texte : le dossier muet est joué sur un autre serveur que celui de l'autre projet.
     app.requireSession().db.run('UPDATE project_folders SET real_folder = ? WHERE project_id = ?', '/mnt/serveur-coupe/École', project);
+    await app.call('projectfolder.accept', { projectId: project });
     SHARED_FOLDER_RULES.probeMs = 40;
     let release: () => void = () => undefined;
     PROBE_HOOKS.before = (f) => (f === folder ? new Promise((done) => (release = done)) : Promise.resolve());

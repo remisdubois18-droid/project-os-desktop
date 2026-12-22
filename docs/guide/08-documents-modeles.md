@@ -539,6 +539,7 @@ donner un dossier, où vous voulez : sur le PC, sur un serveur ou dans un dossie
 | Ce que vous voyez | Que faire |
 | --- | --- |
 | **Dossier injoignable** | Branchez le lecteur ou rétablissez la connexion, puis **Réessayer**. Rien n’est écrit ailleurs en attendant. |
+| **Dossier à confirmer** | Il a été choisi sur un autre ordinateur. Si vous le reconnaissez : **Utiliser ce dossier**. Sinon, ne l’acceptez pas : il n’est pas contacté. |
 | **Dossier introuvable** | Le dossier a été déplacé ou renommé : **Retrouver le dossier…**. Il est perdu : **Reprendre sans le dossier…**. |
 | **Fichier introuvable** | **Retrouver le fichier…** s’il a été renommé, **Le recréer** s’il a été effacé. |
 | **Déplacement arrêté** | **Reprendre** ou **Annuler le déplacement**. Vos documents sont toujours là. |
@@ -553,6 +554,7 @@ dossier revient, **Retrouver le dossier…** le rattache.
 absent, elle se fait quand même et le projet est nommé. Après une restauration, choisissez **Retrouver le dossier…**.
 
 **Effacement définitif du projet.** Project OS efface les fichiers qu’il a posés dans le dossier. Les vôtres y restent.
+Un ancien dossier quitté par **Reprendre sans le dossier…** garde ses fichiers : effacez-les vous-même.
 
 ## Ranger les documents dans un dossier partagé de l’entreprise
 

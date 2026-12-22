@@ -18,10 +18,8 @@ import { newSetAsideFolder, SET_ASIDE_DIR } from '../../workspace/orphan-files';
 import type { ProjectFilesDir } from '../../workspace/project-folders';
 import { blocksReading, type FolderAccess } from './access';
 import { contentOf, copyChecked, explainCopy, moveAside, requirePlain, stampSync, within, type Content } from './files-io';
-import { locationOf } from './location';
 import { codeOf, temporaryIn } from './marker';
 import { editorLocksOf, freeName, nameKey } from './names';
-import { probeProjectFolder } from './probe';
 import { clearFolder, mayComeBack, type FolderTarget } from './removal';
 import { trackedFiles, type TrackedFile } from './tracked';
 
@@ -82,7 +80,7 @@ export class FolderMoves {
     if (row === null) return null;
     const plan = this.plan(projectId);
     const total = row.step === 'switched' ? plan.length : Math.max(plan.length, trackedFiles(this.s, projectId).length);
-    return { direction: row.direction, step: row.step, folder: row.folder, running, done: row.step === 'switched' ? 0 : plan.filter((f) => f.state !== 'planned').length, total };
+    return { direction: row.direction, step: row.step, folder: row.folder, toConfirm: !this.access.accepted(row), running, done: row.step === 'switched' ? 0 : plan.filter((f) => f.state !== 'planned').length, total };
   }
 
   begin(row: Omit<MoveRow, 'step' | 'started_at'>): void {
@@ -148,8 +146,8 @@ export class FolderMoves {
     this.asides.delete(projectId);
     try {
       if (row.step === 'copying') {
-        await this.refuseOpened(this.openable(projectId, row.direction));
         await this.requireFolder(row, row.direction === 'out');
+        await this.refuseOpened(this.openable(projectId, row.direction));
         if (row.direction === 'out') await this.copyOut(row);
         else await this.copyBack(row);
         this.access.forget(projectId, row.direction === 'out');
@@ -162,7 +160,7 @@ export class FolderMoves {
   }
 
   private async requireFolder(row: MoveRow, write: boolean): Promise<void> {
-    const cause = await probeProjectFolder(this.access.gate, { folder: row.folder, real: row.real_folder }, this.access.expected(row), locationOf(this.s.info.directory), write);
+    const cause = await this.access.contact(row, write);
     this.host.requireOpen();
     if (write ? cause !== null : blocksReading(cause)) throw new PosError('NOT_FOUND', PROJECT_FOLDER_CAUSES[cause!].message, { reason: 'notReachable', cause, folder: row.folder });
   }

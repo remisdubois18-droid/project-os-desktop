@@ -14,6 +14,7 @@ import { isWithinDirectory } from '../util/paths';
 import { refuseBroadFolder } from '../util/system-folders';
 import { DOCUMENTS_FILES_PREFIX, EXCLUDED_DOCUMENTS_META } from './integrity';
 import { workspacePaths } from './layout';
+import type { AcceptedFolders } from './project-folders';
 
 /**
  * Contrôle d'un dossier proposé pour un espace **pas encore ouvert** (restauration, jonction d'équipe) : mêmes règles que
@@ -68,4 +69,19 @@ export function folderHoldsDocument(folder: string, relativePath: string): boole
   } catch {
     return false;
   }
+}
+
+/** Dossiers de projet acceptés sur ce poste pour un espace (D-485), dans les réglages du poste. */
+export function stationProjectFolders(settings: AppSettingsStore, workspaceId: string): AcceptedFolders {
+  return {
+    has: (f) => {
+      const known = settings.get().projectFolders[workspaceId]?.[f.folder_id];
+      return known !== undefined && known.folder === f.folder && known.real === f.real_folder;
+    },
+    accept: (f, inUse) =>
+      void settings.update((draft) => {
+        const kept = Object.entries(draft.projectFolders[workspaceId] ?? {}).filter(([id]) => inUse.has(id));
+        draft.projectFolders[workspaceId] = { ...Object.fromEntries(kept), [f.folder_id]: { folder: f.folder, real: f.real_folder } };
+      }),
+  };
 }

@@ -54,9 +54,31 @@ export interface ProjectFolderAccess {
   backupDone(projects: readonly FolderBackupReport[]): void;
   /** Termine les retraits demandés par un effacement définitif. */
   finishRemovals(): Promise<FolderRemovalReport[]>;
-  /** Dossiers des projets sur ce poste (ouverture d'un fichier par le système). */
+  /** Dossiers des projets acceptés sur ce poste (ouverture d'un fichier par le système). */
   folders(): string[];
 }
+
+/** Un dossier tel que la base le connaît : son identifiant et ses deux chemins (choisi, réel). */
+export interface KnownFolder {
+  folder_id: string;
+  folder: string;
+  real_folder: string;
+}
+
+/**
+ * Dossiers acceptés sur ce poste, gardés dans ses réglages. Les autres ne sont jamais contactés : sous Windows, le seul fait de joindre un
+ * serveur inconnu lui donne de quoi chercher le mot de passe du compte.
+ */
+export interface AcceptedFolders {
+  has(folder: KnownFolder): boolean;
+  /** Accepte un dossier ; oublie ceux de cet espace dont l'identifiant n'est plus dans `inUse`. */
+  accept(folder: KnownFolder, inUse: ReadonlySet<string>): void;
+}
+
+const accepted = new WeakMap<Db, AcceptedFolders>();
+export const attachAcceptedFolders = (db: Db, folders: AcceptedFolders): void => void accepted.set(db, folders);
+/** `null` : base ouverte sans réglages de poste ; aucun dossier n'y est accepté. */
+export const acceptedFoldersOf = (db: Db): AcceptedFolders | null => accepted.get(db) ?? null;
 
 const accesses = new WeakMap<Db, ProjectFolderAccess>();
 export const attachProjectFolders = (db: Db, access: ProjectFolderAccess): void => void accesses.set(db, access);

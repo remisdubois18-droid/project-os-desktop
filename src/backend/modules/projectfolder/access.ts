@@ -12,7 +12,7 @@ import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdi
 import { join } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { PROJECT_FOLDER_CAUSES, PROJECT_FOLDER_DIRS, PROJECT_FOLDER_MARKER, PROJECT_FOLDER_MARKER_MAX_BYTES, parseProjectFolderMarker, type MarkerReading, type ProjectFolderCause } from '../../../core/contracts/project-folder';
-import type { FolderBackup, FolderBackupReport, FolderRemovalReport, ProjectFilePlace, ProjectFilesDir, ProjectFolderAccess } from '../../workspace/project-folders';
+import { acceptedFoldersOf, type FolderBackup, type FolderBackupReport, type FolderRemovalReport, type KnownFolder, type ProjectFilePlace, type ProjectFilesDir, type ProjectFolderAccess } from '../../workspace/project-folders';
 import type { WorkspaceSession } from '../../workspace/session';
 import { settledBackup } from './backup';
 import { locationOf, type LocationGate } from './location';
@@ -104,6 +104,22 @@ export class FolderAccess implements ProjectFolderAccess {
 
   /* ------------------------------------------------------------------ Contrôles */
 
+  accepted(folder: KnownFolder): boolean {
+    return acceptedFoldersOf(this.s.db)?.has(folder) ?? false;
+  }
+
+  /** La personne vient de montrer ou d'accepter ce dossier sur ce poste. */
+  accept(folder: KnownFolder): void {
+    const inUse = this.s.db.all<{ id: string }>('SELECT folder_id AS id FROM project_folders UNION SELECT folder_id FROM project_folder_moves UNION SELECT folder_id FROM project_folder_removals');
+    acceptedFoldersOf(this.s.db)?.accept(folder, new Set(inUse.map((f) => f.id)));
+  }
+
+  /** Seule façon de joindre un dossier écrit dans la base : jamais s'il n'a pas été accepté sur ce poste. */
+  contact(target: KnownFolder & Pick<FolderRow, 'project_id'>, write: boolean): Promise<ProjectFolderCause | null> {
+    if (!this.accepted(target)) return Promise.resolve('otherStation');
+    return probeProjectFolder(this.gate, { folder: target.folder, real: target.real_folder }, this.expected(target), locationOf(this.s.info.directory), write);
+  }
+
   /** Contrôle demandé maintenant. `wanted` : avec l'essai d'écriture ; sinon le dernier essai connu reste valable. */
   async probe(row: FolderRow, wanted: boolean): Promise<ProjectFolderCause | null> {
     // Repris sur un autre poste : l'état se lit encore, sans rien essayer d'écrire.
@@ -111,7 +127,7 @@ export class FolderAccess implements ProjectFolderAccess {
     const key = `${row.folder_id}:${row.folder}:${write}`;
     const running = this.pending.get(key);
     if (running) return running;
-    const run = probeProjectFolder(this.gate, { folder: row.folder, real: row.real_folder }, this.expected(row), locationOf(this.s.info.directory), write)
+    const run = this.contact(row, write)
       .then((cause) => {
         const readable = !blocksReading(cause);
         this.known.set(row.project_id, { cause: readable ? null : cause, at: Date.now() });
@@ -211,7 +227,7 @@ export class FolderAccess implements ProjectFolderAccess {
   }
 
   folders(): string[] {
-    return this.rows().map((r) => r.folder);
+    return this.rows().filter((r) => this.accepted(r)).map((r) => r.folder);
   }
 
   /* ------------------------------------------------------------------ Sauvegarde et effacement */
