@@ -18,7 +18,6 @@ const repeat = (over: Partial<CardRepeatRecord> = {}): CardRepeatRecord => ({ id
 const ui = (over: Partial<AutomationsUi> = {}, state: Partial<AutomationState> = {}): AutomationsUi =>
   ({
     writable: true,
-    manage: true,
     state: { projectId: P, paused: false, buttons: [], runs: [], dueRepeats: [], dueOccurrences: [], cardRepeats: [], ...state },
     templateTitle: () => '<b>Point hebdo</b>',
     columnLabel: () => 'En cours',
@@ -69,8 +68,8 @@ describe('section « Cartes qui se répètent »', () => {
     expect(out).not.toContain(M.REPEAT_EDIT);
   });
 
-  it('lecture seule (sans droit, projet clos…) : on lit les répétitions, rien ne se règle', () => {
-    const out = render(ui({ manage: false }, { cardRepeats: [repeat()] }));
+  it('lecture seule (projet clos…) : on lit les répétitions, rien ne se règle', () => {
+    const out = render(ui({ writable: false }, { cardRepeats: [repeat()] }));
     expect(out).toContain('Chaque semaine');
     expect(out).not.toContain(M.REPEAT_NEW);
     expect(out).not.toContain(M.REPEAT_EDIT);

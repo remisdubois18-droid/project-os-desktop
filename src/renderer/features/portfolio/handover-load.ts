@@ -3,10 +3,8 @@
  * `slip-load.ts` : l'écran les branche sur l'application (`screenHandoverReads`, appels directs), les essais sur un
  * serveur réel ou sur des réponses écrites. Aucune écriture.
  *
- * Tous les projets que le compte liste (actifs, clos, archivés ; copies comprises) : fiche et méthode, éléments lus, parts d'affectation. Un projet
- * dont la lecture est refusée (droit absent : rien n'est appelé) n'est ni nommé ni compté ; un projet que le compte ne lit qu'en partie (droit
- * « selon l'élément » : rien n'est appelé, aucun refus inscrit) est compté, jamais nommé, ses éléments jamais comptés ; un projet dont la lecture
- * échoue est compté, jamais nommé. La règle est celle du noyau (`handoverPlan`) : l'écran ne trie rien lui-même.
+ * Tous les projets listés (actifs, clos, archivés ; copies comprises) : fiche et méthode, éléments, parts d'affectation. Un projet dont la
+ * lecture échoue est compté, jamais nommé. La règle est celle du noyau (`handoverPlan`) : l'écran ne trie rien lui-même.
  */
 import type { ProjectResources } from '../../../core/contracts/api/resources';
 import type { PeopleState } from '../../../core/contracts/api/people';
@@ -18,21 +16,18 @@ import { directoryOf } from '../../../core/people';
 import { handoverPlan, type HandoverPlan, type HandoverProjectInput } from '../../../core/resources/handover';
 import { call } from '../../api/client';
 
-/**
- * Lectures d'une relève. `null` : non lue (droit absent, rien d'appelé) ; `'partial'` : droit « selon l'élément », rien d'appelé ; une exception :
- * lecture en échec.
- */
+/** Lectures d'une relève ; une exception : lecture en échec. */
 export interface HandoverReads {
-  projects(): Promise<Project[] | null>;
-  project(projectId: string): Promise<{ project: Project; def: MethodDefinition } | null | 'partial'>;
-  items(projectId: string): Promise<Item[] | null | 'partial'>;
-  /** Parts d'affectation du projet (`resources.project`) ; `null` : non lues. */
-  resources(projectId: string): Promise<ProjectResources | null>;
-  /** Liste des personnes (`people.list`), pour reconnaître les noms approchants comme la charge partagée ; absente ou `null` : non lue. */
-  people?(): Promise<PeopleState | null>;
+  projects(): Promise<Project[]>;
+  project(projectId: string): Promise<{ project: Project; def: MethodDefinition }>;
+  items(projectId: string): Promise<Item[]>;
+  /** Parts d'affectation du projet (`resources.project`). */
+  resources(projectId: string): Promise<ProjectResources>;
+  /** Liste des personnes (`people.list`), pour reconnaître les noms approchants comme la charge partagée ; absente : non lue. */
+  people?(): Promise<PeopleState>;
 }
 
-/** Lectures de l'écran : appels directs (V1 sans comptes ni droits, D-428). */
+/** Lectures de l'écran : appels directs. */
 export function screenHandoverReads(): HandoverReads {
   return {
     projects: () => call('projects.list', { status: [...PROJECT_STATUSES] }),
@@ -46,53 +41,41 @@ export function screenHandoverReads(): HandoverReads {
   };
 }
 
-/** Liste des personnes (`people.list`, droit lu sans trace) : noms, ou `null` si elle ne se lit pas (saisie libre, avec avertissement). */
-export async function loadPeopleNames(read: () => Promise<PeopleState | null> = () => call('people.list', undefined)): Promise<string[] | null> {
+/** Liste des personnes (`people.list`) : noms, ou `null` si elle ne se lit pas (saisie libre, avec avertissement). */
+export async function loadPeopleNames(read: () => Promise<PeopleState> = () => call('people.list', undefined)): Promise<string[] | null> {
   try {
-    const list = await read();
-    return list ? list.people.map((p) => p.name) : null;
+    return (await read()).people.map((p) => p.name);
   } catch {
     return null;
   }
 }
 
-/** `failed` : projets dont la lecture a échoué ; `partial` : projets lus en partie seulement (non listés). Jamais nommés. */
-export type HandoverLoad = { kind: 'ok'; plan: HandoverPlan; failed: number; partial: number } | { kind: 'failed' };
+/** `failed` : projets dont la lecture a échoué, jamais nommés. */
+export type HandoverLoad = { kind: 'ok'; plan: HandoverPlan; failed: number } | { kind: 'failed' };
 
 export const LOAD_FAILED = 'La liste des projets ne se lit pas : la relève ne peut pas être préparée.';
 export const failedText = (n: number): string | null =>
   n === 0 ? null : `${plural(n, 'projet ne s’est pas lu : ses actions ne sont pas listées.', 'projets ne se sont pas lus : leurs actions ne sont pas listées.')}`;
 
-export const partialText = (n: number): string | null =>
-  n === 0
-    ? null
-    : `${plural(n, 'projet que vous ne lisez qu’en partie n’est pas listé : ses actions ne sont pas proposées.', 'projets que vous ne lisez qu’en partie ne sont pas listés : leurs actions ne sont pas proposées.')}`;
-
 /** Lit les projets et prépare la relève de `person`. Ne lève jamais. */
 export async function loadHandover(reads: HandoverReads, person: string): Promise<HandoverLoad> {
-  let list: Project[] | null;
+  let list: Project[];
   try {
     list = await reads.projects();
   } catch {
-    list = null;
+    return { kind: 'failed' };
   }
-  if (!list) return { kind: 'failed' };
   const inputs: HandoverProjectInput[] = [];
   let failed = 0;
-  let partial = 0;
   for (const p of list) {
     if (p.deletedAt) continue;
     try {
       const d = await reads.project(p.id);
-      if (d === 'partial') partial += 1;
-      if (!d || d === 'partial') continue;
       const items = await reads.items(p.id);
-      if (items === 'partial') partial += 1;
-      if (!items || items === 'partial') continue;
       let parts: HandoverProjectInput['parts'] = null;
       try {
         const res = await reads.resources(p.id);
-        parts = res ? res.items.flatMap((i) => i.parts.filter((x) => x.name === person).map((x) => ({ itemId: i.itemId, percent: x.percent }))) : null;
+        parts = res.items.flatMap((i) => i.parts.filter((x) => x.name === person).map((x) => ({ itemId: i.itemId, percent: x.percent })));
       } catch {
         parts = null;
       }
@@ -107,5 +90,5 @@ export async function loadHandover(reads: HandoverReads, person: string): Promis
   } catch {
     people = null;
   }
-  return { kind: 'ok', plan: handoverPlan(person, inputs, people ? directoryOf(people) : null), failed, partial };
+  return { kind: 'ok', plan: handoverPlan(person, inputs, people ? directoryOf(people) : null), failed };
 }

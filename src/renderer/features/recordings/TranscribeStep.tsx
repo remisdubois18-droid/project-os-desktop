@@ -37,8 +37,6 @@ export interface Choice {
 export interface TranscribeViewProps {
   fileName: string;
   access: Access;
-  /** Le compte peut lancer une transcription (droit d'écriture) ; sinon une phrase le dit, rien n'est caché derrière une erreur. */
-  canWrite: boolean;
   /** Affiche la ligne d'état du moteur (la carte de la rubrique) ; le panneau la montre une fois en haut. */
   showEngine: boolean;
   engine: EngineView;
@@ -77,7 +75,7 @@ export function TranscribeView(p: TranscribeViewProps) {
   const uid = useId();
   const choice = p.choices.find((c) => c.id === p.choiceId) ?? p.choices[0];
   const local = !choice || choice.embedded;
-  const closed = p.access !== 'ok' || !p.canWrite;
+  const closed = p.access !== 'ok';
   const working = p.phase === 'engine' || p.phase === 'sound' || p.phase === 'running';
   const disabled = closed || p.busy || working;
   return (
@@ -90,11 +88,6 @@ export function TranscribeView(p: TranscribeViewProps) {
       {p.access === 'meeting_cancelled' && (
         <p className="small muted" role="status" data-meeting-cancelled>
           Réunion annulée : lecture seule.
-        </p>
-      )}
-      {!p.canWrite && p.access === 'ok' && (
-        <p className="small muted" role="status">
-          Votre compte ne peut pas lancer de transcription ici.
         </p>
       )}
       {p.showEngine && <EngineStatusView view={p.engine} />}
@@ -271,14 +264,12 @@ export function FailureBox({ failure }: { failure: FailureView }) {
 export function TranscribeStep({
   rec,
   access,
-  canWrite,
   captureSeconds,
   showEngine,
   onChanged,
 }: {
   rec: RecordingSummary;
   access: Access;
-  canWrite: boolean;
   /** Durée connue d'une capture du micro (secondes) ; `null` pour un fichier importé (connue après la préparation du son). */
   captureSeconds: number | null;
   showEngine: boolean;
@@ -289,8 +280,8 @@ export function TranscribeStep({
   const configsQ = useQuery(() => call('providers.list', undefined), []);
   const measuresQ = useQuery(() => call('recordings.measures', {}), []);
   const online = (configsQ.data ?? []).filter((c) => c.enabled && c.capability === 'transcription' && !c.embedded);
-  // État illisible pour ce compte (droit de lecture absent) : une connexion du moteur du poste déjà activée, visible dans la
-  // liste des fournisseurs, suffit pour proposer la transcription sur ce poste ; sinon rien n'est supposé.
+  // Lecture de l'état en échec : une connexion du moteur du poste déjà activée, visible dans la liste des fournisseurs, suffit
+  // pour proposer la transcription sur ce poste ; sinon rien n'est supposé.
   const activeLocal = (configsQ.data ?? []).find((c) => c.enabled && c.capability === 'transcription' && c.embedded);
   const engineState: LocalEngineState | null = engineQ.data ?? (activeLocal ? { state: 'ready', detail: '', configId: activeLocal.id } : null);
   const installed = !!engineState && engineState.state !== 'not_installed';
@@ -316,8 +307,7 @@ export function TranscribeStep({
   const mounted = useRef(true);
   const choice = choices.find((c) => c.id === choiceId) ?? choices[0];
   const local = !choice || choice.embedded;
-  const canPrepare = true;
-  const view = engineView(engineState ?? (engineQ.loading ? { state: 'to_prepare', detail: '', configId: null } : null), canPrepare);
+  const view = engineView(engineState ?? (engineQ.loading ? { state: 'to_prepare', detail: '', configId: null } : null));
 
   useEffect(() => {
     mounted.current = true;
@@ -464,7 +454,6 @@ export function TranscribeStep({
 
   const duration = durationNote(seconds, measuresQ.data?.medianRatio ?? null);
   const pv = progress ? progressView(progress) : null;
-  const noRight = !canWrite;
   const fresh = (id: string) => freshResults.add(id);
   return (
     <>
@@ -472,7 +461,6 @@ export function TranscribeStep({
       <TranscribeView
         fileName={rec.fileName}
         access={access}
-        canWrite={!noRight}
         showEngine={showEngine && !engineQ.loading}
         engine={view}
         choices={choices}
@@ -486,8 +474,8 @@ export function TranscribeStep({
         failure={failure}
         keptPartial={phase === 'cancelled' || phase === 'failed' ? keptPartialSentence(rec.transcripts, versionBefore.current) : null}
         online={local ? null : { preview, checked }}
-        busy={busy || noRight}
-        localUsable={!!engineState && engineState.state !== 'not_installed' && engineState.state !== 'model_missing' && (engineState.state === 'ready' || canPrepare)}
+        busy={busy}
+        localUsable={!!engineState && engineState.state !== 'not_installed' && engineState.state !== 'model_missing'}
         onChoice={(id) => (setChoiceId(id), setPreview(null), setChecked(false))}
         onLanguage={(c) => (setLanguage(c), setPreview(null), setChecked(false))}
         onTranscribe={() => void (local ? runLocal() : runOnline())}

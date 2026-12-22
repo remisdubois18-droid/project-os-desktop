@@ -1,7 +1,7 @@
 /**
  * Section « Méthodes » : galerie des méthodes en cartes (SM-12 : quatre chemins de création, rubriques, actions par version),
  * tableau de toutes les versions rangé sous « Plus d’options » (D-133), page d'une version avec sa liste « Versions » ;
- * consultation, création, édition, publication, fichiers de méthode. Chaque bouton lit son droit : sans droit, il est absent.
+ * consultation, création, édition, publication, fichiers de méthode.
  */
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ArchivedDraft, MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
@@ -22,11 +22,11 @@ import { ExportDialog, ImportDialog } from './PackDialogs';
 import { LibraryDialog } from './LibraryDialog';
 import { ElementPacksPage } from './ElementPacksPage';
 import { isLibraryKey, libraryEntry } from '../../../core/studio/library';
-import { buildGallery, GALLERY, versionRows, type CardAction, type GalleryCard, type GalleryRights, type PathId, type VersionRow } from '../../../core/studio/gallery';
-import { cardToken, MethodGallery, useCardContents, useGalleryRights } from './MethodGallery';
+import { buildGallery, GALLERY, galleryRights, versionRows, type CardAction, type GalleryCard, type PathId, type VersionRow } from '../../../core/studio/gallery';
+import { cardToken, MethodGallery, useCardContents } from './MethodGallery';
 import { ChangesAgainstPrevious } from './ChangesView';
 import { MethodVersions } from './MethodVersions';
-import { ArchivedDraftsSection, ArchiveVersionDialog, useCan } from './ArchiveDialogs';
+import { ArchivedDraftsSection, ArchiveVersionDialog } from './ArchiveDialogs';
 import { ABANDON_CATALOG_LABEL, abandonCatalogName, abandonConfirm } from './mots-methodes';
 import { ORIGIN_LABELS, STATUS_LABELS, STATUS_TONES } from './labels';
 import './studio.css';
@@ -40,25 +40,22 @@ type Screen = { kind: 'catalog' } | { kind: 'packs' } | { kind: 'view'; key: str
 
 const ORIGIN_ORDER = { builtin: 0, user: 1, imported: 2 } as const;
 
-const NOT_ALLOWED = 'Vous n’avez pas le droit de faire cela : demandez à un administrateur.';
+/** `core/studio/gallery.ts` demande encore des droits : tous les gestes sont offerts. */
+const EVERY_ACTION = galleryRights(() => true);
 
 /**
  * Page de lecture d'une version (audit du 21/12/2026, DSA-20 et NOV-14) : le titre, le résumé de la version, puis ses actions,
  * puis les blocs repliés (« Versions (N) », parties de la méthode, « Détails techniques »).
  *
  * Un seul bouton principal : « Utiliser pour un projet », offert comme le « Utiliser » de la galerie, c'est-à-dire sur une
- * version publiée et avec le droit de créer un projet (`rights.use`) ; il ouvre la création d'un projet avec cette méthode et
- * cette version déjà choisies (E13). Sinon (version archivée, brouillon, ou sans ce droit), aucun bouton principal : les
- * autres gestes restent secondaires.
+ * version publiée ; il ouvre la création d'un projet avec cette méthode et cette version déjà choisies (E13). Sinon (version
+ * archivée ou brouillon), aucun bouton principal : les autres gestes restent secondaires.
  */
-function VersionPage({ methodKey, version, methods, archivedDrafts, canViewArchived, rights, onBack, onOpen, onCreate, onExport, onUse }: {
+function VersionPage({ methodKey, version, methods, archivedDrafts, onBack, onOpen, onCreate, onExport, onUse }: {
   methodKey: string;
   version: string;
   methods: MethodVersionSummary[];
   archivedDrafts: ArchivedDraft[];
-  canViewArchived: boolean;
-  /** Droits de la page « Méthodes » (SM-12) : « Copier », « Nouvelle version » et « Exporter… » lisent le leur. */
-  rights: GalleryRights;
   onBack: () => void;
   /** Ouvre une autre version de la méthode, ou son brouillon, depuis la liste « Versions ». */
   onOpen: (screen: Screen) => void;
@@ -72,16 +69,11 @@ function VersionPage({ methodKey, version, methods, archivedDrafts, canViewArchi
   const summary = methods.find((m) => m.key === methodKey && m.version === version);
   const [archiving, setArchiving] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
-  // Archiver et restaurer une version : droits d'administration, lus sans trace ; sans droit, aucun bouton (REV-ST-3 (b)).
-  const canArchive = useCan('methods.deprecate');
-  const canRestore = useCan('methods.reinstate');
-  const canRestoreDraft = useCan('methods.restoreDraft');
   /** Restaure la version affichée (bouton d'en-tête) ou une autre version archivée de la méthode (liste « Versions »). */
   const restore = async (target = version) => {
     setError(null);
     try {
-      const done = await call('methods.reinstate', { key: methodKey, version: target });
-      if (!done) throw new Error(NOT_ALLOWED);
+      await call('methods.reinstate', { key: methodKey, version: target });
       toast.success(`Version ${target} restaurée`);
     } catch (e) {
       setError(toApiError(e));
@@ -91,14 +83,14 @@ function VersionPage({ methodKey, version, methods, archivedDrafts, canViewArchi
   const current = maxVersion(ofKey.filter((m) => m.status === 'published'));
   const draft = maxVersion(ofKey.filter((m) => m.status === 'draft'));
   // Une seule phrase d'ARB-R-08 par page : quand l'en-tête la porte, la liste « Versions » cite la sienne.
-  const headerNote = summary?.status === 'deprecated' && canRestore;
-  const rows = versionRows({ methods, key: methodKey, shown: version, rights: { ...rights, restore: canRestore }, formatDate: (iso) => `le ${formatDateTime(iso)}` });
+  const headerNote = summary?.status === 'deprecated';
+  const rows = versionRows({ methods, key: methodKey, shown: version, rights: EVERY_ACTION, formatDate: (iso) => `le ${formatDateTime(iso)}` });
   const onRow = (row: VersionRow, action: CardAction) => {
     if (action.kind === 'restore') void restore(row.version);
     else onOpen({ kind: action.kind === 'openDraft' ? 'edit' : 'view', key: methodKey, version: row.version });
   };
-  // Bouton principal : la règle du « Utiliser » de la galerie (version publiée, droit de créer un projet).
-  const canUse = summary?.status === 'published' && rights.use;
+  // Bouton principal : la règle du « Utiliser » de la galerie (version publiée).
+  const canUse = summary?.status === 'published';
   return (
     <div className="page studio-lecture">
       <header className="page-header">
@@ -123,28 +115,28 @@ function VersionPage({ methodKey, version, methods, archivedDrafts, canViewArchi
               Utiliser pour un projet
             </Button>
           )}
-          {rights.createDraft && <Button onClick={() => onCreate({ kind: 'copy', from: summary })}>Copier</Button>}
-          {rights.createDraft && summary.origin !== 'builtin' && !isLibraryKey(summary.key) && <Button onClick={() => onCreate({ kind: 'version', from: summary })}>Nouvelle version</Button>}
-          {rights.exportPack && summary.status !== 'draft' && <Button onClick={() => onExport(summary)}>Exporter…</Button>}
-          {summary.status === 'published' && canArchive && (
+          <Button onClick={() => onCreate({ kind: 'copy', from: summary })}>Copier</Button>
+          {summary.origin !== 'builtin' && !isLibraryKey(summary.key) && <Button onClick={() => onCreate({ kind: 'version', from: summary })}>Nouvelle version</Button>}
+          {summary.status !== 'draft' && <Button onClick={() => onExport(summary)}>Exporter…</Button>}
+          {summary.status === 'published' && (
             <Button aria-label={`Archiver la version ${version} de « ${summary.name} »`} onClick={() => setArchiving(true)}>
               {`Archiver la version ${version}…`}
             </Button>
           )}
-          {summary.status === 'deprecated' && canRestore && (
+          {summary.status === 'deprecated' && (
             <Button aria-label={`Restaurer la version ${version} de « ${summary.name} »`} aria-describedby={`restore-version-note-${summary.key}-${version}`} onClick={() => void restore()}>
               Restaurer
             </Button>
           )}
         </div>
       )}
-      {summary?.status === 'deprecated' && canRestore && <p className="muted small" id={`restore-version-note-${summary.key}-${version}`}>La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.</p>}
+      {summary?.status === 'deprecated' && <p className="muted small" id={`restore-version-note-${summary.key}-${version}`}>La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.</p>}
       <ErrorBanner error={record.error ?? error} />
       <MethodVersions rows={rows} headerNoteId={headerNote && summary ? `restore-version-note-${summary.key}-${version}` : null} onAction={onRow} />
       {record.data && <ChangesAgainstPrevious methodKey={methodKey} version={version} definition={record.data.definition} versions={ofKey} level={2} />}
       {record.loading && !record.data && <Spinner />}
       {record.data && <MethodViewer record={record.data} />}
-      {canViewArchived && <ArchivedDraftsSection drafts={archivedDrafts.filter((d) => d.key === methodKey)} methods={methods} canRestore={canRestoreDraft} />}
+      <ArchivedDraftsSection drafts={archivedDrafts.filter((d) => d.key === methodKey)} methods={methods} />
       {archiving && summary && <ArchiveVersionDialog summary={summary} onClose={() => setArchiving(false)} />}
     </div>
   );
@@ -165,20 +157,9 @@ export function StudioPage() {
   const [archiving, setArchiving] = useState<MethodVersionSummary | null>(null);
   /** « Utiliser » d'une carte : la création d'un projet s'ouvre avec cette méthode et cette version déjà choisies (E13). */
   const [using, setUsing] = useState<{ key: string; version: string } | null>(null);
-  // Chaque bouton lit son droit (lecture sans trace, aucun refus inscrit), relu à chaque changement de compte ou de rôle ;
-  // sans droit, il est absent, jamais grisé (REV-ST-3 (b)).
-  const rights = useGalleryRights();
-  const canCreate = rights.createDraft;
-  const canExport = rights.exportPack;
-  const canEdit = rights.updateDraft;
   const contents = useCardContents(methods.data);
-  const canArchiveDraft = useCan('methods.archiveDraft');
-  // Brouillons archivés : lus seulement avec le droit de lecture (jamais ouvert à un compte sans attribution) ; restaurés avec le droit d'écriture.
-  const canViewArchived = useCan('methods.archivedDrafts');
-  const canRestoreDraft = useCan('methods.restoreDraft');
-  const archivedDrafts = useQuery(async () => (canViewArchived ? ((await call('methods.archivedDrafts', {})) ?? []) : []), [canViewArchived], (n) => n.some((x) => x.entityKind === 'method')).data ?? [];
-  // Ajouter une méthode prête à l'emploi = importer une méthode (administration).
-  const canAddLibrary = rights.importDefinition;
+  const archived = useQuery(() => call('methods.archivedDrafts', {}), [], (n) => n.some((x) => x.entityKind === 'method'));
+  const archivedDrafts = archived.data ?? [];
   const navigation = useContext(NavigationContext);
 
   // Retour du focus (§31, §32) : au retour sur la galerie, le focus revient au bouton d'où l'on est parti s'il existe encore et
@@ -249,8 +230,7 @@ export function StudioPage() {
     if (!(await askConfirm({ title: 'Archiver ce brouillon ?', message: abandonConfirm(m.name, m.version), confirmLabel: 'Archiver le brouillon', cancelLabel: 'Garder le brouillon' }))) return;
     try {
       const fresh = await call('methods.get', { key: m.key, version: m.version });
-      const done = await call('methods.archiveDraft', { key: m.key, version: m.version, checksum: fresh.checksum, ...(fresh.methodUid ? { methodUid: fresh.methodUid } : {}) });
-      if (!done) throw new Error('Vous n’avez pas le droit de faire cela : demandez à un administrateur.');
+      await call('methods.archiveDraft', { key: m.key, version: m.version, checksum: fresh.checksum, ...(fresh.methodUid ? { methodUid: fresh.methodUid } : {}) });
       toast.success('Brouillon archivé');
     } catch (e) {
       toast.error('Archivage impossible', [(e as Error).message]);
@@ -265,15 +245,13 @@ export function StudioPage() {
     else setCreate({ kind: 'blank' });
   };
 
-  /** Écriture d'une carte, sous le droit lu (D-121) ; `focus` : bouton de la carte à retrouver après le rechargement. */
+  /** Écriture d'une carte ; `focus` : bouton de la carte à retrouver après le rechargement. */
   const busyCard = useRef(false);
-  const writeFromCard = async (card: GalleryCard, failure: string, focus: string, write: () => Promise<string | null>) => {
+  const writeFromCard = async (card: GalleryCard, failure: string, focus: string, write: () => Promise<string>) => {
     if (busyCard.current) return;
     busyCard.current = true;
     try {
-      const done = await write();
-      if (done === null) throw new Error(NOT_ALLOWED);
-      toast.success(done);
+      toast.success(await write());
       pendingFocus.current = { token: `${focus}:${cardToken(card.key)}`, wait: true };
     } catch (e) {
       toast.error(failure, [(e as Error).message]);
@@ -310,8 +288,8 @@ export function StudioPage() {
         break;
       case 'restore':
         void writeFromCard(card, 'Restauration impossible', 'open', async () => {
-          const done = await call('methods.reinstate', { key: card.key, version: card.version });
-          return done ? `Version ${card.version} restaurée` : null;
+          await call('methods.reinstate', { key: card.key, version: card.version });
+          return `Version ${card.version} restaurée`;
         });
         break;
       case 'add': {
@@ -320,7 +298,7 @@ export function StudioPage() {
         if (!entry) break;
         void writeFromCard(card, 'Ajout impossible', 'open', async () => {
           const r = await call('methods.importDefinition', { definition: entry.definition });
-          return r ? (r.created ? `Méthode ajoutée : ${r.record.name}` : 'Méthode déjà présente : rien n’a été modifié.') : null;
+          return r.created ? `Méthode ajoutée : ${r.record.name}` : 'Méthode déjà présente : rien n’a été modifié.';
         });
         break;
       }
@@ -359,20 +337,15 @@ export function StudioPage() {
         <ExportDialog
           method={exporting}
           onClose={() => setExporting(null)}
-          onPrepare={
-            canCreate
-              ? () => {
-                  setExporting(null);
-                  setCreate(prepareForSigning(exporting));
-                }
-              : undefined
-          }
+          onPrepare={() => {
+            setExporting(null);
+            setCreate(prepareForSigning(exporting));
+          }}
         />
       )}
       {library && (
         <LibraryDialog
           methods={methods.data ?? []}
-          canAdd={canAddLibrary}
           onClose={() => setLibrary(false)}
           onAdded={(r) => {
             setLibrary(false);
@@ -415,8 +388,6 @@ export function StudioPage() {
           version={screen.version}
           methods={methods.data ?? []}
           archivedDrafts={archivedDrafts}
-          canViewArchived={canViewArchived}
-          rights={rights}
           onBack={backToGallery}
           onOpen={setScreen}
           onCreate={setCreate}
@@ -437,7 +408,7 @@ export function StudioPage() {
     );
   }
 
-  const gallery = buildGallery({ methods: methods.data ?? [], contents, rights, extensionOrigin: origins.method });
+  const gallery = buildGallery({ methods: methods.data ?? [], contents, rights: EVERY_ACTION, extensionOrigin: origins.method });
 
   return (
     <div className="page">
@@ -449,7 +420,7 @@ export function StudioPage() {
           <p className="muted">{GALLERY.lead}</p>
         </div>
       </header>
-      <ErrorBanner error={methods.error} />
+      <ErrorBanner error={methods.error ?? archived.error} />
       {methods.loading && !methods.data && <Spinner />}
       {methods.data && (
         <MethodGallery
@@ -460,7 +431,7 @@ export function StudioPage() {
             remember();
             setLibrary(true);
           }}
-          archivedDrafts={canViewArchived && <ArchivedDraftsSection drafts={archivedDrafts} methods={methods.data ?? []} canRestore={canRestoreDraft} showName />}
+          archivedDrafts={<ArchivedDraftsSection drafts={archivedDrafts} methods={methods.data ?? []} showName />}
           otherActions={
             // Audit US-020 : les packs d'éléments sont ici, plus dans le menu (un seul lieu pour les packs) ; S4 (D-448) : geste rare, replié.
             <Button
@@ -514,36 +485,29 @@ export function StudioPage() {
                       <td className="studio-actions">
                         {m.status === 'draft' ? (
                           <>
-                            {/* Sans le droit d'écrire un brouillon : « Ouvrir », même geste, l'éditeur s'ouvre en lecture. */}
-                            <Button size="sm" variant="primary" aria-label={`${canEdit ? 'Modifier' : 'Ouvrir'} ${label}`} onClick={() => openFromTable({ kind: 'edit', key: m.key, version: m.version })}>
-                              {canEdit ? 'Modifier' : 'Ouvrir'}
+                            <Button size="sm" variant="primary" aria-label={`Modifier ${label}`} onClick={() => openFromTable({ kind: 'edit', key: m.key, version: m.version })}>
+                              Modifier
                             </Button>
-                            {canArchiveDraft && (
-                              <Button size="sm" variant="danger" aria-label={abandonCatalogName(m.name, m.version)} onClick={() => void archiveDraft(m)}>
-                                {ABANDON_CATALOG_LABEL}
-                              </Button>
-                            )}
+                            <Button size="sm" variant="danger" aria-label={abandonCatalogName(m.name, m.version)} onClick={() => void archiveDraft(m)}>
+                              {ABANDON_CATALOG_LABEL}
+                            </Button>
                           </>
                         ) : (
                           <>
                             <Button size="sm" aria-label={`Consulter ${label}`} onClick={() => openFromTable({ kind: 'view', key: m.key, version: m.version })}>
                               Consulter
                             </Button>
-                            {canCreate && (
-                              <Button size="sm" aria-label={`Copier ${label}`} onClick={() => setCreate({ kind: 'copy', from: m })}>
-                                Copier
-                              </Button>
-                            )}
-                            {canCreate && m.origin !== 'builtin' && !isLibraryKey(m.key) && (
+                            <Button size="sm" aria-label={`Copier ${label}`} onClick={() => setCreate({ kind: 'copy', from: m })}>
+                              Copier
+                            </Button>
+                            {m.origin !== 'builtin' && !isLibraryKey(m.key) && (
                               <Button size="sm" aria-label={`Nouvelle version de ${label}`} onClick={() => setCreate({ kind: 'version', from: m })}>
                                 Nouvelle version
                               </Button>
                             )}
-                            {canExport && (
-                              <Button size="sm" aria-label={`Exporter ${label}`} onClick={() => setExporting(m)}>
-                                Exporter
-                              </Button>
-                            )}
+                            <Button size="sm" aria-label={`Exporter ${label}`} onClick={() => setExporting(m)}>
+                              Exporter
+                            </Button>
                           </>
                         )}
                       </td>

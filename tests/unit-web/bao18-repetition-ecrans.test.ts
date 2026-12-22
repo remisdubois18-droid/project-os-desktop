@@ -20,8 +20,8 @@ const S = '0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2d';
 const def = structuredClone(blankMethod) as MethodDefinition;
 const item = (state: string, fields: Record<string, unknown> = { echeance: '2026-03-10' }) => ({ id: I, projectId: P, typeKey: 'action', title: 'Relevé', ref: 'A-4', state, fields, deletedAt: null }) as never;
 const repeat = (over: Partial<DueRepeatRecord> = {}): DueRepeatRecord => ({ series: S, cardId: I, viewKey: 'kanban', unit: 'month', every: 1, anchorDay: 10, paused: false, archivedAt: null, ...over });
-const ui = (state: Partial<AutomationState> = {}, dueSet = true) =>
-  ({ dueSet, me: 'Moi', today: () => '2026-03-10', setDueRepeat: async () => undefined, rights: { press: true, create: true }, state: { projectId: P, paused: false, buttons: [], runs: [], dueRepeats: [], dueOccurrences: [], cardRepeats: [], ...state } }) as unknown as StatusRepeatPanelProps['ui'];
+const ui = (state: Partial<AutomationState> = {}) =>
+  ({ me: 'Moi', today: () => '2026-03-10', setDueRepeat: async () => undefined, state: { projectId: P, paused: false, buttons: [], runs: [], dueRepeats: [], dueOccurrences: [], cardRepeats: [], ...state } }) as unknown as StatusRepeatPanelProps['ui'];
 const render = (over: Partial<StatusRepeatPanelProps> = {}) =>
   renderToStaticMarkup(
     createElement(StatusRepeatPanel, {
@@ -81,14 +81,13 @@ describe('section « Échéance qui se répète » d’une action à statuts', (
     expect(done).not.toContain('status-repeat-create');
     expect(render({ item: item('a_faire'), ui: ui({ dueRepeats: [repeat()] }) })).not.toContain('status-repeat-create');
   });
-  it('lecture seule (projet clos, copie, sans droit) : on lit, rien ne se règle ni ne se crée, la phrase le dit', () => {
+  it('lecture seule (projet clos, copie) : on lit, rien ne se règle ni ne se crée, la phrase le dit', () => {
     const out = render({ item: item('fait'), writable: false, ui: ui({ dueRepeats: [repeat()] }) });
     expect(out).toContain('Chaque mois (le 10)');
     expect(out).toContain(M.STATUS_READ_ONLY);
     expect(out).not.toContain('status-repeat-every');
     expect(out).not.toContain('status-repeat-create');
     expect(out).toMatch(/data-testid="status-repeat-toggle"[^>]*disabled|disabled[^>]*data-testid="status-repeat-toggle"/);
-    expect(render({ ui: ui({}, false) })).toContain(M.STATUS_READ_ONLY);
   });
   it('message annoncé (role="status") avec « Annuler » quand l’action suivante peut se retirer', () => {
     const out = render({ note: { text: M.statusCreated('A-5', '2026-04-10', 0), undo: { run: { id: 'r' } as never, nextId: 'n', nextRev: 3 } } });

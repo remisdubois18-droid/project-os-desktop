@@ -6,7 +6,7 @@
  *
  * l3-6 (D-293 Q28) : le chef de projet choisit, pour son projet, si déplacer une carte change son statut (« Changer… » sur la ligne du
  * tableau). Audit US-029 : sans réponse, c'est « Oui » (les colonnes portent les statuts). En « Oui », déposer une carte (ou Alt + ← →) dans une colonne-statut d'un autre
- * statut change son statut par `use-status-follow.ts` (mêmes droits et conditions que la fiche) ; les cartes s'affichent selon la
+ * statut change son statut par `use-status-follow.ts` (mêmes conditions que la fiche) ; les cartes s'affichent selon la
  * règle unique du noyau (`board-status.ts`). Les gestes groupés, les règles et les copies ne font que ranger (D-66). En « Non », le
  * tableau ne fait que ranger.
  */
@@ -44,7 +44,6 @@ import { KanbanQuickAdd } from './KanbanQuickAdd';
 import { MODE_MIXED, columnPosition } from './kanban-columns-messages';
 import { applyFilter, dueRangesOf, hiddenCardCount, isFilterActive, labelIdsByItem, matchesFilter, peopleIn, planFilteredDrop, planFilteredKeyMove } from './kanban-filter';
 import { addedButHidden, labelFilterRemoved, leftTheFilter } from './kanban-filter-messages';
-import { LABELS_LIMITED } from './kanban-labels-messages';
 import { doneCardGone } from './kanban-done-messages';
 import { useCardCounts } from './use-card-counts';
 import { useDoneState } from './use-done-state';
@@ -53,10 +52,9 @@ import { limitSentenceFor, useLimitGuard } from './use-limit-guard';
 import { buildColumns, stepColumnNames, useBoardState, withoutArchivedColumns, type ViewColumn } from './use-board-state';
 import { DATE_PASSED_FILTER_NOTE } from './kanban-dates-messages';
 import { boardMenuEntries, columnMenuEntries, type BoardMenuKey, type ColumnMenuKey } from '../../../../core/domain/board-menu';
-import { usePilotRights } from '../../../components/pilot-rights';
 import { ClosureEntryDialogs, KanbanBoardMenu } from './KanbanBoardMenu';
 import { useClosureEntry } from './use-closure-entry';
-import { useBoardMenus, useMenuRights } from './use-board-menus';
+import { useBoardMenus } from './use-board-menus';
 import { computeFilterContext, useFilterKeys, useSharedFilter } from './use-shared-filter';
 import { intakeColumnId, ranksToAppend, withoutArchived } from '../../../../core/domain/board-archive';
 import { ArchivePanel, ArchiveUndoBar } from './KanbanArchivePanel';
@@ -66,8 +64,7 @@ import { ArchiveAllDialog, MoveAllDialog } from './KanbanMoveAllDialog';
 import { useArchiveState } from './use-archive-state';
 import { pruneSelection } from '../../../../core/domain/board-selection';
 import { KanbanSelectionLayer } from './KanbanSelectionBar';
-import { useSelectionRights, useSelectionState } from './use-selection-state';
-import { useCopyRights } from './use-card-copy';
+import { useSelectionState } from './use-selection-state';
 import type { CopyCall } from './card-copy-run';
 import { copyColumn } from './column-copy-run';
 import { copiedMessage } from './kanban-select-messages';
@@ -77,7 +74,6 @@ import { useTemplatesState } from './use-templates-state';
 import { AutomationsDialog } from './AutomationsDialog';
 import { KanbanCopyBoardDialog } from './KanbanCopyBoardDialog';
 import { KanbanModelDialog } from './KanbanModelDialog';
-import { useBoardCopyRights } from './use-board-copy';
 import { isFreeBoardProject } from '../../../../core/domain/board-copy';
 import { useNavigation } from '../../../shell/navigation';
 import { DueRepeatLayer } from './DueRepeatLayer';
@@ -95,8 +91,7 @@ import { useColumnMoves } from './use-column-moves';
 import { useFoldState } from './use-fold-state';
 import { InsertColumnDialog, KanbanFoldedColumn } from './KanbanFoldedColumn';
 import { KanbanSortBar, KanbanSortDialog } from './KanbanSortDialog';
-import { useReadsEachItem, wholeColumnGestures } from '../reads-each-item';
-import { BOARD_PARTIAL_READ, readColumn, useSortRights, useSortState } from './use-sort-state';
+import { readColumn, useSortState } from './use-sort-state';
 import { KanbanCopyColumnDialog } from './KanbanCopyColumnDialog';
 import { columnCopied, columnCopyFailed } from './kanban-copy-messages';
 import { SORT_ALREADY, SORT_BAR_CLOSE, SORT_UNDO, sortBarText, sortFailed, sortedAnnouncement, undoDone, undoFailed, undoSortName } from './kanban-sort-messages';
@@ -142,43 +137,37 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const workflow = info.workflow;
   const board = useBoardState(ctx, view.key, info.mode, readOnly);
   const labels = useLabelsState(ctx, readOnly);
-  // Menus (TL2) : droits lus sans trace, renommage et ajout en tête ouverts, focus rendu ; remis à zéro avec le tableau.
-  const pilot = usePilotRights(ctx.project);
   const closure = useClosureEntry(ctx);
   // Fenêtre « Étiquettes du projet » ouverte depuis le menu du tableau (sans carte).
   const [labelsProject, setLabelsProject] = useState(false);
-  const menuRights = useMenuRights(ctx.project.id, readOnly || board.fallback || info.mode === 'mixed');
   const cardCounts = useCardCounts(ctx);
   // Case « Terminé » (D3) : un simple repère du tableau, que rien du projet ne lit (D-66).
   const done = useDoneState({ projectId: ctx.project.id, readOnly, copy });
-  // Archive des cartes (T4a) : un repère du tableau (D-66) ; droit lu sans trace, aucune lecture en copie ou en lecture limitée.
+  // Archive des cartes (T4a) : un repère du tableau (D-66) ; aucune lecture en copie.
   const archive = useArchiveState({ projectId: ctx.project.id, viewKey: view.key, readOnly, copy });
   // T4b : le tableau sans ses colonnes archivées (`board.get` les rend toujours) ; une carte rangée dans l'une d'elles est masquée avec elle.
   const visibleBoard = withoutArchivedColumns(board.board, archive.archivedColumns);
   // l3-6 (D-293) : choix du projet et colonnes-statuts visibles, lus du tableau ; `null` : tableau sans statuts communs (ou non lu).
   const statusLayout = board.fallback ? null : layoutFromBoard(board.board, archive.archivedColumns);
-  // Choix de plusieurs cartes (T5a) : le mode, le choix et les droits des actions groupées (lus sans trace). Le mode se ferme avec le droit.
-  const selectRights = useSelectionRights(ctx.project.id, readOnly || board.fallback || info.mode === 'mixed');
-  const copyRights = useCopyRights(ctx.project.id, readOnly || board.fallback || info.mode === 'mixed');
-  const selectAllowed = !readOnly && !board.fallback && info.mode !== 'mixed' && (selectRights.move || selectRights.label || archive.canWrite || copyRights.create);
+  // Choix de plusieurs cartes (T5a) : le mode se ferme quand le tableau passe en lecture seule.
+  const selectAllowed = !readOnly && !board.fallback && info.mode !== 'mixed';
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [undo, setUndo] = useState<{ ids: string[]; id: string; ref: string; title: string; many?: { count: number; column: string } } | null>(null);
   // T4b : fenêtre de « Archiver toutes les cartes » ou de « Déplacer toutes les cartes » ouverte sur une colonne.
   const [bulk, setBulk] = useState<{ kind: 'archive' | 'move'; columnId: string } | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
-  // T5b : fenêtre des modèles de carte (liste, ou création dans une colonne) ; droits et modèles lus sans trace pour un compte limité.
+  // T5b : fenêtre des modèles de carte (liste, ou création dans une colonne).
   const [tplOpen, setTplOpen] = useState<TemplateLayerOpen>(null);
   const [automationsOpen, setAutomationsOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
-  // T9b : fenêtre « Copier le tableau » ou « Garder comme modèle de tableau » ; remise à zéro quand le projet, le tableau ou le droit change (leçon 6).
+  // T9b : fenêtre « Copier le tableau » ou « Garder comme modèle de tableau » ; remise à zéro quand le projet ou le tableau change (leçon 6).
   const [boardDialog, setBoardDialog] = useState<'copy' | 'model' | 'print' | 'export' | null>(null);
   const { navigate } = useNavigation();
   // L6 : la vue est réutilisée d'un projet à l'autre ; la fenêtre ne reste pas ouverte sur le projet suivant.
   useEffect(() => setAutomationsOpen(false), [ctx.project.id]);
   useEffect(() => setRulesOpen(false), [ctx.project.id, view.key]);
   const templates = useTemplatesState(ctx.project.id, copy);
-  const boardCopyRights = useBoardCopyRights(copy);
-  // T9c : « Exporter le projet… » : droit d'administration de sauvegarde lu sans trace, jamais en équipe, ni prêté ou donné (aucun refus au Journal).
+  // T9c : « Exporter le projet… » : jamais pour un projet prêté ou donné.
   const exportOffer = useExportOffer(ctx.project.id, copy);
   const [archiveBusy, setArchiveBusy] = useState<string | null>(null);
   // Carte dont la case a le focus : si la carte disparaît du tableau (retirée par un autre poste), le focus va au bouton « Filtrer ».
@@ -188,9 +177,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // Carte dont la fenêtre « Étiquettes » est ouverte (rendue ici, au niveau du tableau).
   const [labelsFor, setLabelsFor] = useState<Item | null>(null);
   // Filtre commun des quatre vues (TL3, D-84) : un seul état par projet, gardé dans la mémoire de l'écran (jamais stocké ni envoyé) ;
-  // il survit au passage d'une vue ou d'un tableau à l'autre du projet, et s'oublie en changeant de projet, de compte ou à la fermeture.
+  // il survit au passage d'une vue ou d'un tableau à l'autre du projet, et s'oublie en changeant de projet ou à la fermeture.
   // Une étiquette retirée (ici ou depuis un autre poste) sort du filtre : `filter` n'est jamais recalé que sur les étiquettes qui existent.
-  const known = labels.limited ? null : (labels.state?.labels ?? null);
+  const known = labels.state?.labels ?? null;
   const { filter, setFilter, removedLabelIds, me } = useSharedFilter(ctx.project.id, known ? known.map((l) => l.id) : null);
   const filterKeys = useFilterKeys(isFilterActive(filter), 'cartes');
   const labelNames = useRef(new Map<string, string>());
@@ -202,7 +191,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const [panelOpen, setPanelOpen] = useState(false);
   // Réglage des colonnes : rien à régler dans un tableau sans colonne (la fenêtre n'aurait rien à montrer).
   const arrangeable = board.canArrange && (visibleBoard?.columns.length ?? 0) > 0;
-  // Repli en lecture seule (lecture limitée, copie partielle) : aucune carte ne se déplace, rien ne se range.
+  // Repli en lecture seule (copie partielle) : aucune carte ne se déplace, rien ne se range.
   const moveLocked = readOnly || board.fallback;
   const automations = useAutomations({ projectId: ctx.project.id, viewKey: view.key, def, skip: copy, writable: !moveLocked && !copy });
   // T12a : les règles automatiques agissent à l'occasion d'un geste de la personne, sur ce poste (rien n'est publié pour ce qu'un autre poste envoie).
@@ -274,13 +263,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const menus = useBoardMenus(view.key, visibleBoard?.columns.map((c) => c.id) ?? [], wrapRef);
   // T6a : repli des colonnes (état d'écran, jamais écrit), insertion d'une colonne et glisser des colonnes.
   const fold = useFoldState(ctx.project.id, view.key);
-  // T6b : trier une colonne (droit lu sans trace, fenêtre ouverte, message « Annuler »), remis à zéro avec le tableau.
-  const columnRights = useSortRights(ctx.project.id, readOnly || board.fallback || info.mode === 'mixed');
-  // Décision (f) de la relance 1 de 1b : le compte lit-il chaque élément du projet ? (`null` : pas encore lu ; rien n'est alors offert sur « tout ».)
-  const readsEach = useReadsEachItem(ctx.project);
-  // Décision (k) de l'étape 1b-suite : copier une colonne, déplacer ou archiver toutes ses cartes — seulement pour qui lit chaque élément.
-  const columnAll = wholeColumnGestures(readsEach, { copy: columnRights.copy, moveAll: archive.canMoveAll, archiveAll: archive.canArchiveAll });
-  const sortRight = columnRights.sort;
+  // T6b : trier une colonne (fenêtre ouverte, message « Annuler »), remis à zéro avec le tableau.
   const sort = useSortState(view.key);
   const [sortBusy, setSortBusy] = useState(false);
   const [sortError, setSortError] = useState<string | null>(null);
@@ -294,10 +277,10 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // D-373 : déplacements de colonne mis en file (use-column-moves.ts).
   const columnMoves = useColumnMoves();
   const columnDrag = useColumnDrag({ boardRef, visibleIds, viewKey: view.key, onDropAt: (id, index) => dropColumn.current(id, index) });
-  // Projet clos ou archivé par un autre poste, repli en lecture seule, droit retiré : un renommage ou un ajout en tête ouvert se referme
+  // Projet clos ou archivé par un autre poste, repli en lecture seule : un renommage ou un ajout en tête ouvert se referme
   // (rien n'est écrit) au lieu de rester armé pour une réouverture ; le focus passe à un contrôle visible.
   useEffect(() => {
-    if ((menus.renaming !== null && (moveLocked || !menuRights.rename)) || (menus.topFor !== null && (moveLocked || !menuRights.create))) menus.closeAll();
+    if (moveLocked && (menus.renaming !== null || menus.topFor !== null)) menus.closeAll();
   });
   const pendingFocus = useRef<{ id: string; until: number } | null>(null);
   /**
@@ -390,20 +373,16 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     setLive(doneCardGone(f.ref));
   });
 
-  // T9b : « Copier le tableau » et « Garder comme modèle » : tableau libre, lu en entier (droit lu sans trace, comme les modèles de carte), jamais une copie reçue.
+  // T9b : « Copier le tableau » et « Garder comme modèle » : tableau libre dont les modèles de carte sont lus, jamais une copie reçue.
   const freeBoard = isFreeBoardProject({ methodKey: ctx.project.methodKey, phases: def.phases.length, types: def.objectTypes });
-  // EQUIPE-DROITS, relance 1 de 1b, décision (f) : et chaque élément du projet (aide commune) — sans cela, la copie ou le modèle ne porterait que
-  // les cartes lues, sous un message « tableau lu en entier ».
-  const readsAll = !copy && !board.fallback && !labels.limited && !archive.limited && templates.rights.read && templates.templates !== null && readsEach === true;
-  const canCopyBoard = freeBoard && readsAll && boardCopyRights.create;
-  const canSaveModel = freeBoard && readsAll && boardCopyRights.model;
-  const canExportProject = !copy && exportOffer.allowed && !exportOffer.lent;
+  const canCopyBoard = freeBoard && !copy && templates.templates !== null;
+  const canExportProject = exportOffer.ready && !exportOffer.lent;
   useEffect(() => {
     setBoardDialog(null);
   }, [ctx.project.id, view.key]);
   useEffect(() => {
-    if ((boardDialog === 'copy' && !canCopyBoard) || (boardDialog === 'model' && !canSaveModel) || (boardDialog === 'export' && !canExportProject)) setBoardDialog(null);
-  }, [boardDialog, canCopyBoard, canSaveModel, canExportProject]);
+    if (((boardDialog === 'copy' || boardDialog === 'model') && !canCopyBoard) || (boardDialog === 'export' && !canExportProject)) setBoardDialog(null);
+  }, [boardDialog, canCopyBoard, canExportProject]);
   if (info.mode === 'mixed') return <p className="muted">{MODE_MIXED}</p>;
   if (!board.ready) return null;
   // Une carte archivée n'est plus sur le tableau (ni « 2 sur 5 », ni limite, ni glisser, ni ajout) : la règle est celle du noyau.
@@ -413,10 +392,10 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // dépassée d'une carte sans étapes (TL1, D-66 : indication du tableau, jamais un retard du projet ; sans lecture de la marque, ni
   // mention ni retenue par le filtre « En retard »).
   const today = toIsoDate(new Date());
-  const { late, datePassed, doneIds, boxCards, env: filterEnv } = computeFilterContext({ def, items, allItems: ctx.items, assignments: labels.state?.assignments ?? [], today, me, doneRows: done.rows, doneLimited: done.limited, doneReady: done.ready });
+  const { late, datePassed, doneIds, boxCards, env: filterEnv } = computeFilterContext({ def, items, allItems: ctx.items, assignments: labels.state?.assignments ?? [], today, me, doneRows: done.rows, doneReady: done.ready });
   // Colonne qui reçoit les cartes nouvelles (T4b) : la colonne choisie si elle est visible, sinon la première colonne visible (comme avant).
   const intakeKey = intakeColumnId(visibleBoard?.columns ?? [], new Set(), archive.intakeId);
-  const built = buildColumns({ mode: info.mode, workflow, items, board: visibleBoard, limited: board.limited, intakeId: intakeKey, status: statusLayout });
+  const built = buildColumns({ mode: info.mode, workflow, items, board: visibleBoard, intakeId: intakeKey, status: statusLayout });
   // l3-6 : une carte naît à l'état initial ; en « Oui », aucune carte ne se crée dans une colonne-statut d'un autre statut.
   const createHere = (key: string): boolean => {
     if (!statusLayout?.follows) return true;
@@ -451,7 +430,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     if (leaves) wrapRef.current?.querySelector<HTMLElement>('.kanban-filter-open')?.focus();
   };
   const doneFor = (i: Item) =>
-    done.limited || !cardHasDoneBox(def, i.typeKey)
+    !cardHasDoneBox(def, i.typeKey)
       ? undefined
       : {
           isDone: doneIds.has(i.id),
@@ -472,16 +451,16 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const filtering = isFilterActive(filter);
   const shownColumns = columns.map((c) => ({ ...c, shown: filtering ? applyFilter(c.cards, filter, filterEnv) : c.cards }));
   const hiddenCards = hiddenCardCount(columns, filter, filterEnv);
-  // T6a : colonnes repliées (état d'écran) et droit de ranger les colonnes (droit de `board.updateColumn` lu sans trace, hors lecture seule).
+  // T6a : colonnes repliées (état d'écran) et rangement des colonnes (hors lecture seule).
   const foldedNow = effectiveFolded(visibleIds, fold.ids);
   const foldInfo = foldRules(visibleIds, fold.ids);
-  const canRangeColumns = board.canArrange && menuRights.rename && !moveLocked && !board.fallback;
+  const canRangeColumns = board.canArrange && !moveLocked && !board.fallback;
   const allColumnCount = board.board?.columns.length ?? 0;
   // Choix de plusieurs cartes (T5a) : seules les cartes réellement affichées peuvent rester choisies (`pruneSelection`, règle du noyau).
   const shownIds = shownColumns.filter((c) => !foldedNow.has(c.key)).flatMap((c) => c.shown.map((i) => i.id));
   const selected = select.active ? pruneSelection(select.raw, shownIds) : [];
   // Ce que l'export peut offrir (TL3C, D-97) : « affiché » = les cartes réellement dessinées dans les colonnes ; un élément hors colonne
-  // affichée (étapes fixes, lecture limitée) n'y est pas, mais il est dans « tout » ; « tout » = éléments des types de la vue, archivés compris.
+  // affichée (étapes fixes) n'y est pas, mais il est dans « tout » ; « tout » = éléments des types de la vue, archivés compris.
   const exportScope: ViewExportScope = {
     total: ctx.items.filter((i) => view.typeKeys.includes(i.typeKey)).length,
     shownIds: shownColumns.flatMap((c) => c.shown.map((i) => i.id)),
@@ -657,25 +636,25 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     else if (e.clientX < r.left + edge) el.scrollLeft -= 6 + Math.round((r.left + edge - e.clientX) / 3);
   };
 
-  // Menu du tableau (modèle pur) : droits de clôture lus sans trace ; l'historique y est toujours, comme l'onglet « Historique ».
+  // Menu du tableau (modèle pur) : l'historique y est toujours, comme l'onglet « Historique ».
   const boardKeys = boardMenuEntries({
     status: ctx.project.status,
     canColumns: arrangeable,
     canFoldAll: !board.fallback && foldInfo.foldAllIds.length > 0,
     canUnfoldAll: !board.fallback && foldInfo.canUnfoldAll,
     copy,
-    canLabels: !labels.limited && labels.state !== null && (labels.canCreate || labels.canManage),
-    canArchive: !copy && archive.ready && !archive.limited && !archive.failed,
+    canLabels: labels.canEdit && labels.state !== null,
+    canArchive: !copy && archive.ready && !archive.failed,
     canSelect: select.allowed && !select.active,
-    canTemplates: !copy && templates.rights.read && templates.templates !== null,
+    canTemplates: !copy && templates.templates !== null,
     canAutomations: !copy && automations.ready && !automations.hidden,
     canRules: !copy && rulesUi.ready && !rulesUi.hidden,
-    canCopyBoard: canCopyBoard,
-    canSaveModel: canSaveModel,
+    canCopyBoard,
+    canSaveModel: canCopyBoard,
     canPrint: !copy && shownColumns.some((c) => !c.provisional),
     canExportProject,
-    canClose: pilot?.('projects.close') === true,
-    canReopen: pilot?.('projects.reopen') === true,
+    canClose: true,
+    canReopen: true,
   });
   // T5b : modèles de carte actifs et lisibles dont le type est dans ce tableau (« Ajouter une carte depuis un modèle… » n'est proposée que s'il y en a).
   const usableTemplates = (templates.templates ?? []).filter((t) => t.archivedAt === null && t.usable && view.typeKeys.includes(t.typeKey)).length;
@@ -937,7 +916,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   };
   /** Archive toutes les cartes de la colonne (liste comparée à l'état réel par le service) ; « Annuler » les restaure toutes à leur place. */
   const confirmArchiveAll = async (col: DoneColumn) => {
-    if (!columnAll.archiveAll) return;
+    if (!archive.canWrite) return;
     const ids = col.cards.map((c) => c.id);
     setBulkBusy(true);
     try {
@@ -956,8 +935,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   /** Déplace toutes les cartes de la colonne à la fin de la colonne d'arrivée, dans l'ordre d'avant (places absolues) ; aucune étape n'est touchée. */
   const confirmMoveAll = async (from: DoneColumn, toKey: string) => {
     const to = columns.find((c) => c.key === toKey);
-    if (!to) return;
-    if (!columnAll.moveAll) return;
+    if (!to || !archive.canWrite) return;
     setBulkBusy(true);
     try {
       const last = [...to.cards].reverse().find((c) => !!c.rank)?.rank ?? null;
@@ -1016,7 +994,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   };
   /** Copie la colonne, avec ou sans ses cartes, en entier ou pas du tout (`column-copy-run.ts`, DATA-01, D-351). */
   const confirmCopy = async (col: DoneColumn, choice: { name: string; withCards: boolean }) => {
-    if (!columnAll.copy) return;
+    if (moveLocked) return;
     setCopyBusy(true);
     setCopyError(null);
     let newId: string | null = null;
@@ -1025,7 +1003,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
       if (!rank.ok) throw new Error(rank.message);
       const cards = choice.withCards ? col.cards.map((item) => ({ item, type: def.objectTypes.find((t) => t.key === item.typeKey)!, rank: item.rank })) : [];
       const base: CopyCall = (m, p) => (call as (m: string, p: unknown) => Promise<unknown>)(m, p);
-      const result = await copyColumn(base, withBatch as unknown as Atomic<CopyCall>, { projectId: ctx.project.id, viewKey: view.key, sourceId: col.key, label: choice.name, rank: rank.rank, cards, rights: copyRights.rights });
+      const result = await copyColumn(base, withBatch as unknown as Atomic<CopyCall>, { projectId: ctx.project.id, viewKey: view.key, sourceId: col.key, label: choice.name, rank: rank.rank, cards });
       newId = result.id;
       const text = choice.withCards ? `${columnCopied(col.label, choice.name)} ${copiedMessage(result.results.length, cards.length)}` : columnCopied(col.label, choice.name);
       setLive(text);
@@ -1115,17 +1093,17 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
         />
       )}
       {/* F1 (UI-R01) : la ligne du tableau (colonnes, « Pourquoi ? », menu, suivi du statut) rejoint celle du bouton « Filtrer ». */}
-      <KanbanFilterBar shared what="cartes" me={me} keys={filterKeys.keys} filter={filter} onChange={setFilter} labels={labels.limited ? null : (labels.state?.labels ?? null)} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} doneInfo={boxCards > 0 && !done.limited ? { done: doneIds.size, total: boxCards } : null}
+      <KanbanFilterBar shared what="cartes" me={me} keys={filterKeys.keys} filter={filter} onChange={setFilter} labels={known} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} doneInfo={boxCards > 0 ? { done: doneIds.size, total: boxCards } : null}
         inline={
           <KanbanModeNote
             steps={workflow !== null}
             methodName={ctx.method.definition.name}
-            limited={board.fallback}
+            copy={board.fallback}
             {...(statusLayout
               ? {
                   follow: {
                     mode: followMode(board.board?.statusChoice),
-                    canChange: board.canChooseStatus && !moveLocked && !copy,
+                    canChange: board.canArrange && !moveLocked && !copy,
                     noStatusColumn: statusEligibilityHere === 'no-status-column',
                     onChange: () => {
                       statusChoice.clearError();
@@ -1142,16 +1120,6 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           {DATE_PASSED_FILTER_NOTE}
         </p>
       ) : null}
-      {!copy && readsEach === false && (
-        <p className="small muted" role="note" data-testid="kanban-partial-read">
-          {BOARD_PARTIAL_READ}
-        </p>
-      )}
-      {labels.limited && (
-        <p className="kanban-labels-limited small muted" data-testid="kanban-labels-limited">
-          {LABELS_LIMITED}
-        </p>
-      )}
       {(select.active || select.undo) && (
         <KanbanSelectionLayer
           projectId={ctx.project.id}
@@ -1172,9 +1140,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             doneIds,
           }}
           labels={labels}
-          rights={selectRights}
           canArchive={archive.canWrite}
-          copyRights={copyRights}
           guard={guard}
           hiddenByFilter={(item) => filtering && !matchesFilter(item, filter, filterEnv)}
           archiveMany={archive.archive}
@@ -1224,25 +1190,25 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           const lineAt = drop && drop.state === col.key && dragging ? drop.index : null;
           const others = col.shown.filter((c) => c.id !== dragging);
           let seen = 0;
-          // Entrées du menu de la colonne (modèle pur) : ajouter en tête exige de créer puis de placer, droits lus sans trace.
+          // Entrées du menu de la colonne (modèle pur).
           const menuKeys = columnMenuEntries({
             provisional: col.provisional === true,
             locked: moveLocked,
-            canRename: menuRights.rename,
-            canAddTop: menuRights.create && (col.key === (intakeKey ?? columns[0]?.key) ? menuRights.reorder : menuRights.place) && createHere(col.key),
-            canLimit: board.canLimit,
-            canArchive: archive.canColumns && !moveLocked && !board.fallback && !col.provisional && columns.length > 1 && col.key !== intakeKey,
-            canArchiveCards: columnAll.archiveAll && !moveLocked && !board.fallback && !col.provisional && col.cards.length > 0,
-            canIntake: archive.canIntake && !moveLocked && !board.fallback && !col.provisional,
+            canRename: !moveLocked,
+            canAddTop: !moveLocked && createHere(col.key),
+            canLimit: board.canArrange,
+            canArchive: archive.canWrite && !moveLocked && !board.fallback && !col.provisional && columns.length > 1 && col.key !== intakeKey,
+            canArchiveCards: archive.canWrite && !moveLocked && !board.fallback && !col.provisional && col.cards.length > 0,
+            canIntake: archive.canWrite && !moveLocked && !board.fallback && !col.provisional,
             canSelectAll: select.active && !col.provisional && col.shown.length > 0,
-            canFromTemplate: !moveLocked && usableTemplates > 0 && templates.rights.create && !col.provisional && (col.key === (intakeKey ?? columns[0]?.key) || templates.rights.place) && createHere(col.key),
-            canMoveAll: columnAll.moveAll && !moveLocked && !board.fallback && !col.provisional && col.cards.length > 0 && columns.length > 1,
+            canFromTemplate: !moveLocked && usableTemplates > 0 && !col.provisional && createHere(col.key),
+            canMoveAll: archive.canWrite && !moveLocked && !board.fallback && !col.provisional && col.cards.length > 0 && columns.length > 1,
             canInsert: canRangeColumns && !col.provisional && allColumnCount < BOARD_MAX_COLUMNS,
             canMoveLeft: canRangeColumns && !col.provisional && index > 0,
             canMoveRight: canRangeColumns && !col.provisional && index < shownColumns.length - 1,
             canFold: !board.fallback && !col.provisional && foldInfo.canFold(col.key),
-            canCopy: columnAll.copy && !moveLocked && !board.fallback && !col.provisional && allColumnCount < BOARD_MAX_COLUMNS,
-            canSort: sortRight && !moveLocked && !board.fallback && !col.provisional && col.cards.length > 1,
+            canCopy: !moveLocked && !board.fallback && !col.provisional && allColumnCount < BOARD_MAX_COLUMNS,
+            canSort: !moveLocked && !board.fallback && !col.provisional && col.cards.length > 1,
           });
           // Propriétés communes de l'ajout en bas et de l'ajout en tête : mêmes règles (type, champ obligatoire, limite, refus dits).
           const quickAddShared = {
@@ -1287,7 +1253,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                 total={col.cards.length}
                 done={doneIn(col)}
                 limit={col.limit ?? null}
-                provisional={col.provisional === true && board.canLimit}
+                provisional={col.provisional === true && board.canArrange}
                 {...(!board.fallback && !col.provisional && visibleIds.length > 0
                   ? {
                       grip: {
@@ -1301,7 +1267,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                     }
                   : {})}
                 {...(menuKeys.includes('rename')
-                  ? { title: <KanbanColumnTitle projectId={ctx.project.id} columnId={col.key} label={col.label} editing={menus.renaming === col.key} canRename onStart={() => menus.startRename(col.key)} onDone={() => menus.endRename(col.key)} /> }
+                  ? { title: <KanbanColumnTitle projectId={ctx.project.id} columnId={col.key} label={col.label} editing={menus.renaming === col.key} onStart={() => menus.startRename(col.key)} onDone={() => menus.endRename(col.key)} /> }
                   : {})}
                 {...(menuKeys.length > 0
                   ? { menu: <KanbanColumnMenu label={col.label} keys={menuKeys} onSelect={(key) => onColumnEntry(col.key, key)} disabled={col.key === intakeKey ? { intake: INTAKE_ALREADY } : {}} /> }
@@ -1341,7 +1307,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                       }}
                       onKeyDown={(e) => onCardKey(e, i)}
                       labels={labels.labelsOf(i.id)}
-                      onLabels={labels.canAttach || labels.canCreate || labels.canManage ? () => setLabelsFor(i) : undefined}
+                      onLabels={labels.canEdit ? () => setLabelsFor(i) : undefined}
                       counts={cardCounts.of(i.id)}
                       done={doneFor(i)}
                       archive={archive.canWrite && !moveLocked ? { busy: archiveBusy === i.id, onArchive: () => void archiveCard(i, col) } : undefined}
@@ -1375,7 +1341,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             onMove={(id, delta) => moveByKey(id, delta, { focus: false })}
             items={items}
             intakeId={intakeKey}
-            {...(archive.canColumns ? { onArchive: archive.archiveColumn } : {})}
+            {...(archive.canWrite ? { onArchive: archive.archiveColumn } : {})}
             onClose={() => setPanelOpen(false)}
           />
         )}
@@ -1397,7 +1363,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             {...(labelsFor ? { item: { id: labelsFor.id, ref: labelsFor.ref } } : {})}
             projectId={ctx.project.id}
             state={labels.state}
-            access={{ canCreate: labels.canCreate, canAttach: labels.canAttach, canManage: labels.canManage }}
+            canEdit={labels.canEdit}
             onClose={() => {
               // La carte de la fenêtre peut être sortie du filtre par la pose : sa pastille n'existe plus, le focus va au bouton « Filtrer ».
               const gone = labelsFor !== null && filtering && !matchesFilter(labelsFor, filter, filterEnv);
@@ -1409,18 +1375,16 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             onAnnounce={onLabelsAnnounce}
           />
         )}
-        {archiveOpen && !archive.limited && (
+        {archiveOpen && (
           <ArchivePanel
             cards={archive.cards}
             items={ctx.items}
             columns={[...(visibleBoard?.columns ?? [])].sort((a, b) => (a.id === intakeKey ? -1 : b.id === intakeKey ? 1 : 0)).map((c) => ({ id: c.id, label: c.label }))}
             allColumns={(board.board?.columns ?? []).map((c) => ({ id: c.id, label: c.label }))}
             archivedColumns={archive.columns}
-            canRestoreColumns={archive.canColumns}
             onRestoreColumn={archive.restoreColumn}
             ready={archive.ready}
             failed={archive.failed}
-            canRestore={archive.canWrite}
             readOnly={readOnly}
             onRestore={archive.restore}
             limitNote={restoredLimitNote}
@@ -1462,7 +1426,6 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           <KanbanCopyColumnDialog
             label={columns.find((c) => c.key === sort.copyId)!.label}
             cardCount={columns.find((c) => c.key === sort.copyId)!.cards.length}
-            canCopyCards={copyRights.create}
             filtering={filtering}
             busy={copyBusy}
             error={copyError}

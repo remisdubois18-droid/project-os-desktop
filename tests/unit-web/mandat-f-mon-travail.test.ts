@@ -35,8 +35,8 @@ vi.mock('../../src/renderer/api/client', async () => ({
 }));
 
 const data = await import('../../src/renderer/features/my-work/data');
-const { SupersededLoadError } = await import('../../src/renderer/components/permissions');
-const { cancelMyWork, currentPerson, defaultScope, exitCoverage, exitMeta, hasDeciding, hasMine, loadMyWork, mineCoverage, rowMeta, scopeWork, workRows } = data;
+const { SupersededLoadError } = await import('../../src/renderer/api/load-generations');
+const { cancelMyWork, currentPerson, defaultScope, exitMeta, exitsUnreadProjects, hasDeciding, hasMine, loadMyWork, mineIncomplete, rowMeta, scopeWork, workRows } = data;
 const { MyWorkFullList } = await import('../../src/renderer/features/my-work/MyWorkFullList');
 type MyWork = Awaited<ReturnType<typeof loadMyWork>>;
 
@@ -64,7 +64,7 @@ const items = [
   item('d3', 'decision', 'a_instruire', { decideur: 'bruno' }),
 ];
 
-type Role = { person: string | null; accountId?: string | null };
+type Role = { person: string | null };
 const overview = (sponsor: Role | null, over: Partial<PhaseOverview> = {}): PhaseOverview =>
   ({
     phases: [
@@ -78,7 +78,7 @@ const overview = (sponsor: Role | null, over: Partial<PhaseOverview> = {}): Phas
     derogable: false,
     decisions: [],
     roles: sponsor
-      ? [{ key: 'sponsor', label: 'Sponsor', description: null, person: sponsor.person, accountId: sponsor.accountId ?? null, inMethod: true, phases: [{ key: 'cadrage', label: 'Cadrage', as: 'decider' }] }]
+      ? [{ key: 'sponsor', label: 'Sponsor', description: null, person: sponsor.person, accountId: null, inMethod: true, phases: [{ key: 'cadrage', label: 'Cadrage', as: 'decider' }] }]
       : [],
     points: [],
     missingPoints: [],
@@ -86,21 +86,14 @@ const overview = (sponsor: Role | null, over: Partial<PhaseOverview> = {}): Phas
   }) as PhaseOverview;
 
 function setup(opts: {
-  team?: boolean;
-  account?: { id: string; name: string } | null;
   profile?: string;
   method?: MethodDefinition;
-  phasesRight?: boolean;
   overview?: PhaseOverview | (() => PhaseOverview);
   copy?: boolean;
   /** Appelé après la lecture des propositions, dernière lecture avant les étapes (projet sans réunion) : chargement dépassé. */
   afterProposals?: () => void;
 }) {
-  const team = opts.team ?? false;
-  const granted = ['projects.get', 'items.list', 'meetings.list', 'proposals.list', 'meetings.get', ...(opts.phasesRight === false ? [] : ['phases.overview'])];
   handlers = {
-    'access.status': () => ({ team, currentAccount: team ? (opts.account ?? null) : null, selectableAccounts: [] }),
-    'access.myPermissions': () => ({ account: team && opts.account ? { ...opts.account, active: true } : null, capabilities: granted.map((method) => ({ method, decision: 'granted' })) }),
     'profile.get': () => ({ name: opts.profile ?? '' }),
     'projects.list': () => [{ id: 'p1', name: 'Travaux', status: 'active', ...(opts.copy ? { copy: true } : {}) }],
     'projects.get': () => ({ project: { id: 'p1' }, method: { definition: opts.method ?? rolesMethod } }),
@@ -156,7 +149,7 @@ describe('EXT-F-1 — fin de l’étape courante à décider, une ligne par proj
       { phaseKey: 'cadrage', label: 'Validation du cadrage', phaseLabel: 'Cadrage', plannedEnd: '2026-12-20', decider: { role: 'Sponsor', person: 'Bruno' }, missingPoints: 0, mine: false },
     ]);
     expect(exitMeta(p, p.exits![0]!)).toBe(`Travaux · fin d’étape à décider · décideur : Bruno (Sponsor) · attendue le ${formatDateFr('2026-12-20')}`);
-    expect(exitCoverage(w)).toEqual({ rights: 0, errors: 0 });
+    expect(exitsUnreadProjects(w)).toBe(0);
   });
 
   it('rôle non attribué, aucun rôle décideur, date non planifiée, points obligatoires restants : dits', async () => {
@@ -203,10 +196,10 @@ describe('EXT-F-1 — fin de l’étape courante à décider, une ligne par proj
     const w = await screen();
     const p = w.projects[0]!;
     expect(p.exits).toEqual([]);
-    expect(p.exitsUnread).toBe('error');
+    expect(p.exitsUnread).toBe(true);
     expect(p.failed).toEqual([]); // lectures du reste de l'écran inchangées
     expect(p.decisions.map((e) => e.id).sort()).toEqual(['d1', 'd2', 'd3']);
-    expect(exitCoverage(w)).toEqual({ rights: 0, errors: 1 });
+    expect(exitsUnreadProjects(w)).toBe(1);
   });
 
 });
@@ -219,7 +212,7 @@ describe('Relecture X-F1 — copie partielle, chargement dépassé, panne et « 
     expect(calls).not.toContain('phases.overview');
   });
 
-  it('chargement dépassé par une relecture (changement de compte) : seule la relecture lit les étapes', async () => {
+  it('chargement dépassé par une relecture : seule la relecture lit les étapes', async () => {
     let reload: Promise<MyWork> | null = null;
     setup({ profile: 'Bruno', afterProposals: () => (reload = screen()) });
     await expect(screen()).rejects.toBeInstanceOf(SupersededLoadError);
@@ -228,7 +221,7 @@ describe('Relecture X-F1 — copie partielle, chargement dépassé, panne et « 
     expect(w.projects[0]!.exits).toHaveLength(1);
   });
 
-  it('panne de lecture des étapes : « Ce qui me concerne » est dit incomplet par erreur (`mineCoverage.errors`), pas par droit', async () => {
+  it('panne de lecture des étapes : « Ce qui me concerne » est dit incomplet (`mineIncomplete`)', async () => {
     setup({
       profile: 'Bruno',
       overview: () => {
@@ -237,9 +230,9 @@ describe('Relecture X-F1 — copie partielle, chargement dépassé, panne et « 
     });
     const w = await screen();
     expect(w.projects[0]!.failed).toEqual([]);
-    expect(mineCoverage(w)).toEqual({ rights: false, errors: true });
+    expect(mineIncomplete(w)).toBe(true);
     setup({ profile: 'Bruno' });
-    expect(mineCoverage(await screen())).toEqual({ rights: false, errors: false });
+    expect(mineIncomplete(await screen())).toBe(false);
   });
 });
 

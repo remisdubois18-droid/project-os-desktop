@@ -221,7 +221,7 @@ export function applyToItems<T extends FilterCard>(items: readonly T[], f: Kanba
   return applyFilter(items, f, env);
 }
 
-/** Éléments masqués parmi ceux qui sont donnés (le compte ne compte que ce qu'il lit : la liste est déjà limitée). */
+/** Éléments masqués parmi ceux qui sont donnés. */
 export function hiddenCount(items: readonly FilterCard[], f: KanbanFilter, env: FilterEnv): number {
   return isFilterActive(f) ? items.filter((c) => !matchesFilter(c, f, env)).length : 0;
 }

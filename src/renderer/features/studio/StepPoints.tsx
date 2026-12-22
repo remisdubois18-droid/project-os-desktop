@@ -1,8 +1,7 @@
 /**
  * Points de validation d'une étape dans le Studio (SM-14, D-139 Q-VALIDATIONS) : plusieurs par étape, deux niveaux
  * (« Pour information » n'arrête rien, « Obligatoire » refuse le passage tant que le point n'est pas décidé), exception justifiée
- * réglée point par point, et couleur de l'étape toujours écrite avec son nom (jamais l'échantillon seul). Sans droit d'écrire,
- * rien ne s'édite : les niveaux restent écrits. Aucune clé ni aucun identifiant à l'écran.
+ * réglée point par point, et couleur de l'étape toujours écrite avec son nom (jamais l'échantillon seul). Aucune clé ni aucun identifiant à l'écran.
  * ERG-20 : la couleur de l'étape (`StepColor`) se règle sous le nom de l'étape, plus au milieu des points de validation.
  */
 import { useId, useState } from 'react';
@@ -16,10 +15,10 @@ const LEVEL_LABELS: Record<PointLevel, string> = { info: 'Pour information', req
 
 /**
  * Couleur de l'étape (SM-14 ; ERG-20) : une liste de 200 points de large, sur la ligne du nom de l'étape. La couleur est toujours
- * écrite avec son nom : dans la liste quand on peut la changer, à côté de l'échantillon sinon. Sans couleur, aucun échantillon
+ * écrite avec son nom, dans la liste. Sans couleur, aucun échantillon
  * (un carré vide se prenait pour une case à cocher).
  */
-export function StepColor({ def, stepKey, canEdit, onChange }: { def: MethodDefinition; stepKey: string; canEdit: boolean; onChange: (def: MethodDefinition) => void }) {
+export function StepColor({ def, stepKey, onChange }: { def: MethodDefinition; stepKey: string; onChange: (def: MethodDefinition) => void }) {
   const id = useId();
   const step = def.phases.find((p) => p.key === stepKey);
   if (!step) return null;
@@ -29,28 +28,24 @@ export function StepColor({ def, stepKey, canEdit, onChange }: { def: MethodDefi
   const known = match !== undefined;
   return (
     <div className="studio-label studio-step-color" data-step-color>
-      {canEdit ? <label htmlFor={id}>Couleur de l’étape</label> : <span>Couleur de l’étape</span>}
+      <label htmlFor={id}>Couleur de l’étape</label>
       <span className="studio-color-row">
         {color && <span className="studio-swatch" aria-hidden={true} style={{ background: color }} />}
-        {canEdit ? (
-          <select id={id} value={match?.value ?? color ?? ''} onChange={(e) => onChange(withStepColor(def, stepKey, e.target.value || null))}>
-            <option value="">Aucune</option>
-            {STEP_COLORS.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.name}
-              </option>
-            ))}
-            {color && !known && <option value={color}>{colorLabel(color)}</option>}
-          </select>
-        ) : (
-          <span className="studio-color-name">{colorLabel(color)}</span>
-        )}
+        <select id={id} value={match?.value ?? color ?? ''} onChange={(e) => onChange(withStepColor(def, stepKey, e.target.value || null))}>
+          <option value="">Aucune</option>
+          {STEP_COLORS.map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.name}
+            </option>
+          ))}
+          {color && !known && <option value={color}>{colorLabel(color)}</option>}
+        </select>
       </span>
     </div>
   );
 }
 
-export function StepPoints({ def, stepKey, canEdit, onChange }: { def: MethodDefinition; stepKey: string; canEdit: boolean; onChange: (def: MethodDefinition) => void }) {
+export function StepPoints({ def, stepKey, onChange }: { def: MethodDefinition; stepKey: string; onChange: (def: MethodDefinition) => void }) {
   // Dernier refus ou dernière information de l'écran : il disparaît à l'action suivante.
   const [refusal, setRefusal] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -80,15 +75,6 @@ export function StepPoints({ def, stepKey, canEdit, onChange }: { def: MethodDef
       {points.map((pt, j) => {
         const level = pt.level;
         const name = `Point de validation ${j + 1}`;
-        if (!canEdit) {
-          return (
-            <p key={pt.id} className="small" data-point={j + 1}>
-              <strong>{pt.label}</strong> — {LEVEL_LABELS[level]}
-              {level === 'required' ? ` — exception justifiée : ${pt.derogable ? 'oui' : 'non'}` : ''}
-              {pt.checks.length > 0 ? ` — ${pt.checks.length} prérequis` : ''}
-            </p>
-          );
-        }
         return (
           <fieldset key={pt.id} className="studio-card studio-point" data-point={j + 1}>
             <legend>
@@ -164,20 +150,18 @@ export function StepPoints({ def, stepKey, canEdit, onChange }: { def: MethodDef
           </fieldset>
         );
       })}
-      {canEdit && (
-        <p>
-          <Button
-            size="sm"
-            onClick={() => {
-              const r = addPoint(def, stepKey);
-              if ('refused' in r) setRefusal(r.refused);
-              else apply(r.def);
-            }}
-          >
-            Ajouter un point de validation
-          </Button>
-        </p>
-      )}
+      <p>
+        <Button
+          size="sm"
+          onClick={() => {
+            const r = addPoint(def, stepKey);
+            if ('refused' in r) setRefusal(r.refused);
+            else apply(r.def);
+          }}
+        >
+          Ajouter un point de validation
+        </Button>
+      </p>
     </div>
   );
 }

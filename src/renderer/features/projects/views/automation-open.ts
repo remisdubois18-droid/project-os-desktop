@@ -16,28 +16,13 @@ import { dueKeyOf } from '../../../../core/domain/automation-dates';
 import { OPEN_MAX_CARDS_CREATED } from '../../../../core/domain/automation-limits';
 import { dueOfOccurrence, planOpening, planWorkdayOpening, readRepeat, templateAssigneeOf, type CardRepeatRule } from '../../../../core/domain/automation-repeat';
 import { serializeEffects, type EffectCard } from '../../../../core/domain/automation-steps';
-import { dueUnreadFor } from '../../../../core/domain/automation-steps';
 import { findType } from '../../../../core/domain/method-model';
 import { isWorkday } from '../../../../core/domain/workdays';
 import { LENT_REASON, assigneeOf, type ButtonContext } from './automation-run';
 import { runTemplateCard, type CopyCall } from './card-copy-run';
-import { BLOCK_LENT, BLOCK_PAUSED, BLOCK_READ_ONLY, BLOCK_RIGHT, cardNotMade, REPEAT_NA_CHANGED, REPEAT_NA_COLUMN, REPEAT_NA_MODEL, unreadDaysCard, unreadPeopleCard } from './automation-repeat-messages';
+import { BLOCK_LENT, BLOCK_PAUSED, BLOCK_READ_ONLY, cardNotMade, REPEAT_NA_CHANGED, REPEAT_NA_COLUMN, REPEAT_NA_MODEL, unreadDaysCard } from './automation-repeat-messages';
 
 export type OpenCall = CopyCall;
-
-/** Droits **déjà lus** sans trace : la suite n'appelle jamais une méthode qu'ils refusent. */
-export interface OpenRights {
-  /** `items.create` et `board.placeCard`. */
-  create: boolean;
-  placeCard: boolean;
-  readLabels: boolean;
-  attachLabels: boolean;
-  addEntries: boolean;
-  /** `items.update` (poser l'échéance de la carte créée). */
-  edit: boolean;
-  /** `automation.beginRun`, `finishRun` et `markUndone`. */
-  press: boolean;
-}
 
 export interface OpenCreated {
   repeatId: string;
@@ -98,9 +83,9 @@ export interface PlannedRepeat {
   older: number;
   /** `null` : la répétition est applicable ; sinon la phrase « Pas applicable : … » (rien n'est écrit pour elle). */
   notApplicable: string | null;
-  /** CAL-l : la phrase de `notApplicable` est entière (jours de travail non lus, compte qui ne lit pas les jours de la personne). */
+  /** CAL-l : la phrase de `notApplicable` est entière (jours de travail non lus). */
   notApplicableSaid?: true;
-  /** Relance 2 de CAL-l (Q2) : les jours de travail ne sont pas lus (compte qui ne lit pas ceux de la personne, ou jours illisibles) — QL-4 : rien n'est calculé ni créé. Distinct de `notApplicableSaid` (une raison de calcul du plan relu, bornes ou aucune date due, ne le pose pas). */
+  /** Relance 2 de CAL-l (Q2) : les jours de travail ne sont pas lus — QL-4 : rien n'est calculé ni créé. Distinct de `notApplicableSaid` (une raison de calcul du plan relu, bornes ou aucune date due, ne le pose pas). */
   daysUnread?: true;
   /** CAL-l : répétition « tous les N jours de travail » — origine des jours et première date un jour non travaillé. */
   counted?: { origin: string; nonWorkday: boolean };
@@ -130,7 +115,7 @@ export function planOpenings(ctx: ButtonContext, repeats: readonly CardRepeatRec
     let counted: PlannedRepeat['counted'];
     let said: string | null = null;
     if (rule.unit === 'workday') {
-      // CAL-l : les jours de la personne responsable de la carte créée (modèle, sinon valeur par défaut du champ), sinon l'équipe ; un compte qui ne lit pas ses jours ne calcule rien.
+      // CAL-l : les jours de la personne responsable de la carte créée (modèle, sinon valeur par défaut du champ), sinon l'équipe.
       if (rule.firstOn > today) continue;
       const who = template ? templateAssigneeOf(ctx.def, template.typeKey, template.fields) : null;
       const title = template?.title ?? '';
@@ -143,7 +128,7 @@ export function planOpenings(ctx: ButtonContext, repeats: readonly CardRepeatRec
       let unread = false;
       if (found === null || !found.ok) {
         unread = true;
-        said = who !== null && found !== null && !found.ok && found.why === dueUnreadFor(who) ? unreadPeopleCard(title, who) : unreadDaysCard(title);
+        said = unreadDaysCard(title);
         plan = { due: null, missed: [], older: 0 };
       } else {
         const wp = planWorkdayOpening(rule, found.calendar, repeat.lastOn, today);
@@ -177,7 +162,7 @@ async function createOccurrence(
   ctx: ButtonContext,
   p: PlannedRepeat,
   date: string,
-  a: { today: string; station: string; rights: OpenRights },
+  a: { today: string; station: string },
   fail: (message: string, reason: string | null) => void,
 ): Promise<OpenCreated | null> {
   const template = ctx.templates.find((t) => t.id === p.repeat.templateId)!;
@@ -196,11 +181,9 @@ async function createOccurrence(
     { typeKey: template.typeKey, fields: template.fields, labelNames: template.labelNames, entries: template.entries },
     template.title,
     { viewKey: ctx.viewKey, columnId: p.repeat.column === '' ? null : p.repeat.column },
-    { readLabels: a.rights.readLabels, attachLabels: a.rights.attachLabels, addEntries: a.rights.addEntries, placeCard: a.rights.placeCard },
   );
   const card: EffectCard | null = r.item ? { id: r.item.id, created: true, changes: [] } : null;
   const problems: string[] = r.failures.map((f) => f.message);
-  if (r.labelsDenied) problems.push('vous ne pouvez pas poser d’étiquette');
   if (r.missingLabels.length > 0) problems.push(`étiquette introuvable : ${r.missingLabels.join(', ')}`);
   let due: string | null = null;
   let dueDays: { origin: string; nonWorkday: boolean } | undefined;
@@ -210,7 +193,6 @@ async function createOccurrence(
     // « N jours de travail après » la date de la répétition, selon les jours de la personne responsable de la carte créée (modèle ou valeur par défaut du type), sinon l'équipe ; jamais une date devinée (CAL-f).
     const out = dueOfOccurrence(p.rule, date, assigneeOf(ctx, item), ctx.dueDays);
     if (!key || out === null) problems.push('ce type de carte n’a pas d’échéance');
-    else if (!a.rights.edit) problems.push('vous ne pouvez pas poser l’échéance');
     else if (out.due === null) problems.push(`l’échéance n’est pas posée (${out.why})`);
     else {
       try {
@@ -251,13 +233,12 @@ async function createOccurrence(
 }
 
 /**
- * Ce qui empêche d'écrire à l'ouverture, avant tout appel (sans trace, sans fenêtre) : la phrase à dire, ou `null`. Ordre : pause du projet, projet qui ne se
- * modifie pas (clos, archivé), droit de créer et de réclamer. Le prêt se juge ensuite (`isLentFromHere`), seulement hors espace d'équipe.
+ * Ce qui empêche d'écrire à l'ouverture, avant tout appel (sans fenêtre) : la phrase à dire, ou `null`. Ordre : pause du projet, projet qui ne se
+ * modifie pas (clos, archivé). Le prêt se juge ensuite (`isLentFromHere`).
  */
-export function openBlocker(a: { projectPaused: boolean; writable: boolean; canCreate: boolean; canPress: boolean }): string | null {
+export function openBlocker(a: { projectPaused: boolean; writable: boolean }): string | null {
   if (a.projectPaused) return BLOCK_PAUSED;
   if (!a.writable) return BLOCK_READ_ONLY;
-  if (!a.canCreate || !a.canPress) return BLOCK_RIGHT;
   return null;
 }
 
@@ -275,18 +256,14 @@ export interface OpenArgs {
   /** AAAA-MM-JJ, passé par l'écran : jamais lu ici. */
   today: string;
   station: string;
-  rights: OpenRights;
 }
 
 /**
  * L'ouverture : pour chaque répétition dont une date est venue, UNE carte (la plus récente), 10 au plus toutes répétitions confondues. Les dates
- * manquées sont rendues pour être proposées. Aucune écriture si la personne ne peut pas créer (le résultat le dit par `notApplicable`/rien : c'est
- * l'appelant qui lit les droits avant et dit « votre compte ne peut pas créer de carte »).
+ * manquées sont rendues pour être proposées.
  */
 export async function runOpening(call: OpenCall, a: OpenArgs): Promise<OpenResult> {
   const out = emptyResult();
-  // Sans le droit de créer et de réclamer, rien n'est écrit (l'écran le dit avant : il lit les droits sans trace).
-  if (!a.rights.create || !a.rights.press) return out;
   const planned = planOpenings(a.ctx, a.repeats, a.today);
   for (const p of planned) {
     if (p.notApplicable) {
@@ -312,7 +289,6 @@ export async function runOpening(call: OpenCall, a: OpenArgs): Promise<OpenResul
 /** « Créer aussi les cartes manquées » : une carte par date manquée proposée (10 au plus par répétition, 10 au plus en tout). Une date déjà faite n'est pas refaite. */
 export async function createMissed(call: OpenCall, a: OpenArgs & { missed: readonly OpenMissed[] }): Promise<OpenResult> {
   const out = emptyResult();
-  if (!a.rights.create || !a.rights.press) return out;
   const byId = new Map(planOpenings(a.ctx, a.repeats, a.today).map((p) => [p.repeat.id, p]));
   for (const m of a.missed) {
     const base = byId.get(m.repeatId);
@@ -332,7 +308,7 @@ export async function createMissed(call: OpenCall, a: OpenArgs & { missed: reado
     // CAL-l (RC1-5) : la répétition relue peut avoir une nouvelle première date (façon de compter changée depuis l'ouverture) : aucune date d'avant n'est envoyée.
     const dates = m.dates.filter((d) => d >= repeat.firstOn);
     if (dates.length < m.dates.length) out.notApplicable.push({ repeatId: repeat.id, title: template!.title, why: REPEAT_NA_CHANGED });
-    // Une répétition « jours de travail » sans jours lus, ou d'une personne que ce compte ne lit pas : rien n'est envoyé ici non plus, et c'est dit avec la phrase du plan relu (QL-4 : « il ne la crée pas, il le dit »). Une raison de calcul du plan relu (bornes, aucune date due) ne la saute pas : le serveur juge chaque date.
+    // Une répétition « jours de travail » sans jours lus : rien n'est envoyé ici non plus, et c'est dit avec la phrase du plan relu (QL-4 : « il ne la crée pas, il le dit »). Une raison de calcul du plan relu (bornes, aucune date due) ne la saute pas : le serveur juge chaque date.
     if (rule.unit === 'workday' && (base?.daysUnread || !a.ctx.dueDays)) {
       out.notApplicable.push({ repeatId: repeat.id, title: template!.title, why: base?.daysUnread && base.notApplicable ? base.notApplicable : unreadDaysCard(template!.title), said: true });
       continue;

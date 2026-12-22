@@ -10,8 +10,6 @@ export const PEOPLE_STATION_NOTE =
   'Cette liste est gardée sur ce poste.';
 export const PEOPLE_MERGE_RULE =
   'Deux écritures d’un même nom (« J. Martin » et « Jean Martin ») ne sont jamais rapprochées d’office : une fusion se propose, et ne s’applique qu’après votre confirmation. Quand une personne de la liste est absorbée, les champs « personne » qui la citent prennent le nom de la personne gardée ; les capacités et les jours de travail notés sous l’autre écriture sont comptés avec la personne. Une fusion ne déplace qu’une écriture à la fois, celle que la fenêtre de confirmation cite, et se défait ici : l’écriture redevient un nom à part.';
-/** RES-PERS2 (D-255) : la liste est tenue par l'Administrateur et par les responsables de projet ; l'écran lit le droit, il ne code aucun rôle. */
-export const PEOPLE_NO_RIGHT = 'Vous pouvez consulter la liste des personnes ; l’Administrateur et les responsables de projet l’écrivent et confirment une fusion.';
 
 /* ---------------------------------------------------------------- RES-PERS2 : refus mémorisé (« ce sont deux personnes différentes ») */
 export const DISTINCT_BUTTON = 'Ce sont deux personnes différentes';
@@ -25,8 +23,6 @@ export const DISTINCT_RULE =
   'Pour ces noms, il a été indiqué qu’il s’agit de deux personnes différentes : la fusion n’est plus proposée, ni au-dessus de la charge du projet, ni au-dessus de la charge partagée, ni ici. Rien n’est fusionné ni séparé par ce choix, et une fusion volontaire reste possible ci-dessus. Le choix vaut pour ces deux noms écrits ainsi : si l’un est renommé, ou fusionné sous un autre nom, une proposition nouvelle peut apparaître.';
 export const distinctToast = (names: readonly [string, string]): string => `La fusion de « ${names[0]} » et « ${names[1]} » ne sera plus proposée`;
 export const againToast = (names: readonly [string, string]): string => `La fusion de « ${names[0]} » et « ${names[1]} » peut de nouveau être proposée`;
-/** Compte sans le droit de lire la liste : l'écran s'abstient d'appeler (aucun refus inscrit au Journal) et le dit. */
-export const PEOPLE_LIST_NO_RIGHT = 'Vous n’avez pas le droit de consulter la liste des personnes.';
 /** Dit sous le champ de renommage : renommer ne pose aucun alias. */
 export const RENAME_NOTE = 'Le nouveau nom remplace l’ancien dans tous les champs « personne » des projets (responsable, propriétaire…) ; l’ancien nom reste une autre écriture de la personne.';
 
@@ -56,7 +52,7 @@ export const mergedToast = (keep: string, absorb: string): string => `« ${absor
 export const unmergedToast = (name: string, alias: string): string => `« ${alias} » n’est plus comptée avec « ${name} »`;
 
 /**
- * Nom gardé proposé d'abord : celui qui est déjà une personne proposée (compte ou personne de la liste), sinon le plus long (le nom
+ * Nom gardé proposé d'abord : celui qui est déjà une personne de la liste, sinon le plus long (le nom
  * complet plutôt que l'initiale). Une proposition seulement : la personne choisit dans la fenêtre.
  */
 export function preferredKeep(names: readonly [string, string], known: readonly string[]): string {

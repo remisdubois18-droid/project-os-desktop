@@ -1,6 +1,6 @@
 /**
  * Pièces jointes d'une carte (D2B, UC-37) : la liste, « Ajouter un fichier… », « Ouvrir » (dans le programme du poste, sauf un
- * programme), « Retirer » avec confirmation sur place. Deux niveaux : `useCardFiles` (chargement, droits, gestes ; le serveur reste
+ * programme), « Retirer » avec confirmation sur place. Deux niveaux : `useCardFiles` (chargement, gestes ; le serveur reste
  * l'autorité) et `CardFilesPanel` (affichage pur, essayé sans écran). Sans « Voir » : la vue dans l'application est reportée
  * (D2B-bis). Les phrases d'état viennent de l'état du fichier, jamais d'un détail technique.
  */
@@ -44,7 +44,7 @@ import { openReceivedFile } from '../../components/open-received';
 export interface CardFilesModel {
   itemId: string;
   list: CardFileList | undefined;
-  /** « Ajouter » et « Retirer » proposés : droit acquis, carte non supprimée, projet actif. */
+  /** « Ajouter » et « Retirer » proposés : carte non supprimée, projet actif. */
   canWrite: boolean;
   readOnlyNote: string | null;
   confirming: string | null;
@@ -60,12 +60,12 @@ export interface CardFilesModel {
   };
 }
 
-/** Chargement, droits et gestes. `null` : le compte ne lit pas les pièces de cette carte (le bloc est absent). */
-export function useCardFiles(itemId: string, projectId: string, cardDeleted: boolean): CardFilesModel | null {
+/** Chargement et gestes. */
+export function useCardFiles(itemId: string, projectId: string, cardDeleted: boolean): CardFilesModel {
   const list = useQuery(
     () => call('cardfile.list', { itemId }),
     [itemId, projectId],
-    (n) => n.some((x) => x.entityId === itemId || (x.entityKind === 'card_file' && x.projectId === projectId) || x.entityKind.startsWith('access')),
+    (n) => n.some((x) => x.entityId === itemId || (x.entityKind === 'card_file' && x.projectId === projectId)),
   );
   const projectActive = useProjectActive(projectId);
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -103,7 +103,6 @@ export function useCardFiles(itemId: string, projectId: string, cardDeleted: boo
     setRefocusAdd(false);
   }, [refocusAdd, list.data]);
 
-  if (list.data === null) return null;
   return {
     itemId,
     list: list.data,
@@ -150,7 +149,7 @@ export function useCardFiles(itemId: string, projectId: string, cardDeleted: boo
 /** Bloc « Pièces jointes » de la fiche d'une carte (chargé). */
 export function CardFiles({ itemId, projectId, deleted }: { itemId: string; projectId: string; deleted: boolean }) {
   const model = useCardFiles(itemId, projectId, deleted);
-  return model ? <CardFilesPanel model={model} /> : null;
+  return <CardFilesPanel model={model} />;
 }
 
 /** Phrase d'état d'une pièce : tirée de l'état, jamais du détail technique de l'état du fichier. */

@@ -1,8 +1,7 @@
 /**
  * Section « Boutons » de la fiche d'une carte (T11a, UC-16, UC-37) : les boutons de carte du tableau où la carte est affichée, « Appuyer », le message
  * « Annuler » juste après, un bouton grisé garde sa phrase (`aria-describedby`). Un bouton qui archive passe par l'aperçu « Appliquer / Ne rien
- * faire ». Absente : carte à étapes, type absent de tout tableau Kanban, copie reçue, compte qui ne lit pas les boutons (une seule lecture de droit,
- * aucun refus inscrit). Projet clos, archivé ou carte supprimée : la section se lit, rien ne s'appuie. Aucun état de l'ancienne carte n'est gardé
+ * faire ». Absente : carte à étapes, type absent de tout tableau Kanban, copie reçue. Projet clos, archivé ou carte supprimée : la section se lit, rien ne s'appuie. Aucun état de l'ancienne carte n'est gardé
  * (l'appelant pose `key={item.id}`). Un bouton ne change jamais l'étape de la carte ni un nombre du projet (D-66, D-69).
  */
 import { useRef, useState } from 'react';
@@ -17,9 +16,9 @@ import { isCopy } from './copy-text';
 import { ButtonEditorDialog } from './views/ButtonEditorDialog';
 import { DueRepeatSection } from './DueRepeatSection';
 import { PreviewDialog, RunMessage, type RunNote } from './views/AutomationsDialog';
-import { blockedOf, useAutomations, type PreviewState } from './views/use-automations';
+import { useAutomations, type PreviewState } from './views/use-automations';
 import type { ButtonContext } from './views/automation-run';
-import { BUTTON_NEW_CARD, BUTTON_PRESS, CARD_NONE, CARD_SECTION, runDone, runRefused, undoSentence } from './views/automation-messages';
+import { BUTTON_NEW_CARD, BUTTON_PRESS, BUTTON_READ_ONLY, CARD_NONE, CARD_SECTION, runDone, runRefused, undoSentence } from './views/automation-messages';
 import './views/automation.css';
 import { projectWritable } from '../../../core/domain/project-writable';
 
@@ -89,7 +88,7 @@ export function CardAutomations({ item, def, projectId }: { item: Item; def: Met
       {buttons.length === 0 && <p className="small muted">{CARD_NONE}</p>}
       <ul className="automation-list">
         {buttons.map((b) => {
-          const reason = b.spec ? blockedOf(b.spec, ui.rights, ui.writable) : 'Ce bouton est illisible : mettez-le de côté et recréez-le.';
+          const reason = !b.spec ? 'Ce bouton est illisible : mettez-le de côté et recréez-le.' : ui.writable ? null : BUTTON_READ_ONLY;
           const why = `card-automation-why-${b.id}`;
           return (
             <li key={b.id} className="automation-row" data-testid="card-automation-row">
@@ -107,7 +106,7 @@ export function CardAutomations({ item, def, projectId }: { item: Item; def: Met
         })}
       </ul>
       <RunMessage note={note} messageRef={message} busy={busy} onClose={() => setNote(null)} onUndo={() => void undo()} />
-      {ui.manage && (
+      {ui.writable && (
         <Button
           size="sm"
           data-testid="card-automation-new"

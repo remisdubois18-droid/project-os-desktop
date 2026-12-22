@@ -1,23 +1,23 @@
 /**
  * ANALYSES-DESSIN, étape AD-1 — bascule « Tableau / Dessin » et « Barres / Grille » à l'écran. Rendus réels
  * (`react-dom/server`) ; écriture simulée au niveau du client (`call`). Boutons natifs à bascule
- * (`aria-pressed`, donc utilisables au clavier) ; le tableau reste atteignable ; la cible d'écriture suit `writesTo` ; sans
- * compte, rien n'est écrit et l'écran le dit ; un échec est dit ; un autre compte ne voit pas le choix de la session.
+ * (`aria-pressed`, donc utilisables au clavier) ; le tableau reste atteignable ; un échec de
+ * lecture ou d'écriture est dit ; le choix de la session prime sur la préférence enregistrée.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { withAnalysisView, withMatrixDrawing } from '../../src/core/analyses/view-preference';
 
-type Prefs = { accountKey: string | null; writesTo: 'workspace' | 'station' | null; entries: { scope: string; data: unknown }[] };
-let prefs: Prefs | null = null;
+type Prefs = { accountKey: 'local'; writesTo: 'workspace'; entries: { scope: string; data: unknown }[] };
+const EMPTY: Prefs = { accountKey: 'local', writesTo: 'workspace', entries: [] };
+let prefs: Prefs = EMPTY;
 let failWrite = false;
 const calls: { method: string; params: unknown }[] = [];
 vi.mock('../../src/renderer/api/client', () => ({
   call: async (method: string, params: unknown) => {
     calls.push({ method, params });
     if (method === 'ui.getPreferences') return prefs;
-    if (prefs === null) return null;
     if (failWrite) throw new Error('disque plein');
     return { scope: 'analyses', updatedAt: 'x', rev: 1 };
   },
@@ -26,7 +26,7 @@ vi.mock('../../src/renderer/api/client', () => ({
 }));
 
 const mod = await import('../../src/renderer/features/analyses/AnalysisViewToggle');
-const { AnalysisViewToggle, saveAnalysesView, rememberChoice, viewFor, resetAnalysisViewSession, VIEW_SESSION_ONLY, VIEW_SAVE_FAILED } = mod;
+const { AnalysisViewToggle, saveAnalysesView, rememberChoice, viewFor, resetAnalysisViewSession, VIEW_PREFS_UNREAD, VIEW_SAVE_FAILED } = mod;
 const source = (await import('../../src/renderer/features/analyses/AnalysisViewToggle.tsx?raw')).default;
 
 const state = (view: Partial<{ ishikawa: 'table' | 'drawing'; decision_matrix: 'table' | 'drawing'; matrixDrawing: 'bars' | 'grid' }>, notice: string | null = null, ready = true) => ({
@@ -39,7 +39,7 @@ const state = (view: Partial<{ ishikawa: 'table' | 'drawing'; decision_matrix: '
 const render = (kind: 'ishikawa' | 'decision_matrix', s: ReturnType<typeof state>) => renderToStaticMarkup(createElement(AnalysisViewToggle, { kind, state: s }));
 
 beforeEach(() => {
-  prefs = null;
+  prefs = EMPTY;
   failWrite = false;
   calls.length = 0;
   resetAnalysisViewSession();
@@ -67,8 +67,8 @@ describe('AD-1 : bascule à l’écran', () => {
     expect(render('ishikawa', state({}, null, false))).toBe('');
   });
 
-  it('avis dit à l’écran (session seulement, échec)', () => {
-    expect(render('ishikawa', state({}, VIEW_SESSION_ONLY))).toContain(`role="status" data-analyses-vue-avis="">${VIEW_SESSION_ONLY}`);
+  it('avis dit à l’écran (préférence non lue, échec d’écriture)', () => {
+    expect(render('ishikawa', state({}, VIEW_PREFS_UNREAD))).toContain(`role="status" data-analyses-vue-avis="">${VIEW_PREFS_UNREAD}`);
     expect(render('ishikawa', state({}, VIEW_SAVE_FAILED))).toContain(VIEW_SAVE_FAILED);
     expect(render('ishikawa', state({}))).not.toContain('data-analyses-vue-avis');
   });
@@ -88,33 +88,19 @@ describe('AD-1 : écriture de la préférence', () => {
     expect(calls[1]!.params).toEqual({ scope: 'analyses', data: { format: 'project-os/ui-analyses', version: 1, views: { ishikawa: 'drawing', decision_matrix: 'drawing' }, matrixDrawing: 'grid' } });
   });
 
-  it('poste « station » : `ui.setStationPreferences`, jamais `ui.setPreferences`', async () => {
-    prefs = { accountKey: 'a1', writesTo: 'station', entries: [] };
-    expect(await saveAnalysesView(change)).toBe('saved');
-    expect(calls.map((c) => c.method)).toEqual(['ui.getPreferences', 'ui.setStationPreferences']);
-  });
-
-  it('sans compte choisi ou sans droit : aucune écriture tentée', async () => {
-    prefs = { accountKey: null, writesTo: null, entries: [] };
-    expect(await saveAnalysesView(change)).toBe('session');
-    prefs = null;
-    expect(await saveAnalysesView(change)).toBe('session');
-    expect(calls.map((c) => c.method)).toEqual(['ui.getPreferences', 'ui.getPreferences']);
-  });
-
   it('échec dit (`failed`) ; l’écriture suivante passe', async () => {
-    prefs = { accountKey: 'local', writesTo: 'workspace', entries: [] };
     failWrite = true;
     expect(await saveAnalysesView(change)).toBe('failed');
     failWrite = false;
     expect(await saveAnalysesView(change)).toBe('saved');
   });
 
-  it('choix de la session : gardé pour ce compte seulement ; préférence enregistrée lue sinon', () => {
-    rememberChoice('a1', { ishikawa: 'drawing' });
-    expect(viewFor({ accountKey: 'a1', entries: [] }).ishikawa).toBe('drawing');
-    expect(viewFor({ accountKey: 'b2', entries: [] }).ishikawa).toBe('table');
+  it('choix de la session : prime sur la préférence enregistrée ; sans lui, elle est lue', () => {
+    const stored = { entries: [{ scope: 'analyses', data: withMatrixDrawing(withAnalysisView(null, 'decision_matrix', 'drawing'), 'grid') }] };
     expect(viewFor(null).ishikawa).toBe('table');
-    expect(viewFor({ accountKey: 'b2', entries: [{ scope: 'analyses', data: withMatrixDrawing(withAnalysisView(null, 'decision_matrix', 'drawing'), 'grid') }] })).toEqual({ ishikawa: 'table', decision_matrix: 'drawing', matrixDrawing: 'grid' });
+    expect(viewFor(stored)).toEqual({ ishikawa: 'table', decision_matrix: 'drawing', matrixDrawing: 'grid' });
+    rememberChoice({ ishikawa: 'drawing' });
+    expect(viewFor({ entries: [] }).ishikawa).toBe('drawing');
+    expect(viewFor(stored)).toEqual({ ishikawa: 'drawing', decision_matrix: 'drawing', matrixDrawing: 'grid' });
   });
 });

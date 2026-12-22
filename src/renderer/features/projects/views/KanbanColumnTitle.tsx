@@ -14,15 +14,12 @@ export interface KanbanColumnTitleProps {
   columnId: string;
   label: string;
   editing: boolean;
-  /** Renommer est permis (droit lu sans trace, projet actif, colonne non provisoire). */
-  canRename: boolean;
   onStart: () => void;
   /** Fin du champ : enregistré, inchangé, annulé ou colonne disparue. */
   onDone: () => void;
 }
 
-export function KanbanColumnTitle({ projectId, columnId, label, editing, canRename, onStart, onDone }: KanbanColumnTitleProps) {
-  if (!canRename) return <>{label}</>;
+export function KanbanColumnTitle({ projectId, columnId, label, editing, onStart, onDone }: KanbanColumnTitleProps) {
   if (!editing) {
     return (
       <button type="button" className="kanban-col-title" data-testid="kanban-col-title" aria-label={renameButtonName(label)} onClick={onStart}>

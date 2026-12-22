@@ -22,7 +22,7 @@ const screen = await import('../../src/renderer/features/finance/BudgetCockpitCh
 const { tableRows, valueText } = await import('../../src/renderer/components/chart/model');
 const { dashboardExportPlan, dashboardPrintDocument } = await import('../../src/core/documents/dashboard-print');
 const { computeCockpit } = await import('../../src/core/domain/cockpit');
-const { dashboardExportSections, dashboardExportText, sendDashboardExport, shownSections, DASHBOARD_SECTION_METHODS } = await import('../../src/renderer/components/print/DashboardExportButton');
+const { dashboardExportSections, dashboardExportText, sendDashboardExport, shownSections } = await import('../../src/renderer/components/print/DashboardExportButton');
 const { withRecommendedFinance } = await import('../../src/core/finance');
 const { BUILTIN_METHODS } = await import('../../src/core/methods/builtin');
 
@@ -101,8 +101,7 @@ describe('E5 — boîte « Exporter… » du tableau de bord', () => {
   const def: MethodDefinition = withRecommendedFinance(BUILTIN_METHODS.find((m) => m.key === 'builtin.simple' && m.version === '1.11.0')!) // base sans budget (D-393);
   const overlay = (hidden: string[]): DashboardOverlay => ({ format: 'project-os/ui-dashboard', version: 1, methodKey: def.key, seenMethodVersion: def.version, order: [], hidden, known: [] });
 
-  it('`budgetChart` lu par `finance.budget`, demandé seulement si l’encart est affiché (V1 sans comptes ni droits, D-428)', () => {
-    expect(DASHBOARD_SECTION_METHODS.budgetChart).toBe('finance.budget');
+  it('`budgetChart` demandé seulement si l’encart est affiché (V1 sans comptes ni droits, D-428)', () => {
     const plan = dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: def.version });
     expect(dashboardExportSections(plan)).toEqual(expect.arrayContaining(['budget', 'budgetChart']));
     const hidden = dashboardExportPlan({ def, moduleData: {}, overlay: overlay(['module:finance']), methodVersion: def.version });

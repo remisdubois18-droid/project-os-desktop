@@ -1,32 +1,28 @@
 /**
  * Données de « Mon travail » (chantier U, lot U3 ; R-50 Q2 ; REP-20261005-1230-U, U-10 (c)) : API existantes par
  * projet actif lisible (`projects.get` pour la méthode, `items.list`, `meetings.list`, `proposals.list`), retards et
- * décisions calculés par le noyau (`computeCockpit`), jamais recalculés à l'écran. Droits lus sans trace
- * (`access.myPermissions`) : une fois pour l'espace, puis par projet seulement si une lecture n'est pas accordée pour
- * l'espace entier (`readProjectRights`, MC73-UB-7) ; une méthode refusée n'est pas appelée, rien n'est inscrit au
- * Journal. Un chargement dépassé ou un écran quitté n'appelle plus le noyau (LIV-20261006-0735-U).
+ * décisions calculés par le noyau (`computeCockpit`), jamais recalculés à l'écran. Un chargement dépassé ou un écran quitté
+ * n'appelle plus le noyau (LIV-20261006-0735-U).
  *
  * « Ce qui me concerne » (tranche PIL-M, REV-PI-5 c) : même définition que la grille (D-PIL-3), sans troisième sens — élément
- * désigné par `designatedOn` (champ « personne » d'un type `action` égal au nom exact du compte, Q-DES (b)), réunion dont la
- * personne est participante (REV-DR-10), proposition d'une telle réunion. Identité : compte courant en équipe (participant
- * reconnu par son compte), nom du profil hors équipe (participant reconnu par son nom). Calculé sur les données déjà lues ;
- * les participants sont lus par `meetings.get` (droit vérifié sans trace) pour les réunions de la semaine et les réunions
- * sources des propositions, sans changer les lectures « sautées » ni le mode « Tous mes projets ».
+ * désigné par `designatedOn` (champ « personne » d'un type `action` égal au nom exact de la personne, Q-DES (b)), réunion dont la
+ * personne est participante, reconnue par son nom (REV-DR-10), proposition d'une telle réunion. Calculé sur les données déjà lues ;
+ * les participants sont lus par `meetings.get` pour les réunions de la semaine et les réunions sources des propositions, sans
+ * changer le mode « Tous mes projets ».
  *
  * Extension F du mandat D-288 (tranche X-F1) : « qu'est-ce qui attend une décision, et qui doit agir ».
  * - Chaque ligne de décision dit son décideur (rôle `assignee` du type) et sa date attendue (`rowMeta`, EXT-F-2a).
  * - La fin de l'étape courante d'un projet à étapes est une décision à prendre (EXT-F-1) : une ligne par projet, lue de
  *   `phases.overview` (libellé du jalon, date prévue, décideur attendu, points obligatoires restants), seulement pour l'écran
- *   (`stageExits`) et seulement si le droit est acquis ; refus ou échec dits (`exitsUnread`), jamais comptés comme lecture du
- *   contenu sautée.
+ *   (`stageExits`) ; un échec est dit à part (`exitsUnread`).
  * - Choix de la session, à confirmer (EXT-F-2b, D-PIL-3) : en « Ce qui me concerne », les décisions et fins d'étape dont la personne
- *   est le décideur s'ajoutent à l'encart « Décisions à prendre » seulement (`deciding`, `exits`) ; `designatedOn` (droits) et
+ *   est le décideur s'ajoutent à l'encart « Décisions à prendre » seulement (`deciding`, `exits`) ; `designatedOn` et
  *   `mine.itemIds` ne changent pas. Affichage seulement.
  *
  * Extension F, tranche X-F2 : « quel jalon risque de glisser ». Encart « Jalons à surveiller » (`MY_WORK_MILESTONES`) : jalons dépassés ou
  * proches et sortie de l'étape courante dépassée ou proche (lignes du centre de rappels), puis jalons menacés par un prédécesseur en retard
  * (conflits de `portfolio.dependencies`, règle du Gantt) — un seul calcul, `computeMilestoneWatch` du noyau. Lu seulement par l'écran
- * (`milestones`) ; dépendances lues seulement si un projet a un jalon et si le droit est acquis (sans trace) ; jours de travail lus comme
+ * (`milestones`) ; dépendances lues seulement si un projet a un jalon ; jours de travail lus comme
  * le centre de rappels. Choix de la session, à confirmer : en « Ce qui me concerne », un jalon dont la personne est responsable (nom exact)
  * ou une sortie d'étape dont elle est le décideur attendu. Affichage seulement.
  */
@@ -47,7 +43,7 @@ import { lineDueLabel } from '../../../core/reminders/due-label';
 import { call } from '../../api/client';
 import { loadCalendarsByProject, type CalendarsByProject } from '../../api/workcal';
 import { plural } from '../../components/text';
-import { loadGenerations, readProjectRights, SupersededLoadError, type ProjectRights } from '../../components/permissions';
+import { ensureLatest, loadGenerations, SupersededLoadError } from '../../api/load-generations';
 
 /**
  * Encart « À faire cette semaine » (MT-SEMAINE) : clé ajoutée ici, après les encarts du modèle (`MY_WORK_ENCARTS`, contrat d'un
@@ -68,15 +64,6 @@ export function myWorkEncarts(): readonly string[] {
 
 /** Fenêtre de l'encart replié « À venir » (UX-N11, D-422) : aujourd'hui + 30 jours. */
 export const UPCOMING_DAYS = 30;
-
-/** Lectures faites par projet. */
-const READS = ['projects.get', 'items.list', 'meetings.list', 'proposals.list'] as const;
-/** Droits lus : les lectures, plus `meetings.get` (participants, PIL-M), qui n'entre jamais dans les lectures sautées. */
-const RIGHTS = [...READS, 'meetings.get'] as const;
-/** Lecture des étapes (X-F1, fin d'étape à décider) : jamais dans les lectures sautées ; son refus ou son échec est dit à part. */
-const EXITS_READ = 'phases.overview';
-/** Lecture des dépendances (X-F2, jalons menacés) : jamais dans les lectures sautées ; son refus ou son échec est dit dans l'encart. */
-const DEPS_READ = 'portfolio.dependencies';
 
 /** Ligne de « Jalons à surveiller » (X-F2) : celle du noyau, et `mine` — la personne de l'écran est responsable du jalon ou décideur de la sortie. */
 export interface WatchLine extends MilestoneWatchLine {
@@ -106,10 +93,9 @@ export interface StageExit {
   reserved?: { role: string; absence: string | null };
 }
 
-/** Personne de l'écran : compte courant (équipe) ou nom du profil (individuel) ; `null` si aucun compte n'est choisi. */
+/** Personne de l'écran, reconnue par son nom exact. */
 export interface Me {
   name: string;
-  accountId: string | null;
 }
 
 export interface ProjectWork {
@@ -127,25 +113,24 @@ export interface ProjectWork {
   open?: CockpitEntry[];
   meetings: MeetingSummary[];
   proposals: Proposal[];
-  /** Méthodes non lues faute de droit (aucun appel fait). */
-  skipped: string[];
-  /** Méthodes dont l'appel a échoué (erreur, pas un refus de droit). */
+  /** Méthodes dont l'appel a échoué. */
   failed: string[];
   /**
    * Ce qui me concerne (PIL-M) : éléments désignés et réunions où je suis participant, parmi ce qui est lu ; absent = rien.
+   * `meetingsUnread` : participants d'une réunion non lus (échec).
    * `decidingIds` (X-F1, EXT-F-2b) : décisions ouvertes dont la personne est le décideur (affichage seulement, hors `itemIds`).
    */
   mine?: { itemIds: string[]; meetingIds: string[]; meetingsUnread?: boolean; decidingIds?: string[] };
   /** Fin de l'étape courante à décider (X-F1) : au plus une ligne ; absent = étapes non demandées par l'appelant. */
   exits?: StageExit[];
-  /** Étapes non lues pour un projet à étapes : droit absent (`rights`) ou lecture en échec (`error`) ; absent = lues ou sans objet. */
-  exitsUnread?: 'rights' | 'error';
+  /** Étapes d'un projet à étapes dont la lecture a échoué ; absent = lues ou sans objet. */
+  exitsUnread?: true;
   /** Vue « Ce qui me concerne » seulement (`scopeWork`) : décisions dont la personne est le décideur, hors décisions désignées. */
   deciding?: CockpitEntry[];
   /** Jalons à surveiller (X-F2) ; absent = non demandés par l'appelant. */
   watch?: WatchLine[];
-  /** Jalons menacés non vérifiés : dépendances non lues faute de droit (`rights`) ou en échec (`error`) ; absent = lues ou sans jalon. */
-  watchUnread?: 'rights' | 'error';
+  /** Jalons menacés non vérifiés : lecture des dépendances en échec ; absent = lues ou sans jalon. */
+  watchUnread?: true;
 }
 
 export interface MyWork {
@@ -235,16 +220,11 @@ export function hasWatching(w: MyWork, encarts: readonly string[] = myWorkEncart
 }
 
 /**
- * Pourquoi « Ce qui me concerne » peut être incomplet (G6) : `rights` — lecture sautée faute de droit, ou participants des réunions
- * illisibles (`meetings.get` refusé), ou étapes non lues faute de droit (X-F1) ; `errors` — lecture en échec (erreur, pas un droit),
- * lecture des étapes comprise (X-F1). L'écran le dit au lieu d'affirmer que rien
- * ne concerne la personne.
+ * « Ce qui me concerne » peut être incomplet (G6) : une lecture d'un projet (contenu, participants, étapes, dépendances) a échoué.
+ * L'écran le dit au lieu d'affirmer que rien ne concerne la personne.
  */
-export function mineCoverage(w: MyWork): { rights: boolean; errors: boolean } {
-  return {
-    rights: w.projects.some((p) => p.skipped.length > 0 || p.mine?.meetingsUnread === true || p.exitsUnread === 'rights' || p.watchUnread === 'rights'),
-    errors: w.projects.some((p) => p.failed.length > 0 || p.exitsUnread === 'error' || p.watchUnread === 'error'),
-  };
+export function mineIncomplete(w: MyWork): boolean {
+  return w.projects.some((p) => p.failed.length > 0 || p.mine?.meetingsUnread === true || p.exitsUnread === true || p.watchUnread === true);
 }
 
 /**
@@ -258,9 +238,9 @@ export interface ScopeMemory {
   chosen: MyWorkScope | null;
 }
 
-/** Clé de la personne d'un chargement ; `null` sans identité (aucun compte choisi, aucun nom, lecture en échec). */
+/** Clé de la personne d'un chargement ; `null` sans identité (aucun nom, lecture en échec). */
 export function personKeyOf(w: MyWork): string | null {
-  return w.me ? `${w.me.accountId ?? ''}|${w.me.name}` : null;
+  return w.me ? w.me.name : null;
 }
 
 /**
@@ -307,7 +287,7 @@ export interface MyWorkRow {
 }
 
 /**
- * Lectures dont dépend chaque catégorie (`loadProject`) : leur refus ou leur échec rend la liste incomplète —
+ * Lectures dont dépend chaque catégorie (`loadProject`) : leur échec rend la liste incomplète —
  * la liste complète le dit, comme l'écran le fait déjà au niveau des projets.
  */
 export const MY_WORK_LIST_READS: Record<MyWorkListKind, readonly string[]> = {
@@ -338,13 +318,10 @@ export function filterWorkRows(rows: readonly MyWorkRow[], query: string, projec
   );
 }
 
-/** Projets dont la lecture de la catégorie est partielle (droit refusé) ou en échec : la liste peut être incomplète. */
-export function listCoverage(w: MyWork, kind: MyWorkListKind): { partial: number; failed: number } {
+/** Nombre de projets dont une lecture de la catégorie a échoué : la liste peut être incomplète. */
+export function listUnreadProjects(w: MyWork, kind: MyWorkListKind): number {
   const reads = MY_WORK_LIST_READS[kind];
-  return {
-    partial: w.projects.filter((p) => p.skipped.some((m) => reads.includes(m))).length,
-    failed: w.projects.filter((p) => p.failed.some((m) => reads.includes(m))).length,
-  };
+  return w.projects.filter((p) => p.failed.some((m) => reads.includes(m))).length;
 }
 
 /**
@@ -382,9 +359,9 @@ export function exitReservation(x: StageExit): string | null {
   return x.reserved?.absence ?? null;
 }
 
-/** Projets à étapes dont les étapes n'ont pas été lues : droit absent ou lecture en échec (X-F1) — l'encart le dit. */
-export function exitCoverage(w: MyWork): { rights: number; errors: number } {
-  return { rights: w.projects.filter((p) => p.exitsUnread === 'rights').length, errors: w.projects.filter((p) => p.exitsUnread === 'error').length };
+/** Nombre de projets à étapes dont les étapes n'ont pas pu être lues (X-F1) — l'encart le dit. */
+export function exitsUnreadProjects(w: MyWork): number {
+  return w.projects.filter((p) => p.exitsUnread === true).length;
 }
 
 /** Jalons à surveiller de tous les projets, dans l'ordre du noyau (date, puis référence ; sans date à la fin). */
@@ -419,29 +396,23 @@ export function watchDue(l: WatchLine): string | null {
   return l.date === null ? null : lineDueLabel(l);
 }
 
-/** Ce que l'encart « Jalons à surveiller » n'a pas pu vérifier (X-F2) : dépendances et étapes non lues, par projet ; jours de travail. */
-export function watchCoverage(w: MyWork): { dependencies: { rights: number; errors: number }; workdays: boolean } {
-  return {
-    dependencies: { rights: w.projects.filter((p) => p.watchUnread === 'rights').length, errors: w.projects.filter((p) => p.watchUnread === 'error').length },
-    workdays: w.workdaysUnread === true,
-  };
+/** Ce que l'encart « Jalons à surveiller » n'a pas pu lire (X-F2) : nombre de projets sans dépendances lues ; jours de travail. */
+export function watchUnreadOf(w: MyWork): { dependencies: number; workdays: boolean } {
+  return { dependencies: w.projects.filter((p) => p.watchUnread === true).length, workdays: w.workdaysUnread === true };
 }
 
 /**
  * Fin de l'étape courante à décider, d'après la vue du noyau (`phases.overview`) : étape courante encore active ; libellé du jalon,
  * date prévue et points obligatoires tels que le noyau les rend ; décideur attendu = rôle `deciderRole` de la méthode et sa personne
- * attribuée (même lecture que l'onglet « Étapes et jalons »). La personne de l'écran est ce décideur si le rôle porte son compte (en
- * équipe), sinon si le nom attribué est exactement le sien (comparaison de `designatedOn`, sans normalisation).
+ * attribuée (même lecture que l'onglet « Étapes et jalons »). La personne de l'écran est ce décideur si
+ * le nom attribué est exactement le sien (comparaison de `designatedOn`, sans normalisation).
  */
 export function stageExitOf(def: MethodDefinition, o: PhaseOverview, me: Me | null): StageExit | null {
   const current = o.phases.find((ph) => ph.key === o.current && ph.status === 'active');
   if (!current) return null;
   const roleKey = def.phases.find((ph) => ph.key === current.key)?.exit?.deciderRole;
   const role = roleKey ? o.roles?.find((r) => r.key === roleKey) : undefined;
-  const mine =
-    !!me &&
-    !!role?.person &&
-    (me.accountId && role.accountId ? role.accountId === me.accountId : me.name !== '' && role.person === me.name);
+  const mine = !!me && !!role?.person && role.person === me.name;
   return {
     phaseKey: current.key,
     label: o.milestoneLabel ?? current.label,
@@ -475,11 +446,8 @@ export async function loadMyWork(resolveMe?: () => Promise<Me | null>, opts: { s
   // appelants gardent leur suite d'appels.
   const exits = opts.stageExits === true;
   const watch = opts.milestones === true;
-  const rights = await readProjectRights([...(resolveMe ? RIGHTS : READS), ...(exits || watch ? [EXITS_READ] : []), ...(watch ? [DEPS_READ] : [])], isLatest);
-  // Écran quitté ou chargement dépassé : pas de lecture d'identité (G4).
-  rights.ensureCurrent();
   const me = resolveMe ? await resolveMe() : null;
-  rights.ensureCurrent();
+  ensureLatest(isLatest);
   // F3D (D-136, Q3) : une copie rendue sort de « Mon travail » ; elle reste dans la liste des projets.
   const projects = (await call('projects.list', { status: ['active'] })).filter((p) => p.handedBack === undefined);
   // Jalons à surveiller (X-F2) : jours de travail lus une fois, comme le centre de rappels (`workcal.get`, toujours permise) ; en échec, la
@@ -487,7 +455,7 @@ export async function loadMyWork(resolveMe?: () => Promise<Me | null>, opts: { s
   let calendars: CalendarsByProject | null = null;
   let workdaysUnread = false;
   if (watch && projects.length > 0) {
-    rights.ensureCurrent();
+    ensureLatest(isLatest);
     try {
       calendars = await loadCalendarsByProject();
     } catch (e) {
@@ -496,9 +464,8 @@ export async function loadMyWork(resolveMe?: () => Promise<Me | null>, opts: { s
     }
   }
   const watchCtx: WatchContext | null = watch ? { today, calendars, common: calendars ? calendarOfPersons(calendars.common, today) : null } : null;
-  // Projets lus en parallèle (chargement court : moins de temps exposé à un changement de compte, mesuré,
-  // LIV-20261006-0735-U) ; aucun appel d'un chargement dépassé.
-  const rows = await Promise.all(projects.map((project) => loadProject(project, rights, today, weekEnd, me, exits, watchCtx)));
+  // Projets lus en parallèle ; aucun appel d'un chargement dépassé.
+  const rows = await Promise.all(projects.map((project) => loadProject(project, isLatest, today, weekEnd, me, exits, watchCtx)));
   // Aucun projet actif : dire s'il en existe de clôturés ou d'archivés (la personne ne doit pas croire avoir perdu son projet).
   const otherCount = projects.length === 0 ? (await call('projects.list', { status: ['closed', 'archived'] })).filter((p) => p.handedBack === undefined).length : 0;
   return { today, weekEnd, upcomingEnd, projects: rows, activeCount: projects.length, otherCount, me, ...(workdaysUnread ? { workdaysUnread } : {}) };
@@ -527,32 +494,19 @@ export async function currentPerson(): Promise<Me | null> {
   try {
     const list = await call('people.list', undefined).catch(() => null);
     const own = list?.people.find((p) => p.me);
-    if (own) return { name: own.name, accountId: null };
+    if (own) return { name: own.name };
     const name = (await call('profile.get')).name.trim();
-    return name ? { name, accountId: null } : null;
+    return name ? { name } : null;
   } catch {
     return null;
   }
 }
 
-async function loadProject(project: ProjectSummary, rights: ProjectRights, today: string, weekEnd: string, me: Me | null, withExits: boolean, watchCtx: WatchContext | null): Promise<ProjectWork> {
-  let can: (method: string) => boolean;
-  try {
-    can = await rights.forProject(project.id, project.copy === true);
-  } catch (e) {
-    if (e instanceof SupersededLoadError) throw e;
-    // Un projet devenu illisible ne masque pas les autres projets de l'espace ; signaler les lectures manquantes.
-    return { project, overdue: [], decisions: [], week: [], meetings: [], proposals: [], skipped: [], failed: [...READS], mine: { itemIds: [], meetingIds: [] } };
-  }
-  const skipped: string[] = [];
+async function loadProject(project: ProjectSummary, isLatest: () => boolean, today: string, weekEnd: string, me: Me | null, withExits: boolean, watchCtx: WatchContext | null): Promise<ProjectWork> {
   const failed: string[] = [];
-  const ifCan = async <T,>(method: string, fn: () => Promise<T>, empty: T): Promise<T> => {
-    if (!can(method)) {
-      skipped.push(method);
-      return empty;
-    }
-    // Chargement dépassé (relecture après un changement de compte) ou écran quitté : plus aucun appel.
-    rights.ensureCurrent();
+  const read = async <T,>(method: string, fn: () => Promise<T>, empty: T): Promise<T> => {
+    // Chargement dépassé ou écran quitté : plus aucun appel.
+    ensureLatest(isLatest);
     try {
       return await fn();
     } catch {
@@ -560,56 +514,50 @@ async function loadProject(project: ProjectSummary, rights: ProjectRights, today
       return empty;
     }
   };
-  const detail = await ifCan('projects.get', () => call('projects.get', { id: project.id }), null);
-  const items = await ifCan('items.list', () => call('items.list', { projectId: project.id }), []);
+  const detail = await read('projects.get', () => call('projects.get', { id: project.id }), null);
+  const items = await read('items.list', () => call('items.list', { projectId: project.id }), []);
   const cockpit = detail ? computeCockpit(detail.method.definition, items, today) : null;
-  const meetings = await ifCan('meetings.list', () => call('meetings.list', { projectId: project.id }), [] as MeetingSummary[]);
-  const proposals = await ifCan('proposals.list', () => call('proposals.list', { projectId: project.id, status: ['pending'] }), [] as Proposal[]);
+  const meetings = await read('meetings.list', () => call('meetings.list', { projectId: project.id }), [] as MeetingSummary[]);
+  const proposals = await read('proposals.list', () => call('proposals.list', { projectId: project.id, status: ['pending'] }), [] as Proposal[]);
   const week = meetings.filter((m) => !!m.date && m.date >= today && m.date <= weekEnd && m.category !== 'cancelled');
   // Ce qui me concerne (PIL-M) : éléments désignés parmi les éléments lus ; réunions dont je suis participant, parmi celles de la
-  // semaine et les sources des propositions (participants lus seulement si `meetings.get` est permis ; refus ou échec : non compté,
-  // sans toucher aux lectures sautées ni en échec).
+  // semaine et les sources des propositions ; participants non lus : la réunion n'est pas comptée, et c'est dit (`meetingsUnread`).
   const def = detail?.method.definition;
   const itemIds = me && def ? items.filter((i) => designatedOn({ typeKey: i.typeKey, subject: { fields: i.fields } }, me.name, def)).map((i) => i.id) : [];
   const toCheck = [...new Set([...week.map((m) => m.item.id), ...proposals.filter((x) => x.sourceKind === 'meeting' && x.sourceId).map((x) => x.sourceId!)])];
   const meetingIds: string[] = [];
-  const meetingsUnread = !!me && toCheck.length > 0 && !can('meetings.get');
-  if (me && toCheck.length > 0 && can('meetings.get')) {
+  let meetingsUnread = false;
+  if (me) {
     for (const meetingId of toCheck) {
-      rights.ensureCurrent();
+      ensureLatest(isLatest);
       try {
         const detail = await call('meetings.get', { meetingId });
-        const isMe = (p: { accountId: string | null; name: string }) => (me.accountId ? p.accountId === me.accountId : p.name === me.name);
-        if (detail.participants.some(isMe)) meetingIds.push(meetingId);
-      } catch (e) {
-        if (e instanceof SupersededLoadError) throw e;
+        if (detail.participants.some((p) => p.name === me.name)) meetingIds.push(meetingId);
+      } catch {
+        meetingsUnread = true;
       }
     }
   }
   // Décisions dont je suis le décideur (X-F1, EXT-F-2b) : rôle `assignee` du type, au nom exact (même comparaison que la désignation).
   const decisions = cockpit?.pendingDecisions ?? [];
   const decidingIds = me && me.name !== '' ? decisions.filter((e) => e.assignee === me.name).map((e) => e.id) : [];
-  // Fin de l'étape courante (X-F1, EXT-F-1) : projet à étapes seulement ; droit absent ou échec dits, jamais une lecture sautée. Même
+  // Fin de l'étape courante (X-F1, EXT-F-1) : projet à étapes seulement ; un échec est dit. Même
   // lecture pour la sortie d'étape des jalons à surveiller (X-F2) : un seul appel.
   const phased = (withExits || watchCtx !== null) && !!def && def.phases.length > 0;
   let exits: StageExit[] | undefined = withExits ? [] : undefined;
-  let exitsUnread: 'rights' | 'error' | undefined;
+  let exitsUnread = false;
   let overview: PhaseOverview | null = null;
   if (phased && !project.copy) {
-    if (!can(EXITS_READ)) exitsUnread = 'rights';
-    else {
-      rights.ensureCurrent();
-      try {
-        overview = await call('phases.overview', { projectId: project.id });
-        const x = stageExitOf(def, overview, me);
-        if (withExits) exits = x ? [x] : [];
-      } catch (e) {
-        if (e instanceof SupersededLoadError) throw e;
-        exitsUnread = 'error';
-      }
+    ensureLatest(isLatest);
+    try {
+      overview = await call('phases.overview', { projectId: project.id });
+      const x = stageExitOf(def, overview, me);
+      if (withExits) exits = x ? [x] : [];
+    } catch {
+      exitsUnread = true;
     }
   }
-  const watched = watchCtx && def ? await watchOf(project, def, items, overview, me, can, rights, watchCtx) : null;
+  const watched = watchCtx && def ? await watchOf(project, def, items, overview, me, isLatest, watchCtx) : null;
   return {
     project,
     overdue: cockpit?.overdue ?? [],
@@ -619,20 +567,19 @@ async function loadProject(project: ProjectSummary, rights: ProjectRights, today
     decisions,
     meetings: week,
     proposals,
-    skipped,
     failed,
-    mine: { itemIds, meetingIds, meetingsUnread, decidingIds },
+    mine: { itemIds, meetingIds, ...(meetingsUnread ? { meetingsUnread } : {}), decidingIds },
     ...(exits ? { exits } : {}),
-    ...(exitsUnread ? { exitsUnread } : {}),
+    ...(exitsUnread ? { exitsUnread: true as const } : {}),
     ...(watchCtx ? { watch: watched?.lines ?? [] } : {}),
-    ...(watched?.unread ? { watchUnread: watched.unread } : {}),
+    ...(watched?.unread ? { watchUnread: true as const } : {}),
   };
 }
 
 /**
  * Jalons à surveiller d'un projet (X-F2, EXT-F-3) : `computeMilestoneWatch` du noyau sur les données déjà lues, plus les arêtes de
- * `portfolio.dependencies` — lues seulement si le projet a un jalon (type de trait « jalon ») et si le droit est acquis (sans trace) ; refus
- * ou échec dits (`unread`), jamais une lecture sautée. Copie partielle : rien (comme les rappels), aucun appel.
+ * `portfolio.dependencies` — lues seulement si le projet a un jalon (type de trait « jalon ») ; un échec est dit
+ * (`unread`). Copie partielle : rien (comme les rappels), aucun appel.
  */
 async function watchOf(
   project: ProjectSummary,
@@ -640,33 +587,28 @@ async function watchOf(
   items: Item[],
   overview: PhaseOverview | null,
   me: Me | null,
-  can: (method: string) => boolean,
-  rights: ProjectRights,
+  isLatest: () => boolean,
   ctx: WatchContext,
-): Promise<{ lines: WatchLine[]; unread?: 'rights' | 'error' }> {
-  if (project.copy) return { lines: [] };
+): Promise<{ lines: WatchLine[]; unread: boolean }> {
+  if (project.copy) return { lines: [], unread: false };
   const hasMilestone = items.some((i) => !i.deletedAt && hasItemTrait(def, i, 'milestone'));
   let edges: DependencyEdge[] = [];
-  let unread: 'rights' | 'error' | undefined;
+  let unread = false;
   if (hasMilestone) {
-    if (!can(DEPS_READ)) unread = 'rights';
-    else {
-      rights.ensureCurrent();
-      try {
-        edges = (await call('portfolio.dependencies', { today: ctx.today, projectId: project.id })).edges;
-      } catch (e) {
-        if (e instanceof SupersededLoadError) throw e;
-        unread = 'error';
-      }
+    ensureLatest(isLatest);
+    try {
+      edges = (await call('portfolio.dependencies', { today: ctx.today, projectId: project.id })).edges;
+    } catch {
+      unread = true;
     }
   }
   const exit = overview ? stageExitOf(def, overview, me) : null;
   const phases = overview ? { current: overview.current, phases: overview.phases } : null;
   const lines = computeMilestoneWatch(
-    [{ id: project.id, name: project.name, code: project.code, definition: def, items, phases, canRead: can, ...projectCalendar(ctx, project.id) }],
+    [{ id: project.id, name: project.name, code: project.code, definition: def, items, phases, ...projectCalendar(ctx, project.id) }],
     ctx.today,
     ctx.common,
     edges,
   ).map((l) => ({ ...l, mine: l.itemId === null ? !!exit?.mine && exit.phaseKey === l.phaseKey : !!me && me.name !== '' && l.assignee === me.name }));
-  return { lines, ...(unread ? { unread } : {}) };
+  return { lines, unread };
 }

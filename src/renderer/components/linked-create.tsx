@@ -9,8 +9,7 @@
  *   recrée jamais l'élément (reprise).
  * - « Annuler » : `items.delete` avec la révision de création (corbeille, restaurable ; un élément modifié depuis est refusé par
  *   le noyau et gardé, avec son lien), puis `links.delete` du lien posé.
- * Les écritures passent par la fonction `call` donnée (compte épinglé par l'écran appelant). Le noyau contrôle chaque appel ;
- * l'écran ne montre le geste qu'avec les droits lus sans trace.
+ * Les écritures passent par la fonction `call` donnée. Le noyau contrôle chaque appel.
  */
 import { useRef, useState } from 'react';
 import type { ApiParams, ApiResult } from '../../core/contracts/api';
@@ -178,8 +177,6 @@ export interface LinkedViewProps {
   sourceRef: string;
   snapshot: LinkedSnapshot;
   busy: boolean;
-  /** « Annuler » offert (droits `items.delete` et `links.delete` à « oui »). */
-  canUndo: boolean;
   /** Phrase dite après la création (par exemple : le risque garde son état). */
   note?: string | undefined;
   /**
@@ -202,7 +199,7 @@ export function LinkedCreateView(p: LinkedViewProps) {
       Ouvrir {item.ref}
     </Button>
   );
-  const undo = p.canUndo && (
+  const undo = (
     <Button size="sm" disabled={busy} onClick={p.onUndo}>
       Annuler
     </Button>

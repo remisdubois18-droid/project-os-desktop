@@ -1,6 +1,6 @@
 /**
  * Partie « Jours de travail de l'équipe » de la rubrique des jours de travail (CAL-d ; D-136 Q1, Q3, Q7, Q8, D-158) : jours de la semaine, fermetures,
- * fériés gardés ou retirés. Lus et changés par le crochet unique `api/workcal.ts` (`canEditTeam`, toujours vrai en V1 sans droits, D-313) ;
+ * fériés gardés ou retirés. Lus et changés par le crochet unique `api/workcal.ts` ;
  * l'écriture part par `call`. Les règles d'échéance du tableau, les rappels, les messages, les boutons d'échéance, les répétitions « tous les N jours de travail », la charge,
  * le planning, les écarts des références et l'échéance des prêts comptent ces jours de travail ; restent en jours du calendrier les répétitions « tous les N jours, semaines ou
  * mois » (dont celles réglées avant la mise à jour, tant qu'on ne change pas leur façon de compter), phrase affichée : `TEAM_PHRASE` (CAL-l ; la transition est close).
@@ -18,7 +18,6 @@ import {
   RHYTHM_FROM_LABEL,
   RHYTHM_HINT,
   RHYTHM_NONE,
-  RHYTHM_NONE_READ,
   RHYTHM_PAST_ID,
   RHYTHM_REMOVE,
   RHYTHM_REMOVED,
@@ -49,7 +48,6 @@ import {
   TEAM_HOLIDAYS_TITLE,
   TEAM_NONE,
   TEAM_PHRASE,
-  TEAM_READ_ONLY,
   TEAM_SAVED,
   TEAM_SAVE_LABEL,
   TEAM_SECTION_ID,
@@ -86,8 +84,7 @@ export interface WorkDaysViewProps {
 export function WorkDaysView(p: WorkDaysViewProps) {
   const { view, draft } = p;
   const team = view.state.team;
-  const editable = view.canEditTeam;
-  const off = p.busy || !editable;
+  const off = p.busy;
   const holidays = frenchHolidays(p.year, { alsaceMoselle: draft.alsaceMoselle });
   const years = [p.year - 1, p.year, p.year + 1, p.year + 2].filter((y, i, all) => all.indexOf(y) === i);
   return (
@@ -103,11 +100,6 @@ export function WorkDaysView(p: WorkDaysViewProps) {
       {team.source === 'default' && (
         <p className="muted" data-testid="workdays-team-default">
           {TEAM_DEFAULT_NOTE}
-        </p>
-      )}
-      {!editable && (
-        <p className="muted" data-testid="workdays-team-readonly">
-          {TEAM_READ_ONLY}
         </p>
       )}
       <MoreHelp>
@@ -222,19 +214,17 @@ export function WorkDaysView(p: WorkDaysViewProps) {
           {p.problem}
         </p>
       )}
-      {editable && (
-        <div className="workdays-actions">
-          {/* S2 (audit de simplicité) : la page « Mes jours de travail » montre aussi les jours de l'équipe ; son bouton bleu est « Enregistrer les jours ». */}
-          <Button disabled={p.busy} onClick={p.onSave}>
-            {TEAM_SAVE_LABEL}
-          </Button>
-          {p.saved && (
-            <span role="status" data-testid="workdays-team-saved">
-              {TEAM_SAVED}
-            </span>
-          )}
-        </div>
-      )}
+      <div className="workdays-actions">
+        {/* S2 (audit de simplicité) : la page « Mes jours de travail » montre aussi les jours de l'équipe ; son bouton bleu est « Enregistrer les jours ». */}
+        <Button disabled={p.busy} onClick={p.onSave}>
+          {TEAM_SAVE_LABEL}
+        </Button>
+        {p.saved && (
+          <span role="status" data-testid="workdays-team-saved">
+            {TEAM_SAVED}
+          </span>
+        )}
+      </div>
     </section>
   );
 }
@@ -261,12 +251,12 @@ function TeamRhythms({ view, draft, today, disabled, onDraft }: { view: WorkcalV
           {past}
         </p>
       )}
-      {lines.length === 0 && <p className="muted">{view.canEditTeam ? RHYTHM_NONE : RHYTHM_NONE_READ}</p>}
+      {lines.length === 0 && <p className="muted">{RHYTHM_NONE}</p>}
       <ul className="workdays-rows">
         {lines.map((l) => (
           <li key={`${l.kind}-${l.from ?? ''}`} className="workdays-row">
             <span>{l.text}</span>
-            {view.canEditTeam && l.kind === 'dated' && l.from !== null && (
+            {l.kind === 'dated' && l.from !== null && (
               <Button size="sm" disabled={disabled} aria-label={`${RHYTHM_REMOVE} le rythme à partir du ${frDate(l.from)}`} onClick={() => onDraft(removeRhythm(draft, l.from!))}>
                 {RHYTHM_REMOVE}
               </Button>
@@ -279,11 +269,9 @@ function TeamRhythms({ view, draft, today, disabled, onDraft }: { view: WorkcalV
               À partir du {frDate(r.from)} : {rhythmText(r.rhythm)}
               {RHYTHM_REMOVED}
             </span>
-            {view.canEditTeam && (
-              <Button size="sm" disabled={disabled} aria-label={`${RHYTHM_RESTORE} le rythme à partir du ${frDate(r.from)}`} onClick={() => onDraft(restoreRhythm(draft, r))}>
-                {RHYTHM_RESTORE}
-              </Button>
-            )}
+            <Button size="sm" disabled={disabled} aria-label={`${RHYTHM_RESTORE} le rythme à partir du ${frDate(r.from)}`} onClick={() => onDraft(restoreRhythm(draft, r))}>
+              {RHYTHM_RESTORE}
+            </Button>
           </li>
         ))}
       </ul>

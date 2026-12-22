@@ -118,8 +118,8 @@ describe('report au planning', () => {
     // Le report ne change pas l'état de la demande.
     expect((await app.call('items.get', { id: change.id })).state).toBe('approuvee');
 
-    const u = (await (R.undoReport as AnyFn)(call as never, out.undo as never, { unlink: true } as never)) as { restored: number; kept: unknown[]; datesWhy: string | null; linksKept: unknown[] };
-    expect(u).toEqual({ restored: 2, kept: [], datesWhy: null, linksKept: [], linksNoRight: 0 });
+    const u = (await (R.undoReport as AnyFn)(call as never, out.undo as never)) as { restored: number; kept: unknown[]; datesWhy: string | null; linksKept: unknown[] };
+    expect(u).toEqual({ restored: 2, kept: [], datesWhy: null, linksKept: [] });
     expect(await datesOf(app, a.id)).toEqual(['2031-10-13', '2031-10-17']);
     expect(await datesOf(app, b.id)).toEqual(['2031-10-20', '2031-10-21']);
     expect(await reportedOf(project.id, change.id)).toEqual([]);
@@ -141,7 +141,7 @@ describe('report au planning', () => {
     expect(out.failed?.why).not.toBe('');
     expect(await datesOf(app, b.id)).toEqual(['2031-10-20', '2031-10-22']);
     expect(await reportedOf(project.id, change.id)).toEqual([a.id]);
-    const u = (await (R.undoReport as AnyFn)(call as never, out.undo as never, { unlink: true } as never)) as { restored: number };
+    const u = (await (R.undoReport as AnyFn)(call as never, out.undo as never)) as { restored: number };
     expect(u.restored).toBe(1);
     expect(await datesOf(app, a.id)).toEqual(['2031-10-13', '2031-10-17']);
     expect(await reportedOf(project.id, change.id)).toEqual([]);
@@ -180,7 +180,7 @@ describe('report au planning', () => {
     const out = (await (R.applyReport as AnyFn)(call as never, { projectId: project.id, changeId: change.id, writes: p.writes } as never)) as { undo: unknown };
     const moved = await app.call('items.get', { id: a.id });
     await app.call('items.update', { id: a.id, rev: moved.rev, fields: { echeance: '2031-10-30' } });
-    const u = (await (R.undoReport as AnyFn)(call as never, out.undo as never, { unlink: true } as never)) as { restored: number; kept: { itemId: string; why: string }[] };
+    const u = (await (R.undoReport as AnyFn)(call as never, out.undo as never)) as { restored: number; kept: { itemId: string; why: string }[] };
     expect(u.restored).toBe(1);
     expect(u.kept).toEqual([{ itemId: a.id, why: 'changé à la main depuis' }]);
     expect(await datesOf(app, a.id)).toEqual(['2031-10-16', '2031-10-30']);

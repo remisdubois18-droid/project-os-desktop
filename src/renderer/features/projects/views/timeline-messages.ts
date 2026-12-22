@@ -14,8 +14,10 @@ export const SCALE_LABELS: Readonly<Record<TimelineScale, string>> = { auto: 'Au
 export const GROUP_LABELS: Readonly<Record<CardGroupBy, string>> = { none: 'Aucun regroupement', assignee: 'Responsable', label: 'Étiquette', column: 'Colonne' };
 
 export const SCALE_TOO_FINE = 'Cette échelle est trop fine pour une durée aussi longue.';
-export const LABELS_UNREAD = 'Votre compte ne lit pas les étiquettes de ce projet.';
-export const COLUMNS_UNREAD = 'Votre compte ne lit pas les colonnes du tableau.';
+export const LABELS_COPY = 'Cette copie ne montre pas les étiquettes.';
+export const COLUMNS_COPY = 'Cette copie ne montre pas les colonnes du tableau.';
+export const LABELS_UNREAD = 'Les étiquettes de ce projet n’ont pas pu être lues.';
+export const COLUMNS_UNREAD = 'Les colonnes du tableau n’ont pas pu être lues.';
 export const NO_ASSIGNEE = 'Les éléments de cette vue n’ont pas de responsable.';
 /** Audit du 21/12/2026 (ERG-06) : Planning sans élément daté — ce qu'il faut faire pour y voir un élément. */
 export const NOTHING_DATED = 'Ajoutez une action avec une date de début ou une échéance pour la voir ici.';
@@ -51,7 +53,6 @@ export const announceGroup = (by: CardGroupBy): string => (by === 'none' ? 'Aucu
 export type DaysOrigin = 'person' | 'project' | 'team' | 'default';
 
 export const DAYS_UNREAD = 'Les jours de travail ne se lisent pas depuis ce poste : rien n’est grisé.';
-export const PERSONS_DENIED = 'Avec vos droits sur ce projet, les jours non travaillés des responsables ne se lisent pas : les barres ne sont pas hachurées.';
 export const PERSONS_FAILED = 'Les jours non travaillés des responsables n’ont pas pu être lus : les barres ne sont pas hachurées.';
 
 /** Phrase sous les réglages : quels jours ont servi en tête et en colonnes, et sur chaque barre. */

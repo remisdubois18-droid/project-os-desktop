@@ -1,13 +1,13 @@
 /**
  * Jours de travail de chaque ligne du Gantt (BAO-3, relance 1 ; réponse du propriétaire du 2026-11-18, D-256 : « Ceux de la personne en charge il faut
  * que sa reste le plus près de la réalité »). Aucune lecture nouvelle (CH-12) : les jours d'une personne viennent de `loadDueDays`
- * (`views/use-automations.ts`), qui rend `dueDaysFrom` (`views/automation-run.ts`) : `calendarFor` (`core/domain/workcal-resolve.ts`), droit
- * `workcal.people` respecté (D-136 Q2), origine des jours dite.
+ * (`views/use-automations.ts`), qui rend `dueDaysFrom` (`views/automation-run.ts`) : `calendarFor` (`core/domain/workcal-resolve.ts`),
+ * origine des jours dite.
  *
  * Repli (choix prudent de l'orchestrateur, relance 1) :
  * - responsable vide → jours de l'équipe ;
  * - nom sans ligne de jours → jours de base (comportement de `calendarFor`) ;
- * - jours de la personne illisibles (droit absent, lecture en échec) → jours de l'équipe, **avec une mention sur la ligne** ;
+ * - jours de la personne illisibles (lecture en échec) → jours de l'équipe, **avec une mention sur la ligne** ;
  * - jours de l'équipe non lus → aucun calendrier : aucune marge (comme avant).
  */
 import type { WorkcalOrigin } from '../../../../core/contracts/api/workcal';

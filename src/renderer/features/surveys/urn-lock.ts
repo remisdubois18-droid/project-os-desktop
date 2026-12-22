@@ -9,7 +9,7 @@ export const URN_LOCK_MAX_MS = 30_000;
 /**
  * Refus d'un bulletin dans l'urne : faut-il vider le formulaire ? **Oui, sauf quand le serveur dit quelles réponses corriger**
  * (relance 3). Un refus qui tient à la saisie porte la liste des réponses à corriger (`details` : liste non vide) : la saisie
- * reste alors à l'écran, avec ces phrases. Tout autre refus — sondage retiré (`NOT_FOUND`), droit perdu (`FORBIDDEN`), sondage
+ * reste alors à l'écran, avec ces phrases. Tout autre refus — sondage retiré (`NOT_FOUND`), refus (`FORBIDDEN`), sondage
  * clos entre-temps, plafond atteint, panne — ne dépend pas du répondant : le formulaire est démonté (la réponse refusée ne reste
  * pas affichée pour la personne suivante) et l'urne dit une phrase neutre. `NOT_FOUND` et `FORBIDDEN` vident toujours.
  */

@@ -1,8 +1,6 @@
 /**
- * Rubrique « Mes jours de travail » (CAL-c ; D-136 Q2 et Q6, D-150) : la personne écrit ses jours (rythme daté, jours non travaillés, jours
- * travaillés exceptionnels, demi-journées, aucun motif) ; l'Administrateur écrit ceux de tout le monde, avec ou sans compte (« vue de
- * l'administrateur » : le sélecteur de personne). En espace individuel, la seule personne écrit tout. Droit lu par le crochet unique
- * (`api/workcal.ts`), jamais d'appel pour voir ; le serveur applique la règle « chacun écrit les siens ».
+ * Rubrique « Mes jours de travail » : la personne écrit ses jours et ceux de toute autre personne (rythme daté, jours non travaillés,
+ * jours travaillés exceptionnels, demi-journées, aucun motif), par le crochet unique `api/workcal.ts`.
  */
 import { MoreHelp } from '../../components/MoreHelp';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -33,13 +31,10 @@ import {
   withdrawnText,
   type PersonDraft,
 } from './people-workdays-messages';
-import { OTHER_VALUE, namedLikeAnAccount, personOf, targetKey, targetOptions, targetValue, withdrawnOf, type AccountChoice, type Target } from './people-targets';
-/** Aucun compte en V1 (sans équipe, D-428) : seules les lignes déjà rattachées à un compte en portent un. */
-const accounts: AccountChoice[] = [];
+import { OTHER_VALUE, sharesNameWithIdLine, personOf, targetKey, targetOptions, targetValue, withdrawnOf, type Target } from './people-targets';
 
 export interface MyWorkDaysViewProps {
   view: WorkcalView;
-  accounts: AccountChoice[];
   /** Valeur du sélecteur (`targetValue`) ou `OTHER_VALUE`. */
   picked: string;
   otherName: string;
@@ -92,7 +87,7 @@ export function MyWorkDaysView(p: MyWorkDaysViewProps) {
           </label>
         )}
       </div>
-      {target !== null && namedLikeAnAccount(target, view.state.people, p.accounts) && <p className="muted" data-testid="workdays-before-account">{BEFORE_ACCOUNT_NOTE}</p>}
+      {target !== null && sharesNameWithIdLine(target, view.state.people) && <p className="muted" data-testid="workdays-before-account">{BEFORE_ACCOUNT_NOTE}</p>}
       <PersonDaysEditor draft={p.draft} disabled={p.busy || !writable} onChange={p.onDraft} />
       <ErrorBanner error={p.error} />
       {p.problem !== null && (
@@ -182,9 +177,8 @@ export function MyWorkDaysPage() {
       setSaved(false);
       return;
     }
-    // Le nom d'un compte ne crée jamais une seconde ligne « par nom » (masquée ensuite par celle du compte) : la personne
-    // s'écrit par son compte (D-156 (a), (b) ; intégration de CAL-c, D-157). Le serveur refuse de même.
-    if (other && namedLikeAnAccount(target, view.state.people, accounts)) {
+    // Jamais une seconde ligne « par nom », masquée ensuite par la ligne à identifiant du même nom.
+    if (other && sharesNameWithIdLine(target, view.state.people)) {
       setProblem(ACCOUNT_NAME_PROBLEM);
       setSaved(false);
       return;
@@ -216,7 +210,6 @@ export function MyWorkDaysPage() {
   return (
     <MyWorkDaysView
       view={view}
-      accounts={accounts}
       picked={current ?? ''}
       otherName={otherName}
       draft={draft}

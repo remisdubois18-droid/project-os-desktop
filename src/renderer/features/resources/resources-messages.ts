@@ -15,17 +15,6 @@ export const RESOURCES_INTRO =
 export const RESOURCES_STATION_NOTE =
   'Les taux et les affectations restent dans cet espace : ils ne sont pas dans le fichier d’un projet. Un projet passé à quelqu’un par fichier arrive sans taux ni affectations.';
 
-export const NO_RATE_ACCESS =
-  'Les taux et les coûts ne sont visibles que de l’Administrateur et du Responsable de projet de l’espace : vous voyez les affectations et la charge, sans taux ni coût.';
-
-export const NO_READ_RIGHT = 'Vous n’avez pas le droit de lire les ressources de ce projet.';
-export const LIMITED_READ =
-  'Vos droits ne couvrent pas tout ce projet (ils portent sur certains éléments, sur un type d’élément ou sur un autre projet) : les ressources du projet ne vous sont pas rendues. La lecture « Budget et charge » de ce projet se demande à une personne qui gère les droits de l’espace.';
-
-/** Phrase d'un onglet non lu : droits qui ne couvrent pas tout le projet, ou aucun droit. */
-export function readNote(state: 'read' | 'limited' | 'none'): string {
-  return state === 'limited' ? LIMITED_READ : NO_READ_RIGHT;
-}
 export const NOT_WRITABLE = 'Ce projet ne se modifie plus (clos, archivé, supprimé ou prêté) : les affectations se consultent seulement.';
 
 export const REST_RULE =
@@ -103,8 +92,8 @@ export interface PersonRow {
 const rowKey = (p: { personId: string | null; name: string | null }): string => p.personId ?? (p.name !== null ? `n:${p.name}` : '-');
 
 /**
- * La charge par personne vient du serveur (`loads`), pour tout lecteur : elle est recopiée, jamais recalculée ici. Avec le droit du
- * taux, le coût rendu par le serveur est posé sur la même ligne.
+ * La charge par personne vient du serveur (`loads`) : elle est recopiée, jamais recalculée ici. Le coût
+ * rendu par le serveur est posé sur la même ligne.
  */
 export function personRows(r: ProjectResources): PersonRow[] {
   const names = new Map(r.people.map((p) => [p.personId, p.name]));

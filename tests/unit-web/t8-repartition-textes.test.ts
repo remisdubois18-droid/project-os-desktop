@@ -10,10 +10,10 @@ describe('textes de la répartition', () => {
     expect(m.NO_EFFECT_NOTE).toBe('Ces nombres sont propres au tableau : ils ne changent ni l’avancement, ni les rappels, ni les nombres du projet.');
     expect(m.NO_CARDS).toBe('Aucune carte sur ce tableau.');
   });
-  it('phrases des droits', () => {
-    expect(m.ARCHIVE_UNREAD_NOTE).toBe('Votre compte ne lit pas l’archive : les cartes archivées sont comptées.');
-    expect(m.COLUMNS_UNREAD).toBe('Votre compte ne lit pas les colonnes du tableau.');
-    expect(m.LABELS_UNREAD).toBe('Votre compte ne lit pas les étiquettes de ce projet.');
+  it('phrases d’une lecture en échec', () => {
+    expect(m.ARCHIVE_UNREAD_NOTE).toBe('L’archive n’a pas pu être lue : les cartes archivées sont comptées.');
+    expect(m.COLUMNS_UNREAD).toBe('Les colonnes du tableau n’ont pas pu être lues.');
+    expect(m.LABELS_UNREAD).toBe('Les étiquettes de ce projet n’ont pas pu être lues.');
     expect(m.NO_ASSIGNEE).toBe('Les cartes de ce tableau n’ont pas de responsable.');
     expect(m.MANY_LABELS_NOTE).toBe('Une carte à plusieurs étiquettes compte dans chacune : le total des lignes peut dépasser le nombre de cartes.');
   });

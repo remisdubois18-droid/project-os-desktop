@@ -3,7 +3,7 @@
  * (`IndicatorsPanel.tsx`, passage CH-259 : en-tête, une cellule, une lecture). Placé dans le module « portfolio » et non dans
  * `features/reports/` (fiche) : les frontières (`scripts/check-boundaries.mjs`) interdisent à un module d'interface d'en
  * importer un autre ; il n'importe donc que le noyau, `api`, `components` et `shell` (Demande BAO-7-D15). La météo d'un projet est celle de son
- * dernier point d'avancement, **posée par une personne** (Question 1) : un projet sans point, ou que le compte ne lit pas,
+ * dernier point d'avancement, **posée par une personne** (Question 1) : un projet sans point
  * montre « — », jamais un niveau inventé. Symbole et mot : la pastille commune `WeatherTag` (`components/weather-tag.tsx`,
  * CH-268) et `weatherText` du noyau, comme l'encart.
  *
@@ -20,15 +20,15 @@ import { call } from '../../api/client';
 import { WeatherTag } from '../../components/weather-tag';
 import { useNavigation } from '../../shell/navigation';
 
-/** Valeur d'une cellule sans météo lue (aucun point, projet non lu, lecture en cours). */
+/** Valeur d'une cellule sans météo lue (aucun point, lecture en cours ou en échec). */
 export const PORTFOLIO_WEATHER_NONE = '—';
 /** Phrase d'un projet au-delà des premiers affichés (borne de `report.latestByProject`). */
 export const PORTFOLIO_WEATHER_TOO_MANY = `Météo lue pour les ${REPORT_PROJECTS_MAX.toLocaleString('fr-FR')} premiers projets affichés seulement : affinez la recherche.`;
 
-/** Projets demandés (coupés à la borne) et météo rendue ; `weather: null` : le compte ne lit pas la météo du portefeuille. */
+/** Projets demandés (coupés à la borne) et météo rendue. */
 export interface PortfolioWeatherData {
   asked: string[];
-  weather: ProjectWeather[] | null;
+  weather: ProjectWeather[];
 }
 
 /** Lecture de la météo des projets affichés : coupée à la borne, par `call` ; aucun appel sans projet. */
@@ -38,15 +38,10 @@ export async function loadPortfolioWeather(projectIds: readonly string[]): Promi
   return { asked, weather: await call('report.latestByProject', { projectIds: asked }) };
 }
 
-/**
- * Avis qui relancent la lecture : un point ou un projet changé, et tout changement de droits ou de l'espace (`access_*`,
- * `workspace`, même règle que `features/reports/data.ts`) — après un retrait de droit, la météo d'un projet que le compte ne lit
- * plus disparaît, même si les rangées affichées restent les mêmes (règle des fuites, D-267 ; BAO-7 relance 1, R1).
- */
-const concernsWeather = (n: ChangeNotice[]) =>
-  n.some((x) => x.entityKind === 'report' || x.entityKind === 'project' || x.entityKind.startsWith('access_') || x.entityKind === 'workspace');
+/** Avis qui relancent la lecture : un point, un projet ou l'espace changé (même règle que `features/reports/data.ts`). */
+const concernsWeather = (n: ChangeNotice[]) => n.some((x) => x.entityKind === 'report' || x.entityKind === 'project' || x.entityKind === 'workspace');
 
-/** Météo des projets affichés, relue quand la liste change (clé des identifiants), qu'un point change ou que les droits changent. */
+/** Météo des projets affichés, relue quand la liste change (clé des identifiants) ou qu'un point change. */
 export function usePortfolioWeather(projectIds: readonly string[]): PortfolioWeatherData | undefined {
   const key = projectIds.join(',');
   return useQuery(() => loadPortfolioWeather(key ? key.split(',') : []), [key], concernsWeather).data;
@@ -62,7 +57,7 @@ export function PortfolioWeatherCell({ projectId, projectName, data }: { project
       </td>
     );
   }
-  const w = data?.weather?.find((x) => x.projectId === projectId);
+  const w = data?.weather.find((x) => x.projectId === projectId);
   if (!w) {
     return (
       <td data-portfolio-weather="">

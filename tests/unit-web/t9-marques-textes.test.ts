@@ -24,7 +24,7 @@ import {
   favoriteLabel,
   searchFound,
 } from '../../src/renderer/features/projects/project-marks-messages';
-import { NO_ACCOUNT_REASON, NO_RIGHT_REASON } from '../../src/renderer/features/projects/use-project-marks';
+import { MARKS_UNREAD_REASON } from '../../src/renderer/features/projects/use-project-marks';
 
 describe('phrases exactes', () => {
   it('titres et boutons', () => {
@@ -46,8 +46,7 @@ describe('phrases exactes', () => {
     expect(FAVORITE_FAILED).toBe('Le favori n’a pas pu être enregistré. Réessayez.');
     expect(RECENT_CLEARED).toBe('La liste des récents est vide.');
     expect(SEARCH_HINT).toBe('Cherche dans le nom et dans le code du projet.');
-    expect(NO_ACCOUNT_REASON).toBe('Choisissez votre compte pour garder des favoris.');
-    expect(NO_RIGHT_REASON).toBe('Votre compte ne peut pas encore garder de favoris dans cet espace.');
+    expect(MARKS_UNREAD_REASON).toBe('Vos favoris n’ont pas pu être lus : ils ne peuvent pas être modifiés pour le moment.');
   });
   it('phrases construites', () => {
     expect(favoriteLabel('Alpha', false)).toBe('Mettre en favori : Alpha');
@@ -72,7 +71,7 @@ describe('troncature du nom annoncé : idempotente', () => {
 });
 
 describe('aucun mot interdit, aucune promesse que le code ne tient pas', () => {
-  const all = [FAVORITES_HINT, RECENT_HINT, MARKS_NOTE, FAVORITES_FULL, FAVORITE_FAILED, RECENT_CLEARED, SEARCH_HINT, NO_ACCOUNT_REASON, NO_RIGHT_REASON].join(' ');
+  const all = [FAVORITES_HINT, RECENT_HINT, MARKS_NOTE, FAVORITES_FULL, FAVORITE_FAILED, RECENT_CLEARED, SEARCH_HINT, MARKS_UNREAD_REASON].join(' ');
   it('pas de jargon ni d’identifiant technique', () => {
     expect(all).not.toMatch(/ui_|scope|portée|JSON|document de préférences|station|poste/i);
   });

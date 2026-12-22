@@ -5,7 +5,7 @@
  * - L2bis-A1 : depuis un **point d'avancement** choisi (`report.list`, `report.get` : décisions attendues figées au jour du
  *   point) → points de l'ordre du jour, et diaporama du point joint à la réunion (`report.exportDeck` au chemin choisi, puis
  *   `meetings.addAttachment`) ; depuis la **réunion précédente** → participants et rôles repris (`meetings.addParticipant`).
- * - L2bis-A1, C2 : **pièces versionnées** — une version choisie d'un document du projet (`documents.get`, droits du compte)
+ * - L2bis-A1, C2 : **pièces versionnées** — une version choisie d'un document du projet (`documents.get`)
  *   est jointe telle quelle (fichier de la version, nommé « vN-… ») ; l'original et l'historique restent dans Documents.
  * - L2bis-D2, D10 : **Répéter** — chaque pièce projetable est ouverte comme en séance (pages, notes, effets non restitués,
  *   motif d'échec) ; choix de l'écran de projection parmi ceux du poste et essai de l'écran public (première diapositive).
@@ -97,7 +97,7 @@ export interface ReportPiece {
 
 /**
  * Pièces d'un point, dans l'ordre de la photographie : pièces figées, pièces ajoutées après le point, éditions diffusées. Un même
- * document à la même version n'apparaît qu'une fois. Rien n'est lu ici : la lecture se fait sous les droits du compte.
+ * document à la même version n'apparaît qu'une fois. Rien n'est lu ici.
  */
 export function reportPieces(report: Pick<ProgressReport, 'frozen' | 'annex'>): ReportPiece[] {
   const out: ReportPiece[] = [];
@@ -141,17 +141,17 @@ export interface PrefillResult {
   notAdded?: Array<{ title: string; reason: string }>;
   /** Éditions diffusées plus anciennes laissées de côté (la dernière de chaque document est jointe). */
   olderEditions?: number;
-  /** Reprises impossibles faute de droit sur la réunion (dites telles quelles). */
+  /** Reprises impossibles sur une réunion non modifiable (dites telles quelles). */
   refused?: string[];
 }
 
 /**
  * Préremplit le dossier de séance depuis un point : décisions attendues absentes de l'ordre du jour (`decisionsToAdd`), puis chaque
  * pièce du point jointe **à sa version du point** (`attachDocumentVersion`, même contrôle d'empreinte que B-4). Une pièce sans
- * version, illisible pour le compte, dont la version a disparu ou est altérée, ou déjà jointe (même empreinte) est dite et passée :
+ * version, illisible, dont la version a disparu ou est altérée, ou déjà jointe (même empreinte) est dite et passée :
  * les autres sont jointes quand même. Rien n'est décidé : seules des reprises de ce que le point porte déjà.
- * Droits de la réunion lus d'abord (mêmes garde que les boutons de B-4) : sans droit sur l'ordre du jour, aucune décision n'est
- * ajoutée ; sans droit sur le contenu, aucune pièce n'est jointe ; chaque cas est dit (`refused`).
+ * Ordre du jour non modifiable : aucune décision ajoutée ; contenu non modifiable : aucune pièce jointe ; chaque cas est dit
+ * (`refused`).
  */
 export async function prefillFromReport(
   meetingId: string,
@@ -252,7 +252,6 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
   const { run, error, busy } = useRunner();
   const canAgenda = detail.editable.agenda;
   const canContent = detail.editable.content;
-  // Points d'avancement que le compte lit (sans le droit : aucun, sans refus inscrit).
   const reports = useQuery(() => call('report.list', { projectId }), [projectId]);
   // Point remis par « Préparer la réunion de comité… » (seance-points) : lu au montage, retiré ensuite (une seule remise).
   const [reportId, setReportId] = useState(() => peekSeanceReport(meetingId) ?? '');
@@ -262,7 +261,7 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
     takeSeanceReport(meetingId);
   }, [meetingId]);
   const report = useQuery(() => (reportId ? call('report.get', { id: reportId }) : Promise.resolve(null)), [reportId]);
-  // Documents du projet que le compte lit (même liste que la console de séance).
+  // Même liste que la console de séance.
   const docs = useQuery(() => projectDocuments(projectId), [projectId]);
   const [docId, setDocId] = useState('');
   const doc = useQuery<DocumentDetail | null>(() => (docId ? call('documents.get', { documentId: docId }) : Promise.resolve(null)), [docId]);
@@ -329,10 +328,9 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
       <ErrorBanner error={error} />
 
       <h4>Depuis un point d’avancement</h4>
+      <ErrorBanner error={reports.error} />
       {reports.data === undefined ? (
         !reports.error && <Spinner />
-      ) : reports.data === null ? (
-        <p className="small muted" data-seance-no-reports>Vous ne pouvez pas lire les points d’avancement de ce projet.</p>
       ) : reports.data.length === 0 ? (
         <p className="small muted">Aucun point d’avancement : faites-en un dans la rubrique « Points d’avancement ».</p>
       ) : (
@@ -388,22 +386,25 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
       )}
 
       <h4>Pièces versionnées</h4>
-      {(docs.data ?? []).length === 0 ? (
-        <p className="small muted">Aucun document du projet à joindre (ou aucun que vous lisez).</p>
+      <ErrorBanner error={docs.error} />
+      {docs.data === undefined ? (
+        !docs.error && <Spinner />
+      ) : docs.data.length === 0 ? (
+        <p className="small muted">Aucun document du projet à joindre.</p>
       ) : (
         <div className="input-row">
           <label>
             Document{' '}
             <select value={docId} onChange={(e) => { setDocId(e.target.value); setVersionId(''); }} data-seance-document>
               <option value="">Choisir un document…</option>
-              {(docs.data ?? []).map((d) => (
+              {docs.data.map((d) => (
                 <option key={d.item.id} value={d.item.id}>
                   {d.item.title}
                 </option>
               ))}
             </select>
           </label>
-          {docId && doc.data === null && <span className="small muted">Vous ne pouvez pas lire les versions de ce document.</span>}
+          {doc.error && <ErrorBanner error={doc.error} />}
           {versions.length > 0 && (
             <label>
               Version{' '}

@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ButtonSpec } from '../../src/core/domain/automation-steps';
 import { undoRun } from '../../src/renderer/features/projects/views/automation-undo';
-import { ALL, callOf, context, press, READ, saveButton, setup, VIEW } from './t11-exec-montage';
+import { callOf, context, press, saveButton, setup, VIEW } from './t11-exec-montage';
 import type { TestEnv } from '../helpers/backend';
 
 let env: TestEnv | undefined;
@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 const undo = async (w: Awaited<ReturnType<typeof setup>>, runId: string, effects: Parameters<typeof undoRun>[1]['effects']) =>
-  undoRun(callOf(w.app), { ctx: await context(w.app, w.projectId), runId, effects, rights: ALL, read: READ });
+  undoRun(callOf(w.app), { ctx: await context(w.app, w.projectId), runId, effects });
 
 describe('T11a : annuler une exécution', () => {
   it('rend les valeurs d’avant : colonne, « Terminé », étiquette, échéance, responsable ; la ligne passe à « annulée »', async () => {

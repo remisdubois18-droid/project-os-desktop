@@ -87,8 +87,8 @@ test('espace individuel : mes jours de travail — rythme, demi-journée, retrai
   await page.getByLabel('Jours non travaillés : fin 1').fill(to);
 
   // Une autre personne, par son nom : la seule personne d'un espace individuel écrit pour toute personne.
-  await page.getByLabel('Personne', { exact: true }).selectOption({ label: 'Une autre personne sans compte…' });
-  await page.getByLabel('Nom de la personne sans compte').fill('Claire');
+  await page.getByLabel('Personne', { exact: true }).selectOption({ label: 'Une autre personne…' });
+  await page.getByLabel('Nom de la personne').fill('Claire');
   await off.getByRole('button', { name: 'Ajouter une ligne' }).click();
   await off.getByLabel('Jours non travaillés : début 1').fill(addDays(today, 20));
   await page.getByRole('button', { name: 'Enregistrer les jours' }).click();
@@ -99,11 +99,11 @@ test('espace individuel : mes jours de travail — rythme, demi-journée, retrai
 
   // Relance 1 (points 3 et 10) : corriger une lettre du nom n’efface pas la saisie ; changer de personne avec une saisie en cours demande
   // confirmation (refusée ici : rien ne change) ; la personne enregistrée devient la personne choisie.
-  await page.getByLabel('Personne', { exact: true }).selectOption({ label: 'Une autre personne sans compte…' });
-  await page.getByLabel('Nom de la personne sans compte').fill('Dan');
+  await page.getByLabel('Personne', { exact: true }).selectOption({ label: 'Une autre personne…' });
+  await page.getByLabel('Nom de la personne').fill('Dan');
   await off.getByRole('button', { name: 'Ajouter une ligne' }).click();
   await off.getByLabel('Jours non travaillés : début 1').fill(addDays(today, 40));
-  await page.getByLabel('Nom de la personne sans compte').fill('Daniel');
+  await page.getByLabel('Nom de la personne').fill('Daniel');
   await expect(off.getByLabel('Jours non travaillés : début 1')).toHaveValue(addDays(today, 40));
   // W5-1 : la confirmation est la fenêtre de l'application ; une boîte du système ferait échouer l'essai.
   const natives: string[] = [];
@@ -117,7 +117,7 @@ test('espace individuel : mes jours de travail — rythme, demi-journée, retrai
   await garde.getByRole('button', { name: 'Continuer la saisie' }).click();
   await expect(garde).toBeHidden();
   expect(natives, 'aucune boîte du système').toEqual([]);
-  await expect(page.getByLabel('Nom de la personne sans compte')).toHaveValue('Daniel');
+  await expect(page.getByLabel('Nom de la personne')).toHaveValue('Daniel');
   await page.getByRole('button', { name: 'Enregistrer les jours' }).click();
   await expect(page.getByTestId('workdays-saved')).toBeVisible();
   await expect(page.getByLabel('Personne', { exact: true }).locator('option:checked')).toHaveText('Daniel');

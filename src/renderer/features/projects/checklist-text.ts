@@ -90,7 +90,6 @@ export const CONVERT_LATE_REMINDER = 'Cette carte entrera dans le groupe « Cart
 export const CONVERT_KEEPS = 'La case reste telle quelle, non cochée : elle affichera la référence de la carte créée. Rien d’autre n’est copié.';
 export const CONVERT_NOT_ATOMIC = 'Trois gestes se suivent, l’un après l’autre : si l’un échoue, les précédents restent faits et la phrase le dit. Il n’y a pas d’« Annuler ».';
 export const convertLimit = (column: string, count: number, limit: number): string => `La colonne « ${column} » aura ${plural(count, 'carte', 'cartes')} pour une limite de ${limit} : la carte y sera rangée quand même.`;
-export const convertMissing = (what: string[]): string => `Vous ne pouvez pas créer de carte depuis une case : il vous manque le droit de ${what.join(', ')}.`;
 
 export const CONVERT_DONE_PLACED = 'Carte créée sous la carte d’origine, et notée sur la case.';
 export const convertDoneAt = (ref: string): string => `Carte créée : ${ref}, notée sur la case.`;

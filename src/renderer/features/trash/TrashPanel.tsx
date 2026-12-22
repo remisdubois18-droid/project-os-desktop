@@ -2,8 +2,7 @@
  * Onglet de projet « Éléments supprimés » (A4, UC-37, UC-16 ; D-326) : éléments supprimés depuis leur fiche, avec « Ouvrir » (la fiche,
  * A5B) et « Restaurer » en un clic ; points d'avancement et sondages supprimés (`trash.list`), « Restaurer » (`trash.restore`).
  * « Supprimer définitivement » (une ligne, `trash.purge`) et « Vider la corbeille » (les objets affichés du projet, `trash.purge`) demandent une
- * confirmation qui dit ce qui est effacé et que le geste ne se défait pas. Droits lus sans trace (`readProjectRights`) : aucun appel
- * refusé n'est inscrit au Journal par l'ouverture de l'onglet.
+ * confirmation qui dit ce qui est effacé et que le geste ne se défait pas.
  */
 import { useEffect, useRef, useState } from 'react';
 import type { Item, Project } from '../../../core/contracts/entities';
@@ -11,7 +10,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { findType } from '../../../core/domain/method-model';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { readProjectRights, loadGenerations } from '../../components/permissions';
+import { ensureLatest, loadGenerations } from '../../api/load-generations';
 import { askConfirm } from '../../components/confirm-dialog';
 import { useToast } from '../../components/toast';
 import { Button, EmptyState, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
@@ -20,7 +19,6 @@ import { useNavigation } from '../../shell/navigation';
 import type { ProjectContext } from '../types';
 import { RestoreItemButton, useRestoreItem } from './RestoreItemButton';
 import {
-  NO_RESTORE_RIGHT,
   TRASH_SCOPE_NOTE,
   emptyConfirmMessage,
   groupCount,
@@ -37,26 +35,21 @@ import './trash.css';
 import './trash-purge.css';
 import { ErasedCopiesNotice } from '../../components/erased-copies';
 
-type RightOf = boolean | ((projectId: string) => boolean);
-
 /** Tableau (présentation seule, rendu statique testé) : une table par projet, une ligne par élément supprimé. */
 export function TrashTable({
   groups,
   scope,
   typeLabel,
-  canRestore,
   busyId,
   onRestore,
   onOpen,
   onRestoreOther,
   onPurge,
   onEmpty,
-  canPurge,
 }: {
   groups: TrashGroup[];
   scope: TrashScope;
   typeLabel: (projectId: string, typeKey: string) => string;
-  canRestore: RightOf;
   busyId: string | null;
   onRestore: (item: Item, project: Project) => void;
   /** Ouvre la fiche de l'élément (A5B) ; absent : ni bouton « Ouvrir » ni repère de ligne, rendu inchangé. */
@@ -67,11 +60,7 @@ export function TrashTable({
   onPurge?: ((target: TrashTarget, label: string, project: Project) => void) | undefined;
   /** Vidage de la corbeille d'un projet (D-326) ; absent : aucun bouton. */
   onEmpty?: ((group: TrashGroup) => void) | undefined;
-  /** Droit de supprimer définitivement (`trash.purge`) ; absent : celui de restaurer. */
-  canPurge?: RightOf | undefined;
 }) {
-  const allowed = (projectId: string) => (typeof canRestore === 'function' ? canRestore(projectId) : canRestore);
-  const purgeAllowed = (projectId: string) => (canPurge === undefined ? allowed(projectId) : typeof canPurge === 'function' ? canPurge(projectId) : canPurge);
   const total = groups.reduce((n, g) => n + groupCount(g), 0);
   return (
     <div className="trash" data-testid="trash">
@@ -85,8 +74,6 @@ export function TrashTable({
           </p>
           {groups.map((g) => {
             const blocked = restoreBlockedReason(g.project);
-            const noRight = !allowed(g.project.id);
-            const noPurge = !purgeAllowed(g.project.id) || blocked !== null;
             const purgeButton = (target: TrashTarget, label: string) =>
               onPurge && (
                 <>
@@ -95,7 +82,7 @@ export function TrashTable({
                     type="button"
                     className="link-button trash-purge"
                     aria-label={`Supprimer définitivement ${label}`}
-                    disabled={noPurge || busyId !== null}
+                    disabled={blocked !== null || busyId !== null}
                     onClick={() => onPurge(target, label, g.project)}
                   >
                     Supprimer définitivement
@@ -105,10 +92,9 @@ export function TrashTable({
             return (
               <section key={g.project.id} className="trash-group" aria-label={scope === 'all' ? `Projet ${g.project.name}` : 'Éléments supprimés'}>
                 {scope === 'all' && <h3 className="trash-project">{g.project.name}</h3>}
-                {noRight && <p className="muted small">{NO_RESTORE_RIGHT}</p>}
                 {onEmpty && (
                   <div className="trash-empty-action">
-                    <Button variant="danger" size="sm" disabled={noPurge || busyId !== null} onClick={() => onEmpty(g)} aria-label={`Vider la corbeille du projet ${g.project.name}`}>
+                    <Button variant="danger" size="sm" disabled={blocked !== null || busyId !== null} onClick={() => onEmpty(g)} aria-label={`Vider la corbeille du projet ${g.project.name}`}>
                       Vider la corbeille
                     </Button>
                   </div>
@@ -147,7 +133,7 @@ export function TrashTable({
                               <RestoreItemButton
                                 item={i}
                                 busy={busyId === i.id}
-                                disabled={noRight || reason !== null}
+                                disabled={reason !== null}
                                 {...(reason ? { describedBy: reasonId } : {})}
                                 onRestore={() => onRestore(i, g.project)}
                               />
@@ -170,7 +156,7 @@ export function TrashTable({
                           </td>
                           <td className="trash-action">
                             {onRestoreOther && (
-                              <Button size="sm" variant="secondary" disabled={noRight || blocked !== null || busyId !== null} aria-label={`Restaurer ${o.title}`} onClick={() => onRestoreOther(o, g.project)}>
+                              <Button size="sm" variant="secondary" disabled={blocked !== null || busyId !== null} aria-label={`Restaurer ${o.title}`} onClick={() => onRestoreOther(o, g.project)}>
                                 {busyId === o.id ? 'Restauration…' : 'Restaurer'}
                               </Button>
                             )}
@@ -193,47 +179,31 @@ export function TrashTable({
 interface Loaded {
   groups: TrashGroup[];
   defs: Record<string, MethodDefinition>;
-  restorable: Record<string, boolean>;
-  purgeable: Record<string, boolean>;
-  /** Projets dont la corbeille n'a pas pu être lue (droit partiel ou absent) : dits, jamais « vide ». */
-  unreadable: number;
 }
 
 const generations = loadGenerations();
 
 async function loadTrash(scope: TrashScope, ctx: ProjectContext): Promise<Loaded> {
   const isLatest = generations.start();
-  const rights = await readProjectRights(['projects.get', 'projects.list', 'items.list', 'items.restore', 'trash.list', 'trash.purge'], isLatest);
   const entries: { project: Project; items: Item[]; others: TrashEntry[] }[] = [];
   const defs: Record<string, MethodDefinition> = {};
-  const restorable: Record<string, boolean> = {};
-  const purgeable: Record<string, boolean> = {};
-  let unreadable = 0;
   const readOne = async (project: Project, def: MethodDefinition | null) => {
-    const can = await rights.forProject(project.id, project.copy === true);
-    if (!can('items.list') || (def === null && !can('projects.get'))) {
-      unreadable++;
-      return;
-    }
-    rights.ensureCurrent();
+    ensureLatest(isLatest);
     const resolved = def ?? (await call('projects.get', { id: project.id })).method.definition;
-    rights.ensureCurrent();
+    ensureLatest(isLatest);
     const items = await call('items.list', { projectId: project.id, includeDeleted: true });
-    const others = can('trash.list') ? (await call('trash.list', { projectId: project.id })).filter((e) => e.kind !== 'item') : [];
+    const others = (await call('trash.list', { projectId: project.id })).filter((e) => e.kind !== 'item');
     defs[project.id] = resolved;
-    restorable[project.id] = can('items.restore');
-    purgeable[project.id] = can('trash.purge');
     entries.push({ project, items, others });
   };
   if (scope === 'project') {
     await readOne(ctx.project, ctx.method.definition);
   } else {
     const projects = await call('projects.list', {});
-    rights.ensureCurrent();
-    if (projects === null) unreadable++;
-    for (const p of projects ?? []) if (!p.copy) await readOne(p, null);
+    ensureLatest(isLatest);
+    for (const p of projects) if (!p.copy) await readOne(p, null);
   }
-  return { groups: groupTrash(entries), defs, restorable, purgeable, unreadable };
+  return { groups: groupTrash(entries), defs };
 }
 
 export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
@@ -347,32 +317,21 @@ export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
         <Spinner />
       ) : query.data ? (
         <>
-          {query.data.unreadable > 0 && (
-            <div className="banner banner-info" role="status" data-testid="trash-partial">
-              {scope === 'project'
-                ? 'Votre compte ne lit pas les éléments supprimés de ce projet.'
-                : `Votre compte ne lit pas les éléments supprimés de ${query.data.unreadable > 1 ? `${query.data.unreadable} projets` : '1 projet'}.`}
-            </div>
-          )}
           <div ref={tableRef}>
-            {(query.data.groups.length > 0 || query.data.unreadable === 0) && (
-              <TrashTable
-                groups={query.data.groups}
-                scope={scope}
-                typeLabel={(projectId, typeKey) => {
-                  const def = query.data?.defs[projectId];
-                  return (def && findType(def, typeKey)?.label) || typeKey;
-                }}
-                canRestore={(projectId) => query.data?.restorable[projectId] === true}
-                canPurge={(projectId) => query.data?.purgeable[projectId] === true}
-                busyId={busyId}
-                onRestore={onRestore}
-                onOpen={onOpen}
-                onRestoreOther={onRestoreOther}
-                onPurge={(t, l, p) => void onPurge(t, l, p)}
-                onEmpty={(g) => void onEmpty(g)}
-              />
-            )}
+            <TrashTable
+              groups={query.data.groups}
+              scope={scope}
+              typeLabel={(projectId, typeKey) => {
+                const def = query.data?.defs[projectId];
+                return (def && findType(def, typeKey)?.label) || typeKey;
+              }}
+              busyId={busyId}
+              onRestore={onRestore}
+              onOpen={onOpen}
+              onRestoreOther={onRestoreOther}
+              onPurge={(t, l, p) => void onPurge(t, l, p)}
+              onEmpty={(g) => void onEmpty(g)}
+            />
           </div>
         </>
       ) : null}

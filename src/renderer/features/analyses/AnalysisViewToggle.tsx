@@ -3,17 +3,13 @@
  * matrice dessinée (ANALYSES-DESSIN, étape AD-1 ; D-264 question 1, D-274). Le choix est **une préférence de la personne**
  * (portée `analyses` du module `ui`), jamais une donnée de l'analyse : rien n'entre dans son contenu.
  *
- * - **Lecture et écriture par `call`**.
- * - L'écriture suit `writesTo` (comme les favoris, `use-project-marks.ts`) : `ui.setPreferences` pour l'espace,
- *   `ui.setStationPreferences` pour le poste. Chaque écriture relit le document juste avant et passe par une file unique.
- * - Sans compte choisi, aucune écriture n'est tentée : la bascule vaut pour la session, et l'écran le dit.
- * - Un échec d'écriture est dit ; la vue reste choisie pour la session.
+ * - Chaque écriture (`ui.setPreferences`) relit le document juste avant et passe par une file unique.
+ * - Un échec de lecture ou d'écriture est dit ; la vue reste choisie pour la session.
  * Le tableau reste la vue par défaut, toujours atteignable par la bascule.
  */
 import { useCallback, useMemo, useState } from 'react';
 import {
   analysesViewOf,
-  preferenceTarget,
   resolveAnalysesView,
   withAnalysisView,
   withMatrixDrawing,
@@ -28,30 +24,27 @@ import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
 import './analyses-dessin.css';
 
-export const VIEW_SESSION_ONLY = 'Ce choix d’affichage vaut pour cette session seulement : choisissez votre compte pour le garder.';
+export const VIEW_PREFS_UNREAD = 'Votre choix d’affichage enregistré n’a pas pu être lu.';
 export const VIEW_SAVE_FAILED = 'Ce choix d’affichage n’a pas pu être enregistré ; il vaut pour cette session.';
 
 type Choice = Partial<ResolvedAnalysesView>;
-/** Choix faits pendant la session, par compte (`''` : aucun compte connu). Jamais écrits ailleurs qu'en mémoire. */
-const sessionChoices = new Map<string, Choice>();
+/** Choix faits pendant la session. Jamais écrits ailleurs qu'en mémoire. */
+let sessionChoice: Choice = {};
 let queue: Promise<unknown> = Promise.resolve();
 
 /** Vide les choix de la session (essais). */
 export function resetAnalysisViewSession(): void {
-  sessionChoices.clear();
+  sessionChoice = {};
   queue = Promise.resolve();
 }
 
-type SaveOutcome = 'saved' | 'session' | 'failed';
+type SaveOutcome = 'saved' | 'failed';
 
-/** Relit le document du compte, applique le changement, puis l'écrit à la cible que l'espace indique ; sans cible, rien. */
+/** Relit le document, applique le changement, puis l'écrit. */
 async function save(change: (doc: AnalysesView | null) => AnalysesView): Promise<SaveOutcome> {
   const prefs = await call('ui.getPreferences', undefined);
-  const target = preferenceTarget(prefs);
-  if (!prefs || target === null) return 'session';
-  const data = change(analysesViewOf(prefs.entries));
-  const done = target === 'station' ? await call('ui.setStationPreferences', { scope: ANALYSES_SCOPE, data }) : await call('ui.setPreferences', { scope: ANALYSES_SCOPE, data });
-  return done === null ? 'session' : 'saved';
+  await call('ui.setPreferences', { scope: ANALYSES_SCOPE, data: change(analysesViewOf(prefs.entries)) });
+  return 'saved';
 }
 
 /** Écriture en file unique ; `failed` si l'écriture échoue (la suivante passe quand même). */
@@ -65,16 +58,15 @@ export function saveAnalysesView(change: (doc: AnalysesView | null) => AnalysesV
   return outcome;
 }
 
-/** Garde un choix pour la session, pour ce compte seulement. */
-export function rememberChoice(accountKey: string | null, choice: Choice): void {
-  const key = accountKey ?? '';
-  sessionChoices.set(key, { ...sessionChoices.get(key), ...choice });
+/** Garde un choix pour la session. */
+export function rememberChoice(choice: Choice): void {
+  sessionChoice = { ...sessionChoice, ...choice };
 }
 
-/** Choix effectifs : préférence enregistrée du compte, puis choix de la session pour ce même compte. */
-export function viewFor(prefs: { accountKey: string | null; entries: readonly { scope: string; data: unknown }[] } | null): ResolvedAnalysesView {
+/** Choix effectifs : préférence enregistrée, puis choix de la session. */
+export function viewFor(prefs: { entries: readonly { scope: string; data: unknown }[] } | null): ResolvedAnalysesView {
   const stored = resolveAnalysesView(prefs ? analysesViewOf(prefs.entries) : null);
-  return { ...stored, ...sessionChoices.get(prefs?.accountKey ?? '') };
+  return { ...stored, ...sessionChoice };
 }
 
 type Prefs = Awaited<ReturnType<typeof call<'ui.getPreferences'>>>;
@@ -84,7 +76,7 @@ export interface AnalysisViewState {
   /** Vrai une fois la préférence lue (ou sa lecture en échec) : la bascule ne montre jamais un faux état. */
   ready: boolean;
   view: ResolvedAnalysesView;
-  /** Phrase dite près de la bascule : choix gardé pour la session seulement, ou échec d'écriture. */
+  /** Phrase dite près de la bascule : préférence non lue, ou échec d'écriture. */
   notice: string | null;
   setView(kind: DrawableKind, view: AnalysisView): Promise<void>;
   setMatrixDrawing(drawing: MatrixDrawing): Promise<void>;
@@ -94,31 +86,29 @@ export function useAnalysisView(): AnalysisViewState {
   const q = useQuery(
     () => call('ui.getPreferences', undefined),
     [],
-    (n) => n.some((x) => x.entityKind.startsWith('ui_') || x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
+    (n) => n.some((x) => x.entityKind.startsWith('ui_') || x.entityKind === 'workspace'),
   );
-  // Réponse réelle de `ui.getPreferences` seulement (lecture toujours permise, catalogue `always`) ; `null` : rien de lu.
+  // Réponse réelle de `ui.getPreferences` seulement ; `null` : rien de lu.
   const prefs = isPreferences(q.data) ? q.data : null;
-  const key = prefs?.accountKey ?? null;
   const [, setTick] = useState(0);
   const [failed, setFailed] = useState(false);
   const view = viewFor(prefs);
   const ready = prefs !== null || q.error !== null;
-  const sessionOnly = ready && preferenceTarget(prefs) === null;
   const reload = q.reload;
 
   const apply = useCallback(
     async (choice: Choice, change: (doc: AnalysesView | null) => AnalysesView) => {
-      rememberChoice(key, choice);
+      rememberChoice(choice);
       setTick((t) => t + 1);
       const outcome = await saveAnalysesView(change);
       setFailed(outcome === 'failed');
       if (outcome === 'saved') reload();
     },
-    [key, reload],
+    [reload],
   );
   const setView = useCallback((kind: DrawableKind, v: AnalysisView) => apply({ [kind]: v }, (doc) => withAnalysisView(doc, kind, v)), [apply]);
   const setMatrixDrawing = useCallback((d: MatrixDrawing) => apply({ matrixDrawing: d }, (doc) => withMatrixDrawing(doc, d)), [apply]);
-  const notice = failed ? VIEW_SAVE_FAILED : sessionOnly ? VIEW_SESSION_ONLY : null;
+  const notice = failed ? VIEW_SAVE_FAILED : ready && prefs === null ? VIEW_PREFS_UNREAD : null;
   const viewKey = `${view.ishikawa}|${view.decision_matrix}|${view.matrixDrawing}`;
   return useMemo(() => ({ ready, view, notice, setView, setMatrixDrawing }), [ready, viewKey, notice, setView, setMatrixDrawing]);
 }

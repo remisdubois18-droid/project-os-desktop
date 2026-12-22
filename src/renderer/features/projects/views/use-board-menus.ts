@@ -1,26 +1,8 @@
 /**
- * État des menus du tableau et de la colonne (TL2) : renommage en cours, ajout en tête ouvert, droits (tous accordés,
- * D-428), focus rendu. `KanbanView`
+ * État des menus du tableau et de la colonne (TL2) : renommage en cours, ajout en tête ouvert, focus rendu. `KanbanView`
  * ne reçoit que du câblage ; tout ce qui est ouvert se remet à zéro quand le tableau change (le composant est réutilisé).
  */
 import { useEffect, useRef, useState, type RefObject } from 'react';
-
-export interface MenuRights {
-  /** Renommer une colonne (`board.updateColumn`). */
-  rename: boolean;
-  /** Ajouter en tête : créer la carte (`items.create`), puis la mettre en tête (`items.reorder` dans la première colonne, `board.placeCard` ailleurs). */
-  create: boolean;
-  reorder: boolean;
-  place: boolean;
-}
-
-const NONE: MenuRights = { rename: false, create: false, reorder: false, place: false };
-const ALL: MenuRights = { rename: true, create: true, reorder: true, place: true };
-
-/** Droits des menus du tableau : tous accordés (V1 sans comptes ni droits, D-428), aucun quand `skip` est vrai. */
-export function useMenuRights(_projectId: string, skip: boolean): MenuRights {
-  return skip ? NONE : ALL;
-}
 
 type FocusTarget = { kind: 'title'; columnId: string } | { kind: 'menu'; columnId: string } | { kind: 'board' };
 
@@ -30,7 +12,7 @@ export interface BoardMenus {
   startRename(columnId: string): void;
   /** Fin du renommage : le focus va au titre de la colonne (au menu du tableau si elle a disparu). */
   endRename(columnId: string): void;
-  /** Ferme le renommage et l'ajout en tête ouverts (projet clos, droit retiré, tableau en repli) ; le focus va à un contrôle visible. */
+  /** Ferme le renommage et l'ajout en tête ouverts (projet clos, tableau en repli) ; le focus va à un contrôle visible. */
   closeAll(): void;
   openTop(columnId: string): void;
   /** Fin de l'ajout en tête : le focus va au bouton « Menu » de la colonne. */

@@ -36,11 +36,9 @@ describe('aperçu', () => {
     expect(out).toContain(M.PREVIEW_ARCHIVE_NOTE);
     expect(out).toContain(M.PREVIEW_COMMENT_NOTE);
   });
-  it('plafond : les cartes en trop sont dites ; bouton grisé : la phrase remplace l’aperçu et « Appliquer » est désactivé', () => {
+  it('plafond : les cartes en trop sont dites ; aucune carte à modifier : « Appliquer » est désactivé', () => {
     expect(renderToStaticMarkup(createElement(PlanView, { plan: plan({ overflow: 7 }) }))).toContain('20 cartes au plus sont touchées d’un seul appui : 7 cartes restent pour un second appui.');
-    const out = renderToStaticMarkup(createElement(PreviewDialog, { state: preview({ plan: plan({ blocked: 'Ce bouton fait aussi : archiver des cartes — que votre compte ne peut pas faire.', willDo: [] }) }), busy: false, onApply: () => undefined, onClose: () => undefined }));
-    expect(out).toContain('role="alert"');
-    expect(out).toContain('Ce bouton fait aussi : archiver des cartes');
+    const out = renderToStaticMarkup(createElement(PreviewDialog, { state: preview({ plan: plan({ willDo: [] }) }), busy: false, onApply: () => undefined, onClose: () => undefined }));
     expect(out).toMatch(/<button[^>]*disabled[^>]*data-testid="automation-preview-apply"|data-testid="automation-preview-apply"[^>]*disabled/);
   });
   it('un titre de carte est rendu comme du texte, jamais interprété', () => {

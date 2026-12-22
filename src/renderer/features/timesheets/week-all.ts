@@ -1,11 +1,8 @@
 /**
  * Feuille de la semaine **tous projets** (BAO-4 étape 3, UC-18, D-274) — modèle, chargement et enregistrement du panneau de « Mon
- * travail » : une personne voit et saisit **ses** temps de la semaine sur tous les projets qu'elle lit.
+ * travail » : une personne voit et saisit **ses** temps de la semaine sur tous ses projets actifs.
  *
- * Règle des fuites (D-267) : seuls les projets rendus par `projects.list`, puis les lignes rendues par `timesheets.week`, sont nommés.
- * Aucune méthode nouvelle ; lectures toujours permises seulement (`access.status`, `access.myPermissions`, `projects.list`,
- * `timesheets.week`, `workcal.get`) : rien n'est appelé « pour voir », aucun refus n'est inscrit. Un projet devenu introuvable entre les
- * deux lectures est **omis sans nom ni compte**. Les unités ne sont jamais converties ni additionnées entre elles. Le panneau ne vise
+ * Un projet devenu introuvable entre les deux lectures (`projects.list`, `timesheets.week`) est **omis sans être compté**. Les unités ne sont jamais converties ni additionnées entre elles. Le panneau ne vise
  * rien et ne saisit jamais pour une autre personne (`timesheets.set` n'a pas de paramètre de personne).
  */
 import type { TimesheetPerson, TimesheetWeek, TimesheetWeekRow } from '../../../core/contracts/api/timesheets';
@@ -14,24 +11,24 @@ import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { formatAmount, roundAmount } from '../../../core/finance/format';
 import { weekDays } from '../../../core/timesheets';
 import { call, toApiError } from '../../api/client';
+import { ensureLatest } from '../../api/load-generations';
 import { loadCalendarsByProject } from '../../api/workcal';
-import { readProjectRights } from '../../components/permissions';
 import { dayTotal, draftChanges, entryAccess, rowTotal, type Draft, type DraftChanges } from './model';
 import { lockedDays } from './review';
 
 /** Phrase fixe sous le titre du panneau et au guide (relecture R3-6) : elle ne dépend d'aucune donnée. */
-export const WEEK_ALL_NOTE = 'Seuls vos temps saisis sur ce poste, dans les projets que vous pouvez lire, sont montrés.';
+export const WEEK_ALL_NOTE = 'Seuls vos temps saisis sur ce poste, dans les projets actifs, sont montrés.';
 export const WEEK_ALL_OPEN = 'Saisir mes temps de la semaine';
 export const WEEK_ALL_CLOSE = 'Replier mes temps de la semaine';
 
-/** Un projet de la feuille : sa semaine telle que le serveur la rend à ce compte, et si la saisie y est offerte. */
+/** Un projet de la feuille : sa semaine, et si la saisie y est offerte. */
 export interface ProjectWeek {
   projectId: string;
   name: string;
   week: TimesheetWeek;
   /** Unité de charge de la méthode du projet (jamais convertie). */
   unit: string;
-  /** Saisie offerte seulement si le projet se modifie et si le compte tient, sans condition, le droit de saisir ses temps dans ce projet. */
+  /** Saisie offerte seulement si le projet se modifie. */
   access: { editable: boolean; reason: string | null };
   /** Jours de travail à appliquer à ce projet (jours portés par un prêt, sinon jours communs) ; `null` : non lus, rien n'est signalé. */
   calendars: WorkcalCalendars | null;
@@ -39,8 +36,7 @@ export interface ProjectWeek {
 
 export interface WeekAll {
   days: string[];
-  team: boolean;
-  /** La personne de la liste rattachée au compte ; `null` : aucune. */
+  /** Soi dans la liste des personnes ; `null` : absent de la liste. */
   self: TimesheetPerson | null;
   projects: ProjectWeek[];
   /** Projets lus dont la méthode ne configure pas la charge. */
@@ -119,8 +115,8 @@ export function failedText(n: number): string | null {
 }
 
 /**
- * Le panneau a-t-il quelque chose à dire ? Non s'il n'y a aucun projet lu dont la méthode configure la charge, ou si le compte ne peut
- * saisir nulle part **et** n'a aucun temps de la semaine. Un projet non lu pour une erreur est dit.
+ * Le panneau a-t-il quelque chose à dire ? Non s'il n'y a aucun projet lu dont la méthode configure la charge, ou si aucun projet
+ * ne se modifie **et** qu'aucun temps n'est saisi cette semaine. Un projet non lu pour une erreur est dit.
  */
 export function somethingToSay(data: Pick<WeekAll, 'projects' | 'failed'>): boolean {
   if (data.failed > 0) return true;
@@ -128,13 +124,12 @@ export function somethingToSay(data: Pick<WeekAll, 'projects' | 'failed'>): bool
 }
 
 /**
- * Lit la semaine qui contient `weekOf` : droits (aperçu, sans trace), projets actifs lisibles (copies rendues retirées, comme « Mon
+ * Lit la semaine qui contient `weekOf` : projets actifs (copies rendues retirées, comme « Mon
  * travail »), **un** `timesheets.week` par projet, puis **un seul** `workcal.get` pour tout le panneau. `isLatest` arrête un chargement
  * dépassé avant tout autre appel.
  */
 export async function loadWeekAll(weekOf: string, isLatest: () => boolean = () => true): Promise<WeekAll> {
-  const rights = await readProjectRights(['timesheets.set'], isLatest);
-  rights.ensureCurrent();
+  ensureLatest(isLatest);
   // F3D : une copie rendue sort de « Mon travail » (même règle que ses encarts) ; elle n'est ni lue ni comptée.
   // Ordre de lecture stable : par nom (l'ordre de `projects.list` suit la dernière modification, il changerait à chaque saisie).
   const listed = (await call('projects.list', { status: ['active'] }))
@@ -143,23 +138,20 @@ export async function loadWeekAll(weekOf: string, isLatest: () => boolean = () =
   type Read = { kind: 'shown'; value: Omit<ProjectWeek, 'calendars'> } | { kind: 'omitted' | 'failed' | 'untracked' };
   const read = await Promise.all(
     listed.map(async (project): Promise<Read> => {
-      rights.ensureCurrent();
+      ensureLatest(isLatest);
       let week: TimesheetWeek;
       try {
         week = await call('timesheets.week', { projectId: project.id, weekOf });
       } catch (e) {
-        // Projet devenu illisible ou introuvable entre les deux lectures : omis sans nom ni compte (règle des fuites D-267).
+        // Projet devenu introuvable entre les deux lectures : omis, sans être compté.
         return { kind: toApiError(e).code === 'NOT_FOUND' ? 'omitted' : 'failed' };
       }
       if (!week.configured || week.unit === null) return { kind: 'untracked' };
-      const may = await rights.forProject(project.id, project.copy === true);
-      // `readProjectRights` ne retient qu'un droit acquis sans condition : un droit « selon l'élément » (`partial`) vaut non.
-      const access = entryAccess({ projectWritable: projectWritable(project), permission: may('timesheets.set') ? 'yes' : 'no' });
-      return { kind: 'shown', value: { projectId: project.id, name: project.name, week, unit: week.unit, access } };
+      return { kind: 'shown', value: { projectId: project.id, name: project.name, week, unit: week.unit, access: entryAccess(projectWritable(project)) } };
     }),
   );
   const shown = read.flatMap((r) => (r.kind === 'shown' ? [r.value] : []));
-  rights.ensureCurrent();
+  ensureLatest(isLatest);
   // Jours de travail : un seul appel pour tout le panneau (jours communs et jours portés par projet prêté) ; illisibles : rien de signalé.
   const calendars = shown.length > 0 ? await loadCalendarsByProject().catch(() => null) : null;
   const calendarsOf = (projectId: string): WorkcalCalendars | null => {
@@ -168,7 +160,6 @@ export async function loadWeekAll(weekOf: string, isLatest: () => boolean = () =
   };
   return {
     days: shown[0]?.week.days ?? weekDays(weekOf),
-    team: shown.some((p) => p.week.team),
     self: shown.find((p) => p.week.self !== null)?.week.self ?? null,
     projects: shown.map((p) => ({ ...p, calendars: calendarsOf(p.projectId) })),
     notTracked: read.filter((r) => r.kind === 'untracked').length,

@@ -6,8 +6,8 @@
  * demande un geste explicite (« Repartir de cette version ») ; pour une version d'un **format plus récent** (écrite par une version
  * plus récente de l'application, `newerFormat`), rien n'est enregistré : cela masquerait le travail de l'autre poste.
  *
- * Seules deux lectures existantes, de même droit : `documents.readDiagram` et `documents.get` (liste des versions). Tout autre
- * refus (droit, fichier altéré sur le disque, introuvable) n'est jamais contourné : il est rendu tel quel. La recherche est bornée.
+ * Seules deux lectures existantes : `documents.readDiagram` et `documents.get` (liste des versions). Tout autre
+ * refus (fichier altéré sur le disque, introuvable) n'est jamais contourné : il est rendu tel quel. La recherche est bornée.
  */
 import type { ApiResult } from '../../../core/contracts/api';
 import { newerDiagramFormat } from '../../../core/diagrams';

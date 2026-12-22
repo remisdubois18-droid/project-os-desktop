@@ -1,9 +1,9 @@
 /**
  * Panneau « Exporter le projet » (T9c, UC-03 partiel) : le fichier du projet de F1A/F1B, rangé où la personne le choisit, **signé par ce poste** et **en
  * clair**. L'avertissement est affiché AVANT le clic (le clic vaut accord) ; l'emplacement vient de `shell.chooseSaveTarget`, puis `projectfile.build`
- * est appelé tel quel (jamais d'écrasement, hors du dossier de l'espace, refusé en équipe). Aucun second format. Le panneau vit dans `components/` parce
+ * est appelé tel quel (jamais d'écrasement, hors du dossier de l'espace). Aucun second format. Le panneau vit dans `components/` parce
  * que `features/projects` n'importe pas `features/sharing` : le menu du tableau (fenêtre) et la page Partage (section) le montent tous deux.
- * L'export est réservé à qui a le droit `projectfile.build` (lu sans trace) et refusé pendant un prêt ou après un don : ni entrée, ni refus au Journal.
+ * L'export est refusé pendant un prêt ou après un don.
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ProjectSummary } from '../../core/contracts/entities';
@@ -12,38 +12,28 @@ import { call, toApiError } from '../api/client';
 import { useQuery } from '../api/hooks';
 import { Button, FormField, Spinner } from './ui';
 import {
-  EXPORT_BUSY, EXPORT_DIALOG_TITLE, EXPORT_PICK_PROJECT, EXPORT_SECTION_TITLE, EXPORT_TEAM, EXPORT_EXISTS, EXPORT_FAILED, EXPORT_FILE_TYPE, EXPORT_INTRO, EXPORT_LENT, EXPORT_NOT_INCLUDED, EXPORT_PLAIN_MORE, EXPORT_PLAIN_WARNING, EXPORT_SIGNED, EXPORT_SUBMIT,
+  EXPORT_BUSY, EXPORT_DIALOG_TITLE, EXPORT_PICK_PROJECT, EXPORT_SECTION_TITLE, EXPORT_EXISTS, EXPORT_FAILED, EXPORT_FILE_TYPE, EXPORT_INTRO, EXPORT_LENT, EXPORT_NOT_INCLUDED, EXPORT_PLAIN_MORE, EXPORT_PLAIN_WARNING, EXPORT_SIGNED, EXPORT_SUBMIT,
   exportDefaultName, exportResultView, type ExportedView,
 } from './export-project-messages';
 
 export interface ExportOffer {
-  /** Les droits sont lus. */
+  /** Les relais sont lus. */
   ready: boolean;
-  /** Espace individuel et droit `projectfile.build` acquis (lu sans trace). */
-  allowed: boolean;
   /** Le projet est prêté ou donné depuis ce poste (relais ouvert) : l'export est refusé. */
   lent: boolean;
 }
 
-const NONE: ExportOffer = { ready: false, allowed: false, lent: false };
+const NONE: ExportOffer = { ready: false, lent: false };
 
-/**
- * Ce que la personne peut faire du projet : jamais d'appel qui puisse être refusé (un refus serait inscrit au Journal d'un compte limité).
- * Espace d'équipe : jamais offert. `projectId` nul : seul le droit est lu (la page Partage choisit le projet ensuite).
- */
-export function useExportOffer(projectId: string | null, skip = false): ExportOffer {
+/** Le projet est-il prêté ou donné depuis ce poste ? `skip` : rien n'est lu (`ready` reste faux). */
+export function useExportOffer(projectId: string, skip = false): ExportOffer {
   const q = useQuery(
     async (): Promise<ExportOffer> => {
-      if (skip) return { ready: true, allowed: false, lent: false };
-      let lent = false;
-      if (projectId !== null) {
-        const relays = (await call('projectfile.relays', {})) as { projectId: string; role: string; state: string }[];
-        lent = relays.some((r) => r.projectId === projectId && r.role === 'gave' && r.state === 'open');
-      }
-      return { ready: true, allowed: true, lent };
+      if (skip) return NONE;
+      const relays = (await call('projectfile.relays', {})) as { projectId: string; role: string; state: string }[];
+      return { ready: true, lent: relays.some((r) => r.projectId === projectId && r.role === 'gave' && r.state === 'open') };
     },
     [projectId, skip],
-    (notices) => notices.some((n) => n.entityKind.startsWith('access')),
   );
   return q.data ?? NONE;
 }
@@ -51,8 +41,8 @@ export function useExportOffer(projectId: string | null, skip = false): ExportOf
 export function ExportProjectPanel({ projectId, projectName, onExported, focusSubmit }: { projectId: string; projectName: string; onExported?: () => void; focusSubmit?: boolean }) {
   const offer = useExportOffer(projectId);
   const submit = useRef<HTMLParagraphElement>(null);
-  // Dans une fenêtre, les droits se lisent après son ouverture : le bouton prend le focus dès qu'il existe (une fois).
-  const shown = offer.ready && offer.allowed && !offer.lent;
+  // Dans une fenêtre, les relais se lisent après son ouverture : le bouton prend le focus dès qu'il existe (une fois).
+  const shown = offer.ready && !offer.lent;
   useEffect(() => {
     if (focusSubmit && shown) submit.current?.querySelector('button')?.focus();
   }, [focusSubmit, shown]);
@@ -80,7 +70,6 @@ export function ExportProjectPanel({ projectId, projectName, onExported, focusSu
   };
 
   if (!offer.ready) return <Spinner />;
-  if (!offer.allowed) return null;
   return (
     <div data-testid="export-project-panel">
       <p className="muted">{EXPORT_INTRO}</p>
@@ -120,23 +109,11 @@ export function ExportProjectPanel({ projectId, projectName, onExported, focusSu
   );
 }
 
-/**
- * Section de la page Partage : « Exporter un projet dans un fichier » pour **tout** projet (pas seulement un tableau). Espace d'équipe : une phrase,
- * jamais le bouton. Sans le droit d'administration de sauvegarde (lu sans trace), la section n'est pas affichée.
- */
-export function ExportProjectSection({ projects, team }: { projects: ProjectSummary[] | undefined; team: boolean }) {
-  const offer = useExportOffer(null, team);
+/** Section de la page Partage : « Exporter un projet dans un fichier » pour **tout** projet (pas seulement un tableau). */
+export function ExportProjectSection({ projects }: { projects: ProjectSummary[] | undefined }) {
   const fieldId = useId();
   const [projectId, setProjectId] = useState('');
   const chosen = projects?.find((p) => p.id === projectId);
-  if (team)
-    return (
-      <section aria-labelledby="sharing-export-title" className="sharing-block">
-        <h2 id="sharing-export-title">{EXPORT_SECTION_TITLE}</h2>
-        <p data-testid="export-project-team">{EXPORT_TEAM}</p>
-      </section>
-    );
-  if (!offer.ready || !offer.allowed) return null;
   return (
     <section aria-labelledby="sharing-export-title" className="sharing-block" data-testid="export-project-section">
       <h2 id="sharing-export-title">{EXPORT_SECTION_TITLE}</h2>

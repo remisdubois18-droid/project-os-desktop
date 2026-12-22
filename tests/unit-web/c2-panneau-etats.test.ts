@@ -16,6 +16,8 @@ vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: () => ({ data: queue.results[queue.index++], error: null, loading: false, reload: () => undefined }),
 }));
 
+vi.mock('../../src/renderer/components/toast', () => ({ useToast: () => ({ success: () => undefined, error: () => undefined, info: () => undefined }) }));
+
 const { TranscribeView, FailureBox } = await import('../../src/renderer/features/recordings/TranscribeStep');
 const { EngineStatusView } = await import('../../src/renderer/features/recordings/EngineStatus');
 const { NoticeStepView } = await import('../../src/renderer/features/recordings/NoticeStep');
@@ -31,9 +33,8 @@ const state = (s: LocalEngineState['state'], detail = ''): LocalEngineState => (
 const base = (over: Partial<Props> = {}): Props => ({
   fileName: 'comite.wav',
   access: 'ok',
-  canWrite: true,
   showEngine: false,
-  engine: model.engineView(state('ready'), true),
+  engine: model.engineView(state('ready')),
   choices: [{ id: 'local', label: 'Sur ce poste', embedded: true }],
   choiceId: 'local',
   language: 'fr',
@@ -67,43 +68,39 @@ beforeEach(() => {
 
 describe('C2 — états du moteur', () => {
   it('moteur non installé : la phrase, la marche à suivre et les détails techniques repliés', () => {
-    const html = renderToStaticMarkup(h(EngineStatusView, { view: model.engineView(state('not_installed', 'fichiers manquants dans /x : silero_vad.onnx'), true) }));
+    const html = renderToStaticMarkup(h(EngineStatusView, { view: model.engineView(state('not_installed', 'fichiers manquants dans /x : silero_vad.onnx')) }));
     expect(html).toContain('Moteur de transcription non installé : voici comment faire');
     expect(html).toContain('<ol');
     expect(html).toMatch(/<details[^>]*>\s*<summary>Détails techniques<\/summary>[\s\S]*silero_vad\.onnx/);
     expect(strip(html)).not.toContain('silero_vad');
   });
   it('à préparer, prêt, ne démarre pas', () => {
-    expect(renderToStaticMarkup(h(EngineStatusView, { view: model.engineView(state('to_prepare'), true) }))).toContain('Il sera préparé au premier clic sur « Transcrire »');
-    const ready = renderToStaticMarkup(h(EngineStatusView, { view: model.engineView(state('ready'), true) }));
+    expect(renderToStaticMarkup(h(EngineStatusView, { view: model.engineView(state('to_prepare')) }))).toContain('Il sera préparé au premier clic sur « Transcrire »');
+    const ready = renderToStaticMarkup(h(EngineStatusView, { view: model.engineView(state('ready')) }));
     expect(ready).toContain('Moteur de transcription : prêt');
     expect(ready).toContain(text.LOCAL_SENTENCE);
-    const failing = renderToStaticMarkup(h(EngineStatusView, { view: model.engineView(state('failing', 'cause 42'), true) }));
+    const failing = renderToStaticMarkup(h(EngineStatusView, { view: model.engineView(state('failing', 'cause 42')) }));
     expect(failing).toContain('Moteur de transcription : ne démarre pas');
     expect(strip(failing)).not.toContain('cause 42');
   });
-  it('compte sans droit de préparer : « Demandez à un responsable… », jamais un bouton qui échouerait', () => {
-    expect(model.engineView(state('to_prepare'), false)).toMatchObject({ action: 'ask_admin', text: text.ASK_ADMIN });
-    expect(model.engineView(null, false).text).toContain(text.ASK_ADMIN);
+  it('état du moteur non lu : dit, sans bouton', () => {
+    expect(model.engineView(null)).toMatchObject({ action: 'none', text: 'L’état du moteur n’a pas pu être lu.' });
   });
 });
 
 describe('C2 — notice et accord', () => {
-  it('notice à compléter : le brouillon dans le formulaire, ou une phrase si le compte ne peut pas l’enregistrer', () => {
-    const withForm = renderToStaticMarkup(h(NoticeStepView, { notice: null, consentInForce: false, informed: false, canSetNotice: true, onInformed: noop, form: h('div', { 'data-form': 'brouillon' }) }));
+  it('notice à compléter : le brouillon dans le formulaire', () => {
+    const withForm = renderToStaticMarkup(h(NoticeStepView, { notice: null, consentInForce: false, informed: false, onInformed: noop, form: h('div', { 'data-form': 'brouillon' }) }));
     expect(withForm).toContain('data-notice="to-complete"');
     expect(withForm).toContain('data-form="brouillon"');
-    const without = renderToStaticMarkup(h(NoticeStepView, { notice: null, consentInForce: false, informed: false, canSetNotice: false, onInformed: noop, form: h('div', { 'data-form': 'brouillon' }) }));
-    expect(without).not.toContain('data-form');
-    expect(without).toContain('Demandez à un responsable d’enregistrer la notice');
   });
   it('accord à donner : résumé de trois lignes et case d’information ; accord en vigueur : plus de case', () => {
     const notice = { ...DEFAULT_NOTICE, purpose: 'CR', controller: 'Direction', contact: 'p@x.fr' };
-    const todo = renderToStaticMarkup(h(NoticeStepView, { notice, consentInForce: false, informed: false, canSetNotice: true, onInformed: noop, form: null }));
+    const todo = renderToStaticMarkup(h(NoticeStepView, { notice, consentInForce: false, informed: false, onInformed: noop, form: null }));
     expect(todo).toContain('Les participants ont reçu l’information ci-dessus');
     expect(todo).toContain('premier geste');
     expect(todo.match(/<dt>/g)).toHaveLength(3);
-    const done = renderToStaticMarkup(h(NoticeStepView, { notice, consentInForce: true, informed: false, canSetNotice: true, onInformed: noop, form: null }));
+    const done = renderToStaticMarkup(h(NoticeStepView, { notice, consentInForce: true, informed: false, onInformed: noop, form: null }));
     expect(done).not.toContain('type="checkbox"');
   });
 });
@@ -170,16 +167,13 @@ describe('C2 — étape « Transcrire »', () => {
     expect(model.durationNote(600, 0.4).estimateText).toBe('Temps estimé : environ 4 min (d’après vos transcriptions mesurées)');
     expect(model.durationNote(30, null).estimateText).toBe('Temps estimé : moins d’une minute (estimation prudente, non mesurée sur ce poste)');
   });
-  it('projet clôturé ou réunion annulée : boutons grisés et une phrase ; compte sans droit : une phrase', () => {
+  it('projet clôturé ou réunion annulée : boutons grisés et une phrase', () => {
     const closed = view({ access: 'project_closed' });
     expect(closed).toContain('Projet clôturé : lecture seule.');
     expect(closed).toMatch(/<button[^>]*disabled[^>]*>Transcrire/);
     const cancelled = view({ access: 'meeting_cancelled' });
     expect(cancelled).toContain('Réunion annulée : lecture seule.');
     expect(cancelled).toMatch(/<button[^>]*disabled[^>]*>Transcrire/);
-    const norights = view({ canWrite: false });
-    expect(norights).toContain('Votre compte ne peut pas lancer de transcription ici.');
-    expect(norights).toMatch(/<button[^>]*disabled[^>]*>Transcrire/);
   });
   it('aucun moteur utilisable : une phrase, pas de bouton', () => {
     const html = view({ choices: [], choiceId: '' });
@@ -377,7 +371,7 @@ describe('C2 — bloc « Mesure (facultatif) »', () => {
   const station = { system: 'linux 6.1', cores: 4, memoryMb: 16000 };
   const row = (over: object = {}) => ({ at: '2026-10-28T09:57', engine: 'poste', audioSeconds: 600, decodeSeconds: 4, engineSeconds: 240, totalSeconds: 250, ratio: 0.4, passages: 42, characters: 5321, outcome: 'ok', errorKind: null, ...over });
   const render = (over: object = {}) =>
-    renderToStaticMarkup(h(MeasureView, { measures: { enabled: false, rows: [], medianRatio: null, station }, canSet: true, busy: false, copied: null, error: null, onToggle: noop, onCopy: noop, onClear: noop, ...over } as never));
+    renderToStaticMarkup(h(MeasureView, { measures: { enabled: false, rows: [], medianRatio: null, station }, busy: false, copied: null, error: null, onToggle: noop, onCopy: noop, onClear: noop, ...over } as never));
   it('replié, désactivé par défaut : la phrase de garantie, la case, aucune mesure', () => {
     const html = render();
     expect(html).toMatch(/<details[^>]*data-measure="off"[^>]*>\s*<summary>Mesure \(facultatif\)<\/summary>/);
@@ -387,7 +381,7 @@ describe('C2 — bloc « Mesure (facultatif) »', () => {
     expect(html).toContain('Aucune mesure pour l’instant.');
     expect(html).toMatch(/<button[^>]*disabled[^>]*>Copier le résumé/);
   });
-  it('tableau en français : rapport lisible, résultat, copie et effacement ; compte sans droit : phrase', () => {
+  it('tableau en français : rapport lisible, résultat, copie et effacement', () => {
     const rows = [row(), row({ outcome: 'échec', errorKind: 'crashed', ratio: null }), row({ ratio: 1.5 })];
     const html = render({ measures: { enabled: true, rows, medianRatio: 0.4, station } });
     expect(html).toContain('data-measure="on"');
@@ -400,6 +394,5 @@ describe('C2 — bloc « Mesure (facultatif) »', () => {
     expect(html).toContain('Copier le résumé');
     expect(html).toContain('Effacer les mesures');
     expect(html).not.toContain('crashed</td>');
-    expect(render({ canSet: false })).toContain('Demandez à un responsable pour activer la mesure.');
   });
 });

@@ -1,14 +1,12 @@
 /**
- * État du tableau Kanban (D1B, K-LIBRE, UC-16, UC-42) : lecture des colonnes de ce projet (`board.get`), droits de les régler, et
+ * État du tableau Kanban (D1B, K-LIBRE, UC-16, UC-42) : lecture des colonnes de ce projet (`board.get`) et
  * construction des colonnes affichées. Les colonnes sont libres sur tous les projets, quelle que soit la méthode : elles se lisent
  * du tableau, jamais des étapes de la méthode ; l'étape d'une carte n'est qu'un texte sur la carte. Fonctions pures séparées du
  * hook pour l'essai.
  *
- * Repli en lecture seule (compte à lecture limitée, copie partielle) : `board.get` est refusé ou n'existe pas pour ce projet ; l'écran
- * n'appelle donc pas pour voir et se replie : les cartes à étapes sont rangées par étape (colonnes d'après les étapes de la méthode,
+ * Repli en lecture seule (copie partielle) : `board.get` n'existe pas pour ce projet ; l'écran n'appelle donc pas et se replie : les cartes à étapes sont rangées par étape (colonnes d'après les étapes de la méthode,
  * sans réglage), les autres dans la colonne provisoire « Cartes ». Aucune commande de colonne, aucun déplacement.
  */
-import { useMemo } from 'react';
 import type { BoardState } from '../../../../core/contracts/api/boards';
 import type { Item } from '../../../../core/contracts/entities';
 import type { StateCategory, WorkflowDef } from '../../../../core/contracts/method';
@@ -17,7 +15,6 @@ import { cutColumnName, fixedBoardColumns, freeBoardColumns, validateColumnLabel
 import { effectivePlacements, type StatusLayout } from '../../../../core/domain/board-status';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
-import type { Permission } from '../../../components/permissions';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 import { orderColumn } from './kanban-order';
@@ -79,7 +76,7 @@ export function withoutArchivedColumns(board: BoardState | null, archived: Reado
   };
 }
 
-/** Limite de la colonne `key` d'après l'état du tableau (lecture limitée ou copie : aucune). */
+/** Limite de la colonne `key` d'après l'état du tableau (tableau non lu : aucune). */
 const limitOf = (board: BoardState | null, key: string): { limit: number } | Record<string, never> => {
   const found = board?.limits?.find((l) => l.columnKey === key);
   return found ? { limit: found.limit } : {};
@@ -88,12 +85,12 @@ const limitOf = (board: BoardState | null, key: string): { limit: number } | Rec
 /**
  * Colonnes affichées. `items` : les éléments des types de la vue. Tableau lu : ses colonnes, ses rangements, ses limites ; une carte
  * sans rangement est dans la première colonne ; sans colonne, une colonne provisoire « Cartes » porte toutes les cartes. Repli
- * (`limited` ou tableau non lu) : voir l'en-tête.
+ * (tableau non lu) : voir l'en-tête.
  */
-export function buildColumns(args: { mode: BoardMode; workflow: WorkflowDef | null; items: readonly Item[]; board: BoardState | null; limited: boolean; intakeId?: string | null; status?: StatusLayout | null }): BuiltColumns {
+export function buildColumns(args: { mode: BoardMode; workflow: WorkflowDef | null; items: readonly Item[]; board: BoardState | null; intakeId?: string | null; status?: StatusLayout | null }): BuiltColumns {
   const { items, board } = args;
   const stateLabels = args.workflow ? Object.fromEntries(args.workflow.states.map((st) => [st.key, st.label])) : {};
-  if ((args.limited || !board) && args.mode === 'fixed' && args.workflow) {
+  if (!board && args.mode === 'fixed' && args.workflow) {
     const fixed = fixedBoardColumns(args.workflow, []);
     const columns = fixed.shown.map((c): ViewColumn => ({
       key: c.key,
@@ -103,47 +100,28 @@ export function buildColumns(args: { mode: BoardMode; workflow: WorkflowDef | nu
     }));
     return { columns, stateLabels };
   }
-  const read = args.limited || !board ? null : board;
   // l3-6 (D-293) : en mode « Oui », les rangements effectifs de la règle unique du noyau (la même que le service) ; sinon les rangements lus.
-  const placements = !read ? [] : args.status?.follows ? effectivePlacements(items, read.placements, args.status) : read.placements;
-  const free = freeBoardColumns(read ? read.columns : [], items, placements, undefined, read ? (args.intakeId ?? null) : null);
+  const placements = !board ? [] : args.status?.follows ? effectivePlacements(items, board.placements, args.status) : board.placements;
+  const free = freeBoardColumns(board ? board.columns : [], items, placements, undefined, board ? (args.intakeId ?? null) : null);
   const byId = new Map(items.map((i) => [i.id, i]));
   const columns = free.columns.map(
     (c): ViewColumn => ({
       key: c.id,
       label: c.label,
-      ...(c.provisional ? { provisional: true } : limitOf(read, c.id)),
+      ...(c.provisional ? { provisional: true } : limitOf(board, c.id)),
       cards: orderColumn(c.cardIds.map((id) => byId.get(id)).filter((i): i is Item => !!i)),
     }),
   );
   return { columns, stateLabels };
 }
 
-/**
- * Lecture et réglage possibles. Lecture seule (copie partielle, projet clôturé ou archivé) : jamais de réglage. Droit de lecture
- * partiel ou refusé : repli (`limited`), jamais de réglage. Droit de régler partiel ou refusé : lecture sans réglage.
- */
-export function boardAccess(a: { readOnly: boolean; read: Permission; arrange: Permission }): { limited: boolean; canArrange: boolean } {
-  const limited = a.read !== 'yes';
-  return { limited, canArrange: !a.readOnly && !limited && a.arrange === 'yes' };
-}
-
-/** Droit de régler la limite de cartes : lecture complète, droit acquis, projet actif (jamais en copie partielle ni lecture limitée). */
-export function limitAccess(a: { readOnly: boolean; read: Permission; limit: Permission }): boolean {
-  return !a.readOnly && a.read === 'yes' && a.limit === 'yes';
-}
-
 export interface BoardUiState {
-  /** Colonnes, rangements et limites lus ; `null` : lecture limitée, copie partielle ou vue mélangée. */
+  /** Colonnes, rangements et limites lus ; `null` : copie partielle, vue mélangée ou lecture en échec. */
   board: BoardState | null;
-  limited: boolean;
-  /** Repli en lecture seule : compte à lecture limitée ou copie partielle (aucune colonne lue, aucun déplacement). */
+  /** Repli en lecture seule d'une copie partielle (aucune colonne lue, aucun déplacement). */
   fallback: boolean;
+  /** Régler colonnes, limites et choix du statut : projet modifiable, hors copie, tableau lu. */
   canArrange: boolean;
-  /** Le compte peut régler la limite de cartes d'une colonne (D2a). */
-  canLimit: boolean;
-  /** l3-6 : le compte peut régler le choix « déplacer une carte change son statut » (droit lu sans trace, projet modifiable). */
-  canChooseStatus: boolean;
   /** Faux jusqu'à la première lecture : l'écran n'affiche pas un tableau sans réglages qui se corrigerait aussitôt. */
   ready: boolean;
   reload: () => void;
@@ -155,22 +133,11 @@ export function useBoardState(ctx: ProjectContext, viewKey: string, mode: BoardM
   const skip = copy || mode === 'mixed';
   // Une seule lecture : l'état du tableau. Relue quand le tableau change (notice du genre `board`).
   const q = useQuery(
-    async () => {
-      if (skip) return { read: 'yes' as Permission, arrange: 'no' as Permission, limit: 'no' as Permission, status: 'no' as Permission, board: null as BoardState | null };
-      // V1 sans comptes ni droits (D-428) : tout est permis ; la lecture seule reste décidée plus bas (`readOnly`).
-      const yes = 'yes' as Permission;
-      return { read: yes, arrange: yes, limit: yes, status: yes, board: await call('board.get', { projectId, viewKey }) as BoardState | null };
-    },
+    async (): Promise<BoardState | null> => (skip ? null : await call('board.get', { projectId, viewKey })),
     [projectId, viewKey, mode, skip],
-    (notices) => notices.some((n) => (n.entityKind === 'board' && n.projectId === projectId) || n.entityKind.startsWith('access')),
-  );
-  const access = useMemo(
-    () => boardAccess({ readOnly: readOnly || skip, read: q.data?.read ?? 'yes', arrange: q.data?.arrange ?? 'no' }),
-    [readOnly, skip, q.data],
+    (notices) => notices.some((n) => n.entityKind === 'board' && n.projectId === projectId),
   );
   // Prêt dès la première lecture (réussie ou non : une erreur de lecture se replie sur les colonnes de la méthode).
   const ready = skip || q.data !== undefined || q.error !== null;
-  const canLimit = limitAccess({ readOnly: readOnly || skip, read: q.data?.read ?? 'yes', limit: q.data?.limit ?? 'no' });
-  const canChooseStatus = !readOnly && !skip && q.data?.read === 'yes' && q.data?.status === 'yes';
-  return { board: q.data?.board ?? null, limited: access.limited, fallback: access.limited || copy, canArrange: access.canArrange, canLimit, canChooseStatus, ready, reload: q.reload };
+  return { board: q.data ?? null, fallback: copy, canArrange: !readOnly && !skip && q.data !== undefined, ready, reload: q.reload };
 }

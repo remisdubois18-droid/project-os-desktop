@@ -90,14 +90,11 @@ export function FormulaProposalView({ proposal, onApply }: { proposal: Proposal;
   );
 }
 
-/** Envois lus ; `null` : le compte n'a pas le droit de les lire ; `'unreadable'` : la lecture a échoué. */
-export type FormulaRunsRead = readonly FormulaRun[] | null | 'unreadable';
+/** Envois lus ; `'unreadable'` : la lecture a échoué. */
+export type FormulaRunsRead = readonly FormulaRun[] | 'unreadable';
 
-/**
- * Envois des demandes de formule, lus par `call` : `null` (réponse vide) — rien n'est alors montré ; `'unreadable'` si la
- * lecture échoue — l'écran le dit en une phrase.
- */
-export async function readFormulaRuns(): Promise<FormulaRun[] | null | 'unreadable'> {
+/** Envois des demandes de formule ; `'unreadable'` si la lecture échoue : l'écran le dit en une phrase. */
+export async function readFormulaRuns(): Promise<FormulaRunsRead> {
   try {
     return await call('assistantFill.formulaRuns', {});
   } catch {
@@ -105,9 +102,8 @@ export async function readFormulaRuns(): Promise<FormulaRun[] | null | 'unreadab
   }
 }
 
-/** Tableau « Envois » des demandes de formule (sans contenu) ; rien si le compte ne peut pas les lire. */
+/** Tableau « Envois » des demandes de formule (sans contenu). */
 export function FormulaRunsTable({ runs }: { runs: FormulaRunsRead }) {
-  if (runs === null) return null;
   return (
     <div data-formula-runs>
       <strong className="small">{FORMULA_RUNS_TITLE}</strong>
@@ -151,13 +147,12 @@ export function FormulaRunsTable({ runs }: { runs: FormulaRunsRead }) {
 /** Envois relus à l'ouverture et après chaque demande (`sends` change) ; aucune écriture d'un autre écran ne les change. */
 function FormulaRuns({ sends }: { sends: number }) {
   const runs = useQuery(() => readFormulaRuns(), [sends], () => false);
-  return <FormulaRunsTable runs={runs.data ?? null} />;
+  return runs.data ? <FormulaRunsTable runs={runs.data} /> : null;
 }
 
 export function FormulaByAssistant({ draft, apply }: StudioDraftContext) {
   const uid = useId();
-  // Connexions lues seulement avec le droit (lecture du droit sans trace) : aucun refus inscrit au Journal pour un compte sans le groupe de l'IA.
-  const configs = useQuery(() => call('providers.list', {}).then((c) => c ?? [], () => [] as ProviderConfig[]), [], () => false);
+  const configs = useQuery(() => call('providers.list', {}).catch(() => [] as ProviderConfig[]), [], () => false);
   const connections = formulaConnections(configs.data ?? []);
   const [typeKey, setTypeKey] = useState('');
   const [fieldKey, setFieldKey] = useState('');

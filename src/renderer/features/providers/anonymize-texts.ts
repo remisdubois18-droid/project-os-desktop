@@ -144,7 +144,7 @@ export const FORMULA_NO_SAMPLE = 'Aucun élément de ce type lisible sur ce post
 /* ------------------------------------------------- IA-REF : envois des demandes de formule (sans contenu) */
 
 export const FORMULA_RUNS_TITLE = 'Envois';
-/** Le compte a le droit de lire les envois, mais la lecture a échoué : dit en une phrase (jamais le détail de l'erreur). */
+/** La lecture des envois a échoué : dit en une phrase (jamais le détail de l'erreur). */
 export const FORMULA_RUNS_UNREADABLE = 'Les envois n’ont pas pu être lus.';
 export const FORMULA_RUNS_INTRO = 'Demandes de formule : envois faits depuis ce poste, sans leur contenu (ni votre consigne, ni la réponse).';
 /** Genre d'un échec d'envoi, en clair (jamais le message du fournisseur, qui n'est pas gardé). */

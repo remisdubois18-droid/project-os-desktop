@@ -24,7 +24,7 @@ import { ActualEndsSection } from './ActualEndsSection';
 import { BudgetReportSection } from './BudgetReportSection';
 import { OptionsCompareSection, ReportSection } from './ReportSection';
 import { days, signed } from './format';
-import { AFFECTS_LINK, loadAffectsLinks, loadChangeRights } from './load';
+import { AFFECTS_LINK, loadAffectsLinks, readFailed } from './load';
 import { budgetReportSetup, money as moneyIn } from './report-budget';
 
 export const UNSET_NOTE = 'Impacts non réglés pour cette méthode : les demandes sont listées, sans cumul. Le réglage se fait dans le Studio (onglet des types d’éléments, « Impacts des demandes de changement »).';
@@ -72,13 +72,11 @@ function AffectsCell({
   ctx,
   row,
   links,
-  rights,
   writable,
 }: {
   ctx: ProjectContext;
   row: ChangeRow;
   links: Link[];
-  rights: { link: boolean; unlink: boolean };
   writable: boolean;
 }) {
   const toast = useToast();
@@ -121,7 +119,7 @@ function AffectsCell({
                 ) : (
                   <span className="muted">(élément non lisible)</span>
                 )}
-                {writable && rights.unlink && (
+                {writable && (
                   <Button size="sm" variant="ghost" disabled={busy} aria-label={`Délier ${it?.ref ?? 'l’élément'} de ${row.ref}`} onClick={() => void run(() => call('links.delete', { id: l.id }), 'Lien retiré')}>
                     Délier
                   </Button>
@@ -131,7 +129,7 @@ function AffectsCell({
           })}
         </ul>
       )}
-      {writable && rights.link && candidates.length > 0 && (
+      {writable && candidates.length > 0 && (
         <div className="changes-link-form">
           <label className="sr-only" htmlFor={`changes-target-${row.id}`}>
             Élément concerné par {row.ref}
@@ -167,9 +165,8 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
   const money = (n: number) => moneyIn(n, currency);
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
   const links = useQuery(() => loadAffectsLinks(ctx.project.id), [ctx.project.id], concerns);
-  const rights = useQuery(() => loadChangeRights(ctx.project.id), [ctx.project.id], (n) => n.some((x) => x.entityKind.startsWith('access')));
   const writable = projectWritable(ctx.project);
-  const r = rights.data ?? { link: false, unlink: false };
+  const linksFailed = readFailed(links);
   return (
     <div className="changes-tab">
       <section className="card" aria-labelledby="changes-title">
@@ -222,7 +219,7 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
                   <th scope="col">Statut</th>
                   <th scope="col">Impact sur le délai</th>
                   <th scope="col">Impact sur le coût</th>
-                  {links.data !== null && <th scope="col">Éléments concernés</th>}
+                  {!linksFailed && <th scope="col">Éléments concernés</th>}
                 </tr>
               </thead>
               <tbody>
@@ -238,7 +235,7 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
                     </td>
                     <td data-col="delai">{impactText(row.delay, days)}</td>
                     <td data-col="cout">{impactText(row.cost, money)}</td>
-                    {links.data !== null && <td>{links.data === undefined ? <Spinner /> : <AffectsCell ctx={ctx} row={row} links={links.data} rights={r} writable={writable} />}</td>}
+                    {!linksFailed && <td>{links.data === undefined ? <Spinner /> : <AffectsCell ctx={ctx} row={row} links={links.data} writable={writable} />}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -246,8 +243,8 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
           </div>
         )}
       </section>
-      {state.config && <OptionsCompareSection ctx={ctx} rows={impacts.rows} affects={links.data} />}
-      {state.config && <ReportSection ctx={ctx} rows={impacts.rows} affects={links.data} />}
+      {state.config && <OptionsCompareSection ctx={ctx} rows={impacts.rows} affects={linksFailed ? null : links.data} />}
+      {state.config && <ReportSection ctx={ctx} rows={impacts.rows} affects={linksFailed ? null : links.data} />}
       {state.config && <BudgetReportSection ctx={ctx} rows={impacts.rows} />}
       <ActualEndsSection ctx={ctx} />
     </div>

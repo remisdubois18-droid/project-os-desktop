@@ -8,13 +8,11 @@
  *   pièce ;
  * - toute saisie changée vide l'aperçu et l'accord **pour de bon** (`afterInput`) : revenir à la saisie d'avant ne les
  *   rend pas ;
- * - tout avis sur les comptes ou les droits (`access.*`) les vide aussi (`afterNotices`) ;
  * - après un envoi, réussi ou refusé, il ne reste ni aperçu ni accord : il faut revoir le message.
  *
- * Ce n'est pas une protection : le noyau contrôle chaque appel (droit, accord, empreinte, compte attendu).
+ * Ce n'est pas une protection : le noyau contrôle chaque appel (accord, empreinte).
  */
 import type { M365MailPreview, MailSendPreview } from '../../../core/contracts/api/connectors';
-import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { SendRouteKind } from '../../../core/connectors/send-choice';
 import { call, toApiError, type ApiError } from '../../api/client';
 
@@ -69,15 +67,10 @@ export function withConsent(state: SendState, key: string, checked: boolean): Se
   return previewOf(state, key) === null ? NOTHING : { shown: state.shown, consentFor: checked ? key : null };
 }
 
-/** L'entrée courante (compte compris) n'est plus celle de l'aperçu ou de l'accord : tout est vidé, sans retour. */
+/** L'entrée courante n'est plus celle de l'aperçu ou de l'accord : tout est vidé, sans retour. */
 export function afterInput(state: SendState, key: string): SendState {
   const stale = (state.shown !== null && state.shown.key !== key) || (state.consentFor !== null && state.consentFor !== key);
   return stale ? NOTHING : state;
-}
-
-/** Avis de changement reçu : tout avis sur les comptes ou les droits (`access.*`) vide l'aperçu et l'accord. */
-export function afterNotices(state: SendState, notices: readonly Pick<ChangeNotice, 'action' | 'entityKind'>[]): SendState {
-  return notices.some((n) => n.action.startsWith('access.') || n.entityKind.startsWith('access_')) ? NOTHING : state;
 }
 
 /** Aperçu exact demandé au serveur. */

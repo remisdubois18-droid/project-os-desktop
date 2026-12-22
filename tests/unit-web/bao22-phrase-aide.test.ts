@@ -52,7 +52,7 @@ describe('source unique de la phrase de l’aide', () => {
 
   it('Paul : les barres montrent la même phrase', () => {
     resetAnalysisViewSession();
-    rememberChoice(null, { decision_matrix: 'drawing' });
+    rememberChoice({ decision_matrix: 'drawing' });
     const html = renderToStaticMarkup(createElement(MatrixBars, { result: scoreDecisionMatrix(DATA), labelOf: (id: string) => id }));
     expect(html).toContain(`<strong>${MATRIX_AID_NOTE}</strong>`);
   });

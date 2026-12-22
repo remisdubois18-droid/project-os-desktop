@@ -1,6 +1,6 @@
 /**
- * T11c (UC-16, UC-37, UC-42, P8) — ce que fait l'ouverture du tableau quand elle ne doit rien écrire : projet en pause, clos, archivé, prêté ou donné depuis ce poste,
- * compte sans le droit de créer. Dans tous ces cas **aucune écriture, aucune fenêtre de confirmation de prêt**, et la phrase dit ce qui n'a pas été fait. La décision
+ * T11c (UC-16, UC-37, UC-42, P8) — ce que fait l'ouverture du tableau quand elle ne doit rien écrire : projet en pause, clos, archivé, prêté ou donné depuis ce poste.
+ * Dans tous ces cas **aucune écriture, aucune fenêtre de confirmation de prêt**, et la phrase dit ce qui n'a pas été fait. La décision
  * est une fonction pure (`openBlocker`, `isLentFromHere`) jugée ici sur de vraies données (`projectfile.relays` d'un poste qui a donné son projet) ; la suite
  * `runOpening` est rejouée contre un projet prêté pour prouver qu'elle s'arrête au premier refus de confirmation au lieu de le répéter. Horloge réelle ; dates relatives
  * (rien d'affirmé qui dépende du jour). Essai écrit dans la même passe que le code (écart dit au journal de la fiche).
@@ -8,8 +8,8 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { addDays, toIsoDate } from '../../src/core/domain/dates';
-import { isLentFromHere, openBlocker, runOpening, type OpenRights } from '../../src/renderer/features/projects/views/automation-open';
-import { BLOCK_LENT, BLOCK_PAUSED, BLOCK_READ_ONLY, BLOCK_RIGHT, blockedAtOpening } from '../../src/renderer/features/projects/views/automation-repeat-messages';
+import { isLentFromHere, openBlocker, runOpening } from '../../src/renderer/features/projects/views/automation-open';
+import { BLOCK_LENT, BLOCK_PAUSED, BLOCK_READ_ONLY, blockedAtOpening } from '../../src/renderer/features/projects/views/automation-repeat-messages';
 import { readButtonContext } from '../../src/renderer/features/projects/views/automation-run';
 import { callOf, setup, spy, VIEW } from './t11-exec-montage';
 import { call as raw, relayKit, type RelayKit } from './f3-montage';
@@ -17,7 +17,6 @@ import type { TestEnv } from '../helpers/backend';
 
 const TODAY = toIsoDate(new Date());
 const FIRST = addDays(TODAY, -16);
-const RIGHTS: OpenRights = { create: true, placeCard: true, readLabels: true, attachLabels: true, addEntries: true, edit: true, press: true };
 let kit: RelayKit | null = null;
 let env: TestEnv | null = null;
 afterEach(() => {
@@ -28,17 +27,14 @@ afterEach(() => {
 });
 
 describe('T11c : la décision d’écrire à l’ouverture', () => {
-  it('ordre des raisons et phrases exactes : pause du projet, projet qui ne se modifie pas, droit manquant ; sinon rien ne s’oppose', () => {
-    const base = { projectPaused: false, writable: true, canCreate: true, canPress: true };
+  it('ordre des raisons et phrases exactes : pause du projet, projet qui ne se modifie pas ; sinon rien ne s’oppose', () => {
+    const base = { projectPaused: false, writable: true };
     expect(openBlocker(base)).toBeNull();
     expect(openBlocker({ ...base, projectPaused: true, writable: false })).toBe(BLOCK_PAUSED);
     expect(openBlocker({ ...base, writable: false })).toBe(BLOCK_READ_ONLY);
-    expect(openBlocker({ ...base, canCreate: false })).toBe(BLOCK_RIGHT);
-    expect(openBlocker({ ...base, canPress: false })).toBe(BLOCK_RIGHT);
     expect(blockedAtOpening(1, BLOCK_LENT)).toBe('Projet prêté : 1 carte devait être créée, elle ne l’a pas été.');
     expect(blockedAtOpening(3, BLOCK_PAUSED)).toBe('Les automatisations du projet sont en pause : 3 cartes devaient être créées, elles ne l’ont pas été.');
     expect(blockedAtOpening(2, BLOCK_READ_ONLY)).toBe('Ce projet ne se modifie pas : 2 cartes devaient être créées, elles ne l’ont pas été.');
-    expect(blockedAtOpening(1, BLOCK_RIGHT)).toBe('Votre compte ne peut pas créer de carte ici : 1 carte devait être créée, elle ne l’a pas été.');
   });
 
   it('un projet clos, puis archivé : la suite ne crée rien et ne laisse aucune ligne (refus du service)', async () => {
@@ -47,15 +43,15 @@ describe('T11c : la décision d’écrire à l’ouverture', () => {
     const tpl = await w.app.call('board.saveTemplate', { projectId: w.projectId, typeKey: 'action', title: 'Point hebdo', fields: {}, labelNames: [], entries: [] });
     const st = await w.app.call('automation.saveRepeat', { projectId: w.projectId, viewKey: VIEW, templateId: tpl.id, column: w.doing, unit: 'week', every: 1, firstOn: FIRST, dueOffset: null });
     const def = (await w.app.call('projects.get', { id: w.projectId })).method.definition;
-    const ctx = await readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Moi', read: { labels: true, done: true, templates: true } });
+    const ctx = await readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Moi' });
     const p = await w.app.call('projects.get', { id: w.projectId });
     const closed = await w.app.call('projects.close', { id: w.projectId, rev: p.project.rev, kind: 'approved', comment: 'Fin de l’essai' });
     const s = spy(w.app);
-    const r = await runOpening(s.call, { ctx, repeats: st.cardRepeats, today: TODAY, station: 'p', rights: RIGHTS });
+    const r = await runOpening(s.call, { ctx, repeats: st.cardRepeats, today: TODAY, station: 'p' });
     expect(r.created).toEqual([]);
     expect(r.failures.length).toBeGreaterThan(0);
     await w.app.call('projects.archive', { id: w.projectId, rev: closed.rev });
-    expect((await runOpening(s.call, { ctx, repeats: st.cardRepeats, today: TODAY, station: 'p', rights: RIGHTS })).created).toEqual([]);
+    expect((await runOpening(s.call, { ctx, repeats: st.cardRepeats, today: TODAY, station: 'p' })).created).toEqual([]);
     expect((await w.app.call('items.list', { projectId: w.projectId })).filter((i) => i.title === 'Point hebdo')).toEqual([]);
     expect(w.app.requireSession().db.all('SELECT id FROM automation_runs')).toEqual([]);
   }, 300_000);
@@ -78,11 +74,11 @@ describe('T11c : la décision d’écrire à l’ouverture', () => {
     expect(isLentFromHere([{ projectId: pid, role: 'gave', state: 'closed' }], pid)).toBe(false);
     // La suite lancée quand même (ce que l'écran ne fait jamais) : refusée par la garde de prêt, arrêtée au premier refus, rien n'est créé, aucun accord n'est donné.
     const d2 = await raw(paul.app, 'projects.get', { id: pid });
-    const ctx = await readButtonContext(callOf(paul.app), { projectId: pid, viewKey: VIEW, def: d2.method.definition, me: 'Paul', read: { labels: true, done: true, templates: true } });
+    const ctx = await readButtonContext(callOf(paul.app), { projectId: pid, viewKey: VIEW, def: d2.method.definition, me: 'Paul' });
     const st = await raw(paul.app, 'automation.list', { projectId: pid });
     const s = spy(paul.app);
     const before = (await raw(paul.app, 'items.list', { projectId: pid })).length;
-    const out = await runOpening(s.call, { ctx, repeats: st.cardRepeats, today: TODAY, station: 'p', rights: RIGHTS });
+    const out = await runOpening(s.call, { ctx, repeats: st.cardRepeats, today: TODAY, station: 'p' });
     expect(out.created).toEqual([]);
     expect(out.stopped).toBe(true);
     expect(out.failures[0]!.reason).toBe('lent_confirmation_required');

@@ -2,7 +2,7 @@
  * « Créer une tâche depuis cette branche » (chantier SCHEMAS, **T2b : ajout de la coordination, retirable**). Bouton du panneau
  * du nœud, pour une branche libre : la personne choisit le type parmi ceux de la méthode ; la suite `runTaskFromBranch` crée la
  * tâche puis enregistre le schéma avec son lien, en un seul lot (DATA-01, D-351) : si l'enregistrement échoue, rien n'est écrit.
- * L'action est proposée sur un projet modifiable (V1 sans droits, D-428).
+ * L'action est proposée sur un projet modifiable.
  */
 import { useState } from 'react';
 import type { DiagramModel } from '../../../core/diagrams';

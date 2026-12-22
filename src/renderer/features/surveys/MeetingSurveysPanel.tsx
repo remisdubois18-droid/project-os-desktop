@@ -5,20 +5,17 @@
  * - sondages rattachés à la réunion, « Nouveau sondage pour cette réunion » (modèles neutres) ; ouvrir, tenir l'urne, recopier
  *   et clore restent dans l'onglet « Sondages » : rien n'y est réécrit ici. Les fenêtres « Nouveau sondage » et « Saisir une
  *   réponse » sont celles de l'onglet (`NewSurveyDialog`, `EntryForm` : une seule forme, relance 1) ;
- * - **sondage nominatif** : les participants présents sont proposés comme répondants ; « a répondu / pas encore » n'est montré
- *   qu'à qui peut lire les réponses une à une ;
+ * - **sondage nominatif** : les participants présents sont proposés comme répondants, avec « a répondu / pas encore » ;
  * - **sondage anonyme** : aucun nom, aucune liste de présents, aucun décompte — rien ne rapproche des présents et des bulletins ;
  * - « Ajouter la synthèse au compte rendu » : par un geste, pour un sondage clos, avec l'aperçu du texte exact et un
  *   avertissement ; le texte entre dans la section réservée « Sondages » du brouillon par `meetings.saveMinutesDraft` et reste
  *   corrigeable. Aucune proposition, aucune décision n'est écrite.
  * - Mandat D-288, atelier (S16) : « Proposer une action depuis la synthèse », pour un sondage clos, si l'écran de la réunion offre
- *   le geste (`propose` de son contexte : compte qui peut proposer, réunion modifiable). La synthèse s'ouvre ; une réponse ou une
+ *   le geste (`propose` de son contexte : réunion modifiable). La synthèse s'ouvre ; une réponse ou une
  *   conclusion choisie ouvre la fenêtre « Proposer » des réunions, préremplie de l'extrait et du point d'origine (sondage,
  *   question) ; rien n'est écrit avant sa confirmation, et le panneau n'écrit toujours rien lui-même.
  * - Tranche atelier-exigence : la synthèse propose aussi une **exigence** quand la méthode déclare le rôle « Exigences »
  *   (`core/meetings/proposable.ts`) ; les boutons nomment les natures offertes. Aucune nature offerte : aucun geste.
- *
- * Droits : tous accordés (V1 sans comptes ni droits, D-428).
  */
 import { useContext, useState } from 'react';
 import type { MeetingDetail } from '../../../core/contracts/api/meetings';
@@ -50,8 +47,8 @@ export const TAB_NOTE = 'Régler le questionnaire, ouvrir, clore et lire la synt
 export const ANONYMOUS_NOTE = 'Sondage anonyme : aucun nom n’est montré ici, et rien n’indique qui s’est exprimé. L’urne, la recopie d’un bulletin et la clôture se font dans la rubrique « Sondages ».';
 export const NO_DRAFT_NOTE = 'Pour ajouter la synthèse de ce sondage au compte rendu, générez d’abord le brouillon du compte rendu de cette réunion.';
 export const NO_PRESENT_NOTE = 'Aucun participant n’est noté présent à cette réunion : la saisie d’une réponse reste possible sous un nom libre.';
-export const UNREADABLE_NOTE = 'La synthèse de ce sondage ne vous est pas lisible : rien n’est ajouté.';
-export const UNREADABLE_PROPOSE_NOTE = 'La synthèse de ce sondage ne vous est pas lisible : rien n’est proposé.';
+export const UNREADABLE_NOTE = 'La synthèse de ce sondage n’a pas pu être lue : rien n’est ajouté.';
+export const UNREADABLE_PROPOSE_NOTE = 'La synthèse de ce sondage n’a pas pu être lue : rien n’est proposé.';
 export const PROPOSE_NOTE = 'Choisissez une réponse ou une conclusion : la fenêtre « Proposer » s’ouvre avec l’extrait et son origine. Rien n’est enregistré avant votre confirmation, et la proposition attend ensuite son examen.';
 
 /**
@@ -66,12 +63,10 @@ export const minutesWarning = (mode: SurveyMode): string =>
 export type MinutesGate = 'hidden' | 'no-draft' | 'ready';
 
 /**
- * Le bouton « Ajouter la synthèse au compte rendu » existe-t-il ? Sondage **clos** seulement ; droit d'enregistrer le brouillon ;
- * réunion modifiable ; pour un nominatif, droit de lire les réponses une à une (les noms et les textes en viennent).
+ * Le bouton « Ajouter la synthèse au compte rendu » existe-t-il ? Sondage **clos** seulement, réunion modifiable.
  */
-export function minutesGate(input: { survey: Pick<SurveyListEntry, 'state' | 'mode'>; hasDraft: boolean; canSaveDraft: boolean; canReadResponses: boolean; editable: boolean }): MinutesGate {
-  if (input.survey.state !== 'closed' || !input.canSaveDraft || !input.editable) return 'hidden';
-  if (input.survey.mode === 'named' && !input.canReadResponses) return 'hidden';
+export function minutesGate(input: { survey: Pick<SurveyListEntry, 'state'>; hasDraft: boolean; editable: boolean }): MinutesGate {
+  if (input.survey.state !== 'closed' || !input.editable) return 'hidden';
   return input.hasDraft ? 'ready' : 'no-draft';
 }
 
@@ -128,11 +123,11 @@ export function proposalSource(surveyTitle: string, pick: SummaryPick): MeetingP
 }
 
 /**
- * Le geste existe-t-il ? Sondage **clos**, synthèse lisible par le compte, et geste offert par l'écran de la réunion (`propose`
- * présent : droit de proposer, réunion modifiable, type proposable).
+ * Le geste existe-t-il ? Sondage **clos** et geste offert par l'écran de la réunion (`propose` présent : réunion modifiable, type
+ * proposable).
  */
-export function proposeGate(input: { survey: Pick<SurveyListEntry, 'state'>; offered: boolean; canReadResults: boolean }): boolean {
-  return input.offered && input.canReadResults && input.survey.state === 'closed';
+export function proposeGate(input: { survey: Pick<SurveyListEntry, 'state'>; offered: boolean }): boolean {
+  return input.offered && input.survey.state === 'closed';
 }
 
 
@@ -141,8 +136,7 @@ export function proposeGate(input: { survey: Pick<SurveyListEntry, 'state'>; off
 export function MeetingSurveyCard({
   survey,
   presents,
-  canWrite,
-  canReadResponses,
+  editable,
   minutes,
   onEnter,
   onAdd,
@@ -152,8 +146,7 @@ export function MeetingSurveyCard({
   survey: SurveyListEntry;
   /** Présents rapprochés des réponses ; `null` : non lus. Ignorés pour un sondage anonyme. */
   presents: readonly PresentRespondent[] | null;
-  canWrite: boolean;
-  canReadResponses: boolean;
+  editable: boolean;
   minutes: MinutesGate;
   onEnter: (present: PresentRespondent | null) => void;
   onAdd: () => void;
@@ -163,10 +156,9 @@ export function MeetingSurveyCard({
   proposeWords?: string | undefined;
 }) {
   const named = survey.mode === 'named';
-  // Garde de l'écran, en plus de celle de l'appelant : jamais une liste de présents pour un sondage anonyme, ni sans le droit
-  // de lire les réponses une à une.
-  const shown = named && canReadResponses && survey.state !== 'draft' ? presents : null;
-  const canEnter = named && canWrite && canReadResponses && survey.state === 'open';
+  // Garde de l'écran, en plus de celle de l'appelant : jamais une liste de présents pour un sondage anonyme.
+  const shown = named && survey.state !== 'draft' ? presents : null;
+  const canEnter = named && editable && survey.state === 'open';
   return (
     <li className="survey-meeting-item" data-survey-meeting-item={survey.id} data-survey-state={survey.state} data-survey-mode={survey.mode}>
       <div className="survey-meeting-head">
@@ -229,8 +221,7 @@ export function MeetingSurveyCard({
 function LoadedCard({
   survey,
   participants,
-  canWrite,
-  canReadResponses,
+  editable,
   minutes,
   onEnter,
   onAdd,
@@ -238,23 +229,26 @@ function LoadedCard({
   proposeWords,
 }: {
   survey: SurveyListEntry;
-  projectId: string;
   participants: MeetingDetail['participants'] | null;
-  canWrite: boolean;
-  canReadResponses: boolean;
+  editable: boolean;
   minutes: MinutesGate;
   onEnter: (present: PresentRespondent | null) => void;
   onAdd: () => void;
   onPropose?: (() => void) | undefined;
   proposeWords: string;
 }) {
-  const wanted = survey.mode === 'named' && canReadResponses && survey.state !== 'draft';
+  const wanted = survey.mode === 'named' && survey.state !== 'draft';
   const responses = useQuery<SurveyResponse[] | null>(
-    () => (survey.mode === 'named' && wanted ? call('survey.responses', { surveyId: survey.id }) : Promise.resolve(null)),
+    () => (wanted ? call('survey.responses', { surveyId: survey.id }) : Promise.resolve(null)),
     [survey.id, survey.rev, wanted],
   );
   const presents = wanted && participants && responses.data ? presentRespondents(participants, responses.data) : null;
-  return <MeetingSurveyCard survey={survey} presents={presents} canWrite={canWrite} canReadResponses={canReadResponses} minutes={minutes} onEnter={onEnter} onAdd={onAdd} onPropose={onPropose} proposeWords={proposeWords} />;
+  return (
+    <>
+      <MeetingSurveyCard survey={survey} presents={presents} editable={editable} minutes={minutes} onEnter={onEnter} onAdd={onAdd} onPropose={onPropose} proposeWords={proposeWords} />
+      <ErrorBanner error={responses.error} />
+    </>
+  );
 }
 
 /* ------------------------------------------------------------------ fenêtres */
@@ -275,7 +269,7 @@ export function MeetingEntryBody({ survey, present, onRecorded }: { survey: Surv
   return <EntryForm survey={survey} start={present ? { name: present.name, accountId: present.accountId } : null} onRecorded={onRecorded} />;
 }
 
-function MeetingEntryDialog({ surveyId, present, onClose }: { projectId: string; surveyId: string; present: PresentRespondent | null; onClose: () => void }) {
+function MeetingEntryDialog({ surveyId, present, onClose }: { surveyId: string; present: PresentRespondent | null; onClose: () => void }) {
   const detail = useQuery(() => call('survey.get', { id: surveyId }), [surveyId]);
   const survey = detail.data ?? null;
   return (
@@ -284,7 +278,7 @@ function MeetingEntryDialog({ surveyId, present, onClose }: { projectId: string;
         <Spinner />
       ) : !survey || survey.mode !== 'named' ? (
         // Jamais un bulletin anonyme depuis une réunion : la recopie se fait dans l'onglet « Sondages ».
-        <p className="small muted">Ce sondage ne vous est pas lisible.</p>
+        <p className="small muted">Ce sondage n’a pas pu être lu.</p>
       ) : (
         <MeetingEntryBody survey={survey} present={present} onRecorded={onClose} />
       )}
@@ -293,7 +287,7 @@ function MeetingEntryDialog({ surveyId, present, onClose }: { projectId: string;
 }
 
 /** Aperçu du texte exact, avertissement, puis écriture dans la section réservée du brouillon. */
-function AddToMinutesDialog({ meetingId, surveyId, onClose }: { projectId: string; meetingId: string; surveyId: string; onClose: () => void }) {
+function AddToMinutesDialog({ meetingId, surveyId, onClose }: { meetingId: string; surveyId: string; onClose: () => void }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -379,7 +373,6 @@ function ProposeFromSummaryDialog({
   onPick,
   onClose,
 }: {
-  projectId: string;
   survey: SurveyListEntry;
   words: string;
   onPick: (pick: SummaryPick) => void;
@@ -421,13 +414,8 @@ export function MeetingSurveysPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const meeting = useQuery(() => call('meetings.get', { meetingId }), [projectId, meetingId]);
   const [dialog, setDialog] = useState<Dialog>(null);
 
-  // Sondages non lisibles (ou pas encore lus) : le panneau ne montre rien.
   if (!list.data) return list.error ? <ErrorBanner error={list.error} /> : null;
   const surveys = list.data;
-  // V1 sans comptes ni droits (D-428) : tout est permis.
-  const canWrite = true;
-  const canReadResponses = true;
-  const canSaveDraft = true;
   const detail = meeting.data ?? null;
   const hasDraft = !!detail?.minutesDraft;
   // Natures offertes par la méthode du projet (action ; exigence si le rôle « Exigences » est déclaré) : aucune, aucun geste.
@@ -446,21 +434,19 @@ export function MeetingSurveysPanel({ ctx }: { ctx: MeetingPanelContext }) {
             <LoadedCard
               key={s.id}
               survey={s}
-              projectId={projectId}
               participants={detail?.participants ?? null}
-              canWrite={canWrite && ctx.editable}
-              canReadResponses={canReadResponses}
-              minutes={minutesGate({ survey: s, hasDraft, canSaveDraft, canReadResponses, editable: ctx.editable })}
+              editable={ctx.editable}
+              minutes={minutesGate({ survey: s, hasDraft, editable: ctx.editable })}
               onEnter={(present) => setDialog({ kind: 'entry', surveyId: s.id, present })}
               onAdd={() => setDialog({ kind: 'add', surveyId: s.id })}
               proposeWords={proposeWords}
-              onPropose={proposeGate({ survey: s, offered: !!propose, canReadResults: true }) ? () => setDialog({ kind: 'propose', survey: s }) : undefined}
+              onPropose={proposeGate({ survey: s, offered: !!propose }) ? () => setDialog({ kind: 'propose', survey: s }) : undefined}
             />
           ))}
         </ul>
       )}
       <p className="survey-actions">
-        {canWrite && ctx.editable && (
+        {ctx.editable && (
           <Button onClick={() => setDialog({ kind: 'new' })} data-survey="nouveau-reunion">
             Nouveau sondage pour cette réunion
           </Button>
@@ -483,10 +469,9 @@ export function MeetingSurveysPanel({ ctx }: { ctx: MeetingPanelContext }) {
           }}
         />
       )}
-      {dialog?.kind === 'entry' && <MeetingEntryDialog projectId={projectId} surveyId={dialog.surveyId} present={dialog.present} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'entry' && <MeetingEntryDialog surveyId={dialog.surveyId} present={dialog.present} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'propose' && propose && (
         <ProposeFromSummaryDialog
-          projectId={projectId}
           survey={dialog.survey}
           words={proposeWords}
           onClose={() => setDialog(null)}
@@ -497,7 +482,7 @@ export function MeetingSurveysPanel({ ctx }: { ctx: MeetingPanelContext }) {
           }}
         />
       )}
-      {dialog?.kind === 'add' && <AddToMinutesDialog projectId={projectId} meetingId={meetingId} surveyId={dialog.surveyId} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'add' && <AddToMinutesDialog meetingId={meetingId} surveyId={dialog.surveyId} onClose={() => setDialog(null)} />}
     </section>
   );
 }

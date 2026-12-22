@@ -68,8 +68,8 @@ describe('section « Échéance qui se répète » de la fiche', () => {
     expect(out).toContain('Mois précédents (1)');
   });
 
-  it('lecture seule (sans droit, projet clos…) : on lit la cadence et le lien, rien ne se règle', () => {
-    const out = render(ui({ dueSet: false }, { dueRepeats: [repeat()], dueOccurrences: [occurrence(1)] }), { echeance: '2026-03-10' }, false);
+  it('lecture seule (projet clos…) : on lit la cadence et le lien, rien ne se règle', () => {
+    const out = render(ui({ writable: false }, { dueRepeats: [repeat()], dueOccurrences: [occurrence(1)] }), { echeance: '2026-03-10' }, false);
     expect(out).toContain('Chaque mois (le 10)');
     expect(out).toContain('Mois précédents (1)');
     expect(out).not.toContain(M.DUE_SAVE);
@@ -118,7 +118,6 @@ describe('phrases', () => {
     expect(M.DUE_HELP).toContain('Rien n’est supprimé');
     expect(M.DUE_HELP).toContain('application fermée');
     expect(M.DUE_ONLY_BOARD).toContain('depuis le tableau');
-    expect(M.DUE_NO_RIGHT).toContain('reste cochée');
     expect(M.duePartial('2026-12-10', 'x', false)).toContain('rangez-la à la main');
   });
   it('cadences dites en mots simples', () => {

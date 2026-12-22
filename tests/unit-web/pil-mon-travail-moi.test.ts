@@ -2,8 +2,8 @@
  * Tranche PIL-M (REV-PI-5 c : « Mon travail » montre d'abord ce qui vous concerne, bouton « Tous mes projets ») : chargement réel
  * (`loadMyWork`) sur une API simulée, puis vue par mode (`scopeWork`, `hasMine`). « Me concerne » = définition de la grille (D-PIL-3) :
  * action désignée par son champ « personne » au nom exact, réunion dont la personne est participante (par son nom ; espace
- * individuel, D-313), proposition d'une telle réunion ; une décision dont la personne est seulement décideuse n'y est pas. Les lectures
- * « sautées » et le mode « Tous mes projets » ne changent pas. L'écran (bascule, note de repli) est vérifié en e2e
+ * individuel, D-313), proposition d'une telle réunion ; une décision dont la personne est seulement décideuse n'y est pas. Le mode
+ * « Tous mes projets » ne change pas. L'écran (bascule, note de repli) est vérifié en e2e
  * (`tests/e2e/pil-mon-travail.spec.ts`).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -64,7 +64,7 @@ beforeEach(() => {
 });
 
 describe('PIL-M — « Mon travail » : ce qui me concerne', () => {
-  it('« Tous mes projets » : les données telles qu’avant PIL-M, lectures sautées inchangées', async () => {
+  it('« Tous mes projets » : les données telles qu’avant PIL-M, aucune lecture en échec', async () => {
     setup({ profile: 'Bruno' });
     const w = await loadMyWork(currentPerson);
     const all = scopeWork(w, 'all').projects[0]!;
@@ -72,18 +72,17 @@ describe('PIL-M — « Mon travail » : ce qui me concerne', () => {
     expect(all.decisions.map((e) => e.id)).toEqual(['d1']);
     expect(all.meetings.map((m) => m.item.id)).toEqual(['m1', 'm2']);
     expect(all.proposals).toHaveLength(4);
-    expect(all.skipped).toEqual([]);
     expect(all.failed).toEqual([]);
   });
 
   it('individuel : le nom du profil désigne ; participant reconnu par son nom exact', async () => {
     setup({ profile: 'Bruno' });
     const w = await loadMyWork(currentPerson);
-    expect(w.me).toEqual({ name: 'Bruno', accountId: null });
+    expect(w.me).toEqual({ name: 'Bruno' });
     const mine = scopeWork(w, 'mine').projects[0]!;
     expect(mine.overdue.map((e) => e.id)).toEqual(['a1']);
     expect(mine.meetings).toEqual([]); // m1 : « Bruno D. » ≠ « Bruno »
-    expect(mine.proposals.map((p) => p.id)).toEqual(['x3']); // m3 : « Bruno » sans compte
+    expect(mine.proposals.map((p) => p.id)).toEqual(['x3']); // m3 : « Bruno »
   });
 
   it('rien ne concerne la personne, ou profil sans nom : `hasMine` faux (l’écran montre tous ses projets)', async () => {
@@ -141,18 +140,18 @@ describe('PIL-M — « Mon travail » : ce qui me concerne', () => {
 
 describe('PIL-M — mode de l’écran (mémoire par personne)', () => {
   const enc = ['overdue', 'meetings-week', 'decisions', 'proposals'];
-  const work = (me: { name: string; accountId: string | null } | null, activeCount: number, mineIds: string[]): MyWork =>
+  const work = (me: { name: string } | null, activeCount: number, mineIds: string[]): MyWork =>
     ({
       today,
       weekEnd: today,
       activeCount,
       me,
       projects: activeCount
-        ? [{ project: { id: 'p1' }, overdue: [{ id: 'a1' }, { id: 'a2' }], decisions: [], meetings: [], proposals: [], skipped: [], failed: [], mine: { itemIds: mineIds, meetingIds: [] } }]
+        ? [{ project: { id: 'p1' }, overdue: [{ id: 'a1' }, { id: 'a2' }], decisions: [], meetings: [], proposals: [], failed: [], mine: { itemIds: mineIds, meetingIds: [] } }]
         : [],
     }) as unknown as MyWork;
-  const lea = { name: 'Léa', accountId: 'acc-lea' };
-  const bruno = { name: 'Bruno', accountId: 'acc-bruno' };
+  const lea = { name: 'Léa' };
+  const bruno = { name: 'Bruno' };
 
   it('mode par défaut figé au premier chargement avec projets ; une relecture ne le change pas', () => {
     let mem = nextScopeMemory(null, work(lea, 1, []), enc);
@@ -174,7 +173,7 @@ describe('PIL-M — mode de l’écran (mémoire par personne)', () => {
     let mem = nextScopeMemory(null, work(lea, 1, []), enc);
     mem = { ...mem!, chosen: 'mine' };
     mem = nextScopeMemory(mem, work(bruno, 1, ['a1']), enc);
-    expect(mem).toMatchObject({ person: 'acc-bruno|Bruno', initial: 'mine', chosen: null });
+    expect(mem).toMatchObject({ person: 'Bruno', initial: 'mine', chosen: null });
   });
 
   it('sans identité : rien n’est figé, le mode suit les données ; un choix explicite est gardé (G3)', () => {

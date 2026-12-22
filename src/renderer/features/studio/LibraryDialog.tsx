@@ -1,7 +1,6 @@
 /**
- * « Méthodes prêtes à l'emploi » (REV-PI-4, Q-STU-6, stu-T3a) : bibliothèque de méthodes complètes qu'un administrateur
- * ajoute à l'espace — rien n'est installé d'office. L'ajout passe par `methods.importDefinition` (droit d'importer une
- * méthode, répliqué en équipe). Ajout définitif ; une version ajoutée peut ensuite être archivée.
+ * « Méthodes prêtes à l'emploi » (REV-PI-4, Q-STU-6, stu-T3a) : bibliothèque de méthodes complètes à ajouter
+ * à l'espace — rien n'est installé d'office. L'ajout passe par `methods.importDefinition`. Ajout définitif ; une version ajoutée peut ensuite être archivée.
  */
 import { useEffect, useState } from 'react';
 import type { MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
@@ -32,14 +31,12 @@ async function readStates(methods: MethodVersionSummary[]): Promise<LibraryEntry
   );
 }
 
-function EntryCard({ entry, state, failed, canAdd, canReinstate, busy, onAdd, onReinstate }: {
+function EntryCard({ entry, state, failed, busy, onAdd, onReinstate }: {
   entry: MethodLibraryEntry;
   /** `undefined` pendant la lecture de l'espace. */
   state: LibraryEntryState | undefined;
   /** La lecture de l'état a échoué : aucun état affiché, aucune action. */
   failed: boolean;
-  canAdd: boolean;
-  canReinstate: boolean;
   busy: boolean;
   onAdd: () => void;
   onReinstate: () => void;
@@ -73,12 +70,12 @@ function EntryCard({ entry, state, failed, canAdd, canReinstate, busy, onAdd, on
         </p>
       )}
       <div className="studio-card-actions">
-        {canAdd && state === 'absent' && (
+        {state === 'absent' && (
           <Button variant="primary" disabled={busy} aria-label={`Ajouter à l’espace « ${def.name} » v${def.version}`} onClick={onAdd}>
             Ajouter à l’espace
           </Button>
         )}
-        {canReinstate && state === 'deprecated' && (
+        {state === 'deprecated' && (
           <>
             <p className="muted small" id={`library-restore-note-${def.key}`}>
               La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.
@@ -95,13 +92,10 @@ function EntryCard({ entry, state, failed, canAdd, canReinstate, busy, onAdd, on
 
 export function LibraryDialog({
   methods,
-  canAdd,
   onClose,
   onAdded,
 }: {
   methods: MethodVersionSummary[];
-  /** Le compte peut-il importer une méthode (droit réglable dans la grille) ? Sinon, consultation seulement. */
-  canAdd: boolean;
   onClose: () => void;
   onAdded: (record: MethodVersionRecord) => void;
 }) {
@@ -109,8 +103,6 @@ export function LibraryDialog({
   const [states, setStates] = useState<LibraryEntryState[] | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
-  // V1 sans comptes ni droits (D-428) : rétablir une méthode est toujours permis.
-  const canReinstate = true;
 
   useEffect(() => {
     let live = true;
@@ -158,10 +150,7 @@ export function LibraryDialog({
         Méthodes complètes — actions, décisions, réunions, documents, risques, budget, charge, étapes et jalons — à ajouter à l’espace pour démarrer tout de suite.
         Toutes leurs valeurs sont des exemples, modifiables en copiant la méthode ; aucune n’est une règle de votre organisation.
       </p>
-      <p className="small muted">
-        L’ajout est définitif (une version ajoutée peut ensuite être archivée).
-        {canAdd ? '' : ' Votre compte peut consulter ces méthodes ; il n’a pas le droit de les ajouter (droit réglé dans la grille des droits).'}
-      </p>
+      <p className="small muted">L’ajout est définitif (une version ajoutée peut ensuite être archivée).</p>
       <ul className="studio-list" aria-label="Méthodes prêtes à l’emploi">
         {METHOD_LIBRARY.map((entry, i) => (
           <EntryCard
@@ -169,8 +158,6 @@ export function LibraryDialog({
             entry={entry}
             state={states?.[i]}
             failed={states === null && error !== null}
-            canAdd={canAdd}
-            canReinstate={canReinstate}
             busy={busy || states === null}
             onAdd={() => void add(entry)}
             onReinstate={() => void reinstate(entry)}

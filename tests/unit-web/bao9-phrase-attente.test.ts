@@ -44,15 +44,11 @@ const bodyText = (tag: string) => unescape(/>([\s\S]*?)<\/textarea>$/.exec(tag)!
 const mail = (over: Partial<FormProps>) => bodyTag(renderToStaticMarkup(createElement(MinutesMailForm, { ...base, ...over })));
 
 describe('m5 : le champ « Texte » attend la lecture des réglages (deux panneaux)', () => {
-  it('lecture des réglages en cours : en lecture, distinct de « sans droit »', () => {
+  it('lecture des réglages en cours : en lecture, distinct d’une lecture en échec', () => {
     // Première lecture pas encore revenue.
     expect(minutesPhrasesRead({ data: undefined, loading: true })).toEqual({ project: null, workspace: null, reading: true });
-    // Lecture rendue vide (`null`) : pas en lecture, phrase du produit.
-    expect(minutesPhrasesRead({ data: null, loading: false })).toEqual({ project: null, workspace: null, reading: false });
     // Lecture en échec : pas en lecture non plus (phrase du produit, comme avant).
     expect(minutesPhrasesRead({ data: undefined, loading: false })).toEqual({ project: null, workspace: null, reading: false });
-    // Compte sans droit pendant une relecture : `null` et lecture en cours, le champ n'attend pas (phrase du produit).
-    expect(minutesPhrasesRead({ data: null, loading: true })).toEqual({ project: null, workspace: null, reading: false });
     // Relecture après un avis : les réglages déjà lus restent, le champ n'attend pas.
     const lus = { project: { body: 'P', rev: 1, updatedAt: null, updatedBy: null }, workspace: { body: 'E', rev: 1, updatedAt: null, updatedBy: null } };
     expect(minutesPhrasesRead({ data: lus, loading: true })).toEqual({ project: 'P', workspace: 'E', reading: false });
@@ -65,7 +61,7 @@ describe('m5 : le champ « Texte » attend la lecture des réglages (deux pannea
     expect(bodyText(tag)).toBe('');
   });
 
-  it('compte sans droit de lecture : la phrase du produit, champ actif, comme avant', () => {
+  it('aucune phrase réglée : la phrase du produit, champ actif', () => {
     const tag = mail({ phrases: { project: null, workspace: null, reading: false } });
     expect(tag).not.toMatch(/disabled=""/);
     expect(bodyText(tag)).toContain('Vous trouverez ci-joint le compte rendu de la réunion « Comité 3 »');
@@ -118,7 +114,7 @@ describe('réglage : après un enregistrement réussi, pas de retour à l’anci
   it('le champ montre le texte écrit, jamais l’ancienne phrase', () => {
     const html = unescape(
       renderToStaticMarkup(
-        createElement(PhraseSettingsForm, { level: 'project', phrases: phrasesShown(lues, 'project', { body: 'Nouvelle {{reunion}}', rev: 4 }), canSet: true, busy: false, error: null, notice: 'Phrase enregistrée.', onSave: () => undefined }),
+        createElement(PhraseSettingsForm, { level: 'project', phrases: phrasesShown(lues, 'project', { body: 'Nouvelle {{reunion}}', rev: 4 }), busy: false, error: null, notice: 'Phrase enregistrée.', onSave: () => undefined }),
       ),
     );
     expect(html).toContain('>Nouvelle {{reunion}}</textarea>');
@@ -130,6 +126,6 @@ describe('réglage : après un enregistrement réussi, pas de retour à l’anci
     const settings = src('PhraseSettings.tsx');
     expect(settings).toMatch(/const done =\s*props\.level === 'project'\s*\?\s*await call\('mailsend\.setProjectPhrase'[^;]*:\s*await call\('mailsend\.setWorkspacePhrase'/);
     expect(settings).toMatch(/setWritten\(\{ level: props\.level, projectId, \.\.\.done \}\)/);
-    expect(settings).toMatch(/phrases=\{phrasesShown\(data\.phrases, props\.level, ownWrite\)\}/);
+    expect(settings).toMatch(/phrases=\{phrasesShown\(data, props\.level, ownWrite\)\}/);
   });
 });

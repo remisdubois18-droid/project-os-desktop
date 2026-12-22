@@ -3,15 +3,13 @@
  * un bloc par vue Kanban de la méthode (aucun titre pour une méthode sans tableau). Les nombres sont propres au tableau : ils
  * n'entrent dans aucun nombre du projet, ne changent ni l'étape, ni l'avancement, ni les rappels. Les colonnes viennent de
  * l'assemblage commun avec le Planning (`board-columns-view.ts`), le rangement de `card-groups.ts`, le responsable de la règle du
- * filtre ; aucune lecture n'est faite ici (crochets existants, droit lu sans trace). Un compte ne voit jamais un nom ni un nombre
- * qui vient de ce qu'il ne lit pas.
+ * filtre ; les lectures passent par les crochets existants ; une lecture en échec est dite dans son bloc.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition, ViewDef } from '../../../core/contracts/method';
 import { groupCards, type CardGroup } from '../../../core/domain/card-groups';
 import { sortLabels } from '../../../core/domain/labels';
-import { onAppEvent } from '../../api/client';
 import { findType } from '../../../core/domain/method-model';
 import type { ProjectContext } from '../types';
 import { isCopy } from './copy-text';
@@ -76,15 +74,15 @@ export interface SpreadTables {
 export interface SpreadInput {
   def: MethodDefinition;
   typeKeys: readonly string[];
-  /** Cartes du tableau (archivées retirées pour un compte qui lit l'archive). */
+  /** Cartes du tableau (archivées retirées quand l'archive est lue). */
   cards: readonly Item[];
-  /** Étiquettes : `null` quand le compte ne les lit pas (ou en copie partielle). */
+  /** Étiquettes : `null` quand elles n'ont pas pu être lues. */
   labels: { labels: readonly { id: string; name: string; color: string }[]; labelsOf: (id: string) => readonly { id: string; name: string }[] } | null;
-  /** Colonnes du tableau ; `null` quand elles ne sont pas lisibles (et que la méthode n'a pas d'étapes fixes). */
+  /** Colonnes du tableau ; `null` quand elles n'ont pas pu être lues (et que la méthode n'a pas d'étapes fixes). */
   columns: readonly { id: string; label: string; cardIds: string[] }[] | null;
 }
 
-/** Les trois répartitions d'un tableau : un tableau de lignes par critère, `null` quand le critère n'est pas lisible. Fonction pure. */
+/** Les trois répartitions d'un tableau : un tableau de lignes par critère, `null` quand le critère n'a pas été lu. Fonction pure. */
 export function buildSpreadTables(a: SpreadInput): SpreadTables {
   const out: SpreadTables = { assignee: null, label: null, column: null };
   const cards = [...a.cards];
@@ -125,43 +123,10 @@ export function SpreadBlockView({ viewKey, title, tables, total, readsArchive }:
   );
 }
 
-/** Délai sans changement de compte ni de droits avant de lire (ms). */
-const QUIET_MS = 700;
-
-/**
- * Faux pendant un changement de compte ou de droits, et un court instant après. Cette section est montée sur la page d'arrivée du
- * projet : une lecture lancée sous le compte précédent peut aboutir après le changement et serait alors refusée (et inscrite au Journal)
- * pour le nouveau compte. Aucune lecture ne part donc tant que les droits bougent ; celles qui sont déjà parties sont des lectures
- * faites à l'arrivée, bien avant.
- */
-function useQuietRights(): boolean {
-  const [quiet, setQuiet] = useState(true);
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const off = onAppEvent('data.changed', (notices) => {
-      if (!notices.some((n) => n.entityKind.startsWith('access'))) return;
-      setQuiet(false);
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => setQuiet(true), QUIET_MS);
-    });
-    return () => {
-      off();
-      if (timer) clearTimeout(timer);
-    };
-  }, []);
-  return quiet;
-}
-
 /** Un bloc par tableau : ses propres lectures (un composant par bloc, jamais de crochet dans une boucle de blocs). */
 function SpreadBlock({ ctx, view }: { ctx: ProjectContext; view: ViewDef }) {
-  const quiet = useQuietRights();
-  return quiet ? <SpreadBlockReads ctx={ctx} view={view} /> : null;
-}
-
-function SpreadBlockReads({ ctx, view }: { ctx: ProjectContext; view: ViewDef }) {
   const board = useBoardColumnsView(ctx, view);
   const labels = useLabelsState(ctx, true);
-  const labelsRead = !labels.limited && !labels.copy && labels.state !== null;
   const tables = useMemo(
     () =>
       board.available && board.ready && labels.ready
@@ -169,11 +134,11 @@ function SpreadBlockReads({ ctx, view }: { ctx: ProjectContext; view: ViewDef })
             def: ctx.method.definition,
             typeKeys: view.typeKeys,
             cards: board.items,
-            labels: labelsRead ? { labels: labels.state!.labels, labelsOf: labels.labelsOf } : null,
+            labels: labels.state ? { labels: labels.state.labels, labelsOf: labels.labelsOf } : null,
             columns: board.columnsRead || board.mode === 'fixed' ? board.columns : null,
           })
         : null,
-    [board.available, board.ready, board.items, board.columns, board.columnsRead, board.mode, labels.ready, labels.state, labels.labelsOf, labelsRead, ctx.method.definition, view.typeKeys],
+    [board.available, board.ready, board.items, board.columns, board.columnsRead, board.mode, labels.ready, labels.state, labels.labelsOf, ctx.method.definition, view.typeKeys],
   );
   if (!board.available || !tables) return null;
   return <SpreadBlockView viewKey={view.key} title={spreadTitle(view.label)} tables={tables} total={board.items.length} readsArchive={board.readsArchive} />;

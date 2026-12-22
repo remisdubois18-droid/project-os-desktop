@@ -115,7 +115,7 @@ describe('atelier-exigence — synthèse d’un sondage', () => {
     };
     const card = (proposeWords?: string) =>
       renderToStaticMarkup(
-        createElement(panel.MeetingSurveyCard, { survey, presents: null, canWrite: true, canReadResponses: true, minutes: 'hidden', onEnter: noop, onAdd: noop, onPropose: noop, ...(proposeWords ? { proposeWords } : {}) }),
+        createElement(panel.MeetingSurveyCard, { survey, presents: null, editable: true, minutes: 'hidden', onEnter: noop, onAdd: noop, onPropose: noop, ...(proposeWords ? { proposeWords } : {}) }),
       );
     expect(card('une action ou une exigence')).toContain('Proposer une action ou une exigence depuis la synthèse');
     expect(card()).toContain('Proposer une action depuis la synthèse');

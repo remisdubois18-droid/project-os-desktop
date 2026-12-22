@@ -15,7 +15,6 @@ import {
   AdminPreviewView,
   adminConnections,
   adminKeptAnswers,
-  adminPanelBlock,
 } from '../../src/renderer/features/providers/AdminAssistantPanel';
 import { failureText } from '../../src/renderer/features/providers/ProjectAssistantPanel';
 
@@ -39,7 +38,7 @@ const preview = (over: Partial<AskPreview> = {}): AskPreview => ({
 
 const html = (p: AskPreview) => renderToStaticMarkup(createElement(AdminPreviewView, { preview: p }));
 
-describe('assistant Administration : connexions et blocages', () => {
+describe('assistant Administration : connexions', () => {
   it('seule une connexion activée, d’assistant, accordée à « administration » ouvre le panneau', () => {
     const list = [
       config({ id: 'a' }),
@@ -50,12 +49,6 @@ describe('assistant Administration : connexions et blocages', () => {
     ];
     expect(adminConnections(list).map((c) => c.id)).toEqual(['a']);
     expect(adminConnections([])).toEqual([]);
-  });
-
-  it('en équipe sans compte choisi : message à la place du formulaire ; sinon aucun blocage', () => {
-    expect(adminPanelBlock({ team: true, hasAccount: false })).toContain('Choisissez votre compte');
-    expect(adminPanelBlock({ team: true, hasAccount: true })).toBeNull();
-    expect(adminPanelBlock({ team: false, hasAccount: false })).toBeNull();
   });
 
   it('la limite « réglages et clés par poste » est écrite, sans le mot « vérifié »', () => {

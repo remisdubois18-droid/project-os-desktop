@@ -80,7 +80,7 @@ test('« Mon travail » : saisir la semaine dans deux projets (h et j), totaux p
   await myWork(page);
   const p = panel(page);
   await expect(p.getByRole('heading', { name: 'Mes temps de la semaine, tous projets' })).toBeVisible();
-  await expect(p.locator('[data-timesheets="tous-phrase-fixe"]')).toHaveText('Seuls vos temps saisis sur ce poste, dans les projets que vous pouvez lire, sont montrés.');
+  await expect(p.locator('[data-timesheets="tous-phrase-fixe"]')).toHaveText('Seuls vos temps saisis sur ce poste, dans les projets actifs, sont montrés.');
   await expect(p.locator('[data-timesheets="tous-total-semaine"]')).toHaveText('0 h · 0 j');
   await expect(p.locator('table')).toHaveCount(0);
   const open = p.getByRole('button', { name: 'Saisir mes temps de la semaine' });

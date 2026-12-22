@@ -33,7 +33,7 @@ describe('bascule Frise | Gantt', () => {
 
   it('accessibilité : zone aria-live, raccourcis déclarés, liste à en-têtes non vides, Annuler est un bouton', () => {
     expect(viewSource).toContain('aria-live="polite"');
-    expect(viewSource).toContain('aria-keyshortcuts={can.items ? M.KEYSHORTCUTS : undefined}');
+    expect(viewSource).toContain('aria-keyshortcuts={canEdit ? M.KEYSHORTCUTS : undefined}');
     expect(viewSource).toContain('<caption');
     expect(viewSource).toMatch(/<button type="button"[^>]*onClick=\{\(\) => void undo\(\)\}/);
     for (const h of [M.COL_ITEM, M.COL_START, M.COL_END, M.COL_DURATION, M.COL_TOTAL, M.COL_FREE, M.COL_CRITICAL, M.COL_PREDECESSORS]) expect(h.trim().length).toBeGreaterThan(2);

@@ -29,20 +29,14 @@ export function parseLag(text: string): number | null {
   return isValidLag(n) ? n : null;
 }
 
-/** Changement d'un compte ou des droits (même filtre que la vue). */
-export const accessChanged = (n: readonly ChangeNotice[]): boolean => n.some((x) => x.entityKind.startsWith('access') || x.entityKind === 'workspace');
+/** Changement de l'espace de travail (même filtre que la vue). */
+export const workspaceChanged = (n: readonly ChangeNotice[]): boolean => n.some((x) => x.entityKind === 'workspace');
 
-/**
- * Relecture des jours des personnes (suite de BAO-3) : comme les jours du Planning (`planRefresh`), **et** quand les droits ou le compte changent
- * (`accessChanged` : passage en équipe, compte choisi, droit `workcal.people`), comme les droits de la vue.
- */
+/** Relecture des jours des personnes : comme les jours du Planning (`planRefresh`), et quand l'espace de travail change. */
 export const dueDaysRefresh =
   (projectId: string) =>
   (n: readonly ChangeNotice[]): boolean =>
-    planRefresh(projectId)(n) || accessChanged(n);
-
-/** Phrase sous le diagramme quand le compte de l'écran n'a pas pu être lu (`readScreenScope` rend `accountKey: null`) ; rien tant qu'il n'est pas lu. */
-export const accountUnreadSentence = (read: { accountKey: string | null } | null | undefined): string | null => (read && read.accountKey === null ? M.ACCOUNT_UNREAD : null);
+    planRefresh(projectId)(n) || workspaceChanged(n);
 
 /** Geste ignoré : écriture en cours, ou élément introuvable ; la phrase à dire (jamais un silence). */
 export const gestureBlocked = (busy: boolean, found: boolean): string | null => (busy ? M.BUSY : !found ? M.ITEM_GONE : null);

@@ -119,11 +119,9 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
   const prefs = usePrefs();
   const toVersion = target.version;
   const switching = target.key !== project.methodKey;
-  // Retouche de la coordination (MANDAT-AUTONOMIE l3-2, CH-329) : un compte sans le droit de migrer examine la migration mais ne
-  // voit pas un bouton qui échouerait (« FORBIDDEN ») ; tant que la réponse n'est pas connue, le bouton reste inactif.
   // Disposition personnelle du tableau de bord : copiée (jamais déplacée : l'ancienne sert encore aux autres projets de la
   // méthode actuelle) vers la clé de la copie, seulement si aucun projet de l'espace n'utilise encore la copie (la portée vaut
-  // pour tous les projets du compte sur une méthode : elle changerait leur tableau de bord) et si la portée est enregistrable
+  // pour tous les projets d'une méthode : elle changerait leur tableau de bord) et si la portée est enregistrable
   // (clé longue : non personnalisable, comme au tableau de bord). La version vue est marquée « reprise » : jamais égale à
   // une version, la mention « La méthode a changé… » invite donc à revoir la disposition.
   const carryScope = `dashboard:${target.key}`;

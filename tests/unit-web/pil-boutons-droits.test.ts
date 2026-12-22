@@ -1,35 +1,21 @@
 /**
- * Tranche PIL-B (REV-PI-5 a, b ; D-UC08-3) : les boutons du pilotage sont absents, avec une note, quand le refus est certain ;
- * aucun bouton d'écriture tant que les droits ne sont pas lus ; le statut du projet reste respecté. Rendu statique des écrans
- * (`useQuery` simulé selon la lecture demandée), puis lecture réelle des droits par `usePilotRights` sur un noyau simulé : une
- * permission « selon l'élément » (`partial`) vaut refus pour ces méthodes à cible projet (vérifié côté serveur par
- * `tests/integration/pil-cible-projet.test.ts`). Parcours réel : `tests/e2e/pil-boutons-droits.spec.ts`.
+ * Tranche PIL-B : les boutons du pilotage suivent le statut du projet (actif, clôturé, archivé). Rendu statique des écrans,
+ * `useQuery` simulé selon la lecture demandée.
  */
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { phasesMethod } from '../../src/core/methods/builtin/phases';
 
-type Rights = ((m: string) => boolean) | null;
-let rights: Rights = null;
 let overview: unknown = null;
 let closure: unknown = null;
-let captured: (() => Promise<unknown>) | null = null;
-let capturedReload: ((n: { entityKind: string; projectId?: string | null }[]) => boolean) | null = null;
-let rightsError: unknown = null;
 let workload: unknown = null;
 let shared: unknown = null;
-const handlers: Record<string, (p: unknown) => unknown> = {};
 
 vi.mock('../../src/renderer/api/hooks', () => ({
-  useQuery: (fn: () => Promise<unknown>, _deps: unknown, reloadOn?: (n: { entityKind: string }[]) => boolean) => {
+  useQuery: (fn: () => Promise<unknown>) => {
     const src = fn.toString();
     const q = (data: unknown) => ({ data, error: null, loading: false, reload: () => undefined });
-    if (src.includes('readProjectRights')) {
-      captured = fn;
-      capturedReload = reloadOn ?? null;
-      return { data: rights ? { can: rights } : undefined, error: rightsError, loading: rights === null && !rightsError, reload: () => undefined };
-    }
     if (src.includes('portfolio.workload')) return q(shared);
     if (src.includes('finance.workload') && src.includes('configured')) return q([]); // rappel des capacités des projets
     if (src.includes('finance.workload')) return q(workload);
@@ -40,19 +26,10 @@ vi.mock('../../src/renderer/api/hooks', () => ({
     return { data: undefined, error: null, loading: false, reload: () => undefined };
   },
 }));
-vi.mock('../../src/renderer/api/client', async (orig) => ({
-  ...(await orig<object>()),
-  call: async (method: string, params: unknown) => {
-    const h = handlers[method];
-    if (!h) throw new Error(`appel inattendu : ${method}`);
-    return h(params);
-  },
-}));
 
 const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { NavigationContext } = await import('../../src/renderer/shell/navigation');
 const { PhasesTab } = await import('../../src/renderer/features/projects/PhasesTab');
-const { usePilotRights } = await import('../../src/renderer/components/pilot-rights');
 const { ClosurePanel } = await import('../../src/renderer/features/projects/ClosurePanel');
 const { BaselinesTab } = await import('../../src/renderer/features/projects/BaselinesTab');
 const { WorkloadTab } = await import('../../src/renderer/features/finance/WorkloadTab');
@@ -72,55 +49,25 @@ const phaseOverview = {
   decisions: [],
   roles: [{ key: 'sponsor', label: 'Sponsor', description: null, person: null, accountId: null, inMethod: true, phases: [] }],
 };
-const allow = (...denied: string[]): Rights => (m) => !denied.includes(m);
 const nav = { route: { kind: 'section', key: 'portfolio' }, navigate: () => undefined } as never;
 const render = (el: ReactElement) => renderToStaticMarkup(createElement(ToastProvider, null, createElement(NavigationContext.Provider, { value: nav }, el)));
 
 describe('PIL-B — onglet « Phases et jalons »', () => {
   overview = phaseOverview;
 
-  it('tous les droits : « Décider le jalon… », date prévue et rôle modifiables, aucune note', () => {
-    rights = allow();
+  it('projet actif : « Décider le jalon… », date prévue et rôle modifiables', () => {
     const html = render(createElement(PhasesTab, { ctx: ctx('active') }));
     expect(html).toContain('Décider le jalon…');
     expect(html).toContain('Date prévue du jalon');
     expect(html).toContain('Utiliser cette date');
     expect(html).toContain('Personne du rôle « Sponsor »');
-    expect(html).not.toContain('data-pilot-note');
   });
 
-  it('sans le droit de décider : bouton absent, note ; le reste inchangé', () => {
-    rights = allow('phases.decide');
-    const html = render(createElement(PhasesTab, { ctx: ctx('active') }));
-    expect(html).not.toContain('Décider le jalon…');
-    expect(html).toContain('vous n’avez pas le droit de le décider');
-    expect(html).toContain('Date prévue du jalon');
-  });
-
-  it('sans le droit de planifier ni d’attribuer : pas de saisie de date ni de rôle, deux notes', () => {
-    rights = allow('phases.plan', 'phases.assignRole');
-    const html = render(createElement(PhasesTab, { ctx: ctx('active') }));
-    expect(html).toContain('Décider le jalon…');
-    expect(html).not.toContain('Date prévue du jalon');
-    expect(html).not.toContain('Utiliser cette date');
-    expect(html).not.toContain('Personne du rôle « Sponsor »');
-    expect(html).toContain('vous n’avez pas le droit de les modifier');
-    expect(html).toContain('Vous n’avez pas le droit d’attribuer les rôles du projet.');
-  });
-
-  it('droits pas encore lus : aucun bouton d’écriture, aucune note', () => {
-    rights = null;
-    const html = render(createElement(PhasesTab, { ctx: ctx('active') }));
-    expect(html).not.toContain('Décider le jalon…');
-    expect(html).not.toContain('Date prévue du jalon');
-    expect(html).not.toContain('data-pilot-note');
-  });
-
-  it('projet clôturé : aucun bouton ni note, même avec tous les droits', () => {
-    rights = allow();
+  it('projet clôturé : aucun bouton d’écriture', () => {
     const html = render(createElement(PhasesTab, { ctx: ctx('closed') }));
     expect(html).not.toContain('Décider le jalon…');
-    expect(html).not.toContain('data-pilot-note');
+    expect(html).not.toContain('Utiliser cette date');
+    expect(html).not.toContain('Personne du rôle « Sponsor »');
   });
 });
 
@@ -131,99 +78,29 @@ describe('PIL-B — clôture, archivage, réouverture', () => {
     return render(createElement(ClosurePanel, { ctx: ctx(status), project: project(status) as never }));
   };
 
-  it('projet actif : « Clôturer » selon le droit, avec une note sinon', () => {
-    rights = allow();
+  it('projet actif : « Clôturer » proposé', () => {
     expect(panel('active')).toContain('Clôturer le projet…');
-    rights = allow('projects.close');
-    const html = panel('active');
+  });
+
+  it('projet clôturé : « Rouvrir » et « Archiver »', () => {
+    const html = panel('closed');
+    expect(html).toContain('Rouvrir le projet…');
+    expect(html).toContain('>Archiver<');
     expect(html).not.toContain('Clôturer le projet…');
-    expect(html).toContain('vous n’avez pas le droit de clôturer le projet');
   });
 
-  it('projet clôturé : « Rouvrir » et « Archiver » chacun selon son droit (cas du Valideur : ni l’un ni l’autre)', () => {
-    rights = allow();
-    let html = panel('closed');
-    expect(html).toContain('Rouvrir le projet…');
-    expect(html).toContain('Archiver');
-    expect(html).not.toContain('data-pilot-note');
-    rights = allow('projects.archive');
-    html = panel('closed');
-    expect(html).toContain('Rouvrir le projet…');
-    expect(html).not.toContain('>Archiver<');
-    expect(html).toContain('Vous n’avez pas le droit d’archiver le projet.');
-    rights = allow('projects.reopen', 'projects.archive');
-    html = panel('closed');
-    expect(html).not.toContain('Rouvrir le projet…');
-    expect(html).toContain('Vous n’avez pas le droit de rouvrir ni d’archiver le projet.');
-  });
-
-  it('projet archivé : « Sortir des archives » selon le droit', () => {
-    rights = allow();
-    expect(panel('archived')).toContain('Sortir des archives');
-    rights = allow('projects.unarchive');
+  it('projet archivé : « Sortir des archives »', () => {
     const html = panel('archived');
-    expect(html).not.toContain('>Sortir des archives<');
-    expect(html).toContain('Vous n’avez pas le droit de sortir le projet des archives.');
+    expect(html).toContain('Sortir des archives');
+    expect(html).not.toContain('Rouvrir le projet…');
   });
 });
 
 describe('PIL-B — références', () => {
-  it('« Créer une référence… » selon le droit ; la référence de constat est annoncée', () => {
-    rights = allow();
-    let html = render(createElement(BaselinesTab, { ctx: ctx('active') }));
+  it('« Créer une référence… » proposé ; la référence de constat est annoncée', () => {
+    const html = render(createElement(BaselinesTab, { ctx: ctx('active') }));
     expect(html).toContain('Créer une référence…');
     expect(html).toContain('référence de simple constat');
-    rights = allow('baselines.capture');
-    html = render(createElement(BaselinesTab, { ctx: ctx('active') }));
-    expect(html).not.toContain('Créer une référence…');
-    expect(html).toContain('vous n’avez pas le droit d’en créer');
-  });
-});
-
-describe('PIL-B — lecture réelle des droits (`usePilotRights`)', () => {
-  const load = async (decisions: Record<string, string>, team = true) => {
-    handlers['access.status'] = () => ({ team });
-    handlers['access.myPermissions'] = () => ({ account: null, capabilities: Object.entries(decisions).map(([method, decision]) => ({ method, decision })) });
-    captured = null;
-    renderToStaticMarkup(
-      createElement(() => {
-        usePilotRights({ id: 'p1' });
-        return null;
-      }),
-    );
-    const data = (await captured!()) as { can: (m: string) => boolean };
-    // Donnée de `useQuery` : jamais une fonction (React l'appellerait comme une mise à jour d'état).
-    expect(typeof data).toBe('object');
-    return data.can;
-  };
-
-  it('hors équipe : tout est permis', async () => {
-    const can = await load({}, false);
-    expect(['phases.decide', 'projects.archive', 'resources.setCapacity'].every((m) => can(m))).toBe(true);
-  });
-
-  it('droits relus au changement de compte, de droits, d’élément ou de réunion (B2, revu par PIL-V : voir tout le projet dépend des éléments)', () => {
-    rights = allow();
-    render(createElement(BaselinesTab, { ctx: ctx('active') }));
-    expect(capturedReload).not.toBeNull();
-    expect(capturedReload!([{ entityKind: 'access_account' }])).toBe(true);
-    expect(capturedReload!([{ entityKind: 'access_assignment' }])).toBe(true);
-    expect(capturedReload!([{ entityKind: 'workspace' }])).toBe(true);
-    expect(capturedReload!([{ entityKind: 'item' }])).toBe(true);
-    expect(capturedReload!([{ entityKind: 'meeting' }])).toBe(true);
-    expect(capturedReload!([{ entityKind: 'document' }])).toBe(false);
-  });
-
-  it('lecture des droits en échec : refus non certain, boutons gardés (le noyau décide), aucune note (B3)', () => {
-    rights = null;
-    rightsError = new Error('droits illisibles');
-    try {
-      const html = render(createElement(PhasesTab, { ctx: ctx('active') }));
-      expect(html).toContain('Décider le jalon…');
-      expect(html).not.toContain('data-pilot-note');
-    } finally {
-      rightsError = null;
-    }
   });
 });
 
@@ -241,17 +118,14 @@ describe('PIL-B — charge du projet et charge partagée', () => {
     explanations: [],
   };
 
-  it('charge du projet (D-328) : la capacité de la personne se saisit quand le projet est modifiable ; aucun droit à part, aucune note', () => {
-    rights = allow();
+  it('charge du projet (D-328) : la capacité de la personne se saisit quand le projet est modifiable', () => {
     const html = render(createElement(WorkloadTab, { ctx: ctx('active') }));
     expect(html).toMatch(/<input[^>]*type="number"/);
     expect(html).toContain('Capacité de la personne');
-    expect(html).not.toContain('data-pilot-note');
   });
 
-  it('charge partagée (D-328) : la capacité de chaque personne se saisit ici aussi, pour tous les projets ; aucune note de droit', () => {
+  it('charge partagée (D-328) : la capacité de chaque personne se saisit ici aussi, pour tous les projets', () => {
     const html = render(createElement(WorkloadPanel, { includeClosed: false }));
     expect(html).toContain('Capacité de Lou (j par semaine, pour tous les projets)');
-    expect(html).not.toContain('data-pilot-note');
   });
 });

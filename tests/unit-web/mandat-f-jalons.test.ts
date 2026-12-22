@@ -31,8 +31,8 @@ vi.mock('../../src/renderer/api/client', async () => ({
 }));
 
 const data = await import('../../src/renderer/features/my-work/data');
-const { SupersededLoadError } = await import('../../src/renderer/components/permissions');
-const { cancelMyWork, currentPerson, defaultScope, hasMine, hasWatching, loadMyWork, mineCoverage, myWorkEncarts, MY_WORK_MILESTONES, scopeWork, watchCoverage, watchMeta, watchRows } = data;
+const { SupersededLoadError } = await import('../../src/renderer/api/load-generations');
+const { cancelMyWork, currentPerson, defaultScope, hasMine, hasWatching, loadMyWork, mineIncomplete, myWorkEncarts, MY_WORK_MILESTONES, scopeWork, watchMeta, watchRows, watchUnreadOf } = data;
 const { orderedEncarts, visibleEncarts } = await import('../../src/renderer/features/my-work/MyWorkPage');
 
 const today = toIsoDate(new Date());
@@ -83,11 +83,8 @@ const edge = (over: Partial<DependencyEdge> = {}): DependencyEdge =>
   }) as DependencyEdge;
 
 function setup(opts: {
-  team?: boolean;
-  account?: { id: string; name: string } | null;
   profile?: string;
   method?: MethodDefinition;
-  depsRight?: boolean;
   deps?: () => { edges: DependencyEdge[] };
   workcal?: () => unknown;
   projectItems?: Item[];
@@ -95,11 +92,7 @@ function setup(opts: {
   copy?: boolean;
   afterProposals?: () => void;
 }) {
-  const team = opts.team ?? false;
-  const granted = ['projects.get', 'items.list', 'meetings.list', 'proposals.list', 'meetings.get', 'phases.overview', ...(opts.depsRight === false ? [] : ['portfolio.dependencies'])];
   handlers = {
-    'access.status': () => ({ team, currentAccount: team ? (opts.account ?? null) : null, selectableAccounts: [] }),
-    'access.myPermissions': () => ({ account: team && opts.account ? { ...opts.account, active: true } : null, capabilities: granted.map((method) => ({ method, decision: 'granted' })) }),
     'profile.get': () => ({ name: opts.profile ?? '' }),
     'projects.list': () => [{ id: 'p1', name: 'Travaux', status: 'active', ...(opts.copy ? { copy: true } : {}) }],
     'projects.get': () => ({ project: { id: 'p1' }, method: { definition: opts.method ?? jalonsMethod } }),
@@ -138,7 +131,7 @@ describe('EXT-F-3 — jalons à surveiller dans « Mon travail »', () => {
     expect(rows[1]!.l.threats).toEqual([{ itemId: 'a1', projectId: 'p1', projectName: 'Travaux', ref: 'A1', title: 'Élément a1', message: 'L’élément amont A1 « Élément a1 » est en retard.' }]);
     expect(watchMeta(rows[0]!.l)).toBe(`Travaux · responsable : Bruno · dépassé · prévu le ${formatDateFr(addDays(today, -2))}`);
     expect(watchMeta(rows[1]!.l)).toBe(`Travaux · responsable : Carla · menacé par un prédécesseur en retard · prévu le ${formatDateFr(addDays(today, 90))}`);
-    expect(watchCoverage(w)).toEqual({ dependencies: { rights: 0, errors: 0 }, workdays: false });
+    expect(watchUnreadOf(w)).toEqual({ dependencies: 0, workdays: false });
   });
 
   it('responsable non renseigné, date absente : dits ; sortie d’étape : « sortie d’étape »', async () => {
@@ -184,11 +177,11 @@ describe('EXT-F-3 — jalons à surveiller dans « Mon travail »', () => {
     });
     const w = await screen();
     expect(watchRows(w).map(({ l }) => [l.ref, l.work])).toEqual([['J1', undefined]]); // en jours du calendrier
-    expect(w.projects[0]!.watchUnread).toBe('error');
+    expect(w.projects[0]!.watchUnread).toBe(true);
     expect(w.workdaysUnread).toBe(true);
     expect(w.projects[0]!.failed).toEqual([]);
-    expect(watchCoverage(w)).toEqual({ dependencies: { rights: 0, errors: 1 }, workdays: true });
-    expect(mineCoverage(w)).toEqual({ rights: false, errors: true });
+    expect(watchUnreadOf(w)).toEqual({ dependencies: 1, workdays: true });
+    expect(mineIncomplete(w)).toBe(true);
   });
 
   it('copie partielle : aucun appel des dépendances, aucune ligne', async () => {

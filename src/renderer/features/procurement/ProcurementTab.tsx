@@ -6,7 +6,6 @@
  */
 import type { ProcurementContractRow, ProcurementExplanation, ProcurementSummary, PieceKind } from '../../../core/contracts/api/procurement';
 import type { ChangeNotice } from '../../../core/contracts/entities';
-import type { WorkcalState } from '../../../core/contracts/api/workcal';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { projectWritable } from '../../../core/domain/project-writable';
@@ -35,7 +34,6 @@ export function Money({ value, currency }: { value: number | null; currency: str
   );
 }
 
-/** Lecture du résumé, seulement si le droit est acquis (sinon `null`, sans appel). */
 export function useProcurement(ctx: ProjectContext) {
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id);
   return useQuery(() => call('procurement.summary', { projectId: ctx.project.id }), [ctx.project.id], concerns);
@@ -46,7 +44,7 @@ function useNoticeText(ctx: ProjectContext) {
   const wc = useQuery(() => call('workcal.get', {}), []);
   return (c: ProcurementContractRow, today: string): string | null => {
     if (!c.noticeDeadline || c.noticeDaysLeft === null) return null;
-    const state = wc.data as WorkcalState | null | undefined;
+    const state = wc.data;
     const item = ctx.items.find((i) => i.id === c.id);
     if (state && item) {
       const cal = calendarFor(assigneeOf(ctx.method.definition, item), calendarsForProject(state, ctx.project.id), { asOf: today }).calendar;
@@ -211,15 +209,6 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
   if (q.error) return <ErrorBanner error={q.error} title="Impossible de calculer les marchés et achats." />;
   if (q.data === undefined) return <Spinner />;
   const s = q.data;
-  if (s === null) {
-    return (
-      <div data-procurement="sans-droit">
-        <EmptyState title="Marchés et achats : lecture non accordée">
-          <p>Votre rôle ne permet pas de lire les marchés et achats de ce projet (groupe « Budget et charge »).</p>
-        </EmptyState>
-      </div>
-    );
-  }
   if (!s.configured) {
     return (
       <div data-procurement="non-configure">

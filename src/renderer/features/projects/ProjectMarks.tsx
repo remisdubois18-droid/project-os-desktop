@@ -11,7 +11,6 @@ import type { ProjectSummary } from '../../../core/contracts/entities';
 import { Badge } from '../../components/ui';
 import { plural } from '../../components/text';
 import { copyScopeCount, isCopy } from './copy-text';
-import { CARD_PARTIAL_READ } from './reads-each-item';
 import {
   CLEAR_RECENT,
   CLEAR_RECENT_LABEL,
@@ -72,7 +71,7 @@ export function MarksReason({ reason }: { reason: string | null }) {
 }
 
 /** Entrée d'un bloc : même forme que la carte du projet, avec son statut et les nombres que la liste montre déjà. */
-function MarkEntry({ project, late, readsEach, onOpen, homonym }: { project: ProjectSummary; late: number; readsEach: boolean | null; onOpen: () => void; homonym: boolean }) {
+function MarkEntry({ project, late, onOpen, homonym }: { project: ProjectSummary; late: number; onOpen: () => void; homonym: boolean }) {
   const copy = isCopy(project);
   // D-422 (FUN-N23) : même compte que l'avancement (types de travail).
   const { open, done } = cardWorkCounts(project);
@@ -91,7 +90,7 @@ function MarkEntry({ project, late, readsEach, onOpen, homonym }: { project: Pro
       <span className="project-card-counts">
         {copy ? (
           copyScopeCount(project.counts.total)
-        ) : readsEach === null ? null : (
+        ) : (
           <>
             <span title={WORK_COUNTS_TITLE}>{open} en cours ou à faire · {plural(done, 'terminé', 'terminés')}</span>
             {late > 0 && (
@@ -102,7 +101,6 @@ function MarkEntry({ project, late, readsEach, onOpen, homonym }: { project: Pro
                 </span>
               </>
             )}
-            {readsEach === false && <span data-testid="project-card-partial"> ({CARD_PARTIAL_READ})</span>}
           </>
         )}
       </span>
@@ -115,11 +113,6 @@ export interface ProjectMarksBlocksProps {
   recent: readonly ProjectSummary[];
   /** Retards connus par projet (lecture déjà faite par la page) ; absent : aucun nombre de plus. */
   lateOf: (id: string) => number;
-  /**
-   * Le compte lit-il chaque élément du projet (aide commune, lue par la page ; EQUIPE-DROITS 1b-suite, m6) ? `false` : la carte porte la
-   * mention « éléments que vous lisez » ; `null` (pas encore lu) : aucun nombre. Absent : comme avant (aucune mention).
-   */
-  readsEachOf?: (id: string) => boolean | null;
   canSave: boolean;
   onOpen: (id: string) => void;
   onRemoveFavorite: (project: ProjectSummary) => void;
@@ -127,7 +120,7 @@ export interface ProjectMarksBlocksProps {
 }
 
 /** Les deux blocs, absents quand ils sont vides. */
-export function ProjectMarksBlocks({ favorites, recent, lateOf, readsEachOf = () => true, canSave, onOpen, onRemoveFavorite, onClearRecent }: ProjectMarksBlocksProps) {
+export function ProjectMarksBlocks({ favorites, recent, lateOf, canSave, onOpen, onRemoveFavorite, onClearRecent }: ProjectMarksBlocksProps) {
   if (favorites.length === 0 && recent.length === 0) return null;
   const shown = [...new Map([...favorites, ...recent].map((p) => [p.id, p])).values()];
   const homonym = (p: ProjectSummary) => sameNameProjects(p.name, shown).length > 1;
@@ -142,7 +135,7 @@ export function ProjectMarksBlocks({ favorites, recent, lateOf, readsEachOf = ()
           <ul className="project-grid mark-grid">
             {favorites.map((p) => (
               <li key={p.id} className="project-item">
-                <MarkEntry project={p} late={lateOf(p.id)} readsEach={readsEachOf(p.id)} onOpen={() => onOpen(p.id)} homonym={homonym(p)} />
+                <MarkEntry project={p} late={lateOf(p.id)} onOpen={() => onOpen(p.id)} homonym={homonym(p)} />
                 <FavoriteStar project={p} pressed enabled={canSave} onToggle={() => onRemoveFavorite(p)} />
               </li>
             ))}
@@ -163,7 +156,7 @@ export function ProjectMarksBlocks({ favorites, recent, lateOf, readsEachOf = ()
           <ul className="project-grid mark-grid">
             {recent.map((p) => (
               <li key={p.id} className="project-item">
-                <MarkEntry project={p} late={lateOf(p.id)} readsEach={readsEachOf(p.id)} onOpen={() => onOpen(p.id)} homonym={homonym(p)} />
+                <MarkEntry project={p} late={lateOf(p.id)} onOpen={() => onOpen(p.id)} homonym={homonym(p)} />
               </li>
             ))}
           </ul>

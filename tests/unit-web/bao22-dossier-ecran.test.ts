@@ -1,7 +1,7 @@
 /**
  * BAO-22, étape 3 — écran du dossier d'opportunité (rendus réels `react-dom/server`). L'éditeur n'appelle **aucune méthode
  * `finance.*`** et n'offre aucun bouton « reprendre du budget » ; la définition du délai et l'exemple sont affichés ; le
- * bouton « Exporter en PDF… » est toujours offert (V1 sans comptes ni droits, D-428) ; lecture seule
+ * bouton « Exporter en PDF… » est toujours offert ; lecture seule
  * (projet clos, copie) sans champ. Fichier `.test.ts` : la configuration des essais n'inclut pas `.test.tsx`.
  */
 import { createElement } from 'react';
@@ -10,16 +10,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnalysisRecord } from '../../src/core/contracts/api/analyses';
 import type { OpportunityData } from '../../src/core/analyses/opportunity';
 
-type Decision = 'granted' | 'denied' | 'partial';
-const server: { caps: Record<string, Decision>; calls: string[]; records: AnalysisRecord[] } = { caps: {}, calls: [], records: [] };
+const server: { calls: string[]; records: AnalysisRecord[] } = { calls: [], records: [] };
 
 vi.mock('../../src/renderer/api/client', async () =>
   ({
     call: (method: string) => {
       server.calls.push(method);
-      if (method === 'access.status') return Promise.resolve({ team: true, currentAccount: { id: 'acc-1' } });
-      if (method === 'access.myPermissions')
-        return Promise.resolve({ account: { id: 'acc-1' }, capabilities: Object.entries(server.caps).map(([m, decision]) => ({ method: m, decision })) });
       if (method === 'analysis.list') return Promise.resolve(server.records);
       return Promise.reject(new Error(`appel inattendu : ${method}`));
     },
@@ -28,10 +24,10 @@ vi.mock('../../src/renderer/api/client', async () =>
 );
 
 /** Lectures servies sans attente : la vue rendue dépend de la lecture demandée (étiquette dans les dépendances). */
-const screen: { view: unknown; matrices: unknown; canExport: boolean } = { view: null, matrices: [], canExport: false };
+const screen: { view: unknown; matrices: unknown } = { view: null, matrices: [] };
 vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: (_f: unknown, deps: unknown[]) => ({
-    data: deps.includes('export') ? screen.canExport : deps.includes('matrices') ? screen.matrices : screen.view,
+    data: deps.includes('matrices') ? screen.matrices : screen.view,
     error: null,
     loading: false,
     reload: () => undefined,
@@ -83,7 +79,6 @@ const ctx = () => ({ project: { id: 'p1', status: 'active' }, items: [] }) as ne
 const render = (canWrite: boolean, record: AnalysisRecord = RECORD) => renderToStaticMarkup(createElement(AnalysisEditor, { ctx: ctx(), record, canWrite }));
 
 beforeEach(() => {
-  server.caps = {};
   server.calls = [];
   server.records = [];
   screen.view = null;
@@ -93,8 +88,8 @@ beforeEach(() => {
 describe('éditeur du dossier : aucune lecture du budget', () => {
   it('garde de source : aucune méthode `finance.*`, aucun bouton « reprendre du budget »', () => {
     for (const src of sources) {
-      // Mandat D-288, tranche x-d (EXT-D4) : seuls la lecture du droit sans trace et l'appel gardé de « Rapprocher du budget »
-      // (bouton, jamais au rendu) sont permis ; toute autre méthode `finance.*` reste interdite (retouche de la coordination).
+      // Mandat D-288, tranche x-d (EXT-D4) : seul l'appel de « Rapprocher du budget »
+      // (bouton, jamais au rendu) est permis ; toute autre méthode `finance.*` reste interdite (retouche de la coordination).
       expect(src.replace(/call\('finance\.budget'/g, '')).not.toMatch(/['"`]finance\.[a-zA-Z]/);
       expect(src).not.toMatch(/reprendre du budget|repris du budget le/i);
     }
@@ -120,27 +115,26 @@ describe('éditeur du dossier : aucune lecture du budget', () => {
 });
 
 describe('bouton « Exporter en PDF… »', () => {
-  it('toujours présent (V1 sans comptes ni droits, D-428), aussi en lecture seule (c’est une lecture) ; aucun appel au rendu', () => {
+  it('toujours présent, aussi en lecture seule (c’est une lecture) ; aucun appel au rendu', () => {
     expect(render(true)).toContain('Exporter en PDF…');
     expect(render(false)).toContain('Exporter en PDF…');
     expect(server.calls).not.toContain('analysis.exportPdf');
   });
 });
 
-describe('lecture seule : projet clos, copie, compte lecteur', () => {
+describe('lecture seule : projet clos, copie', () => {
   it('projet clos ou copie : pas d’écriture offerte', async () => {
-    server.caps = { 'analysis.list': 'granted', 'analysis.create': 'granted' };
     server.records = [RECORD];
     expect(await loadAnalyses({ id: 'p1', status: 'closed' }, false)).toEqual({ records: [RECORD], canWrite: false });
     expect(await loadAnalyses({ id: 'p1', status: 'active', copy: true }, false)).toEqual({ records: [RECORD], canWrite: false });
   });
 
-  it('rendu en lecture : contenu lisible, aucun champ, aucune liste ; un seul bouton, « Exporter en PDF… » (une lecture)', () => {
+  it('rendu en lecture : contenu lisible, aucun champ, aucune liste ; deux boutons, qui ne font que lire', () => {
     const html = render(false);
     for (const t of ['Portail attendu.', 'Comparaison', 'Investissement de départ', 'remboursé au 24ᵉ mois']) expect(html).toContain(t);
     for (const tag of ['<textarea', '<input', '<select']) expect(html).not.toContain(tag);
-    expect(html.match(/<button/g)).toHaveLength(1);
-    expect(html).toContain('Exporter en PDF…');
+    expect(html.match(/<button/g)).toHaveLength(2);
+    for (const b of ['Exporter en PDF…', 'Rapprocher du budget']) expect(html).toContain(b);
   });
 
   it('onglet : « Nouvelle analyse » offre le dossier quand l’écriture est permise', () => {

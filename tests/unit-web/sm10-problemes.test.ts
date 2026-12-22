@@ -116,11 +116,6 @@ describe('fenêtre de publication (ARB-I-11)', () => {
     expect(spoken(h)).toContain('Corrigez le problème bloquant avant de publier.');
     expect(spoken(h)).toContain('Voir le problème');
   });
-  it('sans droit de publier : ni bouton Publier définitivement, ni « Publier… » dans l’éditeur', () => {
-    const h = render({ canPublish: false });
-    expect(spoken(h)).not.toContain('Publier définitivement');
-    expect(draftEditorSource).toMatch(/canPublish[\s\S]{0,200}Publier…/);
-  });
   it('« Retour aux méthodes » dans l’éditeur', () => {
     expect(draftEditorSource).toContain('Retour aux méthodes');
     expect(draftEditorSource).not.toContain('Retour au catalogue');

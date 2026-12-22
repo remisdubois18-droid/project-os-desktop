@@ -285,17 +285,15 @@ export function TrialBody({
 
 /**
  * Fenêtre « Essayer ma méthode », sur la définition affichée (enregistrée ou non). L'état de l'essai (cartes, colonnes) n'existe
- * que dans cette fenêtre. « Abandonner ce brouillon » est offert à qui a le droit d'écrire un brouillon : l'appelant supprime.
+ * que dans cette fenêtre. « Abandonner ce brouillon » : l'appelant archive.
  */
 export function TrialPanel({
   def,
-  canAbandon,
   onClose,
   onPublish,
   onAbandon,
 }: {
   def: MethodDefinition;
-  canAbandon: boolean;
   onClose: () => void;
   onPublish: () => void;
   onAbandon: () => void;
@@ -362,18 +360,16 @@ export function TrialPanel({
           <Button variant="primary" onClick={onPublish}>
             Publier…
           </Button>
-          {canAbandon && (
-            <Button
-              variant="danger"
-              onClick={() => {
-                void askConfirm({ title: 'Archiver ce brouillon ?', message: abandonConfirm(def.name, def.version), confirmLabel: 'Archiver le brouillon', cancelLabel: 'Garder le brouillon' }).then((yes) => {
-                  if (yes) onAbandon();
-                });
-              }}
-            >
-              {ABANDON_LABEL}
-            </Button>
-          )}
+          <Button
+            variant="danger"
+            onClick={() => {
+              void askConfirm({ title: 'Archiver ce brouillon ?', message: abandonConfirm(def.name, def.version), confirmLabel: 'Archiver le brouillon', cancelLabel: 'Garder le brouillon' }).then((yes) => {
+                if (yes) onAbandon();
+              });
+            }}
+          >
+            {ABANDON_LABEL}
+          </Button>
         </>
       }
     >

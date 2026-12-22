@@ -10,7 +10,6 @@ import type { LabelRecord } from '../../../../core/domain/labels';
 import { Button, FormField, Modal } from '../../../components/ui';
 import './kanban-filter.css';
 import { KanbanLabelChip } from './KanbanLabelChips';
-import { LABELS_LIMITED } from './kanban-labels-messages';
 import {
   BANNER_CLEAR,
   FILTER_BUTTON,
@@ -57,7 +56,7 @@ import { DUE_RANGES, EMPTY_FILTER, FILTER_MAX_TEXT, dueRangesOf, isFilterActive,
 export interface KanbanFilterBarProps {
   filter: KanbanFilter;
   onChange: (filter: KanbanFilter) => void;
-  /** Étiquettes du projet, pour le critère « étiquette » ; `null` : le compte ne peut pas les lire, le critère est absent. */
+  /** Étiquettes du projet, pour le critère « étiquette » ; `null` : pas lues (copie, chargement, échec), le critère est absent. */
   labels: readonly LabelRecord[] | null;
   /** Responsables présents sur les cartes du tableau. */
   people: readonly string[];
@@ -65,7 +64,7 @@ export interface KanbanFilterBarProps {
   hidden: number;
   /**
    * Cartes terminées de CE tableau (D3) : le compteur « N cartes terminées sur M » et le critère « Masquer les cartes terminées ».
-   * `null` ou absent : le compte ne lit pas les marques, ou aucune carte du tableau ne peut en porter — ni compteur, ni critère.
+   * `null` ou absent : les marques ne se lisent pas ici, ou aucune carte du tableau ne peut en porter — ni compteur, ni critère.
    */
   doneInfo?: { done: number; total: number } | null | undefined;
   /** Pour l'essai de rendu statique : la fenêtre est ouverte d'emblée. */
@@ -81,8 +80,6 @@ export interface KanbanFilterBarProps {
   me?: string | null | undefined;
   /** Vue qui ne montre pas la case « Terminé » (Liste, Calendrier, Planning) : ni compteur de terminées, mais la phrase qui le dit. */
   otherView?: boolean;
-  /** Le compte ne lit pas les étiquettes : une phrase le dit, le critère est absent. */
-  labelsLimited?: boolean;
   /** Touches `f` et `x` (TL3) : l'interrupteur du poste, et l'annonce de la dernière touche. Absent : ni case, ni annonce. */
   keys?: FilterKeys;
   /**
@@ -94,7 +91,7 @@ export interface KanbanFilterBarProps {
 
 const toggle = <T,>(list: readonly T[], value: T, on: boolean): T[] => (on ? [...list.filter((v) => v !== value), value] : list.filter((v) => v !== value));
 
-export function KanbanFilterBar({ filter, onChange, labels, people, hidden, doneInfo = null, defaultOpen = false, shared = false, what = 'cartes', me = null, otherView = false, labelsLimited = false, keys, inline }: KanbanFilterBarProps) {
+export function KanbanFilterBar({ filter, onChange, labels, people, hidden, doneInfo = null, defaultOpen = false, shared = false, what = 'cartes', me = null, otherView = false, keys, inline }: KanbanFilterBarProps) {
   const [open, setOpen] = useState(defaultOpen);
   const extra = useViewToolbarExtra();
   const active = isFilterActive(filter);
@@ -152,11 +149,6 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, done
       {keys && (
         <p className={keys.notice ? 'small muted' : 'sr-only'} role="status" data-testid="kanban-filter-notice">
           {keys.notice}
-        </p>
-      )}
-      {labelsLimited && (
-        <p className="kanban-labels-limited small muted" data-testid="kanban-labels-limited">
-          {LABELS_LIMITED}
         </p>
       )}
       {open && (

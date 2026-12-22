@@ -100,11 +100,11 @@ describe('CAL-i : le crochet unique et les autres chargeurs', () => {
     expect(all.byProject.get('a')).not.toBeNull();
     expect(all.byProject.get('b')).toBeNull();
   });
-  it('`loadDueDays(moi, jour, projet)` compte avec le calendrier du projet ; copie illisible : jours non lus (échéance non posée)', async () => {
-    impl = (m) => (m === 'access.status' ? { team: false } : m === 'access.myPermissions' ? { capabilities: [] } : world(state([{ projectId: 'a', calendar: carriedCopy() }, { projectId: 'b', calendar: null }]))(m));
+  it('`loadDueDays(jour, projet)` compte avec le calendrier du projet ; copie illisible : jours non lus (échéance non posée)', async () => {
+    impl = (m) => world(state([{ projectId: 'a', calendar: carriedCopy() }, { projectId: 'b', calendar: null }]))(m);
     const { loadDueDays } = await import('../../src/renderer/features/projects/views/use-automations');
-    const ok = await loadDueDays('Marie', '2026-08-06', 'a');
-    const unread = await loadDueDays('Marie', '2026-08-06', 'b');
+    const ok = await loadDueDays('2026-08-06', 'a');
+    const unread = await loadDueDays('2026-08-06', 'b');
     // Fermé le vendredi 7 chez Paul : « dans 1 jour de travail » depuis le jeudi 6 donne le lundi 10 (jours portés) ; avec les jours de Marie, le vendredi 7.
     const good = ok(null);
     expect(good).toMatchObject({ ok: true });
@@ -120,9 +120,9 @@ describe('CAL-i : chaque consommateur nomme le projet (balayage des sources)', (
     expect(src('src/renderer/features/projects/views/use-due-rules.ts')).toContain('loadCalendarsFor(o.projectId)');
     expect(src('src/renderer/features/projects/views/rules-due.ts')).toContain('calendarsForProject(');
     expect(src('src/renderer/features/communications/data.ts')).toContain('loadCalendarsFor(projectId)');
-    expect(src('src/renderer/features/projects/views/use-automations.ts')).toContain('loadDueDays(me, toIsoDate(new Date()), projectId)');
+    expect(src('src/renderer/features/projects/views/use-automations.ts')).toContain('loadDueDays(toIsoDate(new Date()), projectId)');
     const repeats = src('src/renderer/features/projects/views/use-open-repeats.ts');
-    expect(repeats.match(/loadDueDays\(scope\.me \?\? '', today, cur\.projectId\)/g)).toHaveLength(2);
+    expect(repeats.match(/loadDueDays\(today, cur\.projectId\)/g)).toHaveLength(2);
   });
   it('le chargeur des rappels ne lit jamais la liste des relais', () => {
     expect(src('src/renderer/features/reminders/data.ts')).not.toMatch(/projectfile\./);

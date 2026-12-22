@@ -39,15 +39,13 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('R-d — lectures de l’écran', () => {
-  it('bouton offert (projet modifiable) ; « Appliquer » écrit la fin par `items.update` (version de l’élément jointe)', async () => {
-    expect((await loadReplan('p1', ['a-1'])).canApply).toBe(true);
-    net.calls = [];
+  it('« Appliquer » écrit la fin par `items.update` (version de l’élément jointe)', async () => {
     expect(await applyEnd({ id: 'i1', rev: 2 }, 'echeance', '2026-10-15')).toBeNull();
     expect(net.calls).toEqual([{ method: 'items.update', params: { id: 'i1', rev: 2, fields: { echeance: '2026-10-15' } } }]);
   });
 
   it('relecture m4 — aucun candidat : aucun appel ; sinon `items.list` ne lit que les candidats (`ids`)', async () => {
-    expect(await loadReplan('p1', [])).toEqual({ items: [], workload: null, people: null, canApply: false });
+    expect(await loadReplan('p1', [])).toEqual({ items: [], workload: null, people: null });
     expect(net.calls).toEqual([]);
     await loadReplan('p1', ['a-1', 'a-3']);
     expect(net.calls.find((c) => c.method === 'items.list')!.params).toEqual({ projectId: 'p1', ids: ['a-1', 'a-3'] });
@@ -121,10 +119,6 @@ describe('R-d — liste « À replanifier » (pure)', () => {
     // Capacité 2 j par semaine, 7 jours de la première semaine entière (celle du 12) : 2/7 j par jour ; 6 j → 21 jours : mercredi 28 octobre.
     expect(e.capacity.date).toBe('2026-10-28');
     expect(e.note).toContain('affecté à plusieurs personnes');
-  });
-
-  it('aucun élément lu (lecture refusée) : rien à replanifier, aucune phrase', () => {
-    expect(buildReplan({ def, summary: summary('2026-10-08'), items: null, workload: null, calendars: null })).toEqual({ text: null, entries: [] });
   });
 
   it('capacité d’une autre unité que celle du tableau : non employée', () => {

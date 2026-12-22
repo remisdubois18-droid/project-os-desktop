@@ -1,11 +1,13 @@
 /**
  * T12a (UC-37) — suite d'exécution des règles contre le vrai module (`call` injecté) : chaque déclencheur, les conditions, trois actions dans l'ordre,
- * ordre des règles, rien à faire = ni exécution ni ligne, plafond de l'heure (une seule phrase par heure), pause, carte à étapes, droits manquants
- * (aucun appel refusé), échec au milieu (partielle), refus de prêt F3B (arrêt au premier refus). Horloge injectée : aucun jour courant.
+ * ordre des règles, rien à faire = ni exécution ni ligne, plafond de l'heure (une seule phrase par heure), pause, carte à étapes,
+ * refus du service, échec au milieu (partielle), refus de prêt F3B (arrêt au premier refus). Horloge injectée : aucun jour courant.
  */
 import { afterEach, describe, expect, it } from 'vitest';
+import { SKIP_TEXT } from '../../src/core/domain/automation-rule-text';
 import type { RuleSpec } from '../../src/core/domain/automation-rules';
-import { addRule, columnOfCard, doneIds, eventsOf, fire, runsOf, setup, spy, T0, VIEW, type RulesWorld } from './t12-montage';
+import type { RunCall } from '../../src/renderer/features/projects/views/automation-run';
+import { addRule, callOf, columnOfCard, doneIds, eventsOf, fire, runsOf, setup, spy, T0, VIEW, type RulesWorld } from './t12-montage';
 
 let w: RulesWorld | undefined;
 afterEach(() => {
@@ -153,33 +155,20 @@ describe('T12a : garde-fous', () => {
     expect(eventsOf(w.app, 'rules.skipped').map((e) => JSON.parse(e.data).summary)).toEqual(['Une règle automatique n’a pas pu agir : la carte a des statuts']);
   }, 300_000);
 
-  it('droits : une règle ne fait jamais faire ce que la personne ne peut pas faire — sautée, aucun appel refusé, le geste reste', async () => {
-    w = await setup(1);
-    const id = await addRule(w.app, w.projectId, 'R', { when: { kind: 'done' }, only: [], then: [{ kind: 'archive' }] });
-    const s = spy(w.app);
-    await w.app.call('board.setDone', { itemId: w.items[0]!.id, done: true });
-    const r = await fire(w, { kind: 'card.done', itemId: w.items[0]!.id }, { call: s.call, rights: { archive: false } });
-    expect(r.outcomes).toEqual([{ ruleId: id, status: 'skipped', reason: 'rights' }]);
-    expect(s.count('board.archiveCards')).toBe(0);
-    expect(s.count('rule.begin')).toBe(0);
-    expect(await doneIds(w)).toEqual([w.items[0]!.id]); // le geste de la personne est conservé
-    expect(eventsOf(w.app, 'rules.skipped')).toHaveLength(1);
-    // sans le droit de laisser une trace : rien n'est tenté du tout
-    const s2 = spy(w.app);
-    const r2 = await fire(w, { kind: 'card.done', itemId: w.items[0]!.id }, { call: s2.call, rights: { trace: false } });
-    expect(r2.outcomes).toEqual([{ ruleId: id, status: 'skipped', reason: 'rights' }]);
-    expect(s2.calls.filter((m) => m.startsWith('rule.') || m === 'board.archiveCards')).toEqual([]);
-  }, 300_000);
-
-  it('droits partiels : une action permise, une refusée → exécution « partielle », la phrase dit « vos droits ne le permettent pas »', async () => {
+  it('une action faite, une refusée par le service (FORBIDDEN) → exécution « partielle », la raison est dite', async () => {
     w = await setup(1);
     await addRule(w.app, w.projectId, 'R', { when: { kind: 'done' }, only: [], then: [{ kind: 'comment', text: 'ok' }, { kind: 'archive' }] });
     await w.app.call('board.setDone', { itemId: w.items[0]!.id, done: true });
-    const r = await fire(w, { kind: 'card.done', itemId: w.items[0]!.id }, { rights: { archive: false } });
+    const world = w;
+    const refuse: RunCall = async (m, p) => {
+      if (m === 'board.archiveCards') throw Object.assign(new Error('Refus simulé.'), { code: 'FORBIDDEN' });
+      return callOf(world.app)(m, p);
+    };
+    const r = await fire(w, { kind: 'card.done', itemId: w.items[0]!.id }, { call: refuse });
     expect(r.outcomes[0]).toMatchObject({ status: 'partial', reason: 'rights' });
     expect((await w.app.call('comment.list', { itemId: w.items[0]!.id })).comments).toHaveLength(1);
     expect(runsOf(w.app)).toMatchObject([{ status: 'partial', reason: 'rights' }]);
-    expect(JSON.parse(eventsOf(w.app, 'rules.fired')[0]!.data).summary).toBe('Une règle automatique n’a pas pu agir : vos droits ne le permettent pas');
+    expect(JSON.parse(eventsOf(w.app, 'rules.fired')[0]!.data).summary).toBe(`Une règle automatique n’a pas pu agir : ${SKIP_TEXT.rights}`);
   }, 300_000);
 
   it('carte supprimée entre le geste et l’effet : effet sauté et dit, aucun plantage', async () => {

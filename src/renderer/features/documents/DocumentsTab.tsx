@@ -69,7 +69,7 @@ function DocumentRow({ d, ctx, selected, onSelect, excerpt }: { d: DocumentSumma
  * relecture du correctif du 2026-10-16, « aucune modification » aurait été faux). Un refus du service (document que le relevé n'a pas pu enregistrer) est affiché tel quel.
  *
  * Doc-B3 : le relevé `retour`, que personne n'a demandé, part directement (`automatic: true`) ; le service décide de ce qu'il
- * relit (poste seul, sans comptes ni droits en V1 : D-313, D-428).
+ * relit.
  */
 export async function syncExternalChanges(projectId: string, trigger: 'retour' | 'demande', toast: Pick<ReturnType<typeof useToast>, 'success' | 'info' | 'error'>): Promise<void> {
   try {

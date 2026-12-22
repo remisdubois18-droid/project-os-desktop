@@ -1,8 +1,7 @@
 /**
  * Fiche ressource (BAO-5, UC-18) : fenêtre ouverte depuis l'onglet « Ressources » d'un projet. Elle réunit ce qui existe déjà — nom,
- * autres écritures, compte lié, capacité de la personne (D-328 : la seule, commune à tous les projets, modifiable ici), jours de travail — et
+ * autres écritures, capacité de la personne (D-328 : la seule, commune à tous les projets, modifiable ici), jours de travail — et
  * ce que le chantier ajoute : taux, affectations, charge et coût prévus. Ni classement, ni note, ni comparaison entre personnes.
- * Le taux et les coûts ne s'affichent que si le serveur les rend ; les lectures passent par `call`.
  */
 import { useId, useState, type FormEvent } from 'react';
 import type { PersonRate, ResourceCard } from '../../../core/contracts/api/resources';
@@ -14,10 +13,9 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { usePeopleChanged } from '../../components/people-context';
 import { PersonCapacityEditor } from '../../components/PersonCapacityEditor';
-import { NoRightNote } from '../../components/pilot-rights';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, formatDateTime, Modal, Spinner } from '../../components/ui';
-import { costText, NO_RATE_ACCESS, parseAmount, RATE_RULE, RESOURCES_STATION_NOTE } from './resources-messages';
+import { costText, parseAmount, RATE_RULE, RESOURCES_STATION_NOTE } from './resources-messages';
 
 
 /** Saisie du taux : montant, devise, unité de charge (proposées : celles du projet d'où la fiche est ouverte). */
@@ -143,7 +141,7 @@ export function ResourceCardDialog({ personId, projectId, projectName, unit, cur
   const q = useQuery(
     () => call('resources.person', { personId }),
     [personId],
-    (n) => n.some((x) => x.entityKind.startsWith('resource_') || x.entityKind === 'item' || x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
+    (n) => n.some((x) => x.entityKind.startsWith('resource_') || x.entityKind === 'item' || x.entityKind === 'workspace'),
   );
   usePeopleChanged(q.reload);
   const card = q.data;
@@ -152,7 +150,6 @@ export function ResourceCardDialog({ personId, projectId, projectName, unit, cur
       <div className="resources-card" data-resources="fiche">
         <ErrorBanner error={q.error} title="Impossible de lire la fiche ressource." />
         {q.loading && !card && !q.error && <Spinner />}
-        {card === null && <NoRightNote>Vous n’avez pas le droit de lire la fiche d’une ressource.</NoRightNote>}
         {card && (
           <>
             <dl data-resources="identite">
@@ -163,14 +160,14 @@ export function ResourceCardDialog({ personId, projectId, projectName, unit, cur
             </dl>
 
             <h3>Taux</h3>
-            {card.rate ? <RateForm key={JSON.stringify(card.rate)} card={card} rate={card.rate} unit={unit} currency={currency} onSaved={q.reload} /> : <NoRightNote>{NO_RATE_ACCESS}</NoRightNote>}
+            {card.rate && <RateForm key={JSON.stringify(card.rate)} card={card} rate={card.rate} unit={unit} currency={currency} onSaved={q.reload} />}
 
             <h3>Capacités et jours de travail (lecture)</h3>
             <Capacities card={card} projectId={projectId} projectName={projectName} />
 
             <h3>Charge et coût prévus par projet</h3>
             {card.projects.length === 0 ? (
-              <p className="muted small">Aucune charge prévue ni affectation dans les projets que vous lisez.</p>
+              <p className="muted small">Aucune charge prévue ni affectation dans vos projets.</p>
             ) : (
               <div className="table-wrap">
                 <table className="table" data-resources="fiche-projets">
@@ -209,7 +206,7 @@ export function ResourceCardDialog({ personId, projectId, projectName, unit, cur
               </div>
             )}
             <p className="small muted" role="note">
-              Les projets et les éléments listés sont ceux que vous lisez. {RESOURCES_STATION_NOTE}
+              {RESOURCES_STATION_NOTE}
             </p>
           </>
         )}

@@ -136,7 +136,7 @@ export function ReusePanel({
   /** Valeurs reprises placées dans la section repliée « Autres informations » (comptées ici, jamais reprises en silence). */
   hiddenCount: number;
   idPrefix?: string;
-  /** Troisième mode (B4) : documents d'autres projets de la même méthode que le compte lit. */
+  /** Troisième mode (B4) : documents d'autres projets de la même méthode. */
   otherSources?: ReuseSources | null;
   otherLoading?: boolean;
   fromProjectId?: string | null;

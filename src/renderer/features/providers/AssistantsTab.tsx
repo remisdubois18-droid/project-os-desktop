@@ -231,8 +231,10 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
         <p className="muted small">
           Facultatif : propose des actions à partir d’un compte rendu. Chaque action est une proposition à valider ou rejeter ; rien n’est créé sans vous.
         </p>
-        {configs.data === null ? (
-          <p className="muted small">Votre compte ne peut pas lire les connexions des fournisseurs.</p>
+        {configs.error && !configs.data ? (
+          <p className="small providers-error" data-unreadable="configs">
+            Les connexions aux services d’IA n’ont pas pu être lues.
+          </p>
         ) : enabled.length === 0 ? (
           (configs.data ?? []).some((c) => c.enabled && c.capability !== 'transcription') ? (
             <MeetingActionsConnections configs={configs.data ?? []} />
@@ -280,7 +282,7 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
             <FormField
               label="Réunion source (facultatif)"
               htmlFor={`${uid}-source`}
-              hint="Les actions validées seront reliées à cette réunion si votre compte peut y créer des propositions ; sinon rien n’est envoyé. Ses notes générales remplissent le texte s’il est vide ; rien n’est envoyé avant votre confirmation."
+              hint="Les actions validées seront reliées à cette réunion. Ses notes générales remplissent le texte s’il est vide ; rien n’est envoyé avant votre confirmation."
             >
               <select
                 id={`${uid}-source`}
@@ -382,10 +384,10 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
       </section>
 
       <section className="card" aria-labelledby={`${uid}-props`}>
-        <h2 id={`${uid}-props`}>Propositions des assistants à valider{proposals.data === null ? '' : ` (${pending.length})`}</h2>
-        {proposals.data === null ? (
-          <p className="muted small" data-unreadable="proposals">
-            Votre compte ne peut pas lire les propositions de ce projet.
+        <h2 id={`${uid}-props`}>Propositions des assistants à valider{proposals.data ? ` (${pending.length})` : ''}</h2>
+        {proposals.error && !proposals.data ? (
+          <p className="small providers-error" data-unreadable="proposals">
+            Les propositions de ce projet n’ont pas pu être lues.
           </p>
         ) : pending.length === 0 ? (
           <p className="muted small">Aucune proposition en attente.</p>
@@ -409,8 +411,10 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
 
       <section className="card" aria-labelledby={`${uid}-runs`}>
         <h2 id={`${uid}-runs`}>Envois</h2>
-        {runs.data === null ? (
-          <p className="muted small">Votre compte ne peut pas lire les envois de ce projet.</p>
+        {runs.error && !runs.data ? (
+          <p className="small providers-error" data-unreadable="runs">
+            Les envois de ce projet n’ont pas pu être lus.
+          </p>
         ) : (runs.data ?? []).length === 0 ? (
           <p className="muted small">Aucun envoi.</p>
         ) : (

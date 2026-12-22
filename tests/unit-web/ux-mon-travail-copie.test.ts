@@ -54,7 +54,7 @@ const work = (copy?: true): MyWork => ({
   today: '2026-10-09',
   weekEnd: '2026-10-15',
   activeCount: 1,
-  projects: [{ project: project(copy), overdue: [], decisions: [], meetings: [], proposals: [], skipped: [], failed: [] }],
+  projects: [{ project: project(copy), overdue: [], decisions: [], meetings: [], proposals: [], failed: [] }],
 });
 
 describe('« Mon travail » : périmètre des copies partielles', () => {

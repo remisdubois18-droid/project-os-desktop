@@ -296,9 +296,8 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await cloture.getByRole('button', { name: 'Archiver' }).click();
   await expect(cloture.getByRole('heading', { name: /Clôture du projet/ })).toContainText('Archivé');
   await controlerEcran(page, 'Projet archivé');
-  // Sur un projet archivé, l'écran offre « Sortir des archives » (seule personne du poste : aucun droit à refuser).
+  // Sur un projet archivé, l'écran offre « Sortir des archives ».
   await expect(cloture.getByRole('button', { name: 'Sortir des archives' })).toBeVisible();
-  await expect(cloture.getByText('Vous n’avez pas le droit de sortir le projet des archives.')).toHaveCount(0);
   await rubrique(page, 'Projets');
   await expect(page.locator('.project-card', { hasText: 'Déploiement messagerie' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Archivés', exact: true }).click();

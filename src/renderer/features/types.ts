@@ -194,7 +194,7 @@ export interface MeetingPanelContext {
   editable: boolean;
   /**
    * Mandat D-288, atelier (S16), ajout facultatif : ouvre la fenêtre « Proposer » des réunions (`ProposalDialog`) avec cette source.
-   * Absent quand le compte ne peut pas proposer ou que la réunion n'est pas modifiable : le module cache alors son geste.
+   * Absent quand la réunion n'est pas modifiable : le module cache alors son geste.
    */
   propose?(source: MeetingProposalSource): void;
 }
@@ -334,7 +334,7 @@ export interface ProjectSheetPanelContext {
 }
 
 /**
- * Mandat D-288, s36a2 (S36-a) : encart d'un module dans la fiche du projet, avant « Clôturer ». Le module lit ses droits par l'API et
+ * Mandat D-288, s36a2 (S36-a) : encart d'un module dans la fiche du projet, avant « Clôturer ». Le module
  * ne rend rien quand il n'a rien à proposer. Chaque encart est isolé par une barrière d'erreur.
  */
 export interface ProjectSheetPanel {

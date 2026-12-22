@@ -40,19 +40,11 @@ function summary(over: Partial<ProjectSummary> & { id: string; name: string }): 
 describe('section « Supprimer ce projet » de la fiche projet', () => {
   it('bouton nommé avec le projet, offerte aussi pour un projet clôturé ou archivé', () => {
     for (const status of ['active', 'closed', 'archived'] as const) {
-      const out = html(createElement(ProjectTrashSectionView, { project: { ...project, status }, can: true, onAsk: noop }));
+      const out = html(createElement(ProjectTrashSectionView, { project: { ...project, status }, onAsk: noop }));
       expect(out).toContain('Supprimer ce projet');
       expect(out).toContain('aria-label="Supprimer le projet « Alpha — déménagement du service »"');
       expect(out).toContain('Supprimer le projet…');
     }
-  });
-
-  it('sans droit : une note à la place du bouton ; droits pas encore lus : rien', () => {
-    const none = html(createElement(ProjectTrashSectionView, { project, can: false, onAsk: noop }));
-    expect(none).toContain('Vous n’avez pas le droit de supprimer ce projet.');
-    expect(none).toContain('role="note"');
-    expect(none).not.toContain('<button');
-    expect(html(createElement(ProjectTrashSectionView, { project, can: null, onAsk: noop }))).toBe('');
   });
 });
 
@@ -86,7 +78,7 @@ describe('puce « Supprimés (N) »', () => {
 describe('liste « Projets supprimés »', () => {
   const list = [summary({ id: 'p1', name: 'Alpha', deletedAt: '2026-10-05T10:00:00.000Z', updatedBy: 'Camille' }), summary({ id: 'p2', name: 'Bêta', status: 'closed', deletedAt: '2026-10-04T10:00:00.000Z', updatedBy: 'Alex' })];
   it('colonnes, bouton « Restaurer {nom} », date et personne, statut conservé dit en mots', () => {
-    const out = html(createElement(TrashedProjectsTable, { projects: list, canRestore: () => true, busyId: null, onRestore: noop }));
+    const out = html(createElement(TrashedProjectsTable, { projects: list, busyId: null, onRestore: noop }));
     for (const col of ['Projet', 'Supprimé', 'Action']) expect(out).toContain(`>${col}</th>`);
     expect(out).toContain('aria-label="Restaurer Alpha"');
     expect(out).toContain('aria-label="Restaurer Bêta"');
@@ -94,15 +86,11 @@ describe('liste « Projets supprimés »', () => {
     expect(out).toContain('Clôturé'); // le mot, pas seulement une couleur
     expect(out).toContain('Projets supprimés');
   });
-  it('état vide et phrase sans droit', () => {
-    expect(html(createElement(TrashedProjectsTable, { projects: [], canRestore: () => true, busyId: null, onRestore: noop }))).toContain('Aucun projet supprimé.');
-    const out = html(createElement(TrashedProjectsTable, { projects: list, canRestore: (id: string) => id !== 'p1', busyId: null, onRestore: noop }));
-    expect(out).toContain('Votre compte ne peut pas restaurer ce projet.');
-    expect(out).not.toContain('aria-label="Restaurer Alpha"');
-    expect(out).toContain('aria-label="Restaurer Bêta"');
+  it('état vide', () => {
+    expect(html(createElement(TrashedProjectsTable, { projects: [], busyId: null, onRestore: noop }))).toContain('Aucun projet supprimé.');
   });
   it('en cours : atteignable au clavier', () => {
-    const out = html(createElement(TrashedProjectsTable, { projects: list, canRestore: () => true, busyId: 'p1', onRestore: noop }));
+    const out = html(createElement(TrashedProjectsTable, { projects: list, busyId: 'p1', onRestore: noop }));
     expect(out).toMatch(/aria-label="Restaurer Alpha"[^>]*aria-disabled="true"|aria-disabled="true"[^>]*aria-label="Restaurer Alpha"/);
   });
 });
@@ -120,7 +108,7 @@ describe('région d’annonce', () => {
 describe('avis d’un projet supprimé', () => {
   const deleted = summary({ id: 'p1', name: 'Alpha', deletedAt: '2026-10-05T10:00:00.000Z', updatedBy: 'Camille' });
   it('titre de niveau propre relié, date, personne, « Restaurer le projet » et « Retour aux projets » ; aucun onglet', () => {
-    const out = html(createElement(TrashedProjectNoticeView, { project: deleted, canRestore: true, busy: false, error: null, onRestore: noop, onBack: noop }));
+    const out = html(createElement(TrashedProjectNoticeView, { project: deleted, busy: false, error: null, onRestore: noop, onBack: noop }));
     expect(out).toMatch(/aria-labelledby="([^"]+)"/);
     const id = /aria-labelledby="([^"]+)"/.exec(out)![1]!;
     expect(out).toContain(`id="${id}"`);
@@ -131,17 +119,8 @@ describe('avis d’un projet supprimé', () => {
     expect(out).toContain('>Retour aux projets</button>');
     expect(out).not.toContain('role="tab"');
   });
-  it('sans droit : la phrase, pas de bouton « Restaurer le projet » ; droits non lus : ni l’un ni l’autre', () => {
-    const none = html(createElement(TrashedProjectNoticeView, { project: deleted, canRestore: false, busy: false, error: null, onRestore: noop, onBack: noop }));
-    expect(none).toContain('Votre compte ne peut pas restaurer ce projet.');
-    expect(none).not.toContain('Restaurer le projet');
-    expect(none).toContain('Retour aux projets');
-    const unknown = html(createElement(TrashedProjectNoticeView, { project: deleted, canRestore: null, busy: false, error: null, onRestore: noop, onBack: noop }));
-    expect(unknown).not.toContain('Restaurer le projet');
-    expect(unknown).toContain('Retour aux projets');
-  });
   it('en cours : atteignable au clavier', () => {
-    const busy = html(createElement(TrashedProjectNoticeView, { project: deleted, canRestore: true, busy: true, error: null, onRestore: noop, onBack: noop }));
+    const busy = html(createElement(TrashedProjectNoticeView, { project: deleted, busy: true, error: null, onRestore: noop, onBack: noop }));
     expect(busy).toContain('aria-disabled="true"');
     expect(busy).not.toMatch(/<button[^>]*\sdisabled/);
   });

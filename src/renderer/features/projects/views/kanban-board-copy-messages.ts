@@ -26,7 +26,6 @@ export const BOARD_COPY_PROMISES: readonly string[] = [
   'Les commentaires, les pièces jointes et la marque « Terminé » ne sont pas copiés.',
   'Les dates sont reprises : changez-les si besoin.',
   'Les boutons et les répétitions ne sont pas copiés.',
-  'Aucun droit n’est copié : ce tableau sera à vous seul.',
   'Le tableau d’origine n’est pas modifié.',
 ];
 export const boardCopyWhyNoCards = (n: number): string => `Ce tableau compte ${n} cartes : on en copie ${BOARD_COPY_CARDS_MAX} au plus. Copiez seulement la structure.`;

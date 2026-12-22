@@ -1,6 +1,6 @@
 /**
  * Mandat D-288, suites-cr (D-310 Q6) : bouton « Ajouter les participants » d'un formulaire d'envoi du compte rendu. Il lit les
- * participants de la réunion (lecture sans trace, omise si non permise), ajoute leurs adresses connues aux destinataires et
+ * participants de la réunion (`meetings.get`), ajoute leurs adresses connues aux destinataires et
  * dit combien de participants n'ont pas d'adresse. Rien n'est gardé par l'écran ; rien ne part sans l'aperçu et l'accord.
  */
 import { call } from '../../api/client';
@@ -13,7 +13,7 @@ export function AddParticipants(props: { projectId: string; meetingId: string; v
   const detail = useQuery(
     () => call('meetings.get', { meetingId: props.meetingId }),
     [props.meetingId, props.projectId],
-    (n) => n.some((x) => x.entityId === props.meetingId || x.action.startsWith('access.') || x.entityKind.startsWith('access_')),
+    (n) => n.some((x) => x.entityId === props.meetingId),
   );
   const [notice, setNotice] = useState<string | null>(null);
   const participants = detail.data?.participants;

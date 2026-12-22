@@ -239,7 +239,7 @@ describe('suites-v2 — retour à « Mon travail » à la fermeture de la fiche 
 
   it('garde de source : `closeEditor` applique les deux règles pures, sans seconde copie ; aucune autre mention du retour dans la page', () => {
     const page = source('features/projects/ProjectPage.tsx');
-    const close = page.slice(page.indexOf('// Fiche ouverte par un lien direct puis fermée'), page.indexOf('// UI-10 : les repères mémorisés'));
+    const close = page.slice(page.indexOf('// Fiche ouverte par un lien direct puis fermée'), page.indexOf('// Lien profond arrivé pendant'));
     expect(close).toContain('myWorkReturnOf(route, projectId)');
     expect(close).toContain('closesToMyWork(editor, returnOf.current.itemId)');
     expect(close).not.toContain('route.returnTo');

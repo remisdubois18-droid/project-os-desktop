@@ -1,7 +1,7 @@
 /**
  * Récents (T9a) : un projet compte comme « ouvert » quand sa page s'affiche, une seule fois par ouverture. L'écriture n'a
  * lieu **que si l'ordre change** (un projet déjà premier ne réécrit rien) et jamais quand l'enregistrement est impossible
- * (aucun compte choisi). Rien n'est écrit dans le projet ni dans son Journal ; les récents ne changent aucun nombre.
+ * (favoris et récents non lus). Rien n'est écrit dans le projet ni dans son Journal ; les récents ne changent aucun nombre.
  */
 import { useEffect } from 'react';
 import { touchRecent } from '../../../core/domain/project-marks';

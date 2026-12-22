@@ -82,14 +82,10 @@ type UndoResult = {
   linesKept: string[];
   linesChanged: string[];
   linesWhy: string | null;
-  linesNoRight: boolean;
   linksRemoved: number;
   linkKept: string | null;
-  linkNoRight: boolean;
   envelope: { status: string; value?: number } | null;
 };
-type Rights = { effect: boolean; update: boolean; unlink: boolean; envelope: boolean };
-const ALL: Rights = { effect: true, update: true, unlink: true, envelope: true };
 const SAVING_KINDS = ['changes.released', 'changes.released_planned', 'changes.reallocated', 'changes.reallocated_to'];
 
 async function setup() {
@@ -119,7 +115,7 @@ async function report(app: BackendApp, def: MethodDefinition, projectId: string,
   const items = (await app.call('items.list', { projectId })) as Item[];
   const row = computeChangeImpacts(def, CHANGES, items).rows.find((r) => r.id === changeId)!;
   const project = (await app.call('projects.get', { id: projectId })).project;
-  const preview = (B.budgetPreviewOf as AnyFn)(def as never, row as never, { value: project.fields.enveloppe_budgetaire, rev: project.rev, canRaise: true } as never) as {
+  const preview = (B.budgetPreviewOf as AnyFn)(def as never, row as never, { value: project.fields.enveloppe_budgetaire, rev: project.rev } as never) as {
     amount: number;
     envelope: { kind: string; field?: string; before?: number; after?: number };
     projectRev: number;
@@ -132,14 +128,14 @@ async function report(app: BackendApp, def: MethodDefinition, projectId: string,
   return out.line!;
 }
 
-/** Aperçu de l'effet comme l'écran : lignes lues par le compte (`items.list`), seule valeur du champ d'enveloppe de la fiche, droit lu. */
-async function savingPreview(app: BackendApp, def: MethodDefinition, projectId: string, changeId: string, canRelease = true) {
+/** Aperçu de l'effet comme l'écran : lignes lues (`items.list`), seule valeur du champ d'enveloppe de la fiche. */
+async function savingPreview(app: BackendApp, def: MethodDefinition, projectId: string, changeId: string) {
   const items = (await app.call('items.list', { projectId })) as Item[];
   const row = computeChangeImpacts(def, CHANGES, items).rows.find((r) => r.id === changeId)!;
   const project = (await app.call('projects.get', { id: projectId })).project;
   const s = (B.budgetReportSetup as (d: MethodDefinition) => Setup)(def);
   const value = (B.envelopeValueOf as AnyFn)(s as never, project as never);
-  return (B.savingPreviewOf as AnyFn)(def as never, row as never, items as never, { value, rev: project.rev, canRelease } as never) as SavingPreview;
+  return (B.savingPreviewOf as AnyFn)(def as never, row as never, items as never, { value, rev: project.rev } as never) as SavingPreview;
 }
 const writeOf = (projectId: string, p: SavingPreview, choice: string, src: string, dst = '', lowerPlanned = false) =>
   (B.savingWriteOf as AnyFn)(projectId as never, p as never, choice as never, src as never, dst as never, lowerPlanned as never) as WriteOf;
@@ -147,7 +143,7 @@ const apply = (w: WriteOf) => {
   if (!w.ok) throw new Error(w.why);
   return (B.applySavingEffect as AnyFn)(call as never, w.write as never) as Promise<Outcome>;
 };
-const undo = (out: Outcome, rights: Rights = ALL) => (B.undoSavingEffect as AnyFn)(call as never, out.undo as never, rights as never) as Promise<UndoResult>;
+const undo = (out: Outcome) => (B.undoSavingEffect as AnyFn)(call as never, out.undo as never) as Promise<UndoResult>;
 const plain = (t: string) => t.replace(/[\u00a0\u202f]/g, ' ');
 /** Écriture d'un effet valide (l'essai échoue sinon). */
 const writeIn = (w: WriteOf): never => {
@@ -174,13 +170,13 @@ async function decisionsOf(app: BackendApp, def: MethodDefinition, projectId: st
   return (B.budgetDecisionsOf as AnyFn)(s as never, approved as never, items as never, reported as never, saving as never) as BudgetDecision[];
 }
 /** État du bouton de l'écran pour une économie (même aide que `BudgetReportSection`). */
-async function offerOf(app: BackendApp, def: MethodDefinition, projectId: string, changeId: string, rights: Rights | null) {
+async function offerOf(app: BackendApp, def: MethodDefinition, projectId: string, changeId: string) {
   const items = (await app.call('items.list', { projectId })) as Item[];
   const reported = await (L.loadReportedLinks as (p: string) => Promise<Link[] | null>)(projectId);
   const saving = await (L.loadSavingLinks as (p: string) => Promise<Link[] | null>)(projectId);
-  const p = await savingPreview(app, def, projectId, changeId, rights?.envelope ?? false);
+  const p = await savingPreview(app, def, projectId, changeId);
   const s = (B.budgetReportSetup as (d: MethodDefinition) => Setup)(def);
-  return (B.savingOfferOf as AnyFn)({ setup: s, rights, writable: true, items, reported, saving, changeId, preview: p } as never) as { kind: string; text?: string };
+  return (B.savingOfferOf as AnyFn)({ setup: s, writable: true, items, reported, saving, changeId, preview: p } as never) as { kind: string; text?: string };
 }
 
 async function scenario() {
@@ -211,7 +207,7 @@ describe('Libérer (D-290) : baisse de l’enveloppe ; le prévu de la ligne seu
       ['B-1', 2000, true],
       ['B-2', 1000, true],
     ]);
-    expect((await offerOf(app, def, projectId, economie.id, ALL)).kind).toBe('offered');
+    expect((await offerOf(app, def, projectId, economie.id)).kind).toBe('offered');
     const w = writeOf(projectId, p, 'release', licences.id);
     expect(((B.savingPreviewSentences as AnyFn)(writeIn(w), '€' as never) as string[]).map(plain)).toEqual([
       'Enveloppe : 11 000,00 € → 10 500,00 €',
@@ -235,23 +231,21 @@ describe('Libérer (D-290) : baisse de l’enveloppe ; le prévu de la ligne seu
       ['planned', 2000, 3000, 1000, 1000, 0],
       ['envelope', 10000, 10500, 500, null, null],
     ]);
-    expect((await offerOf(app, def, projectId, economie.id, ALL)).kind).toBe('done');
+    expect((await offerOf(app, def, projectId, economie.id)).kind).toBe('done');
     const u = await undo(out);
     expect(u).toEqual({
       linesRestored: [],
       linesKept: [],
       linesChanged: [],
       linesWhy: null,
-      linesNoRight: false,
       linksRemoved: 1,
       linkKept: null,
-      linkNoRight: false,
       envelope: { status: 'restored', value: 11000 },
     });
     expect(plain((B.savingUndoSentence as AnyFn)(u as never, '€' as never) as string)).toBe('Effet de l’économie annulé. Trace retirée. Enveloppe remise à 11 000,00 €.');
     expect(await envelopeOf(app, projectId)).toBe(11000);
     expect(await savingLinksOf(app, projectId)).toEqual([]);
-    expect((await offerOf(app, def, projectId, economie.id, ALL)).kind).toBe('offered');
+    expect((await offerOf(app, def, projectId, economie.id)).kind).toBe('offered');
   });
 
   it('case cochée : enveloppe 11 000 → 10 500, Licences 2 000 → 1 500, deux traces ; budget sans ligne nouvelle ni négatif ; décisions, écarts ; Annuler remet tout', async () => {
@@ -297,7 +291,7 @@ describe('Libérer (D-290) : baisse de l’enveloppe ; le prévu de la ligne seu
     ]);
 
     // Un second effet est refusé tant que la trace existe.
-    const offer = await offerOf(app, def, projectId, economie.id, ALL);
+    const offer = await offerOf(app, def, projectId, economie.id);
     expect(offer.kind).toBe('done');
     expect(offer.text).toBe('Effet déjà posé (économie libérée : B-1) : un second effet est refusé tant que cette trace existe. Limite : deux postes peuvent poser le même effet avant synchronisation.');
 
@@ -307,10 +301,8 @@ describe('Libérer (D-290) : baisse de l’enveloppe ; le prévu de la ligne seu
       linesKept: [],
       linesChanged: [],
       linesWhy: null,
-      linesNoRight: false,
       linksRemoved: 2,
       linkKept: null,
-      linkNoRight: false,
       envelope: { status: 'restored', value: 11000 },
     });
     expect(plain((B.savingUndoSentence as AnyFn)(u as never, '€' as never) as string)).toBe('Effet de l’économie annulé : prévu de B-1 remis à 2 000,00 €. Traces retirées. Enveloppe remise à 11 000,00 €.');
@@ -318,7 +310,7 @@ describe('Libérer (D-290) : baisse de l’enveloppe ; le prévu de la ligne seu
     expect(await plannedOf(app, licences.id)).toBe(2000);
     expect(await savingLinksOf(app, projectId)).toEqual([]);
     expect((await decisionsOf(app, def, projectId))[1]!.effect).toEqual({ kind: 'saving' });
-    expect((await offerOf(app, def, projectId, economie.id, ALL)).kind).toBe('offered');
+    expect((await offerOf(app, def, projectId, economie.id)).kind).toBe('offered');
   });
 });
 
@@ -460,7 +452,7 @@ describe('pannes', () => {
       ['envelope', 10000, 10500, 500, null, null],
     ]);
     // Second effet refusé : ni bouton, ni seconde baisse de l'enveloppe (10 500 → 10 000).
-    const offer = await offerOf(app, def, projectId, economie.id, ALL);
+    const offer = await offerOf(app, def, projectId, economie.id);
     expect(offer).toEqual({ kind: 'done', text: expect.stringContaining('Effet déjà posé (économie libérée : B-1)') });
     expect(await envelopeOf(app, projectId)).toBe(10500);
 
@@ -468,7 +460,7 @@ describe('pannes', () => {
     expect(u).toMatchObject({ linesRestored: [], linksRemoved: 1, envelope: { status: 'restored', value: 11000 } });
     expect(await envelopeOf(app, projectId)).toBe(11000);
     expect(await savingLinksOf(app, projectId)).toEqual([]);
-    expect((await offerOf(app, def, projectId, economie.id, ALL)).kind).toBe('offered');
+    expect((await offerOf(app, def, projectId, economie.id)).kind).toBe('offered');
   });
 
   it('Annuler après un changement de la ligne : ligne, traces et enveloppe gardées, c’est dit', async () => {
@@ -528,7 +520,7 @@ describe('pannes', () => {
     expect((await decisionsOf(app, def, projectId))[1]!.effect).toMatchObject({ kind: 'reallocated', from: ['B-1'], to: [] });
     // Prévu 2 000 → 2 500 : la hausse (+1 000) et la source baissée sans cible (−500) l'expliquent ; rien sans décision.
     expect((await variancesOf(app, def, projectId))[0]).toEqual(['planned', 2000, 2500, 500, 500, 0]);
-    expect((await offerOf(app, def, projectId, economie.id, ALL)).kind).toBe('done');
+    expect((await offerOf(app, def, projectId, economie.id)).kind).toBe('done');
     const u = await undo(out);
     expect(u).toMatchObject({ linesRestored: [{ ref: 'B-1', value: 2000 }], linksRemoved: 1 });
     expect(await plannedOf(app, licences.id)).toBe(2000);

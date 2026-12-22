@@ -21,9 +21,8 @@ const ready: LocalEngineState = { state: 'ready', detail: '', configId: 'cfg1' }
 const base = (over: Partial<Props> = {}): Props => ({
   fileName: 'comite.wav',
   access: 'ok',
-  canWrite: true,
   showEngine: false,
-  engine: model.engineView(ready, true),
+  engine: model.engineView(ready),
   choices: [{ id: 'local', label: 'Sur ce poste', embedded: true }],
   choiceId: 'local',
   language: 'fr',

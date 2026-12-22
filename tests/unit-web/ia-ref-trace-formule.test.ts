@@ -46,7 +46,7 @@ describe('lecture des envois de demandes de formule', () => {
 });
 
 describe('relance 1 : erreur de lecture', () => {
-  const html = (runs: FormulaRun[] | null | 'unreadable') => renderToStaticMarkup(createElement(FormulaRunsTable, { runs }));
+  const html = (runs: FormulaRun[] | 'unreadable') => renderToStaticMarkup(createElement(FormulaRunsTable, { runs }));
 
   it('la lecture échoue : « unreadable », et le tableau dit une phrase courte sous son titre', async () => {
     broken = true;
@@ -63,7 +63,7 @@ describe('relance 1 : erreur de lecture', () => {
 });
 
 describe('tableau « Envois » du Studio', () => {
-  const html = (runs: FormulaRun[] | null) => renderToStaticMarkup(createElement(FormulaRunsTable, { runs }));
+  const html = (runs: FormulaRun[]) => renderToStaticMarkup(createElement(FormulaRunsTable, { runs }));
 
   it('mêmes colonnes que l’onglet Assistants ; dit « envois faits depuis ce poste » ; une ligne par envoi, la plus récente d’abord', () => {
     const markup = html(RUNS);
@@ -90,8 +90,7 @@ describe('tableau « Envois » du Studio', () => {
     expect(markup).toContain('<span class="providers-error">Échec : ');
   });
 
-  it('aucun envoi : dit ; compte sans le droit de les lire : rien n’est affiché', () => {
+  it('aucun envoi : dit', () => {
     expect(html([])).toContain('Aucun envoi.');
-    expect(html(null)).toBe('');
   });
 });

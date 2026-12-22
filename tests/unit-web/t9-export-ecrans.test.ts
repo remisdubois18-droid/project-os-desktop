@@ -1,8 +1,8 @@
 /**
  * T9c — rendu statique du panneau d'export et de la section de la page Partage (accessibilité vérifiée au rendu statique ; lecteur d'écran non essayé) :
- * l'avertissement « en clair » est AVANT le bouton dans l'ordre du document ; la section d'un espace d'équipe ne propose aucun bouton ; un balayage
+ * l'avertissement « en clair » est AVANT le bouton dans l'ordre du document ; la section n'a aucun bouton tant qu'aucun projet n'est choisi ; un balayage
  * statique prouve que le panneau n'appelle `projectfile.build` qu'après le choix de l'emplacement, avec `plain: true`, et qu'il n'ouvre aucun programme.
- * Le droit (`projectfile.build`) et le prêt sont lus sans trace : essayés sur l'API (`t9-export-api`) et dans l'e2e.
+ * Le prêt est essayé sur l'API (`t9-export-api`) et dans l'e2e.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -12,15 +12,9 @@ import { ExportProjectSection } from '../../src/renderer/components/ExportProjec
 const PANEL = Object.values(import.meta.glob('../../src/renderer/components/ExportProjectPanel.tsx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>)[0]!;
 
 describe('la section « Exporter un projet dans un fichier »', () => {
-  it('espace d’équipe : une phrase, jamais le bouton', () => {
-    const html = renderToStaticMarkup(createElement(ExportProjectSection, { projects: [], team: true }));
-    expect(html).toContain('Exporter un projet dans un fichier');
-    expect(html).toContain('Dans un espace d’équipe, un projet ne s’exporte pas dans un fichier');
-    expect(html).not.toContain('export-project-submit');
-    expect(html).not.toContain('Choisir l’emplacement et exporter');
-  });
-  it('droits pas encore lus : rien n’est affiché, aucun bouton', () => {
-    const html = renderToStaticMarkup(createElement(ExportProjectSection, { projects: [], team: false }));
+  it('aucun projet choisi : le choix du projet, aucun bouton', () => {
+    const html = renderToStaticMarkup(createElement(ExportProjectSection, { projects: [] }));
+    expect(html).toContain('Projet à exporter');
     expect(html).not.toContain('export-project-submit');
   });
 });
@@ -41,8 +35,7 @@ describe('balayage statique du panneau', () => {
     expect(PANEL).toContain('posprojet');
     expect(PANEL).not.toMatch(/'projectfile\.deposit'|'documents\.export/);
   });
-  it('le prêt est lu avant d’offrir l’export (V1 locale sans droits, D-428)', () => {
-    expect(PANEL).not.toContain('decisionFor');
+  it('le prêt est lu avant d’offrir l’export', () => {
     expect(PANEL).toMatch(/r\.role === 'gave' && r\.state === 'open'/);
   });
 });
