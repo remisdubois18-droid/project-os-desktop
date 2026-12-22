@@ -12,6 +12,7 @@ import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
 import { deplierPlusOptions } from './helpers/blocs-replies';
+import { fermerFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -127,7 +128,7 @@ test('listes à cocher : deux listes, cinq cases, « Cases 2/5 », renommer, dé
   await block.getByRole('checkbox', { name: 'Case « Envoyer le compte rendu »' }).click();
   await expect(block.getByRole('checkbox', { name: 'Case « Envoyer le compte rendu »' })).toBeChecked();
   await expect(dialog.getByTestId('checklist-counter')).toHaveText('2/5');
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(dialog).toBeHidden();
 
   // Le repère du tableau suit sans recharger ; la carte B n'en a pas ; la mise en page de la carte vide ne bouge pas.
@@ -148,7 +149,7 @@ test('listes à cocher : deux listes, cinq cases, « Cases 2/5 », renommer, dé
   await card(page, 'A-2').locator('.kanban-card-open').click();
   await expect(dialog.getByTestId('checklist-block')).toContainText('Aucune case');
   await expect(dialog.locator('[data-checklist-list]')).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(dialog).toBeHidden();
 
   // Copier la carte : les deux listes sont reprises avec leur titre, toutes les cases décochées.
@@ -156,7 +157,7 @@ test('listes à cocher : deux listes, cinq cases, « Cases 2/5 », renommer, dé
   await deplierPlusOptions(dialog); // NOV-17 (audit du 21/12) : copier sous « Plus d’options »
   await dialog.getByTestId('card-reuse-copy').click();
   await expect(page.getByTestId('card-reuse-status')).toContainText('Élément copié : A-3');
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(cases(page, 'A-3')).toContainText('Cases 0/5');
   await expect(cases(page, 'A-1')).toContainText('Cases 2/5');
   const copy = (await api<{ id: string; ref: string }[]>(page, 'items.list', { projectId: (await api<{ id: string; name: string }[]>(page, 'projects.list', {}))[0]!.id })).find((i) => i.ref === 'A-3')!;
@@ -175,6 +176,6 @@ test('listes à cocher : deux listes, cinq cases, « Cases 2/5 », renommer, dé
   await card(page, 'A-1').locator('.kanban-card-open').click();
   await expect(page.getByRole('dialog').getByTestId('checklist-counter')).toHaveText('2/5');
   await expect(page.getByRole('dialog').getByRole('checkbox', { name: 'Case « Réserver la salle »' })).toBeChecked();
-  await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(page.getByRole('dialog'));
   await app.close();
 });
