@@ -338,10 +338,20 @@ html body .link-button,
 html body .help summary {
   min-height: 24px;
 }
+/* Une seule ligne de réglages à 1280 px malgré des choix plus hauts : elle passe sous le bouton « Frise / Gantt », qui flotte à
+   droite, au lieu de se serrer à côté ; la marge de chaque choix remplace l'écart qui les séparait. */
+html body .timeline-controls {
+  clear: right;
+}
+html body .timeline-radios {
+  align-items: center;
+  gap: 0;
+}
 html body .timeline-radio {
   align-items: center;
+  gap: 3px;
   min-height: 32px;
-  padding: 2px 8px;
+  padding: 2px 3px;
   border-radius: 8px;
   cursor: pointer;
 }

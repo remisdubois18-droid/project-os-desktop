@@ -60,8 +60,12 @@ async function preparer(): Promise<{ app: ElectronApplication; page: Page }> {
 }
 
 const haut = async (page: Page, selecteur: string): Promise<number> => (await page.locator(selecteur).first().boundingBox())!.y;
+/** Style calculé du premier élément trouvé. L'élément est attendu : un onglet affiche son titre avant que ses lignes soient lues. */
 const style = (page: Page, selecteur: string, propriete: string): Promise<string> =>
-  page.evaluate(`getComputedStyle(document.querySelector(${JSON.stringify(selecteur)})).getPropertyValue(${JSON.stringify(propriete)})`);
+  page
+    .locator(selecteur)
+    .first()
+    .evaluate((e, p) => (globalThis as unknown as { getComputedStyle(x: unknown): { getPropertyValue(n: string): string } }).getComputedStyle(e).getPropertyValue(p), propriete);
 
 /** Nom de la commande qui a le focus (libellé, sinon texte). */
 const ACTIF = `(() => { const e = document.activeElement; return (e.getAttribute('aria-label') || e.textContent || '').trim(); })()`;
