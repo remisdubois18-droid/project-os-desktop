@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { PROJECT_FILE_EXTENSION, PROJECT_FILE_LIMITS, type ProjectFileHeader, type ProjectFileReason } from '../../core/contracts/project-file';
 import { isListableName, parseProjectFileHeader } from '../../core/domain/project-file';
 import { isProgramFile } from '../../core/documents/program-files';
-import { openRegularFile, type OpenInternals, type OpenRefusal } from '../util/open-regular';
+import { openRegularFile, type OpenInternals, type OpenRefusal } from '../modules/projectfile/read';
 import { reservedChanged, RESERVED_IO, type ReservedIdentity, type ReservedIo } from './reserved';
 import type { Tick } from './tick';
 
