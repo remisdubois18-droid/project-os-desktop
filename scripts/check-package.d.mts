@@ -29,6 +29,8 @@ export const FREE_SOFTWARE_NOTICE: string;
 export function inspectFreeSoftwareNotice(resourcesDir: string, required?: boolean): string[];
 /** Avis de licence et liste des composants livrés (EFC-06, EFC-13) : présents, au contenu de `built` (dist/ par défaut), aucun fichier hors liste. */
 export function inspectComponentsList(dir: string, built?: string): string[];
+/** Java et moteur de transcription du paquet, comparés au relevé d'empreintes de son app.asar (V-21). */
+export function inspectShippedPins(dir: string): string[];
 /** Bibliothèque sherpa-onnx livrée sous Windows : construction sans synthèse de la parole, à l'octet. */
 export function inspectSherpaLibrary(engine: string, library?: { name: string; sha256: string }): string[];
 /** Options de `inspectExtraResources` (garde SEC-H-3) : `win` paquet Windows (sherpa-onnx exigé), `required` moteur

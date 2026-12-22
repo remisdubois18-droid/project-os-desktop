@@ -27,7 +27,7 @@ import { cleanStalePreviews } from '../backend/modules/documents/conversions';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
 import { CloseFlush } from './close-flush';
 import { LOCK_TICK_MS, ShelterRequest, WorkspaceLock } from './workspace-lock';
-import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, measureIpcBytes, nativeModuleProblem, packagedLaunchRefusal, pageRequestRefused, weakeningSwitchesPresent } from './trust';
+import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, measureIpcBytes, nativeModuleProblem, noNetworkProxy, packagedLaunchRefusal, pageRequestRefused, weakeningSwitchesPresent } from './trust';
 import { handleInterface, INTERFACE_SCHEME_PRIVILEGES, interfaceUrl } from './interface-protocol';
 import { adoptFileStorage, hasBrowserStorage } from './interface-storage';
 import { choosePublicDisplay, describeDisplays, isMainWindowSender, parseDisplayRequest, parsePublicState, planDisplayChange, PUBLIC_KEY_EVENT, PUBLIC_SCREEN_METHODS, PUBLIC_STATE_CHANNEL, PublicScreenRelay, publicScreenMode, publicWindowKey, type DisplayChoice, type PublicPlacement } from './public-screen';
@@ -282,6 +282,8 @@ function openPublicWindow(): void {
   // SEC-N01 (D-396), SAP-11 : la page de l'écran public et ses fichiers, servis par `app:` ; aucun fichier du poste, aucun réseau.
   handleInterface(ses, INTERFACE_DIR, 'public.html');
   ses.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !isTrustedSender(details.url) }));
+  // WebRTC compris, UDP et TCP (SAP-10) : posé avant le chargement de la page, en fin de fonction.
+  const networkCut = ses.setProxy(noNetworkProxy(DEV_ORIGIN));
   const target = mainWindow ? choosePublicDisplay(screen.getAllDisplays(), screen.getDisplayMatching(mainWindow.getBounds()).id, preferredDisplay) : null;
   publicPlacement = { ecran: target ? target.id : null, replie: false };
   const win = new BrowserWindow({
@@ -339,8 +341,9 @@ function openPublicWindow(): void {
     }
     sendPublicState();
   });
-  if (DEV_ORIGIN !== null) void win.loadURL(`${DEV_ORIGIN}/public.html`);
-  else void win.loadURL(interfaceUrl('public.html'));
+  void networkCut.then(() => {
+    if (!win.isDestroyed()) return win.loadURL(DEV_ORIGIN !== null ? `${DEV_ORIGIN}/public.html` : interfaceUrl('public.html'));
+  });
 }
 
 /** Écrans du poste pour le choix de l'écran de projection (B-4, L2bis-D2) ; aucune fenêtre principale : liste vide. */
@@ -545,7 +548,7 @@ function createWindow(): void {
     if (!isTrustedSender(e.url)) e.preventDefault();
   });
   // WebRTC : la fenêtre n'en a pas l'usage (le micro passe par getUserMedia) ; aucun échange UDP hors d'un proxy, comme
-  // l'écran public et les extensions (SEC-A-4, SAP-10).
+  // l'écran public et les extensions (SEC-A-4, SAP-10) ; le TCP est coupé par le proxy de la session (`noNetworkProxy`).
   wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
   // Écran rechargé ou tombé en plein geste (lot atomique, D-314) : le lot ouvert est annulé, l'écran rechargé n'attend pas.
   wc.on('did-start-loading', () => backend?.abortOpenBatch());
@@ -695,10 +698,12 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
     // SEC-N01 (D-396), SAP-10, SAP-11 : la fenêtre ne lit aucun fichier du poste (`file:`) et n'a besoin d'aucun réseau. Ce
     // filtre de la session coupe toute autre adresse que celles de l'interface, quelle que soit la façon de lire (fetch,
     // XMLHttpRequest, image, police, cadre), en plus de la règle de contenu de la page. Toute lecture de fichier passe par la
-    // partie locale, qui contrôle le chemin. Les requêtes du processus principal (mises à jour) n'ont ni cadre ni origine.
+    // partie locale, qui contrôle le chemin.
     session.defaultSession.webRequest.onBeforeRequest((details, callback) =>
       callback({ cancel: pageRequestRefused(details.url, details.webContentsId !== undefined || details.initiatorOrigin !== undefined, trustContext) }),
     );
+    // WebRTC échappe à ce filtre (SAP-10) : le réseau de la session est coupé, UDP et TCP, avant la première fenêtre.
+    await session.defaultSession.setProxy(noNetworkProxy(DEV_ORIGIN));
     // Clé du poste (D-331) : ouverte ici par la protection du système (DPAPI sous Windows), remise à la partie locale qui en
     // chiffre les secrets du poste et les clés des espaces gardées ici (`station-cipher.ts`).
     const stationKey = loadStationKey(app.getPath('userData'), safeStorageCipher(safeStorage, process.platform));

@@ -22,6 +22,7 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { LOCAL_STT_MODEL_ARCHIVE, LOCAL_STT_MODEL_MANIFEST, type LocalSttModelArchive, type LocalSttModelFile } from '../../../core/providers/localStt';
 import { runExternal } from '../../util/external-process';
+import { fileIdentity, sha256OfFile } from '../../util/shipped-files';
 
 /** Sous-dossier des réglages du poste qui reçoit le modèle. */
 export const STATION_MODEL_SUBDIR = join('transcription', 'whisper-small');
@@ -70,22 +71,8 @@ export function stationModelReady(settingsDir: string): boolean {
   }
 }
 
-async function sha256Of(path: string): Promise<string> {
-  const h = createHash('sha256');
-  await pipeline(createReadStream(path), async function* (chunks: AsyncIterable<Buffer>) {
-    for await (const c of chunks) h.update(c);
-  });
-  return h.digest('hex');
-}
-
 /** Fichiers déjà relus pendant ce lancement : identité (taille, dates, numéro) au moment du contrôle conforme. */
 const verified = new Map<string, string>();
-
-/** Identité d'un fichier : tant qu'elle ne change pas, son empreinte n'est pas recalculée. */
-function fileIdentity(path: string): string {
-  const s = statSync(path);
-  return `${s.size}:${s.mtimeMs}:${s.ctimeMs}:${s.ino}`;
-}
 
 export interface ModelProblem {
   /** `modified` : absent, taille ou empreinte différente. `unreadable` : fichier retenu ou illisible pour l'instant. */
@@ -103,12 +90,12 @@ export async function verifiedModelProblem(dir: string, manifest: readonly Local
     const path = join(dir, f.name);
     for (let attempt = 0; ; attempt++) {
       try {
-        const identity = fileIdentity(path);
+        const identity = await fileIdentity(path);
         if (verified.get(path) === identity) break;
         verified.delete(path);
-        if (statSync(path).size !== f.bytes || (await sha256Of(path)) !== f.sha256) return { kind: 'modified', file: f.name };
+        if (statSync(path).size !== f.bytes || (await sha256OfFile(path)) !== f.sha256) return { kind: 'modified', file: f.name };
         // Date changée pendant la lecture : contenu bon, mais à relire la prochaine fois.
-        if (fileIdentity(path) === identity) verified.set(path, identity);
+        if ((await fileIdentity(path)) === identity) verified.set(path, identity);
         break;
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { kind: 'modified', file: f.name };
@@ -307,7 +294,7 @@ async function receiveArchive(doFetch: typeof fetch, archive: LocalSttModelArchi
   if (r.code !== 0) throw new LocalModelError('io', 'L’archive de secours du modèle n’a pas pu être décompressée. Vérifiez la place libre, puis réessayez, ou copiez le modèle depuis un dossier.');
   for (const f of manifest) {
     const from = join(work, archive.folder, f.name);
-    const conforming = existsSync(from) && lstatSync(from).isFile() && statSync(from).size === f.bytes && (await sha256Of(from)) === f.sha256;
+    const conforming = existsSync(from) && lstatSync(from).isFile() && statSync(from).size === f.bytes && (await sha256OfFile(from)) === f.sha256;
     if (!conforming) throw new LocalModelError('integrity', `${f.name} : contenu différent du modèle attendu (taille ou empreinte), refusé.`);
     await renameRetry(from, join(staged, f.name));
   }
@@ -403,7 +390,7 @@ export function importModel(settingsDir: string, chosen: string, onProgress: Mod
           if (signal.aborted) throw new LocalModelError('cancelled', 'Copie annulée : rien n’a été gardé.');
           throw new LocalModelError('io', `Copie impossible de ${f.name} : ${e instanceof Error ? e.message : String(e)}`);
         }
-        if (statSync(to).size !== f.bytes || (await sha256Of(to)) !== f.sha256) throw new LocalModelError('integrity', `${f.name} : contenu différent du modèle attendu (empreinte), refusé. Le dossier contient peut-être une autre version du modèle.`);
+        if (statSync(to).size !== f.bytes || (await sha256OfFile(to)) !== f.sha256) throw new LocalModelError('integrity', `${f.name} : contenu différent du modèle attendu (empreinte), refusé. Le dossier contient peut-être une autre version du modèle.`);
       }
       await install(settingsDir, staged, 'copie depuis un dossier', manifest, signal);
       return { bytes: total };

@@ -3,7 +3,7 @@
  * certificats du système, comme le navigateur), confirmation native, contrôle de la signature Windows, lancement détaché de
  * l'installateur. Le reste du parcours est dans `updater.ts`, sans Electron.
  */
-import { dialog, net, type BrowserWindow, type IncomingMessage } from 'electron';
+import { dialog, net, session, type BrowserWindow, type IncomingMessage, type Session } from 'electron';
 import { execFile, spawn } from 'node:child_process';
 import { join } from 'node:path';
 import type { WindowsSignature } from './updater';
@@ -12,6 +12,12 @@ import type { WindowsSignature } from './updater';
 const MANIFEST_TIMEOUT_MS = 30_000;
 /** Délai maximal du téléchargement de l'installateur. */
 const INSTALLER_TIMEOUT_MS = 60 * 60_000;
+
+/**
+ * Session des mises à jour, en mémoire, sans aucune page : elle suit le proxy du poste, alors que le réseau de la session de
+ * l'interface est coupé (SAP-10, `noNetworkProxy`).
+ */
+const updateSession = (): Session => session.fromPartition('pos-mises-a-jour', { cache: false });
 
 /** Nombre maximal de redirections suivies (page de téléchargement → stockage). */
 const MAX_REDIRECTS = 5;
@@ -25,7 +31,7 @@ function httpsGet(url: string, timeoutMs: number): Promise<IncomingMessage> {
   return new Promise((resolve, reject) => {
     let redirects = 0;
     let settled = false;
-    const request = net.request({ url, method: 'GET', redirect: 'manual', cache: 'no-store', useSessionCookies: false });
+    const request = net.request({ url, method: 'GET', session: updateSession(), redirect: 'manual', cache: 'no-store', useSessionCookies: false });
     const timer = setTimeout(() => fail(new Error('délai dépassé')), timeoutMs);
     const fail = (e: Error) => {
       if (settled) return;

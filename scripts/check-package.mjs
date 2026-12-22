@@ -19,6 +19,7 @@ import { constants, existsSync, openSync, readFileSync, readSync, closeSync, fst
 import { basename, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { COMPONENTS_FILE, NOTICES_FILE, componentsListProblems, declaredPaths } from './composants-livres.mjs';
+import { PINS_FILE, pinsProblems } from './empreintes-composants.mjs';
 import { inspectOneComponent, oneManifestPins } from './one-manifest-pins.mjs';
 import { MODEL_FILES, SHERPA_WINDOWS } from './fetch-local-stt.mjs';
 
@@ -576,6 +577,31 @@ export function inspectComponentsList(dir, built = fileURLToPath(new URL('../dis
   return problems;
 }
 
+/** Contenu d'un fichier de app.asar, ou `null`. */
+function readAsarFile(asarPath, path) {
+  const file = listAsar(asarPath).files.find((f) => f.path === path);
+  if (!file || file.offset === null) return null;
+  const buf = Buffer.alloc(file.size);
+  const fd = openSync(asarPath, 'r');
+  try { return readSync(fd, buf, 0, file.size, file.offset) === file.size ? buf : null; } finally { closeSync(fd); }
+}
+
+/**
+ * Java et moteur de transcription livrés (V-21 de l'audit du 21/12/2026) : le relevé d'empreintes de app.asar, que l'application
+ * installée relit avant de les lancer, doit être exactement celui des fichiers du paquet. Un écart rendrait ces fonctions
+ * indisponibles chez la personne : composant préparé après la construction, fichier signé ou filtré par l'empaquetage.
+ */
+export function inspectShippedPins(dir) {
+  const resources = join(dir, 'resources');
+  if (!['java', 'engine'].some((n) => existsSync(join(resources, n)))) return [];
+  const bytes = readAsarFile(join(resources, 'app.asar'), `dist/main/${PINS_FILE}`);
+  if (!bytes) return [`app.asar : dist/main/${PINS_FILE} absent (écrit par scripts/build.mjs).`];
+  let pins;
+  try { pins = JSON.parse(bytes.toString('utf8')); } catch { return [`app.asar : dist/main/${PINS_FILE} illisible.`]; }
+  const win = readdirSync(dir).some((n) => n.toLowerCase().endsWith('.exe'));
+  return pinsProblems(resources, pins, win ? 'win32-x64' : 'linux-x64');
+}
+
 /** Empreinte d'un gros fichier sans le charger en entier. */
 function sha256File(path) {
   const hash = createHash('sha256');
@@ -710,7 +736,7 @@ if (isEntryPoint(import.meta.url)) {
     const formatProblems = await inspectFormatResources(dir);
     // Do not let the general fingerprint pass open resources from an invalid format inventory.
     const unpackedProblems = formatProblems.length ? formatProblems : inspectUnpacked(dir, prints);
-    const problems = unpackedProblems.length ? unpackedProblems : inspectComponentsList(dir);
+    const problems = unpackedProblems.length ? unpackedProblems : [...inspectComponentsList(dir), ...inspectShippedPins(dir)];
     if (problems.length) {
       failed = true;
       console.error(`Paquet ${dir} refusé :\n- ${problems.join('\n- ')}`);
