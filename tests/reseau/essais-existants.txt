@@ -1,0 +1,12 @@
+# Essais existants rejoués avec leur dossier temporaire sur un vrai partage réseau (flux « Essai dossier partagé »).
+tests/integration/documents-dossier-partage.test.ts
+tests/integration/documents-dossier-poste-neuf.test.ts
+tests/integration/d234-changement-dossier.test.ts
+tests/integration/backup-dossier-documents.test.ts
+tests/integration/f1b-depot.test.ts
+tests/integration/f1b-liste.test.ts
+tests/integration/f1b-reprise.test.ts
+tests/integration/f2-depot.test.ts
+tests/integration/f2-dossier-reserve.test.ts
+tests/integration/f3b-deux-postes.test.ts
+tests/integration/workspace-lock.test.ts
