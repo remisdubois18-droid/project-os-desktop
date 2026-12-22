@@ -8,7 +8,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { COPY_HOOKS } from '../../src/backend/modules/projectfolder/files-io';
+import { COPY_HOOKS } from '../../src/backend/shared/files-io';
 import { projectFoldersOf } from '../../src/backend/workspace/project-folders';
 import { PROJECT_FOLDER_MARKER } from '../../src/core/contracts/project-folder';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';

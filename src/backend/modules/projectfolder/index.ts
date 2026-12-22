@@ -4,16 +4,14 @@
  */
 import type { ProjectfolderApi } from '../../../core/contracts/api/projectfolder';
 import { attachProjectFolders } from '../../workspace/project-folders';
+import { inBackground } from '../../shared/call-place';
+import { sharedFolders } from '../../shared/folders';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
-import { LocationGate } from './location';
 import { projectfolderMigrations } from './migrations';
 import { ProjectFolderService } from './service';
 
-/** Un seul pour tout le processus : les fils du disque sont communs à tous les Espaces de travail ouverts tour à tour. */
-const gate = new LocationGate();
-
-export const projectFolderService = (s: WorkspaceSession): ProjectFolderService => s.service('projectfolder', () => new ProjectFolderService(s, gate));
+export const projectFolderService = (s: WorkspaceSession): ProjectFolderService => s.service('projectfolder', () => new ProjectFolderService(s, sharedFolders));
 
 function createProjectfolderHandlers(ctx: ModuleContext): Handlers<keyof ProjectfolderApi & string> {
   const svc = () => projectFolderService(ctx.requireSession());
@@ -43,7 +41,7 @@ export const projectfolderModule: BackendModule = {
   onSessionOpen: (session) => {
     const service = projectFolderService(session);
     attachProjectFolders(session.db, service.access);
-    void service.atOpen().catch(() => undefined);
+    inBackground(() => void service.atOpen().catch(() => undefined));
   },
   purgeItemData: (session, { projectId, itemIds }) => {
     projectFolderService(session).purgeItems(projectId, itemIds);

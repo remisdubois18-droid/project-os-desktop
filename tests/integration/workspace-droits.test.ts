@@ -89,7 +89,7 @@ describe('création d’espace : droits POSIX et durabilité du manifeste (SEC-D
     expect(mkdirOf(files)).toMatchObject({ mode: 0o700 });
     expect(calls.chmod).toContainEqual([manifest, 0o600]);
     // SEC-D-9 : le manifeste est synchronisé sur le disque avant publication (writeFileAtomic).
-    const fd = calls.opened.find(([, p]) => p === `${manifest}${TEMP_SUFFIX}`)?.[0];
+    const fd = calls.opened.find(([, p]) => p.startsWith(`${manifest}.`) && p.endsWith(TEMP_SUFFIX))?.[0];
     expect(fd, 'le manifeste est passé par le temporaire fsync').toBeDefined();
     expect(calls.fsync).toContainEqual([fd]);
 

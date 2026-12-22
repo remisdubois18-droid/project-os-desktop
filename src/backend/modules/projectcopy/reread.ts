@@ -1,16 +1,22 @@
 /** Relecture d'une copie posée dans un dossier : son en-tête seul, ou le fichier entier, déchiffré et recompté sans être gardé en mémoire. */
 import { createHash } from 'node:crypto';
 import { PosError } from '../../../core/contracts/errors';
-import { PROJECT_COPY_LIMITS, projectCopySignatureDomain, type ProjectSealedHeader } from '../../../core/contracts/project-copy';
+import { PROJECT_COPY_LIMITS, PROJECT_SEALED_CHUNK_BYTES, PROJECT_SEALED_HEADER_MAX_BYTES, projectCopySignatureDomain, type ProjectSealedHeader } from '../../../core/contracts/project-copy';
 import type { ProjectFileHeader } from '../../../core/contracts/project-file';
 import { parseProjectFileHeader } from '../../../core/domain/project-file';
 import { verifyHeaderSignature } from '../projectfile/signature';
-import { copyError } from './crypto';
+import { copyError, TAG_BYTES } from './crypto';
 import type { ProjectKeyring } from './key-file';
-import { openSealed, readSealedHeader } from './sealed-file';
-import type { AppDir } from './store';
+import { openSealed, readSealedHeader, sealedMaxBytes } from './sealed-file';
+import { isWaiting, type AppDir } from './store';
 
 const EOL = 0x0a;
+/** De quoi lire l'en-tête signé d'une copie : sa ligne en clair, puis deux blocs. */
+const START_BYTES = PROJECT_SEALED_HEADER_MAX_BYTES + 2 * (PROJECT_SEALED_CHUNK_BYTES + TAG_BYTES);
+
+async function* onePart(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
+  yield bytes;
+}
 
 export interface Reread {
   sealed: ProjectSealedHeader;
@@ -36,7 +42,7 @@ function headerOf(line: Uint8Array, ring: ProjectKeyring): ProjectFileHeader {
 export async function rereadCopy(dir: AppDir, name: string, ring: ProjectKeyring, whole: true, check?: () => void): Promise<WholeReread | null>;
 export async function rereadCopy(dir: AppDir, name: string, ring: ProjectKeyring, whole: false, check?: () => void): Promise<Reread | null>;
 export async function rereadCopy(dir: AppDir, name: string, ring: ProjectKeyring, whole: boolean, check: () => void = () => undefined): Promise<Reread | WholeReread | null> {
-  return dir.read(name, async (parts, size) => {
+  const use = async (parts: AsyncIterable<Uint8Array>, size: number): Promise<Reread | WholeReread> => {
     const file = createHash('sha256');
     const counted = (async function* () {
       for await (const part of parts) {
@@ -73,16 +79,17 @@ export async function rereadCopy(dir: AppDir, name: string, ring: ProjectKeyring
     }
     if (header === null || header.body.bytes !== bytes || header.body.sha256 !== body.digest('hex')) throw copyError('altered');
     return { sealed, header, size, sha256: file.digest('hex') };
-  });
+  };
+  if (whole) return dir.read(name, sealedMaxBytes(PROJECT_COPY_LIMITS.fileBytes), use);
+  const start = await dir.start(name, START_BYTES);
+  return start && use(onePart(start.bytes), start.size);
 }
 
-/** Le fichier a répondu, mais il n'est pas une copie que l'on puisse croire. Un serveur muet ou un Espace de travail fermé n'en dit rien. */
-export const isUnbelievable = (e: unknown): boolean =>
-  PosError.is(e) && !['WORKSPACE_NOT_OPEN', 'WORKSPACE_LOCKED'].includes(e.code) && (e.details as { cause?: unknown } | undefined)?.cause !== 'noAnswer';
+/** Le fichier a répondu, mais il n'est pas une copie que l'on puisse croire. Un dossier muet ou un Espace de travail fermé n'en dit rien. */
+export const isUnbelievable = (e: unknown): boolean => PosError.is(e) && !['WORKSPACE_NOT_OPEN', 'WORKSPACE_LOCKED'].includes(e.code) && !isWaiting(e);
 
 /** Première ligne, en clair, d'un fichier chiffré : à quel dossier et à quel projet il dit être. Sans clé, rien ne le prouve encore. */
-export const sealedHeaderOf = (dir: AppDir, name: string): Promise<ProjectSealedHeader | null> =>
-  dir.read(name, async (parts) => {
-    for await (const part of parts) return readSealedHeader(part).header;
-    throw copyError('notSealed');
-  });
+export async function sealedHeaderOf(dir: AppDir, name: string): Promise<ProjectSealedHeader | null> {
+  const start = await dir.start(name, PROJECT_SEALED_HEADER_MAX_BYTES);
+  return start && readSealedHeader(start.bytes).header;
+}

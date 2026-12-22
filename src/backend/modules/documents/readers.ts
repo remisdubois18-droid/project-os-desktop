@@ -29,6 +29,7 @@ import { isMpx, parseMpx, PLANNING_LIMITS, type PlanningLimits } from '../../../
 import { isMspdi, mspdiResourceTable, mspdiTaskTable, parseMspdi, type MspdiProject } from '../../../core/imports/mspdi';
 import { planningFromMpx } from '../../../core/formats/mspdi-writer';
 import type { FormatDeclaration } from '../../../core/formats/types';
+import { readRefusal } from '../../util/temp-files';
 import { checkNodeBudget, invalidPackage, parsePart, readCapacityError, readEntries, READ_TOOL_MAX_BYTES, type Entry } from './package';
 
 export interface DocumentReader {
@@ -48,8 +49,7 @@ function readBounded(file: string): Buffer {
     if (!st.isFile()) throw new PosError('VALIDATION', 'Le chemin indiqué n’est pas un fichier.', { path: file });
     size = st.size;
   } catch (e) {
-    if (PosError.is(e)) throw e;
-    throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: file });
+    throw readRefusal(e, file);
   }
   // Capacité du lecteur (`READ_TOOL_MAX_BYTES`), jamais celle du document (D-SD-5).
   if (size > READ_TOOL_MAX_BYTES) throw readCapacityError(size);

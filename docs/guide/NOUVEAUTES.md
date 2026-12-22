@@ -545,6 +545,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   d’autres services (Claude, ChatGPT, GLPI, Jira…) gardent leur nom.
 - Projet effacé définitivement : les bulletins de ses sondages anonymes encore ouverts sont maintenant effacés avec lui.
 - Copie d’une réunion reçue dans un ancien espace : le bouton « Récupérer » de ses pièces jointes est retiré, il ne pouvait plus marcher.
+- Dossier partagé coupé ou fichier ouvert ailleurs : le message dit maintenant ce qui se passe vraiment, et l’ancien fichier reste
+  intact. Après une coupure, vous pouvez enregistrer de nouveau sous le même nom.
+- Serveur de fichiers muet : la liste des projets, les réunions et la fermeture de Project OS n’attendent plus le contrôle du dossier
+  d’un projet. Ce dossier est dit « ne répond pas », puis redevient joignable sans relancer l’application.
 - Un projet rangé dans son propre dossier y garde aussi une copie complète : tâches, réunions, décisions. Elle se fait toute seule et ne se
   lit pas sans Project OS. La Fiche projet en donne la date, et dit quand elle attend.
 
