@@ -58,7 +58,7 @@ const DECLARED_EXCEPTIONS = [
   // Seul fichier de ce module à toucher au disque d'un dossier : c'est lui que le chantier `partage-coupe` (D-490) branchera.
   { from: 'backend/modules/projectcopy/store.ts', to: 'backend/modules/projectfolder/access.ts', names: ['FolderAccess', 'FolderRow'] },
   { from: 'backend/modules/projectcopy/store.ts', to: 'backend/modules/projectfolder/files-io.ts', names: ['contentOf', 'COPY_HOOKS', 'openFile', 'within'] },
-  { from: 'backend/modules/projectcopy/store.ts', to: 'backend/modules/projectfolder/marker.ts', names: ['codeOf', 'ensureDir', 'isAbsent', 'readSmall', 'temporaryIn'] },
+  { from: 'backend/modules/projectcopy/store.ts', to: 'backend/modules/projectfolder/marker.ts', names: ['codeOf', 'ensureDir', 'isAbsent', 'lstatOrNull', 'readSmall', 'temporaryIn'] },
   { from: 'backend/modules/projectcopy/store.ts', to: 'backend/modules/projectfolder/shared-folder-rules.ts', names: ['SHARED_FOLDER_RULES'] },
   // F2 (dépôt dans le dossier partagé) : le dépôt contrôle que le Dossier des documents est joignable et inscriptible par le contrôle
   // borné du module des documents, sans le recopier ; passage accordé le 2026-10-29 par ORCH (P-6).
