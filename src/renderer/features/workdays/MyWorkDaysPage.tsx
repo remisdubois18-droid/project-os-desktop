@@ -101,7 +101,7 @@ export function MyWorkDaysView(p: MyWorkDaysViewProps) {
         </p>
       )}
       <div className="workdays-actions">
-        <Button variant="primary" disabled={p.busy || !writable} onClick={p.onSave}>
+        <Button data-shortcut="save" variant="primary" disabled={p.busy || !writable} onClick={p.onSave}>
           Enregistrer les jours
         </Button>
         {p.saved && (

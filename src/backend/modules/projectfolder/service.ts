@@ -347,6 +347,7 @@ export class ProjectFolderService {
     return this.bounded(folder, async (expired) => {
       const late = () => refuseCause('noAnswer', folder);
       if (expired()) throw late();
+      this.access.requireOwned();
       const denied = await writeRefusal(folder);
       if (denied !== null) throw refuseCause(denied, folder);
       try {
@@ -357,6 +358,7 @@ export class ProjectFolderService {
         const present = await readMarker(folder);
         const same = expected === null ? present === null : present?.kind === 'ok' && present.marker.folderId === expected.folderId;
         if (!same) throw refuse('markerPresent', 'La fiche de ce dossier vient de changer. Recommencez.', { folder }, 'CONFLICT');
+        this.access.requireOwned();
         await writeMarker(folder, marker, { replace: expected !== null, expired });
         if (expired()) return;
         const written = await readMarker(folder);
@@ -540,7 +542,7 @@ export class ProjectFolderService {
     const { directory } = this.s.info;
     setImmediate(() => {
       for (const { path } of paths) {
-        if (this.s.isClosed) return;
+        if (this.s.isClosed || this.s.lockLost) return;
         // L'effacement a été annulé : la ligne est encore là.
         if (this.s.db.get('SELECT 1 AS x FROM project_folder_asides WHERE path = ?', path) !== undefined) continue;
         if (path.startsWith(`${SET_ASIDE_DIR}/`) && !path.split('/').includes('..')) removeQuietly(join(directory, ...path.split('/')));

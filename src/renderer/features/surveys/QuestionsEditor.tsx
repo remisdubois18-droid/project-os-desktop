@@ -263,7 +263,7 @@ export function QuestionsEditor({ survey, busy, onSave }: { survey: Survey; busy
         </div>
       )}
       <p className="survey-actions">
-        <Button variant="primary" type="submit" disabled={busy || !dirty}>
+        <Button data-shortcut="save" variant="primary" type="submit" disabled={busy || !dirty}>
           Enregistrer le brouillon
         </Button>
         {dirty && <span className="small muted">Modifications non enregistrées.</span>}

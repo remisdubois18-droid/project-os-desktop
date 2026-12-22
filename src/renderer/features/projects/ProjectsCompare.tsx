@@ -54,7 +54,7 @@ export function ProjectsCompare({ project, onClose }: { project: Project; onClos
       {comparison.loading && otherId && !c && <Spinner />}
       {c && (
         <div data-compare>
-          <table className="table">
+          <table aria-label="Comparaison des deux projets" className="table">
             <thead>
               <tr>
                 <th scope="col"> </th>

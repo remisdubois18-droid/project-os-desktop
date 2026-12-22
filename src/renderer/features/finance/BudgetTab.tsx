@@ -9,6 +9,7 @@
  * Étape 4d (D-271, réponse 14) : section « Dépassements » sous les alertes, repliée, historique lu à la demande (`BudgetOverrunSection.tsx`).
  * Sous-étape 4c-3 (D-274) : sous une ligne qui a des pièces d'achat liées, l'explication du module des achats et l'écart avec les montants saisis.
  */
+import { FoldAlerts } from '../../components/fold-alerts';
 import { OtherActions } from '../../components/OtherActions';
 import { HowComputed } from '../../components/MoreHelp';
 import { Fragment } from 'react';
@@ -29,7 +30,7 @@ import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import { BudgetChart } from './BudgetChart';
 import { BudgetExportButton } from './BudgetExportButton';
-import { BudgetOutlookResources } from './BudgetOutlookResources';
+import { BudgetOutlookResources, resourcesAlerts } from './BudgetOutlookResources';
 import { EarnedValueSection } from './EarnedValueSection';
 import {
   BUDGET_NOT_TRACKED,
@@ -85,7 +86,7 @@ function GroupTable({ title, groups, summary, testId }: { title: string; groups:
         <p className="muted small">Aucune ligne.</p>
       ) : (
         <div className="table-wrap">
-          <table className="table">
+          <table aria-label={title} className="table">
             <thead>
               <tr>
                 <th scope="col">{title.replace('Par ', '').replace(/^./, (c) => c.toUpperCase())}</th>
@@ -175,6 +176,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
       </div>
     );
 
+  const foldedAlerts = [...(s.outlook?.alerts ?? []), ...resourcesAlerts(s)];
   return (
     <div className="finance">
       <div className="finance-toolbar">
@@ -223,7 +225,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
           <p className="muted small">Aucune ligne budgétaire.</p>
         ) : (
           <div className="table-wrap">
-            <table className="table">
+            <table aria-label="Lignes du budget" className="table">
               <thead>
                 <tr>
                   <th scope="col">Réf.</th>
@@ -325,7 +327,11 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
       </section>
 
       <details className="finance-block finance-details" data-finance="detail-calculs">
-        <summary>Détail des calculs : indicateurs, prévision, graphiques et ventilations</summary>
+        <summary>
+          Détail des calculs : indicateurs, prévision, graphiques et ventilations
+          {/* V-19 : les alertes de prévision et du coût des ressources sont dans ce bloc, replié. */}
+          <FoldAlerts count={foldedAlerts.length} danger={foldedAlerts.some((a) => a.level === 'danger')} />
+        </summary>
         <div className="finance-kpis">
           {kpis.map((k) => (
             <section key={k.key} className="finance-kpi" aria-labelledby={`finance-kpi-${k.key}`} data-finance={`total-${k.key}`}>

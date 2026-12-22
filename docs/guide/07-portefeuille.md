@@ -16,7 +16,7 @@ Au-dessus du tableau, une **recherche** (nom ou code de projet) et des **filtres
 bloqués, Décisions en attente, Jalon dépassé, Dépassement de budget, Dépendances en conflit, chacun avec le nombre de
 projets concernés ; seuls les signaux présents sur au moins un projet sont proposés — restreignent l’affichage sans rien modifier. Le compteur reste explicite (« 3 projets affichés
 sur 12 ») et **Réinitialiser**, montré dès qu’un filtre est posé, rend la liste entière. Le détail complet (méthode, étape, risques, budget,
-dépendances, activité — une ligne par projet, douze colonnes) est replié sous **Détails par projet** ; la recherche
+dépendances, activité — une ligne par projet, douze colonnes) est replié sous **Détails par projet**, dont le titre dit combien de projets sont à surveiller ou en difficulté ; la recherche
 et les filtres s’y appliquent aussi.
 
 Dans la colonne **Budget** de ce détail, un projet dont une ligne a un payé au-delà du commandé qui n’est encore ni vu

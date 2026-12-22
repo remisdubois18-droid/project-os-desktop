@@ -65,7 +65,7 @@ function LateList({ items, unit }: { items: SharedContribution[]; unit: string }
 /** Bouton « Enregistrer » d'une capacité : inactif tant que la valeur ne change pas. */
 function SaveCapacityButton({ unchanged, disabled }: { id: string; unchanged: boolean; empty: boolean; disabled: boolean }) {
   return (
-    <Button type="submit" size="sm" disabled={disabled || unchanged}>
+    <Button data-shortcut="save" type="submit" size="sm" disabled={disabled || unchanged}>
       Enregistrer
     </Button>
   );
@@ -119,7 +119,7 @@ function GroupTable({
       </h3>
       <ErrorBanner error={error} title="Capacité non enregistrée." />
       <div className="table-wrap">
-        <table className="table portfolio-workload">
+        <table aria-label="Charge et capacité par personne" className="table portfolio-workload">
           <thead>
             <tr>
               <th scope="col">Ressource</th>

@@ -74,6 +74,12 @@ export class FolderAccess implements ProjectFolderAccess {
     if (this.s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', 'L’Espace de travail a été fermé pendant ce geste. Rouvrez-le, puis recommencez.');
   }
 
+  /** Avant chaque écriture hors transaction : l'Espace de travail est ouvert, et n'a pas été repris sur un autre poste. */
+  requireOwned(): void {
+    this.requireOpen();
+    this.s.requireLockOwned();
+  }
+
   /**
    * Écrit dans la base après une attente. Un travail de fond n'entre jamais dans une opération en plusieurs étapes de l'écran : si elle
    * était annulée, la base oublierait ce qui a été fait sur le disque.
@@ -98,8 +104,10 @@ export class FolderAccess implements ProjectFolderAccess {
 
   /* ------------------------------------------------------------------ Contrôles */
 
-  /** Contrôle demandé maintenant. `write` : avec l'essai d'écriture ; sinon le dernier essai connu reste valable. */
-  async probe(row: FolderRow, write: boolean): Promise<ProjectFolderCause | null> {
+  /** Contrôle demandé maintenant. `wanted` : avec l'essai d'écriture ; sinon le dernier essai connu reste valable. */
+  async probe(row: FolderRow, wanted: boolean): Promise<ProjectFolderCause | null> {
+    // Repris sur un autre poste : l'état se lit encore, sans rien essayer d'écrire.
+    const write = wanted && !this.s.lockLost;
     const key = `${row.folder_id}:${row.folder}:${write}`;
     const running = this.pending.get(key);
     if (running) return running;
@@ -209,7 +217,7 @@ export class FolderAccess implements ProjectFolderAccess {
   }
 
   backupDone(projects: readonly FolderBackupReport[]): void {
-    if (this.s.isClosed) return;
+    if (this.s.isClosed || this.s.lockLost) return;
     const now = this.s.now();
     this.s.tx(() => {
       for (const p of projects) this.s.db.run('UPDATE project_folders SET last_backup_at = ?, last_backup_taken = ? WHERE project_id = ?', now, p.taken ? 1 : 0, p.projectId);

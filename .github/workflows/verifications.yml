@@ -122,8 +122,7 @@ jobs:
       - name: Écran virtuel, bac à sable de Chromium, Electron et polices de l'interface
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends xvfb fonts-inter fonts-liberation fonts-noto-color-emoji
+          ./scripts/ci/installer-paquets.sh --actualiser --no-install-recommends xvfb fonts-inter fonts-liberation fonts-noto-color-emoji
           sudo cp scripts/ci/polices-ecran.conf /etc/fonts/conf.d/56-polices-ecran.conf
           fc-cache -f
           node scripts/ensure-electron.mjs

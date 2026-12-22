@@ -47,6 +47,7 @@ export async function clearFolder(access: FolderAccess, target: FolderTarget, fi
   const out: Cleared = { cause, left: [], edited: [], others: 0 };
   if (cause !== null) return out;
   for (const f of files) {
+    access.requireOwned();
     const path = join(target.folder, PROJECT_FOLDER_DIRS[f.dir], ...f.file_name.split('/'));
     try {
       if (f.sha256 !== null) {
@@ -64,6 +65,7 @@ export async function clearFolder(access: FolderAccess, target: FolderTarget, fi
     }
   }
   if (whole && out.left.length === 0) {
+    access.requireOwned();
     const reading = await readMarker(target.folder).catch(() => null);
     if (reading?.kind === 'ok' && isExpected(reading.marker, expected)) {
       await within(unlink(join(target.folder, PROJECT_FOLDER_MARKER))).catch(() => out.left.push(PROJECT_FOLDER_MARKER));
@@ -101,7 +103,7 @@ export function finishRemovals(access: FolderAccess): Promise<FolderRemovalRepor
 
 async function removeAll(access: FolderAccess): Promise<FolderRemovalReport[]> {
   const { s } = access;
-  if (s.isClosed) return [];
+  if (s.isClosed || s.lockLost) return [];
   const reports: FolderRemovalReport[] = [];
   for (const row of s.db.all<RemovalRow>('SELECT *, of_project AS project_id FROM project_folder_removals ORDER BY rowid')) {
     const done = await clearFolder(access, row, JSON.parse(row.files) as PlacedFile[], row.whole === 1);

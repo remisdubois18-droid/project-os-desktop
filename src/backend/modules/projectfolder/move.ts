@@ -181,6 +181,7 @@ export class FolderMoves {
         const name = freeName(wanted, taken);
         taken.add(nameKey(name));
         keep(name);
+        this.access.requireOwned();
         try {
           const copied = await copyChecked(source, temporaryIn(row.folder), this.inFolder(row, dir, name));
           if (copied === null) throw refuse('changing', 'Un document vient d’être déplacé ou effacé.');
@@ -272,6 +273,7 @@ export class FolderMoves {
         if (present?.sha256 !== now.sha256) {
           if (present !== null) await this.setAside(projectId, file.rel, target);
           this.put(projectId, { ...entry, state: 'planned' });
+          this.access.requireOwned();
           await mkdir(dirname(target), { recursive: true });
           const copied = await copyChecked(this.access.placeOf(file.rel)!.path, `${target}.${randomUUID()}${TEMP_SUFFIX}`, target);
           if (copied === null) throw refuse('changing', 'Un document vient d’être déplacé ou effacé.');
@@ -373,6 +375,7 @@ export class FolderMoves {
   /** Retire une copie que ce geste a faite, si elle est restée telle quelle. Un fichier déjà présent avant lui n'est jamais touché. */
   private async dropCopy(row: MoveRow, f: MoveFileRow): Promise<void> {
     const remove = async (path: string, sha256: string) => {
+      this.access.requireOwned();
       if ((await contentOf(path))?.sha256 === sha256) await within(unlink(path));
     };
     if (row.direction === 'back') await remove(this.inWorkspace(f.rel), f.sha256);

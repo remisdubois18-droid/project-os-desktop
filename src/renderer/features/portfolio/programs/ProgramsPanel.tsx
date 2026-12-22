@@ -98,7 +98,7 @@ function ProgramRow({ program, run, busy }: { program: PortfolioProgram; run: (f
             Nouveau nom du programme {program.name}
           </label>
           <input id={`prog-${program.id}`} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-          <Button size="sm" variant="primary" type="submit" disabled={busy || !name.trim()}>
+          <Button data-shortcut="save" size="sm" variant="primary" type="submit" disabled={busy || !name.trim()}>
             Enregistrer
           </Button>
           <Button size="sm" onClick={() => setName(null)}>
