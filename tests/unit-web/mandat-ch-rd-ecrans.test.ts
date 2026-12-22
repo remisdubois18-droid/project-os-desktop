@@ -590,7 +590,7 @@ describe('CH-RD-M : avis non modal d’une méthode non éligible', () => {
   it('bibliothèque seulement (version éligible non ajoutée à l’espace) : l’avis d’aujourd’hui, plus la phrase de l’administrateur', async () => {
     const r = reader([{ key: 'pret.etapes', version: '2.2.0', status: 'published' }], [e220]);
     const hint = await rf.readUpgradeHint(e220, r.read);
-    expect(hint).toBe('Une version plus récente de cette méthode est fournie avec Project OS : l’administrateur peut l’ajouter depuis « Méthodes prêtes à l’emploi… ».');
+    expect(hint).toBe('Une version plus récente de cette méthode est fournie avec Project OS : ajoutez-la depuis « Méthodes prêtes à l’emploi… ».');
     expect(r.calls).toEqual(['methods.list']);
     // Une version déjà dans l'espace mais dépréciée n'est pas une cible, et elle ne s'« ajoute » pas : rien de plus que l'avis.
     const dep = reader([{ key: 'pret.etapes', version: '2.3.0', status: 'deprecated' }], [e230]);

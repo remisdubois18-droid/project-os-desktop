@@ -206,7 +206,7 @@ de travail »), `link_ends` (reste du travail en équipe retiré).
 - Jours de travail : `workcal_team`, `workcal_team_days`, `workcal_team_rhythms`, `workcal_people`,
   `workcal_person_days`, `workcal_person_rhythms`.
 - Extensions : `extensions`, `extension_versions`, `extension_contributions`, `extension_policy`.
-- Réglages : `workspace_meta` ; préférences d'écran `ui_preferences`, `ui_team_templates`.
+- Réglages : `workspace_meta` ; préférences d'écran `ui_preferences`.
 
 **« Propre au poste » (58).** Elles sont dans la base de l'Espace de travail, mais ne partent jamais dans un fichier
 d'échange.
@@ -225,7 +225,7 @@ d'échange.
 - Extensions : `extension_grants`, `extension_runs`, `extension_calls`, `extension_schedule_state`.
 - Échange de projets : `project_relays` *(porte un projet)*, `project_signers`.
 - Divers : `actors`, `event_chain` (chaînage de l'historique), `board_models`, `survey_ballot_answers`,
-  `survey_ballot_counts`, `activity_seen`, `ui_station_preferences`, `ui_meta`.
+  `survey_ballot_counts`, `activity_seen`.
 
 ### 1.3 Ce qui est vraiment sur le poste, hors de l'Espace de travail
 

@@ -84,12 +84,6 @@ export interface BackendAppOptions {
    */
   printer?: HtmlPrinter;
   /**
-   * Exigence de code dérivée de l'équipe (UC-36, D-50) : `by-team` (défaut produit) l'applique dès que `team = 1` ;
-   * `off` ne sert qu'au harnais d'essai (constructions directes qui supposent la sélection libre) : le processus
-   * principal ne la fournit jamais. Une exigence posée explicitement sur le poste reste appliquée.
-   */
-  codeRequirement?: 'by-team' | 'off';
-  /**
    * Chiffrement du système pour les clés des espaces gardées sur ce poste (D-315) : le processus principal passe
    * `safeStorage` (protection des données de Windows, trousseau macOS, libsecret). Absent (essais) ou indisponible
    * (Linux sans trousseau) : clés gardées sans protection supplémentaire, ce que `workspace.keyStatus` dit.
@@ -132,7 +126,7 @@ export class BackendApp {
   /** Disques montés sans lettre autorisés sur ce poste et mémoire des refus récents (D233-DISQUE-SANS-LETTRE). */
   private readonly mountPermits: MountPermits;
   /**
-   * Répartiteur d'API, **privé** (SEC-D1, D-46) : le reste du produit passe par `invoke`, `call`, `checkAccess`, `registerHandlers`.
+   * Répartiteur d'API, **privé** (SEC-D1, D-46) : le reste du produit passe par `invoke`, `call`, `registerHandlers`.
    * `private` TypeScript (pas `#`) : l'essai
    * d'enregistrements (zone M) lit encore le champ par conversion de type.
    */
@@ -262,11 +256,6 @@ export class BackendApp {
     return r.data as ApiResult<M>;
   }
 
-  /** Port backend de revalidation ; aucune méthode IPC ni permission privilégiée n’est ajoutée. */
-  checkAccess<M extends ApiMethod>(method: M, ...args: undefined extends ApiParams<M> ? [params?: ApiParams<M>] : [params: ApiParams<M>]): Promise<void> {
-    return this.dispatcher.checkAccess(method, args[0]);
-  }
-
   onChange(listener: (n: ChangeNotice[]) => void): () => void {
     this.changeListeners.add(listener);
     return () => this.changeListeners.delete(listener);
@@ -347,8 +336,8 @@ export class BackendApp {
   }
 
   /**
-   * Trace du nom dans l'historique de l'espace ouvert : seulement dans un espace individuel (un espace d'équipe n'emploie pas ce nom,
-   * l'acteur y est le compte), texte fixe dans le résumé, les noms dans `changes`. Événement propre au poste (action en `profile.`).
+   * Trace du nom dans l'historique de l'espace ouvert : texte fixe dans le résumé, les noms dans `changes`. Événement propre au poste
+   * (action en `profile.`).
    * Jamais fatale : si l'écriture est refusée ou impossible, `nameHistory` reste la seule trace.
    */
   private traceName(action: string, summary: string, before: string, after: string, profileId: string): void {

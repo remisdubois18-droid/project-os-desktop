@@ -414,7 +414,7 @@ describe('IA : la répartition part avec la classe « montants » (CH-178)', () 
     const values = new Map<string, ClassValue[]>([['i1', classValuesOf(method(), 'ligne_budgetaire', fields)]]);
     const pack = buildContextPack({
       project: { name: 'Refonte', phase: null },
-      types: [{ key: 'ligne_budgetaire', label: 'Ligne budgétaire', readEntire: true, items: [{ id: 'i1', ref: 'B-1', title: 'Licences' }] }],
+      types: [{ key: 'ligne_budgetaire', label: 'Ligne budgétaire', items: [{ id: 'i1', ref: 'B-1', title: 'Licences' }] }],
       question: 'Où en est le budget ?',
       token: TOKEN,
     });

@@ -18,8 +18,8 @@ const standing: VisaStanding = {
 
 describe('ligne d’un visa dans le dossier du projet (j4b × s36a2)', () => {
   it('visa reçu par délégation : rôle au moment du visa, délégation et date déclarée, après la ligne d’avant', () => {
-    const before = reviewerLine(base, false);
-    const line = reviewerLine({ ...base, givenAs: standing, receivedOn: '2026-12-19' }, false);
+    const before = reviewerLine(base);
+    const line = reviewerLine({ ...base, givenAs: standing, receivedOn: '2026-12-19' });
     const more = visaStandingText({ givenAs: standing, todayLabels: [], receivedOn: '2026-12-19', inscribedOn: dayOfInstant(base.givenAt) });
     expect(more).not.toBeNull();
     expect(line).toBe(`${before} — ${more}`);
@@ -28,7 +28,7 @@ describe('ligne d’un visa dans le dossier du projet (j4b × s36a2)', () => {
   });
 
   it('visa sans relevé ni date déclarée (avant j4b) : ligne inchangée ; visa attendu : inchangé', () => {
-    expect(reviewerLine({ ...base, givenAs: null, receivedOn: null }, false)).toBe(reviewerLine(base, false));
-    expect(reviewerLine({ ...base, verdict: null }, false)).toBe('Luc Petit : visa attendu');
+    expect(reviewerLine({ ...base, givenAs: null, receivedOn: null })).toBe(reviewerLine(base));
+    expect(reviewerLine({ ...base, verdict: null })).toBe('Luc Petit : visa attendu');
   });
 });

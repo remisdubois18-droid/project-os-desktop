@@ -1,102 +1,40 @@
 /**
- * Copie de réunion invitée remise à ce poste (R-48 ; REP-20261009-2230 point 4) : document en lecture seule,
- * calculé au moment de la remise. Les pièces jointes n'en portent que les métadonnées (contrat invité figé) ;
- * chaque fichier est récupéré à la demande par `sync.fetchCopyAttachment` (méthode de K, consommée
- * défensivement : réponse illisible ou méthode absente → message lisible à côté de la pièce), puis ouvert
- * depuis le cache propre au poste.
+ * Copie de réunion remise à ce poste par un ancien espace (table `sync_copy_documents`) : document en lecture seule. Il ne porte
+ * que le nom et la taille des pièces jointes, jamais leur fichier.
  */
-import { useState } from 'react';
 import type { GuestMeetingDocument, GuestMeetingSummary } from '../../../core/contracts/api/meetings';
 import type { StateCategory } from '../../../core/contracts/method';
 import { formatDateFr } from '../../../core/domain/dates';
-import { ApiError, bridge, call, toApiError } from '../../api/client';
+import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
-import { Badge, Button, ErrorBanner, formatDateTime, Modal, Spinner } from '../../components/ui';
-import { openReceivedFile, receivedOpenNotice } from '../../components/open-received';
-import { useRunner } from '../../components/use-runner';
+import { Badge, ErrorBanner, formatDateTime, Modal, Spinner } from '../../components/ui';
 import { formatSize } from '../../../core/domain/text';
 
 const CATEGORY_LABELS: Record<StateCategory, string> = { todo: 'À venir', active: 'En cours', done: 'Tenue', cancelled: 'Annulée' };
 
 const ATTENDANCE: Record<string, string> = { unknown: '—', present: 'Présent', excused: 'Excusé', absent: 'Absent' };
 
-/**
- * Récupération d'une pièce d'une copie invitée : méthode du module `sync` (K), appelée par le pont brut —
- * absente du contrat tant que K ne l'a pas branchée ; `UNSUPPORTED` ou tout refus rend un message lisible,
- * jamais d'exception perdue.
- */
-async function fetchCopyAttachment(copyId: string, attachmentId: string): Promise<string> {
-  let r;
-  try {
-    r = await bridge().invoke('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId, attachmentId });
-  } catch (e) {
-    throw toApiError(e);
-  }
-  if (!r.ok) throw new ApiError(r.error.code, r.error.message, r.error.details);
-  const path = (r.data as { absolutePath?: unknown } | null)?.absolutePath;
-  if (typeof path !== 'string' || path === '') throw new ApiError('INTERNAL', 'La récupération de la pièce jointe a rendu une réponse illisible.');
-  return path;
-}
-
 export function GuestAttachments({ doc }: { doc: GuestMeetingDocument }) {
-  const { run, error, busy } = useRunner();
-  /** Chemins en cache rendus par `sync.fetchCopyAttachment` — état local seulement, jamais stocké. */
-  const [paths, setPaths] = useState<Record<string, string>>({});
-  const [fetchErrors, setFetchErrors] = useState<Record<string, string | null>>({});
-  const [fetchingId, setFetchingId] = useState<string | null>(null);
-  const retrieve = async (attachmentId: string) => {
-    setFetchingId(attachmentId);
-    setFetchErrors((m) => ({ ...m, [attachmentId]: null }));
-    try {
-      const absolutePath = await fetchCopyAttachment(doc.meetingId, attachmentId);
-      setPaths((m) => ({ ...m, [attachmentId]: absolutePath }));
-    } catch (e) {
-      setFetchErrors((m) => ({ ...m, [attachmentId]: toApiError(e).message }));
-    } finally {
-      setFetchingId(null);
-    }
-  };
   return (
     <section className="meetings-block" aria-labelledby="meetings-guest-att-h">
       <h3 id="meetings-guest-att-h">Pièces jointes ({doc.attachments.length})</h3>
-      <ErrorBanner error={error} />
       {doc.attachments.length === 0 ? (
         <p className="muted">Aucune pièce jointe dans cette copie.</p>
       ) : (
         <ul className="meetings-attachments">
-          {doc.attachments.map((a) => {
-            const path = paths[a.id];
-            const failure = fetchErrors[a.id];
-            return (
-              <li key={a.id} data-guest-attachment={a.fileName} data-fetched={path !== undefined}>
-                <span className="meetings-attachment-info">
-                  <span>
-                    {a.fileName} <span className="muted small">({formatSize(a.size)})</span>
-                  </span>
-                  {failure && (
-                    <span className="small meetings-attachment-detail" role="alert">
-                      {failure}
-                    </span>
-                  )}
+          {doc.attachments.map((a) => (
+            <li key={a.id} data-guest-attachment={a.fileName}>
+              <span className="meetings-attachment-info">
+                <span>
+                  {a.fileName} <span className="muted small">({formatSize(a.size)})</span>
                 </span>
-                <span className="meetings-attachment-actions">
-                  {path === undefined ? (
-                    <Button size="sm" disabled={fetchingId !== null || busy} onClick={() => void retrieve(a.id)} aria-label={`Récupérer ${a.fileName}`}>
-                      {fetchingId === a.id ? 'Récupération…' : 'Récupérer'}
-                    </Button>
-                  ) : (
-                    <Button size="sm" disabled={busy} onClick={() => void run(() => openReceivedFile(path), receivedOpenNotice)} aria-label={`Ouvrir ${a.fileName}`}>
-                      Ouvrir
-                    </Button>
-                  )}
-                </span>
-              </li>
-            );
-          })}
+              </span>
+            </li>
+          ))}
         </ul>
       )}
-      <p className="small muted">Le fichier est téléchargé depuis le point de synchronisation dans un dossier propre à ce poste, puis ouvert.</p>
+      {doc.attachments.length > 0 && <p className="small muted">Ces fichiers ne sont pas sur ce poste. Demandez-les à la personne qui vous a remis la copie.</p>}
     </section>
   );
 }
@@ -105,7 +43,7 @@ export function GuestAttachments({ doc }: { doc: GuestMeetingDocument }) {
  * Document de la copie invitée, données chargées (UI-13, CH-74) : lecture seule, rangé en trois zones —
  * « avant » (participants, ordre du jour), « pendant » (notes générales, pièces jointes), « après »
  * (éléments produits, compte rendu). Le compte rendu remis dans la copie (brouillon partagé et versions
- * publiées, contrat invité Q-7/Q-21b) est affiché tel quel, sans retour possible vers la réunion vivante.
+ * publiées) est affiché tel quel, sans retour possible vers la réunion vivante.
  * Exporté pour les essais statiques.
  */
 export function GuestMeetingDoc({ doc: d }: { doc: GuestMeetingDocument }) {

@@ -9,7 +9,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   computeEarnedValue,
-  earnedValueReadsDecided,
   UNFINISHED_PROGRESS_CAP,
   type EarnedValueInput,
   type EarnedValueLineInput,
@@ -619,25 +618,6 @@ describe('BAO-24 étape 2a, relance 3 — borne de 90 % pour toute tâche non te
     expect(progress(3.9) * 2000).toBe(1800);
     expect(progress(4) * 2000).toBe(1800);
     expect(progress(5) * 2000).toBe(1600);
-  });
-});
-
-describe('BAO-24 étape 2a, relance 1 — R1 : lectures du projet décidées dans l’aperçu des permissions', () => {
-  const READS = ['finance.config', 'finance.budget', 'projects.get'];
-  const mine = (decisions: Record<string, string>, account: unknown = { id: 'a' }) => ({ account, capabilities: Object.entries(decisions).map(([method, decision]) => ({ method, decision })) });
-  const all = (decision: string) => Object.fromEntries(READS.map((m) => [m, decision]));
-
-  it('mode individuel : oui ; en équipe : les trois lectures entières (`always` ou `granted`)', () => {
-    expect(earnedValueReadsDecided(mine({}, null))).toBe(true);
-    expect(earnedValueReadsDecided(mine(all('granted')))).toBe(true);
-    expect(earnedValueReadsDecided(mine(all('always')))).toBe(true);
-    expect(earnedValueReadsDecided(mine({}))).toBe(false);
-  });
-
-  it.each(READS)('`%s` partielle, refusée ou absente : non', (method) => {
-    for (const decision of ['partial', 'denied', 'unknown']) expect(earnedValueReadsDecided(mine({ ...all('granted'), [method]: decision })), decision).toBe(false);
-    const { [method]: _absent, ...rest } = all('granted');
-    expect(earnedValueReadsDecided(mine(rest))).toBe(false);
   });
 });
 

@@ -24,7 +24,7 @@ export type PlanAudience = { status: 'none' } | { status: 'missing' } | { status
 
 export type PlanCommunicationState =
   | { status: 'none' }
-  /** Communications du projet non lues (droit absent) : rien n'est affirmé. */
+  /** Communications du projet non lues (lecture en échec) : rien n'est affirmé. */
   | { status: 'unread'; title: string }
   | { status: 'found'; title: string; id: string }
   | { status: 'archived'; title: string }
@@ -68,7 +68,7 @@ function communicationState(raw: unknown, communications: readonly PlanCommunica
 }
 
 /**
- * Plan de communication sur les éléments reçus (ceux que le compte lit) ; `communications` : celles du projet, archivées
+ * Plan de communication sur les éléments reçus ; `communications` : celles du projet, archivées
  * comprises, ou `null` si elles ne sont pas lues. `null` : le bloc ne configure pas de plan.
  */
 export function computeCommunicationPlan(def: MethodDefinition, config: StakeholdersConfig, items: readonly Item[], communications: readonly PlanCommunication[] | null, today: string): CommunicationPlan | null {

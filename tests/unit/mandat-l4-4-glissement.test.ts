@@ -234,7 +234,7 @@ describe('mandat-l4-4 — refus dits, rien de simulé', () => {
     expect(refusal(withStart({ ...s.fibre, fields: { responsable: 'Marc' } } as Item))).toBe('Glissement non simulé : l’élément de départ n’a pas de dates.');
     const child = { ...action('sous', RESEAU.id, 'R-2', 'Soudure', '2026-12-15', '2026-12-16'), parentId: s.fibre.id } as Item;
     expect(refusal(withStart(s.fibre, [child]))).toBe('Glissement non simulé : l’élément de départ a des sous-éléments : sa période vient d’eux.');
-    expect(refusal(simulateDependencySlip({ ...s.input, startId: 'inconnu' }))).toBe('Glissement non simulé : élément introuvable ou non lu par votre compte.');
+    expect(refusal(simulateDependencySlip({ ...s.input, startId: 'inconnu' }))).toBe('Glissement non simulé : élément introuvable.');
     for (const n of [0, 131, 2.5, -3]) expect(refusal(simulateDependencySlip({ ...s.input, workdays: n })), String(n)).toBe('Glissement non simulé : le nombre de jours de travail va de 1 à 130.');
     expect(ok(simulateDependencySlip({ ...s.input, workdays: 130 })).start.days).toBe(130);
   });

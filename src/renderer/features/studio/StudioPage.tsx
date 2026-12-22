@@ -22,7 +22,7 @@ import { ExportDialog, ImportDialog } from './PackDialogs';
 import { LibraryDialog } from './LibraryDialog';
 import { ElementPacksPage } from './ElementPacksPage';
 import { isLibraryKey, libraryEntry } from '../../../core/studio/library';
-import { buildGallery, GALLERY, galleryRights, versionRows, type CardAction, type GalleryCard, type PathId, type VersionRow } from '../../../core/studio/gallery';
+import { buildGallery, GALLERY, versionRows, type CardAction, type GalleryCard, type PathId, type VersionRow } from '../../../core/studio/gallery';
 import { cardToken, MethodGallery, useCardContents } from './MethodGallery';
 import { ChangesAgainstPrevious } from './ChangesView';
 import { MethodVersions } from './MethodVersions';
@@ -46,9 +46,6 @@ function draftOfAnchor(anchor: string | null): Screen | null {
 }
 
 const ORIGIN_ORDER = { builtin: 0, user: 1, imported: 2 } as const;
-
-/** `core/studio/gallery.ts` demande encore des droits : tous les gestes sont offerts. */
-const EVERY_ACTION = galleryRights(() => true);
 
 /**
  * Page de lecture d'une version (audit du 21/12/2026, DSA-20 et NOV-14) : le titre, le résumé de la version, puis ses actions,
@@ -91,7 +88,7 @@ function VersionPage({ methodKey, version, methods, archivedDrafts, onBack, onOp
   const draft = maxVersion(ofKey.filter((m) => m.status === 'draft'));
   // Une seule phrase d'ARB-R-08 par page : quand l'en-tête la porte, la liste « Versions » cite la sienne.
   const headerNote = summary?.status === 'deprecated';
-  const rows = versionRows({ methods, key: methodKey, shown: version, rights: EVERY_ACTION, formatDate: (iso) => `le ${formatDateTime(iso)}` });
+  const rows = versionRows({ methods, key: methodKey, shown: version, formatDate: (iso) => `le ${formatDateTime(iso)}` });
   const onRow = (row: VersionRow, action: CardAction) => {
     if (action.kind === 'restore') void restore(row.version);
     else onOpen({ kind: action.kind === 'openDraft' ? 'edit' : 'view', key: methodKey, version: row.version });
@@ -424,7 +421,7 @@ export function StudioPage() {
     );
   }
 
-  const gallery = buildGallery({ methods: methods.data ?? [], contents, rights: EVERY_ACTION, extensionOrigin: origins.method });
+  const gallery = buildGallery({ methods: methods.data ?? [], contents, extensionOrigin: origins.method });
 
   return (
     <div className="page">

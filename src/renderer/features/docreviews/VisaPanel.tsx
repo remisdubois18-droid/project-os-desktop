@@ -67,7 +67,6 @@ export async function loadVisaRoles(projectId: string): Promise<ProjectRoleView[
 
 const DONE: Readonly<Record<string, string>> = {
   open: 'Circuit de visa ouvert.',
-  give: 'Votre visa est posé.',
   inscribe: 'Le visa reçu est inscrit.',
   change: 'Le visa est changé ; l’ancien visa et la cause sont gardés dans l’historique.',
   close: 'Circuit de visa clos. Le document n’a pas changé d’état.',
@@ -117,18 +116,15 @@ export function VisaPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
       void run('open', () => call('docReview.open', openParams(documentId, mode.draft, data.versions)));
     } else if (mode.kind === 'visa') {
       const circuit = openCircuit(data.list);
-      const reviewer = circuit?.reviewers.find((r) => r.id === mode.reviewerId);
-      const inscribed = reviewer?.inscribed === true;
       // Mandat D-288, j4b : « Date du visa reçu » contrôlée avant l'appel (même phrase que le noyau) ; refus dit, formulaire ouvert.
       const today = localToday();
-      const issue = checkVisaDraft(mode.action, mode.draft, inscribed, { today, openedOn: circuit ? dayOfInstant(circuit.openedAt) : null });
+      const issue = checkVisaDraft(mode.action, mode.draft, { today, openedOn: circuit ? dayOfInstant(circuit.openedAt) : null });
       setFieldError(issue);
       if (issue) return;
       // Le rôle au moment du visa (D-298) est calculé par le service au poste d'origine (relance 1, R1) : rien à envoyer.
       const extra = { today };
-      if (mode.action === 'give') void run('give', () => call('docReview.giveVisa', visaParams('give', mode.reviewerId, mode.draft, false, extra)));
-      else if (mode.action === 'inscribe') void run('inscribe', () => call('docReview.inscribeVisa', visaParams('inscribe', mode.reviewerId, mode.draft, true, extra)));
-      else void run('change', () => call('docReview.changeVisa', visaParams('change', mode.reviewerId, mode.draft, inscribed, extra)));
+      if (mode.action === 'inscribe') void run('inscribe', () => call('docReview.inscribeVisa', visaParams('inscribe', mode.reviewerId, mode.draft, extra)));
+      else void run('change', () => call('docReview.changeVisa', visaParams('change', mode.reviewerId, mode.draft, extra)));
     } else if (mode.kind === 'end') {
       const circuitId = mode.circuitId;
       void run(mode.end, () => (mode.end === 'close' ? call('docReview.close', { circuitId }) : call('docReview.withdraw', { circuitId })));

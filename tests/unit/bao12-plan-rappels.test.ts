@@ -142,7 +142,7 @@ describe('plan de communication', () => {
     expect(row(l4.id)).toMatchObject({ late: false, due: '2026-10-01' });
   });
 
-  it('communications non lues (droit absent) : état « non lu », jamais « introuvable »', () => {
+  it('communications non lues (lecture en échec) : état « non lu », jamais « introuvable »', () => {
     const sansLecture = computeCommunicationPlan(def, config, [claire, l1, l4], null, today)!;
     expect(sansLecture.rows.find((r) => r.id === l1.id)!.communication).toEqual({ status: 'unread', title: 'point d’avancement' });
     expect(sansLecture.rows.find((r) => r.id === l4.id)!.communication).toEqual({ status: 'none' });

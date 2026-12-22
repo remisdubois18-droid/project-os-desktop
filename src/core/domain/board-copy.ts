@@ -5,7 +5,7 @@
  * - `boardContentFromSource` : d'après ce que l'écran a lu d'un tableau (colonnes, limites, étiquettes, modèles de carte, cartes), le
  *   **contenu** à copier (`board-model.ts`). Ce que l'on copie d'une carte est la recette de T5 (`copyRecipe`) : jamais une règle de copie propre
  *   à T9. Ne sont **pas** lus : cartes supprimées, cartes et colonnes archivées, modèles de carte archivés ou illisibles, commentaires,
- *   pièces jointes, marque « Terminé », historique, droits, membres, documents, réunions, code du projet, boutons et répétitions (T11).
+ *   pièces jointes, marque « Terminé », historique, documents, réunions, code du projet, boutons et répétitions (T11).
  * - `planBoardCopy` : le **plan** d'écriture d'un contenu (source vivante ou modèle : le même plan), avec ses bornes, vérifié **avant toute
  *   écriture** : au-delà d'une borne, rien n'est créé. Les rangs sont calculés ici (valeurs absolues, ordre conservé).
  *
@@ -57,7 +57,7 @@ export function isFreeBoardProject(input: { methodKey: string; phases: number; t
 /* --------------------------------------------------------------------------------------------- Lecture d'un tableau vivant */
 
 export interface SourceInput {
-  /** Cartes des types du tableau, **toutes** celles que le compte lit (supprimées comprises : elles sont écartées ici). */
+  /** Cartes des types du tableau, **toutes** (supprimées comprises : elles sont écartées ici). */
   items: readonly { id: string; typeKey: string; title: string; fields: FieldValues; rank?: string | undefined; ref: string; deletedAt: string | null }[];
   types: readonly ObjectTypeDef[];
   columns: readonly { id: string; label: string; rank: string }[];

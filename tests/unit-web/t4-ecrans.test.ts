@@ -112,7 +112,7 @@ describe('panneau « Éléments archivés »', () => {
 });
 
 describe('entrée du menu du tableau (modèle pur)', () => {
-  const state = { status: 'active' as const, canColumns: true, copy: false, canLabels: true, canClose: true, canReopen: false };
+  const state = { status: 'active' as const, canColumns: true, copy: false, canLabels: true };
   it('« Éléments archivés… » est offerte à qui lit l’archive, avant l’historique', () => {
     expect(boardMenuEntries({ ...state, canArchive: true })).toEqual(['columns', 'labels', 'archive', 'history', 'close']);
   });

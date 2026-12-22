@@ -94,9 +94,7 @@ export function toItem(r: ItemRow): Item {
 /**
  * Objets liés à `item` pour les conditions `linked` des transitions (fiche SCR-A1) : règle unique, utilisée par
  * `items.transition`, `items.availableTransitions` et la synchronisation. Chargement à la demande (seulement si une
- * condition `linked` est évaluée). Droits : les objets supprimés sont ignorés ; tous les autres comptent, même ceux
- * que le compte ne peut pas lire, pour qu'un contrôle de clôture ne se contourne pas en masquant des objets
- * (seuls leur nombre, leurs états et leurs titres de la liste d'échec sont révélés).
+ * condition `linked` est évaluée). Les objets supprimés sont ignorés ; tous les autres comptent.
  */
 export function itemLinkedResolver(s: WorkspaceSession, def: MethodDefinition, item: { id: string; projectId: string }): LinkedResolver {
   return (q) => {
@@ -234,7 +232,7 @@ export class ItemService {
       if (issues.length) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', issues);
       // Fiches de personnes uniques (D-319) : un champ « personne » porte le nom exact d'une fiche ; une nouvelle fiche est inscrite ici.
       const values = settlePersonFields(this.s, type.fields, {}, decided);
-      // BAO-2 : parent contrôlé avant le droit, comme le document attendu. Un élément à créer n'a pas d'enfant (hauteur 1).
+      // BAO-2 : parent contrôlé, comme le document attendu. Un élément à créer n'a pas d'enfant (hauteur 1).
       if (params.parentId !== undefined) this.checkParent(project.id, { id: '', ref: 'le nouvel élément' }, params.parentId, 1);
 
       const { ref, seq } = this.nextRef(project.id, type.refPrefix);

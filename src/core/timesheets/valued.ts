@@ -1,22 +1,7 @@
 /**
- * Temps passés (chantier BAO-4, étape 2, UC-18) — **réalisé valorisé** : temps passés × taux appliqué de la personne (BAO-5), compté
- * au jour du temps saisi, par période. Aide **pure** pour le budget (BAO-8) et la valeur acquise (BAO-24) : aucune base, aucune
- * horloge, aucun droit. Elle ne touche pas `computeBudget`.
- *
- *   coût d'un temps = quantité × taux appliqué de la personne (`chooseRate` de BAO-5 : même unité de charge, même devise, un seul taux)
- *
- * Un temps sans taux appliqué (personne sans taux, retirée de la liste, taux d'une autre unité ou d'une autre devise, deux taux depuis
- * une fusion) compte sa quantité en `unratedQuantity` et **aucun coût**. Un temps saisi dans une autre unité que celle de la méthode
- * n'est **ni compté ni converti** (compté à part, `otherUnitEntries`, même règle que le tableau « prévu, réalisé »). Le taux est le
- * taux actuel : il n'a pas de date d'effet (BAO-5) ; seule la **date du temps** place le coût dans une période.
- *
- * **Droit** (fiche BAO-5 : tout coût suit le même droit que le taux) : un coût révèle le taux (coût ÷ quantité), surtout quand une
- * seule personne a saisi. L'appelant ne rend donc **rien** de cette aide à un compte qui n'a pas le droit du taux
- * (`resources.setRate` sur l'espace). L'aide ne rend que des **totaux par période** ; une ligne par personne (`byPerson`) n'existe que
- * si l'appelant la demande (`people: true`), ce qu'il ne fait que pour ce même droit. Les lignes par personne sont triées par
- * identifiant, jamais par montant : aucun classement.
- *
- * Forme figée à l'intégration de l'étape 2 de BAO-4 (BAO-8 et BAO-24 l'importent) : la changer est une demande au coordinateur.
+ * Temps passés (BAO-4, UC-18) — réalisé valorisé : quantité × taux appliqué de la personne (`chooseRate`), au jour du temps saisi. Aide pure.
+ * Sans taux appliqué : compté en `unratedQuantity`, sans coût. Autre unité que la méthode : ni compté ni converti (`otherUnitEntries`).
+ * Lignes par personne triées par identifiant, jamais par montant : aucun classement.
  */
 import { roundAmount } from '../finance/format';
 import { periodOf } from '../finance/workload';
@@ -56,7 +41,7 @@ export interface ValuedActuals {
   total: ValuedAmounts;
   /** Temps saisis dans une autre unité que celle de la méthode : ni comptés ni convertis. */
   otherUnitEntries: number;
-  /** Seulement avec `people: true` (droit du taux). */
+  /** Seulement avec `people: true`. */
   byPerson?: ValuedPerson[];
   explanations: string[];
 }
@@ -77,7 +62,7 @@ export interface ValuedOptions {
   until?: string;
   /** Seuls les temps des éléments pour lesquels il rend vrai (lecture partielle, élément supprimé écarté par l'appelant). */
   items?: (itemId: string) => boolean;
-  /** Une ligne par personne : **seulement** pour un compte qui a le droit du taux. */
+  /** Une ligne par personne. */
   people?: boolean;
 }
 
@@ -159,12 +144,8 @@ export function valueActuals(entries: readonly TimeEntry[], input: ValuedInput, 
 }
 
 /**
- * D-274 — source **interne au serveur** du réalisé valorisé par élément, pour la valeur acquise (BAO-24 étape 2a). Le module
- * `timesheets` l'inscrit à l'ouverture de l'espace sous cette clé (`session.service`, comme `TIMESHEETS_REMAINING_SERVICE`) ; un
- * consommateur la retrouve par la même clé, sans importer le module ni appeler l'API (donc sans refus inscrit). Le calcul est celui de
- * `valueActuals` (une seule règle, CH-12 : mêmes taux, mêmes personnes résolues, même unité). **Aucun contrôle de droit ici** : le
- * consommateur ne l'appelle que pour un compte qui lit tout le projet, `resources.project` et le droit des taux (décision à blanc), et
- * ne rend que des agrégats. Sans module : `null`.
+ * D-274 — source interne du réalisé valorisé par élément, pour la valeur acquise (BAO-24) : clé de `session.service`, sans import du module.
+ * Même calcul que `valueActuals`. Sans module : `null`.
  */
 export const TIMESHEETS_VALUED_SERVICE = 'timesheets.valued';
 

@@ -1,30 +1,7 @@
 /**
- * Diapositives du diaporama de comité (BAO-7, étape 4) : **les mêmes données que le rapport** (contexte des communications
- * refait par le serveur), une diapositive par partie, dans l'ordre du texte fourni « Rapport d'avancement ou de comité ».
- * Une valeur absente est dite « à compléter », comme dans le texte. Noyau pur.
- *
- * Mandat D-288, tranche B-2 : l'avancement est une tuile KPI **datée** (L2bis-B3 : valeur, unité, date d'arrêté, source), datée de
- * la `date` du contexte. Depuis l'intégration de l3-1, le rapport d'un point est fait de ses valeurs figées : cette date est celle du
- * point et les notes le disent (`pointValues`, tranche l3-4). Sur demande seulement (`speakerNotes`), chaque diapositive porte des notes d'orateur (L2bis-B10) :
- * provenance et date des données, jamais une donnée que la diapositive ne montre pas ; par défaut, aucune note (les notes
- * voyagent avec le fichier diffusé). Les décisions attendues sont reliées à leurs objets (L2bis-B9) quand l'appelant les
- * fournit (`decisions`) ; sinon la liste d'avant. Une liste bornée le dit toujours sur la diapositive (« … et N autres »).
- *
- * Mandat D-288, tranche l3-4 : le diaporama d'un **point** passe ses choix par `ReportDeckInput` (plus aucune adaptation après coup
- * qui repère une diapositive par son titre) : retards inconnus (`overdue: null`, « à compléter », jamais « Aucun élément en
- * retard. »), colonne « Responsable » (`assigneeColumn` : noms figés des retards depuis la tranche l3-5 ; retirée pour un point plus
- * ancien, qui ne garde aucun nom), décisions figées du point
- * reliées à leurs objets (L2bis-B9), indicateurs de comité (L3.7-b : unité, date d'arrêté, règle, exclusions, sources) et pièces
- * du point (L3.8-d). `pointValues` : les notes d'orateur disent que les données sont celles du point, pas de l'export.
- *
- * Mandat D-288, tranche l3-4b : diapositive « Pièces ajoutées après le point » (L3.8-d), distincte des pièces figées ; prédicat unique
- * `showsLoadIndicators` (diapositive des indicateurs ici, tableau des indicateurs dans l'export du tableau de bord).
- *
- * Mandat D-288, tranche b3-notes (vague 10 ; L2bis-B4, B5, B6, B8, B10) : chaque diapositive du point a une **clé stable**
- * (`REPORT_DECK_SLIDE_KEYS` du contrat). Le chef de projet y rattache ses **notes de l'orateur** (`notes`, écrites avant l'export ;
- * la provenance générée suit sa note quand `speakerNotes` est demandé), la **frise des jalons** du cliché du point
- * (`milestones`, `pointMilestones`, après « Prochaines échéances ») et des **images** (graphique, photo, schéma : `images`, placées
- * après la diapositive choisie, ou après la précédente présente si elle manque). Sans ces options, les diapositives d'avant.
+ * Diapositives du diaporama de comité d’un point (UC-15) : mêmes données que son rapport, une diapositive par partie. Noyau pur.
+ * Valeur absente dite « à compléter » ; chaque diapositive a une clé stable (`REPORT_DECK_SLIDE_KEYS`) où s’attachent notes et images.
+ * La provenance des données n’est écrite en note que sur demande (`speakerNotes`).
  */
 import { TO_COMPLETE, type CommunicationContext, type VariableValue } from '../communications/model';
 import { REPORT_DECK_SLIDE_KEYS, type CommitteeIndicator, type CommitteeIndicators, type ReportDeckSlideKey, type ReportFrozenPiece, type ReportSnapshotItem } from '../contracts/api/reports';
@@ -81,8 +58,6 @@ export interface ReportDeckInput {
   overdue: readonly CockpitEntry[] | null;
   /** Colonne « Responsable » du tableau des retards ; absent : présente. Point : présente s'il garde les noms de ses retards (tranche l3-5), sinon faux. */
   assigneeColumn?: boolean | undefined;
-  /** Les données sont celles d'un point d'avancement (notes d'orateur : « Données du point… »), et non relues à l'export. */
-  pointValues?: boolean | undefined;
   /**
    * Indicateurs de comité du point (L3.7-b) : diapositive « Indicateurs du comité » (unité, date d'arrêté, règle, exclusions,
    * sources) quand ils portent une mesure que la tuile « Avancement » ne porte pas (mesures de la charge). Absent : aucune.
@@ -90,14 +65,14 @@ export interface ReportDeckInput {
   indicators?: CommitteeIndicators | null | undefined;
   /** Pièces du point (L3.8-d) : diapositive « Pièces du point » si la liste n'est pas vide. */
   pieces?: readonly ReportFrozenPiece[] | undefined;
-  /** Pièces du point supprimées depuis (relecture R3 de l3-4 ; lecteur de tout le projet, supprimés compris) : dites sur la même diapositive. */
+  /** Pièces du point supprimées depuis : dites sur la même diapositive. */
   piecesRemoved?: number | undefined;
   /** Tranche l3-4b : pièces ajoutées après le point (annexe), diapositive « Pièces ajoutées après le point » si la liste n'est pas vide. */
   addedPieces?: readonly ReportFrozenPiece[] | undefined;
   /** Tranche l3-4b : pièces ajoutées supprimées depuis (même règle que `piecesRemoved`). */
   addedPiecesRemoved?: number | undefined;
   /**
-   * Décisions en attente du tableau de bord (mêmes que `{{decisions_attendues}}`), relues à l'export : diapositive « décision »
+   * Décisions en attente du tableau de bord (mêmes que `{{decisions_attendues}}`), telles que figées au point : diapositive « décision »
    * reliée aux objets. Absent : la liste en texte d'avant.
    */
   decisions?: readonly CockpitEntry[] | undefined;
@@ -153,7 +128,7 @@ export interface DeckMilestones {
 }
 
 /**
- * Jalons du **cliché du point** (déjà réduit au lecteur) : éléments d'un type de trait `milestone` (le type « Jalon » du Studio,
+ * Jalons du **cliché du point** (sans les éléments supprimés depuis) : éléments d'un type de trait `milestone` (le type « Jalon » du Studio,
  * même règle que le tableau de bord), annulés exclus ; atteint = état terminé ; date = échéance du cliché (rôle `due`, sinon
  * `date`). Triés par date puis référence ; ceux sans date sont comptés à part (ils ne se placent pas sur une frise).
  */
@@ -228,9 +203,7 @@ export function reportDeckSlides(input: ReportDeckInput): DeckSlide[] {
   const today = textOf(c.date);
   // Notes d'orateur : provenance et date des données de chaque diapositive (jamais une donnée absente de la diapositive).
   const fromPoint = `Données du point d’avancement du ${point}.`;
-  const fromToday = `Données relues à l’export, le ${today}, sur les éléments du projet que le compte qui exporte peut lire.`;
-  // Tranche l3-4 : les données d'un point sont celles du jour du point (figées), réduites à ce que lit le compte qui exporte.
-  const fromData = input.pointValues ? `${fromPoint}\nRéduites aux éléments que le compte qui exporte peut lire.` : fromToday;
+  const fromData = `${fromPoint}\nLes éléments supprimés depuis n’y sont pas.`;
   const assignee = input.assigneeColumn !== false;
   const kpi = progressKpi(c);
   const decisionsRest = input.decisions ? input.decisions.length - DECK_LIST_MAX : 0;
@@ -241,9 +214,7 @@ export function reportDeckSlides(input: ReportDeckInput): DeckSlide[] {
         decisions: input.decisions.slice(0, DECK_LIST_MAX).map(deckDecision),
         empty: 'Aucune décision en attente.',
         more: decisionsRest > 0 ? others(decisionsRest) : undefined,
-        notes: input.pointValues
-          ? `${fromData}\nChaque ligne est l’objet décision du projet : référence, statut et date tels qu’ils étaient au jour du point.`
-          : `${fromToday}\nChaque ligne est l’objet décision du projet : référence, statut et date tels qu’enregistrés à l’export.`,
+        notes: `${fromData}\nChaque ligne est l’objet décision du projet : référence, statut et date tels qu’ils étaient au jour du point.`,
       } satisfies DeckSlide)
     : { ...listSlide('Décisions attendues', c.decisions_attendues), notes: fromData };
   const pieces = pieceLines(input.pieces, input.piecesRemoved);
@@ -265,25 +236,18 @@ export function reportDeckSlides(input: ReportDeckInput): DeckSlide[] {
       'avancement',
       {
         ...kpi,
-        notes: input.pointValues
-          ? `Avancement au jour du point (${point}), compté sur le cliché du point.\nCalcul : éléments terminés sur le total, annulés exclus, parmi les éléments que le compte qui exporte peut lire.`
-          : `Avancement mesuré le ${today} (jour de l’export), et non au jour du point (${point}).\nCalcul : éléments terminés sur le total, annulés exclus, parmi les éléments que le compte qui exporte peut lire.`,
+        notes: `Avancement au jour du point (${point}), compté sur le cliché du point.\nCalcul : éléments terminés sur le total, annulés exclus.`,
       },
     ],
-    ...indicatorSlides(input.indicators, fromData).map((x): [ReportDeckSlideKey, DeckSlide] => ['indicateurs', x]),
+    ...indicatorSlides(input.indicators, fromPoint).map((x): [ReportDeckSlideKey, DeckSlide] => ['indicateurs', x]),
     ['retards', overdueSlide(input.overdue, assignee, `${fromData}\nRetard : échéance dépassée, élément ni terminé ni annulé.`)],
     ['blocages', { ...listSlide('Éléments bloqués', c.blocages), notes: fromData }],
-    // Écarts : pour un point (`pointValues`), lignes de dates et budget sont ceux du jour du point (valeurs figées de l3-1,
-    // `contextOf` du service des points) ; un contexte du jour compare la référence aux éléments actuels (retouche de la coordination).
-    [
-      'ecarts',
-      { ...listSlide('Écarts', c.ecarts), notes: input.pointValues ? `Écarts à la référence et budget figés au jour du point (${point}).` : `Écarts de dates relus à l’export, le ${today}, par rapport à la référence du point ; budget au jour du point (${point}).` },
-    ],
-    ['risques', { ...listSlide('Risques ouverts', c.risques), notes: `${fromData}\nRisques ouverts du registre, si le compte peut le lire et si la section a été demandée.` }],
+    ['ecarts', { ...listSlide('Écarts', c.ecarts), notes: `Écarts à la référence et budget figés au jour du point (${point}).` }],
+    ['risques', { ...listSlide('Risques ouverts', c.risques), notes: `${fromData}\nRisques ouverts du registre, si la section a été demandée.` }],
     ['decisions', decisions],
     ['echeances', { kind: 'bullets', title: 'Prochaines échéances', items: [`Prochaine action : ${textOf(c.prochaine_action)}`, `Prochaine réunion : ${textOf(c.prochaine_reunion)}`], notes: fromData }],
     ...(input.milestones
-      ? [['jalons', milestoneSlide(input.milestones, `${fromPoint}\nJalons du cliché du point (type « Jalon »), réduits aux éléments que le compte qui exporte peut lire ; losange plein : atteint, vide : prévu.`)] as [ReportDeckSlideKey, DeckSlide]]
+      ? [['jalons', milestoneSlide(input.milestones, `${fromPoint}\nJalons du cliché du point (type « Jalon »), sans ceux supprimés depuis ; losange plein : atteint, vide : prévu.`)] as [ReportDeckSlideKey, DeckSlide]]
       : []),
     ...(pieces.length > 0
       ? [
@@ -336,7 +300,6 @@ function withImages(keyed: readonly [ReportDeckSlideKey, DeckSlide][], images: r
 
 /**
  * Tableau des retards (tranche l3-4) : retards inconnus (`null`) → « à compléter » ; colonne « Responsable » seulement si demandée.
- * Une seule construction pour le rapport du jour et pour celui d'un point (plus aucune adaptation après coup).
  */
 function overdueSlide(overdue: readonly CockpitEntry[] | null, assignee: boolean, notes: string): DeckSlide {
   if (overdue === null) return { kind: 'bullets', title: 'Retards', items: [TO_COMPLETE], notes };

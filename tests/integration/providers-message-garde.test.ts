@@ -113,8 +113,6 @@ beforeEach(async () => {
     defaultWorkspacesDir: env.workspacesDir,
     defaultUserName: 'Testeur',
     secrets: new MemorySecretStore(),
-    // Hors objet : la sélection de compte reste libre (le défaut produit est `by-team`, D-50).
-    codeRequirement: 'off',
   });
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
   projectId = (await app.call('projects.create', { name: 'Refonte', methodKey: 'builtin.simple' })).id;

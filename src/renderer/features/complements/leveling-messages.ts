@@ -28,7 +28,6 @@ export const span = (s: { start: string; end: string }): string => (s.start === 
 export const workdays = (n: number): string => `${n} ${n > 1 ? 'jours' : 'jour'} de travail`;
 export const followersText = (list: readonly { ref: string; after: { start: string; end: string } }[]): string =>
   `Repousse aussi : ${list.map((f) => `${f.ref} (${span(f.after)})`).join(', ')}.`;
-export const followerMention = (ref: string, mention: string): string => `${ref} : ${mention}`;
 export const checkLabel = (ref: string): string => `Appliquer la proposition pour ${ref}`;
 export const applied = (refs: readonly string[]): string =>
   `${refs.length} ${refs.length > 1 ? 'éléments repoussés' : 'élément repoussé'} : ${refs.join(', ')}. ${AFTER_APPLY}`;

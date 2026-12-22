@@ -4,7 +4,6 @@
  * ratifier). Règle pure, sans accès au disque : les réglages du poste (`app/settings.ts`) en gardent l'état.
  *
  * Le verrou protège la **traçabilité**, pas la sécurité : une personne qui édite à la main les réglages du poste le lève.
- * Il ne s'applique pas à l'espace d'équipe, qui n'emploie pas ce nom (l'acteur y est le compte).
  */
 
 import type { NameHistoryEntry, NameStatus } from '../contracts/api/core';

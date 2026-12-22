@@ -76,9 +76,6 @@ const approval = (holderAbsence?: MilestoneApprovalView['holderAbsence']): Miles
   mode: 'reserved',
   role: { key: 'resp_budget', label: 'Responsable du budget', person: 'Marie Martin' },
   delegates: [{ key: 'suppleant', label: 'Suppléant', person: 'Luc Petit' }],
-  canDecide: true,
-  as: 'station',
-  reason: null,
   ...(holderAbsence ? { holderAbsence } : {}),
 });
 
@@ -163,15 +160,13 @@ describe('fenêtre « Absence du titulaire »', () => {
 
 describe('note d’approbation pendant l’absence du titulaire', () => {
   it('sans absence : identique à la base, au caractère près', () => {
-    expect(render(createElement(ApprovalNote, { approval: approval(), what: 'de ce point', refusalOpen: true, showReason: true }))).toBe(BASE_NOTE);
+    expect(render(createElement(ApprovalNote, { approval: approval(), what: 'de ce point' }))).toBe(BASE_NOTE);
   });
   it('pendant l’absence : qui peut décider à sa place', () => {
     const html = render(
       createElement(ApprovalNote, {
         approval: approval({ id: 'a2', from: '2026-12-10', to: '2026-12-20', holder: 'Marie Martin', delegates: [{ key: 'suppleant', label: 'Suppléant', person: 'Luc Petit' }] }),
         what: 'de ce point',
-        refusalOpen: true,
-        showReason: true,
       }),
     );
     expect(html).toContain('data-approval="holder-absence"');
@@ -181,14 +176,14 @@ describe('note d’approbation pendant l’absence du titulaire', () => {
   it('une seule source (C5) : le Suppléant a changé depuis la déclaration — la note cite Luc, relevé, et dit le changement', () => {
     const a = { ...approval({ id: 'a2', from: '2026-12-10', to: '2026-12-20', holder: 'Marie Martin', delegates: [{ key: 'suppleant', label: 'Suppléant', person: 'Luc Petit' }] }) };
     a.delegates = [{ key: 'suppleant', label: 'Suppléant', person: 'Paul Durand' }];
-    const t = text(render(createElement(ApprovalNote, { approval: a, what: 'de ce point', refusalOpen: true, showReason: true })));
+    const t = text(render(createElement(ApprovalNote, { approval: a, what: 'de ce point' })));
     expect(t).toContain('délégataires prévus par la méthode : Suppléant (Luc Petit)');
     expect(t).not.toContain('Suppléant (Paul Durand)');
     expect(t).toContain('Luc Petit peut décider à sa place. Depuis la déclaration de l’absence, le rôle « Suppléant » est tenu par Paul Durand.');
   });
   it('point sans délégataire, alors qu’un autre jalon du même rôle en prévoit : la phrase parle du jalon (C5)', () => {
     const a = { ...approval({ id: 'a2', from: '2026-12-10', to: '2026-12-20', holder: 'Marie Martin', delegates: [] }), delegates: [] };
-    const t = text(render(createElement(ApprovalNote, { approval: a, what: 'de ce point', refusalOpen: true, showReason: true })));
+    const t = text(render(createElement(ApprovalNote, { approval: a, what: 'de ce point' })));
     expect(t).toContain('la méthode ne prévoit aucun délégataire pour ce jalon.');
     expect(t).not.toContain('pour ce rôle');
   });

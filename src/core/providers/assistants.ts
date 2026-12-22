@@ -142,8 +142,7 @@ export type AssistantWarningCode = (typeof ASSISTANT_WARNING_CODES)[number];
 /**
  * Avertissement sous forme codée. Aucun champ ne reçoit un texte de la réponse : `part` et `item` sont des rangs
  * (partie envoyée, élément de la liste rendue pour cette partie), `count` un nombre, `reason` un motif fixe, `error` un
- * code d'erreur de Project OS ; `rank`/`of` situent une action retenue. `account` (refus seulement) est le nom du compte
- * qui a lancé l'assistant, déjà gardé par la trace (`by_name`) : repris tel qu'avant cette tranche (M1), pas étendu.
+ * code d'erreur de Project OS ; `rank`/`of` situent une action retenue.
  */
 export interface CodedWarning {
   code: AssistantWarningCode;
@@ -154,7 +153,6 @@ export interface CodedWarning {
   rank?: number;
   of?: number;
   error?: string;
-  account?: string;
 }
 
 /** Forme codée d'un avertissement qui n'en a pas (C2). */
@@ -198,7 +196,7 @@ export function codedWarningText(w: CodedWarning, parts = 1): string {
     case 'valeurs-non-reprises':
     case 'refus': {
       const rank = `Action ${whole(w.rank)} sur ${whole(w.of)} ${whole(w.of) > 1 ? 'retenues' : 'retenue'} de la réponse`;
-      const what = w.code === 'refus' ? `proposition refusée pour le compte « ${w.account ?? ''} »` : 'valeurs non reprises';
+      const what = w.code === 'refus' ? 'proposition refusée' : 'valeurs non reprises';
       return `${rank} : ${what} (${errorCode(w.error)}) ; titre et détail montrés à l’envoi seulement, non conservés.`;
     }
     default:
