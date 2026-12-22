@@ -5,6 +5,8 @@
  * - inactivité réglée : même verrouillage, réglage gardé d'un lancement à l'autre ;
  * - espace dont le poste se souvient du mot de passe : aucun verrouillage, le réglage le dit ;
  * - saisie qu'on ne sait pas mettre à l'abri : l'espace reste ouvert et l'écran le dit ;
+ * - espace ouvert ensuite par une autre personne sur son poste : elle sait qu'un texte attend, et confirme pour le lire ou l'effacer (V-08) ;
+ * - saisie retrouvée : elle nomme sa fiche et « Ouvrir la page » y mène ; supprimée depuis, elle est dite supprimée (V-13) ;
  * - cas trouvés à la relecture : question ouverte par-dessus l'écran, deux notes de la feuille de temps, listes d'une analyse.
  * Le verrouillage de l'ordinateur, la veille et l'inactivité sont simulés par `powerMonitor` : aucun poste réel n'est verrouillé.
  */
@@ -56,6 +58,8 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 
 const power = (app: ElectronApplication, event: 'lock-screen' | 'unlock-screen' | 'suspend' | 'resume') =>
   app.evaluate(({ powerMonitor }, name) => void (powerMonitor as unknown as { emit(n: string): boolean }).emit(name), event);
+
+const waitingText = (page: Page) => page.locator('[data-unsaved-waiting="other"]');
 
 async function reopen(page: Page, name: string): Promise<void> {
   await page.locator('[data-workspace-key-prompt] input[type="password"]').first().fill(WS_PW);
@@ -246,6 +250,169 @@ test('feuille de temps : les notes de deux cases sont gardées ; analyse réglé
     await power(app, 'lock-screen');
     await expect(page.locator('[data-lock-failed]')).toBeVisible();
     await expect(matrix.getByLabel('Nom du critère 1')).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});
+
+test('V-08 : une autre personne ouvre l’espace sur son poste : elle ne lit ni n’efface le texte qui attend sans confirmer ; l’auteur le retrouve', async () => {
+  test.setTimeout(180_000);
+  const s = sandbox();
+  // Second poste, avec ses propres réglages : il ouvre le dossier d'espace du premier.
+  const other = sandbox();
+  let { app, page } = await launch(s);
+  try {
+    await api(page, 'profile.update', { name: 'Alice Durand' });
+    const dir = await createWorkspace(page, s, 'Partagé');
+    await createProject(page, 'Salle des fêtes');
+    await page.getByRole('button', { name: '+ Action' }).click();
+    await page.getByRole('dialog').getByLabel('Titre').fill(TITRE);
+    await power(app, 'lock-screen');
+    await expect(page.locator('[data-workspace-locked]')).toBeVisible();
+    await app.close();
+
+    ({ app, page } = await launch(other));
+    await page.getByPlaceholder('Chemin d’un espace existant').fill(dir);
+    await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+    await reopen(page, 'Partagé');
+    const waiting = waitingText(page);
+    await expect(waiting).toContainText('Un texte non enregistré de « Alice Durand » attend dans cet espace');
+    await expect(page.locator('[data-unsaved-copy]')).toHaveCount(0);
+    expect(await page.content()).not.toContain(TITRE);
+    await shot(page, 'v08-01-texte-d-une-autre-personne');
+    // Refus : rien n'est montré. Accord : le texte s'affiche ; il attend toujours son auteur, et l'effacer se confirme aussi.
+    await waiting.getByRole('button', { name: 'Lire ce texte…' }).click();
+    await page.getByRole('button', { name: 'Ne pas lire' }).click();
+    expect(await page.content()).not.toContain(TITRE);
+    await waiting.getByRole('button', { name: 'Lire ce texte…' }).click();
+    await shot(page, 'v08-02-confirmer-la-lecture');
+    await page.getByRole('button', { name: 'Lire', exact: true }).click();
+    const read = page.locator('[data-unsaved-copy="other"]');
+    await expect(read).toContainText(TITRE);
+    await expect(waiting).toHaveCount(0);
+    await shot(page, 'v08-03-texte-lu');
+    await read.getByRole('button', { name: 'Supprimer ce texte…' }).click();
+    await expect(page.getByText('cette personne ne le retrouvera pas')).toBeVisible();
+    await page.getByRole('button', { name: 'Garder' }).click();
+    await app.close();
+
+    ({ app, page } = await launch(s));
+    await reopen(page, 'Partagé');
+    await expect(page.locator('[data-unsaved-copy="own"]')).toContainText(TITRE);
+    await power(app, 'lock-screen');
+    await expect(page.locator('[data-workspace-locked]')).toBeVisible();
+    await app.close();
+
+    // Effacement confirmé : l'auteur ne le retrouve plus, et le Journal dit pourquoi.
+    ({ app, page } = await launch(other));
+    await reopen(page, 'Partagé');
+    await waitingText(page).getByRole('button', { name: 'Lire ce texte…' }).click();
+    await page.getByRole('button', { name: 'Lire', exact: true }).click();
+    await page.locator('[data-unsaved-copy="other"]').getByRole('button', { name: 'Supprimer ce texte…' }).click();
+    await page.getByRole('button', { name: 'Supprimer', exact: true }).click();
+    await expect(page.locator('[data-unsaved-copy], [data-unsaved-waiting]')).toHaveCount(0);
+    const journal = await api<{ action: string }[]>(page, 'history.list', { limit: 50 });
+    expect(journal.map((x) => x.action)).toContain('ui.unsaved_discarded');
+  } finally {
+    await app.close();
+  }
+});
+
+test('V-13 : la saisie retrouvée nomme l’élément ou la réunion, et « Ouvrir la page » mène à la fiche ; supprimé, il est dit supprimé', async () => {
+  test.setTimeout(180_000);
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  try {
+    await createWorkspace(page, s, 'Fiches');
+    await createProject(page, 'Salle des fêtes');
+    const projectId = (await api<{ id: string }[]>(page, 'projects.list', {}))[0]!.id;
+    const item = await api<{ id: string; ref: string; rev: number }>(page, 'items.create', { projectId, typeKey: 'action', title: 'Commander les chaises' });
+    const { meeting } = await api<{ meeting: { id: string; ref: string } }>(page, 'meetings.schedule', { projectId, title: 'Comité de suivi', date: '2027-01-12' });
+    await api(page, 'meetings.schedule', { projectId, title: 'Autre réunion', date: '2027-01-05' });
+
+    // Commentaire commencé dans la fiche d'une action.
+    await ongletProjet(page, 'Actions', { exact: true });
+    await page.getByRole('button', { name: 'Commander les chaises' }).first().click();
+    const comment = page.getByRole('dialog').locator('textarea[id^="comment-new-"]');
+    await comment.fill('Vu avec le fournisseur 4T2B');
+    await power(app, 'lock-screen');
+    await expect(page.locator('[data-workspace-locked]')).toBeVisible();
+    await reopen(page, 'Fiches');
+    const copy = page.locator('[data-unsaved-copy]');
+    await expect(copy).toContainText(`Saisie retrouvée : « ${item.ref} Commander les chaises » (Actions — Salle des fêtes).`);
+    await shot(page, 'v13-01-saisie-nommee');
+    await copy.getByRole('button', { name: 'Ouvrir la page' }).click();
+    const fiche = page.getByRole('dialog');
+    await expect(fiche.getByRole('textbox', { name: 'Titre' })).toHaveValue('Commander les chaises');
+    await fiche.locator('.modal-footer').getByRole('button', { name: 'Fermer' }).click();
+    await expect(fiche).toHaveCount(0);
+
+    // Élément supprimé entre-temps : dit, et le texte reste à copier.
+    await api(page, 'items.delete', { id: item.id, rev: (await api<{ rev: number }>(page, 'items.get', { id: item.id })).rev });
+    await power(app, 'lock-screen');
+    await reopen(page, 'Fiches');
+    await expect(copy).toContainText('Cet élément a été supprimé depuis. Vous pouvez encore copier votre texte.');
+    await expect(copy).toContainText('Vu avec le fournisseur 4T2B');
+    await expect(copy.getByRole('button', { name: 'Copier : ', exact: false })).toBeVisible();
+    await copy.getByRole('button', { name: 'Supprimer cette saisie…' }).click();
+    await page.getByRole('dialog', { name: 'Supprimer cette saisie ?' }).getByRole('button', { name: 'Supprimer' }).click();
+    await expect(copy).toHaveCount(0);
+
+    // Point commencé dans une réunion : elle se rouvre, même si l'onglet en montre déjà une autre.
+    await ouvrirProjet(page, 'Salle des fêtes');
+    await ongletProjet(page, 'Réunions', { exact: true });
+    await page.locator('.meetings-list').getByRole('button', { name: /Comité de suivi/ }).click();
+    await page.getByLabel('Nouveau point', { exact: true }).fill('Choix du traiteur');
+    await power(app, 'lock-screen');
+    await reopen(page, 'Fiches');
+    await expect(copy).toContainText(`« ${meeting.ref} Comité de suivi »`);
+    await ouvrirProjet(page, 'Salle des fêtes');
+    await ongletProjet(page, 'Réunions', { exact: true });
+    await page.locator('.meetings-list').getByRole('button', { name: /Autre réunion/ }).click();
+    await expect(page.locator('.meetings-meeting h2')).toContainText('Autre réunion');
+    await copy.getByRole('button', { name: 'Ouvrir la page' }).click();
+    await expect(page.locator('.meetings-meeting h2')).toContainText('Comité de suivi');
+  } finally {
+    await app.close();
+  }
+});
+
+test('V-13 : une saisie retrouvée dans un document ou un brouillon de méthode y ramène', async () => {
+  test.setTimeout(120_000);
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  try {
+    await createWorkspace(page, s, 'Pages');
+    await createProject(page, 'Salle des fêtes');
+    const projectId = (await api<{ id: string }[]>(page, 'projects.list', {}))[0]!.id;
+    const doc = await api<{ id: string }>(page, 'items.create', { projectId, typeKey: 'document', title: 'Note de cadrage' });
+    await api(page, 'projects.create', { name: 'Autre projet', methodKey: 'builtin.simple' });
+    const draft = await api<{ key: string; version: string }>(page, 'methods.createDraft', { from: { key: 'builtin.blank', version: '1.1.0' }, key: 'mairie.essai', version: '1.0.0', name: 'Méthode essai' });
+    const keep = (kind: string, id: string) => api(page, 'ui.keepUnsaved', { place: 'Essai', route: { kind: 'projects' }, projectId: null, about: { kind, id }, fields: [{ label: 'Note', value: `Texte ${kind}` }] });
+    await keep('document', doc.id);
+    await keep('method', `${draft.key}@${draft.version}`);
+    await power(app, 'lock-screen');
+    await reopen(page, 'Pages');
+    await page.locator('[data-unsaved-copy]', { hasText: 'Texte method' }).getByRole('button', { name: 'Ouvrir la page' }).click();
+    await expect(page.locator('.studio-editor h1')).toContainText('Méthode essai');
+
+    // « Continuer la saisie » sur un autre écran : le document demandé ne s'ouvre pas plus tard tout seul.
+    await ouvrirProjet(page, 'Autre projet');
+    await ongletProjet(page, 'Fiche projet');
+    await page.getByLabel('Nom du projet').fill('Nom pas encore enregistré');
+    const openDocument = page.locator('[data-unsaved-copy]', { hasText: 'Texte document' }).getByRole('button', { name: 'Ouvrir la page' });
+    const leaving = page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
+    await openDocument.click();
+    await leaving.getByRole('button', { name: 'Continuer la saisie' }).click();
+    await expect(leaving).toHaveCount(0);
+    await expect(page.getByLabel('Nom du projet')).toHaveValue('Nom pas encore enregistré');
+    await page.getByLabel('Nom du projet').fill('Autre projet');
+    await ouvrirProjet(page, 'Salle des fêtes');
+    await ongletProjet(page, 'Documents', { exact: true });
+    await expect(page.getByText('Note de cadrage').first()).toBeVisible();
+    await expect(page.locator('.documents-document')).toHaveCount(0);
+    await page.locator('[data-unsaved-copy]', { hasText: 'Texte document' }).getByRole('button', { name: 'Ouvrir la page' }).click();
+    await expect(page.locator('.documents-document h2')).toContainText('Note de cadrage');
   } finally {
     await app.close();
   }

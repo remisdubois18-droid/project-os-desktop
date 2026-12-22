@@ -178,6 +178,7 @@ export async function replaceDamagedFile(session: WorkspaceSession, input: Repla
   // Ancêtres et racine contrôlés avant toute création (fonction commune : aucun lien ni jonction dans l'espace).
   const probe = join(dirname(target), `.remplacement${TEMP_SUFFIX}`);
   requireConfinedPath(probe, directory);
+  session.requireLockOwned();
   mkdirSync(dirname(target), { recursive: true });
   requireConfinedPath(probe, directory);
   const staged = new Staged(target, limit, tooLong);
@@ -192,6 +193,8 @@ export async function replaceDamagedFile(session: WorkspaceSession, input: Repla
     const realRoot = realpathSync(directory);
     const rel = relative(realRoot, realpathSync(dirname(target)));
     if (rel.startsWith('..') || isAbsolute(rel)) throw new PosError('VALIDATION', 'Le dossier de la pièce sort de l’espace : rien n’a été remplacé.', { path: expected.path });
+    // V-09 : espace repris ailleurs pendant la copie : la pièce n'est pas posée.
+    session.requireLockOwned();
     // Ancienne pièce rendue modifiable (Windows refuse de remplacer un fichier en lecture seule), puis remplacée d'un geste.
     try {
       if (!lstatSync(target).isSymbolicLink()) makeWritable(target);

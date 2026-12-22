@@ -19,8 +19,11 @@ fonctionne sans réseau.
   à 60 minutes, ou **Jamais** ; le verrouillage de l’ordinateur et la veille comptent toujours).
   - **Votre saisie est mise à l’abri d’abord.** Un document, un schéma ou un brouillon de méthode en cours est enregistré comme une
     nouvelle version ou un brouillon ; la fiche ouverte d’un élément est enregistrée aussi. Les autres textes pas encore enregistrés sont gardés dans l’espace, chiffrés : à la
-    réouverture, un encadré **« Saisie retrouvée »** les montre, avec **Copier** et **Ouvrir la page**. Rien n’est créé ni
+    réouverture, un encadré **« Saisie retrouvée »** les montre, avec le nom de la fiche, **Copier** et **Ouvrir la page**. Rien n’est créé ni
     envoyé à votre place, et la mise en forme (gras, listes) est à refaire. Un mot de passe tapé n’est jamais gardé.
+  - **Votre texte reste à vous.** Il n’est proposé qu’à vous, sur le poste où vous l’avez écrit. Si une autre personne ouvre l’espace,
+    elle voit qu’un texte non enregistré de votre part attend. Elle peut le lire ou le supprimer, chaque fois après une confirmation ; le
+    Journal note la suppression, sans le texte. Tant que l’espace est ouvert sur votre poste, personne d’autre ne peut l’ouvrir ni y toucher. Sur un autre de vos postes, **Le reprendre ici** le montre.
   - **L’espace ne se verrouille pas** pendant un enregistrement, une projection sur l’écran public,
     l’exécution d’une extension ou une sauvegarde : il
     se verrouille ensuite. Il reste aussi ouvert, et l’écran vous le dit à votre retour, quand votre travail en cours tient à des
