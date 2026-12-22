@@ -169,6 +169,17 @@ export class FolderAccess implements ProjectFolderAccess {
     return this.probe(row, false).then(() => undefined);
   }
 
+  glance(projectId: string): Promise<void> | null {
+    const waiting = this.ready(projectId);
+    if (waiting === null || (this.known.get(projectId)?.cause ?? null) === null) return waiting;
+    return Promise.race([waiting, new Promise<void>((done) => setTimeout(done, SHARED_FOLDER_RULES.glanceMs))]);
+  }
+
+  fresh(projectId: string): boolean {
+    const known = this.known.get(projectId);
+    return known !== undefined && known.cause === null && Date.now() - known.at < SHARED_FOLDER_RULES.reachableForMs + SHARED_FOLDER_RULES.callMs;
+  }
+
   unreachable(projectId: string): PosError | null {
     const known = this.known.get(projectId);
     const cause = known === undefined ? 'notChecked' : known.cause;
@@ -338,12 +349,16 @@ export class FolderAccess implements ProjectFolderAccess {
     this.removeSoon();
   }
 
-  /** Une fois la transaction, ou l'opération en plusieurs étapes, de l'appelant finie ; annulée, il n'y a rien à retirer. */
   private removeSoon(): void {
+    this.afterwards(() => void this.finishRemovals().catch(() => undefined));
+  }
+
+  /** Une fois la transaction, ou l'opération en plusieurs étapes, de l'appelant finie ; annulée, `work` ne trouve rien à faire. */
+  private afterwards(work: () => void): void {
     const start = () => {
       if (this.s.isClosed) return;
       if (this.s.inBatch) setTimeout(start, 100);
-      else void this.finishRemovals().catch(() => undefined);
+      else work();
     };
     setImmediate(start);
   }
@@ -372,7 +387,7 @@ export class FolderAccess implements ProjectFolderAccess {
   /** Anciens fichiers mis de côté par un déplacement : ils contiennent ce qui est effacé, ils partent avec, une fois l'effacement validé. */
   removeAsides(paths: readonly { path: string }[]): void {
     const { directory } = this.s.info;
-    setImmediate(() => {
+    this.afterwards(() => {
       for (const { path } of paths) {
         if (this.s.isClosed || this.s.lockLost) return;
         // L'effacement a été annulé : la ligne est encore là.
