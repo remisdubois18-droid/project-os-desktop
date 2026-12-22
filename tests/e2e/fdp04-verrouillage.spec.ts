@@ -13,7 +13,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
-import { launch, sandbox, shot, type Sandbox } from './app';
+import { launch, reglagesDuPoste, sandbox, shot, type Sandbox } from './app';
 import { nouveauProjet, ouvrirProjet, rubrique } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
@@ -94,7 +94,7 @@ test('ordinateur verrouillé pendant une saisie : espace fermé, texte retrouvé
     await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(await page.content()).not.toContain(TITRE);
     for (const mark of [TITRE, DESCRIPTION]) {
-      expect(filesContaining(s.userData, mark)).toEqual([]);
+      expect(filesContaining(reglagesDuPoste(s), mark)).toEqual([]);
       expect(filesContaining(dir, mark)).toEqual([]);
     }
     await shot(page, 'fdp04-01-espace-verrouille');

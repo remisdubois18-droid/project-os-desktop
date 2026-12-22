@@ -83,6 +83,9 @@ projet. Modèle et effort selon la grille de `CLAUDE.md` ; « Opus » veut dire 
 | `interface-app` | Interface servie par `app://` | SAP-11 | Opus 5.6, élevé | Sécurité, confiance de toutes les fenêtres |
 | `fiche-enregistrement` | Fiche d'un élément : tout s'enregistre seul | ERG-07 (D-478) ; ouvert après la fusion de la demande 170 | Opus 5.6, élevé | Risque de perdre ou d'écraser une saisie |
 | `verification-corrections` | Vérifier les corrections des vagues 1 à 3 déjà dans `main` | Constats des douze premiers chantiers, en lecture seule | Opus 5.6, élevé | Points de données et de sécurité ; ouvre la voie à Accessibilité, Apparence et Qualité du code suite |
+| `accessibilite` | Accessibilité | DSA-01 à 05, 08 à 12, 14 à 17, 23 ; ERG-04, 18 ; ouvert après `verification-corrections` | Opus 5.6, moyen | Développement courant sur plusieurs écrans |
+| `apparence` | Apparence et cohérence visuelle | DSA-06, 07, 13, 18, 19, 21, 22 ; ERG-13, 21 ; NOV-20 ; STU-19 ; RCI-12 ; en même temps qu'Accessibilité | Opus 5.6, moyen | Feuilles de style seules, sans données |
+| `qualite-code-2` | Qualité du code, suite | RCI-04, 06 à 11 ; RCD-06, 11, 14, 15, 20 ; FSE-05 ; en trois tranches | Opus 5.6, élevé | Retrait de code et lectures communes à tous les écrans |
 
 Fichiers séparés entre ces chantiers : voir la section « Fichiers » de chaque consigne. Ordre d'intégration prévu :
 `fiches-vues`, `methodes-format-2`, première demande de `mots-messages`, `outils-rgpd`, `verrouillage`, puis la seconde
@@ -99,9 +102,17 @@ Journal du 22/12/2026 (heure universelle), un fil du projet par chantier :
 | `verrouillage` | session_01FeHsbhAewZcxmn5cj8u43P | 12 h 18 | 78c0bd7b0 |
 | `composants-tiers` | session_01FeHsbhGwDokhkzaVKvZe4y | 12 h 18 | 78c0bd7b0 |
 | `interface-app` | session_01FeHsbmBSvwu7jBBDBzm8P4 | 12 h 18 | 78c0bd7b0 |
+| `fiche-enregistrement` | session_01FeHsbm2tEeKS2eR7zmt92E | 15 h 02 | 81d6d8342 |
+| `verification-corrections` | session_01FeHsbmcFSZtsvwg56fhFRV | 16 h 23 | 5b9b6e156 |
 
-Attendent encore : Accessibilité, Apparence et Qualité du code suite (après l'audit ciblé des vagues 1 et 2) ; tout ce qui
-touche aux dossiers de projet (réponses à l'étude).
+Prêts à ouvrir dès que leur consigne est dans `main` : Accessibilité, Apparence et Qualité du code suite. Attend encore :
+tout ce qui touche aux dossiers de projet (réponses à l'étude).
+
+Recette Windows du 22/12 (passage 51081609176, branche de la demande 175) : installateur construit et installé, moteur de
+transcription livré vérifié, 129 parcours refusés sur 919 sur l'application installée. Cause : l'aide des essais installés
+« choisissait » tout le dossier temporaire, ce que la règle des chemins refuse depuis SAP-03. L'aide autorise maintenant le
+chemin refusé, un par un, par la confirmation du produit ; les parcours refusés se rejouent sans Windows avec
+`PROJECT_OS_E2E_COMME_INSTALLE=1` (profil simulé, règle des chemins entière).
 
 ## Gestes et décisions réservés au propriétaire
 
@@ -171,10 +182,10 @@ ensemble sur une branche d'intégration, vérifiée par GitHub avant fusion) :
 | n° 169 | Mots et messages, première demande | Fusionnée le 22/12 par la demande 170 (81d6d83) | D-475 (lexique unique, « changement de version ») |
 | n° 171 | Méthodes au format 2 et signature (STU-05) | Fusionnée le 22/12 par la demande 170 (81d6d83) | D-476 (tout brouillon au format 2) |
 | n° 172 | Fiches et vues (RCD-19, ERG-12, ERG-14, ERG-15, ERG-19, NOV-11, montants) | Fusionnée le 22/12 par la demande 170 (81d6d83) ; ERG-07 décidé (D-478), chantier à part | D-477 (ajuste D-454, code du projet devant la référence, colonnes des risques, deux décimales) |
-| n° 174 | Interface servie par `app://` (SAP-11) | Assemblée le 22/12 (lots suivants, seconde intégration) | D-479 |
-| n° 173 | Outils RGPD (FDP-08 A, FDP-09 A et B) | Assemblée le 22/12 (lots suivants, seconde intégration) | D-480 (délais 30, 7 et 30 jours confirmés par le propriétaire) |
-| n° 176 | Verrouillage de l'Espace de travail (FDP-04) | Assemblée le 22/12 (lots suivants, seconde intégration) | D-481 (remplace D-316 sur ce point) |
-| n° 175 | Composants tiers, licences et avis de mise à jour (EFC-06, 07, 09, 13, SAP-14, Dependabot 146 à 148) | Assemblée le 22/12 (lots suivants, seconde intégration) | D-482, D-483 (LibreOffice et eSpeak NG retirés, choix du propriétaire) |
+| n° 174 | Interface servie par `app://` (SAP-11) | Fusionnée le 22/12 par la demande 177 (5b9b6e1) | D-479 |
+| n° 173 | Outils RGPD (FDP-08 A, FDP-09 A et B) | Fusionnée le 22/12 par la demande 177 (5b9b6e1) | D-480 (délais 30, 7 et 30 jours confirmés par le propriétaire) |
+| n° 176 | Verrouillage de l'Espace de travail (FDP-04) | Fusionnée le 22/12 par la demande 177 (5b9b6e1) | D-481 (remplace D-316 sur ce point) |
+| n° 175 | Composants tiers, licences et avis de mise à jour (EFC-06, 07, 09, 13, SAP-14, Dependabot 146 à 148) | Fusionnée le 22/12 par la demande 177 (5b9b6e1) | D-482, D-483 (LibreOffice et eSpeak NG retirés, choix du propriétaire) |
 
 Vague 2, réglages d'assemblage faits par la coordination : guide de la sauvegarde (12 caractères de la n° 150 et
 « garder les 10 dernières » de la n° 154 réunis, sans trace de conception, D-466) ; `BackupPage.tsx` (contrôle du mot de

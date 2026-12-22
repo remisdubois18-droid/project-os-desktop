@@ -218,7 +218,7 @@ jobs:
       # d'Ubuntu 24.04 (LibreOffice 24.2, même version que les sessions Cloud où la suite complète est passée) ; python3-uno :
       # module uno exigé par fmt-pptx-libreoffice.
       - name: LibreOffice (convertisseur facultatif du produit, exigé par la suite complète)
-        run: sudo apt-get install -y -qq libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-draw python3-uno
+        run: ./scripts/ci/installer-paquets.sh libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-draw python3-uno
       - name: Vitest, part ${{ matrix.part }}/4
         env:
           # Lecteurs OneNote construits par la préparation : un lecteur absent ou cassé fait échouer les essais (US-025, D-330).

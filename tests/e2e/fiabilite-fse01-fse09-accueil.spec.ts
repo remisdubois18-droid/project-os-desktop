@@ -13,7 +13,7 @@ import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, sandbox, shot } from './app';
+import { launch, reglagesDuPoste, sandbox, shot } from './app';
 import { rubrique } from './helpers/espaces';
 
 test('FSE-01 : reprise d’un espace chiffré ouvert ailleurs, mot de passe demandé avant de toucher au verrou ; FSE-09 : réglages abîmés dits', async () => {
@@ -63,7 +63,7 @@ test('FSE-01 : reprise d’un espace chiffré ouvert ailleurs, mot de passe dema
 
     // FSE-09 : réglages tronqués à la relance : repris de la copie de secours, et dit.
     await app.close();
-    writeFileSync(join(s.userData, 'settings.json'), '{"version":1,"profile":{"id":"x","na');
+    writeFileSync(join(reglagesDuPoste(s), 'settings.json'), '{"version":1,"profile":{"id":"x","na');
     ({ app, page } = await launch(s));
     const notice = page.locator('[data-settings-repaired]');
     await expect(notice).toHaveAttribute('data-settings-repaired', 'copy');
@@ -72,8 +72,8 @@ test('FSE-01 : reprise d’un espace chiffré ouvert ailleurs, mot de passe dema
     await expect(page.locator('[data-workspace-key-prompt]')).toBeVisible();
     await app.close();
     // Fichier vide et copie abîmée : réinitialisés, et dit, avec « Rouvrir un espace… ».
-    writeFileSync(join(s.userData, 'settings.json'), '');
-    writeFileSync(join(s.userData, 'settings.copie.json'), '{');
+    writeFileSync(join(reglagesDuPoste(s), 'settings.json'), '');
+    writeFileSync(join(reglagesDuPoste(s), 'settings.copie.json'), '{');
     ({ app, page } = await launch(s));
     const reset = page.locator('[data-settings-repaired]');
     await expect(reset).toHaveAttribute('data-settings-repaired', 'reset');
