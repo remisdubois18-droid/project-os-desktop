@@ -8,9 +8,13 @@
  * U9 (colonnes propres au poste jamais écrasées), U10 (contrôles d'intégrité dans la transaction), U11 (Dossier des documents).
  * `planUpdate` ne lit que : il sert à l'aperçu puis, rejoué dans la transaction, à l'application (`writeUpdate`).
  * Aucun octet de document, de pièce ou d'enregistrement n'est lu, écrit ou supprimé (U12).
+ *
+ * **Copie du dossier du projet** (`folder`, D-485). Aucune ligne de relais ne porte d'état commun : l'historique d'ici en tient lieu, il doit
+ * être tout entier dans la copie (U5, U6). `replace` : la personne a vu deux suites différentes et choisit celle du dossier ; les lignes que
+ * seule l'autre portait sont retirées, ses événements restent au Journal, notés à part (`aside.ts`). L'appelant a gardé une copie de l'autre.
  */
 import { allJsonGuards } from '../../workspace/json-guards';
-import { extendEventChain, lastEventSeq as lastSeqWritten } from '../../workspace/event-chain';
+import { extendEventChain, forgetChainCheck, lastEventSeq as lastSeqWritten } from '../../workspace/event-chain';
 import type { ProjectFileBlocker } from '../../../core/contracts/api/projectfile';
 import { PROJECT_FILE_PHRASES, type ProjectFileBody, type ProjectFileHeader } from '../../../core/contracts/project-file';
 import { PosError } from '../../../core/contracts/errors';
@@ -20,6 +24,9 @@ import { requireDataIntegrity } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
 import { sha256 } from '../../util/hash';
 import type { BackendModule } from '../types';
+import { isPurgedEventData } from '../../../core/trash';
+import { withProtectionsLifted } from '../trash/purge';
+import { asideEvents, liveEvent, moveAside } from '../../workspace/aside-events';
 import { fileError } from './read';
 import { RELAY_TABLE, commonStateRelay, offerOf, ownOfferIds, type RelayRow } from './relay';
 import { collectProject, commonStateTables, orderByDependencies, type Value } from './select';
@@ -43,12 +50,17 @@ interface TablePlan {
 }
 
 export interface UpdatePlan {
-  line: RelayRow;
+  /** Ligne de relais qui porte l'état commun ; `null` : copie du dossier du projet. */
+  line: RelayRow | null;
   counts: Record<string, UpdateCounts>;
   tables: TablePlan[];
   eventColumns: string[];
   newEvents: Value[][];
   absence: AbsenceSummary;
+  /** Événements qui rejoignent la suite d'aujourd'hui (ils étaient notés à part) ou la quittent. */
+  aside: { back: string[]; out: string[] };
+  /** Événements d'ici dont le contenu a été effacé pour de bon dans l'autre suite : le jeton qui le remplace. */
+  erased: { id: string; data: string }[];
   /** Nombre de versions de documents que le fichier ajoute (le Dossier des documents doit être réglé, U11). */
   newDocumentVersions: number;
 }
@@ -63,6 +75,8 @@ export interface PlanInput {
   modules: readonly BackendModule[];
   header: ProjectFileHeader;
   body: ProjectFileBody;
+  /** La copie vient du dossier du projet. */
+  folder?: { replace: boolean } | undefined;
 }
 
 const hostile = (): PosError => fileError('hostile');
@@ -100,6 +114,15 @@ function uniqueIndexes(session: WorkspaceSession, table: string): string[][] {
   return out;
 }
 
+const isErased = (data: Value | undefined): boolean => {
+  if (typeof data !== 'string') return false;
+  try {
+    return isPurgedEventData(JSON.parse(data));
+  } catch {
+    return false;
+  }
+};
+
 const q = (s: string): string => `"${s.replace(/"/g, '""')}"`;
 
 /** Plan de mise à jour : lecture seule. Les refus d'un fichier hostile sont des erreurs ; les autres gardes sont des obstacles. */
@@ -117,13 +140,15 @@ export function planUpdate(input: PlanInput): Planned {
 
   // U3 : la ligne qui porte l'état commun (celle à laquelle le fichier répond si ce relais est de ce poste, sinon la plus récente).
   const replies = offer?.kind === 'return' && offer.inReplyTo !== null && ownOfferIds(session).has(offer.inReplyTo) ? offer.inReplyTo : null;
-  const line = commonStateRelay(session, P, replies);
-  if (!line || line.state_rows_sha256 === null) return blocker('update_unknown');
+  const line = input.folder ? null : commonStateRelay(session, P, replies);
+  if (!input.folder && (!line || line.state_rows_sha256 === null)) return blocker('update_unknown');
 
   // U4 : l'état d'ici, sur la forme collectée (la projection du don), est l'état commun.
   const local = collectProject(db, modules, P);
-  const here = { head: local.head?.eventId ?? null, events: local.eventIds.length, rows: sha256(Buffer.from(canonicalRows(commonStateTables(local.tables)), 'utf8')) };
-  if (here.head !== line.state_head_event_id || here.events !== line.state_events || here.rows !== line.state_rows_sha256) return blocker('changed_here');
+  if (line) {
+    const here = { head: local.head?.eventId ?? null, events: local.eventIds.length, rows: sha256(Buffer.from(canonicalRows(commonStateTables(local.tables)), 'utf8')) };
+    if (here.head !== line.state_head_event_id || here.events !== line.state_events || here.rows !== line.state_rows_sha256) return blocker('changed_here');
+  }
 
   // U5 : le fichier est strictement plus récent.
   const fileEvents = body.tables.find((t) => t.name === 'events');
@@ -132,7 +157,8 @@ export function planUpdate(input: PlanInput): Planned {
   const relation = historyRelation(local.eventIds, fileIds);
   if (relation === 'identical') return blocker('already_current');
   if (relation === 'local-newer') return blocker('history_older');
-  if (relation === 'diverged') return blocker('history_diverged');
+  const replace = input.folder?.replace === true;
+  if (relation === 'diverged' && !replace) return blocker('history_diverged');
 
   const schema: Schema = readSchema(db);
   const appendOnly = appendOnlyTables(session);
@@ -142,6 +168,9 @@ export function planUpdate(input: PlanInput): Planned {
   let newEvents: Value[][] = [];
   let eventColumns: string[] = [];
   let newDocumentVersions = 0;
+  const aside: UpdatePlan['aside'] = { back: [], out: [] };
+  const erased: UpdatePlan['erased'] = [];
+  const setAside = asideEvents(db, P);
   const fileTables = new Map(body.tables.map((t) => [t.name, t]));
 
   for (const name of orderByDependencies([...localTables.keys()], schema)) {
@@ -164,12 +193,35 @@ export function planUpdate(input: PlanInput): Planned {
 
     if (name === 'events') {
       // U6 : chaque événement d'ici est dans le fichier, avec le même contenu (toutes colonnes).
+      eventColumns = lt.columns;
+      const [idAt, changesAt, dataAt] = ['id', 'changes', 'data'].map((c) => lt.columns.indexOf(c)) as [number, number, number];
+      /** Une suppression définitive passée d'un seul côté a remplacé le contenu par un jeton : l'effacement l'emporte. */
+      const same = (mine: readonly Value[], theirs: readonly Value[]): boolean => {
+        const differing = compared.filter(([, i]) => theirs[i] !== mine[i]);
+        if (differing.length === 0) return true;
+        if (!input.folder || differing.some(([, i]) => i !== changesAt && i !== dataAt)) return false;
+        if (isErased(mine[dataAt])) return true;
+        if (!isErased(theirs[dataAt]) || theirs[changesAt] !== '[]') return false;
+        erased.push({ id: String(mine[idAt]), data: theirs[dataAt] as string });
+        return true;
+      };
       for (const [k, r] of localByKey) {
         const f = fileByKey.get(k);
-        if (!f || compared.some(([, i]) => f[i] !== r[i])) throw hostile();
+        if (!f && replace) aside.out.push(String(r[idAt]));
+        else if (!f || !same(r, f)) throw hostile();
       }
-      eventColumns = lt.columns;
       newEvents = fileRows.filter((r) => !localByKey.has(keyText(keyOf(r))));
+      if (setAside.size > 0) {
+        // Suite gardée à part que l'on reprend : ses événements sont déjà au Journal.
+        const selected = lt.columns.map(q).join(', ');
+        const known = newEvents.filter((r) => setAside.has(String(r[idAt])));
+        for (const r of known) {
+          const mine = db.get<Record<string, Value>>(`SELECT ${selected} FROM events WHERE id = ?`, r[idAt] as Value);
+          if (!mine || !same(lt.columns.map((c) => mine[c] as Value), r)) throw hostile();
+          aside.back.push(String(r[idAt]));
+        }
+        newEvents = newEvents.filter((r) => !setAside.has(String(r[idAt])));
+      }
       if (newEvents.length > 0) counts.events = { inserted: newEvents.length, modified: 0, retired: 0 };
       continue;
     }
@@ -180,12 +232,12 @@ export function planUpdate(input: PlanInput): Planned {
       else {
         const differing = compared.filter(([, i]) => r[i] !== mine[i]);
         if (differing.length === 0) continue;
-        if (append) throw hostile();
+        if (append && !replace) throw hostile();
         plan.modify.push({ key: keyOf(r), set: differing.map(([c, i]) => [c, r[i] as Value]) });
       }
     }
     for (const [k, r] of localByKey) if (!fileByKey.has(k)) {
-      if (append) throw hostile();
+      if (append && !replace) throw hostile();
       plan.retire.push(keyOf(r));
     }
 
@@ -239,8 +291,8 @@ export function planUpdate(input: PlanInput): Planned {
     }
     return e;
   });
-  const absence = summarizeAbsence(events, localIds, line.closed_at ?? line.opened_at);
-  return { blockers: [], plan: { line, counts, tables: plans, eventColumns, newEvents, absence, newDocumentVersions } };
+  const absence = summarizeAbsence(events, localIds, line ? (line.closed_at ?? line.opened_at) : null);
+  return { blockers: [], plan: { line, counts, tables: plans, eventColumns, newEvents, absence, aside, erased, newDocumentVersions } };
 }
 
 /* ------------------------------------------------------------------ Écriture (dans la transaction) ----------- */
@@ -258,6 +310,12 @@ export interface WriteInput {
 
 /** Applique le plan (déjà jugé dans cette transaction par `planUpdate`) : événements, trace, retraits, modifications, ajouts. */
 export function writeUpdate(input: WriteInput): { cleared: number } {
+  // Seule une copie choisie par la personne contre la suite d'ici retire des lignes en ajout seul (références de planning, comptes rendus).
+  const guarded = input.plan.aside.out.length > 0 || input.plan.erased.length > 0;
+  return guarded ? withProtectionsLifted(input.session.db, () => writeRows(input)) : writeRows(input);
+}
+
+function writeRows(input: WriteInput): { cleared: number } {
   const { session, plan } = input;
   const db = session.db;
   const P = input.projectId;
@@ -265,7 +323,11 @@ export function writeUpdate(input: WriteInput): { cleared: number } {
   db.exec('PRAGMA defer_foreign_keys = ON');
   const insert = (name: string, cols: readonly string[], row: readonly Value[]): number =>
     db.run(`INSERT INTO ${q(name)} (${cols.map(q).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, ...row).lastInsertRowid;
-  let lastEventSeq = db.get<{ s: number | null }>('SELECT max(seq) AS s FROM events WHERE project_id = ?', P)?.s ?? 0;
+  if (plan.aside.back.length + plan.aside.out.length > 0) moveAside(db, P, plan.aside, session.now());
+  let lastEventSeq = db.get<{ s: number | null }>(`SELECT max(seq) AS s FROM events WHERE project_id = ? AND ${liveEvent(db, 'events')}`, P)?.s ?? 0;
+  for (const e of plan.erased) db.run("UPDATE events SET changes = '[]', data = ? WHERE id = ?", e.data, e.id);
+  // Contenus déjà vérifiés remplacés par le jeton (D-397).
+  if (plan.erased.length > 0) forgetChainCheck(db);
   const chainFrom = lastSeqWritten(db);
   for (const row of plan.newEvents) lastEventSeq = insert('events', plan.eventColumns, row);
   // Lignes reprises chaînées avant la trace de la mise à jour (D-397).
