@@ -103,7 +103,7 @@ describe('fenêtre « Ajouter un document »', () => {
     for (const t of [ADD_COPY_NOTE, ADD_LEGACY_NOTE, ADD_PROGRAM_REFUSAL]) expect(t).not.toMatch(INTERNAL);
   });
   it('la phrase des anciens formats est exacte', () => {
-    expect(ADD_LEGACY_NOTE).toBe('Ce fichier est dans un ancien format : il est converti avant d’être rangé, ce qui demande LibreOffice. Le fichier d’origine n’est pas modifié.');
+    expect(ADD_LEGACY_NOTE).toBe('Ce fichier est dans un ancien format : il est converti avant d’être rangé, ce qui demande Word, Excel, PowerPoint ou LibreOffice. Le fichier d’origine n’est pas modifié.');
   });
   it('plusieurs types de document : le choix du type apparaît', () => {
     const def = structuredClone(simpleMethod_1_6_0);

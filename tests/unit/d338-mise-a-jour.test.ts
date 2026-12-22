@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { AppSettingsStore } from '../../src/backend/app/settings';
 import { shellParams } from '../../src/core/contracts/api/shell';
-import { compareVersions, installerUrlOf, isSafeInstallerName, manifestUrlOf, parseUpdatePayload, UPDATE_MANIFEST_NAME } from '../../src/core/updates/manifest';
+import { compareVersions, installerUrlOf, isSafeInstallerName, manifestUrlOf, parseUpdatePayload, UPDATE_MANIFEST_NAME, UPDATE_NOTICE_VALID_DAYS } from '../../src/core/updates/manifest';
 import { SecretClipboard } from '../../src/main/secret-clipboard';
 import { createShellHandlers } from '../../src/main/shell-handlers';
 import type { TrustedUpdateKey } from '../../src/main/updates/trusted-keys';
@@ -33,7 +33,7 @@ const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 /** Avis signé pour `installer` (octets), version et clé données ; `mutate` modifie le contenu avant signature. */
 function manifestFor(privateKey: KeyObject, keyId: string, installer: Uint8Array, version: string, opts: { file?: string; mutate?: (p: Record<string, unknown>) => void } = {}): string {
   const file = opts.file ?? `Project-OS-Setup-${version}.exe`;
-  const p: Record<string, unknown> = { product: 'project-os', version, publishedAt: '2026-12-15', notes: 'Corrections.\nNouveautés.', platform: 'win32-x64', installers: { leger: { file, size: installer.byteLength, sha256: sha(installer) } } };
+  const p: Record<string, unknown> = { product: 'project-os', version, publishedAt: '2026-12-15', expiresAt: '2099-12-31', notes: 'Corrections.\nNouveautés.', platform: 'win32-x64', installers: { leger: { file, size: installer.byteLength, sha256: sha(installer) } } };
   opts.mutate?.(p);
   const payload = JSON.stringify(p);
   return JSON.stringify({ format: 1, keyId, payload, signature: sign(null, Buffer.from(payload), privateKey).toString('base64') });
@@ -110,7 +110,7 @@ describe('règles pures', () => {
   });
   it('contenu signé : forme stricte (produit, plateforme, empreinte, champ inconnu)', () => {
     const inst = { file: 'Project-OS-Setup-1.0.0.exe', size: 10, sha256: 'a'.repeat(64) };
-    const ok = { product: 'project-os', version: '1.0.0', publishedAt: '2026-12-15', notes: '', platform: 'win32-x64', installers: { leger: inst } };
+    const ok = { product: 'project-os', version: '1.0.0', publishedAt: '2026-12-15', expiresAt: '2027-01-14', notes: '', platform: 'win32-x64', installers: { leger: inst } };
     expect(parseUpdatePayload(JSON.stringify(ok)).version).toBe('1.0.0');
     expect(parseUpdatePayload(JSON.stringify({ ...ok, installers: { complet: inst } })).installers.complet).toEqual(inst);
     for (const bad of [
@@ -118,6 +118,8 @@ describe('règles pures', () => {
       { ...ok, platform: 'linux-x64' },
       { ...ok, installers: { leger: { ...inst, sha256: 'A'.repeat(64) } } },
       { ...ok, extra: 1 },
+      { ...ok, expiresAt: undefined },
+      { ...ok, expiresAt: '14/01/2027' },
       { ...ok, installers: { leger: { ...inst, size: 0 } } },
       { ...ok, installers: {} },
       { ...ok, installers: { autre: inst } },
@@ -428,6 +430,90 @@ describe('installer', () => {
   });
 });
 
+describe('avis périmé ou remis en arrière (SAP-14)', () => {
+  const { privateKey, trusted } = keyPair();
+  const bytes = Buffer.from('installateur');
+  const notice = (version: string, expiresAt: string) => manifestFor(privateKey, trusted.id, bytes, version, { mutate: (p) => void (p['expiresAt'] = expiresAt) });
+  /** Poste réglé sur une adresse dont l'essai choisit l'avis. */
+  const station = (over: Partial<UpdaterDeps> & { stored?: StoredUpdateSettings } = {}) => {
+    const served = { text: '' };
+    const h = harness({ keys: [trusted], stored: { source: { kind: 'url', url: 'https://exemple.fr/v' }, autoCheck: true, lastCheckDay: null }, fetchText: async () => served.text, ...over });
+    return { ...h, serve: (t: string) => void (served.text = t) };
+  };
+
+  it('dernier jour encore valable, lendemain refusé, date impossible refusée', () => {
+    const read = (expiresAt: string, now: Date) => verifyUpdateManifest(notice('1.0.0', expiresAt), [trusted], now);
+    expect(read('2027-01-14', new Date(2027, 0, 14, 23, 59)).version).toBe('1.0.0');
+    expect(() => read('2027-01-14', new Date(2027, 0, 15, 0, 0))).toThrow(/n’est plus valable depuis le 14\/01\/2027/);
+    expect(() => read('2027-02-30', new Date(2027, 0, 1))).toThrow(/n’est plus valable/);
+  });
+
+  it('avis périmé : ni proposé, ni installé, et sa version n’est pas retenue', async () => {
+    const h = station();
+    h.serve(notice('0.10.0', '2026-12-14'));
+    const c = await h.u.check('manual');
+    expect(c).toMatchObject({ outcome: 'failed', message: expect.stringContaining('n’est plus valable') as string });
+    expect(c.alert).toBe(true);
+    expect(await h.u.install('0.10.0')).toMatchObject({ outcome: 'failed', message: expect.stringContaining('n’est plus valable') as string });
+    expect(h.stored().highestVersion).toBeUndefined();
+    expect(h.launched).toEqual([]);
+  });
+
+  it('avis plus ancien que le plus haut déjà lu : refusé et signalé, à la vérification comme à l’installation', async () => {
+    const h = station();
+    h.serve(notice('0.11.0', '2027-01-14'));
+    expect((await h.u.check('manual')).outcome).toBe('available');
+    expect(h.stored().highestVersion).toBe('0.11.0');
+    h.serve(notice('0.10.0', '2027-01-14'));
+    expect(await h.u.check('startup')).toMatchObject({ outcome: 'failed', alert: true, message: expect.stringMatching(/version 0\.10\.0.*déjà lu un avis pour la version 0\.11\.0/) as string });
+    expect(await h.u.install('0.10.0')).toMatchObject({ outcome: 'failed', message: expect.stringContaining('remise en arrière') as string });
+    expect(h.stored()).toMatchObject({ highestVersion: '0.11.0', lastCheckDay: '2026-12-15' });
+    // Avis renouvelé de la même version, puis version suivante : acceptés.
+    h.serve(notice('0.11.0', '2027-02-14'));
+    expect((await h.u.check('manual')).outcome).toBe('available');
+    h.serve(notice('0.12.0', '2027-02-14'));
+    expect((await h.u.check('manual')).outcome).toBe('available');
+    expect(h.stored().highestVersion).toBe('0.12.0');
+  });
+
+  it('changer de source garde le repère, même si une vérification l’a noté pendant la confirmation', async () => {
+    const h: ReturnType<typeof station> = station({
+      confirmSource: async () => {
+        await h.u.check('manual');
+        return true;
+      },
+    });
+    h.serve(notice('0.11.0', '2027-01-14'));
+    await h.u.setSettings({ source: { kind: 'url', url: 'https://autre.fr/v' } });
+    expect(h.stored()).toEqual({ source: { kind: 'url', url: 'https://autre.fr/v' }, autoCheck: true, lastCheckDay: null, highestVersion: '0.11.0', highestVersionKey: trusted.id });
+  });
+
+  it('clé volée et numéro démesuré : la version de remplacement signée par la clé de secours passe, puis le repère de la clé retirée ne compte plus', async () => {
+    const rescue = keyPair();
+    const next = keyPair();
+    const signedBy = (k: typeof rescue, version: string) => manifestFor(k.privateKey, k.trusted.id, bytes, version, { mutate: (p) => void (p['expiresAt'] = '2027-01-14') });
+    const h = station({ keys: [trusted, { ...rescue.trusted, role: 'secours' }] });
+    h.serve(notice('999999.0.0', '2027-01-14'));
+    expect((await h.u.check('manual')).outcome).toBe('available');
+    h.serve(signedBy(rescue, '0.12.0'));
+    expect(await h.u.check('manual')).toMatchObject({ outcome: 'available', available: { version: '0.12.0' } });
+    expect(h.stored()).toMatchObject({ highestVersion: '0.12.0', highestVersionKey: rescue.trusted.id });
+    // Même poste, version de remplacement installée à la main : l'ancienne clé n'y est plus.
+    const after = station({ keys: [next.trusted], stored: { source: { kind: 'url', url: 'https://exemple.fr/v' }, autoCheck: true, lastCheckDay: null, highestVersion: '999999.0.0', highestVersionKey: trusted.id } });
+    after.serve(signedBy(next, '0.13.0'));
+    expect(await after.u.check('manual')).toMatchObject({ outcome: 'available', available: { version: '0.13.0' } });
+    expect(after.stored()).toMatchObject({ highestVersion: '0.13.0', highestVersionKey: next.trusted.id });
+  });
+
+  it('avis plus ancien que l’application installée à la main : « à jour », mais la source en retard est dite', async () => {
+    const h = station({ currentVersion: '0.12.0' });
+    h.serve(notice('0.11.0', '2027-01-14'));
+    expect(await h.u.check('manual')).toMatchObject({ outcome: 'up_to_date', message: expect.stringContaining('version 0.11.0, plus ancienne') as string });
+    h.serve(notice('0.12.0', '2027-01-14'));
+    expect((await h.u.check('manual')).message).toBeUndefined();
+  });
+});
+
 describe('installation possible ici', () => {
   it('seulement l’application installée pour ce compte sous Windows 64 bits ; arguments NSIS sans élévation', () => {
     const env = { ProgramFiles: 'C:\\Program Files', 'ProgramFiles(x86)': 'C:\\Program Files (x86)' };
@@ -486,6 +572,25 @@ describe('outils de publication', () => {
     const signed = execFileSync(process.execPath, ['scripts/update/sign-release.mjs', installer, '--key', keyFile, '--notes', join(dir, 'notes.txt'), '--version', '0.10.0', '--date', '2026-12-15'], { encoding: 'utf8', stdio: 'pipe', env: signEnv });
     expect(signed).toMatch(/Avis de version écrit/);
     const p = verifyUpdateManifest(readFileSync(join(dir, UPDATE_MANIFEST_NAME), 'utf8'), [{ id, publicKeyPem: pem, label: 'essai' }]);
+    // SAP-14 : 30 jours de validité par défaut.
+    const inDays = (n: number) => {
+      const d = new Date();
+      d.setDate(d.getDate() + n);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    expect(p.expiresAt).toBe(inDays(UPDATE_NOTICE_VALID_DAYS));
+    // Renouvellement : même contenu, nouvelle date de fin ; un avis modifié ou d'une autre clé n'est pas renouvelé.
+    const notice = join(dir, UPDATE_MANIFEST_NAME);
+    execFileSync(process.execPath, ['scripts/update/sign-release.mjs', '--renouveler', notice, '--key', keyFile, '--valable', '45'], { stdio: 'pipe', env: keyEnv });
+    const keys = [{ id, publicKeyPem: pem, label: 'essai' }];
+    expect(verifyUpdateManifest(readFileSync(notice, 'utf8'), keys)).toEqual({ ...p, expiresAt: inDays(45) });
+    const good = readFileSync(notice, 'utf8');
+    writeFileSync(notice, good.replace('Ligne 1', 'Piège'));
+    const forged = spawnSync(process.execPath, ['scripts/update/sign-release.mjs', '--renouveler', notice, '--key', keyFile], { encoding: 'utf8', env: keyEnv });
+    expect(forged.status).toBe(1);
+    expect(forged.stderr).toContain('rien n’a été renouvelé');
+    expect(readFileSync(notice, 'utf8')).toBe(good.replace('Ligne 1', 'Piège'));
+    for (const bad of ['0', '91', 'x']) expect(spawnSync(process.execPath, ['scripts/update/sign-release.mjs', '--renouveler', notice, '--key', keyFile, '--valable', bad], { encoding: 'utf8', env: keyEnv }).stderr).toContain('Durée de validité refusée');
     expect(p).toMatchObject({ version: '0.10.0', notes: 'Ligne 1\nLigne 2', installers: { leger: { file: 'Project-OS-Setup-0.10.0.exe', sha256: sha(readFileSync(installer)) } } });
     expect(p.installers.complet).toBeUndefined();
     // Les deux installateurs (D-334) : chacun dans son édition.
@@ -535,7 +640,7 @@ describe('outils de publication', () => {
     const { publicKey, privateKey } = generateKeyPairSync('ed25519');
     const pem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
     const id = updateKeyIdOf(publicKey);
-    const payload = JSON.stringify({ product: 'project-os', version: '0.10.0', publishedAt: '2026-12-15', notes: '', platform: 'win32-x64', installers: { leger: { file: 'Project-OS-Setup-0.10.0.exe', size: 3, sha256: sha(Buffer.from('abc')) } } });
+    const payload = JSON.stringify({ product: 'project-os', version: '0.10.0', publishedAt: '2026-12-15', expiresAt: '2099-12-31', notes: '', platform: 'win32-x64', installers: { leger: { file: 'Project-OS-Setup-0.10.0.exe', size: 3, sha256: sha(Buffer.from('abc')) } } });
     const text = JSON.stringify({ format: 1, keyId: id, payload, signature: sign(null, Buffer.from(payload, 'utf8'), privateKey).toString('base64') });
     const key: TrustedUpdateKey = { id, publicKeyPem: pem, label: 'essai', role: 'principale', expiresAt: '2027-03-31' };
     expect(verifyUpdateManifest(text, [key], new Date(2027, 2, 31, 23, 59)).version).toBe('0.10.0');
@@ -565,6 +670,13 @@ describe('réglage du poste et méthodes shell.*', () => {
     expect(storedUpdateSettingsOf(store.get().updates)).toEqual({ source: null, autoCheck: true, lastCheckDay: null });
     store.update((d) => void (d.updates = { source: { kind: 'folder', path: '/v' }, autoCheck: false, lastCheckDay: '2026-12-15' }));
     expect(new AppSettingsStore(dir).get().updates).toEqual({ source: { kind: 'folder', path: '/v' }, autoCheck: false, lastCheckDay: '2026-12-15' });
+    // SAP-14 : plus haute version lue, gardée ; illisible, elle est oubliée sans perdre la source.
+    store.update((d) => void (d.updates = { ...d.updates!, highestVersion: '0.10.0' }));
+    expect(new AppSettingsStore(dir).get().updates?.highestVersion).toBe('0.10.0');
+    const damaged = JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')) as { updates: Record<string, unknown> };
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ ...damaged, updates: { ...damaged.updates, highestVersion: 'dernière' } }));
+    expect(new AppSettingsStore(dir).get().updates).toMatchObject({ source: { kind: 'folder', path: '/v' }, autoCheck: false });
+    expect(new AppSettingsStore(dir).get().updates?.highestVersion).toBeUndefined();
     const raw = JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')) as Record<string, unknown>;
     writeFileSync(join(dir, 'settings.json'), JSON.stringify({ ...raw, updates: { source: 42 } }));
     const again = new AppSettingsStore(dir).get();

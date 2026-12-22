@@ -11,7 +11,7 @@ export const TITLE_MAX = 500;
 export const LEGACY_EXTENSIONS: readonly string[] = ['.doc', '.dot', '.xls', '.xlt', '.xlsb', '.ppt', '.pot', '.pps'];
 
 export const ADD_COPY_NOTE = 'Le fichier est copié dans l’espace ; l’original n’est pas modifié.';
-export const ADD_LEGACY_NOTE = 'Ce fichier est dans un ancien format : il est converti avant d’être rangé, ce qui demande LibreOffice. Le fichier d’origine n’est pas modifié.';
+export const ADD_LEGACY_NOTE = 'Ce fichier est dans un ancien format : il est converti avant d’être rangé, ce qui demande Word, Excel, PowerPoint ou LibreOffice. Le fichier d’origine n’est pas modifié.';
 export const ADD_PROGRAM_REFUSAL = 'Ce fichier est un programme : l’ouvrir le lancerait. Il ne peut pas être ajouté comme document.';
 
 /** Nom du fichier, séparateurs Windows et autres. */

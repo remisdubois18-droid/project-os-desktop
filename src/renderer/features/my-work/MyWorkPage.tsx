@@ -25,6 +25,7 @@ import type { HomeLayout } from '../../../core/ui/layout';
 import { formatDateFr } from '../../../core/domain/dates';
 import { useQuery } from '../../api/hooks';
 import { useToast } from '../../components/toast';
+import { RetentionLine } from '../../components/RetentionReminder';
 import { plural } from '../../components/text';
 import { Button, DashboardCard, EmptyState, Spinner } from '../../components/ui';
 import { usePrefs } from '../../shell/menu/usePreferences';
@@ -492,6 +493,8 @@ export function MyWorkPage() {
       )}
       {/* Liste des projets refusée : message expliqué avec « Détails » (fiche `uc08-visibilite`, T0). */}
       <ListErrorNotice error={data.error} />
+      {/* FDP-09 (D-469) : projets clos arrivés à échéance ; rien sans durée choisie. */}
+      <RetentionLine />
       {data.loading && !w && <Spinner />}
       {w && w.activeCount === 0 && (
         <EmptyState

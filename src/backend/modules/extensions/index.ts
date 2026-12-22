@@ -38,6 +38,8 @@ function purgeExtensionProject(s: WorkspaceSession, projectId: string): number {
 export const extensionsModule: BackendModule = {
   purgeProjectData: (session, projectId) => purgeExtensionProject(session, projectId),
   id: 'extensions',
+  /** Exécution en cours, planifiée ou non (celles d'une session précédente sont closes dès l'ouverture, `closeStaleRuns`). */
+  keepsWorkspaceOpen: (session) => session.db.get("SELECT 1 AS live FROM extension_runs WHERE outcome = 'running' LIMIT 1") !== undefined,
   migrations: extensionsMigrations,
   /**
    * Réplication (EC-46, D3-1, D3-2, R-48) : tables propres au poste (`stationTables` : lignes jamais copiées vers le point

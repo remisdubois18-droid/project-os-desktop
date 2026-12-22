@@ -44,6 +44,8 @@ export class BatchGate {
   private beginning = false;
   /** Appels ordinaires de l'écran en cours : un lot ne s'ouvre qu'une fois tous finis (leurs écritures n'entrent jamais dans un lot). */
   private outside = 0;
+  /** Parmi eux, ceux qui travaillent vraiment : une fenêtre du système laissée ouverte (`shell.*`) n'en est pas un (FDP-04). */
+  private working = 0;
   private waiters: Array<() => void> = [];
 
   constructor(
@@ -54,6 +56,11 @@ export class BatchGate {
   /** Numéro du lot ouvert, `null` sans lot (essais, diagnostic). */
   get openId(): string | null {
     return this.open?.id ?? null;
+  }
+
+  /** Un lot ouvert ou un appel de l'écran en cours (hors fenêtres du système) : l'espace ne se verrouille pas maintenant (FDP-04). */
+  get busy(): boolean {
+    return this.open !== null || this.beginning || this.working > 0;
   }
 
   /**
@@ -80,11 +87,14 @@ export class BatchGate {
     }
     while (this.open || this.beginning) await new Promise<void>((resolve) => this.waiters.push(resolve));
     if (method !== 'batch.begin') {
+      const works = !method.startsWith('shell.');
       this.outside += 1;
+      if (works) this.working += 1;
       try {
         return await fn();
       } finally {
         this.outside -= 1;
+        if (works) this.working -= 1;
         if (this.outside === 0) this.release();
       }
     }

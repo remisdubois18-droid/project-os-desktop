@@ -6,15 +6,36 @@
  * d'un projet ; aucun événement. L'historique du lien personne-compte est retiré avec le mode équipe (`people.0004_drop_account_links`, D-313).
  */
 import type { PeopleApi } from '../../../core/contracts/api';
+import { BACKUP_PORT, type BackupPort } from '../../../core/backup/port';
+import { EVERYTHING_SHOWN_MAX } from '../../../core/contracts/api/people';
+import { PosError } from '../../../core/contracts/errors';
+import { plural } from '../../../core/domain/text';
 import { PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
 import { PEOPLE_REGISTRY_SERVICE, type PeopleRegistry } from '../../../core/people/fields';
+import { isPersonTracesHtml, personTracesHtml, type PersonTraces } from '../../../core/people/everything';
+import { PEOPLE_FICHES_PORT, type PeopleFichesPort } from '../../../core/people/port';
+import { SEARCH_FILES_PORT, type SearchFiles } from '../../../core/search/port';
+import { prepareExportTarget, writeExportFile } from '../../util/export-target';
+import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
+import { gatherPerson } from './everything';
+import { peopleFiches } from './fiches';
 import { peopleMigrations } from './migrations';
-import { readPeopleDirectory } from './read';
+import { readPeople, readPeopleDirectory } from './read';
 import { PeopleService } from './service';
 
 function createPeopleHandlers(ctx: ModuleContext): Handlers<keyof PeopleApi & string> {
   const svc = () => ctx.requireSession().service('people', (s) => new PeopleService(s));
+  const port = (s: WorkspaceSession) =>
+    s.service<BackupPort>(BACKUP_PORT, () => {
+      throw new PosError('UNSUPPORTED', 'L’export chiffré n’est pas disponible dans ce service.');
+    });
+  /** Pièces jointes : lues et cherchées par le module de recherche. */
+  const files = (s: WorkspaceSession) => s.service<SearchFiles>(SEARCH_FILES_PORT, () => ({ readAll: () => Promise.resolve([]), find: () => Promise.resolve({ hits: [], cut: false }) }));
+  const everything = (id: string, max: number, exported: boolean) => {
+    const s = ctx.requireSession();
+    return gatherPerson(s, readPeople(s.db).people, id, files(s), max, exported);
+  };
   return {
     'people.list': () => svc().list(),
     'people.add': (p) => svc().add(p.name),
@@ -25,6 +46,35 @@ function createPeopleHandlers(ctx: ModuleContext): Handlers<keyof PeopleApi & st
     'people.markDistinct': (p) => svc().markDistinct(p.names[0], p.names[1]),
     'people.unmarkDistinct': (p) => svc().unmarkDistinct(p.names[0], p.names[1]),
     'people.setMe': (p) => svc().setMe(p.id),
+    // FDP-08 (D-469) : demande d'accès d'une personne ; lecture seule de l'espace.
+    'people.everything': (p) => everything(p.id, EVERYTHING_SHOWN_MAX, false),
+    'people.exportEverything': async (p) => {
+      const s = ctx.requireSession();
+      let found: PersonTraces | null = null;
+      const written = await port(s).encryptedExport(
+        { destination: p.destination, overwrite: p.overwrite, password: p.password, what: 'L’export', example: 'C:\\Users\\vous\\Documents\\demande-d-acces.posexport', phase: 'Tout ce qui concerne une personne' },
+        async () => {
+          found = await everything(p.id, Number.POSITIVE_INFINITY, true);
+          return personTracesHtml(found, s.info.name);
+        },
+      );
+      const { total, privateCount } = found as unknown as PersonTraces;
+      // Sans le nom de la personne : le Journal est en ajout seul, et l'effacer plus tard serait impossible.
+      if (!s.isClosed) {
+        s.tx(() =>
+          s.record({ projectId: null, entityKind: 'workspace', entityId: s.info.id, action: 'people.everything_exported', data: { total, encrypted: true, summary: `Demande d’accès d’une personne : ${plural(total, 'donnée exportée', 'données exportées')} dans un fichier chiffré` } }),
+        );
+      }
+      return { ...written, total, privateCount };
+    },
+    'people.openEverything': async (p) => {
+      const s = ctx.requireSession();
+      const page = await port(s).readEncryptedExport(p.path, p.password);
+      if (!isPersonTracesHtml(page)) throw new PosError('VALIDATION', 'Ce fichier chiffré n’a pas été écrit par « Tout ce qui la concerne » : rien n’a été écrit.');
+      const target = prepareExportTarget(p.destination, { workspaceDir: s.info.directory, overwrite: p.overwrite, what: 'La page lisible', example: 'C:\\Users\\vous\\Documents\\demande-d-acces.html' });
+      const written = writeExportFile(target, page, 'Impossible d’écrire la page à l’emplacement choisi.');
+      return { path: written.path, replaced: written.replaced };
+    },
   };
 }
 
@@ -40,6 +90,8 @@ export const peopleModule: BackendModule = {
       directory: () => readPeopleDirectory(s.db),
       register: (names) => s.service('people', (x) => new PeopleService(x)).register(names),
     }));
+    // D-469 : fiches qui ne sont plus citées après l'effacement d'un projet à l'échéance.
+    session.service<PeopleFichesPort>(PEOPLE_FICHES_PORT, peopleFiches);
   },
   replication: { stationTables: ['people', 'people_aliases', 'people_distinct'], uncapturedMethods: ['people.*'] },
 };

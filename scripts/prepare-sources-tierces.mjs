@@ -2,17 +2,11 @@
 // règles et ne pas être attaquable juridiquement »).
 //
 // L'installateur Windows livre des logiciels sous licence à réciprocité dont le code source doit être fourni : runtime
-// Java (Temurin, GPLv2 avec exception Classpath), LibreOffice (MPL-2.0, parties LGPL et GPL), FFmpeg d'Electron (LGPL-2.1,
+// Java (Temurin, GPLv2 avec exception Classpath), FFmpeg d'Electron (LGPL-2.1,
 // `ffmpeg.dll`), dictionnaires du correcteur (MPL/LGPL/GPL). Ce script assemble le dossier `sources-tierces/` publié au
 // même endroit que l'installateur (GPLv2 § 3, dernier alinéa) ; l'avis `resources/LOGICIELS-LIBRES.txt` livré y renvoie et
 // offre aussi une copie sur demande écrite. Contenu :
 //   java/                 sources Temurin 21.0.13+9 (empreinte identique au `.sha256.txt` publié par Adoptium) ;
-//   libreoffice/          sources LibreOffice 26.8.3.1 (programme, dictionnaires, traductions ; empreintes relevées le
-//                         2026-12-15 sur l'archive de la Document Foundation) ;
-//   libreoffice/externes/ bibliothèques que la construction de LibreOffice emploie selon la plateforme, telles que les nomme
-//                         `download.lst` de ses sources, chacune à l'empreinte qu'il donne (liste figée :
-//                         scripts/sources-tierces-libreoffice.json ; outils d'essai odfvalidator, officeotron et veraPDF
-//                         écartés, jamais livrés) ;
 //   electron/             FFmpeg de Chromium 152.0.7977.169 (révision 2b68d2ba fixée par le DEPS de Chromium, configuration
 //                         de construction comprise) et ce qu'Electron v44.13.3 y change (correctifs, réglages de construction) ;
 //   dictionnaires/        dictionnaires Hunspell de Chromium (révision cccf64a8) dont sont tirés les `.bdic` livrés.
@@ -22,7 +16,7 @@
 //
 //   node scripts/prepare-sources-tierces.mjs [--out <dossier>]     (défaut : release/sources-tierces)
 //
-// Cache : build/sources-tierces-dl/ (≈ 1,7 Go). Node doit utiliser le proxy configuré du poste (NODE_USE_ENV_PROXY=1).
+// Cache : build/sources-tierces-dl/ (≈ 200 Mo). Node doit utiliser le proxy configuré du poste (NODE_USE_ENV_PROXY=1).
 // `npm run update:sign` refuse de signer une version sans ce dossier, complet et intact (checkSourcesTierces).
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -32,10 +26,8 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { createGunzip } from 'node:zlib';
-import { LIBREOFFICE } from './prepare-libreoffice.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const LO_SRC = `https://downloadarchive.documentfoundation.org/libreoffice/old/${LIBREOFFICE.version}/src/`;
 const JAVA_RELEASE = 'https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13%2B9/';
 /**
  * Version d'Electron livrée : doit être celle de package.json (contrôlé par tests/unit/d361-sources-tierces.test.ts). À chaque
@@ -61,7 +53,6 @@ const ELECTRON_FILES = [
   ['build/args/release.gn', 902, 'b4490cee911e0ed136a6d095c69a7914cb3f4aa2d5517e3f987a2b5f45d3cd56'],
 ];
 const GITILES = 'https://chromium.googlesource.com/';
-const LO_EXTERNALS = JSON.parse(readFileSync(join(root, 'scripts', 'sources-tierces-libreoffice.json'), 'utf8'));
 
 /**
  * Archives de sources exigées (chemin dans `sources-tierces/`). `sha256` : empreinte du fichier ; `contentSha256` :
@@ -69,57 +60,12 @@ const LO_EXTERNALS = JSON.parse(readFileSync(join(root, 'scripts', 'sources-tier
  */
 export const SOURCES_TIERCES = Object.freeze([
   { path: 'java/OpenJDK21U-jdk-sources_21.0.13_9.tar.gz', url: `${JAVA_RELEASE}OpenJDK21U-jdk-sources_21.0.13_9.tar.gz`, size: 115_231_532, sha256: 'b5232c9980d8a0f0459676c084c41c6e2c771ed9e785890b03c6a438406ad1ca' },
-  { path: `libreoffice/libreoffice-${LIBREOFFICE.version}.tar.xz`, url: `${LO_SRC}libreoffice-${LIBREOFFICE.version}.tar.xz`, size: 303_031_904, sha256: '83006a81376988d04a73eaa4dcf44f6f12774a81fd763726406a831905a9de28' },
-  { path: `libreoffice/libreoffice-dictionaries-${LIBREOFFICE.version}.tar.xz`, url: `${LO_SRC}libreoffice-dictionaries-${LIBREOFFICE.version}.tar.xz`, size: 62_442_836, sha256: '62652a9ff21dc04f76042c72034d6920db9b054d56b4fa72151d031daaa92164' },
-  { path: `libreoffice/libreoffice-translations-${LIBREOFFICE.version}.tar.xz`, url: `${LO_SRC}libreoffice-translations-${LIBREOFFICE.version}.tar.xz`, size: 236_367_940, sha256: '22c191a11907d1c449f27aa2ca976e02abdd98eaf59f823ecf8b35609bf838f0' },
-  ...LO_EXTERNALS.externals.map((e) => ({ path: `libreoffice/externes/${e.file}`, url: e.url, size: null, sha256: e.sha256 })),
   { path: 'electron/chromium-ffmpeg-2b68d2babae73714846961fb0ee47e3b3d2e39a9.tar.gz', url: `${GITILES}chromium/third_party/ffmpeg/+archive/2b68d2babae73714846961fb0ee47e3b3d2e39a9.tar.gz`, contentSha256: '735f2a5b475e1b658f24663ecd0e72a203294d7001aac49b8235c60349df7386' },
   ...ELECTRON_FILES.map(([file, size, sha256]) => ({ path: `electron/electron-v${ELECTRON_VERSION}/${file}`, url: `${ELECTRON_RAW}${file}`, size, sha256 })),
   { path: 'dictionnaires/chromium-hunspell_dictionaries-cccf64a8acc951afe3f47fee023908e55699bc58.tar.gz', url: `${GITILES}chromium/deps/hunspell_dictionaries/+archive/cccf64a8acc951afe3f47fee023908e55699bc58.tar.gz`, contentSha256: 'b1333548f83d568df1b057a3a5083d41ec516ca76903e2627cc59f612b96ab46' },
 ]);
-export const LO_SOURCE_TARBALL = SOURCES_TIERCES[1].path;
 export const INDEX_FILE = 'SOURCES-TIERCES.txt';
 export const SUMS_FILE = 'SHA256SUMS';
-/** Outils d'essai de la construction de LibreOffice, jamais livrés dans son installateur : leurs sources ne sont pas dues. */
-const TEST_ONLY = new Set(['ODFVALIDATOR_JAR', 'OFFICEOTRON_JAR', 'VERAPDF_JAR']);
-
-/**
- * Bibliothèques nommées par `download.lst` des sources de LibreOffice : fichier, empreinte SHA-256 et adresse
- * (dev-www.libreoffice.org, `extern/` pour les fichiers non archivés, comme LibreOffice les télécharge lui-même).
- * Sert à relever et à revérifier la liste figée scripts/sources-tierces-libreoffice.json.
- * @param {string} text contenu de download.lst
- */
-export function externalsFromDownloadList(text) {
-  const vars = new Map();
-  for (const m of text.matchAll(/^([A-Z0-9_]+)\s*:=\s*(.+?)\s*$/gm)) vars.set(m[1], m[2]);
-  const expand = (v, depth = 0) => {
-    if (depth > 10) throw new Error(`download.lst : variable trop imbriquée (${v}).`);
-    return v.replace(/\$\(([A-Z0-9_]+)\)/g, (_, name) => {
-      if (!vars.has(name)) throw new Error(`download.lst : variable ${name} inconnue.`);
-      return expand(vars.get(name), depth + 1);
-    });
-  };
-  const out = [];
-  for (const [key, value] of vars) {
-    const kind = /_(TARBALL|JAR|TTF|DLL)$/.exec(key)?.[1];
-    if (!kind || TEST_ONLY.has(key)) continue;
-    const file = expand(value);
-    const sha256 = vars.get(`${key.slice(0, -kind.length - 1)}_SHA256SUM`);
-    if (!/^[0-9a-f]{64}$/.test(sha256 ?? '')) throw new Error(`download.lst : empreinte de ${key} absente ou invalide.`);
-    if (!/^[A-Za-z0-9][A-Za-z0-9._+-]*$/.test(file)) throw new Error(`download.lst : nom de fichier refusé (${file}).`);
-    out.push({ file, sha256, url: `https://dev-www.libreoffice.org/${kind === 'TARBALL' ? 'src' : 'extern'}/${file}` });
-  }
-  if (out.length === 0) throw new Error('download.lst : aucune bibliothèque trouvée.');
-  return out;
-}
-
-/** Lit `download.lst` dans l'archive des sources de LibreOffice (tar GNU avec xz ; relevé de la liste, sous Linux). */
-export function readDownloadList(tarball) {
-  const r = spawnSync('tar', ['-xJOf', tarball, `libreoffice-${LIBREOFFICE.version}/download.lst`], { maxBuffer: 4 * 1024 * 1024 });
-  if (r.status !== 0) throw new Error(`download.lst illisible dans ${tarball} : ${r.error?.message ?? String(r.stderr)}`);
-  return r.stdout.toString('utf8');
-}
-
 export async function fileSha256(path) {
   const hash = createHash('sha256');
   await pipeline(createReadStream(path), hash);
@@ -192,7 +138,7 @@ export function index() {
     'Project OS — sources de logiciels libres livrés avec l’installateur',
     '',
     'Ce dossier est publié avec l’installateur de Project OS de la même version. Il contient le code source correspondant',
-    'du runtime Java, de LibreOffice, de la bibliothèque FFmpeg d’Electron et des dictionnaires du correcteur, tel que',
+    'du runtime Java, de la bibliothèque FFmpeg d’Electron et des dictionnaires du correcteur, tel que',
     'publié par leurs auteurs. Pour les autres logiciels libres livrés, voir LOGICIELS-LIBRES.txt dans le dossier',
     'resources de l’application installée.',
     '',
@@ -201,12 +147,6 @@ export function index() {
     '  Le runtime livré (resources\\java) est produit, sans modification du code source, depuis le JDK officiel Temurin par :',
     '  jlink --add-modules <modules> --strip-debug --no-header-files --no-man-pages --compress zip-9',
     '  (modules : fichier « release » du runtime livré ; script : scripts/prepare-java.mjs du dépôt de Project OS).',
-    '',
-    `LibreOffice ${LIBREOFFICE.version} (installateur officiel Windows x64, non modifié), MPL-2.0, avec des parties sous LGPL`,
-    '  et GPL et des bibliothèques tierces sous leurs propres licences.',
-    ...SOURCES_TIERCES.slice(1, 4).map((s) => `  ${s.path}`),
-    `  libreoffice/externes/ : ${LO_EXTERNALS.externals.length} bibliothèques que la construction de LibreOffice emploie selon la`,
-    '  plateforme, nommées par le fichier download.lst de ses sources, chacune à l’empreinte que ce fichier donne.',
     '',
     `FFmpeg (ffmpeg.dll, livré avec Electron v${ELECTRON_VERSION} / Chromium ${CHROMIUM_VERSION}), LGPL-2.1 ou ultérieure :`,
     '  electron/chromium-ffmpeg-<révision>.tar.gz : arbre chromium/third_party/ffmpeg à la révision fixée par Chromium,',
@@ -313,7 +253,7 @@ export async function checkSourcesTierces(dir, { required = SOURCES_TIERCES, exp
   return problems;
 }
 
-const OUTPUT_ENTRIES = [SUMS_FILE, INDEX_FILE, 'java', 'libreoffice', 'electron', 'dictionnaires'];
+const OUTPUT_ENTRIES = [SUMS_FILE, INDEX_FILE, 'java', 'electron', 'dictionnaires'];
 
 /** Dossier de sortie remplaçable : absent, ou un dossier de sources tierces déjà préparé (jamais un autre dossier). */
 function replaceableOutput(out) {
