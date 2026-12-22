@@ -174,7 +174,7 @@ test('projet à étapes : colonnes de départ, ajouter, renommer, déplacer, ret
 
   // 4. Dans l'autre sens : changer l'étape dans le volet « Statut » ne déplace pas la carte, qui garde sa colonne et sa place.
   await dialog.locator('aside[aria-label="Statut et historique"]').getByRole('button', { name: 'En cours', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'A-1 : En cours' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /» : En cours \(A-1\)/ })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect.poll(() => cardsIn(page, 'Terminée')).toEqual(['A-1']);

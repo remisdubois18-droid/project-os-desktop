@@ -40,9 +40,9 @@ describe('alertes', () => {
     const ok = [mc, item('commande', { marche: mc.id, montant: 89 })];
     expect(alertsOf(d, ok)).toEqual([]);
     const warn = [mc, item('commande', { marche: mc.id, montant: 90 })];
-    expect(alertsOf(d, warn)).toEqual([{ level: 'warning', kind: 'ceiling', itemId: mc.id, message: 'X-1 « Objet 1 » : consommé 90 €, soit 90 % du plafond (seuil d’alerte : 90 %).' }]);
+    expect(alertsOf(d, warn)).toEqual([{ level: 'warning', kind: 'ceiling', itemId: mc.id, message: 'X-1 « Objet 1 » : consommé 90,00 €, soit 90 % du plafond (seuil d’alerte : 90 %).' }]);
     const over = [mc, item('commande', { marche: mc.id, montant: 100.5 })];
-    expect(alertsOf(d, over)).toEqual([{ level: 'danger', kind: 'ceiling', itemId: mc.id, message: 'X-1 « Objet 1 » : consommé 100,5 € supérieur au plafond (100 €) de 0,5 €.' }]);
+    expect(alertsOf(d, over)).toEqual([{ level: 'danger', kind: 'ceiling', itemId: mc.id, message: 'X-1 « Objet 1 » : consommé 100,50 € supérieur au plafond (100,00 €) de 0,50 €.' }]);
   });
 
   it('facturé supérieur au commandé ; facture sans commande signalée', () => {
@@ -52,7 +52,7 @@ describe('alertes', () => {
     const fa = item('facture', { marche: mc.id, commande: bc.id, montant: 150 });
     const fa2 = item('facture', { marche: mc.id, montant: 1 });
     const a = alertsOf(base, [mc, bc, fa, fa2]);
-    expect(a).toContainEqual({ level: 'warning', kind: 'invoiced_over_ordered', itemId: mc.id, message: 'X-1 « Objet 1 » : facturé 151 € supérieur au commandé 100 €.' });
+    expect(a).toContainEqual({ level: 'warning', kind: 'invoiced_over_ordered', itemId: mc.id, message: 'X-1 « Objet 1 » : facturé 151,00 € supérieur au commandé 100,00 €.' });
     expect(a).toContainEqual({ level: 'warning', kind: 'without_order', itemId: fa2.id, message: 'X-4 « Objet 4 » : facture sans commande liée (comptée dans le facturé).' });
     expect(a).toHaveLength(2);
   });
@@ -83,8 +83,8 @@ describe('alertes', () => {
     const avB = item('avenant', { marche: b.id, montant: 1000 }); // montant actuel 5000
     const alerts = alertsOf(d, [sous, a, b, avB]);
     expect(alerts).toEqual([
-      { level: 'warning', kind: 'threshold', itemId: a.id, message: 'X-2 « Objet 2 » : montant 1 000 € supérieur ou égal au seuil « Seuil A » (1 000 €) saisi par la méthode : à vérifier par une personne.' },
-      { level: 'warning', kind: 'threshold', itemId: b.id, message: 'X-3 « Objet 3 » : montant 5 000 € supérieur ou égal au seuil « Seuil B » (5 000 €) saisi par la méthode : à vérifier par une personne.' },
+      { level: 'warning', kind: 'threshold', itemId: a.id, message: 'X-2 « Objet 2 » : montant 1 000,00 € supérieur ou égal au seuil « Seuil A » (1 000,00 €) saisi par la méthode : à vérifier par une personne.' },
+      { level: 'warning', kind: 'threshold', itemId: b.id, message: 'X-3 « Objet 3 » : montant 5 000,00 € supérieur ou égal au seuil « Seuil B » (5 000,00 €) saisi par la méthode : à vérifier par une personne.' },
     ]);
   });
 
@@ -96,10 +96,10 @@ describe('alertes', () => {
     expect(alertsOf(d, egal)).toEqual([]);
     const au_dela = [mc, item('avenant', { marche: mc.id, montant: 100.1 })];
     expect(alertsOf(d, au_dela)).toEqual([
-      { level: 'warning', kind: 'amendments', itemId: mc.id, message: 'X-1 « Objet 1 » : avenants 100,1 €, soit 10 % du montant initial (au-delà de 10 % saisi par la méthode) : à vérifier par une personne.' },
+      { level: 'warning', kind: 'amendments', itemId: mc.id, message: 'X-1 « Objet 1 » : avenants 100,10 €, soit 10 % du montant initial (au-delà de 10 % saisi par la méthode) : à vérifier par une personne.' },
     ]);
     const neg = [mc, item('avenant', { marche: mc.id, montant: -1500 })];
-    expect(alertsOf(base, neg)).toEqual([{ level: 'danger', kind: 'negative', itemId: mc.id, message: 'X-1 « Objet 1 » : montant actuel négatif (−500 €) : avenants en moins-value supérieurs au montant initial.' }]);
+    expect(alertsOf(base, neg)).toEqual([{ level: 'danger', kind: 'negative', itemId: mc.id, message: 'X-1 « Objet 1 » : montant actuel négatif (−500,00 €) : avenants en moins-value supérieurs au montant initial.' }]);
   });
 
   it('marché annulé : aucune alerte', () => {

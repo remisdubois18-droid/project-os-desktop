@@ -109,7 +109,7 @@ test('portefeuille : « Exporter… » des projets affichés en PDF réel et en 
   await expect(dialog.locator('[data-export-done="portfolio"]')).toContainText(`Fichier Excel (.xlsx) écrit : ${xlsx}`);
   const rows = xlsxRows(xlsx);
   expect(rows[0]).toEqual(['Indicateurs du portefeuille']);
-  expect(rows.some((r) => r[0] === 'USD1 — Filiale américaine' && r.includes('200 USD'))).toBe(true);
+  expect(rows.some((r) => r[0] === 'USD1 — Filiale américaine' && r.includes('200,00 USD'))).toBe(true);
   expect(rows.some((r) => r[0] === 'NB — Sans budget' && r.some((c) => c.startsWith('Sans objet')))).toBe(true);
   expect(JSON.stringify(rows)).not.toContain('Pilote CRM');
   await dialog.locator('[data-export-close="portfolio"]').click();

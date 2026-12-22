@@ -119,7 +119,7 @@ describe('report au budget', () => {
     const p = proposal(def, items, change.id, await projectOf(app, project.id));
     expect(p.s.envelopeField).toBe('enveloppe_budgetaire');
     expect(p.preview!.envelope).toEqual({ kind: 'raise', field: 'enveloppe_budgetaire', before: 10000, after: 11000 });
-    expect((B.envelopePreviewSentence as AnyFn)(p.preview!.envelope as never, '€' as never)).toBe('Enveloppe : 10 000 € → 11 000 €');
+    expect((B.envelopePreviewSentence as AnyFn)(p.preview!.envelope as never, '€' as never)).toBe('Enveloppe : 10 000,00 € → 11 000,00 €');
     expect(p.s.currency).toBe('€');
     expect(p.s.types.map((t) => [t.typeKey, t.plannedField, t.asked])).toEqual([['ligne_budgetaire', 'montant_prevu', []]]);
     expect(p.amount).toEqual({ ok: true, amount: 1000 });
@@ -130,7 +130,7 @@ describe('report au budget', () => {
     expect(out.stale).toBe(false);
     expect(out.envelopeRaised).toBe(true);
     expect(out.traceWhy).toBeNull();
-    expect((B.budgetDoneSentence as AnyFn)(1000 as never, '€' as never, 11000 as never)).toBe('Ligne budgétaire créée : prévu 1 000 € ; enveloppe relevée à 11 000 €.');
+    expect((B.budgetDoneSentence as AnyFn)(1000 as never, '€' as never, 11000 as never)).toBe('Ligne budgétaire créée : prévu 1 000,00 € ; enveloppe relevée à 11 000,00 €.');
     const line = out.line!;
     expect(line.fields).toEqual({ montant_prevu: 1000, reste_a_engager: 1000 });
     expect(await tracesOf(app, def, project.id, change.id)).toEqual([line.id]);
@@ -149,7 +149,7 @@ describe('report au budget', () => {
     const u = (await (B.undoBudgetReport as AnyFn)(call as never, out.undo as never, ALL as never)) as UndoResult;
     expect(u).toEqual({ lineDeleted: true, lineWhy: null, lineNoRight: false, linkKept: null, linkNoRight: false, envelope: { status: 'restored', value: 10000 } });
     expect((B.budgetUndoSentence as AnyFn)(u as never, line.ref as never, '€' as never)).toBe(
-      `Report au budget annulé : ligne ${line.ref} mise à la corbeille (restaurable). Trace du report retirée. Enveloppe remise à 10 000 €.`,
+      `Report au budget annulé : ligne ${line.ref} mise à la corbeille (restaurable). Trace du report retirée. Enveloppe remise à 10 000,00 €.`,
     );
     expect(await envelopeOf(app, project.id)).toBe(10000);
     expect((await budgetOf(app, project.id)).envelope?.value).toBe(10000);
@@ -256,7 +256,7 @@ describe('report au budget', () => {
     expect(out.envelopeRaised).toBe(false);
     expect(out.line!.fields.montant_prevu).toBe(1000);
     expect((await envelopeOf(app, project.id)) ?? null).toBeNull();
-    expect((B.budgetDoneSentence as AnyFn)(1000 as never, '€' as never, null as never)).toBe('Ligne budgétaire créée : prévu 1 000 €.');
+    expect((B.budgetDoneSentence as AnyFn)(1000 as never, '€' as never, null as never)).toBe('Ligne budgétaire créée : prévu 1 000,00 €.');
     const u = (await (B.undoBudgetReport as AnyFn)(call as never, out.undo as never, ALL as never)) as UndoResult;
     expect(u.envelope).toBeNull();
     expect((await envelopeOf(app, project.id)) ?? null).toBeNull();

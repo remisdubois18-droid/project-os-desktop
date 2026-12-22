@@ -99,7 +99,7 @@ test('registre des décisions : une seule liste pour les décisions, les jalons 
   await pickPerson(dialog.getByLabel('Décideur'), 'Camille Test');
   await dialog.getByLabel('Date de décision').fill('2026-12-01');
   await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'D-1 : Prise' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /» : Prise \(D-1\)/ })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(table.locator('tr[data-item-ref="D-1"]')).toContainText('Prise');

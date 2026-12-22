@@ -154,7 +154,7 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await page.locator('.kanban-card[data-item-ref="A-1"] .kanban-card-open').click();
   const status = dialog.locator('aside[aria-label="Statut et historique"]');
   await status.getByRole('button', { name: 'En cours', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'A-1 : En cours' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /» : En cours \(A-1\)/ })).toBeVisible();
   await expect(status.getByRole('button', { name: 'En validation', exact: true })).toBeDisabled();
   await expect(dialog.getByText('Le champ « Responsable » doit être renseigné.')).toBeVisible();
   await shot(page, 'studio-06-kanban-bloque');

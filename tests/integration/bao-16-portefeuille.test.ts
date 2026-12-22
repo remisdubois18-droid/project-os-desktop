@@ -68,8 +68,8 @@ describe('indicateurs du portefeuille exportés', () => {
     const eur = overview.rows.find((x) => x.projectId === p.eur)!;
     expect(eur.overdue.applicable && eur.overdue.value.length).toBe(1);
     expect(html).toMatch(/<td>EUR1 — Refonte intranet<\/td><td>Actif<\/td><td>[^<]*<\/td><td>1<\/td>/);
-    expect(html).toMatch(/<td>1\s500 €<\/td>/);
-    expect(html).toMatch(/<td>200 USD<\/td>/);
+    expect(html).toMatch(/<td>1\s500,00 €<\/td>/);
+    expect(html).toMatch(/<td>200,00 USD<\/td>/);
     // Le projet non affiché n'est pas dans les lignes ; les synthèses (tous les projets retenus) sont celles du noyau.
     expect(html).not.toContain('SEC — Projet confidentiel');
     for (const t of overview.totals) expect(html).toContain(t.label);
@@ -93,7 +93,7 @@ describe('indicateurs du portefeuille exportés', () => {
     expect(detail.slice(6, 10).every((c) => c.startsWith('Sans objet'))).toBe(true);
     const priority = rows.find((x) => x[0] === 'NB — Sans budget')!;
     expect(priority[2]).toBe('—');
-    expect(rows.flat()).not.toContain('0 €');
+    expect(rows.flat()).not.toContain('0,00 €');
     // Méthode simple 1.8.0 (D-335) : le type « Mise en production » est un jalon ; aucun ici. Raison préfixée par le noyau
     // (« Sans objet : … ») ailleurs : jamais « Sans objet (Sans objet … ».
     expect(priority[7]).toBe('Aucun');

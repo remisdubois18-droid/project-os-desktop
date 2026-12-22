@@ -196,6 +196,10 @@ export function ProjectPage({
       deletedLoader.cancel();
     };
   }, [deletedLoader]);
+  // ERG-14 : lien vers une fiche reçu alors que ce projet est déjà à l'écran (« Compléter », après une création).
+  useEffect(() => {
+    if (route.kind === 'project' && route.projectId === projectId && route.itemId) setPendingItem(route.itemId);
+  }, [route, projectId]);
   useEffect(() => {
     if (!pendingItem) return;
     // Lecture de base abstenue (droit partiel ou absent) : la demande est oubliée, elle ne suit pas un changement de compte.

@@ -67,14 +67,14 @@ test('dépassement du payé : cause écrite dans l’onglet Budget, « vu », re
   await openProject(page, 'Projet dépassement');
   await ongletProjet(page, 'Budget', { exact: true });
   const alertes = page.locator('[data-finance="alertes"]');
-  await expect(alertes).toContainText(/« Licences » : payé 6\s500\s€ au-delà du commandé 6\s000\s€ — dépassement de 500\s€/);
+  await expect(alertes).toContainText(/« Licences » : payé 6\s500,00\s€ au-delà du commandé 6\s000,00\s€ — dépassement de 500,00\s€/);
   await expect(alertes.locator('.finance-flag', { hasText: 'Dépassement du commandé' })).toHaveCount(2);
-  await expect(lineRow(page, 'Licences').locator('[data-finance="depassement-etat"]')).toHaveText(/^Dépassement de 500\s€$/);
+  await expect(lineRow(page, 'Licences').locator('[data-finance="depassement-etat"]')).toHaveText(/^Dépassement de 500,00\s€$/);
 
   // Cause écrite dans la boîte de l'onglet Budget.
   await lineRow(page, 'Licences').getByRole('button', { name: 'Écrire la cause…' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText(/Dépassement calculé \(payé − commandé\) : 500\s€/);
+  await expect(dialog).toContainText(/Dépassement calculé \(payé − commandé\) : 500,00\s€/);
   await dialog.getByLabel('Cause du dépassement').fill('Licences ajoutées en cours de projet');
   await dialog.getByLabel(/Coût du dépassement/).fill('450');
   await shot(page, 'bao8-depassement-boite', { hideNotifications: true });
@@ -102,8 +102,8 @@ test('dépassement du payé : cause écrite dans l’onglet Budget, « vu », re
   await dialog.getByLabel('Montant payé').fill('6800');
   await dialog.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(dialog).toBeHidden();
-  await expect(lineRow(page, 'Licences').locator('[data-finance="depassement-etat"]')).toHaveText(/^Dépassement de 800\s€ — revenue : traitée pour 500\s€$/);
-  await expect(alertes).toContainText(/« Licences » : payé 6\s800\s€ au-delà du commandé 6\s000\s€ — dépassement de 800\s€/);
+  await expect(lineRow(page, 'Licences').locator('[data-finance="depassement-etat"]')).toHaveText(/^Dépassement de 800,00\s€ — revenue : traitée pour 500,00\s€$/);
+  await expect(alertes).toContainText(/« Licences » : payé 6\s800,00\s€ au-delà du commandé 6\s000,00\s€ — dépassement de 800,00\s€/);
   await lineRow(page, 'Licences').scrollIntoViewIfNeeded();
   await shot(page, 'bao8-depassement-revenu', { hideNotifications: true });
 
@@ -156,8 +156,8 @@ test('relance 2 — exemple 15 : « vu », avoir, payé remonté → alerte de 3
 
   // Payé remonté : nouveau dépassement, alerte pour 300 €.
   await saisirPaye('6300');
-  await expect(etat).toHaveText(/^Dépassement de 300\s€ — nouveau : le précédent, traité pour 500\s€, a disparu ; sa trace reste dans l’historique de la ligne$/);
-  await expect(alertes).toContainText(/« Licences » : payé 6\s300\s€ au-delà du commandé 6\s000\s€ — dépassement de 300\s€/);
+  await expect(etat).toHaveText(/^Dépassement de 300,00\s€ — nouveau : le précédent, traité pour 500,00\s€, a disparu ; sa trace reste dans l’historique de la ligne$/);
+  await expect(alertes).toContainText(/« Licences » : payé 6\s300,00\s€ au-delà du commandé 6\s000,00\s€ — dépassement de 300,00\s€/);
   await lineRow(page, 'Licences').scrollIntoViewIfNeeded();
   await shot(page, 'bao8-depassement-nouveau', { hideNotifications: true });
 

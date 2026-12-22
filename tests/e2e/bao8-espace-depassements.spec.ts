@@ -77,7 +77,7 @@ test('espace des dépassements : exemple de la réponse 14 dans l’onglet Budge
 
   // Section repliée : état présent seulement, aucun geste, aucune date.
   await expect(section.getByRole('heading')).toHaveText('Dépassements (1)');
-  await expect(section).toContainText(/« Licences » — dépassement présent : de 500\s€/);
+  await expect(section).toContainText(/« Licences » — dépassement présent : de 500,00\s€/);
   await expect(section.getByRole('button', { name: 'Afficher les dépassements passés' })).toBeVisible();
   await expect(section).not.toContainText('apparu le');
 
@@ -89,7 +89,7 @@ test('espace des dépassements : exemple de la réponse 14 dans l’onglet Budge
   await expect(lineRow(page, 'Licences').locator('[data-finance="depassement-commande"]')).toHaveCount(0);
   await expect(section.getByRole('heading')).toHaveText('Dépassements (0)');
   await saisir('Montant payé', '7300');
-  await expect(etat).toHaveText(/^Dépassement de 300\s€ — nouveau : le précédent, traité pour 500\s€, a disparu ; sa trace reste dans l’historique de la ligne$/);
+  await expect(etat).toHaveText(/^Dépassement de 300,00\s€ — nouveau : le précédent, traité pour 500,00\s€, a disparu ; sa trace reste dans l’historique de la ligne$/);
   await lineRow(page, 'Licences').getByRole('button', { name: 'Écrire la cause…' }).click();
   await dialog.getByLabel('Cause du dépassement').fill('Frais de port');
   await dialog.getByRole('button', { name: 'Enregistrer la cause' }).click();
@@ -103,8 +103,8 @@ test('espace des dépassements : exemple de la réponse 14 dans l’onglet Budge
   await section.getByRole('button', { name: 'Afficher les dépassements passés' }).click();
   await expect(section.getByRole('heading')).toHaveText('Dépassements (2)');
   const entry = section.locator(`[data-overrun-ref="${licences.ref}"]`);
-  await expect(entry.locator('[data-overrun-present="non"]')).toHaveText(new RegExp(`dépassement apparu le ${DAY} \\(payé 6\\s500\\s€, commandé 6\\s000\\s€\\), « vu » pour 500\\s€ le ${DAY} par .+, disparu le ${DAY} \\(commande relevée\\)`));
-  await expect(entry.locator('[data-overrun-present="oui"]')).toHaveText(new RegExp(`dépassement apparu le ${DAY} \\(payé 7\\s300\\s€, commandé 7\\s000\\s€\\), cause « Frais de port » le ${DAY} par .+, présent : expliqué`));
+  await expect(entry.locator('[data-overrun-present="non"]')).toHaveText(new RegExp(`dépassement apparu le ${DAY} \\(payé 6\\s500,00\\s€, commandé 6\\s000,00\\s€\\), « vu » pour 500,00\\s€ le ${DAY} par .+, disparu le ${DAY} \\(commande relevée\\)`));
+  await expect(entry.locator('[data-overrun-present="oui"]')).toHaveText(new RegExp(`dépassement apparu le ${DAY} \\(payé 7\\s300,00\\s€, commandé 7\\s000,00\\s€\\), cause « Frais de port » le ${DAY} par .+, présent : expliqué`));
   await expect(section.getByRole('button', { name: 'Masquer les dépassements passés' })).toBeVisible();
   // Relance 1 (m4) : « Actualiser » relit tout ; le contenu reste le même.
   await section.getByRole('button', { name: 'Actualiser' }).click();

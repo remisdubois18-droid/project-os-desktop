@@ -17,7 +17,7 @@ import type { BudgetDecision } from '../../src/core/changes/report-budget';
 import type { Item, Link } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance';
-import { formatAmount } from '../../src/core/finance/format';
+import { formatMoney } from '../../src/core/finance/format';
 // Base figée sans budget : la 1.10.0 en porte un, que l'exemple recommandé ne remplace pas (D-393).
 import { phasesMethod_1_9_0 as phasesMethod } from '../../src/core/methods/builtin';
 
@@ -50,7 +50,7 @@ const S = await import('../../src/renderer/features/changes/BudgetReportSection'
 const B = await import('../../src/renderer/features/changes/report-budget');
 const P = await import('../../src/renderer/features/changes/SavingEffectPanel');
 
-const eur = (n: number) => `${formatAmount(n)} €`;
+const eur = (n: number) => `${formatMoney(n)} €`;
 const CONFIG = { types: [{ typeKey: 'changement', costField: 'impact_cout' }] };
 const item = (id: string, typeKey: string, state: string, fields: Record<string, unknown> = {}) => ({ id, ref: id.toUpperCase(), title: `T ${id}`, typeKey, state, fields, rev: 1, deletedAt: null }) as unknown as Item;
 const BASE = [

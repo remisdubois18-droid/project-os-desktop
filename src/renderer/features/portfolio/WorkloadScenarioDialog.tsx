@@ -16,6 +16,7 @@
 import { plural } from '../../components/text';
 import { ArbitrationForm } from './arbitrations/ArbitrationsPanel';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { codedRef, lineRef } from '../../../core/domain/qualified-ref';
 import type { WorkloadPeriodKind } from '../../../core/contracts/api/finance';
 import type { WorkloadScenarioChange, WorkloadScenarioRequest, WorkloadScenarioResult, WorkloadScenarioWrite } from '../../../core/contracts/api/portfolio';
 import type { Item, MethodVersionRecord } from '../../../core/contracts/entities';
@@ -180,7 +181,7 @@ export function WorkloadScenarioDialog({
 
   const nameOf = (itemId: string) => {
     const c = result?.candidates.find((x) => x.itemId === itemId);
-    return c ? `${c.ref} ${c.title}` : 'un élément';
+    return c ? `${lineRef(c, c.ref)} ${c.title}` : 'un élément';
   };
   const remove = (o: number, i: number) => setOptions((all) => all.map((list, k) => (k === o ? list.filter((_, j) => j !== i) : list)));
   const add = (o: number, c: WorkloadScenarioChange) => setOptions((all) => all.map((list, k) => (k === o ? [...list, c] : list)));
@@ -356,7 +357,7 @@ function ChangeForm({
           <option value="">— choisir —</option>
           {result.candidates.map((c) => (
             <option key={c.itemId} value={c.itemId}>
-              {c.projectName} · {c.ref} {c.title} : {formatAmount(c.load)} {result.unit}
+              {c.projectName} · {codedRef(c, c.ref)} {c.title} : {formatAmount(c.load)} {result.unit}
               {c.late ? ' en retard' : c.end ? `, fin le ${formatDateFr(c.end)}` : ''}
             </option>
           ))}

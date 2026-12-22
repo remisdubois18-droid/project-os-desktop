@@ -27,7 +27,7 @@ import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/met
 import { addDays, dayNumber, isIsoDate } from '../domain/dates';
 import { findState, findType, findWorkflow } from '../domain/method-model';
 import { plural } from '../domain/text';
-import { formatAmount, roundAmount } from '../finance/format';
+import { formatMoney, roundAmount } from '../finance/format';
 
 /* Copie locale assumée de deux aides privées de `finance/budget.ts` (tenu par BAO-8 ; CH-12 : aucune réécriture de l'original). */
 function num(values: FieldValues, key: string | undefined): number | null {
@@ -122,7 +122,7 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
   const config = state.config;
   if (!config) return emptySummary(def, state, today);
   const currency = procurementCurrency(def, config);
-  const money = (n: number) => `${formatAmount(n)} ${currency}`;
+  const money = (n: number) => `${formatMoney(n)} ${currency}`;
   const live = items.filter((i) => !i.deletedAt);
   const ctx: Ctx = {
     def,

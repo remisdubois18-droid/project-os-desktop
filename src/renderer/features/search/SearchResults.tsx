@@ -2,6 +2,7 @@
  * Liste des résultats de la recherche (T10) : motif ARIA « listbox » ; aucune couleur seule ne porte le sens. Une version d'un
  * document (X-S) montre le titre du document, puis « Version n · état des visas » et le projet, puis l'extrait de son texte.
  */
+import { lineRef } from '../../../core/domain/qualified-ref';
 import type { SearchHit } from '../../../core/contracts/api/search';
 import type { Gesture } from './gestures';
 import { GESTURES_HEAD, KIND_LABEL, KIND_ORDER, STATE_LABEL } from './search-messages';
@@ -85,7 +86,7 @@ export function SearchResults({
                 onClick={() => onOpen(h)}
               >
                 <span className="search-option-main">
-                  {h.kind !== 'project' && h.ref && <span className="ref">{h.ref}</span>} <strong>{h.kind === 'comment' || h.kind === 'case' ? h.snippet || h.title : h.title}</strong>
+                  {h.kind !== 'project' && h.ref && <span className="ref">{lineRef(h, h.ref)}</span>} <strong>{h.kind === 'comment' || h.kind === 'case' ? h.snippet || h.title : h.title}</strong>
                   {h.state && <span className="badge search-state">{STATE_LABEL[h.state]}</span>}
                 </span>
                 <span className="small muted search-option-meta">

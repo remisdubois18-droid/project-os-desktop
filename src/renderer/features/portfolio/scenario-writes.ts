@@ -22,6 +22,7 @@
  * Décision du comité (S10-c) : `decisionDraft` prépare le titre et le texte d'une décision (scénario, chiffres avant et après, projets et éléments
  * touchés cités par leur référence) ; elle n'est créée que par la fiche de création, au clic de la personne, dans le projet qu'elle choisit.
  */
+import { codedRef } from '../../../core/domain/qualified-ref';
 import type { WorkloadPeriodKind } from '../../../core/contracts/api/finance';
 import type { SharedWorkload, WorkloadScenarioChange, WorkloadScenarioOption, WorkloadScenarioRequest, WorkloadScenarioResult, WorkloadScenarioWrite } from '../../../core/contracts/api/portfolio';
 import type { ProjectResources, ResourceItem } from '../../../core/contracts/api/resources';
@@ -75,7 +76,7 @@ export const STALE_SIMULATION =
 export const DECISION_UNDONE = 'Scénario annulé : il n’y a plus de décision « retenu et appliqué » à consigner pour lui.';
 
 /** Libellé d'un élément écrit : référence et projet. */
-export const writeLabel = (w: Pick<WorkloadScenarioWrite, 'ref' | 'projectName'>): string => `${w.ref} (${w.projectName})`;
+export const writeLabel = (w: Pick<WorkloadScenarioWrite, 'ref' | 'projectName' | 'projectCode'>): string => `${codedRef(w, w.ref)} (${w.projectName})`;
 
 /** Bouton d'application : « Confirmer la reprise » pour un scénario fait de reprises du retard (EXT-C-c), sinon « Appliquer le scénario A ». */
 export function applyLabel(changes: readonly WorkloadScenarioChange[], letter: string): string {
@@ -301,7 +302,7 @@ export async function applyScenario(call: ScenarioCall, decide: ScenarioDecide, 
 const LETTERS = ['A', 'B'];
 export function appliedText(index: number, writes: readonly WorkloadScenarioWrite[]): string {
   const byProject = new Map<string, string[]>();
-  for (const w of writes) byProject.set(w.projectName, [...(byProject.get(w.projectName) ?? []), w.ref]);
+  for (const w of writes) byProject.set(w.projectName, [...(byProject.get(w.projectName) ?? []), codedRef(w, w.ref)]);
   const list = [...byProject].map(([name, refs]) => `${name} : ${refs.join(', ')}`).join(' ; ');
   return `Scénario ${LETTERS[index] ?? index + 1} appliqué : ${writes.length} ${writes.length > 1 ? 'éléments écrits' : 'élément écrit'} (${list}). Un seul « Annuler » défait l’ensemble.`;
 }

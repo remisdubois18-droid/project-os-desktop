@@ -4,6 +4,7 @@
  * (D-328, module `resources`), la même que dans l'onglet « Charge » des projets.
  */
 import { classificationMap } from './demand';
+import { codedRef, withProjectCode } from '../../../core/domain/qualified-ref';
 import type { WorkloadPeriodKind } from '../../../core/contracts/api/finance';
 import type {
   DependencyEdge,
@@ -72,7 +73,7 @@ const ACTION_LABELS: Record<string, string> = {
 const ACTIVE: ProjectStatus[] = ['active'];
 
 
-const normalize = foldText;
+const normalize = (text: string): string => foldText(text).replace(/\s+/g, ' ');
 
 /** Candidat de la recherche de cibles (PERF-N03). */
 interface TargetCandidate {
@@ -777,8 +778,9 @@ export class PortfolioService {
                 stateLabel: state?.label ?? null,
                 projectId: p.id,
                 projectName: p.name,
+                ...withProjectCode(p),
               };
-              yield { target, text: normalize(`${target.ref} ${target.title} ${target.projectName} ${target.typeLabel}`), item: it };
+              yield { target, text: normalize(`${codedRef(target, target.ref)} ${target.title} ${target.projectName} ${target.typeLabel}`), item: it };
             }
           }
         }

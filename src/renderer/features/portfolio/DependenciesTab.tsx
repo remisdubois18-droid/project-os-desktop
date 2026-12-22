@@ -11,7 +11,7 @@ import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { ExportDependenciesAction } from './ExportDependenciesAction';
-import { DependencyTable, Rules, todayIso } from './shared';
+import { DependencyTable, endRef, endRefAlone, Rules, todayIso } from './shared';
 import { plural } from '../../components/text';
 import { projectWritable, readOnlyNote } from '../../../core/domain/project-writable';
 import { isDefaultTiming, timingShort } from '../../../core/domain/link-timing';
@@ -41,7 +41,7 @@ function AddDependency({ ctx }: { ctx: ProjectContext }) {
       await call('links.create', { projectId: ctx.project.id, fromId, toId: selected, kind: 'depends_on' });
       const from = sources.find((s) => s.id === fromId);
       const to = list.find((t) => t.itemId === selected);
-      toast.success(`Dépendance ajoutée : ${from?.ref ?? ''} dépend de ${to?.ref ?? ''}`);
+      toast.success(`Dépendance ajoutée : ${from?.ref ?? ''} dépend de ${to ? endRefAlone(to, ctx.project.id) : ''}`);
       setToId('');
     } catch (err) {
       setError(toApiError(err));
@@ -77,7 +77,7 @@ function AddDependency({ ctx }: { ctx: ProjectContext }) {
             {list.map((t) => (
               <option key={t.itemId} value={t.itemId}>
                 {t.projectId === ctx.project.id ? '' : `${t.projectName} — `}
-                {t.ref} {t.title} ({t.typeLabel}
+                {endRef(t, ctx.project.id)} {t.title} ({t.typeLabel}
                 {t.stateLabel ? `, ${t.stateLabel}` : ''})
               </option>
             ))}
@@ -152,7 +152,7 @@ export function DependenciesTab({ ctx }: { ctx: ProjectContext }) {
             actions={
               writable
                 ? (e) => (
-                    <Button size="sm" variant="ghost" onClick={() => remove(e.linkId, `${e.downstream.ref} → ${e.upstream.ref}`)} aria-label={`Retirer la dépendance ${e.downstream.ref} dépend de ${e.upstream.ref}`}>
+                    <Button size="sm" variant="ghost" onClick={() => remove(e.linkId, `${e.downstream.ref} → ${endRefAlone(e.upstream, ctx.project.id)}`)} aria-label={`Retirer la dépendance ${e.downstream.ref} dépend de ${endRefAlone(e.upstream, ctx.project.id)}`}>
                       Retirer
                     </Button>
                   )
@@ -167,7 +167,7 @@ export function DependenciesTab({ ctx }: { ctx: ProjectContext }) {
               if (!l || isDefaultTiming({ type: l.dependencyType, lag: l.lagDays })) return null;
               return (
                 <li key={e.linkId}>
-                  {e.downstream.ref} dépend de {e.upstream.ref} ({timingShort(l.dependencyType ?? 'fs', l.lagDays ?? 0)} : dates contrôlées dans le Gantt)
+                  {e.downstream.ref} dépend de {endRefAlone(e.upstream, ctx.project.id)} ({timingShort(l.dependencyType ?? 'fs', l.lagDays ?? 0)} : dates contrôlées dans le Gantt)
                 </li>
               );
             })}

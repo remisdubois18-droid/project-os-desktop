@@ -10,7 +10,7 @@ import type {
   BudgetSummary,
 } from '../../../core/contracts/api/finance';
 import { BUDGET_NOT_TRACKED, outlookColumns } from '../../../core/finance/budget-export';
-import { formatAmount } from '../../../core/finance/format';
+import { formatMoney } from '../../../core/finance/format';
 import { Chart } from '../../components/chart/Chart';
 import type { ChartModel } from '../../components/chart/model';
 
@@ -34,7 +34,7 @@ export function OutlookAmount({
     );
   return (
     <span className={value < 0 ? 'finance-negative' : undefined}>
-      {formatAmount(value)} {currency}
+      {formatMoney(value)} {currency}
     </span>
   );
 }

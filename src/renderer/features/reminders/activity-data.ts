@@ -113,7 +113,7 @@ export async function loadActivity(now: Date = new Date()): Promise<ActivityLoad
       const detail = await call('projects.get', { id: summary.id });
       rights.ensureCurrent();
       const events = await call('history.list', { projectId: summary.id, kinds: ['item', 'comment', 'document_review'], limit: ACTIVITY_EVENTS_PER_PROJECT });
-      inputs.push({ id: summary.id, name: summary.name, definition: detail.method.definition, events });
+      inputs.push({ id: summary.id, name: summary.name, code: summary.code, definition: detail.method.definition, events });
     } catch (e) {
       if (e instanceof SupersededLoadError) throw e;
       skipped.failed++;
