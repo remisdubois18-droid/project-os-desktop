@@ -88,6 +88,7 @@ test('estimation à trois points : aide du Studio, publication, saisie 2-4-12 �
   await dialog.getByLabel('Pessimiste').fill('12');
   await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(dialog).toContainText(THREE_POINT_RULE_MESSAGES.optimisticLikely);
+  await expect(dialog.getByLabel('Probable')).toBeFocused(); // NOV-11 : après le refus, le curseur va au champ à corriger.
   await expect(dialog).not.toContainText(THREE_POINT_RULE_MESSAGES.likelyPessimistic);
   // Les deux ordres faux à la fois : les deux phrases.
   await dialog.getByLabel('Optimiste').fill('9');
@@ -95,6 +96,7 @@ test('estimation à trois points : aide du Studio, publication, saisie 2-4-12 �
   await dialog.getByLabel('Pessimiste').fill('1');
   await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(dialog).toContainText(THREE_POINT_RULE_MESSAGES.optimisticLikely);
+  await expect(dialog.getByLabel('Probable')).toBeFocused(); // NOV-11 : après le refus, le curseur va au champ à corriger.
   await expect(dialog).toContainText(THREE_POINT_RULE_MESSAGES.likelyPessimistic);
   await dialog.getByLabel('Probable').fill('4');
   await dialog.getByLabel('Pessimiste').fill('12');
