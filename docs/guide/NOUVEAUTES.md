@@ -4,7 +4,8 @@ Ce qui change pour vous d'une version à l'autre de Project OS, la plus récente
 installée et sa construction sont rappelés en tête de l'onglet « Nouveautés » de l'aide et dans « Aide > À propos ».
 
 Règle de numérotation : 0.9.N, le dernier nombre augmente à chaque installateur remis à quelqu'un ; 1.0.0 à la première
-diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
+diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.N » dans GitHub ; les versions 0.4.0 à
+0.9.0, remises avant cette règle, n'en ont pas.
 
 ## 0.9.1 — en préparation
 
@@ -410,6 +411,13 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   déjà publiée dans l’ancien format, la fenêtre d’export propose « Préparer pour la signature… » : Project OS crée une
   nouvelle version (ou une copie, pour une méthode fournie) avec le même contenu, à publier puis à signer. La version
   publiée et vos projets ne changent pas.
+- Moteur d'affichage mis à jour (Electron 44.13.3) : un correctif de sécurité de plus dans la lecture des vidéos
+  (format Ogg).
+- « Aide > À propos » : la date de la construction est celle de la version du code dont elle vient (et non plus l'heure
+  de sa fabrication) ; deux fabrications du même code donnent ainsi exactement les mêmes fichiers.
+- Accueil : sur un écran de portable (1366 × 768), le bouton « Créer l'espace » se voit de nouveau sans faire défiler.
+- Réunions : une note tapée juste avant de fermer l’application n’est plus perdue ; la fermeture attend un court instant
+  (trois secondes au plus) que sa copie de secours soit écrite dans l’espace.
 
 ## 0.9.0
 

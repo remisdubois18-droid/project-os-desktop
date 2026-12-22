@@ -315,6 +315,10 @@ html .more-help-body > p { margin: 0 0 4px; }
 html .kanban-filter-row > .view-toolbar-inline input[type='search'] { max-width: 270px; }
 html .welcome .input-row > input { flex: 1 1 200px; width: auto; min-width: 0; }
 html .welcome { padding-top: 12px; }
+/* F1 (D-384, D-396) : « Créer l'espace » visible sans défiler à 1366×768 avec « Votre nom » et son avertissement (D-466) et le
+   mot de passe de 12 caractères toujours demandé (D-467) : espacements de la carte resserrés plutôt qu'une ligne retirée. */
+html .welcome > [data-create-card] { margin-top: 8px; }
+html .welcome-options { margin-bottom: 8px; }
 
 /* ---- C5 (audit du 16/12/2026) : écrans du quotidien ---- */
 /* UX-N05 : élément tout juste créé, surligné deux secondes (contour, pas seulement la couleur de fond). */
