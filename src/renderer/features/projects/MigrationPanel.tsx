@@ -325,7 +325,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
           {p.fields.length === 0 && p.lostTraits.length === 0 && p.types.every((t) => t.change === 'kept') ? (
             <p className="muted">Aucun changement de type ni de champ.</p>
           ) : (
-            <table className="table">
+            <table aria-label="Changements de configuration" className="table">
               <thead>
                 <tr>
                   <th scope="col">Type</th>

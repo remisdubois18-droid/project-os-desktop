@@ -17,6 +17,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { useNavigation, type Route } from '../../shell/navigation';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
+import { SmallWindowGroup } from '../../components/SmallWindowGroup';
 import { ProjectMenu } from './project-menu/ProjectMenu';
 import { useProjectMenuSlot } from '../../shell/project-menu-slot';
 import { publishProjectNav } from './current-project-nav';
@@ -303,6 +304,16 @@ export function ProjectPage({
   const shownTab = absorbedBy ? `tab:${absorbedBy}` : tab;
   const active = tabs.length === 0 ? null : shownTab && tabs.some((t) => t.key === shownTab) ? shownTab : tabs[0]!.key;
 
+  const activeLabel = tabs.find((t) => t.key === active)?.label;
+  // DSA-05 (audit du 21/12/2026) : rubrique choisie dite aux lecteurs d'écran, le focus restant sur le menu ; rien à l'arrivée.
+  const announced = useRef<string | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  useEffect(() => {
+    if (!active) return;
+    if (announced.current !== null && announced.current !== active) setAnnouncement(`${activeLabel ?? ''} : rubrique affichée`);
+    announced.current = active;
+  }, [active, activeLabel]);
+
   // UI-10 : le dernier sous-onglet ouvert est mémorisé et repris à la prochaine ouverture dans la session.
   // S8 (D-444) : espaces et rubriques du projet affiché, pour « Rechercher ou demander » ; retirés quand la page s'en va.
   const openTabRef = useRef<(tab: string) => void>(() => undefined);
@@ -312,7 +323,7 @@ export function ProjectPage({
   };
   // Publier coûte une affectation : refait à chaque nouveau contexte ou menu, sans comparer.
   useEffect(() => {
-    if (ctx) publishProjectNav({ projectId: ctx.project.id, projectName: ctx.project.name, groups, openTab: (tab) => openTabRef.current(tab) });
+    if (ctx) publishProjectNav({ projectId: ctx.project.id, projectName: ctx.project.name, groups, activeLabel, openTab: (tab) => openTabRef.current(tab) });
   });
   useEffect(() => () => publishProjectNav(null), []);
   // S6 (D-443) : la rubrique est aussi retenue pour son espace, rouverte quand on y revient.
@@ -381,19 +392,34 @@ export function ProjectPage({
       {/* F1 (UI-R01) : en-tête resserré, la frise des étapes sur la ligne de la méthode, pour que le contenu de la rubrique arrive tôt. */}
       <header className="page-header project-header">
         <div className="project-title">
-          <h1 ref={heading} tabIndex={-1}>
-            {project.name}
-            {project.code && <span className="muted"> · {project.code}</span>}
-          </h1>
+          {/* DSA-05 : la rubrique affichée est titrée à côté du nom du projet, sans prendre une ligne de plus. */}
+          <div className="project-heading">
+            <h1 ref={heading} tabIndex={-1}>
+              {project.name}
+              {project.code && <span className="muted"> · {project.code}</span>}
+            </h1>
+            {activeLabel && (
+              <h2 className="project-tab-title" data-testid="project-tab-title">
+                {activeLabel}
+              </h2>
+            )}
+          </div>
           <div className="project-meta">
             <Badge title={methodHeaderTitle(ctx.method, project)}>{methodHeaderLabel(ctx.method)}</Badge>
             {project.status !== 'active' && <Badge tone="warning">{project.status === 'closed' ? 'Clôturé' : 'Archivé'}</Badge>}
             <span className="muted small" data-testid="project-item-count">{copy ? copyScopeCount(ctx.items.length) : readsEach === null ? '' : readItemCountLabel(ctx.items.length, readsEach)}</span>
-            {phases.data && <PhaseStepper overview={phases.data} />}
+            {phases.data && (
+              <SmallWindowGroup label={currentPhaseLabel(phases.data.phases)} testId="phase-group">
+                <PhaseStepper overview={phases.data} />
+              </SmallWindowGroup>
+            )}
           </div>
         </div>
         {!copy && projectWritable(project) && primaryType && <CreateItemGroup projectId={project.id} primaryType={primaryType} creatable={planningView ? [] : creatable} onCreate={ctx.createItem} />}
       </header>
+      <p className="sr-only" aria-live="polite" data-testid="project-tab-announce">
+        {announcement}
+      </p>
       {copy && <CopyBanner projectName={project.name} />}
       {itemNotice && (
         <p className="muted small" role="status" data-testid="item-notice">
@@ -464,6 +490,12 @@ export function ProjectPage({
   );
 }
 
+/** Étape en cours, dite par le bouton qui remplace la frise des étapes en petite fenêtre (DSA-02). */
+export function currentPhaseLabel(phases: readonly { label: string; status: string }[]): string {
+  const i = phases.findIndex((p) => p.status === 'active');
+  return i < 0 ? `Étapes (${phases.length})` : `Étape ${i + 1} sur ${phases.length} : ${phases[i]!.label}`;
+}
+
 /**
  * Bouton et menu de création d'un élément (EQUIPE-DROITS étape 3a, inventaire n° 27, première moitié) : toujours montrés
  * (V1 sans comptes ni droits, D-428). Le noyau contrôle chaque création.
@@ -480,7 +512,8 @@ export function CreateItemGroup({
 }) {
   return (
     <div className="create-group" data-create-right="yes">
-      <Button variant="primary" onClick={() => onCreate(primaryType.key)}>
+      {/* ERG-18 : Ctrl + N clique ce bouton (`shell/shortcuts.ts`). */}
+      <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => onCreate(primaryType.key)}>
         + {primaryType.label}
       </Button>
       {creatable.length > 1 && (
