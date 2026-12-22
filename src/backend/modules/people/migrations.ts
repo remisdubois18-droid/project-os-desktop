@@ -90,4 +90,14 @@ export const peopleMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'people.0006_drop_account',
+    description: 'Constat RCD-11 (audit du 21/12/2026) : colonne de compte retirée, vide depuis people.0004 et jamais lue',
+    up(db) {
+      db.exec(`
+        DROP INDEX IF EXISTS people_account;
+        ALTER TABLE people DROP COLUMN account_id;
+      `);
+    },
+  },
 ];

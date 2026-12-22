@@ -171,7 +171,7 @@ describe('comparer deux options', () => {
     // Budget : B n'étant pas approuvée, l'aperçu du report au budget ne propose rien pour elle (règle existante).
     const rowB = after.rows.find((r) => r.id === b.id)!;
     const project = (await app.call('projects.get', { id: projectId })).project;
-    expect((B.budgetPreviewOf as AnyFn)(def as never, rowB as never, { value: project.fields.enveloppe_budgetaire, rev: project.rev, canRaise: true } as never)).toBeNull();
+    expect((B.budgetPreviewOf as AnyFn)(def as never, rowB as never, { value: project.fields.enveloppe_budgetaire, rev: project.rev } as never)).toBeNull();
   });
 
   it('essai croisé budget : une fois B approuvée, l’aperçu seul du report au budget donne les chiffres de la comparaison', async () => {
@@ -184,7 +184,7 @@ describe('comparer deux options', () => {
     expect(after.comparison.options.map((o) => o.decision)).toEqual(['other_approved', 'retained']);
     const rowB = after.rows.find((r) => r.id === b.id)!;
     const project = (await app.call('projects.get', { id: projectId })).project;
-    const single = (B.budgetPreviewOf as AnyFn)(def as never, rowB as never, { value: project.fields.enveloppe_budgetaire, rev: project.rev, canRaise: true } as never) as { amount: number; envelope: unknown };
+    const single = (B.budgetPreviewOf as AnyFn)(def as never, rowB as never, { value: project.fields.enveloppe_budgetaire, rev: project.rev } as never) as { amount: number; envelope: unknown };
     const ob = comparison.options[1].budget;
     expect(ob.kind === 'raise' && [ob.amount, ob.envelope]).toEqual([single.amount, single.envelope]);
   });

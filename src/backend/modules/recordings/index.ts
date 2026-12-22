@@ -23,13 +23,8 @@ const service = (s: WorkspaceSession, call: Call, media: Media) => s.service('re
 let openingMedia: Media = null;
 
 /**
- * Données propres au poste (EC-52, REP-20260929-1545-K-12, choix réversible) : aucune donnée de voix ni de texte issu de
- * la voix ne quitte le poste par la synchronisation (enregistrements, captures, transcriptions, extractions, fichiers
- * `files/recordings`). Les accords (`recording_consents`) et les réglages de conservation (`recording_settings`,
- * `recording_retention_runs`) restent aussi sur le poste : ils portent sur l'audio présent sur ce poste seulement
- * (un accord répliqué sans son audio laisserait croire à un autre poste qu'il peut enregistrer ou conserver ; une règle
- * répliquée supprimerait selon des dates que l'autre poste ne tient pas), et les accords nomment des personnes (R-31 :
- * rien n'est envoyé par défaut). Toutes les méthodes restent non captées.
+ * Données propres au poste : aucune donnée de voix, aucun texte issu de la voix, aucun accord ni réglage de conservation
+ * n'entre dans un fichier de projet. Les accords et les règles portent sur l'audio présent sur ce poste seulement.
  */
 export const RECORDINGS_STATION_TABLES = [
   'recording_settings',
@@ -84,7 +79,6 @@ export const recordingsModule: BackendModule = {
   replication: {
     stationTables: RECORDINGS_STATION_TABLES,
     stationFileDirs: ['recordings'],
-    uncapturedMethods: ['recordings.*'],
     stationEventKinds: RECORDINGS_STATION_EVENT_KINDS,
   },
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM recordings WHERE project_id = ? LIMIT 1', projectId),

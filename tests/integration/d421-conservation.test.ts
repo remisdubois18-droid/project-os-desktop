@@ -43,7 +43,6 @@ beforeEach(async () => {
     defaultUserName: 'Testeur',
     clock: () => now,
     secrets: new MemorySecretStore(),
-    codeRequirement: 'off',
   });
   wsDir = join(root, 'ws', 'espace');
   await app.call('workspace.create', { directory: wsDir, name: 'WS' });

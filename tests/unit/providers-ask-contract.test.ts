@@ -121,31 +121,15 @@ describe('catalogue, gestionnaires et précisions d’accès', () => {
 
 });
 
-describe('notSent : union discriminée par `reason` (tranche T0p)', () => {
-  it('AskPreview : `limit` porte un nombre, `unreadable` jamais ; les deux autres formes ne compilent pas', () => {
-    type Entry = AskPreview['notSent'][number];
-    const limit: Entry = { label: 'Action', reason: 'limit', count: 12 };
-    const unreadable: Entry = { label: 'Risque', reason: 'unreadable', count: null };
-    // @ts-expect-error — droit manquant : jamais un nombre d'objets illisibles.
-    const unreadableCounted: Entry = { label: 'Risque', reason: 'unreadable', count: 3 };
-    // @ts-expect-error — au-delà des bornes : le nombre d'éléments non envoyés est toujours donné.
-    const limitUncounted: Entry = { label: 'Action', reason: 'limit', count: null };
-    const kept: AskPreview['notSent'] = [limit, unreadable];
-    expect(kept.map((e) => (e.reason === 'limit' ? e.count + 0 : e.count))).toEqual([12, null]);
-    expect([unreadableCounted, limitUncounted]).toHaveLength(2);
-  });
-
-  it('AskContext (interface interne des constructeurs de contexte) : même union', () => {
+describe('notSent', () => {
+  it('AskContext (interface interne des constructeurs de contexte) : même forme que l’aperçu, toujours un nombre', () => {
     type Entry = AskContext['notSent'][number];
     const limit: Entry = { label: 'Action', reason: 'limit', count: 12 };
-    const unreadable: Entry = { label: 'Risque', reason: 'unreadable', count: null };
-    // @ts-expect-error — droit manquant : jamais un nombre d'objets illisibles.
-    const unreadableCounted: Entry = { label: 'Risque', reason: 'unreadable', count: 3 };
     // @ts-expect-error — au-delà des bornes : le nombre d'éléments non envoyés est toujours donné.
     const limitUncounted: Entry = { label: 'Action', reason: 'limit', count: null };
     // Le contexte assemblé se recopie tel quel dans l'aperçu (T1, T2) : les deux types restent assignables.
-    const preview: AskPreview['notSent'] = [limit, unreadable] satisfies AskContext['notSent'];
-    expect(preview).toEqual([limit, unreadable]);
-    expect([unreadableCounted, limitUncounted]).toHaveLength(2);
+    const preview: AskPreview['notSent'] = [limit] satisfies AskContext['notSent'];
+    expect(preview).toEqual([limit]);
+    expect(limitUncounted.count).toBeNull();
   });
 });

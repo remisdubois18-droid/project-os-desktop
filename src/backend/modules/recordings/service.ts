@@ -355,14 +355,14 @@ export class RecordingService extends RecordingCapture {
     return { id, version, untilMs };
   }
 
-  /** Avancement de la transcription du poste en cours pour ce compte et cet enregistrement (`null` sinon). */
+  /** Avancement de la transcription du poste en cours pour cet enregistrement (`null` sinon). */
   transcriptionProgress(p: { recordingId: string }): TranscriptionProgress | null {
-    return readTranscriptionRun(this.s.actor.id, p.recordingId);
+    return readTranscriptionRun(p.recordingId);
   }
 
   /** Arrête le moteur du poste : rien n'est conservé ; la trace `cancelled` est écrite par la transcription interrompue. */
   cancelTranscription(p: { recordingId: string }): { cancelled: boolean } {
-    return { cancelled: cancelTranscriptionRun(this.s.actor.id, p.recordingId) };
+    return { cancelled: cancelTranscriptionRun(p.recordingId) };
   }
 
   /**
@@ -421,11 +421,11 @@ export class RecordingService extends RecordingCapture {
 
   /** Remise de l'audio contre le jeton d'un accord d'envoi (appelée par `providers.transcribe`) : une seule fois. */
   async redeemSendConsent(p: { recordingId: string; configId: string; consentToken: string }): Promise<RedeemedSend> {
-    // Refus commun d'un jeton non valable : un jeton qui ne vaut pas pour ce compte n'apprend rien de plus (M2R5-M-3).
+    // Refus commun d'un jeton non valable : il n'apprend rien de plus (M2R5-M-3).
     const refused = () =>
       new PosError(
         'VALIDATION',
-        'Aucun accord d’envoi valable pour cet enregistrement et ce moteur (accord absent, déjà utilisé, expiré ou émis par un autre compte) : rien n’est envoyé. L’envoi se demande depuis la rubrique « Enregistrements » ou l’écran de la réunion, après l’aperçu et votre accord.',
+        'Aucun accord d’envoi valable pour cet enregistrement et ce moteur (accord absent, déjà utilisé ou expiré) : rien n’est envoyé. L’envoi se demande depuis la rubrique « Enregistrements » ou l’écran de la réunion, après l’aperçu et votre accord.',
         { cause: 'accord d’envoi non valable' },
       );
     const tokenSha = tokenHash(p.consentToken, this.s.actor.id);
@@ -556,32 +556,26 @@ export class RecordingService extends RecordingCapture {
     if (previous.length && p.confirmRepeat !== true) {
       throw new PosError('VALIDATION', `Des actions ont déjà été extraites de cette version de la transcription (${previous.map((x) => `${x.at.slice(0, 16).replace('T', ' ')} par ${x.by}, ${plural(x.proposals, 'proposition', 'propositions')}`).join(' ; ')}) : confirmez pour recommencer (risque de doublons).`);
     }
-    // Propositions créées tout de suite (V1 sans équipe, D-312).
-    const result = await this.call('providers.run', { ...this.extractionInput(t, p), fingerprint: p.fingerprint, recordingGuard: { transcriptId: t.id, consentId: consentAtStart.id, defer: false } });
-    if (result.run.outcome === 'proposed' || result.run.outcome === 'drafted') {
-      const drafted = result.run.outcome === 'drafted';
+    const result = await this.call('providers.run', { ...this.extractionInput(t, p), fingerprint: p.fingerprint, recordingGuard: { transcriptId: t.id, consentId: consentAtStart.id } });
+    if (result.run.outcome === 'proposed') {
       this.s.tx(() => {
         const id = newId();
         this.s.db.run(
-          'INSERT INTO recording_extractions (id, transcript_id, text_sha256, run_id, proposal_ids, at, by_name, state, drafts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO recording_extractions (id, transcript_id, text_sha256, run_id, proposal_ids, at, by_name) VALUES (?, ?, ?, ?, ?, ?, ?)',
           id,
           t.id,
           t.text_sha256,
           result.run.id,
-          JSON.stringify(drafted ? result.drafts.map((d) => d.proposalId) : result.run.proposalIds),
+          JSON.stringify(result.run.proposalIds),
           this.s.now(),
           this.s.actor.name,
-          drafted ? 'to_publish' : 'created',
-          drafted ? JSON.stringify(result.drafts.map((d) => ({ proposalId: d.proposalId, targetTypeKey: p.targetTypeKey, title: d.title, fields: d.fields }))) : null,
         );
         this.record(
           t.project_id,
           RECORDING_TRANSCRIPT_ENTITY,
           t.id,
           'actions_extracted',
-          drafted
-            ? `Actions extraites de la transcription v${t.version} : ${plural(result.drafts.length, 'proposition', 'propositions')} à publier dans l’équipe${previous.length ? ' (extraction répétée, confirmée)' : ''}`
-            : `Actions extraites de la transcription v${t.version} : ${plural(result.run.proposalIds.length, 'proposition', 'propositions')} à valider${previous.length ? ' (extraction répétée, confirmée)' : ''}`,
+          `Actions extraites de la transcription v${t.version} : ${plural(result.run.proposalIds.length, 'proposition', 'propositions')} à valider${previous.length ? ' (extraction répétée, confirmée)' : ''}`,
           { runId: result.run.id },
         );
       });

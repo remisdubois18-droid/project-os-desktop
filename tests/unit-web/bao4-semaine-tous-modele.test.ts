@@ -60,9 +60,7 @@ const week = (projectId: string, unit: string, rows: TimesheetWeekRow[], more: P
   configured: true,
   unit,
   days: DAYS,
-  team: false,
   self: ME,
-  canManage: false,
   people: [ME],
   person: ME,
   personAliases: [],
@@ -209,7 +207,7 @@ describe('BAO-4 étape 3 : chargement de la semaine tous projets', () => {
       projects: [project('a'), project('rendu', { handedBack: { to: 'Paul', at: '2026-11-01T09:00:00.000Z' } }), project('perdu'), project('casse'), project('sans')],
       weeks: {
         a: week('a', 'j', [row('x', [[MON, 1]])]),
-        perdu: new ApiError('NOT_FOUND', 'Projet introuvable, ou que vous ne lisez pas.'),
+        perdu: new ApiError('NOT_FOUND', 'Projet introuvable.'),
         casse: new ApiError('INTERNAL', 'Erreur interne du projet casse.'),
         sans: week('sans', 'j', [], { configured: false, unit: null }),
       },

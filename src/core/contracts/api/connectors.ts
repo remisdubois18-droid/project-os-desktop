@@ -1017,9 +1017,8 @@ export interface M365Account {
   scopes: string[];
   state: M365State;
   /**
-   * Vrai si le compte Project OS actif est celui qui a créé ce compte Microsoft 365 : lui seul peut le connecter, lire
-   * son agenda et envoyer en son nom (poste partagé par plusieurs comptes). Un autre compte peut seulement le
-   * déconnecter ou le retirer (effacement des jetons).
+   * Vrai si le compte a été relié sous le profil de ce poste. Sinon (espace repris d'un autre poste), il ne sert pas : il peut
+   * seulement être déconnecté ou retiré.
    */
   mine: boolean;
   /** Compte connecté (adresse et nom lus dans le profil) ; `null` avant la première connexion. */

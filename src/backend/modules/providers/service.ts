@@ -910,8 +910,8 @@ export class ProviderService {
   }
 
   /**
-   * Intitulés de l'ordre du jour de la réunion source (r4-propositions), lus par le module des réunions avec les droits du
-   * compte ; `[]` sans source, si la source n'est pas une réunion ou si ce compte ne la lit pas (aucun point : hors ordre du jour).
+   * Intitulés de l'ordre du jour de la réunion source (r4-propositions), lus par le module des réunions ;
+   * `[]` sans source, si la source n'est pas une réunion ou ne peut pas être lue (aucun point : hors ordre du jour).
    */
   async #agendaTitles(sourceItemId: string | undefined): Promise<string[]> {
     if (!sourceItemId) return [];
@@ -924,7 +924,7 @@ export class ProviderService {
 
   async preview(p: AssistantInput): Promise<AssistantPreview> {
     const { preview } = this.#prepare(p, 'preview', await this.#maskFor(p));
-    this.#previews.remember(preview.fingerprint, true, this.s.actor.id);
+    this.#previews.remember(preview.fingerprint, true);
     return preview;
   }
 
@@ -935,7 +935,7 @@ export class ProviderService {
     }
     // Aperçu exigé (D-344) : l'empreinte, recalculée à l'identique, doit aussi venir d'un aperçu de ce service non encore
     // confirmé ; les refus d'accord, de réglage et de données changées passent avant (leur message dit quoi faire).
-    if (this.#previews.take(p.fingerprint, this.s.actor.id) !== true) throw new PosError('CONFLICT', NOT_PREVIEWED);
+    if (this.#previews.take(p.fingerprint) !== true) throw new PosError('CONFLICT', NOT_PREVIEWED);
     const { preview, descriptor } = prepared;
     const runId = newId();
     // Une réponse par partie ; tout ou rien : un échec d'une partie n'écrit que sa trace.
@@ -1005,7 +1005,7 @@ export class ProviderService {
     // Écriture extraite dans `recordFailedRun` (registre des envois, tranche T0), partagée avec le moteur des questions.
     const fail = (raw: AssistantError, warnings: string[] = []) => {
       const { shown } = this.recordFailedRun({ ...base, labels: { assistant: preview.assistant.label, config: preview.config.label } }, raw, warnings);
-      return { run: { ...this.getRun(runId), error: shown }, proposals: [], drafts: [] };
+      return { run: { ...this.getRun(runId), error: shown }, proposals: [] };
     };
     // Échec d'écriture des propositions ou des brouillons : le détail peut citer des valeurs de la réponse de
     // l'assistant (tirées du texte envoyé) ; seul le code d'erreur est gardé, le détail est rendu à l'appelant.
@@ -1042,7 +1042,7 @@ export class ProviderService {
     }
     // Mandat D-288, r4-propositions : point d'origine rangé **localement** sous un point de l'ordre du jour de la réunion source
     // (intitulé rendu par l'assistant, sinon place de la citation dans le texte envoyé) ; aucun intitulé n'est envoyé. Sans
-    // réunion source lisible pour ce compte : aucun point (hors ordre du jour). Lecture seule, avant toute écriture.
+    // réunion source lisible : aucun point (hors ordre du jour). Lecture seule, avant toute écriture.
     const agenda = await this.#agendaTitles(p.sourceItemId);
     const pointed = parsed.actions.map((a) => ({ ...a, typeKey: a.typeKey ?? type.key, point: pointOf(a.point ?? null, agenda, a.citation ? prepared.sourceParts[a.citation.part - 1]! : '', a.citation?.start ?? -1) }));
     // La connexion a pu changer ou être désactivée pendant l'envoi : rien n'est créé.
@@ -1065,62 +1065,18 @@ export class ProviderService {
     if (current.enabled !== 1 || current.archived_at) return fail(new AssistantError('bad_request', 'La connexion a été désactivée pendant l’envoi : aucune proposition créée.'));
     // Dernière relecture de l'accord (le contrôle de l'enregistrement ci-dessus attend une réponse du dispatcher).
     if (!this.#consentHolds(current, p)) return fail(new AssistantError('bad_request', CONSENT_LOST));
-    // Mode équipe (EC-54) : les propositions ne sont **pas** créées par cet appel non capté — brouillons présentés
-    // (citation rangée dans `recording_excerpts` tout de suite, identifiant du brouillon = celui de la proposition),
-    // puis publiées par l'appel capté `recordingShares.publishProposals`. Aucune écriture de service ici.
-    if (p.recordingGuard?.defer) {
-      const recordingIdDraft =
-        this.s.db.get<{ recording_id: string }>('SELECT recording_id FROM recording_transcripts WHERE id = ?', p.recordingGuard.transcriptId)?.recording_id ?? null;
-      // r4-propositions : les brouillons publiés ne portent ni nature ni point ni « à confirmer » (type unique de l'extraction) :
-      // seules les actions fermes du type choisi sont présentées ; les autres sont dites, jamais publiées comme fermes.
-      const kept = pointed.filter((a) => a.typeKey === type.key && !a.confirm);
-      const left = pointed.length - kept.length;
-      if (left) {
-        const w = `${plural(left, 'proposition', 'propositions')} (décision, réserve, question ou « à confirmer ») non ${left > 1 ? 'reprises' : 'reprise'} en mode équipe : à saisir dans la revue de la réunion.`;
-        parsed.warnings.push(w);
-        parsed.coded = [...(parsed.coded ?? parsed.warnings.slice(0, -1).map(() => GENERIC_WARNING)), { code: 'generique' }];
-      }
-      const drafts = kept.map((a) => ({ proposalId: newId(), title: a.title, fields: a.fields as FieldValues, excerpt: a.excerpt ?? null }));
-      // AP-FIN-C (C1) : la trace garde les formes codées et la mention fixe ; le texte complet est rendu à l'appelant seul.
-      const teamNote = 'Mode équipe : les propositions ne sont pas créées ici — à publier dans l’équipe depuis la transcription.';
-      try {
-        this.s.tx(() => {
-          for (const d of drafts) {
-            if (d.excerpt) this.s.db.run('INSERT INTO recording_excerpts (proposal_id, excerpt, recording_id, created_at) VALUES (?, ?, ?, ?)', d.proposalId, d.excerpt, recordingIdDraft, this.s.now());
-          }
-          this.insertRun({ ...base, at: this.s.now(), outcome: 'drafted', error: null, error_kind: null, proposal_ids: JSON.stringify(drafts.map((x) => x.proposalId)), warnings: JSON.stringify([...keptWarningTexts(parsed, responses.length), teamNote]) });
-          this.s.record({
-            projectId: p.projectId,
-            entityKind: PROVIDER_RUN_ENTITY,
-            entityId: runId,
-            action: 'created',
-            data: { ref: 'Assistant', title: preview.assistant.label, summary: `Assistant « ${preview.assistant.label} » (${preview.config.label}, ${preview.config.destination}) : ${plural(drafts.length, 'proposition', 'propositions')} à publier dans l’équipe — aucun élément ni proposition créée` },
-          });
-        });
-      } catch (e) {
-        return fail(notSaved(e, 'Les brouillons n’ont pas pu être enregistrés', 'Aucun brouillon conservé.'));
-      }
-      return { run: { ...this.getRun(runId), warnings: [...parsed.warnings, teamNote] }, proposals: [], drafts };
-    }
     const proposals: Proposal[] = [];
-    // Deux listes d'avertissements (chantier `fuites-message-fournisseur`, relecture du tour 1) : `warnings`, rendue au
-    // seul appelant dans la réponse de l'appel, et `keptWarnings`, seule gardée dans la trace (`provider_runs.warnings`,
-    // rendue par `providers.runs` à d'autres comptes). Les branches d'erreur de la création ci-dessous (refus pour le
-    // compte, valeurs non reprises) n'y gardent ni titre ni détail : le titre vient de la réponse de l'assistant, tirée
-    // du texte envoyé, et le détail peut citer une valeur de cette réponse ; seuls le rang de l'action et le code de
-    // l'erreur sont gardés. AP-FIN-C (décision Q1 (a), D-255) : les avertissements de lecture de la réponse
-    // (`parsed.warnings`, qui citent titres, échéances, responsables, citations, étiquettes) ne sont gardés que sous leur
-    // forme codée (`keptWarningTexts` : rang, code, nombres ; code générique pour tout avertissement sans forme codée) ;
-    // la persistance de SEC-005 vaut pour cette forme. Seules les nouvelles traces changent (M1, aucune purge).
+    // Deux listes : `warnings`, complète, rendue à l'appelant ; `keptWarnings`, seule gardée dans la trace, sans titre ni
+    // valeur tirés de la réponse (elle vient du texte envoyé) : rang de l'action, code et nombres seulement (AP-FIN-C).
     const warnings = [...parsed.warnings];
     const keptWarnings = keptWarningTexts(parsed, responses.length);
     const position = (i: number) => ({ rank: i + 1, of: pointed.length });
-    // Propositions créées au nom du compte qui a lancé l'assistant (décision d'accès des écritures de service, D3-3) ;
-    // un refus touche sa seule proposition, signalé dans les avertissements, jamais une annulation de l'ensemble.
+    // Un refus (projet prêté, clôturé ou supprimé pendant l'envoi) touche sa seule proposition, signalé dans les
+    // avertissements, jamais une annulation de l'ensemble.
     const actor = this.s.actor;
     let refused = 0;
-    // Texte d'une transcription (Q3, ADK9-6) : dans tous les modes, la citation reste sur le poste (`recording_excerpts`,
-    // table propre au poste du module `recordings`) ; la proposition, répliquée en mode équipe, ne porte que la mention.
+    // Texte d'une transcription (Q3, ADK9-6) : la citation reste sur le poste (`recording_excerpts`, table propre au poste
+    // du module `recordings`) ; la proposition, qui voyage avec le projet, ne porte que la mention.
     const recordingId = p.recordingGuard
       ? (this.s.db.get<{ recording_id: string }>('SELECT recording_id FROM recording_transcripts WHERE id = ?', p.recordingGuard.transcriptId)?.recording_id ?? null)
       : null;
@@ -1162,8 +1118,8 @@ export class ProviderService {
             this.s.db.exec('RELEASE assistant_proposal');
             if (!PosError.is(e) || e.code !== 'FORBIDDEN') throw e;
             refused++;
-            warnings.push(`« ${a.title} » : proposition refusée pour le compte « ${actor.name} » (${errorMessages(e).join(' ; ')}).`);
-            keptWarnings.push(codedWarningText({ code: 'refus', ...position(i), error: e.code, account: actor.name }));
+            warnings.push(`« ${a.title} » : proposition refusée (${errorMessages(e).join(' ; ')}).`);
+            keptWarnings.push(codedWarningText({ code: 'refus', ...position(i), error: e.code }));
           }
         }
         // Avertissements fixes de Project OS : les mêmes dans les deux listes.
@@ -1171,7 +1127,7 @@ export class ProviderService {
           warnings.push(w);
           keptWarnings.push(w);
         };
-        if (refused && refused === pointed.length) both('Aucune proposition n’a pu être créée pour ce compte (droits).');
+        if (refused && refused === pointed.length) both('Aucune proposition n’a pu être créée.');
         if (!pointed.length) both('L’assistant n’a proposé aucune action.');
         this.insertRun({ ...base, at: this.s.now(), outcome: 'proposed', error: null, error_kind: null, proposal_ids: JSON.stringify(proposals.map((x) => x.id)), warnings: JSON.stringify(keptWarnings) });
         this.s.record({
@@ -1182,7 +1138,7 @@ export class ProviderService {
           data: {
             ref: 'Assistant',
             title: preview.assistant.label,
-            summary: `Assistant « ${preview.assistant.label} » (${preview.config.label}, ${preview.config.destination}) : ${plural(proposals.length, 'proposition', 'propositions')} à valider${refused ? `, ${plural(refused, 'refusée', 'refusées')} pour le compte « ${actor.name} »` : ''} — aucun élément créé`,
+            summary: `Assistant « ${preview.assistant.label} » (${preview.config.label}, ${preview.config.destination}) : ${plural(proposals.length, 'proposition', 'propositions')} à valider${refused ? `, ${plural(refused, 'refusée', 'refusées')}` : ''} — aucun élément créé`,
           },
         });
       }));
@@ -1191,7 +1147,7 @@ export class ProviderService {
       return fail(notSaved(e, 'Les propositions n’ont pas pu être enregistrées', 'Aucune proposition créée.'));
     }
     // Réponse de l'appel seulement (rien n'est stocké) : avertissements complets, avec titres et détails.
-    return { run: { ...this.getRun(runId), warnings }, proposals, drafts: [] };
+    return { run: { ...this.getRun(runId), warnings }, proposals };
   }
 
   /* ------------------------------------------------------------------------------- Transcription */
@@ -1249,9 +1205,9 @@ export class ProviderService {
    */
   private async transcribeLocal(p: { recordingId: string; configId: string; consentToken: string; localWavPath?: string | undefined }, r: ConfigRow, d: ProviderDescriptor, o: ProviderOptions): Promise<TranscribeResult> {
     if (!p.localWavPath) throw new PosError('VALIDATION', 'Audio préparé absent : relancez la transcription depuis l’écran de la réunion (le moteur lit le son préparé à la demande).');
-    // Suivi de la transcription du poste (une seule à la fois, liée à ce compte et à cet enregistrement) : pris avant de
+    // Suivi de la transcription du poste (une seule à la fois, liée à cet enregistrement) : pris avant de
     // consommer l'accord d'envoi, pour qu'une demande refusée parce qu'une autre tourne ne perde pas son jeton.
-    const run = startTranscriptionRun({ accountId: this.s.actor.id, recordingId: p.recordingId, audioSeconds: null });
+    const run = startTranscriptionRun({ recordingId: p.recordingId, audioSeconds: null });
     try {
       const audio = await this.call('recordings.redeemSendConsent', { recordingId: p.recordingId, configId: p.configId, consentToken: p.consentToken });
       const root = realpathSync(join(this.s.info.directory, 'files', 'recordings'));

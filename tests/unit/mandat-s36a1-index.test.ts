@@ -31,7 +31,6 @@ const input = (over: Partial<DossierIndexInput> = {}): DossierIndexInput => ({
   generatedBy: 'Claire',
   appVersion: '1.0.0',
   encrypted: false,
-  team: false,
   project: { name: 'Intranet & co', code: 'INT', methodName: 'Méthode simple', methodKey: 'builtin.simple', methodVersion: '1.6.0', status: 'active', createdAt: '2026-11-02T08:00:00.000Z', relay: null },
   documents: [
     {
@@ -94,12 +93,10 @@ describe('index.html du dossier', () => {
 
   it('ligne de visa égale à visaLine(...), visa attendu, état du circuit', () => {
     const html = dossierIndexHtml(input());
-    const expected = visaLine({ name: 'Marie Martin', verdict: 'favorable', inscribed: true, source: 'courriel <du> 3 décembre', byName: 'Claire', date: `${formatDateFr('2026-12-03')} (UTC)`, team: false });
+    const expected = visaLine({ name: 'Marie Martin', verdict: 'favorable', inscribed: true, source: 'courriel <du> 3 décembre', byName: 'Claire', date: `${formatDateFr('2026-12-03')} (UTC)` });
     expect(html).toContain(escapeXml(expected));
     expect(html).toContain('Lucie : visa attendu');
     expect(html).toContain('Version 2 — Circuit ouvert');
-    const team = dossierIndexHtml(input({ team: true }));
-    expect(team).toContain(escapeXml(visaLine({ name: 'Marie Martin', verdict: 'favorable', inscribed: true, source: 'courriel <du> 3 décembre', byName: 'Claire', date: `${formatDateFr('2026-12-03')} (UTC)`, team: true })));
   });
 
   it('versions, empreintes, sources, et « Pièces manquantes ou différentes »', () => {

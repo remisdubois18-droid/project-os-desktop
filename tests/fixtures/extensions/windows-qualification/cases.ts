@@ -80,9 +80,7 @@ export async function runCases(root: string, input: string, record: (r: CaseResu
   // trousseau du système en mémoire, comme dans les essais d'intégration du coffre : seul le coffre applicatif synthétique sert.
   const backend = new BackendApp({ settingsDir: join(work, 'settings'), appName: 'Project OS X4 qualification', appVersion: '0.0.0-test',
     platform: process.platform, desktop: true, defaultWorkspacesDir: join(work, 'workspaces'), defaultUserName: 'X4 synthetic user',
-    vault: new VaultManager({ settingsDir: join(work, 'settings'), osStore: new MemorySecretStore() }),
-    // Hors objet : la sélection de compte reste libre (le défaut produit est `by-team`, D-50).
-    codeRequirement: 'off' });
+    vault: new VaultManager({ settingsDir: join(work, 'settings'), osStore: new MemorySecretStore() }) });
   let host: QualificationHost | null = null;
   const allPids = new Set<number>();
   const observeWindow = (_event: unknown, wc: Electron.WebContents) => {
