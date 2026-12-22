@@ -7,7 +7,7 @@
  * - Relevé de décisions : toutes les décisions du projet (choix de la session, à confirmer : filtre « tous »), décideur et
  *   date ; une décision sans décideur est signalée, jamais complétée ; une décision supprimée n'y est pas.
  * - Procès-verbal de mise en production : sans saisie, la décision go/no-go, sa date et les signataires sont rendus
- *   « [Valeur absente : …] », jamais une formulation choisie à la place d'une personne ; une valeur saisie par une
+ *   « À compléter : … », jamais une formulation choisie à la place d'une personne ; une valeur saisie par une
  *   personne dans le document est reprise telle quelle.
  * - Pannes : publication refusée tant que la décision n'est reliée à rien ; accès limité (compte en équipe qui ne lit pas
  *   les décisions) : génération du relevé refusée sans rien écrire, sans nommer la décision cachée.
@@ -19,6 +19,7 @@ import type { Binding } from '../../src/core/contracts/api/documents';
 import { paragraphTexts } from '../../src/core/documents/wordml';
 import { parseXml } from '../../src/core/documents/xml';
 import { services_2_2_0 } from '../../src/core/methods/library/services-2.2.0';
+import { missingMarker } from '../../src/core/documents/missing-marker';
 import { readPart } from '../fixtures/documents/docx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -103,7 +104,7 @@ describe('Doc-B1 — relevé de décisions (L2.3-b), génération réelle', () =
     expect(texte).toMatch(/D-1\nLancer le projet\nAlex Exemple\n01\/10\/2026\nPrise/);
     expect(texte).toMatch(/D-2\nChoisir l’hébergement\nDominique Exemple\n04\/11\/2026\nPrise/);
     expect(texte).toMatch(/D-3\nReporter la bascule\nAlex Exemple\n20\/11\/2026\nAbandonnée/);
-    expect(texte).toMatch(/D-4\nArbitrer la formation\n\[Valeur absente : D-4 — Décideur\]\n\[Valeur absente : D-4 — Date de décision\]\nÀ instruire/);
+    expect(texte).toMatch(/D-4\nArbitrer la formation\n[\u200c\u200d]{24}À compléter : décideur\n[\u200c\u200d]{24}À compléter : date de décision\nÀ instruire/);
     expect(texte).not.toContain('Décision retirée');
     expect(texte).not.toContain('{{');
     expect(g.report.lists).toEqual(expect.arrayContaining([expect.objectContaining({ slot: 'decisions', rows: 4 })]));
@@ -111,7 +112,7 @@ describe('Doc-B1 — relevé de décisions (L2.3-b), génération réelle', () =
     // Même texte vu par l'aperçu du produit.
     const apercu = (await app.call('documents.previewFile', { documentId: g.document.item.id })).paragraphs.join('\n');
     expect(apercu).toContain('Dominique Exemple');
-    expect(apercu).toContain('[Valeur absente : D-4 — Décideur]');
+    expect(apercu).toContain('À compléter : décideur');
   });
 });
 
@@ -125,11 +126,11 @@ describe('Doc-B1 — procès-verbal de mise en production (L2.3-c), génération
     expect(lignes).toContain('Procès-verbal de mise en production — Messagerie fictive');
     expect(texte).toMatch(/MEP-1\nBascule de la messagerie\nCH-1 — Nouveau serveur de messagerie\n12\/12\/2026\n13\/12\/2026\nPlanifiée/);
     expect(texte).toMatch(/RQ-1\nCarnets d’adresses incomplets\n/);
-    expect(lignes).toContain('Décision (go / no-go) : [Valeur absente : Document — Description]');
-    expect(lignes).toContain('Date de la décision : [Valeur absente : Document — Échéance]');
-    expect(lignes).toContain('Signataires : [Valeur absente : Document — Rédacteur]');
+    expect(lignes).toContain(`Décision (go / no-go) : ${missingMarker('Document — Description')}`);
+    expect(lignes).toContain(`Date de la décision : ${missingMarker('Document — Échéance')}`);
+    expect(lignes).toContain(`Signataires : ${missingMarker('Document — Rédacteur')}`);
     expect(texte).toContain('Formulations possibles : « go », « go avec réserves », « no-go ».');
-    expect(lignes.filter((l) => l.startsWith('Décision (go / no-go) : ') && !l.includes('[Valeur absente'))).toEqual([]);
+    expect(lignes.filter((l) => l.startsWith('Décision (go / no-go) : ') && !l.includes('À compléter : '))).toEqual([]);
     expect(g.report.missing.map((m) => m.slot)).toEqual(expect.arrayContaining(['decision', 'date_decision', 'signataires']));
   });
 

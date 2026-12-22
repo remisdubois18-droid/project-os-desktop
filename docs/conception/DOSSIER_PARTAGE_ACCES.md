@@ -72,7 +72,8 @@ fichiers avant de les remplacer : une mise à jour pendant une panne passe. À e
   suite, et un nouveau contrôle part au plus toutes les 5 s.
 - **Programmes qui ne finissent pas** : deux au plus par emplacement, huit en tout. Ensuite, plus aucun lancement tant qu'aucun n'est fini.
 - **Au repos** : arrêté après deux minutes sans demande.
-- **Contenus** : ils ne passent jamais par les messages. Le programme copie entre le partage et un dossier de passage de l'Espace de
+- **Contenus** : ils ne passent jamais par les messages, sauf les petits fichiers de l'application (fichier de clé d'un projet, déjà
+  chiffré : `small-files.ts`, 64 Kio). Le programme copie entre le partage et un dossier de passage de l'Espace de
   travail, et rend taille et empreinte.
   Un projet partagé que l'on regarde y est ainsi copié en entier, tel qu'il est sur le partage, le temps du geste : 64 Mo au plus,
   retiré aussitôt. Après un arrêt brutal, il l'est à l'ouverture suivante de l'Espace de travail.
@@ -165,8 +166,9 @@ encore l'application par ce chemin, même avec le programme à part.
 
 ## Pour les chantiers voisins
 
-- **`etat-depose`** : la copie chiffrée est préparée sur le disque du poste. Le dépôt utilise « poser » et « publier ». Le chantier
-  n’appelle que ce module.
+- **`etat-depose`** : le fichier de clé passe par `readSmallFile`, `writeSmallFile` et `listKeyFiles`, demandés par `FolderAccess.ask`. Ce
+  qui est trouvé est jugé par la partie locale, qui relit la base et contrôle le verrou juste avant d'écrire. La copie chiffrée est
+  préparée sur le disque du poste, puis déposée par `depositNew` (nom neuf) ou `putBack` (remplacement si rien n'a changé).
 - **`sauvegarde-ensemble`** : les mêmes gestes, en file de fond, avec avancement, arrêt et reprise (règle 12). Un second programme par
   emplacement évite qu'une longue copie retarde un contrôle. Il sera ajouté par ce chantier-là.
 
@@ -183,9 +185,11 @@ encore l'application par ce chemin, même avec le programme à part.
 Chaque étape laisse l'application en état de marche. **Avant les ordres 3 et 4**, ouvrir, créer ou modifier un document rangé sur un serveur
 muet peut encore figer l'application : ces accès sont toujours directs.
 
-**Limite de l'ordre 2, levée par l'ordre 3.** Un projet donné ou rendu pendant une coupure : la personne lit « injoignable », et le fichier
-peut quand même apparaître au retour si le serveur avait reçu le dernier ordre. Un enregistrement ordinaire refait est reconnu et n'est pas
-doublé.
+**Condition de livraison, à lever en premier par l'ordre 3.** Un projet donné ou rendu pendant une coupure : la personne lit « injoignable »
+et la ligne de relais est annulée, mais le fichier peut apparaître au retour si le serveur avait reçu le dernier ordre. Deux personnes
+pourraient alors tenir le même projet. L'application n'est pas remise à quelqu'un avant que ce cas soit fermé : la ligne est notée au carnet
+avant le dépôt, et le fichier arrivé après un « échec » est retiré ou repris au retour. Un enregistrement ordinaire refait, lui, est reconnu
+et n'est pas doublé.
 
 ## Précisions de la coordination (22/12/2026)
 
