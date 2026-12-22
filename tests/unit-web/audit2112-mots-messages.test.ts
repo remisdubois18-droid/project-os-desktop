@@ -116,6 +116,8 @@ describe('STU-21 — descriptions courtes', () => {
     expect(shortText(`${words(10)} : ${words(20)}`).head).toBe(`${words(10)}…`);
     expect(wordCount(shortText(words(40)).head)).toBe(25);
     expect(shortText('')).toEqual({ head: '', rest: '' });
+    // Description saisie sur plusieurs lignes : la suite commence à la bonne lettre et garde ses retours à la ligne.
+    expect(shortText('Marchés  publics\n\nMéthode de la DSI. Elle suit\ncinq étapes.')).toEqual({ head: 'Marchés publics Méthode de la DSI.', rest: 'Elle suit\ncinq étapes.' });
   });
 });
 
