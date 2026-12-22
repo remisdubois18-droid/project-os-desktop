@@ -4,11 +4,14 @@
  * Ordre de recherche : d'abord le runtime Java 21 réduit livré avec le produit (`resources/java` de l'application
  * installée, `build/java/<plateforme>-<arch>` des sources, préparé par `scripts/prepare-java.mjs`), pour que ces formats
  * marchent sans rien installer ; ensuite un Java du poste (JAVA_HOME et PATH en développement seulement — SEC-N12 —, emplacements usuels sous Linux). La version
- * reste contrôlée par chaque lecteur (`-version`, puis une conversion témoin) : ce module ne fait que localiser.
+ * reste contrôlée par chaque lecteur (`-version`, puis une conversion témoin).
+ *
+ * Application installée : les lecteurs passent par `trustedJava`, qui relit d'abord les fichiers du runtime livré (SAP-09).
  */
 import { accessSync, constants, statSync } from 'node:fs';
 import { delimiter, isAbsolute, join } from 'node:path';
 import { appIsPackaged } from '../app/packaged';
+import { isShipped, shippedComponentProblem } from './shipped-files';
 
 const executableName = (): string => (process.platform === 'win32' ? 'java.exe' : 'java');
 
@@ -38,7 +41,7 @@ export function bundledJava(): string | null {
   return path && usable(path) ? path : null;
 }
 
-/** Java à employer : le runtime livré, sinon le premier Java du poste ; `null` s'il n'y en a aucun. */
+/** Java localisé, sans contrôle de ses fichiers : le runtime livré, sinon le premier Java du poste ; `null` s'il n'y en a aucun. */
 export function locateJava(): string | null {
   const bundled = bundledJava();
   if (bundled) return bundled;
@@ -53,4 +56,24 @@ export function locateJava(): string | null {
       ];
   const candidates = [...fromEnvironment, ...(process.platform === 'win32' ? [] : ['/usr/bin/java', '/usr/local/bin/java'])];
   return candidates.find(usable) ?? null;
+}
+
+/** Java à lancer, ou motif clair de ne pas le lancer (`path` est alors `null`). Les deux à `null` : aucun Java. */
+export interface TrustedJava {
+  path: string | null;
+  problem: string | null;
+}
+
+/**
+ * Java à lancer par les lecteurs Access et `.mpp` (SAP-09, V-21 de l'audit du 21/12/2026). Dans l'application installée, le
+ * runtime livré est relu et comparé aux empreintes de la construction : modifié, incomplet ou complété d'un fichier, il n'est
+ * pas lancé, et aucun autre Java n'est pris à sa place. Seule une construction livrée sans Java se rabat sur celui du poste.
+ */
+export async function trustedJava(): Promise<TrustedJava> {
+  if (appIsPackaged() && (isShipped('java') || bundledJava())) {
+    const dir = bundledJavaDirectory();
+    const problem = dir ? await shippedComponentProblem('java', dir) : 'son dossier est introuvable';
+    if (problem) return { path: null, problem: `Le Java livré avec Project OS n’a pas été lancé : ${problem}. Réinstallez Project OS pour le remettre en état.` };
+  }
+  return { path: locateJava(), problem: null };
 }

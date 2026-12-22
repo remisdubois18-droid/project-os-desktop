@@ -229,8 +229,8 @@ Les 15 constats majeurs :
 Suite donnée au 22/12/2026 : V-01, V-02, V-03, V-09 et le premier point de V-22 corrigés par la demande 184 ; V-05, V-06, V-10, V-12, V-14, V-15,
 V-17 à V-20, les points d'écran de V-21 et les deux derniers de V-22 corrigés par la demande 185, V-16 déjà réglé par D-478 et gardé par un
 parcours ; V-04, V-07, V-08, V-11, V-13 et le reste de V-22 corrigés par la demande 187. Le point 5 de NOV-01 et la Méthode par phases
-(STU-08) réglés par la demande 196. En cours dans la demande 195 : WebRTC en TCP et contrôle d'empreinte de Java et du moteur de
-transcription (V-21). Le texte ci-dessous décrit l'état trouvé, avant ces corrections.
+(STU-08) réglés par la demande 196. WebRTC en TCP, contrôle d'empreinte de Java et du moteur de transcription (V-21) et essais jamais joués
+(EFC-04 : ODB, Java, OneNote) réglés par la demande 195 ; les essais de droits Windows sont comptés par la recette Windows depuis cette demande. Le texte ci-dessous décrit l'état trouvé, avant ces corrections.
 
 ### Sérieux : donnée lisible, accès perdu ou effacement non voulu
 
