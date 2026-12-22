@@ -121,19 +121,22 @@ intégrée : les captures du guide (elles montrent encore l'ancienne barre du ha
 
 ## Un dossier par projet (D-485)
 
-Le propriétaire a répondu le 22/12/2026 aux questions de l'étude `docs/conception/ESPACE_DE_TRAVAIL_ET_PROJETS.md` (demande 167).
+Le propriétaire a répondu le 22/12/2026 aux neuf questions de l'étude `docs/conception/ESPACE_DE_TRAVAIL_ET_PROJETS.md` (demande 167).
 Tranches de la section 10 de l'étude, dans l'ordre prévu :
 
 | Code | Contenu (tranche de l'étude) | Attend | Modèle, effort |
 |---|---|---|---|
-| `dossiers-projet-1` | Contrat du dossier, ses états, documents de travail déplacés et ramenés (2, 3) | Rien | Opus 5.6, élevé |
+| `dossiers-projet-1` | Contrat du dossier, ses états ; documents, comptes rendus et pièces jointes lisibles dans le dossier, déplacés et ramenés (2, 3) | Rien | Opus 5.6, élevé |
 | `essai-dossier-partage` | Essai automatique sur un vrai partage Windows, sans le poste du propriétaire | Rien | Opus 5.6, moyen |
 | `cle-secours` | Clé de secours à imprimer, pour l'Espace de travail d'abord (8, FDP-11) | `corrections-verification` intégré (même fichier de clé) | Opus 5.6, élevé |
-| `etat-depose` | Clé du projet, état déposé, dépôt automatique, « tenu par » (4, 5) | `dossiers-projet-1`, `essai-dossier-partage`, réponses 2 et 5 | Opus 5.6, élevé |
+| `etat-depose` | Clé du projet, état déposé, dépôt automatique, « tenu par » (4, 5) | `dossiers-projet-1`, `essai-dossier-partage` | Opus 5.6, élevé |
 | `sauvegarde-ensemble` | Sauvegarde et restauration de l'ensemble, dernière copie jamais retirée (7) | `dossiers-projet-1` | Opus 5.6, élevé |
-| `magasin-chiffre` | Anciennes versions chiffrées et gardées une fois ; pièces jointes et comptes rendus selon la réponse (9) | Réponse 2, `etat-depose` pour la clé | Opus 5.6, élevé |
+| `magasin-chiffre` | Anciennes versions chiffrées et gardées une fois (9) | `etat-depose` pour la clé | Opus 5.6, élevé |
 | `reprise-projet` | Reprendre un projet depuis son dossier (6) | `etat-depose` | Opus 5.6, élevé |
 | `mots-messages`, seconde demande | « Espace de travail », « volets », nom de l'export (1) ; puis guide, RGPD et exploitation (10) | Tout ce qui précède | Opus 5.6, moyen |
+
+Puis l'essai avec le propriétaire, sur un de ses projets et son lecteur réseau (question 8). Fils ouverts le 22/12/2026 à 18 h 02
+(heure universelle), consignes à la révision 432ed8df1 : `dossiers-projet-1` et `essai-dossier-partage`.
 
 Recette Windows du 22/12 (passage 51081609176, branche de la demande 175) : installateur construit et installé, moteur de
 transcription livré vérifié, 129 parcours refusés sur 919 sur l'application installée. Cause : l'aide des essais installés

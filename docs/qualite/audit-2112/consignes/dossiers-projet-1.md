@@ -5,21 +5,21 @@ Première tranche de l'étude `docs/conception/ESPACE_DE_TRAVAIL_ET_PROJETS.md` 
 - Code du chantier : `dossiers-projet-1`
 - Branche : `claude/dossiers-projet-1` (ou celle que ta session impose), partie de `main` à jour
 - Modèle et effort : Opus 5.6, effort élevé. Contrat difficile à changer ensuite et déplacement de fichiers : au niveau 3 de la grille, tenu par Opus effort élevé (choix du propriétaire : tout sous Opus 5.6).
-- But : un projet peut avoir son propre dossier, où la personne veut ; ses documents de travail y vivent, lisibles dans Word et l'Explorateur, sans jamais perdre un fichier.
+- But : un projet peut avoir son propre dossier, où la personne veut ; ses documents, comptes rendus et pièces jointes y vivent, lisibles dans Word et l'Explorateur, sans jamais perdre un fichier.
 
 ## Ce qui est décidé, ce qui ne l'est pas
 
-- Décidé (D-485) : forme 1 (la base reste dans l'Espace de travail) ; documents de travail lisibles sans Project OS ; rien ne bouge à la mise à jour, chaque projet se déplace quand la personne le veut, avec retour possible ; la sauvegarde prendra l'Espace de travail et les dossiers de projet joignables.
-- **Pas décidé, à ne pas construire** : tout chiffrement dans le dossier du projet, le format de l'état déposé, le sort des pièces jointes, des comptes rendus, du son, des transcriptions, des notes privées, des temps et des affectations. Prévois seulement leur place dans le contrat (sous-dossiers réservés), sans rien y écrire.
+- Décidé (D-485) : forme 1 (la base reste dans l'Espace de travail) ; **toute la documentation du projet se récupère sans Project OS par une personne qui a accès au dossier** : documents, comptes rendus et pièces jointes y sont lisibles ; les anciennes versions et la copie complète du projet y seront chiffrées ; le son, les transcriptions, les notes privées, les temps, les affectations et les taux restent dans l'Espace de travail ; rien ne bouge à la mise à jour, chaque projet se déplace quand la personne le veut, avec retour possible ; la sauvegarde prend l'Espace de travail et les dossiers de projet joignables.
+- **Pas dans ce lot** : tout chiffrement dans le dossier du projet, la copie complète déposée, les anciennes versions. Prévois leur place dans le contrat (`.project-os/`), sans rien y écrire.
 - Les mots de l'écran « Espace de travail » et « volets » seront changés partout à la fin par un autre chantier : emploie-les dans tes textes neufs, ne reprends pas les anciens.
 
-## Ordre de travail : deux demandes
+## Ordre de travail : trois demandes
 
 ### Demande A : le contrat et les états, sans écran
 
 1. **Rangement** : une table de plus (un projet, son dossier, l'identifiant de la fiche, les dates utiles), dans un module à part ; jamais échangée dans le fichier d'un projet (le chemin ne vaut que sur ce poste).
 2. **Fiche d'identité** `projet-project-os.json` dans le dossier : format et version, identifiant propre au dossier, identifiant et nom du projet, identifiant de l'Espace de travail d'origine, date. En clair, sans nom de compte ni d'ordinateur. Contrat strict, lecture bornée, une version plus récente est refusée sans être modifiée.
-3. **Sous-dossiers réservés** : `Documents/` pour les documents de travail ; `.project-os/` pour l'application. Le dossier choisi peut déjà contenir des fichiers de l'entreprise : l'application n'écrit que dans ces deux sous-dossiers, plus la fiche, et ne touche jamais au reste.
+3. **Sous-dossiers** : `Documents/`, `Comptes rendus/` et `Pièces jointes/` pour la documentation lisible ; `.project-os/` pour l'application. Le dossier choisi peut déjà contenir des fichiers de l'entreprise, y compris un sous-dossier de même nom : l'application n'écrit que dans ces quatre sous-dossiers, plus la fiche, et ne touche jamais à un fichier qu'elle n'a pas posé.
 4. **États d'un projet**, un seul à la fois, dits en mots simples : rangé dans l'Espace de travail ; dossier joignable ; joignable en lecture seule ; injoignable (lecteur ou serveur absent) ; introuvable (l'emplacement répond, le dossier n'y est plus) ; dossier d'un autre projet. Contrôle asynchrone et borné dans le temps : un partage coupé ne bloque ni l'ouverture ni l'écran.
 5. **Choix du dossier** : règles déjà écrites pour les dossiers trop larges ou du système (`refuseBroadFolder`, D-425, D-461) et pour les accords de chemin (SAP-02, SAP-03) ; refus d'un dossier placé dans l'Espace de travail, qui le contient, ou qui recoupe celui d'un autre projet ; refus d'un dossier qui porte la fiche d'un autre projet ; dossier réseau ou synchronisé signalé, jamais refusé.
 6. **« Retrouver le dossier… »** : la personne montre le nouvel endroit, la fiche d'identité est vérifiée, le chemin est repris.
@@ -38,12 +38,18 @@ Première tranche de l'étude `docs/conception/ESPACE_DE_TRAVAIL_ET_PROJETS.md` 
 9. **Effacement définitif d'un projet** (D-326, D-379) : retire ce que l'application a posé dans le dossier (fiche, `.project-os/`, documents suivis) ; les fichiers ajoutés par la personne restent et sont dits. Dossier injoignable : l'effacement le dit et ne prétend pas avoir tout retiré.
 10. **Dossier des documents partagé (D-33)** : repris tel quel pour les projets sans dossier propre. Un projet déplacé quitte ce dossier commun par les mêmes contrôles.
 
+### Demande C : comptes rendus et pièces jointes
+
+1. **Pièces jointes** des cartes et des réunions : dans `Pièces jointes/`, sous un nom lisible qui dit à quel élément ou à quelle réunion elles appartiennent ; mêmes contrôles que les documents (copie, empreinte, bascule, retour, fichier déjà présent jamais remplacé). La marque « venu d'Internet » (D-377) suit le fichier ; les types refusés à l'ouverture le restent.
+2. **Comptes rendus validés** : un fichier lisible par compte rendu dans `Comptes rendus/`, écrit par l'application à la validation (même rendu que l'export existant ; dis lequel et pourquoi). Une correction validée ajoute un fichier, elle n'efface pas le précédent. Jamais les notes privées, ni le son, ni une transcription. Au moment où le projet reçoit son dossier, les comptes rendus déjà validés y sont posés aussi.
+3. **Ce que la personne lit avant de choisir un dossier** : ses documents, comptes rendus et pièces jointes seront lisibles par toute personne qui a accès à ce dossier. Une phrase, au moment du choix, et la page RGPD (`docs/exploitation/RGPD.md`).
+
 ## Fichiers
 
 Attribués à ce chantier :
 
 - un module neuf pour les dossiers de projet (contrat dans src/core/contracts/, partie locale dans src/backend/modules/, écran dans src/renderer/features/)
-- src/backend/modules/documents/ (résolution des chemins, `folder.ts`), src/backend/workspace/integrity.ts et src/backend/workspace/orphan-files.ts pour ce besoin
+- src/backend/modules/documents/ (résolution des chemins, `folder.ts`), src/backend/modules/cardfiles/ et, pour les pièces et les comptes rendus validés seulement, src/backend/modules/meetings/, src/backend/workspace/integrity.ts et src/backend/workspace/orphan-files.ts pour ce besoin
 - src/backend/modules/backup/archive.ts : seulement la prise et la remise des documents d'un dossier de projet
 - la Fiche projet (src/renderer/features/projects/ProjectSheet.tsx) : la carte « Dossier du projet »
 - docs/formats/ (fiche d'identité), docs/guide/, docs/guide/NOUVEAUTES.md
