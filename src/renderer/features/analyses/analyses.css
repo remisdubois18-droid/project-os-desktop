@@ -1,14 +1,15 @@
+@layer ecrans {
 /* Module Analyses (BAO-22) — classes préfixées « analyses- » (ne pas modifier styles.css). */
 .analyses { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 900px) { .analyses { grid-template-columns: minmax(0, 1fr); } }
 .analyses-side, .analyses-main { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; display: grid; gap: 10px; }
-.analyses h2 { font-size: 1rem; margin: 0; }
-.analyses h3 { font-size: 0.95rem; margin: 0 0 6px; }
+.analyses h2 { font-size: var(--size-body); margin: 0; }
+.analyses h3 { font-size: var(--size-body); margin: 0 0 6px; }
 .analyses-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .analyses-item { width: 100%; text-align: left; background: transparent; border: 1px solid transparent; border-radius: var(--radius); padding: 6px 8px; cursor: pointer; color: inherit; font: inherit; display: grid; gap: 2px; }
-.analyses-item:hover { background: var(--surface-2, rgba(0, 0, 0, 0.04)); }
-.analyses-item[aria-current="true"] { border-color: var(--accent, currentColor); }
-.analyses-item-title { font-weight: 650; }
+.analyses-item:hover { background: var(--surface-2); }
+.analyses-item[aria-current="true"] { border-color: var(--accent); }
+.analyses-item-title { font-weight: var(--weight-strong); }
 .analyses-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .analyses-row input { flex: 1 1 12rem; min-width: 0; font: inherit; }
 .analyses-field { display: grid; gap: 4px; }
@@ -29,8 +30,8 @@
 .analyses-pareto, .analyses-ishikawa { display: grid; gap: 12px; }
 .analyses-count { flex: 0 0 7rem !important; }
 .analyses-family { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin: 0; display: grid; gap: 6px; }
-.analyses-table caption { text-align: left; font-weight: 650; padding-bottom: 4px; }
-.analyses-table tr[data-vital="oui"] th, .analyses-table tr[data-vital="oui"] td { font-weight: 650; }
+.analyses-table caption { text-align: left; font-weight: var(--weight-strong); padding-bottom: 4px; }
+.analyses-table tr[data-vital="oui"] th, .analyses-table tr[data-vital="oui"] td { font-weight: var(--weight-strong); }
 .analyses-matrix, .analyses-matrix-edit, .analyses-matrix-result { display: grid; gap: 10px; }
 .analyses-matrix-edit select { font: inherit; }
 .analyses-matrix-aid { margin: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); }
@@ -38,5 +39,6 @@
 .analyses-dossier textarea { width: 100%; font: inherit; resize: vertical; }
 .analyses-text { white-space: pre-wrap; margin: 0; }
 .analyses-dossier-result { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0; }
-.analyses-dossier-result dt { font-weight: 650; }
+.analyses-dossier-result dt { font-weight: var(--weight-strong); }
 .analyses-dossier-result dd { margin: 0; font-variant-numeric: tabular-nums; }
+}

@@ -11,7 +11,7 @@ import { CHART_MISSING, chartValueText, type ChartTone, type ChartUnit } from '.
 import { plural } from '../text';
 
 /**
- * Rôle d'une couleur (chaque rôle a son jeton `--chart-<rôle>` dans `styles.css`, clair et sombre) et unité (montant et
+ * Rôle d'une couleur (chaque rôle a son jeton `--chart-<rôle>` dans `jetons.css`, clair et sombre) et unité (montant et
  * devise ; part en pour cent ; quantité avec son libellé, BAO-19) : types du noyau (`core/documents/chart-svg.ts`),
  * réexportés pour `colors.ts` et `option.ts` (Demande BAO-16-D10, CH-151 : une seule règle pour l'écran et le fichier).
  */

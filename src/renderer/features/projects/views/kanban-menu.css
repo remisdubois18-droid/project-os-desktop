@@ -1,3 +1,4 @@
+@layer ecrans {
 /* TL2 : menus du tableau et de la colonne, titre de colonne renommable. Le menu partagé reste dans styles.css (règles `.menu`). */
 .kanban-col-title { background: none; border: 0; padding: 0; font: inherit; font-weight: inherit; color: inherit; cursor: text; text-align: left; border-radius: 4px; }
 .kanban-col-title:hover { text-decoration: underline dotted; }
@@ -6,3 +7,4 @@
 .kanban-col-rename-error { color: var(--danger); }
 .kanban-col-header .menu-anchor { margin-left: auto; }
 .kanban-quick-add[data-position='top'] { margin: 0 0 8px; }
+}

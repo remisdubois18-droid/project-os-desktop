@@ -1,14 +1,16 @@
+@layer ecrans {
 /* Choix de plusieurs cartes (T5a) : aucune carte ne grandit hors du mode ; dans le mode, la case est dans le coin (position absolue). */
 .kanban-card.choosing { position: relative; cursor: default; }
 .kanban-card-choice { position: absolute; top: 6px; right: 6px; width: 16px; height: 16px; margin: 0; cursor: pointer; }
 .kanban-card.choosing .kanban-card-open { padding-right: 24px; }
-.kanban-card.is-chosen { outline: 2px solid var(--accent, #2563eb); outline-offset: -1px; }
+.kanban-card.is-chosen { outline: 2px solid var(--accent); outline-offset: -1px; }
 .kanban-select-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
-.kanban-select-bar .kanban-select-count { margin: 0; font-weight: 600; }
+.kanban-select-bar .kanban-select-count { margin: 0; font-weight: var(--weight-strong); }
 .kanban-select-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .kanban-select-help { margin: 0; }
 .kanban-select-undo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
-.kanban-select-undo p { margin: 0; font-weight: 600; }
+.kanban-select-undo p { margin: 0; font-weight: var(--weight-strong); }
 .card-reuse { display: grid; gap: 6px; }
 .card-reuse p { margin: 0; }
 .card-reuse-message { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+}

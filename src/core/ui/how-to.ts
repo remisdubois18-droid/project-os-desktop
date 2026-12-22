@@ -17,7 +17,7 @@ export interface HowTo {
 }
 
 export const PASSWORD_FORGOTTEN_TEXT =
-  'Personne ne peut retrouver ce mot de passe : ni l’application, ni le service informatique. Vérifiez les majuscules et la langue du clavier. Si vous avez une sauvegarde protégée par un autre mot de passe que vous connaissez, restaurez-la : vous retrouverez vos projets tels qu’ils étaient ce jour-là.';
+  'Personne ne peut retrouver ce mot de passe : ni l’application, ni le service informatique. Si vous avez imprimé la clé de secours de cet espace, elle le rouvre et vous choisissez un nouveau mot de passe. Vérifiez les majuscules et la langue du clavier. Si vous avez une sauvegarde protégée par un autre mot de passe que vous connaissez, restaurez-la : vous retrouverez vos projets tels qu’ils étaient ce jour-là.';
 
 export const HOW_TO: readonly HowTo[] = [
   {
@@ -129,11 +129,13 @@ export const HOW_TO: readonly HowTo[] = [
   {
     id: 'mot-de-passe-oublie',
     title: 'J’ai oublié le mot de passe de l’espace',
-    words: 'mot passe oublie perdu oubli retrouver deverrouiller code',
+    words: 'mot passe oublie perdu oubli retrouver deverrouiller code cle secours feuille imprimer',
     steps: [
       PASSWORD_FORGOTTEN_TEXT,
+      'Avec la feuille : ouvrez l’espace, cliquez « Mot de passe oublié ? », puis « J’ai ma clé de secours », et recopiez les mots dans l’ordre.',
       'Si la case « Se souvenir sur ce poste » avait été cochée, l’espace s’ouvre sans mot de passe sur ce poste-là.',
-      'Pour ne pas en arriver là : notez le mot de passe en lieu sûr et faites des sauvegardes régulières (voir « Faire une copie de sécurité »).',
+      'Pour ne pas en arriver là : notez le mot de passe en lieu sûr, et créez une clé de secours dans Paramètres, « Coffre à mots de passe ».',
+      'Faites aussi des sauvegardes régulières (voir « Faire une copie de sécurité ») : la clé de secours ne les remplace pas.',
     ],
   },
   {

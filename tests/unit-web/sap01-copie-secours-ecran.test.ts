@@ -11,11 +11,12 @@ import {
   dropStoredCopy,
   flushRecoveryCopiesAndWait,
   flushRecoveryCopies,
-  LEGACY_LOCAL_PREFIX,
   readRecoveryCopy,
   RECOVERY_WRITE_DELAY_MS,
   writeRecoveryCopy,
 } from '../../src/renderer/features/meetings/common';
+import { recoveredBodies } from '../../src/renderer/features/meetings/MinutesPanel';
+import { LEGACY_LOCAL_PREFIX, removeOldNote, takeOldNotes } from '../../src/renderer/components/old-meeting-notes';
 
 const store = new Map<string, string>();
 const calls: { method: string; params: any }[] = [];
@@ -38,7 +39,7 @@ win.window = {
       try {
         return { ok: true, data: await handler(method, params) };
       } catch (e) {
-        return { ok: false, error: { code: 'FORBIDDEN', message: (e as Error).message } };
+        return { ok: false, error: { code: (e as { code?: string }).code ?? 'FORBIDDEN', message: (e as Error).message } };
       }
     },
     on: () => () => undefined,
@@ -99,7 +100,7 @@ describe('copie de secours d’une saisie de réunion, côté écran (SAP-01)', 
 
   it('copie en clair d’une version précédente : reprise dans la base puis effacée du navigateur, heure d’origine gardée', async () => {
     store.set(`${LEGACY_LOCAL_PREFIX}general:m3`, JSON.stringify({ value: 'ancienne saisie', at: '2026-12-01T08:00:00.000Z' }));
-    handler = async (method, params) => (method === 'meetings.saveRecovery' ? { value: params.value, at: '2026-12-21T10:00:00.000Z' } : null);
+    handler = async (method, params) => (method === 'meetings.saveRecovery' ? { value: params.value, at: params.at } : null);
     expect(await readRecoveryCopy('general:m3')).toEqual({ value: 'ancienne saisie', at: '2026-12-01T08:00:00.000Z' });
     expect(calls.map((c) => c.method)).toEqual(['meetings.recovery', 'meetings.saveRecovery']);
     expect(store.size).toBe(0);
@@ -115,19 +116,44 @@ describe('copie de secours d’une saisie de réunion, côté écran (SAP-01)', 
     expect(store.has(`${LEGACY_LOCAL_PREFIX}general:m4`)).toBe(true);
   });
 
-  it('copie de la base plus récente que l’ancienne : l’ancienne est effacée sans être écrite', async () => {
-    store.set(`${LEGACY_LOCAL_PREFIX}minutes:m5`, JSON.stringify({ value: '{"faits":"ancien"}', at: '2026-12-01T08:00:00.000Z' }));
-    handler = async () => ({ value: '{"faits":"récent"}', at: '2026-12-21T09:00:00.000Z' });
-    expect(await readRecoveryCopy('minutes:m5')).toEqual({ value: '{"faits":"récent"}', at: '2026-12-21T09:00:00.000Z' });
-    expect(calls.map((c) => c.method)).toEqual(['meetings.recovery']);
+  it('copie déjà dans la base : identique, l’ancienne est retirée ; différente, les deux restent, celle de la base est proposée', async () => {
+    const ancienne = { value: 'ancien', at: '2026-12-01T08:00:00.000Z' };
+    for (const [value, at, proposee, reste] of [
+      ['ancien', '2026-12-21T09:00:00.000Z', 'ancien', 0],
+      ['récent', '2026-12-21T09:00:00.000Z', 'récent', 1],
+      ['plus vieux', '2026-11-21T09:00:00.000Z', 'plus vieux', 1],
+    ] as const) {
+      calls.length = 0;
+      store.set(`${LEGACY_LOCAL_PREFIX}general:m5`, JSON.stringify(ancienne));
+      handler = async () => ({ value, at });
+      expect((await readRecoveryCopy('general:m5'))?.value).toBe(proposee);
+      expect(calls.map((c) => c.method)).toEqual(['meetings.recovery']);
+      expect(store.size).toBe(reste);
+      if (reste) expect(await takeOldNotes()).toMatchObject([{ why: expect.stringContaining('un autre texte') }]);
+    }
+  });
+
+  it('écran de la réunion (saisie enregistrée, abandonnée ou écartée) : l’ancienne note que la base refuse n’est jamais retirée', async () => {
+    store.set(`${LEGACY_LOCAL_PREFIX}minutes:m6`, JSON.stringify({ value: '{"disparue":"texte"}', at: '2026-12-01T08:00:00.000Z' }));
+    handler = async (method) => (method === 'meetings.get' ? { minutesDraft: { sections: [{ key: 'faits', body: '' }] } } : null);
+    // Partie que le compte rendu n'a plus : l'écran ne pourrait pas la proposer, la note n'est donc pas reprise.
+    expect(await recoveredBodies('minutes:m6', { sections: [{ key: 'faits', body: '' }] } as never)).toBeNull();
+    dropStoredCopy('minutes:m6');
+    await clearRecoveryCopy('minutes:m6');
+    expect(await takeOldNotes()).toMatchObject([{ key: 'minutes:m6', fields: [{ value: 'texte' }], why: expect.stringContaining('plus, ou pas encore') }]);
+    // Partie retrouvée : reprise.
+    handler = async (method, p) => (method === 'meetings.get' ? { minutesDraft: { sections: [{ key: 'disparue', body: '' }] } } : p.value ? { value: p.value, at: p.at } : null);
+    expect(await takeOldNotes()).toEqual([]);
     expect(store.size).toBe(0);
   });
 
-  it('ancienne valeur illisible, qu’aucune version n’a pu proposer : retirée, elle ne retient plus le nettoyage du poste (V-01)', async () => {
-    for (const abimee of ['', '{', '{"value":1}']) store.set(`${LEGACY_LOCAL_PREFIX}notes:p9`, abimee);
+  it('clé vide : retirée ; valeur illisible : jamais retirée sans la personne (V-01)', async () => {
+    store.set(`${LEGACY_LOCAL_PREFIX}notes:p9`, '');
     expect(await readRecoveryCopy('notes:p9')).toBeNull();
-    expect(calls.map((c) => c.method)).toEqual(['meetings.recovery']);
     expect(store.size).toBe(0);
+    store.set(`${LEGACY_LOCAL_PREFIX}notes:p9`, '{"value":1}');
+    expect(await readRecoveryCopy('notes:p9')).toBeNull();
+    expect(store.size).toBe(1);
   });
 
   it('espace fermé (lecture impossible) : l’ancienne copie est rendue et gardée', async () => {
@@ -139,19 +165,49 @@ describe('copie de secours d’une saisie de réunion, côté écran (SAP-01)', 
     expect(store.size).toBe(1);
   });
 
-  it('toutes les anciennes copies de l’espace ouvert sont reprises dès qu’une saisie est affichée ; celle d’un autre espace reste', async () => {
-    store.set(`${LEGACY_LOCAL_PREFIX}general:m7`, JSON.stringify({ value: 'affichée', at: '2026-12-01T08:00:00.000Z' }));
-    store.set(`${LEGACY_LOCAL_PREFIX}notes:p7`, JSON.stringify({ value: 'jamais rouverte', at: '2026-12-01T08:00:00.000Z' }));
-    store.set(`${LEGACY_LOCAL_PREFIX}minutes:autre-espace`, JSON.stringify({ value: '{}', at: '2026-12-01T08:00:00.000Z' }));
+  it('ouverture d’un espace : ses anciennes notes sont reprises ; celles qu’il refuse sont rendues avec la raison, et restent', async () => {
+    const garder = (key: string, value: string, jour: string) => store.set(LEGACY_LOCAL_PREFIX + key, JSON.stringify({ value, at: `2026-12-0${jour}T08:00:00.000Z` }));
+    garder('general:m7', 'reprise', '1');
+    garder('general:annulee', 'réunion annulée', '5');
+    garder('minutes:close', '{"faits":"un","suites":"deux"}', '4');
+    garder('notes:ailleurs', 'autre espace', '3');
+    store.set(`${LEGACY_LOCAL_PREFIX}notes:abimee`, '{"value":"coup');
+    garder('general:ailleurs', 'réunion d’ailleurs', '6');
+    garder('general:supprimee', 'réunion supprimée', '7');
+    // Refus à l'écriture, ou dès la lecture (réunion supprimée ou inconnue).
+    const refus: Record<string, string> = { 'general:annulee': 'IMMUTABLE', 'minutes:close': 'FORBIDDEN', 'notes:ailleurs': 'NOT_FOUND' };
+    const lecture: Record<string, string> = { 'general:ailleurs': 'NOT_FOUND', 'general:supprimee': 'IMMUTABLE' };
     handler = async (method, params) => {
-      if (method === 'meetings.saveRecovery' && params.key === 'minutes:autre-espace') throw new Error('Réunion introuvable');
-      return method === 'meetings.saveRecovery' ? { value: params.value, at: '2026-12-21T10:00:00.000Z' } : null;
+      if (method === 'meetings.get') return { minutesDraft: { sections: [{ key: 'faits' }, { key: 'suites' }] } };
+      if (method === 'meetings.recovery' && lecture[params.key]) throw Object.assign(new Error('refus'), { code: lecture[params.key] });
+      if (method !== 'meetings.saveRecovery') return null;
+      if (refus[params.key]) throw Object.assign(new Error('refus'), { code: refus[params.key] });
+      return { value: params.value, at: '2026-12-21T10:00:00.000Z' };
     };
-    await readRecoveryCopy('general:m7');
-    await settle();
-    await new Promise((r) => setTimeout(r, 10));
-    expect([...store.keys()]).toEqual([`${LEGACY_LOCAL_PREFIX}minutes:autre-espace`]);
-    expect(calls.filter((c) => c.method === 'meetings.saveRecovery').map((c) => c.params.key).sort()).toEqual(['general:m7', 'minutes:autre-espace', 'notes:p7']);
+    const left = await takeOldNotes();
+    expect(left).toMatchObject([
+      { key: 'notes:abimee', at: null, fields: [{ value: '{"value":"coup' }] },
+      { key: 'notes:ailleurs', at: '2026-12-03T08:00:00.000Z', fields: [{ value: 'autre espace' }], why: expect.stringContaining('Son point de l’ordre du jour') },
+      { key: 'minutes:close', fields: [{ value: 'un' }, { value: 'deux' }], why: expect.stringContaining('clôturé') },
+      { key: 'general:annulee', fields: [{ value: 'réunion annulée' }], why: expect.stringContaining('annulée') },
+      { key: 'general:ailleurs', why: expect.stringContaining('Sa réunion n’est pas dans cet espace') },
+      { key: 'general:supprimee', why: expect.stringContaining('supprimée') },
+    ]);
+    expect([...store.keys()].sort()).toEqual(left.map((n) => LEGACY_LOCAL_PREFIX + n.key).sort());
+    // Le geste de la personne ne retire que la note choisie.
+    removeOldNote('minutes:close');
+    expect((await takeOldNotes()).map((n) => n.key)).toEqual(['notes:abimee', 'notes:ailleurs', 'general:annulee', 'general:ailleurs', 'general:supprimee']);
+  });
+
+  it('espace fermé ou repris ailleurs pendant la reprise : rien n’est proposé à la suppression, tout reste', async () => {
+    store.set(`${LEGACY_LOCAL_PREFIX}general:m8`, JSON.stringify({ value: 'à reprendre plus tard', at: '2026-12-01T08:00:00.000Z' }));
+    for (const code of ['WORKSPACE_NOT_OPEN', 'WORKSPACE_LOCKED', 'INTERNAL']) {
+      handler = async () => {
+        throw Object.assign(new Error('refus'), { code });
+      };
+      expect(await takeOldNotes(), code).toEqual([]);
+      expect(store.size).toBe(1);
+    }
   });
 
   it('copie relue identique à la valeur enregistrée : retirée sans perdre une frappe tapée pendant la lecture', async () => {

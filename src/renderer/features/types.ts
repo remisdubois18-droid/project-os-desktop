@@ -160,6 +160,8 @@ export interface ViewExportScope {
   shownIds: readonly string[];
   filterActive: boolean;
   archived: number;
+  /** Planning seulement (DSA-22) : la frise elle-même, imprimable en PDF ; `wait` = pourquoi elle ne l'est pas encore. */
+  drawing?: { label: string; hint: string; wait: string | null; open: () => void };
   /** Calendrier seulement : éléments affichés (retenus par le filtre) qui n'ont pas de date, absents de la grille mais présents dans le fichier. */
   undated?: number;
 }

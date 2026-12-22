@@ -1,7 +1,7 @@
 /**
  * Fenêtre « Garder comme modèle de tableau » (T9b, UC-04, UC-05) : un nom, « Seulement la structure » ou « Avec jusqu'à 50 cartes d'exemple », et ce que
  * le modèle garde et où il reste (phrase écrite d'après les essais). Le tableau est lu (jamais modifié) ; le modèle ne porte aucun identifiant. Le focus
- * initial est le champ du nom ; Échap ferme ; le tableau rend le focus à « Menu ▾ ».
+ * initial est le champ du nom ; Échap ferme ; le tableau rend le focus à « Menu ».
  */
 import { useState } from 'react';
 import type { Project } from '../../../../core/contracts/entities';

@@ -1,6 +1,8 @@
-/* Lien d'un texte riche en lecture (EDITEUR) : un bouton au style de lien, jamais un lien du navigateur. Couleurs par les jetons de `styles.css`. */
+@layer ecrans {
+/* Lien d'un texte riche en lecture (EDITEUR) : un bouton au style de lien, jamais un lien du navigateur. Couleurs par les jetons de `jetons.css`. */
 .rich-link { display: inline; padding: 0; margin: 0; border: 0; background: none; font: inherit; color: var(--primary); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; text-align: inherit; overflow-wrap: anywhere; white-space: inherit; }
 .rich-link:hover { color: var(--primary-hover); }
 .rich-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
 .rich-link[aria-disabled='true'] { cursor: progress; }
-.rich-link-error { color: var(--danger); font-size: 0.9em; }
+.rich-link-error { color: var(--danger); font-size: var(--size-small); }
+}

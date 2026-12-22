@@ -1,8 +1,9 @@
-/* Exports et impression des écrans (BAO-16). Aucune couleur codée en dur : jetons de styles.css ou couleurs système. */
+@layer ecrans {
+/* Exports et impression des écrans (BAO-16). Aucune couleur codée en dur : jetons de jetons.css ou couleurs système. */
 .screen-export-bar { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; margin: 0 0 var(--space-2); }
 .screen-export-bar:empty { display: none; }
 .screen-export-formats { border: 0; margin: var(--space-3) 0; padding: 0; display: grid; gap: var(--space-1); }
-.screen-export-formats > legend { font-weight: 600; padding: 0; margin-bottom: var(--space-1); }
+.screen-export-formats > legend { font-weight: var(--weight-strong); padding: 0; margin-bottom: var(--space-1); }
 .portfolio-toolbar > .screen-export-bar { margin: 0 0 0 auto; }
 
 /* Bouton « Imprimer » (BAO-16, étape 4) : titre de zone imprimé seulement. */
@@ -43,7 +44,8 @@
   html.pos-printing [data-print-active] .btn,
   html.pos-printing [data-print-active] [data-print-hide],
   html.pos-printing [data-print-active] [role='tooltip'] { display: none !important; }
-  html.pos-printing [data-print-active] * { color: var(--paper-text) !important; border-color: var(--paper-text); }
+  html.pos-printing [data-print-active] * { color: var(--paper-text) !important; border-color: var(--paper-text) !important; }
   html.pos-printing [data-print-active] .print-heading { display: block; margin: 0 0 4mm; }
-  html.pos-printing [data-print-active] .print-heading h1 { font-size: 15pt; margin: 0 0 1mm; }
+  html.pos-printing [data-print-active] .print-heading h1 { font-size: 15pt !important; margin: 0 0 1mm; }
+}
 }
