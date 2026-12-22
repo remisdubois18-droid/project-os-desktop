@@ -38,9 +38,9 @@ const refusal = async (p: Promise<unknown>): Promise<string> => {
 };
 
 describe('D-386 — versions courantes', () => {
-  it('simple 1.14.0 (STU-08) et par phases 1.11.0 (S6, D-443) sont proposées aux projets neufs', async () => {
+  it('simple 1.14.0 (STU-08) et par phases 1.12.0 (STU-08) sont proposées aux projets neufs', async () => {
     expect((await app.call('projects.create', { name: 'S', methodKey: 'builtin.simple' })).methodVersion).toBe('1.14.0');
-    expect((await app.call('projects.create', { name: 'P', methodKey: 'builtin.phases' })).methodVersion).toBe('1.11.0');
+    expect((await app.call('projects.create', { name: 'P', methodKey: 'builtin.phases' })).methodVersion).toBe('1.12.0');
   });
 });
 
@@ -68,7 +68,7 @@ describe('FUN-N27 — dates incohérentes refusées', () => {
 
   it('fiche déjà incohérente reçue d’une ancienne version : ses autres champs restent modifiables, une nouvelle incohérence est refusée', async () => {
     const p0 = await app.call('projects.create', { name: 'Ancien', methodKey: 'builtin.simple', methodVersion: '1.10.0', fields: { date_debut: '2027-03-01', date_fin: '2027-01-15' } });
-    const { project: p1 } = await app.call('projects.migrate', { id: p0.id, rev: p0.rev, toVersion: '1.11.0' });
+    const { project: p1 } = await app.call('projects.migrate', { id: p0.id, rev: p0.rev, toVersion: '1.12.0' });
     const p2 = await app.call('projects.update', { id: p1.id, rev: p1.rev, name: 'Ancien renommé', fields: { contexte: 'Repris après migration' } });
     expect(p2.fields).toMatchObject({ contexte: 'Repris après migration', date_fin: '2027-01-15' });
     const p3 = await app.call('projects.update', { id: p2.id, rev: p2.rev, fields: { date_fin: '2027-06-30' } });
@@ -100,7 +100,7 @@ describe('FUN-N21 — une seule liste de participants', () => {
     for (const def of [simpleMethod, phasesMethod]) expect(def.objectTypes.find((t) => t.key === 'reunion')?.fields.map((f) => f.key)).not.toContain('participants');
     const p = await app.call('projects.create', { name: 'Ancien', methodKey: 'builtin.simple', methodVersion: '1.10.0' });
     await app.call('items.create', { projectId: p.id, typeKey: 'reunion', title: 'Comité', fields: { date_reunion: '2027-01-10', participants: 'Sophie Lemoine' } });
-    const plan = await app.call('projects.migrationPlan', { id: p.id, toVersion: '1.11.0' });
+    const plan = await app.call('projects.migrationPlan', { id: p.id, toVersion: '1.12.0' });
     expect(plan.blocking).toEqual([]);
     expect(plan.dataLoss).toMatchObject([{ ref: 'R-1', field: 'participants', value: 'Sophie Lemoine' }]);
   });

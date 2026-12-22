@@ -91,10 +91,8 @@ export const CLOSE_DISMISS = 'Fermer';
 export const HISTORY_COMMENTS_ONLY = 'Commentaires uniquement';
 export const HISTORY_MORE = 'Afficher plus';
 /** Le filtre ne porte que sur ce qui est déjà affiché ; on n'affirme jamais qu'il n'y a rien de plus ancien. */
-export const HISTORY_LOCAL_NOTE = 'Seuls les événements déjà affichés sont filtrés.';
 /** Fin exacte, dite seulement quand tout l'historique a été lu. */
 export const HISTORY_END = 'Aucun événement plus ancien.';
 export const HISTORY_NO_COMMENT = 'Aucun commentaire dans ce projet.';
-export const HISTORY_NO_COMMENT_LOCAL = 'Aucun commentaire parmi les événements affichés.';
 export const eventsAdded = (n: number): string => `${plural(n, 'événement ajouté', 'événements ajoutés')}.`;
 export const eventsShown = (n: number): string => `${plural(n, 'événement affiché', 'événements affichés')}.`;

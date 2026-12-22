@@ -153,7 +153,7 @@ export function planChangeReport(a: ReportInput): ReportPlan {
 /**
  * Rôle qui approuve une option, tel que l'écran l'a lu par la **règle existante** (matrice RACI, lettre « A » : `computeRaciMatrix`, jamais recopiée
  * ici) : `named` (personnes nommées), `none` (aucun « A » pour cette demande), `not_covered` (la matrice ne couvre pas ce type de demande),
- * `unread` (liens non lus pour ce compte).
+ * `unread` (liens non lus).
  */
 export type OptionApprover = { kind: 'named'; names: string[] } | { kind: 'none' } | { kind: 'not_covered' } | { kind: 'unread' };
 
@@ -172,11 +172,8 @@ export interface OptionInput {
 
 export interface CompareInput extends Omit<ReportInput, 'approved' | 'delay' | 'affected'> {
   options: readonly [OptionInput, OptionInput];
-  /**
-   * Budget, comme l'aperçu du report au budget le lit : nombre de types de ligne qui suivent le prévu, champ d'enveloppe et sa valeur (fiche du
-   * projet déjà chargée, jamais `finance.budget`, D-267), droit `projects.update` lu.
-   */
-  budget: { lineTypes: number; envelopeField: string | null; envelopeValue: FieldValue | undefined; canRaise: boolean };
+  /** Budget, comme l’aperçu du report au budget le lit : types de ligne qui suivent le prévu, champ d’enveloppe et sa valeur. */
+  budget: { lineTypes: number; envelopeField: string | null; envelopeValue: FieldValue | undefined };
 }
 
 /** Ce qui manque pour décider d'une option, dans l'ordre : délai, coût, rôle qui approuve. */
@@ -265,7 +262,7 @@ function optionEnd(tasks: readonly ShiftTask[], plan: ReportPlan, cal: WorkCalen
 function optionBudget(cost: ImpactValue, b: CompareInput['budget']): OptionBudget {
   const a = budgetReportAmount(true, cost);
   // Budget qui ne suit pas le prévu : l'aperçu seul ne propose rien (`budgetPreviewOf` rend `null`), l'enveloppe ne bouge pas.
-  if (a.ok) return { kind: 'raise', amount: a.amount, lineTypes: b.lineTypes, envelope: b.lineTypes === 0 ? { kind: 'nothing' } : envelopeRaiseOf(b.envelopeField, b.envelopeValue, a.amount, b.canRaise) };
+  if (a.ok) return { kind: 'raise', amount: a.amount, lineTypes: b.lineTypes, envelope: b.lineTypes === 0 ? { kind: 'nothing' } : envelopeRaiseOf(b.envelopeField, b.envelopeValue, a.amount) };
   const saving = savingAmount(true, cost);
   if (saving !== null) return { kind: 'saving', amount: saving };
   return { kind: 'none', status: a.status === 'unset' || a.status === 'unrated' ? a.status : 'zero' };

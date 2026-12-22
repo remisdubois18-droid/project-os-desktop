@@ -45,7 +45,7 @@ describe('T9b : le fichier du projet ne contient aucun modèle de tableau', () =
   });
   it('la table est déclarée propre au poste, la méthode non captée', () => {
     const m = BACKEND_MODULES.find((x) => x.id === 'boardmodels')!;
-    expect(m.replication).toEqual({ stationTables: ['board_models'], uncapturedMethods: ['boardmodel.*'] });
+    expect(m.replication).toEqual({ stationTables: ['board_models'] });
     expect(m.tableScopes).toBeUndefined();
   });
 });

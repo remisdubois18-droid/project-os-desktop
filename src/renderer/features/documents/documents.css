@@ -1,9 +1,9 @@
 @layer ecrans {
 /* Module Documents — classes préfixées « documents- » (ne pas modifier styles.css). */
 .documents-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; }
-.documents-list { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; display: grid; gap: 8px; }
+.documents-list { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .documents-list .form-field { margin-bottom: 0; }
-.documents-wide-btn { width: 100%; justify-content: center; }
+.documents-wide-btn { width: 100%; justify-content: center; white-space: normal; }
 .documents-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .documents-row { width: 100%; display: grid; gap: 3px; justify-items: start; text-align: left; background: none; border: 1px solid transparent; border-radius: 6px; padding: 7px 8px; font: inherit; color: inherit; cursor: pointer; }
 .documents-row:hover { background: var(--surface-2); }
@@ -14,9 +14,10 @@
 .documents-row-badges { display: flex; flex-wrap: wrap; gap: 4px; }
 .documents-excerpt { color: var(--text-2); font-style: italic; }
 .documents-detail { min-width: 0; }
-.documents-header { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; margin-bottom: 10px; }
-.documents-header > div:first-child { min-width: 0; flex: 1; }
-.documents-header > .documents-actions { flex: none; }
+/* Les boutons passent sous le titre quand la place manque : jamais une lettre du titre par ligne. */
+.documents-header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: flex-start; margin-bottom: 10px; }
+.documents-header > div:first-child { min-width: 0; flex: 1 1 260px; }
+.documents-header > .documents-actions { flex: 0 1 auto; }
 .documents-versions td, .documents-versions th { padding: 6px 8px; }
 .documents-versions .documents-when { white-space: nowrap; }
 /* Colonne « Origine » : jamais un mot par ligne (la cellule d'actions, en flex, la comprimait ; revue V11c, défaut 20). */
@@ -50,6 +51,8 @@
 .documents-review { border-left-color: var(--warning); }
 .documents-active ul { margin: 4px 0; padding-left: 20px; }
 .documents-value { white-space: pre-wrap; }
+/* Rubrique encore vide dans la lecture d'un document : surlignée comme dans le fichier. */
+.native-missing { background: var(--warning-soft); color: inherit; padding: 0 3px; border-radius: 3px; }
 .documents-missing { margin: 4px 0 0; padding-left: 20px; }
 .documents-divergence-actions { display: grid; gap: 4px; justify-items: start; min-width: 150px; }
 @media (max-width: 1180px) { .documents-layout { grid-template-columns: 1fr; } }

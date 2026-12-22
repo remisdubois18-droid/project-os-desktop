@@ -25,6 +25,7 @@
 import { diffIndices } from 'node-diff3';
 import type { NativeBlock, NativeEditBlock } from '../contracts/api/documents';
 import { mergeMinutesSections } from '../meetings/merge';
+import { modernMarker } from './missing-marker';
 
 /** Côté retenu pour un conflit : le brouillon, la version arrivée, ou les deux (ajouts au même endroit). */
 export type NativeMergeSide = 'mine' | 'theirs' | 'both';
@@ -112,6 +113,30 @@ function bodyOf(b: NativeBlock): string {
     case 'locked':
       return STRUCT + JSON.stringify([b.kind, b.reason, b.preview]);
   }
+}
+
+/** Valeurs absentes d'un bloc, avec leur texte. */
+const missingLinks = (b: NativeBlock) => (b.kind === 'locked' ? [] : b.kind === 'table' ? b.rows.flatMap((r) => r.links.flat()) : b.links).filter((l) => l.missing);
+
+/**
+ * NOV-01, point 5 : le repère d'une valeur absente se dit autrement depuis la version 0.9.1. Des versions à comparer qui n'emploient
+ * pas toutes la même façon (un document d'avant, régénéré après) sont ramenées à la nouvelle : une rubrique toujours vide n'est pas
+ * une modification. Versions toutes d'avant, ou toutes d'après : rien n'est touché.
+ */
+function markersMixed(sides: readonly (readonly NativeBlock[])[]): boolean {
+  const links = sides.flatMap((blocks) => blocks.flatMap(missingLinks));
+  const old = links.filter((l) => modernMarker(l.text) !== l.text).length;
+  return old > 0 && old < links.length;
+}
+
+function withModernMarkers(b: NativeBlock): NativeBlock {
+  const old = missingLinks(b).filter((l) => modernMarker(l.text) !== l.text);
+  if (old.length === 0 || b.kind === 'locked') return b;
+  const text = (t: string) => old.reduce((s, l) => s.replace(l.text, () => modernMarker(l.text)), t);
+  const link = <T extends { text: string; missing: boolean }>(l: T): T => (l.missing ? { ...l, text: modernMarker(l.text) } : l);
+  if (b.kind === 'table') return { ...b, rows: b.rows.map((r) => ({ ...r, cells: r.cells.map(text), links: r.links.map((ls) => ls.map(link)) })) };
+  if (b.kind === 'text') return { ...b, text: text(b.text), links: b.links.map(link), spans: b.spans.map((s) => ({ ...s, text: text(s.text) })) };
+  return { ...b, text: text(b.text), links: b.links.map(link) };
 }
 
 /** Famille d'appariement : deux blocs ne s'apparient que s'ils sont du même genre (et, pour un champ, du même libellé). */
@@ -306,7 +331,11 @@ function mergeTable(
 /**
  * Compare et fusionne bloc par bloc. Lève une erreur (texte en français) si les rangs du brouillon ne suivent pas l'ordre de `base`.
  */
-export function mergeNativeVersions(base: readonly NativeBlock[], mine: readonly NativeMergeMine[], theirs: readonly NativeBlock[]): NativeMerge {
+export function mergeNativeVersions(baseRead: readonly NativeBlock[], mineRead: readonly NativeMergeMine[], theirsRead: readonly NativeBlock[]): NativeMerge {
+  const mixed = markersMixed([baseRead, mineRead.map((x) => x.block), theirsRead]);
+  const base = mixed ? baseRead.map(withModernMarkers) : baseRead;
+  const mine = mixed ? mineRead.map((x) => ({ ...x, block: withModernMarkers(x.block) })) : mineRead;
+  const theirs = mixed ? theirsRead.map(withModernMarkers) : theirsRead;
   const bBodies = base.map(bodyOf);
   const mBodies = mine.map((x) => bodyOf(x.block));
   const tBodies = theirs.map(bodyOf);
@@ -429,7 +458,10 @@ export interface NativeComparison {
  * (`before`), sans brouillon ni version commune : même repérage que la fusion (`alignToBase`, corps `bodyOf`, mise en forme et
  * valeurs reliées comprises), puis ligne par ligne dans un tableau modifié. Rien n'est fusionné ni écrit.
  */
-export function compareNativeVersions(before: readonly NativeBlock[], after: readonly NativeBlock[]): NativeComparison {
+export function compareNativeVersions(beforeRead: readonly NativeBlock[], afterRead: readonly NativeBlock[]): NativeComparison {
+  const mixed = markersMixed([beforeRead, afterRead]);
+  const before = mixed ? beforeRead.map(withModernMarkers) : beforeRead;
+  const after = mixed ? afterRead.map(withModernMarkers) : afterRead;
   const bBodies = before.map(bodyOf);
   const aBodies = after.map(bodyOf);
   const afterFrom = alignToBase(bBodies, aBodies, (side, i) => familyOf(side === 0 ? before[i]! : after[i]!), (side, i) => textOf(side === 0 ? before[i]! : after[i]!));

@@ -5,7 +5,7 @@
  * 1. Méthode fournie « Services et changements » 2.2.0 : la note de cadrage ne s'arrête plus (Doc-B3 : sections « à rédiger »),
  *    la génération s'ouvre puis est annulée, rien n'est généré ; le relevé de décisions est préparé, généré (liste « Modèle »
  *    nommée « Modèle »), sélectionné ; « Modifier dans Project OS » de la page du document ouvre l'unique éditeur natif ; le
- *    décideur absent est signalé « [Valeur absente : …] », complété par la personne, enregistré en V2.
+ *    décideur absent est signalé « À compléter : … », complété par la personne, enregistré en V2.
  * 2. Copie d'essai de la méthode adaptée dans Studio (champs du procès-verbal sur le type Document) : le procès-verbal de mise
  *    en production est préparé et généré ; l'avertissement « signataires » de la recette est dit ; la décision go/no-go est
  *    signalée à compléter, saisie par la personne dans l'éditeur natif, enregistrée en V2.
@@ -107,7 +107,7 @@ test('« Créer ce livrable » : arrêt nommé de la note de cadrage, relevé et
   const editor = page.getByTestId('native-editor');
   await expect(editor).toHaveAttribute('data-native-version', '1');
   await expect(editor.getByTestId('native-read')).toContainText('Relevé de décisions — Messagerie fictive');
-  await expect(editor.getByTestId('native-read')).toContainText('[Valeur absente : D-2 — Décideur]');
+  await expect(editor.getByTestId('native-read')).toContainText('À compléter : décideur');
   await editor.getByTestId('native-start').click();
   await expect(editor).toHaveAttribute('data-native-mode', 'edit');
   const table = editor.locator('[data-native-table]').first();
@@ -123,7 +123,7 @@ test('« Créer ce livrable » : arrêt nommé de la note de cadrage, relevé et
   expect(docs.map((d) => d.currentVersion)).toEqual([2]);
   const texte = (await api<{ paragraphs: string[] }>(page, 'documents.previewFile', { documentId: docs[0]!.item.id })).paragraphs.join('\n');
   expect(texte).toContain('Dominique Exemple');
-  expect(texte).toContain('[Valeur absente : D-2 — Date de décision]');
+  expect(texte).toContain('À compléter : date de décision');
 
   // 3. PV de mise en production, méthode adaptée dans Studio (copie d'essai).
   await api(page, 'methods.importDefinition', { definition: methodeLivrables });

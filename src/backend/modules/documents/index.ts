@@ -48,8 +48,8 @@ import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 /**
  * CR-MODELE (point 7) : rendu d'un compte rendu avec un modèle de l'organisation. Ordre : modèle contrôlé (marque, format,
- * version publiée, liste fermée) **avant** toute lecture de données ; réunion lue par `readMeeting` (l'API, sous le compte de
- * l'appel : refus propagé) ; rendu natif reproductible ; `pdf` = conversion de ce rendu par le convertisseur facultatif
+ * version publiée, liste fermée) **avant** toute lecture de données ; réunion lue par `readMeeting` (l'API : refus
+ * propagé) ; rendu natif reproductible ; `pdf` = conversion de ce rendu par le convertisseur facultatif
  * (`derivePdf`, famille « texte ») ; absent → `UNSUPPORTED` (C-c). Rien n'est écrit dans l'espace.
  */
 function minutesRenderService(documents: DocumentService): MinutesRenderService {
@@ -79,18 +79,12 @@ const readOneOutcome = (source: OneSourceSnapshot) => readOne(source).then(
   (error: unknown) => ({ ok: false as const, error }),
 );
 
-/** L'appel initial est déjà autorisé ; une lecture externe ne prolonge pas cet accord indéfiniment. */
-type OneGuardMethod = 'documents.importFile' | 'documents.importVersion' | 'documents.previewFile' | 'documents.syncExternal';
-function afterOneRead(ctx: ModuleContext, method: OneGuardMethod, params: ApiParsedParams<OneGuardMethod>): () => Promise<void> {
+/** Contrôle d'après lecture : l'espace fermé ou changé, ou le profil renommé pendant la lecture, arrête l'opération. */
+function afterOneRead(ctx: ModuleContext): () => void {
   const session = ctx.requireSession(), actor = JSON.stringify(session.actor);
-  const sameCall = () => {
+  return () => {
     if (session.isClosed || ctx.app.currentSession !== session) throw new PosError('CONFLICT', 'L’espace actif a changé pendant la lecture OneNote. Relancez l’opération.');
-    if (JSON.stringify(session.actor) !== actor) throw new PosError('CONFLICT', 'Le compte actif a changé pendant la lecture OneNote. Relancez l’opération.');
-  };
-  return async () => {
-    sameCall();
-    await ctx.app.checkAccess(method, params);
-    sameCall();
+    if (JSON.stringify(session.actor) !== actor) throw new PosError('CONFLICT', 'Le nom de votre profil a changé pendant la lecture OneNote. Relancez l’opération.');
   };
 }
 
@@ -98,12 +92,12 @@ function afterOneRead(ctx: ModuleContext, method: OneGuardMethod, params: ApiPar
  * Relevé qui compte des copies OneNote (lecteur asynchrone). Même règle que `DocumentService.syncExternal` : le relevé
  * automatique au retour admet l'identité réutilisable pour toutes les copies, une demande de la personne relit chacune ;
  * un document refusé (copie OneNote que le lecteur refuse, illisible ou modifiée pendant sa lecture) n'arrête pas le
- * relevé des suivants, il est signalé à la fin avec les versions enregistrées (`externalSyncResult`). Un espace ou un
- * compte changé pendant une lecture (`recheck`) arrête tout aussitôt : rien d'autre n'est relevé ni rendu. Une copie
+ * relevé des suivants, il est signalé à la fin avec les versions enregistrées (`externalSyncResult`). Un espace
+ * ou un profil changé pendant une lecture (`recheck`) arrête tout aussitôt : rien d'autre n'est relevé ni rendu. Une copie
  * OneNote de plus de 16 Mio (taille relevée avant toute lecture) ne passe pas par le lecteur : le service la relève sans
  * texte, avec la note de la décision (T2c, D-SD-14 A).
  */
-async function syncWithOne(documents: DocumentService, params: ExternalSyncParams, recheck: () => Promise<void>, ids = documents.externalSyncIds(params)) {
+async function syncWithOne(documents: DocumentService, params: ExternalSyncParams, recheck: () => void, ids = documents.externalSyncIds(params)) {
   const recorded: ExternalChange[] = [];
   const refused: ExternalSyncRefusal[] = [];
   /** Refus propre au document : retenu ; toute autre erreur arrête le relevé, comme avant. */
@@ -122,7 +116,7 @@ async function syncWithOne(documents: DocumentService, params: ExternalSyncParam
       }
       if (!candidate) continue;
       const outcome = await readOneOutcome(candidate.source);
-      await recheck();
+      recheck();
       if (!outcome.ok) {
         refuse(documentId, outcome.error);
         continue;
@@ -135,7 +129,7 @@ async function syncWithOne(documents: DocumentService, params: ExternalSyncParam
     } else {
       // Une lecture ONE précédente a pu céder le contrôle : toujours revérifier avant la suite du lot. Copie OneNote de
       // plus de 16 Mio comprise : relevée sans lecteur par le service (`syncOne`).
-      await recheck();
+      recheck();
       try {
         const r = documents.syncExternalDocument(documentId, params);
         if (r) recorded.push(r);
@@ -209,7 +203,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
    */
   const releveFirst = (documentId: string) => ctx.requireSession().outsideOperation(() => ctx.app.call('documents.syncExternal', { documentId }));
   return {
-    // CR-MODELE (point 3) : la réunion désignée est lue par l'API sous le compte de l'appel (refus propagé), jamais en base.
+    // CR-MODELE (point 3) : la réunion désignée est lue par l'API (refus propagé), jamais en base.
     'documents.sources': async (p) => {
       if (!('usage' in p)) return d().sources(p.methodKey, p.methodVersion, p.typeKey);
       const documents = d();
@@ -303,7 +297,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.checkMethodVersion': (p) => d().checkMethodVersion(p.methodKey, p.version),
     'documents.publishTemplateVersion': (p) => d().publishTemplateVersion(p.versionId, p.methodVersion),
     'documents.discardTemplateDraft': (p) => d().discardTemplateDraft(p.versionId),
-    // CR-MODELE (point 5) : aperçu sur une réunion lue par l'API sous le compte de l'appel.
+    // CR-MODELE (point 5) : aperçu sur une réunion lue par l'API.
     'documents.previewTemplate': async (p) => {
       if (p.meetingId === undefined) return d().previewTemplate(p.versionId, p.projectId);
       const documents = d();
@@ -330,10 +324,10 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
         if (oneBeyondReader(p.sourcePath)) return documents.importFile({ ...p, sourceZone });
         // D234-IMPORT-DOCUMENT-SANS-LIEN : sous le dossier des documents ou celui de l'espace, le lecteur ne reçoit que les octets
         // d'une copie contrôlée (jamais lue à travers un lien ni un second nom) ; ailleurs, le fichier choisi, comme avant.
-        const recheck = afterOneRead(ctx, 'documents.importFile', p), source = documents.withChosenSourceCopy(p.sourcePath, (path) => snapshotOne(path));
+        const recheck = afterOneRead(ctx), source = documents.withChosenSourceCopy(p.sourcePath, (path) => snapshotOne(path));
         return (async () => {
           const outcome = await readOneOutcome(await source);
-          await recheck();
+          recheck();
           if (!outcome.ok) throw outcome.error;
           const read = outcome.value;
           return documents.importFile({ ...p, sourceZone }, read.content);
@@ -356,22 +350,22 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       if (ext === '.one') {
         if (oneBeyondReader(p.sourcePath)) {
           // Chemin « trop gros pour le lecteur » (T2c) : la copie de travail modifiée est d'abord conservée, comme ci-dessous.
-          const recheck = afterOneRead(ctx, 'documents.importVersion', p);
+          const recheck = afterOneRead(ctx);
           return (async () => {
             await releveFirst(p.documentId);
-            await recheck();
+            recheck();
             return documents.importVersion({ ...p, sourceZone });
           })();
         }
         // D234-IMPORT-DOCUMENT-SANS-LIEN : copie contrôlée d'abord, comme pour `documents.importFile`.
-        const recheck = afterOneRead(ctx, 'documents.importVersion', p), source = documents.withChosenSourceCopy(p.sourcePath, (path) => snapshotOne(path));
+        const recheck = afterOneRead(ctx), source = documents.withChosenSourceCopy(p.sourcePath, (path) => snapshotOne(path));
         return (async () => {
           const outcome = await readOneOutcome(await source);
-          await recheck();
+          recheck();
           if (!outcome.ok) throw outcome.error;
           const read = outcome.value;
           await releveFirst(p.documentId);
-          await recheck();
+          recheck();
           return documents.importVersion({ ...p, sourceZone }, read.content);
         })();
       }
@@ -385,20 +379,20 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       if ('projectId' in p) {
         // Relevé d'un projet : une opération « enregistrer une version » par document modifié (chacune rejouée sur les
         // autres postes) ; cette opération-ci n'écrit rien. Seuls les documents modifiés ouvrent une opération.
-        const recheck = afterOneRead(ctx, 'documents.syncExternal', p);
+        const recheck = afterOneRead(ctx);
         const mode = p.automatic === true ? 'automatic' : 'explicit';
         const session = ctx.requireSession();
         return (async () => {
           const recorded: ExternalChange[] = [];
           const refused: ExternalSyncRefusal[] = [];
           for (const documentId of documents.externalSyncIds(p).filter((id) => documents.needsRelease(id, mode))) {
-            await recheck();
+            recheck();
             documents.vouchForRelease(documentId, true);
             try {
               recorded.push(...(await session.outsideOperation(() => ctx.app.call('documents.syncExternal', { documentId }))));
             } catch (e) {
               if (!PosError.is(e)) throw e;
-              // Document que ce compte ne peut pas modifier : passé, comme un document inchangé (le relevé continue).
+              // Projet prêté, rendu ou clos (`FORBIDDEN`) : document passé, comme un document inchangé (le relevé continue).
               if (e.code !== 'FORBIDDEN') refused.push({ documentId, error: e });
             } finally {
               documents.vouchForRelease(documentId, false);
@@ -408,7 +402,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
         })();
       }
       if (!documents.isOneDocument(p.documentId)) return documents.syncExternal(p, [p.documentId]);
-      return syncWithOne(documents, p, afterOneRead(ctx, 'documents.syncExternal', p), [p.documentId]);
+      return syncWithOne(documents, p, afterOneRead(ctx), [p.documentId]);
     },
     // SEC-N17 (D-377) : marque « venu d'Internet » reposée sur le fichier confié au système (Windows), et contenu actif
     // (macros, liaisons) rendu pour que l'écran prévienne avant l'ouverture.
@@ -433,10 +427,10 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       if (extname(version.fileName).toLowerCase() !== '.one') return previewFileText(documents, p, version);
       // Version de plus de 16 Mio (empreinte déjà contrôlée par `versionFile`) : aperçu indisponible, lecteur non lancé.
       if (oneBeyondReader(version.path)) throw previewTooLarge(version.fileName, MAX_ONE_INPUT_BYTES);
-      const recheck = afterOneRead(ctx, 'documents.previewFile', p), source = snapshotOne(version.path, version.sha256);
+      const recheck = afterOneRead(ctx), source = snapshotOne(version.path, version.sha256);
       return (async () => {
         const outcome = await readOneOutcome(source);
-        await recheck();
+        recheck();
         if (!outcome.ok) throw outcome.error;
         const read = outcome.value;
         return { version: version.version, fileName: version.fileName, paragraphs: read.paragraphs, one: read.one };
@@ -545,49 +539,6 @@ export const documentsModule: BackendModule = {
         locate: (session, relativePath) => resolveDocumentPath(session.db, session.info.directory, relativePath),
       },
     ],
-    uncapturedMethods: [
-      'documents.getFolder',
-      'documents.setFolder',
-      'documents.checkFolder',
-      'documents.pathToOpen',
-      'documents.prepareFileOpen',
-      'documents.recreateWorkingCopy',
-      'documents.previewFile',
-      'documents.previewPdf',
-      'documents.viewVersion',
-      'documents.exportPdf',
-      'documents.exportOfficeFile',
-      'documents.exportView',
-      'documents.exportBoardPdf',
-      'documents.exportTimelinePdf',
-      // SCHEMAS (ajout) : lecture et exports d'un schéma, jamais captés.
-      'documents.readDiagram',
-      'documents.listDiagrams',
-      'documents.exportDiagram',
-      'documents.exportDiagramPng',
-      // D-288 (Doc-A, ajout) : lecture en blocs et export sans programme tiers, jamais captés.
-      'documents.readNative',
-      'documents.exportNative',
-      'documents.exportDashboard',
-      'documents.exportPortfolio',
-      'documents.exportProjectXml',
-      'documents.exportProjectPlanXml',
-      'documents.exportPlanningPdf',
-      'documents.exportTemplateFile',
-      'documents.converterStatus',
-      'documents.oneStatus',
-      'documents.inspectFile',
-      'documents.library',
-      'documents.sources',
-      'documents.validateBindings',
-      'documents.checkMethodVersion',
-      'documents.previewTemplate',
-      'documents.reviewTemplate',
-      'documents.reusePlan',
-      'documents.reuseSources',
-      // D-345 : lecture d'une liste sur le poste, jamais captée (la génération d'une ligne se journalise comme `generate`).
-      'documents.readMergeList',
-    ],
   },
   // Portées des tables (R-48, proposées par K au lot L0, transmises par LIV-20261006-1610-L). Modèles : tout l'espace ;
   // documents et versions : leur projet.
@@ -599,10 +550,9 @@ export const documentsModule: BackendModule = {
   },
   // Dossiers de fichiers qui suivent leurs lignes (R-48 b, tranche T1 de `sync-documents`) : portée des fichiers
   // seulement. Copie de travail et versions sous `files/documents/<document_id>/` (`service.ts`, `workingPath` et
-  // `versionPath`) : seules les **versions** sont servies (`servedSubdir`) — la copie de travail, éventuellement modifiée
-  // et non enregistrée, ne quitte plus le poste (C8). Versions de modèles sous `files/documents/modeles/<template_id>/`.
+  // `versionPath`). Versions de modèles sous `files/documents/modeles/<template_id>/`.
   objectFileDirs: [
-    { table: 'document_details', idColumn: 'document_id', dir: 'documents', servedSubdir: 'versions' },
+    { table: 'document_details', idColumn: 'document_id', dir: 'documents' },
     { table: 'document_templates', idColumn: 'id', dir: 'documents/modeles' },
   ],
   createHandlers: (ctx) => whenFolderReady(() => ctx.app.currentSession, projectOfCall, createDocumentsHandlers(ctx)),

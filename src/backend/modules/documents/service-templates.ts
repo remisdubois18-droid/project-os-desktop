@@ -44,8 +44,8 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
   }
 
   /**
-   * CR-MODELE (point 3) : catalogue d'un modèle de compte rendu — liste fermée ; avec une réunion **déjà lue par l'API sous le
-   * compte de l'appel** (`meetings.get`, au module), ses sections et les champs de son type (hors `reference`).
+   * CR-MODELE (point 3) : catalogue d'un modèle de compte rendu — liste fermée ; avec une réunion **déjà lue par l'API**
+   * (`meetings.get`, au module), ses sections et les champs de son type (hors `reference`).
    */
   minutesSources(meeting: MeetingDetail | null): SourceCatalog {
     if (!meeting) return { methodKey: '', methodVersion: '', typeKey: '', ...minutesSourceCatalog() };
@@ -79,7 +79,6 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
       origin: r.origin ?? 'imported',
       originRef: r.origin_ref ?? null,
       scope: r.scope ?? 'private',
-      shared: this.isShared(),
       catalogNotices: this.catalogNotices(r, versions),
       format: r.format as TemplateSummary['format'],
       archived: r.archived_at !== null,

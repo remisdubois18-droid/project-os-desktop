@@ -84,9 +84,9 @@ describe('rôles de projet (ADR-R7)', () => {
     expect((await app.call('phases.overview', { projectId: project.id })).roles).toEqual([]);
   });
 
-  it('projet clôturé : attribution refusée (M4) ; compte associé inconnu refusé (MC11-R-4)', async () => {
+  it('projet clôturé : attribution refusée (M4) ; un compte n’est plus un paramètre', async () => {
     const project = await app.call('projects.create', { name: 'Refonte', methodKey: 'exemple.roles', methodVersion: '1.0.0' });
-    await expect(app.call('phases.assignRole', { projectId: project.id, roleKey: 'chef', person: 'Alex', accountId: 'pas-un-id' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('phases.assignRole', { projectId: project.id, roleKey: 'chef', person: 'Alex', accountId: 'pas-un-id' } as never)).rejects.toMatchObject({ code: 'VALIDATION' });
     await app.call('phases.assignRole', { projectId: project.id, roleKey: 'chef', person: 'Alex' });
     // Projet clôturé (statut posé directement en base pour isoler la règle) : consultable, plus modifiable.
     app.currentSession!.db.run("UPDATE projects SET status = 'closed' WHERE id = ?", project.id);

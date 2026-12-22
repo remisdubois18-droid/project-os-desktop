@@ -124,7 +124,7 @@ export function personRhythmAt(person: PersonCalendarData | null, asOf?: string)
   return inForce ? inForce.rhythm : undefined;
 }
 
-/** Entre homonymes, la personne **à compte** l'emporte sur la personne sans compte (D-156 (c)) : jamais l'ordre des lignes. */
+/** Entre homonymes, l'ancienne fiche rattachée à un compte l'emporte (D-156 (c)) : la règle des jours déjà enregistrés ne change pas. */
 function personNamed(people: readonly PersonCalendarData[], name: string | null | undefined): PersonCalendarData | undefined {
   const named = people.filter((p) => sameName(p.name, name));
   return named.find((p) => p.account != null) ?? named[0];

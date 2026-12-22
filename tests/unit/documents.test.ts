@@ -8,6 +8,7 @@ import type { Item, Project } from '../../src/core/contracts/entities';
 import { buildRenderModel, normalizeForCompare, parseDocumentValue, resolveScalar, sampleRenderModel, sourceCatalog, validateBindings, type DataContext } from '../../src/core/documents/sources';
 import { extractText, inspectPart, parsePlaceholder, parseTag, readControls, Renderer, summarizeInspection, type PartInspection } from '../../src/core/documents/wordml';
 import { parseXml, serializeXml, XmlError } from '../../src/core/documents/xml';
+import { missingMarker } from '../../src/core/documents/missing-marker';
 import { documentXml, headerXml, noteBody, p } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, noteMethod, noteMethodRenamed } from '../fixtures/documents/method';
 
@@ -138,7 +139,7 @@ describe('rendu et relecture', () => {
     expect(xml).toMatch(/<w:sdtContent><w:r><w:rPr><w:b\/><\/w:rPr><w:t xml:space="preserve">Refonte intranet<\/w:t><\/w:r><\/w:sdtContent>/);
     expect(xml).toContain('<w:proofErr w:type="spellStart"/>');
     // Valeur absente : marqueur visible, surligné à la bonne place des propriétés, signalé au compte rendu.
-    expect(xml).toContain('[Valeur absente : Projet — Responsable du projet]');
+    expect(xml).toContain('À compléter : responsable du projet');
     expect(xml).toContain('<w:highlight w:val="yellow"/>');
     expect(r.report.missing).toEqual([
       { slot: 'responsable', rowKey: null, column: null, label: 'Projet — Responsable du projet' },
@@ -483,7 +484,7 @@ describe('Doc-B1 — relevé de décisions et procès-verbal de mise en producti
     expect(lignes).toContain('Responsable : Camille Exemple');
     expect(lignes).toMatch(/D-1\s*Lancer le projet\s*Alex Exemple\s*01\/10\/2026\s*Prise/);
     expect(lignes).toMatch(/D-3\s*Reporter la bascule\s*Alex Exemple\s*20\/11\/2026\s*Abandonnée/);
-    expect(lignes).toMatch(/D-10\s*Arbitrer la formation\s*\[Valeur absente : D-10 — Décideur\]\s*\[Valeur absente : D-10 — Date de décision\]\s*À instruire/);
+    expect(lignes).toMatch(/D-10\s*Arbitrer la formation\s*[\u200c\u200d]{24}À compléter : décideur\s*[\u200c\u200d]{24}À compléter : date de décision\s*À instruire/);
     expect(lignes).not.toContain('Décision supprimée');
     expect(built.missing.map((m) => `${m.slot}[${m.rowKey}].${m.column}`)).toEqual(['decisions[D-10].decideur', 'decisions[D-10].date_decision']);
   });
@@ -504,8 +505,8 @@ describe('Doc-B1 — relevé de décisions et procès-verbal de mise en producti
     const r = new Renderer(built.model);
     r.renderPart(doc);
     const texte = extractText(doc);
-    expect(texte).toMatch(/MEP-1\s*Bascule de la messagerie\s*\[Valeur absente : MEP-1 — changement\]\s*12\/12\/2026\s*13\/12\/2026\s*Planifiée/);
-    expect(texte).toContain('Décision (go / no-go) : [Valeur absente : Document — Description]');
+    expect(texte).toMatch(/MEP-1\s*Bascule de la messagerie\s*[\u200c\u200d]{24}À compléter : changement\s*12\/12\/2026\s*13\/12\/2026\s*Planifiée/);
+    expect(texte).toContain(`Décision (go / no-go) : ${missingMarker('Document — Description')}`);
     expect(built.missing.filter((m) => m.rowKey === null).map((m) => m.slot)).toEqual(SAISIS);
     // Les autres emplacements sans correspondance restent signalés, jamais remplis.
     expect(r.report.unbound.sort()).toEqual(['fenetre', 'objet', 'participants', 'reserves', 'reserves_suivies', 'retour_arriere', 'version_livree']);

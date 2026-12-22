@@ -15,6 +15,7 @@ import { componentsList, declaredPaths, nativeNotices, type CycloneDxList } from
 import { EXPECTED_FUSES, RECETTE_FUSES, inspectComponentsList, inspectExtraResources, inspectFuses, inspectJavaComponent, inspectMppComponent, MPP_LIBRARY_HASHES, inspectSherpaLibrary, inspectSqliteComponent, inspectUnpacked, isRecetteBuild, testFingerprints } from '../../scripts/check-package.mjs';
 // @ts-expect-error Script de préparation hors ligne en JavaScript.
 import { prepareSheetjs } from '../../scripts/sheetjs/prepare.mjs';
+import { PINNED_FOLDERS, PINS_FILE, deliveredPins } from '../../scripts/empreintes-composants.mjs';
 import { MPP_LIBRARY_HASHES as SRC_MPP_HASHES } from '../../src/backend/modules/imports/mpp';
 
 const root = join(__dirname, '..', '..');
@@ -27,9 +28,9 @@ afterEach(() => {
 /** Liste des composants telle que la construction l'écrit (EFC-06), sans paquet regroupé : seuls les emplacements comptent ici. */
 const shippedList = (): CycloneDxList => componentsList({ version: '0.0.0', stamp: { commit: 'essai', dirty: false, builtAt: '2026-12-22T00:00:00Z' }, bundled: [] });
 
-/** Archive asar minimale au format d'Electron (comme dans check-package.test.ts : racine dist/ + package.json). */
-function asar(): Buffer {
-  const json = Buffer.from(JSON.stringify({ files: { dist: { files: { 'main.js': { size: 4, offset: '0' } } }, 'package.json': { size: 4, offset: '4' } } }), 'utf8');
+/** Archive asar minimale au format d'Electron (comme dans check-package.test.ts : racine dist/ + package.json), avec le relevé d'empreintes. */
+function asar(pins: Buffer): Buffer {
+  const json = Buffer.from(JSON.stringify({ files: { dist: { files: { 'main.js': { size: 4, offset: '0' }, main: { files: { [PINS_FILE]: { size: pins.length, offset: '8' } } } } }, 'package.json': { size: 4, offset: '4' } } }), 'utf8');
   const padded = Math.ceil(json.length / 4) * 4;
   const header = Buffer.alloc(8 + padded);
   header.writeUInt32LE(4 + padded, 0);
@@ -38,7 +39,7 @@ function asar(): Buffer {
   const size = Buffer.alloc(8);
   size.writeUInt32LE(4, 0);
   size.writeUInt32LE(header.length, 4);
-  return Buffer.concat([size, header, Buffer.alloc(8, 1)]);
+  return Buffer.concat([size, header, Buffer.alloc(8, 1), pins]);
 }
 
 type Opts = { win?: boolean; engine?: boolean; real?: boolean; sqlite?: boolean; components?: boolean; extra?: Record<string, Buffer> };
@@ -86,7 +87,6 @@ function unpacked(opts: Opts = {}): string {
   dirs.push(parent);
   const dir = join(parent, `paquet${opts.real ? '-unpacked' : ''}`);
   mkdirSync(join(dir, 'resources'), { recursive: true });
-  writeFileSync(join(dir, 'resources', 'app.asar'), asar());
   if (opts.win) writeFileSync(join(dir, 'Project OS.exe'), opts.real ? fused() : Buffer.alloc(64, 7));
   else if (opts.real) writeFileSync(join(dir, 'project-os'), fused());
   // Module SQLite chiffrant (D-315) : exigé dans un paquet réel ou Windows, copié du paquet npm installé.
@@ -144,6 +144,9 @@ function unpacked(opts: Opts = {}): string {
       writeFileSync(f, content);
     }
   }
+  // Java et moteur : empreintes des fichiers posés ci-dessus, comme la construction les relève (V-21).
+  const pins = Object.fromEntries((['java', 'engine'] as const).map((n) => [n, existsSync(join(dir, 'resources', n)) ? deliveredPins(join(dir, 'resources', n), PINNED_FOLDERS[n]) : null]));
+  writeFileSync(join(dir, 'resources', 'app.asar'), asar(Buffer.from(JSON.stringify({ folders: PINNED_FOLDERS, targets: { [opts.win ? 'win32-x64' : 'linux-x64']: pins } }))));
   return dir;
 }
 
@@ -263,6 +266,17 @@ describe('SEC-H-3 : garde des extraResources (resources/engine)', () => {
     const problems = inspectExtraResources(dir, { win: true, required: true, max: 1024 });
     expect(problems).toEqual([expect.stringMatching(/^resources\/engine : \d+ octets au-delà de la borne de 1024 \(contenu attendu ≈ 25 Mio, sans modèle\) — reliquats ou contenu superflu\.$/)]);
     expect(inspectExtraResources(dir, { win: true, required: true })).toEqual([]);
+  });
+
+  it('V-21 : fichier du moteur qui n’a pas l’empreinte relevée à la construction : paquet refusé par la commande', () => {
+    const dir = unpacked({ real: true });
+    const notices = join(root, 'dist', 'THIRD_PARTY_NOTICES.txt');
+    writeFileSync(join(dir, 'resources', 'THIRD_PARTY_NOTICES.txt'), existsSync(notices) ? readFileSync(notices) : nativeNotices());
+    expect(run(dir).stderr).toBe('');
+    writeFileSync(join(dir, 'resources/engine/vad/silero_vad.onnx'), 'autre');
+    const r = run(dir);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('resources/engine/vad/silero_vad.onnx : contenu différent');
   });
 
   it('paquet inattendu sous engine/node_modules : refusé (seuls les deux sherpa-onnx sont embarqués)', () => {
@@ -441,8 +455,7 @@ describe('EFC-06, EFC-13 : avis de licence et liste des composants livrés dans 
         writeFileSync(join(dir, p, 'fichier.bin'), 'binaire');
       }
     }
-    writeFileSync(join(dir, 'resources', 'app.asar'), asar());
-    for (const [name, content] of [['THIRD_PARTY_NOTICES.txt', 'avis'], ['composants.cdx.json', JSON.stringify(list)]] as const) {
+      for (const [name, content] of [['THIRD_PARTY_NOTICES.txt', 'avis'], ['composants.cdx.json', JSON.stringify(list)]] as const) {
       writeFileSync(join(dir, 'resources', name), content);
       writeFileSync(join(built, name), content);
     }

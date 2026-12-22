@@ -1,10 +1,9 @@
 {
-  "_lisez_moi": "EFC-04 : nombre d’essais ignorés permis par fichier sur les ouvriers GitHub (0 si absent), maximum des passages « contrôles et tests unitaires » et des 4 parts de la suite complète (relevé du 21/12/2026, demande 152). Un essai ignoré ne prouve rien : baisser dès que possible, ne monter qu’avec la raison dans la demande de modification. Relevé : node scripts/ci/essais-ignores.mjs <rapport.json> --relever.",
+  "_lisez_moi": "EFC-04 : nombre d’essais ignorés permis par fichier sur les ouvriers GitHub (0 si absent), maximum des passages « contrôles et tests unitaires » et des 4 parts de la suite complète (relevé du 21/12/2026, demande 152 ; baissé le 22/12 : Java livré, ODB et OneNote natif joués). Un essai ignoré ne prouve rien : baisser dès que possible, ne monter qu’avec la raison dans la demande de modification. Relevé : node scripts/ci/essais-ignores.mjs <rapport.json> --relever.",
   "tests/integration/b2-emplacements-accents-libreoffice.test.ts": 2,
   "tests/integration/d229-copies-sans-lien-r2.test.ts": 2,
   "tests/integration/d229-copies-sans-lien-revue.test.ts": 1,
   "tests/integration/d234-import-document-sans-lien.test.ts": 3,
-  "tests/integration/d341-java-embarque.test.ts": 4,
   "tests/integration/documents-print-pdf-chromium.test.ts": 2,
   "tests/integration/f1a-deux-espaces.test.ts": 1,
   "tests/integration/f2-depot.test.ts": 2,
@@ -12,7 +11,6 @@
   "tests/integration/fmt-pptx-libreoffice.test.ts": 1,
   "tests/integration/fmt-pptx2-sortie.test.ts": 5,
   "tests/integration/g1-creation-windows.test.ts": 1,
-  "tests/integration/imports-odb.test.ts": 24,
   "tests/integration/mandat-b2-diaporama.test.ts": 3,
   "tests/integration/mandat-b3-notes.test.ts": 3,
   "tests/integration/mandat-doc-i.test.ts": 1,
@@ -40,5 +38,5 @@
   "tests/unit/formats-robustesse-7.test.ts": 1,
   "tests/unit/installateur-sans-libreoffice.test.ts": 2,
   "tests/unit/migrations-frozen.test.ts": 1,
-  "tests/unit/one-component.test.ts": 9
+  "tests/unit/one-component.test.ts": 1
 }
