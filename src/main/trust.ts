@@ -59,8 +59,8 @@ const PAGE_LOCAL_SCHEMES = new Set(['devtools:', 'chrome-devtools:', 'data:', 'b
  * refuser. La page n'a besoin d'aucun réseau ni d'aucun fichier : une adresse `file:` est toujours refusée, et, pour une
  * requête venue d'une page ou d'un de ses travailleurs (`fromPage` : cadre ou origine d'émission connus), toute adresse
  * réseau ou d'un autre schéma aussi, sauf l'interface elle-même (`app://project-os`) et l'origine exacte du serveur de
- * développement (hôte et port, http et ws). Une requête lancée par le processus principal lui-même (pile réseau de Chromium,
- * recherche des mises à jour) n'a ni cadre ni origine : elle garde ses propres règles.
+ * développement (hôte et port, http et ws). Une requête lancée par le processus principal lui-même n'a ni cadre ni origine : elle
+ * garde ses propres règles (la recherche des mises à jour a sa session à elle, `updates/electron-ports.ts`).
  */
 export function pageRequestRefused(raw: string, fromPage: boolean, ctx: TrustContext): boolean {
   if (/^\s*file:/i.test(raw)) return true;
@@ -77,6 +77,22 @@ export function pageRequestRefused(raw: string, fromPage: boolean, ctx: TrustCon
     if (url.host === dev.host && (url.protocol === dev.protocol || url.protocol === (dev.protocol === 'https:' ? 'wss:' : 'ws:'))) return false;
   }
   return true;
+}
+
+/**
+ * Réseau d'une page coupé au niveau de sa session (SAP-10, V-21 de l'audit du 21/12/2026). Le filtre des requêtes ne voit pas
+ * WebRTC, et `disable_non_proxied_udp` n'arrête que l'UDP : une connexion TCP (serveur TURN, candidat TCP) partait encore.
+ * Le mandataire désigné n'existe pas (port 9 de la boucle locale) et rien ne le contourne, pas même les adresses locales :
+ * toute connexion de la page échoue avant de quitter le poste, comme dans les sessions des extensions, de l'impression et de
+ * la lecture des PDF. En développement, seul le serveur de développement reste joint directement. L'interface (`app:`), la
+ * capture du micro et celle du son du poste ne passent pas par le réseau.
+ */
+export function noNetworkProxy(devOrigin: string | null): { mode: 'fixed_servers'; proxyRules: string; proxyBypassRules: string } {
+  return {
+    mode: 'fixed_servers',
+    proxyRules: 'socks5://127.0.0.1:9',
+    proxyBypassRules: devOrigin === null ? '<-loopback>' : `<-loopback>;${new URL(devOrigin).host}`,
+  };
 }
 
 /** Contexte de confiance : origine exacte du serveur de développement (`null` en empaqueté). */
