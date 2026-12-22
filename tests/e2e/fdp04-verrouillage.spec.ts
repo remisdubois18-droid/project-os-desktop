@@ -346,7 +346,7 @@ test('V-13 : la saisie retrouvée nomme l’élément ou la réunion, et « Ouvr
     await expect(page.locator('[data-workspace-locked]')).toBeVisible();
     await reopen(page, 'Fiches');
     const copy = page.locator('[data-unsaved-copy]');
-    await expect(copy).toContainText(`Saisie retrouvée : « ${item.ref} Commander les chaises » (Salle des fêtes).`);
+    await expect(copy).toContainText(`Saisie retrouvée : « ${item.ref} Commander les chaises » (Actions — Salle des fêtes).`);
     await shot(page, 'v13-01-saisie-nommee');
     await copy.getByRole('button', { name: 'Ouvrir la page' }).click();
     const fiche = page.getByRole('dialog');
@@ -393,6 +393,7 @@ test('V-13 : une saisie retrouvée dans un document ou un brouillon de méthode 
     await createProject(page, 'Salle des fêtes');
     const projectId = (await api<{ id: string }[]>(page, 'projects.list', {}))[0]!.id;
     const doc = await api<{ id: string }>(page, 'items.create', { projectId, typeKey: 'document', title: 'Note de cadrage' });
+    await api(page, 'projects.create', { name: 'Autre projet', methodKey: 'builtin.simple' });
     const draft = await api<{ key: string; version: string }>(page, 'methods.createDraft', { from: { key: 'builtin.blank', version: '1.1.0' }, key: 'mairie.essai', version: '1.0.0', name: 'Méthode essai' });
     const keep = (kind: string, id: string) => api(page, 'ui.keepUnsaved', { place: 'Essai', route: { kind: 'projects' }, projectId: null, about: { kind, id }, fields: [{ label: 'Note', value: `Texte ${kind}` }] });
     await keep('document', doc.id);
@@ -401,6 +402,22 @@ test('V-13 : une saisie retrouvée dans un document ou un brouillon de méthode 
     await reopen(page, 'Pages');
     await page.locator('[data-unsaved-copy]', { hasText: 'Texte method' }).getByRole('button', { name: 'Ouvrir la page' }).click();
     await expect(page.locator('.studio-editor h1')).toContainText('Méthode essai');
+
+    // « Continuer la saisie » sur un autre écran : le document demandé ne s'ouvre pas plus tard tout seul.
+    await ouvrirProjet(page, 'Autre projet');
+    await ongletProjet(page, 'Fiche projet');
+    await page.getByLabel('Nom du projet').fill('Nom pas encore enregistré');
+    const openDocument = page.locator('[data-unsaved-copy]', { hasText: 'Texte document' }).getByRole('button', { name: 'Ouvrir la page' });
+    const leaving = page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
+    await openDocument.click();
+    await leaving.getByRole('button', { name: 'Continuer la saisie' }).click();
+    await expect(leaving).toHaveCount(0);
+    await expect(page.getByLabel('Nom du projet')).toHaveValue('Nom pas encore enregistré');
+    await page.getByLabel('Nom du projet').fill('Autre projet');
+    await ouvrirProjet(page, 'Salle des fêtes');
+    await ongletProjet(page, 'Documents', { exact: true });
+    await expect(page.getByText('Note de cadrage').first()).toBeVisible();
+    await expect(page.locator('.documents-document')).toHaveCount(0);
     await page.locator('[data-unsaved-copy]', { hasText: 'Texte document' }).getByRole('button', { name: 'Ouvrir la page' }).click();
     await expect(page.locator('.documents-document h2')).toContainText('Note de cadrage');
   } finally {
