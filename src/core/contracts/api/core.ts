@@ -8,6 +8,7 @@ import { workspacePasswordProblem } from '../../domain/workspace-password';
 import type {
   Actor,
   AppInfo,
+  ShippedComponents,
   Baseline,
   BaselineComparison,
   ClosureOverview,
@@ -241,6 +242,8 @@ export interface NameStatus {
 
 export const coreParams = {
   'app.info': noParams,
+  /** Composants tiers livrés et leurs licences (EFC-13) ; `null` hors application construite. */
+  'app.components': noParams,
   /** État du démarrage : dernier espace et éventuelle erreur de réouverture automatique (UC-02). */
   'app.startup': noParams,
 
@@ -722,6 +725,7 @@ export const coreParams = {
 
 export interface CoreResults {
   'app.info': AppInfo;
+  'app.components': ShippedComponents | null;
   /** `opening` : réouverture du dernier espace encore en cours de mise à jour (EC-25), sinon `null`. */
   /** `reopening` : réouverture du démarrage annoncée et pas encore terminée (sa fin est signalée par `workspace.opening` à `null`). */
   /**

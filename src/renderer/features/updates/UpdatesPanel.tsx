@@ -198,7 +198,7 @@ function CheckResult({
   installing: boolean;
   onInstall: (version: string) => void;
 }) {
-  if (check.outcome === 'up_to_date') return <p data-update-result="up_to_date"><Badge tone="ok">À jour</Badge> Vous avez la dernière version déposée.</p>;
+  if (check.outcome === 'up_to_date') return <p data-update-result="up_to_date"><Badge tone="ok">À jour</Badge> {check.message ?? 'Vous avez la dernière version déposée.'}</p>;
   if (check.outcome === 'failed')
     return (
       <p className="banner banner-warning" role="status" data-update-result="failed">

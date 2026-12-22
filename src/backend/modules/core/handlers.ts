@@ -2,6 +2,7 @@
 import { PosError } from '../../../core/contracts/errors';
 import type { ApiParsedParams, CoreApi } from '../../../core/contracts/api';
 import type { ProjectDetail, ProjectSummary } from '../../../core/contracts/entities';
+import { shippedComponents } from '../../app/shipped-components';
 import type { Handlers, ModuleContext } from '../types';
 
 export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi & string> {
@@ -29,6 +30,7 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
 
   return {
     'app.info': () => ctx.app.info(),
+    'app.components': () => shippedComponents(),
     'app.startup': () => ctx.app.startupStatus(),
     'profile.get': () => ctx.app.profile(),
     'profile.update': (p) => ctx.app.updateProfile(p.name, p.acknowledged),

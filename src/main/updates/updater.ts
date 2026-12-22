@@ -8,7 +8,8 @@
  * exigée), la confirmation est posée ici même (elle tient si l'écran est compromis), puis l'application se ferme normalement
  * et l'installateur s'exécute à la toute fin, après un dernier contrôle de l'empreinte.
  *
- * Aucun serveur n'est hébergé ; rien n'est lu sans source réglée ; aucune version plus ancienne ou égale n'est installée.
+ * Aucun serveur n'est hébergé ; rien n'est lu sans source réglée ; aucune version plus ancienne ou égale n'est installée ; un
+ * avis périmé, ou plus ancien qu'un avis déjà lu, est refusé (SAP-14).
  * Toutes les entrées-sorties propres à Electron sont des ports (`UpdaterDeps`) : `electron-ports.ts` les fournit.
  */
 import { createHash } from 'node:crypto';
@@ -16,13 +17,17 @@ import { closeSync, createReadStream, createWriteStream, existsSync, lstatSync, 
 import { open } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import type { UpdateCheck, UpdateInstallResult, UpdateSettings, UpdateSource, UpdateState } from '../../core/contracts/api/shell';
-import { compareVersions, installerUrlOf, isSafeInstallerName, manifestUrlOf, UPDATE_MANIFEST_MAX_BYTES, UPDATE_MANIFEST_NAME, type UpdateEdition, type UpdateInstaller, type UpdatePayload } from '../../core/updates/manifest';
+import { compareVersions, installerUrlOf, isSafeInstallerName, manifestUrlOf, parseUpdateEnvelope, UPDATE_MANIFEST_MAX_BYTES, UPDATE_MANIFEST_NAME, type UpdateEdition, type UpdateInstaller, type UpdatePayload } from '../../core/updates/manifest';
 import type { TrustedUpdateKey } from './trusted-keys';
-import { verifyUpdateManifest } from './verify';
+import { ExpiredNoticeError, verifyUpdateManifest } from './verify';
 
 /** Réglage stocké du poste (`settings.json`, clé `updates`). */
 export interface StoredUpdateSettings extends UpdateSettings {
   lastCheckDay: string | null;
+  /** Version la plus haute lue dans un avis signé, quelle que soit la source (SAP-14) ; absente tant qu'aucun avis n'a été lu. */
+  highestVersion?: string | undefined;
+  /** Clé qui a signé cet avis : le repère ne compte plus quand elle n'est plus reconnue. */
+  highestVersionKey?: string | undefined;
 }
 
 /** Résultat du contrôle Windows d'un fichier signé (Get-AuthenticodeSignature). */
@@ -82,6 +87,9 @@ export interface UpdaterDeps {
 
 /** Refus dit à la personne (réglage refusé, source illisible…) : distinct d'une panne. */
 export class UpdateError extends Error {}
+
+/** Avis signé mais plus ancien qu'un avis déjà lu sur ce poste (SAP-14) : signalé dès le lancement, pas seulement sur demande. */
+export class OlderNoticeError extends UpdateError {}
 
 /** Empreinte sha256 d'un fichier, lue par morceaux, sans rendre la main (fin de l'application). */
 export function sha256OfFileSync(path: string): string {
@@ -251,7 +259,9 @@ export class AppUpdater {
     if (changed && source && !(await this.deps.confirmSource(source.kind === 'folder' ? source.path : source.url))) return this.state();
     // Changer de source oublie la dernière vérification (elle portait sur l'ancienne).
     if (changed) this.lastCheck = null;
-    this.deps.write({ ...cur, source, autoCheck: patch.autoCheck ?? cur.autoCheck });
+    // Réglages relus : une vérification a pu noter une version pendant la confirmation.
+    const now = this.deps.read();
+    this.deps.write({ ...now, source, autoCheck: patch.autoCheck ?? now.autoCheck });
     return this.state();
   }
 
@@ -271,7 +281,30 @@ export class AppUpdater {
         throw new UpdateError(`Impossible de lire l’avis de version à l’adresse réglée : ${messageOf(e)}`);
       }
     }
-    return verifyUpdateManifest(text, this.deps.keys, this.deps.now());
+    const p = verifyUpdateManifest(text, this.deps.keys, this.deps.now());
+    this.refuseOlderNotice(p.version, parseUpdateEnvelope(text).keyId);
+    return p;
+  }
+
+  /**
+   * SAP-14 (audit du 21/12/2026) : la plus haute version annoncée est gardée sur le poste ; un avis qui en annonce une plus
+   * ancienne est refusé et signalé (source remise en arrière, ou dossier qui n'est plus tenu à jour). La même version reste
+   * acceptée : c'est l'avis renouvelé. Changer de source n'efface pas ce repère.
+   *
+   * Clé volée : un faux avis au numéro démesuré ne doit pas bloquer la version de remplacement. Un avis signé par la clé de
+   * secours remplace donc le repère, et un repère laissé par une clé retirée de l'application ne compte plus.
+   */
+  private refuseOlderNotice(version: string, keyId: string): void {
+    const s = this.deps.read();
+    const rescue = this.deps.keys.find((k) => k.id === keyId)?.role === 'secours';
+    const highest = !rescue && this.deps.keys.some((k) => k.id === s.highestVersionKey) ? s.highestVersion : undefined;
+    const order = highest === undefined ? 1 : compareVersions(version, highest);
+    if (order < 0) {
+      throw new OlderNoticeError(
+        `L’avis lu annonce la version ${version}, alors que ce poste a déjà lu un avis pour la version ${highest} : il est refusé. La source des mises à jour a été remise en arrière ou n’est plus tenue à jour ; prévenez l’éditeur.`,
+      );
+    }
+    if (order > 0) this.deps.write({ ...s, highestVersion: version, highestVersionKey: keyId });
   }
 
   async check(trigger: 'manual' | 'startup'): Promise<UpdateCheck> {
@@ -292,9 +325,15 @@ export class AppUpdater {
       result =
         compareVersions(p.version, currentVersion) > 0
           ? { outcome: 'available', currentVersion, checkedAt, available: { version: p.version, publishedAt: p.publishedAt, notes: p.notes, size: installerOf(p, this.deps.edition).size } }
-          : { outcome: 'up_to_date', currentVersion, checkedAt };
+          : {
+              outcome: 'up_to_date',
+              currentVersion,
+              checkedAt,
+              // Avis plus ancien que l'application (installée à la main) : la source n'est peut-être plus tenue à jour.
+              ...(compareVersions(p.version, currentVersion) < 0 ? { message: `La source annonce encore la version ${p.version}, plus ancienne que celle-ci : elle n’est peut-être plus tenue à jour.` } : {}),
+            };
     } catch (e) {
-      result = { outcome: 'failed', currentVersion, checkedAt, message: messageOf(e) };
+      result = { outcome: 'failed', currentVersion, checkedAt, message: messageOf(e), ...(e instanceof OlderNoticeError || e instanceof ExpiredNoticeError ? { alert: true as const } : {}) };
     }
     this.lastCheck = result;
     return result;

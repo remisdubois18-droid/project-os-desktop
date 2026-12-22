@@ -48,6 +48,7 @@ if (isEntryPoint(import.meta.url)) {
       run,
       probe: (cmd, args) => spawnSync(cmd, args, { encoding: 'utf8' }),
       rm: rmSync,
+      copy: copyFileSync,
       readFile: (path) => readFileSync(path, 'utf8'),
       error: (message) => console.error(message),
       platform: process.platform,

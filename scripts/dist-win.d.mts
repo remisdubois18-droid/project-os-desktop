@@ -12,6 +12,8 @@ export interface DistWinEffects {
   run: (cmd: string, args: string[], env?: NodeJS.ProcessEnv) => DistWinRunResult;
   probe: (cmd: string, args: string[]) => DistWinRunResult;
   rm: typeof rmSync;
+  /** Copie de la liste des composants livrés à côté de l'installateur (EFC-06). */
+  copy: (from: string, to: string) => void;
   readFile: (path: string) => string;
   error: (message: string) => void;
   platform: NodeJS.Platform;

@@ -5,9 +5,10 @@
 // V1 sans travail en équipe, D-313.) Écrit ensuite `dist/THIRD_PARTY_NOTICES.txt`, les avis de licence des paquets regroupés (revue Q23-4).
 import { build } from 'esbuild';
 import { build as viteBuild } from 'vite';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createBundleNet } from './bundle-net.mjs';
+import { COMPONENTS_FILE, NOTICES_FILE, componentsList, nativeNotices } from './composants-livres.mjs';
 import { noticesText, shippedClosure } from './licences-lib.mjs';
 import { oneManifestPins } from './one-manifest-pins.mjs';
 import { prepareSheetjs } from './sheetjs/prepare.mjs';
@@ -91,5 +92,10 @@ if (net.problems.size) {
   console.error(`Contrôle après regroupement : ${net.problems.size} écart(s)\n- ${[...net.problems].join('\n- ')}`);
   process.exit(1);
 }
-writeFileSync('dist/THIRD_PARTY_NOTICES.txt', noticesText(net.bundled.values()));
-console.log(`Build terminé : dist/ (version ${pkg.version}, construction ${stamp.commit}${stamp.dirty ? ' avec modifications non enregistrées' : ''}, ${net.bundled.size} paquets regroupés, avis dans dist/THIRD_PARTY_NOTICES.txt)`);
+// EFC-06, EFC-13 (audit du 21/12/2026) : avis de licence complets et liste des composants livrés, lus par l'onglet « Logiciels
+// libres » de l'Aide, recopiés en clair dans resources/ par electron-builder et contrôlés par check-package.mjs.
+const complet = process.env.POS_DIST_COMPLET === '1';
+writeFileSync(`dist/${NOTICES_FILE}`, `${noticesText(net.bundled.values())}\n${nativeNotices({ complet })}`);
+writeFileSync(`dist/${COMPONENTS_FILE}`, `${JSON.stringify(componentsList({ version: pkg.version, stamp, bundled: net.bundled.values(), complet }), null, 2)}\n`);
+copyFileSync('resources/LOGICIELS-LIBRES.txt', 'dist/LOGICIELS-LIBRES.txt');
+console.log(`Build terminé : dist/ (version ${pkg.version}, construction ${stamp.commit}${stamp.dirty ? ' avec modifications non enregistrées' : ''}, ${net.bundled.size} paquets regroupés, avis dans dist/${NOTICES_FILE}, liste des composants dans dist/${COMPONENTS_FILE})`);

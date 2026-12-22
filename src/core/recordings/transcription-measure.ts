@@ -11,7 +11,7 @@ export const MEASURE_MAX_ROWS = 100;
 
 /** Genres d'erreur admis dans une ligne : ceux du moteur du poste (`localEngine.ts`), l'annulation, ceux d'un service en ligne. */
 export const MEASURE_ERROR_KINDS: readonly string[] = [
-  'engine_missing', 'model_missing', 'bad_wave', 'bad_job', 'too_long', 'inference_failed', 'timeout', 'busy', 'crashed', 'spawn_failed', 'failed', 'cancelled',
+  'engine_missing', 'model_missing', 'model_modified', 'model_unreadable', 'bad_wave', 'bad_job', 'too_long', 'inference_failed', 'timeout', 'busy', 'crashed', 'spawn_failed', 'failed', 'cancelled',
   ...ASSISTANT_ERROR_KINDS,
 ];
 
