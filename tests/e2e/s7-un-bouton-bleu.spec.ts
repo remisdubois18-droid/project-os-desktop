@@ -36,7 +36,7 @@ const vues: string[] = [];
 
 async function mesurer(page: Page, nom: string): Promise<void> {
   await expect(page.locator('.spinner')).toHaveCount(0, { timeout: 15_000 }).catch(() => undefined);
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(400); // attente voulue : rendus qui suivent le chargement, sans signe commun aux écrans
   const bleus = (await page.evaluate(BLEUS)) as string[];
   vues.push(nom);
   for (const f of await phrasesARevoir(page)) phrases.push(`${nom} : ${f}`);
