@@ -154,7 +154,7 @@ describe('V-08 : une saisie mise à l’abri n’est proposée qu’à son auteu
 
     expect(await bob.call('ui.unsaved')).toEqual([]);
     const waiting = await bob.call('ui.unsavedWaiting');
-    expect(waiting).toEqual([{ id, person: 'Testeur', mine: false, at: expect.any(String) }]);
+    expect(waiting).toEqual([{ id, person: 'Testeur', by: alice.profile().id, mine: false, at: expect.any(String) }]);
     expect(JSON.stringify(waiting)).not.toContain('Salle des fêtes');
     for (const method of ['ui.claimUnsaved', 'ui.discardUnsaved'] as const) await expect(bob.call(method, { id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(bob.call('ui.readOtherUnsaved', { id } as never)).rejects.toMatchObject({ code: 'VALIDATION' });
@@ -261,6 +261,12 @@ describe('V-08 : une saisie mise à l’abri n’est proposée qu’à son auteu
     const read = await seen(bob);
     expect(read).toContain('Un texte non enregistré de « Testeur » cite cette personne.');
     expect(read).not.toContain(TEXTE);
+    // L'auteur cherché par son nom : son texte est compté, sans dire de quel projet il vient.
+    await bob.call('people.add', { name: 'Testeur' });
+    const author = (await bob.call('people.list')).people.find((p) => p.name === 'Testeur')!.id;
+    const counted = JSON.stringify((await bob.call('people.everything', { id: author })).groups.flatMap((g) => g.entries).filter((x) => x.label.startsWith('Saisie')));
+    expect(counted).toContain('1 ligne porte son nom d’auteur');
+    expect(counted).not.toContain('Salle des fêtes');
     expect(JSON.stringify(await bob.call('history.list', { limit: 200 }))).not.toContain(TEXTE);
   });
 });

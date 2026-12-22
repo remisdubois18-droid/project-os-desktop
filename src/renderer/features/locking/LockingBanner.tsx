@@ -4,12 +4,12 @@ import type { UnsavedAbout, UnsavedCopy, UnsavedWaiting } from '../../../core/co
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
-import { afterLeaveGuards } from '../../components/leave-guard';
+import { afterLeaveGuards, confirmLeaveGuards } from '../../components/leave-guard';
 import { useToast } from '../../components/toast';
 import { installTypingShelter, lockNotice, onCopyLeft, type TypingPlace } from '../../components/typing-shelter';
 import { Button } from '../../components/ui';
-import { requestDocument } from '../../shell/menu/document-request';
-import { requestMeeting } from '../../shell/menu/meeting-request';
+import { requestDocument, takeRequestedDocument } from '../../shell/menu/document-request';
+import { requestMeeting, takeRequestedMeeting } from '../../shell/menu/meeting-request';
 import { NavigationContext, type Route } from '../../shell/navigation';
 import './locking.css';
 
@@ -84,7 +84,12 @@ function Recovered({ copy, person, onGone }: { copy: UnsavedCopy; person?: strin
     // Autre onglet du projet affiché : personne d'autre ne demande avant de quitter une saisie. Une fiche et un autre écran le font eux-mêmes.
     const target = openingScreen(copy);
     if (target?.kind === 'project' && !target.itemId && nav?.route.kind === 'project' && nav.route.projectId === target.projectId) afterLeaveGuards(go);
-    else go();
+    else {
+      go();
+      // L'écran quitté pose sa question : cette demande-ci reçoit la même réponse. Refusée, la fiche n'est plus à ouvrir plus tard.
+      const projectId = target?.kind === 'project' ? target.projectId : null;
+      if (projectId !== null) void confirmLeaveGuards().then((left) => void (left || (takeRequestedMeeting(projectId), takeRequestedDocument(projectId))));
+    }
   };
   const discard = async () => {
     const question = person
@@ -194,7 +199,7 @@ function Waiting({ items, onChange }: { items: readonly UnsavedWaiting[]; onChan
       })
       .finally(() => setBusy(false));
   };
-  const people = [...new Set(unread.map((w) => w.person))].map((person) => unread.filter((w) => w.person === person));
+  const people = [...new Set(unread.map((w) => w.by))].map((by) => unread.filter((w) => w.by === by));
   return (
     <>
       {shown

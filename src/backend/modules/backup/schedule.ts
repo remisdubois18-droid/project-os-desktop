@@ -1165,6 +1165,10 @@ export class ScheduleRunner {
     }
     const accountId = await this.accountId();
     if (accountId === null) throw new PosError('FORBIDDEN', 'Choisissez d’abord votre compte sur ce poste pour programmer une sauvegarde.');
+    // Le passage en cours ne saurait plus où noter son résultat : sa copie ne serait pas comptée, puis refaite (V-04).
+    if (this.ops.scheduledWorkspaceId() === s.info.id) {
+      throw new PosError('CONFLICT', 'Une sauvegarde programmée est en cours : attendez sa fin ou annulez-la, puis enregistrez de nouveau. Votre réglage n’a pas changé.', { scheduled: true });
+    }
     const store = this.store();
     const previous = store.get(s.info.id, s.info.createdAt).entry;
     const at = this.now().toISOString();
@@ -1307,6 +1311,8 @@ export class ScheduleRunner {
   private pass(s: WorkspaceSession, entry: ScheduleEntry): Promise<void> {
     return this.ops.run('create', 'Sauvegarde programmée', async (ctl) => {
       const store = this.store();
+      // Réglage refait entre l'évaluation et le début du passage : la sauvegarde reste due, avec le nouveau.
+      if (store.get(s.info.id, s.info.createdAt).entry?.configuredAt !== entry.configuredAt) return;
       const key = schedulePasswordKey(s.info.id);
       let password: string | null;
       try {
