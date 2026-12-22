@@ -112,11 +112,12 @@ export interface ToUndo {
 }
 
 /**
- * `left` : quelqu'un a changé le fichier depuis, il est laissé tel quel. `away` : le dossier n'est pas là, ou ce n'est pas le même ; le
- * fichier y est peut-être encore. `mark` : fichier qui porte maintenant l'ancien contenu.
+ * `left` : quelqu'un a changé le fichier depuis, il est laissé tel quel. `gone` : son dossier n'existe plus. `away` : le dossier choisi
+ * n'est pas là ; `other` : un autre est à sa place. Le fichier est alors peut-être encore ailleurs. `mark` : fichier qui porte maintenant
+ * l'ancien contenu.
  */
 export interface Undone {
-  state: 'done' | 'left' | 'away';
+  state: 'done' | 'left' | 'gone' | 'away' | 'other';
   mark: OurMark | null;
 }
 
@@ -126,7 +127,7 @@ export async function undo({ op, path, temp, folder, id, dirs, ours, old, made }
   const same = sameFolder(folderIdOf(fieldsOf(await stat(folder, { bigint: true }))), id);
   for (const dir of dirs) {
     const st = await lstatOrNull(dir);
-    if (st === null) return { state: same ? 'done' : 'away', mark: null };
+    if (st === null) return { state: same ? 'gone' : 'other', mark: null };
     // Un lien a pris la place du dossier : rien n'est touché à travers lui.
     if (!st.isDirectory()) return { state: 'left', mark: null };
   }
@@ -138,7 +139,7 @@ export async function undo({ op, path, temp, folder, id, dirs, ours, old, made }
     if (PosError.is(e)) return 'notAFile' as const;
     throw e;
   });
-  if (now === null && !same) return { state: 'away', mark: null };
+  if (now === null && !same) return { state: 'other', mark: null };
   const left = now === 'notAFile' || !(await putBackOld({ op, path, temp, ours, old }, now, tick));
   const mark = left || old === null ? null : markOf(await lstat(path, { bigint: true }));
   // Dossiers créés pour ce fichier : un dossier qui garde quelque chose n'est pas vide, le système refuse de le retirer.
@@ -164,14 +165,22 @@ async function putBackOld({ op, path, temp, ours, old }: Pick<ToUndo, 'op' | 'pa
     const mine = ours !== null && (empty || (now.sha256 === ours.sha256 && same));
     if (!mine) return ours === null && old === null;
   }
+  if (old !== null && (await copyToNew(old.source, temp, tick)) === null) throw new Error('L’ancien contenu n’est plus sur ce poste.');
   tick.alive();
+  // La lecture et la copie ont pu durer : quelqu'un a pu enregistrer entre-temps.
+  const still = await lstat(path, { bigint: true }).catch((e: unknown) => {
+    if (isAbsent(e)) return null;
+    throw e;
+  });
+  if ((still === null ? null : stampOf(still)) !== (now?.stamp ?? null)) {
+    removeTemporary(temp);
+    return false;
+  }
   if (old === null) {
     await release(path);
     await unlink(path);
     return true;
   }
-  if ((await copyToNew(old.source, temp, tick)) === null) throw new Error('L’ancien contenu n’est plus sur ce poste.');
-  tick.alive();
   if (now === null) await placeNew(temp, path);
   else {
     await release(path);

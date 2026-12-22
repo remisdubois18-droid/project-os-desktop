@@ -102,6 +102,24 @@ it('retour d’un prêt : rendu et en lecture seule tout de suite, fichier de re
   expect((await lignes(kit.marie.app))[0]).toMatchObject({ state: 'closed', fileWritten: true });
 });
 
+it('un autre partage, qui a lui aussi son dossier réservé, à la même place : le projet donné n’y est jamais déposé', async () => {
+  partage.muetA = 'depositNew';
+  const don = await donner();
+  partage.muetA = null;
+  partage.retour();
+  const ailleurs = `${kit.shared}-ailleurs`;
+  renameSync(kit.shared, ailleurs);
+  mkdirSync(kit.reserved, { recursive: true });
+  const writes = pendingWritesOf(kit.paul.app.requireSession());
+  await writes.settle(true);
+  expect(readdirSync(kit.reserved)).toEqual([]);
+  expect((await lignes())[0]).toMatchObject({ filePending: true });
+  rmSync(kit.shared, { recursive: true });
+  renameSync(ailleurs, kit.shared);
+  await writes.settle(true);
+  expect(kit.files()).toEqual([don.fileName]);
+});
+
 it.each([['absent', false], ['vide', true]] as const)('main reprise pendant que le dossier est %s : la ligne attend, et le fichier arrivé est retiré au retour', async (_nom, vide) => {
   Object.assign(partage, { muetA: 'depositNew', faitQuandMeme: true });
   const don = await donner();

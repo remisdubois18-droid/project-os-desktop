@@ -13,6 +13,7 @@ import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
 import { launchHere } from '../../src/backend/shared/runner';
 import { PENDING_WRITES_DIR, PENDING_WRITES_RULES, pendingWritesOf } from '../../src/backend/workspace/pending-writes';
 import { DIGEST_REUSE } from '../../src/backend/modules/documents/service-support';
+import { SET_ASIDE_DIR } from '../../src/backend/workspace/orphan-files';
 import { SHARE_RUN_HOOKS } from '../../src/backend/workspace/share-run';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
@@ -318,6 +319,73 @@ describe('réglage du carnet', () => {
     rmSync(join(shared, doc.item.id), { recursive: true });
     await retour();
     expect(carnet()).toEqual([]);
+    // L'ancien contenu est celui d'une version enregistrée : rien à mettre de côté.
+    expect(misDeCote()).toEqual([]);
+  });
+
+  const misDeCote = () => (existsSync(join(ws, SET_ASIDE_DIR)) ? readdirSync(join(ws, SET_ASIDE_DIR), { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => readFileSync(join(e.parentPath, e.name), 'utf8')) : []);
+  /** Copie de travail au contenu que la base ne connaît pas, remplacée par une écriture coupée. */
+  async function contenuInconnu(): Promise<string> {
+    const doc = (await produire()).document;
+    Object.assign(partage, { muetA: 'publish', faitQuandMeme: true });
+    writeFileSync(doc.workingPath!, 'travail de Marie');
+    await refus(app.call('documents.importVersion', { documentId: doc.item.id, sourcePath: NOTE, note: 'V2' }));
+    partage.muetA = null;
+    partage.faitQuandMeme = false;
+    partage.retour();
+    return doc.workingPath!;
+  }
+  const journal = () => app.requireSession().db.all<{ data: string }>("SELECT data FROM events WHERE action = 'shared_write_left'").map((e) => (JSON.parse(e.data) as { summary: string }).summary);
+
+  it.each(['dossier effacé', 'fichier modifié depuis'])('%s : le travail remplacé, que rien d’autre ne garde, est mis de côté et le Journal dit où', async (cas) => {
+    const chemin = await contenuInconnu();
+    if (cas === 'dossier effacé') rmSync(join(chemin, '..'), { recursive: true });
+    else writeFileSync(chemin, 'encore autre chose');
+    await regler();
+    expect(carnet()).toEqual([]);
+    expect(misDeCote()).toEqual(['travail de Marie']);
+    expect(journal()).toEqual([expect.stringContaining(SET_ASIDE_DIR)]);
+    if (cas !== 'dossier effacé') expect(readFileSync(chemin, 'utf8')).toBe('encore autre chose');
+  });
+
+  it('un autre dossier à la même place depuis plus de trente jours : la ligne se ferme, l’ancien contenu est gardé', async () => {
+    const delai = PENDING_WRITES_RULES.otherFolderMs;
+    try {
+      await contenuInconnu();
+      renameSync(shared, absent());
+      await regler();
+      expect(carnet()).toHaveLength(1);
+      mkdirSync(shared);
+      await regler();
+      expect(carnet()).toHaveLength(1);
+      PENDING_WRITES_RULES.otherFolderMs = -1;
+      await regler();
+      expect(carnet()).toEqual([]);
+      expect(misDeCote()).toEqual(['travail de Marie']);
+      expect(readdirSync(shared)).toEqual([]);
+    } finally {
+      PENDING_WRITES_RULES.otherFolderMs = delai;
+    }
+  });
+
+  it('serveur coupé pendant le réglage : ce n’est pas un fichier tenu par un logiciel', async () => {
+    await contenuInconnu();
+    Object.assign(partage, { refus: (geste: string) => geste === 'undo', codeRefus: 'ENETUNREACH' });
+    await regler();
+    expect(carnet()).toHaveLength(1);
+    expect(pendingWritesOf(app.requireSession()).stuckOn(() => true)).toBeNull();
+    partage.codeRefus = 'EBUSY';
+    await regler();
+    expect(pendingWritesOf(app.requireSession()).stuckOn(() => true)).not.toBeNull();
+  });
+
+  it('réglage en cours : celui qui règle ensuite, ou lit, attend sa fin', async () => {
+    const chemin = await contenuInconnu();
+    partage.delaiMs = 40;
+    void regler();
+    await regler();
+    expect(carnet()).toEqual([]);
+    expect(readFileSync(chemin, 'utf8')).toBe('travail de Marie');
   });
 
   it('dossier du document remplacé par un lien : rien n’est touché de l’autre côté', async () => {
@@ -430,6 +498,16 @@ describe('lire', () => {
     await nouvelleVersion(doc.item.id);
     delete SHARE_RUN_HOOKS.step;
     expect((await liste!).workingCopy).toBe('unchanged');
+  });
+
+  it.each([0, 15, 30, 45, 60, 90])('fiche lue %s ms avant qu’un document s’enregistre : jamais un état entre les deux', async (ms) => {
+    const doc = (await produire()).document;
+    partage.delaiMs = 20;
+    const fiche = app.call('documents.get', { documentId: doc.item.id });
+    await new Promise((fin) => setTimeout(fin, ms));
+    const ecrit = nouvelleVersion(doc.item.id);
+    expect((await fiche).workingCopy).toBe('unchanged');
+    await ecrit;
   });
 
   it('Espace de travail repris sur un autre poste : le document se lit encore, et rien n’est écrit ici', async () => {

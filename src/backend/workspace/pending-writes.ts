@@ -15,7 +15,7 @@ import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { newId, UUID_PATTERN } from '../../core/domain/ids';
 import { inBackground } from '../shared/call-place';
-import { sharedFolders, unanswered } from '../shared/folders';
+import { sharedFolders, wentSilent } from '../shared/folders';
 import { folderIdOf, sameFolder, type FolderId } from '../shared/inspect';
 import { locationOf } from '../shared/location';
 import type { OurMark, ToUndo } from '../shared/publish';
@@ -24,7 +24,9 @@ import { acceptedFoldersOf } from './project-folders';
 import { documentsFolderOf } from './integrity';
 import { withPassage } from './passage';
 import { PENDING_WRITES_KEY_META } from './pending-writes-key';
+import { newSetAsideFolder, SET_ASIDE_DIR } from './orphan-files';
 import type { WorkspaceSession } from './session';
+import { shareTrafficOf } from './share-traffic';
 
 export const PENDING_WRITES_DIR = '.carnet';
 /** Preuve, écrite dans la même transaction que les lignes de la base, que l'écriture a été retenue. */
@@ -33,7 +35,11 @@ const LINE = 'ligne';
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
 /** Délai entre deux essais de régler ce qui attend. */
-export const PENDING_WRITES_RULES = { retryMs: 30_000 };
+export const PENDING_WRITES_RULES = {
+  retryMs: 30_000,
+  /** Un autre dossier est à la place du nôtre (serveur remplacé, sauvegarde remise) : au-delà, celui-ci n'est plus attendu. */
+  otherFolderMs: 30 * 24 * 3_600_000,
+};
 
 export interface FileLine {
   op: 'put' | 'remove';
@@ -44,6 +50,8 @@ export interface FileLine {
   mark: OurMark | 'name' | null;
   /** Ancien contenu, gardé dans la ligne sous ce nom. */
   old: { kept: string; sha256: string; mode: number } | null;
+  /** Dossier où cet ancien contenu a été mis de côté : ce fichier est réglé. */
+  aside?: string;
   made: string | null;
   /** Dossiers du chemin, sous le dossier choisi, présents avant l'écriture. */
   dirs: readonly string[];
@@ -62,6 +70,7 @@ export interface LineBody {
 }
 export interface PendingLine extends LineBody {
   id: string;
+  since: number;
   station: string;
 }
 
@@ -123,13 +132,12 @@ export class PendingWrites {
 
   /** Noms encore tenus par des lignes dans ce dossier : un fichier neuf en prend un autre. */
   namesIn(dir: string): string[] {
-    return [...this.lines.values()].flatMap((l) => l.files).filter((f) => dirname(f.path) === dir).map((f) => basename(f.path));
+    return [...this.lines.values()].flatMap((l) => this.pathsOf(l)).filter((p) => dirname(p) === dir).map((p) => basename(p));
   }
 
   /** Fichier d'une écriture passée qui n'a pas pu être remis en place, bien que son dossier réponde ; `null` : aucun de ceux-là. */
   stuckOn(concerned: (path: string) => boolean): string | null {
-    const waiting = [...this.lines.values()].filter((l) => this.stuck.has(l.id)).flatMap((l) => l.files);
-    return waiting.find((f) => concerned(f.path))?.path ?? null;
+    return [...this.lines.values()].filter((l) => this.stuck.has(l.id)).flatMap((l) => this.pathsOf(l)).find(concerned) ?? null;
   }
 
   /** Une ligne attend encore pour ce dossier. */
@@ -142,7 +150,7 @@ export class PendingWrites {
   /** Note ce qui va être fait, avant de le faire. */
   begin(body: LineBody): PendingLine {
     this.s.requireLockOwned();
-    const line: PendingLine = { ...body, id: newId(), station: STATION };
+    const line: PendingLine = { ...body, id: newId(), since: Date.now(), station: STATION };
     mkdirSync(this.dirOf(line.id), { recursive: true, mode: 0o700 });
     this.busy.add(line.id);
     this.lines.set(line.id, line);
@@ -216,9 +224,10 @@ export class PendingWrites {
 
   /**
    * Fin du geste. La ligne est réglée tout de suite ; à la fin de l'opération en plusieurs étapes s'il y en a une, car rien ne dit
-   * jusque-là que la base retiendra l'écriture ; ou plus tard (`later`) si le dossier vient de se taire.
+   * jusque-là que la base retiendra l'écriture ; ou plus tard (`later`) si le dossier vient de se taire. `writing` : l'appelant tient déjà
+   * l'écriture sur cet emplacement (`share-traffic.ts`).
    */
-  async release(line: PendingLine, later = false): Promise<void> {
+  async release(line: PendingLine, { later = false, writing = false } = {}): Promise<void> {
     if (this.s.inBatch) {
       this.s.onBatchEnd(() => {
         this.busy.delete(line.id);
@@ -228,7 +237,8 @@ export class PendingWrites {
     }
     this.busy.delete(line.id);
     if (later) this.tried.set(line.id, Date.now());
-    else await this.attempt(line);
+    else if (writing) await this.attempt(line);
+    else await this.attemptAlone(line);
     this.wake(PENDING_WRITES_RULES.retryMs);
   }
 
@@ -244,14 +254,18 @@ export class PendingWrites {
     // La dernière d'abord : elle a pu remplacer ce qu'une autre avait posé.
     for (const line of [...this.lines.values()].reverse()) {
       if (!now && Date.now() - (this.tried.get(line.id) ?? -Infinity) < PENDING_WRITES_RULES.retryMs) continue;
-      await this.attempt(line);
+      await this.attemptAlone(line);
       if (this.s.isClosed) return;
     }
     this.wake(PENDING_WRITES_RULES.retryMs);
   }
 
+  private attemptAlone(line: PendingLine): Promise<void> {
+    return shareTrafficOf(this.s).write([this.whereNow(line).location], false, () => this.attempt(line));
+  }
+
   private async attempt(line: PendingLine): Promise<void> {
-    if (this.busy.has(line.id) || !this.lines.has(line.id) || this.covered(line)) return;
+    if (this.s.isClosed || this.busy.has(line.id) || !this.lines.has(line.id) || this.covered(line)) return;
     this.busy.add(line.id);
     this.tried.set(line.id, Date.now());
     this.stuck.delete(line.id);
@@ -264,7 +278,7 @@ export class PendingWrites {
       this.close(line);
     } catch (e) {
       // Dossier injoignable, verrou repris, espace fermé, fichier tenu : la ligne reste.
-      if (!unanswered(e) && !this.s.isClosed) this.stuck.add(line.id);
+      if (!wentSilent(e) && !this.s.isClosed) this.stuck.add(line.id);
     } finally {
       this.busy.delete(line.id);
     }
@@ -272,8 +286,8 @@ export class PendingWrites {
 
   /** Une ligne plus récente tient encore l'un de ces fichiers : elle est à défaire d'abord, sinon celui-ci ne se reconnaît pas. */
   private covered(line: PendingLine): boolean {
-    const mine = new Set(line.files.map((f) => f.path));
-    return [...this.lines.values()].some((l) => l.id > line.id && l.files.some((f) => mine.has(f.path)));
+    const mine = new Set(this.pathsOf(line));
+    return [...this.lines.values()].some((l) => l.id > line.id && this.pathsOf(l).some((p) => mine.has(p)));
   }
 
   /** Ce qui suit, jusqu'à la prochaine attente, n'entre pas dans l'opération en plusieurs étapes d'un autre écran. */
@@ -304,6 +318,13 @@ export class PendingWrites {
     const row = line.projectFolder === undefined ? undefined : this.s.db.get<{ folder: string; real_folder: string }>('SELECT folder, real_folder FROM project_folders WHERE folder_id = ?', line.projectFolder);
     return row === undefined ? line : { folder: row.folder, location: locationOf(row.real_folder) };
   }
+  private hereOf(line: PendingLine): (path: string) => string {
+    const { folder } = this.whereNow(line);
+    return (path) => (folder === line.folder ? path : join(folder, relative(line.folder, path)));
+  }
+  private pathsOf(line: PendingLine): string[] {
+    return line.files.map((f) => f.path).map(this.hereOf(line));
+  }
   /** Ce dossier sert encore à cet Espace de travail. */
   private inUse(folder: string): boolean {
     return documentsFolderOf(this.s.db) === folder || this.s.db.get('SELECT 1 AS x FROM project_folders WHERE folder = ?', folder) !== undefined;
@@ -319,11 +340,16 @@ export class PendingWrites {
   async undoFiles(line: PendingLine): Promise<Settled> {
     const now = this.whereNow(line);
     if (!this.reachable({ ...line, ...now })) return 'keep';
-    const here = (path: string): string => (now.folder === line.folder ? path : join(now.folder, relative(line.folder, path)));
+    const here = this.hereOf(line);
     const edited: string[] = [];
+    const kept: string[] = [];
     for (const f of [...line.files].reverse()) {
       // Retrait noté sans son ancien contenu : il n'a pas eu lieu.
       if (f.op === 'remove' && f.old === null) continue;
+      if (f.aside !== undefined) {
+        kept.push(f.aside);
+        continue;
+      }
       const result = await withPassage(this.s.info.directory, async (source) => {
         if (f.old !== null) await this.restore(line, f.old.kept, source);
         this.s.requireLockOwned();
@@ -342,30 +368,49 @@ export class PendingWrites {
       });
       // Dossier absent : le fichier y est peut-être encore. Un dossier qui ne sert plus à cet Espace de travail n'est pas attendu ; un
       // projet donné l'est toujours, quelqu'un d'autre pourrait y prendre son fichier.
-      if (result.state === 'away') return line.kind !== 'relay' && !this.inUse(now.folder) ? 'settled' : 'keep';
+      const tooLate = result.state === 'other' && Date.now() - line.since > PENDING_WRITES_RULES.otherFolderMs;
+      if ((result.state === 'away' || result.state === 'other') && (line.kind === 'relay' || (this.inUse(now.folder) && !tooLate))) return 'keep';
       if (result.state === 'left') edited.push(f.path);
-      else if (f.old !== null) this.nowHeldBy(line, f.path, f.old.sha256, result.mark);
+      if (f.old === null) continue;
+      if (result.state !== 'done') {
+        const aside = await this.setOldAside(line, f);
+        if (aside === null) continue;
+        f.aside = aside;
+        this.save(line);
+        kept.push(aside);
+      } else this.nowHeldBy(line, here(f.path), f.old.sha256, result.mark);
     }
-    if (edited.length > 0 && line.kind !== 'relay') await this.tellEdited(edited);
+    if (line.kind !== 'relay' && edited.length + kept.length > 0) await this.tell(edited, kept);
     return 'settled';
   }
 
   /** Remis comme avant, le fichier porte ce qu'une autre ligne, plus ancienne, y avait posé : elle le reconnaît à sa nouvelle marque. */
   private nowHeldBy(line: PendingLine, path: string, sha256: string, mark: OurMark | null): void {
     for (const other of this.lines.values()) {
-      const file = other === line ? undefined : other.files.find((g) => g.op === 'put' && g.path === path && g.sha256 === sha256);
+      const file = other === line ? undefined : other.files.find((g) => g.op === 'put' && this.hereOf(other)(g.path) === path && g.sha256 === sha256);
       if (file === undefined || file.mark === 'name' || mark === null) continue;
       file.mark = mark;
       this.save(other);
     }
   }
 
-  /** Au Journal, les noms seulement : un chemin ne vaut que sur ce poste. */
-  private async tellEdited(paths: readonly string[]): Promise<void> {
+  /** L'ancien contenu n'a plus sa place dans le dossier : il est mis de côté sur ce poste, sauf si une version enregistrée l'a déjà. */
+  private async setOldAside(line: PendingLine, f: FileLine): Promise<string | null> {
+    const old = f.old!;
+    if (this.s.db.get('SELECT 1 AS x FROM document_versions WHERE sha256 = ? UNION SELECT 1 FROM document_template_versions WHERE sha256 = ?', old.sha256, old.sha256) !== undefined) return null;
+    const folder = newSetAsideFolder(this.s.info.directory, new Date(this.s.now()));
+    if (folder === null) throw new Error('Dossier des fichiers mis de côté inaccessible.');
+    await this.restore(line, old.kept, join(this.s.info.directory, SET_ASIDE_DIR, folder, basename(f.path)));
+    return `${SET_ASIDE_DIR}/${folder}`;
+  }
+
+  /** Au Journal, les noms seulement : un chemin du partage ne vaut que sur ce poste. */
+  private async tell(edited: readonly string[], kept: readonly string[]): Promise<void> {
     await this.outsideBatch();
-    const names = paths.map((p) => `« ${basename(p)} »`).join(', ');
-    const summary = `Enregistrement coupé dans un dossier partagé : ${names} a changé depuis dans ce dossier. Le fichier est laissé tel quel. Project OS n’a pas retenu cet enregistrement.`;
-    this.s.tx(() => this.s.record({ projectId: null, entityKind: 'workspace', entityId: this.s.info.id, action: 'shared_write_left', data: { count: paths.length, summary } }));
+    const said = ['Un enregistrement a été coupé dans un dossier partagé.'];
+    if (edited.length > 0) said.push(`${edited.map((p) => `« ${basename(p)} »`).join(', ')} : modifié depuis, laissé tel quel. Project OS n’a pas retenu cet enregistrement.`);
+    if (kept.length > 0) said.push(`L’ancien contenu n’a pas pu reprendre sa place : il est dans « ${kept.join(' », « ')} » de l’Espace de travail.`);
+    this.s.tx(() => this.s.record({ projectId: null, entityKind: 'workspace', entityId: this.s.info.id, action: 'shared_write_left', data: { count: edited.length, kept: kept.length, summary: said.join(' ') } }));
   }
 
   /** La base et le partage disent la même chose. */

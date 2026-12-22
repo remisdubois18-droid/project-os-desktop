@@ -16,6 +16,7 @@ export class PartageMuet {
   faitQuandMeme = false;
   /** Le serveur répond, mais refuse ce geste (fichier tenu par un logiciel). */
   refus: ((geste: string) => boolean) | null = null;
+  codeRefus = 'EBUSY';
   /** Gestes demandés sur ce partage, dans l'ordre. */
   readonly gestes: string[] = [];
   lances = 0;
@@ -39,7 +40,7 @@ export class PartageMuet {
           bloque = true;
           if (this.faitQuandMeme) vrai.send(m);
         }
-        else if (ici && 'do' in m && this.refus?.(m.do)) events.message({ id: m.id, error: { message: 'tenu', code: 'EBUSY' } });
+        else if (ici && 'do' in m && this.refus?.(m.do)) events.message({ id: m.id, error: { message: 'tenu', code: this.codeRefus } });
         else if (ici && this.delaiMs > 0) setTimeout(() => vrai.send(m), this.delaiMs);
         else vrai.send(m);
       },

@@ -18,8 +18,14 @@ export interface FolderId {
   born: string;
 }
 export const folderIdOf = (s: Pick<StatFields, 'ino' | 'birthtimeNs'>): FolderId => ({ ino: s.ino, born: s.birthtimeNs });
-/** Un seul des deux suffit : certains serveurs ne tiennent pas l'un, ou l'autre. */
-export const sameFolder = (a: FolderId, b: FolderId): boolean => (a.ino !== '0' && a.ino === b.ino) || (a.born !== '0' && a.born === b.born);
+/**
+ * Tout ce qui est connu des deux côtés doit être égal : la racine de chaque disque porte souvent le même numéro. Dans le doute, ce n'est
+ * pas le même, et rien n'est oublié.
+ */
+export function sameFolder(a: FolderId, b: FolderId): boolean {
+  const known = (['ino', 'born'] as const).filter((k) => a[k] !== '0' && b[k] !== '0');
+  return known.length > 0 && known.every((k) => a[k] === b[k]);
+}
 
 /** Un niveau d'un chemin : son relevé et son chemin réel (`null` : il ne se lit pas), ou le code du refus du système. */
 export type Level = { code: string } | { stat: StatFields; real: string | null };

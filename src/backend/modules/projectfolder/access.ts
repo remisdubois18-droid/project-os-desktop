@@ -328,7 +328,7 @@ export class FolderAccess implements ProjectFolderAccess {
           };
         } catch (e) {
           if (codeOf(e) !== 'EEXIST') {
-            await writes.release(line, unanswered(e));
+            await writes.release(line, { later: unanswered(e) });
             throw e;
           }
           // Nom pris entre-temps par quelqu'un d'autre : ce fichier n'est pas à retirer.
