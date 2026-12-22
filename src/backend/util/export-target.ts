@@ -14,13 +14,14 @@
  * Réutilise `writeFileAtomic` et `copyFileAtomic` (`files.ts`) : aucune seconde écriture atomique. Chaque export migre
  * vers cette aide dans les fichiers de son responsable (moments B de L, N, G, M, coordination).
  */
-import { createHash, randomUUID } from 'node:crypto';
-import { chmodSync, existsSync, lstatSync, renameSync, rmSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { chmodSync, existsSync, lstatSync, statSync } from 'node:fs';
 import { basename, dirname, extname } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
-import { copyFileAtomic, publishWithoutReplace, TEMP_SUFFIX, writeFileAtomic } from './files';
+import { copyFileAtomic, publishWithoutReplace, renameWithRetrySync, writeFileAtomic } from './files';
 import { sha256File } from './hash';
 import { refuseInsideDirectory, requireAbsolute } from './paths';
+import { presentSync, removeTemporary, temporaryFor, writeRefusal } from './temp-files';
 
 export interface ExportTarget {
   /** Chemin absolu normalisé de la destination. */
@@ -74,7 +75,7 @@ export function prepareExportTarget(path: string, opts: ExportTargetOptions): Ex
   if (completed) target = `${target}${opts.extension}`;
   refuseInsideDirectory(opts.workspaceDir, target, opts.what);
   const folder = dirname(target);
-  if (!existsSync(folder) || !statSync(folder).isDirectory()) {
+  if (!presentOr(folder, '') || !statSync(folder).isDirectory()) {
     throw new PosError('NOT_FOUND', `Le dossier de destination n’existe pas : ${folder}`, { path: folder });
   }
   if (!existsSync(target)) {
@@ -101,6 +102,15 @@ export function prepareExportTarget(path: string, opts: ExportTargetOptions): Ex
   return { path: target, replacing: true };
 }
 
+/** Le chemin est-il là ? Un emplacement qui ne répond plus est un refus dit comme tel, jamais une absence. */
+function presentOr(target: string, failure: string): boolean {
+  try {
+    return presentSync(target);
+  } catch (e) {
+    throw writeRefusal(e, target, failure);
+  }
+}
+
 /** Ce qu'un export a écrit, pour sa trace. */
 export interface ExportWritten {
   path: string;
@@ -116,26 +126,25 @@ export interface ExportWritten {
  * remplacement confirmé, la publication ne remplace jamais un fichier apparu entre-temps (R-7, revue MC10).
  */
 export function writeExportFile(target: ExportTarget, content: Uint8Array | string, failure: string): ExportWritten {
-  const exists = existsSync(target.path);
+  const exists = presentOr(target.path, failure);
   if (exists && !target.replacing) throw new PosError('CONFLICT', `Le fichier « ${basename(target.path)} » existe déjà : rien n’a été remplacé.`, { path: target.path });
   const bytes = typeof content === 'string' ? Buffer.from(content, 'utf8') : content;
   if (target.replacing) {
     // Temporaire propre à l'appel (MC18-L-8) : un fichier de la personne nommé `<cible>.project-os-tmp` n'est jamais
     // supprimé ni réutilisé.
-    const temp = `${target.path}.${randomUUID()}${TEMP_SUFFIX}`;
+    const temp = temporaryFor(target.path);
     writeFileAtomic(temp, bytes, { failure });
     replaceWithTemp(temp, target.path, failure);
   } else {
     // Création seule (R-7) : temporaire propre à l'appel, puis publication sans jamais remplacer un fichier apparu
     // entre-temps (`publishWithoutReplace` : `CONFLICT`).
-    const temp = `${target.path}.${randomUUID()}${TEMP_SUFFIX}`;
+    const temp = temporaryFor(target.path);
     writeFileAtomic(temp, bytes, { failure });
     try {
       publishWithoutReplace(temp, target.path);
     } catch (e) {
-      rmSync(temp, { force: true });
-      if (PosError.is(e)) throw e;
-      throw new PosError('INTERNAL', failure, { message: e instanceof Error ? e.message : String(e) });
+      removeTemporary(temp);
+      throw writeRefusal(e, target.path, failure);
     }
   }
   return { path: target.path, size: bytes.byteLength, sha256: createHash('sha256').update(bytes).digest('hex'), replaced: exists };
@@ -143,7 +152,7 @@ export function writeExportFile(target: ExportTarget, content: Uint8Array | stri
 
 /**
  * Écriture **en flux** d'un export (CH-100, levée de la limite CH-85) : le producteur écrit le fichier
- * temporaire exclusif `<cible>.<aléa>.project-os-tmp` **au fil de l'eau** — jamais le document entier
+ * temporaire exclusif (`temp-files.ts`) **au fil de l'eau** — jamais le document entier
  * matérialisé en mémoire ni deux fois sur disque. Le rappel `write` reçoit le chemin du temporaire et
  * possède son cycle de vie complet (ouverture, écritures, synchronisation, fermeture) ; au retour le
  * temporaire doit être complet et fermé. Publication ensuite identique à `writeExportFile` : renommage
@@ -156,9 +165,9 @@ export async function streamExportFile(
   failure: string,
   write: (tempPath: string) => void | Promise<void>,
 ): Promise<ExportWritten> {
-  const exists = existsSync(target.path);
+  const exists = presentOr(target.path, failure);
   if (exists && !target.replacing) throw new PosError('CONFLICT', `Le fichier « ${basename(target.path)} » existe déjà : rien n’a été remplacé.`, { path: target.path });
-  const temp = `${target.path}.${randomUUID()}${TEMP_SUFFIX}`;
+  const temp = temporaryFor(target.path);
   try {
     await write(temp);
     if (target.replacing) {
@@ -167,9 +176,8 @@ export async function streamExportFile(
       publishWithoutReplace(temp, target.path);
     }
   } catch (e) {
-    rmSync(temp, { force: true });
-    if (PosError.is(e)) throw e;
-    throw new PosError('INTERNAL', failure, { message: e instanceof Error ? e.message : String(e) });
+    removeTemporary(temp);
+    throw writeRefusal(e, target.path, failure);
   }
   const size = statSync(target.path).size;
   const sha256 = await sha256File(target.path);
@@ -185,7 +193,7 @@ export async function copyExportFile(source: string, target: ExportTarget, failu
     const r = await copyFileAtomic(source, target.path, { failure });
     return { path: target.path, replaced: false, ...r };
   }
-  const temp = `${target.path}.${randomUUID()}${TEMP_SUFFIX}`;
+  const temp = temporaryFor(target.path);
   const r = await copyFileAtomic(source, temp, { failure });
   return { path: target.path, replaced: replaceWithTemp(temp, target.path, failure), ...r };
 }
@@ -196,8 +204,9 @@ export async function copyExportFile(source: string, target: ExportTarget, failu
  * Rend vrai si un fichier a été remplacé.
  */
 function replaceWithTemp(temp: string, target: string, failure: string): boolean {
+  let replaced = false;
   try {
-    const replaced = existsSync(target);
+    replaced = presentSync(target);
     if (replaced) {
       const mode = statSync(target).mode;
       if ((mode & 0o200) === 0) {
@@ -205,11 +214,10 @@ function replaceWithTemp(temp: string, target: string, failure: string): boolean
       }
       chmodSync(temp, mode & 0o777);
     }
-    renameSync(temp, target);
+    renameWithRetrySync(temp, target);
     return replaced;
   } catch (e) {
-    rmSync(temp, { force: true });
-    if (PosError.is(e)) throw e;
-    throw new PosError('INTERNAL', failure, { message: e instanceof Error ? e.message : String(e) });
+    removeTemporary(temp);
+    throw writeRefusal(e, target, failure, replaced);
   }
 }

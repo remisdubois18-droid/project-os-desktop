@@ -524,6 +524,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   privées, le son et les transcriptions restent dans l’Espace de travail.
 - Mot de passe de l’espace oublié : une clé de secours à imprimer le rouvre. Elle se crée à l’arrivée dans un espace neuf ou dans
   Paramètres > Coffre à mots de passe. La feuille ouvre tout : rangez-la comme la clé d’un coffre.
+- Dossier partagé coupé ou fichier ouvert ailleurs : le message dit maintenant ce qui se passe vraiment, et l’ancien fichier reste
+  intact. Après une coupure, vous pouvez enregistrer de nouveau sous le même nom.
 
 ## 0.9.0
 

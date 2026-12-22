@@ -1,11 +1,10 @@
 /** Fiche d'identité et sous-dossiers d'un dossier de projet : lecture bornée, écriture entière, jamais à travers un lien. */
-import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { copyFile, link, lstat, mkdir, open, rename, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isTransientFsError } from '../../../core/backup/errors';
 import { PROJECT_FOLDER_DIRS, PROJECT_FOLDER_MARKER, PROJECT_FOLDER_MARKER_MAX_BYTES, parseProjectFolderMarker, serializeProjectFolderMarker, type MarkerReading, type ProjectFolderDir, type ProjectFolderMarker } from '../../../core/contracts/project-folder';
-import { TEMP_SUFFIX } from '../../util/files';
+import { temporaryFor } from '../../util/temp-files';
 import { SHARED_FOLDER_RULES } from './shared-folder-rules';
 
 export const codeOf = (e: unknown): string => String((e as NodeJS.ErrnoException | undefined)?.code ?? '');
@@ -90,7 +89,7 @@ export async function ensureDir(folder: string, dir: ProjectFolderDir): Promise<
   return (await lstat(path)).isDirectory();
 }
 
-export const temporaryIn = (folder: string): string => join(folder, PROJECT_FOLDER_DIRS.app, `provisoire-${randomUUID()}${TEMP_SUFFIX}`);
+export const temporaryIn = (folder: string): string => temporaryFor(join(folder, PROJECT_FOLDER_DIRS.app, 'provisoire'));
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 

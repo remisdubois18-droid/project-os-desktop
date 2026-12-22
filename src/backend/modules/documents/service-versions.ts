@@ -2,7 +2,7 @@
  * Documents — versions : lecture, écriture des fichiers de version, originaux gardés, copie de travail à ouvrir (US-053).
  */
 import { randomUUID } from 'node:crypto';
-import { existsSync, lstatSync } from 'node:fs';
+import { lstatSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
 import type { Binding, DocumentDetail, DocumentSummary, DocumentVersion, GenerationReport, SearchHit, VersionSource, WorkingCopyStatus } from '../../../core/contracts/api/documents';
 import type { FieldValues, Item, Project, Provenance } from '../../../core/contracts/entities';
@@ -11,11 +11,12 @@ import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { findState, findType, findWorkflow, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
 import { TEMP_SUFFIX, writeFileAtomic } from '../../util/files';
+import { presentSync, writeRefusal } from '../../util/temp-files';
 import { sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { adapterFor } from './adapters';
 import { markForOpening, noteGeneratedOrigin } from './origin-mark';
-import { whereMissing } from './folder';
+import { folderSilence, missingRefusal } from './folder';
 import { isToolCapacityError, previewTooLarge, READ_TOOL_MAX_BYTES } from './package';
 import { PackageDigestRefusal, packageDigests } from './package';
 import { packageDiff, packageFormatOf } from '../../../core/documents/package-diff';
@@ -40,6 +41,15 @@ function presentIn(path: string): boolean {
   }
 }
 
+/** Copie de travail : là, ou vraiment absente. Un partage coupé est un refus : recréée ou retirée à tort, elle perdrait des modifications. */
+function copyThere(path: string): boolean {
+  try {
+    return presentSync(path);
+  } catch (e) {
+    throw writeRefusal(e, path, WRITE_FAILURE);
+  }
+}
+
 /** Couche des versions du service des documents (voir `service.ts`). */
 export abstract class DocumentVersions extends DocumentRendering {
   /**
@@ -58,6 +68,8 @@ export abstract class DocumentVersions extends DocumentRendering {
     const check = this.checkFile(this.abs(details.working_path), this.copyReference(details.document_id, latest), reuse);
     // Présent mais illisible (tenu par un autre logiciel, serveur qui tombe) : dans le dossier d'un projet, jamais dit introuvable.
     if (check === 'unreadable' && this.projectPlace(details.working_path) !== null) return 'unreachable';
+    // Même règle pour le dossier des documents : quand il ne répond plus, aucun fichier n'est dit supprimé.
+    if ((check === 'missing' || check === 'unreadable') && this.projectPlace(details.working_path) === null && folderSilence(this.s.db) !== null) return 'unreachable';
     return check === 'same' ? 'unchanged' : check === 'different' ? 'modified' : 'missing';
   }
 
@@ -500,7 +512,7 @@ export abstract class DocumentVersions extends DocumentRendering {
       const workingPath = this.absWrite(details.working_path);
       if (oneUndo) {
         let previous: string | null = null;
-        if (existsSync(workingPath)) {
+        if (copyThere(workingPath)) {
           previous = tempBeside(workingPath);
           oneUndo.discard.push(previous);
           const kept = copyToNewFile(workingPath, previous, 'la copie de travail n’a pas été remplacée', { noFollow: true });
@@ -839,7 +851,7 @@ export abstract class DocumentVersions extends DocumentRendering {
       const path = this.abs(r.relative_path);
       // Contrôle avant ouverture, aperçu ou export (`versionFile`) : octets relus, jamais une empreinte mémorisée.
       const check = this.checkFile(path, r, false);
-      if (check === 'missing' || check === 'unreadable') throw new PosError('NOT_FOUND', `Le fichier de la version ${r.version} est ${check === 'missing' ? 'introuvable' : 'illisible'} ${whereMissing(this.s.db)}.`, { path });
+      if (check === 'missing' || check === 'unreadable') throw missingRefusal(this.s.db, path, `Le fichier de la version ${r.version}`, check);
       if (check !== 'same') throw new PosError('WORKSPACE_INVALID', `Le fichier de la version ${r.version} a été altéré sur le disque : il ne correspond plus à son empreinte.`, { path });
       return { path, readOnly: true };
     }
@@ -861,7 +873,7 @@ export abstract class DocumentVersions extends DocumentRendering {
     // qu'il vise, puis la copie recréée sans lui : rien n'est lu ni écrit à travers lui.
     const link = this.copyLink(c.details.working_path);
     if (link) removeLink(link);
-    if (link || !existsSync(path)) {
+    if (link || !copyThere(path)) {
       // Copie de travail supprimée hors application : recréée depuis la dernière version (aucune donnée perdue), sur ses
       // octets relus et contrôlés. Des octets altérés recopiés ici deviendraient, au relevé suivant, une version « hors
       // application » en règle.

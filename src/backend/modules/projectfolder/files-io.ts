@@ -188,7 +188,7 @@ export function explainCopy(e: unknown): PosError {
   const code = codeOf(e);
   if (['ENOSPC', 'EDQUOT'].includes(code)) return new PosError('VALIDATION', PROJECT_FOLDER_CAUSES.full.message, { cause: 'full', code });
   if (code === 'EBUSY') return new PosError('CONFLICT', 'Un fichier est tenu par un autre logiciel. Fermez-le, puis réessayez.', { reason: 'documentOpen', code });
-  if (['EACCES', 'EPERM', 'EROFS'].includes(code)) return new PosError('FORBIDDEN', 'Le système refuse l’accès à un fichier. Vérifiez vos droits sur ce dossier, puis réessayez.', { cause: 'noWrite', code });
+  if (['EACCES', 'EPERM', 'EROFS'].includes(code)) return new PosError('FORBIDDEN', 'Le système refuse l’accès à un fichier : il est ouvert par un autre programme, ou vos droits ne suffisent pas. Fermez-le ou vérifiez vos droits, puis réessayez.', { cause: 'noWrite', code });
   if (code === '') return new PosError('INTERNAL', 'La copie n’a pas pu se faire. Réessayez.', { message: String(e) });
   return new PosError('NOT_FOUND', PROJECT_FOLDER_CAUSES.location.message, { cause: 'location', code });
 }

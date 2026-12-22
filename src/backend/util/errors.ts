@@ -5,6 +5,7 @@
  */
 import { PosError, type PosErrorData } from '../../core/contracts/errors';
 import { fsErrorMessage } from '../../core/backup/errors';
+import { isSilent } from './temp-files';
 
 /**
  * Erreur interne expurgée pour l'appelant (CH-80, constat C-5) : la frontière de l'API ne reçoit que le code système (`ENOENT`,
@@ -29,14 +30,22 @@ const ACCESS_ADVICE =
 /**
  * Disque qui refuse l'écriture (DATA-N06) : la base (`SQLITE_FULL`, `SQLITE_IOERR…`, `SQLITE_READONLY…`, codes étendus
  * compris) ou le système de fichiers (`ENOSPC`, `EDQUOT`, `EFBIG`, `EIO`, `EROFS`) ; dossier ou fichier devenu inaccessible
- * (FSE-03 : `SQLITE_CANTOPEN…`, `SQLITE_PERM`, `EACCES`, `EPERM`, `EBUSY`). Code `STORAGE` (l'écran sait qu'un nouvel essai
+ * (FSE-03 : `SQLITE_CANTOPEN…`, `SQLITE_PERM`, `EACCES`, `EPERM`, `EBUSY`) ; partage ou lecteur qui ne répond plus. Code `STORAGE` (l'écran sait qu'un nouvel essai
  * peut aboutir), phrase qui dit quoi faire ; `null` pour toute autre erreur, laissée à `INTERNAL`.
  */
 export function storageErrorData(e: unknown): PosErrorData | null {
-  const code = e && typeof e === 'object' ? (e as { code?: unknown }).code : undefined;
+  if (!e || typeof e !== 'object') return null;
+  const code = (e as { code?: unknown }).code;
   if (typeof code !== 'string') return null;
-  const why = storageReason(code);
+  const why = storageReason(code) ?? (isCutFolder(e, code) ? 'Un dossier est injoignable : il ne répond plus (serveur ou lecteur réseau coupé ?). Rétablissez l’accès, puis réessayez.' : null);
   return why === null ? null : { code: 'STORAGE', message: `L’opération n’a pas été enregistrée. ${why}`, details: { systemCode: code } };
+}
+
+/** Appel de fichier resté sans réponse. Les mêmes codes viennent aussi d'une connexion ou d'un programme lancé : sans chemin, ou `spawn`. */
+function isCutFolder(e: object, code: string): boolean {
+  const { path, syscall } = e as { path?: unknown; syscall?: unknown };
+  if (!isSilent(e) || String(syscall ?? '').startsWith('spawn')) return false;
+  return typeof path === 'string' || ['UNKNOWN', 'ENXIO', 'ENODEV', 'ESTALE'].includes(code);
 }
 
 function storageReason(code: string): string | null {
