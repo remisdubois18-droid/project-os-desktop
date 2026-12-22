@@ -15,7 +15,7 @@ import { canonicalJson } from '../../../core/domain/canonical';
 import { UUID_PATTERN } from '../../../core/domain/ids';
 import { secretPasswordProblem } from '../../../core/domain/workspace-password';
 import { PublicKeySchema, RecoveryEnvelopeSchema, sealRecoveryEnvelope, type EnvelopeContext, type RecoveryRecipient, type RecoverySecret } from '../../workspace/recovery-key';
-import { base64Of, bind, closedKeyShape, closeKey, copyError, derive, KEY_BYTES, openKey, PASSWORD_KDF, PASSWORD_KDF_BOUNDS, passwordKey, SALT_BYTES } from './crypto';
+import { base64Of, bind, closedKeyShape, closeKey, copyError, derive, KEY_BYTES, openKey, SCRYPT_COST, PASSWORD_KDF_BOUNDS, passwordKey, SALT_BYTES } from './crypto';
 
 /** Dossier et projet auxquels une clé est liée, d'après la fiche d'identité du dossier ou la base. */
 export interface ProjectIdentity {
@@ -135,13 +135,13 @@ const recoveryEnvelope = (h: Head, key: Buffer, sheet: RecoveryRecipient | null)
 type PasswordWrap = Pick<NonNullable<ProjectKeyFile['envelopes']['password']>, 'kdf' | 'N' | 'r' | 'p' | 'salt'>;
 const passwordAad = (h: Head, w: PasswordWrap): Buffer => bind('mot-de-passe', ...boundTo(h), w.kdf, w.N, w.r, w.p, w.salt);
 
-async function passwordEnvelope(h: Head, key: Buffer, password: string | null): Promise<ProjectKeyFile['envelopes']['password']> {
+async function scryptEnvelope(h: Head, key: Buffer, password: string | null): Promise<ProjectKeyFile['envelopes']['password']> {
   if (password === null) return null;
   const problem = secretPasswordProblem(password, 'fichier');
   if (problem) throw new PosError('VALIDATION', problem);
   const salt = randomBytes(PASSWORD_SALT_BYTES);
-  const wrap = { kdf: 'scrypt' as const, ...PASSWORD_KDF, salt: salt.toString('base64') };
-  return { ...wrap, ...closeKey(await passwordKey(password, salt, PASSWORD_KDF), key, passwordAad(h, wrap)) };
+  const wrap = { kdf: 'scrypt' as const, ...SCRYPT_COST, salt: salt.toString('base64') };
+  return { ...wrap, ...closeKey(await passwordKey(password, salt, SCRYPT_COST), key, passwordAad(h, wrap)) };
 }
 
 const previousKek = (h: Head, key: Buffer, previousId: string): Buffer => derive(key, Buffer.alloc(0), 'ancienne-cle', ...boundTo(h), previousId);
@@ -205,8 +205,8 @@ export function withRecoverySheet(file: ProjectKeyFile, ring: ProjectKeyring, sh
 }
 
 /** Même clé, mot de passe du projet choisi, changé ou retiré (`null`). */
-export async function withProjectPassword(file: ProjectKeyFile, ring: ProjectKeyring, password: string | null): Promise<ProjectKeyFile> {
-  return sealed({ ...unsealed(file), envelopes: { ...file.envelopes, password: await passwordEnvelope(file, ring.key(), password) } }, ring.key());
+export async function keyFileWithPassword(file: ProjectKeyFile, ring: ProjectKeyring, password: string | null): Promise<ProjectKeyFile> {
+  return sealed({ ...unsealed(file), envelopes: { ...file.envelopes, password: await scryptEnvelope(file, ring.key(), password) } }, ring.key());
 }
 
 const closePrevious = (h: Head, key: Buffer, keys: readonly [string, Buffer][]): ProjectKeyFile['previous'] => {
@@ -223,7 +223,7 @@ const closePrevious = (h: Head, key: Buffer, keys: readonly [string, Buffer][]):
  */
 export function takeOverKeyFile(file: ProjectKeyFile, ring: ProjectKeyring, known: ProjectKeyring | null, to: { projects: ProjectsKey; sheet: RecoveryRecipient | null }): ProjectKeyFile {
   const key = ring.key();
-  const envelopes = { workspace: workspaceEnvelope(file, key, to.projects), recovery: recoveryEnvelope(file, key, to.sheet), password: file.envelopes.password };
+  const envelopes = { ...file.envelopes, workspace: workspaceEnvelope(file, key, to.projects), recovery: recoveryEnvelope(file, key, to.sheet) };
   const all = new Map((known?.ids() ?? []).map((id) => [id, known!.key(id)] as const));
   const before = all.size;
   for (const id of ring.ids()) {
@@ -243,7 +243,7 @@ export function takeOverKeyFile(file: ProjectKeyFile, ring: ProjectKeyring, know
 export async function renewProjectKey(file: ProjectKeyFile, ring: ProjectKeyring, to: { projects: ProjectsKey; sheet: RecoveryRecipient | null; password: string | null }): Promise<ProjectKeyFile> {
   const key = randomBytes(KEY_BYTES);
   const head = { folderId: file.folderId, projectId: file.projectId, keyId: randomUUID() };
-  const envelopes = { workspace: workspaceEnvelope(head, key, to.projects), recovery: recoveryEnvelope(head, key, to.sheet), password: await passwordEnvelope(head, key, to.password) };
+  const envelopes = { workspace: workspaceEnvelope(head, key, to.projects), recovery: recoveryEnvelope(head, key, to.sheet), password: await scryptEnvelope(head, key, to.password) };
   const previous = closePrevious(head, key, ring.ids().map((id) => [id, ring.key(id)]));
   return sealed({ format: PROJECT_KEY_FORMAT, formatVersion: PROJECT_KEY_VERSION, ...head, envelopes, previous }, key);
 }
