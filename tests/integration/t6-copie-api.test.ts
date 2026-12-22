@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { PosError } from '../../src/core/contracts/errors';
 import { compareFreeColumns } from '../../src/core/domain/board';
-import { ALL_RIGHTS, callOf, columnCards, copyLikeTheScreen, setupSort, VIEW } from './t6-tri-montage';
+import { callOf, columnCards, copyLikeTheScreen, setupSort, VIEW } from './t6-tri-montage';
 import type { TestEnv } from '../helpers/backend';
 import { lotOf } from '../helpers/lot-ecran';
 import type { Item } from '../../src/core/contracts/entities';
@@ -135,7 +135,7 @@ describe('T6c : copier la colonne avec ses cartes (moteur de copie d’une carte
     const items = (await app.call('items.list', { projectId: one.project.id })).filter((i) => ['Charlie', 'Alice', 'Bob'].includes(i.title));
     const results = [];
     for (const [i, item] of items.entries()) {
-      const r = await runCardCopy(flaky, item, type, { viewKey: VIEW, columnId: id, rank: `W${i}` }, ALL_RIGHTS);
+      const r = await runCardCopy(flaky, item, type, { viewKey: VIEW, columnId: id, rank: `W${i}` });
       results.push(r);
       if (!r.item) break;
     }
@@ -160,7 +160,7 @@ describe('copier la colonne avec ses cartes, en un seul lot (DATA-01, D-351)', (
       return { item, type: types.find((t) => t.key === item.typeKey)!, rank: c.rank };
     });
     const source = board.columns.find((c) => c.id === sourceId)!;
-    return copyColumn(callOf(app), lot, { projectId, viewKey: VIEW, sourceId, label: copyColumnName(source.label), rank: rank.rank, cards, rights: ALL_RIGHTS });
+    return copyColumn(callOf(app), lot, { projectId, viewKey: VIEW, sourceId, label: copyColumnName(source.label), rank: rank.rank, cards });
   };
   const count = (app: BackendApp, sql: string) => app.requireSession().db.get<{ n: number }>(sql)!.n;
 

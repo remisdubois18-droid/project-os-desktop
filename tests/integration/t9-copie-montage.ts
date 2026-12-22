@@ -63,7 +63,11 @@ export interface CopyOutcome {
 }
 
 /** Ce que fait l'écran : lit le tableau (lectures seulement), bâtit le contenu et le plan, puis exécute la suite d'appels. */
-export async function copyLikeTheScreen(app: BackendApp, sourceId: string, options: { withCards: boolean; name?: string; run?: BoardCopyOptions; maxCards?: number }): Promise<CopyOutcome> {
+export async function copyLikeTheScreen(app: BackendApp, sourceId: string, options: { withCards: boolean; name?: string; run?: BoardCopyOptions; maxCards?: number; refuse?: string }): Promise<CopyOutcome> {
+  const call: typeof callOf extends (a: never) => infer C ? C : never = async (m, p) => {
+    if (m === options.refuse) throw Object.assign(new Error('Refus simulé.'), { code: 'FORBIDDEN' });
+    return callOf(app)(m, p);
+  };
   const detail = await app.call('projects.get', { id: sourceId });
   const project = detail.project as Project;
   const types = detail.method.definition.objectTypes as ObjectTypeDef[];
@@ -74,7 +78,7 @@ export async function copyLikeTheScreen(app: BackendApp, sourceId: string, optio
   const planned = planBoardCopy(made.content, options.maxCards === undefined ? {} : { maxCards: options.maxCards });
   if (!planned.ok) throw new Error(planned.message);
   const name = options.name ?? copyBoardName(project.name);
-  const result = await runBoardCopy(callOf(app), { name, description: project.description, methodKey: project.methodKey, methodVersion: project.methodVersion, viewKey: view.key }, planned.plan, options.run);
+  const result = await runBoardCopy(call, { name, description: project.description, methodKey: project.methodKey, methodVersion: project.methodVersion, viewKey: view.key }, planned.plan, options.run);
   return { result, content: made.content, name };
 }
 

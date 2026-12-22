@@ -59,7 +59,7 @@ describe('openProcesVerbal : les versions publiées du modèle', () => {
     expect(request.restrictNotes).not.toContain(LISTE_VIDE);
   });
 
-  it('lecture du modèle refusée : la restriction de la campagne et la phrase prudente (une autre liste n’est pas limitée)', async () => {
+  it('modèle introuvable : la restriction de la campagne et la phrase prudente (une autre liste n’est pas limitée)', async () => {
     const request = await open(reader(null));
     expect(request.restrictLists).toEqual(campaignRestriction(def, config, items, 'c1'));
     expect(request.restrictNotes).toEqual(['Listes des exécutions, des cas de test et des anomalies limitées à la campagne « CP-1 — Recette 1 » ; une autre liste du modèle n’est pas limitée.']);

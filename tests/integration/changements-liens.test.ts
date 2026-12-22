@@ -1,8 +1,7 @@
 /**
  * BAO-15, étape 1 — éléments concernés par une demande (lien `changes.affects`) par l'API réelle et les vrais chargeurs
  * de l'écran (`src/renderer/features/changes/load.ts`) branchés sur l'application par un pont d'essai : lier, délier,
- * refus d'un élément d'un autre projet (règle existante des liens) ; en équipe, un compte sans `links.list` ne lit rien
- * et aucun refus n'est inscrit au Journal ; sans `links.create` ni `links.delete`, les gestes sont dits absents.
+ * refus d'un élément d'un autre projet (règle existante des liens).
  */
 import { join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -24,8 +23,7 @@ const bridge = {
 const RUNTIME = { load: '../../src/renderer/features/changes/load', client: '../../src/renderer/api/client' };
 interface Load {
   AFFECTS_LINK: string;
-  loadAffectsLinks(projectId: string): Promise<Link[] | null>;
-  loadChangeRights(projectId: string): Promise<{ link: boolean; unlink: boolean }>;
+  loadAffectsLinks(projectId: string): Promise<Link[]>;
 }
 let load: Load;
 beforeAll(async () => {
@@ -58,8 +56,7 @@ describe('lien changes.affects', () => {
     const link = await app.call('links.create', { projectId: project.id, fromId: change.id, toId: action.id, kind: load.AFFECTS_LINK });
     expect(link.kind).toBe('changes.affects');
     const read = await load.loadAffectsLinks(project.id);
-    expect(read!.map((l) => [l.fromId, l.toId])).toEqual([[change.id, action.id]]);
-    expect(await load.loadChangeRights(project.id)).toEqual({ link: true, unlink: true });
+    expect(read.map((l) => [l.fromId, l.toId])).toEqual([[change.id, action.id]]);
     await app.call('links.delete', { id: link.id });
     expect(await load.loadAffectsLinks(project.id)).toEqual([]);
   });

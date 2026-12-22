@@ -10,7 +10,7 @@ import type { Item } from '../../../../core/contracts/entities';
 import type { ObjectTypeDef } from '../../../../core/contracts/method';
 import { copyCardRanks } from '../../../../core/domain/board-arrange';
 import { notSavedSentence, runAtomically, type Atomic } from '../../../api/atomic';
-import type { CopyCall, CopyResult, CopyRights } from './card-copy-run';
+import type { CopyCall, CopyResult } from './card-copy-run';
 import { reasonOf } from './kanban-card-copy-messages';
 import { cardCopyComplete, copyCards } from './use-card-copy';
 
@@ -22,7 +22,6 @@ export interface ColumnCopyArgs {
   rank: string;
   /** Cartes à copier, dans l'ordre, avec leur rang dans la colonne d'origine (vide : la colonne seule). */
   cards: readonly { item: Item; type: ObjectTypeDef; rank?: string | undefined }[];
-  rights: CopyRights;
 }
 
 export async function copyColumn(call: CopyCall, atomic: Atomic<CopyCall>, a: ColumnCopyArgs): Promise<{ id: string; results: CopyResult[] }> {
@@ -34,7 +33,7 @@ export async function copyColumn(call: CopyCall, atomic: Atomic<CopyCall>, a: Co
       const id = ((await c('board.copyColumn', { projectId: a.projectId, viewKey: a.viewKey, sourceId: a.sourceId, label: a.label, rank: a.rank })) as { id: string }).id;
       const plan = { byOriginal: new Map(a.cards.map((x) => [x.item.id, { viewKey: a.viewKey, columnId: id, rank: ranks.get(x.item.id) ?? null }])), overLimit: [] };
       // Dans le lot de la colonne : les cartes passent par son appel, sans second lot.
-      const results = a.cards.length > 0 ? await copyCards(a.cards, plan, a.rights, undefined, c, undefined) : [];
+      const results = a.cards.length > 0 ? await copyCards(a.cards, plan, undefined, c, undefined) : [];
       return { id, results };
     },
     (o) => o.results.length === a.cards.length && o.results.every(cardCopyComplete),

@@ -11,7 +11,7 @@ import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../src/core/contracts/method';
 import { computeCockpit } from '../../src/core/domain/cockpit';
 import { planCopyPlacements, type CopyCall } from '../../src/renderer/features/projects/views/card-copy-run';
-import { missingConvertRights, runCaseConvert, type ConvertRights } from '../../src/renderer/features/projects/views/case-convert-run';
+import { runCaseConvert } from '../../src/renderer/features/projects/views/case-convert-run';
 import { convertOutcome } from '../../src/renderer/features/projects/checklist-text';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -19,7 +19,6 @@ let env: TestEnv;
 afterEach(() => env?.cleanup());
 const VIEW = 'kanban';
 const TODAY = '2026-10-29';
-const ALL: ConvertRights = { create: true, placeCard: true, reorder: true, markConverted: true };
 const callOf = (app: BackendApp): CopyCall => (m, p) => (app.call as (m: string, p: unknown) => Promise<unknown>)(m, p);
 const typeOf = async (app: BackendApp, projectId: string): Promise<ObjectTypeDef> =>
   ((await app.call('projects.get', { id: projectId })).method.definition as MethodDefinition).objectTypes.find((t) => t.key === 'action') as ObjectTypeDef;
@@ -58,7 +57,7 @@ describe('T7b : créer une carte depuis une case', () => {
       [origin.id],
     );
     const before = (await app.call('items.list', { projectId: libre.id })).length;
-    const r = await runCaseConvert(callOf(app), origin as Item, type, { id: entry.id, text: long, assignee: 'Camille', dueOn: '2026-12-01' }, plan.byOriginal.get(origin.id) ?? null, ALL);
+    const r = await runCaseConvert(callOf(app), origin as Item, type, { id: entry.id, text: long, assignee: 'Camille', dueOn: '2026-12-01' }, plan.byOriginal.get(origin.id) ?? null);
     expect(r.failures).toEqual([]);
     expect(r).toMatchObject({ placed: true, marked: true });
     const made = (await app.call('items.get', { id: r.item!.id }))!;
@@ -95,7 +94,7 @@ describe('T7b : créer une carte depuis une case', () => {
       return { items: items.length, overdue: cockpit.overdue.length, closure: JSON.stringify(await app.call('projects.closureOverview', { id: simple.id })), steps: items.find((i) => i.id === origin.id)!.state };
     };
     const was = await measure();
-    const r = await runCaseConvert(callOf(app), origin as Item, type, { id: entry.id, text: 'Une case', assignee: null, dueOn: '2027-06-01' }, null, ALL);
+    const r = await runCaseConvert(callOf(app), origin as Item, type, { id: entry.id, text: 'Une case', assignee: null, dueOn: '2027-06-01' }, null);
     expect(r.failures).toEqual([]);
     const now = await measure();
     expect(now.items).toBe(was.items + 1);
@@ -110,7 +109,7 @@ describe('T7b : créer une carte depuis une case', () => {
     const entry = (await app.call('checklist.add', { itemId: origin.id, text: 'Case en retard' })).entries[0]!;
     const overdue = async () => computeCockpit((await app.call('projects.get', { id: simple.id })).method.definition, await app.call('items.list', { projectId: simple.id }), TODAY).overdue.length;
     const was = await overdue();
-    const r = await runCaseConvert(callOf(app), origin as Item, type, { id: entry.id, text: 'Case en retard', assignee: null, dueOn: '2026-09-01' }, null, ALL);
+    const r = await runCaseConvert(callOf(app), origin as Item, type, { id: entry.id, text: 'Case en retard', assignee: null, dueOn: '2026-09-01' }, null);
     expect(r.plan.dueRole).toBe('due');
     expect(await overdue()).toBe(was + 1);
   });
@@ -125,7 +124,7 @@ describe('T7b : créer une carte depuis une case', () => {
       if (m === 'board.placeCard') throw Object.assign(new Error('Refus simulé'), { code: 'FORBIDDEN' });
       return callOf(app)(m, p);
     };
-    const r = await runCaseConvert(flaky, origin as Item, type, { id: entry.id, text: 'Case', assignee: null, dueOn: null }, { viewKey: VIEW, columnId: cols[0]!.id, rank: 'a2' }, ALL);
+    const r = await runCaseConvert(flaky, origin as Item, type, { id: entry.id, text: 'Case', assignee: null, dueOn: null }, { viewKey: VIEW, columnId: cols[0]!.id, rank: 'a2' });
     expect(r.failures.map((f) => f.stage)).toEqual(['place']);
     expect(r).toMatchObject({ placed: false, marked: true });
     expect((await app.call('checklist.list', { itemId: origin.id })).entries[0]!.convertedItemId).toBe(r.item!.id);
@@ -143,7 +142,7 @@ describe('T7b : créer une carte depuis une case', () => {
       if (m === 'checklist.markConverted') throw Object.assign(new Error('Refus simulé'), { code: 'FORBIDDEN' });
       return callOf(app)(m, p);
     };
-    const r = await runCaseConvert(flaky, origin as Item, type, { id: entry.id, text: 'Case', assignee: null, dueOn: null }, null, ALL);
+    const r = await runCaseConvert(flaky, origin as Item, type, { id: entry.id, text: 'Case', assignee: null, dueOn: null }, null);
     expect(r.failures.map((f) => f.stage)).toEqual(['mark']);
     expect(r.marked).toBe(false);
     expect((await app.call('checklist.list', { itemId: origin.id })).entries[0]).toMatchObject({ converted: false, convertedItemId: null });
@@ -152,7 +151,7 @@ describe('T7b : créer une carte depuis une case', () => {
     expect(sentence).toContain('rien n’est perdu');
   });
 
-  it('création refusée : rien n’est écrit, la phrase dit pourquoi ; droits manquants dits avant', async () => {
+  it('création refusée : rien n’est écrit, la phrase dit pourquoi', async () => {
     const { app, simple } = await setup();
     const type = await typeOf(app, simple.id);
     const origin = (await app.call('items.create', { projectId: simple.id, typeKey: 'action', title: 'Origine' }))!;
@@ -162,11 +161,9 @@ describe('T7b : créer une carte depuis une case', () => {
       return callOf(app)(m, p);
     };
     const before = (await app.call('items.list', { projectId: simple.id })).length;
-    const r = await runCaseConvert(refuse, origin as Item, type, { id: entry.id, text: 'Case', assignee: null, dueOn: null }, null, ALL);
+    const r = await runCaseConvert(refuse, origin as Item, type, { id: entry.id, text: 'Case', assignee: null, dueOn: null }, null);
     expect(r.item).toBeNull();
     expect((await app.call('items.list', { projectId: simple.id })).length).toBe(before);
     expect(convertOutcome({ itemRef: null, placed: false, marked: false, failures: r.failures })).toBe('La carte n’a pas été créée : Création refusée.');
-    expect(missingConvertRights({ create: false, placeCard: false, reorder: false, markConverted: true }, true)).toEqual(['créer une carte', 'ranger la carte']);
-    expect(missingConvertRights(ALL, true)).toEqual([]);
   });
 });

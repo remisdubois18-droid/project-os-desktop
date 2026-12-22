@@ -1,6 +1,6 @@
 /**
  * Politique de signature des extensions de l'espace (R-29) : exiger une signature, liste d'éditeurs approuvés (par
- * empreinte de clé). Décidée par le propriétaire de l'espace en attendant les comptes et les rôles.
+ * empreinte de clé). Décidée par le propriétaire de l'espace.
  */
 import { useEffect, useState } from 'react';
 import { ApiError, call, toApiError } from '../../api/client';

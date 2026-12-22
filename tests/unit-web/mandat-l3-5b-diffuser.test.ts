@@ -75,7 +75,7 @@ function fakeApi(detail: Record<string, unknown> = {}) {
   return { call, calls };
 }
 const run = (api: ReturnType<typeof fakeApi>) =>
-  steps.diffuseReport(api.call, { projectId: 'p', projectName: 'Tablettes', report, kind: 'word', typeKey: 'document', documentId: 'cr1', carrier: { def, title: 'Rapport de comité' }, sections: async () => [] });
+  steps.diffuseReport(api.call, { projectId: 'p', projectName: 'Tablettes', report, kind: 'word', typeKey: 'document', documentId: 'cr1', carrier: { def, title: 'Rapport de comité' }, sections: [] });
 
 describe('mandat-l3-5b — « Diffuser… » : ranger l’édition dans le porteur d’un document attendu', () => {
   it('par défaut (PDF) : aucune case ; le porteur Word est dit « non proposé » ; phrases de l3-5 inchangées', () => {
@@ -141,14 +141,14 @@ describe('mandat-l3-5b — « Diffuser… » : ranger l’édition dans le porte
     expect(page).not.toContain(LABEL);
   });
 
-  it('relance 1 (B1) : seconde diffusion sans le droit de ranger une version — nouveau document, et c’est dit', () => {
+  it('relance 1 (B1) : seconde diffusion, porteur non relu — nouveau document, et c’est dit', () => {
     const page = dialog(['word'], [], { known: true });
     expect(page).not.toMatch(/<input type="checkbox"/);
     expect(page).toContain('data-diffuse-place="new"');
-    expect(page).toContain(steps.carrierWithoutRightText('Rapport de comité'));
+    expect(page).toContain(steps.carrierUnavailableText('Rapport de comité'));
     expect(page).not.toContain(WARNING);
     const t = steps.editionTarget({ annex: { editions: [{ documentId: 'cr1', versionId: 'v', version: 2, fileName: 'r.docx', sha256: '', size: 1, at: '' }], addedPieces: [] }, kind: 'word', versionable: new Set(['cr1']), carriers: [], carrierTitles: new Map([['cr1', 'Rapport de comité']]), chosen: null });
-    expect(t).toEqual({ documentId: null, carrier: null, locked: false, carrierWithoutRight: 'Rapport de comité' });
+    expect(t).toEqual({ documentId: null, carrier: null, locked: false, carrierUnavailable: 'Rapport de comité' });
   });
 
   it('relance 1 (B1) : seconde diffusion d’une édition hors porteur — comportement de l3-4b (nouvelle version du même document, sans case)', () => {
@@ -157,7 +157,7 @@ describe('mandat-l3-5b — « Diffuser… » : ranger l’édition dans le porte
     expect(page).toContain('data-diffuse-place="version"');
   });
 
-  it('aucun porteur (sans droit, ou aucun lu) : la fenêtre est celle de l3-5', () => {
+  it('aucun porteur : la fenêtre est celle de l3-5', () => {
     expect(dialog(['word', null], [])).toBe(dialog(['word', null], 'absent'));
     expect(dialog(['word', null], [])).not.toContain('Rapport de comité');
   });
@@ -187,20 +187,10 @@ describe('mandat-l3-5b — « Diffuser… » : ranger l’édition dans le porte
   it('porteur devenu illisible au moment de l’envoi : refus avant l’export, sans nommer le document lu', async () => {
     const api = fakeApi();
     const failing = (async (m: string, prm: unknown) => (m === 'documents.get' ? Promise.reject(new Error('Accès refusé.')) : (api.call as (a: string, b: unknown) => Promise<unknown>)(m, prm))) as unknown as typeof api.call;
-    const out = await steps.diffuseReport(failing, { projectId: 'p', projectName: 'Tablettes', report, kind: 'word', typeKey: 'document', documentId: 'cr1', carrier: { def, title: 'Rapport de comité' }, sections: async () => [] });
+    const out = await steps.diffuseReport(failing, { projectId: 'p', projectName: 'Tablettes', report, kind: 'word', typeKey: 'document', documentId: 'cr1', carrier: { def, title: 'Rapport de comité' }, sections: [] });
     expect(out.kind).toBe('failed');
     expect((out as { message: string }).message).toContain('Le document coché ne peut plus recevoir l’édition : il n’a pas pu être relu.');
     expect((out as { message: string }).message).not.toContain('Rapport de comité');
     expect(api.calls).not.toContain('report.exportWord');
-  });
-
-  it('droits relus à l’envoi : le compte n’a plus le droit — refus avant toute relecture et tout export', async () => {
-    const api = fakeApi();
-    const out = await steps.diffuseReport(api.call, { projectId: 'p', projectName: 'Tablettes', report, kind: 'word', typeKey: 'document', documentId: 'cr1', carrier: { def, title: 'Rapport de comité', allowed: async () => false }, sections: async () => [] });
-    expect(out.kind).toBe('failed');
-    expect((out as { message: string }).message).toContain('votre compte n’a plus le droit');
-    expect(api.calls).toEqual(['shell.chooseSaveTarget']);
-    const ok = fakeApi();
-    expect((await steps.diffuseReport(ok.call, { projectId: 'p', projectName: 'Tablettes', report, kind: 'word', typeKey: 'document', documentId: 'cr1', carrier: { def, title: 'Rapport de comité', allowed: async () => true }, sections: async () => [] })).kind).toBe('done');
   });
 });

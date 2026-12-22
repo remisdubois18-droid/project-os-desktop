@@ -24,8 +24,8 @@ function stub(over: Partial<SelectionState> = {}): SelectionState {
 function layer(over: Partial<SelectionLayerProps> = {}, select: Partial<SelectionState> = {}): string {
   const props: SelectionLayerProps = {
     projectId: 'p', viewKey: 'kanban', def: { objectTypes: [] } as never, select: stub(select), selected: [], columns: [], placement: {} as never,
-    labels: { state: { projectId: 'p', labels: [{ id: 'l1', name: 'Urgent', color: 'rouge' }], assignments: [] }, limited: false } as never,
-    rights: { move: true, label: true, ready: true }, canArchive: true, copyRights: { create: true, ready: true, rights: {} as never },
+    labels: { state: { projectId: 'p', labels: [{ id: 'l1', name: 'Urgent', color: 'rouge' }], assignments: [] } } as never,
+    canArchive: true,
     guard: { pending: null, ask: async () => true, answer: noop }, hiddenByFilter: () => false, archiveMany: async () => undefined, restoreMany: async () => undefined, say: noop,
     ...over,
   };
@@ -70,13 +70,12 @@ describe('barre d’actions', () => {
     expect(out).toMatch(/data-testid="kanban-select-move"/);
     expect(out).not.toMatch(/aria-disabled="true"[^>]*data-testid="kanban-select-move"/);
   });
-  it('une action dont le droit manque est absente (pas inactive sans raison)', () => {
-    const none = layer({ selected: ['a'], rights: { move: false, label: false, ready: true }, canArchive: false, copyRights: { create: false, ready: true, rights: {} as never } }, { raw: ['a'] });
-    for (const id of ['kanban-select-move', 'kanban-select-label', 'kanban-select-archive', 'kanban-select-copy']) expect(none).not.toContain(`data-testid="${id}"`);
+  it('archive non modifiable : « Archiver » absent ; étiquettes non lues : « Étiqueter… » absent ; les autres actions restent', () => {
+    const none = layer({ selected: ['a'], canArchive: false, labels: { state: null } as never }, { raw: ['a'] });
+    for (const id of ['kanban-select-label', 'kanban-select-archive']) expect(none).not.toContain(`data-testid="${id}"`);
+    for (const id of ['kanban-select-move', 'kanban-select-copy']) expect(none).toContain(`data-testid="${id}"`);
     expect(none).toContain('1 carte choisie');
     expect(none).toContain('>Terminer<');
-    // Étiquettes non lisibles (lecture limitée) : « Étiqueter… » absent même avec le droit.
-    expect(layer({ selected: ['a'], labels: { state: null, limited: true } as never }, { raw: ['a'] })).not.toContain('data-testid="kanban-select-label"');
   });
   it('hors du mode : aucune barre ; le message « Annuler » reste affiché (région d’état, nom accessible, fermeture)', () => {
     expect(layer({}, { active: false })).not.toContain('kanban-select-bar');

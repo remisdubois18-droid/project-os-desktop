@@ -3,15 +3,14 @@
  * passage borné). Pour une **action à statuts**, l'annulation est celle de la fiche (`undoStatusRepeat`) : l'action suivante va à la **corbeille**
  * (restaurable) seulement si elle n'a pas changé depuis sa création ; elle n'est **jamais archivée** (une action archivée resterait comptée dans
  * l'avancement et les rappels). L'action terminée n'est jamais touchée. Pour une carte sans statuts : `null`, la fenêtre garde l'annulation de T11b.
- * Droits lus sans trace (`status-rights.ts`) ; ne lève jamais.
+ * Ne lève jamais.
  */
 import type { AutomationState, RunRecord } from '../../../../core/contracts/api/automations';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { call, toApiError } from '../../../api/client';
 import type { UndoResult } from '../views/automation-undo';
 import { createdNextOf, CREATED_REV, isStatusRun, undoStatusRepeat, type StatusCall } from './status-repeat-run';
-import { STATUS_UNDO_NOTHING, STATUS_UNDONE, statusRefused } from './status-repeat-messages';
-import { readStatusRights } from './status-rights';
+import { STATUS_UNDO_NOTHING, STATUS_UNDONE } from './status-repeat-messages';
 
 const screenCall: StatusCall = (m, p) => (call as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
 
@@ -24,11 +23,8 @@ export async function undoStatusInDialog(a: { projectId: string; def: MethodDefi
   try {
     const nextId = createdNextOf(a.run);
     if (!nextId) return said(false, STATUS_UNDO_NOTHING);
-    const r = await readStatusRights(a.projectId);
-    if (!r.list || !r.board) return said(false, statusRefused('votre compte ne lit pas les répétitions ou les actions du tableau.'));
-    const pinned = screenCall;
-    const state = (await pinned('automation.list', { projectId: a.projectId })) as AutomationState;
-    const out = await undoStatusRepeat(pinned, { projectId: a.projectId, run: a.run, nextId, nextRev: CREATED_REV, state, rights: { trash: r.trash, press: r.run.press } });
+    const state = (await screenCall('automation.list', { projectId: a.projectId })) as AutomationState;
+    const out = await undoStatusRepeat(screenCall, { projectId: a.projectId, run: a.run, nextId, nextRev: CREATED_REV, state });
     return out.ok ? said(true, STATUS_UNDONE) : said(false, out.why ?? STATUS_UNDO_NOTHING);
   } catch (e) {
     return said(false, toApiError(e).message);

@@ -49,22 +49,12 @@ export function pendingMigrations(db: Db, modules: ModuleMigrations[]): string[]
 
 /** Vérifie la compatibilité puis applique les migrations manquantes dans une transaction. */
 export function migrate(db: Db, modules: ModuleMigrations[], appVersion: string, now: string): string[] {
-  const known = new Set(modules.flatMap((m) => m.migrations.map((x) => x.id)));
-  const applied = appliedMigrations(db);
-  const unknown = applied.filter((a) => !known.has(a.id));
-  if (unknown.length > 0) {
-    throw new PosError(
-      'WORKSPACE_TOO_NEW',
-      'Cet espace a été créé ou modifié par une version plus récente du logiciel. Mettez le logiciel à jour pour l’ouvrir.',
-      { unknownMigrations: unknown.map((u) => u.id) },
-    );
-  }
-  const done = new Set(applied.map((a) => a.id));
+  const pending = new Set(pendingMigrations(db, modules));
   const newlyApplied: string[] = [];
   db.transaction(() => {
     for (const mod of modules) {
       for (const m of mod.migrations) {
-        if (done.has(m.id)) continue;
+        if (!pending.has(m.id)) continue;
         if (!m.id.startsWith(`${mod.module}.`)) throw new Error(`Migration ${m.id} hors de l’espace de noms ${mod.module}.`);
         m.up(db);
         db.run(

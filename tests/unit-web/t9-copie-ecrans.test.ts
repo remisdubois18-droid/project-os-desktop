@@ -39,7 +39,7 @@ describe('la fenêtre « Copier le tableau »', () => {
   });
   it('les promesses sont dites avant le clic, dont les boutons et répétitions non copiés', () => {
     const html = dialog(3);
-    for (const p of ['Les cartes archivées ne sont pas copiées.', 'Les dates sont reprises : changez-les si besoin.', 'Les boutons et les répétitions ne sont pas copiés.', 'Aucun droit n’est copié : ce tableau sera à vous seul.', 'Le tableau d’origine n’est pas modifié.']) expect(html).toContain(p);
+    for (const p of ['Les cartes archivées ne sont pas copiées.', 'Les dates sont reprises : changez-les si besoin.', 'Les boutons et les répétitions ne sont pas copiés.', 'Le tableau d’origine n’est pas modifié.']) expect(html).toContain(p);
     expect(html).toContain('>Copier<');
     expect(html).toContain('>Annuler<');
   });

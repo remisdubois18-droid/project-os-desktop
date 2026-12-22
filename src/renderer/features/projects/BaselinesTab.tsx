@@ -17,10 +17,8 @@ import { plural } from '../../components/text';
 import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
-import { NoRightNote, usePilotRights } from '../../components/pilot-rights';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { loadTeamCalendar } from './views/use-plan-days';
-import { useReadsEachItem } from './reads-each-item';
 
 /** Vrai si la méthode du projet porte des demandes de changement (onglet affiché). */
 export function hasChangeType(ctx: ProjectContext): boolean {
@@ -304,13 +302,8 @@ function CaptureDialog({ ctx, baselines, onClose }: { ctx: ProjectContext; basel
 export function BaselinesTab({ ctx }: { ctx: ProjectContext }) {
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
   const baselines = useQuery(() => call('baselines.list', { projectId: ctx.project.id }), [ctx.project.id], concerns);
-  // EQUIPE-DROITS, relance 1 de 1b, décisions (f) et (h) : le nombre d'une référence est celui des éléments que le compte lit ; il n'est dit
-  // sans mention qu'à un compte qui lit chaque élément du projet (aide commune, sans trace).
-  const readsEach = useReadsEachItem(ctx.project);
   const [selected, setSelected] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
-  // Bouton absent quand le refus est certain (PIL-B, D-UC08-3) ; une référence de simple constat reste permise à qui a le droit.
-  const can = usePilotRights(ctx.project);
   const list = baselines.data;
   const current = list && list.length > 0 ? (list.find((b) => b.id === selected) ?? list[0]!) : null;
   const comparison = useQuery(
@@ -318,9 +311,8 @@ export function BaselinesTab({ ctx }: { ctx: ProjectContext }) {
     [ctx.project.id, current?.id],
     concerns,
   );
-  // Jours de l'équipe (UC-19, CAL-h) : le droit est lu sans trace, puis la lecture pour ce projet (reprise H1 : un projet emprunté compte avec les jours portés) ;
-  // relue quand les jours de travail ou les droits changent.
-  const teamDays = useQuery(() => loadTeamCalendar(ctx.project.id), [ctx.project.id], (n) => n.some((x) => x.action.startsWith('workcal.') || x.entityKind.startsWith('access')));
+  // Jours de l'équipe (UC-19, CAL-h) pour ce projet : un projet emprunté compte avec les jours portés ; relus quand les jours de travail changent.
+  const teamDays = useQuery(() => loadTeamCalendar(ctx.project.id), [ctx.project.id], (n) => n.some((x) => x.action.startsWith('workcal.')));
   if (!list) return baselines.error ? <ErrorBanner error={baselines.error} /> : <Spinner />;
   const itemsById = new Map(ctx.items.map((i) => [i.id, i]));
   const used = new Set(list.map((b) => b.changeId).filter(Boolean));
@@ -331,13 +323,12 @@ export function BaselinesTab({ ctx }: { ctx: ProjectContext }) {
       <section className="card" aria-labelledby="baselines-title">
         <div className="section-header">
           <h2 id="baselines-title">Références du projet</h2>
-          {projectWritable(ctx.project) && can?.('baselines.capture') && (
+          {projectWritable(ctx.project) && (
             <Button variant="primary" onClick={() => setCapturing(true)}>
               Créer une référence…
             </Button>
           )}
         </div>
-        {projectWritable(ctx.project) && can && !can('baselines.capture') && <NoRightNote>Vous pouvez consulter et comparer les références ; vous n’avez pas le droit d’en créer.</NoRightNote>}
         <p className="small muted">
           Une référence fige le périmètre et le planning à un instant donné. Une demande de changement approuvée fonde une nouvelle référence
           {projectWritable(ctx.project) ? ' ; une référence de simple constat, sans demande de changement, est aussi possible à tout moment' : ''}.
@@ -388,7 +379,7 @@ export function BaselinesTab({ ctx }: { ctx: ProjectContext }) {
                       <td>
                         {formatDateTime(b.capturedAt)} · {b.capturedBy}
                       </td>
-                      <td>{readsEach === null ? '' : readsEach ? b.itemCount : `${b.itemCount} (que vous lisez)`}</td>
+                      <td>{b.itemCount}</td>
                       <td>
                         <Button size="sm" disabled={current?.id === b.id} onClick={() => setSelected(b.id)} aria-label={`Comparer à la référence n° ${b.number}`}>
                           {current?.id === b.id ? 'Comparée' : 'Comparer'}

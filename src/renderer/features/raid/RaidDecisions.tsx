@@ -1,7 +1,6 @@
 /**
  * Colonnes « Pourquoi » et « Réunion » de la section « Décisions » de l'onglet RAID (BAO-11, étape 3). Les liens sont lus
- * par `call` ; « Lier » et « Délier » n'existent que si `links.create` / `links.delete` sont permis (`canWrite`, toujours
- * acquis en V1 sur un projet modifiable). L'écran ne propose que des éléments de trait `meeting` du projet : le serveur, lui, accepte tout élément du
+ * par `call` ; « Lier » et « Délier » n'existent que sur un projet modifiable. L'écran ne propose que des éléments de trait `meeting` du projet : le serveur, lui, accepte tout élément du
  * projet pour ce genre de lien (limite écrite au journal de BAO-11).
  */
 import { useState, type ReactNode } from 'react';
@@ -12,12 +11,7 @@ import { Button, ErrorBanner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { linkMeeting, unlinkMeeting } from './raid-data';
 
-export interface DecisionRights {
-  create: boolean;
-  remove: boolean;
-}
-
-function MeetingCell({ ctx, row, rights }: { ctx: ProjectContext; row: DecisionRow; rights: DecisionRights }) {
+function MeetingCell({ ctx, row, writable }: { ctx: ProjectContext; row: DecisionRow; writable: boolean }) {
   const [choosing, setChoosing] = useState(false);
   const [choice, setChoice] = useState('');
   const [error, setError] = useState<{ message: string } | null>(null);
@@ -47,14 +41,14 @@ function MeetingCell({ ctx, row, rights }: { ctx: ProjectContext; row: DecisionR
             </span>
           )}
           {m.date && <span className="small muted"> ({formatDateFr(m.date)})</span>}{' '}
-          {rights.remove && (
+          {writable && (
             <Button size="sm" aria-label={`Délier ${row.ref} de ${m.ref}`} onClick={() => void run(() => unlinkMeeting(m.linkId))}>
               Délier
             </Button>
           )}
         </div>
       ))}
-      {rights.create &&
+      {writable &&
         (choosing ? (
           <div className="raid-link-form">
             <label htmlFor={`raid-meeting-${row.id}`}>Réunion de {row.ref}</label>{' '}
@@ -87,7 +81,7 @@ function MeetingCell({ ctx, row, rights }: { ctx: ProjectContext; row: DecisionR
 }
 
 /** Colonnes ajoutées aux lignes de la section « Décisions ». */
-export function decisionColumns(ctx: ProjectContext, d: Decisions, rights: DecisionRights): { head: string[]; cells: (r: { id: string }) => ReactNode[] } {
+export function decisionColumns(ctx: ProjectContext, d: Decisions, writable: boolean): { head: string[]; cells: (r: { id: string }) => ReactNode[] } {
   const byId = new Map(d.rows.map((r) => [r.id, r]));
   const head = [...(d.reasonLabel ? [d.reasonLabel] : []), ...(d.linksRead ? ['Réunion'] : [])];
   return {
@@ -107,7 +101,7 @@ export function decisionColumns(ctx: ProjectContext, d: Decisions, rights: Decis
           ),
         );
       }
-      if (d.linksRead) out.push(<MeetingCell ctx={ctx} row={row} rights={rights} />);
+      if (d.linksRead) out.push(<MeetingCell ctx={ctx} row={row} writable={writable} />);
       return out;
     },
   };

@@ -1,19 +1,18 @@
 /**
- * Relève d'une personne : écritures, « Annuler » et copie du message (mandat D-288, tranche l4-5 ; S12-b, S12-c). Sans React, `call` et `decide`
- * injectés, ne lève jamais : chaque refus revient en phrase.
+ * Relève d'une personne : écritures, « Annuler » et copie du message (mandat D-288, tranche l4-5 ; S12-b, S12-c). Sans React, `call`
+ * injecté, ne lève jamais : chaque refus revient en phrase.
  *
  * Avant toute écriture, pour **chaque projet** touché : `projects.get` (un projet qui ne se lit plus n'est pas nommé), projet modifiable
- * (`projectWritable`), puis droit `items.update` lu sans trace (`decide`, comme l4-3) : seul « yes » vaut oui (« partial » vaut non). Un seul refus
- * et rien n'est écrit, dans aucun projet.
+ * (`projectWritable`). Un seul refus et rien n'est écrit, dans aucun projet.
  *
  * Écriture, élément par élément, **sans arrêt au premier refus** : `writeShift` (gantt-write : `items.update {id, rev, fields}` avec la révision
  * lue) pour chaque action, le seul champ « responsable » réécrit (`handoverFields`). Chaque refus est gardé avec sa raison (`refusalWhy`, d'après
- * l'élément relu : révision dépassée, élément supprimé, droit, projet devenu non modifiable).
+ * l'élément relu : révision dépassée, élément supprimé, projet devenu non modifiable).
  *
  * « Annuler » : un seul, pour toute la relève, par `undoScenario` (scenario-writes), qui passe par `undoChange` (gantt-write) : chaque élément relu n'est remis que s'il porte encore la valeur
  * écrite ; un élément changé depuis est gardé, et c'est dit. Aucune autre copie de cette garde.
  *
- * Copie : `communications.copy` avec l'identifiant du projet du message (une lecture au sens des droits) ; rien n'est envoyé (Q7).
+ * Copie : `communications.copy` avec l'identifiant du projet du message ; rien n'est envoyé (Q7).
  */
 import { codedRef } from '../../../core/domain/qualified-ref';
 import type { HandoverMessage } from '../../../core/communications/handover-message';
@@ -22,15 +21,13 @@ import { projectWritable } from '../../../core/domain/project-writable';
 import { handoverBefore, handoverFields, refusalWhy, resultText, type HandoverCandidate } from '../../../core/resources/handover';
 import { atomicWhy, notSavedSentence, type Atomic } from '../../api/atomic';
 import { writeShift, type DatesUndo, type GanttCall } from '../projects/gantt/gantt-write';
-import { projectRefused, undoScenario, undoText, WHY_ITEMS, WHY_NOT_WRITABLE, type ScenarioCall, type ScenarioDecide, type ScenarioUndoReport } from './scenario-writes';
+import { projectRefused, undoScenario, undoText, WHY_NOT_WRITABLE, type ScenarioCall, type ScenarioUndoReport } from './scenario-writes';
 
 /** Sous-ensemble de `call` employé ici (essais : un faux). */
 export type HandoverCall = GanttCall & {
   (method: 'projects.get', params: { id: string }): Promise<ProjectDetail>;
   (method: 'communications.copy', params: { projectId: string; text: string }): Promise<{ copied: true; withHtml: boolean }>;
 };
-/** Droit d'une écriture : « yes », « partial » ou « no » (voir `ScenarioDecide`). */
-export type HandoverDecide = ScenarioDecide;
 
 export const NOTHING_CHECKED = 'Cochez au moins une action à réaffecter.';
 export const NO_REPLACEMENT = 'Indiquez la personne qui reprend.';
@@ -75,12 +72,11 @@ async function refusalOf(call: HandoverCall, c: HandoverCandidate, message: stri
 
 /**
  * Réaffecte les actions cochées de `from` à `to`, après les contrôles de chaque projet. Ne lève jamais. `atomic` (l'écran : `withBatch`,
- * DATA-01, D-351) : contrôles et droits lus avant le lot, écritures dans un seul lot ; un refus d'élément reste dit et n'arrête pas les autres,
+ * DATA-01, D-351) : contrôles faits avant le lot, écritures dans un seul lot ; un refus d'élément reste dit et n'arrête pas les autres,
  * mais une coupure ou une validation impossible n'écrit rien.
  */
 export async function reassignActions(
   call: HandoverCall,
-  decide: HandoverDecide,
   a: { from: string; to: string; candidates: readonly HandoverCandidate[] },
   atomic?: Atomic<HandoverCall>,
 ): Promise<HandoverOutcome> {
@@ -88,7 +84,7 @@ export async function reassignActions(
   if (a.candidates.length === 0) return { ok: false, text: NOTHING_CHECKED };
   if (to === '') return { ok: false, text: NO_REPLACEMENT };
   if (to === a.from) return { ok: false, text: SAME_PERSON };
-  // 1. Chaque projet : lisible, modifiable, droit entier d'écrire les éléments. Un refus : rien n'est écrit.
+  // 1. Chaque projet : lisible et modifiable. Un refus : rien n'est écrit.
   const projects = [...new Map(a.candidates.map((c) => [c.projectId, c.projectName])).entries()];
   for (const [projectId, name] of projects) {
     let detail: ProjectDetail;
@@ -98,13 +94,6 @@ export async function reassignActions(
       return { ok: false, text: PROJECT_UNREAD };
     }
     if (!projectWritable(detail.project)) return { ok: false, text: projectRefused(name, WHY_NOT_WRITABLE) };
-    let permission: string;
-    try {
-      permission = (await decide('items.update', projectId)).permission;
-    } catch {
-      permission = 'no';
-    }
-    if (permission !== 'yes') return { ok: false, text: projectRefused(name, WHY_ITEMS) };
   }
   // 2. Écritures, élément par élément ; un refus n'arrête pas les suivantes.
   const undo: HandoverUndo = { steps: [], labels: Object.fromEntries(a.candidates.map((c) => [c.itemId, label(c)])) };
