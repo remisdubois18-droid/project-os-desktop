@@ -52,7 +52,6 @@ export const resourcesModule: BackendModule = {
   },
   replication: {
     stationTables: ['resources_rates', 'resources_assignments', 'resources_known_people', 'resources_capacities'],
-    uncapturedMethods: ['resources.*'],
     stationEventKinds: ['resource_rate', 'resource_assignment', 'resource_capacity'],
   },
 };

@@ -189,7 +189,7 @@ test('sondage anonyme d’une réunion : aucun nom dans le panneau ; sous le seu
 
   // 2. Ouvert, quatre bulletins (sous le seuil de 5) : le panneau ne montre ni présent, ni nom, ni nombre.
   const draft = await api<SurveyLite>(page, 'survey.get', { id: lowId });
-  const open = await api<SurveyLite>(page, 'survey.open', { id: lowId, rev: draft.rev, station: draft.station });
+  const open = await api<SurveyLite>(page, 'survey.open', { id: lowId, rev: draft.rev });
   for (let i = 0; i < 4; i++) await api(page, 'survey.castBallot', { id: lowId, answers: { note: 4, commentaire: i === 1 ? 'REPERE-BAS-51' : `Avis ${i}` } });
   await expect(low).toHaveAttribute('data-survey-state', 'open');
   await expect(low.locator('[data-survey-present]')).toHaveCount(0);
@@ -221,7 +221,7 @@ test('sondage anonyme d’une réunion : aucun nom dans le panneau ; sous le seu
 
   // 4. Second sondage anonyme rattaché, six bulletins : effectifs et textes, sans aucun nom.
   const d2 = await api<SurveyLite>(page, 'survey.create', { projectId, mode: 'anonymous', questionnaire: { ...fromTemplate('satisfaction'), title: 'Second avis' }, meetingId });
-  const o2 = await api<SurveyLite>(page, 'survey.open', { id: d2.id, rev: d2.rev, station: d2.station });
+  const o2 = await api<SurveyLite>(page, 'survey.open', { id: d2.id, rev: d2.rev });
   for (let i = 0; i < 6; i++) await api(page, 'survey.castBallot', { id: d2.id, answers: { note: (i % 5) + 1, duree: i % 2 === 0, commentaire: i === 3 ? 'REPERE-HAUT-77' : `Avis ${i}` } });
   await api(page, 'survey.close', { id: d2.id, rev: o2.rev });
   const high = panel.locator(`[data-survey-meeting-item="${d2.id}"]`);

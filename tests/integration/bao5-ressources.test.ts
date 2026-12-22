@@ -42,7 +42,7 @@ const loads = (w: { resources: { resource: string | null; total: number }[] }) =
 describe('BAO-5 — module propre au poste et catalogue', () => {
   it('quatre tables propres au poste, aucune méthode captée, événements du poste', () => {
     const m = BACKEND_MODULES.find((x) => x.id === 'resources')!;
-    expect(m.replication).toEqual({ stationTables: TABLES, uncapturedMethods: ['resources.*'], stationEventKinds: ['resource_rate', 'resource_assignment', 'resource_capacity'] });
+    expect(m.replication).toEqual({ stationTables: TABLES, stationEventKinds: ['resource_rate', 'resource_assignment', 'resource_capacity'] });
     expect(m.tableScopes).toBeUndefined();
     expect(m.migrations.map((x) => x.id)).toEqual(['resources.0001_init', 'resources.0002_capacities']);
   });

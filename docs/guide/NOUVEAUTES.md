@@ -527,6 +527,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Les tailles de fichiers s’écrivent partout de la même façon : « 1,5 Mo », « 2 Ko ».
 - Fiche d’un élément : « Supprimer » juste après avoir changé le titre nomme le nouveau titre.
 - Échap tapé à l’instant où une fenêtre s’ouvre la ferme : la touche n’est plus perdue.
+- Les messages ne parlent plus d’un administrateur, d’une équipe ni d’un compte de Project OS, qui n’existent pas. Les comptes
+  d’autres services (Claude, ChatGPT, GLPI, Jira…) gardent leur nom.
+- Copie d’une réunion reçue dans un ancien espace : le bouton « Récupérer » de ses pièces jointes est retiré, il ne pouvait plus marcher.
 
 ## 0.9.0
 

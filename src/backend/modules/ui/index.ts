@@ -1,6 +1,6 @@
 /**
  * Module backend « ui » (R-50, R-51 ; `docs/ergonomie/ADR-U1.md`) : préférences d'interface gardées dans l'espace, et saisies mises
- * à l'abri avant le verrouillage. Aucune méthode captée.
+ * à l'abri avant le verrouillage.
  */
 import type { UiApi } from '../../../core/contracts/api';
 import type { Migration } from '../../db/migrations';
@@ -104,9 +104,9 @@ export const uiMigrations: Migration[] = [
 export const uiModule: BackendModule = {
   id: 'ui',
   migrations: uiMigrations,
-  replication: { stationTables: ['ui_unsaved_copies'], uncapturedMethods: ['ui.*'] },
+  replication: { stationTables: ['ui_unsaved_copies'] },
   // CORR-UI-PORTEE (D-114) : les préférences n'appartiennent à aucun projet et n'entrent dans aucun fichier de projet.
-  tableScopes: { ui_preferences: { kind: 'account', column: 'account_key', noAccountValues: ['local'] } },
+  tableScopes: { ui_preferences: { kind: 'account', column: 'account_key' } },
   /** Effacement définitif d'un projet (D-379) : ses saisies mises à l'abri partent avec lui. */
   purgeProjectData: (session, projectId) => session.db.run('DELETE FROM ui_unsaved_copies WHERE project_id = ?', projectId).changes,
   createHandlers: (ctx): Handlers<keyof UiApi & string> => {

@@ -64,5 +64,5 @@ export const timesheetsModule: BackendModule = {
       forProject: (projectId, options) => s.service(SERVICE, (x) => new TimesheetsService(x)).valuedForEarnedValue(projectId, options),
     }));
   },
-  replication: { stationTables: [...TABLES], uncapturedMethods: ['timesheets.*'], stationEventKinds: [TIMESHEET_EVENT_KIND, TIMESHEET_REMAINING_EVENT_KIND] },
+  replication: { stationTables: [...TABLES], stationEventKinds: [TIMESHEET_EVENT_KIND, TIMESHEET_REMAINING_EVENT_KIND] },
 };

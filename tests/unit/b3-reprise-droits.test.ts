@@ -1,14 +1,10 @@
-/** B3 étape 2 : droit, portée, capture et paramètres de `documents.reusePlan` ; paramètre `carryOver` de `documents.generate`. */
+/** B3 étape 2 : paramètres de `documents.reusePlan` ; paramètre `carryOver` de `documents.generate`. */
 import { describe, expect, it } from 'vitest';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
-import { documentsModule } from '../../src/backend/modules/documents';
 
 const schema = (m: string) => API_MODULE_PARAMS.documents![m] as import('zod').ZodType;
 
 describe('documents.reusePlan', () => {
-  it('déclarée non captée', () => {
-    expect(documentsModule.replication?.uncapturedMethods).toContain('documents.reusePlan');
-  });
   it('paramètres stricts : clé inconnue refusée, identifiants bornés comme ceux de `documents.previewPdf`', () => {
     const s = schema('documents.reusePlan');
     const ok = { projectId: 'p1', templateId: 't1', fromDocumentId: 'd1' };

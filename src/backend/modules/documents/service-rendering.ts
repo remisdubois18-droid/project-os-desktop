@@ -51,7 +51,7 @@ export abstract class DocumentRendering extends DocumentTemplates {
 
   /**
    * CR-MODELE (point 5, service) : aperçu d'une version de modèle de compte rendu (brouillon compris) sur une réunion **déjà
-   * lue par l'API sous le compte de l'appel** (`meetings.get`, au module), avec une version **publiée** de son compte rendu
+   * lue par l'API** (`meetings.get`, au module), avec une version **publiée** de son compte rendu
    * (la dernière par défaut). Seules les sources de la liste fermée sont lues ; les problèmes sont rendus dans le rapport.
    */
   previewMinutes(versionId: string, meeting: MeetingDetail, minutesVersion?: number): TemplatePreview {
@@ -84,7 +84,7 @@ export abstract class DocumentRendering extends DocumentTemplates {
 
   /**
    * CR-MODELE (point 7, rendu natif) : remplit la **dernière version publiée** d'un modèle de compte rendu avec une version
-   * publiée du compte rendu d'une réunion **déjà lue par l'API sous le compte de l'appel**. Contrôles avant toute lecture de
+   * publiée du compte rendu d'une réunion **déjà lue par l'API**. Contrôles avant toute lecture de
    * données : modèle marqué (C-d), sans rattachement, publié, au format admis (`docx`, `odt` : jamais `docm`), format demandé
    * permis par celui du modèle ; correspondances revalidées contre la liste fermée. Rendu reproductible à l'octet (entrées
    * datées 1980-01-01 comme CH-154, ordre et compression gardés) : l'empreinte du nom de la pièce en dépend. Rien n'est

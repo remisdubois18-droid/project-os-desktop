@@ -13,7 +13,7 @@
  * - **sondage anonyme** (réponse du propriétaire du 2026-11-19 : « Non, anonymat total ») : un bulletin (`survey.castBallot`)
  *   n'écrit que des tables propres au poste de l'urne, sans nom, sans heure, sans ordre, sans identifiant de bulletin ; il n'est
  *   ni journalisé, et n'écrit aucun événement. La synthèse est calculée une seule fois, à la clôture, sur le
- *   poste de l'urne, puis écrite sur le sondage (`surveyClosingSchema`) ; les bulletins sont supprimés
+ *   poste de l'urne, puis écrite sur le sondage ; les bulletins sont supprimés
  *   dans la même transaction. Sous le seuil (`max(5, seuil)`, par sondage et par question) : aucune synthèse, aucun chiffre ;
  * - `survey.responses` (réponses nominatives une à une) est refusée pour un sondage anonyme ;
  * - réponse par fichier (`exportForm`, `readForm`, `writeResponseFile`, `importResponse`) : sondages nominatifs seulement ; refusée
@@ -26,7 +26,7 @@
 import { z } from 'zod';
 import type { FieldValues, Timestamp } from '../entities';
 import type { FormLayoutDef } from '../method';
-import { QuestionnaireSchema, SurveyFormFileSchema, SURVEY_MAX_THRESHOLD, SURVEY_MIN_THRESHOLD, SURVEY_MODES, SurveySummarySchema, type SurveyFormFile, type SurveyMode, type SurveyQuestion, type SurveyState, type SurveySummary } from '../../surveys';
+import { QuestionnaireSchema, SurveyFormFileSchema, SURVEY_MAX_THRESHOLD, SURVEY_MIN_THRESHOLD, SURVEY_MODES, type SurveyFormFile, type SurveyMode, type SurveyQuestion, type SurveyState, type SurveySummary } from '../../surveys';
 import { fieldValuesSchema, idSchema, revSchema, type ModuleApi } from './common';
 
 /** Nombre maximal de réponses nominatives ou de bulletins d'un sondage : très au-delà de l'usage, borne contre une entrée fabriquée. */
@@ -68,37 +68,6 @@ export interface Survey {
    * (`null` ailleurs). Anonyme clos : nombre figé à la clôture, `null` sous le seuil.
    */
   responses: number | null;
-  /**
-   * Bulletins anonymes déposés **sur ce poste** qui ne sont pas comptés, `null` s'il n'y en a pas : ce poste a ouvert le sondage
-   * en même temps qu'un autre et n'a pas été retenu comme poste de l'urne (ou le sondage désigne un autre poste). Sondage clos :
-   * ces bulletins ont été supprimés à la clôture reçue ; leur nombre reste dit. Jamais supprimés en silence.
-   *
-   * **Quel que soit le mode du sondage** (relance 4) : un poste qui avait ouvert l'ancienne version anonyme tient ses
-   * bulletins même si l'équipe a ensuite passé le sondage en nominatif ; leur nombre est dit, et la clôture nominative
-   * (faite ici ou reçue) supprime les bulletins bruts en gardant ce nombre.
-   */
-  uncounted: number | null;
-  /**
-   * Des bulletins bruts non comptés sont-ils **encore sur ce poste** (relance 5) ? `uncounted` est un nombre gardé : il reste
-   * dit après la suppression des bulletins bruts (clôture reçue, clôture nominative, clôture défaite). Ce champ dit s'il reste
-   * des lignes de bulletins ici pour ce sondage — donc si une clôture ou un retrait en supprimerait. `false` quand `uncounted`
-   * est `null`. Un booléen seulement : aucun contenu, aucun nombre de lignes.
-   */
-  uncountedRaw: boolean;
-  /**
-   * Ce poste avait **clos ce sondage anonyme de son côté** sans être le poste de l'urne (deux postes l'avaient ouvert, il a clos
-   * avant de se synchroniser) : sa clôture et sa synthèse locale ont été défaites à la synchronisation, et seule la synthèse du
-   * poste de l'urne vaut. `uncounted` dit alors le nombre de bulletins que sa synthèse locale comptait, `null` si elle ne disait
-   * aucun nombre (clôture sous le seuil). Toujours `false` ailleurs. Reste dit si l'équipe a passé le sondage en nominatif.
-   *
-   * **Témoin gardé sur le poste, sans colonne nouvelle** : la table du poste `survey_ballot_counts` porte alors pour ce sondage un
-   * compteur **négatif** — `-(n + 1)` pour n bulletins que la synthèse locale disait, `-1` quand elle n'en disait aucun. Un
-   * compteur positif ou nul est un nombre de bulletins déposés ici ; un compteur négatif n'est **jamais** un nombre de bulletins
-   * ni le compteur d'une urne : qui lit cette table (export, sauvegarde, outil) ne doit pas l'additionner. Il ne quitte pas le poste.
-   */
-  closingUndone: boolean;
-  /** Identifiant de ce poste (jamais d'une personne), à renvoyer à `survey.open` ; `null` hors d'une équipe inscrite. */
-  station: string | null;
   createdAt: Timestamp;
   createdBy: string;
   updatedAt: Timestamp;
@@ -134,14 +103,6 @@ export function surveyDefinition(s: Pick<Survey, 'title' | 'intro' | 'info' | 'q
   return { questionnaire: { title: s.title, intro: s.intro, info: s.info, questions: s.questions, ...(s.layout ? { layout: s.layout } : {}) }, mode: s.mode, threshold: s.threshold };
 }
 
-/**
- * Clôture d'un sondage anonyme telle que `survey.close` la valide avant de l'écrire : résultat figé, calculé une fois sur le poste
- * de l'urne (`station` : poste qui clôt ; une clôture calculée sur un poste que le sondage ne désigne pas est refusée). Ancienne
- * méthode interne `survey.recordClosing`, retirée de l'API (D-460).
- */
-export const surveyClosingSchema = z.strictObject({ id: idSchema, rev: revSchema, results: SurveySummarySchema, station: z.string().min(1).max(200).nullable().optional() });
-export type SurveyClosingParams = z.infer<typeof surveyClosingSchema>;
-
 export const surveyParams = {
   'survey.list': z.strictObject({ projectId: idSchema, meetingId: idSchema.optional() }),
   'survey.get': z.strictObject({ id: idSchema }),
@@ -150,11 +111,9 @@ export const surveyParams = {
   'survey.create': z.strictObject({ projectId: idSchema, mode: z.enum(SURVEY_MODES), threshold: threshold.optional(), questionnaire: QuestionnaireSchema, meetingId: idSchema.optional() }),
   'survey.update': z.strictObject({ id: idSchema, rev: revSchema, mode: z.enum(SURVEY_MODES).optional(), threshold: threshold.optional(), questionnaire: QuestionnaireSchema.optional() }),
   'survey.copy': z.strictObject({ id: idSchema }),
-  // `station` : poste de l'urne d'un sondage anonyme (valeur `station` de `survey.get`), vérifiée par le service.
-  // `discardBallots` : exigé quand ce poste tient encore des bulletins d'une ouverture non retenue (ils sont alors supprimés, et c'est dit).
   // `definition` (relance 3) : ce que l'ouverture fige, tel que l'appelant le voit (`surveyDefinition`) ; elle doit être celle du
   // sondage, sinon l'ouverture est refusée (CONFLICT). L'écran l'envoie toujours. Sans elle (appel direct), seule la révision est contrôlée.
-  'survey.open': z.strictObject({ id: idSchema, rev: revSchema, station: z.string().min(1).max(200).nullable().optional(), discardBallots: z.boolean().optional(), definition: definitionSchema.optional() }),
+  'survey.open': z.strictObject({ id: idSchema, rev: revSchema, definition: definitionSchema.optional() }),
   // `definition` (relance 5) : le sondage tel que l'appelant le voit (`surveyDefinition`), même forme que pour `survey.open`.
   // **La révision est un compteur, pas une version** : une clôture ou un retrait n'est accepté que si cette définition est celle
   // du sondage (refus CONFLICT, `reason: 'definition_changed'`). L'écran l'envoie toujours. Sans elle (appel direct), seule la

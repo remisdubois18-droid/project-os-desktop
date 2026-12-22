@@ -600,8 +600,8 @@ export function buildExportAnonymizer(
   }
 
   // Liste des personnes (RES-PERS, D-255, relecture de suivi) : même règle de forme EXACTE. « sophie roy », écriture fusionnée
-  // sous le compte « Sophie Roy », n'est pas le nom de ce compte : elle reçoit son propre pseudonyme (sinon elle sortirait en clair,
-  // le remplacement ne visant que la forme exacte du compte).
+  // sous « Sophie Roy », n'est pas ce nom : elle reçoit son propre pseudonyme (sinon elle sortirait en clair,
+  // le remplacement ne visant que la forme exacte).
   if (tableExists(s, 'people')) {
     for (const r of s.db.all<{ name: string }>('SELECT name FROM people')) {
       if (typeof r.name === 'string' && r.name.trim() !== '' && norm(r.name) !== exporterName && !exactKnown.has(r.name)) orphans.add(r.name);

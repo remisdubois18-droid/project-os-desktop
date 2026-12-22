@@ -379,7 +379,7 @@ export interface TemplatePreview {
   versionId: string;
   /**
    * `sample` : valeurs d'exemple (libellés des sources) ; `project` : données réelles du projet ; `meeting` (CR-MODELE,
-   * point 5) : réunion et version publiée de son compte rendu, lues sous le compte de l'appel (modèle de compte rendu).
+   * point 5) : réunion et version publiée de son compte rendu, lues par l'API (modèle de compte rendu).
    */
   mode: 'sample' | 'project' | 'meeting';
   paragraphs: string[];
@@ -1044,7 +1044,7 @@ export const documentsParams = {
   /** Données disponibles pour un type de document (version de méthode : dernière publiée par défaut). */
   'documents.sources': z.union([
     z.strictObject({ methodKey: z.string().min(1), methodVersion: z.string().min(1).optional(), typeKey: z.string().min(1) }),
-    /** CR-MODELE (point 3) : catalogue d'un modèle de compte rendu ; avec `meetingId`, sections et champs de cette réunion (lue sous le compte de l'appel). */
+    /** CR-MODELE (point 3) : catalogue d'un modèle de compte rendu ; avec `meetingId`, sections et champs de cette réunion. */
     z.strictObject({ usage: z.literal('minutes'), meetingId: idSchema.optional() }),
   ]),
 
@@ -1470,8 +1470,7 @@ export const documentsParams = {
   'documents.publishTemplateVersion': z.strictObject({ versionId: idSchema, methodVersion: z.string().min(1).optional() }),
   'documents.discardTemplateDraft': z.strictObject({ versionId: idSchema }),
   /**
-   * Aperçu : exemple, projet (`projectId`) ou, pour un modèle de compte rendu (CR-MODELE, point 5), réunion (`meetingId`, lue
-   * sous le compte de l'appel) et version **publiée** de son compte rendu (`minutesVersion`, la dernière par défaut) ;
+   * Aperçu : exemple, projet (`projectId`) ou, pour un modèle de compte rendu (CR-MODELE, point 5), réunion (`meetingId`) et version **publiée** de son compte rendu (`minutesVersion`, la dernière par défaut) ;
    * `meetingId` et `projectId` s'excluent, `minutesVersion` exige `meetingId`.
    */
   'documents.previewTemplate': z

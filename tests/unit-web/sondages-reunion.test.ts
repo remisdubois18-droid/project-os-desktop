@@ -139,7 +139,7 @@ describe('SONDAGES-REUNIONS — texte ajouté au compte rendu (aides de l’écr
   if (!q.ok) throw new Error('modèle invalide');
   const questions = q.questionnaire.questions;
   const survey = (over: Partial<Survey>): Survey =>
-    ({ ...entry({ state: 'closed', closedAt: '2026-11-26T12:00:00.000Z' }), intro: '', info: '', questions, layout: null, threshold: 5, urn: 'none', responses: null, uncounted: null, uncountedRaw: false, closingUndone: false, station: null, createdAt: '', createdBy: '', updatedBy: '', ...over }) as Survey;
+    ({ ...entry({ state: 'closed', closedAt: '2026-11-26T12:00:00.000Z' }), intro: '', info: '', questions, layout: null, threshold: 5, urn: 'none', responses: null, createdAt: '', createdBy: '', updatedBy: '', ...over }) as Survey;
   const responses = [
     { respondentName: 'Ana Présente', answers: { note: 4, duree: true, commentaire: 'TEXTE-ANA' } },
     { respondentName: 'Bo Présent', answers: { note: 2, duree: false, commentaire: 'TEXTE-BO' } },
@@ -218,7 +218,7 @@ describe('SONDAGES-REUNIONS — gardes de source du panneau', () => {
 describe('SONDAGES-REUNIONS, relance 1 (B2) — une seule forme des fenêtres', () => {
   const q = validateQuestionnaire(fromTemplate('satisfaction'));
   if (!q.ok) throw new Error('modèle invalide');
-  const loaded = { ...entry({}), intro: '', info: '', questions: q.questionnaire.questions, layout: null, threshold: 5, urn: 'none', responses: null, uncounted: null, uncountedRaw: false, closingUndone: false, station: null, createdAt: '', createdBy: '', updatedBy: '' } as unknown as Survey;
+  const loaded = { ...entry({}), intro: '', info: '', questions: q.questionnaire.questions, layout: null, threshold: 5, urn: 'none', responses: null, createdAt: '', createdBy: '', updatedBy: '' } as unknown as Survey;
   const FROZEN = 'Le mode est figé à l’ouverture du sondage.';
 
   it('« Nouveau sondage pour cette réunion » est la fenêtre de l’onglet « Sondages » : même contenu, plus le titre et la note', () => {

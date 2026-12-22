@@ -114,7 +114,7 @@ export interface ReplicationDeclaration {
   stationColumns?: readonly { table: string; column: string }[];
   /** Tables à portée `project` directe que seul le fichier de projet reprend. Jamais aussi dans une autre liste. */
   unservedTables?: readonly string[];
-  /** N'est plus lu par le produit : à retirer avec les déclarations des modules qui le posent encore. */
+  /** N'est plus lu par le produit : reste le temps que le module `projectfolder` cesse de le poser. */
   uncapturedMethods?: readonly string[];
   /** Genres d'entité (`events.entity_kind`, jamais `events.action`) dont l'historique reste sur ce poste. */
   stationEventKinds?: readonly string[];
@@ -140,13 +140,13 @@ export interface ProjectPathStep {
 
 /**
  * Portée d'une table : `workspace` (tout l'espace), `project` (suit un projet), `link` (relie deux projets, un par bout),
- * `account` (préférence de la personne, jamais dans un fichier de projet ; `noAccountValues` n'est plus lu).
+ * `account` (préférence de la personne, jamais dans un fichier de projet).
  */
 export type TableScope =
   | { kind: 'workspace' }
   | { kind: 'project'; project: ProjectPath }
   | { kind: 'link'; ends: readonly [ProjectPath, ProjectPath] }
-  | { kind: 'account'; column: string; noAccountValues?: readonly string[] };
+  | { kind: 'account'; column: string };
 
 /** Portées déclarées par un module, par nom de table (`BackendModule.tableScopes`). */
 export type TableScopes = Readonly<Record<string, TableScope>>;
@@ -159,8 +159,6 @@ export interface ObjectFileDirDeclaration {
   table: string;
   idColumn: string;
   dir: string;
-  /** N'est plus lu par le produit : à retirer avec la déclaration du module `documents`. */
-  servedSubdir?: string;
 }
 
 /* ------------------------------------------------------------------ Contenus : fichiers gérés */
