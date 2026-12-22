@@ -50,9 +50,12 @@ import {
   resolveWorkspaceKey,
   writeKeyFile,
   openKeyFile,
+  keyFileCopies,
   type StationKeyStore,
   type WorkspaceKeyFile,
 } from './keys';
+import { openWithRecoverySecret, reconcileRecovery, storeRecoveryReference, type ReconciledRecovery, type RecoveredKey } from './recovery-file';
+import { recoveryMark, type RecoverySecret } from './recovery-key';
 import { forgetStationKey, keyOpensDatabase, readRenewKeyFile, removeRenewalCopy, removeRenewKeyFile, renewalAbandonedError, renewalInterruptedError, renewalKey } from './key-renewal';
 
 /**
@@ -112,6 +115,11 @@ export interface OpenOptions {
    * lui, un tel espace est refusé `WORKSPACE_NOT_PROTECTED` et rien n'est modifié.
    */
   protectWithPassword?: string;
+  /**
+   * Feuille de secours recopiée (D-485) : elle ouvre la clé de l'espace à la place du mot de passe, même si ce poste garde la clé.
+   * Vérifiée avant de toucher au verrou ; rien n'est gardé sur ce poste.
+   */
+  recovery?: RecoverySecret;
 }
 
 /**
@@ -439,7 +447,8 @@ export class WorkspaceManager {
       }
       // FSE-01 (audit du 21/12/2026) : reprise du verrou d'un autre poste. La clé est vérifiée AVANT de toucher à ce verrou :
       // un mot de passe manquant ou faux est demandé sans que l'autre poste perde son verrou (lecture seule, rien n'est écrit).
-      if (opts.takeOverLock) precheckWorkspaceKey(directory, paths.db, this.opts.keys, opts.password);
+      if (opts.recovery) openWithRecoverySecret(directory, paths.db, manifest.id, opts.recovery);
+      else if (opts.takeOverLock) precheckWorkspaceKey(directory, paths.db, this.opts.keys, opts.password);
       lock = WorkspaceLock.acquire(paths.lock, this.opts.appVersion, this.now(), {
         ...this.lockIdentity(actor),
         ...(opts.takeOverLock ? { takeOver: opts.takeOverLock } : {}),
@@ -469,8 +478,10 @@ export class WorkspaceManager {
       // ne retrouve pas la clé non plus.
       let keyFile: WorkspaceKeyFile | null;
       let unreadableKeyFile: unknown = null;
+      // Relu une fois le verrou pris : un autre poste a pu renouveler la clé depuis la première vérification.
+      const recovered: RecoveredKey | null = opts.recovery ? openWithRecoverySecret(directory, paths.db, manifest.id, opts.recovery) : null;
       try {
-        keyFile = readKeyFile(directory);
+        keyFile = recovered ? recovered.file : readKeyFile(directory);
       } catch (e) {
         // Exemplaire illisible pour l'instant (antivirus, accès) : jamais recréé par-dessus, l'ouverture est à refaire.
         if (!PosError.is(e) || e.code !== 'WORKSPACE_INVALID' || (e.details as { keyFileUnreadable?: unknown } | undefined)?.keyFileUnreadable) throw e;
@@ -507,7 +518,12 @@ export class WorkspaceManager {
           recreatedKeyFile = true;
         }
       }
-      if (recreatedKeyFile && keyFile) {
+      if (recovered) {
+        key = recovered.key;
+        keepKey = true;
+        renewal = readRenewKeyFile(directory);
+        replacedKeyId = recovered.replacedKeyId;
+      } else if (recreatedKeyFile && keyFile) {
         // Clé déjà écrite sur ce poste (seules celles-là sont essayées) : rien à garder de plus.
         key = this.opts.keys.get(keyFile.keyId)!.key;
       } else if (keyFile) {
@@ -587,7 +603,9 @@ export class WorkspaceManager {
         // Clé ouverte par le mot de passe : gardée maintenant qu'elle ouvre la base, écrite sur ce poste seulement si la
         // case « Se souvenir sur ce poste » est cochée (sinon en mémoire jusqu'à la fermeture de l'espace).
         if (keepKey && keyFile) {
-          keepWorkspaceKey(this.opts.keys, keyFile, key, opts.rememberOnStation === true);
+          // Feuille de secours : jamais écrite sur ce poste, même sans mot de passe ; un nouveau mot de passe est demandé aussitôt.
+          if (recovered) this.opts.keys.hold(keyFile.keyId, key);
+          else keepWorkspaceKey(this.opts.keys, keyFile, key, opts.rememberOnStation === true);
           if (!this.opts.keys.remembered(keyFile.keyId)) heldKeyId = keyFile.keyId;
         }
         // Fichier de clé de la conversion interrompue : il ouvre la base, il devient définitif.
@@ -648,25 +666,35 @@ export class WorkspaceManager {
       // Jamais bloquant pour une simple remise en état (dossier en lecture seule : retentée à la prochaine ouverture) ; une
       // recréation impossible laisse l'espace sans fichier de clé : refus, la sauvegarde ne pourrait pas emporter la clé.
       let keyRewritten: 'main' | 'copy' | null = null;
+      // D-485 : la clé de secours du fichier est celle de la base, ou y est remise ; `differed` : modifiée hors de l'application.
+      let recovery: ReconciledRecovery | null = null;
       if (keyFile) {
         try {
-          keyRewritten = repairKeyFiles(directory, keyFile, this.now());
+          recovery = reconcileRecovery(db, keyFile, key, manifest.id);
+          keyRewritten = repairKeyFiles(directory, recovery.file, this.now());
         } catch (e) {
           if (recreatedKeyFile) throw e;
           keyRewritten = null;
+        }
+        // Rien n'est noté dans la base tant que le fichier de clé (retenu, non réécrit) ne porte pas cette clé de secours ; une copie de
+        // secours seule en échec ne gêne pas.
+        if (recovery?.changed) {
+          const main = keyFileCopies(directory).main;
+          if (main.state !== 'ok' || JSON.stringify(main.file) !== JSON.stringify(recovery.file)) recovery = null;
         }
       }
       // D-396 : fichier de clé d'un renouvellement. Adopté : retiré une fois le fichier de clé réécrit, avec l'ancienne clé
       // gardée sur ce poste ; abandonné avant sa bascule (la base s'ouvre avec le fichier de clé) : retiré, avec sa clé.
       // Jamais bloquant : refait à la prochaine ouverture.
+      // Jamais retiré tant que le fichier de clé lui-même ne porte pas la clé qui ouvre la base : ce serait en perdre le seul exemplaire.
       if (renewal && keyFile) {
         try {
-          if (replacedKeyId !== null) {
-            if (readKeyFile(directory)?.keyId === keyFile.keyId) {
-              removeRenewKeyFile(directory);
-              forgetStationKey(this.opts.keys, replacedKeyId);
-            }
-          } else {
+          const main = keyFileCopies(directory).main;
+          const settled = main.state === 'ok' && main.file.keyId === keyFile.keyId;
+          if (settled && replacedKeyId !== null) {
+            removeRenewKeyFile(directory);
+            forgetStationKey(this.opts.keys, replacedKeyId);
+          } else if (settled) {
             if (renewal.keyId !== keyFile.keyId) forgetStationKey(this.opts.keys, renewal.keyId);
             removeRenewKeyFile(directory);
           }
@@ -743,6 +771,35 @@ export class WorkspaceManager {
           });
         }
       });
+      const rewritten = recovery?.changed ? recovery : null;
+      const recoveryDiffered = recovery?.differed === true && !recreatedKeyFile;
+      if (rewritten) {
+        session.tx(() => {
+          storeRecoveryReference(database, rewritten.sheet, rewritten.file);
+          if (!recoveryDiffered) return;
+          session.record({
+            projectId: null,
+            entityKind: 'workspace',
+            entityId: session.info.id,
+            action: 'recovery_key_restored',
+            data: { summary: 'Clé de secours du fichier de clé différente de celle de l’espace (fichier modifié hors de l’application, ou enregistrement interrompu) : refusée, et remise d’après l’espace' },
+          });
+        });
+        session.recoveryRestored = recoveryDiffered;
+      }
+      if (opts.recovery) {
+        const used = recoveryMark(opts.recovery.publicKey);
+        session.openedWithRecovery = used;
+        session.tx(() =>
+          session.record({
+            projectId: null,
+            entityKind: 'workspace',
+            entityId: session.info.id,
+            action: 'recovery_key_used',
+            data: { summary: `Espace ouvert avec sa clé de secours (feuille ${used})` },
+          }),
+        );
+      }
       if (replacedKeyId !== null) {
         session.tx(() =>
           session.record({
@@ -753,7 +810,7 @@ export class WorkspaceManager {
             data: { summary: 'Renouvellement de la clé de l’espace interrompu, terminé à l’ouverture : le fichier de clé neuf ouvre la base' },
           }),
         );
-      } else if (recreatedKeyFile || keyRewritten === 'main') {
+      } else if (recreatedKeyFile || (keyRewritten === 'main' && !rewritten)) {
         session.tx(() =>
           session.record({
             projectId: null,

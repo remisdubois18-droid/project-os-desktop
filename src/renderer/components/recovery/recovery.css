@@ -1,0 +1,25 @@
+@layer ecrans {
+/* Clé de secours à imprimer (D-485) : feuille affichée et imprimée, saisie des mots recopiés. */
+.recovery-sheet { border: 1px solid var(--border-strong); border-radius: var(--radius); padding: var(--space-4); margin: var(--space-3) 0; }
+.recovery-sheet h3 { margin-top: 0; }
+.recovery-sheet-facts { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); margin: 0 0 var(--space-3); }
+.recovery-sheet-facts > div { display: flex; gap: var(--space-1); }
+.recovery-sheet-facts dt::after { content: ' :'; }
+.recovery-sheet-facts dd { margin: 0; font-weight: var(--weight-strong); overflow-wrap: anywhere; }
+/* Les mots ne se copient pas : ni sélection, ni presse-papiers. */
+.recovery-words { user-select: none; list-style: none; margin: 0 0 var(--space-3); padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(11em, 100%), 1fr)); gap: var(--space-2) var(--space-4); font-size: var(--size-lead); }
+.recovery-words li { display: flex; gap: var(--space-2); border-bottom: 1px solid var(--border); padding-bottom: var(--space-1); }
+.recovery-words li > span { min-width: 1.8em; text-align: right; }
+.recovery-words strong { letter-spacing: 0.02em; }
+.recovery-inputs { border: 0; margin: 0 0 var(--space-3); padding: 0; min-width: 0; }
+.recovery-inputs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(10em, 100%), 1fr)); gap: 0 var(--space-3); }
+.recovery-inputs-grid input { width: 100%; min-width: 0; }
+.recovery-offer { margin: var(--space-3) var(--space-4) 0; }
+.recovery-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+
+@media print {
+  .recovery-sheet[data-print-active] { border: 0; font-size: 12pt; }
+  .recovery-sheet[data-print-active] .recovery-words { grid-template-columns: repeat(3, 1fr); font-size: 14pt; gap: 5mm 6mm; }
+  .recovery-sheet[data-print-active] .recovery-words li { break-inside: avoid; }
+}
+}
