@@ -556,6 +556,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   intact. Après une coupure, vous pouvez enregistrer de nouveau sous le même nom.
 - Serveur de fichiers muet : la liste des projets, les réunions et la fermeture de Project OS n’attendent plus le contrôle du dossier
   d’un projet. Ce dossier est dit « ne répond pas », puis redevient joignable sans relancer l’application.
+- Temps passés : « moi » est votre fiche de la liste des personnes, comme dans Mon travail, même si elle ne porte pas le nom de votre profil.
+- Export anonymisé : l’identifiant d’un ancien profil gardé par une automatisation ou par les jours de travail est remplacé lui aussi.
 
 ## 0.9.0
 

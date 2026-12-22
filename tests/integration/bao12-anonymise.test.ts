@@ -8,6 +8,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { newId } from '../../src/core/domain/ids';
 import { decryptPayload } from '../../src/backend/modules/backup/crypto';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { NOMS, methodeEssai } from '../fixtures/bao12/methode';
@@ -84,4 +85,29 @@ describe('export anonymisé et parties prenantes', () => {
     expect(raw).toMatch(/Appeler Personne \d+/);
   });
 
+  it('identifiant d’un ancien profil gardé par une automatisation ou des jours de travail : remplacé partout, la même personne partout', async () => {
+    const { app, projectId, exporter } = await espace();
+    const ancien = newId();
+    const { db } = app.requireSession();
+    const at = '2026-11-02T08:00:00.000Z';
+    db.run(
+      `INSERT INTO automation_runs (id, project_id, source_kind, source_id, status, started_at, started_by, started_account, started_station)
+       VALUES (?, ?, 'button', 'b', 'done', ?, 'Ancien Profil', ?, 'poste')`,
+      newId(), projectId, at, ancien,
+    );
+    db.run(
+      'INSERT INTO automation_due_occurrences (id, project_id, series, card, next_card, due_on, undone, created_at, created_by, account) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?)',
+      newId(), projectId, 's', 'c', 'n', '2026-11-02', at, 'Ancien Profil', ancien,
+    );
+    db.run('INSERT INTO workcal_people (id, name, account, updated_at, updated_by) VALUES (?, ?, ?, ?, ?)', `a:${ancien}`, 'Ancien Profil', ancien, at, 'Ancien Profil');
+    expect((await exporter('complet.json', false)).raw).toContain(ancien);
+    const { raw } = await exporter('anonyme.json', true);
+    expect(raw).not.toContain(ancien);
+    expect(raw).not.toContain('Ancien Profil');
+    const tables = (JSON.parse(raw) as { tables: { name: string; rows: Record<string, unknown>[] }[] }).tables;
+    const lu = (table: string, colonne: string) => tables.find((t) => t.name === table)!.rows[0]![colonne];
+    const personnes = [lu('automation_runs', 'started_account'), lu('automation_due_occurrences', 'account'), lu('workcal_people', 'account')];
+    expect(personnes[0]).toMatch(/^Personne \d+$/);
+    expect(new Set(personnes).size).toBe(1);
+  });
 });

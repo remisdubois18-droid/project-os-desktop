@@ -114,7 +114,7 @@ const unknownItem = (): PosError => new PosError('NOT_FOUND', UNKNOWN_ITEM);
 const unknownProject = (): PosError => new PosError('NOT_FOUND', UNKNOWN_PROJECT);
 const NOT_CONFIGURED = 'La méthode de ce projet ne configure pas la charge : aucun temps ne se saisit.';
 const NO_PERSON =
-  'Aucune fiche de la liste des personnes ne porte le nom de votre profil. Inscrivez-vous dans cette liste, ou choisissez la personne dont vous saisissez les temps.';
+  'Aucune fiche de la liste des personnes n’est marquée « moi » ni ne porte le nom de votre profil. Inscrivez-vous dans cette liste, ou choisissez la personne dont vous saisissez les temps.';
 
 const toEntry = (r: EntryRow): TimeEntry => ({ itemId: r.item_id, personId: r.person_id, day: r.day, quantity: r.quantity, unit: r.unit });
 const toEstimate = (r: RemainingRow): RemainingEstimate => ({ itemId: r.item_id, remaining: r.remaining, unit: r.unit, estimatedAt: r.updated_at, estimatedBy: r.updated_by });
@@ -127,9 +127,9 @@ export class TimesheetsService {
     return this.s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory();
   }
 
-  /** La fiche de la liste qui porte le nom du profil du poste, à l'écriture exacte (`sameName`). `null` : aucune ; rien n'est créé en silence. */
+  /** La fiche « moi » (D-319), comme dans le reste de l'application ; sans fiche marquée, celle qui porte le nom exact du profil. `null` : aucune, rien n'est créé. */
   private selfOf(dir: PeopleDirectory): PersonEntry | null {
-    return dir.people.find((p) => sameName(p.name, this.s.actor.name)) ?? null;
+    return dir.people.find((p) => p.me) ?? dir.people.find((p) => sameName(p.name, this.s.actor.name)) ?? null;
   }
 
   /** Projet et ses éléments vivants. Chaque ligne est relue une à une (`readRow`) : un élément illisible est écarté sans bloquer les autres. */
@@ -431,7 +431,7 @@ export class TimesheetsService {
       let person: PersonEntry;
       if (personId === undefined) {
         if (!self) throw new PosError('FORBIDDEN', NO_PERSON);
-        // La grille affichée était celle d'une personne : si le nom du profil désigne maintenant une autre fiche, rien n'est écrit.
+        // La grille affichée était celle d'une personne : si « moi » désigne maintenant une autre fiche, rien n'est écrit.
         if (expectedSelf !== undefined && expectedSelf !== self.id) {
           throw new PosError('CONFLICT', 'La feuille affichée était celle d’une autre personne que vous : rien n’a été enregistré. Rechargez la feuille de temps.');
         }
