@@ -76,6 +76,10 @@ describe('copie de secours d’une saisie de réunion (SAP-01)', () => {
     // Une copie vide est une vraie saisie (texte effacé sans enregistrer) : gardée telle quelle.
     expect(await call('meetings.saveRecovery', { key: `notes:${pointId}`, value: '' })).toMatchObject({ value: '' });
     expect(await call('meetings.recovery', { key: `notes:${pointId}` })).toMatchObject({ value: '' });
+    // Reprise d'une copie d'une version précédente : gardée à la date de sa saisie ; une date à venir devient « maintenant ».
+    const reprise = { key: `notes:${pointId}`, value: '' };
+    expect(await call('meetings.saveRecovery', { ...reprise, at: '2026-12-01T08:00:00.000Z' })).toMatchObject({ at: '2026-12-01T08:00:00.000Z' });
+    expect((await call('meetings.saveRecovery', { ...reprise, at: '2999-01-01T00:00:00.000Z' })).at < '2999').toBe(true);
     // Rattachée à la réunion, même pour la clé d'un point.
     expect(db().all<{ copy_key: string; meeting_id: string }>('SELECT copy_key, meeting_id FROM meeting_unsaved_copies ORDER BY copy_key')).toEqual([
       { copy_key: `general:${meetingId}`, meeting_id: meetingId },
@@ -141,6 +145,17 @@ describe('copie de secours d’une saisie de réunion (SAP-01)', () => {
     expect(await call('meetings.recovery', { key: `general:${meetingId}` })).toMatchObject({ value: GENERAL });
     expect(await call('meetings.saveRecovery', { key: `general:${meetingId}`, value: null })).toBeNull();
     expect(await call('meetings.recovery', { key: `general:${meetingId}` })).toBeNull();
+  });
+
+  it('refus : projet rendu depuis ce poste ; l’écran ne pourrait plus proposer la copie', async () => {
+    db().run(
+      `INSERT INTO project_relays (id, project_id, role, kind, state, closed_reason, offer_id, opened_at, closed_at)
+       VALUES ('r1', ?, 'holds', 'lend', 'closed', 'handed_back', 'o1', '2026-12-01T08:00:00.000Z', '2026-12-02T08:00:00.000Z')`,
+      projectId,
+    );
+    expect((await call('meetings.get', { meetingId })).editable.content).toBe(false);
+    await expect(call('meetings.saveRecovery', { key: `general:${meetingId}`, value: GENERAL })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(await call('meetings.saveRecovery', { key: `general:${meetingId}`, value: null })).toBeNull();
   });
 
   it('point retiré de l’ordre du jour : sa copie, sans objet, est effacée à la lecture', async () => {

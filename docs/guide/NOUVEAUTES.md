@@ -341,10 +341,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   effacée (le nombre se change ; les réglages déjà faits ne changent pas).
 - Réunions : une note ou une correction du compte rendu tapée sans être enregistrée n’est plus copiée en clair dans les
   fichiers du navigateur de l’application ; sa copie de secours est gardée dans l’espace chiffré et toujours proposée à la
-  reprise. Les copies laissées par une version précédente sont reprises dans l’espace dès qu’une réunion de cet espace est
-  ouverte. Leur texte disparaît des fichiers de l’application au démarrage suivant, quand toutes ont été reprises. Celles
-  d’un projet clôturé, d’une réunion annulée ou supprimée, ou d’un espace pas rouvert attendent, encore lisibles. Tant
-  qu’il en reste une, rien n’est effacé.
+  reprise. Les copies laissées par une version précédente sont reprises dès l’ouverture de leur espace. Un encadré montre
+  celles qui ne peuvent pas l’être (réunion annulée ou supprimée, projet clôturé, autre espace) : vous les copiez ou les
+  supprimez une à une. Quand il n’en reste aucune, leur texte disparaît des fichiers de l’application au démarrage suivant.
 - Envoi à une IA en ligne : les mentions de santé (« arrêt maladie », « handicap », « hospitalisation »…) et les mots de
   passe ou clés annoncés (« mot de passe : … ») sont remplacés par des étiquettes (« Santé 1 », « Secret 1 ») avant
   l’envoi, comptés à l’aperçu et remis en clair dans la réponse sur ce poste.
