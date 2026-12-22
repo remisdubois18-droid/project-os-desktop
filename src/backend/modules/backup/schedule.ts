@@ -1378,7 +1378,7 @@ export class ScheduleRunner {
           noncePrefix: header.cipher.noncePrefix,
           ...(absent ? { absent } : {}),
         };
-        noteSavedFolders(this.reminders(), s, folderReport(s.db, absent, info.createdAt).folders);
+        if (!s.isClosed) noteSavedFolders(this.reminders(), s, folderReport(s.db, absent, info.createdAt).folders);
         const end = this.now().toISOString();
         const saved = this.writeState(s, entry, (st) => ({
           lastSuccessAt: end,
