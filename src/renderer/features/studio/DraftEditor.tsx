@@ -18,6 +18,7 @@ import { simulateMethod, type SimulationReport } from '../../../core/studio/simu
 import type { ApiParams } from '../../../core/contracts/api';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { typingRecord } from '../../components/typing-record';
 import { Badge, Button, ErrorBanner, Modal, Spinner, TabGroups, Tabs } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { reconcileCriticality, setCriticality } from '../../../core/studio/criticality';
@@ -702,7 +703,7 @@ export function DraftEditor({
   const removingCitations = removing ? stepCitations(def, removing) : null;
 
   return (
-    <div className="page studio-editor">
+    <div className="page studio-editor" {...typingRecord('method', `${methodKey}@${version}`)}>
       <header className="page-header" ref={barRef}>
         <div>
           <h1>

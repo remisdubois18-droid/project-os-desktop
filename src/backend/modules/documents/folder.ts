@@ -24,7 +24,8 @@ import { MOUNT_ADVICE, mountLabelOf, mountPermitted } from '../../workspace/moun
 import { TEMP_SUFFIX, copyFileAtomic, removeQuietly } from '../../util/files';
 import { sha256Fd } from '../../util/hash';
 import { isPlacePart, placeReads, walkPlaceSync, type PlaceLevel, type PlaceReads } from '../../util/place';
-import { isWithinDirectory } from '../../util/paths';
+import { isWithinDirectory, realPathOf } from '../../util/paths';
+import { refuseProjectFolderOverlap } from '../../workspace/project-folders';
 import { refuseBroadFolder } from '../../util/system-folders';
 import { PROJECT_FILES_DIR } from '../../../core/contracts/project-file';
 import { UUID_PATTERN } from '../../../core/domain/ids';
@@ -864,6 +865,8 @@ export async function changeFolder(input: ChangeFolderInput): Promise<DocumentsF
     }
     const reason = await probeFolder(target);
     if (reason !== null) throw new PosError('VALIDATION', `${reason} Le réglage n’a pas été modifié.`, { folder: target });
+    // D-485 : jamais le dossier d'un projet, ni un dossier qui le recoupe.
+    refuseProjectFolderOverlap(db, [target, realPathOf(target)]);
   }
   const from = documentsRoot(db, workspaceDir);
   const to = target ?? join(workspaceDir, ...DOCUMENTS_DIR.split('/'));

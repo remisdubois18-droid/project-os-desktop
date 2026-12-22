@@ -147,6 +147,12 @@ transcription livré vérifié, 129 parcours refusés sur 919 sur l'application 
 chemin refusé, un par un, par la confirmation du produit ; les parcours refusés se rejouent sans Windows avec
 `PROJECT_OS_E2E_COMME_INSTALLE=1` (profil simulé, règle des chemins entière).
 
+Second passage le 22/12 (51112944383, version 02680c05f, avant les demandes 183 à 185) : installation, transcription par le
+moteur livré, fusibles et désinstallation réussis ; 930 parcours verts, 74 ignorés avec leur motif, 2 refusés ; seconde passe
+avec LibreOffice : 15 verts, 1 ignoré. Les deux refus, confiés au fil des corrections d'écran : une phrase de 29 mots dans
+« Types de fichiers lus » sur un poste sans Office ni LibreOffice ; un essai du verrouillage qui lit, sous Windows, un fichier
+du profil tenu par l'application. Un passage de contrôle reste à faire sur l'ensemble assemblé.
+
 ## Gestes et décisions réservés au propriétaire
 
 - Réglages de GitHub : protéger `main` (statuts exigés, base à jour ou file de fusion, pas de poussée forcée) —
@@ -221,11 +227,14 @@ ensemble sur une branche d'intégration, vérifiée par GitHub avant fusion) :
 | n° 175 | Composants tiers, licences et avis de mise à jour (EFC-06, 07, 09, 13, SAP-14, Dependabot 146 à 148) | Fusionnée le 22/12 par la demande 177 (5b9b6e1) | D-482, D-483 (LibreOffice et eSpeak NG retirés, choix du propriétaire) |
 | n° 178 | Fiche d'un élément : tout s'enregistre seul (ERG-07) | Fusionnée le 22/12 par la demande 180 (99899410b), relue par la coordination (notification d'une saisie perdue sans contenu quand l'espace est fermé) | D-478 |
 | n° 179 | Aide des essais de l'application installée, téléchargement borné de LibreOffice, trois consignes | Fusionnée le 22/12 (c931d56) | aucune |
-| n° 181 | Vérification des corrections : `VERIFICATION.md` et trois essais qui montrent V-01 à V-03 | Assemblée le 22/12 avec les deux consignes `corrections-donnees` et `corrections-ecrans` | aucune |
-| n° 167 | Étude « Espace de travail et dossiers de projet », avec les réponses du propriétaire | Assemblée le 22/12 ; aucun code | D-485 |
-| n° 183 | Accessibilité : grand zoom, repères, clavier, taille du texte (DSA-01 à 05, 08 à 12, 14 à 17, 23 ; ERG-04, 18) | Assemblée le 22/12, relue par la coordination (code, écrans à 100, 150, 200 et 400 %). Conformité non déclarée : contrôle RGAA et lecteur d'écran à faire par une personne | D-484 |
-| n° 184 | Défauts sérieux de la vérification (V-01, V-02, V-03, V-09, essai de V-22) | Assemblée le 22/12, code relu en entier par la coordination. Non essayé sur un vrai partage réseau | D-486 |
-| n° 185 | Défauts d'écran et de parcours de la vérification (V-05, 06, 10, 12, 14 à 22) | Assemblée le 22/12, code relu en entier par la coordination. Non essayé sur un vrai Windows | aucune |
+| n° 181 | Vérification des corrections : `VERIFICATION.md` et trois essais qui montrent V-01 à V-03 | Fusionnée le 22/12 par la demande 182 (059e039fa) avec les deux consignes `corrections-donnees` et `corrections-ecrans` | aucune |
+| n° 167 | Étude « Espace de travail et dossiers de projet », avec les réponses du propriétaire | Fusionnée le 22/12 par la demande 182 (059e039fa) ; aucun code | D-485 |
+| n° 183 | Accessibilité : grand zoom, repères, clavier, taille du texte (DSA-01 à 05, 08 à 12, 14 à 17, 23 ; ERG-04, 18) | Fusionnée le 22/12 par la demande 182 (059e039fa), relue par la coordination (code, écrans à 100, 150, 200 et 400 %). Conformité non déclarée : contrôle RGAA et lecteur d'écran à faire par une personne | D-484 |
+| n° 184 | Défauts sérieux de la vérification (V-01, V-02, V-03, V-09, essai de V-22) | Fusionnée le 22/12 par la demande 182 (059e039fa), code relu en entier par la coordination. Non essayé sur un vrai partage réseau | D-486 |
+| n° 185 | Défauts d'écran et de parcours de la vérification (V-05, 06, 10, 12, 14 à 22) | Fusionnée le 22/12 par la demande 182 (059e039fa), code relu en entier par la coordination. Non essayé sur un vrai Windows | aucune |
+| n° 185, suite | Deux refus du passage Windows 51112944383 : phrases du convertisseur absent, fichiers tenus relus application fermée | Assemblée le 22/12, relue ; à confirmer par le prochain passage Windows | aucune |
+| n° 187 | Données et sauvegardes (V-04, 07, 08, 11, 13, essais de V-22, suite de V-09) | Assemblée le 22/12, code relu en entier par la coordination. Non essayé sur un vrai Windows ni sur un vrai partage réseau | D-487 |
+| n° 186, étape A | Dossier propre à un projet : contrat, fiche d'identité, états, choix et reprise du dossier, sans écran | Assemblée le 22/12, code relu en entier, contrat accepté ; l'étape B continue sur la même demande | D-485 |
 
 Vague 2, réglages d'assemblage faits par la coordination : guide de la sauvegarde (12 caractères de la n° 150 et
 « garder les 10 dernières » de la n° 154 réunis, sans trace de conception, D-466) ; `BackupPage.tsx` (contrôle du mot de

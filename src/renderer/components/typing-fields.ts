@@ -1,5 +1,6 @@
 /** Champs de la page suivis pour le verrouillage de l'espace (FDP-04) : lesquels, comment les nommer et les lire. */
 import type { FieldKind, FieldSaving, TrackedField } from './typing-ledger';
+import { typingRecordAt } from './typing-record';
 
 /** Rien à garder : boutons, recherche et filtres (relancés d'un geste, jamais enregistrés). */
 const IGNORED_TYPES = new Set(['search', 'button', 'submit', 'reset', 'hidden', 'image']);
@@ -101,12 +102,14 @@ export function trackedField(el: HTMLElement): TrackedField {
   if (kind === 'secret') secrets.add(el);
   // Noté dès maintenant : un éditeur remplacé (texte mis en forme, puis texte avec ses marques) quitte la page, son cadre reste.
   const frame = savingFrame(el);
+  const record = typingRecordAt(el);
   return {
     // Une case ou un bouton radio garde son identité par l'élément : plusieurs partagent parfois le même groupe.
     id: frame?.dataset.typingControl ?? el.id,
     kind,
     inDialog: dialog !== null,
     label: () => (el.isConnected ? (choice ? legendOf(el) || 'Choix' : labelOf(el)) : label),
+    about: () => (el.isConnected ? typingRecordAt(el) : record),
     connected: () => el.isConnected,
     present: () => el.isConnected || dialog?.isConnected === true,
     awaitsButton: () => awaitsButton(el),
