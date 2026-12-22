@@ -89,6 +89,8 @@ projet. Modèle et effort selon la grille de `CLAUDE.md` ; « Opus » veut dire 
 | `accessibilite` | Accessibilité | DSA-01 à 05, 08 à 12, 14 à 17, 23 ; ERG-04, 18 ; ouvert après `verification-corrections` | Opus 5.6, moyen | Développement courant sur plusieurs écrans |
 | `apparence` | Apparence et cohérence visuelle | DSA-06, 07, 13, 18, 19, 21, 22 ; ERG-13, 21 ; NOV-20 ; STU-19 ; RCI-12 ; en même temps qu'Accessibilité | Opus 5.6, moyen | Feuilles de style seules, sans données |
 | `qualite-code-2` | Qualité du code, suite | RCI-04, 06 à 11 ; RCD-06, 11, 14, 15, 20 ; FSE-05 ; en trois tranches | Opus 5.6, élevé | Retrait de code et lectures communes à tous les écrans |
+| `restes-securite` | Restes de l'audit : sécurité et essais jamais joués | V-21 (empreintes de Java et du moteur de transcription, WebRTC en TCP) ; FDP-12 en proposition ; EFC-04 | Opus 5.6, élevé | Sécurité de ce qui est lancé sur le poste |
+| `documents-types` | Restes de l'audit : documents types utiles dès la première fois | NOV-01 point 5, STU-08 pour la Méthode par phases, deux textes de V-21 | Opus 5.6, moyen | Règles métier et méthode fournie, sans changement de structure |
 
 Fichiers séparés entre ces chantiers : voir la section « Fichiers » de chaque consigne. Ordre d'intégration prévu :
 `fiches-vues`, `methodes-format-2`, première demande de `mots-messages`, `outils-rgpd`, `verrouillage`, puis la seconde
@@ -113,13 +115,12 @@ Journal du 22/12/2026 (heure universelle), un fil du projet par chantier :
 | `dossiers-projet-1`, `essai-dossier-partage` | un fil chacun | 18 h 02 | 1605a58e3 et 432ed8df1 |
 | `cle-secours` | session_01FeHsbjdKd4WgjiUQSDHwrp | 18 h 53 | 4b29c8982 |
 | `etat-depose` | un fil | 20 h 01 | 9dd5e1af2 |
+| `restes-securite`, `documents-types` | un fil chacun, ouverture demandée | 20 h 03 | dernière révision de la demande 193 |
 
 Résultat de la vérification (demande 181, `VERIFICATION.md`) : 120 lignes contrôlées, 82 réglées, 27 en partie, 1 non réglée
 (STU-04), 8 écartées par décision, 2 confiées ailleurs. Défauts trouvés V-01 à V-23, répartis entre `corrections-verification`
-(V-01 à 03, 09), `corrections-donnees` et `corrections-ecrans`. Restent sans chantier, à reprendre à la clôture : contrôle
-d'empreinte de Java et du moteur de transcription, WebRTC en TCP, texte « [Valeur absente] » dans les documents produits (NOV-01
-point 5), modèles de la Méthode par phases (STU-08), lecture d'une extension limitée à un projet (FDP-12), essais jamais joués
-dans le contrôle bloquant (EFC-04), et l'ancien titre encore nommé quand on supprime une fiche aussitôt après l'avoir renommée (demande 185,
+(V-01 à 03, 09), `corrections-donnees` et `corrections-ecrans`. Les restes sans chantier ont le leur depuis le 22/12 au soir :
+`restes-securite` et `documents-types`. Reste l'ancien titre encore nommé quand on supprime une fiche aussitôt après l'avoir renommée (demande 185,
 confié à `qualite-code-2`). Relevé par la demande 184 et confié à `corrections-donnees` : sur un poste dont l'espace a été
 repris, « Sauvegarder » dit un échec alors que l'archive est bonne, et le réglage de la sauvegarde programmée change avant le refus. À refaire aussi à la clôture, une fois l'apparence
 intégrée : les captures du guide (elles montrent encore l'ancienne barre du haut).
