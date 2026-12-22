@@ -46,7 +46,7 @@ function argvOf(line: string): string[] {
     const c = line[i]!;
     if (c === '\\') {
       let n = 0;
-      while (line[i] === '\\') (n++, i++);
+      for (; line[i] === '\\'; i++) n++;
       if (line[i] === '"') {
         cur += '\\'.repeat(Math.floor(n / 2));
         if (n % 2) cur += '"';

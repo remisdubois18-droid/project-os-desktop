@@ -227,7 +227,7 @@ describe('BAO-4 étape 3 : grille dépliée', () => {
     const noSelf = (p: ProjectWeek): ProjectWeek => ({ ...p, week: { ...p.week, self: null, person: null, people: [] } });
     const html = view(all([noSelf(alpha()), noSelf(beta())], { self: null }));
     expect(html).not.toContain('<table');
-    expect(html.match(/Aucune personne de la liste des personnes ne porte le nom de votre profil/g)?.length).toBe(1);
+    expect(html.match(/n’est marquée « moi » ni ne porte le nom de votre profil/g)?.length).toBe(1);
     expect(html).not.toContain('Enregistrer la semaine');
   });
 
