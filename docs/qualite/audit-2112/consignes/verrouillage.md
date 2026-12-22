@@ -4,7 +4,7 @@ Suite de l'audit complet du 21/12/2026. Chantier lancé par la coordination le 2
 
 - Code du chantier : `verrouillage` · lots suivants
 - Branche : `claude/audit2112-verrouillage`, partie de `main` à jour
-- Modèle et effort : Opus, effort élevé. Niveau 2, effort élevé : sécurité et risque de perdre une saisie en cours.
+- Modèle et effort : Opus 5.6, effort élevé. Niveau 2, effort élevé : sécurité et risque de perdre une saisie en cours.
 - But : Qu'un poste laissé ouvert ne donne pas accès à tout, sans jamais perdre ce que la personne était en train d'écrire.
 
 ## Ordre de travail
@@ -45,7 +45,7 @@ Partagés avec un autre chantier (zone limitée) :
 - Essais : ajoute ou mets à jour les essais de chaque correction, puis lance les contrôles (`npm run typecheck`, `lint`, `lint:boundaries`, `lint:taille`, `lint:docs`) et les essais des modules touchés. La suite Vitest complète tourne sur GitHub à chaque demande : inutile de la refaire en local. Pour un changement visible à l'écran, ajoute ou adapte un parcours `tests/e2e/` et lance-le dans l'application assemblée (`npm run build` puis `node scripts/run-e2e.mjs tests/e2e/<fichier>.spec.ts --trace off`, qui passe par un écran virtuel sous Linux). Une capture ou un essai simulé ne suffit pas.
 - Changement visible par la personne qui utilise l'application : une ligne en français simple dans `docs/guide/NOUVEAUTES.md`, à la fin de la section « 0.9.1 — en préparation » (les conflits de cette section seront réglés à l'intégration).
 - `docs/STATUS.md` : ne le modifie que si l'état d'un cas d'usage change.
-- Relecture : avant de conclure, fais relire ton différentiel complet par un sous-agent Opus distinct, qui n'a pas écrit le code (règle de `CLAUDE.md` pour les niveaux 2 et 3 qui touchent aux données, à la sécurité ou à l'architecture). Corrige ce qu'il trouve de fondé.
+- Relecture : avant de conclure, fais relire ton différentiel complet par un sous-agent Opus 5.6 distinct, qui n'a pas écrit le code (règle de `CLAUDE.md` pour les niveaux 2 et 3 qui touchent aux données, à la sécurité ou à l'architecture). Corrige ce qu'il trouve de fondé.
 - Livraison : pousse ta branche et ouvre **une demande de modification en brouillon** vers `main` (titre en français, corps qui suit le modèle du dépôt s'il existe). Ne la fusionne pas : l'intégration est faite par la coordination après relecture.
 - Quota : pas d'essai programmé ni récurrent, pas de passage complet répété sans raison, une seule relance d'un contrôle GitHub.
 - Numéro de décision : n'en prends pas toi-même ; la coordination les attribue à l'intégration (écris le texte proposé dans la demande).
