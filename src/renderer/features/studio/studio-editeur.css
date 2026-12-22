@@ -61,9 +61,5 @@
 /* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
 @layer apparence {
 .studio-editor > .page-header { margin: -28px -36px 14px; }
-/* Petite fenêtre ou grand zoom : `.page` n'a plus que 12 px en haut et 14 px sur les côtés (accessibilite.css). */
-@media (max-width: 720px) {
-  .studio-editor > .page-header { margin: -12px -14px 14px; padding: 12px 14px 10px; }
-}
 .studio-field.open { border-color: var(--primary); padding-bottom: 12px; }
 }
