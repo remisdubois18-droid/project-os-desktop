@@ -45,10 +45,10 @@ export function ExportPdfAction({ documentId, versionId, version, fileName, titl
   };
   return (
     <>
-      <Button size="sm" disabled={busy || !supported} onClick={() => void preview()} data-preview-pdf={version} title={supported ? 'PDF produit par LibreOffice (à installer à part, gratuit), montré dans son dossier pour être ouvert dans le lecteur de PDF du poste' : why}>
+      <Button size="sm" disabled={busy || !supported} onClick={() => void preview()} data-preview-pdf={version} title={supported ? 'PDF produit par Word, Excel, PowerPoint ou LibreOffice selon le poste, montré dans son dossier pour être ouvert dans le lecteur de PDF du poste' : why}>
         Aperçu fidèle (PDF)
       </Button>
-      <Button size="sm" disabled={busy || !supported} onClick={() => void exportTo()} data-export-pdf={version} title={supported ? 'Fichier PDF écrit par LibreOffice (à installer à part, gratuit) ; ce n’est pas une nouvelle version' : why}>
+      <Button size="sm" disabled={busy || !supported} onClick={() => void exportTo()} data-export-pdf={version} title={supported ? 'Fichier PDF écrit par Word, Excel, PowerPoint ou LibreOffice selon le poste ; ce n’est pas une nouvelle version' : why}>
         Exporter en PDF…
       </Button>
       {/\.docx$/i.test(fileName) && (

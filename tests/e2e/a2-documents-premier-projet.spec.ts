@@ -149,7 +149,7 @@ test('premier projet : onglet « Documents », ajout d’un PDF et d’une image
   await expect(dialog.getByRole('button', { name: 'Ajouter', exact: true })).toBeDisabled();
   // Ancien format : la phrase de conversion apparaît.
   await dialog.getByLabel('Fichier').fill(join(f.dir, 'ancien.doc'));
-  await expect(dialog.getByText('Ce fichier est dans un ancien format : il est converti avant d’être rangé, ce qui demande LibreOffice.')).toBeVisible();
+  await expect(dialog.getByText('Ce fichier est dans un ancien format : il est converti avant d’être rangé, ce qui demande Word, Excel, PowerPoint ou LibreOffice.')).toBeVisible();
   // Fichier absent : la phrase du service s'affiche, la fenêtre reste ouverte, la saisie est conservée, rien n'est créé.
   await dialog.getByLabel('Fichier').fill(join(f.dir, 'absent.pdf'));
   await dialog.getByLabel('Titre du document').fill('Absent');
@@ -270,8 +270,8 @@ async function voirWordGenere(page: Page): Promise<boolean> {
     await expect(numero).toHaveText(/^Page 1 sur \d+$/, { timeout: 90_000 });
     return true;
   }
-  // Sans LibreOffice dans le PATH, l'application peut quand même trouver un convertisseur (LibreOffice livré avec
-  // l'installateur complet, Word du poste) : la page s'affiche alors au lieu de l'aide (recette du PC du 18/12).
+  // Sans LibreOffice dans le PATH, l'application peut quand même trouver un convertisseur (LibreOffice
+  // installé dans son dossier habituel, Word du poste) : la page s'affiche alors au lieu de l'aide (recette du PC du 18/12).
   const aide = viewer(page).getByText('installez LibreOffice', { exact: false });
   await expect(numero.filter({ hasText: /^Page 1 sur \d+$/ }).or(aide)).toBeVisible({ timeout: 90_000 });
   return numero.filter({ hasText: /^Page 1 sur \d+$/ }).isVisible();

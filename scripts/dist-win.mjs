@@ -10,9 +10,12 @@
 // package.json inutilisable comme nom de fichier ne valent jamais acceptation ; un retrait qui résiste (installateur
 // verrouillé par l'antivirus) n'empêche pas de tenter l'autre fichier, bloque electron-builder s'il a lieu avant, et
 // n'est jamais annoncé comme réussi (« ne pas diffuser »).
+// La liste des composants livrés (EFC-06, audit du 21/12/2026) est copiée du paquet accepté à côté de l'installateur
+// (release/Project-OS-Setup-<version>.cdx.json) ; elle suit son sort : sans elle, l'installateur est retiré aussi.
 import { spawnSync } from 'node:child_process';
-import { readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, readFileSync, rmSync } from 'node:fs';
 import { isCompleteBuild, isEntryPoint, isRecetteBuild } from './check-package.mjs';
+import { COMPONENTS_FILE } from './composants-livres.mjs';
 import { DISTRIBUTED_VERSIONS } from './distributed-versions.mjs';
 
 export const UNPACKED = 'release/win-unpacked';
@@ -45,13 +48,14 @@ const cause = (result) => {
  *   run: (cmd: string, args: string[], env?: NodeJS.ProcessEnv) => { status: number | null, error?: unknown, signal?: string | null },
  *   probe: (cmd: string, args: string[]) => { status: number | null, error?: unknown, signal?: string | null },
  *   rm: typeof rmSync,
+ *   copy: (from: string, to: string) => void,
  *   readFile: (path: string) => string,
  *   error: (message: string) => void,
  *   platform: NodeJS.Platform,
  *   env: NodeJS.ProcessEnv,
  * }} fx effets et environnement
  */
-export function distWin({ run, probe, rm, readFile, error, platform, env: baseEnv }) {
+export function distWin({ run, probe, rm, copy, readFile, error, platform, env: baseEnv }) {
   // Version lue et contrôlée avant toute construction ou suppression : elle forme le nom des fichiers retirés (issue #8).
   let version;
   try {
@@ -80,7 +84,8 @@ export function distWin({ run, probe, rm, readFile, error, platform, env: baseEn
 
   // Installateur complet (D-334, `POS_DIST_COMPLET=1`) : nom distinct, pour ne jamais le confondre avec le léger.
   const variant = isCompleteBuild(baseEnv) ? '-complet' : '';
-  const installer = [`release/Project-OS-Setup-${version}${variant}.exe`, `release/Project-OS-Setup-${version}${variant}.exe.blockmap`];
+  const componentsCopy = `release/Project-OS-Setup-${version}${variant}.cdx.json`;
+  const installer = [`release/Project-OS-Setup-${version}${variant}.exe`, `release/Project-OS-Setup-${version}${variant}.exe.blockmap`, componentsCopy];
   // Chaque fichier est tenté, même si le précédent résiste (un .exe verrouillé ne doit pas empêcher de retirer son
   // .blockmap) ; chaque refus est signalé avec son exception. Rend `true` si les deux retraits ont réussi (issue #8).
   const removeInstaller = () => {
@@ -158,10 +163,14 @@ export function distWin({ run, probe, rm, readFile, error, platform, env: baseEn
       // l'installateur produit est retiré, pour qu'il ne soit jamais diffusé (MC26-COORD-P-6).
       launching = 'le lancement de l’inspection';
       r = run('node', ['scripts/check-package.mjs', UNPACKED]);
-      if (passed(r)) return 0;
+      uninspected = '';
+      if (passed(r)) {
+        launching = 'la copie de la liste des composants';
+        copy(`${UNPACKED}/resources/${COMPONENTS_FILE}`, componentsCopy);
+        return 0;
+      }
       code = failureCode(r);
       reason = 'le paquet a été refusé par l’inspection';
-      uninspected = '';
     }
   } catch (e) {
     // Exception synchrone du lancement (argument refusé par spawnSync…) : un échec, jamais une acceptation.
@@ -179,6 +188,7 @@ if (isEntryPoint(import.meta.url)) {
       run,
       probe: (cmd, args) => spawnSync(cmd, args, { encoding: 'utf8' }),
       rm: rmSync,
+      copy: copyFileSync,
       readFile: (path) => readFileSync(path, 'utf8'),
       error: (message) => console.error(message),
       platform: process.platform,

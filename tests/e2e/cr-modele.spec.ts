@@ -121,6 +121,6 @@ test('Léa : modèle de compte rendu importé, publié, Word créé avec le mod�
   // 4. PDF : proposé seulement si LibreOffice est présent ; sinon grisé, avec son message.
   const pdf = choice.getByLabel('Format avec le modèle').locator('option[value="pdf"]');
   const available = !(await pdf.isDisabled());
-  if (!available) await expect(version.getByText(/LibreOffice n’est pas installé/)).toBeVisible();
+  if (!available) await expect(version.getByText(/il faut Word ou LibreOffice/)).toBeVisible();
   await app.close();
 });

@@ -11,6 +11,7 @@ import type { UiApi } from '../../../core/contracts/api';
 import type { Migration } from '../../db/migrations';
 import type { BackendModule, Handlers } from '../types';
 import { UiService } from './service';
+import { discardUnsaved, keepUnsaved, unsavedCopies } from './unsaved';
 
 export const uiMigrations: Migration[] = [
   {
@@ -54,14 +55,32 @@ export const uiMigrations: Migration[] = [
       db.run("INSERT INTO ui_meta (key, value) VALUES ('installed_at', ?)", new Date().toISOString());
     },
   },
+  {
+    id: 'ui.0002_unsaved_copies',
+    description: 'Constat FDP-04 (audit du 21/12/2026) : saisies pas encore enregistrées, mises à l’abri avant le verrouillage — table propre au poste',
+    up(db) {
+      db.exec(`
+        CREATE TABLE ui_unsaved_copies (
+          id TEXT PRIMARY KEY,
+          project_id TEXT,
+          place TEXT NOT NULL,
+          route TEXT,
+          fields TEXT NOT NULL,
+          created_at TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];
 
 export const uiModule: BackendModule = {
   id: 'ui',
   migrations: uiMigrations,
-  replication: { stationTables: ['ui_station_preferences', 'ui_meta'], uncapturedMethods: ['ui.*'] },
+  replication: { stationTables: ['ui_station_preferences', 'ui_meta', 'ui_unsaved_copies'], uncapturedMethods: ['ui.*'] },
   // CORR-UI-PORTEE (D-114) : les préférences d'un compte ne sont servies qu'à ce compte ; la ligne `local` à personne.
   tableScopes: { ui_preferences: { kind: 'account', column: 'account_key', noAccountValues: ['local'] } },
+  /** Effacement définitif d'un projet (D-379) : ses saisies mises à l'abri partent avec lui. */
+  purgeProjectData: (session, projectId) => session.db.run('DELETE FROM ui_unsaved_copies WHERE project_id = ?', projectId).changes,
   createHandlers: (ctx): Handlers<keyof UiApi & string> => {
     const svc = () => new UiService(ctx);
     return {
@@ -72,6 +91,9 @@ export const uiModule: BackendModule = {
       'ui.listTemplates': () => svc().listTemplates(),
       'ui.setStationPreferences': (p) => svc().setStationPreferences(p.scope, p.data),
       'ui.publishTeamTemplate': (p) => svc().publishTeamTemplate(p),
+      'ui.keepUnsaved': (p) => keepUnsaved(ctx.requireSession(), p),
+      'ui.unsaved': () => unsavedCopies(ctx.requireSession()),
+      'ui.discardUnsaved': (p) => discardUnsaved(ctx.requireSession(), p.id),
       'ui.retireTeamTemplate': (p) => svc().retireTeamTemplate(p),
     };
   },

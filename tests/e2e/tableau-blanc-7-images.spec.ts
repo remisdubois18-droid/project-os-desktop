@@ -512,7 +512,7 @@ test('images d’un tableau blanc : PNG et JPEG collés avec leurs métadonnées
   // ===== Aucune requête hors du poste, aucune violation de politique, aucune erreur de console.
   const printed = requests.filter((u) => /^pos-print:\/\/document\/[0-9a-f-]{36}$/.test(u));
   expect(printed.length).toBeGreaterThanOrEqual(2);
-  const outside = requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u) && !printed.includes(u));
+  const outside = requests.filter((u) => !/^(app|data|blob|devtools|chrome-extension|about):/i.test(u) && !printed.includes(u));
   expect(outside).toEqual([]);
   expect(requests.filter((u) => /exemple\.invalid/.test(u))).toEqual([]);
   expect(await page.evaluate(() => (globalThis as unknown as { __csp: string[] }).__csp)).toEqual([]);

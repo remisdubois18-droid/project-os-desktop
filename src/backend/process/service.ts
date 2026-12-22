@@ -18,6 +18,7 @@ import type { HtmlPrinter } from '../app/print-gate';
 import { FileSecretStore } from '../app/secrets';
 import { stationCipher } from '../app/station-cipher';
 import { configureTechLog, logTech, watchUncaught } from '../app/tech-log';
+import type { LockReason } from '../app/workspace-lock';
 import { refusedSecrets, VaultManager } from '../app/vault';
 import { configureSqliteBinding } from '../db/sqlite';
 import { registerExtensionHost, type ExtensionHost, type HostCall, type HostReply, type HostRunOutcome, type HostRunRequest, type RunClock } from '../modules/extensions/host-port';
@@ -225,6 +226,12 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
   });
   peer.handle('reopenLast', async () => {
     const r = await need().reopenLast();
+    pushMirror();
+    return r;
+  });
+  peer.handle('lockReadiness', () => (app ? app.lockReadiness() : 'none'));
+  peer.handle<{ reason: LockReason }>('lockWorkspace', async ({ reason }) => {
+    const r = await need().lockWorkspace(reason);
     pushMirror();
     return r;
   });

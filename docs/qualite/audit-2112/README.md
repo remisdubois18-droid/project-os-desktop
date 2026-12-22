@@ -82,6 +82,7 @@ projet. Modèle et effort selon la grille de `CLAUDE.md` ; « Opus » veut dire 
 | `composants-tiers` | Composants tiers et mises à jour | EFC-06, EFC-09, EFC-13, SAP-14 ; EFC-07 en proposition ; Dependabot 146 à 148 | Opus 5.6, élevé | Intégrité de ce qui est livré |
 | `interface-app` | Interface servie par `app://` | SAP-11 | Opus 5.6, élevé | Sécurité, confiance de toutes les fenêtres |
 | `fiche-enregistrement` | Fiche d'un élément : tout s'enregistre seul | ERG-07 (D-478) ; ouvert après la fusion de la demande 170 | Opus 5.6, élevé | Risque de perdre ou d'écraser une saisie |
+| `verification-corrections` | Vérifier les corrections des vagues 1 à 3 déjà dans `main` | Constats des douze premiers chantiers, en lecture seule | Opus 5.6, élevé | Points de données et de sécurité ; ouvre la voie à Accessibilité, Apparence et Qualité du code suite |
 
 Fichiers séparés entre ces chantiers : voir la section « Fichiers » de chaque consigne. Ordre d'intégration prévu :
 `fiches-vues`, `methodes-format-2`, première demande de `mots-messages`, `outils-rgpd`, `verrouillage`, puis la seconde
@@ -167,15 +168,24 @@ ensemble sur une branche d'intégration, vérifiée par GitHub avant fusion) :
 | n° 149, 161 | Studio éditeur, Fiabilité suite | Fusionnées le 21/12 par la demande 164 (b1399b0) | D-471 (FDP-15 et A-6, arrondi, RCD-19), D-472 (Annuler / Rétablir) |
 | n° 160 | Navigation | Fusionnée le 21/12 par la demande 165 (6805ee3) | D-473 (réunion, Planning, Portefeuille, « Choisir un projet ») |
 | n° 152 | Essais et fabrication, avec la correction de la copie de secours à la fermeture (SAP-01, chantier Données personnelles) et la montée de `plist` (GHSA-rwwr-mcmf-whxp) | Fusionnées le 22/12 par la demande 166 (78c0bd7) | D-474 (P1, P2, P4, couverture) |
-| n° 169 | Mots et messages, première demande | Assemblée le 22/12 (lots suivants, première intégration) | D-475 (lexique unique, « changement de version ») |
-| n° 171 | Méthodes au format 2 et signature (STU-05) | Assemblée le 22/12 (lots suivants, première intégration) | D-476 (tout brouillon au format 2) |
-| n° 172 | Fiches et vues (RCD-19, ERG-12, ERG-14, ERG-15, ERG-19, NOV-11, montants) | Assemblée le 22/12 (lots suivants, première intégration) ; ERG-07 décidé (D-478), chantier à part | D-477 (ajuste D-454, code du projet devant la référence, colonnes des risques, deux décimales) |
+| n° 169 | Mots et messages, première demande | Fusionnée le 22/12 par la demande 170 (81d6d83) | D-475 (lexique unique, « changement de version ») |
+| n° 171 | Méthodes au format 2 et signature (STU-05) | Fusionnée le 22/12 par la demande 170 (81d6d83) | D-476 (tout brouillon au format 2) |
+| n° 172 | Fiches et vues (RCD-19, ERG-12, ERG-14, ERG-15, ERG-19, NOV-11, montants) | Fusionnée le 22/12 par la demande 170 (81d6d83) ; ERG-07 décidé (D-478), chantier à part | D-477 (ajuste D-454, code du projet devant la référence, colonnes des risques, deux décimales) |
+| n° 174 | Interface servie par `app://` (SAP-11) | Assemblée le 22/12 (lots suivants, seconde intégration) | D-479 |
+| n° 173 | Outils RGPD (FDP-08 A, FDP-09 A et B) | Assemblée le 22/12 (lots suivants, seconde intégration) | D-480 (délais 30, 7 et 30 jours confirmés par le propriétaire) |
+| n° 176 | Verrouillage de l'Espace de travail (FDP-04) | Assemblée le 22/12 (lots suivants, seconde intégration) | D-481 (remplace D-316 sur ce point) |
+| n° 175 | Composants tiers, licences et avis de mise à jour (EFC-06, 07, 09, 13, SAP-14, Dependabot 146 à 148) | Assemblée le 22/12 (lots suivants, seconde intégration) | D-482, D-483 (LibreOffice et eSpeak NG retirés, choix du propriétaire) |
 
 Vague 2, réglages d'assemblage faits par la coordination : guide de la sauvegarde (12 caractères de la n° 150 et
 « garder les 10 dernières » de la n° 154 réunis, sans trace de conception, D-466) ; `BackupPage.tsx` (contrôle du mot de
 passe de la n° 150 et attente de la lecture du réglage de la n° 154) ; `STATION_ONLY_TABLES` (deux tables gardées) ;
 essai de la sauvegarde en retard de la n° 154 mis au mot de passe exigé d'un nouvel espace (n° 150) ; fausse alerte
 gitleaks de la n° 150 (mot de passe d'essai) inscrite par son empreinte dans `.gitleaksignore`.
+
+Lots suivants, seconde intégration, réglages d'assemblage faits par la coordination : `STATION_ONLY_TABLES` (tables des n° 173 et 176
+réunies) ; la table des saisies mises à l'abri (n° 176) ajoutée aux mots et aux données propres au poste de « Tout ce qui la
+concerne » (n° 173) ; `main.ts` (raccords des n° 174 et 176) ; écran du mot de passe (« Détails » de la n° 169, message de
+verrouillage de la n° 176) ; phrase de la page Documents (n° 169 et 175).
 
 Numéros de décision : D-463 est pris (repli sur LibreOffice, demande 143) ; l'audit du 21/12 commence à D-464.
 
