@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
 import { ouvrirProjet, nouveauProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
+import { enregistrerEtFermer, fermerFiche } from './helpers/fiche';
 
 test('changement majeur : nouvelle référence sans écraser l’état initial', async () => {
   const s = sandbox();
@@ -65,21 +66,21 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
   await expect(dialog.getByRole('button', { name: 'Approuver' })).toBeDisabled();
   await expect(dialog.locator('.reasons')).toContainText('Décrivez au moins un impact');
   await dialog.getByLabel('Impact sur le délai (jours)').fill('14');
-  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await enregistrerEtFermer(dialog);
   await expect(dialog).toBeHidden();
   await changeRow.getByRole('button', { name: 'Ajouter le paiement en ligne' }).click();
   await dialog.getByRole('button', { name: 'Approuver' }).click();
   await dialog.getByLabel('Commentaire pour « Approuver »').fill('Accord du comité de pilotage');
   await dialog.getByRole('button', { name: 'Confirmer' }).click();
   await expect(dialog.getByRole('button', { name: 'Approuver' })).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(changeRow).toContainText('Approuvée');
 
   // Le planning bouge en conséquence.
   await ongletProjet(page, 'Livrables');
   await page.locator('tr[data-item-ref="L-1"]').getByRole('button', { name: 'Maquettes validées' }).click();
   await dialog.getByLabel('Échéance').fill('2027-03-15');
-  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await enregistrerEtFermer(dialog);
   await expect(dialog).toBeHidden();
   await ongletProjet(page, 'Étapes et jalons');
   await milestone.fill('2027-01-29');

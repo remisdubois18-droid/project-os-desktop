@@ -49,19 +49,32 @@ L’action reçoit une référence (A-1). Les autres types (décision, réunion,
 
 ![Liste des actions](images/03-liste.webp)
 
-Cliquez sur un titre pour ouvrir la fiche, modifier, puis **Enregistrer**. Les champs calculés (par exemple une durée)
-s’affichent en lecture seule. Si un champ obligatoire d’une section repliée manque, la section s’ouvre.
+Cliquez sur un titre pour ouvrir la fiche et la modifier : **tout s’enregistre seul**, il n’y a pas de bouton
+**Enregistrer**. Un texte s’enregistre quand vous quittez son champ, une liste, une case ou une date dès votre choix, un
+long texte aussi pendant une pause de frappe. En bas de la fiche, une phrase dit où vous en êtes : « Enregistré à
+14 h 32 », « Enregistrement… », ou ce qui empêche d’enregistrer. **Fermer** suffit pour quitter.
+
+- **Valeur à corriger** (une échéance avant le début, un titre vide) : elle reste à l’écran, avec un message sous son
+  champ, et n’est pas enregistrée. Les autres champs s’enregistrent quand même. Si vous fermez sans corriger, la fiche
+  vous prévient.
+- **Revenir en arrière** : Ctrl+Z défait votre frappe dans le champ. **Annuler la dernière modification**, en bas de la
+  fiche, remet la valeur d’avant ; plusieurs clics remontent plusieurs modifications faites depuis l’ouverture.
+- **Retrouver une valeur plus ancienne** : la rubrique **Historique** de la fiche garde chaque valeur d’avant.
+  Les modifications rapprochées y sont réunies sur une ligne ; ouvrez « … modifications, une par une » pour les lire toutes.
+- **Champ changé ailleurs pendant votre saisie** : la fiche nomme le champ et montre les deux valeurs. Choisissez **Garder
+  ma saisie** ou **Prendre la version à jour** ; rien n’est remplacé sans votre accord.
+
+Les champs calculés (par exemple une durée) s’affichent en lecture seule.
 
 Le responsable et l’échéance sont juste sous le titre. La barre de mise en forme de la description apparaît quand vous
 écrivez dedans. Dans la colonne de droite, les gestes plus rares (copier l’élément, le garder comme modèle, ajouter un
-sous-élément, automatismes, répétition) sont sous **Plus d’options**. **Enregistrer** est grisé tant que rien n’a changé ;
+sous-élément, automatismes, répétition) sont sous **Plus d’options**. À la création, rien n’est enregistré avant **Créer** ;
 sous un **Créer** grisé, la raison est écrite (« Donnez un titre »). Après **Supprimer**, la notification propose
 **Annuler** (pendant au moins 10 secondes) et **Voir les éléments supprimés** ; le lien **Corbeille du projet**, sous le
 menu du projet, y mène aussi.
 
-Dans la fiche, les boutons de **Statut** restent utilisables pendant une saisie non enregistrée : ils enregistrent
-d’abord vos modifications, vérifient à nouveau les conditions, puis changent le statut, sans fermer la fiche. Pendant
-cette saisie, les raisons d’un statut refusé sont précédées de « Selon la version enregistrée : ».
+Dans la fiche, un bouton de **Statut** enregistre d’abord le champ en cours, vérifie les conditions, puis change le statut,
+sans fermer la fiche.
 
 Sur les fiches qui ont des champs de risque ou de budget, le lien **Comprendre les champs** ouvre une aide hors ligne
 par-dessus la fiche (votre saisie et le focus sont conservés) : elle nomme le rôle de chaque champ **dans votre
@@ -690,8 +703,8 @@ besoin. » Pour un type à étapes, elle ajoute : « Le nouvel élément commenc
   la colonne est à sa limite de cartes, **une fenêtre le dit avant d’écrire** : copier quand même, ou annuler ; jamais
   un refus.
 - **Le résultat.** Un message annoncé aux lecteurs d’écran, qui reste jusqu’à ce que vous le fermiez : **« Élément copié : A-14 »** avec le bouton
-  **Ouvrir la copie** (la fiche de la nouvelle carte remplace celle-ci, le focus va au titre). Le bouton « Copier l’élément » est inactif tant que la fiche a des
-  modifications non enregistrées (« Enregistrez d’abord l’élément : la copie reprend l’état enregistré. »).
+  **Ouvrir la copie** (la fiche de la nouvelle carte remplace celle-ci, le focus va au titre). Le bouton « Copier l’élément » est inactif tant qu’une
+  saisie de la fiche n’est pas enregistrée (« Une saisie n’est pas encore enregistrée : la copie reprend l’état enregistré. »).
 - **Elle n’est pas atomique.** La copie crée la carte, la range, pose les étiquettes puis ajoute les cases, une opération après l’autre ; si l’une échoue,
   la carte existe et la phrase dit ce qui manque (« Les étiquettes n’ont pas pu être posées… », « Les listes à cocher ne sont pas complètes… »). Dans un projet donné ou prêté,
   la confirmation de prêt peut expirer en route : la phrase le dit.

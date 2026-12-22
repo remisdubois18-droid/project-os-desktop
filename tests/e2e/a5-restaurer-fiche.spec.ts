@@ -17,6 +17,7 @@ import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
 import { tousLesProjets } from './helpers/projets-filtre';
+import { fermerFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -84,7 +85,7 @@ test('supprimer A-1, ouvrir sa fiche depuis l’historique, « Restaurer A-1 » 
   await expect(dialog.getByRole('button', { name: 'Restaurer A-1' })).toHaveCount(0);
   // Focus sur le titre de la fiche (jamais sur un bouton qui n'existe plus).
   await expect(dialog.getByLabel('Titre')).toBeFocused();
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await ongletProjet(page, 'Actions');
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Première action');
 
@@ -98,7 +99,7 @@ test('supprimer A-1, ouvrir sa fiche depuis l’historique, « Restaurer A-1 » 
   await page.keyboard.press('Enter');
   await expect(page.getByText('A-1 « Première action » est revenu dans le projet « Alpha ».').first()).toBeVisible();
   await expect(dialog.getByLabel('Titre')).toBeFocused();
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
 
   // Projet clôturé : bouton désactivé avec sa raison.
   const items = await api<{ id: string; rev: number; ref: string }[]>(page, 'items.list', { projectId: alpha.id });
@@ -131,7 +132,7 @@ test('supprimer A-1, ouvrir sa fiche depuis l’historique, « Restaurer A-1 » 
   await ongletProjet(page, 'Historique');
   await page.getByRole('button', { name: /A-1/ }).first().click();
   await expect(dialog.getByRole('button', { name: 'Restaurer A-1' })).toBeEnabled();
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
 
   // Projet archivé (clôturé puis archivé) : bouton désactivé avec sa raison.
   await api(page, 'projects.close', { id: alpha.id, rev: await rev(page, alpha.id), kind: 'approved', comment: 'Terminé' });

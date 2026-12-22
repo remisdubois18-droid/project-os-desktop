@@ -20,6 +20,12 @@ function laterField(c: Condition): string | null {
   return c.op === 'lt' || c.op === 'lte' ? c.otherField : c.field;
 }
 
+/** Chemins des champs de la fiche (`title`, `fields.<clé>`) que cite une règle ; vide si la règle n'existe pas. */
+export function citedFields(type: ObjectTypeDef, ruleKey: string): string[] {
+  const rule = type.rules?.find((r) => r.key === ruleKey);
+  return rule ? fieldsOf(rule.condition).map((k) => (k === 'title' ? k : `fields.${k}`)) : [];
+}
+
 /**
  * Clé du champ où montrer l'erreur d'une règle (`title` pour le titre) : l'échéance si la règle la cite, sinon le plus tardif de deux
  * champs comparés, sinon le premier champ saisissable cité ; `null` quand la règle ne porte sur aucun champ de la fiche (état, éléments reliés).
@@ -62,4 +68,26 @@ export function missingLeadText(type: ObjectTypeDef, fields: Readonly<Record<str
   const who = empty(type.roles?.assignee);
   const when = empty(type.roles?.due);
   return who && when ? 'sans responsable ni date' : who ? 'sans responsable' : when ? 'sans date' : null;
+}
+
+/**
+ * Fiche enregistrée champ par champ (D-478) : messages sous leur champ. Une saisie retenue par une règle porte le message sous le champ que
+ * désigne la règle s'il est retenu lui aussi, sinon sous le champ que l'on vient de changer. `saved` : règles que l'élément enregistré ne
+ * respecte déjà pas.
+ */
+export function heldMessages(type: ObjectTypeDef, held: ReadonlyMap<string, readonly Issue[]>, saved: readonly Issue[]): Map<string, string> {
+  const lists = new Map<string, Set<string>>();
+  const add = (place: string, message: string) => lists.set(place, (lists.get(place) ?? new Set<string>()).add(message));
+  for (const [key, issues] of held) {
+    for (const issue of issues) {
+      const place = issuePlace(type, issue.path);
+      const concerned = issue.path === key || (issue.path?.startsWith('rules.') === true && citedFields(type, issue.path.slice('rules.'.length)).includes(key));
+      add(concerned && !(place && held.has(place)) ? key : place ?? key, issue.message);
+    }
+  }
+  for (const issue of saved) {
+    const place = issuePlace(type, issue.path);
+    if (place && ![...lists.values()].some((l) => l.has(issue.message))) add(place, issue.message);
+  }
+  return new Map([...lists].map(([k, v]) => [k, [...v].join(' ')]));
 }
