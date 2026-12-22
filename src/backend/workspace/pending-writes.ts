@@ -284,10 +284,21 @@ export class PendingWrites {
         };
         return sharedFolders.ask(line.location, line.folder, 'undo', args);
       });
-      if (result === 'edited') edited.push(f.path);
+      if (result.left) edited.push(f.path);
+      else if (f.old !== null) this.nowHeldBy(line, f.path, f.old.sha256, result.mark);
     }
     if (edited.length > 0 && line.kind === 'files') await this.tellEdited(edited);
     return 'settled';
+  }
+
+  /** Remis comme avant, le fichier porte ce qu'une autre ligne, plus ancienne, y avait posé : elle le reconnaît à sa nouvelle marque. */
+  private nowHeldBy(line: PendingLine, path: string, sha256: string, mark: OurMark | null): void {
+    for (const other of this.lines.values()) {
+      const file = other === line ? undefined : other.files.find((g) => g.op === 'put' && g.path === path && g.sha256 === sha256);
+      if (file === undefined || file.mark === 'name' || mark === null) continue;
+      file.mark = mark;
+      this.save(other);
+    }
   }
 
   /** Au Journal, les noms seulement : un chemin ne vaut que sur ce poste. */
