@@ -2,7 +2,7 @@
 // et les vérifications GitHub. Outil : oxlint (licence MIT, dépendance de développement seulement), configuration
 // `.oxlintrc.json` :
 // - partout : règles de justesse d'oxlint (catégorie « correctness », RCI-08), code inatteignable, `finally` dangereux,
-//   bloc d'erreur vide ; chaque exception est nommée et justifiée dans `.oxlintrc.json` ;
+//   bloc d'erreur vide, imports en cercle ; chaque exception est nommée et justifiée dans `.oxlintrc.json` ;
 // - interface (`src/renderer`) : règles des hooks React (`rules-of-hooks` en erreur, `exhaustive-deps` en avertissement) ;
 // - un commentaire `eslint-disable` / `oxlint-disable` qui ne désactive plus rien est une erreur.
 // Aucune règle de style ni de mise en forme. ESLint n'est pas retenu : typescript-eslint 8 ne lit pas TypeScript 7 (pas

@@ -22,6 +22,9 @@ export {
   type PlaceholderName,
   parsePlaceholder,
   EMPTY_LIST_TEXT,
+  MAX_EXAMINED_PARAGRAPH_CHARS,
+  checkParagraphChars,
+  elementTextSize,
 } from './wordml-slots';
 export { missingMarker } from './missing-marker';
 export {
@@ -40,9 +43,6 @@ export {
   type RenderPlanEngine,
   planRender,
   elementNodeCount,
-  MAX_EXAMINED_PARAGRAPH_CHARS,
-  checkParagraphChars,
-  elementTextSize,
   scalarTag,
   cellTag,
   emptyListTag,
