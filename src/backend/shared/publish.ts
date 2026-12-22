@@ -2,13 +2,13 @@
  * Écritures d'un geste sur un partage, en deux ordres : poser sous un nom provisoire, puis publier ; et leur retrait, si la base ne les a
  * pas retenues. Un programme arrêté entre les deux ne publie jamais rien plus tard.
  */
-import { chmod, link, lstat, mkdir, rmdir, unlink } from 'node:fs/promises';
+import { chmod, lstat, mkdir, rmdir, unlink } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { removeTemporary, sweepLeftovers } from '../util/temp-files';
 import { contentOf, copyToNew, stampOf } from './files-io';
 import { isAbsent, lstatOrNull } from './marker';
-import { codeOf, renameOver } from './rename';
+import { codeOf, placeNew, renameOver } from './rename';
 import type { Tick } from './tick';
 
 /** Dossiers du chemin tels qu'ils ont été vus : numéro sur leur disque (« 0 » : le serveur n'en donne pas). */
@@ -72,7 +72,10 @@ export async function publish({ files }: { files: readonly ToPublish[] }, tick: 
       if (f.op === 'remove') {
         await release(f.path);
         await unlink(f.path);
-      } else if (f.old === null) await placeNew(f.temp, f.path, tick);
+      } else if (f.old === null) {
+        await placeNew(f.temp, f.path);
+        removeTemporary(f.temp);
+      }
       else {
         await release(f.path);
         await applyMode(f.temp, f.mode | 0o200);
@@ -89,23 +92,12 @@ export async function publish({ files }: { files: readonly ToPublish[] }, tick: 
   return { done };
 }
 
-async function placeNew(temp: string, target: string, tick: Tick): Promise<void> {
-  try {
-    await link(temp, target);
-  } catch (e) {
-    if (codeOf(e) === 'EEXIST') throw e;
-    // Pas de lien physique ici (FAT, certains serveurs) : copie exclusive, refusée aussi si le nom est pris.
-    await copyToNew(temp, target, tick);
-  }
-  removeTemporary(temp);
-}
-
 export interface ToUndo {
   op: 'put' | 'remove';
   path: string;
   temp: string;
-  /** Notre fichier ; `null` : jamais posé, ou un retrait. */
-  ours: { sha256: string; mark: OurMark } | null;
+  /** Notre fichier ; `null` : jamais posé, ou un retrait. Sans marque, le contenu suffit : le nom a été tiré pour lui. */
+  ours: { sha256: string; mark: OurMark | null } | null;
   /** Ancien contenu, ramené sur le poste ; `null` : la place était libre. */
   old: { source: string; sha256: string; mode: number } | null;
   made: string | null;
@@ -129,7 +121,8 @@ export async function undo({ op, path, temp, ours, old, made }: ToUndo, tick: Ti
     } else {
       if (now === null) return old === null ? 'undone' : 'edited';
       const st = await lstat(path, { bigint: true });
-      const mine = ours !== null && now.sha256 === ours.sha256 && ((ours.mark.ino !== '0' && String(st.ino) === ours.mark.ino) || String(st.mtimeMs) === ours.mark.mtime);
+      // Vide : la place retenue par `placeNew`, avant l'arrêt.
+      const mine = ours !== null && ((now.size === 0 && old === null) || now.sha256 === ours.sha256) && (now.size === 0 || ours.mark === null || (ours.mark.ino !== '0' && String(st.ino) === ours.mark.ino) || String(st.mtimeMs) === ours.mark.mtime);
       if (!mine) return ours === null && old === null ? 'undone' : 'edited';
     }
     tick.alive();
@@ -140,11 +133,12 @@ export async function undo({ op, path, temp, ours, old, made }: ToUndo, tick: Ti
     }
     if ((await copyToNew(old.source, temp, tick)) === null) throw new Error('L’ancien contenu n’est plus sur ce poste.');
     tick.alive();
-    if (now === null) await placeNew(temp, path, tick);
+    if (now === null) await placeNew(temp, path);
     else {
       await release(path);
       await renameOver(temp, path);
     }
+    removeTemporary(temp);
     await applyMode(path, old.mode);
     return 'undone';
   })();

@@ -1,5 +1,5 @@
 /** Mise en place d'un fichier préparé à côté. */
-import { rename } from 'node:fs/promises';
+import { link, open, rename } from 'node:fs/promises';
 import { isTransientFsError } from '../../core/backup/errors';
 import { SHARED_FOLDER_RULES } from './rules';
 
@@ -15,5 +15,19 @@ export async function renameOver(temp: string, target: string): Promise<void> {
       if (attempt >= SHARED_FOLDER_RULES.renameAttempts || !isTransientFsError(codeOf(e))) throw e;
       await new Promise((done) => setTimeout(done, 50 * (attempt + 1)));
     }
+  }
+}
+
+/**
+ * Donne à `temp` le nom `target`, sans jamais prendre la place d'un fichier (`EEXIST`). Sans lien physique (FAT, certains serveurs), la place
+ * est d'abord retenue par un fichier vide, puis remplacée d'un coup : un arrêt ne laisse jamais un contenu coupé.
+ */
+export async function placeNew(temp: string, target: string): Promise<void> {
+  try {
+    await link(temp, target);
+  } catch (e) {
+    if (codeOf(e) === 'EEXIST') throw e;
+    await (await open(target, 'wx')).close();
+    await renameOver(temp, target);
   }
 }

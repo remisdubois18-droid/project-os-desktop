@@ -31,6 +31,7 @@ import {
   type WorkspaceManifest,
 } from './layout';
 import { emptyPassage } from './passage';
+import { pendingWritesOf } from './pending-writes';
 import { WorkspaceSession, type Clock } from './session';
 import { checkNewStationFolder, folderHoldsDocument } from './station-folder';
 import { refuseBroadFolder } from '../util/system-folders';
@@ -276,7 +277,9 @@ export class WorkspaceManager {
     emptyPassage(directory);
     const accepted = this.opts.acceptedProjectFolders?.(session.info.id);
     if (accepted) attachAcceptedFolders(db, accepted);
+    const writes = pendingWritesOf(session);
     for (const m of this.opts.modules) m.onSessionOpen?.(session);
+    writes.start();
     return session;
   }
 

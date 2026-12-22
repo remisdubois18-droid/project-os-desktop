@@ -13,14 +13,15 @@ import { PosError } from '../../core/contracts/errors';
 import { DB_KEY_BYTES, SqliteDb, type Db } from '../db/sqlite';
 import { keyOpensDatabase, readRenewKeyFile } from './key-renewal';
 import { KEY_FORMAT, keyFileCopies, recoverySheetOf, unreadableKeyFileError, withRecovery, type RecoveryBlock, type WorkspaceKeyFile } from './keys';
+import { PENDING_WRITES_KEY_META } from './pending-writes-key';
 import { PROJECTS_KEY_META, tellProjectKeys } from './project-keys';
 import { ProofSchema, PublicKeySchema, sealRecoveryEnvelope, type RecoverySecret } from './recovery-key';
 
 /** Ligne de `workspace_meta` qui note la clé de secours de l'espace. */
 export const RECOVERY_META = 'cle_de_secours';
 
-/** Ligne `row` de la table `table` : est-ce celle de la clé de secours (elle porte la preuve) ou de la clé des projets ? Jamais montrée, ni exportée. */
-export const isSecretRow = (table: string, row: Record<string, unknown>): boolean => table === 'workspace_meta' && (row.key === RECOVERY_META || row.key === PROJECTS_KEY_META);
+/** Ligne `row` de la table `table` : est-ce celle de la clé de secours (elle porte la preuve), de la clé des projets ou de celle du carnet ? Jamais montrée, ni exportée. */
+export const isSecretRow = (table: string, row: Record<string, unknown>): boolean => table === 'workspace_meta' && (row.key === RECOVERY_META || row.key === PROJECTS_KEY_META || row.key === PENDING_WRITES_KEY_META);
 
 const ReferenceSchema = z.strictObject({
   publicKey: PublicKeySchema,
