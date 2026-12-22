@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { DirtyGuard } from '../../src/renderer/components/leave-guard';
-import { nextRank, TypingLedger, type FieldKind, type KeptField, type TrackedField } from '../../src/renderer/components/typing-ledger';
+import { INCOMPLETE_INPUT, nextRank, TypingLedger, type FieldKind, type FieldSaving, type KeptField, type TrackedField } from '../../src/renderer/components/typing-ledger';
 import { shelterTyping, type ShelterSteps } from '../../src/renderer/components/typing-shelter';
 
 class FakeField implements TrackedField {
@@ -19,6 +19,9 @@ class FakeField implements TrackedField {
   connected = () => this.shown;
   present = () => this.shown || (this.inDialog && this.dialogShown);
   awaitsButton = () => this.button;
+  /** Écran qui enregistre chaque champ seul : ce qu'il dit de la valeur. */
+  state: FieldSaving | null = null;
+  saving = () => this.state;
   read = () => this.value;
 }
 
@@ -115,6 +118,52 @@ describe('registre des champs touchés', () => {
     type(l, new FakeField('Trier par', 'Date', 'choice'), 'Titre');
     expect(kept(l)).toEqual([{ label: 'Priorité', value: 'Haute' }]);
     l.saved({ priority: 'high' }, 'write', nextRank());
+    expect(kept(l)).toEqual([]);
+  });
+
+  it('écran qui enregistre chaque champ seul : son mot suffit, champ par champ', () => {
+    const l = new TypingLedger();
+    const since = nextRank();
+    // Un choix enregistré n'a pas dans l'envoi le texte montré à l'écran : le registre ne peut pas le reconnaître seul.
+    const choice = type(l, new FakeField('Priorité', 'Basse', 'choice', true), 'Haute');
+    // Échéance refusée, remise à sa valeur de départ alors qu'une autre a été enregistrée entre-temps : à garder quand même.
+    const due = type(l, new FakeField('Échéance', '2027-01-22', 'text', true), '2027-03-01');
+    l.saved({ fields: { echeance: '2027-03-01' } }, 'write');
+    type(l, due, '2027-01-22');
+    // Saisie à part dans le même cadre : l'écran n'en dit rien, elle suit la règle des autres champs.
+    type(l, new FakeField('Nom de la nouvelle personne', '', 'text', true), 'Martin');
+    choice.state = 'saved';
+    due.state = 'waiting';
+    const expected = [{ label: 'Échéance', value: '2027-01-22' }, { label: 'Nom de la nouvelle personne', value: 'Martin' }];
+    expect(kept(l)).toEqual(expected);
+    expect(kept(l, since)).toEqual(expected);
+    due.state = 'saved';
+    expect(kept(l)).toEqual([expected[1]]);
+  });
+
+  it('écran qui enregistre chaque champ seul : date à moitié tapée dite, même sans frappe vue ; éditeur remplacé et fenêtre fermée oubliés', () => {
+    const l = new TypingLedger();
+    const since = nextRank();
+    // Chromium n'annonce pas la frappe d'une date incomplète dans un champ vide : le champ est seulement visité.
+    const date = new FakeField('Début', '', 'text', true);
+    l.visit(date, () => date);
+    expect(l.knows(since)).toBe(false);
+    date.state = 'unreadable';
+    expect(l.knows(since)).toBe(true);
+    expect(kept(l, since)).toEqual([{ label: 'Début', value: INCOMPLETE_INPUT }]);
+    date.state = 'saved';
+    // Description mise en forme, puis reprise avec ses marques dans un autre contrôle.
+    const before = type(l, new FakeField('Description', '', 'rich', true, 'item-f-description'), 'Deux postes');
+    before.shown = false;
+    before.state = 'waiting';
+    expect(kept(l)).toEqual([{ label: 'Description', value: 'Deux postes' }]);
+    const after = type(l, new FakeField('Description', 'Deux postes', 'text', true, 'item-f-description'), 'Deux **postes**');
+    after.state = 'waiting';
+    expect(kept(l)).toEqual([{ label: 'Description', value: 'Deux **postes**' }]);
+    before.state = 'saved';
+    expect(l.isKept(before)).toBe(true);
+    after.shown = false;
+    after.dialogShown = before.dialogShown = false;
     expect(kept(l)).toEqual([]);
   });
 

@@ -513,4 +513,26 @@ describe('relecture du 22/12 : cas trouvés après coup', () => {
     await Promise.all([s.engine.exclusive(write), s.engine.exclusive(write)]);
     expect(seen).toEqual([1, 2]);
   });
+
+  it('verrouillage de l’espace (D-481) : la fiche nomme les champs pas encore enregistrés, envoi en cours compris', async () => {
+    const s = setup();
+    const unsaved = () => [...s.engine.snapshot().unsaved.keys()].sort();
+    s.engine.edit('title', 'Câblage du site', 'leave');
+    expect(unsaved()).toEqual(['title']);
+    const open = s.hold();
+    s.engine.leave('title');
+    s.engine.edit('title', 'Câblage', 'leave'); // valeur de départ retapée pendant l'envoi : pas encore enregistrée
+    expect(unsaved()).toEqual(['title']);
+    open();
+    expect(await s.engine.flush()).toBe(true);
+    expect(s.stored().title).toBe('Câblage');
+    expect(unsaved()).toEqual([]);
+    // Échéance avant le début : elle reste à garder, pas la priorité, enregistrée.
+    s.engine.edit('fields.echeance', '2027-01-01', 'now');
+    s.engine.edit('fields.priorite', 'haute', 'now');
+    expect(await s.engine.flush()).toBe(false);
+    expect(unsaved()).toEqual(['fields.echeance']);
+    s.engine.setUnreadable('fields.debut', true);
+    expect(s.engine.snapshot().unsaved.get('fields.debut')).toBe('unreadable');
+  });
 });
