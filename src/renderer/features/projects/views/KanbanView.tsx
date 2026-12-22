@@ -20,6 +20,7 @@ import { addWouldExceed, limitAnnouncement, limitState, reachedByAdding } from '
 import { toIsoDate } from '../../../../core/domain/dates';
 import { moduleColumnsFor } from '../../../../core/domain/view-columns';
 import { call, toApiError, withBatch, type Atomic } from '../../../api/client';
+import { KANBAN_CARDS, useRovingCards } from '../../../components/roving-cards';
 import { useToast } from '../../../components/toast';
 import type { ProjectContext, ViewExportScope } from '../../types';
 import { isCopy } from '../copy-text';
@@ -268,6 +269,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     setLive(labelFilterRemoved(removedLabelIds.map((id) => labelNames.current.get(id)).filter((n): n is string => !!n)));
   }, [removedKey]);
   const boardRef = useRef<HTMLDivElement>(null);
+  useRovingCards(boardRef, KANBAN_CARDS); // DSA-17
   const wrapRef = useRef<HTMLDivElement>(null);
   const select = useSelectionState({ viewKey: view.key, allowed: selectAllowed, root: wrapRef, say: setLive });
   const menus = useBoardMenus(view.key, visibleBoard?.columns.map((c) => c.id) ?? [], wrapRef);
@@ -1200,9 +1202,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
         onDragLeave={columnDrag.boardProps.onDragLeave}
         onDrop={columnDrag.boardProps.onDrop}
       >
-        <span id="kanban-col-hint" className="sr-only">
-          {HEADER_HINT}
-        </span>
+        <span id="kanban-col-hint" className="sr-only">{HEADER_HINT}</span>
         {shownColumns.map((col, index) => {
           if (foldedNow.has(col.key)) {
             return (

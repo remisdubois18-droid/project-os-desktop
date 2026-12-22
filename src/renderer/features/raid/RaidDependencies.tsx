@@ -54,7 +54,7 @@ export function RaidDependenciesSection(p: { ctx: ProjectContext; data: RaidDepe
       {data && data.rows.length === 0 && <p className="muted small">Aucune dépendance dans cette sélection.</p>}
       {data && data.rows.length > 0 && (
         <div className="table-wrap">
-          <table className="table raid-table">
+          <table aria-label="Dépendances" className="table raid-table">
             <thead>
               <tr>
                 <th scope="col">Élément qui attend</th>
