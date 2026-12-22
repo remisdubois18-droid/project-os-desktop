@@ -8,9 +8,8 @@
  * Limite écrite : cette dernière lecture, et l'écriture qui suit, sont synchrones. Un serveur qui se coupe à cet instant précis fait
  * attendre la partie locale jusqu'à ce que le système abandonne.
  */
-import { mkdir, readdir as readdirLater } from 'node:fs/promises';
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readSync } from 'node:fs';
-import { dirname, join, relative, sep } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { PROJECT_FOLDER_CAUSES, PROJECT_FOLDER_DIRS, PROJECT_FOLDER_MARKER, PROJECT_FOLDER_MARKER_MAX_BYTES, parseProjectFolderMarker, type MarkerReading, type ProjectFolderCause } from '../../../core/contracts/project-folder';
 import { acceptedFoldersOf, type FolderBackup, type FolderBackupReport, type FolderRemovalReport, type KnownFolder, type ProjectFilePlace, type ProjectFilesDir, type ProjectFolderAccess } from '../../workspace/project-folders';
@@ -20,14 +19,17 @@ import { relationOf } from '../../util/folder-relation';
 import { removeQuietly } from '../../util/files';
 import { INTERNET_ZONE } from '../../util/zone-mark';
 import { SET_ASIDE_DIR } from '../../workspace/orphan-files';
+import { awayFromQueue, inBackground } from '../../shared/call-place';
+import { explainCopy } from '../../shared/files-io';
+import { markerCause, type Expected } from '../../shared/folder-probe';
+import type { GestureOptions, SharedFolders } from '../../shared/folders';
+import type { GestureArgs, GestureName, GestureResult } from '../../shared/gestures';
+import { locationOf } from '../../shared/location';
+import { codeOf, isAbsent } from '../../shared/marker';
+import { SHARED_FOLDER_RULES } from '../../shared/rules';
 import { settledBackup } from './backup';
-import { locationOf, type LocationGate } from './location';
-import { copyChecked, explainCopy, markZone, requirePlain, within } from './files-io';
-import { codeOf, isAbsent, temporaryIn } from './marker';
 import { freeName, nameKey } from './names';
-import { markerCause, probeProjectFolder, type Expected } from './probe';
 import { finishRemovals } from './removal';
-import { SHARED_FOLDER_RULES } from './shared-folder-rules';
 
 export interface FolderRow {
   project_id: string;
@@ -74,7 +76,7 @@ export class FolderAccess implements ProjectFolderAccess {
 
   constructor(
     readonly s: WorkspaceSession,
-    readonly gate: LocationGate,
+    readonly shared: SharedFolders,
   ) {}
 
   requireOpen(): void {
@@ -122,13 +124,24 @@ export class FolderAccess implements ProjectFolderAccess {
   }
 
   /** Seule façon de joindre un dossier écrit dans la base : jamais s'il n'a pas été accepté sur ce poste. */
-  contact(target: KnownFolder & Pick<FolderRow, 'project_id'>, write: boolean): Promise<ProjectFolderCause | null> {
-    if (!this.accepted(target)) return Promise.resolve('otherStation');
-    return probeProjectFolder(this.gate, { folder: target.folder, real: target.real_folder }, this.expected(target), locationOf(this.s.info.directory), write);
+  async contact(target: KnownFolder & Pick<FolderRow, 'project_id'>, write: boolean): Promise<ProjectFolderCause | null> {
+    if (!this.accepted(target)) return 'otherStation';
+    const args = { folder: target.folder, real: target.real_folder, expected: this.expected(target), write };
+    const answer = await this.shared.run(locationOf(target.real_folder), target.folder, 'state', args, { silenceMs: SHARED_FOLDER_RULES.probeMs });
+    return 'silent' in answer ? answer.silent : answer.value;
+  }
+
+  /** Geste sur un dossier déjà contrôlé ; un silence est levé comme un refus. */
+  ask<N extends GestureName>(target: Pick<FolderRow, 'folder' | 'real_folder'>, name: N, args: GestureArgs<N>, options?: GestureOptions): Promise<GestureResult<N>> {
+    return this.shared.ask(locationOf(target.real_folder), target.folder, name, args, options);
   }
 
   /** Contrôle demandé maintenant. `wanted` : avec l'essai d'écriture ; sinon le dernier essai connu reste valable. */
-  async probe(row: FolderRow, wanted: boolean): Promise<ProjectFolderCause | null> {
+  probe(row: FolderRow, wanted: boolean): Promise<ProjectFolderCause | null> {
+    return awayFromQueue(() => this.probeOnce(row, wanted));
+  }
+
+  private probeOnce(row: FolderRow, wanted: boolean): Promise<ProjectFolderCause | null> {
     // Repris sur un autre poste : l'état se lit encore, sans rien essayer d'écrire.
     const write = wanted && !this.s.lockLost;
     const key = `${row.folder_id}:${row.folder}:${write}`;
@@ -140,7 +153,7 @@ export class FolderAccess implements ProjectFolderAccess {
         const before = this.known.get(row.project_id)?.cause ?? null;
         this.known.set(row.project_id, { cause: readable ? null : cause, at: Date.now() });
         // Le dossier est revenu : les comptes rendus qui l'attendaient s'écrivent.
-        if (readable && before !== null) setImmediate(() => this.onMinutes(row.project_id));
+        if (readable && before !== null) inBackground(() => setImmediate(() => this.onMinutes(row.project_id)));
         if (write && readable) this.writing.set(row.project_id, cause);
         return cause ?? this.writing.get(row.project_id) ?? null;
       })
@@ -170,9 +183,9 @@ export class FolderAccess implements ProjectFolderAccess {
   }
 
   glance(projectId: string): Promise<void> | null {
-    const waiting = this.ready(projectId);
-    if (waiting === null || (this.known.get(projectId)?.cause ?? null) === null) return waiting;
-    return Promise.race([waiting, new Promise<void>((done) => setTimeout(done, SHARED_FOLDER_RULES.glanceMs))]);
+    if ((this.known.get(projectId)?.cause ?? null) === null) return this.ready(projectId);
+    // Course menée hors de la file, en entier : l'appel y reprend sa place avant de continuer, que le dossier ait répondu ou non.
+    return awayFromQueue(() => Promise.race([this.ready(projectId) ?? Promise.resolve(), new Promise<void>((done) => setTimeout(done, SHARED_FOLDER_RULES.glanceMs))]));
   }
 
   fresh(projectId: string): boolean {
@@ -252,12 +265,10 @@ export class FolderAccess implements ProjectFolderAccess {
     const row = this.row(projectId)!;
     const root = join(row.folder, PROJECT_FOLDER_DIRS.attachments);
     try {
-      await within(mkdir(root, { recursive: true }));
-      const taken = new Set((await within(readdirLater(root))).map(nameKey));
+      const taken = new Set(((await this.ask(row, 'names', { dir: root })) ?? []).map(nameKey));
       for (const f of this.s.db.all<{ name: string }>("SELECT file_name AS name FROM project_folder_files WHERE project_id = ? AND dir = 'attachments'", projectId)) taken.add(nameKey(f.name));
       for (;;) {
         const name = freeName(a.wanted, taken);
-        const path = join(root, name);
         this.requireOwned();
         // Noté comme à retirer avant la copie, oublié quand la pièce est enregistrée : une copie coupée ne reste pas dans le dossier.
         const mark = newId();
@@ -269,9 +280,8 @@ export class FolderAccess implements ProjectFolderAccess {
         };
         this.insertRemoval(mark, row, [{ dir: 'attachments', file_name: name, sha256: a.sha256 }], false);
         try {
-          const copied = await copyChecked(a.source, temporaryIn(row.folder), path);
+          const copied = await this.ask(row, 'copyIn', { source: a.source, folder: row.folder, to: { root, name }, zone: INTERNET_ZONE });
           if (copied === null) throw new PosError('NOT_FOUND', 'Le contenu de cette pièce jointe n’est plus dans l’Espace de travail.');
-          await markZone(path, INTERNET_ZONE);
           return {
             commit: () => {
               // Ramené, ou dossier changé, pendant la copie : la pièce n'irait nulle part.
@@ -304,10 +314,9 @@ export class FolderAccess implements ProjectFolderAccess {
     this.requireWritable(place.projectId);
     this.requireOwned();
     try {
-      await requirePlain(place.root, relative(place.root, place.path).split(sep).join('/'));
-      await within(mkdir(dirname(place.path), { recursive: true }));
-      if ((await copyChecked(source, temporaryIn(this.row(place.projectId)!.folder), place.path)) === null) throw new PosError('NOT_FOUND', 'Le contenu de cette pièce jointe n’est plus dans l’Espace de travail.');
-      await markZone(place.path, INTERNET_ZONE);
+      const row = this.row(place.projectId)!;
+      const to = { root: place.root, name: relative(place.root, place.path).split(sep).join('/') };
+      if ((await this.ask(row, 'copyIn', { source, folder: row.folder, to, zone: INTERNET_ZONE })) === null) throw new PosError('NOT_FOUND', 'Le contenu de cette pièce jointe n’est plus dans l’Espace de travail.');
     } catch (e) {
       if (codeOf(e) === 'EEXIST') throw new PosError('CONFLICT', 'Le fichier est de nouveau à sa place : rien n’a été recréé.');
       throw explainCopy(e);
@@ -328,7 +337,7 @@ export class FolderAccess implements ProjectFolderAccess {
   onMinutes: (projectId: string) => void = () => undefined;
   minutesPublished(projectId: string): void {
     // Une fois la validation écrite pour de bon : annulée, il n'y a rien à écrire.
-    if (this.hasFolder(projectId)) setImmediate(() => this.onMinutes(projectId));
+    if (this.hasFolder(projectId)) inBackground(() => setImmediate(() => this.onMinutes(projectId)));
   }
 
   /** Sur le texte des chemins seulement : aucun dossier n'est touché. */
@@ -360,7 +369,7 @@ export class FolderAccess implements ProjectFolderAccess {
       if (this.s.inBatch) setTimeout(start, 100);
       else work();
     };
-    setImmediate(start);
+    inBackground(() => setImmediate(start));
   }
 
   private insertRemoval(id: string, target: Pick<FolderRow, 'project_id' | 'folder_id' | 'folder' | 'real_folder' | 'created_dirs'>, files: readonly { dir: string; file_name: string; sha256: string | null }[], whole: boolean): void {

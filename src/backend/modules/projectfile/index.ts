@@ -6,6 +6,7 @@
 import type { ProjectFileApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers } from '../types';
 import { listProjectFiles } from './list';
+import { readFromShare } from './from-share';
 import { readProjectFile } from './read';
 import { makeJudge } from './judge';
 import { refreshOwnFiles } from './refresh';
@@ -35,7 +36,7 @@ export const projectfileModule: BackendModule = {
     'projectfile.inspect': async (p) => {
       const session = ctx.requireSession();
       const path = resolve(p.filePath);
-      const read = await readProjectFile(path, makeJudge(session, ctx.secrets));
+      const read = await readFromShare(session, path, (local) => readProjectFile(local, makeJudge(session, ctx.secrets)));
       return inspectionForDisplay((await verifyProjectFile({ session, modules: ctx.app.modules, profile: ctx.app.profile(), path, read, forUpdate: true })).inspection);
     },
     'projectfile.list': async () => {
@@ -58,7 +59,7 @@ export const projectfileModule: BackendModule = {
     'projectfile.take': async (p) => {
       const session = ctx.requireSession();
       const path = resolve(p.filePath);
-      const read = await readProjectFile(path, makeJudge(session, ctx.secrets));
+      const read = await readFromShare(session, path, (local) => readProjectFile(local, makeJudge(session, ctx.secrets)));
       const taken = await takeProject({ session, modules: ctx.app.modules, profile: ctx.app.profile(), path, read, expected: p.expected, motive: p.motive });
       return {
         ...taken,
@@ -80,7 +81,7 @@ export const projectfileModule: BackendModule = {
     'projectfile.apply': async (p) => {
       const session = ctx.requireSession();
       const path = resolve(p.filePath);
-      const read = await readProjectFile(path, makeJudge(session, ctx.secrets));
+      const read = await readFromShare(session, path, (local) => readProjectFile(local, makeJudge(session, ctx.secrets)));
       const applied = await applyProjectFile({ session, modules: ctx.app.modules, profile: ctx.app.profile(), path, read, expectedSha256: p.expected.bodySha256, expectedSigner: p.expected.signerFingerprint });
       // Ce que l'écran affiche : les textes venus du fichier sont nettoyés (ce qui est inscrit dans l'espace reste tel que dans le fichier).
       return {

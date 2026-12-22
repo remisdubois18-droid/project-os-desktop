@@ -71,6 +71,12 @@ Le produit réessaie huit fois pendant 1,8 s : c'est le délai mesuré. Il ne di
 Le refus d'un nouveau dépôt est voulu par le code (`src/backend/modules/projectfile/write.ts`) et le message dit quel
 fichier supprimer. L'écart est que l'application n'enlève pas elle-même le reste d'un dépôt que la coupure a interrompu.
 
+**Depuis (chantier `partage-coupe`).** Corrigés : le message qui accusait le fichier du modèle, « absent » dit pour un partage coupé, et le
+reste qui empêchait un nouveau dépôt. Les contrôles, la fiche et les déplacements d'un dossier de projet, et les projets partagés, passent
+par un programme à part : la liste des projets ne les attend plus. Créer, ouvrir ou modifier un document reste direct, donc encore bloquant.
+Constaté sur le partage Windows (passage 51168059144) : après une coupure franche ou muette, le même dépôt réussit et aucun provisoire ne
+reste. Les autres écarts du tableau tiennent aux accès encore directs. Détail et ordre : [DOSSIER_PARTAGE_ACCES.md](DOSSIER_PARTAGE_ACCES.md).
+
 Douze coupures franches à un instant quelconque pendant des remplacements : fichier entier douze fois sur douze, six
 restes provisoires (W ; dix sous L). La lettre du lecteur reste utilisable. Linux bloque dans les mêmes cas, plus longtemps en coupure franche (10 à 20 s ; plus de 240 s pour un gros fichier).
 Le nouveau dépôt sous le même nom y réussit, parce que l'écriture bloquée se termine et range elle-même son reste.
