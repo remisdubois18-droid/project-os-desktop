@@ -136,6 +136,7 @@ Tranches de la section 10 de l'étude, dans l'ordre prévu :
 | `essai-dossier-partage` | Essai automatique sur un vrai partage Windows, sans le poste du propriétaire | Rien | Opus 5.6, moyen |
 | `cle-secours` | Clé de secours à imprimer, pour l'Espace de travail d'abord (8, FDP-11) | `corrections-verification` intégré (même fichier de clé) | Opus 5.6, élevé |
 | `etat-depose` | Clé du projet, état déposé, dépôt automatique, « tenu par » (4, 5), en deux demandes | `dossiers-projet-1` étape B et `cle-secours` dans `main` (l'étape C ne touche pas les mêmes fichiers) | Opus 5.6, élevé |
+| `partage-coupe` | Un dossier partagé qui ne répond plus ne bloque plus l'application (défauts de la demande 194) | `dossiers-projet-1` étape C et demande 194 dans `main` | Opus 5.6, élevé |
 | `sauvegarde-ensemble` | Sauvegarde et restauration de l'ensemble, dernière copie jamais retirée (7) | `dossiers-projet-1` étape C dans `main` | Opus 5.6, élevé |
 | `magasin-chiffre` | Anciennes versions chiffrées et gardées une fois (9) | `etat-depose` pour la clé | Opus 5.6, élevé |
 | `reprise-projet` | Reprendre un projet depuis son dossier (6) | `etat-depose` | Opus 5.6, élevé |
@@ -243,6 +244,7 @@ ensemble sur une branche d'intégration, vérifiée par GitHub avant fusion) :
 | n° 186, étape C | Pièces jointes des cartes et des réunions, comptes rendus validés, lisibles dans le dossier du projet | Assemblée le 22/12, code relu en entier, trois corrections demandées puis relues (notes de réunion jamais retenues par un dossier muet). Non essayé sur un vrai Windows | D-485 |
 | n° 191 | Apparence et cohérence visuelle (DSA-06, 07, 13, 18, 19, 21, 22 ; ERG-13, 21 ; NOV-20 ; STU-19 ; RCI-12) | Assemblée le 22/12, code et captures avant et après relus par la coordination. Non essayé sur un vrai Windows | D-488 |
 | n° 192 | Clé de secours à imprimer (FDP-11) | Assemblée le 22/12, chiffrement et code relus par la coordination, après deux relectures d'un relecteur distinct. Ni vraie imprimante ni vrai Windows | D-489 |
+| n° 194 | Essai sur un vrai partage Windows (D-485, question 8) : flux lancé à la main, constats, douze règles ; neuf défauts du produit décrits | Assemblée le 22/12, code et constats relus par la coordination. Rien dans `src/`. Un parcours (`f2-partage-dossier`) rouge une fois avant tout accès au partage, cause non trouvée, à suivre | D-490 |
 
 Vague 2, réglages d'assemblage faits par la coordination : guide de la sauvegarde (12 caractères de la n° 150 et
 « garder les 10 dernières » de la n° 154 réunis, sans trace de conception, D-466) ; `BackupPage.tsx` (contrôle du mot de
