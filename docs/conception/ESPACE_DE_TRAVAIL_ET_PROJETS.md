@@ -5,10 +5,11 @@
 (révision `6805ee3`, version 0.9.1 en préparation, tous les chantiers de l'audit fusionnés sauf la demande 152).
 **Aucun code n'est changé** : ce document décrit, chiffre et pose des questions.
 
-**Réponses du propriétaire (22/12/2026, D-485).** Retenu : 1 A, 3 A, 4 A, 6 A, 7 A, 9 A. Pour la question 2, l'option A avec une
-règle de plus : **toute la documentation d'un projet doit pouvoir être récupérée sans Project OS par une personne qui a accès au
-dossier du projet**. Encore ouverts à cette date : ce qui est chiffré parmi les pièces jointes et les comptes rendus (question 2), la
-question 5, et l'ordre des travaux (question 8). Le reste du texte est celui de l'étude, écrit avant ces réponses.
+**Réponses du propriétaire (22/12/2026, D-485).** Option A partout, avec deux changements. Question 2 : toute la documentation du
+projet reste lisible dans son dossier par une personne qui y a accès, sans Project OS, donc aussi les **comptes rendus** et les
+**pièces jointes** ; seules les anciennes versions et la copie complète du projet sont chiffrées. Question 8 : tous les lots
+s'enchaînent et l'essai avec le propriétaire se fait à la fin, après un essai automatique sur un partage Windows. Le reste du texte
+est celui de l'étude, écrit avant ces réponses : là où il chiffre les pièces jointes ou les comptes rendus, D-485 l'emporte.
 
 Comment lire les étiquettes :
 
