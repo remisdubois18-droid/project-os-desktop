@@ -389,7 +389,8 @@ export class WorkspaceSession {
     this.batchCleanups = [];
     this.db.rollback();
     // D-345 : fichiers écrits par les appels du lot annulé, retirés après l'annulation de la base (jamais avant).
-    for (const fn of cleanups) {
+    // Le dernier écrit d'abord : il a pu remplacer ce qu'un autre avait posé.
+    for (const fn of cleanups.reverse()) {
       try {
         fn();
       } catch {
@@ -400,7 +401,8 @@ export class WorkspaceSession {
   }
 
   private endBatch(committed: boolean): void {
-    for (const fn of this.batchEnds.splice(0)) fn(committed);
+    const ends = this.batchEnds.splice(0);
+    for (const fn of committed ? ends : ends.reverse()) fn(committed);
   }
 
   /** D-490 : `fn` est appelée une fois le lot ouvert validé ou annulé ; elle ne lève jamais. */
