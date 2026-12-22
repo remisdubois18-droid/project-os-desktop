@@ -313,6 +313,12 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'retention.reminderShown',
   'retention.eraseNow',
   'retention.reportSeen',
+  // D-485 : dossier d'un projet sur ce poste (chemin et fiche), sans écriture dans le projet.
+  'projectfolder.state',
+  'projectfolder.list',
+  'projectfolder.check',
+  'projectfolder.relocate',
+  'projectfolder.restoreMarker',
   'assistantSettings.setDataClasses',
   'assistantSettings.acceptDataClasses',
   'assistantFill.formulaPreview',
