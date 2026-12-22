@@ -10,6 +10,7 @@ import { extendEventChain } from './event-chain';
 import { PosError } from '../../core/contracts/errors';
 import type { Actor, Change, ChangeNotice, EntityKind, Id, WorkspaceInfo } from '../../core/contracts/entities';
 import { newId } from '../../core/domain/ids';
+import { inView } from '../util/fs';
 import { currentCall, currentOperation, runAsServiceOperation, runOutsideCall, type ServiceOperation } from './call-context';
 import type { Db } from '../db/sqlite';
 import { HistoryService } from '../modules/core/history';
@@ -107,6 +108,8 @@ export class WorkspaceSession {
   private batchOpen = false;
   /** D-345 : nettoyages des fichiers écrits pendant le lot ouvert, faits seulement s'il est annulé. */
   private batchCleanups: (() => void)[] = [];
+  /** D-490 : ce qui attend la fin du lot ouvert, validé ou annulé. */
+  private batchEnds: ((committed: boolean) => void)[] = [];
   private readonly listeners = new Set<(notices: ChangeNotice[]) => void>();
   private readonly services = new Map<string, unknown>();
   private closed = false;
@@ -359,10 +362,12 @@ export class WorkspaceSession {
       this.batchOpen = false;
       this.pending = [];
       this.batchCleanups = [];
+      this.endBatch(false);
       throw e;
     }
     this.batchOpen = false;
     this.batchCleanups = [];
+    this.endBatch(true);
     const notices = this.pending;
     this.pending = [];
     if (notices.length > 0) {
@@ -391,6 +396,16 @@ export class WorkspaceSession {
         /* un fichier verrouillé reste en place, sans ligne qui le référence */
       }
     }
+    this.endBatch(false);
+  }
+
+  private endBatch(committed: boolean): void {
+    for (const fn of this.batchEnds.splice(0)) fn(committed);
+  }
+
+  /** D-490 : `fn` est appelée une fois le lot ouvert validé ou annulé ; elle ne lève jamais. */
+  onBatchEnd(fn: (committed: boolean) => void): void {
+    this.batchEnds.push(fn);
   }
 
   /**
@@ -398,7 +413,8 @@ export class WorkspaceSession {
    * annulé, et est oubliée à la validation. Sans lot : sans effet.
    */
   onBatchAbort(fn: () => void): void {
-    if (this.batchOpen) this.batchCleanups.push(fn);
+    // Geste mené sur une vue : rien n'est encore écrit, et c'est lui qui défait ce qu'il publie (`shared/share-run.ts`).
+    if (this.batchOpen && !inView()) this.batchCleanups.push(fn);
   }
 
   /**

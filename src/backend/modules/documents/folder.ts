@@ -12,7 +12,7 @@
  * (`\\serveur\partage`), casse et chemins longs ne sont pas vérifiés ; un partage coupé peut bloquer une écriture
  * synchrone : le délai maximal ne borne que les contrôles asynchrones (`probeFolder`).
  */
-import { lstatSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { lstatSync, readdirSync, statSync, writeFileSync } from '../../util/fs';
 import { mkdir } from 'node:fs/promises';
 import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';

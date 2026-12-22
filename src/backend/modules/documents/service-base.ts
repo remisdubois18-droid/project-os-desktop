@@ -1,7 +1,7 @@
 /**
  * Documents — socle du service : chemins de l'espace, empreintes, place des dossiers, sources choisies, lignes et historique (US-053).
  */
-import { constants, copyFileSync, fstatSync, linkSync, lstatSync, mkdtempSync, statSync, unlinkSync, type BigIntStats, type Stats } from 'node:fs';
+import { constants, copyFileSync, fstatSync, linkSync, lstatSync, mkdtempSync, statSync, unlinkSync, type BigIntStats, type Stats } from '../../util/fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { Binding, TemplateSlot, TemplateVersion } from '../../../core/contracts/api/documents';
