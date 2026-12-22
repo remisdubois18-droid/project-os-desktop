@@ -2,7 +2,7 @@
  * Serveur muet qui ne revient jamais (D-490), sans réseau : tout ce qui n'est pas sur ce serveur répond en moins d'une seconde, et
  * l'application se ferme. Les accès encore directs (documents : ouvrir, écrire) sont l'objet des ordres 3 et 4, pas de cet essai.
  */
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -79,7 +79,7 @@ it('clé d’un projet : le serveur se tait à chaque étape, l’application r�
   const cles = () => partage.gestes.filter((g) => ['readSmallFile', 'writeSmallFile'].includes(g));
   // Silence dès la lecture, puis à l'écriture seulement.
   for (const muetA of ['readSmallFile', 'writeSmallFile'] as const) {
-    Object.assign(SHARED_FOLDER_RULES, { chunkMs: 300, unreachableForMs: 0, reachableForMs: 0 });
+    Object.assign(SHARED_FOLDER_RULES, { gestureMs: 300, unreachableForMs: 0, reachableForMs: 0 });
     partage.gestes.length = 0;
     partage.muetA = muetA;
     const attend = keys.ensure(project);
@@ -93,4 +93,28 @@ it('clé d’un projet : le serveur se tait à chaque étape, l’application r�
   }
   expect(await keys.ensure(project)).toEqual({ state: 'placed' });
   expect(keys.pending()).toEqual([]);
+});
+
+it('clé d’un projet : programme arrêté de lui-même, la demande est gardée ; pose coupée au milieu, reprise', async () => {
+  const keys = projectKeysOf(app.requireSession());
+  sharedFolders.useProgram(() => {
+    throw new Error('ne se lance pas');
+  });
+  expect(await keys.ensure(project)).toEqual({ state: 'waiting', cause: 'notChecked' });
+  expect(keys.pending()).toMatchObject([{ projectId: project }]);
+  sharedFolders.useProgram(partage.launch);
+  await keys.placePending();
+  expect(keys.pending()).toEqual([]);
+
+  const dossier = join(env.root, 'serveur', 'École', '.project-os');
+  const cle = join(dossier, readdirSync(dossier).find((n) => n.startsWith('cle-'))!);
+  const entier = readFileSync(cle);
+  for (const reste of [0, 300]) {
+    writeFileSync(cle, entier.subarray(0, reste));
+    expect(await keys.ensure(project)).toEqual({ state: 'placed' });
+    expect(readFileSync(cle).equals(entier)).toBe(true);
+  }
+  // Un autre contenu, plus court, n'est pas le nôtre.
+  writeFileSync(cle, 'autre');
+  expect(await keys.ensure(project)).toEqual({ state: 'refused', refusal: 'damaged' });
 });

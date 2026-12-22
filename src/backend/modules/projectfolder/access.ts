@@ -22,7 +22,7 @@ import { SET_ASIDE_DIR } from '../../workspace/orphan-files';
 import { awayFromQueue, inBackground } from '../../shared/call-place';
 import { explainCopy } from '../../shared/files-io';
 import { markerCause, type Expected } from '../../shared/folder-probe';
-import type { SharedFolders } from '../../shared/folders';
+import type { GestureOptions, SharedFolders } from '../../shared/folders';
 import type { GestureArgs, GestureName, GestureResult } from '../../shared/gestures';
 import { locationOf } from '../../shared/location';
 import { codeOf, isAbsent } from '../../shared/marker';
@@ -132,8 +132,8 @@ export class FolderAccess implements ProjectFolderAccess {
   }
 
   /** Geste sur un dossier déjà contrôlé ; un silence est levé comme un refus. */
-  ask<N extends GestureName>(target: Pick<FolderRow, 'folder' | 'real_folder'>, name: N, args: GestureArgs<N>): Promise<GestureResult<N>> {
-    return this.shared.ask(locationOf(target.real_folder), target.folder, name, args);
+  ask<N extends GestureName>(target: Pick<FolderRow, 'folder' | 'real_folder'>, name: N, args: GestureArgs<N>, options?: GestureOptions): Promise<GestureResult<N>> {
+    return this.shared.ask(locationOf(target.real_folder), target.folder, name, args, options);
   }
 
   /** Contrôle demandé maintenant. `wanted` : avec l'essai d'écriture ; sinon le dernier essai connu reste valable. */
