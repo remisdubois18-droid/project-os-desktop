@@ -9,6 +9,7 @@ import { signatairesWarning } from '../../../core/quality/proces-verbal';
 import { checkGenerationValues, generationFieldGroups, generationStartValues, issuesByField, usedDocFieldKeys } from '../../../core/documents/generation-fields';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { askConfirm } from '../../components/confirm-dialog';
 import { Button, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { useRunner } from './common';
@@ -88,7 +89,10 @@ export function GenerateDialog({
   // NOV-01, point 4 : rubriques vides de la fiche projet que ce modèle reprend, dites avant de générer. Un livrable préparé par
   // « Créer un livrable » (`initialTitle`) l'a déjà demandé juste avant : la question n'est pas reposée.
   const gaps = useMemo(() => (initialTitle ? [] : sheetGaps(ctx.method.definition, ctx.project, shownVersion?.bindings ?? [])), [ctx.method.definition, ctx.project, shownVersion, initialTitle]);
-  const fillSheet = () => {
+  const fillSheet = async () => {
+    // La fenêtre se ferme : ce qui y a été saisi serait perdu, la question est posée d'abord.
+    const typed = !!typedTitle?.trim() || JSON.stringify(values) !== JSON.stringify(startValues);
+    if (typed && !(await askConfirm({ title: 'Fermer cette fenêtre ?', message: MOTS.saisiePerdue, confirmLabel: MOTS.remplirFiche, cancelLabel: 'Rester ici', danger: false }))) return;
     const section = sectionToOpen(gaps);
     onClose();
     ctx.showTab('sheet', section ? { anchor: sheetSectionAnchor(section) } : undefined);
@@ -287,7 +291,7 @@ export function GenerateDialog({
         {gaps.length > 0 && (
           <p className="small" data-generate-sheet-gaps={gaps.length}>
             {MOTS.rubriquesVidesModele(gaps.map((g) => g.label))}{' '}
-            <button type="button" className="link-button" onClick={fillSheet}>
+            <button type="button" className="link-button" onClick={() => void fillSheet()}>
               {MOTS.remplirFiche}
             </button>
           </p>

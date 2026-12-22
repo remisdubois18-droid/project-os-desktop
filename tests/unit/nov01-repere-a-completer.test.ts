@@ -120,6 +120,10 @@ describe('NOV-01 — relecture d’un document Word', () => {
     const m = missingMarker('Projet — Contexte');
     const seg = [{ text: m, tag: 'pos:contexte', alias: null, marker: true }];
     expect(alignSegments(seg, `${m} vu avec Paul`)).toMatchObject([{ text: 'À compléter : contexte vu avec Paul', marker: false }]);
+    // Texte fixe voisin réécrit : le lien est retiré, le repère devient un texte ordinaire, sans signature.
+    const fixe = { text: 'Fait le ', tag: null, alias: null, marker: false };
+    expect(alignSegments([fixe, ...seg], `Signé le ${m}`)).toEqual([{ text: 'Signé le À compléter : contexte', tag: null, alias: null, marker: false }]);
+    expect(alignSegments([], m)).toMatchObject([{ text: 'À compléter : contexte', tag: null }]);
     expect(alignSegments(seg, m)).toMatchObject([{ text: m, marker: true }]);
   });
 });

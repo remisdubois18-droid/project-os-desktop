@@ -166,12 +166,12 @@ test('note de cadrage (Services 2.2.0) : créée, éditeur ouvert d’office, se
   const editor = await creerEtGenerer(page, 'Note de cadrage', 'Note de cadrage (modèle générique)');
   await expect(editor.getByTestId('native-read')).toContainText('Note de cadrage — Messagerie fictive');
   await expect(editor.getByTestId('native-read')).toContainText('Responsable : Camille Exemple');
-  await expect(editor.getByTestId('native-read')).toContainText(MARK('contexte'));
-  await expect(editor.getByTestId('native-read')).toContainText(MARK('critères de réussite'));
+  await expect(editor.getByTestId('native-read')).toContainText('À rédiger : contexte');
+  await expect(editor.getByTestId('native-read')).toContainText('À rédiger : critères de réussite');
   // Relecture R2 : le compte rendu nomme les sections à rédiger, à part des données vraiment manquantes.
   const toWrite = page.getByTestId('documents-to-write');
   await expect(toWrite).toContainText('13 sections à rédiger dans le document');
-  await expect(toWrite).toContainText(': contexte, besoin, objectifs, perimetre, exclusions, parties_prenantes, contraintes, hypotheses, jalons, moyens, organisation, decisions_attendues, criteres_reussite.');
+  await expect(toWrite).toContainText(': contexte, besoin, objectifs, périmètre, exclus, parties prenantes, contraintes, hypothèses, jalons envisagés, estimation des moyens, organisation, décisions attendues, critères de réussite.');
   await expect(page.locator('.documents-missing')).not.toContainText('À rédiger');
   await shot(page, 'doc-b3-cadrage-ouverte');
 
