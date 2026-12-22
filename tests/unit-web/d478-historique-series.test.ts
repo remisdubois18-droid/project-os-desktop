@@ -2,8 +2,10 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { HistoryEvent } from '../../src/core/contracts/entities';
+import type { HistoryEvent, MethodVersionRecord } from '../../src/core/contracts/entities';
+import type { ObjectTypeDef } from '../../src/core/contracts/method';
 import { historySeries } from '../../src/renderer/features/projects/history-groups';
+import { describeItemEvent } from '../../src/renderer/features/projects/history-text';
 import { ItemHistoryList } from '../../src/renderer/features/projects/item-history-list';
 
 let seq = 100;
@@ -49,5 +51,20 @@ describe('séries de modifications', () => {
     ]) {
       expect(historySeries([base, other])).toHaveLength(2);
     }
+  });
+
+  it('contenu effacé définitivement : jamais réuni, le libellé reste lisible', () => {
+    const purged = { data: { purged: 'empreinte' } };
+    const events = [event(30, [], purged), event(29, [], purged)];
+    expect(historySeries(events)).toHaveLength(2);
+  });
+});
+
+describe('retrouver un ancien choix', () => {
+  it('champ « lien » et étape : l’élément et l’étape sont nommés, jamais leur identifiant', () => {
+    const type = { key: 'action', label: 'Action', fields: [{ key: 'lot', label: 'Lot', type: 'reference', refType: 'lot' }] } as unknown as ObjectTypeDef;
+    const method = { definition: { objectTypes: [type], workflows: [], phases: [{ key: 'cadrage', label: 'Cadrage' }, { key: 'realisation', label: 'Réalisation' }] } } as unknown as MethodVersionRecord;
+    const ev = event(10, [['fields.lot', 'id-1', 'id-2'], ['phase', 'cadrage', 'realisation']]);
+    expect(describeItemEvent(ev, type, method, 'action', new Map([['id-1', { ref: 'L-1', title: 'Réseau' }]]))).toBe('Lot : L-1 « Réseau » → un élément supprimé ; Étape : Cadrage → Réalisation');
   });
 });

@@ -28,7 +28,7 @@ const named = (labels: readonly string[]) => labels.map((l) => `« ${l} »`).joi
 
 export function saveState(s: AutosaveSnapshot, type: ObjectTypeDef): SaveState {
   if (s.failure) return { kind: 'failed', text: `Non enregistré : ${s.failure.message}` };
-  const rest = s.savedAt ? ' Le reste est enregistré.' : '';
+  const rest = s.savedAt && !s.pending ? ' Le reste est enregistré.' : '';
   if (s.conflicts.length > 0) {
     return { kind: 'blocked', text: `Non enregistré : ${named(s.conflicts.map((c) => c.label))} a changé ailleurs. Choisissez la valeur à garder, en haut de la fiche.${rest}` };
   }
@@ -50,8 +50,10 @@ export function saveState(s: AutosaveSnapshot, type: ObjectTypeDef): SaveState {
   const saved = s.savedAt ? `Enregistré à ${clockText(s.savedAt)}` : null;
   if (s.undone) {
     const kept = s.undone.skipped.length ? `${named(s.undone.skipped)} a changé ailleurs depuis : valeur gardée.` : '';
-    const back = s.undone.labels.length ? `${s.undone.saved && saved ? `${saved}. ` : ''}Valeur d’avant remise : ${named(s.undone.labels)}.` : '';
-    return { kind: 'undone', text: [back, kept].filter(Boolean).join(' ') };
+    const names = named(s.undone.labels);
+    const back = !s.undone.labels.length ? '' : s.undone.saved ? `${saved ? `${saved}. ` : ''}Valeur d’avant remise : ${names}.` : `Saisie retirée : ${names}.`;
+    const refused = s.undone.refused ? `Retour en arrière impossible : ${s.undone.refused}` : '';
+    return { kind: 'undone', text: [back, kept, refused].filter(Boolean).join(' ') };
   }
   return saved ? { kind: 'saved', text: saved } : { kind: 'idle', text: SAVE_IDLE };
 }

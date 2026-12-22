@@ -4,7 +4,7 @@
  */
 import { revealCreated } from '../../components/reveal-created';
 import { DELIVERABLE_LINK_KIND } from '../../../core/documents/deliverable-item';
-import { useContext, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useContext, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { DEROGATE_BUTTON, DEROGATION_HINT, SUBMIT_COMMENT, SUBMIT_DEROGATION, commentLabel, derogationLabel } from './status-texts';
 import type { FieldValue, HistoryEvent, Item, Link, MethodVersionRecord, MilestoneDecision, TransitionOption } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
@@ -295,8 +295,11 @@ export function ItemEditor({
   /** Frappes de la personne : un refus qui revient après une nouvelle frappe ne déplace pas le curseur. */
   const strokes = useRef(0);
   const change = (key: ItemKey, value: FieldValue, def: FieldDef | null = null) => {
-    if (engine) engine.edit(key, value, whenOf(key, def));
-    else setDraft((d) => new Map(d).set(key, value));
+    if (engine) {
+      // Refus d'un geste précédent (statut, suppression) : lu, la personne a repris sa saisie.
+      if (error) setError(null);
+      engine.edit(key, value, whenOf(key, def));
+    } else setDraft((d) => new Map(d).set(key, value));
   };
   const presetTitle = target.mode === 'create' ? (target.preset?.title ?? '') : '';
   const currentTitle = typed.has('title') ? String(typed.get('title') ?? '') : (item?.title ?? presetTitle);
@@ -330,6 +333,7 @@ export function ItemEditor({
     const project = deletedProject ?? (await call('projects.get', { id: projectId }).then((d) => d?.project ?? null, () => null));
     await restoring.restore(item, project);
   };
+  const itemsById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   // Historique de l'élément : lu seulement si le droit est acquis (lecture sans trace, MC69-U-2).
   const history = useQuery(() => (item ? call('history.list', { entityId: item.id, limit: ITEM_HISTORY_PAGE }) : Promise.resolve([] as HistoryEvent[])), [item?.id, item?.rev]);
 
@@ -366,6 +370,9 @@ export function ItemEditor({
       else setConfirmExit(true);
       return;
     }
+    // Échap depuis un champ : on le quitte comme à la souris (une date à moitié tapée n'est lue qu'à ce moment).
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.closest('#item-form')) active.blur();
     const now = engine.snapshot();
     if (!now.dirty && !now.failure) {
       onClose();
@@ -442,13 +449,17 @@ export function ItemEditor({
     }
   };
 
-  /** Entrée dans un champ : « Créer », ou la saisie du moment s'enregistre et la fiche reste ouverte. */
+  /** Entrée dans un champ d'une ligne d'une fiche existante : la saisie s'enregistre, le curseur reste. Sans bouton d'envoi, le navigateur n'en fait rien. */
+  const saveOnEnter = (e: KeyboardEvent) => {
+    if (!engine || e.key !== 'Enter' || e.defaultPrevented || e.nativeEvent.isComposing || !(e.target instanceof HTMLInputElement)) return;
+    e.preventDefault();
+    void engine.flush();
+  };
+
+  /** « Créer », ou Entrée dans un champ de la création. */
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (engine) {
-      await engine.flush();
-      return;
-    }
+    if (engine) return;
     if (!currentTitle.trim()) return;
     setBusy(true);
     try {
@@ -494,6 +505,7 @@ export function ItemEditor({
   const changeStatus = async (opt: TransitionOption, derogation = false) => {
     if (!item || !engine) return;
     setBusy(true);
+    setError(null);
     let fresh: TransitionOption | undefined;
     try {
       if (!(await engine.flush())) {
@@ -664,7 +676,7 @@ export function ItemEditor({
       {/* RCI-03 : relecture de la fiche en échec ; la version montrée est celle lue avant. */}
       {item && existing.error && <ReadFailed what="la version à jour de cet élément" error={existing.error} onRetry={existing.reload} stale testId="item-non-relu" />}
       {auto.conflicts.length > 0 && writable && (
-        <div className="banner banner-warning" role="status" data-testid="item-changed-elsewhere">
+        <div className="banner banner-warning" data-testid="item-changed-elsewhere">
           <strong>{CHANGED_ELSEWHERE_TITLE}</strong> {CONFLICT_INTRO}
           <ul className="item-conflicts" data-testid="item-conflicts">
             {auto.conflicts.map((c) => (
@@ -696,6 +708,7 @@ export function ItemEditor({
           className="editor-main"
           noValidate={engine !== null}
           onSubmit={(e) => void submit(e)}
+          onKeyDown={saveOnEnter}
           onInput={() => {
             strokes.current += 1;
           }}
@@ -905,7 +918,7 @@ export function ItemEditor({
               {history.data === null && <p className="muted small">Votre compte ne lit pas l’historique de cet élément.</p>}
               {history.error && <ReadFailed what="l’historique de l’élément" error={history.error} onRetry={history.reload} stale={!!history.data} testId="historique-non-lu" />}
               {/* ACC-N08 (lot G4) : liste qui défile, atteignable au clavier pour être lue en entier. */}
-              <ItemHistoryList events={history.data ?? []} describe={(ev) => describeItemEvent(ev, type, method, type.key)} />
+              <ItemHistoryList events={history.data ?? []} describe={(ev) => describeItemEvent(ev, type, method, type.key, itemsById)} />
             </section>
             <ItemDoneSection item={item} def={method.definition} projectId={projectId} />
             <ItemArchiveSection
