@@ -44,7 +44,7 @@ export function Participants({ detail }: { detail: MeetingDetail }) {
       {detail.participants.length === 0 ? (
         <p className="muted">Aucun participant renseigné.</p>
       ) : (
-        <table className="table meetings-participants">
+        <table aria-label="Participants" className="table meetings-participants">
           <thead>
             <tr>
               <th scope="col">Nom</th>
@@ -163,7 +163,7 @@ function ParticipantEmail({ participant: p, editable, busy, onSave }: { particip
       </label>
       <input id={`meetings-email-${p.id}`} type="text" inputMode="email" value={value} placeholder="Facultative" maxLength={PARTICIPANT_EMAIL_MAX} autoComplete="off" onChange={(e) => setValue(e.target.value)} />
       {changed && (
-        <Button size="sm" type="submit" disabled={busy} aria-label={`Enregistrer l’adresse de ${p.name}`}>
+        <Button data-shortcut="save" size="sm" type="submit" disabled={busy} aria-label={`Enregistrer l’adresse de ${p.name}`}>
           Enregistrer
         </Button>
       )}

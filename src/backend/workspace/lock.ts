@@ -9,9 +9,10 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { hostname, uptime } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { logTech, systemCodeOf } from '../app/tech-log';
+import { DB_FILE } from './layout';
 
 export interface LockInfo {
   pid: number;
@@ -323,26 +324,56 @@ export class WorkspaceLock {
     }
   }
 
+  /** V-09 : reprise constatée. Reste vrai jusqu'à la fermeture, sauf si notre jeton est remis (reprise échouée ailleurs). */
+  private evicted = false;
+
   /**
    * RCD-02 et FSE-01 (audit du 21/12/2026) : ce processus tient-il encore le verrou ? Son jeton (nom unique) doit être
    * toujours présent dans le dossier du verrou ; une reprise confirmée sur un autre poste l'a retiré. Coût : un `lstat`.
-   * Seule une absence certaine (ENOENT, ENOTDIR) répond « non » : une erreur passagère du système de fichiers (partage
-   * réseau momentanément injoignable) ne conclut pas, l'écriture qui suit dira elle-même son échec.
+   *
+   * V-09 : l'autre poste a pu reprendre, travailler puis fermer entre deux écritures d'ici. Il ne reste alors aucun verrou à
+   * lire, et ce poste est pourtant évincé : ce qu'il tient en mémoire a vieilli, et il écrirait sans verrou. Deux preuves
+   * valent donc éviction : un autre jeton, ou plus aucun verrou dans un espace qui, lui, répond (`lockRemoved`). Tout le reste
+   * (lecteur réseau coupé, qui répond ENOENT sous Windows, partage lent, erreur passagère) ne change pas la conclusion
+   * d'avant : personne n'est évincé par une coupure, et un poste évincé ne redevient pas propriétaire par une coupure.
    */
   stillOwned(): boolean {
     if (this.released) return false;
-    try {
-      lstatSync(join(this.path, this.token));
-      return true;
-    } catch (e) {
-      if (!['ENOENT', 'ENOTDIR'].includes(codeOf(e) ?? '')) return true;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        lstatSync(join(this.path, this.token));
+        this.evicted = false;
+        return true;
+      } catch (e) {
+        if (!['ENOENT', 'ENOTDIR'].includes(codeOf(e) ?? '')) break;
+      }
+      const removed = this.lockRemoved();
+      if (removed === 'relire') continue;
+      if (removed) this.evicted = true;
+      break;
     }
-    // Jeton absent : repris seulement si le dossier du verrou porte maintenant un AUTRE jeton. Dossier introuvable (lecteur réseau
-    // momentanément déconnecté, qui répond ENOENT sous Windows) : pas de conclusion, l'écriture dira elle-même son échec.
+    return !this.evicted;
+  }
+
+  /**
+   * Jeton absent : le verrou a-t-il été retiré à coup sûr ? `false` : rien de certain (espace injoignable). `relire` : le
+   * verrou est de nouveau visible, la réponse précédente datait d'une coupure ou d'un échange en cours.
+   */
+  private lockRemoved(): boolean | 'relire' {
     try {
-      return !readdirSync(this.path).some((name) => name !== this.token && name.endsWith('.json'));
+      const names = readdirSync(this.path);
+      return names.includes(this.token) ? 'relire' : true;
+    } catch (e) {
+      if (codeOf(e) !== 'ENOENT') return false;
+    }
+    // Plus de dossier de verrou : certain seulement si le dossier de l'espace se lit et montre sa base. Un lecteur coupé ne se lit
+    // pas ; un point de montage vide ne montre pas la base.
+    try {
+      const names = readdirSync(dirname(this.path));
+      if (names.includes(basename(this.path))) return 'relire';
+      return names.includes(DB_FILE);
     } catch {
-      return true;
+      return false;
     }
   }
 

@@ -54,11 +54,28 @@ const menuPartie = (page: Page): Locator => page.getByRole('navigation', { name:
 
 const pageDe = (cible: Page | Locator): Page => ('page' in cible && typeof cible.page === 'function' ? cible.page() : (cible as Page));
 
+/**
+ * ERG-04 (audit du 21/12/2026) : le menu de gauche est replié au départ sous 1200 px de large, et s'ouvre par-dessus la page sous
+ * 720 px. Le montre par son bouton « Menu », comme une personne, s'il ne l'est pas déjà.
+ */
+export async function montrerMenu(page: Page): Promise<void> {
+  const bouton = page.locator('.nav-toggle');
+  if ((await bouton.count()) === 0 || (await bouton.getAttribute('aria-expanded')) === 'true') return;
+  await bouton.click();
+  await expect(bouton).toHaveAttribute('aria-expanded', 'true');
+}
+
+/** DSA-01 : au très grand zoom, les cinq parties sont sous un bouton ; la liste est dépliée d'abord. */
+async function boutonPartie(page: Page, nom: Partie): Promise<Locator> {
+  const deplier = page.locator('.spaces-toggle');
+  if ((await deplier.isVisible()) && (await deplier.getAttribute('aria-expanded')) !== 'true') await deplier.click();
+  return barreParties(page).getByRole('button', { name: nom, exact: true });
+}
+
 /** Ouvre la partie `nom` (bouton du haut) et attend qu'elle soit marquée ouverte. */
 export async function partie(page: Page, nom: Partie): Promise<void> {
-  const bouton = barreParties(page).getByRole('button', { name: nom, exact: true });
-  await bouton.click();
-  await expect(bouton).toHaveAttribute('aria-current', 'true');
+  await (await boutonPartie(page, nom)).click();
+  await expect(page.locator('.spaces-bar .space-tab[aria-current="true"]')).toHaveText(nom);
 }
 
 /**
@@ -93,14 +110,16 @@ async function chercherRubrique(page: Page, nom: string): Promise<Locator | null
   // Garde d'une saisie (« Quitter sans enregistrer ? ») ou de l'éditeur de méthode (« Quitter l’éditeur sans enregistrer ? »).
   const garde = page.getByRole('dialog', { name: /^Quitter .*sans enregistrer \?$/ });
   await expect(barreParties(page)).toBeVisible();
+  await montrerMenu(page);
   if ((await entree().count()) === 0) {
     const connue = PARTIE_DE[nom] ?? 'Ma journée';
     for (const p of [connue, ...PARTIES.filter((x) => x !== connue)]) {
       if (p === 'Projet') continue;
-      const bouton = barreParties(page).getByRole('button', { name: p, exact: true });
-      await bouton.click();
-      await expect(page.locator('.spaces-bar [aria-current="true"]').filter({ hasText: p }).or(garde).first()).toBeVisible();
+      await (await boutonPartie(page, p)).click();
+      const ouverte = page.locator('.spaces-bar .space-tab[aria-current="true"]').filter({ hasText: p });
+      await expect.poll(async () => (await ouverte.count()) > 0 || (await garde.isVisible())).toBe(true);
       if (await garde.isVisible()) return null;
+      await montrerMenu(page);
       if ((await entree().count()) > 0) break;
     }
   }
@@ -116,6 +135,7 @@ async function chercherRubrique(page: Page, nom: string): Promise<Locator | null
 export async function lienProjet(page: Page, nom: string, options: { exact?: boolean } = {}): Promise<Locator> {
   await expect(barreParties(page)).toBeVisible();
   if ((await page.locator('.sidebar .sidebar-sub').count()) === 0) await partie(page, 'Ma journée');
+  await montrerMenu(page);
   const nommer = { name: nom, ...(options.exact ? { exact: true } : {}) };
   // Le premier lien qui porte ce nom, comme les essais écrits avant D-348 (`.first()` sur le nom du projet).
   const lien = page.locator('.sidebar-sub').getByRole('button', nommer).first();

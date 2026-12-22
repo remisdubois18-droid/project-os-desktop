@@ -50,6 +50,7 @@ import type { CommitteeIndicators } from '../../../core/contracts/api/reports';
 import { call } from '../../api/client';
 import { BoardSpreadSection } from './BoardSpreadSection';
 import { DashboardExportButton } from '../../components/print/DashboardExportButton';
+import { SmallWindowGroup } from '../../components/SmallWindowGroup';
 import { PrintButton, PrintHeading } from '../../components/print/PrintButton';
 
 /** Identifiant de l'encart « Avancement » (composition et surcouche personnelle). */
@@ -355,7 +356,7 @@ function DashboardPersonalization({
             ))}
           </ul>
           <div className="my-work-customize-actions">
-            <Button variant="primary" disabled={!prefs.canSave} onClick={() => void save(build(list))}>
+            <Button data-shortcut="save" variant="primary" disabled={!prefs.canSave} onClick={() => void save(build(list))}>
               Enregistrer le tableau de bord
             </Button>
             <Button
@@ -795,10 +796,12 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
           {PARTIAL_READ_DASHBOARD_NOTE}
         </p>
       )}
-      <div className="screen-export-bar" data-print-hide="">
-        <DashboardExportButton project={ctx.project} definition={ctx.method.definition} moduleData={ctx.moduleData} />
-        <PrintButton root="dashboard" />
-      </div>
+      <SmallWindowGroup label="Outils" testId="view-tools">
+        <div className="screen-export-bar" data-print-hide="">
+          <DashboardExportButton project={ctx.project} definition={ctx.method.definition} moduleData={ctx.moduleData} />
+          <PrintButton root="dashboard" />
+        </div>
+      </SmallWindowGroup>
       <CockpitBody ctx={ctx} />
       <BoardSpreadSection ctx={ctx} />
     </div>

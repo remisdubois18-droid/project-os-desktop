@@ -83,7 +83,9 @@ projet. Modèle et effort selon la grille de `CLAUDE.md` ; « Opus » veut dire 
 | `interface-app` | Interface servie par `app://` | SAP-11 | Opus 5.6, élevé | Sécurité, confiance de toutes les fenêtres |
 | `fiche-enregistrement` | Fiche d'un élément : tout s'enregistre seul | ERG-07 (D-478) ; ouvert après la fusion de la demande 170 | Opus 5.6, élevé | Risque de perdre ou d'écraser une saisie |
 | `verification-corrections` | Vérifier les corrections des vagues 1 à 3 déjà dans `main` | Constats des douze premiers chantiers, en lecture seule | Opus 5.6, élevé | Points de données et de sécurité ; ouvre la voie à Accessibilité, Apparence et Qualité du code suite |
-| `corrections-verification` | Corriger les défauts trouvés par la vérification | V-01 (anciennes notes en clair), V-02 (mot de passe d'un espace repris ailleurs), V-03 (gel pendant la copie) ; passe devant les autres | Opus 5.6, élevé | Données exposées, accès à l'espace, effacement |
+| `corrections-verification` | Corriger les défauts trouvés par la vérification | V-01 (anciennes notes en clair), V-02 (mot de passe d'un espace repris ailleurs), V-03 (gel pendant la copie), V-09 (poste évincé qui écrit de nouveau) ; passe devant les autres | Opus 5.6, élevé | Données exposées, accès à l'espace, effacement |
+| `corrections-donnees` | Corriger les défauts importants : données et exploitation | V-04, 07, 08, 11, 13, V-22 (données) ; ouvert après la fusion de la demande 180 | Opus 5.6, élevé | Sauvegardes, fichiers en clair, saisie d'une autre personne |
+| `corrections-ecrans` | Corriger les défauts importants : écrans et parcours | V-05, 06 (STU-04), 10, 12, 14 à 21, V-22 (écrans) ; ouvert après la fusion de la demande 180 | Opus 5.6, moyen | Règles métier sur plusieurs écrans, sans changement de structure |
 | `accessibilite` | Accessibilité | DSA-01 à 05, 08 à 12, 14 à 17, 23 ; ERG-04, 18 ; ouvert après `verification-corrections` | Opus 5.6, moyen | Développement courant sur plusieurs écrans |
 | `apparence` | Apparence et cohérence visuelle | DSA-06, 07, 13, 18, 19, 21, 22 ; ERG-13, 21 ; NOV-20 ; STU-19 ; RCI-12 ; en même temps qu'Accessibilité | Opus 5.6, moyen | Feuilles de style seules, sans données |
 | `qualite-code-2` | Qualité du code, suite | RCI-04, 06 à 11 ; RCD-06, 11, 14, 15, 20 ; FSE-05 ; en trois tranches | Opus 5.6, élevé | Retrait de code et lectures communes à tous les écrans |
@@ -106,8 +108,37 @@ Journal du 22/12/2026 (heure universelle), un fil du projet par chantier :
 | `fiche-enregistrement` | session_01FeHsbm2tEeKS2eR7zmt92E | 15 h 02 | 81d6d8342 |
 | `verification-corrections` | session_01FeHsbmcFSZtsvwg56fhFRV | 16 h 23 | 5b9b6e156 |
 | `accessibilite`, `apparence`, `qualite-code-2` | un fil chacun | 17 h 01 | c931d5677 |
+| `corrections-verification` | session_01FeHsbkCygiVY2DGjFY125M | 17 h 06 | 9cef1e5d7 |
+| `corrections-donnees`, `corrections-ecrans` | un fil chacun | 17 h 27 | 345be767c |
+| `dossiers-projet-1`, `essai-dossier-partage` | un fil chacun | 18 h 02 | 1605a58e3 et 432ed8df1 |
 
-Attend encore : tout ce qui touche aux dossiers de projet (réponses à l'étude).
+Résultat de la vérification (demande 181, `VERIFICATION.md`) : 120 lignes contrôlées, 82 réglées, 27 en partie, 1 non réglée
+(STU-04), 8 écartées par décision, 2 confiées ailleurs. Défauts trouvés V-01 à V-23, répartis entre `corrections-verification`
+(V-01 à 03, 09), `corrections-donnees` et `corrections-ecrans`. Restent sans chantier, à reprendre à la clôture : contrôle
+d'empreinte de Java et du moteur de transcription, WebRTC en TCP, texte « [Valeur absente] » dans les documents produits (NOV-01
+point 5), modèles de la Méthode par phases (STU-08), lecture d'une extension limitée à un projet (FDP-12), essais jamais joués
+dans le contrôle bloquant (EFC-04). Relevé par la demande 184 et confié à `corrections-donnees` : sur un poste dont l'espace a été
+repris, « Sauvegarder » dit un échec alors que l'archive est bonne, et le réglage de la sauvegarde programmée change avant le refus. À refaire aussi à la clôture, une fois l'apparence
+intégrée : les captures du guide (elles montrent encore l'ancienne barre du haut).
+
+## Un dossier par projet (D-485)
+
+Le propriétaire a répondu le 22/12/2026 aux neuf questions de l'étude `docs/conception/ESPACE_DE_TRAVAIL_ET_PROJETS.md` (demande 167).
+Tranches de la section 10 de l'étude, dans l'ordre prévu :
+
+| Code | Contenu (tranche de l'étude) | Attend | Modèle, effort |
+|---|---|---|---|
+| `dossiers-projet-1` | Contrat du dossier, ses états ; documents, comptes rendus et pièces jointes lisibles dans le dossier, déplacés et ramenés (2, 3) | Rien | Opus 5.6, élevé |
+| `essai-dossier-partage` | Essai automatique sur un vrai partage Windows, sans le poste du propriétaire | Rien | Opus 5.6, moyen |
+| `cle-secours` | Clé de secours à imprimer, pour l'Espace de travail d'abord (8, FDP-11) | `corrections-verification` intégré (même fichier de clé) | Opus 5.6, élevé |
+| `etat-depose` | Clé du projet, état déposé, dépôt automatique, « tenu par » (4, 5) | `dossiers-projet-1`, `essai-dossier-partage` | Opus 5.6, élevé |
+| `sauvegarde-ensemble` | Sauvegarde et restauration de l'ensemble, dernière copie jamais retirée (7) | `dossiers-projet-1` | Opus 5.6, élevé |
+| `magasin-chiffre` | Anciennes versions chiffrées et gardées une fois (9) | `etat-depose` pour la clé | Opus 5.6, élevé |
+| `reprise-projet` | Reprendre un projet depuis son dossier (6) | `etat-depose` | Opus 5.6, élevé |
+| `mots-messages`, seconde demande | « Espace de travail », « volets », nom de l'export (1) ; puis guide, RGPD et exploitation (10) | Tout ce qui précède | Opus 5.6, moyen |
+
+Puis l'essai avec le propriétaire, sur un de ses projets et son lecteur réseau (question 8). Fils ouverts le 22/12/2026 à 18 h 02
+(heure universelle), consignes à la révision 432ed8df1 : `dossiers-projet-1` et `essai-dossier-partage`.
 
 Recette Windows du 22/12 (passage 51081609176, branche de la demande 175) : installateur construit et installé, moteur de
 transcription livré vérifié, 129 parcours refusés sur 919 sur l'application installée. Cause : l'aide des essais installés
@@ -187,8 +218,12 @@ ensemble sur une branche d'intégration, vérifiée par GitHub avant fusion) :
 | n° 173 | Outils RGPD (FDP-08 A, FDP-09 A et B) | Fusionnée le 22/12 par la demande 177 (5b9b6e1) | D-480 (délais 30, 7 et 30 jours confirmés par le propriétaire) |
 | n° 176 | Verrouillage de l'Espace de travail (FDP-04) | Fusionnée le 22/12 par la demande 177 (5b9b6e1) | D-481 (remplace D-316 sur ce point) |
 | n° 175 | Composants tiers, licences et avis de mise à jour (EFC-06, 07, 09, 13, SAP-14, Dependabot 146 à 148) | Fusionnée le 22/12 par la demande 177 (5b9b6e1) | D-482, D-483 (LibreOffice et eSpeak NG retirés, choix du propriétaire) |
-| n° 178 | Fiche d'un élément : tout s'enregistre seul (ERG-07) | Assemblée le 22/12 dans la demande 180, relue par la coordination (notification d'une saisie perdue sans contenu quand l'espace est fermé) | D-478 |
+| n° 178 | Fiche d'un élément : tout s'enregistre seul (ERG-07) | Fusionnée le 22/12 par la demande 180 (99899410b), relue par la coordination (notification d'une saisie perdue sans contenu quand l'espace est fermé) | D-478 |
 | n° 179 | Aide des essais de l'application installée, téléchargement borné de LibreOffice, trois consignes | Fusionnée le 22/12 (c931d56) | aucune |
+| n° 181 | Vérification des corrections : `VERIFICATION.md` et trois essais qui montrent V-01 à V-03 | Assemblée le 22/12 avec les deux consignes `corrections-donnees` et `corrections-ecrans` | aucune |
+| n° 167 | Étude « Espace de travail et dossiers de projet », avec les réponses du propriétaire | Assemblée le 22/12 ; aucun code | D-485 |
+| n° 183 | Accessibilité : grand zoom, repères, clavier, taille du texte (DSA-01 à 05, 08 à 12, 14 à 17, 23 ; ERG-04, 18) | Assemblée le 22/12, relue par la coordination (code, écrans à 100, 150, 200 et 400 %). Conformité non déclarée : contrôle RGAA et lecteur d'écran à faire par une personne | D-484 |
+| n° 184 | Défauts sérieux de la vérification (V-01, V-02, V-03, V-09, essai de V-22) | Assemblée le 22/12, code relu en entier par la coordination. Non essayé sur un vrai partage réseau | D-486 |
 
 Vague 2, réglages d'assemblage faits par la coordination : guide de la sauvegarde (12 caractères de la n° 150 et
 « garder les 10 dernières » de la n° 154 réunis, sans trace de conception, D-466) ; `BackupPage.tsx` (contrôle du mot de

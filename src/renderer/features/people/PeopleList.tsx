@@ -103,7 +103,7 @@ function PersonRow({
         ) : (
           <form onSubmit={submitRename} className="people-form">
             <input aria-label={`Nouveau nom de ${p.name}`} value={renaming} maxLength={PERSON_NAME_MAX} onChange={(e) => setRenaming(e.target.value)} disabled={busy} />
-            <Button size="sm" type="submit" variant="primary" disabled={busy || !renaming.trim()}>
+            <Button data-shortcut="save" size="sm" type="submit" variant="primary" disabled={busy || !renaming.trim()}>
               Enregistrer le nom
             </Button>
             <Button size="sm" onClick={() => setRenaming(null)} disabled={busy}>
@@ -266,7 +266,7 @@ export function PeopleList() {
       ) : (
         <>
           <section aria-labelledby="people-list-title" data-people="liste">
-            <h3 id="people-list-title">Personnes ({people.length})</h3>
+            <h3 id="people-list-title" aria-level={2}>Personnes ({people.length})</h3>
             {/* Audit de simplicité (S4, D-450) : inscrire une personne, le geste de la page, avant la liste. */}
             {canEdit && (
               <form className="people-form" onSubmit={add} data-people="ajout">
@@ -283,7 +283,7 @@ export function PeopleList() {
               <p className="muted">Aucune personne inscrite. Une personne choisie dans un champ « personne » y est inscrite.</p>
             ) : (
               <div className="table-wrap">
-                <table className="table">
+                <table aria-label="Personnes" className="table">
                   <thead>
                     <tr>
                       <th scope="col">Personne</th>
@@ -313,7 +313,7 @@ export function PeopleList() {
             {/* S4 (D-450) : le titre et la règle seulement quand une fusion est proposée ; sinon, le geste replié seul. */}
             {proposals.length > 0 && (
               <>
-                <h3 id="people-merge-title">Fusionner deux écritures d’une même personne</h3>
+                <h3 id="people-merge-title" aria-level={2}>Fusionner deux écritures d’une même personne</h3>
                 <MoreHelp>
                   <p>{PEOPLE_MERGE_RULE}</p>
                 </MoreHelp>
@@ -353,7 +353,7 @@ export function PeopleList() {
           </section>
           {distinct.length > 0 && (
             <section aria-labelledby="people-distinct-title" data-people="distinctes">
-              <h3 id="people-distinct-title">
+              <h3 id="people-distinct-title" aria-level={2}>
                 {DISTINCT_SECTION_TITLE} ({distinct.length})
               </h3>
               <p className="small">{DISTINCT_RULE}</p>

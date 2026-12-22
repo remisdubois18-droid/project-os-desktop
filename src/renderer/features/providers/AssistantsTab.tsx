@@ -414,7 +414,7 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
         ) : (runs.data ?? []).length === 0 ? (
           <p className="muted small">Aucun envoi.</p>
         ) : (
-          <table className="table providers-table">
+          <table aria-label="Envois" className="table providers-table">
             <thead>
               <tr>
                 <th>Date</th>
