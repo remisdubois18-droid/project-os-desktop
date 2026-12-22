@@ -58,6 +58,8 @@ export const RECORDINGS_STATION_EVENT_KINDS = [
 
 export const recordingsModule: BackendModule = {
   id: 'recordings',
+  /** Enregistrement en cours ou en pause (les captures d'une session précédente sont « interrompues » dès l'ouverture). */
+  keepsWorkspaceOpen: (session) => session.db.get("SELECT 1 AS live FROM recording_captures WHERE status IN ('active', 'paused') LIMIT 1") !== undefined,
   /** Suppression définitive (D-326) : enregistrements d'une réunion effacée (fichiers audio compris), transcriptions, extraits, accords. */
   purgeItemData: (session, { itemIds }) => {
     const db = session.db;

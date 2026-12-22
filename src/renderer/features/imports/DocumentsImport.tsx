@@ -34,6 +34,7 @@ import { versionOrderNotes } from '../../../core/imports/plan';
 import { ApiError, call, toApiError } from '../../api/client';
 import { loadGenerations, type Permission } from '../../components/permissions';
 import { plural } from '../../components/text';
+import { useLockGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { BatchReport } from './BatchReport';
@@ -469,6 +470,8 @@ export function DocumentsImport({ ctx, onFinished }: { ctx: ProjectContext; onFi
   const [matches, setMatches] = useState<FolderImportReport['matches']>([]);
   /** Un import en cours : un second clic (même avant le rendu suivant) ne relance rien. */
   const running = useRef(false);
+  // Verrouillage de l'espace (FDP-04) : fichiers cochés et versions regroupées par des boutons, qu'une copie ne rendrait pas.
+  useLockGuard(scan !== null && result === null, 'refuse');
   /** Écran quitté : l'import en cours cesse d'appeler le noyau avant le fichier suivant (R1, R4). */
   const [generations] = useState(loadGenerations);
   useEffect(() => () => generations.cancel(), [generations]);

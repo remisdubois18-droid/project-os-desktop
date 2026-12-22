@@ -310,6 +310,9 @@ export const coreParams = {
    * système), `none` (aucune). `canRemember` faux : la case « Se souvenir sur ce poste » est refusée sur ce poste.
    */
   'workspace.stationProtection': noParams,
+  /** Réglage du poste « Verrouiller après … minutes » (FDP-04, D-465) ; `null` : jamais après inactivité. */
+  'workspace.lockSettings': noParams,
+  'workspace.setLockAfter': z.strictObject({ minutes: z.number().int().min(1).max(480).nullable() }),
   'workspace.close': noParams,
   /**
    * Annule l'ouverture en cours pendant la sauvegarde de sécurité qui précède une mise à jour de l'espace (EC-25) :
@@ -739,6 +742,8 @@ export interface CoreResults {
   'workspace.rememberOnStation': { passwordSet: boolean; remembered: boolean; protection: 'os' | 'none' };
   'workspace.setPassword': { passwordSet: true; remembered: boolean; protection: 'os' | 'none' };
   'workspace.stationProtection': { protection: 'os' | 'none'; canRemember: boolean };
+  'workspace.lockSettings': { afterMinutes: number | null };
+  'workspace.setLockAfter': { afterMinutes: number | null };
   'workspace.close': null;
   'workspace.cancelOpening': { cancelled: boolean };
   'workspace.forgetRecent': RecentWorkspace[];

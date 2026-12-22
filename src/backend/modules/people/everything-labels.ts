@@ -90,6 +90,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   automation_rules: ['autres', 'Règle automatique'],
   automation_buttons: ['autres', 'Bouton de carte'],
   board_models: ['autres', 'Modèle de tableau'],
+  ui_unsaved_copies: ['autres', 'Saisie non enregistrée (sur ce poste)'],
 };
 
 /** Tables dont une ligne trouvée est montrée en entier : elle décrit la personne, pas seulement un texte qui la cite. */
@@ -114,6 +115,7 @@ export const WHOLE_ROW: ReadonlySet<string> = new Set([
 export const PRIVATE_TABLES: ReadonlySet<string> = new Set([
   'meeting_private_notes',
   'meeting_unsaved_copies',
+  'ui_unsaved_copies',
   'project_signers',
   'document_origin_marks',
   'template_origin_marks',
