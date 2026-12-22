@@ -102,7 +102,7 @@ test('phrase réglée par l’espace puis par le projet : refus de la liste ferm
     await autresGestes(page, 'Texte d’envoi des comptes rendus');
     const ws = page.locator('[data-mailsend-phrase="workspace"]');
     await expect(ws.getByRole('heading', { name: 'Phrase d’envoi du compte rendu (espace)' })).toBeVisible();
-    await expect(ws).toContainText('les crochets qui entourent une variable ne sont jamais envoyés');
+    await expect(ws).toContainText('Les crochets qui entourent une variable ne sont jamais envoyés');
     await expect(ws.locator('[data-mailsend-phrase-source="product"]')).toBeVisible();
     const wsField = ws.getByLabel('Phrase', { exact: true });
     await wsField.fill('Retards : {{retards}}');
