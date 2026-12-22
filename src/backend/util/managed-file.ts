@@ -3,7 +3,7 @@
  * disque, cause lisible d'un échec de pose, forme d'un identifiant qui bâtit un chemin. Extrait de `meetings/service.ts` sans
  * changer une valeur ni une phrase : une seule fonction pour tous les modules (CTRL-5).
  */
-import { lstatSync } from 'node:fs';
+import { lstatSync } from './fs';
 import { PosError } from '../../core/contracts/errors';
 import { UUID_PATTERN } from '../../core/domain/ids';
 

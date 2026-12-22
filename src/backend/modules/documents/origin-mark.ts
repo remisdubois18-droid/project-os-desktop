@@ -15,7 +15,7 @@
  */
 import type { Db } from '../../db/sqlite';
 import { INTERNET_ZONE, PROTECTED_ZONE_MIN, writeZoneMark, zoneMarkIo, type ZoneMarkIo } from '../../util/zone-mark';
-import { closeSync, openSync, readSync } from 'node:fs';
+import { closeSync, openSync, readSync } from '../../util/fs';
 import { isAbsolute } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { isWithinDirectory } from '../../util/paths';

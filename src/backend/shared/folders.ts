@@ -120,6 +120,11 @@ export class SharedFolders {
     clearTimeout(timer);
   }
 
+  /** Aucun programme arrêté n'y retient encore un dernier ordre : ce que l'on y voit ne changera plus de notre fait. */
+  settled(location: string): boolean {
+    return (this.locations.get(location)?.stuck ?? 0) === 0;
+  }
+
   /** Application fermée, ou essai suivant : tous les programmes sont arrêtés, sans attendre leur fin. */
   stopAll(): void {
     for (const at of this.locations.values()) this.stop(at, 'notChecked');

@@ -2,7 +2,7 @@
  * Documents — versions : lecture, écriture des fichiers de version, originaux gardés, copie de travail à ouvrir (US-053).
  */
 import { randomUUID } from 'node:crypto';
-import { lstatSync } from 'node:fs';
+import { lstatSync } from '../../util/fs';
 import { basename, dirname, extname, join } from 'node:path';
 import type { Binding, DocumentDetail, DocumentSummary, DocumentVersion, GenerationReport, SearchHit, VersionSource, WorkingCopyStatus } from '../../../core/contracts/api/documents';
 import type { FieldValues, Item, Project, Provenance } from '../../../core/contracts/entities';

@@ -7,7 +7,7 @@
  * noms des colonnes ; une ligne de données non vide = un document. Mêmes lectures bornées que l'import
  * (`core/imports/{csv,xlsx}.ts`, `core/spreadsheets/ods.ts`).
  */
-import { statSync, readFileSync } from 'node:fs';
+import { statSync, readFileSync } from '../../util/fs';
 import { basename, extname } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import type { ApiParsedParams } from '../../../core/contracts/api';

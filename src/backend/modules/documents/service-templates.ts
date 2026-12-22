@@ -1,7 +1,7 @@
 /**
  * Documents — modèles : catalogue, import, versions, publication, correspondances et rejeu des modèles déclarés (US-053).
  */
-import { fchmodSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { fchmodSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from '../../util/fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import type { Binding, BindingIssue, ContentReview, BindingValidation, DocumentsResults, SourceCatalog, LibraryEntry, TemplateDetail, TemplateOrigin, TemplateScope, TemplateSlot, TemplateSummary, TemplateVersion } from '../../../core/contracts/api/documents';

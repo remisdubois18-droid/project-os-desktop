@@ -10,7 +10,7 @@
  *    en français, jamais rendu « au mieux », et l'écran ne reçoit alors aucun contenu.
  * Lecture seule : aucune écriture, aucun événement.
  */
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync, statSync } from '../../util/fs';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import { DIAGRAM_FILE_EXTENSION, DIAGRAM_LIMITS, diagramOutline, isDiagramFileName, parseDiagramBytes, type AnyDiagramModel } from '../../../core/diagrams';

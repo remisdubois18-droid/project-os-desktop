@@ -4,7 +4,7 @@
  * signalé (objets incorporés ou liés, champs qui chargent une ressource externe), métadonnées identifiantes du bloc
  * `\info` retirées d'une copie à la demande, valeurs relues par leurs signets (`pos:…`), budget du rendu.
  */
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync, statSync } from '../../util/fs';
 import { PosError } from '../../../core/contracts/errors';
 import { reviewParagraphs } from '../../../core/documents/content-review';
 import { inspectRtf, parseRtf, readRtfControls, renderRtf, rtfIdentifying, rtfParagraphTexts, withoutRtfMetadata, type RtfParse } from '../../../core/documents/rtf';

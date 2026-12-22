@@ -3,7 +3,7 @@
  * version. PDF et images sont rendus tels quels, leur genre contrôlé sur l'en-tête (jamais sur le seul nom) ; texte,
  * classeur, présentation et dessin passent par la dérivation commune du PDF (`derivePdf`). Rien n'est écrit, aucun cache.
  */
-import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
+import { closeSync, fstatSync, openSync, readSync } from '../../util/fs';
 import { extname } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
