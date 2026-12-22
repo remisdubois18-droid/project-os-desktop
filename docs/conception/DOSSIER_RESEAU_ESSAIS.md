@@ -16,7 +16,8 @@ Essai du 22/12/2026, demandé par la question 8 de D-485. Il se lance à la main
 - Les écritures et les coupures sont rejouées sous Linux avec Samba, comme second avis.
 - Un **écart** est décrit et ne rend pas le passage rouge. Une donnée perdue ou mélangée le rend rouge.
 
-Passages cités : **W** = @W@ (Windows) ; **L** = @L@ (Linux). Le journal de chaque tâche porte le tableau complet.
+Passages cités : **W** = tâches Windows, **L** = tâches Linux du passage 51149997814 ; les autres sont
+cités par leur numéro. Le journal de chaque tâche porte le tableau complet.
 
 ## Constats
 
@@ -24,16 +25,17 @@ Passages cités : **W** = @W@ (Windows) ; **L** = @L@ (Linux). Le journal de cha
 
 | Geste | Attendu | Constaté | Preuve |
 |---|---|---|---|
-| Écrire puis remplacer un fichier de 1 Mo | réussi, un seul fichier | réussi en 20 à 35 ms, par l'adresse réseau comme par la lettre | W, L |
-| Remplacer un fichier que l'autre poste lit | aucune lecture tronquée | 460 remplacements, 1 200 lectures, aucune abîmée | W, L |
+| Écrire puis remplacer un fichier de 1 Mo | réussi, un seul fichier | réussi en 17 à 33 ms (W), par l'adresse réseau comme par la lettre | W, L |
+| Remplacer un fichier que l'autre poste lit | aucune lecture tronquée | W : 369 remplacements, 1 137 lectures, aucune abîmée | W, L |
 | Déposer un fichier dont le nom existe déjà | refusé, rien d'écrasé | refusé (`CONFLICT`), premier fichier intact | W, L |
-| Deux postes écrivent sans arrêt le même fichier | fichier final entier | entier ; mais environ quatre gestes sur dix échouent (W), car les deux postes partagent le même nom provisoire | W, L |
+| Deux postes écrivent sans arrêt le même fichier | fichier final entier | entier ; mais 28 à 42 % des gestes échouent selon le passage (W), car les deux postes partagent le même nom provisoire | W, L |
 | Renommer un dossier de 50 fichiers | réussi | réussi en 2 ms | W, L |
 | Renommer un dossier par-dessus un dossier vide | réussi ou refusé, rien de perdu | **refusé sous Windows** (`EPERM`), accepté sous Linux | W, L |
 | Renommer un dossier dont l'autre poste lit un fichier | réussi, ou refusé et intact | **refusé** en 1,9 s (`EPERM`), dossier intact ; réussi une fois le fichier fermé. Linux l'accepte | W, L |
 | Retirer un fichier que l'autre poste lit, puis réécrire ce nom | nom libre tout de suite | **écart** : le retrait est dit réussi, mais le nom reste pris jusqu'à la fermeture ; réécrire échoue (`EPERM`, 1,9 s) | W |
-| Deux postes prennent et rendent le même verrou | jamais tenu à deux | plus de 500 prises chacun, jamais à deux ; 20 refus sur 20 juste après la prise | W, L |
-| Écrire un fichier à la racine même du partage | réussi | @RACINE@ | W |
+| Deux postes prennent et rendent le même verrou | jamais tenu à deux | W : plus de 560 prises chacun, jamais à deux ; 20 refus sur 20 juste après la prise | W, L |
+| Écrire un fichier à la racine même du partage | réussi | réussi, par l'adresse et par la lettre | W, L |
+| Même geste quand le partage est la racine d'un disque du serveur | réussi | **écart** : refusé (`EPERM`, création de dossier) ; cause probable, non isolée | 51140576009 |
 
 ### Fichier tenu ouvert par un autre programme
 
@@ -53,7 +55,7 @@ Le produit réessaie huit fois pendant 1,8 s : c'est le délai mesuré. Il ne di
 | Geste | Attendu | Franche | Muette | Preuve |
 |---|---|---|---|---|
 | Coupure pendant le remplacement d'un gros fichier : ancien fichier | intact | intact, un reste `.project-os-tmp` | intact, même reste | W, L |
-| Même geste : quand l'échec est-il dit ? | moins de 30 s | 9 s | **écart** : 227 s | W |
+| Même geste : quand l'échec est-il dit ? | moins de 30 s | 10 s | **écart** : plus de 240 s (227 s au passage 51140576009) | W |
 | Retour du partage, réécrire ce fichier | réussi, sans reste | réussi, reste retiré | réussi, reste retiré | W, L |
 | Retour du partage, **déposer de nouveau** un fichier neuf sous le même nom | réussi | **écart** : refusé (`CONFLICT`) tant qu'on n'efface pas le reste à la main | **écart** : même refus | W |
 | Contrôle « joignable » de l'écran (`probeFolder`) | dit injoignable en 6 s | 5 s | 5 s | W, L |
@@ -70,8 +72,8 @@ Le refus d'un nouveau dépôt est voulu par le code (`src/backend/modules/projec
 fichier supprimer. L'écart est que l'application n'enlève pas elle-même le reste d'un dépôt que la coupure a interrompu.
 
 Douze coupures franches à un instant quelconque pendant des remplacements : fichier entier douze fois sur douze, six
-restes provisoires (W ; dix sous L). La lettre du lecteur reste utilisable. Linux bloque dans les mêmes cas, un peu plus
-longtemps en coupure franche (10 à 20 s ; plus de 240 s pour un gros fichier).
+restes provisoires (W ; dix sous L). La lettre du lecteur reste utilisable. Linux bloque dans les mêmes cas, plus longtemps en coupure franche (10 à 20 s ; plus de 240 s pour un gros fichier).
+Le nouveau dépôt sous le même nom y réussit, parce que l'écriture bloquée se termine et range elle-même son reste.
 
 ### Retard entre deux postes
 
@@ -86,24 +88,24 @@ longtemps en coupure franche (10 à 20 s ; plus de 240 s pour un gros fichier).
 | Geste | Attendu | Constaté | Preuve |
 |---|---|---|---|
 | Accents, « œ », emoji, `CON`, `a:b?c*d`, point final, passés par `portableFileName` | écrits et vus de l'autre poste | conforme | W, L |
-| Mêmes noms interdits **sans** `portableFileName` | refusés | `CON.txt`, « fin. » et « espace  » sont **acceptés** ; `a:b` et `a?b` sont refusés | W |
+| Mêmes noms interdits **sans** `portableFileName` | refusés | `CON.txt`, « fin. » et « espace  » sont **acceptés** ; `a?b` est refusé ; `a:b` aussi, mais il laisse un fichier nommé `a` | W |
 | « été » écrit de deux façons (Unicode NFC, NFD) | mesure | deux fichiers distincts | W, L |
 | `Note.txt` puis `NOTE.TXT` | un seul fichier | un seul sous Windows, et il prend le second nom | W |
 | Chemin de 378 et 391 signes, dossier renommé compris | réussi | réussi | W, L |
-| Nom de 254 signes | refus clair | refusé (`ENOENT`) : l'écriture ajoute un suffixe provisoire de 15 signes, la copie un de 52 | W |
+| Nom de 254 signes | refus clair | refusé (`ENOENT`, sans dire que le nom est trop long) : l'écriture ajoute un suffixe provisoire de 15 signes, la copie un de 52 (200 signes : réussi ; 215 : refusé) | W, L |
 | Partage en lecture seule | dit, rien de touché | le contrôle dit que le droit d'écrire manque ; écriture refusée, fichier intact | W, L |
-| Disque du serveur plein | refusé, ancien fichier intact, aucun reste | @PLEIN@ | W, L |
+| Disque du serveur plein | refusé, ancien fichier intact, aucun reste | refusé (`ENOSPC`), ancien intact, aucun reste ; un petit fichier passe encore ensuite | W, L |
 
 ### Copier beaucoup de fichiers
 
-200 fichiers de 100 Ko, un par un, avec la copie du produit :
+Fichiers de 100 Ko, un par un, avec la copie du produit (W, L) :
 
 | Réseau | Windows | Linux |
 |---|---|---|
-| Disque du poste | 2,0 s | 0,4 s |
-| Partage, sans retard | 3,3 s | 0,9 s |
-| Partage à 10 ms aller-retour | 264 s (1,3 s par fichier) | 22,5 s (0,1 s par fichier) |
-| Partage à 40 ms aller-retour | @LENT@ | 85,7 s (0,4 s par fichier) |
+| 200 fichiers, disque du poste | 1,8 s | 0,6 s |
+| 200 fichiers, partage sans retard | 2,8 s | 2,0 s |
+| 200 fichiers, partage à 10 ms aller-retour | 270 s (1,3 s par fichier) | 25 s (0,1 s par fichier) |
+| 50 fichiers, partage à 40 ms aller-retour | 148 s (3,0 s par fichier) | 22 s (0,4 s par fichier) |
 
 Le relais retarde chaque paquet, et les minuteries de Windows sont plus grossières : le chiffre Windows est **sans doute
 exagéré**. Le sens reste sûr : la durée monte vite avec le retard du réseau.
@@ -113,19 +115,23 @@ exagéré**. Le sens reste sûr : la durée monte vite avec le retard du réseau
 | Geste | Attendu | Constaté (W) |
 |---|---|---|
 | Dossier des documents (D-33) réglé sur le partage, document généré | réussi | réussi en 0,2 s |
-| Sauvegarde de 160 Mo vers le partage, contrôlée, restaurée | réussi | 4,5 s, 1,4 s et 2,3 s |
+| Sauvegarde de 160 Mo vers le partage, contrôlée, restaurée | réussi | 3,8 s, 1,3 s et 2,1 s |
 | Coupure franche pendant la sauvegarde | échec dit, rien sous le nom final | conforme ; sauvegarde précédente intacte |
 | Sauvegarde suivante | réussie, sans reste | **écart** : réussie, mais le dossier `.posbackup-en-cours-…` de la première reste |
-| Encore une sauvegarde, application relancée | réussie, reste retiré | @RELANCE@ |
+| Encore une sauvegarde, application relancée | réussie, reste retiré | conforme : 2,7 s, reste retiré |
 | Espace de travail créé sur le partage (jamais conseillé) | réussi, signalé « dossier réseau » | conforme, par l'adresse et par la lettre |
 | L'ouvrir depuis un second poste | refusé | refusé (`WORKSPACE_LOCKED`) |
-| Coupure franche pendant la saisie | erreur dite, rien de faussement enregistré | conforme : 125 éléments dits enregistrés, 125 retrouvés |
+| Coupure franche pendant la saisie | erreur dite, rien de faussement enregistré | conforme : 139 éléments dits enregistrés, 139 retrouvés |
 
 Sur un montage Linux (Samba), la sauvegarde échoue (« database is locked ») et l'Espace de travail
 ne se crée pas (passage 51132970898, tâche « Linux, produit », retirée depuis). Cause probable : les verrous de SQLite
 sur ce montage. Windows n'est pas touché.
 
-Essais existants rejoués avec leurs dossiers sur le partage : @PARCOURS@
+Essais existants rejoués avec leurs dossiers sur le partage : 
+
+- Dix fichiers de `tests/integration/` : 137 réussis, 7 sautés (W). Deux des sept, et `workspace-lock.test.ts` en entier,
+  sont écartés parce que leur attendu ne vaut pas sur un partage ; raisons dans `tests/reseau/essais-existants.txt`.
+- Parcours d'écran `documents-dossier-partage` et `f2-partage-dossier` : les trois réussis au passage 51138151618. @E2E@
 
 ## Règles à suivre
 
@@ -153,8 +159,8 @@ le geste indiqué, que `tests/reseau/` sait rejouer.
    écrivent ensemble, aucun échec.*
 8. **Tout nom passe par `portableFileName` et par la forme Unicode NFC**, et se compare sans tenir compte des majuscules.
    Un nom fait 200 signes au plus. *Vérifier : `CON`, « fin. », « été » sous ses deux formes.*
-9. **Ne rien écrire à la racine du partage** : toujours un sous-dossier. *Vérifier : dossier réglé sur
-   `\\serveur\partage`, message clair ou sous-dossier créé.*
+9. **Toujours travailler dans un sous-dossier du partage**, jamais à sa racine : l'écriture y échoue si le partage est la
+   racine d'un disque. *Vérifier : dossier réglé sur `\\serveur\partage`, message clair ou sous-dossier créé.*
 10. **Ranger après une coupure.** Au retour du partage, retirer les restes que l'application reconnaît
     (`*.project-os-tmp`, `.posbackup-en-cours-*`), et seulement ceux-là. Un reste ne doit jamais empêcher un nouveau
     dépôt. *Vérifier : coupure pendant un dépôt, puis dépôt réussi sous le même nom, aucun reste.*
