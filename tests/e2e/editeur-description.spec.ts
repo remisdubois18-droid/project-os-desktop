@@ -10,6 +10,7 @@ import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { enregistrerEtFermer, fermerFiche, phraseFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -142,7 +143,7 @@ test('éditeur : chargé à la demande, saisie, gras, italique et souligné au c
   await expect(bar.locator('button[tabindex="0"]')).toHaveCount(1);
 
   // Ouverte puis fermée sans changement : aucune écriture, aucune garde de sortie.
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(dialog).toBeHidden();
   expect((await get(page, a1.id)).rev).toBe(a1.rev);
 
@@ -168,7 +169,7 @@ test('éditeur : chargé à la demande, saisie, gras, italique et souligné au c
   await expect(editorOf(dialog).locator('em')).toHaveText('doux');
   await expectClean(dialog, page);
   expect(await page.evaluate('[...document.querySelectorAll("[data-testid=rich-editor-input] *")].filter((n) => getComputedStyle(n).textDecorationLine.includes("underline")).map((n) => n.textContent)')).toEqual(['souligne']);
-  await expect(dialog.getByText('Modifications non enregistrées')).toBeVisible();
+  await expect(phraseFiche(dialog)).toHaveAttribute('data-save-state', /typing|sending|saved/);
   await shot(page, 'editeur-01-saisie');
 
   // Barre : titre et liste sur la ligne du curseur.
@@ -188,7 +189,7 @@ test('éditeur : chargé à la demande, saisie, gras, italique et souligné au c
   await expect(dialog.locator('textarea#item-f-description')).toHaveValue(TEXT);
   await dialog.getByRole('button', { name: MARKS_MODE, exact: true }).click();
   await expect(editorOf(dialog).locator('strong')).toHaveText('net');
-  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await enregistrerEtFermer(dialog);
   await expect(dialog).toBeHidden();
   expect((await get(page, a1.id)).fields.description).toBe(TEXT);
   await app.close();
@@ -208,18 +209,17 @@ test('éditeur : rien n’est écrit à l’ouverture ni à la bascule ; une val
   await expect(dialog.locator('textarea#item-f-description')).toHaveValue(RAW);
   await dialog.getByRole('button', { name: MARKS_MODE, exact: true }).click();
   await expect(editorOf(dialog).locator('h3')).toHaveText('Objet');
-  await expect(dialog.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
-  await expect(dialog.getByText('Modifications non enregistrées')).toHaveCount(0);
+  await expect(phraseFiche(dialog)).toHaveAttribute('data-save-state', 'idle');
 
   // Valeur changée par un autre geste, fiche ouverte : l'éditeur se recharge, n'écrit rien, et l'annulation ne ramène pas l'ancien texte.
   const changed = await api<Item>(page, 'items.update', { id: saved.id, rev: saved.rev, fields: { description: 'Venu **d’ailleurs**' } });
   await expect(editorOf(dialog).locator('strong')).toHaveText('d’ailleurs');
   await expect(editorOf(dialog).locator('h3')).toHaveCount(0);
-  await expect(dialog.getByText('Modifications non enregistrées')).toHaveCount(0);
+  await expect(phraseFiche(dialog)).toHaveAttribute('data-save-state', 'idle');
   await editorOf(dialog).click();
   await page.keyboard.press('Control+z');
   await expect(editorOf(dialog)).toHaveText('Venu d’ailleurs');
-  await expect(dialog.getByText('Modifications non enregistrées')).toHaveCount(0);
+  await expect(phraseFiche(dialog)).toHaveAttribute('data-save-state', 'idle');
 
   // Échap sans changement : la fiche se ferme, sans garde de sortie ; rien n'a été écrit.
   await page.keyboard.press('Escape');
@@ -299,7 +299,7 @@ test('éditeur : collage, dépôt et correcteur ne gardent ni HTML ni format hor
   expect(copied.filter((t) => /html|lexical|rtf/i.test(t))).toEqual([]);
 
   // La valeur enregistrée : du texte avec les marques de la grammaire, rien d'autre.
-  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await enregistrerEtFermer(dialog);
   await expect(dialog).toBeHidden();
   const stored = String((await get(page, items[0]!.id)).fields.description);
   expect(stored).toContain('**gras**');
@@ -332,13 +332,9 @@ test('éditeur : Tab sort de la zone, Échap demande la sortie quand le texte a 
   await page.keyboard.press('Enter');
   await expect(editorOf(dialog).locator('em')).toHaveText('texte');
   await expect(editorOf(dialog)).toBeFocused();
-  // Garde de sortie comme avant : Échap avec une saisie non enregistrée ne ferme pas sans demander.
-  await page.keyboard.press('Escape');
-  const leave = page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
-  await expect(leave).toBeVisible();
-  await leave.getByRole('button', { name: 'Continuer la saisie' }).click();
+  // D-478 : Échap enregistre la saisie en cours, puis ferme ; aucune question.
   await expect(editorOf(dialog).locator('em')).toHaveText('texte');
-  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   expect((await get(page, items[0]!.id)).fields.description).toBe('*texte*');
   await app.close();
@@ -429,7 +425,7 @@ test('éditeur : lien posé par la barre et par Ctrl+K, adresse refusée dite en
   await linkDialog.getByRole('button', { name: 'Retirer le lien' }).click();
   await expect(editorOf(dialog).locator('.rich-editor-link')).toHaveCount(1);
   await expect(editorOf(dialog)).toContainText('voir le site et');
-  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await enregistrerEtFermer(dialog);
   await expect(dialog).toBeHidden();
   expect((await get(page, items[0]!.id)).fields.description).toBe(BY_HAND.replace('[le site](https://exemple.fr/page)', 'le site'));
   await app.close();
@@ -558,7 +554,7 @@ test('relance 1 : ce qui est vu est ce qui est stocké — souligné dans un mot
   await bar.getByRole('button', { name: MARKS_MODE, exact: true }).click();
   await expect(dialog.locator('textarea#item-f-description')).toHaveValue(TEXT);
   await dialog.getByRole('button', { name: MARKS_MODE, exact: true }).click();
-  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await enregistrerEtFermer(dialog);
   await expect(dialog).toBeHidden();
   expect((await get(page, items[1]!.id)).fields.description).toBe(TEXT);
 

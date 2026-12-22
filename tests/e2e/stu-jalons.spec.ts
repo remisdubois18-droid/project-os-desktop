@@ -10,6 +10,7 @@ import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
 import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
+import { fermerFiche } from './helpers/fiche';
 
 test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués à un projet', async () => {
   const s = sandbox();
@@ -115,7 +116,7 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   await ongletProjet(page, 'Actions');
   await page.getByRole('button', { name: 'Rédiger la note de cadrage' }).click();
   await dialog.getByRole('button', { name: 'Terminée' }).click();
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await ongletProjet(page, 'Étapes et jalons');
   await expect(page.locator('.check-ok').first()).toContainText('Au moins une action du cadrage est terminée.');
   await page.getByRole('button', { name: 'Décider le jalon…' }).click();

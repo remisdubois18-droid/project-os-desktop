@@ -15,6 +15,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -73,7 +74,7 @@ test('mandat-l3-3 : quatre mesures distinctes au tableau de bord — 50 % des ac
   await ongletProjet(page, 'Actions');
   await page.getByRole('button', { name: 'Cadrer' }).click();
   await dialog.getByRole('button', { name: 'Terminée' }).click();
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(dialog).toBeHidden();
   await ongletProjet(page, 'Tableau de bord');
   await expect(measure('termines')).toHaveText('Actions : 1 sur 2 (50 %)');

@@ -11,6 +11,7 @@ import { raidMethod } from '../fixtures/raid/projet';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
+import { fermerFiche } from './helpers/fiche';
 
 const REVIEW = { typeKey: 'risque', nextReviewField: 'prochaine_revue', lastReviewField: 'derniere_revue', residualProbabilityField: 'probabilite_residuelle', residualImpactField: 'impact_residuel', reviewEveryDays: 30 };
 
@@ -76,7 +77,7 @@ test('revue des risques : en retard, « Marquer revu », historique, relance', a
   const history = dialog.locator('.history-list');
   await expect(history).toContainText('Dernière revue');
   await expect(history).toContainText('Prochaine revue');
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
 
   await app.close();
   ({ app, page } = await launch(s));
