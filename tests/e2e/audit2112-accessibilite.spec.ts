@@ -128,7 +128,11 @@ test('grand zoom : rien ne dépasse, le contenu paraît sur le premier écran, l
   expect(colonnes).toBeGreaterThanOrEqual(3);
   // Le clavier était dans le menu quand il se replie : il passe au bouton « Menu », jamais perdu.
   await zoom(app, page, 100);
-  await page.locator('.sidebar [data-tab][aria-current="page"]').focus();
+  // La page connaît sa nouvelle largeur avant que le menu ne reparaisse : tant qu'il est caché, il ne prend pas le focus.
+  const courante = page.locator('.sidebar [data-tab][aria-current="page"]');
+  await expect(courante).toBeVisible();
+  await courante.focus();
+  await expect(courante).toBeFocused();
   await zoom(app, page, 150);
   await expect(menu).toBeFocused();
   // Masqué en grande fenêtre par la personne : le choix tient après un nouveau chargement, sans toucher à l'autre taille.
