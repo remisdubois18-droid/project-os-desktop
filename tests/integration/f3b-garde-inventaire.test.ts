@@ -301,6 +301,17 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'people.everything',
   'people.exportEverything',
   'people.openEverything',
+  // FDP-09 (D-469) : règle, gels et rappels du poste, sans écriture dans un projet. `retention.eraseNow` efface un projet clos arrivé à
+  // échéance : il refuse un projet prêté, donné ou rendu avant tout effacement (essai fdp09-conservation).
+  'retention.state',
+  'retention.preview',
+  'retention.setRule',
+  'retention.clearRule',
+  'retention.hold',
+  'retention.release',
+  'retention.reminderShown',
+  'retention.eraseNow',
+  'retention.reportSeen',
   'assistantSettings.setDataClasses',
   'assistantSettings.acceptDataClasses',
   'assistantFill.formulaPreview',

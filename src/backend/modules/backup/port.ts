@@ -37,7 +37,7 @@ export function backupPort(ctx: ModuleContext, s: WorkspaceSession, ops: Operati
     safetyCopy: () =>
       ops.run('create', 'Copie de sécurité avant effacement', async (ctl) => {
         if (!ctx.secrets.available()) {
-          throw new PosError('VALIDATION', 'La copie de sécurité demande un coffre chiffré, et aucun n’est utilisable sur ce poste : ouvrez « Coffre à mots de passe » pour en créer un. Rien n’a été effacé.', { vaultRequired: true });
+          throw new PosError('VALIDATION', 'La copie de sécurité demande un coffre chiffré, et aucun n’est utilisable sur ce poste : ouvrez « Coffre à mots de passe » pour en créer un. Rien n’a été effacé.', { vaultRequired: true, vaultMissing: true });
         }
         const encryption = autoKey(s.info.id);
         if (encryption === null) throw new PosError('VALIDATION', 'Le coffre du poste a refusé de garder la clé de la copie de sécurité : la copie n’a pas été faite, rien n’a été effacé.', { vaultRequired: true });
