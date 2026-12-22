@@ -274,10 +274,10 @@ export class ProjectCopies {
     const key = await this.keys.ensure(projectId);
     check();
     if (key.state === 'waiting') return key.cause;
-    if (key.state === 'refused') return 'key';
     if (key.state === 'none') throw new Stopped();
+    // Un fichier étranger occupe la place : la base a déjà la clé, la copie se fait quand même, et l'écran dit ce qui manque pour la rouvrir ailleurs.
     const ring = this.keys.ring(projectId);
-    if (!ring) throw new Stopped();
+    if (!ring) return 'key';
     const entered = await this.files.enter(folder, true, async (dir) => {
       check();
       let last = await this.look(dir, folder, ring, check);

@@ -126,11 +126,11 @@ export function parseProjectHolder(bytes: Uint8Array): ProjectHolder | null {
 
 /** Pourquoi la copie attend. Une cause du dossier (`ProjectFolderCause`) a déjà sa phrase ; celles-ci s'y ajoutent. */
 export const PROJECT_COPY_WAITS = {
-  signature: 'La signature de ce poste n’est pas disponible. Ouvrez le coffre à mots de passe, puis choisissez « Mettre à jour la copie maintenant ».',
-  key: 'Le fichier de clé de ce dossier n’est pas celui de cet Espace de travail.',
+  signature: 'Le coffre à mots de passe de cet ordinateur est fermé, et la copie en a besoin. Choisissez « Mettre à jour la copie maintenant » pour l’ouvrir.',
+  key: 'Le fichier qui sert à rouvrir les copies n’est pas le bon.',
   tooBig: 'Ce projet est trop gros pour qu’une copie en soit faite. La dernière copie reste en place.',
   busy: 'Le projet changeait pendant la copie. Project OS réessaiera au prochain moment calme.',
-  notReadBack: 'La copie écrite dans le dossier ne se relit pas. Elle n’est pas comptée. Vérifiez le disque ou le serveur.',
+  notReadBack: 'La copie écrite dans le dossier ne se relit pas. Elle n’est pas comptée. Vérifiez le disque ou le dossier partagé.',
   failed: 'La copie n’a pas pu se faire. Project OS réessaiera.',
 } as const;
 export type ProjectCopyWait = keyof typeof PROJECT_COPY_WAITS;

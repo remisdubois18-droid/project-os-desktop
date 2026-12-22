@@ -1,0 +1,65 @@
+/**
+ * Textes de la copie du projet, dans la carte « Dossier du projet » : une idée par phrase, 25 mots au plus. Ni « clé », ni « chiffrement » :
+ * dire ce que la personne peut retrouver, et avec quoi.
+ */
+import type { ProjectCopyState, ProjectKeyRefusal } from '../../../core/contracts/project-copy';
+import { plural } from '../../../core/domain/text';
+
+export const COPY_TITLE = 'Copie du projet';
+export const COPY_LEAD = 'Project OS garde aussi dans ce dossier une copie du projet : tâches, réunions, décisions. Elle se fait toute seule et ne se lit pas sans Project OS.';
+export const COPY_HELP = [
+  'Pour la rouvrir, il faut cet Espace de travail, ou la feuille imprimée de sa clé de secours. Une personne qui a seulement accès au dossier ne peut pas la lire.',
+  'Le son, les transcriptions, les notes privées, les temps passés, les affectations et les taux n’y sont jamais.',
+  'Elle se met à jour deux minutes après votre dernier changement, quand vous quittez le projet et quand vous fermez Project OS. Les trois dernières sont gardées.',
+  'Le geste pour reprendre un projet depuis cette copie viendra dans une prochaine version. Continuez à faire des sauvegardes.',
+];
+export const UPDATE_NOW = 'Mettre à jour la copie maintenant';
+
+/** Où en est la copie, en une phrase. `date` met un moment en forme. */
+export function copyLine(c: ProjectCopyState, date: (iso: string) => string): string {
+  if (c.running) return 'Copie du projet en cours…';
+  const last = c.copyAt === null ? 'Aucune copie n’a encore été faite.' : `Dernière copie : ${date(c.copyAt)}.`;
+  if (c.status === 'upToDate') return `Copie du projet à jour, faite le ${date(c.copyAt!)}.`;
+  if (c.status === 'behind') return `${last} Vos changements depuis seront copiés bientôt.`;
+  if (c.status === 'waiting') return `En attente. ${c.keyRefusal === null ? `${c.waiting!.message} ` : ''}${last}`;
+  return 'Aucune copie du projet n’est encore dans ce dossier. La première se fera bientôt.';
+}
+
+export const LATE = 'Vos changements ne sont plus copiés dans ce dossier depuis plusieurs jours. Ils sont bien enregistrés dans l’Espace de travail.';
+
+export function othersLines(c: ProjectCopyState, date: (iso: string) => string): string[] {
+  return [
+    'Deux copies différentes.',
+    ...c.others.slice(0, 3).map((o) => `Ce dossier contient une copie faite le ${date(o.at)} par ${o.by}, avec des changements que cet Espace de travail n’a pas.`),
+    'Rien n’a été mélangé ni retiré. Vérifiez sur quel ordinateur se trouve votre dernier travail.',
+  ];
+}
+
+export const lostLine = (at: string): string => `Le ${at}, la dernière copie n’était plus dans le dossier, ou avait été modifiée. Une nouvelle la remplace.`;
+
+/** Fichier du dossier qui sert à rouvrir les copies, quand ce n'est pas le bon : ce qui se passe, et le geste proposé. */
+export const OPENER_PROBLEMS: Record<ProjectKeyRefusal, { line: string; action: 'adoptKey' | 'restoreKey' | null; label: string }> = {
+  ahead: {
+    line: 'Le fichier qui sert à rouvrir les copies est plus récent que cet Espace de travail. Cela arrive après le retour à une ancienne sauvegarde.',
+    action: 'adoptKey',
+    label: 'Utiliser celui du dossier',
+  },
+  foreign: { line: 'Le fichier qui sert à rouvrir les copies a été remplacé hors de Project OS.', action: 'restoreKey', label: 'Remettre le bon fichier' },
+  damaged: { line: 'Le fichier qui sert à rouvrir les copies est abîmé.', action: 'restoreKey', label: 'Remettre le bon fichier' },
+  tooNew: { line: 'Le fichier qui sert à rouvrir les copies vient d’une version plus récente. Mettez Project OS à jour.', action: null, label: '' },
+};
+export const ADOPT_LINES = [
+  'À faire si vous êtes revenu à une ancienne sauvegarde, ou si vous avez remis ce poste dans un état plus ancien.',
+  'Sinon, choisissez « Annuler » : une autre personne a pu changer ce fichier.',
+];
+export const SET_ASIDE = 'L’autre fichier sera gardé à côté, dans « .project-os ».';
+
+export const holderLine = (h: NonNullable<ProjectCopyState['holder']>, at: string): string =>
+  h.sameAccount ? `Un autre ordinateur, avec le même nom de session, a aussi écrit dans ce dossier le ${at}.` : `« ${h.account} » a aussi écrit dans ce dossier depuis Project OS, le ${at}.`;
+
+export const formerLine = (count: number): string => `${plural(count, 'fichier d’une ancienne copie est resté', 'fichiers d’anciennes copies sont restés')} dans ce dossier.`;
+export const CLEAR_FORMER_LINES = [
+  'Ces copies datent d’avant la dernière reprise de ce dossier.',
+  'Si vous êtes revenu à une ancienne sauvegarde, elles peuvent contenir un travail plus récent que cet Espace de travail.',
+  'Une fois retirées, elles sont perdues. Vos documents ne sont pas touchés.',
+];
