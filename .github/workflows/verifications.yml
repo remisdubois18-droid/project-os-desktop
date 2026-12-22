@@ -87,6 +87,9 @@ jobs:
             build/mpp-echantillons
           key: lecteurs-java-${{ hashFiles('scripts/prepare-access.mjs', 'scripts/prepare-mpp.mjs') }}
       - name: Préparer Electron, Bubblewrap et les lecteurs OneNote et .mpp
+        env:
+          # EFC-04 : binaire d'essai du lecteur OneNote natif (plafonds réduits), environ une minute.
+          PREPARER_ONE_ESSAI: '1'
         run: ./scripts/ci/preparer-linux.sh
       # EFC-01 : trois constructions de suite, fichiers identiques à l'octet (date du commit, morceaux stables).
       - name: Construction reproductible (trois constructions identiques)
@@ -211,7 +214,11 @@ jobs:
             build/mpp
             build/mpp-echantillons
           key: lecteurs-java-${{ hashFiles('scripts/prepare-access.mjs', 'scripts/prepare-mpp.mjs') }}
-      - name: Préparer Electron, Bubblewrap et les lecteurs OneNote et .mpp
+      - name: Préparer Electron, Bubblewrap, les lecteurs OneNote et .mpp et le Java livré
+        env:
+          # EFC-04 : binaire d'essai du lecteur OneNote natif (plafonds réduits) et vrai Java de l'installateur.
+          PREPARER_ONE_ESSAI: '1'
+          PREPARER_JAVA_LIVRE: '1'
         run: ./scripts/ci/preparer-linux.sh
       # tests/integration/b1-visionneuse-api.test.ts (f) exige LibreOffice (il échoue sans, ne s'ignore pas) : paquets
       # d'Ubuntu 24.04 (LibreOffice 24.2, même version que les sessions Cloud où la suite complète est passée) ; python3-uno :
@@ -227,8 +234,37 @@ jobs:
           PROJECT_OS_REQUIRE_LIBREOFFICE: '1'
           # EFC-04 : lecteur .mpp (livré dans l'installateur) préparé ci-dessus : absent, ses essais échouent.
           PROJECT_OS_REQUIRE_MPP: '1'
-        run: xvfb-run -a npx vitest run --shard=${{ matrix.part }}/4 --reporter=default --reporter=json --outputFile.json=vitest-rapport.json
+          # EFC-04 : Java de l'installateur, préparé ci-dessus : absent, ses essais échouent.
+          PROJECT_OS_REQUIRE_JAVA: '1'
+        # imports-odb : joué en entier par la tâche « passerelle ODB », sur le seul système que ce lecteur accepte.
+        run: xvfb-run -a npx vitest run --shard=${{ matrix.part }}/4 --exclude tests/integration/imports-odb.test.ts --reporter=default --reporter=json --outputFile.json=vitest-rapport.json
       # EFC-04 : plafond par fichier, indépendant de la part où tourne le fichier.
       - name: Essais ignorés (tableau et plafond)
         if: ${{ !cancelled() }}
         run: node scripts/ci/essais-ignores.mjs vitest-rapport.json
+
+  odb:
+    name: passerelle ODB (Debian 13)
+    # EFC-04 : les 24 essais du lecteur de bases LibreOffice, sur leur profil qualifié. La racine Debian (versions et empreintes
+    # figées) est gardée d'un passage à l'autre ; elle n'est refabriquée que si ses versions ou son script changent.
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.complete }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # même révision que les workflows Windows
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # même révision que les workflows Windows
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Outils de la racine Debian
+        run: ./scripts/ci/installer-paquets.sh --actualiser --no-install-recommends bubblewrap mmdebstrap gpgv
+      - name: Racine Debian 13 (cache)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0, même révision que cache/save et cache/restore
+        with:
+          path: build/odb-racine
+          key: odb-debian13-${{ hashFiles('scripts/odb/debian13-versions.txt', 'scripts/odb/preuve-debian13.sh') }}
+      - name: Essais de la passerelle ODB (aucun ignoré)
+        run: ./scripts/ci/essais-odb.sh build/odb-racine/racine.tar.zst

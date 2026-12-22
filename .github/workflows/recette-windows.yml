@@ -355,6 +355,17 @@ jobs:
           $temoins = $LASTEXITCODE
           if ($code -eq 0 -and $temoins -ne 0) { $code = $temoins }
           exit $code
+      - name: Windows rights tests really played (count in the run summary, minimum per file)
+        # EFC-04 : ces essais sont ignorés par le contrôle Linux de chaque demande ; ils ne prouvent quelque chose qu'ici.
+        if: ${{ always() }}
+        shell: pwsh
+        env:
+          VITEST_FILES: ${{ needs.demande.outputs.vitest_files }}
+          VITEST_PARTS: ${{ needs.demande.outputs.nb_parts }}
+        run: |
+          $partielle = if ("$env:VITEST_FILES".Trim() -or $env:VITEST_PARTS -ne '1') { '--partielle' } else { '' }
+          node scripts/windows/essais-droits.mjs (Join-Path $env:RUNNER_TEMP 'vitest-windows.json') $partielle
+          exit $LASTEXITCODE
       - name: Read-only removals under Electron's Node (real read-only files, root-cause probe)
         # Rejeu d'une liste fixe de fichiers : une seule fois, sur la première part.
         if: ${{ always() && matrix.part == 1 }}
