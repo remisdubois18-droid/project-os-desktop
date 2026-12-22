@@ -6,7 +6,8 @@
  * - sans programmation (D-371, constat DATA-N03) : la proposition « Où garder une copie ? » d'un espace tout juste créé
  *   (sauvegarde programmée réglée en deux clics, ou « Plus tard »), puis le bandeau « jamais sauvegardé » (après 7 jours)
  *   ou « dernière sauvegarde il y a N jours » (au-delà de 30 jours), avec « Sauvegarder maintenant », « Programmer » et
- *   « Me le rappeler dans 30 jours ». Le calcul est dans la partie locale (`backup.freshness`).
+ *   « Me le rappeler dans 30 jours » ;
+ * - dans les deux cas, les projets dont le dossier manque aux sauvegardes depuis plus de 7 jours (D-485). Le calcul est dans la partie locale (`backup.freshness`).
  */
 import { useContext, useEffect, useId, useRef, useState } from 'react';
 import type { BackupFreshness, BackupMissedSlot, UnscheduledReminder } from '../../../core/contracts/api/backup';
@@ -78,10 +79,11 @@ export function BackupReminder() {
   if (!f) return null;
   // FSE-02 : l'échéance manquée est dite en plus ; « Sauvegarde ancienne » (D-251) reste montré tel quel quand il vaut.
   if (f.configured)
-    return f.missed || f.stale ? (
+    return f.missed || f.stale || f.folders ? (
       <>
         {f.missed && <MissedBanner f={f} missed={f.missed} />}
         {f.stale && <StaleBanner f={f} />}
+        {f.folders && <FoldersBanner folders={f.folders} />}
       </>
     ) : null;
   if (offerNow || offerVisible)
@@ -93,8 +95,12 @@ export function BackupReminder() {
         }}
       />
     );
-  if (f.unscheduled) return <UnscheduledBanner reminder={f.unscheduled} onAnswered={reload} />;
-  return null;
+  return (
+    <>
+      {f.unscheduled && <UnscheduledBanner reminder={f.unscheduled} onAnswered={reload} />}
+      {f.folders && <FoldersBanner folders={f.folders} />}
+    </>
+  );
 }
 
 /** Âge de la dernière sauvegarde réussie (programmée ou chiffrée faite à la main), en mots (FSE-02). */
@@ -141,6 +147,23 @@ function StaleBanner({ f }: { f: BackupFreshness }) {
         ? `La dernière sauvegarde réussie date de plus de ${f.thresholdDays} jours (${f.daysSince} jours).`
         : `Aucune sauvegarde n’a réussi depuis le réglage de la programmation, il y a ${f.daysSince} jours.`}{' '}
       Ouvrez « Sauvegarde et restauration » pour lancer « Sauvegarder maintenant » (support branché) ou voir la cause d’un échec.
+    </div>
+  );
+}
+
+/** Projets dont le dossier manque aux sauvegardes depuis plusieurs jours, même si la dernière est récente (D-485). */
+function FoldersBanner({ folders }: { folders: NonNullable<BackupFreshness['folders']> }) {
+  return (
+    <div className="banner banner-warning" role="status" data-testid="backup-folders-banner">
+      <strong>Fichiers de projet non sauvegardés.</strong>
+      <ul>
+        {folders.map((p) => (
+          <li key={p.projectId}>
+            {p.name} : {p.never ? 'son dossier n’a jamais été sauvegardé, depuis' : 'son dossier n’a pas été sauvegardé depuis'} {plural(p.days, 'jour', 'jours')}.
+          </li>
+        ))}
+      </ul>
+      Rétablissez l’accès {folders.length === 1 ? 'à ce dossier' : 'à ces dossiers'}, puis refaites une sauvegarde.
     </div>
   );
 }

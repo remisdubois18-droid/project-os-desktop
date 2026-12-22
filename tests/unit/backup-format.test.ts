@@ -54,8 +54,39 @@ describe('manifeste de sauvegarde', () => {
   it('distingue format inconnu, format plus récent et manifeste incomplet', () => {
     expect(parseBackupManifest({ format: 'x', formatVersion: 1 })).toMatchObject({ ok: false, reason: 'unknown-format' });
     expect(parseBackupManifest(null)).toMatchObject({ ok: false, reason: 'unknown-format' });
-    expect(parseBackupManifest({ format: 'project-os/backup', formatVersion: 2 })).toMatchObject({ ok: false, reason: 'too-new' });
+    expect(parseBackupManifest({ format: 'project-os/backup', formatVersion: 3 })).toMatchObject({ ok: false, reason: 'too-new' });
     expect(parseBackupManifest({ format: 'project-os/backup', formatVersion: 1 })).toMatchObject({ ok: false, reason: 'invalid' });
+  });
+
+  it('version 2 : un renvoi ne vaut que vers un autre fichier de l’espace, écrit, de même taille et de même empreinte', () => {
+    const file = (path: string, more: object = {}) => ({ path, size: 3, sha256: h('c'), ...more });
+    const manifest = (entries: unknown[], formatVersion = 2) => ({
+      format: 'project-os/backup',
+      formatVersion,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      createdBy: null,
+      appVersion: '0.9.1',
+      reason: 'manual',
+      workspace: { id: 'w1', name: 'Espace', formatVersion: 1, createdAt: '2026-01-01T00:00:00.000Z' },
+      migrations: [],
+      pendingMigrations: [],
+      summary: { projects: 0, items: 0, links: 0, proposals: 0, methods: 0, events: 0, lastEventSeq: 0, files: 0 },
+      entries: [{ path: 'project-os-workspace.json', size: 3, sha256: h('c') }, { path: 'workspace.sqlite', size: 3, sha256: h('c') }, ...entries],
+    });
+    const verdict = (entries: unknown[], version?: number) => parseBackupManifest(manifest(entries, version)).ok;
+    expect(verdict([file('files/a'), file('files/b', { sameAs: 'files/a' })])).toBe(true);
+    expect(verdict([file('files/a'), file('files/b', { sameAs: 'files/a' })], 1)).toBe(false);
+    for (const wrong of [
+      file('files/b', { sameAs: 'files/absent' }),
+      file('files/b', { sameAs: 'files/b' }),
+      file('files/b', { sameAs: 'files/a', size: 4 }),
+      file('files/b', { sameAs: 'files/a', sha256: h('d') }),
+      file('files/b', { sameAs: 'workspace.sqlite' }),
+      file('project-os-key.json', { sameAs: 'files/a' }),
+    ])
+      expect(verdict([file('files/a'), wrong]), JSON.stringify(wrong)).toBe(false);
+    // Jamais un renvoi vers un renvoi.
+    expect(verdict([file('files/a'), file('files/b', { sameAs: 'files/a' }), file('files/c', { sameAs: 'files/b' })])).toBe(false);
   });
 
   /**
