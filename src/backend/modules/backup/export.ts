@@ -15,6 +15,7 @@ import { closeSync, fsyncSync, openSync, statSync, writeSync } from 'node:fs';
 import type { ExportResult } from '../../../core/contracts/api/backup';
 import type { Change, HistoryEvent, Item, Link, LinkEnd, MethodVersionRecord, Project, Proposal } from '../../../core/contracts/entities';
 import type { StateCategory } from '../../../core/contracts/method';
+import { isRecoveryRow } from '../../workspace/recovery-file';
 import type { WorkspaceSession } from '../../workspace/session';
 import { quoteIdent } from '../../db/sqlite';
 import { fsErrorMessage } from '../../../core/backup/errors';
@@ -41,7 +42,7 @@ const DOCUMENTATION = {
   events: 'Historique complet en ajout seul, dans l’ordre (seq) : auteur, date, action, changements avant/après, données.',
   files: 'Inventaire des fichiers gérés (chemin relatif au dossier de l’espace, taille, SHA-256). Leur contenu figure dans la sauvegarde .posbackup (format chiffré POSENC) ou dans le dossier de l’espace.',
   tables:
-    'Toutes les autres tables de l’espace, ligne à ligne, triées par nom (colonnes telles qu’enregistrées ; un texte JSON reste un texte ; un contenu binaire est donné en base64) : étapes, décisions et dates prévues des jalons, références (instantanés), migrations de méthode des projets, compteurs de références, réunions, documents et modèles, capacités, lots d’import, extensions, connecteurs, et les tables des modules à venir. Cinq sortes de données propres au poste ne sont jamais dans un export (la sauvegarde complète les garde) : les personnes reconnues par ce poste, les bulletins d’un sondage anonyme encore ouvert, les demandes de congé, les notes privées des réunions et la règle de conservation des projets (durée, projets gelés).',
+    'Toutes les autres tables de l’espace, ligne à ligne, triées par nom (colonnes telles qu’enregistrées ; un texte JSON reste un texte ; un contenu binaire est donné en base64) : étapes, décisions et dates prévues des jalons, références (instantanés), migrations de méthode des projets, compteurs de références, réunions, documents et modèles, capacités, lots d’import, extensions, connecteurs, et les tables des modules à venir. Cinq sortes de données propres au poste ne sont jamais dans un export (la sauvegarde complète les garde) : les personnes reconnues par ce poste, les bulletins d’un sondage anonyme encore ouvert, les demandes de congé, les notes privées des réunions et la règle de conservation des projets (durée, projets gelés). La ligne « cle_de_secours » de la table « workspace_meta » (clé de secours de l’espace) n’y est pas non plus.',
 };
 
 /** Tables déjà reprises ci-dessus sous une forme structurée ; toutes les autres le sont ligne à ligne (écart EC-28). */
@@ -62,12 +63,12 @@ const STRUCTURED_TABLES = new Set(['method_versions', 'projects', 'items', 'link
  * `trash_pending_files`, `retention_*` (D-469) : fichiers encore à retirer d'un projet effacé ; règle de conservation de ce poste, projets
  * annoncés, gelés (motif libre) et comptes rendus d'effacement. Une règle d'effacement ne se transporte pas avec des données.
  *
- * `project_folders` (D-485) : chemin du dossier de chaque projet, valable sur ce poste seulement et qui peut porter un nom de compte.
+ * `project_folders` et `project_folder_*` (D-485) : chemin du dossier de chaque projet, valable sur ce poste seulement et qui peut porter un nom de compte.
  *
  * `event_chain` (D-397) : empreintes du Journal. Celle du contenu d'une ligne effacée définitivement (D-326) permettrait de confirmer
  * un contenu deviné, celles des lignes renommées par l'anonymisation de retrouver les noms : jamais dans un export.
  */
-export const STATION_ONLY_TABLES: ReadonlySet<string> = new Set(['project_signers', 'survey_ballot_answers', 'survey_ballot_counts', 'meeting_private_notes', 'meeting_unsaved_copies', 'ui_unsaved_copies', 'document_origin_marks', 'template_origin_marks', 'event_chain', 'trash_pending_files', 'retention_rule', 'retention_announcements', 'retention_holds', 'retention_reports', 'project_folders']);
+export const STATION_ONLY_TABLES: ReadonlySet<string> = new Set(['project_signers', 'survey_ballot_answers', 'survey_ballot_counts', 'meeting_private_notes', 'meeting_unsaved_copies', 'ui_unsaved_copies', 'document_origin_marks', 'template_origin_marks', 'event_chain', 'trash_pending_files', 'retention_rule', 'retention_announcements', 'retention_holds', 'retention_reports', 'project_folders', 'project_folder_asides', 'project_folder_files', 'project_folder_move_files', 'project_folder_moves', 'project_folder_removals', 'project_folder_traces']);
 
 type TableDump = { name: string; columns: string[]; rows: Record<string, unknown>[] };
 
@@ -109,7 +110,10 @@ function otherTables(s: WorkspaceSession): TableDump[] {
     .map((t) => {
       const quoted = quoteIdent(t.name);
       const columns = s.db.all<{ name: string }>(`PRAGMA table_info(${quoted})`).map((c) => c.name);
-      const rows = s.db.all<Record<string, unknown>>(`SELECT * FROM ${quoted} ORDER BY rowid`).map((row) => toDumpRow(columns, row));
+      const rows = s.db
+        .all<Record<string, unknown>>(`SELECT * FROM ${quoted} ORDER BY rowid`)
+        .filter((row) => !isRecoveryRow(t.name, row))
+        .map((row) => toDumpRow(columns, row));
       return { name: t.name, columns, rows };
     });
 }
@@ -130,7 +134,7 @@ function* otherTablesStreaming(s: WorkspaceSession): Generator<TableSection> {
     const rows = function* (): Generator<Record<string, unknown>> {
       for (let offset = 0; ; offset += TABLE_ROW_PAGE) {
         const page = s.db.all<Record<string, unknown>>(`SELECT * FROM ${quoted} ORDER BY rowid LIMIT ? OFFSET ?`, TABLE_ROW_PAGE, offset);
-        for (const row of page) yield toDumpRow(columns, row);
+        for (const row of page) if (!isRecoveryRow(t.name, row)) yield toDumpRow(columns, row);
         if (page.length < TABLE_ROW_PAGE) return;
       }
     };

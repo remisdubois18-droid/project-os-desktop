@@ -129,8 +129,8 @@ group('option ECharts (fonction pure)', () => {
   });
 });
 
-group('jetons de couleur des graphiques dans styles.css', () => {
-  const css = fs.readFileSync(cheminDe(new URL('../../src/renderer/styles.css', import.meta.url)), 'utf8');
+group('jetons de couleur des graphiques dans jetons.css', () => {
+  const css = fs.readFileSync(cheminDe(new URL('../../src/renderer/jetons.css', import.meta.url)), 'utf8');
   const lightBlock = css.slice(css.indexOf(':root {'), css.indexOf('\n}', css.indexOf(':root {')));
   const darkBlock = css.slice(css.indexOf(":root[data-theme='dark'] {"), css.indexOf('\n}', css.indexOf(":root[data-theme='dark'] {")));
   const names = ['--chart-planned', '--chart-committed', '--chart-actual', '--chart-envelope', '--chart-progress', '--chart-text', '--chart-axis', '--chart-grid', '--chart-surface', '--chart-border', '--chart-decal'];

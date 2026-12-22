@@ -8,8 +8,9 @@
  * sauvegarde reste ouvrable avec l'ancien mot de passe : elle contient l'ancienne base.
  *
  * Écriture sûre, jamais en place : à tout instant l'une des deux clés ouvre la base.
- * 1. Le fichier de clé neuf est écrit à part (`project-os-key.json.renouvellement`, chiffré par le nouveau mot de passe) et
- *    la clé neuve est gardée sur le poste comme l'ancienne (écrite si « Se souvenir sur ce poste », sinon en mémoire).
+ * 1. Le fichier de clé neuf est écrit à part (`project-os-key.json.renouvellement`, chiffré par le nouveau mot de passe), avec
+ *    la clé de secours si l'espace en a une ; la clé neuve est gardée sur le poste comme l'ancienne (écrite si « Se souvenir
+ *    sur ce poste », sinon en mémoire).
  * 2. La base est copiée à côté (`workspace.sqlite.renouvellement`), la copie est rechiffrée avec la clé neuve, contrôlée et
  *    mise sur disque.
  * 3. Bascule : la copie remplace la base par un renommage (`SqliteDb.replaceFile`). Avant, la base et le fichier de clé
@@ -25,7 +26,7 @@ import { closeSync, copyFileSync, existsSync, fsyncSync, openSync, readFileSync,
 import { join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { DB_KEY_BYTES, SqliteDb } from '../db/sqlite';
-import { KEY_FILE, openKeyFile, parseKeyFile, sealKeyFile, writeKeyFile, type StationKeyStore, type WorkspaceKeyFile } from './keys';
+import { KEY_FILE, openKeyFile, parseKeyFile, sealKeyFile, withRecovery, writeKeyFile, type RecoveryBlock, type StationKeyStore, type WorkspaceKeyFile } from './keys';
 
 /** Fichier de clé neuf d'un renouvellement en cours, dans le dossier de l'espace. */
 export const RENEW_KEY_FILE = `${KEY_FILE}.renouvellement`;
@@ -144,6 +145,8 @@ export interface RenewalInput {
   remembered: boolean;
   /** Nouveau mot de passe (règle déjà contrôlée par l'appelant et par `sealKeyFile`). */
   password: string;
+  /** Referme la clé de secours de l'espace sur la clé neuve, d'après sa base : la feuille reste valable. `null` : pas de clé de secours. */
+  sealRecovery: ((key: Uint8Array, keyId: string) => RecoveryBlock) | null;
   keys: StationKeyStore;
   now: string;
   /** Refuse (exception) si l'espace a été repris ailleurs : appelé avant la première écriture, puis juste avant la bascule (V-02). */
@@ -162,7 +165,8 @@ export function renewWorkspaceKey(input: RenewalInput): WorkspaceKeyFile {
   const dbPath = db.path;
   const temp = `${dbPath}${RENEW_DB_SUFFIX}`;
   const key = randomBytes(DB_KEY_BYTES);
-  const file = sealKeyFile(key, input.password, input.now);
+  const sealed = sealKeyFile(key, input.password, input.now);
+  const file = withRecovery(sealed, input.sealRecovery ? input.sealRecovery(key, sealed.keyId) : null);
   // Après le calcul du fichier neuf, qui dure : rien n'est encore écrit ni retiré.
   input.requireOwned();
   // Restes d'un essai abandonné avant sa bascule : la base s'ouvre avec la clé actuelle, ils ne servent plus.

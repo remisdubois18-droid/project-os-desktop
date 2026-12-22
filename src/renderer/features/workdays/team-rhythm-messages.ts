@@ -6,7 +6,8 @@
 import type { WorkcalRhythm, WorkcalRhythmPeriod, WorkcalTeam, WorkcalWithdrawn } from '../../../core/contracts/api/workcal';
 import { isIsoDate } from '../../../core/domain/dates';
 import { MAX_DATE, MIN_DATE } from '../../../core/domain/workdays';
-import { WEEKDAY_LABELS, frDate } from './people-workdays-messages';
+import { formatDate } from '../../components/dates';
+import { WEEKDAY_LABELS } from './people-workdays-messages';
 import { rhythmInForce, weekdaysOf, type TeamDraft } from './workdays-messages';
 
 export const RHYTHM_SECTION_ID = 'workdays-team-dated';
@@ -35,7 +36,7 @@ const PART_SUFFIX = { day: '', am: ' (matin)', pm: ' (après-midi)' } as const;
 export function rhythmText(rhythm: WorkcalRhythm | null): string {
   if (rhythm === null) return 'lundi au vendredi';
   const week = (w: WorkcalRhythm['weeks'][number]): string => (w.length === 0 ? 'aucun jour' : [...w].sort((a, b) => a.day - b.day).map((d) => `${DAY_WORDS[d.day - 1]!}${PART_SUFFIX[d.part]}`).join(', '));
-  return rhythm.weeks.length === 2 && rhythm.anchor !== null ? `semaine du ${frDate(rhythm.anchor)} : ${week(rhythm.weeks[0]!)} ; semaine suivante : ${week(rhythm.weeks[1]!)}` : week(rhythm.weeks[0]!);
+  return rhythm.weeks.length === 2 && rhythm.anchor !== null ? `semaine du ${formatDate(rhythm.anchor)} : ${week(rhythm.weeks[0]!)} ; semaine suivante : ${week(rhythm.weeks[1]!)}` : week(rhythm.weeks[0]!);
 }
 
 /** Les cases ont-elles été changées depuis le chargement (un rythme particulier, non modifiable, n'est jamais « changé ») ? */
@@ -56,8 +57,8 @@ export function rhythmLines(team: Pick<WorkcalTeam, 'rhythm'>, draft: TeamDraft)
   const starts = [...dated.map((p) => ({ p, pending: false })), ...(pending === null ? [] : [{ p: { from: pending, rhythm: pendingRhythm(draft) }, pending: true }])].sort((a, b) => (a.p.from < b.p.from ? -1 : a.p.from > b.p.from ? 1 : 0));
   if (starts.length === 0) return [];
   return [
-    { text: `Avant le ${frDate(starts[0]!.p.from)} : ${rhythmText(team.rhythm)}`, kind: 'base', from: null },
-    ...starts.map((s) => ({ text: `${RHYTHM_FROM_TEXT} ${frDate(s.p.from)} : ${rhythmText(s.p.rhythm)}${s.pending ? RHYTHM_PENDING : ''}`, kind: s.pending ? ('pending' as const) : ('dated' as const), from: s.p.from })),
+    { text: `Avant le ${formatDate(starts[0]!.p.from)} : ${rhythmText(team.rhythm)}`, kind: 'base', from: null },
+    ...starts.map((s) => ({ text: `${RHYTHM_FROM_TEXT} ${formatDate(s.p.from)} : ${rhythmText(s.p.rhythm)}${s.pending ? RHYTHM_PENDING : ''}`, kind: s.pending ? ('pending' as const) : ('dated' as const), from: s.p.from })),
   ];
 }
 

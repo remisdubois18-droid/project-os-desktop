@@ -1,7 +1,7 @@
 /** Composants d'interface partagés (responsable : coordination). Les modules les réutilisent. */
 import { cloneElement, isValidElement, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import type { ApiError } from '../api/client';
-import { StatusIcon } from './icons';
+import { Sign, StatusIcon } from './icons';
 import { ErrorBoundary } from './error-boundary';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -290,7 +290,7 @@ export function Modal({
         <header className="modal-header">
           <h2 id={titleId}>{title}</h2>
           <button type="button" className="modal-close" aria-label="Fermer" onClick={onClose}>
-            ×
+            <Sign kind="no" />
           </button>
         </header>
         {/* RCI-02 : une erreur d'affichage du contenu reste dans la fenêtre ; sa croix de fermeture reste disponible. */}
@@ -541,7 +541,4 @@ export function DashboardCard({
   );
 }
 
-export function formatDateTime(iso: string): string {
-  const d = new Date(iso);
-  return d.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
-}
+export { formatDateTime } from './dates';

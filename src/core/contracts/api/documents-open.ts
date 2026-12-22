@@ -4,6 +4,7 @@
  * `extends DocumentsOpenResults`). Lectures : aucune donnée de l'espace n'est écrite, appels non captés.
  */
 import { z } from 'zod';
+import type { DocumentDetail } from './documents';
 import { idSchema } from './common';
 
 /** Ce que l'écran doit savoir avant de confier un fichier au système (SEC-N17). */
@@ -14,9 +15,16 @@ export interface OpenPreparation {
   activeContent: string[];
 }
 
+export interface WorkingCopyPlace {
+  /** Le projet a son dossier (D-485) et la copie de travail y est : absente, elle se retrouve ou se recrée sur demande. */
+  inProjectFolder?: boolean;
+}
+
 export const documentsOpenParams = {
   /** Prépare l'ouverture : copie de travail (modifiable) ou fichier d'une version (lecture seule). */
   'documents.pathToOpen': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
+  /** Recrée, dans le dossier du projet, le fichier d'un document qui y a été effacé (depuis sa dernière version). */
+  'documents.recreateWorkingCopy': z.strictObject({ documentId: idSchema }),
   /**
    * Prépare l'ouverture d'une pièce reçue (pièce d'une carte, pièce jointe d'une réunion ou de sa copie invitée, fichier des
    * diapositives) : fichier de l'espace ouvert seulement (refus sinon). Une pièce n'étant jamais produite par Project OS, la
@@ -27,5 +35,6 @@ export const documentsOpenParams = {
 
 export interface DocumentsOpenResults {
   'documents.pathToOpen': OpenPreparation & { path: string; readOnly: boolean };
+  'documents.recreateWorkingCopy': DocumentDetail;
   'documents.prepareFileOpen': OpenPreparation;
 }

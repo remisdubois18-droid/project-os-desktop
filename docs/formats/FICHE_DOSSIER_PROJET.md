@@ -3,8 +3,8 @@
 Décision D-485 (réponses du propriétaire du 22/12/2026 ; étude « Espace de travail et projets », forme 1).
 Code : `src/core/contracts/project-folder.ts` (format, états, phrases), `src/backend/modules/projectfolder/` (accès au dossier).
 
-État : **contrat et états construits, sans écran**. Le déplacement des documents, des comptes rendus et des pièces jointes dans le
-dossier n'est pas encore construit : aucun projet ne quitte l'Espace de travail pour l'instant.
+État : **documents construits, avec leur écran** (carte « Dossier du projet » de la Fiche projet). Les comptes rendus et les pièces
+jointes n'y vont pas encore.
 
 ## À quoi elle sert
 
@@ -55,20 +55,65 @@ Table `project_folders` : le projet, l'identifiant du dossier, son chemin sur ce
 « Retrouver le dossier… ». Le chemin ne vaut que sur ce poste : il n'est ni dans la fiche, ni dans le fichier d'un projet, ni dans
 un export, ni au Journal, ni dans une sauvegarde : un projet restauré est rangé dans l'Espace de travail.
 
+Autres tables, toutes propres au poste : `project_folder_files` (fichiers suivis et leur nom dans le dossier), `project_folder_moves` et
+`project_folder_move_files` (déplacement en cours), `project_folder_removals` (retraits à finir dans un dossier absent),
+`project_folder_asides` (anciens fichiers mis de côté) et `project_folder_traces` (seule gardée par une sauvegarde : identifiant et nom
+du dossier, fichiers pris ou non, sans chemin).
+
+## Dossiers acceptés sur ce poste
+
+Les réglages du poste (`settings.json`, `projectFolders`) gardent les dossiers que la personne a choisis, retrouvés ou acceptés ici : par
+Espace de travail puis `folderId`, avec le chemin choisi et le chemin réel. Un dossier écrit dans la base et absent de cette liste, ou
+inscrit avec un autre chemin, n'est **jamais contacté** : ni état, ni ouverture, ni sauvegarde, ni retrait, ni reprise d'un déplacement.
+La raison : un Espace de travail reçu peut nommer un serveur inconnu et, sous Windows, le seul fait de le joindre lui donne de quoi
+chercher le mot de passe du compte.
+
+L'écran dit « Dossier à confirmer » et propose « Utiliser ce dossier » ou « Retrouver le dossier… ». « Reprendre sans le dossier… »
+attend cet accord. Des réglages perdus demandent de nouveau l'accord pour chaque dossier ; aucun fichier n'est touché.
+
+## Déplacement
+
+1. Chaque fichier est copié dans le dossier sous un nom provisoire, relu, comparé à l'original par son empreinte, puis publié sous un
+   nom libre. Un fichier déjà présent n'est jamais remplacé : le nouveau prend un autre nom.
+2. Tant que tout n'est pas copié et contrôlé, le projet reste où il était. La bascule est une seule écriture dans la base.
+3. Ensuite seulement, les originaux sont rangés dans `fichiers-mis-de-cote/` de l'Espace de travail (à l'aller), ou retirés du dossier
+   (au retour) si leur contenu n'a pas changé depuis.
+
+Un arrêt, une coupure ou un disque plein laisse le déplacement en attente : il se reprend ou s'annule. Un document ouvert dans Word
+est nommé, et rien ne commence. Au retour, un fichier modifié dans le dossier juste après la bascule est repris. S'il a changé des deux
+côtés, il reste dans le dossier et l'écran le dit. Les anciennes versions restent dans l'Espace de travail pour l'instant.
+
+## Fichier introuvable
+
+Un fichier renommé, déplacé ou effacé dans l'Explorateur est dit introuvable. Il n'est jamais recréé sans demande : « Retrouver le
+fichier… » ou « Le recréer » depuis la dernière version.
+
+## Sauvegarde, restauration, effacement
+
+- La sauvegarde de l'Espace de travail prend les documents des dossiers de projet. Un dossier absent est nommé, et la sauvegarde se fait.
+  Si des documents changent pendant la prise, elle recommence, trois fois au plus. Ensuite, le projet est nommé comme non pris.
+- La restauration range tout dans le nouvel Espace de travail, sans rien écrire dans un dossier de projet. L'écran nomme les fichiers
+  absents et propose « Retrouver le dossier… ». Si le dossier et la sauvegarde diffèrent, celui du dossier sert et l'autre est gardé.
+- L'effacement définitif du projet retire la fiche, `.project-os/` et les fichiers suivis. Les fichiers de la personne restent. Sans fiche, ou
+  avec celle d'un autre, rien n'est retiré et la phrase demande à la personne de les effacer. Un dossier quitté par « Reprendre sans le
+  dossier… » garde ses fichiers : la fenêtre d'effacement le dit.
+
 ## États d'un projet
 
 | État | Quand |
 | --- | --- |
 | Rangé dans l'Espace de travail | le projet n'a pas de dossier propre |
 | Dossier joignable | le dossier répond, sa fiche est la bonne, on peut y écrire |
+| Dossier à confirmer | le dossier est écrit dans l'Espace de travail, mais n'a jamais été choisi ni accepté sur ce poste |
 | Dossier en lecture seule | même chose, mais on ne peut pas y écrire (droits, disque plein, `.project-os` occupé) |
-| Dossier injoignable | lecteur ou serveur absent ou muet, accès refusé, fiche illisible ou d'une version plus récente |
+| Dossier injoignable | lecteur ou serveur absent ou muet, accès refusé, fiche illisible ou d'une version plus récente, lien à la place d'un sous-dossier |
 | Dossier introuvable | l'emplacement répond, mais le dossier ou sa fiche n'y est plus |
 | Dossier d'un autre projet | la fiche est celle d'un autre projet, ou le dossier a été repris par un autre Espace de travail |
 
 Le contrôle attend cinq secondes au plus, attente derrière d'autres contrôles comprise. Un emplacement muet n'est plus sollicité tant que son dernier appel n'est pas revenu :
 l'ouverture de l'Espace de travail et les autres projets n'attendent pas. Les hypothèses sur les dossiers partagés sont réunies dans
-`src/backend/modules/projectfolder/shared-folder-rules.ts` ; **aucune n'a été vérifiée sur un vrai serveur Windows**.
+`src/backend/modules/projectfolder/shared-folder-rules.ts` ; **aucune n'a été vérifiée sur un vrai serveur Windows**. L'essai d'écriture
+n'a lieu qu'à l'ouverture, avant un geste qui écrit, et sur « Réessayer ».
 
 ## Choisir, retrouver, reprendre
 
@@ -80,6 +125,10 @@ l'ouverture de l'Espace de travail et les autres projets n'attendent pas. Les hy
   réécrite avec un **nouveau** `folderId`. Un dossier ne sert ainsi qu'à un Espace de travail à la fois : le précédent voit
   « Dossier d'un autre projet ». Si la fiche nomme un autre Espace de travail, ou un autre dossier du même projet, la personne doit
   d'abord l'accepter.
+- **« Reprendre sans le dossier… »** : le dossier ne reviendra pas. Le projet repart dans l'Espace de travail, avec la dernière version
+  enregistrée de chaque document. Refusé tant que le dossier répond. S'il revient, « Retrouver le dossier… » le rattache.
+- **Projet clôturé ou rendu** : seuls « Retrouver le dossier… », « Remettre la fiche », « Utiliser ce dossier » et la fin d'un déplacement
+  commencé restent permis. Les autres gestes sont refusés par la partie locale, pas seulement cachés.
 - **« Remettre la fiche »** : si la fiche a été effacée ou renommée, elle est réécrite avec le même `folderId`.
 
 ## Limites
@@ -87,4 +136,8 @@ l'ouverture de l'Espace de travail et les autres projets n'attendent pas. Les hy
 - Un dossier de projet situé **sous** le dossier choisi, et inconnu de cet Espace de travail, n'est pas cherché.
 - Deux copies du même dossier portent la même fiche : l'application se sert de celle dont elle connaît le chemin.
 - Un Espace de travail copié à la main (sans Project OS) garde son identité : l'original et la copie se servent du même dossier.
+- Un serveur coupé moins de deux secondes après un contrôle réussi peut figer l'application le temps de l'appel en cours (de 10 s à
+  plus de 4 minutes, mesuré sur un partage Samba).
+- Une modification du dossier jamais enregistrée comme version, avec un dossier des documents commun (D-33) : elle n'est pas dans la
+  sauvegarde. Elle reste dans le dossier du projet.
 - La fiche n'est pas signée : une personne qui peut écrire dans le dossier peut la modifier.

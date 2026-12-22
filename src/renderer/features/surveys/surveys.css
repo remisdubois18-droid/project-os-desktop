@@ -1,6 +1,7 @@
-/* Sondages (chantier SONDAGES, D-258). Seulement les jetons de `styles.css` : aucune couleur écrite en dur. */
+@layer ecrans {
+/* Sondages (chantier SONDAGES, D-258). Seulement les jetons de `jetons.css` : aucune couleur écrite en dur. */
 .surveys { display: grid; grid-template-columns: minmax(220px, 280px) 1fr; gap: 20px; align-items: start; }
-.surveys-side h2 { font-size: 1.05rem; margin: 0 0 8px; }
+.surveys-side h2 { font-size: var(--size-lead); margin: 0 0 8px; }
 .surveys-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 4px; }
 .surveys-item { display: grid; gap: 2px; width: 100%; text-align: left; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); cursor: pointer; font: inherit; }
 .surveys-item:hover { background: var(--row-hover); }
@@ -11,16 +12,15 @@
 .survey-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
 
 .survey-section { border: 0; padding: 0; margin: 0 0 8px; }
-.survey-section > legend { font-weight: 600; padding: 0; margin-bottom: 6px; }
+.survey-section > legend { font-weight: var(--weight-strong); padding: 0; margin-bottom: 6px; }
 .survey-question { margin-bottom: 16px; }
 .survey-scale { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .survey-scale-step { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); cursor: pointer; }
-.survey-scale-step:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); font-weight: 600; }
+.survey-scale-step:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); font-weight: var(--weight-strong); }
 .survey-scale-step:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .survey-yesno { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 
-.survey-anonymity ul { margin: 4px 0 8px; padding-left: 18px; }
-.survey-anonymity p { margin: 6px 0 2px; font-weight: 600; }
+.survey-anonymity p { margin: 6px 0 2px; font-weight: var(--weight-strong); }
 .survey-templates, .survey-modes { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; margin: 0 0 12px; }
 .survey-template { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; }
 
@@ -36,7 +36,7 @@
 .survey-edit-options li input { flex: 1; }
 
 .survey-recopy { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; margin: 12px 0; background: var(--surface); }
-.survey-recopy > summary { cursor: pointer; font-weight: 600; }
+.survey-recopy > summary { cursor: pointer; font-weight: var(--weight-strong); }
 .survey-entry { margin-top: 10px; }
 .survey-responses { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .survey-responses li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--border); }
@@ -46,7 +46,7 @@
 .survey-table { border-collapse: collapse; width: 100%; max-width: 720px; }
 .survey-table th, .survey-table td { text-align: left; padding: 4px 10px 4px 0; border-bottom: 1px solid var(--border); vertical-align: middle; }
 .survey-table td:last-child { width: 40%; }
-.survey-top th { font-weight: 700; }
+.survey-top th { font-weight: var(--weight-strong); }
 .survey-top-badge { margin-left: 8px; }
 .survey-bar { display: block; height: 10px; border: 1px solid var(--border-strong); border-radius: 5px; background: var(--surface); overflow: hidden; }
 .survey-bar-fill { display: block; height: 100%; background: var(--primary); }
@@ -58,7 +58,7 @@
 .survey-urn-page h1 { margin: 0 0 12px; }
 .survey-urn-page h1:focus { outline: none; }
 .survey-urn-info { color: var(--muted); }
-.survey-recorded { background: var(--success-soft); border-color: var(--success-border); color: var(--success); font-weight: 600; }
+.survey-recorded { background: var(--success-soft); color: var(--success); font-weight: var(--weight-strong); }
 .survey-urn-send { margin-top: 8px; }
 .survey-urn-foot { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--border); }
 .survey-urn-close { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -74,3 +74,8 @@
 .survey-meeting-presents { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
 .survey-meeting-presents li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .survey-meeting-preview { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 50vh; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; background: var(--surface); font: inherit; }
+}
+/* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
+@layer apparence {
+.surveys-item[aria-current='true'] { border-color: var(--primary); }
+}

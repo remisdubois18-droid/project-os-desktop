@@ -119,7 +119,7 @@ describe('STU-06 — méthodes de même nom', () => {
 
 describe('ERG-22', () => {
   it('« Nouvelle méthode » déplie la page : flèche de dépliage, pas de points de suspension', () => {
-    expect(GALLERY.newMethod).toBe('Nouvelle méthode ▾');
+    expect(GALLERY.newMethod).toBe('Nouvelle méthode');
     expect(GALLERY.newMethod).not.toContain('…');
   });
 });

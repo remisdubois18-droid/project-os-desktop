@@ -1,0 +1,55 @@
+/** Textes de la carte « Dossier du projet » : une idée par phrase, 25 mots au plus. */
+import type { ProjectFolderCheck, ProjectFolderFileIssue, ProjectFolderFormer, ProjectFolderMove } from '../../../core/contracts/project-folder';
+import { plural } from '../../../core/domain/text';
+
+export const CARD_TITLE = 'Dossier du projet';
+export const IN_WORKSPACE = 'Ce projet est rangé dans l’Espace de travail.';
+export const CHOOSE_HINT = 'Vous pouvez lui donner son propre dossier, où vous voulez. Ses documents s’y ouvriront avec Word ou l’Explorateur, même sans Project OS.';
+export const OLD_VERSIONS = 'Les anciennes versions des documents restent dans l’Espace de travail.';
+export const READABLE_BY_ALL = 'Toute personne qui a accès à ce dossier pourra lire les documents du projet.';
+export const REMOVALS_PENDING = 'Des fichiers effacés restent dans ce dossier. Project OS les retirera à la prochaine ouverture de l’Espace de travail.';
+
+export const ACCEPT_LINES = ['Project OS va contacter cet emplacement avec votre compte. S’il est sur un serveur que vous ne connaissez pas, choisissez « Annuler ».'];
+
+export const OWN_FOLDER = 'Ce dossier est déjà celui de ce projet. Ses fichiers seront repris sans être recopiés. Aucun ne sera remplacé.';
+export const RECOVER_LINES = [
+  'À faire seulement si le dossier est perdu. Chaque document repartira de sa dernière version enregistrée dans Project OS.',
+  'Les modifications faites depuis dans le dossier ne seront pas reprises.',
+  'Rien n’est effacé dans le dossier. S’il revient, choisissez-le de nouveau : ses fichiers seront repris.',
+];
+
+/** Ce que la personne doit savoir avant d'accepter un dossier. */
+export function chooseLines(check: ProjectFolderCheck): string[] {
+  const lines = [check.folder, READABLE_BY_ALL, OLD_VERSIONS];
+  if (check.notEmpty) lines.push('Ce dossier contient déjà des fichiers. Aucun ne sera remplacé ni effacé.');
+  if (check.network) lines.push('Ce dossier est sur un serveur. S’il est coupé, les documents du projet ne s’ouvriront pas.');
+  if (check.syncedBy !== null) lines.push(`Ce dossier est synchronisé par ${check.syncedBy}. Attendez la fin de la synchronisation avant de changer de poste.`);
+  return lines;
+}
+
+export function moveLine(m: ProjectFolderMove): string {
+  if (m.step === 'switched') {
+    return m.direction === 'out'
+      ? `Les documents sont dans le dossier. ${plural(m.total, 'ancien fichier reste à ranger', 'anciens fichiers restent à ranger')} dans l’Espace de travail.`
+      : `Les documents sont dans l’Espace de travail. ${plural(m.total, 'ancien fichier reste', 'anciens fichiers restent')} dans le dossier.`;
+  }
+  const where = m.direction === 'out' ? 'vers le dossier' : 'vers l’Espace de travail';
+  const progress = `${m.done} sur ${m.total}`;
+  return m.running ? `Copie des documents ${where} : ${progress}.` : `Le déplacement ${where} s’est arrêté : ${progress} copiés. Vos documents n’ont pas bougé.`;
+}
+
+export function formerLines(f: ProjectFolderFormer, date: string): string[] {
+  const lines = [`Avant la restauration, ce projet avait son dossier, « ${f.folderName} ».`];
+  if (!f.taken) lines.push(`La sauvegarde du ${date} n’a pas pu prendre les fichiers de ce dossier.`);
+  if (f.absent.length > 0) lines.push(`${plural(f.absent.length, 'fichier manque', 'fichiers manquent')} ici : ${f.absent.slice(0, 5).join(', ')}${f.absent.length > 5 ? '…' : '.'}`);
+  lines.push('Si le dossier existe encore, choisissez « Retrouver le dossier… ». Ses fichiers seront repris sans être recopiés.');
+  return lines;
+}
+
+/** Où est l'autre contenu d'un document qui en a deux. */
+export function otherContentLine(issue: ProjectFolderFileIssue): string {
+  const [kind, where] = [issue.other?.split(':')[0], issue.other?.slice((issue.other.indexOf(':') ?? 0) + 1) ?? ''];
+  if (kind === 'version') return `L’autre contenu est la version ${where} du document.`;
+  if (kind === 'file') return `L’autre contenu est à côté : « ${where} ».`;
+  return `L’autre contenu est gardé dans l’Espace de travail : « ${where} ».`;
+}

@@ -1,9 +1,10 @@
+@layer ecrans {
 /* Diagnostic des pièces après une restauration (mandat D-288, x-b1) — classes préfixées restore-diagnostic-. */
 .restore-diagnostic {
   margin: 12px 0 0;
 }
 .restore-diagnostic-title {
-  font-size: 1rem;
+  font-size: var(--size-body);
   margin: 0 0 4px;
 }
 .restore-diagnostic-counts {
@@ -17,4 +18,5 @@
   padding: 6px 12px 6px 28px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
+}
 }

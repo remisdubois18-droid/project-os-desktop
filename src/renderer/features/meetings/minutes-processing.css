@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Mandat D-288, r2-source : bloc « Préparer le compte rendu » (RD-3a) et passage source d'une proposition (RD-3c). Feuille
    neuve (garde UI-SOMBRE : aucune déclaration ajoutée aux feuilles existantes) ; seulement des variables de thème. */
 .minutes-processing-steps { margin: 4px 0 8px; padding-left: 1.4em; }
@@ -9,3 +10,4 @@
 .meetings-proposal-source { margin: 4px 0; }
 .meetings-spoken-passage.meetings-passage-source { background: var(--info-soft); border-left: 3px solid var(--info-border); }
 .recordings-excerpt-passage { margin: 4px 0 6px; padding: 4px 8px; border-left: 3px solid var(--border); white-space: pre-wrap; }
+}

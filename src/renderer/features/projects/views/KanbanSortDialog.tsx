@@ -1,11 +1,12 @@
 /**
  * Fenêtre « Trier la colonne » (T6b, UC-16, UC-37). Affichage pur : l'écran du tableau lit la colonne, calcule l'ordre (`board-sort.ts`)
  * et appelle l'API. Quatre choix (boutons radio), « Trier » et « Annuler » ; le focus initial est le premier choix ; Échap ferme et le
- * tableau rend le focus à « Menu ▾ ». Un critère sans objet (aucune échéance) est inactif **avec sa raison dite**. La phrase du filtre
+ * tableau rend le focus à « Menu ». Un critère sans objet (aucune échéance) est inactif **avec sa raison dite**. La phrase du filtre
  * ignoré n'est dite que quand un filtre est actif. Rien n'est écrit tant qu'on ne choisit pas « Trier ».
  */
 import { useState } from 'react';
 import { SORT_CRITERIA, criterionUsable, type SortCard, type SortKind } from '../../../../core/domain/board-sort';
+import { Sign } from '../../../components/icons';
 import { Button, Modal } from '../../../components/ui';
 import { SORT_AFTER, SORT_ARCHIVED_STAY, SORT_CANCEL, SORT_FIELD, SORT_FILTER_IGNORED, SORT_LABEL, SORT_NO_DUE, SORT_SUBMIT, sortTitle } from './kanban-sort-messages';
 import './kanban-sort.css';
@@ -89,7 +90,7 @@ export function KanbanSortBar({ text, undoName, busy, onUndo, onClose, closeName
         {undoLabel}
       </Button>
       <Button size="sm" onClick={onClose} aria-label={closeName} data-testid="kanban-sort-bar-close">
-        ×
+        <Sign kind="no" />
       </Button>
     </div>
   );

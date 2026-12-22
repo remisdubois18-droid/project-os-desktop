@@ -664,9 +664,10 @@ export const meetingsParams = {
   /**
    * Constat SAP-01 (audit du 21/12/2026), ajout : copie de secours d'une saisie pas encore enregistrée (`value` nul : copie
    * retirée). Propre au poste, **non captée**, aucun événement du Journal. Écriture refusée dans un projet clôturé, archivé ou
-   * supprimé et pour une réunion annulée ; le retrait est toujours permis. Point inconnu de l'espace : `NOT_FOUND`.
+   * supprimé et pour une réunion annulée ; le retrait est toujours permis. Point inconnu de l'espace : `NOT_FOUND`. `at` (ajout, V-01) :
+   * date de la saisie d'une copie laissée par une version précédente, reprise plus tard ; absente ou à venir : maintenant.
    */
-  'meetings.saveRecovery': z.strictObject({ key: z.string().regex(RECOVERY_KEY_PATTERN), value: z.string().max(RECOVERY_COPY_MAX).nullable() }),
+  'meetings.saveRecovery': z.strictObject({ key: z.string().regex(RECOVERY_KEY_PATTERN), value: z.string().max(RECOVERY_COPY_MAX).nullable(), at: z.string().datetime().optional() }),
   /** Constat SAP-01, ajout : lecture de la copie de secours d'une saisie (nulle sans copie, ou si le point n'existe plus). */
   'meetings.recovery': z.strictObject({ key: z.string().regex(RECOVERY_KEY_PATTERN) }),
 

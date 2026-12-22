@@ -220,7 +220,7 @@ describe('E5 — écrivain SVG', () => {
     // Valeurs écrites comme à l'écran ; palette fixe (aucune autre couleur).
     expect(svg).toContain(`${formatMoney(17000)} EUR`);
     const fills = new Set([...svg.matchAll(/fill="([^"]*)"/g)].map((m) => m[1]));
-    for (const f of fills) expect(['#ffffff', '#111111', '#4a5465', '#2b5797', '#c2620a', '#7a4fc4']).toContain(f);
+    for (const f of fills) expect(['#ffffff', '#111111', '#4a5465', '#4f46e5', '#c2620a', '#7a4fc4']).toContain(f);
     expect(fills).toContain('#c2620a');
   });
 

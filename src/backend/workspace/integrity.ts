@@ -7,6 +7,7 @@ import { quoteIdent, type Db } from '../db/sqlite';
 import { cardFileName } from '../../core/domain/card-notes';
 import { UUID_PATTERN } from '../../core/domain/ids';
 import { CORE_JSON_COLUMNS, invalidJsonCondition, jsonGuarded } from './json-guards';
+import { projectFoldersOf } from './project-folders';
 
 export interface RequiredFile { path: string; sha256: string | null; size: number | null; table: string }
 
@@ -92,11 +93,17 @@ const invalid = (message: string, details: unknown) => new PosError('WORKSPACE_I
 const columnsOf = (db: Db, table: string) => new Set(db.all<{ name: string }>(`PRAGMA table_info(${quoteIdent(table)})`).map((r) => r.name));
 
 /**
- * Chemin absolu d'un chemin relatif à l'espace : `files/documents/…` sous le dossier réglé sur ce poste, tout le reste dans
- * l'espace. **Fonction unique** (R2 de SM-29 : `methods.ts` en recopiait la règle ; elle est ici parce que le module `core`
+ * Chemin absolu d'un chemin relatif à l'espace : dans le dossier du projet si le fichier y est rangé (D-485), sinon
+ * `sharedDocumentPath`. **Fonction unique** (R2 de SM-29 : `methods.ts` en recopiait la règle ; elle est ici parce que le module `core`
  * ne peut pas importer le module `documents`).
  */
 export function resolveDocumentPath(db: Db, workspaceDir: string, relative: string): string {
+  const own = projectFoldersOf(db)?.placeOf(relative) ?? null;
+  return own === null ? sharedDocumentPath(db, workspaceDir, relative) : confined(own.root, own.path, relative);
+}
+
+/** Même chemin pour un projet sans dossier propre : `files/documents/…` sous le dossier réglé sur ce poste, tout le reste dans l'espace. */
+export function sharedDocumentPath(db: Db, workspaceDir: string, relative: string): string {
   const folder = documentsFolderOf(db);
   if (folder !== null && (relative === DOCUMENTS_FILES_PREFIX.slice(0, -1) || relative.startsWith(DOCUMENTS_FILES_PREFIX))) {
     return confined(folder, join(folder, ...relative.slice(DOCUMENTS_FILES_PREFIX.length - 1).split('/').filter(Boolean)), relative);

@@ -1,3 +1,5 @@
-/* Liste « prêt / à faire » (mandat D-288, r3-avant, relance 2) — feuille nouvelle, jetons de styles.css seulement, aucune couleur en
+@layer ecrans {
+/* Liste « prêt / à faire » (mandat D-288, r3-avant, relance 2) — feuille nouvelle, jetons de jetons.css seulement, aucune couleur en
    dur (garde UI-SOMBRE) ; classe préfixée « ready-line ». */
 .ready-line-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+}

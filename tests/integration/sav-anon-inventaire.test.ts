@@ -70,6 +70,7 @@ const TABLES_FIGEES = [
   'retention_announcements', 'retention_holds', 'retention_reports', 'retention_rule', 'trash_pending_files',
   // D-485 : dossier de chaque projet sur ce poste.
   'project_folders',
+  'project_folder_asides', 'project_folder_files', 'project_folder_move_files', 'project_folder_moves', 'project_folder_removals', 'project_folder_traces',
 ];
 
 /**
@@ -91,6 +92,12 @@ const HORS_EXPORT: Record<string, string> = {
   retention_holds: 'projets gelés sur ce poste, avec leur motif saisi (FDP-09)',
   retention_reports: 'comptes rendus d’effacement de ce poste, nombres seuls (FDP-09)',
   project_folders: 'chemin du dossier de chaque projet sur ce poste (D-485) : il ne vaut pas ailleurs et peut porter un nom de compte',
+  project_folder_asides: 'anciens fichiers mis de côté par un déplacement sur ce poste (D-485)',
+  project_folder_files: 'noms des fichiers dans le dossier du projet, valables sur ce poste (D-485)',
+  project_folder_move_files: 'déplacement en cours sur ce poste (D-485)',
+  project_folder_moves: 'déplacement en cours sur ce poste (D-485)',
+  project_folder_removals: 'retraits à finir dans un dossier, avec son chemin sur ce poste (D-485)',
+  project_folder_traces: 'nom du dossier qu’avait le projet sur ce poste, laissé par une sauvegarde (D-485)',
   trash_pending_files: 'fichiers d’un effacement interrompu, encore à retirer de ce poste (FDP-09)',
 };
 
