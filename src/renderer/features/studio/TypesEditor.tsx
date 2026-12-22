@@ -42,7 +42,7 @@ function RulesEditor({ type, ti, states, onChange }: { type: ObjectTypeDef; ti: 
   const [message, setMessage] = useState('');
   const [severity, setSeverity] = useState<RuleDef['severity']>('error');
   const rules = type.rules ?? [];
-  const folds = useFolds();
+  const folds = useFolds(rules);
   const set = (next: RuleDef[]) => onChange(next.length > 0 ? next : undefined);
   const add = (e: FormEvent) => {
     e.preventDefault();
@@ -72,11 +72,7 @@ function RulesEditor({ type, ti, states, onChange }: { type: ObjectTypeDef; ti: 
             <legend className="sr-only">Contrôle {r.message || r.key}</legend>
             <div className="studio-card-actions">
               <code className="studio-key">{r.key}</code>
-              <Button size="sm" variant="danger" aria-label={`Retirer le contrôle ${r.message}`} onClick={() => {
-                  set(rules.filter((_, k) => k !== j));
-                  folds.removed(j);
-                }}
-              >
+              <Button size="sm" variant="danger" aria-label={`Retirer le contrôle ${r.message}`} onClick={() => set(rules.filter((_, k) => k !== j))}>
                 Retirer
               </Button>
             </div>

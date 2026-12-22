@@ -162,7 +162,9 @@ test('panne d’onglet et de fiche, liens, corbeille, budget, pages vides, filtr
     await expect(menuProjet(page)).toBeVisible();
     await rubrique(page, 'Projets');
     await ouvrirProjet(page, 'Projet B');
-    await expect(menuProjet(page)).toBeVisible();
+    // Rouvert sur le premier onglet du projet, vu d'abord : l'absence de panne se lit sur un écran affiché.
+    await expect(menuProjet(page).locator('[data-tab][aria-current="page"]')).toHaveAttribute('data-rubrique', 'Tableau de bord');
+    await expect(page.locator('[data-project-panel] [data-cockpit]').first()).toBeVisible();
     await expect(panne).toHaveCount(0);
     await ongletProjet(page, 'Actions', { exact: true });
     // Fiche en panne : une fenêtre qui se ferme, la liste reste derrière.
@@ -229,10 +231,11 @@ test('panne d’onglet et de fiche, liens, corbeille, budget, pages vides, filtr
     await ongletProjet(page, 'Budget', { exact: true });
     const detail = page.locator('[data-finance="detail-calculs"]');
     await expect(detail).not.toHaveAttribute('open', '');
-    await expect(detail.locator(':scope > summary [data-fold-alerts]')).toBeVisible();
+    await expect(detail.locator(':scope > summary [data-fold-alerts]')).toHaveAttribute('data-fold-alerts', '1');
     await shot(page, 'audit2112-corr-07-budget-alerte');
     await ongletProjet(page, 'Tableau de bord', { exact: true });
-    await expect(page.getByTestId('cockpit-voir-detail').locator(':scope > summary [data-fold-alerts]')).toBeVisible();
+    // Les quatre dépassements que la page Budget liste sous « Alertes (4) ».
+    await expect(page.getByTestId('cockpit-voir-detail').locator(':scope > summary [data-fold-alerts]')).toHaveAttribute('data-fold-alerts', '4');
     await shot(page, 'audit2112-corr-08-tableau-de-bord-alerte');
   } finally {
     await app.close();

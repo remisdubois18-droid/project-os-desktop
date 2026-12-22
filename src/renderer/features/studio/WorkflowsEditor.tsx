@@ -338,7 +338,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
   const [stateCategory, setStateCategory] = useState<StateCategory>('active');
   const [tFrom, setTFrom] = useState('*');
   const [tTo, setTTo] = useState('');
-  const folds = useFolds();
+  const folds = useFolds(workflow.transitions ?? []);
   const setWf = (next: WorkflowDef) => onChange({ ...def, workflows: def.workflows.map((w, i) => (i === wi ? next : w)) });
   const transitions = workflow.transitions;
   const users = def.objectTypes.filter((t) => t.workflow === workflow.key);
@@ -527,14 +527,8 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
               def={def}
               count={transitions.length}
               onChange={(next) => setWf({ ...workflow, transitions: transitions.map((x, j) => (j === ti ? next : x)) })}
-              onRemove={() => {
-                setWf({ ...workflow, transitions: transitions.filter((_, j) => j !== ti) });
-                folds.removed(ti);
-              }}
-              onMove={(delta) => {
-                setWf({ ...workflow, transitions: move(transitions, ti, delta) });
-                folds.moved(ti, delta);
-              }}
+              onRemove={() => setWf({ ...workflow, transitions: transitions.filter((_, j) => j !== ti) })}
+              onMove={(delta) => setWf({ ...workflow, transitions: move(transitions, ti, delta) })}
             />
             </Fold>
           ))}

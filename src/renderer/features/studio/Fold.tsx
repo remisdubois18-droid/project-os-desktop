@@ -36,13 +36,28 @@ export function Fold({
   );
 }
 
-/** Rangs ouverts d'une liste : ils suivent l'élément quand on le monte, le descend ou le retire. */
-export function useFolds() {
-  const [ranks, setRanks] = useState<readonly number[]>([]);
+/**
+ * Rangs ouverts après un changement de la liste : l'élément ouvert est suivi où qu'il aille (monté, descendu, retrait d'un autre, geste
+ * annulé). Modifié sur place, il est un nouvel objet au même rang : il reste ouvert. Introuvable : replié, jamais un voisin à sa place.
+ */
+export function followOpen<T>(before: readonly T[], after: readonly T[], ranks: readonly number[]): number[] {
+  return ranks.flatMap((r) => {
+    const at = after.indexOf(before[r]!);
+    if (at >= 0) return [at];
+    return before.length === after.length && !before.includes(after[r]!) ? [r] : [];
+  });
+}
+
+/** Blocs ouverts d'une liste, repliés au départ. */
+export function useFolds<T>(list: readonly T[]) {
+  const [state, setState] = useState<{ list: readonly T[]; ranks: readonly number[] }>({ list, ranks: [] });
+  let { ranks } = state;
+  if (list.length !== state.list.length || list.some((x, i) => x !== state.list[i])) {
+    ranks = followOpen(state.list, list, ranks);
+    setState({ list, ranks });
+  }
   return {
     isOpen: (rank: number) => ranks.includes(rank),
-    toggle: (rank: number, open: boolean) => setRanks((r) => (r.includes(rank) === open ? r : open ? [...r, rank] : r.filter((x) => x !== rank))),
-    moved: (rank: number, delta: number) => setRanks((r) => r.map((x) => (x === rank ? rank + delta : x === rank + delta ? rank : x))),
-    removed: (rank: number) => setRanks((r) => r.filter((x) => x !== rank).map((x) => (x > rank ? x - 1 : x))),
+    toggle: (rank: number, open: boolean) => setState((s) => (s.ranks.includes(rank) === open ? s : { ...s, ranks: open ? [...s.ranks, rank] : s.ranks.filter((x) => x !== rank) })),
   };
 }

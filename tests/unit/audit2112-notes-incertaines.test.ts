@@ -101,6 +101,8 @@ describe('V-05 — types de réunion personnalisés', () => {
     const notes = { mode: 'notes' as const, spoken: undefined, lifts: [] };
     expect(snapshot(input(method, type('facts'), notes))).toContain('"notesPlaced":true');
     expect(snapshot(input(method, type('validated'), notes))).toContain('"notesPlaced":true');
+    // Seul un changement d'état manquait : même règle.
+    expect(snapshot(input(method, type('validated'), { mode: 'notes', spoken: undefined, generalNotes: '', agenda: [point(1, 'Budget', '', false)] }))).toContain('"notesPlaced":true');
     expect(snapshot(input(method, type('facts', 'uncertain'), notes))).not.toContain('notesPlaced');
     expect(snapshot(input(method, type('facts'), { ...notes, agenda: [point(1, 'Budget', NOTE_SURE, false)] }))).not.toContain('notesPlaced');
   });

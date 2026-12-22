@@ -287,13 +287,13 @@ function sessionBlocks(input: MinutesInput, spoken: ClassifiedSpoken | null, kee
 }
 
 /**
- * Vrai si une note de la réunion manquait au brouillon avant la correction V-05 : point incertain sans rubrique pour lui, ou type de
+ * Vrai si une note ou un changement d'état de la réunion manquait au brouillon avant la correction V-05 : point incertain sans rubrique pour lui, ou type de
  * réunion sans rubrique « Faits et échanges ». Sert à l'empreinte : un tel brouillon, préparé avant, est dit à régénérer.
  */
 export function noteFormerlyLeftOut(input: MinutesInput): boolean {
   const facts = hasSection(input, 'facts');
   const uncertain = hasSection(input, 'uncertain');
-  return (!facts && !!input.generalNotes.trim()) || input.agenda.some((p) => !!p.notes.trim() && (p.uncertain ? !uncertain : !facts));
+  return (!facts && (!!input.generalNotes.trim() || (input.lifts ?? []).length > 0)) || input.agenda.some((p) => !!p.notes.trim() && (p.uncertain ? !uncertain : !facts));
 }
 
 function sectionBody(section: MinutesSectionConfig, input: MinutesInput): string {

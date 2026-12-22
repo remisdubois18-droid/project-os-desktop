@@ -19,6 +19,7 @@ const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { FoldAlerts } = await import('../../src/renderer/components/fold-alerts');
 const { weatherAlertsOf } = await import('../../src/renderer/features/portfolio/PortfolioWeather');
 const { transitionLine } = await import('../../src/renderer/features/studio/WorkflowsEditor');
+const { followOpen } = await import('../../src/renderer/features/studio/Fold');
 const { filterEmptiesPlanning } = await import('../../src/renderer/features/projects/views/FilterHidesAll');
 const { ChangesTab } = await import('../../src/renderer/features/changes/ChangesTab');
 
@@ -46,6 +47,17 @@ describe('V-18 — une transition repliée se lit en une ligne', () => {
     expect(t.title).toBe('Tout statut → Terminé');
     expect(t.detail).toContain('« Clore »');
     expect(t.detail).toContain('commentaire obligatoire');
+  });
+});
+
+describe('V-18 — le bloc ouvert suit son élément', () => {
+  const [a, b, c] = [{ n: 'a' }, { n: 'b' }, { n: 'c' }];
+  it('retrait, annulation, déplacement, modification sur place', () => {
+    expect(followOpen([a, b, c], [b, c], [2])).toEqual([1]);
+    expect(followOpen([b, c], [a, b, c], [1])).toEqual([2]); // retrait annulé : toujours « c »
+    expect(followOpen([a, b, c], [a, c, b], [2])).toEqual([1]);
+    expect(followOpen([a, b, c], [a, { n: 'b2' }, c], [1])).toEqual([1]);
+    expect(followOpen([a, b, c], [a, c], [1])).toEqual([]); // l'élément ouvert est retiré : le voisin reste replié
   });
 });
 

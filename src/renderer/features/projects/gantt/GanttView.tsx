@@ -141,6 +141,9 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   // « Chemin critique seulement » (D-329) : état de l'écran, rien d'enregistré ; le calcul reste fait sur tout le planning.
   const [criticalOnly, setCriticalOnly] = useState(false);
   const shownRows = useMemo(() => (criticalOnly ? model.rows.filter((r) => scheduled.get(r.id)?.critical === true) : model.rows), [criticalOnly, model.rows, scheduled]);
+  // V-21 : planning vidé par le filtre, dit une seule fois (pas de second message sur le chemin critique).
+  const filterEmptied =
+    model.rows.length === 0 && filterEmptiesPlanning({ active: filter.active, total: filter.unarchived.length, kept: filter.kept.length, hasDated: filter.unarchived.some((i) => planningSpan(def, i) !== null) });
   // Planning de référence (D-329, UC-19) : la plus récente par défaut, ou celle choisie (`null` : aucune) ; jamais lue sur une copie partielle.
   const references = useQuery(() => (copy ? Promise.resolve(null) : loadPlanReferences(projectId)), [projectId, copy], concerns);
   const [refChoice, setRefChoice] = useState<string | null | undefined>(undefined);
@@ -693,9 +696,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
           {M.REF_UNREAD}
         </p>
       )}
-      {model.rows.length === 0 &&
-        filterEmptiesPlanning({ active: filter.active, total: viewItems.length, kept: filter.kept.length, hasDated: viewItems.some((i) => planningSpan(def, i) !== null) }) && <FilterHidesAll text={FILTER_EMPTY_PLANNING} />}
-      {criticalOnly && shownRows.length === 0 && (
+      {filterEmptied && <FilterHidesAll text={FILTER_EMPTY_PLANNING} />}
+      {criticalOnly && !filterEmptied && shownRows.length === 0 && (
         <p className="muted small" role="note" data-testid="gantt-critical-empty">
           {M.CRITICAL_ONLY_EMPTY}
         </p>

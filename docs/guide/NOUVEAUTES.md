@@ -462,11 +462,11 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Transcription sur ce poste : le moteur livré ne contient plus la synthèse de la parole, dont Project OS ne se servait pas.
 - Compte rendu : la note d’un point marqué incertain y figure toujours. Avec certains types de réunion, elle manquait sans
   avertissement ; régénérez un brouillon préparé avant cette version. Les comptes rendus déjà validés ne changent pas.
-- Changer un projet de version de méthode : quand un statut disparaît, vous choisissez toujours son remplaçant. Une valeur
-  retirée est montrée avec les mots de l’écran.
+- Changer un projet de version de méthode : quand un statut disparaît, vous choisissez son remplaçant ; l’application ne
+  propose qu’un statut du même nom. Une valeur retirée est montrée avec les mots de l’écran.
 - Un onglet ou une fiche en panne ne bloque plus tout le projet : le menu reste là, et le projet se rouvre normalement.
-- Nouvelle méthode : la réponse à « À quels projets s’applique-t-elle ? » est gardée. À l’import, une méthode qui porte le
-  nom d’une autre demande un nouveau nom.
+- Nouvelle méthode : la réponse à « À quels projets s’applique-t-elle ? » est gardée. À l’import, si une méthode
+  porte déjà ce nom, l’écran prévient et propose d’en changer.
 - Avant une transcription en ligne ou un résumé de réunion par une IA, l’écran dit qui traite les données et où.
 - « Voir les éléments supprimés » ouvre la corbeille à chaque fois, même si vous y êtes déjà allé.
 - Réglages avancés d’une méthode : les transitions, les contrôles et les réglages rares sont repliés, une ligne chacun.
