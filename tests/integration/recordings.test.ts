@@ -17,7 +17,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { PosError } from '../../src/core/contracts/errors';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { RecordingService } from '../../src/backend/modules/recordings/service';
 import { decryptPayload } from '../../src/backend/modules/backup/crypto';
@@ -62,8 +61,6 @@ beforeEach(async () => {
     defaultUserName: 'Testeur',
     clock: () => now,
     secrets: new MemorySecretStore(),
-    // Hors objet : la sélection de compte reste libre (le défaut produit est `by-team`, D-50).
-    codeRequirement: 'off',
   });
   // Interception de l'appel imbriqué `providers.transcribe` (essais E1, E2 de la revue) : le jeton n'est jamais rendu
   // à l'appelant ; seul ce test le lit au passage pour tenter de le rejouer.
@@ -1602,9 +1599,9 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
     expect((await app.call('recordings.meeting', { meetingId })).captures[0]).toMatchObject({ status: 'discarded', note: expect.stringMatching(/retirée à l’ouverture/) });
   });
 
-  it('K-12 : tables et dossier propres au poste déclarés ; aucune méthode du module n’est captée', async () => {
+  it('K-12 : tables et dossier propres au poste déclarés', async () => {
     const mod = BACKEND_MODULES.find((m) => m.id === 'recordings')!;
-    expect(mod.replication).toMatchObject({ stationFileDirs: ['recordings'], uncapturedMethods: ['recordings.*'] });
+    expect(mod.replication).toMatchObject({ stationFileDirs: ['recordings'] });
     expect([...mod.replication!.stationTables!].sort()).toEqual([
       'recording_audio_purges',
       'recording_captures',
@@ -1616,8 +1613,6 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
       'recording_transcripts',
       'recordings',
     ]);
-    // Capture retirée (D-428, lot 3) : la déclaration `uncapturedMethods` reste écrite, sans règle du répartiteur à vérifier.
-    expect(Object.keys(API_PARAM_SCHEMAS).filter((m) => m.startsWith('recordings.')).length).toBeGreaterThan(20);
   });
 });
 

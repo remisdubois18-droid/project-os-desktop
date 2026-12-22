@@ -354,7 +354,7 @@ describe('BAO-24 étape 2a — lectures internes en échec : `unavailable`, jama
     source.forProject = () => null;
     const s = await ev(w);
     expect(s).toMatchObject({ status: 'unavailable', peopleReason: null });
-    expect(s.message).toBe('Valeur acquise non calculée : une lecture a échoué (ni un droit manquant, ni un montant nul).');
+    expect(s.message).toBe('Valeur acquise non calculée : une lecture a échoué (ce n’est pas un montant nul).');
     expectNoFigure(s);
   }, 60_000);
 

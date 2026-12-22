@@ -15,7 +15,7 @@
  * (`src/core/extensions/permissions.ts`) ; l'archive peut porter une signature (`extension.sig`, Ed25519). Installation
  * sur accord explicite (permissions et portée ; consentement pour une extension non signée) ; exécution uniquement dans
  * un processus isolé par le système et vérifié, sinon échec explicite (`UNSUPPORTED`), jamais de repli ; lecture seule
- * par le courtier, qui passe par l'API (contrôle d'accès du compte) ; chaque appel tracé ; retrait et arrêt immédiats.
+ * par le courtier, qui passe par l'API ; chaque appel tracé ; retrait et arrêt immédiats.
  */
 import { z } from 'zod';
 import type { Timestamp } from '../entities';
@@ -24,7 +24,7 @@ import { idSchema, type ModuleApi } from './common';
 
 /**
  * Portée d'un accord d'extension : tout l'espace, un projet, les objets d'un type (éventuellement d'un projet) ou un
- * objet. Seul modèle de portée du produit depuis le retrait du travail en équipe (D-313).
+ * objet.
  */
 export type ExtensionScope =
   | { kind: 'workspace' }
@@ -63,7 +63,7 @@ const grantInputSchema = z.strictObject({
     .optional(),
   /**
    * `schedule` (mission 3) : intervalle des exécutions planifiées, en minutes, borné (`SCHEDULE_MIN_MINUTES` à
-   * `SCHEDULE_MAX_MINUTES`). Exécutions seulement pendant que l'application est ouverte, sous le compte qui a accordé.
+   * `SCHEDULE_MAX_MINUTES`). Exécutions seulement pendant que l'application est ouverte.
    */
   schedule: z.strictObject({ everyMinutes: z.number().int().min(15).max(10_080) }).optional(),
 });
@@ -208,12 +208,11 @@ export interface ExtensionGrant {
   revokeReason: string | null;
 }
 
-/** Politique de signature de l'espace (R-29) : décidée par le propriétaire de l'espace en attendant les comptes. */
+/** Politique de signature de l'espace (R-29) : décidée par la personne du poste. */
 export interface ExtensionPolicy {
   /**
-   * Plafond des accords (R-29 : l'administrateur de l'espace fixe un plafond ; ici le propriétaire, avant les comptes) :
-   * `null` = aucun plafond ; sinon chaque accord doit être contenu dans une entrée de même permission (`scopeContains`
-   * de K). Une permission absente de la liste ne peut pas être accordée.
+   * Plafond des accords (R-29), fixé par la personne du poste :
+   * `null` = aucun plafond ; sinon chaque accord doit être contenu dans une entrée de même permission (`scopeContains`). Une permission absente de la liste ne peut pas être accordée.
    */
   ceiling: { permission: string; scope: ExtensionScope }[] | null;
   requireSignature: boolean;
@@ -283,7 +282,7 @@ export type ExtensionAppliedWriteKind = 'create' | 'update' | 'transition';
 /** Compte rendu des écritures appliquées sans confirmation par une exécution (R-36). */
 export interface ExtensionAppliedWrites {
   count: number;
-  /** Objets touchés (référence et titre lus par l'interface sous le compte, comme un lien de panneau). */
+  /** Objets touchés (référence et titre lus par l'interface, comme un lien de panneau). */
   items: {
     itemId: string;
     projectId: string;
@@ -537,8 +536,8 @@ export const extensionsParams = {
   /** Disponibilité de l'environnement isolé sur ce poste (sans rien exécuter). */
   'extensions.isolation': z.strictObject({}).optional(),
   /**
-   * Panneaux d'extension d'un emplacement (`ui.panel`, mission 3, ADR-N8), pour le compte actif seulement ; chaque
-   * description est revérifiée à la lecture (accords, plafond, politique, version, compte, liens).
+   * Panneaux d'extension d'un emplacement (`ui.panel`, mission 3, ADR-N8) ; chaque
+   * description est revérifiée à la lecture (accords, plafond, politique, version, liens).
    */
   'extensions.panels': z.strictObject({ placement: z.enum(['project', 'workspace']), projectId: entityIdSchema.nullable().optional() }),
   /**
@@ -587,8 +586,8 @@ export interface ExtensionsResults {
 export type ExtensionPanelPlacement = 'project' | 'workspace';
 
 /**
- * Panneau d'une extension pour le compte actif (ADR-N8) : cadre rendu par l'application (nom, identifiant, éditeur
- * vérifié ou non), description publiée par la dernière exécution terminée lancée depuis ce panneau par ce compte.
+ * Panneau d'une extension (ADR-N8) : cadre rendu par l'application (nom, identifiant, éditeur
+ * vérifié ou non), description publiée par la dernière exécution terminée lancée depuis ce panneau.
  */
 export interface ExtensionPanelView {
   extensionId: string;

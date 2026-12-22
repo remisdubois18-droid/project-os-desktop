@@ -15,7 +15,7 @@
  * **Fusion et retrait d'une personne** (la liste est d'un autre module, sans crochet) : chaque écriture commence par `reconcile`,
  * qui fait suivre à la personne gardée les affectations et le taux d'une personne absorbée (deux taux : les deux lignes restent,
  * aucun n'est appliqué tant qu'un seul n'est pas choisi). Le taux d'une personne **retirée** de la liste n'est ni rendu ni appliqué,
- * et **n'est pas effacé** : aucune écriture du module n'efface un taux sans un geste de qui a le droit des taux (question 5 de la
+ * et **n'est pas effacé** : aucune écriture du module n'efface un taux sans un geste de la personne du poste (question 5 de la
  * fiche, non tranchée). Les lectures font la même résolution sans rien écrire (`personIdResolver`).
  */
 import { PosError } from '../../../core/contracts/errors';
@@ -138,8 +138,8 @@ export class ResourcesService {
 
   /**
    * Affectations d'un projet pour le calcul de la charge (clé `RESOURCE_ASSIGNMENTS_SERVICE`) : des noms et des parts, rien d'autre —
-   * ni taux ni coût. Le consommateur ne compte que les éléments qu'il a (éléments supprimés ignorés) et, en lecture partielle, ceux
-   * que le compte lit. Jamais d'erreur : illisibles, aucune affectation (la charge reste celle d'avant).
+   * ni taux ni coût. Le consommateur ne compte que les éléments qu'il a (éléments supprimés ignorés).
+   * Jamais d'erreur : illisibles, aucune affectation (la charge reste celle d'avant).
    */
   workloadAssignments(projectId: string): WorkloadAssignments {
     try {
@@ -160,7 +160,7 @@ export class ResourcesService {
    * Taux : la résolution de ce module (`resolver`), **pour les taux seulement** (absorbée → gardée ; retirée : absente), par la même lecture
    * que l'API (`rateRows`, `ratesByPerson`). Personnes des temps : `resolvePerson` rend une personne de la liste d'aujourd'hui, sinon
    * `null` — jamais l'empreinte (règle D4 : les temps d'une personne absorbée suivent par le port de la fusion, ou restent sans taux).
-   * **Aucun contrôle de droit** ici, aucun refus inscrit, aucun événement, rien d'écrit : seul le consommateur filtre. Erreur : `null`.
+   * Aucun événement, rien d'écrit. Erreur : `null`.
    */
   storedRates(): StoredRatesView | null {
     try {
@@ -229,7 +229,7 @@ export class ResourcesService {
     };
   }
 
-  /** Coût d'un projet sur des éléments donnés : aide pure ; **à ne rendre qu'avec le droit du taux**. */
+  /** Coût d'un projet sur des éléments donnés : aide pure. */
   private costOf(def: MethodDefinition, state: FinanceConfigState, items: readonly Item[], dir: PeopleDirectory, parts: CostParts, rates: ReadonlyMap<string, readonly RateRow[]>) {
     return computeResourceCost(def, state, items, { people: dir, parts, rates: ResourcesService.storedOf(rates) });
   }
@@ -302,7 +302,7 @@ export class ResourcesService {
       });
     }
     return {
-      person: { id: entry.id, name, aliases: entry.aliases.map(normalizeName), accountId: entry.accountId },
+      person: { id: entry.id, name, aliases: entry.aliases.map(normalizeName) },
       rate: ResourcesService.toPersonRate(personId, byPerson.get(personId) ?? []),
       capacities: this.capacities().filter((c) => c.personId === personId),
       projects: projects.sort(byFrenchName),
@@ -381,8 +381,7 @@ export class ResourcesService {
 
   /**
    * Taux d'une personne de la liste ; `null` le retire. Il **remplace tout taux** de la personne : après une fusion qui en laisse
-   * deux, saisir (ou reprendre) un taux est le choix explicite d'un seul. Droit : `resources.setRate` sur l'espace (catalogue,
-   * décidé par le contrôle d'accès avant l'appel). Journal : qui, pour qui — jamais le montant, ni avant ni après.
+   * deux, saisir (ou reprendre) un taux est le choix explicite d'un seul. Journal : qui, pour qui — jamais le montant, ni avant ni après.
    */
   setRate(personId: string, amount: number | null, currency: string, unit: string): PersonRate {
     return this.s.tx(() => {
@@ -457,7 +456,7 @@ export class ResourcesService {
 
   /**
    * Affectations d'un élément, en valeurs absolues. Refusée en entier, sans rien écrire : projet clos, archivé, supprimé ou prêté
-   * (`assertWritable`), élément absent du projet, supprimé ou que le compte ne lit pas (même message : rien n'est appris), type qui
+   * (`assertWritable`), élément absent du projet, ou supprimé (même message), type qui
    * ne porte pas de charge, part invalide, personne hors liste, total au-delà de 100 %.
    */
   assign(projectId: string, itemId: string, wanted: readonly StoredPart[]): ResourceItem {

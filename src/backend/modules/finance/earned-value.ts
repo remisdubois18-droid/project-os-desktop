@@ -1,12 +1,11 @@
 /**
  * BAO-24, étape 2a (UC-18 ; D-264, D-265, D-274) — `finance.earnedValue` : valeur acquise du projet à une date d'état, en
  * **agrégats seuls** (aucun identifiant, titre, nom, taux, ni coût par personne ou par élément). Niveau 3 : un total peut révéler
- * le taux d'une personne seule sur un projet (coût ÷ charge) ; rien ne sort sans le droit des taux (règle des fuites D-267).
+ * le taux d'une personne seule sur un projet (coût ÷ charge).
  *
- * Ordre (les étapes 1 à 3 de l'ancienne lecture des droits du compte sont sans objet en V1, aucun compte ni droit : D-312,
- * D-428) :
- *   4. `finance.config` : budget ou charge non configurés → `not_configured`, avant la source S1 (qui rendrait `null`) ;
- *   5. lectures par `ctx.app.call` : `projects.get` (méthode du projet), `items.list`, `finance.budget`
+ * Ordre :
+ *   1. `finance.config` : budget ou charge non configurés → `not_configured`, avant la source S1 (qui rendrait `null`) ;
+ *   2. lectures par `ctx.app.call` : `projects.get` (méthode du projet), `items.list`, `finance.budget`
  *      (lignes), `resources.project` (coût budgété par élément, terminés compris, annulés absents : aide de BAO-5, jamais recalculée),
  *      `timesheets.summary` (toujours permise ; seuls `itemId`, `actual`, `remaining`, `planned`, `remainingSource` sont lus, jamais
  *      `byPerson`) ; puis la source
@@ -53,15 +52,13 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
   const asOf = p.asOf ?? session.today();
   if (!isIsoDate(asOf)) throw new PosError('VALIDATION', 'Date d’état invalide : une date du calendrier est attendue, au format AAAA-MM-JJ.');
 
-  /* 1 à 3 — droits : sans objet en V1 (aucun compte ni droit, D-312). */
-
   try {
-    /* 4 — configuration, avant la source S1. */
+    /* 1 — configuration, avant la source S1. */
     const config = (await ctx.app.call('finance.config', { projectId: p.projectId })).config;
     const workload = config?.workload;
     if (!config?.budget || !workload) return earnedValueHidden('not_configured', asOf);
 
-    /* 5 — lectures sous les droits du compte. */
+    /* 2 — lectures. */
     const def = (await ctx.app.call('projects.get', { id: p.projectId })).method.definition;
     const items = await ctx.app.call('items.list', { projectId: p.projectId });
     const budget = await ctx.app.call('finance.budget', { projectId: p.projectId });
@@ -93,7 +90,7 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
     const costed = new Set<string>();
     for (const c of cost.items) {
       const it = byId.get(c.itemId);
-      if (!it) continue; // hors des éléments rendus par `items.list` : ni compté ni révélé
+      if (!it) continue; // élément supprimé entre les deux lectures
       costed.add(c.itemId);
       const keys = dateKeys.get(it.typeKey);
       const date = (key: string | undefined) => (key && isIsoDate(it.fields[key]) ? usableDate(it.fields[key]) : null);

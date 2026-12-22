@@ -64,9 +64,8 @@ export class OperationTracker {
   private current: Current | null = null;
 
   /**
-   * Une seule opération à la fois, sans préemption. Le refus est rendu tel quel par les appelants (`hosting.createLocal`,
-   * passage en équipe, export du journal) : pendant un passage de la sauvegarde programmée il la nomme et dit quoi faire
-   * (fiche SAV, § 4.A 6).
+   * Une seule opération à la fois, sans préemption. Le refus est rendu tel quel par les appelants : pendant un passage de la
+   * sauvegarde programmée, il la nomme et dit quoi faire (fiche SAV, § 4.A 6).
    */
   async run<T>(operation: BackupOperationKind, phase: string, fn: (ctl: RunControl) => Promise<T>, opts: { scheduled?: boolean; workspaceId?: string } = {}): Promise<T> {
     const busy = this.current;

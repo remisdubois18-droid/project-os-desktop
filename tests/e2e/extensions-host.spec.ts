@@ -33,6 +33,12 @@ interface RunReport {
   outcomes: string[];
   journal: { capability: string; allowed: boolean; code: string | null }[];
 }
+interface WebRtcCount {
+  started: number;
+  tcp: number;
+  udp: number;
+}
+
 interface Report {
   fatal?: string;
   uid: number | null;
@@ -52,6 +58,7 @@ interface Report {
   x3: { error?: string; outcome?: string; result?: Record<string, { ok: boolean; code?: string }>; proposals?: { sourceKind: string; status: string }[] };
   sessionFetch: string;
   sessionBlocked: number;
+  webrtc: { attendus: number; temoin: WebRtcCount | null; session: WebRtcCount | null; fenetre: WebRtcCount | null };
   transmission: { found: boolean; outcome: string; journal: { capability: string; allowed: boolean; code: string | null; message: string }[] };
   blockedTotal: number;
   /** Plateforme où la règle désactive le code : seul compte rendu produit (avec `uid`, `noSandbox`, `status`, `hits`, `usable`). */
@@ -125,7 +132,20 @@ function runHarness(opts: { noSandbox: boolean; user?: string }): Report {
 
 const ALL = ['lecture', 'hote', 'fichiers', 'reseau', 'permissions', 'boucle', 'memoire', 'rafale', 'revocation'];
 
+/**
+ * SAP-10, V-21 : une session ordinaire joint la sonde (témoin) ; la session des extensions coupe TCP, et la vraie fenêtre de
+ * l'hôte, pendant une exécution (bac à sable actif), ne joint rien, ni en UDP ni en TCP.
+ */
+function expectNoWebRtc({ webrtc }: Report, running: boolean): void {
+  expect(webrtc.temoin?.started).toBe(webrtc.attendus);
+  expect(webrtc.temoin?.tcp).toBeGreaterThan(0);
+  expect(webrtc.temoin?.udp).toBeGreaterThan(0);
+  expect(webrtc.session).toMatchObject({ started: webrtc.attendus, tcp: 0 });
+  if (running) expect(webrtc.fenetre).toEqual({ started: webrtc.attendus, tcp: 0, udp: 0 });
+}
+
 function expectExplicitFailure(report: Report): void {
+  expectNoWebRtc(report, false);
   expect(report.status.available).toBe(false);
   for (const name of ALL) {
     const run = report.runs[name]!;
@@ -170,6 +190,7 @@ function expectPlatformRefusal(report: Report, refusal: string): void {
 }
 
 function expectIsolatedSuite(report: Report): void {
+  expectNoWebRtc(report, true);
   expect(report.status.available).toBe(true);
   const runs = report.runs;
   for (const name of ALL) {

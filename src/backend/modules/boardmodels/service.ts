@@ -1,10 +1,10 @@
 /**
- * Service du module « boardmodels » (T9b) : modèles de tableau du poste et du compte. Aucune lecture ni écriture d'un projet : l'écran envoie le
- * contenu (lu avec ses droits), le service le valide et le borne. Aucun événement. La clé du compte vient de la session, jamais d'un paramètre.
+ * Service du module « boardmodels » (T9b) : modèles de tableau du poste. Aucune lecture ni écriture d'un projet : l'écran envoie
+ * le contenu, le service le valide et le borne. Aucun événement.
  */
 import { PosError } from '../../../core/contracts/errors';
 import type { BoardModelRecord, BoardModelsState } from '../../../core/contracts/api/boardmodels';
-import { boardContentProblem, contentBytes, modelContentProblem, modelNameProblem, MODELS_PER_ACCOUNT_MAX, MODEL_CONTENT_MAX_BYTES, type BoardContent } from '../../../core/domain/board-model';
+import { boardContentProblem, contentBytes, modelContentProblem, modelNameProblem, MODELS_MAX, MODEL_CONTENT_MAX_BYTES, type BoardContent } from '../../../core/domain/board-model';
 import type { ModuleContext } from '../types';
 
 interface Row {
@@ -15,7 +15,8 @@ interface Row {
   archived_at: string | null;
 }
 
-export const NO_ACCOUNT = 'Choisissez votre compte pour garder des modèles de tableau.';
+/** Clé des lignes de `board_models` : la table date d'avant D-428, la même valeur relit les modèles déjà gardés. */
+const KEY = 'local';
 export const UNKNOWN_MODEL = 'Ce modèle de tableau n’existe pas : rouvrez la liste et recommencez.';
 
 export class BoardModelService {
@@ -23,17 +24,6 @@ export class BoardModelService {
 
   private get s() {
     return this.ctx.requireSession();
-  }
-
-  /** Clé du compte : toujours `local` (V1 sans comptes, D-312). */
-  private async key(): Promise<string | null> {
-    return 'local';
-  }
-
-  private async requireKey(): Promise<string> {
-    const key = await this.key();
-    if (!key) throw new PosError('FORBIDDEN', NO_ACCOUNT);
-    return key;
   }
 
   /** Lecture défensive : un contenu stocké qui ne passe plus la validation est rendu illisible (`null`), jamais une exception. */
@@ -48,46 +38,41 @@ export class BoardModelService {
     return { id: row.id, name: row.name, createdAt: row.created_at, archivedAt: row.archived_at, content };
   }
 
-  async list(): Promise<BoardModelsState> {
-    const key = await this.key();
-    if (!key) return { available: false, models: [] };
-    const rows = this.s.db.all<Row>('SELECT id, name, data, created_at, archived_at FROM board_models WHERE account_key = ? ORDER BY created_at, id', key);
-    return { available: true, models: rows.map((r) => this.record(r)) };
+  list(): BoardModelsState {
+    const rows = this.s.db.all<Row>('SELECT id, name, data, created_at, archived_at FROM board_models WHERE account_key = ? ORDER BY created_at, id', KEY);
+    return { models: rows.map((r) => this.record(r)) };
   }
 
-  async save(p: { name: string; content: unknown }): Promise<{ id: string }> {
-    const key = await this.requireKey();
+  save(p: { name: string; content: unknown }): { id: string } {
     const name = modelNameProblem(p.name);
     if (name) throw new PosError('VALIDATION', name);
     const problem = modelContentProblem(p.content);
     if (problem) throw new PosError('VALIDATION', problem);
     if (contentBytes(p.content) > MODEL_CONTENT_MAX_BYTES) throw new PosError('VALIDATION', 'Ce modèle est trop gros (256 Kio au plus).');
     return this.s.tx(() => {
-      const active = this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM board_models WHERE account_key = ? AND archived_at IS NULL', key)?.n ?? 0;
-      if (active >= MODELS_PER_ACCOUNT_MAX) throw new PosError('VALIDATION', `Vous gardez déjà ${MODELS_PER_ACCOUNT_MAX} modèles de tableau : archivez-en un avant d’en garder un autre.`);
+      const active = this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM board_models WHERE account_key = ? AND archived_at IS NULL', KEY)?.n ?? 0;
+      if (active >= MODELS_MAX) throw new PosError('VALIDATION', `Vous gardez déjà ${MODELS_MAX} modèles de tableau : archivez-en un avant d’en garder un autre.`);
       const id = this.s.newEntityId();
-      this.s.db.run('INSERT INTO board_models (id, account_key, name, data, created_at, archived_at) VALUES (?, ?, ?, ?, ?, NULL)', id, key, p.name, JSON.stringify(p.content), this.s.now());
+      this.s.db.run('INSERT INTO board_models (id, account_key, name, data, created_at, archived_at) VALUES (?, ?, ?, ?, ?, NULL)', id, KEY, p.name, JSON.stringify(p.content), this.s.now());
       return { id };
     });
   }
 
-  private async setArchived(id: string, archived: boolean): Promise<{ changed: boolean }> {
-    const key = await this.requireKey();
+  private setArchived(id: string, archived: boolean): { changed: boolean } {
     return this.s.tx(() => {
-      const row = this.s.db.get<{ archived_at: string | null }>('SELECT archived_at FROM board_models WHERE id = ? AND account_key = ?', id, key);
-      // Un modèle d'un autre compte ou inconnu : même phrase, on ne dit pas s'il existe.
+      const row = this.s.db.get<{ archived_at: string | null }>('SELECT archived_at FROM board_models WHERE id = ? AND account_key = ?', id, KEY);
       if (!row) throw new PosError('NOT_FOUND', UNKNOWN_MODEL);
       if ((row.archived_at !== null) === archived) return { changed: false };
-      this.s.db.run('UPDATE board_models SET archived_at = ? WHERE id = ? AND account_key = ?', archived ? this.s.now() : null, id, key);
+      this.s.db.run('UPDATE board_models SET archived_at = ? WHERE id = ? AND account_key = ?', archived ? this.s.now() : null, id, KEY);
       return { changed: true };
     });
   }
 
-  archive(id: string): Promise<{ changed: boolean }> {
+  archive(id: string): { changed: boolean } {
     return this.setArchived(id, true);
   }
 
-  restore(id: string): Promise<{ changed: boolean }> {
+  restore(id: string): { changed: boolean } {
     return this.setArchived(id, false);
   }
 }

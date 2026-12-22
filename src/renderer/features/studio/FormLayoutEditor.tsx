@@ -3,7 +3,7 @@
  * retirer), placement des champs, champs non placés visibles, aperçu fidèle à la fiche (`formSections` du noyau,
  * mêmes classes que l'éditeur d'élément). Réordonnancement par boutons, utilisable au clavier.
  */
-import { Fragment, useState, type FormEvent } from 'react';
+import { Fragment, useState, type FormEvent, type ReactNode } from 'react';
 import type { ObjectTypeDef } from '../../../core/contracts/method';
 import { formSections } from '../../../core/domain/method-model';
 import {
@@ -17,12 +17,27 @@ import {
   unplacedFields,
   updateSection,
 } from '../../../core/studio/form-layout';
+import { plural } from '../../../core/domain/text';
 import { FieldInput } from '../../components/FieldInput';
 import { Button, FormField } from '../../components/ui';
+import { Fold } from './Fold';
 import { fid } from './paths';
 import { MOTS } from './mots-methodes';
 
 const UNPLACED = '';
+
+/** Au-delà, la liste des champs d'une section est repliée quand on arrive sur la fiche (ERG-01 : une fiche tient en peu d'écrans). */
+const SHOWN_FIELDS = 5;
+
+/** Champs d'une section. Ouverte ou repliée, la liste le reste quand un champ y entre, en sort ou change de rang. */
+function SectionFields({ count, folded, children }: { count: number; folded: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(!folded);
+  return (
+    <Fold title={`${plural(count, 'champ', 'champs')} dans cette section`} open={open} onToggle={setOpen}>
+      {children}
+    </Fold>
+  );
+}
 
 /** Aperçu de la fiche : même découpage et mêmes éléments que l'éditeur d'élément, en lecture seule. */
 function FormPreview({ type }: { type: ObjectTypeDef }) {
@@ -81,6 +96,8 @@ export function FormLayoutEditor({
   const [label, setLabel] = useState('');
   const [first, setFirst] = useState('');
   const sections = type.form?.sections ?? [];
+  // Relevé une fois, à l'arrivée : les champs que la personne est en train de ranger ne se replient jamais sous ses yeux.
+  const [long] = useState(() => new Set(sections.filter((s) => s.fields.length > SHOWN_FIELDS).map((s) => s.key)));
   const fieldLabel = (key: string) => type.fields.find((f) => f.key === key)?.label ?? key;
   const firstField = first && type.fields.some((f) => f.key === first) ? first : unplaced[0] ?? type.fields[0]?.key ?? '';
 
@@ -169,28 +186,30 @@ export function FormLayoutEditor({
                       Repliée à l’ouverture
                     </label>
                   </div>
-                  <ol className="studio-list" id={fid(...sb, 'fields')} aria-label={`Champs de la section ${s.label}`}>
-                    {s.fields.map((k, n) => (
-                      <li key={k} className="studio-row">
-                        <span className="studio-grow">
-                          {fieldLabel(k)} {!type.fields.some((f) => f.key === k) && <span className="muted small">(champ absent)</span>}
-                        </span>
-                        <Button size="sm" variant="ghost" aria-label={`Monter le champ ${fieldLabel(k)} dans la section`} disabled={n === 0} onClick={() => onChange(moveFieldInSection(type, s.key, k, -1))}>
-                          ↑
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          aria-label={`Descendre le champ ${fieldLabel(k)} dans la section`}
-                          disabled={n === s.fields.length - 1}
-                          onClick={() => onChange(moveFieldInSection(type, s.key, k, 1))}
-                        >
-                          ↓
-                        </Button>
-                        {placeSelect(k, s.key)}
-                      </li>
-                    ))}
-                  </ol>
+                  <SectionFields count={s.fields.length} folded={long.has(s.key)}>
+                    <ol className="studio-list" id={fid(...sb, 'fields')} aria-label={`Champs de la section ${s.label}`}>
+                      {s.fields.map((k, n) => (
+                        <li key={k} className="studio-row">
+                          <span className="studio-grow">
+                            {fieldLabel(k)} {!type.fields.some((f) => f.key === k) && <span className="muted small">(champ absent)</span>}
+                          </span>
+                          <Button size="sm" variant="ghost" aria-label={`Monter le champ ${fieldLabel(k)} dans la section`} disabled={n === 0} onClick={() => onChange(moveFieldInSection(type, s.key, k, -1))}>
+                            ↑
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={`Descendre le champ ${fieldLabel(k)} dans la section`}
+                            disabled={n === s.fields.length - 1}
+                            onClick={() => onChange(moveFieldInSection(type, s.key, k, 1))}
+                          >
+                            ↓
+                          </Button>
+                          {placeSelect(k, s.key)}
+                        </li>
+                      ))}
+                    </ol>
+                  </SectionFields>
                   {s.fields.length === 1 && <p className="hint small">Une section contient au moins un champ : déplacer ce champ retire la section.</p>}
                 </fieldset>
               );

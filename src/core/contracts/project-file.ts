@@ -36,6 +36,8 @@ export const PROJECT_FILE_LIMITS = {
   migrationIds: 2000,
   inventoryEntries: 50_000,
 } as const;
+/** Bornes d'un contenu : celles d'un fichier d'échange, ou celles d'une copie déposée dans le dossier du projet (`project-copy.ts`). */
+export type ProjectFileLimits = { readonly [K in keyof typeof PROJECT_FILE_LIMITS]: number };
 
 /** Familles de refus, liste fermée : `details.reason` des erreurs et des obstacles. */
 export const PROJECT_FILE_REASONS = [
@@ -164,7 +166,9 @@ export const PROJECT_FILE_NAME_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
 const dbName = z.string().regex(PROJECT_FILE_NAME_PATTERN);
 const short = z.string().min(1).max(64);
 const text = (max: number) => z.string().max(max);
-const count = z.number().int().min(0).max(PROJECT_FILE_LIMITS.rowsTotal);
+/** Plafonds des schémas, au-dessus de toutes les bornes d'usage : la borne exacte (`ProjectFileLimits`) est contrôlée à la lecture. */
+const SCHEMA_MAX = { rows: 1_000_000, bytes: 512 * 1024 * 1024 } as const;
+const count = z.number().int().min(0).max(SCHEMA_MAX.rows);
 
 const projectIdentity = z.strictObject({
   id: short,
@@ -192,7 +196,7 @@ export const projectFileHeaderSchema = z.strictObject({
   schema: z.strictObject({ migrations: migrationIds }),
   history: historyHead,
   counts,
-  body: z.strictObject({ bytes: z.number().int().min(0).max(PROJECT_FILE_LIMITS.fileBytes), sha256: z.string().regex(/^[0-9a-f]{64}$/) }),
+  body: z.strictObject({ bytes: z.number().int().min(0).max(SCHEMA_MAX.bytes), sha256: z.string().regex(/^[0-9a-f]{64}$/) }),
   /** Réservé à T3 ; jamais interprété ici. */
   relay: z.record(z.string().max(200), z.unknown()).optional(),
   /** Signature de l'en-tête (F1B) : jugée à part (`parseSignatureMember`), jamais par ce schéma : un membre mal formé donne `invalid`, pas `not_project_file`. */

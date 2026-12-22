@@ -38,7 +38,7 @@ const base = {
   cockpit: { progress: [], overdue: [], blocked: [], nextAction: null, pendingDecisions: [], nextMeeting: null },
 };
 const context = buildCommunicationContext({ ...base, report: { weather: '⛅ À surveiller (point du 01/12/2026)', weatherNote: 'Comité jeudi', since: [], sinceEmpty: 'Premier point.', gaps: [] } });
-const input = (over: Partial<ReportDeckInput> = {}): ReportDeckInput => ({ projectLabel: 'TAB — Tablettes', reportDate: '2026-12-01', context, overdue: [], pointValues: true, ...over });
+const input = (over: Partial<ReportDeckInput> = {}): ReportDeckInput => ({ projectLabel: 'TAB — Tablettes', reportDate: '2026-12-01', context, overdue: [], ...over });
 
 const slidesOf = (parts: (DeckPart | DeckMediaPart)[]) =>
   parts

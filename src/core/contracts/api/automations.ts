@@ -47,7 +47,7 @@ export interface RunRecord {
   startedBy: string;
   /** Poste (identifiant opaque de la session d'écran) qui a démarré l'exécution. */
   startedStation: string;
-  /** `true` : démarrée par ce compte, depuis ce poste (« Reprendre » n'est proposé qu'à lui). */
+  /** `true` : démarrée sous ce profil (« Reprendre » n'est proposé qu'à lui). */
   mine: boolean;
   finishedAt: Timestamp | null;
   undoneAt: Timestamp | null;

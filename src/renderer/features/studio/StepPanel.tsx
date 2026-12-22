@@ -229,7 +229,7 @@ function StepDeciders({ def, stepKey, onChange }: { def: MethodDefinition; stepK
       <h4>Décideurs attendus</h4>
       <p className="muted small">
         {anyReserved
-          ? 'Le rôle décideur est rappelé au moment de décider. Pour un jalon à approbation réservée, seule la personne qui tient ce rôle, ou un délégataire prévu, valide ou passe par exception.'
+          ? 'Le rôle décideur et les délégataires prévus sont rappelés au moment de décider. Une décision prise par une autre personne est notée dans l’historique.'
           : 'Information seulement : le rôle décideur est rappelé au moment de décider ; il ne donne ni ne retire aucun droit.'}
       </p>
       {refusal && (

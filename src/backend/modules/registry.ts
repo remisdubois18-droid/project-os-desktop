@@ -54,6 +54,7 @@ import { decisionsModule } from './decisions';
 import { trashModule } from './trash';
 import { retentionModule } from './retention';
 // Dossier propre à un projet (D-485).
+import { projectcopyModule } from './projectcopy';
 import { projectfolderModule } from './projectfolder';
 import type { BackendModule } from './types';
 
@@ -107,4 +108,5 @@ export const BACKEND_MODULES: BackendModule[] = [
   trashModule,
   retentionModule,
   projectfolderModule,
+  projectcopyModule,
 ];

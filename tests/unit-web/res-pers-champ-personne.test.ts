@@ -24,16 +24,16 @@ const { mergeConfirmText, preferredKeep, proposalText } = await import('../../sr
 const alias = (name: string) => ({ name, confirmedAt: '2026-11-18T10:00:00.000Z', confirmedBy: 'Marc' });
 const list: PeopleState = {
   people: [
-    { id: 'p1', name: 'Jean Martin', accountId: null, aliases: [alias('J. Martin')], me: false },
-    { id: 'p2', name: 'Carla', accountId: null, aliases: [alias('C. Dupont')], me: false },
-    { id: 'p3', name: 'Ancien nom de Zoé', accountId: null, aliases: [], me: false },
+    { id: 'p1', name: 'Jean Martin', aliases: [alias('J. Martin')], me: false },
+    { id: 'p2', name: 'Carla', aliases: [alias('C. Dupont')], me: false },
+    { id: 'p3', name: 'Ancien nom de Zoé', aliases: [], me: false },
   ],
   distinct: [],
 };
 const base = [
-  { name: 'Bruno', accountId: null },
-  { name: 'Carla', accountId: null },
-  { name: 'Zoé', accountId: null },
+  { name: 'Bruno' },
+  { name: 'Carla' },
+  { name: 'Zoé' },
 ];
 
 describe('withPeopleList : noms d’avant plus personnes de la liste', () => {
@@ -48,7 +48,7 @@ describe('withPeopleList : noms d’avant plus personnes de la liste', () => {
     ]);
   });
   it('le nom du profil et les personnes inscrites ; une personne du même nom que le profil ne fait pas de doublon', () => {
-    const out = withPeopleList([{ name: 'Jean Martin', accountId: null }], list)!;
+    const out = withPeopleList([{ name: 'Jean Martin' }], list)!;
     expect(out.map((c) => c.name)).toEqual(['Ancien nom de Zoé', 'Carla', 'Jean Martin']);
     expect(out.find((c) => c.name === 'Jean Martin')!.aliases).toEqual(['J. Martin']);
   });
@@ -76,7 +76,7 @@ describe('autre écriture reconnue, initiale proposée', () => {
     expect(closeChoice('J Martin', choices)?.name).toBe('Jean Martin');
     expect(closeChoice('J. Martin', choices)).toBeNull();
     expect(closeChoice('Zoé', choices)).toBeNull();
-    const two = [...choices, { name: 'Jacques Martin', accountId: null }];
+    const two = [...choices, { name: 'Jacques Martin' }];
     expect(closeChoice('J Martin', two)).toBeNull();
   });
   it('D-319 : la liste ne propose que des noms de personnes (jamais une autre écriture) ; une valeur enregistrée hors liste reste montrée', () => {

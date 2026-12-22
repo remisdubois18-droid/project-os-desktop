@@ -7,7 +7,7 @@
  * D2-8), lecture d'un fichier choisi dans le dialogue du système (`files.choose`), hôtes réseau déclarés et accordés
  * (`network.hosts`). Lot X3, partie 2 (mission 3) : exécutions planifiées (`schedule`) et panneaux (`ui.panel`, ADR-N8 : portée espace
  * ou projet, description rendue par l'application) ; toute autre est inconnue. Une permission n'est jamais accordée sans un accord
- * explicite enregistré (propriétaire de l'espace en attendant les comptes, R-29).
+ * explicite enregistré (R-29).
  */
 
 /** Version de l'interface offerte au code d'une extension (`execution.api` du manifeste). */
@@ -43,7 +43,7 @@ export const EXTENSION_PERMISSIONS: readonly ExtensionPermissionDef[] = [
     id: 'data.apply',
     label: 'Appliquer sans confirmation',
     description:
-      'Appliquer, dans la portée choisie, les propositions de l’extension sans confirmation ligne à ligne (politique de l’espace), sous le compte qui l’a lancée ; jamais une décision arrivant dans un état terminé ni une opération sensible, toujours confirmées par une personne. Sans effet tant que l’extension a l’accès au réseau (accord « Réseau : hôtes déclarés » en vigueur), et jamais accordée à une extension qui relaie la sortie d’un assistant (IA) : tout contenu qui en vient exige une acceptation humaine consignée. Exige aussi « Proposer des écritures ».',
+      'Appliquer, dans la portée choisie, les propositions de l’extension sans confirmation ligne à ligne (politique de l’espace) ; jamais une décision arrivant dans un état terminé ni une opération sensible, toujours confirmées par une personne. Sans effet tant que l’extension a l’accès au réseau (accord « Réseau : hôtes déclarés » en vigueur), et jamais accordée à une extension qui relaie la sortie d’un assistant (IA) : tout contenu qui en vient exige une acceptation humaine consignée. Exige aussi « Proposer des écritures ».',
     available: true,
     scoped: true,
   },
@@ -73,7 +73,7 @@ export const EXTENSION_PERMISSIONS: readonly ExtensionPermissionDef[] = [
     id: 'schedule',
     label: 'Planification',
     description:
-      'S’exécuter à intervalle régulier (au plus une fois tous les quarts d’heure), seulement pendant que l’application est ouverte et sous le compte qui a accordé la planification ; mêmes permissions et mêmes limites qu’une exécution lancée à la main.',
+      'S’exécuter à intervalle régulier (au plus une fois tous les quarts d’heure), seulement pendant que l’application est ouverte ; mêmes permissions et mêmes limites qu’une exécution lancée à la main.',
     available: true,
     scoped: false,
   },

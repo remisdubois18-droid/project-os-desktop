@@ -1,6 +1,6 @@
 /**
  * Portées des accords d'extension (R-29, CH-35) : couverture d'une cible, inclusion d'une portée dans une autre (plafond
- * de l'espace) et texte lisible. Logique pure, reprise du contrôle d'accès retiré avec le travail en équipe (D-313).
+ * de l'espace) et texte lisible. Logique pure.
  */
 import type { ExtensionScope } from '../contracts/api/extensions';
 

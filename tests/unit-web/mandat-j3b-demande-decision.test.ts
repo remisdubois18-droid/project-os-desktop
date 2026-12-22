@@ -104,9 +104,6 @@ const approval = (person: string | null): MilestoneApprovalView => ({
   mode: 'reserved',
   role: { key: 'sponsor', label: 'Sponsor', person },
   delegates: [{ key: 'suppleant', label: 'Suppléant', person: 'Luc Petit' }],
-  canDecide: true,
-  as: 'holder',
-  reason: null,
 });
 const ctx = (project: Record<string, unknown> = {}) =>
   ({ project: { id: 'p1', name: 'Mise en production', code: null, status: 'active', rev: 1, currentPhase: first.key, ...project }, method: { definition: def, model: interpretMethod(def) }, items, openItem: () => undefined }) as never;

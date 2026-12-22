@@ -1,19 +1,6 @@
 /**
- * Réponses gardées sur ce poste (UC-41, tranche ap-T6 ; fiche `assistants-projet-admin` v14.2, §2.5, décisions
- * D4 et D-AP-1 = C, règle R-REC). Table `provider_answers`, **propre au poste** (migration `providers.0004_answers`) :
- * aucune clé étrangère, aucune colonne `project_id` — la portée est dans `scope_project_id` (nulle pour l'Administration).
- * Le réalignement ne retire donc jamais la ligne d'un projet perdu : elle est reportée entière, quel que soit le compte.
- *
- * - **Écriture** (`keep`) : après l'envoi réussi, par `ask-service.ts` ; si elle échoue, l'appelant rend la réponse avec
- *   l'avertissement « non gardée » et la trace d'envoi reste (jamais de réponse perdue en silence, plan AP A8).
- * - **Lecture** (`list`) : les réponses gardées sur ce poste, non effacées. Les droits sont **relus à chaque appel**, sans mémoire d'un appel à l'autre : le
- *   projet doit être sur ce poste et lu en entier (`projects.get`), et chaque lecture notée à l'assemblage du contexte est
- *   relue par le contrôle d'accès (`ctx.app.checkAccess`). Sinon la réponse est rendue **masquée** (sans contenu) ; le
- *   refus est inscrit au Journal une fois par minute au plus.
- * - **Effacement** (`erase`) : réponse inconnue ou déjà effacée : `NOT_FOUND` ; le contenu est vidé, la ligne reste comme
- *   trace. Possible même masquée.
- * - Les réponses de l'ancien mode équipe, cachées depuis D-313, ont été effacées et la colonne du compte retirée
- *   (migration `providers.0011_drop_answer_account`, D-460).
+ * Réponses gardées sur ce poste (table `provider_answers`, propre au poste, sans clé étrangère : la ligne survit au retrait
+ * de son projet). Une réponse dont le projet manque est rendue masquée ; effacer vide le contenu et garde la ligne.
  */
 import type { AskAnswer, ProviderAnswer } from '../../../core/contracts/api/providers';
 import { PosError } from '../../../core/contracts/errors';
@@ -23,15 +10,12 @@ import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { ContextRead } from './contexts/types';
 
-export const ANSWERS_PICK_ACCOUNT = 'Choisissez votre compte pour utiliser l’assistant.';
-export const ANSWER_MASKED = 'Réponse masquée : vos droits ont changé depuis cette réponse, ou le projet n’est plus sur ce poste.';
+export const ANSWER_MASKED = 'Réponse masquée : son projet n’est plus sur ce poste, ou n’a pas pu être lu.';
 export const ANSWER_NOT_KEPT = 'Réponse non gardée : son enregistrement sur ce poste a échoué. Copiez-la maintenant si vous en avez besoin ; la demande reste tracée.';
 const ANSWER_MISSING = 'Réponse introuvable.';
 
-/** Appel d'API par le dispatcher (contrôles et filtres du compte appelant compris). */
+/** Appel d'API par le dispatcher. */
 export type AnswerCall = (method: string, params: unknown) => Promise<unknown>;
-/** Revalidation d'un accès sans exécuter la méthode (`ctx.app.checkAccess`) ; un refus est inscrit au Journal. */
-export type AnswerCheck = (method: string, params: unknown) => Promise<void>;
 
 export interface KeepAnswer {
   runId: string;
@@ -43,7 +27,7 @@ export interface KeepAnswer {
   question: string;
   answer: AskAnswer;
   warnings: string[];
-  /** Lectures faites pour assembler le contexte, relues à chaque lecture de la réponse. */
+  /** Lectures faites pour assembler le contexte : trace de ce qui a servi à la réponse. */
   reads: ContextRead[];
   at: string;
 }
@@ -58,7 +42,6 @@ interface AnswerRow {
   answer: string;
   sources: string;
   warnings: string;
-  context_reads: string;
   at: string;
 }
 
@@ -71,7 +54,6 @@ export class AnswerStore {
   constructor(
     readonly session: WorkspaceSession,
     readonly call: AnswerCall,
-    readonly check: AnswerCheck,
   ) {}
 
   /** Garde une réponse ; lève si l'écriture échoue (l'appelant rend alors la réponse avec l'avertissement « non gardée »). */
@@ -97,9 +79,8 @@ export class AnswerStore {
     return id;
   }
 
-  /** Réponses gardées sur ce poste, non effacées, de la plus récente à la plus ancienne ; droits relus à chaque appel. */
+  /** Réponses gardées sur ce poste, non effacées, de la plus récente à la plus ancienne. */
   async list(filter: { projectId?: string | undefined }): Promise<ProviderAnswer[]> {
-    await Promise.resolve();
     const where = ['deleted_at IS NULL'];
     const args: unknown[] = [];
     if (filter.projectId) {
@@ -107,19 +88,18 @@ export class AnswerStore {
       args.push(filter.projectId);
     }
     const rows = this.session.db.all<AnswerRow>(
-      `SELECT id, run_id, scope_project_id, assistant, task, question, answer, sources, warnings, context_reads, at
+      `SELECT id, run_id, scope_project_id, assistant, task, question, answer, sources, warnings, at
        FROM provider_answers WHERE ${where.join(' AND ')} ORDER BY at DESC, rowid DESC`,
       ...args,
     );
-    // Décisions mémorisées le temps de cet appel seulement (jamais d'un appel à l'autre).
+    // Présence de chaque projet, mémorisée le temps de cet appel seulement.
     const projects = new Map<string, boolean>();
-    const reads = new Map<string, boolean>();
     const projectReadable = async (projectId: string): Promise<boolean> => {
       if (!projects.has(projectId)) {
         let ok = false;
         try {
-          const detail = (await this.call('projects.get', { id: projectId })) as { project: { copy?: boolean } };
-          ok = !detail.project.copy;
+          await this.call('projects.get', { id: projectId });
+          ok = true;
         } catch {
           ok = false;
         }
@@ -127,45 +107,13 @@ export class AnswerStore {
       }
       return projects.get(projectId)!;
     };
-    const readAllowed = async (r: ContextRead): Promise<boolean> => {
-      const key = `${r.method}|${JSON.stringify(r.params)}`;
-      if (!reads.has(key)) {
-        let ok = false;
-        try {
-          await this.check(r.method, r.params);
-          ok = true;
-        } catch {
-          ok = false;
-        }
-        reads.set(key, ok);
-      }
-      return reads.get(key)!;
-    };
     const out: ProviderAnswer[] = [];
-    for (const row of rows) {
-      let readable = true;
-      if (row.scope_project_id !== null) readable = await projectReadable(row.scope_project_id);
-      if (readable) {
-        const noted = parseJson<unknown>(row.context_reads, null);
-        if (!Array.isArray(noted)) readable = false;
-        else {
-          for (const r of noted as ContextRead[]) {
-            if (typeof r?.method !== 'string' || (r.method === 'projects.get' && row.scope_project_id !== null)) continue;
-            if (!(await readAllowed(r))) {
-              readable = false;
-              break;
-            }
-          }
-        }
-      }
-      out.push(this.#view(row, readable));
-    }
+    for (const row of rows) out.push(this.#view(row, row.scope_project_id === null || (await projectReadable(row.scope_project_id))));
     return out;
   }
 
   /** Efface le contenu d'une réponse gardée sur ce poste ; la ligne reste comme trace. */
-  async erase(id: string): Promise<{ id: string }> {
-    await Promise.resolve();
+  erase(id: string): { id: string } {
     const row = this.session.db.get<{ id: string }>('SELECT id FROM provider_answers WHERE id = ? AND deleted_at IS NULL', id);
     if (!row) throw new PosError('NOT_FOUND', ANSWER_MISSING);
     this.session.db.run(
