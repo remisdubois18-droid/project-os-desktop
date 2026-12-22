@@ -40,7 +40,7 @@ import { documentsFolderOf } from '../../workspace/integrity';
 import { detectSyncedFolder, suggestLocalAlternative } from './synced-folder';
 import { emptySetAside, emptySetAsideSummary, setAsideContent } from '../../workspace/set-aside-folder';
 import { formatBytesFr } from '../../../core/backup/errors';
-import { BEFORE_UPDATE_KEEP, deleteBeforeUpdateCopy, pruneBeforeUpdateCopies } from './auto-copies';
+import { BEFORE_UPDATE_KEEP, databaseFingerprint, deleteBeforeUpdateCopy, pruneBeforeUpdateCopies, statesOfCopies } from './auto-copies';
 import { backupPort } from './port';
 import { BACKUP_PORT, safetyCopyDate, type BackupPort } from '../../../core/backup/port';
 
@@ -171,6 +171,7 @@ export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date =
         createdBy: null,
         reason: 'before-migration',
         pendingMigrations: input.pending,
+        sourceDatabase: await databaseFingerprint(workspacePaths(input.directory).db, input.signal),
         now,
         ...(encryption !== null ? { encryption } : {}),
       },
@@ -245,7 +246,7 @@ function cleanAutoTemps(directory: string): string[] {
  * copies sont effacées (RCD-09, FSE-11). Tenue en mémoire : après un arrêt brutal, la conservation attend la mise à jour
  * suivante (rien n'est effacé sans preuve).
  */
-const awaitingUpdate = new Map<string, { fileName: string; pending: string[]; since: string }>();
+const awaitingUpdate = new Map<string, { fileName: string; pending: string[]; since: string; states: ReadonlyMap<string, string> }>();
 
 /** Marge de l'horloge entre l'écriture de la copie et l'inscription des migrations (mêmes secondes, autre source d'heure). */
 const APPLIED_SLACK_MS = 60_000;
@@ -263,7 +264,7 @@ function keepRecentBeforeUpdateCopies(s: WorkspaceSession): void {
     const appliedAt = new Map(rows.map((r) => [r.id, Date.parse(r.applied_at)]));
     const since = Date.parse(written.since) - APPLIED_SLACK_MS;
     if (!written.pending.every((id) => (appliedAt.get(id) ?? Number.NaN) >= since)) return;
-    const deleted = pruneBeforeUpdateCopies(s.info.directory, written.fileName);
+    const deleted = pruneBeforeUpdateCopies(s.info.directory, written.fileName, BEFORE_UPDATE_KEEP, written.states);
     if (deleted.length === 0) return;
     const count = deleted.length;
     // Copies déjà effacées : une inscription au Journal qui échoue est seulement retracée (catch ci-dessous).
@@ -277,7 +278,7 @@ function keepRecentBeforeUpdateCopies(s: WorkspaceSession): void {
           count,
           names: deleted.slice(0, 20),
           keep: BEFORE_UPDATE_KEEP,
-          summary: `${count === 1 ? '1 ancienne sauvegarde de sécurité d’avant mise à jour effacée' : `${count} anciennes sauvegardes de sécurité d’avant mise à jour effacées`} : les ${BEFORE_UPDATE_KEEP} plus récentes sont gardées`,
+          summary: `${count === 1 ? '1 ancienne sauvegarde de sécurité d’avant mise à jour effacée' : `${count} anciennes sauvegardes de sécurité d’avant mise à jour effacées`} : celles des ${BEFORE_UPDATE_KEEP} états les plus récents sont gardées`,
         },
       }),
     );
@@ -355,7 +356,8 @@ export const backupModule: BackendModule = {
     awaitingUpdate.delete(key);
     const since = new Date().toISOString();
     const written = await backupBeforeMigrate(input);
-    awaitingUpdate.set(key, { fileName: basename(written), pending: [...input.pending], since });
+    const states = await statesOfCopies(input.directory, (keyId) => input.secrets?.get(autoSecretKey(keyId)) ?? null);
+    awaitingUpdate.set(key, { fileName: basename(written), pending: [...input.pending], since, states });
   },
   onSessionOpen: (session) => {
     cleanAutoTemps(session.info.directory);
