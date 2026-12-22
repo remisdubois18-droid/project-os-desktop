@@ -30,6 +30,7 @@ import {
   workspacePaths,
   type WorkspaceManifest,
 } from './layout';
+import { emptyPassage } from './passage';
 import { WorkspaceSession, type Clock } from './session';
 import { checkNewStationFolder, folderHoldsDocument } from './station-folder';
 import { refuseBroadFolder } from '../util/system-folders';
@@ -272,6 +273,7 @@ export class WorkspaceManager {
       ...(this.opts.clock ? { clock: this.opts.clock } : {}),
     });
     session.methods.installBuiltins();
+    emptyPassage(directory);
     const accepted = this.opts.acceptedProjectFolders?.(session.info.id);
     if (accepted) attachAcceptedFolders(db, accepted);
     for (const m of this.opts.modules) m.onSessionOpen?.(session);

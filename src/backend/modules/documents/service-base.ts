@@ -19,7 +19,7 @@ import { mountLabelOf, mountPermitted } from '../../workspace/mount-port';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { adapterFor } from './adapters';
-import { assertFolderWritable, resolveDocumentPath, whereMissing, type FolderChangeGuard } from './folder';
+import { assertFolderWritable, missingRefusal, noteUnread, resolveDocumentPath, type FolderChangeGuard } from './folder';
 import { READ_TOOL_MAX_BYTES } from './package';
 import { readerFor } from './readers';
 import { documentsFolderOf } from '../../workspace/integrity';
@@ -118,7 +118,7 @@ export abstract class DocumentServiceBase {
       }
       if (st?.isFile() && identityOf(st) === known.stamp) return known.sha === expected.sha256 ? 'same' : 'different';
     }
-    const read = readDigest(path, Number(expected.size));
+    const read = readDigest(path, Number(expected.size), (e) => noteUnread(this.s.db, path, e));
     if (typeof read === 'object' && read.sha && read.stamp) this.digests.set(path, { stamp: read.stamp, sha: read.sha });
     else this.digests.delete(path);
     if (read === 'absent') return 'missing';
@@ -135,7 +135,10 @@ export abstract class DocumentServiceBase {
   protected restoreWorkingCopy(r: VersionRow, target: string, purpose: string): void {
     const path = this.abs(r.relative_path);
     copyCheckedTo(path, target, { size: Number(r.size), sha256: r.sha256 }, `la copie de travail n’a pas été recréée`, {
-      missing: (outcome) => new PosError('NOT_FOUND', `Le fichier de la version ${r.version} est ${outcome === 'absent' ? 'introuvable' : 'illisible'} ${whereMissing(this.s.db)} : ${purpose}.`, { path }),
+      missing: (outcome, e) => {
+        noteUnread(this.s.db, path, e);
+        return missingRefusal(this.s.db, path, `Le fichier de la version ${r.version}`, outcome === 'absent' ? 'missing' : 'unreadable', ` : ${purpose}`);
+      },
       altered: () => new PosError('WORKSPACE_INVALID', `Le fichier de la version ${r.version} a été altéré sur le disque : il ne correspond plus à son empreinte ; ${purpose}.`, { path }),
     });
     this.setBase(r.document_id, r);
@@ -614,7 +617,7 @@ export abstract class DocumentServiceBase {
   protected templateFile(v: TemplateVersionRow): string {
     const path = this.abs(v.relative_path);
     const check = this.checkFile(path, v, false);
-    if (check === 'missing' || check === 'unreadable') throw new PosError('NOT_FOUND', `Le fichier du modèle (version ${v.version}) est ${check === 'missing' ? 'introuvable' : 'illisible'} ${whereMissing(this.s.db)}.`, { path });
+    if (check === 'missing' || check === 'unreadable') throw missingRefusal(this.s.db, path, `Le fichier du modèle (version ${v.version})`, check);
     if (check !== 'same') throw new PosError('WORKSPACE_INVALID', `Le fichier du modèle (version ${v.version}) a été modifié sur le disque : il ne correspond plus à la version enregistrée.`, { path });
     return path;
   }
