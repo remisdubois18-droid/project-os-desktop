@@ -693,7 +693,7 @@ lève le verrou. Après la fusion de deux personnes, les visas suivent la person
 des temps de l’autre personne perd son visa. Effacer les temps d’une personne retirée efface aussi ses visas.
 **Limites** : réglage et visas sont **propres à ce poste**, comme les temps — le viseur ne vise que les temps saisis sur son poste.
 
-**Prévu, réalisé, reste à faire, écart.** Le tableau du bas donne, pour chaque élément que vous lisez :
+**Prévu, réalisé, reste à faire, écart.** Le tableau du bas donne, pour chaque élément :
 
 - **prévu** : la charge saisie sur l’élément ;
 - **réalisé** : la somme des temps saisis, toutes personnes confondues ;

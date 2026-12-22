@@ -367,10 +367,8 @@ sans que vous le voyiez dans ce bloc, ligne par ligne, **avant** de cliquer sur 
   champ qui n’existe plus d’un côté est dit « Manque » ou « Ne peut pas être repris ». **Ne sont pas repris** : les données
   de l’autre projet, ses éléments, les valeurs saisies dans le fichier de l’autre document (le fichier n’est même pas
   ouvert), les champs qui désignent un élément. Ce cas n’existe que pour un **nouveau** document, pas pour une
-  régénération. **Qui voit quoi** : la liste ne montre que les projets que vous lisez et, dedans, les documents que vous
-  lisez ; un document que vous lisez dans un projet que vous ne lisez pas n’y figure pas. Si rien n’est lisible, la
-  fenêtre dit « Aucun autre projet de la même méthode ne contient de document que vous puissiez lire. », sans distinguer
-  les deux situations. Un projet d’une **autre méthode** est refusé. Le compte rendu et le journal disent « N valeurs
+  régénération. S’il n’y en a aucun, la fenêtre dit « Aucun autre projet de la même
+  méthode ne contient de document. ». Un projet d’une **autre méthode** est refusé. Le compte rendu et le journal disent « N valeurs
   reprises d’un document d’un autre projet de la même méthode (version N) », **sans** nom de projet, de document ni de
   valeur.
 
