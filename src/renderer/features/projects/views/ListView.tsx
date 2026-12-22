@@ -120,7 +120,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
         )
       ) : (
         <div className="table-wrap">
-          <table className="table">
+          <table aria-label={view.label} className="table">
             <thead>
               <tr>
                 {columns.map((c) => (

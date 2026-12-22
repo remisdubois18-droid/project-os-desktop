@@ -288,6 +288,15 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   // D-440 : échelle choisie à la main (comme la Frise), gardée pour ce projet le temps de la session, jamais écrite.
   const [display, setDisplay] = useDisplay<GanttDisplay>('gantt', projectId, view.key, GANTT_DEFAULT);
   const recalcWasOpen = useRef(false);
+  // DSA-10 (audit du 21/12/2026) : la zone des dates, que le composant rend focalisable pour la faire défiler, reçoit un nom et un
+  // rôle ; un lien d'évitement mène à la liste, seul endroit où les éléments se déplacent au clavier.
+  const chartRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLTableElement>(null);
+  useEffect(() => {
+    const area = chartRef.current?.querySelector('.wx-layout[tabindex="0"]');
+    area?.setAttribute('role', 'group');
+    area?.setAttribute('aria-label', M.GANTT_SCROLL_AREA);
+  });
   // Accessibilité : le focus va au titre du panneau à l'ouverture, et revient au bouton à la fermeture.
   useEffect(() => {
     if (recalc !== null && !recalcWasOpen.current) recalcTitle.current?.focus();
@@ -805,7 +814,12 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       </div>
 
       {shownRows.length > 0 && (
-        <div className="pos-gantt" role="region" aria-label={M.GANTT_REGION} aria-describedby={`gantt-hint-${view.key}`} data-testid="gantt-chart" data-scale={scalePlan.level}>
+        <button type="button" className="btn btn-secondary btn-sm gantt-skip" onClick={() => listRef.current?.focus()}>
+          {M.SKIP_TO_LIST}
+        </button>
+      )}
+      {shownRows.length > 0 && (
+        <div className="pos-gantt" ref={chartRef} role="region" aria-label={M.GANTT_REGION} aria-describedby={`gantt-hint-${view.key}`} data-testid="gantt-chart" data-scale={scalePlan.level}>
           <Gantt
             key={themeName}
             tasks={tasks}
@@ -829,7 +843,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
         <MoreHelp label="Raccourcis clavier">
           <p id={`gantt-keys-${view.key}`}>{M.KEYBOARD_HINT}</p>
         </MoreHelp>
-        <table className="table gantt-table" data-testid="gantt-table">
+        <table className="table gantt-table" ref={listRef} tabIndex={-1} data-testid="gantt-table">
           <caption id={`gantt-caption-${view.key}`}>{M.TABLE_CAPTION}</caption>
           <thead>
             <tr>

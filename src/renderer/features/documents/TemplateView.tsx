@@ -563,7 +563,7 @@ export function TemplateView({ templateId, onCopied, minutesIntent = false }: { 
 
       <section className="documents-block" aria-labelledby="documents-versions-title">
         <h3 id="documents-versions-title">Versions du modèle</h3>
-        <table className="table">
+        <table aria-label="Versions du modèle" className="table">
           <thead>
             <tr>
               <th scope="col">Version</th>
