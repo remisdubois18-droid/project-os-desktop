@@ -133,7 +133,7 @@ export function CreateDialog({
         <ErrorBanner error={error} />
         {request.kind === 'version' && (
           <p className="muted">
-            Le brouillon reprend le contenu de la version {request.from.version}. Les projets existants resteront sur leur version tant qu’ils n’auront pas été migrés.
+            Le brouillon reprend le contenu de la version {request.from.version}. Les projets existants resteront sur leur version tant que vous ne les aurez pas fait changer de version.
           </p>
         )}
         {request.kind === 'copy' && (

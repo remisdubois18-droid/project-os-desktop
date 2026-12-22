@@ -431,7 +431,7 @@ export abstract class DocumentReuse extends DocumentNative {
           return f ? { kind: 'project', field: f } : { reason: 'Ce champ n’existe plus dans la méthode du projet.' };
         }
         if (p.attr === 'name' || p.attr === 'description') return { kind: 'project', attr: p.attr };
-        return { reason: p.attr === 'method' ? 'La méthode du projet se change par une migration.' : 'Le code du projet se modifie depuis la fiche du projet.' };
+        return { reason: p.attr === 'method' ? 'La méthode du projet se change depuis la fiche du projet, par un changement de version.' : 'Le code du projet se modifie depuis la fiche du projet.' };
       }
       if ('field' in p) {
         const f = c.type.fields.find((x) => x.key === p.field);

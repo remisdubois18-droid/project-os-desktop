@@ -151,10 +151,11 @@ export function parseMinutesSource(source: string): ParsedMinutesSource | null {
   return null;
 }
 
-const outOfList = (slot: string, what: string): BindingIssue => ({
+const outOfList = (slot: string, what: string, detail?: string): BindingIssue => ({
   slot,
   severity: 'error',
-  message: `« ${slot} » : ${what} hors de la liste fermée d’un modèle de compte rendu (seuls la réunion, sa version publiée, le nom et le code du projet sont permis ; jamais un élément du projet).`,
+  message: `« ${slot} » : ${what} hors de la liste fermée d’un modèle de compte rendu. Seuls la réunion, sa version publiée, le nom et le code du projet sont permis ; jamais un élément du projet.`,
+  ...(detail ? { detail } : {}),
 });
 
 /**
@@ -184,22 +185,22 @@ export function validateMinutesBindings(bindings: readonly Binding[], slots: rea
     if (b.kind === 'scalar') {
       const p = parseMinutesSource(b.source);
       if (!p) {
-        issues.push(outOfList(b.slot, `la source « ${b.source} » est`));
+        issues.push(outOfList(b.slot, `la donnée « ${b.label || b.slot} » est`, b.source));
         continue;
       }
       if (p.kind === 'meetingField' && opts.meetingFields) {
         const f = opts.meetingFields.find((x) => x.key === p.key);
-        if (f && !readableMeetingField(f)) issues.push(outOfList(b.slot, `le champ « ${f.label} » de la réunion (type ${f.type}, il nommerait un élément du projet) est`));
+        if (f && !readableMeetingField(f)) issues.push(outOfList(b.slot, `le champ « ${f.label} » de la réunion (il nommerait un élément du projet) est`, f.key));
       }
       continue;
     }
     if (b.typeKey !== MINUTES_SECTIONS_LIST) {
-      issues.push(outOfList(b.slot, `la liste « ${b.label || b.typeKey} » (${b.typeKey}) est`));
+      issues.push(outOfList(b.slot, `la liste « ${b.label || b.slot} » est`, b.typeKey));
       continue;
     }
     if (b.filter !== 'all') issues.push({ slot: b.slot, severity: 'error', message: `« ${b.slot} » : les sections du compte rendu se listent toutes (filtre « tous » seulement).` });
     for (const c of b.columns) {
-      if (!(MINUTES_LIST_COLUMNS as readonly string[]).includes(c.source)) issues.push(outOfList(`${b.slot}.${c.column}`, `la colonne « ${c.source} » est`));
+      if (!(MINUTES_LIST_COLUMNS as readonly string[]).includes(c.source)) issues.push(outOfList(`${b.slot}.${c.column}`, `la donnée « ${c.label || c.column} » est`, c.source));
     }
     for (const col of slot.columns) {
       if (!b.columns.some((c) => c.column === col)) issues.push({ slot: b.slot, severity: 'error', message: `« ${b.slot}.${col} » : colonne du modèle sans correspondance.` });
@@ -219,7 +220,8 @@ export function reservedMinutesIssues(bindings: readonly Binding[]): BindingIssu
   return bindings.filter(bindingUsesMinutes).map((b) => ({
     slot: b.slot,
     severity: 'error' as const,
-    message: `« ${b.slot} » : la source « ${b.kind === 'scalar' ? b.source : b.typeKey} » est réservée aux modèles de compte rendu de réunion (sans rattachement à une méthode) ; elle est interdite dans un modèle de document du projet.`,
+    message: `« ${b.slot} » : la donnée « ${b.label || b.slot} » est réservée aux modèles de compte rendu de réunion, sans rattachement à une méthode. Elle est interdite dans un modèle de document du projet.`,
+    detail: b.kind === 'scalar' ? b.source : b.typeKey,
   }));
 }
 
@@ -267,11 +269,11 @@ export function resolveMinutesScalar(source: string, data: MinutesData): Resolve
   const v = data.version;
   if (p.kind === 'section') {
     const s = v.sections.find((x) => x.key === p.key);
-    return s ? value(s.body, 'Section vide dans la version publiée') : { text: null, reason: `Section « ${p.key} » absente de la version ${v.version} publiée` };
+    return s ? value(s.body, 'Section vide dans la version publiée') : { text: null, reason: `Cette section n’existe pas dans la version ${v.version} publiée` };
   }
   if (p.kind === 'meetingField') {
     const f = data.meeting.fieldDefs.find((x) => x.key === p.key);
-    if (!f) return { text: null, reason: `Champ « ${p.key} » absent du type de réunion` };
+    if (!f) return { text: null, reason: 'Ce champ n’existe pas dans ce type de réunion' };
     if (!readableMeetingField(f)) return { text: null, reason: 'Champ de type référence : jamais lu par un modèle de compte rendu' };
     const raw = data.meeting.fields[f.key];
     if (raw === undefined || raw === null || raw === '' || (Array.isArray(raw) && raw.length === 0)) return { text: null, reason: 'Donnée non renseignée' };

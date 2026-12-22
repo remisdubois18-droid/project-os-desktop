@@ -241,9 +241,9 @@ export function FolderSettings() {
       <section>
         <h2>À savoir</h2>
         <ul>
-          <li>Pas de coédition : deux personnes qui modifient le même document en même temps ne sont pas protégées l’une de l’autre ; ProjectOS ne pose aucun verrou entre postes.</li>
+          <li>Pas de modification à plusieurs : si deux personnes changent le même document en même temps, l’une peut écraser l’autre. Project OS ne bloque pas le fichier.</li>
           <li>Le dossier est sauvegardé par l’entreprise, pas par ProjectOS. Restaurer une sauvegarde ne rend pas ces documents.</li>
-          <li>Les droits sur le dossier sont ceux du partage : ProjectOS contrôle les droits par projet, mais n’empêche pas l’Explorateur d’ouvrir les fichiers.</li>
+          <li>Toute personne qui a accès à ce dossier peut lire les documents, quel que soit le projet : ils n’y sont pas chiffrés. Ce sont les droits du partage qui protègent le dossier.</li>
           <li>Chaque poste règle son propre dossier. Les chemins réseau Windows (\\serveur\partage) n’ont pas été vérifiés.</li>
         </ul>
       </section>

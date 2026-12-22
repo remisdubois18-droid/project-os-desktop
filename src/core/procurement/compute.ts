@@ -413,7 +413,7 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
     key: 'rules',
     label: 'Règles du calcul',
     value: null,
-    text: 'Objets annulés exclus des sommes et des alertes ; montants additionnés tels que saisis (aucune conversion HT ou TTC) ; seuils et ratios saisis par la méthode seulement.',
+    text: 'Les pièces annulées ne comptent ni dans les sommes ni dans les alertes. Les montants sont additionnés tels que saisis, sans conversion HT ou TTC. Les seuils et les ratios viennent de la méthode seulement.',
   });
 
   const suppliers = live

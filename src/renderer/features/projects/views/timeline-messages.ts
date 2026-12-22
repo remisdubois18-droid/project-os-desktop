@@ -57,9 +57,9 @@ export const PERSONS_FAILED = 'Les jours non travaillés des responsables n’on
 /** Phrase sous les réglages : quels jours ont servi en tête et en colonnes, et sur chaque barre. */
 export function daysSentence(origin: DaysOrigin): string {
   const rest = origin === 'project' ? 'ceux du projet' : 'ceux de l’équipe';
-  if (origin === 'default') return `Jours non travaillés : ceux de l’équipe (${DEPARTURE_DAYS}) en tête et en colonnes ; sur chaque barre, ceux de la personne responsable pendant la période de l’élément, sinon ${rest}.`;
+  if (origin === 'default') return `Jours non travaillés : ceux de l’équipe (${DEPARTURE_DAYS}) en tête et en colonnes. Sur chaque barre : ceux de la personne responsable pendant la période de l’élément, sinon ${rest}.`;
   const head = origin === 'project' ? 'ceux du projet' : 'ceux de l’équipe';
-  return `Jours non travaillés : ${head} en tête et en colonnes ; sur chaque barre, ceux de la personne responsable pendant la période de l’élément, sinon ${rest}.`;
+  return `Jours non travaillés : ${head} en tête et en colonnes. Sur chaque barre : ceux de la personne responsable pendant la période de l’élément, sinon ${rest}.`;
 }
 
 /** Origine des jours d'une barre, dite dans son titre et son étiquette accessible. `person` : nom noté dans ses jours ; `assignee` : nom écrit comme responsable. */

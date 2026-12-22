@@ -34,11 +34,11 @@ describe('W3-2 : guide du Studio fidèle à l’écran', () => {
   });
   it('08 (W4-5) : le guide cite les deux phrases de l’écran, l’une comme information et non comme échec', () => {
     const t = guide('08-migrer-un-projet');
-    expect(t).toMatch(/« Avant de migrer, il reste à faire : » \(bandeau bleu\) : ce n’est pas une erreur/);
-    expect(t).toMatch(/« Migration impossible en l’état : » \(bandeau orangé\)/);
+    expect(t).toMatch(/« Avant de changer de version, il reste à faire : » \(bandeau bleu\) : ce n’est pas une erreur/);
+    expect(t).toMatch(/« Changement impossible en l’état : » \(bandeau orangé\)/);
     // Le bandeau orangé n’a pas une seule cause (revue g48, studio-mots-3) : le guide ne doit pas promettre qu’une autre version suffit.
-    expect(t).toMatch(/« Migration impossible en l’état : » \(bandeau orangé\) : l’écran liste chaque raison[^\n]*projet rendu depuis ce poste[^\n]*sinon le changement n’est pas possible depuis ce poste/);
+    expect(t).toMatch(/« Changement impossible en l’état : » \(bandeau orangé\) : l’écran liste chaque raison[^\n]*projet rendu depuis ce poste[^\n]*sinon le changement n’est pas possible depuis ce poste/);
     expect(t).not.toMatch(/n’existe plus dans la nouvelle ; l’écran liste ce qui bloque, il faut choisir une autre version/);
-    expect(t).not.toMatch(/> « Migration impossible en l’état : » : l’écran liste ce qui bloque ; corrigez-le/);
+    expect(t).not.toMatch(/> « Changement impossible en l’état : » : l’écran liste ce qui bloque ; corrigez-le/);
   });
 });

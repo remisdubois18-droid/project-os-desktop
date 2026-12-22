@@ -5,6 +5,7 @@
  * cliquables. Absence de bloc = module non configuré ; « Partir de l'exemple recommandé » reprend les exemples
  * fournis par les modules (à valider par un humain). Un bloc de forme inattendue est conservé tel quel.
  */
+import { WordHelp } from '../../components/word-help';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { WORKLOAD_PERIODS, type BudgetTypeConfig, type FinanceConfig, type WorkloadTypeConfig } from '../../../core/contracts/api/finance';
 import { MINUTES_SECTION_KINDS, type MeetingsConfig, type MeetingTypeConfig, type MinutesSectionConfig, type MinutesSectionKind } from '../../../core/contracts/api/meetings';
@@ -275,7 +276,8 @@ function RisksEditor({ def, block, onBlock }: { def: MethodDefinition; block: Ri
         </Button>
       )}
       <div className="studio-subtitle" id={fid(...base, 'levels')}>
-        Niveaux de criticité (seuils minimaux strictement croissants)
+        Niveaux de criticité, du plus bas au plus haut
+        <WordHelp word="criticite" />
       </div>
       <table className="table studio-table">
         <thead>

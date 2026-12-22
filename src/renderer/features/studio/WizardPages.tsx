@@ -3,6 +3,7 @@
  * des fonctions pures de `core/studio/wizard-model.ts` et de `wizard-flow.ts`. Jamais de publication : « Créer et essayer ma méthode »
  * écrit un brouillon (un seul `createDraft`) puis rend la main à l'écran du Studio, qui ouvre le brouillon.
  */
+import { WordHelp } from '../../components/word-help';
 import { useRef, useState } from 'react';
 import { EFFECT_LABELS } from '../../../core/studio/rule-editing';
 import { OBLIGATION_EFFECTS, type ObligationEffectKind } from '../../../core/contracts/method-v2';
@@ -216,7 +217,10 @@ function ItemsPage({ a, list, onChange }: { a: WizardAnswers; list: 'documents' 
 function LevelsPage({ a, onChange }: { a: WizardAnswers; onChange: Change }) {
   return (
     <>
-      <h3>Vos projets ont-ils des niveaux de criticité ?</h3>
+      <div className="title-with-help">
+        <h3>Vos projets ont-ils des niveaux de criticité ?</h3>
+        <WordHelp word="criticite" />
+      </div>
       <FormField label="Vos niveaux, un par ligne (facultatif)" htmlFor="wz-levels" hint="Du niveau le plus bas au plus haut. Laissez vide si votre méthode n’en a pas.">
         <textarea id="wz-levels" rows={5} value={a.levelsText} onChange={(e) => onChange({ ...a, levelsText: e.target.value })} data-autofocus="true" />
       </FormField>
