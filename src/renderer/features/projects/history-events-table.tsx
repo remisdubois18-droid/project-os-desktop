@@ -1,6 +1,8 @@
 /** Table des événements d'historique d'un projet (colonnes et mise en texte communes). */
 import type { HistoryEvent, Item, MethodVersionRecord } from '../../../core/contracts/entities';
 import { formatDateTime } from '../../components/ui';
+import { historySeries } from './history-groups';
+import { SeriesDetail, seriesDate, seriesText } from './item-history-list';
 import { actionLabel, describeProjectEvent, isDerogation, linkEventDetail } from './history-text';
 
 /** `openItem` absent : les sujets restent du texte, jamais de navigation forcée. */
@@ -32,7 +34,8 @@ export function HistoryEventsTable({
         </tr>
       </thead>
       <tbody>
-        {events.map((ev) => {
+        {historySeries(events).map((series) => {
+          const ev = series.shown;
           if (ev.entityKind === 'link') {
             // Lien du projet ou dépendance entrante : extrémités résolues (charge servie comprise), jamais le projet cible.
             const d = linkEventDetail(ev, byId, projectName, projectId);
@@ -55,9 +58,10 @@ export function HistoryEventsTable({
             );
           }
           const d = describeProjectEvent(ev, method, byId);
+          const detailOf = (e: HistoryEvent) => describeProjectEvent(e, method, byId).detail;
           return (
-            <tr key={ev.id} className={isDerogation(ev) ? 'row-derogation' : undefined}>
-              <td className="nowrap">{formatDateTime(ev.at)}</td>
+            <tr key={series.events.at(-1)!.id} className={isDerogation(ev) ? 'row-derogation' : undefined}>
+              <td className="nowrap">{seriesDate(series)}</td>
               <td>{ev.actorName ?? '—'}</td>
               <td>
                 {byId.has(ev.entityId) && openItem ? (
@@ -69,7 +73,10 @@ export function HistoryEventsTable({
                 )}
               </td>
               <td>{isDerogation(ev) ? 'exception justifiée' : actionLabel(ev)}</td>
-              <td>{d.detail}</td>
+              <td>
+                {seriesText(series, detailOf)}
+                <SeriesDetail series={series} describe={detailOf} />
+              </td>
             </tr>
           );
         })}
