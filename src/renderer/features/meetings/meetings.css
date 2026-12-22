@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Module Réunions — classes préfixées « meetings- » (ne pas modifier styles.css). */
 .meetings-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; align-items: start; }
 .meetings-list { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; }
@@ -66,7 +67,7 @@
 .meetings-zone-title { margin: 16px 0 8px; font-size: 0.86rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 .meetings-block h4 { margin-top: 0; }
 @media (max-width: 1100px) { .meetings-layout { grid-template-columns: 1fr; } }
-.meetings-banner-info { background: var(--info-soft); border-color: var(--info-border); color: var(--info); }
+.meetings-banner-info { background: var(--info-soft); color: var(--info); }
 .meetings-state { margin-top: 4px; }
 .meetings-recovered .meetings-point-tools { margin-top: 8px; }
 .meetings-publish-info { margin-top: 14px; padding: 8px 12px; border-left: 3px solid var(--primary); background: var(--surface-2); border-radius: 4px; }
@@ -101,3 +102,4 @@
 .meetings-ai h4 { margin: 12px 0 4px; }
 .meetings-ai-body { max-height: 16em; overflow: auto; }
 .meetings-ai-answer textarea { width: 100%; }
+}

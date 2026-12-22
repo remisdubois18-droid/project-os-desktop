@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Boîte « Envoyer par courriel » commune (BAO-9) — classes préfixées « send-mail » (ne pas modifier styles.css). */
 .send-mail { flex-basis: 100%; display: grid; gap: 8px; border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; }
 .send-mail input[type='text'], .send-mail input:not([type]), .send-mail select { width: 100%; font: inherit; }
@@ -14,3 +15,4 @@
 .send-mail-phrase-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--border); border-radius: var(--radius); padding: 8px; }
 /* Version reçue pendant une modification (BAO-9, R-2, relance 1, m4) : le brouillon est gardé. */
 .send-mail-phrase-newer { border-left: 4px solid var(--info, #2563eb); padding: 4px 8px; margin: 0; }
+}

@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Studio de méthodes (chantier B) — classes préfixées « studio- ». */
 .studio-key { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.82em; color: var(--text-2); background: var(--surface-2); border-radius: 4px; padding: 0 4px; }
 .studio-catalog .studio-older td { border-top-style: dashed; }
@@ -91,7 +92,7 @@
 .studio-expr-args { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .studio-inline-label { font-weight: 560; font-size: 0.9rem; }
 .studio-expr-issues { margin: 6px 0 0; padding-left: 18px; font-size: 0.88rem; }
-.studio-expr-error { color: var(--danger); }
+.studio-expr-error:where(:not(.form-field .hint)) { color: var(--danger); }
 .studio-expr-warning { color: var(--warning); }
 .studio-expr-summary { font-weight: 600; color: var(--success); }
 .studio-expr-summary.has-error { color: var(--danger); }
@@ -105,7 +106,6 @@
 .studio-form-preview { background: var(--surface-2); }
 .studio-module h3 { margin-top: 0; }
 .studio-module-row { border-bottom: 1px dashed var(--border); padding-bottom: 8px; margin-bottom: 8px; }
-.studio-doc-impact ul { margin: 4px 0; }
 
 /* Tableau de bord composé (UC-08, écart EC-13). */
 .studio-dashboard-item { border-bottom: 1px solid var(--border); padding: 6px 0; }
@@ -166,3 +166,4 @@
 .studio-swatch { display: inline-block; width: 18px; height: 18px; border-radius: 4px; border: 1px solid var(--border); background: transparent; }
 .studio-color-name { font-weight: 600; }
 .studio-step-points .studio-point { margin: 8px 0; }
+}

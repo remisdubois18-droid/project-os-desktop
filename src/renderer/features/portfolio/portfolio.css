@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Module Portefeuille — classes préfixées « portfolio- » (ne pas modifier styles.css). */
 .portfolio-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .portfolio-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
@@ -7,7 +8,6 @@
 .portfolio-total h3 { font-size: 0.9rem; margin: 0 0 4px; color: var(--text-2); }
 .portfolio-total-value { font-size: 1.25rem; font-weight: 650; margin: 0 0 6px; }
 .portfolio-rule, .portfolio-sources { margin: 4px 0 0; }
-.portfolio-table th, .portfolio-table td { vertical-align: middle; }
 .portfolio-num { text-align: right !important; white-space: nowrap; }
 .portfolio-link { text-align: left; }
 .portfolio-na { color: var(--muted); font-style: italic; font-size: 0.86rem; white-space: nowrap; }
@@ -29,7 +29,6 @@
 .portfolio-end .link-button { font-weight: 500; }
 .portfolio-add-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 8px; }
 .portfolio-add-grid label, .portfolio-new-capacity label { display: block; font-weight: 560; margin-bottom: 4px; }
-.portfolio-workload td, .portfolio-workload th { vertical-align: middle; }
 .portfolio-overload { background: var(--danger-soft); color: var(--danger); font-weight: 650; }
 .portfolio-overload-mark { font-size: 0.86rem; }
 .portfolio-capacity { display: flex; gap: 6px; align-items: center; }
@@ -53,3 +52,4 @@
 .portfolio-details-panel > summary { cursor: pointer; font-weight: 560; }
 .portfolio-details-panel > p { margin: 8px 0 10px; }
 @media (max-width: 1100px) { .portfolio-add-grid { grid-template-columns: 1fr; } }
+}

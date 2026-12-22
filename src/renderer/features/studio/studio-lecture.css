@@ -1,3 +1,4 @@
+@layer ecrans {
 /*
  * Page de lecture d'une version de méthode (audit du 21/12/2026, DSA-20 et NOV-14) : résumé sous le titre, une rangée
  * d'actions, puis des blocs repliés dont le titre (niveau 2) tient sur la ligne du repli. Chargée après `studio-etroit.css`.
@@ -5,7 +6,7 @@
  */
 .studio-lecture-resume { margin: 0 0 10px; }
 .studio-lecture-resume > p { margin: 4px 0; }
-.studio-lecture-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 16px; }
+.studio-lecture-actions { display: flex; flex-wrap: wrap; align-items: center; margin: 0 0 16px; }
 
 /* Blocs repliés : « Versions (N) », « Champs du projet (N) », « Types d’éléments (N) »… */
 .studio-lecture-pli { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); margin: 0 0 10px; padding: 0 14px; }
@@ -15,12 +16,11 @@
 .studio-lecture-pli[open] { padding-bottom: 10px; }
 .studio-viewer section { margin-bottom: 0; }
 /* `studio.css` et la relecture donnent une marge au titre « Versions » d'avant : neutralisée dans le repli. */
-html .studio-gallery-versions.studio-lecture-pli { margin: 0 0 10px; }
-html .studio-gallery-versions.studio-lecture-pli > summary > h2 { margin: 0; font-size: 1.02rem; }
+.studio-gallery-versions.studio-lecture-pli { margin: 0 0 10px; }
 
 /* Tableau des versions : la colonne « Action » est alignée, ses boutons à droite. */
 .studio-lecture-versions { width: 100%; }
-.studio-lecture-versions td { vertical-align: middle; overflow-wrap: anywhere; }
+.studio-lecture-versions td { overflow-wrap: anywhere; }
 .studio-lecture-versions td.studio-gallery-version-label { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .studio-lecture-versions th:last-child, .studio-lecture-versions td.studio-lecture-action { text-align: right; white-space: nowrap; width: 1%; }
 .studio-lecture-versions td.studio-lecture-action .btn + .btn { margin-left: 6px; }
@@ -34,4 +34,9 @@ html .studio-gallery-versions.studio-lecture-pli > summary > h2 { margin: 0; fon
 
 @media (max-width: 820px) {
   .studio-lecture-versions th:last-child, .studio-lecture-versions td.studio-lecture-action { white-space: normal; }
+}
+}
+/* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
+@layer apparence {
+.studio-gallery-versions.studio-lecture-pli > summary > h2 { margin: 0; font-size: 1.02rem; }
 }

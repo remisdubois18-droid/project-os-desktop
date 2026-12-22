@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Module « history » (écran Journal) — classes préfixées history-audit-. */
 .history-audit-filters {
   display: flex;
@@ -41,4 +42,5 @@
   align-items: center;
   justify-content: center;
   margin: 12px 0;
+}
 }

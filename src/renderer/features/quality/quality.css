@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Module Recette et qualité (BAO-14) — classes préfixées « quality- » (ne pas modifier styles.css). */
 .quality { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .quality-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
@@ -23,4 +24,10 @@
 .quality-refusal p { margin: 4px 0; }
 @media print {
   .quality .linked-create button, .quality-refusal button { display: none; }
+}
+}
+/* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
+@layer apparence {
+.quality-table .ref { font-size: 0.86rem; }
+.quality-matrix th[scope='rowgroup'] { background: var(--surface-2); }
 }

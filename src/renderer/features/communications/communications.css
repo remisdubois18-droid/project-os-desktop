@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Module Communications — classes préfixées « comm- » (ne pas modifier styles.css). */
 .comm { display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 900px) { .comm { grid-template-columns: minmax(0, 1fr); } }
@@ -19,3 +20,4 @@
 .comm-preview p { margin: 0 0 0.6em; }
 .comm-subject { font-weight: 650; margin: 0 0 8px; }
 .comm-missing { border-left: 4px solid var(--warning, #b45309); background: var(--warning-soft, transparent); padding: 6px 10px; margin: 0; }
+}

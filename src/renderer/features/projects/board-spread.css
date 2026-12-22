@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Section « Répartition des cartes du tableau » du tableau de bord (T8) : classes propres (`board-spread-*`), jamais celles des encarts. */
 .board-spread { margin-top: 16px; display: grid; gap: 12px; }
 .board-spread-block { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 12px; display: grid; gap: 8px; }
@@ -10,3 +11,4 @@
 .board-spread-bar { display: block; min-width: 60px; height: 8px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
 .board-spread-bar > span { display: block; height: 100%; background: var(--primary); }
 .board-spread-more summary { cursor: pointer; font-size: 0.86rem; padding: 2px 4px; }
+}

@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Registre unique des décisions (D-317) : onglet du projet et rubrique de l'espace. */
 .decision-register-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-2, 8px) var(--space-3, 12px); align-items: flex-end; margin-bottom: var(--space-2, 8px); }
 .decision-register-toolbar .form-field { margin: 0; flex: 0 0 auto; }
@@ -8,3 +9,4 @@
 .decision-register-actions { display: flex; gap: var(--space-2, 8px); margin-left: auto; padding-bottom: 2px; }
 .decision-register-why { max-width: 28rem; }
 .decision-register-table td { vertical-align: top; }
+}

@@ -1,5 +1,6 @@
+@layer ecrans {
 /* Planning (T8) : réglages (échelle du temps, regrouper par) et titres de groupe. Styles propres ; styles.css n'est pas touché. */
-.timeline-controls { font-size: 0.86rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin: 2px 0; }
+.timeline-controls { font-size: 0.86rem; margin-top: 2px; }
 .timeline-radios { border: none; padding: 0; margin: 0; display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
 .timeline-radio input { margin: 0 2px 0 0; }
 .timeline-radios > .timeline-radios-title { font-weight: 600; margin-right: 4px; }
@@ -7,3 +8,4 @@
 .timeline-radio[aria-disabled='true'] { color: var(--muted); }
 .timeline-radio-reason { display: block; font-size: 0.82rem; color: var(--muted); }
 .timeline-lane-title { position: sticky; left: 0; width: max-content; max-width: 100%; padding: 6px 8px; font-weight: 600; background: var(--surface-2); border-top: 1px solid var(--border); }
+}

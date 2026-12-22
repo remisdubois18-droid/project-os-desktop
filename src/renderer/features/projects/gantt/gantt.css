@@ -1,5 +1,7 @@
+@import '@svar-ui/react-gantt/style.css' layer(tiers);
+@layer ecrans {
 /*
- * Vue Gantt (BAO-3). Les variables de SVAR (`--wx-*`) sont redéfinies ici sur les jetons du produit (`styles.css`, `:root` et
+ * Vue Gantt (BAO-3). Les variables de SVAR (`--wx-*`) sont redéfinies ici sur les jetons du produit (`jetons.css`, `:root` et
  * `:root[data-theme='dark']`) : aucun thème « Willow » codé en dur, aucune police chargée (les polices restent celles du produit).
  * La feuille `@svar-ui/react-gantt/style.css` n'a ni `@font-face` ni adresse extérieure ; les icônes de SVAR (police sur un serveur
  * extérieur) ne sont pas employées : le bouton de retrait d'un lien porte un « × » écrit ici.
@@ -175,4 +177,7 @@
 .gantt-table th.gantt-tree-cell {
   text-align: left;
   min-width: 14em;
+}
+/* Conteneurs du composant : le contour du focus reste sur la barre ou la ligne active, pas sur tout le diagramme (réglage du composant). */
+.pos-gantt :is(.wx-layout, .wx-chart):focus-visible { outline: none; }
 }

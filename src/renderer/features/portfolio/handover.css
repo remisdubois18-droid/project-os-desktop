@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Relève d'une personne (mandat D-288, tranche l4-5) : feuille propre à la tranche ; `portfolio.css` n'est pas touchée (garde UI-SOMBRE). */
 .handover { display: flex; flex-direction: column; gap: 10px; }
 .handover-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -11,3 +12,4 @@
 .handover-message textarea { width: 100%; font-family: inherit; }
 .handover-taken { display: block; font-weight: normal; }
 .handover-message > button { align-self: flex-start; }
+}

@@ -1,4 +1,5 @@
-/* Sondages (chantier SONDAGES, D-258). Seulement les jetons de `styles.css` : aucune couleur écrite en dur. */
+@layer ecrans {
+/* Sondages (chantier SONDAGES, D-258). Seulement les jetons de `jetons.css` : aucune couleur écrite en dur. */
 .surveys { display: grid; grid-template-columns: minmax(220px, 280px) 1fr; gap: 20px; align-items: start; }
 .surveys-side h2 { font-size: 1.05rem; margin: 0 0 8px; }
 .surveys-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 4px; }
@@ -19,7 +20,6 @@
 .survey-scale-step:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .survey-yesno { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 
-.survey-anonymity ul { margin: 4px 0 8px; padding-left: 18px; }
 .survey-anonymity p { margin: 6px 0 2px; font-weight: 600; }
 .survey-templates, .survey-modes { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; margin: 0 0 12px; }
 .survey-template { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; }
@@ -58,7 +58,7 @@
 .survey-urn-page h1 { margin: 0 0 12px; }
 .survey-urn-page h1:focus { outline: none; }
 .survey-urn-info { color: var(--muted); }
-.survey-recorded { background: var(--success-soft); border-color: var(--success-border); color: var(--success); font-weight: 600; }
+.survey-recorded { background: var(--success-soft); color: var(--success); font-weight: 600; }
 .survey-urn-send { margin-top: 8px; }
 .survey-urn-foot { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--border); }
 .survey-urn-close { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -74,3 +74,8 @@
 .survey-meeting-presents { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
 .survey-meeting-presents li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .survey-meeting-preview { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 50vh; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; background: var(--surface); font: inherit; }
+}
+/* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
+@layer apparence {
+.surveys-item[aria-current='true'] { border-color: var(--primary); }
+}

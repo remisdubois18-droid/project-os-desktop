@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Audit du 21/12/2026 (NOV-10 point 3, NOV-17, ERG-03) : fiche d'un élément — responsable et échéance sous le titre, gestes rares
    sous « Plus d'options », barre de mise en forme de la description montrée quand on y écrit. Feuille neuve. */
 .item-lead-fields { margin-bottom: 6px; }
@@ -7,3 +8,4 @@
 /* Place gardée (`visibility`, pas `display`) : la barre qui disparaît en quittant la description ne fait ni rétrécir ni bouger la
    fenêtre — sinon le clic sur « Créer » ou « Enregistrer », juste après la saisie, tombait à côté du bouton déplacé. */
 .editor-main .rich-editor:not(:focus-within) > .rich-editor-bar { visibility: hidden; }
+}

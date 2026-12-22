@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Module Analyses (BAO-22) — classes préfixées « analyses- » (ne pas modifier styles.css). */
 .analyses { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 900px) { .analyses { grid-template-columns: minmax(0, 1fr); } }
@@ -40,3 +41,4 @@
 .analyses-dossier-result { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0; }
 .analyses-dossier-result dt { font-weight: 650; }
 .analyses-dossier-result dd { margin: 0; font-variant-numeric: tabular-nums; }
+}

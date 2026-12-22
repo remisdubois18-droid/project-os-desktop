@@ -1,5 +1,6 @@
+@layer ecrans {
 /* Module Partage de projets — classes préfixées « sharing- » (ne pas modifier styles.css). */
-.sharing-page { display: grid; gap: 18px; max-width: 880px; }
+.sharing-page { display: grid; gap: 18px; }
 .sharing-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
 .sharing-block h2 { margin-top: 0; }
 .sharing-plain { border-left: 4px solid var(--warning, #b7791f); padding-left: 10px; }
@@ -13,7 +14,7 @@
 
 /* Fin de prêt (F3B partie B) : bandeau en tête du contenu, sans déplacer la mise en page des écrans existants. */
 .relay-end-notices { display: grid; gap: 8px; margin-bottom: 12px; }
-.relay-end-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 0; }
+.relay-end-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .relay-end-notice p { margin: 0; flex: 1 1 18em; }
 .relay-end-actions { display: flex; gap: 8px; }
 .relay-end-more { margin: 0; }
@@ -23,3 +24,4 @@
 .sharing-signature p { margin: 0 0 6px; }
 .sharing-signature-word { font-size: 0.95em; }
 .sharing-signers [tabindex='-1']:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+}

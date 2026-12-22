@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Module Import — classes préfixées « imports- » (ne pas modifier styles.css). */
 .imports-wizard { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .imports-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow); display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
@@ -62,3 +63,8 @@
 .imports-saved-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .imports-saved-row select, .imports-saved-row input { width: auto; max-width: 100%; min-width: 14rem; }
 .imports-saved-warnings { margin: 0; padding-left: 18px; color: var(--warning, inherit); }
+}
+/* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
+@layer apparence {
+.imports-batch-actions .btn:disabled { border-color: var(--border-strong); }
+}

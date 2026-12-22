@@ -1,4 +1,5 @@
-/* Limite de cartes du tableau Kanban (D2a) : état de l'en-tête de colonne et fenêtres. Couleurs par les jetons de styles.css. */
+@layer ecrans {
+/* Limite de cartes du tableau Kanban (D2a) : état de l'en-tête de colonne et fenêtres. Couleurs par les jetons de jetons.css. */
 /* Le sens est écrit dans l'en-tête (« limite atteinte », « limite dépassée ») et porté par un contour : jamais la couleur seule. */
 .kanban-col .kanban-col-header { flex-wrap: wrap; align-items: flex-start; gap: 2px 8px; }
 .kanban-col-header .count[data-limit-state] { white-space: normal; text-align: right; margin-left: auto; }
@@ -10,3 +11,10 @@
 .kanban-limit-form p { margin: 0; }
 .kanban-limit-error { color: var(--danger); margin: 0; }
 .kanban-limit-confirm p { margin: 0 0 8px; }
+}
+/* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
+@layer apparence {
+.kanban-col .kanban-col-header { align-items: flex-start; }
+.kanban-col-header .count[data-limit-state='reached'] { color: var(--text); }
+.kanban-col-header .count[data-limit-state='exceeded'] { color: var(--danger); font-weight: 700; }
+}

@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Copier un tableau, garder un modèle, créer depuis un modèle (T9b) : mise en page des fenêtres seulement ; rien n'est ajouté à une carte ni à un en-tête de colonne. */
 .board-copy-choices { border: 0; margin: 0.75rem 0; padding: 0; display: grid; gap: 0.4rem; }
 .board-copy-choices legend { font-weight: 600; margin-bottom: 0.25rem; }
@@ -10,3 +11,4 @@
 .from-model-row { display: flex; gap: 0.5rem; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 0.2rem 0; }
 .from-model-row label { display: flex; gap: 0.5rem; align-items: baseline; flex: 1 1 12rem; }
 .from-model-list { list-style: none; margin: 0; padding: 0; }
+}

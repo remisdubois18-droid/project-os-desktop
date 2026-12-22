@@ -224,7 +224,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-          # Historique complet : tests/unit-web/ui-sombre-clair-identique.test.ts relit les feuilles de style de la base 990da057.
+          # Historique complet : des essais lisent des révisions antérieures.
           fetch-depth: 0
           submodules: false
           lfs: false

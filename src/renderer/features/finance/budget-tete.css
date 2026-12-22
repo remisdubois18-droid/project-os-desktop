@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Audit du 21/12/2026 (NOV-12) : phrase de tête du budget et détail des calculs replié. Feuille neuve : les feuilles antérieures
    gardent leurs valeurs (essai « thème clair identique à la base »). */
 .finance-headline { margin: 0; font-size: 1.05rem; }
@@ -8,3 +9,4 @@
 /* NOV-12 : colonne « Origine du coût final estimé » écrasée par le tableau, titre sur cinq lignes et grande zone vide au-dessus
    des lignes ; une largeur minimale ramène l'en-tête à deux lignes. */
 .finance .finance-origin-col { min-width: 9rem; }
+}

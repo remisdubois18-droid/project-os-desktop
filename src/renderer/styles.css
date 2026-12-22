@@ -1,236 +1,10 @@
 /* Project OS — feuille de style de base (responsable : coordination). Modules : CSS local préfixé. */
 :root {
-  --bg: #f5f6f8;
-  --surface: #ffffff;
-  --surface-2: #f0f2f5;
-  --border: #d9dde3;
-  --border-strong: #7a8492;
-  --text: #1c2330;
-  --text-2: #4a5465;
-  --muted: #5f6b7c;
-  /* Charte appliquée (docs/ergonomie/CHARTE.md, décision Q-22 : carte blanche ; bleu sobre de l'option B). */
-  --primary: #2b5797;
-  --primary-hover: #234a80;
-  --primary-soft: #e6edf7;
-  --danger: #b42318;
-  --danger-soft: #fdecea;
-  --warning: #9a5b00;
-  --warning-soft: #fff4e0;
-  --success: #17703a;
-  --success-soft: #e6f4ea;
-  --info: #2b5797;
-  --info-soft: #e6edf7;
-  --focus: #2b5797;
-  --radius: 8px;
-  --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
-  --shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.18);
-  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.18);
-  /* Jetons ajoutés par UI-SOMBRE : plus aucune couleur écrite en dur hors de ces deux blocs (clair, puis sombre). */
-  /* --accent : défini seulement dans le thème sombre ; en clair, chaque règle garde son repli d'avant (var(--accent, valeur)). */
-  --on-accent: #ffffff;
-  --danger-border: #f1b8b2;
-  --danger-border-banner: #f1b8b1;
-  --danger-border-flag: #f3b8b2;
-  --danger-border-strong: #e5b4ae;
-  --danger-text: #7a1a12;
-  --warning-border: #f0cf94;
-  --warning-text: #6b4000;
-  --warning-accent: #b45309;
-  --info-border: #b6c9f5;
-  --info-text: #1e3a8a;
-  --success-border: #a8d5b5;
-  --row-hover: #f8f9fb;
-  --row-weekend: #eceef2;
-  --row-outside: #fafbfc;
-  --row-error: #fff8f0;
-  --row-danger: #fff5f5;
-  --row-conflict: #fffaf0;
-  --row-conflict-alt: #fff8f7;
-  --scrim: rgba(16, 24, 40, 0.45);
-  --swatch-border: rgba(0, 0, 0, 0.25);
-  --swatch-border-soft: rgba(0, 0, 0, 0.2);
-  --hatch: rgba(0, 0, 0, 0.32);
-  --timeline-todo: #4a6fb5;
-  --timeline-cancelled: #6b7686;
-  /* Graphiques (BAO-6) : séries validées (bande de clarté, chroma, daltonismes, contraste 3:1 sur la surface), axes et textes. */
-  --chart-planned: #2b5797;
-  --chart-committed: #c2620a;
-  --chart-actual: #7a4fc4;
-  --chart-envelope: #4a5465;
-  --chart-progress: #2b5797;
-  --chart-text: #4a5465;
-  --chart-axis: #7a8492;
-  --chart-grid: #e3e6eb;
-  --chart-surface: #ffffff;
-  --chart-border: #d9dde3;
-  --chart-decal: rgba(255, 255, 255, 0.55);
-  /* Analyses dessinées (ANALYSES-DESSIN, AD-3) : grille colorée de la matrice, de la moins bonne (1) à la meilleure note (5)
-     dans le sens du critère ; case non notée (empty). Texte ≥ 4,5 : 1 sur chaque teinte (essai analyses-dessin-3-ecran). */
-  --analysis-cell-text: #1c2330;
-  --analysis-cell-empty: #f4f5f7;
-  --analysis-cell-1: #eef3fa;
-  --analysis-cell-2: #d9e6f6;
-  --analysis-cell-3: #c2d6f0;
-  --analysis-cell-4: #a9c4e8;
-  --analysis-cell-5: #8fb2e0;
-  /* Pages et images de document : restent claires en thème sombre (c'est la page, pas l'interface). */
-  --paper: #ffffff;
-  --paper-text: #1c2330;
-  --label-gris-bg: #e3e6eb; --label-gris-fg: #2f3744; --label-gris-border: #6b7686;
-  --label-bleu-bg: #dbe7fb; --label-bleu-fg: #12356e; --label-bleu-border: #2b5797;
-  --label-vert-bg: #d9f0e0; --label-vert-fg: #0f4f26; --label-vert-border: #17703a;
-  --label-jaune-bg: #fdf0b8; --label-jaune-fg: #5c4300; --label-jaune-border: #8a6500;
-  --label-orange-bg: #fde1c8; --label-orange-fg: #6b3100; --label-orange-border: #b45309;
-  --label-rouge-bg: #fbd9d5; --label-rouge-fg: #7a1810; --label-rouge-border: #b42318;
-  --label-violet-bg: #e8defa; --label-violet-fg: #43237f; --label-violet-border: #6d3fc0;
-  --label-rose-bg: #fbdbe8; --label-rose-fg: #7a1745; --label-rose-border: #be185d;
-  --sidebar: 256px;
-  /* Barre latérale sombre (option A), jetons nommés ; contrastes dans CHARTE.md §2. */
-  --sidebar-bg: #1b2433;
-  --sidebar-text: #e6e9ef;
-  --sidebar-subtext: #c3cad6;
-  --sidebar-muted: #9aa6b8;
-  --sidebar-hover: #273246;
-  --sidebar-active: #2f3d55;
-  --sidebar-active-text: #ffffff;
-  --sidebar-accent: #9cc0ff;
-  --sidebar-border: #334055;
-  --sidebar-link: #b9cdf5;
-  --sidebar-focus: #9cc0ff;
-  /* Espacements (CHARTE.md §3). */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 24px;
-  --space-6: 32px;
   font-family: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
   font-size: 14px;
   line-height: 1.45;
   color: var(--text);
   background: var(--bg);
-  /* SCHEMAS — jetons des schémas (canevas `components/diagram/`) : fond et trait par couleur de nœud, encre, liens, couloirs. */
-  --diagram-ink: #111111;
-  --diagram-line: #5f6b7a;
-  --diagram-lane-bg: #fafbfc;
-  --diagram-lane-border: #c5cbd3;
-  --diagram-neutral-bg: #f4f5f7;
-  --diagram-neutral-border: #5f6b7a;
-  --diagram-blue-bg: #dbeafe;
-  --diagram-blue-border: #1d4ed8;
-  --diagram-green-bg: #dcfce7;
-  --diagram-green-border: #15803d;
-  --diagram-yellow-bg: #fef9c3;
-  --diagram-yellow-border: #a16207;
-  --diagram-orange-bg: #ffedd5;
-  --diagram-orange-border: #c2410c;
-  --diagram-red-bg: #fee2e2;
-  --diagram-red-border: #b91c1c;
-  --diagram-purple-bg: #f3e8ff;
-  --diagram-purple-border: #7e22ce;
-}
-
-/* Thème sombre (UI-SOMBRE) : mêmes jetons, valeurs sombres ; posé par `shell/theme.ts` (data-theme). Contrastes AA vérifiés
-   par `tests/unit-web/ui-sombre-couleurs.test.ts` et, écran par écran, par `tests/e2e/ui-sombre-contrastes.spec.ts`. */
-:root[data-theme='dark'] {
-  --bg: #11151c;
-  --surface: #1a2029;
-  --surface-2: #242c38;
-  --border: #36404f;
-  --border-strong: #8794a8;
-  --text: #e6e9ef;
-  --text-2: #c3cad6;
-  --muted: #a3afc0;
-  --primary: #8ab4f8;
-  --primary-hover: #a9c8fb;
-  --primary-soft: #22334f;
-  --danger: #ff9a90;
-  --danger-soft: #3b1f1d;
-  --warning: #f2b95f;
-  --warning-soft: #352a10;
-  --success: #74cc90;
-  --success-soft: #16311f;
-  --info: #8ab4f8;
-  --info-soft: #22334f;
-  --focus: #8ab4f8;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
-  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.55);
-  --sidebar-bg: #0d1118;
-  --sidebar-hover: #1b2433;
-  --sidebar-active: #273246;
-  --sidebar-border: #283243;
-  --accent: #8ab4f8;
-  --on-accent: #0b1220;
-  --danger-border: #7a3a35;
-  --danger-border-banner: #7a3a35;
-  --danger-border-flag: #7a3a35;
-  --danger-border-strong: #8a4540;
-  --danger-text: #ffc4bd;
-  --warning-border: #7a5c20;
-  --warning-text: #f7d9a3;
-  --warning-accent: #f2b95f;
-  --info-border: #3d5a8c;
-  --info-text: #c4d8fb;
-  --success-border: #2f6b44;
-  --row-hover: #212935;
-  --row-weekend: #202733;
-  --row-outside: #151a22;
-  --row-error: #2e2218;
-  --row-danger: #2f1c1c;
-  --row-conflict: #2e2616;
-  --row-conflict-alt: #2f1e1d;
-  --scrim: rgba(0, 0, 0, 0.62);
-  --swatch-border: rgba(255, 255, 255, 0.35);
-  --swatch-border-soft: rgba(255, 255, 255, 0.35);
-  --hatch: rgba(255, 255, 255, 0.3);
-  --timeline-todo: #7ea2e6;
-  --timeline-cancelled: #9aa6b8;
-  --chart-planned: #5b8ee0;
-  --chart-committed: #c97a1e;
-  --chart-actual: #9370d8;
-  --chart-envelope: #c3cad6;
-  --chart-progress: #5b8ee0;
-  --chart-text: #c3cad6;
-  --chart-axis: #8794a8;
-  --chart-grid: #2c3441;
-  --chart-surface: #242c38;
-  --chart-border: #36404f;
-  --chart-decal: rgba(0, 0, 0, 0.45);
-  --analysis-cell-text: #e6e9ef;
-  --analysis-cell-empty: #1f2530;
-  --analysis-cell-1: #1c2736;
-  --analysis-cell-2: #1d3150;
-  --analysis-cell-3: #213c66;
-  --analysis-cell-4: #24477c;
-  --analysis-cell-5: #285293;
-  --label-gris-bg: #2c3441; --label-gris-fg: #d5dae3; --label-gris-border: #8794a8;
-  --label-bleu-bg: #1c3358; --label-bleu-fg: #c9dcfb; --label-bleu-border: #8ab4f8;
-  --label-vert-bg: #173a24; --label-vert-fg: #bfe8cc; --label-vert-border: #74cc90;
-  --label-jaune-bg: #3d3210; --label-jaune-fg: #f6e29b; --label-jaune-border: #e0b92f;
-  --label-orange-bg: #43280f; --label-orange-fg: #fad2ac; --label-orange-border: #f09a45;
-  --label-rouge-bg: #451d1a; --label-rouge-fg: #fbc9c3; --label-rouge-border: #ff9a90;
-  --label-violet-bg: #2f2250; --label-violet-fg: #d9ccf7; --label-violet-border: #b194ee;
-  --label-rose-bg: #471b32; --label-rose-fg: #f9c9de; --label-rose-border: #f08ab4;
-  /* SCHEMAS — jetons des schémas, valeurs sombres (encre claire sur fonds foncés). */
-  --diagram-ink: #f2f4f8;
-  --diagram-line: #aab4c3;
-  --diagram-lane-bg: #1b212b;
-  --diagram-lane-border: #4b5566;
-  --diagram-neutral-bg: #2a313d;
-  --diagram-neutral-border: #aab4c3;
-  --diagram-blue-bg: #1c3558;
-  --diagram-blue-border: #8ab4ff;
-  --diagram-green-bg: #163a28;
-  --diagram-green-border: #6fd39a;
-  --diagram-yellow-bg: #443a10;
-  --diagram-yellow-border: #f0cf5a;
-  --diagram-orange-bg: #4a2b12;
-  --diagram-orange-border: #ffad70;
-  --diagram-red-bg: #4a1f1f;
-  --diagram-red-border: #ff9a9a;
-  --diagram-purple-bg: #37224f;
-  --diagram-purple-border: #cfa6ff;
 }
 
 * { box-sizing: border-box; }
@@ -247,6 +21,20 @@ p { margin: 0 0 8px; }
 .nowrap { white-space: nowrap; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Règles de poids nul (`:where`) : un défaut, que toute règle plus précise remplace. */
+/*
+ * Thème sombre (ACC-N01, audit du 16/12/2026) : un bouton sans couleur propre gardait le noir du navigateur
+ * (« .menu button », « .calendar-chip »… : 1,28:1 et 1,49:1 en sombre). Règle générale de poids nul (`:where`) :
+ * tout bouton prend la couleur du texte qui l'entoure, et toute règle qui fixe déjà une couleur garde la main.
+ */
+:where(button) {
+  color: inherit;
+}
+/* ---------- Groupes de champs : plus de cadre gris en relief (aspect « formulaire des années 2000 ») ----------
+   `:where` garde une spécificité nulle : un écran qui règle lui-même ses groupes garde son réglage. */
+:where(fieldset) { border: 1px solid var(--line); border-radius: var(--radius-btn); padding: 10px 14px 12px; margin-inline: 0; }
+:where(fieldset) > :where(legend) { font-weight: 620; padding: 0 6px; }
 
 /* ---------- Formulaires ---------- */
 input, select, textarea {
@@ -345,7 +133,6 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 /* ---------- Accueil ---------- */
 .center-page { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .welcome { max-width: 1080px; margin: 0 auto; padding: 36px 24px; }
-.welcome-header h1 { font-size: 2rem; }
 .welcome-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 16px; }
 .welcome-actions { margin-top: 20px; }
 .welcome-footer { margin-top: 24px; font-size: 0.86rem; }
@@ -400,13 +187,12 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 /* ---------- Projets ---------- */
 .project-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 14px; }
 .project-card { width: 100%; height: 100%; display: grid; gap: 6px; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; cursor: pointer; font: inherit; color: inherit; box-shadow: var(--shadow); }
-.project-card:hover { border-color: var(--primary); }
 .project-card-title { font-weight: 650; font-size: 1.05rem; }
 .project-card-meta { display: flex; gap: 6px; flex-wrap: wrap; }
 .method-choices { border: none; padding: 0; margin: 0; display: grid; gap: 10px; }
 .method-choices legend { font-weight: 600; margin-bottom: 8px; }
 .method-choice { display: flex; gap: 12px; border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; cursor: pointer; background: var(--surface); }
-.method-choice.selected { border-color: var(--primary); background: var(--primary-soft); }
+.method-choice.selected { background: var(--primary-soft); }
 .method-choice-body { display: grid; gap: 4px; }
 .method-choice-title { font-weight: 650; }
 .method-summary { font-size: 0.88rem; color: var(--text-2); display: grid; gap: 2px; margin-top: 4px; }
@@ -455,7 +241,7 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 
 .kanban { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(min(200px, 100%), 1fr); gap: 12px; overflow-x: auto; align-items: start; padding-bottom: 8px; }
 .kanban-col { background: var(--surface-2); border-radius: var(--radius); padding: 10px; min-height: 280px; border: 2px solid transparent; }
-.kanban-col.drop-target { border-color: var(--primary); background: var(--primary-soft); }
+.kanban-col.drop-target { border-color: var(--primary); }
 .kanban-col-header { display: flex; justify-content: space-between; font-weight: 650; margin-bottom: 8px; }
 .kanban-col-header .count { background: var(--surface); border-radius: 999px; padding: 0 8px; font-size: 0.86rem; }
 .kanban-col.cat-done .kanban-col-header { color: var(--success); }
@@ -573,9 +359,9 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 .cockpit-card h2 { font-size: 1rem; display: flex; align-items: center; gap: 8px; }
 .cockpit-count { background: var(--surface-2); border-radius: 999px; padding: 0 9px; font-size: 0.86rem; }
 .cockpit-danger { border-left: 4px solid var(--danger); }
-.cockpit-danger .cockpit-count { background: var(--danger-soft); color: var(--danger); }
+.cockpit-danger .cockpit-count { color: var(--danger); }
 .cockpit-warning { border-left: 4px solid var(--warning-accent); }
-.cockpit-warning .cockpit-count { background: var(--warning-soft); color: var(--warning); }
+.cockpit-warning .cockpit-count { color: var(--warning); }
 .cockpit-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .cockpit-entry { display: grid; gap: 1px; }
 .cockpit-progress { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }

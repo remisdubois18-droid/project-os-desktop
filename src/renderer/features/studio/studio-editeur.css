@@ -1,8 +1,8 @@
+@layer ecrans {
 /*
  * Éditeur de méthode refondu (audit du 21/12/2026, chantier « Studio : éditeur de méthode ») : barre fixe, bascule « Vue simple |
  * Réglages avancés », lignes repliées des champs et des prérequis, liste à gauche et fiche unique, nom et couleur de l'étape.
- * Feuille à part, chargée après `studio.css` et `studio-etroit.css`, qu'elle complète sans les modifier (les valeurs du thème
- * clair des feuilles existantes sont gardées à l'identique : `tests/unit-web/ui-sombre-clair-identique.test.ts`).
+ * Feuille à part, chargée après `studio.css` et `studio-etroit.css`, qu'elle complète.
  */
 /* ERG-10 : la barre de l'éditeur (nom, état, Annuler, Rétablir, Enregistrer, Essayer, Publier) reste en haut de la zone de travail quand on
    défile. Elle couvre les marges de `.page` (28 px en haut, 36 px sur les côtés : `apparence.css`). L'éditeur publie sa hauteur
@@ -43,7 +43,7 @@
 .studio-field-summary { margin-right: auto; }
 .studio-field-details { clear: both; display: grid; gap: 8px; }
 .studio-field-details > p { margin: 0; }
-.studio-field-refusal { clear: both; margin: 6px 0 4px; }
+.studio-field-refusal { clear: both; margin-top: 6px; }
 .studio-field-refusal:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* ERG-01 : liste à gauche, une seule fiche à droite (étapes, vues). */
 .studio-detail { min-width: 0; }
@@ -57,3 +57,9 @@
 .studio-step-name { flex: 1 1 280px; }
 .studio-color-row { display: flex; align-items: center; gap: 8px; min-height: 30px; }
 .studio-step-color select { width: 200px; max-width: 100%; }
+}
+/* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
+@layer apparence {
+.studio-editor > .page-header { margin: -28px -36px 14px; }
+.studio-field.open { border-color: var(--primary); padding-bottom: 12px; }
+}

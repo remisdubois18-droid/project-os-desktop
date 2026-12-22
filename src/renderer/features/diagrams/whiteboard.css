@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Éditeur du tableau blanc (chantier TABLEAU-BLANC, TB-5). Complète la feuille de l'écran des schémas (`diagrams.css`) ;
    couleurs par les jetons existants du produit, aucune couleur écrite en dur, aucun jeton nouveau, aucune adresse. */
 .whiteboard-tools {
@@ -18,4 +19,9 @@
   display: block;
   padding-left: 14px;
   font-weight: 400;
+}
+}
+/* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
+@layer apparence {
+.whiteboard-tools .btn[aria-pressed='true'] { border-color: var(--focus); font-weight: 600; }
 }

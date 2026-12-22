@@ -1,8 +1,7 @@
 /*
  * Accessibilité mesurée (US-047, D-336) : corrections de contraste relevées par axe-core sur les écrans principaux
- * (`tests/e2e/acc-ecrans-principaux.spec.ts`). Feuille neuve : les feuilles antérieures à 990da057 ne changent pas de valeur
- * (garde `tests/unit-web/ui-sombre-clair-identique.test.ts`). Sélecteurs plus précis que la règle corrigée : l'ordre de
- * chargement des feuilles n'y change rien. Seuil visé : 4,5:1 pour le texte courant (WCAG 1.4.3, RGAA 3.2), clair et sombre.
+ * (`tests/e2e/acc-ecrans-principaux.spec.ts`). Couche « accessibilite », la dernière (`couches.css`) : une règle écrite ici
+ * l'emporte sur toutes les autres, quelle que soit leur précision. Seuil visé : 4,5:1 pour le texte courant (WCAG 1.4.3, RGAA 3.2), clair et sombre.
  */
 
 /* Planning, frise : date d'un jour non travaillé sur fond grisé (3,85:1 en clair, 4,43:1 en sombre avec --muted). */
@@ -38,15 +37,6 @@
 /* La zone principale reçoit le focus du lien d'évitement sans se cerner tout entière. */
 main.content:focus {
   outline: none;
-}
-
-/*
- * Thème sombre (ACC-N01, audit du 16/12/2026) : un bouton sans couleur propre gardait le noir du navigateur
- * (« .menu button », « .calendar-chip »… : 1,28:1 et 1,49:1 en sombre). Règle générale de poids nul (`:where`) :
- * tout bouton prend la couleur du texte qui l'entoure, et toute règle qui fixe déjà une couleur garde la main.
- */
-:where(button) {
-  color: inherit;
 }
 
 /*

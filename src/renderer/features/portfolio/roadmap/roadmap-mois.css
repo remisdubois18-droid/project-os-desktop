@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Mois de la feuille de route (UI-N07, lot E de l'audit du 2026-12-16) : écrit en entier si la colonne le permet, puis
    abrégé (« sept. 26 »), puis le mois seul (« sept. », l'année pour janvier), rien en dessous ; jamais coupé. Le libellé entier reste en bulle
    (title). Seuils (largeur utile de la colonne) mesurés à 0,8 rem sur Inter, livrée avec
@@ -17,4 +18,5 @@
 }
 @container (max-width: 34px) {
   .roadmap-month-tiny { display: none; }
+}
 }

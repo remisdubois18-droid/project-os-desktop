@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Glisser une date dans le calendrier (BAO-26, étape 3). */
 .calendar-grid td[data-drop-target] {
   outline: 2px dashed var(--primary, #2b5797);
@@ -16,4 +17,5 @@
 .calendar-move-hint {
   flex-basis: 100%;
   margin: 0;
+}
 }

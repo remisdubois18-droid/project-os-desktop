@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Matrice des risques du RAID (ancien onglet « Risques », fusionné par l'audit US-020) — classes préfixées « risks- ». */
 .risks-matrix { border-collapse: collapse; width: 100%; table-layout: fixed; background: var(--surface); }
 .risks-matrix th, .risks-matrix td { border: 1px solid var(--border); padding: 6px 8px; vertical-align: top; }
@@ -21,3 +22,4 @@
 .risks-explain ul { margin: 8px 0 0; padding-left: 20px; }
 .raid-risk-matrix { display: grid; gap: 10px; margin: 8px 0 12px; }
 .raid-matrix-title { font-size: 0.95rem; margin: 0 0 6px; }
+}

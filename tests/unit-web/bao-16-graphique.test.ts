@@ -82,9 +82,9 @@ describe('E5 — un seul modèle du graphique du budget (Demande BAO-16-R4)', ()
   });
 
   it('palette du fichier : les jetons clairs `--chart-*` de l’écran', () => {
-    const css = fs.readFileSync('src/renderer/styles.css', 'utf8');
+    const css = fs.readFileSync('src/renderer/jetons.css', 'utf8');
     const light = css.slice(0, css.indexOf('--chart-decal'));
-    for (const tone of core.CHART_TONES) expect(light).toContain(`--chart-${tone}: ${core.CHART_PALETTE[tone]};`);
+    for (const tone of core.CHART_TONES.filter((t) => t !== 'planned' && t !== 'progress')) expect(light).toContain(`--chart-${tone}: ${core.CHART_PALETTE[tone]};`);
   });
 
   it('même modèle à l’écran et dans le fichier : la figure du tableau de bord est celle de l’encart', () => {

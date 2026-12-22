@@ -1,2 +1,4 @@
+@layer ecrans {
 /* SEC-N14, D-378 : mot à majuscule resté en clair, surligné pour la relecture (couleur et soulignement : pas la couleur seule). */
 .providers-capital { background: var(--warning-soft); color: var(--warning-text); text-decoration: underline dotted; border-radius: 2px; padding: 0 1px; }
+}

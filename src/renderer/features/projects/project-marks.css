@@ -1,4 +1,5 @@
-/* Favoris, récents et recherche d'un projet (T9a) — classes préfixées « mark- » ; jetons de styles.css seulement.
+@layer ecrans {
+/* Favoris, récents et recherche d'un projet (T9a) — classes préfixées « mark- » ; jetons de jetons.css seulement.
    La grille `project-grid` et la carte `project-card` gardent leur forme : l'étoile est un pied de carte, jamais une carte plus large. */
 .project-item { display: grid; grid-template-rows: 1fr auto; gap: var(--space-1, 4px); }
 .mark-star { justify-self: start; background: transparent; border: 1px solid transparent; border-radius: var(--radius); padding: 2px 8px; min-height: 28px; min-width: 24px; font: inherit; font-size: 0.86rem; color: inherit; cursor: pointer; }
@@ -15,3 +16,4 @@
 .mark-search { display: grid; gap: var(--space-1, 4px); max-width: 28rem; margin: var(--space-3, 12px) 0; }
 .mark-search-label { font-weight: 600; }
 .mark-search-status { min-height: 1.4em; margin: 0; }
+}

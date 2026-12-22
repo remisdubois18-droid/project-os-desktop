@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Verrouillage de l'espace (FDP-04, D-465) : saisies retrouvées et voile de la mise à l'abri. */
 .unsaved-copy { display: block; }
 .unsaved-copy > p { margin: 0 0 8px; }
@@ -8,3 +9,4 @@
 .unsaved-copy-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .typing-veil { border: 1px solid var(--border); border-radius: 12px; padding: 24px; background: var(--surface); color: var(--text); }
 .typing-veil::backdrop { background: var(--scrim); }
+}

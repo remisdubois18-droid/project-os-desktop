@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Repli des colonnes (T6a) : une bande étroite à la place de la colonne. Les pistes de la grille sont posées en ligne par `KanbanView`
    seulement quand une colonne est repliée ; ce fichier ne règle que l'intérieur de la bande. Forme visible sans la couleur : texte écrit. */
 .kanban-col.kanban-col-folded { padding: 6px 4px; min-height: 280px; display: flex; flex-direction: column; align-items: center; }
@@ -13,3 +14,8 @@
 .kanban-fold-count { background: var(--surface); border-radius: 999px; padding: 0 6px; font-size: 0.8rem; }
 .kanban-fold-limit { writing-mode: vertical-rl; font-size: 0.78rem; max-height: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kanban-fold-help { margin: 0; }
+}
+/* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
+@layer apparence {
+.kanban-col.kanban-col-folded { padding: 6px 4px; }
+}

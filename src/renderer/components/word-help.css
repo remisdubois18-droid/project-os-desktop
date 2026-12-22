@@ -1,9 +1,11 @@
+@layer ecrans {
 /* Infobulle d'un mot métier (NOV-04, audit du 21/12/2026). */
-html .title-with-help { display: flex; align-items: center; }
-html .title-with-help > :first-child { margin-right: 0; }
-html .word-help { position: relative; display: inline-flex; margin-left: 6px; vertical-align: middle; font-size: 0.8125rem; font-weight: 400; letter-spacing: normal; }
-html .word-help-button { width: 24px; height: 24px; padding: 0; border: 1px solid var(--border-strong); border-radius: 50%; background: var(--surface); color: var(--text-2); font: inherit; font-weight: 600; line-height: 1; cursor: help; }
-html .word-help-bubble { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; width: max-content; max-width: min(280px, 70vw); padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); box-shadow: var(--shadow-pop); line-height: 1.4; text-align: left; white-space: normal; }
+.title-with-help { display: flex; align-items: center; }
+.title-with-help > :first-child { margin-right: 0; }
+.word-help { position: relative; display: inline-flex; margin-left: 6px; vertical-align: middle; font-size: 0.8125rem; font-weight: 400; letter-spacing: normal; }
+.word-help-button { width: 24px; height: 24px; padding: 0; border: 1px solid var(--border-strong); border-radius: 50%; background: var(--surface); color: var(--text-2); font: inherit; font-weight: 600; line-height: 1; cursor: help; }
+.word-help-bubble { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; width: max-content; max-width: min(280px, 70vw); padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); box-shadow: var(--shadow-pop); line-height: 1.4; text-align: left; white-space: normal; }
 /* Le court espace entre le « ? » et la bulle reste survolable : la bulle ne se ferme pas en chemin. */
-html .word-help-bubble::before { content: ''; position: absolute; top: -6px; left: 0; right: 0; height: 6px; }
-html .word-help-bubble[hidden] { display: none; }
+.word-help-bubble::before { content: ''; position: absolute; top: -6px; left: 0; right: 0; height: 6px; }
+.word-help-bubble[hidden] { display: none; }
+}

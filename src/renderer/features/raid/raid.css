@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Module RAID (BAO-11) : onglet « RAID » et emplacement du Studio. */
 .raid-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-3, 12px); align-items: flex-end; margin-bottom: var(--space-3, 12px); }
 .raid-block { margin-bottom: var(--space-4, 16px); }
@@ -15,4 +16,5 @@
 .raid .linked-create { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 @media print {
   .raid .linked-create button { display: none; }
+}
 }

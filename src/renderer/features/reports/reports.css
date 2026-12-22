@@ -1,12 +1,12 @@
-/* Module Points d'avancement (BAO-7) — classes préfixées, jetons de styles.css seulement (ne pas modifier styles.css).
+@layer ecrans {
+/* Module Points d'avancement (BAO-7) — classes préfixées, jetons de jetons.css seulement (ne pas modifier styles.css).
    La météo est toujours dite par un symbole et un mot ; la couleur n'est qu'un repère en plus. */
 .reports-tab { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .reports-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
 .reports-toolbar h2 { font-size: 1.1rem; margin: 0; }
 .reports-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.report-form { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; display: grid; gap: 8px; }
+.report-form { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); display: grid; gap: 8px; }
 .report-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.report-entry { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; }
 .report-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .weather-note { white-space: pre-wrap; margin: 6px 0; color: var(--text); }
 .weather-choice { border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 10px; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; }
@@ -23,3 +23,4 @@
 .report-diffuse-kinds { border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 10px; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; }
 .report-diffuse-kinds legend { font-weight: 600; color: var(--text-2); padding: 0 4px; }
 [data-report-editions] li, [data-report-added-pieces] li { overflow-wrap: anywhere; }
+}
