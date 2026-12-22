@@ -1,0 +1,64 @@
+# Sauvegarde de l'Espace de travail (`.posbackup`)
+
+Décisions D-315, D-485 (question 6). Code : `src/core/backup/format.ts`, `src/backend/modules/backup/`. L'enveloppe chiffrée est
+décrite dans [POSENC](POSENC.md) ; ce document décrit ce qu'elle contient.
+
+## Contenu
+
+Une archive ZIP standard qui reproduit le dossier de l'Espace de travail :
+
+| Entrée | Rôle |
+|---|---|
+| `project-os-backup.json` | manifeste : version, date, espace, migrations, et la liste des éléments avec leur taille et leur empreinte SHA-256 ; écrit en dernier |
+| `project-os-workspace.json`, `project-os-key.json` | manifeste et fichier de clé de l'espace, copiés tels quels |
+| `project-os-dbkey.json` | clé de la base ; seulement dans une sauvegarde chiffrée |
+| `workspace.sqlite` | instantané de la base, chiffré avec la clé de l'espace |
+| `files/…` | documents, versions et pièces jointes |
+
+Les documents et pièces jointes des dossiers de projet y sont rangés sous le chemin qu'ils auraient dans l'Espace de travail. La
+base archivée ne contient aucun chemin de dossier de projet. Elle garde seulement le nom de l'ancien dossier, pour le proposer.
+
+## Versions
+
+- **Version 1** : chaque élément du manifeste a son entrée dans l'archive.
+- **Version 2** (22/12/2026, constat FSE-10) : un contenu présent à plusieurs places de `files/` n'est écrit qu'une fois. Les autres
+  places portent `sameAs`, le chemin de l'élément écrit, et n'ont pas d'entrée dans l'archive.
+
+La version 2 n'est écrite **que s'il y a au moins un contenu en double**. La copie de sécurité d'avant une mise à jour reste toujours
+en version 1 : elle sert à revenir à l'application précédente.
+
+Règles d'un renvoi `sameAs`, contrôlées à la lecture (sinon le manifeste est refusé) :
+
+- la version annoncée est 2 ou plus ;
+- les deux chemins sont sous `files/`, et l'élément visé est écrit dans l'archive, sans renvoi lui-même ;
+- la taille et l'empreinte des deux éléments sont égales.
+
+## Compatibilité
+
+- Les sauvegardes en version 1 restent vérifiables et restaurables, y compris celles des versions 0.9.0 et 0.9.1 et les anciennes
+  sauvegardes en clair. Témoins : `tests/fixtures/espaces-livres/`.
+- Une application qui ne connaît que la version 1 refuse la version 2 : « Mettez le logiciel à jour ». Elle ne modifie rien.
+- Un outil ZIP suffit à relire une archive en version 1 déchiffrée. En version 2, il manque les contenus en double : passer par
+  « Restaurer une sauvegarde… ».
+
+## Contrôle et restauration
+
+La vérification relit toute l'archive et recalcule chaque empreinte. La restauration écrit chaque élément, recopie les contenus en
+double à leur place, puis recalcule l'empreinte de chaque copie. Elle n'écrit dans aucun dossier de projet.
+
+## Mesure
+
+Même espace de 300 Mio de fichiers, dont 135 Mio de contenus différents, sur le même poste Linux :
+
+| | Avant (version 1) | Après (version 2) |
+|---|---|---|
+| Taille du fichier | 302,6 Mio | 137,6 Mio |
+| Création | 2,4 s | 1,9 s |
+| Vérification | 1,3 s | 0,9 s |
+| Restauration | 1,7 s | 1,7 s |
+
+## Réglage de la sauvegarde programmée
+
+`backup/programmation.json`, dans les réglages du poste, passe en version 3 **seulement tant qu'une sauvegarde suivie est
+incomplète**. Il note alors, pour chaque sauvegarde, les projets ou les fichiers absents, sans aucun nom de fichier. C'est ce qui
+désigne la dernière copie à garder. Une application plus ancienne suspend la programmation et le dit, sans rien effacer.

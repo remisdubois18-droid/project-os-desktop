@@ -88,7 +88,7 @@ describe('dernière copie des fichiers d’un projet (D-485)', () => {
 
   it('sauvegarde retenue : nommée, avec la raison', () => {
     const html = renderToStaticMarkup(createElement(HeldCopies, { copies: [{ fileName: 'a.posbackup', createdAt: '2026-12-02T11:00:00.000Z', projects: [{ name: 'École', files: null }, { name: 'Gymnase', files: ['plan.txt'] }] }] }));
-    expect(html).toContain('c’est la dernière qui contient les fichiers de École ; c’est la dernière qui contient plan.txt (Gymnase)');
+    expect(html).toContain('c’est la dernière qui contient les fichiers du projet « École » ; c’est la dernière qui contient plan.txt (projet « Gymnase »)');
   });
 });
 

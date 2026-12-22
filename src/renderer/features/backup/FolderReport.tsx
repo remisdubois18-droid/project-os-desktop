@@ -46,7 +46,7 @@ export function HeldCopies({ copies }: { copies: NonNullable<ScheduleView['heldC
       {copies.map((c) => (
         <li key={c.fileName}>
           La sauvegarde du {formatDateTime(c.createdAt)} est gardée en plus :{' '}
-          {c.projects.map((p) => (p.files === null ? `c’est la dernière qui contient les fichiers de ${p.name}` : `c’est la dernière qui contient ${namesOf(p.files)} (${p.name})`)).join(' ; ')}. Elle s’effacera
+          {c.projects.map((p) => (p.files === null ? `c’est la dernière qui contient les fichiers du projet « ${p.name} »` : `c’est la dernière qui contient ${namesOf(p.files)} (projet « ${p.name} »)`)).join(' ; ')}. Elle s’effacera
           comme les autres quand une nouvelle sauvegarde les aura repris.
           <span className="muted small"> {c.fileName}</span>
         </li>
