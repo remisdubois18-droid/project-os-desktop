@@ -401,7 +401,7 @@ export function carrierEvidence(
   const notes: EvidenceNote[] = [];
   if (level === 'state') return { gaps: done ? [] : [{ kind: 'state', text: 'pas encore à un état « fait »' }], version: null };
   if (!facts) {
-    gaps.push({ kind: 'unreadable', text: 'pièce non vérifiable avec vos droits ou sur ce poste' });
+    gaps.push({ kind: 'unreadable', text: 'pièce non vérifiable sur ce poste' });
     if (!done) gaps.push({ kind: 'state', text: 'pas encore à un état « fait »' });
     return { gaps, version: null };
   }
@@ -421,7 +421,7 @@ export function carrierEvidence(
   if (target === null) return { gaps, version: null };
   const which = visaOf === 'validated' ? `la version validée ${target}` : `la version ${target}`;
   if (!facts.circuits) {
-    gaps.push({ kind: 'unreadable', text: 'visas non vérifiables avec vos droits' });
+    gaps.push({ kind: 'unreadable', text: 'visas non vérifiables sur ce poste' });
     return { gaps, version: null };
   }
   const live = facts.circuits.filter((c) => c.state !== 'withdrawn');

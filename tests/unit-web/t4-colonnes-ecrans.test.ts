@@ -17,7 +17,6 @@ import { KanbanColumnMenu } from '../../src/renderer/features/projects/views/Kan
 import { KanbanColumnsPanel } from '../../src/renderer/features/projects/views/KanbanColumnsPanel';
 import * as A from '../../src/renderer/features/projects/views/kanban-archive-messages';
 import { COLUMN_ENTRY } from '../../src/renderer/features/projects/views/kanban-menu-messages';
-import { archiveAccess } from '../../src/renderer/features/projects/views/use-archive-state';
 import { withoutArchivedColumns } from '../../src/renderer/features/projects/views/use-board-state';
 
 const html = (node: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(createElement(ToastProvider, null, node));
@@ -25,7 +24,7 @@ const text = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
 describe('entrée « Archiver la colonne » du menu de la colonne (modèle pur)', () => {
   const on = { provisional: false, locked: false, canRename: true, canAddTop: true, canLimit: true, canArchive: true };
-  it('offerte avec le droit, après la limite ; absente sans le droit, pour la colonne provisoire et en lecture seule', () => {
+  it('offerte quand elle est permise, après la limite ; absente sinon, pour la colonne provisoire et en lecture seule', () => {
     expect(columnMenuEntries(on)).toEqual(['rename', 'addTop', 'limit', 'archive']);
     expect(columnMenuEntries({ ...on, canArchive: false })).not.toContain('archive');
     expect(columnMenuEntries({ ...on, canArchive: undefined })).not.toContain('archive');
@@ -38,18 +37,6 @@ describe('entrée « Archiver la colonne » du menu de la colonne (modèle pur)'
     expect(out).toContain('Archiver la colonne');
     expect(out).toContain('data-testid="kanban-col-menu-archive"');
     expect(out).not.toContain('Retirer');
-  });
-});
-
-describe('droits de l’archive des colonnes (modèle pur)', () => {
-  const rights = { archive: 'yes', restore: 'yes', archiveColumn: 'yes', restoreColumn: 'yes', bulk: 'yes', move: 'yes' } as const;
-  it('archiver et restaurer une colonne demandent les deux droits ; lecture refusée ou partielle ou seule : rien', () => {
-    expect(archiveAccess({ readOnly: false, read: 'yes', ...rights })).toMatchObject({ canColumns: true, canWrite: true, canArchiveAll: true, canMoveAll: true });
-    expect(archiveAccess({ readOnly: false, read: 'yes', ...rights, restoreColumn: 'no' }).canColumns).toBe(false);
-    expect(archiveAccess({ readOnly: false, read: 'yes', ...rights, archiveColumn: 'no' }).canColumns).toBe(false);
-    expect(archiveAccess({ readOnly: true, read: 'yes', ...rights }).canColumns).toBe(false);
-    expect(archiveAccess({ readOnly: false, read: 'partial', ...rights })).toMatchObject({ limited: true, canColumns: false, canArchiveAll: false, canMoveAll: false });
-    expect(archiveAccess({ readOnly: false, read: 'no', ...rights }).canColumns).toBe(false);
   });
 });
 
@@ -85,11 +72,9 @@ describe('panneau « Éléments archivés » : colonnes archivées', () => {
     columns,
     allColumns: all,
     archivedColumns: [{ columnId: 'b', archivedAt: '2026-11-12T10:00:00.000Z', archivedBy: 'Marie', cardIds: ['x', 'y'] }],
-    canRestoreColumns: true,
     onRestoreColumn: async () => undefined,
     ready: true,
     failed: false,
-    canRestore: true,
     readOnly: false,
     onRestore: async () => undefined,
     onClose: () => undefined,
@@ -106,14 +91,11 @@ describe('panneau « Éléments archivés » : colonnes archivées', () => {
     expect(out).toContain('data-testid="archive-restore-column"');
     expect(said).not.toContain('Rien n’est archivé sur ce tableau.');
   });
-  it('vide : la phrase du panneau ; lecture seule : « Restaurer » absent, raison dite ; sans droit : raison dite', () => {
+  it('vide : la phrase du panneau ; lecture seule : « Restaurer » absent, raison dite', () => {
     expect(text(panel({ archivedColumns: [] }))).toContain('Rien n’est archivé sur ce tableau.');
     const ro = panel({ readOnly: true });
     expect(ro).not.toContain('archive-restore-column');
     expect(text(ro)).toContain('Ce tableau est en lecture seule');
-    const none = panel({ canRestoreColumns: false });
-    expect(none).not.toContain('archive-restore-column');
-    expect(text(none)).toContain('Votre compte ne peut pas restaurer de colonnes.');
   });
   it('une colonne inconnue ne casse pas le panneau', () => {
     expect(text(panel({ allColumns: [] }))).toContain('Colonne introuvable');
@@ -138,7 +120,7 @@ describe('fenêtre « Colonnes » : « Archiver la colonne » remplace « Retire
     const one = win({ columns: [columns[0]] });
     expect(text(one)).toContain('Gardez au moins une colonne visible.');
   });
-  it('sans le droit (pas de commande d’archivage) : aucun bouton', () => {
+  it('sans commande d’archivage (lecture seule) : aucun bouton', () => {
     expect(win({ onArchive: undefined })).not.toContain('data-col-action="archive"');
   });
 });
@@ -161,7 +143,7 @@ describe('phrases (exactes) et noms coupés de façon idempotente', () => {
     for (const f of [A.archiveColumnName, A.restoreColumnName, A.columnArchivedAnnouncement, A.columnRestoredAnnouncement]) expect(f(once)).toBe(f(long));
   });
   it('aucun identifiant technique, aucun mot de jargon dans les phrases', () => {
-    const sentences = [A.ARCHIVE_COLUMN_ENTRY, A.archiveColumnName('X'), A.restoreColumnName('X'), A.columnsHeading(2), A.columnArchivedAnnouncement('X'), A.columnRestoredAnnouncement('X'), A.archiveColumnFailed('X', 'Raison.'), A.restoreColumnFailed('X', 'Raison.'), A.PANEL_NO_COLUMN_RIGHT];
+    const sentences = [A.ARCHIVE_COLUMN_ENTRY, A.archiveColumnName('X'), A.restoreColumnName('X'), A.columnsHeading(2), A.columnArchivedAnnouncement('X'), A.columnRestoredAnnouncement('X'), A.archiveColumnFailed('X', 'Raison.'), A.restoreColumnFailed('X', 'Raison.')];
     for (const s of sentences) expect(s, s).not.toMatch(/workflow|objet\b|trait\b|Studio|dérogation|\brang\b|identifiant|[0-9a-f]{8}-[0-9a-f]{4}|\(s\)/i);
   });
 });

@@ -7,7 +7,7 @@
  * - **Écriture** : `ui.setPreferences` remplace tout le document sans contrôle de révision ; les favoris (écrits par la
  *   page des projets) et les récents (écrits par la page d'un projet) partagent ce document. Chaque écriture **relit le
  *   document juste avant** et passe par **une file unique** : deux gestes rapprochés ne se perdent pas.
- * - Un compte sans clé (équipe, aucun compte choisi) ne peut rien écrire : l'étoile est inactive avec sa raison.
+ * - Favoris non lus (lecture en échec) : l'étoile est inactive avec sa raison.
  */
 import { useCallback, useMemo } from 'react';
 import { addFavorite, createMarksQueue, EMPTY_MARKS, removeFavorite, type MarksIO } from '../../../core/domain/project-marks';
@@ -20,7 +20,6 @@ const DOC = { format: 'project-os/ui-projects', version: 1 } as const;
 const apiIO: MarksIO = {
   async read() {
     const prefs = await call('ui.getPreferences', undefined);
-    if (!prefs) return null;
     const entry = prefs.entries.find((e) => e.scope === 'projects');
     const marks = entry && entry.scope === 'projects' ? { favorites: entry.data.favorites, recent: entry.data.recent } : EMPTY_MARKS;
     return { marks, accountKey: prefs.accountKey, writesTo: prefs.writesTo };
@@ -37,7 +36,7 @@ export const projectMarksQueue = createMarksQueue(apiIO);
 
 export interface ProjectMarksState {
   loading: boolean;
-  /** Vrai si la personne peut garder des favoris (droit acquis et compte choisi). */
+  /** Vrai quand les favoris ont été lus. */
   canSave: boolean;
   /** Raison dite quand elle ne le peut pas. */
   cannotSaveReason: string | null;
@@ -49,21 +48,20 @@ export interface ProjectMarksState {
   clearRecent(): Promise<void>;
 }
 
-export const NO_ACCOUNT_REASON = 'Choisissez votre compte pour garder des favoris.';
-export const NO_RIGHT_REASON = 'Votre compte ne peut pas encore garder de favoris dans cet espace.';
+export const MARKS_UNREAD_REASON = 'Vos favoris n’ont pas pu être lus : ils ne peuvent pas être modifiés pour le moment.';
 
 export function useProjectMarks(): ProjectMarksState {
   const q = useQuery(
     () => apiIO.read(),
     [],
-    (n) => n.some((x) => x.entityKind.startsWith('ui_') || x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
+    (n) => n.some((x) => x.entityKind.startsWith('ui_') || x.entityKind === 'workspace'),
   );
   const snap = q.data ?? null;
   const reload = q.reload;
   const favorites = snap?.marks.favorites ?? EMPTY_MARKS.favorites;
   const recent = snap?.marks.recent ?? EMPTY_MARKS.recent;
-  const canSave = !!snap && snap.accountKey !== null && snap.writesTo !== null;
-  const cannotSaveReason = !q.data && q.loading ? null : !snap ? NO_RIGHT_REASON : snap.accountKey === null ? NO_ACCOUNT_REASON : null;
+  const canSave = !!snap;
+  const cannotSaveReason = snap || q.loading ? null : MARKS_UNREAD_REASON;
 
   const toggleFavorite = useCallback(
     async (id: string, known: ReadonlySet<string>) => {

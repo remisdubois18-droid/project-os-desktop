@@ -205,13 +205,6 @@ describe('mandat-l4-1b — fiche ressource', () => {
     expect(dd(html)).toContain('aucun reste en retard dans ce projet');
     expect(dd(html)).not.toContain('à replanifier');
   });
-  it('accès limité : sans droit de lire la fiche, rien du retard n’est dit', () => {
-    card = null;
-    cardWorkload = workloadOf();
-    const html = open();
-    expect(html).toContain('Vous n’avez pas le droit de lire la fiche d’une ressource.');
-    expect(html).not.toContain('en retard');
-  });
 });
 
 describe('mandat-l4-1b — guide 06', () => {

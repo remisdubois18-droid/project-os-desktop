@@ -76,12 +76,6 @@ export interface BoardCopyOptions {
   /** Relu avant chaque carte et chaque étape : vrai = arrêter proprement. */
   shouldStop?: () => boolean;
   onProgress?: (p: BoardCopyProgress) => void;
-  /** Méthodes que les droits (lus sans trace, sur le projet neuf) refusent : la suite ne les appelle jamais et le dit. */
-  denied?: ReadonlySet<string> | undefined;
-  /** Droit de `checklist.addList` : sinon les cases vont dans la liste « Liste à cocher » que la première case crée. */
-  addLists?: boolean;
-  /** Lu après la création du projet : droits sur le projet neuf. Rend les méthodes refusées (par exemple en équipe, selon le rôle). */
-  afterCreate?: (project: Project) => Promise<ReadonlySet<string>>;
 }
 
 class Stop extends Error {}
@@ -95,8 +89,6 @@ function failureOf(stage: BoardCopyStage, e: unknown): BoardCopyFailure {
     reason: typeof err?.details?.reason === 'string' ? err.details.reason : null,
   };
 }
-
-const FORBIDDEN_TEXT = 'Vous n’avez pas le droit de faire cette étape sur le tableau neuf.';
 
 /** Copie un plan vers un projet neuf. Ne lève jamais. */
 export async function runBoardCopy(call: BoardCopyCall, target: BoardCopyTarget, plan: BoardCopyPlan, options: BoardCopyOptions = {}): Promise<BoardCopyResult> {
@@ -118,15 +110,13 @@ export async function runBoardCopy(call: BoardCopyCall, target: BoardCopyTarget,
     complete: false,
   };
   const stop = options.shouldStop ?? (() => false);
-  let denied: ReadonlySet<string> = options.denied ?? new Set();
   let stage: BoardCopyStage = 'project';
   const progress = (): void => options.onProgress?.({ stage, cardsDone: result.cardsDone, cardsTotal: result.cardsTotal });
-  const check = (method: string): void => {
+  const check = (): void => {
     if (stop()) throw new Stop();
-    if (denied.has(method)) throw Object.assign(new Error(FORBIDDEN_TEXT), { code: 'FORBIDDEN' });
   };
   try {
-    check('projects.create');
+    check();
     progress();
     const project = (await call('projects.create', {
       name: target.name,
@@ -136,14 +126,13 @@ export async function runBoardCopy(call: BoardCopyCall, target: BoardCopyTarget,
       ...(target.fields && Object.keys(target.fields).length > 0 ? { fields: target.fields } : {}),
     })) as Project;
     result.project = project;
-    if (options.afterCreate) denied = new Set([...denied, ...(await options.afterCreate(project))]);
     const projectId = project.id;
 
     stage = 'columns';
     progress();
     const columnIds = new Map<string, string>();
     for (const batch of plan.columnBatches) {
-      check('board.createColumns');
+      check();
       const state = (await call('board.createColumns', { projectId, viewKey: target.viewKey, columns: batch.map((c) => ({ label: c.name, rank: c.rank })) })) as BoardState;
       for (const c of state.columns) columnIds.set(c.rank, c.id);
       result.columnsDone += batch.length;
@@ -159,7 +148,7 @@ export async function runBoardCopy(call: BoardCopyCall, target: BoardCopyTarget,
     for (let i = 0; i < plan.columns.length; i++) {
       const limit = plan.columns[i]!.limit;
       if (limit === null) continue;
-      check('board.setLimit');
+      check();
       await call('board.setLimit', { projectId, viewKey: target.viewKey, columnKey: idOfColumn(i), limit });
       result.limitsDone += 1;
     }
@@ -168,7 +157,7 @@ export async function runBoardCopy(call: BoardCopyCall, target: BoardCopyTarget,
     progress();
     const labelIds = new Map<string, string>();
     for (const l of plan.labels) {
-      check('label.create');
+      check();
       const state = (await call('label.create', { projectId, name: l.name, color: l.color })) as LabelState;
       for (const made of state.labels) labelIds.set(made.name, made.id);
       result.labelsDone += 1;
@@ -177,7 +166,7 @@ export async function runBoardCopy(call: BoardCopyCall, target: BoardCopyTarget,
     stage = 'templates';
     progress();
     for (const t of plan.templates) {
-      check('board.saveTemplate');
+      check();
       await call('board.saveTemplate', { projectId, typeKey: t.typeKey, title: t.title, fields: t.fields, labelNames: t.labelNames, entries: t.entries });
       result.templatesDone += 1;
     }
@@ -185,34 +174,27 @@ export async function runBoardCopy(call: BoardCopyCall, target: BoardCopyTarget,
     stage = 'cards';
     progress();
     for (const card of plan.cards) {
-      check('items.create');
+      check();
       const item = (await call('items.create', { projectId, typeKey: card.typeKey, title: card.title, fields: card.fields })) as Item;
       if (card.column === null) {
-        check('items.reorder');
+        check();
         await call('items.reorder', { id: item.id, rank: card.rank });
       } else {
-        check('board.placeCard');
+        check();
         await call('board.placeCard', { itemId: item.id, viewKey: target.viewKey, columnId: idOfColumn(card.column), rank: card.rank });
       }
       for (const name of card.labelNames) {
-        check('label.attach');
+        check();
         const labelId = labelIds.get(name);
         if (labelId === undefined) throw new Error('Une étiquette du tableau neuf est introuvable.');
         await call('label.attach', { itemId: item.id, labelId });
       }
       for (const list of card.lists) {
-        if (denied.has('checklist.addList') || options.addLists === false) {
-          for (const text of list.entries) {
-            check('checklist.add');
-            await call('checklist.add', { itemId: item.id, text });
-          }
-          continue;
-        }
-        check('checklist.addList');
+        check();
         const made = (await call('checklist.addList', { itemId: item.id, title: list.title })) as Checklist;
         const listId = made.lists[made.lists.length - 1]!.id;
         for (const text of list.entries) {
-          check('checklist.add');
+          check();
           await call('checklist.add', { itemId: item.id, text, listId });
         }
       }
@@ -223,7 +205,7 @@ export async function runBoardCopy(call: BoardCopyCall, target: BoardCopyTarget,
     stage = 'intake';
     progress();
     if (plan.intake !== null) {
-      check('board.setIntakeColumn');
+      check();
       // La première colonne (par défaut) reçoit les cartes nouvelles tant que rien n'est choisi : c'est « l'ancienne » colonne d'accueil.
       await call('board.setIntakeColumn', { projectId, viewKey: target.viewKey, columnId: idOfColumn(plan.intake), previousId: idOfColumn(0), cardIds: [] });
     }
@@ -239,8 +221,7 @@ export async function runBoardCopy(call: BoardCopyCall, target: BoardCopyTarget,
 /* ------------------------------------------------------------------------------------------------------ Lire le tableau d'origine */
 
 /**
- * Lit ce qu'il faut du tableau d'origine (lectures seulement : le tableau d'origine n'est jamais modifié). L'appelant a établi que le compte
- * **lit tout le projet** (sinon l'entrée n'est pas offerte) ; les listes à cocher ne sont lues que pour les cartes qui en ont (`checklist.counts`).
+ * Lit ce qu'il faut du tableau d'origine (lectures seulement : le tableau d'origine n'est jamais modifié). Les listes à cocher ne sont lues que pour les cartes qui en ont (`checklist.counts`).
  */
 export async function readBoardSource(call: BoardCopyCall, input: { projectId: string; viewKey: string; typeKeys: readonly string[]; types: readonly ObjectTypeDef[]; withCards: boolean }): Promise<SourceInput> {
   const { projectId, viewKey } = input;

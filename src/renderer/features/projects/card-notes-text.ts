@@ -3,7 +3,7 @@
  * essayées sans écran. Les pluriels passent par `plural` de l'interface (celui du noyau), jamais un « (s) » ni une copie locale.
  * Les bornes viennent du noyau (`domain/card-notes.ts`) : aucun chiffre n'est écrit ici.
  */
-import { formatBytesFr } from '../../../core/backup/errors';
+import { formatSize } from '../../../core/domain/text';
 import { CARD_FILE_MAX_BYTES, CARD_FILE_MAX_PER_ITEM, COMMENT_TEXT_MAX } from '../../../core/domain/card-notes';
 import { plural } from '../../components/text';
 
@@ -50,7 +50,7 @@ export const CARD_FILES_EMPTY = 'Aucune pièce jointe. Ajoutez un fichier (PDF, 
 export const CARD_FILES_ADD = 'Ajouter un fichier…';
 export const CARD_FILES_ADD_TITLE = 'Joindre un fichier à la carte';
 /** Rappel des bornes, lues des constantes du noyau. */
-export const cardFilesLimitsNote = (): string => `${formatBytesFr(CARD_FILE_MAX_BYTES)} au plus par fichier, ${CARD_FILE_MAX_PER_ITEM} fichiers au plus par carte.`;
+export const cardFilesLimitsNote = (): string => `${formatSize(CARD_FILE_MAX_BYTES)} au plus par fichier, ${CARD_FILE_MAX_PER_ITEM} fichiers au plus par carte.`;
 export const CARD_FILES_COPY_NOTE = 'Le fichier est copié dans le dossier de l’espace : l’original n’est pas touché.';
 
 export const FILE_OPEN = 'Ouvrir';

@@ -46,7 +46,7 @@ describe('D-420 (DATA-N10) : gestes passés en lot', () => {
     const app = await open();
     await app.call('methods.importDefinition', { definition: services_2_2_0 });
     const call = ((m: string, p: unknown) => app.call(m as never, p as never)) as StepCall;
-    const env1 = { libraryKey: 'generique.releve_decisions', def: services_2_2_0, docTypeKey: 'document', writeRefusal: null };
+    const env1 = { libraryKey: 'generique.releve_decisions', def: services_2_2_0, docTypeKey: 'document' };
     const cut = await createDeliverable(call, { ...env1, atomic: await lotOf<StepCall>(app, { cut: true }) });
     expect(cut).toMatchObject({ ok: false, templateId: null });
     expect(await app.call('documents.listTemplates', {})).toEqual([]);
@@ -112,7 +112,7 @@ describe('D-420 (DATA-N10) : gestes passés en lot', () => {
       return app.call(m as never, prm as never);
     }) as unknown as Caller;
     const diffuse = async (atomic: Awaited<ReturnType<typeof lotOf<Caller>>>) =>
-      diffuseReport(call, { projectId: proj.id, projectName: 'Projet', report: await app.call('report.get', { id: point.id }), kind: 'word', typeKey: 'note', documentId: null, sections: async () => [] }, () => undefined, atomic);
+      diffuseReport(call, { projectId: proj.id, projectName: 'Projet', report: await app.call('report.get', { id: point.id }), kind: 'word', typeKey: 'note', documentId: null, sections: [] }, () => undefined, atomic);
     const cut = await diffuse(await lotOf<Caller>(app, { cut: true }));
     expect(cut).toMatchObject({ kind: 'failed' });
     expect((cut as { message: string }).message).toContain('Rien n’a été rangé ni rattaché');
@@ -150,7 +150,7 @@ describe('D-420 (DATA-N10) : gestes passés en lot', () => {
       return cutLot(fn);
     }) as typeof cutLot;
     const diffuse = async (atomic: typeof cutLot) =>
-      diffuseReport(call, { projectId: proj.id, projectName: 'Projet', report: await app.call('report.get', { id: point.id }), kind: 'word', typeKey: 'note', documentId: doc.item.id, sections: async () => [] }, () => undefined, atomic);
+      diffuseReport(call, { projectId: proj.id, projectName: 'Projet', report: await app.call('report.get', { id: point.id }), kind: 'word', typeKey: 'note', documentId: doc.item.id, sections: [] }, () => undefined, atomic);
     const first = await diffuse(watched);
     expect(lotUsed).toBe(false);
     expect(first).toMatchObject({ kind: 'done' });

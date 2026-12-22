@@ -33,7 +33,7 @@ const { BUILTIN_METHODS } = await import('../../src/core/methods/builtin');
 const { hybride_1_0_0 } = await import('../../src/core/methods/library/hybride-1.0.0');
 const { MODULE_DASHBOARD_CARDS } = await import('../../src/core/domain/dashboard');
 const { composedCardIds } = await import('../../src/core/ui/dashboard');
-const { dashboardExportText, DASHBOARD_SECTION_METHODS } = await import('../../src/renderer/components/print/DashboardExportButton');
+const { dashboardExportText } = await import('../../src/renderer/components/print/DashboardExportButton');
 
 const emptyOverlay = (def: MethodDefinition, over: Partial<DashboardOverlay> = {}): DashboardOverlay => ({ format: 'project-os/ui-dashboard', version: 1, methodKey: def.key, seenMethodVersion: def.version, order: [], hidden: [], known: [], ...over });
 
@@ -154,9 +154,7 @@ describe('étape E2 : « Documents à examiner » demandé par l’écran', () =
 });
 
 describe('étapes E3 et E4 : « Météo du projet » et « Marchés et achats » demandés par l’écran', () => {
-  it('chacun demandé seulement s’il est affiché (`report.latest` / `procurement.summary`)', () => {
-    expect(DASHBOARD_SECTION_METHODS.weather).toBe('report.latest');
-    expect(DASHBOARD_SECTION_METHODS.procurement).toBe('procurement.summary');
+  it('chacun demandé seulement s’il est affiché', () => {
     const def = withProcurement(BUILTIN_METHODS[0]!);
     const plan = dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: def.version });
     expect(dashboardExportSections(plan)).toEqual(expect.arrayContaining(['procurement', 'weather']));

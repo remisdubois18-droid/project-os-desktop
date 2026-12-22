@@ -158,20 +158,15 @@ export function FillMarksList({ marks, busy, onUndo, refOf }: { marks: readonly 
   );
 }
 
-/**
- * Marques et connexions lues par `call` ; une lecture vide (`null`) ne montre rien (le noyau contrôle chaque appel).
- */
-async function readMarks(projectId: string, itemId?: string): Promise<FillMark[]> {
-  try {
-    return (await call('assistantFill.marks', itemId ? { projectId, itemId } : { projectId })) ?? [];
-  } catch {
-    return [];
-  }
-}
+const readMarks = (projectId: string, itemId?: string): Promise<FillMark[]> => call('assistantFill.marks', itemId ? { projectId, itemId } : { projectId });
 
-async function readConfigs(_projectId: string): Promise<ProviderConfig[]> {
+/** Dit une lecture des marques en échec, jamais « aucun champ rempli ». */
+const MarksUnread = () => <p className="small providers-error">Les champs remplis par l’assistant n’ont pas pu être lus.</p>;
+
+/** Une lecture en échec ne montre pas le formulaire : l'assistant est facultatif, la fiche reste comme sans connexion. */
+async function readConfigs(): Promise<ProviderConfig[]> {
   try {
-    return (await call('providers.list', {})) ?? [];
+    return await call('providers.list', {});
   } catch {
     return [];
   }
@@ -181,6 +176,7 @@ async function readConfigs(_projectId: string): Promise<ProviderConfig[]> {
 export function AssistantFillMarks({ projectId, refOf }: { projectId: string; refOf: (itemId: string) => string | null }) {
   const marks = useQuery(() => readMarks(projectId), [projectId], (n) => n.some((x) => x.entityKind === 'item'));
   const { run, error, busy } = useGuarded();
+  if (marks.error && !marks.data) return <MarksUnread />;
   if (!marks.data || marks.data.length === 0) return null;
   return (
     <div data-fill-marks-project>
@@ -207,7 +203,7 @@ export function AssistantFillMarks({ projectId, refOf }: { projectId: string; re
 export function AssistantFillPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
   const uid = useId();
   const { item, type, projectId } = ctx;
-  const configs = useQuery(() => readConfigs(projectId), [projectId], () => false);
+  const configs = useQuery(() => readConfigs(), [projectId], () => false);
   const marks = useQuery(() => readMarks(projectId, item.id), [item.id, item.rev], () => false);
   const fields = fillableFields(type.fields);
   const connections = fillConnections(configs.data ?? []);
@@ -228,7 +224,7 @@ export function AssistantFillPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
   const canFill = connections.length > 0 && fields.length > 0 && !item.deletedAt;
   const listed = marks.data ?? [];
   // IA facultative : sans connexion accordée et sans marque, la fiche reste comme avant.
-  if (!canFill && listed.length === 0) return null;
+  if (!canFill && listed.length === 0 && !marks.error) return null;
   const chosenField = fields.find((f) => f.key === fieldKey) ?? fields[0];
   const chosen = connections.find((c) => c.id === configId) ?? localFirst(connections);
   const input = chosen && chosenField ? { configId: chosen.id, itemId: item.id, fieldKey: chosenField.key, ...(instruction.trim() ? { instruction: instruction.trim() } : {}) } : null;
@@ -236,7 +232,9 @@ export function AssistantFillPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
   return (
     <section data-assistant-fill>
       <h3>{FILL_MARKS_TITLE}</h3>
-      {listed.length === 0 ? (
+      {marks.error && listed.length === 0 ? (
+        <MarksUnread />
+      ) : listed.length === 0 ? (
         <p className="muted small">Aucun champ de cet élément n’a été rempli par l’assistant.</p>
       ) : (
         <FillMarksList

@@ -130,7 +130,7 @@ const v2 = (presences?: boolean): MethodDefinition => {
   ];
   return d as MethodDefinition;
 };
-const monte = (def: MethodDefinition, stepKey: string | null = 'cadrage', canEdit = true, onChange: (d: MethodDefinition) => void = () => undefined) => rendre(StepMeetings, { def, stepKey, canEdit, onChange });
+const monte = (def: MethodDefinition, stepKey: string | null = 'cadrage', onChange: (d: MethodDefinition) => void = () => undefined) => rendre(StepMeetings, { def, stepKey, onChange });
 const champ = (tree: El, type: string, label: string) => findAll(tree, (e) => e.type === type && String(e.props['aria-label']) === label)[0];
 const boutons = (tree: El, label: string) => findAll(tree, (e) => e.type === Button && texte(e.props.children) === label);
 const change = (el: El | undefined, value: unknown) => (el!.props.onChange as (e: unknown) => void)({ target: { value } });
@@ -160,12 +160,12 @@ describe('SM-20 (1) — la liste des réunions d’une étape, écrite en toutes
 describe('SM-20 (1) — saisir : ajouter, nommer, objectif, type, rôles, obligation, point, retirer', () => {
   it('ajouter une réunion à l’étape ; elle est facultative', () => {
     const recu: MethodDefinition[] = [];
-    (boutons(monte(v2(), 'realisation', true, (d) => recu.push(d)), 'Ajouter une réunion')[0]!.props.onClick as () => void)();
+    (boutons(monte(v2(), 'realisation', (d) => recu.push(d)), 'Ajouter une réunion')[0]!.props.onClick as () => void)();
     expect(recu.at(-1)!.expectedMeetings!.at(-1)).toMatchObject({ phase: 'realisation', obligation: 'optional' });
   });
   it('nom, obligation, type, point : un champ nommé par la réunion, une liste en toutes lettres', () => {
     const recu: MethodDefinition[] = [];
-    const tree = monte(v2(), 'cadrage', true, (d) => recu.push(d));
+    const tree = monte(v2(), 'cadrage', (d) => recu.push(d));
     change(champ(tree, 'input', 'Nom de la réunion « Point d’équipe »'), 'Point hebdomadaire');
     expect(recu.at(-1)!.expectedMeetings!.find((m) => m.id === 'reu_point')!.label).toBe('Point hebdomadaire');
     const obligation = champ(tree, 'select', 'Obligation de la réunion « Point d’équipe »');
@@ -181,7 +181,7 @@ describe('SM-20 (1) — saisir : ajouter, nommer, objectif, type, rôles, obliga
   });
   it('retirer une réunion : un bouton nommé', () => {
     const recu: MethodDefinition[] = [];
-    (boutons(monte(v2(), 'cadrage', true, (d) => recu.push(d)), 'Retirer')[0]!.props.onClick as () => void)();
+    (boutons(monte(v2(), 'cadrage', (d) => recu.push(d)), 'Retirer')[0]!.props.onClick as () => void)();
     expect(recu.at(-1)!.expectedMeetings!.map((m) => m.id)).toEqual(['reu_point', 'reu_bilan']);
   });
 });
@@ -195,19 +195,10 @@ describe('SM-20 (3) — contrôle des présences : une case, cochée par défaut
   });
   it('décocher écrit « faux » dans le bloc des réunions ; recocher retire l’option (absent = actif)', () => {
     const recu: MethodDefinition[] = [];
-    (case_(monte(v2(), 'cadrage', true, (d) => recu.push(d)))!.props.onChange as (e: unknown) => void)({ target: { checked: false } });
+    (case_(monte(v2(), 'cadrage', (d) => recu.push(d)))!.props.onChange as (e: unknown) => void)({ target: { checked: false } });
     expect((recu.at(-1)!.modules as Souple).meetings.attendanceCheck).toBe(false);
-    (case_(monte(v2(false), 'cadrage', true, (d) => recu.push(d)))!.props.onChange as (e: unknown) => void)({ target: { checked: true } });
+    (case_(monte(v2(false), 'cadrage', (d) => recu.push(d)))!.props.onChange as (e: unknown) => void)({ target: { checked: true } });
     expect((recu.at(-1)!.modules as Souple).meetings).not.toHaveProperty('attendanceCheck');
-  });
-});
-
-describe('SM-20 — sans droit d’écrire : rien ne s’édite, tout reste écrit', () => {
-  it('aucun champ ni bouton ; le texte garde nom, obligation, type, point', () => {
-    const tree = monte(v2(), 'cadrage', false);
-    expect(findAll(tree, (e) => e.type === 'select' || e.type === 'input' || e.type === Button)).toHaveLength(0);
-    const t = texte(tree);
-    for (const mot of ['Réunion de lancement', 'Obligatoire', 'Facultative', 'Comité de pilotage', 'Revue de cadrage']) expect(t).toContain(mot);
   });
 });
 

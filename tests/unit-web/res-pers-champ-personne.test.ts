@@ -1,5 +1,5 @@
 /**
- * RES-PERS (UC-16, UC-18) — écran : la liste proposée dans un champ « personne » (comptes d'avant + liste des personnes, sans doublon),
+ * RES-PERS (UC-16, UC-18) — écran : la liste proposée dans un champ « personne » (nom du profil + liste des personnes, sans doublon),
  * l'autre écriture reconnue et dite, l'initiale seulement proposée, le nom gardé proposé à la fusion, l'emplacement commun des
  * propositions de fusion. Rendu statique (les effets ne s'exécutent pas) ; le parcours réel est dans `tests/e2e/res-pers-personnes.spec.ts`.
  */
@@ -25,46 +25,46 @@ const alias = (name: string) => ({ name, confirmedAt: '2026-11-18T10:00:00.000Z'
 const list: PeopleState = {
   people: [
     { id: 'p1', name: 'Jean Martin', accountId: null, aliases: [alias('J. Martin')], me: false },
-    { id: 'p2', name: 'Carla', accountId: 'acc-carla', aliases: [alias('C. Dupont')], me: false },
-    { id: 'p3', name: 'Ancien nom de Zoé', accountId: 'acc-zoe', aliases: [], me: false },
+    { id: 'p2', name: 'Carla', accountId: null, aliases: [alias('C. Dupont')], me: false },
+    { id: 'p3', name: 'Ancien nom de Zoé', accountId: null, aliases: [], me: false },
   ],
   distinct: [],
 };
-const accounts = [
-  { name: 'Bruno', accountId: 'acc-bruno' },
-  { name: 'Carla', accountId: 'acc-carla' },
-  { name: 'Zoé', accountId: 'acc-zoe' },
+const base = [
+  { name: 'Bruno', accountId: null },
+  { name: 'Carla', accountId: null },
+  { name: 'Zoé', accountId: null },
 ];
 
-describe('withPeopleList : comptes d’avant plus personnes de la liste', () => {
-  it('ajoute les personnes sans compte, sans doublon pour une personne liée à un compte ; tri par nom', () => {
-    const out = withPeopleList(accounts, list)!;
-    expect(out.map((c) => [c.name, c.accountId, c.aliases ?? []])).toEqual([
-      ['Bruno', 'acc-bruno', []],
-      ['Carla', 'acc-carla', ['C. Dupont']],
-      ['Jean Martin', null, ['J. Martin']],
-      // Le nom du compte fait foi : le nom encore porté par la personne liée est reconnu comme une autre écriture.
-      ['Zoé', 'acc-zoe', ['Ancien nom de Zoé']],
+describe('withPeopleList : noms d’avant plus personnes de la liste', () => {
+  it('ajoute les personnes de la liste, sans doublon pour une personne de même nom ; tri par nom', () => {
+    const out = withPeopleList(base, list)!;
+    expect(out.map((c) => [c.name, c.aliases ?? []])).toEqual([
+      ['Ancien nom de Zoé', []],
+      ['Bruno', []],
+      ['Carla', ['C. Dupont']],
+      ['Jean Martin', ['J. Martin']],
+      ['Zoé', []],
     ]);
   });
-  it('hors équipe : le nom du profil et les personnes inscrites ; une personne du même nom que le profil ne fait pas de doublon', () => {
+  it('le nom du profil et les personnes inscrites ; une personne du même nom que le profil ne fait pas de doublon', () => {
     const out = withPeopleList([{ name: 'Jean Martin', accountId: null }], list)!;
     expect(out.map((c) => c.name)).toEqual(['Ancien nom de Zoé', 'Carla', 'Jean Martin']);
     expect(out.find((c) => c.name === 'Jean Martin')!.aliases).toEqual(['J. Martin']);
   });
-  it('liste d’avant non lue : rien n’est proposé ; liste des personnes non lue, refusée ou vide : la liste d’avant, telle quelle', () => {
+  it('liste d’avant non lue : rien n’est proposé ; liste des personnes non lue ou vide : la liste d’avant, telle quelle', () => {
     expect(withPeopleList(null, list)).toBeNull();
-    for (const l of [undefined, null, { people: [], distinct: [] }]) expect(withPeopleList(accounts, l)).toBe(accounts);
+    for (const l of [undefined, null, { people: [], distinct: [] }]) expect(withPeopleList(base, l)).toBe(base);
   });
   it('ne modifie pas la liste d’avant', () => {
-    const before = JSON.stringify(accounts);
-    withPeopleList(accounts, list);
-    expect(JSON.stringify(accounts)).toBe(before);
+    const before = JSON.stringify(base);
+    withPeopleList(base, list);
+    expect(JSON.stringify(base)).toBe(before);
   });
 });
 
 describe('autre écriture reconnue, initiale proposée', () => {
-  const choices = withPeopleList(accounts, list)!;
+  const choices = withPeopleList(base, list)!;
   it('aliasChoice : l’écriture exacte d’un alias désigne sa personne ; un nom proposé ou une écriture voisine non fusionnée, non', () => {
     expect(aliasChoice(' J. Martin ', choices)?.name).toBe('Jean Martin');
     expect(aliasChoice('Jean Martin', choices)).toBeNull();
@@ -83,7 +83,7 @@ describe('autre écriture reconnue, initiale proposée', () => {
     const html = renderToStaticMarkup(createElement(PersonInput, { id: 'who', value: 'J. Martin', onChange: () => {}, choices }));
     expect(html).not.toContain('Vouliez-vous dire');
     const options = [...html.matchAll(/<option value="([^"]*)"/g)].map((m) => m[1]);
-    expect(options).toEqual(['', 'J. Martin', 'Bruno', 'Carla', 'Jean Martin', 'Zoé', '\u0000add']);
+    expect(options).toEqual(['', 'J. Martin', 'Ancien nom de Zoé', 'Bruno', 'Carla', 'Jean Martin', 'Zoé', '\u0000add']);
     expect(html).toContain('J. Martin (hors liste)');
   });
   it('champ désactivé ou sans liste : aucune aide', () => {

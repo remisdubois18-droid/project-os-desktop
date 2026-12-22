@@ -2,10 +2,10 @@
  * Relève d'une personne indisponible (mandat D-288, tranche l4-5 ; S12-a à S12-d), ouverte depuis la charge partagée : « Relève… » sur la ligne de
  * la personne, ou « Relève d'une personne… » en tête pour une personne sans charge.
  *
- * 1. Actions ouvertes dont la personne est responsable, dans les projets actifs que le compte lit (règle unique du noyau, `handoverPlan`), cochées ;
+ * 1. Actions ouvertes dont la personne est responsable, dans les projets actifs (règle unique du noyau, `handoverPlan`), cochées ;
  *    à part : actions où elle n'est citée que dans un autre champ « personne » (à revoir dans la fiche, non cochables), actions des projets clos,
  *    archivés ou copies (comptées), parts d'affectation (dites, jamais changées : Q17).
- * 2. Personne qui reprend : `PersonInput` et liste des personnes (`people.list`, droit lu sans trace) ; un nom hors de la liste est permis, mais
+ * 2. Personne qui reprend : `PersonInput` et liste des personnes (`people.list`) ; un nom hors de la liste est permis, mais
  *    signalé (`personOutsideUnit`) ; liste illisible : saisie libre, avec avertissement.
  * 3. « Réaffecter » (`reassignActions`) : contrôles de chaque projet avant toute écriture, puis écriture élément par élément sans arrêt au premier
  *    refus ; « N réaffectées, M refusées » et pourquoi ; « repris par … » sur chaque ligne écrite. Un seul « Annuler » défait le tout.
@@ -32,9 +32,8 @@ import { PersonInput } from '../../components/PersonInput';
 import type { PersonChoice } from '../../components/people-context';
 import { Button, Modal, Spinner } from '../../components/ui';
 import { readScreenScope } from '../projects/views/use-current-person';
-import { failedText, LOAD_FAILED, partialText, loadHandover, loadPeopleNames, screenHandoverReads, type HandoverLoad } from './handover-load';
+import { failedText, LOAD_FAILED, loadHandover, loadPeopleNames, screenHandoverReads, type HandoverLoad } from './handover-load';
 import { copyHandoverMessage, reassignActions, undoHandover, type HandoverCall, type HandoverUndo } from './handover-writes';
-import { ALWAYS_YES } from './scenario-writes';
 import { personOutsideUnit, reassignChoices } from './WorkloadScenarioDialog';
 import './handover.css';
 
@@ -116,21 +115,19 @@ export function HandoverOutcomeView({ to, written, refused }: { to: string; writ
 function PlanView({
   plan,
   failed,
-  partial,
   checked,
   onToggle,
   disabled,
 }: {
   plan: HandoverPlan;
   failed: number;
-  partial: number;
   checked: ReadonlySet<string>;
   onToggle: (id: string) => void;
   disabled: boolean;
 }) {
   const skipped = skippedText(plan.skipped);
   const parts = partsText(plan.person, plan.parts);
-  const unread = [failedText(failed), partialText(partial)].filter((t): t is string => t !== null).join(' ');
+  const unread = failedText(failed);
   return (
     <section data-handover="actions" aria-label={`Actions de ${plan.person}`}>
       {plan.candidates.length === 0 ? (
@@ -175,7 +172,7 @@ function PlanView({
           {parts}
         </p>
       )}
-      {unread !== '' && (
+      {unread && (
         <p className="muted small" data-handover="non-lus">
           {unread}
         </p>
@@ -258,7 +255,7 @@ export function HandoverDialog({ person, people, onClose, onDone }: { person: st
     messageGeneration.current += 1;
     setMessages(null);
     setCopied({});
-    const r = await reassignActions(appCall, ALWAYS_YES, { from: focus, to, candidates: selected }, withBatch as unknown as Atomic<HandoverCall>);
+    const r = await reassignActions(appCall, { from: focus, to, candidates: selected }, withBatch as unknown as Atomic<HandoverCall>);
     setBusy(false);
     setMessage(r.text);
     if (!r.ok) return;
@@ -356,7 +353,6 @@ export function HandoverDialog({ person, people, onClose, onDone }: { person: st
           <PlanView
             plan={plan}
             failed={load?.kind === 'ok' ? load.failed : 0}
-            partial={load?.kind === 'ok' ? load.partial : 0}
             checked={checked}
             disabled={busy}
             onToggle={(id) =>

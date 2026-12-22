@@ -2,7 +2,7 @@
  * BAO-11, étape 3 — décisions et réunions par le vrai client de l'interface contre une application réelle (pont d'essai) :
  * lier une décision à une réunion du projet (`links.create`, genre `decided_in`), délier (`links.delete`), refus d'une
  * réunion d'un autre projet (règle existante des liens), Journal : l'événement de lien existant (« décision prise en
- * réunion »). Lecture des liens par `call` ; droit d'écrire toujours acquis en V1 (D-313).
+ * réunion »). Lecture des liens par `call`.
  * Limite écrite : le serveur ne contrôle pas que la cible est une réunion (`links.ts`) ; seul l'écran le restreint.
  */
 import { join } from 'node:path';
@@ -17,10 +17,9 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 
 const RUNTIME = { client: '../../src/renderer/api/client', data: '../../src/renderer/features/raid/raid-data' };
 type Data = {
-  loadDecisionLinks(projectId: string): Promise<Link[] | null>;
+  loadDecisionLinks(projectId: string): Promise<Link[]>;
   linkMeeting(projectId: string, decisionId: string, meetingId: string): Promise<Link>;
   unlinkMeeting(linkId: string): Promise<void>;
-  canWrite(method: string, projectId: string): Promise<boolean>;
 };
 let data: Data;
 let current: BackendApp | null = null;
@@ -71,7 +70,6 @@ describe('décisions : réunion liée', () => {
   });
 
   it('lier puis délier ; Journal : événement de lien « décision prise en réunion »', async () => {
-    expect(await data.canWrite('links.create', projectId)).toBe(true);
     const link = await data.linkMeeting(projectId, decisionId, meetingId);
     expect(link).toMatchObject({ fromId: decisionId, toId: meetingId, kind: 'decided_in' });
     const links = await data.loadDecisionLinks(projectId);

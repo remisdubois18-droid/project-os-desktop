@@ -8,7 +8,6 @@
 import { useState } from 'react';
 import type { Item, Project } from '../../core/contracts/entities';
 import { call, toApiError, type ApiError } from '../api/client';
-import type { Permission } from './permissions';
 import { useToast } from './toast';
 import { Button, formatDateTime } from './ui';
 
@@ -19,8 +18,6 @@ export function restoreBlockedReason(project: Pick<Project, 'status'> & { delete
   if (project.status === 'archived') return 'Ce projet est archivé : désarchivez-le pour restaurer cet élément.';
   return null;
 }
-
-export const NO_RESTORE_RIGHT = 'Votre compte ne peut pas restaurer d’élément dans ce projet.';
 
 /** Message de succès : nomme l'élément et dit où il est revenu. */
 export function restoreMessage(item: Pick<Item, 'ref' | 'title'>, project: Pick<Project, 'name'> | null = null): string {
@@ -70,19 +67,16 @@ export function useRestoreItem(onRestored: () => void) {
 
 /**
  * Bandeau « supprimé » de la fiche d'un élément, suivi du bouton « Restaurer A-1 » : désactivé avec sa raison (projet
- * supprimé, clôturé ou archivé), absent avec une phrase sans droit (`no`), essayable pour `partial` ou un droit pas encore
- * lu (le noyau décide). Rien pour un élément vivant ni pour une copie partielle.
+ * supprimé, clôturé ou archivé). Rien pour un élément vivant ni pour une copie partielle.
  */
 export function DeletedItemBanner({
   item,
   project,
-  right,
   busy,
   onRestore,
 }: {
   item: Item;
   project: (Pick<Project, 'status'> & { deletedAt?: string | null | undefined }) | null;
-  right: Permission | undefined;
   busy: boolean;
   onRestore: () => void;
 }) {
@@ -92,19 +86,15 @@ export function DeletedItemBanner({
   return (
     <div className="banner banner-warning" data-testid="deleted-item-banner">
       <p>Cet élément a été supprimé le {formatDateTime(item.deletedAt)}.</p>
-      {right === 'no' ? (
-        <p className="small">{NO_RESTORE_RIGHT}</p>
-      ) : (
-        <p>
-          <RestoreItemButton item={item} busy={busy} disabled={reason !== null} {...(reason ? { describedBy: reasonId } : {})} onRestore={onRestore} />
-          {reason && (
-            <span id={reasonId} className="small">
-              {' '}
-              {reason}
-            </span>
-          )}
-        </p>
-      )}
+      <p>
+        <RestoreItemButton item={item} busy={busy} disabled={reason !== null} {...(reason ? { describedBy: reasonId } : {})} onRestore={onRestore} />
+        {reason && (
+          <span id={reasonId} className="small">
+            {' '}
+            {reason}
+          </span>
+        )}
+      </p>
     </div>
   );
 }

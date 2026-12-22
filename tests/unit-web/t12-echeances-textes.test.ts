@@ -17,11 +17,11 @@ describe('T12c : phrases', () => {
     expect(due.duePartial(2)).toBe('2 règles d’échéance n’ont agi qu’en partie.');
     expect(due.dueBlocked(1, due.DUE_PAUSED)).toBe('Règles d’échéance non appliquées sur 1 carte : les automatisations sont en pause.');
     expect(due.dueBlocked(4, due.DUE_LENT)).toBe('Règles d’échéance non appliquées sur 4 cartes : le projet est prêté depuis ce poste, les règles d’échéance reprendront quand il sera rendu.');
-    expect(due.dueDenied(2)).toBe('Règles d’échéance sans effet sur 2 cartes : vos droits ne le permettent pas.');
+    expect(due.dueDenied(2)).toBe('Règles d’échéance sans effet sur 2 cartes : la modification a été refusée.');
     expect(due.DUE_CAP).toBe('Plafond de règles atteint : les cartes restantes seront traitées à une prochaine ouverture de l’application.');
   });
   it('aucun jargon', () => {
-    expect(JSON.stringify({ ...due, d: [due.dueActed(2), due.dueBlocked(2, due.DUE_RIGHTS)] })).not.toMatch(/déclencheur|trigger|webhook|workflow|événement/i);
+    expect(JSON.stringify({ ...due, d: [due.dueActed(2), due.dueBlocked(2, due.DUE_REFUSED)] })).not.toMatch(/déclencheur|trigger|webhook|workflow|événement/i);
     expect(JSON.stringify(m)).not.toMatch(/déclencheur|trigger|webhook|workflow|événement/i);
     for (const c of WHEN_CHOICES) expect(c.label).not.toMatch(/déclencheur|trigger|événement|workflow/i);
   });

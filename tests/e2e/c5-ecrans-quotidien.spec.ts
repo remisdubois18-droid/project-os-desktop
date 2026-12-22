@@ -161,11 +161,25 @@ test('écrans du quotidien : accueil, tableau de bord, planning, Kanban, créati
   const dialog = page.getByRole('dialog');
   await page.getByRole('button', { name: '+ Action' }).click();
   await dialog.getByLabel('Titre').fill('Action créée à l’instant');
+  // Ordre des deux gestes, relevé dans la page : la fenêtre rend le focus au bouton du haut, puis la liste défile vers l'élément créé.
+  // Poste lent simulé : une image est dessinée dès que la page change, donc entre la sortie de la fenêtre et le retour du focus.
+  await page.evaluate(`(() => {
+    window.__ordre = [];
+    const attente = [];
+    const dessiner = () => { for (const f of attente.splice(0)) f(performance.now()); };
+    const image = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (f) => { attente.push(f); return image(dessiner); };
+    new MutationObserver(dessiner).observe(document.body, { childList: true, subtree: true });
+    document.addEventListener('focusin', (e) => { if (!e.target.closest('[role="dialog"]')) window.__ordre.push('focus'); });
+    const defiler = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (o) { if (this.matches('[data-item-ref]')) window.__ordre.push('defilement'); return defiler.call(this, o); };
+  })()`);
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   const ligne = page.locator('[data-project-panel] tr', { hasText: 'Action créée à l’instant' });
   await expect(ligne).toBeInViewport();
   await expect(ligne).toHaveClass(/just-created/);
+  expect(await page.evaluate('window.__ordre'), 'le focus est rendu avant le défilement').toEqual(['focus', 'defilement']);
   await page.screenshot({ path: join(SORTIE, 'element-cree-1366x768.png') });
 
   await ongletProjet(page, 'RAID', { exact: true });

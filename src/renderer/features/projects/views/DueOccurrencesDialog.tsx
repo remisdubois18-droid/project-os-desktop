@@ -34,7 +34,7 @@ function OccurrenceBody({ projectId, o }: { projectId: string; o: DueOccurrenceR
   const q = useQuery(() => readOccurrence(projectId, o.cardId), [projectId, o.cardId]);
   const d = q.data;
   if (!d) return <p className="small muted">…</p>;
-  if (!d.item) return <p className="small muted">Cette occurrence n’est pas lisible avec votre compte.</p>;
+  if (!d.item) return <p className="small muted">Cette occurrence n’a pas pu être lue.</p>;
   const comments = (d.comments?.comments ?? []).filter((c) => c.deletedAt === null);
   const entries = d.checklist?.entries ?? [];
   return (

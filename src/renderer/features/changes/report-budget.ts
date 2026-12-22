@@ -1,10 +1,10 @@
 /**
- * Report d'une demande de changement approuvée au budget (BAO-15, étape 4 ; UC-19, UC-18), sans React : réglage lu de la méthode, droits, écriture,
+ * Report d'une demande de changement approuvée au budget (BAO-15, étape 4 ; UC-19, UC-18), sans React : réglage lu de la méthode, écriture,
  * trace et annulation. Règles pures dans `core/changes/report-budget.ts`.
  *
  * **Seul fichier du chantier qui lit la configuration du budget** (`resolveFinanceConfig`, zone BAO-8, lecture seule ; essai
  * `changements-config.test.ts`) : types de ligne qui suivent le prévu, devise (`budgetCurrencyOf`) et champ d'enveloppe (`envelopeField`), pour
- * l'aperçu et pour l'onglet. Rien n'est lu du budget lui-même (D-267) : l'aperçu ne lit que la demande (lue par le compte), la méthode et la **seule
+ * l'aperçu et pour l'onglet. Rien n'est lu du budget lui-même (D-267) : l'aperçu ne lit que la demande, la méthode et la **seule
  * valeur du champ d'enveloppe** dans la fiche du projet déjà chargée (reçue en paramètre, aucun appel).
  *
  * Écriture (relance 1, D-274 réponse 14 : « Oui, l'enveloppe monte aussi ») : d'abord l'enveloppe relevée du même montant (`projects.update`, ce
@@ -12,13 +12,12 @@
  * ordinaire (prévu = impact), puis la trace `changes.reported` de la demande vers la ligne (`links.create`). Si une écriture échoue en cours, ce qui
  * a été fait est dit et « Annuler » reste offert pour la partie écrite.
  * Un seul « Annuler » : `items.delete` (corbeille, restaurable ; l'historique garde tout, D-271 réponse 12) avec le `rev` de la création (une ligne
- * changée depuis est gardée, et c'est dit), puis `links.delete` de la trace **seulement si ce droit est lu permis** (même règle qu'à l'étape 3 :
- * sans lui, aucun appel, aucun refus au Journal, la trace reste et c'est dit). Une ligne gardée garde sa trace **et l'enveloppe** (proposition
+ * changée depuis est gardée, et c'est dit), puis `links.delete` de la trace. Une ligne gardée garde sa trace **et l'enveloppe** (proposition
  * prudente). Enfin l'enveloppe est remise à sa valeur d'avant **seulement si** la valeur relue par `projects.get` égale encore la valeur relevée
- * (la valeur seule fait foi) et si `projects.update` est lu permis ; sinon elle n'est pas touchée et c'est dit.
+ * (la valeur seule fait foi) ; sinon elle n'est pas touchée et c'est dit.
  *
  * Traces : le genre `changes.reported` sert aux deux reports. Une trace vers une ligne d'un type budgétaire est celle du budget ; vers un autre
- * élément lu, celle du planning ; vers un élément **non lu** (corbeille, droit), elle compte pour les deux (prudence : le second report est refusé).
+ * élément lu, celle du planning ; vers un élément **non lu** (corbeille), elle compte pour les deux (prudence : le second report est refusé).
  *
  * Mandat D-288, tranche x-d2 (EXT-D2 ; D-290, Q10) : effet d'une **économie** approuvée, au choix de la personne, avec la même manière d'écrire
  * et le même « Annuler » que le report. « Constater plus tard » (défaut) n'écrit rien. « Libérer » (D-290 : baisse de l'enveloppe) : l'enveloppe
@@ -28,7 +27,7 @@
  * trace `changes.reallocated_to`, chacune avec son `rev` (une réaffectation interrompue n'augmente jamais le prévu total). Chaque écriture est
  * suivie de sa trace : une panne au milieu laisse la trace de ce qui a été écrit ; ce qui a été écrit est dit, et « Annuler » reste offert. « Annuler » remet une ligne seulement si
  * son `rev` égale celui de notre écriture (en réaffectation, les deux sont relus avant toute remise) ; une ligne gardée garde sa trace et
- * l'enveloppe ; les traces ne sont retirées que si `links.delete` est lu permis ; l'enveloppe est remise par la même aide que le report
+ * l'enveloppe ; l'enveloppe est remise par la même aide que le report
  * (`restoreEnvelope` : la valeur seule fait foi). Jamais de montant négatif, jamais de ligne créée. Rien n'est lu du budget (D-267).
  */
 import type { ChangeRow } from '../../../core/changes/impacts';
@@ -88,7 +87,6 @@ export const budgetDoneSentence = (amount: number, currency: string, envelopeAft
 
 export const ENVELOPE_NO_FIELD = 'Pas d’enveloppe dans la méthode : seule la ligne est créée.';
 export const ENVELOPE_EMPTY = 'Enveloppe non saisie : rien à relever.';
-export const ENVELOPE_NO_RIGHT = 'L’enveloppe n’est pas relevée : votre compte ne peut pas modifier la fiche du projet.';
 export const PROJECT_STALE = 'La fiche du projet a changé : rouvrez l’aperçu.';
 
 /** « Enveloppe : 10 000 € → 11 000 € » (hausse du report ou baisse d'une économie libérée). */
@@ -99,7 +97,6 @@ export function envelopePreviewSentence(e: EnvelopeRaise, currency: string): str
   if (e.kind === 'raise') return envelopeChangeText(e.before, e.after, currency);
   if (e.kind === 'no_field') return ENVELOPE_NO_FIELD;
   if (e.kind === 'empty') return ENVELOPE_EMPTY;
-  if (e.kind === 'no_right') return ENVELOPE_NO_RIGHT;
   return '';
 }
 
@@ -117,9 +114,9 @@ export interface BudgetPreviewData {
 
 /**
  * Aperçu d'une demande ; `null` si rien n'est reportable (montant refusé ou budget sans prévu). Pur : ne lit que la demande, la méthode et la valeur
- * du champ d'enveloppe reçue (`project.value`, prise dans la fiche du projet déjà chargée par l'appelant), avec le droit `projects.update` lu.
+ * du champ d'enveloppe reçue (`project.value`, prise dans la fiche du projet déjà chargée par l'appelant).
  */
-export function budgetPreviewOf(def: MethodDefinition, row: ChangeRow, project: { value: FieldValue | undefined; rev: number; canRaise: boolean }): BudgetPreviewData | null {
+export function budgetPreviewOf(def: MethodDefinition, row: ChangeRow, project: { value: FieldValue | undefined; rev: number }): BudgetPreviewData | null {
   const s = budgetReportSetup(def);
   const a = budgetReportAmount(row.status === 'approved', row.cost);
   if (!a.ok || s.types.length === 0) return null;
@@ -128,7 +125,7 @@ export function budgetPreviewOf(def: MethodDefinition, row: ChangeRow, project: 
     amount: a.amount,
     currency: s.currency,
     types: s.types,
-    envelope: envelopeRaiseOf(s.envelopeField, project.value, a.amount, project.canRaise),
+    envelope: envelopeRaiseOf(s.envelopeField, project.value, a.amount, true),
     projectRev: project.rev,
   };
 }
@@ -136,15 +133,6 @@ export function budgetPreviewOf(def: MethodDefinition, row: ChangeRow, project: 
 /** Valeur du seul champ d'enveloppe dans la fiche du projet déjà chargée (aucun appel ; D-267). */
 export const envelopeValueOf = (setup: BudgetReportSetup, project: { fields: Readonly<Record<string, FieldValue>> }): FieldValue | undefined =>
   setup.envelopeField ? project.fields[setup.envelopeField] : undefined;
-
-/**
- * Droits du report au budget, lus sans trace : le bouton n'existe que si `items.create` **et** `links.create` sont permis ; `unlink`
- * (`links.delete`) et `remove` (`items.delete`) servent à « Annuler » ; `envelope` (`projects.update`, lu **hors** du droit qui montre le bouton)
- * relève l'enveloppe et la remet.
- */
-export async function loadBudgetReportRights(_projectId: string): Promise<{ report: boolean; unlink: boolean; remove: boolean; envelope: boolean }> {
-  return { report: true, unlink: true, remove: true, envelope: true };
-}
 
 const targetsOf = (links: readonly Link[] | null | undefined, changeId: string) => (links ?? []).filter((l) => l.fromId === changeId && l.kind === REPORTED_LINK).map((l) => l.toId);
 
@@ -200,7 +188,7 @@ export interface BudgetReportOutcome {
 
 const why = (e: unknown): string => (typeof (e as { message?: unknown })?.message === 'string' ? (e as { message: string }).message : 'échec inattendu.');
 const codeOf = (e: unknown): unknown => (e as { code?: unknown } | null)?.code;
-/** Refus d'un `rev` périmé (et non d'un changement de compte, qui a sa propre phrase). */
+/** Refus d'un `rev` périmé. */
 const isStale = (e: unknown) => codeOf(e) === 'CONFLICT';
 
 /**
@@ -257,28 +245,23 @@ export interface BudgetUndoResult {
   lineDeleted: boolean;
   /** Ligne gardée : refus ou ligne changée depuis le report. */
   lineWhy: string | null;
-  /** Ligne gardée sans appel, faute du droit `items.delete`. */
-  lineNoRight: boolean;
   /** Trace non retirée (refus) : la raison. */
   linkKept: string | null;
-  /** Trace gardée sans appel, faute du droit `links.delete`. */
-  linkNoRight: boolean;
   /**
    * Issue pour l'enveloppe (`null` : ce report ne l'a pas relevée) : `restored` (remise à `value`), `changed` (changée depuis le report : non
-   * touchée), `no_right` (sans `projects.update` : non touchée, sans appel), `kept` (la ligne est gardée : l'enveloppe aussi), `failed` (refus).
+   * touchée), `kept` (la ligne est gardée : l'enveloppe aussi), `failed` (refus).
    */
   envelope: EnvelopeUndo | null;
 }
 
 /** Issue de la remise de l'enveloppe par « Annuler » (report ou économie libérée). */
-export type EnvelopeUndo = { status: 'restored'; value: number } | { status: 'changed' } | { status: 'no_right' } | { status: 'kept' } | { status: 'failed'; why: string };
+export type EnvelopeUndo = { status: 'restored'; value: number } | { status: 'changed' } | { status: 'kept' } | { status: 'failed'; why: string };
 
 /**
  * Remet l'enveloppe à sa valeur d'avant **seulement si** la valeur relue par `projects.get` égale encore la valeur écrite (la valeur seule fait
- * foi, jamais le `rev`) et si `projects.update` est lu permis (sinon aucun appel). Règle unique du report au budget et de l'économie libérée.
+ * foi, jamais le `rev`). Règle unique du report au budget et de l'économie libérée.
  */
-async function restoreEnvelope(call: BudgetCall, projectId: string, env: EnvelopeWrite, canUpdate: boolean | undefined): Promise<EnvelopeUndo> {
-  if (canUpdate !== true) return { status: 'no_right' };
+async function restoreEnvelope(call: BudgetCall, projectId: string, env: EnvelopeWrite): Promise<EnvelopeUndo> {
   try {
     const project = ((await call('projects.get', { id: projectId })) as { project: Project }).project;
     if (project.fields[env.field] !== env.after) return { status: 'changed' };
@@ -290,20 +273,16 @@ async function restoreEnvelope(call: BudgetCall, projectId: string, env: Envelop
 }
 
 /**
- * Annule le report : la ligne à la corbeille (avec le `rev` de la création), puis la trace si la ligne est partie et si le droit est lu, puis
- * l'enveloppe si elle vaut encore la valeur relevée (relue par `projects.get`) et si `projects.update` est lu. Ne lève jamais.
+ * Annule le report : la ligne à la corbeille (avec le `rev` de la création), puis la trace si la ligne est partie, puis l'enveloppe si elle
+ * vaut encore la valeur relevée (relue par `projects.get`). Ne lève jamais.
  */
-export async function undoBudgetReport(call: BudgetCall, undo: BudgetReportUndo, rights: { unlink: boolean; remove: boolean; envelope?: boolean }): Promise<BudgetUndoResult> {
-  const out: BudgetUndoResult = { lineDeleted: false, lineWhy: null, lineNoRight: false, linkKept: null, linkNoRight: false, envelope: null };
+export async function undoBudgetReport(call: BudgetCall, undo: BudgetReportUndo): Promise<BudgetUndoResult> {
+  const out: BudgetUndoResult = { lineDeleted: false, lineWhy: null, linkKept: null, envelope: null };
   const keptWithLine = () => {
     if (undo.envelope) out.envelope = { status: 'kept' };
     return out;
   };
   if (undo.line) {
-    if (!rights.remove) {
-      out.lineNoRight = true;
-      return keptWithLine();
-    }
     try {
       await call('items.delete', { id: undo.line.id, rev: undo.line.rev });
       out.lineDeleted = true;
@@ -312,33 +291,26 @@ export async function undoBudgetReport(call: BudgetCall, undo: BudgetReportUndo,
       return keptWithLine();
     }
     if (undo.linkId !== null) {
-      if (!rights.unlink) out.linkNoRight = true;
-      else {
-        try {
-          await call('links.delete', { id: undo.linkId });
-        } catch (e) {
-          out.linkKept = why(e);
-        }
+      try {
+        await call('links.delete', { id: undo.linkId });
+      } catch (e) {
+        out.linkKept = why(e);
       }
     }
   }
   const env = undo.envelope;
   if (!env) return out;
-  out.envelope = await restoreEnvelope(call, undo.projectId, env, rights.envelope);
+  out.envelope = await restoreEnvelope(call, undo.projectId, env);
   return out;
 }
 
-export const BUDGET_TRACES_KEPT_NO_RIGHT = 'Traces gardées : votre compte ne peut pas retirer de lien.';
-
 export const ENVELOPE_CHANGED = 'L’enveloppe a changé depuis le report : elle n’est pas remise.';
-export const ENVELOPE_KEPT_NO_RIGHT = 'Enveloppe gardée : votre compte ne peut pas modifier le projet.';
 
 function envelopeUndoSentence(r: BudgetUndoResult, currency: string): string {
   const e = r.envelope;
   if (!e) return '';
   if (e.status === 'restored') return `Enveloppe remise à ${money(e.value, currency)}.`;
   if (e.status === 'changed') return ENVELOPE_CHANGED;
-  if (e.status === 'no_right') return ENVELOPE_KEPT_NO_RIGHT;
   if (e.status === 'kept') return 'L’enveloppe reste relevée, comme la ligne.';
   return `Enveloppe non remise (${e.why}).`;
 }
@@ -347,16 +319,15 @@ function envelopeUndoSentence(r: BudgetUndoResult, currency: string): string {
 export function budgetUndoSentence(r: BudgetUndoResult, ref: string, currency = ''): string {
   const env = envelopeUndoSentence(r, currency);
   const tail = env ? ` ${env}` : '';
-  if (r.lineNoRight) return `Ligne ${ref} gardée : votre compte ne peut pas supprimer d’élément.${tail}`;
   if (r.lineWhy) return `Ligne ${ref} gardée (${r.lineWhy}) ; sa trace reste.${tail}`;
   if (!r.lineDeleted) return `Report au budget annulé.${tail}`;
-  const links = r.linkNoRight ? BUDGET_TRACES_KEPT_NO_RIGHT : r.linkKept ? `Trace du report non retirée (${r.linkKept}).` : 'Trace du report retirée.';
+  const links = r.linkKept ? `Trace du report non retirée (${r.linkKept}).` : 'Trace du report retirée.';
   return `Report au budget annulé : ligne ${ref} mise à la corbeille (restaurable). ${links}${tail}`;
 }
 
 /* ------------------------------------------------ Effet d'une économie approuvée (mandat D-288, tranche x-d2 : EXT-D2, EXT-D5 ; D-290, Q10) */
 
-/** Référence lue d'un élément, sinon « (élément non lu) » (corbeille, droit) : une trace vers lui compte quand même (prudence). */
+/** Référence lue d'un élément, sinon « (élément non lu) » (corbeille) : une trace vers lui compte quand même (prudence). */
 export const NOT_READ = '(élément non lu)';
 export const itemRefOf = (items: readonly Item[]) => {
   const byId = new Map(items.map((i) => [i.id, i.ref]));
@@ -405,25 +376,8 @@ export function budgetDecisionsOf(
   return budgetDecisions(approved, tracesOf, savingTracesOf);
 }
 
-/** Droits de l'effet d'une économie, lus sans trace ; un droit partiel vaut non (prudence du report). */
-export interface SavingRights {
-  /** Le bouton « Choisir l’effet » : `items.update` **et** `links.create`. */
-  effect: boolean;
-  /** `items.update` : écrire et remettre un prévu. */
-  update: boolean;
-  /** `links.delete` : retirer la trace à « Annuler ». */
-  unlink: boolean;
-  /** `projects.update` : baisser et remettre l'enveloppe (« Libérer »). */
-  envelope: boolean;
-}
-
-export async function loadSavingRights(_projectId: string): Promise<SavingRights> {
-  return { effect: true, update: true, unlink: true, envelope: true };
-}
-
-export const SAVING_NO_RIGHTS = 'Votre compte ne peut pas modifier d’élément ou poser de lien dans ce projet : l’économie reste à constater plus tard.';
 export const SAVING_READONLY = 'Ce projet n’est pas modifiable : l’économie reste à constater plus tard.';
-export const SAVING_LINKS_UNREAD = 'Les traces des effets d’économie ne sont pas lues pour votre compte : l’économie reste à constater plus tard.';
+export const SAVING_LINKS_UNREAD = 'Les traces des effets d’économie n’ont pas pu être lues : l’économie reste à constater plus tard.';
 export const SAVING_NO_LINE = 'Aucune ligne du budget ne peut porter la trace de cette économie (prévu saisi, ligne non annulée) : l’économie reste à constater plus tard.';
 export const SAVING_NOT_PLANNED = 'Le budget de la méthode ne suit pas le prévu : l’économie reste à constater plus tard.';
 export const SAVING_LATER_NOTHING = 'Rien n’est écrit : l’économie reste à constater plus tard.';
@@ -431,7 +385,6 @@ export const SAVING_ALREADY = (what: string) =>
   `Effet déjà posé (${what}) : un second effet est refusé tant que cette trace existe. Limite : deux postes peuvent poser le même effet avant synchronisation.`;
 export const RELEASE_NO_FIELD = 'Libérer n’est pas offert : pas d’enveloppe dans la méthode.';
 export const RELEASE_EMPTY = 'Libérer n’est pas offert : enveloppe non saisie (elle n’est jamais comptée comme 0).';
-export const RELEASE_NO_RIGHT = 'Libérer n’est pas offert : votre compte ne peut pas modifier la fiche du projet.';
 export const RELEASE_INSUFFICIENT = (before: number, amount: number, currency: string) =>
   `Libérer n’est pas offert : l’enveloppe (${money(before, currency)}) est inférieure à l’économie (${money(amount, currency)}).`;
 export const RELEASE_NO_LINE = 'Libérer n’est pas offert : aucune ligne du budget ne peut porter la trace de l’effet.';
@@ -455,7 +408,7 @@ export function savingTraceText(t: SavingTraceIds, refOf: (id: string) => string
 /** Ce que disent les traces d'effet d'économie d'une demande, ou `null` sans trace (aussi sans traces lues). */
 export const savingTraceTextOf = (links: readonly Link[] | null | undefined, changeId: string, refOf: (id: string) => string) => savingTraceText(savingTraces(links, changeId), refOf);
 
-/** Aperçu de l'effet d'une économie : la demande, le montant, les lignes possibles (lues par le compte), l'enveloppe libérée ou son cas prudent. */
+/** Aperçu de l'effet d'une économie : la demande, le montant, les lignes possibles, l'enveloppe libérée ou son cas prudent. */
 export interface SavingPreviewData {
   change: { id: string; ref: string; title: string };
   amount: number;
@@ -473,9 +426,9 @@ export interface SavingPreviewData {
 
 /**
  * Aperçu d'une économie approuvée ; `null` si la demande n'en est pas une ou si le budget ne suit pas le prévu. Pur : la demande, la méthode,
- * les éléments déjà chargés (`ctx.items`, lus par le compte) et la seule valeur du champ d'enveloppe de la fiche déjà chargée (D-267).
+ * les éléments déjà chargés (`ctx.items`) et la seule valeur du champ d'enveloppe de la fiche déjà chargée (D-267).
  */
-export function savingPreviewOf(def: MethodDefinition, row: ChangeRow, items: readonly Item[], project: { value: FieldValue | undefined; rev: number; canRelease: boolean }): SavingPreviewData | null {
+export function savingPreviewOf(def: MethodDefinition, row: ChangeRow, items: readonly Item[], project: { value: FieldValue | undefined; rev: number }): SavingPreviewData | null {
   const s = budgetReportSetup(def);
   const amount = savingAmount(row.status === 'approved', row.cost);
   if (amount === null || s.types.length === 0) return null;
@@ -496,7 +449,7 @@ export function savingPreviewOf(def: MethodDefinition, row: ChangeRow, items: re
     amount,
     currency: s.currency,
     lines: savingLineCandidates(def, s, items, amount),
-    envelope: envelopeReleaseOf(s.envelopeField, project.value, amount, project.canRelease),
+    envelope: envelopeReleaseOf(s.envelopeField, project.value, amount, true),
     projectRev: project.rev,
     splitSignalOf,
   };
@@ -518,11 +471,9 @@ export function savingChoicesOf(p: SavingPreviewData): { release: string | null;
         ? RELEASE_NO_FIELD
         : e.kind === 'empty'
           ? RELEASE_EMPTY
-          : e.kind === 'no_right'
-            ? RELEASE_NO_RIGHT
-            : e.kind === 'insufficient'
-              ? RELEASE_INSUFFICIENT(e.before, p.amount, p.currency)
-              : RELEASE_NO_LINE;
+          : e.kind === 'insufficient'
+            ? RELEASE_INSUFFICIENT(e.before, p.amount, p.currency)
+            : RELEASE_NO_LINE;
   const reallocate = p.lines.some((l) => l.canGive) && p.lines.length >= 2 ? null : REALLOCATE_NEEDS_TWO;
   return { release, reallocate };
 }
@@ -766,35 +717,27 @@ export interface SavingUndoResult {
   linesChanged: string[];
   /** Refus d'une remise : la raison. */
   linesWhy: string | null;
-  /** Lignes gardées sans appel, faute du droit `items.update`. */
-  linesNoRight: boolean;
   /** Traces retirées. */
   linksRemoved: number;
   /** Trace non retirée (refus) : la raison. */
   linkKept: string | null;
-  /** Traces gardées sans appel, faute du droit `links.delete`. */
-  linkNoRight: boolean;
   /** Issue pour l'enveloppe (`null` : l'effet ne l'a pas écrite). */
   envelope: EnvelopeUndo | null;
 }
 
 /**
  * Annule l'effet : lignes remises avec le `rev` de notre écriture (en réaffectation, les deux relus par `items.get` avant toute remise, puis la
- * cible baissée avant que la source remonte) ; une ligne gardée garde ses traces et l'enveloppe ; puis les traces (si `links.delete` est lu
- * permis) ; enfin l'enveloppe, par la même aide que le report. Ne lève jamais.
+ * cible baissée avant que la source remonte) ; une ligne gardée garde ses traces et l'enveloppe ; puis les traces ; enfin l'enveloppe, par la
+ * même aide que le report. Ne lève jamais.
  */
-export async function undoSavingEffect(call: BudgetCall, undo: SavingUndo, rights: { update: boolean; unlink: boolean; envelope: boolean }): Promise<SavingUndoResult> {
-  const out: SavingUndoResult = { linesRestored: [], linesKept: [], linesChanged: [], linesWhy: null, linesNoRight: false, linksRemoved: 0, linkKept: null, linkNoRight: false, envelope: null };
+export async function undoSavingEffect(call: BudgetCall, undo: SavingUndo): Promise<SavingUndoResult> {
+  const out: SavingUndoResult = { linesRestored: [], linesKept: [], linesChanged: [], linesWhy: null, linksRemoved: 0, linkKept: null, envelope: null };
   const kept = (lines: SavingUndo['lines']) => {
     out.linesKept = lines.map((l) => l.ref);
     if (undo.envelope) out.envelope = { status: 'kept' };
     return out;
   };
   if (undo.lines.length > 0) {
-    if (!rights.update) {
-      out.linesNoRight = true;
-      return kept(undo.lines);
-    }
     let order = undo.lines;
     if (undo.kind === 'reallocate') {
       try {
@@ -818,20 +761,15 @@ export async function undoSavingEffect(call: BudgetCall, undo: SavingUndo, right
       }
     }
   }
-  if (undo.linkIds.length > 0) {
-    if (!rights.unlink) out.linkNoRight = true;
-    else {
-      for (const id of undo.linkIds) {
-        try {
-          await call('links.delete', { id });
-          out.linksRemoved += 1;
-        } catch (e) {
-          out.linkKept = why(e);
-        }
-      }
+  for (const id of undo.linkIds) {
+    try {
+      await call('links.delete', { id });
+      out.linksRemoved += 1;
+    } catch (e) {
+      out.linkKept = why(e);
     }
   }
-  if (undo.envelope) out.envelope = await restoreEnvelope(call, undo.projectId, undo.envelope, rights.envelope);
+  if (undo.envelope) out.envelope = await restoreEnvelope(call, undo.projectId, undo.envelope);
   return out;
 }
 
@@ -845,14 +783,11 @@ export function savingUndoSentence(r: SavingUndoResult, currency: string): strin
         ? `Enveloppe remise à ${money(e.value, currency)}.`
         : e.status === 'changed'
           ? ENVELOPE_CHANGED
-          : e.status === 'no_right'
-            ? ENVELOPE_KEPT_NO_RIGHT
-            : e.status === 'kept'
-              ? 'L’enveloppe reste baissée, comme la ligne.'
-              : `Enveloppe non remise (${e.why}).`;
+          : e.status === 'kept'
+            ? 'L’enveloppe reste baissée, comme la ligne.'
+            : `Enveloppe non remise (${e.why}).`;
   const tail = env ? ` ${env}` : '';
   const restored = r.linesRestored.map((l) => `de ${l.ref} remis à ${money(l.value, currency)}`).join(', ');
-  if (r.linesNoRight) return `Effet gardé : votre compte ne peut pas modifier d’élément.${tail}`;
   if (r.linesKept.length > 0) {
     const before = restored ? `Prévu ${restored}. ` : '';
     const one = r.linesKept.length === 1;
@@ -865,20 +800,18 @@ export function savingUndoSentence(r: SavingUndoResult, currency: string): strin
     return `${before}${one ? `Ligne ${r.linesKept[0]} gardée` : `Lignes ${r.linesKept.join(' et ')} gardées`}${reason} ; ${one ? 'sa trace reste' : 'leurs traces restent'}.${tail}`;
   }
   const head = restored ? `Effet de l’économie annulé : prévu ${restored}.` : 'Effet de l’économie annulé.';
-  const links = r.linkNoRight
-    ? ` ${BUDGET_TRACES_KEPT_NO_RIGHT}`
-    : r.linkKept
-      ? ` Trace non retirée (${r.linkKept}).`
-      : r.linksRemoved > 1
-        ? ' Traces retirées.'
-        : r.linksRemoved === 1
-          ? ' Trace retirée.'
-          : '';
+  const links = r.linkKept
+    ? ` Trace non retirée (${r.linkKept}).`
+    : r.linksRemoved > 1
+      ? ' Traces retirées.'
+      : r.linksRemoved === 1
+        ? ' Trace retirée.'
+        : '';
   return `${head}${links}${tail}`;
 }
 
 /**
- * État du bouton « Choisir l’effet » d'une économie, pour l'écran : `loading` (droits ou traces pas encore lus : rien n'est montré),
+ * État du bouton « Choisir l’effet » d'une économie, pour l'écran : `loading` (traces pas encore lues : rien n'est montré),
  * `reported` (une trace du report existe : la phrase du report suffit), `done` (un effet est déjà posé : second effet refusé), `blocked` (la
  * phrase qui dit pourquoi ; l'économie reste à constater plus tard), `offered`.
  */
@@ -886,20 +819,19 @@ export type SavingOffer = { kind: 'loading' } | { kind: 'reported' } | { kind: '
 
 export function savingOfferOf(a: {
   setup: BudgetReportSetup;
-  rights: SavingRights | null | undefined;
   writable: boolean;
   items: readonly Item[];
+  /** Traces (`null` : lecture en échec ; `undefined` : pas encore lues). */
   reported: readonly Link[] | null | undefined;
   saving: readonly Link[] | null | undefined;
   changeId: string;
   preview: SavingPreviewData | null;
 }): SavingOffer {
-  if (!a.rights || a.saving === undefined || a.reported === undefined) return { kind: 'loading' };
+  if (a.saving === undefined || a.reported === undefined) return { kind: 'loading' };
   if (a.saving === null || a.reported === null) return { kind: 'blocked', text: SAVING_LINKS_UNREAD };
   const done = savingTraceTextOf(a.saving, a.changeId, itemRefOf(a.items));
   if (done !== null) return { kind: 'done', text: SAVING_ALREADY(done) };
   if (budgetTraces(a.reported, a.changeId, a.items, a.setup.lineTypeKeys).length > 0) return { kind: 'reported' };
-  if (!a.rights.effect) return { kind: 'blocked', text: SAVING_NO_RIGHTS };
   if (!a.writable) return { kind: 'blocked', text: SAVING_READONLY };
   if (a.setup.types.length === 0) return { kind: 'blocked', text: SAVING_NOT_PLANNED };
   if (!a.preview || a.preview.lines.length === 0) return { kind: 'blocked', text: SAVING_NO_LINE };

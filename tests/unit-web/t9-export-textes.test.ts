@@ -27,9 +27,8 @@ describe('phrases exactes', () => {
     expect(messages.EXPORT_PLAIN_WARNING).not.toMatch(/dossier partagé/);
     expect(messages.EXPORT_PLAIN_MORE).not.toMatch(/dossier partagé/);
   });
-  it('un projet prêté ou donné, l’espace d’équipe, un fichier existant : chacun a sa phrase', () => {
+  it('un projet prêté ou donné, un fichier existant : chacun a sa phrase', () => {
     expect(messages.EXPORT_LENT).toBe('Ce projet est prêté ou donné : il ne peut pas être exporté tant que le prêt dure ou que vous ne l’avez pas repris.');
-    expect(messages.EXPORT_TEAM).toBe('Dans un espace d’équipe, un projet ne s’exporte pas dans un fichier : les projets se partagent par les droits.');
     expect(messages.EXPORT_EXISTS).toBe('Un fichier existe déjà à cet emplacement : rien n’a été remplacé. Choisissez un autre nom.');
   });
   it('comment le reprendre : par le dossier réservé du dossier partagé de l’autre poste (jamais un chemin quelconque)', () => {

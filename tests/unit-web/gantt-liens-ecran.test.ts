@@ -105,8 +105,7 @@ describe('clavier : type et décalage saisis', () => {
     expect(viewSource).toContain('data-testid="gantt-link-type"');
     expect(viewSource).toContain('data-testid="gantt-link-lag"');
     expect(viewSource).toContain('{M.CHANGE_LINK_TEXT}');
-    // Droit lu sans trace (`decide`), jamais par un appel « pour voir ».
-    expect(viewSource).toContain('{can.linkUpdate && (');
+    expect(viewSource).toContain('{canEdit && (');
   });
 });
 

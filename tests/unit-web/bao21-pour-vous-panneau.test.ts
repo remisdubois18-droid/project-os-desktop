@@ -25,7 +25,7 @@ const panel = (extra?: unknown) =>
       reminders: none,
       today: '2026-11-19',
       settings: { available: true, enabled: true, frequency: 'launch' as const, hour: 9, background: false },
-      skipped: { projects: 0, failed: 0, phases: 0 },
+      skipped: { failed: 0, phases: 0 },
       onOpen: () => undefined,
       onSettings: () => undefined,
       settingsError: null,
@@ -37,7 +37,7 @@ const panel = (extra?: unknown) =>
 
 describe('place de « Pour vous » dans le panneau', () => {
   it('rendue dans le panneau, juste avant « Réglages des rappels », après « Cartes du tableau »', () => {
-    const html = panel(createElement(section.ActivitySection, { load: { ...EMPTY_ACTIVITY, identified: true, team: true }, onOpen: () => undefined }));
+    const html = panel(createElement(section.ActivitySection, { load: { ...EMPTY_ACTIVITY, identified: true }, onOpen: () => undefined }));
     const start = html.indexOf('data-testid="reminders-panel"');
     const act = html.indexOf('data-testid="activity-section"');
     const settings = html.indexOf('<fieldset class="reminders-settings" data-testid="reminders-settings"');
@@ -63,12 +63,9 @@ describe('place de « Pour vous » dans le panneau', () => {
 const n = (entityKind: string, action = 'x'): ChangeNotice => ({ entityKind, entityId: 'e', projectId: null, action }) as ChangeNotice;
 
 describe('relecture de « Pour vous »', () => {
-  it('sur un avis d’élément, de commentaire ou de droits', () => {
+  it('sur un avis d’élément ou de commentaire', () => {
     expect(activityNoticesRelevant([n('item')])).toBe(true);
     expect(activityNoticesRelevant([n('comment')])).toBe(true);
-    expect(activityNoticesRelevant([n('access_account', 'access.account_selected')])).toBe(true);
-    expect(activityNoticesRelevant([n('access_role')])).toBe(true);
-    expect(activityNoticesRelevant([n('access_assignment')])).toBe(true);
     expect(activityNoticesRelevant([n('board'), n('item')])).toBe(true);
   });
 

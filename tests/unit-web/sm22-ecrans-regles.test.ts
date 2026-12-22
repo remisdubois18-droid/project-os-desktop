@@ -126,8 +126,8 @@ type Props = Parameters<typeof RuleSentence>[0];
 const DEF = atelier();
 const regle = (def: MethodDefinition, id: string) => def.conditionalRules!.find((r) => r.id === id)!;
 const phrase = (over: Partial<Props> = {}, id = 'regle_dp', def: MethodDefinition = DEF) =>
-  rendre(RuleSentence, { def, rule: regle(def, id), canEdit: true, onChange: () => undefined, onDuplicate: () => undefined, onRemove: () => undefined, ...over } as Props);
-const editeur = (def: MethodDefinition = DEF, canEdit = true, onChange: (d: MethodDefinition) => void = () => undefined) => rendre(RulesEditor, { def, canEdit, onChange });
+  rendre(RuleSentence, { def, rule: regle(def, id), onChange: () => undefined, onDuplicate: () => undefined, onRemove: () => undefined, ...over } as Props);
+const editeur = (def: MethodDefinition = DEF, onChange: (d: MethodDefinition) => void = () => undefined) => rendre(RulesEditor, { def, onChange });
 const nom = 'de la règle de la méthode « Données personnelles »';
 const lister = (el: El | undefined) => findAll(el, (e) => e.type === 'option').map((o) => texte(o.props.children));
 const regleSeule = (t: string) => /(?<![A-Za-zé])[rR]ègles?(?! de la méthode)(?![a-zé])/.test(t);
@@ -149,14 +149,14 @@ describe('SM-22 (1) — la liste : les 3 règles de l’Atelier, une phrase chac
   });
   it('ajouter une règle de la méthode : elle est vide et enregistrable, à compléter', () => {
     const recu: MethodDefinition[] = [];
-    const arbre = editeur(DEF, true, (d) => recu.push(d));
+    const arbre = editeur(DEF, (d) => recu.push(d));
     (findAll(arbre, (e) => e.type === Button && texte(e.props.children) === 'Ajouter une règle de la méthode')[0]!.props.onClick as () => void)();
     expect(recu.at(-1)!.conditionalRules).toHaveLength(4);
     expect(recu.at(-1)!.conditionalRules!.at(-1)!.then).toEqual([]);
   });
   it('choisir un modèle : la règle est remplie avec les questions de la méthode', () => {
     const recu: MethodDefinition[] = [];
-    const arbre = editeur(DEF, true, (d) => recu.push(d));
+    const arbre = editeur(DEF, (d) => recu.push(d));
     const choix = findAll(arbre, (e) => e.type === 'select' && String(e.props['aria-label']) === 'Choisir un modèle de règle de la méthode')[0]!;
     expect(lister(choix)).toEqual(['Choisir un modèle…', 'Criticité', 'Type de projet', 'Budget', 'Fournisseur', 'Données personnelles', 'Décision d’un point']);
     (choix.props.onChange as (e: unknown) => void)({ target: { value: 'criticite' } });
@@ -164,18 +164,12 @@ describe('SM-22 (1) — la liste : les 3 règles de l’Atelier, une phrase chac
   });
   it('dupliquer et retirer passent par la phrase', () => {
     const recu: MethodDefinition[] = [];
-    const arbre = editeur(DEF, true, (d) => recu.push(d));
+    const arbre = editeur(DEF, (d) => recu.push(d));
     const [premiere] = findAll(arbre, (e) => e.type === RuleSentence);
     (premiere!.props.onDuplicate as () => void)();
     expect(recu.at(-1)!.conditionalRules).toHaveLength(4);
     (premiere!.props.onRemove as () => void)();
     expect(recu.at(-1)!.conditionalRules!.map((r) => r.id)).toEqual(['regle_crit', 'regle_fourn']);
-  });
-  it('sans droit d’écrire : rien ne s’édite, ni bouton ni liste, tout reste écrit', () => {
-    const arbre = editeur(DEF, false);
-    expect(findAll(arbre, (e) => e.type === Button)).toHaveLength(0);
-    expect(findAll(arbre, (e) => e.type === 'select')).toHaveLength(0);
-    expect(findAll(arbre, (e) => e.type === RuleSentence).every((e) => e.props.canEdit === false)).toBe(true);
   });
   it('« obligatoire » l’emporte entre deux règles contraires, et l’écran le dit', () => {
     const def: Souple = structuredClone(DEF);
@@ -235,11 +229,6 @@ describe('SM-22 (1) — une règle de la méthode en phrase : SI … ALORS …, 
     const arbre = phrase({}, 'regle_dp', def);
     expect(lister(champ(arbre, 'select', `Décision de la condition 1 ${nom}`))).toEqual(['est accordé', 'est refusé', 'est passé par exception', 'n’est pas encore décidé']);
     expect(texte(arbre)).toContain('« Validation de l’étude » est refusé');
-  });
-  it('sans droit d’écrire : la phrase seule, aucun champ ni bouton', () => {
-    const arbre = phrase({ canEdit: false });
-    expect(findAll(arbre, (e) => e.type === 'select' || e.type === 'input' || e.type === Button)).toHaveLength(0);
-    expect(texte(arbre)).toContain('En clair');
   });
 });
 
@@ -341,6 +330,6 @@ describe('SM-22 (8) — retirer une question lue par une règle de la méthode :
     expect(findAll(arbre, (e) => e.type === RulesEditor)).toHaveLength(0);
     // ERG-01 : les parties sont rangées en familles dans `settings-groups.ts` (même nom qu'avant).
     expect(SETTINGS_GROUPS.flatMap((g) => g.tabs)).toContainEqual({ key: 'rules', label: 'Règles de la méthode' });
-    expect(editeurSource).toMatch(/tab === 'rules' &&[\s\S]*<RulesEditor def=\{def\} canEdit=\{canEdit\}/);
+    expect(editeurSource).toMatch(/tab === 'rules' &&[\s\S]*<RulesEditor def=\{def\} onChange=/);
   });
 });

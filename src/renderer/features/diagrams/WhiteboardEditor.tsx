@@ -1,7 +1,7 @@
 /**
  * Éditeur d'un tableau blanc (chantier TABLEAU-BLANC, étape TB-5 ; UC-27 par le rangement des schémas, UC-16 par la note
  * reliée à une tâche). Ouvert par l'éditeur des schémas (`DiagramEditor.tsx`), qui lui passe **la lecture déjà faite**
- * (`openLatestValid`) et le droit d'écrire déjà décidé : aucune seconde lecture ici. Chargé à la demande ; le
+ * (`openLatestValid`) et la lecture seule déjà décidée : aucune seconde lecture ici. Chargé à la demande ; le
  * canevas (`components/diagram/whiteboard-canvas.tsx`) l'est aussi.
  *
  * - Le modèle édité est celui du produit ; chaque geste passe par une opération pure (`whiteboard-ops.ts`) qui le revalide
@@ -12,8 +12,8 @@
  *   **crayon n'a pas d'équivalent au clavier**, et l'écran le dit. Chaque changement est annoncé (zone `aria-live`, tenue par
  *   l'éditeur des schémas : sa phrase de refus d'un collage y paraît aussi).
  * - Le plan est toujours présent : textes des éléments dans l'ordre de lecture, flèches, nombre de tracés (noyau).
- * - Enregistrer fait une **nouvelle version** (`baseVersion` : la version ouverte). Lecture seule sans droit, projet non
- *   actif, ou version ancienne ouverte (mêmes règles et mêmes phrases que l'éditeur des schémas, `open-latest-valid.ts`).
+ * - Enregistrer fait une **nouvelle version** (`baseVersion` : la version ouverte). Lecture seule : projet non
+ *   actif ou version ancienne ouverte (mêmes règles et mêmes phrases que l'éditeur des schémas, `open-latest-valid.ts`).
  * - Exports : ceux des schémas (`ExportActions`), sans `.vsdx` (TB-D15 : SVG, PNG et PDF seulement).
  * - Collage et dépôt d'un contenu mis en forme, d'une adresse ou de plusieurs fichiers : refusés par l'éditeur des schémas,
  *   qui enveloppe celui-ci (réemploi, CH-12).
