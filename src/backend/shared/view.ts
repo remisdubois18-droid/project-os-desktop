@@ -207,6 +207,13 @@ export class ShareView implements FsView {
     }
   }
 
+  /** Premier dossier du chemin qu'il faudra créer sur le partage ; `null` : tous y sont. */
+  firstMissing(root: string, dir: string): string | null {
+    let missing: string | null = null;
+    for (let at = dir; at !== root && dirname(at) !== at; at = dirname(at)) if ('code' in (this.levels.get(at) ?? { code: '' })) missing = at;
+    return missing;
+  }
+
   private want(kind: keyof Needs, path: string): never {
     this.needs[kind === 'digest' && this.bringing ? 'content' : kind].add(path);
     throw new MissingFact(`Fait manquant : ${kind} ${path}`);

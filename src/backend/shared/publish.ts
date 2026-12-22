@@ -2,6 +2,7 @@
  * Écritures d'un geste sur un partage, en deux ordres : poser sous un nom provisoire, puis publier ; et leur retrait, si la base ne les a
  * pas retenues. Un programme arrêté entre les deux ne publie jamais rien plus tard.
  */
+import type { BigIntStats } from 'node:fs';
 import { chmod, lstat, mkdir, rmdir, unlink } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
@@ -34,6 +35,7 @@ export interface OurMark {
   ino: string;
   mtime: string;
 }
+const markOf = (st: BigIntStats): OurMark => ({ ino: String(st.ino), mtime: String(st.mtimeMs) });
 
 /** Copie un fichier du poste sous son nom provisoire, vidé sur le disque et relu. `made` : premier dossier créé. */
 export async function stage({ source, target, temp, dirs, sha256 }: { source: string; target: string; temp: string; dirs: SeenDirs; sha256: string }, tick: Tick): Promise<'changed' | { made: string | null; mark: OurMark }> {
@@ -48,8 +50,7 @@ export async function stage({ source, target, temp, dirs, sha256 }: { source: st
     removeTemporary(temp);
     throw new PosError('INTERNAL', 'Un fichier copié ne se relit pas à l’identique. L’original est intact. Vérifiez le disque, puis recommencez.', { path: target });
   }
-  const st = await lstat(temp, { bigint: true });
-  return { made, mark: { ino: String(st.ino), mtime: String(st.mtimeMs) } };
+  return { made, mark: markOf(await lstat(temp, { bigint: true })) };
 }
 
 export type ToPublish = { op: 'put'; path: string; temp: string; mode: number; old: string | null; dirs: SeenDirs } | { op: 'remove'; path: string; old: string; dirs: SeenDirs };
@@ -103,46 +104,58 @@ export interface ToUndo {
   made: string | null;
 }
 
-/** Remet un fichier comme il était. `edited` : quelqu'un l'a changé depuis, il est laissé tel quel. */
-export async function undo({ op, path, temp, ours, old, made }: ToUndo, tick: Tick): Promise<'undone' | 'edited'> {
+/** `left` : quelqu'un a changé le fichier depuis, il est laissé tel quel. `mark` : fichier qui porte maintenant l'ancien contenu. */
+export interface Undone {
+  left: boolean;
+  mark: OurMark | null;
+}
+
+/** Remet un fichier comme il était. */
+export async function undo({ op, path, temp, ours, old, made }: ToUndo, tick: Tick): Promise<Undone> {
   await unlink(temp).catch((e: unknown) => {
     if (!isAbsent(e)) throw e;
   });
   tick.alive();
+  const left = !(await putBackOld({ op, path, temp, ours, old }, tick));
+  const mark = left || old === null ? null : markOf(await lstat(path, { bigint: true }));
+  // Dossiers créés pour ce fichier : un dossier qui garde quelque chose n'est pas vide, le système refuse de le retirer.
+  if (made !== null) for (let at = dirname(path); at.length >= made.length; at = dirname(at)) if (!(await rmdir(at).then(() => true, () => false))) break;
+  return { left, mark };
+}
+
+/** Faux : le fichier n'est pas celui que nous avions posé, il n'est pas touché. */
+async function putBackOld({ op, path, temp, ours, old }: Omit<ToUndo, 'made'>, tick: Tick): Promise<boolean> {
   const now = await contentOf(path, tick).catch((e: unknown) => {
     if (PosError.is(e)) return 'notAFile' as const;
     throw e;
   });
-  const result = await (async (): Promise<'undone' | 'edited'> => {
-    if (now === 'notAFile') return 'edited';
-    if (old !== null && now?.sha256 === old.sha256) return 'undone';
-    if (op === 'remove') {
-      if (now !== null) return 'edited';
-    } else {
-      if (now === null) return old === null ? 'undone' : 'edited';
-      const st = await lstat(path, { bigint: true });
-      // Vide : la place retenue par `placeNew`, avant l'arrêt.
-      const mine = ours !== null && ((now.size === 0 && old === null) || now.sha256 === ours.sha256) && (now.size === 0 || ours.mark === null || (ours.mark.ino !== '0' && String(st.ino) === ours.mark.ino) || String(st.mtimeMs) === ours.mark.mtime);
-      if (!mine) return ours === null && old === null ? 'undone' : 'edited';
-    }
-    tick.alive();
-    if (old === null) {
-      await release(path);
-      await unlink(path);
-      return 'undone';
-    }
-    if ((await copyToNew(old.source, temp, tick)) === null) throw new Error('L’ancien contenu n’est plus sur ce poste.');
-    tick.alive();
-    if (now === null) await placeNew(temp, path);
-    else {
-      await release(path);
-      await renameOver(temp, path);
-    }
-    removeTemporary(temp);
-    await applyMode(path, old.mode);
-    return 'undone';
-  })();
-  // Dossiers créés pour ce fichier : un dossier qui garde quelque chose n'est pas vide, le système refuse de le retirer.
-  if (made !== null) for (let at = dirname(path); at.length >= made.length; at = dirname(at)) if (!(await rmdir(at).then(() => true, () => false))) break;
-  return result;
+  if (now === 'notAFile') return false;
+  if (old !== null && now?.sha256 === old.sha256) return true;
+  if (op === 'remove') {
+    if (now !== null) return false;
+  } else {
+    if (now === null) return old === null;
+    const mark = markOf(await lstat(path, { bigint: true }));
+    // Vide : la place retenue par `placeNew`, avant l'arrêt.
+    const empty = now.size === 0 && old === null;
+    const same = ours !== null && (ours.mark === null || (ours.mark.ino !== '0' && mark.ino === ours.mark.ino) || mark.mtime === ours.mark.mtime);
+    const mine = ours !== null && (empty || (now.sha256 === ours.sha256 && same));
+    if (!mine) return ours === null && old === null;
+  }
+  tick.alive();
+  if (old === null) {
+    await release(path);
+    await unlink(path);
+    return true;
+  }
+  if ((await copyToNew(old.source, temp, tick)) === null) throw new Error('L’ancien contenu n’est plus sur ce poste.');
+  tick.alive();
+  if (now === null) await placeNew(temp, path);
+  else {
+    await release(path);
+    await renameOver(temp, path);
+  }
+  removeTemporary(temp);
+  await applyMode(path, old.mode);
+  return true;
 }

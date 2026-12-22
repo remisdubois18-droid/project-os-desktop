@@ -10,6 +10,7 @@ vi.mock('node:fs', async (o) => (await import('../helpers/partage-coupe')).parta
 vi.mock('node:fs/promises', async (o) => (await import('../helpers/partage-coupe')).partagePromesses(await o()));
 
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import { pendingWritesOf } from '../../src/backend/workspace/pending-writes';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
@@ -111,5 +112,25 @@ describe('dossier des documents coupé', () => {
     partage.tenu = '';
     await app.call('documents.importVersion', { documentId: doc.item.id, sourcePath: NOTE, note: 'V2' });
     expect(fichiers().filter((f) => f.endsWith('.project-os-tmp'))).toEqual([]);
+  });
+
+  it('serveur sans lien physique : document créé, puis une coupure à chaque étape ne laisse rien', async () => {
+    partage.sansLien = true;
+    partage.appels = [];
+    await app.call('documents.generate', { projectId, templateId, title: 'Témoin' });
+    const etapes = partage.appels.length;
+    const avant = fichiers();
+    // La publication est dans la seconde moitié des appels.
+    for (let n = Math.floor(etapes / 2); n <= etapes; n += 1) {
+      const connus = (await app.call('documents.list', { projectId })).length;
+      Object.assign(partage, { appels: [], coupeAu: n, coupe: false });
+      const e = await refus(app.call('documents.generate', { projectId, templateId, title: 'Coupe' }));
+      Object.assign(partage, { coupeAu: 0, coupe: false });
+      await pendingWritesOf(app.requireSession()).settle(true);
+      await app.call('documents.getFolder', {});
+      const liste = await app.call('documents.list', { projectId });
+      expect(liste, `étape ${n}`).toHaveLength(e === null ? connus + 1 : connus);
+      expect(fichiers(), `étape ${n}`).toHaveLength(avant.length + (liste.length - 1) * 2);
+    }
   });
 });

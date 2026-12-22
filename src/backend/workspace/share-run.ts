@@ -240,7 +240,7 @@ class ShareRun<T> {
       for (const root of this.roots) {
         const effects = shared.filter((e) => this.view.shareOf(e.path) === root);
         if (effects.length === 0) continue;
-        const files = effects.map((e): FileLine => ({ op: e.op, path: e.path, temp: temporaryFor(e.path), sha256: e.op === 'put' ? e.sha256 : null, mark: null, old: null, made: null }));
+        const files = effects.map((e): FileLine => ({ op: e.op, path: e.path, temp: temporaryFor(e.path), sha256: e.op === 'put' ? e.sha256 : null, mark: null, old: null, made: this.view.firstMissing(root.root, dirname(e.path)) }));
         const line = writes.begin({ kind: 'files', location: root.location, folder: root.root, files });
         lines.push({ root, line, effects });
         if (!(await this.prepare(root, line, effects, writes))) return null;
@@ -284,7 +284,8 @@ class ShareRun<T> {
       const file = line.files[i]!;
       const staged: 'changed' | { made: string | null; mark: OurMark } = await this.ask(root, 'stage', { source: e.source, target: e.path, temp: file.temp, dirs: this.dirsOf(root, e.path), sha256: e.sha256 });
       if (staged === 'changed') return false;
-      Object.assign(file, staged);
+      file.mark = staged.mark;
+      file.made = staged.made;
     }
     writes.save(line);
     return true;
