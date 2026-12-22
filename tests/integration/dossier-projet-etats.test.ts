@@ -8,8 +8,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { projectFolderService } from '../../src/backend/modules/projectfolder';
-import { PROBE_HOOKS } from '../../src/backend/modules/projectfolder/probe';
-import { SHARED_FOLDER_RULES } from '../../src/backend/modules/projectfolder/shared-folder-rules';
+import { PROBE_HOOKS } from '../../src/backend/shared/folder-probe';
+import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
 import { PROJECT_FOLDER_DIRS, PROJECT_FOLDER_MARKER, type ProjectFolderMarker } from '../../src/core/contracts/project-folder';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -272,7 +272,8 @@ describe('états', () => {
     expect((await app.call('projectfolder.list')).map((s) => [s.projectId, s.status]).sort()).toEqual([[project, 'unreachable'], [other, 'reachable']].sort());
     release();
     delete PROBE_HOOKS.before;
-    await new Promise((done) => setTimeout(done, 10));
+    // Un emplacement muet n'est essayé de nouveau qu'après un moment : écoulé.
+    SHARED_FOLDER_RULES.unreachableForMs = 0;
     expect((await app.call('projectfolder.list')).map((s) => s.status)).toEqual(['reachable', 'reachable']);
   });
 
