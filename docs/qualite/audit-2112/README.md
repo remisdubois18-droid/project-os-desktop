@@ -83,7 +83,9 @@ projet. Modèle et effort selon la grille de `CLAUDE.md` ; « Opus » veut dire 
 | `interface-app` | Interface servie par `app://` | SAP-11 | Opus 5.6, élevé | Sécurité, confiance de toutes les fenêtres |
 | `fiche-enregistrement` | Fiche d'un élément : tout s'enregistre seul | ERG-07 (D-478) ; ouvert après la fusion de la demande 170 | Opus 5.6, élevé | Risque de perdre ou d'écraser une saisie |
 | `verification-corrections` | Vérifier les corrections des vagues 1 à 3 déjà dans `main` | Constats des douze premiers chantiers, en lecture seule | Opus 5.6, élevé | Points de données et de sécurité ; ouvre la voie à Accessibilité, Apparence et Qualité du code suite |
-| `corrections-verification` | Corriger les défauts trouvés par la vérification | V-01 (anciennes notes en clair), V-02 (mot de passe d'un espace repris ailleurs), V-03 (gel pendant la copie) ; passe devant les autres | Opus 5.6, élevé | Données exposées, accès à l'espace, effacement |
+| `corrections-verification` | Corriger les défauts trouvés par la vérification | V-01 (anciennes notes en clair), V-02 (mot de passe d'un espace repris ailleurs), V-03 (gel pendant la copie), V-09 (poste évincé qui écrit de nouveau) ; passe devant les autres | Opus 5.6, élevé | Données exposées, accès à l'espace, effacement |
+| `corrections-donnees` | Corriger les défauts importants : données et exploitation | V-04, 07, 08, 11, 13, V-22 (données) ; ouvert après la fusion de la demande 180 | Opus 5.6, élevé | Sauvegardes, fichiers en clair, saisie d'une autre personne |
+| `corrections-ecrans` | Corriger les défauts importants : écrans et parcours | V-05, 06 (STU-04), 10, 12, 14 à 21, V-22 (écrans) ; ouvert après la fusion de la demande 180 | Opus 5.6, moyen | Règles métier sur plusieurs écrans, sans changement de structure |
 | `accessibilite` | Accessibilité | DSA-01 à 05, 08 à 12, 14 à 17, 23 ; ERG-04, 18 ; ouvert après `verification-corrections` | Opus 5.6, moyen | Développement courant sur plusieurs écrans |
 | `apparence` | Apparence et cohérence visuelle | DSA-06, 07, 13, 18, 19, 21, 22 ; ERG-13, 21 ; NOV-20 ; STU-19 ; RCI-12 ; en même temps qu'Accessibilité | Opus 5.6, moyen | Feuilles de style seules, sans données |
 | `qualite-code-2` | Qualité du code, suite | RCI-04, 06 à 11 ; RCD-06, 11, 14, 15, 20 ; FSE-05 ; en trois tranches | Opus 5.6, élevé | Retrait de code et lectures communes à tous les écrans |
@@ -106,6 +108,14 @@ Journal du 22/12/2026 (heure universelle), un fil du projet par chantier :
 | `fiche-enregistrement` | session_01FeHsbm2tEeKS2eR7zmt92E | 15 h 02 | 81d6d8342 |
 | `verification-corrections` | session_01FeHsbmcFSZtsvwg56fhFRV | 16 h 23 | 5b9b6e156 |
 | `accessibilite`, `apparence`, `qualite-code-2` | un fil chacun | 17 h 01 | c931d5677 |
+| `corrections-verification` | session_01FeHsbkCygiVY2DGjFY125M | 17 h 06 | 9cef1e5d7 |
+
+Résultat de la vérification (demande 181, `VERIFICATION.md`) : 120 lignes contrôlées, 82 réglées, 27 en partie, 1 non réglée
+(STU-04), 8 écartées par décision, 2 confiées ailleurs. Défauts trouvés V-01 à V-23, répartis entre `corrections-verification`
+(V-01 à 03, 09), `corrections-donnees` et `corrections-ecrans`. Restent sans chantier, à reprendre à la clôture : contrôle
+d'empreinte de Java et du moteur de transcription, WebRTC en TCP, texte « [Valeur absente] » dans les documents produits (NOV-01
+point 5), modèles de la Méthode par phases (STU-08), lecture d'une extension limitée à un projet (FDP-12), essais jamais joués
+dans le contrôle bloquant (EFC-04).
 
 Attend encore : tout ce qui touche aux dossiers de projet (réponses à l'étude).
 
