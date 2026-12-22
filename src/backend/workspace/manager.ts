@@ -670,9 +670,12 @@ export class WorkspaceManager {
         } catch (e) {
           if (recreatedKeyFile) throw e;
           keyRewritten = null;
-          // Seule la copie de secours a échoué : le fichier de clé, lui, porte bien la clé de secours de la base.
+        }
+        // Rien n'est noté dans la base tant que le fichier de clé (retenu, non réécrit) ne porte pas cette clé de secours ; une copie de
+        // secours seule en échec ne gêne pas.
+        if (recovery?.changed) {
           const main = keyFileCopies(directory).main;
-          if (!recovery || main.state !== 'ok' || JSON.stringify(main.file) !== JSON.stringify(recovery.file)) recovery = null;
+          if (main.state !== 'ok' || JSON.stringify(main.file) !== JSON.stringify(recovery.file)) recovery = null;
         }
       }
       // D-396 : fichier de clé d'un renouvellement. Adopté : retiré une fois le fichier de clé réécrit, avec l'ancienne clé
