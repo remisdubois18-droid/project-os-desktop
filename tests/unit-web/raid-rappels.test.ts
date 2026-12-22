@@ -46,7 +46,7 @@ describe('centre « Rappels » : « Échéances des modules »', () => {
     expect(html).toContain('Échéances des modules (1)');
     expect(html).toContain('data-reminder-ref="RQ-1"');
     expect(html).toContain('Revue du risque : Retard de livraison');
-    expect(html).toContain('Chantier école · en retard de 1 jour de travail (18 novembre 2026)');
+    expect(html).toContain('Chantier école · en retard de 1 jour de travail (18/11/2026)');
     expect(html.indexOf('data-group="overdue"')).toBeGreaterThan(-1);
     expect(html.indexOf('data-group="modules"')).toBeGreaterThan(html.indexOf('data-group="overdue"'));
     expect(html).not.toContain(REMINDERS_EMPTY);

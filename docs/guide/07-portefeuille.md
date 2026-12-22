@@ -87,7 +87,7 @@ et les jalons qui en dépendent repoussés juste assez (dates avant et après, c
 qui ne bougent pas et pourquoi (assez de marge, terminé, annulé, sans dates, supprimé), la fin de chaque projet avant et après, et la source
 de chaque lien (projet qui le tient, date, auteur). Elle dit aussi la charge que portent aujourd’hui les éléments déplacés, puis la charge de chaque personne après le glissement : pour chaque
 unité, un tableau « Aujourd’hui » / « Après glissement » de chaque personne qui porte une part des éléments déplacés, avec sa capacité, la
-semaine en cours et les semaines en surcharge (« ▲ surcharge »), comptées comme la charge partagée aux dates du glissement. Un élément en
+semaine en cours et les semaines en surcharge (« surcharge », précédée d’un triangle d’alerte), comptées comme la charge partagée aux dates du glissement. Un élément en
 retard compte pour la personne qui en est responsable. Les fins prévues des étapes ne sont pas déplacées. Simulation : rien n’est écrit. Aucun élément, aucun lien ni aucune
 charge ne change, dans ce projet comme dans les autres ; les liens entre projets sont suivis en lecture seulement.
 
@@ -118,7 +118,7 @@ de la personne, réduite des jours non travaillés de la ressource ; elle est di
 - un élément ouvert dont la fin (ou la seule date) est **passée** y est compté **« non planifié »**, comme dans la rubrique « Charge » du projet : son reste n’est reporté sur aucune semaine ni aucun mois. Il est listé à part, sous **« En retard, à replanifier »** (la charge sans date reste sous « Charge non planifiée (sans date) »), et chaque ligne ouvre la rubrique « Temps » du projet, section « À replanifier » ;
 - les **temps passés** et les **restes à faire** saisis dans la rubrique « Temps » sont **repris** ici, comme dans la rubrique « Charge » du projet : un élément qui a des temps compte pour son reste à faire, réparti à partir d’aujourd’hui (voir le [chapitre 6](06-risques-budget.md), « Temps passés »).
 
-**Disponible de la semaine et reste à replanifier.** Sous chaque nom, l’écran dit le **disponible sur le plan** de la semaine (ou du mois) en cours : la capacité de la période moins la charge prévue, ou la surcharge ; et, à part, le reste **en retard à replanifier**, qui n’entre pas dans ce disponible. Exemple : 4 j de capacité, 3 j prévus cette semaine et 2 j en retard donnent « 1 j disponible sur le plan » et « 2 j à replanifier ». Sans capacité saisie, le disponible n’est pas calculé. Chaque cellule sans surcharge dit aussi son disponible (une cellule en surcharge n’affiche que « ▲ surcharge »).
+**Disponible de la semaine et reste à replanifier.** Sous chaque nom, l’écran dit le **disponible sur le plan** de la semaine (ou du mois) en cours : la capacité de la période moins la charge prévue, ou la surcharge ; et, à part, le reste **en retard à replanifier**, qui n’entre pas dans ce disponible. Exemple : 4 j de capacité, 3 j prévus cette semaine et 2 j en retard donnent « 1 j disponible sur le plan » et « 2 j à replanifier ». Sans capacité saisie, le disponible n’est pas calculé. Chaque cellule sans surcharge dit aussi son disponible (une cellule en surcharge n’affiche que « surcharge », précédée d’un triangle d’alerte).
 
 **Projet emprunté.** Dans ce tableau, un projet que l’on vous a prêté compte sa charge avec les jours de travail portés par le prêt, comme sa rubrique « Charge » ; l’écran le dit sous le tableau, dans « Règles de calcul » (« Projet emprunté « … » »), et les jours dits sous chaque nom restent ceux de votre espace : ils réduisent la capacité de chaque période, pas la charge de ce projet. Si les jours portés par le prêt ne se lisent pas, la charge de ce projet est répartie en jours du calendrier, jamais avec les jours de votre espace ; un prêt fait avant la mise à jour qui fait voyager les jours de travail (voir le [chapitre 16](16-partage-de-projet.md), « Jours de travail portés par un prêt ») ne porte aucun jour, et le projet compte alors avec les jours de votre espace.
 
@@ -142,7 +142,7 @@ ne change rien aux projets.
   sans date n’est pas placé. Le trait pointillé est **aujourd’hui**.
 - Les étapes et leurs fins prévues ne sont montrées que pour les projets dont vous lisez la fiche ; sinon la ligne dit
   « Étapes non lues ». Un projet que vous ne voyez pas n’a pas de ligne, et ses dates ne comptent pas dans l’échelle.
-- « ⚠ N dépendances en conflit » reprend le nombre de la rubrique « Dépendances » et y mène d’un clic.
+- « N dépendances en conflit » reprend le nombre de la rubrique « Dépendances » et y mène d’un clic.
 - Le nom du projet est un bouton : clic ou Entrée ouvre le projet. Chaque ligne a aussi une phrase lue par le lecteur
   d’écran, qui dit la même chose que le dessin (période, étape en cours, fins prévues, jalons, conflits).
 - La case « Inclure les projets clôturés et archivés » s’applique comme dans les autres onglets.

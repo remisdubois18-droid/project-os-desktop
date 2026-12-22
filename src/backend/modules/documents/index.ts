@@ -42,6 +42,7 @@ import { listDiagrams, readDiagram } from './diagram-store';
 import { exportDiagram, exportDiagramPng } from './diagram-export';
 import { exportDashboard } from './bao16-dashboard';
 import { exportPortfolio } from './bao16-portfolio';
+import { projectFoldersOf } from '../../workspace/project-folders';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 /**
@@ -192,6 +193,30 @@ async function exportOriginal(ctx: ModuleContext, documents: DocumentService, p:
   return { path: w.path, version: v.version, fileName: v.fileName, sha256: w.sha256, size: w.size, replaced: w.replaced, identical: true as const };
 }
 
+
+/**
+ * Dossier d'un projet (D-485) : avant un appel qui touche ses documents, son accès est contrôlé, borné, hors de la boucle principale. Les
+ * services synchrones se fient ensuite à ce contrôle. Un projet rangé dans l'Espace de travail n'attend rien.
+ */
+function whenFolderReady<H extends object>(ctx: ModuleContext, handlers: H): H {
+  const wrapped = Object.entries(handlers as Record<string, (p: unknown) => unknown>).map(([method, handler]) => [
+    method,
+    (p: unknown) => {
+      const session = ctx.app.currentSession;
+      const folders = session ? projectFoldersOf(session.db) : null;
+      if (!session || !folders) return handler(p);
+      const { projectId, documentId } = (p ?? {}) as { projectId?: unknown; documentId?: unknown };
+      const of = typeof documentId === 'string' ? session.db.get<{ id: string }>('SELECT project_id AS id FROM document_details WHERE document_id = ?', documentId)?.id : projectId;
+      const waiting = typeof of === 'string' ? folders.ready(of) : null;
+      if (waiting === null) return handler(p);
+      return waiting.then(() => {
+        if (session.isClosed || ctx.app.currentSession !== session) throw new PosError('CONFLICT', 'L’Espace de travail a changé pendant la lecture du dossier du projet. Recommencez.');
+        return handler(p);
+      });
+    },
+  ]);
+  return Object.fromEntries(wrapped) as H;
+}
 
 function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsApi | keyof DocumentsMergeApi) & string> {
   const d = () => ctx.requireSession().service('documents', (s) => new DocumentService(s));
@@ -408,6 +433,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       const documents = d(), target = documents.pathToOpen(p.documentId, p.versionId);
       return { ...target, protectedView: documents.markForOpening(p.documentId, target.path), activeContent: activeContentOf(target.path) };
     },
+    'documents.recreateWorkingCopy': (p) => d().recreateWorkingCopy(p.documentId),
     'documents.prepareFileOpen': (p) => prepareReceivedFileOpen(ctx.requireSession().info.directory, p.path),
     'documents.previewFile': (p) => {
       const documents = d(), version = documents.versionFile(p.documentId, p.versionId);
@@ -532,6 +558,7 @@ export const documentsModule: BackendModule = {
       'documents.checkFolder',
       'documents.pathToOpen',
       'documents.prepareFileOpen',
+      'documents.recreateWorkingCopy',
       'documents.previewFile',
       'documents.previewPdf',
       'documents.viewVersion',
@@ -585,7 +612,7 @@ export const documentsModule: BackendModule = {
     { table: 'document_details', idColumn: 'document_id', dir: 'documents', servedSubdir: 'versions' },
     { table: 'document_templates', idColumn: 'id', dir: 'documents/modeles' },
   ],
-  createHandlers: createDocumentsHandlers,
+  createHandlers: (ctx) => whenFolderReady(ctx, createDocumentsHandlers(ctx)),
   // Contrôle du « Dossier des documents » à l'ouverture (P4B) : informatif, l'espace s'ouvre même si le dossier est injoignable.
   onSessionOpen: (session) => {
     void checkFolderAtOpen(session.db);

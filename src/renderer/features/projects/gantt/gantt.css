@@ -1,16 +1,18 @@
+@import '@svar-ui/react-gantt/style.css' layer(tiers);
+@layer ecrans {
 /*
- * Vue Gantt (BAO-3). Les variables de SVAR (`--wx-*`) sont redéfinies ici sur les jetons du produit (`styles.css`, `:root` et
+ * Vue Gantt (BAO-3). Les variables de SVAR (`--wx-*`) sont redéfinies ici sur les jetons du produit (`jetons.css`, `:root` et
  * `:root[data-theme='dark']`) : aucun thème « Willow » codé en dur, aucune police chargée (les polices restent celles du produit).
  * La feuille `@svar-ui/react-gantt/style.css` n'a ni `@font-face` ni adresse extérieure ; les icônes de SVAR (police sur un serveur
  * extérieur) ne sont pas employées : le bouton de retrait d'un lien porte un « × » écrit ici.
  */
 .pos-gantt {
   --wx-font-family: inherit;
-  --wx-font-size: 13px;
-  --wx-font-size-sm: 12px;
-  --wx-font-weight: 400;
-  --wx-font-weight-md: 600;
-  --wx-header-font-weight: 600;
+  --wx-font-size: var(--size-body);
+  --wx-font-size-sm: var(--size-small);
+  --wx-font-weight: var(--weight-normal);
+  --wx-font-weight-md: var(--weight-strong);
+  --wx-header-font-weight: var(--weight-strong);
   --wx-line-height-sm: 16px;
   --wx-color-font: var(--text);
   --wx-color-font-alt: var(--text-2);
@@ -27,36 +29,36 @@
   --wx-icon-color: var(--text-2);
   --wx-icon-size: 16px;
   --wx-scrollbar-width: 12px;
-  --wx-timescale-font: 600 12px/16px inherit;
+  --wx-timescale-font: var(--weight-strong) var(--size-small)/16px var(--font-ui);
   --wx-timescale-font-color: var(--text-2);
   --wx-timescale-border: 1px solid var(--border);
   --wx-timescale-shadow: none;
   --wx-gantt-border: 1px solid var(--border);
   --wx-gantt-border-color: var(--border);
-  --wx-gantt-bar-font: 500 12px/18px inherit;
+  --wx-gantt-bar-font: var(--weight-medium) var(--size-small)/18px var(--font-ui);
   --wx-gantt-bar-shadow: none;
   --wx-gantt-bar-border-radius: 4px;
-  --wx-gantt-task-color: var(--timeline-todo, var(--primary));
+  --wx-gantt-task-color: var(--timeline-todo);
   --wx-gantt-task-fill-color: var(--primary);
   --wx-gantt-task-border-color: var(--primary);
   --wx-gantt-task-border: 1px solid var(--primary);
   --wx-gantt-task-font-color: var(--on-accent);
-  --wx-gantt-task-critical-color: var(--danger);
-  --wx-gantt-task-critical-fill-color: var(--danger);
-  --wx-gantt-critical-color: var(--danger);
+  --wx-gantt-task-critical-color: var(--primary);
+  --wx-gantt-task-critical-fill-color: var(--primary);
+  --wx-gantt-critical-color: var(--text);
   --wx-gantt-milestone-color: var(--warning-accent);
   --wx-gantt-milestone-border-radius: 2px;
   --wx-gantt-link-color: var(--text-2);
   --wx-gantt-link-color-hovered: var(--primary);
-  --wx-gantt-link-critical-color: var(--danger);
-  --wx-gantt-link-critical-color-hovered: var(--danger);
+  --wx-gantt-link-critical-color: var(--text);
+  --wx-gantt-link-critical-color-hovered: var(--text);
   --wx-gantt-link-marker-background: var(--surface);
   --wx-gantt-link-marker-color: var(--primary);
   --wx-gantt-select-color: var(--primary-soft);
   --wx-gantt-holiday-background: var(--row-weekend);
   --wx-gantt-holiday-color: var(--muted);
   --wx-gantt-icon-color: var(--text-2);
-  --wx-gantt-inactive-color: var(--timeline-cancelled, var(--muted));
+  --wx-gantt-inactive-color: var(--timeline-cancelled);
   --wx-gantt-marker-color: var(--primary);
   --wx-gantt-marker-font-color: var(--on-accent);
   --wx-gantt-progress-marker-height: 0px;
@@ -90,7 +92,8 @@
   background-color: color-mix(in srgb, var(--primary) 14%, transparent);
   box-shadow: inset 2px 0 0 var(--primary);
 }
-/* Contenu des barres (`taskTemplate`) : texte lisible, élément critique marqué par un bord épais et « ! » (pas seulement la couleur). */
+/* Contenu des barres (`taskTemplate`) : texte lisible, élément critique marqué par un contour épais et « ! » ; le rouge
+   reste au retard et au blocage (DSA-13). */
 .pos-gantt .pos-gantt-bar {
   display: block;
   overflow: hidden;
@@ -98,16 +101,16 @@
   text-overflow: ellipsis;
   padding: 0 var(--space-1);
   color: var(--on-accent);
-  font-size: 12px;
+  font-size: var(--size-small);
   line-height: 24px;
 }
 .pos-gantt .wx-bar:has(.pos-gantt-bar.is-critical) {
-  outline: 3px solid var(--danger);
+  outline: 3px solid var(--text);
   outline-offset: 1px;
-  background: var(--danger);
+  background: var(--primary);
 }
 .pos-gantt .wx-bar:has(.pos-gantt-bar.is-cancelled) {
-  background: var(--timeline-cancelled, var(--muted));
+  background: var(--timeline-cancelled);
   opacity: 0.7;
 }
 .pos-gantt .wx-bar.wx-milestone:has(.pos-gantt-bar.is-step) {
@@ -126,7 +129,7 @@
   display: inline;
   font-family: inherit;
   font-style: normal;
-  font-weight: 700;
+  font-weight: var(--weight-strong);
 }
 .pos-gantt .wx-delete-button-icon::before {
   content: '×' / 'Retirer le lien';
@@ -139,12 +142,12 @@
 }
 .gantt-table caption {
   text-align: left;
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   padding: var(--space-2) 0;
 }
 .gantt-table tr.is-critical th,
 .gantt-table tr.is-critical td {
-  border-left: 3px solid var(--danger);
+  border-left: 3px solid var(--text);
 }
 .gantt-preds {
   margin: 0;
@@ -165,7 +168,7 @@
 }
 .pos-gantt .wx-bar:has(.pos-gantt-bar.is-parent) .pos-gantt-bar {
   color: var(--surface);
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   line-height: 17px;
 }
 .gantt-fold {
@@ -175,4 +178,8 @@
 .gantt-table th.gantt-tree-cell {
   text-align: left;
   min-width: 14em;
+}
+/* Conteneurs du composant : le contour du focus reste sur la barre ou la ligne active, pas sur tout le diagramme (réglage du composant). */
+.pos-gantt :is(.wx-layout, .wx-chart):focus-visible { outline: none; }
+.pos-gantt .wx-bar .wx-progress-marker { font-size: var(--size-small); }
 }

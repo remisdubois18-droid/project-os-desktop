@@ -41,6 +41,8 @@ import { decisionsFeature } from './decisions';
 import { updatesFeature } from './updates';
 // Verrouillage de l'espace (audit du 21/12/2026, FDP-04, D-465).
 import { lockingFeature } from './locking';
+// Dossier de chaque projet (D-485).
+import { projectfolderFeature } from './projectfolder';
 import type { CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, MeetingTranscriber, ModulePanel, ModulePanelPlacement, ProjectSheetPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
@@ -83,6 +85,7 @@ export const FEATURES: FeatureModule[] = [
   decisionsFeature,
   updatesFeature,
   lockingFeature,
+  projectfolderFeature,
 ];
 
 export function workspaceSections(): WorkspaceSection[] {

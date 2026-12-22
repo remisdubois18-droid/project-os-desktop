@@ -77,6 +77,8 @@ export interface BackendMirror {
   opening: boolean;
   /** Dossier des documents réglé sur ce poste pour l'espace ouvert (P4B). */
   documentsDir: string | null;
+  /** Dossiers des projets de l'espace ouvert (D-485) : leurs documents s'ouvrent comme ceux de l'espace. */
+  projectFolders: string[];
   microphone: MicrophoneState;
 }
 

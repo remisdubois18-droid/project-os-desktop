@@ -91,7 +91,7 @@ function Paragraph({ p, label, draft, editing, onChange }: { p: NativeSlideParag
   return multi ? (
     <textarea aria-label={label} value={value} rows={Math.min(6, value.split('\n').length)} onChange={(e) => onChange(slideKey(p), e.target.value)} />
   ) : (
-    <input aria-label={label} value={value} onChange={(e) => onChange(slideKey(p), e.target.value)} style={p.title ? { fontWeight: 600 } : undefined} />
+    <input aria-label={label} value={value} onChange={(e) => onChange(slideKey(p), e.target.value)} style={p.title ? { fontWeight: 'var(--weight-strong)' } : undefined} />
   );
 }
 

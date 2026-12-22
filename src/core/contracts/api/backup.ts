@@ -7,6 +7,7 @@
  * - journal d'audit de l'espace (UC-37) : méthodes `backup.audit*`, en lecture seule.
  */
 import { z } from 'zod';
+import type { ProjectFolderBackupReport } from '../project-folder';
 import type { BackupReason, BackupSummary } from '../../backup/format';
 import type { HistoryEvent } from '../entities';
 import { secretPasswordProblem } from '../../domain/workspace-password';
@@ -327,6 +328,8 @@ export interface BackupInfo {
   migrations: string[];
   pendingMigrations: string[];
   summary: BackupSummary;
+  /** Dossiers de projet (D-485), au moment où la sauvegarde est faite : ceux dont les fichiers y sont, et pourquoi d'autres n'y sont pas. */
+  projectFolders?: ProjectFolderBackupReport[];
 }
 
 export interface BackupInspection extends BackupInfo {

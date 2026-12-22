@@ -1,13 +1,15 @@
+@layer ecrans {
 /* Mandat D-288, r1-regen : fenêtre des conflits de régénération du compte rendu (deux textes côte à côte). Feuille neuve
    (garde UI-SOMBRE : aucune déclaration ajoutée aux feuilles existantes) ; seulement des variables de thème. */
 .r1-regen-section { border: 1px solid var(--border); border-radius: var(--radius); margin: 0 0 12px; padding: 8px 12px; }
-.r1-regen-section > legend { font-weight: 600; padding: 0 4px; }
+.r1-regen-section > legend { font-weight: var(--weight-strong); padding: 0 4px; }
 .r1-regen-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0; }
 .r1-regen-side { margin: 0; min-width: 0; }
-.r1-regen-side > figcaption { font-size: 0.9em; color: var(--muted); margin-bottom: 2px; }
+.r1-regen-side > figcaption { font-size: var(--size-small); color: var(--muted); margin-bottom: 2px; }
 .r1-regen-side > pre { margin: 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow: auto; font: inherit; }
 .r1-regen-choices { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 6px 0; }
 .r1-regen-section textarea { width: 100%; }
 @media (max-width: 720px) {
   .r1-regen-sides { grid-template-columns: 1fr; }
+}
 }

@@ -70,12 +70,13 @@ export function parseProjectFolderMarker(text: string): MarkerReading {
 export const serializeProjectFolderMarker = (marker: ProjectFolderMarker): string => `${JSON.stringify(projectFolderMarkerSchema.parse(marker), null, 2)}\n`;
 
 /** Où en est un projet : un seul état à la fois. */
-export const PROJECT_FOLDER_STATUSES = ['workspace', 'reachable', 'readOnly', 'unreachable', 'missing', 'otherProject'] as const;
+export const PROJECT_FOLDER_STATUSES = ['workspace', 'reachable', 'toConfirm', 'readOnly', 'unreachable', 'missing', 'otherProject'] as const;
 export type ProjectFolderStatus = (typeof PROJECT_FOLDER_STATUSES)[number];
 
 export const PROJECT_FOLDER_STATUS_LABELS: Readonly<Record<ProjectFolderStatus, string>> = {
   workspace: 'Rangé dans l’Espace de travail',
   reachable: 'Dossier joignable',
+  toConfirm: 'Dossier à confirmer',
   readOnly: 'Dossier en lecture seule',
   unreachable: 'Dossier injoignable',
   missing: 'Dossier introuvable',
@@ -84,6 +85,8 @@ export const PROJECT_FOLDER_STATUS_LABELS: Readonly<Record<ProjectFolderStatus, 
 
 /** Raison précise de chaque état autre que « rangé dans l'Espace de travail » et « joignable », avec ce que la personne peut faire. */
 export const PROJECT_FOLDER_CAUSES = {
+  /** Écrit dans la base, mais jamais choisi ni accepté sur ce poste : il n'est pas contacté. */
+  otherStation: { status: 'toConfirm', message: 'Ce dossier a été choisi sur un autre ordinateur. Si vous le reconnaissez, choisissez « Utiliser ce dossier ». Project OS ne l’a pas contacté.' },
   noWrite: { status: 'readOnly', message: 'Vous pouvez lire ce dossier, mais pas y écrire. Demandez le droit d’écrire à la personne qui gère ce dossier.' },
   full: { status: 'readOnly', message: 'Le disque de ce dossier est plein. Libérez de la place, puis réessayez.' },
   notAFolder: { status: 'readOnly', message: 'Dans ce dossier, « .project-os » est un fichier ou un lien. Renommez-le, puis réessayez.' },
@@ -95,6 +98,10 @@ export const PROJECT_FOLDER_CAUSES = {
   markerDamaged: {
     status: 'unreachable',
     message: `La fiche « ${PROJECT_FOLDER_MARKER} » de ce dossier est illisible. Renommez-la, puis choisissez « Remettre la fiche ».`,
+  },
+  linkedDir: {
+    status: 'unreachable',
+    message: 'Dans ce dossier, un lien ou un fichier occupe la place de « Documents », « Comptes rendus » ou « Pièces jointes ». Remettez un dossier ordinaire, puis réessayez.',
   },
   gone: { status: 'missing', message: 'L’emplacement répond, mais le dossier n’y est plus. S’il a été déplacé ou renommé, choisissez « Retrouver le dossier… ».' },
   noMarker: {
@@ -122,6 +129,71 @@ export interface ProjectFolderState {
   chosenAt: string | null;
   /** Dernière fois que la personne a montré où était le dossier (« Retrouver le dossier… »). */
   locatedAt: string | null;
+  /** Déplacement commencé et pas fini. */
+  move: ProjectFolderMove | null;
+  /** Ce projet avait son dossier quand la sauvegarde restaurée a été faite. */
+  former: ProjectFolderFormer | null;
+  /** Dernière sauvegarde de l'Espace de travail ; `taken` faux : les fichiers de ce dossier n'y sont pas. */
+  lastBackup: { at: string; taken: boolean } | null;
+  /** Des fichiers d'éléments effacés attendent encore d'être retirés du dossier (dossier absent, fichier ouvert). */
+  removalsPending: boolean;
+}
+
+/** Déplacement en cours. `copying` : rien n'a basculé, il se reprend ou s'annule. `switched` : il reste d'anciens fichiers à ranger. */
+export interface ProjectFolderMove {
+  direction: 'out' | 'back';
+  step: 'copying' | 'switched';
+  folder: string;
+  /** Dossier jamais accepté sur ce poste : « Utiliser ce dossier » avant de reprendre. */
+  toConfirm: boolean;
+  /** Un geste y travaille en ce moment. */
+  running: boolean;
+  /** Fichiers déjà copiés et contrôlés, sur le nombre prévu. */
+  done: number;
+  total: number;
+}
+
+export interface ProjectFolderFormer {
+  folderName: string;
+  /** Les fichiers du dossier étaient dans la sauvegarde. */
+  taken: boolean;
+  savedAt: string;
+  /** Documents dont la copie de travail n'est pas dans l'Espace de travail restauré. */
+  absent: string[];
+}
+
+/** Fichier suivi qui demande un geste. */
+export interface ProjectFolderFileIssue {
+  documentId: string;
+  label: string;
+  fileName: string;
+  /**
+   * `missing` : renommé, déplacé ou effacé hors de Project OS. `twoContents` : le dossier et la sauvegarde restaurée ne disaient pas la
+   * même chose ; le dossier a été gardé, `other` dit où est l'autre contenu.
+   */
+  kind: 'missing' | 'twoContents';
+  other: string | null;
+}
+
+/** Ce qu'une sauvegarde a pris d'un dossier de projet, ou pourquoi elle ne l'a pas pris. */
+export interface ProjectFolderBackupReport {
+  projectId: string;
+  name: string;
+  taken: boolean;
+  /** Raison, prête à montrer ; `null` : tout est pris. */
+  message: string | null;
+  /** Fichiers suivis introuvables dans un dossier joignable. */
+  missing: string[];
+}
+
+/** Fin d'un effacement définitif : ce qui reste dans un dossier de projet. */
+export interface ProjectFolderRemovalReport {
+  projectId: string;
+  folder: string;
+  /** `null` : tout ce que l'application avait posé est retiré ; sinon pourquoi ce n'est pas fait (repris à la prochaine ouverture). */
+  message: string | null;
+  /** Fichiers et dossiers de la personne, laissés en place. */
+  others: number;
 }
 
 /** Pourquoi un dossier est refusé (`details.reason` du refus, `VALIDATION` ou `CONFLICT`). */
@@ -142,6 +214,12 @@ export const PROJECT_FOLDER_REFUSALS = [
   'otherFolder',
   'otherWorkspace',
   'markerPresent',
+  'tooLong',
+  'moveStarted',
+  'documentOpen',
+  'fileMissing',
+  'fileNotInFolder',
+  'changing',
 ] as const;
 export type ProjectFolderRefusal = (typeof PROJECT_FOLDER_REFUSALS)[number];
 

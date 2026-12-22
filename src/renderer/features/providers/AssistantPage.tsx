@@ -30,6 +30,7 @@ import { PORTFOLIO_ASSISTANT, PortfolioConversation } from './PortfolioConversat
 import { projectAssistantConnections } from './AssistantsTab';
 import { VerificationPanel } from './VerificationPanel';
 import { ASSISTANT_WAYS, ChatGptAccountSetup, ClaudeAccountSetup, connectionFor, initialWay, LocalAiSetup, type AssistantWay } from './AssistantConnections';
+import { CheckSign } from '../../components/icons';
 
 /** Explication de la clé : l'abonnement Claude n'est pas l'API. */
 export const SUBSCRIPTION_NOTE =
@@ -109,7 +110,7 @@ function TestSteps({ test }: { test: ProviderTestResult }) {
     <ul className="small" data-claude-test={test.ok ? 'ok' : 'echec'}>
       {test.steps.map((s) => (
         <li key={s.label}>
-          {s.ok ? '✓' : '✗'} {s.label} : {s.detail}
+          <CheckSign ok={s.ok} /> {s.label} : {s.detail}
         </li>
       ))}
     </ul>
