@@ -8,14 +8,13 @@
 import { expect, test } from '@playwright/test';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ensureTestVault, launch, remplacerReglage, sandbox, type Sandbox } from './app';
+import { ensureTestVault, launch, reglagesDuPoste, remplacerReglage, sandbox } from './app';
 import { openWorkspaceDbWithPassword } from '../helpers/backend';
 import { rubrique } from './helpers/espaces';
 import { autresGestes } from './helpers/autres-gestes';
 
 const MIGRATION = 'resources.0002_capacities';
 const PW_ESPACE = 'essai-chiffrement';
-const reglagesDuPoste = (p: Sandbox): string => (process.env.PROJECT_OS_E2E_EXECUTABLE ? join(p.profile, 'AppData', 'Roaming', 'Project OS') : p.userData);
 
 async function creerEspace(page: import('@playwright/test').Page, nom: string, dir: string) {
   await page.getByLabel('Nom de l’espace').fill(nom);

@@ -14,13 +14,12 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, moteurLocalAbsentEnv, sandbox, type Sandbox } from './app';
+import { launch, moteurLocalAbsentEnv, reglagesDuPoste, sandbox, type Sandbox } from './app';
 
 const EMPAQUETE = process.env.PROJECT_OS_E2E_EXECUTABLE;
 /** Hors d'Electron, le paquet `electron` rend le chemin de son exécutable. */
 const ELECTRON = cheminElectron as unknown as string;
 const racine = process.platform === 'linux' && process.getuid?.() === 0 ? ['--no-sandbox'] : [];
-const reglagesDuPoste = (s: Sandbox): string => (EMPAQUETE ? join(s.profile, 'AppData', 'Roaming', 'Project OS') : s.userData);
 
 test('chaque fenêtre ne sert que sa page et les fichiers de l’interface', async () => {
   const s = sandbox();
