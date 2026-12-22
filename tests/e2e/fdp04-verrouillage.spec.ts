@@ -5,6 +5,7 @@
  * - inactivité réglée : même verrouillage, réglage gardé d'un lancement à l'autre ;
  * - espace dont le poste se souvient du mot de passe : aucun verrouillage, le réglage le dit ;
  * - saisie qu'on ne sait pas mettre à l'abri : l'espace reste ouvert et l'écran le dit ;
+ * - espace ouvert ensuite par une autre personne sur son poste : elle sait qu'un texte attend, sans le lire (V-08) ;
  * - cas trouvés à la relecture : question ouverte par-dessus l'écran, deux notes de la feuille de temps, listes d'une analyse.
  * Le verrouillage de l'ordinateur, la veille et l'inactivité sont simulés par `powerMonitor` : aucun poste réel n'est verrouillé.
  */
@@ -253,6 +254,43 @@ test('feuille de temps : les notes de deux cases sont gardées ; analyse réglé
     await power(app, 'lock-screen');
     await expect(page.locator('[data-lock-failed]')).toBeVisible();
     await expect(matrix.getByLabel('Nom du critère 1')).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});
+
+test('V-08 : une autre personne ouvre l’espace sur son poste : elle sait qu’un texte attend, sans le lire ; l’auteur le retrouve', async () => {
+  test.setTimeout(180_000);
+  const s = sandbox();
+  // Second poste, avec ses propres réglages : il ouvre le dossier d'espace du premier.
+  const other = sandbox();
+  let { app, page } = await launch(s);
+  try {
+    await api(page, 'profile.update', { name: 'Alice Durand' });
+    const dir = await createWorkspace(page, s, 'Partagé');
+    await createProject(page, 'Salle des fêtes');
+    await page.getByRole('button', { name: '+ Action' }).click();
+    await page.getByRole('dialog').getByLabel('Titre').fill(TITRE);
+    await power(app, 'lock-screen');
+    await expect(page.locator('[data-workspace-locked]')).toBeVisible();
+    await app.close();
+
+    ({ app, page } = await launch(other));
+    await page.getByPlaceholder('Chemin d’un espace existant').fill(dir);
+    await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+    await reopen(page, 'Partagé');
+    const waiting = page.locator('[data-unsaved-waiting="other"]');
+    await expect(waiting).toContainText('Un texte non enregistré de « Alice Durand » attend dans cet espace');
+    await expect(page.locator('[data-unsaved-copy]')).toHaveCount(0);
+    expect(await page.content()).not.toContain(TITRE);
+    await shot(page, 'v08-01-texte-d-une-autre-personne');
+    await waiting.getByRole('button', { name: 'J’ai compris' }).click();
+    await expect(waiting).toHaveCount(0);
+    await app.close();
+
+    ({ app, page } = await launch(s));
+    await reopen(page, 'Partagé');
+    await expect(page.locator('[data-unsaved-copy]')).toContainText(TITRE);
   } finally {
     await app.close();
   }

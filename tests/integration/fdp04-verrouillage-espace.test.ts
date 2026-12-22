@@ -7,6 +7,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import { SqliteDb } from '../../src/backend/db/sqlite';
+import { uiMigrations } from '../../src/backend/modules/ui';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const WS_PW = 'essai-chiffrement';
@@ -129,5 +131,93 @@ describe('saisie mise à l’abri', () => {
     await app.call('projects.delete', { id: projectId, rev: project.rev });
     await app.call('trash.purgeProject', { projectId, confirmName: 'Salle des fêtes' });
     expect((await app.call('ui.unsaved')).map((c) => c.fields[0]!.value)).toEqual(['Autre écran']);
+  });
+});
+
+describe('V-08 : une saisie mise à l’abri n’est proposée qu’à son auteur, sur son poste', () => {
+  /** Autre poste de la même équipe ; `profile` : la même personne y travaille aussi (dossier des réglages repris). */
+  const station = (e: TestEnv, name: string, userName: string, profile?: { id: string; name: string }): BackendApp => {
+    const app = e.makeApp({ settingsDir: join(e.root, name), defaultUserName: userName });
+    if (profile) app.settings.update((s) => void (s.profile = { ...profile }));
+    return app;
+  };
+  const reopen = async (from: BackendApp, to: BackendApp, directory: string) => {
+    expect(await from.lockWorkspace('session')).toBe('locked');
+    await to.call('workspace.open', { directory, password: WS_PW });
+  };
+
+  it('autre personne : elle sait qu’un texte attend, jamais ce qu’il contient ; elle ne peut ni le reprendre ni l’effacer', async () => {
+    const { e, app: alice, directory, projectId } = await open();
+    const { id } = await keep(alice, projectId);
+    const bob = station(e, 'poste-bob', 'Bob');
+    await reopen(alice, bob, directory);
+
+    expect(await bob.call('ui.unsaved')).toEqual([]);
+    const waiting = await bob.call('ui.unsavedWaiting');
+    expect(waiting).toEqual([{ id, person: 'Testeur', mine: false, at: expect.any(String) }]);
+    expect(JSON.stringify(waiting)).not.toContain('Salle des fêtes');
+    for (const method of ['ui.claimUnsaved', 'ui.discardUnsaved'] as const) await expect(bob.call(method, { id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    // Ce que Bob écrit est à lui, sans toucher au texte d'Alice.
+    await keep(bob, projectId, 'Texte de Bob');
+    expect((await bob.call('ui.unsaved')).map((c) => c.fields[0]!.value)).toEqual(['Texte de Bob']);
+
+    await reopen(bob, alice, directory);
+    expect(await alice.call('ui.unsaved')).toMatchObject([{ id, authorKnown: true, fields: [{ label: 'Titre', value: TEXTE }] }]);
+    expect(await alice.call('ui.unsavedWaiting')).toMatchObject([{ person: 'Bob', mine: false }]);
+  });
+
+  it('même personne sur un autre poste : rien d’office, elle la reprend d’un geste', async () => {
+    const { e, app: first, directory, projectId } = await open();
+    const { id } = await keep(first, projectId);
+    const second = station(e, 'second-poste', 'Testeur', first.profile());
+    await reopen(first, second, directory);
+    expect(await second.call('ui.unsaved')).toEqual([]);
+    expect(await second.call('ui.unsavedWaiting')).toMatchObject([{ id, mine: true }]);
+    await second.call('ui.claimUnsaved', { id });
+    expect(await second.call('ui.unsaved')).toMatchObject([{ id, fields: [{ label: 'Titre', value: TEXTE }] }]);
+    expect(await second.call('ui.unsavedWaiting')).toEqual([]);
+    await second.call('ui.discardUnsaved', { id });
+    await expect(second.call('ui.claimUnsaved', { id })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('saisie gardée par une version précédente, sans auteur : toujours proposée, jamais perdue', async () => {
+    const { e, app, directory } = await open();
+    app.currentSession!.db.run(
+      "INSERT INTO ui_unsaved_copies (id, project_id, place, route, fields, created_at) VALUES ('ancienne', NULL, 'Projets', NULL, ?, '2026-12-20T10:00:00.000Z')",
+      JSON.stringify([{ label: 'Titre', value: TEXTE }]),
+    );
+    expect(await app.call('ui.unsaved')).toMatchObject([{ id: 'ancienne', authorKnown: false, fields: [{ label: 'Titre', value: TEXTE }] }]);
+    const bob = station(e, 'poste-bob', 'Bob');
+    await reopen(app, bob, directory);
+    expect(await bob.call('ui.unsaved')).toMatchObject([{ id: 'ancienne' }]);
+    await bob.call('ui.discardUnsaved', { id: 'ancienne' });
+    expect(await bob.call('ui.unsaved')).toEqual([]);
+  });
+
+  it('espace d’une version précédente : la mise à jour garde les saisies déjà à l’abri', () => {
+    const db = new SqliteDb(':memory:');
+    try {
+      for (const m of uiMigrations.filter((x) => x.id < 'ui.0003')) m.up(db);
+      db.run("INSERT INTO ui_unsaved_copies (id, project_id, place, route, fields, created_at) VALUES ('ancienne', NULL, 'Projets', NULL, '[]', '2026-12-20T10:00:00.000Z')");
+      for (const m of uiMigrations.filter((x) => x.id >= 'ui.0003')) m.up(db);
+      expect(db.get('SELECT id, place, kept_by, station_id FROM ui_unsaved_copies')).toEqual({ id: 'ancienne', place: 'Projets', kept_by: null, station_id: null });
+    } finally {
+      db.close();
+    }
+  });
+
+  it('« Tout ce qui la concerne » : le texte d’une autre personne est signalé, sans son contenu ; rien au Journal', async () => {
+    const { e, app: alice, directory, projectId } = await open();
+    await alice.call('people.add', { name: 'Claire Morel' });
+    await keep(alice, projectId, `Appeler Claire Morel : ${TEXTE}`);
+    const id = (await alice.call('people.list')).people.find((p) => p.name === 'Claire Morel')!.id;
+    const seen = async (app: BackendApp) => JSON.stringify(await app.call('people.everything', { id }));
+    expect(await seen(alice)).toContain(TEXTE);
+    const bob = station(e, 'poste-bob', 'Bob');
+    await reopen(alice, bob, directory);
+    const read = await seen(bob);
+    expect(read).toContain('Un texte non enregistré de « Testeur » cite cette personne.');
+    expect(read).not.toContain(TEXTE);
+    expect(JSON.stringify(await bob.call('history.list', { limit: 200 }))).not.toContain(TEXTE);
   });
 });
