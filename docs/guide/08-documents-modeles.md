@@ -6,8 +6,8 @@
 > Les méthodes fournies ont un type « Document » depuis leurs versions **1.6.0** (méthode simple), **1.3.0** (méthode par
 > étapes) et **1.1.0** (méthode vierge) : un projet créé avec ces versions a la rubrique **Documents**, sans rien configurer.
 > Un projet créé **avant** garde sa version, ses données et l’absence de cet onglet jusqu’à ce que vous examiniez puis
-> confirmiez la migration dans **Fiche projet**, **Version de la méthode** (« Examiner la migration vers 1.6.0 ») : rien
-> n’est migré tout seul, et la migration n’enlève aucune donnée du projet.
+> confirmiez le changement de version dans **Fiche projet**, **Version de la méthode** (« Examiner le passage à la version 1.6.0 ») : rien
+> ne change tout seul, et ce changement n’enlève aucune donnée du projet.
 
 Le type « Document » des méthodes fournies a trois champs facultatifs (rédacteur, échéance, description) et **deux états**,
 « En cours » et « Terminé » : aucun cycle de validation n’est imposé. Vous pouvez en construire un autre dans votre propre
@@ -131,7 +131,7 @@ les réglages de sa propre version.
 ![Modèle et correspondances](images/d01-modele-correspondances.webp)
 
 Si une nouvelle version de la méthode renomme ou supprime un champ utilisé, l’impact est affiché **avant la
-publication** de la méthode et dans l’écran de migration.
+publication** de la méthode et dans l’écran de changement de version.
 
 ## Récupérer, renommer et corriger un modèle
 

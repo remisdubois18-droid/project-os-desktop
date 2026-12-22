@@ -67,7 +67,7 @@ les créations et mises à jour du lot.
 ## Importer des documents existants
 
 Onglet **Imports**, **Importer des documents…**, choisissez un dossier. Ce bouton n’apparaît que si la méthode du
-projet a un type de document (les méthodes fournies en ont un depuis leurs versions 1.6.0, 1.3.0 et 1.1.0 ; un projet plus ancien doit d’abord migrer sa méthode : voir le [chapitre 8](08-documents-modeles.md)). Les fichiers temporaires (par exemple
+projet a un type de document (les méthodes fournies en ont un depuis leurs versions 1.6.0, 1.3.0 et 1.1.0 ; un projet plus ancien doit d’abord passer à une version plus récente de sa méthode : voir le [chapitre 8](08-documents-modeles.md)). Les fichiers temporaires (par exemple
 `~$…docx`) sont écartés. Les documents importés gardent leur provenance « import ».
 
 ![Documents importés, tracés à l’historique](images/h07-documents.webp)

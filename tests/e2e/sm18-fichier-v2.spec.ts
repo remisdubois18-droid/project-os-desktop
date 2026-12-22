@@ -83,7 +83,7 @@ test('fichier de méthode v2 : texte d’export, aperçu « Ce qui change », im
   const bloc = dialog.getByRole('region', { name: 'Ce qui change' });
   await expect(bloc).toContainText('Par rapport à la version 1.0.0');
   await expect(bloc).toContainText('+ 1 nouveau document');
-  await expect(dialog).toContainText('sur ce poste seulement');
+  await expect(dialog).not.toContainText('équipe'); // STU-20 : plus de rappel du mode équipe.
   expect((await api<unknown[]>(page, 'methods.list', {})).filter((m) => (m as { key: string }).key === 'user.atelier_ext')).toHaveLength(1);
   // STU-01 : fichier non signé qui ajoute une version à une méthode existante : la saisie du nom est exigée.
   await expect(dialog.getByRole('button', { name: 'Importer', exact: true })).toBeDisabled();

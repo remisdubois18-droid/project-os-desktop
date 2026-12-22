@@ -190,9 +190,9 @@ export interface SourceCatalog {
 export interface BindingIssue {
   slot: string | null;
   severity: 'error' | 'warning';
-  message: string;
-  /** Correction proposée (ex. champ renommé) : jamais appliquée sans action humaine. */
-  suggestion?: { source?: SourcePath; typeKey?: string; column?: string; label: string } | undefined;
+  /** Phrase qui ne cite que des libellés ; `detail` : noms internes en cause, montrés repliés sous « Détails » (STU-12). */
+  message: string; detail?: string | undefined;
+  suggestion?: { source?: SourcePath; typeKey?: string; column?: string; label: string } | undefined; // correction proposée, jamais appliquée sans action humaine
 }
 
 /* ------------------------------------------------------------------ Modèles */

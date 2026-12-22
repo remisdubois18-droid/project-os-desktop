@@ -7,6 +7,7 @@
  * l'onglet « Charge » de chaque projet). Hypothèse réversible E-5 : une ressource est la valeur libre d'un champ personne.
  * Fonctions pures.
  */
+import { withProjectCode } from '../domain/qualified-ref';
 import type { Item, Project } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import type { FinanceConfigState, WorkloadPeriod, WorkloadPeriodKind } from '../contracts/api/finance';
@@ -191,7 +192,7 @@ export function computeSharedWorkload(
       for (const c of r.cells) {
         if (c.contributions.length === 0) continue;
         const list = acc.cells.get(c.period) ?? [];
-        list.push(...c.contributions.map((x) => ({ projectId: project.id, projectName: project.name, ...x })));
+        list.push(...c.contributions.map((x) => ({ projectId: project.id, projectName: project.name, ...withProjectCode(project), ...x })));
         acc.cells.set(c.period, list);
         acc.loads.set(c.period, roundAmount((acc.loads.get(c.period) ?? 0) + c.load));
       }
@@ -200,7 +201,7 @@ export function computeSharedWorkload(
       if (r.total > 0) acc.byProject.set(project.id, { projectId: project.id, projectName: project.name, total: r.total });
     }
     // Mandat D-288, tranche l4-1 (EXT-C-a) : le reste en retard est marqué, pour être listé à part de la charge sans date.
-    g.unscheduled.push(...w.unscheduled.map((x) => ({ projectId: project.id, projectName: project.name, ...x, ...(detailed.lateItems.has(x.itemId) ? { late: true as const } : {}) })));
+    g.unscheduled.push(...w.unscheduled.map((x) => ({ projectId: project.id, projectName: project.name, ...withProjectCode(project), ...x, ...(detailed.lateItems.has(x.itemId) ? { late: true as const } : {}) })));
   }
 
   const capacityOf = (unit: string, resource: string | null): number | null =>

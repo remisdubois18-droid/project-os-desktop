@@ -79,7 +79,7 @@ describe('section « Report au budget »', () => {
     rights = { report: true, unlink: true, remove: true };
     const html = render(method({ currency: 'CHF' }));
     expect(entry(html, 'C1')).toContain('aria-label="Aperçu du report au budget de C1"');
-    expect(entry(html, 'C1')).toContain('+1 000 CHF');
+    expect(entry(html, 'C1')).toContain('+1 000,00 CHF');
     expect(entry(html, 'C2')).toContain(S.BUDGET_REFUSAL.zero);
     expect(entry(html, 'C3')).toContain(S.BUDGET_REFUSAL.negative);
     for (const r of ['C2', 'C3']) expect(entry(html, r)).not.toContain('Aperçu du report');
@@ -133,11 +133,11 @@ describe('aperçu du report au budget', () => {
     calls.length = 0;
     const html = preview(method({ currency: 'CHF' }));
     expect(html).toContain('Changement C1 : T c1');
-    expect(html).toContain('Montant prévu : 1 000 CHF');
+    expect(html).toContain('Montant prévu : 1 000,00 CHF');
     expect(html).toContain('aucun autre montant');
     expect(html).not.toContain('<select');
     expect(html).toContain('Confirmer le report au budget');
-    expect(html).toContain('Enveloppe : 10 000 CHF → 11 000 CHF');
+    expect(html).toContain('Enveloppe : 10 000,00 CHF → 11 000,00 CHF');
     // L'aperçu ne lit rien (ni le budget ni la fiche du projet) : aucun appel.
     expect(calls).toEqual([]);
   });

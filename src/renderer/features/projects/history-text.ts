@@ -24,8 +24,8 @@ export const ACTION_LABELS: Record<string, string> = {
   // Décision locale remplacée par celle du point : la proposition revient « en attente » (K-15, MC18-R-3).
   reset_from_point: 'décision remise en attente (décision reçue du point)',
   role_assigned: 'rôle de projet (attribution ou retrait)',
-  migrated: 'migration de méthode',
-  migration_reverted: 'annulation de migration',
+  migrated: 'changement de version de la méthode',
+  migration_reverted: 'annulation du changement de version',
   left_behind_decided: 'élément resté derrière le projet tranché',
   'imports.reverted': 'annulation d’import',
   milestone_decided: 'décision de jalon',
@@ -217,7 +217,7 @@ export function describeItemEvent(ev: HistoryEvent, type: ObjectTypeDef | undefi
     case 'migration_reverted': {
       const d = ev.data as { fromVersion?: string; toVersion?: string } | null;
       const what = ev.changes.map((c) => `${label(c.field)} : ${value(c.field, c.before)} → ${value(c.field, c.after)}`).join(' ; ');
-      return `${ev.action === 'migrated' ? `Migration ${d?.fromVersion ?? ''} → ${d?.toVersion ?? ''}` : 'Annulation de migration'}${what ? ` (${what})` : ''}`;
+      return `${ev.action === 'migrated' ? `Changement de version ${d?.fromVersion ?? ''} → ${d?.toVersion ?? ''}` : 'Annulation du changement de version'}${what ? ` (${what})` : ''}`;
     }
     default:
       return ev.action;

@@ -51,7 +51,7 @@ export const DATA_CLASSES: readonly DataClassDefinition[] = [
     label: 'Personnes',
     noun: 'personnes',
     description:
-      'les noms saisis dans les champs « personne » des éléments envoyés (responsable, demandeur…). Décochée, cette case ne retire que ces champs : un nom écrit dans le titre d’un élément part toujours (le titre fait partie du minimum), et un nom écrit dans un texte long part si « Textes longs » est coché',
+      'les noms saisis dans les champs « personne » des éléments envoyés (responsable, demandeur…). Décochée, cette case ne retire que ces champs. Un nom écrit dans le titre d’un élément part toujours : le titre fait partie du minimum. Un nom écrit dans un texte long part si « Textes longs » est coché',
   },
   {
     key: 'project.amounts',

@@ -250,7 +250,7 @@ describe('CH-RD-M étape 3 : version éligible d’un projet existant', () => {
     expect(followUpgradeHint).toBeTypeOf('function');
     const publiee = followUpgradeHint!(p130(), [p100(), p130(), p140()], []);
     expect(publiee).toBe(
-      'La version 1.4.0 de cette méthode a un type « Réserve » : changez de version depuis la rubrique « Fiche projet », section « Version de la méthode », bouton « Examiner la migration vers 1.4.0 », pour suivre vos réserves.',
+      'La version 1.4.0 de cette méthode a un type « Réserve » : changez de version depuis la rubrique « Fiche projet », section « Version de la méthode », bouton « Examiner le passage à la version 1.4.0 », pour suivre vos réserves.',
     );
     // Publiée d'abord, même si la bibliothèque en a une.
     expect(followUpgradeHint!(e220(), [e220(), e230()], [e230()])).toContain('La version 2.3.0 de cette méthode');

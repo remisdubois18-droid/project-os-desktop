@@ -55,7 +55,10 @@ describe('SM-13 (12) : un seul lecteur', () => {
     passe('src/backend/modules/core/methods.ts', /this\.draftStructure\(/, 2);
     passe('src/backend/modules/core/methods.ts', /\bvalidateMethodDraft\(/);
     passe('src/backend/modules/core/methods.ts', /\bvalidateMethodDefinition\(/, 3);
-    passe('src/backend/modules/core/methods.ts', /\bminimalForm\(/);
+    // STU-05 : les écritures d'un brouillon et la publication passent par la conversion au format 2, qui appelle le lecteur.
+    passe('src/backend/modules/core/methods.ts', /\btoFormat2\(/, 3);
+    passe('src/core/domain/method-convert.ts', /\bminimalForm\(/);
+    passe('src/core/domain/method-convert.ts', /\breadDeclared\(/);
     passe('src/backend/modules/core/methods.ts', /\bstoredFormatRefusal\(/);
     passe('src/backend/modules/core/methods.ts', /formatVersion: METHOD_FORMAT_VERSION\b/);
     // `core/projects.ts` : son appel lisait la méthode d'une copie partielle, retirée avec le mode équipe (D-313).

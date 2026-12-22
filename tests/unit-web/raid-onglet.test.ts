@@ -97,8 +97,9 @@ describe('onglet RAID', () => {
   it('avec le droit : criticité et niveau du registre (aucune seconde règle)', () => {
     state.query.data = { status: 'ready', register: { configured: true, issues: [], types: [], typeKey: null, scope: 'all', rows: [], matrix: null, legend: [], explanations: [], treatmentColumns: [], ownerLabel: null, scoreLabel: 'Criticité' }, rows: new Map(), scoreLabel: 'Criticité', scores: new Map([['id-RQ-1', 9]]), levels: new Map([['id-RQ-1', { key: 'eleve', label: 'Élevé', color: '#ea580c' }]]) };
     const h = html();
-    expect(h).toContain('>Criticité<');
-    expect(h).toContain('>Niveau<');
+    // ERG-12 : la criticité est dite avec le niveau tant que sa colonne n'est pas affichée ; elle reste au choix.
+    expect(h).not.toContain('<th scope="col">Criticité</th>');
+    expect(h).toContain('<th scope="col">Niveau</th>');
     expect(h).toContain('data-level="eleve"');
     expect(h).not.toContain('Votre compte ne peut pas lire');
   });
@@ -120,10 +121,19 @@ describe('onglet RAID', () => {
     expect(h).toContain('data-risks="matrice"');
     // La case ne compte que les risques affichés par la liste : « id-absent » n'est pas une ligne de la section.
     expect(h).toContain('data-count="1"');
-    expect(h).toContain('>Probabilité<');
-    expect(h).toContain('>Mesures<');
-    expect(h).toContain('Relance hebdomadaire');
+    // ERG-12 : cinq colonnes à l'ouverture ; la probabilité et les mesures se cochent (et se lisent dans la fiche du risque).
+    expect(h).toMatch(/Colonnes affichées \(5 sur \d+\)/);
+    expect(h).not.toContain('<th scope="col">Probabilité</th>');
+    for (const label of ['Probabilité', 'Mesures']) expect(h).toMatch(new RegExp(`<label><input type="checkbox"/> ${label}</label>`));
     expect(h).toContain('La matrice et la liste portent sur les mêmes risques');
+    // Colonne « Mesures » choisie sur ce poste : sa valeur est lue dans le tableau.
+    expect(h).not.toContain('Relance hebdomadaire');
+    vi.stubGlobal('window', { localStorage: { getItem: () => JSON.stringify({ 'field:mesures': true, probability: true }) } });
+    const chosen = html();
+    vi.unstubAllGlobals();
+    expect(chosen).toContain('<th scope="col">Probabilité</th>');
+    expect(chosen).toContain('<th scope="col">Mesures</th>');
+    expect(chosen).toContain('Relance hebdomadaire');
   });
 
   it('loadRiskLevels : réponse vide = « denied », sans autre appel', async () => {

@@ -67,6 +67,8 @@ export interface SearchRawRow {
   /** Carte, réunion, carte du commentaire ou de la case, ou document de la version ; `null` pour un projet. */
   itemId: string | null;
   projectName: string;
+  /** Code du projet, absent s'il n'en a pas (RCD-19) ; jamais posé sur une ligne « projet ». */
+  projectCode?: string;
   /** Nom du projet, titre de la carte ou de la réunion ; pour un commentaire ou une case, titre de sa carte. */
   title: string;
   ref: string;
@@ -97,6 +99,8 @@ export interface SearchHit {
   itemId: string | null;
   /** Nom du projet ; `null` quand le compte ne le lit pas. */
   projectName: string | null;
+  /** Code du projet, écrit devant la référence (RCD-19) ; absent s'il n'en a pas. */
+  projectCode?: string;
   title: string;
   ref: string;
   typeLabel: string;

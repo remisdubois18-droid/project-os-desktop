@@ -111,7 +111,7 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await expect(mess.locator('[data-portfolio-link="milestone"]')).toContainText('Date dépassée');
   await expect(page.locator('[data-total="lateMilestones"]')).toContainText('Messagerie');
   await expect(mess.locator('[data-portfolio-link="dependencies"]')).toContainText('⚠ 1');
-  await expect(infra.locator('[data-portfolio-link="budget"]')).toContainText('Prévu 0 €');
+  await expect(infra.locator('[data-portfolio-link="budget"]')).toContainText('Prévu 0,00 €');
   await expect(page.locator('[data-total="dependencyConflicts"]')).toContainText('1');
   await expect(page.locator('[data-total="dependencyConflicts"]')).toContainText('Dépendances (« dépend de »)');
   await shot(page, 'f02-portefeuille');

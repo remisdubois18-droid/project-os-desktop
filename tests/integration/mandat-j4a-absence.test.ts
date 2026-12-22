@@ -226,7 +226,7 @@ describe('j4a — absence datée du titulaire, poste seul', () => {
       'Le rôle « Chef de projet » n’est attribué à personne : attribuez-le avant de déclarer l’absence de son titulaire.',
     );
     expect((await refus(id, () => app.call('phases.assignRole', { projectId: id, roleKey: 'inconnu', person: 'Claire', absence: { ...ABS, ...RELEVE } } as never))).message).toBe(
-      'Rôle inconnu pour la méthode du projet : inconnu.',
+      'Ce rôle n’existe pas dans la méthode du projet.',
     );
     expect((await refus(id, () => absent(id, ABS, 'Paul Durand'))).message).toBe(
       'L’absence se déclare pour la personne qui tient le rôle « Responsable du budget » (Marie Martin) ; changez d’abord l’attribution.',
