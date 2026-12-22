@@ -116,21 +116,32 @@ export function workspacePaths(directory: string) {
   };
 }
 
+/** Suite proposée quand un fichier de l'espace manque ou est abîmé (FSE-14, audit du 21/12/2026). */
+const MISSING_FILE_NEXT_STEP = 'Si vous l’avez déplacé, remettez-le dans ce dossier. Sinon, utilisez « Restaurer une sauvegarde… ».';
+
+/** Refus d'ouverture dont l'issue est une sauvegarde : `restore` fait proposer le geste à l'accueil. */
+const needsRestore = (message: string, directory: string, file: string) => new PosError('WORKSPACE_INVALID', message, { directory, file, restore: true });
+
 export function readManifest(directory: string): WorkspaceManifest {
   const p = workspacePaths(directory);
   if (!existsSync(p.manifest)) {
-    throw new PosError('WORKSPACE_INVALID', 'Ce dossier ne contient pas d’espace de travail Project OS.', { directory });
+    // Données présentes : c'est bien un espace, il lui manque un fichier ; le dire au lieu de nier l'espace.
+    if (existsSync(p.db)) {
+      throw needsRestore(`Il manque un fichier dans le dossier de cet espace : « ${MANIFEST_FILE} ». Vos données y sont toujours, mais l’espace ne peut pas s’ouvrir sans lui. ${MISSING_FILE_NEXT_STEP}`, directory, MANIFEST_FILE);
+    }
+    throw new PosError('WORKSPACE_INVALID', 'Ce dossier ne contient pas d’espace de travail Project OS. Choisissez le dossier de l’espace lui-même, pas celui qui le contient.', { directory });
   }
+  const damaged = () => needsRestore(`Le fichier « ${MANIFEST_FILE} » de cet espace est abîmé : l’espace ne peut pas s’ouvrir. Utilisez « Restaurer une sauvegarde… ».`, directory, MANIFEST_FILE);
   let raw: unknown;
   try {
     raw = JSON.parse(readFileSync(p.manifest, 'utf8'));
-  } catch {
-    throw new PosError('WORKSPACE_INVALID', 'Le manifeste de l’espace est illisible.', { directory });
+  } catch (e) {
+    // Lecture refusée par le système (droits, fichier retenu) : ce n'est pas un fichier abîmé, la cause est dite par l'ouverture.
+    if (!(e instanceof SyntaxError)) throw e;
+    throw damaged();
   }
   const parsed = ManifestSchema.safeParse(raw);
-  if (!parsed.success) {
-    throw new PosError('WORKSPACE_INVALID', 'Le manifeste de l’espace n’est pas reconnu.', { directory });
-  }
+  if (!parsed.success) throw damaged();
   if (parsed.data.formatVersion > WORKSPACE_FORMAT_VERSION) {
     throw new PosError(
       'WORKSPACE_TOO_NEW',
@@ -139,7 +150,7 @@ export function readManifest(directory: string): WorkspaceManifest {
     );
   }
   if (!existsSync(p.db)) {
-    throw new PosError('WORKSPACE_INVALID', 'La base de données de l’espace est introuvable.', { directory });
+    throw needsRestore(`Il manque le fichier des données de cet espace : « ${DB_FILE} ». Sans lui, vos projets ne peuvent pas être lus. ${MISSING_FILE_NEXT_STEP}`, directory, DB_FILE);
   }
   return parsed.data;
 }

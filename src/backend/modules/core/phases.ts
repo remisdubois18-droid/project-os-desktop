@@ -655,7 +655,7 @@ export class PhaseService {
       if (raw !== null && params.accountId) {
         throw new PosError('VALIDATION', `Compte inconnu dans cet espace : ${params.accountId}.`);
       }
-      if (!role && (raw !== null || !before)) throw new PosError('VALIDATION', `Rôle inconnu pour la méthode du projet : ${params.roleKey}.`);
+      if (!role && (raw !== null || !before)) throw new PosError('VALIDATION', 'Ce rôle n’existe pas dans la méthode du projet.', { roleKey: params.roleKey });
       const label = role?.label ?? before!.label;
       // D-328 : la personne du rôle est une fiche de la liste des personnes (comme un champ « personne », D-319).
       const person = raw === null ? null : settleRolePerson(this.s, raw, `Rôle « ${label} »`);
@@ -766,11 +766,11 @@ export class PhaseService {
       if (refused) throw new PosError('VALIDATION', refused);
       // Relevé (jalons-suites) : celui calculé ici ; jamais pris de l'appelant.
       if (!record) {
-        if (!methodLabel) throw new PosError('VALIDATION', `Rôle inconnu pour la méthode du projet : ${roleKey}.`);
+        if (!methodLabel) throw new PosError('VALIDATION', 'Ce rôle n’existe pas dans la méthode du projet.', { roleKey });
         throw new PosError('VALIDATION', `Le rôle « ${methodLabel} » n’est attribué à personne : attribuez-le avant de déclarer l’absence de son titulaire.`);
       }
       const { holder, delegates } = record;
-      if (!methodLabel) throw new PosError('VALIDATION', `Rôle inconnu pour la méthode du projet : ${roleKey}.`);
+      if (!methodLabel) throw new PosError('VALIDATION', 'Ce rôle n’existe pas dans la méthode du projet.', { roleKey });
       const current = held[roleKey] ?? null;
       if (!current) throw new PosError('VALIDATION', `Le rôle « ${methodLabel} » n’est attribué à personne : attribuez-le avant de déclarer l’absence de son titulaire.`);
       // Titulaire envoyé par l'appelant (forme d'avant) : comparé au titulaire actuel, comme avant.
@@ -876,7 +876,7 @@ export class PhaseService {
       this.s.projects.assertWritable(project);
       const def = this.s.projects.methodOf(project);
       const phase = def.phases.find((p) => p.key === params.phaseKey);
-      if (!phase) throw new PosError('VALIDATION', `Étape inconnue pour la méthode du projet : ${params.phaseKey}.`);
+      if (!phase) throw new PosError('VALIDATION', 'Cette étape n’existe pas dans la méthode du projet.', { phaseKey: params.phaseKey });
       if (params.plannedEnd !== null && !isIsoDate(params.plannedEnd)) throw new PosError('VALIDATION', 'Date prévue invalide.');
       this.sync(project, def);
       const row = this.rows(project.id).find((r) => r.phase_key === phase.key)!;

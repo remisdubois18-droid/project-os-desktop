@@ -115,7 +115,7 @@ test('audit du 21/12, navigation : réunion, compte rendu, budget, planning, ris
     const older = page.locator('[data-migration="anterieures"]');
     if ((await older.count()) > 0) {
       await expect(older).not.toHaveAttribute('open', '');
-      await expect(page.getByRole('button', { name: /^Examiner la migration vers / }).first()).toBeHidden();
+      await expect(page.getByRole('button', { name: /^Examiner le passage à la version / }).first()).toBeHidden();
     }
     await ongletProjet(page, 'Budget', { exact: true });
     await expect(resume).toContainText(/Reste disponible\s30\s000\s€/);

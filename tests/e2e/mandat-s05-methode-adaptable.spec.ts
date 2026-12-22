@@ -455,13 +455,13 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     etat.avantB = await instantane(page, b.id);
     await ouvrirProjet(page, 'Square des Tilleuls');
     await ongletProjet(page, 'Fiche projet');
-    await page.getByRole('button', { name: 'Examiner la migration vers 1.1.0' }).click();
+    await page.getByRole('button', { name: 'Examiner le passage à la version 1.1.0' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('Ce qui change pour ce projet');
     // « Consultation » vient après l'étape courante (Cadrage) : aucun élément nouveau ne reste derrière le projet.
     await expect(dialog).not.toContainText('Éléments nouveaux restés derrière le projet');
     expect(await instantane(page, a.id)).toEqual(avantA); // examiner n'écrit rien
-    await dialog.getByRole('button', { name: 'Migrer vers la version 1.1.0' }).click();
+    await dialog.getByRole('button', { name: 'Passer à la version 1.1.0' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByTitle(`Méthode du projet : ${NOM}, version 1.1.0.`)).toBeVisible();
 

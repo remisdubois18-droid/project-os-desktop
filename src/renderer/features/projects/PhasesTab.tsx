@@ -2,6 +2,7 @@
  * Phases et jalons (UC-09, UC-20) : phase courante, livrables attendus, prérequis contrôlés avec explications,
  * décision humaine (validation, réserves, refus, dérogation motivée) et historique des décisions.
  */
+import { WordHelp } from '../../components/word-help';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useDirtyGuard } from '../../components/leave-guard';
 import type {
@@ -382,7 +383,10 @@ function MilestonePlanning({ ctx, overview, can, reload }: { ctx: ProjectContext
   };
   return (
     <section className="card" aria-labelledby="milestone-planning-title">
-      <h2 id="milestone-planning-title">Planning des jalons</h2>
+      <div className="title-with-help">
+        <h2 id="milestone-planning-title">Planning des jalons</h2>
+        <WordHelp word="jalon" />
+      </div>
       {ctx.project.status === 'active' && can && !allowed && <NoRightNote>Vous pouvez consulter les dates prévues ; vous n’avez pas le droit de les modifier.</NoRightNote>}
       <ErrorBanner error={error} />
       <div className="table-wrap">
@@ -736,7 +740,10 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
           {phaseDef.description && <p className="muted">{phaseDef.description}</p>}
           {(phaseDef.deliverableTypes ?? []).length > 0 && (
             <>
-              <h3>Éléments attendus dans l’étape</h3>
+              <div className="title-with-help">
+                <h3>Éléments attendus dans l’étape</h3>
+                <WordHelp word="element" />
+              </div>
               {deliverables.length === 0 ? (
                 <p className="muted small">
                   Aucun élément ({(phaseDef.deliverableTypes ?? []).map((k) => findType(def, k)?.pluralLabel ?? k).join(', ')}) rattaché à cette étape pour l’instant.

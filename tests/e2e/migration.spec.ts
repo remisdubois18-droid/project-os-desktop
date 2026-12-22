@@ -47,11 +47,11 @@ test('examiner, accepter puis annuler une migration de méthode', async () => {
 
   // Examen de l'impact puis migration.
   await ongletProjet(page, 'Fiche projet');
-  await page.getByRole('button', { name: 'Examiner la migration vers 1.2.0' }).click();
+  await page.getByRole('button', { name: 'Examiner le passage à la version 1.2.0' }).click();
   await expect(dialog).toContainText('Durée (jours calendaires)');
   await expect(dialog).toContainText('Nouveau champ');
   await shot(page, '11-migration-impact');
-  await dialog.getByRole('button', { name: 'Migrer vers la version 1.2.0' }).click();
+  await dialog.getByRole('button', { name: 'Passer à la version 1.2.0' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.2.0.')).toBeVisible();
 
@@ -62,13 +62,13 @@ test('examiner, accepter puis annuler une migration de méthode', async () => {
 
   // Retour arrière : le projet revient en 1.0.0, la durée disparaît.
   await ongletProjet(page, 'Fiche projet');
-  await page.getByRole('button', { name: 'Annuler la migration' }).click();
+  await page.getByRole('button', { name: 'Annuler le changement de version' }).click();
   // W4-4 : la confirmation est la fenêtre de l'application (jamais la boîte du système).
-  await page.getByRole('dialog', { name: 'Annuler la migration ?' }).getByRole('button', { name: 'Annuler la migration' }).click();
+  await page.getByRole('dialog', { name: 'Annuler le changement de version ?' }).getByRole('button', { name: 'Annuler le changement de version' }).click();
   await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.0.0.')).toBeVisible();
   await expect(page.locator('.migration-history')).toContainText('annulée le');
   await ongletProjet(page, 'Historique');
-  await expect(page.locator('.project-history')).toContainText('migration');
+  await expect(page.locator('.project-history')).toContainText('changement de version de la méthode');
   await app.close();
 });
 
@@ -104,7 +104,7 @@ test('impact documentaire de la version cible affiché avant la migration (D-3)'
   );
   await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Fiche projet');
-  await page.getByRole('button', { name: 'Examiner la migration vers 1.1.0' }).click();
+  await page.getByRole('button', { name: 'Examiner le passage à la version 1.1.0' }).click();
   const impact = page.getByRole('dialog').locator('[data-migration="documents"]');
   await expect(impact).toContainText('Modèles de documents à revoir');
   await expect(impact).toContainText('Note de lancement');
@@ -144,14 +144,14 @@ test('usage retiré d’un type utilisé : signalé sans blocage, éléments con
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets).filter((n) => n === 'Réunions')).toHaveLength(1);
 
   await ongletProjet(page, 'Fiche projet');
-  await page.getByRole('button', { name: 'Examiner la migration vers 1.1.0' }).click();
+  await page.getByRole('button', { name: 'Examiner le passage à la version 1.1.0' }).click();
   const dialog = page.getByRole('dialog');
   const row = dialog.locator('[data-migration="trait"]');
   await expect(row).toContainText('Usage retiré : Réunion');
   await expect(row.locator('td').last()).toHaveText('1');
   await expect(dialog.locator('[data-migration="traits"]')).toContainText('ces éléments et leurs données sont conservés');
   // Rien n'est bloquant ni à confirmer : la migration est proposée directement.
-  await dialog.getByRole('button', { name: 'Migrer vers la version 1.1.0' }).click();
+  await dialog.getByRole('button', { name: 'Passer à la version 1.1.0' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByTitle('Méthode du projet : Méthode à usages, version 1.1.0.')).toBeVisible();
 

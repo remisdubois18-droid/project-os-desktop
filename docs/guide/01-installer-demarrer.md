@@ -32,10 +32,10 @@ Au premier lancement, l’écran d’accueil s’affiche avec le bouton **Créer
 Renseignez **Nom de l’espace** et **Votre nom** : écrivez votre prénom et votre nom tels que vos collègues les
 connaissent ; ils disent qui a fait quoi dans l’historique et dans les fichiers que vous échangez (modifiable plus tard par
 « Modifier mon nom »). Choisissez aussi le **Mot de passe de l’espace** et retapez-le dans **Confirmer le mot de passe**
-(sans lui, aucune récupération n’est possible), puis cliquez **Créer l’espace**. Un dossier est proposé d’office pour
+(notez-le sur papier : personne ne pourra le retrouver), puis cliquez **Créer l’espace**. Un dossier est proposé d’office pour
 ranger l’espace ; pour le changer, ouvrez **Changer l’emplacement** (replié), qui montre **Dossier de l’espace** et la
 case **Se souvenir sur ce poste**, décochée par défaut. Vous changez de poste et vous avez une sauvegarde ? Le lien
-**Restaurer une sauvegarde…**, sous la carte, reprend vos projets. Le mot de passe fait au moins **12 caractères** ; un mot de passe
+**Restaurer une sauvegarde…**, sous la carte, reprend vos projets. Le mot de passe fait au moins **12 caractères**, comptés pendant la saisie (« 5 caractères sur 12 ») ; un mot de passe
 trop courant (« motdepasse2024 », « azertyuiop12 », une suite du clavier) est refusé, et un indicateur dit sa
 robustesse : une **phrase de quatre mots** sans lien entre eux (« girafe cartable orage velours ») est la plus simple à
 retenir et la plus difficile à deviner. À côté de la case **Se souvenir sur ce poste**, l’écran dit comment la clé de
@@ -252,7 +252,7 @@ Les éléments trouvés apparaissent ensuite, rangés par famille —
    remplir plus tard dans la **Fiche projet**. **Paramètres avancés** garde le **Code du projet** et la **Version de la
    méthode**.
 5. **Créer le projet**. Le projet s’ouvre sur son **Tableau de bord** ; un badge rappelle la méthode et sa version (par
-   exemple « Méthode simple · v1.10.0 »). Le projet reste sur cette version tant que vous n’acceptez pas une migration.
+   exemple « Méthode simple · v1.10.0 »). Le projet reste sur cette version tant que vous n’acceptez pas un changement de version.
    Tant que le projet est vide, le tableau de bord propose **Commencez par** : ajouter un premier élément, planifier
    une réunion, compléter la fiche du projet.
 

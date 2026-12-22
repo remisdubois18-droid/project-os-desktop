@@ -198,7 +198,7 @@ describe('modèles (UC-23, UC-24)', () => {
     const draft = t2.versions[1]!;
     await expect(app.call('documents.publishTemplateVersion', { versionId: draft.id })).rejects.toMatchObject({
       code: 'VALIDATION',
-      message: expect.stringContaining('3 problèmes de correspondance avec la méthode test.documents 1.1.0'),
+      message: expect.stringContaining('3 problèmes de correspondance avec la méthode « Méthode de test documentaire » (version 1.1.0)'),
     });
     // Correction humaine en appliquant les suggestions, puis retrait du champ supprimé du modèle… ici : relié au nom du projet.
     const fixed = draft.bindings.map((b) =>
@@ -586,11 +586,11 @@ describe('bibliothèque générique, association facultative, personnalisation, 
     const t = await publishedTemplate();
     expect((await app.call('documents.getTemplate', { templateId: t.id })).catalogNotices).toEqual([]);
     await app.call('methods.importDefinition', { definition: noteMethod('1.1.0') });
-    expect((await app.call('documents.getTemplate', { templateId: t.id })).catalogNotices).toEqual([expect.stringContaining('Publié pour la méthode test.documents 1.0.0 ; la version 1.1.0 existe')]);
+    expect((await app.call('documents.getTemplate', { templateId: t.id })).catalogNotices).toEqual([expect.stringContaining('Publié pour la version 1.0.0 de la méthode « Méthode de test documentaire ». La version 1.1.0 existe')]);
     await app.call('methods.deprecate', { key: NOTE_METHOD_KEY, version: '1.0.0', reason: 'Remplacée' });
     await app.call('methods.deprecate', { key: NOTE_METHOD_KEY, version: '1.1.0', reason: 'Retirée' });
     const after = await app.call('documents.getTemplate', { templateId: t.id });
-    expect(after.catalogNotices[0]).toContain('retirée du catalogue');
+    expect(after.catalogNotices[0]).toContain('est archivée');
     expect(after.versions).toEqual(t.versions);
     expect(await app.call('documents.listTemplates')).toHaveLength(1);
   });

@@ -70,7 +70,7 @@ describe('Aide : « Pour commencer »', () => {
   const html = render();
   it('cite les cinq parties et le menu du projet, plus de synchronisation entre postes', () => {
     for (const partie of ['Ma journée', 'Portefeuille', 'Projet', 'Studio', 'Paramètres']) expect(html).toContain(`« ${partie} »`);
-    expect(html).toContain('dans un projet, il montre huit espaces');
+    expect(html).toContain('Pour un projet ouvert, il montre huit espaces');
     expect(html).not.toContain('Personnaliser le menu');
     expect(html).not.toMatch(/synchronis/i);
     expect(html).not.toContain('Deux modèles');

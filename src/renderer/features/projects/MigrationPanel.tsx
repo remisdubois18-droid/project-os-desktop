@@ -5,6 +5,7 @@
  * `derivedFromKey`) sont proposées comme les autres versions ; jamais le retour vers un ancêtre. La disposition personnelle
  * du tableau de bord (rangée par clé de méthode) est reprise pour la copie si aucun projet ne l'utilise encore (stu-T4-c).
  */
+import { WordHelp } from '../../components/word-help';
 import { useMemo, useState } from 'react';
 import type { LeftBehindDecision, LeftBehindItem, LeftBehindRecord, MethodVersionSummary, MigrationPlan, Project } from '../../../core/contracts/entities';
 import { diffMethods } from '../../../core/domain/method-diff';
@@ -92,7 +93,7 @@ export function MigrationBlocking({ blocking }: { blocking: string[] }) {
       {impossibles.length > 0 && (
         <>
           <p className="banner banner-warning" role="note">
-            <strong>Migration impossible en l’état :</strong>
+            <strong>Changement impossible en l’état :</strong>
           </p>
           {liste(impossibles)}
         </>
@@ -100,7 +101,7 @@ export function MigrationBlocking({ blocking }: { blocking: string[] }) {
       {aFaire.length > 0 && (
         <>
           <p className="banner banner-info" role="note">
-            <strong>Avant de migrer, il reste à faire :</strong>
+            <strong>Avant de changer de version, il reste à faire :</strong>
           </p>
           {liste(aFaire)}
         </>
@@ -171,7 +172,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
     setError(null);
     try {
       await call('projects.migrate', { id: project.id, rev: project.rev, toVersion, ...keyParam, stateMappings: effective, acceptDataLoss: acceptLoss, ...(p?.leftBehind?.length ? { resolutions: resolutionsOf(choices, p.leftBehind) } : {}) });
-      toast.success(switching ? `Projet passé à « ${target.name} » v${toVersion}` : `Projet migré vers la version ${toVersion}`);
+      toast.success(switching ? `Projet passé à « ${target.name} » v${toVersion}` : `Projet passé à la version ${toVersion}`);
       if (dashboardToCarry && prefs) {
         // Le passage est fait : un échec ici ne l'annule pas, il est seulement signalé.
         const seen = `${dashboardToCarry.seenMethodVersion}+reprise`.slice(0, 40);
@@ -192,14 +193,14 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
 
   return (
     <Modal
-      title={switching ? `Changement de méthode vers « ${target.name} » v${toVersion}` : `Migration vers la version ${toVersion}`}
+      title={switching ? `Changement de méthode vers « ${target.name} » v${toVersion}` : `Passage à la version ${toVersion}`}
       onClose={onClose}
       wide
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
           <Button variant="primary" disabled={busy || !p || p.blocking.length > 0 || unchosen || (p.dataLoss.length > 0 && !acceptLoss)} onClick={() => void migrate()}>
-            {switching ? `Passer à « ${target.name} » v${toVersion}` : `Migrer vers la version ${toVersion}`}
+            {switching ? `Passer à « ${target.name} » v${toVersion}` : `Passer à la version ${toVersion}`}
           </Button>
         </>
       }
@@ -396,7 +397,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
           )}
           {p.ruleViolations.length > 0 && (
             <>
-              <h3>Éléments à corriger après migration</h3>
+              <h3>Éléments à corriger après le changement</h3>
               <p className="muted small">Ils ne respecteront pas un contrôle bloquant de la nouvelle version : leur prochaine modification exigera une correction.</p>
               <ul className="reasons">
                 {p.ruleViolations.map((v) => (
@@ -490,12 +491,12 @@ export function VersionTarget({ version: m, newer, onExamine }: { version: Metho
       Version {m.version} {newer ? <Badge tone="info">plus récente</Badge> : <Badge>antérieure</Badge>}
       {/* STU-01 : une version venue d'un fichier le dit avant toute migration (son contenu n'a pas été écrit dans cet espace). */}
       {m.origin === 'imported' && !isLibraryKey(m.key) && (
-        <Badge tone="warning" title="Cette version a été importée depuis un fichier de méthode : vérifiez d’où il vient avant de migrer.">
+        <Badge tone="warning" title="Cette version a été importée depuis un fichier de méthode : vérifiez d’où il vient avant de changer de version.">
           importée d’un fichier
         </Badge>
       )}
       <Button size="sm" onClick={onExamine}>
-        Examiner la migration vers {m.version}
+        Examiner le passage à la version {m.version}
       </Button>
     </li>
   );
@@ -541,7 +542,7 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
 
   const revert = async (migrationId: string, from: string, fromName: string | null) => {
     const what = fromName ? `à « ${fromName} » v${from}` : `à la version ${from} de la méthode`;
-    if (!(await askConfirm({ title: 'Annuler la migration ?', message: `Revenir ${what} ? Les éléments reprendront leurs valeurs d’avant la migration.`, confirmLabel: 'Annuler la migration', cancelLabel: 'Garder' }))) return;
+    if (!(await askConfirm({ title: 'Annuler le changement de version ?', message: `Revenir ${what} ? Les éléments reprendront leurs valeurs d’avant ce changement.`, confirmLabel: 'Annuler le changement de version', cancelLabel: 'Garder' }))) return;
     setError(null);
     try {
       await call('projects.revertMigration', { id: project.id, rev: project.rev, migrationId });
@@ -553,7 +554,10 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
 
   return (
     <section className="card migration-panel" aria-labelledby="method-version-title">
-      <h2 id="method-version-title">Version de la méthode</h2>
+      <div className="title-with-help">
+        <h2 id="method-version-title">Version de la méthode</h2>
+        <WordHelp word="changement-version" />
+      </div>
       <ErrorBanner error={error} />
       <p>
         {methodName} <Badge>v{project.methodVersion}</Badge>
@@ -603,7 +607,7 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
           <h3>Changer pour une copie de cette méthode</h3>
           <p className="small muted">
             Copies faites dans cet espace à partir de la méthode du projet, éventuellement retouchées : le projet peut y passer en gardant ses
-            éléments. Le retour vers la méthode d’origine se fait seulement par « Annuler la migration », tant que rien n’a changé.
+            éléments. Le retour vers la méthode d’origine se fait seulement par « Annuler le changement de version », tant que rien n’a changé.
           </p>
           <ul className="migration-targets" aria-label="Copies de la méthode du projet">
             {copies.map((m) => (
@@ -619,7 +623,7 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
       )}
       {migrations.data && migrations.data.length > 0 && (
         <>
-          <h3>Migrations</h3>
+          <h3>Changements de version</h3>
           <ul className="migration-history">
             {migrations.data.map((m) => (
               <li key={m.id}>
@@ -629,7 +633,7 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
                 {!m.revertible && !m.revertedAt && <span className="muted"> · retour impossible : le projet a changé depuis</span>}
                 {m.revertible && (
                   <Button size="sm" variant="ghost" onClick={() => void revert(m.id, m.fromVersion, m.fromKey !== m.toKey ? nameOf(m.fromKey) : null)}>
-                    Annuler la migration
+                    Annuler le changement de version
                   </Button>
                 )}
               </li>

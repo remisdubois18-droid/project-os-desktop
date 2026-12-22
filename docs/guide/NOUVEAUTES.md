@@ -407,6 +407,20 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   à comparer est vide, ou qui lit et vise la même question, est signalée sous la règle.
 - Page d’une méthode : un résumé et un seul bouton principal en tête (« Utiliser pour un projet »), les versions dans un
   tableau replié, les parties repliées avec leur nombre, et les noms internes rangés sous « Détails techniques ».
+- Messages d’erreur : quand Windows, un antivirus ou un lecteur réseau refuse l’accès à un fichier, Project OS dit la cause et
+  quoi vérifier, au lieu d’« Erreur interne inattendue ».
+- Sauvegarde abîmée ou copiée à moitié : le message le dit, au lieu d’accuser le mot de passe. Sur une clé USB au format FAT32,
+  un fichier de 4 Go ou plus est expliqué, avec les supports qui conviennent.
+- Ouverture d’un espace : s’il manque un fichier dans son dossier, l’accueil dit lequel et propose « Restaurer une
+  sauvegarde… ». La demande de mot de passe nomme l’espace ; son dossier est sous « Détails ».
+- Mot de passe : pendant la saisie, l’écran compte les caractères (« 5 caractères sur 12 ») au lieu d’afficher « Refusé ».
+- Fiche projet : « migration » s’appelle maintenant « changement de version » (« Examiner le passage à la version… », « Annuler le
+  changement de version »).
+- Mots du métier : un petit « ? » explique « jalon », « registre », « criticité », « publier », « élément » et « changement de
+  version ». Dans le menu du projet, une bulle d’aide explique « RAID ».
+- Modèles de documents : les problèmes de correspondance citent les noms affichés. Les noms internes sont sous « Détails ».
+- Méthodes et éléments réutilisables : une phrase de description, la suite sous « En savoir plus ». Les phrases trop longues des
+  pages les plus utilisées ont été raccourcies.
 - Moteur d'affichage mis à jour (Electron 44.13.3) : un correctif de sécurité de plus dans la lecture des vidéos
   (format Ogg).
 - « Aide > À propos » : la date de la construction est celle de la version du code dont elle vient (et non plus l'heure

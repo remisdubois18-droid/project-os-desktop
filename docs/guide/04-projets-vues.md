@@ -938,7 +938,7 @@ Calendrier ni dans le Planning. **Cela va avec ce que dit la section précédent
 
 **Le responsable.** Le responsable est un nom libre.
 
-**Un tableau déjà créé.** Il reste en version 1.0.0 (sans ces champs) tant que vous n'acceptez pas la migration : « Fiche projet »,
+**Un tableau déjà créé.** Il reste en version 1.0.0 (sans ces champs) tant que vous n’acceptez pas le changement de version : « Fiche projet »,
 **Version de la méthode**. L'examen annonce « aucune valeur retirée » ; le retour à la 1.0.0 est possible, mais une fois des dates saisies
 il retirerait ces valeurs et le dit avant d'agir.
 
@@ -1312,7 +1312,7 @@ bord plus long qu’une page continue sur les pages suivantes. L’impression ne
 ## Fiche projet et historique
 
 La rubrique **Fiche projet** regroupe les informations du projet (code, objectif, dates…), éventuellement en sections, et
-les commandes de migration, de clôture et de suppression. La rubrique **Historique** retrace chaque modification avec son auteur ; cet historique
+les commandes de changement de version, de clôture et de suppression. La rubrique **Historique** retrace chaque modification avec son auteur ; cet historique
 est conservé après redémarrage. Dans l’Historique, la case **Commentaires uniquement** n’affiche que les commentaires et le bouton
 **Afficher plus** lit plus loin dans le passé (voir le guide de l’historique).
 

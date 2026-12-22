@@ -1062,14 +1062,15 @@ describe.each(PLATFORMS)('import d’un document sans lien — %s', (_label, fla
         await nothingImported(avant, { path: file, word: 'motsain' });
       });
 
-      it(`modèle sous la racine, ouverture qui lève ${code} : l’erreur reste relancée (« Erreur interne inattendue », défaut connu, point ouvert à ORCH 1)`, async () => {
+      it(`modèle sous la racine, ouverture qui lève ${code} : code STORAGE et cause dite (FSE-03, audit du 21/12/2026), rien d’importé`, async () => {
         const depot = depotDocuments();
         const file = make(join(depot, 'modele.docx'), 'motmodele');
         arm(file);
         hook.openError = code;
         const e = await rejected(app.call('documents.importTemplate', { sourcePath: file, name: 'Modèle', metadata: 'keep' }));
-        expect(e).toMatchObject({ code: 'INTERNAL' });
-        expect(e!.message).toContain('Erreur interne inattendue');
+        expect(e).toMatchObject({ code: 'STORAGE', details: { systemCode: code } });
+        expect(e!.message).toContain(code === 'EBUSY' ? 'autre programme' : 'refusé l’accès');
+        expect(e!.message).not.toContain('modele.docx');
         expect(await app.call('documents.listTemplates', {})).toEqual([]);
       });
     }

@@ -576,7 +576,7 @@ describe('CH-RD-M : avis non modal d’une méthode non éligible', () => {
     };
   };
 
-  it('version éligible publiée dans l’espace : la version, le type et le geste exact (« Fiche projet », « Examiner la migration vers 1.4.0 »)', async () => {
+  it('version éligible publiée dans l’espace : la version, le type et le geste exact (« Fiche projet », « Examiner le passage à la version 1.4.0 »)', async () => {
     const r = reader(
       [
         { key: 'builtin.phases', version: '1.4.0', status: 'published' },
@@ -588,14 +588,14 @@ describe('CH-RD-M : avis non modal d’une méthode non éligible', () => {
     );
     const hint = await rf.readUpgradeHint(p130, r.read);
     expect(hint).toBe(
-      'La version 1.4.0 de cette méthode a un type « Réserve » : changez de version depuis la rubrique « Fiche projet », section « Version de la méthode », bouton « Examiner la migration vers 1.4.0 », pour suivre vos réserves.',
+      'La version 1.4.0 de cette méthode a un type « Réserve » : changez de version depuis la rubrique « Fiche projet », section « Version de la méthode », bouton « Examiner le passage à la version 1.4.0 », pour suivre vos réserves.',
     );
     // Seules les versions plus récentes de la même clé sont lues.
     expect(r.calls).toEqual(['methods.list', 'methods.get builtin.phases@1.4.0']);
     const html = renderToStaticMarkup(createElement(rf.FollowNotice, { notice: NO_RESERVE_TYPE, hint, onClose: () => undefined }));
     expect(html).toContain('data-reserve-follow="avis"');
     expect(html).toContain(`Réserves non suivies une à une. ${NO_RESERVE_TYPE}`);
-    expect(html).toContain('Examiner la migration vers 1.4.0');
+    expect(html).toContain('Examiner le passage à la version 1.4.0');
     expect(html).toContain('Fermer l’avis');
   });
 

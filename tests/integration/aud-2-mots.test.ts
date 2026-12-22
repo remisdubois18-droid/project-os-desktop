@@ -59,7 +59,7 @@ describe('AUD-2 : accord des nombres dans les phrases du serveur', () => {
     const loss = await app
       .call('projects.migrate', { id: x.id, rev, toVersion: '1.1.0', stateMappings: { action: { bloquee: 'a_faire' } } })
       .catch((e: { message: string }) => e);
-    expect((loss as { message: string }).message).toContain('Cette migration supprime 1 valeur :');
+    expect((loss as { message: string }).message).toContain('Ce changement de version supprime 1 valeur :');
     expect((loss as { message: string }).message).not.toMatch(PARENTHESIS_PLURAL);
     expect((loss as { message: string }).message).toContain('(elle reste dans l’historique)');
     expect((loss as { message: string }).message).not.toContain('elles restent');
@@ -72,7 +72,7 @@ describe('AUD-2 : accord des nombres dans les phrases du serveur', () => {
     const loss = await app
       .call('projects.migrate', { id: x.id, rev, toVersion: '1.1.0', stateMappings: { action: { bloquee: 'a_faire' } } })
       .catch((e: { message: string }) => e);
-    expect((loss as { message: string }).message).toContain('Cette migration supprime 2 valeurs :');
+    expect((loss as { message: string }).message).toContain('Ce changement de version supprime 2 valeurs :');
     expect((loss as { message: string }).message).toContain('(elles restent dans l’historique)');
     expect((loss as { message: string }).message).not.toContain('elle reste');
   });

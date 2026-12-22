@@ -151,13 +151,13 @@ Management de projet, Scrum, Kanban, Cycle en V, Services et changements) et 1.3
 Équipes d’équipes agiles, Hybride) : vous les ajoutez à l’espace par **Méthodes prêtes à l’emploi…**, jamais
 d’office. Un projet existant garde sa version : s’il est en cours, l’avis le dit, avec le geste, par exemple « La version 1.4.0 de cette méthode a
 un type « Réserve » : changez de version depuis la rubrique « Fiche projet », section « Version de la méthode », bouton
-« Examiner la migration vers 1.4.0 », pour suivre vos réserves. » Si la version n’est pas encore dans l’espace, l’avis dit que
+« Examiner le passage à la version 1.4.0 », pour suivre vos réserves. » Si la version n’est pas encore dans l’espace, l’avis dit que
 vous pouvez l’ajouter depuis « Méthodes prêtes à l’emploi… ». Avec ce type, la rubrique **Recette** apparaît (réserves
 et réserves des décisions de jalon ; ni campagnes ni matrice), **Réserve** s’ajoute à « Créer un autre type d’élément », et une
 réserve **Bloquante** compte dans les blocages du tableau de bord, des rapports et du portefeuille. Une réserve ne compte pas
 dans l’**avancement** (tableau de bord, portefeuille, points d’avancement, documents) : l’action qui la lève y compte déjà ; les points déjà enregistrés gardent leurs valeurs. Un projet en cours resté en 1.3.0 de la Méthode par phases
-affiche dans « Fiche projet » « La version 1.4.0 existe… » et le bouton **Examiner la migration vers 1.4.0** ; rien ne change
-tant que personne ne migre. Une copie de la Méthode par phases faite au Studio part désormais de la 1.4.0, avec le type
+affiche dans « Fiche projet » « La version 1.4.0 existe… » et le bouton **Examiner le passage à la version 1.4.0** ; rien ne change
+tant que personne ne change de version. Une copie de la Méthode par phases faite au Studio part désormais de la 1.4.0, avec le type
 « Réserve » et le rôle « réserves ». La personne et l’échéance se
 règlent sur l’action qui lève la réserve. Le PV de mise en production créé par **Créer ce livrable** reprend ces réserves dans sa liste « réserves
 suivies » (référence, intitulé, statut ; l’action qui lève chaque réserve, son responsable et son échéance n’y sont pas encore). Si

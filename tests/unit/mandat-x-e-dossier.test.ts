@@ -129,7 +129,7 @@ describe('x-e-run — dossier d’exploitation dans « Créer ce livrable »', (
     const def = services_2_3_0 as MethodDefinition;
     const ok = propose(def).bindings;
     const bad = ok.map((b) => (b.slot === 'reserves_suivies' && b.kind === 'list' ? { ...b, columns: b.columns.map((c) => (c.column === 'action' ? { ...c, source: 'lien.inconnu.title' } : c)) } : b));
-    expect(validateBindings(bad, slots(), { def, docTypeKey: 'document' }).filter((i) => i.severity === 'error').map((i) => i.message).join(' ')).toContain('lien.inconnu.title');
+    expect(validateBindings(bad, slots(), { def, docTypeKey: 'document' }).filter((i) => i.severity === 'error').map((i) => i.detail)).toEqual(['lien.inconnu.title']);
     const reserve = sourceCatalog(def, docTypeOf(def)).lists.find((l) => l.typeKey === 'reserve')!;
     expect(reserve.columns.filter((c) => c.source.startsWith('lien.')).map((c) => c.source)).toEqual(expect.arrayContaining(['lien.action.title', 'lien.action.fields.responsable', 'lien.action.fields.echeance']));
   });
@@ -165,7 +165,7 @@ describe('x-e-run — dossier d’exploitation dans « Créer ce livrable »', (
     expect(reserve.columns.map((c) => c.source)).not.toContain('lien.action.fields.reserve_liee');
     const ok = propose(base).bindings;
     const withCol = (source: string) => ok.map((b) => (b.slot === 'reserves_suivies' && b.kind === 'list' ? { ...b, columns: b.columns.map((c) => (c.column === 'responsable' ? { ...c, source } : c)) } : b));
-    const errors = (bs: Binding[]) => validateBindings(bs, slots(), { def, docTypeKey: 'document' }).filter((i) => i.severity === 'error').map((i) => i.message).join(' ');
+    const errors = (bs: Binding[]) => validateBindings(bs, slots(), { def, docTypeKey: 'document' }).filter((i) => i.severity === 'error').map((i) => `${i.message} ${i.detail ?? ''}`).join(' ');
     expect(errors(withCol('lien.action.fields.reserve_liee'))).toContain('lien.action.fields.reserve_liee');
     // Type relié sans trait « action » (ici le type réserve lui-même, ou les décisions) : refusé comme dans le catalogue.
     expect(errors(withCol('lien.decision.title'))).toContain('lien.decision.title');

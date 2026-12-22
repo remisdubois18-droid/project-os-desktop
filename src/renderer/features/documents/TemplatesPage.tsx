@@ -120,7 +120,7 @@ function ImportDialog({ onClose, onImported, minutes = false }: { onClose: () =>
       <form id="documents-import" onSubmit={submit}>
         {/* Avertissement avant diffusion (D-49) : l'espace est partagé avec l'équipe, ce modèle parviendra à tous ses membres. */}
         <FormField
-          label={`Fichier modèle (${TEMPLATE_EXTENSIONS.join(', ')})`}
+          label="Fichier modèle (document Word, tableur ou présentation)"
           htmlFor="documents-import-path"
           required
           hint={MOTS.placerChamps}
@@ -130,6 +130,9 @@ function ImportDialog({ onClose, onImported, minutes = false }: { onClose: () =>
             <Button onClick={() => void browse()}>Parcourir…</Button>
           </div>
         </FormField>
+        <MoreHelp label="Types de fichiers acceptés" testId="documents-import-types">
+          <p>{TEMPLATE_EXTENSIONS.join(', ')}</p>
+        </MoreHelp>
         <FormField label="Nom du modèle" htmlFor="documents-import-name" required>
           <input id="documents-import-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
         </FormField>

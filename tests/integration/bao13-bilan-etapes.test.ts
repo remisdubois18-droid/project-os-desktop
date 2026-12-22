@@ -195,7 +195,7 @@ describe('BAO-13 étape 2 — méthode sans étape', () => {
     await app.call('documents.setBindings', { versionId: t.versions[0]!.id, bindings });
     const v = await app.call('documents.validateBindings', { versionId: t.versions[0]!.id });
     expect(v.valid).toBe(false);
-    expect(v.issues).toContainEqual({ slot: 'etapes', severity: 'error', message: `« etapes » : le type d’élément « Étapes du projet » (@etapes) n’existe pas dans la méthode ${def.key} ${def.version}.` });
+    expect(v.issues).toContainEqual({ slot: 'etapes', severity: 'error', message: `« etapes » : le type d’élément « Étapes du projet » n’existe pas dans la méthode « ${def.name} » (version ${def.version}).`, detail: '@etapes' });
     await expect(app.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id })).rejects.toMatchObject({ code: 'VALIDATION' });
   }, 120_000);
 });

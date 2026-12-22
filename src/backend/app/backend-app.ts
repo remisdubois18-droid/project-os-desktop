@@ -14,7 +14,7 @@ import { ApiDispatcher, toErrorData } from '../api/dispatcher';
 import { BACKEND_MODULES } from '../modules/registry';
 import { WorkspaceContentStore } from '../content-store/store';
 import type { BackendModule, FilesPort, HandlerTable, ModuleContext } from '../modules/types';
-import { MANIFEST_FILE } from '../workspace/layout';
+import { DB_FILE, MANIFEST_FILE } from '../workspace/layout';
 import { requireFullPath, WorkspaceManager, workspaceInfo, type OpeningStep } from '../workspace/manager';
 import { stationIdIn } from '../workspace/lock';
 import type { Clock, WorkspaceSession } from '../workspace/session';
@@ -856,8 +856,9 @@ export class BackendApp {
     return { ...this.startup, opening: this.openingStatus(), reopening: this.reopening, settingsRepaired: this.settings.repaired };
   }
 
+  /** `available` : dossier où l'un des fichiers de l'espace est là ; s'il en manque un, l'ouverture dit lequel (FSE-14). */
   recent(): RecentWorkspace[] {
-    return this.settings.get().recent.map((r) => ({ ...r, available: existsSync(join(r.directory, MANIFEST_FILE)) }));
+    return this.settings.get().recent.map((r) => ({ ...r, available: existsSync(join(r.directory, MANIFEST_FILE)) || existsSync(join(r.directory, DB_FILE)) }));
   }
 
   forgetRecent(directory: string): RecentWorkspace[] {
