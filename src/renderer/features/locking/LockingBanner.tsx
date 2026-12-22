@@ -5,7 +5,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
 import { afterLeaveGuards, confirmLeaveGuards } from '../../components/leave-guard';
-import { removeOldNote, takeOldNotes, type OldNote } from '../../components/old-meeting-notes';
+import { onOldNoteRemoved, removeOldNote, takeOldNotes, type OldNote } from '../../components/old-meeting-notes';
 import { useToast } from '../../components/toast';
 import { installTypingShelter, lockNotice, onCopyLeft, type TypingPlace } from '../../components/typing-shelter';
 import { Button } from '../../components/ui';
@@ -274,18 +274,19 @@ function OldNotes() {
   const [, redraw] = useState(0);
   useEffect(() => {
     let live = true;
+    // Une note reprise depuis par l'écran de sa réunion ne se dit plus en attente.
+    const stop = onOldNoteRemoved((key) => setNotes((list) => list.filter((n) => n.key !== key)));
     void takeOldNotes().then((left) => live && setNotes(left));
     return () => {
       live = false;
+      stop();
     };
   }, []);
   const shown = notes.filter((n) => !closedNotices.has(n.key));
   if (shown.length === 0) return null;
   const many = shown.length > 1;
   const gone = (key: string) => {
-    const left = notes.filter((n) => n.key !== key);
-    setNotes(left);
-    if (left.length === 0) toast.success('Plus aucune ancienne note n’attend ici.');
+    if (notes.every((n) => n.key === key)) toast.success('Plus aucune ancienne note n’attend ici.');
   };
   return (
     <>
