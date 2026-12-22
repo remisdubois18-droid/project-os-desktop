@@ -8,6 +8,7 @@ import type { ChangeNotice } from '../../../core/contracts/entities';
 import { resolveRaidConfig } from '../../../core/raid';
 import { computeTreatments, treatmentTypes } from '../../../core/raid/treatments';
 import { useQuery } from '../../api/hooks';
+import { ReadFailed } from '../../components/query-state';
 import type { ItemFieldMarksContext } from '../types';
 import { loadTreatments } from './raid-data';
 import { RiskCell, TreatmentsNote } from './RaidTreatments';
@@ -26,6 +27,7 @@ export function RiskSheetTreatment({ projectId, item, method, items, writable, o
   return (
     <section className="raid" data-testid="risk-sheet-treatment">
       <h3>Traitement</h3>
+      {data.error && <ReadFailed what="le traitement du risque" error={data.error} onRetry={data.reload} stale={!!data.data} />}
       <TreatmentsNote data={data.data} />
       {treatments && (
         <RiskCell ctx={{ method, project: { id: projectId }, openItem }} risk={item} t={treatments} types={types} gestures={{ create, undo: create && data.data?.undo === true }} />

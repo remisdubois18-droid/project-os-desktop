@@ -158,7 +158,7 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; compte sans
   expect(rows).toContainEqual(['⛅ À surveiller']);
   expect(rows).toContainEqual(['Recette décalée.']);
   expect(rows).toContainEqual(['Marchés ouverts', '1']);
-  expect(rows.some((r) => r[0] === 'Consommé (marchés ouverts)' && /^250\s/.test(r[1]!))).toBe(true);
+  expect(rows.some((r) => r[0] === 'Consommé (marchés ouverts)' && /^250,00\s/.test(r[1]!))).toBe(true);
   expect(rows.map((r) => r[0])).not.toContain('Encarts non repris');
   // Étape E5 : tous les encarts présents ; les valeurs du graphique en tableau, sans formule.
   const firsts = rows.map((r) => r[0] ?? '');

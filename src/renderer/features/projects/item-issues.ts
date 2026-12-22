@@ -13,16 +13,24 @@ function fieldsOf(c: Condition): string[] {
   return 'otherField' in c ? [c.field, c.otherField] : [c.field];
 }
 
+/** Champ le plus tardif d'une comparaison entre deux champs (« fin ≥ début » → fin) : celui que l'on corrige d'ordinaire. */
+function laterField(c: Condition): string | null {
+  if (c.op === 'all' || c.op === 'any') return c.conditions.map(laterField).find((k) => k !== null) ?? null;
+  if (!('otherField' in c)) return null;
+  return c.op === 'lt' || c.op === 'lte' ? c.otherField : c.field;
+}
+
 /**
- * Clé du champ où montrer l'erreur d'une règle (`title` pour le titre) : l'échéance si la règle la cite, sinon le premier champ
- * saisissable cité ; `null` quand la règle ne porte sur aucun champ de la fiche (état, éléments reliés).
+ * Clé du champ où montrer l'erreur d'une règle (`title` pour le titre) : l'échéance si la règle la cite, sinon le plus tardif de deux
+ * champs comparés, sinon le premier champ saisissable cité ; `null` quand la règle ne porte sur aucun champ de la fiche (état, éléments reliés).
  */
 export function ruleField(type: ObjectTypeDef, ruleKey: string): string | null {
   const rule = type.rules?.find((r) => r.key === ruleKey);
   if (!rule) return null;
   const keys = fieldsOf(rule.condition).filter((k) => k === 'title' || type.fields.some((f) => f.key === k && !f.formula));
   const due = type.roles?.due;
-  return due && keys.includes(due) ? due : (keys[0] ?? null);
+  const later = laterField(rule.condition);
+  return [due, later].find((k): k is string => !!k && keys.includes(k)) ?? keys[0] ?? null;
 }
 
 /** Chemin de la fiche (`title`, `phase`, `fields.<clé>`) d'une anomalie ; `null` si elle ne se place sous aucun champ. */
