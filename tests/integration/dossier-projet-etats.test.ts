@@ -265,6 +265,8 @@ describe('états', () => {
     let release: () => void = () => undefined;
     PROBE_HOOKS.before = (f) => (f === folder ? new Promise((done) => (release = done)) : Promise.resolve());
     expect(await state()).toMatchObject({ status: 'unreachable', cause: 'noAnswer' });
+    // Délai ordinaire pour la suite : un poste chargé ne doit pas faire passer le dossier sain pour muet.
+    SHARED_FOLDER_RULES.probeMs = rules.probeMs;
     const directory = app.currentInfo()!.directory;
     await app.call('workspace.close', {});
     await app.call('workspace.open', { directory });
