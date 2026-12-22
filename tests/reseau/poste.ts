@@ -9,7 +9,7 @@ import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { probeFolder, probeFolderSync } from '../../src/backend/modules/documents/folder';
 import { writeNewFile } from '../../src/backend/modules/projectfile/write';
-import { copyFileAtomic, renameWithRetrySync, writeFileAtomic } from '../../src/backend/util/files';
+import { copyFileAtomic, removeTreeSync, renameWithRetrySync, writeFileAtomic } from '../../src/backend/util/files';
 import { WorkspaceLock } from '../../src/backend/workspace/lock';
 import { isNetworkDirectory } from '../../src/backend/workspace/network';
 
@@ -30,12 +30,15 @@ function entier(octets: Buffer, taille: number): string | null {
 
 type Args = Record<string, any>;
 const ORDRES: Record<string, (a: Args) => unknown> = {
+  /** Version figée : mise en lecture seule par le produit. */
+  ecrireVersion: (a) => writeFileAtomic(a.cible, contenu(a.lettre, a.taille), { readOnly: true, failure: FAILURE }),
   ecrire: (a) => writeFileAtomic(a.cible, contenu(a.lettre, a.taille), { failure: FAILURE }),
   ecrireNouveau: (a) => writeNewFile(a.cible, contenu(a.lettre, a.taille)),
   copier: (a) => copyFileAtomic(a.source, a.cible, { failure: FAILURE }),
   copierPlusieurs: async (a) => {
     for (const n of a.noms as string[]) await copyFileAtomic(`${a.source}${a.sepSource}${n}`, `${a.cible}${a.sepCible}${n}`, { failure: FAILURE });
   },
+  retirer: (a) => removeTreeSync(a.chemin),
   renommer: (a) => renameWithRetrySync(a.de, a.vers),
   sonder: (a) => probeFolder(a.dossier),
   sonderSync: (a) => probeFolderSync(a.dossier),
