@@ -6,6 +6,7 @@
  * Il n'y a **pas** de bandeau « créées par un autre poste » : on ne dit rien de ce qu'un autre poste a fait. Les titres sont rendus par React, sans interprétation.
  */
 import type { MethodDefinition } from '../../../../core/contracts/method';
+import { Sign } from '../../../components/icons';
 import { Button } from '../../../components/ui';
 import { BANNER_CLOSE, BANNER_MISSED_BUTTON, BANNER_UNDO } from './automation-repeat-messages';
 import { useOpenRepeats } from './use-open-repeats';
@@ -38,7 +39,7 @@ export function AutomationOpenBanner({ projectId, viewKey, def, skip, writable }
               </Button>
             )}
             <Button size="sm" variant="ghost" onClick={ui.close} aria-label={BANNER_CLOSE} data-testid="automation-open-close">
-              ×
+              <Sign kind="no" />
             </Button>
           </>
         )}

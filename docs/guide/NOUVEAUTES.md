@@ -505,6 +505,18 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   même mise à jour, sans travail entre elles, ne comptent plus que pour une. Celles des deux états d’avant restent.
 - Espace repris par un autre poste : « Sauvegarder » et le réglage de la sauvegarde programmée sont refusés avant d’écrire quoi que
   ce soit. Si la reprise survient pendant la copie, la sauvegarde est bonne et l’écran le dit.
+- Graphiques des documents : ils prennent la couleur de l’application (indigo au lieu de bleu).
+- Lecture : plus aucun texte minuscule, cinq tailles de caractères seulement, et les mêmes icônes sur tous les postes.
+- Dates : elles s’écrivent partout de la même façon, « 22/12/2026 » ou « 22/12/2026 14:05 ».
+- Messages en bas à droite : un seul à la fois, fermé après 4 secondes (plus si le texte est long), et placé à côté de la fenêtre ouverte quand il y a la
+  place. Un message qui propose « Annuler » reste 10 secondes ; une erreur reste jusqu’à ce que vous la fermiez.
+- Planning : la colonne des noms est plus large et le titre d’une barre reste lisible sur les jours non travaillés. « Exporter la
+  frise en PDF… » se trouve maintenant dans la fenêtre « Exporter… ».
+- Fiche d’un élément : les parties de la colonne de droite sont espacées et séparées par un trait.
+- Un bouton indisponible se reconnaît à son contour en pointillé et reste lisible.
+- Couleurs : le rouge signale un retard, un blocage ou une erreur. « Haute » est maintenant une pastille neutre en gras, et le chemin
+  critique du Gantt un contour épais avec « ! ».
+- Studio des méthodes : un seul bouton bleu, « Enregistrer le brouillon » quand il reste des changements, sinon « Publier… ».
 
 ## 0.9.0
 

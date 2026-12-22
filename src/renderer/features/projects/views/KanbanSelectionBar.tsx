@@ -14,6 +14,7 @@ import { COPY_MAX_CARDS, orderSelection, planMoveCards, type SelectionColumn } f
 import { RANK_OVERFLOW_MESSAGE } from '../../../../core/domain/rank';
 import { call, toApiError } from '../../../api/client';
 import { useToast } from '../../../components/toast';
+import { Sign } from '../../../components/icons';
 import { Button } from '../../../components/ui';
 import { copyStopped, copiedMessage } from './kanban-select-messages';
 import { planCopyPlacements, type PlacementInput } from './card-copy-run';
@@ -333,7 +334,7 @@ export function KanbanSelectionLayer(p: SelectionLayerProps) {
             {UNDO}
           </Button>
           <Button size="sm" aria-label={CLOSE_MESSAGE} data-testid="kanban-select-undo-close" onClick={() => select.setUndo(null)}>
-            ×
+            <Sign kind="no" />
           </Button>
         </div>
       )}

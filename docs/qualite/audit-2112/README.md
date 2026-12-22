@@ -53,7 +53,7 @@ Constats déplacés par rapport au plan du rapport, pour éviter deux chantiers 
 Studio assistant), NOV-16 (Navigation → Premiers pas), FSE-13 (Installation → Qualité du code, tranche 1), FDP-15
 (partagé : verrou → Fiabilité, « Votre nom » → Premiers pas), NOV-10 point 3 (→ Navigation), EFC-05 montée d'Electron
 (Composants tiers → Essais et fabrication). RCI-13 est retiré : contredit par la contre-vérification (l'essai témoin
-`tests/unit-web/ui-sombre-clair-identique.test.ts:113` échoue quand l'historique manque).
+« thème clair identique » échouait quand l'historique manquait ; il est remplacé depuis par le contrôle de la charte).
 
 ## Chantiers gardés pour plus tard
 

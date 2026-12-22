@@ -1,9 +1,9 @@
-/** SONDAGES, tranche 3 — feuille de style des écrans : seulement les jetons de `styles.css`, aucun ajout à la feuille commune. */
+/** SONDAGES, tranche 3 — feuille de style des écrans : seulement les jetons de `jetons.css`, aucun ajout à la feuille commune. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const css = readFileSync('src/renderer/features/surveys/surveys.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-const common = readFileSync('src/renderer/styles.css', 'utf8');
+const common = readFileSync('src/renderer/jetons.css', 'utf8');
 
 describe('SONDAGES — feuille de style', () => {
   it('aucune couleur écrite en dur', () => {

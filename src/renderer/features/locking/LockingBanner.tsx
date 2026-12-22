@@ -12,6 +12,7 @@ import { Button } from '../../components/ui';
 import { requestDocument, takeRequestedDocument } from '../../shell/menu/document-request';
 import { requestMeeting, takeRequestedMeeting } from '../../shell/menu/meeting-request';
 import { NavigationContext, type Route } from '../../shell/navigation';
+import { formatDateTime } from '../../components/dates';
 import './locking.css';
 
 /**
@@ -31,8 +32,6 @@ function placeOf(route: Route | undefined): TypingPlace {
     projectId: route?.kind === 'project' ? route.projectId : null,
   };
 }
-
-const moment = (iso: string): string => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' });
 
 const asText = (c: UnsavedCopy): string => c.fields.map((f) => `${f.label}\n${f.value ?? '(non gardé : à retaper)'}`).join('\n\n');
 
@@ -128,10 +127,10 @@ function Recovered({ copy, person, old, onGone }: { copy: UnsavedCopy; person?: 
         {old
           ? `${old.at ? 'Jamais enregistrée. ' : ''}${old.why}`
           : person
-            ? `Écrit le ${moment(copy.at)}, jamais enregistré. Il attend toujours cette personne sur son poste, sauf si vous le supprimez.`
+            ? `Écrit le ${formatDateTime(copy.at)}, jamais enregistré. Il attend toujours cette personne sur son poste, sauf si vous le supprimez.`
             : copy.authorKnown
-              ? `Vous étiez en train d’écrire quand l’espace s’est verrouillé, le ${moment(copy.at)}. Rien n’a été enregistré à votre place : recopiez ce que vous voulez garder.`
-              : `Quelqu’un était en train d’écrire quand l’espace s’est verrouillé, le ${moment(copy.at)}. La version d’alors ne notait pas qui : si ce texte n’est pas à vous, laissez-le.`}
+              ? `Vous étiez en train d’écrire quand l’espace s’est verrouillé, le ${formatDateTime(copy.at)}. Rien n’a été enregistré à votre place : recopiez ce que vous voulez garder.`
+              : `Quelqu’un était en train d’écrire quand l’espace s’est verrouillé, le ${formatDateTime(copy.at)}. La version d’alors ne notait pas qui : si ce texte n’est pas à vous, laissez-le.`}
       </p>
       <details className="unsaved-copy-fields" open={copy.fields.length <= 3}>
         <summary>{copy.fields.length > 1 ? `Voir les ${copy.fields.length} champs` : 'Voir le texte'}</summary>
@@ -225,7 +224,7 @@ function Waiting({ items, onChange }: { items: readonly UnsavedWaiting[]; onChan
         .map((w) => (
           <section key={w.id} className="banner banner-info unsaved-copy" aria-label="Texte laissé sur un autre ordinateur" data-unsaved-waiting="mine">
             <p>
-              <strong>Vous avez laissé un texte non enregistré sur un autre ordinateur</strong>, le {moment(w.at)}. Reprenez-le ici, ou retrouvez-le là-bas.
+              <strong>Vous avez laissé un texte non enregistré sur un autre ordinateur</strong>, le {formatDateTime(w.at)}. Reprenez-le ici, ou retrouvez-le là-bas.
             </p>
             <p className="unsaved-copy-actions">
               <Button size="sm" disabled={busy} onClick={() => claim(w.id)}>
@@ -247,7 +246,7 @@ function Waiting({ items, onChange }: { items: readonly UnsavedWaiting[]; onChan
             <strong>
               {list.length > 1 ? `${list.length} textes non enregistrés de « ${list[0]!.person} » attendent` : `Un texte non enregistré de « ${list[0]!.person} » attend`} dans cet espace
             </strong>
-            , depuis le {moment(list[list.length - 1]!.at)}. Cette personne {list.length > 1 ? 'les' : 'le'} retrouvera sur son poste. Rien n’est perdu.
+            , depuis le {formatDateTime(list[list.length - 1]!.at)}. Cette personne {list.length > 1 ? 'les' : 'le'} retrouvera sur son poste. Rien n’est perdu.
           </p>
           <p className="unsaved-copy-actions">
             <Button size="sm" disabled={busy} onClick={() => void readTexts(list)}>
@@ -321,7 +320,7 @@ function OldNotes() {
           <Recovered
             key={n.key}
             old={n}
-            copy={{ id: n.key, place: `Ancienne note de réunion${n.at ? `, écrite le ${moment(n.at)}` : ''}`, route: null, about: null, fields: n.fields, at: n.at ?? '', authorKnown: true }}
+            copy={{ id: n.key, place: `Ancienne note de réunion${n.at ? `, écrite le ${formatDateTime(n.at)}` : ''}`, route: null, about: null, fields: n.fields, at: n.at ?? '', authorKnown: true }}
             onGone={() => gone(n.key)}
           />
         ))}

@@ -1,6 +1,7 @@
+@layer ecrans {
 /*
  * D-333 : avancement réel dans le Gantt (part achevée dans la barre, formulaire de saisie), marge et référence d'un jalon et de la barre d'un parent
- * (limites de D-329 levées). Feuille neuve : aucune valeur d'une feuille plus ancienne n'est changée (`ui-sombre-clair-identique`) ; les règles qui
+ * (limites de D-329 levées). Les règles qui
  * remplacent celles de `gantt.css` sont plus précises et chargées après elle.
  */
 
@@ -77,4 +78,5 @@
 /* Part achevée d'un parent : sur la partie pleine du crochet (le bas n'en garde que les bords). */
 .pos-gantt .wx-bar.wx-task:has(.pos-gantt-bar.is-parent) .pos-gantt-done {
   bottom: calc(30% + 2px);
+}
 }

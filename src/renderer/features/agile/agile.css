@@ -1,11 +1,13 @@
+@layer ecrans {
 /* Onglet « Suivi des sprints » (BAO-19) : jetons existants seulement (clair et sombre), aucun jeton nouveau. */
 .agile-tab { display: flex; flex-direction: column; gap: 14px; }
 .agile-tab > section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
-.agile-tab h3 { font-size: 1rem; margin: 0 0 8px; }
+.agile-tab h3 { font-size: var(--size-body); margin: 0 0 8px; }
 .agile-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .agile-sprint-items { margin-top: 6px; }
 .agile-items { margin: 6px 0 0; padding-left: 20px; }
 @media print {
   .agile-sprint-items { display: block; }
   .agile-sprint-items > summary { list-style: none; }
+}
 }

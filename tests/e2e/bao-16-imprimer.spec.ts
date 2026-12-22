@@ -31,7 +31,8 @@ interface Probe {
   cls: string;
   marked: string[];
   nav: { visibility: string; display: string } | null;
-  heading: { visibility: string; color: string; text: string } | null;
+  heading: { visibility: string; color: string; text: string; size: string } | null;
+  card: string | null;
   late: { visibility: string; color: string } | null;
   muted: string | null;
   buttons: string[];
@@ -60,7 +61,8 @@ const PROBE = `(() => {
       cls: document.documentElement.className,
       marked: [...document.querySelectorAll('[data-print-active]')].map((e) => e.dataset.printRoot),
       nav: nav ? { visibility: cs(nav).visibility, display: cs(nav).display } : null,
-      heading: heading ? { visibility: cs(heading).visibility, color: cs(heading).color, text: heading.textContent } : null,
+      heading: heading ? { visibility: cs(heading).visibility, color: cs(heading).color, text: heading.textContent, size: cs(heading).fontSize } : null,
+      card: zone && zone.querySelector('.card') ? cs(zone.querySelector('.card')).borderTopColor : null,
       late: late ? { visibility: cs(late).visibility, color: cs(late).color } : null,
       muted: zone && zone.querySelector('.muted') ? cs(zone.querySelector('.muted')).color : null,
       buttons: [...(zone ? zone.querySelectorAll('button.btn') : [])].filter((b) => getComputedStyle(b).display !== 'none').map((b) => b.textContent || ''),
@@ -149,6 +151,9 @@ test('« Imprimer » : tableau de bord puis portefeuille ; zone seule, menu cach
   // Thème sombre : texte sombre (page claire, Chromium n'imprime pas les fonds) ; fond du document clair.
   expect(luminance(d!.late!.color)).toBeLessThan(0.1);
   expect(luminance(d!.heading!.color)).toBeLessThan(0.1);
+  // Titre de 15 points et contours sombres : l'apparence de l'écran ne passe pas devant la feuille d'impression.
+  expect(d!.heading!.size).toBe('20px');
+  expect(luminance(d!.card!)).toBeLessThan(0.1);
   // Texte secondaire (jeton `--muted`, clair en thème sombre à l'écran) : sombre à l'impression.
   const mutedOnScreen = await page.evaluate<string>(`getComputedStyle(document.querySelector('[data-print-root="dashboard"] .muted')).color`);
   expect(luminance(mutedOnScreen)).toBeGreaterThan(0.3);
