@@ -291,6 +291,26 @@ describe('travail dans le dossier', () => {
     expect({ folder: tree(folder), ws: filesOfWorkspace() }).toEqual(before);
   });
 
+  it('Espace de travail repris sur un autre poste : plus rien n’est écrit ni retiré dans le dossier, même au milieu d’un retour', async () => {
+    const takenOver = () => {
+      const lock = join(ws, '.project-os.lock');
+      renameSync(join(lock, readdirSync(lock)[0]!), join(lock, '01234567-89ab-cdef-0123-456789abcdef.json'));
+    };
+    const before = tree(folder);
+    COPY_HOOKS.step = async (name) => {
+      if (name === 'publish') takenOver();
+    };
+    await expect(back()).rejects.toMatchObject({ code: 'WORKSPACE_LOCKED' });
+    delete COPY_HOOKS.step;
+    for (const call of [
+      () => app.call('projectfolder.state', { projectId: project, retry: true }),
+      () => app.call('projectfolder.cancel', { projectId: project }),
+      () => app.call('projectfolder.resume', { projectId: project }),
+    ]) await call().catch(() => undefined);
+    await forgetProbe();
+    expect(tree(folder)).toEqual(before);
+  });
+
   it('lire l’état ou un document n’écrit aucun fichier d’essai dans le dossier', async () => {
     const at = () => readdirSync(join(folder, '.project-os'));
     const { mtimeMs } = (await import('node:fs')).statSync(join(folder, '.project-os'));

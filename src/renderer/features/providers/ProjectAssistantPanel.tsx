@@ -4,7 +4,7 @@
  * textes fixes des échecs (jamais le message du fournisseur) et des blocages. Le panneau de l'assistant Projet est
  * devenu la conversation de `AssistantConversation.tsx` (chantier ASSISTANT-IA-CLAUDE).
  */
-import { ProcessingPlace } from './ProcessingPlace';
+import { ProcessingPlace } from '../../components/processing-place';
 import type { AskPreview } from '../../../core/contracts/api/providers';
 import { AnonymizedPreview } from './AnonymizedPreview';
 import { plural } from '../../components/text';

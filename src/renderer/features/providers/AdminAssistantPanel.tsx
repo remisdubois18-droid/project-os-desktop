@@ -10,7 +10,7 @@
  * modifie une méthode. Statut des fournisseurs : « testé sur serveur simulé », jamais « vérifié » ; réglages et clés
  * restent par poste (D-48).
  */
-import { ProcessingPlace } from './ProcessingPlace';
+import { ProcessingPlace } from '../../components/processing-place';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { AskPreview, AskResult, ProviderAnswer, ProviderConfig } from '../../../core/contracts/api/providers';
 import { call, toApiError, type ApiError } from '../../api/client';
