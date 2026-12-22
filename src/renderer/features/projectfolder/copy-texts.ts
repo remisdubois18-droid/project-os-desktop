@@ -3,6 +3,7 @@
  * dire ce que la personne peut retrouver, et avec quoi.
  */
 import type { ProjectCopyState, ProjectKeyRefusal } from '../../../core/contracts/project-copy';
+import { PROJECT_FOLDER_CAUSES } from '../../../core/contracts/project-folder';
 import { plural } from '../../../core/domain/text';
 
 export const COPY_TITLE = 'Copie du projet';
@@ -15,13 +16,19 @@ export const COPY_HELP = [
 ];
 export const UPDATE_NOW = 'Mettre à jour la copie maintenant';
 
+/** Raison de l'attente. Dossier absent ou à confirmer : le haut de la carte l'explique déjà, avec le geste à faire. */
+function waitLine({ cause, message }: NonNullable<ProjectCopyState['waiting']>): string {
+  const folder = cause in PROJECT_FOLDER_CAUSES ? PROJECT_FOLDER_CAUSES[cause as keyof typeof PROJECT_FOLDER_CAUSES].status : null;
+  return folder === null || folder === 'readOnly' ? message : 'La copie se fera quand le dossier sera de nouveau joignable.';
+}
+
 /** Où en est la copie, en une phrase. `date` met un moment en forme. */
 export function copyLine(c: ProjectCopyState, date: (iso: string) => string): string {
   if (c.running) return 'Copie du projet en cours…';
   const last = c.copyAt === null ? 'Aucune copie n’a encore été faite.' : `Dernière copie : ${date(c.copyAt)}.`;
   if (c.status === 'upToDate') return `Copie du projet à jour, faite le ${date(c.copyAt!)}.`;
   if (c.status === 'behind') return `${last} Vos changements depuis seront copiés bientôt.`;
-  if (c.status === 'waiting') return `En attente. ${c.keyRefusal === null ? `${c.waiting!.message} ` : ''}${last}`;
+  if (c.status === 'waiting') return `En attente. ${c.keyRefusal === null ? `${waitLine(c.waiting!)} ` : ''}${last}`;
   return 'Aucune copie du projet n’est encore dans ce dossier. La première se fera bientôt.';
 }
 

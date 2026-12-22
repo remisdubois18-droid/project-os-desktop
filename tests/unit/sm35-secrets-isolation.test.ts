@@ -8,8 +8,8 @@ import { MemorySecretStore, scopedSecrets } from '../../src/backend/app/secrets'
 import { SIGNING_KEY } from '../../src/backend/modules/projectfile/signature';
 
 describe('SM-35 — exception nominative de la clé de signature', () => {
-  it('la clé ouverte est exactement celle du fichier de projet, et seulement pour le Studio', () => {
-    expect(SHARED_SECRET_KEYS).toEqual({ studio: [SIGNING_KEY] });
+  it('la clé ouverte est exactement celle du fichier de projet, et seulement pour le Studio et la copie d’un projet dans son dossier (D-485)', () => {
+    expect(SHARED_SECRET_KEYS).toEqual({ studio: [SIGNING_KEY], projectcopy: [SIGNING_KEY] });
   });
   it('le Studio lit et écrit cette clé, rien d’autre hors de ses clés', () => {
     const store = new MemorySecretStore();
