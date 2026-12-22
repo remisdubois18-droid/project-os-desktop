@@ -93,6 +93,12 @@ export function addToast(all: Toast[], next: Toast): Toast[] {
   return drop.size === 0 ? list : list.filter((t) => !drop.has(t.id));
 }
 
+const clearers = new Set<() => void>();
+/** Retire toutes les notifications, erreurs comprises : espace fermé (verrouillage, FDP-04), elles citeraient son contenu. */
+export function clearToasts(): void {
+  clearers.forEach((clear) => clear());
+}
+
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const push = useCallback((t: Omit<Toast, 'id'>) => {
@@ -100,6 +106,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToasts((all) => addToast(all, { ...t, id }));
   }, []);
   const close = useCallback((id: number) => setToasts((all) => all.filter((x) => x.id !== id)), []);
+  useLayoutEffect(() => {
+    const clear = () => setToasts([]);
+    clearers.add(clear);
+    return () => void clearers.delete(clear);
+  }, []);
   const api: ToastApi = {
     success: (title, options) => push({ tone: 'success', title, ...(options?.actions?.length ? { actions: options.actions } : {}) }),
     error: (title, lines) => push({ tone: 'error', title, ...(lines ? { lines } : {}) }),

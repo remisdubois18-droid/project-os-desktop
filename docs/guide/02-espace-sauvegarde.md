@@ -13,6 +13,23 @@ fonctionne sans réseau.
   message. Avant de quitter l’espace, l’application consulte la **garde de sortie** : si l’écran ouvert a une saisie
   non enregistrée (par exemple un brouillon de méthode au Studio), une confirmation est demandée, et refuser laisse
   l’écran en place.
+- **Verrouillage automatique.** Si vous vous éloignez, l’espace se ferme tout seul et son mot de passe est redemandé :
+  quand vous **verrouillez l’ordinateur** (Windows + L), quand il se **met en veille**, ou après **15 minutes sans
+  activité**. Cette durée se règle dans **Paramètres > Coffre à mots de passe**, **Verrouiller l’espace sans activité** (de 5
+  à 60 minutes, ou **Jamais** ; le verrouillage de l’ordinateur et la veille comptent toujours).
+  - **Votre saisie est mise à l’abri d’abord.** Un document, un schéma ou un brouillon de méthode en cours est enregistré comme une
+    nouvelle version ou un brouillon. Les autres textes pas encore enregistrés sont gardés dans l’espace, chiffrés : à la
+    réouverture, un encadré **« Saisie retrouvée »** les montre, avec **Copier** et **Ouvrir la page**. Rien n’est créé ni
+    envoyé à votre place, et la mise en forme (gras, listes) est à refaire. Un mot de passe tapé n’est jamais gardé.
+  - **L’espace ne se verrouille pas** pendant un enregistrement, une projection sur l’écran public,
+    l’exécution d’une extension ou une sauvegarde : il
+    se verrouille ensuite. Il reste aussi ouvert, et l’écran vous le dit à votre retour, quand votre travail en cours tient à des
+    listes et des boutons qu’une copie ne rendrait pas : analyse modifiée, import en préparation, création d’une méthode pas à
+    pas, « Mes jours de travail », migration d’un projet, simulation de charge, vote ouvert. Enregistrez avant de vous éloigner.
+  - **Sans effet avec « Se souvenir sur ce poste »** : l’espace se rouvrirait sans rien demander. Décochez ce choix pour que
+    le verrouillage serve.
+  - Un espace verrouillé n’affiche plus de rappels : à l’heure choisie, une notification vous invite seulement à saisir le
+    mot de passe. Une sauvegarde programmée manquée est faite à la réouverture.
 - Un espace s’utilise **par une seule personne à la fois**. S’il est resté ouvert sur un autre poste (par exemple
   après une coupure), l’application l’indique et vous demande de confirmer que l’autre poste ne l’utilise plus avant
   de le reprendre. La reprise est inscrite au journal. Un espace placé dans un dossier réseau est signalé, sans

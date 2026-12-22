@@ -178,7 +178,7 @@ export function QuestionsEditor({ survey, busy, onSave }: { survey: Survey; busy
     setProblems([]);
     return onSave({ ...draft, questionnaire: checked.questionnaire });
   };
-  useDirtyGuard(dirty, save);
+  useDirtyGuard(dirty, save, 'save');
 
   return (
     <form

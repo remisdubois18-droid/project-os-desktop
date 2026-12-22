@@ -31,6 +31,7 @@ import { MemorySecretStore, scopedSecrets, type SecretStore } from './secrets';
 export const SHARED_SECRET_KEYS: Readonly<Record<string, readonly string[]>> = { studio: ['projectfile/signing-key'] };
 import { createVaultHandlers, type VaultManager } from './vault';
 import { MicrophoneGate, scopedMediaGate } from './media-gate';
+import { LOCK_CALM_WAIT_MS, lockedError, type LockOutcome, type LockReadiness, type LockReason } from './workspace-lock';
 import { scopedPrintPort, type HtmlPrinter } from './print-gate';
 import { storeStationFolder } from '../workspace/station-folder';
 import { openKeyFile, readKeyFile, rewrapKeyFile, StationKeyStore, writeKeyFile, type KeyCipher } from '../workspace/keys';
@@ -476,13 +477,16 @@ export class BackendApp {
     if (session) attachMountPort(session.db, null);
     // Une fermeture qui échoue (base ou verrou) ne laisse pas une session fermée mais encore attachée.
     this.session = null;
-    session?.close();
-    // Case « Se souvenir sur ce poste » décochée (D-315) : la clé tenue en mémoire est oubliée avec l'espace ; rouvrir
-    // l'espace redemande son mot de passe. Une clé écrite sur le poste reste.
-    if (this.sessionKeyId) this.keys.release(this.sessionKeyId);
-    this.sessionKeyId = null;
-    if (this.sessionRenewalKeyId) this.keys.release(this.sessionRenewalKeyId);
-    this.sessionRenewalKeyId = null;
+    try {
+      session?.close();
+    } finally {
+      // Case « Se souvenir sur ce poste » décochée (D-315) : la clé tenue en mémoire est oubliée avec l'espace ; rouvrir
+      // l'espace redemande son mot de passe. Une clé écrite sur le poste reste.
+      if (this.sessionKeyId) this.keys.release(this.sessionKeyId);
+      this.sessionKeyId = null;
+      if (this.sessionRenewalKeyId) this.keys.release(this.sessionRenewalKeyId);
+      this.sessionRenewalKeyId = null;
+    }
   }
 
   private sessionKeyId: string | null = null;
@@ -800,6 +804,81 @@ export class BackendApp {
     });
     for (const l of this.workspaceListeners) l(null);
     return null;
+  }
+
+  /* ------------------------------------------------------------ Verrouillage (FDP-04, D-465) */
+
+  /** Réglage du poste « Verrouiller après … minutes » ; `null` : jamais après inactivité. */
+  lockSettings(): { afterMinutes: number | null } {
+    return { afterMinutes: this.settings.get().lockAfterMinutes };
+  }
+
+  setLockAfter(minutes: number | null): { afterMinutes: number | null } {
+    this.settings.update((s) => {
+      s.lockAfterMinutes = minutes;
+    });
+    return this.lockSettings();
+  }
+
+  /** L'espace ouvert demande-t-il son mot de passe à chaque ouverture sur ce poste ? Sinon le verrouiller n'apporterait rien. */
+  private asksPassword(): boolean {
+    if (!this.session) return false;
+    try {
+      const k = this.keyStatus();
+      return k.passwordSet && !k.remembered;
+    } catch {
+      // Clé ou fichier de clé illisible : fermer pourrait rendre l'espace impossible à rouvrir.
+      return false;
+    }
+  }
+
+  /** Ce qui interdit de fermer l'espace maintenant et se lit sans attendre. */
+  private lockBusy(): boolean {
+    const session = this.session;
+    return this.opening !== null || this.batches.busy || this.microphone.isMicrophoneArmed() || (session !== null && this.modules.some((m) => m.keepsWorkspaceOpen?.(session) === true));
+  }
+
+  /** Sauvegarde, vérification ou export en cours (programmé ou non) ; module absent (essais) : rien en cours. */
+  private async backupRunning(): Promise<boolean> {
+    if (!this.modules.some((m) => m.id === 'backup')) return false;
+    return (await this.call('backup.progress')) !== null;
+  }
+
+  /** L'espace ouvert peut-il se verrouiller maintenant ? */
+  async lockReadiness(): Promise<LockReadiness> {
+    if (!this.asksPassword()) return 'none';
+    if (this.lockBusy() || (await this.backupRunning())) return 'busy';
+    return this.session ? 'ready' : 'none';
+  }
+
+  /**
+   * Verrouille l'espace ouvert : même fermeture que « Changer d'espace » (base et verrou libérés, clé oubliée), mais le dernier
+   * espace du poste reste noté, pour l'invitation de 9 h (D-316) et la prochaine ouverture, et l'accueil demande aussitôt son mot
+   * de passe. L'écran a déjà mis à l'abri les saisies en cours ; un appel encore en route est attendu, jamais coupé.
+   */
+  async lockWorkspace(reason: LockReason, waitMs = LOCK_CALM_WAIT_MS): Promise<LockOutcome> {
+    const session = this.session;
+    if (!session || !this.asksPassword()) return 'none';
+    for (const end = Date.now() + waitMs; ; await new Promise((resolve) => setTimeout(resolve, 50))) {
+      const backup = await this.backupRunning();
+      if (this.session !== session) return 'none';
+      if (!backup && !this.lockBusy()) break;
+      if (Date.now() >= end) return 'busy';
+    }
+    // « Avant de fermer » : seul point d'appel pour ce qui devra se faire avant un verrouillage (étude n° 167, rien à y faire
+    // aujourd'hui). Une étape qui attend devra refaire les contrôles ci-dessus : plus rien ne doit attendre jusqu'à la fermeture.
+    const info = { ...session.info };
+    try {
+      this.detach();
+    } catch (e) {
+      // Session détachée et clé oubliée quoi qu'il arrive : l'espace n'est plus accessible, l'échec est dit au journal du poste.
+      console.error('[app] fermeture incomplète au verrouillage', e instanceof Error ? e.message : e);
+    }
+    this.startup = { lastWorkspace: info.directory, reopenError: lockedError(info, reason) };
+    for (const l of this.workspaceListeners) l(null);
+    // L'écran relit `app.startup` à cet avis, comme à la fin de la réouverture du démarrage : il montre l'écran de reprise.
+    this.emitOpening(null);
+    return 'locked';
   }
 
   renameWorkspace(name: string): WorkspaceInfo {

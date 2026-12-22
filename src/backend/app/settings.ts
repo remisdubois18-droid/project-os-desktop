@@ -12,6 +12,9 @@ import { NAME_HISTORY_MAX } from '../../core/domain/session-name';
 
 /** Messages fermés gardés par espace. */
 export const END_NOTICES_CLOSED_MAX = 100;
+/** Verrouillage après inactivité (FDP-04, D-465) : 15 minutes par défaut ; de 1 minute à 8 heures. */
+export const LOCK_AFTER_DEFAULT = 15;
+export const LOCK_AFTER_MAX = 480;
 /** Dossiers autorisés (disque monté sans lettre) gardés par espace (D233-DISQUE-SANS-LETTRE). */
 export const MOUNT_PERMITS_MAX = 50;
 
@@ -47,6 +50,11 @@ const SettingsSchema = z.object({
   backgroundMode: z.boolean().catch(true),
   /** Message « Project OS reste dans la zone de notification » déjà montré une fois sur ce poste. */
   backgroundNoticeShown: z.boolean().catch(false),
+  /**
+   * Verrouiller l'espace après … minutes sans activité (FDP-04, D-465) ; `null` = jamais. Absent (réglages d'avant) ou illisible =
+   * 15 minutes. Réglage de ce poste ; sans effet sur un espace dont ce poste garde la clé (« Se souvenir sur ce poste »).
+   */
+  lockAfterMinutes: z.number().int().min(1).max(LOCK_AFTER_MAX).nullable().catch(LOCK_AFTER_DEFAULT),
   /** Dernier jour (AAAA-MM-JJ, date locale du poste) où un rappel de bureau a été affiché, par identifiant d'espace (A4) ; jamais synchronisé. */
   reminderDays: z.record(z.string(), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).catch({}),
   /**
@@ -115,7 +123,7 @@ const SettingsSchema = z.object({
 });
 export type AppSettings = z.infer<typeof SettingsSchema>;
 
-const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'daily', reminderHour: 9, backgroundMode: true, backgroundNoticeShown: false, reminderDays: {}, boardReminderDays: {}, documentsFolders: {}, profileNameLock: null, nameHistory: [], endNoticesClosed: {}, mountPermits: {} };
+const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'daily', reminderHour: 9, backgroundMode: true, backgroundNoticeShown: false, lockAfterMinutes: LOCK_AFTER_DEFAULT, reminderDays: {}, boardReminderDays: {}, documentsFolders: {}, profileNameLock: null, nameHistory: [], endNoticesClosed: {}, mountPermits: {} };
 export const MAX_RECENT = 10;
 /** FSE-09 (audit du 21/12/2026) : copie de secours des réglages, réécrite après chaque enregistrement réussi. */
 export const SETTINGS_COPY_FILE = 'settings.copie.json';

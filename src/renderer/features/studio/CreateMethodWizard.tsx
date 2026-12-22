@@ -576,7 +576,8 @@ function DetailedWizard({ initialName, onClose, onCreated }: { initialName: stri
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const snapshot = JSON.stringify(answers);
-  useDirtyGuard(() => snapshot !== JSON.stringify({ ...INITIAL, name: initialName }));
+  // Verrouillage de l'espace (FDP-04) : étapes, statuts et informations ajoutés ou retirés par des boutons.
+  useDirtyGuard(() => snapshot !== JSON.stringify({ ...INITIAL, name: initialName }), undefined, 'refuse');
 
   const pos = normalizePosition(answers, position);
   const problem = pageProblem(answers, pos);

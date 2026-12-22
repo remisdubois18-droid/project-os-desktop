@@ -320,7 +320,7 @@ export function WorkDaysPage() {
     if (view) setDraft((old) => draftOfTeam(view.state.team, old?.from || today));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stamp]);
-  useDirtyGuard(view && draft ? teamDirty(draft, view.state.team) : false);
+  useDirtyGuard(view && draft ? teamDirty(draft, view.state.team) : false, undefined, 'refuse');
 
   if (q.loading && !view) return <Spinner />;
   if (!view || !draft) return <ErrorBanner error={q.error} />;

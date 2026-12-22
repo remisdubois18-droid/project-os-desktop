@@ -48,6 +48,37 @@ const flushListeners = new Set<() => unknown>();
 ipcRenderer.on(FLUSH_REQUEST_CHANNEL, () => {
   void Promise.allSettled([...flushListeners].map((l) => Promise.resolve().then(l))).then(() => ipcRenderer.send(FLUSH_DONE_CHANNEL));
 });
+/**
+ * Verrouillage de l'espace (FDP-04, D-465) : le processus principal demande à l'écran de mettre à l'abri la saisie en cours ; l'écran
+ * répond par un mot d'une liste fermée. Aucune donnée ne passe : seulement le numéro de la demande. Mêmes noms que dans `main.ts`.
+ */
+const SHELTER_REQUEST_CHANNEL = 'pos:workspace-shelter-request';
+const SHELTER_ANSWER_CHANNEL = 'pos:workspace-shelter-answer';
+const LOCK_REFUSED_CHANNEL = 'pos:workspace-lock-refused';
+const shelterListeners = new Set<(id: number) => void>();
+const refusedListeners = new Set<(why: 'busy' | 'failed') => void>();
+ipcRenderer.on(SHELTER_REQUEST_CHANNEL, (_event, id: number) => {
+  // Aucun écran d'espace affiché (pas encore dessiné, ou tombé en erreur) : aucune saisie à mettre à l'abri.
+  if (shelterListeners.size === 0) ipcRenderer.send(SHELTER_ANSWER_CHANNEL, id, 'ok');
+  shelterListeners.forEach((l) => l(id));
+});
+ipcRenderer.on(LOCK_REFUSED_CHANNEL, (_event, why: 'busy' | 'failed') => {
+  refusedListeners.forEach((l) => l(why));
+});
+contextBridge.exposeInMainWorld('projectOsLock', {
+  onShelter(listener: (id: number) => void): () => void {
+    shelterListeners.add(listener);
+    return () => void shelterListeners.delete(listener);
+  },
+  answer(id: number, word: 'ok' | 'busy' | 'failed'): void {
+    ipcRenderer.send(SHELTER_ANSWER_CHANNEL, id, word);
+  },
+  /** L'espace reste ouvert après la demande : l'écran rend la main, ou le dit. */
+  onRefused(listener: (why: 'busy' | 'failed') => void): () => void {
+    refusedListeners.add(listener);
+    return () => void refusedListeners.delete(listener);
+  },
+});
 contextBridge.exposeInMainWorld('projectOsClose', {
   onRequest(listener: () => void): () => void {
     closeListeners.add(listener);

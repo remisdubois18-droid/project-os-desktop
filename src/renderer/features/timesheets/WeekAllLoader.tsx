@@ -10,6 +10,7 @@ import { useQuery } from '../../api/hooks';
 import { loadGenerations } from '../../components/permissions';
 import { usePeopleChanged } from '../../components/people-context';
 import { useToast } from '../../components/toast';
+import { useLockGuard } from '../../components/leave-guard';
 import { ErrorBanner } from '../../components/ui';
 import type { ModulePanelContext } from '../types';
 import { cellKey } from './model';
@@ -24,6 +25,8 @@ export function WeekAllLoader({ openItem }: { openItem: ModulePanelContext['open
   // La personne a déplié ou changé de semaine : le panneau reste affiché même si la semaine montrée n'a « rien à dire ».
   const [touched, setTouched] = useState(false);
   const [drafts, setDrafts] = useState<Drafts>(new Map());
+  // Verrouillage de l'espace (FDP-04) : temps tapés et pas encore enregistrés, panneau replié compris.
+  useLockGuard(drafts.size > 0, 'copy');
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<SaveResult[] | null>(null);
   // Un chargement dépassé (autre semaine, relecture) ou un écran quitté n'appelle plus rien.

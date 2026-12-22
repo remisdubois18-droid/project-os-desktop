@@ -14,6 +14,7 @@ import { useQuery } from '../../api/hooks';
 import { usePeopleChanged } from '../../components/people-context';
 import { NoRightNote } from '../../components/pilot-rights';
 import { useToast } from '../../components/toast';
+import { useLockGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { ResourceCardDialog } from './ResourceCardDialog';
@@ -42,6 +43,9 @@ function AssignDialog({ projectId, item, people, onClose, onSaved }: { projectId
   const [draft, setDraft] = useState<DraftPart[]>(known.length ? known.map((p) => ({ personId: p.personId!, percent: String(p.percent).replace('.', ',') })) : [{ personId: '', percent: '' }]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+  const [startDraft] = useState(draft);
+  // Verrouillage de l'espace (FDP-04) : lignes ajoutées ou retirées par des boutons, qu'une copie ne rendrait pas.
+  useLockGuard(draft !== startDraft, 'refuse');
   const check = checkDraft(draft);
   const removed = item.parts.filter((p) => p.personId === null);
   const set = (k: number, patch: Partial<DraftPart>) => setDraft(draft.map((d, i) => (i === k ? { ...d, ...patch } : d)));

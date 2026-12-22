@@ -448,6 +448,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   change tant que vous n’avez rien choisi. La durée choisie signale d’abord les projets dépassés ; l’effacement à
   l’échéance s’active par un second geste, avec deux rappels (30 jours, puis 7 jours avant), le gel d’un projet et une copie
   de sécurité chiffrée juste avant.
+- L’espace se verrouille tout seul quand vous verrouillez l’ordinateur, quand il se met en veille ou après 15 minutes sans
+  activité ; son mot de passe est alors redemandé. Ce que vous étiez en train d’écrire est mis à l’abri et proposé à la
+  réouverture. La durée se règle dans Paramètres > Coffre à mots de passe (« Jamais » est possible).
 
 ## 0.9.0
 
