@@ -3,7 +3,7 @@ import { readdir, stat, unlink, writeFile } from 'node:fs/promises';
 import { relative } from 'node:path';
 import type { MarkerReading, ProjectFolderCause, ProjectFolderMarker } from '../../../core/contracts/project-folder';
 import { locationOf, type LocationGate } from './location';
-import { codeOf, ensureDir, isAbsent, readMarker, temporaryIn } from './marker';
+import { codeOf, ensureDir, hasLinkedDir, isAbsent, readMarker, temporaryIn } from './marker';
 import { SHARED_FOLDER_RULES } from './shared-folder-rules';
 
 /** Point d'injection des essais (emplacement muet, plateforme) ; le produit ne le change jamais. */
@@ -66,19 +66,23 @@ export interface Expected {
 export const isExpected = (m: ProjectFolderMarker, expected: Expected): boolean =>
   m.projectId === expected.projectId && m.folderId === expected.folderId && m.workspaceId === expected.workspaceId;
 
-function markerCause(reading: MarkerReading, expected: Expected): ProjectFolderCause | null {
+export function markerCause(reading: MarkerReading, expected: Expected): ProjectFolderCause | null {
   if (reading.kind === 'newer') return 'markerNewer';
   if (reading.kind === 'damaged') return 'markerDamaged';
   if (reading.marker.projectId !== expected.projectId) return 'otherProject';
   return isExpected(reading.marker, expected) ? null : 'otherFolder';
 }
 
-/** État du dossier connu d'un projet ; `null` : joignable, bon dossier, écriture possible. */
+/**
+ * État du dossier connu d'un projet ; `null` : joignable, bon dossier. `write` : essaie aussi d'y écrire. Cet essai crée puis efface un
+ * fichier, que les services de synchronisation voient passer : jamais à chaque rafraîchissement d'un écran.
+ */
 export async function probeProjectFolder(
   gate: LocationGate,
   { folder, real }: { folder: string; real: string },
   expected: Expected,
   own: string,
+  write: boolean,
 ): Promise<ProjectFolderCause | null> {
   const answer = await gate.run<ProjectFolderCause | null>(
     locationOf(real),
@@ -95,7 +99,13 @@ export async function probeProjectFolder(
       // Le dossier du projet est lui-même le point de montage, et il est vide : le disque n'est pas là.
       if (reading === null) return relative(locationOf(real), real) === '' && (await locationAbsent(locationOf(real))) ? 'location' : 'noMarker';
       const wrong = markerCause(reading, expected);
-      if (wrong !== null || expired()) return wrong;
+      if (wrong !== null) return wrong;
+      try {
+        if (await hasLinkedDir(folder)) return 'linkedDir';
+      } catch (e) {
+        return isDenied(e) ? 'noAccess' : 'location';
+      }
+      if (!write || expired()) return null;
       return writeRefusal(folder);
     },
     { timeoutMs: SHARED_FOLDER_RULES.probeMs, own },

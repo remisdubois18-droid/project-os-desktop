@@ -213,3 +213,18 @@ describe('frontières : `node:sqlite` refusé (D-342, US-014)', () => {
     expect(check({ 'src/backend/db/autre.ts': "import { join } from 'node:path';\nexport const j = join;\n" }).status).toBe(0);
   });
 });
+
+describe('frontières : la base de données reste hors du processus principal (D-331)', () => {
+  const DB = { 'src/backend/db/sqlite.ts': 'export class SqliteDb {}\nexport type Db = SqliteDb;\n' };
+
+  it('atteinte à travers un autre fichier : refusée, chemin nommé', () => {
+    const r = check({ ...DB, 'src/backend/util/x.ts': "import { SqliteDb, type Db } from '../db/sqlite';\n", 'src/main/shell.ts': "import { x } from '../backend/util/x';\n" });
+    expect(r.status).toBe(1);
+    expect(r.out).toMatch(/shell\.ts : la base de données entre dans le processus principal .*x\.ts → .*sqlite\.ts/);
+  });
+
+  it('types seuls : acceptés', () => {
+    const files = { 'src/backend/util/x.ts': "import type { Db } from '../db/sqlite';\nimport { type SqliteDb } from '../db/sqlite';\n", 'src/main/shell.ts': "import { x } from '../backend/util/x';\n" };
+    expect(check({ ...DB, ...files }).status).toBe(0);
+  });
+});
