@@ -14,7 +14,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule } from '../types';
 import { fileError, type ReadFile } from './read';
 import { refusal } from './service';
-import { verifyProjectFile } from './verify';
+import { verifyProjectFile, type FolderSource, type Verified } from './verify';
 import { PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
 
 export interface ApplyInput {
@@ -24,6 +24,8 @@ export interface ApplyInput {
   profile: Actor;
   path: string;
   read: ReadFile;
+  /** Copie du dossier du projet (D-485). */
+  folder?: FolderSource;
   /** Code de contrôle donné par l'aperçu. */
   expectedSha256: string;
   /** Signataire vu à l'aperçu (F1B) : un autre fichier reconnu mis à la place entre l'aperçu et la reprise est refusé. */
@@ -34,6 +36,8 @@ export interface ApplyInput {
    * `beforeIntegrity` avant le contrôle des clés étrangères. `projectfile.apply` n'en passe aucun : son comportement ne change pas.
    */
   hooks?: {
+    /** Fichier entièrement vérifié, rien d'écrit encore : dernier moment pour préparer ce qui n'est pas dans la base. */
+    beforeWrite?: (verified: Verified) => Promise<void>;
     afterReceived?: (ctx: { projectId: string; receivedSeq: number }) => number;
     beforeIntegrity?: (ctx: { projectId: string }) => void;
   };
@@ -51,11 +55,13 @@ export async function applyProjectFile(input: ApplyInput, internals: ApplyIntern
   // Le fichier remplacé entre l'aperçu et l'application est refusé (garde contre la substitution, pas contre un faux fichier).
   if (input.expectedSha256 !== read.bodySha256) throw fileError('altered');
   if (input.expectedSigner !== read.signer.fingerprint) throw fileError('offer_changed');
-  const { inspection, header, body } = await verifyProjectFile({ session, modules, profile: input.profile, path: input.path, read });
+  const verified = await verifyProjectFile({ session, modules, profile: input.profile, path: input.path, read, folder: input.folder });
+  const { inspection, header, body } = verified;
   if (inspection.blockers.length > 0) {
     const first = inspection.blockers[0]!;
     throw new PosError('CONFLICT', first.message, { reason: first.reason, blockers: inspection.blockers });
   }
+  await input.hooks?.beforeWrite?.(verified);
   const P = header.project.id;
   let cleared = 0;
   let methodAdded = false;

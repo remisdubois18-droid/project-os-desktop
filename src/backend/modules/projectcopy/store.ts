@@ -262,17 +262,30 @@ export const isWaiting = (e: unknown): boolean => causeOf(e) !== null;
 export class ProjectStore {
   constructor(private readonly access: FolderAccess) {}
 
+  /** Dossier que la personne vient de montrer, et qui n'est pas encore accepté sur ce poste : lecture seule, sans contrôle de sa fiche. */
+  async look<T>(target: StoreTarget, work: (dir: AppDir) => Promise<T>): Promise<Entered<T>> {
+    return waitingFor(() => work(new AppDir(this.access, target)));
+  }
+
   /** Contrôle le dossier, droits d'écriture compris si `write`, puis fait `work`. */
   async enter<T>(target: StoreTarget, write: boolean, work: (dir: AppDir) => Promise<T>, signal?: AbortSignal): Promise<Entered<T>> {
     const row = this.access.row(target.project_id);
-    try {
+    return waitingFor(async () => {
       // Dossier du projet : le contrôle met aussi à jour ce que l'écran en sait. Ancien dossier : contrôle seul.
       const cause = await (row?.folder_id === target.folder_id && row.folder === target.folder ? this.access.probe(row, write) : this.access.contact(target, write));
-      return cause === null ? { value: await work(new AppDir(this.access, target, signal)) } : { waiting: cause };
-    } catch (e) {
-      const waiting = causeOf(e);
-      if (waiting === null) throw e;
-      return { waiting };
-    }
+      if (cause !== null) throw new NotNow(cause);
+      return work(new AppDir(this.access, target, signal));
+    });
+  }
+}
+
+/** Un ennui du dossier devient une raison d'attendre ; toute autre erreur est rendue. */
+async function waitingFor<T>(work: () => Promise<T>): Promise<Entered<T>> {
+  try {
+    return { value: await work() };
+  } catch (e) {
+    const waiting = causeOf(e);
+    if (waiting === null) throw e;
+    return { waiting };
   }
 }
