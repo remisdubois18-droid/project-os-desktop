@@ -522,6 +522,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   remplacés. « Ramener dans l’Espace de travail » fait le chemin inverse.
 - Mot de passe de l’espace oublié : une clé de secours à imprimer le rouvre. Elle se crée à l’arrivée dans un espace neuf ou dans
   Paramètres > Coffre à mots de passe. La feuille ouvre tout : rangez-la comme la clé d’un coffre.
+- Sécurité : Project OS vérifie son moteur de transcription et son Java avant de les utiliser. Si un fichier a été modifié ou
+  manque, il le dit et ne le lance pas ; le reste de l’application fonctionne.
+- Sécurité : les fenêtres de Project OS n’ouvrent plus aucune connexion par elles-mêmes, même par les fonctions d’appel vidéo du
+  navigateur intégré.
 
 ## 0.9.0
 
