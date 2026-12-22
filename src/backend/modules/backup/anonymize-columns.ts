@@ -38,6 +38,11 @@ export const PERSON_NAME_COLUMNS: ReadonlySet<string> = new Set([
   'enabled_by',
   'requested_by',
   'removed_by',
+  'done_by',
+  'linked_by',
+  'undone_by',
+  'deprecated_by',
+  'counterpart_name',
 ]);
 
 /**
@@ -124,7 +129,7 @@ export const speakerLabel = (v: string): boolean => {
 };
 
 /** Colonnes « identifiant d'un compte » : la valeur est un identifiant, pas un nom. */
-export const PERSON_ID_COLUMN = /(^|_)(account|account_id|profile_id|actor_id|account_key|granted_by_id)$|^published_by$/;
+export const PERSON_ID_COLUMN = /(^|_)(account|account_id|author_id|counterpart_id|profile_id|actor_id|account_key|granted_by_id)$|^published_by$/;
 
 /**
  * Colonnes « identifiant d'un compte » propres à une table, que le motif général ne reconnaît pas. `owner_id` : le compte
@@ -198,6 +203,9 @@ export const numberOf = (pseudo: string): number => Number(pseudo.slice('Personn
  */
 export const ID_NAME_BINDINGS: readonly [table: string, idColumn: string, nameColumn: string][] = [
   ['meeting_participants', 'account_id', 'name'],
+  ['automation_runs', 'started_account', 'started_by'],
+  ['automation_due_occurrences', 'account', 'created_by'],
+  ['card_comments', 'author_id', 'created_by'],
 ];
 
 /** Étiquettes qui ne sont pas des personnes (auteur des éléments fournis : le logiciel lui-même). */
