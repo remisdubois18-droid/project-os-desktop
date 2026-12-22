@@ -81,13 +81,19 @@ function scene(initial: string[], opts: { builder?: Status; writes?: boolean; ch
     }
     return opts.build ?? { status: 0 };
   };
-  return { disk, calls, inspected, atBuilder, rm, run };
+  const copy = (from: string, to: string) => {
+    calls.push(`copie ${from} ${to}`);
+    disk.add(to);
+  };
+  return { disk, calls, inspected, atBuilder, rm, run, copy };
 }
 
 const STALE_LINUX = [`${OUT}/resources/app.asar`, `${OUT}/perime`];
 const STALE_WIN = [`${UNPACKED}/resources/app.asar`, `${UNPACKED}/perime`];
 const RM_DIR = '{"recursive":true,"force":true}';
-const SETUP = ['release/Project-OS-Setup-9.9.9.exe', 'release/Project-OS-Setup-9.9.9.exe.blockmap'] as const;
+/** Installateur, son `.blockmap` et sa liste de composants (EFC-06) : posés et retirés ensemble. */
+const SETUP = ['release/Project-OS-Setup-9.9.9.exe', 'release/Project-OS-Setup-9.9.9.exe.blockmap', 'release/Project-OS-Setup-9.9.9.cdx.json'] as const;
+const COPY = `copie release/win-unpacked/resources/composants.cdx.json ${SETUP[2]}`;
 const RM_SETUP = SETUP.map((f) => `rm ${f} {"force":true}`);
 const setupOn = (disk: Iterable<string>) => [...disk].filter((p) => p.includes('Setup')).sort();
 const REFUS = 'Installateur retiré : le paquet a été refusé par l’inspection.';
@@ -139,6 +145,7 @@ describe('MC26-COORD-P-13, PKG-1 : dist:win supprime le dossier dépaqueté et l
         return { status: 0 };
       },
       rm: s.rm,
+      copy: s.copy,
       readFile: (path: string) => {
         expect(path).toBe('package.json');
         return JSON.stringify({ version: '9.9.9' });
@@ -161,6 +168,7 @@ describe('MC26-COORD-P-13, PKG-1 : dist:win supprime le dossier dépaqueté et l
       'sonde wine --version',
       'xvfb-run -a npx electron-builder --win nsis --publish never',
       'node scripts/check-package.mjs release/win-unpacked',
+      COPY,
     ]);
     expect(s.inspected).toEqual([['neuf', 'resources/app.asar']]);
     expect(f.envs).toEqual([{ FOO: 'bar', USE_SYSTEM_WINE: 'true', WINEDEBUG: '-all' }]);
@@ -187,7 +195,7 @@ describe('MC26-COORD-P-13, PKG-1 : dist:win supprime le dossier dépaqueté et l
     const s = scene(STALE_WIN, { check: { status: 1 } });
     const f = fx(s);
     expect(distWin(f.args)).toBe(1);
-    expect(s.calls.slice(-2)).toEqual(RM_SETUP);
+    expect(s.calls.slice(-RM_SETUP.length)).toEqual(RM_SETUP);
     expect(setupOn(s.disk)).toEqual([]);
     expect(f.errors).toEqual([REFUS]);
   });
@@ -196,9 +204,9 @@ describe('MC26-COORD-P-13, PKG-1 : dist:win supprime le dossier dépaqueté et l
     const s = scene([...STALE_WIN, ...SETUP, 'release/Project-OS-Setup-9.9.8.exe']);
     const f = fx(s);
     expect(distWin(f.args)).toBe(0);
-    expect(s.calls.slice(0, 5)).toEqual(['node scripts/build.mjs', `rm release/win-unpacked ${RM_DIR}`, ...RM_SETUP, 'sonde wine --version']);
+    expect(s.calls.slice(0, 6)).toEqual(['node scripts/build.mjs', `rm release/win-unpacked ${RM_DIR}`, ...RM_SETUP, 'sonde wine --version']);
     expect(s.atBuilder).toEqual([['release/Project-OS-Setup-9.9.8.exe']]);
-    expect(setupOn(s.disk)).toEqual(['release/Project-OS-Setup-9.9.8.exe', ...SETUP]);
+    expect(setupOn(s.disk)).toEqual(['release/Project-OS-Setup-9.9.8.exe', ...SETUP].sort());
     expect(f.errors).toEqual([]);
 
     // electron-builder échoue sans rien écrire : l'installateur précédent ne reste pas non plus.
@@ -219,7 +227,7 @@ describe('MC26-COORD-P-13, PKG-1 : dist:win supprime le dossier dépaqueté et l
       const s = scene(STALE_WIN, { builder: { status }, writes: true });
       const f = fx(s);
       expect(distWin(f.args), String(status)).toBe(code);
-      expect(s.calls.slice(-3)).toEqual(['xvfb-run -a npx electron-builder --win nsis --publish never', ...RM_SETUP]);
+      expect(s.calls.slice(-1 - RM_SETUP.length)).toEqual(['xvfb-run -a npx electron-builder --win nsis --publish never', ...RM_SETUP]);
       expect(s.inspected).toEqual([]);
       expect(setupOn(s.disk)).toEqual([]);
       expect(f.errors).toEqual([echec(cause)]);
@@ -231,13 +239,13 @@ describe('MC26-COORD-P-13, PKG-1 : dist:win supprime le dossier dépaqueté et l
     const win = scene(STALE_WIN);
     const fw = fx(win, { platform: 'win32' });
     expect(distWin(fw.args)).toBe(0);
-    expect(win.calls).toEqual(['node scripts/build.mjs', `rm release/win-unpacked ${RM_DIR}`, ...RM_SETUP, 'npx electron-builder --win nsis --publish never', 'node scripts/check-package.mjs release/win-unpacked']);
+    expect(win.calls).toEqual(['node scripts/build.mjs', `rm release/win-unpacked ${RM_DIR}`, ...RM_SETUP, 'npx electron-builder --win nsis --publish never', 'node scripts/check-package.mjs release/win-unpacked', COPY]);
     expect(fw.envs).toEqual([{ FOO: 'bar' }]);
 
     const display = scene(STALE_WIN);
     const fd = fx(display, { env: { DISPLAY: ':0' } });
     expect(distWin(fd.args)).toBe(0);
-    expect(display.calls[5]).toBe('npx electron-builder --win nsis --publish never');
+    expect(display.calls[6]).toBe('npx electron-builder --win nsis --publish never');
 
     const noWine = scene(STALE_WIN);
     const fn = fx(noWine, { probe: () => ({ status: null }) });
@@ -253,18 +261,18 @@ describe('MC26-COORD-P-13, PKG-1 : dist:win supprime le dossier dépaqueté et l
     const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version: string };
     const name = (config.nsis?.artifactName ?? '').replaceAll('${version}', version).replaceAll('${ext}', 'exe');
     const produced = `${config.directories?.output}/${name}`;
-    const rmProduced = [`rm ${produced} {"force":true}`, `rm ${produced}.blockmap {"force":true}`];
+    const rmProduced = [produced, `${produced}.blockmap`, produced.replace(/\.exe$/, '.cdx.json')].map((f) => `rm ${f} {"force":true}`);
     const readFile = (path: string) => readFileSync(join(root, path), 'utf8');
     const s = scene(STALE_WIN, { check: { status: 1 } });
     const f = fx(s, { readFile });
     expect(distWin(f.args)).toBe(1);
-    expect(s.calls.slice(2, 4)).toEqual(rmProduced);
-    expect(s.calls.slice(-2)).toEqual(rmProduced);
+    expect(s.calls.slice(2, 5)).toEqual(rmProduced);
+    expect(s.calls.slice(-3)).toEqual(rmProduced);
     const failed = scene(STALE_WIN, { builder: { status: 1 }, writes: true });
     const ff = fx(failed, { readFile });
     expect(distWin(ff.args)).toBe(1);
-    expect(failed.calls.slice(2, 4)).toEqual(rmProduced);
-    expect(failed.calls.slice(-2)).toEqual(rmProduced);
+    expect(failed.calls.slice(2, 5)).toEqual(rmProduced);
+    expect(failed.calls.slice(-3)).toEqual(rmProduced);
     expect(ff.errors[0]).toContain(`; ${produced} et son .blockmap`);
   });
 
@@ -311,7 +319,7 @@ describe('MC26-COORD-P-13, PKG-1 : dist:win supprime le dossier dépaqueté et l
         const s = start();
         const f = fx(s, { run: at(s, step, raise(text)) });
         expect(distWin(f.args), step).toBe(1);
-        expect(s.calls.slice(-2), step).toEqual(RM_SETUP);
+        expect(s.calls.slice(-RM_SETUP.length), step).toEqual(RM_SETUP);
         expect(setupOn(s.disk), step).toEqual([PRIOR]);
         expect(kept(s), step).toBe(true);
         expect(f.errors, step).toHaveLength(1);
@@ -338,7 +346,7 @@ describe('MC26-COORD-P-13, PKG-1 : dist:win supprime le dossier dépaqueté et l
         const s = start(opts);
         const f = fx(s, { rm: locking(s, (p) => p === SETUP[0] && s.atBuilder.length > 0) });
         expect(distWin(f.args), reason).toBe(code);
-        expect(s.calls.slice(-2), reason).toEqual([`${RM_SETUP[0]} : EBUSY`, RM_SETUP[1]]);
+        expect(s.calls.slice(-3), reason).toEqual([`${RM_SETUP[0]} : EBUSY`, ...RM_SETUP.slice(1)]);
         expect(setupOn(s.disk), reason).toEqual([PRIOR, SETUP[0]]);
         expect(f.errors, reason).toEqual([
           `Retrait impossible de ${SETUP[0]} : ${locked(SETUP[0])}`,
@@ -353,7 +361,7 @@ describe('MC26-COORD-P-13, PKG-1 : dist:win supprime le dossier dépaqueté et l
       const s = start();
       const f = fx(s, { rm: locking(s, (p) => p === SETUP[0]) });
       expect(distWin(f.args)).toBe(1);
-      expect(s.calls).toEqual(['node scripts/build.mjs', `rm release/win-unpacked ${RM_DIR}`, `${RM_SETUP[0]} : EBUSY`, RM_SETUP[1]]);
+      expect(s.calls).toEqual(['node scripts/build.mjs', `rm release/win-unpacked ${RM_DIR}`, `${RM_SETUP[0]} : EBUSY`, ...RM_SETUP.slice(1)]);
       expect(setupOn(s.disk)).toEqual([PRIOR, SETUP[0]]);
       expect(f.errors).toEqual([
         `Retrait impossible de ${SETUP[0]} : ${locked(SETUP[0])}`,
@@ -404,7 +412,7 @@ describe('MC26-COORD-P-13, PKG-1 : dist:win supprime le dossier dépaqueté et l
           const s = start();
           const f = fx(s, { run: at(s, step, () => value) });
           expect(distWin(f.args)).toBe(1);
-          expect(s.calls.slice(-2)).toEqual(RM_SETUP);
+          expect(s.calls.slice(-RM_SETUP.length)).toEqual(RM_SETUP);
           expect(setupOn(s.disk)).toEqual([PRIOR]);
           expect(kept(s)).toBe(true);
           if (step === CHECK) expect(f.errors).toEqual([REFUS]);

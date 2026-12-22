@@ -37,6 +37,29 @@ export const UPDATE_INSTALLER_MAX_BYTES = 1536 * 1024 * 1024;
 /** Longueur maximale des notes de version montrées à la personne. */
 export const UPDATE_NOTES_MAX = 4000;
 
+/**
+ * Durée de validité d'un avis, en jours (SAP-14, audit du 21/12/2026) : au-delà, un poste le refuse. Sans elle, une source
+ * qui resservirait toujours le même vieil avis, pourtant bien signé, cacherait les versions suivantes. L'éditeur renouvelle
+ * l'avis de la version courante avant son terme (`npm run update:sign -- --renouveler`).
+ */
+export const UPDATE_NOTICE_VALID_DAYS = 30;
+
+const DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * Vrai si le jour `day` (AAAA-MM-JJ) est passé à l'heure locale du poste : le jour dit est encore valable, le lendemain non.
+ * Une date illisible, ou qui n'existe pas au calendrier, vaut date passée (jamais une validité sans fin par erreur de saisie).
+ */
+export function dayIsOver(day: string, now: Date): boolean {
+  const m = DAY_RE.exec(day);
+  if (!m) return true;
+  const [year, month, date] = [Number(m[1]), Number(m[2]) - 1, Number(m[3])];
+  const last = new Date(year, month, date);
+  if (last.getFullYear() !== year || last.getMonth() !== month || last.getDate() !== date) return true;
+  // Fin de validité : minuit qui suit le dernier jour, heure locale.
+  return now.getTime() >= new Date(year, month, date + 1).getTime();
+}
+
 /** Version « X.Y.Z » (nombres seuls, sans suffixe) : la seule forme publiée par ce projet. */
 const VERSION_RE = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/;
 
@@ -96,6 +119,8 @@ export const updatePayloadSchema = z.strictObject({
   version: z.string().refine(isUpdateVersion, 'version « X.Y.Z » attendue'),
   /** Date de publication (AAAA-MM-JJ). */
   publishedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /** Dernier jour de validité de l'avis (AAAA-MM-JJ, SAP-14) : signé avec le reste, contrôlé par `verifyUpdateManifest`. */
+  expiresAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   /** Nouveautés, en texte simple, montrées telles quelles (jamais interprétées comme du HTML). */
   notes: z.string().max(UPDATE_NOTES_MAX),
   platform: z.enum(UPDATE_PLATFORMS),
