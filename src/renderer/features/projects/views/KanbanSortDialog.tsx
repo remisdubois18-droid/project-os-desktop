@@ -6,6 +6,7 @@
  */
 import { useState } from 'react';
 import { SORT_CRITERIA, criterionUsable, type SortCard, type SortKind } from '../../../../core/domain/board-sort';
+import { Sign } from '../../../components/icons';
 import { Button, Modal } from '../../../components/ui';
 import { SORT_AFTER, SORT_ARCHIVED_STAY, SORT_CANCEL, SORT_FIELD, SORT_FILTER_IGNORED, SORT_LABEL, SORT_NO_DUE, SORT_SUBMIT, sortTitle } from './kanban-sort-messages';
 import './kanban-sort.css';
@@ -89,7 +90,7 @@ export function KanbanSortBar({ text, undoName, busy, onUndo, onClose, closeName
         {undoLabel}
       </Button>
       <Button size="sm" onClick={onClose} aria-label={closeName} data-testid="kanban-sort-bar-close">
-        ×
+        <Sign kind="no" />
       </Button>
     </div>
   );

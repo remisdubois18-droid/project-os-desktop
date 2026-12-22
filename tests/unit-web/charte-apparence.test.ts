@@ -124,3 +124,10 @@ describe('charte — dates (ERG-21)', () => {
     }
   });
 });
+
+describe('charte — icônes (DSA-19)', () => {
+  it('aucun caractère ne sert d’icône dans le code ni dans une feuille', () => {
+    // Repères d'une lecture dessinée (feuille de route ▲ ◆) : du texte lu avec sa légende, pas une icône.
+    for (const { f, css } of [...sheets, ...code]) expect(css.match(/[▸▾▴✓✔⌕✕✗★☆⚠⛔↶↷❚●]|\n\s*×\s*\n|>×</u)?.[0], f).toBeUndefined();
+  });
+});

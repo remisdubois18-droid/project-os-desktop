@@ -7,7 +7,7 @@ import { TIMELINE_PRINT_MAX_GROUPS, TIMELINE_PRINT_MAX_IDS, TIMELINE_PRINT_MAX_I
 import { plural } from '../../../components/text';
 
 export const TIMELINE_PRINT_ENTRY = 'Exporter la frise en PDF…';
-export const TIMELINE_PRINT_ENTRY_HINT = 'Imprime la frise telle que vous la voyez, dans un PDF. Pour exporter la vue en tableau (classeur ou PDF), utilisez « Exporter… ».';
+export const TIMELINE_PRINT_ENTRY_HINT = 'Imprime la frise telle que vous la voyez, dans un PDF : barres, échelle et regroupement.';
 export const TIMELINE_PRINT_TITLE = 'Exporter la frise en PDF';
 export const TIMELINE_PRINT_INTRO = 'La frise est imprimée dans un PDF A4 en paysage : une ligne par élément, une barre sur les jours, semaines ou mois qu’il couvre selon l’échelle choisie à l’écran. Chaque page porte le titre du projet, la date de production et son numéro.';
 /** Dites avant le clic, vraies (comparées par `plan-pdf-api` et l'e2e). */
