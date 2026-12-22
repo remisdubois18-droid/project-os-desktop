@@ -136,7 +136,7 @@ describe('mandat-l3-4b — édition diffusée et pièces ajoutées après le poi
     const before = rowOf(w, w.point.id);
     const upd = (edition: { documentId: string; versionId: string }, rev = w.point.rev) => w.app.call('report.update', { id: w.point.id, weather: 'watch', weatherNote: 'Comité de janvier', rev, edition });
     await expect(upd({ documentId: w.plan.item.id, versionId: w.recette.versions[0]!.id })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('Cette version n’existe pas') });
-    await expect(upd({ documentId: w.ailleurs.item.id, versionId: w.ailleurs.versions[0]!.id })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('n’est plus un document lisible de ce projet') });
+    await expect(upd({ documentId: w.ailleurs.item.id, versionId: w.ailleurs.versions[0]!.id })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('n’est plus dans ce projet') });
     await expect(upd({ documentId: w.a2.id, versionId: w.plan.versions[0]!.id })).rejects.toMatchObject({ code: 'VALIDATION' });
     // Contrat : aucun chemin local, aucun champ inconnu (schéma strict).
     await expect(w.app.call('report.update', { id: w.point.id, weather: 'watch', weatherNote: '', rev: w.point.rev, edition: { documentId: w.plan.item.id, versionId: w.plan.versions[0]!.id, path: 'C:\\x.pdf' } } as never)).rejects.toMatchObject({ code: 'VALIDATION' });

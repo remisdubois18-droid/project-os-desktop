@@ -1,6 +1,6 @@
 /**
  * Mandat D-288, tranche J3 (EXT-A-1, EXT-A-2, EXT-A-6 à EXT-A-9, S04-d ; D-289 Q3 et Q4) : approbation réservée au rôle décideur,
- * en mode individuel (D-313) : poste seul, la personne du poste décide, avec la trace ; une seule garde (`assertReservedDecider`,
+ * en mode individuel (D-313) : poste seul, la personne du poste décide, avec la trace ; une seule trace (`reservedTrace`,
  * `phases.ts`) pour la sortie, le point et la clôture (balayage des points d'entrée).
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -57,7 +57,7 @@ describe('EXT-A-8 : personne nommée au rôle, ou attribution sans compte', () =
     const project = await projet(methode());
     const id = project.id;
     const o = await app.call('phases.overview', { projectId: id });
-    expect(o.approval).toMatchObject({ canDecide: true, as: 'station', reason: null, role: { key: 'sponsor', person: null } });
+    expect(o.approval).toMatchObject({ mode: 'reserved', role: { key: 'sponsor', person: null } });
     await app.call('phases.decide', { projectId: id, rev: await rev(id), phaseKey, pointKey: 'pt_go', kind: 'approved' });
     let data = await lastData(id, 'milestone_decided');
     expect(data.reservedApproval).toEqual({ roleKey: 'sponsor', label: 'Sponsor', as: 'station', holder: null, unassigned: true });
@@ -81,7 +81,7 @@ describe('EXT-A-9 : balayage des points d’entrée', () => {
     }
     return out;
   }
-  it('un seul `INSERT INTO milestone_decisions` ; trois appels de `recordDecision(`, chacun précédé de la garde dans sa méthode', () => {
+  it('un seul `INSERT INTO milestone_decisions` ; trois appels de `recordDecision(`, chacun précédé de la trace de l’approbation réservée dans sa méthode', () => {
     const root = join(__dirname, '..', '..', 'src');
     const writers = sources(root).filter((f) => /INSERT\s+(OR\s+\w+\s+)?INTO\s+milestone_decisions|UPDATE\s+milestone_decisions\s+SET|DELETE\s+FROM\s+milestone_decisions/.test(readFileSync(f, 'utf8')));
     expect(writers.map((f) => f.slice(root.length + 1).replace(/\\/g, '/'))).toEqual(['backend/modules/core/phases.ts']);
@@ -97,8 +97,7 @@ describe('EXT-A-9 : balayage des points d’entrée', () => {
       while (start > 0 && !/^ {2}(private |public )?[a-zA-Z]+\(/.test(lines[start]!)) start--;
       const body = lines.slice(start, i).join('\n');
       owners.add(/^ {2}(?:private |public )?([a-zA-Z]+)\(/.exec(lines[start]!)![1]!);
-      expect(body).toContain('this.assertReservedDecider(');
-      expect(body.indexOf('this.assertReservedDecider(')).toBeLessThan(body.lastIndexOf('this.validateDecision(') < 0 ? Infinity : body.lastIndexOf('this.validateDecision('));
+      expect(body).toContain('this.reservedTrace(');
     }
     expect([...owners].sort()).toEqual(['close', 'decide', 'decidePoint']);
   });

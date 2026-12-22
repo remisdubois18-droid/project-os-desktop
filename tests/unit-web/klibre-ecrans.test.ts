@@ -124,7 +124,7 @@ describe('étape d’une carte : du texte, jamais un bouton', () => {
 
 describe('ligne du tableau et « Pourquoi ? »', () => {
   const base = { methodName: 'Méthode simple', copy: false };
-  const entries = (canColumns: boolean) => boardMenuEntries({ status: 'active', copy: false, canColumns, canLabels: false, canClose: false, canReopen: false });
+  const entries = (canColumns: boolean) => boardMenuEntries({ status: 'active', copy: false, canColumns, canLabels: false });
   const boardMenu = (canColumns: boolean) => renderToStaticMarkup(createElement(KanbanBoardMenu, { keys: entries(canColumns), status: 'active', copy: false, onSelect: () => undefined, defaultOpen: true }));
   it('cartes à étapes : « Vos colonnes : à votre idée. », « Pourquoi ? » dit que le tableau ne change ni l’étape ni l’avancement et où l’étape se change', () => {
     const closed = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true }));

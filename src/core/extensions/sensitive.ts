@@ -55,7 +55,7 @@ export function isCommonCategory(id: string): id is SensitiveOperationCategoryId
  *   sortie d'une IA (EC-53), ou accord réseau en vigueur (SEC-G-1, CH-86) ;
  * - `not_read` : révision de base non remise à l'extension pendant l'exécution — défense en profondeur, inatteignable
  *   depuis LN3-1 (une telle proposition est refusée avant sa création) ;
- * - `refused` : application refusée (noyau, règle bloquante, contrôle d'accès du compte).
+ * - `refused` : application refusée (noyau, règle bloquante).
  */
 export const EXTENSION_PENDING_REASONS = ['confirmation_required', 'not_read', 'refused'] as const;
 export type ExtensionPendingReason = (typeof EXTENSION_PENDING_REASONS)[number];

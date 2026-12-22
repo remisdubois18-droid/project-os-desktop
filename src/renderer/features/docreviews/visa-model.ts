@@ -42,7 +42,7 @@ export const VISAS_END_TEXT: Readonly<Record<'close' | 'withdraw', string>> = {
 };
 export const VISAS_REVIEWERS_FIXED = 'Les relecteurs sont nommés à l’ouverture : pour en changer, retirez le circuit et ouvrez-en un autre.';
 
-export type VisaAction = 'give' | 'inscribe' | 'change';
+export type VisaAction = 'inscribe' | 'change';
 
 export interface VisaDraft {
   verdict: VisaVerdict;
@@ -56,7 +56,7 @@ export interface VisaDraft {
 export interface OpenDraft {
   versionId: string;
   reviewers: ReviewerIdentity[];
-  /** Nom en cours de saisie d'un relecteur sans compte. */
+  /** Nom en cours de saisie d'un relecteur. */
   extra: string;
   dueOn: string;
 }
@@ -124,21 +124,16 @@ export function circuitStateText(c: DocReviewCircuit): string {
   return c.state === 'open' ? `${CIRCUIT_STATE_LABELS.open} — ${summary}` : summary;
 }
 
-/** Ce que l'encart dit d'un relecteur. Un visa inscrit par un autre n'est jamais dit « posé par » le relecteur. */
+/** Ce que l'encart dit d'un relecteur. Un visa inscrit n'est jamais dit « posé par » le relecteur. */
 export function reviewerText(r: DocReviewReviewer, formatDate: (iso: string) => string): string {
   if (r.verdict === null) return `${r.name} : visa attendu`;
-  return visaLine({ name: r.name, verdict: r.verdict, inscribed: r.inscribed, source: r.source, byName: r.givenByName ?? 'une personne', date: r.givenAt ? formatDate(r.givenAt) : 'date inconnue', team: false });
+  return visaLine({ name: r.name, verdict: r.verdict, inscribed: r.inscribed, source: r.source, byName: r.givenByName ?? 'une personne', date: r.givenAt ? formatDate(r.givenAt) : 'date inconnue' });
 }
 
 /**
- * Nature de l'avis (mandat D-288, s24a) : le rôle du projet que tient ce relecteur, « rôle « RSSI » » ou « rôles « RSSI »,
- * « Référent métier » ». Règle de la preuve au jalon (`isRolePerson`, CH-12) : même compte en équipe, sinon même nom sans compte.
- * Rôles de la méthode du projet (`inMethod`) qui ont une personne ; rôles non lus (`null`) ou aucun rôle : `null`, rien n'est dit.
- *
- * Mandat D-288, j4b (D-298, remplace le choix 7 de s24a) : sur un visa donné, le rôle **au moment du visa**, gardé avec lui
- * (« rôle « Suppléant » au moment du visa ; par délégation de Marie Martin (« Responsable du budget »), absence du 10/12 au 20/12 ») ;
- * un visa sans relevé dit le rôle d'aujourd'hui, comme tel (« rôle d'aujourd'hui : « RSSI » ») ; un visa reçu daté dit ses deux dates.
- * Un relecteur qui n'a pas encore donné son visa : le rôle d'aujourd'hui, comme avant.
+ * Nature de l'avis (D-288, s24a ; D-298) : visa attendu, le rôle d'aujourd'hui ; visa donné, le rôle au moment du visa, gardé avec lui
+ * (sans relevé : le rôle d'aujourd'hui, dit comme tel) et les deux dates d'un visa reçu daté. Même règle que la preuve au jalon
+ * (`isRolePerson`). Rôles non lus ou aucun rôle : `null`.
  */
 export function reviewerRoleText(r: Pick<DocReviewReviewer, 'accountId' | 'name'> & Partial<Pick<DocReviewReviewer, 'verdict' | 'givenAs' | 'receivedOn' | 'givenAt'>>, roles: readonly ProjectRoleView[] | null | undefined): string | null {
   const today = (roles ?? []).filter((x) => x.inMethod && x.person !== null && isRolePerson(x, r)).map((x) => x.label);
@@ -159,31 +154,30 @@ export function changedText(r: DocReviewReviewer, formatDate: (iso: string) => s
 /** Gestes proposés pour un relecteur, d'après les gardes rendues par le noyau. */
 export function reviewerActions(r: DocReviewReviewer): { action: VisaAction; label: string }[] {
   const out: { action: VisaAction; label: string }[] = [];
-  if (r.canGive) out.push({ action: 'give', label: 'Poser mon visa' });
   if (r.canInscribe) out.push({ action: 'inscribe', label: `Inscrire le visa reçu de ${r.name}` });
-  if (r.canChange) out.push({ action: 'change', label: r.inscribed ? `Changer le visa reçu de ${r.name}` : 'Changer mon visa' });
+  if (r.canChange) out.push({ action: 'change', label: `Changer le visa reçu de ${r.name}` });
   return out;
 }
 
 export const visaFormTitle = (action: VisaAction, name: string): string =>
-  action === 'give' ? 'Poser mon visa' : action === 'inscribe' ? `Inscrire le visa reçu de ${name}` : `Changer le visa de ${name}`;
+  action === 'inscribe' ? `Inscrire le visa reçu de ${name}` : `Changer le visa de ${name}`;
 
 /**
  * Premier manque d'un brouillon de visa, avec les phrases du noyau ; `null` : rien à redire avant l'appel. `dates` (j4b) : jour
  * d'aujourd'hui et jour d'ouverture du circuit, pour la « Date du visa reçu » (même phrase que le noyau).
  */
-export function checkVisaDraft(action: VisaAction, d: VisaDraft, inscribed = false, dates?: { today: string; openedOn: string | null }): FieldIssue | null {
+export function checkVisaDraft(action: VisaAction, d: VisaDraft, dates?: { today: string; openedOn: string | null }): FieldIssue | null {
   const reason = checkVisaText(d.verdict, d.reason);
   if (!reason.ok) return { path: reason.path ?? 'reason', message: reason.message };
   if (action === 'change') {
     const cause = checkCause(d.cause);
     if (!cause.ok) return { path: 'cause', message: cause.message };
   }
-  if (action === 'inscribe' || (action === 'change' && inscribed && normalizeReviewText(d.source) !== '')) {
+  if (action === 'inscribe' || normalizeReviewText(d.source) !== '') {
     const source = checkSource(d.source);
     if (!source.ok) return { path: 'source', message: source.message };
   }
-  if (dates && (action === 'inscribe' || (action === 'change' && inscribed)) && d.receivedOn) {
+  if (dates && d.receivedOn) {
     const error = receivedOnError(d.receivedOn, dates.today, dates.openedOn);
     if (error) return { path: 'receivedOn', message: error };
   }
@@ -197,14 +191,12 @@ const receivedOnParam = (d: VisaDraft, today: string | undefined): { receivedOn?
  * Paramètres de l'appel : seulement ce que le geste demande. `extra` (j4b) : le jour d'aujourd'hui (une « Date du visa reçu » égale à
  * aujourd'hui n'est pas envoyée). Le rôle au moment du visa n'est pas envoyé : le service le calcule au poste d'origine (relance 1, R1).
  */
-export function visaParams(action: 'give', reviewerId: string, d: VisaDraft, inscribed?: boolean, extra?: VisaExtra): ApiParams<'docReview.giveVisa'>;
-export function visaParams(action: 'inscribe', reviewerId: string, d: VisaDraft, inscribed?: boolean, extra?: VisaExtra): ApiParams<'docReview.inscribeVisa'>;
-export function visaParams(action: 'change', reviewerId: string, d: VisaDraft, inscribed?: boolean, extra?: VisaExtra): ApiParams<'docReview.changeVisa'>;
-export function visaParams(action: VisaAction, reviewerId: string, d: VisaDraft, inscribed = false, extra?: VisaExtra): Record<string, unknown> {
+export function visaParams(action: 'inscribe', reviewerId: string, d: VisaDraft, extra?: VisaExtra): ApiParams<'docReview.inscribeVisa'>;
+export function visaParams(action: 'change', reviewerId: string, d: VisaDraft, extra?: VisaExtra): ApiParams<'docReview.changeVisa'>;
+export function visaParams(action: VisaAction, reviewerId: string, d: VisaDraft, extra?: VisaExtra): Record<string, unknown> {
   const reason = normalizeReviewText(d.reason) === '' ? {} : { reason: d.reason };
-  if (action === 'give') return { reviewerId, verdict: d.verdict, ...reason };
   if (action === 'inscribe') return { reviewerId, verdict: d.verdict, ...reason, source: d.source, ...receivedOnParam(d, extra?.today) };
-  return { reviewerId, verdict: d.verdict, ...reason, cause: d.cause, ...(inscribed && normalizeReviewText(d.source) !== '' ? { source: d.source } : {}), ...(inscribed ? receivedOnParam(d, extra?.today) : {}) };
+  return { reviewerId, verdict: d.verdict, ...reason, cause: d.cause, ...(normalizeReviewText(d.source) !== '' ? { source: d.source } : {}), ...receivedOnParam(d, extra?.today) };
 }
 
 export interface VisaExtra {
@@ -214,7 +206,7 @@ export interface VisaExtra {
 /** Premier manque d'un brouillon d'ouverture (mêmes règles que le noyau). */
 export function checkOpenDraft(d: OpenDraft): FieldIssue | null {
   if (d.versionId === '') return { path: 'versionId', message: 'Choisissez la version à viser.' };
-  const check = checkReviewers(d.reviewers, []);
+  const check = checkReviewers(d.reviewers);
   if (!check.ok) return { path: 'reviewers', message: check.message };
   if (d.dueOn !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(d.dueOn)) return { path: 'dueOn', message: 'La date souhaitée n’est pas une date.' };
   return null;
@@ -225,7 +217,7 @@ export function addNamedReviewer(d: OpenDraft): { draft: OpenDraft; issue: Field
   const name = normalizeReviewText(d.extra);
   if (name === '') return { draft: d, issue: { path: 'extra', message: 'Écrivez le nom du relecteur.' } };
   const next = { ...d, reviewers: [...d.reviewers, { accountId: null, name }], extra: '' };
-  const check = checkReviewers(next.reviewers, []);
+  const check = checkReviewers(next.reviewers);
   return check.ok ? { draft: next, issue: null } : { draft: d, issue: { path: 'extra', message: check.message } };
 }
 

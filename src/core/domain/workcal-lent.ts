@@ -106,8 +106,8 @@ export function namesInProject(input: NamesInput): string[] {
 const personDays = (p: Pick<WorkcalPerson, 'rhythms' | 'off' | 'worked'>): boolean => p.rhythms.length + p.off.length + p.worked.length > 0;
 
 /**
- * Lignes de la copie : l'équipe (toujours), puis chaque personne **nommée** qui a des jours chez le prêteur ; entre homonymes, la personne à compte
- * l'emporte. Aucune ligne ni date retirée n'y entre (`source.people` ne porte que des dates actives), aucun compte, aucun auteur ni horodatage.
+ * Lignes de la copie : l'équipe (toujours), puis chaque personne **nommée** qui a des jours chez le prêteur ; entre homonymes, l'ancienne fiche
+ * rattachée à un compte l'emporte, comme dans `calendarFor`. Aucune ligne ni date retirée n'y entre (`source.people` ne porte que des dates actives), aucun compte, aucun auteur ni horodatage.
  */
 export function buildLentCopy(source: { team: WorkcalTeam; people: readonly WorkcalPerson[] }, names: readonly string[]): LentCopyRow[] {
   const t = source.team;

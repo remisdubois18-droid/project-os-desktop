@@ -4,7 +4,6 @@
  *
  * Une action est **à reprendre** si toutes ces conditions sont vraies :
  * - son projet est actif et modifiable (`projectWritable` : ni clos, ni archivé, ni copie partielle, ni copie rendue) et n'est pas supprimé ;
- *   le projet a été **lu** par le compte (l'appelant ne passe que les projets lus) ;
  * - l'élément est vivant (non supprimé) et ouvert : catégorie d'état « à faire », « en cours » ou sans workflow (`null`), comme le cockpit ;
  * - son type porte le trait `action` ;
  * - son champ « responsable » (`roles.assignee`) est **égal** au nom de la personne : égalité stricte, sans normalisation (règle de
@@ -28,7 +27,7 @@ import { findType, roleDate, stateCategory } from '../domain/method-model';
 import { projectWritable } from '../domain/project-writable';
 import { plural } from '../domain/text';
 
-/** Projet lu par le compte, sa méthode, ses éléments lus, et les parts d'affectation de la personne (lues ; `null` : non lues). */
+/** Projet lu, sa méthode, ses éléments lus, et les parts d'affectation de la personne (lues ; `null` : non lues). */
 export interface HandoverProjectInput {
   project: Pick<Project, 'id' | 'name' | 'status'> & { code?: Project['code'] | undefined; copy?: true | undefined; handedBack?: Project['handedBack'] | undefined; deletedAt?: string | undefined };
   def: MethodDefinition;
@@ -211,27 +210,24 @@ export const handoverBefore = (c: Pick<HandoverCandidate, 'field'>, from: string
 
 export const REFUSED_STALE = 'révision dépassée : l’élément a changé depuis sa lecture';
 export const REFUSED_DELETED = 'élément supprimé depuis sa lecture';
-export const REFUSED_RIGHT = 'votre compte ne peut pas modifier cet élément';
 export const REFUSED_CLOSED = 'son projet n’est plus modifiable (clos, archivé, ou copie)';
 
 /**
- * Raison d'un refus d'écriture, d'après l'élément relu après le refus (`deleted`, `stale` : révision changée) et le message du noyau ; un refus de
- * droit se reconnaît à « Accès refusé », un projet devenu non modifiable à `closed` (projet relu non modifiable). Sinon, le message tel quel.
+ * Raison d'un refus d'écriture, d'après l'élément relu après le refus (`deleted`, `stale` : révision changée) et son projet relu (`closed` : non
+ * modifiable). Sinon, le message du noyau tel quel.
  */
 export function refusalWhy(a: { deleted: boolean; stale: boolean; message: string; closed?: boolean }): string {
   if (a.deleted) return REFUSED_DELETED;
   if (a.stale) return REFUSED_STALE;
   if (a.closed) return REFUSED_CLOSED;
-  // Refus du contrôle des droits : « Accès refusé », « Opération refusée » (`core/access/decision.ts`), « Modification refusée » (`access/service.ts`).
-  if (/^(Accès|Opération|Modification) refusée? :/.test(a.message)) return REFUSED_RIGHT;
   return a.message;
 }
 
 /* ------------------------------------------------------------------ Textes (une seule source : écran, essais, guide) */
 
 export const HANDOVER_INTRO =
-  'Actions ouvertes dont la personne est responsable, dans les projets actifs que vous lisez. Seul le champ « responsable » est réécrit ; un seul « Annuler » défait la relève.';
-export const HANDOVER_NONE = 'Aucune action ouverte à reprendre dans les projets actifs que vous lisez.';
+  'Actions ouvertes dont la personne est responsable, dans les projets actifs. Seul le champ « responsable » est réécrit ; un seul « Annuler » défait la relève.';
+export const HANDOVER_NONE = 'Aucune action ouverte à reprendre dans les projets actifs.';
 
 /** « reprise par … » pour une action, « reprises par … » pour plusieurs. */
 export const takenOverText = (to: string, count = 1): string => `${count > 1 ? 'reprises' : 'reprise'} par ${to}`;

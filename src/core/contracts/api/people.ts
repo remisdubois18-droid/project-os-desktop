@@ -3,16 +3,14 @@
  * Les méthodes de ce module sont préfixées par `people.`. Seul le responsable du module modifie ce fichier.
  *
  * Principes :
- * - une **personne** : un nom, un compte lié facultatif, ses autres écritures (**alias**) ; aucune autre donnée personnelle (minimisation) ;
+ * - une **personne** : un nom, ses autres écritures (**alias**) ; aucune autre donnée personnelle (minimisation) ;
  * - (avant D-319) les éléments n'étaient jamais réécrits ; voir plus bas. Une fusion pose un alias, les lectures qui regroupent par personne (charge du projet,
  *   charge partagée) le lisent (`core/people`, `personResolver`) ; retirer l'alias rend l'écriture à elle-même (une personne
  *   inscrite absorbée par la fusion n'est pas réinscrite) ;
  * - **aucun alias sans confirmation** : seul `people.merge` pose un alias, et il exige `confirmed: true`, posé par l'écran après la
  *   confirmation d'une personne ; l'alias garde qui a confirmé et quand. `people.add` et `people.rename` n'en posent jamais ;
- * - **une fusion ne déplace que l'écriture confirmée** : ni alias gardé ou absorbé, ni personne absorbée avec ses propres alias ou
- *   un compte lié ;
- * - la liste est **propre au poste** : aucun événement au Journal. Chaque méthode d'écriture rend la liste à jour. Le lien d'une personne
- *   à un compte de l'équipe a été retiré avec le mode équipe (D-313) : `accountId` vaut toujours `null`.
+ * - **une fusion ne déplace que l'écriture confirmée** : ni alias gardé ou absorbé, ni personne absorbée avec ses propres alias ;
+ * - la liste est **propre au poste** : aucun événement au Journal. Chaque méthode d'écriture rend la liste à jour.
  *
  * RES-PERS2 (suites de RES-PERS, D-255) :
  * - **refus mémorisé** : `people.markDistinct` enregistre « ce sont deux personnes différentes » pour deux écritures voisines — la fusion
@@ -37,10 +35,10 @@ import type { PersonTraces } from '../../people/everything';
 import { backupPassword } from './backup';
 import { idSchema, noParams, type ModuleApi } from './common';
 
-/** Autre écriture du nom d'une personne, posée par une fusion confirmée (`people.merge`, ou lien confirmé à un compte d'un autre nom). */
+/** Autre écriture du nom d'une personne, posée par une fusion confirmée (`people.merge`). */
 export interface PersonAliasRecord {
   name: string;
-  /** Quand la fusion a été confirmée, et par qui (nom du compte ou du profil). */
+  /** Quand la fusion a été confirmée, et par qui (nom du profil). */
   confirmedAt: string;
   confirmedBy: string;
 }
@@ -48,8 +46,6 @@ export interface PersonAliasRecord {
 export interface PersonRecord {
   id: string;
   name: string;
-  /** Ancien lien à un compte de l'équipe (retiré avec le mode équipe, D-313) : toujours `null`. */
-  accountId: string | null;
   aliases: PersonAliasRecord[];
   /** La personne de ce poste (« moi », D-319) : celle dont « Mon travail » lit les éléments. Une fiche au plus. */
   me: boolean;
@@ -59,7 +55,7 @@ export interface PersonRecord {
 export interface PersonDistinctRecord {
   /** Les deux noms, dans l'ordre des propositions de fusion (alphabétique français). */
   names: [string, string];
-  /** Quand le refus a été enregistré, et par qui (nom du compte ou du profil). */
+  /** Quand le refus a été enregistré, et par qui (nom du profil). */
   decidedAt: string;
   decidedBy: string;
 }

@@ -81,7 +81,7 @@ export const followableVersionHint = (version: string, typeLabel: string): strin
 
 /** Phrase de l'avis quand seule la bibliothèque fournie avec Project OS a une version éligible (jamais installée d'office, Q-STU-6). */
 export const LIBRARY_FOLLOWABLE_HINT =
-  'Une version plus récente de cette méthode est fournie avec Project OS : l’administrateur peut l’ajouter depuis « Méthodes prêtes à l’emploi… ».';
+  'Une version plus récente de cette méthode est fournie avec Project OS : ajoutez-la depuis « Méthodes prêtes à l’emploi… ».';
 
 /**
  * Complément de l'avis d'un projet dont la méthode n'est pas éligible : une version publiée éligible d'abord (geste de changement de

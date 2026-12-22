@@ -38,9 +38,6 @@ const approval = (holderAbsence?: MilestoneApprovalView['holderAbsence']): Miles
   mode: 'reserved',
   role: { key: 'resp_budget', label: 'Responsable du budget', person: 'Marie Martin' },
   delegates: [{ key: 'suppleant', label: 'Suppléant', person: 'Luc Petit' }],
-  canDecide: true,
-  as: 'station',
-  reason: null,
   ...(holderAbsence ? { holderAbsence } : {}),
 });
 
