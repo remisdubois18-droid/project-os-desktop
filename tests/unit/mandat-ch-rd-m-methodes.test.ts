@@ -256,7 +256,7 @@ describe('CH-RD-M étape 3 : version éligible d’un projet existant', () => {
     expect(followUpgradeHint!(e220(), [e220(), e230()], [e230()])).toContain('La version 2.3.0 de cette méthode');
     // Bibliothèque seulement.
     expect(followUpgradeHint!(e220(), [e220()], METHOD_LIBRARY.map((e) => e.definition))).toBe(
-      'Une version plus récente de cette méthode est fournie avec Project OS : l’administrateur peut l’ajouter depuis « Méthodes prêtes à l’emploi… ».',
+      'Une version plus récente de cette méthode est fournie avec Project OS : ajoutez-la depuis « Méthodes prêtes à l’emploi… ».',
     );
     // Aucune : rien (l'avis d'aujourd'hui reste seul).
     expect(followUpgradeHint!(e220(), [e220()], [])).toBeNull();

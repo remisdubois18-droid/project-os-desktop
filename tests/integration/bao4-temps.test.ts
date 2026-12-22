@@ -380,7 +380,7 @@ describe('BAO-4 : Journal et tables propres au poste', () => {
     expect(classes.get('timesheets_visas')).toEqual({ kind: 'station' });
     expect(unclassified).toEqual([]);
     const module = BACKEND_MODULES.find((m) => m.id === 'timesheets')!;
-    expect(module.replication).toMatchObject({ stationTables: ['timesheets_entries', 'timesheets_remaining', 'timesheets_review_settings', 'timesheets_visas'], uncapturedMethods: ['timesheets.*'], stationEventKinds: ['timesheet', 'timesheet_remaining'] });
+    expect(module.replication).toMatchObject({ stationTables: ['timesheets_entries', 'timesheets_remaining', 'timesheets_review_settings', 'timesheets_visas'], stationEventKinds: ['timesheet', 'timesheet_remaining'] });
     expect(module.replication?.replicatedTables).toBeUndefined();
     expect(module.tableScopes).toBeUndefined();
     // Minimisation : colonnes des deux tables, aucune heure, aucun nom de personne ; depuis R-b (D-264, « Note facultative ») une note facultative.

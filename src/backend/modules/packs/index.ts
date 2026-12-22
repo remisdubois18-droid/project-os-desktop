@@ -25,13 +25,11 @@ export const packsModule: BackendModule = {
     };
   },
   /**
-   * Déclaration de réplication (DOC-3, UC-13, UC-42) gardée pour ses lecteurs locaux (fichier du projet, magasin, corbeille :
-   * D-428) ; capture et rejeu entre postes retirés (D-428), `uncapturedMethods` sans effet. `packs_versions` est immuable.
+   * Déclaration de réplication (DOC-3, UC-13, UC-42), lue par le fichier du projet et la corbeille. `packs_versions` est immuable.
    */
   replication: {
     replicatedTables: ['packs_versions'],
-    uncapturedMethods: ['packs.export', 'packs.read', 'packs.resolveTemplates'],
   },
-  // Portée (R-48, lot L0 de K) : la bibliothèque est celle de l'espace, remise à tous ses postes (la capture est déclarée plus haut, DOC-3).
+  // Portée (R-48, lot L0 de K) : la bibliothèque est celle de l'espace.
   tableScopes: { packs_versions: { kind: 'workspace' } },
 };
