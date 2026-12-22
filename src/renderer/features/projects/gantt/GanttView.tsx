@@ -101,10 +101,11 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       if (!next.delete(id)) next.add(id);
       return next;
     });
+  const keptSignature = filter.kept.map((i) => `${i.id}:${i.rev}`).join(',');
   const model = useMemo(
     () => buildGanttModel({ def, viewItems, kept: filter.kept, projectItems: ctx.items, links: links.data ?? null, phases: phases.data?.phases ?? null, collapsed }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [def, viewItems, filter.kept.map((i) => `${i.id}:${i.rev}`).join(','), ctx.items, links.data, phases.data, collapsed],
+    [def, viewItems, keptSignature, ctx.items, links.data, phases.data, collapsed],
   );
   const isTree = model.rows.some((r) => r.hasChildren === true || (r.level ?? 1) > 1);
   // Jours de chaque ligne : la personne en charge, sinon l'équipe (avec une mention si ses jours ne se lisent pas). Tant que la lecture des jours des

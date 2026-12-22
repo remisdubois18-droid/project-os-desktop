@@ -262,7 +262,7 @@ export function SessionConsole({
   const logging = sessionLogEnabled(meetingId, editable);
   useEffect(() => {
     if (logging && shownPointId) writeSessionLog(meetingId!, projectId, { kind: 'point', agendaId: shownPointId });
-  }, [logging, meetingId, shownPointId]);
+  }, [logging, meetingId, projectId, shownPointId]);
   // La position gardée sur ce poste (même objet qu'à l'ouverture) n'est pas une diapositive affichée ; toute position remise par
   // le volet (nouvel objet, reprise de la projection comprise) passe par `nextSlideLog`.
   const initialPos = useRef(slidePos);
@@ -272,7 +272,7 @@ export function SessionConsole({
     const next = nextSlideLog(slideLog.current, slidePos);
     slideLog.current = next.state;
     if (next.entry) writeSessionLog(meetingId!, projectId, next.entry);
-  }, [logging, meetingId, slidePos]);
+  }, [logging, meetingId, projectId, slidePos]);
   // Quitter la Tenue ferme les diapositives : la fin de la projection est notée (seulement après une diapositive notée).
   const logTarget = useRef({ meetingId, projectId, logging });
   logTarget.current = { meetingId, projectId, logging };

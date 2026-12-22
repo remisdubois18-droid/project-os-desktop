@@ -493,10 +493,11 @@ export function MinutesProcessing({ detail }: { detail: MeetingDetail }) {
   const data = useClosureData(detail);
   const progress = useProgress(meetingId, chain);
   const [busy, setBusy] = useState(false);
+  const runningStep = chain.phase === 'running' ? chain.step : '';
   // Chaque étape franchie relit les enregistrements et la source du compte rendu.
   useEffect(() => {
     data.reload();
-  }, [chain.phase, chain.phase === 'running' ? chain.step : '']);
+  }, [chain.phase, runningStep]);
   const heading = useRef<HTMLHeadingElement>(null);
   // Arrivée depuis le bloc de clôture : le focus va au titre du bloc de suivi.
   useEffect(() => {

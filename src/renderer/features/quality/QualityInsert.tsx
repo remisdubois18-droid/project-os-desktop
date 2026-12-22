@@ -92,7 +92,8 @@ export function QualityInsert({ draft, apply }: StudioDraftContext) {
     reserves: reserves === EXAMPLE ? 'example' : reserves ? { typeKey: reserves } : null,
   };
   const any = Object.values(choices).some((c) => c !== null);
-  const result = useMemo(() => (open && any ? insertQuality(draft, choices) : null), [open, any, draft, JSON.stringify(choices)]);
+  const choicesSignature = JSON.stringify(choices);
+  const result = useMemo(() => (open && any ? insertQuality(draft, choices) : null), [open, any, draft, choicesSignature]);
   const anomalyType = draft.objectTypes.find((t) => t.key === anomalies);
 
   const pickTests = (v: string) => {

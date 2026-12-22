@@ -138,7 +138,10 @@ async function reach(app: BackendApp, def: MethodDefinition, item: Item, targets
       changed = false;
       for (const s of wf.states) {
         const best = Math.min(...next(s.key).map((n) => dist.get(n) ?? Infinity)) + 1;
-        if (best < (dist.get(s.key) ?? Infinity)) (dist.set(s.key, best), (changed = true));
+        if (best < (dist.get(s.key) ?? Infinity)) {
+          dist.set(s.key, best);
+          changed = true;
+        }
       }
     }
     const to = offered.filter((o) => dist.has(o)).sort((a, b) => dist.get(a)! - dist.get(b)!)[0];

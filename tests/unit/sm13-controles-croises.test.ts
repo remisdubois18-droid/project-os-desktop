@@ -92,7 +92,7 @@ describe('SM-13 (6) : contrôles croisés v2, chacun bloquant', () => {
 
   it('identifiant en double : dans un genre, et entre deux genres', () => {
     unSeul((d) => d.deliverables.push({ ...d.deliverables[0], label: 'Copie de la note' }), /même identifiant.*« Note de cadrage ».*« Copie de la note »/);
-    unSeul((d) => (d.deliverableCategories[0].id = 'reu_lancement') && (d.deliverables[0].category = 'reu_lancement'), /même identifiant.*« Études ».*« Réunion de lancement »|même identifiant.*« Réunion de lancement ».*« Études »/);
+    unSeul((d) => { d.deliverableCategories[0].id = 'reu_lancement'; d.deliverables[0].category = 'reu_lancement'; }, /même identifiant.*« Études ».*« Réunion de lancement »|même identifiant.*« Réunion de lancement ».*« Études »/);
     unSeul((d) => (d.phases[0].exit.checks[0].id = 'pt_cloture'), /même identifiant/);
     unSeul((d) => (d.phases[0].exit.id = 'pt_demo'), /même identifiant.*« Fin du cadrage ».*« Démonstration »/);
   });
@@ -119,7 +119,7 @@ describe('SM-13 (6) : contrôles croisés v2, chacun bloquant', () => {
   });
 
   it('réunion attendue : étape absente, point absent ou d’une autre étape, rôle absent', () => {
-    unSeul((d) => (d.expectedMeetings[0].phase = 'recette') && delete d.expectedMeetings[0].point, /réunion « Réunion de lancement ».*étape absente/);
+    unSeul((d) => { d.expectedMeetings[0].phase = 'recette'; delete d.expectedMeetings[0].point; }, /réunion « Réunion de lancement ».*étape absente/);
     unSeul((d) => (d.expectedMeetings[0].point = 'id_inconnu'), /réunion « Réunion de lancement ».*point de validation absent/);
     unSeul((d) => (d.expectedMeetings[0].point = 'pt_demo'), /réunion « Réunion de lancement ».*« Démonstration ».*autre étape/);
     unSeul((d) => (d.expectedMeetings[0].roles = ['sponsor', 'tresorier']), /réunion « Réunion de lancement ».*rôle de projet absent/);

@@ -233,7 +233,7 @@ export function useCommunicationContext(
       risks: needs.risks ? (risks.data ?? null) : null,
       report: choosing ? null : (report.data?.latest ?? null),
     });
-  }, [calendarOf, ctx.project.name, ctx.project.code, ctx.project.currentPhase, today, profile.data, cockpit, choice.assignee, needs.risks, needs.minutes, risks.data, detail.data, report.data, point]);
+  }, [calendarOf, ctx.project.name, ctx.project.code, ctx.project.currentPhase, today, profile.data, cockpit, choice.assignee, needs.risks, needs.minutes, risks.data, detail.data, report.data, choosing, point]);
   // Relance d'un responsable : sur le point choisi, les retards de ce jour-là (avec le nom figé de leur responsable depuis la tranche
   // l3-5 ; aucun pour un point plus ancien) ; sinon ceux du jour.
   const shownCockpit = useMemo(() => (point ? (point.frozen ? { ...cockpit, ...frozenCockpit(point.frozen, point.snapshot) } : { ...cockpit, overdue: [], blocked: [], pendingDecisions: [] }) : cockpit), [point, cockpit]);

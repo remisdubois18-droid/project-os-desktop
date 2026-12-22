@@ -21,9 +21,7 @@ import { readFileSync } from 'node:fs';
 const def: MethodDefinition = withRecommendedFinance({ ...simpleMethod, key: 'test.bao26-lissage', version: '1.0.0' });
 const state = resolveFinanceConfig(def);
 
-let seq = 0;
 function action(ref: string, fields: FieldValues, over: Partial<Item> = {}): Item {
-  seq++;
   return {
     id: `id-${ref}`,
     projectId: 'p',

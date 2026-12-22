@@ -88,7 +88,7 @@ describe('objets de schéma hostiles refusés à la restauration (D-2)', () => {
     expect(r.workspace.name).toBe('Espace');
   });
 
-  it('table hostile « x\" WHERE 1=1;-- » : refusée (D-1 + D-2)', async () => {
+  it('table hostile « x" WHERE 1=1;-- » : refusée (D-1 + D-2)', async () => {
     const { a } = await space();
     const path = await backupOf(a, (db) => db.exec(`CREATE TABLE ${quoteIdent('x" WHERE 1=1;--')} (id TEXT)`));
     const e = await refused(a, path);

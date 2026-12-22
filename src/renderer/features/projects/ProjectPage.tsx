@@ -178,7 +178,7 @@ export function ProjectPage({
   // Fiche demandée par un panneau de module ou un lien direct (P3-7) : un élément absent de ce projet n'est jamais ouvert ici.
   // Un élément supprimé (A5B) se lit par une lecture ciblée ; pour tout autre échec (introuvable, d'un autre projet, copie partielle),
   // une phrase le dit.
-  const deletedLoader = useMemo(createDeletedItemsLoader, []);
+  const deletedLoader = useMemo(() => createDeletedItemsLoader(), []);
   const alive = useRef(true);
   const latestProject = useRef(detail.data?.project);
   latestProject.current = detail.data?.project;
@@ -223,7 +223,7 @@ export function ProjectPage({
       if (found.some((i) => i.id === id && i.projectId === project.id)) open();
       else unavailable();
     });
-  }, [pendingItem, items.data, detail.data]);
+  }, [pendingItem, items.data, detail.data, deletedLoader]);
   // Projet supprimé pendant qu'une fiche est ouverte : l'avis remplace la page, la fiche est fermée (elle ne se rouvre pas à
   // la restauration du projet) et le focus va à l'avis.
   useEffect(() => {

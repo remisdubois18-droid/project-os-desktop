@@ -195,7 +195,7 @@ export function PeopleList() {
   const [absorb, setAbsorb] = useState('');
   const [merging, setMerging] = useState<readonly [string, string] | null>(null);
 
-  const people = list.data?.people ?? [];
+  const people = useMemo(() => list.data?.people ?? [], [list.data]);
   const known = useMemo(() => people.map((p) => p.name), [people]);
   const proposals: MergeProposal[] = useMemo(
     // RES-PERS2 : `directoryOf`, seule fabrique de la liste lue par un calcul — les paires refusées ne sont plus proposées.

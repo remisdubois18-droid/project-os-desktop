@@ -47,6 +47,23 @@ describe('analyse du code : pièges refusés', () => {
     expect(r.out).toMatch(/no-unreachable/);
   });
 
+  it('règles de justesse : expression sans effet et variable jamais lue refusées', () => {
+    const dir = tree({ 'j.ts': 'export function f(a: boolean, g: () => void): void {\n  let n = 0;\n  n++;\n  a && g();\n}\n' });
+    const r = lint(join(dir, 'j.ts'));
+    expect(r.status).toBe(1);
+    expect(r.out).toMatch(/no-unused-expressions/);
+    expect(r.out).toMatch(/no-unused-vars/);
+  });
+
+  it('un bloc d’erreur vide : refusé, sauf s’il dit pourquoi', () => {
+    const texte = (corps: string) => `export function f(g: () => void): void {\n  try {\n    g();\n  } catch {${corps}}\n}\n`;
+    const dir = tree({ 'vide.ts': texte(''), 'dit.ts': texte(' /* déjà fermé */ ') });
+    const vide = lint(join(dir, 'vide.ts'));
+    expect(vide.status).toBe(1);
+    expect(vide.out).toMatch(/no-empty/);
+    expect(lint(join(dir, 'dit.ts')).status).toBe(0);
+  });
+
   it('un « eslint-disable » qui ne désactive plus rien : erreur', () => {
     const dir = tree({ 'c.ts': 'export const x = 1; // eslint-disable-line @typescript-eslint/no-explicit-any\n' });
     const r = lint(join(dir, 'c.ts'));

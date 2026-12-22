@@ -16,14 +16,11 @@ import { computeReminders, departureCalendarOf, MODULE_DEADLINES, type ReminderP
 const TODAY = '2026-11-19';
 const def: MethodDefinition = withRecommendedProcurement({ ...simpleMethod, key: 'test.bao10', version: '1.0.0' });
 
-let seq = 0;
 function item(typeKey: string, ref: string, fields: FieldValues, st: string | null = 'en_cours', extra: Partial<Item> = {}): Item {
-  seq++;
   return { id: `id-${ref}`, projectId: 'p1', typeKey, ref, title: `Marché ${ref}`, state: st, fields, phase: null, rev: 1, deletedAt: null, ...extra } as unknown as Item;
 }
 
 function items(): Item[] {
-  seq = 0;
   return [
     // Fin 24/12, préavis 30 j → limite mardi 24/11 : 3 jours de travail après aujourd'hui (ven 20, lun 23, mar 24) → proche.
     item('marche', 'MA-1', { date_fin: '2026-12-24', preavis_jours: 30 }),

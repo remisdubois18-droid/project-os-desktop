@@ -93,7 +93,7 @@ export function stem(word: string): string {
     return false;
   };
   // Pluriels et féminins.
-  if (!cut('aux', 'a')) cut('x') || cut('s');
+  if (!cut('aux', 'a') && !cut('x')) cut('s');
   // Suffixes (le premier qui s'applique).
   for (const [suffix, keep] of [
     ['issements', 'iss'],

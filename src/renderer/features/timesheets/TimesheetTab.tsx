@@ -6,7 +6,7 @@
  * (`canReestimate`).
  * Aucune surveillance : aucun classement, aucune alerte de feuille non remplie, aucun total comparé entre personnes.
  */
-import { useCallback, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { TimesheetReviewPeriodRow, TimesheetReviewSettings, TimesheetSummary, TimesheetSummaryRow, TimesheetWeek } from '../../../core/contracts/api/timesheets';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { dayLongName, shiftWeeks, weekTitle } from '../../../core/domain/calendar-weeks';
@@ -642,7 +642,7 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
     [projectId, weekOf, personId],
     concerns,
   );
-  const reload = useCallback(() => q.reload(), [q.reload]);
+  const { reload } = q;
   usePeopleChanged(reload);
   const data = q.data;
   // Une relecture en échec ne laisse jamais affichée la feuille lue avant : l'erreur seule, et le retour à sa feuille.

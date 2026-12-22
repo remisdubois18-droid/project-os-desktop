@@ -91,8 +91,10 @@ test('Planning : échelle du temps (Automatique = avant), quatre niveaux, date a
     expect(await barWidth(page, 'C-1')).toBe(6 * w);
     const marks = await page.locator('.timeline-day').count();
     if (w === 26) expect(marks).toBe(days);
-    else if (w === 10) expect(marks).toBeGreaterThan(3), expect(marks).toBeLessThan(days);
-    else expect(marks).toBe(0);
+    else if (w === 10) {
+      expect(marks).toBeGreaterThan(3);
+      expect(marks).toBeLessThan(days);
+    } else expect(marks).toBe(0);
     await expect(page.locator('.timeline-month').first()).toBeVisible();
   }
   await pick(scaleRadio(page, 'Automatique'));

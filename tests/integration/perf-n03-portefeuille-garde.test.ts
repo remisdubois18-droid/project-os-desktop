@@ -40,7 +40,7 @@ const snapshotItems = (app: BackendApp): Map<string, { items: unknown[] }> =>
 function deepFreeze(v: unknown, seen = new Set<unknown>()): void {
   if (v === null || typeof v !== 'object' || seen.has(v)) return;
   seen.add(v);
-  if (v instanceof Map) for (const [k, x] of v) (deepFreeze(k, seen), deepFreeze(x, seen));
+  if (v instanceof Map) for (const pair of v) for (const x of pair) deepFreeze(x, seen);
   if (v instanceof Set) for (const x of v) deepFreeze(x, seen);
   for (const x of Object.values(v)) deepFreeze(x, seen);
   Object.freeze(v);

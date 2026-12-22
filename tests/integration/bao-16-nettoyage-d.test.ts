@@ -117,7 +117,10 @@ describe('une sauvegarde inscrite avant, sous un nom qui porte U+00AD, est encor
     renameSync(join(dest, first), join(dest, old));
     const data = JSON.parse(readFileSync(settingsFile, 'utf8')) as Raw;
     let renamed = 0;
-    for (const entry of Object.values(data.workspaces)) for (const f of entry.files) if (f.name === first) (f.name = old), renamed++;
+    for (const entry of Object.values(data.workspaces)) for (const f of entry.files.filter((x) => x.name === first)) {
+      f.name = old;
+      renamed++;
+    }
     expect(renamed).toBe(1);
     writeFileSync(settingsFile, JSON.stringify(data));
     expect(readdirSync(dest)).toEqual([old]);

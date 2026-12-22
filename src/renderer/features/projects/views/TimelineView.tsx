@@ -137,6 +137,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   for (const s of TIMELINE_SCALES) if (!scaleAvailable(s, days)) scaleReasons[s] = SCALE_TOO_FINE;
   const groupBy: CardGroupBy = display.groupBy !== 'none' && groupReasons[display.groupBy] === undefined ? display.groupBy : 'none';
 
+  const drawnIds = drawn.map((r) => r.item.id).join(',');
   const lanes = useMemo<{ by: Exclude<CardGroupBy, 'none'>; groups: CardGroup[] } | null>(() => {
     if (groupBy === 'none' || (groupBy === 'column' && !board.ready) || (groupBy === 'label' && !labels.ready)) return null;
     const cards = drawn.map((r) => r.item);
@@ -147,7 +148,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
     if (groupBy === 'label') return { by: 'label', groups: groupCards({ cards, by: 'label', labelsOf: labels.labelsOf, labels: sortLabels(labels.state?.labels ?? []) }) };
     return { by: 'column', groups: groupCards({ cards, by: 'column', columns: board.columns }) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [groupBy, drawn.map((r) => r.item.id).join(','), board.ready, board.columns, labels.state, ctx.items, def]);
+  }, [groupBy, drawnIds, board.ready, board.columns, labels.state, ctx.items, def]);
 
   const todayLeft = (dayNumber(today) - from) * dayWidth + dayWidth / 2;
   // UX-N10 (C5) : la frise s'ouvre sur aujourd'hui, une semaine de marge à gauche (une seule fois, ensuite la personne défile).
