@@ -49,6 +49,7 @@ import { milestoneDecisionAnchor } from '../../../core/decisions';
 import { useAnchorFocus } from '../../components/anchor-focus';
 import { useReserveFollow } from '../../components/reserve-follow';
 import { DECISION_WHY_TITLE, exitWhy, pointWhy } from './decision-why';
+import { Sign } from '../../components/icons';
 
 export const DECISION_LABELS: Record<MilestoneDecisionKind, string> = {
   approved: 'Validé',
@@ -130,7 +131,7 @@ export function PhaseStepper({ overview }: { overview: PhaseOverview }) {
     <ol className="phase-stepper" aria-label="Étapes du projet">
       {overview.phases.map((p, i) => (
         <li key={p.key} className={`phase-step phase-${p.status}`} aria-current={p.status === 'active' ? 'step' : undefined}>
-          <span className="phase-index">{p.status === 'passed' ? '✓' : i + 1}</span>
+          <span className="phase-index">{p.status === 'passed' ? <Sign kind="yes" /> : i + 1}</span>
           <span className="phase-label">
             {p.label}
             {p.plannedEnd && p.status !== 'passed' && <span className="phase-date"> · jalon le {formatDateFr(p.plannedEnd)}</span>}
@@ -148,7 +149,7 @@ export function CheckList({ checks, ctx }: { checks: CheckResult[]; ctx: Project
     <ul className="check-list">
       {checks.map((c, i) => (
         <li key={i} className={c.ok ? 'check-ok' : 'check-ko'}>
-          <span className="check-icon" aria-hidden="true">{c.ok ? '✓' : '✗'}</span>
+          <span className="check-icon" aria-hidden="true"><Sign kind={c.ok ? 'yes' : 'no'} /></span>
           <div>
             <strong>{c.message}</strong> <span className="small muted">{c.ok ? 'Rempli' : 'Non rempli'} — {c.detail}</span>
             {c.failing.length > 0 && (

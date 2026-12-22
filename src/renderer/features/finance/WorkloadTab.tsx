@@ -17,6 +17,7 @@ import { NotConfigured } from './BudgetTab';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { MergeProposals, usePeopleChanged } from '../../components/people-context';
 import { capacityChanged, useSavePersonCapacity } from '../../components/person-capacity';
+import { Sign } from '../../components/icons';
 
 /** Aide du bouton « Enregistrer » sur une valeur inchangée, en espace d'équipe (tranche T6, relecture du second tour). */
 
@@ -145,7 +146,7 @@ function Grid({ w, writable }: { w: WorkloadSummary; writable: boolean }) {
                       title={c.contributions.map((x) => `${x.ref} ${x.title} : ${formatAmount(x.load)} ${w.unit}`).join('\n')}
                     >
                       {c.load === 0 ? <span className="muted">—</span> : `${formatAmount(c.load)} ${w.unit}`}
-                      {c.overload && <span className="finance-overload-mark"> ▲ surcharge</span>}
+                      {c.overload && <span className="finance-overload-mark"> <Sign kind="warning" /> surcharge</span>}
                       {/* Capacité de la période, dite seulement quand elle est réduite des jours non travaillés (CAL-g, Q6 (a)). */}
                       {c.capacity !== undefined && (
                         <span className="finance-period-capacity muted small" data-finance="capacite-periode" style={{ display: 'block' }}>

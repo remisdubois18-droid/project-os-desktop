@@ -11,45 +11,61 @@
  * 3. une seule famille, un seul trait (`STROKE`), deux tailles (`ICON_SIZE`), couleur du texte (`currentColor`) ; couleur
  *    d'état seulement quand l'icône double un mot d'état ;
  * 4. toujours `aria-hidden` : le texte reste le nom accessible ;
- * 5. toutes déclarées dans ce fichier.
+ * 5. toutes déclarées dans ce fichier ;
+ * 6. un caractère (▸, ▾, ✓, ⌕…) ne sert jamais d'icône : il change de dessin d'un poste à l'autre.
  */
 import {
   ArchiveRestore,
+  ArrowDown,
+  ArrowUp,
   Bot,
   Briefcase,
   CalendarClock,
   CalendarDays,
+  CalendarRange,
+  Check,
+  ChevronDown,
+  ChevronRight,
   Circle,
   CircleCheck,
   CircleHelp,
   CircleX,
+  ClipboardList,
   Contact,
   Download,
   FileText,
   FileType,
+  FolderKanban,
   FolderLock,
   FolderOpen,
-  FolderKanban,
   History,
   Import,
   Inbox,
   Info,
   KeyRound,
+  LayoutDashboard,
   ListChecks,
+  MessagesSquare,
   Mic,
   Package,
   Palette,
+  Pause,
   Plug,
   Puzzle,
   RefreshCw,
   Scale,
+  Search,
   Server,
   Share2,
+  ShieldAlert,
   Sparkles,
+  Star,
   TriangleAlert,
   UserPlus,
   Users,
+  Wallet,
   Workflow,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -95,6 +111,15 @@ const MENU_ICONS: Record<string, LucideIcon> = {
   apparence: Palette,
   vault: KeyRound,
   updates: Download,
+  // DSA-19 : espaces du menu du projet (`ProjectSpace`).
+  'projet:tableau': LayoutDashboard,
+  'projet:taches': ClipboardList,
+  'projet:planning': CalendarRange,
+  'projet:risques': ShieldAlert,
+  'projet:reunions': MessagesSquare,
+  'projet:budget': Wallet,
+  'projet:documents': FileText,
+  'projet:fiche': Info,
 };
 
 /** Rubrique d'un module sans icône déclarée : repère neutre (une icône par entrée principale, règle 1). */
@@ -126,4 +151,35 @@ export const hasMenuIcon = (entryKey: string): boolean => entryKey in MENU_ICONS
 /** Icône d'état : bandeau, notification, état vide ; toujours à côté du mot qu'elle double. */
 export function StatusIcon({ kind, size = 'sm' }: { kind: StateIcon; size?: keyof typeof ICON_SIZE }) {
   return render(STATE_ICONS[kind], size, `icon icon-${kind}`);
+}
+
+/** Signes : un geste (déplier, trier, chercher) ou un résultat ; remplacent les caractères ▸ ▾ ✓ ⌕ (règle 6). */
+const SIGNS = {
+  open: ChevronDown,
+  closed: ChevronRight,
+  up: ArrowUp,
+  down: ArrowDown,
+  yes: Check,
+  no: X,
+  warning: TriangleAlert,
+  search: Search,
+  star: Star,
+  starred: Star,
+  recording: Circle,
+  paused: Pause,
+} satisfies Record<string, LucideIcon>;
+
+/** Signe à côté d'un texte qui dit la même chose, ou d'un bouton dont l'état est annoncé (`aria-expanded`, `aria-sort`). */
+export function Sign({ kind }: { kind: keyof typeof SIGNS }) {
+  return render(SIGNS[kind], 'sm', `icon sign sign-${kind}`);
+}
+
+/** Résultat d'un contrôle dans une liste : le signe se voit, le mot se lit. */
+export function CheckSign({ ok }: { ok: boolean }) {
+  return (
+    <>
+      <Sign kind={ok ? 'yes' : 'no'} />
+      <span className="sr-only">{ok ? 'Réussi : ' : 'Échec : '}</span>
+    </>
+  );
 }

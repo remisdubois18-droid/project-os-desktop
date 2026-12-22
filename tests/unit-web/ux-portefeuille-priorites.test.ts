@@ -112,7 +112,7 @@ describe('synthèse « Priorités par projet » en premier', () => {
     expect(line).toContain('data-portfolio-link="blocked"');
     expect(line).toContain('1 élément bloqué — ouvrir le projet Alpha');
     expect(line).toContain('2 décisions en attente');
-    expect(line).toContain('⚠ 2 dépendances en conflit');
+    expect(line).toMatch(/<\/svg> 2 dépendances en conflit/);
     // Zéro signal : aucun sous-compteur, la valeur 0 reste affichée (jamais masquée par « Sans objet »).
     const quiet = render(overview([row('Calme')]));
     const cell = syntheseRow(quiet, 'Calme');

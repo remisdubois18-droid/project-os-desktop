@@ -15,6 +15,7 @@ import { Badge, Button, ErrorBanner, FormField } from '../../components/ui';
 import { policyPendingMessage } from './pending-rows';
 import { SOURCE_REMOTE_KINDS } from '../../../core/contracts/api/connectors';
 import { plural } from '../../components/text';
+import { CheckSign } from '../../components/icons';
 
 export function ConnectionAccess({ connection, onChanged }: { connection: ConnectorSummary; onChanged: () => void }) {
   const uid = useId();
@@ -132,7 +133,7 @@ export function ConnectionAccess({ connection, onChanged }: { connection: Connec
               <ul className="connectors-messages">
                 {test.steps.map((s, i) => (
                   <li key={i}>
-                    {s.ok ? '✓' : '✗'} {s.label} — {s.detail}
+                    <CheckSign ok={s.ok} /> {s.label} — {s.detail}
                   </li>
                 ))}
               </ul>

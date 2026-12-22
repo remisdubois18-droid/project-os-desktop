@@ -13,6 +13,7 @@
  * (`data-rubriques`, JSON `[{ key, label }]`) ; chaque bouton qui ouvre une rubrique porte sa clé (`data-tab`) et son nom
  * (`data-rubrique`).
  */
+import { MenuIcon } from '../../../components/icons';
 import { meaningInLabel } from '../../../../core/ui/lexique';
 import './project-menu.css';
 
@@ -65,6 +66,7 @@ export function ProjectMenu<K extends string>({
                   // Reclic sur l'espace déjà ouvert : rien ne change (sa rubrique ouverte garde son point et sa saisie).
                   onClick={() => (single ? onChange(single.key) : open ? onChange(active) : onSpace(g))}
                 >
+                  <MenuIcon entryKey={`projet:${g.key}`} />
                   <span className="nav-label">{g.label}</span>
                 </button>
                 {open && !single && (

@@ -446,6 +446,9 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 .cockpit-card-new > * { outline: 2px dashed var(--info); outline-offset: 2px; }
 /* Icônes d'état (Q-22) : elles doublent un mot ; couleur d'état, alignées sur la première ligne. */
 .icon { vertical-align: -3px; }
+.sign { flex: none; }
+.sign-starred, .sign-recording { fill: currentColor; }
+.sign-recording { color: var(--danger); }
 .banner > .icon, .toast > .icon { margin-right: 6px; }
 .banner-error > .icon-error, .toast-error > .icon-error { color: var(--danger); }
 .toast-success > .icon-success { color: var(--success); }

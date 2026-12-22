@@ -30,6 +30,7 @@ import { NotApplicable, Rules, SourceLink } from './shared';
 import { WorkloadScenarioDialog } from './WorkloadScenarioDialog';
 import { HandoverDialog, type HandoverDone } from './HandoverDialog';
 import { takenOverLine } from '../../../core/resources/handover';
+import { Sign } from '../../components/icons';
 
 const slug = (s: string) => s.replace(/\W+/g, '-');
 
@@ -214,7 +215,7 @@ function GroupTable({
                     title={c.contributions.map((x) => `${x.projectName} · ${codedRef(x, x.ref)} ${x.title} : ${formatAmount(x.load)} ${g.unit}`).join('\n')}
                   >
                     {c.load === 0 ? <span className="muted">—</span> : `${formatAmount(c.load)} ${g.unit}`}
-                    {c.overload && <span className="portfolio-overload-mark"> ▲ surcharge</span>}
+                    {c.overload && <span className="portfolio-overload-mark"> <Sign kind="warning" /> surcharge</span>}
                     {/* Mandat D-288, tranche l4-1 (L4.9-e) : disponible de la période (capacité − charge), calculé par le serveur. */}
                     {c.available !== undefined && !c.overload && (
                       <span className="muted small" data-portfolio="disponible-periode" style={{ display: 'block' }}>
