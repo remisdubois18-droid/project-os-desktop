@@ -61,7 +61,6 @@ Studio assistant), NOV-16 (Navigation → Premiers pas), FSE-13 (Installation �
 |---|---|
 | Accessibilité | Feuilles de style et composants communs touchés par Navigation et Studio |
 | Apparence et cohérence visuelle | Même raison ; jetons de couleur et de taille communs |
-| Composants tiers et mises à jour | Liste des composants livrés et scripts de fabrication proches de Essais et fabrication ; EFC-07 (LibreOffice) demande une décision |
 | Qualité du code, suite | Code mort et analyseur (RCI-07, RCI-08) touchent beaucoup de fichiers : après intégration des autres |
 
 Un audit ciblé des vagues 1 et 2 est prévu une fois leurs demandes intégrées, avant la vague 3 restante.
@@ -69,7 +68,7 @@ Un audit ciblé des vagues 1 et 2 est prévu une fois leurs demandes intégrées
 ## Lots suivants, lancés le 22/12/2026
 
 Choisis parce qu'ils ne dépendent ni des neuf questions de l'étude « Espace de travail et projets » (n° 167), ni de la
-demande 166 (sauf `verrouillage`, dont le code commence après elle). Un fil par chantier, ouvert par la coordination du
+demande 166 (sauf `verrouillage`, `composants-tiers` et `interface-app`, ouverts après elle). Un fil par chantier, ouvert par la coordination du
 projet. Modèle et effort selon la grille de `CLAUDE.md` ; « Opus » veut dire Opus 5.6
 (`claude-opus-5-6`) depuis le 22/12/2026, choix du propriétaire, pour les sessions comme pour les sous-agents.
 
@@ -80,8 +79,10 @@ projet. Modèle et effort selon la grille de `CLAUDE.md` ; « Opus » veut dire 
 | `outils-rgpd` | Outils RGPD | FDP-08 A, FDP-09 A et B | Opus 5.6, élevé | Données personnelles, effacement définitif |
 | `verrouillage` | Verrouillage de l'Espace de travail | FDP-04 | Opus 5.6, élevé | Sécurité, risque de perdre une saisie |
 | `methodes-format-2` | Méthodes au format 2 | STU-05 | Opus 5.6, élevé | Méthodes enregistrées et leur compatibilité |
+| `composants-tiers` | Composants tiers et mises à jour | EFC-06, EFC-09, EFC-13, SAP-14 ; EFC-07 en proposition ; Dependabot 146 à 148 | Opus 5.6, élevé | Intégrité de ce qui est livré |
+| `interface-app` | Interface servie par `app://` | SAP-11 | Opus 5.6, élevé | Sécurité, confiance de toutes les fenêtres |
 
-Fichiers séparés entre ces cinq chantiers : voir la section « Fichiers » de chaque consigne. Ordre d'intégration prévu :
+Fichiers séparés entre ces sept chantiers : voir la section « Fichiers » de chaque consigne. Ordre d'intégration prévu :
 `fiches-vues`, `methodes-format-2`, première demande de `mots-messages`, `outils-rgpd`, `verrouillage`, puis la seconde
 demande de `mots-messages` (nouveaux mots), qui touche presque tous les fichiers.
 
@@ -89,8 +90,8 @@ Journal : `fiches-vues`, `methodes-format-2` et `mots-messages` ouverts le 22/12
 consignes lues à la révision e8fa9835d ; `outils-rgpd` ensuite, si ces trois démarrent bien ; `verrouillage` une fois la
 demande 166 dans `main`.
 
-Attendent encore : `app://` (SAP-11) et Composants tiers (après la demande 166) ; Accessibilité, Apparence et Qualité du
-code suite (après l'audit ciblé des vagues 1 et 2) ; tout ce qui touche aux dossiers de projet (réponses à l'étude).
+Attendent encore : Accessibilité, Apparence et Qualité du code suite (après l'audit ciblé des vagues 1 et 2) ; tout ce qui
+touche aux dossiers de projet (réponses à l'étude).
 
 ## Gestes et décisions réservés au propriétaire
 
