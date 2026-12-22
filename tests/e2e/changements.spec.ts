@@ -10,6 +10,7 @@ import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
+import { enregistrerEtFermer, fermerFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -73,7 +74,7 @@ test('impacts réglés dans le Studio, demande approuvée à la main, cumul et �
     await dialog.getByRole('button', { name: 'Instruire' }).click();
     await dialog.getByLabel('Impact sur le délai (jours)').fill('14');
     await dialog.getByLabel('Impact sur le coût').fill('2500');
-    await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+    await enregistrerEtFermer(dialog);
     await expect(dialog).toBeHidden();
 
     // En attente : compté à part, pas dans le cumul des approuvées.
@@ -90,7 +91,7 @@ test('impacts réglés dans le Studio, demande approuvée à la main, cumul et �
     await dialog.getByLabel('Commentaire pour « Approuver »').fill('Accord du comité de pilotage');
     await dialog.getByRole('button', { name: 'Confirmer' }).click();
     await expect(dialog.getByRole('button', { name: 'Approuver' })).toHaveCount(0);
-    await dialog.getByRole('button', { name: 'Annuler' }).click();
+    await fermerFiche(dialog);
     await expect(changeRow).toContainText('Approuvée');
 
     await ongletProjet(page, 'Impacts et fins réelles', { exact: true });

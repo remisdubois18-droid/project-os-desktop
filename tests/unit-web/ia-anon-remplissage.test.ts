@@ -95,8 +95,8 @@ describe('relance 1 (I6) — remplissage bloqué tant que la fiche a des modific
     expect(markup).toContain('disabled');
     expect(markup).toContain('data-fill-unsaved');
     expect(markup).toContain(FILL_UNSAVED_BLOCK);
-    expect(FILL_UNSAVED_BLOCK).toContain('modifications non enregistrées');
-    expect(FILL_UNSAVED_BLOCK).toContain('Enregistrez');
+    expect(FILL_UNSAVED_BLOCK).toContain('saisie non enregistrée');
+    expect(FILL_UNSAVED_BLOCK).toContain('Quittez le champ');
   });
 
   it('fiche enregistrée : bouton actif, aucun message', () => {
