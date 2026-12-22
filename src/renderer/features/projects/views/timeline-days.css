@@ -8,5 +8,5 @@
 .timeline-off-band { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--muted) 12%, transparent); }
 /* Jours d'une personne : hachurés SUR la barre de son élément (un fond serait caché sous la barre), sans clic ni focus ; le titre de la barre garde un fond plein, celui de la barre (DSA-22). */
 .timeline-bar-off { position: absolute; top: 0; bottom: 0; pointer-events: none; background: repeating-linear-gradient(135deg, var(--hatch) 0 3px, transparent 3px 6px); border-left: 1px solid var(--swatch-border); border-right: 1px solid var(--swatch-border); }
-.timeline-bar-text { position: relative; z-index: 1; background: inherit; padding: 0 4px; margin-left: -4px; border-radius: 3px; }
+.timeline-bar-text { position: relative; z-index: 1; width: fit-content; max-width: 100%; background: inherit; padding: 0 4px; margin-left: -4px; border-radius: 3px; }
 }

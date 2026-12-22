@@ -90,7 +90,7 @@
   --label-violet-bg: #e8defa; --label-violet-fg: #43237f; --label-violet-border: #6d3fc0;
   --label-rose-bg: #fbdbe8; --label-rose-fg: #7a1745; --label-rose-border: #be185d;
   --sidebar: 256px;
-  /* Barre latérale sombre (option A), jetons nommés ; contrastes dans CHARTE.md §2. */
+  /* Barre latérale, jetons nommés ; contrastes dans CHARTE.md §2. */
   --sidebar-bg: #fbfbfc;
   --sidebar-text: #1f2329;
   --sidebar-subtext: #4a4f5a;

@@ -4,7 +4,7 @@
  * absent, jamais grisé (REV-ST-3 (b)). Aucun nom court de méthode n'est rendu, ni en texte ni en attribut.
  *
  * Clavier : « Plus » s'ouvre à Entrée ou Espace et pose le focus sur sa première entrée ; Échap le ferme et rend le focus à
- * « Plus » ; une entrée activée rend d'abord le focus à « Plus ▾ », pour qu'une fenêtre refermée l'y ramène.
+ * « Plus » ; une entrée activée rend d'abord le focus à « Plus », pour qu'une fenêtre refermée l'y ramène.
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { GALLERY, type CardAction, type GalleryCard } from '../../../core/studio/gallery';

@@ -112,10 +112,10 @@ describe('CAL-k : phrases et refus', () => {
     expect(rhythmText({ weeks: [[{ day: 1, part: 'am' }, { day: 2, part: 'day' }]], anchor: null })).toBe('lundi (matin), mardi');
   });
   it('lignes : la base est « avant le ‹première date› », puis chaque date ; un changement en attente est dit', () => {
-    expect(rhythmLines(dated, draftOfTeam(dated, TODAY)).map((l) => l.text)).toEqual(['Avant le 8 septembre 2031 : lundi, mardi, mercredi, jeudi, vendredi', 'À partir du 8 septembre 2031 : lundi, mardi, mercredi, jeudi']);
+    expect(rhythmLines(dated, draftOfTeam(dated, TODAY)).map((l) => l.text)).toEqual(['Avant le 08/09/2031 : lundi, mardi, mercredi, jeudi, vendredi', 'À partir du 08/09/2031 : lundi, mardi, mercredi, jeudi']);
     expect(rhythmLines(baseTeam, draftOfTeam(baseTeam, TODAY))).toEqual([]);
     const pending = rhythmLines(baseTeam, days(draftOfTeam(baseTeam, '2031-09-22'), [1, 2, 3]));
-    expect(pending.map((l) => l.text)).toEqual(['Avant le 22 septembre 2031 : lundi, mardi, mercredi, jeudi, vendredi', 'À partir du 22 septembre 2031 : lundi, mardi, mercredi (pas encore enregistré)']);
+    expect(pending.map((l) => l.text)).toEqual(['Avant le 22/09/2031 : lundi, mardi, mercredi, jeudi, vendredi', 'À partir du 22/09/2031 : lundi, mardi, mercredi (pas encore enregistré)']);
   });
   it('un changement exige une date valable, dans les bornes', () => {
     const edited = days(draftOfTeam(baseTeam, ''), [1, 2, 3]);
@@ -136,18 +136,18 @@ describe('CAL-k : phrases et refus', () => {
 describe('CAL-k : écran', () => {
   it('liste des rythmes datés, base « avant le … », date « à partir du » proposée (aujourd’hui) ; aucune clé technique', () => {
     const out = html(props(view(dated)));
-    expect(out).toContain('Avant le 8 septembre 2031 : lundi, mardi, mercredi, jeudi, vendredi');
-    expect(out).toContain('À partir du 8 septembre 2031 : lundi, mardi, mercredi, jeudi');
+    expect(out).toContain('Avant le 08/09/2031 : lundi, mardi, mercredi, jeudi, vendredi');
+    expect(out).toContain('À partir du 08/09/2031 : lundi, mardi, mercredi, jeudi');
     expect(out).toContain(`aria-label="${RHYTHM_FROM_LABEL}"`);
     expect(out).toContain(`value="${TODAY}"`);
-    expect(out).toContain('aria-label="Retirer le rythme à partir du 8 septembre 2031"');
+    expect(out).toContain('aria-label="Retirer le rythme à partir du 08/09/2031"');
     for (const tech of ['rhythms', 'from_day', 'workcal', 'undefined', 'null', '(s)']) expect(out, tech).not.toContain(tech);
   });
   it('rythme retiré : montré « retiré » avec « Rétablir »', () => {
     const w = withdrawnRhythm('2031-09-08', MON_THU);
     const out = html(props(view(baseTeam, true, [w])));
-    expect(out).toContain('À partir du 8 septembre 2031 : lundi, mardi, mercredi, jeudi — retiré');
-    expect(out).toContain('aria-label="Rétablir le rythme à partir du 8 septembre 2031"');
+    expect(out).toContain('À partir du 08/09/2031 : lundi, mardi, mercredi, jeudi — retiré');
+    expect(out).toContain('aria-label="Rétablir le rythme à partir du 08/09/2031"');
   });
   it('date passée : la phrase est affichée ; date d’aujourd’hui : non', () => {
     const edited = days(draftOfTeam(baseTeam, '2031-09-08'), [1, 2, 3]);
@@ -164,7 +164,7 @@ describe('CAL-k : écran', () => {
   });
   it('qui n’est pas Administrateur voit la liste sans pouvoir rien changer', () => {
     const out = html(props(view(dated, false)));
-    expect(out).toContain('À partir du 8 septembre 2031');
+    expect(out).toContain('À partir du 08/09/2031');
     expect(out).not.toContain('Retirer le rythme');
     expect(out).not.toMatch(/<input(?![^>]*disabled)[^>]*type="(checkbox|date)"/);
   });
