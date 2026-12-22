@@ -280,8 +280,8 @@ export interface CreateArchiveInput {
   isClosed?: () => boolean;
   /** L'instantané de la base vient d'être pris, dans le même pas synchrone. */
   onSnapshot?: () => void;
-  /** Sauvegarde publiée : chemins de tout ce qu'elle contient. */
-  onWritten?: (paths: ReadonlySet<string>) => void;
+  /** Sauvegarde publiée : chemins de tout ce qu'elle contient, et de ce qui a été pris dans un dossier de projet. */
+  onWritten?: (paths: { all: ReadonlySet<string>; fromFolders: ReadonlySet<string> }) => void;
 }
 
 /** Message de sauvegarde : documents du dossier partagé de l'entreprise, absents de l'archive (P4B). */
@@ -550,7 +550,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
         reread.close();
       }
       const published = input.publish ? input.publish(zipPath, destination) : (renameWithRetrySync(zipPath, destination), destination);
-      input.onWritten?.(new Set(manifest.entries.map((e) => e.path)));
+      input.onWritten?.({ all: new Set(manifest.entries.map((e) => e.path)), fromFolders: inFolders });
       return toInfo(published, manifest, enc !== null);
     } finally {
       writer.close();
