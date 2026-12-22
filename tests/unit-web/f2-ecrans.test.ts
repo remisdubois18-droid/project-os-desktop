@@ -154,7 +154,7 @@ describe('F2 — aperçu : la mise en phrase', () => {
     ] as ProjectFileInspection['files'];
     const v = previewView(inspection({ files }), null);
     expect(v.documents[0]).toBe('1 document retrouvé dans le dossier partagé.');
-    expect(v.documents[1]).toMatch(/^1 document n’est seulement sur un autre poste|1 document n’est seulement/);
+    expect(v.documents[1]).toContain('1 document n’est seulement');
     expect(v.documents[1]).toContain('seulement sur un autre poste');
     expect(v.documents[2]).toMatch(/pas pu être vérifié/);
     expect(v.attachments).toEqual(['2 pièces jointes restent sur le poste d’origine : elles ne voyagent pas avec le projet.']);
