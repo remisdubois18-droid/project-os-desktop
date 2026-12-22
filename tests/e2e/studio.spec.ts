@@ -10,6 +10,7 @@ import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { applyHostedDisplay, dragCardToColumn } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { enregistrerEtFermer } from './helpers/fiche';
 
 async function createWorkspace(page: Page, dir: string, name: string) {
   await page.getByLabel('Nom de l’espace').fill(name);
@@ -334,7 +335,7 @@ test('formules (UC-11) : concevoir, contrôler, prévisualiser, publier, utilise
   // Dans la fiche, le champ calculé est affiché en lecture seule (non saisissable).
   await expect(dialog.locator('output.computed-value').filter({ hasText: '1125' })).toContainText('calculé');
   await dialog.getByLabel('Charge (j)', { exact: true }).fill('3');
-  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await enregistrerEtFermer(dialog);
   await expect(dialog).toBeHidden();
   await expect(row).toContainText('1350');
   await shot(page, 'studio-10-formule-projet');

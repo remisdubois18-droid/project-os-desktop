@@ -12,6 +12,7 @@ import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { nouveauProjet } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -73,7 +74,7 @@ test('responsable, échéance, « En retard », « 1 case en retard », créer u
   await due.fill('2020-01-01');
   await due.blur(); // dans un champ de date, Tab passe d'un segment au suivant : on quitte le champ comme à la souris
   await expect(block.locator('[data-checklist-entry="Écrire le scénario"] [data-testid="checklist-case-late"]')).toHaveText('En retard');
-  await expect(dialog.getByRole('button', { name: 'Enregistrer' }).first()).toBeVisible(); // le bouton de la fiche ; aucun bouton par case
+  await expect(dialog.getByRole('button', { name: /^Enregistrer/ })).toHaveCount(0); // aucun bouton par case, ni pour la fiche (D-478)
   await expect(block.locator('[data-checklist-entry="Faire valider"] [data-testid="checklist-case-late"]')).toHaveCount(0);
 
   // Une échéance lointaine n'est pas en retard.
@@ -92,7 +93,7 @@ test('responsable, échéance, « En retard », « 1 case en retard », créer u
   await expect(block.getByRole('checkbox', { name: 'Case « Écrire le scénario »' })).not.toBeChecked();
   await expect(block.getByTestId('checklist-case-late')).toHaveCount(1);
   await shot(page, 't7b-01-case-en-retard');
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(dialog).toBeHidden();
 
   // Le repère du tableau suit sans recharger ; la carte B n'en a pas ; la ligne des repères tient dans la colonne.
@@ -126,7 +127,7 @@ test('responsable, échéance, « En retard », « 1 case en retard », créer u
   // La case n'est ni retirée ni cochée ; une seconde conversion n'est pas proposée.
   await expect(block.getByRole('checkbox', { name: 'Case « Faire valider »' })).not.toBeChecked();
   await expect(block.getByRole('button', { name: 'Ouvrir la carte A-3' })).toBeFocused();
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(dialog).toBeHidden();
   await expect(card(page, 'A-3')).toBeVisible();
   const items = await api<{ ref: string; title: string; fields: Record<string, unknown> }[]>(page, 'items.list', { projectId });
@@ -149,7 +150,7 @@ test('responsable, échéance, « En retard », « 1 case en retard », créer u
   // « Ouvrir » ouvre la carte créée dans la fiche.
   await again.getByRole('button', { name: 'Ouvrir la carte A-3' }).click();
   await expect(page.getByRole('dialog').locator('#item-title')).toHaveValue('Faire valider');
-  await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(page.getByRole('dialog'));
   await app.close();
 });
 

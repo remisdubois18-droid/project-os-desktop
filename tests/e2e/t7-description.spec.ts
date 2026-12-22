@@ -10,6 +10,7 @@ import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { enregistrerEtFermer, fermerFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -86,7 +87,7 @@ test('description mise en forme : marques, rendu, balise écrite telle quelle, p
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(area).toHaveValue(TEXT);
-  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await enregistrerEtFermer(dialog);
   await expect(dialog).toBeHidden();
 
   // La pastille suit sans recharger ; la carte B n'en a pas.
@@ -104,7 +105,7 @@ test('description mise en forme : marques, rendu, balise écrite telle quelle, p
   await card(page, 'A-2').locator('.kanban-card-open').click();
   await expect(dialog.getByTestId('rich-editor-input')).toHaveText('');
   await expect(dialog.getByTestId('rich-text')).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(dialog).toBeHidden();
 
   // Relance : la valeur est le texte exact, marques comprises.
@@ -118,7 +119,7 @@ test('description mise en forme : marques, rendu, balise écrite telle quelle, p
   await page.getByRole('dialog').locator('#item-f-description [contenteditable="true"]').focus(); // ERG-03 : la barre paraît quand on écrit ; sans cela, le bouton n'est là que pendant le chargement de l'éditeur.
   await page.getByRole('dialog').getByRole('button', { name: 'Modifier avec les signes de mise en forme' }).click();
   await expect(page.getByRole('dialog').locator('#item-f-description')).toHaveValue(TEXT);
-  await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(page.getByRole('dialog'));
   await app.close();
 });
 

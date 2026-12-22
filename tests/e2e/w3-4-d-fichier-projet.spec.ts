@@ -17,6 +17,7 @@ import { ensureTestVault, launch, sandbox, shot, type Sandbox } from './app';
 import { controlerEcran } from './helpers/w3-4-controles';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { enregistrerEtFermer } from './helpers/fiche';
 
 
 async function api<T = any>(page: Page, method: string, params: unknown = {}): Promise<T> {
@@ -196,7 +197,7 @@ test('fichier du projet : exporté, donné, repris, modifié, rendu, repris en r
     await m.locator('.view-list tr[data-item-ref="A-1"]').getByRole('button', { name: 'Réserver le camion' }).click();
     const dialogue = m.getByRole('dialog');
     await dialogue.getByLabel('Titre').fill('Réserver le camion de 20 m³');
-    await dialogue.getByRole('button', { name: 'Enregistrer' }).click();
+    await enregistrerEtFermer(dialogue);
     await expect(m.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Réserver le camion de 20 m³');
     await rubrique(m, 'Partage de projets');
     await controlerEcran(m, 'Partage de projets (Marie)');
