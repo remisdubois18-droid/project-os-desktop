@@ -11,6 +11,7 @@ import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { enregistrerEtFermer } from './helpers/fiche';
 
 test('objets liés : transition refusée et expliquée tant qu’une décision liée reste à instruire, puis accordée', async () => {
   const s = sandbox();
@@ -97,7 +98,7 @@ test('objets liés : transition refusée et expliquée tant qu’une décision l
   await page.locator('tr[data-item-ref="D-1"]').getByRole('button', { name: 'Choisir la solution' }).click();
   await pickPerson(dialog2.getByLabel('Décideur'), 'Alex');
   await dialog2.getByLabel('Date de décision').fill('2026-11-12');
-  await dialog2.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await enregistrerEtFermer(dialog2);
   await expect(dialog2).toBeHidden();
   await page.locator('tr[data-item-ref="D-1"]').getByRole('button', { name: 'Choisir la solution' }).click();
   await dialog2.locator('aside[aria-label="Statut et historique"]').getByRole('button', { name: 'Enregistrer la décision' }).click();
