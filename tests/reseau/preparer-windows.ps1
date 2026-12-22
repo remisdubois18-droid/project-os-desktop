@@ -19,20 +19,30 @@ New-SmbShare -Name 'pos' -Path $serveur -FullAccess $compte | Out-Null
 New-SmbShare -Name 'pos-lecture' -Path $serveur -ReadAccess $compte | Out-Null
 New-SmbShare -Name 'pos-petit' -Path $petit -FullAccess $compte | Out-Null
 
-# Relais : 127.0.0.2, port 1445, devant le vrai serveur ; il vit jusqu'à la fin de la tâche.
+# Relais sur le port 1445, devant le vrai serveur ; il vit jusqu'à la fin de la tâche. Il a son propre nom de serveur
+# (« relaispos ») : Windows garde ainsi une connexion à part, que l'on coupe sans toucher aux deux autres. Constaté le
+# 22/12/2026 : le port 1445 est accepté par un nom d'ordinateur ; les deux réglages ci-dessous permettent d'atteindre cette
+# même machine sous un second nom.
+$ip = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' } | Select-Object -First 1).IPAddress
+Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`n$ip relaispos"
+New-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa\MSV1_0' -Name BackConnectionHostNames -PropertyType MultiString -Value 'relaispos' -Force | Out-Null
+Set-SmbServerConfiguration -EnableStrictNameChecking $false -Force
 $journal = Join-Path $env:RUNNER_TEMP 'relais.log'
 Start-Process -FilePath (Get-Command node).Source -ArgumentList 'tests/reseau/relais.mjs', '1445', '1446' -WorkingDirectory (Get-Location) -RedirectStandardOutput $journal -RedirectStandardError "$journal.err" -WindowStyle Hidden
-for ($i = 0; $i -lt 50 -and -not (Test-NetConnection 127.0.0.1 -Port 1446 -InformationLevel Quiet -WarningAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 200 }
-New-SmbMapping -LocalPath 'P:' -RemotePath '\\127.0.0.2\pos' -TcpPort 1445 -Persistent $false | Out-Null
+for ($i = 0; ; $i++) {
+  try { Invoke-RestMethod 'http://127.0.0.1:1446/etat' -TimeoutSec 2 | Out-Null; break } catch { if ($i -ge 60) { Get-Content "$journal.err"; throw 'Le relais ne démarre pas.' } }
+  Start-Sleep -Milliseconds 500
+}
+New-SmbMapping -LocalPath 'P:' -RemotePath '\\relaispos\pos' -TcpPort 1445 -Persistent $false | Out-Null
 
 $adresses = @{
-  POS_RESEAU_A = '\\localhost\pos'; POS_RESEAU_B = '\\127.0.0.1\pos'; POS_RESEAU_RELAYE = 'P:\'; POS_RESEAU_SERVEUR = $serveur
+  POS_RESEAU_A = '\\localhost\pos'; POS_RESEAU_B = "\\$env:COMPUTERNAME\pos"; POS_RESEAU_RELAYE = 'P:\'; POS_RESEAU_SERVEUR = $serveur
   POS_RESEAU_LECTURE = '\\localhost\pos-lecture'; POS_RESEAU_PETIT = '\\localhost\pos-petit'; POS_RESEAU_COMMANDE = 'http://127.0.0.1:1446'
 }
 foreach ($k in $adresses.Keys) { "$k=$($adresses[$k])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
 
 # Preuve que ce sont de vraies connexions SMB distinctes et que le lecteur passe par le relais.
-foreach ($a in '\\localhost\pos', '\\127.0.0.1\pos', 'P:\') { Get-ChildItem $a | Out-Null }
+foreach ($a in '\\localhost\pos', "\\$env:COMPUTERNAME\pos", 'P:\') { Get-ChildItem $a | Out-Null }
 Get-SmbConnection | Format-Table ServerName, ShareName, UserName, Dialect, NumOpens
 Get-SmbSession | Format-Table ClientComputerName, ClientUserName, Dialect
 $etat = Invoke-RestMethod 'http://127.0.0.1:1446/etat'
