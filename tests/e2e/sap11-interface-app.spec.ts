@@ -98,6 +98,8 @@ async function profilDAvant(userData: string, valeurs: Record<string, string>, z
     main,
     `const { app, BrowserWindow } = require('electron');
 app.setPath('userData', ${JSON.stringify(userData)});
+// Comme Project OS (SEC-03) : sans cette adresse locale, ce petit programme demanderait un dictionnaire à Google.
+app.on('session-created', (s) => s.setSpellCheckerDictionaryDownloadURL('file:///dictionnaires-absents/'));
 app.on('window-all-closed', () => {});
 app.whenReady().then(async () => {
   const w = new BrowserWindow({ show: false });
