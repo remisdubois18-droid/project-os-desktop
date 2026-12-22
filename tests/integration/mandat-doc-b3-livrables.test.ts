@@ -22,6 +22,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { agile_1_0_0 } from '../../src/core/methods/library/agile-1.0.0';
 import { services_2_2_0 } from '../../src/core/methods/library/services-2.2.0';
 import { isRedactionMissing } from '../../src/core/documents/sources';
+import { missingMarker } from '../../src/core/documents/missing-marker';
 import { createDeliverable, remainingMessage } from '../../src/renderer/features/documents/create-deliverable-steps';
 import type { StepCall } from '../../src/renderer/features/documents/example-model-steps';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -38,7 +39,7 @@ const count = (table: string) => app.requireSession().db.get<{ n: number }>(`SEL
 const text = async (documentId: string) => (await app.call('documents.previewFile', { documentId })).paragraphs.join('\n');
 const sha = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
 /** Marqueur d'une section « à rédiger » : il nomme la section (relecture R2). */
-const MARK = (slot: string) => `[Valeur absente : À rédiger — ${slot}]`;
+const MARK = (section: string) => missingMarker(`À rédiger — ${section}`);
 
 /** Rang du bloc qui suit l'intitulé `heading`. */
 const after = (doc: NativeDocument, heading: string) => doc.blocks.findIndex((b) => b.kind === 'heading' && b.text === heading) + 1;
@@ -75,7 +76,9 @@ describe('Doc-B3 — note de cadrage (Services 2.2.0) : créée, rédigée en V2
     expect(g.report.missing.map((m) => m.slot)).toEqual(expect.arrayContaining(['contexte', 'besoin', 'criteres_reussite']));
     // Relecture R2 : chaque section « à rédiger » est nommée (libellé propre), et se distingue d'une donnée manquante.
     const toWrite = g.report.missing.filter(isRedactionMissing);
-    expect(toWrite.map((m) => m.label)).toEqual(toWrite.map((m) => `À rédiger — ${m.slot}`));
+    // NOV-01 : la section est nommée comme son titre dans le modèle, jamais par un nom interne (« criteres_reussite »).
+    expect(toWrite.every((m) => /^À rédiger — [^_]+$/.test(m.label))).toBe(true);
+    expect(toWrite.map((m) => m.label)).toEqual(expect.arrayContaining(['À rédiger — périmètre', 'À rédiger — parties prenantes', 'À rédiger — critères de réussite']));
     expect(new Set(toWrite.map((m) => m.label)).size).toBe(13);
     expect(g.report.missing.filter((m) => !isRedactionMissing(m)).map((m) => m.slot)).not.toContain('contexte');
     // Aucune valeur de référence pour « à rédiger » : rien à comparer, aucun écart à la génération.
@@ -137,7 +140,8 @@ describe('Doc-B3 — PV de mise en production (Agile 1.0.0) : tableaux à rempli
     const documentId = g.document.item.id;
     const v1 = await text(documentId);
     expect(v1).toContain('Procès-verbal de mise en production — Portail fictif');
-    expect(v1).toContain(`Décision (go / no-go) : ${MARK('decision')}`);
+    expect(v1).toContain(`Décision (go / no-go) : ${MARK('décision (go / no-go)')}`);
+    expect(v1).toContain(`Réserves\n${MARK('réserves')}`);
     expect(v1).not.toContain('Décision qui ne doit pas apparaître');
     const doc = await app.call('documents.readNative', { documentId });
     const tables = doc.blocks.map((b, i) => [b, i] as const).filter(([b]) => b.kind === 'table') as [Extract<NativeBlock, { kind: 'table' }>, number][];
@@ -154,7 +158,7 @@ describe('Doc-B3 — PV de mise en production (Agile 1.0.0) : tableaux à rempli
     edits[mi] = { kind: 'table', from: mi, columns: mep.columns, rows: [{ cells: ['MEP-1', 'Bascule du portail', 'Nouveau serveur', '12/12/2026', '13/12/2026', 'Planifiée'] }] };
     edits[ri] = { kind: 'table', from: ri, columns: res.columns, rows: [{ cells: ['R-1', 'Comptes invités à recréer', 'Ouverte'] }, { cells: ['R-2', 'Notice à diffuser', 'Ouverte'] }] };
     const di = doc.blocks.findIndex((b) => b.kind === 'field' && b.label === 'Décision (go / no-go)');
-    expect(doc.blocks[di]).toMatchObject({ kind: 'field', text: MARK('decision') });
+    expect(doc.blocks[di]).toMatchObject({ kind: 'field', text: MARK('décision (go / no-go)') });
     edits[di] = { kind: 'field', label: 'Décision (go / no-go)', text: 'go avec réserves', from: di };
     expect((await app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: edits })).currentVersion).toBe(2);
     const v2 = await text(documentId);
