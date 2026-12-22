@@ -217,7 +217,7 @@ describe('V-11 : plusieurs copies du même état n’occupent qu’une place', (
     const first = await fail();
     // Retour à la version d'avant, le temps d'une écriture qui ne laisse aucune trace au Journal.
     const back = await update(r, secrets, dir, [...BACKEND_MODULES, demo(2)]);
-    back.currentSession!.db.run("INSERT INTO ui_meta (key, value) VALUES ('essai', '1')");
+    back.currentSession!.db.run("INSERT INTO workspace_meta (key, value) VALUES ('essai', '1')");
     back.dispose();
     const second = await fail();
     await update(r, secrets, dir, [...BACKEND_MODULES, demo(3)]);

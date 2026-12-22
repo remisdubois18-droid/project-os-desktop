@@ -34,7 +34,6 @@ function app(r: string, poste: string): BackendApp {
     desktop: false,
     defaultWorkspacesDir: join(r, 'espaces'),
     defaultUserName: 'Testeur',
-    codeRequirement: 'off',
     keyCipher: null,
   });
   apps.push(a);

@@ -32,7 +32,7 @@ function serve(method: string, params: Record<string, unknown> | undefined) {
     case 'profile.get':
       return { id: 'prof-1', name: 'Poste' };
     case 'activity.seen':
-      return { available: true, seq: null };
+      return { seq: null };
     case 'projects.list':
       return [{ id: 'p1', name: 'Alpha', copy: false, handedBack: false }];
     case 'projects.get':
@@ -68,10 +68,8 @@ describe('chargeur : genres lus', () => {
 });
 
 describe('textes des lignes de visa', () => {
-  const line = (o: Partial<ActivityLine>): ActivityLine => ({ key: 'k', kind: 'visa_request', projectId: 'p1', projectName: 'Alpha', itemId: 'doc-1', ref: 'N-1', title: 'Cahier', at: '2026-11-27T09:00:00.000Z', seq: 3, by: 'Paul', ...o });
-  it('visa demandé, visa posé, visa changé : la version et le visa sont écrits', () => {
-    expect(activityLineMeta(line({ version: 2 }), 'hier')).toBe('Paul vous demande votre visa sur la version 2 · Alpha · hier');
-    expect(activityLineMeta(line({}), 'hier')).toBe('Paul vous demande votre visa · Alpha · hier');
+  const line = (o: Partial<ActivityLine>): ActivityLine => ({ key: 'k', kind: 'visa_given', projectId: 'p1', projectName: 'Alpha', itemId: 'doc-1', ref: 'N-1', title: 'Cahier', at: '2026-11-27T09:00:00.000Z', seq: 3, by: 'Paul', ...o });
+  it('visa posé, visa changé : la version et le visa sont écrits', () => {
     expect(activityLineMeta(line({ kind: 'visa_given', by: 'Lucie', verdict: 'favorable_with_reserves', version: 2 }), 'hier')).toBe('Lucie a posé son visa sur la version 2 : Favorable avec réserves · Alpha · hier');
     expect(activityLineMeta(line({ kind: 'visa_changed', by: 'Lucie', verdict: 'unfavorable', version: 2 }), 'hier')).toBe('Lucie a changé son visa sur la version 2 : Défavorable · Alpha · hier');
     expect(activityLineMeta(line({ kind: 'visa_given', by: null, verdict: 'favorable' }), 'hier')).toBe('Une personne a posé son visa : Favorable · Alpha · hier');

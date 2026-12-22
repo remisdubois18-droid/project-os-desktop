@@ -26,6 +26,7 @@ import { MODEL_STAMP, stationModelDir } from '../../src/backend/modules/provider
 import { LOCAL_STT_MODEL_MANIFEST, LOCAL_STT_VAD_FILE } from '../../src/core/providers/localStt';
 import { CONVERTER_ENV, locateConverter } from '../../src/backend/modules/documents/converter';
 import { locateJava } from '../../src/backend/util/java-runtime';
+import { pinShippedFilesForTests } from '../../src/backend/util/shipped-files';
 
 type Mutable = Omit<NodeJS.Process, 'versions'> & { versions: Record<string, string | undefined>; defaultApp?: boolean; resourcesPath?: string };
 const proc = process as unknown as Mutable;
@@ -201,6 +202,7 @@ describe('processus de travail STT : environnement en liste blanche, execArgv vi
     mkdirSync(join(resources, 'engine'), { recursive: true });
     writeFileSync(join(resources, 'engine', 'stt-worker.js'), '// moteur simulé');
     pinWorkerForTests(createHash('sha256').update('// moteur simulé').digest('hex'));
+    pinShippedFilesForTests({ folders: { java: ['.'], engine: ['node_modules', 'vad'] }, targets: { [`${process.platform}-${process.arch}`]: { java: null, engine: {} } } });
     // Dans l'application, l'hôte du processus principal (utilityProcess) est installé ; ici, le même `fork` simulé.
     registerNodeProcessHost({
       fork: (m, a, o) => {
@@ -218,6 +220,7 @@ describe('processus de travail STT : environnement en liste blanche, execArgv vi
     } finally {
       registerNodeProcessHost(null);
       pinWorkerForTests(null);
+      pinShippedFilesForTests(null);
     }
     expect(env).not.toHaveProperty('POS_STUB_CRASH');
     expect(env).not.toHaveProperty('POS_STT_WORKER');

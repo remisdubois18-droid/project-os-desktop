@@ -198,9 +198,9 @@ test('exporter le dossier d’un projet : chiffré, en clair après l’avertiss
       expect(index.text).toContain('Dossier du projet « Intranet »');
       expect(index.text).toContain('Version 2');
       // Ligne du visa calculée par `visaLine` à partir de ce que rend `docReview.list` (jamais écrite en dur : D-298, J4-b).
-      const list = await api<{ team: boolean; circuits: { reviewers: { name: string; verdict: 'favorable'; inscribed: boolean; source: string | null; givenByName: string | null; givenAt: string }[] }[] }>(page, 'docReview.list', { documentId: docId });
+      const list = await api<{ circuits: { reviewers: { name: string; verdict: 'favorable'; inscribed: boolean; source: string | null; givenByName: string | null; givenAt: string }[] }[] }>(page, 'docReview.list', { documentId: docId });
       const r = list.circuits[0]!.reviewers[0]!;
-      expect(index.text).toContain(visaLine({ name: r.name, verdict: r.verdict, inscribed: r.inscribed, source: r.source, byName: r.givenByName ?? 'une personne', date: `${formatDateFr(r.givenAt.slice(0, 10))} (UTC)`, team: list.team }));
+      expect(index.text).toContain(visaLine({ name: r.name, verdict: r.verdict, inscribed: r.inscribed, source: r.source, byName: r.givenByName ?? 'une personne', date: `${formatDateFr(r.givenAt.slice(0, 10))} (UTC)` }));
       expect(index.text).toContain('Ce qui n’est pas dans ce dossier');
       expect(index.text).toContain('Aucune : chaque pièce a l’empreinte de sa version enregistrée.');
       const opens = index.links.filter((l) => l.text === 'Ouvrir la pièce');

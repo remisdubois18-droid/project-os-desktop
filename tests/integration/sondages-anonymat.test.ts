@@ -40,7 +40,7 @@ describe('SONDAGES — schéma des bulletins (résultat attendu 13)', () => {
 
     const project = await a.call('projects.create', { name: 'Projet', methodKey: 'builtin.simple' });
     const draft = await a.call('survey.create', { projectId: project.id, mode: 'anonymous', questionnaire: fromTemplate('satisfaction') });
-    const open = await a.call('survey.open', { id: draft.id, rev: draft.rev, station: draft.station });
+    const open = await a.call('survey.open', { id: draft.id, rev: draft.rev });
     // Douze bulletins dont le commentaire dit le rang d'arrivée (pour l'essai seulement).
     for (let i = 0; i < 12; i++) await a.call('survey.castBallot', { id: open.id, answers: { note: 3, duree: true, commentaire: `rang-${String(i).padStart(2, '0')}` } });
     const rows = db.all<{ id: number; rid: number; question: string; value: string }>(`SELECT id, rowid AS rid, question, value FROM survey_ballot_answers ORDER BY rowid`);
@@ -76,7 +76,7 @@ describe('SONDAGES — fichier du projet (espace individuel)', () => {
     };
     // Sous le seuil : avant comme après la clôture, le repère n'est dans aucun fichier du projet.
     const d1 = await app.call('survey.create', { projectId, mode: 'anonymous', questionnaire: Q });
-    const o1 = await app.call('survey.open', { id: d1.id, rev: d1.rev, station: d1.station });
+    const o1 = await app.call('survey.open', { id: d1.id, rev: d1.rev });
     for (let i = 0; i < 4; i++) await app.call('survey.castBallot', { id: o1.id, answers: { note: 4, commentaire: i === 0 ? REPERE : `Avis ${i}` } });
     const open1 = await build('ouvert.posprojet');
     expect(fileContains(open1, o1.id)).toBe(true);
@@ -86,7 +86,7 @@ describe('SONDAGES — fichier du projet (espace individuel)', () => {
     expect(fileContains(await build('sous-le-seuil.posprojet'), REPERE)).toBe(false);
     // Au-dessus du seuil : le résultat figé (commentaires compris) voyage avec le sondage ; toujours aucune table de bulletins.
     const d2 = await app.call('survey.create', { projectId, mode: 'anonymous', questionnaire: Q });
-    const o2 = await app.call('survey.open', { id: d2.id, rev: d2.rev, station: d2.station });
+    const o2 = await app.call('survey.open', { id: d2.id, rev: d2.rev });
     for (let i = 0; i < 6; i++) await app.call('survey.castBallot', { id: o2.id, answers: { note: 4, commentaire: i === 0 ? REPERE : `Avis ${i}` } });
     expect(fileContains(await build('ouvert-2.posprojet'), REPERE)).toBe(false);
     await app.call('survey.close', { id: o2.id, rev: o2.rev });
@@ -101,7 +101,7 @@ describe('SONDAGES — fichier du projet (espace individuel)', () => {
     const app = kit.paul.app;
     const projectId = kit.seed.projectId;
     const d = await app.call('survey.create', { projectId, mode: 'anonymous', questionnaire: Q });
-    const open = await app.call('survey.open', { id: d.id, rev: d.rev, station: d.station });
+    const open = await app.call('survey.open', { id: d.id, rev: d.rev });
     for (let i = 0; i < 3; i++) await app.call('survey.castBallot', { id: open.id, answers: { note: 4, commentaire: i === 0 ? REPERE : `Avis ${i}` } });
     await app.call('projectfile.give', { projectId, plain: true, to: 'Marie', until: '2026-11-14' });
     expect(kit.files().length).toBeGreaterThan(0);

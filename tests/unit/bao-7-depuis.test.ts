@@ -50,22 +50,21 @@ describe('BAO-7 — fait depuis le dernier point', () => {
   });
 });
 
-describe('BAO-7 — relance 1 : portées des deux clichés', () => {
+describe('BAO-7 — relance 1 : portées des deux points (points anciens à portée limitée)', () => {
   const d = it_('d', { typeKey: 'decision' });
   it('le point précédent ne lisait que « action » : une décision existante n’est pas « Nouveau » ; comparaison dite partielle', () => {
-    const r = sinceLastReport({ reportDate: '2026-11-01', snapshot: [it_('a')], scope: ['action'] }, [it_('a'), d], { current: null });
-    expect(r).toEqual({ lines: [], empty: 'Aucun changement depuis le point du 01/11/2026 parmi les éléments comparables (les deux points n’ont pas été pris avec les mêmes droits).' });
+    const r = sinceLastReport({ reportDate: '2026-11-01', snapshot: [it_('a')], scope: ['action'] }, [it_('a'), d]);
+    expect(r).toEqual({ lines: [], empty: 'Aucun changement depuis le point du 01/11/2026 parmi les éléments comparables (les deux points ne portent pas sur les mêmes types d’éléments).' });
   });
   it('dans l’intersection, « Terminé » et « Nouveau » restent dits, suivis de la ligne de limite', () => {
-    const r = sinceLastReport({ reportDate: '2026-11-01', snapshot: [it_('a')], scope: ['action'] }, [it_('a', { category: 'done' }), it_('b'), d], { current: null });
+    const r = sinceLastReport({ reportDate: '2026-11-01', snapshot: [it_('a')], scope: ['action'] }, [it_('a', { category: 'done' }), it_('b'), d]);
     expect(r.lines).toEqual(['Terminé : A — Titre a', 'Nouveau : B — Titre b', PARTIAL_NOTE]);
   });
-  it('aucune portée commune (créateurs, ou lecteur sans type lu) : `null`, variable « à compléter »', () => {
-    expect(sinceLastReport({ reportDate: '2026-11-01', snapshot: [it_('a')], scope: ['action'] }, [d], { current: ['decision'] })).toEqual({ lines: null, empty: '' });
-    expect(sinceLastReport({ reportDate: '2026-11-01', snapshot: [it_('a')] }, [it_('a')], { reader: [] }).lines).toBeNull();
+  it('aucune portée commune : `null`, variable « à compléter »', () => {
+    expect(sinceLastReport({ reportDate: '2026-11-01', snapshot: [it_('a')], scope: ['action'] }, [d], ['decision'])).toEqual({ lines: null, empty: '' });
   });
   it('mêmes portées limitées : comparaison entière, sans ligne de limite', () => {
-    const r = sinceLastReport({ reportDate: '2026-11-01', snapshot: [], scope: ['action'] }, [it_('a')], { current: ['action'] });
+    const r = sinceLastReport({ reportDate: '2026-11-01', snapshot: [], scope: ['action'] }, [it_('a')], ['action']);
     expect(r.lines).toEqual(['Nouveau : A — Titre a']);
     expect(intersectScopes(null, ['b', 'a'], ['a', 'c'])).toEqual(['a']);
     expect(intersectScopes(null, null)).toBeNull();

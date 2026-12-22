@@ -22,7 +22,6 @@
 import { z } from 'zod';
 import type { TranscriptionRequest, TranscriptionSegment } from '../../providers/catalog';
 import type { AssistantPreview, AssistantRunResult } from './providers';
-import type { FieldValues } from '../entities';
 import { idSchema, noParams, type ModuleApi } from './common';
 import { isIsoDate } from '../../domain/dates';
 
@@ -168,7 +167,7 @@ export const recordingsParams = {
   'recordings.previewSend': z.strictObject(sendInput),
   /**
    * Envoi confirmé : exige l'accord d'enregistrement en vigueur ; accord d'envoi tracé (jeton à usage unique, lié au
-   * compte qui l'émet, valable 15 minutes), puis transcription par `providers.transcribe`. Résultat non conservé si,
+   * poste qui l'émet, valable 15 minutes), puis transcription par `providers.transcribe`. Résultat non conservé si,
    * avant sa réception, l'accord d'enregistrement a été retiré ou refusé (même redonné depuis) ou l'audio supprimé par
    * la conservation ; trace `discarded` ou `failed` avec la cause en donnée (`cause`).
    */
@@ -192,13 +191,13 @@ export const recordingsParams = {
     dropAudio: z.literal(true).optional(),
   }),
   /**
-   * Avancement de la transcription du poste en cours **pour ce compte et cet enregistrement** (`null` si rien ne tourne
-   * ou si c'est celle d'un autre compte). « Toujours permise » : suit une opération déjà autorisée.
+   * Avancement de la transcription du poste en cours pour cet enregistrement (`null` si rien ne tourne ou si c'est
+   * celle d'un autre).
    */
   'recordings.transcriptionProgress': z.strictObject({ recordingId: idSchema }),
   /**
    * Annule la transcription du poste en cours : le moteur est arrêté, rien n'est conservé (`CANCELLED` à l'appel qui
-   * transcrivait). `FORBIDDEN` si la transcription en cours est celle d'un autre compte ou d'un autre enregistrement.
+   * transcrivait). `FORBIDDEN` si la transcription en cours est celle d'un autre enregistrement.
    */
   'recordings.cancelTranscription': z.strictObject({ recordingId: idSchema }),
   /** Mode de mesure (facultatif, local, désactivé par défaut) : réglage et dernières lignes (nombres seulement). */
@@ -212,9 +211,8 @@ export const recordingsParams = {
    */
   'recordings.audioData': z.strictObject({ recordingId: idSchema }),
   /**
-   * Remise de l'audio contre le jeton d'un accord d'envoi (appelée par `providers.transcribe`, toujours permise :
-   * l'autorisation est portée par le jeton). Contrôles, dans cet ordre : jeton valable une seule fois, pour cet
-   * enregistrement, cette connexion **et le compte qui l'a émis**, non expiré (sinon refus commun) ; audio non supprimé
+   * Remise de l'audio contre le jeton d'un accord d'envoi (appelée par `providers.transcribe`). Contrôles, dans cet ordre : jeton valable une seule fois, pour cet
+   * enregistrement, cette connexion et ce poste, non expiré (sinon refus commun) ; audio non supprimé
    * par la conservation ; accord d'enregistrement en vigueur et aucun retrait ou refus depuis l'émission ; fichier audio
    * présent dans l'espace. Chaque refus de la remise porte sa cause en donnée (`details.cause`, liste fermée du module) ;
    * rien n'est envoyé et le jeton n'est pas consommé. Les contrôles de `providers.transcribe` après la remise (fichier
@@ -279,7 +277,7 @@ export const recordingsParams = {
    * `MICROPHONE_TEST_MAX_MS` au plus, **jamais renouvelé** (un départ avec `testId`, ou pendant un test en cours, est
    * refusé) ; refusé pendant une capture (en cours ou en pause) et dans un projet clôturé ou archivé. `stop` (avec le
    * `testId` rendu au départ) le désarme ; l'échéance le désarme seule. Aucune ligne, aucun fichier, aucun événement du
-   * Journal, aucune opération de réplication (méthode non captée). Seul le niveau du son est montré, par l'écran.
+   * Journal. Seul le niveau du son est montré, par l'écran.
    */
   'recordings.testMicrophone': z.strictObject({ meetingId: idSchema, action: z.enum(['start', 'stop']), testId: idSchema.optional() }),
   /**
@@ -331,7 +329,7 @@ export interface RecordingSettings {
   notice: RecordingNotice | null;
   retention: Record<RetentionKind, RetentionRule>;
   limits: { maxBytes: number; extensions: string[]; maxUploadBytes: number };
-  /** Rappels affichés : sauvegardes, mode équipe, conformité. */
+  /** Rappels affichés : sauvegardes, conformité. */
   notes: string[];
 }
 
@@ -352,19 +350,12 @@ export interface RecordingConsent {
   by: string;
 }
 
-/** Extraction d'actions d'une transcription, propre au poste (jamais répliquée). */
+/** Extraction d'actions d'une transcription, propre au poste (absente du fichier de projet). */
 export interface RecordingExtractionInfo {
   id: string;
   at: string;
   by: string;
   proposals: number;
-  /**
-   * `created` : propositions créées à l'extraction (mode individuel) ; `to_publish` : brouillons présentés, à publier
-   * par `recordingShares.publishProposals` (mode équipe, EC-54) ; `published` : publiés.
-   */
-  state: 'created' | 'to_publish' | 'published';
-  /** Brouillons (`to_publish`) : contenu complet repris tel quel dans les paramètres de publication ; vide sinon. */
-  drafts: { proposalId: string; targetTypeKey: string; title: string; fields: FieldValues }[];
 }
 
 export interface TranscriptSummary {
@@ -489,8 +480,7 @@ export interface TranscriptDetail extends TranscriptSummary {
   segments: TranscriptionSegment[];
   /**
    * Citations des actions extraites de cette transcription (Q3, ADK9-6) : gardées sur ce poste seulement
-   * (`recording_excerpts`), jamais dans la proposition ; rendues seulement par `recordings.transcript` (droit de lire la
-   * transcription, MC30-M-1), retirées avec le texte par la conservation (MC30-M-2).
+   * (`recording_excerpts`), jamais dans la proposition ; rendues seulement par `recordings.transcript`, retirées avec le texte par la conservation (MC30-M-2).
    */
   excerpts: { proposalId: string; excerpt: string; createdAt: string }[];
 }

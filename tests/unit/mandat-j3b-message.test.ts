@@ -53,7 +53,7 @@ describe('j3b — message de demande de décision', () => {
     const absent = milestoneDecisionRequest(base({ documents: [{ label: 'Note', evidence: 'Déclaration simple', carrier: null }] }), 'text')!;
     const unmanaged = milestoneDecisionRequest(base({ documents: [{ label: 'Note', evidence: 'Déclaration simple', carrier: { ref: 'T-3', currentVersion: null, validatedVersion: null, managed: false } }] }), 'text')!;
     expect(unmanaged.body).toContain('- T-3 « Note » : pas de fichier géré dans Project OS ; preuve exigée : Déclaration simple');
-    expect(absent.body).toContain('- « Note » : aucun document lisible ne le porte pour l’instant ; preuve exigée : Déclaration simple');
+    expect(absent.body).toContain('- « Note » : aucun document ne le porte pour l’instant ; preuve exigée : Déclaration simple');
   });
 
   it('sortie d’étape et clôture : le jalon est nommé ; jalon indicatif : aucun délégataire cité ; rien ne manque', () => {
@@ -100,25 +100,6 @@ describe('j3b — message de demande de décision', () => {
     expect(r.body).not.toContain('Claire Durand »');
     // `$&` dans un nom n'est pas un motif de remplacement.
     expect(milestoneDecisionRequest(base({ decider: { label: 'Sponsor', person: 'A$&B' } }), 'text')!.body.split('\n')[0]).toBe('Bonjour A$&B,');
-  });
-
-  it('un document illisible n’est jamais nommé : seul leur nombre est dit', () => {
-    const r = milestoneDecisionRequest(
-      base({
-        documents: [
-          { label: 'PV de recette', evidence: 'Version identifiée', carrier: { ref: 'PV-1', currentVersion: 2, validatedVersion: 2 } },
-          { label: 'Dossier secret', evidence: 'Pièce obligatoire', carrier: { ref: 'DS-9', currentVersion: 4, validatedVersion: null }, unreadable: true },
-        ],
-      }),
-      'rich',
-    )!;
-    for (const t of [r.text, r.html!]) {
-      expect(t).not.toContain('Dossier secret');
-      expect(t).not.toContain('DS-9');
-      expect(t).not.toContain('version 4');
-    }
-    expect(r.body).toContain('1 document contrôlé à ce jalon n’est pas lisible avec vos droits : ni sa référence ni sa version ne sont citées.');
-    expect(r.body).not.toContain('(s)');
   });
 
   it('le texte standard reste l’un des 17, inchangé ; aucune variable nouvelle', () => {

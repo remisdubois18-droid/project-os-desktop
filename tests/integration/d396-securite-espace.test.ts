@@ -53,7 +53,6 @@ function makeApp(r: string, poste: string, extra: Partial<BackendAppOptions> = {
     desktop: false,
     defaultWorkspacesDir: join(r, 'espaces'),
     defaultUserName: 'Testeur',
-    codeRequirement: 'off',
     ...extra,
   });
   apps.push(app);

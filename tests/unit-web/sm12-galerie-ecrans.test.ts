@@ -2,8 +2,8 @@
  * SM-12 — Écrans de la galerie des méthodes, preuves unitaires (rendu statique et lecture des sources) : bandeau des quatre
  * chemins, rubriques, repliements, méthodes de référence et avertissement d'avant l'ajout, aucune clé en vue simple, carte dont
  * la lecture a échoué, attributs réservés aux essais existants, phrase d'ARB-R-08 (une par rubrique, une par page d'une version),
- * compte en lecture seule (rien de grisé), fenêtre de création, liste « Versions », sources de `StudioPage.tsx` et de
- * `extension-origins.ts`. Les gestes (clic, clavier, droits réels) se prouvent à l'e2e (`sm12-galerie.spec.ts`).
+ * rien de grisé, fenêtre de création, liste « Versions », sources de `StudioPage.tsx` et de
+ * `extension-origins.ts`. Les gestes (clic, clavier) se prouvent à l'e2e (`sm12-galerie.spec.ts`).
  */
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { MethodVersionSummary } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod_1_3_0 } from '../../src/core/methods/builtin';
-import { buildGallery, contentKey, galleryRights, versionRows, type CardContent, type GalleryRights } from '../../src/core/studio/gallery';
+import { buildGallery, contentKey, versionRows, type CardContent } from '../../src/core/studio/gallery';
 import extensionOriginsSource from '../../src/renderer/features/projects/extension-origins.ts?raw';
 import createDialogsSource from '../../src/renderer/features/studio/CreateDialogs.tsx?raw';
 import libraryDialogSource from '../../src/renderer/features/studio/LibraryDialog.tsx?raw';
@@ -58,19 +58,17 @@ const BUILTINS: MethodVersionSummary[] = [
   summary({ key: 'builtin.blank', version: '1.1.0', name: 'Méthode vierge', origin: 'builtin' }),
   summary({ key: 'builtin.board', version: '1.2.0', name: 'Tableau libre', origin: 'builtin' }),
 ];
-const ADMIN = galleryRights(() => true);
-const READ_ONLY = galleryRights((m) => ['projects.create', 'studio.exportPack', 'studio.readPack'].includes(m));
 
 const TABLE = createElement('table', { className: 'table studio-catalog' }, createElement('tbody', null, createElement('tr', { 'data-method': 'builtin.simple@1.6.0' }, createElement('td', null, 'builtin.simple'))));
 const noop = () => undefined;
-const gallery = (methods: MethodVersionSummary[], rights: GalleryRights, contents?: Map<string, CardContent>, children?: ReactElement) =>
-  renderToStaticMarkup(createElement(MethodGallery, { gallery: buildGallery({ methods, rights, ...(contents ? { contents } : {}) }), onPath: noop, onAction: noop, onLibrary: noop }, children));
+const gallery = (methods: MethodVersionSummary[], contents?: Map<string, CardContent>, children?: ReactElement) =>
+  renderToStaticMarkup(createElement(MethodGallery, { gallery: buildGallery({ methods, ...(contents ? { contents } : {}) }), onPath: noop, onAction: noop, onLibrary: noop }, children));
 
 const RESTORE_NOTE = 'La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.';
 const ADD_NOTE = 'L’ajout est définitif (une version ajoutée peut ensuite être archivée).';
 
 describe('bandeau « Créer une méthode » (E01b)', () => {
-  const html = gallery(BUILTINS, ADMIN);
+  const html = gallery(BUILTINS);
   it('quatre boutons, dans l’ordre, avec leur titre et leur phrase exacts', () => {
     expect(plain(html)).toContain('Créer une méthode');
     const band = html.slice(html.indexOf('data-gallery-paths'), html.indexOf('data-gallery-section'));
@@ -99,7 +97,7 @@ describe('bandeau « Créer une méthode » (E01b)', () => {
 });
 
 describe('page et rubriques (E01)', () => {
-  const html = gallery([...BUILTINS, summary(), archived({ key: 'user.vieille', name: 'Vieille' })], ADMIN, undefined, TABLE);
+  const html = gallery([...BUILTINS, summary(), archived({ key: 'user.vieille', name: 'Vieille' })], undefined, TABLE);
   const text = plain(decode(html));
   it('titres des rubriques, dans l’ordre, avec leur nombre ; « Importées » masquée si vide', () => {
     const order = ['Créer une méthode', 'Fournies avec Project OS (10)', 'Méthodes de l’espace (1)', 'Archivées (1)', 'Méthodes prêtes à l’emploi : à ajouter si vous le souhaitez', 'Plus d’options'];
@@ -107,7 +105,7 @@ describe('page et rubriques (E01)', () => {
     for (const [i, t] of order.entries()) expect(at[i], t).toBeGreaterThanOrEqual(0);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     expect(text).not.toContain('Importées');
-    expect(plain(decode(gallery([...BUILTINS, summary({ key: 'user.venue', name: 'Venue', origin: 'imported' })], ADMIN)))).toContain('Importées (1)');
+    expect(plain(decode(gallery([...BUILTINS, summary({ key: 'user.venue', name: 'Venue', origin: 'imported' })])))).toContain('Importées (1)');
   });
   it('« Archivées » et « Plus d’options » sont repliés au rendu ; « Plus d’options » porte la classe du harnais et contient le tableau', () => {
     const details = [...html.matchAll(/<details([^>]*)>\s*<summary[^>]*>([^<]*)</g)].map((m) => [decode(m[2]!), m[1]!]);
@@ -131,20 +129,20 @@ describe('page et rubriques (E01)', () => {
     const before = html.slice(0, html.search(/<details[^>]*studio-gallery-more/));
     expect(before).not.toContain('<table');
     expect(before).toMatch(/<ul[^>]*>\s*<li[^>]*data-gallery-card/);
-    expect(gallery(BUILTINS, ADMIN)).not.toContain('<table');
+    expect(gallery(BUILTINS)).not.toContain('<table');
   });
 });
 
 describe('aucune clé, aucun attribut des essais existants', () => {
   const methods = [...BUILTINS, summary({ appliesTo: 'Travaux' }), draft({ version: '1.1.0' }), archived({ key: 'user.vieille', name: 'Vieille' }), summary({ key: 'pret.agile', name: 'Agile itératif', origin: 'imported' })];
-  const html = gallery(methods, ADMIN, new Map([[contentKey('user.atelier', '1.0.0'), { state: 'read', definition: atelierDef() } as CardContent]]));
+  const html = gallery(methods, new Map([[contentKey('user.atelier', '1.0.0'), { state: 'read', definition: atelierDef() } as CardContent]]));
   it('ni « builtin. », ni « user. », ni « pret. » dans le rendu de la vue simple (texte et attributs)', () => {
     expect(html).not.toMatch(/builtin\.|user\.|pret\./);
     expect(plain(decode(html))).not.toMatch(/\(s\)/);
   });
   it('ni data-method, ni data-origin, ni data-deprecation, ni data-applies-to, ni les autres attributs lus par des essais existants', () => {
     for (const attr of ['data-method', 'data-origin', 'data-deprecation', 'data-applies-to', 'data-release-note', 'data-method-versions', 'data-method-authorship', 'data-library']) expect(html, attr).not.toContain(attr);
-    const rows = versionRows({ methods: [summary({ version: '2.0.0' }), archived(), draft({ version: '2.1.0' })], key: 'user.atelier', shown: '2.0.0', rights: ADMIN, formatDate: () => 'le 3 novembre' });
+    const rows = versionRows({ methods: [summary({ version: '2.0.0' }), archived(), draft({ version: '2.1.0' })], key: 'user.atelier', shown: '2.0.0', formatDate: () => 'le 3 novembre' });
     const list = renderToStaticMarkup(createElement(MethodVersions, { rows, headerNoteId: null, onAction: noop }));
     // Le bloc « Versions (N) » est un tableau depuis l'audit du 21/12/2026 (DSA-20) : il ne porte aucun attribut lu ailleurs.
     for (const attr of ['data-method', 'data-origin', 'data-deprecation', 'data-applies-to']) expect(list, attr).not.toContain(attr);
@@ -165,7 +163,7 @@ describe('carte dont la lecture a échoué', () => {
       [contentKey('user.atelier', '1.0.0'), { state: 'failed' }],
       [contentKey('user.autre', '1.0.0'), { state: 'read', definition: atelierDef({ key: 'user.autre', name: 'Autre' }) }],
     ]);
-    const html = gallery([...BUILTINS, summary({ projectCount: 2 }), summary({ key: 'user.autre', name: 'Autre' })], ADMIN, contents);
+    const html = gallery([...BUILTINS, summary({ projectCount: 2 }), summary({ key: 'user.autre', name: 'Autre' })], contents);
     const text = plain(decode(html));
     expect(count(text, 'Le contenu de cette méthode n’a pas pu être lu.')).toBe(1);
     expect(text).not.toMatch(/empreinte|altérée|user\.atelier/);
@@ -180,7 +178,7 @@ describe('carte dont la lecture a échoué', () => {
 describe('méthodes de référence : avertissement d’avant l’ajout', () => {
   it('la phrase de la fenêtre actuelle, mot pour mot, une fois, citée par chaque « Ajouter … à l’espace »', () => {
     expect(libraryDialogSource).toContain(ADD_NOTE);
-    const html = decode(gallery(BUILTINS, ADMIN));
+    const html = decode(gallery(BUILTINS));
     expect(count(plain(html), ADD_NOTE)).toBe(1);
     const id = /<p[^>]*id="([^"]+)"[^>]*>L’ajout est définitif/.exec(html)![1]!;
     const adds = [...html.matchAll(/<button[^>]*aria-label="Ajouter à l’espace la méthode « [^"]+ »"[^>]*>/g)].map((m) => m[0]);
@@ -188,32 +186,22 @@ describe('méthodes de référence : avertissement d’avant l’ajout', () => {
     for (const b of adds) expect(b).toContain(`aria-describedby="${id}"`);
     expect(count(plain(html), 'Pas encore dans l’espace')).toBe(6);
   });
-  it('absente pour un compte qui ne peut pas ajouter ; les six cartes restent visibles', () => {
-    const html = decode(gallery(BUILTINS, READ_ONLY));
-    expect(plain(html)).not.toContain('L’ajout est définitif');
-    expect(html).not.toMatch(/Ajouter « /);
-    expect(count(plain(html), 'Pas encore dans l’espace')).toBe(6);
-  });
 });
 
 describe('phrase d’ARB-R-08', () => {
   it('galerie : une par rubrique qui montre un « Restaurer », jamais une par carte ; chaque « Restaurer » la cite', () => {
     const methods = [...BUILTINS.filter((m) => m.key !== 'builtin.blank'), archived({ key: 'builtin.blank', name: 'Méthode vierge', origin: 'builtin', version: '1.1.0' }), archived({ key: 'user.a', name: 'Ancienne A' }), archived({ key: 'user.b', name: 'Ancienne B' })];
-    const html = decode(gallery(methods, ADMIN));
+    const html = decode(gallery(methods));
     expect(count(plain(html), RESTORE_NOTE)).toBe(2);
     const ids = [...html.matchAll(/<p[^>]*id="([^"]+)"[^>]*>La version redevient proposée/g)].map((m) => m[1]!);
     expect(new Set(ids).size).toBe(2);
     const restores = [...html.matchAll(/<button[^>]*aria-label="Restaurer la version [^"]+"[^>]*>/g)].map((m) => m[0]);
     expect(restores).toHaveLength(3);
     for (const b of restores) expect(ids.some((id) => b.includes(`aria-describedby="${id}"`)), b).toBe(true);
-    // Sans le droit de restaurer : ni bouton, ni phrase.
-    const lecteur = decode(gallery(methods, READ_ONLY));
-    expect(plain(lecteur)).not.toContain(RESTORE_NOTE);
-    expect(lecteur).not.toMatch(/aria-label="Restaurer/);
   });
   it('liste « Versions » : aucune quand l’en-tête la porte, une sinon ; chaque « Restaurer » cite un identifiant présent', () => {
     const methods = [summary({ version: '2.0.0' }), archived({ version: '1.0.0' }), archived({ version: '1.1.0' })];
-    const rows = (shown: string) => versionRows({ methods, key: 'user.atelier', shown, rights: ADMIN, formatDate: () => 'le 3 novembre' });
+    const rows = (shown: string) => versionRows({ methods, key: 'user.atelier', shown, formatDate: () => 'le 3 novembre' });
     // Page d'une version publiée : l'en-tête ne porte pas la phrase, la liste en rend une.
     const own = decode(renderToStaticMarkup(createElement(MethodVersions, { rows: rows('2.0.0'), headerNoteId: null, onAction: noop })));
     expect(count(plain(own), RESTORE_NOTE)).toBe(1);
@@ -233,19 +221,8 @@ describe('phrase d’ARB-R-08', () => {
   });
 });
 
-describe('compte en lecture seule', () => {
-  const html = decode(gallery([...BUILTINS, summary(), archived({ key: 'user.vieille', name: 'Vieille' }), draft({ key: 'user.neuf', name: 'Neuf' })], READ_ONLY));
-  it('ni bandeau, ni « Copier », ni « Nouvelle version », ni « Archiver », ni « Restaurer », ni « Ajouter »', () => {
-    expect(html).not.toContain('data-gallery-paths');
-    expect(plain(html)).not.toContain('Créer une méthode');
-    for (const name of ['Copier la version', 'Nouvelle version depuis', 'Archiver la version', 'Restaurer la version', 'Ajouter « ']) expect(html, name).not.toContain(name);
-  });
-  it('« Utiliser », « Ouvrir » et « Exporter la version… » restent', () => {
-    expect(html).toContain('aria-label="Utiliser la version 1.0.0 de « Méthode Atelier »"');
-    expect(html).toContain('aria-label="Ouvrir la version 1.0.0 de « Méthode Atelier »"');
-    expect(html).toContain('aria-label="Plus d’actions pour « Méthode Atelier »"');
-    expect(html).toContain('aria-label="Ouvrir le brouillon 1.0.0 de « Neuf »"');
-  });
+describe('contrôles', () => {
+  const html = decode(gallery([...BUILTINS, summary(), archived({ key: 'user.vieille', name: 'Vieille' }), draft({ key: 'user.neuf', name: 'Neuf' })]));
   it('aucun contrôle désactivé ni grisé', () => {
     expect(html).not.toMatch(/\sdisabled(=|\s|>)/);
     expect(html).not.toContain('aria-disabled');
@@ -254,11 +231,9 @@ describe('compte en lecture seule', () => {
 
 describe('« Plus ▾ »', () => {
   it('bouton nommé, replié au rendu (aria-expanded="false"), absent quand il serait vide', () => {
-    const html = decode(gallery([...BUILTINS, summary(), draft({ key: 'user.neuf', name: 'Neuf' })], ADMIN));
+    const html = decode(gallery([...BUILTINS, summary(), draft({ key: 'user.neuf', name: 'Neuf' })]));
     expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*aria-label="Plus d’actions pour « Méthode Atelier »"|<button[^>]*aria-label="Plus d’actions pour « Méthode Atelier »"[^>]*aria-expanded="false"/);
     expect(html).not.toContain('Plus d’actions pour « Neuf »');
-    const sansRien = decode(gallery([summary()], galleryRights((m) => m === 'projects.create')));
-    expect(sansRien).not.toContain('Plus d’actions pour');
   });
 });
 
@@ -315,7 +290,7 @@ describe('fenêtre de création', () => {
 
 describe('liste « Versions » (E12)', () => {
   const methods = [summary({ version: '2.1.0' }), summary({ version: '2.0.0' }), archived({ version: '1.0.0' }), draft({ version: '2.2.0' })];
-  const rows = versionRows({ methods, key: 'user.atelier', shown: '2.1.0', rights: ADMIN, formatDate: () => 'le 3 novembre' });
+  const rows = versionRows({ methods, key: 'user.atelier', shown: '2.1.0', formatDate: () => 'le 3 novembre' });
   const html = decode(renderToStaticMarkup(createElement(MethodVersions, { rows, headerNoteId: null, onAction: noop })));
   const cells = (row: string) => [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => plain(m[1]!).trim());
   const bodyRows = () => [...(/<tbody>([\s\S]*?)<\/tbody>/.exec(html)?.[1] ?? '').matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((m) => m[0]);
@@ -342,7 +317,7 @@ describe('liste « Versions » (E12)', () => {
     expect(html).toMatch(/2\.1\.0<\/td><td>Publiée[\s\S]*?version affichée/);
   });
   it('une méthode qui n’a qu’une version : pas de liste', () => {
-    const one = versionRows({ methods: [summary()], key: 'user.atelier', shown: '1.0.0', rights: ADMIN, formatDate: () => '' });
+    const one = versionRows({ methods: [summary()], key: 'user.atelier', shown: '1.0.0', formatDate: () => '' });
     expect(renderToStaticMarkup(createElement(MethodVersions, { rows: one, headerNoteId: null, onAction: noop }))).toBe('');
   });
 });

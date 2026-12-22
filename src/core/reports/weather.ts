@@ -23,11 +23,6 @@ export function weatherText(level: WeatherLevel): string {
 
 /** Phrase de l'encart « Météo du projet » quand le projet n'a aucun point d'avancement. */
 export const WEATHER_CARD_EMPTY = 'Aucun point d’avancement.';
-/**
- * Phrase de l'encart « Météo du projet » quand le compte ne lit pas la météo (relance D-267, constat n1) : jamais « aucun
- * point », puisque le projet en a peut-être.
- */
-export const WEATHER_CARD_UNREAD = 'Votre compte ne lit pas la météo de ce projet.';
 
 /** Ce que l'encart lit du dernier point (`report.latest`) : météo, jour, dernier auteur, commentaire. */
 export type WeatherCardSource = Pick<ProgressReportSummary, 'weather' | 'reportDate' | 'updatedBy' | 'weatherNote'>;
@@ -39,7 +34,6 @@ export type WeatherCardSource = Pick<ProgressReportSummary, 'weather' | 'reportD
  */
 export type WeatherCardText =
   | { kind: 'empty'; lines: [string] }
-  | { kind: 'unread'; lines: [string] }
   | {
       kind: 'point';
       level: WeatherLevel;
@@ -54,12 +48,8 @@ export type WeatherCardText =
       lines: string[];
     };
 
-/**
- * Entrée : le `report` de `report.latest`, `null` sans point, ou `'unread'` quand le compte ne lit pas la météo. « Non lu »
- * se décide **avant** l'appel, d'après le droit : `report.latest` rend lui-même `null` quand il n'y a aucun point.
- */
-export function weatherCardText(report: WeatherCardSource | null | 'unread'): WeatherCardText {
-  if (report === 'unread') return { kind: 'unread', lines: [WEATHER_CARD_UNREAD] };
+/** Entrée : le `report` de `report.latest`, ou `null` quand le projet n’a aucun point. */
+export function weatherCardText(report: WeatherCardSource | null): WeatherCardText {
   if (!report) return { kind: 'empty', lines: [WEATHER_CARD_EMPTY] };
   const d = WEATHER_DISPLAY[report.weather];
   const weather = weatherText(report.weather);

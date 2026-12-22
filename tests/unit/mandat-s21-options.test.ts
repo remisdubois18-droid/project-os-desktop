@@ -45,7 +45,7 @@ const input = (a: OptionInput, b: OptionInput, over: Partial<CompareInput> = {})
   links: LINKS,
   calendar: CAL,
   projectItemIds: new Set(TASKS.map((t) => t.id)),
-  budget: { lineTypes: 1, envelopeField: 'enveloppe', envelopeValue: 50000, canRaise: true },
+  budget: { lineTypes: 1, envelopeField: 'enveloppe', envelopeValue: 50000 },
   ...over,
 });
 
@@ -80,15 +80,13 @@ describe('deux options : planning et budget côte à côte', () => {
     const amount = budgetReportAmount(true, B.cost);
     expect(amount).toEqual({ ok: true, amount: 8000 });
     const b = c.options[1].budget;
-    expect(b.kind === 'raise' && [b.amount, b.envelope]).toEqual([8000, envelopeRaiseOf('enveloppe', 50000, 8000, true)]);
+    expect(b.kind === 'raise' && [b.amount, b.envelope]).toEqual([8000, envelopeRaiseOf('enveloppe', 50000, 8000)]);
   });
 
-  it('enveloppe : cas prudents de l’aperçu seul (vide, sans champ, sans droit) repris tels quels', () => {
-    const empty = compareOptions(input(A, B, { budget: { lineTypes: 1, envelopeField: 'enveloppe', envelopeValue: undefined, canRaise: true } })).options[1].budget;
+  it('enveloppe : cas prudents de l’aperçu seul (vide, sans champ) repris tels quels', () => {
+    const empty = compareOptions(input(A, B, { budget: { lineTypes: 1, envelopeField: 'enveloppe', envelopeValue: undefined } })).options[1].budget;
     expect(empty.kind === 'raise' && empty.envelope).toEqual({ kind: 'empty' });
-    const noRight = compareOptions(input(A, B, { budget: { lineTypes: 1, envelopeField: 'enveloppe', envelopeValue: 50000, canRaise: false } })).options[1].budget;
-    expect(noRight.kind === 'raise' && noRight.envelope).toEqual({ kind: 'no_right' });
-    const noField = compareOptions(input(A, B, { budget: { lineTypes: 1, envelopeField: null, envelopeValue: undefined, canRaise: true } })).options[1].budget;
+    const noField = compareOptions(input(A, B, { budget: { lineTypes: 1, envelopeField: null, envelopeValue: undefined } })).options[1].budget;
     expect(noField.kind === 'raise' && noField.envelope).toEqual({ kind: 'no_field' });
   });
 
@@ -119,7 +117,7 @@ describe('données manquantes dites', () => {
     expect(o.end).toEqual({ before: '2031-10-20', after: null, days: null });
     const p = compareOptions(input(option({ id: 'c6', delay: v(3), cost: EMPTY, approver: { kind: 'not_covered' } }), B)).options[0];
     expect(p.missing).toEqual(['no_affected', 'cost_unrated', 'approver']);
-    const q = compareOptions(input(option({ id: 'c7', delay: UNSET, cost: v(500), approver: { kind: 'unread' } }), B, { budget: { lineTypes: 0, envelopeField: null, envelopeValue: undefined, canRaise: false } })).options[0];
+    const q = compareOptions(input(option({ id: 'c7', delay: UNSET, cost: v(500), approver: { kind: 'unread' } }), B, { budget: { lineTypes: 0, envelopeField: null, envelopeValue: undefined } })).options[0];
     expect(q.missing).toEqual(['delay_unset', 'no_line_type', 'approver_unread']);
     // Budget qui ne suit pas le prévu : comme l'aperçu seul (`budgetPreviewOf` rend `null`), l'enveloppe ne bouge pas.
     expect(q.budget).toEqual({ kind: 'raise', amount: 500, lineTypes: 0, envelope: { kind: 'nothing' } });

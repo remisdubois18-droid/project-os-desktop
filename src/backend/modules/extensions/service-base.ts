@@ -259,13 +259,13 @@ export abstract class ExtensionServiceBase {
     return { stopped: this.stopRuns(id, 'arrêt demandé') };
   }
 
-  /** Descriptions publiées, EN MÉMOIRE de la session seulement (jamais en base) ; clé : extension, emplacement, projet, compte. */
+  /** Descriptions publiées, EN MÉMOIRE de la session seulement (jamais en base) ; clé : extension, emplacement, projet. */
   protected readonly panelStore = new Map<string, PanelEntry>();
   /** Issue de la dernière exécution lancée depuis un panneau quand elle n'a rien publié (même clé). */
   protected readonly panelIssues = new Map<string, { outcome: ExtensionRunOutcome; message: string }>();
 
-  protected panelKey(extensionId: string, placement: ExtensionPanelPlacement, projectId: string | null, accountId: string): string {
-    return JSON.stringify([extensionId, placement, projectId, accountId]);
+  protected panelKey(extensionId: string, placement: ExtensionPanelPlacement, projectId: string | null): string {
+    return JSON.stringify([extensionId, placement, projectId]);
   }
 
   /** Retrait des panneaux (d'une extension, ou de toutes) : arrêt, accord, plafond, politique, mise à jour (ADRN8-1 e, ADRN8-3). */

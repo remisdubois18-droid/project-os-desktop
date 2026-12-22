@@ -16,14 +16,14 @@ import type { ProcurementSummary } from '../../src/core/contracts/api/procuremen
 import type { RiskRegister } from '../../src/core/contracts/api/risks';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { computeCockpit } from '../../src/core/domain/cockpit';
-import { dashboardExportPlan, dashboardPrintDocument, type DashboardPrintInput } from '../../src/core/documents/dashboard-print';
+import { dashboardExportPlan, dashboardPrintDocument, NOT_ASKED, type DashboardPrintInput } from '../../src/core/documents/dashboard-print';
 import { printHtml } from '../../src/core/documents/print-html';
 import { printWorkbook } from '../../src/core/documents/print-workbook';
 import { withRecommendedFinance } from '../../src/core/finance';
 import { formatMoney } from '../../src/core/finance/format';
 import { simpleMethod } from '../../src/core/methods/builtin';
 import { procurementCockpitFigures } from '../../src/core/procurement/screen';
-import { WEATHER_CARD_EMPTY, WEATHER_CARD_UNREAD, weatherCardText, type WeatherCardSource } from '../../src/core/reports/weather';
+import { WEATHER_CARD_EMPTY, weatherCardText, type WeatherCardSource } from '../../src/core/reports/weather';
 import { withRecommendedRisks } from '../../src/core/risks/recommended';
 import type { DashboardOverlay } from '../../src/core/ui/layout';
 
@@ -89,11 +89,10 @@ describe('étape E3 : « Météo du projet »', () => {
     expect(table(doc(base, { weather: null }), 'Météo du projet')!.rows).toEqual([[WEATHER_CARD_EMPTY]]);
   });
 
-  // BAO-7, relance D-267, constat n1 (passage borné CH-153) : section non lue (`undefined`) ≠ aucun point (`null`).
-  it('compte qui ne lit pas les points (section non lue) : la phrase « non lu » de la règle du noyau, jamais « aucun point »', () => {
+  // BAO-7, relance D-267, constat n1 (passage borné CH-153) : section non demandée (`undefined`) ≠ aucun point (`null`).
+  it('section non demandée : la phrase le dit, jamais « aucun point »', () => {
     const rows = table(doc(base), 'Météo du projet')!.rows;
-    expect(rows).toEqual(weatherCardText('unread').lines.map((l) => [l]));
-    expect(rows).toEqual([[WEATHER_CARD_UNREAD]]);
+    expect(rows).toEqual([[NOT_ASKED]]);
     expect(JSON.stringify(rows)).not.toContain(WEATHER_CARD_EMPTY);
   });
 
@@ -146,8 +145,8 @@ describe('étape E4 : « Marchés et achats »', () => {
     expect(a.rows).toEqual([['Aucune alerte sur les marchés et achats.']]);
   });
 
-  it('non lu (compte sans droit) ; non configuré : la phrase de l’écran', () => {
-    expect(table(doc(withBlock), 'Marchés et achats')!.rows).toEqual([['Lecture des marchés et achats non accordée à votre rôle.']]);
+  it('section non demandée ; non configuré : une phrase', () => {
+    expect(table(doc(withBlock), 'Marchés et achats')!.rows).toEqual([[NOT_ASKED]]);
     const off = summary({ configured: false, explanations: [{ text: 'Les marchés et achats ne sont pas configurés.' }] as never });
     const d = doc(withBlock, { procurement: off });
     expect(table(d, 'Marchés et achats')!.rows).toEqual([['Les marchés et achats ne sont pas configurés.']]);

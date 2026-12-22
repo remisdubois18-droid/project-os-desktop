@@ -54,7 +54,7 @@ export interface Verified {
 }
 
 const hostile = (): PosError => fileError('hostile');
-// D-274 (réponse 9 du propriétaire, demande D6 de BAO-21) : les colonnes d'acteur du circuit de visa désignent un compte ou un acteur,
+// D-274 (réponse 9 du propriétaire, demande D6 de BAO-21) : les colonnes d'acteur (visas) désignent un ancien compte ou un profil,
 // pas une ligne du fichier ; les visas partent avec le fichier du projet.
 const ID_NOT_A_ROW = new Set(['actor_id', 'author_id', 'account_id', 'source_id', 'correlation_id', 'entity_id', 'decision_ref', 'template_id', 'template_version_id', 'decided_by_account_id', 'created_by_actor_id', 'ended_by_actor_id', 'given_by_actor_id', 'reviewer_account_id']);
 const PATH_COLUMNS = new Set(['relative_path', 'working_path', 'stored_path', 'file_path']);
@@ -344,7 +344,7 @@ export async function verifyProjectFile(input: VerifyInput): Promise<Verified> {
 async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
   const { session, modules, read } = input;
   const header = read.header;
-  const judged = parseProjectFileBody(read.bodyValue);
+  const judged = parseProjectFileBody(read.bodyValue, read.limits);
   if (!judged.ok) throw hostile();
   const body = judged.body;
   crossCheck(header, body);
