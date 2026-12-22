@@ -401,3 +401,6 @@ details.sharing-more > summary { cursor: pointer; padding: 6px 0; font-weight: v
 /* Mes jours de travail : jours non travaillés d'abord, rythme et jours travaillés quand même repliés (D-450). */
 details.workdays-more { margin-top: 12px; }
 details.workdays-more > summary { cursor: pointer; padding: 6px 0; font-weight: var(--weight-medium); }
+/* Bouton indisponible (DSA-21, charte §5) : lisible, sans transparence ; placé en dernier pour valoir pour tous les genres de bouton. */
+.btn:disabled { background: var(--surface-2); color: var(--muted); border: 1px dashed var(--border-strong); box-shadow: none; }
+.btn-ghost:disabled, .kanban-col-header .btn:disabled, .kanban-card-actions .btn:disabled { background: transparent; border-color: transparent; }

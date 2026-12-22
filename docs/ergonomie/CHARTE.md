@@ -64,7 +64,8 @@ Exceptions : une feuille d'impression s'écrit en points (`print.css`) ; `font-s
 
 - **Bouton** : `.btn-primary` (l'action de la page), `.btn-secondary`, `.btn-ghost` (dans une ligne d'outils), `.btn-danger`
   (effacer, retirer) ; `.btn-sm` dans une liste. Jamais deux boutons principaux côte à côte.
-- **Bouton indisponible** : fond `--surface-2`, texte `--muted`, contour en pointillé, sans transparence. La raison est écrite à côté ou
+- **Bouton indisponible** : fond `--surface-2`, texte `--muted`, contour en pointillé, sans transparence
+  (`.btn-ghost` : texte `--muted` seulement). La raison est écrite à côté ou
   reliée par `aria-describedby`.
 - **Champ** : libellé au-dessus, précision dessous (`.hint`), erreur sous le champ (`.field-error`).
 - **Pastille** : `.badge` et ses variantes d'état ; le mot de l'état est toujours écrit.
@@ -94,7 +95,8 @@ français (`src/main/main.ts`) ; sous Linux seulement, il suit la langue du syst
 
 ## 8. Notifications
 
-Une à la fois, en bas à droite, hors des champs et au-dessus du pied d'une fenêtre ouverte. Une réussite se ferme seule
+Une à la fois, en bas à droite : à côté d'une fenêtre ouverte quand la place le permet, sinon au-dessus de son pied. Un succès
+remplace le précédent, sauf si celui-ci propose encore « Annuler ». Une réussite se ferme seule
 après 4 secondes ; une notification qui propose « Annuler » reste 10 secondes ; une erreur reste jusqu'à sa fermeture.
 
 ## 9. Couches

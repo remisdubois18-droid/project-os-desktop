@@ -1,14 +1,13 @@
 /**
  * Notifications (succès, informations, erreurs) annoncées aux technologies d'assistance.
  * R9 (chantier U, constat 14 de l'audit) : une erreur reste affichée jusqu'à ce qu'on la ferme (jamais masquée,
- * R-51) ; succès et informations disparaissent seuls et trois au plus restent à l'écran (les plus anciens partent
- * d'abord) ; « Tout fermer » apparaît dès que deux notifications sont affichées. Interface inchangée.
+ * R-51) ; succès et informations disparaissent seuls, un seul à la fois (NOV-20 ; voir `addToast`) ; « Tout fermer » apparaît dès que deux notifications sont affichées. Interface inchangée.
  * Audit du 21/12/2026 (NOV-19, ERG-05) : un succès ou une information peut porter des gestes (« Annuler », « Voir les éléments
  * supprimés ») ; il reste alors affiché au moins `ACTION_DELAY_MS` (10 secondes), en pause au survol et au focus. Un geste
  * ferme la notification. Sans geste : comportement inchangé.
  */
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { StatusIcon } from './icons';
+import { Sign, StatusIcon } from './icons';
 import './toast-actions.css';
 
 /** Geste porté par une notification (NOV-19, ERG-05). */
@@ -38,12 +37,10 @@ interface ToastApi {
 
 const ToastContext = createContext<ToastApi | null>(null);
 let counter = 0;
-/** Succès et informations affichés en même temps, au plus. */
-export const MAX_TRANSIENT_TOASTS = 3;
 /** Erreurs affichées en même temps, au plus (les plus récentes) ; les autres restent comptées (MC69-U-7). */
 export const MAX_SHOWN_ERRORS = 3;
 /** Durée d'affichage de base d'un succès ou d'une information. */
-export const TRANSIENT_DELAY_MS = 3500;
+export const TRANSIENT_DELAY_MS = 4000;
 const EXTRA_MS_PER_CHAR = 40;
 const LONG_TEXT_FROM = 50;
 const MAX_DELAY_MS = 12000;
@@ -85,12 +82,15 @@ export function createDismissTimer(delayMs: number, onDone: () => void) {
   };
 }
 
-/** Ajoute une notification et applique la limite des notifications passagères (les erreurs ne sont jamais retirées). */
+/**
+ * Ajoute une notification. Un succès ou une information remplace le précédent (NOV-20) ; les erreurs ne sont jamais retirées. Une
+ * notification qui porte un geste n'est remplacée que par une autre du même genre : enregistrer autre chose dans les dix secondes
+ * ne fait pas perdre « Annuler ».
+ */
 export function addToast(all: Toast[], next: Toast): Toast[] {
-  const list = [...all, next];
-  const transient = list.filter((t) => t.tone !== 'error');
-  const drop = new Set(transient.slice(0, Math.max(0, transient.length - MAX_TRANSIENT_TOASTS)).map((t) => t.id));
-  return drop.size === 0 ? list : list.filter((t) => !drop.has(t.id));
+  if (next.tone === 'error') return [...all, next];
+  const withGesture = (t: Toast) => (t.actions?.length ?? 0) > 0;
+  return [...all.filter((t) => t.tone === 'error' || withGesture(t) !== withGesture(next)), next];
 }
 
 const clearers = new Set<() => void>();
@@ -151,29 +151,45 @@ export function toastsBottomAbove(
   return Math.max(TOASTS_GAP, Math.round(view.height - footer.top + 8));
 }
 
-/** Pied du dialogue du dessus (le dernier ouvert), ou `null`. */
-function openDialogFooter(): DOMRect | null {
-  const footers = document.querySelectorAll('.modal-backdrop .modal-footer');
-  const last = footers[footers.length - 1];
-  return last ? last.getBoundingClientRect() : null;
+/** Largeur en dessous de laquelle une notification ne tient plus à côté d'un dialogue. */
+const BESIDE_MIN_WIDTH = 220;
+
+/**
+ * Largeur à donner aux notifications pour tenir entre le dialogue ouvert et le bord droit de la fenêtre, donc hors de ses champs
+ * (NOV-20) ; `null` quand la place manque ou qu'aucun dialogue n'est ouvert. Fonction pure, essayée seule.
+ */
+export function toastsWidthBeside(dialogRight: number | null, viewWidth: number): number | null {
+  if (dialogRight === null) return null;
+  const free = Math.floor(viewWidth - dialogRight - 2 * TOASTS_GAP);
+  return free >= BESIDE_MIN_WIDTH ? free : null;
+}
+
+/** Cadre du dernier élément qui répond au sélecteur (le dialogue du dessus est le dernier ouvert), ou `null`. */
+function lastRect(selector: string): DOMRect | null {
+  const all = document.querySelectorAll(selector);
+  return all[all.length - 1]?.getBoundingClientRect() ?? null;
 }
 
 /**
- * Tient la zone des notifications au-dessus du pied du dialogue ouvert, tant qu'une notification est affichée : recalcul à
+ * Tient la zone des notifications à côté du dialogue ouvert, sinon au-dessus de son pied, tant qu'une notification est affichée : recalcul à
  * l'ouverture ou à la fermeture d'un dialogue, quand son contenu change et quand la fenêtre change de taille.
  */
-function useAboveDialogFooter(zone: { current: HTMLDivElement | null }, active: boolean): void {
+function useClearOfDialog(zone: { current: HTMLDivElement | null }, active: boolean): void {
   const [bottom, setBottom] = useState<number | null>(null);
+  const [beside, setBeside] = useState<number | null>(null);
   useLayoutEffect(() => {
     if (!active || typeof window === 'undefined') {
       setBottom(null);
+      setBeside(null);
       return;
     }
     let frame = 0;
     const measure = () => {
       frame = 0;
+      const free = toastsWidthBeside(lastRect('.modal-backdrop .modal')?.right ?? null, window.innerWidth);
       const width = zone.current?.getBoundingClientRect().width ?? 0;
-      setBottom(toastsBottomAbove(openDialogFooter(), { width: window.innerWidth, height: window.innerHeight }, width));
+      setBeside(free);
+      setBottom(free !== null ? null : toastsBottomAbove(lastRect('.modal-backdrop .modal-footer'), { width: window.innerWidth, height: window.innerHeight }, width));
     };
     const later = () => {
       if (frame === 0) frame = window.requestAnimationFrame(measure);
@@ -191,9 +207,10 @@ function useAboveDialogFooter(zone: { current: HTMLDivElement | null }, active: 
   useLayoutEffect(() => {
     const el = zone.current;
     if (!el) return;
+    el.style.maxWidth = beside === null ? '' : `min(420px, ${beside}px)`;
     el.style.bottom = bottom === null ? '' : `${bottom}px`;
     el.style.maxHeight = bottom === null ? '' : `max(80px, calc(100vh - ${bottom + TOASTS_GAP}px))`;
-  }, [bottom, zone]);
+  }, [bottom, beside, zone]);
 }
 
 /**
@@ -205,7 +222,7 @@ export function ToastList({ toasts, onClose, onClear }: { toasts: Toast[]; onClo
   const hiddenErrors = new Set(errors.slice(0, Math.max(0, errors.length - MAX_SHOWN_ERRORS)).map((t) => t.id));
   const shown = toasts.filter((t) => !hiddenErrors.has(t.id));
   const zone = useRef<HTMLDivElement | null>(null);
-  useAboveDialogFooter(zone, toasts.length > 0);
+  useClearOfDialog(zone, toasts.length > 0);
   return (
     <div className="toasts" aria-live="polite" ref={zone}>
       {toasts.length > 1 && (
@@ -270,7 +287,7 @@ function ToastCard({ toast: t, onClose }: { toast: Toast; onClose: (id: number) 
         </div>
       )}
       <button type="button" className="toast-close" aria-label="Fermer la notification" onClick={() => onClose(t.id)}>
-        ×
+        <Sign kind="no" />
       </button>
     </div>
   );

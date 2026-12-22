@@ -76,7 +76,7 @@ details.form-section:not([open]) > summary { margin-bottom: 0; }
   display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
 }
 .btn:hover:not(:disabled) { background: var(--surface-2); }
-.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.btn:disabled { cursor: not-allowed; }
 .btn-primary { background: var(--primary); border-color: var(--primary); color: var(--on-accent); }
 .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
 .btn-ghost { background: transparent; border-color: transparent; color: var(--primary); }
@@ -146,7 +146,7 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 .recent-list li { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); }
 .recent-open { flex: 1; display: grid; text-align: left; background: none; border: none; padding: 8px 4px; cursor: pointer; font: inherit; color: inherit; }
 .recent-open:hover:not(:disabled) { background: var(--surface-2); }
-.recent-open:disabled { cursor: not-allowed; opacity: 0.6; }
+.recent-open:disabled { cursor: not-allowed; color: var(--muted); }
 .recent-name { font-weight: var(--weight-strong); }
 .recent-path, .recent-date { font-size: var(--size-small); color: var(--muted); overflow-wrap: anywhere; }
 
@@ -225,8 +225,11 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 .footer-left { margin-right: auto; }
 
 /* ---------- Fiche d'élément ---------- */
-.editor { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 20px; }
-.editor-side { border-left: 1px solid var(--border); padding-left: 16px; }
+.editor { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; }
+.editor-side { border-left: 1px solid var(--border); padding-left: 24px; }
+/* DSA-21 : les parties de la colonne se lisent une par une — un filet et 20 px de part et d'autre ; une partie sans contenu n'en prend pas. */
+.editor-side > * + *:not(:empty) { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
+.editor-side > * > h3:first-child, .editor-side > * > section:first-child > h3:first-child { margin-top: 0; }
 .editor-side h3:first-child { margin-top: 0; }
 .transitions { display: grid; gap: 6px; margin-top: 10px; }
 .transition .reasons { margin: 4px 0 0; padding-left: 18px; color: var(--warning); font-size: var(--size-small); }
@@ -271,7 +274,7 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 .timeline-scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 .timeline-grid { position: relative; }
 .timeline-header { display: flex; position: sticky; top: 0; background: var(--surface-2); border-bottom: 1px solid var(--border); z-index: 2; }
-.timeline-label-col { width: 260px; flex: none; padding: 6px 10px; position: sticky; left: 0; background: inherit; z-index: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-right: 1px solid var(--border); }
+.timeline-label-col { width: var(--timeline-names); flex: none; padding: 6px 10px; position: sticky; left: 0; background: inherit; z-index: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-right: 1px solid var(--border); }
 .timeline-row .timeline-label-col { background: var(--surface); }
 .timeline-scale { position: relative; height: 44px; }
 .timeline-month { position: absolute; top: 2px; font-size: var(--size-small); font-weight: var(--weight-strong); padding-left: 4px; border-left: 1px solid var(--border-strong); white-space: nowrap; overflow: hidden; }

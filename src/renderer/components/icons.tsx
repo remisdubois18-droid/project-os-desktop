@@ -52,6 +52,7 @@ import {
   Pause,
   Plug,
   Puzzle,
+  Redo2,
   RefreshCw,
   Scale,
   Search,
@@ -61,6 +62,7 @@ import {
   Sparkles,
   Star,
   TriangleAlert,
+  Undo2,
   UserPlus,
   Users,
   Wallet,
@@ -167,6 +169,8 @@ const SIGNS = {
   starred: Star,
   recording: Circle,
   paused: Pause,
+  undo: Undo2,
+  redo: Redo2,
 } satisfies Record<string, LucideIcon>;
 
 /** Signe à côté d'un texte qui dit la même chose, ou d'un bouton dont l'état est annoncé (`aria-expanded`, `aria-sort`). */
