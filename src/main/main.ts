@@ -902,6 +902,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
     // Verrouillage de l'espace (FDP-04, D-465) : session Windows verrouillée, mise en veille, inactivité réglable.
     const lock = new WorkspaceLock({
       open: () => !appQuitting && b.alive && b.currentInfo !== null && !b.isOpening,
+      opening: () => !appQuitting && b.alive && b.isOpening,
       afterMinutes: () => b.settings.get().lockAfterMinutes,
       systemIdleSeconds: () => powerMonitor.getSystemIdleTime(),
       projecting: () => publicWindow !== null,

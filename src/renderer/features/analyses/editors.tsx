@@ -12,6 +12,7 @@ import { ANALYSIS_KIND_LABELS, SWOT_BOX_LABELS, SWOT_BOXES, type AnalysisData, t
 import type { OpportunityData } from '../../../core/analyses/opportunity';
 import type { AnalysisRecord } from '../../../core/contracts/api/analyses';
 import { call, toApiError, type ApiError } from '../../api/client';
+import { useLockGuard } from '../../components/leave-guard';
 import { Badge, Button, ErrorBanner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { BLANK_LINES_NOTE, cleanIshikawa, cleanMatrix, cleanOpportunity, cleanPareto, cleanSwot, localDayText } from './analyses-text';
@@ -53,6 +54,8 @@ export function AnalysisEditor({ ctx, record, canWrite }: EditorProps) {
   const titleId = useId();
   const editable = canWrite && !current.archived && editor !== undefined;
   const dirty = title !== current.title || JSON.stringify(data) !== JSON.stringify(current.data);
+  // Verrouillage de l'espace (FDP-04) : notes, poids et lignes se règlent par des listes et des boutons, une copie ne les rendrait pas.
+  useLockGuard(editable && dirty, 'refuse');
   const adopt = (r: AnalysisRecord) => {
     setCurrent(r);
     setTitle(r.title);

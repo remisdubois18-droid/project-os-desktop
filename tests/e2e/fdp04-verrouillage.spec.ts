@@ -4,14 +4,18 @@
  *   en clair nulle part sur le disque ;
  * - inactivité réglée : même verrouillage, réglage gardé d'un lancement à l'autre ;
  * - espace dont le poste se souvient du mot de passe : aucun verrouillage, le réglage le dit ;
- * - saisie qu'on ne sait pas mettre à l'abri : l'espace reste ouvert et l'écran le dit.
+ * - saisie qu'on ne sait pas mettre à l'abri : l'espace reste ouvert et l'écran le dit ;
+ * - cas trouvés à la relecture : question ouverte par-dessus l'écran, deux notes de la feuille de temps, listes d'une analyse.
  * Le verrouillage de l'ordinateur, la veille et l'inactivité sont simulés par `powerMonitor` : aucun poste réel n'est verrouillé.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { nouveauProjet, ouvrirProjet, rubrique } from './helpers/espaces';
+import { ongletProjet } from './helpers/onglets-projet';
 
 const WS_PW = 'essai-chiffrement';
 const TITRE = 'Titre jamais enregistré 7Q2X';
@@ -48,6 +52,18 @@ async function createProject(page: Page, name: string): Promise<void> {
   await page.getByLabel('Nom du projet').fill(name);
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByRole('button', { name: '+ Action' })).toBeVisible();
+}
+
+async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
+  return page.evaluate(
+    async ({ method, params }) => {
+      const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+      const r = await b.invoke(method as never, params as never);
+      if (!r.ok) throw new Error(`${method} : ${r.error.message}`);
+      return r.data as unknown;
+    },
+    { method, params },
+  ) as Promise<T>;
 }
 
 const power = (app: ElectronApplication, event: 'lock-screen' | 'unlock-screen' | 'suspend' | 'resume') =>
@@ -173,6 +189,68 @@ test('saisie impossible à mettre à l’abri : l’espace reste ouvert, la sais
     await expect(page.getByTestId('workdays-saved')).toBeVisible();
     await power(app, 'lock-screen');
     await expect(page.locator('[data-workspace-locked]')).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});
+
+test('question ouverte par-dessus l’écran : elle part avec l’espace, le mot de passe se tape aussitôt', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  try {
+    await createWorkspace(page, s, 'Question');
+    await createProject(page, 'Salle des fêtes');
+    await ongletProjet(page, 'Fiche projet', { exact: true });
+    await page.getByLabel('Nom du projet').fill(TITRE);
+    await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' })).toBeVisible();
+    await power(app, 'lock-screen');
+    await expect(page.locator('[data-workspace-locked]')).toBeVisible();
+    await expect(page.locator('[data-confirm-host]')).toHaveCount(0);
+    await reopen(page, 'Question');
+    await expect(page.locator('[data-unsaved-copy]')).toContainText(TITRE);
+  } finally {
+    await app.close();
+  }
+});
+
+test('feuille de temps : les notes de deux cases sont gardées ; analyse réglée par des listes : l’espace reste ouvert', async () => {
+  test.setTimeout(180_000);
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  try {
+    await createWorkspace(page, s, 'Cases');
+    const definition = pilotageSimpleMethod();
+    await api(page, 'methods.importDefinition', { definition: { ...definition, modules: { ...definition.modules, analyses: {} } } });
+    const project = await api<{ id: string }>(page, 'projects.create', { name: 'Chantier', methodKey: 'exemple.simple_pilotage', fields: {} });
+    await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Migration' });
+    await api(page, 'people.add', { name: 'Claire' });
+    await rubrique(page, 'Projets');
+    await ouvrirProjet(page, 'Chantier');
+    await ongletProjet(page, 'Temps', { exact: true });
+    await page.getByLabel('Aller à la semaine du').fill('2026-11-18');
+    await page.getByLabel('Personne', { exact: true }).selectOption({ label: 'Claire' });
+    for (const [day, text] of [['lundi 16 novembre', 'Note de lundi'], ['mardi 17 novembre', 'Note de mardi']] as const) {
+      await page.getByLabel(new RegExp(`Migration, ${day}, temps en`)).fill('1');
+      await page.getByLabel(new RegExp(`^Note de la case .*${day}`)).fill(text);
+    }
+    await power(app, 'lock-screen');
+    await expect(page.locator('[data-workspace-locked]')).toBeVisible();
+    await reopen(page, 'Cases');
+    const copy = page.locator('[data-unsaved-copy]');
+    await expect(copy).toContainText('Note de lundi');
+    await expect(copy).toContainText('Note de mardi');
+    await power(app, 'unlock-screen');
+
+    await ouvrirProjet(page, 'Chantier');
+    await ongletProjet(page, 'Analyses', { exact: true });
+    await page.getByLabel('Nouvelle analyse').selectOption('decision_matrix');
+    await page.locator('[data-analyses="nouvelle"]').getByRole('button', { name: 'Créer' }).click();
+    const matrix = page.locator('[data-analyses="editeur"]');
+    await matrix.getByRole('button', { name: 'Ajouter un critère' }).click();
+    await power(app, 'lock-screen');
+    await expect(page.locator('[data-lock-failed]')).toBeVisible();
+    await expect(matrix.getByLabel('Nom du critère 1')).toBeVisible();
   } finally {
     await app.close();
   }
