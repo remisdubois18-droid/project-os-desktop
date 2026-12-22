@@ -201,6 +201,21 @@ describe('dernière copie d’un projet', () => {
     expect(t.copies()).toHaveLength(1);
   });
 
+  it('restauré en entier, puis une pièce retirée du projet : elle n’est pas dite manquante et ne retient rien', { timeout: 60_000 }, async () => {
+    const path = join(t.env.root, 'entière.posbackup');
+    await t.app.call('backup.create', { destination: path, password: PASSWORD });
+    const directory = join(t.env.workspacesDir, 'restauré');
+    await t.app.call('backup.restore', { path, directory, password: PASSWORD });
+    await t.app.call('workspace.open', { directory, password: PASSWORD });
+    await t.schedule(1);
+    expect((await t.nextDay()).lastFolders).toBeUndefined();
+    const { files } = await t.app.call('cardfile.list', { itemId: t.school.task });
+    await t.app.call('cardfile.remove', { id: files[0]!.id });
+    expect(await t.nextDay()).toMatchObject({ lastError: null });
+    expect((await t.app.call('backup.scheduleGet')).lastFolders).toBeUndefined();
+    expect(t.copies()).toHaveLength(1);
+  });
+
   it('projet repris sans son dossier : la dernière sauvegarde, qui ne l’a pas, ne le dit pas sauvegardé', { timeout: 60_000 }, async () => {
     await t.schedule(3);
     await t.nextDay();
