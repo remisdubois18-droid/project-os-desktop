@@ -4,7 +4,7 @@ import { attr, decodeXml, elements, innerText, rootElement, walk, type XmlDocume
 import { NATIVE_REVIEW_LIMITS, type NativeComment, type NativeRevision, type NativeRunningPiece } from '../contracts/api/documents';
 import { paragraphsOf } from './wordml-inspect';
 import { paragraphTextWithControls } from './wordml-render';
-import { type NativeBody } from './wordml-native';
+import type { NativeBody } from './wordml-native';
 
 /* ------------------------------------------------------------------ Annotations, en-têtes et pieds (D-288, tranche Doc-I, ajout) */
 

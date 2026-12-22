@@ -14,6 +14,7 @@ import {
   textChildren,
   makeRun,
   rewriteParagraph,
+  elementTextSize,
 } from './wordml-slots';
 import { rawParagraphText, placeholdersIn, PART_ROOTS, paragraphsOf, rowListSlots } from './wordml-inspect';
 
@@ -149,47 +150,6 @@ export function elementNodeCount(e: XmlElement): number {
     for (const c of x.children) {
       if (c.type === 'element') stack.push(c);
       else total += 1;
-    }
-  }
-  return total;
-}
-
-/**
- * Caractères au plus d'un paragraphe examiné pour ses emplacements (relance 6 de la mission 2, M2R5-L-4) : l'examen
- * découpe le paragraphe caractère par caractère ; un paragraphe plus long (aucun modèle réel n'en approche) est refusé
- * avant ce découpage. Distinct de la troncature des textes lus d'un document ODF (`MAX_PARAGRAPH_CHARS` de `odf.ts`,
- * 1 000 000), qui reste en vigueur en deçà.
- */
-export const MAX_EXAMINED_PARAGRAPH_CHARS = 2_000_000;
-
-export function checkParagraphChars(p: XmlElement): void {
-  const size = elementTextSize(p);
-  if (size > MAX_EXAMINED_PARAGRAPH_CHARS) {
-    throw new PosError(
-      'VALIDATION',
-      `Ce fichier ne peut pas être analysé : un paragraphe compte plus de ${MAX_EXAMINED_PARAGRAPH_CHARS.toLocaleString('fr-FR')} caractères. Découpez-le, puis importez une nouvelle version.`,
-      { maxChars: MAX_EXAMINED_PARAGRAPH_CHARS },
-    );
-  }
-}
-
-/**
- * Texte d'un élément (nœuds de texte ; espaces ODF `text:s` développés, bornés à 1 000 comme à la lecture ; une
- * tabulation ou un saut de ligne pour un caractère), mesuré sans récursion : coût d'une ligne clonée.
- */
-export function elementTextSize(e: XmlElement): number {
-  let total = 0;
-  const stack: XmlElement[] = [e];
-  while (stack.length) {
-    const x = stack.pop()!;
-    for (const c of x.children) {
-      if (c.type === 'text') total += c.raw.length;
-      else if (c.type === 'element') {
-        if (c.name === 'text:s') {
-          const a = c.attrs.find((y) => y.name === 'text:c');
-          total += Math.min(1000, Math.max(1, Number(a?.raw ?? '1') || 1));
-        } else stack.push(c);
-      }
     }
   }
   return total;

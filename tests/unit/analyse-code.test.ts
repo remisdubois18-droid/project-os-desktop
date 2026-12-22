@@ -64,6 +64,19 @@ describe('analyse du code : pièges refusés', () => {
     expect(lint(join(dir, 'dit.ts')).status).toBe(0);
   });
 
+  it('deux fichiers qui s’importent l’un l’autre : refusés, sauf pour un type seul', () => {
+    const dir = tree({
+      'a.ts': "import { b } from './b';\nexport const a = 1;\nexport const c = (): number => b;\n",
+      'b.ts': "import { a } from './a';\nexport const b = a + 1;\n",
+      't.ts': "import type { U } from './u';\nexport type T = U | null;\nexport const t = 1;\n",
+      'u.ts': "import { t } from './t';\nexport type U = string;\nexport const u = t;\n",
+    });
+    const cercle = lint(join(dir, 'a.ts'), join(dir, 'b.ts'));
+    expect(cercle.status).toBe(1);
+    expect(cercle.out).toMatch(/no-cycle/);
+    expect(lint(join(dir, 't.ts'), join(dir, 'u.ts')).status).toBe(0);
+  });
+
   it('un « eslint-disable » qui ne désactive plus rien : erreur', () => {
     const dir = tree({ 'c.ts': 'export const x = 1; // eslint-disable-line @typescript-eslint/no-explicit-any\n' });
     const r = lint(join(dir, 'c.ts'));
