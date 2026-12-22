@@ -500,7 +500,7 @@ export function OptionsCompareView({
         </>
       );
     }
-    if (o.decision === 'unknown') return <>Statut inconnu du workflow : à vérifier sur sa fiche.</>;
+    if (o.decision === 'unknown') return <>Statut inconnu de la méthode : à vérifier sur sa fiche.</>;
     return (
       <>
         À décider (« {stateOf(o.id)} »){label ? <> : transition « {label} » sur sa fiche</> : null}.{openButton(o)}

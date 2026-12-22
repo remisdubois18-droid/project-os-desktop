@@ -94,9 +94,9 @@ describe('CAL-h — phrases du Planning', () => {
     expect(m.PERSONS_FAILED).toBe('Les jours non travaillés des responsables n’ont pas pu être lus : les barres ne sont pas hachurées.');
   });
   it('phrase des jours : équipe, départ, projet', () => {
-    expect(m.daysSentence('team')).toBe('Jours non travaillés : ceux de l’équipe en tête et en colonnes ; sur chaque barre, ceux de la personne responsable pendant la période de l’élément, sinon ceux de l’équipe.');
-    expect(m.daysSentence('default')).toBe('Jours non travaillés : ceux de l’équipe (lundi à vendredi hors fériés, jours de départ) en tête et en colonnes ; sur chaque barre, ceux de la personne responsable pendant la période de l’élément, sinon ceux de l’équipe.');
-    expect(m.daysSentence('project')).toBe('Jours non travaillés : ceux du projet en tête et en colonnes ; sur chaque barre, ceux de la personne responsable pendant la période de l’élément, sinon ceux du projet.');
+    expect(m.daysSentence('team')).toBe('Jours non travaillés : ceux de l’équipe en tête et en colonnes. Sur chaque barre : ceux de la personne responsable pendant la période de l’élément, sinon ceux de l’équipe.');
+    expect(m.daysSentence('default')).toBe('Jours non travaillés : ceux de l’équipe (lundi à vendredi hors fériés, jours de départ) en tête et en colonnes. Sur chaque barre : ceux de la personne responsable pendant la période de l’élément, sinon ceux de l’équipe.');
+    expect(m.daysSentence('project')).toBe('Jours non travaillés : ceux du projet en tête et en colonnes. Sur chaque barre : ceux de la personne responsable pendant la période de l’élément, sinon ceux du projet.');
   });
   it('origine des jours d’une barre : les quatre origines du contrat', () => {
     expect(m.barOrigin('person', 'Claire', 'Claire')).toBe('jours de Claire');

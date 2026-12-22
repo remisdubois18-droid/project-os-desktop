@@ -76,8 +76,8 @@ test('passage d’un projet à une copie de sa méthode, puis annulation', async
   await ongletProjet(page, 'Fiche projet');
 
   // Annulation : retour à la méthode d'origine.
-  await page.getByRole('button', { name: 'Annuler la migration' }).click();
-  await page.getByRole('dialog', { name: 'Annuler la migration ?' }).getByRole('button', { name: 'Annuler la migration' }).click();
+  await page.getByRole('button', { name: 'Annuler le changement de version' }).click();
+  await page.getByRole('dialog', { name: 'Annuler le changement de version ?' }).getByRole('button', { name: 'Annuler le changement de version' }).click();
   await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.14.0.')).toBeVisible();
   await expect(page.locator('.migration-history')).toContainText('annulée le');
   // Copiée, jamais déplacée : la disposition de la méthode d'origine est intacte (encart masqué, aucune mention).

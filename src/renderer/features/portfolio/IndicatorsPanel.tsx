@@ -479,8 +479,8 @@ export function IndicatorsPanel({
           <h2 id="portfolio-totals-title">Synthèses du portefeuille</h2>
         </summary>
         <p className="muted small" data-portfolio="totaux-perimetre">
-          Recalculées par le noyau sur les {plural(data.rows.length, 'projet retenu', 'projets retenus')} par le filtre du portefeuille (
-          {data.includeClosed ? 'actifs, clôturés et archivés' : 'actifs'}) ; la recherche et les filtres d’affichage ne modifient pas ces valeurs.
+          Calculées sur les {plural(data.rows.length, 'projet retenu', 'projets retenus')} par le filtre du portefeuille (
+          {data.includeClosed ? 'actifs, clôturés et archivés' : 'actifs'}). La recherche et les filtres d’affichage ne changent pas ces valeurs.
         </p>
         <div className="portfolio-totals">
           {data.totals.map((t) => (

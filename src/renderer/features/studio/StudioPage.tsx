@@ -484,12 +484,7 @@ export function StudioPage() {
                     <tr key={`${m.key}@${m.version}`} data-method={`${m.key}@${m.version}`} className={i > 0 ? 'studio-older' : ''}>
                       <td>
                         {i === 0 ? (
-                          <>
-                            <strong>{m.name}</strong>
-                            <div className="muted small">
-                              <code className="studio-key">{m.key}</code>
-                            </div>
-                          </>
+                          <strong title={`Nom court : ${m.key}`}>{m.name}</strong>
                         ) : (
                           <span className="sr-only">{m.name}</span>
                         )}

@@ -22,29 +22,37 @@ export function internalErrorData(e: unknown, message: string): PosErrorData {
   };
 }
 
+/** Droits, partage ou antivirus (FSE-03) : ce que la personne peut vérifier quand le système refuse l'accès. */
+const ACCESS_ADVICE =
+  'Vérifiez vos droits sur le dossier de l’espace et que le disque ou le partage réseau est bien connecté. Si un antivirus ou un outil de synchronisation surveille ce dossier, attendez un instant, puis réessayez.';
+
 /**
  * Disque qui refuse l'écriture (DATA-N06) : la base (`SQLITE_FULL`, `SQLITE_IOERR…`, `SQLITE_READONLY…`, codes étendus
- * compris) ou le système de fichiers (`ENOSPC`, `EDQUOT`, `EIO`, `EROFS`). Code `STORAGE` (l'écran sait qu'un nouvel essai
+ * compris) ou le système de fichiers (`ENOSPC`, `EDQUOT`, `EFBIG`, `EIO`, `EROFS`) ; dossier ou fichier devenu inaccessible
+ * (FSE-03 : `SQLITE_CANTOPEN…`, `SQLITE_PERM`, `EACCES`, `EPERM`, `EBUSY`). Code `STORAGE` (l'écran sait qu'un nouvel essai
  * peut aboutir), phrase qui dit quoi faire ; `null` pour toute autre erreur, laissée à `INTERNAL`.
  */
 export function storageErrorData(e: unknown): PosErrorData | null {
   const code = e && typeof e === 'object' ? (e as { code?: unknown }).code : undefined;
   if (typeof code !== 'string') return null;
-  const kind = code.startsWith('SQLITE_FULL') || code === 'ENOSPC' || code === 'EDQUOT'
-    ? 'full'
-    : code.startsWith('SQLITE_IOERR') || code === 'EIO'
-      ? 'io'
-      : code.startsWith('SQLITE_READONLY') || code === 'EROFS'
-        ? 'readonly'
-        : null;
-  if (!kind) return null;
-  const why =
-    kind === 'full'
-      ? 'Le disque de l’espace est plein : libérez de la place, puis réessayez.'
-      : kind === 'io'
-        ? `${fsErrorMessage('EIO')} Réessayez une fois le support rétabli.`
-        : 'Le dossier de l’espace est en lecture seule : vérifiez l’attribut « Lecture seule » et les droits sur le dossier, puis réessayez.';
-  return { code: 'STORAGE', message: `L’opération n’a pas été enregistrée. ${why}`, details: { systemCode: code } };
+  const why = storageReason(code);
+  return why === null ? null : { code: 'STORAGE', message: `L’opération n’a pas été enregistrée. ${why}`, details: { systemCode: code } };
+}
+
+function storageReason(code: string): string | null {
+  // Manque de mémoire (SQLITE_IOERR_NOMEM) : pas une faute du disque (même règle que `sqliteSystemCode`).
+  if (code === 'SQLITE_IOERR_NOMEM') return null;
+  if (code.startsWith('SQLITE_FULL') || code === 'ENOSPC' || code === 'EDQUOT') return 'Le disque de l’espace est plein : libérez de la place, puis réessayez.';
+  if (code === 'EFBIG') return fsErrorMessage('EFBIG');
+  if (code.startsWith('SQLITE_IOERR') || code === 'EIO') return `${fsErrorMessage('EIO')} Réessayez une fois le support rétabli.`;
+  if (code.startsWith('SQLITE_READONLY') || code === 'EROFS') {
+    return 'Le dossier de l’espace est en lecture seule : vérifiez l’attribut « Lecture seule » et les droits sur le dossier, puis réessayez.';
+  }
+  if (code.startsWith('SQLITE_CANTOPEN') || code === 'SQLITE_PERM') return `Le dossier de l’espace n’accepte plus d’écriture. ${ACCESS_ADVICE}`;
+  // Le fichier en cause peut être hors de l'espace (fichier choisi, dossier de destination) : la phrase ne l'accuse pas.
+  if (code === 'EACCES' || code === 'EPERM') return `Le système a refusé l’accès à un fichier ou à un dossier. ${ACCESS_ADVICE}`;
+  if (code === 'EBUSY') return 'Un fichier est utilisé par un autre programme (antivirus, synchronisation, fichier resté ouvert). Fermez-le ou attendez un instant, puis réessayez.';
+  return null;
 }
 
 /**
