@@ -59,7 +59,7 @@ describe('dossier des documents sur le partage (D-33)', () => {
     // Un geste sans rapport avec le partage, demandé juste après : il attend tant que l'application est bloquée.
     const autre = await p.demander('appeler', { methode: 'projects.list' }, PLAFOND);
     const refus = await pendant;
-    noter(`Coupure ${nom} : générer un document`, 'refusé en français, rien écrit dans l’Espace de travail', dire(refus), !refus.ok && /injoignable/.test(refus.message ?? ''));
+    noter(`Coupure ${nom} : générer un document`, 'refusé en disant « injoignable »', dire(refus), !refus.ok && /injoignable/.test(refus.message ?? ''));
     noter(`Coupure ${nom} : lire la liste des projets en même temps`, 'immédiat (moins de 1 s)', `${autre.fin - (refus.fin - refus.ms)} ms d’attente`, autre.ok && autre.fin - (refus.fin - refus.ms) < 1000);
     await retablir();
     await attendre(11_000); // un refus récent est gardé 10 s en mémoire par le produit
@@ -93,11 +93,17 @@ describe('sauvegarde vers le partage', () => {
     await relais('ferme');
     const r = await seconde;
     noter('Coupure franche pendant une sauvegarde', 'échec dit, aucun fichier sous le nom final', `${dire(r)} ; dossier : ${readdirSync(d.serveur).join(', ')}`, !r.ok && !readdirSync(d.serveur).includes('seconde.posbackup'));
+    expect(readdirSync(d.serveur)).not.toContain('seconde.posbackup');
     await retablir();
     const intacte = await p.demander('appeler', { methode: 'backup.inspect', params: { path: destination, password: PWS } });
     const refaite = await p.demander('appeler', { methode: 'backup.create', params: { destination: join(d.relaye, 'seconde.posbackup'), password: PWS } });
     noter('Partage rétabli : première sauvegarde, puis nouvelle sauvegarde', 'intacte ; réussie, sans reste', `première : ${dire(intacte)} ; nouvelle : ${dire(refaite)} ; dossier : ${readdirSync(d.serveur).join(', ')}`, intacte.ok && refaite.ok && readdirSync(d.serveur).length === 2);
     expect(intacte.ok).toBe(true);
+    p.arreter();
+    const q = await appli('paul');
+    const rouvert = await q.demander('appeler', { methode: 'workspace.open', params: { directory: ws, password: PW } });
+    const troisieme = await q.demander('appeler', { methode: 'backup.create', params: { destination: join(d.relaye, 'troisieme.posbackup'), password: PWS } });
+    noter('Sauvegarder encore, application relancée', 'réussi, le reste de la coupure est retiré', `ouvert : ${dire(rouvert)} ; ${dire(troisieme)} ; dossier : ${readdirSync(d.serveur).join(', ')}`, troisieme.ok && readdirSync(d.serveur).length === 3);
   });
 });
 
@@ -131,5 +137,7 @@ describe('Espace de travail posé sur le partage (signalé, jamais conseillé)',
     if (ouvert.code === 'WORKSPACE_LOCKED') ouvert = await q.demander('appeler', { methode: 'workspace.open', params: { directory, password: PW, takeOverLock: { host: ouvert.details.host, since: ouvert.details.since } } });
     const presents = ouvert.ok ? ((await q.appeler('items.list', { projectId: projet.id })) as unknown[]).length : -1;
     noter('Rouvrir l’Espace de travail après la coupure', 'ouvert, tout ce qui était dit enregistré est là', `${dire(ouvert)} ; ${presents} éléments pour ${r.valeur?.dits} dits enregistrés`, ouvert.ok && presents >= (r.valeur?.dits ?? 0));
+    expect(ouvert.ok).toBe(true);
+    expect(presents).toBeGreaterThanOrEqual(r.valeur.dits);
   });
 });

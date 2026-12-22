@@ -53,6 +53,7 @@ describe('écriture sûre d’un fichier', () => {
       b.faire('relire', { chemin: join(d.b, 'etat.bin'), taille, duree: 15_000 }),
     ]);
     noter('Remplacer un fichier pendant que l’autre poste le lit', 'aucune lecture tronquée ou mélangée', `${ecritures.ecrites} remplacements (échecs : ${JSON.stringify(ecritures.echecs)}, le plus long ${ecritures.plusLongue} ms) ; ${lectures.lectures} lectures, ${lectures.abimees} abîmée(s), refus : ${JSON.stringify(lectures.refus)}`, lectures.abimees === 0);
+    expect(lectures.abimees).toBe(0);
     expect(lectures.lectures).toBeGreaterThan(10);
   });
 
@@ -65,6 +66,7 @@ describe('écriture sûre d’un fichier', () => {
     ]);
     const fin = await a.faire('verifier', { chemin: join(d.a, 'etat.bin'), taille });
     noter('Deux postes écrivent le même fichier en même temps', 'fichier final entier (l’un ou l’autre)', `final entier : ${fin.entier !== null} ; poste 1 : ${x.ecrites} écrits, échecs ${JSON.stringify(x.echecs)} ; poste 2 : ${y.ecrites} écrits, échecs ${JSON.stringify(y.echecs)} ; dossier : ${readdirSync(d.serveur).join(', ')}`, fin.entier !== null);
+    expect(fin.entier).not.toBeNull();
   });
 });
 
@@ -233,9 +235,10 @@ describe('noms et chemins', () => {
     const notes = (await a.faire<string[]>('lister', { dossier: d.a })).filter((n) => n.toLowerCase() === 'note.txt');
     noter('« Note.txt » puis « NOTE.TXT »', 'un seul fichier (Windows ne distingue pas)', notes.join(', '), notes.length === 1);
     for (const brut of ['CON.txt', 'fin.', 'espace ', 'a:b.txt', 'a?b.txt']) {
+      const avant = readdirSync(d.serveur);
       const r = await a.demander('ecrire', { cible: `${d.a}${sep}${brut}`, lettre: 'A', taille: 10 });
       const liste = readdirSync(d.serveur);
-      noter(`Nom interdit « ${brut} » sans nettoyage`, 'refusé', `${dire(r)} ; présent sous ce nom sur le serveur : ${liste.includes(brut)}`, 'mesure');
+      noter(`Nom interdit « ${brut} » sans nettoyage`, 'refusé', `${dire(r)} ; présent sous ce nom sur le serveur : ${liste.includes(brut)} ; nouveaux noms : ${liste.filter((n) => !avant.includes(n)).join(', ') || 'aucun'}`, 'mesure');
     }
   });
 
@@ -250,7 +253,12 @@ describe('noms et chemins', () => {
       noter(`Chemin de ${cible.length} signes (${adresse})`, 'écrit, relu, dossier renommé', `écrit : ${dire(ecrit)} ; relu : ${lu.ok && lu.valeur.entier === 'A'} ; renommé : ${dire(renomme)}`, ecrit.ok && lu.ok && renomme.ok);
     }
     const nom = await a.demander('ecrire', { cible: join(d.a, `${'n'.repeat(250)}.txt`), lettre: 'A', taille: 10 });
-    noter('Nom d’un seul élément de 254 signes (le nom provisoire ajoute 16 signes)', 'refus clair', dire(nom), 'mesure');
+    noter('Nom d’un seul élément de 254 signes (l’écriture ajoute un suffixe de 15 signes)', 'refus clair', dire(nom), 'mesure');
+    writeFileSync(join(d.serveur, 'source.txt'), 'A');
+    for (const n of [200, 215]) {
+      const copie = await a.demander('copier', { source: join(d.a, 'source.txt'), cible: join(d.a, `${'c'.repeat(n - 4)}.txt`) });
+      noter(`Copier sous un nom de ${n} signes (la copie ajoute un suffixe de 52 signes)`, 'mesure', dire(copie), 'mesure');
+    }
   });
 });
 
