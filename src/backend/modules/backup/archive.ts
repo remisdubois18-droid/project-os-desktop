@@ -62,7 +62,7 @@ import { expectedSchemaObjects, requireExpectedSchema, type MigrationsModule } f
 import { CONTENTS_DIR, FILES_DIR, ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
 import { parseKeyFile, plainDatabase, readKeyFileBytes, type WorkspaceKeyFile } from '../../workspace/keys';
 import { refuseTooBigForSupport, stoppedAtSizeLimit } from './file-size-limit';
-import { MARKER_FILE, cancelledError, cleanStaleTemps, releaseTemp, runAsync, throwIfAborted, writeMarker, yieldToLoop, type RunControl } from './operation';
+import { MARKER_FILE, cancelledError, cleanStaleTemps, finishTemp, releaseTemp, runAsync, throwIfAborted, writeMarker, yieldToLoop, type RunControl } from './operation';
 import { copyShared, sharedContents } from './shared-contents';
 import { StreamZipReader, StreamZipWriter, type StreamZipEntry } from './stream-zip';
 import { PosencEncryptor, PosencReader, PosencSink, peekPosencHeader } from './crypto';
@@ -278,6 +278,8 @@ export interface CreateArchiveInput {
   workspaceKey?: { keyId: string; key: Uint8Array } | null;
   /** L'Espace de travail a été fermé : la sauvegarde s'arrête sans attendre un dossier de projet muet. */
   isClosed?: () => boolean;
+  /** Attendu une fois la sauvegarde publiée, avant toute écriture dans la base : la fin de l'opération d'un autre écran. */
+  settled?: () => Promise<void>;
   /** L'instantané de la base vient d'être pris, dans le même pas synchrone. */
   onSnapshot?: () => void;
   /** Sauvegarde publiée : chemins de tout ce qu'elle contient, et de ce qui a été pris dans un dossier de projet. */
@@ -559,14 +561,8 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     const tooBig = !PosError.is(e) && stoppedAtSizeLimit(e, join(tmp, ARCHIVE_TEMP_NAME));
     throw explain(tooBig ? Object.assign(new Error(errMessage(e)), { code: 'EFBIG' }) : e, 'La sauvegarde n’a pas pu être créée', { destination });
   } finally {
-    // Retrait refusé (antivirus, fichier retenu) : la sauvegarde publiée n'est pas déclarée échouée ; le reste est retiré au
-    // prochain passage (`cleanStaleTemps`, préfixe des dossiers de travail).
-    try {
-      rmSync(tmp, { recursive: true, force: true });
-    } catch {
-      /* dossier de travail laissé en place */
-    }
-    releaseTemp(tmp);
+    // Retrait refusé : la sauvegarde publiée n'est pas déclarée échouée.
+    finishTemp(tmp);
   }
 }
 
@@ -574,15 +570,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
 export async function createArchive(input: CreateArchiveInput, ctl?: RunControl): Promise<BackupInfo> {
   const access = projectFoldersOf(input.db);
   let workDir: string | null = null;
-  const discard = () => {
-    if (workDir === null) return;
-    try {
-      rmSync(workDir, { recursive: true, force: true });
-    } catch {
-      /* fichier retenu : repris au prochain passage par `cleanStaleTemps` */
-    }
-    releaseTemp(workDir);
-  };
+  const discard = () => (workDir === null ? undefined : finishTemp(workDir));
   let collecting: Promise<FolderBackup> | null = null;
   try {
     attachBackupControl(input.db, {
@@ -599,10 +587,15 @@ export async function createArchive(input: CreateArchiveInput, ctl?: RunControl)
     });
     // `null` : aucun projet n'a son dossier, l'instantané se fait sans attendre, comme toujours.
     collecting = access?.backup() ?? null;
-    if (access === null || collecting === null) return await runAsync(createSteps(input, null, ctl), ctl);
+    if (access === null || collecting === null) {
+      const info = await runAsync(createSteps(input, null, ctl), ctl);
+      await input.settled?.();
+      return info;
+    }
     // Un dossier muet retient son appel : une annulation, ou la fermeture, n'attend pas qu'il revienne.
     const folders = await unlessAborted(collecting, ctl?.signal, input.isClosed ?? (() => false));
     const info = await runAsync(createSteps(input, folders, ctl), ctl);
+    await input.settled?.();
     access.backupDone(folders.projects);
     return { ...info, projectFolders: folders.projects };
   } finally {
@@ -1011,12 +1004,7 @@ export async function inspectArchive(
   } catch (e) {
     throw explain(e, 'La vérification n’a pas pu être menée', { path });
   } finally {
-    try {
-      rmSync(work, { recursive: true, force: true });
-    } catch {
-      /* retrait refusé (antivirus, fichier retenu) : repris au prochain passage par `cleanStaleTemps`, jamais substitué au résultat */
-    }
-    releaseTemp(work);
+    finishTemp(work);
   }
 }
 

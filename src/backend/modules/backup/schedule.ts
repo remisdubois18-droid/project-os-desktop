@@ -1325,6 +1325,11 @@ export class ScheduleRunner {
             workspaceKey: stationKeyOf(this.ctx.app.keys, s.info.directory),
             ...watch.hooks,
             isClosed: () => s.isClosed,
+            // Hors de la file des écrans : une de leurs opérations, si elle s'annulait, emporterait l'inscription au Journal, et la
+            // rotation aurait jugé sur des effacements qui n'ont pas eu lieu.
+            settled: async () => {
+              while (!s.isClosed && s.inBatch) await new Promise((done) => setTimeout(done, 100));
+            },
             // Jamais de remplacement : le nom est réservé, noté dans l'état, puis l'archive y est renommée.
             publish: (archive, destination) =>
               publishOnReservedName(archive, destination, (reserved) => {
