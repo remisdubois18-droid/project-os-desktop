@@ -1,0 +1,66 @@
+name: Essai dossier partagé (à la main)
+
+# D-485, question 8 : l'application écrit sur un vrai partage réseau (SMB), sans le poste du propriétaire. Lancé à la main
+# seulement (onglet Actions, « Run workflow ») : jamais programmé, jamais à chaque demande. Machines jetables et gratuites ;
+# aucun service extérieur, aucun artefact : les résultats sont dans le journal et le résumé du passage.
+# Un « ÉCART » du tableau est un défaut décrit, il ne rend pas le passage rouge ; une donnée perdue ou mélangée, si.
+# Résultats et limites : docs/conception/DOSSIER_RESEAU_ESSAIS.md.
+on:
+  push: # MISE AU POINT : à retirer avant de rendre
+    branches: [claude/project-thread-2coaom]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: essai-dossier-partage-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  partage:
+    name: ${{ matrix.systeme.nom }}, ${{ matrix.partie }}
+    strategy:
+      fail-fast: false
+      matrix:
+        systeme:
+          - { nom: Windows, machine: windows-2025 }
+          - { nom: Linux, machine: ubuntu-24.04 }
+        partie: [ecritures, coupures, produit]
+    runs-on: ${{ matrix.systeme.machine }}
+    timeout-minutes: 60
+    env:
+      POS_RESEAU_RESULTATS: ${{ github.workspace }}/build/essai-reseau/resultats.md
+    steps:
+      - name: Garder les fins de ligne du dépôt
+        run: git config --global core.autocrlf false
+      - name: Récupérer le dépôt
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # même révision que les autres flux
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # même révision que les autres flux
+        with:
+          node-version: '24.24.0'
+      - name: Dépendances exactes
+        timeout-minutes: 12
+        run: npm ci --no-audit --no-fund
+      - name: Créer les partages (Windows)
+        if: runner.os == 'Windows'
+        timeout-minutes: 5
+        shell: pwsh
+        run: ./tests/reseau/preparer-windows.ps1
+      - name: Créer les partages (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        run: ./tests/reseau/preparer-linux.sh
+      - name: Essais (${{ matrix.partie }})
+        timeout-minutes: 40
+        run: npx vitest run --config tests/reseau/vitest.config.mts tests/reseau/${{ matrix.partie }}.test.ts
+      - name: Résultats
+        if: always()
+        shell: bash
+        run: |
+          { echo '| Geste | Attendu | Constaté | État |'; echo '|---|---|---|---|'; cat "$POS_RESEAU_RESULTATS"; } | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Écarts : $(grep -c '| ÉCART |$' "$POS_RESEAU_RESULTATS" || true)"
