@@ -36,6 +36,11 @@ documents**, qui reste le seul endroit où le dossier se règle. Les fichiers de
 - Un second poste peut choisir un dossier **déjà rempli** par un autre poste (dossiers des documents, modèles,
   `projets-partages`). Un dossier qui contient autre chose reste refusé.
 
+**Et si un projet a son propre dossier ?** Sa copie se fait toute seule dans ce dossier (voir le [chapitre
+8](08-documents-modeles.md#donner-son-propre-dossier-à-un-projet)) : vous n’avez plus besoin de l’enregistrer ici pour le garder.
+`projets-partages` sert à **prêter, donner ou rendre** un projet à une autre personne. Les fichiers déjà rangés là y restent : Project OS n’en
+efface aucun.
+
 ## Enregistrer un projet
 
 Choisissez le projet dans la liste, lisez l’avertissement, puis **Enregistrer le projet**.
