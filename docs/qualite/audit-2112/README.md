@@ -81,8 +81,9 @@ projet. Modèle et effort selon la grille de `CLAUDE.md` ; « Opus » veut dire 
 | `methodes-format-2` | Méthodes au format 2 | STU-05 | Opus 5.6, élevé | Méthodes enregistrées et leur compatibilité |
 | `composants-tiers` | Composants tiers et mises à jour | EFC-06, EFC-09, EFC-13, SAP-14 ; EFC-07 en proposition ; Dependabot 146 à 148 | Opus 5.6, élevé | Intégrité de ce qui est livré |
 | `interface-app` | Interface servie par `app://` | SAP-11 | Opus 5.6, élevé | Sécurité, confiance de toutes les fenêtres |
+| `fiche-enregistrement` | Fiche d'un élément : tout s'enregistre seul | ERG-07 (D-478) ; ouvert après la fusion de la demande 170 | Opus 5.6, élevé | Risque de perdre ou d'écraser une saisie |
 
-Fichiers séparés entre ces sept chantiers : voir la section « Fichiers » de chaque consigne. Ordre d'intégration prévu :
+Fichiers séparés entre ces chantiers : voir la section « Fichiers » de chaque consigne. Ordre d'intégration prévu :
 `fiches-vues`, `methodes-format-2`, première demande de `mots-messages`, `outils-rgpd`, `verrouillage`, puis la seconde
 demande de `mots-messages` (nouveaux mots), qui touche presque tous les fichiers.
 
@@ -167,6 +168,8 @@ ensemble sur une branche d'intégration, vérifiée par GitHub avant fusion) :
 | n° 160 | Navigation | Fusionnée le 21/12 par la demande 165 (6805ee3) | D-473 (réunion, Planning, Portefeuille, « Choisir un projet ») |
 | n° 152 | Essais et fabrication, avec la correction de la copie de secours à la fermeture (SAP-01, chantier Données personnelles) et la montée de `plist` (GHSA-rwwr-mcmf-whxp) | Fusionnées le 22/12 par la demande 166 (78c0bd7) | D-474 (P1, P2, P4, couverture) |
 | n° 169 | Mots et messages, première demande | Assemblée le 22/12 (lots suivants, première intégration) | D-475 (lexique unique, « changement de version ») |
+| n° 171 | Méthodes au format 2 et signature (STU-05) | Assemblée le 22/12 (lots suivants, première intégration) | D-476 (tout brouillon au format 2) |
+| n° 172 | Fiches et vues (RCD-19, ERG-12, ERG-14, ERG-15, ERG-19, NOV-11, montants) | Assemblée le 22/12 (lots suivants, première intégration) ; ERG-07 décidé (D-478), chantier à part | D-477 (ajuste D-454, code du projet devant la référence, colonnes des risques, deux décimales) |
 
 Vague 2, réglages d'assemblage faits par la coordination : guide de la sauvegarde (12 caractères de la n° 150 et
 « garder les 10 dernières » de la n° 154 réunis, sans trace de conception, D-466) ; `BackupPage.tsx` (contrôle du mot de

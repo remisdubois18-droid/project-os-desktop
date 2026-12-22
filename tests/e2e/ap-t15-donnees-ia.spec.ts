@@ -92,7 +92,7 @@ test('données envoyées à l’IA : minimum par défaut, case cochée refusée 
     await expect(settings).not.toContainText('Ne partent jamais');
     await expect(settings).toContainText('« Réunion — résumé » et « Réunion — actions » envoient la transcription entière');
     await expect(settings).toContainText('envoie l’enregistrement audio');
-    await expect(settings).toContainText('un nom écrit dans le titre d’un élément part toujours');
+    await expect(settings).toContainText('Un nom écrit dans le titre d’un élément part toujours');
     await shot(page, 'ap-t15-01-reglage-par-defaut');
 
     // 2. Aperçu au minimum : ni texte long, ni personne, ni montant ; ce qui est retiré est dit.
