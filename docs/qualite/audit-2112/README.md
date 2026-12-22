@@ -110,13 +110,15 @@ Journal du 22/12/2026 (heure universelle), un fil du projet par chantier :
 | `accessibilite`, `apparence`, `qualite-code-2` | un fil chacun | 17 h 01 | c931d5677 |
 | `corrections-verification` | session_01FeHsbkCygiVY2DGjFY125M | 17 h 06 | 9cef1e5d7 |
 | `corrections-donnees`, `corrections-ecrans` | un fil chacun | 17 h 27 | 345be767c |
+| `dossiers-projet-1`, `essai-dossier-partage` | un fil chacun | 18 h 02 | 1605a58e3 et 432ed8df1 |
 
 Résultat de la vérification (demande 181, `VERIFICATION.md`) : 120 lignes contrôlées, 82 réglées, 27 en partie, 1 non réglée
 (STU-04), 8 écartées par décision, 2 confiées ailleurs. Défauts trouvés V-01 à V-23, répartis entre `corrections-verification`
 (V-01 à 03, 09), `corrections-donnees` et `corrections-ecrans`. Restent sans chantier, à reprendre à la clôture : contrôle
 d'empreinte de Java et du moteur de transcription, WebRTC en TCP, texte « [Valeur absente] » dans les documents produits (NOV-01
 point 5), modèles de la Méthode par phases (STU-08), lecture d'une extension limitée à un projet (FDP-12), essais jamais joués
-dans le contrôle bloquant (EFC-04). À refaire aussi à la clôture, une fois l'apparence
+dans le contrôle bloquant (EFC-04). Relevé par la demande 184 et confié à `corrections-donnees` : sur un poste dont l'espace a été
+repris, « Sauvegarder » dit un échec alors que l'archive est bonne, et le réglage de la sauvegarde programmée change avant le refus. À refaire aussi à la clôture, une fois l'apparence
 intégrée : les captures du guide (elles montrent encore l'ancienne barre du haut).
 
 ## Un dossier par projet (D-485)
@@ -221,6 +223,7 @@ ensemble sur une branche d'intégration, vérifiée par GitHub avant fusion) :
 | n° 181 | Vérification des corrections : `VERIFICATION.md` et trois essais qui montrent V-01 à V-03 | Assemblée le 22/12 avec les deux consignes `corrections-donnees` et `corrections-ecrans` | aucune |
 | n° 167 | Étude « Espace de travail et dossiers de projet », avec les réponses du propriétaire | Assemblée le 22/12 ; aucun code | D-485 |
 | n° 183 | Accessibilité : grand zoom, repères, clavier, taille du texte (DSA-01 à 05, 08 à 12, 14 à 17, 23 ; ERG-04, 18) | Assemblée le 22/12, relue par la coordination (code, écrans à 100, 150, 200 et 400 %). Conformité non déclarée : contrôle RGAA et lecteur d'écran à faire par une personne | D-484 |
+| n° 184 | Défauts sérieux de la vérification (V-01, V-02, V-03, V-09, essai de V-22) | Assemblée le 22/12, code relu en entier par la coordination. Non essayé sur un vrai partage réseau | D-486 |
 
 Vague 2, réglages d'assemblage faits par la coordination : guide de la sauvegarde (12 caractères de la n° 150 et
 « garder les 10 dernières » de la n° 154 réunis, sans trace de conception, D-466) ; `BackupPage.tsx` (contrôle du mot de

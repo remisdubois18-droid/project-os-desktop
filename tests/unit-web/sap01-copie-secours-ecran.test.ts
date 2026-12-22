@@ -123,6 +123,13 @@ describe('copie de secours d’une saisie de réunion, côté écran (SAP-01)', 
     expect(store.size).toBe(0);
   });
 
+  it('ancienne valeur illisible, qu’aucune version n’a pu proposer : retirée, elle ne retient plus le nettoyage du poste (V-01)', async () => {
+    for (const abimee of ['', '{', '{"value":1}']) store.set(`${LEGACY_LOCAL_PREFIX}notes:p9`, abimee);
+    expect(await readRecoveryCopy('notes:p9')).toBeNull();
+    expect(calls.map((c) => c.method)).toEqual(['meetings.recovery']);
+    expect(store.size).toBe(0);
+  });
+
   it('espace fermé (lecture impossible) : l’ancienne copie est rendue et gardée', async () => {
     store.set(`${LEGACY_LOCAL_PREFIX}notes:p6`, JSON.stringify({ value: 'note', at: '2026-12-01T08:00:00.000Z' }));
     handler = async () => {
