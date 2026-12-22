@@ -53,7 +53,7 @@ export const PERSON_NAME_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<stri
   // CAL-i (Demande I3) : copie des jours portés par un prêt, une ligne par personne nommée (nom seul ; `data` ne porte que des dates).
   workcal_project_copies: new Set(['name']),
   // RES-PERS (relance 1, B1) : liste des personnes — nom d'une personne (souvent sans compte, citée dans aucun élément), ses autres écritures,
-  // et qui a confirmé une fusion. `people.account_id` est déjà reconnu comme identifiant de compte (`PERSON_ID_COLUMN`).
+  // et qui a confirmé une fusion.
   people: new Set(['name']),
   people_aliases: new Set(['alias', 'confirmed_by']),
   // RES-PERS2 : refus mémorisés (« deux personnes différentes ») — les deux noms de la paire (souvent cités dans aucun élément) et qui a décidé.
@@ -198,7 +198,6 @@ export const numberOf = (pseudo: string): number => Number(pseudo.slice('Personn
  */
 export const ID_NAME_BINDINGS: readonly [table: string, idColumn: string, nameColumn: string][] = [
   ['meeting_participants', 'account_id', 'name'],
-  ['ui_team_templates', 'published_by', 'published_by_name'],
 ];
 
 /** Étiquettes qui ne sont pas des personnes (auteur des éléments fournis : le logiciel lui-même). */

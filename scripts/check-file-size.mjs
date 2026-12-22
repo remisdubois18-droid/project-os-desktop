@@ -19,7 +19,7 @@ const ZONES = [
     known: new Map([
       ['src/core/documents/wordml.ts', 1886],
       ['src/core/contracts/api/documents.ts', 1696],
-      ['src/core/connectors/spreadsheet.ts', 1532],
+      ['src/core/connectors/spreadsheet.ts', 1531],
     ]),
   },
   {

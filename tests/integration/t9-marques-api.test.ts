@@ -99,7 +99,7 @@ describe('le fichier du projet ne contient aucun favori ni récent', () => {
     const tablesOf = (text: string) => (JSON.parse(text.slice(text.indexOf('\n') + 1)).tables as { name: string }[]).map((t) => t.name).sort();
     expect(tablesOf(avec)).toEqual(tablesOf(sans));
     expect(tablesOf(avec)).not.toContain('ui_preferences');
-    expect(tablesOf(avec)).not.toContain('ui_station_preferences');
+    expect(tablesOf(avec)).not.toContain('ui_unsaved_copies');
     expect(avec).not.toContain('project-os/ui-projects');
     expect(avec).not.toContain(other.id); // l'identifiant d'un autre projet, présent dans les favoris, ne voyage pas
     expect(sans).not.toContain(other.id);
