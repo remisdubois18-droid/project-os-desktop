@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { ObjectTypeDef } from '../../src/core/contracts/method';
 import type { ProjectSummary } from '../../src/core/contracts/entities';
-import { codedRef, lineRef, withProjectCode } from '../../src/core/domain/qualified-ref';
+import { codedRef, lineRef, projectPrefix, splitQualified, withProjectCode } from '../../src/core/domain/qualified-ref';
 import { formatMoney, sumAmounts } from '../../src/core/finance/format';
 import type { CockpitEntry } from '../../src/core/domain/cockpit';
 import { TodaySection } from '../../src/renderer/features/my-work/MyWorkToday';
@@ -25,6 +25,13 @@ describe('RCD-19 — référence dans une vue qui mélange les projets', () => {
     expect(lineRef({ projectName: 'Paie' }, 'A-3')).toBe(`Paie${S}A-3`);
     expect(codedRef({ projectCode: 'SIRH' }, 'A-3')).toBe(`SIRH${S}A-3`);
     expect(codedRef({}, 'A-3')).toBe('A-3');
+  });
+
+  it('référence recopiée d’un écran : préfixe et reste séparés, espaces ordinaires ou insécables', () => {
+    expect(splitQualified(`SIRH${S}A-3`)).toEqual({ prefix: 'SIRH', rest: 'A-3' });
+    expect(splitQualified(' SIRH · A-3 ')).toEqual({ prefix: 'SIRH', rest: 'A-3' });
+    expect(splitQualified('A-3')).toBeNull();
+    expect(projectPrefix({ code: null, name: 'Paie' })).toBe('Paie');
   });
 });
 
@@ -86,6 +93,10 @@ describe('NOV-11 et ERG-14 — fiche', () => {
 
   it('règle de dates : sous l’échéance ; règle sans champ de la fiche : reste dans le cadre', () => {
     expect(ruleField(type, 'dates')).toBe('fin');
+    // Rôle « échéance » porté par un autre champ, ou absent : le plus tardif des deux champs comparés, dans les deux sens d'écriture.
+    const other = { ...type, roles: {} } as unknown as ObjectTypeDef;
+    expect(ruleField(other, 'dates')).toBe('fin');
+    expect(ruleField({ ...other, rules: [{ key: 'dates', severity: 'error', message: '', condition: { op: 'lte', field: 'debut', otherField: 'fin' } }] } as unknown as ObjectTypeDef, 'dates')).toBe('fin');
     expect(issuePlace(type, 'rules.dates')).toBe('fields.fin');
     expect(issuePlace(type, 'rules.etat')).toBeNull();
     expect(issuePlace(type, 'fields.inconnu')).toBeNull();

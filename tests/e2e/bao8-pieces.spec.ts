@@ -20,7 +20,7 @@ import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
 
-const eur = (s: string) => new RegExp(s.replace(' ', '\\s') + '\\s€');
+const eur = (s: string) => new RegExp(s.replace(' ', '\\s') + (s.includes(',') ? '' : ',00') + '\\s€');
 const plain = (s: string) => s.replace(/[  ]/g, ' ');
 
 const api = async <T>(page: Page, method: string, params: unknown): Promise<T> =>

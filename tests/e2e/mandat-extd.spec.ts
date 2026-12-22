@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import type { OpportunityData } from '../../src/core/analyses/opportunity';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { formatAmount } from '../../src/core/finance/format';
+import { formatMoney } from '../../src/core/finance/format';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
@@ -28,7 +28,7 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
   );
 }
 
-const eur = (n: number) => `${formatAmount(n)} €`;
+const eur = (n: number) => `${formatMoney(n)} €`;
 type Budget = { envelope: { value: number | null } | null; totals: { planned: number; actual: number }; lines: { title: string; planned: number | null; committed: number | null; actual: number | null }[] };
 type Analysis = { id: string; rev: number; title: string; data: OpportunityData };
 

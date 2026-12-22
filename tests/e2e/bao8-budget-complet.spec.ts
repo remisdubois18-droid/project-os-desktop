@@ -25,7 +25,7 @@ import { rubrique, nouveauProjet } from './helpers/espaces';
 import { deplierDetailBudget, deplierDetailTableauDeBord } from './helpers/blocs-replies';
 
 /** Montant tel qu'affiché (séparateur de milliers : espace insécable). */
-const eur = (s: string) => new RegExp(s.replace(' ', '\\s') + '\\s€');
+const eur = (s: string) => new RegExp(s.replace(' ', '\\s') + (s.includes(',') ? '' : ',00') + '\\s€');
 
 /** Brouillon avec l'exemple du budget, SANS date, nature, devis ni dépassement désignés : le Studio les choisira. */
 async function draftWithoutNature(page: Page): Promise<{ key: string; version: string }> {

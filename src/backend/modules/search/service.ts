@@ -21,7 +21,8 @@ import { findType, roleValue } from '../../../core/domain/method-model';
 import { renderPlain } from '../../../core/domain/rich-text';
 import { resolveMeetingsConfig, meetingTypeOf } from '../../../core/meetings/config';
 import { SEARCH_RAW_MAX, type SearchField } from '../../../core/domain/search-rank';
-import { matchText, parseQuery, SEARCH_FIELD_TEXT_MAX, SEARCH_TOO_SHORT } from '../../../core/domain/search-text';
+import { projectPrefix, splitQualified } from '../../../core/domain/qualified-ref';
+import { matchText, parseQuery, searchFold, SEARCH_FIELD_TEXT_MAX, SEARCH_TOO_SHORT } from '../../../core/domain/search-text';
 import type { WorkspaceSession } from '../../workspace/session';
 import { DOCUMENT_PAGE_SIZE, PAGE_SIZE, SQL, SQL_CANDIDATES } from './sources';
 import { SearchTextIndex, type Candidates, type IndexKind } from './text-index';
@@ -184,7 +185,12 @@ export class SearchService {
   }
 
   async run(p: SearchRunParams): Promise<SearchRawResult> {
-    const parsed = parseQuery(p.query);
+    // RCD-19 : « SIRH · A-3 », recopié d'un écran, cherche « A-3 » dans les projets dont c'est le préfixe.
+    const all = p.projectId === undefined ? this.s.db.all<ProjectRow>(SQL.projects) : this.s.db.all<ProjectRow>(SQL.project, p.projectId);
+    const split = splitQualified(p.query);
+    const named = split ? all.filter((r) => searchFold(projectPrefix(r)) === searchFold(split.prefix)) : [];
+    const projects = named.length > 0 ? named : all;
+    const parsed = parseQuery(split && named.length > 0 ? split.rest : p.query);
     // Refus sans rien citer de ce qui a été tapé (la phrase est fixe).
     if (parsed.problem === 'short') throw new PosError('VALIDATION', SEARCH_TOO_SHORT);
     if (parsed.problem === 'empty') throw new PosError('VALIDATION', 'Tapez ce que vous cherchez.');
@@ -205,7 +211,6 @@ export class SearchService {
     const documents = wants('document');
     const candidates = await this.candidates(words, p.projectId);
     const ids = (projectId: string, kind: IndexKind): Ids => (candidates === null ? null : (candidates.get(projectId)?.get(kind) ?? []));
-    const projects = p.projectId === undefined ? this.s.db.all<ProjectRow>(SQL.projects) : this.s.db.all<ProjectRow>(SQL.project, p.projectId);
     for (const row of projects) {
       if (capped) break;
       // Index : un projet sans aucun candidat n'est pas lu (ni lui, ni ses éléments).

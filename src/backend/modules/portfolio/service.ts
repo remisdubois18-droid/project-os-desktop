@@ -73,7 +73,7 @@ const ACTION_LABELS: Record<string, string> = {
 const ACTIVE: ProjectStatus[] = ['active'];
 
 
-const normalize = foldText;
+const normalize = (text: string): string => foldText(text).replace(/\s+/g, ' ');
 
 /** Candidat de la recherche de cibles (PERF-N03). */
 interface TargetCandidate {

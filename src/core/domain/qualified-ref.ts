@@ -16,6 +16,17 @@ export function qualifiedRef(project: { code?: string | null; name?: string | nu
   return prefix ? `${prefix}${QUALIFIED_REF_SEPARATOR}${ref}` : ref;
 }
 
+/** Saisie « SIRH · A-3 », recopiée d'un écran : préfixe du projet et reste ; `null` sans séparateur. */
+export function splitQualified(text: string): { prefix: string; rest: string } | null {
+  const m = /^\s*(\S.*?)\s+·\s+(\S.*?)\s*$/s.exec(text);
+  return m ? { prefix: m[1]!, rest: m[2]! } : null;
+}
+
+/** Préfixe écrit devant les références d'un projet (code, sinon nom coupé). */
+export function projectPrefix(project: { code?: string | null; name?: string | null }): string {
+  return qualifiedRef(project, '').replace(QUALIFIED_REF_SEPARATOR, '');
+}
+
 /** Code du projet à joindre à une ligne qui porte déjà `projectName` ; rien sans code (la ligne garde sa forme d'avant). */
 export function withProjectCode(project: { code?: string | null | undefined }): { projectCode?: string } {
   const code = project.code?.trim();

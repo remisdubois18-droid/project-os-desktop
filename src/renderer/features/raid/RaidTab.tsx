@@ -48,8 +48,8 @@ function sectionColumns(section: RaidSection, ctx: ProjectContext, p: { extra?: 
   return [
     ...columnsOf('lead', p.lead),
     ...risk.level,
-    ...(mixed ? [{ key: 'type', label: 'Type', cell: (r: RaidRow) => r.typeLabel }] : []),
     { key: 'state', label: 'État', cell: (r) => <StateBadge workflow={findWorkflow(ctx.method.definition, r.typeKey)} state={r.state} /> },
+    ...(mixed ? [{ key: 'type', label: 'Type', cell: (r: RaidRow) => r.typeLabel }] : []),
     { key: 'assignee', label: 'Personne en charge', cell: (r) => r.assignee ?? NONE },
     { key: 'date', label: 'Date', cell: (r) => (r.date ? formatDateFr(r.date) : NONE) },
     ...columnsOf('extra', p.extra),

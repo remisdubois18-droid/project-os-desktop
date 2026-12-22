@@ -126,6 +126,14 @@ describe('onglet RAID', () => {
     expect(h).not.toContain('<th scope="col">Probabilité</th>');
     for (const label of ['Probabilité', 'Mesures']) expect(h).toMatch(new RegExp(`<label><input type="checkbox"/> ${label}</label>`));
     expect(h).toContain('La matrice et la liste portent sur les mêmes risques');
+    // Colonne « Mesures » choisie sur ce poste : sa valeur est lue dans le tableau.
+    expect(h).not.toContain('Relance hebdomadaire');
+    vi.stubGlobal('window', { localStorage: { getItem: () => JSON.stringify({ 'field:mesures': true, probability: true }) } });
+    const chosen = html();
+    vi.unstubAllGlobals();
+    expect(chosen).toContain('<th scope="col">Probabilité</th>');
+    expect(chosen).toContain('<th scope="col">Mesures</th>');
+    expect(chosen).toContain('Relance hebdomadaire');
   });
 
   it('loadRiskLevels : réponse vide = « denied », sans autre appel', async () => {

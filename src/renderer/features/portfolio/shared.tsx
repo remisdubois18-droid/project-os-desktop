@@ -1,6 +1,6 @@
 /** Éléments communs de l'interface du portefeuille : liens vers le projet source, table des dépendances. */
 import type { ReactNode } from 'react';
-import { codedRef } from '../../../core/domain/qualified-ref';
+import { codedRef, lineRef } from '../../../core/domain/qualified-ref';
 import type { DependencyEdge, DependencyEnd } from '../../../core/contracts/api/portfolio';
 import { REPLACEMENT_END_LABEL } from '../../../core/portfolio/dependencies';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
@@ -42,6 +42,11 @@ export function ConflictFlag({ count }: { count: number }) {
 /** Référence d'une extrémité vue depuis un projet : courte dans ce projet, précédée du code du sien sinon (RCD-19). */
 export function endRef(end: Pick<DependencyEnd, 'ref' | 'projectId' | 'projectCode'>, currentProjectId: string | null): string {
   return end.projectId === currentProjectId ? end.ref : codedRef(end, end.ref);
+}
+
+/** Même référence, seule dans une phrase (aucun nom de projet à côté) : le nom du projet remplace un code absent. */
+export function endRefAlone(end: Pick<DependencyEnd, 'ref' | 'projectId' | 'projectName' | 'projectCode'>, currentProjectId: string | null): string {
+  return end.projectId === currentProjectId ? end.ref : lineRef(end, end.ref);
 }
 
 function EndCell({ end, currentProjectId, onItem }: { end: DependencyEnd; currentProjectId: string | null; onItem?: ((id: string) => void) | undefined }) {
