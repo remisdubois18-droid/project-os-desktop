@@ -3,10 +3,10 @@
 .sharing-page { display: grid; gap: 18px; }
 .sharing-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
 .sharing-block h2 { margin-top: 0; }
-.sharing-plain { border-left: 4px solid var(--warning, #b7791f); padding-left: 10px; }
+.sharing-plain { border-left: 4px solid var(--warning); padding-left: 10px; }
 .sharing-entries { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 10px; }
 .sharing-entry { border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; display: grid; gap: 4px; justify-items: start; }
-.sharing-entry-title { font-size: 1.02em; }
+.sharing-entry-title { font-size: var(--size-body); }
 .sharing-meta { margin: 0 0 8px; padding-left: 18px; }
 .sharing-result { outline: none; }
 .sharing-result:focus-visible, .sharing-page h1:focus-visible, .sharing-detail h2:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
@@ -22,6 +22,6 @@
 /* Signature des fichiers du projet (F1B) : le repère d'un ordinateur se lit à l'œil, par groupes de quatre ; aucune mise en page existante n'est déplacée. */
 .sharing-short { font-variant-numeric: tabular-nums; letter-spacing: 0.04em; white-space: nowrap; }
 .sharing-signature p { margin: 0 0 6px; }
-.sharing-signature-word { font-size: 0.95em; }
+.sharing-signature-word { font-size: var(--size-body); }
 .sharing-signers [tabindex='-1']:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 }

@@ -3,7 +3,7 @@
 .unsaved-copy { display: block; }
 .unsaved-copy > p { margin: 0 0 8px; }
 .unsaved-copy-fields dl { margin: 8px 0; max-height: 40vh; overflow: auto; }
-.unsaved-copy-fields dt { font-weight: 600; }
+.unsaved-copy-fields dt { font-weight: var(--weight-strong); }
 .unsaved-copy-fields dd { margin: 0 0 8px; display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; }
 .unsaved-copy-value { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .unsaved-copy-actions { display: flex; flex-wrap: wrap; gap: 8px; }

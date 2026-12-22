@@ -6,7 +6,7 @@
 .kanban-card-archive { margin: 0; }
 .kanban-card-archive button { min-height: 24px; }
 .kanban-archive-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
-.kanban-archive-bar p { margin: 0; font-weight: 600; }
+.kanban-archive-bar p { margin: 0; font-weight: var(--weight-strong); }
 .kanban-archive-mention { margin: 4px 0; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; width: fit-content; max-width: 100%; }
 .archive-panel { display: grid; gap: 10px; }
 .archive-panel h3 { margin: 0; }

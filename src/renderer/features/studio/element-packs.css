@@ -5,7 +5,7 @@
 .packs-detail { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; }
 .packs-detail-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .packs-detail-header h2 { margin: 0; }
-.packs-key { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.82em; background: var(--surface-2); border-radius: 4px; padding: 0 4px; }
+.packs-key { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: var(--size-small); background: var(--surface-2); border-radius: 4px; padding: 0 4px; }
 .packs-refs { list-style: none; padding: 0; margin: 4px 0; display: grid; gap: 4px; }
 .packs-compare { margin: 4px 0; }
 .packs-form { display: grid; gap: 10px; }
@@ -13,7 +13,7 @@
 .packs-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
 .packs-choices fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 10px; display: grid; gap: 2px; }
 .packs-insert { background: var(--surface-2); border: 1px dashed var(--border-strong); border-radius: var(--radius); padding: 8px 12px; margin-bottom: 12px; }
-.packs-insert > summary { cursor: pointer; font-weight: 600; }
+.packs-insert > summary { cursor: pointer; font-weight: var(--weight-strong); }
 .packs-compare-box { display: grid; gap: 2px; margin: 6px 0; }
 .packs-result { display: grid; gap: 6px; justify-items: start; }
 @media (max-width: 1100px) { .packs-split { grid-template-columns: 1fr; } }

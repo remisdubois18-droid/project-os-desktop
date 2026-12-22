@@ -30,7 +30,8 @@
   --shadow-lg: 0 16px 40px rgba(16, 24, 40, 0.16);
   --shadow-pop: 0 10px 28px rgba(16, 24, 40, 0.14);
   /* Jetons ajoutés par UI-SOMBRE : plus aucune couleur écrite en dur hors de ces deux blocs (clair, puis sombre). */
-  /* --accent : défini seulement dans le thème sombre ; en clair, chaque règle garde son repli d'avant (var(--accent, valeur)). */
+  /* Repère d'action (trait d'insertion, contour d'un choix) : même couleur que l'action. */
+  --accent: #4f46e5;
   --on-accent: #ffffff;
   --danger-border: #f1b8b2;
   --danger-border-banner: #f1b8b1;
@@ -101,6 +102,15 @@
   --sidebar-border: #e4e6eb;
   --sidebar-link: #4338ca;
   --sidebar-focus: #4f46e5;
+  /* Texte (CHARTE.md §4) : cinq tailles, trois graisses, rien sous 12 px. */
+  --size-small: 12px;
+  --size-body: 14px;
+  --size-lead: 16px;
+  --size-title: 20px;
+  --size-page: 24px;
+  --weight-normal: 400;
+  --weight-medium: 560;
+  --weight-strong: 650;
   /* Espacements (CHARTE.md §3). */
   --space-1: 4px;
   --space-2: 8px;

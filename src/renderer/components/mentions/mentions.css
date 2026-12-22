@@ -29,11 +29,11 @@
 .mention-option[aria-selected='true'] {
   outline: 2px solid currentColor;
   outline-offset: -2px;
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 /* Une mention reconnue : graisse et soulignement, pas seulement une couleur (aucun lien, aucun HTML). */
 .mention {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 2px;

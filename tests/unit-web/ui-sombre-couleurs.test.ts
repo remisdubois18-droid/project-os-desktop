@@ -76,7 +76,7 @@ describe('le thème sombre redéfinit les jetons de couleur', () => {
     expect(tokens(DARK)[k], `${k} absent du thème sombre`).toBeDefined();
   });
   it('le thème sombre n’invente aucun jeton absent du thème clair', () => {
-    for (const k of Object.keys(tokens(DARK)).filter((x) => x !== '--accent')) expect(tokens(LIGHT)[k], k).toBeDefined();
+    for (const k of Object.keys(tokens(DARK))) expect(tokens(LIGHT)[k], k).toBeDefined();
   });
 });
 

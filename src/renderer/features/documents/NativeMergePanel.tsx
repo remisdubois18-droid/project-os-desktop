@@ -287,7 +287,7 @@ function Piece({ p, words, base, theirs, blockOf, renderBlock, choices, choose }
   }
   if (p.kind === 'table') return <MergedTable p={p} words={words} theirs={theirs} choices={choices} choose={choose} />;
   return (
-    <fieldset className="native-merge-conflict" data-merge-conflict={p.id} style={{ border: '1px solid var(--color-warning, #b45309)', padding: 8 }}>
+    <fieldset className="native-merge-conflict" data-merge-conflict={p.id} style={{ border: '1px solid var(--warning)', padding: 8 }}>
       <legend>
         <Badge tone="warning">Conflit</Badge> {words.reason(p.reason)} — à vous de choisir
       </legend>
