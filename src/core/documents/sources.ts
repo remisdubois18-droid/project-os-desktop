@@ -26,6 +26,7 @@ import { parseBoolean, parseDate, parseNumber } from '../domain/values';
 import { findState, findType, findWorkflow, roleField } from '../domain/method-model';
 // BAO-13 étape 2 : mise en forme des montants du noyau (lue, jamais recopiée ni modifiée).
 import { formatMoney } from '../finance/format';
+import { containsRedactionMarker, isRedactionMarker, REDACTION_LABEL, REDACTION_PREFIX } from './missing-marker';
 import type { RenderCell, RenderModel } from './wordml';
 
 /* ------------------------------------------------------------------ Catalogue */
@@ -85,7 +86,6 @@ const PHASE_STATUS_LABELS: Record<PhaseStatus, string> = { pending: 'À venir', 
  * inconnu de la méthode).
  */
 export const REDACTION_SOURCE = 'redaction.texte';
-const REDACTION_LABEL = 'À rédiger dans le document';
 const REDACTION_GROUP = 'Rédaction';
 export const FILL_LIST = '@a_remplir';
 const FILL_LIST_LABEL = 'Tableau à remplir dans le document';
@@ -113,7 +113,7 @@ export function isRedactionSource(source: SourcePath): boolean {
  * marqueur du document, le titre de son contrôle (DOCX) et le compte rendu de génération disent **quelle** section rédiger.
  */
 export function redactionLabel(slot: string): string {
-  return `À rédiger — ${slot}`;
+  return `${REDACTION_PREFIX}${slot}`;
 }
 
 /**
@@ -124,16 +124,6 @@ export function isRedactionMissing(m: Pick<MissingValue, 'reason'>): boolean {
   return m.reason === REDACTION_LABEL;
 }
 
-/**
- * Marqueur d'une section « à rédiger » encore en place (`missingMarker` de `wordml.ts` appliqué à `redactionLabel(slot)`, ou à
- * l'ancien libellé « À rédiger dans le document ») ; la forme du marqueur est reprise ici pour ne pas importer `wordml.ts`, qui
- * importe ce fichier (l'essai `mandat-j2b-preuve` lie les deux). Les espaces autour du marqueur sont retirés avant la comparaison,
- * comme pour `MISSING_MARKER_RE` (relance 1).
- */
-const REDACTION_MARKER_RE = new RegExp(`^\\[Valeur absente : (?:${redactionLabel('')}.+|${REDACTION_LABEL})\\]$`, 's');
-
-/** Début du marqueur d'une section « à rédiger » (libellé nommé ou ancien libellé), cherché dans l'aperçu d'un bloc verrouillé. */
-const REDACTION_MARKER_START = `[Valeur absente : ${REDACTION_LABEL.slice(0, 'À rédiger'.length)}`;
 /** Borne de l'aperçu d'un bloc verrouillé (`lockedPreview` de `wordml.ts` : 300 caractères, puis « … »). */
 const LOCKED_PREVIEW_MAX = 300;
 
@@ -144,7 +134,7 @@ const LOCKED_PREVIEW_MAX = 300;
  * comptés ici : `sectionsToWriteOf` refuse de dire un nombre quand l'un d'eux peut porter un marqueur (relance 1, B1).
  */
 export function sectionsToWrite(blocks: readonly NativeBlock[]): number {
-  const isSection = (l: { text: string; missing: boolean }) => l.missing && REDACTION_MARKER_RE.test(l.text.trim());
+  const isSection = (l: { text: string; missing: boolean }) => l.missing && isRedactionMarker(l.text);
   let n = 0;
   for (const b of blocks) {
     if (b.kind === 'locked') continue;
@@ -160,7 +150,7 @@ export function sectionsToWrite(blocks: readonly NativeBlock[]): number {
  * suit n'est pas lisible (relance 1, B1).
  */
 function lockedMayHideSection(b: Extract<NativeBlock, { kind: 'locked' }>): boolean {
-  return b.preview.includes(REDACTION_MARKER_START) || b.preview.length > LOCKED_PREVIEW_MAX || b.preview.endsWith('…');
+  return containsRedactionMarker(b.preview) || b.preview.length > LOCKED_PREVIEW_MAX || b.preview.endsWith('…');
 }
 
 /**

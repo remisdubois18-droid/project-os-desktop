@@ -522,6 +522,11 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   remplacés. « Ramener dans l’Espace de travail » fait le chemin inverse.
 - Mot de passe de l’espace oublié : une clé de secours à imprimer le rouvre. Elle se crée à l’arrivée dans un espace neuf ou dans
   Paramètres > Coffre à mots de passe. La feuille ouvre tout : rangez-la comme la clé d’un coffre.
+- Documents produits : une rubrique vide se lit maintenant « À compléter : contexte » (ou « À rédiger : … »), toujours surlignée
+  dans un document texte. Vos anciens documents, avec « [Valeur absente : …] », restent reconnus. « Générer un document » dit
+  aussi, avant de produire, quelles rubriques de la fiche projet sont vides, avec un lien pour les remplir.
+- Méthode par phases 1.12.0 : le procès-verbal de mise en production et le dossier d'exploitation se remplissent presque
+  entièrement depuis la fiche du document. Vos projets restent dans leur version ; le changement est proposé, sans rien perdre.
 
 ## 0.9.0
 

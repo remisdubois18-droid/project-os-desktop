@@ -123,8 +123,34 @@ test('NOV-01 : la note de cadrage par le bouton évident, fiche remplie depuis l
   await expect(page.locator('[data-deliverable-generated]')).toContainText('« Note de cadrage » est généré');
   const lu = page.getByTestId('native-editor').getByTestId('native-read');
   await expect(lu).toContainText('Outil vieillissant');
-  await expect(lu).not.toContainText('Valeur absente');
+  await expect(lu).not.toContainText('À compléter : ');
   await shot(page, 'nov01-note-generee');
+
+  // Point 4, modèle déjà prêt : fiche complète, la fenêtre « Générer un document » ne dit rien ; une rubrique vidée, elle la nomme,
+  // avec un lien vers la section de la fiche, et le document produit la marque « À compléter : contexte ».
+  await page.getByRole('button', { name: 'Générer un document', exact: true }).click();
+  await expect(gen.getByRole('button', { name: 'Générer', exact: true })).toBeEnabled();
+  await expect(gen.locator('[data-generate-sheet-gaps]')).toHaveCount(0);
+  await gen.getByRole('button', { name: 'Annuler' }).click();
+  await ongletProjet(page, 'Tableau de bord');
+  const rev = (await api<{ project: { rev: number } }>(page, 'projects.get', { id: p.id })).project.rev;
+  await api(page, 'projects.update', { id: p.id, rev, fields: { contexte: null } });
+  await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
+  await page.getByRole('button', { name: 'Générer un document', exact: true }).click();
+  await expect(gen.locator('[data-generate-sheet-gaps]')).toContainText('Une rubrique de la fiche projet reprise par ce modèle est vide : Contexte.');
+  await shot(page, 'nov01-generer-rubrique-vide');
+  await gen.getByRole('button', { name: 'Remplir la fiche projet' }).click();
+  await expect(gen).toBeHidden();
+  await expect(page.getByLabel('Contexte', { exact: true })).toBeVisible();
+  await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
+  await page.getByRole('button', { name: 'Générer un document', exact: true }).click();
+  await gen.getByLabel('Titre du document').fill('Note à compléter');
+  await gen.getByRole('button', { name: 'Générer', exact: true }).click();
+  await expect(gen).toBeHidden();
+  await page.getByRole('button', { name: 'Modifier dans Project OS' }).first().click();
+  await expect(lu).toContainText('À compléter : contexte');
+  await expect(lu).not.toContainText('Valeur absente');
+  await shot(page, 'nov01-repere-a-completer');
 
   expect(requests.filter((u) => !/^(app|data|blob|devtools|chrome-extension|about):/i.test(u))).toEqual([]);
   await app.close();

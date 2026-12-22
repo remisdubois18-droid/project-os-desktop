@@ -62,7 +62,7 @@ describe('texte ODF à plat (.fodt)', () => {
     const xml = readFileSync(g.version.absolutePath, 'utf8');
     expect(xml).toMatch(/^<\?xml[^>]*\?>\s*<office:document /);
     expect(xml).toContain('<text:bookmark-start text:name="pos:objectif"/>Moderniser l’intranet<text:bookmark-end text:name="pos:objectif"/>');
-    expect(xml).toContain('[Valeur absente : Projet — Responsable du projet]');
+    expect(xml).toContain('À compléter : responsable du projet');
     expect(xml).toContain(`pos:actions[${a1.ref}].titre`);
 
     // Modification dans l'éditeur (simulée sur le fichier XML) : nouvelle version externe, divergences relues.
