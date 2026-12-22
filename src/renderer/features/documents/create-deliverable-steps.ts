@@ -22,11 +22,16 @@
  * l'association et l'enregistrement des liens, relecture R1) est reprise comme copie préparée. Une donnée de même nom
  * inutilisable (plusieurs, saisie réservée à une personne hors du document, liste à moitié reliée) arrête toujours le geste
  * avant toute écriture.
+ *
+ * STU-08 (audit du 21/12/2026) : une copie prête, préparée par le geste pour une version **plus ancienne** de la méthode, laisse « à
+ * rédiger » des rubriques que la version du projet sait maintenant remplir. Elle n'est ni modifiée ni retirée (les projets restés
+ * dans l'ancienne version la gardent) : le geste en prépare une seconde, au nom de la version de la méthode. Si ce n'est pas
+ * possible (droits, champs à relier), l'ancienne copie sert, comme avant.
  */
 import type { Binding, LibraryEntry, TemplateDetail, TemplateSlot, TemplateSummary } from '../../../core/contracts/api/documents';
-import type { MethodDefinition } from '../../../core/contracts/method';
+import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { proposeDeliverableBindings } from '../../../core/documents/library-deliverables';
-import { validateBindings } from '../../../core/documents/sources';
+import { isRedactionSource, validateBindings } from '../../../core/documents/sources';
 import { MOTS } from './mots-modeles';
 import { compareSemver } from '../../../core/domain/semver';
 import { findType } from '../../../core/domain/method-model';
@@ -65,6 +70,9 @@ export type DeliverableOutcome =
 
 /** Copie de ce livrable (référence « clé vN »), non archivée. */
 const isCopyOf = (t: TemplateSummary, key: string) => t.origin === 'library' && (t.originRef === key || (t.originRef ?? '').startsWith(`${key} v`)) && !t.archived;
+
+/** « Procès-verbal (modèle générique, méthode 1.12.0) » : distingue la seconde copie dans les listes. */
+const nameForVersion = (name: string, version: string): string => (name.endsWith(')') ? `${name.slice(0, -1)}, méthode ${version})` : `${name} (méthode ${version})`);
 
 /** « a, b et c ». */
 const joinFr = (words: readonly string[]): string => (words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} et ${words.at(-1)}`);
@@ -125,6 +133,20 @@ export async function deliverableRights(permission: (method: string) => Promise<
     : refusal;
 }
 
+/**
+ * Copie préparée par le geste pour une version plus ancienne de la méthode, et qui laisse « à rédiger » une rubrique dont la donnée de
+ * même nom existe maintenant. Une copie que la personne a revue (nouvelle version du fichier, autres liens) n'est jamais concernée.
+ */
+function outdatedCopy(t: TemplateDetail, pub: TemplateDetail['versions'][number], env: DeliverableEnv, docType: ObjectTypeDef): boolean {
+  if (t.versions.length !== 1 || !pub.validatedMethodVersion || compareSemver(pub.validatedMethodVersion, env.def.version) >= 0) return false;
+  const now = proposeDeliverableBindings(env.libraryKey, pub.slots, [], env.def, docType);
+  if (now.remaining.length > 0) return false;
+  const sourceNow = new Map(now.bindings.flatMap((b) => (b.kind === 'scalar' ? [[b.slot, b.source] as const] : [])));
+  const scalars = pub.bindings.flatMap((b) => (b.kind === 'scalar' ? [b] : []));
+  const untouched = scalars.every((b) => isRedactionSource(b.source) || sourceNow.get(b.slot) === b.source);
+  return untouched && scalars.some((b) => isRedactionSource(b.source) && !isRedactionSource(sourceNow.get(b.slot) ?? b.source));
+}
+
 function messageOf(e: unknown): string {
   const base = e instanceof Error ? e.message : String(e);
   const issues = (e as { issues?: { message: string }[] } | null)?.issues;
@@ -142,14 +164,21 @@ export async function createDeliverable(call: StepCall, env: DeliverableEnv): Pr
     // écriture, sur la première.
     const readies = copies.filter((t) => t.publishedVersion !== null);
     let refused: DeliverableOutcome | null = null;
+    let outdated: DeliverableOutcome | null = null;
     for (const ready of readies) {
       const t = await call<TemplateDetail>('documents.getTemplate', { templateId: ready.id });
       const pub = t.versions.find((v) => v.version === ready.publishedVersion);
       const errors = pub ? validateBindings(pub.bindings, pub.slots, { def: env.def, docTypeKey: env.docTypeKey }).filter((i) => i.severity === 'error') : [];
-      if (errors.length === 0) return { ok: true, templateId: ready.id, reused: true };
+      if (errors.length === 0) {
+        const reuse: DeliverableOutcome = { ok: true, templateId: ready.id, reused: true };
+        if (!pub || !outdatedCopy(t, pub, env, docType)) return reuse;
+        outdated ??= reuse;
+        continue;
+      }
       refused ??= { ok: false, templateId: ready.id, message: otherVersionMessage(t.name, pub?.validatedMethodVersion ?? null, env.def.version, errors.map((e) => e.message), !env.writeRefusal), remaining: [] };
     }
-    if (refused) return refused;
+    if (outdated && env.writeRefusal) return outdated;
+    if (refused && !outdated) return refused;
     if (env.writeRefusal) return { ok: false, templateId: null, message: env.writeRefusal, remaining: [] };
 
     // Calcul d'avance, lectures seulement : la copie à reprendre, sinon le modèle fourni.
@@ -157,7 +186,7 @@ export async function createDeliverable(call: StepCall, env: DeliverableEnv): Pr
     let slots: readonly TemplateSlot[];
     let existing: readonly Binding[] = [];
     let detail: TemplateDetail | null = null;
-    if (copies[0]) {
+    if (copies[0] && !outdated) {
       detail = await call<TemplateDetail>('documents.getTemplate', { templateId: copies[0].id });
       const draft = detail.versions.find((v) => v.status === 'draft');
       if (!draft) throw new Error('Ce modèle n’a pas de version à publier.');
@@ -168,12 +197,14 @@ export async function createDeliverable(call: StepCall, env: DeliverableEnv): Pr
       const lib = (await call<LibraryEntry[]>('documents.library', {})).find((l) => l.key === env.libraryKey);
       if (!lib) throw new Error('Ce modèle ne figure pas (ou plus) dans la bibliothèque de cette version de l’application.');
       ({ name, slots } = lib);
+      if (outdated) name = nameForVersion(name, env.def.version);
     }
     // Repli « à rédiger » seulement pour une copie que le geste prépare ; jamais sur la copie de la personne (liens intacts).
     // Relecture R1 : une copie associée dont le brouillon n'a **aucune** correspondance est celle d'un geste coupé entre
     // `associateTemplate` et `setBindings` (rien à préserver) : elle est reprise comme copie préparée par le geste.
     const prepared = detail === null || existing.length === 0;
     const planned = proposeDeliverableBindings(env.libraryKey, slots, existing, env.def, docType, { redaction: prepared });
+    if (planned.remaining.length > 0 && outdated) return outdated;
     if (planned.remaining.length > 0) return { ok: false, templateId: detail?.id ?? null, message: remainingMessage(name, planned.remaining, detail !== null), remaining: planned.remaining };
 
     // Tout se relie : écritures, dans un seul lot quand l'écran le fournit.
@@ -181,7 +212,7 @@ export async function createDeliverable(call: StepCall, env: DeliverableEnv): Pr
     const writes = async (c: StepCall): Promise<DeliverableOutcome> => {
       let written = before;
       if (!written) {
-        written = await c<TemplateDetail>('documents.addFromLibrary', { libraryKey: env.libraryKey });
+        written = await c<TemplateDetail>('documents.addFromLibrary', { libraryKey: env.libraryKey, ...(outdated ? { name } : {}) });
         templateId = written.id;
         written = await c<TemplateDetail>('documents.associateTemplate', { templateId: written.id, methodKey: env.def.key, typeKey: env.docTypeKey });
       }
@@ -192,7 +223,8 @@ export async function createDeliverable(call: StepCall, env: DeliverableEnv): Pr
       const proposal = proposeDeliverableBindings(env.libraryKey, draft.slots, draft.bindings, env.def, docType, { redaction: prepared });
       if (proposal.remaining.length > 0) throw new Stop({ ok: false, templateId, message: remainingMessage(written.name, proposal.remaining, !env.atomic || before !== null), remaining: proposal.remaining });
       if (proposal.bindings.length !== draft.bindings.length) await c('documents.setBindings', { versionId: draft.id, bindings: proposal.bindings as Binding[] });
-      await c('documents.publishTemplateVersion', { versionId: draft.id });
+      // Validée pour la version du projet, pas pour la dernière installée : c'est elle qui dit, plus tard, si la copie est d'avant.
+      await c('documents.publishTemplateVersion', { versionId: draft.id, methodVersion: env.def.version });
       return { ok: true, templateId, reused: false };
     };
     try {

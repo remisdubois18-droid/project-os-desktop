@@ -72,7 +72,7 @@ test('(a) dossier d’exploitation : créé, complété, V2 remise ; accusé du 
   const read = editor.getByTestId('native-read');
   await expect(read).toContainText('Dossier d’exploitation — Messagerie fictive');
   await expect(read).toContainText('Messagerie des agents');
-  await expect(read).toContainText(MARK('contacts'));
+  await expect(read).toContainText('À rédiger : contacts');
   // Relance 1 : la ligne de la réserve porte l'action qui la lève, son responsable et son échéance ; plus de tableau séparé des actions.
   const ligne = read.locator('table').first().locator('tr', { hasText: 'RS-1' });
   for (const t of ['RS-1', 'Sauvegarde non vérifiée', 'Ouverte', 'Lever la réserve : Sauvegarde non vérifiée', 'Marie Martin', '18/12/2026']) await expect(ligne).toContainText(t);

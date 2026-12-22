@@ -84,7 +84,7 @@ describe('D-352 — modules des méthodes fournies courantes', () => {
 
       const def = (await app.call('methods.get', { key, version })).definition;
       const text = await noteDeCadrage(def, p.id);
-      expect(text).not.toContain('[Valeur absente');
+      expect(text).not.toContain('À compléter : ');
       expect(text).not.toMatch(/À rédiger/);
       for (const v of ['Outil de demandes vieillissant', 'Services techniques, accueil', 'Comité mensuel', 'Délai moyen sous dix jours', 'Camille Exemple', 'Retard du prestataire']) expect(text).toContain(v);
     });

@@ -139,6 +139,13 @@ test('NOV-01 : la note de cadrage par le bouton évident, fiche remplie depuis l
   await page.getByRole('button', { name: 'Générer un document', exact: true }).click();
   await expect(gen.locator('[data-generate-sheet-gaps]')).toContainText('Une rubrique de la fiche projet reprise par ce modèle est vide : Contexte.');
   await shot(page, 'nov01-generer-rubrique-vide');
+  // Une saisie commencée n'est pas perdue sans question.
+  await gen.getByLabel('Titre du document').fill('Titre commencé');
+  await gen.getByRole('button', { name: 'Remplir la fiche projet' }).click();
+  const question = page.getByRole('dialog', { name: 'Fermer cette fenêtre ?' });
+  await question.getByRole('button', { name: 'Rester ici' }).click();
+  await expect(gen.getByLabel('Titre du document')).toHaveValue('Titre commencé');
+  await gen.getByLabel('Titre du document').fill('');
   await gen.getByRole('button', { name: 'Remplir la fiche projet' }).click();
   await expect(gen).toBeHidden();
   await expect(page.getByLabel('Contexte', { exact: true })).toBeVisible();
@@ -150,6 +157,7 @@ test('NOV-01 : la note de cadrage par le bouton évident, fiche remplie depuis l
   await page.getByRole('button', { name: 'Modifier dans Project OS' }).first().click();
   await expect(lu).toContainText('À compléter : contexte');
   await expect(lu).not.toContainText('Valeur absente');
+  await expect(lu.locator('mark.native-missing')).toContainText(['À compléter : contexte']);
   await shot(page, 'nov01-repere-a-completer');
 
   expect(requests.filter((u) => !/^(app|data|blob|devtools|chrome-extension|about):/i.test(u))).toEqual([]);

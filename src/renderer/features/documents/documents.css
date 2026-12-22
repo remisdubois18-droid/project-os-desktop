@@ -51,6 +51,8 @@
 .documents-review { border-left-color: var(--warning); }
 .documents-active ul { margin: 4px 0; padding-left: 20px; }
 .documents-value { white-space: pre-wrap; }
+/* Rubrique encore vide dans la lecture d'un document : surlignée comme dans le fichier. */
+.native-missing { background: var(--warning-soft); color: inherit; padding: 0 3px; border-radius: 3px; }
 .documents-missing { margin: 4px 0 0; padding-left: 20px; }
 .documents-divergence-actions { display: grid; gap: 4px; justify-items: start; min-width: 150px; }
 @media (max-width: 1180px) { .documents-layout { grid-template-columns: 1fr; } }
