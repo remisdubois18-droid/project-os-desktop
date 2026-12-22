@@ -168,9 +168,9 @@ ensemble sur une branche d'intégration, vérifiée par GitHub avant fusion) :
 | n° 149, 161 | Studio éditeur, Fiabilité suite | Fusionnées le 21/12 par la demande 164 (b1399b0) | D-471 (FDP-15 et A-6, arrondi, RCD-19), D-472 (Annuler / Rétablir) |
 | n° 160 | Navigation | Fusionnée le 21/12 par la demande 165 (6805ee3) | D-473 (réunion, Planning, Portefeuille, « Choisir un projet ») |
 | n° 152 | Essais et fabrication, avec la correction de la copie de secours à la fermeture (SAP-01, chantier Données personnelles) et la montée de `plist` (GHSA-rwwr-mcmf-whxp) | Fusionnées le 22/12 par la demande 166 (78c0bd7) | D-474 (P1, P2, P4, couverture) |
-| n° 169 | Mots et messages, première demande | Assemblée le 22/12 (lots suivants, première intégration) | D-475 (lexique unique, « changement de version ») |
-| n° 171 | Méthodes au format 2 et signature (STU-05) | Assemblée le 22/12 (lots suivants, première intégration) | D-476 (tout brouillon au format 2) |
-| n° 172 | Fiches et vues (RCD-19, ERG-12, ERG-14, ERG-15, ERG-19, NOV-11, montants) | Assemblée le 22/12 (lots suivants, première intégration) ; ERG-07 décidé (D-478), chantier à part | D-477 (ajuste D-454, code du projet devant la référence, colonnes des risques, deux décimales) |
+| n° 169 | Mots et messages, première demande | Fusionnée le 22/12 par la demande 170 (81d6d83) | D-475 (lexique unique, « changement de version ») |
+| n° 171 | Méthodes au format 2 et signature (STU-05) | Fusionnée le 22/12 par la demande 170 (81d6d83) | D-476 (tout brouillon au format 2) |
+| n° 172 | Fiches et vues (RCD-19, ERG-12, ERG-14, ERG-15, ERG-19, NOV-11, montants) | Fusionnée le 22/12 par la demande 170 (81d6d83) ; ERG-07 décidé (D-478), chantier à part | D-477 (ajuste D-454, code du projet devant la référence, colonnes des risques, deux décimales) |
 | n° 174 | Interface servie par `app://` (SAP-11) | Assemblée le 22/12 (lots suivants, seconde intégration) | D-479 |
 | n° 173 | Outils RGPD (FDP-08 A, FDP-09 A et B) | Assemblée le 22/12 (lots suivants, seconde intégration) | D-480 (délais 30, 7 et 30 jours confirmés par le propriétaire) |
 | n° 176 | Verrouillage de l'Espace de travail (FDP-04) | Assemblée le 22/12 (lots suivants, seconde intégration) | D-481 (remplace D-316 sur ce point) |
