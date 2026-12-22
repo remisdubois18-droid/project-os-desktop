@@ -536,6 +536,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Méthode par phases 1.12.0 : le procès-verbal de mise en production et le dossier d'exploitation se remplissent presque
   entièrement depuis la fiche du document. Vos projets restent dans leur version ; le changement est proposé, sans rien perdre.
   Un modèle déjà préparé est gardé : « Créer ce livrable » en prépare un second, au nom de la nouvelle version.
+- Sécurité : Project OS vérifie son moteur de transcription et son Java avant de les utiliser. Si un fichier a été modifié ou
+  manque, il le dit et ne le lance pas ; le reste de l’application fonctionne.
+- Sécurité : les fenêtres de Project OS n’ouvrent plus aucune connexion par elles-mêmes, même par les fonctions d’appel vidéo du
+  navigateur intégré.
 
 ## 0.9.0
 
