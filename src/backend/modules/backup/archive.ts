@@ -248,6 +248,8 @@ export interface CreateArchiveInput {
   createdBy: { id: string; name: string } | null;
   reason: BackupReason;
   pendingMigrations?: string[];
+  /** Empreinte du fichier de la base au moment de la copie (V-11), écrite dans le manifeste. */
+  sourceDatabase?: string | undefined;
   now?: Date;
   /** Contrôle de compatibilité : structures ZIP64 même pour une petite archive. */
   forceZip64?: boolean;
@@ -391,6 +393,9 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
     // Instantané d'une base chiffrée : chiffré avec la même clé (D-315), jamais en clair sur le disque.
     const marking = input.db.openWithSameKey(snapshot);
     try {
+      // Dossiers de projet (D-485) : un projet restauré est rangé dans l'Espace de travail restauré. Sans cela, la copie et l'original se
+      // serviraient du même dossier. Un dossier encore en place se reprend par « Retrouver le dossier… ».
+      if (tableExists(marking, 'project_folders')) marking.run('DELETE FROM project_folders');
       // Sans dossier réglé, une note héritée d'une restauration ne doit pas survivre : tout est dans l'archive.
       const shared = sharedFolder === null ? [] : [...new Set(requiredFiles(marking).filter((f) => f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_')).map((f) => f.path))].sort();
       if (shared.length > 0) {
@@ -478,6 +483,7 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
         migrations,
         pendingMigrations: input.pendingMigrations ?? [],
         summary,
+        ...(input.sourceDatabase !== undefined ? { sourceDatabase: input.sourceDatabase } : {}),
         entries,
       };
       yield* (function* () {

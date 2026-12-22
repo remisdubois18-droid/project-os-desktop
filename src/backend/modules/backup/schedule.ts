@@ -1,5 +1,5 @@
 /**
- * Sauvegarde programmée (REV-DE-1, chantier SAV, tranche SAV-3) : calcul **pur** des échéances et du nom des fichiers ;
+ * Sauvegarde programmée (REV-DE-1, chantier SAV, tranche SAV-3) : nom des fichiers et rotation (échéances : `schedule-due.ts`) ;
  * en fin de fichier, le **branchement** (chantier P8b) : `ScheduleRunner` (réglage, passage, rotation) et le minuteur.
  *
  * Rythmes en **heure locale du poste** : chaque jour à HH:MM, ou chaque semaine le jour J (1 = lundi … 7 = dimanche, ISO) à
@@ -9,8 +9,10 @@
  * **Rattrapage unique** : seule la dernière échéance passée compte ; trois vendredis manqués (poste éteint, espace fermé)
  * donnent une seule sauvegarde au premier passage suivant. Écart assumé avec les planificateurs du point (O,
  * `hosting/backup-schedule.ts`) et des extensions (N, `extensions/scheduler.ts`), qui ne rattrapent rien : ici, « sans y
- * penser » le demande. Une échéance antérieure au réglage ne compte pas, sauf si un échec la laisse non couverte (réglage
- * refait après « clé absente », par exemple une lettre de lecteur changée). Après un échec, nouvelle tentative espacée :
+ * penser » le demande. Une échéance antérieure au réglage ne compte pas, sauf si un échec la laisse non couverte, ou si elle
+ * était déjà en retard quand le réglage a été refait (`lateSlotAt`, V-04) : un réglage enregistré ne fait jamais disparaître
+ * un retard, même en changeant de rythme ; dans l'application de bureau, la sauvegarde en retard se fait aussitôt après
+ * l'enregistrement, avec les nouveaux réglages. Après un échec, nouvelle tentative espacée :
  * 30 min, puis le double à chaque échec de la série, au plus 4 h (un disque plein ou une archive trop grande pour une clé
  * FAT32 ne relance pas une sauvegarde complète toutes les 30 min) ; après une annulation, rien avant l'échéance suivante.
  *
@@ -44,9 +46,9 @@ import type { ModuleContext } from '../types';
 import { createArchive, publishOnReservedName } from './archive';
 import { explainBackupRefusal } from './damaged-files';
 import { peekPosencHeader, readPosencHeader } from './crypto';
+import { recordAfterCopy } from './copy-journal';
 import type { OperationTracker } from './operation';
 import {
-  HHMM,
   SCHEDULE_FILES_MAX,
   ScheduleStore,
   isPortableAbsolute,
@@ -57,89 +59,16 @@ import {
   type ScheduleVault,
   type ScheduleWrittenFile,
 } from './schedule-store';
+import { FUTURE_SLACK_MS, isDue, nextSlot, retryDelay, stateTime, uncoveredSlot } from './schedule-due';
 import { detectSyncedFolder, suggestLocalAlternative } from './synced-folder';
 import { ReminderStore, SNOOZE_DAYS, createdInFuture, unscheduledState } from './reminder';
 
-/** Délai avant la première nouvelle tentative après un échec, application ouverte ; doublé à chaque échec de la série. */
-export const SCHEDULE_RETRY_MS = 30 * 60 * 1000;
-/** Délai maximal entre deux tentatives d'une série d'échecs. */
-export const SCHEDULE_RETRY_MAX_MS = 4 * 60 * 60 * 1000;
-/** Marge au-delà de laquelle une date de l'état postérieure à `now` est ignorée. */
-export const FUTURE_SLACK_MS = 10 * 60 * 1000;
-/** Jours examinés autour de `now` (un fuseau peut sauter un jour du calendrier). */
-const SEARCH_DAYS = 15;
+export { FUTURE_SLACK_MS, SCHEDULE_RETRY_MAX_MS, SCHEDULE_RETRY_MS, isDue, lastSlot, nextSlot, retryDelay, slotOn, type DueReason } from './schedule-due';
+
 /** Longueur bornée de la partie « nom de l'espace » du fichier. */
 const NAME_MAX = 60;
 
 const pad = (n: number) => String(n).padStart(2, '0');
-const isoWeekday = (d: Date) => d.getDay() || 7;
-
-function requireRhythm(rhythm: ScheduleRhythm): void {
-  if (!HHMM.test(rhythm.time) || (rhythm.kind === 'weekly' && !(Number.isInteger(rhythm.day) && rhythm.day >= 1 && rhythm.day <= 7))) {
-    throw new Error('Rythme de sauvegarde programmée invalide.');
-  }
-}
-
-/** Échéance du jour civil local de `day` (minuit local) : l'heure de `time`, ou la première minute valide qui suit. */
-export function slotOn(day: Date, time: string): Date {
-  if (!HHMM.test(time)) throw new Error('Heure de sauvegarde programmée invalide.');
-  const [h, m] = time.split(':').map(Number) as [number, number];
-  const y = day.getFullYear();
-  const mo = day.getMonth();
-  const d = day.getDate();
-  const at = new Date(y, mo, d, h, m, 0, 0);
-  if (at.getHours() === h && at.getMinutes() === m && at.getDate() === d) return at;
-  // Heure absente ce jour-là (heure d'été) : le moteur l'a décalée ; on prend la première minute valide après h:m.
-  for (let minutes = h * 60 + m + 1; minutes < 24 * 60; minutes++) {
-    const candidate = new Date(y, mo, d, Math.floor(minutes / 60), minutes % 60, 0, 0);
-    if (candidate.getDate() === d && candidate.getHours() * 60 + candidate.getMinutes() === minutes) return candidate;
-  }
-  return new Date(y, mo, d + 1, 0, 0, 0, 0);
-}
-
-const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-const dayShift = (d: Date, days: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
-const matches = (rhythm: ScheduleRhythm, day: Date) => rhythm.kind === 'daily' || isoWeekday(day) === rhythm.day;
-
-/** Dernière échéance passée ou égale à `now`, ou `null`. */
-export function lastSlot(rhythm: ScheduleRhythm, now: Date): Date | null {
-  requireRhythm(rhythm);
-  for (let i = 0; i <= SEARCH_DAYS; i++) {
-    const day = dayShift(startOfDay(now), -i);
-    if (!matches(rhythm, day)) continue;
-    const at = slotOn(day, rhythm.time);
-    if (at.getTime() <= now.getTime()) return at;
-  }
-  return null;
-}
-
-/** Prochaine échéance strictement après `now`. */
-export function nextSlot(rhythm: ScheduleRhythm, now: Date): Date {
-  requireRhythm(rhythm);
-  for (let i = 0; i <= SEARCH_DAYS; i++) {
-    const day = dayShift(startOfDay(now), i);
-    if (!matches(rhythm, day)) continue;
-    const at = slotOn(day, rhythm.time);
-    if (at.getTime() > now.getTime()) return at;
-  }
-  // Inatteignable pour un rythme valide (une échéance au moins par semaine).
-  throw new Error('Rythme sans échéance.');
-}
-
-export type DueReason = 'slot' | 'retry';
-
-/** Délai avant la tentative suivante après `streak` échecs consécutifs (30 min, 1 h, 2 h, 4 h, puis 4 h). */
-export function retryDelay(streak: number): number {
-  const n = Math.max(1, Math.floor(streak));
-  return Math.min(SCHEDULE_RETRY_MS * 2 ** Math.min(n - 1, 10), SCHEDULE_RETRY_MAX_MS);
-}
-
-/** Date de l'état utilisable : lisible et pas dans le futur au-delà de la marge, sinon `null` (ignorée). */
-function stateTime(value: string | null, now: Date): number | null {
-  if (value === null) return null;
-  const t = Date.parse(value);
-  return Number.isFinite(t) && t <= now.getTime() + FUTURE_SLACK_MS ? t : null;
-}
 
 /**
  * Dernière sauvegarde chiffrée faite à la main de l'espace ouvert (§ 4.A 8, décision D-251) : ligne `backup.created` du
@@ -158,29 +87,6 @@ function lastManualEncryptedBackup(s: WorkspaceSession, now: Date): { at: string
     if (t !== null && (best === null || t > best.t)) best = { at: new Date(t).toISOString(), t };
   }
   return best;
-}
-
-/**
- * Une sauvegarde est-elle due maintenant ? Voir l'en-tête : dernière échéance passée, postérieure au réglage (ou laissée
- * non couverte par un échec), sans réussite ni tentative depuis — ou dernière tentative en échec depuis au moins le délai
- * de la série. Une tentative sans erreur ni réussite (annulée par la personne) attend l'échéance suivante.
- */
-export function isDue(
-  entry: Pick<ScheduleEntry, 'rhythm' | 'configuredAt' | 'lastSuccessAt' | 'lastAttemptAt' | 'lastError' | 'failureStreak'>,
-  now: Date,
-): { due: false } | { due: true; slot: Date; reason: DueReason } {
-  const slot = lastSlot(entry.rhythm, now);
-  if (!slot) return { due: false };
-  const at = slot.getTime();
-  const success = stateTime(entry.lastSuccessAt, now);
-  const attempt = stateTime(entry.lastAttemptAt, now);
-  const configured = stateTime(entry.configuredAt, now);
-  const failing = entry.lastError !== null && attempt !== null && attempt >= at;
-  if (configured !== null && at <= configured && !failing) return { due: false };
-  if (success !== null && success >= at) return { due: false };
-  if (attempt === null || attempt < at) return { due: true, slot, reason: 'slot' };
-  if (failing && now.getTime() - attempt >= retryDelay(entry.failureStreak)) return { due: true, slot, reason: 'retry' };
-  return { due: false };
 }
 
 /**
@@ -1047,7 +953,8 @@ export class ScheduleRunner {
     const manual = lastManualEncryptedBackup(session, now);
     const last = manual !== null && (scheduled === null || manual.t > scheduled.t) ? manual : scheduled;
     const lastSuccessAt = last?.at ?? null;
-    const reference = last?.t ?? Math.min(Date.parse(entry.configuredAt), now.getTime());
+    // Réglage refait pendant un retard (V-04) : l'âge se compte depuis l'échéance manquée, jamais depuis le nouveau réglage.
+    const reference = last?.t ?? Math.min(Date.parse(entry.configuredAt), stateTime(entry.lateSlotAt ?? null, now) ?? Infinity, now.getTime());
     const days = Math.max(0, Math.floor((now.getTime() - reference) / 86_400_000));
     return {
       configured: true,
@@ -1081,27 +988,22 @@ export class ScheduleRunner {
     const entry = ev.entry;
     if (!entry || ev.status === 'off' || this.ops.scheduledRunning()) return f;
     const now = this.now();
-    const slot = lastSlot(entry.rhythm, now);
-    if (!slot || now.getTime() - slot.getTime() < MISSED_AFTER_MS) return f;
-    const at = slot.getTime();
-    const success = stateTime(entry.lastSuccessAt, now);
-    if (success !== null && success >= at) return f;
-    const attempt = stateTime(entry.lastAttemptAt, now);
-    const failedSince = entry.lastError !== null && attempt !== null && attempt >= at;
-    const configured = stateTime(entry.configuredAt, now);
-    // Échéance antérieure au réglage (elle ne compte pas), ou tentative annulée par la personne depuis l'échéance.
-    if (configured !== null && at <= configured && !failedSince) return f;
-    if (!failedSince && attempt !== null && attempt >= at) return f;
+    // Même règle que le passage (`isDue`) : échéance qui compte, ou retard gardé d'un réglage à l'autre ; rien après une annulation.
+    const found = uncoveredSlot(entry, now);
+    if (!found || now.getTime() - found.slot.getTime() < MISSED_AFTER_MS) return f;
+    const failedSince = found.failedAt !== null;
     const desktop = this.ctx.app.opts.desktop === true;
     const blockedMessage =
-      ev.status !== 'ready'
-        ? STATUS_MESSAGES[ev.status]
-        : failedSince
-          ? `La dernière tentative a échoué : ${entry.lastError!.message.replace(/[.\s]*$/, '.')} ${desktop ? 'Une nouvelle tentative a lieu d’elle-même ; « Sauvegarder maintenant » réessaie tout de suite.' : 'Ouvrez « Sauvegarde et restauration » et utilisez « Sauvegarder maintenant ».'}`
-          : desktop
-            ? null
-            : 'Hors de l’application de bureau, rien ne se lance seul : ouvrez « Sauvegarde et restauration » et utilisez « Sauvegarder maintenant ».';
-    return { ...f, missed: { slotAt: slot.toISOString(), automatic: blockedMessage === null, blockedMessage } };
+      ev.session.lockLost
+        ? TAKEN_OVER_MESSAGE
+        : ev.status !== 'ready'
+          ? STATUS_MESSAGES[ev.status]
+          : failedSince
+            ? `La dernière tentative a échoué : ${entry.lastError!.message.replace(/[.\s]*$/, '.')} ${desktop ? 'Une nouvelle tentative a lieu d’elle-même ; « Sauvegarder maintenant » réessaie tout de suite.' : 'Ouvrez « Sauvegarde et restauration » et utilisez « Sauvegarder maintenant ».'}`
+            : desktop
+              ? null
+              : 'Hors de l’application de bureau, rien ne se lance seul : ouvrez « Sauvegarde et restauration » et utilisez « Sauvegarder maintenant ».';
+    return { ...f, missed: { slotAt: found.slot.toISOString(), automatic: blockedMessage === null, blockedMessage } };
   }
 
   /**
@@ -1158,19 +1060,26 @@ export class ScheduleRunner {
     }
     const accountId = await this.accountId();
     if (accountId === null) throw new PosError('FORBIDDEN', 'Choisissez d’abord votre compte sur ce poste pour programmer une sauvegarde.');
+    // Le passage en cours ne saurait plus où noter son résultat : sa copie ne serait pas comptée, puis refaite (V-04).
+    if (this.ops.scheduledWorkspaceId() === s.info.id) {
+      throw new PosError('CONFLICT', 'Une sauvegarde programmée est en cours : attendez sa fin, puis enregistrez de nouveau. Votre réglage n’a pas changé.', { scheduled: true });
+    }
+    // V-09 : espace repris ailleurs : refus avant de toucher au coffre et au réglage.
+    s.requireLockOwned();
     const store = this.store();
     const previous = store.get(s.info.id, s.info.createdAt).entry;
     const at = this.now().toISOString();
     // Le mot de passe va au coffre d'abord : un réglage ne doit jamais exister sans lui.
-    const hadPassword = this.ctx.secrets.get(key) !== null;
+    const oldPassword = this.ctx.secrets.get(key);
     if (p.password !== undefined) this.ctx.secrets.set(key, p.password);
     try {
-      this.storeSettings(store, s, { accountId, destination, previous, at, rhythm: p.rhythm, keep: p.keep });
+      this.storeSettings(store, s, { accountId, destination, previous, at, rhythm: p.rhythm, keep: p.keep, passwordChanged: p.password !== undefined });
     } catch (e) {
-      // Réglage non enregistré : un premier mot de passe ne reste pas orphelin dans le coffre.
-      if (!hadPassword && p.password !== undefined) {
+      // Réglage non enregistré : l'ancien mot de passe reste celui des sauvegardes ; un premier ne reste pas orphelin dans le coffre.
+      if (p.password !== undefined) {
         try {
-          this.ctx.secrets.delete(key);
+          if (oldPassword === null) this.ctx.secrets.delete(key);
+          else this.ctx.secrets.set(key, oldPassword);
         } catch {
           /* coffre reverrouillé : la clé sera écrasée au prochain réglage */
         }
@@ -1185,28 +1094,36 @@ export class ScheduleRunner {
     } catch {
       /* réponse non notée : sans effet tant que la programmation reste réglée */
     }
+    this.catchUpAfterSetting(s);
     return this.view();
   }
 
   private storeSettings(
     store: ScheduleStore,
     s: WorkspaceSession,
-    v: { accountId: string; destination: string; previous: ScheduleEntry | null; at: string; rhythm: ScheduleRhythm; keep: number | null },
+    v: { accountId: string; destination: string; previous: ScheduleEntry | null; at: string; rhythm: ScheduleRhythm; keep: number | null; passwordChanged: boolean },
   ): void {
     const { accountId, destination, previous, at } = v;
+    // Retard déjà constaté avec l'ancien réglage : il reste dû (V-04). Un tout premier réglage n'est jamais en retard.
+    const late = previous ? uncoveredSlot(previous, new Date(at)) : null;
+    const workspaceDir = realPathOf(s.info.directory);
+    // Série d'échecs gardée si rien de ce qui a pu la causer ne change (dossier, mot de passe, poste, place de l'espace).
+    const sameCause = previous !== null && !v.passwordChanged && previous.destination === destination && sameHost(previous.host, store.host) && previous.workspaceDir === workspaceDir;
+    const failing = sameCause && previous.lastError !== null;
     store.set(s.info.id, {
       host: store.host,
-      workspaceDir: realPathOf(s.info.directory),
+      workspaceDir,
       accountId,
       destination,
       rhythm: v.rhythm,
       keep: v.keep,
       configuredAt: at,
+      ...(late ? { lateSlotAt: late.slot.toISOString() } : {}),
       // Un nouveau réglage garde l'historique des réussites et des fichiers écrits (la rotation et le bandeau y tiennent).
       lastSuccessAt: previous?.lastSuccessAt ?? null,
-      lastAttemptAt: null,
-      lastError: null,
-      failureStreak: 0,
+      lastAttemptAt: failing ? previous.lastAttemptAt : null,
+      lastError: failing ? previous.lastError : null,
+      failureStreak: failing ? previous.failureStreak : 0,
       pendingReservation: previous?.pendingReservation ?? null,
       files: previous?.files ?? [],
     });
@@ -1214,6 +1131,7 @@ export class ScheduleRunner {
 
   async clear(): Promise<ScheduleView> {
     const s = this.ctx.requireSession();
+    s.requireLockOwned();
     const had = this.store().remove(s.info.id);
     try {
       this.ctx.secrets.delete(schedulePasswordKey(s.info.id));
@@ -1232,6 +1150,8 @@ export class ScheduleRunner {
     if (!this.ctx.app.currentSession || this.ctx.app.currentSession.isClosed) return 'idle';
     // Lot atomique ouvert (D-314) : la copie de la base (VACUUM INTO) ne peut pas se faire dans une transaction ; au passage suivant.
     if (this.ctx.app.currentSession.inBatch) return 'idle';
+    // V-09 : espace repris ailleurs : c'est à l'autre poste de le sauvegarder ; celui-ci n'écrit plus rien, pas même un échec.
+    if (this.ctx.app.currentSession.lockLost) return 'idle';
     const ev = await this.evaluate();
     if (ev.status !== 'ready' || !ev.entry) return 'idle';
     if (!isDue(ev.entry, this.now()).due) return 'idle';
@@ -1248,6 +1168,24 @@ export class ScheduleRunner {
     return 'ran';
   }
 
+  /**
+   * Sauvegarde en retard faite aussitôt après l'enregistrement d'un réglage (V-04), sans attendre le minuteur ni le délai
+   * d'une série d'échecs : la personne vient d'agir. Application de bureau seulement, comme le minuteur. En arrière-plan
+   * (barre d'avancement de la sauvegarde programmée) ; empêchée (autre opération, lot, coffre), elle reste due au passage suivant.
+   */
+  private catchUpAfterSetting(s: WorkspaceSession): void {
+    if (this.ctx.app.opts.desktop !== true) return;
+    const run = async () => {
+      const ev = await this.evaluate();
+      if (ev.session !== s || s.inBatch || s.lockLost || ev.status !== 'ready' || !ev.entry || !uncoveredSlot(ev.entry, this.now())) return;
+      if (await this.allowed(ev.entry)) await this.pass(ev.session, ev.entry);
+    };
+    void run().catch((e: unknown) => {
+      if (this.ctx.app.currentSession !== s || s.isClosed || (PosError.is(e) && e.code === 'CONFLICT')) return;
+      console.error('[backup] sauvegarde en retard', e instanceof Error ? e.message : e);
+    });
+  }
+
   /** « Sauvegarder maintenant » : hors échéance ; refus expliqué si le passage ne peut pas se faire. */
   async runNow(): Promise<ScheduleView> {
     const ev = await this.evaluate();
@@ -1255,14 +1193,17 @@ export class ScheduleRunner {
     if (ev.status === 'vault-locked') throw vaultLockedError();
     if (ev.status !== 'ready') throw new PosError('VALIDATION', STATUS_MESSAGES[ev.status as Exclude<ScheduleStatus, 'off' | 'ready'>]);
     if (!(await this.allowed(ev.entry))) throw new PosError('FORBIDDEN', STATUS_MESSAGES['not-allowed']);
-    await this.pass(ev.session, ev.entry);
+    ev.session.requireLockOwned();
+    const unmade = await this.pass(ev.session, ev.entry);
+    if (unmade) {
+      ev.session.requireLockOwned();
+      throw unmade;
+    }
     return this.view();
   }
 
   private record(s: WorkspaceSession, action: string, data: Record<string, unknown>): void {
-    // L'espace a pu être fermé pendant le passage : la sauvegarde reste valable, sans inscription au journal.
-    if (this.ctx.app.currentSession !== s || s.isClosed) return;
-    s.tx(() => s.record({ projectId: null, entityKind: 'workspace', entityId: s.info.id, action, data }));
+    recordAfterCopy(this.ctx, s, action, data);
   }
 
   /** Écrit l'issue d'un passage selon la « règle d'écriture » de l'en-tête ; sans effet si le réglage a été refait entre-temps. */
@@ -1271,21 +1212,24 @@ export class ScheduleRunner {
     return this.store().update(s.info.id, entry.configuredAt, fn);
   }
 
-  private pass(s: WorkspaceSession, entry: ScheduleEntry): Promise<void> {
+  /** Rend `null` quand l'issue (réussite ou échec) est écrite dans l'état ; sinon pourquoi aucune sauvegarde n'a été faite. */
+  private pass(s: WorkspaceSession, entry: ScheduleEntry): Promise<PosError | null> {
     return this.ops.run('create', 'Sauvegarde programmée', async (ctl) => {
       const store = this.store();
+      // Réglage refait entre l'évaluation et le début du passage : la sauvegarde reste due, avec le nouveau.
+      if (store.get(s.info.id, s.info.createdAt).entry?.configuredAt !== entry.configuredAt) return new PosError('CONFLICT', 'Le réglage de la sauvegarde programmée vient de changer : relancez la sauvegarde.');
       const key = schedulePasswordKey(s.info.id);
       let password: string | null;
       try {
         password = this.ctx.secrets.get(key);
       } catch (e) {
         // Coffre reverrouillé entre l'évaluation et la lecture : ni échec ni tentative, la sauvegarde reste due.
-        if (isVaultLockedError(e)) return;
+        if (isVaultLockedError(e)) return vaultLockedError();
         // Coffre incapable de garder un secret ou clé refusée : le mot de passe est introuvable, échec lisible (jamais silencieux).
         if (!(PosError.is(e) && (e.code === 'UNSUPPORTED' || e.code === 'VALIDATION'))) throw e;
         password = null;
       }
-      const fail = (failure: { kind: ScheduleFailureKind; message: string }) => {
+      const fail = (failure: { kind: ScheduleFailureKind; message: string }): null => {
         // Geste de l'écran en cours (lot atomique, D-314) : l'échec n'est pas inscrit dans le lot (il serait annulé avec lui) ;
         // le passage est retenté au suivant.
         if (s.inBatch) throw new PosError('CONFLICT', 'Une opération en plusieurs étapes est en cours : la sauvegarde sera retentée.');
@@ -1302,6 +1246,7 @@ export class ScheduleRunner {
         // Une ligne par série d'échecs (la première après une réussite), sans dossier ni cause : le Journal est lisible par
         // tout compte qui lit l'espace ; la cause reste dans l'état réservé (`scheduleGet`) (fiche SAV, § 4.A 12 et 13).
         if (next && next.failureStreak === 1) this.record(s, 'backup.schedule_failed', { kind: failure.kind });
+        return null;
       };
       if (password === null) {
         return fail({ kind: 'vault', message: 'Le mot de passe de la sauvegarde programmée est introuvable dans le coffre de ce poste : refaites le réglage en le saisissant de nouveau.' });
@@ -1363,18 +1308,19 @@ export class ScheduleRunner {
         this.record(s, 'backup.scheduled_created', { fileName: written.name, size: written.size });
         if (saved && saved.keep !== null) this.rotate(s, saved, written);
       } catch (e) {
-        if (isVaultLockedError(e)) return;
-        // Espace fermé pendant le passage, ou arrêt : rien n'est écrit, la sauvegarde reste due.
-        if (this.ctx.app.currentSession !== s || s.isClosed) return;
+        if (isVaultLockedError(e)) return vaultLockedError();
+        // Espace fermé ou repris ailleurs pendant le passage, ou arrêt : rien n'est écrit, la sauvegarde reste due.
+        if (this.ctx.app.currentSession !== s || s.isClosed || s.lockLost) return new PosError('CONFLICT', 'L’espace a été fermé pendant la sauvegarde : aucun fichier n’a été gardé.');
         if (PosError.is(e) && e.code === 'CANCELLED') {
           // Annulation demandée par la personne : tentative terminée sans erreur, rien avant l'échéance suivante.
           const end = this.now().toISOString();
-          this.writeState(s, entry, (st) => ({ ...st, lastAttemptAt: end, lastError: null, pendingReservation: null }));
-          return;
+          this.writeState(s, entry, ({ lateSlotAt: _late, ...st }) => ({ ...st, lastAttemptAt: end, lastError: null, pendingReservation: null }));
+          return e;
         }
         // F2 (DATA-R01) : pièce conservée en cause nommée, avec la sortie (« Fichiers à vérifier »).
         fail(classifyFailure(explainBackupRefusal(s.db, e)));
       }
+      return null;
     }, { scheduled: true, workspaceId: s.info.id });
   }
 
@@ -1402,6 +1348,10 @@ export class ScheduleRunner {
     }
   }
 }
+
+/** Bandeau de sauvegarde en retard sur un poste évincé (V-09). Texte vérifié par les essais. */
+export const TAKEN_OVER_MESSAGE =
+  'Cet espace a été repris depuis un autre poste ou une autre fenêtre du logiciel : il n’est plus sauvegardé d’ici. Fermez-le, puis rouvrez-le quand l’autre poste l’aura fermé.';
 
 function unsavedKey(s: WorkspaceSession, entry: ScheduleEntry): string {
   return `${s.info.id}|${entry.configuredAt}`;

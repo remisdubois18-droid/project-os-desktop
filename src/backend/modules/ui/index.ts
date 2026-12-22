@@ -9,9 +9,10 @@
  */
 import type { UiApi } from '../../../core/contracts/api';
 import type { Migration } from '../../db/migrations';
+import { stationIdIn } from '../../workspace/lock';
 import type { BackendModule, Handlers } from '../types';
 import { UiService } from './service';
-import { discardUnsaved, keepUnsaved, unsavedCopies } from './unsaved';
+import { claimUnsaved, discardUnsaved, keepUnsaved, readOtherUnsaved, unsavedCopies, unsavedWaiting } from './unsaved';
 
 export const uiMigrations: Migration[] = [
   {
@@ -71,6 +72,27 @@ export const uiMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'ui.0003_unsaved_author',
+    description: 'Constat V-08 (vérification de l’audit du 21/12/2026) : personne et poste d’une saisie mise à l’abri ; vides pour les saisies déjà gardées',
+    up(db) {
+      db.exec(`
+        ALTER TABLE ui_unsaved_copies ADD COLUMN kept_by TEXT;
+        ALTER TABLE ui_unsaved_copies ADD COLUMN kept_by_name TEXT;
+        ALTER TABLE ui_unsaved_copies ADD COLUMN station_id TEXT;
+      `);
+    },
+  },
+  {
+    id: 'ui.0004_unsaved_about',
+    description: 'Constat V-13 (vérification de l’audit du 21/12/2026) : fiche où la saisie mise à l’abri était en cours ; vide pour les saisies déjà gardées',
+    up(db) {
+      db.exec(`
+        ALTER TABLE ui_unsaved_copies ADD COLUMN about_kind TEXT;
+        ALTER TABLE ui_unsaved_copies ADD COLUMN about_id TEXT;
+      `);
+    },
+  },
 ];
 
 export const uiModule: BackendModule = {
@@ -83,6 +105,9 @@ export const uiModule: BackendModule = {
   purgeProjectData: (session, projectId) => session.db.run('DELETE FROM ui_unsaved_copies WHERE project_id = ?', projectId).changes,
   createHandlers: (ctx): Handlers<keyof UiApi & string> => {
     const svc = () => new UiService(ctx);
+    // Lu une fois : si le poste ne peut pas garder son identifiant, il reste au moins le même jusqu'à la fermeture de l'application.
+    let stationId: string | null = null;
+    const station = () => (stationId ??= stationIdIn(ctx.app.opts.settingsDir));
     return {
       'ui.getPreferences': () => svc().getPreferences(),
       'ui.setPreferences': (p) => svc().setPreferences(p.scope, p.data),
@@ -91,9 +116,12 @@ export const uiModule: BackendModule = {
       'ui.listTemplates': () => svc().listTemplates(),
       'ui.setStationPreferences': (p) => svc().setStationPreferences(p.scope, p.data),
       'ui.publishTeamTemplate': (p) => svc().publishTeamTemplate(p),
-      'ui.keepUnsaved': (p) => keepUnsaved(ctx.requireSession(), p),
-      'ui.unsaved': () => unsavedCopies(ctx.requireSession()),
-      'ui.discardUnsaved': (p) => discardUnsaved(ctx.requireSession(), p.id),
+      'ui.keepUnsaved': (p) => keepUnsaved(ctx.requireSession(), station(), p),
+      'ui.unsaved': () => unsavedCopies(ctx.requireSession(), station()),
+      'ui.unsavedWaiting': () => unsavedWaiting(ctx.requireSession(), station()),
+      'ui.claimUnsaved': (p) => claimUnsaved(ctx.requireSession(), station(), p.id),
+      'ui.readOtherUnsaved': (p) => readOtherUnsaved(ctx.requireSession(), p.id),
+      'ui.discardUnsaved': (p) => discardUnsaved(ctx.requireSession(), p.id, p.confirmedOther === true),
       'ui.retireTeamTemplate': (p) => svc().retireTeamTemplate(p),
     };
   },

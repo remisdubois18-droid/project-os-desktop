@@ -68,7 +68,7 @@ export function ConverterStatusBlock() {
   const s = status.data;
   return (
     <div className="documents-block" data-converter-state={s?.state ?? 'pending'}>
-      <h3>LibreOffice (visionneuse, export PDF, formats binaires anciens)</h3>
+      <h3 aria-level={2}>LibreOffice (visionneuse, export PDF, formats binaires anciens)</h3>
       {status.error && <ErrorBanner error={status.error} />}
       {!s && !status.error && <Spinner />}
       {s && (

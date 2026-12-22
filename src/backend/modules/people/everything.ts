@@ -64,11 +64,15 @@ class Gatherer {
   readonly traces: PersonTrace[] = [];
   private readonly authored = new Map<string, { label: string; projectId: string | null; n: number; from: string | null; to: string | null }>();
 
+  /** Personne du poste, qui lit ce relevé. */
+  private readonly reader: string;
+
   constructor(
     s: WorkspaceSession,
     private readonly person: PersonRecord,
     private readonly names: NameMatcher,
   ) {
+    this.reader = s.actor.id;
     for (const p of s.db.all<{ id: string; name: string; method_key: string; method_version: string; deleted_at: string | null }>('SELECT id, name, method_key, method_version, deleted_at FROM projects')) {
       let method: MethodDefinition | null = null;
       try {
@@ -153,12 +157,14 @@ class Gatherer {
 
     const authors = t.text.filter((c) => AUTHOR.test(c) && c !== 'authorized_by');
     const isAuthor = authors.some((c) => typeof row[c] === 'string' && this.names.test(row[c] as string));
+    // V-08 : texte non enregistré d'une autre personne que celle de ce poste.
+    const othersText = t.name === 'ui_unsaved_copies' && typeof row.kept_by === 'string' && row.kept_by !== this.reader;
     if (isAuthor) {
       if (t.name === 'card_comments' && row.deleted_at === null) {
         this.add('commentaires', 'Commentaire écrit par elle', at, where, null, String(row.text ?? ''));
         return;
       }
-      this.countAuthored(label, projectId, at);
+      this.countAuthored(label, othersText ? null : projectId, at);
     }
 
     const linked = row.person_id === this.person.id || (t.name === 'people' && row.id === this.person.id);
@@ -175,6 +181,11 @@ class Gatherer {
       for (const [field, passages] of byField) found.push({ field, passages });
     }
     if (!linked && found.length === 0) return;
+    // Le relevé dit que ce texte la cite, jamais ce qu'il contient ni d'où il vient.
+    if (othersText) {
+      this.add(group, label, at, { projectId: null }, null, `Un texte non enregistré de « ${String(row.kept_by_name)} » cite cette personne. Il est gardé pour son auteur : son contenu n’est pas montré.`, isPrivate);
+      return;
+    }
     if (linked || WHOLE_ROW.has(t.name)) {
       this.add(group, label, at, where, null, this.wholeRow(t, row), isPrivate);
       return;

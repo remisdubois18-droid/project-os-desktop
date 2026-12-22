@@ -11,7 +11,7 @@
  * L'IA est facultative : sans connexion accordée à l'assistant Projet et sans marque, rien n'est affiché. Aucune valeur
  * de champ n'est gardée ici : la valeur d'avant est celle de l'historique de l'élément.
  */
-import { ProcessingPlace } from './ProcessingPlace';
+import { ProcessingPlace } from '../../components/processing-place';
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { FillMark, FillPreview } from '../../../core/contracts/api/assistantFill';
 import type { ProviderConfig } from '../../../core/contracts/api/providers';

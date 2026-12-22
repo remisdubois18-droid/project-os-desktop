@@ -171,7 +171,7 @@ function Figures({ s }: { s: EarnedValueSummary }) {
         <>
           <h3 className="finance-ev-subtitle">Par période</h3>
           <div className="table-wrap">
-            <table className="table" data-finance="valeur-acquise-periodes">
+            <table aria-label="Valeur acquise par période" className="table" data-finance="valeur-acquise-periodes">
               <thead>
                 <tr>
                   <th scope="col">Période</th>

@@ -14,8 +14,10 @@ import { FileChoice } from '../../components/file-choice';
 import { useToast } from '../../components/toast';
 import { plural } from '../../components/text';
 import { isLibraryKey } from '../../../core/studio/library';
+import { sameNameWarning } from '../../../core/studio/gallery';
 import { importRoute } from '../../../core/studio/pack-import';
 import { ChangesView, type ChangesState } from './ChangesView';
+import { GUIDED_API } from './WizardPages';
 import { FindingsList } from './SimulationPanel';
 import { ORIGIN_LABELS, STATUS_LABELS } from './labels';
 import { statutsSansPrefixe } from './mots-methodes';
@@ -184,6 +186,15 @@ export function nameConfirmed(typed: string, name: string): boolean {
   return norm(typed) !== '' && norm(typed) === norm(name);
 }
 
+/**
+ * V-17 : l'import ajoute une méthode de plus (nom court nouveau, ou choisi parce que celui du fichier est pris) ; seul cas où son nom peut
+ * changer. Une nouvelle version d'une méthode déjà là garde le nom du fichier.
+ */
+export function createsMethod(preview: Pick<PackPreview, 'install' | 'installedVersions' | 'collision'>): boolean {
+  if (preview.collision === 'other_key') return false;
+  return preview.install === 'conflict' || preview.install === 'reserved' || (preview.install === 'absent' && preview.installedVersions.length === 0);
+}
+
 /** « Ce qui change » (SM-16) pour l'aperçu : rien à dire quand la version n'est pas ajoutée à une méthode déjà présente. */
 function changesState(preview: PackPreview): ChangesState | null {
   if (preview.install !== 'absent') return null;
@@ -293,6 +304,9 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
   const [targetKey, setTargetKey] = useState('');
   // STU-01 : nom de la méthode saisi pour confirmer une nouvelle version venue d'un fichier d'origine non garantie.
   const [typedName, setTypedName] = useState('');
+  // V-17 : nom que prendra la méthode dans cet espace ; celui du fichier au départ.
+  const [name, setName] = useState('');
+  const methods = useQuery(() => call('methods.list', { includeDrafts: true }), [], (n) => n.some((x) => x.entityKind === 'method'));
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -305,6 +319,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
       const p = await call('studio.readPack', { path: chosen });
       setPreview(p);
       setTargetKey(p.suggestedKey ?? p.key);
+      setName(p.name);
     } catch (err) {
       setError(toApiError(err));
     } finally {
@@ -318,6 +333,12 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
   const blocked = preview?.collision === 'other_key';
   const confirmName = preview !== null && needsNameConfirmation(preview);
   const awaitingName = confirmName && preview !== null && !nameConfirmed(typedName, preview.name);
+  // V-17 : deux méthodes de même nom restent permises, jamais sans le savoir ; un autre nom est proposé, comme pour une copie.
+  const nameable = preview !== null && preview.issues.length === 0 && !!preview.definition && createsMethod(preview);
+  const inUse = nameable ? sameNameWarning(preview.name, methods.data ?? []) : null;
+  const homonym = nameable ? sameNameWarning(name, methods.data ?? []) : null;
+  const renamed = nameable && name.trim() !== preview.name.trim();
+  const nameMissing = nameable && !name.trim();
   // Chemin d'import : un fichier qui porte l'origine de la méthode (SM-18) garde cette origine.
   const route = preview
     ? importRoute({ canShare: true, envelope: preview.envelope ?? 1, hasIdentity: preview.carriesOrigin === true, hasDefinition: !!preview.definition })
@@ -325,6 +346,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
 
   const doImport = async () => {
     if (!preview || !route || awaitingName) return;
+    if (nameMissing) return;
     setBusy(true);
     setError(null);
     try {
@@ -332,8 +354,15 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
       // `studio.importPack` sert aux fichiers qui portent l'origine de la méthode (identité, note, À quels projets) que la définition seule perdrait (SM-18, Demande D1).
       // STU-01 : sous un autre nom court, toujours par `studio.importPack`, qui refuse un nom court déjà utilisé (sinon le fichier
       // ajouterait une version à une autre méthode de l'espace, sans la confirmation ci-dessous).
-      const r =
-        route.call === 'methods.importDefinition' && preview.definition && !needsOtherKey
+      // V-17 : sous un autre nom, la définition lue est importée comme une méthode distincte ; le nom court est contrôlé ici, comme le
+      // ferait `studio.importPack` (jamais une version de plus d'une autre méthode).
+      if (renamed && needsOtherKey && (await GUIDED_API.listKeys()).includes(targetKey)) {
+        setError(new ApiError('CONFLICT', `Le nom court « ${targetKey} » est déjà utilisé dans cet espace : choisissez un nom court nouveau.`));
+        return;
+      }
+      const r = renamed && preview.definition
+        ? await call('methods.importDefinition', { definition: { ...preview.definition, name: name.trim(), ...(needsOtherKey ? { key: targetKey } : {}) } })
+        : route.call === 'methods.importDefinition' && preview.definition && !needsOtherKey
           ? await call('methods.importDefinition', { definition: preview.definition })
           : await call('studio.importPack', { path: preview.path, checksum: preview.checksum, ...(needsOtherKey ? { targetKey } : {}) });
       const warnings = (r as { warnings?: unknown[] }).warnings?.length ?? 0;
@@ -358,7 +387,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" disabled={busy || !preview || preview.issues.length > 0 || keyInvalid || blocked || awaitingName} onClick={() => void doImport()}>
+          <Button variant="primary" disabled={busy || !preview || preview.issues.length > 0 || keyInvalid || blocked || nameMissing || awaitingName} onClick={() => void doImport()}>
             {needsOtherKey ? 'Importer sous le nouveau nom court' : 'Importer'}
           </Button>
         </>
@@ -390,6 +419,26 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
             >
               <input id="studio-import-key" value={targetKey} maxLength={120} onChange={(e) => setTargetKey(e.target.value)} />
             </FormField>
+          )}
+          {inUse && (
+            <>
+              <FormField
+                label="Nom de la méthode dans cet espace"
+                htmlFor="studio-import-name"
+                hint={renamed && (preview.note || preview.appliesTo || preview.carriesOrigin) ? 'Sous un autre nom, c’est une copie : la note de version, « À quels projets » et le lien avec la méthode d’origine ne sont pas repris.' : undefined}
+                error={nameMissing ? 'Donnez un nom à la méthode.' : undefined}
+              >
+                <input id="studio-import-name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
+              </FormField>
+              {homonym && (
+                <div className="banner banner-warning small" role="status" data-studio-homonym>
+                  Une méthode {homonym.origin} s’appelle déjà « {homonym.taken} » : deux méthodes porteraient le même nom.{' '}
+                  <Button size="sm" onClick={() => setName(homonym.suggestion)}>
+                    Nommer « {homonym.suggestion} »
+                  </Button>
+                </div>
+              )}
+            </>
           )}
           {confirmName && preview.issues.length === 0 && (
             <div className="banner banner-warning" role="note" data-testid="pack-confirm-name">
