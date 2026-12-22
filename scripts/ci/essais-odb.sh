@@ -20,6 +20,10 @@ sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 # Copie du dépôt faite en root (git refuse sinon un dossier d'un autre compte).
 sudo git config --global --add safe.directory "$PWD"
 sudo mkdir -p "$travail"
+# L'ouvrier GitHub pose sur /opt des droits par défaut ouverts à tous : les dossiers que Python crée en s'installant dans la
+# racine en héritaient (__pycache__ en 0777), et le lecteur refuse, à raison, un composant que n'importe quel compte peut modifier.
+getfacl -p "$travail"
+sudo setfacl -b "$travail"
 
 if [ -s "$archive" ]; then
   echo "Racine Debian 13 reprise du cache."
