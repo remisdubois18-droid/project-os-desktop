@@ -210,12 +210,17 @@ describe('dossier lent ou muet', () => {
     const server = new PartageMuet(t.folder);
     server.muetA = 'content';
     sharedFolders.useProgram(server.launch);
-    SHARED_FOLDER_RULES.chunkMs = 1_000;
+    Object.assign(SHARED_FOLDER_RULES, { chunkMs: 3_000, probeMs: 1_000 });
+    SHARED_FOLDER_RULES.beforeBatchMs = 10;
     const running = t.app.invoke('backup.create', { destination: join(t.dest, 'copie.posbackup'), password: PASSWORD });
     await expect.poll(() => server.muet).toBe(true);
     const started = Date.now();
+    // Même une opération en plusieurs étapes s'ouvre : la sauvegarde ne tient pas la file pendant le silence.
+    const other = await t.app.invoke('batch.begin', undefined);
+    if (!other.ok) throw new Error(other.error.message);
+    await t.app.invoke('batch.abort', { id: (other.data as { id: string }).id });
     expect(await t.app.invoke('projects.list', {})).toMatchObject({ ok: true });
-    expect(Date.now() - started).toBeLessThan(500);
+    expect(Date.now() - started).toBeLessThan(2_000);
     expect(await running).toMatchObject({ ok: true, data: { projectFolders: [{ name: 'École', taken: false, message: expect.stringContaining('ne répond pas') }] } });
     server.retour();
   });
@@ -236,6 +241,25 @@ describe('dossier lent ou muet', () => {
     expect(existsSync(join(t.dest, 'copie.posbackup'))).toBe(true);
     await t.app.invoke('batch.abort', { id: (other.data as { id: string }).id });
     expect(await running).toMatchObject({ ok: true, data: { projectFolders: [{ name: 'École', taken: false, message: expect.stringContaining('trop lentement') }] } });
+  });
+
+  it('annulée pendant une copie muette : finie tout de suite, copies retirées', async () => {
+    const before = works();
+    writeFileSync(join(t.folder, 'Documents', readdirSync(join(t.folder, 'Documents'))[0]!), 'modifié dans le dossier');
+    const server = new PartageMuet(t.folder);
+    server.muetA = 'bring';
+    sharedFolders.useProgram(server.launch);
+    SHARED_FOLDER_RULES.chunkMs = 4_000;
+    const running = backup();
+    running.catch(() => undefined);
+    await expect.poll(() => server.muet).toBe(true);
+    const started = Date.now();
+    await t.app.call('backup.cancel', {});
+    await expect(running).rejects.toMatchObject({ code: 'CANCELLED' });
+    expect(Date.now() - started).toBeLessThan(2_000);
+    server.retour();
+    await expect.poll(works, { timeout: 10_000 }).toEqual(before);
+    expect(readdirSync(t.dest)).toEqual([]);
   });
 
   it.each(['annulation', 'fermeture'] as const)('muet : l’application répond, et l’%s n’attend pas', async (how) => {
@@ -272,6 +296,24 @@ describe('dossier lent ou muet', () => {
     // Le relevé abandonné s'arrête et retire ses copies de travail.
     await expect.poll(works).toEqual(before);
     expect(readdirSync(t.dest)).toEqual([]);
+  });
+
+  it('sauvegarde programmée, opération d’un autre écran ouverte pendant l’écriture puis annulée : l’inscription reste', async () => {
+    await t.schedule(3);
+    t.clock.t += 86_400_000;
+    let done = false;
+    const running = runScheduleTick(t.app).finally(() => (done = true));
+    await expect.poll(() => readdirSync(t.dest).some((n) => n.startsWith('.posbackup-en-cours-')), { interval: 2, timeout: 10_000 }).toBe(true);
+    const other = await t.app.invoke('batch.begin', undefined);
+    if (!other.ok) throw new Error(other.error.message);
+    await expect.poll(() => t.copies().length, { timeout: 10_000 }).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(done).toBe(false);
+    await t.app.invoke('batch.abort', { id: (other.data as { id: string }).id });
+    expect(await running).toBe('ran');
+    const db = t.app.currentSession!.db;
+    expect(db.get("SELECT COUNT(*) AS n FROM events WHERE action = 'backup.scheduled_created'")).toEqual({ n: 1 });
+    expect(db.get('SELECT last_backup_taken AS taken FROM project_folders')).toEqual({ taken: 1 });
   });
 
   it('sauvegarde programmée : le dossier trop lent est passé, elle réussit et le dit', async () => {
