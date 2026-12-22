@@ -2,10 +2,12 @@
  * Ce que la fiche dit de son enregistrement (D-478, ERG-07) : une seule phrase, toujours au même endroit, et ce qui est annoncé aux
  * lecteurs d'écran (jamais une annonce par champ enregistré). Fonctions pures.
  */
+import type { FieldValue, Item } from '../../../core/contracts/entities';
 import type { ObjectTypeDef } from '../../../core/contracts/method';
+import type { ApiError } from '../../api/client';
 import type { AutosaveSnapshot } from './item-autosave';
 import { issuePlace } from './item-issues';
-import { keyLabel } from './item-merge';
+import { keyLabel, shownValue, type ItemKey } from './item-merge';
 
 export const SAVE_IDLE = 'Chaque champ s’enregistre quand vous le quittez.';
 export const SAVE_TYPING = 'Votre saisie s’enregistre en quittant le champ.';
@@ -78,4 +80,22 @@ export function nextAnnouncement(before: Announcement, state: SaveState): Announ
     default:
       return before;
   }
+}
+
+/**
+ * Notification d'une saisie valide refusée après la fermeture de la fiche : l'élément, et chaque valeur perdue. Espace fermé entre-temps
+ * (verrouillage, D-481) : ni titre ni valeur, la notification resterait lisible par-dessus l'accueil.
+ */
+export function lostNotice(
+  item: Pick<Item, 'title' | 'ref'>,
+  type: ObjectTypeDef,
+  lost: readonly { key: ItemKey; label: string; value: FieldValue }[],
+  error: ApiError | null,
+  phaseLabel: (key: string | null) => string,
+): { title: string; lines: string[] } {
+  if (error?.code === 'WORKSPACE_NOT_OPEN') return { title: 'Une saisie n’a pas été enregistrée : l’espace s’est fermé avant.', lines: [] };
+  return {
+    title: `« ${item.title} » : une saisie n’a pas été enregistrée (${item.ref})`,
+    lines: [...lost.map((l) => `${l.label} : ${shownValue(type, l.key, l.value, phaseLabel)}`), ...(error ? [error.message] : [])],
+  };
 }

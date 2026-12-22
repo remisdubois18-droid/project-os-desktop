@@ -186,6 +186,7 @@ ensemble sur une branche d'intégration, vérifiée par GitHub avant fusion) :
 | n° 173 | Outils RGPD (FDP-08 A, FDP-09 A et B) | Fusionnée le 22/12 par la demande 177 (5b9b6e1) | D-480 (délais 30, 7 et 30 jours confirmés par le propriétaire) |
 | n° 176 | Verrouillage de l'Espace de travail (FDP-04) | Fusionnée le 22/12 par la demande 177 (5b9b6e1) | D-481 (remplace D-316 sur ce point) |
 | n° 175 | Composants tiers, licences et avis de mise à jour (EFC-06, 07, 09, 13, SAP-14, Dependabot 146 à 148) | Fusionnée le 22/12 par la demande 177 (5b9b6e1) | D-482, D-483 (LibreOffice et eSpeak NG retirés, choix du propriétaire) |
+| n° 178 | Fiche d'un élément : tout s'enregistre seul (ERG-07) | Assemblée le 22/12, relue par la coordination (notification d'une saisie perdue sans contenu quand l'espace est fermé) | D-478 |
 
 Vague 2, réglages d'assemblage faits par la coordination : guide de la sauvegarde (12 caractères de la n° 150 et
 « garder les 10 dernières » de la n° 154 réunis, sans trace de conception, D-466) ; `BackupPage.tsx` (contrôle du mot de
