@@ -12,7 +12,7 @@ import { sameNameProjects } from '../../../core/domain/project-homonyms';
 import { Fragment, useContext, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { FieldValue, MethodVersionRecord } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
-import { methodToUse } from '../../../core/studio/gallery';
+import { choiceOrigin, methodToUse } from '../../../core/studio/gallery';
 import { libraryChoices } from '../../../core/studio/library';
 import { findStarterMeeting, isStarterMeeting, starterCheckedByDefault, starterFailureUncertain, starterFieldsToAsk, starterItems, starterRequest } from '../../../core/studio/starter-items';
 import { applyFormulas } from '../../../core/domain/expressions';
@@ -715,7 +715,7 @@ export function NewProjectWizard({
                 <span className="method-choice-body">
                   <span className="method-choice-title">
                     {m.name}
-                    {m.origin !== 'builtin' && <span className="muted"> · méthode de l’espace</span>}
+                    {choiceOrigin(m, choices) && <span className="muted" data-method-origin> · {choiceOrigin(m, choices)}</span>}
                     {origins.method(m.key, m.version) && <span className="muted" data-origin="extension"> · {origins.method(m.key, m.version)}</span>}
                   </span>
                   {/* NOV-09 : une phrase par méthode ; la suite sous « Voir le détail » de la méthode choisie. Version : dans « Paramètres avancés ». */}

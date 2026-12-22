@@ -265,7 +265,9 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
                   <th>Date</th>
                   <th>De</th>
                   <th>Objet et début du texte</th>
-                  <th />
+                  <th>
+                    <span className="sr-only">Gestes</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>

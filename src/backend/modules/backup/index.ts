@@ -40,7 +40,8 @@ import { documentsFolderOf } from '../../workspace/integrity';
 import { detectSyncedFolder, suggestLocalAlternative } from './synced-folder';
 import { emptySetAside, emptySetAsideSummary, setAsideContent } from '../../workspace/set-aside-folder';
 import { formatSize } from '../../../core/domain/text';
-import { BEFORE_UPDATE_KEEP, deleteBeforeUpdateCopy, pruneBeforeUpdateCopies } from './auto-copies';
+import { recordAfterCopy } from './copy-journal';
+import { BEFORE_UPDATE_KEEP, databaseFingerprint, deleteBeforeUpdateCopy, pruneBeforeUpdateCopies, statesOfCopies } from './auto-copies';
 import { backupPort } from './port';
 import { BACKUP_PORT, safetyCopyDate, type BackupPort } from '../../../core/backup/port';
 
@@ -171,6 +172,7 @@ export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date =
         createdBy: null,
         reason: 'before-migration',
         pendingMigrations: input.pending,
+        sourceDatabase: await databaseFingerprint(workspacePaths(input.directory).db, input.signal),
         now,
         ...(encryption !== null ? { encryption } : {}),
       },
@@ -245,7 +247,7 @@ function cleanAutoTemps(directory: string): string[] {
  * copies sont effacées (RCD-09, FSE-11). Tenue en mémoire : après un arrêt brutal, la conservation attend la mise à jour
  * suivante (rien n'est effacé sans preuve).
  */
-const awaitingUpdate = new Map<string, { fileName: string; pending: string[]; since: string }>();
+const awaitingUpdate = new Map<string, { fileName: string; pending: string[]; since: string; states: ReadonlyMap<string, string> }>();
 
 /** Marge de l'horloge entre l'écriture de la copie et l'inscription des migrations (mêmes secondes, autre source d'heure). */
 const APPLIED_SLACK_MS = 60_000;
@@ -263,7 +265,7 @@ function keepRecentBeforeUpdateCopies(s: WorkspaceSession): void {
     const appliedAt = new Map(rows.map((r) => [r.id, Date.parse(r.applied_at)]));
     const since = Date.parse(written.since) - APPLIED_SLACK_MS;
     if (!written.pending.every((id) => (appliedAt.get(id) ?? Number.NaN) >= since)) return;
-    const deleted = pruneBeforeUpdateCopies(s.info.directory, written.fileName);
+    const deleted = pruneBeforeUpdateCopies(s.info.directory, written.fileName, BEFORE_UPDATE_KEEP, written.states);
     if (deleted.length === 0) return;
     const count = deleted.length;
     // Copies déjà effacées : une inscription au Journal qui échoue est seulement retracée (catch ci-dessous).
@@ -277,7 +279,7 @@ function keepRecentBeforeUpdateCopies(s: WorkspaceSession): void {
           count,
           names: deleted.slice(0, 20),
           keep: BEFORE_UPDATE_KEEP,
-          summary: `${count === 1 ? '1 ancienne sauvegarde de sécurité d’avant mise à jour effacée' : `${count} anciennes sauvegardes de sécurité d’avant mise à jour effacées`} : les ${BEFORE_UPDATE_KEEP} plus récentes sont gardées`,
+          summary: `${count === 1 ? '1 ancienne sauvegarde de sécurité d’avant mise à jour effacée' : `${count} anciennes sauvegardes de sécurité d’avant mise à jour effacées`} : celles des ${BEFORE_UPDATE_KEEP} états les plus récents sont gardées`,
         },
       }),
     );
@@ -355,7 +357,8 @@ export const backupModule: BackendModule = {
     awaitingUpdate.delete(key);
     const since = new Date().toISOString();
     const written = await backupBeforeMigrate(input);
-    awaitingUpdate.set(key, { fileName: basename(written), pending: [...input.pending], since });
+    const states = await statesOfCopies(input.directory, (keyId) => input.secrets?.get(autoSecretKey(keyId)) ?? null);
+    awaitingUpdate.set(key, { fileName: basename(written), pending: [...input.pending], since, states });
   },
   onSessionOpen: (session) => {
     cleanAutoTemps(session.info.directory);
@@ -391,6 +394,8 @@ export const backupModule: BackendModule = {
             throw new PosError('VALIDATION', 'Une sauvegarde est toujours chiffrée : choisissez un mot de passe (sans lui le fichier sera illisible, aucune récupération possible).', { destination });
           }
           refuseInsideWorkspace(ctx, destination, 'La sauvegarde');
+          // V-09 : espace repris ailleurs : c'est à l'autre poste de le sauvegarder ; refus avant toute écriture.
+          s.requireLockOwned();
           // « .posbackup » est réservé aux archives chiffrées (SEC-01) : sans mot de passe, seuls les
           // instantanés internes (état servi par un point, archive initiale d'un point) sont produits,
           // et jamais sous ce nom — transport interne hors périmètre SEC-01, convention « .zip ».
@@ -414,18 +419,8 @@ export const backupModule: BackendModule = {
             },
             ctl,
           );
-          // L'espace a pu être fermé pendant la copie des fichiers : la sauvegarde reste valable, sans inscription au journal.
-          if (ctx.app.currentSession === s && !s.isClosed) {
-            s.tx(() =>
-              s.record({
-                projectId: null,
-                entityKind: 'workspace',
-                entityId: s.info.id,
-                action: 'backup.created',
-                data: { path: info.path, fileName: basename(info.path), size: info.size, summary: info.summary, encrypted: info.encrypted },
-              }),
-            );
-          }
+          // L'espace a pu être fermé ou repris ailleurs pendant la copie : la sauvegarde reste valable, sans inscription au journal.
+          recordAfterCopy(ctx, s, 'backup.created', { path: info.path, fileName: basename(info.path), size: info.size, summary: info.summary, encrypted: info.encrypted });
           return info;
         }).catch((e: unknown) => {
           logBackupFailure(e, 'backup.create');
@@ -496,28 +491,18 @@ export const backupModule: BackendModule = {
             throw new PosError('VALIDATION', 'Un export en clair ne peut pas porter l’extension d’un fichier chiffré (.posexport, .posbackup) : choisissez par exemple un nom en « .json ».', { path: target.path });
           }
           const r = await exportData(s, target, ctl, p.privacy, p.password !== undefined ? { password: p.password } : null);
-          if (ctx.app.currentSession === s && !s.isClosed) {
-            s.tx(() =>
-              s.record({
-                projectId: null,
-                entityKind: 'workspace',
-                entityId: s.info.id,
-                action: 'data.exported',
-                data: {
-                  // Export en clair : le Journal, lisible par tout compte qui lit l'espace, n'indique pas où trouver
-                  // le fichier lisible (nom seul ; relecture SAV-1, demande D-8 à SEC pour le reste du Journal).
-                  ...(r.encrypted ? { path: r.path } : {}),
-                  fileName: basename(r.path),
-                  counts: r.counts,
-                  // REV-DE-2 : forme de l'export tracée dans les deux cas.
-                  encrypted: r.encrypted,
-                  ...(r.replaced ? { replaced: true } : {}),
-                  // EC-61 bis : l'export anonymisé est tracé comme tel (les pseudonymes ne livrent rien).
-                  ...(r.anonymized ? { anonymized: true } : {}),
-                },
-              }),
-            );
-          }
+          recordAfterCopy(ctx, s, 'data.exported', {
+            // Export en clair : le Journal, lisible par tout compte qui lit l'espace, n'indique pas où trouver
+            // le fichier lisible (nom seul ; relecture SAV-1, demande D-8 à SEC pour le reste du Journal).
+            ...(r.encrypted ? { path: r.path } : {}),
+            fileName: basename(r.path),
+            counts: r.counts,
+            // REV-DE-2 : forme de l'export tracée dans les deux cas.
+            encrypted: r.encrypted,
+            ...(r.replaced ? { replaced: true } : {}),
+            // EC-61 bis : l'export anonymisé est tracé comme tel (les pseudonymes ne livrent rien).
+            ...(r.anonymized ? { anonymized: true } : {}),
+          });
           return r;
         }),
       // Mandat D-288, s36a1 (S36-a ; D-302, D-303) : dossier complet d'un projet, chiffré par défaut ou en clair au choix.
@@ -543,27 +528,17 @@ export const backupModule: BackendModule = {
             throw new PosError('VALIDATION', 'Un dossier chiffré ne peut pas porter l’extension « .zip » : il ne s’ouvre pas comme une archive. Choisissez par exemple un nom en « .posdossier ».', { path: target.path });
           }
           const r = await exportProjectDossier({ ctx, s, projectId: p.projectId, target, password: p.password ?? null, ctl });
-          if (ctx.app.currentSession === s && !s.isClosed) {
-            // Événement d'espace : rien n'est écrit dans l'historique du projet (un projet prêté ne change pas).
-            s.tx(() =>
-              s.record({
-                projectId: null,
-                entityKind: 'workspace',
-                entityId: s.info.id,
-                action: 'dossier.exported',
-                data: {
-                  projectId: r.project.id,
-                  projectName: r.project.name,
-                  // Comme `data.exported` : en clair, le Journal ne dit pas où trouver le fichier lisible (nom seul).
-                  ...(r.encrypted ? { path: r.path } : {}),
-                  fileName: basename(r.path),
-                  encrypted: r.encrypted,
-                  counts: r.counts,
-                  ...(r.replaced ? { replaced: true } : {}),
-                },
-              }),
-            );
-          }
+          // Événement d'espace : rien n'est écrit dans l'historique du projet (un projet prêté ne change pas).
+          recordAfterCopy(ctx, s, 'dossier.exported', {
+            projectId: r.project.id,
+            projectName: r.project.name,
+            // Comme `data.exported` : en clair, le Journal ne dit pas où trouver le fichier lisible (nom seul).
+            ...(r.encrypted ? { path: r.path } : {}),
+            fileName: basename(r.path),
+            encrypted: r.encrypted,
+            counts: r.counts,
+            ...(r.replaced ? { replaced: true } : {}),
+          });
           return r;
         }),
       // Mandat D-288, s36a2 (S36-a, suite) : ouvrir et vérifier un dossier exporté, sans espace ouvert comme avec ; aucune trace.
@@ -610,6 +585,7 @@ export const backupModule: BackendModule = {
           throw new PosError('CONFLICT', 'Une sauvegarde, une vérification, une restauration ou un export est en cours : attendez sa fin pour supprimer cette sauvegarde de sécurité. Rien n’a été supprimé.');
         }
         if (s.db.inTransaction) throw new PosError('CONFLICT', 'Une sauvegarde de sécurité ne se supprime pas au milieu d’un autre geste : rien n’a été supprimé.');
+        s.requireLockOwned();
         const r = deleteBeforeUpdateCopy(s.info.directory, p.copyName);
         // La copie est effacée : un Journal qui refuse l'écriture ne transforme pas la réussite en échec (retracé seulement).
         try {
@@ -689,6 +665,7 @@ export const backupModule: BackendModule = {
           throw new PosError('CONFLICT', 'Une sauvegarde, une vérification, une restauration ou un export est en cours : attendez sa fin pour vider les fichiers mis de côté. Rien n’a été supprimé.');
         }
         if (s.db.inTransaction) throw new PosError('CONFLICT', 'Les fichiers mis de côté ne se vident pas au milieu d’un autre geste : rien n’a été supprimé.');
+        s.requireLockOwned();
         const r = emptySetAside(s.info.directory);
         if (r.removed > 0) {
           s.tx(() =>

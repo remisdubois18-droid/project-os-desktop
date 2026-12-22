@@ -12,6 +12,7 @@
  * retirées de l'encart « Avancement » et des indicateurs (`editionsOutOfProgress`), et une phrase le dit ; encart masqué : ni
  * `report.list` ni `timesheets.summary` ne sont lus.
  */
+import { FoldAlerts, FoldAlertsScope, useFoldTally } from '../../components/fold-alerts';
 import { MoreHelp } from '../../components/MoreHelp';
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import type { DashboardBuiltinCard, DashboardCardDef } from '../../../core/contracts/method';
@@ -48,6 +49,7 @@ import type { CommitteeIndicators } from '../../../core/contracts/api/reports';
 import { call } from '../../api/client';
 import { BoardSpreadSection } from './BoardSpreadSection';
 import { DashboardExportButton } from '../../components/print/DashboardExportButton';
+import { SmallWindowGroup } from '../../components/SmallWindowGroup';
 import { PrintButton, PrintHeading } from '../../components/print/PrintButton';
 
 /** Identifiant de l'encart « Avancement » (composition et surcouche personnelle). */
@@ -353,7 +355,7 @@ function DashboardPersonalization({
             ))}
           </ul>
           <div className="my-work-customize-actions">
-            <Button variant="primary" disabled={!prefs.canSave} onClick={() => void save(build(list))}>
+            <Button data-shortcut="save" variant="primary" disabled={!prefs.canSave} onClick={() => void save(build(list))}>
               Enregistrer le tableau de bord
             </Button>
             <Button
@@ -390,6 +392,8 @@ function dashboardDetailOpen(): boolean {
 
 function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   const prefs = usePrefs();
+  // V-19 : alertes des encarts rangés sous « Voir le détail », dites sur sa ligne.
+  const detailAlerts = useFoldTally();
   const [detailOpen, setDetailOpen] = useState(dashboardDetailOpen);
   const today = toIsoDate(new Date());
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
@@ -759,13 +763,15 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
           }
         }}
       >
-        <summary>Voir le détail ({plural(moduleCards.length + 1, 'encart de plus', 'encarts de plus')}, dont l’activité récente)</summary>
+        <summary>Voir le détail ({plural(moduleCards.length + 1, 'encart de plus', 'encarts de plus')}, dont l’activité récente)<FoldAlerts count={detailAlerts.count} danger={detailAlerts.danger} /></summary>
         {moduleCards.length > 0 && (
-          <div className="cockpit-grid">
-            {moduleCards.map((c) => (
-              <Fragment key={c.key}>{c.render(ctx)}</Fragment>
-            ))}
-          </div>
+          <FoldAlertsScope announce={detailAlerts.announce}>
+            <div className="cockpit-grid">
+              {moduleCards.map((c) => (
+                <Fragment key={c.key}>{c.render(ctx)}</Fragment>
+              ))}
+            </div>
+          </FoldAlertsScope>
         )}
         <div className="cockpit-grid">{builtin.activite()}</div>
       </details>
@@ -778,10 +784,12 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
   return (
     <div data-print-root="dashboard">
       <PrintHeading title={`Tableau de bord — ${ctx.project.code ? `${ctx.project.code} — ` : ''}${ctx.project.name}`} subtitle={`Imprimé le ${formatDateFr(toIsoDate(new Date()))}`} />
-      <div className="screen-export-bar" data-print-hide="">
-        <DashboardExportButton project={ctx.project} definition={ctx.method.definition} moduleData={ctx.moduleData} />
-        <PrintButton root="dashboard" />
-      </div>
+      <SmallWindowGroup label="Outils" testId="view-tools">
+        <div className="screen-export-bar" data-print-hide="">
+          <DashboardExportButton project={ctx.project} definition={ctx.method.definition} moduleData={ctx.moduleData} />
+          <PrintButton root="dashboard" />
+        </div>
+      </SmallWindowGroup>
       <CockpitBody ctx={ctx} />
       <BoardSpreadSection ctx={ctx} />
     </div>

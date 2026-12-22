@@ -559,7 +559,7 @@ export function ReviewPanel({ detail, ctx, onReadPassage }: { detail: MeetingDet
       {processed.length > 0 && (
         <section className="meetings-block" aria-labelledby="meetings-processed-h">
           <h3 id="meetings-processed-h">Propositions examinées</h3>
-          <table className="table">
+          <table aria-label="Propositions examinées" className="table">
             <thead>
               <tr>
                 <th scope="col">Décision</th>

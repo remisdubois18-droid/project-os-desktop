@@ -19,6 +19,7 @@ import { failureCauseText } from '../../../core/connectors/failure-cause';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
+import { typingRecord } from '../../components/typing-record';
 import { Badge, Button, ConfirmClose, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
 import { fieldsDiffer, focusField, issueTargetId, useDirtyGuard } from '../../components/leave-guard';
 import { ReadFailed } from '../../components/query-state';
@@ -626,7 +627,8 @@ export function ItemEditor({
 
   // Sortie (UI-02, D-478) : croix, Échap, fond, « Fermer » et « Annuler » passent par `requestClose`.
   return (
-    <>
+    // V-13 : fiche où l'on écrit ; aucune en création (la fiche peut s'ouvrir par-dessus une réunion ou un document). Sans effet sur la mise en page.
+    <div style={{ display: 'contents' }} {...typingRecord('item', target.mode === 'edit' ? target.itemId : null)}>
     <Modal
       title={heading}
       onClose={requestClose}
@@ -962,7 +964,7 @@ export function ItemEditor({
         busy={busy}
       />
     )}
-    </>
+    </div>
   );
 }
 

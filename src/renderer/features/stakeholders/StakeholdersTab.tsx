@@ -118,7 +118,7 @@ function Register({ reg, ctx }: { reg: StakeholderRegister; ctx: ProjectContext 
         <p className="muted small">Aucune partie prenante pour l’instant.</p>
       ) : (
         <div className="table-wrap">
-          <table className="table stk-register">
+          <table aria-label="Registre des parties prenantes" className="table stk-register">
             <thead>
               <tr>
                 <th scope="col">Réf.</th>

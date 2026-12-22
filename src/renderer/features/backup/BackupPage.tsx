@@ -289,7 +289,7 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
         </p>
         <div className="input-row">
           {/* S2 (audit de simplicité) : le bouton bleu de la page est celui de la création d'une sauvegarde. */}
-          <Button disabled={!canSave} onClick={save} aria-describedby={pwBlocker ? 'backup-schedule-pw-why' : undefined}>
+          <Button data-shortcut="save" disabled={!canSave} onClick={save} aria-describedby={pwBlocker ? 'backup-schedule-pw-why' : undefined}>
             Enregistrer la programmation
           </Button>
           <Button disabled={busy || !settings || data?.status !== 'ready'} onClick={() => void runNow()}>
@@ -778,7 +778,7 @@ export function BackupPage() {
         {autos.data && autos.data.length === 0 && <EmptyState title="Aucune sauvegarde automatique">Aucune mise à jour de structure n’a encore eu lieu.</EmptyState>}
         {autos.data && autos.data.length > 0 && (
           <div className="table-wrap">
-            <table className="table">
+            <table aria-label="Sauvegardes automatiques" className="table">
               <thead>
                 <tr>
                   <th scope="col">Date</th>

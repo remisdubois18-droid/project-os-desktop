@@ -183,7 +183,7 @@ function AccessEditor({ detail }: { detail: MeetingDetail }) {
             <AccessFields idPrefix={`before-${detail.meeting.id}`} modality={modality} link={link} onModality={setModality} onLink={setLink} problem={problem} />
             <ErrorBanner error={error} />
             <div className="before-session-row">
-              <Button size="sm" variant="primary" type="submit" disabled={busy || !!problem}>
+              <Button data-shortcut="save" size="sm" variant="primary" type="submit" disabled={busy || !!problem}>
                 Enregistrer
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
@@ -281,7 +281,7 @@ function HoursEditor({ detail }: { detail: MeetingDetail }) {
             <HoursFields idPrefix={`before-${detail.meeting.id}`} start={start} end={end} onStart={setStart} onEnd={setEnd} problem={problem} />
             <ErrorBanner error={error} />
             <div className="before-session-row">
-              <Button size="sm" variant="primary" type="submit" disabled={busy || !!problem}>
+              <Button data-shortcut="save" size="sm" variant="primary" type="submit" disabled={busy || !!problem}>
                 Enregistrer
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
@@ -341,7 +341,7 @@ export function HostPlatform({ detail }: { detail: MeetingDetail }) {
   return (
     <div data-host-platform={platform ?? 'none'}>
       <PlatformLine link={detail.accessLink} />
-      <table className="small" data-host-capabilities>
+      <table aria-label="Ce que l’application de réunion permet" className="small" data-host-capabilities>
         <thead>
           <tr>
             <th scope="col">Ce qu’on peut obtenir</th>

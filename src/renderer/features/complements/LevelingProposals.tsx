@@ -12,7 +12,7 @@ import * as M from './leveling-messages';
 function ProposalRows({ list, checked, toggle, disabled }: { list: readonly LevelProposal[]; checked: ReadonlySet<string>; toggle: (id: string) => void; disabled: boolean }) {
   return (
     <div className="table-wrap">
-      <table className="table complements-leveling-table">
+      <table aria-label="Dates proposées" className="table complements-leveling-table">
         <thead>
           <tr>
             <th scope="col">{M.COL_APPLY}</th>

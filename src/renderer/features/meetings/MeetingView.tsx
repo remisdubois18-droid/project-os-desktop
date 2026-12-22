@@ -17,6 +17,7 @@ import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
+import { typingRecord } from '../../components/typing-record';
 import { Badge, Button, ErrorBanner, FormField, Spinner, TabGroups } from '../../components/ui';
 import { MeetingSends } from '../../components/send-by-mail/MeetingSends';
 import { StateBadge } from '../projects/StateBadge';
@@ -194,7 +195,7 @@ export function MeetingContent({
   };
 
   return (
-    <article className="meetings-meeting" data-meeting-ref={m.ref}>
+    <article className="meetings-meeting" data-meeting-ref={m.ref} {...typingRecord('meeting', meetingId)}>
       <header className="meetings-meeting-header">
         <div>
           <h2>

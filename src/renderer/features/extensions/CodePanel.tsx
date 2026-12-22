@@ -329,7 +329,9 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
                 <th>Permission</th>
                 <th>Portée</th>
                 <th>Accord</th>
-                <th />
+                <th>
+                  <span className="sr-only">Gestes</span>
+                </th>
               </tr>
             </thead>
             <tbody>

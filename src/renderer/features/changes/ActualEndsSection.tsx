@@ -51,7 +51,7 @@ export function ActualEndsSection({ ctx }: { ctx: ProjectContext }) {
           {` ${teamNote}`}
         </p>
       </MoreHelp>
-      {comparison.data === null && <p className="small muted">Aucune référence : la colonne « Prévu (référence) » reste vide.</p>}
+      {comparison.data === null && rows.length > 0 && <p className="small muted">Aucune référence : la colonne « Prévu (référence) » reste vide.</p>}
       {rows.length === 0 ? (
         <p className="muted">Aucun élément terminé.</p>
       ) : (

@@ -184,7 +184,8 @@ export function CommunicationPlanView({ ctx, config, onOpen }: { ctx: ProjectCon
           </Button>
         )}
       </div>
-      <MoreHelp lead="L’application n’envoie rien : préparez le texte, copiez-le, puis marquez la ligne comme faite.">
+      {/* V-20 : plan vide, une seule phrase ; le mode d'emploi reste dans l'aide repliée. */}
+      <MoreHelp lead={plan.rows.length === 0 ? 'Aucune communication prévue pour l’instant.' : 'L’application n’envoie rien : préparez le texte, copiez-le, puis marquez la ligne comme faite.'}>
         <p data-comm-plan="plan-avis">
           Chaque ligne ouverte qui a une échéance apparaît dans les rappels : « Échéances proches » à l’approche de la date, puis « En retard ». L’application
           n’envoie rien et ne répète aucune ligne : préparez le texte sous le plan, copiez-le, puis marquez la ligne comme faite.
@@ -200,11 +201,9 @@ export function CommunicationPlanView({ ctx, config, onOpen }: { ctx: ProjectCon
           <strong>En retard : {late}.</strong>
         </p>
       )}
-      {plan.rows.length === 0 ? (
-        <p className="muted small">Aucune communication prévue pour l’instant.</p>
-      ) : (
+      {plan.rows.length > 0 && (
         <div className="table-wrap">
-          <table className="table comm-plan-table">
+          <table aria-label="Plan de communication" className="table comm-plan-table">
             <thead>
               <tr>
                 <th scope="col">Réf.</th>

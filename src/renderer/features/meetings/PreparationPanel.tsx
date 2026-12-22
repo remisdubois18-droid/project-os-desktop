@@ -611,7 +611,7 @@ function AgendaTitle({ id, title, editable }: { id: string; title: string; edita
         Intitulé du point
       </label>
       <input id={`meetings-rename-${id}`} value={value} onChange={(e) => setValue(e.target.value)} maxLength={500} />
-      <Button size="sm" variant="primary" type="submit" disabled={!value.trim()}>
+      <Button data-shortcut="save" size="sm" variant="primary" type="submit" disabled={!value.trim()}>
         Enregistrer
       </Button>
       <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
