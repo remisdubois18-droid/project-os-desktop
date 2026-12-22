@@ -233,7 +233,7 @@ Les 15 constats majeurs :
 - Résultat : la note est bien reprise dans l'espace chiffré, mais son texte se lit toujours dans `Local Storage/leveldb` du profil, même après
   trois autres lancements. `NOUVEAUTES.md` (lignes 344 à 347) dit pourtant ces copies « effacées ». Même chose pour un profil d'avant `app://`.
 - Cause : `features/meetings/common.ts:169` et `main/interface-storage.ts:90` marquent la valeur comme effacée, le fichier n'est pas réécrit.
-- Essai : `tests/e2e/verif-anciennes-notes-effacees.spec.ts`.
+- Corrigé (demande 184) : essai `tests/e2e/sap01-anciennes-notes-effacees.spec.ts`. Une ancienne note non reprise fait attendre le nettoyage.
 
 **V-02. Mot de passe changé alors que l'écran dit « pas enregistré »** (effet de bord entre RCD-02 et le changement de mot de passe).
 Reproduit par l'API réelle, deux postes simulés.
@@ -241,14 +241,14 @@ Reproduit par l'API réelle, deux postes simulés.
 - Résultat : A lit « Ce que vous venez de faire n'a pas été enregistré », mais l'ancien mot de passe n'ouvre plus l'espace, seul le nouveau
   l'ouvre. Avec « renouveler la clé », B ne peut en plus plus écrire. Les projets sont conservés.
 - Cause : `backend-app.ts`, `setWorkspacePassword` écrit le fichier de clé avant tout contrôle du verrou.
-- Essai : `tests/integration/verif-mot-de-passe-poste-repris.test.ts`.
+- Corrigé (demande 184) : essai `tests/integration/fse01-mot-de-passe-espace-repris.test.ts`.
 
 **V-03. « Geler » un projet est refusé, puis le projet est effacé** (FDP-09). Reproduit par l'API réelle.
 - Geste : pendant la copie de sécurité qui précède un effacement à échéance, demander « Geler » ou « Retirer la règle ».
 - Résultat : « Un effacement est en cours : attendez sa fin. Rien n'a changé. », puis le projet est effacé. Rouvrir le projet au même moment
   l'arrête bien. La copie chiffrée reste 30 jours.
 - Cause : `retention/service.ts:235` refuse le geste pendant toute la copie.
-- Essai : `tests/integration/verif-gel-pendant-copie.test.ts`.
+- Corrigé (demande 184) : essai `tests/integration/fdp09-gel-pendant-copie.test.ts`.
 
 ### Importants
 
@@ -284,6 +284,7 @@ Reproduit par l'API réelle, deux postes simulés.
 - Résultat : l'écriture de A passe sans avertissement, sans verrou posé, et un troisième poste peut ouvrir sans être prévenu. Tant qu'un autre
   poste tient l'espace, A est bien refusé : aucune perte constatée.
 - Cause : `lock.ts:332-351` ne conclut pas quand le dossier du verrou a disparu, pour supporter une coupure du réseau.
+- Corrigé (demande 184) : essais `fiabilite-fse01-reprise-verrou.test.ts` et `verrou-evince-coupure.test.ts`.
 
 **V-10. Un onglet de projet en panne bloque tout le projet** (RCI-02). Reproduit dans l'application, panne provoquée.
 - Geste : faire échouer l'affichage de l'onglet Historique, quitter le projet, le rouvrir.
@@ -333,12 +334,12 @@ par phases ; 107 fiches sur 132 dépassent la limite de l'essai, qui mesure l'an
 - au Planning, un filtre qui cache tout donne un message qui invite à ajouter une date (lu) ;
 - la page peut encore joindre le réseau par WebRTC en TCP, si du code étranger y entrait (reproduit) ;
 - le moteur de transcription `sherpa-onnx-node` et Java sont lancés sans contrôle d'empreinte (lu) ;
-- un poste évincé (V-09) écrit encore ses sauvegardes programmées, dites en échec et jamais limitées en nombre (reproduit) ;
+- un poste évincé (V-09) écrit encore ses sauvegardes programmées, dites en échec et jamais limitées en nombre (reproduit ; corrigé, demande 184) ;
 - `tests/e2e/PARCOURS_INSTABLES.md` dit encore `extensions-host` « à traiter » ; `REMISE_INSTALLATEUR.md` ne rappelle pas d'ajouter l'espace d'essai
   de chaque version remise (lu).
 
 **V-22. Des corrections qui marchent, mais qu'aucun essai ne protège seule.** Correction retirée, essais restés verts :
-- le mot de passe vérifié avant la reprise d'un verrou (`manager.ts:436`), car la remise du verrou rattrape le cas ;
+- le mot de passe vérifié avant la reprise d'un verrou (`manager.ts:436`), car la remise du verrou rattrape le cas (essai ajouté, demande 184) ;
 - le contrôle précoce d'une base d'un autre espace (`manager.ts:556`, `:579`), car le contrôle final rattrape le cas ;
 - le contrôle du verrou à la fin d'un geste en lot (`session.ts:345`) : une sonde l'a trouvé bon ;
 - « Annuler » après une suppression : le parcours ne lit que le message ;
@@ -430,5 +431,5 @@ l'outil d'essai, corrigé depuis (demandes 177 et 179). Une nouvelle recette (51
 
 ## Essais ajoutés
 
-Trois fichiers, un par défaut sérieux. Ils passent tant que le défaut existe et rougissent dès qu'il est corrigé : il faut alors garder l'attente et retirer
-l'enveloppe `defautConnu` ou la ligne `test.fail`. Pour V-02 et V-03, une correction provisoire l'a confirmé, puis a été retirée.
+Trois essais montraient V-01, V-02 et V-03 tant que ces défauts existaient. La demande 184 les a corrigés et remplace ces essais par les
+siens, nommés plus haut : ils échouent si une correction est retirée.

@@ -1,20 +1,20 @@
 /**
- * Vérification des corrections de l'audit du 21/12/2026 (`docs/qualite/audit-2112/VERIFICATION.md`, défaut V-01) — SAP-01 : une note laissée
- * en clair par une version précédente est reprise dans l'espace chiffré et sa clé retirée, mais son texte se lit encore dans les
- * fichiers du profil (`Local Storage/leveldb`), même après d'autres lancements.
- *
- * `test.fail()` n'est posé qu'avant la dernière attente : tout ce qui précède doit réussir. Quand le défaut est corrigé, l'essai rougit et
- * demande de retirer cette ligne.
+ * V-01 (vérification du 22/12/2026 des corrections de l'audit) — SAP-01, SAP-11 : une note laissée en clair par une version précédente est
+ * reprise dans l'espace chiffré, puis son texte ne se lit plus dans **aucun** fichier du profil dès le lancement suivant ; les préférences
+ * de l'interface restent. Tant qu'elle attend d'être reprise, elle n'est pas effacée.
  */
 import { randomUUID } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { launch, reglagesDuPoste, sandbox } from './app';
 import { nouveauProjet, ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
 type Stockage = { localStorage: { setItem(cle: string, valeur: string): void; getItem(cle: string): string | null } };
+
+/** Valeur du stockage de l'interface. */
+const lire = (page: Page, cle: string) => page.evaluate((c) => (globalThis as unknown as Stockage).localStorage.getItem(c), cle);
 
 /** Fichiers d'un dossier (récursif) où `texte` se lit en clair (UTF-8 ou UTF-16, comme le stockage de Chromium). */
 const lisibleDans = (dossier: string, texte: string): string[] =>
@@ -57,25 +57,51 @@ test('SAP-01 : une ancienne note reprise dans l’espace ne se lit plus dans les
   const point = (await reunion().locator('li.meetings-point textarea').first().getAttribute('id'))!.replace(/^meetings-notes-/, '');
   const cle = `project-os.meetings.unsaved.notes:${point}`;
   await page.evaluate(([c, v]) => (globalThis as unknown as Stockage).localStorage.setItem(c, JSON.stringify({ value: v, at: '2026-12-01T08:00:00.000Z' })), [cle, texte] as const);
+  await page.evaluate(() => (globalThis as unknown as Stockage).localStorage.setItem('projectos.ui.theme', 'sombre'));
   await app.close();
   const profil = reglagesDuPoste(s);
+  // Profil d'une version précédente, déjà passé par la reprise des préférences (SAP-11) mais jamais nettoyé.
+  const etat = join(profil, 'interface-origin.json');
+  writeFileSync(etat, JSON.stringify({ reprise: 'terminee' }));
   expect(lisibleDans(profil, texte)).not.toEqual([]);
 
+  // Lancement sans ouvrir la réunion : la note attend, seule trace de la saisie ; rien n'est effacé.
+  ({ app, page } = await launch(s, { profilDAvant: true }));
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
+  expect(await lire(page, cle)).toContain(texte);
+  await app.close();
+  expect(JSON.parse(readFileSync(etat, 'utf8'))).toEqual({ reprise: 'terminee' });
+
   // Reprise : la réunion est ouverte, la note proposée, la clé retirée.
-  ({ app, page } = await launch(s));
+  ({ app, page } = await launch(s, { profilDAvant: true }));
   await ouvrirProjet(page, 'Portail');
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   await reunion().getByRole('tab', { name: 'Tenue' }).click();
   await expect(reunion().locator('.meetings-recovered').first()).toBeVisible();
-  await expect.poll(() => page.evaluate((c) => (globalThis as unknown as Stockage).localStorage.getItem(c), cle)).toBeNull();
+  await expect.poll(() => lire(page, cle)).toBeNull();
   await app.close();
 
-  // Un lancement de plus : le temps laissé à l'application pour nettoyer.
-  ({ app, page } = await launch(s));
+  // Lancement suivant : le texte a quitté le disque avant même que la fenêtre s'ouvre, les préférences sont là.
+  ({ app, page } = await launch(s, { profilDAvant: true }));
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
+  expect(lisibleDans(profil, texte)).toEqual([]);
+  expect(lisibleDans(profil, 'meetings.unsaved')).toEqual([]);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await app.close();
+  expect(lisibleDans(profil, texte)).toEqual([]);
+  expect(readFileSync(join(profil, 'interface-preferences.json'), 'utf8')).toContain('projectos.ui.theme');
 
-  test.fail(true, 'Défaut V-01 connu : le texte reste dans Local Storage/leveldb.');
+  // Puis clôture : préférences relues du disque, fichier à part retiré ; la note reprise est toujours proposée.
+  ({ app, page } = await launch(s, { profilDAvant: true }));
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  expect(JSON.parse(readFileSync(etat, 'utf8'))).toEqual({ reprise: 'terminee', nettoyage: 'fait' });
+  expect(existsSync(join(profil, 'interface-preferences.json'))).toBe(false);
+  await ouvrirProjet(page, 'Portail');
+  await ongletProjet(page, 'Réunions', { exact: true });
+  await page.locator('.meetings-row[data-item-ref="R-1"]').click();
+  await reunion().getByRole('tab', { name: 'Tenue' }).click();
+  await expect(reunion().locator('.meetings-recovered').first()).toBeVisible();
+  await app.close();
   expect(lisibleDans(profil, texte)).toEqual([]);
 });
