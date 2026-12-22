@@ -1,7 +1,7 @@
 /* Project OS — feuille de style de base (responsable : coordination). Modules : CSS local préfixé. */
 :root {
   font-family: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
-  font-size: var(--size-body);
+  font-size: 14px; /* base de toutes les tailles (`--size-…`) */
   line-height: 1.45;
   color: var(--text);
   background: var(--bg);
