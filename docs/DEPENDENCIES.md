@@ -347,7 +347,7 @@ Paquets transitifs de développement à licence non permissive (signalés par `n
   `renderer/components/chart/echarts-setup.ts` ; `echarts` entier refusé partout (toute la bibliothèque entrerait). Modules
   enregistrés : barres, grille, info-bulle, légende, accessibilité (motifs), repère (`MarkLineComponent`, pour
   l'enveloppe), rendu SVG.
-- **Exécution** : aucune requête réseau (graphiques dessinés en SVG dans la page, morceau chargé depuis `file:`, prouvé par
+- **Exécution** : aucune requête réseau (graphiques dessinés en SVG dans la page, morceau servi par `app:`, prouvé par
   `tests/e2e/bao-6-graphiques.spec.ts`) ; `npm audit` : aucune alerte sur echarts, zrender ni tslib (6 alertes modérées
   avant comme après, outils de construction).
 - **Poids mesuré** par `node scripts/build.mjs` le 2026-11-18 : `index.js` 3 700 120 → 3 710 984 octets (+10 864 ;
