@@ -119,7 +119,21 @@ point 5), modèles de la Méthode par phases (STU-08), lecture d'une extension l
 dans le contrôle bloquant (EFC-04). À refaire aussi à la clôture, une fois l'apparence
 intégrée : les captures du guide (elles montrent encore l'ancienne barre du haut).
 
-Attend encore : tout ce qui touche aux dossiers de projet (réponses à l'étude).
+## Un dossier par projet (D-485)
+
+Le propriétaire a répondu le 22/12/2026 aux questions de l'étude `docs/conception/ESPACE_DE_TRAVAIL_ET_PROJETS.md` (demande 167).
+Tranches de la section 10 de l'étude, dans l'ordre prévu :
+
+| Code | Contenu (tranche de l'étude) | Attend | Modèle, effort |
+|---|---|---|---|
+| `dossiers-projet-1` | Contrat du dossier, ses états, documents de travail déplacés et ramenés (2, 3) | Rien | Opus 5.6, élevé |
+| `essai-dossier-partage` | Essai automatique sur un vrai partage Windows, sans le poste du propriétaire | Rien | Opus 5.6, moyen |
+| `cle-secours` | Clé de secours à imprimer, pour l'Espace de travail d'abord (8, FDP-11) | `corrections-verification` intégré (même fichier de clé) | Opus 5.6, élevé |
+| `etat-depose` | Clé du projet, état déposé, dépôt automatique, « tenu par » (4, 5) | `dossiers-projet-1`, `essai-dossier-partage`, réponses 2 et 5 | Opus 5.6, élevé |
+| `sauvegarde-ensemble` | Sauvegarde et restauration de l'ensemble, dernière copie jamais retirée (7) | `dossiers-projet-1` | Opus 5.6, élevé |
+| `magasin-chiffre` | Anciennes versions chiffrées et gardées une fois ; pièces jointes et comptes rendus selon la réponse (9) | Réponse 2, `etat-depose` pour la clé | Opus 5.6, élevé |
+| `reprise-projet` | Reprendre un projet depuis son dossier (6) | `etat-depose` | Opus 5.6, élevé |
+| `mots-messages`, seconde demande | « Espace de travail », « volets », nom de l'export (1) ; puis guide, RGPD et exploitation (10) | Tout ce qui précède | Opus 5.6, moyen |
 
 Recette Windows du 22/12 (passage 51081609176, branche de la demande 175) : installateur construit et installé, moteur de
 transcription livré vérifié, 129 parcours refusés sur 919 sur l'application installée. Cause : l'aide des essais installés
@@ -202,6 +216,7 @@ ensemble sur une branche d'intégration, vérifiée par GitHub avant fusion) :
 | n° 178 | Fiche d'un élément : tout s'enregistre seul (ERG-07) | Fusionnée le 22/12 par la demande 180 (99899410b), relue par la coordination (notification d'une saisie perdue sans contenu quand l'espace est fermé) | D-478 |
 | n° 179 | Aide des essais de l'application installée, téléchargement borné de LibreOffice, trois consignes | Fusionnée le 22/12 (c931d56) | aucune |
 | n° 181 | Vérification des corrections : `VERIFICATION.md` et trois essais qui montrent V-01 à V-03 | Assemblée le 22/12 avec les deux consignes `corrections-donnees` et `corrections-ecrans` | aucune |
+| n° 167 | Étude « Espace de travail et dossiers de projet », avec les réponses du propriétaire | Assemblée le 22/12 ; aucun code | D-485 |
 | n° 183 | Accessibilité : grand zoom, repères, clavier, taille du texte (DSA-01 à 05, 08 à 12, 14 à 17, 23 ; ERG-04, 18) | Assemblée le 22/12, relue par la coordination (code, écrans à 100, 150, 200 et 400 %). Conformité non déclarée : contrôle RGAA et lecteur d'écran à faire par une personne | D-484 |
 
 Vague 2, réglages d'assemblage faits par la coordination : guide de la sauvegarde (12 caractères de la n° 150 et
