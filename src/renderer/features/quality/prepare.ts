@@ -4,16 +4,12 @@
  * par `items.get` (modèle : `undoChange` de `projects/gantt/gantt-write.ts`). Une suppression met l'élément à la corbeille,
  * jamais une suppression définitive. L'historique du projet inscrit déjà chaque création et chaque suppression.
  *
- * Droits : sans droit acquis (`permission` autre que « oui ») sur `items.create` pour préparer, ou sur `items.delete` pour
- * annuler, aucun appel ne part (aucun refus inscrit au Journal en équipe).
- *
  * Un cas de test qui a déjà une exécution (non supprimée) dans la campagne n'en reçoit pas une seconde : il est passé et l'écran
  * le dit. Pour rejouer un cas de test dans la même campagne, la personne crée l'exécution elle-même.
  */
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { Item } from '../../../core/contracts/entities';
 import type { QualityConfig } from '../../../core/quality/config';
-import type { Permission } from '../../components/permissions';
 
 export type QualityCall = <M extends ApiMethod>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>>;
 
@@ -34,8 +30,6 @@ export interface UndoResult {
 }
 
 const TITLE_MAX = 500;
-export const NO_RIGHT = 'Vous n’avez pas le droit de créer des éléments dans ce projet.';
-export const NO_DELETE_RIGHT = 'Vous n’avez pas le droit de supprimer des éléments dans ce projet : les exécutions créées restent en place.';
 export const ALREADY_PREPARED = 'déjà dans la campagne, non ajouté';
 export const CHANGED_SINCE = 'modifiée depuis sa création : elle n’est pas retirée';
 export const ALREADY_GONE = 'déjà supprimée';
@@ -66,11 +60,9 @@ export function preparedTestIds(config: QualityConfig, executions: readonly Item
  */
 export async function prepareCampaign(
   call: QualityCall,
-  decision: { permission: Permission },
   a: { projectId: string; config: QualityConfig; campaignId: string; tests: readonly Item[]; executions: readonly Item[] },
 ): Promise<PrepareResult> {
   const exec = a.config.executions;
-  if (decision.permission !== 'yes') return { created: [], skipped: [], error: NO_RIGHT };
   if (!exec) return { created: [], skipped: [], error: 'La méthode ne déclare pas d’exécutions.' };
   const already = preparedTestIds(a.config, a.executions, a.campaignId);
   const skipped = a.tests.filter((t) => already.has(t.id)).map((t) => t.ref);
@@ -92,10 +84,9 @@ export async function prepareCampaign(
   return { created, skipped, error: null };
 }
 
-/** Retire (corbeille) les exécutions créées, sauf celles modifiées depuis ; sans droit `items.delete` acquis, aucun appel. */
-export async function undoPreparation(call: QualityCall, decision: { permission: Permission }, created: readonly Item[]): Promise<UndoResult> {
+/** Retire (corbeille) les exécutions créées, sauf celles modifiées depuis. */
+export async function undoPreparation(call: QualityCall, created: readonly Item[]): Promise<UndoResult> {
   const out: UndoResult = { removed: [], kept: [], error: null };
-  if (decision.permission !== 'yes') return { ...out, error: NO_DELETE_RIGHT };
   for (const item of created) {
     try {
       const fresh = await call('items.get', { id: item.id });

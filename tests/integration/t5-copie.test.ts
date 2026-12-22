@@ -9,7 +9,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../src/core/contracts/method';
 import { planCopyRanks } from '../../src/core/domain/card-copy';
-import { runCardCopy, type CopyCall, type CopyPlacement, type CopyRights } from '../../src/renderer/features/projects/views/card-copy-run';
+import { runCardCopy, type CopyCall, type CopyPlacement } from '../../src/renderer/features/projects/views/card-copy-run';
 import { seedTableauLibre } from './f1a-montage';
 import { call as rawCall, relayKit, type RelayKit } from './f3-montage';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -23,7 +23,6 @@ afterEach(() => {
   kit = null;
 });
 const VIEW = 'kanban';
-const ALL: CopyRights = { readLabels: true, readChecklist: true, attachLabels: true, addEntries: true, placeCard: true, reorder: true };
 
 const callOf = (app: BackendApp): CopyCall => (m, p) => (app.call as (m: string, p: unknown) => Promise<unknown>)(m, p);
 /** `call` qui note ce qu'on lui demande et peut refuser une méthode. */
@@ -80,7 +79,7 @@ describe('copier une carte : ce qui est copié et ce qui ne l’est pas (P2)', (
     const eventsBefore = (await app.call('history.list', { projectId: project.id, limit: 300 })).length;
 
     const plan = planCopyRanks([{ id: original.id, rank: 'a1' }, { id: other.id, rank: 'a2' }], [original.id]).get(original.id)!;
-    const result = await runCardCopy(callOf(app), original, type, { viewKey: VIEW, columnId: todo.id, rank: plan }, ALL);
+    const result = await runCardCopy(callOf(app), original, type, { viewKey: VIEW, columnId: todo.id, rank: plan });
     expect(result.failures).toEqual([]);
     expect(result).toMatchObject({ placed: true, labelsTotal: 1, labelsDone: 1, entriesTotal: 3, entriesDone: 3 });
     const copy = await fresh(app, result.item!.id);
@@ -109,7 +108,7 @@ describe('copier une carte : ce qui est copié et ce qui ne l’est pas (P2)', (
     const moved = await app.call('items.transition', { id: original.id, rev: original.rev, to: next.key });
     expect(moved.state).not.toBe(original.state);
     const before = JSON.stringify([await fresh(app, original.id), rank(app, original.id)]);
-    const result = await runCardCopy(callOf(app), moved, type, null, ALL);
+    const result = await runCardCopy(callOf(app), moved, type, null);
     expect(result.failures).toEqual([]);
     const copy = await fresh(app, result.item!.id);
     expect(copy.state).toBe(original.state);
@@ -118,7 +117,7 @@ describe('copier une carte : ce qui est copié et ce qui ne l’est pas (P2)', (
   });
 });
 
-describe('copier une carte : les quatre échecs de la suite et les droits', () => {
+describe('copier une carte : les quatre échecs de la suite', () => {
   async function labelled() {
     const x = await setup();
     const original = (await x.app.call('items.create', { projectId: x.project.id, typeKey: 'action', title: 'Source' }))!;
@@ -135,7 +134,7 @@ describe('copier une carte : les quatre échecs de la suite et les droits', () =
     const { app, original, type, placement } = await labelled();
     const n = count(app);
     const s = spy(app, { 'items.create': 0 });
-    const r = await runCardCopy(s.call, original, type, placement, ALL);
+    const r = await runCardCopy(s.call, original, type, placement);
     expect(r.item).toBeNull();
     expect(r.failures).toMatchObject([{ stage: 'create', code: 'FORBIDDEN' }]);
     expect(count(app)).toBe(n);
@@ -143,49 +142,34 @@ describe('copier une carte : les quatre échecs de la suite et les droits', () =
   });
   it('rangement refusé : la carte existe, hors de sa place, la suite continue', async () => {
     const { app, original, type, placement } = await labelled();
-    const r = await runCardCopy(spy(app, { 'board.placeCard': 0 }).call, original, type, placement, ALL);
+    const r = await runCardCopy(spy(app, { 'board.placeCard': 0 }).call, original, type, placement);
     expect(r.item).not.toBeNull();
     expect(r).toMatchObject({ placed: false, labelsDone: 1, entriesDone: 3 });
     expect(r.failures.map((f) => f.stage)).toEqual(['place']);
   });
   it('étiquettes refusées : la carte existe, les cases sont posées, la phrase dit ce qui manque', async () => {
     const { app, original, type, placement } = await labelled();
-    const r = await runCardCopy(spy(app, { 'label.attach': 0 }).call, original, type, placement, ALL);
+    const r = await runCardCopy(spy(app, { 'label.attach': 0 }).call, original, type, placement);
     expect(r).toMatchObject({ placed: true, labelsDone: 0, labelsTotal: 1, entriesDone: 3 });
     expect(r.failures.map((f) => f.stage)).toEqual(['labels']);
   });
   it('cases refusées à la deuxième : deux cases sur trois, arrêt au premier refus', async () => {
     const { app, original, type, placement } = await labelled();
     const s = spy(app, { 'checklist.add': 1 });
-    const r = await runCardCopy(s.call, original, type, placement, ALL);
+    const r = await runCardCopy(s.call, original, type, placement);
     expect(r).toMatchObject({ entriesDone: 1, entriesTotal: 3 });
     expect(r.failures.map((f) => f.stage)).toEqual(['entries']);
     expect(s.seen.filter((m) => m === 'checklist.add')).toHaveLength(2);
   });
-  it('sans droit de lire la liste ni les étiquettes : aucun appel refusable, la copie n’en porte pas ; sans droit de poser : aucun appel de pose', async () => {
-    const { app, original, type, placement } = await labelled();
-    const s = spy(app);
-    const r = await runCardCopy(s.call, original, type, placement, { ...ALL, readLabels: false, readChecklist: false });
-    expect(s.seen).not.toContain('label.get');
-    expect(s.seen).not.toContain('checklist.list');
-    expect(s.seen).not.toContain('label.attach');
-    expect(s.seen).not.toContain('checklist.add');
-    expect(r.failures).toEqual([]);
-    const s2 = spy(app);
-    const r2 = await runCardCopy(s2.call, original, type, placement, { ...ALL, attachLabels: false });
-    expect(s2.seen).not.toContain('label.attach');
-    expect(r2.failures).toMatchObject([{ stage: 'labels', code: 'FORBIDDEN' }]);
-    expect(r2.entriesDone).toBe(3);
-  });
   it('colonne des cartes nouvelles : seul le rang change (items.reorder) ; sans rang calculé, la copie n’est pas rangée', async () => {
     const { app, original, type } = await labelled();
     const s = spy(app);
-    const r = await runCardCopy(s.call, original, type, { viewKey: VIEW, columnId: null, rank: 'a0' }, ALL);
+    const r = await runCardCopy(s.call, original, type, { viewKey: VIEW, columnId: null, rank: 'a0' });
     expect(r.placed).toBe(true);
     expect(s.seen).toContain('items.reorder');
     expect(s.seen).not.toContain('board.placeCard');
     const s2 = spy(app);
-    const r2 = await runCardCopy(s2.call, original, type, { viewKey: VIEW, columnId: 'x', rank: null }, ALL);
+    const r2 = await runCardCopy(s2.call, original, type, { viewKey: VIEW, columnId: 'x', rank: null });
     expect(r2.placed).toBe(false);
     expect(s2.seen).not.toContain('board.placeCard');
   });
@@ -200,7 +184,7 @@ describe('copier une carte : les quatre échecs de la suite et les droits', () =
     let ms = Number.POSITIVE_INFINITY;
     for (let k = 0; k < 3; k++) {
       const t0 = performance.now();
-      const r = await lot((c) => runCardCopy(c, original, type, placement, ALL));
+      const r = await lot((c) => runCardCopy(c, original, type, placement));
       ms = Math.min(ms, performance.now() - t0);
       expect(r.entriesDone).toBe(20);
     }
@@ -227,14 +211,14 @@ describe('copier une carte dans un projet prêté ou donné (F3B)', () => {
   it('sans accord : refus en entier, rien n’est écrit ; avec accord : la suite passe', async () => {
     const { app, seed, item, type } = await setupLent();
     const n = nItems(app);
-    const r = await runCardCopy(callOf(app), item, type, null, ALL);
+    const r = await runCardCopy(callOf(app), item, type, null);
     expect(r.item).toBeNull();
     expect(r.failures).toMatchObject([{ stage: 'create', reason: 'lent_confirmation_required' }]);
     expect(nItems(app)).toBe(n);
     // Geste d'accord (jeton du refus), puis la suite complète.
     const refused = await rawCall(app, 'items.create', { projectId: seed.projectId, typeKey: item.typeKey, title: 'x' }).then(() => null, (e: { details: { token: string } }) => e);
     await rawCall(app, 'projectfile.confirmLentWrite', { projectId: seed.projectId, token: refused!.details.token });
-    const ok = await runCardCopy(callOf(app), item, type, null, ALL);
+    const ok = await runCardCopy(callOf(app), item, type, null);
     expect(ok.failures).toEqual([]);
     expect(ok).toMatchObject({ labelsDone: 1, labelsTotal: 1 });
   });
@@ -248,7 +232,7 @@ describe('copier une carte dans un projet prêté ou donné (F3B)', () => {
       const out = await inner(m, p);
       if (m === 'items.create') kit!.paul.clock.shift(121_000); // l'accord expire entre la création et la pose
       return out;
-    }, item, type, null, ALL);
+    }, item, type, null);
     expect(r.item).not.toBeNull();
     expect(r.labelsDone).toBe(0);
     expect(r.failures).toMatchObject([{ stage: 'labels', reason: 'lent_confirmation_required' }]);

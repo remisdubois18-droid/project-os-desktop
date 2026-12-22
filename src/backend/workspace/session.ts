@@ -328,6 +328,8 @@ export class WorkspaceSession {
    */
   requireLockOwned(): void {
     if (!this.lock || this.lock.stillOwned()) return;
+    // Fermée ici, le verrou est rendu : personne n'a repris l'espace.
+    if (this.closed) throw new PosError('WORKSPACE_NOT_OPEN', 'L’Espace de travail a été fermé pendant ce geste. Rouvrez-le, puis recommencez.');
     if (!this.lockLostLogged) {
       this.lockLostLogged = true;
       logTech({ code: 'LOCK_LOST' });

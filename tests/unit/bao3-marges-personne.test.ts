@@ -127,7 +127,7 @@ describe('jours de chaque ligne (responsable, origine, mention de repli)', () =>
   const calendars: WorkcalCalendars = { team: teamData, people: [person('Paule', { rhythms: [{ from: '2000-01-01', rhythm: week([1, 2, 4, 5]) }] })], project: null };
 
   it('la personne nommée : ses jours, et l’origine le dit', () => {
-    const dd = dueDaysFrom({ calendars, readsPeople: true, me: 'moi' }, today);
+    const dd = dueDaysFrom(calendars, today);
     const r = rowDaysOf('Paule', dd, { calendar: team, origin: 'team' });
     expect(r.origin).toBe('jours de Paule');
     expect(r.mention).toBeNull();
@@ -135,34 +135,33 @@ describe('jours de chaque ligne (responsable, origine, mention de repli)', () =>
   });
 
   it('responsable vide : les jours de l’équipe, sans mention', () => {
-    const dd = dueDaysFrom({ calendars, readsPeople: true, me: 'moi' }, today);
+    const dd = dueDaysFrom(calendars, today);
     expect(rowDaysOf(null, dd, { calendar: team, origin: 'team' })).toEqual({ calendar: team, origin: 'jours de l’équipe', mention: null });
     expect(rowDaysOf('  ', dd, { calendar: team, origin: 'team' })).toEqual({ calendar: team, origin: 'jours de l’équipe', mention: null });
   });
 
   it('nom sans ligne de jours : les jours de base (comportement de calendarFor)', () => {
-    const dd = dueDaysFrom({ calendars, readsPeople: true, me: 'moi' }, today);
+    const dd = dueDaysFrom(calendars, today);
     const r = rowDaysOf('Inconnu', dd, { calendar: team, origin: 'team' });
     expect(r.origin).toBe('jours de l’équipe');
     expect(r.mention).toBeNull();
     expect(r.calendar && isWorkday(r.calendar, '2031-10-15')).toBe(true);
   });
 
-  it('compte sans workcal.people : repli sur l’équipe, avec une mention sur la ligne', () => {
-    const dd = dueDaysFrom({ calendars: { ...calendars, people: [] }, readsPeople: false, me: 'moi' }, today);
+  it('jours non lus (lecture en échec) : repli sur l’équipe, avec une mention sur la ligne', () => {
+    const dd = dueDaysFrom(null, today);
     expect(rowDaysOf('Paule', dd, { calendar: team, origin: 'team' })).toEqual({ calendar: team, origin: 'jours de l’équipe', mention: 'jours de l’équipe : jours de Paule non lus' });
-    // Jours non lus du tout (lecture en échec) : même repli.
     expect(rowDaysOf('Paule', null, { calendar: team, origin: 'team' }).mention).toBe('jours de l’équipe : jours de Paule non lus');
   });
 
   it('équipe non lue : aucun calendrier, donc aucune marge', () => {
-    const dd = dueDaysFrom({ calendars, readsPeople: true, me: 'moi' }, today);
+    const dd = dueDaysFrom(calendars, today);
     expect(rowDaysOf('Paule', dd, null).calendar).toBeNull();
   });
 
   it('projet prêté : les jours portés par le prêt (personne nommée du prêteur)', () => {
     const lent: WorkcalCalendars = { team: teamData, people: [], project: { team: teamData, people: [person('Paule', { rhythms: [{ from: '2000-01-01', rhythm: week([1, 2, 4, 5]) }] })] } };
-    const dd = dueDaysFrom({ calendars: lent, readsPeople: true, me: 'moi' }, today);
+    const dd = dueDaysFrom(lent, today);
     const r = rowDaysOf('Paule', dd, { calendar: team, origin: 'project' });
     expect(r.origin).toBe('jours du projet');
     expect(r.calendar && isWorkday(r.calendar, '2031-10-15')).toBe(false);

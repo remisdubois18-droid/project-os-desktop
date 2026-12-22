@@ -21,7 +21,7 @@ const render = (workdaysUnread: boolean) =>
       reminders: empty,
       today: '2026-11-05',
       settings: { available: true, enabled: true, frequency: 'launch' as const, hour: 9, background: false },
-      skipped: { projects: 0, failed: 0, phases: 0, ...(workdaysUnread ? { workdaysUnread: true } : {}) },
+      skipped: { failed: 0, phases: 0, ...(workdaysUnread ? { workdaysUnread: true } : {}) },
       onOpen: () => undefined,
       onSettings: () => undefined,
       settingsError: null,

@@ -23,7 +23,7 @@ import { MeetingSends } from '../../components/send-by-mail/MeetingSends';
 import { StateBadge } from '../projects/StateBadge';
 import { meetingPanels } from '../registry';
 import type { MeetingProposalSource, ProjectContext } from '../types';
-import { concernsProject, meetingProposeOffered, useRunner } from './common';
+import { concernsProject, meetingProposeOffered } from './common';
 import { ProposalDialog } from './ProposalDialog';
 import type { PassageRange } from '../../../core/meetings/proposal-source';
 import { MinutesPanel } from './MinutesPanel';
@@ -32,6 +32,7 @@ import { requestPassage } from './SpokenText';
 import { PreparationPanel } from './PreparationPanel';
 import { ReviewPanel } from './ReviewPanel';
 import { SessionPanel } from './SessionPanel';
+import { useRunner } from '../../components/use-runner';
 
 type Step = 'preparation' | 'session' | 'review' | 'minutes';
 
@@ -183,10 +184,9 @@ export function MeetingContent({
   const meetingId = m.id;
   const pending = d.proposals.filter((p) => p.proposal.status === 'pending').length;
   const panels = meetingPanels();
-  // Mandat D-288, atelier (S16) : geste « Proposer » offert aux panneaux (synthèse d'un sondage) ; rien sans le droit de proposer,
-  // sur une réunion non modifiable ou sans type proposable (chaque panneau cache son geste si aucune de ses natures n'est offerte).
+  // Geste « Proposer » offert aux panneaux (synthèse d'un sondage) : rien sur une réunion non modifiable ou sans type proposable.
   const [proposing, setProposing] = useState<MeetingProposalSource | null>(null);
-  const propose = meetingProposeOffered({ permission: 'yes', editable: d.editable.content, def: ctx.method.definition }) ? setProposing : undefined;
+  const propose = meetingProposeOffered({ editable: d.editable.content, def: ctx.method.definition }) ? setProposing : undefined;
   const suggestHeld = d.minutesVersions.length > 0 && (d.category === 'todo' || d.category === 'active' || d.category === null) && d.editable.content;
   // Mandat D-288, r2-source (RD-3c) : « Lire le passage » d'une proposition ouvre le texte parlé au passage, onglet « Compte rendu ».
   const readPassage = (recordingId: string, range: PassageRange) => {

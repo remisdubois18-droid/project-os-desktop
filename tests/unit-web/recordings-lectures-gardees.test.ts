@@ -1,7 +1,7 @@
 /**
  * Lectures des écrans de réunion et de l'onglet « Assistants » (chantier M ; MC82-M-2, M-4 ; MC83-M-1, M-2), espace
  * individuel (D-313 : tout est permis). Client de l'API simulé, essai déterministe :
- * - fonctions de lecture : chaque méthode est lue ; refus du noyau (`FORBIDDEN`) → `null` ;
+ * - fonctions de lecture : chaque méthode est lue ;
  * - emploi par les panneaux : chaque panneau lit pour l'identifiant de son projet.
  * (Fichier nommé `recordings-*` : seul motif d'essai `unit-web` attribué à M ; il couvre aussi les lectures des
  * fournisseurs montrées dans l'écran de réunion.)
@@ -12,23 +12,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const GUARDED = ['recordings.meeting', 'proposals.list', 'providers.runs', 'providers.list', 'items.list'];
 const calls: { method: string; params: unknown }[] = [];
-let forbid: string[] = [];
-
-class FakeApiError extends Error {
-  constructor(
-    readonly code: string,
-    message: string,
-  ) {
-    super(message);
-  }
-}
 
 vi.mock('../../src/renderer/api/client', async () => ({
-  ApiError: FakeApiError,
+  ApiError: class extends Error {},
   toApiError: (e: unknown) => e,
   call: vi.fn(async (method: string, params?: unknown) => {
     calls.push({ method, params });
-    if (forbid.includes(method)) throw new FakeApiError('FORBIDDEN', 'Refusé');
     if (GUARDED.includes(method)) return method === 'recordings.meeting' ? { captures: [], recordings: [], consents: [], recordingConsent: null } : [];
     throw new Error(`appel inattendu : ${method}`);
   }),
@@ -47,7 +36,6 @@ vi.mock('../../src/renderer/api/hooks', () => ({
 }));
 
 const { assistantsReads } = await import('../../src/renderer/features/providers/reads');
-const { meetingRecordingRead } = await import('../../src/renderer/features/recordings/reads');
 const { MeetingRecordingPanel } = await import('../../src/renderer/features/recordings/MeetingRecordingPanel');
 const { MeetingProposalsPanel } = await import('../../src/renderer/features/providers/MeetingProposalsPanel');
 const { AssistantsTab } = await import('../../src/renderer/features/providers/AssistantsTab');
@@ -60,7 +48,6 @@ const meetingCtx = { project: projectCtx, meetingId: 'reunion-1', category: null
 
 beforeEach(() => {
   calls.length = 0;
-  forbid = [];
   query.results = [];
   query.index = 0;
   query.pending = [];
@@ -77,7 +64,6 @@ async function renderTwice(element: Parameters<typeof renderToStaticMarkup>[0]):
 describe('fonctions de lecture (MC82-M-2, MC83-M-1)', () => {
   const all = () =>
     Promise.all([
-      meetingRecordingRead('m1', 'p1'),
       assistantsReads.proposals('p1'),
       assistantsReads.runs('p1'),
       assistantsReads.configs(),
@@ -85,18 +71,8 @@ describe('fonctions de lecture (MC82-M-2, MC83-M-1)', () => {
     ]);
 
   it('chaque méthode est appelée une fois', async () => {
-    expect((await all()).every((x) => x !== null)).toBe(true);
-    expect(methods().filter((m) => GUARDED.includes(m)).sort()).toEqual([...GUARDED].sort());
-  });
-
-  it('`recordings.meeting` : lecture faite', async () => {
-    expect(await meetingRecordingRead('m1', 'p1')).not.toBeNull();
-    expect(methods()).toContain('recordings.meeting');
-  });
-
-  it('`recordings.meeting` refusé par le noyau (`FORBIDDEN`) : null, sans erreur', async () => {
-    forbid = ['recordings.meeting'];
-    expect(await meetingRecordingRead('m1', 'p1')).toBeNull();
+    await all();
+    expect(methods().sort()).toEqual(GUARDED.filter((m) => m !== 'recordings.meeting').sort());
   });
 });
 
@@ -125,13 +101,6 @@ describe('rendu selon la lecture (MC84-M-1)', () => {
     expect(html).toContain('data-recording-panel="reunion-1"');
     expect(html).toContain('Aucun accord d’enregistrement en vigueur');
     expect(html).not.toContain('data-unreadable');
-  });
-
-  it('refus du noyau (`FORBIDDEN`) : même texte, sans bandeau d’erreur', async () => {
-    forbid = ['recordings.meeting'];
-    const html = await renderTwice(createElement(MeetingRecordingPanel, { ctx: meetingCtx as never }));
-    expect(html).toContain('data-unreadable="recordings"');
-    expect(html).not.toContain('role="alert"');
   });
 
   it('onglet « Assistants » : listes vides dites vides', async () => {

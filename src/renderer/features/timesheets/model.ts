@@ -154,23 +154,11 @@ export function cancelledVarianceText(rows: readonly Pick<TimesheetSummaryRow, '
 /** Les trois mots du pied du tableau (D-264, question 11) : prévu total, réalisé, reste. */
 export const FOOTER_WORDS = { planned: 'charge totale', actual: 'charge réalisée', remaining: 'charge restante' } as const;
 
-/** Droit de saisir ses temps passé à `entryAccess` (toujours « yes » en V1 sans comptes ni droits, D-313). */
-export type EntryPermission = 'yes' | 'partial' | 'no';
-
 export const READ_ONLY_PROJECT = 'Ce projet ne se modifie plus : les temps se consultent, ils ne se saisissent pas.';
-export const READ_ONLY_ACCOUNT =
-  'Votre rôle permet de lire les temps de ce projet, pas d’en saisir : la saisie revient aux comptes dont un rôle porte le droit « Saisir ses propres temps passés » dans ce projet.';
 
-/**
- * La grille offre-t-elle la saisie ? Seulement si le projet se modifie **et** si le compte tient, sans condition, le droit de saisir ses
- * temps dans ce projet (réponses du propriétaire — D-260 : un Observateur lit, il ne saisit pas ; D-261 : un Valideur saisit les siens,
- * sans modifier les éléments : le droit est nommé, il ne se déduit pas de l'écriture des éléments). Sinon : lecture seule, et la
- * raison à dire (celle du projet d'abord : elle vaut pour tous les comptes).
- */
-export function entryAccess(input: { projectWritable: boolean; permission: EntryPermission }): { editable: boolean; reason: string | null } {
-  if (!input.projectWritable) return { editable: false, reason: READ_ONLY_PROJECT };
-  if (input.permission !== 'yes') return { editable: false, reason: READ_ONLY_ACCOUNT };
-  return { editable: true, reason: null };
+/** La grille offre-t-elle la saisie ? Seulement si le projet se modifie ; sinon lecture seule, et la raison à dire. */
+export function entryAccess(projectWritable: boolean): { editable: boolean; reason: string | null } {
+  return projectWritable ? { editable: true, reason: null } : { editable: false, reason: READ_ONLY_PROJECT };
 }
 
 /**
@@ -206,8 +194,6 @@ export function minePlannedText(planned: number, format: (n: number) => string):
 /* Étape 3 (D-274) — partagé par l'onglet « Temps » et la feuille de la semaine tous projets (déplacé de `TimesheetTab.tsx`, inchangé). */
 
 export const DAY_SHORT = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
-export const NO_PERSON_TEAM =
-  'Votre compte n’est rattaché à aucune personne de la liste des personnes : demandez ce rattachement à un responsable (liste des personnes, ouverte depuis la rubrique « Charge ») pour saisir vos temps. Aucune personne n’est créée automatiquement.';
 
 /** Calendrier de la personne affichée : jours notés sous son nom, sinon sous une de ses autres écritures ; `null` : jours non lus. */
 export function calendarOf(calendars: WorkcalCalendars | null, week: Pick<TimesheetWeek, 'person' | 'personAliases'>): WorkCalendar | null {

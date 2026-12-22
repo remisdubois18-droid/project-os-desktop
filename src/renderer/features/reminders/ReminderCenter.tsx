@@ -1,7 +1,7 @@
 /**
  * Centre de notifications (A4, UC-15) : bouton « Rappels » avec le nombre, panneau « Rappels du jour » (retards, jalons,
- * réunions, échéances proches, décisions) et réglages des rappels de ce poste. Il ne fait que lire : aucune écriture au
- * nom d'un compte ; seuls les réglages du poste s'écrivent (`shell.setReminderSettings`). Pas d'acquittement ni de report :
+ * réunions, échéances proches, décisions) et réglages des rappels de ce poste. Il ne fait que lire : seuls les
+ * réglages du poste s'écrivent (`shell.setReminderSettings`). Pas d'acquittement ni de report :
  * la liste du jour est recalculée à chaque lecture, au changement de données et à minuit.
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';

@@ -1,8 +1,7 @@
 /**
  * BAO-11, étape 2 — « Marquer revu » par le vrai client de l'interface contre une application réelle (pont d'essai) :
- * un seul `items.update` (dernière revue = aujourd'hui, prochaine = date choisie), inscrit à l'historique de l'élément ;
- * sans droit de modifier, le droit lu sans trace dit « non » et rien n'est appelé (aucun refus au Journal). Le calendrier
- * des revues est lu sous le compte décidé.
+ * un seul `items.update` (dernière revue = aujourd'hui, prochaine = date choisie), inscrit à l'historique de l'élément.
+ * Le calendrier des revues est celui de l'équipe ou de la personne.
  */
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -17,7 +16,6 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 const RUNTIME = { client: '../../src/renderer/api/client', data: '../../src/renderer/features/raid/raid-data' };
 type Data = {
   markReviewed(item: { id: string; rev: number }, fields: Record<string, string>): Promise<void>;
-  canWrite(method: string, projectId: string): Promise<boolean>;
   loadReviewCalendar(projectId: string, today: string): Promise<{ calOf: (w: string | null) => unknown; originOf: (w: string | null) => string } | null>;
 };
 let data: Data;
@@ -67,7 +65,6 @@ describe('« Marquer revu »', () => {
     const r = await app.call('items.create', { projectId, typeKey: 'risque', title: 'Retard', fields: { probabilite: 'probable', impact: 'fort', prochaine_revue: '2026-11-10' } });
     const before = computeRiskReviews(def, resolveRaidConfig(def).config, resolveRisksConfig(def).config, [r], TODAY, null);
     expect(before.rows[0]).toMatchObject({ status: 'late', next: '2026-11-10', last: null });
-    expect(await data.canWrite('items.update', projectId)).toBe(true);
     sent.length = 0;
     const patch = markReviewedFields(REVIEW, TODAY, '2026-12-19');
     expect(patch.ok).toBe(true);

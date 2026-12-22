@@ -136,12 +136,12 @@ test('activité : écritures appliquées sans confirmation signalées ; rien pou
   await expect(planned).toContainText('1 écriture appliquée sans confirmation');
   await expect(planned).toContainText('par l’exécution du');
   await expect(planned).toContainText('Action replanifiée par l’extension');
-  // Compte rendu complet dans la ligne de l'activité (LN5-1) : objet (référence et titre lus sous le compte), rappel avec
+  // Compte rendu complet dans la ligne de l'activité (LN5-1) : objet (référence et titre lus à l’ouverture), rappel avec
   // l'origine, lien vers l'historique du projet ; aucun pour l'exécution qui n'a rien appliqué.
   await expect(rows.nth(2).getByRole('group')).toHaveCount(0);
   const notice = rows.nth(3).getByRole('group', { name: 'Écritures appliquées sans confirmation' });
   await expect(notice).toContainText('1 écriture appliquée sans confirmation');
-  // Titre lu sous le compte à l'ouverture : l'objet porte aujourd'hui le titre de la planifiée.
+  // Titre lu à l’ouverture : l'objet porte aujourd'hui le titre de la planifiée.
   await expect(notice).toContainText('Action replanifiée par l’extension');
   await expect(notice).toContainText('(modifié)');
   // SEC-G-1 : extension sans accord réseau — aucun rappel « accès au réseau ».

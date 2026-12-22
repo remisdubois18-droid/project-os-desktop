@@ -29,16 +29,14 @@ beforeEach(() => {
 });
 
 describe('BAO-17 — chargement', () => {
-  it('une lecture, notes modifiables seulement pour un projet actif lu et permis', async () => {
+  it('une lecture, notes modifiables seulement pour un projet actif', async () => {
     net.rows = [
       { projectId: 'p-a', status: 'active', state: 'complete' },
       { projectId: 'p-c', status: 'closed', state: 'complete' },
-      { projectId: 'p-n', status: 'active', state: 'not_read' },
     ];
     const v = await loadPriorities(false);
     expect(reads()).toEqual(['portfolio.priorities']);
-    expect(v?.canEditCriteria).toBe(true);
-    expect([...v!.writable]).toEqual(['p-a']);
+    expect([...v.writable]).toEqual(['p-a']);
     await loadRoadmap('2026-11-19', false);
     expect(reads()).toEqual(['portfolio.priorities', 'portfolio.roadmap']);
   });

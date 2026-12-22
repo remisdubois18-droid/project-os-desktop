@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { ButtonSpec } from '../../src/core/domain/automation-steps';
 import { computeCockpit } from '../../src/core/domain/cockpit';
-import { ALL, press, saveButton, setup, TODAY } from './t11-exec-montage';
+import { press, saveButton, setup, TODAY } from './t11-exec-montage';
 import type { TestEnv } from '../helpers/backend';
 
 let env: TestEnv | undefined;
@@ -88,8 +88,8 @@ describe('T11a : les boutons ne font pas avancer le projet', () => {
     if (!view) return; // la méthode fournie n'a pas de vue Kanban : rien à prouver ici (le noyau des gestes refuse déjà la carte à étapes, voir t11-gestes)
     const card = (await w.app.call('items.create', { projectId: fixed.id, typeKey: view.typeKeys[0]!, title: 'Carte à étapes', fields: {} }))!;
     const { readButtonContext, previewOf } = await import('../../src/renderer/features/projects/views/automation-run');
-    const ctx = await readButtonContext((m, p) => (w.app.call as (m: string, p: unknown) => Promise<unknown>)(m, p), { projectId: fixed.id, viewKey: view.key, def, me: 'Moi', read: { labels: true, done: true, templates: true } });
-    const plan = previewOf(ctx, { target: { kind: 'card' }, steps: [{ kind: 'done', done: true }] }, card.id, ALL, TODAY);
+    const ctx = await readButtonContext((m, p) => (w.app.call as (m: string, p: unknown) => Promise<unknown>)(m, p), { projectId: fixed.id, viewKey: view.key, def, me: 'Moi' });
+    const plan = previewOf(ctx, { target: { kind: 'card' }, steps: [{ kind: 'done', done: true }] }, card.id, TODAY);
     expect(plan.willDo).toEqual([]);
     expect(plan.notTouched[0]?.why).toBe('la carte suit les statuts de la méthode');
   }, 300_000);
@@ -127,7 +127,6 @@ describe('T11a : les boutons ne font pas avancer le projet', () => {
       rule: { unit: 'month', every: 1, anchorDay: 10 },
       today: TODAY,
       station: 'poste-essai',
-      rights: { readLabels: true, readChecklist: true, attachLabels: true, addEntries: true, addLists: true, placeCard: true, reorder: true, create: true, archive: true, press: true },
     });
     expect(r).toMatchObject({ status: 'done', archived: true, nextDue: '2026-04-10' });
     const after = await w.app.call('items.list', { projectId: w.projectId });
@@ -155,7 +154,6 @@ describe('T11a : les boutons ne font pas avancer le projet', () => {
       repeats: st.cardRepeats,
       today: '2026-11-18',
       station: 'poste-essai',
-      rights: { create: true, placeCard: true, readLabels: true, attachLabels: true, addEntries: true, edit: true, press: true },
     });
     expect(r.created).toHaveLength(1);
     const after = await w.app.call('items.list', { projectId: w.projectId });

@@ -51,7 +51,7 @@ const PRESENTS = [
 const noop = () => undefined;
 const card = (over: Partial<Parameters<typeof panel.MeetingSurveyCard>[0]>) =>
   renderToStaticMarkup(
-    createElement(panel.MeetingSurveyCard, { survey: entry({}), presents: PRESENTS, canWrite: true, canReadResponses: true, minutes: 'hidden', onEnter: noop, onAdd: noop, ...over }),
+    createElement(panel.MeetingSurveyCard, { survey: entry({}), presents: PRESENTS, editable: true, minutes: 'hidden', onEnter: noop, onAdd: noop, ...over }),
   );
 
 describe('SONDAGES-REUNIONS — panneau inscrit', () => {
@@ -66,20 +66,13 @@ describe('SONDAGES-REUNIONS — panneau inscrit', () => {
 });
 
 describe('SONDAGES-REUNIONS — présents proposés (sondage nominatif seulement)', () => {
-  it('nominatif, avec le droit de lire les réponses : chaque présent, « a répondu » ou « pas encore », et la saisie proposée', () => {
+  it('nominatif : chaque présent, « a répondu » ou « pas encore », et la saisie proposée', () => {
     const html = card({});
     expect(html).toContain('Ana Présente');
     expect(html).toContain('Bo Présent');
     expect(html).toMatch(/Ana Présente[\s\S]*?a répondu[\s\S]*?Bo Présent[\s\S]*?pas encore/);
     expect((html.match(/data-survey-present=/g) ?? []).length).toBe(2);
     expect(html).toContain('Saisir sa réponse');
-  });
-
-  it('nominatif, sans le droit de lire les réponses une à une : aucune liste, aucun nom', () => {
-    const html = card({ canReadResponses: false, canWrite: false });
-    for (const needle of ['Ana Présente', 'Bo Présent', 'a répondu', 'pas encore', 'data-survey-present']) expect(html, needle).not.toContain(needle);
-    // Même si le droit d'écrire était dit acquis par erreur : la liste suit le droit de lire les réponses.
-    expect(card({ canReadResponses: false, canWrite: true })).not.toMatch(/Ana Présente|Bo Présent|a répondu|pas encore/);
   });
 
   it('nominatif clos ou en brouillon : la liste reste lisible, la saisie n’est plus proposée', () => {
@@ -104,17 +97,14 @@ describe('SONDAGES-REUNIONS — présents proposés (sondage nominatif seulement
 
 describe('SONDAGES-REUNIONS — bouton « Ajouter la synthèse au compte rendu »', () => {
   const gate = (over: Partial<Parameters<typeof panel.minutesGate>[0]>) =>
-    panel.minutesGate({ survey: entry({ state: 'closed' }), hasDraft: true, canSaveDraft: true, canReadResponses: true, editable: true, ...over });
+    panel.minutesGate({ survey: entry({ state: 'closed' }), hasDraft: true, editable: true, ...over });
 
-  it('sondage clos seulement ; droit d’enregistrer le brouillon ; nominatif : droit de lire les réponses ; réunion modifiable', () => {
+  it('sondage clos seulement ; réunion modifiable', () => {
     expect(gate({})).toBe('ready');
     expect(gate({ survey: entry({ state: 'open' }) })).toBe('hidden');
     expect(gate({ survey: entry({ state: 'draft' }) })).toBe('hidden');
-    expect(gate({ canSaveDraft: false })).toBe('hidden');
     expect(gate({ editable: false })).toBe('hidden');
-    expect(gate({ canReadResponses: false })).toBe('hidden');
-    // Anonyme : la synthèse figée suffit, le droit de lire des réponses nominatives n'entre pas en jeu.
-    expect(gate({ survey: entry({ state: 'closed', mode: 'anonymous' }), canReadResponses: false })).toBe('ready');
+    expect(gate({ survey: entry({ state: 'closed', mode: 'anonymous' }) })).toBe('ready');
     expect(gate({ survey: entry({ state: 'open', mode: 'anonymous' }) })).toBe('hidden');
     expect(gate({ hasDraft: false })).toBe('no-draft');
   });

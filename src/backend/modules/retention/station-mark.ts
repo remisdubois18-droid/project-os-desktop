@@ -4,11 +4,11 @@
  * autre poste n'a pas la bonne : ses annonces, devenues vieilles, sont oubliées, et tout le délai de prévenance recommence. Fichier
  * absent ou illisible : même effet, jamais un effacement de trop.
  */
-import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import { writePrivateFileDurable } from '../../util/files';
+import { sha256 } from '../../util/hash';
 
 const fileSchema = z.object({ version: z.literal(1), workspaces: z.record(z.string(), z.string()), days: z.record(z.string(), z.object({ last: z.string(), before: z.string().nullable() })).optional() });
 type Marks = z.infer<typeof fileSchema>;
@@ -21,7 +21,7 @@ export class StationMarks {
 
   /** Un espace sur ce poste : son identifiant **et** son dossier (chemin haché, jamais écrit en clair). */
   private key(workspaceId: string, directory: string): string {
-    return createHash('sha256').update(`${workspaceId}\u0000${realpathSync(directory)}`).digest('hex');
+    return sha256(`${workspaceId}\u0000${realpathSync(directory)}`);
   }
 
   private load(): Marks {

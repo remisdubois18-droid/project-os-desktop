@@ -15,7 +15,7 @@ import { boardMenuEntries } from '../../src/core/domain/board-menu';
 import { KanbanAddColumn } from '../../src/renderer/features/projects/views/KanbanAddColumn';
 import { KanbanColumnsPanel } from '../../src/renderer/features/projects/views/KanbanColumnsPanel';
 import { KanbanModeNote } from '../../src/renderer/features/projects/views/KanbanModeNote';
-import { boardAccess, buildColumns, stepMention } from '../../src/renderer/features/projects/views/use-board-state';
+import { buildColumns, stepMention } from '../../src/renderer/features/projects/views/use-board-state';
 
 const workflow: WorkflowDef = {
   key: 'action',
@@ -32,27 +32,10 @@ const item = (id: string, ref: string, state: string | null, rank = ''): Item =>
 const INTERNAL = /(?<![\p{L}\p{N}])(?:workflows?|transitions?|rangs?|revs?|dérogations?|clés?|identifiants?|builtin)(?![\p{L}\p{N}])|\(s\)/iu;
 const noInternal = (html: string) => expect(html.replace(/<[^>]+>/g, ' ')).not.toMatch(INTERNAL);
 
-describe('droits et mode (fonction pure)', () => {
-  it('un compte qui lit tout et peut régler : lecture et réglage', () => {
-    expect(boardAccess({ readOnly: false, read: 'yes', arrange: 'yes' })).toEqual({ limited: false, canArrange: true });
-  });
-  it('copie partielle ou projet non actif (lecture seule) : jamais de réglage', () => {
-    expect(boardAccess({ readOnly: true, read: 'yes', arrange: 'yes' })).toEqual({ limited: false, canArrange: false });
-  });
-  it('compte sans le droit de régler : lecture sans réglage', () => {
-    expect(boardAccess({ readOnly: false, read: 'yes', arrange: 'no' })).toEqual({ limited: false, canArrange: false });
-    expect(boardAccess({ readOnly: false, read: 'yes', arrange: 'partial' })).toEqual({ limited: false, canArrange: false });
-  });
-  it('lecture limitée (droit partiel ou refusé) : repli, jamais de réglage', () => {
-    expect(boardAccess({ readOnly: false, read: 'partial', arrange: 'yes' })).toEqual({ limited: true, canArrange: false });
-    expect(boardAccess({ readOnly: false, read: 'no', arrange: 'yes' })).toEqual({ limited: true, canArrange: false });
-  });
-});
-
 describe('colonnes affichées (fonction pure)', () => {
   const cards = [item('1', 'A-1', 'a_faire', '0001'), item('2', 'A-2', 'en_cours', '0002'), item('3', 'A-3', 'annulee', '0003'), item('4', 'A-4', 'a_faire', '0004')];
   it('tableau à étapes sans colonne lue : plus de colonnes = étapes ; la colonne provisoire « Cartes » (contraire de l’ancien mode fixe)', () => {
-    const r = buildColumns({ mode: 'fixed', workflow, items: cards, board: { projectId: 'p', viewKey: 'kanban', mode: 'free', columns: [], placements: [], display: [] }, limited: false });
+    const r = buildColumns({ mode: 'fixed', workflow, items: cards, board: { projectId: 'p', viewKey: 'kanban', mode: 'free', columns: [], placements: [], display: [] } });
     expect(r.columns.map((c) => [c.key, c.label, c.cards.length])).toEqual([[PROVISIONAL_COLUMN_ID, 'Cartes', 4]]);
   });
   it('réglages d’affichage stockés (nom, masquage, regroupement) : ignorés (contraire de l’ancien « renommé, masqué, déplacé »)', () => {
@@ -60,16 +43,15 @@ describe('colonnes affichées (fonction pure)', () => {
       projectId: 'p', viewKey: 'kanban', mode: 'free', columns: [{ id: 'k', label: 'Mon tableau', rank: 'G' }], placements: [],
       display: [{ stateKey: 'en_cours', label: 'Je m’en occupe', hidden: false, rank: null, mergedInto: null }, { stateKey: 'annulee', label: null, hidden: true, rank: null, mergedInto: 'terminee' }],
     };
-    const r = buildColumns({ mode: 'fixed', workflow, items: cards, board, limited: false });
+    const r = buildColumns({ mode: 'fixed', workflow, items: cards, board });
     expect(r.columns.map((c) => c.label)).toEqual(['Mon tableau']);
     expect(r.columns[0]!.cards).toHaveLength(4);
   });
-  it('lecture limitée : le repli, les colonnes de la méthode sans réglage, l’organisation lue n’est pas montrée', () => {
-    const board: BoardState = { projectId: 'p', viewKey: 'kanban', mode: 'free', columns: [{ id: 'k', label: 'Secret', rank: 'G' }], placements: [], display: [{ stateKey: 'annulee', label: 'Secret', hidden: true, rank: null, mergedInto: null }] };
-    const r = buildColumns({ mode: 'fixed', workflow, items: cards, board, limited: true });
+  it('tableau non lu (copie partielle) : le repli, les colonnes de la méthode sans réglage', () => {
+    const r = buildColumns({ mode: 'fixed', workflow, items: cards, board: null });
     expect(r.columns.map((c) => c.label)).toEqual(['À faire', 'En cours', 'Terminée', 'Annulée']);
   });
-  it('mode libre : colonnes par rang, cartes sans placement dans la première, colonne provisoire sans colonne ni droit de lecture', () => {
+  it('mode libre : colonnes par rang, cartes sans placement dans la première, colonne provisoire sans colonne ou tableau non lu', () => {
     const free = (ids: string[]) => ids.map((i) => item(i, `C-${i}`, null, `00${i}`));
     const board: BoardState = {
       projectId: 'p', viewKey: 'kanban', mode: 'free',
@@ -77,21 +59,21 @@ describe('colonnes affichées (fonction pure)', () => {
       placements: [{ itemId: '2', columnId: 'b' }],
       display: [],
     };
-    const r = buildColumns({ mode: 'free', workflow: null, items: free(['1', '2', '3']), board, limited: false });
+    const r = buildColumns({ mode: 'free', workflow: null, items: free(['1', '2', '3']), board });
     expect(r.columns.map((c) => [c.key, c.label, c.cards.map((x) => x.id)])).toEqual([['a', 'À faire', ['1', '3']], ['b', 'Fait', ['2']]]);
-    const empty = buildColumns({ mode: 'free', workflow: null, items: free(['1', '2']), board: { ...board, columns: [], placements: [] }, limited: false });
+    const empty = buildColumns({ mode: 'free', workflow: null, items: free(['1', '2']), board: { ...board, columns: [], placements: [] } });
     expect(empty.columns).toHaveLength(1);
     expect(empty.columns[0]).toMatchObject({ key: PROVISIONAL_COLUMN_ID, label: 'Cartes', provisional: true });
     expect(empty.columns[0]!.cards).toHaveLength(2);
-    const limited = buildColumns({ mode: 'free', workflow: null, items: free(['1', '2']), board, limited: true });
-    expect(limited.columns).toHaveLength(1);
-    expect(limited.columns[0]).toMatchObject({ provisional: true });
-    expect(limited.columns[0]!.cards).toHaveLength(2);
+    const unread = buildColumns({ mode: 'free', workflow: null, items: free(['1', '2']), board: null });
+    expect(unread.columns).toHaveLength(1);
+    expect(unread.columns[0]).toMatchObject({ provisional: true });
+    expect(unread.columns[0]!.cards).toHaveLength(2);
   });
 });
 
 describe('ligne du tableau (ex-bandeau du mode)', () => {
-  const base = { methodName: 'Méthode simple', limited: false };
+  const base = { methodName: 'Méthode simple', copy: false };
   const noColumnsEntry = () => expect(boardMenuEntries({ status: 'active', copy: false, canColumns: false, canLabels: true, canClose: true, canReopen: false })).not.toContain('columns');
   it('ligne unique, « Pourquoi ? » replié ; « Colonnes… » est une entrée du menu du tableau (TL2) (contraire de « Ces colonnes sont les étapes de votre méthode »)', () => {
     const html = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true }));
@@ -117,15 +99,15 @@ describe('ligne du tableau (ex-bandeau du mode)', () => {
     expect(html).not.toMatch(/passer en libre|mode libre|mode fixe|Tableau libre/i);
     noInternal(html);
   });
-  it('sans le droit de régler (copie, projet non actif, rôle) : aucune commande de réglage, la ligne de lecture reste', () => {
+  it('sans réglage possible (copie, projet non actif) : aucune commande de réglage, la ligne de lecture reste', () => {
     const html = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true }));
     expect(html).not.toContain('data-testid="kanban-columns-open"');
-    noColumnsEntry(); // TL2 : la porte est l'entrée « Colonnes… » du menu du tableau, absente sans le droit
+    noColumnsEntry(); // TL2 : la porte est l'entrée « Colonnes… » du menu du tableau, absente alors
     expect(html).toContain('Vos colonnes : à votre idée.');
   });
-  it('lecture limitée : la phrase de repli en lecture seule, aucune commande de réglage', () => {
-    const steps = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true, limited: true }));
-    expect(steps).toContain('Vous voyez ici les cartes rangées selon leurs statuts, en lecture seule');
+  it('copie partielle : la phrase de repli en lecture seule, aucune commande de réglage', () => {
+    const steps = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true, copy: true }));
+    expect(steps).toContain('Cette copie ne montre pas les colonnes du tableau : les cartes sont rangées selon leurs statuts, en lecture seule.');
     expect(steps).not.toContain('data-testid="kanban-columns-open"');
     noInternal(steps);
   });
@@ -242,12 +224,12 @@ describe('étape 6 — fenêtre « Colonnes » d’un tableau sans étapes', () 
   });
 });
 
-describe('étape 6 — ligne du tableau en lecture limitée, cartes sans étapes', () => {
-  it('lecture limitée : colonne provisoire, phrase de repli, aucune commande', () => {
+describe('étape 6 — ligne du tableau d’une copie partielle, cartes sans étapes', () => {
+  it('copie partielle : colonne provisoire, phrase de repli, aucune commande', () => {
     const out = renderToStaticMarkup(
-      createElement(KanbanModeNote, { steps: false, methodName: 'Tableau libre', limited: true }),
+      createElement(KanbanModeNote, { steps: false, methodName: 'Tableau libre', copy: true }),
     );
-    expect(out).toContain('Les colonnes de ce tableau ne vous sont pas montrées : toutes les cartes que vous pouvez lire sont rangées ici.');
+    expect(out).toContain('Cette copie ne montre pas les colonnes du tableau : toutes ses cartes sont rangées ici.');
     expect(out).not.toContain('data-testid="kanban-columns-open"');
   });
 });
@@ -261,11 +243,11 @@ describe('étape 7 — regrouper n’existe plus (K-LIBRE)', () => {
       placements: [{ itemId: '1', columnId: 'k2' }, { itemId: '2', columnId: 'k3' }],
       display: [{ stateKey: 'annulee', label: null, hidden: false, rank: null, mergedInto: 'terminee' }],
     };
-    const r = buildColumns({ mode: 'fixed', workflow, items: cards, board, limited: false });
+    const r = buildColumns({ mode: 'fixed', workflow, items: cards, board });
     expect(r.columns.map((c) => [c.label, c.cards.map((x) => x.ref)])).toEqual([['À faire', ['A-3']], ['Terminée', ['A-1']], ['Annulée', ['A-2']]]);
   });
   it('chaque carte garde son étape visible, en texte seul ; une carte sans étape ne porte aucune mention', () => {
-    const r = buildColumns({ mode: 'fixed', workflow, items: cards, board: null, limited: true });
+    const r = buildColumns({ mode: 'fixed', workflow, items: cards, board: null });
     expect(stepMention(cards[0]!, r.stateLabels)).toBe('Statut « Terminée »');
     expect(stepMention(cards[1]!, r.stateLabels)).toBe('Statut « Annulée »');
     expect(stepMention({ state: null }, r.stateLabels)).toBeNull();

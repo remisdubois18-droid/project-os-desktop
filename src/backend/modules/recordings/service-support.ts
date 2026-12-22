@@ -1,7 +1,6 @@
 /**
  * Enregistrements — constantes, lignes de la base et aides sans état partagées par les couches du service (`service.ts`, US-053).
  */
-import { createHash } from 'node:crypto';
 import { rmSync, statSync } from 'node:fs';
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { CaptureMimeType, CaptureStatus, RetentionRule } from '../../../core/contracts/api/recordings';
@@ -9,6 +8,7 @@ import { PosError } from '../../../core/contracts/errors';
 import { UUID_PATTERN } from '../../../core/domain/ids';
 import type { MediaGate } from '../../app/media-gate';
 import { PARTIAL_SUFFIX, publishWithoutReplace } from '../../util/files';
+import { sha256 } from '../../util/hash';
 
 
 export const RECORDING_ENTITY = 'recording';
@@ -165,7 +165,7 @@ export const CAPTURE_SIGNATURES: Record<CaptureMimeType, readonly number[]> = {
  * Empreinte d'un jeton d'accord d'envoi, liée au compte qui l'a émis (M2R2-K-4) : présenté sous un autre compte, le
  * jeton ne correspond à aucun accord (refus, rien n'est envoyé). Seule l'empreinte est gardée.
  */
-export const tokenHash = (token: string, actorId: string) => createHash('sha256').update(`${actorId}\u0000${token}`).digest('hex');
+export const tokenHash = (token: string, actorId: string) => sha256(`${actorId}\u0000${token}`);
 
 /**
  * Liste fermée des causes d'arrêt ou de refus d'un envoi (données des traces `discarded` et `failed`) : aucune donnée

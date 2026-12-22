@@ -26,15 +26,13 @@ const TYPES = [
   { key: 'action', label: 'Action' },
   { key: 'risque', label: 'Risque' },
 ];
-const render = () => renderToStaticMarkup(createElement(CreateItemGroup, { projectId: 'p1', primaryType: TYPES[0]!, creatable: TYPES, onCreate: () => undefined }));
+const render = () => renderToStaticMarkup(createElement(CreateItemGroup, { primaryType: TYPES[0]!, creatable: TYPES, onCreate: () => undefined }));
 
-describe('bouton et menu de création selon le droit de créer (n° 27)', () => {
-  it('bouton et menu, aucune note', () => {
+describe('bouton et menu de création (n° 27)', () => {
+  it('bouton et menu montrés', () => {
     const html = render();
     expect(html).toContain('>+ Action<');
     expect(html).toContain('créer un autre type d’élément');
-    expect(html).not.toContain('data-create-right-note');
-    expect(html).not.toContain('data-create-right="no"');
   });
 
   it('aucun droit lu (V1 locale sans droits, D-428) ; la page l’emploie à la place de l’ancien bouton', () => {

@@ -693,7 +693,7 @@ lève le verrou. Après la fusion de deux personnes, les visas suivent la person
 des temps de l’autre personne perd son visa. Effacer les temps d’une personne retirée efface aussi ses visas.
 **Limites** : réglage et visas sont **propres à ce poste**, comme les temps — le viseur ne vise que les temps saisis sur son poste.
 
-**Prévu, réalisé, reste à faire, écart.** Le tableau du bas donne, pour chaque élément que vous lisez :
+**Prévu, réalisé, reste à faire, écart.** Le tableau du bas donne, pour chaque élément :
 
 - **prévu** : la charge saisie sur l’élément ;
 - **réalisé** : la somme des temps saisis, toutes personnes confondues ;
@@ -788,7 +788,7 @@ saisie du projet non enregistré tant qu’il reste affiché.
 Ce que le bloc ne fait pas, et ses limites :
 
 - la saisie n’est offerte dans un projet que s’il se modifie encore ; sinon ses lignes se lisent, avec la raison ;
-- vous ne saisissez que **vos** temps : pour une autre personne, un responsable passe par la rubrique « Temps » du projet ;
+- vous ne saisissez ici que **vos** temps : pour une autre personne, passez par la rubrique « Temps » du projet ;
 - **rien ne se vise ici** : personne n’approuve ses propres heures. Un jour couvert par un visa est verrouillé et le bloc le dit ; une période
   refusée affiche son motif ; viser, refuser ou retirer un visa se fait dans la rubrique « Temps » du projet ;
 - les **notes** ne se saisissent pas ici : une case qui en porte une le signale (✎), et vider cette case retire aussi sa note — le bloc le dit

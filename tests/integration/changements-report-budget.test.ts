@@ -57,13 +57,9 @@ type Outcome = { line: Item | null; why: string | null; stale: boolean; envelope
 type UndoResult = {
   lineDeleted: boolean;
   lineWhy: string | null;
-  lineNoRight: boolean;
   linkKept: string | null;
-  linkNoRight: boolean;
   envelope: { status: string; value?: number; why?: string } | null;
 };
-type Rights = { report: boolean; unlink: boolean; remove: boolean; envelope: boolean };
-const ALL: Rights = { report: true, unlink: true, remove: true, envelope: true };
 
 async function setup() {
   env = testEnv();
@@ -88,13 +84,13 @@ async function setup() {
 }
 
 /** Ligne proposée comme l'écran : demande lue, méthode lue, seule valeur du champ d'enveloppe du projet déjà chargé ; jamais le budget (D-267). */
-function proposal(def: MethodDefinition, items: Item[], changeId: string, project: { id: string; rev: number; fields: Record<string, unknown> }, canRaise = true) {
+function proposal(def: MethodDefinition, items: Item[], changeId: string, project: { id: string; rev: number; fields: Record<string, unknown> }) {
   const s = (B.budgetReportSetup as (d: MethodDefinition) => Setup)(def);
   const row = computeChangeImpacts(def, CHANGES, items).rows.find((r) => r.id === changeId)!;
   const amount = budgetReportAmount(row.status === 'approved', row.cost);
   const params = amount.ok ? budgetLineParams(project.id, row, s.types[0] as BudgetLineType, amount.amount, {}) : null;
   const value = s.envelopeField ? project.fields[s.envelopeField] : undefined;
-  const preview = (B.budgetPreviewOf as AnyFn)(def as never, row as never, { value, rev: project.rev, canRaise } as never) as Preview | null;
+  const preview = (B.budgetPreviewOf as AnyFn)(def as never, row as never, { value, rev: project.rev } as never) as Preview | null;
   return { s, amount, params, preview };
 }
 const projectOf = async (app: BackendApp, id: string) => (await app.call('projects.get', { id })).project;
@@ -146,8 +142,8 @@ describe('report au budget', () => {
     // Le report ne change ni l'état de la demande ni la demande.
     expect((await app.call('items.get', { id: change.id })).rev).toBe(change.rev);
 
-    const u = (await (B.undoBudgetReport as AnyFn)(call as never, out.undo as never, ALL as never)) as UndoResult;
-    expect(u).toEqual({ lineDeleted: true, lineWhy: null, lineNoRight: false, linkKept: null, linkNoRight: false, envelope: { status: 'restored', value: 10000 } });
+    const u = (await (B.undoBudgetReport as AnyFn)(call as never, out.undo as never)) as UndoResult;
+    expect(u).toEqual({ lineDeleted: true, lineWhy: null, linkKept: null, envelope: { status: 'restored', value: 10000 } });
     expect((B.budgetUndoSentence as AnyFn)(u as never, line.ref as never, '€' as never)).toBe(
       `Report au budget annulé : ligne ${line.ref} mise à la corbeille (restaurable). Trace du report retirée. Enveloppe remise à 10 000,00 €.`,
     );
@@ -195,28 +191,18 @@ describe('report au budget', () => {
     expect((B.planningTraces as AnyFn)(links2 as never, change.id as never, now2 as never, keys as never)).toEqual([action.id]);
   });
 
-  it('enveloppe changée entre le report et « Annuler » (12 000) : « Annuler » ne la touche pas et le dit ; sans projects.update : gardée, dit', async () => {
-    const { app, project, def, change, approve } = await setup();
+  it('enveloppe changée entre le report et « Annuler » (12 000) : « Annuler » ne la touche pas et le dit', async () => {
+    const { app, project, def, change } = await setup();
     const items = (await app.call('items.list', { projectId: project.id })) as Item[];
     const out = await report(project.id, change.id, proposal(def, items, change.id, await projectOf(app, project.id)));
     expect(await envelopeOf(app, project.id)).toBe(11000);
     const now = await projectOf(app, project.id);
     await app.call('projects.update', { id: project.id, rev: now.rev, fields: { enveloppe_budgetaire: 12000 } });
-    const u = (await (B.undoBudgetReport as AnyFn)(call as never, out.undo as never, ALL as never)) as UndoResult;
+    const u = (await (B.undoBudgetReport as AnyFn)(call as never, out.undo as never)) as UndoResult;
     expect(u.lineDeleted).toBe(true);
     expect(u.envelope).toEqual({ status: 'changed' });
     expect((B.budgetUndoSentence as AnyFn)(u as never, out.line!.ref as never, '€' as never)).toContain('L’enveloppe a changé depuis le report : elle n’est pas remise.');
     expect(await envelopeOf(app, project.id)).toBe(12000);
-
-    // Autre demande : « Annuler » sans le droit de modifier le projet ne l'appelle pas.
-    const c2 = await approve('Grue', 500);
-    const items2 = (await app.call('items.list', { projectId: project.id })) as Item[];
-    const out2 = await report(project.id, c2.id, proposal(def, items2, c2.id, await projectOf(app, project.id)));
-    expect(await envelopeOf(app, project.id)).toBe(12500);
-    const u2 = (await (B.undoBudgetReport as AnyFn)(call as never, out2.undo as never, { ...ALL, envelope: false } as never)) as UndoResult;
-    expect(u2.envelope).toEqual({ status: 'no_right' });
-    expect((B.budgetUndoSentence as AnyFn)(u2 as never, out2.line!.ref as never, '€' as never)).toContain('Enveloppe gardée : votre compte ne peut pas modifier le projet.');
-    expect(await envelopeOf(app, project.id)).toBe(12500);
   });
 
   it('rev du projet périmé : rien n’est écrit, l’écran dit de rouvrir l’aperçu', async () => {
@@ -257,7 +243,7 @@ describe('report au budget', () => {
     expect(out.line!.fields.montant_prevu).toBe(1000);
     expect((await envelopeOf(app, project.id)) ?? null).toBeNull();
     expect((B.budgetDoneSentence as AnyFn)(1000 as never, '€' as never, null as never)).toBe('Ligne budgétaire créée : prévu 1 000,00 €.');
-    const u = (await (B.undoBudgetReport as AnyFn)(call as never, out.undo as never, ALL as never)) as UndoResult;
+    const u = (await (B.undoBudgetReport as AnyFn)(call as never, out.undo as never)) as UndoResult;
     expect(u.envelope).toBeNull();
     expect((await envelopeOf(app, project.id)) ?? null).toBeNull();
     expect(denials()).toBe(before);
@@ -289,7 +275,7 @@ describe('relance 2 : « Annuler » compare la valeur de l’enveloppe, jamais l
       w.push({ method: m, params: p });
       return (call as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
     };
-    const u = (await (B.undoBudgetReport as AnyFn)(fn as never, out.undo as never, ALL as never)) as UndoResult;
+    const u = (await (B.undoBudgetReport as AnyFn)(fn as never, out.undo as never)) as UndoResult;
     expect(u.envelope).toEqual({ status: 'restored', value: 10000 });
     expect(w.find((x) => x.method === 'projects.update')!.params).toEqual({ id: project.id, rev: fresh.rev, fields: { enveloppe_budgetaire: 10000 } });
     expect(await envelopeOf(app, project.id)).toBe(10000);
@@ -300,7 +286,7 @@ describe('relance 2 : « Annuler » compare la valeur de l’enveloppe, jamais l
     const { app, project, out } = await reported();
     await setEnvelope(app, project.id, { fields: { enveloppe_budgetaire: 12000 } });
     await setEnvelope(app, project.id, { fields: { enveloppe_budgetaire: 11000 } });
-    const u = (await (B.undoBudgetReport as AnyFn)(call as never, out.undo as never, ALL as never)) as UndoResult;
+    const u = (await (B.undoBudgetReport as AnyFn)(call as never, out.undo as never)) as UndoResult;
     expect(u.envelope).toEqual({ status: 'restored', value: 10000 });
     expect(await envelopeOf(app, project.id)).toBe(10000);
   });
@@ -309,7 +295,7 @@ describe('relance 2 : « Annuler » compare la valeur de l’enveloppe, jamais l
     const { app, project, out } = await reported();
     await setEnvelope(app, project.id, { fields: { enveloppe_budgetaire: 12000 } });
     const rev = (await projectOf(app, project.id)).rev;
-    const u = (await (B.undoBudgetReport as AnyFn)(call as never, out.undo as never, ALL as never)) as UndoResult;
+    const u = (await (B.undoBudgetReport as AnyFn)(call as never, out.undo as never)) as UndoResult;
     expect(u.envelope).toEqual({ status: 'changed' });
     expect(await envelopeOf(app, project.id)).toBe(12000);
     expect((await projectOf(app, project.id)).rev).toBe(rev);

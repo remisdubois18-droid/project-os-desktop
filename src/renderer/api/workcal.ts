@@ -1,6 +1,6 @@
 /**
  * **Crochet d'écran unique** des jours de travail (CAL-b, D-142, D-121) : tout écran qui lit ou écrit les jours de travail passe ici, jamais par
- * un appel recopié. V1 sans comptes ni droits (D-428) : la personne du poste lit et écrit les jours de l'équipe et de toute personne.
+ * un appel recopié.
  *
  * Ce crochet ne calcule rien : le calendrier d'une personne est celui de `calendarFor` (`core/domain/workcal-resolve.ts`), jamais refait. Il
  * n'ajoute aucune lecture au tableau de bord. Les écrans de CAL-d à CAL-j l'importent ; aucun écran n'est livré par CAL-b.
@@ -13,10 +13,8 @@ import { call } from './client';
 import { useQuery, type QueryState } from './hooks';
 
 export interface WorkcalView {
-  /** Jours de l'équipe, et des personnes que ce compte lit (toutes pour qui lit tout l'espace, la sienne seulement sinon : D-136 Q2). */
+  /** Jours de l'équipe et des personnes. */
   state: WorkcalState;
-  /** Les jours de l'équipe s'écrivent-ils ? Toujours en V1 (la seule personne du poste). */
-  canEditTeam: boolean;
   /** Calendrier résolu pour un nom (personne → projet porté → équipe → départ), l'origine rendue. */
   calendarOf(name: string | null | undefined): ResolvedCalendar;
 }
@@ -25,11 +23,11 @@ export interface WorkcalView {
 export async function loadWorkcal(): Promise<WorkcalView> {
   const state = await call('workcal.get');
   const calendars = calendarsOf(state);
-  return { state, canEditTeam: true, calendarOf: (name) => calendarFor(name, calendars) };
+  return { state, calendarOf: (name) => calendarFor(name, calendars) };
 }
 
 /**
- * Écrit les jours d'**une** personne (valeurs absolues) : `account` (jours rattachés à ce compte) **ou** `name` (personne sans compte).
+ * Écrit les jours d'**une** personne (valeurs absolues).
  */
 export async function savePersonDays(params: ApiParams<'workcal.setPerson'>): Promise<WorkcalState> {
   return call('workcal.setPerson', params);
@@ -55,7 +53,7 @@ export async function loadCalendarsFor(projectId?: string): Promise<WorkcalCalen
 
 /** Calendriers de chaque projet tenu par un prêt : `null` = copie illisible (« jours non lus »). */
 export interface CalendarsByProject {
-  /** Les calendriers communs (équipe, personnes que ce compte lit). */
+  /** Les calendriers communs (équipe, personnes). */
   common: WorkcalCalendars;
   /** Un calendrier par projet tenu par un prêt sur ce poste ; absent = jours communs. */
   byProject: ReadonlyMap<string, WorkcalCalendars | null>;
@@ -78,7 +76,7 @@ export async function loadCalendarsByProject(): Promise<CalendarsByProject> {
   return { common: calendarsOf(state), byProject, state };
 }
 
-/** Chargement avec rafraîchissement après un changement des jours de travail ou des droits. */
+/** Chargement avec rafraîchissement après un changement des jours de travail. */
 export function useWorkcal(): QueryState<WorkcalView> {
-  return useQuery(loadWorkcal, [], (notices) => notices.some((n) => n.action.startsWith('workcal.') || n.entityKind.startsWith('access')));
+  return useQuery(loadWorkcal, [], (notices) => notices.some((n) => n.action.startsWith('workcal.')));
 }

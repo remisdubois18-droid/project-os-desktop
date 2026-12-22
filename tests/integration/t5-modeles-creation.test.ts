@@ -9,13 +9,12 @@ import { join, relative, sep } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { computeCockpit } from '../../src/core/domain/cockpit';
-import { runTemplateCard, type CopyCall, type TemplateRunRights } from '../../src/renderer/features/projects/views/card-copy-run';
+import { runTemplateCard, type CopyCall } from '../../src/renderer/features/projects/views/card-copy-run';
 import { montage, type Montage } from './t5-modeles-montage';
 
 let m: Montage | null = null;
 afterEach(() => m?.env.cleanup());
 const TODAY = '2026-10-29';
-const ALL: TemplateRunRights = { readLabels: true, attachLabels: true, addEntries: true, placeCard: true };
 const callOf = (app: BackendApp): CopyCall => (method, params) => (app.call as (m: string, p: unknown) => Promise<unknown>)(method, params);
 const entriesOf = async (app: BackendApp, id: string) => (await app.call('checklist.list', { itemId: id })).entries.map((e) => e.text);
 
@@ -35,9 +34,9 @@ describe('créer une carte depuis un modèle', () => {
     await app.call('board.placeCard', { itemId: other.id, viewKey: 'kanban', columnId: doing.id, rank: 'a1' });
     const { recipe } = await saved(app, libre.id);
     const before = JSON.stringify((await app.call('board.getTemplates', { projectId: libre.id })).templates);
-    const r = await runTemplateCard(callOf(app), libre.id, recipe, 'Mon compte rendu', { viewKey: 'kanban', columnId: doing.id }, ALL);
+    const r = await runTemplateCard(callOf(app), libre.id, recipe, 'Mon compte rendu', { viewKey: 'kanban', columnId: doing.id });
     expect(r.failures).toEqual([]);
-    expect(r).toMatchObject({ placed: true, missingLabels: [], labelsDenied: false, labelsDone: 2, entriesDone: 3 });
+    expect(r).toMatchObject({ placed: true, missingLabels: [], labelsDone: 2, entriesDone: 3 });
     const card = await app.call('items.get', { id: r.item!.id });
     expect(card).toMatchObject({ title: 'Mon compte rendu', typeKey: 'action', fields: { description: 'À remplir' } });
     expect(await entriesOf(app, card.id)).toEqual(['Première', 'Seconde', 'Troisième']);
@@ -47,7 +46,7 @@ describe('créer une carte depuis un modèle', () => {
     expect(app.requireSession().db.get<{ column_id: string }>('SELECT column_id FROM board_placements WHERE item_id = ?', card.id)?.column_id).toBe(doing.id);
     expect(JSON.stringify((await app.call('board.getTemplates', { projectId: libre.id })).templates)).toBe(before);
     // Première colonne (reçoit les cartes nouvelles) : rien à ranger.
-    const r2 = await runTemplateCard(callOf(app), libre.id, recipe, 'Dans la première', { viewKey: 'kanban', columnId: null }, ALL);
+    const r2 = await runTemplateCard(callOf(app), libre.id, recipe, 'Dans la première', { viewKey: 'kanban', columnId: null });
     expect(r2.failures).toEqual([]);
     expect(r2.placed).toBe(true);
     expect(app.requireSession().db.all('SELECT 1 FROM board_placements WHERE item_id = ?', r2.item!.id)).toEqual([]);
@@ -61,29 +60,15 @@ describe('créer une carte depuis un modèle', () => {
     const client = (await app.call('label.create', { projectId: libre.id, name: 'Client', color: 'bleu' })).labels.find((l) => l.name === 'Client')!;
     const { recipe } = await saved(app, libre.id);
     await app.call('label.update', { projectId: libre.id, id: client.id, name: 'Client renommé' });
-    const r = await runTemplateCard(callOf(app), libre.id, recipe, 'Titre', { viewKey: 'kanban', columnId: doing.id }, ALL);
+    const r = await runTemplateCard(callOf(app), libre.id, recipe, 'Titre', { viewKey: 'kanban', columnId: doing.id });
     expect(r.missingLabels).toEqual(['Client']);
     expect(r.labelsDone).toBe(1);
     await app.call('label.remove', { projectId: libre.id, id: urgent.id });
-    const r2 = await runTemplateCard(callOf(app), libre.id, recipe, 'Titre 2', { viewKey: 'kanban', columnId: doing.id }, ALL);
+    const r2 = await runTemplateCard(callOf(app), libre.id, recipe, 'Titre 2', { viewKey: 'kanban', columnId: doing.id });
     expect(r2.missingLabels.sort()).toEqual(['Client', 'Urgent']);
     expect(r2.labelsDone).toBe(0);
     // Le modèle n'a pas pendu : il se lit toujours, noms intacts.
     expect((await app.call('board.getTemplates', { projectId: libre.id })).templates[0]!.labelNames.sort()).toEqual(['Client', 'Urgent']);
-  });
-
-  it('sans droit de lire ou de poser les étiquettes : la carte est créée, les étiquettes ne sont ni lues ni posées, la suite le dit', async () => {
-    m = await montage();
-    const { app, libre, doing } = m;
-    await app.call('label.create', { projectId: libre.id, name: 'Urgent', color: 'rouge' });
-    const { recipe } = await saved(app, libre.id);
-    const seen: string[] = [];
-    const inner = callOf(app);
-    const r = await runTemplateCard((method, p) => (seen.push(method), inner(method, p)), libre.id, recipe, 'Sans droit', { viewKey: 'kanban', columnId: doing.id }, { ...ALL, readLabels: false });
-    expect(r.labelsDenied).toBe(true);
-    expect(r.item).not.toBeNull();
-    expect(seen).not.toContain('label.get');
-    expect(seen).not.toContain('label.attach');
   });
 
   it('type à étapes : la carte commence au statut de départ de son type ; type retiré de la méthode entre-temps : rien n’est créé, la raison est dite', async () => {
@@ -93,12 +78,12 @@ describe('créer une carte depuis un modèle', () => {
     const { id, recipe } = await saved(app, fixe.id, { labelNames: [], entries: [] });
     const detail = await app.call('projects.get', { id: fixe.id });
     const initial = detail.method.definition.workflows[0]!.initial;
-    const r = await runTemplateCard(callOf(app), fixe.id, recipe, 'À étapes', null, ALL);
+    const r = await runTemplateCard(callOf(app), fixe.id, recipe, 'À étapes', null);
     expect(r.item!.state).toBe(initial);
     const count = (await app.call('items.list', { projectId: libre.id })).length;
     app.requireSession().db.run('UPDATE board_card_templates SET type_key = ? WHERE id = ?', 'type-disparu', id);
     const t = (await app.call('board.getTemplates', { projectId: fixe.id })).templates[0]!;
-    const gone = await runTemplateCard(callOf(app), fixe.id, { typeKey: t.typeKey, fields: t.fields, labelNames: t.labelNames, entries: t.entries }, 'Type disparu', null, ALL);
+    const gone = await runTemplateCard(callOf(app), fixe.id, { typeKey: t.typeKey, fields: t.fields, labelNames: t.labelNames, entries: t.entries }, 'Type disparu', null);
     expect(gone.item).toBeNull();
     expect(gone.failures[0]!.stage).toBe('create');
     expect(gone.failures[0]!.message.length).toBeGreaterThan(0);
@@ -111,7 +96,7 @@ describe('créer une carte depuis un modèle', () => {
     await app.call('board.setLimit', { projectId: libre.id, viewKey: 'kanban', columnKey: doing.id, limit: 1 });
     const { recipe } = await saved(app, libre.id, { labelNames: [], entries: [] });
     for (const title of ['Une', 'Deux']) {
-      const r = await runTemplateCard(callOf(app), libre.id, recipe, title, { viewKey: 'kanban', columnId: doing.id }, ALL);
+      const r = await runTemplateCard(callOf(app), libre.id, recipe, title, { viewKey: 'kanban', columnId: doing.id });
       expect(r.placed).toBe(true);
     }
     expect(app.requireSession().db.all('SELECT 1 FROM board_placements WHERE column_id = ?', doing.id)).toHaveLength(2);
@@ -123,7 +108,7 @@ describe('créer une carte depuis un modèle', () => {
     const { recipe } = await saved(app, libre.id);
     const p = (await app.call('projects.get', { id: libre.id })).project;
     await app.call('projects.close', { id: libre.id, rev: p.rev, kind: 'approved', comment: 'Projet terminé, bilan fait.' });
-    const r = await runTemplateCard(callOf(app), libre.id, recipe, 'Refusée', { viewKey: 'kanban', columnId: doing.id }, ALL);
+    const r = await runTemplateCard(callOf(app), libre.id, recipe, 'Refusée', { viewKey: 'kanban', columnId: doing.id });
     expect(r.item).toBeNull();
     expect(await app.call('items.list', { projectId: libre.id })).toEqual([]);
   });
@@ -155,7 +140,7 @@ describe('non-effet (D-66, D-69) : un modèle ne change aucun nombre du projet a
     expect(JSON.stringify(await survey())).toBe(before);
     // Une carte sans date créée depuis le modèle : +1 carte, les retards du cockpit ne bougent pas.
     const overdueBefore = computeCockpit((await app.call('projects.get', { id: libre.id })).method.definition, await app.call('items.list', { projectId: libre.id }), TODAY).overdue.length;
-    const r = await runTemplateCard(callOf(app), libre.id, recipe, 'Neuve', { viewKey: 'kanban', columnId: doing.id }, ALL);
+    const r = await runTemplateCard(callOf(app), libre.id, recipe, 'Neuve', { viewKey: 'kanban', columnId: doing.id });
     const after = await survey();
     expect(after.items.length).toBe(JSON.parse(before).items.length + 1);
     expect(after.cockpit.overdue.length).toBe(overdueBefore);

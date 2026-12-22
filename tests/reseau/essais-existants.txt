@@ -1,0 +1,16 @@
+# Essais existants rejoués avec leur dossier temporaire sur un vrai partage réseau (flux « Essai dossier partagé »).
+tests/integration/documents-dossier-partage.test.ts
+tests/integration/documents-dossier-poste-neuf.test.ts
+tests/integration/d234-changement-dossier.test.ts
+tests/integration/backup-dossier-documents.test.ts
+tests/integration/f1b-depot.test.ts
+tests/integration/f1b-liste.test.ts
+tests/integration/f1b-reprise.test.ts
+tests/integration/f2-depot.test.ts
+tests/integration/f2-dossier-reserve.test.ts
+tests/integration/f3b-deux-postes.test.ts
+# workspace-lock.test.ts n'y est pas : ses essais attendent « pas sur un dossier réseau ».
+# Écartés (« ! » puis le début de leur titre), constaté le 22/12/2026, passage 51138151618 : sur un partage Windows, un
+# fichier effacé mais encore ouvert garde son nom. Le premier le remplace lui-même ; le second échoue au rangement (EPERM).
+!le fichier remplacé par un autre contenu après le premier verdict
+!sans réglage, un fichier de document manquant dans l’espace

@@ -1,16 +1,12 @@
 /**
  * Enchaînement « Ajouter le modèle d'exemple » (A2-METHODES-DOCUMENT) : cinq appels existants, `call` injecté (essai sans
  * application). Chaque appel reprend là où le précédent s'est arrêté (ajouté mais non associé, associé mais non relié,
- * relié mais non publié) : jamais deux modèles d'exemple. Les droits des quatre écritures sont lus **sans trace** avant
- * tout appel : en équipe, un appel refusé s'inscrit au Journal.
+ * relié mais non publié) : jamais deux modèles d'exemple.
  */
 import type { Binding, TemplateDetail, TemplateSummary } from '../../../core/contracts/api/documents';
 import { EXAMPLE_LIBRARY_KEY, EXAMPLE_MODEL_NAME } from '../../../core/documents/example-model';
 
 /** Appel d'une méthode de l'API (forme de `call` de l'interface, resserrée pour l'essai). */
-/** Droit lu sans trace (même forme que `Permission` de `components/permissions.ts`, non importée : ce fichier reste sans dépendance de l'interface). */
-export type StepPermission = 'yes' | 'no' | 'partial';
-
 export type StepCall = <T = unknown>(method: string, params: unknown) => Promise<T>;
 
 export interface ExampleEnv {
@@ -22,28 +18,12 @@ export interface ExampleEnv {
 
 export type ExampleOutcome = { ok: true; templateId: string } | { ok: false; templateId: string | null; message: string; done: string };
 
-/** Écritures de modèles que l'enchaînement fait, dans l'ordre. */
-export const EXAMPLE_WRITES = ['documents.addFromLibrary', 'documents.associateTemplate', 'documents.setBindings', 'documents.publishTemplateVersion'] as const;
-
 const DONE = {
   none: 'Rien n’a été ajouté.',
   added: 'Le modèle est ajouté, pas encore associé à la méthode.',
   associated: 'Le modèle est ajouté et associé à la méthode, pas encore relié aux données.',
   bound: 'Le modèle est ajouté, associé et relié aux données, pas encore publié.',
 } as const;
-
-/**
- * Phrase qui dit pourquoi le modèle d'exemple n'est pas offert quand un des droits manque (ou n'est connu que « selon
- * l'élément »), `null` si les quatre écritures sont permises. Aucune écriture n'est faite pour le savoir.
- */
-export async function exampleModelRights(permission: (method: string) => Promise<StepPermission>): Promise<string | null> {
-  for (const method of EXAMPLE_WRITES) {
-    const p = await permission(method);
-    if (p === 'no') return 'Vous n’avez pas le droit d’ajouter, relier et publier un modèle : demandez-le à un administrateur.';
-    if (p === 'partial') return 'Votre droit sur les modèles dépend de l’élément visé : l’application ne peut pas vous proposer l’ajout automatique du modèle d’exemple.';
-  }
-  return null;
-}
 
 function messageOf(e: unknown): string {
   return e instanceof Error ? e.message : String(e);

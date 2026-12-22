@@ -1,10 +1,6 @@
 /** Aides communes du module d'interface Documents. */
-import { useCallback, useState } from 'react';
 import type { DivergenceKind, ListFilter, VersionSource } from '../../../core/contracts/api/documents';
 import type { ChangeNotice } from '../../../core/contracts/entities';
-import { toApiError, type ApiError } from '../../api/client';
-import { useToast } from '../../components/toast';
-
 import { convertedTemplateExtensions, templateExtensions } from '../../../core/formats/matrix';
 
 /**
@@ -51,37 +47,3 @@ export const FILTER_LABELS: Record<ListFilter, string> = {
 export const concernsDocuments = (projectId: string | null) => (n: ChangeNotice[]) =>
   n.some((x) => (projectId !== null && x.projectId === projectId) || x.entityKind === 'document_template' || x.entityKind === 'method');
 
-/** Exécute une écriture : état occupé, erreur affichable, notification de succès. */
-export function useRunner() {
-  const toast = useToast();
-  const [error, setError] = useState<ApiError | null>(null);
-  const [busy, setBusy] = useState(false);
-  const run = useCallback(
-    async <T,>(fn: () => Promise<T>, success?: string | ((r: T) => string), onError?: (e: ApiError) => void): Promise<T | undefined> => {
-      setBusy(true);
-      setError(null);
-      try {
-        const r = await fn();
-        // Un message vide (rendu par une fonction) n'annonce rien.
-        const message = success === undefined ? '' : typeof success === 'function' ? success(r) : success;
-        if (message) toast.success(message);
-        return r;
-      } catch (e) {
-        const apiError = toApiError(e);
-        setError(apiError);
-        onError?.(apiError);
-        return undefined;
-      } finally {
-        setBusy(false);
-      }
-    },
-    [toast],
-  );
-  return { run, error, setError, busy };
-}
-
-export function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} o`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1).replace('.', ',')} Ko`;
-  return `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} Mo`;
-}

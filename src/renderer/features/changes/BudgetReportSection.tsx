@@ -5,22 +5,19 @@
  * « Annuler » (ligne à la corbeille, restaurable, trace retirée, enveloppe remise si elle n'a pas changé).
  *
  * Relance 1 (D-274, réponse 14 : « Oui, l'enveloppe monte aussi ») : l'enveloppe du projet est relevée du même montant, dans la même action ; l'aperçu
- * le dit avant (« Enveloppe : 10 000 € → 11 000 € ») ou dit le cas prudent (pas d'enveloppe dans la méthode, enveloppe non saisie, compte sans
- * `projects.update`). Les autres lignes ne changent jamais. L'approbation reste la transition existante de la demande : cette section ne la fait
- * jamais. Le bouton n'existe que si `items.create` **et** `links.create` sont permis (lus sans trace) et si le projet est modifiable ;
- * `projects.update` est lu hors de ce droit. L'aperçu ne lit pas le budget (D-267) : seulement la demande, la méthode et la valeur du champ
+ * le dit avant (« Enveloppe : 10 000 € → 11 000 € ») ou dit le cas prudent (pas d'enveloppe dans la méthode, enveloppe non saisie). Les autres
+ * lignes ne changent jamais. L'approbation reste la transition existante de la demande : cette section ne la fait jamais. Le bouton n'existe que
+ * si le projet est modifiable et si les traces des reports sont lues. L'aperçu ne lit pas le budget (D-267) : seulement la demande, la méthode et la valeur du champ
  * d'enveloppe dans la fiche du projet déjà chargée.
  *
  * Mandat D-288, tranche x-d (EXT-D5, S19) : bloc « Écarts au budget et décisions », en lecture : montants initiaux (première référence du
- * projet), révisés et réalisés (aujourd'hui), par `baselines.compare` (même calcul que l'onglet des références ; budget retiré par le serveur
- * pour qui ne lit pas tout le budget), et chaque demande approuvée avec l'effet posé (hausse reportée, ligne et date ; économie libérée ou
+ * projet), révisés et réalisés (aujourd'hui), par `baselines.compare` (même calcul que l'onglet des références), et chaque demande approuvée avec l'effet posé (hausse reportée, ligne et date ; économie libérée ou
  * réaffectée, lignes et date ; économie sans effet : à constater plus tard). Rien n'est écrit par ce bloc ; il attend les traces des effets
  * d'économie, pour ne jamais dire « à constater » d'une économie déjà libérée.
  *
  * Mandat D-288, tranche x-d2 (EXT-D2 ; décision D-290, Q10) : sur la rangée d'une économie approuvée, « Choisir l’effet » ouvre le panneau
  * `SavingEffectPanel` (constater plus tard par défaut ; libérer : l'enveloppe, et le prévu de la ligne choisie si la case est cochée ;
- * réaffecter) ; le bouton n'existe que si `items.update` **et** `links.create` sont lus permis, si le projet est modifiable, si les traces des
- * effets sont lues et si une ligne peut porter la trace ; sinon une phrase dit pourquoi, et l'économie reste à constater plus tard. Un effet
+ * réaffecter) ; le bouton n'existe que si le projet est modifiable, si les traces des effets sont lues et si une ligne peut porter la trace ; sinon une phrase dit pourquoi, et l'économie reste à constater plus tard. Un effet
  * déjà posé (trace) : aucun bouton, la phrase le dit ; il refuse aussi le report au budget de la même demande (relecture, R-B). Seul « Confirmer l’effet »
  * écrit ; un seul « Annuler », aussitôt après le geste, comme le report. L'écran n'appelle jamais `finance.budget` (D-267).
  */
@@ -37,7 +34,7 @@ import { FieldInput } from '../../components/FieldInput';
 import { Button, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { signed } from './format';
-import { loadInitialComparison, loadReportedLinks, loadSavingLinks } from './load';
+import { loadInitialComparison, loadReportedLinks, loadSavingLinks, readFailed } from './load';
 import {
   applyBudgetReport,
   applySavingEffect,
@@ -50,8 +47,6 @@ import {
   envelopePreviewSentence,
   envelopeValueOf,
   itemRefOf,
-  loadBudgetReportRights,
-  loadSavingRights,
   money,
   savingDoneSentence,
   savingOfferOf,
@@ -74,9 +69,8 @@ import { SavingEffectPanel } from './SavingEffectPanel';
 export const BUDGET_RULE_NOTE =
   'Une demande approuvée dont l’impact sur le coût est positif peut être reportée au budget : une ligne budgétaire nouvelle est créée, avec le montant prévu égal à l’impact et aucun autre montant, et l’enveloppe du projet est relevée du même montant ; les autres lignes ne changent pas. Une économie (impact négatif) est montrée, jamais reportée. Un seul « Annuler » met la ligne à la corbeille (restaurable) et remet l’enveloppe si elle n’a pas changé depuis. Pour une économie approuvée, « Choisir l’effet » propose de la libérer (l’enveloppe baisse du montant ; le prévu de la ligne choisie aussi, si vous cochez la case), de la réaffecter vers une autre ligne, ou de la constater plus tard (par défaut : rien n’est écrit) ; aucun montant ne devient négatif, chaque écriture est tracée et l’effet s’annule de la même façon.';
 export const BUDGET_NOT_PLANNED = 'Le budget de la méthode ne suit pas le prévu : rien à reporter.';
-export const BUDGET_NO_RIGHTS = 'Votre compte ne peut pas créer d’élément ou poser de lien dans ce projet : le report au budget n’est pas offert.';
 export const BUDGET_READONLY = 'Ce projet n’est pas modifiable : le report au budget n’est pas offert.';
-export const BUDGET_LINKS_UNREAD = 'Les traces des reports ne sont pas lues pour votre compte : le report au budget n’est pas offert.';
+export const BUDGET_LINKS_UNREAD = 'Les traces des reports n’ont pas pu être lues : le report au budget n’est pas offert.';
 export const BUDGET_NONE = 'Aucune demande approuvée.';
 export const BUDGET_ALREADY = (refs: readonly string[]) =>
   `Déjà reportée au budget (${refs.join(', ')}) : un second report est refusé tant que cette trace existe. Limite : deux postes peuvent reporter la même demande avant synchronisation.`;
@@ -94,10 +88,10 @@ export const BUDGET_REFUSAL: Record<BudgetRefusal, string> = {
 
 export const VARIANCE_INTRO =
   'Montants initiaux (première référence du projet), révisés et réalisés (aujourd’hui), et les demandes approuvées qui expliquent les écarts. Lecture seule : rien n’est écrit ici.';
-export const VARIANCE_NO_RIGHT = 'Les références du projet ne sont pas lues pour votre compte : montants initiaux non montrés.';
+export const VARIANCE_UNREAD = 'Les références du projet n’ont pas pu être lues : montants initiaux non montrés.';
 export const VARIANCE_NONE = 'Aucune référence : prenez une référence du projet pour garder ses montants initiaux.';
 export const VARIANCE_NOT_CAPTURED = 'La première référence ne capturait pas le budget : montants initiaux non connus.';
-export const VARIANCE_NO_BUDGET = 'Montants non montrés : votre compte ne lit pas tout le budget du projet, ou la méthode ne configure pas de budget.';
+export const VARIANCE_NO_BUDGET = 'Montants non montrés : la méthode ne configure pas de budget.';
 export const VARIANCE_CURRENCY = 'La devise du budget a changé depuis la référence : montants côte à côte, aucun écart calculé.';
 export const DECISION_SAVING = 'économie approuvée : aucun effet au budget, à constater plus tard (par défaut).';
 export const DECISION_NOT_REPORTED = 'hausse approuvée, pas encore reportée au budget.';
@@ -130,11 +124,11 @@ export function decisionEffectText(d: BudgetDecision): string {
 
 type InitialComparison = Awaited<ReturnType<typeof loadInitialComparison>>;
 
-/** Bloc des écarts (lecture seule). `comparison` : `undefined` pendant la lecture. */
-export function BudgetVarianceBlock({ comparison, decisions, currency }: { comparison: InitialComparison | undefined; decisions: readonly BudgetDecision[]; currency: string }) {
+/** Bloc des écarts (lecture seule). `comparison` : `undefined` pendant la lecture, `null` si elle a échoué. */
+export function BudgetVarianceBlock({ comparison, decisions, currency }: { comparison: InitialComparison | null | undefined; decisions: readonly BudgetDecision[]; currency: string }) {
   let body: ReactNode = null;
   if (comparison === undefined) body = <Spinner />;
-  else if (comparison.status === 'no_right') body = <p className="small muted">{VARIANCE_NO_RIGHT}</p>;
+  else if (comparison === null) body = <p className="small muted">{VARIANCE_UNREAD}</p>;
   else if (comparison.status === 'none') body = <p className="small muted">{VARIANCE_NONE}</p>;
   else {
     const cmp: BaselineComparison = comparison.comparison;
@@ -265,13 +259,10 @@ export function BudgetReportSection({ ctx, rows }: { ctx: ProjectContext; rows: 
   const def = ctx.method.definition;
   const projectId = ctx.project.id;
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === projectId);
-  const access = (n: { entityKind: string }[]) => n.some((x) => x.entityKind.startsWith('access') || x.entityKind === 'workspace');
   const reported = useQuery(() => loadReportedLinks(projectId), [projectId], concerns);
-  const rights = useQuery(() => loadBudgetReportRights(projectId), [projectId], access);
   const initial = useQuery(() => loadInitialComparison(projectId), [projectId, 'ecarts'], concerns);
-  // Effet d'une économie (x-d2) : traces et droits lus à part (ni le texte des lectures du report, ni ses droits).
+  // Effet d'une économie : traces lues à part, une lecture en échec a sa propre phrase.
   const savingLinks = useQuery(() => loadSavingLinks(projectId), [projectId, 'economie'], concerns);
-  const savingRights = useQuery(() => loadSavingRights(projectId), [projectId, 'economie'], access);
   const [saving, setSaving] = useState<{ preview: SavingPreviewData; choice: SavingChoice; sourceId: string; targetId: string; lowerPlanned: boolean } | null>(null);
   const [savingMessage, setSavingMessage] = useState<{ text: string; undo: SavingUndo | null }>({ text: '', undo: null });
   const [preview, setPreview] = useState<BudgetPreviewData | null>(null);
@@ -285,27 +276,31 @@ export function BudgetReportSection({ ctx, rows }: { ctx: ProjectContext; rows: 
   const setup = budgetReportSetup(def);
   const approved = rows.filter((r) => r.status === 'approved');
   const writable = projectWritable(ctx.project);
-  const can = rights.data ?? { report: false, unlink: false, remove: false, envelope: false };
   const refOf = itemRefOf(ctx.items);
   const blocked =
     setup.types.length === 0
       ? BUDGET_NOT_PLANNED
       : !writable
         ? BUDGET_READONLY
-        : rights.data && !can.report
-          ? BUDGET_NO_RIGHTS
-          : reported.data === null
-            ? BUDGET_LINKS_UNREAD
-            : null;
-  const loading = reported.data === undefined || rights.data === undefined;
+        : readFailed(reported)
+          ? BUDGET_LINKS_UNREAD
+          : null;
+  const loading = reported.data === undefined;
   const decisions = budgetDecisionsOf(setup, approved, ctx.items, reported.data, savingLinks.data);
-  const savingCan = savingRights.data ?? { effect: false, update: false, unlink: false, envelope: false };
-  const savingPreview = (row: ChangeRow) => savingPreviewOf(def, row, ctx.items, { value: envelopeValueOf(setup, ctx.project), rev: ctx.project.rev, canRelease: savingCan.envelope });
+  const savingPreview = (row: ChangeRow) => savingPreviewOf(def, row, ctx.items, { value: envelopeValueOf(setup, ctx.project), rev: ctx.project.rev });
   const offerOf = (row: ChangeRow) =>
-    savingOfferOf({ setup, rights: savingRights.data, writable, items: ctx.items, reported: reported.data, saving: savingLinks.data, changeId: row.id, preview: savingPreview(row) });
+    savingOfferOf({
+      setup,
+      writable,
+      items: ctx.items,
+      reported: readFailed(reported) ? null : reported.data,
+      saving: readFailed(savingLinks) ? null : savingLinks.data,
+      changeId: row.id,
+      preview: savingPreview(row),
+    });
 
   const open = (row: ChangeRow) => {
-    const p = budgetPreviewOf(def, row, { value: envelopeValueOf(setup, ctx.project), rev: ctx.project.rev, canRaise: can.envelope });
+    const p = budgetPreviewOf(def, row, { value: envelopeValueOf(setup, ctx.project), rev: ctx.project.rev });
     setPreview(p);
     setTypeKey(p?.types[0]?.typeKey ?? '');
     setAnswers({});
@@ -413,7 +408,7 @@ export function BudgetReportSection({ ctx, rows }: { ctx: ProjectContext; rows: 
     try {
       let r: Awaited<ReturnType<typeof undoSavingEffect>>;
       try {
-        r = await withBatch((c) => undoSavingEffect(c as unknown as BudgetCall, u, savingCan));
+        r = await withBatch((c) => undoSavingEffect(c as unknown as BudgetCall, u));
       } catch (e) {
         setSavingMessage({ text: undoNotSavedSentence(atomicWhy(e)), undo: u });
         return;
@@ -433,7 +428,7 @@ export function BudgetReportSection({ ctx, rows }: { ctx: ProjectContext; rows: 
     try {
       let r: Awaited<ReturnType<typeof undoBudgetReport>>;
       try {
-        r = await withBatch((c) => undoBudgetReport(c as unknown as BudgetCall, u, { unlink: can.unlink, remove: can.remove, envelope: can.envelope }));
+        r = await withBatch((c) => undoBudgetReport(c as unknown as BudgetCall, u));
       } catch (e) {
         setMessage({ text: undoNotSavedSentence(atomicWhy(e)), undo: u });
         return;
@@ -524,8 +519,8 @@ export function BudgetReportSection({ ctx, rows }: { ctx: ProjectContext; rows: 
           onClose={() => setSaving(null)}
         />
       )}
-      {approved.length > 0 && Array.isArray(reported.data) && Array.isArray(savingLinks.data) && (
-        <BudgetVarianceBlock comparison={initial.data} decisions={decisions} currency={setup.currency} />
+      {approved.length > 0 && reported.data && savingLinks.data && (
+        <BudgetVarianceBlock comparison={readFailed(initial) ? null : initial.data} decisions={decisions} currency={setup.currency} />
       )}
       <p role="status" aria-live="polite" data-changes="budget-message">
         {message.text}
@@ -553,7 +548,7 @@ export function BudgetReportSection({ ctx, rows }: { ctx: ProjectContext; rows: 
   );
 }
 
-/** Bouton « Choisir l’effet » d'une économie, ou la phrase qui dit pourquoi il n'est pas offert ; rien pendant la lecture des droits et traces. */
+/** Bouton « Choisir l’effet » d'une économie, ou la phrase qui dit pourquoi il n'est pas offert ; rien pendant la lecture des traces. */
 function SavingRowAction({ offer, busy, changeRef, onOpen }: { offer: ReturnType<typeof savingOfferOf>; busy: boolean; changeRef: string; onOpen: () => void }) {
   if (offer.kind === 'loading' || offer.kind === 'reported') return null;
   if (offer.kind === 'offered') {

@@ -36,7 +36,7 @@ vi.mock('../../src/renderer/api/client', async (orig) => {
 const { WeekAllProjectsPanel } = await import('../../src/renderer/features/timesheets/WeekAllProjects');
 const { timesheetsFeature } = await import('../../src/renderer/features/timesheets');
 const { WeekAllView } = await import('../../src/renderer/features/timesheets/WeekAllView');
-const { READ_ONLY_ACCOUNT } = await import('../../src/renderer/features/timesheets/model');
+const { READ_ONLY_PROJECT } = await import('../../src/renderer/features/timesheets/model');
 type ProjectWeek = import('../../src/renderer/features/timesheets/week-all').ProjectWeek;
 type WeekAll = import('../../src/renderer/features/timesheets/week-all').WeekAll;
 
@@ -117,7 +117,7 @@ const shown = (projectId: string, name: string, unit: string, rows: TimesheetWee
   calendars: null,
   ...more,
 });
-const all = (projects: ProjectWeek[], more: Partial<WeekAll> = {}): WeekAll => ({ days: DAYS, team: true, self: ME, projects, notTracked: 0, failed: 0, ...more });
+const all = (projects: ProjectWeek[], more: Partial<WeekAll> = {}): WeekAll => ({ days: DAYS, self: ME, projects, notTracked: 0, failed: 0, ...more });
 const noop = () => undefined;
 const view = (data: WeekAll, more: Record<string, unknown> = {}) =>
   renderToStaticMarkup(
@@ -147,12 +147,12 @@ const alpha = () =>
     {},
     { review: { mode: 'visa', period: 'week', locks: [{ day: TUE, approvedAt: '2026-11-23T09:00:00.000Z', approvedBy: 'Rémi' }], refusals: [{ start: '2026-11-09', end: '2026-11-15', reason: 'Total à revoir', refusedAt: '2026-11-16T08:00:00.000Z' }] } },
   );
-const beta = () => shown('b', 'Beta', 'j', [row('b1', 'B-1', 'Cadrage', [[MON, 0.5]])], { access: { editable: false, reason: READ_ONLY_ACCOUNT } });
+const beta = () => shown('b', 'Beta', 'j', [row('b1', 'B-1', 'Cadrage', [[MON, 0.5]])], { access: { editable: false, reason: READ_ONLY_PROJECT } });
 
 describe('BAO-4 étape 3 : panneau replié', () => {
   it('une ligne de totaux par unité, la phrase fixe, le bouton « Saisir mes temps de la semaine » ; aucune grille', () => {
     const html = view(all([alpha(), beta()]), { open: false });
-    expect(html).toContain('Seuls vos temps saisis sur ce poste, dans les projets que vous pouvez lire, sont montrés.');
+    expect(html).toContain('Seuls vos temps saisis sur ce poste, dans les projets actifs, sont montrés.');
     expect(html).toContain('Saisir mes temps de la semaine');
     expect(html).toMatch(/data-timesheets="tous-total-semaine"[^>]*>7 h · 0,5 j</);
     expect(html).toContain('aria-expanded="false"');
@@ -160,8 +160,8 @@ describe('BAO-4 étape 3 : panneau replié', () => {
     expect(html).not.toContain('Migration');
   });
 
-  it('rien à dire (aucun droit de saisir, aucun temps de la semaine) : rien n’est rendu', () => {
-    const quiet = shown('b', 'Beta', 'j', [row('b1', 'B-1', 'Cadrage')], { access: { editable: false, reason: READ_ONLY_ACCOUNT } });
+  it('rien à dire (aucun projet modifiable, aucun temps de la semaine) : rien n’est rendu', () => {
+    const quiet = shown('b', 'Beta', 'j', [row('b1', 'B-1', 'Cadrage')], { access: { editable: false, reason: READ_ONLY_PROJECT } });
     expect(view(all([quiet]), { open: false })).toBe('');
     expect(view(all([], { notTracked: 2 }), { open: false })).toBe('');
   });
@@ -209,7 +209,7 @@ describe('BAO-4 étape 3 : grille dépliée', () => {
   it('projet en lecture seule : cases désactivées et raison dite ; aucun projet modifiable : pas de bouton « Enregistrer la semaine »', () => {
     const html = view(all([alpha(), beta()]));
     expect(html.match(/<input[^>]*aria-label="Beta, B-1 Cadrage, lundi 16 novembre, temps en j"[^>]*>/)![0]).toContain('disabled');
-    expect(html).toContain(READ_ONLY_ACCOUNT);
+    expect(html).toContain(READ_ONLY_PROJECT);
     expect(html).toContain('Enregistrer la semaine');
     expect(view(all([beta()]))).not.toContain('Enregistrer la semaine');
   });
@@ -225,11 +225,11 @@ describe('BAO-4 étape 3 : grille dépliée', () => {
     expect(view(all([shown('b', 'Beta', 'j', rows)]))).not.toContain('tous-jour-non-travaille');
   });
 
-  it('compte sans personne rattachée, saisie possible quelque part : une phrase, aucune grille', () => {
+  it('soi absent de la liste des personnes, saisie possible quelque part : une phrase, aucune grille', () => {
     const noSelf = (p: ProjectWeek): ProjectWeek => ({ ...p, week: { ...p.week, self: null, person: null, people: [] } });
     const html = view(all([noSelf(alpha()), noSelf(beta())], { self: null }));
     expect(html).not.toContain('<table');
-    expect(html.match(/rattaché à aucune personne/g)?.length).toBe(1);
+    expect(html.match(/Aucune personne de la liste des personnes ne porte le nom de votre profil/g)?.length).toBe(1);
     expect(html).not.toContain('Enregistrer la semaine');
   });
 

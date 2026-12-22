@@ -104,9 +104,9 @@ describe('BAO-2 — section « Découpage »', () => {
   const pe = { ...it_('pe', 'A-3', 'e'), title: 'Petit' } as Item;
   const o = { ...it_('o', 'A-4'), title: 'Autre' } as Item;
   const items = [p, e, pe, o];
-  const view = (canMove: boolean, canCreate: boolean, item = p) =>
+  const view = (writable: boolean, item = p) =>
     renderToStaticMarkup(
-      createElement(WbsSectionView, { item, items, canMove, canCreate, busy: false, live: null, onParent: () => undefined, onAdd: () => undefined, onOpen: () => undefined, onUndo: () => undefined }),
+      createElement(WbsSectionView, { item, items, writable, busy: false, live: null, onParent: () => undefined, onAdd: () => undefined, onOpen: () => undefined, onUndo: () => undefined }),
     );
 
   it('choix du parent : ni lui-même, ni ses descendants', () => {
@@ -129,14 +129,14 @@ describe('BAO-2 — section « Découpage »', () => {
     expect(parentChoices(x, living, [d0, d1]).map((c) => c.ref)).not.toContain('A-100');
   });
 
-  it('avec les droits : liste de choix, sous-éléments, bouton d’ajout ; sans : texte seul, aucun geste', () => {
-    const h = view(true, true);
+  it('projet modifiable : liste de choix, sous-éléments, bouton d’ajout ; lecture seule : texte seul, aucun geste', () => {
+    const h = view(true);
     expect(h).toContain('<h3');
     expect(h).toContain('Découpage');
     expect(h).toContain('data-testid="wbs-parent"');
     expect(h).toContain('A-2 « Enfant »');
     expect(h).toContain('Ajouter un sous-élément');
-    const r = view(false, false, e);
+    const r = view(false, e);
     expect(r).not.toContain('<select');
     expect(r).not.toContain('Ajouter un sous-élément');
     expect(r).toContain('Parent : A-1 « Parent »');
@@ -144,7 +144,7 @@ describe('BAO-2 — section « Découpage »', () => {
   });
 
   it('relance 2 — le champ d’ajout n’a pas « titre » dans son nom accessible (la fiche garde un seul champ « Titre ») ; texte d’aide gardé', () => {
-    const h = view(true, true);
+    const h = view(true);
     // Noms accessibles : textes des <label> et attributs aria-label (ce que lit getByLabel, sans tenir compte de la casse).
     const names = [...h.matchAll(/<label[^>]*>([^<]*)<\/label>/g), ...h.matchAll(/aria-label="([^"]*)"/g)].map((m) => m[1]!.trim());
     expect(names.filter((n) => /titre/i.test(n))).toEqual([]);

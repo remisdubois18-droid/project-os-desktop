@@ -18,7 +18,6 @@
  * et **n'est pas effacé** : aucune écriture du module n'efface un taux sans un geste de qui a le droit des taux (question 5 de la
  * fiche, non tranchée). Les lectures font la même résolution sans rien écrire (`personIdResolver`).
  */
-import { createHash } from 'node:crypto';
 import { PosError } from '../../../core/contracts/errors';
 import type { Item, Project } from '../../../core/contracts/entities';
 import type { FinanceConfigState, WorkloadPeriodKind } from '../../../core/contracts/api/finance';
@@ -32,6 +31,7 @@ import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectory, type 
 import { NO_ASSIGNMENTS, personIdResolver, type StoredPersonCapacity, REMOVED_PERSON_LABEL, resolveParts, restOf, validateParts, type KnownPerson, type StoredPart, type StoredRate, type StoredRatesView, type WorkloadAssignments, type WorkloadPart } from '../../../core/resources';
 import { budgetCurrencyOf, computeResourceCost, rateContextOf, type CostParts } from '../../../core/resources/cost';
 import type { WorkspaceSession } from '../../workspace/session';
+import { sha256 } from '../../util/hash';
 
 interface RateRow {
   person_id: string;
@@ -60,7 +60,7 @@ const UNKNOWN_PERSON = 'Cette personne n’est plus dans la liste des personnes 
 const UNKNOWN_ITEM = 'Élément introuvable dans ce projet.';
 
 /** Empreinte du nom d'une personne (espaces de bord retirés) : un condensat tronqué, jamais le nom. */
-export const nameKeyOf = (name: string): string => createHash('sha256').update(normalizeName(name)).digest('hex').slice(0, 32);
+export const nameKeyOf = (name: string): string => sha256(normalizeName(name)).slice(0, 32);
 
 const byFrenchName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name, 'fr') || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 const percentText = (p: { name: string | null; percent: number }): string => `${p.name ?? REMOVED_PERSON_LABEL} ${formatAmount(p.percent)} %`;

@@ -17,7 +17,7 @@ const OUTCOME_TONE: Record<Outcome, string> = { passed: 'success', failed: 'dang
 export const UNTESTED_TEXT = 'Aucun cas de test';
 export const ORPHANS_TITLE = 'Cas de test sans exigence';
 export const HIDDEN_REQUIREMENT_TITLE = 'Cas de test dont l’exigence n’est pas visible';
-export const HIDDEN_REQUIREMENT_HINT = 'Leur exigence est hors de votre périmètre (copie partielle) ou à la corbeille : ce ne sont pas des cas de test sans exigence.';
+export const HIDDEN_REQUIREMENT_HINT = 'Leur exigence est absente de cette copie partielle ou à la corbeille : ce ne sont pas des cas de test sans exigence.';
 
 /** Phrase lue par un lecteur d'écran avant le tableau. */
 export function matrixSummary(m: TraceMatrix): string {

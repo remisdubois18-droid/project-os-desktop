@@ -1,36 +1,19 @@
 /**
- * État des étiquettes du tableau (D2a, UC-37) : lecture des étiquettes du projet (`label.get`) et droits de créer, poser et
- * gérer (tous accordés en V1, D-428 ; la lecture seule les retire). Copie partielle : aucun appel.
+ * État des étiquettes du tableau (D2a, UC-37) : lecture des étiquettes du projet (`label.get`). La lecture seule retire les commandes.
+ * Copie partielle : aucun appel.
  */
 import { useEffect, useMemo, useState } from 'react';
 import type { LabelState } from '../../../../core/contracts/api/labels';
 import { labelsOfItem, type LabelRecord } from '../../../../core/domain/labels';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
-import type { Permission } from '../../../components/permissions';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 
-export interface LabelAccess {
-  /** Lecture limitée : les étiquettes de ce projet ne sont pas montrées. */
-  limited: boolean;
-  canCreate: boolean;
-  canAttach: boolean;
-  canManage: boolean;
-}
-
-/**
- * Lecture seule (copie partielle, projet clôturé ou archivé) : jamais de commande. Droit de lire partiel ou refusé : repli.
- * Droit partiel ou refusé pour une commande : cette commande n'est pas proposée.
- */
-export function labelAccess(a: { readOnly: boolean; read: Permission; create: Permission; attach: Permission; manage: Permission }): LabelAccess {
-  const limited = a.read !== 'yes';
-  const open = !a.readOnly && !limited;
-  return { limited, canCreate: open && a.create === 'yes', canAttach: open && a.attach === 'yes', canManage: open && a.manage === 'yes' };
-}
-
-export interface LabelsUiState extends LabelAccess {
-  /** Étiquettes et poses lues ; `null` : lecture limitée, copie partielle ou pas encore lues. */
+export interface LabelsUiState {
+  /** Créer, poser et gérer les étiquettes : projet modifiable, hors copie, étiquettes lues. */
+  canEdit: boolean;
+  /** Étiquettes et poses lues ; `null` : copie partielle ou pas encore lues. */
   state: LabelState | null;
   /** Vrai pour une copie partielle : ni pastille, ni commande, ni phrase. */
   copy: boolean;
@@ -45,23 +28,14 @@ export function useLabelsState(ctx: ProjectContext, readOnly: boolean): LabelsUi
   const projectId = ctx.project.id;
   const copy = isCopy(ctx.project);
   const q = useQuery(
-    async () => {
-      if (copy) return { read: 'yes' as Permission, create: 'no' as Permission, attach: 'no' as Permission, manage: 'no' as Permission, state: null as LabelState | null };
-      // V1 sans comptes ni droits (D-428) : tout est permis ; la lecture seule reste décidée par `labelAccess`.
-      const yes = 'yes' as Permission;
-      return { read: yes, create: yes, attach: yes, manage: yes, state: (await call('label.get', { projectId })) as LabelState | null };
-    },
+    async (): Promise<LabelState | null> => (copy ? null : await call('label.get', { projectId })),
     [projectId, copy],
-    (notices) => notices.some((n) => (n.entityKind === 'label' && n.projectId === projectId) || n.entityKind.startsWith('access')),
+    (notices) => notices.some((n) => n.entityKind === 'label' && n.projectId === projectId),
   );
   // Un état rendu par un appel est adopté tout de suite ; une relecture plus récente le remplace.
   const [fresh, setFresh] = useState<LabelState | null>(null);
   useEffect(() => setFresh(null), [q.data]);
-  const access = useMemo(
-    () => labelAccess({ readOnly: readOnly || copy, read: q.data?.read ?? 'yes', create: q.data?.create ?? 'no', attach: q.data?.attach ?? 'no', manage: q.data?.manage ?? 'no' }),
-    [readOnly, copy, q.data],
-  );
-  const state = access.limited ? null : (fresh ?? q.data?.state ?? null);
+  const state = fresh ?? q.data ?? null;
   const labelsOf = useMemo(() => (itemId: string) => (state ? labelsOfItem(state.labels, state.assignments, itemId) : []), [state]);
-  return { ...access, state, copy, ready: copy || q.data !== undefined || q.error !== null, labelsOf, apply: setFresh, reload: q.reload };
+  return { canEdit: !readOnly && !copy && q.data !== undefined, state, copy, ready: copy || q.data !== undefined || q.error !== null, labelsOf, apply: setFresh, reload: q.reload };
 }

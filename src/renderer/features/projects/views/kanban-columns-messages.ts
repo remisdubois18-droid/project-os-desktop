@@ -15,9 +15,9 @@ export const modeFreeWhy = (methodName: string): string =>
   `Votre méthode (« ${methodName} ») ne fixe pas de statuts pour ces cartes : vous créez, nommez, déplacez et archivez les colonnes comme vous voulez. Placer une carte dans une colonne ne change aucun statut de la méthode, et ne la marque ni « terminée » ni « en retard » dans le tableau de bord et les rappels.`;
 export const MODE_MIXED = 'Ce tableau mélange des cartes avec et sans statuts : il ne peut pas s’afficher. Corrigez la méthode (menu Méthodes).';
 
-/** Lecture limitée ou copie partielle : le compte ne lit pas l'organisation du projet, il voit un repli en lecture seule. */
-export const LIMITED_STEPS = 'Vous voyez ici les cartes rangées selon leurs statuts, en lecture seule : l’organisation en colonnes du chef de projet ne vous est pas montrée.';
-export const LIMITED_FREE = 'Les colonnes de ce tableau ne vous sont pas montrées : toutes les cartes que vous pouvez lire sont rangées ici.';
+/** Copie partielle : elle ne porte pas l'organisation du tableau, l'écran montre un repli en lecture seule. */
+export const COPY_STEPS = 'Cette copie ne montre pas les colonnes du tableau : les cartes sont rangées selon leurs statuts, en lecture seule.';
+export const COPY_FREE = 'Cette copie ne montre pas les colonnes du tableau : toutes ses cartes sont rangées ici.';
 
 /* ------------------------------------------------------------------------------------------------ Fenêtre « Colonnes » */
 export const COLUMNS_BUTTON = 'Colonnes';

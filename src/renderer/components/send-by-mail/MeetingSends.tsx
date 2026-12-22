@@ -6,7 +6,7 @@
  *
  * Lectures par `call` : comptes de messagerie du projet, traces de chaque compte, traces Outlook du projet. Seules les traces rattachées à la
  * réunion sont montrées (`meetingSends`, noyau). Rien n'est rendu tant qu'aucun envoi n'est rattaché à la réunion.
- * Relu à chaque avis sur une messagerie, un compte ou un envoi Outlook, un compte ou un droit (`access.*`).
+ * Relu à chaque avis sur une messagerie, un compte Outlook ou un envoi Outlook.
  */
 import { call } from '../../api/client';
 import { useState } from 'react';
@@ -17,26 +17,23 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../ui';
 import { offerRecipients, useRecipientTargets } from './recipients-reuse';
 
-/** Envois de la réunion lus sans trace ; une lecture non permise est omise. */
+/** Envois de la réunion ; une lecture en échec fait échouer l'ensemble (dit par le bloc). */
 export async function loadMeetingSends(projectId: string, meetingId: string): Promise<MeetingSend[]> {
-  const accounts = (await call('connectors.mailAccounts', { projectId })) ?? [];
+  const accounts = await call('connectors.mailAccounts', { projectId });
   const mail: {
     account: { id: string; label: string };
     sends: MailSendTrace[];
   }[] = [];
   for (const a of accounts.filter((x) => x.projectId === projectId)) {
-    const sends = await call('connectors.mailSends', { id: a.id });
-    if (sends) mail.push({ account: { id: a.id, label: a.label }, sends });
+    mail.push({ account: { id: a.id, label: a.label }, sends: await call('connectors.mailSends', { id: a.id }) });
   }
-  const outlook = (await call('connectors.m365Sends', { projectId })) ?? [];
+  const outlook = await call('connectors.m365Sends', { projectId });
   return meetingSends(meetingId, mail, outlook);
 }
 
 /** Avis après lequel la liste est relue. */
-export function sendsNotice(notices: readonly Pick<ChangeNotice, 'action' | 'entityKind'>[]): boolean {
-  return notices.some(
-    (n) => n.entityKind === 'mail_account' || n.entityKind === 'm365_account' || n.entityKind === 'm365_send' || n.action.startsWith('access.') || n.entityKind.startsWith('access_'),
-  );
+export function sendsNotice(notices: readonly Pick<ChangeNotice, 'entityKind'>[]): boolean {
+  return notices.some((n) => n.entityKind === 'mail_account' || n.entityKind === 'm365_account' || n.entityKind === 'm365_send');
 }
 
 export function MeetingSends({ projectId, meetingId }: { projectId: string; meetingId: string }) {

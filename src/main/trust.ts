@@ -5,12 +5,12 @@
  * tout fichier local et toute origine-suffixe ; elles sont remplacées par des origines exactes parsées. Depuis SAP-11 (audit
  * du 21/12/2026), l'interface a la sienne, `app://project-os` (`interface-protocol.ts`) : plus aucun `file:` n'est admis.
  */
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { LOCAL_STT_MAX_WAV_BYTES } from '../core/providers/localStt';
 import { WEAKENING_SWITCHES } from './extension-host/probe';
 import { isInterfaceUrl } from './interface-protocol';
+import { sha256 } from '../backend/util/hash';
 
 /**
  * Vrai si `raw` désigne un serveur de développement local : protocole `http:`/`https:`, hôte de boucle
@@ -44,7 +44,7 @@ export function nativeModuleProblem(path: string, pins: Readonly<Record<string, 
   if (!expected) return `${what} n’a pas d’empreinte de référence dans cette construction : il n’est pas chargé. Réinstallez Project OS.`;
   let actual: string;
   try {
-    actual = createHash('sha256').update(readFileSync(path)).digest('hex');
+    actual = sha256(readFileSync(path));
   } catch {
     return `${what} est illisible ou absent. Réinstallez Project OS.`;
   }

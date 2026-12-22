@@ -18,6 +18,8 @@ vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: () => ({ data: queue.results[queue.index++], error: null, loading: false, reload: () => undefined }),
 }));
 
+vi.mock('../../src/renderer/components/toast', () => ({ useToast: () => ({ success: () => undefined, error: () => undefined, info: () => undefined }) }));
+
 const { MicrophoneTestView, MIC_TEST_IDLE, MIC_TEST_TEXTS, createMicrophoneTest, microphoneRefusal, createMicTestStore, microphoneTestStore } = await import('../../src/renderer/features/recordings/MicrophoneTest');
 const { MeetingRecordingPanel } = await import('../../src/renderer/features/recordings/MeetingRecordingPanel');
 const { TranscriptionPanel } = await import('../../src/renderer/features/recordings/TranscriptionPanel');
@@ -264,7 +266,7 @@ describe('r3-micro — panneau Transcription, étape « Source du son »', () =>
   const state = (captures: { status: string }[]) => ({ notice: null, recordingConsent: null, recordings: [], captures: captures.map((c, i) => ({ id: `c${i}`, recordingId: null, gaps: null, ...c })) });
   const ctx = (over: Record<string, unknown> = {}) => ({ meetingId: 'm1', editable: true, project: { project: { id: 'p1', status: 'active' } }, ...over });
   const panel = (captures: { status: string }[], over: Record<string, unknown> = {}) => {
-    queue.results = [state(captures), null, { prepare: false, notice: false, write: true, micTest: true }];
+    queue.results = [state(captures), null, state(captures)];
     queue.index = 0;
     return renderToStaticMarkup(h(TranscriptionPanel, { ctx: ctx(over) as never }));
   };
@@ -276,12 +278,7 @@ describe('r3-micro — panneau Transcription, étape « Source du son »', () =>
     expect(step).not.toMatch(/<button[^>]*disabled=""[^>]*>Tester le micro/);
   });
 
-  it('relance 1 (R2) : compte sans droit et réunion annulée : bouton indisponible, et la raison dite', () => {
-    queue.results = [state([]), null, { prepare: false, notice: false, write: true, micTest: false }];
-    queue.index = 0;
-    const noRight = renderToStaticMarkup(h(TranscriptionPanel, { ctx: ctx() as never }));
-    expect(noRight).toMatch(/<button[^>]*disabled=""[^>]*>Tester le micro<\/button>/);
-    expect(strip(noRight)).toContain('Votre compte ne peut pas utiliser le micro pour cette réunion.');
+  it('relance 1 (R2) : réunion annulée : bouton indisponible, et la raison dite', () => {
     const cancelled = panel([], { editable: false });
     expect(cancelled).toMatch(/<button[^>]*disabled=""[^>]*>Tester le micro<\/button>/);
     expect(strip(cancelled)).toContain('Réunion annulée : le test du micro est indisponible.');
@@ -372,7 +369,7 @@ describe('r3-micro, relance 1 (R1) — un seul état du test pour toute la fenê
     const owner = {};
     microphoneTestStore.set(owner, true);
     try {
-      queue.results = [{ ...consentState }, null, { prepare: false, notice: false, write: true, micTest: true }, consentState];
+      queue.results = [{ ...consentState }, null, undefined, consentState];
       queue.index = 0;
       const html = renderToStaticMarkup(h(TranscriptionPanel, { ctx: ctxOf() as never }));
       expect(strip(html)).toContain('Arrêtez le test du micro avant de démarrer l’enregistrement.');

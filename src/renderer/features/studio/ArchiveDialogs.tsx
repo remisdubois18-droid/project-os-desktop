@@ -1,9 +1,7 @@
 /**
  * Archiver et restaurer (SM-11, UC-13, E11 et E12) : fenêtre d'archivage d'une version (motif obligatoire), fenêtre d'archivage
  * d'un brouillon (motif facultatif), liste « Brouillons archivés » avec la version de restauration annoncée. Rien n'est jamais
- * supprimé. Chaque écriture lit d'abord le droit puis appelle sous le compte qui l'a décidé (D-121) ; sans droit, le bouton est
- * absent (REV-ST-3 (b)), jamais grisé. Les phrases viennent de `core/studio/versions.ts`, le calcul de la version de restauration
- * est celui du serveur.
+ * supprimé. Les phrases viennent de `core/studio/versions.ts`, le calcul de la version de restauration est celui du serveur.
  */
 import { METHOD_DEPRECATION_REASON_MAX } from '../../../core/contracts/api/core';
 import { useState } from 'react';
@@ -13,14 +11,6 @@ import { projectsUsingPhrase, restoreAnnouncement, restoredSentence, restoreTarg
 import { call, ApiError, toApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, formatDateTime, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
-
-/** Droit d'un geste du Studio : toujours accordé sur le poste (V1 sans comptes ni droits, D-428). */
-export function useCan(_method: string): boolean {
-  return true;
-}
-
-const NOT_ALLOWED = 'Vous n’avez pas le droit de faire cela : demandez à un administrateur.';
-const forbidden = (): ApiError => Object.assign(new Error(NOT_ALLOWED), { code: 'FORBIDDEN' }) as ApiError;
 
 /** Fenêtre « Archiver la version ‹v›… » : motif obligatoire, bouton désactivé tant qu'il est vide. */
 export function ArchiveVersionDialog({ summary, onClose }: { summary: MethodVersionSummary; onClose: () => void }) {
@@ -32,11 +22,7 @@ export function ArchiveVersionDialog({ summary, onClose }: { summary: MethodVers
     setBusy(true);
     setError(null);
     try {
-      const done = await call('methods.deprecate', { key: summary.key, version: summary.version, reason: reason.trim() });
-      if (!done) {
-        setError(forbidden());
-        return;
-      }
+      await call('methods.deprecate', { key: summary.key, version: summary.version, reason: reason.trim() });
       toast.success(`Version ${summary.version} archivée`);
       onClose();
     } catch (e) {
@@ -144,12 +130,10 @@ export function describeRestore(draft: ArchivedDraft, methods: readonly MethodVe
 export function ArchivedDraftsSection({
   drafts,
   methods,
-  canRestore,
   showName = false,
 }: {
   drafts: readonly ArchivedDraft[];
   methods: readonly MethodVersionSummary[];
-  canRestore: boolean;
   /** Dans le catalogue, plusieurs méthodes : le nom de la méthode est rappelé. */
   showName?: boolean;
 }) {
@@ -162,11 +146,7 @@ export function ArchivedDraftsSection({
     setError(null);
     try {
       const target = describeRestore(d, methods);
-      const done = await call('methods.restoreDraft', { id: d.id, version: d.restoreAs });
-      if (!done) {
-        setError(forbidden());
-        return;
-      }
+      await call('methods.restoreDraft', { id: d.id, version: d.restoreAs });
       toast.success(restoredSentence(d.version, target));
     } catch (e) {
       setError(toApiError(e));
@@ -187,17 +167,15 @@ export function ArchivedDraftsSection({
             <div className="muted small" id={`restore-draft-note-${d.id}`}>
               {restoreAnnouncement(d.version, describeRestore(d, methods))}
             </div>
-            {canRestore && (
-              <Button
-                size="sm"
-                disabled={busy}
-                aria-label={`Restaurer le brouillon ${d.version} de « ${d.name} », archivé le ${formatDateTime(d.archivedAt)}`}
-                aria-describedby={`restore-draft-note-${d.id}`}
-                onClick={() => void restore(d)}
-              >
-                Restaurer
-              </Button>
-            )}
+            <Button
+              size="sm"
+              disabled={busy}
+              aria-label={`Restaurer le brouillon ${d.version} de « ${d.name} », archivé le ${formatDateTime(d.archivedAt)}`}
+              aria-describedby={`restore-draft-note-${d.id}`}
+              onClick={() => void restore(d)}
+            >
+              Restaurer
+            </Button>
           </li>
         ))}
       </ul>
