@@ -10,7 +10,7 @@ import { PosError } from '../core/contracts/errors';
 import type { Handlers } from '../backend/modules/types';
 import { PREVIEW_PREFIX } from '../backend/modules/documents/conversions';
 import { isNetworkPath, isWithinAnyRoot, realPathOf } from '../backend/util/paths';
-import { relationOf } from '../backend/workspace/project-folders';
+import { relationOf } from '../backend/util/folder-relation';
 import { broadFolderOf } from '../backend/util/system-folders';
 import type { BoardDesktopReminders } from './board-reminders';
 import type { DesktopReminders } from './desktop-reminders';
