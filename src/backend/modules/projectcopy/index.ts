@@ -73,7 +73,7 @@ export const projectcopyModule: BackendModule = {
     // Posé avant le premier retrait repris à l'ouverture.
     access.clearCopies = (target) => {
       const run = () => withdraw(session, access, keys, target);
-      return awayFromQueue(() => live.get(session)?.exclusive(run) ?? run());
+      return awayFromQueue(() => live.get(session)?.exclusive(() => target, run) ?? run());
     };
     inBackground(() => void keys.atOpen().catch(() => undefined));
   },

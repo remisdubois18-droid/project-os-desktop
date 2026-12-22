@@ -302,7 +302,7 @@ export class ProjectKeys {
     return this.exclusive(async () => {
       const name = projectKeyFileName(identity.folderId);
       const found = await dir.small(name, PROJECT_KEY_MAX_BYTES);
-      if (found === null) return true;
+      if (found === null) return dir.confirm().then(() => true);
       const judged = this.judge(found, identity, this.row(identity.folderId));
       return found !== 'unfit' && (judged === 'wanted' || judged === 'ours') && dir.remove(name, sha256Hex(found));
     });

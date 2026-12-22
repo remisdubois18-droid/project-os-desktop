@@ -20,7 +20,7 @@ export interface AppFile {
 }
 
 const notAFolder = (path: string): PosError => new PosError('VALIDATION', PROJECT_FOLDER_CAUSES.notAFolder.message, { cause: 'notAFolder', path });
-async function requireDir(dir: string): Promise<void> {
+export async function requireDir(dir: string): Promise<void> {
   const st = await lstatOrNull(dir);
   if (st !== null && !st.isDirectory()) throw notAFolder(dir);
 }
