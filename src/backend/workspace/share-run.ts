@@ -15,7 +15,6 @@ import { basename, dirname, join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import type { ProjectFolderCause } from '../../core/contracts/project-folder';
 import { newId, withIds } from '../../core/domain/ids';
-import { awayFromQueue } from '../shared/call-place';
 import { sharedFolders, unanswered, wentSilent } from '../shared/folders';
 import { locationOf } from '../shared/location';
 import type { OurMark, SeenDirs, ToPublish } from '../shared/publish';
@@ -27,6 +26,7 @@ import { PASSAGE_DIR, withPassage } from './passage';
 import { PENDING_WRITES_DIR, pendingWritesOf, type FileLine, type PendingLine, type PendingWrites } from './pending-writes';
 import { projectFoldersOf } from './project-folders';
 import type { WorkspaceSession } from './session';
+import { shareTrafficOf, type ShareTraffic } from './share-traffic';
 
 /** Essais d'un geste dont le partage a changé pendant qu'il se menait. */
 const ATTEMPTS = 3;
@@ -119,9 +119,11 @@ export function onShares<T>(s: WorkspaceSession, work: () => T, bring?: (value: 
 
 class ShareRun<T> {
   private readonly view: ShareView;
-  private readonly traffic: Traffic;
+  private readonly traffic: ShareTraffic;
   /** Tour d'écriture de chaque emplacement quand ses premiers faits ont été relevés. */
   private readonly seenAt = new Map<string, number>();
+  /** Ce geste est celui qui écrit. */
+  private writing = false;
   private readonly ids: string[] = [];
   private readonly at: string;
 
@@ -134,7 +136,7 @@ class ShareRun<T> {
   ) {
     const workspace = s.info.directory;
     this.at = s.now();
-    this.traffic = s.service('share-traffic', () => new Traffic());
+    this.traffic = shareTrafficOf(s);
     this.view = new ShareView(roots, workspace, [PASSAGE_DIR, PENDING_WRITES_DIR].map((d) => join(workspace, d)), dir, new Date(this.at), bring !== undefined);
   }
 
@@ -149,7 +151,11 @@ class ShareRun<T> {
         if ('error' in tried.done && PosError.is(tried.done.error) && tried.done.error.code === 'CONFLICT') this.requireSettled(writes, (path) => this.view.saw(path));
         return this.give(tried.done);
       }
-      const done = await this.traffic.write(tried.planned.shared.map((e) => this.view.shareOf(e.path)!.location), this.s.inBatch, async () => (this.fresh() ? this.write(tried.planned, writes) : 'stale' as const));
+      const done = await this.traffic.write(tried.planned.shared.map((e) => this.view.shareOf(e.path)!.location), this.s.inBatch, async () => {
+        if (!this.fresh()) return 'stale' as const;
+        this.writing = true;
+        return this.write(tried.planned, writes).finally(() => (this.writing = false));
+      });
       if (done === 'stale') {
         this.startOver();
         continue;
@@ -194,7 +200,7 @@ class ShareRun<T> {
       const effects = this.view.effects();
       if (this.view.incomplete) throw new Retry();
       // Relevé pendant qu'un autre geste écrivait : ni l'ancien état ni le nouveau.
-      if (!this.s.inBatch && !this.fresh()) {
+      if (!this.s.inBatch && (!this.fresh() || (!this.writing && [...this.seenAt.keys()].some((l) => this.traffic.busy(l))))) {
         this.startOver();
         throw new Retry();
       }
@@ -310,7 +316,7 @@ class ShareRun<T> {
       throw PosError.is(e) || !isSystem(e) ? e : writeRefusal(e, e.path ?? lines.at(-1)?.root.root ?? '', REFUSED);
     } finally {
       // Sans preuve dans la base, chaque ligne remet le partage comme il était ; avec elle, la ligne est simplement retirée.
-      for (const { line } of lines) await writes.release(line, quiet);
+      for (const { line } of lines) await writes.release(line, { later: quiet, writing: true });
       this.view.forget(shared.map((e) => e.path));
     }
   }
@@ -366,44 +372,6 @@ class ShareRun<T> {
 }
 
 const isSystem = (e: unknown): e is NodeJS.ErrnoException => e instanceof Error && typeof (e as NodeJS.ErrnoException).code === 'string';
-
-/**
- * Un seul geste écrit à la fois sur un emplacement, et ce qui a été relevé pendant ce temps ne sert pas : un autre écran verrait des
- * fichiers que la base ne connaît pas encore. À l'intérieur d'une opération en plusieurs étapes, rien n'est attendu : celui qui écrit
- * dehors attend lui-même la fin de l'opération.
- */
-class Traffic {
-  private readonly writing = new Map<string, Promise<void>>();
-  private readonly turns = new Map<string, number>();
-
-  turn(location: string): number {
-    return this.turns.get(location) ?? 0;
-  }
-  async quiet(location: string): Promise<void> {
-    for (let busy; (busy = this.writing.get(location)) !== undefined; ) await awayFromQueue(() => busy!);
-  }
-  async write<T>(locations: readonly string[], inBatch: boolean, work: () => Promise<T>): Promise<T> {
-    const mine = [...new Set(locations)];
-    if (inBatch) return this.counted(mine, work);
-    while (mine.some((l) => this.writing.has(l))) for (const l of mine) await this.quiet(l);
-    let done = (): void => undefined;
-    const busy = new Promise<void>((free) => (done = free));
-    for (const l of mine) this.writing.set(l, busy);
-    try {
-      return await this.counted(mine, work);
-    } finally {
-      for (const l of mine) this.writing.delete(l);
-      done();
-    }
-  }
-  private async counted<T>(locations: readonly string[], work: () => Promise<T>): Promise<T> {
-    try {
-      return await work();
-    } finally {
-      for (const l of locations) this.turns.set(l, this.turn(l) + 1);
-    }
-  }
-}
 
 /** Écritures du geste dans l'Espace de travail, faites dans sa transaction et défaites si elle échoue. */
 class LocalWrites {

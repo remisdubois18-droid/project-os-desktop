@@ -310,7 +310,7 @@ async function depositProjectInner(input: DepositInput, internals: DepositIntern
       if (!writes.holds(line)) throw e;
       // Le dossier s'est tu : le fichier peut encore y apparaître. Le don reste donné, et son fichier est déposé au retour.
       if (!session.inBatch && wentSilent(e)) {
-        await writes.release(line, true);
+        await writes.release(line, { later: true });
         return { ...deposited(name, f.size, false, [RELAY_FILE_PENDING_TEXT]), filePending: true };
       }
       // Compensation : la ligne neuve est retirée et l'ancienne rouverte, dans la même transaction ; puis le fichier, s'il a été posé.

@@ -302,6 +302,19 @@ describe('pièces jointes', () => {
     expect(await state()).toMatchObject({ removalsPending: false });
   });
 
+  it('dossier du projet rangé ailleurs pendant qu’une copie coupée attend : son nom y reste réservé', async () => {
+    await move();
+    const { db } = app.requireSession();
+    const row = db.get<{ folder_id: string; real_folder: string }>('SELECT folder_id, real_folder FROM project_folders WHERE project_id = ?', project)!;
+    const path = join(folder, 'Pièces jointes', 'plan.txt');
+    const writes = pendingWritesOf(app.requireSession());
+    const line = writes.begin({ kind: 'attachment', location: row.real_folder, folder, root: { ino: '1', born: '1' }, projectFolder: row.folder_id, files: [{ op: 'put', path, temp: `${path}.project-os-tmp`, sha256: 'x', mark: 'name', old: null, made: null, dirs: [] }] });
+    expect(writes.namesIn(join(folder, 'Pièces jointes'))).toEqual(['plan.txt']);
+    db.run('UPDATE project_folders SET folder = ? WHERE project_id = ?', `${folder}-rangé`, project);
+    expect(writes.namesIn(join(`${folder}-rangé`, 'Pièces jointes'))).toEqual(['plan.txt']);
+    writes.forget(line);
+  });
+
   it('copie restée sans réponse, puis même pièce ajoutée de nouveau : seule la première copie est retirée', async () => {
     await move();
     let arret = true;
