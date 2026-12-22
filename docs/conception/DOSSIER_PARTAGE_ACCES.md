@@ -1,6 +1,7 @@
 # Dossier partagé qui ne répond plus : où faire les accès
 
-Page de choix du chantier `partage-coupe`, écrite le 22/12/2026, avant le code. Elle part des mesures de
+Page de choix du chantier `partage-coupe`, écrite le 22/12/2026, avant le code, acceptée le même jour par la coordination avec les
+précisions reportées ici. Où en est le code : voir « Ordre et état ». Elle part des mesures de
 [DOSSIER_RESEAU_ESSAIS.md](DOSSIER_RESEAU_ESSAIS.md) et applique ses douze règles (D-490).
 
 Chaque point est marqué **[vérifié]** (essai ou lecture du code), **[hypothèse]** ou **[proposition]**.
@@ -33,9 +34,20 @@ Trois raisons d'écarter le fil :
 2. Un fil bloqué empêche l'application de se fermer. L'Espace de travail resterait verrouillé.
 3. Un fil abandonné finit son travail plus tard. La personne a lu « échec », et le fichier apparaît.
 
-**À mesurer sous Windows**, au premier passage du flux « Essai dossier partagé » : les mêmes gestes, avec la coupure muette du relais.
-**[hypothèse]** Windows annule l'appel en cours d'un programme arrêté, ou garde ce programme jusqu'au retour. Le choix tient dans les deux cas :
-la partie locale ne partage rien avec lui.
+**[vérifié] Sous Windows** (vrai partage SMB, coupure muette, passage 51168059144 du flux « Essai dossier partagé ») :
+
+| Geste | Constaté |
+|---|---|
+| Arrêter un programme bloqué dans une écriture | **pas fini après 20 s** : Windows le garde tant que le serveur se tait |
+| Programme neuf prêt, puis une écriture sur le disque du poste | 0,6 s ; l'ancien ne gêne pas |
+| Au retour du partage | rien sous le vrai nom ; le provisoire reste, à retirer |
+| Fermer l'application pendant ce temps | 30 ms |
+| La relancer aussitôt | 150 ms |
+| Mise à jour : renommer `electron.exe` | possible tout de suite |
+| Mise à jour : le réécrire sur place | **refusé** (`EBUSY`) pendant 15 s, dernier essai avant le retour du partage |
+
+La relève ne dépend donc jamais de la fin de l'ancien programme, et leur nombre est borné. **[hypothèse]** L'installateur renomme les
+fichiers avant de les remplacer : une mise à jour pendant une panne passe. À essayer avec le vrai installateur.
 
 ## Les solutions comparées
 
@@ -58,7 +70,7 @@ la partie locale ne partage rien avec lui.
 - **Délais, comptés en silence** : 5 s pour un relevé, 30 s pour un morceau de 1 Mo. Tant que le programme avance, rien n'est coupé.
 - **Silence trop long** : le programme est arrêté, l'emplacement est dit « ne répond pas ». Les demandes suivantes sont refusées tout de
   suite, et un nouveau contrôle part au plus toutes les 5 s.
-- **Programmes qui ne finissent pas** : deux au plus. Ensuite, plus aucun lancement tant qu'aucun n'est fini.
+- **Programmes qui ne finissent pas** : deux au plus par emplacement, huit en tout. Ensuite, plus aucun lancement tant qu'aucun n'est fini.
 - **Au repos** : arrêté après deux minutes sans demande.
 - **Contenus** : ils ne passent jamais par les messages. Le programme copie entre le partage et un dossier de passage de l'Espace de
   travail, et rend taille et empreinte.
@@ -70,7 +82,7 @@ la partie locale ne partage rien avec lui.
 
 La transaction de la base reste courte et ne contient plus aucun accès au partage.
 
-1. **Carnet.** Sur le disque du poste : quels fichiers vont être posés, où, avec quelle empreinte. Pour un fichier remplacé, son
+1. **Carnet.** Dans l'Espace de travail, hors des sauvegardes : quels fichiers vont être posés, où, avec quelle empreinte. Pour un fichier remplacé, son
    ancien contenu est d'abord gardé dans le dossier de passage.
 2. **Pose.** Le programme écrit chaque fichier sous un nom provisoire propre au poste, le vide sur le disque, le relit.
 3. **Publication.** Sur un ordre séparé, il donne aux fichiers leur vrai nom. Un fichier remplacé doit encore avoir le contenu connu ;
@@ -94,6 +106,10 @@ cite le fichier.
 - **Le carnet est un fichier, pas une table** : dans une opération en plusieurs étapes, la base est tenue par une seule transaction, et
   une annulation effacerait le carnet avec elle. Il est chiffré avec la clé de l'Espace de travail, car il porte des noms de documents.
 
+- **Un seul poste règle le carnet** : celui qui tient le verrou de l'Espace de travail (`requireLockOwned`).
+- **L'ancien contenu d'un fichier remplacé est une ancienne version** : il est chiffré dans le dossier de passage, comme le carnet (D-485).
+  Le dossier de passage est vidé dès que la ligne est réglée.
+
 C'est la forme déjà acceptée pour les pièces jointes (`FolderAccess.place` : noter, copier, inscrire), étendue aux documents.
 
 ## Lire
@@ -115,8 +131,11 @@ encore l'application par ce chemin, même avec le programme à part.
 **[proposition]**
 
 - Un appel qui attend un partage **sort de la file** pendant l'attente, puis y revient avant de toucher la base.
-- **À l'intérieur** d'une opération en plusieurs étapes, le silence toléré est de 1 s. Au-delà, l'opération entière est annulée et ce
-  qu'elle avait publié est retiré. Une création de documents en série demande donc un partage qui répond bien.
+- **Juste avant** une telle opération, les partages déjà utilisés sont essayés hors de la file, 0,8 s au plus. Un serveur muet est alors
+  connu, et les gestes de l'opération y sont refusés sans attendre.
+- **À l'intérieur**, le silence toléré est de 5 s, une seule fois : l'emplacement est alors dit « ne répond pas » et l'opération entière est
+  annulée. C'est la limite acceptée : si le serveur se tait pendant l'opération, l'application peut attendre 5 s.
+- Le silence n'est pas la durée : cinq documents créés en série sur un partage qui met 3 s par fichier réussissent.
 
 ## Ce qui reste synchrone, et pourquoi
 
@@ -149,21 +168,24 @@ encore l'application par ce chemin, même avec le programme à part.
 - **`sauvegarde-ensemble`** : les mêmes gestes, en file de fond, avec avancement, arrêt et reprise (règle 12). Un second programme par
   emplacement évite qu'une longue copie retarde un contrôle. Il sera ajouté par ce chantier-là.
 
-## Ordre proposé
+## Ordre et état
 
-1. Le module, le programme, les délais, la sortie de file, avec leurs essais.
-2. Ce qui est déjà asynchrone : contrôles, fiche, déplacement et retraits d'un dossier de projet, `projets-partages`.
-3. Le carnet, puis les écritures : documents, modèles, pièces jointes.
-4. Les lectures par relevé.
-5. Le contrôle qui interdit un accès direct, puis le passage sur le vrai partage.
+| Ordre | Contenu | État |
+|---|---|---|
+| 1 | Le module, le programme, les délais, la sortie de file | écrit, première demande |
+| 2 | Contrôles, fiche, déplacement et retraits d'un dossier de projet ; `projets-partages` ; contrôle du dossier des documents | écrit, première demande |
+| 3 | Le carnet, puis les écritures : documents, modèles, pièces jointes | deuxième demande |
+| 4 | Les lectures par relevé | troisième demande |
+| 5 | Le contrôle qui interdit un accès direct, puis le second passage sur le vrai partage | troisième demande |
 
-Chaque étape laisse l'application en état de marche.
+Chaque étape laisse l'application en état de marche. **Avant les ordres 3 et 4**, ouvrir, créer ou modifier un document rangé sur un serveur
+muet peut encore figer l'application : ces accès sont toujours directs.
 
-## Accords demandés
+**Limite de l'ordre 2, levée par l'ordre 3.** Un projet donné ou rendu pendant une coupure : la personne lit « injoignable », et le fichier
+peut quand même apparaître au retour si le serveur avait reçu le dernier ordre. Un enregistrement ordinaire refait est reconnu et n'est pas
+doublé.
 
-1. Le choix D, un programme par emplacement, plutôt que C.
-2. Le carnet sur le disque du poste, et la règle « la base fait foi ».
-3. Le silence de 1 s dans une opération en plusieurs étapes.
-4. Quelques lignes hors des fichiers attribués : `src/backend/app/batch-gate.ts` (sortie de file), `src/main/node-process-host.ts` et
-   `src/main/backend-client.ts` (envoi d'un message au programme), `scripts/build.mjs` et `scripts/check-boundaries.mjs`,
-   `src/backend/modules/cardfiles/` et `meetings/` (pièces jointes).
+## Précisions de la coordination (22/12/2026)
+
+Le choix D, le carnet avec « la base fait foi » et les quelques lignes hors des fichiers attribués sont acceptés. Le silence d'une seconde
+dans une opération en plusieurs étapes est remplacé par le contrôle préalable et les 5 s ci-dessus.
