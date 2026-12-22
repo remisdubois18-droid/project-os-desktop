@@ -319,7 +319,7 @@ export class WorkspaceSession {
    * RCD-02 et FSE-01 (audit du 21/12/2026) : avant chaque écriture de premier niveau (transaction, lot), le jeton du verrou
    * de l'espace est relu. Repris sur un autre poste après confirmation, l'espace n'est plus écrit ici : l'écriture est
    * refusée avec un message clair, et la session reste en lecture jusqu'à sa fermeture (fermer puis rouvrir l'espace).
-   * Le jeton revenu (reprise échouée ailleurs, verrou remis) rend les écritures de nouveau possibles.
+   * L'autre poste qui ferme ne rend pas la main (V-09) ; seul le jeton revenu (reprise échouée ailleurs, verrou remis) la rend.
    * À appeler aussi juste avant d'écrire un fichier de l'espace hors d'une transaction (fichier de clé, V-02).
    */
   requireLockOwned(): void {

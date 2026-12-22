@@ -8,11 +8,12 @@
  *   l'espace s'ouvrait ensuite sans panneau de reprise ni ligne au journal).
  * - Reprise réussie : le poste qui tenait le verrou ne peut plus écrire (message clair), il peut encore lire et fermer ; la
  *   reprise est inscrite au journal de l'espace.
+ * - Le poste évincé le reste quand l'autre a fermé (V-09) ; une coupure du réseau n'évince personne.
  *
  * Les deux « postes » tournent dans le même processus : le verrou du premier est réécrit au nom d'un autre poste (même jeton),
  * comme l'essai de l'audit (« hôte distant simulé dans le fichier de verrou »).
  */
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmdirSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { hostname, userInfo } from 'node:os';
 import { tmpdir } from 'node:os';
@@ -135,14 +136,75 @@ describe('FSE-01 — reprise d’un espace verrouillé par un autre poste', () =
     await a.call('projects.create', { name: 'Écrit après réouverture', methodKey: 'builtin.simple' });
   });
 
-  it('dossier du verrou momentanément introuvable (lecteur réseau coupé) : pas de conclusion « repris », l’écriture continue', async () => {
+  it('mot de passe manquant ou faux : le verrou de l’autre poste n’est pas touché, pas même retiré puis remis (V-22)', async () => {
+    const r = root();
+    const dir = join(r, 'espaces', 'intact');
+    const a = makeApp(r, 'a');
+    await a.call('workspace.create', { directory: dir, name: 'Espace', password: PW });
+    const shown = asOtherHost(dir);
+    // Une remise réécrit le verrou : même jeton, mais ni les mêmes octets (mise en page) ni la même date de fichier.
+    const token = join(lockDir(dir), lockTokens(dir)[0]!);
+    const bytes = JSON.stringify(JSON.parse(readFileSync(token, 'utf8')), null, 4);
+    writeFileSync(token, bytes);
+    const old = new Date('2026-01-02T03:04:05.000Z');
+    utimesSync(token, old, old);
+
+    const b = makeApp(r, 'b');
+    for (const password of [undefined, `${PW}-faux`]) {
+      await expect(b.call('workspace.open', { directory: dir, takeOverLock: shown, ...(password ? { password } : {}) })).rejects.toMatchObject({ code: 'WORKSPACE_KEY_NEEDED' });
+      expect(readFileSync(token, 'utf8')).toBe(bytes);
+      expect(statSync(token).mtimeMs).toBe(old.getTime());
+    }
+  });
+
+  it('l’autre poste a repris, travaillé puis fermé : le poste évincé reste évincé jusqu’à la réouverture (V-09)', async () => {
+    const r = root();
+    const dir = join(r, 'espaces', 'ferme');
+    const a = makeApp(r, 'a');
+    await a.call('workspace.create', { directory: dir, name: 'Espace partagé', password: PW });
+    const shown = asOtherHost(dir);
+    const b = makeApp(r, 'b');
+    await b.call('workspace.open', { directory: dir, takeOverLock: shown, password: PW });
+    await b.call('projects.create', { name: 'Écrit par B', methodKey: 'builtin.simple' });
+    await b.call('workspace.close');
+    expect(existsSync(lockDir(dir))).toBe(false);
+
+    // A n'a rien vu passer : sa première écriture depuis la reprise est refusée, sans verrou d'un autre poste sous les yeux.
+    const refus = { code: 'WORKSPACE_LOCKED', message: LOCK_LOST_MESSAGE, details: { lockLost: true } };
+    await expect(a.call('projects.create', { name: 'Écrit par A, évincé', methodKey: 'builtin.simple' })).rejects.toMatchObject(refus);
+
+    // Un troisième poste ouvre et écrit librement ; A reste évincé pendant, puis après sa fermeture.
+    const c = makeApp(r, 'c');
+    await c.call('workspace.open', { directory: dir, password: PW });
+    await expect(a.call('projects.create', { name: 'Écrit par A, évincé', methodKey: 'builtin.simple' })).rejects.toMatchObject(refus);
+    await c.call('projects.create', { name: 'Écrit par C', methodKey: 'builtin.simple' });
+    await c.call('workspace.close');
+    await expect(a.call('projects.create', { name: 'Écrit par A, évincé', methodKey: 'builtin.simple' })).rejects.toMatchObject(refus);
+
+    // Fermer puis rouvrir rend l'écriture, avec le travail des deux autres.
+    await a.call('workspace.close');
+    await a.call('workspace.open', { directory: dir, password: PW });
+    await a.call('projects.create', { name: 'Écrit par A, rouvert', methodKey: 'builtin.simple' });
+    const names = (await a.call('projects.list', {})).map((p) => p.name).sort();
+    expect(names).toEqual(['Écrit par A, rouvert', 'Écrit par B', 'Écrit par C']);
+  });
+
+  // Windows ne renomme pas un dossier dont la base est ouverte : le même cas y est couvert par tests/unit/verrou-evince-coupure.test.ts.
+  it.skipIf(process.platform === 'win32')('dossier de l’espace momentanément introuvable (lecteur réseau coupé) : personne n’est évincé, l’écriture reprend au retour', async () => {
     const r = root();
     const dir = join(r, 'espaces', 'reseau');
     const a = makeApp(r, 'a');
     await a.call('workspace.create', { directory: dir, name: 'Espace' });
-    renameSync(lockDir(dir), `${lockDir(dir)}-cache`);
-    await a.call('projects.create', { name: 'Écrit pendant la coupure', methodKey: 'builtin.simple' });
-    renameSync(`${lockDir(dir)}-cache`, lockDir(dir));
+    const dejaRepris = async (name: string) => a.call('projects.create', { name, methodKey: 'builtin.simple' }).then(() => null, (e: unknown) => (e as { details?: { lockLost?: boolean } }).details?.lockLost ?? null);
+    // Coupure franche : tout le dossier répond « introuvable ». L'écriture dit elle-même son résultat, jamais « repris ailleurs ».
+    renameSync(dir, `${dir}-ailleurs`);
+    expect(await dejaRepris('Pendant la coupure')).toBeNull();
+    // Point de montage resté vide.
+    mkdirSync(dir);
+    expect(await dejaRepris('Dossier vide')).toBeNull();
+    rmdirSync(dir);
+    renameSync(`${dir}-ailleurs`, dir);
+    await a.call('projects.create', { name: 'Après la coupure', methodKey: 'builtin.simple' });
   });
 
   it('FDP-15 : verrou au nouvel identifiant de poste ; après un arrêt brutal sur ce poste, reprise sans question (D-379 gardée)', async () => {

@@ -465,6 +465,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Durées de conservation : geler un projet, changer la durée ou la retirer reste possible pendant la copie de sécurité qui
   précède un effacement. Un projet gelé à ce moment n’est pas effacé, et la durée est relue avant d’effacer. Geler un projet
   déjà effacé : le message le dit et indique où est la copie.
+- Espace repris par un autre poste, puis refermé là-bas : le premier poste n’y écrit plus rien avant de l’avoir fermé et
+  rouvert, et le dit. Ses sauvegardes programmées s’arrêtent aussi. Une coupure du réseau n’écarte personne.
 
 ## 0.9.0
 
