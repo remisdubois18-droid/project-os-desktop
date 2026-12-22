@@ -10,7 +10,7 @@
  * de cadrage l'absorbe).
  *
  * Mandat D-288, tranche x-d (EXT-D4, demande explicite du mandat qui précise D-274) : un **rapprochement** facultatif, déclenché à
- * la main par un compte qui lit le budget, puis **figé** dans le dossier avec sa date et son auteur (`reconciliation`) ; il garde
+ * la main, puis **figé** dans le dossier avec sa date et son auteur (`reconciliation`) ; il garde
  * une copie des hypothèses et des totaux du budget, à côté des montants tapés, qui ne sont jamais remplacés. Clé absente : dossier
  * d'avant, lu comme avant (aucune migration).
  */
@@ -183,7 +183,7 @@ export interface ReconciliationBudget {
   forecast: number | null;
 }
 
-/** Totaux d'un résumé du budget lu sous les droits du compte ; `null` si la méthode ne configure pas de budget (rien n'est inventé). */
+/** Totaux d'un résumé du budget ; `null` si la méthode ne configure pas de budget (rien n'est inventé). */
 export function reconciliationBudgetOf(summary: BudgetSummary): ReconciliationBudget | null {
   const snap = snapshotBudget(summary);
   if (!snap) return null;
@@ -195,23 +195,6 @@ export function reconciliationBudgetOf(summary: BudgetSummary): ReconciliationBu
     envelope: snap.envelope?.value ?? null,
     forecast: summary.outlook ? summary.outlook.totals.forecast : null,
   };
-}
-
-/** État de la section « Rapprochement » pour le compte de l'écran (`reconciliationAccess`). */
-export type ReconciliationAccess = 'open' | 'team' | 'no_right' | 'unknown';
-
-/**
- * **Une seule règle** (EXT-D4 ; D-267, D-274 : rien d'un budget non lu ne sort ; V1 = un poste seul, D-289) : rapprocher, figer et voir
- * les montants d'un rapprochement figé seulement sur un **poste en mode individuel** (aucun compte : tout le budget est lu) **avec** le
- * droit « Lire le budget » (`yes`). En équipe (`team`) : rien d'offert ni de montré, même à un lecteur du budget, tant que le serveur ne
- * réserve pas le rapprochement aux lecteurs de **tout** le budget (`analysis.get`, `analysis.list`, événements `analysis.*` de
- * `history.list`) — un compte qui ne lit qu'une partie des lignes figerait des totaux partiels, ou lirait des totaux complets. Mode
- * inconnu (`individual` à `null`) : rien d'offert. Choix de la session, à confirmer (prudent, réversible).
- */
-export function reconciliationAccess(individual: boolean | null, budget: 'yes' | 'no' | 'partial' | null): ReconciliationAccess {
-  if (budget !== 'yes') return 'no_right';
-  if (individual === null) return 'unknown';
-  return individual ? 'open' : 'team';
 }
 
 /**

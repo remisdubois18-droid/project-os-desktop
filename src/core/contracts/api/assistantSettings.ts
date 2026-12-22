@@ -1,18 +1,7 @@
 /**
- * CONTRAT « assistantSettings » — responsable : chantier AP-T15 (UC-41, tranche T15 du plan des assistants ; D-253).
- * Réglage des données envoyées à un service d'IA : l'administrateur choisit les classes de données qui peuvent partir
- * (« textes longs », « personnes », « montants » ; décision D3 du propriétaire), pour l'espace (Q-AP-2). Méthodes
- * préfixées par `assistantSettings.` ; gestionnaires : module `providers`. Seul le responsable modifie ce fichier.
- *
- * Règles :
- * - **par défaut, aucune classe** : un réglage absent, illisible ou inconnu vaut le plus strict ;
- * - une classe cochée ne part vers une connexion qu'après un **accord donné pour cette connexion** qui la nomme
- *   (`acceptDataClasses`, D6) ; décocher une classe retire cette classe de tous les accords ; l'accord tombe aussi si
- *   la destination change ou si l'accord général de la connexion est retiré ou renouvelé ;
- * - **en équipe, le réglage n'est pas encore répliqué** (`stationOnly`) : il vaut pour ce poste seulement, et un poste
- *   où il n'a pas été fait n'envoie aucune des trois classes ;
- * - seul l'assistant « Projet — questions et point » est concerné ; l'aperçu de chaque demande (`providers.askPreview`)
- *   dit ce qui a été retiré avant l'envoi et montre le corps exact.
+ * CONTRAT « assistantSettings » : classes de données qui peuvent partir vers un service d'IA (textes longs, personnes,
+ * montants). Par défaut aucune ; une classe cochée ne part qu'après un accord donné pour la connexion qui la nomme.
+ * Gestionnaires : module `providers`. L'aperçu de chaque demande dit ce qui a été retiré avant l'envoi.
  */
 import { z } from 'zod';
 import { DATA_CLASS_KEYS, type DataClassKey } from '../../providers/data-classes';
@@ -43,7 +32,7 @@ export interface DataClassState {
   key: DataClassKey;
   label: string;
   description: string;
-  /** Cochée par l'administrateur sur ce poste. */
+  /** Cochée dans le réglage de ce poste. */
   allowed: boolean;
 }
 
@@ -67,9 +56,7 @@ export interface DataClassesState {
   /** Dernier réglage enregistré ; `null` : jamais réglé sur ce poste (le plus strict s'applique). */
   setAt: string | null;
   setBy: string | null;
-  /** Espace d'équipe : le réglage n'est pas répliqué, il vaut pour ce poste seulement. */
-  stationOnly: boolean;
-  /** Connexions activées dont l'accord nomme l'assistant Projet ; vide si le compte ne lit pas les connexions. */
+  /** Connexions activées dont l'accord nomme l'assistant Projet. */
   accords: DataClassAccordState[];
 }
 

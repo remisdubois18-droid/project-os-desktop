@@ -45,20 +45,13 @@ export const importsModule: BackendModule = {
       'imports.mappings.delete': (p) => mappings().delete(p.projectId, p.id),
     };
   },
-  /**
-   * Déclaration de réplication (REP-IMP, UC-06, UC-42) gardée pour ses lecteurs locaux (fichier du projet, magasin, corbeille :
-   * D-428) ; la capture et le rejeu entre postes sont retirés (D-428), `uncapturedMethods` n'a plus d'effet. `stationFileDirs` :
-   * dossiers propres au poste.
-   */
   replication: {
-    uncapturedMethods: ['imports.mappings.*', 'imports.recordDocuments'],
-    // REP-IMP-4 (I) : le fichier source ne quitte jamais le poste importateur (décision 4 de REP-IMP-2), qu'il soit d'un lot
-    // fait avant ou après l'inscription : le dossier est propre au poste et `stored_path` est remis à NULL dans l'état
-    // initial, l'espace rejoint et l'état réduit servi (la ligne du lot voyage, sans désigner de fichier absent).
+    // Le fichier source ne quitte jamais le poste importateur : son dossier est propre au poste et `stored_path` est mis à
+    // NULL dans le fichier de projet (la ligne du lot voyage, sans désigner de fichier absent).
     stationFileDirs: ['imports'],
     stationColumns: [{ table: 'import_batches', column: 'stored_path' }],
   },
-  /** Portées des tables (R-48 ; proposées par K au lot L0) : sans effet sur la capture (aucune réplication déclarée). */
+  /** Portées des tables : les lignes d'un projet voyagent avec lui. */
   tableScopes: {
     import_batches: { kind: 'project', project: { column: 'project_id' } },
     import_mappings: { kind: 'project', project: { column: 'project_id' } },

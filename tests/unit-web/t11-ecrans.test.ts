@@ -18,7 +18,7 @@ import type { PreviewState } from '../../src/renderer/features/projects/views/us
 
 const P = '0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b';
 const I = '0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c';
-const plan = (over: Partial<Plan> = {}): Plan => ({ willDo: [{ cardId: I, ref: 'C-4', title: 'Rapport', lines: ['passe de « À faire » à « En cours »'], skippedSteps: [] }], notTouched: [{ cardId: P, ref: 'C-5', title: 'Autre', why: 'la carte est archivée' }], overflow: 0, blocked: null, archives: false, creates: 0, ...over });
+const plan = (over: Partial<Plan> = {}): Plan => ({ willDo: [{ cardId: I, ref: 'C-4', title: 'Rapport', lines: ['passe de « À faire » à « En cours »'], skippedSteps: [] }], notTouched: [{ cardId: P, ref: 'C-5', title: 'Autre', why: 'la carte est archivée' }], overflow: 0, archives: false, creates: 0, ...over });
 const button = { id: P, viewKey: 'kanban', scope: 'board' as const, title: 'Clôturer la semaine', spec: null, paused: false, archivedAt: null };
 const spec: ButtonSpec = { target: { kind: 'column', column: P, doneOnly: false }, steps: [{ kind: 'archive' }, { kind: 'comment', text: 'Fait' }] };
 const preview = (over: Partial<PreviewState> = {}): PreviewState => ({ button, spec, pressedId: null, plan: plan({ archives: true }), ask: true, ...over });
@@ -81,7 +81,7 @@ describe('message de résultat', () => {
 });
 
 describe('entrée de menu « Automatisations… »', () => {
-  const base: BoardMenuState = { status: 'active', canColumns: true, copy: false, canLabels: true, canClose: true, canReopen: false };
+  const base: BoardMenuState = { status: 'active', canColumns: true, copy: false, canLabels: true };
   it('une entrée de plus, après les modèles de carte, avant les éléments archivés', () => {
     const keys = boardMenuEntries({ ...base, canTemplates: true, canArchive: true, canAutomations: true });
     expect(keys.indexOf('automations')).toBe(keys.indexOf('templates') + 1);

@@ -220,7 +220,7 @@ describe('constat 1 : document OneNote que le lecteur refuse, dans le relevé d�
     await expect(app.call('documents.syncExternal', { documentId: carnet.item.id })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: READER_ABSENT });
   });
 
-  it('compte changé pendant la lecture OneNote : le relevé s’arrête aussitôt (CONFLICT), sans motif dérivé de la source', async () => {
+  it('profil renommé pendant la lecture OneNote : le relevé s’arrête aussitôt (CONFLICT), sans motif dérivé de la source', async () => {
     const a = await importDocx('A');
     await settle();
     const carnet = importOne('Carnet');
@@ -231,7 +231,7 @@ describe('constat 1 : document OneNote que le lecteur refuse, dans le relevé d�
       throw new PosError('UNSUPPORTED', 'Détail dérivé de la section devenue interdite.');
     });
     const e = await rejection(app.call('documents.syncExternal', { projectId }));
-    expect(e).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('compte actif') });
+    expect(e).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('nom de votre profil') });
     expect(e.message).not.toContain('Détail dérivé');
     expect(versionsOf(a.item.id)).toEqual([[1, 'imported']]);
   });

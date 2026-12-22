@@ -1,16 +1,7 @@
 /**
- * Paquet de contexte de l'assistant « Projet — questions et point » (UC-41, tranche ap-T1a ; fiche
- * `assistants-projet-admin` §2.2, plan AP §3.3 et amendements A1, A5, A8). Fonction **pure** : les éléments lisibles
- * sont passés par l'appelant, rien n'est lu, aucun appel réseau.
- *
- * - Types lus **par type entier** : un type que le compte ne lit pas en entier (`readEntire: false`, règle « @moi » ou
- *   lecture par objet comprises) est nommé, jamais envoyé ; ses éléments sont ignorés même s'ils sont passés.
- * - Bornes (hypothèses, à mesurer) : au-delà, la plus grande liste est exclue d'abord, **jamais au milieu d'un type**.
- * - Délimiteur du bloc de données **différent à chaque requête** ; toute donnée est neutralisée (aucun chevron, aucun
- *   saut de ligne, aucune occurrence du jeton), donc un titre ne peut ni fermer le bloc ni forger une ligne.
- * - Contenu minimal (D3 tant que T15 manque) : nom et phase du projet, puis par élément référence, type, titre, état,
- *   phase, dates. Aucune autre propriété n'est lue : ni textes longs, personnes, montants, ni données de module, ni
- *   méthode et version.
+ * Paquet de contexte de l'assistant « Projet » : fonction pure, rien n'est lu ni envoyé ici. Seuls partent les éléments
+ * passés (référence, type, titre, état, étape, dates). Au-delà des bornes, un type entier est retiré, jamais une partie.
+ * Le délimiteur change à chaque requête et les données sont neutralisées : un titre ne peut pas fermer le bloc.
  */
 import { randomBytes } from 'node:crypto';
 import { ASK_HISTORY_ANSWER_KEPT, ASK_HISTORY_CHARS, ASK_QUESTION_MAX } from '../../../core/providers/ask';
@@ -36,8 +27,6 @@ export interface PackItem {
 export interface PackType {
   key: string;
   label: string;
-  /** Le compte lit-il chaque élément vivant de ce type ? Sinon rien n'en part (amendement A1). */
-  readEntire: boolean;
   items: readonly PackItem[];
 }
 
@@ -128,7 +117,6 @@ export function buildContextPack(input: PackInput): ContextPack {
   const clean = (v: string, max = FIELD_MAX) => neutralize(v, token, max);
 
   const readable = [...input.types]
-    .filter((t) => t.readEntire)
     .sort((a, b) => COLLATOR.compare(a.key, b.key))
     .map((t) => {
       const label = clean(t.label, 80);
@@ -160,7 +148,6 @@ export function buildContextPack(input: PackInput): ContextPack {
       `Question : ${question}`,
     ].join('\n');
 
-  const unreadable = input.types.filter((t) => !t.readEntire);
   // Coupure par type entier : la plus grande liste (éléments, puis caractères, puis clé) est exclue d'abord.
   const kept = [...readable];
   const cut: typeof readable = [];
@@ -174,10 +161,7 @@ export function buildContextPack(input: PackInput): ContextPack {
     cut.push(kept.splice(biggest, 1)[0]!);
   }
 
-  const notSent: ContextPack['notSent'] = [
-    ...unreadable.map((t) => ({ label: clean(t.label, 80), reason: 'unreadable' as const, count: null })),
-    ...cut.map((t) => ({ label: t.label, reason: 'limit' as const, count: t.entries.length })),
-  ];
+  const notSent: ContextPack['notSent'] = cut.map((t) => ({ label: t.label, reason: 'limit' as const, count: t.entries.length }));
   const partial = notSent.length > 0;
   const text = render(kept, partial);
   // Invariant : une seule ouverture et une seule fermeture du délimiteur, quoi que contiennent les données.
@@ -185,12 +169,9 @@ export function buildContextPack(input: PackInput): ContextPack {
   if (past.length && (text.split(`<echanges-${token}>`).length !== 2 || text.split(`</echanges-${token}>`).length !== 2)) throw new Error('Délimiteur des échanges non unique.');
 
   const partialNotice = partial
-    ? `Réponse fondée sur un contexte partiel : ${[
-        ...unreadable.map((t) => `type « ${clean(t.label, 80)} » non lisible en entier par votre compte`),
-        ...cut.map((t) => `type « ${t.label} » au-delà des bornes (${t.entries.length} éléments non envoyés)`),
-      ].join(' ; ')}.`
+    ? `Réponse fondée sur un contexte partiel : ${cut.map((t) => `type « ${t.label} » au-delà des bornes (${t.entries.length} éléments non envoyés)`).join(' ; ')}.`
     : null;
-  const notices = ['Seuls les éléments que votre compte peut lister en entier sont envoyés.', ...(partialNotice ? [partialNotice] : [])];
+  const notices = ['Seuls les éléments des types choisis sont envoyés.', ...(partialNotice ? [partialNotice] : [])];
 
   return {
     text,

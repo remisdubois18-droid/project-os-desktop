@@ -1,8 +1,8 @@
 /**
  * Liste des personnes de l'espace (chantier RES-PERS ; UC-18, UC-16, UC-20, UC-36) — noyau pur, sans base ni horloge.
  *
- * Une **personne** a un nom, un compte lié facultatif, et des **alias** : d'autres écritures de son nom, posées par une fusion
- * **confirmée par une personne** (jamais par un calcul ; renommer ne pose aucun alias, lier un compte d'un autre nom se confirme). Les éléments ne sont jamais réécrits : ils gardent le nom saisi, et toute
+ * Une **personne** a un nom et des **alias** : d'autres écritures de son nom, posées par une fusion
+ * **confirmée par une personne** (jamais par un calcul ; renommer ne pose aucun alias). Les éléments ne sont jamais réécrits : ils gardent le nom saisi, et toute
  * lecture qui regroupe par personne (charge du projet, charge partagée) passe par `personResolver`.
  *
  * Comparaison des noms — aucune règle nouvelle, les trois règles existantes seulement :
@@ -27,12 +27,10 @@ export const PERSON_ALIASES_MAX = 50;
 /** Nombre maximal de refus mémorisés (« deux personnes différentes ») : borne de transport, très au-delà de l'usage. */
 export const PEOPLE_DISTINCT_MAX = PEOPLE_MAX;
 
-/** Une personne de la liste. Minimisation : un nom, un compte lié facultatif, ses autres écritures ; rien d'autre. */
+/** Une personne de la liste. Minimisation : un nom, ses autres écritures ; rien d'autre. */
 export interface PersonEntry {
   readonly id: string;
   readonly name: string;
-  /** Compte de l'équipe lié à la personne ; `null` : personne sans compte (prestataire, mode individuel). */
-  readonly accountId: string | null;
   /** Autres écritures du nom, dans l'ordre où elles ont été fusionnées. */
   readonly aliases: readonly string[];
 }
@@ -48,7 +46,7 @@ export interface PeopleDirectory {
 
 /** Ce que la fabrique lit d'un état de la liste (`people.list`) : les personnes, leurs autres écritures, les refus mémorisés. */
 export interface PeopleDirectoryInput {
-  readonly people: readonly { readonly id: string; readonly name: string; readonly accountId: string | null; readonly aliases: readonly { readonly name: string }[] }[];
+  readonly people: readonly { readonly id: string; readonly name: string; readonly aliases: readonly { readonly name: string }[] }[];
   readonly distinct?: readonly { readonly names: readonly [string, string] }[];
 }
 
@@ -58,7 +56,7 @@ export interface PeopleDirectoryInput {
  */
 export function directoryOf(state: PeopleDirectoryInput): PeopleDirectory {
   return {
-    people: state.people.map((p) => ({ id: p.id, name: p.name, accountId: p.accountId, aliases: p.aliases.map((a) => a.name) })),
+    people: state.people.map((p) => ({ id: p.id, name: p.name, aliases: p.aliases.map((a) => a.name) })),
     distinct: (state.distinct ?? []).map((d) => [d.names[0], d.names[1]] as const),
   };
 }
@@ -243,16 +241,16 @@ export type MergePlan =
       create: boolean;
       /** La seule écriture qui devient un alias de la personne gardée : celle que la fenêtre de confirmation a citée. */
       alias: string;
-      /** Personne absorbée (inscrite, sans autre écriture ni compte lié), retirée de la liste ; `null` si l'écriture absorbée n'était pas une personne. */
+      /** Personne absorbée (inscrite, sans autre écriture), retirée de la liste ; `null` si l'écriture absorbée n'était pas une personne. */
       removePersonId: string | null;
     }
   | { ok: false; message: string };
 
 /**
  * Règles d'une fusion, sans rien écrire. **Une fusion ne déplace que l'écriture confirmée** : `keep` est le nom d'une personne ou un nom
- * hors liste (la personne est alors créée), `absorb` un nom hors liste ou le nom d'une personne inscrite **sans autre écriture ni compte
- * lié**. Refus : écriture vide, même écriture, un alias en `keep` ou en `absorb` (il désigne une autre personne que celle que la fenêtre
- * cite), une personne absorbée qui a elle-même des alias (ils suivraient sans avoir été cités) ou un compte lié (le nom du compte fait foi).
+ * hors liste (la personne est alors créée), `absorb` un nom hors liste ou le nom d'une personne inscrite **sans autre
+ * écriture**. Refus : écriture vide, même écriture, un alias en `keep` ou en `absorb` (il désigne une autre personne que celle que la fenêtre
+ * cite), une personne absorbée qui a elle-même des alias (ils suivraient sans avoir été cités).
  */
 export function planMerge(dir: PeopleDirectory, keepRaw: string, absorbRaw: string): MergePlan {
   const keepName = normalizeName(keepRaw);

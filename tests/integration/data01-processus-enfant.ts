@@ -16,7 +16,6 @@ async function main(): Promise<void> {
     desktop: false,
     defaultWorkspacesDir: workspacesDir!,
     defaultUserName: 'Testeur',
-    codeRequirement: 'off',
   });
   const must = async (method: string, params?: unknown, batch?: string): Promise<any> => {
     const r = await app.invoke(method, params, batch === undefined ? undefined : { batch });

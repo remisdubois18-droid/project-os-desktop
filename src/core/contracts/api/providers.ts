@@ -32,7 +32,7 @@ import type { AssistantErrorKind, AssistantUsage, CapabilitySource, ModelCapabil
 import { ASSISTANT_KINDS } from '../../providers/assistants';
 import { ADMIN_ASK_TASKS, ASK_ASSISTANT_KINDS, ASK_HISTORY_ANSWER_MAX, ASK_HISTORY_MAX, ASK_PERIMETER_TYPES_MAX, ASK_QUESTION_MAX, MEETING_SUMMARY_TASKS, PORTFOLIO_ASK_TASKS, PROJECT_ASK_TASKS } from '../../providers/ask';
 import { MODEL_CAPABILITY_KEYS } from '../../providers/protocols';
-import type { FieldValues, Proposal } from '../entities';
+import type { Proposal } from '../entities';
 import { idSchema, noParams, revSchema, type ModuleApi } from './common';
 
 const capabilitySchema = z.strictObject({
@@ -247,15 +247,7 @@ export const providersParams = {
      * reçu n'est conservé (M2R1-M-1, M2R1-M-2).
      */
     recordingGuard: z
-      .strictObject({
-        transcriptId: idSchema,
-        consentId: idSchema,
-        /**
-         * Mode équipe (EC-54) : les propositions ne sont **pas** créées ici — elles sont présentées (brouillons propres
-         * au poste, `drafts` du résultat), puis publiées par l'appel capté `recordingShares.publishProposals`.
-         */
-        defer: z.boolean().optional(),
-      })
+      .strictObject({ transcriptId: idSchema, consentId: idSchema })
       .optional(),
   }),
   /**
@@ -483,7 +475,7 @@ export interface AssistantRun {
   destination: string;
   model: string;
   sentChars: number;
-  /** `drafted` : brouillons rendus sans créer les propositions (mode équipe, EC-54 ; publication à part). */
+  /** `drafted` : trace d'une ancienne version, brouillons rendus sans créer les propositions ; plus jamais écrit. */
   outcome: 'proposed' | 'drafted' | 'failed';
   error: string | null;
   errorKind: AssistantErrorKind | null;
@@ -492,21 +484,9 @@ export interface AssistantRun {
   usage: AssistantUsage | null;
 }
 
-/** Brouillon de proposition présenté sans être créé (mode équipe, EC-54) : publié par `recordingShares.publishProposals`. */
-export interface AssistantDraft {
-  /** Identifiant de la proposition à créer — celui porté par le brouillon (imposé à la publication). */
-  proposalId: string;
-  title: string;
-  fields: FieldValues;
-  /** Citation du texte envoyé : rangée dans `recording_excerpts` dès l'extraction, jamais dans la proposition. */
-  excerpt: string | null;
-}
-
 export interface AssistantRunResult {
   run: AssistantRun;
   proposals: Proposal[];
-  /** Brouillons quand `run.outcome === 'drafted'` ; vide sinon. */
-  drafts: AssistantDraft[];
 }
 
 /** Genre de données envoyé par une demande, par clé stable et libellé. */
@@ -527,12 +507,9 @@ export interface AskPreview {
   /** Éléments envoyés, par type (ou par méthode pour l'Administration), avec leur nombre. */
   sent: { label: string; count: number }[];
   /**
-   * Éléments non envoyés : au-delà des bornes, le type et le nombre d'éléments lisibles non envoyés (`limit`) ; pour un
-   * droit manquant, le seul nom du type ou du module (`unreadable`, `count` toujours nul : jamais un nombre d'objets
-   * illisibles ni une référence). Union discriminée par `reason` (tranche T0p) : `limit` porte toujours un nombre,
-   * `unreadable` jamais.
+   * Éléments non envoyés, au-delà des bornes : le type et le nombre.
    */
-  notSent: ({ label: string; reason: 'limit'; count: number } | { label: string; reason: 'unreadable'; count: null })[];
+  notSent: { label: string; reason: 'limit'; count: number }[];
   /** Mentions fixes montrées avec l'aperçu. */
   notices: string[];
   /** Adresse appelée, en-têtes (secrets masqués) et corps exact envoyé. */
@@ -545,7 +522,7 @@ export interface AskPreview {
 }
 
 /**
- * Trace d'une demande de `providers.ask`, visible des autres comptes qui lisent le projet : **aucun contenu** (ni
+ * Trace d'une demande de `providers.ask` : **aucun contenu** (ni
  * question, ni réponse, ni référence, ni identifiant de proposition, ni avertissement libre, ni message du fournisseur) ;
  * seulement assistant, tâche, date, issue et compteurs.
  */

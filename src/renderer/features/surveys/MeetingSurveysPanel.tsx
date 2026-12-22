@@ -263,10 +263,10 @@ export function MeetingNewSurveyDialog({ projectId, meetingId, onClose, onCreate
 
 /**
  * Saisie d'une réponse nominative : le formulaire de l'onglet « Sondages » (une seule forme), avec le présent proposé au
- * départ. Son compte relié n'est transmis que si le nom saisi reste le sien (règle tenue par le formulaire).
+ * départ.
  */
 export function MeetingEntryBody({ survey, present, onRecorded }: { survey: Survey; present: PresentRespondent | null; onRecorded: () => void }) {
-  return <EntryForm survey={survey} start={present ? { name: present.name, accountId: present.accountId } : null} onRecorded={onRecorded} />;
+  return <EntryForm survey={survey} start={present} onRecorded={onRecorded} />;
 }
 
 function MeetingEntryDialog({ surveyId, present, onClose }: { surveyId: string; present: PresentRespondent | null; onClose: () => void }) {

@@ -67,7 +67,7 @@ class DependencyGraph {
  * Crée les liens prévus entre les éléments des lignes (`itemOf(index)` : élément écrit ou rapproché de la ligne, `null` si la ligne
  * n'a pas d'élément ici). À appeler dans la transaction de l'import (opération de service `import`). Contrôle de boucle fait ici, en mémoire
  * (`DependencyGraph`), sur les liens de la base et ceux créés au fil du lot ; le noyau ne le rejoue pas (`cycleChecked`) et reçoit les heures
- * de retrait des paires lues une fois (`lastDeletes`) ; il fait tous ses autres contrôles (droits, projet, éléments, type, décalage).
+ * de retrait des paires lues une fois (`lastDeletes`) ; il fait tous ses autres contrôles (projet, éléments, type, décalage).
  */
 export function writeImportLinks(s: WorkspaceSession, projectId: string, links: ImportLinksParams, itemOf: (index: number) => string | null): ImportLinksWritten {
   const details = [...links.details];

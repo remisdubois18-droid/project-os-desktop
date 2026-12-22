@@ -1,16 +1,7 @@
 /**
- * Contexte de l'assistant « Projet — questions et point » (fiche `assistants-projet-admin` v14.2, §2.2 et §2.2.1 ;
- * tranche T1b). Règle des lectures (D9 = A) : le projet entier doit être lisible (`projects.get`, jamais une copie
- * partielle), un appel `items.list` par type choisi, sans `filterResult` : un type n'est envoyé que si le compte en lit
- * **chaque** élément vivant. Aucune lecture publique « le compte lit chaque élément d'un type » n'existe entre modules
- * (module de contrôle d'accès retiré, D-428) : la lecture entière d'un type se déduit des
- * permissions effectives du compte (`access.myPermissions`, capacité `items.get`) — une permission **sans règle** dont
- * la portée couvre le projet ou ce type. Un type lu seulement par règle (« @moi ») ou par objet, ou dont le droit ne
- * se lit pas avec certitude, est nommé « non lisible en entier » et rien n'en part (par défaut : non). Chaque lecture
- * réussie est notée sans contenu (`{ method, params }`) pour être rejouée après la réponse.
- *
- * Tranche T15 : les textes longs, les personnes et les montants des éléments ne partent que pour les classes cochées par
- * l'administrateur (`options.classes`) ; sinon ils sont comptés et dits « retirés » à l'aperçu (`contexts/classes.ts`).
+ * Contexte de l'assistant « Projet » : un appel `items.list` par type choisi ; chaque lecture est notée sans contenu pour
+ * être refaite après la réponse. Textes longs, personnes et montants ne partent que pour les classes de données cochées
+ * dans le réglage ; sinon ils sont comptés et dits « retirés » à l'aperçu (`contexts/classes.ts`).
  */
 import { PosError } from '../../../../core/contracts/errors';
 import type { Item, ProjectDetail } from '../../../../core/contracts/entities';
@@ -26,9 +17,6 @@ import { buildContextPack, type PackItem, type PackType } from '../context-pack'
 import { applyDataClasses, classValuesOf, type ClassValue } from './classes';
 import type { AskContext, ContextBuilder, ContextCall, ContextRead } from './types';
 
-/** Refus du Projet quand le compte ne lit pas le projet entier (aucune requête n'est faite). */
-export const PROJECT_WHOLE_MESSAGE = 'L’assistant Projet demande la lecture du projet entier.';
-
 /** Consigne système fixe, montrée à l'aperçu avec le reste de la requête. */
 export const PROJECT_SYSTEM =
   'Tu es l’assistant « Projet » de Project OS. Tu réponds en français, de façon brève, uniquement à partir des données fournies par l’utilisateur. Tu ne modifies rien : tu proposes au plus des changements, seulement si les consignes le permettent, et la personne décide de chacun.';
@@ -39,14 +27,6 @@ const DATE_ROLES: readonly (readonly [RoleKey, string])[] = [
   ['due', 'échéance'],
   ['date', 'date'],
 ];
-
-const isForbidden = (e: unknown) => PosError.is(e) && e.code === 'FORBIDDEN';
-
-/** Types lus en entier : tous en V1 individuelle (D-313). */
-async function entireReader(_call: ContextCall, _projectId: string): Promise<(typeKey: string) => boolean> {
-  await Promise.resolve();
-  return () => true;
-}
 
 export const projectContext: ContextBuilder = {
   assistant: 'project',
@@ -59,47 +39,30 @@ export const projectContext: ContextBuilder = {
       return result;
     };
 
-    let detail: ProjectDetail;
-    try {
-      detail = await read<ProjectDetail>('projects.get', { id: input.projectId });
-    } catch (e) {
-      if (isForbidden(e)) throw new PosError('FORBIDDEN', PROJECT_WHOLE_MESSAGE);
-      throw e;
-    }
-    // Copie partielle reçue du point : exclue (D5 b, REV-DR-9).
-    if (detail.project.copy) throw new PosError('FORBIDDEN', PROJECT_WHOLE_MESSAGE);
+    const detail = await read<ProjectDetail>('projects.get', { id: input.projectId });
     const method = detail.method.definition;
-    const entire = await entireReader(call, input.projectId);
 
     const types: PackType[] = [];
-    // Valeurs de classe (textes longs, personnes, montants) des éléments lus en entier, par liste blanche (T15) : elles ne
+    // Valeurs de classe (textes longs, personnes, montants) des éléments envoyés, par liste blanche (T15) : elles ne
     // partent que pour les classes cochées par l'administrateur ; sinon elles sont seulement comptées (« retirées »).
     const classValues = new Map<string, ClassValue[]>();
     for (const key of input.perimeter.typeKeys) {
       const def = findType(method, key);
       if (!def) throw new PosError('VALIDATION', `Le type « ${key} » n’existe pas dans la méthode du projet.`);
-      let listed: Item[] | null = null;
-      try {
-        listed = await read<Item[]>('items.list', { projectId: input.projectId, typeKeys: [key] });
-      } catch (e) {
-        if (!isForbidden(e)) throw e;
-      }
-      const whole = listed !== null && entire(key);
-      if (whole) for (const it of listed!) classValues.set(it.id, classValuesOf(method, key, it.fields));
-      const items: PackItem[] = whole
-        ? listed!.map((it) => ({
-            id: it.id,
-            ref: it.ref,
-            title: it.title,
-            state: findState(findWorkflow(method, key), it.state)?.label ?? it.state,
-            phase: method.phases.find((p) => p.key === it.phase)?.label ?? it.phase,
-            dates: DATE_ROLES.flatMap(([role, label]) => {
-              const value = roleValue(def, role, it.fields);
-              return isIsoDate(value) ? [{ role: label, value }] : [];
-            }),
-          }))
-        : [];
-      types.push({ key, label: def.label, readEntire: whole, items });
+      const listed = await read<Item[]>('items.list', { projectId: input.projectId, typeKeys: [key] });
+      for (const it of listed) classValues.set(it.id, classValuesOf(method, key, it.fields));
+      const items: PackItem[] = listed.map((it) => ({
+        id: it.id,
+        ref: it.ref,
+        title: it.title,
+        state: findState(findWorkflow(method, key), it.state)?.label ?? it.state,
+        phase: method.phases.find((p) => p.key === it.phase)?.label ?? it.phase,
+        dates: DATE_ROLES.flatMap(([role, label]) => {
+          const value = roleValue(def, role, it.fields);
+          return isIsoDate(value) ? [{ role: label, value }] : [];
+        }),
+      }));
+      types.push({ key, label: def.label, items });
     }
 
     const phase = method.phases.find((p) => p.key === detail.project.currentPhase)?.label ?? detail.project.currentPhase;
@@ -108,21 +71,17 @@ export const projectContext: ContextBuilder = {
     const writable = projectWritable(detail.project);
     // Responsable proposé (D-332) : seulement si la classe « Personnes » est cochée (et couverte par l'accord de la
     // connexion), et parmi les seules fiches de personnes déjà nommées dans un champ « personne » des éléments envoyés —
-    // ce que l'accord décrit ; jamais toute la liste de l'espace. Masquées comme le reste à l'envoi. Refus de lecture : aucune.
+    // ce que l'accord décrit ; jamais toute la liste de l'espace. Masquées comme le reste à l'envoi.
     let people: AskPersonChoice[] = [];
     if (writable && classes.includes('project.people')) {
       const named = new Set([...classValues.values()].flat().filter((v) => v.key === 'project.people').map((v) => v.value.trim()));
-      try {
-        const listed = named.size ? await read<PeopleState>('people.list', undefined) : { people: [] };
-        people = listed.people
-          .filter((p) => named.has(p.name.trim()) || p.aliases.some((a) => named.has(a.name.trim())))
-          .map((p) => ({ name: p.name, aliases: p.aliases.map((a) => a.name) }));
-      } catch (e) {
-        if (!isForbidden(e)) throw e;
-      }
+      const listed = named.size ? await read<PeopleState>('people.list', undefined) : { people: [] };
+      people = listed.people
+        .filter((p) => named.has(p.name.trim()) || p.aliases.some((a) => named.has(a.name.trim())))
+        .map((p) => ({ name: p.name, aliases: p.aliases.map((a) => a.name) }));
     }
     const assemble = (choices: AskPersonChoice[]) => {
-      const proposals = writable ? proposalInstructions(method, types.filter((t) => t.readEntire).map((t) => t.key), choices) : [];
+      const proposals = writable ? proposalInstructions(method, types.map((t) => t.key), choices) : [];
       const applied = applyDataClasses(
         buildContextPack({
           project: { name: detail.project.name, phase },

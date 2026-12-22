@@ -12,8 +12,8 @@
  * - fin de chaque projet avant et après : `projectEnd` de la simulation de charge (l4-2), sur des copies écrites par `writeSpan` ;
  * - marge d'un lien non repoussé : `dependencyGap`, la seule règle du Gantt et du portefeuille.
  *
- * Accès : l'appelant ne donne que ce que le compte lit. Un élément non lu, ou un projet non lu, n'est **jamais nommé** : le lien qui y mène est dit
- * « non consultable ici, à vérifier » (`REPLACEMENT_END_LABEL`), sans titre, date, identifiant ni projet.
+ * Un élément ou un projet non lu (au-delà du plafond, lecture en échec, absent d'une copie) n'est **jamais nommé** : le lien qui y mène
+ * est dit « non consultable ici, à vérifier » (`REPLACEMENT_END_LABEL`).
  */
 import { withProjectCode } from '../domain/qualified-ref';
 import type { SharedWorkload, WorkloadScenarioRequest, WorkloadScenarioSlipChange } from '../contracts/api/portfolio';
@@ -44,8 +44,8 @@ export const SLIP_LOAD_AFTER_RULE =
 export const SLIP_RULES: readonly string[] = [
   SLIP_NOTHING_WRITTEN,
   `Glissement : l’élément de départ est repoussé de ${SLIP_MIN_DAYS} à ${SLIP_MAX_DAYS} jours de travail de sa personne responsable (sinon de l’équipe de son projet), comme dans le Gantt ; seulement repousser, jamais avancer ; un jalon glisse d’un bloc.`,
-  'Les éléments qui en dépendent, dans son projet et dans les autres projets que votre compte lit, sont repoussés juste assez, lien par lien, par la règle du Gantt (type et décalage du lien, jours de travail de chaque élément comme une ligne du Gantt) ; un élément qui a assez de marge ne bouge pas.',
-  `Jamais déplacés, et dits : élément terminé ou annulé, sans dates, supprimé, d’un projet dont les jours de l’équipe ne sont pas lus (aucun repli sur un autre calendrier), élément ou projet que votre compte ne lit pas (« ${SLIP_UNREAD} », sans titre ni projet).`,
+  'Les éléments qui en dépendent, dans son projet et dans les autres projets liés, sont repoussés juste assez, lien par lien, par la règle du Gantt (type et décalage du lien, jours de travail de chaque élément comme une ligne du Gantt) ; un élément qui a assez de marge ne bouge pas.',
+  `Jamais déplacés, et dits : élément terminé ou annulé, sans dates, supprimé, d’un projet dont les jours de l’équipe ne sont pas lus (aucun repli sur un autre calendrier), élément ou projet qui n’a pas été lu (« ${SLIP_UNREAD} », sans titre ni projet).`,
   'Fin de chaque projet : la dernière fin des éléments lus non annulés, avant et après le glissement. Les fins prévues des étapes (onglet « Étapes ») ne sont pas déplacées.',
   `Refusé : départ terminé, annulé, sans dates ou qui a des sous-éléments ; dépendances en boucle ; plus de ${SHIFT_MAX} éléments à repousser. Au-delà de ${SLIP_MAX_PROJECTS} projets liés, les suivants ne sont pas lus.`,
   `Charge : la charge portée par les éléments déplacés est celle d’aujourd’hui (Portefeuille > « Charge partagée »). ${SLIP_LOAD_AFTER_RULE}`,

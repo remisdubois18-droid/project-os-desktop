@@ -37,7 +37,7 @@ const worlds: { name: string; fn: Fn }[] = [
   { name: 'nom vide', fn: (m) => (m === 'people.list' ? NO_PEOPLE : { name: '   ' }) },
   { name: 'lecture en échec', fn: () => new Error('boom') },
   // D-319 : la fiche « moi » de la liste des personnes passe avant le nom du profil.
-  { name: 'fiche « moi »', fn: (m) => (m === 'people.list' ? { people: [{ id: 'p', name: 'Marie Durand', accountId: null, aliases: [], me: true }], distinct: [] } : { name: 'Marie' }) },
+  { name: 'fiche « moi »', fn: (m) => (m === 'people.list' ? { people: [{ id: 'p', name: 'Marie Durand', aliases: [], me: true }], distinct: [] } : { name: 'Marie' }) },
 ];
 
 describe('personne de l’écran', () => {

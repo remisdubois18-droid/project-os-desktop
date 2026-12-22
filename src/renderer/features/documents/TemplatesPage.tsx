@@ -119,7 +119,6 @@ function ImportDialog({ onClose, onImported, minutes = false }: { onClose: () =>
     >
       <ErrorBanner error={error} />
       <form id="documents-import" onSubmit={submit}>
-        {/* Avertissement avant diffusion (D-49) : l'espace est partagé avec l'équipe, ce modèle parviendra à tous ses membres. */}
         <FormField
           label="Fichier modèle (document Word, tableur ou présentation)"
           htmlFor="documents-import-path"

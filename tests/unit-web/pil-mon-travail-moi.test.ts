@@ -41,10 +41,10 @@ const items = [
   item('a3', 'action', 'a_faire', { responsable: 'bruno', echeance: '2000-01-01' }),
   item('d1', 'decision', 'a_instruire', { decideur: 'Bruno' }),
 ];
-const participants: Record<string, { name: string; accountId: string | null }[]> = {
-  m1: [{ name: 'Bruno D.', accountId: 'acc-bruno' }],
-  m2: [{ name: 'Carla', accountId: 'acc-carla' }],
-  m3: [{ name: 'Bruno', accountId: null }],
+const participants: Record<string, { name: string }[]> = {
+  m1: [{ name: 'Bruno D.' }],
+  m2: [{ name: 'Carla' }],
+  m3: [{ name: 'Bruno' }],
 };
 
 function setup(opts: { profile?: string }) {

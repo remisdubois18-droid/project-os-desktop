@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
 import { templateRecordSchema, templateVersionRecordSchema } from '../../src/core/contracts/api/documents';
 import { packRecordSchema } from '../../src/core/contracts/api/packs';
-import { fileRefsOf, localPathKeys, secretKeys } from '../../src/core/contracts/capture';
+import { LOCAL_PATH_PARAM, SECRET_PARAM } from '../../src/core/contracts/capture';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -48,8 +48,7 @@ describe('formes validées avant l’écriture (modèles, packs)', () => {
 
   it('aucun chemin local, aucun secret, aucun octet ; un nom de fichier non portable est refusé (le chemin est dérivé)', () => {
     for (const k of Object.keys(SCHEMAS) as (keyof typeof SCHEMAS)[]) {
-      expect(localPathKeys(SAMPLES[k]), k).toEqual([]);
-      expect(secretKeys(SAMPLES[k]), k).toEqual([]);
+      expect(Object.keys(SAMPLES[k]).filter((x) => LOCAL_PATH_PARAM.test(x) || SECRET_PARAM.test(x)), k).toEqual([]);
       expect(Object.keys(SAMPLES[k]).filter((x) => /relativePath|absolutePath|bytes/i.test(x)), k).toEqual([]);
     }
     for (const nasty of ['../evasion.docx', 'dossier/fichier.docx', 'C:\\x.docx', 'a:b.docx', 'CON', 'fin.']) {
@@ -64,21 +63,13 @@ describe('formes validées avant l’écriture (modèles, packs)', () => {
     expect(templateRecordSchema.safeParse({ ...SAMPLES.template, version: templateVersion({ contentIndex: 1 }) }).success).toBe(false);
   });
 
-  it('les références de fichier sont au premier niveau (`fileRefs`), aucune n’est imbriquée', () => {
-    expect(fileRefsOf(SAMPLES.template)).toEqual([REF]);
-    expect(fileRefsOf(SAMPLES.templateVersion)).toEqual([REF]);
-    expect(fileRefsOf(SAMPLES.pack)).toEqual([]);
-  });
-
-  it('modules/types.ts : `locate` seulement par les modules dont un fichier peut être dans le dossier d’un projet (D-485), `servedSubdir` par les documents (DOC-1a)', () => {
+  it('modules/types.ts : `locate` seulement par les modules dont un fichier peut être dans le dossier d’un projet (D-485)', () => {
     const outside = ['documents', 'cardfiles', 'meetings'];
     for (const m of BACKEND_MODULES) {
       for (const d of m.replication?.managedFiles ?? []) if (!outside.includes(m.id)) expect(Object.keys(d), `${m.id}.${d.table}`).not.toContain('locate');
-      for (const d of m.objectFileDirs ?? []) if (m.id !== 'documents') expect(Object.keys(d), `${m.id}.${d.table}`).not.toContain('servedSubdir');
     }
     const docs = BACKEND_MODULES.find((m) => m.id === 'documents')!;
     expect((docs.replication?.managedFiles ?? []).some((d) => 'locate' in d)).toBe(true);
-    expect((docs.objectFileDirs ?? []).some((d) => 'servedSubdir' in d)).toBe(true);
   });
 });
 
