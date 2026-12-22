@@ -19,7 +19,8 @@ export function MilestoneTypeInsert({ draft, apply }: StudioDraftContext) {
   const [done, setDone] = useState<string | null>(null);
   const isPicked = (key: string, suggested: boolean) => picked[key] ?? suggested;
   const viewKeys = choices.filter((c) => isPicked(c.key, c.suggested)).map((c) => c.key);
-  const result = useMemo(() => (open ? addMilestoneType(draft, viewKeys) : null), [open, draft, viewKeys.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const viewSignature = viewKeys.join('|');
+  const result = useMemo(() => (open ? addMilestoneType(draft, viewKeys) : null), [open, draft, viewSignature]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <details className="complements-insert" data-milestone-type open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>

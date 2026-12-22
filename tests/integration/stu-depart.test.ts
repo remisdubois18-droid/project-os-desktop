@@ -128,7 +128,7 @@ describe('stu-T7 : éléments de départ dans un projet réel', () => {
     const fixed = { ...definition, modules: { ...definition.modules, [STARTER_MODULE_ID]: { items: [block.items[0], { ...block.items[1], fields: {} }] } } };
     await app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition: fixed });
     const published = await app.call('methods.publish', { key: draft.key, version: draft.version });
-    expect((published.definition.modules?.[STARTER_MODULE_ID] as { items: unknown[] }).items[0]).toEqual(block.items[0]);
+    expect((published.definition.modules?.[STARTER_MODULE_ID] as { items: unknown[] } | undefined)?.items[0]).toEqual(block.items[0]);
   });
 
   it('méthode sans éléments de départ : rien à proposer', () => {

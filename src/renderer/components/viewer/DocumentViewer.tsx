@@ -73,6 +73,7 @@ export function PagesView({ pdf, presentation, notes, onError }: { pdf: Uint8Arr
   }, [pdf]);
 
   // Largeur de rendu : celle de la zone d'affichage, bornée.
+  const hasPages = count > 0;
   useEffect(() => {
     const el = stage.current;
     if (!el) return;
@@ -82,7 +83,7 @@ export function PagesView({ pdf, presentation, notes, onError }: { pdf: Uint8Arr
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [count > 0]);
+  }, [hasPages]);
 
   // Page courante, puis suivante et précédente ; les autres sont oubliées. Une page à la fois.
   useEffect(() => {

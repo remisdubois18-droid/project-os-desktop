@@ -45,6 +45,7 @@ export function useDoneState(a: { projectId: string; readOnly: boolean; copy: bo
   );
   // Un état rendu par un appel est adopté tout de suite ; une relecture plus récente le remplace.
   const [fresh, setFresh] = useState<BoardDoneState | null>(null);
+  const { reload } = q;
   useEffect(() => setFresh(null), [q.data]);
 
   // Valeur demandée par carte tant qu'un envoi est en cours, et phrase d'échec.
@@ -84,7 +85,7 @@ export function useDoneState(a: { projectId: string; readOnly: boolean; copy: bo
         const message = doneFailed(item.ref, toApiError(e).message);
         result = { ok: false, done: asked.current.get(item.id) ?? done, message };
         setErrors((x) => ({ ...x, [item.id]: message }));
-        q.reload();
+        reload();
       } finally {
         running.current.delete(item.id);
         asked.current.delete(item.id);
@@ -95,10 +96,10 @@ export function useDoneState(a: { projectId: string; readOnly: boolean; copy: bo
       }
       return result;
     },
-    [q.reload, projectId],
+    [reload, projectId],
   );
 
-  const base: BoardDoneRecord[] = (fresh ?? q.data)?.done ?? [];
+  const base = useMemo<BoardDoneRecord[]>(() => (fresh ?? q.data)?.done ?? [], [fresh, q.data]);
   const rows = useMemo(() => {
     const ids = Object.keys(wanted);
     if (ids.length === 0) return base;
@@ -115,6 +116,6 @@ export function useDoneState(a: { projectId: string; readOnly: boolean; copy: bo
     busy: (id) => id in wanted,
     errorOf: (id) => errors[id] ?? null,
     set,
-    reload: q.reload,
+    reload,
   };
 }
