@@ -44,6 +44,11 @@ export const projectfolderParams = {
   'projectfolder.relocate': z.strictObject({ projectId: idSchema, folderPath, takeOver: z.boolean().optional() }),
   /** « Remettre la fiche » dans le dossier connu du projet, quand elle a été effacée ou renommée. Ne remplace jamais une fiche. */
   'projectfolder.restoreMarker': z.strictObject({ projectId: idSchema }),
+  /**
+   * Dossier perdu : le projet revient dans l'Espace de travail, chaque document repart de sa dernière version enregistrée. Refusé tant
+   * que le dossier se lit (« Ramener » garde alors tout). Rien n'est touché dans le dossier.
+   */
+  'projectfolder.recover': z.strictObject({ projectId: idSchema }),
 };
 
 export interface ProjectfolderResults {
@@ -60,6 +65,7 @@ export interface ProjectfolderResults {
   'projectfolder.settle': { settled: true };
   'projectfolder.relocate': ProjectFolderState;
   'projectfolder.restoreMarker': ProjectFolderState;
+  'projectfolder.recover': ProjectFolderState;
 }
 
 export type ProjectfolderApi = ModuleApi<typeof projectfolderParams, ProjectfolderResults>;

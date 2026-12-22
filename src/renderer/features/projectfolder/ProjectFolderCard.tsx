@@ -3,13 +3,13 @@
  * fichier à retrouver. Lire l'état n'écrit jamais dans le dossier ; « Réessayer » refait l'essai d'écriture.
  */
 import { useEffect, useState } from 'react';
-import { PROJECT_FOLDER_MARKER, PROJECT_FOLDER_STATUS_LABELS, type ProjectFolderStatus } from '../../../core/contracts/project-folder';
+import { PROJECT_FOLDER_MARKER, PROJECT_FOLDER_STATUS_LABELS, type ProjectFolderState, type ProjectFolderStatus } from '../../../core/contracts/project-folder';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
 import { useToast } from '../../components/toast';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
-import { CARD_TITLE, CHOOSE_HINT, chooseLines, formerLines, IN_WORKSPACE, moveLine, OLD_VERSIONS, otherContentLine, REMOVALS_PENDING } from './texts';
+import { CARD_TITLE, CHOOSE_HINT, chooseLines, formerLines, IN_WORKSPACE, moveLine, OLD_VERSIONS, otherContentLine, OWN_FOLDER, RECOVER_LINES, REMOVALS_PENDING } from './texts';
 
 const TONES: Record<ProjectFolderStatus, string> = { workspace: 'muted', reachable: 'success', readOnly: 'warning', unreachable: 'warning', missing: 'danger', otherProject: 'danger' };
 /** Pendant une copie, l'avancement est relu à ce rythme. */
@@ -47,11 +47,32 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
     }
   };
 
+  /** Rattache un dossier qui porte la fiche de ce projet ; s'il sert ailleurs, seulement après un accord. */
+  const attach = async (folderPath: string): Promise<ProjectFolderState | null> => {
+    try {
+      return await call('projectfolder.relocate', { projectId, folderPath });
+    } catch (e) {
+      const refusal = toApiError(e);
+      const { reason } = (refusal.details ?? {}) as { reason?: string };
+      if (refusal.code !== 'CONFLICT' || (reason !== 'otherWorkspace' && reason !== 'otherFolder')) throw e;
+      if (!(await askConfirm({ title: 'Reprendre ce dossier ?', message: refusal.message, confirmLabel: 'Reprendre ce dossier', cancelLabel: 'Annuler' }))) return null;
+      return call('projectfolder.relocate', { projectId, folderPath, takeOver: true });
+    }
+  };
+
   const choose = () =>
     run(async () => {
       const folder = await call('shell.chooseDirectory', { title: 'Dossier de ce projet', purpose: 'projectFolder' });
       if (folder === null) return null;
-      const check = await call('projectfolder.check', { projectId, folderPath: folder });
+      let check;
+      try {
+        check = await call('projectfolder.check', { projectId, folderPath: folder });
+      } catch (e) {
+        // Ce dossier porte déjà la fiche de ce projet (retour, annulation ou geste interrompu) : le reprendre est la seule issue.
+        if ((toApiError(e).details as { reason?: string } | undefined)?.reason !== 'ownFolder') throw e;
+        if (!(await askConfirm({ title: 'Reprendre ce dossier ?', message: OWN_FOLDER, confirmLabel: 'Reprendre ce dossier', cancelLabel: 'Annuler', danger: false }))) return null;
+        return attach(folder);
+      }
       if (!(await askConfirm({ title: 'Ranger le projet dans ce dossier ?', message: chooseLines(check).join('\n'), confirmLabel: 'Ranger le projet ici', cancelLabel: 'Annuler', danger: false }))) return null;
       return call('projectfolder.move', { projectId, folderPath: folder });
     }, 'Le projet est rangé dans son dossier');
@@ -59,17 +80,14 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
   const relocate = () =>
     run(async () => {
       const folder = await call('shell.chooseDirectory', { title: 'Où est le dossier de ce projet ?', purpose: 'projectFolder' });
-      if (folder === null) return null;
-      try {
-        return await call('projectfolder.relocate', { projectId, folderPath: folder });
-      } catch (e) {
-        const refusal = toApiError(e);
-        const { reason } = (refusal.details ?? {}) as { reason?: string };
-        if (refusal.code !== 'CONFLICT' || (reason !== 'otherWorkspace' && reason !== 'otherFolder')) throw e;
-        if (!(await askConfirm({ title: 'Reprendre ce dossier ?', message: refusal.message, confirmLabel: 'Reprendre ce dossier', cancelLabel: 'Annuler' }))) return null;
-        return call('projectfolder.relocate', { projectId, folderPath: folder, takeOver: true });
-      }
+      return folder === null ? null : attach(folder);
     }, 'Dossier du projet retrouvé');
+
+  const recover = () =>
+    run(async () => {
+      if (!(await askConfirm({ title: 'Reprendre le projet sans son dossier ?', message: RECOVER_LINES.join('\n'), confirmLabel: 'Reprendre sans le dossier', cancelLabel: 'Annuler' }))) return null;
+      return call('projectfolder.recover', { projectId });
+    }, 'Le projet est rangé dans l’Espace de travail');
 
   const bringBack = () =>
     run(async () => {
@@ -92,6 +110,7 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
     }, 'Fichier retrouvé');
 
   const s = q.data;
+  const lost = s?.status === 'missing' || s?.status === 'otherProject' || s?.status === 'unreachable';
   return (
     <section className="card" aria-labelledby="project-folder-title" data-testid="project-folder">
       <h2 id="project-folder-title">{CARD_TITLE}</h2>
@@ -164,7 +183,7 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
                   Choisir le dossier de ce projet…
                 </Button>
               )}
-              {writable && (s.former !== null || s.status === 'missing' || s.status === 'otherProject') && (
+              {writable && (s.former !== null || lost) && (
                 <>
                   <Button variant="primary" disabled={busy} onClick={() => void relocate()}>
                     Retrouver le dossier…
@@ -175,6 +194,13 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
                 <Button disabled={busy} onClick={() => void choose()}>
                   Choisir un autre dossier…
                 </Button>
+              )}
+              {writable && lost && (
+                <>
+                  <Button disabled={busy} onClick={() => void recover()}>
+                    Reprendre sans le dossier…
+                  </Button>{' '}
+                </>
               )}
               {writable && s.cause === 'noMarker' && (
                 <Button disabled={busy} onClick={() => void run(() => call('projectfolder.restoreMarker', { projectId }), 'Fiche remise')}>

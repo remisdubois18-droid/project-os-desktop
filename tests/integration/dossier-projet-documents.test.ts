@@ -223,8 +223,8 @@ describe('coupure à chaque étape', () => {
     expect(Object.keys(tree(join(ws, 'fichiers-mis-de-cote')))).toHaveLength(1);
   });
 
-  it('retour : un fichier du dossier modifié après la bascule n’est pas retiré', async () => {
-    await addDocument('Un', '1');
+  it('retour : un fichier modifié des deux côtés après la bascule n’est jamais retiré du dossier, et c’est dit', async () => {
+    const id = await addDocument('Un', '1');
     await move();
     const [name] = inDocuments();
     COPY_HOOKS.step = (step) => {
@@ -233,9 +233,14 @@ describe('coupure à chaque étape', () => {
     expect(await back()).toMatchObject({ status: 'workspace', move: { direction: 'back', step: 'switched' } });
     delete COPY_HOOKS.step;
     writeFileSync(join(folder, 'Documents', name!), 'modifié après');
+    writeFileSync(await pathOf(id), 'modifié ici aussi');
     await app.call('projectfolder.resume', { projectId: project });
     expect(readFileSync(join(folder, 'Documents', name!), 'utf8')).toBe('modifié après');
+    expect(await contentOf(id)).toBe('modifié ici aussi');
+    expect((await state()).move).toMatchObject({ step: 'switched', total: 1 });
+    await app.call('projectfolder.cancel', { projectId: project });
     expect((await state()).move).toBeNull();
+    expect(readFileSync(join(folder, 'Documents', name!), 'utf8')).toBe('modifié après');
   });
 });
 
@@ -334,7 +339,6 @@ describe('travail dans le dossier', () => {
     await expect(app.call('documents.importVersion', { documentId: a, sourcePath: source('v2.txt', 'x') })).rejects.toMatchObject({ details: expect.objectContaining({ fileMissing: true }) });
     expect(existsSync(path)).toBe(false);
     await expect(back()).rejects.toMatchObject({ message: expect.stringContaining('introuvables') });
-    await app.call('projectfolder.cancel', { projectId: project });
 
     await expect(app.call('projectfolder.findFile', { documentId: a, filePath: source('ailleurs.txt', 'un') })).rejects.toMatchObject(refused('fileNotInFolder'));
     writeFileSync(join(folder, 'Documents', 'autre.pdf'), 'x');

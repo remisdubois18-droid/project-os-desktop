@@ -12,6 +12,8 @@ export interface TrackedFile {
   /** Comment le nommer à la personne. */
   label: string;
   documentId: string;
+  /** Document supprimé ou archivé : son fichier peut manquer sans rien bloquer. */
+  dormant: boolean;
   /** Versions enregistrées, de la plus ancienne à la plus récente : la dernière remplace une copie de travail absente. */
   versions: { rel: string; sha256: string; version: number }[];
 }
@@ -29,10 +31,10 @@ export function trackedFiles(s: WorkspaceSession, projectId: string): TrackedFil
     versions.set(v.id, list);
   }
   return s.db
-    .all<{ id: string; rel: string; ref: string; title: string }>(
-      'SELECT d.document_id AS id, d.working_path AS rel, i.ref, i.title FROM document_details d JOIN items i ON i.id = d.document_id WHERE d.project_id = ? ORDER BY i.ref, d.document_id',
+    .all<{ id: string; rel: string; ref: string; title: string; dormant: number }>(
+      'SELECT d.document_id AS id, d.working_path AS rel, i.ref, i.title, (i.deleted_at IS NOT NULL OR d.archived_at IS NOT NULL) AS dormant FROM document_details d JOIN items i ON i.id = d.document_id WHERE d.project_id = ? ORDER BY i.ref, d.document_id',
       projectId,
     )
     .filter((d) => versions.has(d.id))
-    .map((d) => ({ rel: d.rel, dir: 'documents' as const, wanted: basename(d.rel), label: `${d.ref} « ${d.title} »`, documentId: d.id, versions: versions.get(d.id)! }));
+    .map((d) => ({ rel: d.rel, dir: 'documents' as const, wanted: basename(d.rel), label: `${d.ref} « ${d.title} »`, documentId: d.id, dormant: d.dormant === 1, versions: versions.get(d.id)! }));
 }

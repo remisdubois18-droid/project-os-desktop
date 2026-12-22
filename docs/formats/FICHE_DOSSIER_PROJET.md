@@ -69,7 +69,8 @@ du dossier, fichiers pris ou non, sans chemin).
    (au retour) si leur contenu n'a pas changé depuis.
 
 Un arrêt, une coupure ou un disque plein laisse le déplacement en attente : il se reprend ou s'annule. Un document ouvert dans Word
-est nommé, et rien ne commence. Les anciennes versions restent dans l'Espace de travail pour l'instant.
+est nommé, et rien ne commence. Au retour, un fichier modifié dans le dossier juste après la bascule est repris. S'il a changé des deux
+côtés, il reste dans le dossier et l'écran le dit. Les anciennes versions restent dans l'Espace de travail pour l'instant.
 
 ## Fichier introuvable
 
@@ -79,6 +80,7 @@ fichier… » ou « Le recréer » depuis la dernière version.
 ## Sauvegarde, restauration, effacement
 
 - La sauvegarde de l'Espace de travail prend les documents des dossiers de projet. Un dossier absent est nommé, et la sauvegarde se fait.
+  Si des documents changent pendant la prise, elle recommence, trois fois au plus. Ensuite, le projet est nommé comme non pris.
 - La restauration range tout dans le nouvel Espace de travail, sans rien écrire dans un dossier de projet. L'écran nomme les fichiers
   absents et propose « Retrouver le dossier… ». Si le dossier et la sauvegarde diffèrent, celui du dossier sert et l'autre est gardé.
 - L'effacement définitif du projet retire la fiche, `.project-os/` et les fichiers suivis. Les fichiers de la personne restent.
@@ -90,7 +92,7 @@ fichier… » ou « Le recréer » depuis la dernière version.
 | Rangé dans l'Espace de travail | le projet n'a pas de dossier propre |
 | Dossier joignable | le dossier répond, sa fiche est la bonne, on peut y écrire |
 | Dossier en lecture seule | même chose, mais on ne peut pas y écrire (droits, disque plein, `.project-os` occupé) |
-| Dossier injoignable | lecteur ou serveur absent ou muet, accès refusé, fiche illisible ou d'une version plus récente |
+| Dossier injoignable | lecteur ou serveur absent ou muet, accès refusé, fiche illisible ou d'une version plus récente, lien à la place d'un sous-dossier |
 | Dossier introuvable | l'emplacement répond, mais le dossier ou sa fiche n'y est plus |
 | Dossier d'un autre projet | la fiche est celle d'un autre projet, ou le dossier a été repris par un autre Espace de travail |
 
@@ -109,6 +111,8 @@ n'a lieu qu'à l'ouverture, avant un geste qui écrit, et sur « Réessayer ».
   réécrite avec un **nouveau** `folderId`. Un dossier ne sert ainsi qu'à un Espace de travail à la fois : le précédent voit
   « Dossier d'un autre projet ». Si la fiche nomme un autre Espace de travail, ou un autre dossier du même projet, la personne doit
   d'abord l'accepter.
+- **« Reprendre sans le dossier… »** : le dossier ne reviendra pas. Le projet repart dans l'Espace de travail, avec la dernière version
+  enregistrée de chaque document. Refusé tant que le dossier répond. S'il revient, « Retrouver le dossier… » le rattache.
 - **« Remettre la fiche »** : si la fiche a été effacée ou renommée, elle est réécrite avec le même `folderId`.
 
 ## Limites
@@ -118,4 +122,7 @@ n'a lieu qu'à l'ouverture, avant un geste qui écrit, et sur « Réessayer ».
 - Un Espace de travail copié à la main (sans Project OS) garde son identité : l'original et la copie se servent du même dossier.
 - Un serveur coupé moins de deux secondes après un contrôle réussi peut figer l'application le temps de l'appel en cours (de 10 s à
   plus de 4 minutes, mesuré sur un partage Samba).
+- Une modification du dossier jamais enregistrée comme version, avec un dossier des documents commun (D-33) : elle n'est pas dans la
+  sauvegarde. Elle reste dans le dossier du projet.
+- Ouvrir un Espace de travail reçu d'une autre personne contacte les emplacements de dossiers écrits dans sa base, serveurs compris.
 - La fiche n'est pas signée : une personne qui peut écrire dans le dossier peut la modifier.

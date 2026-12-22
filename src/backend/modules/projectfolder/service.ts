@@ -30,7 +30,7 @@ import { blocksReading, FolderAccess, type FolderRow } from './access';
 import type { LocationGate } from './location';
 import { codeOf, ensureDir, inspectDirs, lstatOrNull, readMarker, writeMarker } from './marker';
 import { contentOf } from './files-io';
-import { FolderMoves, type MoveRow } from './move';
+import { listed, FolderMoves, type MoveRow } from './move';
 import { folderPresence, isExpected, PROBE_HOOKS, writeRefusal } from './probe';
 import { nameKey } from './names';
 import { trackedFiles } from './tracked';
@@ -156,6 +156,8 @@ export class ProjectFolderService {
     const others = new Map(this.s.db.all<{ rel: string; name: string; other: string | null }>('SELECT rel, file_name AS name, other FROM project_folder_files WHERE project_id = ?', projectId).map((f) => [f.rel, f]));
     const out: ProjectFolderFileIssue[] = [];
     for (const f of trackedFiles(this.s, projectId)) {
+      // Supprimé ou archivé : il ne s'ouvre pas, et repart de sa dernière version s'il revient.
+      if (f.dormant) continue;
       const known = others.get(f.rel);
       if (known === undefined) continue;
       const issue = { documentId: f.documentId, label: f.label, fileName: known.name };
@@ -425,6 +427,9 @@ export class ProjectFolderService {
       const cause = await this.access.probe(row, false);
       if (blocksReading(cause)) throw refuseCause(cause, row.folder);
       await this.moves.refuseOpened(this.moves.openable(projectId, 'back'));
+      // Dit avant de commencer : un déplacement commencé empêcherait « Retrouver le fichier… ».
+      const missing = (await this.issues(projectId)).filter((i) => i.kind === 'missing').map((i) => i.label);
+      if (missing.length > 0) throw refuse('fileMissing', `Des fichiers sont introuvables dans le dossier : ${listed(missing)}. Retrouvez-les ou recréez-les d’abord.`, { missing });
       this.stillSame(projectId, row);
       this.moves.begin({ project_id: projectId, direction: 'back', rebind: 0, folder_id: row.folder_id, folder: row.folder, real_folder: row.real_folder, created_dirs: row.created_dirs });
       await this.moves.run(projectId);
@@ -523,6 +528,7 @@ export class ProjectFolderService {
       files.push(...this.s.db.all<(typeof files)[number]>('SELECT dir, file_name, other FROM project_folder_files WHERE project_id = ? AND rel LIKE ?', projectId, like));
       this.s.db.run('DELETE FROM project_folder_files WHERE project_id = ? AND rel LIKE ?', projectId, like);
       this.removeAsides(this.s.db.all<{ path: string }>('SELECT path FROM project_folder_asides WHERE project_id = ? AND rel LIKE ?', projectId, like));
+      this.s.db.run('DELETE FROM project_folder_asides WHERE project_id = ? AND rel LIKE ?', projectId, like);
     }
     if (target !== null && files.length > 0) this.noteRemoval(target, files, false);
   }
@@ -594,6 +600,28 @@ export class ProjectFolderService {
       });
       this.access.forget(projectId);
       return this.state(projectId, true);
+    });
+  }
+
+  /**
+   * Dossier perdu (disque détruit, partage supprimé) : le projet revient dans l'Espace de travail sans lui. Chaque document repart de sa
+   * dernière version enregistrée. Un dossier qui se lit encore est refusé : « Ramener » y garde aussi les dernières modifications.
+   */
+  recover(projectId: string): Promise<ProjectFolderState> {
+    return this.exclusive(projectId, async () => {
+      this.refuseStartedMove(projectId);
+      const row = this.row(projectId);
+      if (row === null) throw new PosError('NOT_FOUND', `Ce projet est déjà rangé dans l’Espace de travail. ${UNCHANGED}`);
+      const cause = await this.access.probe(row, false);
+      if (!blocksReading(cause)) throw new PosError('CONFLICT', 'Le dossier de ce projet répond. Choisissez « Ramener dans l’Espace de travail » : vos dernières modifications y seront gardées.');
+      this.stillSame(projectId, row);
+      this.s.tx(() => {
+        // Les noms des fichiers restent connus : un dossier qui revient est rattaché sans rien recopier.
+        this.s.db.run('DELETE FROM project_folders WHERE project_id = ?', projectId);
+        this.trace(projectId, 'projectfolder.recovered', 'Projet repris dans l’Espace de travail depuis les dernières versions, sans son dossier');
+      });
+      this.access.forget(projectId);
+      return this.state(projectId);
     });
   }
 

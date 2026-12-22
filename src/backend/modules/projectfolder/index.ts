@@ -30,6 +30,7 @@ function createProjectfolderHandlers(ctx: ModuleContext): Handlers<keyof Project
     'projectfolder.check': (p) => svc().check(p.projectId, p.folderPath),
     'projectfolder.relocate': (p) => svc().relocate(p.projectId, p.folderPath, p.takeOver === true),
     'projectfolder.restoreMarker': (p) => svc().restoreMarker(p.projectId),
+    'projectfolder.recover': (p) => svc().recover(p.projectId),
   };
 }
 

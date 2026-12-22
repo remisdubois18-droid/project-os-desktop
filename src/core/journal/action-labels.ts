@@ -73,6 +73,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'projectfolder.file_found': 'Fichier retrouvé dans le dossier du projet',
   'documents.copy_recreated': 'Fichier recréé dans le dossier du projet',
   'projectfolder.relocated': 'Dossier du projet retrouvé',
+  'projectfolder.recovered': 'Projet repris sans son dossier',
   'projectfolder.marker_restored': 'Fiche du dossier du projet remise',
   'data.exported': 'Export des données',
   // Mandat D-288, s36a1 : dossier complet d'un projet (événement d'espace ; forme, projet et nom du fichier dans les données).
