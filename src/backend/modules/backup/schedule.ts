@@ -1101,13 +1101,15 @@ export class ScheduleRunner {
     const failedSince = found.failedAt !== null;
     const desktop = this.ctx.app.opts.desktop === true;
     const blockedMessage =
-      ev.status !== 'ready'
-        ? STATUS_MESSAGES[ev.status]
-        : failedSince
-          ? `La dernière tentative a échoué : ${entry.lastError!.message.replace(/[.\s]*$/, '.')} ${desktop ? 'Une nouvelle tentative a lieu d’elle-même ; « Sauvegarder maintenant » réessaie tout de suite.' : 'Ouvrez « Sauvegarde et restauration » et utilisez « Sauvegarder maintenant ».'}`
-          : desktop
-            ? null
-            : 'Hors de l’application de bureau, rien ne se lance seul : ouvrez « Sauvegarde et restauration » et utilisez « Sauvegarder maintenant ».';
+      ev.session.lockLost
+        ? TAKEN_OVER_MESSAGE
+        : ev.status !== 'ready'
+          ? STATUS_MESSAGES[ev.status]
+          : failedSince
+            ? `La dernière tentative a échoué : ${entry.lastError!.message.replace(/[.\s]*$/, '.')} ${desktop ? 'Une nouvelle tentative a lieu d’elle-même ; « Sauvegarder maintenant » réessaie tout de suite.' : 'Ouvrez « Sauvegarde et restauration » et utilisez « Sauvegarder maintenant ».'}`
+            : desktop
+              ? null
+              : 'Hors de l’application de bureau, rien ne se lance seul : ouvrez « Sauvegarde et restauration » et utilisez « Sauvegarder maintenant ».';
     return { ...f, missed: { slotAt: found.slot.toISOString(), automatic: blockedMessage === null, blockedMessage } };
   }
 
@@ -1251,6 +1253,8 @@ export class ScheduleRunner {
     if (!this.ctx.app.currentSession || this.ctx.app.currentSession.isClosed) return 'idle';
     // Lot atomique ouvert (D-314) : la copie de la base (VACUUM INTO) ne peut pas se faire dans une transaction ; au passage suivant.
     if (this.ctx.app.currentSession.inBatch) return 'idle';
+    // V-09 : espace repris ailleurs : c'est à l'autre poste de le sauvegarder ; celui-ci n'écrit plus rien, pas même un échec.
+    if (this.ctx.app.currentSession.lockLost) return 'idle';
     const ev = await this.evaluate();
     if (ev.status !== 'ready' || !ev.entry) return 'idle';
     if (!isDue(ev.entry, this.now()).due) return 'idle';
@@ -1292,6 +1296,7 @@ export class ScheduleRunner {
     if (ev.status === 'vault-locked') throw vaultLockedError();
     if (ev.status !== 'ready') throw new PosError('VALIDATION', STATUS_MESSAGES[ev.status as Exclude<ScheduleStatus, 'off' | 'ready'>]);
     if (!(await this.allowed(ev.entry))) throw new PosError('FORBIDDEN', STATUS_MESSAGES['not-allowed']);
+    ev.session.requireLockOwned();
     await this.pass(ev.session, ev.entry);
     return this.view();
   }
@@ -1399,12 +1404,13 @@ export class ScheduleRunner {
           files: [...st.files, written],
         }));
         if (saved) this.unsaved.delete(unsavedKey(s, entry));
-        this.record(s, 'backup.scheduled_created', { fileName: written.name, size: written.size });
+        // Repris ailleurs pendant la copie (V-09) : l'archive est bonne et compte, seul le journal de l'espace ne se remplit plus ici.
+        if (!s.lockLost) this.record(s, 'backup.scheduled_created', { fileName: written.name, size: written.size });
         if (saved && saved.keep !== null) this.rotate(s, saved, written);
       } catch (e) {
         if (isVaultLockedError(e)) return;
-        // Espace fermé pendant le passage, ou arrêt : rien n'est écrit, la sauvegarde reste due.
-        if (this.ctx.app.currentSession !== s || s.isClosed) return;
+        // Espace fermé ou repris ailleurs pendant le passage, ou arrêt : rien n'est écrit, la sauvegarde reste due.
+        if (this.ctx.app.currentSession !== s || s.isClosed || s.lockLost) return;
         if (PosError.is(e) && e.code === 'CANCELLED') {
           // Annulation demandée par la personne : tentative terminée sans erreur, rien avant l'échéance suivante.
           const end = this.now().toISOString();
@@ -1435,12 +1441,16 @@ export class ScheduleRunner {
     try {
       const result = pruneScheduledFiles({ files: saved.files, justWritten: written, keep: saved.keep, destination: saved.destination, workspaceDir: s.info.directory, now: this.now() });
       this.writeState(s, saved, (st) => ({ ...st, files: result.files }));
-      if (result.deleted.length > 0) this.record(s, 'backup.pruned', { count: result.deleted.length, names: result.deleted.map((f) => f.name).slice(0, 20), keep: saved.keep });
+      if (result.deleted.length > 0 && !s.lockLost) this.record(s, 'backup.pruned', { count: result.deleted.length, names: result.deleted.map((f) => f.name).slice(0, 20), keep: saved.keep });
     } catch (e) {
       console.error('[backup] rotation de la sauvegarde programmée', e instanceof Error ? e.message : e);
     }
   }
 }
+
+/** Bandeau de sauvegarde en retard sur un poste évincé (V-09). Texte vérifié par les essais. */
+export const TAKEN_OVER_MESSAGE =
+  'Cet espace a été repris depuis un autre poste ou une autre fenêtre du logiciel : il n’est plus sauvegardé d’ici. Fermez-le, puis rouvrez-le quand l’autre poste l’aura fermé.';
 
 function unsavedKey(s: WorkspaceSession, entry: ScheduleEntry): string {
   return `${s.info.id}|${entry.configuredAt}`;

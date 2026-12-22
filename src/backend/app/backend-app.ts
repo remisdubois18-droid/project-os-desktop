@@ -119,6 +119,10 @@ export function sanitizeFileName(name: string): string {
   return name.replace(INVALID_FILENAME, ' ').replace(/\s+/g, ' ').trim().replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 80);
 }
 
+/** V-02 : espace repris ailleurs entre la bascule du renouvellement de la clé et son inscription au Journal. */
+const RENEWED_THEN_LOST_MESSAGE =
+  'Le mot de passe de l’espace a bien été changé : seul le nouveau l’ouvre désormais. Mais un autre poste, ou une autre fenêtre du logiciel, vient de reprendre l’espace. Plus rien n’est enregistré ici, et ce changement n’est pas inscrit au Journal. Fermez l’espace (« Changer d’espace »), et donnez le nouveau mot de passe à la personne qui l’a repris.';
+
 export class BackendApp {
   readonly settings: AppSettingsStore;
   /** Disques montés sans lettre autorisés sur ce poste et mémoire des refus récents (D233-DISQUE-SANS-LETTRE). */
@@ -582,6 +586,8 @@ export class BackendApp {
     const kept = file ? this.keys.get(file.keyId) : null;
     if (!file || !kept) throw new PosError('NOT_FOUND', 'La clé de cet espace n’est pas gardée sur ce poste.');
     if (remember === kept.remembered) return this.keyStatus();
+    // V-02 : la clé du poste s'écrit avant la ligne du Journal ; repris ailleurs, rien ne change, comme le dit le refus.
+    session.requireLockOwned();
     if (remember) this.requireRememberAllowed();
     const attempts = attemptsKey(session.info.directory, session.info.id);
     if (file.password && password !== undefined) this.requirePasswordAttemptAllowed(attempts, session.info.directory, 'VALIDATION');
@@ -604,6 +610,8 @@ export class BackendApp {
       );
     }
     if (file.password) this.passwordAttempts.succeeded(attempts);
+    // Relu ici : le calcul du mot de passe dure, l'espace a pu être repris entre-temps.
+    session.requireLockOwned();
     if (remember) {
       this.keys.set(file.keyId, kept.key);
     } else {
@@ -629,9 +637,13 @@ export class BackendApp {
    * données ne change pas ; seul le fichier de clé de l'espace est réécrit. Avec `renewKey` (D-396, constat SEC-N09), la
    * clé de données est renouvelée : la base est réécrite avec une clé neuve (`workspace/key-renewal.ts`), et une ancienne
    * copie du fichier de clé ne l'ouvre plus. Inscrit au journal, sans le mot de passe.
+   *
+   * V-02 (vérification du 22/12/2026) : le fichier de clé n'est pas dans la base. Le verrou est donc relu d'abord (refus clair, sans
+   * attendre), puis juste avant la première écriture, une fois faits les calculs du mot de passe, qui durent.
    */
   setWorkspacePassword(current: string | undefined, next: string, renewKey = false): { passwordSet: true; remembered: boolean; protection: 'os' | 'none' } {
     const session = this.requireSession();
+    session.requireLockOwned();
     const directory = session.info.directory;
     const file = readKeyFile(directory);
     const kept = file ? this.keys.get(file.keyId) : null;
@@ -652,7 +664,7 @@ export class BackendApp {
       let renewed: ReturnType<typeof renewWorkspaceKey>;
       try {
         // Clé neuve écrite sur ce poste seulement s'il sait la protéger (D-396, SEC-N10), même si l'ancienne y était gardée.
-        renewed = renewWorkspaceKey({ db: session.db, directory, oldFile: file, oldKey: kept.key, remembered: kept.remembered && this.stationProtection().canRemember, password: next, keys: this.keys, now: new Date().toISOString() });
+        renewed = renewWorkspaceKey({ db: session.db, directory, oldFile: file, oldKey: kept.key, remembered: kept.remembered && this.stationProtection().canRemember, password: next, keys: this.keys, now: new Date().toISOString(), requireOwned: () => session.requireLockOwned() });
       } catch (e) {
         // Échec après la bascule (fichier de clé non réécrit, base non rouverte) : l'espace est fermé, pour qu'aucune
         // sauvegarde ne joigne l'ancien fichier de clé à la base rechiffrée ; la prochaine ouverture termine le renouvellement.
@@ -669,10 +681,8 @@ export class BackendApp {
       }
       if (this.sessionKeyId === file.keyId) this.sessionKeyId = renewed.keyId;
       remembered = this.keys.remembered(renewed.keyId);
-    } else {
-      writeKeyFile(directory, rewrapKeyFile(file, kept.key, next));
     }
-    session.tx(() =>
+    const record = () =>
       session.record({
         projectId: null,
         entityKind: 'workspace',
@@ -685,8 +695,31 @@ export class BackendApp {
               ? 'Mot de passe de l’espace changé'
               : 'Mot de passe de l’espace choisi',
         },
-      }),
-    );
+      });
+    if (renewKey) {
+      try {
+        session.tx(record);
+      } catch (e) {
+        // Repris ailleurs juste après la bascule : le changement a eu lieu, le refus ordinaire (« n'a pas été enregistré ») serait faux.
+        if (!session.lockLost) throw e;
+        throw new PosError('WORKSPACE_LOCKED', RENEWED_THEN_LOST_MESSAGE, { lockLost: true });
+      }
+    } else {
+      const rewrapped = rewrapKeyFile(file, kept.key, next);
+      let written = false;
+      try {
+        session.tx(() => {
+          record();
+          session.requireLockOwned();
+          writeKeyFile(directory, rewrapped);
+          written = true;
+        });
+      } catch (e) {
+        // Journal non validé après l'écriture : l'ancien fichier de clé est remis, le changement n'a pas eu lieu.
+        if (written && !session.lockLost) writeKeyFile(directory, file);
+        throw e;
+      }
+    }
     return { passwordSet: true, remembered, protection: this.keys.protection() };
   }
 

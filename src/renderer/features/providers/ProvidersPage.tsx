@@ -48,7 +48,7 @@ function TechnicalDetails({ items, first = 'Fournisseur', withCompat = false }: 
   return (
     <details className="providers-details" data-technical-details>
       <summary>Détails techniques</summary>
-      <table className="table providers-table">
+      <table aria-label="Détails techniques" className="table providers-table">
         <thead>
           <tr>
             <th>{first}</th>
@@ -176,7 +176,7 @@ export function ProvidersPage() {
       <section className="card" aria-labelledby="providers-configs">
         <h2 id="providers-configs">Connexions de l’espace</h2>
         {(
-          <table className="table providers-table">
+          <table aria-label="Connexions de l’espace" className="table providers-table">
             <thead>
               <tr>
                 <th>Connexion</th>
@@ -257,14 +257,16 @@ export function ProvidersPage() {
       <section className="card" aria-labelledby="providers-assistants">
         <h2 id="providers-assistants">Assistants</h2>
         <p className="muted small">Leurs réponses sont des propositions à valider : rien n’est créé sans vous.</p>
-        <table className="table providers-table">
+        <table aria-label="Assistants" className="table providers-table">
           <thead>
             <tr>
               <th>Fournisseur</th>
               <th>Exécution</th>
               <th>Lieu du traitement</th>
               <th>État</th>
-              <th />
+              <th>
+                <span className="sr-only">Gestes</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -327,7 +329,7 @@ export function ProvidersPage() {
       <section className="card" aria-labelledby="providers-connectors">
         <h2 id="providers-connectors">Connecteurs d’outils</h2>
         <p className="muted small">Ils se configurent par projet dans la section « Connecteurs ». Seul un connecteur testé peut être choisi.</p>
-        <table className="table providers-table">
+        <table aria-label="Connecteurs d’outils" className="table providers-table">
           <thead>
             <tr>
               <th scope="col">Connecteur</th>

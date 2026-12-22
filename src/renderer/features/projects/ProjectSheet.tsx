@@ -125,7 +125,7 @@ export function ProjectSheet({ project, method, ctx }: { project: Project; metho
           <span className="muted small" role="status" data-testid="sheet-save-state">
             {busy ? 'Enregistrement en cours…' : dirty ? 'Modifications non enregistrées' : 'Toutes les modifications sont enregistrées'}
           </span>{' '}
-          <Button variant="primary" type="submit" disabled={busy}>
+          <Button data-shortcut="save" variant="primary" type="submit" disabled={busy}>
             {busy ? 'Enregistrement…' : 'Enregistrer la fiche'}
           </Button>
         </>

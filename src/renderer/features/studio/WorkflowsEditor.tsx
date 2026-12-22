@@ -370,7 +370,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
       </p>
 
       <h3>Statuts</h3>
-      <table className="table studio-table" id={fid(...base, 'states')}>
+      <table aria-label="Statuts" className="table studio-table" id={fid(...base, 'states')}>
         <thead>
           <tr>
             <th scope="col">Libellé</th>

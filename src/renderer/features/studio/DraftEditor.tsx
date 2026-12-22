@@ -735,7 +735,7 @@ export function DraftEditor({
           <span className="sr-only" role="status" data-history-note>
             {historyNote}
           </span>
-          <Button variant={dirty ? 'primary' : 'secondary'} disabled={busy || !dirty} onClick={() => void save()}>
+          <Button data-shortcut="save" variant={dirty ? 'primary' : 'secondary'} disabled={busy || !dirty} onClick={() => void save()}>
             Enregistrer le brouillon
           </Button>
           <Button disabled={busy} onClick={openTrial}>
