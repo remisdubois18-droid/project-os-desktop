@@ -86,3 +86,13 @@ describe('avertissement « la voix part telle quelle »', () => {
     expect(view({ ...service, online: { preview: null, checked: false } })).not.toContain('data-voice-warning');
   });
 });
+
+describe('V-14 — lieu du traitement avant l’envoi de la voix', () => {
+  it('même encadré que les assistants, avant la case d’accord ; rien pour un traitement sur ce poste', () => {
+    const outside = view({ ...service, online: { preview: preview(true), checked: false } });
+    expect(outside).toContain('data-processing-zone');
+    expect(outside.indexOf('data-processing-zone')).toBeLessThan(outside.indexOf('type="checkbox"'));
+    expect(view({ ...service, online: { preview: preview(false), checked: false } })).not.toContain('data-processing-zone');
+    expect(view({})).not.toContain('data-processing-zone');
+  });
+});

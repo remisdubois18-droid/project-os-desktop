@@ -209,6 +209,8 @@ export async function createGuidedMethod(
   api: GuidedApi,
   answers: GuidedAnswers,
   keyOf: (name: string, takenKeys: readonly string[]) => string,
+  /** V-12 : « À quels projets s'applique-t-elle ? », écrit à la première page avant « Préciser davantage » ; gardé avec le brouillon. */
+  appliesTo = '',
 ): Promise<{ key: string; version: string }> {
   const invalid = validateAnswers(answers)[0];
   if (invalid) throw new GuidedCreateError(invalid.message);
@@ -218,7 +220,8 @@ export async function createGuidedMethod(
 
   const version = PROVISIONAL_METHOD_VERSION;
   const name = answers.name.trim();
-  const make = (key: string) => api.createDraft({ key, version, name, definition: { ...built, key, version } });
+  const applies = appliesTo.trim();
+  const make = (key: string) => api.createDraft({ key, version, name, definition: { ...built, key, version }, ...(applies !== '' ? { appliesTo: applies } : {}) });
   let key = keyOf(name, await api.listKeys());
   try {
     await make(key);

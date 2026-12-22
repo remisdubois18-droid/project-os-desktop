@@ -185,7 +185,7 @@ function Block({ block, ctx }: { block: PanelBlock; ctx: ModulePanelContext }) {
       );
     case 'table':
       return (
-        <table className="table">
+        <table aria-label="Données de l’extension" className="table">
           <thead>
             <tr>
               {block.columns.map((c, i) => (
