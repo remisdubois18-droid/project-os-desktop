@@ -1,28 +1,75 @@
 /** Saisies retrouvées après un verrouillage, et message d'un verrouillage qui n'a pas pu se faire (FDP-04, D-465). */
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { UnsavedCopy } from '../../../core/contracts/api/ui';
+import type { UnsavedAbout, UnsavedCopy, UnsavedWaiting } from '../../../core/contracts/api/ui';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
+import { afterLeaveGuards, confirmLeaveGuards } from '../../components/leave-guard';
 import { useToast } from '../../components/toast';
 import { installTypingShelter, lockNotice, onCopyLeft, type TypingPlace } from '../../components/typing-shelter';
 import { Button } from '../../components/ui';
+import { requestDocument, takeRequestedDocument } from '../../shell/menu/document-request';
+import { requestMeeting, takeRequestedMeeting } from '../../shell/menu/meeting-request';
 import { NavigationContext, type Route } from '../../shell/navigation';
 import './locking.css';
 
-/** Écran affiché : son titre de fenêtre (« Écran — Espace — Project OS ») et sa route, réduite à ses mots. */
+/**
+ * Écran affiché : son titre de fenêtre (« Rubrique — Projet — Espace — Project OS », sans les deux derniers) et sa route, réduite à ses
+ * mots. Une fiche ou un repère ouverts par un lien n'en font pas partie : la fiche où l'on écrit est notée à part (V-13). L'onglet du projet est celui montré, pas celui du lien.
+ */
 function placeOf(route: Route | undefined): TypingPlace {
-  const words = Object.entries(route ?? {}).filter((x): x is [string, string] => typeof x[1] === 'string' && x[1].length <= 200);
+  const tab = route?.kind === 'project' ? document.querySelector<HTMLElement>('[data-project-panel]')?.dataset.projectPanel : undefined;
+  const screen = { ...route, itemId: undefined, returnTo: undefined, anchor: undefined, ...(tab ? { tab } : {}) };
+  // Nom de l'espace lu dans le menu : il peut contenir « — ». Menu absent : les deux derniers morceaux du titre.
+  const end = ` — ${document.querySelector('.sidebar-ws-name')?.textContent?.trim()} — Project OS`;
+  const name = document.title.endsWith(end) ? document.title.slice(0, -end.length) : document.title.split(' — ').slice(0, -2).join(' — ');
+  const words = Object.entries(screen).filter((x): x is [string, string] => typeof x[1] === 'string' && x[1].length <= 200);
   return {
-    name: (document.title.split(' — ')[0] || 'Project OS').slice(0, 300),
+    name: (name || 'Project OS').slice(0, 300),
     route: route ? Object.fromEntries(words) : null,
     projectId: route?.kind === 'project' ? route.projectId : null,
   };
 }
 
+const moment = (iso: string): string => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' });
+
 const asText = (c: UnsavedCopy): string => c.fields.map((f) => `${f.label}\n${f.value ?? '(non gardé : à retaper)'}`).join('\n\n');
 
-function Recovered({ copy, onGone }: { copy: UnsavedCopy; onGone: () => void }) {
+/** Numéro d'ouverture : une même page demandée deux fois est rouverte à chaque fois. */
+let openings = 0;
+
+/** Écran de la fiche où la saisie était en cours ; sans fiche, ou si elle n'existe plus, l'écran d'où elle vient. */
+function openingScreen(copy: UnsavedCopy): Route | null {
+  const a = copy.about;
+  if (!a || a.state === 'gone') return copy.route as Route | null;
+  if (a.kind === 'method') return { kind: 'section', key: 'studio', anchor: a.id };
+  if (a.projectId === null) return copy.route as Route | null;
+  // Supprimé : sa fiche s'ouvre en lecture, avec « Restaurer » ; les listes de réunions et de documents ne le montrent plus.
+  if (a.kind === 'item' || a.state === 'trashed') return { kind: 'project', projectId: a.projectId, itemId: a.id };
+  return { kind: 'project', projectId: a.projectId, tab: a.kind === 'meeting' ? 'tab:meetings' : 'tab:documents' };
+}
+
+/** Dépose la demande de la réunion ou du document, que l'onglet prend à son ouverture, et rend l'écran où aller. */
+function openingOf(copy: UnsavedCopy): Route | null {
+  const route = openingScreen(copy);
+  const a = copy.about;
+  if (route?.kind !== 'project' || route.itemId || !a || a.state !== 'present' || a.projectId === null) return route;
+  if (a.kind === 'meeting') requestMeeting(a.projectId, a.id);
+  if (a.kind === 'document') requestDocument(a.projectId, a.id, '');
+  return { ...route, anchor: `saisie-retrouvee-${++openings}` };
+}
+
+const nameOf = (a: UnsavedAbout | null): string | null => (a?.title ? (a.kind === 'method' ? `${a.title} v${a.ref}` : `${a.ref} ${a.title}`) : null);
+
+const REMOVED: Record<UnsavedAbout['kind'], string> = {
+  item: 'Cet élément a été supprimé depuis.',
+  meeting: 'Cette réunion a été supprimée depuis.',
+  document: 'Ce document a été supprimé depuis.',
+  method: 'Ce brouillon de méthode n’existe plus.',
+};
+
+/** `person` : texte d'une autre personne, lu après confirmation ; sans elle, la saisie est à la personne de ce poste. */
+function Recovered({ copy, person, onGone }: { copy: UnsavedCopy; person?: string; onGone: () => void }) {
   const nav = useContext(NavigationContext);
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -31,20 +78,45 @@ function Recovered({ copy, onGone }: { copy: UnsavedCopy; onGone: () => void }) 
       () => toast.success('Copié : collez-le dans la page.'),
       () => toast.error('Copie impossible', ['Sélectionnez le texte ci-dessus et copiez-le avec Ctrl + C.']),
     );
+  const name = nameOf(copy.about);
+  const open = () => {
+    const go = () => {
+      const route = openingOf(copy);
+      if (route) nav?.navigate(route);
+    };
+    // Autre onglet du projet affiché : personne d'autre ne demande avant de quitter une saisie. Une fiche et un autre écran le font eux-mêmes.
+    const target = openingScreen(copy);
+    if (target?.kind === 'project' && !target.itemId && nav?.route.kind === 'project' && nav.route.projectId === target.projectId) afterLeaveGuards(go);
+    else {
+      go();
+      // L'écran quitté pose sa question : cette demande-ci reçoit la même réponse. Refusée, la fiche n'est plus à ouvrir plus tard.
+      const projectId = target?.kind === 'project' ? target.projectId : null;
+      if (projectId !== null) void confirmLeaveGuards().then((left) => void (left || (takeRequestedMeeting(projectId), takeRequestedDocument(projectId))));
+    }
+  };
   const discard = async () => {
-    if (!(await askConfirm({ title: 'Supprimer cette saisie ?', message: 'Le texte retrouvé sera effacé pour de bon. Vérifiez que vous l’avez repris.', confirmLabel: 'Supprimer', cancelLabel: 'Garder' }))) return;
+    const question = person
+      ? { title: `Supprimer le texte de « ${person} » ?`, message: 'Il sera effacé pour de bon : cette personne ne le retrouvera pas. Le Journal notera la suppression, sans le texte.' }
+      : { title: 'Supprimer cette saisie ?', message: 'Le texte retrouvé sera effacé pour de bon. Vérifiez que vous l’avez repris.' };
+    if (!(await askConfirm({ ...question, confirmLabel: 'Supprimer', cancelLabel: 'Garder' }))) return;
     setBusy(true);
-    call('ui.discardUnsaved', { id: copy.id })
+    call('ui.discardUnsaved', { id: copy.id, ...(person ? { confirmedOther: true as const } : {}) })
       .then(onGone)
       .catch((e: unknown) => toast.error('Suppression impossible', [String((e as Error).message)]))
       .finally(() => setBusy(false));
   };
-  const at = new Date(copy.at).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' });
   return (
-    <section className="banner banner-info unsaved-copy" aria-label={`Saisie retrouvée, ${copy.place}`} data-unsaved-copy>
+    <section className="banner banner-info unsaved-copy" aria-label={`${person ? `Texte de ${person}` : 'Saisie retrouvée'}, ${name ?? copy.place}`} data-unsaved-copy={person ? 'other' : 'own'}>
       <p>
-        <strong>Saisie retrouvée : « {copy.place} ».</strong> Vous étiez en train d’écrire quand l’espace s’est verrouillé, le {at}. Rien n’a été enregistré à votre place : recopiez ce que
-        vous voulez garder.
+        <strong>
+          {person ? `Texte non enregistré de « ${person} »` : 'Saisie retrouvée'} : « {name ?? copy.place} »{name && copy.place !== copy.about?.title && copy.about?.kind !== 'method' ? ` (${copy.place})` : ''}.
+        </strong>{' '}
+        {copy.about && copy.about.state !== 'present' && `${REMOVED[copy.about.kind]} Vous pouvez encore copier votre texte. `}
+        {person
+          ? `Écrit le ${moment(copy.at)}, jamais enregistré. Il attend toujours cette personne sur son poste, sauf si vous le supprimez.`
+          : copy.authorKnown
+            ? `Vous étiez en train d’écrire quand l’espace s’est verrouillé, le ${moment(copy.at)}. Rien n’a été enregistré à votre place : recopiez ce que vous voulez garder.`
+            : `Quelqu’un était en train d’écrire quand l’espace s’est verrouillé, le ${moment(copy.at)}. La version d’alors ne notait pas qui : si ce texte n’est pas à vous, laissez-le.`}
       </p>
       <details className="unsaved-copy-fields" open={copy.fields.length <= 3}>
         <summary>{copy.fields.length > 1 ? `Voir les ${copy.fields.length} champs` : 'Voir le texte'}</summary>
@@ -70,7 +142,7 @@ function Recovered({ copy, onGone }: { copy: UnsavedCopy; onGone: () => void }) 
       </details>
       <p className="unsaved-copy-actions">
         {copy.route && nav && (
-          <Button size="sm" onClick={() => nav.navigate(copy.route as unknown as Route)}>
+          <Button size="sm" onClick={open}>
             Ouvrir la page
           </Button>
         )}
@@ -80,10 +152,99 @@ function Recovered({ copy, onGone }: { copy: UnsavedCopy; onGone: () => void }) 
           </Button>
         )}
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => void discard()}>
-          Supprimer cette saisie…
+          {person ? 'Supprimer ce texte…' : 'Supprimer cette saisie…'}
         </Button>
       </p>
     </section>
+  );
+}
+
+/** Annonces déjà fermées depuis le lancement : l'espace se verrouille souvent, la même phrase ne revient pas à chaque réouverture. */
+const closedNotices = new Set<string>();
+
+/** Textes non enregistrés d'une autre personne, ou laissés par celle-ci sur un autre poste (V-08) : dits ; celui d'une autre personne n'est montré qu'après confirmation. */
+function Waiting({ items, onChange }: { items: readonly UnsavedWaiting[]; onChange: () => void }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [, redraw] = useState(0);
+  const [read, setRead] = useState<readonly UnsavedCopy[]>([]);
+  const shown = items.filter((w) => !closedNotices.has(w.id));
+  const unread = shown.filter((w) => !w.mine && !read.some((c) => c.id === w.id));
+  const close = (list: readonly UnsavedWaiting[]) => {
+    for (const w of list) closedNotices.add(w.id);
+    redraw((n) => n + 1);
+  };
+  const claim = (id: string) => {
+    setBusy(true);
+    call('ui.claimUnsaved', { id })
+      .then(onChange)
+      .catch((e: unknown) => toast.error('Reprise impossible', [String((e as Error).message)]))
+      .finally(() => setBusy(false));
+  };
+  const readTexts = async (list: readonly UnsavedWaiting[]) => {
+    const many = list.length > 1;
+    const confirmed = await askConfirm({
+      title: `Lire ${many ? 'les textes' : 'le texte'} de « ${list[0]!.person} » ?`,
+      message: many
+        ? 'Cette personne ne les a pas encore enregistrés. Lire ne change rien : elle les retrouvera sur son poste.'
+        : 'Cette personne ne l’a pas encore enregistré. Lire ne change rien : elle le retrouvera sur son poste.',
+      confirmLabel: 'Lire',
+      cancelLabel: 'Ne pas lire',
+      danger: false,
+    });
+    if (!confirmed) return;
+    setBusy(true);
+    Promise.all(list.map((w) => call('ui.readOtherUnsaved', { id: w.id, confirmed: true })))
+      .then((texts) => setRead((known) => [...known, ...texts]))
+      .catch((e: unknown) => {
+        toast.error('Lecture impossible', [String((e as Error).message)]);
+        onChange();
+      })
+      .finally(() => setBusy(false));
+  };
+  const people = [...new Set(unread.map((w) => w.by))].map((by) => unread.filter((w) => w.by === by));
+  return (
+    <>
+      {shown
+        .filter((w) => w.mine)
+        .map((w) => (
+          <section key={w.id} className="banner banner-info unsaved-copy" aria-label="Texte laissé sur un autre ordinateur" data-unsaved-waiting="mine">
+            <p>
+              <strong>Vous avez laissé un texte non enregistré sur un autre ordinateur</strong>, le {moment(w.at)}. Reprenez-le ici, ou retrouvez-le là-bas.
+            </p>
+            <p className="unsaved-copy-actions">
+              <Button size="sm" disabled={busy} onClick={() => claim(w.id)}>
+                Le reprendre ici
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => close([w])}>
+                Plus tard
+              </Button>
+            </p>
+          </section>
+        ))}
+      {read.flatMap((copy) => {
+        const waiting = items.find((w) => w.id === copy.id);
+        return waiting ? [<Recovered key={copy.id} copy={copy} person={waiting.person} onGone={onChange} />] : [];
+      })}
+      {people.map((list) => (
+        <section key={list[0]!.id} className="banner banner-info unsaved-copy" aria-label={`Texte non enregistré de ${list[0]!.person}`} data-unsaved-waiting="other">
+          <p>
+            <strong>
+              {list.length > 1 ? `${list.length} textes non enregistrés de « ${list[0]!.person} » attendent` : `Un texte non enregistré de « ${list[0]!.person} » attend`} dans cet espace
+            </strong>
+            , depuis le {moment(list[list.length - 1]!.at)}. Cette personne {list.length > 1 ? 'les' : 'le'} retrouvera sur son poste. Rien n’est perdu.
+          </p>
+          <p className="unsaved-copy-actions">
+            <Button size="sm" disabled={busy} onClick={() => void readTexts(list)}>
+              {list.length > 1 ? 'Lire ces textes…' : 'Lire ce texte…'}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => close(list)}>
+              J’ai compris
+            </Button>
+          </p>
+        </section>
+      ))}
+    </>
   );
 }
 
@@ -94,8 +255,13 @@ export function LockingBanner() {
   useEffect(() => installTypingShelter(() => placeOf(routeRef.current)), []);
   const failedAt = useSyncExternalStore(lockNotice.subscribe, lockNotice.get, lockNotice.get);
   const copies = useQuery(() => call('ui.unsaved'), [], () => false);
-  const reload = useRef(copies.reload);
-  reload.current = copies.reload;
+  const waiting = useQuery(() => call('ui.unsavedWaiting'), [], () => false);
+  const reloadAll = () => {
+    copies.reload();
+    waiting.reload();
+  };
+  const reload = useRef(reloadAll);
+  reload.current = reloadAll;
   useEffect(() => onCopyLeft(() => reload.current()), []);
   return (
     <>
@@ -111,6 +277,7 @@ export function LockingBanner() {
       {(copies.data ?? []).map((c) => (
         <Recovered key={c.id} copy={c} onGone={copies.reload} />
       ))}
+      <Waiting items={waiting.data ?? []} onChange={reloadAll} />
     </>
   );
 }

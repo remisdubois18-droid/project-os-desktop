@@ -491,6 +491,21 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Communications et « Impacts et fins réelles » : une page encore vide tient en un écran. Le texte d’envoi des comptes rendus
   est replié en bas de « Communications ».
 - Planning : quand un filtre cache tout, l’écran le dit et propose « Effacer le filtre ».
+- Types de fichiers lus : sans Office ni LibreOffice sur le poste, l’écran dit en phrases plus courtes ce qui reste à faire.
+- Éditeur de méthode au grand zoom : l’en-tête ne dépasse plus de la page, qui ne glisse plus de côté.
+- Sauvegarde programmée en retard : modifier le réglage (nombre de copies, jour, dossier) ne fait plus oublier le retard. La
+  sauvegarde manquée se fait juste après l’enregistrement, avec le nouveau réglage.
+- Changer d’espace pendant la préparation d’un aperçu PDF ou de diapositives : aucun fichier lisible ne reste sur le poste.
+  Un message le dit.
+- Un texte non enregistré reste à la personne qui l’a écrit. Quand l’espace se verrouille, il n’est proposé qu’à elle, sur son
+  poste. Une autre personne qui ouvre l’espace voit qu’un texte attend, et de qui. Elle peut le lire ou le supprimer après une
+  confirmation.
+- « Saisie retrouvée » dit où vous écriviez. L’encadré donne la référence et le titre de l’élément, de la réunion, du document ou
+  du brouillon de méthode. « Ouvrir la page » mène à sa fiche. S’il a été supprimé depuis, l’encadré le dit et le texte reste à copier.
+- Une mise à jour de l’espace ratée ne fait plus disparaître vos anciennes copies de sécurité. Plusieurs copies faites avant la
+  même mise à jour, sans travail entre elles, ne comptent plus que pour une. Celles des deux états d’avant restent.
+- Espace repris par un autre poste : « Sauvegarder » et le réglage de la sauvegarde programmée sont refusés avant d’écrire quoi que
+  ce soit. Si la reprise survient pendant la copie, la sauvegarde est bonne et l’écran le dit.
 
 ## 0.9.0
 
