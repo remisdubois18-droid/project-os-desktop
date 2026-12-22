@@ -1,0 +1,132 @@
+/**
+ * Clé de secours d'un espace : ce que gardent sa base et son fichier de clé (D-485 ; format : `docs/formats/WORKSPACE_KEY.md`).
+ *
+ * Le fichier de clé est en clair dans le dossier de l'espace : qui peut y écrire pourrait remplacer la partie publique par la sienne, et
+ * l'application lui fermerait la clé de l'espace au prochain renouvellement. **La base chiffrée fait donc foi** : la partie publique y
+ * est notée (`workspace_meta`), toute enveloppe est fermée d'après elle, et un fichier de clé qui en diffère est refusé
+ * (`requireSameRecovery`), puis remis d'après elle à l'ouverture suivante (`reconcileRecovery`). Jamais l'inverse.
+ */
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
+import { PosError } from '../../core/contracts/errors';
+import { DB_KEY_BYTES, type Db } from '../db/sqlite';
+import { keyOpensDatabase, readRenewKeyFile } from './key-renewal';
+import { KEY_FORMAT, keyFileCopies, recoverySheetOf, unreadableKeyFileError, withRecovery, type RecoveryBlock, type WorkspaceKeyFile } from './keys';
+import { PublicKeySchema, sealRecoveryEnvelope, type RecoverySecret } from './recovery-key';
+
+/** Ligne de `workspace_meta` qui note la clé de secours de l'espace. */
+export const RECOVERY_META = 'cle_de_secours';
+
+const ReferenceSchema = z.strictObject({
+  publicKey: PublicKeySchema,
+  createdAt: z.string().max(64),
+  /** Dernière enveloppe fermée par l'application : pour quelle clé, quel espace, et son empreinte. */
+  sealed: z.strictObject({ keyId: z.string().max(64), workspaceId: z.string().max(256), digest: z.string().max(64) }),
+});
+type StoredReference = z.infer<typeof ReferenceSchema>;
+/** Ce qu'il faut pour fermer une enveloppe : la partie publique et la date de la feuille. */
+export type RecoveryReference = Pick<StoredReference, 'publicKey' | 'createdAt'>;
+
+const digestOf = (block: RecoveryBlock): string => createHash('sha256').update(JSON.stringify([block.publicKey, block.createdAt, Object.entries(block.envelope).sort()])).digest('hex');
+
+/** Ferme la clé de données pour la feuille `ref`. */
+export function sealRecoveryFor(ref: RecoveryReference, key: Uint8Array, keyId: string, workspaceId: string): RecoveryBlock {
+  return { publicKey: ref.publicKey, createdAt: ref.createdAt, envelope: sealRecoveryEnvelope(ref.publicKey, key, { format: KEY_FORMAT, workspaceId, keyId }) };
+}
+
+/** Clé de secours notée dans la base ; `null` si l'espace n'en a pas. */
+export function recoveryReference(db: Db): StoredReference | null {
+  const row = db.get<{ value: string }>('SELECT value FROM workspace_meta WHERE key = ?', RECOVERY_META);
+  return row ? ReferenceSchema.parse(JSON.parse(row.value)) : null;
+}
+
+/** Note dans la base la clé de secours écrite dans `file` (ou son absence). À appeler dans une transaction. */
+export function storeRecoveryReference(db: Db, file: WorkspaceKeyFile, workspaceId: string): void {
+  if (!file.recovery) {
+    db.run('DELETE FROM workspace_meta WHERE key = ?', RECOVERY_META);
+    return;
+  }
+  const { publicKey, createdAt } = file.recovery;
+  const ref: StoredReference = { publicKey, createdAt, sealed: { keyId: file.keyId, workspaceId, digest: digestOf(file.recovery) } };
+  db.run('INSERT INTO workspace_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', RECOVERY_META, JSON.stringify(ref));
+}
+
+/**
+ * Le fichier de clé dit-il la même chose que la base ? `stale` : la partie publique est la bonne, mais l'enveloppe a été fermée pour une
+ * autre clé (renouvellement terminé à l'ouverture) ou un autre espace (copie restaurée sous une nouvelle identité). `different` : clé de
+ * secours remplacée, retirée, ajoutée ou abîmée hors de l'application.
+ */
+function compare(file: WorkspaceKeyFile, ref: StoredReference | null, workspaceId: string): 'same' | 'stale' | 'different' {
+  if (!ref || !file.recovery) return !ref && !file.recovery ? 'same' : 'different';
+  if (file.recovery.publicKey !== ref.publicKey || file.recovery.createdAt !== ref.createdAt) return 'different';
+  if (ref.sealed.keyId !== file.keyId || ref.sealed.workspaceId !== workspaceId) return 'stale';
+  return ref.sealed.digest === digestOf(file.recovery) ? 'same' : 'different';
+}
+
+/** Refuse un geste sur la clé quand le fichier de clé ne porte pas la clé de secours notée dans la base : rien n'est changé. */
+export function requireSameRecovery(db: Db, file: WorkspaceKeyFile, workspaceId: string): void {
+  if (compare(file, recoveryReference(db), workspaceId) === 'same') return;
+  throw new PosError(
+    'CONFLICT',
+    'La clé de secours inscrite dans le fichier de clé n’est pas celle de cet espace : le fichier a été modifié hors de l’application. Rien n’a été changé. Fermez puis rouvrez l’espace : la bonne clé de secours sera remise.',
+    { recoveryDiffers: true },
+  );
+}
+
+/**
+ * À l'ouverture, base déjà ouverte avec `key` : fichier de clé dont la clé de secours est celle de la base, refermée si besoin.
+ * `differed` : elle avait été modifiée hors de l'application (ou l'arrêt a coupé son enregistrement), à dire à la personne.
+ */
+export function reconcileRecovery(db: Db, file: WorkspaceKeyFile, key: Uint8Array, workspaceId: string): { file: WorkspaceKeyFile; changed: boolean; differed: boolean } {
+  const ref = recoveryReference(db);
+  const state = compare(file, ref, workspaceId);
+  if (state === 'same') return { file, changed: false, differed: false };
+  return { file: withRecovery(file, ref && sealRecoveryFor(ref, key, file.keyId, workspaceId)), changed: true, differed: state === 'different' };
+}
+
+/* ------------------------------------------------------------------ ouverture par la feuille */
+
+export interface RecoveredKey {
+  file: WorkspaceKeyFile;
+  key: Uint8Array;
+  /** Fichier de clé d'un renouvellement interrompu après sa bascule : il devient le fichier de clé ; clé qu'il remplace. */
+  replacedKeyId: string | null;
+}
+
+export const recoveryRefusedError = (directory: string, state: 'none' | 'wrong') =>
+  new PosError(
+    'WORKSPACE_KEY_NEEDED',
+    state === 'none'
+      ? 'Cet espace n’a pas de clé de secours. Ouvrez-le avec son mot de passe, ou restaurez une sauvegarde.'
+      : 'Cette clé de secours n’ouvre pas cet espace. Vérifiez le nom et le repère écrits sur la feuille : elle vient peut-être d’un autre espace, ou une autre feuille l’a remplacée.',
+    { directory, passwordSet: true, wrongPassword: false, wrongRecovery: state === 'wrong', noRecovery: state === 'none' },
+  );
+
+/**
+ * Clé de données ouverte par la feuille `secret`, essayée en lecture seule sur la base : rien n'est écrit, ni sur ce poste ni dans
+ * l'espace. Le fichier de clé, sa copie de secours et le fichier d'un renouvellement interrompu sont essayés tour à tour : un seul
+ * exemplaire intact suffit. Aucun ne convient : `WORKSPACE_KEY_NEEDED`.
+ */
+export function openWithRecoverySecret(directory: string, dbPath: string, workspaceId: string, secret: RecoverySecret): RecoveredKey {
+  const { main, copy } = keyFileCopies(directory, true);
+  const renewal = readRenewKeyFile(directory);
+  const mainFile = main.state === 'ok' ? main.file : copy?.state === 'ok' ? copy.file : null;
+  const candidates: { file: WorkspaceKeyFile; replacedKeyId: string | null }[] = [];
+  if (main.state === 'ok') candidates.push({ file: main.file, replacedKeyId: null });
+  // Même clé dans les deux exemplaires : le reste (mot de passe) est pris au fichier, seule la clé de secours vient de la copie.
+  if (copy?.state === 'ok') candidates.push({ file: main.state === 'ok' && main.file.keyId === copy.file.keyId ? withRecovery(main.file, copy.file.recovery ?? null) : copy.file, replacedKeyId: null });
+  if (renewal && renewal.keyId !== mainFile?.keyId) candidates.push({ file: renewal, replacedKeyId: mainFile?.keyId ?? null });
+  let undecided: RecoveredKey | null = null;
+  for (const c of candidates) {
+    const key = c.file.recovery && secret.open(c.file.recovery.envelope, { format: KEY_FORMAT, workspaceId, keyId: c.file.keyId });
+    if (!key || key.length !== DB_KEY_BYTES) continue;
+    const opens = keyOpensDatabase(dbPath, key);
+    if (opens === 'yes') return { ...c, key };
+    // La feuille est la bonne : base retenue ou abîmée, l'ouverture elle-même le dira.
+    undecided ??= { ...c, key };
+  }
+  if (undecided) return undecided;
+  if (main.state === 'unreadable' || copy?.state === 'unreadable') throw unreadableKeyFileError(directory);
+  if (!mainFile && main.state === 'damaged') throw main.error;
+  throw recoveryRefusedError(directory, candidates.some((c) => recoverySheetOf(c.file)) ? 'wrong' : 'none');
+}

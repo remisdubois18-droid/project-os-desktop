@@ -20,6 +20,10 @@ import { PROTECTED_SCOPE, UNPROTECTED_FILES } from '../components/protection-sco
 import { MoreHelp } from '../components/MoreHelp';
 import { PasswordStrength } from '../components/password-strength';
 import { WORKSPACE_PASSWORD_MIN, workspacePasswordProblem } from '../../core/domain/workspace-password';
+import type { RecoverySheet } from '../../core/domain/recovery-key';
+import { offerRecovery } from '../components/recovery/offer';
+import { emptyRecoveryWords, recoveryWordsComplete, RecoveryWordsInput, unknownWordsOf } from '../components/recovery/RecoveryWordsInput';
+import { sheetDay } from '../components/recovery/texts';
 import { PASSWORD_FORGOTTEN_TEXT } from '../../core/ui/how-to';
 
 /** Ouverture refusée parce qu'un fichier de document manque dans l'espace (P4D) : peut être un dossier partagé non réglé. */
@@ -43,6 +47,12 @@ function keyNeeded(e: { code: string; details?: unknown } | null | undefined): {
   if (e?.code !== 'WORKSPACE_KEY_NEEDED') return null;
   const d = e.details as { passwordSet?: unknown; wrongPassword?: unknown } | undefined;
   return { passwordSet: d?.passwordSet !== false, wrong: d?.wrongPassword === true };
+}
+
+/** Clé de secours de l'espace refusé (D-485) : sa feuille si l'on sait qu'elle existe ; `true` : peut-être une (renouvellement coupé). */
+function recoveryOf(e: { details?: unknown } | null | undefined): RecoverySheet | boolean {
+  const d = e?.details as { recoverySheet?: RecoverySheet; renewalInterrupted?: unknown } | undefined;
+  return d?.recoverySheet ?? d?.renewalInterrupted === true;
 }
 
 /** Fichier de l'espace absent ou abîmé (FSE-14) : l'issue est une sauvegarde, le geste est proposé sous le message. */
@@ -106,7 +116,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const [attempted, setAttempted] = useState<string | null>(null);
   /** Espace dont les documents manquent (dossier partagé peut-être non réglé sur ce poste) : invite du dossier des documents. */
   /** `password`, `remember` : saisis à l'invite du mot de passe, renvoyés avec le dossier (la clé n'est pas gardée entre deux essais). */
-  const [docsPrompt, setDocsPrompt] = useState<{ directory: string; original: ApiError; password?: string; remember?: boolean; takeOver?: { host: string; since: string } } | null>(null);
+  const [docsPrompt, setDocsPrompt] = useState<{ directory: string; original: ApiError; password?: string; passphrase?: string; remember?: boolean; takeOver?: { host: string; since: string } } | null>(null);
   const [documentsFolder, setDocumentsFolder] = useState('');
   const docsId = useId();
   /** Mot de passe du nouvel espace (D-315), deux fois. */
@@ -134,7 +144,9 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   };
   /** Espace chiffré à ouvrir dont la clé n'est pas sur ce poste : saisie de son mot de passe (D-315). */
   /** `takeOver` : reprise du verrou d'un autre poste confirmée, en attente du mot de passe (FSE-01) ; elle suit la saisie. */
-  const [keyPrompt, setKeyPrompt] = useState<{ directory: string; takeOver?: { host: string; since: string } } | null>(null);
+  const [keyPrompt, setKeyPrompt] = useState<{ directory: string; recovery: RecoverySheet | boolean; takeOver?: { host: string; since: string } } | null>(null);
+  /** « J'ai ma clé de secours » (D-485) : mots recopiés de la feuille, en mémoire de cet écran seulement ; `null` : on saisit le mot de passe. */
+  const [sheetWords, setSheetWords] = useState<string[] | null>(null);
   const [openPassword, setOpenPassword] = useState('');
   const [openRemember, setOpenRemember] = useState(false);
   /** NOV-23 : saisie en clair à la demande, et nombre d'essais refusés (l'aide en cas d'oubli se montre après le premier). */
@@ -145,7 +157,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const [protectPrompt, setProtectPrompt] = useState<{ directory: string } | null>(null);
   // Réouverture du démarrage refusée faute de clé sur ce poste (D-315) : même saisie, pour le dernier espace.
   useEffect(() => {
-    if (startupDirectory && keyNeeded(startupError)?.passwordSet) setKeyPrompt({ directory: startupDirectory });
+    if (startupDirectory && keyNeeded(startupError)?.passwordSet) setKeyPrompt({ directory: startupDirectory, recovery: recoveryOf(startupError) });
     // D-372 : réouverture du démarrage refusée faute de documents : même invite qu'à l'ouverture (dossier, ou ouvrir sans eux).
     if (startupDirectory && startupError && missingDocumentsFile(startupError)) {
       setDocsPrompt({ directory: startupDirectory, original: new ApiError(startupError.code, startupError.message, startupError.details) });
@@ -243,7 +255,9 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
       // au coffre du PC. Sinon la proposition demande un mot de passe propre à la copie.
       if (wsRemember) holdCreationPassword(wsPassword);
       try {
-        bindCreationPassword((await call('workspace.create', { directory: directory.trim(), name: name.trim(), password: wsPassword, ...(wsRemember ? { rememberOnStation: true } : {}) })).id);
+        const { id } = await call('workspace.create', { directory: directory.trim(), name: name.trim(), password: wsPassword, ...(wsRemember ? { rememberOnStation: true } : {}) });
+        bindCreationPassword(id);
+        offerRecovery(id);
       } catch (e) {
         dropCreationPassword();
         throw e;
@@ -264,6 +278,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
     setAttempted(directory);
     setDocsPrompt(null);
     setKeyPrompt(null);
+    setSheetWords(null);
     setProtectPrompt(null);
     setProtecting(null);
     try {
@@ -276,7 +291,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
         // Compteur propre à l'espace demandé (NOV-23) : les refus d'un autre espace ne comptent pas ici.
         setOpenFailures(0);
         setOpenRemember(false);
-        setKeyPrompt({ directory });
+        setKeyPrompt({ directory, recovery: recoveryOf(err) });
         return null;
       }
       // Espace antérieur au chiffrement (SEC-N02) : jamais protégé sans accord ; mot de passe à choisir.
@@ -318,6 +333,25 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
     });
   };
 
+  /** Ouvre avec les mots de la feuille (D-485), une fois recopiés. `takeOver` : reprise du verrou d'un autre poste, déjà confirmée. */
+  const openWithSheet = async (directory: string, words: readonly string[], takeOver: { host: string; since: string } | undefined) => {
+    const passphrase = words.join(' ');
+    setAttempted(directory);
+    try {
+      await call('workspace.openWithRecovery', { directory, passphrase, ...(takeOver ? { takeOverLock: takeOver } : {}) });
+      setSheetWords(null);
+      setKeyPrompt(null);
+    } catch (err) {
+      const e = toApiError(err);
+      if (!missingDocumentsFile(e)) throw err;
+      // La feuille est la bonne ; reste le dossier partagé des documents : même invite, qui renverra les mots.
+      setKeyPrompt(null);
+      setSheetWords(null);
+      setDocumentsFolder('');
+      setDocsPrompt({ directory, original: e, passphrase, ...(takeOver ? { takeOver } : {}) });
+    }
+  };
+
   /** Mot de passe choisi pour protéger un espace antérieur, gardé pour une reprise de verrou demandée ensuite (même dossier). */
   const [protecting, setProtecting] = useState<{ directory: string; password: string; remember: boolean } | null>(null);
   const openProtected = (password: string, remember: boolean) => {
@@ -347,34 +381,27 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
       if (folder) setDocumentsFolder(folder);
     });
 
+  /** Ouverture reprise après l'invite des documents, avec ce qui avait ouvert l'espace : mot de passe ou feuille de secours. */
+  const reopenWithDocuments = (documents: { documentsFolderPath: string } | { withoutMissingDocuments: true }) => {
+    if (!docsPrompt) return;
+    const { directory, password, passphrase, remember, takeOver } = docsPrompt;
+    const common = { directory, ...documents, ...(takeOver ? { takeOverLock: takeOver } : {}) };
+    void run(() =>
+      passphrase
+        ? call('workspace.openWithRecovery', { ...common, passphrase })
+        : call('workspace.open', { ...common, ...(password ? { password } : {}), ...(remember ? { rememberOnStation: true } : {}) }),
+    );
+  };
+
   const openWithDocumentsFolder = (e: FormEvent) => {
     e.preventDefault();
     if (docsPrompt && documentsFolder.trim()) {
-      void run(() =>
-        call('workspace.open', {
-          directory: docsPrompt.directory,
-          documentsFolderPath: documentsFolder.trim(),
-          ...(docsPrompt.password ? { password: docsPrompt.password } : {}),
-          ...(docsPrompt.remember ? { rememberOnStation: true } : {}),
-          ...(docsPrompt.takeOver ? { takeOverLock: docsPrompt.takeOver } : {}),
-        }),
-      );
+      reopenWithDocuments({ documentsFolderPath: documentsFolder.trim() });
     }
   };
 
   /** D-372 : ouvrir l'espace sans ses documents ; les pièces absentes sont listées dans « Fichiers à vérifier ». */
-  const openWithoutDocuments = () => {
-    if (!docsPrompt) return;
-    void run(() =>
-      call('workspace.open', {
-        directory: docsPrompt.directory,
-        withoutMissingDocuments: true,
-        ...(docsPrompt.password ? { password: docsPrompt.password } : {}),
-        ...(docsPrompt.remember ? { rememberOnStation: true } : {}),
-        ...(docsPrompt.takeOver ? { takeOverLock: docsPrompt.takeOver } : {}),
-      }),
-    );
-  };
+  const openWithoutDocuments = () => reopenWithDocuments({ withoutMissingDocuments: true });
 
   const browseOpen = () =>
     void run(async () => {
@@ -397,6 +424,8 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const takeOver = (lock: ForeignLock) =>
     void run(async () => {
       const takeOverLock = { host: lock.host, since: lock.since };
+      // Mots de la feuille déjà recopiés (D-485) : la reprise se fait avec eux.
+      if (sheetWords && keyPrompt?.directory === lock.directory) return openWithSheet(lock.directory, sheetWords, takeOverLock);
       try {
         await call('workspace.open', {
           directory: lock.directory,
@@ -417,7 +446,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
         if (!keyNeeded(err)?.passwordSet) throw e;
         setOpenPassword('');
         setOpenRemember(false);
-        setKeyPrompt({ directory: lock.directory, takeOver: takeOverLock });
+        setKeyPrompt({ directory: lock.directory, recovery: recoveryOf(err), takeOver: takeOverLock });
       }
     });
 
@@ -713,42 +742,96 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
               L’espace sera repris sur ce poste une fois le mot de passe vérifié. Tant qu’il n’est pas saisi, rien n’est repris.
             </p>
           )}
-          <form onSubmit={openWithPassword}>
-            <FormField label="Mot de passe de l’espace" htmlFor={keyId} required>
-              <div className="input-row">
-                <input id={keyId} type={showOpenPassword ? 'text' : 'password'} autoComplete="current-password" autoFocus value={openPassword} onChange={(e) => setOpenPassword(e.target.value)} required />
-                {/* NOV-23 (audit du 21/12/2026) : comme à la création, la saisie se lit en clair à la demande. */}
-                <label className="checkbox" htmlFor={`${keyId}-show`}>
-                  <input id={`${keyId}-show`} type="checkbox" checked={showOpenPassword} onChange={(e) => setShowOpenPassword(e.target.checked)} /> Afficher le mot de passe
-                </label>
-              </div>
-            </FormField>
-            {/* NOV-23 : dès qu'un essai est refusé, ce qu'on peut faire en cas d'oubli ; déplié d'office au cinquième essai. */}
-            {openFailures > 0 && (
-              <details className="welcome-more" data-password-forgotten open={openFailures >= FORGOTTEN_OPEN_AFTER || undefined}>
-                <summary>Mot de passe oublié ?</summary>
-                <p>{PASSWORD_FORGOTTEN_TEXT}</p>
-                <p>
-                  <Button size="sm" onClick={() => setRestoring(true)} disabled={busy}>
-                    Restaurer une sauvegarde…
-                  </Button>
-                </p>
-              </details>
-            )}
-            <RememberOnStation id="ws-key-remember" checked={openRemember} onChange={setOpenRemember} />
-            <Button variant="primary" type="submit" disabled={busy || !openPassword}>
-              Ouvrir l’espace
-            </Button>
-            <Button
-              onClick={() => {
-                setKeyPrompt(null);
-                setOpenFailures(0);
+          {sheetWords ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (recoveryWordsComplete(sheetWords)) void run(() => openWithSheet(keyPrompt.directory, sheetWords, keyPrompt.takeOver));
               }}
-              disabled={busy}
+              data-recovery-open
             >
-              Ne pas ouvrir
-            </Button>
-          </form>
+              {typeof keyPrompt.recovery === 'object' && (
+                <p>
+                  Prenez la feuille au repère <strong>{keyPrompt.recovery.mark}</strong>, du {sheetDay(keyPrompt.recovery.createdAt)}.
+                </p>
+              )}
+              <RecoveryWordsInput
+                words={sheetWords}
+                onChange={(w) => {
+                  setSheetWords(w);
+                  setError(null);
+                }}
+                unknown={unknownWordsOf(error)}
+                disabled={busy}
+              />
+              <div className="recovery-actions">
+                <Button variant="primary" type="submit" disabled={busy || !recoveryWordsComplete(sheetWords)}>
+                  Ouvrir avec la clé de secours
+                </Button>
+                <Button
+                  onClick={() => {
+                    setSheetWords(null);
+                    setError(null);
+                  }}
+                  disabled={busy}
+                >
+                  Revenir au mot de passe
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <form onSubmit={openWithPassword}>
+              <FormField label="Mot de passe de l’espace" htmlFor={keyId} required>
+                <div className="input-row">
+                  <input id={keyId} type={showOpenPassword ? 'text' : 'password'} autoComplete="current-password" autoFocus value={openPassword} onChange={(e) => setOpenPassword(e.target.value)} required />
+                  {/* NOV-23 (audit du 21/12/2026) : comme à la création, la saisie se lit en clair à la demande. */}
+                  <label className="checkbox" htmlFor={`${keyId}-show`}>
+                    <input id={`${keyId}-show`} type="checkbox" checked={showOpenPassword} onChange={(e) => setShowOpenPassword(e.target.checked)} /> Afficher le mot de passe
+                  </label>
+                </div>
+              </FormField>
+              {/* NOV-23 : dès qu'un essai est refusé, ce qu'on peut faire en cas d'oubli ; déplié d'office au cinquième essai. */}
+              {(openFailures > 0 || keyPrompt.recovery) && (
+                <details className="welcome-more" data-password-forgotten open={openFailures >= FORGOTTEN_OPEN_AFTER || undefined}>
+                  <summary>Mot de passe oublié ?</summary>
+                  <p>{PASSWORD_FORGOTTEN_TEXT}</p>
+                  <p>
+                    {keyPrompt.recovery && (
+                      <>
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setOpenPassword('');
+                            setError(null);
+                            setSheetWords(emptyRecoveryWords());
+                          }}
+                          disabled={busy}
+                        >
+                          J’ai ma clé de secours
+                        </Button>{' '}
+                      </>
+                    )}
+                    <Button size="sm" onClick={() => setRestoring(true)} disabled={busy}>
+                      Restaurer une sauvegarde…
+                    </Button>
+                  </p>
+                </details>
+              )}
+              <RememberOnStation id="ws-key-remember" checked={openRemember} onChange={setOpenRemember} />
+              <Button variant="primary" type="submit" disabled={busy || !openPassword}>
+                Ouvrir l’espace
+              </Button>
+              <Button
+                onClick={() => {
+                  setKeyPrompt(null);
+                  setOpenFailures(0);
+                }}
+                disabled={busy}
+              >
+                Ne pas ouvrir
+              </Button>
+            </form>
+          )}
         </section>
       )}
       {protectPrompt && <ProtectWorkspacePrompt directory={protectPrompt.directory} busy={busy} onProtect={openProtected} onCancel={() => setProtectPrompt(null)} />}

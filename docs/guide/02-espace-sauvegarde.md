@@ -108,6 +108,39 @@ fonctionne sans réseau.
 
 ![Mise à jour d’un espace ancien](images/ec25-mise-a-jour-espace.webp)
 
+## Clé de secours à imprimer
+
+Une **clé de secours** est une feuille de treize mots qui rouvre l’espace quand son mot de passe est oublié. Trois choses à
+savoir :
+
+- cette feuille **ouvre tout l’espace**, sans le mot de passe : rangez-la comme la clé d’un coffre ;
+- elle **ne remplace pas une sauvegarde** ;
+- **personne ne peut la refaire à votre place** si vous la perdez avec le mot de passe.
+
+**La créer.** Dans **Paramètres > Coffre à mots de passe**, partie **Clé de secours à imprimer**, cliquez **Créer la clé de
+secours…** et saisissez le mot de passe de l’espace. La feuille s’affiche **une seule fois** : cliquez **Imprimer la feuille…**, ou
+recopiez-la à la main. Si vous choisissez un fichier PDF au lieu d’une imprimante, ce fichier ouvre tout l’espace : ne le
+laissez pas sur le poste. Cliquez ensuite **J’ai ma feuille** et recopiez trois mots, pour vérifier qu’elle est lisible : la clé
+de secours n’est créée qu’après. L’application ne garde jamais ces mots. Si l’espace se verrouille pendant l’affichage, les mots
+quittent l’écran et tout est à recommencer.
+
+**S’en servir.** À l’accueil, ouvrez l’espace, cliquez **Mot de passe oublié ?**, puis **J’ai ma clé de secours**. Recopiez les mots
+dans l’ordre ; majuscules et accents ne comptent pas, et un mot mal recopié est signalé à sa place. L’espace s’ouvre et vous
+choisissez aussitôt un nouveau mot de passe. **Renoncer et fermer l’espace** ne change rien : l’ancien mot de passe reste
+valable. Le Journal note que la clé de secours a servi. La feuille reste valable ensuite.
+
+**La garder.** Changer le mot de passe, renouveler la clé ou restaurer une sauvegarde ne périme pas la feuille. Son **repère**
+(par exemple « K7MQ-2R ») dit laquelle est la bonne.
+
+**La refaire ou la retirer.** Au même endroit : **Refaire la feuille…** ou **Retirer la clé de secours…**, mot de passe exigé.
+L’ancienne feuille ouvre encore les anciennes copies du fichier de clé, tant que la clé des données n’est pas renouvelée : cochez
+**Renouveler aussi la clé des données** si la feuille a pu être vue ou perdue. Les anciennes sauvegardes et les anciennes copies du
+dossier gardent l’ancienne feuille, même après.
+
+**Bon à savoir.** Un espace qui a une clé de secours ne s’ouvre plus avec une version de Project OS antérieure à la 0.9.1 : elle
+demande de mettre le logiciel à jour et ne modifie rien. Si la clé de secours est modifiée hors de l’application, celle-ci refuse la
+modification, remet la bonne et vous le dit.
+
 ## Sauvegarder
 
 La partie **Paramètres** s’ouvre sur la rubrique **Sauvegarde et restauration** : en tête, seule, la carte **Sauvegarder cet

@@ -1,7 +1,8 @@
 # Clé de chiffrement d'un espace (`project-os-key.json`)
 
 Décision D-315 (constat SEC-01 de l'audit du 2026-12-11 ; choix du propriétaire du 2026-12-14 : « mot de passe de l'espace »).
-Code : `src/backend/workspace/keys.ts`, `src/backend/db/sqlite.ts`.
+Code : `src/backend/workspace/keys.ts`, `src/backend/db/sqlite.ts` ; clé de secours à imprimer (D-485, question 4) :
+`src/backend/workspace/recovery-key.ts`, `recovery-file.ts`, `src/backend/app/recovery.ts`.
 
 ## Ce qui est chiffré
 
@@ -60,13 +61,66 @@ Chaque espace a une clé de données de 256 bits tirée au hasard à sa créatio
 ```
 
 - `password` : clé de données chiffrée en AES-256-GCM par une clé dérivée du mot de passe (scrypt, mémoire bornée à 256 Mio).
-  Les données associées couvrent `format`, `formatVersion`, `keyId`, `cipher` et les paramètres de dérivation : un en-tête
-  modifié fait échouer le déchiffrement.
+  Les données associées couvrent `format`, la version de cette enveloppe (toujours 1, dans les deux versions du fichier),
+  `keyId`, `cipher` et les paramètres de dérivation : un en-tête modifié fait échouer le déchiffrement. Ajouter, refaire ou
+  retirer la clé de secours ne demande donc pas de refaire cette enveloppe.
 - `password: null` : aucun mot de passe choisi (espace converti, ou créé par l'API sans mot de passe). L'espace ne s'ouvre
   alors que sur le poste qui garde sa clé ; les réglages (rubrique « Coffre des secrets ») invitent à en choisir un.
 - Le mot de passe n'est jamais écrit, ni dans l'espace ni sur le poste. Le changer ne rechiffre pas la base : seule
   l'enveloppe `password` est refaite (journal `password_set` ou `password_changed`).
-- `formatVersion` supérieure à celle connue : l'ouverture est refusée (`WORKSPACE_TOO_NEW`).
+- `formatVersion` supérieure à celle connue (2) : l'ouverture est refusée (`WORKSPACE_TOO_NEW`), rien n'est modifié.
+
+### Version 2 : clé de secours à imprimer
+
+La version 2 n'est écrite **que si l'espace a une clé de secours** ; sinon la version 1 reste écrite, et elle s'ouvre toujours.
+Une application antérieure (0.9.0) refuse un fichier en version 2 (« version plus récente du logiciel ») sans rien modifier.
+La version 2 ajoute une seule entrée :
+
+```json
+  "recovery": {
+    "publicKey": "clé publique X25519 de la feuille, 32 octets, base64",
+    "createdAt": "date ISO de la feuille",
+    "envelope": {
+      "kind": "x25519-hkdf-sha256-aes-256-gcm",
+      "ephemeral": "clé publique éphémère, 32 octets, base64",
+      "iv": "12 octets, base64",
+      "data": "clé de données de 32 octets chiffrée, base64",
+      "tag": "étiquette GCM de 16 octets, base64"
+    }
+  }
+```
+
+- **Les mots.** Douze mots tirés au hasard dans une liste française de 2 048 mots (132 bits), puis un mot de contrôle : somme
+  pondérée dans le corps à 2 048 éléments (x¹¹ + x² + 1), qui repère à coup sûr un mot remplacé et deux mots échangés. La
+  liste est celle de BIP-39 (licence MIT, `resources/LOGICIELS-LIBRES.txt`) ; son ordre fait partie du format. À la saisie,
+  accents, majuscules, numéros et espaces en trop ne comptent pas.
+- **La paire.** Les douze rangs (16 bits chacun, gros-boutiste) passent par HKDF-SHA-256 (`project-os/cle-de-secours/1`) et
+  donnent la clé privée X25519. Pas de dérivation lente : 132 bits au hasard ne se devinent pas par essais. L'application ne
+  garde que la clé publique ; ni les mots ni la clé privée ne sont écrits, nulle part.
+- **L'enveloppe.** Paire éphémère neuve à chaque fermeture ; secret X25519, puis HKDF-SHA-256 (sel : les deux clés publiques ;
+  `project-os/enveloppe-de-secours/1`), puis AES-256-GCM. Données associées : le format du fichier, l'identifiant de l'espace et
+  `keyId`. Une enveloppe portée dans un autre espace ou près d'une autre clé ne s'ouvre pas. Primitives de `node:crypto` seules.
+- **Le repère** (« K7MQ-2R ») vient de l'empreinte SHA-256 de la clé publique : il dit de quelle feuille il s'agit, rien des mots.
+
+**La base fait foi.** Le fichier de clé est en clair : qui écrit dans le dossier pourrait y mettre sa propre clé publique, et le
+renouvellement suivant lui livrerait la clé neuve. La clé publique, sa date et l'empreinte de la dernière enveloppe sont donc
+notées dans la base chiffrée (`workspace_meta`, `cle_de_secours`). Toute enveloppe est fermée d'après la base. Si le fichier en
+diffère, un changement de mot de passe, un renouvellement, une création ou un retrait est refusé (`CONFLICT`,
+`recoveryDiffers: true`). À l'ouverture suivante, la clé de secours de la base est remise dans le fichier, inscrite au Journal
+(`recovery_key_restored`) et dite à l'écran. Une enveloppe seulement périmée (copie restaurée sous une nouvelle identité,
+renouvellement terminé à l'ouverture) est refermée sans alerte.
+
+**Création** (`workspace.recoveryPrepare`, puis `workspace.recoveryConfirm`) : le mot de passe est exigé, les mots sont rendus une
+seule fois à l'écran, et rien n'est écrit avant que la personne ait recopié trois mots de sa feuille. **Retrait** :
+`workspace.recoveryRemove`, mot de passe exigé, retour à la version 1. Journal : `recovery_key_created`, `recovery_key_replaced`,
+`recovery_key_removed`, avec le repère, jamais les mots.
+
+**Ouverture avec la feuille** (`workspace.openWithRecovery`) : la saisie est contrôlée d'abord (mot inconnu signalé à sa place).
+Puis le fichier de clé, sa copie de secours et le fichier d'un renouvellement interrompu sont essayés en lecture seule sur la base,
+avant de toucher au verrou, même si ce poste garde la clé. Une feuille refusée compte comme un essai manqué du mot de passe
+(même attente) ; une faute de recopie, non. La clé n'est tenue qu'en mémoire. Journal : `recovery_key_used`. L'écran demande aussitôt
+un nouveau mot de passe (`workspace.recoverySetPassword`, permis une seule fois et seulement dans cette session) ; y renoncer
+referme l'espace, l'ancien mot de passe reste valable.
 
 ## Ouverture d'un espace
 
@@ -142,6 +196,7 @@ du même dossier ne le remet pas à zéro.
 2. copie de la base `workspace.sqlite.renouvellement`, rechiffrée avec la clé neuve, contrôlée (`quick_check`, même
    identifiant d'espace, l'ancienne clé ne l'ouvre plus), mise sur disque ;
 3. bascule : la copie remplace la base par un renommage, la connexion de la session est rouverte avec la clé neuve ;
+   La clé de secours, si l'espace en a une, est fermée pour la clé neuve dès l'étape 1 : la feuille imprimée reste valable ;
 4. l'ancienne clé gardée sur le poste est oubliée, puis `project-os-key.json` et sa copie de secours prennent le contenu
    neuf ; le fichier à part est retiré. Journal : `key_renewed`. Si l'écriture de cette étape échoue, l'espace est fermé
    (`INTERNAL`, `keyRenewed: true`) : l'ouverture suivante, avec le nouveau mot de passe, termine le renouvellement.
@@ -169,8 +224,14 @@ de données ») le fait.
 
 ## Limites (D-315)
 
-- Mot de passe de l'espace perdu et poste perdu : l'espace est irrécupérable, sauf par une sauvegarde chiffrée dont on a
-  le mot de passe.
+- Mot de passe de l'espace perdu et poste perdu : l'espace est irrécupérable, sauf par sa clé de secours imprimée ou par une
+  sauvegarde chiffrée dont on a le mot de passe.
+- Clé de secours : qui tient la feuille et le dossier de l'espace ouvre tout. Refaite ou retirée, l'ancienne feuille ouvre
+  encore une ancienne copie du fichier de clé, qui ouvre la base actuelle tant que la clé des données n'est pas renouvelée ;
+  une ancienne sauvegarde ou une ancienne copie du dossier la garde, même après. L'écran le dit et propose le renouvellement.
+- La feuille n'ouvre pas un fichier de sauvegarde (`.posbackup`) dont le mot de passe est perdu.
+- Les mots passent par la mémoire de l'application pendant l'affichage et la saisie ; JavaScript ne permet pas de les y effacer
+  à coup sûr. L'impression passe par la file d'impression du système, que l'application ne maîtrise pas.
 - Délai entre deux essais de mot de passe dans l'application seulement (D-396 : après trois échecs, 1 s, 2 s, 4 s… jusqu'à
   30 s, en mémoire, remis à zéro au redémarrage) ; seul le coût de scrypt freine un essai en série sur une copie du dossier.
 - Sous Linux sans trousseau, la clé d'un espace à mot de passe n'est plus gardée sur le poste (D-396 : « Se souvenir sur
@@ -183,6 +244,8 @@ de données ») le fait.
 - Base en clair déposée et fichier de clé retiré, ouverte sur un poste qui n'a jamais ouvert l'espace : ce poste ne peut pas
   la distinguer d'un espace d'avant D-315 ; il ne l'ouvre qu'après accord, en avertissant d'un remplacement possible
   (SEC-N02). Le manifeste reste en clair et non scellé.
+- Quelqu'un qui peut écrire dans le dossier peut rendre la feuille inutile (fichier de clé modifié) jusqu'à la prochaine
+  ouverture par mot de passe ; il n'y gagne aucun accès.
 - Une version du logiciel antérieure à D-315 voit un espace chiffré comme endommagé.
 - Case décochée : pendant que l'espace est ouvert, sa clé est dans la mémoire du logiciel ; un poste laissé ouvert et
   déverrouillé donne accès à l'espace (comme KeePass ouvert). La fermeture de l'espace ou du logiciel l'oublie.

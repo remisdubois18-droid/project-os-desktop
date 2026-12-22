@@ -89,6 +89,12 @@ export const ACTION_LABELS: Record<string, string> = {
   // D-396 (SEC-N09) : changement du mot de passe avec renouvellement de la clé des données ; reprise d'un renouvellement interrompu.
   key_renewed: 'Mot de passe changé et clé de l’espace renouvelée',
   key_renewal_completed: 'Renouvellement de la clé de l’espace terminé',
+  // D-485 : clé de secours à imprimer (repère de la feuille dans le résumé, jamais ses mots).
+  recovery_key_created: 'Clé de secours créée',
+  recovery_key_replaced: 'Clé de secours refaite',
+  recovery_key_removed: 'Clé de secours retirée',
+  recovery_key_used: 'Espace ouvert avec la clé de secours',
+  recovery_key_restored: 'Clé de secours du fichier de clé refusée et remise',
   // Fournisseurs et connecteurs (demande M-1).
   tested: 'Test de connexion',
   // Vérification complète d'une connexion d'assistant sur le service réel (US-043, D-346).
