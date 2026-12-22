@@ -220,21 +220,20 @@ describe('dossier lent ou muet', () => {
     server.retour();
   });
 
-  it('abandonné pendant l’opération d’un autre écran : la sauvegarde attend sa fin avant de relire la base', async () => {
+  it('abandonné : la sauvegarde reprend sa place, une opération d’un autre écran ne s’ouvre qu’après elle', async () => {
     const server = new PartageMuet(t.folder);
     sharedFolders.useProgram(server.launch);
     // Le contrôle répond, la lecture du premier fichier n'aboutit pas dans le temps laissé.
-    PROBE_HOOKS.before = async () => void (server.delaiMs = 4_000);
-    BACKUP_FOLDER_LIMIT.ms = 1_500;
+    PROBE_HOOKS.before = async () => void (server.delaiMs = 6_000);
+    BACKUP_FOLDER_LIMIT.ms = 1_000;
     SHARED_FOLDER_RULES.beforeBatchMs = 10;
-    let done = false;
-    const running = t.app.invoke('backup.create', { destination: join(t.dest, 'copie.posbackup'), password: PASSWORD }).finally(() => (done = true));
-    await expect.poll(() => server.gestes).toContain('content');
+    const running = t.app.invoke('backup.create', { destination: join(t.dest, 'copie.posbackup'), password: PASSWORD });
+    await expect.poll(async () => (await t.app.call('backup.progress'))?.phase, { interval: 5 }).toContain('Lecture du dossier');
+    await expect.poll(async () => (await t.app.call('backup.progress'))?.phase, { interval: 5, timeout: 5_000 }).not.toContain('Lecture du dossier');
     const other = await t.app.invoke('batch.begin', undefined);
     if (!other.ok) throw new Error(other.error.message);
-    await new Promise((resolve) => setTimeout(resolve, 2_000));
-    expect(done).toBe(false);
-    expect(await t.app.call('backup.progress')).toMatchObject({ phase: 'Lecture du dossier du projet « École »' });
+    // Ouverte pendant l'écriture, elle aurait emporté l'inscription de la sauvegarde au Journal en s'annulant.
+    expect(existsSync(join(t.dest, 'copie.posbackup'))).toBe(true);
     await t.app.invoke('batch.abort', { id: (other.data as { id: string }).id });
     expect(await running).toMatchObject({ ok: true, data: { projectFolders: [{ name: 'École', taken: false, message: expect.stringContaining('trop lentement') }] } });
   });
