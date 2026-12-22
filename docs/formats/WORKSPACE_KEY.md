@@ -80,6 +80,7 @@ La version 2 ajoute une seule entrée :
   "recovery": {
     "publicKey": "clé publique X25519 de la feuille, 32 octets, base64",
     "createdAt": "date ISO de la feuille",
+    "workspaceId": "espace pour lequel l'enveloppe a été fermée",
     "envelope": {
       "kind": "x25519-hkdf-sha256-aes-256-gcm",
       "ephemeral": "clé publique éphémère, 32 octets, base64",
@@ -95,15 +96,19 @@ La version 2 ajoute une seule entrée :
   liste est celle de BIP-39 (licence MIT, `resources/LOGICIELS-LIBRES.txt`) ; son ordre fait partie du format. À la saisie,
   accents, majuscules, numéros et espaces en trop ne comptent pas.
 - **La paire.** Les douze rangs (16 bits chacun, gros-boutiste) passent par HKDF-SHA-256 (`project-os/cle-de-secours/1`) et
-  donnent la clé privée X25519. Pas de dérivation lente : 132 bits au hasard ne se devinent pas par essais. L'application ne
-  garde que la clé publique ; ni les mots ni la clé privée ne sont écrits, nulle part.
-- **L'enveloppe.** Paire éphémère neuve à chaque fermeture ; secret X25519, puis HKDF-SHA-256 (sel : les deux clés publiques ;
-  `project-os/enveloppe-de-secours/1`), puis AES-256-GCM. Données associées : le format du fichier, l'identifiant de l'espace et
-  `keyId`. Une enveloppe portée dans un autre espace ou près d'une autre clé ne s'ouvre pas. Primitives de `node:crypto` seules.
+  donnent la clé privée X25519. Pas de dérivation lente : 132 bits au hasard ne se devinent pas par essais. Ni les mots ni
+  la clé privée ne sont écrits, nulle part.
+- **La preuve.** Seconde valeur de 32 octets tirée des mêmes rangs (`project-os/cle-de-secours/preuve/1`), notée **seulement dans la
+  base chiffrée**. La clé publique étant lisible de tous, n'importe qui pourrait sinon fermer une enveloppe pour la feuille et lui faire
+  ouvrir une base fabriquée. La preuve ne redonne ni les mots ni la clé privée, et n'ouvre rien.
+- **L'enveloppe.** Paire éphémère neuve à chaque fermeture ; secret X25519 suivi de la preuve, puis HKDF-SHA-256 (sel : les deux clés publiques ;
+  `project-os/enveloppe-de-secours/1`), puis AES-256-GCM. Données associées : le format du fichier, `workspaceId` et
+  `keyId`. Une enveloppe portée dans un autre espace ou près d'une autre clé ne s'ouvre pas ; seule
+  exception, une copie restaurée sous une nouvelle identité, quand sa base elle-même note l'ancien espace. Primitives de `node:crypto` seules.
 - **Le repère** (« K7MQ-2R ») vient de l'empreinte SHA-256 de la clé publique : il dit de quelle feuille il s'agit, rien des mots.
 
 **La base fait foi.** Le fichier de clé est en clair : qui écrit dans le dossier pourrait y mettre sa propre clé publique, et le
-renouvellement suivant lui livrerait la clé neuve. La clé publique, sa date et l'empreinte de la dernière enveloppe sont donc
+renouvellement suivant lui livrerait la clé neuve. La clé publique, la preuve, la date et l'empreinte de la dernière enveloppe sont donc
 notées dans la base chiffrée (`workspace_meta`, `cle_de_secours`). Toute enveloppe est fermée d'après la base. Si le fichier en
 diffère, un changement de mot de passe, un renouvellement, une création ou un retrait est refusé (`CONFLICT`,
 `recoveryDiffers: true`). À l'ouverture suivante, la clé de secours de la base est remise dans le fichier, inscrite au Journal
@@ -245,7 +250,8 @@ de données ») le fait.
   la distinguer d'un espace d'avant D-315 ; il ne l'ouvre qu'après accord, en avertissant d'un remplacement possible
   (SEC-N02). Le manifeste reste en clair et non scellé.
 - Quelqu'un qui peut écrire dans le dossier peut rendre la feuille inutile (fichier de clé modifié) jusqu'à la prochaine
-  ouverture par mot de passe ; il n'y gagne aucun accès.
+  ouverture par mot de passe ; il n'y gagne aucun accès. Quelqu'un qui a déjà ouvert l'espace (il en a lu la preuve) pourrait
+  en revanche fabriquer une enveloppe pour cette feuille : refaire la feuille y met fin.
 - Une version du logiciel antérieure à D-315 voit un espace chiffré comme endommagé.
 - Case décochée : pendant que l'espace est ouvert, sa clé est dans la mémoire du logiciel ; un poste laissé ouvert et
   déverrouillé donne accès à l'espace (comme KeePass ouvert). La fermeture de l'espace ou du logiciel l'oublie.

@@ -87,9 +87,9 @@ describe('enveloppe', () => {
   const key = randomBytes(32);
 
   it('fermée avec la seule partie publique, ouverte par la feuille ; une paire neuve à chaque fois', () => {
-    const { words, publicKey } = drawRecoveryKey();
-    const one = sealRecoveryEnvelope(publicKey, key, context);
-    const two = sealRecoveryEnvelope(publicKey, key, context);
+    const { words, ...sheet } = drawRecoveryKey();
+    const one = sealRecoveryEnvelope(sheet, key, context);
+    const two = sealRecoveryEnvelope(sheet, key, context);
     expect(RecoveryEnvelopeSchema.safeParse(one).success).toBe(true);
     expect(one.ephemeral).not.toBe(two.ephemeral);
     expect(one.data).not.toBe(two.data);
@@ -97,9 +97,9 @@ describe('enveloppe', () => {
   });
 
   it('ne s’ouvre ni avec une autre feuille, ni déplacée (format, espace, clé), ni modifiée', () => {
-    const { words, publicKey } = drawRecoveryKey();
+    const { words, ...sheet } = drawRecoveryKey();
     const secret = readRecoveryKey(words.join(' '));
-    const envelope = sealRecoveryEnvelope(publicKey, key, context);
+    const envelope = sealRecoveryEnvelope(sheet, key, context);
     expect(readRecoveryKey(drawRecoveryKey().words.join(' ')).open(envelope, context)).toBeNull();
     for (const moved of [{ format: 'autre' }, { workspaceId: randomUUID() }, { keyId: randomUUID() }]) expect(secret.open(envelope, { ...context, ...moved })).toBeNull();
     for (const field of ['ephemeral', 'iv', 'data', 'tag'] as const) {
@@ -110,6 +110,12 @@ describe('enveloppe', () => {
     // Partie éphémère nulle (secret commun prévisible) et étiquette raccourcie : refusées.
     expect(secret.open({ ...envelope, ephemeral: Buffer.alloc(32).toString('base64') }, context)).toBeNull();
     expect(secret.open({ ...envelope, tag: Buffer.from(envelope.tag, 'base64').subarray(0, 4).toString('base64') }, context)).toBeNull();
+  });
+
+  it('fermée par quelqu’un qui n’a que la partie publique (sans la preuve gardée dans la base), elle ne s’ouvre pas', () => {
+    const { words, publicKey } = drawRecoveryKey();
+    const forged = sealRecoveryEnvelope({ publicKey, proof: drawRecoveryKey().proof }, key, context);
+    expect(readRecoveryKey(words.join(' ')).open(forged, context)).toBeNull();
   });
 
   it('la partie secrète ne s’écrit pas par mégarde', () => {

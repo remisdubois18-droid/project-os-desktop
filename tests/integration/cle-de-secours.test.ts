@@ -5,7 +5,7 @@
  * fichier de clé ; coupures ; aucun mot dans les fichiers du poste et de l'espace.
  */
 import { randomUUID } from 'node:crypto';
-import { copyFileSync, cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -13,7 +13,7 @@ import { drawRecoveryKey, recoveryMark } from '../../src/backend/workspace/recov
 import { sealRecoveryFor } from '../../src/backend/workspace/recovery-file';
 import { RENEW_KEY_FILE } from '../../src/backend/workspace/key-renewal';
 import { KEY_COPY_FILE, KEY_FILE, openKeyFile, readKeyFile, STATION_KEYS_FILE, withRecovery, type WorkspaceKeyFile } from '../../src/backend/workspace/keys';
-import { DB_FILE } from '../../src/backend/workspace/layout';
+import { DB_FILE, MANIFEST_FILE } from '../../src/backend/workspace/layout';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const cut = vi.hoisted(() => ({ write: false }));
@@ -84,7 +84,7 @@ describe('tour complet', () => {
   it('sans clé de secours, le fichier de clé reste en version 1 ; avec elle, version 2, dans les deux exemplaires', async () => {
     const { app, dir } = await workspace();
     expect(readKeyFile(dir)!.formatVersion).toBe(1);
-    expect(await app.call('workspace.recoveryStatus', {})).toEqual({ sheet: null, openedWithSheet: false, restored: false });
+    expect(await app.call('workspace.recoveryStatus', {})).toEqual({ sheet: null, openedWithSheet: false, usedMark: null, restored: false });
     const prepared = await app.call('workspace.recoveryPrepare', { password: PW });
     // Rien n'est enregistré tant que la personne n'a pas montré qu'elle a sa feuille.
     expect(readKeyFile(dir)!.formatVersion).toBe(1);
@@ -161,6 +161,18 @@ describe('tour complet', () => {
     await forgetAndReopen(target, words);
   });
 
+  it('copie restaurée jamais ouverte : la feuille l’ouvre du premier coup', async () => {
+    const { app } = await workspace();
+    const { words } = await sheet(app);
+    const archive = join(env.root, 'copie.posbackup');
+    await app.call('backup.create', { destination: archive, password: NEW_PW });
+    const copy = join(env.workspacesDir, 'copie');
+    await app.call('backup.restore', { path: archive, directory: copy, copy: {}, password: NEW_PW });
+    await app.call('workspace.close');
+    await forgetAndReopen(copy, words);
+    await forgetAndReopen(copy, words);
+  });
+
   it('par la copie de secours du fichier de clé, seule intacte', async () => {
     const { app, dir } = await workspace();
     const { words } = await sheet(app);
@@ -182,6 +194,27 @@ describe('tour complet', () => {
     expect(readKeyFile(dir)!.keyId).not.toBe(before);
     expect(existsSync(join(dir, RENEW_KEY_FILE))).toBe(false);
   });
+
+  for (const copyToo of [true, false]) {
+    it(`renouvellement coupé, fichier de clé illisible un instant (${copyToo ? 'copie aussi' : 'copie absente'}) : refus, aucun exemplaire de la clé neuve perdu`, async () => {
+      const { app, dir } = await workspace();
+      const { words } = await sheet(app);
+      cut.write = true;
+      await expect(app.call('workspace.setPassword', { current: PW, password: NEW_PW, renewKey: true })).rejects.toBeDefined();
+      cut.write = false;
+      const saved = raw(dir);
+      // Un dossier à la place du fichier : sa lecture est refusée, comme par un antivirus qui le retient.
+      for (const f of [KEY_FILE, KEY_COPY_FILE]) rmSync(join(dir, f));
+      for (const f of copyToo ? [KEY_FILE, KEY_COPY_FILE] : [KEY_FILE]) mkdirSync(join(dir, f));
+      await expect(withSheet(other(randomUUID()), dir, words)).rejects.toMatchObject({ code: 'WORKSPACE_INVALID', details: { keyFileUnreadable: true } });
+      expect(existsSync(join(dir, RENEW_KEY_FILE))).toBe(true);
+      for (const [i, f] of [KEY_FILE, KEY_COPY_FILE].entries()) {
+        rmSync(join(dir, f), { recursive: true, force: true });
+        writeFileSync(join(dir, f), saved[i]!);
+      }
+      await forgetAndReopen(dir, words);
+    });
+  }
 
   it('renouvellement coupé après la bascule, terminé par le nouveau mot de passe : aucune fausse alerte, la feuille sert encore', async () => {
     const { app, dir } = await workspace();
@@ -345,7 +378,7 @@ describe('fichier de clé modifié hors de l’application', () => {
   function attacked(dir: string): { words: string[]; publicKey: string } {
     const evil = drawRecoveryKey();
     const file = readKeyFile(dir)!;
-    const block = sealRecoveryFor({ publicKey: evil.publicKey, createdAt: file.recovery?.createdAt ?? file.createdAt }, Buffer.alloc(32, 7), file.keyId, randomUUID());
+    const block = sealRecoveryFor({ publicKey: evil.publicKey, proof: evil.proof, createdAt: file.recovery?.createdAt ?? file.createdAt }, Buffer.alloc(32, 7), file.keyId, randomUUID());
     writeBoth(dir, withRecovery(file, block));
     return evil;
   }
@@ -393,6 +426,38 @@ describe('fichier de clé modifié hors de l’application', () => {
       await withSheet(c, dir, words);
       await c.call('workspace.close');
     }
+  });
+
+  it('base et fichier de clé fabriqués avec la partie publique de la feuille : la feuille ne les ouvre pas', async () => {
+    const { app, dir } = await workspace();
+    const { words } = await sheet(app);
+    await app.call('workspace.close');
+    const mine = readKeyFile(dir)!;
+    // L'attaquant crée un espace à lui, puis ferme sa propre clé pour la feuille de la victime : il n'a pas la preuve.
+    const thief = other('voleur');
+    const { dir: fake } = await workspace('faux', thief);
+    await thief.call('workspace.close');
+    const theirs = readKeyFile(fake)!;
+    const { id } = JSON.parse(readFileSync(join(dir, MANIFEST_FILE), 'utf8')) as { id: string };
+    const forged = sealRecoveryFor({ publicKey: mine.recovery!.publicKey, proof: drawRecoveryKey().proof, createdAt: mine.recovery!.createdAt }, openKeyFile(theirs, PW)!, theirs.keyId, id);
+    copyFileSync(join(fake, DB_FILE), join(dir, DB_FILE));
+    writeBoth(dir, withRecovery(theirs, forged));
+    await expect(withSheet(other(), dir, words)).rejects.toMatchObject({ code: 'WORKSPACE_KEY_NEEDED', details: { wrongRecovery: true } });
+  });
+
+  it('ancienne feuille et ancien fichier de clé : l’espace s’ouvre, l’écran sait que cette feuille est périmée', async () => {
+    const { app, dir } = await workspace();
+    const old = await sheet(app);
+    const kept = readKeyFile(dir)!;
+    const fresh = await sheet(app);
+    await app.call('workspace.close');
+    writeBoth(dir, kept);
+    const b = other();
+    await withSheet(b, dir, old.words);
+    expect(await b.call('workspace.recoveryStatus', {})).toMatchObject({ usedMark: old.mark, sheet: { mark: fresh.mark }, restored: true });
+    await b.call('workspace.close');
+    await expect(withSheet(other('c'), dir, old.words)).rejects.toMatchObject({ details: { wrongRecovery: true } });
+    await forgetAndReopen(dir, fresh.words);
   });
 
   it('fichier d’une version future : refusé sans être modifié', async () => {

@@ -32,6 +32,8 @@ export interface RecoveryStatus {
   sheet: RecoverySheet | null;
   /** L'espace vient d'être ouvert avec la feuille : un nouveau mot de passe est à choisir. */
   openedWithSheet: boolean;
+  /** Repère de la feuille qui vient d'ouvrir l'espace, s'il y en a une : pas toujours celui de `sheet` (ancienne feuille). */
+  usedMark: string | null;
   /** La clé de secours du fichier de clé avait été modifiée hors de l'application ; elle a été refusée et remise à cette ouverture. */
   restored: boolean;
 }

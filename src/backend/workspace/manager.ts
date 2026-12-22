@@ -49,12 +49,12 @@ import {
   resolveWorkspaceKey,
   writeKeyFile,
   openKeyFile,
-  recoverySheetOf,
+  keyFileCopies,
   type StationKeyStore,
   type WorkspaceKeyFile,
 } from './keys';
-import { openWithRecoverySecret, reconcileRecovery, storeRecoveryReference, type RecoveredKey } from './recovery-file';
-import type { RecoverySecret } from './recovery-key';
+import { openWithRecoverySecret, reconcileRecovery, storeRecoveryReference, type ReconciledRecovery, type RecoveredKey } from './recovery-file';
+import { recoveryMark, type RecoverySecret } from './recovery-key';
 import { forgetStationKey, keyOpensDatabase, readRenewKeyFile, removeRenewalCopy, removeRenewKeyFile, renewalAbandonedError, renewalInterruptedError, renewalKey } from './key-renewal';
 
 /**
@@ -662,7 +662,7 @@ export class WorkspaceManager {
       // recréation impossible laisse l'espace sans fichier de clé : refus, la sauvegarde ne pourrait pas emporter la clé.
       let keyRewritten: 'main' | 'copy' | null = null;
       // D-485 : la clé de secours du fichier est celle de la base, ou y est remise ; `differed` : modifiée hors de l'application.
-      let recovery: { file: WorkspaceKeyFile; changed: boolean; differed: boolean } | null = null;
+      let recovery: ReconciledRecovery | null = null;
       if (keyFile) {
         try {
           recovery = reconcileRecovery(db, keyFile, key, manifest.id);
@@ -670,20 +670,23 @@ export class WorkspaceManager {
         } catch (e) {
           if (recreatedKeyFile) throw e;
           keyRewritten = null;
-          recovery = null;
+          // Seule la copie de secours a échoué : le fichier de clé, lui, porte bien la clé de secours de la base.
+          const main = keyFileCopies(directory).main;
+          if (!recovery || main.state !== 'ok' || JSON.stringify(main.file) !== JSON.stringify(recovery.file)) recovery = null;
         }
       }
       // D-396 : fichier de clé d'un renouvellement. Adopté : retiré une fois le fichier de clé réécrit, avec l'ancienne clé
       // gardée sur ce poste ; abandonné avant sa bascule (la base s'ouvre avec le fichier de clé) : retiré, avec sa clé.
       // Jamais bloquant : refait à la prochaine ouverture.
+      // Jamais retiré tant que le fichier de clé lui-même ne porte pas la clé qui ouvre la base : ce serait en perdre le seul exemplaire.
       if (renewal && keyFile) {
         try {
-          if (replacedKeyId !== null) {
-            if (readKeyFile(directory)?.keyId === keyFile.keyId) {
-              removeRenewKeyFile(directory);
-              forgetStationKey(this.opts.keys, replacedKeyId);
-            }
-          } else {
+          const main = keyFileCopies(directory).main;
+          const settled = main.state === 'ok' && main.file.keyId === keyFile.keyId;
+          if (settled && replacedKeyId !== null) {
+            removeRenewKeyFile(directory);
+            forgetStationKey(this.opts.keys, replacedKeyId);
+          } else if (settled) {
             if (renewal.keyId !== keyFile.keyId) forgetStationKey(this.opts.keys, renewal.keyId);
             removeRenewKeyFile(directory);
           }
@@ -760,11 +763,11 @@ export class WorkspaceManager {
           });
         }
       });
-      const recoveryFile = recovery?.changed ? recovery.file : null;
+      const rewritten = recovery?.changed ? recovery : null;
       const recoveryDiffered = recovery?.differed === true && !recreatedKeyFile;
-      if (recoveryFile) {
+      if (rewritten) {
         session.tx(() => {
-          storeRecoveryReference(database, recoveryFile, manifest.id);
+          storeRecoveryReference(database, rewritten.sheet, rewritten.file);
           if (!recoveryDiffered) return;
           session.record({
             projectId: null,
@@ -776,15 +779,16 @@ export class WorkspaceManager {
         });
         session.recoveryRestored = recoveryDiffered;
       }
-      if (recovered) {
-        session.openedWithRecovery = true;
+      if (opts.recovery) {
+        const used = recoveryMark(opts.recovery.publicKey);
+        session.openedWithRecovery = used;
         session.tx(() =>
           session.record({
             projectId: null,
             entityKind: 'workspace',
             entityId: session.info.id,
             action: 'recovery_key_used',
-            data: { summary: `Espace ouvert avec sa clé de secours (feuille ${recoverySheetOf(recovered.file)?.mark ?? ''})` },
+            data: { summary: `Espace ouvert avec sa clé de secours (feuille ${used})` },
           }),
         );
       }
@@ -798,7 +802,7 @@ export class WorkspaceManager {
             data: { summary: 'Renouvellement de la clé de l’espace interrompu, terminé à l’ouverture : le fichier de clé neuf ouvre la base' },
           }),
         );
-      } else if (recreatedKeyFile || (keyRewritten === 'main' && !recoveryFile)) {
+      } else if (recreatedKeyFile || (keyRewritten === 'main' && !rewritten)) {
         session.tx(() =>
           session.record({
             projectId: null,

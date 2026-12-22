@@ -257,6 +257,19 @@ test('session verrouillée pendant l’affichage ; renoncer après l’ouverture
     await page.getByRole('button', { name: 'Ouvrir l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Verrou');
 
+    // Mot de passe oublié alors que l'espace est ouvert (poste qui se souvient) : la feuille est demandée tout de suite.
+    await rubrique(page, 'Coffre à mots de passe');
+    await panel.getByRole('button', { name: 'Mot de passe oublié ?' }).click();
+    await panel.getByRole('button', { name: 'Fermer l’espace et utiliser la feuille' }).click();
+    await expect(page.locator('[data-recovery-open]')).toBeVisible();
+    await paste(second);
+    await page.getByRole('button', { name: 'Ouvrir avec la clé de secours' }).click();
+    const choose = page.getByRole('dialog', { name: 'Choisissez un nouveau mot de passe' });
+    await choose.getByLabel('Nouveau mot de passe').fill(WS_PW);
+    await choose.getByLabel('Confirmer le mot de passe').fill(WS_PW);
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Votre clé de secours reste valable')).toBeVisible();
+
     // Retirer, avec le renouvellement de la clé : la vérité sur l'ancienne feuille est dite.
     await rubrique(page, 'Coffre à mots de passe');
     await panel.getByRole('button', { name: 'Retirer la clé de secours…' }).click();
