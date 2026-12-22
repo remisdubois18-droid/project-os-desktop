@@ -531,3 +531,38 @@ est extraite à côté des autres, sans marque dans le dossier extrait : seul le
 l’empreinte prouve qu’une pièce
 n’a pas changé depuis l’export, pas qui a exporté le dossier (`dossier.json` n’est pas signé) ; l’index et le journal
 eux-mêmes ne sont pas couverts par une empreinte.
+
+## Durées de conservation des projets clos
+
+**Paramètres**, groupe **Avancé**, rubrique **Durées de conservation** : combien d’années garder un projet après sa clôture ou
+son archivage. **Au départ, aucune durée n’est choisie : rien n’est signalé, rien n’est effacé.** Project OS n’en conseille
+aucune ; votre délégué à la protection des données ou le service des archives peut vous la donner.
+
+**Choisir une durée.** **Choisir une durée…** demande un nombre d’années (une au moins) et montre aussitôt les projets clos
+qui la dépassent **aujourd’hui**. Une fois la durée enregistrée, Project OS **signale** ces projets dans « Mon travail » ; il
+n’efface rien tout seul.
+
+**Activer l’effacement.** **Activer l’effacement à l’échéance…** est un second geste, avec le même aperçu. Chaque projet
+dépassé est alors annoncé par un bandeau **30 jours** à l’avance, puis rappelé **7 jours** avant. Le dernier rappel doit avoir
+été affiché devant vous : une application fermée ou réduite n’efface rien. Raccourcir la durée fait repartir les 30 jours.
+
+**Devant un effacement annoncé**, trois gestes dans le tableau **Vos projets clos** :
+
+- **Ouvrir pour exporter** : la fiche du projet permet d’enregistrer son dossier complet
+  ([voir plus haut](#exporter-le-dossier-dun-projet)) ;
+- **Geler…** : un motif est obligatoire (contentieux, versement aux archives) ; le projet n’est plus ni annoncé ni effacé tant
+  que vous ne choisissez pas **Dégeler**, et ne s’efface pas non plus à la main ;
+- **Effacer maintenant…** : proposé pour un projet dont la durée est dépassée ; il faut taper son nom.
+
+**Ce qui part.** Le projet, ses éléments, réunions, enregistrements, documents et fichiers, et la fiche d’une personne qui
+n’est plus citée nulle part ailleurs. **Ce qui n’est jamais touché** : un projet en cours ou rouvert, un projet gelé, un projet
+prêté, donné ou rendu, et le texte d’un autre projet qui cite la personne. Le Journal garde la date, l’auteur et la nature de ses
+lignes, sans leur contenu.
+
+**La copie de sécurité.** Juste avant chaque effacement, une copie chiffrée de l’espace est écrite dans son dossier
+`files/backup/auto`, gardée 30 jours, puis retirée à l’utilisation suivante. Elle figure dans **Sauvegardes automatiques**. Si elle ne peut pas être faite, rien n’est effacé et un bandeau dit
+pourquoi. Elle demande un coffre à mots de passe.
+
+**Les autres sauvegardes** ne sont jamais modifiées : elles gardent les projets effacés. La rubrique vous prévient quand vos
+sauvegardes programmées sont gardées plus longtemps que la durée choisie. Une sauvegarde restaurée applique de nouveau la
+durée, avec un délai de 30 jours entier. Le son et les transcriptions ont leur propre durée ([chapitre 9](09-reunions-enregistrements.md)).

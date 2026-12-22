@@ -41,7 +41,7 @@ const DOCUMENTATION = {
   events: 'Historique complet en ajout seul, dans l’ordre (seq) : auteur, date, action, changements avant/après, données.',
   files: 'Inventaire des fichiers gérés (chemin relatif au dossier de l’espace, taille, SHA-256). Leur contenu figure dans la sauvegarde .posbackup (format chiffré POSENC) ou dans le dossier de l’espace.',
   tables:
-    'Toutes les autres tables de l’espace, ligne à ligne, triées par nom (colonnes telles qu’enregistrées ; un texte JSON reste un texte ; un contenu binaire est donné en base64) : étapes, décisions et dates prévues des jalons, références (instantanés), migrations de méthode des projets, compteurs de références, réunions, documents et modèles, capacités, lots d’import, extensions, connecteurs, et les tables des modules à venir. Quatre sortes de données propres au poste ne sont jamais dans un export (la sauvegarde complète les garde) : les personnes reconnues par ce poste, les bulletins d’un sondage anonyme encore ouvert, les demandes de congé et les notes privées des réunions.',
+    'Toutes les autres tables de l’espace, ligne à ligne, triées par nom (colonnes telles qu’enregistrées ; un texte JSON reste un texte ; un contenu binaire est donné en base64) : étapes, décisions et dates prévues des jalons, références (instantanés), migrations de méthode des projets, compteurs de références, réunions, documents et modèles, capacités, lots d’import, extensions, connecteurs, et les tables des modules à venir. Cinq sortes de données propres au poste ne sont jamais dans un export (la sauvegarde complète les garde) : les personnes reconnues par ce poste, les bulletins d’un sondage anonyme encore ouvert, les demandes de congé, les notes privées des réunions et la règle de conservation des projets (durée, projets gelés).',
 };
 
 /** Tables déjà reprises ci-dessus sous une forme structurée ; toutes les autres le sont ligne à ligne (écart EC-28). */
@@ -58,10 +58,13 @@ const STRUCTURED_TABLES = new Set(['method_versions', 'projects', 'items', 'link
  * - `meeting_private_notes` (r3-avant, D-299) : notes privées de l'animateur, propres au poste.
  * - `meeting_unsaved_copies` (SAP-01, audit du 21/12/2026) : copies de secours des saisies non enregistrées, propres au poste.
  *
+ * `trash_pending_files`, `retention_*` (D-469) : fichiers encore à retirer d'un projet effacé ; règle de conservation de ce poste, projets
+ * annoncés, gelés (motif libre) et comptes rendus d'effacement. Une règle d'effacement ne se transporte pas avec des données.
+ *
  * `event_chain` (D-397) : empreintes du Journal. Celle du contenu d'une ligne effacée définitivement (D-326) permettrait de confirmer
  * un contenu deviné, celles des lignes renommées par l'anonymisation de retrouver les noms : jamais dans un export.
  */
-export const STATION_ONLY_TABLES: ReadonlySet<string> = new Set(['project_signers', 'survey_ballot_answers', 'survey_ballot_counts', 'meeting_private_notes', 'meeting_unsaved_copies', 'document_origin_marks', 'template_origin_marks', 'event_chain']);
+export const STATION_ONLY_TABLES: ReadonlySet<string> = new Set(['project_signers', 'survey_ballot_answers', 'survey_ballot_counts', 'meeting_private_notes', 'meeting_unsaved_copies', 'document_origin_marks', 'template_origin_marks', 'event_chain', 'trash_pending_files', 'retention_rule', 'retention_announcements', 'retention_holds', 'retention_reports']);
 
 type TableDump = { name: string; columns: string[]; rows: Record<string, unknown>[] };
 

@@ -52,6 +52,7 @@ import { mailsendModule } from './mailsend';
 import { decisionsModule } from './decisions';
 // Corbeille commune et suppression définitive (audit du 2026-12-11, DATA-03, DATA-05, D-326).
 import { trashModule } from './trash';
+import { retentionModule } from './retention';
 import type { BackendModule } from './types';
 
 export const BACKEND_MODULES: BackendModule[] = [
@@ -102,4 +103,5 @@ export const BACKEND_MODULES: BackendModule[] = [
   mailsendModule,
   decisionsModule,
   trashModule,
+  retentionModule,
 ];

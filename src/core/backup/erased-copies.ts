@@ -6,6 +6,7 @@
 import type { BackupCopiesBefore } from '../contracts/api/backup';
 import { dayFr } from '../recordings/retention';
 import { plural } from '../domain/text';
+import { RETENTION_RULES } from '../retention/rules';
 
 /** Jour et heure de l'effacement (heure locale du poste) : « 17/12/2026 à 14:32 ». */
 const moment = (iso: string) => `${dayFr(iso)} à ${new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
@@ -64,6 +65,11 @@ export function erasedCopiesSentences(v: BackupCopiesBefore): string[] {
   if (v.beforeUpdate.count > 0) {
     out.push(
       `${plural(v.beforeUpdate.count, 'sauvegarde de sécurité faite avant une mise à jour de l’espace en garde une copie', 'sauvegardes de sécurité faites avant une mise à jour de l’espace en gardent une copie')}${span(v.beforeUpdate.oldest, v.beforeUpdate.newest)}, dans le dossier de l’espace (« files/backup/auto ») : les 3 plus récentes sont gardées, les plus anciennes sont effacées après chaque mise à jour réussie de l’espace ; vous pouvez aussi les supprimer dans « Sauvegarde et restauration ».`,
+    );
+  }
+  if (v.beforeErasure) {
+    out.push(
+      `${plural(v.beforeErasure.count, 'copie de sécurité faite juste avant un effacement à l’échéance en garde une copie', 'copies de sécurité faites juste avant un effacement à l’échéance en gardent une copie')}${span(v.beforeErasure.oldest, v.beforeErasure.newest)}, dans le dossier de l’espace (« files/backup/auto ») : chacune est effacée d’elle-même après ${RETENTION_RULES.safetyCopyDays} jours.`,
     );
   }
   out.push(`Les copies faites à la main restent telles quelles${v.lastManual ? ` (la dernière notée au Journal date du ${dayFr(v.lastManual)})` : ''}.`);

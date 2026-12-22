@@ -441,6 +441,13 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   « Créer une action de traitement » et « Le risque s’est réalisé » sont aussi dans la fiche du risque.
 - Budget et marchés : chaque montant affiché, imprimé ou exporté porte ses deux décimales (« 2 000,00 € »), pour que les lignes
   affichées fassent toujours le total affiché.
+- Liste des personnes, « Tout ce qui la concerne » : cherche le nom d’une personne et ses autres écritures dans tout
+  l’espace (champs, commentaires, notes, comptes rendus, Journal) et l’enregistre dans un fichier chiffré, pour répondre à
+  une demande d’accès. Un surnom ou une faute de frappe n’est pas trouvé : le résultat est à relire par une personne.
+- Paramètres, nouvelle rubrique « Durées de conservation » : combien d’années garder un projet après sa clôture. Rien ne
+  change tant que vous n’avez rien choisi. La durée choisie signale d’abord les projets dépassés ; l’effacement à
+  l’échéance s’active par un second geste, avec deux rappels (30 jours, puis 7 jours avant), le gel d’un projet et une copie
+  de sécurité chiffrée juste avant.
 
 ## 0.9.0
 
