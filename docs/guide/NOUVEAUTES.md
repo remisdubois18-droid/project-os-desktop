@@ -439,6 +439,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   affichées fassent toujours le total affiché.
 - Fiche d’un élément : tout s’enregistre seul, sans bouton « Enregistrer ». Une phrase en bas de la fiche dit « Enregistré à
   14 h 32 » ou ce qui empêche d’enregistrer ; « Annuler la dernière modification » remet la valeur d’avant.
+- Vues d’un projet : en passant d’une vue à l’autre, le filtre en cours s’applique tout de suite, et « Exporter… » propose
+  toujours « Seulement ce qui est affiché » quand un filtre est posé.
 - Liste des personnes, « Tout ce qui la concerne » : cherche le nom d’une personne et ses autres écritures dans tout
   l’espace (champs, commentaires, notes, comptes rendus, Journal) et l’enregistre dans un fichier chiffré, pour répondre à
   une demande d’accès. Un surnom ou une faute de frappe n’est pas trouvé : le résultat est à relire par une personne.
