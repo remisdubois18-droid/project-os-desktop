@@ -24,7 +24,7 @@ vi.mock('../../src/renderer/api/client', async () => ({
   },
 }));
 
-const { cancelMyWork, currentPerson, hasMine, loadMyWork, nextScopeMemory, scopeOf, scopeWork } = await import('../../src/renderer/features/my-work/data');
+const { cancelMyWork, currentPerson, hasMine, loadMyWork, mineIncomplete, nextScopeMemory, scopeOf, scopeWork } = await import('../../src/renderer/features/my-work/data');
 type MyWork = Awaited<ReturnType<typeof loadMyWork>>;
 
 const today = toIsoDate(new Date());
@@ -120,6 +120,18 @@ describe('PIL-M — « Mon travail » : ce qui me concerne', () => {
     const w = await loadMyWork(currentPerson);
     expect(hasMine(w, ['overdue'])).toBe(true);
     expect(hasMine(w, ['decisions'])).toBe(false); // seule la décision (non désignée) serait affichée
+  });
+
+  it('réunion source à la corbeille : aucune phrase d’incomplétude ; une vraie lecture en échec est dite', async () => {
+    setup({ profile: 'Bruno' });
+    const refuse = (code: string) => (p: unknown) => {
+      if ((p as { meetingId: string }).meetingId === 'm3') throw Object.assign(new Error('refus'), { code });
+      return { participants: [] };
+    };
+    handlers['meetings.get'] = refuse('IMMUTABLE');
+    expect(mineIncomplete(await loadMyWork(currentPerson))).toBe(false);
+    handlers['meetings.get'] = refuse('INTERNAL');
+    expect(mineIncomplete(await loadMyWork(currentPerson))).toBe(true);
   });
 
   it('chargement dépassé pendant la lecture des participants : arrêt, aucune lecture de réunion de plus', async () => {

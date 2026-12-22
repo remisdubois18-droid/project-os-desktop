@@ -15,8 +15,8 @@ export const MODEL_CANCEL = 'Annuler';
 export const MODEL_CLOSE = 'Fermer';
 export const MODEL_NAME_REQUIRED = 'Donnez un nom au modèle.';
 export const MODEL_NAME_TOO_LONG = `Ce nom est trop long : ${MODEL_NAME_MAX} signes au plus.`;
-/** Vrai d'après `t9-modeles-fichier` : le modèle est dans la sauvegarde de l'espace, jamais dans le fichier d'un projet, et disparaît quand ce poste rejoint une équipe. */
-export const MODEL_STAYS_HERE = 'Ce modèle reste sur cet ordinateur : il ne part pas avec le fichier du projet. Il est dans la sauvegarde de l’espace, et il disparaît si cet ordinateur rejoint une équipe.';
+/** Vrai d'après `t9-modeles-fichier` : le modèle est dans la sauvegarde de l'espace, jamais dans le fichier d'un projet. */
+export const MODEL_STAYS_HERE = 'Ce modèle reste sur cet ordinateur : il ne part pas avec le fichier du projet. Il est dans la sauvegarde de l’espace.';
 export const MODEL_SIZE_PROMISE = 'Un modèle garde les colonnes et leurs limites, les étiquettes et les modèles de carte. Il ne garde ni commentaire, ni pièce jointe.';
 export const MODEL_TOO_MANY_CARDS = (n: number): string => `Ce tableau compte ${n} cartes : un modèle garde ${MODEL_CARDS_MAX} cartes d’exemple au plus. Gardez seulement la structure.`;
 export const MODEL_SAVED = (name: string): string => `Le modèle « ${name} » est gardé.`;

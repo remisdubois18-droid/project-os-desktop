@@ -8,8 +8,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ProjectSummary } from '../../core/contracts/entities';
 import { portableFileName } from '../../core/domain/archive-paths';
-import { call, toApiError } from '../api/client';
+import { call, toApiError, type ApiError } from '../api/client';
 import { useQuery } from '../api/hooks';
+import { ReadFailed } from './query-state';
 import { Button, FormField, Spinner } from './ui';
 import {
   EXPORT_BUSY, EXPORT_DIALOG_TITLE, EXPORT_PICK_PROJECT, EXPORT_SECTION_TITLE, EXPORT_EXISTS, EXPORT_FAILED, EXPORT_FILE_TYPE, EXPORT_INTRO, EXPORT_LENT, EXPORT_NOT_INCLUDED, EXPORT_PLAIN_MORE, EXPORT_PLAIN_WARNING, EXPORT_SIGNED, EXPORT_SUBMIT,
@@ -17,6 +18,8 @@ import {
 } from './export-project-messages';
 
 export interface ExportOffer {
+  /** Relais non lus : l'écran le dit et propose de réessayer. */
+  failure?: { error: ApiError; retry: () => void };
   /** Les relais sont lus. */
   ready: boolean;
   /** Le projet est prêté ou donné depuis ce poste (relais ouvert) : l'export est refusé. */
@@ -35,7 +38,7 @@ export function useExportOffer(projectId: string, skip = false): ExportOffer {
     },
     [projectId, skip],
   );
-  return q.data ?? NONE;
+  return q.error ? { ...(q.data ?? NONE), failure: { error: q.error, retry: q.reload } } : (q.data ?? NONE);
 }
 
 export function ExportProjectPanel({ projectId, projectName, onExported, focusSubmit }: { projectId: string; projectName: string; onExported?: () => void; focusSubmit?: boolean }) {
@@ -69,7 +72,7 @@ export function ExportProjectPanel({ projectId, projectName, onExported, focusSu
     }
   };
 
-  if (!offer.ready) return <Spinner />;
+  if (!offer.ready) return offer.failure ? <ReadFailed what="l’état du prêt de ce projet" error={offer.failure.error} onRetry={offer.failure.retry} /> : <Spinner />;
   return (
     <div data-testid="export-project-panel">
       <p className="muted">{EXPORT_INTRO}</p>

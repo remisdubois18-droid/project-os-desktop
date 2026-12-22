@@ -56,7 +56,7 @@ export function expectedDocumentRows(model: MethodModel, items: readonly Item[],
  * ses versions et l'encart « Visas » ; les rôles se nomment dans « Rôles du projet » de cet onglet.
  */
 const WHERE: Record<EvidenceGapKind, string> = {
-  unreadable: 'demandez à une personne qui lit ce document de vérifier la pièce',
+  unreadable: 'ouvrez la fiche du document pour vérifier la pièce, puis revenez ici',
   file: 'déposez le fichier dans la fiche du document',
   state: 'passez le document à un état « fait » depuis sa fiche',
   validation: 'repassez le document à un état « fait » après le dépôt du fichier',

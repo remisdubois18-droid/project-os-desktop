@@ -43,7 +43,7 @@ describe('T12a : phrases de la fenêtre', () => {
   it('une ligne d’exécution dit le nom (pour qui lit les règles), le résultat et la raison de la liste fermée', () => {
     const run = (status: 'done' | 'partial' | 'skipped' | 'started', reason: 'rights' | 'cap' | null, ruleName = 'Clore') => ({ id: 'i', ruleId: 'r', ruleName, cardId: 'c', status, reason, startedAt: '2026-03-10T12:00:00.000Z', startedBy: 'Moi' });
     expect(m.runLine(run('done', null))).toBe('« Clore » a agi');
-    expect(m.runLine(run('partial', 'rights'))).toBe('« Clore » n’a agi qu’en partie : vos droits ne le permettent pas');
+    expect(m.runLine(run('partial', 'rights'))).toBe('« Clore » n’a agi qu’en partie : la modification a été refusée');
     expect(m.runLine(run('skipped', 'cap'))).toBe('« Clore » n’a pas pu agir : le plafond est atteint');
     expect(m.runLine(run('started', null, ''))).toBe('Règle sans nom interrompue');
   });

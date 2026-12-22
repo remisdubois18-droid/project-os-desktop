@@ -891,10 +891,9 @@ Une **règle automatique** fait toute seule, à votre place, un petit geste que 
 
 **Ce qui ne réveille aucune règle** : choisir plusieurs cartes et les déplacer ou les étiqueter d'un coup, copier une carte ou une colonne, coller des lignes, restaurer une carte archivée ou supprimée, trier une colonne et annuler le tri, appuyer sur un bouton. Une règle n'agit que **sur ce poste, au moment où vous faites le geste** (ou, pour une règle d'échéance, quand vous ouvrez l'application) : rien ne tourne quand l'application est fermée, et rien ne part de l'ordinateur.
 
-**Une règle agit avec vos droits.** Elle ne fait pas ce que vous ne pouvez pas faire vous-même : si vous ne pouvez pas
-archiver, une règle « archiver » est sautée pour vous (le Journal le dit : « n'a pas pu agir : vos droits ne le
-permettent pas »), et votre geste, lui, reste fait. Une règle sautée ou faite en partie dit pourquoi dans la fenêtre
-(« Règles sautées »), avec une raison parmi : vos droits ne le permettent pas, la carte n'existe plus, la colonne
+**Une règle refusée ne défait pas votre geste.** Si l'application refuse ce que la règle voulait faire, la règle est
+sautée (le Journal le dit : « n'a pas pu agir : la modification a été refusée »), et votre geste, lui, reste fait. Une règle sautée ou faite en partie dit pourquoi dans la fenêtre
+(« Règles sautées »), avec une raison parmi : la modification a été refusée, la carte n'existe plus, la colonne
 n'existe plus, l'étiquette n'existe plus, la carte a des étapes, le plafond est atteint, le projet est prêté
 (confirmez d'abord). Une règle dont la colonne ou l'étiquette a disparu passe en **« À corriger »** : elle n'agit pas
 tant qu'on ne l'a pas modifiée.

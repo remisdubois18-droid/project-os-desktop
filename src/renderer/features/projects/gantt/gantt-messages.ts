@@ -21,7 +21,7 @@ export const READONLY_COPY = 'Copie partielle : le Gantt est en lecture seule.';
 export const READONLY_PROJECT = 'Ce projet n’est pas modifiable : le Gantt est en lecture seule.';
 /** Phrase de la lecture seule : copie, sinon projet non modifiable. */
 export const readOnlySentence = (copy: boolean): string => (copy ? READONLY_COPY : READONLY_PROJECT);
-export const LINKS_UNREAD = 'Les dépendances n’ont pas pu être lues : aucune flèche n’est dessinée et le calcul des marges les ignore.';
+export const LINKS_UNREAD = 'Aucune flèche n’est dessinée, les marges ignorent les dépendances et déplacer un élément ne repousse pas les suivants.';
 
 export const CALENDAR_UNREAD =
   'Les jours de travail de l’équipe ne sont pas lus : aucune marge ni chemin critique n’est affiché, et les flèches du clavier déplacent d’un jour du calendrier.';
