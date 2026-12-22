@@ -5,6 +5,7 @@
  * la liste du jour est recalculée à chaque lecture, au changement de données et à minuit.
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { lineRef } from '../../../core/domain/qualified-ref';
 import { REMINDER_HOUR_DEFAULT, type BoardLeadDays, type ReminderFrequency, type ReminderSettings } from '../../../core/contracts/api/shell';
 import { computeBoardCardReminders, computeCaseReminders, type BoardCardReminders, type CaseReminders } from '../../../core/reminders/board-cards';
 import type { Reminders } from '../../../core/reminders/compute';
@@ -160,7 +161,7 @@ export function ReminderPanel({
             {g.lines.map((l) => (
               <li key={`${l.group}:${l.itemId ?? l.phaseKey}`}>
                 <button type="button" className="reminders-line" data-reminder-ref={l.ref ?? undefined} onClick={() => onOpen(lineRoute(l))}>
-                  {l.ref && <span className="ref">{l.ref}</span>}
+                  {l.ref && <span className="ref">{lineRef(l, l.ref)}</span>}
                   {l.title}
                   <span className="reminders-meta">{lineMeta(l)}</span>
                 </button>

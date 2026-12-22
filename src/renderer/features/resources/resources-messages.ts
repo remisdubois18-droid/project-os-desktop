@@ -4,7 +4,7 @@
  * prévus — jamais d'évaluation, de classement ni de comparaison entre personnes.
  */
 import type { AssignmentPart, PersonRate, ProjectResources } from '../../../core/contracts/api/resources';
-import { formatAmount } from '../../../core/finance/format';
+import { formatAmount, formatMoney } from '../../../core/finance/format';
 import { rateText, REMOVED_PERSON_LABEL } from '../../../core/resources';
 
 export const RESOURCES_TAB_LABEL = 'Ressources';
@@ -54,7 +54,7 @@ export function rateCellText(rate: PersonRate | undefined): string {
 
 /** « 2 700 € » ; avec une charge sans taux : « 2 700 € (sur la charge qui a un taux ; 4 j sans taux) ». */
 export function costText(cost: { cost: number; unratedLoad: number }, currency: string, unit: string): string {
-  const base = `${formatAmount(cost.cost)} ${currency}`;
+  const base = `${formatMoney(cost.cost)} ${currency}`;
   return cost.unratedLoad > 0 ? `${base} (sur la charge qui a un taux ; ${formatAmount(cost.unratedLoad)} ${unit} sans taux)` : base;
 }
 

@@ -104,7 +104,7 @@ export async function loadReminders(): Promise<RemindersLoad> {
       // CAL-i : un projet tenu par un prêt se compte avec les jours portés (ou « jours non lus » : les lignes restent en jours du calendrier, avec la note).
       const own = carriedOf.has(summary.id) ? { calendarOf: carriedOf.get(summary.id) ?? null } : null;
       if (own) (own.calendarOf ? (skipped.carried ??= []) : (skipped.carriedUnread ??= [])).push(summary.name);
-      inputs.push({ id: summary.id, name: summary.name, definition: detail.method.definition, items, phases, canRead: can, ...(own ?? {}) });
+      inputs.push({ id: summary.id, name: summary.name, code: summary.code, definition: detail.method.definition, items, phases, canRead: can, ...(own ?? {}) });
       // Cartes du tableau : la marque « Terminé » n'est lue que s'il y a une carte candidate datée et si le droit est acquis
       // (aucun appel refusé). Droit absent ou lecture en échec : la marque est « non lue » (jamais « aucune cochée »).
       let cards = boardCardItems(detail.method.definition, items);
@@ -147,10 +147,10 @@ export async function loadReminders(): Promise<RemindersLoad> {
         }
         // Marque « Terminé » non lue : les cartes du tableau ne sont pas rappelées (dit), les cases non plus (jamais « aucune cochée »).
         if (doneIds === null && cards.length > 0) skipped.doneUnread = (skipped.doneUnread ?? 0) + 1;
-        if (cards.length > 0) boardProjects.push({ id: summary.id, name: summary.name, definition: detail.method.definition, items: cards, doneIds, calendarOf: own ? own.calendarOf : calendarOf });
+        if (cards.length > 0) boardProjects.push({ id: summary.id, name: summary.name, code: summary.code, definition: detail.method.definition, items: cards, doneIds, calendarOf: own ? own.calendarOf : calendarOf });
         if (doneIds !== null) {
           const open = lateCards.filter((c) => !doneIds!.has(c.id));
-          if (open.length > 0) caseProjects.push({ id: summary.id, name: summary.name, cards: open });
+          if (open.length > 0) caseProjects.push({ id: summary.id, name: summary.name, code: summary.code, cards: open });
         }
       }
     } catch (e) {

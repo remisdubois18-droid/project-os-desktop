@@ -30,6 +30,7 @@
  * le centre de rappels. Choix de la session, à confirmer : en « Ce qui me concerne », un jalon dont la personne est responsable (nom exact)
  * ou une sortie d'étape dont elle est le décideur attendu. Affichage seulement.
  */
+import { qualifiedRef } from '../../../core/domain/qualified-ref';
 import type { MeetingSummary } from '../../../core/contracts/api/meetings';
 import { designatedOn } from '../../../core/people/designation';
 import { MY_WORK_ENCARTS } from '../../../core/ui/templates';
@@ -333,7 +334,7 @@ export function workRows(w: MyWork | undefined, kind: MyWorkListKind): MyWorkRow
 export function filterWorkRows(rows: readonly MyWorkRow[], query: string, projectId: string): MyWorkRow[] {
   const q = searchFold(query.trim());
   return rows.filter(
-    ({ p, e }) => (projectId === '' || p.project.id === projectId) && (!q || searchFold(`${e.ref} ${e.title} ${p.project.name}`).includes(q)),
+    ({ p, e }) => (projectId === '' || p.project.id === projectId) && (!q || searchFold(`${qualifiedRef(p.project, e.ref)} ${e.title} ${p.project.name}`).includes(q)),
   );
 }
 
@@ -662,7 +663,7 @@ async function watchOf(
   const exit = overview ? stageExitOf(def, overview, me) : null;
   const phases = overview ? { current: overview.current, phases: overview.phases } : null;
   const lines = computeMilestoneWatch(
-    [{ id: project.id, name: project.name, definition: def, items, phases, canRead: can, ...projectCalendar(ctx, project.id) }],
+    [{ id: project.id, name: project.name, code: project.code, definition: def, items, phases, canRead: can, ...projectCalendar(ctx, project.id) }],
     ctx.today,
     ctx.common,
     edges,

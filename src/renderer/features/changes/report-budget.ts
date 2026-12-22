@@ -54,7 +54,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { plannedSplitSignal } from '../../../core/finance/budget-outlook';
 import { lineYearsOutlook } from '../../../core/finance/budget-years';
 import { resolveFinanceConfig } from '../../../core/finance/config';
-import { formatAmount } from '../../../core/finance/format';
+import { formatMoney } from '../../../core/finance/format';
 import { budgetCurrencyOf } from '../../../core/resources/cost';
 import { REALLOCATED_LINK, REALLOCATED_TO_LINK, RELEASED_LINK, RELEASED_PLANNED_LINK, REPORTED_LINK } from './load';
 
@@ -80,7 +80,7 @@ export function budgetReportSetup(def: MethodDefinition): BudgetReportSetup {
 }
 
 /** Montant dans la devise du budget : « 1 000 € ». */
-export const money = (n: number, currency: string) => `${formatAmount(n)} ${currency}`;
+export const money = (n: number, currency: string) => `${formatMoney(n)} ${currency}`;
 
 /** Message après la création : « Ligne budgétaire créée : prévu 1 000 € ; enveloppe relevée à 11 000 €. » (sans enveloppe relevée : la ligne seule). */
 export const budgetDoneSentence = (amount: number, currency: string, envelopeAfter: number | null = null) =>

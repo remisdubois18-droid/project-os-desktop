@@ -25,7 +25,7 @@ import { displayValue } from '../domain/fields';
 import { parseBoolean, parseDate, parseNumber } from '../domain/values';
 import { findState, findType, findWorkflow, roleField } from '../domain/method-model';
 // BAO-13 étape 2 : mise en forme des montants du noyau (lue, jamais recopiée ni modifiée).
-import { formatAmount } from '../finance/format';
+import { formatMoney } from '../finance/format';
 import type { RenderCell, RenderModel } from './wordml';
 
 /* ------------------------------------------------------------------ Catalogue */
@@ -658,7 +658,7 @@ function resolveDerived(d: DerivedSource, source: SourcePath, ctx: DataContext):
   // valeur absente dont le motif dirait les droits du compte).
   if (!b) return { text: '', raw: null, reason: null, provenance: source, itemId: null };
   if (!b.configured) return absent('Budget non configuré dans la méthode du projet', prov);
-  const text = `Budget : ${b.amounts.map((a) => `${a.label} ${formatAmount(a.value)} ${b.currency}`).join(', ')}`;
+  const text = `Budget : ${b.amounts.map((a) => `${a.label} ${formatMoney(a.value)} ${b.currency}`).join(', ')}`;
   return present(text, text, prov, null);
 }
 

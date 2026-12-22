@@ -165,7 +165,7 @@ test('graphiques du budget, du tableau de bord et du portefeuille : à la demand
   expect(await canvas.locator('[aria-label]').count()).toBe(0);
   const descId = await canvas.getAttribute('aria-describedby');
   const desc = page.locator(`[id="${descId}"]`);
-  await expect(desc).toHaveText(/^Budget par catégorie : 2 catégories\. .*Matériel : montant prévu 10\s000 €, montant commandé 12\s500 €, montant payé 0 € ; dépassement\..* Enveloppe budgétaire : 20\s000 €\.$/);
+  await expect(desc).toHaveText(/^Budget par catégorie : 2 catégories\. .*Matériel : montant prévu 10\s000,00 €, montant commandé 12\s500,00 €, montant payé 0,00 € ; dépassement\..* Enveloppe budgétaire : 20\s000,00 €\.$/);
   // Tableau équivalent : replié, puis ouvert.
   const table = budget.locator('table');
   await expect(table).toBeHidden();
@@ -190,13 +190,13 @@ test('graphiques du budget, du tableau de bord et du portefeuille : à la demand
   await canvas.hover({ position: { x: 120, y: 120 } });
   await expect(budgetTip).toBeVisible();
   await expect(budgetTip).toContainText('Matériel');
-  await expect(budgetTip).toContainText(/Montant prévu\s*10\s000 €/);
-  await expect(budgetTip).toContainText(/Montant commandé\s*12\s500 €/);
+  await expect(budgetTip).toContainText(/Montant prévu\s*10\s000,00 €/);
+  await expect(budgetTip).toContainText(/Montant commandé\s*12\s500,00 €/);
   const canvasWidth = (await canvas.boundingBox())!.width;
   await canvas.hover({ position: { x: Math.round(canvasWidth * 0.75), y: 120 } });
   await expect(budgetTip).toBeVisible();
   await expect(budgetTip).toContainText(HOSTILE); // libellé en clair : échappé, pas interprété
-  await expect(budgetTip).toContainText(/Montant prévu\s*3\s000 €/);
+  await expect(budgetTip).toContainText(/Montant prévu\s*3\s000,00 €/);
   expect(await page.locator('img[src="x"]').count(), 'aucun élément créé par la catégorie hostile').toBe(0);
   await expect(page.locator('[data-finance="par-categorie"]')).toContainText(HOSTILE);
 
@@ -249,7 +249,7 @@ test('graphiques du budget, du tableau de bord et du portefeuille : à la demand
   await ready(cockpit);
   await expect(cockpit.locator('.chart-canvas svg')).toContainText('13');
   await expect(page.locator('.cockpit-figures [data-measure="planned"]')).toContainText('13');
-  await expect(cockpit.locator('[data-chart-description]')).toHaveText(/^Totaux du budget : 4 montants\. Montant prévu : 13\s000 €\. Montant commandé : 12\s500 €\. Montant payé : 0 €\. Enveloppe budgétaire : 20\s000 €\.$/);
+  await expect(cockpit.locator('[data-chart-description]')).toHaveText(/^Totaux du budget : 4 montants\. Montant prévu : 13\s000,00 €\. Montant commandé : 12\s500,00 €\. Montant payé : 0,00 €\. Enveloppe budgétaire : 20\s000,00 €\.$/);
   await deplierDetailTableauDeBord(page); // ERG-11 (audit du 21/12) : encarts des modules sous « Voir le détail »
   await cockpit.getByText('Voir les données du graphique').click();
   await expect(cockpit.locator('table')).toContainText('Enveloppe budgétaire');

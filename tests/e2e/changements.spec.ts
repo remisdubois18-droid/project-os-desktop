@@ -96,7 +96,7 @@ test('impacts réglés dans le Studio, demande approuvée à la main, cumul et �
     await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
     await expect(cumul.locator('[data-total="approuve-delai"] [data-value]')).toHaveText('+14 jours de travail');
     // Étape 4 : devise du budget (« € » par défaut, demande 4 réglée).
-    await expect(cumul.locator('[data-total="approuve-cout"] [data-value]')).toHaveText('+2\u00a0500 €');
+    await expect(cumul.locator('[data-total="approuve-cout"] [data-value]')).toHaveText('+2\u00a0500,00 €');
     await expect(cumul.locator('[data-total="attente-delai"] [data-value]')).toHaveText('0 jour de travail');
     await expect(page.locator('tr[data-change-ref="C-1"]')).toHaveAttribute('data-status', 'approved');
 

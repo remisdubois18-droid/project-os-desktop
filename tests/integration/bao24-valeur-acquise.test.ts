@@ -219,7 +219,7 @@ describe('BAO-24 étape 2a — `finance.earnedValue` : cas chiffré de la fiche,
     expect(s.estimateAtCompletion).toBe(8228.57);
     // Le réalisé valorisé d'une tâche n'est jamais dit « payé ».
     expect(s.excluded).toEqual([
-      { kind: 'task', reason: 'cancelled', count: 1, countedActual: 500, uncountedActual: 0, text: '1 tâche annulée : hors de la valeur acquise ; réalisé valorisé compté au coût réel : 500.' },
+      { kind: 'task', reason: 'cancelled', count: 1, countedActual: 500, uncountedActual: 0, text: '1 tâche annulée : hors de la valeur acquise ; réalisé valorisé compté au coût réel : 500,00.' },
     ]);
     expect(s.periods.find((p) => p.key === '2026-02')).toMatchObject({ actual: 2000, actualCumulative: 3100 });
     // Daté après la date d'état : hors du coût réel (1 100 = le seul temps de T1 du 30/01). La source S1 ne rend que les jours
@@ -237,7 +237,7 @@ describe('BAO-24 étape 2a — `finance.earnedValue` : cas chiffré de la fiche,
     expect([s.plannedValue, s.earnedValue, s.budgetAtCompletion]).toEqual([5000, 3500, 6000]);
     expect(s.actualCost).toBe(4800);
     expect(s.excluded).toEqual([
-      { kind: 'task', reason: 'noCost', count: 1, countedActual: 500, uncountedActual: 0, text: '1 tâche sans coût budgété : hors de la valeur acquise ; réalisé valorisé compté au coût réel : 500.' },
+      { kind: 'task', reason: 'noCost', count: 1, countedActual: 500, uncountedActual: 0, text: '1 tâche sans coût budgété : hors de la valeur acquise ; réalisé valorisé compté au coût réel : 500,00.' },
     ]);
   }, 60_000);
 

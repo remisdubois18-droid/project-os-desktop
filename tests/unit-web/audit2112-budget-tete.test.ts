@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { FieldValues, Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { computeBudget, formatAmount, resolveFinanceConfig, withRecommendedFinance } from '../../src/core/finance';
+import { computeBudget, formatMoney, resolveFinanceConfig, withRecommendedFinance } from '../../src/core/finance';
 import { simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
 import { budgetHeadline, BudgetHeadlineLine, BudgetOutlookYears } from '../../src/renderer/features/finance/BudgetOutlookSection';
 
@@ -15,7 +15,7 @@ const def: MethodDefinition = withRecommendedFinance({ ...simpleMethod, key: 'te
 const line = (ref: string, fields: FieldValues): Item =>
   ({ id: `id-${ref}`, projectId: 'p', typeKey: 'ligne_budgetaire', ref, title: `Objet ${ref}`, state: 'demande', fields, provenance: { kind: 'manual' }, rev: 1, createdAt: '2026-01-01T00:00:00Z', createdBy: 't', updatedAt: '2026-01-01T00:00:00Z', updatedBy: 't', deletedAt: null }) as unknown as Item;
 const strip = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); // balise remplacée par une espace : rien ne se recolle
-const eur = (n: number) => `${formatAmount(n)} €`.replace(/\s+/g, ' ');
+const eur = (n: number) => `${formatMoney(n)} €`.replace(/\s+/g, ' ');
 
 describe('NOV-12 — phrase de tête du budget', () => {
   it('une ligne de 24 000 € prévus, enveloppe 30 000 € : enveloppe, montants, reste disponible = enveloppe − engagé', () => {

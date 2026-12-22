@@ -16,7 +16,7 @@ import type { PrintDocument } from '../../src/core/documents/print-html';
 import { printHtml } from '../../src/core/documents/print-html';
 import { amountFormatCode, printWorkbook, type PrintWorkbookTyped } from '../../src/core/documents/print-workbook';
 import { budgetExportDocument, hasLineDates, outlookColumns } from '../../src/core/finance/budget-export';
-import { formatAmount } from '../../src/core/finance/format';
+import { formatMoney } from '../../src/core/finance/format';
 import { dateStyles, readSheet } from '../../src/core/imports/xlsx';
 
 const partOf = (parts: { name: string; text: string }[], name: string) => parts.find((p) => p.name === name)!.text;
@@ -58,8 +58,8 @@ const tinyDoc = (): PrintDocument => ({
       heading: 'Lignes',
       columns: ['Objet', 'Date', 'Prévu', 'Part'],
       rows: [
-        ['=1+1', '12/03/2027', '1 500,5 €', '25 %'],
-        ['Licences', '—', '2 000 €', '—'],
+        ['=1+1', '12/03/2027', '1 500,50 €', '25 %'],
+        ['Licences', '—', '2 000,00 €', '—'],
       ],
     },
   ],
@@ -290,7 +290,7 @@ describe('BAO-8 — document du budget (un seul pour le PDF et le classeur)', ()
     const planned = t.columns.indexOf('Prévu');
     const date = t.columns.indexOf('Date');
     const title = t.columns.indexOf('Objet');
-    expect(t.rows[0]![planned]).toBe(`${formatAmount(1500)} €`);
+    expect(t.rows[0]![planned]).toBe(`${formatMoney(1500)} €`);
     expect(typed.tables[i]![0]![planned]).toEqual({ kind: 'amount', value: 1500 });
     expect(t.rows[0]![date]).toBe('12/03/2027');
     expect(typed.tables[i]![0]![date]).toEqual({ kind: 'date', value: '2027-03-12' });
@@ -323,7 +323,7 @@ describe('BAO-8 — document du budget (un seul pour le PDF et le classeur)', ()
         r.forEach((cell, ci) => {
           const v = typed.tables[ti]![ri]![ci];
           if (/^−?[\d\u00a0]+(,\d+)? €$/.test(cell)) expect(v, `${t.heading} ${ri}:${ci} « ${cell} »`).toMatchObject({ kind: 'amount' });
-          if (v?.kind === 'amount') expect(cell).toBe(`${formatAmount(v.value)} €`);
+          if (v?.kind === 'amount') expect(cell).toBe(`${formatMoney(v.value)} €`);
           if (v === null) expect(cell).not.toMatch(/ €$/);
         });
       });
@@ -346,7 +346,7 @@ describe('BAO-8 — document du budget (un seul pour le PDF et le classeur)', ()
   it('PDF : le même document (texte mis en forme), « =1+1 » échappé en texte', () => {
     const { doc } = budgetExportDocument(input);
     const html = printHtml(doc);
-    expect(html).toContain(`${formatAmount(3500.5)} €`);
+    expect(html).toContain(`${formatMoney(3500.5)} €`);
     expect(html).toContain('=1+1');
   });
 

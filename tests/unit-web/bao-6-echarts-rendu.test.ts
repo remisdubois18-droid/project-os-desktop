@@ -41,7 +41,7 @@ describe('rendu SVG réel (mode serveur d’ECharts 6.1.0)', () => {
     expect(out).toContain('Matériel');
     expect(out).toContain('Prévu');
     expect(out).toContain('Engagé');
-    expect(out).toContain('Enveloppe : 20\u00a0000 EUR');
+    expect(out).toContain('Enveloppe : 20\u00a0000,00 EUR');
   });
   it('aucune description générée par ECharts (« C’est une carte… »)', () => {
     expect(out).not.toMatch(/aria-label/);
@@ -58,11 +58,11 @@ describe('rendu SVG réel (mode serveur d’ECharts 6.1.0)', () => {
     expect(allFilled - withNull).toBe(2);
   });
   it('relance 1 : libellé du repère `{a} {b}` affiché tel quel (formatter fonction)', () => {
-    expect(svg({ ...base, marker: { label: '{a} {b}', value: 20000 } })).toContain('{a} {b} : 20\u00a0000 EUR');
+    expect(svg({ ...base, marker: { label: '{a} {b}', value: 20000 } })).toContain('{a} {b} : 20\u00a0000,00 EUR');
   });
   it('relance 1 : montant négatif (avoir) : l’axe descend sous 0', () => {
     const neg = svg({ ...base, series: [{ key: 'planned', label: 'Prévu', tone: 'planned', values: [12000, -3000, null] }] });
-    expect(neg).toMatch(/−\d[\d\u00a0]* EUR/);
+    expect(neg).toMatch(/−\d[\d\u00a0]*,\d{2} EUR/);
   });
   it('motifs (decal) présents pour la deuxième série', () => {
     expect(out).toMatch(/<pattern/);

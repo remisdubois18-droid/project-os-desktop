@@ -19,7 +19,7 @@ import type { MethodDefinition } from '../contracts/method';
 import { isIsoDate } from '../domain/dates';
 import { findState, findType, findWorkflow } from '../domain/method-model';
 import { plural } from '../domain/text';
-import { formatAmount, roundAmount } from '../finance/format';
+import { formatMoney, roundAmount } from '../finance/format';
 import { procurementCurrency } from './compute';
 
 export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementConfigState, items: Item[]): ProcurementBudgetFeed {
@@ -75,10 +75,10 @@ export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementC
     const paidText =
       invoices.length > 0 && e.unknown === invoices.length
         ? 'non connu'
-        : `${formatAmount(paid)} ${currency}${e.unknown ? ` ; ${plural(e.unknown, 'facture d’un type sans date de paiement', 'factures d’un type sans date de paiement')}` : ''}`;
+        : `${formatMoney(paid)} ${currency}${e.unknown ? ` ; ${plural(e.unknown, 'facture d’un type sans date de paiement', 'factures d’un type sans date de paiement')}` : ''}`;
     const parts = [
       `Commandé selon les pièces : ${plural(orders.length, 'commande non annulée liée', 'commandes non annulées liées')}`,
-      `facturé selon les pièces : ${formatAmount(actual)} ${currency} (${plural(invoices.length, 'facture non annulée liée', 'factures non annulées liées')}), dont payé : ${paidText}`,
+      `facturé selon les pièces : ${formatMoney(actual)} ${currency} (${plural(invoices.length, 'facture non annulée liée', 'factures non annulées liées')}), dont payé : ${paidText}`,
       `champ lu : « ${[...e.labels].join(' / ')} »`,
     ];
     if (e.empty) parts.push(`${plural(e.empty, 'pièce sans montant comptée', 'pièces sans montant comptées')} pour 0`);

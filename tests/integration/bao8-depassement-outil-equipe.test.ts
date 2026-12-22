@@ -17,7 +17,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { copyRecipe } from '../../src/core/domain/card-copy';
 import { planProjectCopy } from '../../src/core/domain/project-copy';
 import { findType } from '../../src/core/domain/method-model';
-import { formatAmount } from '../../src/core/finance/format';
+import { formatMoney } from '../../src/core/finance/format';
 import { readSheet } from '../../src/core/imports/xlsx';
 import { writeFileSync } from 'node:fs';
 import type { HistoryEvent, MethodVersionRecord } from '../../src/core/contracts/entities';
@@ -39,7 +39,7 @@ afterEach(() => {
 const T = BUDGET_LINE_TOOL_FIELDS;
 const TOOL_KEYS = Object.values(T);
 const TODAY = '2026-11-24';
-const money = (n: number) => `${formatAmount(n)} €`;
+const money = (n: number) => `${formatMoney(n)} €`;
 const CAUSE = 'Cause-secrete-QZ71 : licences ajoutées';
 
 /** Méthode d'exemple ; second type « Frais », même forme ; `required` : cause obligatoire sur les lignes. */
