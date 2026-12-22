@@ -33,7 +33,7 @@ function sources(dir: string): string[] {
 
 /** Un geste : son fichier, le titre de la fenêtre, le bouton du geste et le bouton qui ne fait rien. */
 const GESTES: { geste: string; fichier: string; titre: string; confirmer: string; garder: string }[] = [
-  { geste: 'revenir sur une migration', fichier: 'features/projects/MigrationPanel.tsx', titre: 'Annuler la migration ?', confirmer: 'Annuler la migration', garder: 'Garder' },
+  { geste: 'revenir sur une migration', fichier: 'features/projects/MigrationPanel.tsx', titre: 'Annuler le changement de version ?', confirmer: 'Annuler le changement de version', garder: 'Garder' },
   { geste: 'supprimer un élément', fichier: 'features/projects/ItemEditor.tsx', titre: 'Supprimer cet élément ?', confirmer: 'Supprimer l’élément', garder: 'Garder l’élément' },
   { geste: 'quitter l’étape des éléments de départ', fichier: 'features/projects/NewProjectWizard.tsx', titre: 'Quitter sans créer les éléments de départ ?', confirmer: 'Quitter sans créer', garder: 'Rester ici' },
   { geste: 'changer de méthode à la création', fichier: 'features/projects/NewProjectWizard.tsx', titre: 'Changer de méthode ?', confirmer: 'Changer de méthode', garder: 'Garder la méthode' },
@@ -78,13 +78,13 @@ describe('W4-4 — chaque geste confirme dans la fenêtre de l’application', (
 
 describe('W4-4 — la fenêtre de confirmation', () => {
   const html = renderToStaticMarkup(
-    ConfirmDialog({ request: { title: 'Annuler la migration ?', message: 'Revenir à la version 1 ?', confirmLabel: 'Annuler la migration', cancelLabel: 'Garder' }, onConfirm: () => undefined, onCancel: () => undefined }),
+    ConfirmDialog({ request: { title: 'Annuler le changement de version ?', message: 'Revenir à la version 1 ?', confirmLabel: 'Annuler le changement de version', cancelLabel: 'Garder' }, onConfirm: () => undefined, onCancel: () => undefined }),
   );
   it('est un dialogue modal nommé par son titre, avec deux boutons en français', () => {
     expect(html).toContain('role="dialog"');
     expect(html).toContain('aria-modal="true"');
-    expect(html).toContain('>Annuler la migration ?</h2>');
-    expect(html).toMatch(/<button[^>]*btn-danger[^>]*>Annuler la migration<\/button>/);
+    expect(html).toContain('>Annuler le changement de version ?</h2>');
+    expect(html).toMatch(/<button[^>]*btn-danger[^>]*>Annuler le changement de version<\/button>/);
     expect(html).toMatch(/<button[^>]*data-autofocus[^>]*>Garder<\/button>/);
     expect(html).not.toMatch(/\b(OK|Cancel)\b/);
   });

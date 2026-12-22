@@ -19,7 +19,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PosError } from '../../src/core/contracts/errors';
 import { AppVaultSecretStore } from '../../src/backend/app/vault';
-import { POSENC_LIMITS, PosencReader, decryptPayload, encryptPayload, peekPosencHeader } from '../../src/backend/modules/backup/crypto';
+import { DAMAGED_FILE_MESSAGE, POSENC_LIMITS, PosencReader, decryptPayload, encryptPayload, peekPosencHeader } from '../../src/backend/modules/backup/crypto';
 import { FileZipSource, StreamZipReader, StreamZipWriter } from '../../src/backend/modules/backup/stream-zip';
 
 const PW = 'mot-de-passe-de-test';
@@ -222,7 +222,8 @@ describe('fuzz POSENC (a) : troncature à chaque offset borné', () => {
     const p = file(joinPosenc(line, blocks.slice(0, 2)));
     // Trame auto-cohérente (ouvre) mais le bloc 1 n'a pas été scellé « dernier » : la lecture échoue.
     const e = expectPosError(() => openAndReadAll(p), 'préfixe tronqué à frontière de bloc', ['VALIDATION']);
-    expect(e.message).toBe('Mot de passe incorrect ou fichier modifié/endommagé.');
+    // Le bloc 0 s'ouvre : la clé est juste, le fichier est abîmé (FSE-04).
+    expect(e.message).toBe(DAMAGED_FILE_MESSAGE);
   });
 });
 
@@ -625,15 +626,15 @@ describe('fuzz stream-zip sur source POSENC (f)', () => {
 /* ================================================================== (g) oracle : uniformité des erreurs et coût KDF */
 
 describe('fuzz POSENC (g) : oracle et coût de dérivation', () => {
-  it('mauvais mot de passe ≡ corruption ≡ troncature : même code et même message', () => {
+  it('mauvais mot de passe : message dédié ; corruption d’un bloc et troncature : fichier abîmé (FSE-04), même code', () => {
     const buf = craftPosenc({ password: PW, plaintext: filled(80), chunkBytes: 64 });
     const wrongPw = expectPosError(() => openAndReadAll(file(buf), 'mauvais-mot-de-passe'), 'mauvais mot de passe', ['VALIDATION']);
     const corrupt = Buffer.from(buf);
     corrupt[corrupt.length - 1] = corrupt[corrupt.length - 1]! ^ 0x80;
     const corruptErr = expectPosError(() => openAndReadAll(file(corrupt)), 'corps corrompu', ['VALIDATION']);
     const truncErr = expectPosError(() => openAndReadAll(file(buf.subarray(0, buf.length - 3))), 'troncature', ['VALIDATION']);
-    expect(wrongPw.message).toBe(corruptErr.message);
-    expect(corruptErr.message).toBe(truncErr.message);
+    expect(corruptErr.message).toBe(DAMAGED_FILE_MESSAGE);
+    expect(truncErr.message).toBe(DAMAGED_FILE_MESSAGE);
     expect(wrongPw.message).toBe('Mot de passe incorrect ou fichier modifié/endommagé.');
   });
 
