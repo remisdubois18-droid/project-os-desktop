@@ -3,9 +3,10 @@
  *
  * L'ordre compte : relever les champs, quitter le champ actif (certains n'enregistrent qu'à la sortie), attendre les appels en
  * cours, enregistrer ce qui sait s'enregistrer (`LockChoice`), écrire les copies de secours des réunions, puis garder tout le reste
- * dans **une** copie de la base chiffrée (`ui.keepUnsaved`). Une saisie connue qu'on ne sait pas garder : réponse `failed`, l'espace
+ * dans la base chiffrée (`ui.keepUnsaved`), une copie par fiche (V-13). Une saisie connue qu'on ne sait pas garder : réponse `failed`, l'espace
  * reste ouvert et l'écran le dit. Rien n'est créé ni envoyé à la place de la personne.
  */
+import type { UnsavedAboutRef } from '../../core/contracts/api/ui';
 import { call, onAppEvent, watchCalls } from '../api/client';
 import { runBeforeClose } from './before-close';
 import { guardsForLock, presenterRefusesLock, type DirtyGuard } from './leave-guard';
@@ -37,21 +38,32 @@ export interface ShelterSteps {
   /** Attend que l'écran soit au calme (rendu fait, plus d'appel en cours) ; faux s'il ne l'est pas à temps. */
   quiet: () => Promise<boolean>;
   flush: () => Promise<void>;
-  keep: (fields: KeptField[]) => Promise<string>;
+  /** Garde les saisies d'une même fiche (`null` : page sans fiche) ; rend la copie écrite. */
+  keep: (fields: KeptField[], about: UnsavedAboutRef | null) => Promise<string>;
 }
 
 export interface Sheltered {
   answer: ShelterAnswer;
-  /** Copie écrite, à retirer si l'espace finalement ne se verrouille pas ; `null` : rien à garder. */
-  copyId: string | null;
+  /** Copies écrites, à retirer si l'espace finalement ne se verrouille pas ; une par fiche, vide s'il n'y a rien à garder. */
+  copyIds: readonly string[];
   /** Vrai si un champ relevé a disparu de l'écran : la copie est alors la seule trace, elle reste. */
   onlyTrace: boolean;
-  /** Saisies de la copie. */
+  /** Saisies des copies. */
   keys: readonly object[];
 }
 
 const saves = (g: DirtyGuard): boolean => g.onLock === 'save';
-const result = (answer: ShelterAnswer, copyId: string | null = null, onlyTrace = false, keys: readonly object[] = []): Sheltered => ({ answer, copyId, onlyTrace, keys });
+const result = (answer: ShelterAnswer, copyIds: readonly string[] = [], onlyTrace = false, keys: readonly object[] = []): Sheltered => ({ answer, copyIds, onlyTrace, keys });
+
+/** Saisies rangées par fiche, dans l'ordre où elles ont été relevées. */
+function byRecord(all: readonly Snapshot[]): Snapshot[][] {
+  const groups = new Map<string, Snapshot[]>();
+  for (const x of all) {
+    const id = x.about ? `${x.about.kind}:${x.about.id}` : '';
+    groups.set(id, [...(groups.get(id) ?? []), x]);
+  }
+  return [...groups.values()];
+}
 
 export async function shelterTyping(s: ShelterSteps): Promise<Sheltered> {
   if (s.refuses()) return result('failed');
@@ -79,12 +91,17 @@ export async function shelterTyping(s: ShelterSteps): Promise<Sheltered> {
   // Relevé avant la sortie du champ, plus là ensuite et pas enregistré : l'éditeur s'est refermé en l'abandonnant.
   const lost: Snapshot[] = before.filter((x) => !seen.has(x.key) && !s.ledger.isKept(x.key) && !s.ledger.isConnected(x.key));
   const all = [...after, ...lost];
-  const fields = all.flatMap((x) => x.fields);
-  if (fields.length === 0) return result('ok');
+  const ids: string[] = [];
+  const kept: Snapshot[] = [];
+  const done = (answer: ShelterAnswer): Sheltered => result(answer, ids, kept.some((x) => !s.ledger.isConnected(x.key)), kept.map((x) => x.key));
   try {
-    return result('ok', await s.keep(fields), all.some((x) => !s.ledger.isConnected(x.key)), all.map((x) => x.key));
+    for (const group of byRecord(all)) {
+      ids.push(await s.keep(group.flatMap((x) => x.fields), group[0]!.about));
+      kept.push(...group);
+    }
+    return done('ok');
   } catch {
-    return result('failed');
+    return done('failed');
   }
 }
 
@@ -231,7 +248,17 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
     };
     return (await Promise.race([settled().catch(() => 'late' as const), late])) === 'calm';
   };
-  const discard = (id: string): void => void call('ui.discardUnsaved', { id }).catch(() => undefined);
+  /** L'espace reste ouvert : les copies faites ne servent plus, sauf si une partie de la saisie n'est plus à l'écran. */
+  const release = (d: Sheltered): void => {
+    if (d.copyIds.length === 0) return;
+    if (!d.onlyTrace) {
+      for (const id of d.copyIds) void call('ui.discardUnsaved', { id }).catch(() => undefined);
+      return;
+    }
+    // Les copies restent, le bandeau les montre tout de suite.
+    ledger.copied(d.keys);
+    copyListeners.forEach((l) => l());
+  };
 
   const run = async (): Promise<ShelterAnswer> => {
     const mine = ++turn;
@@ -253,7 +280,7 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
       },
       quiet,
       flush: runBeforeClose,
-      keep: async (fields) => (await call('ui.keepUnsaved', { place: at.name, route: at.route, projectId: at.projectId, fields })).id,
+      keep: async (fields, about) => (await call('ui.keepUnsaved', { place: at.name, route: at.route, projectId: at.projectId, about, fields })).id,
     };
     const work = shelterTyping(steps).catch(() => result('failed'));
     const done = await Promise.race([work, pause(SHELTER_TIMEOUT_MS).then(() => null)]);
@@ -262,8 +289,9 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
       last = done;
       return 'ok';
     }
-    // Trop long : la copie qui arriverait encore ne sert plus, la saisie est toujours à l'écran.
-    if (!done) void work.then((late) => late.copyId && !late.onlyTrace && discard(late.copyId));
+    // Refusé, ou trop long : une copie déjà faite, ou qui arriverait encore, ne sert plus.
+    if (done) release(done);
+    else void work.then(release);
     unveil();
     // Trop long ou écran occupé : à refaire ; le processus principal renonce après quelques essais et le fait dire.
     if (!done || done.answer === 'busy') return 'busy';
@@ -277,13 +305,7 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
     off.push(
       bridge.onRefused((why) => {
         unveil();
-        // Espace resté ouvert, saisie toujours à l'écran : la copie ferait double emploi.
-        if (last?.copyId && !last.onlyTrace) discard(last.copyId);
-        // Une partie n'est plus à l'écran : la copie reste, le bandeau la montre tout de suite.
-        if (last?.copyId && last.onlyTrace) {
-          ledger.copied(last.keys);
-          copyListeners.forEach((l) => l());
-        }
+        if (last) release(last);
         last = null;
         if (why === 'failed') setNotice(notice ?? place().name);
       }),
