@@ -12,3 +12,6 @@
 .people-proposals h3 { margin: 0 0 4px; }
 .people-proposals ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
 .people-keep { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; margin: 0 0 10px; display: grid; gap: 6px; }
+.people-everything { max-height: 45vh; overflow: auto; margin: 10px 0; }
+.people-everything ul { margin: 6px 0 12px; padding-left: 1.2rem; display: grid; gap: 6px; }
+.people-everything li { overflow-wrap: anywhere; }

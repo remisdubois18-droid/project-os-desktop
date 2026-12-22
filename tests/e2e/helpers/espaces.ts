@@ -44,6 +44,7 @@ const PARTIE_DE: Readonly<Record<string, Partie>> = {
   'Sauvegarde et restauration': 'Paramètres',
   'Mises à jour': 'Paramètres',
   'Coffre à mots de passe': 'Paramètres',
+  'Durées de conservation': 'Paramètres',
   Journal: 'Paramètres',
 };
 

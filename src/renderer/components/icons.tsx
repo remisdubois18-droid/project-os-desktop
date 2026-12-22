@@ -83,6 +83,8 @@ const MENU_ICONS: Record<string, LucideIcon> = {
   sync: RefreshCw,
   hosting: Server,
   journal: History,
+  // FDP-09 (D-469) : « Durées de conservation ».
+  conservation: CalendarClock,
   backup: ArchiveRestore,
   // D-375 : rubriques qui avaient le repli neutre (un rond vide dans le menu, lu comme un oubli).
   people: Contact,
