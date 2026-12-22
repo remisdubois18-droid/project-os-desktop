@@ -106,7 +106,7 @@ test('assistant : actions et documents, étapes avec blocage, calendrier → bro
 
   // L'éditeur actuel s'ouvre sur le brouillon : zéro erreur, bandeau « mode expert », types, étapes et vues attendus.
   await expect(page.getByRole('heading', { name: /Suivi des travaux v1\.0\.0/ })).toBeVisible();
-  await expect(page.getByText('Votre méthode « Suivi des travaux » est prête, en brouillon : essayez-la, puis publiez-la quand elle vous convient.')).toBeVisible();
+  await expect(page.getByText('Brouillon créé : rien n’est publié. Essayez votre méthode « Suivi des travaux », puis publiez-la quand elle vous convient.')).toBeVisible();
   await ouvrirReglagesDetailles(page);
   await expect(page.locator('[data-settings-lead]')).toContainText('Tout ce que la méthode contient se modifie ici, partie par partie.');
   await expect(page.getByText('Validation : aucune erreur bloquante. Simulation : aucune alerte')).toBeVisible();

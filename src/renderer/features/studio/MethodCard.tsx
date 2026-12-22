@@ -1,13 +1,14 @@
 /**
- * Carte d'une méthode dans la galerie (SM-12, E01) : nom, lignes, actions de la version décrite, « Plus ▾ ». Les textes, les
+ * Carte d'une méthode dans la galerie (SM-12, E01) : nom, lignes, actions de la version décrite, « Plus ». Les textes, les
  * noms accessibles et le choix des actions viennent de `core/studio/gallery.ts`. Aucun nom court de méthode n'est rendu, ni en texte ni en attribut.
  *
- * Clavier : « Plus ▾ » s'ouvre à Entrée ou Espace et pose le focus sur sa première entrée ; Échap le ferme et rend le focus à
- * « Plus ▾ » ; une entrée activée rend d'abord le focus à « Plus ▾ », pour qu'une fenêtre refermée l'y ramène.
+ * Clavier : « Plus » s'ouvre à Entrée ou Espace et pose le focus sur sa première entrée ; Échap le ferme et rend le focus à
+ * « Plus » ; une entrée activée rend d'abord le focus à « Plus », pour qu'une fenêtre refermée l'y ramène.
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { GALLERY, type CardAction, type GalleryCard } from '../../../core/studio/gallery';
 import { Badge, Button } from '../../components/ui';
+import { Sign } from '../../components/icons';
 
 export function MethodCard({
   card,
@@ -83,7 +84,7 @@ export function MethodCard({
           ))}
           {menu.length > 0 && (
             <button type="button" className="btn btn-secondary btn-sm" ref={moreRef} aria-expanded={open} aria-label={card.moreName} data-gallery-focus={`more:${token}`} onClick={() => setOpen((o) => !o)}>
-              {GALLERY.more}
+              {GALLERY.more} <Sign kind="open" />
             </button>
           )}
           {open && (

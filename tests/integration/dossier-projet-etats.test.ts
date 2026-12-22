@@ -10,7 +10,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { projectFolderService } from '../../src/backend/modules/projectfolder';
 import { PROBE_HOOKS } from '../../src/backend/modules/projectfolder/probe';
 import { SHARED_FOLDER_RULES } from '../../src/backend/modules/projectfolder/shared-folder-rules';
-import { PROJECT_FOLDER_MARKER, type ProjectFolderMarker } from '../../src/core/contracts/project-folder';
+import { PROJECT_FOLDER_DIRS, PROJECT_FOLDER_MARKER, type ProjectFolderMarker } from '../../src/core/contracts/project-folder';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -42,15 +42,9 @@ const dir = (name: string) => {
   mkdirSync(path, { recursive: true });
   return path;
 };
-/** Ce que fera le déplacement des documents (demande B) : préparer le dossier, puis l'inscrire dans sa transaction. */
-const attach = async (id: string, folder: string) => {
-  const s = app.requireSession();
-  const svc = projectFolderService(s);
-  const prepared = await svc.prepare(id, folder);
-  s.tx(() => svc.register(prepared));
-  return svc.state(id);
-};
+const attach = (id: string, folder: string) => app.call('projectfolder.move', { projectId: id, folderPath: folder });
 const state = (projectId = project) => app.call('projectfolder.state', { projectId });
+const retry = () => app.call('projectfolder.state', { projectId: project, retry: true });
 const check = (folderPath: string, projectId = project) => app.call('projectfolder.check', { projectId, folderPath });
 const relocate = (folderPath: string, projectId = project, takeOver?: boolean) => app.call('projectfolder.relocate', { projectId, folderPath, ...(takeOver ? { takeOver } : {}) });
 const markerOf = (folder: string) => JSON.parse(readFileSync(join(folder, PROJECT_FOLDER_MARKER), 'utf8')) as ProjectFolderMarker;
@@ -148,14 +142,15 @@ describe('choix du dossier', () => {
     await expect(check(dir('autre-espace/files'))).rejects.toMatchObject(refused('insideWorkspace'));
   });
 
-  it('deux projets préparés en même temps dans des dossiers qui se recoupent : le second n’est pas inscrit', async () => {
-    const s = app.requireSession();
-    const svc = projectFolderService(s);
-    const b = await svc.prepare(other, dir('X/sous'));
-    const a = await svc.prepare(project, dir('X'));
-    s.tx(() => svc.register(a));
-    expect(() => s.tx(() => svc.register(b))).toThrow(/recoupe/);
-    expect(await state(other)).toMatchObject({ status: 'workspace' });
+  it('deux projets déplacés en même temps dans des dossiers qui se recoupent : un seul est rangé, l’autre peut annuler', async () => {
+    const [inner, outer] = [dir('X/sous'), dir('X')];
+    const done = await Promise.allSettled([attach(other, inner), attach(project, outer)]);
+    expect(done.map((d) => d.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const loser = done[0]!.status === 'rejected' ? other : project;
+    const s = await state(loser);
+    expect(s.status).toBe('workspace');
+    if (s.move !== null) await app.call('projectfolder.cancel', { projectId: loser });
+    expect((await state(loser)).move).toBeNull();
   });
 
   it('délai dépassé pendant la préparation : rien n’est écrit ensuite, et le message ne prétend pas le contraire', async () => {
@@ -243,17 +238,19 @@ describe('états', () => {
   it('lecture seule : un « .project-os » occupé par un fichier', async () => {
     rmSync(join(folder, '.project-os'), { recursive: true });
     writeFileSync(join(folder, '.project-os'), 'à moi');
-    expect(await state()).toMatchObject({ status: 'readOnly', cause: 'notAFolder' });
+    expect(await retry()).toMatchObject({ status: 'readOnly', cause: 'notAFolder' });
     expect(readFileSync(join(folder, '.project-os'), 'utf8')).toBe('à moi');
   });
 
   // Le compte root écrit partout, et Windows ignore ces droits : cas joué pour un compte ordinaire seulement.
   it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('lecture seule : un dossier protégé', async () => {
-    chmodSync(folder, 0o555);
+    // Un droit retiré à un dossier l'est aussi, sur un serveur de fichiers, à ses sous-dossiers : c'est là que l'application écrit.
+    const all = [folder, ...Object.values(PROJECT_FOLDER_DIRS).map((name) => join(folder, name))];
+    for (const path of all) chmodSync(path, 0o555);
     try {
-      expect(await state()).toMatchObject({ status: 'readOnly', cause: 'noWrite' });
+      expect(await retry()).toMatchObject({ status: 'readOnly', cause: 'noWrite' });
     } finally {
-      chmodSync(folder, 0o755);
+      for (const path of all) chmodSync(path, 0o755);
     }
   });
 
@@ -261,6 +258,7 @@ describe('états', () => {
     await attach(other, dir('Piscine'));
     // L'emplacement réel compte, pas le texte : le dossier muet est joué sur un autre serveur que celui de l'autre projet.
     app.requireSession().db.run('UPDATE project_folders SET real_folder = ? WHERE project_id = ?', '/mnt/serveur-coupe/École', project);
+    await app.call('projectfolder.accept', { projectId: project });
     SHARED_FOLDER_RULES.probeMs = 40;
     let release: () => void = () => undefined;
     PROBE_HOOKS.before = (f) => (f === folder ? new Promise((done) => (release = done)) : Promise.resolve());

@@ -23,6 +23,7 @@ import { assertFolderWritable, resolveDocumentPath, whereMissing, type FolderCha
 import { READ_TOOL_MAX_BYTES } from './package';
 import { readerFor } from './readers';
 import { documentsFolderOf } from '../../workspace/integrity';
+import { projectFoldersOf, type ProjectFilePlace } from '../../workspace/project-folders';
 import { isMinutesTemplate } from '../../../core/documents/minutes-sources';
 import type { MeetingDetail } from '../../../core/contracts/api/meetings';
 import { COPY_PLACE, type DetailsRow, type MountRefusal, type PlaceRefusal, type TemplateRow, type TemplateVersionRow, type VersionRow, copyReads, fileSize, identityOf, isAbsent, readDigest } from './service-support';
@@ -75,8 +76,26 @@ export abstract class DocumentServiceBase {
     return resolveDocumentPath(this.s.db, this.s.info.directory, relative);
   }
 
-  /** Chemin d'un fichier qu'on va écrire : dossier réglé injoignable = écriture refusée, jamais repliée dans l'espace. */
+  /** Place d'une copie de travail rangée dans le dossier de son projet (D-485) ; `null` : elle est avec les autres fichiers. */
+  protected projectPlace(relative: string): ProjectFilePlace | null {
+    return projectFoldersOf(this.s.db)?.placeOf(relative) ?? null;
+  }
+
+  /** Le dossier du projet ne peut pas être lu : le refus à rendre. Rien n'est relu ici (dernier contrôle connu). */
+  protected folderRefusal(projectId: string): PosError | null {
+    return projectFoldersOf(this.s.db)?.unreachable(projectId) ?? null;
+  }
+
+  /**
+   * Chemin d'un fichier qu'on va écrire : dossier réglé injoignable = écriture refusée, jamais repliée dans l'espace. Même règle pour le
+   * dossier d'un projet, qui doit en plus être encore le nôtre à cet instant.
+   */
   protected absWrite(relative: string): string {
+    const place = this.projectPlace(relative);
+    if (place !== null) {
+      projectFoldersOf(this.s.db)!.requireWritable(place.projectId);
+      return place.path;
+    }
     assertFolderWritable(this.s.db);
     return this.abs(relative);
   }
@@ -125,10 +144,14 @@ export abstract class DocumentServiceBase {
   /**
    * Base de la copie de travail de ce poste (C4, §3.4) : la version dont elle vient. Table propre au poste
    * (`document_working_copies`). Avec un « Dossier des documents » réglé, la copie est commune à tous les postes qui le
-   * partagent : la base n'a plus de sens par poste, la comparaison reste faite à la dernière version, comme avant.
+   * partagent : la base n'a plus de sens par poste, la comparaison reste faite à la dernière version, comme avant. Une copie rangée
+   * dans le dossier de son projet n'est servie que par cet Espace de travail : sa base compte toujours.
    */
   protected baseOf(documentId: string): { versionId: string; size: number; sha256: string } | null {
-    if (documentsFolderOf(this.s.db) !== null) return null;
+    if (documentsFolderOf(this.s.db) !== null) {
+      const rel = this.s.db.get<{ path: string }>('SELECT working_path AS path FROM document_details WHERE document_id = ?', documentId)?.path;
+      if (rel === undefined || this.projectPlace(rel) === null) return null;
+    }
     const r = this.s.db.get<{ base_version_id: string; base_sha256: string; base_size: number }>('SELECT base_version_id, base_sha256, base_size FROM document_working_copies WHERE document_id = ?', documentId);
     return r ? { versionId: r.base_version_id, size: Number(r.base_size), sha256: r.base_sha256 } : null;
   }
@@ -672,6 +695,8 @@ export abstract class DocumentServiceBase {
    * service n'écrit jamais un tel nom) ; l'usage du chemin le dira.
    */
   protected refusalOf(relativePath: string, candidate?: string): PlaceRefusal | null {
+    const place = this.projectPlace(relativePath);
+    if (place !== null) return this.projectRefusalOf(place);
     const root = this.abs('files/documents');
     const rel = relative(root, this.abs(relativePath));
     if (rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return null;
@@ -699,6 +724,20 @@ export abstract class DocumentServiceBase {
     const { level } = found;
     if (found.cause !== 'unletteredMount') return { path: level.path, cause: found.cause, mount: null, dev: level.dev, ino: level.ino };
     return { path: level.path, cause: 'unletteredMount', mount: mountOf(level), dev: level.dev, ino: level.ino };
+  }
+
+  /**
+   * Même marche dans le dossier d'un projet : son sous-dossier compris (l'application l'a créé, il n'est jamais un lien), et sans
+   * disque monté à autoriser. Dossier injoignable : rien n'est touché, l'usage du fichier le dira.
+   */
+  private projectRefusalOf(place: ProjectFilePlace): PlaceRefusal | null {
+    if (this.folderRefusal(place.projectId) !== null) return null;
+    const root = lstatSync(place.root, { bigint: true, throwIfNoEntry: false });
+    if (root?.isSymbolicLink()) return { path: place.root, cause: 'link', mount: null, dev: root.dev, ino: root.ino };
+    const found = walkPlaceSync(place.root, relative(place.root, place.path).split(sep), { reads: copyReads(), admits: () => false });
+    if (found === null || found.cause === 'other') return null;
+    const { path, dev, ino } = found.level;
+    return { path, cause: found.cause === 'unletteredMount' ? 'elsewhere' : found.cause, mount: null, dev, ino };
   }
 
   /**

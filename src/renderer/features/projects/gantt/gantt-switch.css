@@ -1,3 +1,4 @@
+@layer ecrans {
 /*
  * Bascule « Frise | Gantt » (BAO-3) : jetons du produit seulement (thèmes clair et sombre). Flottante à droite, sur la ligne du bouton « Filtrer »
  * de la vue qui suit : elle ne coûte aucune ligne (la première ligne de la frise reste visible à 1280×813, essai t8).
@@ -7,7 +8,7 @@
   display: inline-flex;
   gap: 0;
   margin: 0 0 var(--space-1) var(--space-3);
-  font-size: 13px;
+  font-size: var(--size-body);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   overflow: hidden;
@@ -26,9 +27,10 @@
 }
 .gantt-switch-option.is-checked {
   background: var(--primary-soft);
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .gantt-switch-option:focus-within {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
+}
 }

@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Module « history » (écran Journal) — classes préfixées history-audit-. */
 .history-audit-filters {
   display: flex;
@@ -31,7 +32,7 @@
   padding: 8px;
   max-height: 240px;
   overflow: auto;
-  font-size: 0.86rem;
+  font-size: var(--size-small);
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -41,4 +42,5 @@
   align-items: center;
   justify-content: center;
   margin: 12px 0;
+}
 }

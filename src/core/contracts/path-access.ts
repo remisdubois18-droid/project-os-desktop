@@ -57,9 +57,9 @@ const WD = 'writeDir' as const;
  */
 export const DIRECTORY_PURPOSES = {
   /** Dossier des documents de l'espace (réglage, contrôle, ouverture, restauration). */
-  documentsFolder: { access: WD, uses: ['documents.setFolder.folderPath', 'documents.checkFolder.folderPath', 'workspace.open.documentsFolderPath', 'backup.restore.documentsFolderPath'] },
+  documentsFolder: { access: WD, uses: ['documents.setFolder.folderPath', 'documents.checkFolder.folderPath', 'workspace.open.documentsFolderPath', 'workspace.openWithRecovery.documentsFolderPath', 'backup.restore.documentsFolderPath'] },
   /** Dossier propre à un projet (D-485) : contrôle, puis reprise par « Retrouver le dossier… ». */
-  projectFolder: { access: WD, uses: ['projectfolder.check.folderPath', 'projectfolder.relocate.folderPath'] },
+  projectFolder: { access: WD, uses: ['projectfolder.check.folderPath', 'projectfolder.move.folderPath', 'projectfolder.relocate.folderPath'] },
   /** Dossier des copies de l'espace (sauvegarde programmée, copie immédiate). */
   backupDestination: { access: WD, uses: ['backup.scheduleSet.destination', 'backup.create.destination'] },
   /** Dossier de documents existants à importer : lu seulement (relevé du dossier, puis ajout de chaque fichier). */
@@ -168,13 +168,16 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'projectfile.apply': { filePath: R },
   // Dossier propre à un projet (D-485)
   'projectfolder.check': { folderPath: WD },
+  'projectfolder.move': { folderPath: WD },
   'projectfolder.relocate': { folderPath: WD },
+  'projectfolder.findFile': { filePath: R },
   // Fichier d'échange d'une connexion : choisi par la personne (« Parcourir… » ou chemin tapé puis autorisé), puis lu et
   // écrit par la synchronisation, qui est son rôle ; le fichier déjà réglé d'une connexion est reconnu sans question.
   'connectors.inspect': { filePath: R },
   'connectors.create': { filePath: R },
   'connectors.update': { filePath: R },
   'workspace.open': { documentsFolderPath: WD },
+  'workspace.openWithRecovery': { documentsFolderPath: WD },
   'connectors.m365Agenda': { filePath: W },
   'connectors.m365Fetch': { targetPath: W },
   'techlog.export': { path: W },
@@ -195,6 +198,7 @@ export const UNGUARDED_PATH_PARAMS: Readonly<Record<string, string>> = {
   'shell.setUpdateSettings': 'limite : dossier de mise à jour réglé à la main ; l’installateur lu doit porter un avis signé',
   'workspace.create': 'limite : création d’un espace (dossier vide ou nouveau), geste d’entrée de l’accueil',
   'workspace.open.directory': 'limite : ouverture d’un espace, geste d’entrée de l’accueil ; l’espace ouvert devient la zone de confiance',
+  'workspace.openWithRecovery.directory': 'limite : ouverture d’un espace, comme `workspace.open.directory`',
   'workspace.forgetRecent': 'retire un chemin de la liste des espaces récents, aucun fichier lu ni écrit',
   'workspace.allowMount': 'autorisation d’un dossier déjà refusé, donnée explicitement par la personne (D-234)',
   'workspace.forgetMount': 'retire une autorisation, aucun fichier lu ni écrit',

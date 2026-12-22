@@ -1,6 +1,7 @@
 /** Écran « Sauvegarde et restauration » (UC-03) : sauvegarder, vérifier, restaurer, exporter. */
 import { useContext, useEffect, useState } from 'react';
 import type { AutomaticBackup, BackupInfo, BackupInspection, ScheduleRhythmView, ScheduleView } from '../../../core/contracts/api/backup';
+import type { ProjectFolderBackupReport } from '../../../core/contracts/project-folder';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { RETENTION_RULES } from '../../../core/retention/rules';
@@ -426,6 +427,37 @@ export function DeleteAutomaticConfirm({ backup, busy, onCancel, onConfirm }: { 
   );
 }
 
+/** Projets dont la dernière sauvegarde, programmée ou non, n'a pas pris le dossier (D-485). */
+function FoldersNotSaved() {
+  const names = useQuery(async () => {
+    const without = (await call('projectfolder.list')).filter((f) => f.lastBackup?.taken === false).map((f) => f.projectId);
+    if (without.length === 0) return [];
+    return (await call('projects.list', {})).filter((p) => without.includes(p.id)).map((p) => p.name);
+  }, []);
+  if (!names.data?.length) return null;
+  return (
+    <p className="banner banner-warning" role="status">
+      La dernière sauvegarde n’a pas pris les fichiers du dossier de : {names.data.join(', ')}. Rétablissez l’accès au dossier, puis refaites une sauvegarde.
+    </p>
+  );
+}
+
+/** Dossiers de projet (D-485) dont la sauvegarde n'a pas tout pris : chacun est nommé, avec la raison. */
+function BackupFolderNotes({ folders }: { folders: readonly ProjectFolderBackupReport[] }) {
+  const notes = folders.flatMap((f) => [
+    ...(f.taken ? [] : [`${f.name} : les fichiers de son dossier ne sont pas dans cette sauvegarde. ${f.message ?? ''}`.trim()]),
+    ...(f.missing.length > 0 ? [`${f.name} : introuvables dans son dossier, donc pas sauvegardés : ${f.missing.join(', ')}.`] : []),
+  ]);
+  if (notes.length === 0) return null;
+  return (
+    <ul className="banner banner-warning" data-testid="backup-folders-missing">
+      {notes.map((n) => (
+        <li key={n}>{n}</li>
+      ))}
+    </ul>
+  );
+}
+
 /** Résultat de la dernière opération ; après une vérification, « Restaurer cette sauvegarde… » est proposé. */
 export function BackupResult({ result, onRestore }: { result: Result; onRestore: (path: string) => void }) {
   return (
@@ -438,6 +470,7 @@ export function BackupResult({ result, onRestore }: { result: Result; onRestore:
             {formatSize(result.info.size)} · <SummaryLine summary={result.info.summary} />
             {result.info.encrypted ? ' · chiffrée' : ''}
           </p>
+          <BackupFolderNotes folders={result.info.projectFolders ?? []} />
         </>
       )}
       {result.kind === 'inspected' && (
@@ -592,6 +625,7 @@ export function BackupPage() {
       {running && <OperationProgress key={busy ?? progress?.startedAt} label={busy ?? progress?.phase ?? 'Opération en cours'} progress={progress} />}
       <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />
 
+      {!(result?.kind === 'created') && <FoldersNotSaved />}
       {result && <BackupResult result={result} onRestore={(path) => setRestore({ path })} />}
 
       {inspectPending && (

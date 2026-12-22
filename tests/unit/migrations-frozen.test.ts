@@ -430,6 +430,8 @@ const INTEGRATED: Record<string, string> = {
   'retention.0001_rule': 'f33270e2c60a43cac5525c90b73e319aea161276b11a83166edbdbe54bd20be0',
   // D-485 : dossier propre à un projet, propre au poste ; table créée vide, aucune lecture.
   'projectfolder.0001_folders': '0f3f86a24ab2c18aee39c1abca3acdc02106b9bb73b9df225f30535cdf7f6e34',
+  // D-485 : fichiers suivis, déplacements, retraits et trace d'une sauvegarde ; tables créées vides, aucune lecture.
+  'projectfolder.0002_files': 'f11f5e52b7be4cc510752ebe6f9782a3bfabf86b80d91fa4072eb5369d44c9d8',
 };
 
 /**
