@@ -137,7 +137,7 @@ describe('F2 — jamais d’écrasement, doublons, dépôts simultanés', () => 
       },
     }).then(() => null, (x) => x);
     expect(e?.code).toBe('CONFLICT');
-    expect(e.message).toMatch(/enregistrement de ce projet est déjà en cours ou a été interrompu/);
+    expect(e.message).toMatch(/n’a pas été enregistré : un autre fichier porte déjà ce nom .* il n’a pas été remplacé/);
     expect(kit.files()).toHaveLength(1);
     expect(readFileSync(join(kit.reserved, kit.files()[0]!)).equals(planted!)).toBe(true);
     expect(events(kit.paul.app)).toHaveLength(0);
@@ -151,11 +151,11 @@ describe('F2 — jamais d’écrasement, doublons, dépôts simultanés', () => 
     const ok = results.filter((r) => r.status === 'fulfilled') as PromiseFulfilledResult<any>[];
     expect(ok.length).toBeGreaterThanOrEqual(1);
     expect(ok.filter((r) => !r.value.unchanged)).toHaveLength(1);
-    for (const r of results) if (r.status === 'rejected') expect(String((r.reason as Error).message)).toMatch(/déjà en cours ou a été interrompu/);
+    for (const r of results) if (r.status === 'rejected') expect(String((r.reason as Error).message)).toMatch(/un autre fichier porte déjà ce nom/);
     await readProjectFile(join(kit.reserved, kit.files()[0]!), judgeOf(kit.paul)); // relu entier : valide
   });
 
-  it('un temporaire de même nom resté d’un autre dépôt : refus clair, rien n’est écrasé, le temporaire n’est pas retiré', async () => {
+  it('un temporaire resté d’un autre dépôt ne bloque pas celui-ci et n’est pas retiré', async () => {
     kit = await depositKit();
     let temp = '';
     const e = await direct(kit.paul.app, kit.seed.projectId, {
@@ -165,12 +165,11 @@ describe('F2 — jamais d’écrasement, doublons, dépôts simultanés', () => 
         writeFileSync(temp, 'resté d’une fabrication interrompue');
       },
     }).then(() => null, (x) => x);
-    expect(e?.code).toBe('CONFLICT');
-    expect(e.message).toMatch(/enregistrement de ce projet est déjà en cours ou a été interrompu/);
+    expect(e).toBeNull();
     expect(readFileSync(temp, 'utf8')).toBe('resté d’une fabrication interrompue');
     // Nom seul du temporaire : `target` est un chemin absolu, avec des barres obliques inverses sous Windows.
-    expect(kit.files()).toEqual([basename(temp)]);
-    expect(events(kit.paul.app)).toHaveLength(0);
+    expect(kit.files().sort()).toEqual([basename(temp).replace('.project-os-tmp', ''), basename(temp)]);
+    expect(events(kit.paul.app)).toHaveLength(1);
   });
 
   it('en-tête vrai, corps altéré (même taille) sous un autre nom : pas de « unchanged », un nouveau fichier est écrit, l’abîmé reste intact', async () => {

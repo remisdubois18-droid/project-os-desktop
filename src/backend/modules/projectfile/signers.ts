@@ -125,6 +125,7 @@ export function retireSigner(session: WorkspaceSession, fingerprint: string): { 
 import type { Actor } from '../../../core/contracts/entities';
 import type { ProjectSignerRecognized, ProjectSignerSelf, ProjectSignerView } from '../../../core/contracts/api/projectfile';
 import { vaultLockedError, type SecretStore } from '../../app/secrets';
+import { readFromShare } from './from-share';
 import { readProjectFileHeader, fileError } from './read';
 import { ensureOwnSigner, readOwnSigner, verifyHeaderSignature } from './signature';
 
@@ -157,7 +158,7 @@ export function listForApi(session: WorkspaceSession): ProjectSignerView[] {
 export async function recognizeFromFile(session: WorkspaceSession, secrets: SecretStore, path: string, name: unknown): Promise<ProjectSignerRecognized> {
   const label = judgeSignerLabel(name);
   if (label === null) throw nameInvalid();
-  const read = await readProjectFileHeader(path);
+  const read = await readFromShare(session, path, (local) => readProjectFileHeader(local));
   const evidence = verifyHeaderSignature(read.header);
   if (evidence.kind === 'absent') throw fileError('unsigned');
   if (evidence.kind === 'invalid' || read.header.formatVersion < 2) throw fileError('signature_invalid');

@@ -3,11 +3,13 @@
  * responsable : ce fichier ; `entry.ts` (côté partie locale) et `src/main/backend-host.ts` (côté principal) s'y tiennent.
  *
  * Demandes du principal vers la partie locale : `init`, `invoke`, `prepareReopen`, `reopenLast`, `lockReadiness`,
- * `lockWorkspace`, `shutdown`, `settings.patch`, `ext.broker`. Avis du principal : `abortBatch`, `dispose`, `node.out`, `node.exit`, `node.error`.
+ * `lockWorkspace`, `shutdown`, `settings.patch`, `ext.broker`. Avis du principal : `abortBatch`, `dispose`, `node.out`, `node.exit`, `node.error`,
+ * `node.message`.
  *
  * Demandes de la partie locale vers le principal (capacités qui n'existent que là) : `host` (méthodes servies par le
  * principal : dialogues, presse-papiers, notifications…), `print`, `ext.run`. Avis de la partie locale : `mirror`,
- * `data.changed`, `workspace.changed`, `workspace.opening`, `ext.stop`, `ext.pause`, `ext.resume`, `node.fork`, `node.kill`.
+ * `data.changed`, `workspace.changed`, `workspace.opening`, `ext.stop`, `ext.pause`, `ext.resume`, `node.fork`, `node.kill`,
+ * `node.send`.
  */
 import type { IsolationStatus } from '../../core/contracts/api/extensions';
 import type { AppBuild, WorkspaceInfo } from '../../core/contracts/entities';
@@ -99,6 +101,12 @@ export interface NodeForkRequest {
   modulePath: string;
   args: string[];
   options: NodeForkOptions;
+}
+
+/** Message d'un processus Node séparé à la partie locale (`node.message`), ou l'inverse (`node.send`). */
+export interface NodeMessage {
+  id: number;
+  message: unknown;
 }
 
 export type NodeOut = { id: number; stream: 'stdout' | 'stderr'; chunk: Uint8Array };

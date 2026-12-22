@@ -32,9 +32,13 @@ export interface NodeChild {
   readonly pid?: number;
   /** Arrête le processus (sans effet s'il est déjà fini). */
   kill(): void;
+  /** Envoie un message au processus, dans l'ordre (sans effet s'il est déjà fini). */
+  send(message: unknown): void;
   /** `exit` : fin du processus (code, `null` si inconnu) ; `error` : lancement impossible. */
   on(event: 'exit', listener: (code: number | null) => void): this;
   on(event: 'error', listener: (error: Error) => void): this;
+  /** Message envoyé par le processus. */
+  on(event: 'message', listener: (message: unknown) => void): this;
 }
 
 export interface NodeForkOptions {
@@ -100,10 +104,13 @@ export const childProcessHost: NodeProcessHost = {
       env: options.env,
       execArgv: [...(options.execArgv ?? [])],
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+      // Mêmes valeurs que par un processus utilitaire d'Electron : dates, grands entiers, octets.
+      serialization: 'advanced',
     });
     const events = new EventEmitter() as EventEmitter & NodeChild;
     let ended = false;
     child.on('error', (e) => events.emit('error', e));
+    child.on('message', (m) => events.emit('message', m));
     // `close` : sorties entièrement lues (aucune dernière ligne perdue), comme l'hôte d'Electron qui attend ses flux.
     child.on('close', (code) => {
       if (ended) return;
@@ -116,6 +123,9 @@ export const childProcessHost: NodeProcessHost = {
       pid: child.pid,
       kill: () => {
         if (child.exitCode === null && child.signalCode === null) child.kill();
+      },
+      send: (message: unknown) => {
+        if (child.connected) child.send(message as object);
       },
     });
   },
