@@ -138,6 +138,23 @@ test('D-478 : chaque champ s’enregistre seul, se corrige, s’annule et reste 
     // Le Journal, lui, garde chaque écriture.
     const evenements = await api<unknown[]>(page, 'history.list', { entityId: a1.id, limit: 50 });
     expect(evenements.length).toBeGreaterThanOrEqual(8);
+
+    // Entrée dans un champ : la saisie s'enregistre, la fiche reste ouverte. Date à moitié tapée puis Échap : la fiche prévient.
+    await titre.fill('Commander tout le matériel informatique');
+    await titre.press('Enter');
+    await expect(phraseFiche(fiche)).toHaveText(HEURE);
+    await expect(titre).toBeFocused();
+    await titre.fill('Commander le matériel informatique');
+    await attendreEnregistre(fiche);
+    await fiche.locator('#item-f-debut').fill('');
+    await attendreEnregistre(fiche);
+    await fiche.locator('#item-f-debut').focus();
+    await page.keyboard.type('12');
+    await page.keyboard.press('Escape');
+    await expect(quitter).toContainText('Début');
+    await quitter.getByRole('button', { name: 'Continuer la saisie' }).click();
+    await fiche.locator('#item-f-debut').fill('2027-01-04');
+    await attendreEnregistre(fiche);
     await fermerFiche(fiche);
 
     // --- 4. Statut : la saisie en cours part avant, les conditions suivent.
@@ -162,8 +179,10 @@ test('D-478 : chaque champ s’enregistre seul, se corrige, s’annule et reste 
     await api(page, 'items.delete', { id: a1.id, rev: avant.rev });
     await expect(fiche.getByTestId('deleted-item-banner')).toBeVisible();
     await expect(titre).toBeDisabled();
+    const supprime = await lu(page, a1.id);
     await page.keyboard.press('Escape');
     await expect(fiche).toBeHidden();
+    expect((await lu(page, a1.id)).rev).toBe(supprime.rev);
   } finally {
     await app.close();
   }

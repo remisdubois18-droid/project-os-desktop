@@ -4,6 +4,7 @@
  * seulement : le journal enregistré ne change pas, aucun événement n'est retiré. Fonctions pures.
  */
 import type { HistoryEvent } from '../../../core/contracts/entities';
+import { isPurgedEventData } from '../../../core/trash';
 
 /** Écart le plus long entre deux modifications d'une même série. */
 export const SERIES_GAP_MS = 10 * 60_000;
@@ -17,9 +18,10 @@ export interface HistorySeries {
   backToStart: string[];
 }
 
-/** Modification simple des champs d'un élément : pas de geste d'un module (résumé), de lot, ni de parent. */
+/** Modification simple des champs d'un élément : pas de geste d'un module (résumé), de lot, ni de parent ; contenu encore lisible. */
 function plain(ev: HistoryEvent): boolean {
   const summary = (ev.data as { summary?: unknown } | null)?.summary;
+  if (isPurgedEventData(ev.data) || ev.changes.length === 0) return false;
   return ev.entityKind === 'item' && ev.action === 'updated' && !ev.correlationId && !summary && ev.changes.every((c) => c.field !== 'parentId');
 }
 

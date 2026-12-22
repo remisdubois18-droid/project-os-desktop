@@ -120,9 +120,11 @@ interface Draft {
   timer: ReturnType<typeof setTimeout> | null;
 }
 
+type Changes = Map<ItemKey, { before: FieldValue; after: FieldValue }>;
+
 interface UndoStep {
-  visit: number;
-  changes: Map<ItemKey, { before: FieldValue; after: FieldValue }>;
+  visits: Set<number>;
+  changes: Changes;
 }
 
 export interface AutosaveSnapshot {
@@ -138,9 +140,11 @@ export interface AutosaveSnapshot {
   conflicts: readonly EditConflict[];
   /** Dernier envoi en échec sans rapport avec une valeur (disque plein, projet fermé…). */
   failure: ApiError | null;
+  /** Une frappe, bonne à enregistrer, attend encore (champ non quitté) ou est en route. */
+  pending: boolean;
   canUndo: boolean;
   /** Suite du dernier « Annuler la modification », en clair ; `null` dès la saisie suivante. */
-  undone: { labels: string[]; skipped: string[]; saved: boolean } | null;
+  undone: { labels: string[]; skipped: string[]; saved: boolean; refused: string | null } | null;
   /** Augmente quand un champ doit être remonté (texte illisible effacé d'un champ de nombre ou de date). */
   resets: ReadonlyMap<ItemKey, number>;
 }
@@ -171,6 +175,8 @@ export class ItemAutosave {
   private undone: AutosaveSnapshot['undone'] = null;
   private op: Promise<unknown> | null = null;
   private sending = false;
+  /** Champs de l'envoi en cours : ce qui est enregistré pour eux n'est pas encore connu. */
+  private flying: ReadonlySet<ItemKey> = new Set();
   private visit = 0;
   private rereads = 0;
   private readonly listeners = new Set<() => void>();
@@ -295,7 +301,8 @@ export class ItemAutosave {
     const last = waiting.at(-1);
     if (last !== undefined) {
       this.drop(last);
-      this.undone = { labels: [keyLabel(type, last)], skipped: [], saved: false };
+      this.failure = null;
+      this.undone = { labels: [keyLabel(type, last)], skipped: [], saved: false, refused: null };
       this.emit();
       this.pump();
       await this.idle();
@@ -321,8 +328,16 @@ export class ItemAutosave {
     this.emit();
     this.pump();
     await this.idle();
-    const saved = back.every((k) => !this.drafts.has(k) || this.drafts.get(k)!.settled);
-    this.undone = saved ? { labels, skipped, saved: labels.length > 0 } : null;
+    const refused = back.filter((k) => this.drafts.has(k) && !this.drafts.get(k)!.settled);
+    if (refused.length > 0) {
+      // La valeur d'avant n'est plus acceptée (autre champ changé depuis) ou l'envoi a échoué : la fiche garde ce qui est enregistré, le pas reste à refaire.
+      const { held } = this.plan(true);
+      const reason = this.failure?.message ?? held.get(refused[0]!)?.[0]?.message ?? 'ce champ a changé ailleurs.';
+      for (const k of refused) this.drop(k);
+      this.failure = null;
+      this.undoSteps.push({ visits: step.visits, changes: new Map(refused.map((k) => [k, step.changes.get(k)!])) });
+      this.undone = { labels: back.filter((k) => !refused.includes(k)).map((k) => keyLabel(type, k)), skipped, saved: back.length > refused.length, refused: reason };
+    } else this.undone = { labels, skipped, saved: labels.length > 0, refused: null };
     this.emit();
     return first;
   }
@@ -339,7 +354,7 @@ export class ItemAutosave {
    * et rend l'élément écrit.
    */
   async exclusive(write: (item: Item) => Promise<Item>): Promise<Item> {
-    await this.idle();
+    while (this.op) await this.op;
     // La place est prise avant d'écrire : une saisie faite entre-temps attend.
     const run = Promise.resolve().then(() => write(this.item!));
     const done = run.then(
@@ -417,8 +432,9 @@ export class ItemAutosave {
     this.stop(d);
     d.ready = true;
     const type = this.type();
-    // Valeur revenue à celle d'avant, sans changement ailleurs : rien à enregistrer.
-    if (type && this.item && !this.unreadable.has(key) && sameValue(type, key, d.value, savedValue(this.item, key))) d.settled = true;
+    // Valeur revenue à celle d'avant, sans changement ailleurs : rien à enregistrer. Pendant l'envoi de ce champ, c'est la valeur envoyée
+    // qui va être enregistrée : la saisie attend la réponse, puis repart.
+    if (type && this.item && !this.flying.has(key) && !this.unreadable.has(key) && sameValue(type, key, d.value, savedValue(this.item, key))) d.settled = true;
     this.emit();
     this.pump();
   }
@@ -480,15 +496,16 @@ export class ItemAutosave {
     const item = this.item!;
     const type = this.type()!;
     const sent = new Map(keys.map((k) => [k, this.drafts.get(k)!.value]));
-    const visits = new Map(keys.map((k) => [k, this.drafts.get(k)!.visit]));
+    const visits = new Set(keys.map((k) => this.drafts.get(k)!.visit));
+    this.flying = new Set(keys);
     try {
       const saved = await this.deps.update({ id: item.id, rev: item.rev, ...patchOf(type, sent) });
       this.rereads = 0;
       this.savedAt = this.deps.now?.() ?? new Date();
+      this.remember(type, visits, new Map(keys.map((k) => [k, { before: savedValue(item, k), after: savedValue(saved, k) }])));
       for (const [key, value] of sent) {
         const d = this.drafts.get(key);
         const now = savedValue(saved, key);
-        this.remember(type, key, visits.get(key)!, savedValue(item, key), now);
         if (!d) continue;
         d.base = now;
         // Frappe reprise pendant l'envoi : la nouvelle valeur attend son tour.
@@ -501,6 +518,8 @@ export class ItemAutosave {
       this.deps.onSaved?.(saved);
     } catch (e) {
       await this.refuse(toApiError(e), sent, type);
+    } finally {
+      this.flying = new Set();
     }
   }
 
@@ -537,18 +556,24 @@ export class ItemAutosave {
     }
   }
 
-  /** Pas d'annulation : une même visite d'un champ (long texte enregistré par morceaux) n'en fait qu'un. */
-  private remember(type: ObjectTypeDef, key: ItemKey, visit: number, before: FieldValue, after: FieldValue): void {
-    if (visit === UNDO_VISIT) return;
+  /**
+   * Pas d'annulation : les champs partis ensemble (deux dates liées) reviennent ensemble ; un même séjour dans un champ (long texte
+   * enregistré par morceaux) ne fait qu'un pas.
+   */
+  private remember(type: ObjectTypeDef, visits: Set<number>, changes: Changes): void {
+    if (visits.has(UNDO_VISIT)) return;
     const top = this.undoSteps.at(-1);
-    if (top && top.visit === visit) {
-      const known = top.changes.get(key);
-      top.changes.set(key, { before: known ? known.before : before, after });
-      if (known && sameValue(type, key, known.before, after)) top.changes.delete(key);
-      if (top.changes.size === 0) this.undoSteps.pop();
+    if (!top || ![...visits].some((v) => top.visits.has(v))) {
+      this.undoSteps.push({ visits, changes });
       return;
     }
-    this.undoSteps.push({ visit, changes: new Map([[key, { before, after }]]) });
+    for (const v of visits) top.visits.add(v);
+    for (const [key, { before, after }] of changes) {
+      const start = top.changes.get(key)?.before ?? before;
+      if (sameValue(type, key, start, after)) top.changes.delete(key);
+      else top.changes.set(key, { before: start, after });
+    }
+    if (top.changes.size === 0) this.undoSteps.pop();
   }
 
   private build(): AutosaveSnapshot {
@@ -564,6 +589,7 @@ export class ItemAutosave {
       held,
       conflicts,
       failure: this.failure,
+      pending: this.sending || [...this.drafts].some(([k, d]) => type && this.item && !d.settled && !held.has(k) && !conflicts.some((c) => c.key === k) && !sameValue(type, k, d.value, savedValue(this.item, k))),
       canUndo: this.undoSteps.length > 0 || waiting || conflicts.length > 0,
       undone: this.undone,
       resets: new Map(this.resets),

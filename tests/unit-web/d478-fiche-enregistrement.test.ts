@@ -433,3 +433,84 @@ describe('phrase et annonce', () => {
     expect(nextAnnouncement(blocked, saved).text).toBe('Modifications enregistrées.');
   });
 });
+
+describe('relecture du 22/12 : cas trouvés après coup', () => {
+  it('valeur remise à celle de départ pendant l’envoi, champ quitté : elle repart, rien n’est perdu en silence', async () => {
+    for (const leave of [true, false]) {
+      const s = setup();
+      const open = s.hold();
+      s.engine.edit('title', 'Faute', 'leave');
+      s.engine.leave('title');
+      s.engine.edit('title', 'Câblage', 'leave');
+      if (leave) s.engine.leave('title');
+      else s.engine.commit('title');
+      open();
+      await tick();
+      expect(s.sent).toEqual([{ title: 'Faute' }, { title: 'Câblage' }]);
+      expect(s.stored().title).toBe('Câblage');
+    }
+  });
+
+  it('période décalée : les deux dates parties ensemble reviennent ensemble', async () => {
+    const s = setup();
+    s.engine.edit('fields.debut', '2027-02-01', 'now');
+    await tick();
+    expect(s.sent).toEqual([]);
+    s.engine.edit('fields.echeance', '2027-02-10', 'now');
+    await tick();
+    expect(s.sent).toEqual([{ fields: { debut: '2027-02-01', echeance: '2027-02-10' } }]);
+    await s.engine.undo();
+    expect(s.stored().fields).toMatchObject({ debut: '2027-01-10', echeance: '2027-01-20' });
+    expect(s.state().text).toBe('Enregistré à 14 h 05. Valeur d’avant remise : « Début », « Échéance ».');
+    expect(s.engine.snapshot().canUndo).toBe(false);
+  });
+
+  it('retour en arrière devenu impossible : dit, la fiche garde ce qui est enregistré, le pas reste à refaire', async () => {
+    const s = setup();
+    s.engine.edit('fields.echeance', '2027-02-10', 'now');
+    await tick();
+    s.elsewhere({ fields: { debut: '2027-02-01' } });
+    await s.engine.undo();
+    expect(s.stored().fields.echeance).toBe('2027-02-10');
+    expect(s.engine.snapshot()).toMatchObject({ dirty: false, canUndo: true });
+    expect(s.state().text).toBe('Retour en arrière impossible : L’échéance précède le début.');
+    s.elsewhere({ fields: { debut: '2027-01-10' } });
+    await s.engine.undo();
+    expect(s.stored().fields.echeance).toBe('2027-01-20');
+  });
+
+  it('échec d’envoi puis saisie retirée : plus rien à enregistrer, plus de phrase d’échec', async () => {
+    const s = setup();
+    s.refusals.push(new ApiError('INTERNAL', 'Disque plein.'), new ApiError('INTERNAL', 'Disque plein.'));
+    s.engine.edit('title', 'Perdu', 'leave');
+    s.engine.leave('title');
+    await tick();
+    expect(s.state().kind).toBe('failed');
+    await s.engine.undo();
+    expect(s.state()).toEqual({ kind: 'undone', text: 'Saisie retirée : « Titre ».' });
+    expect(s.engine.blocked()).toBe(false);
+  });
+
+  it('« Le reste est enregistré » n’est pas dit pendant qu’une autre frappe attend', async () => {
+    const s = setup();
+    s.engine.edit('fields.priorite', 'haute', 'now');
+    await tick();
+    s.engine.edit('title', '', 'leave');
+    s.engine.leave('title');
+    expect(s.state().text).toContain('Le reste est enregistré.');
+    s.engine.edit('fields.note', 'En cours', 'leave');
+    expect(s.state().text).toBe('Non enregistré : « Titre », à corriger.');
+  });
+
+  it('deux gestes de la fiche en même temps passent l’un après l’autre', async () => {
+    const s = setup();
+    const seen: number[] = [];
+    const write = async (item: Item) => {
+      seen.push(item.rev);
+      await Promise.resolve();
+      return { ...item, rev: item.rev + 1 };
+    };
+    await Promise.all([s.engine.exclusive(write), s.engine.exclusive(write)]);
+    expect(seen).toEqual([1, 2]);
+  });
+});
