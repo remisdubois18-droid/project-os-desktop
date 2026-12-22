@@ -91,7 +91,8 @@ test('X-F2 — « Jalons à surveiller » : dépassés, proches, menacés, avec 
   const ligne = (titre: string) => encart.locator(':scope > ul > li', { hasText: titre });
   await expect(ligne('Réception du lot 1')).toContainText(`Travaux de la médiathèque · responsable : Bruno Morel · dépassé · prévu le ${formatDateFr(addDays(today, -2))}`);
   await expect(ligne('Ouverture au public')).toContainText('menacé par un prédécesseur en retard');
-  await expect(ligne('Ouverture au public')).toContainText('Prédécesseur en retard : A-1 Livrer le câblage');
+  // Référence précédée du projet, ici sans code : son nom coupé (RCD-19, D-477).
+  await expect(ligne('Ouverture au public')).toContainText('Prédécesseur en retard : Travaux de la média… · A-1 Livrer le câblage');
   await expect(ligne('Ouverture au public')).toContainText('est en retard');
   await expect(ligne('Mise en service des bornes')).toContainText('Commander les bornes');
   await expect(ligne('Mise en service des bornes')).toContainText('(projet Réseau des bornes)');
@@ -112,7 +113,7 @@ test('X-F2 — « Jalons à surveiller » : dépassés, proches, menacés, avec 
   await expect(encart).not.toContainText('Inauguration');
 
   // L'objet bloquant s'ouvre depuis la ligne du jalon.
-  await ligne('Ouverture au public').getByRole('button', { name: /Prédécesseur en retard : A-1 Livrer le câblage/ }).click();
+  await ligne('Ouverture au public').getByRole('button', { name: /Prédécesseur en retard : .* · A-1 Livrer le câblage/ }).click();
   await expect(page.locator('#item-title')).toHaveValue('Livrer le câblage');
   await page.keyboard.press('Escape');
 
