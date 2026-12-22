@@ -10,7 +10,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { parseCsv } from '../../src/core/imports/csv';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
@@ -376,6 +376,37 @@ test('clavier seul dans le Kanban, le Calendrier et le Planning : ouverture, fl�
     await expect(button).toBeFocused();
   }
   expect(await eventsOf(page, projectId)).toBe(eventsBefore);
+  await app.close();
+});
+
+/**
+ * Passage des parcours du 22/12/2026 (échec une fois sur plusieurs) : la vue suivante se montrait sans son filtre le temps de relire la
+ * personne de l'écran, et « Exporter… » cliqué à cet instant gelait « toutes seront exportées ». Reproduit ici à coup sûr : la lecture
+ * des personnes ne revient qu'à la fin du parcours.
+ */
+test('vue suivante ouverte pendant la lecture de la personne : le filtre et le choix de l’export sont là tout de suite', async () => {
+  const s = sandbox();
+  const { app, page } = await start(s);
+  await createBoard(page, 'Lecture lente', TITLES, dated);
+  await ongletProjet(page, 'Kanban', { exact: true });
+  await setFilter(page, 'rapport');
+  await expect(page.locator('.kanban-card[data-item-id]')).toHaveCount(2);
+  await app.evaluate(({ ipcMain }, canal) => {
+    type Handler = (event: unknown, payload: { method?: string }) => Promise<unknown>;
+    const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, Handler> })._invokeHandlers;
+    const original = handlers.get(canal)!;
+    const attente = new Promise<void>((resolve) => ((globalThis as unknown as { __laisserLire: () => void }).__laisserLire = resolve));
+    handlers.set(canal, async (event, payload) => {
+      if (payload.method === 'people.list' || payload.method === 'profile.get') await attente;
+      return original(event, payload);
+    });
+  }, IPC_INVOKE_CHANNEL);
+  await ongletProjet(page, 'Calendrier', { exact: true });
+  await exportButton(page, 'calendrier').click();
+  const dlg = exportDialog(page);
+  await expect(dlg.getByRole('radio', { name: /^Seulement ce qui est affiché/ })).toBeVisible();
+  await expect(dlg.getByRole('status').first()).toContainText('sur 5');
+  await app.evaluate(() => (globalThis as unknown as { __laisserLire: () => void }).__laisserLire());
   await app.close();
 });
 
