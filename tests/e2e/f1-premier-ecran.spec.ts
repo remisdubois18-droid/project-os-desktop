@@ -54,12 +54,12 @@ async function lignesAUnBouton(page: Page): Promise<string[]> {
 
 async function theme(page: Page, t: 'light' | 'dark') {
   await page.evaluate(`document.documentElement.setAttribute('data-theme', '${t}')`);
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(100); // attente voulue : redessin des composants qui suivent `data-theme`, avant la capture
 }
 
 async function stable(page: Page) {
   await expect(page.locator('.spinner')).toHaveCount(0, { timeout: 15_000 });
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(300); // attente voulue : rendus qui suivent le chargement, sans signe commun aux écrans
 }
 
 const mesures: Record<string, unknown> = {};

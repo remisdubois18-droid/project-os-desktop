@@ -1,0 +1,198 @@
+name: Fabrication de l'installateur
+
+# EFC-01 (audit du 21/12/2026) et P2 (décision du propriétaire du 21/12/2026) : l'installateur REMIS est fabriqué ici, sur
+# une machine GitHub jetable, à partir d'un commit de main, avec une attestation de provenance (SLSA, signée par GitHub via
+# Sigstore) attachée à l'empreinte du .exe. Procédure : docs/exploitation/REMISE_INSTALLATEUR.md.
+# - Remise : l'étiquette v<version>, posée et publiée depuis le poste par `npm run remise:github` (contrôles en ligne de
+#   scripts/version-remise.mjs), lance ce flux ; il refuse une étiquette qui ne correspond pas à package.json, sans entrée
+#   dans les nouveautés, d'une version déjà remise ou hors de main (scripts/ci/controle-etiquette.mjs). Installateur et
+#   empreinte gardés 90 jours comme artefact du passage.
+# - Essai : « Run workflow » sur main (onglet Actions) fabrique sans rien remettre (artefact gardé 7 jours).
+# - Secours : si cette fabrication échoue, `npm run dist:win` sur le poste reste la voie de remise (même étiquette).
+# - Ce flux ne pose ni ne publie aucune étiquette, ne crée aucune publication (Release) et ne signe pas l'installateur.
+# - Vérifier une attestation : `gh attestation verify Project-OS-Setup-<version>.exe -R <ce dépôt>`.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fabrication-installateur-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  ONE_WASM_MANIFEST_SHA256: dd5c70784eba586196300027c2ff9ae3bf02d5afa35e4916945529a893161386
+  ONE_WASM_MODULE_SHA256: 90341eb0b09f9aaf0ac5bb8de7c13c7c342e1e56698c0a00c241dd14f43e81ba
+
+jobs:
+  controle:
+    name: Contrôle de l'étiquette ou de la branche
+    # Essai : main seulement. Remise : étiquette v<version> conforme (contrôlée ci-dessous).
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # même révision que les autres workflows
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # même révision que les autres workflows
+        with:
+          node-version: '24.24.0'
+          check-latest: false
+      # Le contrôle lit les règles de scripts/version-remise.mjs, qui importent des paquets du dépôt (esbuild…).
+      - name: Dépendances exactes (sans scripts d'installation)
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Étiquette conforme à package.json, aux nouveautés et à main
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          ETIQUETTE: ${{ github.ref_name }}
+        run: node scripts/ci/controle-etiquette.mjs "$ETIQUETTE"
+
+  composant-one:
+    name: Composant OneNote WebAssembly (préparé sous Ubuntu)
+    needs: controle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # même révision que les autres workflows
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # même révision que les autres workflows
+        with:
+          node-version: '24.24.0'
+          check-latest: false
+      - name: Construire le composant OneNote WebAssembly (Rust épinglé, empreintes vérifiées)
+        timeout-minutes: 15
+        run: bash scripts/windows/preparer-composant-one.sh "$ONE_WASM_MANIFEST_SHA256" "$ONE_WASM_MODULE_SHA256"
+      - name: Transmettre le composant (cache d'Actions, ce lancement seulement)
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # même révision que la Recette Windows
+        with:
+          key: fabrication-one-win32-x64-${{ github.sha }}-${{ github.run_id }}
+          path: build/one/win32-x64
+          enableCrossOsArchive: true
+
+  installateur:
+    name: Installateur Windows
+    needs: composant-one
+    runs-on: windows-2022
+    # Plafonds des étapes : 12 + 45 + 30 + 60 = 147 min, plus l'installation et le dépôt de l'artefact.
+    timeout-minutes: 180
+    # Aucun droit d'attestation ici : ce travail lance `npm ci` (scripts d'installation des dépendances) et toute la
+    # construction ; le jeton qui signe l'attestation n'existe que dans le travail « attester », qui ne lance aucun code du dépôt.
+    permissions:
+      contents: read
+    steps:
+      - name: Garder les octets du dépôt
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # même révision que les autres workflows
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          # Historique : la date inscrite dans la construction est celle du commit (scripts/build-stamp.mjs).
+          fetch-depth: 1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # même révision que les autres workflows
+        with:
+          node-version: '24.24.0'
+          check-latest: false
+      - name: Dépendances exactes et Electron
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          npm.cmd ci --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node node_modules/electron/install.js
+          exit $LASTEXITCODE
+      - name: Java 21 de l'image pour les lecteurs Access et .mpp
+        shell: pwsh
+        run: |
+          $jdk = $env:JAVA_HOME_21_X64
+          if (-not $jdk -or -not (Test-Path (Join-Path $jdk 'bin\java.exe'))) { throw 'JAVA_HOME_21_X64 absent : cette image ne fournit pas Java 21.' }
+          "JAVA_HOME=$jdk" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "PROJECT_OS_BUILD_JAVA=$(Join-Path $jdk 'bin\java.exe')" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Moteur de transcription locale (empreintes épinglées)
+        timeout-minutes: 45
+        shell: pwsh
+        run: |
+          node scripts/fetch-local-stt.mjs --source=hf
+          if ($LASTEXITCODE -eq 0) { exit 0 }
+          node scripts/fetch-local-stt.mjs
+          exit $LASTEXITCODE
+      - name: Composants livrés (Java, Access, .mpp, LibreOffice ; empreintes épinglées)
+        timeout-minutes: 30
+        shell: pwsh
+        run: |
+          node scripts/prepare-composants.mjs
+          exit $LASTEXITCODE
+      - name: Composant OneNote (venu de la tâche Ubuntu)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # même révision que la Recette Windows
+        with:
+          key: fabrication-one-win32-x64-${{ github.sha }}-${{ github.run_id }}
+          path: build/one/win32-x64
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - name: Contrôle du composant OneNote (empreintes du manifeste et du module)
+        shell: pwsh
+        run: |
+          node scripts/windows/verifier-composant-one.mjs build/one/win32-x64 $env:ONE_WASM_MANIFEST_SHA256 $env:ONE_WASM_MODULE_SHA256
+          exit $LASTEXITCODE
+      # Construction et contrôle du paquet (scripts/dist-win.mjs, dist-win-complet.mjs), sans les contrôles en ligne ni
+      # l'étiquette de `npm run dist:win` : ils ont été faits sur le poste par `npm run remise:github` avant l'étiquette.
+      - name: Construire les deux installateurs NSIS, léger puis complet (jamais signés)
+        timeout-minutes: 60
+        shell: pwsh
+        run: |
+          # D-334 : deux installateurs ; le complet embarque le modèle de transcription (téléchargé plus haut).
+          node scripts/dist-win.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/dist-win-complet.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+          "### Installateurs fabriqués (commit ``$env:GITHUB_SHA``)`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          foreach ($nom in @("Project-OS-Setup-$version.exe", "Project-OS-Setup-$version-complet.exe")) {
+            $setup = Get-Item "release/$nom"
+            $hash = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($setup.Name)" | Out-File -FilePath "release/$nom.sha256" -Encoding ascii
+            "- $($setup.Name) : $([math]::Round($setup.Length / 1MB)) Mo, SHA-256 ``$hash``" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          }
+      - name: Déposer l'installateur et son empreinte (90 jours pour une remise, 7 pour un essai)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # même révision que la Recette Windows
+        with:
+          name: installateur-${{ github.ref_name }}-${{ github.sha }}
+          path: |
+            release/Project-OS-Setup-*.exe
+            release/Project-OS-Setup-*.exe.sha256
+          retention-days: ${{ startsWith(github.ref, 'refs/tags/v') && 90 || 7 }}
+          if-no-files-found: error
+
+  attester:
+    name: Attestation de provenance de l'installateur
+    needs: installateur
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # Attestation de provenance : jeton OIDC (certificat Sigstore) et écriture de l'attestation ; rien d'autre.
+      id-token: write
+      attestations: write
+    steps:
+      - name: Reprendre l'installateur déposé par la construction
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installateur-${{ github.ref_name }}-${{ github.sha }}
+          path: installateur
+      - name: Contrôler l'empreinte annoncée par la construction
+        working-directory: installateur
+        run: sha256sum --check --strict Project-OS-Setup-*.exe.sha256
+      - name: Attester la provenance de l'installateur
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: installateur/Project-OS-Setup-*.exe

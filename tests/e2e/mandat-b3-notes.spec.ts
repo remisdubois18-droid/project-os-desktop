@@ -124,6 +124,10 @@ test('diaporama d’un point avec notes, frise, graphique et photo : diffusé, p
   await expect(choices.locator('[data-deck-summary]')).toHaveText('Le diaporama de ce point sera exporté ou diffusé avec : 2 notes de l’orateur, frise des jalons, 2 images.');
   await shot(page, 'mandat-b3-notes-01-choix', { hideNotifications: true });
   await choices.getByRole('button', { name: 'Fermer' }).click();
+  // EFC-02 : « Fermer » garde d'abord les choix avec le point (`report.update`), puis retire le panneau. Cliquer « Diffuser… »
+  // avant la fin de cet enregistrement en lance un second sur la même révision, refusé : la fenêtre ne s'ouvrait pas (passage
+  // 50353799076). Le panneau disparu dit que l'enregistrement est fini.
+  await expect(choices).toBeHidden();
   await expect(tab.locator('[data-deck-summary]')).toContainText('2 notes de l’orateur, frise des jalons, 2 images');
 
   // 2. « Diffuser… » en diaporama.
