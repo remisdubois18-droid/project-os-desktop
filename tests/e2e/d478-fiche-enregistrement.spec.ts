@@ -11,6 +11,7 @@
  * 7. Espace verrouillé tout seul (D-481), curseur dans un champ : la saisie est enregistrée ; celle qui ne peut pas l'être, et elle seule,
  *    est proposée à la réouverture.
  * 8. « Supprimer » aussitôt après une saisie du titre : la question et le message nomment le nouveau titre.
+ * 9. Échap tapé à l'instant où une fenêtre paraît la ferme, et elle seule.
  */
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -335,6 +336,34 @@ test('D-478 : « Supprimer » aussitôt après une saisie du titre nomme le nouv
     await question.getByRole('button', { name: 'Supprimer l’élément' }).click();
     await expect(page.getByText(`« Commander le câblage » est dans la corbeille (${a1.ref})`).first()).toBeVisible();
     expect((await lu(page, a1.id)).title).toBe('Commander le câblage');
+  } finally {
+    await app.close();
+  }
+});
+
+test('Échap tapé à l’instant où une fenêtre paraît la ferme, elle seule', async () => {
+  test.setTimeout(90_000);
+  const s = sandbox();
+  const { app, page, a1 } = await preparer(s);
+  try {
+    const fiche = await ouvrirFiche(page, 'Commander le matériel');
+    // La question s'ouvre après un appel ; la touche part dès qu'elle est dans la page, avant tout autre travail de l'écran.
+    await page.evaluate(`(() => {
+      window.echapEnvoyes = 0;
+      new MutationObserver((_, o) => {
+        if (![...document.querySelectorAll('[role="dialog"] h2')].some((h) => h.textContent === 'Supprimer cet élément ?')) return;
+        o.disconnect();
+        window.echapEnvoyes += 1;
+        document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      }).observe(document.body, { childList: true, subtree: true });
+    })()`);
+    const supprimer = fiche.getByRole('button', { name: 'Supprimer', exact: true });
+    await supprimer.click();
+    await expect.poll(() => page.evaluate('window.echapEnvoyes')).toBe(1);
+    await expect(page.getByRole('dialog', { name: 'Supprimer cet élément ?' })).toHaveCount(0);
+    await expect(phraseFiche(fiche)).toBeVisible();
+    await expect(supprimer).toBeFocused();
+    expect((await lu(page, a1.id)).title).toBe('Commander le matériel');
   } finally {
     await app.close();
   }

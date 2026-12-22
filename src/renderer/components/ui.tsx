@@ -1,5 +1,5 @@
 /** Composants d'interface partagés (responsable : coordination). Les modules les réutilisent. */
-import { cloneElement, isValidElement, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { cloneElement, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import type { ApiError } from '../api/client';
 import { StatusIcon } from './icons';
 import { ErrorBoundary } from './error-boundary';
@@ -116,9 +116,9 @@ export function FormField({
 
 /**
  * Dialogues empilés (UI-03, référence W3C APG dialog-modal) : chaque boîte montée est empilée ; seule celle du dessus
- * répond à Échap et retient le focus. Éléments de la pile : identifiant et racine du dialogue.
+ * répond à Échap et retient le focus. `placed` : le dialogue a pris le focus ; avant, celui qu'il remplace ne lui rend pas le sien.
  */
-const modalStack: { id: number; el: HTMLDivElement }[] = [];
+const modalStack: { id: number; el: HTMLDivElement; placed: boolean }[] = [];
 let modalSeq = 0;
 /**
  * Dernier élément qui a eu le focus (hors page). Un bouton désactivé pendant l'attente perd son focus au profit de la page
@@ -215,11 +215,22 @@ export function Modal({
   // le document (la fenêtre du mot de passe du coffre, montée à la racine, s'ouvrait derrière celle qui l'avait demandée).
   const [level] = useState(() => modalStack.length);
 
+  // Avant l'affichage, comme l'écoute du clavier plus bas : une touche tapée à l'instant où la fenêtre paraît est pour elle. Effet à part :
+  // `onClose` change à chaque rendu et ne doit pas changer l'ordre des fenêtres.
+  useLayoutEffect(() => {
+    modalStack.push({ id: me, el: ref.current!, placed: false });
+    return () => {
+      const i = modalStack.findIndex((m) => m.id === me);
+      if (i >= 0) modalStack.splice(i, 1);
+    };
+  }, [me]);
+
   useEffect(() => {
     // Focus sur la page : le déclencheur réel est le dernier élément actif (bouton désactivé pendant l'attente, par exemple).
     previous.current = focusOrigin();
     const el = ref.current!;
-    modalStack.push({ id: me, el });
+    const entry = modalStack.find((m) => m.id === me);
+    if (entry) entry.placed = true;
     // Focus initial dans le dialogue : `data-autofocus` visible si l'appelant désigne un contrôle, sinon le premier champ à
     // remplir (ACC-N08, lot G4 : jamais une aide ou un bouton d'import placé avant lui), sinon le premier bouton autre que la
     // croix, sinon le premier contrôle visible et disponible.
@@ -231,12 +242,10 @@ export function Modal({
       focusables[0];
     first?.focus();
     return () => {
-      const i = modalStack.findIndex((m) => m.id === me);
-      if (i >= 0) modalStack.splice(i, 1);
       const prev = previous.current as HTMLElement | null;
       // Retour au déclencheur ; repli logique (dialogue encore ouvert, sinon la page) s'il a disparu ou n'est pas atteignable
       // (désactivé, masqué, dans un dialogue qui n'est plus au-dessus).
-      const fallback = modalStack.length > 0 ? modalStack[modalStack.length - 1]!.el : null;
+      const fallback = modalStack.findLast((m) => m.placed)?.el ?? null;
       const atteignable = reachable(prev) && (!fallback || fallback.contains(prev));
       const cible = atteignable ? prev! : ((fallback && (focusablesOf(fallback)[0] ?? fallback)) ?? document.body);
       cible.focus();
@@ -247,7 +256,7 @@ export function Modal({
     };
   }, [me]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!topModalIs(me) || !ref.current) return; // un dialogue au-dessus répond seul (Échap, Tab)
       if (e.key === 'Escape') {
