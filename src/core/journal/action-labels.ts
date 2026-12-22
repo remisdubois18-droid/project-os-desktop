@@ -164,6 +164,8 @@ export const ACTION_LABELS: Record<string, string> = {
   // Modèles d'équipe de l'interface (chantier U, lot U3 ; REP-20261005-1415-U, U-13 (2)).
   'ui.template.published': 'Modèle d’équipe publié',
   'ui.template.retired': 'Modèle d’équipe retiré',
+  // Texte non enregistré d'une autre personne, supprimé après confirmation (V-08, choix du propriétaire du 22/12/2026).
+  'ui.unsaved_discarded': 'Texte non enregistré supprimé',
   // Colonnes du tableau Kanban (D1B) : le détail est dans le résumé (`data.summary`).
   'board.columnAdded': 'Colonne ajoutée',
   'board.columnsAdded': 'Colonnes ajoutées',
