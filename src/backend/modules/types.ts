@@ -464,6 +464,16 @@ export interface BackendModule {
   /** Appelé après ouverture ou création d'un espace (installation de données par défaut…). */
   onSessionOpen?(session: WorkspaceSession): void;
   /**
+   * Appelé une fois l'espace rattaché à l'application, avec le contexte du module (celui de `createHandlers`) : pour un travail de fond qui a
+   * besoin du coffre du poste ou de la liste des modules (dépôt des copies de projet, D-485).
+   */
+  onWorkspaceReady?(session: WorkspaceSession, ctx: ModuleContext): void;
+  /**
+   * Avant une fermeture voulue de l'espace, clé encore en mémoire. Attendu : le module borne lui-même son travail, à quelques secondes, et
+   * abandonne le reste. `hurry` : verrouillage ou mise en veille, le système n'attend pas. Ne lève jamais.
+   */
+  beforeClose?(session: WorkspaceSession, hurry: boolean): Promise<void>;
+  /**
    * Appelé à l'ouverture d'un espace existant, AVANT l'application de migrations en attente
    * (ex. sauvegarde automatique). Une exception annule l'ouverture sans rien modifier.
    * Synchrone ou asynchrone (EC-25, réponse A-9) : une promesse est attendue avant les migrations ; un crochet long

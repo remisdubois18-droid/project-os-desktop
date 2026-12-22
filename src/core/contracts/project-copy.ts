@@ -6,6 +6,7 @@
  */
 import { z } from 'zod';
 import { UUID_PATTERN } from '../domain/ids';
+import type { ProjectFolderCause } from './project-folder';
 import { PROJECT_FILE_LIMITS, type ProjectFileLimits } from './project-file';
 
 /* ------------------------------------------------------------------ Fichier de la clé */
@@ -33,6 +34,13 @@ export const PROJECT_KEY_MAX_PREVIOUS = 64;
  * ainsi toujours de quoi changer la clé, donc de quoi l'écarter.
  */
 export const PROJECT_KEY_MAX_TAKEN = 32;
+
+/** Fichier de clé que l'application n'a pas reconnu, mis de côté quand la personne remet le bon. */
+export const setAsideKeyName = (folderId: string, id: string): string => `cle-mise-de-cote-${folderId}-${id}.json`;
+export const isSetAsideKey = (name: string, folderId: string): boolean => {
+  const [, folder, id] = /^cle-mise-de-cote-(.{36})-(.{36})\.json$/.exec(name) ?? [];
+  return folder === folderId && id !== undefined && UUID_PATTERN.test(id);
+};
 
 /* ------------------------------------------------------------------ Fichier chiffré */
 
@@ -73,6 +81,93 @@ export const PROJECT_COPY_LIMITS: ProjectFileLimits = { ...PROJECT_FILE_LIMITS, 
 
 /** Domaine de signature de la copie, propre à son dossier : ni un fichier d'échange, ni la copie d'un autre dossier n'y passe. */
 export const projectCopySignatureDomain = (folderId: string): string => `project-os/project-copy-signature/v1\n${folderId}\n`;
+
+/**
+ * Nom d'une copie complète : `copie-<poste>-<identifiant du fichier>.project-os`. Le poste n'y est qu'une empreinte courte, propre au
+ * dossier. Seul ce nom exact est lu ou retiré : une copie en double faite par un service en ligne (« … (1) ») n'est jamais touchée.
+ */
+export const projectCopyFileName = (stationTag: string, fileId: string): string => `copie-${stationTag}-${fileId}.project-os`;
+export const parseProjectCopyName = (name: string): { stationTag: string; fileId: string } | null => {
+  const [, stationTag, fileId] = /^copie-([0-9a-f]{12})-(.{36})\.project-os$/.exec(name) ?? [];
+  return stationTag !== undefined && fileId !== undefined && UUID_PATTERN.test(fileId) ? { stationTag, fileId } : null;
+};
+/** Copies gardées dans le dossier. */
+export const PROJECT_COPIES_KEPT = 3;
+
+/* ------------------------------------------------------------------ Dernier compte passé par le dossier */
+
+/** « Tenu par » : un avis en clair, pas une protection. Rien n'empêche un autre compte d'écrire, ni de modifier ce fichier. */
+export const PROJECT_HOLDER_FILE = 'dernier-passage.json';
+export const PROJECT_HOLDER_FORMAT = 'project-os/project-holder';
+export const PROJECT_HOLDER_MAX_BYTES = 4 * 1024;
+export const projectHolderSchema = z.strictObject({
+  format: z.literal(PROJECT_HOLDER_FORMAT),
+  formatVersion: z.literal(1),
+  folderId: uuid,
+  /** Compte du système (session Windows). Jamais le nom de l'ordinateur (D-471). */
+  account: z.string().min(1).max(256),
+  /** Même empreinte que dans le nom des copies : distingue deux postes sans en nommer aucun. */
+  stationTag: z.string().regex(/^[0-9a-f]{12}$/),
+  at: z.iso.datetime(),
+});
+export type ProjectHolder = z.infer<typeof projectHolderSchema>;
+
+export function parseProjectHolder(bytes: Uint8Array): ProjectHolder | null {
+  try {
+    const { data } = projectHolderSchema.safeParse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
+    // Le fichier est en clair : un nom fait pour tromper l'écran (retours à la ligne, sens d'écriture) n'est pas montré.
+    return data && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(data.account) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/* ------------------------------------------------------------------ État montré à l'écran */
+
+/** Pourquoi la copie attend. Une cause du dossier (`ProjectFolderCause`) a déjà sa phrase ; celles-ci s'y ajoutent. */
+export const PROJECT_COPY_WAITS = {
+  signature: 'La signature de ce poste n’est pas disponible. Ouvrez le coffre à mots de passe, puis choisissez « Mettre à jour la copie maintenant ».',
+  key: 'Le fichier de clé de ce dossier n’est pas celui de cet Espace de travail.',
+  tooBig: 'Ce projet est trop gros pour qu’une copie en soit faite. La dernière copie reste en place.',
+  busy: 'Le projet changeait pendant la copie. Project OS réessaiera au prochain moment calme.',
+  notReadBack: 'La copie écrite dans le dossier ne se relit pas. Elle n’est pas comptée. Vérifiez le disque ou le serveur.',
+  failed: 'La copie n’a pas pu se faire. Project OS réessaiera.',
+} as const;
+export type ProjectCopyWait = keyof typeof PROJECT_COPY_WAITS;
+
+/** Copie trouvée dans le dossier, dont cet Espace de travail ne connaît pas l'état : aucune des deux n'est la suite de l'autre. */
+export interface OtherProjectCopy {
+  fileId: string;
+  /** Date et auteur écrits dans la copie, une fois déchiffrée et sa signature contrôlée. */
+  at: string;
+  by: string;
+}
+
+export interface ProjectCopyState {
+  projectId: string;
+  /**
+   * `none` : ce projet n'a pas de dossier. `never` : aucune copie encore. `behind` : des changements ne sont pas encore copiés.
+   * `waiting` : un essai a échoué, `waiting` dit pourquoi.
+   */
+  status: 'none' | 'never' | 'upToDate' | 'behind' | 'waiting';
+  /** Date de la dernière copie **relue et déchiffrée** dans le dossier. */
+  copyAt: string | null;
+  waiting: { cause: ProjectFolderCause | ProjectCopyWait; message: string; since: string } | null;
+  /** Rien n'a pu être copié depuis plusieurs jours alors que le projet a changé. */
+  late: boolean;
+  /** Copies d'un état du projet que cet Espace de travail ne connaît pas. */
+  others: OtherProjectCopy[];
+  /** La dernière copie avait disparu du dossier, ou une plus ancienne y avait été remise ; date du constat. */
+  lostAt: string | null;
+  /** Fichier de clé étranger, abîmé ou plus récent à la place du bon. */
+  keyRefusal: ProjectKeyRefusal | null;
+  /** Dernier autre passage dans ce dossier ; `sameAccount` : même compte, autre ordinateur. */
+  holder: { account: string; sameAccount: boolean; at: string } | null;
+  /** Fichiers de clé et copies laissés par d'anciens rattachements de ce dossier à ce projet. */
+  formerFiles: number;
+  /** Une copie se fait en ce moment. */
+  running: boolean;
+}
 
 /* ------------------------------------------------------------------ Refus */
 
