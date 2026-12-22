@@ -356,7 +356,7 @@ export function JournalPage() {
       {page.data && page.data.events.length === 0 && <EmptyState title="Aucun événement ne correspond aux filtres" />}
       {page.data && page.data.events.length > 0 && (
         <div className="table-wrap">
-          <table className="table history-audit-table">
+          <table aria-label="Journal" className="table history-audit-table">
             <thead>
               <tr>
                 <th scope="col">N°</th>

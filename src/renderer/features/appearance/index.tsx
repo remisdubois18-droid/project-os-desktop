@@ -1,10 +1,11 @@
 /**
  * Module d'interface « appearance » — D-348. Rubrique « Apparence » de la partie « Paramètres » : le choix du thème
- * (UI-SOMBRE, D-253), gardé sur ce poste et appliqué tout de suite. Il était dans la fenêtre « Personnaliser le menu »,
+ * (UI-SOMBRE, D-253) et la taille du texte (DSA-23), gardés sur ce poste et appliqués tout de suite. Le thème était dans la fenêtre « Personnaliser le menu »,
  * retirée avec les menus fixes des cinq parties.
  */
 import type { FeatureModule } from '../types';
 import { ThemeChoicePanel } from '../../shell/theme-panel';
+import { TextSizePanel } from '../../shell/text-size-panel';
 
 export const APPEARANCE_SECTION_KEY = 'apparence';
 export const APPEARANCE_SECTION_LABEL = 'Apparence';
@@ -14,6 +15,7 @@ function AppearancePage() {
     <div className="page appearance-page" data-testid="appearance-page">
       <h1>{APPEARANCE_SECTION_LABEL}</h1>
       <ThemeChoicePanel />
+      <TextSizePanel />
     </div>
   );
 }

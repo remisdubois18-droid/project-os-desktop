@@ -76,7 +76,7 @@ function Details({ p, ctx, target }: { p: Proposal; ctx: ProposalScope; target: 
     return (
       <>
         <p className="small">Modification de {itemLabel(target, p.payload.title)}</p>
-        <table className="table" data-testid="proposal-changes">
+        <table aria-label="Changements proposés" className="table" data-testid="proposal-changes">
           <thead>
             <tr>
               <th scope="col">Champ</th>

@@ -206,7 +206,7 @@ export function CommunicationPlanView({ ctx, config, onOpen }: { ctx: ProjectCon
         <p className="muted small">Aucune communication prévue pour l’instant.</p>
       ) : (
         <div className="table-wrap">
-          <table className="table comm-plan-table">
+          <table aria-label="Plan de communication" className="table comm-plan-table">
             <thead>
               <tr>
                 <th scope="col">Réf.</th>

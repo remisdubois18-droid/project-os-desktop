@@ -21,7 +21,7 @@ export function HistoryEventsTable({
 }) {
   const isIncoming = (ev: HistoryEvent) => ev.entityKind === 'link' && ev.projectId !== projectId;
   return (
-    <table className="table">
+    <table aria-label="Historique" className="table">
       <thead>
         <tr>
           <th scope="col">Date</th>

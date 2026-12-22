@@ -458,6 +458,14 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   font avec Word, Excel et PowerPoint de votre poste. Sans eux, ou pour les dessins (Visio, Publisher, Draw), installez
   LibreOffice (gratuit) : Project OS s’en sert dès qu’il est là. La copie installée par une ancienne version est retirée.
 - Transcription sur ce poste : le moteur livré ne contient plus la synthèse de la parole, dont Project OS ne se servait pas.
+- Affichage : le bouton « Menu », en haut à gauche, masque ou montre le menu de gauche, et ce choix est retenu sur ce poste.
+  Dans une fenêtre étroite ou au grand zoom, le menu se replie seul et les outils se rangent sous un bouton : votre travail
+  paraît dès le premier écran.
+- Paramètres > Apparence : la taille du texte se règle (Normale, Grande, Très grande).
+- Clavier : Ctrl + N crée, Ctrl + S enregistre la saisie en cours, Ctrl + 1 à 5 ouvre une partie de l’application. Dans le Kanban et la galerie des
+  méthodes, les flèches passent d’une carte à l’autre. L’Aide a un onglet « Raccourcis ».
+- Lecture : la rubrique ouverte est écrite à côté du nom du projet et dans le titre de la fenêtre. Un trait ou une coche montre
+  la rubrique, la partie et le filtre choisis, et les liens sont soulignés.
 
 ## 0.9.0
 
