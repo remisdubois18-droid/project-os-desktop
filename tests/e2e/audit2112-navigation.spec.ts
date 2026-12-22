@@ -204,8 +204,8 @@ test('audit du 21/12, navigation : réunion, compte rendu, budget, planning, ris
     await expect(page.locator('.toasts')).toContainText('« Demander trois devis » créé');
     await page.getByRole('button', { name: /Demander trois devis/ }).first().click();
     const ouverte = page.getByRole('dialog');
-    await expect(ouverte.getByTestId('item-save-state')).toHaveText('Toutes les modifications sont enregistrées');
-    await expect(ouverte.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
+    await expect(ouverte.getByTestId('item-save-state')).toHaveText('Chaque champ s’enregistre quand vous le quittez.');
+    await expect(ouverte.getByRole('button', { name: 'Enregistrer' })).toHaveCount(0); // D-478
     await expect(ouverte.getByTestId('item-more')).not.toHaveAttribute('open', '');
     await shot(page, 'audit2112-nav-06-fiche-action');
     await ouverte.getByRole('button', { name: 'Supprimer' }).click();

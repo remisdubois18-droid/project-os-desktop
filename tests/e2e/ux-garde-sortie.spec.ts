@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { launch, sandbox } from './app';
 import { espaceProjet, ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { fermerFiche, phraseFiche } from './helpers/fiche';
 
 const CONFIRM = (page: Page) => page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
 const WIZARD = (page: Page) => page.getByRole('dialog', { name: /Nouveau projet/ });
@@ -158,23 +159,21 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   await ongletProjet(page, 'Actions');
   await page.getByRole('button', { name: 'Tâche gardée' }).click();
   const editDialog = page.getByRole('dialog', { name: /— Tâche gardée/ });
-  await expect(editDialog.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
+  await expect(phraseFiche(editDialog)).toHaveText('Chaque champ s’enregistre quand vous le quittez.');
   await editDialog.getByLabel('Titre').fill('Tâche renommée');
-  await expect(editDialog.getByText('Modifications non enregistrées')).toBeVisible();
-  await editDialog.getByRole('button', { name: 'Annuler' }).click();
-  // « Enregistrer et fermer » : enregistre, puis ferme — la valeur est relue au prochain affichage.
-  await CONFIRM(page).getByRole('button', { name: 'Enregistrer et fermer' }).click();
-  await expect(CONFIRM(page)).toBeHidden();
+  // D-478 : « Fermer » enregistre le champ en cours, sans question — la valeur est relue au prochain affichage.
+  await fermerFiche(editDialog);
+  await expect(CONFIRM(page)).toHaveCount(0);
   await expect(editDialog).toBeHidden();
   await page.getByRole('button', { name: 'Tâche renommée' }).click();
   await expect(page.getByRole('dialog', { name: /— Tâche renommée/ }).getByLabel('Titre')).toHaveValue('Tâche renommée');
-  // Abandonner en modification : la valeur enregistrée reste.
-  await page.getByRole('dialog', { name: /— Tâche renommée/ }).getByLabel('Titre').fill('Tâche perdue');
-  await page.getByRole('dialog', { name: /— Tâche renommée/ }).getByRole('button', { name: 'Annuler' }).click();
+  // Saisie qui ne peut pas être enregistrée (titre vide) : la garde le dit ; abandonner garde la valeur enregistrée.
+  await page.getByRole('dialog', { name: /— Tâche renommée/ }).getByLabel('Titre').fill('');
+  await page.getByRole('dialog', { name: /— Tâche renommée/ }).locator('.modal-footer').getByRole('button', { name: 'Fermer', exact: true }).click();
   await CONFIRM(page).getByRole('button', { name: 'Abandonner les modifications' }).click();
   await page.getByRole('button', { name: 'Tâche renommée' }).click();
   await expect(page.getByRole('dialog', { name: /— Tâche renommée/ }).getByLabel('Titre')).toHaveValue('Tâche renommée');
-  await page.getByRole('dialog', { name: /— Tâche renommée/ }).getByRole('button', { name: 'Fermer', exact: true }).click();
+  await fermerFiche(page.getByRole('dialog', { name: /— Tâche renommée/ }));
 
   // ---------------------------------------------------------------- Fiche projet : changement de contexte
   await ongletProjet(page, 'Fiche projet');

@@ -9,6 +9,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox } from './app';
+import { fermerFiche } from './helpers/fiche';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 
@@ -81,7 +82,7 @@ test('méthode d’exemple documentaire : modèle, génération et statut d’un
   await doc.getByRole('button', { name: 'Fiche et statut' }).click();
   await dialog.getByRole('button', { name: 'À valider' }).click();
   await expect(dialog.locator('.badge[data-state="a_valider"]')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await fermerFiche(dialog);
   await expect(doc.locator('.documents-header .badge[data-state="a_valider"]')).toBeVisible();
   await app.close();
 

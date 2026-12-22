@@ -19,6 +19,7 @@ import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -170,7 +171,7 @@ test('Paul donne son projet : lire est libre, la première modification demande 
     await expect(dialog.getByTestId('checklist-counter')).toHaveText('1/2');
     await expect(gate).toHaveCount(0);
     expect(await confirmations(p, project.id)).toBe(1); // une seule confirmation, donc une seule trace, pour trois gestes
-    await dialog.getByRole('button', { name: 'Annuler' }).click();
+    await fermerFiche(dialog);
     await expect(dialog).toBeHidden();
 
     /* ------------------------------------------------------------------ Un second projet, une autre personne : rien du premier */
@@ -184,7 +185,7 @@ test('Paul donne son projet : lire est libre, la première modification demande 
     await expect(gate2).toContainText(`jusqu’au ${frDay(inDays(20))}`);
     await p.keyboard.press('Escape');
     await expect(gate2).toBeHidden();
-    await dialog.getByRole('button', { name: 'Annuler' }).click();
+    await fermerFiche(dialog);
 
     /* ------------------------------------------------------------------ Marie rend : le retour est refusé comme annoncé */
     const m = marie.page;

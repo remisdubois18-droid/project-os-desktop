@@ -9,6 +9,7 @@ import { raidMethod } from '../fixtures/raid/projet';
 import { launch, sandbox, shot } from './app';
 import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
+import { enregistrerEtFermer } from './helpers/fiche';
 
 async function api(page: Page, steps: [string, unknown][]): Promise<unknown[]> {
   return page.evaluate(async (steps) => {
@@ -68,7 +69,7 @@ test('décisions : pourquoi signalé, réunion liée puis déliée', async () =>
   await row.getByRole('button', { name: /D-1 Choix du fournisseur/ }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Pourquoi').fill('Seul fournisseur à tenir le délai.');
-  await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await enregistrerEtFermer(dialog);
   await expect(dialog).toBeHidden();
   await expect(row).toContainText('Seul fournisseur à tenir le délai.');
   await expect(row.locator('[data-raid="pourquoi-manquant"]')).toHaveCount(0);

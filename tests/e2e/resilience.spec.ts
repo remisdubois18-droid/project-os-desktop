@@ -13,6 +13,7 @@ import { pickPerson } from './helpers/personne';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 
 import { autresGestes } from './helpers/autres-gestes';
+import { enregistrerEtFermer } from './helpers/fiche';
 /** Remplace les dialogues natifs du processus principal (enregistrement, ouverture de fichier ou dossier). */
 async function stubDialogs(app: ElectronApplication, paths: { save?: string; open?: string }): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
@@ -56,7 +57,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   const row = page.locator('.view-list tr[data-item-ref="A-1"]');
   await row.getByRole('button', { name: 'Recenser les besoins' }).click();
   await dialog.getByLabel('Titre').fill('Recenser les besoins des services');
-  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await enregistrerEtFermer(dialog);
   await expect(dialog).toBeHidden();
   await expect(row).toContainText('Recenser les besoins des services');
 

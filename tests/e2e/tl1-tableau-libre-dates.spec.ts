@@ -14,6 +14,7 @@ import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet, ongletsProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { autresGestes } from './helpers/autres-gestes';
+import { enregistrerEtFermer } from './helpers/fiche';
 
 // D228-PORT-7 : l'application installée ignore PROJECT_OS_FAKE_NOTIFICATION (src/main/main.ts, `app.isPackaged`) ; les parcours qui lisent
 // le fichier du double de notification n'y ont rien à lire. Ils ne sont donc joués que sur l'application construite depuis les sources.
@@ -85,7 +86,7 @@ test('carte datée : fiche, « Échéance dépassée », case « Terminé », fi
   await pickPerson(dialog.getByLabel('Responsable'), 'Camille');
   await dialog.getByLabel('Début').fill(addDays(today, -20));
   await dialog.getByLabel('Échéance', { exact: true }).fill(addDays(today, -5));
-  await dialog.getByRole('button', { name: 'Enregistrer' }).first().click();
+  await enregistrerEtFermer(dialog);
   await expect(dialog).toBeHidden();
   await expect(card(page, 'C-1')).toContainText('Camille');
   await expect(card(page, 'C-1')).toContainText('Échéance');
