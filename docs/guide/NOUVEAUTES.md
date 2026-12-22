@@ -509,6 +509,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   lecture échoue, l’écran le dit, au lieu d’attendre sans fin ou d’afficher une liste vide.
 - Les tailles de fichiers s’écrivent partout de la même façon : « 1,5 Mo », « 2 Ko ».
 - Fiche d’un élément : « Supprimer » juste après avoir changé le titre nomme le nouveau titre.
+- Échap tapé à l’instant où une fenêtre s’ouvre la ferme : la touche n’est plus perdue.
 
 ## 0.9.0
 
