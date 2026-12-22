@@ -12,7 +12,9 @@
  * (`\\serveur\partage`), casse et chemins longs ne sont pas vérifiés ; un partage coupé peut bloquer une écriture
  * synchrone : le délai maximal ne borne que les contrôles asynchrones (`probeFolder`).
  */
-import { lstatSync, readdirSync, statSync, writeFileSync } from '../../util/fs';
+import { inView, isMissingFact, lstatSync, readdirSync, statSync, writeFileSync } from '../../util/fs';
+import type { FolderRefusal } from '../../shared/deposit';
+import { viewWritable } from '../../shared/view';
 import { mkdir } from 'node:fs/promises';
 import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
@@ -88,7 +90,11 @@ export function probeFolderSync(folder: string): string | null {
 export async function probeFolder(folder: string, timeoutMs = PROBE_TIMEOUT_MS): Promise<string | null> {
   const answer = await sharedFolders.run(locationOf(folder), folder, 'writable', { folder }, { silenceMs: timeoutMs });
   if ('silent' in answer) return unreachable(folder, `il ne répond pas (plus de ${Math.round(timeoutMs / 1000)} secondes).`);
-  switch (answer.value) {
+  return refusalText(folder, answer.value);
+}
+
+function refusalText(folder: string, refusal: FolderRefusal | null): string | null {
+  switch (refusal) {
     case null:
       return null;
     case 'notAFolder':
@@ -120,6 +126,16 @@ export async function checkFolderAtOpen(db: Db): Promise<void> {
   }
 }
 
+/** Même contrôle pendant un geste mené sur une vue : le programme à part l'a fait. */
+function viewedRefusal(folder: string): string | null {
+  try {
+    return refusalText(folder, viewWritable(folder));
+  } catch (e) {
+    if (isMissingFact(e)) throw e;
+    return unreachable(folder, SILENCE);
+  }
+}
+
 /**
  * Garde d'écriture : le dossier réglé doit être joignable et inscriptible **maintenant**. Sinon l'écriture est refusée,
  * jamais repliée dans l'espace local. Sans dossier réglé, rien à contrôler.
@@ -131,7 +147,7 @@ export function assertFolderWritable(db: Db): void {
   let reason: string | null;
   if (last && last.reason !== null && Date.now() - last.at < REFUSAL_MEMORY_MS) reason = last.reason;
   else {
-    reason = probeFolderSync(folder);
+    reason = inView() ? viewedRefusal(folder) : probeFolderSync(folder);
     rememberProbe(db, reason);
   }
   if (reason !== null) {
@@ -148,13 +164,14 @@ export function assertFolderWritable(db: Db): void {
  */
 export function noteUnread(db: Db, path: string, e: unknown): void {
   const folder = documentsFolderOf(db);
-  if (folder === null || !isWithinDirectory(folder, path)) return;
+  if (folder === null || isMissingFact(e) || !isWithinDirectory(folder, path)) return;
   let reason: string | null = null;
   if (isSilent(e)) reason = unreachable(folder, SILENCE);
   else {
     try {
       statSync(folder);
     } catch (root) {
+      if (isMissingFact(root)) return;
       reason = unreachable(folder, isSilent(root) ? SILENCE : ABSENT);
     }
   }
