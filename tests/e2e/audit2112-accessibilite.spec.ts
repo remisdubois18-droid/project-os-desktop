@@ -219,6 +219,14 @@ test('clavier : ordre de la barre du haut, un arrêt par colonne de cartes, Gant
   await expect.poll(() => ouvrir.locator('.kanban-card-title').allTextContents()).toEqual([titres[1], titres[0], ...titres.slice(2)]);
   await expect(ouvrir.nth(0)).toBeFocused();
 
+  // Ctrl + S dans une fiche qui s'enregistre seule (D-478) : dit, sans rien faire.
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('item-save-state')).toBeVisible();
+  await page.keyboard.press('Control+s');
+  await expect(page.getByText('Cette fiche s’enregistre toute seule.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('item-save-state')).toHaveCount(0);
+
   // DSA-10 : l'arrêt dans le diagramme a un rôle, un nom et un contour ; un lien mène à la liste.
   await ongletProjet(page, 'Planning', { exact: true });
   await page.getByRole('radio', { name: 'Gantt' }).check();
@@ -241,7 +249,7 @@ test('clavier : ordre de la barre du haut, un arrêt par colonne de cartes, Gant
   await expect(page.getByTestId('sheet-save-state')).toHaveText('Toutes les modifications sont enregistrées');
   await page.evaluate(`(() => { const f = document.createElement('form'); f.id = 'essai-decision'; f.innerHTML = '<input id="essai-note"><button type="submit" class="btn btn-primary">Enregistrer la décision</button>'; f.addEventListener('submit', (e) => { e.preventDefault(); f.dataset.parti = 'oui'; }); document.querySelector('main').prepend(f); document.getElementById('essai-note').focus(); })()`);
   await page.keyboard.press('Control+s');
-  await expect(page.getByText('Ctrl + S ne sert pas ici : utilisez les boutons de l’écran.')).toBeVisible();
+  await expect(page.getByText('Ctrl + S ne sert pas ici : utilisez les boutons de l’écran.').last()).toBeVisible();
   expect(await page.evaluate(`document.getElementById('essai-decision').dataset.parti ?? 'non'`)).toBe('non');
   await page.evaluate(`document.getElementById('essai-decision').remove()`);
 
@@ -259,7 +267,7 @@ test('clavier : ordre de la barre du haut, un arrêt par colonne de cartes, Gant
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await rubrique(page, 'Aide');
   await page.keyboard.press('Control+s');
-  await expect(page.getByText('Ctrl + S ne sert pas ici : utilisez les boutons de l’écran.')).toBeVisible();
+  await expect(page.getByText('Ctrl + S ne sert pas ici : utilisez les boutons de l’écran.').last()).toBeVisible();
   await page.getByRole('tab', { name: 'Raccourcis' }).click();
   await expect(page.getByTestId('help-shortcuts').getByRole('rowheader', { name: 'Ctrl + N', exact: true })).toBeVisible();
 

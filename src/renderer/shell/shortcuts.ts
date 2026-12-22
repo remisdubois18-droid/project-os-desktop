@@ -35,8 +35,8 @@ const marked = (b: HTMLButtonElement): boolean => b.dataset.shortcut === 'save';
 /** Tout bouton qui se dit d'enregistrement : il arrête la recherche, même quand Ctrl + S n'a pas le droit de le cliquer. */
 const saves = (b: HTMLButtonElement): boolean => marked(b) || /^Enregistrer(\s|$)/.test((b.textContent ?? '').trim());
 
-/** `none` : Ctrl + S ne sert pas ici ; `idle` : le bouton est grisé ; `several` : la personne doit d'abord entrer dans son champ. */
-export type SaveTarget = HTMLButtonElement | 'none' | 'idle' | 'several';
+/** `auto` : la fiche s'enregistre seule (D-478, `data-autosave`) ; `none` : Ctrl + S ne sert pas ici ; `idle` : le bouton est grisé ; `several` : la personne doit d'abord entrer dans son champ. */
+export type SaveTarget = HTMLButtonElement | 'auto' | 'none' | 'idle' | 'several';
 
 /**
  * Bouton que Ctrl + S clique, parmi ceux que l'écran a marqués `data-shortcut="save"` : une saisie en cours, un brouillon, un
@@ -47,6 +47,7 @@ export type SaveTarget = HTMLButtonElement | 'none' | 'idle' | 'several';
 export function saveButton(active: Element | null = document.activeElement, root: ParentNode = document): SaveTarget {
   const dialogs = root.querySelectorAll('[role="dialog"][aria-modal="true"]');
   const scope: ParentNode = dialogs[dialogs.length - 1] ?? root;
+  if (dialogs.length > 0 && scope.querySelector('[data-autosave]')) return 'auto';
   const within = (el: ParentNode) => [...el.querySelectorAll<HTMLButtonElement>('button')].filter((b) => shown(b) && saves(b));
   let found: HTMLButtonElement[] = [];
   for (let el = active && scope.contains(active) ? active : null; el && found.length === 0; el = el === scope ? null : el.parentElement) {
