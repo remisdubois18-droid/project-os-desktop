@@ -14,6 +14,7 @@ $fichier = Join-Path $env:RUNNER_TEMP 'diskpart.txt'
 $commandes | Out-File -Encoding ascii $fichier
 diskpart /s $fichier
 if ($LASTEXITCODE -ne 0) { throw 'diskpart a échoué' }
+New-Item -ItemType Directory (Join-Path $petit 'essai') | Out-Null
 
 New-SmbShare -Name 'pos' -Path $serveur -FullAccess $compte | Out-Null
 New-SmbShare -Name 'pos-lecture' -Path $serveur -ReadAccess $compte | Out-Null
@@ -37,7 +38,7 @@ New-SmbMapping -LocalPath 'P:' -RemotePath '\\relaispos\pos' -TcpPort 1445 -Pers
 
 $adresses = @{
   POS_RESEAU_A = '\\localhost\pos'; POS_RESEAU_B = "\\$env:COMPUTERNAME\pos"; POS_RESEAU_RELAYE = 'P:\'; POS_RESEAU_SERVEUR = $serveur
-  POS_RESEAU_LECTURE = '\\localhost\pos-lecture'; POS_RESEAU_PETIT = '\\localhost\pos-petit'; POS_RESEAU_COMMANDE = 'http://127.0.0.1:1446'
+  POS_RESEAU_LECTURE = '\\localhost\pos-lecture'; POS_RESEAU_PETIT = '\\localhost\pos-petit\essai'; POS_RESEAU_COMMANDE = 'http://127.0.0.1:1446'
 }
 foreach ($k in $adresses.Keys) { Set-Item "env:$k" $adresses[$k]; "$k=$($adresses[$k])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
 
