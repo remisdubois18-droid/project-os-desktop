@@ -35,6 +35,7 @@ import { refuseBroadFolder } from '../../util/system-folders';
 import { documentsFolderOf, sharedDocumentPath } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
 import { detectSyncedFolder } from '../backup/synced-folder';
+import { pendingWritesOf } from '../../workspace/pending-writes';
 import { folderSourcesOf, projectFolderOverlapping, type ValidatedMinutes } from '../../workspace/project-folders';
 import { relationOf } from '../../util/folder-relation';
 import { blocksReading, FolderAccess, type FolderRow } from './access';
@@ -643,6 +644,7 @@ export class ProjectFolderService {
     const minutes = this.s.db.all<{ dir: string; file_name: string; other: null }>("SELECT 'minutes' AS dir, file_name, NULL AS other FROM project_folder_minutes WHERE project_id = ?", projectId);
     if (target !== null) this.access.noteRemoval(target, [...files, ...planned, ...minutes], true);
     this.access.removeAsides(this.s.db.all<{ path: string }>('SELECT path FROM project_folder_asides WHERE project_id = ?', projectId));
+    pendingWritesOf(this.s).eraseSoon();
     let rows = 0;
     for (const table of ['project_folder_move_files', 'project_folder_moves', 'project_folder_files', 'project_folder_traces', 'project_folder_asides', 'project_folder_minutes', 'project_folders']) {
       rows += this.s.db.run(`DELETE FROM ${table} WHERE project_id = ?`, projectId).changes;
@@ -652,6 +654,7 @@ export class ProjectFolderService {
 
   /** Éléments effacés de la corbeille : leurs fichiers seront retirés du dossier. */
   purgeItems(projectId: string, itemIds: readonly string[]): void {
+    pendingWritesOf(this.s).eraseSoon();
     const target = this.row(projectId);
     const files: { dir: string; file_name: string; other: string | null }[] = [];
     for (const id of itemIds) {

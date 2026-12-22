@@ -302,6 +302,7 @@ async function depositProjectInner(input: DepositInput, internals: DepositIntern
       folder,
       root: folderIdOf(top.stat),
       files: [{ op: 'put', path: target, temp: temporaryFor(target), sha256: sha256(f.data), mark: 'name', old: null, made: null, dirs: 'stat' in levels[nameUnder(folder, dir)]! ? [dir] : [] }],
+      about: { projects: [note.projectId], items: [] },
       data: { ...note, fileName: name, bodySha256: f.bodySha256, events: f.events } satisfies RelayLineData,
     });
     try {
