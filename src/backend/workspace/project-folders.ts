@@ -1,23 +1,109 @@
 /**
- * Dossiers de projet (D-485), vus des autres parties : comparaison de deux dossiers et refus d'un dossier qui recoupe celui d'un projet.
- * Hors du module `projectfolder` (un module n'en importe pas un autre), comme `station-folder.ts`. Texte et base seulement : aucun
- * dossier n'est touché, il peut être sur un serveur coupé.
+ * Dossiers de projet (D-485), vus des autres parties : comparaison de deux dossiers, refus d'un dossier qui recoupe celui d'un projet,
+ * et accès aux fichiers rangés dans un tel dossier (`ProjectFolderAccess`, rendu par le module `projectfolder` à l'ouverture).
+ * Hors du module `projectfolder` (un module n'en importe pas un autre), comme `station-folder.ts`. Les fonctions de ce fichier ne
+ * lisent que du texte et la base : un dossier peut être sur un serveur coupé.
  */
-import { posix, win32 } from 'node:path';
+import type { ProjectFolderBackupReport, ProjectFolderDir, ProjectFolderRemovalReport } from '../../core/contracts/project-folder';
 import { PosError } from '../../core/contracts/errors';
-import type { Db } from '../db/sqlite';
+import { quoteIdent, type Db } from '../db/sqlite';
+import { relationOf } from '../util/folder-relation';
 
-/** Relation de deux dossiers sur leur texte (casse ignorée sous Windows et macOS) : rien n'est lu. */
-export function relationOf(a: string, b: string, platform: NodeJS.Platform = process.platform): 'same' | 'inside' | 'contains' | 'apart' {
-  const p = platform === 'win32' ? win32 : posix;
-  const fold = (path: string) => (platform === 'win32' || platform === 'darwin' ? p.resolve(path).normalize('NFC').toLowerCase() : p.resolve(path));
-  const within = (dir: string, target: string) => {
-    const rel = p.relative(dir, target);
-    return rel === '' || (!p.isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${p.sep}`));
-  };
-  const [x, y] = [fold(a), fold(b)];
-  if (within(y, x)) return within(x, y) ? 'same' : 'inside';
-  return within(x, y) ? 'contains' : 'apart';
+/** Sous-dossier où vivent des fichiers suivis. */
+export type ProjectFilesDir = Exclude<ProjectFolderDir, 'app'>;
+
+/** Place d'un fichier de l'Espace de travail (« files/… ») rangé dans le dossier de son projet. */
+export interface ProjectFilePlace {
+  projectId: string;
+  /** Sous-dossier du dossier du projet qui le contient. */
+  root: string;
+  path: string;
+}
+
+export type FolderBackupReport = ProjectFolderBackupReport;
+export interface FolderBackup {
+  files: { rel: string; abs: string; size: number; mtime: Date }[];
+  projects: FolderBackupReport[];
+  /** Retire les copies de travail de la sauvegarde. */
+  dispose(): void;
+}
+
+export type FolderRemovalReport = ProjectFolderRemovalReport;
+
+/**
+ * Fichiers rangés dans les dossiers de projet. Les réponses synchrones ne touchent pas au dossier : elles viennent du dernier contrôle,
+ * que `ready` refait avant un geste. Seule exception, `requireWritable`, juste avant une écriture : elle relit la fiche.
+ */
+export interface ProjectFolderAccess {
+  /** `null` : le fichier est dans l'Espace de travail (ou dans le dossier des documents commun). */
+  placeOf(rel: string): ProjectFilePlace | null;
+  hasFolder(projectId: string): boolean;
+  /** Refait le contrôle si le dernier est trop ancien ; `null` : ce projet n'a pas de dossier, rien à attendre. */
+  ready(projectId: string): Promise<void> | null;
+  /** Le dossier du projet ne peut pas être lu : le refus à rendre. */
+  unreachable(projectId: string): PosError | null;
+  /** Dernier contrôle avant une écriture : le dossier est là et c'est toujours le nôtre. */
+  requireWritable(projectId: string): void;
+  /**
+   * Retient, dans la transaction de l'appelant, un nom libre pour un fichier neuf et crée ce fichier, vide : il ne peut plus être pris.
+   * Rend son chemin. Si la transaction échoue, l'appelant le retire.
+   */
+  reserve(projectId: string, rel: string, dir: ProjectFilesDir, wanted: string): string;
+  /** Fichiers des dossiers de projet pour une sauvegarde ; `null` : aucun projet n'a son dossier. */
+  backup(): Promise<FolderBackup> | null;
+  backupDone(projects: readonly FolderBackupReport[]): void;
+  /** Termine les retraits demandés par un effacement définitif. */
+  finishRemovals(): Promise<FolderRemovalReport[]>;
+  /** Dossiers des projets acceptés sur ce poste (ouverture d'un fichier par le système). */
+  folders(): string[];
+}
+
+/** Un dossier tel que la base le connaît : son identifiant et ses deux chemins (choisi, réel). */
+export interface KnownFolder {
+  folder_id: string;
+  folder: string;
+  real_folder: string;
+}
+
+/**
+ * Dossiers acceptés sur ce poste, gardés dans ses réglages. Les autres ne sont jamais contactés : sous Windows, le seul fait de joindre un
+ * serveur inconnu lui donne de quoi chercher le mot de passe du compte.
+ */
+export interface AcceptedFolders {
+  has(folder: KnownFolder): boolean;
+  /** Accepte un dossier ; oublie ceux de cet espace dont l'identifiant n'est plus dans `inUse`. */
+  accept(folder: KnownFolder, inUse: ReadonlySet<string>): void;
+}
+
+const accepted = new WeakMap<Db, AcceptedFolders>();
+export const attachAcceptedFolders = (db: Db, folders: AcceptedFolders): void => void accepted.set(db, folders);
+/** `null` : base ouverte sans réglages de poste ; aucun dossier n'y est accepté. */
+export const acceptedFoldersOf = (db: Db): AcceptedFolders | null => accepted.get(db) ?? null;
+
+const accesses = new WeakMap<Db, ProjectFolderAccess>();
+export const attachProjectFolders = (db: Db, access: ProjectFolderAccess): void => void accesses.set(db, access);
+/** `null` : base sans accès rattaché (sauvegarde relue, base d'essai) : tout y est rangé dans l'Espace de travail. */
+export const projectFoldersOf = (db: Db): ProjectFolderAccess | null => accesses.get(db) ?? null;
+
+/** Tables qui ne valent que sur le poste et n'ont pas de sens dans une sauvegarde. */
+const STATION_STATE = ['project_folder_move_files', 'project_folder_moves', 'project_folder_removals', 'project_folder_asides', 'project_folders'] as const;
+
+/**
+ * Base d'une sauvegarde : chaque projet y est rangé dans l'Espace de travail. Sans cela, la copie et l'original se serviraient du même
+ * dossier. Il reste, sans aucun chemin, que le projet avait son dossier et si ses fichiers ont été pris : après une restauration,
+ * l'écran nomme ce qui manque et propose « Retrouver le dossier… ».
+ */
+export function detachProjectFolders(db: Db, projects: readonly FolderBackupReport[], at: string): void {
+  const exists = (table: string) => db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?", table) !== undefined;
+  if (!exists('project_folders')) return;
+  if (exists('project_folder_traces')) {
+    for (const row of db.all<{ project_id: string; folder_id: string; folder: string }>('SELECT project_id, folder_id, folder FROM project_folders')) {
+      const name = row.folder.split(/[\\/]/).filter(Boolean).pop() ?? '';
+      const taken = projects.some((p) => p.projectId === row.project_id && p.taken);
+      db.run('INSERT OR REPLACE INTO project_folder_traces (project_id, folder_id, folder_name, taken, saved_at) VALUES (?, ?, ?, ?, ?)', row.project_id, row.folder_id, name, taken ? 1 : 0, at);
+    }
+  }
+  for (const table of STATION_STATE) if (exists(table)) db.run(`DELETE FROM ${quoteIdent(table)}`);
 }
 
 /** Premier projet dont le dossier recoupe l'un des chemins donnés (texte choisi et chemin réel d'un même dossier) ; `null` sinon. */

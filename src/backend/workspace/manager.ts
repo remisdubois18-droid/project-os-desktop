@@ -21,6 +21,7 @@ import { WorkspaceLock, type LockTakeOver } from './lock';
 import { logTech, systemCodeOf } from '../app/tech-log';
 import { DOCUMENTS_FILES_PREFIX, reinstateRecoveredFiles, attachDocumentsFolder, documentsRangedOutside, fileProblemError, inspectFilesOnDisk, requireDataIntegrity, setDamagedFiles, type FileProblem } from './integrity';
 import { isNetworkDirectory } from './network';
+import { attachAcceptedFolders, type AcceptedFolders } from './project-folders';
 import {
   MANIFEST_FILE,
   WORKSPACE_FORMAT,
@@ -163,6 +164,8 @@ export interface ManagerOptions {
   documentsFolderOf?: (workspaceId: string) => string | null;
   /** Écrit le dossier des documents de ce poste pour l'espace (P4D) ; appelé seulement après une ouverture réussie. */
   storeDocumentsFolder?: (workspaceId: string, folder: string) => void;
+  /** Dossiers de projet acceptés sur ce poste (D-485). Absent : aucun n'est contacté. */
+  acceptedProjectFolders?: (workspaceId: string) => AcceptedFolders;
 }
 
 /** Identifiant d'une base en clair, ouverte en lecture seule ; `null` s'il ne se lit pas (RCD-18). */
@@ -261,6 +264,8 @@ export class WorkspaceManager {
       ...(this.opts.clock ? { clock: this.opts.clock } : {}),
     });
     session.methods.installBuiltins();
+    const accepted = this.opts.acceptedProjectFolders?.(session.info.id);
+    if (accepted) attachAcceptedFolders(db, accepted);
     for (const m of this.opts.modules) m.onSessionOpen?.(session);
     return session;
   }
