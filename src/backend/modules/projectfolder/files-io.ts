@@ -31,8 +31,11 @@ export async function within<T>(work: Promise<T>, ms: number = SHARED_FOLDER_RUL
   }
 }
 
-/** Identité et dates d'un fichier : tant qu'elles n'ont pas bougé, son contenu contrôlé reste valable. */
-const stampOf = (st: BigIntStats): string => `${st.dev}:${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`;
+/**
+ * Identité et dates d'un fichier : tant qu'elles n'ont pas bougé, son contenu contrôlé reste valable. Toujours relevées par le nom, et
+ * sans le volume : Windows ne le numérote pas de la même façon selon que le fichier est désigné par son nom ou déjà ouvert.
+ */
+const stampOf = (st: BigIntStats): string => `${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`;
 export function stampSync(path: string): string | null {
   const st = lstatSync(path, { bigint: true, throwIfNoEntry: false });
   return st === undefined ? null : stampOf(st);
@@ -45,17 +48,27 @@ export interface Content {
   stamp: string;
 }
 
+const notAFile = (path: string) => new PosError('VALIDATION', 'Un lien ou un dossier occupe la place d’un document. Il n’a pas été lu.', { path });
+
+/** Ouvre d'abord, contrôle ensuite ce qui est ouvert : un fichier ordinaire, désigné par un nom qui n'est pas un lien (Windows les suit à l'ouverture). */
 async function openFile(path: string): Promise<{ file: FileHandle; st: BigIntStats } | null> {
-  const found = await within(
-    lstat(path, { bigint: true }).catch((e: unknown) => {
-      if (isAbsent(e)) return null;
-      throw e;
-    }),
-  );
-  if (found === null) return null;
-  if (!found.isFile()) throw new PosError('VALIDATION', 'Un lien ou un dossier occupe la place d’un document. Il n’a pas été lu.', { path });
-  const file = await within(open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0)));
-  return { file, st: await within(file.stat({ bigint: true })) };
+  let file: FileHandle;
+  try {
+    file = await within(open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)));
+  } catch (e) {
+    if (isAbsent(e) && (await within(lstatOrNull(path))) === null) return null;
+    if (isAbsent(e) || ['ELOOP', 'EISDIR'].includes(codeOf(e))) throw notAFile(path);
+    throw e;
+  }
+  try {
+    const opened = await within(file.stat({ bigint: true }));
+    const st = await within(lstat(path, { bigint: true }));
+    if (!opened.isFile() || !st.isFile()) throw notAFile(path);
+    return { file, st };
+  } catch (e) {
+    await file.close().catch(() => undefined);
+    throw e;
+  }
 }
 
 /** Lit un fichier en entier par morceaux. */
