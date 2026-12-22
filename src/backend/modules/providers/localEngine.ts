@@ -313,12 +313,8 @@ async function trustedModelDir(): Promise<string | null> {
 /** Transcription par le moteur du poste ; `hooks` (facultatif) reçoit l'avancement et la fermeture d'annulation. */
 export async function runLocalTranscription(job: LocalSttJob, timeoutMs = LOCAL_STT_DEFAULT_TIMEOUT_MS, hooks: LocalSttHooks = {}): Promise<LocalSttOutput> {
   return exclusive(async () => {
-    let cancelled = false;
-    hooks.onCancelable?.(() => {
-      cancelled = true;
-    });
+    // Une annulation demandée pendant ce contrôle est gardée par le suivi : elle arrête le moteur dès son lancement.
     const model = await trustedModelDir();
-    if (cancelled) throw new LocalSttError('cancelled', 'Transcription annulée : rien n’a été conservé.');
     const { line } = await spawnWorker({ mode: 'transcribe', engineDir: engineDir(), modelDir: model, ...job }, timeoutMs, hooks);
     return (line.result ?? {}) as LocalSttOutput;
   });

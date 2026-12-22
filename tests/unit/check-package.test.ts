@@ -76,6 +76,9 @@ const run = (dir: string) => {
   if (!existsSync(join(dir, 'Project OS.exe')) && existsSync(one)) {
     cpSync(one, join(dir, 'resources/one/linux-x64'), { recursive: true });
   }
+  // Avis de licence (EFC-13) : celui de la construction s'il existe (contenu comparé), sinon un texte quelconque.
+  const notices = join(root, 'dist', 'THIRD_PARTY_NOTICES.txt');
+  writeFileSync(join(dir, 'resources', 'THIRD_PARTY_NOTICES.txt'), existsSync(notices) ? readFileSync(notices) : 'avis');
   return spawnSync(process.execPath, [join(root, 'scripts/check-package.mjs'), dir], { encoding: 'utf8' });
 };
 
