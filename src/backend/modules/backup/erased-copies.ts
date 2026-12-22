@@ -7,6 +7,7 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { AUTO_BACKUP_DIR, BACKUP_EXTENSION } from '../../../core/backup/format';
+import { safetyCopyDate } from '../../../core/backup/port';
 import type { BackupCopiesBefore } from '../../../core/contracts/api/backup';
 import type { WorkspaceSession } from '../../workspace/session';
 import { copiesPlacement, nextSlot, ROTATION_MAX_DELETIONS, type CopyPlacement } from './schedule';
@@ -27,7 +28,7 @@ export function beforeUpdateCopies(directory: string, at: string): BackupCopiesB
   try {
     if (existsSync(dir)) {
       for (const name of readdirSync(dir)) {
-        if (!name.endsWith(`.${BACKUP_EXTENSION}`)) continue;
+        if (!name.endsWith(`.${BACKUP_EXTENSION}`) || safetyCopyDate(name) !== null) continue;
         let when = stampOf(name);
         if (when === null) {
           try {
@@ -44,6 +45,20 @@ export function beforeUpdateCopies(directory: string, at: string): BackupCopiesB
   }
   dates.sort();
   return { count: dates.length, oldest: dates[0] ?? null, newest: dates.at(-1) ?? null };
+}
+
+/** Copies de sécurité faites juste avant un effacement à l'échéance (D-469) : dossier de l'espace, effacées d'elles-mêmes après leur délai. */
+export function beforeErasureCopies(directory: string, at: string): Pick<BackupCopiesBefore, 'beforeErasure'> {
+  let dates: string[] = [];
+  try {
+    dates = readdirSync(join(directory, ...AUTO_BACKUP_DIR.split('/')))
+      .flatMap((name) => safetyCopyDate(name) ?? [])
+      .filter((when) => when <= at)
+      .sort();
+  } catch {
+    /* dossier absent ou illisible */
+  }
+  return dates.length === 0 ? {} : { beforeErasure: { count: dates.length, oldest: dates[0]!, newest: dates.at(-1)! } };
 }
 
 /**
