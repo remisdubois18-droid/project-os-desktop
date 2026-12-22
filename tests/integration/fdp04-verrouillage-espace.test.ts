@@ -205,7 +205,9 @@ describe('V-08 : une saisie mise à l’abri n’est proposée qu’à son auteu
     const info = JSON.parse(readFileSync(file, 'utf8')) as { since: string };
     writeFileSync(file, JSON.stringify({ ...info, host: 'poste-de-bob' }));
     await alice.call('workspace.open', { directory, password: WS_PW, takeOverLock: { host: 'poste-de-bob', since: info.since } });
-    await expect(bob.call('ui.discardUnsaved', { id, confirmedOther: true })).rejects.toMatchObject({ code: 'WORKSPACE_LOCKED', details: { lockLost: true } });
+    for (const act of [() => bob.call('ui.readOtherUnsaved', { id, confirmed: true }), () => bob.call('ui.discardUnsaved', { id, confirmedOther: true })]) {
+      await expect(act()).rejects.toMatchObject({ code: 'WORKSPACE_LOCKED', details: { lockLost: true } });
+    }
     expect((await alice.call('ui.unsaved')).map((c) => c.id)).toEqual([id]);
   });
 
