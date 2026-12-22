@@ -70,7 +70,7 @@ export function RaidReviews({ ctx, reviews, today, canReview }: { ctx: ProjectCo
         <p className="muted small">Aucun risque ouvert dont la revue est réglée.</p>
       ) : (
         <div className="table-wrap">
-          <table className="table raid-table">
+          <table aria-label="Revues des risques" className="table raid-table">
             <thead>
               <tr>
                 <th scope="col">Réf.</th>

@@ -13,6 +13,7 @@ import { VOICE_NOT_MASKED } from '../../../core/providers/anonymize-voice';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
+import { ProcessingPlace } from '../../components/processing-place';
 import { decodeAudioToWav } from './decodeAudio';
 import { EngineStatusView, useOnModelInstalled } from './EngineStatus';
 import { durationNote, engineView, failureOf, transcribeOnPoste, type CallFn, type DurationNote, type EngineView, type FailureView } from './transcription-model';
@@ -163,6 +164,8 @@ export function TranscribeView(p: TranscribeViewProps) {
                   <p className="small">
                     Destination : <strong>{p.online.preview.config.destination}</strong> — {p.online.preview.config.label}
                   </p>
+                  {/* V-14 (FDP-07) : lieu du traitement, comme dans les autres aperçus avant envoi. */}
+                  <ProcessingPlace provider={p.online.preview.config.providerLabel} sendsOutside={p.online.preview.config.sendsOutside} destination={p.online.preview.config.destination} />
                   <ul className="small">
                     {p.online.preview.dataSent.map((x) => (
                       <li key={x}>{x}</li>

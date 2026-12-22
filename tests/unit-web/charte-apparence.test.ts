@@ -104,7 +104,7 @@ describe('charte — texte (ERG-13, DSA-06)', () => {
           // Page imprimée : en points. Losange d'un jalon : texte masqué par une taille nulle, lu par l'infobulle.
           || (f === 'components/print/print.css' && /^\d+pt(?: !important)?$/.test(value))
           // Base des cinq tailles, en rem : la seule taille en pixels (le réglage « Taille du texte » la remplace).
-          || (f === 'styles.css' && value === '14px')
+          || (f === 'styles.css' && value === '14px') || (f === 'accessibilite.css' && /^1[68]px$/.test(value))
           || (f === 'features/projects/milestones/milestones.css' && value === '0');
         expect(allowed, `${f} : ${m[1]}: ${value}`).toBe(true);
       }
@@ -113,6 +113,7 @@ describe('charte — texte (ERG-13, DSA-06)', () => {
 
   it('le code n’écrit une taille ou une graisse que par un jeton', () => {
     for (const { f, css } of code) {
+      if (f === 'shell/text-size-panel.tsx') continue; // aperçu des trois tailles offertes par le réglage
       for (const m of css.matchAll(/font(?:Size|Weight):\s*([^,}\n]+)/g)) expect(m[1]!.trim(), f).toMatch(/^'var\(--(size|weight)-\w+\)'$/);
     }
   });
@@ -130,6 +131,6 @@ describe('charte — dates (ERG-21)', () => {
 describe('charte — icônes (DSA-19)', () => {
   it('aucun caractère ne sert d’icône dans le code ni dans une feuille', () => {
     // Repères d'une lecture dessinée (feuille de route ▲ ◆) : du texte lu avec sa légende, pas une icône.
-    for (const { f, css } of [...sheets, ...code]) expect(css.match(/[▸▾▴✓✔⌕✕✗★☆⚠⛔↶↷❚●]|\n\s*×\s*\n|>×</u)?.[0], f).toBeUndefined();
+    for (const { f, css } of [...sheets, ...code]) expect(css.match(/[▸▾▴✓✔⌕✕✗★☆⚠⛔↶↷❚●☰]|\n\s*×\s*\n|>×</u)?.[0], f).toBeUndefined();
   });
 });

@@ -391,7 +391,7 @@ function MilestonePlanning({ ctx, overview, can, reload }: { ctx: ProjectContext
       {ctx.project.status === 'active' && can && !allowed && <NoRightNote>Vous pouvez consulter les dates prévues ; vous n’avez pas le droit de les modifier.</NoRightNote>}
       <ErrorBanner error={error} />
       <div className="table-wrap">
-        <table className="table milestone-planning">
+        <table aria-label="Planning des jalons" className="table milestone-planning">
           <thead>
             <tr>
               <th scope="col">Étape</th>
@@ -499,7 +499,7 @@ function ProjectRoles({ ctx, roles, can }: { ctx: ProjectContext; roles: Project
       {ctx.project.status === 'active' && can && !allowed && <NoRightNote>Vous n’avez pas le droit d’attribuer les rôles du projet.</NoRightNote>}
       <ErrorBanner error={error} />
       <div className="table-wrap">
-        <table className="table">
+        <table aria-label="Rôles du projet" className="table">
           <thead>
             <tr>
               <th scope="col">Rôle</th>

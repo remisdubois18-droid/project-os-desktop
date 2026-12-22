@@ -6,9 +6,11 @@ import './couches.css';
 import '@fontsource-variable/inter/wght.css';
 import { App } from './App';
 import { installTheme } from './shell/theme';
+import { installTextSize } from './shell/text-size';
 import { ErrorBoundary } from './components/error-boundary';
 
 installTheme();
+installTextSize();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

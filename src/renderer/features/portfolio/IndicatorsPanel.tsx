@@ -17,10 +17,11 @@ import { formatMoney } from '../../../core/finance/format';
 import { Button, formatDateTime } from '../../components/ui';
 import { NotApplicable, Rules, SourceLink, useOpenProject } from './shared';
 import { plural } from '../../components/text';
+import { FoldAlerts } from '../../components/fold-alerts';
 import { ProgressChart } from './ProgressChart';
 import { groupTotals, matchesGroups, NO_GROUP } from '../../../core/portfolio/programs';
 // BAO-7, étape 3 (CH-259, ajout) : colonne « Météo » de « Détails par projet » (lecture et cellule : fichier de BAO-7).
-import { PortfolioWeatherCell, usePortfolioWeather, type PortfolioWeatherData } from './PortfolioWeather';
+import { PortfolioWeatherCell, usePortfolioWeather, weatherAlertsOf, type PortfolioWeatherData } from './PortfolioWeather';
 import { Sign } from '../../components/icons';
 
 const refsTitle = (row: PortfolioProjectRow, items: PortfolioItemRef[]) => items.map((i) => `${qualifiedRef(row, i.ref)} ${i.title}${i.date ? ` (${formatDateFr(i.date)})` : ''}`).join('\n');
@@ -342,6 +343,7 @@ export function IndicatorsPanel({
   }, [shownKey, onShownChange]);
   // BAO-7, étape 3 (CH-259, ajout) : météo des projets affichés, lue par `call`.
   const weather = usePortfolioWeather(shown.map((r) => r.projectId));
+  const weatherAlerts = weatherAlertsOf(shown.map((r) => r.projectId), weather);
   const filtering = query.trim() !== '' || filters.size > 0 || program !== undefined || direction !== undefined;
   const nameOf = (id: string) => data.rows.find((r) => r.projectId === id)?.name ?? id;
   const editionNotes = editionNotesOf(data.rules);
@@ -445,7 +447,11 @@ export function IndicatorsPanel({
       </section>
       {shown.length > 0 && (
         <details className="portfolio-details-panel">
-          <summary>Détails par projet — méthode, étape, décisions, risques, budget, dépendances, activité</summary>
+          <summary>
+            Détails par projet — météo et date du dernier point, méthode, étape, décisions, risques, budget, dépendances, activité
+            {/* V-19 (NOV-13) : la météo n'est que dans ce tableau ; les projets concernés se comptent sans l'ouvrir. */}
+            <FoldAlerts count={weatherAlerts.count} danger={weatherAlerts.danger} one="projet à surveiller ou en difficulté" many="projets à surveiller ou en difficulté" />
+          </summary>
           <p className="muted small">Les mêmes projets que la synthèse ci-dessus : la recherche et les filtres s’y appliquent aussi.</p>
           <div className="table-wrap">
             <table className="table portfolio-table" data-portfolio="projets">

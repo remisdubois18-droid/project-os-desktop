@@ -85,7 +85,7 @@ function RateForm({ card, rate, unit, currency, onSaved }: { card: ResourceCard;
           <label htmlFor={`${id}-unit`}>Par (unité de charge)</label>
           <input id={`${id}-unit`} className="resources-short" value={un} maxLength={RATE_UNIT_MAX} onChange={(e) => setUn(e.target.value)} disabled={busy} />
         </div>
-        <Button type="submit" variant="primary" disabled={busy}>
+        <Button data-shortcut="save" type="submit" variant="primary" disabled={busy}>
           Enregistrer le taux
         </Button>
         {rate.entries.length > 0 && (
@@ -173,7 +173,7 @@ export function ResourceCardDialog({ personId, projectId, projectName, unit, cur
               <p className="muted small">Aucune charge prévue ni affectation dans les projets que vous lisez.</p>
             ) : (
               <div className="table-wrap">
-                <table className="table" data-resources="fiche-projets">
+                <table aria-label="Charge et coût prévus par projet" className="table" data-resources="fiche-projets">
                   <thead>
                     <tr>
                       <th scope="col">Projet</th>
