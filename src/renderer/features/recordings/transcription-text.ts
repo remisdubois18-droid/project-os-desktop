@@ -54,6 +54,8 @@ export interface FailureText {
 export const FAILURES: Record<string, FailureText> = {
   engine_missing: { message: 'Le moteur de transcription est introuvable ou ne se charge pas sur ce poste.', advice: 'Réinstallez l’application avec la version qui contient le moteur, puis recommencez.' },
   model_missing: { message: 'Le modèle de transcription est incomplet sur ce poste.', advice: 'Réinstallez l’application avec la version complète, puis recommencez.' },
+  model_modified: { message: 'Le modèle de transcription a changé depuis son installation : il n’a pas été utilisé.', advice: 'Téléchargez-le de nouveau ou copiez-le depuis un dossier. S’il venait avec l’application, réinstallez Project OS.' },
+  model_unreadable: { message: 'Le modèle de transcription n’a pas pu être lu.', advice: 'Un autre programme l’utilise peut-être (antivirus, sauvegarde). Recommencez dans un instant.' },
   bad_wave: { message: 'Le son préparé n’a pas pu être lu par le moteur.', advice: 'Recommencez. Si cela se répète, importez l’enregistrement dans un autre format (par exemple MP3).' },
   bad_job: { message: 'La demande n’a pas pu être transmise au moteur.', advice: 'Recommencez la transcription.' },
   too_long: { message: 'L’enregistrement dépasse la durée que le moteur accepte (4 h).', advice: 'Découpez l’enregistrement en parties plus courtes, puis transcrivez chaque partie.' },

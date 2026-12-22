@@ -161,7 +161,7 @@ test('au lancement, dans un espace : bandeau « Nouvelle version »', async () =
     publish(source, k.privateKey, k.keyId, '99.0.0', { expiresAt: '2026-12-01' });
     await again.page.getByRole('button', { name: 'Vérifier maintenant' }).click();
     await expect(again.page.locator('[data-update-result="failed"]')).toContainText('n’est plus valable depuis le 01/12/2026');
-    await expect(alert).toHaveCount(0);
+    await expect(alert).toContainText('n’est plus valable');
     // Avis à jour : la nouvelle version est de nouveau annoncée.
     publish(source, k.privateKey, k.keyId, '99.0.0');
     await again.page.getByRole('button', { name: 'Vérifier maintenant' }).click();

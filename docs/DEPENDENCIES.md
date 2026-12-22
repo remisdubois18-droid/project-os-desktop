@@ -510,7 +510,7 @@ attaquable juridiquement »).
 - **Liste des composants** : `npm run build` écrit `dist/composants.cdx.json` (CycloneDX 1.6, `scripts/composants-livres.mjs`,
   aucun outil ajouté). Elle réunit les paquets npm réellement assemblés (versions du verrou, empreintes, licences) et ce que npm
   ne voit pas : Electron, Chromium, Node et FFmpeg, moteur SQLite, Java, LibreOffice, lecteurs `.mpp`, Access et OneNote,
-  bibliothèques contenues dans sherpa-onnx, modèles de parole, dictionnaires, polices, programme d'installation. Livrée dans
+  bibliothèques contenues dans sherpa-onnx et ONNX Runtime, modèles de parole, dictionnaires, polices, programme d'installation. Livrée dans
   `resources/` et publiée à côté de l'installateur (`release/Project-OS-Setup-<version>.cdx.json`).
 - **Textes de licence** : `resources/THIRD_PARTY_NOTICES.txt`, complété par `scripts/components/notices/` pour les composants
   natifs. Les deux fichiers et `LOGICIELS-LIBRES.txt` se lisent dans l'Aide, onglet « Logiciels libres ».
@@ -525,6 +525,8 @@ attaquable juridiquement »).
 
 Les trois fichiers viennent d'une **révision figée** du dépôt Hugging Face de l'auteur de sherpa-onnx
 (`8f3c18b358db4d1f2fc1eae49d75cd20989e4309`, relevée le 2026-12-22). Si elle ne répond pas ou rend un autre contenu,
-l'application prend l'archive officielle des publications GitHub de sherpa-onnx (≈ 610 Mio, extraite par le `tar` du système).
+l'application prend l'archive officielle des publications GitHub de sherpa-onnx (≈ 610 Mio, extraite par le `tar` du système). Le `tar` de Windows 10 et des
+premiers Windows 11 ne lit pas ce format : l'application le vérifie avant de télécharger, et propose alors la copie depuis un
+dossier.
 Tailles et empreintes sont contrôlées dans les deux cas, puis relues une fois par lancement avant usage dans l'application
 installée ; un modèle modifié n'est pas employé.

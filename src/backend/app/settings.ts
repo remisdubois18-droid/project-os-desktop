@@ -77,6 +77,7 @@ const SettingsSchema = z.object({
       lastCheckDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
       /** Version la plus haute lue dans un avis signé (SAP-14) ; illisible = aucune, sans perdre la source réglée. */
       highestVersion: z.string().refine(isUpdateVersion).optional().catch(undefined),
+      highestVersionKey: z.string().regex(/^[0-9a-f]{16}$/).optional().catch(undefined),
     })
     .optional()
     .catch(undefined),

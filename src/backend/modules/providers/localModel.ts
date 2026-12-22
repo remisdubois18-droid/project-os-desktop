@@ -87,21 +87,34 @@ function fileIdentity(path: string): string {
   return `${s.size}:${s.mtimeMs}:${s.ctimeMs}:${s.ino}`;
 }
 
+export interface ModelProblem {
+  /** `modified` : absent, taille ou empreinte différente. `unreadable` : fichier retenu ou illisible pour l'instant. */
+  kind: 'modified' | 'unreadable';
+  file: string;
+}
+
 /**
  * Empreintes des fichiers du modèle relues avant usage (EFC-09) : une fois par lancement de l'application, puis de nouveau
- * si un fichier a changé de taille ou de date. Rend le nom du premier fichier non conforme, ou `null`.
+ * si un fichier a changé de taille ou de date. Rend le premier fichier non conforme, ou `null`. Une lecture impossible
+ * (antivirus, sauvegarde) est retentée une fois et ne passe jamais pour une modification.
  */
-export async function verifiedModelProblem(dir: string, manifest: readonly LocalSttModelFile[] = LOCAL_STT_MODEL_MANIFEST): Promise<string | null> {
+export async function verifiedModelProblem(dir: string, manifest: readonly LocalSttModelFile[] = LOCAL_STT_MODEL_MANIFEST): Promise<ModelProblem | null> {
   for (const f of manifest) {
     const path = join(dir, f.name);
-    try {
-      const identity = fileIdentity(path);
-      if (verified.get(path) === identity) continue;
-      verified.delete(path);
-      if (statSync(path).size !== f.bytes || (await sha256Of(path)) !== f.sha256 || fileIdentity(path) !== identity) return f.name;
-      verified.set(path, identity);
-    } catch {
-      return f.name;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const identity = fileIdentity(path);
+        if (verified.get(path) === identity) break;
+        verified.delete(path);
+        if (statSync(path).size !== f.bytes || (await sha256Of(path)) !== f.sha256) return { kind: 'modified', file: f.name };
+        // Date changée pendant la lecture : contenu bon, mais à relire la prochaine fois.
+        if (fileIdentity(path) === identity) verified.set(path, identity);
+        break;
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { kind: 'modified', file: f.name };
+        if (attempt > 0) return { kind: 'unreadable', file: f.name };
+        await new Promise((r) => setTimeout(r, 500));
+      }
     }
   }
   return null;
@@ -190,6 +203,18 @@ async function renameRetry(from: string, to: string): Promise<void> {
   }
 }
 
+/**
+ * Retire le dossier de travail sans jamais cacher le motif d'un échec : sous Windows, `tar` qu'on vient d'arrêter peut tenir
+ * l'archive un instant. Ce qui resterait est effacé à l'installation suivante (`sweepStaging`).
+ */
+function discard(staged: string): void {
+  try {
+    rmSync(staged, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch {
+    /* effacé plus tard */
+  }
+}
+
 /** Efface les dossiers temporaires laissés par une installation coupée (arrêt brutal de l'application). */
 function sweepStaging(settingsDir: string): void {
   const parent = join(settingsDir, 'transcription');
@@ -205,6 +230,8 @@ export interface DownloadOptions {
   manifest?: readonly LocalSttModelFile[];
   /** Archive de secours ; par défaut `LOCAL_STT_MODEL_ARCHIVE` avec le manifeste complet, aucune avec un manifeste réduit. */
   archive?: LocalSttModelArchive | null;
+  /** Le poste sait-il lire l'archive de secours ? (essais seulement ; par défaut, `tar` du système interrogé). */
+  canUnpack?: () => Promise<boolean>;
 }
 
 /** Erreurs du disque du poste (place, droits) : l'autre adresse n'y changerait rien. */
@@ -250,6 +277,19 @@ async function receive(doFetch: typeof fetch, f: { name: string; url: string; by
 /** `tar` du système : celui de Windows par son chemin absolu (jamais le `PATH`), sinon celui du poste. */
 const systemTar = (): string => (process.platform === 'win32' ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar');
 
+/**
+ * Vrai si le `tar` du système sait lire l'archive de secours (bzip2). Celui de Windows 10 et des premiers Windows 11 ne le
+ * sait pas : à savoir avant de recevoir 610 Mio pour rien. Ailleurs, `tar` passe par le programme `bzip2` du poste.
+ */
+async function canUnpack(): Promise<boolean> {
+  if (process.platform !== 'win32') return true;
+  const r = await runExternal({ executable: systemTar(), args: ['--version'], timeoutMs: 10_000, maxStdoutBytes: 4096, maxStderrBytes: 4096 });
+  return r.code === 0 && tarReadsBzip2(r.stdout);
+}
+
+/** `tar --version` de Windows (bsdtar) nomme les compressions qu'il contient : « … zlib/1.2.13 bz2lib/1.0.8 ». */
+export const tarReadsBzip2 = (version: string): boolean => /\bbz2lib\//.test(version);
+
 /** Temps laissé à la décompression de l'archive (≈ 610 Mio, une à deux minutes sur un poste courant). */
 const EXTRACT_TIMEOUT_MS = 20 * 60 * 1000;
 
@@ -277,7 +317,7 @@ async function receiveArchive(doFetch: typeof fetch, archive: LocalSttModelArchi
 /**
  * Télécharge le modèle depuis les adresses épinglées du manifeste (une fois par poste), contrôle taille et empreinte de
  * chaque fichier pendant la réception, puis le met en place. Adresse injoignable ou contenu différent : l'archive
- * officielle prend le relais (EFC-09), avec les mêmes contrôles. Aucune donnée de l'espace n'est envoyée : seules des
+ * officielle prend le relais (EFC-09) si le poste sait la lire (`canUnpack`), avec les mêmes contrôles. Aucune donnée de l'espace n'est envoyée : seules des
  * requêtes de lecture des fichiers publics du modèle.
  */
 export function downloadModel(settingsDir: string, opts: DownloadOptions = {}): Promise<{ bytes: number }> {
@@ -300,6 +340,7 @@ export function downloadModel(settingsDir: string, opts: DownloadOptions = {}): 
         }
       } catch (e) {
         if (!archive || !(e instanceof LocalModelError) || (e.kind !== 'network' && e.kind !== 'integrity')) throw e;
+        if (!(await (opts.canUnpack ?? canUnpack)())) throw e;
         for (const f of manifest) rmSync(join(staged, f.name), { force: true });
         progress(0, archive.bytes);
         source = 'téléchargement (adresse de secours)';
@@ -308,7 +349,7 @@ export function downloadModel(settingsDir: string, opts: DownloadOptions = {}): 
       await install(settingsDir, staged, source, manifest, signal);
       return { bytes: total };
     } finally {
-      if (existsSync(staged)) rmSync(staged, { recursive: true, force: true });
+      discard(staged);
     }
   });
 }

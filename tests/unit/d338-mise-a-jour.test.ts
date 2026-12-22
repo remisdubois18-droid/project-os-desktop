@@ -453,7 +453,7 @@ describe('avis périmé ou remis en arrière (SAP-14)', () => {
     h.serve(notice('0.10.0', '2026-12-14'));
     const c = await h.u.check('manual');
     expect(c).toMatchObject({ outcome: 'failed', message: expect.stringContaining('n’est plus valable') as string });
-    expect(c.alert).toBeUndefined();
+    expect(c.alert).toBe(true);
     expect(await h.u.install('0.10.0')).toMatchObject({ outcome: 'failed', message: expect.stringContaining('n’est plus valable') as string });
     expect(h.stored().highestVersion).toBeUndefined();
     expect(h.launched).toEqual([]);
@@ -485,7 +485,32 @@ describe('avis périmé ou remis en arrière (SAP-14)', () => {
     });
     h.serve(notice('0.11.0', '2027-01-14'));
     await h.u.setSettings({ source: { kind: 'url', url: 'https://autre.fr/v' } });
-    expect(h.stored()).toEqual({ source: { kind: 'url', url: 'https://autre.fr/v' }, autoCheck: true, lastCheckDay: null, highestVersion: '0.11.0' });
+    expect(h.stored()).toEqual({ source: { kind: 'url', url: 'https://autre.fr/v' }, autoCheck: true, lastCheckDay: null, highestVersion: '0.11.0', highestVersionKey: trusted.id });
+  });
+
+  it('clé volée et numéro démesuré : la version de remplacement signée par la clé de secours passe, puis le repère de la clé retirée ne compte plus', async () => {
+    const rescue = keyPair();
+    const next = keyPair();
+    const signedBy = (k: typeof rescue, version: string) => manifestFor(k.privateKey, k.trusted.id, bytes, version, { mutate: (p) => void (p['expiresAt'] = '2027-01-14') });
+    const h = station({ keys: [trusted, { ...rescue.trusted, role: 'secours' }] });
+    h.serve(notice('999999.0.0', '2027-01-14'));
+    expect((await h.u.check('manual')).outcome).toBe('available');
+    h.serve(signedBy(rescue, '0.12.0'));
+    expect(await h.u.check('manual')).toMatchObject({ outcome: 'available', available: { version: '0.12.0' } });
+    expect(h.stored()).toMatchObject({ highestVersion: '0.12.0', highestVersionKey: rescue.trusted.id });
+    // Même poste, version de remplacement installée à la main : l'ancienne clé n'y est plus.
+    const after = station({ keys: [next.trusted], stored: { source: { kind: 'url', url: 'https://exemple.fr/v' }, autoCheck: true, lastCheckDay: null, highestVersion: '999999.0.0', highestVersionKey: trusted.id } });
+    after.serve(signedBy(next, '0.13.0'));
+    expect(await after.u.check('manual')).toMatchObject({ outcome: 'available', available: { version: '0.13.0' } });
+    expect(after.stored()).toMatchObject({ highestVersion: '0.13.0', highestVersionKey: next.trusted.id });
+  });
+
+  it('avis plus ancien que l’application installée à la main : « à jour », mais la source en retard est dite', async () => {
+    const h = station({ currentVersion: '0.12.0' });
+    h.serve(notice('0.11.0', '2027-01-14'));
+    expect(await h.u.check('manual')).toMatchObject({ outcome: 'up_to_date', message: expect.stringContaining('version 0.11.0, plus ancienne') as string });
+    h.serve(notice('0.12.0', '2027-01-14'));
+    expect((await h.u.check('manual')).message).toBeUndefined();
   });
 });
 

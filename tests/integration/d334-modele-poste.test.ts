@@ -6,13 +6,13 @@
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, truncateSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { cancelModelInstall, distrustStationModel, downloadModel, importModel, LocalModelError, MODEL_STAMP, modelInstallProgress, stationModelDir, stationModelReady, verifiedModelProblem } from '../../src/backend/modules/providers/localModel';
+import { cancelModelInstall, distrustStationModel, downloadModel, importModel, LocalModelError, MODEL_STAMP, modelInstallProgress, stationModelDir, stationModelReady, tarReadsBzip2, verifiedModelProblem } from '../../src/backend/modules/providers/localModel';
 import { LOCAL_STT_MODEL_MANIFEST, type LocalSttModelArchive, type LocalSttModelFile } from '../../src/core/providers/localStt';
 
 let root: string;
@@ -124,15 +124,18 @@ describe('D-334 — téléchargement au premier usage', () => {
   });
 });
 
-describe('EFC-09 — adresse de secours et empreintes relues avant usage', () => {
+// L'archive d'essai est faite par le `tar` du poste : celui d'un ancien Windows ne connaît pas bzip2.
+const SYSTEM_TAR = process.platform === 'win32' ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
+const noBzip2 = process.platform === 'win32' && !tarReadsBzip2(spawnSync(SYSTEM_TAR, ['--version'], { encoding: 'utf8' }).stdout ?? '');
+
+describe.skipIf(noBzip2)('EFC-09 — adresse de secours et empreintes relues avant usage', () => {
   const FOLDER = 'modele';
   /** Archive de secours réelle (tar et bzip2 du système), avec un fichier de plus jamais mis en place. */
   function packed(files: Record<string, Buffer> = contents): { archive: LocalSttModelArchive; body: Buffer } {
     const src = mkdtempSync(join(root, 'archive-'));
     mkdirSync(join(src, FOLDER));
     for (const [n, b] of Object.entries({ ...files, 'essai.wav': Buffer.from('son') })) writeFileSync(join(src, FOLDER, n), b);
-    const tar = process.platform === 'win32' ? join(process.env.SystemRoot!, 'System32', 'tar.exe') : 'tar';
-    expect(spawnSync(tar, ['-cjf', join(src, 'modele.tar.bz2'), '-C', src, FOLDER]).status).toBe(0);
+    expect(spawnSync(SYSTEM_TAR, ['-cjf', join(src, 'modele.tar.bz2'), '-C', src, FOLDER]).status).toBe(0);
     const body = readFileSync(join(src, 'modele.tar.bz2'));
     return { body, archive: { url: 'https://secours.invalid/modele.tar.bz2', bytes: body.length, sha256: sha(body), folder: FOLDER } };
   }
@@ -187,11 +190,22 @@ describe('EFC-09 — adresse de secours et empreintes relues avant usage', () =>
     expect(await verifiedModelProblem(dir, manifest)).toBeNull();
     writeFileSync(join(dir, 'b.txt'), 'jetonZ'); // même taille
     utimesSync(join(dir, 'b.txt'), new Date(), new Date(Date.now() + 5000));
-    expect(await verifiedModelProblem(dir, manifest)).toBe('b.txt');
+    expect(await verifiedModelProblem(dir, manifest)).toEqual({ kind: 'modified', file: 'b.txt' });
     distrustStationModel(settings());
     expect(existsSync(join(dir, MODEL_STAMP))).toBe(false);
     rmSync(join(dir, 'a.onnx'));
-    expect(await verifiedModelProblem(dir, manifest)).toBe('a.onnx');
+    expect(await verifiedModelProblem(dir, manifest)).toEqual({ kind: 'modified', file: 'a.onnx' });
+    // Lecture impossible (ici, un dossier à la place du fichier) : jamais prise pour une modification.
+    mkdirSync(join(dir, 'a.onnx'));
+    expect(await verifiedModelProblem(dir, [{ ...manifest[0]!, bytes: statSync(join(dir, 'a.onnx')).size }])).toEqual({ kind: 'unreadable', file: 'a.onnx' });
+  });
+
+  it('tar du poste sans bzip2 (Windows 10) : l’archive n’est pas téléchargée pour rien, la première panne est dite', async () => {
+    const seen: string[] = [];
+    await expect(downloadModel(settings(), { fetchImpl: fakeFetch({ 'a.onnx': 503 }, seen), manifest, archive: packed().archive, canUnpack: async () => false })).rejects.toMatchObject({ kind: 'network', message: expect.stringContaining('copiez le modèle depuis un dossier') });
+    expect(seen).toHaveLength(1);
+    expect(tarReadsBzip2('bsdtar 3.5.2 - libarchive 3.5.2 zlib/1.2.5.f-ipp')).toBe(false);
+    expect(tarReadsBzip2('bsdtar 3.8.4 - libarchive 3.8.4 zlib/1.2.13.1-motley liblzma/5.8.1 bz2lib/1.0.8 libzstd/1.5.7')).toBe(true);
   });
 });
 
