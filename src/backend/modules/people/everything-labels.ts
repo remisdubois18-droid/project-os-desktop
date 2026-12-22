@@ -17,6 +17,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   workcal_person_rhythms: ['fiche', 'Rythme de la personne'],
   workcal_project_copies: ['fiche', 'Jours de travail reçus avec un projet'],
   projects: ['elements', 'Projet'],
+  project_folders: ['elements', 'Dossier du projet sur ce poste'],
   items: ['elements', 'Élément'],
   link_ends: ['elements', 'Élément d’un autre projet'],
   project_phases: ['elements', 'Étape'],
@@ -124,6 +125,7 @@ export const PRIVATE_TABLES: ReadonlySet<string> = new Set([
   'retention_announcements',
   'retention_holds',
   'retention_reports',
+  'project_folders',
 ]);
 
 export const COLUMN_WORDS: Readonly<Record<string, string>> = {

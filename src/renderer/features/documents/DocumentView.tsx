@@ -8,6 +8,7 @@ import { canOpenDirectly } from '../../../core/documents/program-files';
 import { activeContentWarning, NOT_OPENABLE_SHOWN } from './open-warning';
 import { plural } from '../../components/text';
 import { useQuery } from '../../api/hooks';
+import { typingRecord } from '../../components/typing-record';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
@@ -414,7 +415,7 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
 
 
   return (
-    <article className="documents-document" data-document-ref={d.item.ref}>
+    <article className="documents-document" data-document-ref={d.item.ref} {...typingRecord('document', documentId)}>
       <header className="documents-header">
         <div>
           <h2>

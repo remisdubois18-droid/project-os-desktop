@@ -213,7 +213,7 @@ describe('FMT-4 : sans convertisseur, ou convertisseur incomplet', () => {
     process.env['FAKE_CONVERTER_MODE'] = 'text-only';
     const s = await app.call('documents.converterStatus', { refresh: true });
     expect(s).toMatchObject({ state: 'incomplete', name: 'LibreOffice', version: '24.8.0.1', families: { text: true, spreadsheet: false, presentation: false } });
-    expect(s.detail).toMatch(/la conversion témoin a échoué pour les classeurs, présentations, dessins, diagrammes et publications \(réussie pour les textes\)/u);
+    expect(s.detail).toMatch(/La conversion témoin a échoué pour les classeurs, présentations, dessins, diagrammes et publications\. Elle a réussi pour les textes\./u);
     const text = await importDoc('texte/note.docx', 'Texte');
     await app.call('documents.exportPdf', { documentId: text, targetPath: join(env.root, 'texte.pdf') });
     const slides = await importDoc('presentation/note.pptx', 'Diapositives');
