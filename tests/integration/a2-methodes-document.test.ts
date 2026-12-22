@@ -31,7 +31,7 @@ const CASES = [
   // (`methods.test`) ; passage de la coordination, CH-342.
   // Audit FUN-04 (D-312) : la 1.5.0 renomme « objectif » et « responsable » (champs de la note de cadrage) ; son passage, qui
   // annonce ces deux pertes, est essayé par `audit-fun04-migration.test.ts`. Ici, le passage sans perte vers la 1.4.0.
-  { key: 'builtin.phases', from: '1.0.0', to: '1.4.0', current: '1.11.0' },
+  { key: 'builtin.phases', from: '1.0.0', to: '1.4.0', current: '1.12.0' },
   { key: 'builtin.blank', from: '1.0.0', to: '1.1.0', current: '1.1.0' },
 ] as const;
 

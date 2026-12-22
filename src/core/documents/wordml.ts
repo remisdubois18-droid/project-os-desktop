@@ -34,6 +34,7 @@ import {
 import type { NativeBlock, NativeEditBlock, NativeLink } from '../contracts/api/documents';
 // D-288 (Doc-I, ajout) : commentaires, révisions, en-têtes et pieds lus.
 import { NATIVE_REVIEW_LIMITS, type NativeComment, type NativeRevision, type NativeRunningPiece } from '../contracts/api/documents';
+import { controlsWithMarker, missingMarker, readValue, rereadValue } from './missing-marker';
 import { valueKey } from './sources';
 import { nativeBlocksFromMarks, nativeBlockXml, nativeCellParagraphXml, NATIVE_SPACING, type NativeLang, type NativeRun, type NativeSegment } from './wordml-build';
 
@@ -67,11 +68,8 @@ export function parsePlaceholder(inner: string): PlaceholderName | null {
   return { slot: parts[0]!, column: parts[1] ?? null };
 }
 
-/** Marqueur visible d'une valeur absente (écrit dans le document, reconnu à la relecture). */
-export function missingMarker(label: string): string {
-  return `[Valeur absente : ${label}]`;
-}
-export const MISSING_MARKER_RE = /^\[Valeur absente : .*\]$/s;
+/** Repère visible d'une valeur absente (écrit dans le document, reconnu à la relecture) : règle unique de `missing-marker.ts`. */
+export { missingMarker };
 export const EMPTY_LIST_TEXT = 'Aucun élément';
 
 /* ------------------------------------------------------------------ Découpage d'un paragraphe */
@@ -832,7 +830,7 @@ export function readControls(doc: XmlDocument): ReadControl[] {
         const content = firstElement(c, 'w:sdtContent');
         if (tag && parsed && content) {
           const raw = controlText(content);
-          out.push({ tag, parsed, raw, text: MISSING_MARKER_RE.test(raw.trim()) ? null : raw });
+          out.push({ tag, parsed, raw, text: readValue(raw) });
           continue;
         }
       }
@@ -1126,13 +1124,12 @@ function readNativeParagraph(p: XmlElement): Exclude<NativeParsed, { kind: 'tabl
       else if (x.info.text) out.push({ text: x.info.text, tag: null, alias: null, marker: false });
       last = x.control;
     }
-    for (const s of out) if (s.tag !== null) s.marker = MISSING_MARKER_RE.test(s.text.trim());
+    for (const s of out) if (s.tag !== null) Object.assign(s, rereadValue(s.text));
     return out;
   };
   // Surlignage : seulement le marqueur d'une valeur absente, dans son contrôle.
-  for (const x of visible) {
-    if (x.info.hl && !(x.control >= 0 && MISSING_MARKER_RE.test(x.info.text.trim()))) return refuse('surlignage');
-  }
+  const markers = controlsWithMarker(visible.map((x) => ({ control: x.control, text: x.info.text })));
+  if (visible.some((x) => x.info.hl && !markers.has(x.control))) return refuse('surlignage');
   const all = (pred: (r: RunInfo) => boolean) => visible.every((x) => pred(x.info));
   const spacingIs = (want: Record<string, string> | null) => (want === null ? spacing === undefined : spacing !== undefined && sameAttrs(spacing, want));
   if (visible.length > 0 && all((r) => r.b && !r.i && !r.u && r.sz === '32')) {
@@ -1320,7 +1317,7 @@ export function alignSegments(previous: readonly NativeSegment[], text: string):
   const literal = (t: string): NativeSegment[] => (t ? [{ text: t, tag: null, alias: null, marker: false }] : []);
   if (previous.map((s) => s.text).join('') === text) return previous.map((s) => ({ ...s }));
   if (!previous.some((s) => s.tag !== null)) return literal(text);
-  const linked = (s: NativeSegment, t: string): NativeSegment => ({ ...s, text: t, marker: MISSING_MARKER_RE.test(t.trim()) });
+  const linked = (s: NativeSegment, t: string): NativeSegment => ({ ...s, ...rereadValue(t) });
   const out: NativeSegment[] = [];
   let pos = 0;
   let pending: NativeSegment[] = [];

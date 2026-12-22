@@ -72,7 +72,7 @@ describe('modèle ODF texte : import, aperçu, génération, divergences', () =>
     expect(g.report.missing.map((m) => m.label)).toEqual(['Projet — Responsable du projet']);
     const content = readZipPart(g.version.absolutePath, 'content.xml');
     expect(content).toContain('<text:bookmark-start text:name="pos:objectif"/>Moderniser l’intranet<text:bookmark-end text:name="pos:objectif"/>');
-    expect(content).toContain('[Valeur absente : Projet — Responsable du projet]');
+    expect(content).toContain('À compléter : responsable du projet');
     expect(content).toContain('text:style-name="pos-valeur-absente"');
     expect(content).toContain(`pos:actions[${a1.ref}].titre`);
     expect(readZipPart(g.version.absolutePath, 'styles.xml')).toContain('N-1');

@@ -14,7 +14,7 @@
  * - chaque valeur générée est repérée par un nom défini du classeur (`_pos.<étiquette en hexadécimal>.<n>`), que les
  *   tableurs conservent et déplacent avec la cellule : la relecture (divergences, UC-28) lit la cellule nommée et
  *   retrouve la valeur grâce au texte d'origine de la cellule (commentaire du nom) ;
- * - une valeur absente est écrite comme le marqueur visible `[Valeur absente : …]` (sans surlignage), jamais inventée.
+ * - une valeur absente est écrite comme le repère visible « À compléter : … » (sans surlignage), jamais inventée.
  *
  * Relance 1 de la mission 2 (revue du moment C) :
  * - un nom défini réservé (`_pos.…`, toute casse, entités décodées) présent dans le MODÈLE est retiré à la génération et
@@ -29,7 +29,6 @@ import {
   cellTag,
   emptyListTag,
   EMPTY_LIST_TEXT,
-  MISSING_MARKER_RE,
   missingMarker,
   parsePlaceholder,
   parseTag,
@@ -41,6 +40,7 @@ import {
   type RenderModel,
   type RenderReport,
 } from '../documents/wordml';
+import { readValue } from '../documents/missing-marker';
 import { columnLetters, editSheetXml, type XlsxCellEdit } from '../connectors/xlsx-sheet';
 import { PosError } from '../contracts/errors';
 import { readSheet } from '../imports/xlsx';
@@ -584,7 +584,7 @@ export function readXlsxControls(workbookXml: string, sheets: { name: string; pa
     } catch {
       // Commentaire illisible : la cellule entière est relue.
     }
-    out.push({ tag, parsed, raw, text: MISSING_MARKER_RE.test(raw.trim()) ? null : raw });
+    out.push({ tag, parsed, raw, text: readValue(raw) });
   }
   return out;
 }

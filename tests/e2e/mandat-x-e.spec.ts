@@ -11,6 +11,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { services_2_3_0 } from '../../src/core/methods/library/services-2.3.0';
+import { missingMarker } from '../../src/core/documents/missing-marker';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
@@ -28,7 +29,7 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
     { method, params },
   ) as Promise<T>;
 }
-const MARK = (slot: string) => `[Valeur absente : À rédiger — ${slot}]`;
+const MARK = (section: string) => missingMarker(`À rédiger — ${section}`);
 /** Jour local décalé, au format AAAA-MM-JJ. */
 const day = (offset: number) => {
   const d = new Date();

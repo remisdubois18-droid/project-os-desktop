@@ -15,6 +15,7 @@ import { useRunner } from './common';
 import { focusFirstFault, GenerationFields, refusalSummary } from './GenerationFields';
 import { MOTS } from './mots-modeles';
 import { ReusePanel, useReusePlan, type ReuseMode } from './ReusePanel';
+import { sectionToOpen, sheetGaps, sheetSectionAnchor } from './sheet-gaps';
 
 /**
  * `restrictLists` (BAO-14 étape 4, facultatif) : restriction des listes envoyée telle quelle à `documents.generate` pour un
@@ -84,6 +85,14 @@ export function GenerateDialog({
   const docType = ctx.method.definition.objectTypes.find((t) => t.key === template?.typeKey);
   const shownVersion = published.find((v) => String(v.version) === version) ?? published[0];
   const mepWarning = template?.typeKey && shownVersion && (template.originRef ?? '').startsWith('generique.pv_mep ') ? signatairesWarning(ctx.method.definition, template.typeKey, shownVersion.bindings) : null;
+  // NOV-01, point 4 : rubriques vides de la fiche projet que ce modèle reprend, dites avant de générer. Un livrable préparé par
+  // « Créer un livrable » (`initialTitle`) l'a déjà demandé juste avant : la question n'est pas reposée.
+  const gaps = useMemo(() => (initialTitle ? [] : sheetGaps(ctx.method.definition, ctx.project, shownVersion?.bindings ?? [])), [ctx.method.definition, ctx.project, shownVersion, initialTitle]);
+  const fillSheet = () => {
+    const section = sectionToOpen(gaps);
+    onClose();
+    ctx.showTab('sheet', section ? { anchor: sheetSectionAnchor(section) } : undefined);
+  };
   const groups = useMemo(() => generationFieldGroups(docType?.fields ?? [], usedDocFieldKeys(shownVersion?.bindings ?? [])), [docType, shownVersion]);
   const ordered = [...groups.main, ...groups.others];
   const referenceOptions = (refType: string | undefined) => ctx.items.filter((i) => i.typeKey === refType).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` }));
@@ -275,6 +284,14 @@ export function GenerateDialog({
               </p>
             ))}
         </FormField>
+        {gaps.length > 0 && (
+          <p className="small" data-generate-sheet-gaps={gaps.length}>
+            {MOTS.rubriquesVidesModele(gaps.map((g) => g.label))}{' '}
+            <button type="button" className="link-button" onClick={fillSheet}>
+              {MOTS.remplirFiche}
+            </button>
+          </p>
+        )}
         {published.length > 1 && (
           <FormField label="Version du modèle" htmlFor="documents-generate-version" hint="Une version antérieure reste utilisable, par exemple pour un projet resté sur une ancienne version de méthode.">
             <select id="documents-generate-version" value={version} onChange={(e) => setVersion(e.target.value)}>

@@ -216,7 +216,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
             <>
               {deliverable?.step === 'generated' && deliverable.documentId === current && (
                 <p className="banner banner-info small" role="status" data-deliverable-generated>
-                  « {deliverable.title} » est généré et ouvert ci-dessous dans Project OS. Pour rédiger les sections « À rédiger — … » et compléter les valeurs signalées « [Valeur absente : …] », cliquez « Modifier dans Project OS » dans l’éditeur ci-dessous, juste au-dessus du texte du document, puis enregistrez une nouvelle version.
+                  « {deliverable.title} » est généré et ouvert ci-dessous dans Project OS. Les passages « À rédiger : … » et « À compléter : … » vous attendent. Cliquez « Modifier dans Project OS » juste au-dessus du texte, remplissez-les, puis enregistrez une nouvelle version.
                 </p>
               )}
               {deliverable?.step === 'generated' && deliverable.documentId === current && attached?.documentId === current && (() => {

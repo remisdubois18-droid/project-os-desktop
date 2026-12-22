@@ -16,6 +16,7 @@ import { anonymizePart, findIdentifyingMetadata } from '../../src/core/documents
 import { inspectOdfPart, MISSING_STYLE, odfCommentTexts, odfNestedTexts, odfParagraphTexts, OdfRenderer, odfTextNodes, readOdfControls, tagOfBookmark } from '../../src/core/documents/odf';
 import { summarizeInspection, type PartInspection, type RenderModel } from '../../src/core/documents/wordml';
 import { parseXml, serializeNode, serializeXml } from '../../src/core/documents/xml';
+import { missingMarker } from '../../src/core/documents/missing-marker';
 import { contentXml, identifyingMeta, odtEntries, setBookmarkText, stylesXml, tp, writeOdt, writeZip, zipEntries } from '../fixtures/formats/odf-builder';
 
 const inspect = (...xml: string[]) => {
@@ -81,7 +82,7 @@ describe('ODF : génération (formats:odt:generate)', () => {
     const { xml, report } = render(contentXml(tp('{{a}} et {{b}}')), scalars({ a: null, b: null }));
     expect(report.missing.map((m) => m.slot)).toEqual(['a', 'b']);
     expect(xml.match(new RegExp(`style:name="${MISSING_STYLE}"`, 'g'))).toHaveLength(1);
-    expect(xml).toContain(`<text:span text:style-name="${MISSING_STYLE}">[Valeur absente : a]</text:span>`);
+    expect(xml).toContain(`<text:span text:style-name="${MISSING_STYLE}">${missingMarker('a')}</text:span>`);
     // Sans valeur absente, aucun style ajouté (fidélité).
     expect(render(contentXml(tp('{{a}}')), scalars({ a: 'x' })).xml).not.toContain(MISSING_STYLE);
   });
