@@ -9,7 +9,7 @@ import { useDirtyGuard } from '../../components/leave-guard';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { AssociationFields, type Association } from './AssociationFields';
 import { ContentReviewDetails } from '../projects/content-review';
-import { concernsDocuments, CONTENT_REVIEW_WARNING, TEMPLATE_FILTERS, FILTER_LABELS, formatSize, useRunner } from './common';
+import { concernsDocuments, CONTENT_REVIEW_WARNING, TEMPLATE_FILTERS, FILTER_LABELS } from './common';
 import { autoBind, type AutoBindResult } from '../../../core/documents/auto-bindings';
 import { LIST_COLUMN_LABEL, LIST_COLUMN_SOURCE } from '../../../core/documents/sources';
 import { isMinutesTemplate } from '../../../core/documents/minutes-sources';
@@ -19,6 +19,8 @@ import { liveIssues } from './live-issues';
 import { MOTS } from './mots-modeles';
 import { DraftConsultNote, DraftCorrectionAdvice, RecoverFileButton, RenameTemplate, ReplaceDraftFile } from './TemplateFileActions';
 import { openReceivedFile, receivedOpenNotice } from '../../components/open-received';
+import { useRunner } from '../../components/use-runner';
+import { formatSize } from '../../../core/domain/text';
 
 const NONE = '';
 

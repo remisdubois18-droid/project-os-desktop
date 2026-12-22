@@ -2,9 +2,10 @@
  * Vérification de l'avis de version (D-338) : signature Ed25519 du texte signé par une clé de publication connue, puis relecture
  * de son contenu. Aucune lecture de fichier ni de réseau ici.
  */
-import { createHash, createPublicKey, verify, type KeyObject } from 'node:crypto';
+import { createPublicKey, verify, type KeyObject } from 'node:crypto';
 import { dayIsOver, parseUpdateEnvelope, parseUpdatePayload, type UpdatePayload } from '../../core/updates/manifest';
 import type { TrustedUpdateKey } from './trusted-keys';
+import { sha256 } from '../../backend/util/hash';
 
 /** Avis bien signé mais arrivé à sa date de fin (SAP-14) : signalé dès le lancement, comme un avis plus ancien. */
 export class ExpiredNoticeError extends Error {}
@@ -12,7 +13,7 @@ export class ExpiredNoticeError extends Error {}
 /** Empreinte courte d'une clé publique Ed25519 : 16 premiers caractères hexadécimaux du sha256 de sa forme DER (SPKI). */
 export function updateKeyIdOf(publicKey: KeyObject | string): string {
   const key = typeof publicKey === 'string' ? createPublicKey(publicKey) : publicKey;
-  return createHash('sha256').update(key.export({ type: 'spki', format: 'der' })).digest('hex').slice(0, 16);
+  return sha256(key.export({ type: 'spki', format: 'der' })).slice(0, 16);
 }
 
 /**

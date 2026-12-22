@@ -27,8 +27,8 @@ import {
 } from '../../../core/documents/native-merge';
 import { call, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner } from '../../components/ui';
-import { useRunner } from './common';
 import { NativeBlockView } from './NativeCompare';
+import { useRunner } from '../../components/use-runner';
 
 // D-288, tranche natif-vues (CH-389) : la lecture d'un bloc et la comparaison de deux versions sont celles de l'éditeur
 // (`NativeCompare.tsx`, une seule vue) ; la page du document (`DocumentView.tsx`) les lit encore ici.

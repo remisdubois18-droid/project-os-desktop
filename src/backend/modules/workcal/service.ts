@@ -6,7 +6,6 @@
  *
  * Droit : V1 sans équipe (D-313), la seule personne du poste lit et écrit tout. Rien d'écrit si une valeur est refusée.
  */
-import { createHash } from 'node:crypto';
 import { PosError } from '../../../core/contracts/errors';
 import type { WorkcalPart, WorkcalRhythm, WorkcalRhythmPeriod, WorkcalSelf, WorkcalSpan, WorkcalState } from '../../../core/contracts/api/workcal';
 import { frenchHolidays } from '../../../core/domain/public-holidays';
@@ -14,6 +13,7 @@ import { canonicalSpans, normalizeName, normalizeRhythm } from '../../../core/do
 import { createWorkCalendar } from '../../../core/domain/workdays';
 import type { WorkspaceSession } from '../../workspace/session';
 import { readPeople, readPersonRows, readTeamRows, readWorkcal, TEAM_ID, type PeopleView, type TeamDayRow, type TeamRhythmRow } from './read';
+import { sha256 } from '../../util/hash';
 
 export interface SetTeamInput {
   /** Rythme de base (CAL-k : celui d'avant la première date). */
@@ -50,7 +50,7 @@ export interface SetPersonInput {
   worked: WorkcalSpan[];
 }
 
-const nameKey = (name: string): string => `n:${createHash('sha256').update(name).digest('hex').slice(0, 16)}`;
+const nameKey = (name: string): string => `n:${sha256(name).slice(0, 16)}`;
 
 export class WorkcalService {
   constructor(private readonly s: WorkspaceSession) {}

@@ -13,8 +13,8 @@ import { consentCovers } from '../../../core/providers/consent';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
-import { useRunner } from './common';
 import { localFirst } from '../../../core/providers/local-first';
+import { useRunner } from '../../components/use-runner';
 
 export const SUMMARY_LABEL = 'Proposition rédigée par une IA — non officielle, à relire';
 export const NOT_KEPT_NOTICE = 'Ce résumé n’est pas conservé tant que vous ne le reprenez pas.';

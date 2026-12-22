@@ -16,9 +16,9 @@
  * repris ; la migration `core.0022_event_chain` chaîne les lignes d'avant. Une ligne ajoutée hors du logiciel reste donc hors
  * chaîne, même après une écriture suivante du logiciel, et le contrôle la compte.
  */
-import { createHash } from 'node:crypto';
 import type { Db } from '../db/sqlite';
 import { isPurgedEventData } from '../../core/trash';
+import { sha256 } from '../util/hash';
 
 interface EventRow {
   seq: number;
@@ -37,7 +37,6 @@ interface EventRow {
 
 const EVENT_COLUMNS = 'seq, id, at, actor_id, actor_name, project_id, entity_kind, entity_id, action, changes, data, correlation_id';
 const BATCH = 1000;
-const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
 
 /** Empreinte du contenu effaçable d'une ligne : `changes` et `data`, textes exacts de la base. */
 export const payloadHash = (row: Pick<EventRow, 'changes' | 'data'>): string => sha256(JSON.stringify([row.changes, row.data]));

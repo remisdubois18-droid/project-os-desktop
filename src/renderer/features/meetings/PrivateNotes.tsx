@@ -12,7 +12,7 @@ import { PRIVATE_NOTE_MAX, type MeetingPrivateNotes } from '../../../core/contra
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner } from '../../components/ui';
-import { useRunner } from './common';
+import { useRunner } from '../../components/use-runner';
 import './before-session.css';
 
 export const PRIVATE_NOTES_TEXTS = {

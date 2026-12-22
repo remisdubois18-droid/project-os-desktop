@@ -19,6 +19,7 @@ import { cardHasDoneBox, countedCards, doneAnnouncement } from '../../../../core
 import { addWouldExceed, limitAnnouncement, limitState, reachedByAdding } from '../../../../core/domain/board-limits';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { moduleColumnsFor } from '../../../../core/domain/view-columns';
+import { focusWhenReady } from '../../../components/focus-when-ready';
 import { call, toApiError, withBatch, type Atomic } from '../../../api/client';
 import { useToast } from '../../../components/toast';
 import type { ProjectContext, ViewExportScope } from '../../types';
@@ -914,20 +915,18 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     }
   };
   /** Rend le focus au bouton d'ouverture d'une carte dès qu'elle est affichée (reprises de 50 ms, 2 s au plus ; le focus n'est pas volé à un autre contrôle choisi entre-temps). */
-  const focusCardSoon = (id: string) => {
-    let tries = 0;
-    const attempt = () => {
-      const button = boardRef.current?.querySelector<HTMLElement>(`.kanban-card[data-item-id="${id}"] .kanban-card-open`);
-      const active = document.activeElement;
-      const free = !active || active === document.body || !active.isConnected || active.closest('[data-testid="kanban-archive-bar"]') !== null || active.closest('.kanban-card') !== null;
-      if (button && free) {
+  const focusCardSoon = (id: string) =>
+    focusWhenReady(() => boardRef.current?.querySelector<HTMLElement>(`.kanban-card[data-item-id="${id}"] .kanban-card-open`), {
+      tries: 40,
+      firstMs: 0,
+      settle: (button) => {
+        const active = document.activeElement;
+        const free = !active || active === document.body || !active.isConnected || active.closest('[data-testid="kanban-archive-bar"]') !== null || active.closest('.kanban-card') !== null;
+        if (!free) return true;
         button.focus();
-        if (document.activeElement === button) return;
-      }
-      if (++tries < 40 && (button === null || button === undefined || free)) window.setTimeout(attempt, 50);
-    };
-    window.setTimeout(attempt, 0);
-  };
+        return document.activeElement === button;
+      },
+    });
   /** Rend le focus au menu de la colonne d'où la fenêtre est partie (l'entrée du menu a disparu à la fermeture du menu). */
   const focusColumnMenu = (columnId: string) =>
     window.setTimeout(() => wrapRef.current?.querySelector<HTMLElement>(`.kanban-col[data-column-id="${columnId}"] [data-testid="kanban-col-menu"]`)?.focus(), 0);

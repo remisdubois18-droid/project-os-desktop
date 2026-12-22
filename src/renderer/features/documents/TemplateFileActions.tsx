@@ -7,11 +7,11 @@ import { useState } from 'react';
 import type { TemplateDetail, TemplateVersion } from '../../../core/contracts/api/documents';
 import { call, withBatch, type Atomic } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
-import { TEMPLATE_FILTERS, type useRunner } from './common';
+import { TEMPLATE_FILTERS } from './common';
 import { replaceDraft, type ApiCall } from './replace-draft';
 import { MOTS } from './mots-modeles';
+import type { Runner } from '../../components/use-runner';
 
-type Runner = ReturnType<typeof useRunner>;
 
 const extensionOf = (fileName: string) => /\.([A-Za-z0-9]+)$/.exec(fileName)?.[1]?.toLowerCase() ?? '';
 

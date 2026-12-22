@@ -29,9 +29,9 @@ import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { AlertList } from '../projects/AlertList';
 import { proposalAlerts } from '../../../core/meetings/similarity';
-import { useRunner } from './common';
 import { plural } from '../../components/text';
 import { projectWritable } from '../../../core/domain/project-writable';
+import { useRunner } from '../../components/use-runner';
 
 /* ----------------------------------------------------------------------------------------------- Source (RD-3c) */
 

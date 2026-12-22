@@ -20,6 +20,7 @@ import { useQuery } from '../../api/hooks';
 import { MoreHelp } from '../../components/MoreHelp';
 import { PersonInput } from '../../components/PersonInput';
 import { usePeople } from '../../components/people-context';
+import { focusWhenReady } from '../../components/focus-when-ready';
 import { Button, ErrorBanner } from '../../components/ui';
 import { ChecklistCaseConvert } from './ChecklistCaseConvert';
 import type { ConvertResult } from './views/case-convert-run';
@@ -408,7 +409,7 @@ export function ChecklistPanel({
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const pendingFocus = useRef<FocusTarget | null>(null);
-  const focusTimer = useRef<number | undefined>(undefined);
+  const stopFocus = useRef<() => void>(() => undefined);
   const editable = !deleted;
   const today = todayProp ?? toIsoDate(new Date());
   const convertRights = useConvertRights(projectId, deleted || !convert);
@@ -429,17 +430,13 @@ export function ChecklistPanel({
     const target = pendingFocus.current;
     if (!target || busy || list.loading) return;
     pendingFocus.current = null;
-    let tries = 0;
     // La suite d'essais continue même si une relecture change `list.data` entre-temps ; elle ne s'arrête qu'au démontage du panneau.
-    const attempt = () => {
-      const el = document.querySelector<HTMLElement>(target.selector) ?? (tries >= 6 && target.fallback ? document.querySelector<HTMLElement>(target.fallback) : null);
-      if (el) el.focus();
-      else if (++tries < 30) focusTimer.current = window.setTimeout(attempt, 50);
-    };
-    window.clearTimeout(focusTimer.current);
-    attempt();
+    stopFocus.current();
+    stopFocus.current = focusWhenReady(
+      (attempt) => document.querySelector<HTMLElement>(target.selector) ?? (attempt >= 6 && target.fallback ? document.querySelector<HTMLElement>(target.fallback) : null),
+    );
   }, [list.data, list.loading, busy]);
-  useEffect(() => () => window.clearTimeout(focusTimer.current), []);
+  useEffect(() => () => stopFocus.current(), []);
 
   const run: Run = async (fn, focusAfter) => {
     setBusy(true);

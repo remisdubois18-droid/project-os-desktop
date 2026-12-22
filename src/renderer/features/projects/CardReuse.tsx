@@ -13,6 +13,7 @@ import './views/kanban-select.css';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { useQuery } from '../../api/hooks';
+import { focusWhenReady } from '../../components/focus-when-ready';
 import { Button, FormField, Modal } from '../../components/ui';
 import { MoreHelp } from '../../components/MoreHelp';
 import { call, toApiError } from '../../api/client';
@@ -89,13 +90,7 @@ export function CardReuse({ item, def, projectId, items, dirty, onOpenItem }: { 
     if (!outcome?.copyId || !onOpenItem) return;
     onOpenItem(outcome.copyId);
     // La fiche d'origine est remplacée : le focus va au titre de la nouvelle fiche, dès qu'il existe.
-    let tries = 0;
-    const attempt = () => {
-      const title = document.getElementById('item-title');
-      if (title) title.focus();
-      else if (++tries < 30) window.setTimeout(attempt, 50);
-    };
-    window.setTimeout(attempt, 50);
+    focusWhenReady(() => document.getElementById('item-title'), { firstMs: 50 });
   };
   return (
     <>

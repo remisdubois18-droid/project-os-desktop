@@ -4,6 +4,7 @@
  */
 import { formatDateFr } from '../../../../core/domain/dates';
 import { DEPENDENCY_TYPE_LABELS, isDefaultTiming, lagShort, timingLong, timingShort, type DependencyType } from '../../../../core/domain/link-timing';
+import { plural } from '../../../../core/domain/text';
 
 export const SWITCH_LABEL = 'Affichage du planning';
 export const SWITCH_TIMELINE = 'Frise';
@@ -122,7 +123,6 @@ export const announceLinkedTimed = (succ: string, pred: string, type: Dependency
   isDefaultTiming({ type, lag }) ? announceLinked(succ, pred) : `Lien ajouté : ${succ} dépend de ${pred} (${timingLong(type, lag)}).`;
 export const announceLinkChanged = (succ: string, pred: string, type: DependencyType, lag: number) => `Lien changé : ${succ} dépend de ${pred} (${timingLong(type, lag)}).`;
 
-const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 /** « 3 éléments repoussés : R-13 (+ 2 j), R-15 (+ 1 j), R-16 (+ 1 j). » */
 export const shiftedSentence = (steps: readonly { ref: string; days: number }[]): string =>
   steps.length === 0 ? '' : `${plural(steps.length, 'élément repoussé', 'éléments repoussés')} : ${steps.map((x) => `${x.ref} (${lagShort(x.days)})`).join(', ')}.`;

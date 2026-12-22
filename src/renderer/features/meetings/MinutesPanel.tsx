@@ -9,13 +9,14 @@ import { changedSections, editableBody, SECTION_PLACEHOLDERS, storedBody } from 
 import { ApiError, call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime, restoreFocus } from '../../components/ui';
-import { clearRecoveryCopy, dropStoredCopy, flushRecoveryCopy, readRecoveryCopy, useRunner, writeRecoveryCopy, type LocalCopy } from './common';
+import { clearRecoveryCopy, dropStoredCopy, flushRecoveryCopy, readRecoveryCopy, writeRecoveryCopy, type LocalCopy } from './common';
 import { RecoveredBanner } from './RecoveredBanner';
 import { MinutesMode } from './MinutesMode';
 import { MinutesProcessing } from './MinutesProcessing';
 import { MinutesRegenerateButton, MinutesRegenerateConflicts, regenerationSummary, regenerationSummaryFor, rememberRegenerationSummary, takeRegenerationFocus, type RegenerateResolution } from './MinutesRegenerateConflicts';
 import { plural } from '../../components/text';
 import { useToast } from '../../components/toast';
+import { useRunner } from '../../components/use-runner';
 
 const CHANGE_LABELS = { modified: 'modifiée', added: 'ajoutée', removed: 'retirée' } as const;
 

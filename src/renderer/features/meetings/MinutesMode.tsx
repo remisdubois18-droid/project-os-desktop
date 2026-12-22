@@ -7,9 +7,9 @@ import type { MeetingDetail, MinutesMode as Mode, MinutesSourceInfo } from '../.
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, ErrorBanner } from '../../components/ui';
-import { useRunner } from './common';
 import { MinutesAiSummary, REACTIVATE_HINT, useSummaryConnections } from './MinutesAiSummary';
 import { SpokenText } from './SpokenText';
+import { useRunner } from '../../components/use-runner';
 
 export const MODE_LABELS: Record<Mode, string> = { notes: 'Mes notes', transcription: 'Le texte parlé', ia: 'Un résumé rédigé par une IA' };
 

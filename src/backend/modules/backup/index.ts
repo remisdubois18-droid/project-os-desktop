@@ -39,7 +39,7 @@ import { fileCheckProgress, verifyAllFiles } from '../../workspace/file-checks';
 import { documentsFolderOf } from '../../workspace/integrity';
 import { detectSyncedFolder, suggestLocalAlternative } from './synced-folder';
 import { emptySetAside, emptySetAsideSummary, setAsideContent } from '../../workspace/set-aside-folder';
-import { formatBytesFr } from '../../../core/backup/errors';
+import { formatSize } from '../../../core/domain/text';
 import { BEFORE_UPDATE_KEEP, deleteBeforeUpdateCopy, pruneBeforeUpdateCopies } from './auto-copies';
 import { backupPort } from './port';
 import { BACKUP_PORT, safetyCopyDate, type BackupPort } from '../../../core/backup/port';
@@ -619,7 +619,7 @@ export const backupModule: BackendModule = {
               entityKind: 'workspace',
               entityId: s.info.id,
               action: 'backup.auto_deleted',
-              data: { fileName: r.fileName, size: r.size, summary: `Sauvegarde de sécurité d’avant ${reasonOf(r.fileName) === 'update' ? 'mise à jour' : 'effacement à l’échéance'} supprimée (${formatBytesFr(r.size)})` },
+              data: { fileName: r.fileName, size: r.size, summary: `Sauvegarde de sécurité d’avant ${reasonOf(r.fileName) === 'update' ? 'mise à jour' : 'effacement à l’échéance'} supprimée (${formatSize(r.size)})` },
             }),
           );
         } catch (e) {
@@ -697,7 +697,7 @@ export const backupModule: BackendModule = {
               entityKind: 'workspace',
               entityId: s.info.id,
               action: 'set_aside_emptied',
-              data: { count: r.removed, bytes: r.bytes, left: r.left, summary: emptySetAsideSummary(r, formatBytesFr(r.bytes)) },
+              data: { count: r.removed, bytes: r.bytes, left: r.left, summary: emptySetAsideSummary(r, formatSize(r.bytes)) },
             }),
           );
         }

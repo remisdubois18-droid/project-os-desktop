@@ -10,7 +10,6 @@
  * `util/pdf-text.ts`), formats lus par le module Documents (Word, Excel, PowerPoint, OpenDocument, RTF, courriels, Visio…), texte
  * brut (`.txt`, `.md`, `.csv`). Tout autre format, ou toute lecture qui échoue : nom seulement, jamais une erreur.
  */
-import { createHash } from 'node:crypto';
 import { lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join } from 'node:path';
@@ -18,6 +17,7 @@ import { UUID_PATTERN } from '../../../core/domain/ids';
 import { readPdfText } from '../../util/pdf-text';
 import { adapterFor } from '../documents/adapters';
 import { readerFor } from '../documents/readers';
+import { sha256 } from '../../util/hash';
 
 /** Taille au-delà de laquelle une pièce jointe n'est pas lue (même capacité que les lecteurs de documents). */
 export const ATTACHMENT_TEXT_MAX_BYTES = 50 * 1024 * 1024;
@@ -68,7 +68,7 @@ export async function readAttachmentText(directory: string, ref: AttachmentRef):
     const st = lstatSync(path);
     if (!st.isFile() || st.size > ATTACHMENT_TEXT_MAX_BYTES) return null;
     bytes = readFileSync(path);
-    if (createHash('sha256').update(bytes).digest('hex') !== ref.sha256) return null;
+    if (sha256(bytes) !== ref.sha256) return null;
   } catch {
     return null;
   }

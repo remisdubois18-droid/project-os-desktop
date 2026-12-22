@@ -7,6 +7,7 @@
  */
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { NOTHING_TO_CHOOSE, SELECT_OFF, SELECT_ON, columnChosen, noLongerShown } from './kanban-select-messages';
+import { focusWhenReady } from '../../../components/focus-when-ready';
 
 export interface UndoAction {
   /** Phrase affichée dans le message. */
@@ -129,15 +130,17 @@ export function useSelectionState(a: { viewKey: string; allowed: boolean; root: 
     reset: () => setState({ viewKey, active: false, raw: [], undo: null, busy: false }),
     focusDone: () => {
       // Une fenêtre qui se ferme rend d'abord le focus à son déclencheur : on attend qu'elle ait disparu, puis le focus va à « Terminer ».
-      let tries = 0;
-      const attempt = () => {
-        const done = root.current?.querySelector<HTMLElement>('[data-testid="kanban-select-done"]');
-        if (done && !document.querySelector('[role="dialog"]')) {
+      const done = () => root.current?.querySelector<HTMLElement>('[data-testid="kanban-select-done"]');
+      focusWhenReady(() => (document.querySelector('[role="dialog"]') ? null : done()), {
+        tries: 40,
+        everyMs: 30,
+        firstMs: 0,
+        settle: (el) => {
           // Le nettoyage de la fenêtre (retour du focus à son déclencheur) passe après le rendu : on prend le focus juste après lui.
-          window.setTimeout(() => (root.current?.querySelector<HTMLElement>('[data-testid="kanban-select-done"]') ?? done).focus(), 80);
-        } else if (++tries < 40) window.setTimeout(attempt, 30);
-      };
-      window.setTimeout(attempt, 0);
+          window.setTimeout(() => (done() ?? el).focus(), 80);
+          return true;
+        },
+      });
     },
   };
 }

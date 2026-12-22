@@ -22,7 +22,7 @@ import { MeetingSends } from '../../components/send-by-mail/MeetingSends';
 import { StateBadge } from '../projects/StateBadge';
 import { meetingPanels } from '../registry';
 import type { MeetingProposalSource, ProjectContext } from '../types';
-import { concernsProject, meetingProposeOffered, useRunner } from './common';
+import { concernsProject, meetingProposeOffered } from './common';
 import { ProposalDialog } from './ProposalDialog';
 import type { PassageRange } from '../../../core/meetings/proposal-source';
 import { MinutesPanel } from './MinutesPanel';
@@ -31,6 +31,7 @@ import { requestPassage } from './SpokenText';
 import { PreparationPanel } from './PreparationPanel';
 import { ReviewPanel } from './ReviewPanel';
 import { SessionPanel } from './SessionPanel';
+import { useRunner } from '../../components/use-runner';
 
 type Step = 'preparation' | 'session' | 'review' | 'minutes';
 

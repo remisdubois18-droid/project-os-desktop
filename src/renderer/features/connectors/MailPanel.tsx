@@ -19,31 +19,15 @@ import { MoreHelp } from '../../components/MoreHelp';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { MailAccount, MailListing, ConnectorRemoteTest } from '../../../core/contracts/api/connectors';
 import { mailNeedsSecret } from '../../../core/connectors/send-choice';
-import { call, onAppEvent, toApiError, type ApiError } from '../../api/client';
+import { call, onAppEvent } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { afterInput, afterNotices, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from '../../components/send-by-mail/consent';
 import { ExactPreview, sentNotice } from '../../components/send-by-mail/ExactPreview';
 import '../../components/send-by-mail/send-by-mail.css';
 import { Badge, Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
+import { useRunner } from '../../components/use-runner';
 
 type Security = 'tls' | 'starttls' | 'none';
-
-function useRun(): [boolean, ApiError | null, (fn: () => Promise<void>) => Promise<void>] {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ApiError | null>(null);
-  const run = async (fn: () => Promise<void>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await fn();
-    } catch (e) {
-      setError(toApiError(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return [busy, error, run];
-}
 
 function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
   const uid = useId();
@@ -63,7 +47,7 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
   const [smtpPort, setSmtpPort] = useState('587');
   const [smtpSec, setSmtpSec] = useState<Security>('starttls');
   const [from, setFrom] = useState('');
-  const [busy, error, run] = useRun();
+  const { busy, error, run } = useRunner();
   const chosenProject = projectId || projects.data?.[0]?.id || '';
   const submit = () =>
     run(async () => {
@@ -181,7 +165,7 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
   // Aperçu et accord de la boîte commune (`consent.ts`).
   const [state, setState] = useState<SendState>(NOTHING);
   const [notice, setNotice] = useState<string | null>(null);
-  const [busy, error, run] = useRun();
+  const { busy, error, run } = useRunner();
   // Découpage des adresses de ce panneau : la virgule, le point-virgule et l'espace séparent.
   const what: SendInput = { kind: 'smtp', input: { id: a.id, to: to.split(/[,;\s]+/).filter(Boolean), subject, body } };
   const currentWhat = useRef(what);
