@@ -110,7 +110,7 @@ test('Recette : préparer et annuler une campagne, réserve levée dans sa fiche
   await shot(page, 'bao14-recette-sombre');
   await setTheme(page, 'light');
 
-  const outside = requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u));
+  const outside = requests.filter((u) => !/^(app|data|blob|devtools|chrome-extension|about):/i.test(u));
   expect(outside).toEqual([]);
   await app.close();
 });
@@ -249,7 +249,7 @@ test('Procès-verbal d’une campagne : bouton par campagne, fenêtre de génér
   expect(doc.versions[0]!.report.missing.map((m) => m.slot)).toEqual(expect.arrayContaining(['decision', 'date_decision', 'signataires']));
   expect(doc.item.fields.decision ?? null).toBeNull();
 
-  const outside = requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u));
+  const outside = requests.filter((u) => !/^(app|data|blob|devtools|chrome-extension|about):/i.test(u));
   expect(outside).toEqual([]);
   await app.close();
 });

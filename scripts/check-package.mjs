@@ -187,16 +187,15 @@ export function inspectSqliteComponent(root, expected, required) {
  */
 export const EXPECTED_FUSES = Object.freeze([
   ['RunAsNode', 0, '0'],
-  // SAP-11 (audit du 21/12/2026) : contrôlés à leur état par défaut, pour qu'un changement ne passe pas inaperçu.
+  // SAP-11 (audit du 21/12/2026) : contrôlé à son état par défaut, pour qu'un changement ne passe pas inaperçu.
   // Chiffrement des témoins : sans objet (aucun témoin de valeur), coupé.
   ['EnableCookieEncryption', 1, '0'],
   ['EnableNodeOptionsEnvironmentVariable', 2, '0'],
   ['EnableNodeCliInspectArguments', 3, '0'],
   ['EnableEmbeddedAsarIntegrityValidation', 4, '1'],
   ['OnlyLoadAppFromAsar', 5, '1'],
-  // Privilèges des pages `file:` : encore actif, car l'interface est servie par `file:` depuis app.asar (le coupé retire
-  // la lecture de l'archive par `file:`). À couper avec le passage à un protocole propre (`app://`, proposition SAP-11).
-  ['GrantFileProtocolExtraPrivileges', 7, '1'],
+  // Droits étendus des pages `file:` coupés (SAP-11) : l'interface est servie par `app://project-os/`, aucune page par `file:`.
+  ['GrantFileProtocolExtraPrivileges', 7, '0'],
 ]);
 /** Fusibles attendus d'un paquet de recette : ceux du paquet diffusé, débogueur de Node actif en plus. */
 export const RECETTE_FUSES = Object.freeze(EXPECTED_FUSES.map(([name, index, state]) => [name, index, name === 'EnableNodeCliInspectArguments' ? '1' : state]));

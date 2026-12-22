@@ -238,7 +238,7 @@ test('Gantt : bascule, chemin critique, clavier, souris, liens, Annuler, thème 
 
   // Aucune requête hors du poste ; l'écoute a bien vu le chargement du morceau de la vue (preuve qu'elle relève les requêtes).
   expect(requests.some((u) => /GanttView-[\w-]+\.js$/.test(u))).toBe(true);
-  const outside = requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u));
+  const outside = requests.filter((u) => !/^(app|data|blob|devtools|chrome-extension|about):/i.test(u));
   expect(outside).toEqual([]);
   expect(requests.some((u) => u.includes('svar.dev'))).toBe(false);
   // Ni tentative bloquée par la politique de contenu (police, icône, feuille).

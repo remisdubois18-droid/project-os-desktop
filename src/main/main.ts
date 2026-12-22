@@ -2,7 +2,7 @@
  * Processus principal Electron : fenêtre sécurisée, pont IPC vers le backend, capacités natives.
  * Aucune logique métier ici : elle vit dans src/backend et src/core.
  */
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, Notification, safeStorage, screen, session, Tray, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, Notification, protocol, safeStorage, screen, session, Tray, type MenuItemConstructorOptions } from 'electron';
 import { userInfo } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { BackendClient } from './backend-client';
@@ -26,7 +26,9 @@ import { createCommunicationsHandlers, createShellHandlers } from './shell-handl
 import { cleanStalePreviews } from '../backend/modules/documents/conversions';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
 import { CloseFlush } from './close-flush';
-import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, localFileRequestAllowed, measureIpcBytes, nativeModuleProblem, packagedLaunchRefusal, pageRequestRefused, weakeningSwitchesPresent } from './trust';
+import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, measureIpcBytes, nativeModuleProblem, packagedLaunchRefusal, pageRequestRefused, weakeningSwitchesPresent } from './trust';
+import { handleInterface, INTERFACE_SCHEME_PRIVILEGES, interfaceUrl } from './interface-protocol';
+import { adoptFileStorage, hasBrowserStorage } from './interface-storage';
 import { choosePublicDisplay, describeDisplays, isMainWindowSender, parseDisplayRequest, parsePublicState, planDisplayChange, PUBLIC_KEY_EVENT, PUBLIC_SCREEN_METHODS, PUBLIC_STATE_CHANNEL, PublicScreenRelay, publicScreenMode, publicWindowKey, type DisplayChoice, type PublicPlacement } from './public-screen';
 import { toIsoDate } from '../core/domain/dates';
 import { displayNameFromAccount } from '../core/domain/account-name';
@@ -49,12 +51,18 @@ const rawDevUrl = app.isPackaged ? undefined : process.env.PROJECT_OS_DEV_URL;
 const DEV_ORIGIN = rawDevUrl && devUrlOk(rawDevUrl) ? new URL(rawDevUrl).origin : null;
 const DEV_URL = DEV_ORIGIN === null ? undefined : rawDevUrl;
 if (rawDevUrl && DEV_ORIGIN === null) {
-  console.warn(`[securite] PROJECT_OS_DEV_URL refusée (origine locale http(s) avec port attendue) : chargement des fichiers embarqués.`);
+  console.warn(`[securite] PROJECT_OS_DEV_URL refusée (origine locale http(s) avec port attendue) : chargement de l’interface embarquée.`);
 }
 
 // Isolation des tests de bout en bout et des profils portables (développement seulement, SEC-A-1).
 if (!app.isPackaged && process.env.PROJECT_OS_USER_DATA) app.setPath('userData', process.env.PROJECT_OS_USER_DATA);
 app.setName(APP_NAME);
+// Interface servie par `app://project-os/` (SAP-11) : droits du protocole déclarés avant `ready`, une seule fois.
+protocol.registerSchemesAsPrivileged([INTERFACE_SCHEME_PRIVILEGES]);
+/** Dossier de l'interface construite, seul contenu servi par `app:`. */
+const INTERFACE_DIR = join(__dirname, '../renderer');
+/** Profil qui a déjà servi : lu avant toute session, qui crée ce dossier (reprise des préférences, `interface-storage.ts`). */
+const hadBrowserStorage = hasBrowserStorage(app.getPath('userData'));
 // Correcteur sans réseau (SEC-03, D-350) : chaque session créée (par défaut ou partition) pointe aussitôt vers le dossier local des dictionnaires.
 redirectDictionaryDownloads(app, () => app.getPath('userData'));
 /**
@@ -175,8 +183,8 @@ function send<E extends keyof AppEventMap>(event: E, payload: AppEventMap[E]): v
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC_EVENT_CHANNEL, { event, payload });
 }
 
-/** Origines admises au canal privilégié (SEC-A-3 : exactes, `file:` confiné au dossier du renderer). */
-const trustContext = { devOrigin: DEV_ORIGIN, appDir: join(__dirname, '../renderer') };
+/** Origines admises au canal privilégié (SEC-A-3 : exactes ; `app://project-os`, et le serveur local en développement). */
+const trustContext = { devOrigin: DEV_ORIGIN };
 
 function isTrustedSender(url: string): boolean {
   return trustedUrl(url, trustContext);
@@ -259,10 +267,9 @@ function openPublicWindow(): void {
   ses.setPermissionCheckHandler(() => false);
   ses.setDevicePermissionHandler(() => false);
   ses.on('will-download', (event) => event.preventDefault());
-  // SEC-N01 (D-396) : fichiers locaux du seul dossier de l'interface (plus « tout fichier commençant par file: »).
-  ses.webRequest.onBeforeRequest((details, callback) =>
-    callback({ cancel: !(localFileRequestAllowed(details.url, trustContext.appDir) === true || (DEV_ORIGIN !== null && details.url.startsWith(`${DEV_ORIGIN}/`))) }),
-  );
+  // SEC-N01 (D-396), SAP-11 : la page de l'écran public et ses fichiers, servis par `app:` ; aucun fichier du poste, aucun réseau.
+  handleInterface(ses, INTERFACE_DIR, 'public.html');
+  ses.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !isTrustedSender(details.url) }));
   const target = mainWindow ? choosePublicDisplay(screen.getAllDisplays(), screen.getDisplayMatching(mainWindow.getBounds()).id, preferredDisplay) : null;
   publicPlacement = { ecran: target ? target.id : null, replie: false };
   const win = new BrowserWindow({
@@ -321,7 +328,7 @@ function openPublicWindow(): void {
     sendPublicState();
   });
   if (DEV_ORIGIN !== null) void win.loadURL(`${DEV_ORIGIN}/public.html`);
-  else void win.loadFile(join(__dirname, '../renderer/public.html'));
+  else void win.loadURL(interfaceUrl('public.html'));
 }
 
 /** Écrans du poste pour le choix de l'écran de projection (B-4, L2bis-D2) ; aucune fenêtre principale : liste vide. */
@@ -578,7 +585,7 @@ function createWindow(): void {
     extensionHost?.dispose();
   });
   if (DEV_URL) void mainWindow.loadURL(DEV_URL);
-  else void mainWindow.loadFile(join(__dirname, '../renderer/index.html'));
+  else void mainWindow.loadURL(interfaceUrl('index.html'));
 }
 
 if (launchRefused !== null || !app.requestSingleInstanceLock()) {
@@ -648,13 +655,13 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       app.getPath('userData'),
     );
     session.defaultSession.on('will-download', (event) => event.preventDefault());
-    // SEC-N01 (D-396) : la fenêtre ne lit aucun fichier du poste hors du dossier de l'interface (`dist/renderer`). La règle de
-    // la page (« 'self' ») laisse une page `file:` lire tout fichier local ; ce filtre de la session l'interdit, quelle que
-    // soit la façon de lire (fetch, XMLHttpRequest, image, police, cadre). Les autres adresses ne sont pas touchées ici (la
-    // règle de la page et les gestionnaires de navigation s'en chargent). Toute autre lecture de fichier passe par la partie
-    // locale, qui contrôle le chemin.
-    // SAP-10 : la page n'a besoin d'aucun réseau ; toute adresse http, https, ws… qu'elle demande est coupée ici aussi, pas
-    // seulement par sa règle de contenu. Les requêtes du processus principal (mises à jour) n'ont ni cadre ni origine.
+    // SAP-11 : préférences gardées par l'interface quand elle était servie par `file:`, reprises avant la première fenêtre.
+    await adoptFileStorage(session.defaultSession, app.getPath('userData'), INTERFACE_DIR, hadBrowserStorage);
+    handleInterface(session.defaultSession, INTERFACE_DIR, 'index.html');
+    // SEC-N01 (D-396), SAP-10, SAP-11 : la fenêtre ne lit aucun fichier du poste (`file:`) et n'a besoin d'aucun réseau. Ce
+    // filtre de la session coupe toute autre adresse que celles de l'interface, quelle que soit la façon de lire (fetch,
+    // XMLHttpRequest, image, police, cadre), en plus de la règle de contenu de la page. Toute lecture de fichier passe par la
+    // partie locale, qui contrôle le chemin. Les requêtes du processus principal (mises à jour) n'ont ni cadre ni origine.
     session.defaultSession.webRequest.onBeforeRequest((details, callback) =>
       callback({ cancel: pageRequestRefused(details.url, details.webContentsId !== undefined || details.initiatorOrigin !== undefined, trustContext) }),
     );

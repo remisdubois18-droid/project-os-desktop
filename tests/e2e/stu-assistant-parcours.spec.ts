@@ -126,7 +126,7 @@ test('NOV-01 : la note de cadrage par le bouton évident, fiche remplie depuis l
   await expect(lu).not.toContainText('Valeur absente');
   await shot(page, 'nov01-note-generee');
 
-  expect(requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u))).toEqual([]);
+  expect(requests.filter((u) => !/^(app|data|blob|devtools|chrome-extension|about):/i.test(u))).toEqual([]);
   await app.close();
 });
 

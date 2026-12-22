@@ -2,8 +2,8 @@
  * SCR-E5a (D-42) — essai de faisabilité : une page d'un PDF produit par LibreOffice (copie de `note.pptx`) est rendue
  * par pdf.js en image fixe (canvas → JPEG en `data:`) dans une fenêtre Electron durcie comme la fenêtre principale
  * (mêmes `webPreferences`, session à part depuis D-396 qui limite celle de l'application à ses propres fichiers) et sous la politique de contenu EXACTE de `src/renderer/index.html`
- * (forme de production : sans la source de développement). Le composant d'essai n'étant branché nulle part dans
- * l'application, la page d'essai est construite ici (Vite) puis ouverte dans l'application réelle.
+ * (forme de production : sans la source de développement), servie par `app:` avec la règle de contenu de l'interface (SAP-11).
+ * Le composant d'essai n'étant branché nulle part dans l'application, la page d'essai est construite ici (Vite) puis ouverte dans l'application réelle.
  * Résultat écrit dans `test-results/essai-pdfjs.json` ; captures dans `test-results/screens/`.
  * UC couvert : UC-30 (essai seulement).
  */
@@ -12,6 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { build } from 'vite';
+import { INTERFACE_CSP, INTERFACE_SCHEME } from '../../src/main/interface-protocol';
 import { CONVERTER_ENV, convertFile, locateConverter } from '../../src/backend/modules/documents/converter';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { launch, sandbox, shot } from './app';
@@ -105,12 +106,19 @@ const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)
   try {
     // D-453 : la page d'essai, construite dans le dossier temporaire, est refusée par la session de l'application depuis
     // D-396 (SEC-N01, vérifié en fin de parcours) ; elle s'ouvre dans une session à part, en mémoire, avec les mêmes
-    // `webPreferences` et la même politique de contenu (recette Windows du 17/12 : ERR_BLOCKED_BY_CLIENT).
+    // `webPreferences` et la même politique de contenu (recette Windows du 17/12 : ERR_BLOCKED_BY_CLIENT). Servie par le
+    // protocole de l'interface depuis SAP-11 : le fil de travail de pdf.js y reçoit la même règle de contenu que dans le produit.
     const opened = app.waitForEvent('window');
-    await app.evaluate(async ({ BrowserWindow }, html) => {
+    await app.evaluate(async ({ BrowserWindow, session }, [dir, scheme, regle]) => {
+      const { readFileSync: lire } = process.getBuiltinModule('node:fs');
+      session.fromPartition('essai-pdfjs').protocol.handle(scheme, (request) => {
+        const chemin = new URL(request.url).pathname;
+        const type = chemin.endsWith('.html') ? 'text/html; charset=utf-8' : chemin.endsWith('.css') ? 'text/css' : 'text/javascript';
+        return new Response(new Uint8Array(lire(dir + chemin)), { headers: { 'content-type': type, 'content-security-policy': regle, 'x-content-type-options': 'nosniff' } });
+      });
       const w = new BrowserWindow({ width: 1400, height: 860, show: true, webPreferences: { partition: 'essai-pdfjs', contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, navigateOnDragDrop: false, safeDialogs: true } });
-      await w.loadFile(html);
-    }, join(out, 'index.html'));
+      await w.loadURL(`${scheme}://essai/index.html`);
+    }, [out, INTERFACE_SCHEME, INTERFACE_CSP] as const);
     const page = await opened;
     await page.waitForLoadState('domcontentloaded');
     const problems: string[] = [];
@@ -150,6 +158,7 @@ const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)
     for (const r of runs) {
       expect(r.head).toBe('data:image/jpeg;base64,');
       expect(r.width).toBe(1280);
+      expect(r.mode).toBe('worker');
       if (r.page === 2) expect(r.darkPixels).toBeGreaterThan(2_000);
     }
     expect(problems).toEqual([]);

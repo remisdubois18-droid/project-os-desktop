@@ -77,7 +77,7 @@ function copyMpp(target: string): void {
  * « 0 » coupé. Valeur par défaut : le fil exigé par la décision 3B (RunAsNode et inspection actifs, NODE_OPTIONS
  * coupé, chargement depuis l'archive seulement).
  */
-const fused = (states = '000011011') =>
+const fused = (states = '000011001') =>
   Buffer.concat([Buffer.alloc(64, 7), Buffer.from('dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX', 'latin1'), Buffer.from([1, states.length]), Buffer.from(states, 'latin1'), Buffer.alloc(16, 7)]);
 
 function unpacked(opts: Opts = {}): string {
@@ -360,11 +360,12 @@ describe('décision 3B (2026-10-15) et audit SEC-02 (2026-12-11) : fusibles Elec
     const dir = unpacked({ win: true, real: true });
     expect(inspectFuses(dir, true, EXPECTED_FUSES)).toEqual([]);
     const cases: [string, string][] = [
-      ['001011011', 'EnableNodeOptionsEnvironmentVariable'],
-      ['100011011', 'RunAsNode'],
-      ['000111011', 'EnableNodeCliInspectArguments'],
-      ['000001011', 'EnableEmbeddedAsarIntegrityValidation'],
-      ['000010011', 'OnlyLoadAppFromAsar'],
+      ['001011001', 'EnableNodeOptionsEnvironmentVariable'],
+      ['100011001', 'RunAsNode'],
+      ['000111001', 'EnableNodeCliInspectArguments'],
+      ['000001001', 'EnableEmbeddedAsarIntegrityValidation'],
+      ['000010001', 'OnlyLoadAppFromAsar'],
+      ['000011011', 'GrantFileProtocolExtraPrivileges'],
     ];
     for (const [states, name] of cases) {
       writeFileSync(join(dir, 'Project OS.exe'), fused(states));
@@ -378,11 +379,11 @@ describe('décision 3B (2026-10-15) et audit SEC-02 (2026-12-11) : fusibles Elec
     expect(isRecetteBuild({ POS_DIST_RECETTE: '1' })).toBe(true);
     expect(isRecetteBuild({})).toBe(false);
     const dir = unpacked({ win: true, real: true });
-    writeFileSync(join(dir, 'Project OS.exe'), fused('000111011'));
+    writeFileSync(join(dir, 'Project OS.exe'), fused('000111001'));
     expect(inspectFuses(dir, true, RECETTE_FUSES)).toEqual([]);
-    writeFileSync(join(dir, 'Project OS.exe'), fused('100111011'));
+    writeFileSync(join(dir, 'Project OS.exe'), fused('100111001'));
     expect(inspectFuses(dir, true, RECETTE_FUSES)).toEqual([expect.stringContaining('RunAsNode')]);
-    writeFileSync(join(dir, 'Project OS.exe'), fused('000011011'));
+    writeFileSync(join(dir, 'Project OS.exe'), fused('000011001'));
     expect(inspectFuses(dir, true, RECETTE_FUSES)).toEqual([expect.stringContaining('EnableNodeCliInspectArguments')]);
   });
 
@@ -412,7 +413,7 @@ describe('décision 3B (2026-10-15) et audit SEC-02 (2026-12-11) : fusibles Elec
   it('electron-builder.yml déclare exactement les fusibles contrôlés', async () => {
     const { getConfig } = await import('app-builder-lib/out/util/config/config');
     const config = (await getConfig(root, null, null)) as unknown as { electronFuses?: Record<string, boolean> };
-    expect(config.electronFuses).toEqual({ runAsNode: false, enableNodeOptionsEnvironmentVariable: false, enableNodeCliInspectArguments: false, enableEmbeddedAsarIntegrityValidation: true, onlyLoadAppFromAsar: true });
+    expect(config.electronFuses).toEqual({ runAsNode: false, enableNodeOptionsEnvironmentVariable: false, enableNodeCliInspectArguments: false, enableEmbeddedAsarIntegrityValidation: true, onlyLoadAppFromAsar: true, grantFileProtocolExtraPrivileges: false });
   });
 });
 

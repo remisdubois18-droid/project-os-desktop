@@ -2,15 +2,15 @@
  * Confiance des origines du canal privilégié — page chargée, permissions du navigateur, IPC, gestionnaires de la
  * fenêtre (SEC-A-1, SEC-A-3, SEC-A-6, SEC-A-8 du chantier CH-78). Règles pures, sans Electron : testées hors du
  * processus principal. Les anciennes règles par préfixe (`startsWith('file://')`, `startsWith(DEV_URL)`) admiraient
- * tout fichier local et toute origine-suffixe ; elles sont remplacées par des origines exactes parsées et par un
- * `file:` confiné au dossier applicatif.
+ * tout fichier local et toute origine-suffixe ; elles sont remplacées par des origines exactes parsées. Depuis SAP-11 (audit
+ * du 21/12/2026), l'interface a la sienne, `app://project-os` (`interface-protocol.ts`) : plus aucun `file:` n'est admis.
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { basename, isAbsolute, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { basename } from 'node:path';
 import { LOCAL_STT_MAX_WAV_BYTES } from '../core/providers/localStt';
 import { WEAKENING_SWITCHES } from './extension-host/probe';
+import { isInterfaceUrl } from './interface-protocol';
 
 /**
  * Vrai si `raw` désigne un serveur de développement local : protocole `http:`/`https:`, hôte de boucle
@@ -29,52 +29,6 @@ export function devUrlOk(raw: string): boolean {
   if (url.port === '') return false;
   const host = url.hostname.toLowerCase();
   return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
-}
-
-/** Contenu lexical de `target` dans `dir` (chemins résolus ; casse ignorée sous Windows, comme `isWithinDirectory`). */
-function pathWithin(dir: string, target: string): boolean {
-  const fold = (p: string) => (process.platform === 'win32' ? p.toLowerCase() : p);
-  const rel = relative(fold(resolve(dir)), fold(resolve(target)));
-  return rel === '' || (!isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${sep}`));
-}
-
-/**
- * Vrai si `raw` est une URL `file:` dont le chemin est sous `appDir` (le dossier où vit `index.html` du renderer).
- * Tout autre fichier local est refusé (SEC-A-3 : un `file:///…` arbitraire n'est plus « de confiance »). Les
- * remontées `..` et `%2e%2e` sont normalisées par le parseur puis par `resolve` avant comparaison.
- */
-export function isAppFileUrl(raw: string, appDir: string): boolean {
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    return false;
-  }
-  if (url.protocol !== 'file:') return false;
-  let target: string;
-  try {
-    target = fileURLToPath(url);
-  } catch {
-    return false;
-  }
-  return pathWithin(appDir, target);
-}
-
-/**
- * Filtre des lectures de fichiers locaux des fenêtres (SEC-N01, D-396) : `true` pour une adresse `file:` sous `appDir` (le
- * dossier de l'interface), `false` pour toute autre adresse `file:` (refusée), `null` pour une adresse d'un autre schéma
- * (ni admise ni refusée ici). Même normalisation que `isAppFileUrl` (remontées `..`, `%2e%2e`, casse sous Windows).
- */
-export function localFileRequestAllowed(raw: string, appDir: string): boolean | null {
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    // Adresse illisible qui se dit `file:` : refusée ; sinon laissée aux autres règles.
-    return /^\s*file:/i.test(raw) ? false : null;
-  }
-  if (url.protocol !== 'file:') return null;
-  return isAppFileUrl(raw, appDir);
 }
 
 /**
@@ -97,21 +51,20 @@ export function nativeModuleProblem(path: string, pins: Readonly<Record<string, 
   return actual === expected ? null : `${what} a été modifié depuis l’installation : il n’est pas chargé. Réinstallez Project OS pour le remettre en état.`;
 }
 
-/** Schémas que la fenêtre principale peut demander hors des fichiers de l'interface : outils de développement, contenus en mémoire. */
+/** Schémas que la fenêtre principale peut demander hors de l'interface : outils de développement, contenus en mémoire. */
 const PAGE_LOCAL_SCHEMES = new Set(['devtools:', 'chrome-devtools:', 'data:', 'blob:']);
 
 /**
  * Filtre des requêtes de la session de la fenêtre principale (SEC-N01, SAP-10 de l'audit du 21/12/2026) : `true` pour
- * refuser. La page n'a besoin d'aucun réseau : un fichier hors du dossier de l'interface est refusé (comme avant), et, pour
- * une requête venue d'une page ou d'un de ses travailleurs (`fromPage` : cadre ou origine d'émission connus), toute adresse
- * réseau ou d'un autre schéma aussi, sauf l'origine exacte du serveur de développement (hôte et port, http et ws). Une
- * requête lancée par le processus principal lui-même (pile réseau de Chromium, recherche des mises à jour) n'a ni cadre ni
- * origine : elle garde ses propres règles.
+ * refuser. La page n'a besoin d'aucun réseau ni d'aucun fichier : une adresse `file:` est toujours refusée, et, pour une
+ * requête venue d'une page ou d'un de ses travailleurs (`fromPage` : cadre ou origine d'émission connus), toute adresse
+ * réseau ou d'un autre schéma aussi, sauf l'interface elle-même (`app://project-os`) et l'origine exacte du serveur de
+ * développement (hôte et port, http et ws). Une requête lancée par le processus principal lui-même (pile réseau de Chromium,
+ * recherche des mises à jour) n'a ni cadre ni origine : elle garde ses propres règles.
  */
 export function pageRequestRefused(raw: string, fromPage: boolean, ctx: TrustContext): boolean {
-  const file = localFileRequestAllowed(raw, ctx.appDir);
-  if (file !== null) return !file;
-  if (!fromPage) return false;
+  if (/^\s*file:/i.test(raw)) return true;
+  if (!fromPage || isInterfaceUrl(raw)) return false;
   let url: URL;
   try {
     url = new URL(raw);
@@ -126,24 +79,23 @@ export function pageRequestRefused(raw: string, fromPage: boolean, ctx: TrustCon
   return true;
 }
 
-/** Contexte de confiance : origine exacte du serveur de développement (`null` en empaqueté) et dossier applicatif. */
+/** Contexte de confiance : origine exacte du serveur de développement (`null` en empaqueté). */
 export interface TrustContext {
   devOrigin: string | null;
-  appDir: string;
 }
 
 /**
- * Vrai si `raw` peut porter le canal privilégié (navigation, permissions, IPC) : URL `file:` sous le dossier
- * applicatif, ou **origine exacte** (protocole + hôte + port) du serveur de développement — jamais par préfixe.
+ * Vrai si `raw` peut porter le canal privilégié (navigation, permissions, IPC) : **origine exacte** de l'interface
+ * (`app://project-os`) ou du serveur de développement (protocole + hôte + port) — jamais par préfixe, jamais `file:`.
  */
 export function isTrustedSender(raw: string, ctx: TrustContext): boolean {
+  if (isInterfaceUrl(raw)) return true;
   let url: URL;
   try {
     url = new URL(raw);
   } catch {
     return false;
   }
-  if (url.protocol === 'file:') return isAppFileUrl(raw, ctx.appDir);
   if (ctx.devOrigin !== null && (url.protocol === 'http:' || url.protocol === 'https:')) return url.origin === ctx.devOrigin;
   return false;
 }
@@ -209,7 +161,8 @@ export const APP_WEAKENING_SWITCHES = [
   // les processus de la page par un autre programme.
   'remote-allow-origins',
   'js-flags',
-  // (`--allow-file-access-from-files` n'y est pas : Electron le pose lui-même au lancement d'une interface servie par `file:`.)
+  // (`--allow-file-access-from-files` n'y est pas : Electron le pose lui-même à chaque lancement ; sans effet, aucune page n'est
+  // servie par `file:`.)
   'ignore-certificate-errors',
   'renderer-cmd-prefix',
   'utility-cmd-prefix',

@@ -319,7 +319,7 @@ test('carte d’idées : créer, éditer au clavier seul, enregistrer, rouvrir, 
   expect((await api<Reading>(page, 'documents.readDiagram', { documentId })).content.nodes).toHaveLength(7);
 
   // Aucune requête hors du poste, aucune violation de la politique de contenu, aucune erreur de console.
-  const outside = seen.requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u));
+  const outside = seen.requests.filter((u) => !/^(app|data|blob|devtools|chrome-extension|about):/i.test(u));
   expect(outside).toEqual([]);
   expect(await seen.violations()).toEqual([]);
   expect(seen.errors).toEqual([]);
