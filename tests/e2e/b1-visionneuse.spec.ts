@@ -180,7 +180,7 @@ async function expectHelp(page: Page, label: string): Promise<Locator> {
 /** Capture avec le panneau en haut de la fenêtre (la page du document est longue). */
 async function shotViewer(page: Page, name: string): Promise<void> {
   await viewer(page).evaluate((el) => el.scrollIntoView({ block: 'start' }));
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(300); // attente voulue : repeinte du panneau après le défilement, avant la capture
   await shot(page, name, { hideNotifications: true });
 }
 

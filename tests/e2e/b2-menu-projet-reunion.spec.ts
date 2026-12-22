@@ -74,7 +74,7 @@ test('B2 : rubriques du quotidien visibles sans défiler, réunion ouverte sur s
   const { app, page } = await launch(s);
   await creerEspaceEtProjet(page, s);
   await fenetre(app, 1366, 768);
-  await page.waitForTimeout(300);
+  await expect.poll(() => page.evaluate('[window.innerWidth, window.innerHeight]')).toEqual([1366, 768]);
 
   // UX-N01 (S6) — les huit espaces, sans défilement du menu, à l'ouverture du projet ; les rubriques de chaque espace, une fois ouvert.
   await expect(rubriqueProjet(page, 'Tableau de bord')).toHaveAttribute('aria-current', 'page');
@@ -129,7 +129,8 @@ test('B2 : rubriques du quotidien visibles sans défiler, réunion ouverte sur s
   const largeurs = await page.evaluate(`(() => ({ liste: document.querySelector('.meetings-list').getBoundingClientRect().width, zone: document.querySelector('.meetings-layout').getBoundingClientRect().width }))()`) as { liste: number; zone: number };
   expect.soft(largeurs.liste, 'liste des réunions : moins d’un tiers de la largeur').toBeLessThan(largeurs.zone / 3);
   await page.evaluate(`document.querySelector('main.content').scrollTop = 2000`);
-  await page.waitForTimeout(200);
+  // Défilement pris en compte (au bas de la zone si elle est moins haute).
+  await expect.poll(() => page.evaluate(`(() => { const c = document.querySelector('main.content'); return Math.abs(c.scrollTop - Math.min(2000, c.scrollHeight - c.clientHeight)) <= 1; })()`)).toBe(true);
   expect.soft(await visibleSansDefiler(liste.getByRole('button', { name: /Point d’équipe/ })), 'liste des réunions en vue une fois descendu').toBe(true);
 
   // Choix gardé : replié ici, il l'est encore à l'ouverture d'une autre réunion, même en Tenue ; déplié ensuite, il le reste.

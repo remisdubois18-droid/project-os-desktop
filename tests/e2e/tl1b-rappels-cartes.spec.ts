@@ -297,7 +297,7 @@ test('notification des cartes : deux lignes distinctes au lancement (texte exist
   await expect(button(page)).toBeVisible({ timeout: 20_000 });
   await page.reload();
   await expect(button(page)).toBeVisible({ timeout: 20_000 });
-  await page.waitForTimeout(4_000);
+  await page.waitForTimeout(4_000); // attente voulue : vérification négative : pas de seconde notification des cartes
   expect(cardLines(file)).toHaveLength(1);
   expect(lines(file)).toHaveLength(2);
   await app.close();
@@ -306,7 +306,7 @@ test('notification des cartes : deux lignes distinctes au lancement (texte exist
   ({ app, page } = await launchWithFake(s, file));
   await expect(button(page)).toBeVisible({ timeout: 20_000 });
   await expect.poll(() => oldLines(file).length, { timeout: 30_000 }).toBe(2);
-  await page.waitForTimeout(4_000);
+  await page.waitForTimeout(4_000); // attente voulue : vérification négative : même jour, pas de notification des cartes
   expect(cardLines(file)).toHaveLength(1);
   await app.close();
 
@@ -332,7 +332,7 @@ test('une carte du tableau seule ne déclenche jamais la notification existante 
   const file = join(s.root, 'notifications.jsonl');
   let { app, page } = await launchWithFake(s, file);
   await expect.poll(() => cardLines(file).length, { timeout: 30_000 }).toBe(1);
-  await page.waitForTimeout(4_000);
+  await page.waitForTimeout(4_000); // attente voulue : vérification négative : la notification existante ne vient pas
   expect(oldLines(file)).toEqual([]); // contrainte (a) : « N éléments en retard » ne parle pas des cartes
   expect(cardLines(file)[0]!.body).toBe('1 carte en retard, 1 carte à échéance proche');
   // Toutes les cartes datées cochées : plus rien à signaler.
@@ -345,7 +345,7 @@ test('une carte du tableau seule ne déclenche jamais la notification existante 
   const file2 = join(s.root, 'notifications2.jsonl');
   ({ app, page } = await launchWithFake(s, file2));
   await expect(button(page)).toBeVisible({ timeout: 20_000 });
-  await page.waitForTimeout(5_000);
+  await page.waitForTimeout(5_000); // attente voulue : vérification négative : aucune notification
   expect(lines(file2)).toEqual([]);
   await app.close();
 });
@@ -376,7 +376,7 @@ test('notification des cartes coupée à l’écran (clic puis état, puis clavi
   ({ app, page } = await launchWithFake(s, file2));
   await expect.poll(() => oldLines(file2).length, { timeout: 30_000 }).toBe(1);
   expect(oldLines(file2)[0]!.body).toBe('1 élément en retard'); // existante inchangée
-  await page.waitForTimeout(4_000);
+  await page.waitForTimeout(4_000); // attente voulue : vérification négative : pas de notification des cartes
   expect(cardLines(file2)).toEqual([]);
   // Rallumée au clavier : Tab jusqu'à la case, Espace, puis l'état attendu.
   await button(page).click();
@@ -404,7 +404,7 @@ test('ancien settings.json avec la notification de bureau coupée : celle des ca
   const file = join(s.root, 'notifications.jsonl');
   const { app, page } = await launchWithFake(s, file);
   await expect(button(page)).toBeVisible({ timeout: 20_000 });
-  await page.waitForTimeout(5_000);
+  await page.waitForTimeout(5_000); // attente voulue : vérification négative : aucune notification
   expect(lines(file)).toEqual([]);
   await button(page).click();
   await expect(page.getByTestId('reminders-board-settings').getByLabel('Notification des cartes du tableau')).not.toBeChecked();
