@@ -29,7 +29,7 @@ function accountName(): string {
   }
 }
 
-const STATION = createHash('sha256').update(`${hostname()}\0${accountName()}`).digest('hex').slice(0, 8);
+export const STATION = createHash('sha256').update(`${hostname()}\0${accountName()}`).digest('hex').slice(0, 8);
 const OWN = /\.([0-9a-f]{8})-([0-9a-z]+)-([0-9a-z]+)\.project-os-tmp$/;
 let count = 0;
 

@@ -1,10 +1,10 @@
 /** Fiche d'identité et sous-dossiers d'un dossier de projet : lecture bornée, écriture entière, jamais à travers un lien. */
 import { constants } from 'node:fs';
-import { copyFile, link, lstat, mkdir, open, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, open, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PROJECT_FOLDER_DIRS, PROJECT_FOLDER_MARKER, PROJECT_FOLDER_MARKER_MAX_BYTES, parseProjectFolderMarker, serializeProjectFolderMarker, type MarkerReading, type ProjectFolderDir, type ProjectFolderMarker } from '../../core/contracts/project-folder';
 import { removeTemporary, temporaryFor } from '../util/temp-files';
-import { codeOf, renameOver } from './rename';
+import { codeOf, placeNew, renameOver } from './rename';
 
 export { codeOf };
 
@@ -109,13 +109,7 @@ export async function writeWhole(folder: string, target: string, content: string
     await writeFile(temp, content, { flag: 'wx', flush: true });
     if (opts.expired()) return;
     if (!opts.replace) {
-      try {
-        await link(temp, target);
-      } catch (e) {
-        if (codeOf(e) === 'EEXIST') throw e;
-        // Pas de lien physique ici (FAT, certains serveurs) : copie exclusive, refusée aussi si le nom est pris.
-        await copyFile(temp, target, constants.COPYFILE_EXCL);
-      }
+      await placeNew(temp, target);
       return;
     }
     await renameOver(temp, target);

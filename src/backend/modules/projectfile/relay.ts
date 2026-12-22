@@ -22,6 +22,8 @@ import { PLACEHOLDER_SIGNING } from './signature';
 import { carriedStateOf, readCalendarOf } from '../workcal/read';
 import { prepareLentCopy, previewLentCopy } from '../workcal/lent';
 import type { SecretStore } from '../../app/secrets';
+import { pendingWritesOf } from '../../workspace/pending-writes';
+import { RELAY_LINE } from './relay-file';
 import { depositProject, type DepositInternals, type DepositRelay } from './shared';
 
 export const RELAY_TABLE = 'project_relays';
@@ -90,6 +92,7 @@ export function listRelays(session: WorkspaceSession): ProjectRelayView[] {
     `SELECT r.*, p.name AS project_name FROM ${RELAY_TABLE} r LEFT JOIN projects p ON p.id = r.project_id
      ORDER BY (r.state = 'open') DESC, r.opened_at DESC, r.rowid DESC`,
   );
+  const writes = pendingWritesOf(session);
   const seen = new Set<string>();
   // Une lecture des calendriers par projet au plus et par appel.
   const daysByProject = new Map<string, RelayDays | null>();
@@ -121,6 +124,7 @@ export function listRelays(session: WorkspaceSession): ProjectRelayView[] {
       // Champ par champ : `off` et `origin` de l'échéance (qui servent à la phrase) ne sortent jamais.
       due: { state: computed.state, days: computed.days, ...(computed.counted ? { counted: computed.counted } : {}), text: dueText(computed, r.until_date) },
       fileWritten: r.file_name !== null,
+      ...(r.file_name === null && writes.waiting((l) => l.kind === RELAY_LINE && l.data?.rowId === r.id) ? { filePending: true as const } : {}),
       ...(workdays !== null ? { workdays } : {}),
     };
   });
@@ -128,9 +132,6 @@ export function listRelays(session: WorkspaceSession): ProjectRelayView[] {
 
 /* ------------------------------------------------------------------ Donner (F3) ------------------------------- */
 
-const GIVEN_SUMMARY = 'Projet donné depuis ce poste';
-const NO_TRACE = 'Le projet est donné, mais la trace de ce don n’a pas pu être écrite dans l’historique.';
-const NO_COMPLETE = 'Le projet est donné, mais la ligne du don n’a pas pu être complétée : elle sera signalée comme « fichier non écrit ».';
 const NOT_PLAIN = 'Le fichier du projet est en clair : toute personne qui peut le lire lit tout le projet. Confirmez que vous voulez un fichier en clair pour continuer.';
 
 export interface GiveInput {
@@ -236,33 +237,7 @@ export async function giveProject(input: GiveInput, internals: DepositInternals 
         /* la compensation ne masque pas la cause de l'échec */
       }
     },
-    written: (fileName, f) => {
-      const warnings: string[] = [];
-      try {
-        session.tx(() => db.run(`UPDATE ${RELAY_TABLE} SET file_name = ?, file_body_sha256 = ? WHERE id = ?`, fileName, f.bodySha256, relayId));
-      } catch {
-        warnings.push(NO_COMPLETE);
-      }
-      try {
-        session.tx(() =>
-          session.record({
-            projectId: input.projectId,
-            entityKind: 'project_relay_out',
-            entityId: relayId,
-            action: 'relay_given',
-            // Résumé fixe : le nom du destinataire et la date vont dans `changes`, jamais dans un texte qui se lit sans le droit de lire l'objet.
-            data: { summary: GIVEN_SUMMARY, bodySha256: f.bodySha256, events: f.events },
-            changes: [
-              { field: 'recipient', before: null, after: recipient.value },
-              { field: 'until', before: null, after: until.value },
-            ],
-          }),
-        );
-      } catch {
-        warnings.push(NO_TRACE);
-      }
-      return warnings;
-    },
+    note: { act: 'give', rowId: relayId, projectId: input.projectId, to: recipient.value, until: until.value },
   };
 
   const deposited = await depositProject({ session, modules: input.modules, profile: input.profile, projectId: input.projectId, plain: true, relay, secrets: input.secrets }, internals);
@@ -310,7 +285,6 @@ export function relayInspection(session: WorkspaceSession, header: Pick<ProjectF
 
 /* ------------------------------------------------------------------ Rendre, reprendre la main, prolonger (F3) ---- */
 
-const HANDED_BACK_SUMMARY = 'Projet rendu depuis ce poste';
 const RECLAIMED_SUMMARY = 'Main reprise sur un projet donné';
 const EXTENDED_SUMMARY = 'Date de fin d’un prêt changée';
 
@@ -403,16 +377,7 @@ export async function handBackProject(input: HandBackInput, internals: DepositIn
         /* la compensation ne masque pas la cause de l'échec */
       }
     },
-    written: (fileName, f) => {
-      const warnings: string[] = [];
-      try {
-        session.tx(() => db.run(`UPDATE ${RELAY_TABLE} SET file_name = ?, file_body_sha256 = ? WHERE id = ?`, fileName, f.bodySha256, open.id));
-      } catch {
-        warnings.push(NO_COMPLETE);
-      }
-      if (!traceOut(session, input.projectId, open.id, 'relay_handed_back', HANDED_BACK_SUMMARY, [{ field: 'returnedTo', before: null, after: open.counterpart_name }], { bodySha256: f.bodySha256, events: f.events })) warnings.push('Le projet est rendu, mais la trace de ce retour n’a pas pu être écrite dans l’historique.');
-      return warnings;
-    },
+    note: { act: 'return', rowId: open.id, projectId: input.projectId, to: open.counterpart_name, until: null },
   };
   const deposited = await depositProject({ session, modules: input.modules, profile: input.profile, projectId: input.projectId, plain: true, relay, secrets: input.secrets }, internals);
   return { ...deposited, relayId, returnedTo: open.counterpart_name === null ? null : displayText(open.counterpart_name), alreadyHandedBack: false };
