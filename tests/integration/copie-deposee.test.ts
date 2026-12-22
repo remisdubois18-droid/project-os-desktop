@@ -11,11 +11,12 @@ import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { projectKeysOf } from '../../src/backend/modules/projectcopy';
 import { copyJudge, openProjectCopy } from '../../src/backend/modules/projectcopy/copy';
 import { COPY_TIMES } from '../../src/backend/modules/projectcopy/deposit';
+import { openSealedFile } from '../../src/backend/modules/projectcopy/sealed-file';
 import { COPY_HOOKS } from '../../src/backend/modules/projectfolder/files-io';
 import { projectFoldersOf } from '../../src/backend/workspace/project-folders';
-import { parseProjectCopyName, PROJECT_HOLDER_FILE, type ProjectCopyState } from '../../src/core/contracts/project-copy';
+import { parseProjectCopyName, PROJECT_COPY_LIMITS, PROJECT_HOLDER_FILE, type ProjectCopyState } from '../../src/core/contracts/project-copy';
 import type { ProjectFileBody } from '../../src/core/contracts/project-file';
-import { METHOD_KEY, poste, sql, testEnv, type TestEnv } from './f1a-montage';
+import { METHOD_KEY, poste, seedBigProject, sql, testEnv, type TestEnv } from './f1a-montage';
 
 type Station = { app: BackendApp; directory: string; secrets: MemorySecretStore };
 /** Mot de passe que `poste` donne à chaque espace d'essai. */
@@ -325,10 +326,12 @@ describe('copies abîmées, remises ou en double', () => {
 
 describe('deux postes', () => {
   /** Le même Espace de travail, recopié tel quel sur un autre ordinateur, avec le même dossier de projet. */
-  const secondStation = async (): Promise<Station> => {
+  const secondStation = async (before = () => {}, after = () => {}): Promise<Station> => {
+    before();
     await call(a.app, 'workspace.close', {});
     const directory = join(env.root, 'espaces', 'copie-bruno');
     cpSync(a.directory, directory, { recursive: true });
+    after();
     await call(a.app, 'workspace.open', { directory: a.directory, password: SPACE_PW });
     const secrets = new MemorySecretStore();
     const app = env.makeApp({ settingsDir: join(env.root, 'reglages-bruno'), defaultUserName: 'Bruno', secrets });
@@ -362,6 +365,25 @@ describe('deux postes', () => {
     expect((await update()).others).toHaveLength(1);
   });
 
+  it('poste resté en arrière : il ne suit pas la clé du dossier tout seul ; après accord il la reprend et dépose', async () => {
+    // La clé des projets existe déjà quand l'espace est recopié ; celle de ce dossier, pas encore.
+    const other = (await call(a.app, 'projects.create', { name: 'Autre', methodKey: METHOD_KEY })).id;
+    const otherFolder = join(env.root, 'entreprise', 'Autre');
+    mkdirSync(otherFolder);
+    await call(a.app, 'projectfolder.move', { projectId: other, folderPath: otherFolder });
+    await update(a.app, other);
+    const b = await secondStation(() => renameSync(folder, `${folder} (débranché)`), () => renameSync(`${folder} (débranché)`, folder));
+    await work('Chez Alice');
+    await update();
+    const before = readFileSync(at(inside().find((n) => n.startsWith('cle-'))!));
+    await work('Chez Bruno', b.app);
+    expect(await update(b.app)).toMatchObject({ status: 'waiting', waiting: { cause: 'key' }, keyRefusal: 'ahead' });
+    expect(readFileSync(at(inside().find((n) => n.startsWith('cle-'))!)).equals(before)).toBe(true);
+    expect(await call(b.app, 'projectcopy.adoptKey', { projectId })).toMatchObject({ status: 'upToDate', keyRefusal: null });
+    expect(await titlesIn(recorded(b.app).at(-1)!.file_name, b)).toContain('Chez Bruno');
+    expect(await titlesIn(recorded().filter((r) => copies().includes(r.file_name)).at(-1)!.file_name)).toContain('Chez Alice');
+  });
+
   it('les deux en même temps : chacun son fichier, rien n’est écrasé', async () => {
     const b = await secondStation();
     await Promise.all([work('Côté A'), work('Côté B', b.app)]);
@@ -387,18 +409,91 @@ describe('deux postes', () => {
   });
 });
 
+describe('contenu', () => {
+  it('ni note privée, ni temps, ni affectation, ni taux dans la copie déposée ; dehors, aucun nom ni titre', async () => {
+    const itemId = await work('Réserver le camion');
+    const personId = (await call(a.app, 'people.add', { name: 'Zoé Tilleul' })).people.find((p: { name: string }) => p.name === 'Zoé Tilleul').id;
+    await call(a.app, 'resources.assign', { projectId, itemId, parts: [{ personId, percent: 37 }] });
+    await call(a.app, 'resources.setRate', { personId, amount: 987.65, currency: '€', unit: 'j' });
+    await call(a.app, 'timesheets.setFor', { projectId, personId, entries: [{ itemId, day: '2026-11-16', quantity: 2, note: 'NOTE-DE-TEMPS' }] });
+    const meeting = (await call(a.app, 'meetings.schedule', { projectId, title: 'Point du lundi', date: '2026-11-16' })).meeting.id;
+    await call(a.app, 'meetings.savePrivateNotes', { meetingId: meeting, agendaId: null, text: 'NOTE-PRIVEE' });
+    await update();
+    const ring = projectKeysOf(a.app.requireSession()).ring(projectId)!;
+    const { content } = await openSealedFile(readFileSync(at(copies()[0]!)), ring, 'state', PROJECT_COPY_LIMITS.fileBytes);
+    const text = content.toString('utf8');
+    expect(text).toContain('Réserver le camion');
+    // Le chemin du dossier est propre à ce poste : il n'y va pas non plus.
+    for (const secret of ['Zoé Tilleul', '987.65', 'NOTE-DE-TEMPS', 'NOTE-PRIVEE', env.root, `"${hostname()}"`]) expect(text, secret).not.toContain(secret);
+    const outside = inside()
+      .filter((name) => /\.(json|project-os)$/.test(name))
+      .map((name) => name + readFileSync(at(name), 'latin1'))
+      .join('\n');
+    // Un nom d'ordinateur de deux ou trois lettres peut sortir par hasard d'un contenu chiffré : il n'est cherché ici que s'il est assez long.
+    const clears = ['Alice', 'camion', 'Jaur', 'Tilleul', 'NOTE-', env.root, ...(hostname().length > 5 ? [hostname()] : [])];
+    expect(clears.filter((clear) => outside.includes(clear))).toEqual([]);
+  });
+});
+
 describe('clé du dossier', () => {
   const keyName = () => inside().find((name) => name.startsWith('cle-') && !name.includes('cote'))!;
 
-  it('fichier de clé remplacé : la copie attend ; « remettre » le met de côté sans le détruire', async () => {
+  it('fichier de clé remplacé : dit, la copie se fait quand même ; « remettre » le met de côté sans le détruire', async () => {
     await update();
     await work('Suite');
     writeFileSync(at(keyName()), '{"autre":"clé"}');
-    expect(await update()).toMatchObject({ status: 'waiting', waiting: { cause: 'key' }, keyRefusal: 'damaged' });
+    expect(await update()).toMatchObject({ status: 'upToDate', keyRefusal: 'damaged' });
     expect(await call(a.app, 'projectcopy.restoreKey', { projectId })).toMatchObject({ status: 'upToDate', keyRefusal: null });
     const aside = inside().find((name) => name.startsWith('cle-mise-de-cote-'))!;
     expect(readFileSync(at(aside), 'utf8')).toBe('{"autre":"clé"}');
     expect(await titlesIn(copies()[0]!)).toBeInstanceOf(Array);
+  });
+
+  it('place déjà prise avant la première copie : rien n’est fait tant que la personne n’a pas choisi', async () => {
+    const { folderId } = JSON.parse(readFileSync(join(folder, 'projet-project-os.json'), 'utf8'));
+    writeFileSync(at(`cle-${folderId}.json`), 'illisible');
+    expect(await update()).toMatchObject({ status: 'waiting', waiting: { cause: 'key' }, keyRefusal: 'damaged' });
+    expect(copies()).toEqual([]);
+    expect(await call(a.app, 'projectcopy.restoreKey', { projectId })).toMatchObject({ status: 'upToDate', keyRefusal: null });
+    expect(copies()).toHaveLength(1);
+  });
+});
+
+describe('mesure', () => {
+  it('5 000 éléments et 60 000 événements : dépôt, et temps ajouté à la fermeture, dossier joignable puis absent', { timeout: 120_000 }, async () => {
+    const id = await seedBigProject(a.app);
+    const big = join(env.root, 'entreprise', 'Gros');
+    mkdirSync(big);
+    await call(a.app, 'projectfolder.move', { projectId: id, folderPath: big });
+    const timed = async (action: () => Promise<unknown>) => {
+      const t0 = performance.now();
+      await action();
+      return Math.round(performance.now() - t0);
+    };
+    /** Plus long moment pendant lequel la partie locale n'a pas répondu. */
+    let stuck = 0;
+    let last = performance.now();
+    const watch = setInterval(() => {
+      stuck = Math.max(stuck, performance.now() - last - 5);
+      last = performance.now();
+    }, 5);
+    const first = await timed(() => update(a.app, id));
+    clearInterval(watch);
+    const open = () => call(a.app, 'workspace.open', { directory: a.directory, password: SPACE_PW });
+    const change = () => call(a.app, 'items.create', { projectId: id, typeKey: 'action', title: 'Un de plus' });
+    await update();
+    const idle = await timed(() => call(a.app, 'workspace.close', {}));
+    await open();
+    await change();
+    const reachable = await timed(() => call(a.app, 'workspace.close', {}));
+    expect(copies(big)).toHaveLength(2);
+    await open();
+    await change();
+    renameSync(big, `${big} (débranché)`);
+    const gone = await timed(() => call(a.app, 'workspace.close', {}));
+    process.stderr.write(`[mesure] dépôt entier : ${first} ms, ${Math.round(stuck)} ms au plus sans répondre ; fermeture sans changement ${idle} ms, avec copie ${reachable} ms, dossier absent ${gone} ms\n`);
+    expect(reachable).toBeLessThan(COPY_TIMES.closeMs + 1_500);
+    expect(gone).toBeLessThan(COPY_TIMES.closeMs + 1_500);
   });
 });
 

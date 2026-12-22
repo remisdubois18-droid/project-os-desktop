@@ -329,6 +329,14 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'projectfolder.accept',
   'projectfolder.restoreMarker',
   'projectfolder.recover',
+  // D-485 : copie chiffrée du projet dans son dossier et fichier de clé, sans écriture dans le projet.
+  'projectcopy.state',
+  'projectcopy.update',
+  'projectcopy.leave',
+  'projectcopy.acknowledge',
+  'projectcopy.adoptKey',
+  'projectcopy.restoreKey',
+  'projectcopy.clearFormer',
   // Même dossier : la copie de travail effacée y est recréée depuis la dernière version, sans changer le document.
   'documents.recreateWorkingCopy',
   'assistantSettings.setDataClasses',

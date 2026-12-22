@@ -105,6 +105,8 @@ export function ProjectPage({
   const detail = useQuery(() => call('projects.get', { id: projectId }), [projectId], concerns);
   const items = useQuery(() => call('items.list', { projectId }), [projectId], concerns);
   useRecordRecent(projectId, !!detail.data?.project && !detail.data.project.deletedAt); // T9a : un projet ouvert remonte dans les récents
+  // Projet quitté : sa copie, s'il a son dossier, part en fond (D-485). Un échec se lit sur sa Fiche.
+  useEffect(() => () => void call('projectcopy.leave', { projectId }).catch(() => undefined), [projectId]);
   // Copie partielle : ni phases ni propositions ne sont rendues — aucun appel (les données ne sont pas rendues en copie).
   const phases = useQuery(
     () =>
