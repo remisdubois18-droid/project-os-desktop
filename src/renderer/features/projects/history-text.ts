@@ -1,6 +1,6 @@
 /** Mise en forme lisible des événements d'historique d'un projet (onglet Historique, cockpit, fiche d'un objet). */
 import type { FieldValue, HistoryEvent, Item, LinkEnd, MethodVersionRecord } from '../../../core/contracts/entities';
-import type { ObjectTypeDef } from '../../../core/contracts/method';
+import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { displayValue } from '../../../core/domain/fields';
 import { timingChangeText } from '../../../core/domain/link-timing';
 import { formatDateFr } from '../../../core/domain/dates';
@@ -175,23 +175,34 @@ const toolFieldOf = (field: string) => (field.startsWith('fields.') ? budgetTool
 /** Avancement réel d'un élément (D-333) : changements inscrits par `items.setProgress`. */
 const ACTUAL_LABELS: Record<string, string> = { percentComplete: '% achevé', actualStart: 'Début réel', actualEnd: 'Fin réelle' };
 
+type ItemNames = ReadonlyMap<string, Pick<Item, 'ref' | 'title'>>;
+
+/** Champ « lien » : l'élément nommé, jamais son identifiant, pour pouvoir retrouver un ancien choix (D-478) ; `null` : autre sorte de champ. */
+function referenceText(def: FieldDef | undefined, v: unknown, itemsById: ItemNames | undefined): string | null {
+  if (def?.type !== 'reference' || !itemsById) return null;
+  const linked = itemsById.get(String(v));
+  return linked ? `${linked.ref} « ${linked.title} »` : 'un élément supprimé';
+}
+const phaseLabel = (def: MethodDefinition, v: unknown) => def.phases.find((p) => p.key === v)?.label ?? String(v);
+
 /** Détail d'un événement de la fiche d'un objet (historique local ou réponse du point, copies comprises). */
-export function describeItemEvent(ev: HistoryEvent, type: ObjectTypeDef | undefined, method: MethodVersionRecord, typeKey: string): string {
+export function describeItemEvent(ev: HistoryEvent, type: ObjectTypeDef | undefined, method: MethodVersionRecord, typeKey: string, itemsById?: ItemNames): string {
   const summary = moduleSummary(ev);
   if (summary) return summary;
   const wf = findWorkflow(method.definition, typeKey);
   const defs = [...(type?.fields ?? []), ...budgetToolFields(method.definition, typeKey)];
   // BAO-8, relance 2 de 4a (CH-232) : repli sur la liste unique des clés de l'outil (type qui n'est plus budgétaire).
   const fieldOf = (field: string) => defs.find((f) => `fields.${f.key}` === field) ?? toolFieldOf(field);
-  const label = (field: string) => (field === 'title' ? 'Titre' : ACTUAL_LABELS[field] ?? fieldOf(field)?.label ?? field);
+  const label = (field: string) => (field === 'title' ? 'Titre' : field === 'phase' ? 'Étape' : ACTUAL_LABELS[field] ?? fieldOf(field)?.label ?? field);
   const value = (field: string, v: unknown) => {
     if (v === null || v === undefined || v === '') return field === 'percentComplete' ? '0 %' : '(vide)';
     // D-333 : avancement réel (`items.setProgress`), hors des champs de la méthode.
     if (field === 'percentComplete') return `${String(v)} %`;
     if (field === 'actualStart' || field === 'actualEnd') return formatDateFr(String(v)) || String(v);
     if (field === 'state') return findState(wf, String(v))?.label ?? String(v);
+    if (field === 'phase') return phaseLabel(method.definition, v);
     const def = fieldOf(field);
-    return displayValue(def, v as FieldValue) || String(v);
+    return referenceText(def, v, itemsById) ?? (displayValue(def, v as FieldValue) || String(v));
   };
   switch (ev.action) {
     case 'created':
@@ -283,8 +294,8 @@ export function describeProjectEvent(ev: HistoryEvent, method: MethodVersionReco
       detail: ev.changes
         .map((c) => {
           const f = [...(type?.fields ?? []), ...(item ? budgetToolFields(def, item.typeKey) : [])].find((x) => `fields.${x.key}` === c.field) ?? (item ? toolFieldOf(c.field) : undefined);
-          const label = c.field === 'title' ? 'Titre' : f?.label ?? c.field;
-          const show = (v: unknown) => (v === null || v === undefined ? '(vide)' : displayValue(f, v as FieldValue) || String(v));
+          const label = c.field === 'title' ? 'Titre' : c.field === 'phase' ? 'Étape' : f?.label ?? c.field;
+          const show = (v: unknown) => (v === null || v === undefined ? '(vide)' : c.field === 'phase' ? phaseLabel(def, v) : referenceText(f, v, itemsById) ?? (displayValue(f, v as FieldValue) || String(v)));
           return `${label} : ${show(c.before)} → ${show(c.after)}`;
         })
         .join(' ; '),

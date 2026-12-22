@@ -13,6 +13,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { enregistrerEtFermer, fermerFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -80,7 +81,7 @@ test('S03 : demande rejetée avec son motif, sans écart ; reprise approuvée ; 
     await dialog.getByLabel('Commentaire pour « Rejeter »').fill('Hors budget 2027 : à revoir au prochain exercice');
     await dialog.getByRole('button', { name: 'Confirmer' }).click();
     await expect(dialog.getByRole('button', { name: 'Rejeter' })).toHaveCount(0);
-    await dialog.getByRole('button', { name: 'Annuler' }).click();
+    await fermerFiche(dialog);
     await expect(c1).toContainText('Rejetée');
 
     // Aucun écart à la référence : le refus n'a rien changé.
@@ -97,21 +98,21 @@ test('S03 : demande rejetée avec son motif, sans écart ; reprise approuvée ; 
     await expect(dialog.getByRole('button', { name: 'Approuver' })).toBeDisabled();
     await expect(dialog.locator('.reasons')).toContainText('Décrivez au moins un impact');
     await dialog.getByLabel('Impact sur le délai (jours)').fill('10');
-    await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+    await enregistrerEtFermer(dialog);
     await expect(dialog).toBeHidden();
     await c2.getByRole('button', { name: /reprise de C-1/ }).click();
     await dialog.getByRole('button', { name: 'Approuver' }).click();
     await dialog.getByLabel('Commentaire pour « Approuver »').fill('Accord du comité de pilotage du 12/01');
     await dialog.getByRole('button', { name: 'Confirmer' }).click();
     await expect(dialog.getByRole('button', { name: 'Approuver' })).toHaveCount(0);
-    await dialog.getByRole('button', { name: 'Annuler' }).click();
+    await fermerFiche(dialog);
     await expect(c2).toContainText('Approuvée');
 
     // Le livrable est reporté.
     await ongletProjet(page, 'Livrables');
     await page.locator('tr[data-item-ref="L-1"]').getByRole('button', { name: 'Paiement en ligne' }).click();
     await dialog.getByLabel('Échéance').fill('2027-04-29');
-    await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+    await enregistrerEtFermer(dialog);
     await expect(dialog).toBeHidden();
 
     // Écart du livrable dans « Références » ; les deux demandes nomment le livrable concerné.

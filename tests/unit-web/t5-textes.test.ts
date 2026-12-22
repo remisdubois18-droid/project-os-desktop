@@ -41,7 +41,7 @@ describe('phrases-clés (choix de forme 11)', () => {
     expect(copyMessages.OPEN_COPY).toBe('Ouvrir la copie');
     expect(copyMessages.COPY_BUTTON).toBe('Copier l’élément');
     expect(copyMessages.REUSE_TITLE).toBe('Réutiliser cet élément');
-    expect(copyMessages.COPY_SAVE_FIRST).toBe('Enregistrez d’abord l’élément : la copie reprend l’état enregistré.');
+    expect(copyMessages.COPY_SAVE_FIRST).toBe('Une saisie n’est pas encore enregistrée : la copie reprend l’état enregistré.');
   });
   it('Choisir des cartes : une action pour toutes ou aucune, copier une par une', () => {
     expect(select.SELECT_HELP).toBe(
