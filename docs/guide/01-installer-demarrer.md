@@ -51,6 +51,10 @@ en haut de la barre de gauche et l’application s’ouvre dans la partie **Ma j
 ci-dessous). L’espace
 est détaillé au [chapitre 2](02-espace-sauvegarde.md).
 
+À l’arrivée dans un espace neuf, une phrase propose une **clé de secours** à imprimer : **Créer la clé de secours…**, ou
+**Plus tard**. Cette feuille rouvre l’espace si vous oubliez son mot de passe (voir
+[Clé de secours à imprimer](02-espace-sauvegarde.md#clé-de-secours-à-imprimer)).
+
 Au premier lancement, le lien **J’ai déjà un espace**, **replié**, sert à ouvrir un espace existant (**Choisir le dossier
 d’un espace…** ou son chemin, puis **Ouvrir**). Une personne qui commence n’a pas besoin de l’ouvrir. Une fois un espace
 créé, le même lien s’appelle **Ouvrir un autre espace ou en créer un**.
@@ -60,7 +64,8 @@ créé, le même lien s’appelle **Ouvrir un autre espace ou en créer un**.
 Aux lancements suivants, l’accueil montre **Mes espaces** : un clic sur votre espace l’ouvre. Son mot de passe est
 demandé, sauf si vous avez coché **Se souvenir sur ce poste**. La case **Afficher le mot de passe** montre ce que vous
 tapez. Après un mot de passe refusé, **Mot de passe oublié ?** explique quoi faire : personne ne peut retrouver ce mot de
-passe, ni l’application ni le service informatique ; vérifiez les majuscules et la langue du clavier, ou restaurez une
+passe, ni l’application ni le service informatique. Si l’espace a une **clé de secours**, cette aide est proposée d’emblée :
+cliquez **J’ai ma clé de secours** et recopiez les mots de la feuille. Sinon, vérifiez les majuscules et la langue du clavier, ou restaurez une
 sauvegarde dont vous connaissez le mot de passe (**Restaurer une sauvegarde…**). Au cinquième essai refusé, cette aide
 s’ouvre d’elle-même.
 

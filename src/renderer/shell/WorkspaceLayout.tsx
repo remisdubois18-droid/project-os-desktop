@@ -14,6 +14,7 @@ import { answerClose, dirtyGuards, registerGeneralClosePresenter } from '../comp
 import { MenuIcon } from '../components/icons';
 import { NetworkShareNotice } from './NetworkShareNotice';
 import { DeepFolderNotice } from './DeepFolderNotice';
+import { RecoveryGate } from './RecoveryGate';
 import { useToast } from '../components/toast';
 import { PeopleContext, peopleFrom } from '../components/people-context';
 import { PeopleListProvider } from '../features/people/PeopleListProvider'; // RES-PERS
@@ -538,6 +539,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           )}
           {workspace.networkShare && <NetworkShareNotice />}
           <DeepFolderNotice directory={workspace.directory} />
+          {/* D-485 : proposée à l'arrivée dans un espace neuf seulement, avant son premier projet. */}
+          <RecoveryGate workspaceId={workspace.id} offerHere={route.kind === 'my-work' && projects.data?.length === 0} />
           <RelayEndNotices />
           {searchOpen && <SearchDialog entries={available} onClose={() => setSearchOpen(false)} />}
           <LentConfirmGate />
