@@ -279,7 +279,7 @@ function RisksEditor({ def, block, onBlock }: { def: MethodDefinition; block: Ri
         Niveaux de criticité, du plus bas au plus haut
         <WordHelp word="criticite" />
       </div>
-      <table className="table studio-table">
+      <table aria-label="Niveaux de criticité" className="table studio-table">
         <thead>
           <tr>
             <th scope="col">Libellé</th>

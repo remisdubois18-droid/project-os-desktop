@@ -10,6 +10,8 @@ export const SWITCH_TIMELINE = 'Frise';
 export const SWITCH_GANTT = 'Gantt';
 
 export const GANTT_REGION = 'Diagramme de Gantt';
+export const GANTT_SCROLL_AREA = 'Dates du diagramme, à faire défiler avec les flèches';
+export const SKIP_TO_LIST = 'Aller à la liste des éléments du planning';
 export const GANTT_CHART_HINT =
   'Glissez une barre pour la déplacer, tirez son bord droit pour l’allonger (la dépose tombe sur un jour de travail de la personne en charge) ; tirez d’un rond au bout d’une barre vers un bout d’une autre pour créer un lien (fin → début, début → début, fin → fin ou début → fin, selon les bouts choisis). Un élément qui bouge repousse ses successeurs non terminés. Au clavier, utilisez la liste sous le diagramme.';
 export const KEYBOARD_HINT =

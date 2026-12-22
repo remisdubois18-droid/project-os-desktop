@@ -113,7 +113,7 @@ export function AnalysisEditor({ ctx, record, canWrite }: EditorProps) {
       {canWrite && (
         <div className="analyses-row" data-analyses="actions">
           {editable && (
-            <Button disabled={busy || !dirty} onClick={() => void save()}>
+            <Button data-shortcut="save" disabled={busy || !dirty} onClick={() => void save()}>
               Enregistrer
             </Button>
           )}
