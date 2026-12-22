@@ -15,7 +15,7 @@ let programmes: Faux[];
 let dossiers: SharedFolders;
 
 beforeEach(() => {
-  vi.useFakeTimers();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   programmes = [];
   dossiers = new SharedFolders((events) => {
     const faux: Faux = { events, recus: [], arrete: false };
@@ -36,7 +36,10 @@ const demande = (lieu: string, silenceMs = 1_000) => {
   );
   return suivi;
 };
-const passe = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+const passe = async (ms: number) => {
+  await vi.advanceTimersByTimeAsync(ms);
+  await new Promise((done) => setImmediate(done)); // tour de boucle laissé aux réponses déjà arrivées
+};
 const repond = async (p: Faux, i = p.recus.length - 1) => {
   p.events.message({ id: p.recus[i]!.id, value: null });
   await passe(0);
@@ -71,6 +74,16 @@ describe('emplacement muet', () => {
     expect(copie.recu).toBeNull();
     await repond(programmes[0]!);
     expect(copie.recu).toEqual({ value: null });
+  });
+
+  it('partie locale occupée ailleurs pendant tout le délai : la réponse déjà arrivée est lue, l’emplacement n’est pas dit muet', async () => {
+    const suivi = demande('A');
+    await passe(0);
+    vi.setSystemTime(Date.now() + 5_000);
+    await passe(1_000);
+    expect(suivi.recu).toBeNull();
+    await repond(programmes[0]!);
+    expect(suivi.recu).toEqual({ value: null });
   });
 
   it('un seul nouvel essai, pour tous ceux qui attendent ; au retour, chacun a sa réponse', async () => {
