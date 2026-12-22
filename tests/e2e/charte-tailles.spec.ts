@@ -23,6 +23,7 @@ const RELEVE = `((tailles, graisses) => {
     const e = suite.currentNode.parentElement;
     if (!texte || !e || e.closest('script, style, svg, .sr-only') || !e.checkVisibility({ visibilityProperty: true })) continue;
     const s = getComputedStyle(e);
+    if (e.classList.contains('text-size-sample')) continue; // aperçu des trois tailles offertes par le réglage
     if (s.fontSize === '0px' || (tailles.includes(s.fontSize) && graisses.includes(s.fontWeight))) continue;
     hors.add(e.tagName.toLowerCase() + '.' + [...e.classList].join('.') + ' ' + s.fontSize + ' ' + s.fontWeight + ' « ' + texte.slice(0, 40) + ' »');
   }
