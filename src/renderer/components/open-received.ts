@@ -33,3 +33,11 @@ export async function openReceivedFile(path: string, opts: { received?: boolean 
 
 /** Message à annoncer après l'ouverture : seul le fichier montré dans son dossier est annoncé. */
 export const receivedOpenNotice = (outcome: ReceivedOpenOutcome | undefined): string => (outcome === 'shown' ? NOT_OPENABLE_SHOWN : '');
+
+/**
+ * Pièce modifiée dans le dossier de son projet (D-485) : la retirer n'efface pas ce fichier, qui porte le travail de quelqu'un. Dans
+ * l'Espace de travail, le nom d'une pièce commence par son identifiant ; dans un dossier de projet, il est lisible.
+ */
+export function keptInFolder(file: { id: string; absolutePath: string | null }, state: string): string {
+  return state === 'modified' && file.absolutePath !== null && !file.absolutePath.includes(file.id) ? ' Ce fichier a été modifié : il reste dans le dossier du projet.' : '';
+}

@@ -33,7 +33,6 @@ import { Button } from '../../components/ui';
 export interface RuleSentenceProps {
   def: MethodDefinition;
   rule: ConditionalRule;
-  canEdit: boolean;
   onChange: (def: MethodDefinition) => void;
   onDuplicate: () => void;
   onRemove: () => void;
@@ -41,7 +40,7 @@ export interface RuleSentenceProps {
 
 const targetValue = (t: { kind: string; id: string }): string => `${t.kind}:${t.id}`;
 
-export function RuleSentence({ def, rule, canEdit, onChange, onDuplicate, onRemove }: RuleSentenceProps) {
+export function RuleSentence({ def, rule, onChange, onDuplicate, onRemove }: RuleSentenceProps) {
   // Dernier refus de l'écran : il disparaît à l'action suivante.
   const [refusal, setRefusal] = useState<string | null>(null);
   // Texte tapé dans un champ nombre, gardé tant que la personne écrit : « 0,0 » ne doit pas se relire « 0 » avant « 0,05 ».
@@ -51,25 +50,6 @@ export function RuleSentence({ def, rule, canEdit, onChange, onDuplicate, onRemo
   const sentence = ruleSentence(def, rule);
   const problems = ruleProblems(def, rule);
   const notes = ruleNotes(def, rule);
-
-  if (!canEdit) {
-    return (
-      <div className="studio-rule small" data-rule>
-        <strong>{name}</strong>
-        <p>En clair : {sentence.inClear}</p>
-        {notes.map((n) => (
-          <p key={n} className="muted">
-            {n}
-          </p>
-        ))}
-        {problems.map((p) => (
-          <p key={p} className="muted">
-            {p}
-          </p>
-        ))}
-      </div>
-    );
-  }
 
   const patch = (change: { label?: string; when?: ConditionalRule['when']; then?: ObligationEffect[] }) => {
     const r = updateRule(def, rule.id, change);

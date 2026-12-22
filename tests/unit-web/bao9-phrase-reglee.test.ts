@@ -71,7 +71,7 @@ describe('panneau « messagerie du projet » : prérempli de la phrase réglée 
 
 describe('réglage de la phrase (projet et espace)', () => {
   it('projet sans réglage : point de départ = phrase de l’espace ; « Régler » inactif tant que rien n’est changé', () => {
-    const html = unescape(renderToStaticMarkup(createElement(PhraseSettingsForm, { level: 'project', phrases: phrases(null, ESPACE), canSet: true, busy: false, error: null, notice: null, onSave: () => undefined })));
+    const html = unescape(renderToStaticMarkup(createElement(PhraseSettingsForm, { level: 'project', phrases: phrases(null, ESPACE), busy: false, error: null, notice: null, onSave: () => undefined })));
     expect(html).toContain('Phrase d’envoi du compte rendu (projet)');
     expect(html).toContain(`>${ESPACE}</textarea>`);
     expect(html).toContain('Phrase employée avec une pièce jointe : phrase de l’espace');
@@ -90,7 +90,7 @@ describe('réglage de la phrase (projet et espace)', () => {
   });
 
   it('projet réglé : le champ porte la phrase du projet, « Revenir à la phrase de l’espace » proposé', () => {
-    const html = unescape(renderToStaticMarkup(createElement(PhraseSettingsForm, { level: 'project', phrases: phrases(PROJET, ESPACE), canSet: true, busy: false, error: null, notice: null, onSave: () => undefined })));
+    const html = unescape(renderToStaticMarkup(createElement(PhraseSettingsForm, { level: 'project', phrases: phrases(PROJET, ESPACE), busy: false, error: null, notice: null, onSave: () => undefined })));
     expect(html).toContain(`>${PROJET}</textarea>`);
     expect(html).toContain('Phrase employée avec une pièce jointe : phrase du projet');
     expect(html).toContain('par Camille');
@@ -98,19 +98,11 @@ describe('réglage de la phrase (projet et espace)', () => {
   });
 
   it('espace : point de départ = phrase du produit ; « Revenir à la phrase du produit » quand elle est réglée', () => {
-    const unset = unescape(renderToStaticMarkup(createElement(PhraseSettingsForm, { level: 'workspace', phrases: { project: null, workspace: level(null) }, canSet: true, busy: false, error: null, notice: null, onSave: () => undefined })));
+    const unset = unescape(renderToStaticMarkup(createElement(PhraseSettingsForm, { level: 'workspace', phrases: { project: null, workspace: level(null) }, busy: false, error: null, notice: null, onSave: () => undefined })));
     expect(unset).toContain(`>${MINUTES_MAIL_PHRASES.piece.body}</textarea>`);
     expect(unset).toContain('Régler pour l’espace');
-    const set = unescape(renderToStaticMarkup(createElement(PhraseSettingsForm, { level: 'workspace', phrases: { project: null, workspace: level(ESPACE) }, canSet: true, busy: false, error: null, notice: null, onSave: () => undefined })));
+    const set = unescape(renderToStaticMarkup(createElement(PhraseSettingsForm, { level: 'workspace', phrases: { project: null, workspace: level(ESPACE) }, busy: false, error: null, notice: null, onSave: () => undefined })));
     expect(set).toContain('Revenir à la phrase du produit');
-  });
-
-  it('sans droit de régler : phrase employée en lecture seule, aucun champ, le droit nommé', () => {
-    const html = unescape(renderToStaticMarkup(createElement(PhraseSettingsForm, { level: 'project', phrases: phrases(PROJET, ESPACE), canSet: false, busy: false, error: null, notice: null, onSave: () => undefined })));
-    expect(html).not.toContain('<textarea');
-    expect(html).not.toContain('Régler pour');
-    expect(html).toContain(`data-mailsend-phrase-readonly="true">${PROJET}</pre>`);
-    expect(html).toContain('Régler la phrase du projet demande le droit de modifier les communications du projet.');
   });
 
   it('règle d’enregistrement : la même qu’au serveur ; texte inchangé = rien à enregistrer', () => {
@@ -120,9 +112,8 @@ describe('réglage de la phrase (projet et espace)', () => {
     expect(phraseView('project', phrases(null, null)).fallback.source).toBe('product');
   });
 
-  it('relue quand une phrase est réglée (ici ou reçue) ou quand un droit change', () => {
+  it('relue quand une phrase est réglée (ici ou dans une autre fenêtre)', () => {
     expect(phraseNotice([{ entityKind: 'mailsend_phrase', action: 'updated' }])).toBe(true);
-    expect(phraseNotice([{ entityKind: 'access_account', action: 'access.selected' }])).toBe(true);
     expect(phraseNotice([{ entityKind: 'item', action: 'updated' }])).toBe(false);
   });
 
@@ -130,7 +121,7 @@ describe('réglage de la phrase (projet et espace)', () => {
     const form = (draft: { text: string; rev: number } | null) =>
       unescape(
         renderToStaticMarkup(
-          createElement(PhraseSettingsForm, { level: 'project', phrases: { project: level(PROJET, 2), workspace: level(ESPACE) }, canSet: true, busy: false, error: null, notice: null, onSave: () => undefined, initialDraft: draft }),
+          createElement(PhraseSettingsForm, { level: 'project', phrases: { project: level(PROJET, 2), workspace: level(ESPACE) }, busy: false, error: null, notice: null, onSave: () => undefined, initialDraft: draft }),
         ),
       );
     const kept = form({ text: 'Mon brouillon : {{reunion}}', rev: 1 });

@@ -30,7 +30,7 @@ import { validateBindings } from '../../../core/documents/sources';
 import { MOTS } from './mots-modeles';
 import { compareSemver } from '../../../core/domain/semver';
 import { findType } from '../../../core/domain/method-model';
-import { exampleModelRights, type StepCall, type StepPermission } from './example-model-steps';
+import type { StepCall } from './example-model-steps';
 import type { Atomic } from '../../api/atomic';
 
 export interface DeliverableEnv {
@@ -38,12 +38,6 @@ export interface DeliverableEnv {
   def: MethodDefinition;
   /** Type Document du projet auquel le livrable est destiné. */
   docTypeKey: string;
-  /**
-   * Droits des écritures de modèles lus **sans trace** avant tout appel (`deliverableRights`) : phrase du refus, ou `null`.
-   * Une copie déjà prête n'en a pas besoin ; sinon l'enchaînement s'arrête avant toute écriture (en équipe, un appel refusé
-   * s'inscrirait au Journal).
-   */
-  writeRefusal?: string | null;
   /**
    * DATA-N10 (D-420) : lot de l'écran (`withBatch`, D-314). Fourni, les écritures (copie, association, liens, publication) forment un
    * seul lot : un échec ou un arrêt en cours ne laisse plus une copie à moitié préparée (rien n'est écrit). Absent (essais) : appels
@@ -92,15 +86,12 @@ export function remainingMessage(name: string, remaining: readonly string[], inM
 
 /**
  * Arrêt de la reprise d'une copie prête pour une autre version de la méthode (relances 1 à 3, R1) : ce qui ne vaut pas, rien d'écrit,
- * puis, pour un compte qui peut écrire les modèles, le geste qui marche (la version publiée a ses liens figés, `MOTS.liensFiges` :
- * nouvelle version du modèle par « Récupérer le fichier… » et « Nouvelle version », relier, publier) ; pour un compte qui ne le peut
- * pas, qui peut le faire (m7), sans l'inviter à importer.
+ * puis le geste qui marche (la version publiée a ses liens figés, `MOTS.liensFiges` : nouvelle version du modèle par « Récupérer le
+ * fichier… » et « Nouvelle version », relier, publier).
  */
-export function otherVersionMessage(name: string, readyFor: string | null, projectVersion: string, issues: readonly string[], canWrite = true): string {
+export function otherVersionMessage(name: string, readyFor: string | null, projectVersion: string, issues: readonly string[]): string {
   const forWhat = readyFor ? `pour la version ${readyFor} de la méthode` : 'pour une autre version de la méthode';
-  const how = canWrite
-    ? `${MOTS.liensFiges} Dans « Modèles de documents », sur « ${name} » : « Récupérer le fichier… », puis « Nouvelle version » ; reliez ces champs, publiez-la, puis relancez « Créer ce livrable ».`
-    : 'Seul un compte qui peut modifier les modèles de documents peut en préparer une nouvelle version : demandez-le à un administrateur.';
+  const how = `${MOTS.liensFiges} Dans « Modèles de documents », sur « ${name} » : « Récupérer le fichier… », puis « Nouvelle version » ; reliez ces champs, publiez-la, puis relancez « Créer ce livrable ».`;
   // Relecture du chantier studio-assistant : modèle prêt pour une version **plus récente** que celle du projet (par exemple Méthode simple
   // 1.14.0, projet resté en 1.13.0) : l'autre voie, souvent la plus simple, est dite en plus (la phrase d'avant est gardée telle quelle).
   const newer = readyFor !== null && compareSemver(readyFor, projectVersion) > 0;
@@ -109,20 +100,6 @@ export function otherVersionMessage(name: string, readyFor: string | null, proje
     `« ${name} » est déjà prêt ${forWhat}, et ses correspondances ne valent pas pour la version ${projectVersion} de ce projet : ${issues.join(' ')} ` +
     `Rien n’a été écrit ni généré. ${how}${orMigrate}`
   );
-}
-
-/**
- * Droits des écritures de « Créer ce livrable », lus **sans trace** : la règle unique du modèle d'exemple
- * (`exampleModelRights`, mêmes quatre écritures), réutilisée telle quelle ; seule la phrase du droit « selon l'élément »
- * est dite pour ce geste (celle du modèle d'exemple parle du « modèle d'exemple »). `null` : les quatre écritures sont permises.
- */
-export async function deliverableRights(permission: (method: string) => Promise<StepPermission>): Promise<string | null> {
-  let last = 'yes' as StepPermission;
-  const refusal = await exampleModelRights(async (method) => (last = await permission(method)));
-  if (refusal === null) return null;
-  return last === 'partial'
-    ? 'Votre droit sur les modèles dépend de l’élément visé : Project OS ne peut pas préparer ce livrable pour vous. Ajoutez-le depuis « Modèles de documents » ou demandez le droit à un administrateur.'
-    : refusal;
 }
 
 function messageOf(e: unknown): string {
@@ -147,10 +124,9 @@ export async function createDeliverable(call: StepCall, env: DeliverableEnv): Pr
       const pub = t.versions.find((v) => v.version === ready.publishedVersion);
       const errors = pub ? validateBindings(pub.bindings, pub.slots, { def: env.def, docTypeKey: env.docTypeKey }).filter((i) => i.severity === 'error') : [];
       if (errors.length === 0) return { ok: true, templateId: ready.id, reused: true };
-      refused ??= { ok: false, templateId: ready.id, message: otherVersionMessage(t.name, pub?.validatedMethodVersion ?? null, env.def.version, errors.map((e) => e.message), !env.writeRefusal), remaining: [] };
+      refused ??= { ok: false, templateId: ready.id, message: otherVersionMessage(t.name, pub?.validatedMethodVersion ?? null, env.def.version, errors.map((e) => e.message)), remaining: [] };
     }
     if (refused) return refused;
-    if (env.writeRefusal) return { ok: false, templateId: null, message: env.writeRefusal, remaining: [] };
 
     // Calcul d'avance, lectures seulement : la copie à reprendre, sinon le modèle fourni.
     let name: string;

@@ -11,7 +11,7 @@ import { useQuery } from '../../api/hooks';
 import { ReadFailed } from '../../components/query-state';
 import type { ItemFieldMarksContext } from '../types';
 import { loadTreatments } from './raid-data';
-import { RiskCell, TreatmentsNote } from './RaidTreatments';
+import { RiskCell } from './RaidTreatments';
 
 export type RiskSheetProps = Pick<ItemFieldMarksContext, 'projectId' | 'item'> & NonNullable<ItemFieldMarksContext['sheet']>;
 
@@ -20,17 +20,15 @@ export function RiskSheetTreatment({ projectId, item, method, items, writable, o
   const state = useMemo(() => resolveRaidConfig(def), [def]);
   const types = useMemo(() => treatmentTypes(def, state), [def, state]);
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId);
-  const data = useQuery(() => loadTreatments(projectId, writable), [projectId, writable], concerns);
-  const treatments = useMemo(() => (data.data?.links ? computeTreatments(def, state, items, data.data.links) : null), [data.data, def, state, items]);
+  const data = useQuery(() => loadTreatments(projectId), [projectId], concerns);
+  const treatments = useMemo(() => (data.data ? computeTreatments(def, state, items, data.data) : null), [data.data, def, state, items]);
   if (types.actions.length + types.problems.length === 0) return null;
-  const create = writable && data.data?.create === true;
   return (
     <section className="raid" data-testid="risk-sheet-treatment">
       <h3>Traitement</h3>
       {data.error && <ReadFailed what="le traitement du risque" error={data.error} onRetry={data.reload} stale={!!data.data} />}
-      <TreatmentsNote data={data.data} />
       {treatments && (
-        <RiskCell ctx={{ method, project: { id: projectId }, openItem }} risk={item} t={treatments} types={types} gestures={{ create, undo: create && data.data?.undo === true }} />
+        <RiskCell ctx={{ method, project: { id: projectId }, openItem }} risk={item} t={treatments} types={types} writable={writable} />
       )}
     </section>
   );

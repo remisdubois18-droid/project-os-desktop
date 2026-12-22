@@ -1,7 +1,7 @@
 /**
  * Tranche l3-6 (D-293 Q28) : « déplacer une carte change son statut », au choix du chef de projet. **Seul fichier des vues qui appelle
- * `items.transition`** (garde de `klibre-ecrans.test.ts`) : c'est la même opération que la fiche (`ItemEditor.tsx`), avec les mêmes droits,
- * conditions, commentaire et exception justifiée ; aucun droit nouveau n'est lu pour le dépôt.
+ * `items.transition`** (garde de `klibre-ecrans.test.ts`) : c'est la même opération que la fiche (`ItemEditor.tsx`), avec les mêmes
+ * conditions, commentaire et exception justifiée.
  *
  * - fonctions pures (essayées sans écran) : mode de la ligne, disposition lue du tableau ;
  * - `useStatusChoice` : enregistrer le choix (`board.setStatusChoice`). Audit US-029 : sans réponse, le statut suit la colonne ;

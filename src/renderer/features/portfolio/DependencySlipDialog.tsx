@@ -5,7 +5,7 @@
  * (et pourquoi), la fin de chaque projet avant et après, la source de chaque lien suivi, puis la charge portée aujourd'hui par les éléments déplacés
  * et, sous elle, la charge de chaque personne après le glissement (tranche l4-4b : tableau `Comparison` de la simulation de charge).
  * Tout vient du noyau (`simulateDependencySlip`) et de la charge partagée d'aujourd'hui, par `slip-load.ts` : **aucun calcul à l'écran**, **rien
- * n'est écrit**. Un élément ou un projet que le compte ne lit pas n'est jamais nommé. Au clavier : le champ a le focus à l'ouverture, Entrée lance la
+ * n'est écrit**. Au clavier : le champ a le focus à l'ouverture, Entrée lance la
  * simulation, Échap ferme ; l'issue est annoncée (`aria-live`).
  */
 import { useState, type FormEvent } from 'react';
@@ -26,11 +26,10 @@ export const SLIP_AFTER_NOT_COMPARED =
 
 /**
  * Tranche l4-4b (S10-b) : charge de chaque personne après le glissement, par unité — le tableau `Comparison` de la simulation de charge, rendu tel
- * que le moteur le calcule (capacité, semaine en cours, périodes en surcharge, avant et après) ; lecture non rendue ou en échec : dite.
+ * que le moteur le calcule (capacité, semaine en cours, périodes en surcharge, avant et après) ; lecture en échec : dite.
  */
-function LoadAfter({ after, carried }: { after: SlipLoadAfter[] | 'failed' | null; carried: number }) {
+function LoadAfter({ after, carried }: { after: SlipLoadAfter[] | 'failed'; carried: number }) {
   if (after === 'failed') return <p className="portfolio-flag portfolio-flag-danger">{SLIP_WORKLOAD_FAILED}</p>;
-  if (after === null) return <p className="muted small">Charge après glissement non calculée : la charge partagée n’est pas lue par votre compte.</p>;
   if (after.length === 0)
     return carried > 0 ? (
       <p className="portfolio-flag portfolio-flag-warning" data-slip="non-comparee">
@@ -47,10 +46,6 @@ function LoadAfter({ after, carried }: { after: SlipLoadAfter[] | 'failed' | nul
           <h5 id={`slip-apres-${a.unit}`}>Comparaison — unité « {a.unit} »</h5>
           {a.state === 'ok' ? (
             <Comparison result={a.result} columns={AFTER_COLUMNS} period="week" />
-          ) : a.state === 'hidden' ? (
-            <p className="portfolio-flag portfolio-flag-warning">
-              Charge après glissement ({a.unit}) : non rendue pour votre compte, qui ne lit pas la charge partagée ou pas tous les éléments des projets concernés.
-            </p>
           ) : (
             <p className="portfolio-flag portfolio-flag-danger">Charge après glissement ({a.unit}) : la lecture a échoué. Rien n’est écrit ; réessayez.</p>
           )}
@@ -158,8 +153,6 @@ export function SlipOutcomeView({ outcome }: { outcome: SlipOutcome }) {
         <h4 id="slip-charge-title">Charge portée par les éléments déplacés (aujourd’hui)</h4>
         {outcome.after === 'failed' ? (
           <p className="portfolio-flag portfolio-flag-danger">{SLIP_WORKLOAD_FAILED}</p>
-        ) : outcome.load === null ? (
-          <p className="muted small">Charge partagée non lue par votre compte.</p>
         ) : outcome.load.length === 0 ? (
           <p className="muted small">Aucune charge comptée sur les éléments déplacés.</p>
         ) : (
@@ -174,7 +167,7 @@ export function SlipOutcomeView({ outcome }: { outcome: SlipOutcome }) {
       </section>
       <section className="portfolio-block" data-slip="charge-apres" aria-labelledby="slip-charge-apres-title">
         <h4 id="slip-charge-apres-title">Charge de chaque personne après le glissement</h4>
-        <LoadAfter after={outcome.after} carried={outcome.load?.length ?? 0} />
+        <LoadAfter after={outcome.after} carried={outcome.load.length} />
       </section>
       <ul className="muted small" data-slip="regles">
         {r.rules.map((t) => (

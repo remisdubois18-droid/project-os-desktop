@@ -134,11 +134,6 @@ describe('CAL-d : le tour de l’écran (PD-4) — jours de travail illisibles',
       expect(res.lines).toContain('Les règles « dans N jours » n’ont pas agi : les jours de travail ne se lisent pas depuis ce poste.');
       expect((await w.app.call('comment.list', { itemId: soon })).comments).toEqual([]);
       expect((await w.app.call('comment.list', { itemId: today })).comments.map((c) => c.text)).toEqual(['Du jour']);
-      // Droit de lecture refusé (le droit est lu avant) : même effet, sans appel.
-      const w2calls: string[] = [];
-      const res2 = await m.tour(w, { ok: (name) => name !== 'workcal.get', call: async (method, params) => (w2calls.push(method), base(method, params)) });
-      expect(res2.lines).toContain('Les règles « dans N jours » n’ont pas agi : les jours de travail ne se lisent pas depuis ce poste.');
-      expect(w2calls).not.toContain('workcal.get');
     } finally {
       w.env.cleanup();
     }

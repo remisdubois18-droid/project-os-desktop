@@ -13,7 +13,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { useRunner } from './common';
+import { useRunner } from '../../components/use-runner';
 import './past-meeting-close.css';
 
 /** Vrai si la réunion est passée (date avant aujourd'hui) et encore ouverte : à marquer tenue ou annulée. */

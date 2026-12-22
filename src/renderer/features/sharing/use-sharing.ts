@@ -10,8 +10,6 @@ import { call } from '../../api/client';
 import { useQuery, type QueryState } from '../../api/hooks';
 
 export interface SharingData {
-  /** Espace d'équipe : les deux gestes sont remplacés par une phrase, le nom est celui du compte. */
-  team: QueryState<boolean>;
   folder: QueryState<DocumentsFolderState>;
   /** Liste du dossier réservé. */
   list: QueryState<ProjectFileList | null>;
@@ -20,13 +18,12 @@ export interface SharingData {
 }
 
 export function useSharing(): SharingData {
-  const team = useQuery(() => Promise.resolve(false), []);
   const folder = useQuery(() => call('documents.getFolder', {}), []);
   // Un dossier réglé ou changé (rubrique voisine) relance la liste : elle dépend du réglage lu au moment de l'appel.
   const list = useQuery(() => call('projectfile.list', {}), [folder.data?.folder ?? null]);
   const projects = useQuery(() => call('projects.list', { status: ['active', 'closed', 'archived'] }), []);
   const name = useQuery(() => call('profile.nameStatus', {}), []);
-  return { team, folder, list, projects, name };
+  return { folder, list, projects, name };
 }
 
 /**

@@ -11,7 +11,6 @@
  * Jamais de repli : si la plateforme n'est pas activée, si le bac à sable est désactivé, si la sonde échoue ou si le
  * processus n'est pas dédié, le code n'est pas transmis et l'issue est `isolation_unavailable`.
  */
-import { createHash } from 'node:crypto';
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { app, BrowserWindow, session, webContents as allWebContents, type Session } from 'electron';
@@ -22,6 +21,7 @@ import { PausableDeadline } from './deadline';
 import { SlidingWindowRate } from './rate';
 import { WEAKENING_SWITCHES, linuxChecks, platformStatus, report, windowsChecks } from './probe';
 import { CHANNEL_FROM_SANDBOX, CHANNEL_TO_SANDBOX, PRELOAD_SOURCE, bootstrapUrl } from './sandbox-page';
+import { sha256 } from '../../backend/util/hash';
 
 const PARTITION = 'pos-extension-host';
 /** Délai maximal de préparation (page, sonde, Worker) avant l'envoi du code. */
@@ -64,7 +64,7 @@ export class ElectronExtensionHost implements ExtensionHost {
   // à nom unique, 0700 ; son intégrité est de toute façon revérifiée avant chaque exécution (`preloadIntact`).
   private readonly preloadDir = preparePreloadDir();
   private readonly preloadPath = join(this.preloadDir, 'channel-preload.js');
-  private readonly preloadHash = createHash('sha256').update(PRELOAD_SOURCE).digest('hex');
+  private readonly preloadHash = sha256(PRELOAD_SOURCE);
   /**
    * Requêtes réseau annulées par la session, par fenêtre isolée (compte rendu). Pas par processus : une requête émise
    * avant que le processus de la fenêtre existe porte le numéro 0, et serait perdue.
@@ -123,7 +123,7 @@ export class ElectronExtensionHost implements ExtensionHost {
 
   private preloadIntact(): boolean {
     try {
-      return createHash('sha256').update(readFileSync(this.preloadPath)).digest('hex') === this.preloadHash;
+      return sha256(readFileSync(this.preloadPath)) === this.preloadHash;
     } catch {
       return false;
     }

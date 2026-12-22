@@ -324,6 +324,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'projectfolder.cancel',
   'projectfolder.findFile',
   'projectfolder.settle',
+  'projectfolder.recreateAttachment',
   'projectfolder.relocate',
   'projectfolder.accept',
   'projectfolder.restoreMarker',

@@ -132,10 +132,10 @@ describe('BAO-8 étape 3 — boîte d’export : détail du format Excel (m5, D3
     expect(src).toContain('formatDetails={BUDGET_EXPORT_FORMAT_DETAILS}');
   });
 
-  it('les notes disent le coût des ressources (total seulement, selon les droits) et ne répètent plus le détail des types', () => {
+  it('les notes disent le coût des ressources (total seulement) et ne répètent plus le détail des types', () => {
     const notes = BUDGET_EXPORT_NOTES.join(' ');
-    expect(notes).toMatch(/coût des ressources.*seulement si votre compte lit les taux des personnes/);
-    expect(notes).toMatch(/que les lignes et les risques que votre compte lit/);
+    expect(notes).toMatch(/coût des ressources y figure si des taux sont saisis/);
+    expect(notes).toMatch(/les lignes du budget, et le registre des risques si vous l’incluez/);
     expect(notes).toMatch(/un montant est un nombre au format de la devise du budget/);
   });
 });

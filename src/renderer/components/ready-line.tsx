@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { Badge } from './ui';
 import './ready-line.css';
 
-/** `ok` : vrai (prêt), faux (à faire), `null` (inconnu : le compte ne peut pas lire l'état). */
+/** `ok` : vrai (prêt), faux (à faire), `null` (inconnu : l'état n'a pas pu être lu). */
 export function ReadyLine({ ok, label, detail, testId }: { ok: boolean | null; label: string; detail: string; testId: string }) {
   return (
     <li data-before-ready={testId} data-ready={ok === null ? 'inconnu' : ok ? 'oui' : 'non'}>

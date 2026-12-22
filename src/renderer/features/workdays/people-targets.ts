@@ -1,8 +1,8 @@
-/** Personnes dont l'écran « Mes jours de travail » écrit les jours (CAL-c, D-150) : la sienne, ou celles que l'Administrateur choisit. */
+/** Personnes dont l'écran « Mes jours de travail » écrit les jours. */
 import type { WorkcalPerson, WorkcalSelf, WorkcalWithdrawn } from '../../../core/contracts/api/workcal';
 import { sameName } from '../../../core/domain/workcal-resolve';
 
-/** Jours rattachés à un compte (`account`) ou à un nom (`name`, personne sans compte), jamais les deux. */
+/** Jours rattachés à un identifiant (`account`, anciennes lignes) ou à un nom (`name`), jamais les deux. */
 export interface Target {
   account: string | null;
   name: string | null;
@@ -12,19 +12,13 @@ export interface TargetOption {
   label: string;
   target: Target;
 }
-export interface AccountChoice {
-  id: string;
-  name: string;
-  active?: boolean;
-}
 
 export const OTHER_VALUE = 'other';
 export const targetValue = (t: Target): string => (t.account !== null ? `a:${t.account}` : `n:${t.name ?? ''}`);
 
 /**
- * Personnes proposées, **repérées par l'identité de leur ligne** (compte ou nom, D-156) : la seule personne du poste écrit pour elle et pour
- * toute autre (V1 sans équipe, D-428), et une personne dont les jours sont rattachés à un compte est proposée par ce compte (jamais par un nom :
- * ce serait une seconde ligne).
+ * Personnes proposées, **repérées par l'identité de leur ligne** : une personne dont les jours sont rattachés à un identifiant est
+ * proposée par lui, jamais par son nom (ce serait une seconde ligne).
  */
 export function targetOptions(self: WorkcalSelf, people: readonly WorkcalPerson[]): TargetOption[] {
   const out: TargetOption[] = [];
@@ -44,15 +38,14 @@ export function targetOptions(self: WorkcalSelf, people: readonly WorkcalPerson[
 /** Clé du brouillon : « une autre personne » garde une clé fixe pendant la frappe du nom (rien n'est effacé à chaque lettre). */
 export const targetKey = (picked: string, target: Target | null): string | null => (picked === OTHER_VALUE ? OTHER_VALUE : target ? targetValue(target) : null);
 
-/** Jours retirés de la personne visée : par l'identité de sa ligne (compte, sinon nom d'une personne sans compte), jamais par le nom affiché (D-156 (e)). */
+/** Jours retirés de la personne visée : par l'identité de sa ligne (identifiant, sinon nom), jamais par le nom affiché. */
 export function withdrawnOf(all: readonly WorkcalWithdrawn[], t: Target): WorkcalWithdrawn[] {
   return all.filter((w) => w.scope === 'person' && (t.account !== null ? w.account === t.account : w.account === null && sameName(w.person, t.name)));
 }
 
-/** La ligne « par nom » porte-t-elle le nom d'un compte ? (D-156 (c) : ses jours sont d'avant le compte, le compte l'emporte.) */
-export function namedLikeAnAccount(t: Target, people: readonly WorkcalPerson[], accounts: readonly AccountChoice[]): boolean {
-  if (t.account !== null) return false;
-  return accounts.some((a) => sameName(a.name, t.name)) || people.some((p) => p.account !== null && sameName(p.name, t.name));
+/** La ligne « par nom » porte-t-elle le nom d'une ligne à identifiant ? Celle-ci l'emporte dans le calcul. */
+export function sharesNameWithIdLine(t: Target, people: readonly WorkcalPerson[]): boolean {
+  return t.account === null && people.some((p) => p.account !== null && sameName(p.name, t.name));
 }
 
 /** La ligne des jours de la personne visée dans l'état lu, s'il y en a une. */

@@ -102,11 +102,10 @@ async function compare(app: BackendApp, def: MethodDefinition, projectId: string
   const dependencies = await (L.loadDependencyLinks as (p: string) => Promise<Link[] | null>)(projectId);
   const approvers = await (R.loadApproverLinks as (p: string) => Promise<Link[] | null>)(projectId);
   const team = await loadTeamCalendar(projectId);
-  const rights = (await (B.loadBudgetReportRights as (p: string) => Promise<{ envelope: boolean }>)(projectId))!;
   const project = (await app.call('projects.get', { id: projectId })).project;
   const rows = computeChangeImpacts(def, CHANGES, items).rows;
   const pick = ids.map((id) => rows.find((r) => r.id === id)!) as [ChangeRow, ChangeRow];
-  const data = { def, items, dependencies, team, dueDays: null, project, canRaise: rights.envelope, approvers };
+  const data = { def, items, dependencies, team, dueDays: null, project, approvers };
   return { data, rows, affects, comparison: (R.compareOf as AnyFn)(data as never, pick as never, affects as never) as OptionsComparison };
 }
 

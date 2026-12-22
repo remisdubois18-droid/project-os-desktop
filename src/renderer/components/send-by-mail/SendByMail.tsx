@@ -1,12 +1,11 @@
 /**
  * Boîte « Envoyer par courriel » commune (chantier BAO-9, étapes 1 et 2 ; UC-39, UC-25, UC-32) : depuis un onglet, envoyer un
  * texte déjà rendu (objet et corps) par une **voie existante** : la messagerie du projet (SMTP) ou le compte Outlook de
- * la personne (Microsoft 365), selon ce qui est relié et permis. Jamais une seconde voie d'envoi.
+ * la personne (Microsoft 365), selon ce qui est relié. Jamais une seconde voie d'envoi.
  *
  * Toujours en deux temps : **aperçu exact** rendu par le serveur (le message tel qu'il partira), puis envoi avec la case
- * d'accord cochée et l'empreinte de l'aperçu. Tout changement (voie, destinataires, texte, pièce, compte du poste, avis
- * sur les comptes ou les droits) efface l'aperçu et l'accord, comme un envoi refusé (`consent.ts`). L'aperçu et l'envoi
- * partent sous le compte pour lequel les voies ont été décidées (`routes.ts`, D-116). Les adresses des destinataires ne sont gardées nulle part par l'écran : ni stockage du navigateur, ni
+ * d'accord cochée et l'empreinte de l'aperçu. Tout changement (voie, destinataires, texte, pièce)
+ * efface l'aperçu et l'accord, comme un envoi refusé (`consent.ts`). Les adresses des destinataires ne sont gardées nulle part par l'écran : ni stockage du navigateur, ni
  * préférence, ni reprise des traces ; la boîte refermée puis rouverte a un champ vide.
  *
  * Étape 2 : le compte rendu publié de la réunion citée se joint par les deux voies (case à cocher, rien d'office).
@@ -17,10 +16,10 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { COMMUNICATION_VARIABLES } from '../../../core/communications';
 import { M365_MINUTES_FORMATS } from '../../../core/contracts/api/connectors';
 import { citedMinutes, MINUTES_FORMAT_LABELS, NO_ROUTE_MESSAGE, recipientsOf, sendBlock, type CitedMinutes, type MinutesFormat, type SendRoute } from '../../../core/connectors/send-choice';
-import { onAppEvent, toApiError, type ApiError } from '../../api/client';
+import { toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField, Spinner } from '../ui';
-import { afterInput, afterNotices, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from './consent';
+import { afterInput, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from './consent';
 import { AddParticipants } from './AddParticipants';
 import { ExactPreview, sentNotice } from './ExactPreview';
 import { loadSendRoutes, routesNotice } from './routes';
@@ -97,10 +96,8 @@ export function SendByMailPanel(props: SendByMailProps & { routes: SendRoute[] |
   const preview = previewOf(state, inputKey);
   const consent = consentOf(state, inputKey);
 
-  // Toute saisie changée (voie, destinataires, texte, pièce, compte) vide l'aperçu et l'accord, pour de bon.
+  // Toute saisie changée (voie, destinataires, texte, pièce) vide l'aperçu et l'accord, pour de bon.
   useEffect(() => setState((s) => afterInput(s, inputKey)), [inputKey]);
-  // Tout avis sur les comptes ou les droits (`access.*`) vide l'aperçu et l'accord.
-  useEffect(() => onAppEvent('data.changed', (notices) => setState((s) => afterNotices(s, notices))), []);
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);

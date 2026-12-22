@@ -1,10 +1,8 @@
 /**
  * Mandat D-288, tranche X-Q — écrans des chaînes (rendu react-dom/server, `useQuery` simulé, reconnu par ce qu'il lit) :
  * - RAID : colonne « Traitement » (deux sens), boutons « Créer une action de traitement » et « Le risque s’est réalisé »
- *   seulement avec les droits à « oui » et un projet modifiable ; projet archivé ; `links.list` refusé (phrase sans liste) ;
- *   droits toujours acquis en V1 (D-313), jamais offerts pour un projet en lecture ;
- * - Recette : « Exécutions en échec » et « Ouvrir une réserve » ; droits `links.*` lus seulement s'il existe une exécution en
- *   échec visible ; copie partielle (`PARTIAL_TEXT`) ; panneau de refus du procès-verbal (`role=alert`) ; `generate` direct
+ *   seulement sur un projet modifiable ; projet archivé ; lecture des liens en échec (phrase sans liste) ;
+ * - Recette : « Exécutions en échec » et « Ouvrir une réserve » ; copie partielle (`PARTIAL_TEXT`) ; panneau de refus du procès-verbal (`role=alert`) ; `generate` direct
  *   sans réserve bloquante ;
  * - geste commun `linked-create` : verrou contre le double clic, « Relier à nouveau » qui ne rejoue que le lien, « Annuler »
  *   = `items.delete` avec le `rev` de création puis `links.delete`, pluriels par `plural()`.
@@ -25,12 +23,6 @@ const state = vi.hoisted(() => ({
   levels: { data: undefined as unknown, error: null as unknown, loading: false },
   treat: { data: undefined as unknown, error: null as unknown, loading: false },
   qlinks: { data: undefined as unknown, error: null as unknown, loading: false },
-  chain: { data: undefined as unknown, error: null as unknown, loading: false },
-  pv: { data: undefined as unknown, error: null as unknown, loading: false },
-  create: { permission: 'yes', account: undefined } as unknown,
-  perms: {} as Record<string, string>,
-  permCalls: [] as string[],
-  decisionCalls: [] as string[],
   allowedCalls: [] as string[],
   allowed: null as unknown,
   run: false,
@@ -41,16 +33,11 @@ vi.mock('../../src/renderer/api/hooks', () => ({
     if (state.run) void (fetcher() as Promise<unknown>)?.catch?.(() => undefined);
     if (src.includes('loadRiskLevels')) return state.levels;
     if (src.includes('loadTreatments')) return state.treat;
-    if (src.includes('readChainRights')) return state.chain;
-    if (src.includes('documents.generate')) return state.pv;
     if (src.includes('links.list')) return state.qlinks;
     if (src.includes('phases.overview')) return { data: null, error: null, loading: false };
-    if (src.includes("'items.create'") || src.includes('"items.create"')) return { data: state.create, error: null, loading: false };
-    if (src.includes("'items.delete'") || src.includes('"items.delete"')) return { data: state.create, error: null, loading: false };
     return { data: undefined, error: null, loading: true };
   },
 }));
-// V1 locale sans droits (D-428) : les lectures autrefois gardées passent par le simple `call`.
 vi.mock('../../src/renderer/api/client', async (orig) => ({
   ...(await orig<object>()),
   call: async (method: string) => {
@@ -60,9 +47,8 @@ vi.mock('../../src/renderer/api/client', async (orig) => ({
 }));
 
 const { RaidTab } = await import('../../src/renderer/features/raid/RaidTab');
-const { loadTreatments } = await import('../../src/renderer/features/raid/raid-data');
 const { RecetteTab, RecetteView, PvRefusal, requestProcesVerbal, PARTIAL_TEXT } = await import('../../src/renderer/features/quality/RecetteTab');
-const { FailedExecutions, readChainRights } = await import('../../src/renderer/features/quality/FailedExecutions');
+const { FailedExecutions } = await import('../../src/renderer/features/quality/FailedExecutions');
 const { LinkedCreation, LinkedCreateView, LinkedCreate } = await import('../../src/renderer/components/linked-create');
 const { treatmentColumn } = await import('../../src/renderer/features/raid/RaidTreatments');
 const { computeTreatments, treatmentTypes, REALIZED_NOTE } = await import('../../src/core/raid/treatments');
@@ -72,15 +58,9 @@ const { failedExecutions } = await import('../../src/core/quality/chains');
 const { qualityOverview } = await import('../../src/core/quality/campaigns');
 
 beforeEach(() => {
-  state.levels = { data: { status: 'denied' }, error: null, loading: false };
+  state.levels = { data: { status: 'unconfigured', explanation: 'Non configuré.', issues: [] }, error: null, loading: false };
   state.treat = { data: undefined, error: null, loading: false };
   state.qlinks = { data: [], error: null, loading: false };
-  state.chain = { data: undefined, error: null, loading: false };
-  state.pv = { data: undefined, error: null, loading: false };
-  state.create = { permission: 'yes', account: undefined };
-  state.perms = {};
-  state.permCalls.length = 0;
-  state.decisionCalls.length = 0;
   state.allowedCalls.length = 0;
   state.allowed = null;
   state.run = false;
@@ -106,7 +86,7 @@ const section = (html: string, key: string) => html.slice(html.indexOf(`data-rai
 
 describe('RAID : colonne « Traitement »', () => {
   it('liens lus : colonne dans les sections Risques, Problèmes et Actions ; deux sens affichés', () => {
-    state.treat.data = { links: [rl('l1', 'id-A-1', 'id-RQ-1'), rl('l2', 'id-PB-1', 'id-RQ-1')], create: false, undo: false };
+    state.treat.data = [rl('l1', 'id-A-1', 'id-RQ-1'), rl('l2', 'id-PB-1', 'id-RQ-1')];
     const h = raid();
     for (const key of ['risks', 'problems', 'actions']) expect(section(h, key)).toContain('>Traitement<');
     expect(section(h, 'decisions')).not.toContain('>Traitement<');
@@ -118,8 +98,8 @@ describe('RAID : colonne « Traitement »', () => {
     expect(section(h, 'problems')).toContain('Risque d’origine :');
   });
 
-  it('droits à « oui » et projet modifiable : un bouton de chaque geste par risque ; « réalisé » absent si un problème est déjà relié', () => {
-    state.treat.data = { links: [rl('l2', 'id-PB-1', 'id-RQ-1')], create: true, undo: true };
+  it('projet modifiable : un bouton de chaque geste par risque ; « réalisé » absent si un problème est déjà relié', () => {
+    state.treat.data = [rl('l2', 'id-PB-1', 'id-RQ-1')];
     const risks = section(raid(), 'risks');
     expect(risks).toContain('aria-label="Créer une action de traitement pour RQ-2"');
     expect(risks).toContain('aria-label="RQ-2 : le risque s’est réalisé"');
@@ -133,7 +113,7 @@ describe('RAID : colonne « Traitement »', () => {
     const state0 = resolveRaidConfig(rdef);
     const links = [rl('l2', 'id-PB-1', 'id-RQ-1')];
     const t = computeTreatments(rdef, state0, raidItems(), links);
-    const col = treatmentColumn(ctx, 'risks', t, { links, create: true, undo: true }, treatmentTypes(rdef, state0), true)!;
+    const col = treatmentColumn(ctx, 'risks', t, treatmentTypes(rdef, state0), true)!;
     const gestures = (id: string) => {
       const cell = col.cells({ id })[0] as ReactElement<object>;
       const tree = (cell.type as (p: object) => ReactNode)(cell.props);
@@ -158,15 +138,8 @@ describe('RAID : colonne « Traitement »', () => {
     ]);
   });
 
-  it('sans les droits : aucun bouton (Observateur)', () => {
-    state.treat.data = { links: [], create: false, undo: false };
-    const h = raid();
-    expect(h).not.toContain('Créer une action de traitement');
-    expect(h).not.toContain('le risque s’est réalisé');
-  });
-
-  it('projet archivé ou clôturé : aucun bouton, même si une donnée dit « oui »', () => {
-    state.treat.data = { links: [], create: true, undo: true };
+  it('projet archivé ou clôturé : aucun bouton', () => {
+    state.treat.data = [];
     for (const status of ['archived', 'closed'] as const) {
       const h = raid({ status });
       expect(h).not.toContain('Créer une action de traitement');
@@ -174,21 +147,12 @@ describe('RAID : colonne « Traitement »', () => {
     }
   });
 
-  it('`links.list` refusé : la phrase, sans colonne ni liste ni bouton', () => {
-    state.treat.data = { links: null, create: false, undo: false };
+  it('lecture des liens en échec : la phrase, sans colonne ni liste ni bouton', () => {
+    state.treat.error = { message: 'Fichier verrouillé.' };
     const h = raid();
-    expect(h).toContain('data-raid="traitements-sans-droit"');
-    expect(h).toContain('Votre compte ne peut pas lire les liens de ce projet : les traitements des risques ne sont pas affichés.');
+    expect(h).toContain('data-raid="traitements-non-lus"');
+    expect(h).toContain('Les liens de ce projet n’ont pas pu être lus : les traitements des risques ne sont pas affichés.');
     expect(h).not.toContain('>Traitement<');
-  });
-
-  it('chargeur : liens lus ; projet modifiable : gestes offerts (V1 locale sans droits, D-428) ; liens non lus : aucun geste', async () => {
-    state.allowed = [];
-    expect(await loadTreatments('p1', false)).toEqual({ links: [], create: false, undo: false });
-    expect(state.allowedCalls).toEqual(['links.list']);
-    expect(await loadTreatments('p1', true)).toEqual({ links: [], create: true, undo: true });
-    state.allowed = null;
-    expect(await loadTreatments('p1', true)).toEqual({ links: null, create: false, undo: false });
   });
 });
 
@@ -217,9 +181,8 @@ const qctx = (items = qitems(), project: Partial<Project> = {}, extra: Record<st
 const recette = (items = qitems(), project: Partial<Project> = {}, extra: Record<string, unknown> = {}) => renderToStaticMarkup(createElement(RecetteTab, { ctx: qctx(items, project, extra) }));
 
 describe('Recette : exécutions en échec', () => {
-  it('« Exécutions en échec » et « Ouvrir une réserve » avec les droits ; réserve reliée listée', () => {
+  it('« Exécutions en échec » et « Ouvrir une réserve » ; réserve reliée listée', () => {
     state.qlinks.data = [];
-    state.chain.data = { link: 'yes', unlink: 'yes' };
     const h = recette();
     expect(h).toContain('data-quality="echecs"');
     expect(h).toContain('Exécutions en échec');
@@ -228,23 +191,14 @@ describe('Recette : exécutions en échec', () => {
     expect(recette()).toContain('RS-1 Fiche absente');
   });
 
-  it('sans le droit de lier : la liste reste, aucun bouton', () => {
-    state.chain.data = { link: 'no', unlink: 'no' };
+  it('lecture des liens en échec : la phrase, sans liste des réserves reliées ni bouton', () => {
+    state.qlinks = { data: undefined, error: { message: 'Fichier verrouillé.' }, loading: false };
     const h = recette();
-    expect(h).toContain('Exécutions en échec');
-    expect(h).not.toContain('Ouvrir une réserve pour');
-  });
-
-  it('`links.list` refusé : la phrase, sans liste des réserves reliées ni bouton', () => {
-    state.qlinks.data = null;
-    state.chain.data = { link: 'yes', unlink: 'yes' };
-    const h = recette();
-    expect(h).toContain('Votre compte ne peut pas lire les liens de ce projet : les réserves reliées à chaque exécution ne sont pas affichées.');
+    expect(h).toContain('Les liens de ce projet n’ont pas pu être lus : les réserves reliées à chaque exécution ne sont pas affichées.');
     expect(h).not.toContain('Ouvrir une réserve pour');
   });
 
   it('méthode sans champ de campagne des réserves : la page le dit', () => {
-    state.chain.data = { link: 'yes', unlink: 'yes' };
     const def = methodeRecette('test.sans', { ...structuredClone(qconfig), reserves: { typeKey: 'reserve' } });
     const items = qitems();
     const ctx = { ...(qctx(items) as object), method: { key: def.key, version: def.version, definition: def } } as never;
@@ -253,7 +207,6 @@ describe('Recette : exécutions en échec', () => {
   });
 
   it('projet clôturé ou archivé : la liste, aucun bouton', () => {
-    state.chain.data = { link: 'yes', unlink: 'yes' };
     for (const status of ['closed', 'archived'] as const) expect(recette(qitems(), { status })).not.toContain('Ouvrir une réserve pour');
   });
 
@@ -261,20 +214,16 @@ describe('Recette : exécutions en échec', () => {
     state.qlinks.data = [qlink('r1', 'x1', 'relates')];
     const failed = failedExecutions(qdef, qconfig, qitems(), state.qlinks.data as Link[]);
     const h = renderToStaticMarkup(
-      createElement(FailedExecutions, { ctx: qctx(qitems(), { copy: true } as Partial<Project>), def: qdef, config: qconfig, failed, linksRead: true, canCreate: false, canUndo: false, call: (async () => null) as never, partial: PARTIAL_TEXT }),
+      createElement(FailedExecutions, { ctx: qctx(qitems(), { copy: true } as Partial<Project>), def: qdef, config: qconfig, failed, linksRead: true, canCreate: false, call: (async () => null) as never, partial: PARTIAL_TEXT }),
     );
     expect(h).toContain(PARTIAL_TEXT);
     expect(h).toContain('RS-1');
     expect(h).not.toContain('Ouvrir une réserve pour');
   });
-
-  it('droits `links.*` : toujours acquis (V1 locale sans droits, D-428)', async () => {
-    expect(await readChainRights('p1')).toEqual({ link: 'yes', unlink: 'yes' });
-  });
 });
 
 describe('Recette : garde du procès-verbal', () => {
-  const read = (async () => null) as never;
+  const read = (async () => []) as never;
 
   it('sans réserve bloquante : `generate` directement, avec `pvDialogProps`', async () => {
     const items = qitems().map((i) => (i.id === 'r1' ? { ...i, state: 'levee' } : i));
@@ -347,7 +296,6 @@ describe('Recette : garde du procès-verbal', () => {
 
   it('onglet câblé : réserve bloquante reliée seulement par lien (méthode sans champ de campagne) → « Procès-verbal » refusé, `generate` non appelé', async () => {
     const { def, items } = sansChamp();
-    state.pv.data = { permission: 'yes', account: undefined };
     state.qlinks.data = [qlink('r1', 'x1', 'relates')];
     state.allowed = [];
     const generate = vi.fn();
@@ -366,7 +314,6 @@ describe('Recette : garde du procès-verbal', () => {
 
   it('onglet câblé : « Procès-verbal de refus ou d’ajournement » ouvre la fenêtre avec la phrase du refus en tête', async () => {
     const { def, items } = sansChamp();
-    state.pv.data = { permission: 'yes', account: undefined };
     state.qlinks.data = [qlink('r1', 'x1', 'relates')];
     state.allowed = [];
     const generate = vi.fn();
@@ -377,8 +324,7 @@ describe('Recette : garde du procès-verbal', () => {
     expect((generate.mock.calls[0]![0] as { restrictNotes: string[] }).restrictNotes[0]).toBe(pvRefusalNote([items[3]!]));
   });
 
-  it('liens en cours de lecture : « Procès-verbal » désactivé ; liens refusés : la page le dit près du bouton', () => {
-    state.pv.data = { permission: 'yes', account: undefined };
+  it('liens en cours de lecture : « Procès-verbal » désactivé ; lecture en échec : la page le dit près du bouton', () => {
     state.qlinks.data = undefined;
     const pending = recette(qitems(), {}, { generateDocument: () => undefined });
     expect(pending).toMatch(/<button[^>]*disabled[^>]*data-quality="proces-verbal"/);
@@ -386,11 +332,11 @@ describe('Recette : garde du procès-verbal', () => {
     state.qlinks.data = [];
     expect(recette(qitems(), {}, { generateDocument: () => undefined })).not.toMatch(/<button[^>]*disabled[^>]*data-quality="proces-verbal"/);
     expect(recette(qitems(), {}, { generateDocument: () => undefined })).not.toContain('data-quality="pv-sans-liens"');
-    state.qlinks.data = null;
-    const denied = recette(qitems(), {}, { generateDocument: () => undefined });
-    expect(denied).toContain('data-quality="pv-sans-liens"');
-    expect(denied).toContain('une réserve bloquante reliée seulement par un lien n’est pas comptée');
-    expect(denied).not.toMatch(/<button[^>]*disabled[^>]*data-quality="proces-verbal"/);
+    state.qlinks = { data: undefined, error: { message: 'Fichier verrouillé.' }, loading: false };
+    const unread = recette(qitems(), {}, { generateDocument: () => undefined });
+    expect(unread).toContain('data-quality="pv-sans-liens"');
+    expect(unread).toContain('une réserve bloquante reliée seulement par un lien n’est pas comptée');
+    expect(unread).not.toMatch(/<button[^>]*disabled[^>]*data-quality="proces-verbal"/);
     // Sans le bouton (projet clôturé), la phrase n'est pas dite.
     expect(recette(qitems(), { status: 'closed' }, { generateDocument: () => undefined })).not.toContain('data-quality="pv-sans-liens"');
   });
@@ -407,7 +353,7 @@ describe('Recette : garde du procès-verbal', () => {
     expect(renderToStaticMarkup(createElement(RecetteTab, { ctx: ctxOf(def, items, undefined) }))).not.toContain('data-count="reserves-liens"');
   });
 
-  it('sans la fenêtre de génération ou projet clôturé : bouton « Procès-verbal » absent (V1 locale sans droits, D-428)', () => {
+  it('sans la fenêtre de génération ou projet clôturé : bouton « Procès-verbal » absent', () => {
     expect(recette(qitems(), {})).not.toContain('data-quality="proces-verbal"');
     expect(recette(qitems(), { status: 'closed' }, { generateDocument: () => undefined })).not.toContain('data-quality="proces-verbal"');
     expect(recette(qitems(), {}, { generateDocument: () => undefined })).toContain('data-quality="proces-verbal"');
@@ -482,14 +428,13 @@ describe('geste commun : créer puis relier', () => {
   });
 
   it('vue : états et pluriels', () => {
-    const base = { label: 'Créer une action de traitement', ariaLabel: 'Créer une action de traitement pour RQ-1', sourceRef: 'RQ-1', canUndo: true, onCreate: () => undefined, onRelink: () => undefined, onUndo: () => undefined, onOpen: () => undefined };
+    const base = { label: 'Créer une action de traitement', ariaLabel: 'Créer une action de traitement pour RQ-1', sourceRef: 'RQ-1', onCreate: () => undefined, onRelink: () => undefined, onUndo: () => undefined, onOpen: () => undefined };
     const it12 = { id: 'n1', ref: 'A-12', title: 'Traitement', rev: 3 } as Item;
     const view = (snapshot: object, extra: object = {}) => renderToStaticMarkup(createElement(LinkedCreateView, { ...base, busy: false, snapshot: { item: null, link: null, error: null, removedLinks: 0, ...snapshot } as never, ...extra }));
     expect(view({ phase: 'idle' })).toContain('Créer une action de traitement');
     expect(view({ phase: 'idle' }, { busy: true })).toMatch(/<button[^>]*disabled/);
     expect(view({ phase: 'linked', item: it12, link: { id: 'lk1' } })).toContain('Élément A-12 créé et relié à RQ-1');
     expect(view({ phase: 'linked', item: it12, link: { id: 'lk1' } })).toContain('>Annuler<');
-    expect(view({ phase: 'linked', item: it12, link: { id: 'lk1' } }, { canUndo: false })).not.toContain('>Annuler<');
     const broken = view({ phase: 'unlinked', item: it12, error: 'Coupure.' });
     expect(broken).toContain('role="alert"');
     expect(broken).toContain('Relier à nouveau');
@@ -499,7 +444,7 @@ describe('geste commun : créer puis relier', () => {
   });
 
   it('vue non offerte (élément déjà relié, relu) : rien à l’état initial ; confirmation, phrase et « Annuler » gardés ensuite', () => {
-    const base = { label: 'Le risque s’est réalisé', ariaLabel: 'RQ-1 : le risque s’est réalisé', sourceRef: 'RQ-1', canUndo: true, note: REALIZED_NOTE, onCreate: () => undefined, onRelink: () => undefined, onUndo: () => undefined, onOpen: () => undefined };
+    const base = { label: 'Le risque s’est réalisé', ariaLabel: 'RQ-1 : le risque s’est réalisé', sourceRef: 'RQ-1', note: REALIZED_NOTE, onCreate: () => undefined, onRelink: () => undefined, onUndo: () => undefined, onOpen: () => undefined };
     const pb = { id: 'n1', ref: 'PB-4', title: 'Retard', rev: 3 } as Item;
     const view = (snapshot: object, offered: boolean) =>
       renderToStaticMarkup(createElement(LinkedCreateView, { ...base, offered, busy: false, snapshot: { item: null, link: null, error: null, removedLinks: 0, ...snapshot } as never }));

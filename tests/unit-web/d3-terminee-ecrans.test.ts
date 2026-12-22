@@ -1,8 +1,7 @@
 /**
  * D3, étapes 3 et 4 : la case « Terminé » sur la carte du tableau et dans la fiche, rendu statique (modèle :
  * `d2a-kanban-ecrans.test.ts`). La marque est un repère du tableau (D-66) : jamais la couleur seule (titre barré, mot
- * « Terminée », date), aucune icône, nom accessible qui cite la carte, case avant le bouton d'ouverture, droits et repli de la
- * lecture refusée, aucun mot interne, aucune troncature.
+ * « Terminée », date), aucune icône, nom accessible qui cite la carte, case avant le bouton d'ouverture, aucun mot interne, aucune troncature.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -19,7 +18,6 @@ import { EMPTY_FILTER, applyFilter, hiddenCardCount, isFilterActive, matchesFilt
 import { filterSummary } from '../../src/renderer/features/projects/views/kanban-filter-messages';
 import { alreadyContains } from '../../src/renderer/features/projects/views/kanban-limit-messages';
 import { limitSentenceFor } from '../../src/renderer/features/projects/views/use-limit-guard';
-import { doneAccess } from '../../src/renderer/features/projects/views/use-done-state';
 
 const INTERNAL = /(?<![\p{L}\p{N}])(?:workflows?|transitions?|rangs?|revs?|clés?|identifiants?|builtin|wip|done|tags?|badges?|labels?)(?![\p{L}\p{N}])|\(s\)/iu;
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ');
@@ -39,18 +37,6 @@ const base: KanbanCardProps = {
 const card = (o: Partial<KanbanCardProps> = {}) => renderToStaticMarkup(createElement('ul', null, createElement(KanbanCard, { ...base, ...o })));
 const box = (over: Partial<NonNullable<NonNullable<KanbanCardProps['done']>['box']>> = {}) => ({ busy: false, error: null, onChange: () => undefined, onFocus: () => undefined, onBlur: () => undefined, ...over });
 const AT = '2026-10-12T12:00:00Z';
-
-describe('droits de la case (fonction pure)', () => {
-  const yes = { read: 'yes', write: 'yes' } as const;
-  it('compte qui lit et peut écrire : la case est proposée', () => expect(doneAccess({ readOnly: false, ...yes })).toEqual({ limited: false, canSet: true }));
-  it('copie partielle ou projet clôturé, archivé, supprimé (lecture seule) : l’état se lit, jamais de case', () => expect(doneAccess({ readOnly: true, ...yes })).toEqual({ limited: false, canSet: false }));
-  it('Valideur, Observateur, compte à lecture partielle (droit d’écrire refusé ou partiel) : pas de case', () => {
-    for (const write of ['no', 'partial'] as const) expect(doneAccess({ readOnly: false, read: 'yes', write })).toEqual({ limited: false, canSet: false });
-  });
-  it('lecture refusée ou partielle : repli — ni case ni état', () => {
-    for (const read of ['no', 'partial'] as const) expect(doneAccess({ readOnly: false, read, write: 'yes' })).toEqual({ limited: true, canSet: false });
-  });
-});
 
 describe('la case sur la carte', () => {
   it('non terminée : case décochée avant le bouton d’ouverture, mot visible « Terminé », nom accessible qui cite la carte', () => {

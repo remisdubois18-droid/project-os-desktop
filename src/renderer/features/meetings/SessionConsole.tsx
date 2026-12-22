@@ -196,7 +196,7 @@ export function nextSlideLog(state: SlideLogState, position: SlidePosition | nul
 /** La console n'écrit le journal que pour une réunion dont le contenu est modifiable ici (relance 1, D2). */
 export const sessionLogEnabled = (meetingId: string | undefined, editable: boolean): meetingId is string => !!meetingId && editable;
 
-/** Écrit une entrée du journal sans attendre : droit absent, refus ou panne, la séance continue (rien n'est montré). */
+/** Écrit une entrée du journal sans attendre : refus ou panne, la séance continue (rien n'est montré). */
 export function writeSessionLog(meetingId: string, _projectId: string | null | undefined, entry: SessionLogParams): void {
   try {
     void call('meetings.logSession', { meetingId, ...entry }).catch(() => undefined);

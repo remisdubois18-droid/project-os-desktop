@@ -8,7 +8,7 @@
  */
 import { call } from '../../api/client';
 import { useState } from 'react';
-import { RICH_LINK_NOT_ALLOWED, RICH_LINK_OPEN_FAILED, richLinkTitle } from './labels';
+import { RICH_LINK_OPEN_FAILED, richLinkTitle } from './labels';
 import './rich-link.css';
 
 export function RichLinkButton({ text, address }: { text: string; address: string }) {
@@ -19,8 +19,7 @@ export function RichLinkButton({ text, address }: { text: string; address: strin
     setBusy(true);
     setError(null);
     try {
-      const result = await call('shell.openExternal', { url: address });
-      if (result === null) setError(RICH_LINK_NOT_ALLOWED);
+      await call('shell.openExternal', { url: address });
     } catch (e) {
       setError(e instanceof Error && e.message ? e.message : RICH_LINK_OPEN_FAILED);
     } finally {

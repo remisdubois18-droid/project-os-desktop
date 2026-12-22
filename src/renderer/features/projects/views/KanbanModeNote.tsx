@@ -10,7 +10,7 @@
  */
 import { useId, useState, type ReactNode } from 'react';
 import { Button } from '../../../components/ui';
-import { LIMITED_FREE, LIMITED_STEPS, MODE_LINE, MODE_STEPS_WHY, WHY_BUTTON, modeFreeWhy } from './kanban-columns-messages';
+import { COPY_FREE, COPY_STEPS, MODE_LINE, MODE_STEPS_WHY, WHY_BUTTON, modeFreeWhy } from './kanban-columns-messages';
 import { CHANGE_BUTTON, FOLLOW_LINE_NO, FOLLOW_LINE_YES, MODE_FOLLOW_WHY, NO_STATUS_COLUMN_WHY } from './kanban-status-messages';
 import type { FollowMode } from './use-status-follow';
 import './kanban-status.css';
@@ -18,9 +18,9 @@ import './kanban-status.css';
 /** l3-6 : le choix du chef de projet, pour un tableau à statuts communs. */
 export interface KanbanFollowInfo {
   mode: FollowMode;
-  /** « Changer… » offert (droit, projet modifiable, hors copie). */
+  /** « Changer… » offert (projet modifiable, hors copie). */
   canChange: boolean;
-  /** Aucune colonne de ce tableau ne correspond à un statut : le « Pourquoi ? » le dit (seulement pour qui a le droit). */
+  /** Aucune colonne de ce tableau ne correspond à un statut : le « Pourquoi ? » le dit (seulement si le choix peut changer). */
   noStatusColumn: boolean;
   onChange: () => void;
 }
@@ -30,8 +30,8 @@ export interface KanbanModeNoteProps {
   steps: boolean;
   /** Nom de la méthode du projet. */
   methodName: string;
-  /** Repli en lecture seule (lecture limitée, copie partielle) : l'organisation du tableau n'est pas montrée. */
-  limited: boolean;
+  /** Copie partielle : repli en lecture seule, l'organisation du tableau n'est pas montrée. */
+  copy: boolean;
   /** Menu du tableau (TL2) ; absent : rien de plus. */
   menu?: ReactNode;
   /** Pour l'essai de rendu statique : l'explication est ouverte d'emblée. */
@@ -40,7 +40,7 @@ export interface KanbanModeNoteProps {
   follow?: KanbanFollowInfo;
 }
 
-export function KanbanModeNote({ steps, methodName, limited, menu, defaultWhyOpen = false, follow }: KanbanModeNoteProps) {
+export function KanbanModeNote({ steps, methodName, copy, menu, defaultWhyOpen = false, follow }: KanbanModeNoteProps) {
   const [open, setOpen] = useState(defaultWhyOpen);
   const whyId = useId();
   return (
@@ -72,9 +72,9 @@ export function KanbanModeNote({ steps, methodName, limited, menu, defaultWhyOpe
           {follow?.noStatusColumn && follow.canChange ? ` ${NO_STATUS_COLUMN_WHY}` : null}
         </p>
       )}
-      {limited && (
+      {copy && (
         <p className="kanban-mode-limited small muted" data-testid="kanban-limited">
-          {steps ? LIMITED_STEPS : LIMITED_FREE}
+          {steps ? COPY_STEPS : COPY_FREE}
         </p>
       )}
     </div>

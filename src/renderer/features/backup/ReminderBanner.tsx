@@ -16,7 +16,6 @@ import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { plural } from '../../components/text';
 import { NavigationContext } from '../../shell/navigation';
-import { useScheduleAccess } from './common';
 import { creationPasswordFor, dropCreationPassword } from './creation-password';
 import { FILE_PASSWORD_RULE, passwordBlocker, passwordOk } from './password';
 
@@ -31,8 +30,7 @@ export const BACKUP_ANCHORS = { save: 'backup-save', schedule: 'backup-schedule'
 const REREAD_MS = 60 * 60 * 1000;
 
 export function BackupReminder() {
-  const { allowed } = useScheduleAccess('backup.freshness');
-  const fresh = useQuery(() => (allowed ? call('backup.freshness') : Promise.resolve(null)), [allowed], (n) => n.some((x) => x.entityKind === 'workspace'));
+  const fresh = useQuery(() => call('backup.freshness'), [], (n) => n.some((x) => x.entityKind === 'workspace'));
   const reload = fresh.reload;
   useEffect(() => {
     const t = setInterval(reload, REREAD_MS);
@@ -54,7 +52,7 @@ export function BackupReminder() {
   // S1 (D-431) : un espace tout neuf n'a qu'une chose à faire, créer son premier projet ; la proposition de copie attend qu'il
   // existe, et paraît sur « Mon travail » (jamais sur le projet qui vient d'être créé). Le rappel des 7 jours reste compté
   // depuis la création.
-  const projects = useQuery(() => (allowed ? call('projects.list') : Promise.resolve(null)), [allowed], (n) => n.some((x) => x.entityKind === 'project'));
+  const projects = useQuery(() => call('projects.list'), [], (n) => n.some((x) => x.entityKind === 'project'));
   const hasProject = (projects.data?.length ?? 0) > 0;
   const nav = useContext(NavigationContext);
   const routeKey = nav ? JSON.stringify(nav.route) : '';
@@ -77,7 +75,7 @@ export function BackupReminder() {
     if (f && !f.offer && shownOn === null) dropCreationPassword();
     if (shownOn !== null && shownOn !== routeKey) dropCreationPassword();
   }, [f, shownOn, routeKey]);
-  if (!allowed || !f) return null;
+  if (!f) return null;
   // FSE-02 : l'échéance manquée est dite en plus ; « Sauvegarde ancienne » (D-251) reste montré tel quel quand il vaut.
   if (f.configured)
     return f.missed || f.stale ? (

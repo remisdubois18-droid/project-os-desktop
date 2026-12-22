@@ -12,7 +12,7 @@
 import type { ReminderCounts, ReminderFrequency } from '../../core/contracts/api/shell';
 import { REMINDER_COUNT_MAX } from '../../core/contracts/api/shell';
 
-/** `SupersededLoadError` de `components/permissions` (reconnue par son nom : pas d'import du client d'API). */
+/** `SupersededLoadError` de `api/load-generations` (reconnue par son nom : pas d'import du client d'API). */
 const isSuperseded = (e: unknown): boolean => e instanceof Error && e.name === 'SupersededLoadError';
 
 /** Nombres du centre bornés comme le contrat. */

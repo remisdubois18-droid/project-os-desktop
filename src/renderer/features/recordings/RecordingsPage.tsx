@@ -9,7 +9,7 @@ import { MoreHelp } from '../../components/MoreHelp';
 import { OtherActions } from '../../components/OtherActions';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { RecordingConsentState, RecordingNotice, RetentionRule, RecordingSummary, RetentionKind, RetentionPreview, TranscriptDetail, ExtractionPreview } from '../../../core/contracts/api/recordings';
-import { call, toApiError, type ApiError } from '../../api/client';
+import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
 import { TranscriptExcerpts } from './TranscriptExcerpts';
@@ -25,6 +25,7 @@ import { formatDateFr } from '../../../core/domain/dates';
 import { RETENTION_DEFAULT_DAYS, retentionChoicePending, retentionDueSentence } from '../../../core/recordings/retention';
 import { ErasedCopiesNotice } from '../../components/erased-copies';
 import { RetentionFirstChoice } from './RetentionFirstChoice';
+import { useRunner } from '../../components/use-runner';
 
 function ConsentState({ st }: { st: RecordingConsentState }) {
   return st.inForce ? (
@@ -40,23 +41,6 @@ function ConsentState({ st }: { st: RecordingConsentState }) {
 }
 
 const RETENTION_TITLES: Record<RetentionKind, string> = { audio: 'Audio des enregistrements', transcript: 'Transcriptions' };
-
-function useRunner() {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ApiError | null>(null);
-  const run = async (fn: () => Promise<void>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await fn();
-    } catch (e) {
-      setError(toApiError(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return { busy, error, run };
-}
 
 /** `draft` : valeur de départ proposée quand aucune notice n'est enregistrée (brouillon de `notice-default.ts`). */
 export function NoticeForm({ notice, draft, onSaved }: { notice: RecordingNotice | null; draft?: RecordingNotice | undefined; onSaved: () => void }) {
@@ -432,7 +416,6 @@ export function RecordingCard({
   onChanged,
   compact,
   access,
-  canWrite,
   captureSeconds,
 }: {
   rec: RecordingSummary;
@@ -440,7 +423,6 @@ export function RecordingCard({
   /** Dans le panneau « Transcription » de la réunion : ni partage, ni ligne d'état du moteur (le panneau la montre). */
   compact?: boolean;
   access?: Access;
-  canWrite?: boolean;
   captureSeconds?: number | null;
 }) {
   const project = useQuery(() => call('projects.get', { id: rec.projectId }), [rec.projectId]);
@@ -474,7 +456,7 @@ export function RecordingCard({
           Son : {retentionDueSentence(rec.audioRetention, new Date())}
         </p>
       )}
-      {!imported && !rec.audioDeletedAt && <TranscribeStep rec={rec} access={access ?? own} canWrite={canWrite ?? true} captureSeconds={captureSeconds ?? null} showEngine={!compact} onChanged={onChanged} />}
+      {!imported && !rec.audioDeletedAt && <TranscribeStep rec={rec} access={access ?? own} captureSeconds={captureSeconds ?? null} showEngine={!compact} onChanged={onChanged} />}
       {rec.transcripts
         .filter((t) => !t.replacedBy)
         .map((t) => (

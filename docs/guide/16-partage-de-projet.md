@@ -56,7 +56,7 @@ Choisissez le projet dans la liste, lisez l’avertissement, puis **Enregistrer 
 - Le dossier réservé n’est créé qu’à la fin : un refus avant l’écriture n’en laisse aucun.
 - **Droits du fichier** : le fichier est créé lisible par son propriétaire et son groupe (droits 0640) sur un système qui les
   applique ; **cela dépend du système, des droits du dossier et du groupe de l’autre personne**, et n’a pas d’effet sous
-  Windows. Si l’autre personne n’a pas le droit de lire le fichier dans le dossier partagé, sa liste le dit (« Illisible avec vos droits »).
+  Windows. Si l’autre personne n’a pas le droit de lire le fichier dans le dossier partagé, sa liste le dit (« Illisible sur ce poste »).
 - Un temporaire d’écriture (nom en `.project-os-tmp`) laissé par une coupure franche n’est jamais supprimé par l’application :
   retirez-le à la main si vous êtes sûr qu’aucune écriture n’est en cours.
 - **Conséquence au portefeuille** : l’enregistrement est inscrit à l’historique comme une action propre à ce poste, et il
@@ -66,7 +66,7 @@ Choisissez le projet dans la liste, lisez l’avertissement, puis **Enregistrer 
 
 La liste montre les fichiers du dossier réservé, le plus récent d’abord : le projet, « enregistré par … le … », les décomptes, et
 un mot quand il y a lieu — **Déjà sur ce poste**, **Enregistré avec une autre version de Project OS**, **Fichier incomplet**,
-**Pas un fichier de projet**, **Trop gros**, **Illisible avec vos droits**. Le nom du projet, l’auteur et les décomptes viennent
+**Pas un fichier de projet**, **Trop gros**, **Illisible sur ce poste**. Le nom du projet, l’auteur et les décomptes viennent
 de l’en-tête du fichier, qui n’est pas protégé par le code de contrôle : ce sont des indications, recoupées quand vous ouvrez
 l’aperçu. **Actualiser** relit le dossier ; un dossier partagé peut mettre du temps à montrer un nouveau fichier.
 

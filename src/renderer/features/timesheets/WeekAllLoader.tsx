@@ -1,13 +1,13 @@
 /**
  * Chargement et gestes de la feuille de la semaine tous projets (BAO-4 étape 3, D-274) : monté **seulement** sur « Mon travail » par
  * `WeekAllProjectsPanel`. Semaine du jour local du poste ; la saisie en cours n'est gardée qu'ici, en mémoire de l'écran — elle est
- * perdue en changeant de semaine, en quittant « Mon travail », en changeant de compte (l'hôte remonte le panneau) ou en fermant
+ * perdue en changeant de semaine, en quittant « Mon travail » ou en fermant
  * l'application (aucun stockage local d'une donnée personnelle). État replié ou déplié non mémorisé.
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { toIsoDate } from '../../../core/domain/dates';
 import { useQuery } from '../../api/hooks';
-import { loadGenerations } from '../../components/permissions';
+import { loadGenerations } from '../../api/load-generations';
 import { usePeopleChanged } from '../../components/people-context';
 import { useToast } from '../../components/toast';
 import { useLockGuard } from '../../components/leave-guard';

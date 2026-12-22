@@ -4,7 +4,6 @@
  * second moteur ZIP — CH-07). Chaque adaptateur fournit son libellé d'erreur et ses parties obligatoires.
  */
 import { closeSync, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import type { TemplateRemark, UnreadablePart } from '../../../core/contracts/api/documents';
@@ -18,6 +17,7 @@ import { removeTreeSync, writeFileAtomic } from '../../util/files';
 import { samePlace } from '../../util/place';
 import { ZipReader, ZipWriter } from '../../util/zip';
 import { plural } from '../../../core/domain/text';
+import { sha256 } from '../../util/hash';
 
 /**
  * Capacité des outils de lecture du module (paquets ZIP ou XML, lecteurs en lecture seule, ODF à plat, RTF, lecture des
@@ -749,7 +749,7 @@ export function packageDigests(
       } catch (e) {
         throw new PackageDigestRefusal(`la partie ${entry.name.slice(0, 200)} est illisible (${PosError.is(e) ? String((e.details as { detail?: unknown } | undefined)?.detail ?? e.message) : 'archive endommagée'})`);
       }
-      out.push({ name: entry.name, size: data.length, digest: createHash('sha256').update(data).digest('hex') });
+      out.push({ name: entry.name, size: data.length, digest: sha256(data) });
     }
     if (!seen.has('[content_types].xml')) throw new PackageDigestRefusal('la partie [Content_Types].xml manque : ce n’est pas un paquet Office');
     return out;

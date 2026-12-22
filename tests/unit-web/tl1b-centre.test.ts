@@ -37,7 +37,7 @@ const render = (r: Reminders, extra: Record<string, unknown> = {}, settingsAvail
   renderToStaticMarkup(
     createElement(ReminderPanel, {
       reminders: r, today: '2026-10-30', settings: { available: settingsAvailable, enabled: true, frequency: 'launch' as const, hour: 9, background: false },
-      skipped: { projects: 0, failed: 0, phases: 0 }, onOpen: () => undefined, onSettings: () => undefined, settingsError: null, ...extra,
+      skipped: { failed: 0, phases: 0 }, onOpen: () => undefined, onSettings: () => undefined, settingsError: null, ...extra,
     }),
   );
 const board = (b: BoardCardReminders, extra: Record<string, unknown> = {}, available = true) => render(project, { board: b, boardLead: 3, onBoardLead: () => undefined, ...extra }, available);
@@ -98,11 +98,11 @@ describe('nombres, nom du bouton, état vide', () => {
   });
 
   it('marque non lue : phrase exacte avec les accords, et plus de « Rien à signaler »', () => {
-    expect(skippedMessages({ projects: 0, failed: 0, phases: 0, doneUnread: 2 })).toEqual(['Votre compte ne lit pas les cartes terminées de 2 projets : leurs cartes ne sont pas rappelées.']);
-    expect(skippedMessages({ projects: 0, failed: 0, phases: 0, doneUnread: 1 })).toEqual(['Votre compte ne lit pas les cartes terminées de 1 projet : ses cartes ne sont pas rappelées.']);
-    expect(skippedMessages({ projects: 0, failed: 0, phases: 0 })).toEqual([]);
-    const html = render(none, { skipped: { projects: 0, failed: 0, phases: 0, doneUnread: 1 }, board: cards([]), boardLead: 3, onBoardLead: () => undefined });
-    expect(html).toContain('ne lit pas les cartes terminées de 1 projet');
+    expect(skippedMessages({ failed: 0, phases: 0, doneUnread: 2 })).toEqual(['Les cartes terminées de 2 projets n’ont pas pu être lues : leurs cartes ne sont pas rappelées.']);
+    expect(skippedMessages({ failed: 0, phases: 0, doneUnread: 1 })).toEqual(['Les cartes terminées de 1 projet n’ont pas pu être lues : ses cartes ne sont pas rappelées.']);
+    expect(skippedMessages({ failed: 0, phases: 0 })).toEqual([]);
+    const html = render(none, { skipped: { failed: 0, phases: 0, doneUnread: 1 }, board: cards([]), boardLead: 3, onBoardLead: () => undefined });
+    expect(html).toContain('Les cartes terminées de 1 projet n’ont pas pu être lues');
     expect(html).not.toContain(REMINDERS_EMPTY);
   });
 });

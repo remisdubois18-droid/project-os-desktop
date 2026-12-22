@@ -2,9 +2,9 @@
  * Colonnes visibles d'un tableau, assemblées **une seule fois** pour le Planning (regrouper par colonne) et la section de répartition
  * du tableau de bord (T8, UC-16, UC-15) : exactement la suite de `KanbanView.tsx` (mode du tableau, lecture des colonnes et de
  * l'archive pour le `viewKey` du tableau, colonnes archivées retirées, colonne des cartes nouvelles, `buildColumns`). Même résultat
- * que le Kanban pour le même compte : une carte sans rangement va dans la colonne des cartes nouvelles, une colonne archivée et ses
- * cartes n'y sont pas, un tableau sans colonne a la colonne provisoire « Cartes », une lecture limitée en étapes fixes rend les
- * colonnes des étapes de la méthode. Aucune lecture n'est faite ici : tout passe par les crochets existants (droit lu sans trace).
+ * que le Kanban : une carte sans rangement va dans la colonne des cartes nouvelles, une colonne archivée et ses
+ * cartes n'y sont pas, un tableau sans colonne a la colonne provisoire « Cartes », un tableau non lu en étapes fixes rend les
+ * colonnes des étapes de la méthode. Aucune lecture n'est faite ici : tout passe par les crochets existants.
  */
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition, ViewDef, WorkflowDef } from '../../../../core/contracts/method';
@@ -48,7 +48,6 @@ export interface AssembleArgs {
   /** Éléments des types du tableau, avant archive. */
   items: readonly Item[];
   board: BoardRead;
-  limited: boolean;
   archivedColumns: ReadonlySet<string>;
   /** Cartes archivées (une à une ou rangées dans une colonne archivée). */
   hidden: ReadonlySet<string>;
@@ -60,24 +59,24 @@ export function assembleColumns(a: AssembleArgs): { columns: VisibleColumn[]; it
   const items = withoutArchived([...a.items], a.hidden);
   const visibleBoard = withoutArchivedColumns(a.board, a.archivedColumns);
   const intakeKey = intakeColumnId(visibleBoard?.columns ?? [], new Set(), a.intakeId);
-  // l3-6 (D-293) : en « Oui », la même règle d'affichage que le Kanban (`layoutFromBoard`, sauf en lecture limitée, comme `KanbanView`).
-  const status = a.limited ? null : layoutFromBoard(a.board, a.archivedColumns);
-  const built = buildColumns({ mode: a.mode, workflow: a.workflow, items, board: visibleBoard, limited: a.limited, intakeId: intakeKey, status });
+  // l3-6 (D-293) : en « Oui », la même règle d'affichage que le Kanban (`layoutFromBoard`).
+  const status = layoutFromBoard(a.board, a.archivedColumns);
+  const built = buildColumns({ mode: a.mode, workflow: a.workflow, items, board: visibleBoard, intakeId: intakeKey, status });
   return { columns: built.columns.map((c) => ({ id: c.key, label: c.label, cardIds: c.cards.map((i) => i.id) })), items };
 }
 
 export interface BoardColumnsView {
   /** Faux tant que la première lecture n'est pas faite. */
   ready: boolean;
-  /** Colonnes utilisables : un tableau `fixed` ou `free` existe et le compte n'est pas en copie partielle. */
+  /** Colonnes utilisables : un tableau `fixed` ou `free` existe et le projet n'est pas une copie partielle. */
   available: boolean;
   mode: BoardMode;
   columns: VisibleColumn[];
-  /** Éléments du tableau, sans les cartes archivées (pour un compte qui lit l'archive). */
+  /** Éléments du tableau, sans les cartes archivées. */
   items: Item[];
-  /** Le compte lit les colonnes du tableau (sinon, en étapes fixes, ce sont les colonnes de la méthode). */
+  /** Colonnes du tableau lues (sinon, en étapes fixes, ce sont les colonnes de la méthode). */
   columnsRead: boolean;
-  /** Le compte lit l'archive : les cartes archivées ne sont alors pas comptées. */
+  /** Faux si la lecture de l'archive a échoué : les cartes archivées sont alors comptées. */
   readsArchive: boolean;
 }
 
@@ -95,7 +94,6 @@ export function useBoardColumnsView(ctx: ProjectContext, view: ViewDef | null): 
     workflow: info.workflow,
     items: typed,
     board: board.board,
-    limited: board.limited,
     archivedColumns: archive.archivedColumns,
     hidden: archive.hidden,
     intakeId: archive.intakeId,
@@ -107,7 +105,7 @@ export function useBoardColumnsView(ctx: ProjectContext, view: ViewDef | null): 
     mode: info.mode,
     columns: available ? built.columns : [],
     items: built.items,
-    columnsRead: available && !board.limited,
-    readsArchive: available && !archive.limited,
+    columnsRead: available && board.board !== null,
+    readsArchive: available && !archive.failed,
   };
 }

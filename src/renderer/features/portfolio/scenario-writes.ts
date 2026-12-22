@@ -1,5 +1,5 @@
 /**
- * Appliquer un scénario de charge (mandat D-288, tranche l4-3 ; L4.9-g, EXT-C-c, S10-c ; UC-18, UC-21). Sans React, `call` et `decide` injectés,
+ * Appliquer un scénario de charge (mandat D-288, tranche l4-3 ; L4.9-g, EXT-C-c, S10-c ; UC-18, UC-21). Sans React, `call` injecté,
  * ne lève jamais : chaque refus revient en phrase. Rien n'est recalculé ici : les écritures sont celles du moteur (`WorkloadScenarioOption.writes`).
  *
  * Ordre, avant toute écriture :
@@ -9,9 +9,7 @@
  * 3. case D-274 : un report qui touche d'autres tâches ou la fin du projet pour un élément déjà commencé (réponse 7 du propriétaire) n'est appliqué
  *    que si la personne l'a cochée ;
  * 4. pour **chaque projet touché** : `projects.get`, projet modifiable (`projectWritable`, qui refuse aussi toute copie partielle ou rendue : la règle
- *    de `isCopy` y est comprise ; `copy-text.ts` n'est pas importé ici, il tire l'écran dans les essais du serveur), puis droit `items.update`
- *    (si des champs changent) et `resources.assign` (si des parts changent) lus sans trace (`decide`, comme le Gantt et le lissage) : seul « yes »
- *    vaut oui (« partial » vaut non, D-274 m3/m4) ;
+ *    de `isCopy` y est comprise ; `copy-text.ts` n'est pas importé ici, il tire l'écran dans les essais du serveur) ;
  * 5. parts : les parts lues par `resources.project` doivent être celles d'avant de la simulation, et chaque personne d'après doit être dans la liste.
  *
  * Écritures : les champs par `writeShift` (`items.update` avec le `rev` de la simulation, un élément à la fois), puis les parts par `resources.assign`.
@@ -43,10 +41,6 @@ export type ScenarioCall = GanttCall & {
   (method: 'resources.assign', params: { projectId: string; itemId: string; parts: { personId: string; percent: number }[] }): Promise<ResourceItem>;
   (method: 'items.list', params: { projectId: string }): Promise<Item[]>;
 };
-/** Droit d'une écriture : « yes », « partial » ou « no » (essais) ; à l'écran, toujours « yes » (`ALWAYS_YES`, V1 sans droits, D-428). */
-export type ScenarioDecide = (method: string, projectId: string) => Promise<{ permission: string }>;
-/** Décision de l'écran : le poste a tous les droits (V1 sans comptes ni droits, D-428). */
-export const ALWAYS_YES: ScenarioDecide = async () => ({ permission: 'yes' });
 
 /* ------------------------------------------------------------------ Phrases (une seule source : écran, essais, guide) */
 
@@ -54,7 +48,7 @@ export const APPLY_INTRO =
   'Appliquer écrit exactement ce que montre le scénario, après une nouvelle simulation : si les données ont changé depuis, rien n’est écrit. Un seul « Annuler » défait l’ensemble.';
 export const NOT_APPLICABLE_REFUSED = 'Ce scénario contient un changement refusé : il ne peut pas être appliqué. Retirez ce changement, puis appliquez.';
 export const NOTHING_TO_WRITE = 'Ce scénario ne change aucun élément : il n’y a rien à appliquer.';
-export const NOT_RENDERED = 'La simulation n’a pas été rendue pour votre compte : rien n’est écrit.';
+export const NOT_RENDERED = 'La simulation n’a pas pu être relue : rien n’est écrit.';
 export const CHANGED_SINCE_SHOWN =
   'Les données ont changé depuis la simulation montrée : rien n’est écrit. La nouvelle simulation est affichée ; relisez-la avant d’appliquer.';
 export const D274_CHECK =
@@ -64,8 +58,6 @@ export const DECISION_NO_LINK = 'Les éléments sont cités par leur référence
 
 export const projectRefused = (name: string, why: string): string => `Rien n’est écrit : ${why} (« ${name} »).`;
 export const WHY_NOT_WRITABLE = 'ce projet n’est pas modifiable (clos, archivé, ou copie)';
-export const WHY_ITEMS = 'votre compte ne peut pas modifier tous les éléments de ce projet';
-export const WHY_ASSIGN = 'votre compte ne peut pas affecter des personnes aux éléments de ce projet';
 export const WHY_UNREAD = 'ce projet ne se lit pas';
 export const partsChanged = (label: string): string => `Rien n’est écrit : les affectations de ${label} ont changé depuis la simulation. Simulez de nouveau.`;
 export const personMissing = (name: string, label: string): string =>
@@ -200,10 +192,10 @@ const writesKey = (w: readonly WorkloadScenarioWrite[]): string => JSON.stringif
 
 /**
  * Applique un scénario montré, après toutes les vérifications ; au premier échec, défait ce qui a été écrit. Ne lève jamais.
- * `atomic` (l'écran : `withBatch`, DATA-01, D-351) : les vérifications se font avant le lot (droits lus hors lot), les écritures dans un seul lot ;
+ * `atomic` (l'écran : `withBatch`, DATA-01, D-351) : les vérifications se font avant le lot, les écritures dans un seul lot ;
  * un échec ou une coupure annule tout, sans défaire à la main. Sans `atomic` (essais), défaite à la main comme « Annuler ».
  */
-export async function applyScenario(call: ScenarioCall, decide: ScenarioDecide, ask: ApplyAsk, atomic?: Atomic<ScenarioCall>): Promise<ApplyOutcome> {
+export async function applyScenario(call: ScenarioCall, ask: ApplyAsk, atomic?: Atomic<ScenarioCall>): Promise<ApplyOutcome> {
   const blocked = notApplicable(ask.shown);
   if (blocked) return { ok: false, text: blocked };
   // 2. Nouvelle simulation, même demande : elle doit dire exactement les mêmes écritures.
@@ -219,10 +211,9 @@ export async function applyScenario(call: ScenarioCall, decide: ScenarioDecide, 
   // 3. Case D-274.
   if (needsD274(option) && !ask.confirmed) return { ok: false, text: D274_REQUIRED };
   const writes = option.writes;
-  // 4. Chaque projet touché : lisible, modifiable, pas une copie, droits entiers.
+  // 4. Chaque projet touché : lisible, modifiable, pas une copie.
   const projects = [...new Map(writes.map((w) => [w.projectId, w.projectName])).entries()];
   for (const [projectId, name] of projects) {
-    const mine = writes.filter((w) => w.projectId === projectId);
     let detail: ProjectDetail;
     try {
       detail = await call('projects.get', { id: projectId });
@@ -230,8 +221,6 @@ export async function applyScenario(call: ScenarioCall, decide: ScenarioDecide, 
       return { ok: false, text: projectRefused(name, WHY_UNREAD) };
     }
     if (!projectWritable(detail.project)) return { ok: false, text: projectRefused(name, WHY_NOT_WRITABLE) };
-    if (mine.some((w) => Object.keys(w.fields).length > 0) && (await decide('items.update', projectId)).permission !== 'yes') return { ok: false, text: projectRefused(name, WHY_ITEMS) };
-    if (mine.some((w) => w.parts) && (await decide('resources.assign', projectId)).permission !== 'yes') return { ok: false, text: projectRefused(name, WHY_ASSIGN) };
   }
   // 5. Parts : l'avant lu doit être celui de la simulation, chaque personne d'après doit être dans la liste.
   const assigns: { w: WorkloadScenarioWrite; written: AssignPart[]; before: AssignPart[] }[] = [];
@@ -361,22 +350,18 @@ export function decisionPreset(def: MethodDefinition, draft: DecisionDraft): { t
   return { typeKey: type.key, preset: { title: draft.title, fields: key ? { [key]: draft.description } : {} } };
 }
 
-export const DECISION_RIGHT = 'Votre compte ne peut pas créer d’élément dans ce projet : choisissez-en un autre.';
 export const DECISION_PROJECT_CLOSED = 'Ce projet n’est pas modifiable : choisissez-en un autre.';
 
 /**
- * « Consigner la décision » (S10-c) : prépare la fiche de création d'une décision dans le projet choisi — droit `items.create` lu sans trace (seul
- * « yes »), projet modifiable, type « décision » de sa méthode, titre et texte préremplis. **N'écrit rien** : la décision n'est créée que lorsque la
+ * « Consigner la décision » (S10-c) : prépare la fiche de création d'une décision dans le projet choisi — projet modifiable, type « décision » de sa méthode, titre et texte préremplis. **N'écrit rien** : la décision n'est créée que lorsque la
  * personne enregistre la fiche (`ItemEditor`).
  */
 export async function prepareDecision(
   call: ScenarioCall,
-  decide: ScenarioDecide,
   projectId: string,
   draft: DecisionDraft,
 ): Promise<{ ok: true; typeKey: string; preset: { title: string; fields: Record<string, unknown> }; method: MethodVersionRecord; items: Item[] } | { ok: false; why: string }> {
   try {
-    if ((await decide('items.create', projectId)).permission !== 'yes') return { ok: false, why: DECISION_RIGHT };
     const detail = await call('projects.get', { id: projectId });
     if (!projectWritable(detail.project)) return { ok: false, why: DECISION_PROJECT_CLOSED };
     const p = decisionPreset(detail.method.definition, draft);

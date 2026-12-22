@@ -2,8 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
-import { call, toApiError, type ApiError } from '../../api/client';
-import { useToast } from '../../components/toast';
+import { call } from '../../api/client';
 import { registerBeforeClose } from '../../components/before-close';
 import { allSettled, inOrder, readAndAdopt, type LocalCopy } from '../../components/old-meeting-notes';
 
@@ -21,48 +20,14 @@ export { proposableTypes } from '../../../core/meetings/proposable';
 import { proposableTypes } from '../../../core/meetings/proposable';
 
 /**
- * Mandat D-288, atelier (S16) et atelier-exigence : l'écran de la réunion offre-t-il « Proposer » aux panneaux (synthèse d'un
- * sondage) ? Seulement avec le droit `meetings.createProposal` (réponse « yes »), sur une réunion modifiable, et si la méthode a
- * au moins un type proposable (chaque panneau cache ensuite son geste si aucune de ses natures n'est offerte).
+ * L'écran de la réunion offre-t-il « Proposer » aux panneaux ? Seulement sur une réunion modifiable, et si la méthode a au moins un
+ * type proposable (chaque panneau cache ensuite son geste si aucune de ses natures n'est offerte).
  */
-export function meetingProposeOffered(input: { permission: string | undefined; editable: boolean; def: MethodDefinition }): boolean {
-  return input.permission === 'yes' && input.editable && proposableTypes(input.def).length > 0;
+export function meetingProposeOffered(input: { editable: boolean; def: MethodDefinition }): boolean {
+  return input.editable && proposableTypes(input.def).length > 0;
 }
 
 export const concernsProject = (projectId: string) => (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId);
-
-/** Exécute une écriture : état occupé, erreur affichable, notification de succès. */
-export function useRunner() {
-  const toast = useToast();
-  const [error, setError] = useState<ApiError | null>(null);
-  const [busy, setBusy] = useState(false);
-  const run = useCallback(
-    async <T,>(fn: () => Promise<T>, success?: string | ((r: T) => string)): Promise<T | undefined> => {
-      setBusy(true);
-      setError(null);
-      try {
-        const r = await fn();
-        // Un message vide (rendu par une fonction) n'annonce rien.
-        const message = success === undefined ? '' : typeof success === 'function' ? success(r) : success;
-        if (message) toast.success(message);
-        return r;
-      } catch (e) {
-        setError(toApiError(e));
-        return undefined;
-      } finally {
-        setBusy(false);
-      }
-    },
-    [toast],
-  );
-  return { run, error, setError, busy };
-}
-
-export function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} o`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1).replace('.', ',')} Ko`;
-  return `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} Mo`;
-}
 
 /* ------------------------------------------------------------------ Saisies non enregistrées */
 

@@ -11,7 +11,7 @@ import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui'
 import { unqualifiedAttendanceReason, unqualifiedAttendees } from '../../../core/meetings/closure';
 import type { ProjectContext } from '../types';
 import { naturesPhrase, offeredNatures, PROPOSAL_NATURES } from '../../../core/meetings/proposable';
-import { formatSize, useRecoverableText, useRunner } from './common';
+import { useRecoverableText } from './common';
 import { Participants } from './Participants';
 import { SessionConsole } from './SessionConsole';
 import { RecoveredBanner } from './RecoveredBanner';
@@ -19,11 +19,13 @@ import { ProposalDialog } from './ProposalDialog';
 import { QuickObjectDialog } from './QuickObjectDialog';
 import { PrivateNoteField, usePrivateNotes } from './PrivateNotes';
 import type { MeetingPrivateNotes } from '../../../core/contracts/api/meetings';
-import { openReceivedFile, receivedOpenNotice } from '../../components/open-received';
+import { keptInFolder, openReceivedFile, receivedOpenNotice } from '../../components/open-received';
 import { DecideInSession } from './DecideInSession';
+import { useRunner } from '../../components/use-runner';
+import { formatSize } from '../../../core/domain/text';
 
 /** Notes privées de la réunion, lues une fois pour toute la Tenue. */
-type PrivateState = { notes: MeetingPrivateNotes | null | undefined; reload: () => void };
+type PrivateState = { notes: MeetingPrivateNotes | undefined; reload: () => void };
 
 type ProposalSource = { agendaId?: string; label: string; excerpt: string };
 
@@ -196,7 +198,7 @@ function Attachments({ detail, onRefresh }: { detail: MeetingDetail; onRefresh?:
                     </Button>
                   )}
                   {editable && (
-                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => call('meetings.removeAttachment', { id: a.id }), 'Pièce jointe retirée')} aria-label={`Retirer ${a.fileName}`}>
+                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => call('meetings.removeAttachment', { id: a.id }), `Pièce jointe retirée.${keptInFolder(a, a.file.state)}`)} aria-label={`Retirer ${a.fileName}`}>
                       Retirer
                     </Button>
                   )}
@@ -233,7 +235,7 @@ export function SessionPanel({ detail, ctx, onRefresh }: { detail: MeetingDetail
   const editable = detail.editable.content;
   // La saisie d'un objet l'inscrit à l'ordre du jour : elle exige que l'ordre du jour soit modifiable (non figé).
   const startCreate = editable && detail.editable.agenda ? setCreating : null;
-  const privQ = usePrivateNotes(detail.meeting.id, detail.meeting.projectId);
+  const privQ = usePrivateNotes(detail.meeting.id);
   const priv: PrivateState = { notes: privQ.data, reload: privQ.reload };
   // Tranche atelier-exigence : le nom du bouton suit les natures offertes par la méthode (« une action ou une décision », ou avec
   // « une exigence » quand le rôle « Exigences » est déclaré).
@@ -266,6 +268,7 @@ export function SessionPanel({ detail, ctx, onRefresh }: { detail: MeetingDetail
           )}
         </SessionConsole>
       </section>
+      <ErrorBanner error={privQ.error} title={privQ.error ? 'Les notes privées n’ont pas pu être lues' : undefined} />
       <GeneralNotes detail={detail} onPropose={setProposing} words={proposeWords} onCreate={startCreate} priv={priv} />
       <Attachments detail={detail} onRefresh={onRefresh} />
       {creating !== null && (

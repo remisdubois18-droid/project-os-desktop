@@ -1,9 +1,9 @@
 /**
  * BAO-7, relance 1 des étapes 2 b et 3 (D-274) — R1 et R2.
  *
- * R1 : la météo du portefeuille (`PortfolioWeather.tsx`) se relit aussi sur les avis `access_*` et `workspace` (même règle que
- * `features/reports/data.ts`) : après un retrait de droit, la météo d'un projet que le compte ne lit plus disparaît (« — »), même
- * si les rangées affichées restent les mêmes (règle des fuites, D-267). Sans jsdom : le crochet `useQuery` est remplacé par un
+ * R1 : la météo du portefeuille (`PortfolioWeather.tsx`) se relit aussi sur les avis `workspace` (même règle que
+ * `features/reports/data.ts`) : la météo d'un projet que le serveur ne rend plus disparaît (« — »), même
+ * si les rangées affichées restent les mêmes. Sans jsdom : le crochet `useQuery` est remplacé par un
  * double qui garde la lecture et son filtre d'avis ; l'essai rejoue ce que fait le vrai crochet (relire quand le filtre accepte).
  *
  * R2 (CH-12) : la pastille `WeatherTag` vit dans `src/renderer/components/weather-tag.tsx` ; la cellule du portefeuille l'emploie
@@ -70,8 +70,8 @@ beforeEach(async () => {
   query.data = await query.fetcher?.();
 });
 
-describe('BAO-7 relance 1, R1 — la météo se relit après un changement de droits', () => {
-  for (const kind of ['access_assignment', 'access_role', 'workspace']) {
+describe('BAO-7 relance 1, R1 — la météo se relit après un changement d’espace ou de projet', () => {
+  for (const kind of ['workspace']) {
     it(`un avis « ${kind} » qui laisse les mêmes rangées relance la lecture`, async () => {
       expect(query.refreshOn?.([notice(kind)])).toBe(true);
       const before = calls.length;
@@ -81,12 +81,12 @@ describe('BAO-7 relance 1, R1 — la météo se relit après un changement de dr
     });
   }
 
-  it('après un retrait de droit, la météo que le serveur ne rend plus disparaît (« — »), l’autre reste', async () => {
+  it('la météo que le serveur ne rend plus disparaît (« — »), l’autre reste', async () => {
     let html = renderCells();
     expect(cell(html, 'p-a')).toContain('data-weather="watch"');
-    // Le serveur ne rend plus le projet A (droit retiré) ; mêmes rangées affichées, aucun avis de point ni de projet.
+    // Le serveur ne rend plus le projet A (projet supprimé) ; mêmes rangées affichées.
     served.value = served.value.filter((w) => w.projectId !== 'p-a');
-    await notify([notice('access_assignment')]);
+    await notify([notice('project', 'p-a')]);
     html = renderCells();
     expect(cell(html, 'p-a')).not.toContain('data-weather');
     expect(cell(html, 'p-a')).toContain(PORTFOLIO_WEATHER_NONE);

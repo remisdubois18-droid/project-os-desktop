@@ -6,15 +6,15 @@
  *
  * Toujours en deux temps : **aperçu exact** rendu par le serveur (le message tel qu'il partira, pièce comprise), puis
  * envoi avec la case d'accord cochée et l'empreinte de l'aperçu. L'état de l'aperçu et de l'accord est celui de la
- * boîte commune (`components/send-by-mail/consent.ts`) : il ne vaut que pour une entrée exacte et un compte ; toute
- * saisie changée, tout avis sur les comptes ou les droits, tout envoi (réussi ou refusé) le vide.
+ * boîte commune (`components/send-by-mail/consent.ts`) : il ne vaut que pour une entrée exacte ; toute saisie
+ * changée, tout envoi (réussi ou refusé) le vide.
  *
- * Lectures : les voies viennent de `loadSendRoutes` ; la réunion n'est lue que si une voie existe, par `call`. Le panneau ne rend rien sans messagerie du projet utilisable par ce compte.
+ * Lectures : les voies viennent de `loadSendRoutes` ; la réunion n'est lue que si une voie existe, par `call`. Le panneau ne rend rien sans messagerie du projet.
  * Les adresses saisies ne sont gardées nulle part par l'écran.
  *
  * Relance D-264/D-265, étape R-1 : le champ « Texte » est prérempli d'une phrase type (`minutesMailBody`, aide
  * `components/send-by-mail/phrase.tsx`, la même que le panneau « Outlook »), modifiable ; rien n'est gardé.
- * Étape R-2 : la phrase réglée par le projet, sinon par l'espace (`useMinutesPhrases`, lue sans trace), passe avant celle du
+ * Étape R-2 : la phrase réglée par le projet, sinon par l'espace (`useMinutesPhrases`), passe avant celle du
  * produit ; la même lecture que le panneau « Outlook ».
  */
 import { useEffect, useId, useRef, useState } from 'react';
@@ -22,9 +22,9 @@ import { M365_MINUTES_FORMATS } from '../../../core/contracts/api/connectors';
 import { minutesReadState, type MinutesReadState } from '../../../core/connectors/microsoft/minutes-read';
 import { MINUTES_FORMAT_LABELS, minutesMailBody, publicationDay, recipientsOf, sendBlock, type MinutesFormat, type MinutesPhraseSettings, type SendRoute } from '../../../core/connectors/send-choice';
 import { toIsoDate } from '../../../core/domain/dates';
-import { call, onAppEvent, toApiError, type ApiError } from '../../api/client';
+import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { afterInput, afterNotices, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from '../../components/send-by-mail/consent';
+import { afterInput, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from '../../components/send-by-mail/consent';
 import { AddParticipants } from '../../components/send-by-mail/AddParticipants';
 import { ExactPreview, sentNotice } from '../../components/send-by-mail/ExactPreview';
 import { PhraseRestore, usePhraseBody } from '../../components/send-by-mail/phrase';
@@ -52,7 +52,7 @@ export function MinutesMailPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const projectId = ctx.project.project.id;
   const routes = useQuery(() => loadSendRoutes(projectId), [projectId], routesNotice);
   const smtp = (routes.data?.routes ?? []).filter((r) => r.kind === 'smtp');
-  // Aucune messagerie du projet utilisable par ce compte (ou lecture en cours ou en échec) : aucun bruit dans l'écran.
+  // Aucune messagerie du projet (ou lecture en cours ou en échec) : aucun bruit dans l'écran.
   if (smtp.length === 0) return null;
   const meeting = ctx.project.items.find((i) => i.id === ctx.meetingId);
   return (
@@ -69,17 +69,15 @@ export function MinutesMailPanel({ ctx }: { ctx: MeetingPanelContext }) {
 }
 
 function MinutesMailCard(props: { projectId: string; projectName: string; projectCode: string | null; meetingId: string; meetingTitle: string; editable: boolean; routes: SendRoute[] }) {
-  // Versions publiées de cette réunion : seules elles se joignent. Lecture seulement si elle est permise à ce compte.
+  // Versions publiées de cette réunion : seules elles se joignent.
   const detail = useQuery(
     () => call('meetings.get', { meetingId: props.meetingId }),
     [props.meetingId, props.projectId],
-    // Relue quand la réunion change (compte rendu publié) ou quand un compte ou un droit change.
-    (n) => n.some((x) => x.entityId === props.meetingId || x.action.startsWith('access.') || x.entityKind.startsWith('access_')),
+    (n) => n.some((x) => x.entityId === props.meetingId),
   );
   const versions = [...(detail.data?.minutesVersions ?? [])].sort((x, y) => y.version - x.version).map((v) => ({ version: v.version, publishedAt: v.publishedAt }));
-  // Lecture non permise à ce compte (`null`) : dite « illisible », jamais « aucune version publiée ».
-  const minutes: MinutesReadState = detail.data === null && !detail.loading ? 'unreadable' : minutesReadState({ loading: detail.loading, error: detail.error, data: detail.data ?? undefined });
-  // Phrase réglée (R-2) : projet, sinon espace ; `null` (non lue ou sans droit de lecture) : la phrase du produit.
+  const minutes: MinutesReadState = minutesReadState({ loading: detail.loading, error: detail.error, data: detail.data });
+  // Phrase réglée (R-2) : projet, sinon espace ; `null` (non lue) : la phrase du produit.
   const phrases = useMinutesPhrases(props.projectId);
   return <MinutesMailForm {...props} versions={versions} minutes={minutes} phrases={phrases} onReload={detail.reload} />;
 }
@@ -136,8 +134,6 @@ export function MinutesMailForm(props: {
   useRecipientsTarget(props.meetingId, 'Envoyer le compte rendu (messagerie du projet)', (r) => setToText(r.join(', ')), props.editable && version !== null);
   // Toute saisie changée (compte, destinataires, objet, texte, version, format) vide l'aperçu et l'accord, pour de bon.
   useEffect(() => setState((s) => afterInput(s, inputKey)), [inputKey]);
-  // Tout avis sur les comptes ou les droits (`access.*`) vide l'aperçu et l'accord.
-  useEffect(() => onAppEvent('data.changed', (notices) => setState((s) => afterNotices(s, notices))), []);
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);

@@ -40,7 +40,7 @@ describe('x-e-run — dossier d’exploitation remis au support, accusé inscrit
     const a = await app.call('items.create', { projectId, typeKey: 'action', title: 'Lever la réserve : Sauvegarde non vérifiée', fields: { responsable: 'Marie Martin', echeance: '2026-12-18' } });
     await app.call('links.create', { projectId, fromId: a.id, toId: rs.id, kind: 'relates' });
 
-    const r = await createDeliverable(stepCall, { libraryKey: 'generique.dossier_exploitation', def: services_2_3_0, docTypeKey: 'document', writeRefusal: null });
+    const r = await createDeliverable(stepCall, { libraryKey: 'generique.dossier_exploitation', def: services_2_3_0, docTypeKey: 'document' });
     expect(r).toMatchObject({ ok: true });
     if (!r.ok) return;
     const g = await app.call('documents.generate', { projectId, templateId: r.templateId, title: 'Dossier d’exploitation' });
@@ -85,14 +85,14 @@ describe('x-e-rex — enseignements des projets clos de la même méthode, filtr
     const autre = (await app.call('projects.create', { name: 'Autre méthode', methodKey: services_2_3_0.key })).id;
     return { paie, archives, actif, autre };
   }
-  const reads = (permission: (m: string, projectId: string) => Promise<boolean>): LessonReads => ({
+  const reads = (): LessonReads => ({
     projects: () => app.call('projects.list', { status: ['closed', 'archived'] }),
-    documents: async (projectId) => ((await permission('documents.list', projectId)) ? app.call('documents.list', { projectId }) : null),
+    documents: (projectId) => app.call('documents.list', { projectId }),
   });
 
   it('poste seul : bilans et REX des seuls projets clos de la même méthode ; ni l’autre document, ni le projet actif, ni l’autre méthode', async () => {
     const { paie, archives } = await seed();
-    const lessons = await readClosedLessons('builtin.simple', reads(async () => true));
+    const lessons = await readClosedLessons('builtin.simple', reads());
     expect(lessons.map((l) => [l.projectId, l.projectName, l.title, l.version])).toEqual(
       expect.arrayContaining([
         [paie, 'Paie fictive', 'Bilan de projet', 1],
@@ -100,6 +100,6 @@ describe('x-e-rex — enseignements des projets clos de la même méthode, filtr
       ]),
     );
     expect(lessons).toHaveLength(2);
-    expect(await readClosedLessons(services_2_3_0.key, reads(async () => true))).toEqual([]);
+    expect(await readClosedLessons(services_2_3_0.key, reads())).toEqual([]);
   });
 });

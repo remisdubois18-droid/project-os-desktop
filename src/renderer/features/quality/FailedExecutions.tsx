@@ -5,9 +5,7 @@
  * l'exécution et, si la méthode le déclare, à sa campagne. La rendre « Bloquante » ou la lever reste un geste de la personne dans
  * la fiche (aucune transition lancée ici).
  *
- * Droits : `links.create` et `links.delete` accordés (`readChainRights`, D-428), lus seulement s'il existe une exécution
- * en échec visible et si le projet se modifie ; sans liens lus, la phrase, sans liste ni geste. Copie partielle : seules les
- * réserves lues sont listées, et la page le dit.
+ * Liens non lus : la phrase, sans liste ni geste. Copie partielle : seules les réserves lues sont listées, et la page le dit.
  */
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
@@ -15,22 +13,16 @@ import type { FailedExecution } from '../../../core/quality/chains';
 import { reserveDraft } from '../../../core/quality/chains';
 import type { QualityConfig } from '../../../core/quality/config';
 import { LinkedCreate, type LinkedCall } from '../../components/linked-create';
-import type { Permission } from '../../components/permissions';
 import { plural } from '../../components/text';
 import type { ProjectContext } from '../types';
 
 export const FAILED_TITLE = 'Exécutions en échec';
-export const FAILED_NO_LINKS = 'Votre compte ne peut pas lire les liens de ce projet : les réserves reliées à chaque exécution ne sont pas affichées.';
+export const FAILED_NO_LINKS = 'Les liens de ce projet n’ont pas pu être lus : les réserves reliées à chaque exécution ne sont pas affichées.';
 export const FAILED_HINT =
   'Exécutions dont l’état vaut « en échec » pour la méthode. « Ouvrir une réserve » crée une réserve à l’état initial de ses statuts, reliée à l’exécution ; la rendre bloquante ou la lever se fait dans sa fiche.';
 export const NO_CAMPAIGN_FIELD =
   'La méthode ne relie pas une réserve à sa campagne (champ non déclaré) : la réserve ouverte ici est reliée à l’exécution seulement. Elle compte pour le procès-verbal de la campagne si elle est bloquante, mais n’apparaît pas dans ses listes.';
-export const PARTIAL_RESERVES = 'Seules les réserves visibles dans votre périmètre sont listées.';
-
-/** Droits de lier et de délier : accordés (V1 sans comptes ni droits, D-428). */
-export async function readChainRights(_projectId: string): Promise<{ link: Permission; unlink: Permission }> {
-  return { link: 'yes', unlink: 'yes' };
-}
+export const PARTIAL_RESERVES = 'Seules les réserves de cette copie sont listées.';
 
 const STATUS_TEXT = { open: 'ouverte', blocked: 'bloquante', lifted: 'levée', cancelled: 'annulée' } as const;
 
@@ -49,10 +41,9 @@ export function FailedExecutions(p: {
   def: MethodDefinition;
   config: QualityConfig;
   failed: FailedExecution[];
-  /** `null` : liens en cours de lecture. */
+  /** `null` : liens en cours de lecture ; `false` : lecture en échec. */
   linksRead: boolean | null;
   canCreate: boolean;
-  canUndo: boolean;
   call: LinkedCall;
   /** Copie partielle : phrase de l'onglet (`PARTIAL_TEXT`), dite ici aussi ; `null` sinon. */
   partial: string | null;
@@ -122,7 +113,6 @@ export function FailedExecutions(p: {
                           label="Ouvrir une réserve"
                           ariaLabel={`Ouvrir une réserve pour ${f.ref}`}
                           sourceRef={f.ref}
-                          canUndo={p.canUndo}
                           call={p.call}
                           onOpen={ctx.openItem}
                           input={() => {

@@ -8,14 +8,14 @@ import { portableFileName } from '../../../core/domain/archive-paths';
 import { call } from '../../api/client';
 import { plural } from '../../components/text';
 import { Button } from '../../components/ui';
-import type { useRunner } from './common';
+import type { Runner } from '../../components/use-runner';
 
 /** Versions pour lesquelles l'action est proposée (un `.xml` qui n'est pas un XML de projet est refusé par le module). */
 export function isPlanningFile(fileName: string): boolean {
   return /\.(mpx|xml)$/i.test(fileName);
 }
 
-export function ExportProjectXmlAction({ documentId, versionId, version, title, runner }: { documentId: string; versionId: string; version: number; title: string; runner: ReturnType<typeof useRunner> }) {
+export function ExportProjectXmlAction({ documentId, versionId, version, title, runner }: { documentId: string; versionId: string; version: number; title: string; runner: Runner }) {
   const { run, busy } = runner;
   const exportTo = async () => {
     const target = await run(() =>
@@ -39,7 +39,7 @@ export function ExportProjectXmlAction({ documentId, versionId, version, title, 
  * PDF… », la conversion du fichier par le convertisseur facultatif) : document imprimé par Project OS (impression
  * intégrée, aucun convertisseur), à l'emplacement choisi (fenêtre commune R-41) ; jamais une nouvelle version.
  */
-export function ExportPlanningPdfAction({ documentId, versionId, version, title, runner }: { documentId: string; versionId: string; version: number; title: string; runner: ReturnType<typeof useRunner> }) {
+export function ExportPlanningPdfAction({ documentId, versionId, version, title, runner }: { documentId: string; versionId: string; version: number; title: string; runner: Runner }) {
   const { run, busy } = runner;
   const exportTo = async () => {
     const target = await run(() =>

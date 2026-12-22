@@ -9,7 +9,7 @@ import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { plural } from '../../../components/text';
 import { Button, ErrorBanner, FormField } from '../../../components/ui';
-import { useRun } from './shared';
+import { useRunner } from '../../../components/use-runner';
 
 export function MicrosoftPlanner({ account }: { account: M365Account }) {
   const uid = useId();
@@ -22,7 +22,7 @@ export function MicrosoftPlanner({ account }: { account: M365Account }) {
   const [kept, setKept] = useState<Set<string>>(new Set());
   const [consent, setConsent] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [busy, error, run] = useRun();
+  const { busy, error, run } = useRunner();
   const chosenProject = projectId || projects.data?.[0]?.id || '';
   const chosenPlan = planId || plans?.[0]?.id || '';
   const reset = () => {

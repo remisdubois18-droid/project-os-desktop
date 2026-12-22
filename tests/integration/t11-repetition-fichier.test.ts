@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { addDays, toIsoDate } from '../../src/core/domain/dates';
-import { runOpening, type OpenRights } from '../../src/renderer/features/projects/views/automation-open';
+import { runOpening } from '../../src/renderer/features/projects/views/automation-open';
 import { forge, hostileKit, seedTableauLibre, setCell, sql, table, type Kit } from './f1a-montage';
 import { callOf } from './t11-exec-montage';
 import { readButtonContext } from '../../src/renderer/features/projects/views/automation-run';
@@ -24,7 +24,6 @@ const TABLES = ['automation_card_repeats', 'automation_runs'];
 const ROWS = (a: BackendApp) => JSON.stringify(TABLES.map((t) => sql(a, `SELECT * FROM "${t}" ORDER BY 1`)));
 const TODAY = toIsoDate(new Date());
 const FIRST = addDays(TODAY, -14);
-const RIGHTS: OpenRights = { create: true, placeCard: true, readLabels: true, attachLabels: true, addEntries: true, edit: true, press: true };
 
 async function populate(a: BackendApp) {
   const board = await seedTableauLibre(a);
@@ -32,9 +31,9 @@ async function populate(a: BackendApp) {
   const tpl = (await call(a, 'board.saveTemplate', { projectId: board.projectId, typeKey, title: 'Point hebdo', fields: {}, labelNames: [], entries: [] })).id as string;
   const repeat = (await call(a, 'automation.saveRepeat', { projectId: board.projectId, viewKey: 'kanban', templateId: tpl, column: board.columnId, unit: 'week', every: 1, firstOn: FIRST, dueOffset: null })).cardRepeats[0].id as string;
   const detail = await call(a, 'projects.get', { id: board.projectId });
-  const ctx = await readButtonContext(callOf(a), { projectId: board.projectId, viewKey: 'kanban', def: detail.method.definition, me: 'Moi', read: { labels: true, done: true, templates: true } });
+  const ctx = await readButtonContext(callOf(a), { projectId: board.projectId, viewKey: 'kanban', def: detail.method.definition, me: 'Moi' });
   const st = await call(a, 'automation.list', { projectId: board.projectId });
-  const made = await runOpening(callOf(a), { ctx, repeats: st.cardRepeats, today: TODAY, station: 'p', rights: RIGHTS });
+  const made = await runOpening(callOf(a), { ctx, repeats: st.cardRepeats, today: TODAY, station: 'p' });
   return { ...board, repeat, tpl, made, detail };
 }
 const open = async (k: Kit, a: BackendApp, projectId: string, name = 'repetition.posprojet') => {
@@ -61,9 +60,9 @@ describe('T11c : fichier du projet signé', () => {
     expect(read.cardRepeats[0].lastOn).toBe(p.made.created[0]!.date);
     // Chez le receveur : l'ouverture ne crée rien (la ligne d'exécution est dans le fichier).
     const detail = await call(b, 'projects.get', { id: p.projectId });
-    const ctx = await readButtonContext(callOf(b), { projectId: p.projectId, viewKey: 'kanban', def: detail.method.definition, me: 'Moi', read: { labels: true, done: true, templates: true } });
+    const ctx = await readButtonContext(callOf(b), { projectId: p.projectId, viewKey: 'kanban', def: detail.method.definition, me: 'Moi' });
     const before = (await call(b, 'items.list', { projectId: p.projectId })).length;
-    const again = await runOpening(callOf(b), { ctx, repeats: read.cardRepeats, today: TODAY, station: 'q', rights: RIGHTS });
+    const again = await runOpening(callOf(b), { ctx, repeats: read.cardRepeats, today: TODAY, station: 'q' });
     expect(again.created).toEqual([]);
     expect(again.failures).toEqual([]);
     expect((await call(b, 'items.list', { projectId: p.projectId })).length).toBe(before);
@@ -99,9 +98,9 @@ describe('T11c : fichier du projet signé', () => {
     const read = await call(b, 'automation.list', { projectId: p.projectId });
     expect(read.cardRepeats[0]).toMatchObject({ id: p.repeat, readable: false, column: '../../colonne-disparue' });
     const detail = await call(b, 'projects.get', { id: p.projectId });
-    const ctx = await readButtonContext(callOf(b), { projectId: p.projectId, viewKey: 'kanban', def: detail.method.definition, me: 'Moi', read: { labels: true, done: true, templates: true } });
+    const ctx = await readButtonContext(callOf(b), { projectId: p.projectId, viewKey: 'kanban', def: detail.method.definition, me: 'Moi' });
     const before = (await call(b, 'items.list', { projectId: p.projectId })).length;
-    const run = await runOpening(callOf(b), { ctx, repeats: read.cardRepeats, today: TODAY, station: 'q', rights: RIGHTS });
+    const run = await runOpening(callOf(b), { ctx, repeats: read.cardRepeats, today: TODAY, station: 'q' });
     expect(run.created).toEqual([]);
     expect((await call(b, 'items.list', { projectId: p.projectId })).length).toBe(before);
   }, 240_000);

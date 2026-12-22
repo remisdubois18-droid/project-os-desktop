@@ -20,6 +20,7 @@ import type { UpdateCheck, UpdateInstallResult, UpdateSettings, UpdateSource, Up
 import { compareVersions, installerUrlOf, isSafeInstallerName, manifestUrlOf, parseUpdateEnvelope, UPDATE_MANIFEST_MAX_BYTES, UPDATE_MANIFEST_NAME, type UpdateEdition, type UpdateInstaller, type UpdatePayload } from '../../core/updates/manifest';
 import type { TrustedUpdateKey } from './trusted-keys';
 import { ExpiredNoticeError, verifyUpdateManifest } from './verify';
+import { sha256File } from '../../backend/util/hash';
 
 /** Réglage stocké du poste (`settings.json`, clé `updates`). */
 export interface StoredUpdateSettings extends UpdateSettings {
@@ -152,13 +153,6 @@ function assertRealDirectory(path: string): void {
   if (!existsSync(path)) return;
   const st = lstatSync(path);
   if (st.isSymbolicLink() || !st.isDirectory()) throw new UpdateError(`Le dossier des téléchargements « ${path} » n’est pas un vrai dossier : mise à jour refusée.`);
-}
-
-/** Empreinte sha256 d'un fichier, lue par morceaux. */
-async function sha256OfFile(path: string): Promise<string> {
-  const h = createHash('sha256');
-  for await (const chunk of createReadStream(path)) h.update(chunk as Buffer);
-  return h.digest('hex');
 }
 
 function endStream(out: WriteStream): Promise<void> {
@@ -365,7 +359,7 @@ export class AppUpdater {
       assertRealDirectory(dir);
       const dest = join(dir, inst.file);
       const part = `${dest}.part`;
-      const already = existsSync(dest) && statSync(dest).size === inst.size && (await sha256OfFile(dest)) === inst.sha256;
+      const already = existsSync(dest) && statSync(dest).size === inst.size && (await sha256File(dest)) === inst.sha256;
       if (!already) {
         rmSync(dest, { force: true });
         let chunks: AsyncIterable<Uint8Array>;

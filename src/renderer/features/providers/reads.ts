@@ -1,7 +1,4 @@
-/**
- * Lectures des écrans des fournisseurs, faites seulement avec le droit (MC82-M-2, MC82-M-4) : en espace d'équipe, un
- * appel refusé est inscrit au Journal ; rien n'est donc demandé sans droit. `null` : le compte ne peut pas lire.
- */
+/** Lectures communes de l'onglet « Assistants » et de l'écran d'une réunion. */
 import { call } from '../../api/client';
 
 export const assistantsReads = {

@@ -14,7 +14,7 @@ import { OperationProgress, useBackupPageShown, useScheduledProgress } from './c
 /** Nom du groupe pour les lecteurs d'écran : hors de l'écran de sauvegarde, « Opération en cours » ne dirait pas laquelle. */
 export const SCHEDULED_GROUP_LABEL = 'Sauvegarde programmée en cours';
 
-/** Phrases de la zone d'état. Le début ne promet pas l'annulation : un compte sans le droit de sauvegarder la voit refusée. */
+/** Phrases de la zone d'état. Le début ne promet pas l'annulation : elle peut arriver trop tard ou être refusée. */
 export const SCHEDULED_ANNOUNCE = {
   start: 'Sauvegarde programmée en cours : son avancement et le bouton Annuler sont en tête de l’écran.',
   done: 'Sauvegarde programmée terminée.',

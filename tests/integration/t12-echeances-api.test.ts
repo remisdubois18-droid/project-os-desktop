@@ -187,36 +187,6 @@ describe('T12c : garde-fous du tour', () => {
     expect(next.lines).toEqual([]); // plus aucune carte à échéance « aujourd'hui » le 11 : les marques du 10 ne changent rien
   }, 300_000);
 
-  it('droits partiels : sans le droit d’archiver, la règle « archiver » ne tente rien (aucun appel refusé) ; avec les autres actions elle agit en partie', async () => {
-    w = await setup(2);
-    const [a, b] = w.items.map((i) => i.id) as [string, string];
-    await setDue(w.app, a, TODAY);
-    await setDue(w.app, b, TODAY);
-    await addRule(w.app, w.projectId, 'Archive', dueRule({ kind: 'dueToday' }, [{ kind: 'archive' }]));
-    const s = spy(w.app);
-    const r = await tour(w, { call: s.call, ok: (m) => m !== 'board.archiveCards' });
-    expect(r.lines).toEqual([`Règles d’échéance sans effet sur 2 cartes : vos droits ne le permettent pas.`]);
-    expect(s.count('board.archiveCards')).toBe(0);
-    expect(s.count('rule.claimFired')).toBe(0);
-    expect(firedOf(w.app)).toEqual([]);
-    await addRule(w.app, w.projectId, 'Deux gestes', dueRule({ kind: 'dueToday' }, [{ kind: 'archive' }, { kind: 'label', mode: 'add', label: w.urgent }]));
-    const partial = await tour(w, { ok: (m) => m !== 'board.archiveCards' });
-    expect(partial.lines).toContain('2 règles d’échéance n’ont agi qu’en partie.');
-    expect(runsOf(w.app).map((x) => [x.status, x.reason])).toEqual([['partial', 'rights'], ['partial', 'rights']]);
-  }, 300_000);
-
-  it('sans le droit de lire ou de réclamer : rien n’est dit, rien n’est écrit, aucun appel', async () => {
-    w = await setup(1);
-    await setDue(w.app, w.items[0]!.id, TODAY);
-    await addRule(w.app, w.projectId, 'Une', dueRule({ kind: 'dueToday' }, [{ kind: 'archive' }]));
-    for (const refused of ['rule.list', 'items.list', 'board.get', 'rule.claimFired', 'rule.begin']) {
-      const s = spy(w.app);
-      expect(await tour(w, { call: s.call, ok: (m) => m !== refused }), refused).toEqual({ lines: [], wrote: false });
-      expect(s.count('rule.claimFired') + s.count('board.archiveCards'), refused).toBe(0);
-    }
-    expect(firedOf(w.app)).toEqual([]);
-  }, 300_000);
-
   it('un échec d’écriture au milieu : exécution partielle, la marque tient, le tour continue sur les autres cartes', async () => {
     w = await setup(2);
     const [a, b] = w.items.map((i) => i.id) as [string, string];

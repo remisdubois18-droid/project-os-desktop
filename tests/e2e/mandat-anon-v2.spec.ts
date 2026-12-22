@@ -171,7 +171,7 @@ test('COPIL publié, transcription effacée par la conservation, rôles du proje
     // Export anonymisé par l'écran de sauvegarde.
     await rubrique(page, 'Sauvegarde et restauration');
     await autresGestes(page);
-    await page.getByRole('checkbox', { name: /Anonymiser les données des autres comptes/ }).check();
+    await page.getByRole('checkbox', { name: /Anonymiser les données des autres personnes/ }).check();
     await page.getByRole('radio', { name: /En clair/ }).check();
     const out = join(s.root, 'sorties', 'export-anonyme.json');
     // Panne : fenêtre d'enregistrement annulée → rien n'est écrit, aucune erreur.
@@ -185,7 +185,7 @@ test('COPIL publié, transcription effacée par la conservation, rôles du proje
     await stubSave(app, out);
     await page.getByRole('button', { name: 'Exporter les données en clair…' }).click();
     await page.getByRole('dialog', { name: 'Exporter en clair ?' }).getByRole('button', { name: 'Exporter en clair' }).click();
-    await expect(page.getByText('Données exportées (en clair) (autres comptes anonymisés)')).toBeVisible();
+    await expect(page.getByText('Données exportées (en clair) (autres personnes anonymisées)')).toBeVisible();
     await shot(page, 'anon-v2-01-export');
 
     const raw = readFileSync(out, 'utf8');

@@ -8,10 +8,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { calendarsOf } from '../../src/core/domain/workcal-resolve';
-import { runDueRepeat, type DueRights } from '../../src/renderer/features/projects/views/automation-due';
+import { runDueRepeat } from '../../src/renderer/features/projects/views/automation-due';
 import { dueDaysFrom, readButtonContext } from '../../src/renderer/features/projects/views/automation-run';
 import { dueOffNote } from '../../src/renderer/features/projects/views/automation-due-messages';
-import { callOf, READ, VIEW } from './t11-exec-montage';
+import { callOf, VIEW } from './t11-exec-montage';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv | undefined;
@@ -19,7 +19,6 @@ afterEach(() => {
   env?.cleanup();
   env = undefined;
 });
-const RIGHTS: DueRights = { readLabels: true, readChecklist: true, attachLabels: true, addEntries: true, addLists: true, placeCard: true, reorder: true, create: true, archive: true, press: true };
 const span = (from: string, to: string = from) => ({ from, to, part: 'day' as const });
 
 async function publish(app: BackendApp, key: string, defaultAssignee: string | null): Promise<void> {
@@ -52,13 +51,13 @@ type World = Awaited<ReturnType<typeof world>>;
 /** Ce que fait l'écran : les jours lus du vrai module AVANT l'avance, puis l'avance, puis la phrase. */
 async function advance(w: World, today: string) {
   const state = await w.app.call('workcal.get');
-  const dueDays = dueDaysFrom({ calendars: calendarsOf(state), readsPeople: true, me: 'Moi' }, today);
+  const dueDays = dueDaysFrom(calendarsOf(state), today);
   const def = (await w.app.call('projects.get', { id: w.projectId })).method.definition as MethodDefinition;
-  const ctx = await readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Moi', read: READ, dueDays });
+  const ctx = await readButtonContext(callOf(w.app), { projectId: w.projectId, viewKey: VIEW, def, me: 'Moi', dueDays });
   await w.app.call('board.setDone', { itemId: w.card.id, done: true });
   const repeat = (await w.app.call('automation.list', { projectId: w.projectId })).dueRepeats[0]!;
   const item = await w.app.call('items.get', { id: w.card.id });
-  const out = await runDueRepeat(callOf(w.app), { ctx, item, series: w.series, rule: { unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, today, station: 'poste-essai', rights: RIGHTS });
+  const out = await runDueRepeat(callOf(w.app), { ctx, item, series: w.series, rule: { unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, today, station: 'poste-essai' });
   return { out, note: dueOffNote(ctx, out.next, out.nextDue) };
 }
 

@@ -1,12 +1,11 @@
 /**
  * MANDAT-AUTONOMIE, tranche l3-1b (D-288 ; L3.8-a, Demande BAO-7-D6) — onglet « Communications » ouvert sur un point choisi.
- * Rendu statique (`react-dom/server`, sans DOM) : la liste (`useQuery`), le droit d'écrire (`useCanWrite`) et le point lu
+ * Rendu statique (`react-dom/server`, sans DOM) : la liste (`useQuery`) et le point lu
  * (`useChosenPoint`) sont remplacés par des valeurs données ; `loadChosenPoint` (lecture du point) et le passage
  * le paramètre d'ouverture de l'onglet (`showTab('communications', { reportId })`) est gardé par lecture des sources.
  * - ouvert sur un point : la copie du projet du standard « rapport_comite » non archivée est sélectionnée, et le bandeau dit
  *   « Rapport du point du JJ/MM/AAAA » ; sans copie, « Modèle standard » est déjà réglé sur ce standard (« Ajouter ce standard ») ;
- * - point disparu ou illisible (panne, accès limité) : le bandeau le dit, aucune date, et `report.latest` n'est jamais appelé ;
- * - compte sans droit d'écrire : ni « Ajouter ce standard » ni proposition, une phrase le dit ;
+ * - point disparu ou illisible (panne) : le bandeau le dit, aucune date, et `report.latest` n'est jamais appelé ;
  * - ouvert directement : comportement d'avant (aucun bandeau, aucune sélection, premier standard).
  * Le parcours réel (bouton « Préparer le rapport », point supprimé pendant la préparation) : `tests/e2e/mandat-l3-1b-communications.spec.ts`.
  */
@@ -17,7 +16,7 @@ import { pointCommunicationContext } from '../../src/core/reports';
 
 (globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined };
 
-const state: { records: unknown[]; canWrite: boolean | null; chosen: unknown; contextCalls: unknown[] } = { records: [], canWrite: true, chosen: null, contextCalls: [] };
+const state: { records: unknown[]; chosen: unknown; contextCalls: unknown[] } = { records: [], chosen: null, contextCalls: [] };
 /** Simulation de `call` : lectures du point. */
 const apiCall = vi.fn();
 
@@ -30,7 +29,6 @@ vi.mock('../../src/renderer/components/send-by-mail/SendByMail', () => ({ SendBy
 vi.mock('../../src/renderer/components/send-by-mail/PhraseSettings', () => ({ MinutesPhraseSettings: () => null }));
 vi.mock('../../src/renderer/features/communications/data', async (original) => ({
   ...(await original<typeof import('../../src/renderer/features/communications/data')>()),
-  useCanWrite: () => state.canWrite,
   useChosenPoint: () => state.chosen,
   useCommunicationContext: (...args: unknown[]) => {
     state.contextCalls.push(args[3]);
@@ -91,7 +89,6 @@ beforeEach(() => {
     record({ id: 'b', title: 'Relance des retards', standardKey: 'relance_retards' }),
     record({ id: 'c', title: 'Rapport du comité de novembre', standardKey: 'rapport_comite', body: 'Bonjour {{meteo}}' }),
   ];
-  state.canWrite = true;
   state.chosen = null;
   state.contextCalls = [];
   apiCall.mockReset();
@@ -137,7 +134,7 @@ describe('mandat-l3-1b — « Communications » ouvert sur le point choisi (L3.8
   });
 });
 
-describe('mandat-l3-1b — panne et accès limité', () => {
+describe('mandat-l3-1b — panne', () => {
   it('point disparu ou illisible : le bandeau le dit, sans date ni dernier point', () => {
     state.chosen = missing;
     const html = tab({ reportId: 'r1' });
@@ -145,15 +142,6 @@ describe('mandat-l3-1b — panne et accès limité', () => {
     expect(plain(html)).toContain('point introuvable ou illisible');
     expect(plain(html)).toContain('le dernier point n’est pas repris à sa place');
     expect(plain(html)).not.toMatch(/Rapport du point du \d/);
-  });
-
-  it('compte sans droit d’écrire et sans copie : ni « Ajouter ce standard » ni proposition, une phrase le dit', () => {
-    state.records = [];
-    state.canWrite = false;
-    state.chosen = found('2026-11-19');
-    const html = tab({ reportId: 'r1' });
-    expect(plain(html)).not.toContain('Ajouter ce standard');
-    expect(plain(html)).toContain('l’ajouter demande le droit de modification du projet');
   });
 
   it('lecture du point : vide, en échec, d’un autre projet → introuvable ; jamais `report.latest`', async () => {

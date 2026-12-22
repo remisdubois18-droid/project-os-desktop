@@ -5,7 +5,7 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { EMPTY_FILTER, FILTER_MAX_TEXT, FILTER_MAX_WORDS, type KanbanFilter } from '../../src/renderer/features/projects/views/kanban-filter';
-import { clearNavSessionsForTests, navScopeChanged, rememberFilter, rememberedFilter } from '../../src/renderer/features/projects/projectNavAdapter';
+import { clearNavSessionsForTests, rememberFilter, rememberedFilter } from '../../src/renderer/features/projects/projectNavAdapter';
 
 const f = (o: Partial<KanbanFilter>): KanbanFilter => ({ ...EMPTY_FILTER, ...o });
 
@@ -35,16 +35,10 @@ describe('mémoire du filtre (session, par projet et par compte)', () => {
     expect(inB.labelIds).toEqual([]);
     expect(inB.noLabel).toBe(false);
   });
-  it('un autre compte : filtre vide dès la première lecture, sans attendre navScopeChanged', () => {
+  it('un autre compte : filtre vide dès la première lecture', () => {
     rememberFilter('p1', 'account:a', f({ text: 'confidentiel' }));
     expect(rememberedFilter('p1', 'account:b')).toEqual(EMPTY_FILTER);
     // et le texte de l'ancien compte n'est pas rendu non plus si l'ancien compte revient
-    expect(rememberedFilter('p1', 'account:a')).toEqual(EMPTY_FILTER);
-  });
-  it('navScopeChanged (changement de compte observé) efface le filtre', () => {
-    navScopeChanged('account:a');
-    rememberFilter('p1', 'account:a', f({ text: 'x' }));
-    expect(navScopeChanged('account:b')).toBe(true);
     expect(rememberedFilter('p1', 'account:a')).toEqual(EMPTY_FILTER);
   });
   it('le compte n’est pas encore lu (clé nulle) : filtre vide et rien n’est mémorisé', () => {

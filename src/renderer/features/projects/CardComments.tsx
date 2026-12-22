@@ -1,6 +1,6 @@
 /**
  * Commentaires libres d'une carte (D2B, UC-37) : le fil, le champ « Votre commentaire », modifier et supprimer les siens.
- * Deux niveaux : `useCardComments` (chargement, droits, gestes ; le serveur reste l'autorité) et `CommentsPanel` (affichage
+ * Deux niveaux : `useCardComments` (chargement, gestes ; le serveur reste l'autorité) et `CommentsPanel` (affichage
  * pur, essayé sans écran). Le texte est rendu comme du texte : retours à la ligne gardés, aucune mise en forme, aucune adresse
  * cliquable (l'application n'ouvre aucun site). Un commentaire supprimé reste une ligne « supprimé par … », sans texte.
  * D-288 (Doc-C, ajout) : le même fil s'affiche sur la page d'un document ; `topics` y propose de rattacher le commentaire à une
@@ -50,11 +50,11 @@ export function commentWithTopic(topic: string | null, text: string): string {
 
 const NO_TOPICS: readonly string[] = [];
 
-/** Ce que la fiche montre : le fil, le droit d'écrire, la raison d'une lecture seule. */
+/** Ce que la fiche montre : le fil et la raison d'une lecture seule. */
 export interface CommentsModel {
   itemId: string;
   thread: CommentThread | undefined;
-  /** Formulaire et boutons proposés : droit acquis, carte non supprimée, projet actif. */
+  /** Formulaire et boutons proposés : carte non supprimée, projet actif. */
   canWrite: boolean;
   /** Phrase de lecture seule (carte supprimée, projet clos) ; `null` sinon. */
   readOnlyNote: string | null;
@@ -89,20 +89,20 @@ export interface CommentsModel {
   };
 }
 
-/** Le projet accepte les écritures (actif) ; droit de le lire inconnu ou refusé : actif (le serveur reste l'autorité). */
+/** Le projet accepte les écritures (actif) ; pas encore lu, ou lecture en échec : actif (le serveur reste l'autorité). */
 export function useProjectActive(projectId: string): boolean {
   const project = useQuery(() => call('projects.get', { id: projectId }), [projectId], (n) => n.some((x) => x.entityKind === 'project' && x.entityId === projectId));
-  return project.data === null || project.data === undefined ? true : project.data.project.status === 'active' && project.data.project.handedBack === undefined;
+  return project.data === undefined ? true : project.data.project.status === 'active' && project.data.project.handedBack === undefined;
 }
 
-/** Chargement, droits et gestes d'un fil. `null` : le compte ne lit pas les commentaires de cette carte (le bloc est absent). */
-export function useCardComments(itemId: string, projectId: string, cardDeleted: boolean, options: { topics?: readonly string[]; idScope?: string } = {}): CommentsModel | null {
+/** Chargement et gestes d'un fil. */
+export function useCardComments(itemId: string, projectId: string, cardDeleted: boolean, options: { topics?: readonly string[]; idScope?: string } = {}): CommentsModel {
   const topics = options.topics ?? NO_TOPICS;
   const { idScope } = options;
   const thread = useQuery(
     () => call('comment.list', { itemId }),
     [itemId, projectId],
-    (n) => n.some((x) => x.entityId === itemId || (x.entityKind === 'comment' && x.projectId === projectId) || x.entityKind.startsWith('access')),
+    (n) => n.some((x) => x.entityId === itemId || (x.entityKind === 'comment' && x.projectId === projectId)),
   );
   // Projet clos ou archivé : le serveur refuse l'écriture ; l'écran ne propose pas de commande qu'il sait refusée.
   const projectActive = useProjectActive(projectId);
@@ -149,7 +149,6 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
     }
   };
 
-  if (thread.data === null) return null;
   return {
     itemId,
     thread: thread.data,
@@ -213,7 +212,7 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
 /** Bloc « Commentaires » de la fiche d'une carte (chargé). */
 export function CardComments({ itemId, projectId, deleted, topics, idScope }: { itemId: string; projectId: string; deleted: boolean; topics?: readonly string[]; idScope?: string }) {
   const model = useCardComments(itemId, projectId, deleted, { ...(topics ? { topics } : {}), ...(idScope ? { idScope } : {}) });
-  return model ? <CommentsPanel model={model} /> : null;
+  return <CommentsPanel model={model} />;
 }
 
 const onCtrlEnter = (submit: () => void) => (e: KeyboardEvent<HTMLTextAreaElement>) => {
