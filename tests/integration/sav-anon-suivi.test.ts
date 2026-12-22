@@ -93,7 +93,7 @@ describe('2 — identifiant de connexion fait d’un nombre', () => {
 describe('3 — cas mineurs', () => {
   it('nom enregistré en forme composée, cité en forme décomposée dans un texte sans « @ » : remplacé', () => {
     const name = 'Hélène Béranger'.normalize('NFC');
-    const people = dump('people', [{ id: newId(), name, account_id: null, created_at: '2026-11-19T08:00:00.000Z' }]);
+    const people = dump('people', [{ id: newId(), name, created_at: '2026-11-19T08:00:00.000Z' }]);
     const a = anonymizerOver(sp.app, [people]);
     const written = name.normalize('NFD');
     expect(written).not.toBe(name);
@@ -102,7 +102,7 @@ describe('3 — cas mineurs', () => {
   });
 
   it('nom sans accent : il ne remplace pas le début d’un nom voisin écrit en forme décomposée', () => {
-    const people = dump('people', [{ id: newId(), name: 'Zoe', account_id: null, created_at: '2026-11-19T08:00:00.000Z' }]);
+    const people = dump('people', [{ id: newId(), name: 'Zoe', created_at: '2026-11-19T08:00:00.000Z' }]);
     const a = anonymizerOver(sp.app, [people]);
     const other = 'Zoé'.normalize('NFD');
     expect(a.text(`${other} arrive.`)).toBe(`${other} arrive.`);
@@ -111,7 +111,7 @@ describe('3 — cas mineurs', () => {
   it('nom placé juste après un retour à la ligne échappé dans un JSON rangé en texte : remplacé, le JSON se relit', () => {
     const stored = JSON.stringify({ note: 'Présents :\nGaston\tet\n\nGaston', chemin: 'C:\\notes\\nGaston' });
     expect(stored).toContain('\\nGaston');
-    const people = dump('people', [{ id: newId(), name: 'Gaston', account_id: null, created_at: '2026-11-19T08:00:00.000Z' }]);
+    const people = dump('people', [{ id: newId(), name: 'Gaston', created_at: '2026-11-19T08:00:00.000Z' }]);
     const a = anonymizerOver(sp.app, [people, dump('connector_syncs', [{ id: newId(), details: stored }])]);
     const g = a.text('Gaston');
     expect(g).toMatch(PSEUDONYM);

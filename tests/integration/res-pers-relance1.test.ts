@@ -37,7 +37,7 @@ async function world() {
 }
 const names = (s: { people: { name: string; aliases: { name: string }[] }[] }) => s.people.map((p) => [p.name, p.aliases.map((x) => x.name)]);
 const rows = (a: BackendApp) => ({
-  people: a.requireSession().db.all<{ name: string; account_id: string | null }>('SELECT name, account_id FROM people ORDER BY name'),
+  people: a.requireSession().db.all<{ name: string }>('SELECT name FROM people ORDER BY name'),
   aliases: a.requireSession().db.all<{ alias: string; confirmed_at: string; confirmed_by: string }>('SELECT alias, confirmed_at, confirmed_by FROM people_aliases ORDER BY alias'),
 });
 

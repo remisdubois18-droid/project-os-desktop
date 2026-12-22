@@ -84,6 +84,19 @@ describe('SONDAGES — module inscrit', () => {
     expect(count(other, 'survey_ballot_answers')).toBe(0);
   });
 
+  it('projet effacé définitivement : aucun bulletin anonyme ni compteur ne reste dans la base ; ceux d’un autre projet restent', async () => {
+    const { app, project } = await setup();
+    const kept = await app.call('projects.create', { name: 'Gardé', methodKey: 'builtin.simple' });
+    for (const id of [project.id, kept.id]) await app.call('survey.castBallot', { id: (await opened(app, id, 'anonymous')).id, answers: ANSWERS });
+    const answers = count(app, 'survey_ballot_answers');
+    expect(count(app, 'survey_ballot_counts')).toBe(2);
+    await app.call('projects.delete', { id: project.id, rev: (await app.call('projects.get', { id: project.id })).project.rev });
+    await app.call('trash.purgeProject', { projectId: project.id, confirmName: 'Alpha' });
+    expect(count(app, 'survey_defs')).toBe(1);
+    expect(count(app, 'survey_ballot_counts')).toBe(1);
+    expect(count(app, 'survey_ballot_answers')).toBe(answers / 2);
+  });
+
   it('`survey.recordClosing` (ancienne méthode de rejeu, retirée, D-460) : méthode inconnue, le sondage reste ouvert', async () => {
     const { app, project } = await setup();
     const s = await opened(app, project.id, 'anonymous');
