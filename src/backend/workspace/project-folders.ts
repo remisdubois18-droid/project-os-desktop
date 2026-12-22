@@ -26,9 +26,23 @@ export type FolderBackupReport = ProjectFolderBackupReport;
 export interface FolderBackup {
   files: { rel: string; abs: string; size: number; mtime: Date }[];
   projects: FolderBackupReport[];
+  /** Fichiers suivis introuvables dans un dossier joignable (`missing` du compte rendu), par leur chemin dans l'Espace de travail. */
+  absent: { projectId: string; rel: string }[];
   /** Retire les copies de travail de la sauvegarde. */
   dispose(): void;
 }
+
+/** Suivi d'une sauvegarde qui relève les dossiers de projet : posé par elle, lu pendant le relevé. */
+export interface FolderBackupControl {
+  signal?: AbortSignal | undefined;
+  /** Projet dont le dossier va être lu. */
+  onProject?: (name: string) => void;
+  /** Crée, ou rend, le dossier privé du poste où recopier les fichiers modifiés ; la sauvegarde le retire, même après un arrêt brutal. */
+  workDir(): string;
+}
+const backupControls = new WeakMap<Db, FolderBackupControl>();
+export const attachBackupControl = (db: Db, control: FolderBackupControl): void => void backupControls.set(db, control);
+export const backupControlOf = (db: Db): FolderBackupControl | null => backupControls.get(db) ?? null;
 
 export type FolderRemovalReport = ProjectFolderRemovalReport;
 
