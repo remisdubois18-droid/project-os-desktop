@@ -412,6 +412,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - « Aide > À propos » : la date de la construction est celle de la version du code dont elle vient (et non plus l'heure
   de sa fabrication) ; deux fabrications du même code donnent ainsi exactement les mêmes fichiers.
 - Accueil : sur un écran de portable (1366 × 768), le bouton « Créer l'espace » se voit de nouveau sans faire défiler.
+- Réunions : une note tapée juste avant de fermer l’application n’est plus perdue ; la fermeture attend un court instant
+  (trois secondes au plus) que sa copie de secours soit écrite dans l’espace.
 
 ## 0.9.0
 
