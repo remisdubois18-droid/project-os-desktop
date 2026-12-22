@@ -6,7 +6,7 @@
  * Mêmes garde-fous qu'avant : jamais un lien, jamais hors du dossier `files/` réel de l'espace ; un contenu rangé encore cité reste ; les
  * fichiers d'un projet revenu entre-temps (fichier de projet repris) ne sont pas touchés.
  */
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync, lstatSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { quoteIdent } from '../../db/sqlite';
 import { removeQuietly } from '../../util/files';
@@ -53,8 +53,9 @@ function removeOne(s: WorkspaceSession, r: Pending): 'removed' | 'left' | 'none'
     return existsSync(abs) ? 'left' : 'removed';
   }
   const parts = r.path.split('/');
-  if (parts.some((p) => p === '' || p === '.' || p === '..') || !safeOnDisk(s.info.directory, parts)) return 'none';
+  if (parts.some((p) => p === '' || p === '.' || p === '..') ) return 'none';
   const abs = join(s.info.directory, ...parts);
+  if (!safeOnDisk(s.info.directory, parts)) return unreadable(abs) ? 'left' : 'none';
   if (r.kind === 'file') removeQuietly(abs);
   else {
     try {
@@ -64,6 +65,16 @@ function removeOne(s: WorkspaceSession, r: Pending): 'removed' | 'left' | 'none'
     }
   }
   return existsSync(abs) ? 'left' : 'removed';
+}
+
+/** Vrai si le chemin existe peut-être mais ne se lit pas maintenant (droits, disque) : à retenter, jamais à oublier. */
+function unreadable(abs: string): boolean {
+  try {
+    lstatSync(abs);
+    return false;
+  } catch (e) {
+    return !['ENOENT', 'ENOTDIR'].includes((e as NodeJS.ErrnoException).code ?? '');
+  }
 }
 
 /** Un contenu rangé n'est retiré que si aucune colonne d'empreinte ne le cite plus. */

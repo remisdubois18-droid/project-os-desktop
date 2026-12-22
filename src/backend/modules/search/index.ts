@@ -8,6 +8,7 @@
  */
 import type { SearchApi } from '../../../core/contracts/api';
 import type { SearchResult } from '../../../core/contracts/api/search';
+import { SEARCH_FILES_PORT, type SearchFiles } from '../../../core/search/port';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { shapeSearch } from './rank';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -30,6 +31,7 @@ export const searchModule: BackendModule = {
   createHandlers: createSearchHandlers,
   /** Index construit peu après l'ouverture, par lots qui cèdent la main : la première recherche n'attend pas sa construction. */
   onSessionOpen(session) {
+    session.service<SearchFiles>(SEARCH_FILES_PORT, (s) => ({ readAll: () => service(s).readAllFiles() }));
     setTimeout(() => {
       if (!session.isClosed) void service(session).warm();
     }, WARM_DELAY_MS).unref();

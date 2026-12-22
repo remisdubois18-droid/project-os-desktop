@@ -83,6 +83,15 @@ export function backupPort(ctx: ModuleContext, s: WorkspaceSession, ops: Operati
       return removed;
     },
 
+    discardSafetyCopy(fileName) {
+      if (safetyCopyDate(fileName) === null || !inside()) return;
+      try {
+        unlinkSync(join(dir, fileName));
+      } catch {
+        /* déjà partie, ou retenue : retirée avec les vieilles copies */
+      }
+    },
+
     encryptedExport: (input, content) =>
       ops.run('export', input.phase, async () => {
         const target = prepareExportTarget(input.destination, { workspaceDir: s.info.directory, overwrite: input.overwrite, what: input.what, example: input.example });

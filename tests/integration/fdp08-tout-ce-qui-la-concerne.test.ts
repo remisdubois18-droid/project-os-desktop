@@ -7,8 +7,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { TABLE_WORDS } from '../../src/backend/modules/people/everything-labels';
-import { scanTables } from '../../src/backend/modules/people/scan';
+import { STATION_ONLY_TABLES } from '../../src/backend/modules/backup/export';
+import { PRIVATE_TABLES, TABLE_WORDS } from '../../src/backend/modules/people/everything-labels';
+import { scanTables, UNSCANNED_TABLES } from '../../src/backend/modules/people/scan';
 import type { PersonTraces } from '../../src/core/people/everything';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -55,8 +56,7 @@ describe('FDP-08 : tout ce qui concerne une personne', () => {
     const m = (await app.call('meetings.schedule', { projectId: p.id, title: 'Comité', date: '2026-10-01' })).meeting;
     await app.call('meetings.addAgendaPoint', { meetingId: m.id, title: 'Point de H. Marchand' });
     await app.call('timesheets.setFor', { projectId: p.id, personId: id, entries: [{ itemId: a.id, day: '2026-11-16', quantity: 2 }] });
-    // Le texte des pièces est lu en tâche de fond : la première recherche la déclenche.
-    for (let i = 0; i < 50 && (await app.call('search.run', { query: 'chantier', kinds: ['file'] })).total === 0; i++) await new Promise((r) => setTimeout(r, 20));
+    // Une pièce qui la cite dans son texte seul est trouvée dès la première recherche de la session (son nom ne la cite pas).
 
     const rows = () => scanTables(db()).map((t) => [t.name, db().get<{ n: number }>(`SELECT COUNT(*) AS n FROM "${t.name}"`)!.n]);
     const before = rows();
@@ -74,6 +74,7 @@ describe('FDP-08 : tout ce qui concerne une personne', () => {
     has('Temps passé', /Jour : 16\/11\/2026 · Quantité : 2/);
     has('Fiche', /Hélène Marchand/);
     expect(found.some((t) => t.label.startsWith('Pièce jointe'))).toBe(true);
+    expect(r.missing).toEqual([]);
     expect(r.groups.some((g) => g.key === 'journal')).toBe(true);
     expect(found.some((t) => /Marchandise/.test(t.text))).toBe(false);
     expect(r.total).toBe(r.groups.reduce((n, g) => n + g.total, 0));
@@ -105,6 +106,25 @@ describe('FDP-08 : tout ce qui concerne une personne', () => {
 
     const e = db().get<{ data: string }>("SELECT data FROM events WHERE action = 'people.everything_exported'")!;
     expect(e.data).not.toMatch(/Marchand/);
+  });
+
+  it('une pièce qui ne peut pas être lue est dite, à l’écran et dans l’export', async () => {
+    const { a, id } = await setup();
+    await app.call('cardfile.add', { itemId: a.id, sourcePath: file('courrier.txt', 'Avis de Hélène Marchand') });
+    const rel = db().get<{ p: string }>('SELECT relative_path AS p FROM card_files')!.p;
+    writeFileSync(join(app.requireSession().info.directory, ...rel.split('/')), 'autre contenu');
+    const r = await app.call('people.everything', { id });
+    expect(r.missing).toEqual([expect.stringMatching(/^1 pièce jointe n’a pas pu être lue .*courrier\.txt\.$/)]);
+  });
+
+  it('le motif d’un gel, propre au poste, reste hors de l’export ; les deux listes de tables du poste sont d’accord', async () => {
+    const { p, id } = await setup();
+    await app.call('projects.close', { id: p.id, rev: (await app.call('projects.get', { id: p.id })).project.rev, kind: 'approved', comment: 'Fini' });
+    await app.call('retention.hold', { projectId: p.id, reason: 'Contentieux avec Hélène Marchand' });
+    const shown = flat(await app.call('people.everything', { id })).filter((t) => t.text.includes('Contentieux'));
+    expect(shown).toHaveLength(2);
+    expect(shown.every((t) => t.privateToStation)).toBe(true);
+    expect([...STATION_ONLY_TABLES].filter((t) => !PRIVATE_TABLES.has(t) && !UNSCANNED_TABLES.has(t))).toEqual([]);
   });
 
   it('un autre export chiffré n’est pas ouvert comme une demande d’accès ; une personne inconnue est refusée', async () => {

@@ -4,7 +4,7 @@
  * 2. deux projets clos il y a deux ans : la durée d'un an montre ce qu'elle toucherait **aujourd'hui**, s'enregistre en « signaler
  *    seulement » et n'efface rien ; « Mon travail » porte une ligne ;
  * 3. l'effacement s'active par un second geste : bandeau « Effacement annoncé » ; un projet gelé en sort ;
- * 4. à sept jours de l'échéance, le dernier rappel s'affiche ;
+ * 4. à sept jours de l'échéance, le dernier rappel s'affiche ; fermé, il revient pour un second projet, et n'est noté qu'affiché ;
  * 5. « Effacer maintenant » exige le nom tapé, fait la copie de sécurité puis efface ; le compte rendu et le Journal n'ont aucun nom ;
  * 6. « Tout ce qui la concerne » : la recherche d'une personne, son export chiffré, puis la page lisible rouverte.
  */
@@ -103,13 +103,27 @@ test('durées de conservation : annonce, gel, dernier rappel, effacement confirm
     await banner.getByRole('button', { name: 'Fermer' }).click();
     await expect(banner).toHaveCount(0);
 
-    // 4. À six jours de l'échéance : dernier rappel, malgré la fermeture précédente.
+    // 4. L'autre projet, dégelé cinq jours plus tard, partirait cinq jours après. À six jours de la première échéance : dernier rappel,
+    // malgré la fermeture précédente.
+    await advance(730 + 5);
+    const { projects } = await api<{ projects: { id: string; name: string }[] }>(page, 'retention.state');
+    const marsuId = projects.find((x) => x.name === 'Contentieux Marsu')!.id;
+    await api(page, 'retention.release', { projectId: marsuId });
     await advance(730 + 24);
-    await rubrique(page, 'Mon travail');
-    await rubrique(page, 'Durées de conservation');
     await page.reload();
+    await expect(banner).toContainText('Dernier rappel. 2 projets clos seront effacés à partir du');
+    const waiting = async () => (await api<{ projects: { reminder: boolean }[] }>(page, 'retention.state')).projects.some((x) => x.reminder);
+    await expect.poll(waiting).toBe(false);
+    await banner.getByRole('button', { name: 'Fermer' }).click();
+    await expect(banner).toHaveCount(0);
+    // Le second entre à son tour dans ses derniers jours : le bandeau revient ; un rappel n'est jamais noté sans être à l'écran.
+    await advance(730 + 29);
+    expect(await waiting()).toBe(true);
+    await api(page, 'projects.create', { name: 'Autre projet', code: 'AUT', methodKey: 'builtin.simple', fields: {} });
     await expect(banner).toContainText('Dernier rappel.');
-    await expect(page.getByTestId('retention-page').or(page.getByRole('navigation', { name: 'Parties de l’application' })).first()).toBeVisible();
+    await expect.poll(waiting).toBe(false);
+    await expect(banner).toBeVisible();
+    await api(page, 'retention.hold', { projectId: marsuId, reason: 'Contentieux en cours' });
 
     // 5. Effacer maintenant : nom tapé, copie de sécurité, compte rendu et Journal sans nom.
     await rubrique(page, 'Durées de conservation');

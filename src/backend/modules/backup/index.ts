@@ -42,7 +42,7 @@ import { emptySetAside, emptySetAsideSummary, setAsideContent } from '../../work
 import { formatBytesFr } from '../../../core/backup/errors';
 import { BEFORE_UPDATE_KEEP, deleteBeforeUpdateCopy, pruneBeforeUpdateCopies } from './auto-copies';
 import { backupPort } from './port';
-import { BACKUP_PORT, type BackupPort } from '../../../core/backup/port';
+import { BACKUP_PORT, safetyCopyDate, type BackupPort } from '../../../core/backup/port';
 
 function refuseInsideWorkspace(ctx: ModuleContext, target: string, what: string): void {
   // Règle commune (chemin réel : un lien vers l'espace ou un dossier nommé « ..x » dans l'espace, écart EC-32).
@@ -293,6 +293,8 @@ function checkDirectory(path: string, name: string | undefined): DirectoryCheck 
   return { synced, alternative: synced ? suggestLocalAlternative(path, name !== undefined ? { name } : {}) : null, deepFolder: deepFolderWarning(path, process.platform) };
 }
 
+const reasonOf = (fileName: string): AutomaticBackup['reason'] => (safetyCopyDate(fileName) === null ? 'update' : 'erasure');
+
 async function listAutomatic(s: WorkspaceSession, ctx: ModuleContext): Promise<AutomaticBackup[]> {
   const dir = autoDir(s.info.directory);
   if (!existsSync(dir)) return [];
@@ -308,6 +310,7 @@ async function listAutomatic(s: WorkspaceSession, ctx: ModuleContext): Promise<A
       const checked = await inspectArchive(path, knownMigrations(ctx), ctx.app.modules, undefined, { resolveKey }, (file, archived) => resolveWorkspaceKey(file, ctx.app.keys, path, undefined, archived).key);
       const m = checked.manifest;
       out.push({
+        reason: reasonOf(fileName),
         path,
         fileName,
         size: st.size,
@@ -328,6 +331,7 @@ async function listAutomatic(s: WorkspaceSession, ctx: ModuleContext): Promise<A
         encrypted = undefined;
       }
       out.push({
+        reason: reasonOf(fileName),
         path,
         fileName,
         size: st.size,
@@ -615,7 +619,7 @@ export const backupModule: BackendModule = {
               entityKind: 'workspace',
               entityId: s.info.id,
               action: 'backup.auto_deleted',
-              data: { fileName: r.fileName, size: r.size, summary: `Sauvegarde de sécurité d’avant mise à jour supprimée (${formatBytesFr(r.size)})` },
+              data: { fileName: r.fileName, size: r.size, summary: `Sauvegarde de sécurité d’avant ${reasonOf(r.fileName) === 'update' ? 'mise à jour' : 'effacement à l’échéance'} supprimée (${formatBytesFr(r.size)})` },
             }),
           );
         } catch (e) {

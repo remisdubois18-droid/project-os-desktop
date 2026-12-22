@@ -7,6 +7,7 @@
  * l'application est ouverte ; aucune tâche planifiée du système.
  */
 import type { RetentionApi } from '../../../core/contracts/api/retention';
+import { RETENTION_HOLDS_PORT, type RetentionHolds } from '../../../core/retention/port';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { retentionMigrations } from './migrations';
@@ -68,5 +69,8 @@ export const retentionModule: BackendModule = {
   id: 'retention',
   migrations: retentionMigrations,
   createHandlers: createRetentionHandlers,
+  onSessionOpen(session) {
+    session.service<RetentionHolds>(RETENTION_HOLDS_PORT, (s) => ({ reason: (id) => s.db.get<{ reason: string }>('SELECT reason FROM retention_holds WHERE project_id = ?', id)?.reason ?? null }));
+  },
   replication: { stationTables: ['retention_rule', 'retention_announcements', 'retention_holds', 'retention_reports'], uncapturedMethods: ['retention.*'] },
 };

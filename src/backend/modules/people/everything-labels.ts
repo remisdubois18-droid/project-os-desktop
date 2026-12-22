@@ -107,8 +107,22 @@ export const WHOLE_ROW: ReadonlySet<string> = new Set([
   'doc_review_reviewers',
 ]);
 
-/** Données propres à ce poste, gardées hors de tout export (D-260, D-299, F1B) : montrées à l'écran seulement. */
-export const PRIVATE_TABLES: ReadonlySet<string> = new Set(['meeting_private_notes', 'meeting_unsaved_copies', 'project_signers']);
+/**
+ * Données propres à ce poste, gardées hors de tout export (`STATION_ONLY_TABLES` de la sauvegarde ; D-260, D-299, F1B, FDP-09) : montrées à
+ * l'écran seulement. Les deux listes sont comparées par l'essai `fdp08-tout-ce-qui-la-concerne`.
+ */
+export const PRIVATE_TABLES: ReadonlySet<string> = new Set([
+  'meeting_private_notes',
+  'meeting_unsaved_copies',
+  'project_signers',
+  'document_origin_marks',
+  'template_origin_marks',
+  'trash_pending_files',
+  'retention_rule',
+  'retention_announcements',
+  'retention_holds',
+  'retention_reports',
+]);
 
 export const COLUMN_WORDS: Readonly<Record<string, string>> = {
   title: 'Titre',

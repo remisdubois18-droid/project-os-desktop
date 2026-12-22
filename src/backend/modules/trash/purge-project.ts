@@ -21,6 +21,7 @@ import { newId } from '../../../core/domain/ids';
 import { isProjectTrashed } from '../../../core/domain/project-trash';
 import type { ProjectPurgeResult, PurgedEventData } from '../../../core/trash';
 import type { ProjectEraseOptions } from '../../../core/trash/port';
+import { RETENTION_HOLDS_PORT, type RetentionHolds } from '../../../core/retention/port';
 import { quoteIdent } from '../../db/sqlite';
 import type { WorkspaceSession } from '../../workspace/session';
 import { pruneDamagedFiles } from '../../workspace/file-checks';
@@ -52,6 +53,8 @@ export function purgeProject(s: WorkspaceSession, modules: readonly BackendModul
   if (!isProjectTrashed(project)) throw new PosError('VALIDATION', PROJECT_NOT_TRASHED_MESSAGE);
   if (project.status !== 'active') throw new PosError('FORBIDDEN', PROJECT_NOT_ACTIVE_MESSAGE);
   s.projects.assertLentConfirmed(project);
+  const held = s.service<RetentionHolds>(RETENTION_HOLDS_PORT, () => ({ reason: () => null })).reason(projectId);
+  if (held !== null) throw new PosError('FORBIDDEN', `Ce projet est gelé (motif : ${held}) : dégelez-le dans « Durées de conservation » avant de l’effacer. Rien n’a été effacé.`);
   if (confirmName.trim() !== project.name.trim()) throw new PosError('VALIDATION', PROJECT_NAME_MISMATCH_MESSAGE);
   return eraseProject(s, modules, projectId, { summary: PROJECT_PURGE_SUMMARY });
 }
@@ -158,7 +161,7 @@ function eraseProject(s: WorkspaceSession, modules: readonly BackendModule[], pr
         ...objectDirs.filter(({ dir, id }) => /^[A-Za-z0-9_-]+$/.test(id) && /^[a-z0-9][a-z0-9_-]*(\/[a-z0-9][a-z0-9_-]*)*$/.test(dir)).map(({ dir, id }) => ({ kind: 'dir' as const, path: `files/${dir}/${id}` })),
         ...[...contents].filter((sha) => /^[0-9a-f]{64}$/.test(sha)).map((path) => ({ kind: 'content' as const, path })),
       ]);
-      const extra = options.afterRows?.() ?? {};
+      const extra = options.afterRows?.(purgeId) ?? {};
       forgetChainCheck(s.db); // contenus déjà vérifiés remplacés par le jeton (D-397)
       s.record({
         projectId: null,

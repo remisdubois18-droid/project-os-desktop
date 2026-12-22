@@ -157,8 +157,15 @@ describe('effacement à l’échéance', () => {
 
     at('2025-04-10');
     await runRetentionTick(app);
+    // Horloge avancée d'un an par erreur, le temps de quelques passages : la copie de rattrapage reste.
+    at('2026-04-10');
+    await runRetentionTick(app);
+    await runRetentionTick(app);
     expect(copies()).toHaveLength(1);
     at('2025-04-12');
+    await runRetentionTick(app);
+    expect(copies()).toHaveLength(1);
+    at('2025-04-13');
     await runRetentionTick(app);
     expect(copies()).toHaveLength(0);
   });
@@ -202,6 +209,28 @@ describe('effacement à l’échéance', () => {
     expect(db().get<{ data: string }>("SELECT data FROM events WHERE action = 'retention.held'")!.data).toContain('Contentieux en cours');
     await app.call('retention.release', { projectId: p.id });
     expect(await view(p.id)).toMatchObject({ eraseOn: '2025-04-11', reminder: false });
+  });
+
+  it('projet gelé puis rouvert et supprimé : l’effacement à la main est refusé tant qu’il n’est pas dégelé', async () => {
+    const p = await closedProject('Ancien');
+    await app.call('retention.hold', { projectId: p.id, reason: 'Contentieux' });
+    const rev = async () => (await app.call('projects.get', { id: p.id })).project.rev;
+    await app.call('projects.reopen', { id: p.id, rev: await rev(), reason: 'Reprise' });
+    await app.call('projects.delete', { id: p.id, rev: await rev() });
+    await expect(app.call('trash.purgeProject', { projectId: p.id, confirmName: 'Ancien' })).rejects.toThrow(/gelé \(motif : Contentieux\)/);
+    expect(await view(p.id)).toMatchObject({ status: 'active', block: 'held', due: false });
+    await app.call('retention.release', { projectId: p.id });
+    expect((await state()).projects).toEqual([]);
+    await app.call('trash.purgeProject', { projectId: p.id, confirmName: 'Ancien' });
+    expect(exists(p.id)).toBe(false);
+  });
+
+  it('une copie d’avant effacement est dite telle dans la liste des sauvegardes automatiques', async () => {
+    await closedProject('Ancien');
+    await activate();
+    await remindAndReach();
+    await runRetentionTick(app);
+    expect((await app.call('backup.listAutomatic')).map((b) => [b.reason, b.valid])).toEqual([['erasure', true]]);
   });
 
   it('projet prêté : jamais annoncé ni effacé', async () => {
@@ -302,8 +331,8 @@ describe('effacement empêché ou interrompu', () => {
     port.eraseClosedProject = (id, o) =>
       real(id, {
         ...o,
-        afterRows: () => {
-          const extra = o.afterRows!();
+        afterRows: (purgeId) => {
+          const extra = o.afterRows!(purgeId);
           if (id === a.id) throw new Error('panne simulée');
           return extra;
         },
@@ -341,6 +370,74 @@ describe('effacement empêché ou interrompu', () => {
     expect(db().get<{ n: number }>('SELECT COUNT(*) AS n FROM trash_pending_files')!.n).toBe(0);
   });
 
+  it('incident après la validation : le projet est effacé, la copie de sécurité reste', async () => {
+    const p = await closedProject('Ancien');
+    await activate();
+    await remindAndReach();
+    const port = app.requireSession().service<TrashPort>(TRASH_PORT, () => {
+      throw new Error('absent');
+    });
+    const real = port.eraseClosedProject;
+    port.eraseClosedProject = (id, o) => {
+      real(id, o);
+      throw new Error('panne après la validation');
+    };
+    expect(await runRetentionTick(app)).toBe('blocked');
+    expect(exists(p.id)).toBe(false);
+    expect(copies()).toHaveLength(1);
+  });
+
+  it('capacité réglée à la main : la fiche part quand même, et la ligne du Journal qui la nommait perd son contenu', async () => {
+    const p = await closedProject('Ancien', 'Zoé Lambert');
+    const zoe = (await app.call('people.list')).people.find((x) => x.name === 'Zoé Lambert')!;
+    await app.call('resources.setCapacity', { personId: zoe.id, unit: 'jours', period: 'week', capacity: 4 });
+    await activate();
+    await remindAndReach();
+    expect(await runRetentionTick(app)).toBe('erased');
+    expect(exists(p.id)).toBe(false);
+    expect((await app.call('people.list')).people).toEqual([]);
+    expect(db().get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE instr(data, 'Lambert') > 0")!.n).toBe(0);
+    expect(db().get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'resource_capacity'")!.n).toBe(1);
+    expect(integrity()).toMatchObject({ altered: 0, unchained: 0 });
+    expect((await app.call('backup.auditIntegrity')).ok).toBe(true);
+  });
+
+  it('fiche citée « NOM Prénom » dans un projet en cours : elle reste', async () => {
+    await closedProject('Ancien', 'Marie Le Goff');
+    const open = await app.call('projects.create', { name: 'En cours', methodKey: 'exemple.simple_pilotage' });
+    await app.call('items.create', { projectId: open.id, typeKey: 'action', title: 'Voir LE GOFF Marie' });
+    await activate();
+    await remindAndReach();
+    expect(await runRetentionTick(app)).toBe('erased');
+    expect((await app.call('people.list')).people.map((x) => x.name)).toEqual(['Marie Le Goff']);
+  });
+
+  it('fichiers à retirer illisibles : l’espace s’ouvre quand même', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    db().run("INSERT INTO trash_pending_files (purge_id, erased_id, kind, path) VALUES ('arret', 'x', 'file', 'files/cards/absent')");
+    db().exec("CREATE TRIGGER essai_panne BEFORE DELETE ON trash_pending_files BEGIN SELECT RAISE(ABORT, 'panne simulée'); END");
+    await app.call('workspace.close');
+    await app.call('workspace.open', { directory: dir });
+    expect(log.mock.calls.some((c) => String(c[0]).startsWith('[trash]'))).toBe(true);
+  });
+
+  it('lot ouvert pendant la copie : rien ne part, la copie inutile est retirée, le passage suivant reprend', async () => {
+    const p = await closedProject('Ancien');
+    await activate();
+    await remindAndReach();
+    for (let i = 0; i < 2; i++) {
+      const passing = runRetentionTick(app);
+      app.requireSession().beginBatch();
+      expect(await passing).toBe('idle');
+      app.requireSession().abortBatch();
+      expect(exists(p.id)).toBe(true);
+      expect(copies()).toHaveLength(0);
+    }
+    expect((await state()).blocked).toBeNull();
+    expect(await runRetentionTick(app)).toBe('erased');
+    expect(copies()).toHaveLength(1);
+  });
+
   it('jamais pendant un lot ouvert', async () => {
     const p = await closedProject('Ancien');
     await activate();
@@ -358,7 +455,9 @@ describe('effacement empêché ou interrompu', () => {
     const rev = (await app.call('projects.get', { id: p.id })).project.rev;
     const passing = runRetentionTick(app);
     await app.call('projects.reopen', { id: p.id, rev, reason: 'Reprise' });
-    await passing;
+    // Aucun projet effacé, et la copie (réussie, puis inutile) est retirée.
+    expect(await passing).toBe('idle');
+    expect(copies()).toHaveLength(0);
     expect(exists(p.id)).toBe(true);
   });
 });
