@@ -2,7 +2,7 @@
  * Compte rendu (UC-32) : brouillon généré par sections selon le type de réunion, corrigeable,
  * publié en version figée ; une correction publiée crée une nouvelle version motivée.
  */
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import type { MeetingDetail, MinutesDraft, MinutesRegenerationConflictDetail, MinutesVersion } from '../../../core/contracts/api/meetings';
 import { isMinutesTemplate } from '../../../core/documents/minutes-sources';
 import { changedSections, editableBody, SECTION_PLACEHOLDERS, storedBody } from '../../../core/meetings/minutes';
@@ -20,13 +20,16 @@ import { useRunner } from '../../components/use-runner';
 
 const CHANGE_LABELS = { modified: 'modifiée', added: 'ajoutée', removed: 'retirée' } as const;
 
+/** Texte comme il est enregistré : sans blancs à la fin. */
+const tidy = (body: string) => body.replace(/\s+$/u, '');
+
 /** Corrections non enregistrées retrouvées pour ce brouillon (copie de secours dans la base chiffrée de l'espace, SAP-01). */
 export async function recoveredBodies(key: string, draft: MinutesDraft): Promise<{ copy: LocalCopy; bodies: Record<string, string> } | null> {
   const copy = await readRecoveryCopy(key);
   if (!copy) return null;
   try {
     const bodies = JSON.parse(copy.value) as Record<string, string>;
-    const useful = Object.entries(bodies).filter(([k, v]) => typeof v === 'string' && draft.sections.some((s) => s.key === k && s.body !== v));
+    const useful = Object.entries(bodies).filter(([k, v]) => typeof v === 'string' && draft.sections.some((s) => s.key === k && tidy(s.body) !== tidy(v)));
     if (useful.length === 0) {
       dropStoredCopy(key);
       return null;
@@ -38,14 +41,35 @@ export async function recoveredBodies(key: string, draft: MinutesDraft): Promise
   }
 }
 
+/** Saisie en cours, gardée quand l'éditeur est remonté : textes à l'écran pour la révision `rev`, champ qui a le curseur. */
+interface Typing {
+  rev: number;
+  bodies: Record<string, string>;
+  field: { id: string; start: number | null; end: number | null; scroll: number } | null;
+}
+
 /**
- * `reason` (motif de la correction) est tenu par `MinutesPanel` : l'éditeur est remonté à chaque révision du brouillon
- * (`key`), et un motif saisi pendant l'enregistrement des corrections était perdu (recette Windows du 2026-12-16).
+ * L'éditeur est remonté à chaque révision du brouillon (`key`). `MinutesPanel` tient donc ce qui doit survivre à un enregistrement fait
+ * sans cesser d'écrire (Ctrl+S) : `reason`, le motif de la correction (recette Windows du 2026-12-16), et `typing` (celle du 2026-12-22).
  */
-function DraftEditor({ detail, draft, reason, setReason }: { detail: MeetingDetail; draft: MinutesDraft; reason: string; setReason: Dispatch<SetStateAction<string>> }) {
+function DraftEditor({
+  detail,
+  draft,
+  reason,
+  setReason,
+  typing,
+}: {
+  detail: MeetingDetail;
+  draft: MinutesDraft;
+  reason: string;
+  setReason: Dispatch<SetStateAction<string>>;
+  typing: RefObject<Typing>;
+}) {
   const meetingId = detail.meeting.id;
   const localKey = `minutes:${meetingId}`;
-  const [bodies, setBodiesState] = useState<Record<string, string>>({});
+  const [bodies, setBodiesState] = useState<Record<string, string>>(() => (typing.current.rev === draft.rev ? typing.current.bodies : {}));
+  // Textes déjà enregistrés d'ici, en attendant que la nouvelle révision du brouillon arrive.
+  const [sent, setSent] = useState<Record<string, string>>({});
   const [recovered, setRecovered] = useState<{ copy: LocalCopy; bodies: Record<string, string> } | null>(null);
   const [confirmRegen, setConfirmRegen] = useState(false);
   // Mandat D-288, suites-cr (relance 1) : reprendre l'état d'aujourd'hui des éléments liés en régénérant (choix explicite).
@@ -66,13 +90,41 @@ function DraftEditor({ detail, draft, reason, setReason }: { detail: MeetingDeta
       restoreFocus(regenButton.current);
     }
   }, [conflicts]);
+  const root = useRef<HTMLElement>(null);
+  // Le curseur revient dans le champ où la personne écrivait, avant l'affichage : aucune touche ne tombe à côté.
+  useLayoutEffect(() => {
+    const here = root.current;
+    const kept = typing.current;
+    const { field } = kept;
+    kept.field = null;
+    const target = field && here?.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#${CSS.escape(field.id)}`);
+    if (target) {
+      target.focus();
+      target.setSelectionRange(field.start, field.end);
+      target.scrollTop = field.scroll;
+    }
+    return () => {
+      const active = document.activeElement;
+      if ((active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement) && active.type.startsWith('text') && active.id && here?.contains(active))
+        kept.field = { id: active.id, start: active.selectionStart, end: active.selectionEnd, scroll: active.scrollTop };
+    };
+  }, [typing]);
+  /** Copie de secours de ce qui n'est pas enregistré ; `saved` : textes enregistrés depuis cette révision. */
+  const keepCopy = (typed: Record<string, string>, saved: Record<string, string>) => {
+    const pending = Object.fromEntries(Object.entries(typed).filter(([k, v]) => tidy(saved[k] ?? draft.sections.find((s) => s.key === k)?.body ?? '') !== tidy(v)));
+    if (Object.keys(pending).length) writeRecoveryCopy(localKey, JSON.stringify(pending));
+    else void clearRecoveryCopy(localKey);
+  };
   // Copie de secours lue à l'ouverture du brouillon (l'éditeur est remonté à chaque révision : `draft` est fixe ici) ;
   // une copie en attente part tout de suite quand l'éditeur est quitté.
   useEffect(() => {
     let live = true;
-    void recoveredBodies(localKey, draft).then((r) => {
-      if (live) setRecovered(r);
-    });
+    // La saisie reprise de l'éditeur précédent est déjà à l'écran : rien à proposer de rétablir.
+    if (Object.keys(bodies).length > 0) keepCopy(bodies, {});
+    else
+      void recoveredBodies(localKey, draft).then((r) => {
+        if (live) setRecovered(r);
+      });
     return () => {
       live = false;
       flushRecoveryCopy(localKey);
@@ -82,26 +134,32 @@ function DraftEditor({ detail, draft, reason, setReason }: { detail: MeetingDeta
   const toast = useToast();
   const { run, error, busy } = useRunner();
   const editable = detail.editable.content;
-  const body = (key: string) => bodies[key] ?? draft.sections.find((s) => s.key === key)?.body ?? '';
-  const changed = draft.sections.filter((s) => bodies[s.key] !== undefined && bodies[s.key] !== s.body);
+  const body = (key: string) => bodies[key] ?? sent[key] ?? draft.sections.find((s) => s.key === key)?.body ?? '';
+  const changed = draft.sections.filter((s) => bodies[s.key] !== undefined && tidy(bodies[s.key]!) !== tidy(sent[s.key] ?? s.body));
   const last = detail.minutesVersions.at(-1);
   const nextVersion = (last?.version ?? 0) + 1;
   const isCorrection = !!last;
-  const current = draft.sections.map((s) => ({ ...s, body: body(s.key).replace(/\s+$/u, '') }));
+  const current = draft.sections.map((s) => ({ ...s, body: tidy(body(s.key)) }));
   const diff = changedSections(last?.sections, current);
   const nothingToPublish = isCorrection && diff.length === 0;
 
+  /** Révision que l'enregistrement complète : celle du brouillon, ou celle du dernier enregistrement si elle n'est pas encore arrivée. */
+  const rev = () => Math.max(typing.current.rev, draft.rev);
   const setBodies = (next: Record<string, string>) => {
+    typing.current.rev = rev();
+    typing.current.bodies = next;
     setBodiesState(next);
-    const pending = Object.fromEntries(Object.entries(next).filter(([k, v]) => draft.sections.find((s) => s.key === k)?.body !== v));
-    if (Object.keys(pending).length) writeRecoveryCopy(localKey, JSON.stringify(pending));
-    else void clearRecoveryCopy(localKey);
+    keepCopy(next, sent);
   };
   const save = async () => {
-    const r = await run(() => call('meetings.saveMinutesDraft', { meetingId, rev: draft.rev, sections: changed.map((s) => ({ key: s.key, body: bodies[s.key]! })) }), 'Corrections enregistrées');
+    const sections = changed.map((s) => ({ key: s.key, body: bodies[s.key]! }));
+    const r = await run(() => call('meetings.saveMinutesDraft', { meetingId, rev: rev(), sections }), 'Corrections enregistrées');
     if (r) {
-      void clearRecoveryCopy(localKey);
-      setBodiesState({});
+      // Les textes restent à l'écran : ce qui a été tapé pendant l'envoi n'est pas enregistré et suit dans l'éditeur de la nouvelle révision.
+      const saved = { ...sent, ...Object.fromEntries(sections.map((s) => [s.key, s.body])) };
+      typing.current.rev = r.rev;
+      setSent(saved);
+      keepCopy(typing.current.bodies, saved);
     }
     return r;
   };
@@ -110,7 +168,7 @@ function DraftEditor({ detail, draft, reason, setReason }: { detail: MeetingDeta
   const regenerate = async (resolutions?: RegenerateResolution[]) => {
     if (unsavedForRegen) return; // corrections non enregistrées ou retrouvées : « Enregistrez d'abord vos corrections »
     let found: { rev: number; sections: MinutesRegenerationConflictDetail[] } | null = null;
-    const expectedRev = conflicts?.rev ?? draft.rev;
+    const expectedRev = conflicts?.rev ?? rev();
     const r = await run(async () => {
       try {
         return await call('meetings.generateMinutes', { meetingId, expectedRev, ...(resolutions ? { resolutions } : {}), ...(todayState && draft.dayState ? { todayState: true as const } : {}) });
@@ -129,8 +187,7 @@ function DraftEditor({ detail, draft, reason, setReason }: { detail: MeetingDeta
       return;
     }
     if (r) {
-      void clearRecoveryCopy(localKey);
-      setBodiesState({});
+      // Rien à enregistrer au départ (contrôlé plus haut) : ce qui a été tapé pendant la génération reste dans la copie de secours, proposée ensuite.
       setConflicts(null);
       const summary = r.regeneration ? regenerationSummary(r.regeneration) : null;
       rememberRegenerationSummary(meetingId, r.rev, summary, conflicts !== null);
@@ -147,7 +204,7 @@ function DraftEditor({ detail, draft, reason, setReason }: { detail: MeetingDeta
   };
 
   return (
-    <section className="meetings-block" aria-labelledby="meetings-draft-h">
+    <section className="meetings-block" aria-labelledby="meetings-draft-h" ref={root}>
       <h3 id="meetings-draft-h">Brouillon</h3>
       <p className="small muted">
         Généré le {formatDateTime(draft.generatedAt)} ; dernière modification par {draft.updatedBy} le {formatDateTime(draft.updatedAt)}. {' '}
@@ -437,6 +494,7 @@ function VersionExport({ detail, version }: { detail: MeetingDetail; version: Mi
 export function MinutesPanel({ detail: loaded }: { detail: MeetingDetail }) {
   const { run, error, busy } = useRunner();
   const [reason, setReason] = useState('');
+  const typing = useRef<Typing>({ rev: 0, bodies: {}, field: null });
   // Le choix du compte rendu et les repères sont propres au poste et sans événement : après un changement, le bandeau
   // « Données modifiées » est relu ici (même révision de brouillon seulement).
   const [stamp, setStamp] = useState(0);
@@ -454,7 +512,7 @@ export function MinutesPanel({ detail: loaded }: { detail: MeetingDetail }) {
       <MinutesProcessing detail={detail} />
       <MinutesMode detail={detail} onChanged={() => setStamp((n) => n + 1)} />
       {draft ? (
-        <DraftEditor key={`${draft.rev}`} detail={detail} draft={draft} reason={reason} setReason={setReason} />
+        <DraftEditor key={`${draft.rev}`} detail={detail} draft={draft} reason={reason} setReason={setReason} typing={typing} />
       ) : (
         <EmptyState
           title="Compte rendu pas encore commencé"

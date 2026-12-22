@@ -476,6 +476,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   déjà effacé : le message le dit et indique où est la copie.
 - Espace repris par un autre poste, puis refermé là-bas : le premier poste n’y écrit plus rien avant de l’avoir fermé et
   rouvert, et le dit. Ses sauvegardes programmées s’arrêtent aussi. Une coupure du réseau n’écarte personne.
+- Compte rendu : ce que vous tapez juste après avoir enregistré (Ctrl + S) n’est plus perdu, et le curseur reste où vous écriviez.
 - Compte rendu : la note d’un point marqué incertain y figure toujours. Avec certains types de réunion, elle manquait sans
   avertissement ; régénérez un brouillon préparé avant cette version. Les comptes rendus déjà validés ne changent pas.
 - Changer un projet de version de méthode : quand un statut disparaît, vous choisissez son remplaçant ; l’application ne
