@@ -8,3 +8,13 @@
   margin-block: 0;
   min-width: 0;
 }
+
+/* Bandeaux en tête d'écran, alignés sur ceux de la sauvegarde. */
+.retention-banner {
+  margin: 16px 36px 0;
+}
+@media (max-width: 720px) {
+  .retention-banner {
+    margin: 12px 12px 0;
+  }
+}

@@ -11,10 +11,10 @@ import type { RetentionReport } from '../../../core/contracts/api/retention';
 import { formatDateFr } from '../../../core/domain/dates';
 import { call } from '../../api/client';
 import { retentionSentence, RETENTION_SECTION_KEY, useRetentionState } from '../../components/RetentionReminder';
-import { ErasedCopiesNotice } from '../../components/erased-copies';
 import { plural } from '../../components/text';
 import { Button } from '../../components/ui';
 import { NavigationContext } from '../../shell/navigation';
+import './retention.css';
 
 /** Annonces déjà fermées pendant ce lancement. */
 const dismissed = new Set<string>();
@@ -54,20 +54,20 @@ export function RetentionBanner() {
   return (
     <>
       {data.report && (
-        <>
-          <div className="banner banner-info" role="status" data-testid="retention-report">
-            <div>{reportSentence(data.report)}</div>
-            <div className="input-row">
-              <Button size="sm" onClick={() => void call('retention.reportSeen').then(reload)}>
-                J’ai lu
-              </Button>
-            </div>
+        <div className="banner banner-info retention-banner" role="status" data-testid="retention-report">
+          <div>{reportSentence(data.report)}</div>
+          <div className="input-row">
+            <Button size="sm" onClick={() => void call('retention.reportSeen').then(reload)}>
+              J’ai lu
+            </Button>
+            <Button size="sm" variant="ghost" onClick={open}>
+              Et les sauvegardes ?
+            </Button>
           </div>
-          <ErasedCopiesNotice at={data.report.at} />
-        </>
+        </div>
       )}
       {data.blocked && (
-        <div className="banner banner-warning" role="status" data-testid="retention-blocked">
+        <div className="banner banner-warning retention-banner" role="status" data-testid="retention-blocked">
           <div>
             <strong>L’effacement à l’échéance n’a pas eu lieu.</strong> {data.blocked.message}
           </div>
@@ -79,7 +79,7 @@ export function RetentionBanner() {
         </div>
       )}
       {text !== null && (
-        <div className={`banner ${last ? 'banner-warning' : 'banner-info'}`} role="status" data-testid="retention-banner">
+        <div className={`banner ${last ? 'banner-warning' : 'banner-info'} retention-banner`} role="status" data-testid="retention-banner">
           <div>
             <strong>{last ? 'Dernier rappel.' : 'Effacement annoncé.'}</strong> {text} Vous pouvez encore les exporter ou les geler.
           </div>
