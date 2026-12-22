@@ -1,14 +1,16 @@
+@layer ecrans {
 /* Panneau « Reprendre depuis » de la fenêtre de génération (B3) — classes préfixées « reuse- ». */
 .reuse-panel { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin: 12px 0; display: grid; gap: 8px; }
-.reuse-panel h3 { margin: 0; font-size: 1rem; }
+.reuse-panel h3 { margin: 0; font-size: var(--size-body); }
 .reuse-summary { margin: 0; }
-.reuse-group { margin: 0; font-weight: 600; }
+.reuse-group { margin: 0; font-weight: var(--weight-strong); }
 .reuse-table { width: 100%; border-collapse: collapse; }
 .reuse-table th, .reuse-table td { text-align: left; vertical-align: top; padding: 4px 6px; border-bottom: 1px solid var(--border); overflow-wrap: break-word; }
 .reuse-table th:first-child, .reuse-table td:first-child { min-width: 8.5rem; }
-.reuse-state { white-space: nowrap; font-weight: 600; }
-.reuse-state-will { color: var(--success, #1a7f37); }
+.reuse-state { white-space: nowrap; font-weight: var(--weight-strong); }
+.reuse-state-will { color: var(--success); }
 .reuse-state-cannot, .reuse-state-missing { color: var(--text-2); }
-.reuse-state-differs { color: var(--warning, #9a6700); }
+.reuse-state-differs { color: var(--warning); }
 .reuse-note { margin: 2px 0 0; }
 .reuse-reminder { margin: 0; }
+}

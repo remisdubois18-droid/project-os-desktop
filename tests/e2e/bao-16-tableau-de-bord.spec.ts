@@ -139,8 +139,8 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; compte sans
   const after = text.text.slice(text.text.indexOf('Graphique du budget'));
   expect(after.match(/1\s500,00 €/g)?.length ?? 0).toBe(2);
   expect(after.match(/Montant prévu/g)?.length ?? 0).toBe(2);
-  // La barre « Montant prévu » est dessinée dans la couleur de la palette du noyau (`--chart-planned`, #2b5797).
-  expect(await pdfFillColors(pdf)).toContain('#2b5797');
+  // La barre « Montant prévu » est dessinée dans la couleur de la palette du noyau (`--chart-planned`, #4f46e5).
+  expect(await pdfFillColors(pdf)).toContain('#4f46e5');
   await dialog.locator('[data-export-close="dashboard"]').click();
   await expect(dialog).toBeHidden();
 

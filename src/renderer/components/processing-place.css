@@ -1,4 +1,6 @@
+@layer ecrans {
 /* Lieu du traitement d'une connexion (FDP-07) : hors UE sans adéquation ou adresse inconnue, bordure d'alerte. */
 .providers-processing { display: grid; gap: 2px; border-left: 3px solid var(--border); padding-left: 8px; }
 .providers-processing p { margin: 0; }
 .providers-processing-warn { border-left-color: var(--warning-border); }
+}

@@ -34,8 +34,8 @@ describe('groupe « Cases en retard »', () => {
     expect(html).toContain('data-board-group="cases"');
     expect(html).toContain('data-board-ref="C-1"');
     expect(html).toContain('Préparer la réunion');
-    expect(html).toContain('2 cases en retard (la plus ancienne : 20 octobre 2026)');
-    expect(html).toContain('1 case en retard (la plus ancienne : 1 novembre 2026)');
+    expect(html).toContain('2 cases en retard (la plus ancienne : 20/10/2026)');
+    expect(html).toContain('1 case en retard (la plus ancienne : 01/11/2026)');
   });
 
   it('n’écrit ni data-group ni data-reminder-ref, et ne remplace pas « Rien à signaler » quand il y a une ligne', () => {

@@ -1,7 +1,7 @@
 /**
  * UI-SOMBRE — thème de l'interface : « Clair », « Sombre » ou « Comme le système ». Le choix est gardé **par poste**
  * (stockage local du navigateur de l'application, jamais dans l'espace de travail ni sur un serveur) et appliqué à la
- * racine du document par l'attribut `data-theme` (`light` | `dark`) ; toutes les couleurs sont des variables de `styles.css`.
+ * racine du document par l'attribut `data-theme` (`light` | `dark`) ; toutes les couleurs sont des variables de `jetons.css`.
  * Sans choix enregistré, « Clair » s'applique : l'interface reste telle qu'avant.
  * Limite : le thème est posé au démarrage du rendu ; la fenêtre native a un fond clair fixe (`src/main/main.ts`), donc un bref instant clair
  * peut précéder le thème sombre (demande au coordinateur : fond de fenêtre selon le choix du poste).

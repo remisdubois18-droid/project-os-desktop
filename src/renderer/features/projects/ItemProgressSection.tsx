@@ -27,7 +27,7 @@ export function showsProgress(def: MethodDefinition, item: Item): boolean {
   return planningSpan(def, item) !== null || !isEmptyProgress(progressOf(item));
 }
 
-/** Texte de l'avancement saisi : « 40 %, commencée le 12 janvier 2026 ». */
+/** Texte de l'avancement saisi : « 40 %, commencée le 12/01/2026 ». */
 export function progressSummary(p: ActualProgress): string {
   if (isEmptyProgress(p)) return PROGRESS_SECTION_NONE;
   return [`${p.percentComplete} %`, p.actualStart ? `commencée le ${formatDateFr(p.actualStart)}` : null, p.actualEnd ? `finie le ${formatDateFr(p.actualEnd)}` : null].filter(Boolean).join(', ') + '.';
