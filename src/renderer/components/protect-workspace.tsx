@@ -59,7 +59,7 @@ export function ProtectWorkspacePrompt({
         {PROTECTED_SCOPE} {UNPROTECTED_FILES}
       </p>
       <form onSubmit={submit}>
-        <FormField label="Nouveau mot de passe de l’espace" htmlFor={`${id}-1`} required hint="Notez-le en lieu sûr : sans lui, aucune récupération n’est possible.">
+        <FormField label="Nouveau mot de passe de l’espace" htmlFor={`${id}-1`} required hint="Notez-le en lieu sûr : personne ne pourra le retrouver.">
           <input id={`${id}-1`} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={WORKSPACE_PASSWORD_MIN} />
         </FormField>
         <PasswordStrength value={password} />

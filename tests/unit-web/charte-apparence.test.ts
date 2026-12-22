@@ -101,8 +101,8 @@ describe('charte — texte (ERG-13, DSA-06)', () => {
       for (const m of css.matchAll(/(?:^|[\s;{])(font-size|font-weight|font)\s*:\s*([^;}]+)/g)) {
         const value = m[2]!.trim();
         const allowed = value === 'inherit' || /^var\(--(size|weight)-\w+\)$/.test(value)
-          // Page imprimée : en points. Losange d'un jalon : texte masqué par une taille nulle, lu par l'infobulle.
-          || (f === 'components/print/print.css' && /^\d+pt(?: !important)?$/.test(value))
+          // Page imprimée et feuille de la clé de secours : en points. Losange d'un jalon : texte masqué par une taille nulle, lu par l'infobulle.
+          || (['components/print/print.css', 'components/recovery/recovery.css'].includes(f) && /^\d+pt(?: !important)?$/.test(value))
           // Base des cinq tailles, en rem : la seule taille en pixels (le réglage « Taille du texte » la remplace).
           || (f === 'styles.css' && value === '14px') || (f === 'accessibilite.css' && /^1[68]px$/.test(value))
           || (f === 'features/projects/milestones/milestones.css' && value === '0');
