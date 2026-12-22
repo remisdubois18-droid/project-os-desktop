@@ -23,8 +23,9 @@
  * demander confirmation à l'écran plutôt que d'arrêter en silence (renommage du poste, deux postes issus d'une même image).
  * `renameWithRetrySync` vient d'`archive.ts` (même module, déjà chargé par le module) plutôt que d'une seconde copie.
  *
- * Règle de format : tout champ ajouté à une entrée ou au fichier fait passer `version` à 2 (une version 1 lira alors le
- * fichier en lecture seule au lieu de le réécrire sans ce champ).
+ * Règle de format : tout champ ajouté à une entrée ou au fichier fait passer `version` au numéro suivant (un logiciel plus
+ * ancien lira alors le fichier en lecture seule au lieu de le réécrire sans ce champ). Version 2 : `lateSlotAt` (V-04). Elle
+ * n'est écrite que pendant qu'un retard est en attente ; sinon le fichier reste en version 1, relu par tout logiciel.
  */
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -37,7 +38,9 @@ import { renameWithRetrySync } from './archive';
 
 export const SCHEDULE_DIR = 'backup';
 export const SCHEDULE_FILE = 'programmation.json';
-export const SCHEDULE_FORMAT_VERSION = 1;
+export const SCHEDULE_FORMAT_VERSION = 2;
+/** Version écrite quand aucune entrée n'emploie de champ ajouté depuis. */
+const BASE_FORMAT_VERSION = 1;
 
 /** Heure locale « HH:MM » (00:00 à 23:59). */
 export const HHMM = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
@@ -94,6 +97,11 @@ const entrySchema = z.strictObject({
   /** `null` : tout garder (R-14, par défaut). */
   keep: z.number().int().min(1).max(99).nullable(),
   configuredAt: isoDate,
+  /**
+   * Échéance déjà en retard quand le réglage a été enregistré (V-04, audit du 21/12/2026) : elle reste due malgré le nouveau
+   * réglage. Absente sans retard ; retirée par la première sauvegarde réussie ou annulée par la personne.
+   */
+  lateSlotAt: isoDate.optional(),
   lastSuccessAt: isoDate.nullable(),
   lastAttemptAt: isoDate.nullable(),
   lastError: z.strictObject({ kind: z.enum(SCHEDULE_FAILURE_KINDS), message: z.string().min(1).max(2000), at: isoDate }).nullable(),
@@ -113,7 +121,7 @@ const unreadableSchema = z.strictObject({
 export type ScheduleUnreadable = z.infer<typeof unreadableSchema>;
 
 const fileSchema = z.strictObject({
-  version: z.literal(SCHEDULE_FORMAT_VERSION),
+  version: z.union([z.literal(BASE_FORMAT_VERSION), z.literal(SCHEDULE_FORMAT_VERSION)]),
   /** Entrées brutes, validées une à une (une entrée invalide ne fait pas perdre les autres). */
   workspaces: z.record(z.string(), z.unknown()),
   unreadable: unreadableSchema.nullable().optional(),
@@ -135,7 +143,7 @@ export interface ScheduleRead {
 }
 
 /** Champs d'état qu'un passage programmé met à jour ; les champs du réglage ne changent qu'au réglage (`set`). */
-export type ScheduleState = Pick<ScheduleEntry, 'lastSuccessAt' | 'lastAttemptAt' | 'lastError' | 'failureStreak' | 'pendingReservation' | 'files'>;
+export type ScheduleState = Pick<ScheduleEntry, 'lateSlotAt' | 'lastSuccessAt' | 'lastAttemptAt' | 'lastError' | 'failureStreak' | 'pendingReservation' | 'files'>;
 
 /** Clé du mot de passe de la sauvegarde programmée dans la vue du coffre du module (`backup/…`, `KEY_PATTERN`). */
 export const schedulePasswordKey = (workspaceId: string) => `backup/schedule-pw-${requireWorkspaceId(workspaceId)}`;
@@ -231,7 +239,8 @@ export class ScheduleStore {
 
   private write(data: Loaded): void {
     mkdirSync(this.dir, { recursive: true, mode: 0o700 });
-    const content = { version: SCHEDULE_FORMAT_VERSION, workspaces: Object.fromEntries(data.workspaces), unreadable: data.unreadable };
+    const late = [...data.workspaces.values()].some((e) => typeof e === 'object' && e !== null && 'lateSlotAt' in e);
+    const content = { version: late ? SCHEDULE_FORMAT_VERSION : BASE_FORMAT_VERSION, workspaces: Object.fromEntries(data.workspaces), unreadable: data.unreadable };
     this.writeFile(this.file, JSON.stringify(fileSchema.parse(content), null, 2));
   }
 
@@ -305,13 +314,15 @@ export class ScheduleStore {
     if (!current?.success || current.data.configuredAt !== expectedConfiguredAt) return null;
     const c = current.data;
     const state = fn(
-      { lastSuccessAt: c.lastSuccessAt, lastAttemptAt: c.lastAttemptAt, lastError: c.lastError, failureStreak: c.failureStreak, pendingReservation: c.pendingReservation, files: [...c.files] },
+      { ...(c.lateSlotAt === undefined ? {} : { lateSlotAt: c.lateSlotAt }), lastSuccessAt: c.lastSuccessAt, lastAttemptAt: c.lastAttemptAt, lastError: c.lastError, failureStreak: c.failureStreak, pendingReservation: c.pendingReservation, files: [...c.files] },
       structuredClone(c),
     );
+    const { lateSlotAt: _late, ...rest } = c;
     let next: ScheduleEntry;
     try {
       next = entrySchema.parse({
-        ...c,
+        ...rest,
+        ...(state.lateSlotAt === undefined ? {} : { lateSlotAt: state.lateSlotAt }),
         lastSuccessAt: state.lastSuccessAt,
         lastAttemptAt: state.lastAttemptAt,
         lastError: state.lastError,
