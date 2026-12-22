@@ -2,6 +2,7 @@
 import { lstat, realpath, stat } from 'node:fs/promises';
 import type { BigIntStats } from 'node:fs';
 import { join } from 'node:path';
+import { isSilent } from '../util/temp-files';
 import { contentOf, copyToNew, stampOf, type Content } from './files-io';
 import { codeOf } from './rename';
 import type { Tick } from './tick';
@@ -17,7 +18,12 @@ export type Level = { code: string } | { stat: StatFields; real: string | null }
 async function levelOf(path: string, read: (path: string) => Promise<BigIntStats>): Promise<Level> {
   try {
     const st = await read(path);
-    return { stat: fieldsOf(st), real: st.isSymbolicLink() ? null : await realpath(path).catch(() => null) };
+    if (st.isSymbolicLink()) return { stat: fieldsOf(st), real: null };
+    const real = await realpath(path).catch((e: unknown) => {
+      if (isSilent(e)) throw e;
+      return null;
+    });
+    return { stat: fieldsOf(st), real };
   } catch (e) {
     return { code: codeOf(e) || 'EIO' };
   }
@@ -55,6 +61,7 @@ export async function readWhole({ path, target }: { path: string; target: string
     if (content === null) return { code: 'ENOENT' };
     const level = await levelOf(path, (p) => lstat(p, { bigint: true }));
     tick.alive();
+    if ('code' in level && isSilent(level)) return level;
     // Modifié pendant la lecture : ce qui a été lu n'est ni l'ancien ni le nouveau.
     if ('code' in level || stampOfFields(level.stat) !== content.stamp) return { code: 'EBUSY' };
     return { level, content: { size: content.size, sha256: content.sha256 } };
