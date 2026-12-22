@@ -26,8 +26,6 @@ export type FolderBackupReport = ProjectFolderBackupReport;
 export interface FolderBackup {
   files: { rel: string; abs: string; size: number; mtime: Date }[];
   projects: FolderBackupReport[];
-  /** Fichiers suivis introuvables dans un dossier joignable (`missing` du compte rendu), par leur chemin dans l'Espace de travail. */
-  absent: { projectId: string; rel: string }[];
   /** Retire les copies de travail de la sauvegarde. */
   dispose(): void;
 }

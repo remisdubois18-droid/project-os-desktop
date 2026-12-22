@@ -276,8 +276,12 @@ export interface CreateArchiveInput {
    * (`encryption`) : la sauvegarde se restaure alors sur un autre poste avec son seul mot de passe. Ignorée sinon.
    */
   workspaceKey?: { keyId: string; key: Uint8Array } | null;
-  /** Sauvegarde publiée : fichiers suivis qui manquaient dans un dossier de projet joignable. */
-  onAbsentFiles?: (absent: FolderBackup['absent']) => void;
+  /** L'Espace de travail a été fermé : la sauvegarde s'arrête sans attendre un dossier de projet muet. */
+  isClosed?: () => boolean;
+  /** L'instantané de la base vient d'être pris, dans le même pas synchrone. */
+  onSnapshot?: () => void;
+  /** Sauvegarde publiée : chemins de tout ce qu'elle contient. */
+  onWritten?: (paths: ReadonlySet<string>) => void;
 }
 
 /** Message de sauvegarde : documents du dossier partagé de l'entreprise, absents de l'archive (P4B). */
@@ -384,6 +388,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     progress('Instantané de la base', 0, 0, DB_ENTRY);
     const snapshot = join(tmp, DB_ENTRY);
     input.db.run('VACUUM INTO ?', snapshot);
+    input.onSnapshot?.();
     // D-420 (DATA-N04) : un fichier que la base ne cite pas (copie interrompue par un arrêt brutal) ne part pas dans la sauvegarde.
     // Relevé sur la base vive dans le même pas synchrone que l'instantané : rien n'a pu l'écrire entre les deux. Jamais pour la
     // sauvegarde de sécurité d'avant une mise à jour (ancienne structure de la base : tout part, comme avant).
@@ -545,6 +550,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
         reread.close();
       }
       const published = input.publish ? input.publish(zipPath, destination) : (renameWithRetrySync(zipPath, destination), destination);
+      input.onWritten?.(new Set(manifest.entries.map((e) => e.path)));
       return toInfo(published, manifest, enc !== null);
     } finally {
       writer.close();
@@ -595,10 +601,9 @@ export async function createArchive(input: CreateArchiveInput, ctl?: RunControl)
     collecting = access?.backup() ?? null;
     if (access === null || collecting === null) return await runAsync(createSteps(input, null, ctl), ctl);
     // Un dossier muet retient son appel : une annulation, ou la fermeture, n'attend pas qu'il revienne.
-    const folders = await unlessAborted(collecting, ctl?.signal);
+    const folders = await unlessAborted(collecting, ctl?.signal, input.isClosed ?? (() => false));
     const info = await runAsync(createSteps(input, folders, ctl), ctl);
     access.backupDone(folders.projects);
-    input.onAbsentFiles?.(folders.absent);
     return { ...info, projectFolders: folders.projects };
   } finally {
     if (collecting === null) discard();
@@ -608,22 +613,23 @@ export async function createArchive(input: CreateArchiveInput, ctl?: RunControl)
 
 const FOLDERS_TEMP_PREFIX = 'project-os-dossiers-';
 
-/** Rend `work`, ou l'annulation dès qu'elle est demandée. */
-async function unlessAborted<T>(work: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
-  if (signal === undefined) return work;
-  let stop = () => undefined as void;
-  const aborted = new Promise<never>((_, fail) => {
-    stop = () => fail(cancelledError());
-    if (signal.aborted) stop();
-    else signal.addEventListener('abort', stop, { once: true });
-  });
+/** Rend `work`, ou l'annulation dès qu'elle est demandée ou que l'Espace de travail est fermé. */
+async function unlessAborted<T>(work: Promise<T>, signal: AbortSignal | undefined, isClosed: () => boolean): Promise<T> {
   work.catch(() => undefined);
+  let timer: NodeJS.Timeout | undefined;
+  const stopped = new Promise<never>((_, fail) => {
+    const check = () => (signal?.aborted || isClosed() ? fail(cancelledError()) : undefined);
+    check();
+    timer = setInterval(check, STOP_CHECK_MS);
+  });
   try {
-    return await Promise.race([work, aborted]);
+    return await Promise.race([work, stopped]);
   } finally {
-    signal.removeEventListener('abort', stop);
+    clearInterval(timer);
   }
 }
+/** Un dossier muet retient son appel jusqu'à trente secondes : l'arrêt demandé est vu bien avant. */
+const STOP_CHECK_MS = 100;
 
 export function toInfo(path: string, m: BackupManifest, encrypted = false): BackupInfo {
   return {

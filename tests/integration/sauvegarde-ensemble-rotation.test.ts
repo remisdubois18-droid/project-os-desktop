@@ -3,11 +3,11 @@
  * dernières », l'écran la nomme, les calculs à blanc annoncent ce que la rotation fait ; un projet effacé ne retient rien ; un projet
  * que les sauvegardes manquent est rappelé même si la dernière est récente.
  */
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { erasedCopiesSentences } from '../../src/core/backup/erased-copies';
-import { trackedProjects } from '../../src/backend/modules/backup/last-copies';
+import { lastCopies, trackedProjects } from '../../src/backend/modules/backup/last-copies';
 import { pruneScheduledFilesForTests } from '../../src/backend/modules/backup/schedule';
 import { SCHEDULE_DIR, SCHEDULE_FILE, type ScheduleWrittenFile } from '../../src/backend/modules/backup/schedule-store';
 import { PASSWORD, tree, twoProjects, type TwoProjects } from '../helpers/ensemble';
@@ -110,7 +110,7 @@ describe('dernière copie d’un projet', () => {
     t.clock.t += 1000;
     const kept = await t.app.call('backup.copiesBefore', {});
     expect(kept.scheduled).toMatchObject({ before: 2, held: 1 });
-    expect(erasedCopiesSentences(kept).join(' ')).toMatch(/une d’elles reste tant que les suivantes/);
+    expect(erasedCopiesSentences(kept).join(' ')).toMatch(/une d’elles reste pour les fichiers d’un projet que les suivantes n’ont pas/);
 
     await t.app.call('projects.delete', { id: t.school.id, rev: (await t.app.call('projects.get', { id: t.school.id })).project.rev });
     await t.app.call('trash.purgeProject', { projectId: t.school.id, confirmName: 'École' });
@@ -170,6 +170,76 @@ describe('dernière copie d’un projet', () => {
     expect(t.copies()).toHaveLength(1);
   });
 
+  it('restauration à l’identique d’une sauvegarde à qui un seul fichier manquait : la dernière qui l’a reste ; le fichier remis, elle part', { timeout: 60_000 }, async () => {
+    await t.schedule(1);
+    await t.nextDay();
+    const [first] = t.copies();
+    const [piece] = readdirSync(join(t.folder, 'Pièces jointes'));
+    const saved = join(t.env.root, 'gardée.txt');
+    copyFileSync(join(t.folder, 'Pièces jointes', piece!), saved);
+    rmSync(join(t.folder, 'Pièces jointes', piece!));
+    await t.nextDay();
+    const incomplete = t.copies().at(-1)!;
+    const directory = join(t.env.workspacesDir, 'restauré');
+    await t.app.call('backup.restore', { path: join(t.dest, incomplete), directory, password: PASSWORD });
+    await t.app.call('workspace.open', { directory, password: PASSWORD });
+    await t.schedule(1);
+    await t.nextDay();
+    const view = await t.nextDay();
+    expect(t.copies()).toContain(first);
+    expect(view.lastFolders).toMatchObject([{ name: 'École', taken: true, message: expect.stringContaining('restauration'), missing: [piece] }]);
+    // Faite à la main : même compte rendu, le projet n'est pas compté parmi ceux dont tout est sauvegardé.
+    const byHand = await t.app.call('backup.create', { destination: join(t.env.root, 'main.posbackup'), password: PASSWORD });
+    expect(byHand).toMatchObject({ projectFolders: [{ name: 'École', missing: [piece] }], otherProjects: 1 });
+
+    const { rel } = trackedProjects(t.app.requireSession().db)[0]!.files.find((f) => f.name === piece)!;
+    mkdirSync(join(directory, ...rel.split('/').slice(0, -1)), { recursive: true });
+    copyFileSync(saved, join(directory, ...rel.split('/')));
+    const after = await t.nextDay();
+    expect(after.heldCopies).toBeUndefined();
+    expect(after.lastFolders).toBeUndefined();
+    expect(t.copies()).toHaveLength(1);
+  });
+
+  it('projet repris sans son dossier : la dernière sauvegarde, qui ne l’a pas, ne le dit pas sauvegardé', { timeout: 60_000 }, async () => {
+    await t.schedule(3);
+    await t.nextDay();
+    unplug();
+    await t.nextDay();
+    await t.app.call('projectfolder.recover', { projectId: t.school.id });
+    expect(await t.app.call('backup.scheduleGet')).toMatchObject({ lastFolders: [{ name: 'École', taken: false }], lastOthers: 1 });
+  });
+
+  it('pièce ajoutée quand l’horloge du poste avançait : la sauvegarde qui l’a reste', { timeout: 60_000 }, async () => {
+    const right = t.clock.t;
+    t.clock.t += 40 * 86_400_000;
+    await t.app.call('cardfile.add', { itemId: t.school.task, sourcePath: t.source('devis.txt', 'Devis') });
+    t.clock.t = right;
+    await t.schedule(1);
+    await t.nextDay();
+    const [first] = t.copies();
+    const added = readdirSync(join(t.folder, 'Pièces jointes')).find((n) => n.includes('devis'))!;
+    rmSync(join(t.folder, 'Pièces jointes', added));
+    await t.nextDay();
+    await t.nextDay();
+    expect(t.copies()).toContain(first);
+    expect((await t.app.call('backup.scheduleGet')).heldCopies).toMatchObject([{ fileName: first, projects: [{ files: [added] }] }]);
+  });
+
+  it('des centaines de fichiers absents : chaque sauvegarde seule à avoir un fichier est retenue, sans lire les autres', () => {
+    const day = (n: number) => new Date(Date.UTC(2026, 9, n)).toISOString();
+    const copy = (n: number, files?: string[]) => ({ name: `s${n}`, createdAt: day(n), ...(files ? { absent: [{ projectId: 'p', files }] } : {}) }) as ScheduleWrittenFile;
+    const old = Array.from({ length: 250 }, (_, i) => i.toString(16).padStart(16, '0'));
+    const recent = 'f'.repeat(16);
+    const files = [...old, recent].map((key) => ({ key, rel: key, name: key, since: key === recent ? day(2) : day(1) }));
+    const copies = [copy(1), copy(3, old), copy(4, [...old, recent])];
+    const held = lastCopies(copies, () => true, () => [{ projectId: 'p', name: 'École', waiting: false, files }]);
+    expect([...held.keys()].map((f) => f.name).sort()).toEqual(['s1', 's3']);
+    const asked: string[] = [];
+    lastCopies([copy(1), copy(2), copy(4, [recent])], (f) => asked.push(f.name) > 0, () => [{ projectId: 'p', name: 'École', waiting: false, files }]);
+    expect(asked).toEqual(['s2']);
+  });
+
   it('dossier des sauvegardes débranché : rien n’est retiré, rien n’est annoncé', { timeout: 60_000 }, async () => {
     await t.schedule(1);
     await t.nextDay();
@@ -205,5 +275,36 @@ describe('rappel projet par projet', () => {
     const info = await t.app.call('backup.create', { destination: join(t.dest, 'a.posbackup'), password: PASSWORD });
     expect(info.projectFolders).toMatchObject([{ name: 'École', taken: false }]);
     expect(await t.app.call('backup.freshness')).toMatchObject({ configured: false, unscheduled: null, folders: [{ name: 'École', days: 9, never: true }] });
+  });
+
+  it('nouveau dossier choisi après une reprise : l’ancien manque ne fait pas de faux rappel ; à la corbeille, plus de rappel', { timeout: 60_000 }, async () => {
+    await t.schedule(3);
+    await t.nextDay();
+    unplug();
+    for (let i = 0; i < 9; i++) await t.nextDay();
+    expect((await t.app.call('backup.freshness')).folders).toMatchObject([{ name: 'École' }]);
+    await t.app.call('projectfolder.recover', { projectId: t.school.id });
+    await t.nextDay();
+    const folder = join(t.env.root, 'entreprise', 'École 2');
+    mkdirSync(folder);
+    await t.app.call('projectfolder.move', { projectId: t.school.id, folderPath: folder });
+    expect((await t.app.call('backup.freshness')).folders).toBeUndefined();
+    renameSync(folder, `${folder}-absent`);
+    for (let i = 0; i < 9; i++) await t.nextDay();
+    expect((await t.app.call('backup.freshness')).folders).toMatchObject([{ name: 'École', never: true }]);
+    await t.app.call('projects.delete', { id: t.school.id, rev: (await t.app.call('projects.get', { id: t.school.id })).project.rev });
+    expect((await t.app.call('backup.freshness')).folders).toBeUndefined();
+  });
+
+  it('projet restauré sans ses fichiers : rappelé lui aussi', { timeout: 60_000 }, async () => {
+    unplug();
+    const path = join(t.dest, 'a.posbackup');
+    await t.app.call('backup.create', { destination: path, password: PASSWORD });
+    const directory = join(t.env.workspacesDir, 'copie');
+    await t.app.call('backup.restore', { path, directory, password: PASSWORD, copy: {} });
+    await t.app.call('workspace.open', { directory, password: PASSWORD });
+    await t.schedule(2);
+    for (let i = 0; i < 9; i++) await t.nextDay();
+    expect((await t.app.call('backup.freshness')).folders).toMatchObject([{ name: 'École', days: 9, never: false }]);
   });
 });
