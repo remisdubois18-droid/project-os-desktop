@@ -325,7 +325,7 @@ function Editor({
               </option>
             ))}
           </select>
-          <Button variant="primary" size="sm" disabled={!dirty || !draft.title.trim()} onClick={() => void save()}>
+          <Button data-shortcut="save" variant="primary" size="sm" disabled={!dirty || !draft.title.trim()} onClick={() => void save()}>
             Enregistrer
           </Button>
           <Button size="sm" onClick={() => void archive()}>

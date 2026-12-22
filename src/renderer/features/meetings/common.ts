@@ -77,7 +77,10 @@ export interface LocalCopy {
   at: string;
 }
 
-/** Ancien emplacement, en clair : lu une dernière fois pour reprendre la copie dans la base, puis effacé. */
+/**
+ * Ancien emplacement, en clair : lu une dernière fois pour reprendre la copie dans la base, puis retiré. Le texte ne quitte les
+ * fichiers du poste qu'au lancement suivant, quand plus aucune copie n'attend (`main/interface-storage.ts`, V-01).
+ */
 export const LEGACY_LOCAL_PREFIX = 'project-os.meetings.unsaved.';
 /** Pause de frappe après laquelle la copie est écrite. */
 export const RECOVERY_WRITE_DELAY_MS = 300;
@@ -200,7 +203,11 @@ async function readAndAdopt(key: string): Promise<LocalCopy | null> {
   } catch {
     return legacy;
   }
-  if (!legacy) return stored;
+  if (!legacy) {
+    // Clé restée avec une valeur qu'aucune version n'a pu écrire ni proposer : retirée, elle retiendrait le nettoyage du poste (V-01).
+    removeLegacyCopy(key);
+    return stored;
+  }
   if (stored && stored.at >= legacy.at) {
     removeLegacyCopy(key);
     return stored;

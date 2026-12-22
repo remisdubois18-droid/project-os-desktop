@@ -32,7 +32,7 @@ function ChangesBody({ documentId, versionId }: { documentId: string; versionId:
           <p className="muted small">
             Comparaison des octets de chaque partie du fichier avec la version {r.previousVersion}. Aucun contenu n’est lu ni montré ici : seulement les parties et leur état.
           </p>
-          <table className="table" data-testid="version-changes-table">
+          <table aria-label="Parties du fichier" className="table" data-testid="version-changes-table">
             <thead>
               <tr>
                 <th scope="col">Partie du fichier</th>
