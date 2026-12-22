@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: essai-dossier-partage-${{ github.ref }}
+  group: essai-dossier-partage-${{ github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -28,7 +28,10 @@ jobs:
           - { nom: Windows, machine: windows-2025 }
           - { nom: Linux, machine: ubuntu-24.04 }
         partie: [ecritures, coupures, produit, parcours]
-        exclude: # le produit est livré pour Windows : Linux sert aux deux postes séparés
+        exclude: # le produit est livré pour Windows : Linux sert seulement aux deux postes séparés
+          - { systeme: { nom: Linux, machine: ubuntu-24.04 }, partie: ecritures }
+          - { systeme: { nom: Linux, machine: ubuntu-24.04 }, partie: coupures }
+          - { systeme: { nom: Linux, machine: ubuntu-24.04 }, partie: produit }
           - { systeme: { nom: Linux, machine: ubuntu-24.04 }, partie: parcours }
     runs-on: ${{ matrix.systeme.machine }}
     timeout-minutes: 60
