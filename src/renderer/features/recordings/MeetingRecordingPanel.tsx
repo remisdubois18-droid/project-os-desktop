@@ -18,6 +18,7 @@ import type { MeetingPanelContext } from '../types';
 import { RecordingCard } from './RecordingsPage';
 import { CAPTURE_SOURCE_LABELS, captureLifecycle, captureSourceStore, openCaptureStream, reportDevicePanne, stillCollecting, useCaptureSource, webAudioMixer, type OpenedCapture } from './capture-lifecycle';
 import { MIC_TEST_BLOCKS_CAPTURE, useMicrophoneTestActive } from './MicrophoneTest';
+import { Sign } from '../../components/icons';
 
 const CHUNK_MAX = 1024 * 1024;
 
@@ -314,7 +315,7 @@ export function MeetingRecordingPanel({ ctx, integrated }: { ctx: MeetingPanelCo
       </p>
       {running ? (
         <div className={running.paused ? 'recordings-live recordings-live-paused' : 'recordings-live'} role="status" aria-live="polite" data-capture={running.stopped ? 'interrompue' : running.paused ? 'pause' : 'en-cours'}>
-          <strong>{running.stopped ? 'Capture interrompue (micro fermé)' : running.paused ? '❚❚ Capture en pause (micro coupé)' : '● Enregistrement en cours'}</strong>
+          <strong>{running.stopped ? 'Capture interrompue (micro fermé)' : running.paused ? <><Sign kind="paused" /> Capture en pause (micro coupé)</> : <><Sign kind="recording" /> Enregistrement en cours</>}</strong>
           {running.source === 'microphone+system' && <span data-capture-with-system> (micro et son du poste)</span>} — {clock(seconds)} — {Math.ceil(running.bytes / 1024)} Ko écrits
           <span className="small muted">
             {' '}

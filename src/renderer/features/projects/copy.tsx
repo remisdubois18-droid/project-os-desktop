@@ -46,7 +46,7 @@ export function CopyProjectSheet({ project, method }: { project: Project; method
       <p className="banner banner-info small" role="note">
         Les champs du projet ne sont pas disponibles en vue partielle.
       </p>
-      <table className="table">
+      <table aria-label="Fiche du projet" className="table">
         <tbody>
           {rows.map(([label, value]) => (
             <tr key={label}>
@@ -81,7 +81,7 @@ export function CopyItemsTable({ ctx }: { ctx: ProjectContext }) {
         <EmptyState title={COPY_EMPTY_TITLE}>{COPY_EMPTY_DETAIL}</EmptyState>
       ) : (
         <div className="table-wrap">
-          <table className="table">
+          <table aria-label="Éléments de la copie" className="table">
             <thead>
               <tr>
                 <th scope="col">Référence</th>
@@ -159,7 +159,7 @@ export function CopyItemView({ item, method, onClose }: { item: Item; method: Me
           {fields.length === 0 ? (
             <p className="muted">Aucun champ renseigné dans la copie.</p>
           ) : (
-            <table className="table">
+            <table aria-label="Champs de l’élément" className="table">
               <tbody>
                 {fields.map((f) => (
                   <tr key={f.key}>
@@ -179,7 +179,7 @@ export function CopyItemView({ item, method, onClose }: { item: Item; method: Me
           </section>
           <section>
             <h3>Provenance</h3>
-            <table className="table small">
+            <table aria-label="Provenance" className="table small">
               <tbody>
                 <tr>
                   <th scope="row">Créée par</th>

@@ -568,8 +568,8 @@ export interface CreatedMethod {
 
 const INITIAL: GuidedAnswers = { ...emptyAnswers(), views: ['list', 'kanban'] };
 
-/** L'assistant actuel (questions sur ce que l'on suit), offert par « Préciser davantage » ; le nom déjà écrit est repris. */
-function DetailedWizard({ initialName, onClose, onCreated }: { initialName: string; onClose: () => void; onCreated: (m: CreatedMethod) => void }) {
+/** L'assistant actuel (questions sur ce que l'on suit), offert par « Préciser davantage » ; le nom et « À quels projets » déjà écrits sont repris (V-12). */
+function DetailedWizard({ initialName, appliesTo, onClose, onCreated }: { initialName: string; appliesTo: string; onClose: () => void; onCreated: (m: CreatedMethod) => void }) {
   const [answers, setAnswers] = useState<GuidedAnswers>({ ...INITIAL, name: initialName });
   const [position, setPosition] = useState<WizardPosition>(startPosition());
   const [error, setError] = useState<ApiError | null>(null);
@@ -577,7 +577,7 @@ function DetailedWizard({ initialName, onClose, onCreated }: { initialName: stri
   const lock = useRef(false);
   const snapshot = JSON.stringify(answers);
   // Verrouillage de l'espace (FDP-04) : étapes, statuts et informations ajoutés ou retirés par des boutons.
-  useDirtyGuard(() => snapshot !== JSON.stringify({ ...INITIAL, name: initialName }), undefined, 'refuse');
+  useDirtyGuard(() => appliesTo.trim() !== '' || snapshot !== JSON.stringify({ ...INITIAL, name: initialName }), undefined, 'refuse');
 
   const pos = normalizePosition(answers, position);
   const problem = pageProblem(answers, pos);
@@ -595,7 +595,7 @@ function DetailedWizard({ initialName, onClose, onCreated }: { initialName: stri
     setBusy(true);
     setError(null);
     try {
-      const made = await createGuidedMethod(GUIDED_API, answers, (name, keys) => uniqueMethodKey(name, keys.map((key) => ({ key }))));
+      const made = await createGuidedMethod(GUIDED_API, answers, (name, keys) => uniqueMethodKey(name, keys.map((key) => ({ key }))), appliesTo);
       onCreated({ ...made, name: answers.name.trim() });
     } catch (e) {
       setError(toApiError(e));
@@ -622,6 +622,11 @@ function DetailedWizard({ initialName, onClose, onCreated }: { initialName: stri
         />
       }
     >
+      {appliesTo.trim() !== '' && (
+        <p className="small muted" data-wizard-applies-kept>
+          Votre réponse à « À quels projets s’applique-t-elle ? » est gardée : elle sera enregistrée avec le brouillon.
+        </p>
+      )}
       <WizardContent answers={answers} position={pos} error={error} onChange={change} />
     </Modal>
   );
@@ -629,7 +634,7 @@ function DetailedWizard({ initialName, onClose, onCreated }: { initialName: stri
 
 /** « Créer ma méthode » : l'assistant en 7 pages, ou l'assistant actuel après « Préciser davantage ». */
 export function CreateMethodWizard({ onClose, onCreated }: { onClose: () => void; onCreated: (m: CreatedMethod) => void }) {
-  const [detailed, setDetailed] = useState<string | null>(null);
-  if (detailed !== null) return <DetailedWizard initialName={detailed} onClose={onClose} onCreated={onCreated} />;
+  const [detailed, setDetailed] = useState<{ name: string; appliesTo: string } | null>(null);
+  if (detailed !== null) return <DetailedWizard initialName={detailed.name} appliesTo={detailed.appliesTo} onClose={onClose} onCreated={onCreated} />;
   return <StepsWizard onClose={onClose} onCreated={onCreated} onDetail={setDetailed} />;
 }

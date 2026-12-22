@@ -196,7 +196,7 @@ function Passages({ detail, source, segments, transcriptId, onChanged }: { detai
       )}
       {editable && (
         <p className="meetings-point-tools">
-          <Button disabled={busy || !dirty} onClick={() => void saveCorrection()}>
+          <Button data-shortcut="save" disabled={busy || !dirty} onClick={() => void saveCorrection()}>
             Enregistrer la correction
           </Button>
           <span className="small muted">{dirty ? `${plural(Object.keys(edits).length, 'passage modifié', 'passages modifiés')}. ` : ''}Une correction crée une nouvelle version du texte ; l’original reste gardé.</span>

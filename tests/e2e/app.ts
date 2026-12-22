@@ -96,6 +96,8 @@ export interface LaunchOptions {
    * le repliement réel. Chaque élément n'est ouvert qu'une fois : un parcours qui le referme le garde fermé.
    */
   depliages?: boolean;
+  /** Profil laissé par une version d'avant : la reprise de ses préférences ouvre une page avant la fenêtre. */
+  profilDAvant?: boolean;
   /** Arguments de lancement ajoutés (EP-14 : `--background`, lancement à l'ouverture de session). */
   args?: string[];
   /** Variables d'environnement ajoutées (essais seulement, ex. horloge décalée `helpers/horloge-decalee.cjs`). */
@@ -117,7 +119,7 @@ export interface LaunchOptions {
 const DEPLIER_LES_REPLIABLES = `(() => {
   const vus = new WeakSet();
   const ouvrir = () => {
-    for (const d of Array.from(document.querySelectorAll('details.sidebar-more, details.welcome-more, details.studio-more, details.studio-reglages, details.templates-new, details.portfolio-details-panel, details.sharing-give, details.sharing-more, details.workdays-more, details.method-summary, details.wizard-more, details.search-more-criteria, details.studio-lecture-pli'))) {
+    for (const d of Array.from(document.querySelectorAll('details.sidebar-more, details.welcome-more, details.studio-more, details.studio-reglages, details.studio-fold, details.templates-new, details.portfolio-details-panel, details.sharing-give, details.sharing-more, details.workdays-more, details.method-summary, details.wizard-more, details.search-more-criteria, details.studio-lecture-pli'))) {
       if (vus.has(d)) continue;
       vus.add(d);
       d.open = true;
@@ -238,6 +240,16 @@ export async function choisirFichier(scope: Locator, path: string, mode: 'open' 
   await scope.getByRole('button', { name: 'Choisir le fichier…' }).click();
 }
 
+/** Fenêtre de l'interface : sur un profil d'une version d'avant, la page sans fenêtre de la reprise (`interface-storage.ts`) vient avant elle. */
+async function fenetreInterface(app: ElectronApplication): Promise<Page> {
+  for (let i = 0; i < 300; i++) {
+    const page = app.windows().find((w) => !w.isClosed() && w.url() === 'app://project-os/index.html');
+    if (page) return page;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error('La fenêtre de l’interface ne s’est pas ouverte en 30 s.');
+}
+
 export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ app: ElectronApplication; page: Page }> {
   // PROJECT_OS_E2E_EXECUTABLE : tester l'application empaquetée plutôt que les sources construites.
   const executablePath = process.env.PROJECT_OS_E2E_EXECUTABLE;
@@ -274,7 +286,7 @@ export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ ap
         : {}),
     },
   });
-  const page = await app.firstWindow();
+  const page = opts.profilDAvant ? await fenetreInterface(app) : await app.firstWindow();
   if (opts.depliages !== false) {
     await page.context().addInitScript(DEPLIER_LES_REPLIABLES);
     await page.evaluate(DEPLIER_LES_REPLIABLES);

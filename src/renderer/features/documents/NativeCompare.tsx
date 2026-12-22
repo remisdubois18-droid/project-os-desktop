@@ -51,7 +51,7 @@ function blockView(b: NativeBlock, whole: boolean, key?: number) {
     case 'table':
       return (
         <div className="table-wrap" key={key}>
-          <table className="table">
+          <table aria-label="Tableau du document" className="table">
             <thead><tr>{b.columns.map((c, n) => <th key={n} scope="col">{c}</th>)}</tr></thead>
             <tbody>{b.rows.map((r, n) => <tr key={n}>{r.cells.map((c, m) => <td key={m}>{c}</td>)}</tr>)}</tbody>
           </table>
@@ -142,7 +142,7 @@ export function NativeVersionsCompare({ before, after, onClose, testId = 'native
 function CompareRows({ columns, rows, beforeVersion, afterVersion }: { columns: readonly string[]; rows: readonly NativeCompareRow[]; beforeVersion: number; afterVersion: number }) {
   return (
     <div className="table-wrap">
-      <table className="table">
+      <table aria-label={`Tableau modifié entre les versions ${beforeVersion} et ${afterVersion}`} className="table">
         <thead>
           <tr>
             <th scope="col">État</th>

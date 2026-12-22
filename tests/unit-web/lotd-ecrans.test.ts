@@ -12,7 +12,7 @@ import { phasesMethod } from '../../src/core/methods/builtin/phases';
 import { SAMPLE_OPTIONS_NOTE, fieldHint, hasSampleOptions } from '../../src/core/domain/sample-options';
 import { qualityOverview } from '../../src/core/quality/campaigns';
 import { resolveQualityConfig } from '../../src/core/quality/config';
-import { TOASTS_GAP, toastsBottomAbove } from '../../src/renderer/components/toast';
+import { TOASTS_GAP, toastsBottomAbove, toastsWidthBeside } from '../../src/renderer/components/toast';
 import { checksSentence } from '../../src/renderer/features/backup/common';
 import { RecetteView } from '../../src/renderer/features/quality/RecetteTab';
 import { item } from '../fixtures/bao14/items';
@@ -36,6 +36,11 @@ describe('UI-N03 — notifications au-dessus du pied de la fenêtre ouverte', ()
   it('jamais plus bas que la marge habituelle', () => {
     expect(toastsBottomAbove({ top: 760, bottom: 800, left: 0, right: 1366 }, vue, 400)).toBeNull();
     expect(toastsBottomAbove({ top: 750, bottom: 768, left: 0, right: 1366 }, vue, 400)).toBeGreaterThanOrEqual(TOASTS_GAP);
+  });
+  it('NOV-20 : la place à droite de la fenêtre suffit → la notification s’y tient, hors des champs', () => {
+    expect(toastsWidthBeside(1090, 1366)).toBe(1366 - 1090 - 2 * TOASTS_GAP);
+    expect(toastsWidthBeside(1200, 1366)).toBeNull(); // place trop étroite : au-dessus du pied
+    expect(toastsWidthBeside(null, 1366)).toBeNull(); // aucune fenêtre ouverte
   });
 });
 

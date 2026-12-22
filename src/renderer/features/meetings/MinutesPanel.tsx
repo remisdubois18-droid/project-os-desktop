@@ -228,7 +228,7 @@ function DraftEditor({ detail, draft, reason, setReason }: { detail: MeetingDeta
       {editable && (
         <>
           <div className="meetings-point-tools">
-            <Button disabled={busy || changed.length === 0} onClick={() => void save()}>
+            <Button data-shortcut="save" disabled={busy || changed.length === 0} onClick={() => void save()}>
               Enregistrer les corrections
             </Button>
             <MinutesRegenerateButton

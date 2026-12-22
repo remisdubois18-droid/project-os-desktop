@@ -205,8 +205,8 @@ test('« Annuler » garde un seul sens par endroit : aucune fenêtre de l’édi
   const barre = page.locator('.studio-editor > header.page-header');
   const annuler = barre.getByRole('button', { name: 'Annuler la dernière modification', exact: true });
   const retablir = barre.getByRole('button', { name: 'Rétablir la modification annulée', exact: true });
-  await expect(annuler).toHaveText('↶ Annuler');
-  await expect(retablir).toHaveText('↷ Rétablir');
+  await expect(annuler).toHaveText('Annuler');
+  await expect(retablir).toHaveText('Rétablir');
   await expect(annuler).toHaveAttribute('title', 'Annuler la dernière modification (Ctrl+Z)');
   await expect(retablir).toHaveAttribute('title', 'Rétablir la modification annulée (Ctrl+Y)');
 

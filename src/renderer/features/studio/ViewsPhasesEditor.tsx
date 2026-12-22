@@ -8,10 +8,12 @@ import { addStep, duplicateStepLabelMessage, duplicateStepLabels, move, uniqueKe
 import type { DurationUnit } from '../../../core/contracts/method-v2';
 import { moduleColumnsFor } from '../../../core/domain/view-columns';
 import { Button } from '../../components/ui';
+import { plural } from '../../components/text';
 import { projectRoleUsed, withClosure, withDeliverableTypes, withExit, withMilestoneDecider } from '../../../core/studio/milestone-editing';
 import { MilestoneApprovalControls } from './StepPanel';
 import { BUILTIN_COLUMNS, VIEW_KIND_LABELS } from './labels';
 import { DeliverableTypesEditor, MilestoneEditor } from './MilestoneEditor';
+import { Fold } from './Fold';
 import { fid, type SettingsPlace } from './paths';
 import { boardMode } from '../../../core/domain/board';
 import { FREE_BOARD_MESSAGE } from '../../../core/studio/simulation';
@@ -347,6 +349,7 @@ export function PhasesEditor({
   const i = typeof wanted === 'string' ? -1 : wantedStep >= 0 ? wantedStep : def.phases.length > 0 ? 0 : -1;
   const common = typeof wanted === 'string' ? wanted : i < 0 ? 'durations' : null;
   const p = i >= 0 ? def.phases[i] : undefined;
+  const expectedCount = p?.deliverableTypes?.length ?? 0;
   // STU-07 : une autre étape porte déjà le nom de l'étape affichée.
   const sameName = [...duplicateStepLabels(def).values()].some((ranks) => ranks.includes(i));
   /** Déplace l'étape affichée : la fiche la suit (elle est désignée par sa clé, plus par son rang). */
@@ -493,7 +496,9 @@ export function PhasesEditor({
                   </Fragment>
                 ))}
             </div>
-            <DeliverableTypesEditor def={def} phase={p} index={i} onChange={(keys) => setPhases(def.phases.map((x, j) => (j === i ? withDeliverableTypes(x, keys) : x)))} />
+            <Fold title={`Éléments attendus dans l’étape ${i + 1}`} detail={expectedCount > 0 ? plural(expectedCount, 'type choisi', 'types choisis') : 'aucun type choisi'}>
+              <DeliverableTypesEditor def={def} phase={p} index={i} onChange={(keys) => setPhases(def.phases.map((x, j) => (j === i ? withDeliverableTypes(x, keys) : x)))} />
+            </Fold>
             <MilestoneEditor
               def={def}
               milestone={p.exit}

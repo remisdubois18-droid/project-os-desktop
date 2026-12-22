@@ -623,7 +623,7 @@ describe('3.13 — refus du serveur dits tels quels', () => {
       const out = await MC.confirmRepeatModeChange!({ saveRepeat: async () => Promise.reject(new Error(s)) }, pv);
       expect(out).toEqual({ ok: false, sentence: s });
       const html = renderToStaticMarkup(createElement(RepeatModeChangeDialog, { repeat: saved, today: '2026-08-12', days: okDays(), initial: { unit: 'workday', every: 5 }, error: s, onConfirm: () => undefined, onClose: () => undefined } as never));
-      expect(html).toContain(s.replace(/’/g, '’'));
+      expect(html).toContain(s);
       expect(html).toContain('role="alert"');
       expect(html).toContain('data-testid="repeat-mode-confirm"');
       noStraightApostrophe(html);

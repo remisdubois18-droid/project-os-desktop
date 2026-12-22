@@ -279,7 +279,9 @@ export function ExtensionsPage() {
                 <th>Capacités</th>
                 <th>Permissions</th>
                 <th>Compatibilité</th>
-                <th />
+                <th>
+                  <span className="sr-only">Gestes</span>
+                </th>
               </tr>
             </thead>
             <tbody>

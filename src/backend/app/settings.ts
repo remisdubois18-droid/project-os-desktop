@@ -94,6 +94,11 @@ const SettingsSchema = z.object({
   /** « Dossier des documents » (P4B) : réglage de ce poste, clé = identifiant d'espace, jamais synchronisé ni sauvegardé ; absent = dans l'espace. */
   documentsFolders: z.record(z.string(), z.string()).default({}),
   /**
+   * Dossiers de projet que la personne a choisis ou acceptés sur ce poste (D-485) : espace, puis dossier (`folderId`), avec son chemin.
+   * Un dossier écrit dans la base et absent d'ici n'est jamais contacté : l'espace a pu être reçu d'une autre personne. Illisible = aucun.
+   */
+  projectFolders: z.record(z.string(), z.record(z.string(), z.object({ folder: z.string(), real: z.string() }))).catch({}),
+  /**
    * Nom de session confirmé au premier geste de partage, puis modifiable une seule fois (F2, UC-37) : réglage de ce poste, jamais
    * synchronisé. `null` = non confirmé (le nom se change librement). `.catch` : une valeur illisible ne fait perdre ni le profil ni
    * les espaces récents ni les dossiers des documents. Le verrou protège la traçabilité, pas la sécurité (le fichier est modifiable à la main).
@@ -127,7 +132,7 @@ const SettingsSchema = z.object({
 });
 export type AppSettings = z.infer<typeof SettingsSchema>;
 
-const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'daily', reminderHour: 9, backgroundMode: true, backgroundNoticeShown: false, lockAfterMinutes: LOCK_AFTER_DEFAULT, reminderDays: {}, boardReminderDays: {}, documentsFolders: {}, profileNameLock: null, nameHistory: [], endNoticesClosed: {}, mountPermits: {} };
+const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'daily', reminderHour: 9, backgroundMode: true, backgroundNoticeShown: false, lockAfterMinutes: LOCK_AFTER_DEFAULT, reminderDays: {}, boardReminderDays: {}, documentsFolders: {}, projectFolders: {}, profileNameLock: null, nameHistory: [], endNoticesClosed: {}, mountPermits: {} };
 export const MAX_RECENT = 10;
 /** FSE-09 (audit du 21/12/2026) : copie de secours des réglages, réécrite après chaque enregistrement réussi. */
 export const SETTINGS_COPY_FILE = 'settings.copie.json';

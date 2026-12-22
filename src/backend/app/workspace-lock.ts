@@ -3,6 +3,7 @@
  * erreur montrée sur l'écran de reprise. Le déroulé côté partie locale : `BackendApp.lockWorkspace`.
  */
 import type { PosErrorData } from '../../core/contracts/errors';
+import type { RecoverySheet } from '../../core/domain/recovery-key';
 import type { WorkspaceInfo } from '../../core/contracts/entities';
 
 /** Pourquoi l'espace se verrouille : session Windows verrouillée, mise en veille, inactivité. */
@@ -19,10 +20,10 @@ export type LockOutcome = 'locked' | 'busy' | 'none';
 export const LOCK_CALM_WAIT_MS = 5000;
 
 /** Erreur gardée par `app.startup` après un verrouillage : l'accueil demande le mot de passe et dit pourquoi. */
-export function lockedError(info: WorkspaceInfo, reason: LockReason): PosErrorData {
+export function lockedError(info: WorkspaceInfo, reason: LockReason, sheet: RecoverySheet | null = null): PosErrorData {
   return {
     code: 'WORKSPACE_KEY_NEEDED',
     message: `L’espace « ${info.name} » est verrouillé. Saisissez son mot de passe pour le rouvrir.`,
-    details: { directory: info.directory, passwordSet: true, locked: { reason, name: info.name } },
+    details: { directory: info.directory, passwordSet: true, locked: { reason, name: info.name }, ...(sheet ? { recoverySheet: sheet } : {}) },
   };
 }

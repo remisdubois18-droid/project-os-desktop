@@ -51,6 +51,7 @@ function DocumentRow({ d, ctx, selected, onSelect, excerpt }: { d: DocumentSumma
         <span className="documents-row-badges">
           <StateBadge workflow={findWorkflow(ctx.method.definition, d.item.typeKey)} state={d.item.state} />
           {d.workingCopy === 'modified' && <Badge tone="warning">Modifié hors application</Badge>}
+          {d.workingCopy === 'unreachable' && <Badge tone="warning">Fichier illisible pour l’instant</Badge>}
           {d.awaitingReview && <Badge tone="warning">Version {d.currentVersion} à examiner</Badge>}
           {d.archived && <Badge tone="muted">Archivé</Badge>}
         </span>
@@ -232,7 +233,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
                   {HANDOVER_HINT}
                 </p>
               )}
-              <DocumentView key={current} documentId={current} ctx={ctx} openNative={deliverable?.step === 'generated' && deliverable.documentId === current} initialVersionId={current === requested?.documentId ? requested.versionId : undefined} />
+              <DocumentView key={current} documentId={current} ctx={ctx} openNative={deliverable?.step === 'generated' && deliverable.documentId === current} initialVersionId={current === requested?.documentId ? requested.versionId || undefined : undefined} />
             </>
           ) : (
             <>

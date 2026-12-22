@@ -341,8 +341,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   effacée (le nombre se change ; les réglages déjà faits ne changent pas).
 - Réunions : une note ou une correction du compte rendu tapée sans être enregistrée n’est plus copiée en clair dans les
   fichiers du navigateur de l’application ; sa copie de secours est gardée dans l’espace chiffré et toujours proposée à la
-  reprise. Les copies laissées par une version précédente sont reprises dans l’espace puis effacées dès qu’une réunion
-  de cet espace est ouverte (sauf pour un projet clôturé ou une réunion annulée, où elles restent en attendant).
+  reprise. Les copies laissées par une version précédente sont reprises dès l’ouverture de leur espace. Un encadré montre
+  celles qui ne peuvent pas l’être (réunion annulée ou supprimée, projet clôturé, autre espace) : vous les copiez ou les
+  supprimez une à une. Quand il n’en reste aucune, leur texte disparaît des fichiers de l’application au démarrage suivant.
 - Envoi à une IA en ligne : les mentions de santé (« arrêt maladie », « handicap », « hospitalisation »…) et les mots de
   passe ou clés annoncés (« mot de passe : … ») sont remplacés par des étiquettes (« Santé 1 », « Secret 1 ») avant
   l’envoi, comptés à l’aperçu et remis en clair dans la réponse sur ce poste.
@@ -460,10 +461,72 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   font avec Word, Excel et PowerPoint de votre poste. Sans eux, ou pour les dessins (Visio, Publisher, Draw), installez
   LibreOffice (gratuit) : Project OS s’en sert dès qu’il est là. La copie installée par une ancienne version est retirée.
 - Transcription sur ce poste : le moteur livré ne contient plus la synthèse de la parole, dont Project OS ne se servait pas.
+- Affichage : le bouton « Menu », en haut à gauche, masque ou montre le menu de gauche, et ce choix est retenu sur ce poste.
+  Dans une fenêtre étroite ou au grand zoom, le menu se replie seul et les outils se rangent sous un bouton : votre travail
+  paraît dès le premier écran.
+- Paramètres > Apparence : la taille du texte se règle (Normale, Grande, Très grande).
+- Clavier : Ctrl + N crée, Ctrl + S enregistre la saisie en cours, Ctrl + 1 à 5 ouvre une partie de l’application. Dans le Kanban et la galerie des
+  méthodes, les flèches passent d’une carte à l’autre. L’Aide a un onglet « Raccourcis ».
+- Lecture : la rubrique ouverte est écrite à côté du nom du projet et dans le titre de la fenêtre. Un trait ou une coche montre
+  la rubrique, la partie et le filtre choisis, et les liens sont soulignés.
+- Changer le mot de passe d’un espace repris entre-temps par un autre poste : le changement est refusé avant toute écriture,
+  et l’ancien mot de passe ouvre toujours l’espace.
+- Durées de conservation : geler un projet, changer la durée ou la retirer reste possible pendant la copie de sécurité qui
+  précède un effacement. Un projet gelé à ce moment n’est pas effacé, et la durée est relue avant d’effacer. Geler un projet
+  déjà effacé : le message le dit et indique où est la copie.
+- Espace repris par un autre poste, puis refermé là-bas : le premier poste n’y écrit plus rien avant de l’avoir fermé et
+  rouvert, et le dit. Ses sauvegardes programmées s’arrêtent aussi. Une coupure du réseau n’écarte personne.
+- Compte rendu : la note d’un point marqué incertain y figure toujours. Avec certains types de réunion, elle manquait sans
+  avertissement ; régénérez un brouillon préparé avant cette version. Les comptes rendus déjà validés ne changent pas.
+- Changer un projet de version de méthode : quand un statut disparaît, vous choisissez son remplaçant ; l’application ne
+  propose qu’un statut du même nom. Une valeur retirée est montrée avec les mots de l’écran.
+- Un onglet ou une fiche en panne ne bloque plus tout le projet : le menu reste là, et le projet se rouvre normalement.
+- Nouvelle méthode : la réponse à « À quels projets s’applique-t-elle ? » est gardée. À l’import, si une méthode
+  porte déjà ce nom, l’écran prévient et propose d’en changer.
+- Avant une transcription en ligne ou un résumé de réunion par une IA, l’écran dit qui traite les données et où.
+- « Voir les éléments supprimés » ouvre la corbeille à chaque fois, même si vous y êtes déjà allé.
+- Réglages avancés d’une méthode : les transitions, les contrôles et les réglages rares sont repliés, une ligne chacun.
+- Budget, tableau de bord et portefeuille : un bloc replié qui contient une alerte le dit sur son titre, avec le nombre.
+- Communications et « Impacts et fins réelles » : une page encore vide tient en un écran. Le texte d’envoi des comptes rendus
+  est replié en bas de « Communications ».
+- Planning : quand un filtre cache tout, l’écran le dit et propose « Effacer le filtre ».
+- Types de fichiers lus : sans Office ni LibreOffice sur le poste, l’écran dit en phrases plus courtes ce qui reste à faire.
+- Éditeur de méthode au grand zoom : l’en-tête ne dépasse plus de la page, qui ne glisse plus de côté.
+- Sauvegarde programmée en retard : modifier le réglage (nombre de copies, jour, dossier) ne fait plus oublier le retard. La
+  sauvegarde manquée se fait juste après l’enregistrement, avec le nouveau réglage.
+- Changer d’espace pendant la préparation d’un aperçu PDF ou de diapositives : aucun fichier lisible ne reste sur le poste.
+  Un message le dit.
+- Un texte non enregistré reste à la personne qui l’a écrit. Quand l’espace se verrouille, il n’est proposé qu’à elle, sur son
+  poste. Une autre personne qui ouvre l’espace voit qu’un texte attend, et de qui. Elle peut le lire ou le supprimer après une
+  confirmation.
+- « Saisie retrouvée » dit où vous écriviez. L’encadré donne la référence et le titre de l’élément, de la réunion, du document ou
+  du brouillon de méthode. « Ouvrir la page » mène à sa fiche. S’il a été supprimé depuis, l’encadré le dit et le texte reste à copier.
+- Une mise à jour de l’espace ratée ne fait plus disparaître vos anciennes copies de sécurité. Plusieurs copies faites avant la
+  même mise à jour, sans travail entre elles, ne comptent plus que pour une. Celles des deux états d’avant restent.
+- Espace repris par un autre poste : « Sauvegarder » et le réglage de la sauvegarde programmée sont refusés avant d’écrire quoi que
+  ce soit. Si la reprise survient pendant la copie, la sauvegarde est bonne et l’écran le dit.
+- Graphiques des documents : ils prennent la couleur de l’application (indigo au lieu de bleu).
+- Lecture : plus aucun texte minuscule, cinq tailles de caractères seulement, et les mêmes icônes sur tous les postes.
+- Dates : elles s’écrivent partout de la même façon, « 22/12/2026 » ou « 22/12/2026 14:05 ».
+- Messages en bas à droite : un seul à la fois, fermé après 4 secondes (plus si le texte est long), et placé à côté de la fenêtre ouverte quand il y a la
+  place. Un message qui propose « Annuler » reste 10 secondes ; une erreur reste jusqu’à ce que vous la fermiez.
+- Planning : la colonne des noms est plus large et le titre d’une barre reste lisible sur les jours non travaillés. « Exporter la
+  frise en PDF… » se trouve maintenant dans la fenêtre « Exporter… ».
+- Fiche d’un élément : les parties de la colonne de droite sont espacées et séparées par un trait.
+- Un bouton indisponible se reconnaît à son contour en pointillé et reste lisible.
+- Couleurs : le rouge signale un retard, un blocage ou une erreur. « Haute » est maintenant une pastille neutre en gras, et le chemin
+  critique du Gantt un contour épais avec « ! ».
+- Studio des méthodes : un seul bouton bleu, « Enregistrer le brouillon » quand il reste des changements, sinon « Publier… ».
+- Chaque projet peut avoir son propre dossier, où vous voulez (Fiche projet, « Choisir le dossier de ce projet… »). Ses
+  documents s’y ouvrent avec Word ou l’Explorateur, même sans Project OS. Vos fichiers déjà présents ne sont jamais
+  remplacés. « Ramener dans l’Espace de travail » fait le chemin inverse.
+- Mot de passe de l’espace oublié : une clé de secours à imprimer le rouvre. Elle se crée à l’arrivée dans un espace neuf ou dans
+  Paramètres > Coffre à mots de passe. La feuille ouvre tout : rangez-la comme la clé d’un coffre.
 - Les écrans ne parlent plus de « votre compte » ni de « vos droits » dans Project OS, qui n’a ni l’un ni l’autre. Quand une
   lecture échoue, l’écran le dit, au lieu d’attendre sans fin ou d’afficher une liste vide.
 - Les tailles de fichiers s’écrivent partout de la même façon : « 1,5 Mo », « 2 Ko ».
 - Fiche d’un élément : « Supprimer » juste après avoir changé le titre nomme le nouveau titre.
+- Échap tapé à l’instant où une fenêtre s’ouvre la ferme : la touche n’est plus perdue.
 
 ## 0.9.0
 

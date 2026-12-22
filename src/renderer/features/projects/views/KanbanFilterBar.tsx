@@ -50,6 +50,7 @@ import {
   type FilterNoun,
 } from './kanban-filter-messages';
 import type { FilterKeys } from './use-shared-filter';
+import { SmallWindowGroup } from '../../../components/SmallWindowGroup';
 import { useViewToolbarExtra } from './view-toolbar-extra';
 import { DUE_RANGES, EMPTY_FILTER, FILTER_MAX_TEXT, dueRangesOf, isFilterActive, type DueRange, type KanbanFilter } from './kanban-filter';
 
@@ -143,8 +144,13 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, done
             {summary && <span className="kanban-filter-summary">{summary}</span>}
           </p>
         )}
-        {inline}
-        {extra && <span className="kanban-filter-extra">{extra}</span>}
+        {/* DSA-02 : en petite fenêtre, les autres outils de la vue se rangent sous « Outils ». */}
+        {(inline || extra) && (
+          <SmallWindowGroup label="Outils" testId="view-tools">
+            {inline}
+            {extra && <span className="kanban-filter-extra">{extra}</span>}
+          </SmallWindowGroup>
+        )}
       </div>
       {keys && (
         <p className={keys.notice ? 'small muted' : 'sr-only'} role="status" data-testid="kanban-filter-notice">

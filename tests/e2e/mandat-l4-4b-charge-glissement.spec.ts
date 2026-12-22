@@ -93,7 +93,7 @@ test('charge après glissement : la Fibre glisse de 2 jours de travail, Claire p
   // Semaine suivante (27/10) : 4 j → 6 j, ▲ surcharge ; semaine du 20/10 : 5 j → 3 j.
   const w27 = claire.locator('tr[data-scenario-period="2031-10-27"]');
   await expect(w27.locator('[data-scenario-col="0"]')).toHaveText('4 j');
-  await expect(w27.locator('[data-scenario-col="1"]')).toHaveText('6 j ▲ surcharge');
+  await expect(w27.locator('[data-scenario-col="1"]')).toHaveText('6 j surcharge');
   await expect(w27.locator('th')).toContainText('capacité 5 j');
   const w20 = claire.locator('tr[data-scenario-period="2031-10-20"]');
   await expect(w20.locator('[data-scenario-col="0"]')).toHaveText('5 j');

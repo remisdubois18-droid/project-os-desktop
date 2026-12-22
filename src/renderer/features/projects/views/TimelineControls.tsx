@@ -5,6 +5,7 @@
  */
 import { useId } from 'react';
 import type { CardGroupBy } from '../../../../core/domain/card-groups';
+import { SmallWindowGroup } from '../../../components/SmallWindowGroup';
 import { TIMELINE_SCALES, type TimelineScale } from '../../../../core/domain/timeline-scale';
 import { GROUP_GROUP, GROUP_LABELS, SCALE_GROUP, SCALE_LABELS } from './timeline-messages';
 import './timeline-scale.css';
@@ -67,6 +68,8 @@ export interface TimelineControlsProps {
 export function TimelineControls(p: TimelineControlsProps) {
   return (
     <div className="view-toolbar timeline-controls" data-testid="timeline-controls">
+      {/* DSA-02 : en petite fenêtre, les deux réglages se rangent sous un bouton. */}
+      <SmallWindowGroup label="Échelle et regroupement" testId="timeline-tools">
       <Radios
         name="scale"
         title={SCALE_GROUP}
@@ -83,6 +86,7 @@ export function TimelineControls(p: TimelineControlsProps) {
         checked={p.groupBy}
         onChange={p.onGroup}
       />
+      </SmallWindowGroup>
       <span className="sr-only" role="status" aria-live="polite" data-testid="timeline-announce">
         {p.announcement}
       </span>

@@ -1,10 +1,12 @@
-/* Description mise en forme (T7c) : le texte reste du texte ; retours à la ligne gardés. Couleurs par les jetons de `styles.css`. */
+@layer ecrans {
+/* Description mise en forme (T7c) : le texte reste du texte ; retours à la ligne gardés. Couleurs par les jetons de `jetons.css`. */
 .rich-text { padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); overflow-wrap: anywhere; }
 .rich-text p { margin: 0 0 8px; white-space: pre-wrap; }
-.rich-text h3 { margin: 0 0 6px; font-size: 1.05em; }
+.rich-text h3 { margin: 0 0 6px; font-size: var(--size-lead); }
 .rich-text ul, .rich-text ol { margin: 0 0 8px; padding-left: 22px; }
 .rich-text > :last-child { margin-bottom: 0; }
 .rich-text-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
 .rich-text-bar .btn-sm { min-height: 24px; min-width: 24px; }
 .rich-text-field textarea { width: 100%; box-sizing: border-box; }
 .rich-text-note { margin: 4px 0 0; }
+}

@@ -10,7 +10,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, formatDateTime, Spinner } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import { NavigationContext } from '../../shell/navigation';
+import { NavigationContext, sectionAnchorOf } from '../../shell/navigation';
 import { useExtensionOrigins } from '../projects/extension-origins';
 // Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
 const NewProjectWizard = lazyScreen(() => import('../projects/NewProjectWizard'), 'NewProjectWizard');
@@ -34,9 +34,16 @@ import './studio-etroit.css';
 import './studio-editeur.css';
 import './studio-lecture.css';
 import { askConfirm } from '../../components/confirm-dialog';
+import { afterLeaveGuards } from '../../components/leave-guard';
 import { lazyScreen } from '../../components/lazy-screen';
 
 type Screen = { kind: 'catalog' } | { kind: 'packs' } | { kind: 'view'; key: string; version: string } | { kind: 'edit'; key: string; version: string; tryOnOpen?: boolean };
+
+/** Brouillon d'un repère de route `clé@version`. */
+function draftOfAnchor(anchor: string | null): Screen | null {
+  const cut = anchor?.lastIndexOf('@') ?? -1;
+  return anchor && cut > 0 ? { kind: 'edit', key: anchor.slice(0, cut), version: anchor.slice(cut + 1) } : null;
+}
 
 const ORIGIN_ORDER = { builtin: 0, user: 1, imported: 2 } as const;
 
@@ -145,7 +152,17 @@ export function StudioPage() {
   const toast = useToast();
   const methods = useQuery(() => call('methods.list', { includeDrafts: true }), [], (n) => n.some((x) => x.entityKind === 'method' || x.entityKind === 'project'));
   const origins = useExtensionOrigins();
-  const [screen, setScreen] = useState<Screen>({ kind: 'catalog' });
+  const navigation = useContext(NavigationContext);
+  // V-13 : brouillon demandé par la route (« Ouvrir la page » d'une saisie retrouvée), à l'arrivée ou quand la rubrique est déjà ouverte.
+  const route = navigation?.route;
+  const asked = useMemo(() => (route ? draftOfAnchor(sectionAnchorOf(route, 'studio')) : null), [route]);
+  const [screen, setScreen] = useState<Screen>(asked ?? { kind: 'catalog' });
+  const seenRoute = useRef(route);
+  useEffect(() => {
+    if (route === seenRoute.current) return;
+    seenRoute.current = route;
+    if (asked) afterLeaveGuards(() => setScreen(asked));
+  }, [route, asked]);
   const [create, setCreate] = useState<CreateRequest | null>(null);
   const [exporting, setExporting] = useState<MethodVersionSummary | null>(null);
   const [importing, setImporting] = useState(false);
@@ -157,7 +174,6 @@ export function StudioPage() {
   const contents = useCardContents(methods.data);
   const archived = useQuery(() => call('methods.archivedDrafts', {}), [], (n) => n.some((x) => x.entityKind === 'method'));
   const archivedDrafts = archived.data ?? [];
-  const navigation = useContext(NavigationContext);
 
   // Retour du focus (§31, §32) : au retour sur la galerie, le focus revient au bouton d'où l'on est parti s'il existe encore et
   // se voit, sinon au titre. `wait` : le bouton visé n'existe qu'après le rechargement de la liste (carte ajoutée, restaurée).
@@ -217,7 +233,7 @@ export function StudioPage() {
 
   const openWizardResult = (m: CreatedMethod) => {
     setWizard(false);
-    toast.success(`Votre méthode « ${m.name} » est prête, en brouillon : essayez-la, puis publiez-la quand elle vous convient.`);
+    toast.success(`Brouillon créé : rien n’est publié. Essayez votre méthode « ${m.name} », puis publiez-la quand elle vous convient.`);
     // « Créer et essayer ma méthode » : l'essai s'ouvre dès l'ouverture du brouillon (SM-29, Demande D1 de SM-25).
     setScreen({ kind: 'edit', key: m.key, version: m.version, ...(m.tryNow === true ? { tryOnOpen: true } : {}) });
   };
@@ -323,7 +339,7 @@ export function StudioPage() {
           summary={archiving}
           onClose={() => {
             setArchiving(null);
-            // La carte archivée peut passer dans « Archivées », repliée : le focus revient à « Plus ▾ » s'il est encore là, sinon au titre.
+            // La carte archivée peut passer dans « Archivées », repliée : le focus revient à « Plus » s'il est encore là, sinon au titre.
             pendingFocus.current = { token: lastTrigger.current, wait: false };
           }}
         />

@@ -1,21 +1,23 @@
+@layer ecrans {
 /* Module Communications — classes préfixées « comm- » (ne pas modifier styles.css). */
 .comm { display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 900px) { .comm { grid-template-columns: minmax(0, 1fr); } }
 .comm-side, .comm-main { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; display: grid; gap: 10px; }
-.comm h2 { font-size: 1rem; margin: 0; }
+.comm h2 { font-size: var(--size-body); margin: 0; }
 .comm-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .comm-item { width: 100%; text-align: left; background: transparent; border: 1px solid transparent; border-radius: var(--radius); padding: 6px 8px; cursor: pointer; color: inherit; font: inherit; }
-.comm-item:hover { background: var(--surface-2, rgba(0, 0, 0, 0.04)); }
-.comm-item[aria-current="true"] { border-color: var(--accent, currentColor); font-weight: 650; }
+.comm-item:hover { background: var(--surface-2); }
+.comm-item[aria-current="true"] { border-color: var(--accent); font-weight: var(--weight-strong); }
 .comm-field { display: grid; gap: 4px; }
 .comm-field input, .comm-field textarea, .comm-field select { width: 100%; font: inherit; }
-.comm-body { min-height: 14rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9rem; }
+.comm-body { min-height: 14rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--size-body); }
 .comm-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .comm-formats { display: flex; flex-wrap: wrap; gap: 6px 16px; border: 0; padding: 0; margin: 0; }
-.comm-formats legend { font-weight: 650; padding: 0; margin-bottom: 4px; }
-.comm-preview { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; background: var(--bg, transparent); overflow-wrap: anywhere; }
+.comm-formats legend { font-weight: var(--weight-strong); padding: 0; margin-bottom: 4px; }
+.comm-preview { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; background: var(--bg); overflow-wrap: anywhere; }
 .comm-preview pre { margin: 0; white-space: pre-wrap; font: inherit; }
-.comm-preview h2, .comm-preview h3 { margin: 0.6em 0 0.2em; font-size: 1rem; }
+.comm-preview h2, .comm-preview h3 { margin: 0.6em 0 0.2em; font-size: var(--size-body); }
 .comm-preview p { margin: 0 0 0.6em; }
-.comm-subject { font-weight: 650; margin: 0 0 8px; }
-.comm-missing { border-left: 4px solid var(--warning, #b45309); background: var(--warning-soft, transparent); padding: 6px 10px; margin: 0; }
+.comm-subject { font-weight: var(--weight-strong); margin: 0 0 8px; }
+.comm-missing { border-left: 4px solid var(--warning); background: var(--warning-soft); padding: 6px 10px; margin: 0; }
+}

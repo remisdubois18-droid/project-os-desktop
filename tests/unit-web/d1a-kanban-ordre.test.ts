@@ -123,7 +123,7 @@ describe('textes d’annonce', () => {
     expect(announceEdge('last', 'A-2', 'En cours')).toBe('A-2 est déjà la dernière carte de « En cours ».');
     expect(announceEdge('left', 'A-2', 'En cours')).toBe('A-2 est déjà dans la première colonne.');
     expect(announceEdge('right', 'A-2', 'En cours')).toBe('A-2 est déjà dans la dernière colonne.');
-    expect(KEYBOARD_HINT).toBe('Au clavier : placez-vous sur une carte, puis Alt + flèches pour la déplacer.');
+    expect(KEYBOARD_HINT).toBe('Au clavier : les flèches passent d’une carte à l’autre, Alt + flèches déplace la carte.');
     for (const t of [announcePosition('A-1', 1, 1, 'X'), KEYBOARD_HINT, announceEdge('first', 'A-1', 'X')]) expect(t).not.toMatch(/rang|workflow|transition|\(s\)/i);
   });
 });

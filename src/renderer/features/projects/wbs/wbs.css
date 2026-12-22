@@ -1,12 +1,13 @@
+@layer ecrans {
 /*
- * Arbre du découpage (BAO-2) : jetons du produit seulement (`styles.css`, thèmes clair et sombre). La bascule reprend la
+ * Arbre du découpage (BAO-2) : jetons du produit seulement (`jetons.css`, thèmes clair et sombre). La bascule reprend la
  * forme de « Frise | Gantt » (BAO-3).
  */
 .wbs-switch {
   float: right;
   display: inline-flex;
   margin: 0 0 var(--space-1) var(--space-3);
-  font-size: 13px;
+  font-size: var(--size-body);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   overflow: hidden;
@@ -25,7 +26,7 @@
 }
 .wbs-switch-option.is-checked {
   background: var(--primary-soft);
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .wbs-switch-option:focus-within {
   outline: 2px solid var(--focus);
@@ -61,12 +62,12 @@
   white-space: nowrap;
 }
 .wbs-mark {
-  font-size: 12px;
+  font-size: var(--size-small);
   color: var(--muted);
   font-style: italic;
 }
 .wbs-flag {
-  font-size: 12px;
+  font-size: var(--size-small);
   color: var(--warning-text);
 }
 .wbs-live {
@@ -84,4 +85,5 @@
   gap: var(--space-2);
   align-items: center;
   flex-wrap: wrap;
+}
 }

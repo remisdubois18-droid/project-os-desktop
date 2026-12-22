@@ -1,5 +1,5 @@
 /**
- * Menu du tableau (TL2) : « Menu du tableau ▾ » dans la ligne du mode. Entrées d'après le modèle `board-menu.ts` (étiquettes,
+ * Menu du tableau (TL2) : « Menu du tableau » dans la ligne du mode. Entrées d'après le modèle `board-menu.ts` (étiquettes,
  * historique du projet, clôturer ou rouvrir le projet) ; ni « Filtrer » ni « Exporter » (ils restent où ils sont). Un menu sans
  * entrée n'est jamais affiché ; un projet archivé dit pourquoi aucune entrée de clôture n'est proposée.
  */

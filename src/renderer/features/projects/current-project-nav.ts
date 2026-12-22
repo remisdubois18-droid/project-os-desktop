@@ -9,6 +9,8 @@ export interface CurrentProjectNav {
   projectName: string;
   /** Espaces du menu du projet (`projectNavGroups`), dans l'ordre. */
   groups: readonly { key: string; label: string; tabs: readonly { key: string; label: string }[] }[];
+  /** Nom de la rubrique affichée : titre de la fenêtre (DSA-05, audit du 21/12/2026). */
+  activeLabel?: string | undefined;
   /** Ouvre une rubrique de ce projet sur l'écran déjà affiché (la route du projet peut déjà nommer cette rubrique). */
   openTab(tab: string): void;
 }
@@ -24,7 +26,7 @@ const listeners = new Set<() => void>();
  */
 export function publishProjectNav(value: CurrentProjectNav | null): void {
   latestOpen = value ? value.openTab : null;
-  const next = value ? JSON.stringify([value.projectId, value.projectName, value.groups]) : '';
+  const next = value ? JSON.stringify([value.projectId, value.projectName, value.groups, value.activeLabel ?? null]) : '';
   if (next === signature) return;
   signature = next;
   current = value ? { ...value, openTab: (tab) => latestOpen?.(tab) } : null;

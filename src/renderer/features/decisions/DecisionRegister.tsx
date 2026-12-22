@@ -148,7 +148,7 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
         <p className="muted">Aucune décision ne correspond à ces filtres.</p>
       ) : (
         <div className="table-wrap">
-          <table className="table decision-register-table">
+          <table aria-label="Registre des décisions" className="table decision-register-table">
             <thead>
               <tr>
                 <th scope="col">Date</th>

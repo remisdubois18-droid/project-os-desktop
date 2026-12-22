@@ -90,6 +90,31 @@ test('RCD-09 : après une mise à jour, 3 sauvegardes de sécurité gardées ; �
   }
 });
 
+/** Sauvegarde programmée dont l'échéance du jour est manquée : réglage du poste daté de 3 jours, rythme quotidien deux heures avant maintenant. */
+async function mettreEnRetard(page: import('@playwright/test').Page, s: import('./app').Sandbox, nom: string) {
+  const fichier = join(reglagesDuPoste(s), 'backup', 'programmation.json');
+  const data = JSON.parse(readFileSync(fichier, 'utf8')) as { workspaces: Record<string, { rhythm: unknown; configuredAt: string; lastSuccessAt: string | null }> };
+  const ilYa3Jours = new Date(Date.now() - 3 * 86_400_000).toISOString();
+  const avant = new Date(Date.now() - 2 * 3_600_000);
+  const heure = `${String(avant.getHours()).padStart(2, '0')}:${String(avant.getMinutes()).padStart(2, '0')}`;
+  for (const e of Object.values(data.workspaces)) {
+    e.rhythm = { kind: 'daily', time: heure };
+    e.configuredAt = ilYa3Jours;
+    e.lastSuccessAt = ilYa3Jours;
+  }
+  remplacerReglage(fichier, data);
+  await page.reload();
+  await page.waitForLoadState('domcontentloaded');
+  await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
+}
+
+async function programmer(carte: import('@playwright/test').Locator, dossier: string) {
+  await carte.getByLabel('Dossier des sauvegardes').fill(dossier);
+  await carte.getByLabel('Mot de passe de la programmation', { exact: true }).fill('mot-de-passe-retard-e2e');
+  await carte.getByLabel('Confirmer le mot de passe de la programmation').fill('mot-de-passe-retard-e2e');
+  await carte.getByRole('button', { name: 'Enregistrer la programmation' }).click();
+}
+
 test('FSE-02 : sauvegarde programmée en retard dite en tête, puis rattrapée avec un message', async () => {
   const s = sandbox();
   const cle = join(s.root, 'cle-usb');
@@ -104,28 +129,11 @@ test('FSE-02 : sauvegarde programmée en retard dite en tête, puis rattrapée a
     await expect(carte.getByLabel('Nombre de sauvegardes programmées à garder')).toHaveValue('10');
     await expect(carte.getByRole('radio', { name: /Garder seulement les/ })).toBeChecked();
     await expect(carte.getByTestId('backup-schedule-keep-rule')).toContainText('Dès que 10 sauvegardes sont dans le dossier, la plus ancienne est effacée à chaque nouvelle sauvegarde.');
-    await carte.getByLabel('Dossier des sauvegardes').fill(cle);
-    await carte.getByLabel('Mot de passe de la programmation', { exact: true }).fill('mot-de-passe-retard-e2e');
-    await carte.getByLabel('Confirmer le mot de passe de la programmation').fill('mot-de-passe-retard-e2e');
-    await carte.getByRole('button', { name: 'Enregistrer la programmation' }).click();
+    await programmer(carte, cle);
     await expect(carte.getByTestId('backup-schedule-state')).toContainText('chaque vendredi à 12:00');
     await expect(carte.getByTestId('backup-schedule-state')).toContainText('les 10 dernières sont gardées');
 
-    // Réglage du poste daté de 3 jours, rythme quotidien deux heures avant maintenant : l'échéance du jour a été manquée.
-    const fichier = join(reglagesDuPoste(s), 'backup', 'programmation.json');
-    const data = JSON.parse(readFileSync(fichier, 'utf8')) as { workspaces: Record<string, { rhythm: unknown; configuredAt: string; lastSuccessAt: string | null }> };
-    const ilYa3Jours = new Date(Date.now() - 3 * 86_400_000).toISOString();
-    const avant = new Date(Date.now() - 2 * 3_600_000);
-    const heure = `${String(avant.getHours()).padStart(2, '0')}:${String(avant.getMinutes()).padStart(2, '0')}`;
-    for (const e of Object.values(data.workspaces)) {
-      e.rhythm = { kind: 'daily', time: heure };
-      e.configuredAt = ilYa3Jours;
-      e.lastSuccessAt = ilYa3Jours;
-    }
-    remplacerReglage(fichier, data);
-    await page.reload();
-    await page.waitForLoadState('domcontentloaded');
-    await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace en retard');
+    await mettreEnRetard(page, s, 'Espace en retard');
     await rubrique(page, 'Projets');
     const bandeau = page.getByTestId('backup-missed-banner');
     await expect(bandeau).toContainText('Sauvegarde programmée en retard.');
@@ -141,6 +149,35 @@ test('FSE-02 : sauvegarde programmée en retard dite en tête, puis rattrapée a
     await carte2.getByRole('button', { name: 'Sauvegarder maintenant' }).click();
     await expect(carte2.getByTestId('backup-schedule-last')).toContainText('il y a moins d’un jour');
     await expect(page.getByText('Sauvegarde en retard rattrapée : la copie a été écrite et vérifiée.')).toBeVisible();
+    await expect(page.getByTestId('backup-missed-banner')).toHaveCount(0);
+    expect(readdirSync(cle).filter((n) => n.endsWith('.posbackup'))).toHaveLength(1);
+  } finally {
+    await app.close();
+    rmSync(s.root, { recursive: true, force: true });
+  }
+});
+
+test('V-04 : enregistrer un autre réglage pendant un retard fait la sauvegarde manquée', async () => {
+  const s = sandbox();
+  const cle = join(s.root, 'cle-usb');
+  mkdirSync(cle, { recursive: true });
+  const { app, page } = await launch(s, { noKeyring: true });
+  try {
+    await creerEspace(page, 'Espace réglé en retard', join(s.workspaces, 'Espace réglé en retard'));
+    await rubrique(page, 'Sauvegarde et restauration');
+    await autresGestes(page);
+    const carte = page.getByTestId('backup-schedule');
+    await programmer(carte, cle);
+    await expect(carte.getByTestId('backup-schedule-state')).toContainText('chaque vendredi à 12:00');
+    await mettreEnRetard(page, s, 'Espace réglé en retard');
+    await expect(page.getByTestId('backup-missed-banner')).toBeVisible();
+    await page.getByTestId('backup-missed-banner').getByRole('button', { name: 'Voir la sauvegarde programmée' }).click();
+    expect(readdirSync(cle)).toEqual([]);
+
+    await carte.getByLabel('Nombre de sauvegardes programmées à garder').fill('5');
+    await carte.getByRole('button', { name: 'Enregistrer la programmation' }).click();
+    await expect(carte.getByTestId('backup-schedule-last')).toContainText('il y a moins d’un jour');
+    await expect(carte.getByTestId('backup-schedule-state')).toContainText('les 5 dernières sont gardées');
     await expect(page.getByTestId('backup-missed-banner')).toHaveCount(0);
     expect(readdirSync(cle).filter((n) => n.endsWith('.posbackup'))).toHaveLength(1);
   } finally {
