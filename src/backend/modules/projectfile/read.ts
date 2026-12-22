@@ -18,18 +18,19 @@ const BLOCK = 1024 * 1024;
 /** Drapeau « ne pas suivre de lien » de la plate-forme : absent sous Windows (0). */
 const NO_FOLLOW = constants.O_NOFOLLOW ?? 0;
 
-/** Crochets des essais (jamais lus d'une variable d'environnement). */
-export interface ReadInternals {
-  /** Appelé après chaque bloc du corps lu. */
-  afterBlock?: () => void;
+/** Crochets de l'ouverture sûre (`noFollow`, `beforeOpen`), partagés par l'aperçu et la liste ; jamais lus d'une variable d'environnement. */
+export interface OpenInternals {
   /** Drapeau d'ouverture « ne pas suivre de lien » ; 0 joue sous Linux le cas de Windows, où `O_NOFOLLOW` n'existe pas. */
-  noFollow?: number;
+  noFollow?: number | undefined;
   /** Appelé entre le relevé (`lstat`) et l'ouverture : essai d'un échange du fichier dans cet intervalle. */
-  beforeOpen?: () => void;
+  beforeOpen?: (() => void) | undefined;
 }
 
-/** Crochets de l'ouverture sûre (`noFollow`, `beforeOpen`), partagés par l'aperçu et la liste ; jamais lus d'une variable d'environnement. */
-export type OpenInternals = Pick<ReadInternals, 'noFollow' | 'beforeOpen'>;
+/** Crochets des essais (jamais lus d'une variable d'environnement). */
+export interface ReadInternals extends OpenInternals {
+  /** Appelé après chaque bloc du corps lu. */
+  afterBlock?: () => void;
+}
 
 /**
  * Refus de l'ouverture sûre, remis à l'appelant qui choisit ce qu'il lève (`refuse`) :

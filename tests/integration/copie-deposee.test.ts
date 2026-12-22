@@ -12,7 +12,7 @@ import { projectKeysOf } from '../../src/backend/modules/projectcopy';
 import { copyJudge, openProjectCopy } from '../../src/backend/modules/projectcopy/copy';
 import { COPY_TIMES, type ProjectCopies } from '../../src/backend/modules/projectcopy/deposit';
 import { openSealedFile } from '../../src/backend/modules/projectcopy/sealed-file';
-import { COPY_HOOKS } from '../../src/backend/modules/projectfolder/files-io';
+import { COPY_HOOKS } from '../../src/backend/shared/files-io';
 import { withProtectionsLifted } from '../../src/backend/modules/trash/purge';
 import { projectFoldersOf } from '../../src/backend/workspace/project-folders';
 import { parseProjectCopyName, PROJECT_COPY_LIMITS, PROJECT_HOLDER_FILE, type ProjectCopyState } from '../../src/core/contracts/project-copy';

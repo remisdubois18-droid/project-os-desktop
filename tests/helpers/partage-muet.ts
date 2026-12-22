@@ -1,0 +1,47 @@
+/**
+ * Serveur muet, sans réseau : les gestes qui visent `racine` ne reçoivent plus de réponse, et le programme qui les portait ne finit qu'au
+ * retour du serveur (`retour`). `delaiMs` : serveur lent. À poser par `sharedFolders.useProgram(partage.launch)` ; `testEnv().cleanup()`
+ * arrête les programmes, et `sharedFolders.useProgram(launchHere)` remet l'ordinaire.
+ */
+import { inspect } from 'node:util';
+import type { GestureName } from '../../src/backend/shared/gestures';
+import { launchHere, type Launch } from '../../src/backend/shared/runner';
+
+export class PartageMuet {
+  muet = false;
+  delaiMs = 0;
+  /** Le serveur se tait à ce geste. */
+  muetA: GestureName | null = null;
+  /** Gestes demandés sur ce partage, dans l'ordre. */
+  readonly gestes: string[] = [];
+  lances = 0;
+  private readonly fins: (() => void)[] = [];
+
+  constructor(private readonly racine: string) {}
+
+  readonly launch: Launch = (events) => {
+    this.lances += 1;
+    let bloque = false;
+    const vrai = launchHere({
+      message: (m) => (bloque ? undefined : events.message(m)),
+      ended: (e) => (bloque ? void this.fins.push(() => events.ended(e)) : events.ended(e)),
+    });
+    return {
+      send: (m) => {
+        const ici = 'do' in m && inspect(m.args, { depth: 6, maxStringLength: null }).includes(this.racine);
+        if (ici) this.gestes.push(m.do);
+        if (ici && m.do === this.muetA) this.muet = true;
+        if (ici && this.muet) bloque = true;
+        else if (ici && this.delaiMs > 0) setTimeout(() => vrai.send(m), this.delaiMs);
+        else vrai.send(m);
+      },
+      stop: () => vrai.stop(),
+    };
+  };
+
+  /** Le serveur revient : les programmes bloqués finissent. */
+  retour(): void {
+    this.muet = false;
+    for (const fin of this.fins.splice(0)) fin();
+  }
+}

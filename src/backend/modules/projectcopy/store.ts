@@ -1,29 +1,35 @@
 /**
  * Seul endroit de ce module qui touche au disque d'un dossier de projet : lister, lire, écrire en un geste, retirer, dans `.project-os/`.
- * Le chantier `partage-coupe` (D-490) sortira ces accès de la partie locale : il n'aura que ce fichier à brancher.
  *
- * Le dossier est contrôlé, borné par emplacement, avant tout travail (`enter`) ; ensuite, chaque appel au disque a son propre délai : une
- * grosse copie prend le temps qu'il faut, un serveur muet arrête le geste au lieu de le figer. Une erreur du disque devient une attente.
+ * Tout passe par le programme à part des dossiers partagés (`backend/shared`, D-490) : le dossier est contrôlé avant tout travail (`enter`),
+ * puis chaque geste a son propre délai de silence. Une grosse copie prend le temps qu'il faut ; un serveur muet arrête le geste sans figer
+ * l'application. Un silence ou une erreur du disque devient une attente. Une copie, déjà chiffrée, transite par le dossier de passage de
+ * l'Espace de travail : le programme à part ne reçoit ni clé ni contenu en clair.
  */
 import { createHash } from 'node:crypto';
-import { constants } from 'node:fs';
-import { copyFile, link, open, opendir, rename, unlink } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { open } from 'node:fs/promises';
 import { join } from 'node:path';
-import { isTransientFsError } from '../../../core/backup/errors';
 import { PosError } from '../../../core/contracts/errors';
 import { parseProjectCopyName } from '../../../core/contracts/project-copy';
 import { PROJECT_FOLDER_DIRS, type ProjectFolderCause } from '../../../core/contracts/project-folder';
-import { TEMP_SUFFIX } from '../../util/files';
+import type { AppFiles } from '../../shared/app-files';
+import { COPY_HOOKS } from '../../shared/files-io';
+import type { GestureOptions } from '../../shared/folders';
+import type { GestureArgs, GestureName, GestureResult } from '../../shared/gestures';
+import { codeOf } from '../../shared/rename';
+import { SHARED_FOLDER_RULES } from '../../shared/rules';
+import { TEMP_SUFFIX } from '../../util/temp-files';
+import { withPassage } from '../../workspace/passage';
 import type { FolderAccess, FolderRow } from '../projectfolder/access';
-import { contentOf, COPY_HOOKS, openFile, within } from '../projectfolder/files-io';
-import { codeOf, ensureDir, isAbsent, lstatOrNull, readSmall, temporaryIn } from '../projectfolder/marker';
-import { SHARED_FOLDER_RULES } from '../projectfolder/shared-folder-rules';
 
 /** Dossier où ce module peut travailler. */
 export type StoreTarget = Pick<FolderRow, 'project_id' | 'folder_id' | 'folder' | 'real_folder'>;
 /** Le dossier a répondu, ou la raison pour laquelle il faut attendre. */
 export type Entered<T> = { value: T } | { waiting: ProjectFolderCause };
 
+/** Temps passé au plus à parcourir `.project-os/`. */
+const LISTING_MS = 10_000;
 const CHUNK = 1024 * 1024;
 
 /** Nom provisoire d'une copie : il porte l'empreinte du poste, qui peut ainsi retirer ce qu'un arrêt brutal a laissé, et rien d'autre. */
@@ -43,97 +49,100 @@ class NotNow extends Error {
   }
 }
 
+/** Les petits fichiers tiennent en quelques Kio : un serveur muet ne retient pas longtemps les autres projets. */
+const quick = (): GestureOptions => ({ silenceMs: SHARED_FOLDER_RULES.gestureMs });
+
 /** `.project-os/` d'un dossier qui vient de répondre. Les noms ne viennent jamais du contenu d'un fichier. */
 export class AppDir {
+  private readonly dir: string;
+
   constructor(
     private readonly access: FolderAccess,
     private readonly target: StoreTarget,
-  ) {}
-
-  private path(name: string): string {
-    return join(this.target.folder, PROJECT_FOLDER_DIRS.app, name);
+  ) {
+    this.dir = join(target.folder, PROJECT_FOLDER_DIRS.app);
   }
 
-  /** Noms de `.project-os/`, un à la fois : un dossier très rempli n'est jamais chargé d'un coup. */
-  async *names(): AsyncGenerator<string> {
-    let dir;
-    try {
-      dir = await within(opendir(join(this.target.folder, PROJECT_FOLDER_DIRS.app)));
-    } catch (e) {
-      if (isAbsent(e)) return;
-      throw e;
-    }
-    try {
-      for (let entry = await within(dir.read()); entry !== null; entry = await within(dir.read())) yield entry.name;
-    } finally {
-      await dir.close().catch(() => undefined);
-    }
+  private ask<N extends GestureName>(name: N, args: GestureArgs<N>, options?: GestureOptions): Promise<GestureResult<N>> {
+    return this.access.ask(this.target, name, args, options);
+  }
+
+  list(): Promise<AppFiles> {
+    return this.ask('listAppFiles', { dir: this.dir, forMs: LISTING_MS });
+  }
+
+  /** Identifiants des fichiers de clé, hors de `known`. */
+  keyFiles(known: readonly string[], max: number): Promise<{ ids: string[]; more: boolean }> {
+    return this.ask('listKeyFiles', { dir: this.dir, known, max }, quick());
   }
 
   /** Petit fichier entier ; `null` : absent ; `unfit` : lien, dossier ou fichier trop gros. */
-  small(name: string, max: number): Promise<Buffer | 'unfit' | null> {
-    return within(readSmall(this.path(name), max));
+  async small(name: string, max: number): Promise<Buffer | 'unfit' | null> {
+    const found = await this.ask('readSmallFile', { path: join(this.dir, name), max }, quick());
+    if (found === 'notAFolder') throw new NotNow('notAFolder');
+    return found === null || found === 'unfit' ? found : Buffer.from(found);
   }
 
-  /** Lit un fichier par morceaux, fermé dès que `use` rend la main ; `null` : absent. */
-  async read<T>(name: string, use: (parts: AsyncIterable<Buffer>, size: number) => Promise<T>): Promise<T | null> {
-    const opened = await openFile(this.path(name));
-    if (opened === null) return null;
-    const { file, st } = opened;
-    try {
-      return await use(
-        (async function* () {
-          for (let at = 0; ; ) {
-            const buffer = Buffer.allocUnsafe(CHUNK);
-            const { bytesRead } = await within(file.read(buffer, 0, CHUNK, at));
-            if (bytesRead === 0) return;
-            at += bytesRead;
-            yield buffer.subarray(0, bytesRead);
-          }
-        })(),
-        Number(st.size),
-      );
-    } finally {
-      await file.close().catch(() => undefined);
-    }
+  /** Pose un petit fichier, relu. `over` : contenu qu'il remplace ; `null` : la place est libre. `false` : la place a changé entre-temps. */
+  async put(name: string, content: string, over: Buffer | null): Promise<boolean> {
+    this.access.requireOwned();
+    const sha256 = over && createHash('sha256').update(over).digest('hex');
+    const answer = await this.ask('writeSmallFile', { folder: this.target.folder, path: join(this.dir, name), content, over: sha256 }, quick());
+    if (answer === 'notAFolder') throw new NotNow('notAFolder');
+    return answer === 'written';
+  }
+
+  /** Taille d'un fichier et ses `max` premiers octets ; `null` : absent. */
+  start(name: string, max: number): Promise<{ size: number; bytes: Uint8Array } | null> {
+    return this.ask('readStart', { dir: this.dir, name, max });
+  }
+
+  /** Lit un fichier entier, `max` octets au plus : apporté sur ce poste, puis lu par morceaux. `null` : absent. */
+  read<T>(name: string, max: number, use: (parts: AsyncIterable<Buffer>, size: number) => Promise<T>): Promise<T | null> {
+    this.access.requireOwned();
+    return withPassage(this.access.s.info.directory, async (local) => {
+      const brought = await this.ask('bring', { from: { root: this.dir, name }, target: local, reread: false, maxBytes: max });
+      if (brought === null) return null;
+      const parts = createReadStream(local, { highWaterMark: CHUNK });
+      try {
+        return await use(parts, brought.size);
+      } finally {
+        parts.destroy();
+      }
+    });
   }
 
   /**
-   * Écrit un fichier entier ou rien : à côté sous un nom provisoire, vidé sur le disque, puis publié d'un seul geste si le dossier est
-   * toujours celui du projet. `null`, rien n'est touché : le nom est pris (`replace: false`), ou `still` a répondu non.
+   * Pose une copie entière ou rien : à côté sous un nom provisoire, vidée sur le disque, puis publiée d'un seul geste si le dossier est
+   * toujours celui du projet. `null`, rien n'est touché : le nom est pris, ou `still` a répondu non.
    */
-  async write(name: string, parts: Iterable<Uint8Array>, opts: { replace: boolean; still: () => boolean }): Promise<Written | null> {
-    const { folder } = this.target;
-    if (!(await within(ensureDir(folder, 'app')))) throw new NotNow('notAFolder');
-    const path = this.path(name);
-    const temp = parseProjectCopyName(name) ? this.path(copyTemp(name)) : temporaryIn(folder);
+  async write(name: string, parts: Iterable<Uint8Array>, still: () => boolean): Promise<Written | null> {
+    const { dir } = this;
+    const temp = copyTemp(name);
+    const path = join(dir, name);
     this.access.requireOwned();
-    await COPY_HOOKS.step?.('copy', path);
-    const output = await within(open(temp, 'wx'));
-    try {
-      const hash = createHash('sha256');
-      let size = 0;
-      try {
-        for (const part of parts) {
-          for (let at = 0; at < part.length; ) at += (await within(output.write(part, at, part.length - at))).bytesWritten;
-          hash.update(part);
-          size += part.length;
-          if (!opts.still()) return null;
-        }
-        await within(output.sync());
-      } finally {
-        await output.close().catch(() => undefined);
-      }
-      await COPY_HOOKS.step?.('publish', path);
-      const cause = await this.access.contact(this.target, false);
-      if (cause !== null) throw new NotNow(cause);
+    return withPassage(this.access.s.info.directory, async (source) => {
+      const made = await writeLocal(source, parts, still);
+      if (made === null) return null;
       this.access.requireOwned();
-      if (!opts.still() || !(await publish(temp, path, opts.replace))) return null;
-      await COPY_HOOKS.step?.('verify', path);
-      return { size, sha256: hash.digest('hex') };
-    } finally {
-      await within(unlink(temp)).catch(() => undefined);
-    }
+      await COPY_HOOKS.step?.('copy', path);
+      let published = false;
+      try {
+        if ((await this.ask('stageAppFile', { source, folder: this.target.folder, dir, temp })) !== made.sha256) throw new NotNow('location');
+        await COPY_HOOKS.step?.('publish', path);
+        const cause = await this.access.contact(this.target, false);
+        if (cause !== null) throw new NotNow(cause);
+        if (!still()) return null;
+        this.access.requireOwned();
+        published = await this.ask('publishAppFile', { dir, temp, name });
+        if (!published) return null;
+        await COPY_HOOKS.step?.('verify', path);
+        return made;
+      } finally {
+        // Sinon retiré au prochain passage, d'après son nom.
+        if (!published) await this.ask('dropAppFile', { dir, name: temp }, quick()).catch(() => undefined);
+      }
+    });
   }
 
   /**
@@ -141,66 +150,58 @@ export class AppDir {
    * ou changé depuis (il est alors gardé), ou dossier : l'application n'en pose aucun ici.
    */
   async remove(name: string, sha256: string | null): Promise<boolean> {
-    const path = this.path(name);
-    if (sha256 !== null && (await contentOf(path))?.sha256 !== sha256) return false;
+    const { dir } = this;
+    const file = { root: dir, name };
+    const now = sha256 === null ? null : await this.ask('content', file);
+    if (sha256 !== null && now?.sha256 !== sha256) return false;
     this.access.requireOwned();
-    await COPY_HOOKS.step?.('remove', path);
-    try {
-      if (sha256 === null && (await within(lstatOrNull(path)))?.isDirectory()) return false;
-      await within(unlink(path));
-      return true;
-    } catch (e) {
-      if (isAbsent(e)) return false;
-      throw e;
-    }
+    await COPY_HOOKS.step?.('remove', join(dir, name));
+    return now === null ? this.ask('dropAppFile', { dir, name }, quick()) : (await this.ask('remove', { file, stamp: now.stamp }, quick())) === 'removed';
   }
 
   /** Change de nom ce qui occupe la place d'un fichier de l'application, quoi que ce soit : lien, dossier ou fichier trop gros. */
-  async moveAside(name: string, aside: string): Promise<void> {
+  async moveAside(name: string, to: string): Promise<void> {
     this.access.requireOwned();
-    await COPY_HOOKS.step?.('aside', this.path(name));
-    await within(rename(this.path(name), this.path(aside)));
+    await COPY_HOOKS.step?.('aside', join(this.dir, name));
+    await this.ask('setAsideAppFile', { dir: this.dir, name, to }, quick());
   }
 }
 
-/** `false` : le nom est pris, et il ne fallait pas le remplacer. */
-async function publish(temp: string, path: string, replace: boolean): Promise<boolean> {
-  if (!replace) {
-    try {
-      await within(link(temp, path));
-      return true;
-    } catch (e) {
-      if (codeOf(e) === 'EEXIST') return false;
-      if (PosError.is(e)) throw e;
+/** Écrit un contenu sur ce poste, morceau par morceau. `null` : `still` a répondu non. */
+async function writeLocal(path: string, parts: Iterable<Uint8Array>, still: () => boolean): Promise<Written | null> {
+  const output = await open(path, 'wx', 0o600);
+  const hash = createHash('sha256');
+  let size = 0;
+  try {
+    for (const part of parts) {
+      await output.writeFile(part);
+      hash.update(part);
+      size += part.length;
+      if (!still()) return null;
     }
-    // Pas de lien physique ici (FAT, certains serveurs) : copie exclusive, refusée aussi si le nom est pris.
-    try {
-      await within(copyFile(temp, path, constants.COPYFILE_EXCL), SHARED_FOLDER_RULES.chunkMs * 10);
-      return true;
-    } catch (e) {
-      if (codeOf(e) === 'EEXIST') return false;
-      throw e;
-    }
+  } finally {
+    await output.close();
   }
-  for (let attempt = 0; ; attempt++) {
-    try {
-      await within(rename(temp, path));
-      return true;
-    } catch (e) {
-      if (attempt >= SHARED_FOLDER_RULES.renameAttempts || !isTransientFsError(codeOf(e))) throw e;
-      await new Promise((done) => setTimeout(done, 50 * (attempt + 1)));
-    }
-  }
+  return { size, sha256: hash.digest('hex') };
 }
 
+/** Raison d'attendre que dit cette erreur ; `null` : ce n'est pas le dossier qui est en cause. */
 function causeOf(e: unknown): ProjectFolderCause | null {
   if (e instanceof NotNow) return e.waiting;
-  if (PosError.is(e)) return (e.details as { cause?: unknown } | undefined)?.cause === 'noAnswer' ? 'noAnswer' : null;
+  if (PosError.is(e)) {
+    const { reason, cause } = (e.details ?? {}) as { reason?: unknown; cause?: ProjectFolderCause };
+    if (reason === 'programStopped') return 'notChecked';
+    if (reason === 'notReachable') return cause ?? 'noAnswer';
+    return cause === 'notAFolder' || cause === 'linkedDir' ? 'notAFolder' : null;
+  }
   const code = codeOf(e);
   if (code === '') return null;
   if (['ENOSPC', 'EDQUOT'].includes(code)) return 'full';
   return ['EACCES', 'EPERM', 'EROFS', 'EBUSY'].includes(code) ? 'noWrite' : 'location';
 }
+
+/** Le dossier n'a pas répondu, ou ne sert pas pour l'instant : le fichier demandé n'est pas en cause. */
+export const isWaiting = (e: unknown): boolean => causeOf(e) !== null;
 
 export class ProjectStore {
   constructor(private readonly access: FolderAccess) {}
@@ -208,14 +209,10 @@ export class ProjectStore {
   /** Contrôle le dossier, droits d'écriture compris si `write`, puis fait `work`. */
   async enter<T>(target: StoreTarget, write: boolean, work: (dir: AppDir) => Promise<T>): Promise<Entered<T>> {
     const row = this.access.row(target.project_id);
-    // Dossier du projet : le contrôle met aussi à jour ce que l'écran en sait. Ancien dossier : contrôle seul.
-    const cause = await (row?.folder_id === target.folder_id && row.folder === target.folder ? this.access.probe(row, write) : this.access.contact(target, write));
-    if (cause !== null) return { waiting: cause };
     try {
-      // Un lien à la place de `.project-os` mènerait lire et retirer des fichiers ailleurs.
-      const app = await within(lstatOrNull(join(target.folder, PROJECT_FOLDER_DIRS.app)));
-      if (app !== null && !app.isDirectory()) return { waiting: 'notAFolder' };
-      return { value: await work(new AppDir(this.access, target)) };
+      // Dossier du projet : le contrôle met aussi à jour ce que l'écran en sait. Ancien dossier : contrôle seul.
+      const cause = await (row?.folder_id === target.folder_id && row.folder === target.folder ? this.access.probe(row, write) : this.access.contact(target, write));
+      return cause === null ? { value: await work(new AppDir(this.access, target)) } : { waiting: cause };
     } catch (e) {
       const waiting = causeOf(e);
       if (waiting === null) throw e;

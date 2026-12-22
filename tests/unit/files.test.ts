@@ -34,21 +34,22 @@ describe('écriture atomique', () => {
     if (process.platform !== 'win32') expect(statSync(target).mode & 0o222).toBe(0);
     expect(() => writeFileAtomic(target, 'autre', { readOnly: true, failure: 'échec' })).toThrow(expect.objectContaining({ code: 'CONFLICT' }));
     expect(readFileSync(target, 'utf8')).toBe('figée');
-    expect(existsSync(`${target}${TEMP_SUFFIX}`)).toBe(false);
+    expect(readdirSync(join(target, '..')).filter((f) => f.endsWith(TEMP_SUFFIX))).toEqual([]);
   });
 
-  it('un fichier de l’utilisateur voisin de la cible n’est jamais touché ; seul un temporaire du logiciel est remplacé (revue de la relance 3 de J)', () => {
+  it('un fichier de l’utilisateur voisin de la cible n’est jamais touché ; même s’il porte un nom de temporaire (revue de la relance 3 de J ; provisoires propres au poste)', () => {
     const r = root();
     const target = join(r, 'suivi.csv');
     writeFileSync(target, 'ancien');
     writeFileSync(`${target}.part`, 'téléchargement en cours');
     writeFileSync(`${target}.tmp`, 'autre fichier');
-    writeFileSync(`${target}${TEMP_SUFFIX}`, 'reste d’une écriture interrompue');
+    writeFileSync(`${target}${TEMP_SUFFIX}`, 'temporaire d’un autre poste');
     writeFileAtomic(target, 'nouveau', { failure: 'échec' });
     expect(readFileSync(target, 'utf8')).toBe('nouveau');
     expect(readFileSync(`${target}.part`, 'utf8')).toBe('téléchargement en cours');
     expect(readFileSync(`${target}.tmp`, 'utf8')).toBe('autre fichier');
-    expect(existsSync(`${target}${TEMP_SUFFIX}`)).toBe(false);
+    expect(readFileSync(`${target}${TEMP_SUFFIX}`, 'utf8')).toBe('temporaire d’un autre poste');
+    expect(readdirSync(r)).toHaveLength(4);
   });
 
   it('un fichier protégé en écriture n’est remplacé que sur demande (fichiers de l’espace)', () => {
@@ -58,7 +59,7 @@ describe('écriture atomique', () => {
     chmodSync(target, 0o444);
     expect(() => writeFileAtomic(target, 'x', { failure: 'échec' })).toThrow(expect.objectContaining({ code: 'CONFLICT', message: expect.stringContaining('protégé en écriture') }));
     expect(readFileSync(target, 'utf8')).toBe('protégé');
-    expect(existsSync(`${target}${TEMP_SUFFIX}`)).toBe(false);
+    expect(readdirSync(join(target, '..')).filter((f) => f.endsWith(TEMP_SUFFIX))).toEqual([]);
     writeFileAtomic(target, 'remplacé', { replaceReadOnly: true, failure: 'échec' });
     expect(readFileSync(target, 'utf8')).toBe('remplacé');
   });
@@ -70,19 +71,17 @@ describe('écriture atomique', () => {
     expect(() => writeFileAtomic(target, 'x', { failure: 'L’écriture a échoué ; rien n’a été enregistré.' })).toThrow(
       expect.objectContaining({ code: 'INTERNAL', message: 'L’écriture a échoué ; rien n’a été enregistré.' }),
     );
-    expect(existsSync(`${target}${TEMP_SUFFIX}`)).toBe(false);
+    expect(readdirSync(join(target, '..')).filter((f) => f.endsWith(TEMP_SUFFIX))).toEqual([]);
     expect(readdirSync(target)).toEqual(['occupé']);
   });
 
-  it('un temporaire qui serait un dossier : message demandé, rien remplacé, dossier intact (revue des relances 3 et 4 de J, NOUVEAU-J4-2)', () => {
+  it('un dossier qui porterait un nom de temporaire n’empêche rien et reste intact (revue des relances 3 et 4 de J, NOUVEAU-J4-2)', () => {
     const r = root();
     const target = join(r, 'suivi.csv');
     writeFileSync(target, 'ancien');
     mkdirSync(join(`${target}${TEMP_SUFFIX}`, 'contenu'), { recursive: true });
-    expect(() => writeFileAtomic(target, 'nouveau', { failure: 'Le fichier « suivi.csv » n’a pas pu être écrit.' })).toThrow(
-      expect.objectContaining({ code: 'INTERNAL', message: 'Le fichier « suivi.csv » n’a pas pu être écrit.' }),
-    );
-    expect(readFileSync(target, 'utf8')).toBe('ancien');
+    writeFileAtomic(target, 'nouveau', { failure: 'Le fichier « suivi.csv » n’a pas pu être écrit.' });
+    expect(readFileSync(target, 'utf8')).toBe('nouveau');
     expect(readdirSync(`${target}${TEMP_SUFFIX}`)).toEqual(['contenu']);
   });
 

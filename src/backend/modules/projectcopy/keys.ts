@@ -7,12 +7,13 @@
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { folderIdOfKeyFile, PROJECT_KEY_MAX_BYTES, PROJECT_KEY_MAX_FORMER, projectKeyFileName, setAsideKeyName, type PendingProjectKey, type ProjectKeyRefusal } from '../../../core/contracts/project-copy';
+import { PROJECT_KEY_MAX_BYTES, PROJECT_KEY_MAX_FORMER, projectKeyFileName, setAsideKeyName, type PendingProjectKey, type ProjectKeyRefusal } from '../../../core/contracts/project-copy';
 import type { ProjectFolderCause } from '../../../core/contracts/project-folder';
 import { PROJECTS_KEY_META } from '../../workspace/project-keys';
 import { recoveryReference } from '../../workspace/recovery-file';
 import type { RecoveryRecipient, RecoverySecret } from '../../workspace/recovery-key';
 import type { WorkspaceSession } from '../../workspace/session';
+import { awayFromQueue, inBackground } from '../../shared/call-place';
 import type { FolderAccess, FolderRow } from '../projectfolder/access';
 import { base64Of, copyError, KEY_BYTES, sha256Hex } from './crypto';
 import { drawProjectKey, onlyLacksEnvelopes, openWithRecovery, openWithWorkspace, parseKeyFile, serializeKeyFile, takeOverKeyFile, withRecoverySheet, type ProjectIdentity, type ProjectKeyFile, type ProjectKeyring, type ProjectsKey } from './key-file';
@@ -42,8 +43,6 @@ export type FormerKeys = { state: 'read'; rings: ProjectKeyring[]; closed: numbe
 
 /** Contenus voulus dont l'empreinte est gardée : un par geste sur la clé de secours ou le mot de passe du projet. */
 const KNOWN_MAX = 500;
-/** Temps passé au plus à parcourir `.project-os/` : quelqu'un peut y avoir déposé des milliers de fichiers. */
-export const LISTING_MS = 10_000;
 
 const ProjectsKeySchema = z.strictObject({ keyId: z.string().max(64), key: base64Of(KEY_BYTES), createdAt: z.string().max(64) });
 
@@ -144,7 +143,9 @@ export class ProjectKeys {
   }
 
   private exclusive<T>(work: () => Promise<T>): Promise<T> {
-    const run = this.queue.then(work);
+    const before = this.queue;
+    // Attendre hors de la file : celui qui pose sa clé peut avoir besoin d'y revenir.
+    const run = awayFromQueue(() => before).then(work);
     this.queue = run.catch(() => undefined);
     return run;
   }
@@ -158,12 +159,13 @@ export class ProjectKeys {
   /**
    * Que faire du fichier trouvé ? `wanted` : c'est celui que la base veut. `ours` : l'application l'avait posé, il peut être remplacé. Une
    * clé que la base a déjà remplacée est dans le même cas, même posée par un autre état de la base, comme le fichier voulu à qui il ne
-   * manque qu'une enveloppe.
+   * manque qu'une enveloppe, ou que son début : une pose a été coupée là où le dossier n'accepte pas de lien physique.
    */
   private judge(found: Buffer | 'unfit', identity: ProjectIdentity, row: KeyRow | null): 'wanted' | 'ours' | ProjectKeyRefusal {
     if (found === 'unfit') return 'damaged';
     const sha = sha256Hex(found);
     if (row && sha === sha256Hex(row.key_file)) return 'wanted';
+    if (row && Buffer.from(row.key_file).subarray(0, found.length).equals(found)) return 'ours';
     if (row && (JSON.parse(row.known_sha256) as string[]).includes(sha)) return 'ours';
     const reading = parseKeyFile(found, identity);
     if (reading.kind !== 'ok') return reading.kind === 'otherFolder' ? 'foreign' : reading.kind;
@@ -193,10 +195,9 @@ export class ProjectKeys {
       const judged = found === null ? 'ours' : this.judge(found, identityOf(row), row);
       if (judged === 'wanted') return { state: 'placed' };
       if (judged !== 'ours') return { state: 'refused', refusal: judged };
-      const wrote = await dir.write(name, [Buffer.from(row.key_file)], { replace: found !== null, still: () => this.stillThere(folder) });
-      if (wrote === null && !this.stillThere(folder)) return { state: 'none' };
-      const written = await dir.small(name, PROJECT_KEY_MAX_BYTES);
-      return written instanceof Buffer && written.equals(Buffer.from(row.key_file)) ? { state: 'placed' } : { state: 'waiting', cause: 'location' };
+      const placed = await dir.put(name, row.key_file, found instanceof Buffer ? found : null);
+      // Un autre fichier vient de prendre la place : il sera jugé au prochain essai.
+      return placed ? { state: 'placed' } : { state: 'waiting', cause: 'location' };
     });
     // Rien n'est écrit dans la base quand elle le sait déjà : ce contrôle passe à chaque dépôt.
     if (placement.state === 'placed' && row) {
@@ -289,14 +290,7 @@ export class ProjectKeys {
         const judged = this.judge(found, identityOf(folder), this.row(folderId));
         if (judged === 'wanted' || judged === 'ours') return { state: 'none' };
         if (judged === 'tooNew') return { state: 'refused', refusal: judged };
-        const aside = setAsideKeyName(folderId, randomUUID());
-        if (found === 'unfit') {
-          await dir.moveAside(name, aside);
-          return { state: 'none' };
-        }
-        const still = () => this.stillThere(folder);
-        if ((await dir.write(aside, [found], { replace: false, still })) === null) return { state: 'none' };
-        await dir.remove(name, sha256Hex(found));
+        await dir.moveAside(name, setAsideKeyName(folderId, randomUUID()));
         return { state: 'none' };
       });
     });
@@ -328,17 +322,9 @@ export class ProjectKeys {
     const looked = await this.files.enter(folder, false, async (dir) => {
       // Ceux que la base connaît d'abord : des fichiers déposés par un autre ne les cachent pas.
       const ids = new Set(this.rows().flatMap((row) => (row.project_id === projectId ? [row.folder_id] : [])));
-      const kept = ids.size;
-      const until = Date.now() + LISTING_MS;
-      for await (const name of dir.names()) {
-        const id = folderIdOfKeyFile(name);
-        if (Date.now() > until) more = true;
-        if (more) break;
-        if (id === null || ids.has(id)) continue;
-        more = ids.size >= kept + PROJECT_KEY_MAX_FORMER;
-        if (more) break;
-        ids.add(id);
-      }
+      const listed = await dir.keyFiles([...ids, folder.folder_id], PROJECT_KEY_MAX_FORMER);
+      more = listed.more;
+      for (const id of listed.ids) ids.add(id);
       ids.delete(folder.folder_id);
       const projects = this.projectsKey();
       for (const id of ids) {
@@ -375,7 +361,7 @@ export class ProjectKeys {
         /* dite par `pending` */
       }
     }
-    if (rows.length > 0) setImmediate(() => void this.placePending().catch(() => undefined));
+    if (rows.length > 0) inBackground(() => setImmediate(() => void this.placePending().catch(() => undefined)));
   }
 
   /** Dossiers dont la clé n'est pas encore celle que veut la base, ou qui n'ont pas pu en recevoir, nommés d'après la base seule. */

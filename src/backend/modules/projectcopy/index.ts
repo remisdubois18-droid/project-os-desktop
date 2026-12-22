@@ -5,6 +5,7 @@
 import { userInfo } from 'node:os';
 import type { ProjectcopyApi } from '../../../core/contracts/api/projectcopy';
 import { PosError } from '../../../core/contracts/errors';
+import { awayFromQueue, inBackground } from '../../shared/call-place';
 import { stationIdIn } from '../../workspace/lock';
 import { attachProjectKeys } from '../../workspace/project-keys';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -57,7 +58,7 @@ function createProjectcopyHandlers(ctx: ModuleContext): Handlers<keyof Projectco
     'projectcopy.acknowledge': (p) => copies().acknowledge(p.projectId, p.what),
     'projectcopy.adoptKey': (p) => outside().answer(p.projectId, copies().adoptKey(p.projectId)),
     'projectcopy.restoreKey': (p) => outside().answer(p.projectId, copies().restoreKey(p.projectId)),
-    'projectcopy.clearFormer': (p) => outside().clearFormer(p.projectId),
+    'projectcopy.clearFormer': (p) => awayFromQueue(() => outside().clearFormer(p.projectId)),
   };
 }
 
@@ -72,9 +73,9 @@ export const projectcopyModule: BackendModule = {
     // Posé avant le premier retrait repris à l'ouverture.
     access.clearCopies = (target) => {
       const run = () => withdraw(session, access, keys, target);
-      return live.get(session)?.exclusive(run) ?? run();
+      return awayFromQueue(() => live.get(session)?.exclusive(run) ?? run());
     };
-    void keys.atOpen().catch(() => undefined);
+    inBackground(() => void keys.atOpen().catch(() => undefined));
   },
   onWorkspaceReady: (session, ctx) => projectCopiesOf(session, ctx).start(),
   beforeClose: async (session, hurry) => live.get(session)?.settle(hurry ? COPY_TIMES.lockMs : COPY_TIMES.closeMs),

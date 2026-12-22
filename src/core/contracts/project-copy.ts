@@ -98,6 +98,10 @@ export const PROJECT_COPIES_KEPT = 3;
 
 /** « Tenu par » : un avis en clair, pas une protection. Rien n'empêche un autre compte d'écrire, ni de modifier ce fichier. */
 export const PROJECT_HOLDER_FILE = 'dernier-passage.json';
+
+/** Nom que l'application peut avoir donné à un fichier de « .project-os » ; chaque usage le juge ensuite exactement. */
+export const mayBeAppFile = (name: string): boolean => name === PROJECT_HOLDER_FILE || parseProjectCopyName(name) !== null || /^cle-(mise-de-cote-)?[0-9a-f-]+\.json$/i.test(name);
+
 export const PROJECT_HOLDER_FORMAT = 'project-os/project-holder';
 export const PROJECT_HOLDER_MAX_BYTES = 4 * 1024;
 export const projectHolderSchema = z.strictObject({

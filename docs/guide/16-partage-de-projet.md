@@ -62,8 +62,8 @@ Choisissez le projet dans la liste, lisez l’avertissement, puis **Enregistrer 
 - **Droits du fichier** : le fichier est créé lisible par son propriétaire et son groupe (droits 0640) sur un système qui les
   applique ; **cela dépend du système, des droits du dossier et du groupe de l’autre personne**, et n’a pas d’effet sous
   Windows. Si l’autre personne n’a pas le droit de lire le fichier dans le dossier partagé, sa liste le dit (« Illisible sur ce poste »).
-- Un temporaire d’écriture (nom en `.project-os-tmp`) laissé par une coupure franche n’est jamais supprimé par l’application :
-  retirez-le à la main si vous êtes sûr qu’aucune écriture n’est en cours.
+- Un fichier provisoire (nom en `.project-os-tmp`) laissé par une coupure n’empêche pas d’enregistrer de nouveau. L’ordinateur
+  qui l’a laissé le retire à son prochain enregistrement dans ce dossier. Il ne touche jamais à celui d’un autre ordinateur.
 - **Conséquence au portefeuille** : l’enregistrement est inscrit à l’historique comme une action propre à ce poste, et il
   devient la **dernière activité** du projet dans le portefeuille.
 

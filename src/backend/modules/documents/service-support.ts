@@ -13,6 +13,7 @@ import { openNoFollowSync, READ_NONBLOCK } from '../../util/bounded-file';
 import { placeReads, type PlaceReads, type PlaceStat } from '../../util/place';
 import type { MountPlace } from '../../workspace/mount-port';
 import { parseJson } from '../../util/json';
+import { readRefusal } from '../../util/temp-files';
 import type { z } from 'zod';
 import { documentsParams, type templateRecordSchema, type templateVersionRecordSchema } from '../../../core/contracts/api/documents';
 import type { ListRestriction } from '../../../core/contracts/api/documents';
@@ -267,8 +268,7 @@ export function fileSize(path: string): number {
     if (!st.isFile()) throw new PosError('VALIDATION', 'Le chemin indiqué n’est pas un fichier.', { path });
     return st.size;
   } catch (e) {
-    if (PosError.is(e)) throw e;
-    throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path });
+    throw readRefusal(e, path);
   }
 }
 
@@ -355,14 +355,16 @@ export function isAbsent(e: unknown): boolean {
  * par un éditeur, autre chose qu'un fichier ordinaire, lien : jamais suivi, quel que soit le format, `openNoFollowSync`,
  * D229-COPIES-SANS-LIEN) ; `sha: null` si sa taille diffère (rien n'est lu au-delà : des
  * octets en nombre différent ne peuvent avoir la même empreinte) ; sinon l'empreinte SHA-256 et l'identité réutilisable
- * relevée sur le descripteur, `null` si elle a changé pendant la lecture ou si le fichier vient de changer.
+ * relevée sur le descripteur, `null` si elle a changé pendant la lecture ou si le fichier vient de changer. `unread` reçoit
+ * l'erreur du système quand le fichier n'a pas pu être lu : l'appelant peut alors distinguer le fichier de son dossier.
  */
-export function readDigest(path: string, size: number): { sha: string | null; stamp: string | null } | 'absent' | 'unreadable' {
+export function readDigest(path: string, size: number, unread: (e: unknown) => void = () => undefined): { sha: string | null; stamp: string | null } | 'absent' | 'unreadable' {
   const startedAt = Date.now();
   let fd: number;
   try {
     fd = openNoFollowSync(path, READ_NONBLOCK);
   } catch (e) {
+    unread(e);
     return isAbsent(e) ? 'absent' : 'unreadable';
   }
   try {
@@ -384,7 +386,8 @@ export function readDigest(path: string, size: number): { sha: string | null; st
     if (total !== expected) return { sha: null, stamp: null };
     const stamp = reusableStamp(before, startedAt);
     return { sha: hash.digest('hex'), stamp: stamp !== null && stamp === identityOf(fstatSync(fd, { bigint: true })) ? stamp : null };
-  } catch {
+  } catch (e) {
+    unread(e);
     return 'unreadable';
   } finally {
     closeSync(fd);

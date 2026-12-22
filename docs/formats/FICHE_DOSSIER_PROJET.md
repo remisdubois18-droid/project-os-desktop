@@ -144,9 +144,9 @@ fichier… » ou « Le recréer » depuis la dernière version.
 | Dossier introuvable | l'emplacement répond, mais le dossier ou sa fiche n'y est plus |
 | Dossier d'un autre projet | la fiche est celle d'un autre projet, ou le dossier a été repris par un autre Espace de travail |
 
-Le contrôle attend cinq secondes au plus, attente derrière d'autres contrôles comprise. Un emplacement muet n'est plus sollicité tant que son dernier appel n'est pas revenu :
-l'ouverture de l'Espace de travail et les autres projets n'attendent pas. Les hypothèses sur les dossiers partagés sont réunies dans
-`src/backend/modules/projectfolder/shared-folder-rules.ts` ; **aucune n'a été vérifiée sur un vrai serveur Windows**. L'essai d'écriture
+Le contrôle attend cinq secondes au plus sans nouvelle de l'emplacement. Un emplacement muet n'est essayé de nouveau que toutes les cinq
+secondes ; l'ouverture de l'Espace de travail et les autres projets n'attendent pas. Les hypothèses sur les dossiers partagés, et ce qui a
+été mesuré sur un partage Windows de GitHub, sont réunis dans `src/backend/shared/rules.ts` ; **un vrai serveur d'entreprise reste à essayer**. L'essai d'écriture
 n'a lieu qu'à l'ouverture, avant un geste qui écrit, et sur « Réessayer ».
 
 ## Choisir, retrouver, reprendre

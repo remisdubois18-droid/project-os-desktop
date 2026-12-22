@@ -1,0 +1,197 @@
+# Dossier partagé qui ne répond plus : où faire les accès
+
+Page de choix du chantier `partage-coupe`, écrite le 22/12/2026, avant le code, acceptée le même jour par la coordination avec les
+précisions reportées ici. Où en est le code : voir « Ordre et état ». Elle part des mesures de
+[DOSSIER_RESEAU_ESSAIS.md](DOSSIER_RESEAU_ESSAIS.md) et applique ses douze règles (D-490).
+
+Chaque point est marqué **[vérifié]** (essai ou lecture du code), **[hypothèse]** ou **[proposition]**.
+
+## La réponse courte
+
+**[proposition]** Les accès aux dossiers partagés passent dans un **programme à part**, un par serveur, que la partie locale
+arrête et relance. Une écriture liée à la base se fait en quatre temps, avec un **carnet** sur le disque du poste : la base ne dit
+« enregistré » qu'après la réponse du serveur, et un fichier arrivé après un « échec » est retiré au retour du partage.
+
+Un fil de travail ne suffit pas : on ne peut pas l'abandonner. L'essai ci-dessous le montre.
+
+## Ce que l'essai montre
+
+**[vérifié]** Essai du 22/12/2026 sous Linux, Node 22. Un dossier monté par un petit programme (FUSE) prend les demandes puis ne répond
+plus, comme un serveur figé.
+
+| Geste, dossier muet | Fil de travail | Programme à part |
+|---|---|---|
+| La partie locale lit son propre disque, un appel **synchrone** bloqué à côté | 2 ms | 2 ms |
+| Même lecture, quatre appels **asynchrones** bloqués à côté | **toujours pas revenue après 4 s** | sans effet |
+| Arrêter ce qui est bloqué | `terminate()` **ne revient pas** avant le retour du dossier | ordre donné tout de suite ; arrêt confirmé au retour du dossier |
+| En relancer un neuf pendant la panne | possible, l'ancien reste | prêt en 32 ms, l'ancien ne gêne pas |
+| Fermer l'application | `process.exit` **reste bloqué** jusqu'au retour | se ferme |
+| Au retour : ce qui avait été demandé avant l'arrêt | **le fichier provisoire est écrit après l'abandon** | rien n'est écrit |
+
+Trois raisons d'écarter le fil :
+
+1. Les fils d'un même programme partagent les quatre fils de Node pour le disque. C'est le gel déjà mesuré sous Windows.
+2. Un fil bloqué empêche l'application de se fermer. L'Espace de travail resterait verrouillé.
+3. Un fil abandonné finit son travail plus tard. La personne a lu « échec », et le fichier apparaît.
+
+**[vérifié] Sous Windows** (vrai partage SMB, coupure muette, passage 51168059144 du flux « Essai dossier partagé ») :
+
+| Geste | Constaté |
+|---|---|
+| Arrêter un programme bloqué dans une écriture | **pas fini après 20 s** : Windows le garde tant que le serveur se tait |
+| Programme neuf prêt, puis une écriture sur le disque du poste | 0,6 s ; l'ancien ne gêne pas |
+| Au retour du partage | rien sous le vrai nom ; le provisoire reste, à retirer |
+| Fermer l'application pendant ce temps | 30 ms |
+| La relancer aussitôt | 150 ms |
+| Mise à jour : renommer `electron.exe` | possible tout de suite |
+| Mise à jour : le réécrire sur place | **refusé** (`EBUSY`) pendant 15 s, dernier essai avant le retour du partage |
+
+La relève ne dépend donc jamais de la fin de l'ancien programme, et leur nombre est borné. **[hypothèse]** L'installateur renomme les
+fichiers avant de les remplacer : une mise à jour pendant une panne passe. À essayer avec le vrai installateur.
+
+## Les solutions comparées
+
+| Solution | Pour | Contre |
+|---|---|---|
+| A. Rester dans la partie locale, tout rendre asynchrone avec un délai | Peu de code neuf | Quatre appels muets gèlent le disque du poste. On cesse d'attendre, mais l'appel continue. |
+| B. Un fil de travail | Se lance vite | Ne s'abandonne pas (voir l'essai). |
+| C. Un programme à part, **attendu sans rendre la main** (1 s au plus) | Le code des documents ne change presque pas | L'application gèle à chaque attente. Un serveur lent mais vivant (VPN) serait dit « injoignable » : une copie y prend 0,4 à 3 s par petit fichier. |
+| **D. Un programme à part, attendu en rendant la main** | L'application répond toujours. Un serveur lent garde un délai large (30 s de silence). | Les écritures liées à une transaction changent de forme. |
+
+**[proposition]** D.
+
+## Le programme des dossiers partagés
+
+- **Lancement** : comme la transcription, par le processus principal (`utilityProcess`), à la demande de la partie locale.
+  `src/backend/process/` offre déjà ce relais (`node.fork`, `node.kill`) et l'échange de demandes et de réponses (`RpcPeer`). Il manque
+  l'envoi d'un message au programme lancé : c'est le seul ajout.
+- **Un programme par emplacement** (`\\serveur\partage`, ou lettre de lecteur). Un serveur muet ne bloque que le sien.
+- **Un seul contrôle « joignable » à la fois** par emplacement : les autres demandes attendent la même réponse (règle 2).
+- **Délais, comptés en silence** : 5 s pour un relevé, 30 s pour un morceau de 1 Mo. Tant que le programme avance, rien n'est coupé.
+- **Silence trop long** : le programme est arrêté, l'emplacement est dit « ne répond pas ». Les demandes suivantes sont refusées tout de
+  suite, et un nouveau contrôle part au plus toutes les 5 s.
+- **Programmes qui ne finissent pas** : deux au plus par emplacement, huit en tout. Ensuite, plus aucun lancement tant qu'aucun n'est fini.
+- **Au repos** : arrêté après deux minutes sans demande.
+- **Contenus** : ils ne passent jamais par les messages, sauf les petits fichiers de l'application (fichier de clé d'un projet, déjà
+  chiffré : `small-files.ts`, 64 Kio). Le programme copie entre le partage et un dossier de passage de l'Espace de
+  travail, et rend taille et empreinte.
+  Un projet partagé que l'on regarde y est ainsi copié en entier, tel qu'il est sur le partage, le temps du geste : 64 Mo au plus,
+  retiré aussitôt. Après un arrêt brutal, il l'est à l'ouverture suivante de l'Espace de travail.
+- **Gestes entiers, pas appels un à un** : « relever ces fichiers », « apporter ce fichier », « poser ces fichiers sous un nom
+  provisoire », « publier », « retirer si l'empreinte est celle-ci », « lister ». Un aller-retour par geste, et les contrôles contre les
+  liens restent collés à l'accès qu'ils protègent.
+
+## Écrire un fichier et le dire dans la base
+
+La transaction de la base reste courte et ne contient plus aucun accès au partage.
+
+1. **Carnet.** Dans l'Espace de travail, hors des sauvegardes : quels fichiers vont être posés, où, avec quelle empreinte. Pour un fichier remplacé, son
+   ancien contenu est d'abord gardé dans le dossier de passage.
+2. **Pose.** Le programme écrit chaque fichier sous un nom provisoire propre au poste, le vide sur le disque, le relit.
+3. **Publication.** Sur un ordre séparé, il donne aux fichiers leur vrai nom. Un fichier remplacé doit encore avoir le contenu connu ;
+   sinon rien n'est touché et la personne lit que le document a changé.
+4. **Base.** La transaction inscrit les lignes. Le carnet est ensuite effacé.
+
+La base fait foi : au retour du partage, ou à l'ouverture suivante, chaque ligne restée au carnet est réglée en regardant si la base
+cite le fichier.
+
+| Coupure ou arrêt | La personne lit | Au retour du partage |
+|---|---|---|
+| Pendant 1 | échec | rien n'a été posé |
+| Pendant 2 | échec | noms provisoires de ce poste retirés |
+| Pendant 3, réponse jamais reçue | échec : « injoignable, rien n'est enregistré » | la base ne cite pas le fichier : le neuf est retiré, le remplacé retrouve son ancien contenu |
+| Entre 3 et 4, ou base refusée | échec | même chose |
+| Après 4, avant l'effacement du carnet | enregistré | la base cite le fichier : il reste, le carnet s'efface |
+
+- **Jamais « enregistré » pour un fichier absent** : l'étape 4 n'a lieu qu'après la réponse du serveur à l'étape 3.
+- **Un fichier écrit après « échec »** : il peut exister le temps de la panne, car le serveur a pu exécuter un ordre sans répondre. Aucun
+  programme ne peut l'empêcher. Il est retiré dès le retour, sauf si quelqu'un l'a modifié : il reste alors, et l'écran le dit.
+- **Le carnet est un fichier, pas une table** : dans une opération en plusieurs étapes, la base est tenue par une seule transaction, et
+  une annulation effacerait le carnet avec elle. Il est chiffré avec la clé de l'Espace de travail, car il porte des noms de documents.
+
+- **Un seul poste règle le carnet** : celui qui tient le verrou de l'Espace de travail (`requireLockOwned`).
+- **L'ancien contenu d'un fichier remplacé est une ancienne version** : il est chiffré dans le dossier de passage, comme le carnet (D-485).
+  Le dossier de passage est vidé dès que la ligne est réglée.
+
+C'est la forme déjà acceptée pour les pièces jointes (`FolderAccess.place` : noter, copier, inscrire), étendue aux documents.
+
+## Lire
+
+Un service des documents est synchrone et lit la base et le disque dans le même geste. **[proposition]** Avant chaque appel qui touche un
+partage, la partie locale demande **un relevé** au programme : présence, date, taille et empreinte des fichiers utiles. Un contenu
+nécessaire (aperçu, texte, export) est apporté dans le dossier de passage. Le service travaille ensuite sur ce relevé, sans toucher au
+partage. Un fichier absent du relevé est une erreur de programmation : l'appel s'arrête et l'essai le voit. Il n'y a jamais de lecture
+directe de secours.
+
+Dossier muet : le relevé dit « injoignable ». Les listes et les fiches s'affichent depuis la base, sans dire qu'un fichier manque (règle 3).
+
+## Opérations en plusieurs étapes
+
+**[vérifié]** Aujourd'hui, `BatchGate` fait attendre toute l'application dans deux cas : un appel lent à l'intérieur d'une opération en
+plusieurs étapes, et le début d'une telle opération pendant qu'un appel lent est en cours. Sans changement, un partage muet bloquerait
+encore l'application par ce chemin, même avec le programme à part.
+
+**[proposition]**
+
+- Un appel qui attend un partage **sort de la file** pendant l'attente, puis y revient avant de toucher la base.
+- **Juste avant** une telle opération, les partages déjà utilisés sont essayés hors de la file, 0,8 s au plus. Un serveur muet est alors
+  connu, et les gestes de l'opération y sont refusés sans attendre.
+- **À l'intérieur**, le silence toléré est de 5 s, une seule fois : l'emplacement est alors dit « ne répond pas » et l'opération entière est
+  annulée. C'est la limite acceptée : si le serveur se tait pendant l'opération, l'application peut attendre 5 s.
+- Le silence n'est pas la durée : cinq documents créés en série sur un partage qui met 3 s par fichier réussissent.
+
+## Ce qui reste synchrone, et pourquoi
+
+| Accès | Pourquoi |
+|---|---|
+| L'Espace de travail lui-même, base comprise | SQLite est synchrone. Un Espace de travail posé sur un partage reste signalé et déconseillé. |
+| Le dossier de passage et le carnet | Disque du poste. |
+| Une exportation, une sauvegarde ou un import vers un endroit choisi une fois | Hors de ce chantier. Les sauvegardes suivent avec `sauvegarde-ensemble`. Limite écrite. |
+| La fenêtre « Enregistrer sous » (`shell-handlers.ts`, processus principal) | Regarde si le fichier existe déjà. Même limite. |
+| Le texte des chemins (confinement, recoupement) | Ne touche à aucun disque. |
+
+## Un seul passage obligé
+
+- Module neuf « shared » de `src/backend/`. Lui seul connaît le programme.
+- `lint:boundaries` refuse `node:fs` dans les fichiers qui servent un dossier partagé (`projectfolder/`, `projectfile/shared.ts`,
+  `write.ts`, `list.ts`, `documents/folder.ts`). Les exceptions sont nommées, comme aujourd'hui.
+- Un essai de garde complète ce contrôle : l'application entière tourne avec un dossier partagé dont tout accès direct échoue.
+
+## Sécurité
+
+- Le programme est livré **dans** l'archive de l'application, comme la partie locale, et jamais recopié ailleurs : l'archive est contrôlée
+  au lancement. Il ne charge aucun module natif. Les moteurs, eux, vivent hors de l'archive, d'où leur empreinte à part.
+- Il ne reçoit ni clé, ni mot de passe, ni accès à la base.
+- Un dossier qui n'a pas été accepté sur ce poste n'est toujours jamais contacté : le contrôle reste avant l'envoi de la demande.
+
+## Pour les chantiers voisins
+
+- **`etat-depose`** : le fichier de clé passe par `readSmallFile`, `writeSmallFile` et `listKeyFiles`, demandés par `FolderAccess.ask`. Ce
+  qui est trouvé est jugé par la partie locale, qui relit la base et contrôle le verrou juste avant d'écrire. La copie chiffrée est
+  préparée sur le disque du poste, puis déposée par `depositNew` (nom neuf) ou `putBack` (remplacement si rien n'a changé).
+- **`sauvegarde-ensemble`** : les mêmes gestes, en file de fond, avec avancement, arrêt et reprise (règle 12). Un second programme par
+  emplacement évite qu'une longue copie retarde un contrôle. Il sera ajouté par ce chantier-là.
+
+## Ordre et état
+
+| Ordre | Contenu | État |
+|---|---|---|
+| 1 | Le module, le programme, les délais, la sortie de file | écrit, première demande |
+| 2 | Contrôles, fiche, déplacement et retraits d'un dossier de projet ; `projets-partages` ; contrôle du dossier des documents | écrit, première demande |
+| 3 | Le carnet, puis les écritures : documents, modèles, pièces jointes | deuxième demande |
+| 4 | Les lectures par relevé | troisième demande |
+| 5 | Le contrôle qui interdit un accès direct, puis le second passage sur le vrai partage | troisième demande |
+
+Chaque étape laisse l'application en état de marche. **Avant les ordres 3 et 4**, ouvrir, créer ou modifier un document rangé sur un serveur
+muet peut encore figer l'application : ces accès sont toujours directs.
+
+**Condition de livraison, à lever en premier par l'ordre 3.** Un projet donné ou rendu pendant une coupure : la personne lit « injoignable »
+et la ligne de relais est annulée, mais le fichier peut apparaître au retour si le serveur avait reçu le dernier ordre. Deux personnes
+pourraient alors tenir le même projet. L'application n'est pas remise à quelqu'un avant que ce cas soit fermé : la ligne est notée au carnet
+avant le dépôt, et le fichier arrivé après un « échec » est retiré ou repris au retour. Un enregistrement ordinaire refait, lui, est reconnu
+et n'est pas doublé.
+
+## Précisions de la coordination (22/12/2026)
+
+Le choix D, le carnet avec « la base fait foi » et les quelques lignes hors des fichiers attribués sont acceptés. Le silence d'une seconde
+dans une opération en plusieurs étapes est remplacé par le contrôle préalable et les 5 s ci-dessus.
