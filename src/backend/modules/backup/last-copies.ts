@@ -36,20 +36,22 @@ export function trackedProjects(db: Db): TrackedProject[] {
   ))
     known.set(row.rel, row);
   const projects = new Map<string, TrackedProject>();
-  for (const row of db.all<{ projectId: string; name: string; waiting: number; rel: string; fileName: string; since: string }>(
-    `SELECT f.project_id AS projectId, p.name, f.project_id NOT IN (SELECT project_id FROM project_folders) AS waiting, f.rel, f.file_name AS fileName, p.created_at AS since
+  for (const row of db.all<{ projectId: string; name: string; waiting: number; rel: string; fileName: string }>(
+    `SELECT f.project_id AS projectId, p.name, f.project_id NOT IN (SELECT project_id FROM project_folders) AS waiting, f.rel, f.file_name AS fileName
      FROM project_folder_files f JOIN projects p ON p.id = f.project_id
      WHERE f.project_id IN (SELECT project_id FROM project_folders) OR f.project_id IN (${WAITING_PROJECTS})
      ORDER BY p.name, f.rel`,
   )) {
     const project = projects.get(row.projectId) ?? { projectId: row.projectId, name: row.name, waiting: row.waiting === 1, files: [] };
     projects.set(row.projectId, project);
+    // Retiré du projet depuis : son nom reste noté pour l'ancien dossier, mais il n'est plus à sauvegarder.
     const file = known.get(row.rel);
+    if (file === undefined) continue;
     project.files.push({
-      key: createHash('sha256').update(file?.id ?? row.rel).digest('hex').slice(0, 16),
+      key: createHash('sha256').update(file.id).digest('hex').slice(0, 16),
       rel: row.rel,
       name: row.fileName.split('/').at(-1)!,
-      since: file?.since ?? row.since,
+      since: file.since,
     });
   }
   return [...projects.values()];
