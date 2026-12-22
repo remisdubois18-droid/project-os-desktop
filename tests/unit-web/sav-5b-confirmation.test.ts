@@ -81,7 +81,7 @@ describe('dernière copie des fichiers d’un projet (D-485)', () => {
     );
     expect(html).toContain('École : les fichiers de son dossier sont sauvegardés.');
     expect(html).toContain('Gymnase : les fichiers de son dossier ne sont pas dans cette sauvegarde. Son dossier ne répond pas.');
-    expect(html).toContain('donc pas sauvegardés : 1, 2, 3, 4, 5 et 2 autres.');
+    expect(html).toContain('Mairie : des fichiers ne sont pas dans cette sauvegarde : 1, 2, 3, 4, 5 et 2 autres.');
     expect(html).toContain('Les 2 autres projets sont rangés dans l’Espace de travail : leurs fichiers sont sauvegardés.');
     expect(html).not.toMatch(/(Gymnase|Mairie) : les fichiers de son dossier sont/);
   });

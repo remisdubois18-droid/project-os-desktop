@@ -13,7 +13,7 @@ export function FolderReport({ folders, others }: { folders: readonly ProjectFol
   if (folders.length === 0) return null;
   const wrong = folders.flatMap((f) => [
     ...(f.taken ? [] : [`${f.name} : les fichiers de son dossier ne sont pas dans cette sauvegarde. ${f.message ?? ''}`.trim()]),
-    ...(f.missing.length > 0 ? [`${f.name} : ${f.missing.length === 1 ? 'fichier introuvable, donc pas sauvegardé' : 'fichiers introuvables, donc pas sauvegardés'} : ${namesOf(f.missing)}.${f.message === null ? '' : ` ${f.message}`} Le reste est sauvegardé.`] : []),
+    ...(f.missing.length > 0 ? [`${f.name} : ${f.missing.length === 1 ? 'un fichier n’est pas' : 'des fichiers ne sont pas'} dans cette sauvegarde : ${namesOf(f.missing)}.${f.message === null ? '' : ` ${f.message}`} Le reste est sauvegardé.`] : []),
   ]);
   const right = [
     ...folders.filter((f) => f.taken && f.missing.length === 0).map((f) => `${f.name} : les fichiers de son dossier sont sauvegardés.`),
