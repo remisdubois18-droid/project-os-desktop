@@ -13,6 +13,7 @@
  * - `espaceProjet(page, nom)` : le bouton d'un espace du menu.
  */
 import { expect, type Locator, type Page } from '@playwright/test';
+import { montrerMenu } from './espaces';
 
 /** Nom lu du menu du projet (`PROJECT_MENU_LABEL`, `ProjectMenu.tsx`). */
 const LIBELLE_MENU = 'Menu du projet';
@@ -23,7 +24,7 @@ export interface FamilleOnglets {
   onglets: string[];
 }
 
-const menu = (page: Page): Locator => page.getByRole('navigation', { name: LIBELLE_MENU });
+const menu = (page: Page): Locator => page.getByRole('navigation', { name: LIBELLE_MENU, includeHidden: true });
 
 /** Délai propre à l'aide pour trouver la rubrique, plus court que celui de l'essai : échec rapide et nommé. */
 const ATTENTE_ONGLET_MS = 15_000;
@@ -87,6 +88,7 @@ export async function ongletProjet(page: Page, nom: string, options: { exact?: b
   try {
     await expect(async () => {
       if (definitive) return;
+      await montrerMenu(page);
       if ((await menu(page).count()) === 0) throw new Error(`${cherche} : le menu du projet n’est pas (encore) affiché.`);
       const espaces = await lireEspaces(page);
       const trouves = espaces.flatMap((e) => e.rubriques.filter((r) => correspond(r.label) && (!options.cle || r.key === options.cle)).map((r) => ({ ...r, espace: e.espace })));
@@ -105,6 +107,7 @@ export async function ongletProjet(page: Page, nom: string, options: { exact?: b
         throw new Error(`${cherche} : espace « ${cible.espace} » ouvert, rubrique pas encore montrée.`);
       }
       if ((await bouton.getAttribute('aria-current')) !== 'page') await bouton.click({ timeout: CLIC_MS });
+      // En petite fenêtre, choisir une rubrique referme le menu : l'attribut se lit alors sur le bouton masqué.
       await expect(bouton).toHaveAttribute('aria-current', 'page', { timeout: CLIC_MS });
     }).toPass({ timeout: ATTENTE_ONGLET_MS });
   } catch (e) {

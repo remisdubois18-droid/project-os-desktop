@@ -29,6 +29,7 @@ import { ListLabelsCell } from './ListLabelsCell';
 import { ModuleCellView, useModuleColumnValues } from './module-columns';
 import { useViewFilter } from './use-shared-filter';
 import { ViewActions } from './view-actions';
+import { Sign } from '../../../components/icons';
 
 export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
@@ -112,13 +113,13 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
         )
       ) : (
         <div className="table-wrap">
-          <table className="table">
+          <table aria-label={view.label} className="table">
             <thead>
               <tr>
                 {columns.map((c) => (
                   <th key={c} scope="col" aria-sort={sort.key === c ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
                     <button type="button" className="th-sort" onClick={() => toggleSort(c)} title={viewColumn(def, view, c).description}>
-                      {viewColumn(def, view, c).label} {sort.key === c ? (sort.dir === 1 ? '▲' : '▼') : ''}
+                      {viewColumn(def, view, c).label} {sort.key === c ? <Sign kind={sort.dir === 1 ? 'up' : 'down'} /> : null}
                     </button>
                   </th>
                 ))}

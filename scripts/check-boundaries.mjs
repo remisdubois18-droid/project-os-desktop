@@ -39,6 +39,9 @@ const DECLARED_EXCEPTIONS = [
   // D-379 (DATA-N07) : l'effacement définitif d'un projet supprimé trouve les lignes du projet par la même classification que le
   // fichier du projet (portées déclarées des modules), sans la recopier.
   { from: 'backend/modules/trash/purge-project.ts', to: 'backend/modules/projectfile/select.ts', names: ['projectRowQueries'] },
+  // D-485 : le dossier choisi pour un projet est signalé s'il est synchronisé par un service en ligne, par la même détection que l'Espace de
+  // travail et les sauvegardes, sans la recopier.
+  { from: 'backend/modules/projectfolder/service.ts', to: 'backend/modules/backup/synced-folder.ts', names: ['detectSyncedFolder'] },
   // F2 (dépôt dans le dossier partagé) : le dépôt contrôle que le Dossier des documents est joignable et inscriptible par le contrôle
   // borné du module des documents, sans le recopier ; passage accordé le 2026-10-29 par ORCH (P-6).
   { from: 'backend/modules/projectfile/shared.ts', to: 'backend/modules/documents/folder.ts', names: ['probeFolder'] },
@@ -124,6 +127,21 @@ const segments = (file) => relative(ROOT, file).split(sep);
 // le contrôle après regroupement de `scripts/build.mjs` voit toute forme d'import réellement regroupée (revue Q23-3).
 const IMPORT_RE = /(?:^|[;{}])\s*(?:import|export)\b[^;'"]*?\bfrom\s*['"]([^'"]+)['"]|(?:^|[;{}])\s*import\s*['"]([^'"]+)['"]|\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)|\brequire\s*\(\s*['"]([^'"]+)['"]\s*\)/gm;
 
+// D-331 : la base de données ne vit que dans la partie locale. Un seul import suffirait à la remettre dans le processus principal, à
+// travers d'autres fichiers : le chemin complet est suivi. Un import de types seuls disparaît à la construction et n'est pas suivi.
+const DATABASE = join(ROOT, 'backend', 'db', 'sqlite.ts');
+const typesOnly = (statement) => {
+  const words = statement.trim().replace(/^(?:import|export)\b/, '').trimStart();
+  if (/^type\b/.test(words)) return true;
+  const end = words.indexOf('}');
+  if (!words.startsWith('{') || !/^\s*from\b/.test(words.slice(end + 1))) return false;
+  const names = words.slice(1, end).split(',').map((name) => name.trim()).filter(Boolean);
+  return names.length > 0 && names.every((name) => /^type\s/.test(name));
+};
+/** Imports qui restent à la construction : fichier → fichiers. */
+const kept = new Map();
+const fileOf = (target) => [target, `${target}.ts`, `${target}.tsx`, join(target, 'index.ts')].find((f) => existsSync(f) && statSync(f).isFile()) ?? null;
+
 const errors = [];
 for (const file of walk(ROOT)) {
   const layer = layerOf(file);
@@ -140,6 +158,8 @@ for (const file of walk(ROOT)) {
     if (spec.startsWith('.')) {
       if (guideTextAllowed(layer, segments(file).join('/'), spec, file)) continue;
       const target = resolve(dirname(file), spec);
+      const reached = typesOnly(statement) ? null : fileOf(target);
+      if (reached !== null) kept.set(file, [...(kept.get(file) ?? []), reached]);
       const targetLayer = layerOf(target);
       if (!INTERNAL[layer].includes(targetLayer)) {
         errors.push(`${where} : la couche « ${layer} » ne peut pas importer « ${targetLayer} » (${spec})`);
@@ -178,6 +198,19 @@ for (const file of walk(ROOT)) {
       if (scoped && scoped.allows(segments(file).join('/'))) continue;
       if (scoped) errors.push(`${where} : « ${spec} » n'est permis que dans ${scoped.where} (décision Q-23, docs/DEPENDENCIES.md)`);
       else errors.push(`${where} : dépendance « ${spec} » non autorisée dans la couche « ${layer} »`);
+    }
+  }
+}
+
+const paths = [...kept.keys()].filter((f) => layerOf(f) === 'main').map((f) => [f]);
+const seen = new Set(paths.map(([f]) => f));
+for (const path of paths) {
+  for (const next of kept.get(path.at(-1)) ?? []) {
+    if (seen.has(next)) continue;
+    if (next === DATABASE) errors.push(`${relative('.', path[0])} : la base de données entre dans le processus principal (${[...path.slice(1), next].map((f) => relative(ROOT, f)).join(' → ')}) ; la partie locale seule s'en sert (D-331)`);
+    else {
+      seen.add(next);
+      paths.push([...path, next]);
     }
   }
 }

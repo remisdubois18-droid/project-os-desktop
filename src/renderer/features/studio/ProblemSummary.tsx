@@ -4,6 +4,7 @@
  * « Bloquant » ou « À vérifier », message, et un bouton qui mène à l'élément. Aucun chemin technique, aucune clé.
  */
 import { goLabel, locateProblems, problemsSentence, targetOfProblem, type Problem } from '../../../core/studio/issue-text';
+import { Sign } from '../../components/icons';
 
 /** Nom accessible du bouton : « Aller à l’étape 2 — Libellé obligatoire. » (rang tiré du chemin, sinon « n sur m »). */
 function goName(p: Problem, where: string): string {
@@ -14,7 +15,6 @@ function goName(p: Problem, where: string): string {
 }
 
 const WORD = { blocking: 'Bloquant', check: 'À vérifier' } as const;
-const ICON = { blocking: '⛔', check: '⚠' } as const;
 
 export function ProblemSummary({ problems, onGo }: { problems: Problem[]; onGo: (problem: Problem) => void }) {
   const where = locateProblems(problems);
@@ -27,7 +27,7 @@ export function ProblemSummary({ problems, onGo }: { problems: Problem[]; onGo: 
         <ul className="studio-problem-list">
           {problems.map((p, i) => (
             <li key={i} className={`studio-problem studio-problem-${p.severity}`}>
-              <span className="studio-problem-icon" aria-hidden="true" data-icon={ICON[p.severity]} />
+              <Sign kind={p.severity === 'blocking' ? 'no' : 'warning'} />{' '}
               <strong>{WORD[p.severity]}</strong>
               {' : '}
               <span>{p.message}</span>

@@ -46,7 +46,7 @@ describe('section « Pour vous »', () => {
     expect(html).toContain('Paul vous a mentionné · Alpha');
     expect(html).toContain('Paul vous a désigné · Alpha');
     expect(html).toContain('Tout marquer comme vu');
-    expect(html).toContain(ACTIVITY_HORIZON_NOTE.replace(/’/g, '’'));
+    expect(html).toContain(ACTIVITY_HORIZON_NOTE);
   });
 
   it('tout vu : pas de « Nouveau » ni de bouton ; aucune ligne : phrase dite', () => {
@@ -65,12 +65,12 @@ describe('section « Pour vous »', () => {
   });
 
   it('la phrase « normalement vide » est dite', () => {
-    expect(render(load())).toContain(ACTIVITY_SOLO_NOTE.replace(/’/g, '’'));
+    expect(render(load())).toContain(ACTIVITY_SOLO_NOTE);
   });
 
   it('personne de l’écran inconnue : dit, sans ligne', () => {
     const html = render({ ...EMPTY_ACTIVITY });
-    expect(html).toContain(ACTIVITY_UNIDENTIFIED.replace(/’/g, '’'));
+    expect(html).toContain(ACTIVITY_UNIDENTIFIED);
     expect(html).not.toContain('reminders-line');
   });
 

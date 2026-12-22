@@ -232,7 +232,7 @@ export class DocumentService extends DocumentReuse {
           });
         }
         // D-345 : dossier du document créé, retiré si le lot qui l'a créé est annulé (la ligne disparaît avec la base).
-        const createdDir = creating ? dirname(this.abs(details.working_path)) : null;
+        const createdDir = creating ? this.abs(`files/documents/${item.id}`) : null;
         return { documentId: item.id, versionId, report, createdDir };
       });
       if (result.createdDir) {

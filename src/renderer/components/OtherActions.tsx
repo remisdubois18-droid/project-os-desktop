@@ -5,6 +5,7 @@
  * rappel sur la sauvegarde programmée).
  */
 import { useId, useState, type ReactNode } from 'react';
+import { Sign } from './icons';
 
 export function OtherActions({
   label = 'Autres gestes',
@@ -31,7 +32,7 @@ export function OtherActions({
   return (
     <section className="other-actions" {...(testId ? { 'data-testid': testId } : {})}>
       <button type="button" className="disclosure other-actions-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)}>
-        {label}
+        <Sign kind={open ? 'open' : 'closed'} /> {label}
       </button>
       <div id={id} className="other-actions-body" hidden={!open}>
         {children}

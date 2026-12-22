@@ -1,4 +1,6 @@
-/* Corbeille, suppression définitive (D-326) — classes préfixées « trash- » ; jetons de styles.css seulement. */
+@layer ecrans {
+/* Corbeille, suppression définitive (D-326) — classes préfixées « trash- » ; jetons de jetons.css seulement. */
 .trash-empty-action { display: flex; justify-content: flex-end; }
-.trash-action .trash-purge { color: var(--danger, currentColor); }
-.trash-action .trash-purge:disabled { color: var(--muted, currentColor); cursor: not-allowed; }
+.trash-action .trash-purge { color: var(--danger); }
+.trash-action .trash-purge:disabled { color: var(--muted); cursor: not-allowed; }
+}

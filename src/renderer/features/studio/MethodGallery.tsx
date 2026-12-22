@@ -23,7 +23,9 @@ import { call } from '../../api/client';
 import { Button } from '../../components/ui';
 import { MethodCard } from './MethodCard';
 import { MoreHelp } from '../../components/MoreHelp';
+import { GALLERY_CARDS, useRovingCards } from '../../components/roving-cards';
 import { OtherActions } from '../../components/OtherActions';
+import { Sign } from '../../components/icons';
 
 /**
  * Contenu de la version décrite par chaque carte : une lecture `methods.get` par carte, lancées ensemble et indépendantes (une
@@ -150,12 +152,14 @@ export function MethodGallery({
   const space = section('space');
   const imported = section('imported');
   const archived = section('archived');
+  const rootRef = useRef<HTMLDivElement>(null);
+  useRovingCards(rootRef, GALLERY_CARDS); // DSA-17
   return (
-    <div className="studio-gallery" data-gallery-root>
+    <div className="studio-gallery" data-gallery-root ref={rootRef}>
       {/* Audit de simplicité (S4, D-448) : un seul bouton « Nouvelle méthode… », qui déplie les quatre façons de créer. */}
       <details className="studio-more studio-gallery-new" data-gallery-new>
         <summary className="btn btn-primary" data-gallery-focus="new">
-          {GALLERY.newMethod}
+          {GALLERY.newMethod} <Sign kind="open" />
         </summary>
         <section className="studio-gallery-paths" data-gallery-paths>
           <h2>{GALLERY.pathsTitle}</h2>

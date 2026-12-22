@@ -190,6 +190,8 @@ export function viewFilterReads(a: { def: MethodDefinition; typeKeys: readonly s
 export interface ViewFilter {
   /** Éléments gardés par le filtre, dans l'ordre reçu. */
   kept: Item[];
+  /** Éléments de la vue avant le filtre, sans les archivés : ce que « Effacer » ferait revoir. */
+  unarchived: readonly Item[];
   /** Éléments masqués par le filtre. */
   hidden: number;
   /** Cartes archivées retirées de la vue (T4a) : ce n'est pas un filtre, « Effacer » ne les rend pas ; la mention les compte. */
@@ -237,6 +239,7 @@ export function useViewFilter(ctx: ProjectContext, typeKeys: readonly string[], 
   const boxes = reads.done ? unarchived.filter((i) => cardHasDoneBox(def, i.typeKey)).length : 0;
   return {
     kept,
+    unarchived,
     hidden,
     // Toutes les cartes archivées de la vue, que la recherche de la Liste les retienne ou non : la mention dit ce que l'archive masque.
     archived: archive.hidden.size === 0 ? 0 : ctx.items.filter((i) => typeKeys.includes(i.typeKey) && archive.hidden.has(i.id)).length,

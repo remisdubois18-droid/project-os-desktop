@@ -14,6 +14,8 @@ import { Badge, Button, ErrorBanner, FormField } from '../../components/ui';
 import { policyPendingMessage } from './pending-rows';
 import { SOURCE_REMOTE_KINDS } from '../../../core/contracts/api/connectors';
 import { plural } from '../../components/text';
+import { CheckSign } from '../../components/icons';
+import { formatDayOf } from '../../components/dates';
 
 export function ConnectionAccess({ connection, onChanged }: { connection: ConnectorSummary; onChanged: () => void }) {
   const uid = useId();
@@ -131,7 +133,7 @@ export function ConnectionAccess({ connection, onChanged }: { connection: Connec
               <ul className="connectors-messages">
                 {test.steps.map((s, i) => (
                   <li key={i}>
-                    {s.ok ? '✓' : '✗'} {s.label} — {s.detail}
+                    <CheckSign ok={s.ok} /> {s.label} — {s.detail}
                   </li>
                 ))}
               </ul>
@@ -182,7 +184,7 @@ export function ConnectionAccess({ connection, onChanged }: { connection: Connec
           </Button>
           {current && (
             <span className="hint">
-              En vigueur : configurée par {current.configuredBy} le {new Date(current.configuredAt).toLocaleDateString('fr-FR')}
+              En vigueur : configurée par {current.configuredBy} le {formatDayOf(current.configuredAt)}
               {current.current ? '' : ' — connexion modifiée depuis : à reconfirmer'}
             </span>
           )}

@@ -17,7 +17,7 @@ export interface HowTo {
 }
 
 export const PASSWORD_FORGOTTEN_TEXT =
-  'Personne ne peut retrouver ce mot de passe : ni l’application, ni le service informatique. Vérifiez les majuscules et la langue du clavier. Si vous avez une sauvegarde protégée par un autre mot de passe que vous connaissez, restaurez-la : vous retrouverez vos projets tels qu’ils étaient ce jour-là.';
+  'Personne ne peut retrouver ce mot de passe : ni l’application, ni le service informatique. Si vous avez imprimé la clé de secours de cet espace, elle le rouvre et vous choisissez un nouveau mot de passe. Vérifiez les majuscules et la langue du clavier. Si vous avez une sauvegarde protégée par un autre mot de passe que vous connaissez, restaurez-la : vous retrouverez vos projets tels qu’ils étaient ce jour-là.';
 
 export const HOW_TO: readonly HowTo[] = [
   {
@@ -69,9 +69,9 @@ export const HOW_TO: readonly HowTo[] = [
     steps: [
       'Ouvrez la réunion : depuis la rubrique « Réunions » du projet, ou depuis « Réunions » dans la partie « Portefeuille ».',
       'Pendant ou après la séance, notez les décisions et les actions. Puis « Marquer la réunion comme tenue ».',
-      'Le brouillon du compte rendu est préparé dans l’onglet « Compte rendu » de la réunion.',
+      'Le brouillon se prépare alors tout seul, dans l’onglet « Compte rendu ». Pour l’avoir plus tôt : « Commencer le compte rendu ».',
       'Relisez-le, corrigez-le, puis « Enregistrer les corrections ».',
-      'Publiez-le pour le figer : il peut ensuite être exporté ou envoyé par courriel.',
+      '« Valider le compte rendu » le fige : il peut ensuite être exporté ou envoyé par courriel.',
     ],
   },
   {
@@ -81,7 +81,7 @@ export const HOW_TO: readonly HowTo[] = [
     entry: 'shell:projects',
     steps: [
       'Ouvrez le projet, espace « Documents », rubrique « Documents ».',
-      'Cliquez « Créer un livrable… » et choisissez « Note de cadrage ».',
+      'Cliquez « Créer un livrable (note de cadrage…) » : les documents proposés s’affichent, « Note de cadrage » en fait partie.',
       'Cliquez « Créer ce livrable » : le document est préparé avec les informations déjà saisies dans le projet ; une information absente est signalée, jamais inventée.',
       'Complétez le document, puis rangez-le dans le projet.',
       'Si la rubrique « Documents » n’existe pas, la méthode du projet ne prévoit pas de documents.',
@@ -94,7 +94,7 @@ export const HOW_TO: readonly HowTo[] = [
     entry: 'shell:projects',
     steps: [
       'Ouvrez le projet, espace « Budget et achats », rubrique « Budget ».',
-      'Ajoutez une ligne budgétaire : ce qu’elle paie, sa catégorie, les montants prévu, commandé et payé.',
+      'Cliquez « + Ligne budgétaire » : ce qu’elle paie, sa catégorie, les montants prévu, commandé et payé.',
       'La rubrique fait les totaux, montre les écarts et prévient d’un dépassement.',
       'Les marchés, devis et commandes se suivent dans la rubrique voisine, quand la méthode la prévoit.',
       'Si l’espace « Budget et achats » n’existe pas, la méthode du projet ne prévoit pas de budget.',
@@ -129,11 +129,13 @@ export const HOW_TO: readonly HowTo[] = [
   {
     id: 'mot-de-passe-oublie',
     title: 'J’ai oublié le mot de passe de l’espace',
-    words: 'mot passe oublie perdu oubli retrouver deverrouiller code',
+    words: 'mot passe oublie perdu oubli retrouver deverrouiller code cle secours feuille imprimer',
     steps: [
       PASSWORD_FORGOTTEN_TEXT,
+      'Avec la feuille : ouvrez l’espace, cliquez « Mot de passe oublié ? », puis « J’ai ma clé de secours », et recopiez les mots dans l’ordre.',
       'Si la case « Se souvenir sur ce poste » avait été cochée, l’espace s’ouvre sans mot de passe sur ce poste-là.',
-      'Pour ne pas en arriver là : notez le mot de passe en lieu sûr et faites des sauvegardes régulières (voir « Faire une copie de sécurité »).',
+      'Pour ne pas en arriver là : notez le mot de passe en lieu sûr, et créez une clé de secours dans Paramètres, « Coffre à mots de passe ».',
+      'Faites aussi des sauvegardes régulières (voir « Faire une copie de sécurité ») : la clé de secours ne les remplace pas.',
     ],
   },
   {

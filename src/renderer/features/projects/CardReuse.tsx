@@ -13,6 +13,7 @@ import './views/kanban-select.css';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { useQuery } from '../../api/hooks';
+import { Sign } from '../../components/icons';
 import { focusWhenReady } from '../../components/focus-when-ready';
 import { Button, FormField, Modal } from '../../components/ui';
 import { MoreHelp } from '../../components/MoreHelp';
@@ -198,7 +199,7 @@ export function CardReuseView({ archived, hasSteps, dirty, busy, outcome, action
               </Button>
             )}
             <Button size="sm" onClick={onClose} aria-label={COPY_CLOSE} data-testid="card-reuse-close">
-              ×
+              <Sign kind="no" />
             </Button>
           </div>
         )}

@@ -235,7 +235,9 @@ Quand la réunion passe à l’état « Tenue » (ou autre état terminé), le *
 automatiquement**, s’il n’en existe pas déjà. Si cette génération échoue, la clôture reste valide, l’historique le note et
 le bouton **Commencer le compte rendu** (onglet **Compte rendu**) relance. Les sections dépendent du type de réunion ; par exemple :
 « Participants », « Faits et échanges », « Décisions et actions validées », « Propositions en attente », « Points
-incertains ». Une section peut aussi lister les objets d’un type (voir le [chapitre 3](03-methodes-studio.md)). Chaque point
+incertains ». Si le type de réunion n’a pas de section « Points incertains », la note d’un point incertain reste sous son
+point, avec la mention « point incertain » ; s’il n’a pas de section « Faits et échanges », vos notes vont dans « Notes de la
+réunion ». Une section peut aussi lister les objets d’un type (voir le [chapitre 3](03-methodes-studio.md)). Chaque point
 de l’ordre du jour est repris en sous-titre de « Faits et échanges », même sans note : écrivez dessous. Une section sans
 contenu s’affiche vide, avec un exemple en gris ; laissée vide, elle sera publiée avec « Aucun élément. ». Corrigez le
 texte, **Enregistrer les corrections**.
@@ -276,7 +278,7 @@ le choix reste le vôtre et rien n’est imposé :
 - **Mes notes** (par défaut) : le brouillon reprend les notes tapées, comme décrit plus haut. Tant que vous n’enregistrez
   rien, le bloc reste replié sur une ligne et rien ne change pour vous.
 - **Le texte parlé** : le texte de l’enregistrement transcrit est repris **sous chaque point** de l’ordre du jour, sous
-  vos notes, introduit par « Texte parlé : » ; celui d’un point incertain va dans « Points incertains ». Les sections
+  vos notes, introduit par « Texte parlé : » ; celui d’un point incertain va dans « Points incertains », si le type de réunion a cette section. Les sections
   « Décisions et actions validées », « Propositions en attente » et « Points incertains » restent distinctes : le texte
   parlé s’y ajoute, il ne les remplace jamais. Les propositions faites par un assistant à partir de la transcription y
   figurent avec la mention « proposée par un assistant » (rien n’est créé sans validation).
@@ -400,7 +402,7 @@ Dans les deux panneaux, le texte du message est prérempli d’une phrase type, 
 phrase type » la rétablit).
 Vous pouvez noter l’**adresse d’un participant** (facultative) dans la liste des participants. À l’envoi, **Ajouter les
 participants** reprend les adresses connues et vous dit qui n’en a pas.
-La phrase préremplie est celle réglée pour le projet (onglet Communications), sinon pour l’espace (page Connecteurs),
+La phrase préremplie est celle réglée pour le projet (rubrique **Communications**, sous **Texte d’envoi des comptes rendus**), sinon pour l’espace (page Connecteurs),
 sinon celle du produit ; sans pièce jointe, la phrase du produit sans pièce jointe.
 
 ## Examiner les propositions
@@ -574,7 +576,7 @@ transcription faite sur ce poste. Un fichier .txt sans horodatage donne un seul 
 ### Capturer le micro
 
 Dans le panneau **Transcription**, l’étape **Source du son** propose **Démarrer l’enregistrement** seulement si l’accord est en
-vigueur ou prêt à être donné (notice enregistrée et case cochée). Pendant la capture, « ● Enregistrement en cours » s’affiche,
+vigueur ou prêt à être donné (notice enregistrée et case cochée). Pendant la capture, « Enregistrement en cours » s’affiche,
 avec **Pause**, **Reprendre** et **Arrêter et conserver**. Un retrait d’accord arrête la capture.
 
 **Tester le micro avant la séance.** Dans l'étape **Source du son**, **Tester le micro** ouvre le micro pour 30 secondes au plus,
@@ -603,7 +605,7 @@ l’enregistrement**. Les mêmes règles s’appliquent : rien n’est capté sa
 n’est ouvert qu’entre le démarrage et l’arrêt ou la pause.
 
 - Le son du poste est **mêlé** à votre micro : un seul enregistrement, transcrit comme les autres. Pendant la capture, le
-  panneau affiche « ● Enregistrement en cours » suivi de « (micro et son du poste) » ; le Journal dit la source au démarrage et à la
+  panneau affiche « Enregistrement en cours » suivi de « (micro et son du poste) » ; le Journal dit la source au démarrage et à la
   conservation.
 - **Aucune image n’est enregistrée.** Le système peut fournir une image de la fenêtre de Project OS en même temps que le
   son : elle est arrêtée aussitôt. Ni l’écran ni la fenêtre d’une autre application ne sont jamais demandés.

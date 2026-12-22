@@ -224,7 +224,7 @@ function LibraryPanel({ onAdded }: { onAdded: (id: string) => void }) {
   };
   return (
     <section className="documents-block documents-library" aria-labelledby="documents-library-title">
-      <h3 id="documents-library-title">Partir d’un exemple fourni</h3>
+      <h3 id="documents-library-title" aria-level={2}>Partir d’un exemple fourni</h3>
       <MoreHelp>
         <p>{MOTS.fournis}</p>
       </MoreHelp>
@@ -327,7 +327,7 @@ function MinutesTemplatesPanel({ onImport, onAdded }: { onImport: () => void; on
   const neutral = () => run(() => call('documents.addFromLibrary', { libraryKey: MINUTES_LIBRARY_KEY }), (t) => MOTS.ajoutCopie(t.name)).then((r) => r && onAdded(r.id));
   return (
     <section className="documents-block documents-minutes" aria-labelledby="documents-minutes-title" data-minutes-templates="true">
-      <h3 id="documents-minutes-title">Compte rendu de réunion</h3>
+      <h3 id="documents-minutes-title" aria-level={2}>Compte rendu de réunion</h3>
       <MoreHelp>
         <p>
           Le compte rendu publié d’une réunion peut être rempli dans un modèle de l’organisation (Word, ODT ; PDF si Word ou LibreOffice est installé).
@@ -416,7 +416,7 @@ export function TemplatesPage() {
         <summary className="btn btn-primary">Ajouter un modèle…</summary>
         <div className="templates-new-body">
           <section className="documents-block" aria-labelledby="documents-import-title">
-            <h3 id="documents-import-title">Depuis un fichier</h3>
+            <h3 id="documents-import-title" aria-level={2}>Depuis un fichier</h3>
             <p className="muted small">Word, Excel, PowerPoint ou ODF de LibreOffice.</p>
             <Button onClick={() => setImporting('document')}>Importer un modèle…</Button>
           </section>

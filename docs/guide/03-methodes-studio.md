@@ -30,13 +30,13 @@ Les boutons d’une carte agissent sur la version qu’elle décrit :
   changer) ;
 - **Ouvrir** montre la version ; **Retour aux méthodes** ramène à la galerie ;
 - **Copier** crée une méthode à vous à partir de celle-ci (l’originale ne change pas) ;
-- **Plus ▾** range **Nouvelle version** (jamais pour une méthode fournie ni prête à l’emploi), **Exporter la version…** et
+- **Plus** range **Nouvelle version** (jamais pour une méthode fournie ni prête à l’emploi), **Exporter la version…** et
   **Archiver…** (motif obligatoire) ;
 - une méthode archivée montre **Ouvrir** et **Restaurer**.
 
 ### Créer une méthode : quatre chemins
 
-Le bouton **Nouvelle méthode ▾**, en haut, déplie le bandeau **Créer une méthode**, qui propose :
+Le bouton **Nouvelle méthode**, en haut, déplie le bandeau **Créer une méthode**, qui propose :
 
 - **Adapter une méthode existante (recommandé)** : choisissez la méthode de départ dans **Partir de**, donnez un **Nom de
   la méthode**, puis **Créer le brouillon** ;
@@ -413,8 +413,8 @@ l’essai, et il ne bloque jamais la publication.
 ### Vérifier et publier
 
 En haut de l’éditeur, la zone **Validation de la méthode** donne une seule liste, avec un seul comptage : « **6 problèmes
-détectés : 1 bloquant, 5 à vérifier** » (« 1 problème détecté » au singulier). Chaque ligne commence par ⛔ **Bloquant** ou
-⚠ **À vérifier** (l’icône n’est pas lue par un lecteur d’écran : le mot dit la même chose), puis la phrase, puis un bouton qui
+détectés : 1 bloquant, 5 à vérifier** » (« 1 problème détecté » au singulier). Chaque ligne commence par une croix et **Bloquant** ou
+un triangle et **À vérifier** (l’icône n’est pas lue par un lecteur d’écran : le mot dit la même chose), puis la phrase, puis un bouton qui
 mène à l’élément : **Aller à l’étape**, **Aller au document**, **Aller à l’élément**. Un clic met cet élément au point
 (clavier : Tab jusqu’au bouton, Entrée). Quand il y a des problèmes, le bouton **Vérifier la méthode (6 problèmes)** de l’en-tête de l’éditeur mène à cette liste et lui donne le focus. L’onglet **Simulation** emploie les mêmes mots (**Bloquant**, **À vérifier**, **Information**). Aucun chemin technique n’est affiché, et les messages de validation sont en
 français (ceux de l’enregistrement refusé aussi). Limite : certains messages du noyau citent encore une clé interne, par
@@ -491,7 +491,7 @@ nouveaux projets, ou ceux que vous faites changer de version.
 
 ## Partager une méthode ou des éléments
 
-- **Méthode entière** : **Exporter la version…** (sous « Plus ▾ » d’une carte) ou **Exporter…** (page d’une version) produit un
+- **Méthode entière** : **Exporter la version…** (sous « Plus » d’une carte) ou **Exporter…** (page d’une version) produit un
   fichier (`.json`) ; **Importer un fichier** (bandeau « Créer une méthode ») dans un autre espace ouvre la fenêtre « Importer
   un fichier de méthode », qui montre un aperçu. Une méthode déjà présente n’est jamais remplacée en silence.
 - **Le fichier porte le nom de la personne qui exporte**, avec la date et le nom du logiciel ; **Exporter sans mon nom** le laisse

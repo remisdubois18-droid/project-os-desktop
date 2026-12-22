@@ -1,0 +1,31 @@
+/**
+ * Dates à l'écran (ERG-21, charte `docs/ergonomie/CHARTE.md` §7) : une seule écriture, « 22/12/2026 », et « 22/12/2026 14:05 »
+ * pour un moment. Seul fichier de l'interface qui met une date en forme avec le navigateur (contrôle :
+ * `tests/unit-web/charte-apparence.test.ts`). La forme longue sert au titre d'un jour et à ce qu'un lecteur d'écran prononce.
+ */
+import { formatDateFr, toIsoDate } from '../../core/domain/dates';
+
+/** « 22/12/2026 » d'une date civile (AAAA-MM-JJ) ; vide si elle est absente ou illisible. */
+export const formatDate = formatDateFr;
+
+const instant = (iso: string): Date | null => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+
+/** « 22/12/2026 » d'un moment enregistré, au jour de ce poste. */
+export function formatDayOf(iso: string): string {
+  const d = instant(iso);
+  return d ? formatDateFr(toIsoDate(d)) : '';
+}
+
+/** « 22/12/2026 14:05 » d'un moment enregistré, à l'heure de ce poste. */
+export function formatDateTime(iso: string): string {
+  const d = instant(iso);
+  return d ? `${formatDateFr(toIsoDate(d))} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : '';
+}
+
+/** « mercredi 28 octobre 2026 » : titre d'un jour (date civile, sans fuseau). */
+export function dayInWords(iso: string): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+}

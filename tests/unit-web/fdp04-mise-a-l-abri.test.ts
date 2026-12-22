@@ -3,6 +3,7 @@
  * (`TypingLedger`) et déroulé (`shelterTyping`), avec de faux champs. Le branchement à la page est prouvé dans l'application par
  * `tests/e2e/fdp04-verrouillage.spec.ts`.
  */
+import type { UnsavedAboutRef } from '../../src/core/contracts/api/ui';
 import { describe, expect, it } from 'vitest';
 import type { DirtyGuard } from '../../src/renderer/components/leave-guard';
 import { INCOMPLETE_INPUT, nextRank, TypingLedger, type FieldKind, type FieldSaving, type KeptField, type TrackedField } from '../../src/renderer/components/typing-ledger';
@@ -16,6 +17,9 @@ class FakeField implements TrackedField {
   button = false;
   constructor(readonly name: string, public value: string | null = '', readonly kind: FieldKind = 'text', readonly inDialog = false, readonly id = name) {}
   label = () => this.name;
+  /** Fiche où est le champ (V-13). */
+  record: UnsavedAboutRef | null = null;
+  about = () => this.record;
   connected = () => this.shown;
   present = () => this.shown || (this.inDialog && this.dialogShown);
   awaitsButton = () => this.button;
@@ -230,14 +234,14 @@ describe('déroulé de la mise à l’abri', () => {
 
   it('rien en cours : à l’abri, sans copie', async () => {
     const s = setup();
-    expect(await s.run()).toMatchObject({ answer: 'ok', copyId: null, onlyTrace: false });
+    expect(await s.run()).toMatchObject({ answer: 'ok', copyIds: [], onlyTrace: false });
     expect(s.copies).toEqual([]);
   });
 
   it('saisie en cours : une copie, après la sortie du champ et les copies de secours', async () => {
     const s = setup();
     type(s.ledger, new FakeField('Titre', '', 'text', true), 'Commande');
-    expect(await s.run()).toMatchObject({ answer: 'ok', copyId: 'c1', onlyTrace: false });
+    expect(await s.run()).toMatchObject({ answer: 'ok', copyIds: ['c1'], onlyTrace: false });
     expect(s.log).toEqual(['sortie', 'secours', 'copie']);
     expect(s.copies[0]).toEqual([{ label: 'Titre', value: 'Commande' }]);
   });
@@ -245,7 +249,7 @@ describe('déroulé de la mise à l’abri', () => {
   it('champ enregistré à la sortie : pas de copie en double', async () => {
     const s = setup({ leaveField: () => s.ledger.saved({ title: 'Nouveau titre' }, 'write') });
     type(s.ledger, new FakeField('Titre'), 'Nouveau titre');
-    expect((await s.run()).copyId).toBeNull();
+    expect((await s.run()).copyIds).toEqual([]);
   });
 
   it('éditeur refermé à la sortie sans enregistrer : le texte relevé avant est gardé, seule trace', async () => {
@@ -253,11 +257,11 @@ describe('déroulé de la mise à l’abri', () => {
     const s = setup({ leaveField: () => void (f.shown = false) });
     type(s.ledger, f, 'Vu avec le maire');
     const done = await s.run();
-    expect(done).toMatchObject({ answer: 'ok', copyId: 'c1', onlyTrace: true });
+    expect(done).toMatchObject({ answer: 'ok', copyIds: ['c1'], onlyTrace: true });
     expect(s.copies[0]).toEqual([{ label: 'Commentaire', value: 'Vu avec le maire' }]);
     // Espace finalement resté ouvert : la copie reste, elle n'est pas refaite à l'essai suivant.
     s.ledger.copied(done.keys);
-    expect(await s.run()).toMatchObject({ answer: 'ok', copyId: null });
+    expect(await s.run()).toMatchObject({ answer: 'ok', copyIds: [] });
   });
 
   it('document en cours : enregistré par son écran ; enregistrement refusé : l’espace reste ouvert', async () => {
@@ -285,6 +289,25 @@ describe('déroulé de la mise à l’abri', () => {
     const full = setup({ keep: () => Promise.reject(new Error('disque plein')) });
     type(full.ledger, new FakeField('Note'), 'À garder');
     expect((await full.run()).answer).toBe('failed');
+  });
+
+  it('V-13 : une copie par fiche ; la seconde refusée, la première est rendue pour être retirée', async () => {
+    const abouts: (UnsavedAboutRef | null)[] = [];
+    const both = (keep: ShelterSteps['keep']) => {
+      const s = setup({ keep });
+      type(s.ledger, new FakeField('Nouvelle carte'), 'Acheter des chaises');
+      const comment = new FakeField('Commentaire', '', 'text', true);
+      comment.record = { kind: 'item', id: 'i1' };
+      type(s.ledger, comment, 'Vu avec le maire');
+      return s;
+    };
+    const s = both(async (fields, about) => (abouts.push(about), s.copies.push(fields), `c${s.copies.length}`));
+    expect(await s.run()).toMatchObject({ answer: 'ok', copyIds: ['c1', 'c2'] });
+    expect(abouts).toEqual([null, { kind: 'item', id: 'i1' }]);
+    expect(s.copies).toEqual([[{ label: 'Nouvelle carte', value: 'Acheter des chaises' }], [{ label: 'Commentaire', value: 'Vu avec le maire' }]]);
+
+    const full = both((_, about) => (about ? Promise.reject(new Error('disque plein')) : Promise.resolve('c1')));
+    expect(await full.run()).toMatchObject({ answer: 'failed', copyIds: ['c1'], onlyTrace: false });
   });
 
   it('écran encore occupé : plus tard, sans rien écrire', async () => {

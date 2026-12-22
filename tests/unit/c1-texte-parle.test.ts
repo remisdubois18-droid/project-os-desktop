@@ -25,7 +25,8 @@ const point = (position: number, title: string, notes = '') => ({ id: title, mee
 const input = (): MinutesInput =>
   ({
     method: {},
-    meetingType: { key: 'revue', label: 'Revue', sections: [] },
+    // Rubrique de faits : sans elle, l'empreinte dit que la note manquait au brouillon (V-05, audit du 21/12/2026).
+    meetingType: { key: 'revue', label: 'Revue', sections: [{ key: 'faits', kind: 'facts', title: 'Faits' }] },
     meeting: {},
     agenda: [point(1, 'A', 'n1'), point(2, 'B')],
     participants: [part('Zed'), part('Ana')],
@@ -176,7 +177,7 @@ describe('buildMinutes avec texte parlé', () => {
   });
   it('type de réunion sans section « faits » : section réservée _texte_parle à la fin', () => {
     const s = buildMinutes(full({ mode: 'transcription', spoken: spokenSrc() }, ['validated', 'pending']));
-    expect(s.map((x) => x.key)).toEqual(['validated', 'pending', '_texte_parle']);
+    expect(s.map((x) => x.key)).toEqual(['validated', 'pending', '_notes', '_texte_parle']);
     expect(body(s, '_texte_parle')).toContain('1. Budget');
     expect(body(s, '_texte_parle')).toContain('Texte parlé non classé');
   });

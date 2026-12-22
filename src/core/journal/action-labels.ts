@@ -67,6 +67,14 @@ export const ACTION_LABELS: Record<string, string> = {
   'retention.released': 'Projet dégelé (conservation)',
   'retention.announced': 'Effacement à l’échéance annoncé',
   'retention.reminded': 'Effacement à l’échéance rappelé',
+  // Dossier propre à un projet (D-485).
+  'projectfolder.attached': 'Projet rangé dans son propre dossier',
+  'projectfolder.brought_back': 'Projet ramené dans l’Espace de travail',
+  'projectfolder.file_found': 'Fichier retrouvé dans le dossier du projet',
+  'documents.copy_recreated': 'Fichier recréé dans le dossier du projet',
+  'projectfolder.relocated': 'Dossier du projet retrouvé',
+  'projectfolder.recovered': 'Projet repris sans son dossier',
+  'projectfolder.marker_restored': 'Fiche du dossier du projet remise',
   'data.exported': 'Export des données',
   // Mandat D-288, s36a1 : dossier complet d'un projet (événement d'espace ; forme, projet et nom du fichier dans les données).
   'dossier.exported': 'Export du dossier d’un projet',
@@ -89,6 +97,12 @@ export const ACTION_LABELS: Record<string, string> = {
   // D-396 (SEC-N09) : changement du mot de passe avec renouvellement de la clé des données ; reprise d'un renouvellement interrompu.
   key_renewed: 'Mot de passe changé et clé de l’espace renouvelée',
   key_renewal_completed: 'Renouvellement de la clé de l’espace terminé',
+  // D-485 : clé de secours à imprimer (repère de la feuille dans le résumé, jamais ses mots).
+  recovery_key_created: 'Clé de secours créée',
+  recovery_key_replaced: 'Clé de secours refaite',
+  recovery_key_removed: 'Clé de secours retirée',
+  recovery_key_used: 'Espace ouvert avec la clé de secours',
+  recovery_key_restored: 'Clé de secours du fichier de clé refusée et remise',
   // Fournisseurs et connecteurs (demande M-1).
   tested: 'Test de connexion',
   // Vérification complète d'une connexion d'assistant sur le service réel (US-043, D-346).
@@ -160,6 +174,8 @@ export const ACTION_LABELS: Record<string, string> = {
   // Modèles d'équipe de l'interface (chantier U, lot U3 ; REP-20261005-1415-U, U-13 (2)).
   'ui.template.published': 'Modèle d’équipe publié',
   'ui.template.retired': 'Modèle d’équipe retiré',
+  // Texte non enregistré d'une autre personne, supprimé après confirmation (V-08, choix du propriétaire du 22/12/2026).
+  'ui.unsaved_discarded': 'Texte non enregistré supprimé',
   // Colonnes du tableau Kanban (D1B) : le détail est dans le résumé (`data.summary`).
   'board.columnAdded': 'Colonne ajoutée',
   'board.columnsAdded': 'Colonnes ajoutées',
