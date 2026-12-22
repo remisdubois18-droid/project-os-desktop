@@ -12,6 +12,7 @@ import { pilotagePhasesMethod } from '../fixtures/example-methods';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
+import { enregistrerEtFermer, fermerFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -73,7 +74,7 @@ test('coût dans les références d’un changement majeur : capture, écart, no
   await changeRow.getByRole('button', { name: 'Doubler la capacité' }).click();
   await dialog.getByRole('button', { name: 'Instruire' }).click();
   await dialog.getByLabel('Impact sur le délai (jours)').fill('5');
-  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await enregistrerEtFermer(dialog);
   await expect(dialog).toBeHidden();
   await changeRow.getByRole('button', { name: 'Doubler la capacité' }).click();
   await dialog.getByRole('button', { name: 'Approuver' }).click();
@@ -82,14 +83,14 @@ test('coût dans les références d’un changement majeur : capture, écart, no
   // Demande BAO-8-D22 (coordination) : attendre la fin de la transition (boîte du commentaire fermée) avant de fermer la fenêtre ;
   // sinon deux boutons « Annuler » coexistent, selon le rythme de la machine.
   await expect(dialog.getByLabel('Commentaire pour « Approuver »')).toBeHidden();
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(changeRow).toContainText('Approuvée');
 
   // Le coût monte à 14 000 (modification à l'écran).
   await ongletProjet(page, 'Budget', { exact: true });
   await page.locator('tr', { hasText: 'Serveurs' }).getByRole('button', { name: 'Serveurs' }).click();
   await dialog.getByLabel('Montant prévu').fill('14000');
-  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await enregistrerEtFermer(dialog);
   await expect(dialog).toBeHidden();
 
   // Écart lu à l'écran, puis nouvelle référence liée au changement.
