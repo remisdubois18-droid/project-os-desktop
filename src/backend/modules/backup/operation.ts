@@ -250,3 +250,16 @@ function removeStale(dir: string): void {
   }
   removeTreeSync(dir);
 }
+
+/**
+ * Fin d'une opération : son dossier est retiré, marque en dernier. Retrait refusé (antivirus, fichier retenu, support retiré) : l'issue de
+ * l'opération n'en change pas, et le reste, toujours marqué, part à l'opération suivante, même après un redémarrage.
+ */
+export function finishTemp(dir: string): void {
+  try {
+    removeStale(dir);
+  } catch {
+    /* laissé en place, marqué */
+  }
+  releaseTemp(dir);
+}
