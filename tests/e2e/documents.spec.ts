@@ -12,6 +12,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { editDocx, IDENTIFYING_PROPS, readPart, setControlText, writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, noteMethod } from '../fixtures/documents/method';
 import { isoToday, launch, sandbox, shot } from './app';
+import { fermerFiche } from './helpers/fiche';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 
@@ -185,7 +186,7 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await doc.getByRole('button', { name: 'Fiche et statut' }).click();
   await dialog.getByRole('button', { name: 'Soumettre à validation' }).click();
   await expect(dialog.locator('.badge[data-state="a_valider"]')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await fermerFiche(dialog);
   await expect(doc.locator('.documents-header .badge[data-state="a_valider"]')).toBeVisible();
   await page.getByLabel('Rechercher (titre, statut, texte)').fill('simplifier');
   await expect(page.locator('.documents-row[data-item-ref="N-1"]')).toContainText('Moderniser et simplifier');
