@@ -59,13 +59,33 @@ Studio assistant), NOV-16 (Navigation → Premiers pas), FSE-13 (Installation �
 
 | Chantier | Raison |
 |---|---|
-| Mots et messages | Change des textes dans presque tous les écrans : à lancer après Navigation et les deux Studio |
 | Accessibilité | Feuilles de style et composants communs touchés par Navigation et Studio |
 | Apparence et cohérence visuelle | Même raison ; jetons de couleur et de taille communs |
 | Composants tiers et mises à jour | Liste des composants livrés et scripts de fabrication proches de Essais et fabrication ; EFC-07 (LibreOffice) demande une décision |
 | Qualité du code, suite | Code mort et analyseur (RCI-07, RCI-08) touchent beaucoup de fichiers : après intégration des autres |
 
 Un audit ciblé des vagues 1 et 2 est prévu une fois leurs demandes intégrées, avant la vague 3 restante.
+
+## Lots suivants, à lancer le 22/12/2026
+
+Choisis parce qu'ils ne dépendent ni des neuf questions de l'étude « Espace de travail et projets » (n° 167), ni de la
+demande 166 (sauf `verrouillage`, dont le code commence après elle). Un fil par chantier, ouvert par la coordination du
+projet. Modèle et effort selon la grille de `CLAUDE.md`.
+
+| Code | Chantier | Constats | Modèle, effort | Pourquoi ce niveau |
+|---|---|---|---|---|
+| `mots-messages` | Mots et messages | NOV-04, 08, 21, 22 ; STU-12, 20, 21, 22 ; FSE-03, 04, 12, 14 ; FDP-13, 14 ; puis « Espace de travail » et « volets » en seconde demande | Opus, moyen | Textes de presque tous les écrans, sans changement de données |
+| `fiches-vues` | Fiches et vues transverses | RCD-19 à l'écran, ERG-15, NOV-11, ERG-14, ERG-19, reste d'ERG-12, montants par `formatMoney` ; ERG-07 en proposition | Opus, moyen | Développement courant, sans changement de structure |
+| `outils-rgpd` | Outils RGPD | FDP-08 A, FDP-09 A et B | Opus, élevé | Données personnelles, effacement définitif |
+| `verrouillage` | Verrouillage de l'Espace de travail | FDP-04 | Opus, élevé | Sécurité, risque de perdre une saisie |
+| `methodes-format-2` | Méthodes au format 2 | STU-05 | Opus, élevé | Méthodes enregistrées et leur compatibilité |
+
+Fichiers séparés entre ces cinq chantiers : voir la section « Fichiers » de chaque consigne. Ordre d'intégration prévu :
+`fiches-vues`, `methodes-format-2`, première demande de `mots-messages`, `outils-rgpd`, `verrouillage`, puis la seconde
+demande de `mots-messages` (nouveaux mots), qui touche presque tous les fichiers.
+
+Attendent encore : `app://` (SAP-11) et Composants tiers (après la demande 166) ; Accessibilité, Apparence et Qualité du
+code suite (après l'audit ciblé des vagues 1 et 2) ; tout ce qui touche aux dossiers de projet (réponses à l'étude).
 
 ## Gestes et décisions réservés au propriétaire
 
