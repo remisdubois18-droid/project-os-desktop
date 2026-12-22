@@ -655,16 +655,6 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       app.getPath('userData'),
     );
     session.defaultSession.on('will-download', (event) => event.preventDefault());
-    // SAP-11 : préférences gardées par l'interface quand elle était servie par `file:`, reprises avant la première fenêtre.
-    await adoptFileStorage(session.defaultSession, app.getPath('userData'), INTERFACE_DIR, hadBrowserStorage);
-    handleInterface(session.defaultSession, INTERFACE_DIR, 'index.html');
-    // SEC-N01 (D-396), SAP-10, SAP-11 : la fenêtre ne lit aucun fichier du poste (`file:`) et n'a besoin d'aucun réseau. Ce
-    // filtre de la session coupe toute autre adresse que celles de l'interface, quelle que soit la façon de lire (fetch,
-    // XMLHttpRequest, image, police, cadre), en plus de la règle de contenu de la page. Toute lecture de fichier passe par la
-    // partie locale, qui contrôle le chemin. Les requêtes du processus principal (mises à jour) n'ont ni cadre ni origine.
-    session.defaultSession.webRequest.onBeforeRequest((details, callback) =>
-      callback({ cancel: pageRequestRefused(details.url, details.webContentsId !== undefined || details.initiatorOrigin !== undefined, trustContext) }),
-    );
     // SEC-D-5 (CH-102) : durcissement NTFS du dossier des réglages du poste **avant** la construction du
     // backend — `secrets.json`, `*.posvault`, `vault.json`, jetons et l'état initial des points héritent les
     // deux ACE (compte courant + SYSTEM) ; un coffre `.posvault` déclaré hors du dossier est durci à part.
@@ -684,6 +674,16 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
     if (!app.isPackaged && process.env.PROJECT_OS_SIMULATE_ACL_FAILURE === '1') {
       storageWarnings.push(aclStatusMessage(app.getPath('userData'), { kind: 'failed', reason: 'échec simulé (aiguillage de développement)' }));
     }
+    // SAP-11 : préférences gardées par l'interface quand elle était servie par `file:`, reprises avant la première fenêtre.
+    await adoptFileStorage(session.defaultSession, app.getPath('userData'), INTERFACE_DIR, hadBrowserStorage);
+    handleInterface(session.defaultSession, INTERFACE_DIR, 'index.html');
+    // SEC-N01 (D-396), SAP-10, SAP-11 : la fenêtre ne lit aucun fichier du poste (`file:`) et n'a besoin d'aucun réseau. Ce
+    // filtre de la session coupe toute autre adresse que celles de l'interface, quelle que soit la façon de lire (fetch,
+    // XMLHttpRequest, image, police, cadre), en plus de la règle de contenu de la page. Toute lecture de fichier passe par la
+    // partie locale, qui contrôle le chemin. Les requêtes du processus principal (mises à jour) n'ont ni cadre ni origine.
+    session.defaultSession.webRequest.onBeforeRequest((details, callback) =>
+      callback({ cancel: pageRequestRefused(details.url, details.webContentsId !== undefined || details.initiatorOrigin !== undefined, trustContext) }),
+    );
     // Clé du poste (D-331) : ouverte ici par la protection du système (DPAPI sous Windows), remise à la partie locale qui en
     // chiffre les secrets du poste et les clés des espaces gardées ici (`station-cipher.ts`).
     const stationKey = loadStationKey(app.getPath('userData'), safeStorageCipher(safeStorage, process.platform));

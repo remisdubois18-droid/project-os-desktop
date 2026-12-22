@@ -68,7 +68,7 @@ describe('adresses de l’interface', () => {
       expect([r.status, await r.text()], u).toEqual([404, '']);
     }
     expect((await get('app://project-os/index.html', 'index.html', 'POST')).status).toBe(404);
-    // Sans passer par l'analyse d'adresse : aucun chemin rendu ne sort du dossier.
+    // L'analyse d'adresse retire les remontées : le chemin rendu reste dans le dossier.
     expect(interfaceFileOf('app://project-os/a/../../secret.txt', root, 'index.html')).toBe(join(root, 'secret.txt'));
   });
 

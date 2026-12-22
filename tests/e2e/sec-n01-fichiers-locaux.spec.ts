@@ -1,8 +1,9 @@
 /**
  * SEC-N01 (audit du 2026-12-16, D-396) : la fenêtre de l'application ne lit aucun fichier du poste hors du dossier de son
  * interface. Avant : `fetch`, `XMLHttpRequest` et `<img>` lisaient tout fichier local (la règle « 'self' » d'une page
- * `file:` couvre tout le schéma). Après : refus par le filtre de la session et, depuis SAP-11 (interface servie par
- * `app://project-os`), par la règle de la page ; les fichiers de l'interface, eux, se lisent toujours (écran, polices).
+ * `file:` couvre tout le schéma). Après : refus ; les fichiers de l'interface, eux, se lisent toujours (écran, polices).
+ * Depuis SAP-11 (interface servie par `app://project-os`), la règle de la page suffit à ce refus : la preuve du filtre de la
+ * session, seul, est dans `sap11-interface-app.spec.ts`.
  */
 import { expect, test } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
