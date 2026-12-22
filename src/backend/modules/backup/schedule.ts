@@ -1171,6 +1171,8 @@ export class ScheduleRunner {
     if (this.ops.scheduledWorkspaceId() === s.info.id) {
       throw new PosError('CONFLICT', 'Une sauvegarde programmée est en cours : attendez sa fin ou annulez-la, puis enregistrez de nouveau. Votre réglage n’a pas changé.', { scheduled: true });
     }
+    // V-09 : espace repris ailleurs : refus avant de toucher au coffre et au réglage.
+    s.requireLockOwned();
     const store = this.store();
     const previous = store.get(s.info.id, s.info.createdAt).entry;
     const at = this.now().toISOString();
@@ -1235,6 +1237,7 @@ export class ScheduleRunner {
 
   async clear(): Promise<ScheduleView> {
     const s = this.ctx.requireSession();
+    s.requireLockOwned();
     const had = this.store().remove(s.info.id);
     try {
       this.ctx.secrets.delete(schedulePasswordKey(s.info.id));
@@ -1280,7 +1283,7 @@ export class ScheduleRunner {
     if (this.ctx.app.opts.desktop !== true) return;
     const run = async () => {
       const ev = await this.evaluate();
-      if (ev.session !== s || s.inBatch || ev.status !== 'ready' || !ev.entry || !uncoveredSlot(ev.entry, this.now())) return;
+      if (ev.session !== s || s.inBatch || s.lockLost || ev.status !== 'ready' || !ev.entry || !uncoveredSlot(ev.entry, this.now())) return;
       if (await this.allowed(ev.entry)) await this.pass(ev.session, ev.entry);
     };
     void run().catch((e: unknown) => {
