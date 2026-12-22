@@ -22,6 +22,8 @@ import { Button, Tabs } from '../../components/ui';
 import { FieldsEditor } from './FieldsEditor';
 import { FormLayoutEditor } from './FormLayoutEditor';
 import { ROLE_FIELD_TYPES, ROLE_LABELS } from './labels';
+import { Fold, useFolds } from './Fold';
+import { plural } from '../../components/text';
 import { fid, type TypeSection } from './paths';
 import { MOTS } from './mots-methodes';
 import { askConfirm } from '../../components/confirm-dialog';
@@ -40,6 +42,7 @@ function RulesEditor({ type, ti, states, onChange }: { type: ObjectTypeDef; ti: 
   const [message, setMessage] = useState('');
   const [severity, setSeverity] = useState<RuleDef['severity']>('error');
   const rules = type.rules ?? [];
+  const folds = useFolds(rules);
   const set = (next: RuleDef[]) => onChange(next.length > 0 ? next : undefined);
   const add = (e: FormEvent) => {
     e.preventDefault();
@@ -52,6 +55,7 @@ function RulesEditor({ type, ti, states, onChange }: { type: ObjectTypeDef; ti: 
       condition: { op: 'filled', field: first?.key ?? 'title' },
     };
     set([...rules, rule]);
+    folds.toggle(rules.length, true);
     setMessage('');
   };
   const base = ['objectTypes', ti, 'rules'] as const;
@@ -63,8 +67,9 @@ function RulesEditor({ type, ti, states, onChange }: { type: ObjectTypeDef; ti: 
       {rules.map((r, j) => {
         const conds = r.condition.op === 'all' && !r.condition.message ? r.condition.conditions : [r.condition];
         return (
-          <fieldset key={r.key} className="studio-card" id={fid(...base, j)}>
-            <legend>Contrôle {r.message || r.key}</legend>
+          <Fold key={r.key} title={r.message || r.key} detail={r.severity === 'error' ? 'bloquant' : 'alerte'} open={folds.isOpen(j)} onToggle={(open) => folds.toggle(j, open)}>
+          <fieldset className="studio-card" id={fid(...base, j)}>
+            <legend className="sr-only">Contrôle {r.message || r.key}</legend>
             <div className="studio-card-actions">
               <code className="studio-key">{r.key}</code>
               <Button size="sm" variant="danger" aria-label={`Retirer le contrôle ${r.message}`} onClick={() => set(rules.filter((_, k) => k !== j))}>
@@ -100,6 +105,7 @@ function RulesEditor({ type, ti, states, onChange }: { type: ObjectTypeDef; ti: 
               }}
             />
           </fieldset>
+          </Fold>
         );
       })}
       <form className="studio-add" onSubmit={add} aria-label="Ajouter un contrôle">
@@ -139,6 +145,7 @@ function TypeEditor({
 }) {
   const type = def.objectTypes[ti]!;
   const base = ['objectTypes', ti] as const;
+  const rolesSet = Object.keys(type.roles ?? {}).length;
   const setType = (next: ObjectTypeDef) => onChange({ ...def, objectTypes: def.objectTypes.map((t, i) => (i === ti ? next : t)) });
   const setOptional = <K extends keyof ObjectTypeDef>(key: K, value: ObjectTypeDef[K] | undefined) => {
     const next = { ...type };
@@ -221,8 +228,9 @@ function TypeEditor({
         Nom court : <code>{type.key}</code>
       </p>
 
+      <Fold title="Usages transverses" detail={type.traits.length > 0 ? type.traits.map((t) => TRAIT_LABELS[t]).join(', ') : 'aucun'}>
       <fieldset className="studio-card" id={fid(...base, 'traits')}>
-        <legend>Usages transverses</legend>
+        <legend className="sr-only">Usages transverses</legend>
         <div className="checkbox-group">
           {TRAITS.map((trait) => (
             <label key={trait} className="checkbox">
@@ -240,9 +248,11 @@ function TypeEditor({
           ))}
         </div>
       </fieldset>
+      </Fold>
 
+      <Fold title="Rôles des champs (utilisés par les vues)" detail={rolesSet > 0 ? plural(rolesSet, 'rôle choisi', 'rôles choisis') : 'aucun rôle choisi'}>
       <fieldset className="studio-card" id={fid(...base, 'roles')}>
-        <legend>Rôles des champs (utilisés par les vues)</legend>
+        <legend className="sr-only">Rôles des champs (utilisés par les vues)</legend>
         <div className="studio-grid">
           {ROLE_KEYS.map((role) => {
             const compatible = type.fields.filter((f) => ROLE_FIELD_TYPES[role].includes(f.type));
@@ -266,6 +276,7 @@ function TypeEditor({
           })}
         </div>
       </fieldset>
+      </Fold>
         </>
       )}
       {section === 'fields' && (

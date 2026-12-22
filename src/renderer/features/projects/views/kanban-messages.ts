@@ -1,7 +1,7 @@
 /** Textes du tableau Kanban (D1A) : français clair, sans jargon interne ; fonctions pures, essayées sans écran. */
 import type { KeyEdge } from './kanban-order';
 
-export const KEYBOARD_HINT = 'Au clavier : placez-vous sur une carte, puis Alt + flèches pour la déplacer.';
+export const KEYBOARD_HINT = 'Au clavier : les flèches passent d’une carte à l’autre, Alt + flèches déplace la carte.';
 
 export function announcePosition(ref: string, position: number, total: number, column: string): string {
   return `${ref} est maintenant en position ${position} sur ${total} dans « ${column} ».`;

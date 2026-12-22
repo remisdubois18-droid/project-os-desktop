@@ -13,7 +13,7 @@
  * Limite écrite à l'écran (D-48) : la connexion et sa clé sont celles de ce poste ; T19 (réglages et clés de l'espace)
  * n'est pas engagée.
  */
-import { ProcessingPlace } from './ProcessingPlace';
+import { ProcessingPlace } from '../../components/processing-place';
 import { useId, useState } from 'react';
 import type { ProviderConfig, ProvidersCatalog } from '../../../core/contracts/api/providers';
 import { call, toApiError, type ApiError } from '../../api/client';

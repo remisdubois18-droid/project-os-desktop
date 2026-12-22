@@ -14,9 +14,11 @@ import './ecrans.css';
 import './simplicite.css';
 import './simplicite-s4.css';
 import { installTheme } from './shell/theme';
+import { installTextSize } from './shell/text-size';
 import { ErrorBoundary } from './components/error-boundary';
 
 installTheme();
+installTextSize();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -18,6 +18,8 @@ export function focusFirst(ids: string[]): boolean {
     else if (el.hasAttribute('tabindex')) target = el;
     else target = el.querySelector<HTMLElement>(FIELDS) ?? el.querySelector<HTMLElement>(SAFE_BUTTONS) ?? (hasControls ? null : el); // groupe sans contrôle : lui-même ; rien de sûr : suivant
     if (!target) continue;
+    // V-18 : un réglage rangé dans un bloc replié l'ouvre avant de recevoir la saisie.
+    for (let fold = target.closest('details'); fold; fold = fold.parentElement?.closest('details') ?? null) fold.open = true;
     if (!target.hasAttribute('tabindex') && !target.matches('input, select, textarea, button')) target.setAttribute('tabindex', '-1');
     target.focus();
     target.scrollIntoView({ block: 'center' });

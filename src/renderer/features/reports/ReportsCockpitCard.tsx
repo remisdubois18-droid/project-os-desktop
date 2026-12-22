@@ -10,6 +10,7 @@ import { weatherCardText } from '../../../core/reports';
 import { useQuery } from '../../api/hooks';
 import { Button, DashboardCard, ErrorBanner, Spinner } from '../../components/ui';
 import { call } from '../../api/client';
+import { useFoldAlerts } from '../../components/fold-alerts';
 import type { ProjectContext } from '../types';
 import { concernsReports } from './data';
 import { WeatherTag } from './Weather';
@@ -26,6 +27,9 @@ export function ReportsCockpitCard({ ctx }: { ctx: ProjectContext }) {
   const q = useQuery(() => loadWeatherCard(projectId), [projectId], concernsReports(projectId));
   const data = q.data;
   const text = !data ? null : weatherCardText(data.read ? (data.latest?.report ?? null) : 'unread');
+  // V-19 : une météo « À surveiller » ou « En difficulté » se voit aussi quand l'encart est replié.
+  const level = text?.kind === 'point' ? text.level : 'good';
+  useFoldAlerts('meteo', level === 'good' ? 0 : 1, level === 'bad');
   return (
     <DashboardCard title="Météo du projet" testId="meteo">
       {!text ? (
