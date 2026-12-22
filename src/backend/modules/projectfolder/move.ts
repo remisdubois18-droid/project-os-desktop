@@ -374,7 +374,7 @@ export class FolderMoves {
       await this.access.write(() => {
         for (const f of this.plan(projectId)) if (!among(kept, f)) done(f.rel);
       });
-      if (kept.length > 0) return;
+      if (kept.length > 0 || cleared.copiesLeft > 0) return;
     }
     await this.access.write(() => {
       if (this.plan(projectId).length > 0) return;
