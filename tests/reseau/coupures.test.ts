@@ -62,7 +62,7 @@ describe.each(COUPURES)('coupure %s', (nom, commande) => {
     const depot = p.demander('ecrireNouveau', { cible, lettre: 'A', taille: 400 * Mo }, PLAFOND);
     expect(await couperPendant(join(d.serveur, 'projet.posprojet.project-os-tmp'), 1, commande)).toBe(true);
     const r = await depot;
-    noter(`Coupure ${nom} pendant un dépôt`, 'un échec, aucun fichier sous le nom final', `${dire(r)} ; dossier : ${readdirSync(d.serveur).join(', ')}`, !r.ok && !readdirSync(d.serveur).includes('projet.posprojet'));
+    noter(`Coupure ${nom} pendant un dépôt`, 'un échec en moins de 30 s, aucun fichier sous le nom final', `${dire(r)} ; dossier : ${readdirSync(d.serveur).join(', ')}`, !r.ok && r.ms < 30_000 && !readdirSync(d.serveur).includes('projet.posprojet'));
     expect(readdirSync(d.serveur)).not.toContain('projet.posprojet');
     await retablir();
     p.arreter();

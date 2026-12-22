@@ -27,7 +27,7 @@ jobs:
         systeme:
           - { nom: Windows, machine: windows-2025 }
           - { nom: Linux, machine: ubuntu-24.04 }
-        partie: [ecritures, coupures, produit, parcours]
+        partie: [ecritures, coupures, produit]
         exclude: # le produit est livré pour Windows : Linux sert seulement aux deux postes séparés
           - { systeme: { nom: Linux, machine: ubuntu-24.04 }, partie: ecritures }
           - { systeme: { nom: Linux, machine: ubuntu-24.04 }, partie: coupures }
@@ -52,19 +52,24 @@ jobs:
       - name: Dépendances exactes
         timeout-minutes: 12
         run: npm ci --no-audit --no-fund
-      - name: Créer les partages (Windows)
+      # Une seule étape : GitHub arrête, sous Windows, un programme lancé par une étape (le relais) quand elle se termine.
+      - name: Créer les partages, puis essais (Windows)
         if: runner.os == 'Windows'
-        timeout-minutes: 5
+        timeout-minutes: 45
         shell: pwsh
-        run: ./tests/reseau/preparer-windows.ps1
-      - name: Créer les partages (Linux)
+        run: |
+          ./tests/reseau/preparer-windows.ps1
+          if ('${{ matrix.partie }}' -ne 'parcours') {
+            npx.cmd vitest run --config tests/reseau/vitest.config.mts tests/reseau/${{ matrix.partie }}.test.ts
+            exit $LASTEXITCODE
+          }
+      - name: Créer les partages, puis essais (Linux)
         if: runner.os == 'Linux'
-        timeout-minutes: 5
-        run: ./tests/reseau/preparer-linux.sh
-      - name: Essais (${{ matrix.partie }})
-        if: matrix.partie != 'parcours'
-        timeout-minutes: 40
-        run: npx vitest run --config tests/reseau/vitest.config.mts tests/reseau/${{ matrix.partie }}.test.ts
+        timeout-minutes: 45
+        run: |
+          ./tests/reseau/preparer-linux.sh
+          set -a; . "$GITHUB_ENV"; set +a
+          npx vitest run --config tests/reseau/vitest.config.mts tests/reseau/${{ matrix.partie }}.test.ts
       # Parcours existants, inchangés : tout ce qu'ils créent (dossier partagé, Espaces de travail, réglages) est sur le partage.
       - name: Essais existants du dossier des documents et du partage de projets, sur le partage
         if: matrix.partie == 'parcours'

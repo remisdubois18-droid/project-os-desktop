@@ -39,7 +39,7 @@ $adresses = @{
   POS_RESEAU_A = '\\localhost\pos'; POS_RESEAU_B = "\\$env:COMPUTERNAME\pos"; POS_RESEAU_RELAYE = 'P:\'; POS_RESEAU_SERVEUR = $serveur
   POS_RESEAU_LECTURE = '\\localhost\pos-lecture'; POS_RESEAU_PETIT = '\\localhost\pos-petit'; POS_RESEAU_COMMANDE = 'http://127.0.0.1:1446'
 }
-foreach ($k in $adresses.Keys) { "$k=$($adresses[$k])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
+foreach ($k in $adresses.Keys) { Set-Item "env:$k" $adresses[$k]; "$k=$($adresses[$k])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
 
 # Preuve que ce sont de vraies connexions SMB distinctes et que le lecteur passe par le relais.
 foreach ($a in '\\localhost\pos', "\\$env:COMPUTERNAME\pos", 'P:\') { Get-ChildItem $a | Out-Null }
