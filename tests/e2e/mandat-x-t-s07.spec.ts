@@ -24,6 +24,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet as ouvrirLeProjet, rubrique } from './helpers/espaces';
 import { vuePortefeuille } from './helpers/vues-portefeuille';
 import { deplierDetailTableauDeBord } from './helpers/blocs-replies';
+import { enregistrerEtFermer } from './helpers/fiche';
 
 const FERME = '2027-03-03';
 
@@ -80,7 +81,7 @@ async function glisserLeJalon(page: Page, jour = FERME): Promise<void> {
   await page.locator('.timeline-row[data-item-ref="J-1"]').getByRole('button', { name: /Livraison du fournisseur/ }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Date du jalon').fill(jour);
-  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await enregistrerEtFermer(dialog);
   await expect(dialog).toBeHidden();
 }
 

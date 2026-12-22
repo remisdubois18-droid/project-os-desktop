@@ -20,6 +20,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 
 import { autresGestes } from './helpers/autres-gestes';
+import { enregistrerEtFermer } from './helpers/fiche';
 async function stubDialogs(app: ElectronApplication, paths: { save?: string; open?: string }): Promise<void> {
   await app.evaluate(({ dialog }, q) => {
     const d = dialog as unknown as Record<string, unknown>;
@@ -78,7 +79,7 @@ test('sauvegarde chiffrée, installation propre, restauration : données, relati
   const row = page.locator('.view-list tr[data-item-ref="A-1"]');
   await row.getByRole('button', { name: 'Recenser les besoins' }).click();
   await dialog.getByLabel('Titre').fill('Recenser les besoins des services');
-  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await enregistrerEtFermer(dialog);
   await expect(row).toContainText('Recenser les besoins des services');
 
   // Décor par l’API : un second projet, une relation entre deux éléments, un document à deux versions.

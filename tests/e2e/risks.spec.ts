@@ -13,6 +13,7 @@ import { launch, sandbox, shot } from './app';
 import { ongletProjet, ongletsProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 import { deplierDetailTableauDeBord } from './helpers/blocs-replies';
+import { enregistrerEtFermer, fermerFiche } from './helpers/fiche';
 
 async function publishTestMethod(page: Page): Promise<void> {
   const draft = await page.evaluate(async () => {
@@ -91,7 +92,7 @@ test('registre et matrice : mêmes risques, cotation modifiée, historique, rela
   await cell('probable', 'fort').getByRole('button', { name: /RQ-1/ }).click();
   await expect(dialog.getByLabel('Titre')).toHaveValue('Retard de livraison du prestataire');
   await dialog.getByLabel('Impact', { exact: true }).selectOption({ label: 'Critique' });
-  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await enregistrerEtFermer(dialog);
   await expect(dialog).toBeHidden();
   await expect(cell('probable', 'fort')).toHaveAttribute('data-count', '0');
   await expect(cell('probable', 'critique')).toHaveAttribute('data-count', '1');
@@ -104,19 +105,19 @@ test('registre et matrice : mêmes risques, cotation modifiée, historique, rela
   await expect(history).toContainText('Impact');
   await expect(history).toContainText('Fort');
   await expect(history).toContainText('Critique');
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
 
   // Sélection « tous » : un risque clos reste visible dans les deux présentations.
   await register.locator('.raid-table').getByRole('button', { name: 'Départ d’un expert' }).click();
   await dialog.getByLabel('Stratégie de traitement').selectOption({ label: 'Accepter' });
-  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await enregistrerEtFermer(dialog);
   await expect(dialog).toBeHidden();
   await register.locator('.raid-table').getByRole('button', { name: 'Départ d’un expert' }).click();
   await dialog.getByRole('button', { name: 'Clore' }).click();
   await dialog.getByLabel(/Commentaire pour « Clore »/).fill('Binôme formé');
   await dialog.getByRole('button', { name: 'Confirmer' }).click();
   await expect(dialog.locator('[data-state="clos"]')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(register.locator('tr[data-item-ref="RQ-2"]')).toHaveCount(0);
   await expect(cell('rare', 'critique')).toHaveAttribute('data-count', '0');
   await page.getByLabel('Sélection').selectOption('all');

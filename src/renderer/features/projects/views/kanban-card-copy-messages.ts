@@ -14,7 +14,7 @@ export const COPY_HELP =
 export const REUSE_HELP_TOGGLE = 'Qu’est-ce qui est repris ?';
 export const COPY_DATES = 'Les dates sont reprises : changez-les si besoin.';
 export const COPY_STEPS = 'Le nouvel élément commence au statut de départ.';
-export const COPY_SAVE_FIRST = 'Enregistrez d’abord l’élément : la copie reprend l’état enregistré.';
+export const COPY_SAVE_FIRST = 'Une saisie n’est pas encore enregistrée : la copie reprend l’état enregistré.';
 export const COPY_ARCHIVED = 'Cet élément est archivé : restaurez-le d’abord pour le copier.';
 export const COPY_BUSY = 'Création en cours…';
 export const copied = (ref: string): string => `Élément copié : ${ref}`;

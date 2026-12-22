@@ -4,7 +4,7 @@
  */
 import { revealCreated } from '../../components/reveal-created';
 import { DELIVERABLE_LINK_KIND } from '../../../core/documents/deliverable-item';
-import { useContext, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useContext, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { DEROGATE_BUTTON, DEROGATION_HINT, SUBMIT_COMMENT, SUBMIT_DEROGATION, commentLabel, derogationLabel } from './status-texts';
 import type { FieldValue, HistoryEvent, Item, Link, MethodVersionRecord, MilestoneDecision, TransitionOption } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
@@ -20,13 +20,14 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
 import { Badge, Button, ConfirmClose, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
-import { fieldDiffers, fieldsDiffer, focusField, issueTargetId, useDirtyGuard } from '../../components/leave-guard';
+import { fieldsDiffer, focusField, issueTargetId, useDirtyGuard } from '../../components/leave-guard';
 import { ReadFailed } from '../../components/query-state';
-import {
-  CHANGED_ELSEWHERE_TEXT, CHANGED_ELSEWHERE_TITLE, CONFLICT_INTRO, SAVE_CONFLICT_MESSAGE, baseOf, changedElsewhere, conflictConfirmMessage, conflictLine, editConflicts,
-  type EditBase,
-} from './item-merge';
+import { CHANGED_ELSEWHERE_TITLE, CONFLICT_INTRO, KEEP_MINE, TAKE_THEIRS, conflictLine, type ItemKey } from './item-merge';
+import { itemControlId, useFieldGestures, useItemAutosave } from './use-item-autosave';
+import { ItemSaveBar } from './ItemSaveBar';
+import { saveState } from './item-save-text';
 import { useToast } from '../../components/toast';
+import { ItemHistoryList } from './item-history-list';
 import { describeItemEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
 import { CopyItemView } from './copy';
 import './item-read-only.css';
@@ -52,7 +53,7 @@ import { DescriptionField } from './DescriptionField';
 import { DeletedItemBanner, useRestoreItem } from '../../components/restore-item';
 import { askConfirm } from '../../components/confirm-dialog';
 import { itemFieldMarks } from '../registry';
-import { issuePlace, messagesByPlace, missingLeadText } from './item-issues';
+import { heldMessages, issuePlace, messagesByPlace, missingLeadText } from './item-issues';
 import { MoreHelp } from '../../components/MoreHelp';
 import { NavigationContext } from '../../shell/navigation';
 import './item-editor-lead.css';
@@ -218,23 +219,10 @@ export function RelatedItemsSection({ item, def, projectId, items, onOpenItem, o
   return <RelatedItemsView entries={related.entries} decisions={related.decisions} failed={!!links.error} onOpen={onOpenItem} onShowDecisions={onShowDecisions} />;
 }
 
+/** Événements lus pour la section « Historique » ; les séries de modifications y sont regroupées. */
+const ITEM_HISTORY_PAGE = 200;
+
 export type EditorTarget = { mode: 'create'; typeKey: string; preset?: { title?: string; fields?: Record<string, unknown> } } | { mode: 'edit'; itemId: string };
-
-/**
- * Bouton de statut avec une saisie non enregistrée (R2, MC69-U-4, MC71-UB-3, UB-4) : enregistrer d'abord, sauf si le
- * compte ne peut **certainement** pas enregistrer (`no`) ; droit inconnu (chargement, erreur) ou « selon l'élément »
- * (`partial`) : comportement ordinaire.
- */
-export function saveBeforeTransition(dirty: boolean, right: Permission | undefined): boolean {
-  return dirty && right !== 'no';
-}
-
-/** Texte affiché au-dessus des boutons de statut pendant une saisie non enregistrée. */
-export function dirtyTransitionHint(right: Permission | undefined): string {
-  if (right === 'no') return 'Votre compte ne peut pas enregistrer ces modifications. Un bouton de statut change le statut de la version enregistrée, sans vos modifications.';
-  if (right === 'partial') return 'Vos modifications ne sont pas encore enregistrées. Selon l’élément, votre compte peut ou non les enregistrer : un bouton de statut essaie de les enregistrer d’abord.';
-  return 'Vos modifications ne sont pas encore enregistrées. Un bouton de statut les enregistre d’abord, puis vérifie à nouveau les conditions.';
-}
 
 export function ItemEditor({
   target,
@@ -259,7 +247,7 @@ export function ItemEditor({
   onShowDecisions?: (closure: boolean) => void;
   /**
    * Audit du 2026-12-16, FUN-N28 : phrase dite en tête quand le projet est en lecture (clôturé, archivé, copie rendue) ; la fiche s'ouvre
-   * alors en consultation : champs et gestes d'écriture inactifs, ni « Enregistrer », ni « Supprimer », ni changement de statut.
+   * alors en consultation : champs et gestes d'écriture inactifs, ni enregistrement, ni « Supprimer », ni changement de statut.
    * La partie locale reste l'autorité (elle refuse toute écriture) ; l'écran ne fait plus croire le contraire.
    */
   readOnly?: string | null;
@@ -267,24 +255,27 @@ export function ItemEditor({
   const toast = useToast();
   // Navigation facultative (fiche rendue seule dans les essais) : sans elle, pas de lien « Voir les éléments supprimés ».
   const nav = useContext(NavigationContext);
+  // D-478 (ERG-07) : la fiche d'un élément existant s'enregistre seule, champ par champ ; la création garde son bouton « Créer ».
+  const { engine, snapshot: auto } = useItemAutosave(target.mode === 'edit' ? target.itemId : null, method.definition, onSaved);
+  const { frame, whenOf } = useFieldGestures(engine, auto.unsaved);
   const existing = useQuery(
-    () => (target.mode === 'edit' ? call('items.get', { id: target.itemId }) : Promise.resolve(null)),
+    () =>
+      target.mode === 'edit'
+        ? call('items.get', { id: target.itemId }).then((read) => {
+            engine?.receive(read);
+            return read;
+          })
+        : Promise.resolve(null),
     [target.mode === 'edit' ? target.itemId : null],
     (n) => target.mode === 'edit' && n.some((x) => x.entityId === target.itemId),
   );
-  const item = existing.data ?? null;
+  const item = auto.item;
   const typeKey = target.mode === 'create' ? target.typeKey : item?.typeKey;
   const type = typeKey ? findType(method.definition, typeKey) : undefined;
   const workflow = typeKey ? findWorkflow(method.definition, typeKey) : undefined;
 
-  const [title, setTitle] = useState<string | null>(null);
-  const [phase, setPhase] = useState<string | null | undefined>(undefined);
-  /**
-   * RCI-01 (audit du 21/12/2026) : seuls les champs touchés sont retenus (jamais une copie de tout le formulaire), avec la version
-   * lue au premier changement (`base`). Les champs non touchés suivent la version à jour ; seuls les changements sont envoyés.
-   */
-  const [edits, setEdits] = useState<Record<string, FieldValue> | null>(null);
-  const [base, setBase] = useState<EditBase | null>(null);
+  // Saisie d'une création, gardée ici jusqu'à « Créer ».
+  const [draft, setDraft] = useState<ReadonlyMap<ItemKey, FieldValue>>(new Map());
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const [pendingTransition, setPendingTransition] = useState<{ option: TransitionOption; derogation: boolean } | null>(null);
@@ -297,29 +288,36 @@ export function ItemEditor({
     for (const f of type?.fields ?? []) if (f.defaultValue !== undefined) defaults[f.key] = f.defaultValue as FieldValue;
     return { ...defaults, ...(preset as Record<string, FieldValue>) };
   }, [item, type, target]);
-  // Saisie gardée telle quelle (jamais remplacée sous les doigts de la personne) ; un champ touché puis remis à sa valeur de départ
-  // alors qu'il a changé ailleurs est un conflit nommé, pas un retour silencieux à la version à jour.
-  const titleEdit = title;
-  const phaseEdit = phase;
-  const fieldEdits = useMemo(() => edits ?? {}, [edits]);
-  /** Premier changement de la saisie : la version lue est figée (comparée ensuite à la version à jour). */
-  const beginEdit = () => {
-    if (item) setBase((b) => b ?? baseOf(item));
+  // Saisie gardée telle quelle : jamais remplacée sous les doigts de la personne.
+  const typed = engine ? auto.values : draft;
+  const fieldEdits = useMemo(() => Object.fromEntries([...typed].filter(([k]) => k.startsWith('fields.')).map(([k, v]) => [k.slice('fields.'.length), v])), [typed]);
+  const phaseEdit = typed.has('phase') ? (typed.get('phase') as string | null) : undefined;
+  /** Frappes de la personne : un refus qui revient après une nouvelle frappe ne déplace pas le curseur. */
+  const strokes = useRef(0);
+  const change = (key: ItemKey, value: FieldValue, def: FieldDef | null = null) => {
+    if (engine) {
+      // Refus d'un geste précédent (statut, suppression) : lu, la personne a repris sa saisie.
+      if (error) setError(null);
+      engine.edit(key, value, whenOf(key, def));
+    } else setDraft((d) => new Map(d).set(key, value));
   };
-  const currentTitle = titleEdit ?? item?.title ?? (target.mode === 'create' ? target.preset?.title ?? '' : '');
+  const presetTitle = target.mode === 'create' ? (target.preset?.title ?? '') : '';
+  const currentTitle = typed.has('title') ? String(typed.get('title') ?? '') : (item?.title ?? presetTitle);
   // Aperçu immédiat des champs calculés et des contrôles (le backend reste l'autorité).
   const currentValues = useMemo(() => {
     const merged = { ...initialValues, ...fieldEdits };
     return type ? applyFormulas(type.fields, merged, currentTitle) : merged;
   }, [type, fieldEdits, initialValues, currentTitle]);
   const ruleCheck = type ? evaluateRules(type, { title: currentTitle, state: item?.state ?? workflow?.initial ?? null, fields: currentValues }) : { errors: [], warnings: [] };
+  // Fiche existante : une erreur se lit une fois le champ quitté, pas pendant la frappe (`auto.held`) ; s'y ajoute ce que l'élément
+  // enregistré ne respecte déjà pas.
+  const ruleErrors = item && type ? evaluateRules(type, { title: item.title, state: item.state, fields: item.fields }).errors : ruleCheck.errors;
 
   const transitions = useQuery(
     () => (item && !item.deletedAt && workflow ? call('items.availableTransitions', { id: item.id }) : Promise.resolve([] as TransitionOption[])),
     [item?.id, item?.rev],
   );
-  // V1 sans comptes ni droits (D-428) : enregistrer est toujours permis ; restaurer, sur la fiche d'un élément supprimé seulement (A5).
-  const updateRight = 'yes' as Permission;
+  // V1 sans comptes ni droits (D-428) : restaurer est permis, sur la fiche d'un élément supprimé seulement (A5).
   const restoreRight: Permission | undefined = item?.deletedAt ? 'yes' : undefined;
   const deletedProject =
     useQuery(
@@ -335,57 +333,66 @@ export function ItemEditor({
     const project = deletedProject ?? (await call('projects.get', { id: projectId }).then((d) => d?.project ?? null, () => null));
     await restoring.restore(item, project);
   };
+  const itemsById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   // Historique de l'élément : lu seulement si le droit est acquis (lecture sans trace, MC69-U-2).
-  const history = useQuery(() => (item ? call('history.list', { entityId: item.id, limit: 50 }) : Promise.resolve([] as HistoryEvent[])), [item?.id, item?.rev]);
+  const history = useQuery(() => (item ? call('history.list', { entityId: item.id, limit: ITEM_HISTORY_PAGE }) : Promise.resolve([] as HistoryEvent[])), [item?.id, item?.rev]);
 
-  // Garde de sortie (UI-02) : diff effectif avec les valeurs initiales — création comme modification ; revenir aux
-  // valeurs initiales n'est plus une modification, et un champ calculé seul n'en est jamais une.
-  const dirty = useMemo(() => {
-    const baseTitle = item ? item.title : target.mode === 'create' ? (target.preset?.title ?? '') : '';
-    if (currentTitle !== baseTitle) return true;
-    // Phase : un choix explicite compte seulement s'il diffère de la phase enregistrée (« — »/« phase en cours » = `null`).
-    if (phaseEdit !== undefined && phaseEdit !== (item?.phase ?? null)) return true;
-    return fieldsDiffer(type?.fields ?? [], initialValues, currentValues);
-  }, [item, target, currentTitle, phaseEdit, type, initialValues, currentValues]);
-  // RCI-01 : l'élément a changé ailleurs pendant la saisie ; champs changés des deux côtés, nommés avant d'enregistrer.
-  const staleEdit = dirty && changedElsewhere(base, item);
-  const conflicts = staleEdit
-    ? editConflicts({
-        base,
-        fresh: item,
-        defs: type?.fields ?? [],
-        fields: fieldEdits,
-        title: titleEdit,
-        phase: phaseEdit,
-        titleLabel: type?.titleLabel ?? 'Titre',
-        phaseLabel: (key) => method.definition.phases.find((p) => p.key === key)?.label ?? '',
-      })
-    : [];
-  // Saisie non enregistrée (R2) : les conditions d'un changement de statut sont évaluées par le noyau sur l'élément
-  // enregistré ; un bouton de statut enregistre alors d'abord la saisie, puis vérifie à nouveau, sans fermer la fiche.
-  const saveFirst = saveBeforeTransition(dirty, updateRight);
+  // Garde de sortie (UI-02). Création : diff effectif avec les valeurs initiales ; revenir aux valeurs initiales n'est plus une
+  // modification, et un champ calculé seul n'en est jamais une. Fiche existante : saisie pas encore enregistrée.
+  const newDirty = useMemo(
+    () => !engine && (currentTitle !== presetTitle || (phaseEdit !== undefined && phaseEdit !== null) || fieldsDiffer(type?.fields ?? [], initialValues, currentValues)),
+    [engine, currentTitle, presetTitle, phaseEdit, type, initialValues, currentValues],
+  );
+  const dirty = engine ? auto.dirty : newDirty;
   const inFlight = useRef(false);
   /** Statut affiché : reçoit le focus du clavier après un changement de statut (le bouton utilisé disparaît ; ACC-N04, D-380). */
   const stateNow = useRef<HTMLParagraphElement>(null);
   const [confirmExit, setConfirmExit] = useState(false);
   // « Comprendre les champs » (UI-05) : dialogue ouvert par-dessus la fiche — la saisie n'est ni perdue ni modifiée.
   const [fieldsHelpOpen, setFieldsHelpOpen] = useState(false);
-  /** « Enregistrer et fermer » proposé seulement si le formulaire est valide et le droit acquis (UI-02). */
-  const canSave = type !== undefined && currentTitle.trim() !== '' && updateRight !== 'no' && (target.mode === 'create' || item !== null);
+  /** « Enregistrer et fermer » : création valide, ou enregistrement en échec à réessayer. */
+  const canSave = engine ? auto.failure !== null : type !== undefined && currentTitle.trim() !== '';
   /** Enregistre puis ferme ; l'appelant garde la fiche ouverte en cas d'échec. */
-  const saveAndClose = async () => (await persist()) !== null;
-  useDirtyGuard(dirty, canSave ? saveAndClose : undefined);
-  /** Fermeture demandée : directe si aucun changement, sinon le dialogue de sortie. Jamais de sauvegarde automatique. */
+  const saveAndClose = async () => (engine ? engine.flush() : (await create()) !== null);
+  // Fiche existante : seule une saisie que quelque chose empêche d'enregistrer est « à perdre » ; le reste part tout seul. Au verrouillage
+  // de l'espace (D-481) : le champ quitté s'enregistre, et ce qui ne peut pas l'être va dans la copie proposée à la réouverture.
+  useDirtyGuard(engine ? () => engine.blocked() : dirty, canSave ? saveAndClose : undefined);
+  /** Champ à corriger ou à trancher en premier. */
+  const focusBlocked = () => {
+    const s = engine?.snapshot();
+    const key = s?.conflicts[0]?.key ?? (s ? [...s.held.keys()][0] : undefined);
+    if (key) focusField(itemControlId(key));
+  };
+  const closing = useRef(false);
+  /** Fermeture demandée : la saisie du moment est d'abord enregistrée ; ce qui ne peut pas l'être (ou une création) ouvre le dialogue de sortie. */
   const requestClose = () => {
-    if (!dirty) onClose();
-    else setConfirmExit(true);
+    if (!engine) {
+      if (!dirty) onClose();
+      else setConfirmExit(true);
+      return;
+    }
+    // Échap depuis un champ : on le quitte comme à la souris (une date à moitié tapée n'est lue qu'à ce moment).
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.closest('#item-form')) active.blur();
+    const now = engine.snapshot();
+    if (!now.dirty && !now.failure) {
+      onClose();
+      return;
+    }
+    if (closing.current) return;
+    closing.current = true;
+    void engine.flush().then((ok) => {
+      closing.current = false;
+      if (ok) onClose();
+      else setConfirmExit(true);
+    });
   };
 
   // Archiver (T4a) : la carte du tableau Kanban du projet, s'il y en a un.
   const kanbanView = method.definition.views.find((v) => v.kind === 'kanban');
   // NOV-11 (audit du 21/12) : une seule erreur, sous le champ à corriger ; le cadre du haut ne sert plus qu'à ce qui n'a pas de champ.
-  const issues = type ? messagesByPlace(type, error?.issues ?? [], ruleCheck.errors) : new Map<string, string>();
-  const looseRules = type ? ruleCheck.errors.filter((e) => issuePlace(type, e.path) === null) : [];
+  const issues = !type ? new Map<string, string>() : engine ? heldMessages(type, auto.held, ruleErrors) : messagesByPlace(type, error?.issues ?? [], ruleErrors);
+  const looseRules = type ? ruleErrors.filter((e) => issuePlace(type, e.path) === null) : [];
   const placedError = !!error && !!type && error.issues.length > 0 && error.reasons.length === 0 && error.issues.every((i) => issuePlace(type, i.path) !== null);
   const referenceOptions = (refType: string | undefined) =>
     items.filter((i) => i.typeKey === refType && i.id !== item?.id).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` }));
@@ -400,7 +407,7 @@ export function ItemEditor({
     return (
       <Modal title="Élément" onClose={onClose}>
         {/* RCI-03 : première lecture de l'élément en échec : dit, avec « Réessayer ». */}
-        {existing.error ? (
+        {existing.error && !item ? (
           <ReadFailed what="cet élément" error={existing.error} onRetry={existing.reload} testId="item-non-lu" />
         ) : existing.loading ? (
           'Chargement…'
@@ -411,79 +418,60 @@ export function ItemEditor({
     );
   }
 
-  /** Enregistre la saisie ; rend l'élément enregistré, ou `null` (erreur affichée). La fiche reste ouverte. */
-  const persist = async (): Promise<Item | null> => {
+  /** Crée l'élément ; rend l'élément créé, ou `null` (erreur affichée). La fiche reste ouverte. */
+  const create = async (): Promise<Item | null> => {
     if (inFlight.current) return null; // double soumission empêchée (double clic, double validation)
     inFlight.current = true;
     setError(null);
+    const typedBefore = strokes.current;
     try {
-      let saved: Item;
-      if (target.mode === 'create') {
-        const input = Object.fromEntries(Object.entries(currentValues).filter(([k]) => !type.fields.find((f) => f.key === k)?.formula));
-        saved = await call('items.create', { projectId, typeKey: type.key, title: currentTitle, fields: input, ...(phaseEdit !== undefined ? { phase: phaseEdit } : {}) });
-        // NOV-19 (audit du 21/12) : la notification nomme l'élément par son titre, la référence après.
-        // ERG-14 : ce qui manque est dit, avec le chemin pour le compléter.
-        const missing = missingLeadText(type, saved.fields);
-        const complete = nav ? () => nav.navigate({ kind: 'project', projectId, itemId: saved.id }) : onOpenItem ? () => onOpenItem(saved.id) : null;
-        toast.success(`« ${saved.title} » créé${missing ? ` ${missing}` : ''} (${saved.ref})`, missing && complete ? { actions: [{ label: 'Compléter', run: complete }] } : undefined);
-        revealCreated(saved.ref);
-      } else {
-        if (!item) return null;
-        // RCI-01 : un champ changé des deux côtés n'est remplacé qu'avec l'accord de la personne.
-        if (conflicts.length > 0) {
-          const ok = await askConfirm({ title: 'Remplacer une modification faite ailleurs ?', message: conflictConfirmMessage(conflicts), confirmLabel: 'Enregistrer ma saisie', cancelLabel: 'Revoir la fiche' });
-          if (!ok) return null;
-        }
-        // Seuls les changements de la personne partent, comparés à la version à jour ; la révision envoyée est celle de cette
-        // version : si l'élément a encore changé entre-temps, la partie locale refuse (CONFLICT) et la fiche se relit.
-        const patch: Record<string, FieldValue> = {};
-        for (const f of type.fields.filter((x) => !x.formula)) {
-          if (!(f.key in fieldEdits)) continue;
-          const after = fieldEdits[f.key] ?? null;
-          if (fieldDiffers(item.fields[f.key], after)) patch[f.key] = after;
-        }
-        saved = await call('items.update', {
-          id: item.id,
-          rev: item.rev,
-          ...(titleEdit !== null && titleEdit !== item.title ? { title: currentTitle } : {}),
-          fields: patch,
-          ...(phaseEdit !== undefined ? { phase: phaseEdit } : {}),
-        });
-        toast.success(`« ${saved.title} » enregistré (${saved.ref})`);
-      }
-      setTitle(null);
-      setEdits(null);
-      setPhase(undefined);
-      setBase(null);
+      const input = Object.fromEntries(Object.entries(currentValues).filter(([k]) => !type.fields.find((f) => f.key === k)?.formula));
+      const saved = await call('items.create', { projectId, typeKey: type.key, title: currentTitle, fields: input, ...(phaseEdit !== undefined ? { phase: phaseEdit } : {}) });
+      // NOV-19 (audit du 21/12) : la notification nomme l'élément par son titre, la référence après.
+      // ERG-14 : ce qui manque est dit, avec le chemin pour le compléter.
+      const missing = missingLeadText(type, saved.fields);
+      const complete = nav ? () => nav.navigate({ kind: 'project', projectId, itemId: saved.id }) : onOpenItem ? () => onOpenItem(saved.id) : null;
+      toast.success(`« ${saved.title} » créé${missing ? ` ${missing}` : ''} (${saved.ref})`, missing && complete ? { actions: [{ label: 'Compléter', run: complete }] } : undefined);
+      revealCreated(saved.ref);
+      setDraft(new Map());
       onSaved?.(saved);
       return saved;
     } catch (err) {
       const apiErr = toApiError(err);
-      // RCI-01 : la fiche se relit seule (version à jour + saisie gardée) ; le message ne demande plus de recharger à la main.
-      const editConflict = apiErr.code === 'CONFLICT' && target.mode === 'edit';
-      setError(editConflict ? new ApiError('CONFLICT', SAVE_CONFLICT_MESSAGE, apiErr.details) : apiErr);
-      if (editConflict) existing.reload();
-      // Saisie conservée après l'échec ; focus sur le premier champ invalide une fois la section dépliée.
-      requestAnimationFrame(() => focusField(issueTargetId(issuePlace(type, apiErr.issues[0]?.path) ?? undefined, { title: 'item-title' }, 'item-f-')));
+      setError(apiErr);
+      // Saisie conservée après l'échec ; focus sur le premier champ invalide une fois la section dépliée, sauf si la personne a repris
+      // sa frappe entre-temps : la suite tomberait dans le mauvais champ.
+      requestAnimationFrame(() => {
+        if (strokes.current === typedBefore) focusField(issueTargetId(issuePlace(type, apiErr.issues[0]?.path) ?? undefined, { title: 'item-title' }, 'item-f-'));
+      });
       return null;
     } finally {
       inFlight.current = false;
     }
   };
 
-  const save = async (e: FormEvent) => {
+  /** Entrée dans un champ d'une ligne d'une fiche existante : la saisie s'enregistre, le curseur reste. Sans bouton d'envoi, le navigateur n'en fait rien. */
+  const saveOnEnter = (e: KeyboardEvent) => {
+    if (!engine || e.key !== 'Enter' || e.defaultPrevented || e.nativeEvent.isComposing || !(e.target instanceof HTMLInputElement)) return;
     e.preventDefault();
+    void engine.flush();
+  };
+
+  /** « Créer », ou Entrée dans un champ de la création. */
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (engine) return;
     if (!currentTitle.trim()) return;
     setBusy(true);
     try {
-      if (await persist()) onClose();
+      if (await create()) onClose();
     } finally {
       setBusy(false);
     }
   };
 
-  const doTransition = async (opt: TransitionOption, withComment?: string, derogation = false, base: Item | null = item) => {
-    if (!base) return;
+  const doTransition = async (opt: TransitionOption, withComment?: string, derogation = false) => {
+    if (!engine) return;
     if ((opt.commentRequired || derogation) && withComment === undefined) {
       setPendingTransition({ option: opt, derogation });
       setComment('');
@@ -492,17 +480,18 @@ export function ItemEditor({
     setBusy(true);
     setError(null);
     try {
-      const r = await call('items.transition', {
-        id: base.id,
-        rev: base.rev,
-        to: opt.to,
-        ...(withComment && !derogation ? { comment: withComment } : {}),
-        ...(withComment && derogation ? { derogation: { reason: withComment } } : {}),
-      });
+      // Après l'enregistrement en cours, avant le suivant : deux écritures de la même fiche ne se croisent jamais.
+      const r = await engine.exclusive((latest) =>
+        call('items.transition', {
+          id: latest.id,
+          rev: latest.rev,
+          to: opt.to,
+          ...(withComment && !derogation ? { comment: withComment } : {}),
+          ...(withComment && derogation ? { derogation: { reason: withComment } } : {}),
+        }),
+      );
       // ERG-19 : le message cite le titre, comme les autres.
       toast.success(`« ${r.title} » : ${findState(workflow, r.state)?.label ?? r.state} (${r.ref})`);
-      // RCI-01 : changement de statut fait par cette fiche : la base de la saisie en cours suit (pas de faux « modifié ailleurs »).
-      setBase((b) => (b ? baseOf(r) : b));
       publishStatusReached({ projectId, itemId: r.id, state: r.state });
       setPendingTransition(null);
       window.setTimeout(() => stateNow.current?.focus(), 0);
@@ -513,33 +502,46 @@ export function ItemEditor({
     }
   };
 
-  /** Bouton de statut avec une saisie non enregistrée : enregistrer, relire les conditions, puis changer le statut. */
-  const saveThenTransition = async (opt: TransitionOption, derogation = false) => {
-    if (!currentTitle.trim()) return;
+  /** Bouton de statut : attend l'enregistrement de la saisie, relit les conditions, puis change le statut. */
+  const changeStatus = async (opt: TransitionOption, derogation = false) => {
+    if (!item || !engine) return;
     setBusy(true);
-    let saved: Item | null = null;
+    setError(null);
     let fresh: TransitionOption | undefined;
     try {
-      saved = await persist();
-      if (!saved) return;
-      fresh = (await call('items.availableTransitions', { id: saved.id })).find((o) => o.to === opt.to);
-      transitions.reload();
+      if (!(await engine.flush())) {
+        toast.error(`« ${opt.label} » attend l’enregistrement de la fiche`, [saveState(engine.snapshot(), type).text]);
+        focusBlocked();
+        return;
+      }
+      fresh = (await call('items.availableTransitions', { id: item.id })).find((o) => o.to === opt.to);
     } catch (err) {
       setError(toApiError(err));
       return;
     } finally {
       setBusy(false);
     }
-    if (!fresh) return;
+    if (!fresh) {
+      transitions.reload();
+      return;
+    }
     if (!fresh.allowed && !derogation) {
       toast.error(`« ${opt.label} » reste impossible`, fresh.reasons);
       return;
     }
-    await doTransition(fresh, undefined, derogation, saved);
+    await doTransition(fresh, undefined, derogation);
+  };
+
+  /** « Annuler la dernière modification » : le curseur va au champ remis en place, sauf si la personne a repris sa saisie ailleurs. */
+  const undo = async () => {
+    const key = await engine?.undo();
+    const at = document.activeElement;
+    if (key && (!at || at === document.body || !at.closest('#item-form'))) focusField(itemControlId(key));
   };
 
   const remove = async () => {
-    if (!item) return;
+    if (!item || !engine) return;
+    await engine.flush();
     // Dépendances entrantes (UC-21) : d'autres éléments, éventuellement d'autres projets, attendent celui-ci.
     const incoming = await call('links.list', { projectId, itemId: item.id, kind: 'depends_on', includeIncoming: true })
       .then((links) => links.filter((l) => l.toId === item.id).length)
@@ -547,7 +549,7 @@ export function ItemEditor({
     const warning = (incoming > 0 ? `\n\nAttention : ${plural(incoming, 'élément en dépend', 'éléments en dépendent')} ; la dépendance sera signalée en conflit.` : '') + childrenWarning(items, item.id);
     if (!(await askConfirm({ title: 'Supprimer cet élément ?', message: `Supprimer ${item.ref} « ${item.title} » ? Vous pourrez le restaurer depuis la rubrique « Éléments supprimés » du projet.${warning}`, confirmLabel: 'Supprimer l’élément', cancelLabel: 'Garder l’élément' }))) return;
     try {
-      const deleted = await call('items.delete', { id: item.id, rev: item.rev });
+      const deleted = await engine.exclusive((latest) => call('items.delete', { id: latest.id, rev: latest.rev }));
       // NOV-19, ERG-05 (audit du 21/12) : le titre, « Annuler » pendant au moins 10 secondes (restauration ordinaire, mêmes contrôles
       // que depuis la corbeille), et le chemin vers les éléments supprimés.
       toast.success(`« ${item.title} » est dans la corbeille (${item.ref})`, {
@@ -568,6 +570,7 @@ export function ItemEditor({
           ...(nav ? [{ label: 'Voir les éléments supprimés', run: () => nav.navigate({ kind: 'project', projectId, tab: 'tab:trash' }) }] : []),
         ],
       });
+      engine.abandon();
       onClose();
     } catch (err) {
       setError(toApiError(err));
@@ -583,7 +586,7 @@ export function ItemEditor({
     .map((section) => ({ ...section, fields: section.fields.filter((f) => !leadSet.has(f.key)) }))
     .filter((section) => section.fields.length > 0);
   const renderField = (f: FieldDef) => (
-    <div key={f.key} className={f.type === 'longtext' || f.type === 'multienum' ? 'span-2' : ''}>
+    <div key={f.key} className={f.type === 'longtext' || f.type === 'multienum' ? 'span-2' : ''} {...frame(`fields.${f.key}`)}>
       <FormField label={f.label} htmlFor={`item-f-${f.key}`} required={f.required} hint={fieldHint(f)} error={issues.get(`fields.${f.key}`)}>
         {type.roles?.description === f.key && f.type === 'longtext' && !f.formula ? (
           <DescriptionField
@@ -591,21 +594,16 @@ export function ItemEditor({
             id={`item-f-${f.key}`}
             name={f.key}
             value={typeof currentValues[f.key] === 'string' ? (currentValues[f.key] as string) : ''}
-            onChange={(v) => {
-              beginEdit();
-              setEdits((e) => ({ ...(e ?? {}), [f.key]: v }));
-            }}
+            onChange={(v) => change(`fields.${f.key}`, v, f)}
             readOnly={!!item?.deletedAt}
           />
         ) : (
           <FieldInput
+            key={auto.resets.get(`fields.${f.key}`) ?? 0}
             def={f}
             id={`item-f-${f.key}`}
             value={currentValues[f.key]}
-            onChange={(v) => {
-              beginEdit();
-              setEdits((e) => ({ ...(e ?? {}), [f.key]: v }));
-            }}
+            onChange={(v) => change(`fields.${f.key}`, v, f)}
             referenceOptions={referenceOptions(f.refType)}
           />
         )}
@@ -624,9 +622,10 @@ export function ItemEditor({
 
   const heading = target.mode === 'create' ? `${type.label} — création` : item ? `${item.ref} — ${item.title}` : type.label;
 
-  // Sortie protégée (UI-02) : croix, Échap, fond et « Annuler » passent par `requestClose` ; fermeture directe si
-  // aucun changement, sinon le dialogue « Continuer / Abandonner / Enregistrer et fermer ». Jamais de sauvegarde
-  // automatique en quittant.
+  // Champs et gestes d'écriture inactifs : projet en lecture, ou élément supprimé (rien ne s'y enregistre).
+  const writable = !readOnly && !item?.deletedAt;
+
+  // Sortie (UI-02, D-478) : croix, Échap, fond, « Fermer » et « Annuler » passent par `requestClose`.
   return (
     <>
     <Modal
@@ -640,12 +639,19 @@ export function ItemEditor({
               Supprimer
             </Button>
           )}
-          {readOnly ? (
-            <Button onClick={onClose}>Fermer</Button>
+          {readOnly || item?.deletedAt ? (
+            <Button onClick={requestClose}>Fermer</Button>
+          ) : engine ? (
+            <>
+              {item && <ItemSaveBar snapshot={auto} type={type} onRetry={() => void engine.flush()} onUndo={() => void undo()} />}
+              <Button variant="primary" onClick={requestClose}>
+                Fermer
+              </Button>
+            </>
           ) : (
             <>
               <span className="muted small footer-left" role="status" data-testid="item-save-state">
-                {busy ? 'Enregistrement en cours…' : dirty ? 'Modifications non enregistrées' : target.mode === 'edit' && item ? 'Toutes les modifications sont enregistrées' : ''}
+                {busy ? 'Enregistrement en cours…' : dirty ? 'Modifications non enregistrées' : ''}
               </span>
               <Button onClick={requestClose}>Annuler</Button>
               {/* NOV-10 point 4 (audit du 21/12) : la raison d'un « Créer » grisé est écrite. */}
@@ -654,16 +660,8 @@ export function ItemEditor({
                   Donnez un titre
                 </span>
               )}
-              {/* ERG-07 (audit du 21/12) : rien à enregistrer, « Enregistrer » est grisé — plus de bouton actif à côté de « Toutes les
-                  modifications sont enregistrées ». */}
-              <Button
-                variant="primary"
-                type="submit"
-                form="item-form"
-                disabled={busy || !currentTitle.trim() || (target.mode === 'edit' && (!item || !dirty))}
-                aria-describedby={!busy && !currentTitle.trim() ? 'item-submit-why' : undefined}
-              >
-                {target.mode === 'create' ? 'Créer' : 'Enregistrer'}
+              <Button variant="primary" type="submit" form="item-form" disabled={busy || !currentTitle.trim()} aria-describedby={!busy && !currentTitle.trim() ? 'item-submit-why' : undefined}>
+                Créer
               </Button>
             </>
           )}
@@ -678,25 +676,44 @@ export function ItemEditor({
       <ErrorBanner error={placedError ? null : error} />
       {/* RCI-03 : relecture de la fiche en échec ; la version montrée est celle lue avant. */}
       {item && existing.error && <ReadFailed what="la version à jour de cet élément" error={existing.error} onRetry={existing.reload} stale testId="item-non-relu" />}
-      {staleEdit && !readOnly && (
-        <div className="banner banner-warning" role="status" data-testid="item-changed-elsewhere">
-          <strong>{CHANGED_ELSEWHERE_TITLE}</strong> {CHANGED_ELSEWHERE_TEXT}
-          {conflicts.length > 0 && (
-            <>
-              <div>{CONFLICT_INTRO}</div>
-              <ul data-testid="item-conflicts">
-                {conflicts.map((c) => (
-                  <li key={c.key}>{conflictLine(c)}</li>
+      {auto.conflicts.length > 0 && writable && (
+        <div className="banner banner-warning" data-testid="item-changed-elsewhere">
+          <strong>{CHANGED_ELSEWHERE_TITLE}</strong> {CONFLICT_INTRO}
+          <ul className="item-conflicts" data-testid="item-conflicts">
+            {auto.conflicts.map((c) => (
+              <li key={c.key}>
+                <span>{conflictLine(c)}</span>{' '}
+                {(['mine', 'theirs'] as const).map((keep) => (
+                  <Button
+                    key={keep}
+                    size="sm"
+                    aria-label={`${keep === 'mine' ? KEEP_MINE : TAKE_THEIRS} : ${c.label}`}
+                    onClick={() => {
+                      engine?.resolve(c.key, keep);
+                      focusField(itemControlId(c.key));
+                    }}
+                  >
+                    {keep === 'mine' ? KEEP_MINE : TAKE_THEIRS}
+                  </Button>
                 ))}
-              </ul>
-            </>
-          )}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       {item && <DeletedItemBanner item={item} project={deletedProject} right={restoreRight} busy={restoring.busyId === item.id} onRestore={() => void restoreHere()} />}
       {restoring.error && <ErrorBanner error={restoring.error} />}
       <div className="editor">
-        <form id="item-form" className="editor-main" onSubmit={save}>
+        <form
+          id="item-form"
+          className="editor-main"
+          noValidate={engine !== null}
+          onSubmit={(e) => void submit(e)}
+          onKeyDown={saveOnEnter}
+          onInput={() => {
+            strokes.current += 1;
+          }}
+        >
           {/* Aide au bon endroit (UI-05) : risques et lignes budgétaires — probabilité, impact, prévu, engagé,
               réalisé. Le dialogue se superpose à la fiche ; la saisie en cours n'est ni perdue ni modifiée. */}
           {fieldsHelpApplies(type) && (
@@ -707,7 +724,7 @@ export function ItemEditor({
             </p>
           )}
           {/* D-386 (FUN-N28) : projet clôturé ou archivé, champs figés ; les gestes de lecture (aide, pièces, liens) restent actifs. */}
-          <fieldset className="item-read-only-frame" disabled={!!readOnly}>
+          <fieldset className="item-read-only-frame" disabled={!writable}>
           {(looseRules.length > 0 || ruleCheck.warnings.length > 0) && (
             <div className="rule-panel" role="status" aria-live="polite">
               {looseRules.map((e) => (
@@ -723,30 +740,19 @@ export function ItemEditor({
             </div>
           )}
           {/* D-373 : focus initial dans le titre (data-autofocus), même quand le lien d'aide des champs (risques, budget) le précède. */}
-          <FormField label={type.titleLabel ?? 'Titre'} htmlFor="item-title" required error={issues.get('title')}>
-            <input
-              id="item-title"
-              value={currentTitle}
-              onChange={(e) => {
-                beginEdit();
-                setTitle(e.target.value);
-              }}
-              maxLength={500}
-              required
-              data-autofocus
-            />
-          </FormField>
+          <div {...frame('title')}>
+            <FormField label={type.titleLabel ?? 'Titre'} htmlFor="item-title" required error={issues.get('title')}>
+              <input id="item-title" value={currentTitle} onChange={(e) => change('title', e.target.value)} maxLength={500} required data-autofocus />
+            </FormField>
+          </div>
           {method.definition.phases.length > 0 && (
-            <>
+            <div {...frame('phase')}>
               {/* F1 (UX-R01) : la règle du jalon est dépliée à la demande. */}
-              <FormField label="Étape" htmlFor="item-phase" hint={target.mode === 'create' ? 'Par défaut : l’étape en cours du projet.' : undefined}>
+              <FormField label="Étape" htmlFor="item-phase" error={issues.get('phase')} hint={target.mode === 'create' ? 'Par défaut : l’étape en cours du projet.' : undefined}>
                 <select
                   id="item-phase"
                   value={phaseEdit === undefined ? (item ? item.phase ?? '' : '') : phaseEdit ?? ''}
-                  onChange={(e) => {
-                    beginEdit();
-                    setPhase(e.target.value || null);
-                  }}
+                  onChange={(e) => change('phase', e.target.value || null)}
                 >
                   <option value="">{target.mode === 'create' ? '(étape en cours)' : '—'}</option>
                   {method.definition.phases.map((p) => (
@@ -759,7 +765,7 @@ export function ItemEditor({
               <MoreHelp label="Quel jalon compte l’élément ?" testId="item-phase-more">
                 <p>{PHASE_FIELD_HINT}</p>
               </MoreHelp>
-            </>
+            </div>
           )}
           {/* NOV-10 point 3, ERG-03 (audit du 21/12) : responsable et échéance juste sous le titre (rôles de la méthode). */}
           {leadFields.length > 0 && (
@@ -779,19 +785,9 @@ export function ItemEditor({
                   <span className="sr-only">Statut actuel : </span>
                   <StateBadge workflow={workflow} state={item.state} />
                 </p>
-                {!item.deletedAt && !readOnly && (
-                  <p className="muted small" data-testid="item-save-rule">
-                    Un changement de statut s’enregistre aussitôt ; les champs de la fiche, avec « Enregistrer ».
-                  </p>
-                )}
                 {/* RCI-03 : boutons de statut non lus, dit (jamais une fiche sans bouton qui semble normale). */}
                 {!item.deletedAt && !readOnly && transitions.error && (
                   <ReadFailed what="les changements de statut possibles" error={transitions.error} onRetry={transitions.reload} stale={!!transitions.data} testId="transitions-non-lues" />
-                )}
-                {!item.deletedAt && !readOnly && dirty && (transitions.data?.length ?? 0) > 0 && (
-                  <p className="muted small" data-testid="transition-dirty-hint">
-                    {dirtyTransitionHint(updateRight)}
-                  </p>
                 )}
                 {!item.deletedAt && !readOnly && (
                   <div className="transitions">
@@ -799,15 +795,13 @@ export function ItemEditor({
                       <div key={t.to} className="transition">
                         <Button
                           size="sm"
-                          disabled={busy || (!t.allowed && !saveFirst)}
-                          onClick={() => void (saveFirst ? saveThenTransition(t) : doTransition(t))}
+                          // Saisie pas encore enregistrée : elle peut remplir la condition ; le bouton l'enregistre puis vérifie.
+                          disabled={busy || (!t.allowed && !dirty)}
+                          onClick={() => void changeStatus(t)}
                           aria-describedby={t.allowed ? undefined : `why-${t.to}`}
                         >
                           {t.label}
                         </Button>
-                        {/* Pendant une saisie non enregistrée, les raisons du noyau portent sur la version enregistrée (R2,
-                            MC69-U-4) : elles restent affichées, avec cette mention, et sont relues après l'enregistrement. */}
-                        {!t.allowed && dirty && <p className="small muted reasons-note">Selon la version enregistrée :</p>}
                         {!t.allowed && (
                           <ul id={`why-${t.to}`} className="reasons">
                             {t.reasons.map((r, i) => (
@@ -816,7 +810,7 @@ export function ItemEditor({
                           </ul>
                         )}
                         {!t.allowed && t.derogable && (
-                          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void (saveFirst ? saveThenTransition(t, true) : doTransition(t, undefined, true))}>
+                          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void changeStatus(t, true)}>
                             {DEROGATE_BUTTON}
                           </Button>
                         )}
@@ -925,16 +919,7 @@ export function ItemEditor({
               {history.data === null && <p className="muted small">Votre compte ne lit pas l’historique de cet élément.</p>}
               {history.error && <ReadFailed what="l’historique de l’élément" error={history.error} onRetry={history.reload} stale={!!history.data} testId="historique-non-lu" />}
               {/* ACC-N08 (lot G4) : liste qui défile, atteignable au clavier pour être lue en entier. */}
-              <ol className="history-list" tabIndex={0} aria-label="Historique">
-                {history.data?.map((ev) => (
-                  <li key={ev.id}>
-                    <span className="small muted">
-                      {formatDateTime(ev.at)} · {ev.actorName}
-                    </span>
-                    <span className="small">{describeItemEvent(ev, type, method, type.key)}</span>
-                  </li>
-                ))}
-              </ol>
+              <ItemHistoryList events={history.data ?? []} describe={(ev) => describeItemEvent(ev, type, method, type.key, itemsById)} />
             </section>
             <ItemDoneSection item={item} def={method.definition} projectId={projectId} />
             <ItemArchiveSection
@@ -955,16 +940,22 @@ export function ItemEditor({
     {fieldsHelpOpen && <FieldsHelpModal type={type} method={method.definition} onClose={() => setFieldsHelpOpen(false)} />}
     {confirmExit && (
       <ConfirmClose
-        onContinue={() => setConfirmExit(false)}
+        message={engine ? `${saveState(auto, type).text} Que souhaitez-vous faire ?` : undefined}
+        onContinue={() => {
+          setConfirmExit(false);
+          // Une fois la fenêtre de sortie retirée : elle rend d'abord le curseur au bouton.
+          if (engine) window.setTimeout(focusBlocked, 0);
+        }}
         onDiscard={() => {
           setConfirmExit(false);
+          engine?.abandon();
           onClose();
         }}
         onSave={
           canSave
             ? () =>
                 void saveAndClose().then((ok) => {
-                  // Échec ou « Revoir la fiche » : la fenêtre de sortie se ferme, la fiche montre l'erreur ou le conflit.
+                  // Échec : la fenêtre de sortie se ferme, la fiche montre l'erreur.
                   if (ok) onClose();
                   else setConfirmExit(false);
                 })
