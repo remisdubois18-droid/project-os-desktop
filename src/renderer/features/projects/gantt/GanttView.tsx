@@ -40,6 +40,8 @@ import { loadDueDays } from '../views/use-automations';
 import { readScreenScope } from '../views/use-current-person';
 import { loadTeamCalendar, planRefresh } from '../views/use-plan-days';
 import { useViewFilter } from '../views/use-shared-filter';
+import { FilterHidesAll, filterEmptiesPlanning } from '../views/FilterHidesAll';
+import { FILTER_EMPTY_PLANNING } from '../views/kanban-filter-messages';
 import { rowDaysOf, type RowDays } from './gantt-row-days';
 import { dropShift, isoOf, stepper } from './gantt-dates';
 import * as M from './gantt-messages';
@@ -139,6 +141,9 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   // « Chemin critique seulement » (D-329) : état de l'écran, rien d'enregistré ; le calcul reste fait sur tout le planning.
   const [criticalOnly, setCriticalOnly] = useState(false);
   const shownRows = useMemo(() => (criticalOnly ? model.rows.filter((r) => scheduled.get(r.id)?.critical === true) : model.rows), [criticalOnly, model.rows, scheduled]);
+  // V-21 : planning vidé par le filtre, dit une seule fois (pas de second message sur le chemin critique).
+  const filterEmptied =
+    model.rows.length === 0 && filterEmptiesPlanning({ active: filter.active, total: filter.unarchived.length, kept: filter.kept.length, hasDated: filter.unarchived.some((i) => planningSpan(def, i) !== null) });
   // Planning de référence (D-329, UC-19) : la plus récente par défaut, ou celle choisie (`null` : aucune) ; jamais lue sur une copie partielle.
   const references = useQuery(() => (copy ? Promise.resolve(null) : loadPlanReferences(projectId)), [projectId, copy], concerns);
   const [refChoice, setRefChoice] = useState<string | null | undefined>(undefined);
@@ -700,7 +705,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
           {M.REF_UNREAD}
         </p>
       )}
-      {criticalOnly && shownRows.length === 0 && (
+      {filterEmptied && <FilterHidesAll text={FILTER_EMPTY_PLANNING} />}
+      {criticalOnly && !filterEmptied && shownRows.length === 0 && (
         <p className="muted small" role="note" data-testid="gantt-critical-empty">
           {M.CRITICAL_ONLY_EMPTY}
         </p>
