@@ -2,12 +2,14 @@
  * EFC-04 (audit du 21/12/2026) : le contrôle bloquant essaie vraiment ce qui est livré.
  *   1. tableau des essais ignorés par composant et plafond par fichier (`scripts/ci/essais-ignores.mjs`) ;
  *   2. lecteur .mpp préparé sur le poste d'essai et exigé (`scripts/ci/preparer-linux.sh`, `verifications.yml`) ;
- *   3. plafond relu : chaque fichier listé existe (un fichier renommé ne garde pas un plafond fantôme).
+ *   3. Java livré, binaire d'essai OneNote et passerelle ODB joués aussi ; droits Windows comptés par la recette Windows ;
+ *   4. plafond relu : chaque fichier listé existe (un fichier renommé ne garde pas un plafond fantôme).
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PLAFOND, comparer, composant, ignoresParFichier, tableau } from '../../scripts/ci/essais-ignores.mjs';
+import { JOUES_AU_MOINS, releverDroits } from '../../scripts/windows/essais-droits.mjs';
 
 const rapport = (fichiers: Record<string, string[]>) => ({
   testResults: Object.entries(fichiers).map(([name, statuts]) => ({ name: resolve(name), assertionResults: statuts.map((status) => ({ status })) })),
@@ -62,20 +64,68 @@ describe('plafond du dépôt et poste d’essai', () => {
       expect(composant(f), f).not.toBe('Lecteur .mpp (MPXJ)');
     }
   });
+  const wf = readFileSync('.github/workflows/verifications.yml', 'utf8');
+  const tache = (nom: string) => {
+    const debut = wf.indexOf(`\n  ${nom}:\n`);
+    expect(debut, nom).toBeGreaterThan(0);
+    const fin = wf.indexOf('\n\n  ', debut + 1);
+    return wf.slice(debut, fin < 0 ? wf.length : fin);
+  };
   it('lecteur .mpp préparé sur le poste d’essai Linux, et exigé par chaque passage de Vitest', () => {
     expect(readFileSync('scripts/ci/preparer-linux.sh', 'utf8')).toMatch(/node scripts\/prepare-mpp\.mjs --echantillons/);
-    const wf = readFileSync('.github/workflows/verifications.yml', 'utf8');
     // Les deux passages qui bloquent (« contrôles et tests unitaires », suite complète) ; la couverture n'est qu'un relevé.
-    const tache = (nom: string) => {
-      const debut = wf.indexOf(`\n  ${nom}:\n`);
-      const fin = wf.indexOf('\n\n  ', debut + 1);
-      return wf.slice(debut, fin < 0 ? wf.length : fin);
-    };
     for (const nom of ['rapide', 'complet']) {
       const t = tache(nom);
       expect(t, nom).toMatch(/npx vitest run/);
       expect(t, nom).toContain("PROJECT_OS_REQUIRE_MPP: '1'");
       expect(t, nom).toContain('node scripts/ci/essais-ignores.mjs vitest-rapport.json');
     }
+  });
+
+  it('Java livré et lecteur OneNote natif : préparés, exigés, un seul essai OneNote propre à Windows reste ignoré', () => {
+    expect(tache('complet')).toContain("PREPARER_JAVA_LIVRE: '1'");
+    expect(tache('complet')).toContain("PROJECT_OS_REQUIRE_JAVA: '1'");
+    for (const nom of ['rapide', 'complet']) expect(tache(nom), nom).toContain("PREPARER_ONE_ESSAI: '1'");
+    expect(plafond['tests/integration/d341-java-embarque.test.ts']).toBeUndefined();
+    expect(plafond['tests/unit/one-component.test.ts']).toBe(1);
+  });
+
+  it('passerelle ODB : retirée de la suite complète seulement parce que sa tâche la joue en entier, plafond nul', () => {
+    const odb = 'tests/integration/imports-odb.test.ts';
+    // Aucun autre fichier n'est écarté de la suite complète.
+    expect([...tache('complet').matchAll(/--exclude (\S+)/g)].map((m) => m[1])).toEqual([odb]);
+    expect(tache('odb')).toContain('./scripts/ci/essais-odb.sh');
+    expect(tache('odb')).not.toContain('continue-on-error');
+    const essais = readFileSync('scripts/ci/essais-odb.sh', 'utf8');
+    expect(essais).toContain(`vitest run ${odb}`);
+    expect(essais).toContain('PROJECT_OS_ODB_TEST_RUNTIME=/');
+    expect(essais).toContain('node scripts/ci/essais-ignores.mjs vitest-rapport.json');
+    expect(plafond[odb]).toBeUndefined();
+  });
+
+  it('droits Windows : chaque fichier ignoré par le contrôle Linux est compté, avec un minimum, par la recette Windows', () => {
+    const windows = Object.keys(plafond).filter((f) => composant(f) === 'Windows (droits NTFS, disques, liens)');
+    expect(Object.keys(JOUES_AU_MOINS).sort()).toEqual(windows.sort());
+    expect(readFileSync('.github/workflows/recette-windows.yml', 'utf8')).toMatch(/node scripts\/windows\/essais-droits\.mjs \(Join-Path \$env:RUNNER_TEMP 'vitest-windows\.json'\)/);
+  });
+});
+
+describe('recette Windows : nombre d’essais des droits vraiment joués', () => {
+  const f = 'tests/integration/workspace-acl.test.ts';
+  const passage = (statuts: string[]) => ignoresParFichier(rapport({ [f]: statuts, 'tests/unit/rien.test.ts': ['passed'] }));
+  const cinq = ['passed', 'passed', 'passed', 'passed', 'passed'];
+
+  it('nombre écrit au compte rendu, refus sous le minimum', () => {
+    const vert = releverDroits(passage(cinq), { [f]: 5 });
+    expect(vert.refus).toEqual([]);
+    expect(vert.texte).toContain('5 essais joués ici (dont 5 que le contrôle Linux ignore), 0 ignorés ici');
+    expect(vert.texte).toContain('| integration/workspace-acl.test.ts | 5 | 5 | 0 | 5 |');
+    expect(releverDroits(passage([...cinq.slice(1), 'skipped']), { [f]: 5 }).refus).toEqual([`${f} : 4 essai(s) joué(s), minimum 5`]);
+  });
+
+  it('aucun de ces essais dans le rapport : refusé, sauf pour une recette ciblée', () => {
+    const vide = ignoresParFichier(rapport({ 'tests/unit/rien.test.ts': ['passed'] }));
+    expect(releverDroits(vide, {}).refus).toEqual(['aucun essai des droits Windows dans ce rapport']);
+    expect(releverDroits(vide, {}, { ciblee: true }).refus).toEqual([]);
   });
 });
