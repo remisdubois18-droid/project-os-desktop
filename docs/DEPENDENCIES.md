@@ -513,7 +513,7 @@ attaquable juridiquement »).
 - **eSpeak NG (GPL-3.0 ou ultérieure) retiré** (décision du propriétaire, 2026-12-22) : la `sherpa-onnx-c-api.dll` du paquet npm le
   contient avec toute la synthèse de la parole, dont Project OS ne se sert pas. `scripts/fetch-local-stt.mjs` prend à la place celle
   de la construction officielle de k2-fsa sans synthèse (`sherpa-onnx-v1.13.8-win-x64-shared-MT-Release-no-tts`, archive et
-  fichier épinglés par SHA-256, `SHERPA_WINDOWS`) ; `electron-builder.yml` écarte celle de npm et `scripts/check-package.mjs` refuse
+  fichier épinglés par SHA-256, `SHERPA_WINDOWS`, lue sans le `tar` du poste : `scripts/bzip2.mjs`) ; `electron-builder.yml` écarte celle de npm et `scripts/check-package.mjs` refuse
   toute autre empreinte. Les 137 fonctions que demande `sherpa-onnx.node` y sont toutes ; les deux bibliothèques ONNX Runtime
   sont identiques. Une montée de sherpa-onnx oblige à relever les deux empreintes. Preuve d'exécution : étape « Real
   transcription » de la recette Windows (portée « installateur »). Le paquet Linux, non diffusé, garde la bibliothèque de npm.
