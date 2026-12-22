@@ -74,7 +74,7 @@ describe('colonnes affichées (fonction pure)', () => {
 
 describe('ligne du tableau (ex-bandeau du mode)', () => {
   const base = { methodName: 'Méthode simple', copy: false };
-  const noColumnsEntry = () => expect(boardMenuEntries({ status: 'active', copy: false, canColumns: false, canLabels: true, canClose: true, canReopen: false })).not.toContain('columns');
+  const noColumnsEntry = () => expect(boardMenuEntries({ status: 'active', copy: false, canColumns: false, canLabels: true })).not.toContain('columns');
   it('ligne unique, « Pourquoi ? » replié ; « Colonnes… » est une entrée du menu du tableau (TL2) (contraire de « Ces colonnes sont les étapes de votre méthode »)', () => {
     const html = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true }));
     expect(html).toContain('Vos colonnes : à votre idée.');
@@ -82,7 +82,7 @@ describe('ligne du tableau (ex-bandeau du mode)', () => {
     expect(html).toContain('Pourquoi ?');
     expect(html).toContain('aria-expanded="false"');
     expect(html).not.toContain('kanban-columns-open'); // la porte est l'entrée « Colonnes… » du menu du tableau
-    expect(boardMenuEntries({ status: 'active', copy: false, canColumns: true, canLabels: false, canClose: false, canReopen: false })).toContain('columns');
+    expect(boardMenuEntries({ status: 'active', copy: false, canColumns: true, canLabels: false })).toContain('columns');
     noInternal(html);
   });
   it('« Pourquoi ? » ouvert : le tableau range, il ne change ni l’étape ni l’avancement', () => {

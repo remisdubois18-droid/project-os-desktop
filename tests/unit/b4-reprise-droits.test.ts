@@ -1,14 +1,10 @@
-/** B4 étape 2 : droit, cible d'accès, capture et paramètres de `documents.reuseSources`. */
+/** B4 étape 2 : paramètres de `documents.reuseSources`. */
 import { describe, expect, it } from 'vitest';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
-import { documentsModule } from '../../src/backend/modules/documents';
 
 const schema = (m: string) => API_MODULE_PARAMS.documents![m] as import('zod').ZodType;
 
 describe('documents.reuseSources', () => {
-  it('déclarée non captée', () => {
-    expect(documentsModule.replication?.uncapturedMethods).toContain('documents.reuseSources');
-  });
   it('paramètres stricts : clé inconnue refusée, identifiant borné, formes hostiles refusées', () => {
     const s = schema('documents.reuseSources');
     expect(s.safeParse({ projectId: 'p1' }).success).toBe(true);

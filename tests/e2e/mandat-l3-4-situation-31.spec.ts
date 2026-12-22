@@ -144,7 +144,7 @@ test('situation 31, panne : la pièce cochée est supprimée avant l’enregistr
   const d = await api<{ id: string; rev: number }>(page, 'items.get', { id: doc.item.id });
   await api(page, 'items.delete', { id: d.id, rev: d.rev });
   await form.getByRole('button', { name: 'Enregistrer le point' }).click();
-  await expect(form).toContainText('Une pièce choisie n’est plus un document lisible de ce projet');
+  await expect(form).toContainText('Une pièce choisie n’est plus un document de ce projet');
   await expect(form).toBeVisible();
   expect(await api<unknown[]>(page, 'report.list', { projectId: project.id })).toEqual([]);
   // Reprise (relecture R1) : la pièce disparue reste montrée, cochée, avec ce qui lui arrive ; la personne la décoche.

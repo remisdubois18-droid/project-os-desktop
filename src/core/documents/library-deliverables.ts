@@ -62,6 +62,7 @@ import { resolveQualityConfig } from '../quality/config';
 import { followTypes } from '../quality/reserve-follow';
 import { autoBind } from './auto-bindings';
 import type { LibraryTemplate } from './library';
+import { lowerFirst } from './missing-marker';
 import { FILL_LIST, isRedactionSource, itemColumnOptions, redactionLabel, relatedColumnOptions, RELATED_PREFIX, sourceCatalog } from './sources';
 
 const ELEMENT_COLUMNS = [
@@ -379,6 +380,45 @@ export interface DeliverableProposal {
   remaining: string[];
 }
 
+/** Libellé lisible de chaque emplacement : l'étiquette du champ, sinon le titre de la rubrique qui le précède. */
+export function slotLabels(t: LibraryTemplate): Map<string, string> {
+  const out = new Map<string, string>();
+  let heading: string | null = null;
+  for (const b of t.blocks) {
+    if (b.kind === 'heading') {
+      heading = b.text;
+      continue;
+    }
+    if (b.kind === 'table') {
+      if (!out.has(b.list)) out.set(b.list, heading ?? humanizeSlot(b.list));
+      continue;
+    }
+    for (const m of b.text.matchAll(/\{\{\s*([A-Za-z0-9_]+)/g)) {
+      const slot = m[1]!;
+      if (out.has(slot)) continue;
+      out.set(slot, b.kind === 'field' ? b.label : b.kind === 'title' ? humanizeSlot(slot) : (heading ?? humanizeSlot(slot)));
+    }
+  }
+  return out;
+}
+
+export const humanizeSlot = (slot: string): string => {
+  const s = slot.replace(/_/g, ' ');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+
+/**
+ * Nom d'une section « à rédiger » dans le document (NOV-01, point 5) : l'étiquette ou le titre que le lecteur voit juste au-dessus
+ * (« critères de réussite »), sinon le nom de l'emplacement quand un même titre en couvre plusieurs (« besoin », « objectifs »).
+ */
+function sectionName(slot: string, labels: Map<string, string>): string {
+  const label = labels.get(slot);
+  const shared = label !== undefined && [...labels.values()].filter((l) => l === label).length > 1;
+  // Un titre partagé qui porte déjà ce nom (« Réserves » pour `reserves`) le nomme mieux, avec ses accents.
+  const same = label !== undefined && label.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase() === slot.replace(/_/g, ' ').toLowerCase();
+  return lowerFirst(label === undefined || (shared && !same) ? humanizeSlot(slot) : label);
+}
+
 /** Emplacements d'un modèle de livrable dans l'ordre où le document les montre. */
 function slotOrder(key: string): string[] {
   const out: string[] = [];
@@ -419,13 +459,15 @@ export function proposeDeliverableBindings(
   // Repli : sources du catalogue (libellés jamais écrits à la main), seulement sans donnée de même nom.
   const redaction = options.redaction === false ? undefined : catalog.scalars.find((s) => isRedactionSource(s.source));
   const fill = redaction ? catalog.lists.find((l) => l.typeKey === FILL_LIST) : undefined;
+  const template = DELIVERABLE_TEMPLATES.find((t) => t.key === key);
+  const labels = template ? slotLabels(template) : new Map<string, string>();
   for (const slot of scalars.remaining) {
     if (!redaction) {
       remaining.push(slot);
       continue;
     }
     // Relecture R2 : libellé propre à la section (marqueur, contrôle du DOCX, compte rendu), jamais le même pour toutes.
-    bindings.push({ slot, kind: 'scalar', source: redaction.source, label: redactionLabel(slot) });
+    bindings.push({ slot, kind: 'scalar', source: redaction.source, label: redactionLabel(sectionName(slot, labels)) });
     redacted.push(slot);
   }
   for (const l of scalars.linked) {

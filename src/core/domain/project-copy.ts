@@ -38,8 +38,6 @@ export const SOURCE_LENT_HERE = 'Ce projet vous est prêté : son contenu n’es
 export const SOURCE_DELETED = 'Ce projet est supprimé : restaurez-le pour le dupliquer.';
 export const SOURCE_FREE_BOARD = 'Ce projet est un tableau libre : ouvrez-le et choisissez « Copier le tableau » dans le menu du tableau.';
 export const SOURCE_DEPRECATED = (version: string): string => `La version ${version} de la méthode de ce projet est archivée : un projet neuf ne peut pas l’utiliser, la duplication est impossible.`;
-export const SOURCE_UNREAD = 'Votre compte ne lit pas tout ce projet (éléments, étapes, liens, étiquettes, listes à cocher ou cartes archivées) : il ne se duplique pas. Rien n’a été créé.';
-export const SOURCE_NO_CREATE = 'Votre compte ne peut pas créer de projet : la duplication est impossible.';
 
 export interface SourceProjectFacts {
   copy?: true | undefined;
@@ -115,7 +113,7 @@ export interface ProjectCopyInput {
   projectValues: FieldValues;
   types: readonly ObjectTypeDef[];
   phases: readonly Pick<PhaseState, 'key' | 'plannedEnd'>[];
-  /** Éléments du projet que le compte lit (supprimés compris : écartés ici). */
+  /** Éléments du projet (supprimés compris : écartés ici). */
   items: readonly SourceItem[];
   /** Cartes archivées du tableau (`board.getArchive`, T4a, clé = l'élément) : jamais copiées, comme dans la copie d'un tableau (T9). */
   archivedItemIds: ReadonlySet<string>;

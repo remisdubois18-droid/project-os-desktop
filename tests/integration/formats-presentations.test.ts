@@ -62,7 +62,7 @@ describe('présentation PowerPoint (.pptx, .potx, .ppsx)', () => {
     expect(g.report.missing.map((m) => m.label)).toContain('Projet — Responsable du projet');
     const slide1 = readZipPart(g.version.absolutePath, 'ppt/slides/slide1.xml');
     expect(slide1).toContain('<a:t>Moderniser l’intranet</a:t>');
-    expect(slide1).toContain('[Valeur absente : Projet — Responsable du projet]');
+    expect(slide1).toContain('À compléter : responsable du projet');
     expect(slide1).not.toContain('{{');
     const slide2 = readZipPart(g.version.absolutePath, 'ppt/slides/slide2.xml');
     expect(slide2.match(/<a:tr /g)).toHaveLength(3);

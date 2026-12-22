@@ -202,7 +202,7 @@ describe('Doc-B3 — trois livrables aboutis sur les méthodes fournies', () => 
   it('relecture R2 : chaque section « à rédiger » du geste porte son libellé ; le compte rendu la distingue d’une donnée manquante', () => {
     const r = propose('generique.note_cadrage', services_2_2_0);
     const redaction = r.bindings.filter((b) => b.kind === 'scalar' && b.source === 'redaction.texte');
-    expect(Object.fromEntries(redaction.map((b) => [b.slot, b.label]))).toMatchObject({ contexte: 'À rédiger — contexte', besoin: 'À rédiger — besoin', criteres_reussite: 'À rédiger — criteres_reussite' });
+    expect(Object.fromEntries(redaction.map((b) => [b.slot, b.label]))).toMatchObject({ contexte: 'À rédiger — contexte', besoin: 'À rédiger — besoin', criteres_reussite: 'À rédiger — critères de réussite' });
     expect(new Set(redaction.map((b) => b.label)).size).toBe(redaction.length);
     expect(redactionLabel('jalons')).toBe('À rédiger — jalons');
     // Le marqueur du document et le compte rendu reprennent ce libellé ; une donnée vraiment absente reste une valeur absente.

@@ -13,9 +13,8 @@
  * depuis une fusion) compte sa charge en `unratedLoad` et **aucun coût** : un coût affiché est donc toujours « sur la charge qui a
  * un taux ». Rien n'est converti, additionné ni estimé.
  *
- * **Droit** : tout ce que rend cette aide (taux, coût par personne, par élément, total) est une donnée personnelle ou la révèle
- * (coût ÷ charge). L'appelant ne la rend qu'à un compte qui a le droit du taux (`resources.setRate` sur l'espace) ; BAO-8 de même
- * pour son total « coût des ressources ». Forme figée à l'intégration de BAO-5, étape 1 : la changer est une demande au coordinateur.
+ * Tout ce que rend cette aide (taux, coût par personne, par élément, total) est une donnée personnelle ou la révèle (coût ÷ charge) :
+ * elle reste sur le poste. Forme figée à l'intégration de BAO-5, étape 1 : la changer est une demande au coordinateur.
  */
 import type { Item } from '../contracts/entities';
 import type { FinanceConfigState } from '../contracts/api/finance';

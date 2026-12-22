@@ -96,9 +96,8 @@ export class ExtensionService extends ExtensionInstall {
   /**
    * Échéances des exécutions planifiées (mission 3, ADR-N7), vérifiées pendant que l'application est ouverte (appelé par
    * le planificateur, `scheduler.ts`). Pour chaque accord `schedule` en vigueur et échu : prochaine échéance fixée à
-   * maintenant + intervalle (aucun rattrapage) ; exécution lancée par le dispatcher (contrôle d'accès du compte) si le
-   * compte actif est celui qui a accordé la planification, que l'extension est active et qu'aucune de ses exécutions
-   * n'est en cours ; sinon, report tracé dans l'historique. Rend les exécutions lancées et les reports.
+   * maintenant + intervalle (aucun rattrapage) ; exécution lancée par l'API si la planification a été accordée
+   * sous le profil de ce poste, que l'extension est active et qu'aucune de ses exécutions n'est en cours ; sinon, report tracé dans l'historique. Rend les exécutions lancées et les reports.
    */
   async scheduleTick(now: string = this.s.now()): Promise<{ started: string[]; skipped: { extensionId: string; reason: string }[] }> {
     const out = { started: [] as string[], skipped: [] as { extensionId: string; reason: string }[] };
@@ -163,8 +162,9 @@ export class ExtensionService extends ExtensionInstall {
           skip('planification hors du plafond des accords de l’espace');
           continue;
         }
+        // Espace repris d'un autre poste : une planification accordée là-bas ne tourne pas ici sans un nouvel accord.
         if (g.granted_by_id === null || g.granted_by_id !== this.s.actor.id) {
-          skip(`le compte actif (${this.s.actor.name}) n’est pas celui qui a accordé la planification (${g.granted_by})`);
+          skip(`planification accordée sous un autre profil (${g.granted_by}) : accordez-la à nouveau sur ce poste`);
           continue;
         }
         if ([...this.active.values()].some((x) => x.extensionId === g.extension_id)) {
@@ -178,7 +178,7 @@ export class ExtensionService extends ExtensionInstall {
             .run(marker, () => this.app.call('extensions.run', { id: g.extension_id }))
             .then(() => undefined)
             .catch((e: unknown) => {
-              // Aucune exécution créée (refus du contrôle d'accès, exécution lancée entre-temps à la main…) : report
+              // Aucune exécution créée (refus de l'API, exécution lancée entre-temps à la main…) : report
               // tracé. Les autres issues sont déjà tracées par l'exécution elle-même (isolation, politique, limites).
               if (marker.runId === null) skip(`refusée : ${message(e)}`);
             }),
@@ -212,7 +212,7 @@ export class ExtensionService extends ExtensionInstall {
   private async runInternal(
     id: string,
     runInput: unknown,
-    panel: { placement: ExtensionPanelPlacement; projectId: string | null; accountId: string } | null,
+    panel: { placement: ExtensionPanelPlacement; projectId: string | null } | null,
   ): Promise<{ run: ExtensionRunRecord; result: unknown; draft: PanelDescription | null }> {
     const r = this.requireRow(id);
     // REV-IA-5 (a), reprise SEC-2d (C-3, m-3) : la règle de plateforme passe AVANT tout (état, politique) et avant toute
@@ -226,7 +226,7 @@ export class ExtensionService extends ExtensionInstall {
     if ([...this.active.values()].some((x) => x.extensionId === id)) throw new PosError('CONFLICT', 'Cette extension est déjà en cours d’exécution.');
     const runId = newId();
     const who = this.s.actor.name;
-    // Lancement par la planification : porté par l'appel de `scheduleTick` (passé par le contrôle d'accès), M3-N-5.
+    // Lancement par la planification : porté par l'appel de `scheduleTick` (M3-N-5).
     const scheduled = panel ? undefined : this.scheduledCall.getStore();
     const trigger = panel ? 'panel' : scheduled && scheduled.extensionId === id && scheduled.runId === null ? 'schedule' : 'manual';
     if (trigger === 'schedule') scheduled!.runId = runId;
@@ -258,18 +258,16 @@ export class ExtensionService extends ExtensionInstall {
     }
     const limits = { ...DEFAULT_RUN_LIMITS };
     const token = randomBytes(32).toString('hex');
-    const actorId = this.s.actor.id;
-    const broker = new RunBroker(this.app, this.s, { id: runId, extensionId: id, extensionName: r.name, version: r.current_version, permissions: manifest.permissions, token, limits, actorId, network: manifest.network ?? null, relaysAiOutput: manifest.relaysAiOutput === true, trigger, panel: panel ? { placement: panel.placement, projectId: panel.projectId } : null }, (why) => {
+    const broker = new RunBroker(this.app, this.s, { id: runId, extensionId: id, extensionName: r.name, version: r.current_version, permissions: manifest.permissions, token, limits, network: manifest.network ?? null, relaysAiOutput: manifest.relaysAiOutput === true, trigger, panel: panel ? { placement: panel.placement, projectId: panel.projectId } : null }, (why) => {
       broker.close(why);
       host.stop(runId, why);
     });
     this.active.set(runId, { runId, extensionId: id, broker });
-    // Changement de compte pendant l'exécution : arrêt immédiat (le courtier refuse aussi tout appel suivant).
+    // Espace fermé pendant l'exécution : arrêt immédiat (le courtier refuse aussi tout appel suivant).
     const watch = setInterval(() => {
-      if (this.s.isClosed || this.s.actor.id !== actorId) {
-        broker.close(this.s.isClosed ? 'espace fermé' : 'changement de compte');
-        host.stop(runId, this.s.isClosed ? 'espace fermé' : 'changement de compte');
-      }
+      if (!this.s.isClosed) return;
+      broker.close('espace fermé');
+      host.stop(runId, 'espace fermé');
     }, 200);
     let outcome: Awaited<ReturnType<typeof host.run>>;
     try {
@@ -298,9 +296,9 @@ export class ExtensionService extends ExtensionInstall {
   /* ------------------------------------------------------------ Panneaux (ui.panel, mission 3, ADR-N8) */
 
   /** Publication unique par exécution, à l'issue `completed` ; sinon rien publié et l'issue est gardée pour l'affichage. */
-  private publishPanel(r: ExtensionRow, panel: { placement: ExtensionPanelPlacement; projectId: string | null; accountId: string }, runId: string, run: ExtensionRunRecord, draft: PanelDescription | null): void {
+  private publishPanel(r: ExtensionRow, panel: { placement: ExtensionPanelPlacement; projectId: string | null }, runId: string, run: ExtensionRunRecord, draft: PanelDescription | null): void {
     if (this.s.isClosed) return;
-    const key = this.panelKey(r.id, panel.placement, panel.projectId, panel.accountId);
+    const key = this.panelKey(r.id, panel.placement, panel.projectId);
     this.panelStore.delete(key);
     if (run.outcome !== 'completed' || !draft) {
       this.panelIssues.set(key, { outcome: run.outcome, message: run.outcome === 'completed' ? 'L’exécution n’a décrit aucun panneau.' : run.message });
@@ -308,7 +306,7 @@ export class ExtensionService extends ExtensionInstall {
     }
     this.panelIssues.delete(key);
     const text = JSON.stringify(draft);
-    const entry: PanelEntry = { instanceId: newId(), extensionId: r.id, version: r.current_version, placement: panel.placement, projectId: panel.projectId, accountId: panel.accountId, runId, description: draft, publishedAt: this.s.now() };
+    const entry: PanelEntry = { instanceId: newId(), extensionId: r.id, version: r.current_version, placement: panel.placement, projectId: panel.projectId, runId, description: draft, publishedAt: this.s.now() };
     this.panelStore.set(key, entry);
     // Journal : taille, nombre d'éléments, empreinte ; jamais le contenu.
     this.s.tx(() =>
@@ -340,24 +338,21 @@ export class ExtensionService extends ExtensionInstall {
     });
   }
 
-  /** Le compte actif peut-il lire le projet du panneau ? (contrôle d'accès de K par le dispatcher ; ADRN8-2) */
-  private async canReadProject(projectId: string | null): Promise<boolean> {
+  /** Le projet du panneau est-il encore dans l'espace ? (ADRN8-2) */
+  private async projectExists(projectId: string | null): Promise<boolean> {
     if (projectId === null) return true;
     try {
       await this.app.call('projects.get', { id: projectId });
       return true;
     } catch (e) {
-      if (PosError.is(e) && (e.code === 'FORBIDDEN' || e.code === 'NOT_FOUND')) return false;
+      if (PosError.is(e) && e.code === 'NOT_FOUND') return false;
       throw e;
     }
   }
 
-  /**
-   * La description est-elle toujours valable pour ce compte (version, liens couverts par les accords `data.read` et lus
-   * par le compte) ?
-   */
+  /** La description est-elle toujours valable (version, liens couverts par les accords `data.read`) ? */
   private panelStillValid(r: ExtensionRow, e: PanelEntry): boolean {
-    if (e.version !== r.current_version || e.accountId !== this.s.actor.id) return false;
+    if (e.version !== r.current_version) return false;
     // Liens seulement si la version demande `data.read` (RX-3).
     const manifest = parseJson<ExtensionManifest | null>(this.versionRows(r.id).find((v) => v.version === r.current_version)?.manifest ?? 'null', null);
     if (panelLinkedItems(e.description).length > 0 && !manifest?.permissions.includes('data.read')) return false;
@@ -375,13 +370,11 @@ export class ExtensionService extends ExtensionInstall {
     return panelDescriptionSchema.safeParse(e.description).success;
   }
 
-  /** Panneaux d'un emplacement pour le compte actif, revérifiés à chaque lecture (ADRN8-1 d, ADRN8-2). */
+  /** Panneaux d'un emplacement, revérifiés à chaque lecture (ADRN8-1 d, ADRN8-2). */
   async panels(placement: ExtensionPanelPlacement, projectId: string | null): Promise<ExtensionPanelView[]> {
     if (placement === 'project' && !projectId) throw new PosError('VALIDATION', 'Panneau de projet : projet attendu.');
     if (placement === 'workspace') projectId = null;
-    // Retrait au changement de compte : ce qui a été produit pour un autre compte est oublié.
-    for (const [k, e] of [...this.panelStore]) if (e.accountId !== this.s.actor.id) this.panelStore.delete(k);
-    if (!(await this.canReadProject(projectId))) return [];
+    if (!(await this.projectExists(projectId))) return [];
     const out: ExtensionPanelView[] = [];
     for (const r of this.s.db.all<ExtensionRow>("SELECT * FROM extensions WHERE state = 'active' ORDER BY name COLLATE NOCASE, id")) {
       const view = this.panelView(r, placement, projectId);
@@ -394,12 +387,12 @@ export class ExtensionService extends ExtensionInstall {
     const manifest = parseJson<ExtensionManifest | null>(this.versionRows(r.id).find((v) => v.version === r.current_version)?.manifest ?? 'null', null);
     if (!manifest?.execution || !manifest.permissions.includes('ui.panel')) return null;
     if (this.policyViolation(r) || !this.panelGrantCovers(r.id, placement, projectId)) return null;
-    const key = this.panelKey(r.id, placement, projectId, this.s.actor.id);
+    const key = this.panelKey(r.id, placement, projectId);
     let entry = this.panelStore.get(key) ?? null;
     if (entry && !this.panelStillValid(r, entry)) {
       // Description écartée à la lecture (M3-N-7) : l'écart est dit au panneau, rien n'est affiché.
       this.panelStore.delete(key);
-      this.panelIssues.set(key, { outcome: 'completed', message: 'Le panneau affiché n’est plus valable (lien vers un objet supprimé ou hors des accords de lecture, version ou compte changé) : actualisez-le.' });
+      this.panelIssues.set(key, { outcome: 'completed', message: 'Le panneau affiché n’est plus valable (lien vers un objet supprimé ou hors des accords de lecture, ou version changée) : actualisez-le.' });
       entry = null;
     }
     const sig = storedSignature(this.versionRows(r.id).find((v) => v.version === r.current_version)?.signature ?? null);
@@ -426,18 +419,18 @@ export class ExtensionService extends ExtensionInstall {
 
   /**
    * Action d'une personne sur un panneau (ADRN8-9) : « Afficher »/« Actualiser » (sans `action`), ou action déclarée par
-   * la description EN VIGUEUR pour ce compte (instance affichée ; sinon « panneau périmé »). Entrée construite ici :
+   * la description EN VIGUEUR (instance affichée ; sinon « panneau périmé »). Entrée construite ici :
    * `{ panel: { placement, projectId }, action, values }` ; valeurs contrôlées (champs déclarés, bornes, choix).
    */
   async panelAction(p: { id: string; placement: ExtensionPanelPlacement; projectId?: string | null | undefined; instanceId?: string | null | undefined; action?: string | null | undefined; values?: Record<string, string> | undefined }): Promise<{ run: ExtensionRunRecord; panel: ExtensionPanelView | null }> {
     const projectId = p.placement === 'project' ? (p.projectId ?? null) : null;
     if (p.placement === 'project' && !projectId) throw new PosError('VALIDATION', 'Panneau de projet : projet attendu.');
     const r = this.requireRow(p.id);
-    if (!(await this.canReadProject(projectId))) throw new PosError('FORBIDDEN', 'Ce projet n’est pas lisible par le compte actif : le panneau n’est pas disponible.');
+    if (!(await this.projectExists(projectId))) throw new PosError('NOT_FOUND', 'Ce projet n’est plus dans cet espace : le panneau n’est pas disponible.');
     const view = r.state === 'active' ? this.panelView(r, p.placement, projectId) : null;
     if (!view) throw new PosError('VALIDATION', 'Aucun panneau accordé à cette extension à cet emplacement.');
     if (view.running) throw new PosError('CONFLICT', 'Une exécution de cette extension est en cours : attendez sa fin.');
-    const key = this.panelKey(r.id, p.placement, projectId, this.s.actor.id);
+    const key = this.panelKey(r.id, p.placement, projectId);
     let action: string | null = null;
     let values: Record<string, string> = {};
     if (p.action) {
@@ -454,7 +447,7 @@ export class ExtensionService extends ExtensionInstall {
     const input = { panel: { placement: p.placement, projectId }, action, values };
     let run: ExtensionRunRecord;
     try {
-      run = (await this.runInternal(r.id, input, { placement: p.placement, projectId, accountId: this.s.actor.id })).run;
+      run = (await this.runInternal(r.id, input, { placement: p.placement, projectId })).run;
     } catch (e) {
       // Échec explicite tracé (isolation indisponible, politique) : l'issue reste affichée au panneau.
       if (PosError.is(e) && e.details && typeof (e.details as { runId?: unknown }).runId === 'string') {

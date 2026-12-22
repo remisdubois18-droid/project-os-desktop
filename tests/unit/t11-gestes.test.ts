@@ -6,7 +6,7 @@ import {
 } from '../../src/core/domain/automation-limits';
 import {
   canTransitionRun, needsPreview, parseEffects, parseStep, planButtonRun, readSpec, runIdFor, serializeSpec, validateButtonName, validateSpec,
-  type ButtonSpec, type PlanCard, type PlanRights, type PlanState,
+  type ButtonSpec, type PlanCard, type PlanState,
 } from '../../src/core/domain/automation-steps';
 import { UUID_PATTERN } from '../../src/core/domain/ids';
 import { createWorkCalendar } from '../../src/core/domain/workdays';
@@ -20,8 +20,7 @@ const state: PlanState = {
   // CAL-f : les jours de l'équipe, lundi à vendredi sans férié (l'échéance se compte en jours de travail)
   dueDays: () => ({ ok: true, calendar: createWorkCalendar({ weekdays: [1, 2, 3, 4, 5], holidays: () => [] }), origin: 'jours de l’équipe' }),
 };
-const ALL: PlanRights = { place: true, setDone: true, labels: true, edit: true, archive: true, comment: true, create: true };
-const card = (n: number, over: Partial<PlanCard> = {}): PlanCard => ({ id: `0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1b${String(n).padStart(2, '0')}`, ref: `C-${n}`, title: `Carte ${n}`, columnId: C1, done: false, hasDoneBox: true, onSteps: false, archived: false, deleted: false, canEdit: true, labelNames: [], due: null, assignee: null, ...over });
+const card = (n: number, over: Partial<PlanCard> = {}): PlanCard => ({ id: `0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1b${String(n).padStart(2, '0')}`, ref: `C-${n}`, title: `Carte ${n}`, columnId: C1, done: false, hasDoneBox: true, onSteps: false, archived: false, deleted: false, labelNames: [], due: null, assignee: null, ...over });
 const board = (steps: unknown[]) => ({ target: { kind: 'column', column: C1, doneOnly: false }, steps });
 
 describe('T11a — plafonds', () => {
@@ -102,39 +101,34 @@ describe('T11a — les sept gestes', () => {
 describe('T11a — aperçu (today en paramètre)', () => {
   const spec = (steps: unknown[]) => (validateSpec(board(steps), 'board') as { ok: true; value: ButtonSpec }).value;
   it('dit ce qui change et ce qui n’est pas touché, avec la raison', () => {
-    const plan = planButtonRun(spec([{ kind: 'move', column: C2 }, { kind: 'due', days: 7 }]), [card(1), card(2, { onSteps: true }), card(3, { archived: true }), card(4, { deleted: true }), card(5, { canEdit: false }), card(6, { columnId: C2, due: '2026-03-19' })], state, ALL, TODAY);
+    const plan = planButtonRun(spec([{ kind: 'move', column: C2 }, { kind: 'due', days: 7 }]), [card(1), card(2, { onSteps: true }), card(3, { archived: true }), card(4, { deleted: true }), card(5, { columnId: C2, due: '2026-03-19' })], state, TODAY);
     expect(plan.willDo.map((w) => w.ref)).toEqual(['C-1']);
     expect(plan.willDo[0]!.lines).toEqual(['passe de « À faire » à « En cours »', 'a pour échéance le 2026-03-19 (jours de l’équipe)']); // mardi 10 + 7 jours de travail
     expect(plan.notTouched.map((n) => [n.ref, n.why])).toEqual([
-      ['C-2', 'la carte suit les statuts de la méthode'], ['C-3', 'la carte est archivée'], ['C-4', 'la carte est supprimée'], ['C-5', 'votre compte ne peut pas la modifier'], ['C-6', 'déplacer : déjà dans « En cours » ; échéance : déjà au 2026-03-19'],
+      ['C-2', 'la carte suit les statuts de la méthode'], ['C-3', 'la carte est archivée'], ['C-4', 'la carte est supprimée'], ['C-5', 'déplacer : déjà dans « En cours » ; échéance : déjà au 2026-03-19'],
     ]);
   });
   it('« dans N jours de travail » ne dépend que du paramètre, à la fin d’un mois comme d’une année bissextile', () => {
-    const p = (today: string) => planButtonRun(spec([{ kind: 'due', days: 30 }]), [card(1)], state, ALL, today).willDo[0]!.lines[0];
+    const p = (today: string) => planButtonRun(spec([{ kind: 'due', days: 30 }]), [card(1)], state, today).willDo[0]!.lines[0];
     expect(p('2028-02-10')).toBe('a pour échéance le 2028-03-23 (jours de l’équipe)'); // jeudi + 30 jours de travail = six semaines plus tard (année bissextile)
     expect(p('2026-12-31')).toBe('a pour échéance le 2027-02-11 (jours de l’équipe)'); // changement d'année
   });
   it('plafond : les cartes au-delà de 20 sont dites et non touchées', () => {
     const cards = Array.from({ length: 27 }, (_, i) => card(i + 1));
-    const plan = planButtonRun(spec([{ kind: 'done', done: true }]), cards, state, ALL, TODAY);
+    const plan = planButtonRun(spec([{ kind: 'done', done: true }]), cards, state, TODAY);
     expect(plan.willDo).toHaveLength(20);
     expect(plan.overflow).toBe(7);
     expect(plan.notTouched).toHaveLength(7);
   });
-  it('droit manquant : le bouton est grisé avec la phrase, rien n’est prévu', () => {
-    const plan = planButtonRun(spec([{ kind: 'done', done: true }, { kind: 'archive' }]), [card(1)], state, { ...ALL, archive: false }, TODAY);
-    expect(plan.blocked).toBe('Ce bouton fait aussi : archiver des cartes — que votre compte ne peut pas faire.');
-    expect(plan.willDo).toEqual([]);
-  });
   it('colonne disparue : le geste est « non applicable », dit', () => {
     const gone = '0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1aff';
-    const plan = planButtonRun(spec([{ kind: 'move', column: gone }, { kind: 'done', done: true }]), [card(1)], state, ALL, TODAY);
+    const plan = planButtonRun(spec([{ kind: 'move', column: gone }, { kind: 'done', done: true }]), [card(1)], state, TODAY);
     expect(plan.willDo[0]!.lines).toEqual(['est cochée « Terminé »']);
     expect(plan.willDo[0]!.skippedSteps[0]).toContain('la colonne n’existe plus');
   });
   it('un aperçu rendu deux fois est identique', () => {
-    const a = planButtonRun(spec([{ kind: 'done', done: true }]), [card(1)], state, ALL, TODAY);
-    expect(planButtonRun(spec([{ kind: 'done', done: true }]), [card(1)], state, ALL, TODAY)).toEqual(a);
+    const a = planButtonRun(spec([{ kind: 'done', done: true }]), [card(1)], state, TODAY);
+    expect(planButtonRun(spec([{ kind: 'done', done: true }]), [card(1)], state, TODAY)).toEqual(a);
   });
 });
 

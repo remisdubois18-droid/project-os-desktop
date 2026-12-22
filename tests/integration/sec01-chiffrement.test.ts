@@ -54,7 +54,6 @@ function makeApp(r: string, poste: string, keyCipher: KeyCipher | null = null): 
     desktop: false,
     defaultWorkspacesDir: join(r, 'espaces'),
     defaultUserName: 'Testeur',
-    codeRequirement: 'off',
     keyCipher,
   });
   apps.push(app);

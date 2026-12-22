@@ -110,7 +110,7 @@ export function PersonInput({
         <option value="">—</option>
         {!listed && <option value={current}>{current} (hors liste)</option>}
         {choices.map((c) => (
-          <option key={c.accountId ?? c.name} value={c.name}>
+          <option key={c.name} value={c.name}>
             {c.self ? `Moi (${c.name})` : c.name}
           </option>
         ))}

@@ -4,7 +4,7 @@
  * table ajoutée par un module est lue d'office (l'essai `fdp08-tout-ce-qui-la-concerne` exige seulement qu'elle soit classée).
  */
 import { quoteIdent, type Db } from '../../db/sqlite';
-import { isRecoveryRow } from '../../workspace/recovery-file';
+import { isSecretRow } from '../../workspace/recovery-file';
 
 export interface ScanTable {
   name: string;
@@ -23,10 +23,10 @@ export const UNSCANNED_TABLES: ReadonlySet<string> = new Set([
   'event_chain',
   'survey_ballot_answers',
   'survey_ballot_counts',
-  'ui_meta',
   'ui_preferences',
-  'ui_station_preferences',
   'activity_seen',
+  'project_copy_keys',
+  'project_copy_own_signatures',
 ]);
 
 export function scanTables(db: Db): ScanTable[] {
@@ -45,17 +45,17 @@ export function scanTables(db: Db): ScanTable[] {
 }
 
 /**
- * Lignes d'une table, par pages : la mémoire est bornée à une page, et l'appelant peut rendre la main entre deux. La ligne de la clé de
- * secours de l'espace n'est jamais rendue.
+ * Lignes d'une table, par pages : la mémoire est bornée à une page, et l'appelant peut rendre la main entre deux. Les lignes de la clé de
+ * secours et de la clé des projets ne sont jamais rendues.
  */
 export function* scanPages(db: Db, t: ScanTable, page = 300): Generator<Record<string, unknown>[]> {
   if (!t.rowid) {
-    yield db.all<Record<string, unknown>>(`SELECT * FROM ${quoteIdent(t.name)}`).filter((row) => !isRecoveryRow(t.name, row));
+    yield db.all<Record<string, unknown>>(`SELECT * FROM ${quoteIdent(t.name)}`).filter((row) => !isSecretRow(t.name, row));
     return;
   }
   for (let after = Number.MIN_SAFE_INTEGER; ; ) {
     const rows = db.all<Record<string, unknown>>(`SELECT rowid AS _scan_rowid, * FROM ${quoteIdent(t.name)} WHERE rowid > ? ORDER BY rowid LIMIT ?`, after, page);
-    if (rows.length > 0) yield rows.filter((row) => !isRecoveryRow(t.name, row));
+    if (rows.length > 0) yield rows.filter((row) => !isSecretRow(t.name, row));
     if (rows.length < page) return;
     after = rows.at(-1)!._scan_rowid as number;
   }

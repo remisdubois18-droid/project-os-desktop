@@ -117,7 +117,7 @@ export const ASK_ASSISTANTS: readonly AskAssistantDefinition[] = [
   {
     kind: 'administration',
     label: 'Administration — configuration',
-    description: 'Répond aux questions sur la configuration des méthodes publiées de l’espace ; ni comptes, ni rôles, ni journal.',
+    description: 'Répond aux questions sur la configuration des méthodes publiées de l’espace ; ni vos projets, ni le journal.',
     scope: 'workspace',
     tasks: ADMIN_ASK_TASKS.map(taskEntry),
   },

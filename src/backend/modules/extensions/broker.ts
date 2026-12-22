@@ -5,10 +5,8 @@ import { parseGrantScope } from './grant-scope';
  * limites, capacité connue du catalogue, état de l'extension, permission demandée par la version exécutée ET accordée
  * (relue en base à chaque appel : un retrait est effectif immédiatement), portée dans le modèle UNIQUE du produit
  * (`ExtensionScope` et `scopeCovers` du chantier K, CH-35 : une portée « type » ou « objet » ne couvre pas la fiche du
- * projet), compte inchangé depuis le début de l'exécution. Un objet hors portée et un objet absent reçoivent la même
- * réponse. Les appels refusés comptent dans la limite d'appels. Les lectures
- * passent par l'API (`app.call`) : le contrôle d'accès du compte (chantier K) s'applique aussi. Chaque appel, accepté ou
- * refusé, est tracé (`extension_calls`). Lecture seule en X2 : aucune capacité d'écriture n'existe.
+ * projet). Un objet hors portée et un objet absent reçoivent la même réponse. Les appels refusés comptent dans la limite
+ * d'appels. Les lectures passent par l'API (`app.call`), avec ses propres contrôles. Chaque appel, accepté ou refusé, est tracé (`extension_calls`). Lecture seule en X2 : aucune capacité d'écriture n'existe.
  */
 import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
@@ -126,7 +124,7 @@ interface GrantRow {
 /** Pseudo-systèmes de fichiers jamais lus pour une extension (M2-N-8). */
 const SYSTEM_PSEUDO_DIRS = ['/proc', '/sys', '/dev'];
 
-/** Réponse identique pour une donnée absente, hors portée ou refusée au compte : l'existence n'est pas révélée. */
+/** Réponse identique pour une donnée absente, hors portée ou refusée par l'API : l'existence n'est pas révélée. */
 const UNAVAILABLE = 'Donnée introuvable ou hors du périmètre accordé : l’appel est refusé.';
 
 export interface BrokerStats {
@@ -147,8 +145,7 @@ class Refusal extends Error {
 
 /**
  * Réponse unique quand la décision dépend des données (objet ou projet absent, hors de la portée de l'accord, refusé
- * par le contrôle d'accès du compte) : le code isolé n'apprend ni l'existence d'une donnée, ni un nom, ni la portée des
- * rôles du compte (revue R1-N-1). Le texte exact du refus reste au journal des appels.
+ * par l'API) : le code isolé n'apprend ni l'existence d'une donnée, ni un nom. Le texte exact du refus reste au journal des appels.
  */
 const unavailable = (trace?: string) => new Refusal('unavailable', UNAVAILABLE, trace);
 
@@ -193,7 +190,6 @@ export class RunBroker {
       permissions: string[];
       token: string;
       limits: ExtensionRunLimits;
-      actorId: string;
       /** Hôtes déclarés par la version exécutée (`network.hosts`). */
       network?: ExtensionNetwork | null;
       /** La version exécutée déclare relayer la sortie d'une IA (EC-53) : jamais d'application par politique. */
@@ -237,10 +233,6 @@ export class RunBroker {
       const call = parsed.data;
       if (!this.tokenMatches(call.token)) throw new Refusal('token', 'Jeton de capacité inconnu ou d’une autre exécution : l’appel est refusé.');
       if (!this.active) throw new Refusal('token', `Jeton d’une exécution terminée ou arrêtée (${this.closedReason || 'fin de l’exécution'}) : l’appel est refusé.`);
-      if (this.s.actor.id !== this.run.actorId) {
-        this.onLimit('changement de compte pendant l’exécution');
-        throw new Refusal('account', 'Le compte a changé pendant l’exécution : elle est arrêtée.');
-      }
       // Appels acceptés ET refusés comptent : des refus en série ne contournent pas la limite.
       if (this.stats.calls + this.stats.refused + this.inflight >= this.run.limits.maxCalls) {
         this.onLimit(`Limite de ${this.run.limits.maxCalls} appels par exécution atteinte : exécution arrêtée.`);
@@ -271,13 +263,11 @@ export class RunBroker {
         this.inflight--;
       }
       const { data, coveredBy, note, served } = performed;
-      // Retrait, arrêt ou changement de compte survenu pendant la lecture : rien ne sort (RX-4). La portée est revérifiée
+      // Retrait ou arrêt survenu pendant la lecture : rien ne sort (RX-4). La portée est revérifiée
       // sur les accords relus, pour chaque donnée rendue (un seul des accords retiré suffit à retenir ce qu'il couvrait).
       const withheld = !this.active
         ? new Refusal('token', 'Exécution arrêtée pendant l’appel : le résultat n’est pas transmis.')
-        : this.s.actor.id !== this.run.actorId
-          ? new Refusal('account', 'Le compte a changé pendant l’appel : le résultat n’est pas transmis.')
-          : !coveredBy(this.scopes(permission))
+        : !coveredBy(this.scopes(permission))
           ? new Refusal('permission', `Un accord « ${permission} » a été retiré pendant l’appel : le résultat n’est pas transmis.`)
           : null;
       if (withheld && EFFECT_CAPABILITIES.has(call.capability)) {
@@ -297,7 +287,7 @@ export class RunBroker {
       this.stats.calls++;
       return { ok: true, data };
     } catch (e) {
-      // Toute erreur de l'API (refus du compte, absence…) devient la réponse unique ; son texte reste au journal.
+      // Toute erreur de l'API (refus, absence…) devient la réponse unique ; son texte reste au journal.
       const refusal =
         e instanceof Refusal
           ? e
@@ -369,8 +359,8 @@ export class RunBroker {
 
   /**
    * Exécute une lecture. La portée de l'accord est décidée AVANT tout appel à l'API dès que la cible est connue : une
-   * donnée hors de l'accord n'atteint jamais le contrôle d'accès du compte (aucun refus de K sur un projet étranger à
-   * l'accord, aucun texte de K rendu). Rend aussi `coveredBy`, qui revérifie la donnée rendue sur des accords relus.
+   * donnée hors de l'accord n'atteint jamais l'API (aucun refus ni texte de l'API sur un projet étranger à
+   * l'accord). Rend aussi `coveredBy`, qui revérifie la donnée rendue sur des accords relus.
    */
   private async perform(
     capability: string,
@@ -450,8 +440,7 @@ export class RunBroker {
   /**
    * `ui.panel` (ADR-N8) : description du panneau d'où l'exécution est lancée, seulement dans une exécution lancée depuis
    * ce panneau par une personne ; au plus `PANEL_RENDERS_PER_RUN` rendus (le dernier remplace) ; schéma fermé ; portée
-   * de l'accord couvrant l'emplacement ; chaque lien vérifié comme `items.get` (accords `data.read`, projet du panneau,
-   * lecture par le compte de l'exécution), refus = description entière refusée avec la réponse unique. Rien n'est publié
+   * de l'accord couvrant l'emplacement ; chaque lien vérifié comme `items.get` (accords `data.read`, projet du panneau), refus = description entière refusée avec la réponse unique. Rien n'est publié
    * ici : le service publie à l'issue.
    */
   private uiRender(p: Record<string, unknown>, setTarget: (t: string) => void) {
@@ -485,7 +474,7 @@ export class RunBroker {
 
   /**
    * `data.write` : propositions du noyau (D2-8, P3-6) — création, modification ou changement d'état d'un objet
-   * existant — ouvertes dans l'**opération de service** de l'exécution (compte qui l'a lancée ; source lisible
+   * existant — ouvertes dans l'**opération de service** de l'exécution (source lisible
    * « Extension « nom » version » écrite ici, jamais par le code) ; `sourceKind: 'extension'`, `sourceId: null`, extrait
    * préfixé par le courtier. Portée décidée AVANT l'appel (objet visé lu en base, sans API). Rien n'est écrit dans l'état
    * officiel, sauf application par une politique accordée (`data.apply`, RC-01, RC-04) hors des catégories sensibles de
@@ -562,7 +551,7 @@ export class RunBroker {
    * `network.hosts` en vigueur couvre des hôtes non vides (SEC-G-1, CH-86) ; et, pour une modification ou un
    * changement d'état, si la révision de base est une révision **remise à l'extension pendant cette exécution**
    * (`items.get`, `items.list` ; M3-N-3). Le noyau refuse aussi une transition vers un état terminé ou qui exige un
-   * commentaire, et le contrôle d'accès du compte s'applique : **tout** refus laisse la proposition en attente
+   * commentaire : **tout** refus laisse la proposition en attente
    * (M3-N-2). Au code : un code fermé (`pending`, M3-N-1) ; le texte exact va au seul journal des appels (`note`).
    * Dans l'opération de service en cours (même source). Jamais `proposals.accept` : aucune décision humaine n'est
    * simulée.
@@ -577,7 +566,7 @@ export class RunBroker {
     if (this.run.relaysAiOutput) return { pending: 'confirmation_required', note: 'Accepté, en attente : l’extension relaie la sortie d’un assistant (IA), validation par une personne (D-08).' };
     // SEC-G-1 (CH-86, décision du propriétaire) : tant qu'un accord « Réseau : hôtes déclarés » en vigueur couvre des
     // hôtes non vides, le contenu peut venir du réseau (sortie d'assistant comprise) — jamais d'application directe :
-    // la proposition attend l'acceptation d'une personne, consignée avec le compte autorisé (proposals.accept). Un
+    // la proposition attend l'acceptation d'une personne, consignée avec son nom (proposals.accept). Un
     // manifeste déclarant les deux permissions est refusé à l'inspection (constat bloquant `apply_network`) ; ce
     // verrou couvre les accords encore en vigueur (version installée avant la règle, accord donné pendant
     // l'exécution) et est relu en base à chaque appel — il est levé dès le retrait de l'accord réseau.

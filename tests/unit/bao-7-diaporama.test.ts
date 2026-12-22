@@ -201,17 +201,17 @@ describe('Mandat B-2 — briques du diaporama', () => {
     expect(deckOf({ speakerNotes: false }).every((s) => s.notes === undefined)).toBe(true);
   });
 
-  it('B10 : la note des « Écarts » dit la vraie provenance (dates relues à l’export, budget au jour du point) — relecture, réserve 1', () => {
+  it('B10 : la note des « Écarts » dit la vraie provenance (références et budget au jour du point) — relecture, réserve 1', () => {
     const slides = deckOf({ speakerNotes: true, report: { ...base.report, gaps: ['Budget au 19/11/2026 : prévu 10 €, commandé 0 €, payé 0 €'] } });
     const gaps = slides.find((s) => s.title === 'Écarts')!;
-    expect(gaps.notes).toBe('Écarts de dates relus à l’export, le 07/12/2026, par rapport à la référence du point ; budget au jour du point (19/11/2026).');
+    expect(gaps.notes).toBe('Écarts à la référence et budget figés au jour du point (19/11/2026).');
     expect(gaps.notes).not.toContain('Données du point');
   });
 
   it('B10 : le diaporama de comité porte, sur demande, des notes sur chaque diapositive (provenance et date) ; sans notes, le paquet d’avant', () => {
     const slides = deckOf({ speakerNotes: true });
     expect(slides.every((s) => typeof s.notes === 'string' && s.notes.length > 0)).toBe(true);
-    expect(slides[3]!.notes).toContain('mesuré le 07/12/2026 (jour de l’export), et non au jour du point (19/11/2026)');
+    expect(slides[3]!.notes).toContain('Avancement au jour du point (19/11/2026)');
     const plain = buildDeck(SLIDES);
     expect(plain.map((p) => p.name).some((n) => /notes/i.test(n))).toBe(false);
     expect(textOf(plain, 'ppt/presentation.xml')).not.toContain('notesMasterIdLst');

@@ -17,7 +17,7 @@ import { describe, expect, it } from 'vitest';
 import type { BudgetSummary } from '../../src/core/contracts/api/finance';
 import type { FieldValues, Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { budgetExportDocument, computeBudget, resolveFinanceConfig, resourceCostForBudget, resourcesOutlook, resourcesReadable, withRecommendedFinance, withResourcesOutlook } from '../../src/core/finance';
+import { budgetExportDocument, computeBudget, resolveFinanceConfig, resourceCostForBudget, resourcesOutlook, withRecommendedFinance, withResourcesOutlook } from '../../src/core/finance';
 import { simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
 import type { PeopleDirectory } from '../../src/core/people';
 import type { StoredRate } from '../../src/core/resources';
@@ -49,8 +49,8 @@ function item(typeKey: string, fields: FieldValues, over: Partial<Item> = {}): I
 }
 const people: PeopleDirectory = {
   people: [
-    { id: 'marie', name: 'Marie Durand-PERS', accountId: null, aliases: [] },
-    { id: 'paul', name: 'Paul Petit-PERS', accountId: null, aliases: [] },
+    { id: 'marie', name: 'Marie Durand-PERS', aliases: [] },
+    { id: 'paul', name: 'Paul Petit-PERS', aliases: [] },
   ],
 };
 const RATES: StoredRate[] = [
@@ -127,14 +127,6 @@ describe('BAO-8 étape 3 — coût des ressources : totaux à la main', () => {
     expect(off.message).toMatch(/ne configure pas la charge/);
   });
 
-  it('sans le droit (`cost: null`) : « coût des ressources non montré (droit) », aucun montant, même phrase quelle que soit la cause', () => {
-    const r = resourcesOutlook({ cost: null, currency: '€', forecast: 2000 });
-    expect(r.status).toBe('hidden');
-    expect(r.message).toMatch(/^Coût des ressources non montré \(droit\)/);
-    expect([r.total, r.remaining, r.complete, r.unit]).toEqual([null, null, null, null]);
-    expect(JSON.stringify(r)).not.toMatch(/\d\s€/);
-  });
-
   it('aucun type ne suit le prévu : budget complet = somme des coûts finaux estimés + coût (contrat : calculé dès l’état `shown`)', () => {
     // Méthode dont le type de ligne ne désigne aucun champ « prévu » : commandé 600 € → coût final estimé 600 €.
     const noPlanned = structuredClone(def);
@@ -161,7 +153,7 @@ describe('BAO-8 étape 3 — coût des ressources : totaux à la main', () => {
 
 describe('BAO-8 étape 3, relance 1 — ce que le budget prend de `resources.project` (m1), lecture en panne (m2), phrases (m3)', () => {
   const zero = { cost: 0, load: 0, unratedLoad: 0 };
-  it('m1 — avec le droit des taux et une méthode qui ne configure pas la charge : état `not_configured`, aucun montant', () => {
+  it('m1 — méthode qui ne configure pas la charge : état `not_configured`, aucun montant', () => {
     const cost = resourceCostForBudget({ configured: false, cost: null });
     expect(cost).toEqual({ configured: false, unit: '', total: zero, remaining: zero });
     const r = resourcesOutlook({ cost, currency: '€', forecast: 2000 });
@@ -171,39 +163,32 @@ describe('BAO-8 étape 3, relance 1 — ce que le budget prend de `resources.pro
     expect(JSON.stringify(r)).not.toMatch(/\d\s€/);
   });
 
-  it('m1 — avec le droit et la charge configurée : les deux totaux et l’unité, rien d’autre du coût reçu', () => {
+  it('m1 — charge configurée : les deux totaux et l’unité, rien d’autre du coût reçu', () => {
     const cost = resourceCostForBudget({ configured: true, cost: costOf(actions(), RATES) })!;
     expect(Object.keys(cost).sort()).toEqual(['configured', 'remaining', 'total', 'unit']);
     expect(cost.total).toEqual({ cost: 4800, load: 12, unratedLoad: 0 });
     expect(JSON.stringify(cost)).not.toMatch(/PERS|marie|paul|450|300/);
-    // Droit accordé mais coût absent (ne devrait pas arriver) : choix prudent, « non montré ».
-    expect(resourceCostForBudget({ configured: true, cost: null })).toBeNull();
   });
 
-  it('m2 — lecture en panne : état `unavailable`, phrase distincte de « (droit) », aucun montant, quel que soit le coût passé', () => {
-    for (const cost of [null, costOf(actions(), RATES)]) {
-      const r = resourcesOutlook({ cost, unavailable: true, currency: '€', forecast: 2000 });
-      expect(r.status).toBe('unavailable');
-      expect(r.message).toBe('Coût des ressources non lu : sa lecture a échoué.');
-      expect(r.message).not.toMatch(/droit/);
-      expect([r.total, r.remaining, r.complete, r.unit]).toEqual([null, null, null, null]);
-      for (const e of r.explanations) expect(e.value, e.key).toBeNull();
-      expect(JSON.stringify(r)).not.toMatch(/\d\s€|PERS|450|300/);
-    }
-    const s = withResourcesOutlook(summary(), null, { unavailable: true });
-    expect(s.outlook!.resources!.status).toBe('unavailable');
-    expect(withResourcesOutlook(summary(), null).outlook!.resources!.status).toBe('hidden');
+  it('m2 — lecture en panne (`cost: null`) : état `unavailable`, sa phrase, aucun montant', () => {
+    const r = resourcesOutlook({ cost: null, currency: '€', forecast: 2000 });
+    expect(r.status).toBe('unavailable');
+    expect(r.message).toBe('Coût des ressources non lu : sa lecture a échoué.');
+    expect([r.total, r.remaining, r.complete, r.unit]).toEqual([null, null, null, null]);
+    for (const e of r.explanations) expect(e.value, e.key).toBeNull();
+    expect(JSON.stringify(r)).not.toMatch(/\d\s€|droit/);
+    expect(withResourcesOutlook(summary(), null).outlook!.resources!.status).toBe('unavailable');
   });
 
-  it('m3 — phrases exactes : le coût porte sur les éléments que le compte lit ; les coûts finaux estimés, sur les lignes que le compte lit (4b : texte entier)', () => {
+  it('m3 — phrases exactes (4b : texte entier)', () => {
     const r = resourcesOutlook({ cost: costOf(actions(), RATES), currency: '€', forecast: 2000 });
     const text = (key: string) => r.explanations.find((e) => e.key === key)!.text.replace(/\s/g, ' ');
     expect(text('resources_cost')).not.toMatch(/total du projet seulement/);
     expect(text('resources_cost')).toBe(
-      'Charge des éléments × part × taux de chaque personne, éléments terminés compris, annulés exclus : 4 800,00 € pour 12 j de charge. Ce coût ne compte que les éléments que votre compte lit. Un seul total est montré, sans personne ni taux. Montré parce que votre compte lit les taux des personnes.',
+      'Charge des éléments × part × taux de chaque personne, éléments terminés compris, annulés exclus : 4 800,00 € pour 12 j de charge. Un seul total est montré, sans personne ni taux.',
     );
     expect(text('budget_complete')).toBe(
-      'Somme des coûts finaux estimés des lignes + coût prévu des ressources : 2 000,00 € + 4 800,00 € = 6 800,00 €. Les coûts finaux estimés ne comptent que les lignes du budget que votre compte lit ; le coût des ressources ne compte que les éléments que votre compte lit. Montré à part : les totaux des lignes, le coût final estimé et les alertes du budget ne changent pas. Si des lignes du budget comptent déjà le coût de personnes, il est compté deux fois ici.',
+      'Somme des coûts finaux estimés des lignes + coût prévu des ressources : 2 000,00 € + 4 800,00 € = 6 800,00 €. Montré à part : les totaux des lignes, le coût final estimé et les alertes du budget ne changent pas. Si des lignes du budget comptent déjà le coût de personnes, il est compté deux fois ici.',
     );
     expect(JSON.stringify(r)).not.toMatch(/Règle proposée|décision du propriétaire|Total prévu des lignes/);
   });
@@ -230,18 +215,6 @@ describe('BAO-8 étape 3 — le budget existant ne change pas', () => {
   });
 });
 
-describe('BAO-8 étape 3 — droit lu dans l’aperçu des permissions', () => {
-  const mine = (decision: string | null, account: object | null = { id: 'a' }) => ({ account, capabilities: decision === null ? [] : [{ method: 'resources.project', decision }, { method: 'finance.budget', decision: 'granted' }] });
-  it('espace individuel (aucun compte) : lecture ; équipe : seulement « always » ou « granted »', () => {
-    expect(resourcesReadable(mine(null, null))).toBe(true);
-    expect(resourcesReadable(mine('always'))).toBe(true);
-    expect(resourcesReadable(mine('granted'))).toBe(true);
-    expect(resourcesReadable(mine('partial'))).toBe(false);
-    expect(resourcesReadable(mine('denied'))).toBe(false);
-    expect(resourcesReadable(mine(null))).toBe(false);
-  });
-});
-
 describe('BAO-8 étape 3 — export : bloc « Coût des ressources »', () => {
   const doc = (s: BudgetSummary) => budgetExportDocument({ summary: s, projectName: 'P', projectCode: null, today: '2026-11-23', footer: 'f' });
   it('montré : coût prévu, coût restant et budget complet en montants typés ; réalisé valorisé sans montant', () => {
@@ -259,8 +232,8 @@ describe('BAO-8 étape 3 — export : bloc « Coût des ressources »', () => {
     expect(typed.tables[at]!.map((r) => r?.[1])).toEqual([{ kind: 'amount', value: 4800 }, { kind: 'amount', value: 3600 }, { kind: 'amount', value: 5400 }, null]);
     expect(JSON.stringify(d)).not.toContain('PERS');
   });
-  it('non montré (droit) et sans taux : la phrase, « — », aucun montant des ressources', () => {
-    for (const [cost, phrase] of [[null, 'non montré (droit)'], [costOf(actions(), []), 'non calculé (aucun taux)']] as const) {
+  it('lecture en échec et sans taux : la phrase, « — », aucun montant des ressources', () => {
+    for (const [cost, phrase] of [[null, 'non lu : sa lecture a échoué'], [costOf(actions(), []), 'non calculé (aucun taux)']] as const) {
       const { doc: d, typed } = doc(withResourcesOutlook(summary(), cost));
       const at = d.tables.findIndex((t) => t.heading === 'Coût des ressources');
       expect(d.tables[at]!.rows[0]![0]).toBe('Coût des ressources');
@@ -304,7 +277,7 @@ describe('BAO-8, sous-étape 4b — budget complet (coûts finaux estimés + res
     expect(r.complete).toBe(19000);
     expect(r.explanations.find((e) => e.key === 'budget_complete')!.value).toBe(19000);
     expect(norm(r.explanations.find((e) => e.key === 'budget_complete')!.text)).toBe(
-      'Somme des coûts finaux estimés des lignes + coût prévu des ressources : 15 000,00 € + 4 000,00 € = 19 000,00 €. Les coûts finaux estimés ne comptent que les lignes du budget que votre compte lit ; le coût des ressources ne compte que les éléments que votre compte lit. Montré à part : les totaux des lignes, le coût final estimé et les alertes du budget ne changent pas. Si des lignes du budget comptent déjà le coût de personnes, il est compté deux fois ici.',
+      'Somme des coûts finaux estimés des lignes + coût prévu des ressources : 15 000,00 € + 4 000,00 € = 19 000,00 €. Montré à part : les totaux des lignes, le coût final estimé et les alertes du budget ne changent pas. Si des lignes du budget comptent déjà le coût de personnes, il est compté deux fois ici.',
     );
     // Enveloppe vide : liste présente et vide.
     expect(r.alerts).toEqual([]);
@@ -343,19 +316,18 @@ describe('BAO-8, sous-étape 4b — budget complet (coûts finaux estimés + res
     expect(r.alerts!.map((a) => norm(a.message))).toEqual(['Budget complet au-delà de l’enveloppe : le budget complet (19 000,00 €) dépasse « Enveloppe » (18 000,00 €) de 1 000,00 €.']);
   });
 
-  it('`hidden`, `no_rate`, `no_load`, `not_configured`, `unavailable` : ni montant ni alerte — champ `alerts` absent, même enveloppe dépassée par les lignes seules', () => {
+  it('`no_rate`, `no_load`, `not_configured`, `unavailable` : ni montant ni alerte — champ `alerts` absent, même enveloppe dépassée par les lignes seules', () => {
     const zero = { cost: 0, load: 0, unratedLoad: 0 };
-    const cases: [string, Parameters<typeof withResourcesOutlook>[1], boolean][] = [
-      ['hidden', null, false],
-      ['no_rate', costOf(actions(), []), false],
-      ['no_load', costOf([], RATES_4B), false],
-      ['not_configured', { configured: false, unit: '', total: zero, remaining: zero }, false],
-      ['unavailable', cost4000(), true],
+    const cases: [string, Parameters<typeof withResourcesOutlook>[1]][] = [
+      ['no_rate', costOf(actions(), [])],
+      ['no_load', costOf([], RATES_4B)],
+      ['not_configured', { configured: false, unit: '', total: zero, remaining: zero }],
+      ['unavailable', null],
     ];
     // 18 000 : dépassée par le budget complet seulement ; 1 000 : dépassée même par les lignes seules.
     for (const envelope of [18000, 1000, null]) {
-      for (const [status, cost, unavailable] of cases) {
-        const r = withResourcesOutlook(budgetOf(envelope), cost, { unavailable }).outlook!.resources!;
+      for (const [status, cost] of cases) {
+        const r = withResourcesOutlook(budgetOf(envelope), cost).outlook!.resources!;
         expect(r.status, status).toBe(status);
         expect('alerts' in r, `${status} ${envelope}`).toBe(false);
         expect([r.total, r.remaining, r.complete, r.unit], status).toEqual([null, null, null, null]);
@@ -363,8 +335,8 @@ describe('BAO-8, sous-étape 4b — budget complet (coûts finaux estimés + res
       }
     }
     // Hors de l'état `shown`, la réponse ne dépend ni de l'enveloppe ni des lignes.
-    for (const [status, cost, unavailable] of cases) {
-      expect(withResourcesOutlook(budgetOf(18000), cost, { unavailable }).outlook!.resources, status).toEqual(withResourcesOutlook(summary(), cost, { unavailable }).outlook!.resources);
+    for (const [status, cost] of cases) {
+      expect(withResourcesOutlook(budgetOf(18000), cost).outlook!.resources, status).toEqual(withResourcesOutlook(summary(), cost).outlook!.resources);
     }
   });
 
@@ -390,7 +362,7 @@ describe('BAO-8, sous-étape 4b — budget complet (coûts finaux estimés + res
     expect(JSON.stringify(table(over, /^Alertes/))).not.toMatch(/Budget complet/);
     // Sans dépassement : aucune rangée d'alerte.
     expect(table(withResourcesOutlook(budgetOf(20000), cost4000()), /^Coût des ressources$/).rows.map((r) => r[0])).not.toContain('Alerte du budget complet');
-    // Sans le droit : rien du budget complet nulle part dans le classeur.
+    // Lecture en panne : rien du budget complet nulle part dans le classeur.
     expect(JSON.stringify(doc(withResourcesOutlook(budgetOf(18000), null)))).not.toMatch(/Budget complet au-delà|Alerte du budget complet|19\s?000/);
   });
 });

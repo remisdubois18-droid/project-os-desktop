@@ -7,6 +7,7 @@ import { basename, dirname, extname, join } from 'node:path';
 import type { Binding, DocumentDetail, DocumentSummary, DocumentVersion, GenerationReport, SearchHit, VersionSource, WorkingCopyStatus } from '../../../core/contracts/api/documents';
 import type { FieldValues, Item, Project, Provenance } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
+import { withoutSignature } from '../../../core/documents/missing-marker';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { findState, findType, findWorkflow, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
@@ -891,7 +892,7 @@ export abstract class DocumentVersions extends DocumentRendering {
       if (d.stateLabel && normSearch(d.stateLabel).includes(q)) matchedIn.push('state');
       let excerpt: string | null = null;
       const latest = this.s.db.get<{ content_text: string }>('SELECT content_text FROM document_versions WHERE document_id = ? ORDER BY version DESC LIMIT 1', d.item.id);
-      const text = latest?.content_text ?? '';
+      const text = withoutSignature(latest?.content_text ?? '');
       const at = normSearch(text).indexOf(q);
       if (at >= 0) {
         matchedIn.push('text');

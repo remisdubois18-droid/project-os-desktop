@@ -235,7 +235,7 @@ export abstract class ImportServiceBase {
 
   /**
    * S06 : chaque ligne « créé » du lot de documents désigne, une seule fois, un objet dont la provenance est ce lot
-   * (`origin.importId`, posée par `documents.importFile` à la création) ; lu sans filtre de droits, comme `rowBlockers`.
+   * (`origin.importId`, posée par `documents.importFile` à la création) ; lu directement en base, comme `rowBlockers`.
    */
   protected documentsFromLot(b: BatchRow): boolean {
     const created = this.s.db.all<{ item_id: string | null }>(`SELECT item_id FROM import_rows WHERE batch_id = ? AND outcome = 'created'`, b.id).map((r) => r.item_id);
@@ -256,10 +256,8 @@ export abstract class ImportServiceBase {
   protected lotBlockers(b: BatchRow): string[] {
     if (b.reverted_at) return [`Ce lot a déjà été annulé le ${b.reverted_at.slice(0, 10)} par ${b.reverted_by}.`];
     // S06 (s06-versions) : un lot de documents s'annule comme un lot d'objets — chaque document créé par le lot est retiré
-    // (suppression logique, ses versions restent rangées) s'il n'a changé ni reçu de version depuis (`rowBlockers`). Deux
-    // exceptions, refusées avant toute écriture : en équipe avec un point, le lot de documents n'est enregistré que sur son
-    // poste (`imports.recordDocuments` n'est pas partagé) — son annulation, rejouée ailleurs, ferait diverger les postes ;
-    // et un lot dont une ligne « créé » désigne un document qui ne porte pas la provenance de ce lot (lot enregistré sans
+    // (suppression logique, ses versions restent rangées) s'il n'a changé ni reçu de version depuis (`rowBlockers`). Une
+    // exception, refusée avant toute écriture : un lot dont une ligne « créé » désigne un document qui ne porte pas la provenance de ce lot (lot enregistré sans
     // identifiant réservé, ou d'avant la réservation) : rien ne prouve que le lot l'a créé.
     if (b.kind === 'documents') {
       if (!this.documentsFromLot(b)) return ['Ce lot ne prouve pas avoir créé ses documents (lot ancien ou sans provenance d’import) : supprimez-les depuis l’onglet Documents si nécessaire.'];

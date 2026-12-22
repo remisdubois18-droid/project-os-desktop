@@ -1,6 +1,6 @@
 /**
- * Chantier BAO-12 — registre et carte influence × intérêt des parties prenantes : calcul pur, sur les éléments reçus (ceux que
- * le compte lit). Registre et carte portent sur la même sélection : mêmes éléments, mêmes identifiants. Une partie prenante
+ * Chantier BAO-12 — registre et carte influence × intérêt des parties prenantes : calcul pur, sur les éléments reçus.
+ * Registre et carte portent sur la même sélection : mêmes éléments, mêmes identifiants. Une partie prenante
  * sans influence ou sans intérêt (ou dont la valeur n'est plus une option) est listée à part, jamais placée au hasard.
  */
 import type { Item } from '../contracts/entities';

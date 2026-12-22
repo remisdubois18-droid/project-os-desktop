@@ -161,7 +161,7 @@ réussite), **Fiche projet** (identité, responsable, dates, objectifs, budget e
 actions), **Procès-verbal de recette** et **Bilan de projet** (objectifs, livrables, écarts, décisions, risques,
 enseignements, suites). Ils se relient par le nom : un emplacement qui porte le nom d’une donnée de la méthode
 (`nom`, `code`, `objectifs`, `date_debut`…) est relié seul ; responsable, dates, objectifs et budget n’existent que si la
-méthode a ces champs de projet, sinon le document généré indique « [Valeur absente : …] » : rien n’est inventé. Le
+méthode a ces champs de projet, sinon le document généré indique « À compléter : … » : rien n’est inventé. Le
 bilan est prérempli par la fiche projet et par les listes d’éléments terminés et ouverts ; le reste est à rédiger. Le
 procès-verbal fournit le modèle seulement : la **décision**, les **réserves**, les **signataires** et la **date de la
 décision** sont saisis par une personne (jamais préremplis) ; la préparation et le suivi de la recette sont l’objet de
@@ -209,7 +209,7 @@ source.
 Les trois livrables aboutissent sur les méthodes fournies. Un emplacement **sans aucune donnée de même nom** dans la méthode
 (les sections libres de la note de cadrage, la fenêtre ou le retour arrière du procès-verbal de mise en production, le
 responsable d’une méthode sans champ « chef de projet »…) est relié à **À rédiger dans le document** : il reste toujours
-vide à la génération, marqué au nom de sa section (« [Valeur absente : À rédiger — contexte] »), n’est jamais rempli par une
+vide à la génération, marqué au nom de sa section (« À rédiger : contexte »), n’est jamais rempli par une
 donnée du projet et n’est jamais comparé aux données (aucun écart) ; le compte rendu de génération nomme les **sections à
 rédiger** à part des valeurs vraiment absentes ; la notification de **Générer** et le Journal du document les comptent aussi à
 part (« 2 valeurs absentes signalées, 13 sections à rédiger »). Une liste sans type de même nom devient un **Tableau à remplir dans le
@@ -255,7 +255,10 @@ obligatoire. », un résumé nomme les champs et le curseur va au premier. Pour 
 « Non » (« Non » est une réponse). Si le serveur refuse malgré tout (valeur hors bornes, choix inconnu), son message
 s’affiche sous le champ et votre saisie est conservée. La régénération d’un document existant n’affiche aucun
 formulaire. Le document reçoit une référence et une **version 1**. Une valeur absente n’est **jamais inventée** : elle est signalée dans le compte rendu et marquée dans le fichier
-(« [Valeur absente : …] »).
+(« À compléter : responsable du projet », surligné en jaune dans un document texte). Remplacez ce texte par votre réponse, dans
+Project OS ou dans Word. Les documents produits avant la version 0.9.1 portent « [Valeur absente : …] » : ils se lisent et se
+complètent de la même façon. Si le modèle reprend des rubriques vides de la fiche projet, la fenêtre le dit avant la génération, avec un
+lien **Remplir la fiche projet**.
 
 ![Document généré](images/d02-document-genere.webp)
 
@@ -462,7 +465,7 @@ restent dans l’historique).
 - **Ouvrir un circuit de visa** : choisissez la version à viser (la version courante est proposée), les relecteurs et, si vous
   le voulez, une date souhaitée. Un relecteur est une personne dont vous écrivez le nom (collègue, prestataire, personne extérieure). Un document n’a qu’un circuit ouvert à la fois. Les relecteurs
   sont nommés à l’ouverture : pour en changer, retirez le circuit et ouvrez-en un autre.
-- **Inscrire un visa reçu** : aucun relecteur n’a de compte sur ce poste : chaque visa est un visa reçu, que vous inscrivez
+- **Inscrire un visa reçu** : chaque visa est un visa reçu, que vous inscrivez
   quand le relecteur vous l’a donné. Trois mots : **Favorable**, **Favorable avec réserves**, **Défavorable**. Un motif est
   obligatoire pour une réserve ou un refus (2 000 caractères au plus). Vous dites la **source** (courriel du…, papier signé, réunion du… ; 200 caractères au plus). L’encart écrit alors
   « Visa de X, inscrit par Y le …, source : … », jamais « posé par X ». **Date du visa reçu** : le jour où le visa a été

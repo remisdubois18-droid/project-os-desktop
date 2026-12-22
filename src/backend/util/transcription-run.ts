@@ -1,8 +1,6 @@
 /**
- * Suivi en mémoire de la transcription du poste (C2, UC-31) : une seule à la fois pour tout le poste, liée au compte et
- * à l'enregistrement. Écrit par le chemin du moteur (module `providers`), lu et annulé par le module `recordings` :
- * les modules ne s'importent pas entre eux (`lint:boundaries`), d'où ce petit fichier partagé. Rien n'est enregistré
- * sur le disque ; un redémarrage de l'application efface le suivi (le moteur est alors arrêté lui aussi).
+ * Suivi en mémoire de la transcription du poste (une seule à la fois) : écrit par le module `providers`, lu et annulé par
+ * `recordings`, qui ne s'importent pas entre eux. Rien n'est enregistré : un redémarrage l'efface, moteur compris.
  */
 import { PosError } from '../../core/contracts/errors';
 
@@ -32,7 +30,6 @@ export interface TranscriptionRun {
 }
 
 interface State {
-  accountId: string;
   recordingId: string;
   audioSeconds: number | null;
   startedAt: number;
@@ -48,7 +45,7 @@ let active: State | null = null;
 /** Parts de la barre : préparation 0, chargement 2, repérage 5, transcription de 5 à 100. */
 const PHASE_FLOOR: Record<'loading' | 'detecting' | 'transcribing', number> = { loading: 2, detecting: 5, transcribing: 5 };
 
-export function startTranscriptionRun(p: { accountId: string; recordingId: string; audioSeconds: number | null }): TranscriptionRun {
+export function startTranscriptionRun(p: { recordingId: string; audioSeconds: number | null }): TranscriptionRun {
   if (active) throw new PosError('CONFLICT', 'Une transcription est déjà en cours sur ce poste : elle se termine avant la suivante.');
   const st: State = { ...p, startedAt: Date.now(), phase: 'preparing', percent: 0, cancelRequested: false, stop: null, stopped: false };
   active = st;
@@ -80,10 +77,10 @@ export function startTranscriptionRun(p: { accountId: string; recordingId: strin
   };
 }
 
-/** Suivi de ce compte pour cet enregistrement ; `null` si rien ne tourne ou si c'est celui d'un autre. */
-export function readTranscriptionRun(accountId: string, recordingId: string): TranscriptionRunView | null {
+/** Suivi de cet enregistrement ; `null` si rien ne tourne ou si c'est celui d'un autre. */
+export function readTranscriptionRun(recordingId: string): TranscriptionRunView | null {
   const st = active;
-  if (!st || st.accountId !== accountId || st.recordingId !== recordingId) return null;
+  if (!st || st.recordingId !== recordingId) return null;
   return {
     recordingId: st.recordingId,
     phase: st.phase,
@@ -94,11 +91,11 @@ export function readTranscriptionRun(accountId: string, recordingId: string): Tr
   };
 }
 
-/** Demande l'arrêt : `false` si rien ne tourne ; `FORBIDDEN` si la transcription en cours n'est pas celle de ce compte et de cet enregistrement. */
-export function cancelTranscriptionRun(accountId: string, recordingId: string): boolean {
+/** Demande l'arrêt : `false` si rien ne tourne ; `FORBIDDEN` si la transcription en cours n'est pas celle de cet enregistrement. */
+export function cancelTranscriptionRun(recordingId: string): boolean {
   const st = active;
   if (!st) return false;
-  if (st.accountId !== accountId || st.recordingId !== recordingId) throw new PosError('FORBIDDEN', 'La transcription en cours n’est pas la vôtre : elle ne peut pas être annulée d’ici.');
+  if (st.recordingId !== recordingId) throw new PosError('FORBIDDEN', 'La transcription en cours est celle d’un autre enregistrement : annulez-la depuis sa réunion.');
   st.cancelRequested = true;
   st.phase = 'cancelling';
   if (st.stop && !st.stopped) {
@@ -108,7 +105,7 @@ export function cancelTranscriptionRun(accountId: string, recordingId: string): 
   return true;
 }
 
-/** Enregistrement et compte de la transcription en cours (nettoyage à l'ouverture : ne rien effacer pendant qu'elle tourne). */
-export function activeTranscriptionRun(): { accountId: string; recordingId: string } | null {
-  return active ? { accountId: active.accountId, recordingId: active.recordingId } : null;
+/** Enregistrement de la transcription en cours (nettoyage à l'ouverture : ne rien effacer pendant qu'elle tourne). */
+export function activeTranscriptionRun(): { recordingId: string } | null {
+  return active ? { recordingId: active.recordingId } : null;
 }

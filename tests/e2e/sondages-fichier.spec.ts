@@ -85,7 +85,7 @@ test('questionnaire exporté, réponse écrite sur un autre poste, importée ; s
 
   // 5. Sondage anonyme : le bloc « Réponse par fichier » n'existe pas (le bouton n'existe pas).
   const a = await api<SurveyLite>(org.page, 'survey.create', { projectId: org.projectId, mode: 'anonymous', questionnaire: { ...fromTemplate('vote'), title: 'Vote anonyme' } });
-  await api(org.page, 'survey.open', { id: a.id, rev: a.rev, station: a.station });
+  await api(org.page, 'survey.open', { id: a.id, rev: a.rev });
   await org.page.locator('[data-survey="liste"] button', { hasText: 'Vote anonyme' }).click();
   await expect(detail).toHaveAttribute('data-survey-mode', 'anonymous');
   await expect(detail.locator('[data-survey="fichier"]')).toHaveCount(0);

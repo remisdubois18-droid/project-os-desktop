@@ -15,6 +15,7 @@ import { computeCockpit } from '../../src/core/domain/cockpit';
 import { toIsoDate } from '../../src/core/domain/dates';
 import { formatMoney } from '../../src/core/finance/format';
 import { hybride_1_0_0 } from '../../src/core/methods/library';
+import { isMissingMarker } from '../../src/core/documents/missing-marker';
 import { readPart } from '../fixtures/documents/docx-builder';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -150,17 +151,14 @@ describe('BAO-13 étape 2 — bilan v2 généré par le propriétaire (mode indi
   }, 120_000);
 });
 
-/** Texte d'une cellule, ou `null` si elle porte « [Valeur absente : …] ». */
+/** Texte d'une cellule, ou `null` si elle porte « À compléter : … ». */
 function slotTextOrNull(xml: string, tag: string): string | null {
   const t = slotText(xml, tag.replace(/[[\].]/g, (c) => `\\${c}`));
-  return t.startsWith('[Valeur absente') ? null : t;
+  return isMissingMarker(t) ? null : t;
 }
 
-/** Phrase dite au seul compte qui génère (D4) : elle dit le droit du compte, jamais l'existence d'une ligne. */
-const PHRASE = 'Totaux du budget non repris : votre compte ne lit pas tout le budget du projet.';
-
 describe('BAO-13 étape 2 — budget non configuré (D-274, réponse 6)', () => {
-  it('budget non configuré dans la méthode : « Budget non configuré » pour qui lit le budget, jamais la phrase', async () => {
+  it('budget non configuré dans la méthode : « Budget non configuré »', async () => {
     env = testEnv();
     const app = env.makeApp();
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
@@ -172,9 +170,8 @@ describe('BAO-13 étape 2 — budget non configuré (D-274, réponse 6)', () => 
     await app.call('documents.setBindings', { versionId: t.versions[0]!.id, bindings });
     await app.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
     const g = await app.call('documents.generate', { projectId: p.id, templateId: t.id, title: 'Bilan' });
-    expect(slotText(readPart(g.version.absolutePath), 'totaux_du_budget')).toMatch(/^\[Valeur absente/);
+    expect(slotText(readPart(g.version.absolutePath), 'totaux_du_budget')).toMatch(/À compléter : totaux du budget$/);
     expect(g.report.missing.find((m) => m.slot === 'totaux_du_budget')?.reason).toBe('Budget non configuré dans la méthode du projet');
-    expect(g.report.notices ?? []).not.toContain(PHRASE);
   }, 120_000);
 });
 

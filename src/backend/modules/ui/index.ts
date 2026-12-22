@@ -1,11 +1,6 @@
 /**
- * Module backend « ui » — responsable : Chantier U — Ergonomie (décisions R-50, R-51 ; étude `docs/ergonomie/ADR-U1.md`).
- * Migrations : identifiants `ui.NNNN_nom`. Méthodes d'API : `ui.*` (contrat : src/core/contracts/api/ui.ts).
- * Préférences d'interface rattachées au compte, stockées dans l'espace ; jamais d'écriture dans les tables ni les
- * fichiers d'un autre module. **Déclaration limitée** (MC73-UA-1, choix réversible de la coordination) : tables propres
- * au poste (`ui_station_preferences`, `ui_meta`, vidées à `sync.join`) et aucune méthode captée ; **aucune table
- * répliquée** tant que K n'a pas donné son accord écrit sur l'ADR-U1 §4.1 à §5 (MC71-UC-4) : préférences et modèles
- * d'équipe ne sont donc pas encore synchronisés entre postes.
+ * Module backend « ui » (R-50, R-51 ; `docs/ergonomie/ADR-U1.md`) : préférences d'interface gardées dans l'espace, et saisies mises
+ * à l'abri avant le verrouillage.
  */
 import type { UiApi } from '../../../core/contracts/api';
 import type { Migration } from '../../db/migrations';
@@ -93,14 +88,25 @@ export const uiMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'ui.0005_drop_team_tables',
+    description: 'Constat RCD-11 (audit du 21/12/2026) : trois tables du mode équipe que plus rien ne lit ni n’écrit',
+    up(db) {
+      db.exec(`
+        DROP TABLE ui_team_templates;
+        DROP TABLE ui_station_preferences;
+        DROP TABLE ui_meta;
+      `);
+    },
+  },
 ];
 
 export const uiModule: BackendModule = {
   id: 'ui',
   migrations: uiMigrations,
-  replication: { stationTables: ['ui_station_preferences', 'ui_meta', 'ui_unsaved_copies'], uncapturedMethods: ['ui.*'] },
-  // CORR-UI-PORTEE (D-114) : les préférences d'un compte ne sont servies qu'à ce compte ; la ligne `local` à personne.
-  tableScopes: { ui_preferences: { kind: 'account', column: 'account_key', noAccountValues: ['local'] } },
+  replication: { stationTables: ['ui_unsaved_copies'] },
+  // CORR-UI-PORTEE (D-114) : les préférences n'appartiennent à aucun projet et n'entrent dans aucun fichier de projet.
+  tableScopes: { ui_preferences: { kind: 'account', column: 'account_key' } },
   /** Effacement définitif d'un projet (D-379) : ses saisies mises à l'abri partent avec lui. */
   purgeProjectData: (session, projectId) => session.db.run('DELETE FROM ui_unsaved_copies WHERE project_id = ?', projectId).changes,
   createHandlers: (ctx): Handlers<keyof UiApi & string> => {
@@ -112,17 +118,12 @@ export const uiModule: BackendModule = {
       'ui.getPreferences': () => svc().getPreferences(),
       'ui.setPreferences': (p) => svc().setPreferences(p.scope, p.data),
       'ui.resetPreferences': (p) => svc().resetPreferences(p.scope),
-      'ui.adoptTemplate': (p) => svc().adoptTemplate(p.from),
-      'ui.listTemplates': () => svc().listTemplates(),
-      'ui.setStationPreferences': (p) => svc().setStationPreferences(p.scope, p.data),
-      'ui.publishTeamTemplate': (p) => svc().publishTeamTemplate(p),
       'ui.keepUnsaved': (p) => keepUnsaved(ctx.requireSession(), station(), p),
       'ui.unsaved': () => unsavedCopies(ctx.requireSession(), station()),
       'ui.unsavedWaiting': () => unsavedWaiting(ctx.requireSession(), station()),
       'ui.claimUnsaved': (p) => claimUnsaved(ctx.requireSession(), station(), p.id),
       'ui.readOtherUnsaved': (p) => readOtherUnsaved(ctx.requireSession(), p.id),
       'ui.discardUnsaved': (p) => discardUnsaved(ctx.requireSession(), p.id, p.confirmedOther === true),
-      'ui.retireTeamTemplate': (p) => svc().retireTeamTemplate(p),
     };
   },
 };

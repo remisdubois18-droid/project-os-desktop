@@ -56,7 +56,7 @@ test('atelier-exigence : depuis la synthèse d’un sondage, proposer une exigen
   const meetingId = m.meeting.id;
   await api(page, 'meetings.addParticipant', { meetingId, name: 'Marie Martin', attendance: 'present' });
   const draft = await api<SurveyLite>(page, 'survey.create', { projectId, mode: 'anonymous', questionnaire: { ...fromTemplate('satisfaction'), title: 'Besoins exprimés' }, meetingId });
-  const opened = await api<SurveyLite>(page, 'survey.open', { id: draft.id, rev: draft.rev, station: draft.station });
+  const opened = await api<SurveyLite>(page, 'survey.open', { id: draft.id, rev: draft.rev });
   for (let i = 0; i < 6; i++) await api(page, 'survey.castBallot', { id: draft.id, answers: { note: (i % 5) + 1, duree: i % 2 === 0, commentaire: i === 2 ? REPERE : `Avis ${i}` } });
   await api(page, 'survey.close', { id: draft.id, rev: opened.rev });
 

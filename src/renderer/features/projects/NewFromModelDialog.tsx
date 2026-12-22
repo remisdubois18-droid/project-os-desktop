@@ -116,7 +116,7 @@ export function NewFromModelDialog({ projects, onClose, onOpen }: { projects: re
                 <Button size="sm" onClick={() => void afterListChange(setModelArchived(m.id, true))} data-testid={`from-model-archive-${m.id}`}>{FROM_MODEL_ARCHIVE}</Button>
               </div>
             ))}
-            {models.available && <p className="small muted" data-testid="from-model-stays">{FROM_MODEL_STAYS_HERE}</p>}
+            {models.ready && <p className="small muted" data-testid="from-model-stays">{FROM_MODEL_STAYS_HERE}</p>}
             <details data-testid="from-model-archived">
               <summary>{FROM_MODEL_ARCHIVED}</summary>
               {models.archived.length === 0 ? <p className="small muted">{FROM_MODEL_NO_ARCHIVED}</p> : (

@@ -364,6 +364,9 @@ const INTEGRATED: Record<string, string> = {
   'ui.0003_unsaved_author': '8f4fd8cc50e898a1511afd09e5f9ee096f70769011dd817943d0fdda2111a7f4',
   // V-13 (même vérification) : fiche où la saisie était en cours (ajout seul).
   'ui.0004_unsaved_about': '9eaa877fc5643d50ce00eb1b105fe704586df377384657d68b0a1601418efe73',
+  // RCD-11 (même audit) : trois tables du mode équipe et la colonne de compte des personnes, que plus rien ne lisait.
+  'ui.0005_drop_team_tables': 'a2eb5890fdc1e45334dca0ad0ef206ff0bf57604dfb0e4ee2628c489757270bf',
+  'people.0006_drop_account': '3e82d6c6fd186e0552fd2ee55c6b70f60f4b327e51232b446491af73df413a7e',
   // Mandat D-288, vague 9 (CH-370, rd-4g) : colonne `partial_until_ms` (ajout seul), recalée par la coordination à l'intégration.
   'recordings.0012_partial': 'd8251dea73394acba4c64580c4890c19c7c57ce6076b2e0ed599cfd9d51eccab',
   // BAO-4 (2026-11-19, D-259) : temps passés et reste à faire réestimé, deux tables propres au poste créées vides (DDL seul).
@@ -433,6 +436,8 @@ const INTEGRATED: Record<string, string> = {
   // D-485 : fichiers suivis, déplacements, retraits et trace d'une sauvegarde ; tables créées vides, aucune lecture.
   'projectfolder.0002_files': 'f11f5e52b7be4cc510752ebe6f9782a3bfabf86b80d91fa4072eb5369d44c9d8',
   'projectfolder.0003_minutes': '9aa18eb2317aedfee56542f173783d3a8dd9cff68c3225c290c1ddfd8be1e2fd',
+  // D-485 : clé du dossier de chaque projet et empreintes de signature de l'espace ; tables créées vides, aucune lecture.
+  'projectcopy.0001_keys': '14ee963e0c91e51524009a971ffc0d51b03f0dedbb5703ea3c583dac73021d05',
 };
 
 /**

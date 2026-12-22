@@ -39,7 +39,6 @@ beforeEach(async () => {
     defaultUserName: 'Testeur',
     clock: () => new Date('2026-10-01T09:00:00Z'),
     secrets: new MemorySecretStore(),
-    codeRequirement: 'off',
   });
   await app.call('workspace.create', { directory: join(root, 'ws', 'espace'), name: 'WS' });
   projectId = (await app.call('projects.create', { name: 'Refonte', methodKey: 'builtin.simple' })).id;
@@ -192,9 +191,5 @@ describe('reprise dans le compte rendu par un geste', () => {
     expect((await app.call('meetings.get', { meetingId })).minutesDraft!.sourceChanged).toBe(false);
     const v1 = await app.call('meetings.publishMinutes', { meetingId });
     expect(v1.sections.find((s) => s.key === '_resume_ia')!.body).toContain('non officiel');
-    // Le résumé repris n'est pas remis à un invité avec le brouillon (copie de lecture).
-    const doc = await import('../../src/backend/modules/meetings/service').then((m) => new m.MeetingService(app.currentSession!).guestDocument(meetingId));
-    expect(doc!.minutesDraft).toBeNull();
-    expect(doc!.minutesVersions).toHaveLength(1);
   });
 });

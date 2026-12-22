@@ -182,16 +182,15 @@ export class ConnectorService extends ConnectorSettings {
       // 3, défaut 2) : seules les données lues y entrent.
       const cutWarning = isSrc && reading && reading.cut > 0 ? `Source : ${plural(reading.cut, 'valeur de plus de', 'valeurs de plus de')} ${formatCount(SOURCE_CELL_MAX)} caractères ${reading.cut > 1 ? 'coupées' : 'coupée'} à la lecture ; une modification au-delà de cette longueur n’est pas vue.` : null;
       if (cutWarning) warnings.push(cutWarning);
-      // Décision d'accès des écritures (D3-3, P31-15) : la simulation des écritures du noyau, au nom du compte de
-      // l'opération, présente chaque refus sur sa ligne ; une ligne refusée n'est ni appliquée ni réécrite.
-      // CF-E1a (R5 borné) : une seule simulation des écritures du noyau (refus d'accès, références obtenues par les
-      // créations) ; le contrôle des créations (R5) puis R4 sont calculés ensuite, sans réécrire en base.
+      // Les écritures du noyau sont simulées une seule fois : chaque refus (projet prêté, copie rendue) se montre sur sa
+      // ligne, qui n'est ni appliquée ni réécrite ; les références obtenues par les créations servent aux contrôles R5
+      // puis R4, sans réécrire en base.
       const made = new Map<string, string>();
       const refused = this.refusals(conn, project, type, rows, writer, made);
       let touched = false;
       for (const row of rows) {
         let why = refused.get(row.id);
-        if (why) why = `Écriture refusée pour le compte « ${writer.accountName} » : ${why}`;
+        if (why) why = `Écriture refusée : ${why}`;
         if (!why) continue;
         touched = true;
         row.errors.push(why);
@@ -520,7 +519,7 @@ export class ConnectorService extends ConnectorSettings {
     let remoteCopy: string | null = null;
     const account = this.writeAccount(a.conn, io.mode);
     try {
-      // Écritures au nom du compte de l'opération (D3-3) : un refus imprévu à l'analyse garde son code FORBIDDEN.
+      // Un refus imprévu à l'analyse (projet prêté depuis, copie rendue) garde son code FORBIDDEN.
       this.s.runServiceOperation({ kind: 'connector', operationId: syncId, ...account }, () => this.s.tx(() => {
         const rows = a.sheet ? this.applySheet(a, syncId) : this.applyCalendar(a, syncId);
         // CF-E1a (R6, contrôle final) : l'application n'écrit jamais une référence déjà portée par une autre ligne du fichier.
@@ -729,9 +728,9 @@ export class ConnectorService extends ConnectorSettings {
   }
 
   /**
-   * Simulation des écritures d'une synchronisation, au nom du compte de l'opération, dans une transaction annulée
-   * (P31-15) : un point de reprise isole chaque ligne ; seuls les refus (`FORBIDDEN` : garde du projet prêté ou de la copie
-   * rendue, lecture seule) sont rendus (les autres erreurs restent celles de l'application).
+   * Simulation des écritures d'une synchronisation, dans une transaction annulée : un point de reprise isole chaque ligne.
+   * Seuls les refus (`FORBIDDEN` : projet prêté, copie rendue, lecture seule) sont rendus ; les autres erreurs restent
+   * celles de l'application.
    */
   private refusals(conn: ConnectionRow, project: Project, type: ObjectTypeDef, rows: PlannedSheetRow[], account: WriteAccount, made?: Map<string, string>): Map<string, string> {
     const out = new Map<string, string>();

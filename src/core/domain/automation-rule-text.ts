@@ -1,10 +1,6 @@
 /**
- * Mots des règles automatiques (T12a, UC-37) : phrases « Quand… alors… » et listes fermées des résumés du Journal et des raisons de saut.
- * **Aucun résumé du Journal ne contient de titre, de nom (carte, colonne, étiquette, règle) ni de nombre** (leçon 1 : le résumé est cité par
- * le portefeuille et l'historique à des comptes qui ne lisent pas l'objet). Le nom d'une colonne ou d'une étiquette ne paraît que dans la
- * phrase de la règle, lue dans la fenêtre « Règles automatiques » par qui lit les règles. Les noms passent par la coupe du noyau
- * (`cutColumnName`) — jamais un second découpage.
- * Mots simples : pas « déclencheur », « événement », « workflow ».
+ * Mots des règles automatiques (T12a, UC-37) : phrases « Quand… alors… », résumés du Journal et raisons de saut. Un résumé du
+ * Journal ne cite ni titre, ni nom, ni nombre : il est repris hors du projet. Les noms sont coupés par `cutColumnName`.
  */
 import { cutColumnName } from './board';
 import type { RuleAction, RuleCondition, RuleSpec, RuleTrigger, SkipReason } from './automation-rules';
@@ -18,14 +14,14 @@ export const RULE_SUMMARY = {
   archived: 'Règle automatique mise de côté',
   restored: 'Règle automatique remise en service',
   fired: 'Une règle automatique a agi sur cette carte',
-  /** Ligne de la règle (lue par qui lit le projet entier) : le nom de la règle est dans la clé lisible `Règle` de `data`. */
+  /** Ligne de la règle : son nom est dans la clé lisible `Règle` de `data`. */
   applied: 'Une règle automatique a été appliquée',
   skippedRule: 'Une règle automatique n’a pas pu être appliquée',
   cap: 'Plafond de règles atteint',
   capSet: 'Plafond des règles réglé',
 } as const;
 
-/** Raisons de saut : liste fermée. */
+/** Raisons de saut : liste fermée. La clé `rights` est enregistrée dans `rule_runs.reason` : elle ne se renomme pas. */
 export const SKIP_TEXT: Record<SkipReason, string> = {
   rights: 'la modification a été refusée',
   cardGone: 'la carte n’existe plus',

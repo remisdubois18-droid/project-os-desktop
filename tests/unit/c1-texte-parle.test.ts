@@ -20,7 +20,7 @@ import {
 } from '../../src/core/meetings/spoken';
 
 const hash = (t: string) => createHash('sha256').update(t).digest('hex');
-const part = (name: string, attendance: 'present' | 'absent' = 'present') => ({ id: name, meetingId: 'm', name, role: null, attendance, position: 0, member: false, accountId: null });
+const part = (name: string, attendance: 'present' | 'absent' = 'present') => ({ id: name, meetingId: 'm', name, role: null, attendance, position: 0 });
 const point = (position: number, title: string, notes = '') => ({ id: title, meetingId: 'm', position, title, itemId: null, notes, uncertain: false, updatedAt: '', updatedBy: '' });
 const input = (): MinutesInput =>
   ({

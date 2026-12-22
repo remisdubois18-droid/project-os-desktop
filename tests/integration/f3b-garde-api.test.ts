@@ -112,22 +112,6 @@ describe('F3B — garde de service', () => {
     expect(err.details).toMatchObject({ reason: REASON, counterpartName: 'Léa' });
   });
 
-  it('l’accord s’éteint si le compte du poste change', async () => {
-    kit = await relayKit();
-    await give();
-    await confirmFor(await fail(edit('a')));
-    await edit('Même compte');
-    const session = kit.paul.app.requireSession();
-    const saved = session.actor;
-    session.actor = { id: 'autre-compte', name: 'Autre' } as never;
-    try {
-      const err = await fail(edit('Autre compte'));
-      expect(err.details.reason).toBe(REASON);
-    } finally {
-      session.actor = saved;
-    }
-  });
-
   it('l’accord s’éteint quand l’état du projet change (suppression), et une écriture de fond reste refusée pendant l’accord', async () => {
     kit = await relayKit();
     await give();

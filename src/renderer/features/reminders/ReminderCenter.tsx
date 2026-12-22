@@ -301,7 +301,7 @@ export function ReminderCenter() {
     setActivityError(null);
     call('activity.markSeen', { seq }).then(
       (m) => {
-        setActivity((a) => (a ? { ...a, mark: m.seq, markAvailable: m.available } : a));
+        setActivity((a) => (a ? { ...a, mark: m.seq, markAvailable: true } : a));
         setActivityBusy(false);
       },
       (e) => {

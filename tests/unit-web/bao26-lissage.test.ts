@@ -10,7 +10,7 @@ import type { Item } from '../../src/core/contracts/entities';
 import { calendarFor } from '../../src/core/domain/workcal-resolve';
 import type { LevelProposal } from '../../src/core/leveling/leveling';
 import { simpleMethod_1_3_0 as def } from '../../src/core/methods/builtin';
-import { LEVEL_STARTED_NOTE, LEVEL_TEAM_MENTION } from '../../src/core/leveling/messages';
+import { LEVEL_STARTED_NOTE } from '../../src/core/leveling/messages';
 import { applied, readOnlySentence } from '../../src/renderer/features/complements/leveling-messages';
 import { LevelingProposals } from '../../src/renderer/features/complements/LevelingProposals';
 import { levelingWrites } from '../../src/renderer/features/complements/leveling-writes';
@@ -30,7 +30,6 @@ const proposal = (ref: string, days: number, before: [string, string], after: [s
   period: '2027-03-01',
   reason: '',
   followers,
-  mention: null,
   started: false,
 });
 
@@ -38,7 +37,7 @@ describe('écritures d’un lissage', () => {
   const items = new Map([item('A-1', '2027-03-01', '2027-03-03'), item('A-2', '2027-03-04', '2027-03-04'), item('A-3', '2027-03-01', '2027-03-05')].map((i) => [i.id, i]));
   const current = (id: string) => items.get(id);
   const p1 = proposal('A-1', 5, ['2027-03-01', '2027-03-03'], ['2027-03-08', '2027-03-10'], [
-    { id: 'id-A-2', ref: 'A-2', title: 'A-2', days: 5, before: { start: '2027-03-04', end: '2027-03-04' }, after: { start: '2027-03-11', end: '2027-03-11' }, mention: null },
+    { id: 'id-A-2', ref: 'A-2', title: 'A-2', days: 5, before: { start: '2027-03-04', end: '2027-03-04' }, after: { start: '2027-03-11', end: '2027-03-11' } },
   ]);
   const p3 = proposal('A-3', 3, ['2027-03-01', '2027-03-05'], ['2027-03-04', '2027-03-10']);
 
@@ -88,17 +87,9 @@ describe('propositions à l’écran (m4) : rien sur une copie ou un projet clos
     expect(html).toContain('type="checkbox"');
     expect(html).toContain('Appliquer les propositions cochées');
   });
-  it('la ligne d’une commencée le dit ; la mention des jours de l’équipe est sur la ligne (élément et suivante)', () => {
-    const p = { ...proposal('A-1', 2, ['2027-03-02', '2027-03-12'], ['2027-03-04', '2027-03-16']), started: true, mention: LEVEL_TEAM_MENTION };
-    const html = render(true, { ...result, proposals: [p] });
-    expect(html).toContain(LEVEL_STARTED_NOTE);
-    expect(html).toContain(LEVEL_TEAM_MENTION);
-    const f = proposal('A-1', 5, ['2027-03-01', '2027-03-03'], ['2027-03-08', '2027-03-10'], [
-      { id: 'id-A-2', ref: 'A-2', title: 'A-2', days: 5, before: { start: '2027-03-04', end: '2027-03-04' }, after: { start: '2027-03-11', end: '2027-03-11' }, mention: LEVEL_TEAM_MENTION },
-    ]);
-    const html2 = render(true, { ...result, proposals: [f] });
-    expect(html2).toContain(`A-2 : ${LEVEL_TEAM_MENTION}`);
-    expect(render(true)).not.toContain(LEVEL_TEAM_MENTION);
+  it('la ligne d’une commencée le dit', () => {
+    const p = { ...proposal('A-1', 2, ['2027-03-02', '2027-03-12'], ['2027-03-04', '2027-03-16']), started: true };
+    expect(render(true, { ...result, proposals: [p] })).toContain(LEVEL_STARTED_NOTE);
     expect(render(true)).not.toContain('Déjà commencée');
   });
 });

@@ -19,13 +19,19 @@ for essai in 1 2 3; do
 done
 rustc_bin="$(rustup which --toolchain "$toolchain" rustc)"
 cargo_bin="$(rustup which --toolchain "$toolchain" cargo)"
-node scripts/one/build.mjs --cargo "$cargo_bin" --rustc "$rustc_bin"
+# Dossier de construction gardé : le binaire d'essai du même lecteur, à plafonds réduits, en est tiré quand la tâche le demande
+# (PREPARER_ONE_ESSAI=1, EFC-04). Jamais livré ; ses essais le trouvent par PROJECT_OS_ONE_TEST_BINARY.
+one_travail="$(mktemp -d)"
+node scripts/one/build.mjs --work "$one_travail" --cargo "$cargo_bin" --rustc "$rustc_bin"
+if [ "${PREPARER_ONE_ESSAI:-}" = 1 ]; then
+  node scripts/one/test-native.mjs --work "$one_travail" --stage build --cargo "$cargo_bin" --rustc "$rustc_bin"
+  if [ -n "${GITHUB_ENV:-}" ]; then echo "PROJECT_OS_ONE_TEST_BINARY=$one_travail/target-test/release/project-os-one" >> "$GITHUB_ENV"; fi
+fi
 node scripts/one/prepare-wasm.mjs --rustc "$rustc_bin"
 node scripts/one/build.mjs --target wasm --cargo "$cargo_bin" --rustc "$rustc_bin"
 
-# Lecteur Access (D-341 : exigé dans le paquet Windows) : compilé avec le JDK 21 de l'image du runner, sans télécharger
-# le runtime Java livré (≈ 400 Mo d'archives) ; les essais du runtime livré s'ignorent ici avec leur motif, comptés par le
-# plafond des essais ignorés (scripts/ci/plafond-essais-ignores.json) : un lecteur Access non préparé y dépasse et échoue.
+# Lecteur Access (D-341 : exigé dans le paquet Windows) : compilé avec le JDK 21 de l'image du runner. Un lecteur Access non
+# préparé dépasse le plafond des essais ignorés (scripts/ci/plafond-essais-ignores.json) et échoue.
 if [ -n "${JAVA_HOME_21_X64:-}" ]; then
   PROJECT_OS_BUILD_JAVA="$JAVA_HOME_21_X64/bin/java" node scripts/prepare-access.mjs \
     || echo "Lecteur Access non préparé (Maven Central indisponible ?) : ses essais s'ignorent, et le plafond des essais ignorés échouera."
@@ -50,3 +56,13 @@ for essai in 1 2 3; do
   if [ "$essai" = 3 ]; then echo "Lecteur .mpp non préparé après trois essais : ses essais exigés échoueront."; break; fi
   sleep $((30 * essai))
 done
+
+# Java livré (EFC-04) : le vrai runtime réduit, fabriqué comme pour l'installateur (JDK épinglé, environ 200 Mo). Seule la suite
+# complète a ses essais : préparé à sa demande (PREPARER_JAVA_LIVRE=1) et exigé par elle (PROJECT_OS_REQUIRE_JAVA=1).
+if [ "${PREPARER_JAVA_LIVRE:-}" = 1 ]; then
+  for essai in 1 2 3; do
+    if timeout 300 node scripts/prepare-java.mjs --target linux-x64; then break; fi
+    if [ "$essai" = 3 ]; then echo "Java livré non préparé après trois essais : ses essais exigés échoueront."; break; fi
+    sleep $((10 * essai))
+  done
+fi

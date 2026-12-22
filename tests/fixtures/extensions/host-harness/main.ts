@@ -23,8 +23,10 @@ import { runScheduledTick } from '../../../../src/backend/modules/extensions/sch
 import { PosError } from '../../../../src/core/contracts/errors';
 import { codeExtensionsDisabledMessage } from '../../../../src/core/extensions/platform';
 import { createExtensionHost } from '../../../../src/main/extension-host';
+import { bootstrapUrl } from '../../../../src/main/extension-host/sandbox-page';
 import { createHash, createPublicKey } from 'node:crypto';
 import { buildCodeExtension, publisherKey } from '../builder';
+import { attempt, hosts, probe } from '../../../e2e/helpers/tentative-webrtc';
 
 const root = process.env.POS_HARNESS_ROOT!;
 const securityDir = process.env.POS_HARNESS_SECURITY!;
@@ -366,6 +368,45 @@ async function main(): Promise<Record<string, unknown>> {
     (e: Error) => `refus : ${e.message}`,
   );
   const sessionBlocked = host.blockedTotal() - before;
+  // SAP-10, V-21 : WebRTC dans la page des extensions. Le code n'y a pas accès (Worker sans cette API) ; rien ne doit sortir
+  // quand même. `temoin` : session ordinaire, la sonde reçoit la tentative. `session` : fenêtre du harnais dans la session
+  // isolée (coupe TCP ; UDP est coupé par un réglage de chaque fenêtre). `fenetre` : la vraie fenêtre de l'hôte pendant une
+  // exécution, `null` si l'exécution n'a pas pu commencer (pas de bac à sable).
+  const webrtc = await (async () => {
+    const sonde = await probe();
+    const count = async (win: BrowserWindow) => {
+      Object.assign(sonde.counts, { tcp: 0, udp: 0 });
+      const started = await Promise.race([
+        win.webContents.executeJavaScript(attempt(sonde.port, false)).then((n: unknown) => Number(n), () => null),
+        new Promise<null>((resolve) => win.once('closed', () => resolve(null))),
+      ]);
+      const counts = { ...sonde.counts };
+      if (!win.isDestroyed()) win.destroy();
+      // Derniers envois écoulés avant la mesure suivante.
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return started === null ? null : { started, ...counts };
+    };
+    const own = async (webPreferences: Electron.WebPreferences, url: string) => {
+      const win = new BrowserWindow({ show: false, webPreferences: { contextIsolation: true, sandbox: true, ...webPreferences } });
+      await win.loadURL(url);
+      return count(win);
+    };
+    const temoin = await own({ partition: 'temoin-reseau' }, 'data:text/html,<body>temoin</body>');
+    const isolee = await own({ session: ses }, bootstrapUrl());
+
+    const id = 'essai.webrtc';
+    const path = buildCodeExtension(join(root, 'webrtc.posext'), "await new Promise((r) => setTimeout(r, 8000));\nreturn 'terminée';\n", { id, name: 'Essai WebRTC', sign: { key, publisher: 'Éditeur de test' } });
+    const inspection = await backend.call('extensions.inspect', { path });
+    await backend.call('extensions.install', { path, checksum: inspection.checksum, grants: [{ permission: 'data.read', scope: { kind: 'type', typeKey: 'action', projectId } }] });
+    const opened = new Promise<BrowserWindow>((resolve) => app.once('browser-window-created', (_e, w) => resolve(w)));
+    const running = backend.call('extensions.run', { id }).then(() => null, () => null);
+    const win = await Promise.race([opened, running]);
+    if (win && !win.isDestroyed()) await new Promise<void>((resolve) => { win.webContents.once('did-finish-load', () => resolve()); win.once('closed', () => resolve()); });
+    const fenetre = win && !win.isDestroyed() ? await count(win) : null;
+    await running;
+    await sonde.close();
+    return { attendus: hosts().length, temoin, session: isolee, fenetre };
+  })();
   // Transmission par l'hôte réel du nombre de requêtes coupées (X4-3, MC12-N-2) : pendant une exécution, le harnais
   // émet une requête au nom de la fenêtre isolée (aucune requête du code n'atteint la session : API retirées, politique
   // de contenu) ; la session la coupe, l'hôte la compte pour cette fenêtre et la remet avec l'issue ; le journal de
@@ -418,6 +459,7 @@ async function main(): Promise<Record<string, unknown>> {
     panel,
     sessionFetch,
     sessionBlocked,
+    webrtc,
     transmission,
     blockedTotal: host.blockedTotal(),
   };

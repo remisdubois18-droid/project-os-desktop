@@ -1,27 +1,12 @@
 /**
- * Lot de contrat K-14 et C5 (coordination, 2026-10-02 ; `docs/CONTRACTS.md` §9) — partie C5 : références de fichier
- * capturables (`FileRef`, `FILE_REF_PARAM`, `fileRefsOf`), magasin réservé (`CONTENTS_DIR`), `ModuleContext.files`
- * branché (K-21 : port délégué au magasin de l'espace ouvert), et contrôle statique des déclarations `managedFiles`, `sharedContent`, `stationFileDirs`,
- * `stationEventKinds` de tous les modules (vide aujourd'hui, actif dès qu'un module déclare).
+ * Références de fichier (`FileRef`), magasin réservé (`CONTENTS_DIR`), `ModuleContext.files` (port délégué au magasin de
+ * l'espace ouvert), et contrôle statique des déclarations `managedFiles`, `stationFileDirs` et `stationEventKinds`.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
-import {
-  FILE_REF_PARAM,
-  LOCAL_PATH_PARAM,
-  SECRET_PARAM,
-  containsBinary,
-  fileRefSchema,
-  fileRefsOf,
-  isFileRef,
-  isSafeFileRefName,
-  localPathKeys,
-  withoutInvisibleChars,
-  matchesMethodPattern,
-  type FileRef,
-} from '../../src/core/contracts/capture';
+import { fileRefSchema, isSafeFileRefName, withoutInvisibleChars, type FileRef } from '../../src/core/contracts/capture';
 import { SqliteDb } from '../../src/backend/db/sqlite';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
@@ -39,17 +24,7 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 const SHA = 'a'.repeat(64);
 const REF: FileRef = { sha256: SHA, size: 12, fileName: 'compte-rendu.docx', mediaType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
 
-describe('C5 : référence de fichier capturable', () => {
-  it('FILE_REF_PARAM : `fileRef`, `fileRefs`, `…FileRef`, `…FileRefs` ; jamais un chemin ni un autre nom', () => {
-    for (const k of ['fileRef', 'fileRefs', 'attachmentFileRef', 'attachmentFileRefs']) expect(FILE_REF_PARAM.test(k), k).toBe(true);
-    for (const k of ['ref', 'file', 'fileReference', 'fileRefPath', 'sourcePath', 'path', 'fileName', 'filerefs', 'myfileRef']) expect(FILE_REF_PARAM.test(k), k).toBe(false);
-    // Aucun nom de référence n'est pris pour un chemin local ni pour un secret (règles de premier niveau voisines).
-    for (const k of ['fileRef', 'fileRefs', 'attachmentFileRef', 'attachmentFileRefs']) {
-      expect(LOCAL_PATH_PARAM.test(k), k).toBe(false);
-      expect(SECRET_PARAM.test(k), k).toBe(false);
-    }
-  });
-
+describe('référence de fichier', () => {
   it('fileRefSchema : empreinte, taille, nom sans dossier, type facultatif ; objet strict', () => {
     expect(fileRefSchema.safeParse(REF).success).toBe(true);
     expect(fileRefSchema.safeParse({ sha256: SHA, size: 0, fileName: 'vide.txt' }).success).toBe(true);
@@ -70,11 +45,9 @@ describe('C5 : référence de fichier capturable', () => {
       '/tmp/fichier.docx',
     ];
     for (const b of bad) expect(fileRefSchema.safeParse(b).success, JSON.stringify(b)).toBe(false);
-    expect(isFileRef(REF)).toBe(true);
-    expect(isFileRef({ ...REF, size: -1 })).toBe(false);
   });
 
-  it('nom affiché venu d’un autre poste (K14L-6) : portable, sans caractère interdit, de contrôle ni de sens d’écriture', () => {
+  it('nom affiché (K14L-6) : portable, sans caractère interdit, de contrôle ni de sens d’écriture', () => {
     for (const n of ['compte-rendu.docx', 'Réunion du 2 octobre (v2).pdf', 'CONSOLE.txt', 'nul-x.txt', '.contents', 'a b.txt', 'été_2026.odt'])
       expect(isSafeFileRefName(n), n).toBe(true);
     const refused = [
@@ -122,62 +95,12 @@ describe('C5 : référence de fichier capturable', () => {
     for (const n of ['coo\u00adpération.pdf', '\ufe0fx\u200d.txt', 'a\u180bb', '\u2764\ufe0f\u2764\ufe0f.txt'])
       expect(isSafeFileRefName(withoutInvisibleChars(n)), JSON.stringify(n)).toBe(true);
   });
-
-  it('fileRefsOf : premier niveau seulement, références et listes, valeurs non conformes écartées', () => {
-    const other: FileRef = { sha256: 'b'.repeat(64), size: 3, fileName: 'b.pdf' };
-    expect(fileRefsOf({ fileRef: REF, attachmentFileRefs: [other, { nope: 1 }], title: 'x' })).toEqual([REF, other]);
-    expect(fileRefsOf({ nested: { fileRef: REF }, list: [{ fileRef: REF }] })).toEqual([]);
-    expect(fileRefsOf({ fileRef: '/tmp/x.docx', fileRefs: 'x' })).toEqual([]);
-    for (const p of [undefined, null, 'x', 3, [REF], [{ fileRef: REF }]]) expect(fileRefsOf(p), String(p)).toEqual([]);
-  });
-
-  it('un FileRef de premier niveau n’est ni un octet ni un chemin local ; un chemin local reste reconnu (capture retirée, D-428 lot 3)', () => {
-    expect(containsBinary(REF)).toBe(false);
-    expect(localPathKeys({ fileRef: REF, attachmentFileRefs: [REF] })).toEqual([]);
-    expect(localPathKeys({ sourcePath: '/tmp/x.docx' })).toEqual(['sourcePath']);
-    expect(containsBinary({ bytes: new Uint8Array([1]) })).toBe(true);
-  });
 });
 
 /* ------------------------------------------------------------------ Contrôle statique des contrats d'API */
 
-/** Chemins de toutes les clés des paramètres d'une méthode, en profondeur (`a.b`, `a[].b`, `a{}.b`). */
-function deepKeys(schema: unknown, path = '', out: string[] = [], depth = 0): string[] {
-  const def = (schema as { _zod?: { def?: Record<string, unknown> } } | undefined)?._zod?.def;
-  if (!def || depth > 12) return out;
-  const next = (s: unknown, p: string) => deepKeys(s, p, out, depth + 1);
-  switch (def.type) {
-    case 'object':
-      for (const [k, v] of Object.entries((def.shape as Record<string, unknown>) ?? {})) {
-        const p = path ? `${path}.${k}` : k;
-        out.push(p);
-        next(v, p);
-      }
-      break;
-    case 'array':
-      next(def.element, `${path}[]`);
-      break;
-    case 'union':
-      for (const o of (def.options as unknown[]) ?? []) next(o, path);
-      break;
-    case 'record':
-      next(def.valueType, `${path}{}`);
-      break;
-    case 'pipe':
-      next(def.in, path);
-      break;
-    case 'intersection':
-      next(def.left, path);
-      next(def.right, path);
-      break;
-    case 'lazy':
-      next((def.getter as () => unknown)(), path);
-      break;
-    default:
-      if (def.innerType) next(def.innerType, path);
-  }
-  return out;
-}
+/** Noms de paramètres qui portent une référence de fichier (`fileRef`, `…FileRefs`). */
+const FILE_REF_PARAM = /^fileRefs?$|FileRefs?$/;
 
 /** Schéma d'objet de premier niveau d'une méthode (options et valeurs par défaut retirées). */
 function topShape(schema: unknown): Record<string, { safeParse(v: unknown): { success: boolean } }> {
@@ -200,39 +123,24 @@ function fileRefIssues(schemas: Record<string, unknown>): string[] {
       if (!ok) issues.push(`${method}.${key} : n'accepte pas une référence valable`);
       if (sub.safeParse(plural ? ['/tmp/x'] : '/tmp/x').success) issues.push(`${method}.${key} : accepte un chemin`);
     }
-    const keys = deepKeys(schema);
-    for (const k of keys) {
-      const parts = k.split(/[.[\]{}]+/).filter(Boolean);
-      if (parts.length > 1 && FILE_REF_PARAM.test(parts[parts.length - 1]!)) issues.push(`${method}.${k} : référence imbriquée (invisible pour la synchronisation)`);
-      // Forme d'une référence (empreinte et nom) ailleurs que sous une clé de premier niveau `FILE_REF_PARAM`.
-      if (parts[parts.length - 1] === 'fileName' && keys.includes(k.replace(/fileName$/, 'sha256'))) {
-        const owner = k.slice(0, -'.fileName'.length).replace(/\[\]$/, '');
-        if (owner.includes('.') || owner.includes('[') || !FILE_REF_PARAM.test(owner)) issues.push(`${method}.${owner} : référence de fichier sous un nom hors règle`);
-      }
-    }
   }
   return issues;
 }
 
 describe('C5 : contrats d’API et références de fichier (garde-fou statique)', () => {
-  it('toute clé `FILE_REF_PARAM` de premier niveau emploie fileRefSchema ; aucune référence imbriquée ni sous un autre nom', () => {
+  it('tout paramètre `fileRef(s)` accepte une référence valable et refuse un chemin', () => {
     expect(fileRefIssues(API_PARAM_SCHEMAS)).toEqual([]);
-    const declared = Object.keys(API_PARAM_SCHEMAS).filter((m) => Object.keys(topShape(API_PARAM_SCHEMAS[m])).some((k) => FILE_REF_PARAM.test(k)));
-    console.info(`[C5] méthodes à référence de fichier (${declared.length}) : ${declared.join(', ') || 'aucune'}`);
   });
 
   it('le garde-fou voit les contrats fautifs (témoins)', async () => {
     const { z } = await import('zod');
     const faulty = {
-      'x.imbriquee': z.strictObject({ piece: z.strictObject({ fileRef: fileRefSchema }) }),
       'x.chemin': z.strictObject({ fileRef: z.string() }),
-      'x.autreNom': z.strictObject({ attachment: fileRefSchema }),
       'x.liste': z.strictObject({ fileRefs: fileRefSchema }),
       'x.bonne': z.strictObject({ fileRef: fileRefSchema, attachmentFileRefs: z.array(fileRefSchema).max(10) }),
     };
     const issues = fileRefIssues(faulty);
-    expect(issues.some((i) => i.startsWith('x.imbriquee.piece.fileRef'))).toBe(true);
-    expect(issues).toEqual(expect.arrayContaining([`x.chemin.fileRef : n'accepte pas une référence valable`, 'x.chemin.fileRef : accepte un chemin', `x.autreNom.attachment : référence de fichier sous un nom hors règle`, `x.liste.fileRefs : n'accepte pas une référence valable`]));
+    expect(issues).toEqual(expect.arrayContaining([`x.chemin.fileRef : n'accepte pas une référence valable`, 'x.chemin.fileRef : accepte un chemin', `x.liste.fileRefs : n'accepte pas une référence valable`]));
     expect(issues.filter((i) => i.startsWith('x.bonne'))).toEqual([]);
   });
 });
@@ -291,14 +199,9 @@ describe('C5 : CONTENTS_DIR, nom réservé', () => {
   });
 });
 
-/* ------------------------------------------------------------------ Déclarations de réplication de tous les modules */
+/* ------------------------------------------------------------------ Déclarations de données de tous les modules */
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
-/** Colonnes qui porteraient un titre ou du texte, refusées dans la table répliquée des partages (K14-12, K14L-5). */
-const SHARES_TEXT_COLUMN = /title|text|excerpt|transcript|summary/i;
-const SHARES_COLUMNS = ['id', 'project_id', 'kind', 'author_account_id', 'sha256', 'size', 'state', 'state_at', 'state_by_account_id', 'retention_due_at', 'retention_auto'];
-const CONTENT_COLUMNS = ['share_id', 'direction', 'account_id', 'project_id', 'kind', 'sha256', 'size', 'content', 'state', 'received_at', 'notice'];
-const OUTBOX_COLUMNS = ['id', 'method', 'params', 'created_at', 'account_id', 'account_name'];
 
 /** Colonnes de chaque table créée par les migrations des modules donnés (base en mémoire). */
 function columnsByTable(modules: readonly BackendModule[]): Map<string, string[]> {
@@ -312,7 +215,7 @@ function columnsByTable(modules: readonly BackendModule[]): Map<string, string[]
   }
 }
 
-/** Problèmes des déclarations C5 et K-14 des modules (vide attendu ; `columns` : colonnes par table). */
+/** Problèmes des déclarations des modules (vide attendu ; `columns` : colonnes par table). */
 function declarationIssues(modules: readonly BackendModule[], columns: Map<string, string[]>): string[] {
   const issues: string[] = [];
   const kinds = new Map<string, string>();
@@ -321,41 +224,18 @@ function declarationIssues(modules: readonly BackendModule[], columns: Map<strin
     const r = m.replication;
     if (!r) continue;
     const replicated = new Set(r.replicatedTables ?? []);
-    const station = new Set(r.stationTables ?? []);
     for (const d of r.stationFileDirs ?? []) if (isReservedFilesEntry(d)) issues.push(`${m.id} : stationFileDirs déclare le magasin réservé « ${d} »`);
     for (const k of r.stationEventKinds ?? []) {
       if (!/^[a-z][a-z0-9_]*$/.test(k)) issues.push(`${m.id} : genre d'entité mal formé « ${k} »`);
       if (kinds.has(k)) issues.push(`${m.id} : genre d'entité « ${k} » déjà déclaré par ${kinds.get(k)}`);
       kinds.set(k, m.id);
     }
-    const managedTables = new Set<string>();
     for (const f of r.managedFiles ?? []) {
-      managedTables.add(f.table);
       if (!replicated.has(f.table)) issues.push(`${m.id} : managedFiles « ${f.table} » hors de replicatedTables`);
       const cols = [f.pathColumn, f.sha256Column, f.sizeColumn, ...(f.projectColumn ? [f.projectColumn] : [])];
       for (const c of [f.table, ...cols]) if (!IDENT.test(c)) issues.push(`${m.id} : identifiant mal formé « ${c} »`);
       for (const c of missing(f.table, cols)) issues.push(`${m.id} : colonne « ${c} » absente de « ${f.table} »`);
     }
-    const s = r.sharedContent;
-    if (!s) continue;
-    if (!replicated.has(s.sharesTable)) issues.push(`${m.id} : sharesTable « ${s.sharesTable} » hors de replicatedTables`);
-    if (managedTables.has(s.sharesTable)) issues.push(`${m.id} : « ${s.sharesTable} » à la fois sharesTable et managedFiles`);
-    for (const t of [s.contentTable, s.outboxTable]) if (!station.has(t)) issues.push(`${m.id} : « ${t} » hors de stationTables`);
-    for (const c of columns.get(s.sharesTable) ?? []) if (SHARES_TEXT_COLUMN.test(c)) issues.push(`${m.id} : colonne de texte « ${c} » dans « ${s.sharesTable} »`);
-    for (const [t, wanted] of [[s.sharesTable, SHARES_COLUMNS], [s.contentTable, CONTENT_COLUMNS], [s.outboxTable, OUTBOX_COLUMNS]] as const) {
-      for (const c of missing(t, wanted)) issues.push(`${m.id} : colonne imposée « ${c} » absente de « ${t} »`);
-    }
-    const all = [...s.methods.publish, ...s.methods.stop, ...s.methods.purge];
-    if (new Set(all).size !== all.length) issues.push(`${m.id} : méthode de partage rangée deux fois`);
-    if (!s.methods.publish.length) issues.push(`${m.id} : aucune méthode publish`);
-    for (const meth of all) {
-      if (!API_PARAM_SCHEMAS[meth]) issues.push(`${m.id} : méthode « ${meth} » absente du contrat d'API`);
-      if (matchesMethodPattern(meth, [...(r.uncapturedMethods ?? []), ...(r.externalMethods ?? [])])) issues.push(`${m.id} : méthode « ${meth} » non captée`);
-    }
-    for (const meth of [...s.methods.stop, ...s.methods.purge]) {
-      if (API_PARAM_SCHEMAS[meth] && !('shareId' in topShape(API_PARAM_SCHEMAS[meth]))) issues.push(`${m.id} : « ${meth} » sans paramètre shareId`);
-    }
-    for (const meth of s.outboxMethods) if (!all.includes(meth)) issues.push(`${m.id} : méthode de file « ${meth} » hors de methods`);
   }
   return issues;
 }
@@ -388,38 +268,21 @@ describe('C5 : resolvedFilesSegment idempotente (revues MC49-C-4 et C-8)', () =>
   }, 60_000);
 });
 
-describe('déclarations C5 et K-14 de tous les modules (garde-fou statique)', () => {
+describe('déclarations de données de tous les modules (garde-fou statique)', () => {
   it('aucune déclaration fautive dans l’assemblage', () => {
     const columns = columnsByTable(BACKEND_MODULES);
     expect(declarationIssues(BACKEND_MODULES, columns)).toEqual([]);
-    const declaring = BACKEND_MODULES.filter((m) => m.replication?.sharedContent || m.replication?.managedFiles?.length || m.replication?.stationEventKinds?.length).map((m) => m.id);
-    console.info(`[K-14/C5] modules qui déclarent sharedContent, managedFiles ou stationEventKinds : ${declaring.join(', ') || 'aucun'}`);
   });
 
   it('le garde-fou voit les déclarations fautives (témoins)', () => {
-    const columns = new Map<string, string[]>([
-      ['parts', [...SHARES_COLUMNS, 'meeting_title', 'transcript_text']],
-      ['contenus', CONTENT_COLUMNS],
-      ['file_x', ['id', 'method']],
-      ['pieces', ['id', 'relative_path', 'sha256']],
-    ]);
+    const columns = new Map<string, string[]>([['pieces', ['id', 'relative_path', 'sha256']]]);
     const fautif: BackendModule = {
       id: 'fautif',
       migrations: [],
       replication: {
-        replicatedTables: ['parts', 'pieces'],
-        stationTables: ['contenus'],
         stationFileDirs: ['.Contents'],
         stationEventKinds: ['Recording', 'recording', 'recording'],
-        uncapturedMethods: ['recordingShares.stop'],
-        managedFiles: [{ table: 'pieces', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size' }, { table: 'parts', pathColumn: 'id', sha256Column: 'sha256', sizeColumn: 'size' }],
-        sharedContent: {
-          sharesTable: 'parts',
-          methods: { publish: ['recordingShares.publish'], stop: ['recordingShares.stop', 'recordingShares.inconnue'], purge: ['recordingShares.publish'] },
-          contentTable: 'contenus',
-          outboxTable: 'file_x',
-          outboxMethods: ['recordingShares.retire'],
-        },
+        managedFiles: [{ table: 'pieces', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size' }],
       },
     };
     const issues = declarationIssues([fautif], columns);
@@ -427,16 +290,8 @@ describe('déclarations C5 et K-14 de tous les modules (garde-fou statique)', ()
       'fautif : stationFileDirs déclare le magasin réservé « .Contents »',
       'fautif : genre d\'entité mal formé « Recording »',
       'fautif : genre d\'entité « recording » déjà déclaré par fautif',
+      'fautif : managedFiles « pieces » hors de replicatedTables',
       'fautif : colonne « size » absente de « pieces »',
-      'fautif : « parts » à la fois sharesTable et managedFiles',
-      'fautif : « file_x » hors de stationTables',
-      'fautif : colonne imposée « created_at » absente de « file_x »',
-      'fautif : méthode de partage rangée deux fois',
-      'fautif : méthode « recordingShares.inconnue » absente du contrat d\'API',
-      'fautif : méthode « recordingShares.stop » non captée',
-      'fautif : méthode de file « recordingShares.retire » hors de methods',
-      'fautif : colonne de texte « meeting_title » dans « parts »',
-      'fautif : colonne de texte « transcript_text » dans « parts »',
     ]) expect(issues, expected).toContain(expected);
   });
 });

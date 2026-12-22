@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { LOCAL_STT_PASSAGES_SUFFIX } from '../../../core/contracts/api/recordings';
 import { LOCAL_STT_DEFAULT_TIMEOUT_MS, LOCAL_STT_MODEL_FILES, LOCAL_STT_VAD_FILE } from '../../../core/providers/localStt';
 import { appIsPackaged } from '../../app/packaged';
+import { shippedComponentProblem } from '../../util/shipped-files';
 import { distrustStationModel, stationModelDir, stationModelReady, verifiedModelProblem } from './localModel';
 import { sha256 } from '../../util/hash';
 
@@ -191,15 +192,22 @@ export function workerIntegrityProblem(path: string, expected: string | null = e
   return actual === expected ? null : 'le script du moteur a été modifié depuis l’installation';
 }
 
-/** Lance le processus de travail et lit son protocole JSON sur la sortie standard. */
-function spawnWorker(job: Record<string, unknown>, timeoutMs: number, hooks: LocalSttHooks = {}): Promise<{ line: Record<string, unknown>; child: NodeChild }> {
+const notLaunched = (problem: string): LocalSttError => new LocalSttError('spawn_failed', `Le moteur de transcription n’a pas été lancé : ${problem}. Réinstallez Project OS pour le remettre en état.`);
+
+/**
+ * Lance le processus de travail et lit son protocole JSON sur la sortie standard. Dans l'application installée, les
+ * bibliothèques que ce processus charge (sherpa-onnx, détection de la parole) sont relues d'abord (V-21 de l'audit du 21/12/2026).
+ */
+async function spawnWorker(job: Record<string, unknown>, timeoutMs: number, hooks: LocalSttHooks = {}): Promise<{ line: Record<string, unknown>; child: NodeChild }> {
+  const problem = await shippedComponentProblem('engine', engineDir());
+  if (problem) throw notLaunched(problem);
   return new Promise((resolve, reject) => {
     let child: NodeChild;
     try {
       const path = workerPath();
       const tampered = workerIntegrityProblem(path);
       if (tampered) {
-        reject(new LocalSttError('spawn_failed', `Le moteur de transcription n’a pas été lancé : ${tampered}. Réinstallez Project OS pour le remettre en état.`));
+        reject(notLaunched(tampered));
         return;
       }
       child = nodeProcessHost().fork(path, [], { env: workerEnv(job), serviceName: 'Transcription locale' });

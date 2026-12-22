@@ -198,7 +198,7 @@ export function buildPlan(input: PlanInput): Plan {
     const k = normalizeLabel(it.title);
     byTitle.set(k, [...(byTitle.get(k) ?? []), it]);
   }
-  // Clé externe (D-41) : seuls les objets de ce type, déjà lus par le compte (`existing`), qui en portent une. Une clé
+  // Clé externe (D-41) : seuls les objets de ce type, déjà lus (`existing`), qui en portent une. Une clé
   // d'un autre outil (profil différent, quand les deux sont connus) ne rapproche rien.
   // Numéros connus de chaque élément (S28) : celui de sa provenance, puis ceux retenus par les lots précédents ; un numéro
   // d'un autre outil (profil différent, quand les deux sont connus) ne compte pas.

@@ -1,10 +1,9 @@
 /**
  * Document imprimable d'un dossier d'opportunité (BAO-22, étape 3) — **pur** : du contenu du dossier (montants tapés, jamais
- * repris du budget) et de la matrice citée (lue par l'appelant sous les droits du compte) vers un `PrintDocument` de
+ * repris du budget) et de la matrice citée (lue par l'appelant) vers un `PrintDocument` de
  * `core/documents/print-html.ts` (lu, jamais modifié). Aucun bloc nouveau : une section de texte s'imprime dans une table d'une
  * colonne ; tout texte est échappé par `printHtml`. Montants par `formatMoney`, devise toujours écrite. Aucun graphique : le
- * cumul est un tableau. Mandat D-288, tranche x-d (EXT-D4) : un rapprochement figé s'imprime après le cumul, **montants seulement si
- * `budgetReadable`** (sinon sa mention, date et auteur).
+ * cumul est un tableau. Mandat D-288, tranche x-d (EXT-D4) : un rapprochement figé s'imprime après le cumul.
  */
 import type { PrintDocument, PrintTable } from '../documents/print-html';
 import { formatMoney } from '../finance/format';
@@ -40,17 +39,11 @@ export interface OpportunityPrintInput {
   matrix: CitedMatrix;
   /** Mention de production (`printedBy`). */
   footer: string;
-  /**
-   * Mandat D-288, tranche x-d (EXT-D4) : le compte qui imprime lit le budget du projet. **Absent ou faux : les montants d'un
-   * rapprochement figé ne sont pas imprimés**, seule une phrase dit qu'il existe (date et auteur) ; choix prudent de la session (D-267 :
-   * rien d'un budget non lu ne sort), à confirmer.
-   */
-  budgetReadable?: boolean;
 }
 
 export const OPPORTUNITY_EMPTY_SECTION = 'Rien d’écrit.';
 export const OPPORTUNITY_NO_RATE = 'non calculée : aucun taux saisi';
-export const OPPORTUNITY_MATRIX_MISSING = 'La matrice de décision citée n’est plus dans ce projet (ou n’est pas lisible par ce compte) ; ses scores ne sont pas repris ici.';
+export const OPPORTUNITY_MATRIX_MISSING = 'La matrice de décision citée n’est plus dans ce projet ; ses scores ne sont pas repris ici.';
 export const opportunityMatrixArchived = (title: string) => `La matrice de décision citée (« ${title} ») est archivée ; ses scores ne sont pas repris ici.`;
 
 /** Montant avec sa devise. */
@@ -67,17 +60,13 @@ const dayOf = (iso: string) => {
 };
 /** « Rapprochement figé le 07/12/2026 par Marc » (écran et PDF). */
 export const reconciliationFrozenText = (r: Pick<OpportunityReconciliation, 'frozenAt' | 'frozenBy'>) => `Rapprochement figé le ${dayOf(r.frozenAt)} par ${r.frozenBy}`;
-/** Phrase quand le compte ne lit pas le budget : le rapprochement existe, ses montants ne sont pas montrés. */
-export const reconciliationHiddenText = (r: Pick<OpportunityReconciliation, 'frozenAt' | 'frozenBy'>) =>
-  `${reconciliationFrozenText(r)} : ses montants ne sont pas montrés ici, ils sont réservés aux comptes qui lisent le budget du projet.`;
 /** Montant d'une rangée, ou « non suivi ». */
 export const reconciliationAmount = (v: number | null, currency: string) => (v === null ? RECONCILIATION_NOT_TRACKED : money(v, currency));
 /** Écart signé (« +1 000 € », « −500 € ») ; vide sans écart. */
 export const reconciliationGap = (gap: number | null, currency: string) => (gap === null ? '' : gap > 0 ? `+${money(gap, currency)}` : gap < 0 ? `−${money(-gap, currency)}` : money(0, currency));
 
-/** Tableau du rapprochement figé (EXT-D4), ou sa seule mention pour un compte qui ne lit pas le budget. */
-function reconciliationTable(r: OpportunityReconciliation, budgetReadable: boolean): PrintTable {
-  if (!budgetReadable) return { heading: 'Rapprochement figé', columns: ['Note'], rows: [[reconciliationHiddenText(r)]] };
+/** Tableau du rapprochement figé (EXT-D4). */
+function reconciliationTable(r: OpportunityReconciliation): PrintTable {
   const rows = reconciliationRows(r).map((x) => [x.group, x.label, reconciliationAmount(x.value, x.currency), reconciliationGap(x.gap, x.currency)]);
   rows.push(['', reconciliationSameCurrency(r) ? RECONCILIATION_RULE : reconciliationCurrencyNote(r.currency, r.budgetCurrency), '', '']);
   return { heading: reconciliationFrozenText(r), columns: ['Rubrique', 'Mesure', 'Montant', 'Écart à l’investissement'], rows };
@@ -116,7 +105,7 @@ export function opportunityPrintDocument(input: OpportunityPrintInput): PrintDoc
   });
   tables.push({ heading: 'Définitions', columns: ['Règle de calcul'], rows: ROI_DEFINITIONS.map((d) => [d]) });
 
-  if (data.reconciliation) tables.push(reconciliationTable(data.reconciliation, input.budgetReadable === true));
+  if (data.reconciliation) tables.push(reconciliationTable(data.reconciliation));
 
   const m = input.matrix;
   if (m.status === 'missing') tables.push({ heading: 'Matrice de décision citée', columns: ['Note'], rows: [[OPPORTUNITY_MATRIX_MISSING]] });

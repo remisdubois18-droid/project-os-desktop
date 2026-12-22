@@ -341,7 +341,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
   const nameMissing = nameable && !name.trim();
   // Chemin d'import : un fichier qui porte l'origine de la méthode (SM-18) garde cette origine.
   const route = preview
-    ? importRoute({ canShare: true, envelope: preview.envelope ?? 1, hasIdentity: preview.carriesOrigin === true, hasDefinition: !!preview.definition })
+    ? importRoute({ envelope: preview.envelope ?? 1, hasIdentity: preview.carriesOrigin === true, hasDefinition: !!preview.definition })
     : null;
 
   const doImport = async () => {
@@ -362,7 +362,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
       }
       const r = renamed && preview.definition
         ? await call('methods.importDefinition', { definition: { ...preview.definition, name: name.trim(), ...(needsOtherKey ? { key: targetKey } : {}) } })
-        : route.call === 'methods.importDefinition' && preview.definition && !needsOtherKey
+        : route === 'methods.importDefinition' && preview.definition && !needsOtherKey
           ? await call('methods.importDefinition', { definition: preview.definition })
           : await call('studio.importPack', { path: preview.path, checksum: preview.checksum, ...(needsOtherKey ? { targetKey } : {}) });
       const warnings = (r as { warnings?: unknown[] }).warnings?.length ?? 0;

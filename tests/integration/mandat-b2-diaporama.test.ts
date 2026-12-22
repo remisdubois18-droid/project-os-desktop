@@ -5,7 +5,6 @@
  *   et **aucune note d'orateur** (notes générées sur demande seulement : relecture, réserve 4) ; relu par python-pptx
  *   (bibliothèque MIT, essai seulement, jamais une dépendance du produit ; essai sauté et dit si absente) et par le lecteur des
  *   notes du produit (`slideNotes`) ; ouvert par LibreOffice si installé ;
- * - accès limité : un compte qui ne lit que les actions n'obtient ni la décision qu'il ne lit pas, ni son compte dans la tuile ;
  * - briques images et décision : un paquet avec graphique, frise, photo et schéma (octets réellement ré-encodés par la fenêtre,
  *   relevés par TB-7), une décision reliée et des notes, écrit par l'archive du produit, relu par python-pptx et LibreOffice ;
  * - panne : image hostile refusée, aucun fichier écrit.
@@ -172,9 +171,9 @@ describe('Mandat B-2 — briques images, décision et notes relues hors du produ
     const slides = readIndependently(bin, file);
     expect(slides).toHaveLength(10);
     for (const x of slides) expect(x.notes, x.texts[0]).toMatch(/\S/);
-    expect(slides.find((x) => x.texts[0] === 'Écarts')!.notes).toBe('Écarts de dates relus à l’export, le 07/12/2026, par rapport à la référence du point ; budget au jour du point (19/11/2026).');
+    expect(slides.find((x) => x.texts[0] === 'Écarts')!.notes).toBe('Écarts à la référence et budget figés au jour du point (19/11/2026).');
     expect(slideNotes(file)).toEqual(slides.map((x) => x.notes));
-    expect(slides.flatMap((x) => x.texts).some((x) => x.includes('jour de l’export') || x.includes('relus à l’export'))).toBe(false);
+    expect(slides.flatMap((x) => x.texts).some((x) => x.includes('au jour du point'))).toBe(false);
   });
 
   it('panne : une photo hostile (texte déguisé) arrête tout ; aucun fichier écrit', () => {

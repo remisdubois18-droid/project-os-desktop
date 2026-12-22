@@ -8,19 +8,15 @@
  * commentaire supprimé ou mention retirée par modification : plus de ligne (dernier état du commentaire).
  */
 import { describe, expect, it } from 'vitest';
-import { computeForYou, unseenCount, type ActivityMe, type ActivityPerson, type ActivityProjectInput } from '../../src/core/activity';
+import { computeForYou, unseenCount, type ActivityMe, type ActivityProjectInput } from '../../src/core/activity';
 import type { HistoryEvent } from '../../src/core/contracts/entities';
 import { simpleMethod } from '../../src/core/methods/builtin';
 
 const PAUL = 'acc-paul';
 const LUCIE = 'acc-lucie';
-const PEOPLE: ActivityPerson[] = [
-  { name: 'Lucie', accountId: LUCIE, aliases: ['L. Morel'] },
-  { name: 'Paul', accountId: PAUL },
-  { name: 'Jean Martin', accountId: null },
-];
-const lucie: ActivityMe = { team: true, accountId: LUCIE, actorId: LUCIE, name: 'Lucie' };
-const paul: ActivityMe = { team: true, accountId: PAUL, actorId: PAUL, name: 'Paul' };
+const PEOPLE = [{ name: 'Lucie', aliases: ['L. Morel'] }, { name: 'Paul' }, { name: 'Jean Martin' }];
+const lucie: ActivityMe = { actorId: LUCIE, name: 'Lucie' };
+const paul: ActivityMe = { actorId: PAUL, name: 'Paul' };
 
 let seq = 0;
 const at = (n: number) => new Date(Date.UTC(2026, 10, 19, 8, n)).toISOString();
@@ -104,11 +100,6 @@ describe('« Pour vous » : mentions', () => {
     const r = computeForYou([project([comment('added', 'i1', 'c1', '@Lucie')])], lucie, null);
     expect(r.lines).toEqual([]);
     expect(r.mentionsUnread).toBe(true);
-  });
-
-  it('en équipe, « moi » est reconnu par le compte, jamais par le seul nom', () => {
-    const homonyme: ActivityPerson[] = [{ name: 'Lucie', accountId: 'acc-autre-lucie' }];
-    expect(computeForYou([project([comment('added', 'i1', 'c1', '@Lucie')])], lucie, homonyme).lines).toEqual([]);
   });
 });
 
@@ -217,21 +208,16 @@ describe('« Pour vous » : horizon, ordre, marque « vu », poste seul', () => 
   });
 
   it('poste seul : tous les gestes sont ceux de la personne, « Pour vous » est vide par construction', () => {
-    const solo: ActivityMe = { team: false, accountId: null, actorId: 'profil-du-poste', name: 'Lucie' };
+    const solo: ActivityMe = { actorId: 'profil-du-poste', name: 'Lucie' };
     const mine = (e: HistoryEvent) => ({ ...e, actorId: 'profil-du-poste', actorName: 'Lucie' });
     const e = [created('i1', { responsable: 'Lucie' }), comment('added', 'i1', 'c1', '@Lucie')].map(mine);
-    expect(computeForYou([project(e)], solo, [{ name: 'Lucie', accountId: null }]).lines).toEqual([]);
+    expect(computeForYou([project(e)], solo, [{ name: 'Lucie' }]).lines).toEqual([]);
     // Projet reçu d'un autre (événements d'un autre acteur) : ses lignes apparaissent, « moi » reconnu par le nom du profil.
     const reçu = [created('i1', { responsable: 'Lucie' }), comment('added', 'i1', 'c1', '@Lucie')];
-    expect(kinds(computeForYou([project(reçu)], solo, [{ name: 'Lucie', accountId: null }]).lines)).toEqual(['mention:i1', 'assigned:i1']);
+    expect(kinds(computeForYou([project(reçu)], solo, [{ name: 'Lucie' }]).lines)).toEqual(['mention:i1', 'assigned:i1']);
   });
 
-  it('identité inconnue (aucun compte choisi) : aucune ligne', () => {
-    const none: ActivityMe = { team: true, accountId: null, actorId: null, name: '' };
-    expect(computeForYou([project([created('i1', { responsable: 'Lucie' })])], none, PEOPLE).lines).toEqual([]);
-  });
-
-  it('événement réduit par les droits (sans données) : ignoré sans erreur', () => {
+  it('événement sans données : ignoré sans erreur', () => {
     const bare = ev({ entityKind: 'comment', entityId: 'i1', action: 'comment.added', data: null });
     expect(computeForYou([project([bare])], lucie, PEOPLE).lines).toEqual([]);
   });

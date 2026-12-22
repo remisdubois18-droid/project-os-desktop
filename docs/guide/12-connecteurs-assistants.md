@@ -559,7 +559,7 @@ plus bas) et sans aucun effet sur vos données : leur réponse n’est jamais of
 | Assistant | Où le trouver | Ce qu’il fait |
 |---|---|---|
 | **Projet — questions et point** | Rubrique **Assistant IA** du menu, ou onglet **Assistant IA** du projet | Conversation sur le projet : questions de suite, **Faire le point sur le projet**, réponses citées |
-| **Administration — configuration** | Section **Services d’IA** | Répond sur la configuration des méthodes publiées de l’espace : ni comptes, ni rôles, ni journal |
+| **Administration — configuration** | Section **Services d’IA** | Répond sur la configuration des méthodes publiées de l’espace : ni vos projets, ni le journal |
 | **Réunion — résumé** | Compte rendu d’une réunion, choix « Un résumé rédigé par une IA » | Rédige un résumé de la transcription de la réunion |
 
 **Pour commencer.** Dans **Services d’IA**, configurez une connexion, testez-la, puis **Activer…** en cochant les
