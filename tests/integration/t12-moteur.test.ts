@@ -4,7 +4,6 @@
  * refus du service, échec au milieu (partielle), refus de prêt F3B (arrêt au premier refus). Horloge injectée : aucun jour courant.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { SKIP_TEXT } from '../../src/core/domain/automation-rule-text';
 import type { RuleSpec } from '../../src/core/domain/automation-rules';
 import type { RunCall } from '../../src/renderer/features/projects/views/automation-run';
 import { addRule, callOf, columnOfCard, doneIds, eventsOf, fire, runsOf, setup, spy, T0, VIEW, type RulesWorld } from './t12-montage';
@@ -168,7 +167,7 @@ describe('T12a : garde-fous', () => {
     expect(r.outcomes[0]).toMatchObject({ status: 'partial', reason: 'rights' });
     expect((await w.app.call('comment.list', { itemId: w.items[0]!.id })).comments).toHaveLength(1);
     expect(runsOf(w.app)).toMatchObject([{ status: 'partial', reason: 'rights' }]);
-    expect(JSON.parse(eventsOf(w.app, 'rules.fired')[0]!.data).summary).toBe(`Une règle automatique n’a pas pu agir : ${SKIP_TEXT.rights}`);
+    expect(JSON.parse(eventsOf(w.app, 'rules.fired')[0]!.data).summary).toBe('Une règle automatique n’a pas pu agir : la modification a été refusée');
   }, 300_000);
 
   it('carte supprimée entre le geste et l’effet : effet sauté et dit, aucun plantage', async () => {

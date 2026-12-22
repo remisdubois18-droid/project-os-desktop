@@ -29,7 +29,7 @@ describe('phrases exactes', () => {
   it('modèles', () => {
     expect(models.MODEL_ENTRY).toBe('Garder comme modèle de tableau…');
     expect(models.MODEL_WITH_CARDS).toBe('Avec jusqu’à 50 cartes d’exemple');
-    expect(models.MODEL_STAYS_HERE).toBe('Ce modèle reste sur cet ordinateur : il ne part pas avec le fichier du projet. Il est dans la sauvegarde de l’espace, et il disparaît si cet ordinateur rejoint une équipe.');
+    expect(models.MODEL_STAYS_HERE).toBe('Ce modèle reste sur cet ordinateur : il ne part pas avec le fichier du projet. Il est dans la sauvegarde de l’espace.');
     expect(from.FROM_MODEL_ENTRY).toBe('Créer à partir d’un modèle ou d’un tableau…');
     expect(from.FROM_MODEL_MINE).toBe('Mes modèles');
     expect(from.FROM_MODEL_ARCHIVED).toBe('Archivés');
