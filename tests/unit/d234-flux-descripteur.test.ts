@@ -250,7 +250,7 @@ describe('copyFileAtomic — option beforePublish', () => {
 describe('copyFileAtomic — ordre interne gardé', () => {
   const spec: Array<['fs' | 'promises', string]> = [
     ['fs', 'mkdirSync'],
-    ['fs', 'existsSync'],
+    ['fs', 'lstatSync'],
     ['promises', 'open'],
   ];
   const kinds = (calls: string[], target: string) =>
@@ -262,14 +262,14 @@ describe('copyFileAtomic — ordre interne gardé', () => {
         return path === target ? `${fn} cible` : `${fn} dossier`;
       });
 
-  it('sans les options : mkdirSync → existsSync de la cible → ouverture de la source → temporaire', async () => {
+  it('sans les options : mkdirSync → relevé de la cible → ouverture de la source → temporaire', async () => {
     const source = join(dir, 'source.bin');
     writeFileSync(source, 'abc');
     const target = join(dir, 'sous', 'cible.bin');
     const calls = spyCalls(spec);
     await copyFileAtomic(source, target, { failure: 'échec' });
     stopSpies();
-    expect(kinds(calls, target).slice(0, 4)).toEqual(['mkdirSync dossier', 'existsSync cible', 'open source', 'open temporaire']);
+    expect(kinds(calls, target).slice(0, 4)).toEqual(['mkdirSync dossier', 'lstatSync cible', 'open source', 'open temporaire']);
   });
 
   it('avec sourceFd et beforePublish : mkdirSync avant toute ouverture, la source n’est jamais ouverte, beforePublish avant la publication', async () => {
@@ -287,8 +287,8 @@ describe('copyFileAtomic — ordre interne gardé', () => {
       },
     });
     stopSpies();
-    const seq = kinds(calls, target).filter((k) => k !== 'existsSync dossier');
-    expect(seq.slice(0, 4)).toEqual(['mkdirSync dossier', 'existsSync cible', 'open temporaire', 'beforePublish dossier']);
+    const seq = kinds(calls, target).filter((k) => k !== 'lstatSync dossier');
+    expect(seq.slice(0, 4)).toEqual(['mkdirSync dossier', 'lstatSync cible', 'open temporaire', 'beforePublish dossier']);
     expect(seq).not.toContain('open source');
     expect(existsSync(target)).toBe(true);
   });

@@ -7,12 +7,11 @@
  * 3. `switched` : les anciens fichiers sont rangés. À l'aller, mis de côté dans l'Espace de travail ; au retour, retirés du dossier s'ils
  *    sont identiques à ce qui vient d'être relu. Un fichier modifié entre-temps est gardé et dit.
  */
-import { randomUUID } from 'node:crypto';
 import { mkdir, readdir, unlink } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { PROJECT_FOLDER_CAUSES, PROJECT_FOLDER_DIRS, type ProjectFolderMove, type ProjectFolderRefusal } from '../../../core/contracts/project-folder';
-import { TEMP_SUFFIX } from '../../util/files';
+import { temporaryFor } from '../../util/temp-files';
 import { sharedDocumentPath } from '../../workspace/integrity';
 import { newSetAsideFolder, SET_ASIDE_DIR } from '../../workspace/orphan-files';
 import type { ProjectFilesDir } from '../../workspace/project-folders';
@@ -286,7 +285,7 @@ export class FolderMoves {
           this.put(projectId, { ...entry, state: 'planned' });
           this.access.requireOwned();
           await mkdir(dirname(target), { recursive: true });
-          const copied = await copyChecked(this.access.placeOf(file.rel)!.path, `${target}.${randomUUID()}${TEMP_SUFFIX}`, target);
+          const copied = await copyChecked(this.access.placeOf(file.rel)!.path, temporaryFor(target), target);
           if (copied === null) throw refuse('changing', 'Un document vient d’être déplacé ou effacé.');
           entry.sha256 = copied.sha256;
           stamps.set(file.rel, copied.stamp);
@@ -393,7 +392,7 @@ export class FolderMoves {
     if (now === null) return;
     if (present !== null) await this.setAside(row.project_id, f.rel, target);
     this.access.requireOwned();
-    const copied = await copyChecked(this.inFolder(row, f.dir, f.file_name), `${target}.${randomUUID()}${TEMP_SUFFIX}`, target);
+    const copied = await copyChecked(this.inFolder(row, f.dir, f.file_name), temporaryFor(target), target);
     if (copied !== null) await this.access.write(() => this.s.db.run('UPDATE project_folder_move_files SET sha256 = ? WHERE project_id = ? AND rel = ?', copied.sha256, row.project_id, f.rel));
   }
 
