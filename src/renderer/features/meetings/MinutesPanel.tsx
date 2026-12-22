@@ -16,7 +16,7 @@ import { MinutesProcessing } from './MinutesProcessing';
 import { MinutesRegenerateButton, MinutesRegenerateConflicts, regenerationSummary, regenerationSummaryFor, rememberRegenerationSummary, takeRegenerationFocus, type RegenerateResolution } from './MinutesRegenerateConflicts';
 import { plural } from '../../components/text';
 import { useToast } from '../../components/toast';
-import { useRunner } from '../../components/use-runner';
+import { useRunner, type Runner } from '../../components/use-runner';
 
 const CHANGE_LABELS = { modified: 'modifiée', added: 'ajoutée', removed: 'retirée' } as const;
 
@@ -41,16 +41,35 @@ export async function recoveredBodies(key: string, draft: MinutesDraft): Promise
   }
 }
 
-/** Saisie en cours, gardée quand l'éditeur est remonté : textes à l'écran pour la révision `rev`, champ qui a le curseur. */
+/**
+ * Textes à garder à l'écran après un enregistrement. `typed` : ceux de maintenant ; `shown` : ceux de l'envoi ; `stored` : le brouillon rendu.
+ * Une section où le service a réuni deux écritures montre la sienne ; ce qui y a été tapé pendant l'envoi est mis à part, pour le bandeau.
+ */
+export function afterSave(typed: Record<string, string>, shown: (key: string) => string, stored: readonly { key: string; body: string }[]) {
+  const kept: Record<string, string> = {};
+  const aside: Record<string, string> = {};
+  for (const [key, body] of Object.entries(typed)) {
+    const now = stored.find((s) => s.key === key)?.body;
+    if (now !== undefined && tidy(now) === tidy(shown(key))) kept[key] = body;
+    else if (tidy(body) !== tidy(shown(key))) aside[key] = body;
+  }
+  return { kept, aside };
+}
+
+type Recovered = { copy: LocalCopy; bodies: Record<string, string> };
+/** Saisie en cours, gardée quand l'éditeur est remonté : textes à l'écran pour la révision `rev`, champ qui a le curseur, saisie du bandeau, derniers textes enregistrés d'ici. */
 interface Typing {
   rev: number;
   bodies: Record<string, string>;
   field: { id: string; start: number | null; end: number | null; scroll: number } | null;
+  recovered: Recovered | null;
+  saved: Record<string, string>;
 }
 
 /**
  * L'éditeur est remonté à chaque révision du brouillon (`key`). `MinutesPanel` tient donc ce qui doit survivre à un enregistrement fait
- * sans cesser d'écrire (Ctrl+S) : `reason`, le motif de la correction (recette Windows du 2026-12-16), et `typing` (celle du 2026-12-22).
+ * sans cesser d'écrire (Ctrl+S) : `reason`, le motif de la correction (recette Windows du 2026-12-16), `typing` (celle du 2026-12-22) et
+ * `runner`, l'attente et le refus d'une publication qui enregistre d'abord.
  */
 function DraftEditor({
   detail,
@@ -58,19 +77,25 @@ function DraftEditor({
   reason,
   setReason,
   typing,
+  runner,
 }: {
   detail: MeetingDetail;
   draft: MinutesDraft;
   reason: string;
   setReason: Dispatch<SetStateAction<string>>;
   typing: RefObject<Typing>;
+  runner: Runner;
 }) {
   const meetingId = detail.meeting.id;
   const localKey = `minutes:${meetingId}`;
   const [bodies, setBodiesState] = useState<Record<string, string>>(() => (typing.current.rev === draft.rev ? typing.current.bodies : {}));
-  // Textes déjà enregistrés d'ici, en attendant que la nouvelle révision du brouillon arrive.
-  const [sent, setSent] = useState<Record<string, string>>({});
-  const [recovered, setRecovered] = useState<{ copy: LocalCopy; bodies: Record<string, string> } | null>(null);
+  // Brouillon rendu par le dernier enregistrement, en attendant que la nouvelle révision arrive.
+  const [stored, setStored] = useState<Record<string, string>>({});
+  const [recovered, setRecoveredState] = useState(typing.current.recovered);
+  const setRecovered = (next: Recovered | null) => {
+    typing.current.recovered = next;
+    setRecoveredState(next);
+  };
   const [confirmRegen, setConfirmRegen] = useState(false);
   // Mandat D-288, suites-cr (relance 1) : reprendre l'état d'aujourd'hui des éléments liés en régénérant (choix explicite).
   const [todayState, setTodayState] = useState(false);
@@ -97,9 +122,10 @@ function DraftEditor({
     const kept = typing.current;
     const { field } = kept;
     kept.field = null;
+    if (kept.rev !== draft.rev) Object.assign(kept, { rev: draft.rev, bodies: {} });
     const target = field && here?.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#${CSS.escape(field.id)}`);
     if (target) {
-      target.focus();
+      target.focus({ preventScroll: true });
       target.setSelectionRange(field.start, field.end);
       target.scrollTop = field.scroll;
     }
@@ -108,10 +134,11 @@ function DraftEditor({
       if ((active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement) && active.type.startsWith('text') && active.id && here?.contains(active))
         kept.field = { id: active.id, start: active.selectionStart, end: active.selectionEnd, scroll: active.scrollTop };
     };
-  }, [typing]);
-  /** Copie de secours de ce qui n'est pas enregistré ; `saved` : textes enregistrés depuis cette révision. */
-  const keepCopy = (typed: Record<string, string>, saved: Record<string, string>) => {
-    const pending = Object.fromEntries(Object.entries(typed).filter(([k, v]) => tidy(saved[k] ?? draft.sections.find((s) => s.key === k)?.body ?? '') !== tidy(v)));
+  }, [typing, draft.rev]);
+  /** Copie de secours de ce qui n'est pas enregistré, saisie du bandeau comprise tant que la personne n'a pas répondu ; `base` : textes enregistrés. */
+  const keepCopy = (typed: Record<string, string>, base: Record<string, string>) => {
+    const own = Object.entries(typed).filter(([k, v]) => tidy(base[k] ?? draft.sections.find((s) => s.key === k)?.body ?? '') !== tidy(v));
+    const pending = { ...typing.current.recovered?.bodies, ...Object.fromEntries(own) };
     if (Object.keys(pending).length) writeRecoveryCopy(localKey, JSON.stringify(pending));
     else void clearRecoveryCopy(localKey);
   };
@@ -119,12 +146,20 @@ function DraftEditor({
   // une copie en attente part tout de suite quand l'éditeur est quitté.
   useEffect(() => {
     let live = true;
-    // La saisie reprise de l'éditeur précédent est déjà à l'écran : rien à proposer de rétablir.
-    if (Object.keys(bodies).length > 0) keepCopy(bodies, {});
-    else
-      void recoveredBodies(localKey, draft).then((r) => {
-        if (live) setRecovered(r);
-      });
+    void recoveredBodies(localKey, draft).then((copied) => {
+      if (!live) return;
+      const { bodies: mine, recovered: before, saved } = typing.current;
+      const text = (key: string) => tidy(draft.sections.find((s) => s.key === key)?.body ?? '');
+      // À ne pas proposer : une section en cours de frappe, déjà à l'écran ; un texte enregistré d'ici, même réuni depuis avec un autre.
+      const typed = Object.keys(mine).filter((k) => tidy(mine[k]!) !== text(k));
+      const done = ([k, v]: [string, string]) => tidy(v) === text(k) || (saved[k] !== undefined && tidy(v) === tidy(saved[k]));
+      const found = Object.entries(copied?.bodies ?? {});
+      const fresh = found.filter((e) => !typed.includes(e[0]) && !done(e));
+      const offered = Object.fromEntries([...Object.entries(before?.bodies ?? {}).filter((e) => !done(e)), ...fresh]);
+      const copy = (fresh.length ? copied?.copy : null) ?? before?.copy;
+      setRecovered(copy && Object.keys(offered).length ? { copy, bodies: offered } : null);
+      if (typed.length || fresh.length < found.length) keepCopy(mine, {});
+    });
     return () => {
       live = false;
       flushRecoveryCopy(localKey);
@@ -132,10 +167,10 @@ function DraftEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- lu une fois par révision du brouillon (éditeur remonté)
   }, [localKey]);
   const toast = useToast();
-  const { run, error, busy } = useRunner();
+  const { run, error, busy } = runner;
   const editable = detail.editable.content;
-  const body = (key: string) => bodies[key] ?? sent[key] ?? draft.sections.find((s) => s.key === key)?.body ?? '';
-  const changed = draft.sections.filter((s) => bodies[s.key] !== undefined && tidy(bodies[s.key]!) !== tidy(sent[s.key] ?? s.body));
+  const body = (key: string) => bodies[key] ?? stored[key] ?? draft.sections.find((s) => s.key === key)?.body ?? '';
+  const changed = draft.sections.filter((s) => bodies[s.key] !== undefined && tidy(bodies[s.key]!) !== tidy(stored[s.key] ?? s.body));
   const last = detail.minutesVersions.at(-1);
   const nextVersion = (last?.version ?? 0) + 1;
   const isCorrection = !!last;
@@ -148,19 +183,30 @@ function DraftEditor({
   const setBodies = (next: Record<string, string>) => {
     typing.current.rev = rev();
     typing.current.bodies = next;
+    // Retouchée depuis : une section n'est plus « enregistrée d'ici ».
+    for (const [k, v] of Object.entries(next)) if (v !== bodies[k]) delete typing.current.saved[k];
     setBodiesState(next);
-    keepCopy(next, sent);
+    keepCopy(next, stored);
   };
   const save = async () => {
+    const sentRev = rev();
     const sections = changed.map((s) => ({ key: s.key, body: bodies[s.key]! }));
-    const r = await run(() => call('meetings.saveMinutesDraft', { meetingId, rev: rev(), sections }), 'Corrections enregistrées');
-    if (r) {
-      // Les textes restent à l'écran : ce qui a été tapé pendant l'envoi n'est pas enregistré et suit dans l'éditeur de la nouvelle révision.
-      const saved = { ...sent, ...Object.fromEntries(sections.map((s) => [s.key, s.body])) };
-      typing.current.rev = r.rev;
-      setSent(saved);
-      keepCopy(typing.current.bodies, saved);
+    const r = await run(() => call('meetings.saveMinutesDraft', { meetingId, rev: sentRev, sections }), 'Corrections enregistrées');
+    if (!r) return r;
+    for (const s of sections) typing.current.saved[s.key] = s.body;
+    // Une autre révision est déjà à l'écran : elle a son éditeur, et la copie de secours garde la saisie.
+    if (typing.current.rev !== sentRev) return r;
+    const { kept, aside } = afterSave(typing.current.bodies, body, r.sections);
+    const base = Object.fromEntries(r.sections.map((s) => [s.key, s.body]));
+    if (Object.keys(aside).length) {
+      const at = new Date().toISOString();
+      setRecovered({ copy: { value: '', at }, bodies: { ...typing.current.recovered?.bodies, ...aside } });
     }
+    typing.current.rev = r.rev;
+    typing.current.bodies = kept;
+    setStored(base);
+    setBodiesState(kept);
+    keepCopy(kept, base);
     return r;
   };
   // Corrections non enregistrées, ou retrouvées et pas encore rétablies (bandeau) : la régénération attend qu'elles soient enregistrées.
@@ -257,12 +303,12 @@ function DraftEditor({
           what={`corrections du compte rendu (${plural(Object.keys(recovered.bodies).length, 'section', 'sections')})`}
           copy={recovered.copy}
           onRestore={() => {
-            setBodies({ ...bodies, ...recovered.bodies });
             setRecovered(null);
+            setBodies({ ...bodies, ...recovered.bodies });
           }}
           onDiscard={() => {
-            void clearRecoveryCopy(localKey);
             setRecovered(null);
+            keepCopy(bodies, stored);
           }}
         />
       )}
@@ -492,9 +538,10 @@ function VersionExport({ detail, version }: { detail: MeetingDetail; version: Mi
 }
 
 export function MinutesPanel({ detail: loaded }: { detail: MeetingDetail }) {
-  const { run, error, busy } = useRunner();
+  const runner = useRunner();
+  const { run, error, busy } = runner;
   const [reason, setReason] = useState('');
-  const typing = useRef<Typing>({ rev: 0, bodies: {}, field: null });
+  const typing = useRef<Typing>({ rev: 0, bodies: {}, field: null, recovered: null, saved: {} });
   // Le choix du compte rendu et les repères sont propres au poste et sans événement : après un changement, le bandeau
   // « Données modifiées » est relu ici (même révision de brouillon seulement).
   const [stamp, setStamp] = useState(0);
@@ -512,7 +559,7 @@ export function MinutesPanel({ detail: loaded }: { detail: MeetingDetail }) {
       <MinutesProcessing detail={detail} />
       <MinutesMode detail={detail} onChanged={() => setStamp((n) => n + 1)} />
       {draft ? (
-        <DraftEditor key={`${draft.rev}`} detail={detail} draft={draft} reason={reason} setReason={setReason} typing={typing} />
+        <DraftEditor key={`${draft.rev}`} detail={detail} draft={draft} reason={reason} setReason={setReason} typing={typing} runner={runner} />
       ) : (
         <EmptyState
           title="Compte rendu pas encore commencé"
