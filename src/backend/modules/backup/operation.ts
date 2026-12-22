@@ -155,6 +155,9 @@ interface Marker {
  */
 const ownTemps = new Map<string, boolean>();
 
+/** Heure de lancement de ce programme : une marque de son numéro mais plus ancienne vient d'un programme arrêté, dont il a repris le numéro. */
+const LAUNCHED_AT = Date.now() - process.uptime() * 1000;
+
 /** L'opération est finie, son dossier retiré ou non : s'il reste, ou revient avec son support, la suivante le retire. */
 export const releaseTemp = (dir: string): void => void ownTemps.set(resolve(dir), false);
 
@@ -184,8 +187,8 @@ const FOREIGN_STALE_MS = 24 * 3600 * 1000;
 
 /**
  * Supprime, dans `parent`, les dossiers temporaires `prefix*` laissés par une opération interrompue :
- * dossier de ce programme dont l'opération est finie, marqueur d'un processus disparu sur ce poste, marqueur d'un autre
- * poste vieux de plus de 24 h, ou
+ * dossier de ce programme dont l'opération est finie, marqueur d'un processus disparu sur ce poste (ou de notre numéro, posé
+ * avant notre lancement), marqueur d'un autre poste vieux de plus de 24 h, ou
  * (`legacyWithoutMarker`) dossier sans marqueur créé par une version antérieure. Retourne les dossiers supprimés.
  */
 export function cleanStaleTemps(parent: string, prefix: string, opts: { legacyWithoutMarker?: boolean } = {}): string[] {
@@ -214,7 +217,8 @@ export function cleanStaleTemps(parent: string, prefix: string, opts: { legacyWi
           m = null;
         }
         if (!m) stale = Date.now() - statSync(markerPath).mtimeMs > FOREIGN_STALE_MS;
-        else if (m.host === hostname()) stale = m.pid === process.pid || !processAlive(m.pid);
+        // Notre numéro, chemin inconnu de `ownTemps` : peut-être notre dossier en cours sous un autre nom (casse, lien, lecteur relié).
+        else if (m.host === hostname()) stale = m.pid === process.pid ? Date.parse(m.startedAt) < LAUNCHED_AT : !processAlive(m.pid);
         else stale = Date.now() - Date.parse(m.startedAt) > FOREIGN_STALE_MS;
       } else {
         stale = !!opts.legacyWithoutMarker;
