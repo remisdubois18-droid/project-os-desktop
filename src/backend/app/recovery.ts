@@ -3,13 +3,13 @@
  * le mot de passe choisi ensuite sont dans `BackendApp` (`openWorkspaceWithRecovery`, `setPasswordAfterRecovery`).
  *
  * Création en deux temps : `prepare` vérifie le mot de passe, tire les mots et les rend **une seule fois** ; rien n'est encore écrit.
- * `confirm`, une fois que la personne a recopié des mots de sa feuille, l'enregistre. Entre les deux, seule la partie publique est tenue
- * ici, en mémoire : les mots ne sont gardés nulle part dans la partie locale.
+ * `confirm`, une fois que la personne a recopié des mots de sa feuille, l'enregistre. Entre les deux, seules la partie publique et la
+ * preuve sont tenues ici, en mémoire : les mots ne sont gardés nulle part dans la partie locale.
  */
 import { PosError } from '../../core/contracts/errors';
 import type { RecoverySheet, RecoveryStatus } from '../../core/domain/recovery-key';
 import { readKeyFile, withRecovery, writeKeyFile, type StationKeyStore, type WorkspaceKeyFile } from '../workspace/keys';
-import { recoveryReference, requireSameRecovery, sealRecoveryFor, storeRecoveryReference } from '../workspace/recovery-file';
+import { recoveryReference, requireSameRecovery, sealRecoveryFor, storeRecoveryReference, type RecoveryReference } from '../workspace/recovery-file';
 import { drawRecoveryKey, recoveryMark } from '../workspace/recovery-key';
 import type { WorkspaceSession } from '../workspace/session';
 
@@ -26,8 +26,8 @@ export interface RecoveryHost {
 }
 
 export class WorkspaceRecovery {
-  /** Feuille montrée, pas encore confirmée : sa partie publique, pour l'espace ouvert à ce moment-là. */
-  private pending: { session: WorkspaceSession; publicKey: string; createdAt: string } | null = null;
+  /** Feuille montrée, pas encore confirmée : de quoi fermer une enveloppe pour elle, dans l'espace ouvert à ce moment-là. */
+  private pending: { session: WorkspaceSession; reference: RecoveryReference } | null = null;
 
   constructor(private readonly host: RecoveryHost) {}
 
@@ -41,7 +41,8 @@ export class WorkspaceRecovery {
     const ref = recoveryReference(session.db);
     return {
       sheet: ref ? { mark: recoveryMark(ref.publicKey), createdAt: ref.createdAt } : null,
-      openedWithSheet: session.openedWithRecovery,
+      openedWithSheet: session.openedWithRecovery !== null,
+      usedMark: session.openedWithRecovery,
       restored: session.recoveryRestored,
     };
   }
@@ -50,19 +51,19 @@ export class WorkspaceRecovery {
     const { session } = this.proven(password);
     const drawn = drawRecoveryKey();
     const createdAt = session.now();
-    this.pending = { session, publicKey: drawn.publicKey, createdAt };
+    this.pending = { session, reference: { publicKey: drawn.publicKey, proof: drawn.proof, createdAt } };
     return { words: drawn.words, mark: recoveryMark(drawn.publicKey), createdAt, workspaceName: session.info.name };
   }
 
   confirm(mark: string): RecoveryStatus {
     const session = this.host.session();
     const pending = this.pending;
-    if (!pending || pending.session !== session || recoveryMark(pending.publicKey) !== mark) {
+    if (!pending || pending.session !== session || recoveryMark(pending.reference.publicKey) !== mark) {
       throw new PosError('CONFLICT', 'Cette clé de secours n’est plus en attente : recommencez, puis jetez la feuille déjà imprimée.');
     }
     const { file, key } = this.current(session);
     const replaced = recoveryReference(session.db) !== null;
-    this.write(session, file, withRecovery(file, sealRecoveryFor(pending, key, file.keyId, session.info.id)), {
+    this.write(session, file, pending.reference, withRecovery(file, sealRecoveryFor(pending.reference, key, file.keyId, session.info.id)), {
       action: replaced ? 'recovery_key_replaced' : 'recovery_key_created',
       summary: `Clé de secours ${replaced ? 'refaite' : 'créée'} (feuille ${mark})`,
     });
@@ -75,7 +76,7 @@ export class WorkspaceRecovery {
     const ref = recoveryReference(session.db);
     if (!ref) throw new PosError('NOT_FOUND', 'Cet espace n’a pas de clé de secours.');
     this.pending = null;
-    this.write(session, file, withRecovery(file, null), { action: 'recovery_key_removed', summary: `Clé de secours retirée (feuille ${recoveryMark(ref.publicKey)})` });
+    this.write(session, file, null, withRecovery(file, null), { action: 'recovery_key_removed', summary: `Clé de secours retirée (feuille ${recoveryMark(ref.publicKey)})` });
     return this.status();
   }
 
@@ -100,12 +101,12 @@ export class WorkspaceRecovery {
    * Base et fichier de clé changés ensemble : la base d'abord dans la transaction, le fichier juste avant sa validation. Un arrêt entre
    * les deux laisse la base d'avant, qui fait foi à la prochaine ouverture ; un échec de validation remet l'ancien fichier.
    */
-  private write(session: WorkspaceSession, before: WorkspaceKeyFile, after: WorkspaceKeyFile, event: { action: string; summary: string }): void {
+  private write(session: WorkspaceSession, before: WorkspaceKeyFile, sheet: RecoveryReference | null, after: WorkspaceKeyFile, event: { action: string; summary: string }): void {
     const directory = session.info.directory;
     let written = false;
     try {
       session.tx(() => {
-        storeRecoveryReference(session.db, after, session.info.id);
+        storeRecoveryReference(session.db, sheet, after);
         session.record({ projectId: null, entityKind: 'workspace', entityId: session.info.id, action: event.action, data: { summary: event.summary } });
         session.requireLockOwned();
         writeKeyFile(directory, after);

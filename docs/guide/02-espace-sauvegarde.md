@@ -129,6 +129,9 @@ dans l’ordre ; majuscules et accents ne comptent pas, et un mot mal recopié e
 choisissez aussitôt un nouveau mot de passe. **Renoncer et fermer l’espace** ne change rien : l’ancien mot de passe reste
 valable. Le Journal note que la clé de secours a servi. La feuille reste valable ensuite.
 
+Si le poste ouvre l’espace sans rien demander (**Se souvenir sur ce poste**) et que vous avez oublié le mot de passe, passez par
+**Paramètres > Coffre à mots de passe** : **Mot de passe oublié ?**, puis **Fermer l’espace et utiliser la feuille**.
+
 **La garder.** Changer le mot de passe, renouveler la clé ou restaurer une sauvegarde ne périme pas la feuille. Son **repère**
 (par exemple « K7MQ-2R ») dit laquelle est la bonne.
 

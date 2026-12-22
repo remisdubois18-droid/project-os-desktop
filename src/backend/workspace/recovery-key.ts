@@ -5,9 +5,12 @@
  *
  * - **Mots** : douze tirés au hasard parmi 2 048 (132 bits), puis un mot de contrôle. Le contrôle (somme pondérée dans le corps à
  *   2 048 éléments) repère à coup sûr un mot remplacé par un autre et deux mots échangés.
- * - **Paire** : les mots donnent la partie secrète (HKDF-SHA-256, puis X25519). L'application ne garde que la partie publique, qui sert
- *   seulement à fermer des enveloppes. Pas de calcul volontairement lent : 132 bits au hasard ne se devinent pas par essais.
- * - **Enveloppe** : paire éphémère neuve pour chacune, secret commun X25519, clé HKDF-SHA-256, chiffrement AES-256-GCM. Ce qu'elle
+ * - **Paire** : les mots donnent la partie secrète (HKDF-SHA-256, puis X25519). L'application ne garde que la partie publique et la
+ *   preuve, qui servent seulement à fermer des enveloppes. Pas de calcul volontairement lent : 132 bits au hasard ne se devinent pas par essais.
+ * - **Preuve** : seconde valeur tirée des mots (HKDF, autre libellé), à ne garder que chiffrée. La partie publique est lisible de tous dans
+ *   le fichier de clé ; sans la preuve, n'importe qui pourrait fermer une enveloppe pour la feuille et lui faire ouvrir une base fabriquée.
+ *   Elle ne redonne ni les mots ni la partie secrète, et n'ouvre rien.
+ * - **Enveloppe** : paire éphémère neuve pour chacune, secret commun X25519 et preuve, clé HKDF-SHA-256, chiffrement AES-256-GCM. Ce qu'elle
  *   ferme (format, espace, identifiant de clé) entre dans les données associées : déplacée d'un fichier à un autre, elle ne s'ouvre pas.
  *
  * Primitives de `node:crypto` seulement. Rien ici n'écrit, ne journalise ni ne met un mot dans un message d'erreur.
@@ -19,6 +22,7 @@ import { foldRecoveryWord, RECOVERY_WORD_COUNT, splitRecoveryWords } from '../..
 import { RECOVERY_WORDS } from './recovery-words';
 
 const SEED_INFO = 'project-os/cle-de-secours/1';
+const PROOF_INFO = 'project-os/cle-de-secours/preuve/1';
 const ENVELOPE_INFO = 'project-os/enveloppe-de-secours/1';
 const KEY_BYTES = 32;
 /** Enveloppes DER d'une clé X25519 brute (RFC 8410) : `node:crypto` n'accepte pas les 32 octets seuls. */
@@ -40,11 +44,17 @@ function checkIndex(indexes: readonly number[]): number {
 
 const indexOf = new Map(RECOVERY_WORDS.map((w, i) => [foldRecoveryWord(w), i]));
 
-/** Tire une clé de secours : ses mots, à montrer une seule fois, et sa partie publique. */
-export function drawRecoveryKey(): { words: string[]; publicKey: string } {
+/** Ce qu'il faut pour fermer une enveloppe : la partie publique de la feuille, et sa preuve (à ne garder que chiffrée). */
+export interface RecoveryRecipient {
+  publicKey: string;
+  proof: string;
+}
+
+/** Tire une clé de secours : ses mots, à montrer une seule fois, et de quoi fermer des enveloppes pour elle. */
+export function drawRecoveryKey(): RecoveryRecipient & { words: string[] } {
   const drawn = Array.from({ length: RECOVERY_WORD_COUNT - 1 }, () => randomInt(RECOVERY_WORDS.length));
   const words = [...drawn, checkIndex(drawn)].map((i) => RECOVERY_WORDS[i]!);
-  return { words, publicKey: publicKeyOf(privateKeyOf(drawn)) };
+  return { words, publicKey: publicKeyOf(privateKeyOf(drawn)), proof: proofOf(drawn).toString('base64') };
 }
 
 /** Saisie refusée avant tout essai : numéros des mots en cause (à partir de 1), jamais les mots. */
@@ -67,20 +77,30 @@ export function readRecoveryKey(text: string): RecoverySecret {
   if (checkIndex(drawn) !== all.at(-1)) {
     throw wordsRefused('Un mot a été mal recopié, ou deux mots sont inversés : relisez la feuille mot par mot.', { check: true });
   }
-  return new RecoverySecret(privateKeyOf(drawn));
+  return new RecoverySecret(privateKeyOf(drawn), proofOf(drawn));
 }
 
 /* ------------------------------------------------------------------ paire */
 
-function privateKeyOf(drawn: readonly number[]): KeyObject {
+/** 32 octets tirés des douze mots, propres à l'usage `info`. */
+function fromWords(drawn: readonly number[], info: string): Buffer {
   const packed = Buffer.alloc(drawn.length * 2);
   drawn.forEach((v, i) => packed.writeUInt16BE(v, i * 2));
-  const seed = Buffer.from(hkdfSync('sha256', packed, Buffer.alloc(0), SEED_INFO, KEY_BYTES));
+  try {
+    return Buffer.from(hkdfSync('sha256', packed, Buffer.alloc(0), info, KEY_BYTES));
+  } finally {
+    packed.fill(0);
+  }
+}
+
+const proofOf = (drawn: readonly number[]): Buffer => fromWords(drawn, PROOF_INFO);
+
+function privateKeyOf(drawn: readonly number[]): KeyObject {
+  const seed = fromWords(drawn, SEED_INFO);
   const der = Buffer.concat([PKCS8_X25519, seed]);
   try {
     return createPrivateKey({ key: der, format: 'der', type: 'pkcs8' });
   } finally {
-    packed.fill(0);
     seed.fill(0);
     der.fill(0);
   }
@@ -97,16 +117,18 @@ function importPublic(raw: Buffer): KeyObject {
 /** Partie secrète d'une feuille, tenue le temps d'une ouverture. Ne se transforme pas en texte. */
 export class RecoverySecret {
   readonly #key: KeyObject;
+  readonly #proof: Buffer;
   readonly publicKey: string;
-  constructor(key: KeyObject) {
+  constructor(key: KeyObject, proof: Buffer) {
     this.#key = key;
+    this.#proof = proof;
     this.publicKey = publicKeyOf(key);
   }
   /** Contenu de l'enveloppe ; `null` si elle n'a pas été fermée pour cette feuille ou pour ce contexte, ou si elle est abîmée. */
   open(envelope: RecoveryEnvelope, context: EnvelopeContext): Buffer | null {
     try {
       const ephemeral = Buffer.from(envelope.ephemeral, 'base64');
-      const key = envelopeKey(diffieHellman({ privateKey: this.#key, publicKey: importPublic(ephemeral) }), ephemeral, Buffer.from(this.publicKey, 'base64'));
+      const key = envelopeKey(diffieHellman({ privateKey: this.#key, publicKey: importPublic(ephemeral) }), this.#proof, ephemeral, Buffer.from(this.publicKey, 'base64'));
       const tag = Buffer.from(envelope.tag, 'base64');
       const d = createDecipheriv('aes-256-gcm', key, Buffer.from(envelope.iv, 'base64'), { authTagLength: 16 });
       d.setAAD(contextBytes(context));
@@ -134,6 +156,7 @@ export function recoveryMark(publicKey: string): string {
 const b64 = (bytes: number) => z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/).refine((s) => Buffer.from(s, 'base64').length === bytes);
 
 export const PublicKeySchema = b64(KEY_BYTES);
+export const ProofSchema = b64(KEY_BYTES);
 export const RecoveryEnvelopeSchema = z.strictObject({
   kind: z.literal('x25519-hkdf-sha256-aes-256-gcm'),
   /** Partie publique de la paire éphémère, neuve à chaque enveloppe. */
@@ -153,16 +176,16 @@ export interface EnvelopeContext {
 
 const contextBytes = (c: EnvelopeContext): Buffer => Buffer.from(JSON.stringify([ENVELOPE_INFO, c.format, c.workspaceId, c.keyId]), 'utf8');
 
-function envelopeKey(shared: Buffer, ephemeral: Buffer, recipient: Buffer): Buffer {
-  return Buffer.from(hkdfSync('sha256', shared, Buffer.concat([ephemeral, recipient]), ENVELOPE_INFO, KEY_BYTES));
+function envelopeKey(shared: Buffer, proof: Buffer, ephemeral: Buffer, recipient: Buffer): Buffer {
+  return Buffer.from(hkdfSync('sha256', Buffer.concat([shared, proof]), Buffer.concat([ephemeral, recipient]), ENVELOPE_INFO, KEY_BYTES));
 }
 
-/** Ferme `secret` (une clé) pour la feuille de partie publique `publicKey`. */
-export function sealRecoveryEnvelope(publicKey: string, secret: Uint8Array, context: EnvelopeContext): RecoveryEnvelope {
+/** Ferme `secret` (une clé) pour la feuille `to`. */
+export function sealRecoveryEnvelope({ publicKey, proof }: RecoveryRecipient, secret: Uint8Array, context: EnvelopeContext): RecoveryEnvelope {
   const recipient = Buffer.from(publicKey, 'base64');
   const pair = generateKeyPairSync('x25519');
   const ephemeral = rawPublic(pair.publicKey);
-  const key = envelopeKey(diffieHellman({ privateKey: pair.privateKey, publicKey: importPublic(recipient) }), ephemeral, recipient);
+  const key = envelopeKey(diffieHellman({ privateKey: pair.privateKey, publicKey: importPublic(recipient) }), Buffer.from(proof, 'base64'), ephemeral, recipient);
   const iv = randomBytes(12);
   const c = createCipheriv('aes-256-gcm', key, iv);
   c.setAAD(contextBytes(context));

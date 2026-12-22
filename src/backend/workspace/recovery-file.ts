@@ -4,34 +4,37 @@
  * Le fichier de clé est en clair dans le dossier de l'espace : qui peut y écrire pourrait remplacer la partie publique par la sienne, et
  * l'application lui fermerait la clé de l'espace au prochain renouvellement. **La base chiffrée fait donc foi** : la partie publique y
  * est notée (`workspace_meta`), toute enveloppe est fermée d'après elle, et un fichier de clé qui en diffère est refusé
- * (`requireSameRecovery`), puis remis d'après elle à l'ouverture suivante (`reconcileRecovery`). Jamais l'inverse.
+ * (`requireSameRecovery`), puis remis d'après elle à l'ouverture suivante (`reconcileRecovery`). Jamais l'inverse. La base garde aussi la
+ * preuve de la feuille, absente du fichier de clé : une enveloppe fermée par quelqu'un d'autre ne s'ouvre pas avec la feuille.
  */
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { PosError } from '../../core/contracts/errors';
-import { DB_KEY_BYTES, type Db } from '../db/sqlite';
+import { DB_KEY_BYTES, SqliteDb, type Db } from '../db/sqlite';
 import { keyOpensDatabase, readRenewKeyFile } from './key-renewal';
 import { KEY_FORMAT, keyFileCopies, recoverySheetOf, unreadableKeyFileError, withRecovery, type RecoveryBlock, type WorkspaceKeyFile } from './keys';
-import { PublicKeySchema, sealRecoveryEnvelope, type RecoverySecret } from './recovery-key';
+import { ProofSchema, PublicKeySchema, sealRecoveryEnvelope, type RecoverySecret } from './recovery-key';
 
 /** Ligne de `workspace_meta` qui note la clé de secours de l'espace. */
 export const RECOVERY_META = 'cle_de_secours';
 
 const ReferenceSchema = z.strictObject({
   publicKey: PublicKeySchema,
+  /** Preuve tirée des mots (`recovery-key.ts`) : dans la base chiffrée seulement, jamais dans le fichier de clé ni à l'écran. */
+  proof: ProofSchema,
   createdAt: z.string().max(64),
   /** Dernière enveloppe fermée par l'application : pour quelle clé, quel espace, et son empreinte. */
   sealed: z.strictObject({ keyId: z.string().max(64), workspaceId: z.string().max(256), digest: z.string().max(64) }),
 });
 type StoredReference = z.infer<typeof ReferenceSchema>;
-/** Ce qu'il faut pour fermer une enveloppe : la partie publique et la date de la feuille. */
-export type RecoveryReference = Pick<StoredReference, 'publicKey' | 'createdAt'>;
+/** Ce qu'il faut pour fermer une enveloppe : la partie publique, la preuve et la date de la feuille. */
+export type RecoveryReference = Pick<StoredReference, 'publicKey' | 'proof' | 'createdAt'>;
 
-const digestOf = (block: RecoveryBlock): string => createHash('sha256').update(JSON.stringify([block.publicKey, block.createdAt, Object.entries(block.envelope).sort()])).digest('hex');
+const digestOf = (block: RecoveryBlock): string => createHash('sha256').update(JSON.stringify([block.publicKey, block.createdAt, block.workspaceId, Object.entries(block.envelope).sort()])).digest('hex');
 
 /** Ferme la clé de données pour la feuille `ref`. */
 export function sealRecoveryFor(ref: RecoveryReference, key: Uint8Array, keyId: string, workspaceId: string): RecoveryBlock {
-  return { publicKey: ref.publicKey, createdAt: ref.createdAt, envelope: sealRecoveryEnvelope(ref.publicKey, key, { format: KEY_FORMAT, workspaceId, keyId }) };
+  return { publicKey: ref.publicKey, createdAt: ref.createdAt, workspaceId, envelope: sealRecoveryEnvelope(ref, key, { format: KEY_FORMAT, workspaceId, keyId }) };
 }
 
 /** Clé de secours notée dans la base ; `null` si l'espace n'en a pas. */
@@ -40,14 +43,14 @@ export function recoveryReference(db: Db): StoredReference | null {
   return row ? ReferenceSchema.parse(JSON.parse(row.value)) : null;
 }
 
-/** Note dans la base la clé de secours écrite dans `file` (ou son absence). À appeler dans une transaction. */
-export function storeRecoveryReference(db: Db, file: WorkspaceKeyFile, workspaceId: string): void {
-  if (!file.recovery) {
+/** Note dans la base la clé de secours `sheet` écrite dans `file` (`null` : plus aucune). À appeler dans une transaction. */
+export function storeRecoveryReference(db: Db, sheet: RecoveryReference | null, file: WorkspaceKeyFile): void {
+  if (!sheet || !file.recovery) {
     db.run('DELETE FROM workspace_meta WHERE key = ?', RECOVERY_META);
     return;
   }
-  const { publicKey, createdAt } = file.recovery;
-  const ref: StoredReference = { publicKey, createdAt, sealed: { keyId: file.keyId, workspaceId, digest: digestOf(file.recovery) } };
+  const { publicKey, proof, createdAt } = sheet;
+  const ref: StoredReference = { publicKey, proof, createdAt, sealed: { keyId: file.keyId, workspaceId: file.recovery.workspaceId, digest: digestOf(file.recovery) } };
   db.run('INSERT INTO workspace_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', RECOVERY_META, JSON.stringify(ref));
 }
 
@@ -63,9 +66,12 @@ function compare(file: WorkspaceKeyFile, ref: StoredReference | null, workspaceI
   return ref.sealed.digest === digestOf(file.recovery) ? 'same' : 'different';
 }
 
-/** Refuse un geste sur la clé quand le fichier de clé ne porte pas la clé de secours notée dans la base : rien n'est changé. */
+/**
+ * Refuse un geste sur la clé quand le fichier de clé ne porte pas la clé de secours notée dans la base : rien n'est changé. Une enveloppe
+ * seulement périmée ne gêne pas : elle est refermée d'après la base, au renouvellement ou à l'ouverture suivante.
+ */
 export function requireSameRecovery(db: Db, file: WorkspaceKeyFile, workspaceId: string): void {
-  if (compare(file, recoveryReference(db), workspaceId) === 'same') return;
+  if (compare(file, recoveryReference(db), workspaceId) !== 'different') return;
   throw new PosError(
     'CONFLICT',
     'La clé de secours inscrite dans le fichier de clé n’est pas celle de cet espace : le fichier a été modifié hors de l’application. Rien n’a été changé. Fermez puis rouvrez l’espace : la bonne clé de secours sera remise.',
@@ -73,18 +79,40 @@ export function requireSameRecovery(db: Db, file: WorkspaceKeyFile, workspaceId:
   );
 }
 
+export interface ReconciledRecovery {
+  file: WorkspaceKeyFile;
+  /** Clé de secours de la base, celle que porte `file`. */
+  sheet: RecoveryReference | null;
+  changed: boolean;
+  differed: boolean;
+}
+
 /**
  * À l'ouverture, base déjà ouverte avec `key` : fichier de clé dont la clé de secours est celle de la base, refermée si besoin.
  * `differed` : elle avait été modifiée hors de l'application (ou l'arrêt a coupé son enregistrement), à dire à la personne.
  */
-export function reconcileRecovery(db: Db, file: WorkspaceKeyFile, key: Uint8Array, workspaceId: string): { file: WorkspaceKeyFile; changed: boolean; differed: boolean } {
+export function reconcileRecovery(db: Db, file: WorkspaceKeyFile, key: Uint8Array, workspaceId: string): ReconciledRecovery {
   const ref = recoveryReference(db);
   const state = compare(file, ref, workspaceId);
-  if (state === 'same') return { file, changed: false, differed: false };
-  return { file: withRecovery(file, ref && sealRecoveryFor(ref, key, file.keyId, workspaceId)), changed: true, differed: state === 'different' };
+  if (state === 'same') return { file, sheet: ref, changed: false, differed: false };
+  return { sheet: ref, file: withRecovery(file, ref && sealRecoveryFor(ref, key, file.keyId, workspaceId)), changed: true, differed: state === 'different' };
 }
 
 /* ------------------------------------------------------------------ ouverture par la feuille */
+
+/** La base ouverte par `key` (lecture seule) note-t-elle la même feuille, fermée pour le même espace que `block` ? */
+function databaseSealedFor(dbPath: string, key: Uint8Array, block: RecoveryBlock): boolean {
+  let db: SqliteDb | null = null;
+  try {
+    db = new SqliteDb(dbPath, { readOnly: true, key });
+    const ref = recoveryReference(db);
+    return ref?.publicKey === block.publicKey && ref.sealed.workspaceId === block.workspaceId;
+  } catch {
+    return false;
+  } finally {
+    db?.close();
+  }
+}
 
 export interface RecoveredKey {
   file: WorkspaceKeyFile;
@@ -111,22 +139,27 @@ export function openWithRecoverySecret(directory: string, dbPath: string, worksp
   const { main, copy } = keyFileCopies(directory, true);
   const renewal = readRenewKeyFile(directory);
   const mainFile = main.state === 'ok' ? main.file : copy?.state === 'ok' ? copy.file : null;
+  const unreadable = main.state === 'unreadable' || (!mainFile && copy?.state === 'unreadable');
   const candidates: { file: WorkspaceKeyFile; replacedKeyId: string | null }[] = [];
   if (main.state === 'ok') candidates.push({ file: main.file, replacedKeyId: null });
   // Même clé dans les deux exemplaires : le reste (mot de passe) est pris au fichier, seule la clé de secours vient de la copie.
   if (copy?.state === 'ok') candidates.push({ file: main.state === 'ok' && main.file.keyId === copy.file.keyId ? withRecovery(main.file, copy.file.recovery ?? null) : copy.file, replacedKeyId: null });
-  if (renewal && renewal.keyId !== mainFile?.keyId) candidates.push({ file: renewal, replacedKeyId: mainFile?.keyId ?? null });
+  // Fichier de clé illisible pour l'instant : le renouvellement n'est pas adopté, il ne pourrait pas être écrit à sa place.
+  if (renewal && !unreadable && renewal.keyId !== mainFile?.keyId) candidates.push({ file: renewal, replacedKeyId: mainFile?.keyId ?? null });
   let undecided: RecoveredKey | null = null;
   for (const c of candidates) {
-    const key = c.file.recovery && secret.open(c.file.recovery.envelope, { format: KEY_FORMAT, workspaceId, keyId: c.file.keyId });
+    const block = c.file.recovery;
+    const key = block && secret.open(block.envelope, { format: KEY_FORMAT, workspaceId: block.workspaceId, keyId: c.file.keyId });
     if (!key || key.length !== DB_KEY_BYTES) continue;
     const opens = keyOpensDatabase(dbPath, key);
+    // Enveloppe d'un autre espace : admise seulement si la base dit elle-même qu'elle en est la copie (restaurée sous une nouvelle identité).
+    if (block.workspaceId !== workspaceId && !(opens === 'yes' && databaseSealedFor(dbPath, key, block))) continue;
     if (opens === 'yes') return { ...c, key };
     // La feuille est la bonne : base retenue ou abîmée, l'ouverture elle-même le dira.
     undecided ??= { ...c, key };
   }
   if (undecided) return undecided;
-  if (main.state === 'unreadable' || copy?.state === 'unreadable') throw unreadableKeyFileError(directory);
+  if (unreadable || copy?.state === 'unreadable') throw unreadableKeyFileError(directory);
   if (!mainFile && main.state === 'damaged') throw main.error;
   throw recoveryRefusedError(directory, candidates.some((c) => recoverySheetOf(c.file)) ? 'wrong' : 'none');
 }

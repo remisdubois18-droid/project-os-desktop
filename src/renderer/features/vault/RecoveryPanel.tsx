@@ -2,7 +2,10 @@
 import { useId, useState, type FormEvent } from 'react';
 import { call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { afterLeaveGuards } from '../../components/leave-guard';
+import { reopenWithRecovery } from '../../components/recovery/offer';
 import { RecoverySheetDialog, RenewChoice } from '../../components/recovery/RecoverySheetDialog';
+import { MoreHelp } from '../../components/MoreHelp';
 import { sheetDay } from '../../components/recovery/texts';
 import { useToast } from '../../components/toast';
 import { Badge, Button, FormField, Modal } from '../../components/ui';
@@ -11,6 +14,21 @@ export function RecoveryPanel({ passwordSet }: { passwordSet: boolean }) {
   const status = useQuery(() => call('workspace.recoveryStatus'), []);
   const [open, setOpen] = useState<'create' | 'remove' | null>(null);
   const sheet = status.data?.sheet ?? null;
+  const toast = useToast();
+  /** Mot de passe oublié alors que l'espace est ouvert : il se ferme et l'accueil demande les mots de la feuille. */
+  const closeAndUseSheet = () =>
+    afterLeaveGuards(() => {
+      void (async () => {
+        try {
+          const workspace = await call('workspace.current');
+          if (workspace && sheet) reopenWithRecovery({ directory: workspace.directory, sheet });
+          await call('workspace.close');
+        } catch (e) {
+          reopenWithRecovery(null);
+          toast.error('Impossible de fermer l’espace', [toApiError(e).message]);
+        }
+      })();
+    });
   const close = () => {
     setOpen(null);
     status.reload();
@@ -34,6 +52,12 @@ export function RecoveryPanel({ passwordSet }: { passwordSet: boolean }) {
               <Button onClick={() => setOpen('create')}>Refaire la feuille…</Button>
               <Button onClick={() => setOpen('remove')}>Retirer la clé de secours…</Button>
             </div>
+            <MoreHelp label="Mot de passe oublié ?">
+              <p>Avec la feuille, vous choisissez un nouveau mot de passe. L’espace se ferme, puis l’accueil vous demande les mots.</p>
+              <Button size="sm" onClick={closeAndUseSheet}>
+                Fermer l’espace et utiliser la feuille
+              </Button>
+            </MoreHelp>
           </>
         ) : passwordSet ? (
           <>

@@ -23,7 +23,7 @@ export function RecoveryGate({ workspaceId, offerHere }: { workspaceId: string; 
   const s = status.data;
   return (
     <>
-      {s?.openedWithSheet && createPortal(<NewPasswordDialog onDone={status.reload} />, document.body)}
+      {s?.openedWithSheet && createPortal(<NewPasswordDialog usedMark={s.usedMark} validMark={s.sheet?.mark ?? null} onDone={status.reload} />, document.body)}
       {s?.restored && !seen && (
         <div className="banner banner-warning" role="alert" data-recovery-restored>
           <p>
@@ -70,7 +70,7 @@ function Offer({ workspaceId, shown }: { workspaceId: string; shown: boolean }) 
   );
 }
 
-function NewPasswordDialog({ onDone }: { onDone: () => void }) {
+function NewPasswordDialog({ usedMark, validMark, onDone }: { usedMark: string | null; validMark: string | null; onDone: () => void }) {
   const id = useId();
   const toast = useToast();
   const [password, setPassword] = useState('');
@@ -86,7 +86,8 @@ function NewPasswordDialog({ onDone }: { onDone: () => void }) {
     setBusy(true);
     call('workspace.recoverySetPassword', { password })
       .then(() => {
-        toast.success('Nouveau mot de passe choisi. Votre clé de secours reste valable : remettez-la en lieu sûr.');
+        if (usedMark === validMark) toast.success('Nouveau mot de passe choisi. Votre clé de secours reste valable : remettez-la en lieu sûr.');
+        else toast.info(`Nouveau mot de passe choisi. La feuille ${usedMark ?? ''} est périmée : détruisez-la. ${validMark ? `La bonne est la feuille ${validMark}.` : 'Vous pouvez en créer une dans Paramètres, « Coffre à mots de passe ».'}`);
         onDone();
       })
       .catch((err: unknown) => setFailure(toApiError(err).message))

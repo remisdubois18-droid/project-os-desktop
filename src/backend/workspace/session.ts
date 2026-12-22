@@ -110,8 +110,8 @@ export class WorkspaceSession {
   private readonly listeners = new Set<(notices: ChangeNotice[]) => void>();
   private readonly services = new Map<string, unknown>();
   private closed = false;
-  /** D-485 : espace ouvert avec sa feuille de secours ; un nouveau mot de passe est à choisir (remis à faux ensuite). */
-  openedWithRecovery = false;
+  /** D-485 : repère de la feuille de secours qui a ouvert l'espace, tant qu'un nouveau mot de passe est à choisir ; `null` ensuite. */
+  openedWithRecovery: string | null = null;
   /** D-485 : clé de secours modifiée hors de l'application, refusée et remise à cette ouverture ; dit une fois à la personne. */
   recoveryRestored = false;
 

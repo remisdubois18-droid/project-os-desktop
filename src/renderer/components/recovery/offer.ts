@@ -3,6 +3,7 @@
  * n'est jamais imposée ni répétée ; la clé se crée ensuite depuis le Coffre à mots de passe.
  */
 import { useSyncExternalStore } from 'react';
+import type { RecoverySheet } from '../../../core/domain/recovery-key';
 
 let offeredFor: string | null = null;
 const listeners = new Set<() => void>();
@@ -11,6 +12,20 @@ const listeners = new Set<() => void>();
 export function offerRecovery(workspaceId: string | null): void {
   offeredFor = workspaceId;
   for (const l of listeners) l();
+}
+
+/**
+ * Espace ouvert sans mot de passe (« Se souvenir sur ce poste ») dont le mot de passe est oublié : il se ferme, et l'accueil ouvre tout de
+ * suite la saisie de la feuille. Tenu en mémoire de la fenêtre, lu une seule fois.
+ */
+let reopening: { directory: string; sheet: RecoverySheet } | null = null;
+export function reopenWithRecovery(target: { directory: string; sheet: RecoverySheet } | null): void {
+  reopening = target;
+}
+export function takeReopening(): { directory: string; sheet: RecoverySheet } | null {
+  const target = reopening;
+  reopening = null;
+  return target;
 }
 
 export function useRecoveryOffer(workspaceId: string): boolean {
