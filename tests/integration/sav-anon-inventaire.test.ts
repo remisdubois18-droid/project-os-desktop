@@ -49,8 +49,8 @@ const TABLES_FIGEES = [
   'provider_answers', 'provider_configs', 'provider_data_consents', 'provider_data_settings', 'provider_fills', 'provider_formula_runs',
   'provider_runs', 'provider_tests', 'provider_verifications', 'recording_audio_purges', 'recording_captures', 'recording_consents', 'recording_excerpts',
   'recording_extractions', 'recording_retention_runs', 'recording_settings',   'recording_transcripts', 'recordings',
-  'ref_counters', 'rule_fired', 'rule_runs', 'rule_settings',     'ui_meta', 'ui_preferences', 'ui_station_preferences', 'ui_unsaved_copies',
-  'ui_team_templates', 'workcal_people', 'workcal_person_days', 'workcal_person_rhythms', 'workcal_project_copies', 'workcal_team', 'workcal_team_days',
+  'ref_counters', 'rule_fired', 'rule_runs', 'rule_settings',     'ui_preferences', 'ui_unsaved_copies',
+  'workcal_people', 'workcal_person_days', 'workcal_person_rhythms', 'workcal_project_copies', 'workcal_team', 'workcal_team_days',
   'workcal_team_rhythms', 'workspace_meta',
   // Vagues D-258 et D-259 (intégration D-260).
   'activity_seen', 'analyses', 'portfolio_criteria', 'portfolio_scores', 'progress_reports', 'resources_assignments', 'resources_known_people',

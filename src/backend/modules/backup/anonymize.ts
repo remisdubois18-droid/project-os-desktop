@@ -9,7 +9,7 @@
  * - identités connues de l'espace : `actors` (profil du poste) et les couples `events.actor_id`/`actor_name` (les noms historiques d'un compte
  *   — renommages — restent ainsi rattachés à son pseudonyme) ;
  * - liaisons identifiant ↔ nom propres aux modules (`meeting_participants`,
- *   `ui_team_templates`, `recordings`, `recording_transcripts`) : un nom affiché à côté de
+ *   `recordings`, `recording_transcripts`) : un nom affiché à côté de
  *   l'identifiant du compte est un alias du même pseudonyme ;
  * - identifiants de compte oubliés de l'annuaire (colonnes `*_account_id`, `profile_id`…) ;
  * - noms « orphelins » : valeurs des colonnes et champs dédiés aux personnes (`*_by`, `by_name`,

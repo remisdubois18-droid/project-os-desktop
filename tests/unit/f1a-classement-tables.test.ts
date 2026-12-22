@@ -44,7 +44,7 @@ describe('F1A — classement des tables', () => {
         expect(classes.get(t)?.kind, t).toBe('excluded');
         expect(PRINCIPLE_EXCLUSIONS[t]?.length, t).toBeGreaterThan(15);
       }
-      for (const t of ['ui_preferences', 'ui_team_templates']) expect(classes.get(t)?.kind, t).toBe('excluded');
+      expect(classes.get('ui_preferences')?.kind).toBe('excluded');
     } finally {
       db.close();
     }
@@ -53,7 +53,7 @@ describe('F1A — classement des tables', () => {
     const db = migrated();
     try {
       const { classes } = classifyTables(BACKEND_MODULES, readSchema(db));
-      for (const t of ['actors', 'recordings', 'provider_configs', 'connector_connections', 'document_working_copies', 'meeting_minutes_choice', 'ui_station_preferences', 'resources_capacities']) expect(classes.get(t)?.kind, t).toBe('station');
+      for (const t of ['actors', 'recordings', 'provider_configs', 'connector_connections', 'document_working_copies', 'meeting_minutes_choice', 'ui_unsaved_copies', 'resources_capacities']) expect(classes.get(t)?.kind, t).toBe('station');
       for (const t of ['workspace_meta', 'method_versions', 'document_templates', 'extensions', 'portfolio_criteria', 'packs_versions']) expect(classes.get(t)?.kind, t).toBe('workspace');
     } finally {
       db.close();

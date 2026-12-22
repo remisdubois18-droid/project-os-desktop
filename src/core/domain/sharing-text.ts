@@ -152,7 +152,6 @@ const NOT_CARRIED: Record<string, (n: number) => string> = {
   connector_mail_proposals: (n) => `${plural(n, 'proposition de messagerie n’est', 'propositions de messagerie ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
   connector_mail_sends: (n) => `${plural(n, 'message envoyé n’est', 'messages envoyés ne sont')} pas repris.`,
   ui_preferences: (n) => `${plural(n, 'préférence d’affichage n’est', 'préférences d’affichage ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
-  ui_team_templates: (n) => `${plural(n, 'modèle de disposition d’équipe n’est', 'modèles de disposition d’équipe ne sont')} pas repris.`,
 };
 
 /** Phrase d'un décompte de « ce qui n'est pas repris ». Une clé inconnue, du poste ou non classée donne la phrase générique, sans montrer la clé. */
