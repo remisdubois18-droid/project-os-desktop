@@ -5,6 +5,7 @@ import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule puis réouverture', async () => {
   const s = sandbox();
@@ -60,7 +61,7 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
   // Le livrable est validé : validation avec réserves, passage en réalisation.
   await page.locator('.check-failing').getByRole('button', { name: /Note d’objectifs/ }).click();
   await dialog.getByRole('button', { name: 'Validé' }).click();
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await page.getByRole('button', { name: 'Décider le jalon…' }).click();
   await dialog.getByRole('radio', { name: 'Validé avec réserves' }).check();
   await dialog.getByRole('textbox', { name: 'Réserves' }).fill('Budget à confirmer par la direction');
@@ -109,7 +110,7 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
   await expect(closure.locator('.check-ko')).toContainText('Aucune action ne reste ouverte.');
   await closure.getByRole('button', { name: /Migrer les boîtes aux lettres/ }).click();
   await dialog.getByRole('button', { name: 'Terminée' }).click();
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await closure.getByRole('button', { name: 'Clôturer le projet…' }).click();
   await dialog.getByLabel('Bilan de clôture').fill('Messagerie migrée ; retour d’expérience à partager.');
   await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
