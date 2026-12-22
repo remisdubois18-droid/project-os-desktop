@@ -165,14 +165,15 @@ export function StudioPage() {
   const origins = useExtensionOrigins();
   const navigation = useContext(NavigationContext);
   // V-13 : brouillon demandé par la route (« Ouvrir la page » d'une saisie retrouvée), à l'arrivée ou quand la rubrique est déjà ouverte.
-  const asked = navigation ? draftOfAnchor(sectionAnchorOf(navigation.route, 'studio')) : null;
+  const route = navigation?.route;
+  const asked = useMemo(() => (route ? draftOfAnchor(sectionAnchorOf(route, 'studio')) : null), [route]);
   const [screen, setScreen] = useState<Screen>(asked ?? { kind: 'catalog' });
-  const seenRoute = useRef(navigation?.route);
+  const seenRoute = useRef(route);
   useEffect(() => {
-    if (navigation?.route === seenRoute.current) return;
-    seenRoute.current = navigation?.route;
+    if (route === seenRoute.current) return;
+    seenRoute.current = route;
     if (asked) afterLeaveGuards(() => setScreen(asked));
-  }, [navigation?.route]);
+  }, [route, asked]);
   const [create, setCreate] = useState<CreateRequest | null>(null);
   const [exporting, setExporting] = useState<MethodVersionSummary | null>(null);
   const [importing, setImporting] = useState(false);
