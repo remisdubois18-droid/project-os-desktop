@@ -3,9 +3,9 @@ import { _electron as electron, test, type ElectronApplication, type Locator, ty
 import type { VaultStatusInfo } from '../../src/core/contracts/api/vault';
 import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join, resolve } from 'node:path';
+import { delimiter, join, resolve } from 'node:path';
 
 export interface Sandbox {
   root: string;
@@ -75,13 +75,6 @@ export interface LaunchOptions {
    * le repliement réel. Chaque élément n'est ouvert qu'une fois : un parcours qui le referme le garde fermé.
    */
   depliages?: boolean;
-  /**
-   * Application installée seulement : le LibreOffice de Project OS installé sur ce poste (`%LOCALAPPDATA%\Programs\Project
-   * OS LibreOffice`) reste visible depuis le profil simulé du bac à sable (jonction), comme pour la personne. Par défaut il
-   * est caché (profil neuf) : les parcours « sans LibreOffice » restent jouables. Pour les parcours qui exigent LibreOffice
-   * réel (recette du poste de rémis du 18/12 : sans lui, Office prenait le relais).
-   */
-  libreOfficeDuPoste?: boolean;
   /** Arguments de lancement ajoutés (EP-14 : `--background`, lancement à l'ouverture de session). */
   args?: string[];
   /** Variables d'environnement ajoutées (essais seulement, ex. horloge décalée `helpers/horloge-decalee.cjs`). */
@@ -202,16 +195,6 @@ export async function choisirFichier(scope: Locator, path: string, mode: 'open' 
   await scope.getByRole('button', { name: 'Choisir le fichier…' }).click();
 }
 
-/** Jonction du LibreOffice de Project OS du poste dans le profil simulé du bac à sable (voir `libreOfficeDuPoste`). */
-function libreOfficeDuPosteVisible(s: Sandbox): void {
-  const reel = process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, 'Programs', 'Project OS LibreOffice') : null;
-  if (process.platform !== 'win32' || !reel || !existsSync(reel)) return;
-  const vu = join(s.profile, 'AppData', 'Local', 'Programs', 'Project OS LibreOffice');
-  if (existsSync(vu)) return;
-  mkdirSync(dirname(vu), { recursive: true });
-  symlinkSync(reel, vu, 'junction');
-}
-
 export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ app: ElectronApplication; page: Page }> {
   // PROJECT_OS_E2E_EXECUTABLE : tester l'application empaquetée plutôt que les sources construites.
   const executablePath = process.env.PROJECT_OS_E2E_EXECUTABLE;
@@ -221,7 +204,6 @@ export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ ap
   if (process.platform === 'linux' && (opts.noSandbox || process.getuid?.() === 0)) args.unshift('--no-sandbox');
   if (opts.fakeMedia) args.unshift('--use-fake-device-for-media-stream');
   if (opts.args) args.push(...opts.args);
-  if (executablePath && opts.libreOfficeDuPoste) libreOfficeDuPosteVisible(s);
   const app = await electron.launch({
     ...(executablePath ? { executablePath } : {}),
     args,
