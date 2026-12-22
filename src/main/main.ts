@@ -2,7 +2,7 @@
  * Processus principal Electron : fenêtre sécurisée, pont IPC vers le backend, capacités natives.
  * Aucune logique métier ici : elle vit dans src/backend et src/core.
  */
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, Notification, protocol, safeStorage, screen, session, Tray, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, Notification, powerMonitor, protocol, safeStorage, screen, session, Tray, type MenuItemConstructorOptions } from 'electron';
 import { userInfo } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { BackendClient } from './backend-client';
@@ -19,13 +19,14 @@ import { createExtensionHost } from './extension-host';
 import { BoardDesktopReminders, readBoardSettings, writeBoardSettings } from './board-reminders';
 import { KeyShortcuts, readShortcutSettings, writeShortcutSettings } from './key-shortcuts';
 import { DesktopReminders, electronNotificationPort, recordingNotificationPort } from './desktop-reminders';
-import { BackgroundMode, electronLoginItem, LOCKED_REMINDER_TEXT, lockedReminderDue, recordingLoginItem, startedInBackground, TRAY_ICON_16, TRAY_ICON_32, type LoginItemPort, type TrayFactory } from './background';
+import { BackgroundMode, electronLoginItem, LOCKED_REMINDER_TEXT, lockedReminderDue, lockedReminderSettled, recordingLoginItem, startedInBackground, TRAY_ICON_16, TRAY_ICON_32, type LoginItemPort, type TrayFactory } from './background';
 import { ElectronHtmlPrinter } from './print-host';
 import { ElectronPdfTextReader } from './pdf-text-host';
 import { createCommunicationsHandlers, createShellHandlers } from './shell-handlers';
 import { cleanStalePreviews } from '../backend/modules/documents/conversions';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
 import { CloseFlush } from './close-flush';
+import { LOCK_TICK_MS, ShelterRequest, WorkspaceLock } from './workspace-lock';
 import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, measureIpcBytes, nativeModuleProblem, packagedLaunchRefusal, pageRequestRefused, weakeningSwitchesPresent } from './trust';
 import { handleInterface, INTERFACE_SCHEME_PRIVILEGES, interfaceUrl } from './interface-protocol';
 import { adoptFileStorage, hasBrowserStorage } from './interface-storage';
@@ -120,6 +121,17 @@ const FLUSH_DONE_CHANNEL = 'pos:window-flush-done';
 const closeFlush = new CloseFlush(() => {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(FLUSH_REQUEST_CHANNEL);
 });
+/**
+ * Verrouillage de l'espace (FDP-04, D-465) : l'écran met à l'abri la saisie en cours avant la fermeture. Seuls un numéro de demande et
+ * un mot d'une liste fermée passent. Mêmes noms que dans le préchargement.
+ */
+const SHELTER_REQUEST_CHANNEL = 'pos:workspace-shelter-request';
+const SHELTER_ANSWER_CHANNEL = 'pos:workspace-shelter-answer';
+const LOCK_REFUSED_CHANNEL = 'pos:workspace-lock-refused';
+const shelter = new ShelterRequest((id) => mainWindow!.webContents.send(SHELTER_REQUEST_CHANNEL, id));
+let workspaceLock: WorkspaceLock | null = null;
+/** Gestes comptés comme activité ; pas les déplacements de souris, que Chromium fabrique aussi quand la page bouge seule. */
+const ACTIVE_INPUT = new Set(['keyDown', 'rawKeyDown', 'char', 'mouseDown', 'mouseWheel', 'touchStart', 'gestureTap']);
 // Arrêt demandé au niveau de l'application (`app.quit()` : arrêt système, relance, harnais d'essai) : la fenêtre se ferme sans question.
 // La croix, Alt+F4 et « Fichier > Quitter » ferment la fenêtre d'abord : ils passent par la garde.
 let appQuitting = false;
@@ -538,6 +550,9 @@ function createWindow(): void {
   // Écran rechargé ou tombé en plein geste (lot atomique, D-314) : le lot ouvert est annulé, l'écran rechargé n'attend pas.
   wc.on('did-start-loading', () => backend?.abortOpenBatch());
   wc.on('render-process-gone', () => backend?.abortOpenBatch());
+  wc.on('input-event', (_e, input) => {
+    if (ACTIVE_INPUT.has(input.type)) workspaceLock?.noteActivity();
+  });
   mainWindow.on('close', (e) => {
     if (closeConfirmed || appQuitting) {
       // La fenêtre va vraiment se fermer : l'écran écrit d'abord ses écritures en attente (copie de secours d'une saisie).
@@ -865,6 +880,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       const st = b.settings.get();
       const now = new Date();
       const today = toIsoDate(now);
+      if (lockedReminderSettled({ workspaceOpen: b.currentInfo !== null, nowHour: now.getHours(), hour: st.reminderHour })) lockedDay = today;
       const due = lockedReminderDue({
         background: st.backgroundMode && background?.hidesOnClose(false) === true,
         enabled: st.desktopReminders,
@@ -890,6 +906,37 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       }
     }, 60_000);
     app.once('will-quit', () => clearInterval(lockedTimer));
+    // Verrouillage de l'espace (FDP-04, D-465) : session Windows verrouillée, mise en veille, inactivité réglable.
+    const lock = new WorkspaceLock({
+      open: () => !appQuitting && b.alive && b.currentInfo !== null && !b.isOpening,
+      opening: () => !appQuitting && b.alive && b.isOpening,
+      afterMinutes: () => b.settings.get().lockAfterMinutes,
+      systemIdleSeconds: () => powerMonitor.getSystemIdleTime(),
+      projecting: () => publicWindow !== null,
+      readiness: () => b.lockReadiness(),
+      shelter: () => {
+        const wc = mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null;
+        // Écran disparu ou planté : il n'y a plus de saisie à mettre à l'abri. En chargement : au prochain essai.
+        if (!wc || wc.isDestroyed() || wc.isCrashed()) return Promise.resolve('ok');
+        return wc.isLoading() ? Promise.resolve('busy') : shelter.ask();
+      },
+      lock: (reason) => b.lockWorkspace(reason),
+      refused: (why) => {
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(LOCK_REFUSED_CHANNEL, why);
+      },
+    });
+    workspaceLock = lock;
+    powerMonitor.on('lock-screen', () => void lock.sessionLocked());
+    powerMonitor.on('unlock-screen', () => lock.sessionUnlocked());
+    powerMonitor.on('suspend', () => void lock.suspending());
+    powerMonitor.on('resume', () => void lock.resumed());
+    const lockTimer = setInterval(() => void lock.tick(), LOCK_TICK_MS);
+    app.once('will-quit', () => clearInterval(lockTimer));
+    ipcMain.on(SHELTER_ANSWER_CHANNEL, (event, id: unknown, answer: unknown) => {
+      if (!event.senderFrame || !isTrustedSender(event.senderFrame.url)) return;
+      if (!isMainWindowSender(event.sender.id, mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents.id : null)) return;
+      shelter.answered(id, answer);
+    });
     // Écritures en attente vidées (SAP-01) : seule la fenêtre principale, de confiance, sans donnée.
     ipcMain.on(FLUSH_DONE_CHANNEL, (event) => {
       if (!event.senderFrame || !isTrustedSender(event.senderFrame.url)) return;
@@ -942,6 +989,9 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
     });
     b.onChange((notices) => send('data.changed', notices));
     b.onWorkspaceChanged((info) => {
+      if (info) workspaceLock?.noteActivity();
+      // Verrouillé entre deux passages de la minuterie : la personne était là, l'invitation du jour n'a plus lieu d'être.
+      else if (new Date().getHours() >= b.settings.get().reminderHour) lockedDay = toIsoDate(new Date());
       // Changer ou fermer l'espace met fin à la projection : l'écran public ne garde pas le dernier titre.
       closePublicWindow();
       sendPublicState();

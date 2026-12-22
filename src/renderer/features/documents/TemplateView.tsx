@@ -65,7 +65,7 @@ function BindingsEditor({ t, version, catalog, issues: savedIssues, minutes, edi
   const [proposal, setProposal] = useState<AutoBindResult | null>(null);
   const { run, error, busy } = useRunner();
   // Liens modifiés non enregistrés : la sortie de l'écran (autre rubrique, « Méthodes »…) demande confirmation (garde commune, UI-02).
-  useDirtyGuard(dirty && editable);
+  useDirtyGuard(dirty && editable, undefined, 'refuse');
   useEffect(() => {
     setBindings(version.bindings);
     setDirty(false);
