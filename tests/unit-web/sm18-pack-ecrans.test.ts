@@ -20,7 +20,7 @@ vi.mock('../../src/renderer/api/client', async () =>
 );
 (globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined };
 
-const { PackPreviewBody } = await import('../../src/renderer/features/studio/PackDialogs');
+const { PackPreviewBody, createsMethod } = await import('../../src/renderer/features/studio/PackDialogs');
 
 const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&#x27;/g, '’').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 const base = (over: Partial<PackPreview> = {}): PackPreview => ({
@@ -96,6 +96,17 @@ describe('SM-18 (9) — texte d’export : le nom est dit, jamais « aucun nom �
   it('aucun appel d’API neuf : les trois méthodes du fichier de méthode et les lectures de droits', () => {
     const calls = new Set([...packDialogsSource.matchAll(/call\(\s*'([^']+)'/g)].map((m) => m[1]));
     // STU-05 : `methods.get`, lecture seule du format de la version exportée (case « Signer » grisée au format 1).
-    for (const c of calls) expect(['studio.exportPack', 'studio.readPack', 'studio.importPack', 'methods.importDefinition', 'methods.get', 'shell.chooseFile', 'shell.chooseSaveFile']).toContain(c);
+    // V-17 : `methods.list`, lecture seule des noms déjà pris (méthode homonyme signalée avant l'import).
+    for (const c of calls) expect(['methods.list', 'studio.exportPack', 'studio.readPack', 'studio.importPack', 'methods.importDefinition', 'methods.get', 'shell.chooseFile', 'shell.chooseSaveFile']).toContain(c);
+  });
+});
+
+describe('V-17 — nom de la méthode importée', () => {
+  it('le nom peut changer quand l’import ajoute une méthode ; jamais pour une version de plus ni un fichier refusé', () => {
+    expect(createsMethod(base())).toBe(true);
+    expect(createsMethod(base({ install: 'conflict' }))).toBe(true);
+    expect(createsMethod(base({ install: 'reserved' }))).toBe(true);
+    expect(createsMethod(base({ installedVersions: [{ version: '1.0.0' }] as never }))).toBe(false);
+    expect(createsMethod(base({ install: 'conflict', collision: 'other_key' }))).toBe(false);
   });
 });

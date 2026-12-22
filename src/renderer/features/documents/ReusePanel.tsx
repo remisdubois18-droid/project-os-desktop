@@ -63,7 +63,7 @@ function Lines({ title, lines, checked, onToggle, idPrefix }: { title: string; l
   return (
     <>
       <p className="reuse-group">{title}</p>
-      <table className="reuse-table">
+      <table aria-label={title} className="reuse-table">
         <thead>
           <tr>
             <th scope="col">Reprendre</th>

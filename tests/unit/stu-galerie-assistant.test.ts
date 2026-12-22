@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { MethodVersionSummary } from '../../src/core/contracts/entities';
-import { buildGallery, GALLERY, galleryRights, originWord, sameNameWarning, sourceChoices } from '../../src/core/studio/gallery';
+import { buildGallery, GALLERY, choiceOrigin, galleryRights, originWord, sameNameWarning, sourceChoices } from '../../src/core/studio/gallery';
 
 const summary = (over: Partial<MethodVersionSummary> = {}): MethodVersionSummary => ({
   key: 'user.atelier',
@@ -96,6 +96,16 @@ describe('STU-06 — méthodes de même nom', () => {
     expect(sameNameWarning('Méthode Mairie', all)).toBeNull();
     expect(sameNameWarning('   ', all)).toBeNull();
     expect(sameNameWarning('Méthode simple (copie)', all)!.suggestion).toBe('Méthode simple (copie 2)');
+  });
+  it('« Nouveau projet » (V-17) : origine dite pour ce qui n’est pas fourni, et pour une méthode fournie qui a une homonyme', () => {
+    const fournie = summary({ key: 'builtin.phases', name: 'Méthode par phases', origin: 'builtin' });
+    const importee = summary({ key: 'user.phases', name: ' méthode par phases', origin: 'imported' });
+    expect(choiceOrigin(fournie, [fournie])).toBeNull();
+    expect(choiceOrigin(fournie, [...PHASES, fournie])).toBeNull();
+    expect(choiceOrigin(fournie, [fournie, importee])).toBe('fournie avec Project OS');
+    expect(choiceOrigin(importee, [importee])).toBe('importée d’un fichier');
+    expect(choiceOrigin(summary({ key: 'pret.agile', origin: 'imported' }), [])).toBe('prête à l’emploi');
+    expect(choiceOrigin(summary({}), [])).toBe('méthode de l’espace');
   });
   it('mots d’origine', () => {
     expect([originWord({ origin: 'builtin', key: 'builtin.simple' }), originWord({ origin: 'imported', key: 'pret.agile' }), originWord({ origin: 'imported', key: 'user.a' }), originWord({ origin: 'user', key: 'user.b' })]).toEqual([

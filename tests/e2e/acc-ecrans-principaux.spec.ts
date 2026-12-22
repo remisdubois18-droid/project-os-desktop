@@ -19,6 +19,9 @@ import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { partie, rubrique, nouveauProjet } from './helpers/espaces';
 
 
+/** Structure des écrans (audit du 21/12/2026, DSA-14), hors des étiquettes WCAG d'axe. */
+const REGLES_STRUCTURE = ['heading-order', 'empty-table-header'];
+
 /** Mesure l'écran en clair puis en sombre ; les violations graves échouent en fin d'essai (toutes relevées d'abord). */
 async function mesurer(page: Page, ecran: string, releve: Record<string, Mesure>): Promise<void> {
   // Rendu stable : plus d'indicateur « Chargement… » dans la zone principale.
@@ -27,9 +30,10 @@ async function mesurer(page: Page, ecran: string, releve: Record<string, Mesure>
   for (const theme of ['light', 'dark'] as const) {
     await page.evaluate(`document.documentElement.setAttribute('data-theme', '${theme}')`);
     const nom = `${ecran} (${theme === 'light' ? 'clair' : 'sombre'})`;
-    const mesure = await mesurerAccessibilite(page);
+    const mesure = await mesurerAccessibilite(page, [], REGLES_STRUCTURE);
     releve[nom] = mesure;
-    const bloquantes = graves(mesure.violations);
+    // DSA-14 : un titre sauté ou un en-tête de tableau vide échoue aussi, quelle que soit la gravité qu'axe leur donne.
+    const bloquantes = [...graves(mesure.violations), ...mesure.violations.filter((v) => REGLES_STRUCTURE.includes(v.regle) && graves([v]).length === 0)];
     expect.soft(bloquantes, `Écran « ${nom} » : violations graves ou critiques\n${decrire(bloquantes)}`).toEqual([]);
   }
   await page.evaluate(`document.documentElement.setAttribute('data-theme', 'light')`);
@@ -74,7 +78,7 @@ test('écrans principaux : aucune violation axe grave ou critique, en clair et e
   await page.getByLabel('Nom du projet').fill('Projet accessible');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByRole('heading', { name: /Projet accessible/ })).toBeVisible();
-  await expect.poll(() => page.title()).toBe('Projet accessible — Espace accessible — Project OS');
+  await expect.poll(() => page.title()).toBe('Tableau de bord — Projet accessible — Espace accessible — Project OS');
   // Des éléments, pour que les listes, le Kanban, le planning et les rappels aient des lignes.
   await page.evaluate(async () => {
     const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
