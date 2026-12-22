@@ -1,0 +1,10 @@
+/* Rubrique « Durées de conservation » (FDP-09, D-469) : espace entre les trois cadres. */
+.retention-page {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+.retention-page > * {
+  margin-block: 0;
+  min-width: 0;
+}
