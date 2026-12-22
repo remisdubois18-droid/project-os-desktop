@@ -1,0 +1,90 @@
+name: Essai dossier partagé (à la main)
+
+# D-485, question 8 : l'application écrit sur un vrai partage réseau (SMB), sans le poste du propriétaire. Lancé à la main
+# seulement (onglet Actions, « Run workflow ») : jamais programmé, jamais à chaque demande. Machines jetables et gratuites ;
+# aucun service extérieur, aucun artefact : les résultats sont dans le journal et le résumé du passage.
+# Un « ÉCART » du tableau est un défaut décrit, il ne rend pas le passage rouge ; une donnée perdue ou mélangée, si.
+# Résultats et limites : docs/conception/DOSSIER_RESEAU_ESSAIS.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: essai-dossier-partage-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  partage:
+    name: ${{ matrix.systeme.nom }}, ${{ matrix.partie }}
+    strategy:
+      fail-fast: false
+      matrix:
+        systeme:
+          - { nom: Windows, machine: windows-2025 }
+          - { nom: Linux, machine: ubuntu-24.04 }
+        partie: [ecritures, coupures, produit, parcours]
+        exclude: # le produit est livré pour Windows ; Linux (Samba) sert de second avis sur les écritures et les coupures
+          - { systeme: { nom: Linux, machine: ubuntu-24.04 }, partie: produit }
+          - { systeme: { nom: Linux, machine: ubuntu-24.04 }, partie: parcours }
+    runs-on: ${{ matrix.systeme.machine }}
+    timeout-minutes: 60
+    env:
+      POS_RESEAU_RESULTATS: ${{ github.workspace }}/build/essai-reseau/resultats.md
+    steps:
+      - name: Garder les fins de ligne du dépôt
+        run: git config --global core.autocrlf false
+      - name: Récupérer le dépôt
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # même révision que les autres flux
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # même révision que les autres flux
+        with:
+          node-version: '24.24.0'
+      - name: Dépendances exactes
+        timeout-minutes: 12
+        run: npm ci --no-audit --no-fund
+      # Une seule étape : GitHub arrête, sous Windows, un programme lancé par une étape (le relais) quand elle se termine.
+      - name: Créer les partages, puis essais (Windows)
+        if: runner.os == 'Windows'
+        timeout-minutes: 45
+        shell: pwsh
+        run: |
+          ./tests/reseau/preparer-windows.ps1
+          if ('${{ matrix.partie }}' -ne 'parcours') {
+            npx.cmd vitest run --config tests/reseau/vitest.config.mts tests/reseau/${{ matrix.partie }}.test.ts
+            exit $LASTEXITCODE
+          }
+      - name: Créer les partages, puis essais (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 45
+        run: |
+          ./tests/reseau/preparer-linux.sh
+          set -a; . "$GITHUB_ENV"; set +a
+          npx vitest run --config tests/reseau/vitest.config.mts tests/reseau/${{ matrix.partie }}.test.ts
+      # Parcours existants, inchangés : tout ce qu'ils créent (dossier partagé, Espaces de travail, réglages) est sur le partage.
+      - name: Essais existants du dossier des documents et du partage de projets, sur le partage
+        if: matrix.partie == 'parcours'
+        timeout-minutes: 30
+        shell: bash
+        run: |
+          export TMPDIR="$POS_RESEAU_A" TMP="$POS_RESEAU_A" TEMP="$POS_RESEAU_A"
+          ecartes=$(sed -n 's/^!//p' tests/reseau/essais-existants.txt | paste -sd '|')
+          node node_modules/vitest/vitest.mjs run $(grep '^tests/' tests/reseau/essais-existants.txt) -t "^(?!.*($ecartes))"
+      - name: Parcours d'écran existants, sur le partage
+        if: always() && matrix.partie == 'parcours'
+        timeout-minutes: 25
+        shell: bash
+        run: |
+          npm run build
+          export TMPDIR="$POS_RESEAU_A" POS_E2E_TMP_ROOT="$POS_RESEAU_A"
+          node scripts/run-e2e.mjs tests/e2e/documents-dossier-partage.spec.ts tests/e2e/f2-partage-dossier.spec.ts --trace off
+      - name: Résultats
+        if: always() && matrix.partie != 'parcours'
+        shell: bash
+        run: |
+          { echo '| Geste | Attendu | Constaté | État |'; echo '|---|---|---|---|'; cat "$POS_RESEAU_RESULTATS"; } | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Écarts : $(grep -c '| ÉCART |$' "$POS_RESEAU_RESULTATS" || true)"
