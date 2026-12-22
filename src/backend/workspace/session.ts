@@ -320,8 +320,9 @@ export class WorkspaceSession {
    * de l'espace est relu. Repris sur un autre poste après confirmation, l'espace n'est plus écrit ici : l'écriture est
    * refusée avec un message clair, et la session reste en lecture jusqu'à sa fermeture (fermer puis rouvrir l'espace).
    * Le jeton revenu (reprise échouée ailleurs, verrou remis) rend les écritures de nouveau possibles.
+   * À appeler aussi juste avant d'écrire un fichier de l'espace hors d'une transaction (fichier de clé, V-02).
    */
-  private requireLockOwned(): void {
+  requireLockOwned(): void {
     if (!this.lock || this.lock.stillOwned()) return;
     if (!this.lockLostLogged) {
       this.lockLostLogged = true;
