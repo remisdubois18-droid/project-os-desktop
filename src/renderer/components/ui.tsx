@@ -120,6 +120,8 @@ export function FormField({
  */
 const modalStack: { id: number; el: HTMLDivElement; placed: boolean }[] = [];
 let modalSeq = 0;
+/** Fenêtres qui ont pris le focus et ne l'ont pas encore rendu : une fenêtre quitte la pile, puis l'écran, avant de le rendre. */
+let focusToReturn = 0;
 /**
  * Dernier élément qui a eu le focus (hors page). Un bouton désactivé pendant l'attente perd son focus au profit de la page
  * (`BODY`) : la fenêtre ouverte ensuite le prend comme déclencheur au lieu de la page (revue g47 `sauvegarde-coffre-1`).
@@ -184,6 +186,11 @@ export function topModalIs(id: number): boolean {
   return modalStack.length > 0 && modalStack[modalStack.length - 1]!.id === id;
 }
 
+/** Vrai tant qu'une fenêtre est ouverte ou n'a pas fini de se fermer : elle rend le focus un peu après avoir quitté la pile et l'écran. */
+export function modalOpen(): boolean {
+  return modalStack.length > 0 || focusToReturn > 0;
+}
+
 /** Contrôles visibles et disponibles du dialogue : ni désactivés (fieldset compris), ni masqués, ni inertes. */
 function focusablesOf(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]')].filter((el) => {
@@ -228,6 +235,7 @@ export function Modal({
   useEffect(() => {
     // Focus sur la page : le déclencheur réel est le dernier élément actif (bouton désactivé pendant l'attente, par exemple).
     previous.current = focusOrigin();
+    focusToReturn++;
     const el = ref.current!;
     const entry = modalStack.find((m) => m.id === me);
     if (entry) entry.placed = true;
@@ -242,6 +250,7 @@ export function Modal({
       focusables[0];
     first?.focus();
     return () => {
+      focusToReturn--;
       const prev = previous.current as HTMLElement | null;
       // Retour au déclencheur ; repli logique (dialogue encore ouvert, sinon la page) s'il a disparu ou n'est pas atteignable
       // (désactivé, masqué, dans un dialogue qui n'est plus au-dessus).

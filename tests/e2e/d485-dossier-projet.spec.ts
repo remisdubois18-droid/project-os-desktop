@@ -80,6 +80,14 @@ test('un projet dans son dossier : choisir, travailler, dossier absent, fichier 
     await api(page, 'methods.importDefinition', { definition: noteMethod() });
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'École', code: 'ECO', methodKey: 'test.documents' });
     await api(page, 'documents.importFile', { projectId: project.id, typeKey: 'note', title: 'Note de cadrage', sourcePath: source });
+    // Une pièce de réunion et un compte rendu validé avant le choix du dossier ; une note privée, qui ne doit jamais y aller.
+    const { meeting } = await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Revue', date: '2026-10-10' });
+    const piece = join(s.root, 'ordre.txt');
+    writeFileSync(piece, 'ordre du jour');
+    await api(page, 'meetings.addAttachment', { meetingId: meeting.id, sourcePath: piece });
+    await api(page, 'meetings.savePrivateNotes', { meetingId: meeting.id, agendaId: null, text: 'pour moi seul' });
+    await api(page, 'meetings.generateMinutes', { meetingId: meeting.id });
+    await api(page, 'meetings.publishMinutes', { meetingId: meeting.id });
 
     // 1. Choisir un dossier qui contient déjà un fichier : ce qu'il faut savoir est dit avant ; le fichier présent reste.
     await openSheet(page);
@@ -87,13 +95,15 @@ test('un projet dans son dossier : choisir, travailler, dossier absent, fichier 
     await stubDialogs(app, { open: folder });
     await card(page).getByRole('button', { name: 'Choisir le dossier de ce projet…' }).click();
     const confirm = page.getByRole('dialog', { name: 'Ranger le projet dans ce dossier ?' });
-    await expect(confirm).toContainText('Toute personne qui a accès à ce dossier pourra lire les documents du projet.');
+    await expect(confirm).toContainText('Toute personne qui a accès à ce dossier pourra lire les documents, les comptes rendus validés et les pièces jointes du projet.');
     await expect(confirm).toContainText('Les anciennes versions des documents restent dans l’Espace de travail.');
     await expect(confirm).toContainText('Aucun ne sera remplacé ni effacé.');
     await confirm.getByRole('button', { name: 'Ranger le projet ici' }).click();
     await expect(card(page)).toContainText('Dossier joignable');
     await expect(page.getByTestId('project-folder-path')).toHaveText(folder);
     expect(inFolder()).toHaveLength(1);
+    expect(readdirSync(join(folder, 'Pièces jointes'))).toEqual(['R-1 Revue - ordre.txt']);
+    await expect.poll(() => readdirSync(join(folder, 'Comptes rendus'))).toEqual(['R-1 Revue - Compte rendu v1.docx']);
     expect(readFileSync(join(folder, 'plan.txt'), 'utf8')).toBe('à moi');
     await shot(page, 'd485-dossier-joignable');
 

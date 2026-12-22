@@ -333,17 +333,17 @@ describe('travail dans le dossier', () => {
     mkdirSync(join(folder, 'Documents', 'Archives'));
     const renamed = join(folder, 'Documents', 'Archives', 'Ma note.txt');
     renameSync(path, renamed);
-    expect(await issues()).toMatchObject([{ documentId: a, kind: 'missing', fileName: basename(path) }]);
+    expect(await issues()).toMatchObject([{ fileId: a, kind: 'missing', fileName: basename(path) }]);
     expect(await get(a)).toMatchObject({ workingCopy: 'missing', inProjectFolder: true });
     await expect(pathOf(a)).rejects.toMatchObject({ details: expect.objectContaining({ fileMissing: true }) });
     await expect(app.call('documents.importVersion', { documentId: a, sourcePath: source('v2.txt', 'x') })).rejects.toMatchObject({ details: expect.objectContaining({ fileMissing: true }) });
     expect(existsSync(path)).toBe(false);
     await expect(back()).rejects.toMatchObject({ message: expect.stringContaining('introuvables') });
 
-    await expect(app.call('projectfolder.findFile', { documentId: a, filePath: source('ailleurs.txt', 'un') })).rejects.toMatchObject(refused('fileNotInFolder'));
+    await expect(app.call('projectfolder.findFile', { fileId: a, filePath: source('ailleurs.txt', 'un') })).rejects.toMatchObject(refused('fileNotInFolder'));
     writeFileSync(join(folder, 'Documents', 'autre.pdf'), 'x');
-    await expect(app.call('projectfolder.findFile', { documentId: a, filePath: join(folder, 'Documents', 'autre.pdf') })).rejects.toMatchObject(refused('fileNotInFolder'));
-    await app.call('projectfolder.findFile', { documentId: a, filePath: renamed });
+    await expect(app.call('projectfolder.findFile', { fileId: a, filePath: join(folder, 'Documents', 'autre.pdf') })).rejects.toMatchObject(refused('fileNotInFolder'));
+    await app.call('projectfolder.findFile', { fileId: a, filePath: renamed });
     expect(await pathOf(a)).toBe(renamed);
     expect(await issues()).toEqual([]);
     await back();
@@ -450,9 +450,9 @@ describe('sauvegarde, restauration, effacement', () => {
     await app.call('projectfolder.relocate', { projectId: project, folderPath: folder });
     expect(await contentOf(a)).toBe('contenu du dossier');
     const [issue] = await issues();
-    expect(issue).toMatchObject({ documentId: a, kind: 'twoContents', other: expect.stringMatching(/^file:.*autre contenu/) });
+    expect(issue).toMatchObject({ fileId: a, kind: 'twoContents', other: expect.stringMatching(/^file:.*autre contenu/) });
     expect(readFileSync(join(folder, 'Documents', issue!.other!.slice('file:'.length)), 'utf8')).toBe('contenu de la sauvegarde');
-    await app.call('projectfolder.settle', { documentId: a });
+    await app.call('projectfolder.settle', { fileId: a });
     expect(await issues()).toEqual([]);
     expect(inDocuments()).toHaveLength(2);
   });

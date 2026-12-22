@@ -19,7 +19,7 @@ import { ProposalDialog } from './ProposalDialog';
 import { QuickObjectDialog } from './QuickObjectDialog';
 import { PrivateNoteField, usePrivateNotes } from './PrivateNotes';
 import type { MeetingPrivateNotes } from '../../../core/contracts/api/meetings';
-import { openReceivedFile, receivedOpenNotice } from '../../components/open-received';
+import { keptInFolder, openReceivedFile, receivedOpenNotice } from '../../components/open-received';
 import { DecideInSession } from './DecideInSession';
 import { useRunner } from '../../components/use-runner';
 import { formatSize } from '../../../core/domain/text';
@@ -198,7 +198,7 @@ function Attachments({ detail, onRefresh }: { detail: MeetingDetail; onRefresh?:
                     </Button>
                   )}
                   {editable && (
-                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => call('meetings.removeAttachment', { id: a.id }), 'Pièce jointe retirée')} aria-label={`Retirer ${a.fileName}`}>
+                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => call('meetings.removeAttachment', { id: a.id }), `Pièce jointe retirée.${keptInFolder(a, a.file.state)}`)} aria-label={`Retirer ${a.fileName}`}>
                       Retirer
                     </Button>
                   )}
