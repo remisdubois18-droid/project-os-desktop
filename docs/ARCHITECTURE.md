@@ -157,8 +157,8 @@ configuré dans le Studio ne demande aucune migration de schéma.
   exclue des sauvegardes suivantes) ; si elle échoue, l'ouverture est annulée. L'ouverture est asynchrone (écart
   EC-25) : la sauvegarde rend la main entre deux blocs, l'écran « Mise à jour de l'espace » en montre la progression
   (événement `workspace.opening`) et l'utilisateur peut l'annuler jusqu'au début des migrations, sans rien modifier.
-- **Sauvegarde** : archive `.posbackup` (ZIP standard lisible par tout outil, manifeste `project-os/backup` v1 avec
-  empreinte SHA-256 de chaque entrée, instantané `VACUUM INTO`), relue et contrôlée avant d'être conservée ;
+- **Sauvegarde** : archive `.posbackup` (ZIP standard lisible par tout outil, manifeste `project-os/backup` v1 ou v2
+  (`docs/formats/SAUVEGARDE.md`) avec empreinte SHA-256 de chaque entrée, instantané `VACUUM INTO`), relue et contrôlée avant d'être conservée ;
   **restauration** uniquement dans un dossier vide, après contrôle complet, sans jamais toucher l'espace ouvert.
 - **Verrou** : une seule instance écrit dans un espace ; un verrou orphelin (processus disparu) est repris. Un verrou
   posé par un autre poste (espace dans un dossier réseau) n'est repris qu'après une confirmation explicite qui cite ce

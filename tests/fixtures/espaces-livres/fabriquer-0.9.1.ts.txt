@@ -1,0 +1,47 @@
+/**
+ * Fabrication de la sauvegarde témoin 0.9.1 (commit 78890c78e, avant le format 2 des sauvegardes : chaque contenu y est écrit autant de
+ * fois qu'il a de places). Un projet a son dossier, un autre est rangé dans l'Espace de travail. Données inventées, mots de passe d'essai.
+ *
+ * Lancé dans une copie de travail de ce commit : ranger ce fichier dans tests/integration/ avec l'extension .ts, puis
+ *   FABRIQUE_091_SORTIE=<dossier> npx vitest run <fichier>
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, it } from 'vitest';
+import { testEnv } from '../helpers/backend';
+import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
+
+it('fabrique la sauvegarde 0.9.1', async () => {
+  const env = testEnv();
+  try {
+    const app = env.makeApp({ appVersion: '0.9.1', defaultUserName: 'Camille Martin' });
+    const file = (name: string, text: string) => {
+      mkdirSync(join(env.root, 'recu'), { recursive: true });
+      writeFileSync(join(env.root, 'recu', name), text);
+      return join(env.root, 'recu', name);
+    };
+    await app.call('workspace.create', { directory: join(env.workspacesDir, 'espace'), name: 'Espace livré 0.9.1', password: 'essai-espace-091', rememberOnStation: true });
+    await app.call('methods.importDefinition', { definition: noteMethod() });
+    for (const [name, code] of [['École', 'ECO'], ['Gymnase', 'GYM']] as const) {
+      const { id } = await app.call('projects.create', { name, code, methodKey: NOTE_METHOD_KEY });
+      await app.call('documents.importFile', { projectId: id, typeKey: 'note', title: 'Note', sourcePath: file('note.txt', `Note du projet ${name}`) });
+      const task = await app.call('items.create', { projectId: id, typeKey: 'action', title: 'Choisir le lieu' });
+      await app.call('cardfile.add', { itemId: task.id, sourcePath: file('plan.txt', `Plan du projet ${name}`) });
+      const m = (await app.call('meetings.schedule', { projectId: id, title: 'Revue', date: '2026-12-10' })).meeting;
+      await app.call('meetings.addAttachment', { meetingId: m.id, sourcePath: file('ordre.txt', 'Ordre du jour') });
+      await app.call('meetings.updateNotes', { meetingId: m.id, generalNotes: `Notes du projet ${name}` });
+      await app.call('meetings.generateMinutes', { meetingId: m.id });
+      await app.call('meetings.publishMinutes', { meetingId: m.id });
+      if (code !== 'ECO') continue;
+      const folder = join(env.root, 'entreprise', name);
+      mkdirSync(folder, { recursive: true });
+      await app.call('projectfolder.move', { projectId: id, folderPath: folder });
+    }
+    const destination = join(process.env.FABRIQUE_091_SORTIE!, '0.9.1.posbackup');
+    const info = await app.call('backup.create', { destination, password: 'essai-sauvegarde-091' });
+    expect(info.projectFolders).toMatchObject([{ name: 'École', taken: true, missing: [] }]);
+    console.error(JSON.stringify(info.summary));
+  } finally {
+    env.cleanup();
+  }
+});
