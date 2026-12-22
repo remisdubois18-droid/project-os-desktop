@@ -168,7 +168,8 @@ describe('non-effet (D-66, D-69) : un modèle ne change aucun nombre du projet a
 
 // La grille fine des droits (EQUIPE-DROITS G1a) et les profils de droits (S2a) classent chaque méthode du catalogue : simple
 // mention, comme le catalogue.
-const MENTION_ONLY = new Set(['src/core/journal/action-labels.ts']);
+// FDP-08 (D-469) : `everything-labels.ts` nomme les tables où la recherche d'une personne a trouvé une donnée, sans créer de carte.
+const MENTION_ONLY = new Set(['src/core/journal/action-labels.ts', 'src/backend/modules/people/everything-labels.ts']);
 /** Où un modèle de carte se lit : le module `boards`, son contrat, la règle pure, le hook et les écrans des modèles. */
 const READERS = [
   // T9b : copie d'un tableau vers un projet neuf et modèles de tableau (lectures du tableau d'origine, écritures sur le projet neuf).

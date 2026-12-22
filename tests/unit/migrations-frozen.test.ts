@@ -418,6 +418,10 @@ const INTEGRATED: Record<string, string> = {
   'providers.0010_drop_author_account': '217481c69eaf892df8e47a44efe22a36c267835da50b3a513ab52ef896ae3845',
   // D-460, choix du propriétaire (18/12/2026) : réponses gardées de l'ancien mode équipe effacées, colonne du compte retirée.
   'providers.0011_drop_answer_account': '1cdcfe0aa88e37dc0806b4f052da8ffac51adf3dbcfeeb3f365486ca01bff6ce',
+  // FDP-09 (D-469) : durées de conservation des projets clos (règle, annonces, gels, comptes rendus) et fichiers d'un effacement interrompu ;
+  // tables créées vides, propres au poste, aucune lecture.
+  'trash.0002_pending_files': 'ade028a1bfade5b74a2fdf08987e0e49910031a00d902d01ad111c8405309c35',
+  'retention.0001_rule': 'f33270e2c60a43cac5525c90b73e319aea161276b11a83166edbdbe54bd20be0',
 };
 
 /**

@@ -20,6 +20,7 @@ import { sharingFeature } from './sharing';
 import { workdaysFeature } from './workdays';
 import { mountsFeature } from './mounts';
 import { appearanceFeature } from './appearance';
+import { retentionFeature } from './retention';
 import { peopleFeature } from './people';
 import { surveysFeature } from './surveys';
 import { timesheetsFeature } from './timesheets';
@@ -62,6 +63,7 @@ export const FEATURES: FeatureModule[] = [
   workdaysFeature,
   mountsFeature,
   appearanceFeature,
+  retentionFeature,
   peopleFeature,
   surveysFeature,
   timesheetsFeature,

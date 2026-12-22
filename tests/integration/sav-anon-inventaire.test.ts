@@ -66,6 +66,8 @@ const TABLES_FIGEES = [
   'portfolio_request_scores', 'portfolio_requests',
   // BAO-4, relance D-264 R-c1 (passage borné) : réglage de la validation des temps et visas, propres au poste.
   'timesheets_review_settings', 'timesheets_visas',
+  // FDP-09 (D-469) : durées de conservation et fichiers d'un effacement interrompu, propres au poste.
+  'retention_announcements', 'retention_holds', 'retention_reports', 'retention_rule', 'trash_pending_files',
 ];
 
 /**
@@ -81,6 +83,11 @@ const HORS_EXPORT: Record<string, string> = {
   event_chain: 'empreintes chaînées du Journal propres au poste (D-397) : recalculées sur le poste qui reçoit',
   document_origin_marks: 'marque « venu d’Internet » relevée à l’import sur ce poste (SEC-N17, D-377) : un autre poste juge lui-même un document reçu',
   template_origin_marks: 'marque « venu d’Internet » relevée à l’import d’un modèle sur ce poste (ATQ-02) : un autre poste juge lui-même un modèle reçu',
+  retention_rule: 'durée de conservation des projets clos choisie sur ce poste (FDP-09, D-469) : un autre poste ne reçoit jamais un ordre d’effacement',
+  retention_announcements: 'effacements annoncés sur ce poste (FDP-09) : la prévenance se fait devant la personne du poste',
+  retention_holds: 'projets gelés sur ce poste, avec leur motif saisi (FDP-09)',
+  retention_reports: 'comptes rendus d’effacement de ce poste, nombres seuls (FDP-09)',
+  trash_pending_files: 'fichiers d’un effacement interrompu, encore à retirer de ce poste (FDP-09)',
 };
 
 type Manual = { libre: string } | { technique: string } | { limite: string };
