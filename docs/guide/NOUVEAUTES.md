@@ -529,6 +529,12 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Les tailles de fichiers s’écrivent partout de la même façon : « 1,5 Mo », « 2 Ko ».
 - Fiche d’un élément : « Supprimer » juste après avoir changé le titre nomme le nouveau titre.
 - Échap tapé à l’instant où une fenêtre s’ouvre la ferme : la touche n’est plus perdue.
+- Documents produits : une rubrique vide se lit maintenant « À compléter : contexte » (ou « À rédiger : … »), toujours surlignée
+  dans un document texte. Vos anciens documents, avec « [Valeur absente : …] », restent reconnus. « Générer un document » dit
+  aussi, avant de produire, quelles rubriques de la fiche projet sont vides, avec un lien pour les remplir.
+- Méthode par phases 1.12.0 : le procès-verbal de mise en production et le dossier d'exploitation se remplissent presque
+  entièrement depuis la fiche du document. Vos projets restent dans leur version ; le changement est proposé, sans rien perdre.
+  Un modèle déjà préparé est gardé : « Créer ce livrable » en prépare un second, au nom de la nouvelle version.
 
 ## 0.9.0
 

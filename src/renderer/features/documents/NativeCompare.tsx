@@ -9,14 +9,29 @@
  * - `NativeVersionsCompare` : comparaison en lecture seule de deux versions (règle `compareNativeVersions`), « Comparer avec la
  *   version N-1 » de l'éditeur et « deux versions quelconques » de la page. Rien n'est fusionné ni écrit.
  */
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import type { NativeBlock, NativeDocument, NativeLink } from '../../../core/contracts/api/documents';
+import { withoutSignature } from '../../../core/documents/missing-marker';
 import { compareNativeVersions, type NativeCompareRow } from '../../../core/documents/native-merge';
 import { plural } from '../../components/text';
 import { Button } from '../../components/ui';
 
 /** Valeur absente : marqueur encore en place (dit par le service), montré comme un champ vide à compléter par une personne. */
 export const isMarker = (b: { text: string; links: readonly Pick<NativeLink, 'text' | 'missing'>[] }) => b.links.length === 1 && b.links[0]!.missing && b.links[0]!.text === b.text;
+
+/** Texte d'un bloc, chaque repère d'une valeur absente surligné comme dans le document, sans sa signature invisible. */
+function marked(text: string, links: readonly Pick<NativeLink, 'text' | 'missing'>[]): ReactNode {
+  const marker = links.find((l) => l.missing && l.text !== '' && text.includes(l.text));
+  if (!marker) return text;
+  const at = text.indexOf(marker.text);
+  return (
+    <>
+      {text.slice(0, at)}
+      <mark className="native-missing">{withoutSignature(marker.text)}</mark>
+      {marked(text.slice(at + marker.text.length), links)}
+    </>
+  );
+}
 
 type LockedBlockData = Extract<NativeBlock, { kind: 'locked' }>;
 type TableBlock = Extract<NativeBlock, { kind: 'table' }>;
@@ -36,16 +51,19 @@ function blockView(b: NativeBlock, whole: boolean, key?: number) {
   switch (b.kind) {
     case 'title':
     case 'heading':
-      if (whole) return b.kind === 'title' ? <h3 key={key}>{b.text}</h3> : <h4 key={key}>{b.text}</h4>;
-      return <p key={key} className={b.kind === 'title' ? 'native-block-title' : 'native-block-heading'}><strong>{b.text}</strong></p>;
+      if (whole) return b.kind === 'title' ? <h3 key={key}>{marked(b.text, b.links)}</h3> : <h4 key={key}>{marked(b.text, b.links)}</h4>;
+      return <p key={key} className={b.kind === 'title' ? 'native-block-title' : 'native-block-heading'}><strong>{marked(b.text, b.links)}</strong></p>;
     case 'field':
-      return <p key={key}><strong>{b.label} :</strong> {isMarker(b) ? <span className="muted">(à compléter)</span> : b.text}</p>;
+      return <p key={key}><strong>{b.label} :</strong> {isMarker(b) ? <span className="muted">(à compléter)</span> : marked(b.text, b.links)}</p>;
     case 'text':
       // Paragraphe vide : omis dans une version entière (ligne vide du document), dit tel quand il est montré seul.
       if (!b.text) return whole ? null : <p key={key}><span className="muted">(paragraphe vide)</span></p>;
       return (
         <p key={key} style={{ whiteSpace: 'pre-wrap' }}>
-          {b.spans.map((s, n) => (s.kind === 'strong' ? <strong key={n}>{s.text}</strong> : s.kind === 'em' ? <em key={n}>{s.text}</em> : s.kind === 'u' ? <u key={n}>{s.text}</u> : <span key={n}>{s.text}</span>))}
+          {b.spans.map((s, n) => {
+            const text = marked(s.text, b.links);
+            return s.kind === 'strong' ? <strong key={n}>{text}</strong> : s.kind === 'em' ? <em key={n}>{text}</em> : s.kind === 'u' ? <u key={n}>{text}</u> : <span key={n}>{text}</span>;
+          })}
         </p>
       );
     case 'table':
@@ -53,7 +71,7 @@ function blockView(b: NativeBlock, whole: boolean, key?: number) {
         <div className="table-wrap" key={key}>
           <table aria-label="Tableau du document" className="table">
             <thead><tr>{b.columns.map((c, n) => <th key={n} scope="col">{c}</th>)}</tr></thead>
-            <tbody>{b.rows.map((r, n) => <tr key={n}>{r.cells.map((c, m) => <td key={m}>{c}</td>)}</tr>)}</tbody>
+            <tbody>{b.rows.map((r, n) => <tr key={n}>{r.cells.map((c, m) => <td key={m}>{marked(c, r.links[m] ?? [])}</td>)}</tr>)}</tbody>
           </table>
         </div>
       );
@@ -154,8 +172,8 @@ function CompareRows({ columns, rows, beforeVersion, afterVersion }: { columns: 
             <tr key={n} data-compare-row={r.status}>
               <td>{COMPARE_LABEL[r.status]}</td>
               {(r.after ?? r.before ?? []).map((_, m) => {
-                const was = r.before?.[m];
-                const now = r.after?.[m];
+                const was = r.before && withoutSignature(r.before[m] ?? '');
+                const now = r.after && withoutSignature(r.after[m] ?? '');
                 if (r.status !== 'changed' || was === now) return <td key={m}>{now ?? was}</td>;
                 return (
                   <td key={m}>

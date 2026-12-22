@@ -25,7 +25,7 @@ const summary = (over: Partial<MethodVersionSummary> = {}): MethodVersionSummary
 });
 const ADMIN = galleryRights(() => true);
 const SIMPLE = ['1.3.0', '1.6.0', '1.13.0', '1.14.0'].map((version) => summary({ key: 'builtin.simple', version, name: 'Méthode simple', origin: 'builtin' }));
-const PHASES = ['1.0.0', '1.11.0'].map((version) => summary({ key: 'builtin.phases', version, name: 'Méthode par phases', origin: 'builtin' }));
+const PHASES = ['1.0.0', '1.12.0'].map((version) => summary({ key: 'builtin.phases', version, name: 'Méthode par phases', origin: 'builtin' }));
 
 describe('STU-10 — reprendre le brouillon depuis la carte', () => {
   it('publiée avec un brouillon : « Reprendre le brouillon 1.1.0 » en premier, visant le brouillon ; pastille « Brouillon en cours »', () => {
@@ -51,7 +51,7 @@ describe('STU-13, ERG-09 — « Partir de »', () => {
     const c = sourceChoices(methods, false);
     expect(c.map((x) => [x.label, x.summary.version, x.latest])).toEqual([
       ['Méthode simple', '1.14.0', true],
-      ['Méthode par phases', '1.11.0', true],
+      ['Méthode par phases', '1.12.0', true],
       ['Méthode Atelier', '1.0.0', true],
     ]);
   });
