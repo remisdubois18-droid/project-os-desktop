@@ -483,7 +483,7 @@ export function DraftBlockEditor({ d, index, onText, onMarks, onCell, onAddRow, 
     return (
       <FormField label={b.kind === 'title' ? 'Titre du document' : `Intertitre (bloc ${index + 1})`} htmlFor={id}>
         <div className="input-row">
-          <input id={id} value={b.text} onChange={(e) => onText(e.target.value)} style={{ fontWeight: 600 }} />
+          <input id={id} value={b.text} onChange={(e) => onText(e.target.value)} style={{ fontWeight: 'var(--weight-strong)' }} />
           <LinkedBadge links={b.links} />
         </div>
       </FormField>

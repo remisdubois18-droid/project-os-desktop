@@ -335,7 +335,7 @@ export function setAsideStamp(now: Date): string {
 }
 
 /** Crée un dossier daté neuf sous `fichiers-mis-de-cote/` (`AAAAMMJJ-HHMMSS`, suffixe `-2`… s'il est pris) ; rend son nom, `null` si impossible. */
-function newSetAsideFolder(directory: string, now: Date): string | null {
+export function newSetAsideFolder(directory: string, now: Date): string | null {
   const stamp = setAsideStamp(now);
   const base = join(directory, SET_ASIDE_DIR);
   try {

@@ -1,4 +1,6 @@
-/* Canevas des schémas (chantier SCHEMAS). Couleurs : jetons `--diagram-…` de `styles.css` (blocs clair et sombre) et jetons
+@import '@xyflow/react/dist/style.css' layer(tiers);
+@layer ecrans {
+/* Canevas des schémas (chantier SCHEMAS). Couleurs : jetons `--diagram-…` de `jetons.css` (blocs clair et sombre) et jetons
    communs du produit ; aucune couleur écrite en dur ici, aucune police, aucune adresse. */
 .diagram-canvas {
   height: 520px;
@@ -52,7 +54,7 @@
   justify-content: center;
   box-sizing: border-box;
   color: var(--diagram-ink);
-  font-size: 13px;
+  font-size: var(--size-body);
   line-height: 16px;
   text-align: center;
   cursor: grab;
@@ -82,7 +84,7 @@
   -webkit-line-clamp: 3;
 }
 .diagram-node__task {
-  font-size: 11px;
+  font-size: var(--size-small);
   line-height: 13px;
   color: var(--diagram-ink);
   opacity: 0.85;
@@ -149,9 +151,16 @@
   padding: 4px 6px;
   border-right: 1px solid var(--diagram-lane-border);
   color: var(--text);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--size-body);
+  font-weight: var(--weight-strong);
   text-align: center;
   overflow: hidden;
   overflow-wrap: anywhere;
+}
+/* La sélection se montre par son cadre et par la forme choisie : pas de second contour (règles de la bibliothèque, passées derrière `base`). */
+.react-flow__nodesselection-rect:focus-visible,
+.react-flow__selection:focus-visible,
+.react-flow__edge:focus-visible {
+  outline: none;
+}
 }

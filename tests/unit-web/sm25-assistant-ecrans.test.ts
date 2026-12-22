@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import wizard from '../../src/renderer/features/studio/CreateMethodWizard.tsx?raw';
 import pages from '../../src/renderer/features/studio/WizardPages.tsx?raw';
+import studio from '../../src/renderer/features/studio/StudioPage.tsx?raw';
 import flow from '../../src/renderer/features/studio/wizard-flow.ts?raw';
 
 /** Textes entre guillemets ou balises, commentaires de code exclus (ils ne sont pas à l’écran). */
@@ -27,10 +28,10 @@ describe('SM-25 (5) — les parcours actuels restent accessibles', () => {
 
 describe('SM-25 — textes de l’assistant en 7 pages', () => {
   it('« Créer et essayer ma méthode », « Brouillon créé : rien n’est publié. » et les questions du plan', () => {
-    const tout = pages + wizard + flow;
+    const tout = pages + wizard + flow + studio;
     for (const t of [
       'Créer et essayer ma méthode',
-      'Brouillon créé : rien n’est publié.',
+      'Brouillon créé : rien n’est publié.', // annoncé par la page du Studio, une seule fois
       'Comment s’appelle votre méthode ?',
       'À quels projets s’applique-t-elle ? (facultatif)',
       'Ce texte aide à choisir la bonne méthode ; il ne change rien au fonctionnement des projets.',

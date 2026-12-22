@@ -17,6 +17,7 @@ import { acceptedAlertsSuffix, proposalAlerts } from '../../../core/meetings/sim
 import { proposalNatures } from '../../../core/meetings/proposable';
 import { assertPathId, copyFailureReason, ioCode } from '../../util/managed-file';
 import { removeQuietly } from '../../util/files';
+import { folderFileName, projectFoldersOf } from '../../workspace/project-folders';
 import { AGENDA_LINK_KIND, ATTACHMENT_CONTENT_ABSENT_MESSAGE, type AttachmentRow, MAX_ATTACHMENT_BYTES, MEETING_PATH_ID_MESSAGE, MEETING_SOURCE_KIND, type MeetingContext, judgedAccessLink, judgedHours, safeFileName, toAgenda, toParticipant } from './service-support';
 import { MeetingMinutesInput } from './service-minutes-input';
 
@@ -287,9 +288,9 @@ export abstract class MeetingContent extends MeetingMinutesInput {
    * brouillon du compte rendu), gardée dans la base chiffrée de l'espace, **propre au poste** (`meeting_unsaved_copies`,
    * `stationTables`). Méthode non captée ; aucun événement du Journal ; jamais lue par `get`, l'empreinte, la recherche ni une
    * demande à l'IA. `value` nul : la copie est retirée (toujours permis). Écriture refusée comme une note privée : projet
-   * clôturé, archivé ou supprimé (`FORBIDDEN`), réunion annulée (`IMMUTABLE`).
+   * clôturé, archivé, supprimé ou rendu depuis ce poste (`FORBIDDEN`), réunion annulée (`IMMUTABLE`).
    */
-  saveRecovery(p: { key: string; value: string | null }): MeetingRecoveryCopy | null {
+  saveRecovery(p: { key: string; value: string | null; at?: string | undefined }): MeetingRecoveryCopy | null {
     return this.s.tx(() => {
       const meetingId = this.recoveryMeeting(p.key);
       if (p.value === null) {
@@ -300,8 +301,11 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       const c = this.context(meetingId);
       const refusal = projectWriteRefusal(c.project);
       if (refusal) throw new PosError('FORBIDDEN', refusal);
+      // Comme `editable.content` : sinon la copie serait gardée sans qu'aucun écran ne la propose.
+      if (this.s.handedBack(c.project.id)) throw new PosError('FORBIDDEN', 'Ce projet a été rendu depuis ce poste : son contenu n’y est plus modifiable.');
       if (c.category === 'cancelled') throw new PosError('IMMUTABLE', 'Cette réunion est annulée : son contenu n’est plus modifiable.');
-      const at = this.s.now();
+      const now = this.s.now();
+      const at = p.at !== undefined && p.at < now ? p.at : now;
       this.s.db.run(
         `INSERT INTO meeting_unsaved_copies (copy_key, meeting_id, value, updated_at) VALUES (?, ?, ?, ?)
          ON CONFLICT (copy_key) DO UPDATE SET meeting_id = excluded.meeting_id, value = excluded.value, updated_at = excluded.updated_at`,
@@ -636,8 +640,11 @@ export abstract class MeetingContent extends MeetingMinutesInput {
     assertPathId(id, MEETING_PATH_ID_MESSAGE);
     const relativePath = `files/meetings/${c.meeting.id}/${id}-${fileName}`;
     const files = this.deps?.files ?? null;
+    const folders = projectFoldersOf(this.s.db);
+    // Projet rangé dans son dossier (D-485) : la pièce y est copiée, sous un nom qui dit sa réunion.
+    const own = files?.has(ref) && folders?.hasFolder(c.project.id) ? await folders.place(c.project.id, { rel: relativePath, wanted: folderFileName(c.meeting, fileName), source: files.pathOf(ref), sha256: ref.sha256 }) : null;
     let placed = false;
-    if (files) {
+    if (files && own === null) {
       if (files.has(ref)) {
         try {
           await files.materialize(ref, relativePath);
@@ -653,6 +660,9 @@ export abstract class MeetingContent extends MeetingMinutesInput {
     try {
       return this.s.tx(() => {
         this.ensureDetails(c);
+        // Projet rangé dans son dossier pendant la copie : la pièce resterait à l'écart.
+        if (own === null && folders?.hasFolder(c.project.id)) throw new PosError('CONFLICT', 'Le dossier de ce projet a changé pendant la copie. Recommencez.');
+        own?.commit();
         this.s.db.run(
           'INSERT INTO meeting_attachments (id, meeting_id, project_id, file_name, relative_path, size, sha256, added_at, added_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
           id, c.meeting.id, c.project.id, fileName, relativePath, ref.size, ref.sha256, this.s.now(), this.s.actor.name,
@@ -663,6 +673,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       });
     } catch (e) {
       if (placed) removeQuietly(join(this.s.info.directory, ...relativePath.split('/')));
+      await own?.undo();
       throw e;
     }
   }
@@ -670,7 +681,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
   removeAttachment(id: string): null {
     const row = this.s.db.get<AttachmentRow>('SELECT * FROM meeting_attachments WHERE id = ?', id);
     if (!row) throw new PosError('NOT_FOUND', 'Pièce jointe introuvable.', { id });
-    const path = this.toAttachment(row).absolutePath;
+    const path = join(this.s.info.directory, ...row.relative_path.split('/'));
     // Une ligne reçue d'un autre poste peut porter un chemin hostile : jamais de suppression hors du dossier de la réunion.
     assertPathId(row.meeting_id, MEETING_PATH_ID_MESSAGE);
     const inside = relative(join(this.s.info.directory, 'files', 'meetings', row.meeting_id), path);
@@ -680,6 +691,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
     this.s.tx(() => {
       const c = this.context(row.meeting_id);
       this.assertContentWritable(c);
+      projectFoldersOf(this.s.db)?.discard(row.relative_path, row.sha256);
       this.s.db.run('DELETE FROM meeting_attachments WHERE id = ?', id);
       this.touch(c.meeting.id);
       this.record(c, 'attachment_removed', `Pièce jointe retirée : ${row.file_name}`, { attachmentId: id, fileName: row.file_name, sha256: row.sha256 });
@@ -718,7 +730,9 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       throw new PosError('CONFLICT', 'Le contenu de cette pièce jointe n’est pas sur ce poste : il ne peut pas être rétabli ici.');
     }
     try {
-      await files.materialize(this.attachmentRef(row), row.relative_path);
+      const folders = projectFoldersOf(this.s.db);
+      if (folders?.placeOf(row.relative_path)) await folders.replace(row.relative_path, files.pathOf(this.attachmentRef(row)));
+      else await files.materialize(this.attachmentRef(row), row.relative_path);
     } catch (e) {
       // Le chemin s'est occupé entre le relevé et la pose : jamais d'écrasement (même refus qu'un chemin
       // déjà occupé), sinon cause lisible — la ligne n'est en aucun cas modifiée ni retirée.

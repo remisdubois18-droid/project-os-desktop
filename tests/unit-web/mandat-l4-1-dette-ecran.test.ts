@@ -120,7 +120,7 @@ describe('mandat-l4-1 — écran « Charge partagée »', () => {
       cells: [{ period: period.key, load: 5, overload: true, contributions: [], available: -1 }],
     });
     const row = rowOf(render(createElement(WorkloadPanel, { includeClosed: false })), 'Claire');
-    expect(row).toContain('▲ surcharge');
+    expect(row).toMatch(/<\/svg> surcharge/);
     expect(row).not.toContain('data-portfolio="disponible-periode"');
     expect(row).not.toContain('disponible -1');
     expect(row).toContain('aucun disponible sur le plan, surcharge de 1 j');

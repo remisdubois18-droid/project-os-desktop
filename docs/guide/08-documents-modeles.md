@@ -517,6 +517,54 @@ Limites connues :
 - Le motif, la cause et la source sont du texte libre : ils sont lus par toute personne qui lit le document et son historique.
 - Aucune relance et aucune notification de bureau : la date souhaitée informe seulement.
 
+## Donner son propre dossier à un projet
+
+**Fiche projet**, carte **Dossier du projet**. Par défaut, un projet est rangé dans l’Espace de travail. Vous pouvez lui
+donner un dossier, où vous voulez : sur le PC, sur un serveur ou dans un dossier déjà utilisé.
+
+1. **Choisir le dossier de ce projet…** : l’application dit d’abord ce qu’il faut savoir (dossier de serveur, dossier
+   synchronisé, fichiers déjà présents). Rien n’est écrit avant votre accord.
+2. Chaque fichier est copié puis contrôlé. Le projet ne change de place qu’à la fin. Les anciens
+   fichiers sont mis de côté dans l’Espace de travail.
+3. Vos documents s’ouvrent alors depuis Project OS, Word ou l’Explorateur. Vos modifications deviennent des versions,
+   comme avant.
+
+| Sous-dossier | Ce qu’il contient |
+| --- | --- |
+| `Documents` | les documents du projet |
+| `Comptes rendus` | un fichier Word par compte rendu validé ; une correction validée en ajoute un autre |
+| `Pièces jointes` | les pièces des cartes et des réunions, au nom de l’élément ou de la réunion |
+
+À savoir :
+
+- **Toute personne qui a accès au dossier peut lire tous ces fichiers**, même sans Project OS.
+- Les notes privées, le son, les transcriptions et les comptes rendus non validés n’y vont jamais.
+- Un compte rendu modifié ou effacé dans le dossier ne change rien dans Project OS, et n’est pas récrit.
+- Si le dossier est absent quand vous validez un compte rendu, la validation se fait. Le fichier est écrit au retour du dossier.
+- Vos fichiers déjà présents ne sont ni remplacés, ni déplacés, ni effacés.
+- Les anciennes versions des documents restent dans l’Espace de travail pour l’instant.
+- Fermez Word avant de déplacer un projet : un document ouvert est nommé, et rien ne commence.
+
+| Ce que vous voyez | Que faire |
+| --- | --- |
+| **Dossier injoignable** | Branchez le lecteur ou rétablissez la connexion, puis **Réessayer**. Rien n’est écrit ailleurs en attendant. |
+| **Dossier à confirmer** | Il a été choisi sur un autre ordinateur. Si vous le reconnaissez : **Utiliser ce dossier**. Sinon, ne l’acceptez pas : il n’est pas contacté. |
+| **Dossier introuvable** | Le dossier a été déplacé ou renommé : **Retrouver le dossier…**. Il est perdu : **Reprendre sans le dossier…**. |
+| **Fichier introuvable** | **Retrouver le fichier…** s’il a été renommé, **Le recréer** s’il a été effacé. |
+| **Déplacement arrêté** | **Reprendre** ou **Annuler le déplacement**. Vos documents sont toujours là. |
+
+**Ramener dans l’Espace de travail** fait le chemin inverse, avec les mêmes contrôles. Vos autres fichiers restent dans le
+dossier.
+
+**Reprendre sans le dossier…** sert quand le dossier est perdu. Chaque document repart de sa dernière version enregistrée. Si le
+dossier revient, **Retrouver le dossier…** le rattache.
+
+**Sauvegarde.** La sauvegarde de l’Espace de travail prend aussi les documents et les pièces jointes des dossiers de projet. Si un dossier est
+absent, elle se fait quand même et le projet est nommé. Après une restauration, choisissez **Retrouver le dossier…**.
+
+**Effacement définitif du projet.** Project OS efface les fichiers qu’il a posés dans le dossier. Les vôtres y restent.
+Un ancien dossier quitté par **Reprendre sans le dossier…** garde ses fichiers : effacez-les vous-même.
+
 ## Ranger les documents dans un dossier partagé de l’entreprise
 
 Rubrique **Dossier des documents** (partie **Paramètres**). Par défaut, les fichiers des documents et des

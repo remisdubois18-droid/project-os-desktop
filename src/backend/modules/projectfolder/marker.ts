@@ -64,6 +64,21 @@ export async function inspectDirs(folder: string): Promise<{ existing: ProjectFo
   return { existing, blocked: null };
 }
 
+/** Un lien, une jonction ou un fichier a pris la place d'un sous-dossier où l'application range des fichiers de la personne. */
+export async function hasLinkedDir(folder: string): Promise<boolean> {
+  for (const dir of ['documents', 'minutes', 'attachments'] as const) {
+    const st = await lstatOrNull(join(folder, PROJECT_FOLDER_DIRS[dir]));
+    if (st !== null && !st.isDirectory()) return true;
+  }
+  return false;
+}
+
+/** Dossiers traversés pour atteindre `name` depuis le sous-dossier `root` : lui-même, puis chaque dossier intermédiaire. */
+export function dirsTo(root: string, name: string): string[] {
+  const parts = name.split('/').slice(0, -1);
+  return [root, ...parts.map((_, i) => join(root, ...parts.slice(0, i + 1)))];
+}
+
 /** Crée un sous-dossier de l'application s'il manque ; `false` : un fichier ou un lien occupe sa place. */
 export async function ensureDir(folder: string, dir: ProjectFolderDir): Promise<boolean> {
   const path = join(folder, PROJECT_FOLDER_DIRS[dir]);

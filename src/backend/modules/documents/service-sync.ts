@@ -30,6 +30,12 @@ export abstract class DocumentSync extends DocumentVersions {
     const rows = this.versionRows(documentId);
     const latest = rows[rows.length - 1];
     if (!latest) return null;
+    // Dossier du projet injoignable (D-485) : passé au retour dans l'application, refusé sur demande ou avant un remplacement.
+    const unreachable = this.projectPlace(details.working_path) === null ? null : this.folderRefusal(details.project_id);
+    if (unreachable) {
+      if (mode === 'automatic') return null;
+      throw unreachable;
+    }
     const workingPath = this.abs(details.working_path);
     // Décision déjà prise à l'instant par le relevé d'un projet (octets relus, `needsRelease`) : la copie à côté, validée
     // par son empreinte ci-dessous, tranche — la copie n'est pas relue une seconde fois.
@@ -144,6 +150,7 @@ export abstract class DocumentSync extends DocumentVersions {
     const rows = this.versionRows(documentId);
     const latest = rows[rows.length - 1];
     if (!details || !latest || details.archived_at) return false;
+    if (this.projectPlace(details.working_path) !== null && this.folderRefusal(details.project_id) !== null) return mode !== 'automatic';
     // Copie-lien, ou dossier des versions remplacé par un lien : relevé demandé, le document est relevé pour que son refus
     // soit dit (`prepareReleve`) ; automatique, passé.
     if (this.copyLink(details.working_path) || this.copyLink(`files/documents/${documentId}/versions`)) return mode !== 'automatic';
@@ -233,7 +240,10 @@ export abstract class DocumentSync extends DocumentVersions {
    */
   oneCopyBeyondReader(documentId: string): boolean {
     const details = this.details(documentId);
-    return !!details && extname(details.working_path).toLowerCase() === '.one' && oneBeyondReader(this.abs(details.working_path));
+    if (!details || extname(details.working_path).toLowerCase() !== '.one') return false;
+    // Dossier du projet injoignable : rien à lire, le relevé ordinaire dit le refus.
+    if (this.projectPlace(details.working_path) !== null && this.folderRefusal(details.project_id) !== null) return true;
+    return oneBeyondReader(this.abs(details.working_path));
   }
 
   /**

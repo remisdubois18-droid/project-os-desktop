@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { deepFolderWarning } from '../../core/domain/deep-folder';
 import { platform } from '../api/client';
 import { Button } from '../components/ui';
+import { Sign } from '../components/icons';
 import './deep-folder-notice.css';
 
 const HIDDEN_KEY_PREFIX = 'pos.deep-folder-hidden:';
@@ -40,7 +41,7 @@ export function DeepFolderNotice({ directory }: { directory: string }) {
   return (
     <details className="deep-folder-chip" data-deep-folder="true">
       <summary>
-        <span aria-hidden="true">⚠</span> Chemin du dossier long
+        <Sign kind="warning" /> Chemin du dossier long
       </summary>
       <div className="deep-folder-chip-body" role="note">
         <p>{warning}</p>

@@ -137,6 +137,10 @@ export class BackendClient {
     return this.m?.documentsDir ?? null;
   }
 
+  get projectFolders(): readonly string[] {
+    return this.m?.projectFolders ?? [];
+  }
+
   get isOpening(): boolean {
     return this.m?.opening ?? false;
   }

@@ -4,6 +4,7 @@
  * aussi si la clé est gardée sur ce poste (case « Se souvenir sur ce poste », protégée par Windows) ou si le mot de passe
  * est demandé à chaque ouverture, et permet de passer de l'un à l'autre (« Oublier ce poste »).
  * Le mot de passe n'est envoyé qu'au backend, une fois ; il n'est jamais gardé.
+ * D-485 : clé de secours à imprimer (`RecoveryPanel`), pour rouvrir l'espace quand le mot de passe est oublié.
  * D-396 : règle et indicateur de robustesse du nouveau mot de passe (SEC-N08), option « renouveler aussi la clé »
  * (SEC-N09), et « Se souvenir sur ce poste » refusé sur un poste qui ne sait pas protéger la clé (SEC-N10).
  */
@@ -15,6 +16,7 @@ import { Badge, Button, FormField } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { PROTECTED_SCOPE, UNPROTECTED_FILES } from '../../components/protection-scope';
 import { PasswordStrength } from '../../components/password-strength';
+import { RecoveryPanel } from './RecoveryPanel';
 import { WORKSPACE_PASSWORD_MIN as PASSWORD_MIN, workspacePasswordProblem } from '../../../core/domain/workspace-password';
 
 /** Choix proposés, en minutes ; `null` : jamais après inactivité. */
@@ -176,6 +178,7 @@ export function EncryptionPanel() {
             )}
             <LockAfter asksPassword={s.passwordSet && !s.remembered} />
           </div>
+          <RecoveryPanel passwordSet={s.passwordSet} />
           {!s.passwordSet && (
             <p className="banner banner-warning" role="status">
               Cet espace n’a pas de mot de passe : il ne pourra pas être rouvert sur un autre poste ni après une réinstallation de Windows
@@ -188,7 +191,7 @@ export function EncryptionPanel() {
                 <input id="enc-current" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
               </FormField>
             )}
-            <FormField label={s.passwordSet ? 'Nouveau mot de passe' : 'Mot de passe de l’espace'} htmlFor="enc-next" required hint="Notez-le en lieu sûr : sans lui, l’espace ne peut pas être rouvert sur un autre poste.">
+            <FormField label={s.passwordSet ? 'Nouveau mot de passe' : 'Mot de passe de l’espace'} htmlFor="enc-next" required hint="Notez-le en lieu sûr : sans lui ni clé de secours, l’espace ne peut pas être rouvert sur un autre poste.">
               <input id="enc-next" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required minLength={PASSWORD_MIN} />
             </FormField>
             <PasswordStrength value={next} />
