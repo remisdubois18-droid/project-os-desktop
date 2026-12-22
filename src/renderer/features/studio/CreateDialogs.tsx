@@ -100,10 +100,11 @@ export function CreateDialog({
   const forSigning = request.kind !== 'blank' && request.forSigning === true;
   /** Versions de la méthode plus récentes que celle à préparer : le brouillon reprendrait un contenu plus ancien, on le dit. */
   const newer = forSigning && request.kind === 'version' ? methods.filter((m) => m.key === request.from.key && compareSemver(m.version, request.from.version) > 0) : [];
-  const newerDraft = maxSemver(newer.filter((m) => m.status === 'draft').map((m) => m.version));
   const newerReleased = maxSemver(newer.filter((m) => m.status !== 'draft').map((m) => m.version));
+  /** Un brouillon plus ancien que la dernière version publiée ne se publie plus : il n'est pas conseillé. */
+  const newerDraft = maxSemver(newer.filter((m) => m.status === 'draft' && (!newerReleased || compareSemver(m.version, newerReleased) > 0)).map((m) => m.version));
 
-  const title = forSigning ? `Préparer « ${request.from?.name ?? ''} » pour la signature` : request.kind === 'blank' ? 'Créer une méthode vide' : request.kind === 'copy' ? 'Adapter une méthode existante' : `Nouvelle version de « ${request.from.name} »`;
+  const title = forSigning ? `Préparer « ${(from ?? request.from)?.name ?? ''} » pour la signature` : request.kind === 'blank' ? 'Créer une méthode vide' : request.kind === 'copy' ? 'Adapter une méthode existante' : `Nouvelle version de « ${request.from.name} »`;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -156,7 +157,7 @@ export function CreateDialog({
           <div className="banner banner-warning small" role="status" data-studio-prepare-newer>
             {newerDraft
               ? `Un brouillon ${newerDraft} de cette méthode existe déjà : une fois publié, il pourra être signé, sans autre préparation. `
-              : `La version ${newerReleased} de cette méthode est plus récente : préparez-la plutôt, si c’est elle que vous voulez partager. `}
+              : `La version ${newerReleased} de cette méthode est plus récente : exportez plutôt celle-ci, si c’est elle que vous voulez partager. `}
             Le nouveau brouillon reprendrait le contenu de la version {request.kind === 'version' ? request.from.version : ''}.
           </div>
         )}
