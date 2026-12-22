@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { docxAdapter } from '../../src/backend/modules/documents/docx';
 import { COPY_HOOKS } from '../../src/backend/modules/projectfolder/files-io';
+import { PROBE_HOOKS } from '../../src/backend/modules/projectfolder/probe';
 import { SHARED_FOLDER_RULES } from '../../src/backend/modules/projectfolder/shared-folder-rules';
 import { zoneMarkIo } from '../../src/backend/util/zone-mark';
 import { SearchService } from '../../src/backend/modules/search/service';
@@ -71,6 +72,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   delete COPY_HOOKS.step;
+  delete PROBE_HOOKS.before;
   zoneMarkIo.platform = platform;
   Object.assign(SHARED_FOLDER_RULES, rules);
   env.cleanup();
@@ -110,6 +112,59 @@ describe('pièces jointes', () => {
     await app.call('meetings.removeAttachment', { id: devis.id });
     await vi.waitFor(() => expect(pieces()).toHaveLength(2));
     expect(readFileSync(join(folder, 'Pièces jointes', name.replace('ordre', 'devis')), 'utf8')).toBe('à moi');
+  });
+
+  it('dossier muet en pleine réunion : les notes s’enregistrent sans attendre, une pièce ajoutée attend', async () => {
+    await addToMeeting('ordre.txt', 'ordre');
+    const point = (await app.call('meetings.addAgendaPoint', { meetingId: meeting, title: 'Budget' })).id;
+    await move();
+    await app.call('meetings.get', { meetingId: meeting });
+    let probes = 0;
+    let answer = () => undefined as void;
+    const silent = new Promise<void>((done) => (answer = done));
+    PROBE_HOOKS.before = () => (probes++, silent);
+    await new Promise((done) => setTimeout(done, 20));
+    const detail = await app.call('meetings.updateNotes', { meetingId: meeting, generalNotes: 'dit en séance' });
+    expect(detail.attachments).toMatchObject([{ file: { state: 'available' } }]);
+    await app.call('meetings.savePrivateNotes', { meetingId: meeting, agendaId: null, text: 'pour moi' });
+    await app.call('meetings.updateAgendaPoint', { id: point, title: 'Budget 2027' });
+    await app.call('meetings.generateMinutes', { meetingId: meeting });
+    expect(probes).toBe(0);
+    let added = false;
+    const adding = addToMeeting('devis.txt', 'devis').then(() => (added = true));
+    await vi.waitFor(() => expect(probes).toBe(1));
+    expect(added).toBe(false);
+    answer();
+    await adding;
+    expect(pieces()).toHaveLength(2);
+  });
+
+  it('dossier déjà absent : relire la réunion n’attend pas un nouveau contrôle muet', async () => {
+    await addToMeeting('ordre.txt', 'ordre');
+    await move();
+    renameSync(folder, `${folder}-parti`);
+    await state();
+    await new Promise((done) => setTimeout(done, 20));
+    let answer = () => undefined as void;
+    PROBE_HOOKS.before = () => new Promise<void>((done) => (answer = done));
+    expect((await app.call('meetings.get', { meetingId: meeting })).attachments).toMatchObject([{ file: { state: 'inaccessible' } }]);
+    answer();
+  });
+
+  it('effacement dans une opération annulée : l’ancien fichier mis de côté reste', async () => {
+    await addToCard('plan.txt', 'plan');
+    await move();
+    const s = app.requireSession();
+    const [aside] = s.db.all<{ path: string }>('SELECT path FROM project_folder_asides');
+    const at = join(ws, ...aside!.path.split('/'));
+    expect(existsSync(at)).toBe(true);
+    s.beginBatch();
+    projectFoldersOf(s.db)!.discard((s.db.get<{ rel: string }>('SELECT relative_path AS rel FROM card_files'))!.rel, 'x'.repeat(64));
+    await new Promise((done) => setTimeout(done, 50));
+    s.abortBatch();
+    await new Promise((done) => setTimeout(done, 250));
+    expect(existsSync(at)).toBe(true);
+    expect(pieces()).toHaveLength(1);
   });
 
   it('un programme reste refusé sur un élément, et rien n’arrive dans le dossier', async () => {
@@ -251,7 +306,7 @@ describe('pièces jointes', () => {
     COPY_HOOKS.step = async (step) => {
       if (step === 'verify') await app.call('workspace.close', {});
     };
-    await expect(addToCard('plan.txt', 'plan')).rejects.toBeTruthy();
+    await expect(addToCard('plan.txt', 'plan')).rejects.toMatchObject({ code: 'WORKSPACE_NOT_OPEN' });
     delete COPY_HOOKS.step;
     expect(pieces()).toHaveLength(1);
     await app.call('workspace.open', { directory: ws });

@@ -188,12 +188,20 @@ export abstract class MeetingServiceBase {
     return projectFoldersOf(this.s.db)?.placeOf(r.relative_path)?.path ?? join(this.s.info.directory, ...r.relative_path.split('/'));
   }
 
-  /** Dossier du projet injoignable : dit, sans toucher au disque. */
-  private folderRefusal(r: AttachmentRow): AttachmentFile | null {
+  /** Dernier état relevé de chaque pièce rangée dans un dossier de projet. */
+  private readonly lastStates = new Map<string, AttachmentFile>();
+
+  /** Le dossier du projet n'est lu que si un contrôle vient de réussir ; sinon, le dernier état connu sert, sans toucher au disque. */
+  private attachmentFile(r: AttachmentRow, absolutePath: string): AttachmentFile {
     const folders = projectFoldersOf(this.s.db);
     const place = folders?.placeOf(r.relative_path) ?? null;
-    const refused = place === null ? null : folders!.unreachable(place.projectId);
-    return refused === null ? null : { state: 'inaccessible', detail: FOLDER_UNREACHABLE, restorable: false };
+    if (place === null) return this.fileStateOf(r, absolutePath);
+    const unknown: AttachmentFile = { state: 'inaccessible', detail: FOLDER_UNREACHABLE, restorable: false };
+    if (folders!.unreachable(place.projectId)) return unknown;
+    if (!folders!.fresh(place.projectId)) return this.lastStates.get(r.id) ?? unknown;
+    const state = this.fileStateOf(r, absolutePath);
+    this.lastStates.set(r.id, state);
+    return state;
   }
 
   protected toAttachment(r: AttachmentRow): Attachment {
@@ -208,7 +216,7 @@ export abstract class MeetingServiceBase {
       sha256: r.sha256,
       addedAt: r.added_at,
       addedBy: r.added_by,
-      file: this.folderRefusal(r) ?? this.fileStateOf(r, absolutePath),
+      file: this.attachmentFile(r, absolutePath),
     };
   }
 

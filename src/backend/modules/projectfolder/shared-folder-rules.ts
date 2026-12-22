@@ -29,6 +29,10 @@ export const SHARED_FOLDER_RULES = {
   /** Durée pendant laquelle un contrôle réussi, ou manqué, sert sans être refait. */
   reachableForMs: 2_000,
   unreachableForMs: 5_000,
+  /** Marge laissée à l'appel qui suit un contrôle réussi pour toucher encore au dossier. */
+  callMs: 1_000,
+  /** Attente d'une page qu'on relit alors que le dossier ne répondait déjà pas : le contrôle continue sans elle. */
+  glanceMs: 300,
   /** Silence toléré pendant la copie d'un fichier, à chaque morceau lu ou écrit. */
   chunkMs: 30_000,
   /**
