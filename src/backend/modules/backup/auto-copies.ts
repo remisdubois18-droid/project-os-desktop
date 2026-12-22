@@ -5,6 +5,9 @@
  * - **Conservation** : après une mise à jour **réussie** de l'espace (ouverture menée à terme, migrations de la copie
  *   inscrites dans la base), seules les `BEFORE_UPDATE_KEEP` copies les plus récentes sont gardées, celle qui vient d'être
  *   écrite comprise ; les plus anciennes sont effacées. Rien n'est effacé si la copie qui vient d'être écrite n'est pas là.
+ * - **Une place par état** (V-11) : une mise à jour qui échoue puis réussit laisse plusieurs copies du même état. Une fois la mise à jour
+ *   réussie, la copie qui vient d'être écrite (relue sur le disque à sa création) remplace les autres copies de son état. Les copies d'un
+ *   même état plus ancien partagent une place et partent ensemble. Une copie dont l'état n'est pas connu compte pour un état à part.
  * - **Suppression d'une copie** à la demande de la personne (geste « Supprimer… » de la page Sauvegarde, confirmé).
  *
  * Seuls les fichiers que l'application a écrits sont effacés par la conservation : nom `avant-migration-<date>.posbackup`,
@@ -15,11 +18,13 @@
  * retenu, droits) laisse la copie : elle sera retirée après la mise à jour suivante. Le contrôle complet des copies à
  * l'affichage (`backup.listAutomatic`, audit ARCH-001) n'est pas allégé : la conservation en borne le nombre.
  */
-import { lstatSync, readdirSync, unlinkSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createReadStream, lstatSync, readdirSync, unlinkSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { AUTO_BACKUP_DIR, BACKUP_EXTENSION } from '../../../core/backup/format';
+import { AUTO_BACKUP_DIR, BACKUP_EXTENSION, archivedState } from '../../../core/backup/format';
 import { PosError } from '../../../core/contracts/errors';
 import { isWithinDirectory } from '../../util/paths';
+import { readArchiveManifest } from './archive';
 import { stampOf } from './erased-copies';
 
 /** Nombre de copies de sécurité d'avant mise à jour gardées après une mise à jour réussie (consigne de l'audit du 21/12). */
@@ -41,10 +46,44 @@ function erasable(path: string): { size: number } | null {
 }
 
 /**
- * Efface les copies d'avant mise à jour en trop, après une mise à jour réussie qui vient d'écrire `justWritten` (nom du
- * fichier). Rend les noms effacés (les plus anciens d'abord). Jamais d'exception pour un fichier : il reste en place.
+ * Empreinte du fichier de la base, telle qu'elle est avant la mise à jour : deux tentatives sans travail entre elles donnent la même.
+ * La base est déjà ouverte : SQLite a annulé l'écriture qu'une tentative interrompue aurait laissée en suspens, et tout est dans ce seul
+ * fichier (journal classique, `sqlite.ts`). `undefined` si elle ne se lit pas : la copie compte alors pour un état à part.
  */
-export function pruneBeforeUpdateCopies(directory: string, justWritten: string, keep: number = BEFORE_UPDATE_KEEP): string[] {
+export async function databaseFingerprint(path: string, signal?: AbortSignal): Promise<string | undefined> {
+  try {
+    const hash = createHash('sha256');
+    for await (const chunk of createReadStream(path, signal ? { signal } : {})) hash.update(chunk as Buffer);
+    return hash.digest('hex');
+  } catch {
+    return undefined;
+  }
+}
+
+/** État de chaque copie d'avant mise à jour du dossier (V-11), lu dans son manifeste ; une copie illisible ou plus ancienne n'y est pas. */
+export async function statesOfCopies(directory: string, resolveKey: (keyId: string) => string | null): Promise<Map<string, string>> {
+  const dir = autoDir(directory);
+  const states = new Map<string, string>();
+  if (!insideWorkspace(directory)) return states;
+  for (const name of readdirSync(dir)) {
+    if (stampOf(name) === null || !name.endsWith(`.${BACKUP_EXTENSION}`)) continue;
+    try {
+      if (!lstatSync(join(dir, name)).isFile()) continue;
+      const state = archivedState(await readArchiveManifest(join(dir, name), { resolveKey }));
+      if (state !== null) states.set(name, state);
+    } catch {
+      /* copie illisible : état inconnu */
+    }
+  }
+  return states;
+}
+
+/**
+ * Efface les copies d'avant mise à jour en trop, après une mise à jour réussie qui vient d'écrire `justWritten` (nom du
+ * fichier). `states` : état des copies qui le disent (`statesOfCopies`). Rend les noms effacés (les plus anciens d'abord). Jamais
+ * d'exception pour un fichier : il reste en place.
+ */
+export function pruneBeforeUpdateCopies(directory: string, justWritten: string, keep: number = BEFORE_UPDATE_KEEP, states: ReadonlyMap<string, string> = new Map()): string[] {
   const dir = autoDir(directory);
   if (!insideWorkspace(directory)) return [];
   // La copie de cette mise à jour doit être là, non vide : sinon rien n'est effacé (aucune copie récente ne remplacerait les autres).
@@ -62,8 +101,20 @@ export function pruneBeforeUpdateCopies(directory: string, justWritten: string, 
     })
     // Plus récentes d'abord ; à date égale, ordre du nom (stable d'un poste à l'autre).
     .sort((a, b) => b.at.localeCompare(a.at) || b.name.localeCompare(a.name));
+  const current = states.get(justWritten);
+  const kept = new Set<string>();
+  let places = 1;
+  const excess = others.filter(({ name }) => {
+    const state = states.get(name) ?? `? ${name}`;
+    if (state === current) return true;
+    if (kept.has(state)) return false;
+    if (places >= keep) return true;
+    places += 1;
+    kept.add(state);
+    return false;
+  });
   const deleted: string[] = [];
-  for (const f of others.slice(Math.max(keep - 1, 0)).reverse()) {
+  for (const f of excess.reverse()) {
     const path = join(dir, f.name);
     try {
       if (!erasable(path)) continue;

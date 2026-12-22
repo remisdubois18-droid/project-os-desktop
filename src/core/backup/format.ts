@@ -86,10 +86,25 @@ export const BackupManifestSchema = z.object({
   /** Sauvegarde automatique : migrations qui allaient être appliquées. */
   pendingMigrations: z.array(z.string()),
   summary: BackupSummarySchema,
+  /**
+   * V-11 (facultatif, ajouté le 22/12/2026, sans changer de version : un logiciel plus ancien l'ignore) : empreinte SHA-256 du fichier de
+   * la base au moment de la copie. La base archivée est rechiffrée à chaque copie, son empreinte ne dit pas si l'état est le même.
+   */
+  sourceDatabase: sha256Schema.optional(),
   /** Toutes les entrées de l'archive sauf ce manifeste, avec empreinte SHA-256 du contenu (`BACKUP_MAX_ENTRIES`). */
   entries: z.array(BackupEntrySchema).max(BACKUP_MAX_ENTRIES),
 });
 export type BackupManifest = z.infer<typeof BackupManifestSchema>;
+
+/**
+ * État de l'espace qu'une copie contient, pour reconnaître deux copies du même (V-11) : base et fichiers identiques octet pour octet ;
+ * `null` si la copie ne le dit pas. Un doute donne deux états différents : une copie de trop vaut mieux qu'une copie effacée à tort.
+ */
+export function archivedState(m: BackupManifest): string | null {
+  if (m.sourceDatabase === undefined) return null;
+  const rest = m.entries.filter((e) => e.path !== DB_ENTRY && e.path !== KEY_SECRET_ENTRY).map((e) => `${e.path} ${e.size} ${e.sha256}`);
+  return [m.workspace.id, m.sourceDatabase, ...rest.sort()].join('\n');
+}
 
 /** Lecture tolérante : distingue « pas une sauvegarde », « format plus récent » et « manifeste abîmé ». */
 export type ManifestParse =
