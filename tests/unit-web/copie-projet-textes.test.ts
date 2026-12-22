@@ -1,0 +1,51 @@
+/** D-485, chantier `etat-depose` : textes de « Copie du projet ». Phrases courtes, aucun mot de spécialiste, jamais un état passé sous silence. */
+import { describe, expect, it } from 'vitest';
+import { PROJECT_COPY_WAITS, type ProjectCopyState } from '../../src/core/contracts/project-copy';
+import * as texts from '../../src/renderer/features/projectfolder/copy-texts';
+
+const base: ProjectCopyState = { projectId: 'p', status: 'upToDate', copyAt: 'HIER', waiting: null, late: false, others: [], lostAt: null, keyRefusal: null, holder: null, formerFiles: 0, running: false };
+const date = (iso: string) => iso;
+const other = { fileId: 'f', at: 'HIER', by: 'Bruno' };
+const waits = Object.entries(PROJECT_COPY_WAITS).map(([cause, message]) => ({ ...base, status: 'waiting', waiting: { cause, message, since: 'HIER' } }) as unknown as ProjectCopyState);
+const lines = (['upToDate', 'behind', 'never'] as const).map((status) => texts.copyLine({ ...base, status }, date)).concat(waits.map((c) => texts.copyLine(c, date)));
+
+const all = [
+  texts.COPY_TITLE,
+  texts.COPY_LEAD,
+  ...texts.COPY_HELP,
+  texts.UPDATE_NOW,
+  ...lines,
+  texts.copyLine({ ...base, running: true }, date),
+  texts.LATE,
+  ...texts.othersLines({ ...base, others: [other as never] }, date),
+  texts.lostLine('HIER'),
+  ...Object.values(texts.OPENER_PROBLEMS).flatMap((p) => [p.line, p.label]),
+  ...texts.ADOPT_LINES,
+  texts.SET_ASIDE,
+  texts.holderLine({ account: 'c.martin', sameAccount: false, at: 'HIER' }, 'HIER'),
+  texts.holderLine({ account: 'c.martin', sameAccount: true, at: 'HIER' }, 'HIER'),
+  texts.formerLine(1),
+  texts.formerLine(3),
+  ...texts.CLEAR_FORMER_LINES,
+];
+
+describe('textes de la copie du projet', () => {
+  it('25 mots au plus par phrase', () => {
+    const sentences = all.flatMap((text) => text.split(/(?<=[.!?…])\s/));
+    expect(sentences.filter((s) => s.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length > 25)).toEqual([]);
+  });
+
+  it('aucun mot de spécialiste ; « clé de secours » est le nom de la feuille à imprimer', () => {
+    const jargon = /chiffr|enveloppe|empreinte|signature|sceau|serveur|json|\bbase\b|votre compte|\bclés?\b/i;
+    expect(all.filter((text) => jargon.test(text.replaceAll('clé de secours', '')))).toEqual([]);
+  });
+
+  it('en attente : la raison et la date de la dernière copie sont dites', () => {
+    for (const [i, message] of Object.values(PROJECT_COPY_WAITS).entries()) expect(lines[3 + i]).toBe(`En attente. ${message} Dernière copie : HIER.`);
+    expect(texts.copyLine({ ...waits[0]!, copyAt: null }, date)).toContain('Aucune copie n’a encore été faite.');
+  });
+
+  it('le nom de l’ordinateur n’est jamais dit quand le compte est le même', () => {
+    expect(texts.holderLine({ account: 'c.martin', sameAccount: true, at: 'HIER' }, 'HIER')).not.toContain('c.martin');
+  });
+});
