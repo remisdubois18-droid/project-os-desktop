@@ -38,6 +38,7 @@ import { NO_ASSIGNMENTS_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, type ResourceAssig
 import { NO_REMAINING_SOURCE, TIMESHEETS_REMAINING_SERVICE, type WorkloadRemainingSource } from '../../../core/timesheets';
 import { simulateWorkloadScenario, type WorkloadScenarioBase } from '../../../core/portfolio/workload-scenario';
 import { NO_CAPACITIES_SOURCE, RESOURCE_CAPACITIES_SERVICE, type ResourceCapacitiesSource } from '../../../core/resources';
+import { dbStamp } from '../../db/sqlite';
 import type { WorkspaceSession } from '../../workspace/session';
 import { carriedStateOf, readCalendars } from '../workcal/read';
 
@@ -413,17 +414,8 @@ export class PortfolioService {
     this.items = new ItemSnapshot(s.db);
   }
 
-  /**
-   * Marque de l'état de la base : `total_changes()` compte toute ligne écrite par cette connexion (même dans une
-   * transaction annulée : l'invalidation est alors seulement superflue) ; `PRAGMA data_version` change dès qu'une autre
-   * connexion a validé une écriture. Marque identique = aucune donnée changée depuis le calcul précédent.
-   */
   private dbStamp(): string {
-    const changes = this.s.db.get<{ n: number }>('SELECT total_changes() AS n')?.n ?? -1;
-    const version = this.s.db.get<{ data_version: number }>('PRAGMA data_version')?.data_version ?? -1;
-    // Génération de la connexion (relecture PERF-N03) : un lot annulé ou une réouverture ne change ni l'un ni l'autre de façon
-    // sûre, une lecture faite avant ne doit pas survivre.
-    return `${changes}:${version}:${this.s.db.generation}`;
+    return dbStamp(this.s.db);
   }
 
   /** Cache de lecture des appels (PERF-N03) : celui de l'appel précédent si la base et le compte n'ont pas changé. */

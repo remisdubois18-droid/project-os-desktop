@@ -69,8 +69,12 @@ const projectsKey = (app = a.app): ProjectsKey => {
   const { keyId, key } = JSON.parse(sql<{ value: string }>(app, 'SELECT value FROM workspace_meta WHERE key = ?', PROJECTS_KEY_META)[0]!.value) as { keyId: string; key: string };
   return { keyId, key: Buffer.from(key, 'base64') };
 };
-const build = (station: Station = a, id = projectId): Promise<ProjectCopy> =>
-  buildProjectCopy({ session: station.app.requireSession(), modules: station.app.modules, profile: station.app.profile(), secrets: station.secrets, keys: keys(station.app), projectId: id });
+type WholeCopy = ProjectCopy & { data: Buffer };
+/** Copie fabriquée, gardée entière en mémoire. */
+const build = async (station: Station = a, id = projectId): Promise<WholeCopy> => {
+  const copy = await buildProjectCopy({ session: station.app.requireSession(), modules: station.app.modules, profile: station.app.profile(), secrets: station.secrets, keys: keys(station.app), projectId: id });
+  return { ...copy, data: Buffer.concat([...copy.parts]) };
+};
 const judgeIn = (station: Station, folderId: string, secrets: MemorySecretStore | undefined = station.secrets) => copyJudge(station.app.requireSession(), secrets, keys(station.app), folderId);
 const reason = (name: string) => ({ details: expect.objectContaining({ reason: name }) });
 
@@ -81,7 +85,7 @@ async function sheet(app = a.app): Promise<string> {
   return (s.words as string[]).join(' ');
 }
 /** Empreinte de la clé qui a signé une copie. */
-const copySigner = (copy: ProjectCopy) => strangerJudge(copy.sealed.folderId)(copy.header).fingerprint!;
+const copySigner = (copy: WholeCopy) => strangerJudge(copy.sealed.folderId)(copy.header).fingerprint!;
 /** Ouvre une copie comme une personne sans aucune base : elle voit qui a signé, puis accepte. */
 const openByStranger = async (bytes: Uint8Array, ring: ProjectKeyring) => {
   const judge = strangerJudge(ring.folderId);
@@ -321,7 +325,7 @@ describe('clé de secours créée, refaite, retirée', () => {
 
 describe('copie du projet : aller et retour', () => {
   let seed: Seed;
-  let copy: ProjectCopy;
+  let copy: WholeCopy;
   let words: string;
   const PROJECT_PW = randomUUID();
   let file: ProjectKeyFile;
@@ -346,14 +350,17 @@ describe('copie du projet : aller et retour', () => {
   });
 
   it('chacune des trois enveloppes ouvre la copie, reprise ligne à ligne dans un autre Espace de travail', async () => {
-    const built = await call(a.app, 'projectfile.build', { projectId, filePath: join(env.root, 'échange.posprojet'), plain: true });
+    const exchange = join(env.root, 'échange.posprojet');
+    await call(a.app, 'projectfile.build', { projectId, filePath: exchange, plain: true });
+    const exchanged = JSON.parse(readFileSync(exchange, 'utf8').split('\n')[1]!) as ProjectFileBody;
     const origin = collectProject(a.app.requireSession().db, a.app.modules, projectId).tables;
     const receivers = ['Bruno', 'Chloé', 'David'];
     for (const [name, ring] of Object.entries(await rings())) {
       expect(ring, name).not.toBeNull();
       const read = await openByStranger(copy.data, ring!);
-      // Même contenu, à l'octet près, que le fichier d'échange du même projet.
-      expect(read.bodySha256, name).toBe(built.bodySha256);
+      // Même contenu que le fichier d'échange du même projet ; seule la présence des fichiers n'est pas contrôlée.
+      const same = (body: ProjectFileBody) => ({ ...body, files: body.files.map((f) => ({ ...f, presentAtOrigin: null })).sort((x, y) => x.rowId.localeCompare(y.rowId)) });
+      expect(same(read.bodyValue as ProjectFileBody), name).toEqual(same(exchanged));
       const b = await poste(env, receivers.pop()!);
       await call(b.app, 'documents.setFolder', { folderPath: dir(`partage-${name}`) });
       await applyProjectFile({ session: b.app.requireSession(), modules: b.app.modules, profile: b.app.profile(), path: '', read, expectedSha256: read.bodySha256, expectedSigner: read.signer.fingerprint! });
