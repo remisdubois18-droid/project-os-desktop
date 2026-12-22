@@ -780,7 +780,7 @@ export function useReserveFollow(q: {
   const [notice, setNotice] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
   const hintToken = useRef(0);
-  const types = useMemo(() => followTypes(p.def), [q.def]);
+  const types = useMemo(() => followTypes(p.def), [p.def]);
   const writable = projectWritable(p.project);
   const summary = (d: MilestoneDecision, actionsOf?: (reserveId: string) => Item[]) => {
     if (d.kind !== FOLLOWED_KIND || !d.reserves?.trim() || !types.ok) return null;

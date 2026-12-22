@@ -90,5 +90,3 @@ window.publicScreen?.onState((s) => {
 });
 setInterval(render, 250);
 render();
-
-export {};
