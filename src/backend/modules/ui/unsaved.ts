@@ -7,8 +7,11 @@
  * poste, V1 sans comptes) et le poste où elle a été tapée. Son contenu n'est rendu qu'à cette personne sur ce poste ; ailleurs, seul le
  * fait qu'elle attend est rendu. La même personne, sur un autre poste (ordinateur changé ou renommé), peut la reprendre d'un geste.
  * Une saisie gardée avant cette règle n'a pas d'auteur : elle reste rendue à tous, pour ne pas être perdue.
+ *
+ * V-13 : elle garde aussi l'identifiant de la fiche où elle était en cours. Référence, titre et suppression sont relus à chaque lecture :
+ * rien n'en est recopié ici, un élément renommé porte son nouveau nom.
  */
-import type { UiResults, UnsavedCopy, UnsavedField, UnsavedWaiting } from '../../../core/contracts/api/ui';
+import type { UiResults, UnsavedAbout, UnsavedAboutRef, UnsavedCopy, UnsavedField, UnsavedWaiting } from '../../../core/contracts/api/ui';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -20,17 +23,30 @@ interface Row {
   fields: string;
   created_at: string;
   kept_by: string | null;
+  about_kind: UnsavedAboutRef['kind'] | null;
+  about_id: string | null;
+}
+
+function aboutOf(s: WorkspaceSession, kind: UnsavedAboutRef['kind'], id: string): UnsavedAbout {
+  const gone: UnsavedAbout = { kind, id, state: 'gone', ref: null, title: null, projectId: null };
+  if (kind === 'method') {
+    const cut = id.lastIndexOf('@');
+    const m = s.db.get<{ name: string; version: string }>('SELECT name, version FROM method_versions WHERE method_key = ? AND version = ?', id.slice(0, cut), id.slice(cut + 1));
+    return m ? { ...gone, state: 'present', ref: m.version, title: m.name } : gone;
+  }
+  const i = s.db.get<{ ref: string; title: string; project_id: string; deleted_at: string | null }>('SELECT ref, title, project_id, deleted_at FROM items WHERE id = ?', id);
+  return i ? { kind, id, state: i.deleted_at === null ? 'present' : 'trashed', ref: i.ref, title: i.title, projectId: i.project_id } : gone;
 }
 
 export function keepUnsaved(
   s: WorkspaceSession,
   station: string,
-  p: { place: string; route: Record<string, string> | null; projectId: string | null; fields: UnsavedField[] },
+  p: { place: string; route: Record<string, string> | null; projectId: string | null; about?: UnsavedAboutRef | null | undefined; fields: UnsavedField[] },
 ): UiResults['ui.keepUnsaved'] {
   const id = newId();
   s.tx(() =>
     s.db.run(
-      'INSERT INTO ui_unsaved_copies (id, project_id, place, route, fields, created_at, kept_by, kept_by_name, station_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO ui_unsaved_copies (id, project_id, place, route, fields, created_at, kept_by, kept_by_name, station_id, about_kind, about_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       id,
       p.projectId,
       p.place,
@@ -40,6 +56,8 @@ export function keepUnsaved(
       s.actor.id,
       s.actor.name,
       station,
+      p.about?.kind ?? null,
+      p.about?.id ?? null,
     ),
   );
   return { id };
@@ -49,7 +67,7 @@ export function keepUnsaved(
 export function unsavedCopies(s: WorkspaceSession, station: string): UnsavedCopy[] {
   return s.db
     .all<Row>(
-      `SELECT id, place, route, fields, created_at, kept_by FROM ui_unsaved_copies
+      `SELECT id, place, route, fields, created_at, kept_by, about_kind, about_id FROM ui_unsaved_copies
        WHERE kept_by IS NULL OR (kept_by = ? AND station_id = ?) ORDER BY created_at DESC, rowid DESC`,
       s.actor.id,
       station,
@@ -58,6 +76,7 @@ export function unsavedCopies(s: WorkspaceSession, station: string): UnsavedCopy
       id: r.id,
       place: r.place,
       route: r.route ? (JSON.parse(r.route) as Record<string, string>) : null,
+      about: r.about_kind !== null && r.about_id !== null ? aboutOf(s, r.about_kind, r.about_id) : null,
       fields: JSON.parse(r.fields) as UnsavedField[],
       at: r.created_at,
       authorKnown: r.kept_by !== null,
