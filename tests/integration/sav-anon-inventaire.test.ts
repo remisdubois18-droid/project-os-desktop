@@ -596,6 +596,13 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
     expect(message, message).toBe('');
   });
 
+  it('toute colonne qui dit « par qui » ou « avec qui » est traitée, même dans une table hors de l’inventaire', () => {
+    const oublis = [...columns]
+      .filter(([table]) => !STATION_ONLY_TABLES.has(table))
+      .flatMap(([table, cols]) => cols.filter((c) => /_by(_name)?$|^counterpart_|(^|_)(account|author_id)$/.test(c) && treated(table, c).length === 0).map((c) => `${table}.${c}`));
+    expect(oublis).toEqual([]);
+  });
+
   it('chaque colonne des tables de l’inventaire est classée, une seule fois', () => {
     const problems: string[] = [];
     for (const [table, manual] of Object.entries(INVENTAIRE)) {

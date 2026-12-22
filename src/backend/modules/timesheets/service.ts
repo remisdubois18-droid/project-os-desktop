@@ -127,7 +127,7 @@ export class TimesheetsService {
     return this.s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory();
   }
 
-  /** La fiche « moi » (D-319), comme dans le reste de l'application ; sans fiche marquée, celle qui porte le nom exact du profil. `null` : aucune, rien n'est créé. */
+  /** La fiche « moi » (D-319), comme dans Mon travail ; sans fiche marquée, celle qui porte le nom exact du profil. `null` : aucune, rien n'est créé. */
   private selfOf(dir: PeopleDirectory): PersonEntry | null {
     return dir.people.find((p) => p.me) ?? dir.people.find((p) => sameName(p.name, this.s.actor.name)) ?? null;
   }
