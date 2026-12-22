@@ -84,7 +84,7 @@ export function pageRequestRefused(raw: string, fromPage: boolean, ctx: TrustCon
  * WebRTC, et `disable_non_proxied_udp` n'arrête que l'UDP : une connexion TCP (serveur TURN, candidat TCP) partait encore.
  * Le mandataire désigné n'existe pas (port 9 de la boucle locale) et rien ne le contourne, pas même les adresses locales :
  * toute connexion de la page échoue avant de quitter le poste, comme dans les sessions des extensions, de l'impression et de
- * la lecture des PDF. En développement, seul le serveur de développement reste joint directement. L'interface (`app:`), la
+ * la lecture des PDF. Les recherches de noms, qui passent à côté, sont coupées par `name-lookups.ts`. En développement, seul le serveur de développement reste joint directement. L'interface (`app:`), la
  * capture du micro et celle du son du poste ne passent pas par le réseau.
  */
 export function noNetworkProxy(devOrigin: string | null): { mode: 'fixed_servers'; proxyRules: string; proxyBypassRules: string } {

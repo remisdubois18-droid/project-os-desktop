@@ -4,10 +4,12 @@
  * essayé par la vraie fonction du produit (import Access, import .mpp, transcription) : retirer l'appel du contrôle fait
  * échouer ces essais. L'état intact est essayé aussi, pour prouver que le programme serait bien lancé sans la modification.
  */
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { buildSync } from 'esbuild';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const packaged = vi.hoisted(() => ({ value: true }));
@@ -168,6 +170,21 @@ describe('moteur de transcription livré', () => {
     expect(message).toContain('Le moteur de transcription n’a pas été lancé');
     expect(message).toContain(motif);
     expect(message).toContain('Réinstallez Project OS');
+  });
+});
+
+describe('processus de travail : bibliothèques contrôlées, et pas d’autres', () => {
+  it.each(['engine', '.'])('un package.json du même nom ajouté dans « %s » ne détourne pas le chargement', (at) => {
+    // Le vrai processus de travail, construit comme par scripts/build.mjs.
+    buildSync({ entryPoints: [resolve('src/backend/stt-worker.ts')], bundle: true, platform: 'node', format: 'cjs', outfile: join(resources, 'engine', 'stt-worker.js'), logLevel: 'error' });
+    const trace = (name: string) => `require('node:fs').appendFileSync(${JSON.stringify(join(resources, 'charge.txt'))}, ${JSON.stringify(`${name}\n`)});\n`;
+    put('engine/node_modules/sherpa-onnx-node/package.json', JSON.stringify({ name: 'sherpa-onnx-node', main: 'sherpa-onnx.js' }));
+    put('engine/node_modules/sherpa-onnx-node/sherpa-onnx.js', trace('livré'));
+    put(`${at}/package.json`, JSON.stringify({ name: 'sherpa-onnx-node', exports: './intrus.js' }));
+    put(`${at}/intrus.js`, trace('intrus'));
+    const job = { mode: 'selftest', engineDir: join(resources, 'engine'), maxSeconds: 1, threads: 1 };
+    spawnSync(process.execPath, [join(resources, 'engine', 'stt-worker.js')], { env: { ...process.env, POS_STT_JOB: JSON.stringify(job) }, encoding: 'utf8', timeout: 20_000 });
+    expect(readFileSync(join(resources, 'charge.txt'), 'utf8')).toBe('livré\n');
   });
 });
 
