@@ -105,7 +105,7 @@ describe('BAO-13 R7 — ajout puis génération pour chacun des quatre modèles,
       const xml = readPart(g.version.absolutePath);
       expect(xml).toContain('Refonte intranet');
       expect(xml).not.toContain('{{');
-      expect(xml).toContain('[Valeur absente');
+      expect(xml).toMatch(/[\u200c\u200d]{24}À (?:compléter|rédiger) : /);
       expect(g.report.missing.length).toBeGreaterThan(0);
       // Aucune valeur inventée : l'objectif du projet n'est cité que si un emplacement lui est relié (aucun ici).
       expect(xml).not.toContain('Moderniser l’intranet');
@@ -118,7 +118,7 @@ describe('BAO-13 R7 — ajout puis génération pour chacun des quatre modèles,
     const g = await app.call('documents.generate', { projectId, templateId: t.id, title: 'Cadrage' });
     const xml = readPart(g.version.absolutePath);
     expect(xml).toMatch(/w:tag w:val="pos:objectifs"\/>.*?<w:t xml:space="preserve">Moderniser l’intranet</);
-    expect(xml).toMatch(/w:tag w:val="pos:contexte"\/>.*?<w:t xml:space="preserve">\[Valeur absente : /);
+    expect(xml).toMatch(/w:tag w:val="pos:contexte"\/>.*?<w:t xml:space="preserve">[\u200c\u200d]{24}À compléter : /);
     const absents = g.report.missing.map((m) => m.slot);
     expect(absents).toContain('contexte');
     expect(absents).not.toContain('objectifs');
@@ -129,13 +129,13 @@ describe('BAO-13 R7 — ajout puis génération pour chacun des quatre modèles,
     expect(m.paragraphs).toContain('Périmètre : ‹perimetre›');
     expect(m.paragraphs.join('\n')).not.toContain('Inclus');
   });
-  it('procès-verbal : sans valeur saisie, la décision rend « [Valeur absente : …] », jamais une décision', async () => {
+  it('procès-verbal : sans valeur saisie, la décision rend « À compléter : … », jamais une décision', async () => {
     const t = await app.call('documents.addFromLibrary', { libraryKey: 'generique.pv_recette' });
     const v = t.versions[0]!;
     await lierTout(t.id, v.id, v.slots as never, false);
     const g = await app.call('documents.generate', { projectId, templateId: t.id, title: 'PV' });
     const xml = readPart(g.version.absolutePath);
-    expect(xml).toMatch(/w:tag w:val="pos:decision"\/>.*?<w:t xml:space="preserve">\[Valeur absente : /);
+    expect(xml).toMatch(/w:tag w:val="pos:decision"\/>.*?<w:t xml:space="preserve">[\u200c\u200d]{24}À compléter : /);
     expect(g.report.missing.map((m) => m.slot)).toEqual(expect.arrayContaining(['decision', 'reserves', 'signataires', 'date_decision']));
     expect(xml).not.toMatch(/w:tag w:val="pos:decision"\/>.*?<w:t xml:space="preserve">(prononcée|refusée)/);
   });

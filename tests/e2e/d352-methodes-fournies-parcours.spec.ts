@@ -2,7 +2,7 @@
  * D-352 (audit du 2026-12-11, US-028 QA-03) — un parcours par méthode fournie publiée, dans l'application assemblée, de la création
  * à la clôture, sans méthode d'essai : « Nouveau projet » → méthode choisie → éléments principaux → jalon (quand la méthode en a)
  * → « Clôturer le projet… ». Les onglets ajoutés par US-026 (Parties prenantes, Marchés et achats, Recette) sont ouverts et
- * servis ; la note de cadrage d'une fiche remplie (US-027) ne garde aucune « [Valeur absente : …] » ni section « à rédiger ».
+ * servis ; la note de cadrage d'une fiche remplie (US-027) ne garde aucune « À compléter : … » ni section « à rédiger ».
  *
  * Le remplissage de la fiche et les éléments qui ne sont pas le sujet de l'écran passent par l'API réelle (même processus que
  * l'écran) ; tout le reste est fait à l'écran.
@@ -83,7 +83,7 @@ async function noteDeCadrage(page: Page): Promise<void> {
   await expect(lu).toContainText('Critères de réussite');
   await expect(lu).toContainText('Délai moyen sous dix jours');
   await expect(lu).toContainText('Camille Exemple');
-  await expect(lu).not.toContainText('Valeur absente');
+  await expect(lu).not.toContainText('À compléter : ');
   await expect(lu).not.toContainText('À rédiger');
 }
 
@@ -182,7 +182,7 @@ test('Méthode par phases : livrable, jalon de cadrage, parties prenantes, march
   try {
     await espace(page, 'Phases', s.workspaces);
     const p = await nouveauProjet(page, /Méthode par phases/, 'Téléphonie');
-    expect([p.methodKey, p.methodVersion]).toEqual(['builtin.phases', '1.11.0']);
+    expect([p.methodKey, p.methodVersion]).toEqual(['builtin.phases', '1.12.0']);
     expect(await onglets(page)).toEqual(expect.arrayContaining(['RAID', 'Parties prenantes', 'Marchés et achats', 'Recette']));
     const dialog = page.getByRole('dialog');
     const stepper = page.getByRole('list', { name: 'Étapes du projet' });
