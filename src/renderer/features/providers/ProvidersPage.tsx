@@ -20,7 +20,7 @@ import { AdminAssistantPanel, adminConnections } from './AdminAssistantPanel';
 import { DataSettingsPanel } from './DataSettingsPanel';
 import { MoreHelp } from '../../components/MoreHelp';
 import { OtherActions } from '../../components/OtherActions';
-import { ProcessingPlace, ProcessingPlaceShort } from './ProcessingPlace';
+import { ProcessingPlace, ProcessingPlaceShort } from '../../components/processing-place';
 
 export function StatusBadge({ status, label }: { status: string; label: string }) {
   const tone = status === 'designed' ? 'neutral' : status === 'verified' ? 'success' : 'info';
