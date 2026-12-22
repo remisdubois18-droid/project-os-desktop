@@ -1,34 +1,56 @@
 /**
- * Saisie d'une fiche face à une modification faite ailleurs (RCI-01, audit du 21/12/2026). Au premier changement, la fiche fige la
- * version lue (`EditBase`) et ne retient que les champs touchés, tels que saisis. Les champs non touchés suivent la version à jour ;
- * seuls les champs touchés qui diffèrent de la version à jour sont envoyés. Un champ touché qui a aussi changé ailleurs depuis la
- * base, avec une autre valeur que la saisie, est un conflit (y compris une saisie revenue à la valeur de départ) : il est nommé, et
- * rien ne l'écrase sans l'accord de la personne. Fonctions pures, sans écran.
+ * Saisie d'une fiche face à une modification faite ailleurs (RCI-01, audit du 21/12/2026 ; enregistrement champ par champ, D-478).
+ * Chaque champ touché garde la valeur lue au premier changement (`base`). Un champ qui a aussi changé ailleurs depuis, avec une autre
+ * valeur que la saisie, est un conflit (y compris une saisie revenue à la valeur de départ) : il est nommé, et rien ne l'écrase sans
+ * l'accord de la personne. Les autres champs suivent la version à jour. Fonctions pures, sans écran.
  */
 import type { FieldValue, Item } from '../../../core/contracts/entities';
-import type { FieldDef } from '../../../core/contracts/method';
-import { displayValue } from '../../../core/domain/fields';
-import { fieldDiffers } from '../../components/leave-guard';
+import type { ObjectTypeDef } from '../../../core/contracts/method';
+import { displayValue, normalizeFieldValue } from '../../../core/domain/fields';
 
-/** Version de l'élément lue au premier changement de la saisie. */
-export interface EditBase {
-  rev: number;
-  title: string;
-  phase: string | null;
-  fields: Record<string, FieldValue>;
+/** Champ d'une fiche : `title`, `phase` ou `fields.<clé>` (mêmes chemins que les anomalies de la partie locale). */
+export type ItemKey = string;
+export type ItemContent = Pick<Item, 'rev' | 'title' | 'phase' | 'fields'>;
+
+const FIELD = 'fields.';
+export const fieldKeyOf = (key: ItemKey): string | null => (key.startsWith(FIELD) ? key.slice(FIELD.length) : null);
+const defOf = (type: ObjectTypeDef, key: ItemKey) => type.fields.find((f) => `${FIELD}${f.key}` === key);
+
+/** Valeur enregistrée d'un champ ; `null` quand il est vide. */
+export function savedValue(item: ItemContent, key: ItemKey): FieldValue {
+  if (key === 'title') return item.title;
+  if (key === 'phase') return item.phase ?? null;
+  return item.fields[fieldKeyOf(key) ?? key] ?? null;
 }
 
-export function baseOf(item: Pick<Item, 'rev' | 'title' | 'phase' | 'fields'>): EditBase {
-  return { rev: item.rev, title: item.title, phase: item.phase ?? null, fields: item.fields };
+/** Valeur telle que la partie locale l'enregistrerait (espaces de bord retirés, vide = `null`) ; une valeur refusée reste telle quelle. */
+export function normalValue(type: ObjectTypeDef, key: ItemKey, value: FieldValue | undefined): FieldValue {
+  if (key === 'title') return String(value ?? '').trim();
+  if (key === 'phase') return value || null;
+  const def = defOf(type, key);
+  if (!def) return value ?? null;
+  const r = normalizeFieldValue(def, value);
+  return r.issue ? (value ?? null) : r.value;
 }
 
-/** Vrai quand l'élément a changé ailleurs depuis le début de la saisie. */
-export function changedElsewhere(base: EditBase | null, fresh: Pick<Item, 'rev'> | null): boolean {
-  return !!base && !!fresh && fresh.rev !== base.rev;
+/** Même valeur une fois enregistrée ; l'ordre des cases cochées ne compte pas. */
+export function sameValue(type: ObjectTypeDef, key: ItemKey, a: FieldValue | undefined, b: FieldValue | undefined): boolean {
+  const text = (v: FieldValue | undefined) => {
+    const n = normalValue(type, key, v);
+    return JSON.stringify(Array.isArray(n) ? [...n].sort() : n);
+  };
+  return text(a) === text(b);
+}
+
+/** Libellé d'un champ de la fiche. */
+export function keyLabel(type: ObjectTypeDef, key: ItemKey): string {
+  if (key === 'title') return type.titleLabel ?? 'Titre';
+  if (key === 'phase') return 'Étape';
+  return defOf(type, key)?.label ?? key;
 }
 
 export interface EditConflict {
-  key: string;
+  key: ItemKey;
   label: string;
   /** Valeur de la version à jour, lisible. */
   theirs: string;
@@ -43,57 +65,33 @@ const shown = (s: string) => {
   if (t === '') return 'vide';
   return `« ${t.length > SHOWN_MAX ? `${t.slice(0, SHOWN_MAX - 1)}…` : t} »`;
 };
-/** Étape lisible : son libellé, ou « aucune étape ». */
-const shownPhase = (label: string) => (label.trim() === '' ? 'aucune étape' : shown(label));
 
-/**
- * Champs changés des deux côtés : ailleurs depuis la base, et dans la fiche avec une valeur différente de la version à jour. Les
- * champs calculés n'en sont jamais (ils ne sont pas envoyés).
- */
-export function editConflicts(p: {
-  base: EditBase | null;
-  fresh: Pick<Item, 'rev' | 'title' | 'phase' | 'fields'> | null;
-  defs: readonly FieldDef[];
-  fields: Record<string, FieldValue>;
-  title: string | null;
-  phase: string | null | undefined;
-  titleLabel: string;
-  phaseLabel: (key: string | null) => string;
-}): EditConflict[] {
-  const { base, fresh } = p;
-  if (!base || !fresh || !changedElsewhere(base, fresh)) return [];
-  const out: EditConflict[] = [];
-  if (p.title !== null && fresh.title !== base.title && fresh.title !== p.title) out.push({ key: 'title', label: p.titleLabel, theirs: shown(fresh.title), mine: shown(p.title) });
-  const freshPhase = fresh.phase ?? null;
-  if (p.phase !== undefined && freshPhase !== base.phase && freshPhase !== p.phase) out.push({ key: 'phase', label: 'Étape', theirs: shownPhase(p.phaseLabel(freshPhase)), mine: shownPhase(p.phaseLabel(p.phase)) });
-  for (const def of p.defs) {
-    if (def.formula || !(def.key in p.fields)) continue;
-    const mine = p.fields[def.key];
-    const theirs = fresh.fields[def.key];
-    if (fieldDiffers(base.fields[def.key], theirs) && fieldDiffers(theirs, mine)) {
-      out.push({ key: def.key, label: def.label, theirs: shown(displayValue(def, theirs)), mine: shown(displayValue(def, mine)) });
-    }
+/** Valeur lisible d'un champ : « vide », « aucune étape », ou entre guillemets. */
+export function shownValue(type: ObjectTypeDef, key: ItemKey, value: FieldValue, phaseLabel: (key: string | null) => string): string {
+  if (key === 'title') return shown(String(value ?? ''));
+  if (key === 'phase') {
+    const label = phaseLabel(typeof value === 'string' ? value : null);
+    return label.trim() === '' ? 'aucune étape' : shown(label);
   }
-  return out;
+  return shown(displayValue(defOf(type, key), value));
+}
+
+/** Champ changé des deux côtés, avec deux valeurs différentes. */
+export function inConflict(type: ObjectTypeDef, item: ItemContent, key: ItemKey, base: FieldValue, mine: FieldValue): boolean {
+  const theirs = savedValue(item, key);
+  return !sameValue(type, key, base, theirs) && !sameValue(type, key, theirs, mine);
+}
+
+export function conflictOf(type: ObjectTypeDef, item: ItemContent, key: ItemKey, mine: FieldValue, phaseLabel: (key: string | null) => string): EditConflict {
+  return { key, label: keyLabel(type, key), theirs: shownValue(type, key, savedValue(item, key), phaseLabel), mine: shownValue(type, key, mine, phaseLabel) };
 }
 
 export const CHANGED_ELSEWHERE_TITLE = 'Cet élément a été modifié ailleurs pendant votre saisie.';
-export const CHANGED_ELSEWHERE_TEXT = 'Vos changements sont gardés et seront comparés à la version à jour ; les champs que vous n’avez pas modifiés montrent déjà cette version.';
-export const CONFLICT_INTRO = 'Modifiés des deux côtés :';
-/** Message de la partie locale remplacé : la fiche se relit seule, il n'y a rien à recharger à la main. */
-export const SAVE_CONFLICT_MESSAGE = 'Cet élément venait d’être modifié ailleurs : la fiche montre maintenant la version à jour, avec vos changements. Vérifiez-les puis enregistrez à nouveau.';
+export const CONFLICT_INTRO = 'Rien n’est remplacé sans votre accord. Choisissez la valeur à garder :';
+export const KEEP_MINE = 'Garder ma saisie';
+export const TAKE_THEIRS = 'Prendre la version à jour';
 
 /** Une ligne par conflit : « Échéance : version à jour « 28/02/2027 », votre saisie « 10/01/2027 » ». */
 export function conflictLine(c: EditConflict): string {
   return `${c.label} : version à jour ${c.theirs}, votre saisie ${c.mine}`;
-}
-
-/** Texte de la fenêtre de confirmation avant d'enregistrer par-dessus une modification faite ailleurs. */
-export function conflictConfirmMessage(conflicts: readonly EditConflict[]): string {
-  return [
-    conflicts.length > 1 ? 'Ces champs ont aussi été modifiés ailleurs pendant votre saisie :' : 'Ce champ a aussi été modifié ailleurs pendant votre saisie :',
-    ...conflicts.map((c) => `• ${conflictLine(c)}`),
-    '',
-    'Enregistrer remplacera la version à jour par votre saisie pour ces champs. Les autres champs modifiés ailleurs sont gardés.',
-  ].join('\n');
 }

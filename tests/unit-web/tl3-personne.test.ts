@@ -9,6 +9,7 @@ const SOURCES = import.meta.glob('../../src/renderer/features/projects/views/use
 type Fn = (method: string) => unknown;
 let impl: Fn = () => null;
 const calls: string[] = [];
+let workspaceChanged: () => void = () => undefined;
 vi.mock('../../src/renderer/api/client', async () => ({
   call: vi.fn(async (method: string) => {
     calls.push(method);
@@ -16,12 +17,15 @@ vi.mock('../../src/renderer/api/client', async () => ({
     if (r instanceof Error) throw r;
     return r;
   }),
-  onAppEvent: () => () => undefined,
+  onAppEvent: (_event: string, listener: () => void) => {
+    workspaceChanged = listener;
+    return () => undefined;
+  },
   toApiError: (e: unknown) => e,
 }));
 
 import { currentPerson } from '../../src/renderer/features/my-work/data';
-import { readScreenScope } from '../../src/renderer/features/projects/views/use-current-person';
+import { knownScreenScope, readScreenScope } from '../../src/renderer/features/projects/views/use-current-person';
 
 beforeEach(() => {
   calls.length = 0;
@@ -52,6 +56,17 @@ describe('personne de l’écran', () => {
     expect(await readScreenScope()).toEqual({ me: null, accountKey: null });
     impl = worlds[3]!.fn;
     expect(await readScreenScope()).toEqual({ me: 'Marie Durand', accountKey: 'local' });
+  });
+  it('la dernière lecture sert à la vue suivante, jusqu’au changement d’espace ou à un échec', async () => {
+    impl = worlds[3]!.fn;
+    await readScreenScope();
+    expect(knownScreenScope()).toEqual({ me: 'Marie Durand', accountKey: 'local' });
+    workspaceChanged();
+    expect(knownScreenScope()).toEqual({ me: null, accountKey: null });
+    await readScreenScope();
+    impl = worlds[2]!.fn;
+    await readScreenScope();
+    expect(knownScreenScope()).toEqual({ me: null, accountKey: null });
   });
   it('aucun import de features/my-work depuis features/projects/views', () => {
     expect(Object.keys(SOURCES)).toHaveLength(2);

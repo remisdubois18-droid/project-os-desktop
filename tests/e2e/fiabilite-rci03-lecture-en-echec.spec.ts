@@ -13,6 +13,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
 import { appelPont as api } from './helpers/pont';
 import { tousLesProjets } from './helpers/projets-filtre';
+import { fermerFiche } from './helpers/fiche';
 
 /** Pannes simulées : les méthodes listées échouent tant qu'elles sont dans `__pannes` (processus principal). */
 async function installerPannes(app: ElectronApplication): Promise<void> {
@@ -89,7 +90,7 @@ test('RCI-03 : une lecture en échec est dite, avec « Réessayer », jamais mon
     await statut.getByRole('button', { name: 'Réessayer' }).click();
     await expect(statut).toHaveCount(0);
     await expect(fiche.locator('.transitions button').first()).toBeVisible();
-    await fiche.getByRole('button', { name: 'Annuler', exact: true }).click();
+    await fermerFiche(fiche);
     await expect(fiche).toBeHidden();
 
     // Clôture du projet : la section reste et le dit.

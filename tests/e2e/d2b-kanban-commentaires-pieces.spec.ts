@@ -15,6 +15,7 @@ import { launch, sandbox, shot, type Sandbox } from './app';
 import { rubrique, nouveauProjet } from './helpers/espaces';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
+import { fermerFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -125,7 +126,7 @@ test('commentaires : publier, compteur sans recharger, modifier, supprimer sur p
   await field.fill('y'.repeat(2000));
   await block.getByRole('button', { name: 'Publier' }).click();
   await expect(block.getByTestId('comments-counter')).toHaveText('3 commentaires');
-  await dialog.getByRole('button', { name: 'Annuler' }).or(dialog.getByRole('button', { name: 'Fermer' })).first().click();
+  await fermerFiche(dialog);
   await expect(dialog).toBeHidden();
   await expect(counter(page, 'A-1')).toContainText('3 commentaires');
   await expect(counter(page, 'A-2')).toHaveCount(0);
@@ -143,7 +144,7 @@ test('commentaires : publier, compteur sans recharger, modifier, supprimer sur p
   await expect(again).toContainText('Premier commentaire');
   await expect(again).toContainText('Second commentaire, corrigé');
   await expect(again).toContainText('Commentaire supprimé par');
-  await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).or(page.getByRole('dialog').getByRole('button', { name: 'Fermer' })).first().click();
+  await fermerFiche(page.getByRole('dialog'));
 
   // Journal : l'ancien et le nouveau texte se lisent à la page Journal.
   await rubrique(page, 'Journal');
@@ -265,11 +266,11 @@ test('pièces jointes : ajouter, ouvrir, retirer sur place, refus d’un program
   const itemId = (await card(page, 'A-1').getAttribute('data-item-id'))!;
   const listed = await api<{ files: { absolutePath: string }[] }>(page, 'cardfile.list', { itemId });
   writeFileSync(listed.files[0]!.absolutePath, 'contenu modifié sur ce poste, plus long que l’original '.repeat(20));
-  await dialog.getByRole('button', { name: 'Annuler' }).or(dialog.getByRole('button', { name: 'Fermer' })).first().click();
+  await fermerFiche(dialog);
   await card(page, 'A-1').locator('.kanban-card-open').click();
   await expect(page.getByRole('dialog').getByTestId('files-block')).toContainText('Le fichier a été modifié sur ce poste depuis son ajout.');
   await shot(page, 'd2b-07-fichier-modifie');
-  await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).or(page.getByRole('dialog').getByRole('button', { name: 'Fermer' })).first().click();
+  await fermerFiche(page.getByRole('dialog'));
 
   // Relance complète : pièces et compteur conservés.
   await app.close();

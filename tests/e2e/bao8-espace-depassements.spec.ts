@@ -18,6 +18,7 @@ import { zipEntries } from '../fixtures/formats/odf-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
+import { enregistrerEtFermer } from './helpers/fiche';
 
 const api = async <T>(page: Page, method: string, params: unknown): Promise<T> =>
   page.evaluate(
@@ -71,7 +72,7 @@ test('espace des dépassements : exemple de la réponse 14 dans l’onglet Budge
   const saisir = async (label: string, montant: string) => {
     await page.locator('[data-finance="lignes"]').getByRole('button', { name: 'Licences' }).click();
     await dialog.getByLabel(label).fill(montant);
-    await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+    await enregistrerEtFermer(dialog);
     await expect(dialog).toBeHidden();
   };
 
