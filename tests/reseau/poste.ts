@@ -171,7 +171,6 @@ const ORDRES: Record<string, (a: Args) => unknown> = {
       desktop: false,
       defaultWorkspacesDir: a.espaces,
       defaultUserName: a.nom,
-
       rememberWithoutProtection: true,
       secrets: new MemorySecretStore(),
     });
