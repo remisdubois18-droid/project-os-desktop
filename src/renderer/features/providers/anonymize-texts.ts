@@ -114,7 +114,7 @@ export const FILL_INTRO =
 export const FILL_LIST_NOTICE_TEXT = 'Les titres de N éléments partent ; seuls les noms, montants et coordonnées connus de ce poste sont masqués : relisez la liste.';
 /** Fiche avec des modifications non enregistrées : le remplissage et son annulation sont bloqués (relance 1, I6). */
 export const FILL_UNSAVED_BLOCK =
-  'Cette fiche a des modifications non enregistrées. Enregistrez-les (ou annulez-les) d’abord : l’assistant écrit directement dans l’élément enregistré, et votre saisie en cours ne doit pas être perdue.';
+  'Cette fiche a une saisie non enregistrée. Quittez le champ en cours, ou corrigez ce que la fiche signale. L’assistant écrit dans l’élément enregistré : votre saisie ne doit pas être perdue.';
 /** Marque montrée à côté d'un champ qui porte encore la valeur écrite par l'assistant. */
 export const FILL_FIELD_MARK = 'Rempli par l’assistant';
 export const FILL_NO_LONGER = 'modifié depuis : l’annulation n’est plus proposée, rien ne sera écrasé';

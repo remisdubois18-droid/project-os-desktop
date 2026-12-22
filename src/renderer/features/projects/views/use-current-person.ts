@@ -4,7 +4,7 @@
  * session du poste ; `null` si rien ou si la lecture échoue. le dossier des projets n'importe pas celui de « Mon travail » (frontières) :
  * la lecture est refaite ici, un essai compare les deux. Aucune écriture.
  */
-import { call } from '../../../api/client';
+import { call, onAppEvent } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 
 export interface ScreenScope {
@@ -14,24 +14,50 @@ export interface ScreenScope {
   accountKey: string | null;
 }
 
+const UNKNOWN: ScreenScope = { me: null, accountKey: null };
+
+/**
+ * Dernière lecture réussie dans l'espace ouvert : une vue ouverte ensuite part d'elle pendant sa propre lecture. Sans elle, chaque
+ * changement de vue montrait un instant la vue sans son filtre, et « Exporter… » cliqué à cet instant n'offrait pas « Seulement ce qui est
+ * affiché » (passage des parcours du 22/12/2026). Oubliée quand l'espace change.
+ */
+let known: ScreenScope | null = null;
+let watching = false;
+function remember(scope: ScreenScope): ScreenScope {
+  known = scope;
+  if (!watching) {
+    watching = true;
+    onAppEvent('workspace.changed', () => {
+      known = null;
+    });
+  }
+  return scope;
+}
+
+/** Personne connue avant toute lecture de la vue. */
+export function knownScreenScope(): ScreenScope {
+  return known ?? UNKNOWN;
+}
+
 export async function readScreenScope(): Promise<ScreenScope> {
   try {
     // D-319 : la fiche « moi » de la liste des personnes, sinon le nom du profil (même lecture que `currentPerson`).
     const own = (await call('people.list', undefined).catch(() => null))?.people.find((p) => p.me);
-    if (own) return { me: own.name, accountKey: 'local' };
+    if (own) return remember({ me: own.name, accountKey: 'local' });
     const name = (await call('profile.get')).name.trim();
-    return { me: name ? name : null, accountKey: 'local' };
+    return remember({ me: name ? name : null, accountKey: 'local' });
   } catch {
-    return { me: null, accountKey: null };
+    known = null;
+    return UNKNOWN;
   }
 }
 
-/** Lecture une fois à l'ouverture de la vue, relue après un changement de compte ou d'espace. */
+/** Lecture à l'ouverture de la vue (la dernière connue sert en attendant), relue après un changement de compte ou d'espace. */
 export function useCurrentPerson(): ScreenScope {
   const q = useQuery(
     readScreenScope,
     [],
     (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace' || x.entityKind === 'profile'),
   );
-  return q.data ?? { me: null, accountKey: null };
+  return q.data ?? knownScreenScope();
 }
