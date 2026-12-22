@@ -199,13 +199,13 @@ export function chartTable(model: ChartModel): { columns: string[]; rows: string
 
 /* ---------------------------------------------------------------------------------------------- Écrivain SVG */
 
-/** Palette fixe (valeurs claires des jetons `--chart-*` de l'écran, `styles.css`) : le document imprimé est sur fond blanc. */
+/** Palette fixe (valeurs claires des jetons `--chart-*` de l'écran, `jetons.css`) : le document imprimé est sur fond blanc. */
 export const CHART_PALETTE: Readonly<Record<ChartTone, string>> = {
-  planned: '#2b5797',
+  planned: '#4f46e5',
   committed: '#c2620a',
   actual: '#7a4fc4',
   envelope: '#4a5465',
-  progress: '#2b5797',
+  progress: '#4f46e5',
 };
 const INK = '#111111';
 const TEXT = '#4a5465';

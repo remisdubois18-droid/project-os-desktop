@@ -41,6 +41,7 @@ import {
 import { groupedHits, hasUnsavedDraft, requestOpening, useSearch } from './use-search';
 import type { SearchHit } from '../../../core/contracts/api/search';
 import { SEARCH_SORTS, type SearchSort } from '../../../core/domain/search-rank';
+import { Sign } from '../../components/icons';
 import './search.css';
 import './search-s8.css';
 
@@ -48,7 +49,7 @@ import './search-s8.css';
 export function SearchButton({ onOpen }: { onOpen(): void }) {
   return (
     <button type="button" className="search-open search-open-top" onClick={onOpen} aria-haspopup="dialog" aria-keyshortcuts="Control+K" title="Ctrl + K">
-      <span aria-hidden="true" className="search-open-icon">⌕</span> <span className="search-open-label">{SEARCH_BUTTON}</span>
+      <Sign kind="search" /> <span className="search-open-label">{SEARCH_BUTTON}</span>
       <kbd className="search-open-kbd" aria-hidden="true">Ctrl K</kbd>
     </button>
   );

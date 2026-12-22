@@ -84,7 +84,7 @@ test('situation 08 : 6 j pour 4 j, report (A) et renfort (B) comparés, A appliq
   await expect(dialog.locator('[data-scenario-outcome="B"]')).toContainText('renfort de Paul pour 50 %');
   const claireWeek = dialog.locator(`[data-scenario-person="Claire"] tr[data-scenario-period="${week}"]`);
   await expect(claireWeek.locator('[data-scenario-col="0"]')).toContainText('6 j');
-  await expect(claireWeek.locator('[data-scenario-col="0"]')).toContainText('▲ surcharge');
+  await expect(claireWeek.locator('[data-scenario-col="0"]')).toContainText('surcharge');
   await expect(claireWeek.locator('[data-scenario-col="1"]')).toHaveText('3 j');
   await expect(claireWeek.locator('[data-scenario-col="2"]')).toContainText('4,5 j');
   await expect(dialog.locator(`[data-scenario-person="Paul"] tr[data-scenario-period="${week}"] [data-scenario-col="2"]`)).toHaveText('1,5 j');

@@ -1,9 +1,17 @@
+@layer ecrans {
 /* Audit du 21/12/2026 (NOV-10 point 3, NOV-17, ERG-03) : fiche d'un élément — responsable et échéance sous le titre, gestes rares
    sous « Plus d'options », barre de mise en forme de la description montrée quand on y écrit. Feuille neuve. */
 .item-lead-fields { margin-bottom: 6px; }
-.item-more > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.item-more > summary { cursor: pointer; font-weight: var(--weight-strong); padding: 4px 0; }
 .item-more > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .item-more[open] > summary { margin-bottom: 8px; }
 /* Place gardée (`visibility`, pas `display`) : la barre qui disparaît en quittant la description ne fait ni rétrécir ni bouger la
    fenêtre — sinon le clic sur « Créer » ou « Enregistrer », juste après la saisie, tombait à côté du bouton déplacé. */
 .editor-main .rich-editor:not(:focus-within) > .rich-editor-bar { visibility: hidden; }
+/* DSA-21 : les parties de la colonne de droite se lisent une par une — un filet et 20 px de part et d'autre ; une partie sans contenu n'en
+   prend pas. Le cadre de lecture seule ne dessine rien (`display: contents`) : ce sont ses enfants qui comptent. */
+.editor-side > :not(:first-child, :empty, .item-read-only-frame),
+.editor-side > .item-read-only-frame > :not(:empty) { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
+.editor-side > * > h3:first-child, .editor-side > .item-read-only-frame > * > h3:first-child { margin-top: 0; }
+.editor-side .input-row + .input-row { margin-top: 12px; }
+}

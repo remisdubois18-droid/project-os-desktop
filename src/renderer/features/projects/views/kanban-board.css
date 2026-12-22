@@ -1,4 +1,5 @@
-/* Tableau Kanban (D1A) : trait d'insertion, zone d'état et ligne d'aide. Couleurs par les jetons de styles.css. */
+@layer ecrans {
+/* Tableau Kanban (D1A) : trait d'insertion, zone d'état et ligne d'aide. Couleurs par les jetons de jetons.css. */
 .kanban-wrap { display: grid; gap: 8px; }
 /*
  * Trait d'insertion : dessiné dans l'interstice, avant la carte voisine (`drop-before`) ou après la dernière (`drop-after`),
@@ -19,8 +20,9 @@
 .kanban-card:focus-within { outline: 2px solid var(--primary); outline-offset: 1px; }
 .kanban-hint { margin: 0; }
 /* Ajout rapide (au bas de chaque colonne) */
-.kanban-add { margin-top: 6px; margin-bottom: 0; }
+.kanban-add { margin-top: 6px; }
 .kanban-quick-add { display: grid; gap: 6px; margin-top: 8px; }
-.kanban-quick-add label { font-size: 0.86rem; font-weight: 600; }
+.kanban-quick-add label { font-size: var(--size-small); font-weight: var(--weight-strong); }
 .kanban-quick-add-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .kanban-quick-add-error { color: var(--danger); margin: 0; }
+}

@@ -8,12 +8,14 @@
 import './welcome-actions.css';
 import type { WelcomeAction } from '../features/types';
 import { PanelBoundary } from '../features/projects/module-panel-list';
+import { Sign } from '../components/icons';
 
 export function WelcomeActionList({ actions }: { actions: readonly WelcomeAction[] }) {
   if (actions.length === 0) return null;
   return (
     <details className="card welcome-actions welcome-more" data-welcome-actions>
       <summary>
+        <Sign kind="closed" />
         <h2 id="welcome-actions-title">Autres façons de commencer</h2>
         <span className="welcome-more-hint muted small">Régler les accès enregistrés sur ce poste, ouvrir un dossier exporté.</span>
       </summary>

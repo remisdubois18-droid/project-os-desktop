@@ -2,7 +2,6 @@
  * SM-10 (§22, ARB-I-28, ARB-I-11) — textes des problèmes de la méthode : messages de validation en français sans chemin
  * technique ni clé, phrase de comptage, bouton de publication. Fonctions pures de `src/core/studio/issue-text.ts`.
  */
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { simpleMethod_1_6_0 } from '../../src/core/methods/builtin';
 import { simulateMethod } from '../../src/core/studio/simulation';
@@ -168,13 +167,6 @@ describe('bouton de publication (ARB-I-11)', () => {
     expect(BLOCKED_PUBLISH_SENTENCE).toBe('Corrigez le problème bloquant avant de publier.');
     expect(blockedPublishSentence(1)).toBe('Corrigez le problème bloquant avant de publier.');
     expect(blockedPublishSentence(3)).toBe('Corrigez les problèmes bloquants avant de publier.');
-  });
-});
-
-describe('icône des problèmes', () => {
-  it('⛔ et ⚠ sont affichés par le style (attribut de l’élément masqué), jamais dans le texte', () => {
-    const css = readFileSync(new URL('../../src/renderer/features/studio/studio.css', import.meta.url), 'utf8');
-    expect(css).toMatch(/\.studio-problem-icon::before\s*\{[^}]*content:\s*attr\(data-icon\)/);
   });
 });
 

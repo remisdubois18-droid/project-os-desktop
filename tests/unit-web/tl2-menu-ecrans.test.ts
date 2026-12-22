@@ -16,7 +16,7 @@ const plain = [
 describe('menu partagé : appelants actuels', () => {
   it('fermé, sans option : le balisage reste celui de l’ancien menu (pas d’aria-controls sur une liste absente)', () => {
     const html = renderToStaticMarkup(createElement(MenuButton, { label: 'Autre…', entries: plain }));
-    expect(html).toBe('<div class="menu-anchor"><button type="button" class="btn btn-secondary" aria-haspopup="menu" aria-expanded="false">Autre…</button></div>');
+    expect(html).toMatch(/^<div class="menu-anchor"><button type="button" class="btn btn-secondary" aria-haspopup="menu" aria-expanded="false">Autre… <svg[^>]*sign-open[^>]*>.*<\/svg><\/button><\/div>$/);
   });
 
   it('ouvert, sans option : rôles menu et menuitem, une entrée par ligne, aucune entrée désactivée', () => {
