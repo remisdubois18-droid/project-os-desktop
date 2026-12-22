@@ -456,7 +456,7 @@ export function DraftEditor({
       }
       const stored = canonicalJson(r.definition);
       setSaved(stored);
-      // SM-13 : le service peut enregistrer autre chose que ce qu'il a reçu (la plus ancienne forme qui suffit, un libellé rogné).
+      // SM-13 : le service peut enregistrer autre chose que ce qu'il a reçu (le format 2, un libellé rogné).
       // L'éditeur prend alors la définition rendue, si celle qu'il affiche est encore celle qu'il a envoyée ; une retouche faite
       // pendant l'enregistrement est gardée, et reste « non enregistrée ».
       if (stored !== canonicalJson(sent)) setDefState((current) => (current === sent ? r.definition : current));

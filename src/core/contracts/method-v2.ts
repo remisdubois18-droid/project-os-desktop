@@ -3,8 +3,8 @@
  *
  * Le format 2 est FACULTATIF et bâti PAR EXTENSION des pièces du format 1 (`method.ts`) : aucune pièce n'est recopiée, les
  * messages des parties communes sont donc les mêmes. Tout membre neuf est facultatif ; une v1 dont seul `formatVersion` vaut 2
- * est une v2 valide, interprétée à l'identique. Une méthode qui n'emploie aucun membre neuf reste au format 1 (ARB-R-01) :
- * c'est le lecteur (`core/domain/method-reader.ts`) qui choisit le schéma et qui écrit la plus ancienne forme qui suffit.
+ * est une v2 valide, interprétée à l'identique : c'est ce qui rend la conversion sans perte. Tout brouillon s'écrit au format 2
+ * (`core/domain/method-convert.ts`, STU-05) ; le lecteur (`core/domain/method-reader.ts`) choisit le schéma qui juge une entrée.
  *
  * Règles du format :
  * - objets STRICTS (une clé inconnue n'est jamais ignorée en silence) ; aucune donnée de présentation, aucune coordonnée ;

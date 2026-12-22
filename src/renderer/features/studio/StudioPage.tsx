@@ -14,7 +14,7 @@ import { NavigationContext } from '../../shell/navigation';
 import { useExtensionOrigins } from '../projects/extension-origins';
 // Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
 const NewProjectWizard = lazyScreen(() => import('../projects/NewProjectWizard'), 'NewProjectWizard');
-import { CreateDialog, type CreateRequest } from './CreateDialogs';
+import { CreateDialog, prepareForSigning, type CreateRequest } from './CreateDialogs';
 import { CreateMethodWizard, type CreatedMethod } from './CreateMethodWizard';
 import { DraftEditor } from './DraftEditor';
 import { MethodOverview, MethodViewer } from './MethodViewer';
@@ -355,7 +355,20 @@ export function StudioPage() {
       )}
       {wizard && <CreateMethodWizard onClose={() => setWizard(false)} onCreated={openWizardResult} />}
       {create && <CreateDialog request={create} methods={methods.data ?? []} archivedKeys={archivedDrafts.map((d) => d.key)} onClose={() => setCreate(null)} onCreated={openCreated} />}
-      {exporting && <ExportDialog method={exporting} onClose={() => setExporting(null)} />}
+      {exporting && (
+        <ExportDialog
+          method={exporting}
+          onClose={() => setExporting(null)}
+          onPrepare={
+            canCreate
+              ? () => {
+                  setExporting(null);
+                  setCreate(prepareForSigning(exporting));
+                }
+              : undefined
+          }
+        />
+      )}
       {library && (
         <LibraryDialog
           methods={methods.data ?? []}
