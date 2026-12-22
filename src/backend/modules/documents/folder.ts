@@ -13,7 +13,7 @@
  * synchrone : le délai maximal ne borne que les contrôles asynchrones (`probeFolder`).
  */
 import { lstatSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import type { DocumentsFolderChange, DocumentsFolderRefusal, DocumentsFolderState } from '../../../core/contracts/api/documents';
@@ -25,6 +25,8 @@ import { isSilent, presentSync, removeTemporary, sweepLeftovers, temporaryFor } 
 import { sha256Fd } from '../../util/hash';
 import { isPlacePart, placeReads, walkPlaceSync, type PlaceLevel, type PlaceReads } from '../../util/place';
 import { isWithinDirectory, realPathOf } from '../../util/paths';
+import { sharedFolders } from '../../shared/folders';
+import { locationOf } from '../../shared/location';
 import { projectFoldersOf, refuseProjectFolderOverlap } from '../../workspace/project-folders';
 import { refuseBroadFolder } from '../../util/system-folders';
 import { PROJECT_FILES_DIR } from '../../../core/contracts/project-file';
@@ -51,13 +53,16 @@ const unreachable = (folder: string, why: string) => `Le dossier des documents �
 const SILENCE = 'il ne répond plus (serveur ou lecteur réseau coupé ?).';
 const ABSENT = 'il est introuvable (lecteur réseau déconnecté, dossier déplacé ou supprimé ?).';
 
+const NO_RIGHT = 'votre compte n’y a pas le droit d’écrire.';
+const FULL = (folder: string) => `Le dossier des documents « ${folder} » est plein : libérez de la place, puis réessayez.`;
+
 const witnessIn = (folder: string): string => temporaryFor(join(folder, '.projectos-controle'));
 
 /** Pourquoi le fichier témoin n'a pas pu être écrit : partage coupé, disque plein, ou droits. */
 function witnessRefusal(folder: string, e: unknown): string {
   if (isSilent(e)) return unreachable(folder, SILENCE);
-  if (['ENOSPC', 'EDQUOT'].includes((e as NodeJS.ErrnoException).code ?? '')) return `Le dossier des documents « ${folder} » est plein : libérez de la place, puis réessayez.`;
-  return unreachable(folder, 'votre compte n’y a pas le droit d’écrire.');
+  if (['ENOSPC', 'EDQUOT'].includes((e as NodeJS.ErrnoException).code ?? '')) return FULL(folder);
+  return unreachable(folder, NO_RIGHT);
 }
 
 /** Contrôle synchrone : existe, est un dossier, inscriptible (fichier témoin retiré aussitôt). `null` si tout va bien. */
@@ -79,33 +84,23 @@ export function probeFolderSync(folder: string): string | null {
   return null;
 }
 
-/** Contrôle asynchrone borné : un partage qui ne répond pas dans `timeoutMs` est déclaré injoignable. */
+/** Contrôle par le programme à part : un partage qui se tait plus de `timeoutMs` est déclaré injoignable. */
 export async function probeFolder(folder: string, timeoutMs = PROBE_TIMEOUT_MS): Promise<string | null> {
-  let timer: NodeJS.Timeout | undefined;
-  const timeout = new Promise<string | null>((done) => {
-    timer = setTimeout(() => done(unreachable(folder, `il ne répond pas (plus de ${Math.round(timeoutMs / 1000)} secondes).`)), timeoutMs);
-    timer.unref();
-  });
-  const check = (async (): Promise<string | null> => {
-    try {
-      if (!(await stat(folder)).isDirectory()) return unreachable(folder, 'ce n’est pas un dossier.');
-    } catch (e) {
-      return unreachable(folder, isSilent(e) ? SILENCE : ABSENT);
-    }
-    const witness = witnessIn(folder);
-    try {
-      await writeFile(witness, 'controle', { flag: 'wx' });
-      await rm(witness, { force: true });
-    } catch (e) {
-      await rm(witness, { force: true }).catch(() => undefined);
-      return witnessRefusal(folder, e);
-    }
-    return null;
-  })();
-  try {
-    return await Promise.race([check, timeout]);
-  } finally {
-    clearTimeout(timer);
+  const answer = await sharedFolders.run(locationOf(folder), folder, 'writable', { folder }, { silenceMs: timeoutMs });
+  if ('silent' in answer) return unreachable(folder, `il ne répond pas (plus de ${Math.round(timeoutMs / 1000)} secondes).`);
+  switch (answer.value) {
+    case null:
+      return null;
+    case 'notAFolder':
+      return unreachable(folder, 'ce n’est pas un dossier.');
+    case 'absent':
+      return unreachable(folder, ABSENT);
+    case 'silent':
+      return unreachable(folder, SILENCE);
+    case 'full':
+      return FULL(folder);
+    case 'noRight':
+      return unreachable(folder, NO_RIGHT);
   }
 }
 
