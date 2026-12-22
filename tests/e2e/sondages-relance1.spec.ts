@@ -103,7 +103,7 @@ test('urne : le sondage retiré pendant l’urne ne la démonte pas ; délai apr
   // 2. Un autre poste retire le sondage (ici : le même retrait, par l'API) : la liste derrière se vide, l'urne reste.
   await api(page, 'survey.remove', { id: open.id, rev: open.rev });
   await expect(page.locator('[data-survey="racine"]')).toContainText('Aucun sondage dans ce projet.');
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(500); // attente voulue : vérification négative : l'urne ne se ferme pas
   await expect(urn).toBeVisible();
   expect(await page.evaluate<boolean>(`document.getElementById('root').hasAttribute('inert')`)).toBe(true);
   await page.keyboard.press('Escape');
@@ -157,7 +157,7 @@ test('urne : le sondage retiré pendant l’urne ne la démonte pas ; délai apr
   t0 = Date.now();
   await expect(code).toHaveAttribute('readonly', '');
   await expect(urn.locator('#survey-urn-code-error')).toHaveText('Ce n’est pas le code de l’urne. Nouvel essai possible dans 2 s.');
-  await page.waitForTimeout(1300);
+  await page.waitForTimeout(1300); // attente voulue : délai de l'urne en cours, encore en lecture seule
   await expect(code).toHaveAttribute('readonly', ''); // le second délai dépasse le premier
   await expect(code).not.toHaveAttribute('readonly', '', { timeout: 3000 });
   expect(Date.now() - t0).toBeGreaterThanOrEqual(1900);

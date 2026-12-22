@@ -9,6 +9,8 @@ on:
     branches: [main]
   push:
     branches: [main]
+  # EFC-03 (audit du 21/12/2026) : prêt pour une file de fusion sur main, si le propriétaire en règle une.
+  merge_group:
 
 permissions:
   contents: read
@@ -34,6 +36,8 @@ jobs:
         with:
           languages: javascript-typescript
           build-mode: none
+          # EFC-15 (audit du 21/12/2026) : requêtes de sécurité étendues, au-delà des requêtes par défaut.
+          queries: security-extended
           # Code tiers recopié tel quel et sorties de construction : hors analyse.
           config: |
             paths-ignore:

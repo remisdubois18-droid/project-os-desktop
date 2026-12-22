@@ -32,7 +32,7 @@ function jour(decalage: number): string {
 
 async function stable(page: Page) {
   await expect(page.locator('.spinner')).toHaveCount(0, { timeout: 15_000 });
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(300); // attente voulue : rendus qui suivent le chargement, sans signe commun aux écrans
 }
 
 /** `el` est-il dans la largeur du `cadre` et, au moins en partie, dans la hauteur de la fenêtre ? */

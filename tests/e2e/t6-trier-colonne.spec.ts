@@ -130,7 +130,7 @@ test('filtre actif : la phrase est dite et toutes les cartes de la colonne sont 
   await dialog.getByRole('radio', { name: 'Par titre' }).click();
   await dialog.getByTestId('kanban-sort-submit').click();
   await expect(bar(page)).toBeVisible();
-  // Le message tient au moins 10 secondes.
+  // attente voulue : le message tient au moins 10 secondes
   await page.waitForTimeout(10_500);
   await expect(bar(page)).toBeVisible();
   // Retirer le filtre : les cartes cachées ont bien été triées.

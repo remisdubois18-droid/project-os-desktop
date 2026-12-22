@@ -4,6 +4,7 @@ import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useToast } from '../../components/toast';
+import { registerBeforeClose } from '../../components/before-close';
 
 export { ATTENDANCE_LABELS } from '../../components/attendance';
 
@@ -116,6 +117,18 @@ export function flushRecoveryCopy(key: string): void {
 export function flushRecoveryCopies(): void {
   for (const key of [...pending.keys()]) flushRecoveryCopy(key);
 }
+
+/**
+ * Écrit toutes les copies en attente et attend que chaque écriture déjà lancée soit terminée : la fermeture de la fenêtre
+ * attend cette réponse (`before-close.ts`, course du 22/12/2026 : la dernière copie se perdait si la fenêtre était détruite
+ * avant son écriture).
+ */
+export async function flushRecoveryCopiesAndWait(): Promise<void> {
+  flushRecoveryCopies();
+  await Promise.all([...queues.values()]);
+}
+
+registerBeforeClose(flushRecoveryCopiesAndWait);
 
 /** Copie de secours de la saisie, écrite après une courte pause de frappe. */
 export function writeRecoveryCopy(key: string, value: string): void {
