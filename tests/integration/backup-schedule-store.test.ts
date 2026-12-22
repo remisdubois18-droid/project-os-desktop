@@ -149,7 +149,7 @@ describe('fichier illisible, version plus récente, erreur de lecture', () => {
   it('version plus récente : lecture seule, jamais renommé ni réécrit', () => {
     const store = setup();
     mkdirSync(store.dir, { recursive: true });
-    const future = JSON.stringify({ version: 2, workspaces: { 'ws-a': { nouveau: true } } });
+    const future = JSON.stringify({ version: 3, workspaces: { 'ws-a': { nouveau: true } } });
     writeFileSync(store.file, future);
     expect(store.get('ws-a')).toEqual({ entry: null, unreadable: null, newer: true });
     expect(() => store.set('ws-a', entry())).toThrow(expect.objectContaining({ code: 'CONFLICT' }));

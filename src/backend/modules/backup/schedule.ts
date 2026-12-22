@@ -9,8 +9,10 @@
  * **Rattrapage unique** : seule la dernière échéance passée compte ; trois vendredis manqués (poste éteint, espace fermé)
  * donnent une seule sauvegarde au premier passage suivant. Écart assumé avec les planificateurs du point (O,
  * `hosting/backup-schedule.ts`) et des extensions (N, `extensions/scheduler.ts`), qui ne rattrapent rien : ici, « sans y
- * penser » le demande. Une échéance antérieure au réglage ne compte pas, sauf si un échec la laisse non couverte (réglage
- * refait après « clé absente », par exemple une lettre de lecteur changée). Après un échec, nouvelle tentative espacée :
+ * penser » le demande. Une échéance antérieure au réglage ne compte pas, sauf si un échec la laisse non couverte, ou si elle
+ * était déjà en retard quand le réglage a été refait (`lateSlotAt`, V-04) : un réglage enregistré ne fait jamais disparaître
+ * un retard, même en changeant de rythme ; dans l'application de bureau, la sauvegarde en retard se fait aussitôt après
+ * l'enregistrement, avec les nouveaux réglages. Après un échec, nouvelle tentative espacée :
  * 30 min, puis le double à chaque échec de la série, au plus 4 h (un disque plein ou une archive trop grande pour une clé
  * FAT32 ne relance pas une sauvegarde complète toutes les 30 min) ; après une annulation, rien avant l'échéance suivante.
  *
@@ -160,27 +162,38 @@ function lastManualEncryptedBackup(s: WorkspaceSession, now: Date): { at: string
   return best;
 }
 
+type DueState = Pick<ScheduleEntry, 'rhythm' | 'configuredAt' | 'lateSlotAt' | 'lastSuccessAt' | 'lastAttemptAt' | 'lastError' | 'failureStreak'>;
+
 /**
- * Une sauvegarde est-elle due maintenant ? Voir l'en-tête : dernière échéance passée, postérieure au réglage (ou laissée
- * non couverte par un échec), sans réussite ni tentative depuis — ou dernière tentative en échec depuis au moins le délai
- * de la série. Une tentative sans erreur ni réussite (annulée par la personne) attend l'échéance suivante.
+ * Échéance passée que rien n'a couverte : la dernière échéance du rythme si elle compte (postérieure au réglage, ou laissée
+ * non couverte par un échec), sinon le retard constaté à l'enregistrement du réglage (`lateSlotAt`). Une réussite depuis la
+ * couvre ; une tentative sans erreur ni réussite (annulée par la personne) attend l'échéance suivante. `failedAt` : fin de la
+ * tentative en échec depuis cette échéance, ou `null` si aucune tentative n'a eu lieu depuis.
  */
-export function isDue(
-  entry: Pick<ScheduleEntry, 'rhythm' | 'configuredAt' | 'lastSuccessAt' | 'lastAttemptAt' | 'lastError' | 'failureStreak'>,
-  now: Date,
-): { due: false } | { due: true; slot: Date; reason: DueReason } {
-  const slot = lastSlot(entry.rhythm, now);
-  if (!slot) return { due: false };
-  const at = slot.getTime();
+function uncoveredSlot(entry: DueState, now: Date): { slot: Date; failedAt: number | null } | null {
   const success = stateTime(entry.lastSuccessAt, now);
   const attempt = stateTime(entry.lastAttemptAt, now);
   const configured = stateTime(entry.configuredAt, now);
-  const failing = entry.lastError !== null && attempt !== null && attempt >= at;
-  if (configured !== null && at <= configured && !failing) return { due: false };
-  if (success !== null && success >= at) return { due: false };
-  if (attempt === null || attempt < at) return { due: true, slot, reason: 'slot' };
-  if (failing && now.getTime() - attempt >= retryDelay(entry.failureStreak)) return { due: true, slot, reason: 'retry' };
-  return { due: false };
+  const check = (at: number): { slot: Date; failedAt: number | null } | null => {
+    if (success !== null && success >= at) return null;
+    if (attempt === null || attempt < at) return { slot: new Date(at), failedAt: null };
+    return entry.lastError === null ? null : { slot: new Date(at), failedAt: attempt };
+  };
+  const slot = lastSlot(entry.rhythm, now);
+  if (slot) {
+    const found = check(slot.getTime());
+    if (found && (configured === null || slot.getTime() > configured || found.failedAt !== null)) return found;
+  }
+  const late = stateTime(entry.lateSlotAt ?? null, now);
+  return late === null ? null : check(late);
+}
+
+/** Une sauvegarde est-elle due maintenant ? Échéance non couverte (`uncoveredSlot`), le délai de la série d'échecs passé. */
+export function isDue(entry: DueState, now: Date): { due: false } | { due: true; slot: Date; reason: DueReason } {
+  const found = uncoveredSlot(entry, now);
+  if (!found) return { due: false };
+  if (found.failedAt === null) return { due: true, slot: found.slot, reason: 'slot' };
+  return now.getTime() - found.failedAt >= retryDelay(entry.failureStreak) ? { due: true, slot: found.slot, reason: 'retry' } : { due: false };
 }
 
 /**
@@ -1047,7 +1060,8 @@ export class ScheduleRunner {
     const manual = lastManualEncryptedBackup(session, now);
     const last = manual !== null && (scheduled === null || manual.t > scheduled.t) ? manual : scheduled;
     const lastSuccessAt = last?.at ?? null;
-    const reference = last?.t ?? Math.min(Date.parse(entry.configuredAt), now.getTime());
+    // Réglage refait pendant un retard (V-04) : l'âge se compte depuis l'échéance manquée, jamais depuis le nouveau réglage.
+    const reference = last?.t ?? Math.min(Date.parse(entry.configuredAt), stateTime(entry.lateSlotAt ?? null, now) ?? Infinity, now.getTime());
     const days = Math.max(0, Math.floor((now.getTime() - reference) / 86_400_000));
     return {
       configured: true,
@@ -1081,17 +1095,10 @@ export class ScheduleRunner {
     const entry = ev.entry;
     if (!entry || ev.status === 'off' || this.ops.scheduledRunning()) return f;
     const now = this.now();
-    const slot = lastSlot(entry.rhythm, now);
-    if (!slot || now.getTime() - slot.getTime() < MISSED_AFTER_MS) return f;
-    const at = slot.getTime();
-    const success = stateTime(entry.lastSuccessAt, now);
-    if (success !== null && success >= at) return f;
-    const attempt = stateTime(entry.lastAttemptAt, now);
-    const failedSince = entry.lastError !== null && attempt !== null && attempt >= at;
-    const configured = stateTime(entry.configuredAt, now);
-    // Échéance antérieure au réglage (elle ne compte pas), ou tentative annulée par la personne depuis l'échéance.
-    if (configured !== null && at <= configured && !failedSince) return f;
-    if (!failedSince && attempt !== null && attempt >= at) return f;
+    // Même règle que le passage (`isDue`) : échéance qui compte, ou retard gardé d'un réglage à l'autre ; rien après une annulation.
+    const found = uncoveredSlot(entry, now);
+    if (!found || now.getTime() - found.slot.getTime() < MISSED_AFTER_MS) return f;
+    const failedSince = found.failedAt !== null;
     const desktop = this.ctx.app.opts.desktop === true;
     const blockedMessage =
       ev.status !== 'ready'
@@ -1101,7 +1108,7 @@ export class ScheduleRunner {
           : desktop
             ? null
             : 'Hors de l’application de bureau, rien ne se lance seul : ouvrez « Sauvegarde et restauration » et utilisez « Sauvegarder maintenant ».';
-    return { ...f, missed: { slotAt: slot.toISOString(), automatic: blockedMessage === null, blockedMessage } };
+    return { ...f, missed: { slotAt: found.slot.toISOString(), automatic: blockedMessage === null, blockedMessage } };
   }
 
   /**
@@ -1165,7 +1172,7 @@ export class ScheduleRunner {
     const hadPassword = this.ctx.secrets.get(key) !== null;
     if (p.password !== undefined) this.ctx.secrets.set(key, p.password);
     try {
-      this.storeSettings(store, s, { accountId, destination, previous, at, rhythm: p.rhythm, keep: p.keep });
+      this.storeSettings(store, s, { accountId, destination, previous, at, rhythm: p.rhythm, keep: p.keep, passwordChanged: p.password !== undefined });
     } catch (e) {
       // Réglage non enregistré : un premier mot de passe ne reste pas orphelin dans le coffre.
       if (!hadPassword && p.password !== undefined) {
@@ -1185,28 +1192,36 @@ export class ScheduleRunner {
     } catch {
       /* réponse non notée : sans effet tant que la programmation reste réglée */
     }
+    this.catchUpAfterSetting(s);
     return this.view();
   }
 
   private storeSettings(
     store: ScheduleStore,
     s: WorkspaceSession,
-    v: { accountId: string; destination: string; previous: ScheduleEntry | null; at: string; rhythm: ScheduleRhythm; keep: number | null },
+    v: { accountId: string; destination: string; previous: ScheduleEntry | null; at: string; rhythm: ScheduleRhythm; keep: number | null; passwordChanged: boolean },
   ): void {
     const { accountId, destination, previous, at } = v;
+    // Retard déjà constaté avec l'ancien réglage : il reste dû (V-04). Un tout premier réglage n'est jamais en retard.
+    const late = previous ? uncoveredSlot(previous, new Date(at)) : null;
+    const workspaceDir = realPathOf(s.info.directory);
+    // Série d'échecs gardée si rien de ce qui a pu la causer ne change (dossier, mot de passe, poste, place de l'espace).
+    const sameCause = previous !== null && !v.passwordChanged && previous.destination === destination && sameHost(previous.host, store.host) && previous.workspaceDir === workspaceDir;
+    const failing = sameCause && previous.lastError !== null;
     store.set(s.info.id, {
       host: store.host,
-      workspaceDir: realPathOf(s.info.directory),
+      workspaceDir,
       accountId,
       destination,
       rhythm: v.rhythm,
       keep: v.keep,
       configuredAt: at,
+      ...(late ? { lateSlotAt: late.slot.toISOString() } : {}),
       // Un nouveau réglage garde l'historique des réussites et des fichiers écrits (la rotation et le bandeau y tiennent).
       lastSuccessAt: previous?.lastSuccessAt ?? null,
-      lastAttemptAt: null,
-      lastError: null,
-      failureStreak: 0,
+      lastAttemptAt: failing ? previous.lastAttemptAt : null,
+      lastError: failing ? previous.lastError : null,
+      failureStreak: failing ? previous.failureStreak : 0,
       pendingReservation: previous?.pendingReservation ?? null,
       files: previous?.files ?? [],
     });
@@ -1246,6 +1261,24 @@ export class ScheduleRunner {
       throw e;
     }
     return 'ran';
+  }
+
+  /**
+   * Sauvegarde en retard faite aussitôt après l'enregistrement d'un réglage (V-04), sans attendre le minuteur ni le délai
+   * d'une série d'échecs : la personne vient d'agir. Application de bureau seulement, comme le minuteur. En arrière-plan
+   * (barre d'avancement de la sauvegarde programmée) ; empêchée (autre opération, lot, coffre), elle reste due au passage suivant.
+   */
+  private catchUpAfterSetting(s: WorkspaceSession): void {
+    if (this.ctx.app.opts.desktop !== true) return;
+    const run = async () => {
+      const ev = await this.evaluate();
+      if (ev.session !== s || s.inBatch || ev.status !== 'ready' || !ev.entry || !uncoveredSlot(ev.entry, this.now())) return;
+      if (await this.allowed(ev.entry)) await this.pass(ev.session, ev.entry);
+    };
+    void run().catch((e: unknown) => {
+      if (this.ctx.app.currentSession !== s || s.isClosed || (PosError.is(e) && e.code === 'CONFLICT')) return;
+      console.error('[backup] sauvegarde en retard', e instanceof Error ? e.message : e);
+    });
   }
 
   /** « Sauvegarder maintenant » : hors échéance ; refus expliqué si le passage ne peut pas se faire. */
@@ -1369,7 +1402,7 @@ export class ScheduleRunner {
         if (PosError.is(e) && e.code === 'CANCELLED') {
           // Annulation demandée par la personne : tentative terminée sans erreur, rien avant l'échéance suivante.
           const end = this.now().toISOString();
-          this.writeState(s, entry, (st) => ({ ...st, lastAttemptAt: end, lastError: null, pendingReservation: null }));
+          this.writeState(s, entry, ({ lateSlotAt: _late, ...st }) => ({ ...st, lastAttemptAt: end, lastError: null, pendingReservation: null }));
           return;
         }
         // F2 (DATA-R01) : pièce conservée en cause nommée, avec la sortie (« Fichiers à vérifier »).
