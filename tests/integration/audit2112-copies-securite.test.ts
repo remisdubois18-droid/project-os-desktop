@@ -5,7 +5,7 @@
  */
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore, type SecretStore } from '../../src/backend/app/secrets';
@@ -176,7 +176,84 @@ describe('RCD-09 / FSE-11 : sauvegardes de sécurité d’avant mise à jour', (
   });
 });
 
+describe('V-11 : plusieurs copies du même état n’occupent qu’une place', () => {
+  /** Espace mis à jour deux fois avec succès ; rend ses deux copies, d'états différents. */
+  async function updatedTwice() {
+    const r = root();
+    const secrets = new MemorySecretStore();
+    const dir = join(r, 'espaces', 'e');
+    const v0 = makeApp(r, secrets);
+    await v0.call('workspace.create', { directory: dir, name: 'E' });
+    v0.dispose();
+    for (const n of [1, 2]) (await update(r, secrets, dir, [...BACKEND_MODULES, demo(n)])).dispose();
+    const fail = async () => {
+      const before = copies(dir);
+      const app = makeApp(r, secrets, [...BACKEND_MODULES, demo(3, true)]);
+      await expect(app.call('workspace.open', { directory: dir })).rejects.toThrow();
+      app.dispose();
+      return copies(dir).find((f) => !before.includes(f))!;
+    };
+    return { r, secrets, dir, good: copies(dir), fail };
+  }
+
+  it('mise à jour ratée deux fois puis réussie : une seule copie de cet état, les deux états d’avant restent', async () => {
+    const { r, secrets, dir, good, fail } = await updatedTwice();
+    const failed = [await fail(), await fail()];
+    // Tant que la mise à jour n'a pas réussi, rien n'est effacé.
+    expect(copies(dir)).toEqual([...good, ...failed].sort());
+    const app = await update(r, secrets, dir, [...BACKEND_MODULES, demo(3)]);
+    const left = copies(dir);
+    expect(left).toEqual(expect.arrayContaining(good));
+    expect(left).toHaveLength(3);
+    expect(left).not.toEqual(expect.arrayContaining([failed[0]]));
+    const autos = await app.call('backup.listAutomatic');
+    expect(autos.map((a) => a.valid)).toEqual([true, true, true]);
+    const pruned = (await app.call('history.list', { limit: 1000 })).filter((e) => e.action === 'backup.auto_pruned');
+    expect(pruned[0]!.data).toMatchObject({ count: 2, names: failed });
+  });
+
+  it('un travail fait entre deux tentatives, même hors du Journal, fait un autre état : sa copie garde sa place', async () => {
+    const { r, secrets, dir, good, fail } = await updatedTwice();
+    const first = await fail();
+    // Retour à la version d'avant, le temps d'une écriture qui ne laisse aucune trace au Journal.
+    const back = await update(r, secrets, dir, [...BACKEND_MODULES, demo(2)]);
+    back.currentSession!.db.run("INSERT INTO ui_meta (key, value) VALUES ('essai', '1')");
+    back.dispose();
+    const second = await fail();
+    await update(r, secrets, dir, [...BACKEND_MODULES, demo(3)]);
+    const left = copies(dir);
+    expect(left).toHaveLength(3);
+    expect(left).toEqual(expect.arrayContaining([good[1], first]));
+    expect(left).not.toContain(second);
+  });
+
+  it('même base, fichier différent entre deux tentatives : deux états, les deux copies restent', async () => {
+    const { r, secrets, dir, good, fail } = await updatedTwice();
+    const file = join(dir, 'files', 'documents', 'reste.txt');
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, 'contenu de la première tentative');
+    const first = await fail();
+    writeFileSync(file, 'contenu de la seconde tentative');
+    await fail();
+    await update(r, secrets, dir, [...BACKEND_MODULES, demo(3)]);
+    expect(copies(dir)).toHaveLength(3);
+    expect(copies(dir)).toEqual(expect.arrayContaining([good[1], first]));
+  });
+});
+
 describe('conservation : calcul sur le dossier', () => {
+  it('V-11 : les copies d’un même état partagent leur place ; aucune copie d’un autre état ne part plus tôt', () => {
+    const r = root();
+    const dir = join(r, 'e');
+    mkdirSync(autoDir(dir), { recursive: true });
+    const [a, b1, b2, c, d1] = ['2026-01-01', '2026-02-01', '2026-02-02', '2026-03-01', '2026-04-01'].map((day) => oldCopy(dir, day)) as [string, string, string, string, string];
+    const just = oldCopy(dir, '2026-12-21');
+    const states = new Map([[b1, 'B'], [b2, 'B'], [d1, 'D'], [just, 'D']]);
+    // `d1` : même état que la copie qui vient d'être écrite. `c` et l'état B gardent les deux autres places ; `a`, d'état inconnu, sort.
+    expect(pruneBeforeUpdateCopies(dir, just, 3, states).sort()).toEqual([a, d1]);
+    expect(copies(dir)).toEqual([b1, b2, c, just].sort());
+  });
+
   it('dossier des copies remplacé par un lien vers l’extérieur : rien n’est effacé, « Supprimer… » refusé', async () => {
     const { deleteBeforeUpdateCopy } = await import('../../src/backend/modules/backup/auto-copies');
     const r = root();
