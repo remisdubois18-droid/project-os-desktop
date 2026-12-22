@@ -1,7 +1,7 @@
 // Relais TCP placé entre le client du partage (Windows ou cifs) et le serveur SMB (port 445), pour couper le partage sans
 // toucher au réseau de la machine. Commande par HTTP sur 127.0.0.1 : /ouvert (rétabli), /ferme (coupure franche : connexions
-// rompues, nouvelles connexions refusées), /muet (coupure muette : plus rien ne passe, rien ne se ferme, comme un câble
-// débranché ou un Wi-Fi perdu), /retard?ms=N (délai ajouté dans chaque sens, N ms).
+// rompues, nouvelles connexions refusées), /muet (coupure muette : plus rien ne passe, rien ne se ferme, comme un
+// serveur figé ; un vrai câble débranché diffère : ici le système accuse encore réception des paquets), /retard?ms=N (délai ajouté dans chaque sens, N ms).
 // Usage : node relais.mjs <port d'écoute> <port de commande> [hôte du serveur] [port du serveur]
 import { createServer as serveurHttp } from 'node:http';
 import { connect, createServer } from 'node:net';

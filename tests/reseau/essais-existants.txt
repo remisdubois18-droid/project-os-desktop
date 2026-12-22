@@ -9,11 +9,8 @@ tests/integration/f1b-reprise.test.ts
 tests/integration/f2-depot.test.ts
 tests/integration/f2-dossier-reserve.test.ts
 tests/integration/f3b-deux-postes.test.ts
-tests/integration/workspace-lock.test.ts
-# Écartés (« ! » puis le début de leur titre), constaté le 22/12/2026, passage 51138151618. Trois attendent « pas sur un dossier réseau ».
-!migration d’un ancien verrou fichier
-!refus expliqué, puis reprise confirmée et tracée
-!verrou orphelin du même poste
-# Deux effacent ou remplacent eux-mêmes un fichier encore ouvert : sur un partage Windows, son nom reste pris jusqu'à la fermeture.
+# workspace-lock.test.ts n'y est pas : ses essais attendent « pas sur un dossier réseau ».
+# Écartés (« ! » puis le début de leur titre), constaté le 22/12/2026, passage 51138151618 : sur un partage Windows, un
+# fichier effacé mais encore ouvert garde son nom. Le premier le remplace lui-même ; le second échoue au rangement (EPERM).
 !le fichier remplacé par un autre contenu après le premier verdict
 !sans réglage, un fichier de document manquant dans l’espace

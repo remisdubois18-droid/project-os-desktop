@@ -65,6 +65,9 @@ Le produit réessaie huit fois pendant 1,8 s : c'est le délai mesuré. Il ne di
 | Le partage redevient joignable | sans relancer | 30 s | moins de 1 s | W |
 | Générer un document après le retour | réussi sans relancer | réussi | réussi | W |
 
+Le refus d'un nouveau dépôt est voulu par le code (`src/backend/modules/projectfile/write.ts`) et le message dit quel
+fichier supprimer. L'écart est que l'application n'enlève pas elle-même le reste d'un dépôt que la coupure a interrompu.
+
 Douze coupures franches à un instant quelconque pendant des remplacements : fichier entier douze fois sur douze, six
 restes provisoires (W ; dix sous L). La lettre du lecteur reste utilisable. Linux bloque dans les mêmes cas, un peu plus
 longtemps en coupure franche (10 à 20 s ; plus de 240 s pour un gros fichier).

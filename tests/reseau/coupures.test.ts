@@ -1,5 +1,5 @@
 /**
- * Partage coupé puis rétabli : coupure franche (le serveur refuse) et muette (plus rien ne répond, comme un câble débranché).
+ * Partage coupé puis rétabli : coupure franche (le serveur refuse) et muette (le serveur reste connecté mais ne répond plus).
  * La coupure passe par un relais (`relais.mjs`) placé devant le vrai serveur SMB : le client, lui, est celui du système.
  */
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -93,9 +93,17 @@ describe.each(COUPURES)('coupure %s', (nom, commande) => {
     noter(`Coupure ${nom} : écrire un petit fichier`, 'refusé, en 30 s au plus', dire(ecrire), !ecrire.ok && ecrire.ms < 30_000);
     noter(`Coupure ${nom} : un fichier du partage est-il là ?`, 'injoignable, pas « absent » (ENOENT)', presence.ok ? `${presence.valeur} en ${presence.ms} ms` : dire(presence), presence.ok && presence.valeur !== 'ENOENT');
     noter(`Coupure ${nom} : lire un fichier du disque du poste après 4 contrôles sans réponse`, 'immédiat', bouche.ok ? `${bouche.valeur} ms d’attente` : dire(bouche), bouche.ok && bouche.valeur < 1000);
+    // Le premier poste vit depuis avant la coupure : il doit revoir le partage sans être relancé.
+    await relais('ouvert');
+    const debut = Date.now();
+    let revu = false;
+    while (!revu && Date.now() - debut < 180_000) {
+      const r = await postes[0]!.demander('sonder', { dossier: d.relaye }, 60_000);
+      revu = r.ok && r.valeur === null;
+      if (!revu) await attendre(500);
+    }
+    noter(`Coupure ${nom} : retour du partage`, 'de nouveau joignable sans relancer', revu ? `${Date.now() - debut} ms` : 'toujours injoignable après 180 s', revu);
     for (const p of postes) p.arreter();
-    const delai = await retablir();
-    noter(`Coupure ${nom} : retour du partage`, 'de nouveau joignable sans relancer', `${delai} ms`, true);
     local.retirer();
   });
 });
