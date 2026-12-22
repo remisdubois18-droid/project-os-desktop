@@ -34,7 +34,7 @@ import {
 import type { NativeBlock, NativeEditBlock, NativeLink } from '../contracts/api/documents';
 // D-288 (Doc-I, ajout) : commentaires, révisions, en-têtes et pieds lus.
 import { NATIVE_REVIEW_LIMITS, type NativeComment, type NativeRevision, type NativeRunningPiece } from '../contracts/api/documents';
-import { controlsWithMarker, missingMarker, readValue, rereadValue } from './missing-marker';
+import { controlsWithMarker, missingMarker, readValue, rereadValue, withoutSignature } from './missing-marker';
 import { valueKey } from './sources';
 import { nativeBlocksFromMarks, nativeBlockXml, nativeCellParagraphXml, NATIVE_SPACING, type NativeLang, type NativeRun, type NativeSegment } from './wordml-build';
 
@@ -1314,7 +1314,7 @@ export function nativeApiBlocks(body: NativeBody): NativeBlock[] {
  * deviné). Un marqueur de valeur absente reste marqueur s'il n'a pas été remplacé.
  */
 export function alignSegments(previous: readonly NativeSegment[], text: string): NativeSegment[] {
-  const literal = (t: string): NativeSegment[] => (t ? [{ text: t, tag: null, alias: null, marker: false }] : []);
+  const literal = (raw: string, t = withoutSignature(raw)): NativeSegment[] => (t ? [{ text: t, tag: null, alias: null, marker: false }] : []);
   if (previous.map((s) => s.text).join('') === text) return previous.map((s) => ({ ...s }));
   if (!previous.some((s) => s.tag !== null)) return literal(text);
   const linked = (s: NativeSegment, t: string): NativeSegment => ({ ...s, ...rereadValue(t) });

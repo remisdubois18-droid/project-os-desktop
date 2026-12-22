@@ -87,6 +87,7 @@ export const MOTS = {
     return `${n === 1 ? 'Une rubrique de la fiche projet reprise par ce modèle est vide' : `${n} rubriques de la fiche projet reprises par ce modèle sont vides`} : ${noms}.`;
   },
   remplirFiche: 'Remplir la fiche projet',
+  saisiePerdue: 'Le titre et les champs saisis ici ne sont pas gardés. Vous les saisirez de nouveau au retour de la fiche projet.',
   resumeRefus: (n: number, labels: string[]) => `${plural(n, 'champ est', 'champs sont')} à corriger : ${labels.join(', ')}.`,
 
   /** Panneau des champs et fichier d'un modèle. */

@@ -68,6 +68,9 @@ export function missingWords(label: string): string {
   return clean.startsWith(REDACTION_PREFIX) ? TO_WRITE + nameOf(clean) : TO_FILL + nameOf(clean);
 }
 
+/** Nom d'une section « à rédiger », d'après son libellé (compte rendu de génération). */
+export const redactionName = (label: string): string => (label.startsWith(REDACTION_PREFIX) ? nameOf(label) : lowerFirst(label));
+
 /** Repère écrit dans le document à la place d'une valeur absente. */
 export function missingMarker(label: string): string {
   const visible = missingWords(label);

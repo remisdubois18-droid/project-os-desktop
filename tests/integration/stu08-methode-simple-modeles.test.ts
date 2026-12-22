@@ -183,4 +183,35 @@ describe.each([
     const missing = g.report.missing.map((m) => m.slot);
     for (const slot of Object.keys(fields)) expect(missing, slot).not.toContain(slot);
   });
+
+  it('modèle préparé dans la version d’avant : gardé pour elle, un second est préparé pour la nouvelle, puis repris', async () => {
+    const before = def.key === simpleMethod.key ? simpleMethod_1_13_0 : phasesMethod_1_11_0;
+    const step = (d: typeof simpleMethod, writeRefusal: string | null = null) => createDeliverable(call, { libraryKey: 'generique.pv_mep', def: d, docTypeKey: 'document', writeRefusal });
+    const old = await step(before);
+    expect(old).toMatchObject({ ok: true, reused: false });
+    const oldId = (old as { templateId: string }).templateId;
+    // Sans droit d'écrire les modèles : l'ancien sert encore, comme avant.
+    expect(await step(def, 'Refus')).toEqual({ ok: true, templateId: oldId, reused: true });
+    const now = await step(def);
+    expect(now).toMatchObject({ ok: true, reused: false });
+    const newId = (now as { templateId: string }).templateId;
+    expect(newId).not.toBe(oldId);
+    expect((await app.call('documents.getTemplate', { templateId: newId })).name).toBe(`Procès-verbal de mise en production (modèle générique, méthode ${def.version})`);
+    expect(await step(def)).toEqual({ ok: true, templateId: newId, reused: true });
+    expect(await step(before)).toEqual({ ok: true, templateId: oldId, reused: true });
+
+    const p = await app.call('projects.create', { name: 'Portail', code: 'POR', methodKey: def.key });
+    const g = await app.call('documents.generate', { projectId: p.id, templateId: newId, title: 'PV', fields: { objet: 'Nouveau portail', version_livree: '2.0' } });
+    expect(g.report.missing.map((m) => m.slot)).not.toContain('objet');
+    // La recherche ne montre ni ne compte la signature invisible du repère.
+    const [hit] = await app.call('documents.search', { projectId: p.id, query: 'signataires : à' });
+    expect(hit!.excerpt).toContain('À rédiger : signataires');
+    expect(hit!.excerpt).not.toMatch(/[\u200c\u200d]/);
+  });
+
+  it('note de cadrage, déjà complète dans la version d’avant : le même modèle est repris, sans second modèle', async () => {
+    const before = def.key === simpleMethod.key ? simpleMethod_1_13_0 : phasesMethod_1_11_0;
+    const old = await createDeliverable(call, { libraryKey: 'generique.note_cadrage', def: before, docTypeKey: 'document' });
+    expect(await createDeliverable(call, { libraryKey: 'generique.note_cadrage', def, docTypeKey: 'document' })).toEqual({ ...old, reused: true });
+  });
 });
