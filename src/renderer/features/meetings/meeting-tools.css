@@ -1,3 +1,4 @@
+@layer ecrans {
 /* B2 de l'audit du 16/12/2026 (UX-N02, D-370) : outils de la réunion repliables sous les trois temps, liste des réunions qui
    reste en vue quand on descend dans une réunion. Feuille neuve : les feuilles antérieures gardent leurs valeurs. */
 .meetings-tools { margin-top: 18px; border-top: 1px solid var(--border); padding-top: 10px; }
@@ -13,3 +14,4 @@
 .meetings-fold[open] > summary { margin-bottom: 6px; }
 .meetings-fold > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .meetings-fold > summary h3 { display: inline; font-size: inherit; margin: 0; }
+}

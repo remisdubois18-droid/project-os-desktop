@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Audit du 21/12/2026 (ERG-11) : encarts des modules et activité récente derrière « Voir le détail » sur le tableau de bord par défaut.
    Feuille neuve : les feuilles antérieures gardent leurs valeurs. */
 .cockpit-detail { margin-top: 4px; }
@@ -5,3 +6,4 @@
 .cockpit-detail > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .cockpit-detail[open] > summary { margin-bottom: 10px; }
 .cockpit-detail > .cockpit-grid + .cockpit-grid { margin-top: 14px; }
+}

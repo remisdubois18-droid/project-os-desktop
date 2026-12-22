@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Module Enregistrements — classes préfixées « recordings- » (ne pas modifier styles.css). */
 .recordings .card { margin-top: 14px; display: grid; gap: 10px; }
 .recordings h2 { font-size: 1.1rem; margin: 0; }
@@ -20,3 +21,4 @@
 .recordings-meeting-panel h3 { margin: 0; font-size: 1rem; }
 .recordings-live { border: 2px solid var(--danger, #c0392b); border-radius: var(--radius); padding: 8px 12px; display: grid; gap: 6px; }
 .recordings-live-paused { border-color: var(--border); }
+}

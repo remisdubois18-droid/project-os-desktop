@@ -1,5 +1,6 @@
+@layer ecrans {
 /* Canevas du tableau blanc (chantier TABLEAU-BLANC, TB-4). Complète la feuille des schémas (`diagram.css`, classe
-   `diagram-canvas` portée aussi par ce canevas). Couleurs : jetons `--diagram-…` existants de `styles.css` (blocs clair et
+   `diagram-canvas` portée aussi par ce canevas). Couleurs : jetons `--diagram-…` existants de `jetons.css` (blocs clair et
    sombre) et jetons communs du produit ; aucune couleur écrite en dur, aucun jeton nouveau, aucune police, aucune adresse. */
 .whiteboard-canvas .react-flow__node-whiteboard {
   padding: 0;
@@ -187,4 +188,5 @@ polyline.whiteboard-stroke {
 .whiteboard-image.is-selected {
   outline: 3px solid var(--focus);
   outline-offset: 1px;
+}
 }

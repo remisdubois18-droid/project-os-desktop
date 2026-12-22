@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Listes à cocher d'une carte (T7a). Couleurs et espacements de la charte : aucune valeur propre. */
 .checklist-list { margin-top: var(--space-3, 0.75rem); }
 .checklist-list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
@@ -9,3 +10,4 @@
 
 .checklist-details { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; width: 100%; padding-left: 1.75rem; }
 .checklist-details input[type='text'], .checklist-details input[type='date'] { min-width: 0; max-width: 12rem; }
+}

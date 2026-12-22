@@ -1,3 +1,4 @@
+@layer ecrans {
 /* BAO-24, étape 2b — section « Valeur acquise » de l’onglet Budget. Couleurs par variables seulement. */
 .finance-ev-kpi h3 { font-size: 0.9rem; margin: 0 0 4px; color: var(--text-2); }
 .finance-ev-date { margin: 0 0 8px; }
@@ -5,3 +6,4 @@
 .finance-ev-kpis { margin-bottom: 12px; }
 .finance-ev-subtitle { font-size: 0.95rem; margin: 12px 0 6px; }
 .finance-ev-notes { margin-top: 6px; }
+}

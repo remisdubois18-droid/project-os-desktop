@@ -1,4 +1,5 @@
-/* Module Temps passés (BAO-4) — classes préfixées « timesheets- » ; couleurs par les jetons de styles.css seulement. */
+@layer ecrans {
+/* Module Temps passés (BAO-4) — classes préfixées « timesheets- » ; couleurs par les jetons de jetons.css seulement. */
 .timesheets { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .timesheets-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
 .timesheets-block h2 { font-size: 1rem; }
@@ -7,7 +8,6 @@
 .timesheets-toolbar label { font-weight: 560; }
 .timesheets-week { margin: 0 0 8px; }
 .timesheets-grid caption { text-align: left; padding: 0 0 6px; color: var(--text-2); }
-.timesheets-grid td, .timesheets-grid th, .timesheets-summary td, .timesheets-summary th { vertical-align: middle; }
 .timesheets-num { text-align: right !important; white-space: nowrap; }
 .timesheets-cell { width: 64px; text-align: right; }
 .timesheets-cell[aria-invalid='true'] { border-color: var(--danger); }
@@ -47,3 +47,8 @@
 .timesheets-project th { background: var(--surface-2); border-top: 2px solid var(--border); font-weight: 650; text-align: left; }
 .timesheets-project-total th, .timesheets-project-total td { font-weight: 600; border-top: 1px solid var(--border); }
 .timesheets-week-all-notes p { margin: 2px 0; padding: 4px 10px; border-left: 4px solid var(--warning); background: var(--warning-soft); border-radius: var(--radius); }
+}
+/* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
+@layer apparence {
+.timesheets-cell[aria-invalid='true'] { border-color: var(--danger); }
+}

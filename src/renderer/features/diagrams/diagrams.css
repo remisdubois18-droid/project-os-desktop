@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Écran des schémas (chantier SCHEMAS) : classes préfixées `diagrams-`, couleurs par les jetons du produit. */
 .diagrams-list {
   list-style: none;
@@ -130,4 +131,5 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
 }

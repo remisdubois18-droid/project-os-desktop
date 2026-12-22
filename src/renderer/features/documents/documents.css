@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Module Documents — classes préfixées « documents- » (ne pas modifier styles.css). */
 .documents-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; }
 .documents-list { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; display: grid; gap: 8px; }
@@ -44,7 +45,8 @@
 .documents-preview p { margin: 0 0 6px; white-space: pre-wrap; }
 .documents-preview-truncated { margin: 0 0 8px; padding: 6px 10px; border-left: 3px solid var(--warning); background: var(--warning-soft); }
 .documents-banner { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.documents-note { margin: 6px 0 12px; padding: 6px 10px; border-left: 3px solid var(--border-strong); background: var(--surface-2); border-radius: 4px; }
+.documents-note.banner { margin-top: 6px; }
+.documents-note:where(:not(.banner)) { margin: 6px 0 12px; padding: 6px 10px; border-left: 3px solid var(--border-strong); background: var(--surface-2); border-radius: 4px; }
 .documents-active { border-left-color: var(--warning); background: var(--warning-soft); }
 /* Contrôle R-16 : invitation à relire le contenu visible (le retrait des métadonnées ne suffit pas). */
 .documents-review { border-left-color: var(--warning); }
@@ -64,3 +66,4 @@
 .content-review-list ul { margin: 0 0 6px; padding-left: 18px; }
 .documents-formats-table td, .documents-formats-table th { padding: 6px 8px; vertical-align: top; }
 .documents-formats-table .badge { white-space: normal; }
+}

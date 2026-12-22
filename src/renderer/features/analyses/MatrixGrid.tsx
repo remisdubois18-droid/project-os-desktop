@@ -3,7 +3,7 @@
  * lignes, critères en colonnes. La teinte d'une case suit la **valeur de la note dans le sens du critère**
  * (`(note − min) / (max − min)`, inversée pour « plus haut = moins bien »), **lue depuis l'aide unique** `weightedScores`
  * (`detail[].value`, `core/domain/weighted-score.ts`), jamais recalculée ici. La note reste écrite dans la case, le sens dans
- * l'en-tête de colonne ; note absente : case neutre « — ». Jetons `--analysis-…` (clair et sombre, `styles.css`) ; la couleur
+ * l'en-tête de colonne ; note absente : case neutre « — ». Jetons `--analysis-…` (clair et sombre, `jetons.css`) ; la couleur
  * n'est jamais la seule information.
  */
 import { MATRIX_SCORE_OPTIONS } from '../../../core/analyses/decision-matrix';

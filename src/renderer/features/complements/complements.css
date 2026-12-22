@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Petits compléments (chantier BAO-26) — classes préfixées « complements- ». */
 .complements-insert { background: var(--surface-2); border: 1px dashed var(--border-strong); border-radius: var(--radius); padding: 8px 12px; margin-bottom: 12px; }
 .complements-insert > summary { cursor: pointer; font-weight: 600; }
@@ -8,3 +9,4 @@
 .complements-leveling { display: grid; gap: 12px; }
 .complements-leveling-followers { display: block; font-weight: normal; }
 .complements-leveling-bar { display: flex; gap: 8px; align-items: center; min-height: 28px; }
+}

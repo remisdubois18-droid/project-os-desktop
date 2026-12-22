@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Section « Extensions » (UC-38). */
 .extensions .extension-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .extensions .extension-detail { margin-top: 16px; }
@@ -24,3 +25,4 @@
 .extension-panel-paragraph, .extension-panel-note { white-space: pre-wrap; }
 .extension-panel-fields { display: grid; gap: 4px; margin: 8px 0; }
 .extension-panel-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+}

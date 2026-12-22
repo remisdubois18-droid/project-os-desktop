@@ -1,5 +1,6 @@
+@layer ecrans {
 /*
- * Commentaires d'une carte (D2B) et compteurs de la carte du tableau. Couleurs par les jetons de `styles.css` ; cibles d'au
+ * Commentaires d'une carte (D2B) et compteurs de la carte du tableau. Couleurs par les jetons de `jetons.css` ; cibles d'au
  * moins 24 × 24 px ; le texte d'un commentaire est du texte, jamais du HTML : retours à la ligne gardés, rien de cliquable.
  */
 .card-comments h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
@@ -30,3 +31,4 @@
 .card-file-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .card-file-actions .btn-sm { min-height: 24px; min-width: 24px; }
 .card-files-add { display: grid; gap: 6px; justify-items: start; }
+}

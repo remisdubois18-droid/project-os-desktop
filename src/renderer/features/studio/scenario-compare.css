@@ -1,3 +1,4 @@
+@layer ecrans {
 /* SM-23 — « Essayer ma méthode » par scénarios : colonnes côte à côte. Classes préfixées « scenario- ». */
 .scenario { display: grid; gap: 12px; min-width: 0; }
 .scenario-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; align-items: start; min-width: 0; }
@@ -19,3 +20,4 @@
 .scenario-diffs { display: grid; gap: 8px; border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; }
 .scenario-diffs h4 { margin: 0; }
 .scenario-diffs ul { margin: 0; padding-left: 18px; }
+}

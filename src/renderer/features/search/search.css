@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Fenêtre « Rechercher » (T10). Aucune couleur seule ne porte le sens : l'état s'écrit en mots. */
 .search-open { font: inherit; font-size: 0.86rem; padding: 1px 8px; border: 1px solid var(--sidebar-border); border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
 .search-open:hover { background: var(--sidebar-hover, rgba(127, 127, 127, 0.15)); }
@@ -14,3 +15,4 @@
 .search-snippet { overflow-wrap: anywhere; }
 .search-refusal { color: var(--danger, #b42318); font-weight: 600; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}

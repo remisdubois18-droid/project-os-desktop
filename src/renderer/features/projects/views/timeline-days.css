@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Planning (CAL-h) : jours non travaillés. Styles propres ; styles.css n'est pas touché (la règle `.timeline-day.weekend` de styles.css n'a plus d'effet : la classe n'est plus émise). */
 .timeline-day.off { background: color-mix(in srgb, var(--muted) 18%, var(--surface-2)); }
 .timeline-day.off-am { background: linear-gradient(to right, color-mix(in srgb, var(--muted) 18%, var(--surface-2)) 50%, transparent 50%); }
@@ -8,3 +9,4 @@
 /* Jours d'une personne : hachurés SUR la barre de son élément (un fond serait caché sous la barre), sans clic ni focus ; le titre de la barre reste lisible. */
 .timeline-bar-off { position: absolute; top: 0; bottom: 0; pointer-events: none; background: repeating-linear-gradient(135deg, var(--hatch) 0 3px, transparent 3px 6px); border-left: 1px solid var(--swatch-border); border-right: 1px solid var(--swatch-border); }
 .timeline-bar-text { position: relative; z-index: 1; }
+}

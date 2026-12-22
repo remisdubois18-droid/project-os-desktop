@@ -1,4 +1,5 @@
-/* Filtre du tableau Kanban (D2a) : bouton, fenêtre et bandeau. Couleurs par les jetons de styles.css. */
+@layer ecrans {
+/* Filtre du tableau Kanban (D2a) : bouton, fenêtre et bandeau. Couleurs par les jetons de jetons.css. */
 .kanban-filter { display: grid; gap: 6px; }
 .kanban-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .kanban-filter-open { min-height: 24px; min-width: 24px; }
@@ -21,3 +22,4 @@
 /* Touches f et x (TL3) : le cadre de la vue reçoit le focus sans anneau (il n'est pas un contrôle) ; la case de la fenêtre. */
 [data-filter-frame]:focus { outline: none; }
 .kanban-filter-keys { display: grid; gap: 4px; }
+}

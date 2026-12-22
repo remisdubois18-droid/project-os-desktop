@@ -1,0 +1,114 @@
+# Charte d'apparence de l'interface
+
+- Référence visuelle : l'apparence « claire et aérée » choisie par le propriétaire (D-374), relue écran par écran (D-375).
+  La charte la décrit ; elle ne la remplace pas.
+- Valeurs : `src/renderer/jetons.css`, seule feuille où une couleur, une taille ou une ombre s'écrit.
+- Contrôle automatique : `tests/unit-web/charte-apparence.test.ts` (couches, tailles, graisses, jetons),
+  `tests/unit-web/ui-sombre-couleurs.test.ts` et `tests/unit/ui-charte-contrastes.test.ts` (couleurs). Aucun outil ajouté.
+
+## 1. Principes
+
+1. Une page, une action principale : un seul bouton plein par zone d'écran.
+2. Le fond est calme (gris très clair, cartes blanches) ; la couleur sert à dire un état ou à montrer où agir.
+3. Une couleur n'est jamais seule à porter un sens : un mot ou une icône le dit aussi.
+4. Tout existe en thème clair et en thème sombre.
+
+## 2. Couleurs
+
+Une règle emploie un jeton, jamais une valeur. Chaque couleur du thème clair est redéfinie dans le thème sombre.
+
+| Rôle | Jetons | Emploi |
+|---|---|---|
+| Fonds | `--bg`, `--surface`, `--surface-2` | page, carte, zone secondaire |
+| Texte | `--text`, `--text-2`, `--muted` | texte, texte secondaire, précision |
+| Traits | `--border`, `--border-strong` | séparation, contour d'un champ |
+| Action | `--primary`, `--primary-hover`, `--primary-soft`, `--on-accent` | bouton principal, lien, sélection |
+| Repère d'action | `--accent` | égal à `--primary` : trait d'insertion, contour d'un choix |
+| États | `--danger`, `--warning`, `--success`, `--info` et leurs `-soft`, `-border`, `-text` | erreur ou retard, attention, réussite, information |
+| Barre de gauche | `--sidebar-…` | menu seulement |
+| Étiquettes, graphiques, schémas | `--label-…`, `--chart-…`, `--diagram-…` | leur écran seulement |
+| Page de document | `--paper`, `--paper-text` | reste claire dans les deux thèmes |
+
+Un `var(--jeton, valeur)` de repli est refusé : le repli cache un jeton qui n'existe pas.
+
+Contrastes : au moins 4,5 : 1 pour un texte, 3 : 1 pour un contour ou un repère. Repères mesurés (clair, sombre) : texte
+secondaire sur carte 8,2 et 10,3 ; précision sur carte 5,9 et 6,8 ; blanc sur bouton principal 6,3, encre sur bouton
+principal en sombre 6,9.
+
+## 3. Espacements et formes
+
+`--space-1` à `--space-6` : 4, 8, 12, 16, 24 et 32 px. Une règle neuve les emploie ; les anciennes valeurs en pixels sont
+reprises quand on touche à l'écran. Arrondis : `--radius` (10 px), `--radius-lg` (14 px, cartes), `--radius-btn` (9 px, boutons).
+
+## 4. Texte
+
+Police : Inter (`--font-ui`). Cinq tailles, trois graisses, rien sous 12 px.
+
+| Jeton | Taille | Emploi |
+|---|---|---|
+| `--size-small` | 12 px | précision, pastille, en-tête de tableau, référence |
+| `--size-body` | 14 px | texte, champ, bouton, menu, petit titre |
+| `--size-lead` | 16 px | titre de carte ou de rubrique |
+| `--size-title` | 20 px | titre d'un projet, d'une fenêtre, chiffre à retenir |
+| `--size-page` | 24 px | titre de page, chiffre clé |
+
+| Jeton | Graisse | Emploi |
+|---|---|---|
+| `--weight-normal` | 400 | texte |
+| `--weight-medium` | 560 | bouton, libellé de champ, pastille |
+| `--weight-strong` | 650 | titre, en-tête, valeur à retenir |
+
+Exceptions : une feuille d'impression s'écrit en points (`print.css`) ; `font-size: 0` masque le texte d'un losange de jalon.
+
+## 5. Composants et états
+
+- **Bouton** : `.btn-primary` (l'action de la page), `.btn-secondary`, `.btn-ghost` (dans une ligne d'outils), `.btn-danger`
+  (effacer, retirer) ; `.btn-sm` dans une liste. Jamais deux boutons principaux côte à côte.
+- **Bouton indisponible** : fond `--surface-2`, texte `--muted`, contour en pointillé, sans transparence. La raison est écrite à côté ou
+  reliée par `aria-describedby`.
+- **Champ** : libellé au-dessus, précision dessous (`.hint`), erreur sous le champ (`.field-error`).
+- **Pastille** : `.badge` et ses variantes d'état ; le mot de l'état est toujours écrit.
+- **Bandeau** : `.banner-info`, `.banner-warning`, `.banner-error`, pour ce qui concerne l'écran affiché.
+- **État vide** : `.empty`, une phrase et au plus une action.
+- **Ligne d'un tableau** : le survol ne recouvre jamais la couleur d'une ligne en erreur ou choisie.
+- **Focus** : contour de 2 px `--focus`, jamais retiré sans remplacement.
+- **Mouvement** : position seulement, jamais une couleur, un fond ni une opacité ; rien quand le système demande moins
+  d'animations.
+
+## 6. Icônes
+
+Une seule famille (`lucide-react`), déclarée dans `src/renderer/components/icons.tsx`.
+
+1. Une icône par entrée principale du menu ; aucune sur les projets ni dans les lignes de tableau.
+2. Dans une page : au plus une dans le titre ; ailleurs, seulement là où elle double un mot d'état.
+3. Deux tailles (16 et 20 px), un trait, la couleur du texte.
+4. Toujours cachée aux lecteurs d'écran : le texte porte le nom.
+5. Un caractère (▸, ▾, ✓, ⌕, ✕) ne sert jamais d'icône : il change de dessin d'un poste à l'autre.
+
+## 7. Dates
+
+Une date s'écrit partout de la même façon, par `src/renderer/components/dates.ts` : `22/12/2026`, avec l'heure
+`22/12/2026 à 14:05`. La forme longue (`mardi 22 décembre 2026`) sert dans une phrase ou un titre de jour. La saisie se
+fait dans le champ de date du système, qui suit la langue de l'application.
+
+## 8. Notifications
+
+Une à la fois, en bas à droite, hors des champs et au-dessus du pied d'une fenêtre ouverte. Une réussite se ferme seule
+après 4 secondes ; une notification qui propose « Annuler » reste 10 secondes ; une erreur reste jusqu'à sa fermeture.
+
+## 9. Couches
+
+`src/renderer/couches.css`, première feuille chargée, fixe l'ordre ; la couche de droite l'emporte toujours :
+
+`tiers` < `jetons` < `base` < `ecrans` < `apparence` < `accessibilite`
+
+| Couche | Contenu |
+|---|---|
+| `tiers` | feuilles des composants externes, importées avec `layer(tiers)` |
+| `jetons` | `jetons.css` |
+| `base` | `styles.css` : éléments et composants communs |
+| `ecrans` | feuille d'un écran, rangée à côté de lui, règles dans `@layer ecrans { … }` |
+| `apparence` | `apparence.css` ; un écran y écrit seulement un état que l'apparence générale ne doit pas recouvrir |
+| `accessibilite` | `accessibilite.css`, réservée aux corrections d'accessibilité |
+
+Aucune règle hors couche (elle passerait devant toutes les autres), aucun préfixe pour gagner une priorité.

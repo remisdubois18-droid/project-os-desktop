@@ -1,4 +1,6 @@
-/* Canevas des schémas (chantier SCHEMAS). Couleurs : jetons `--diagram-…` de `styles.css` (blocs clair et sombre) et jetons
+@import '@xyflow/react/dist/style.css' layer(tiers);
+@layer ecrans {
+/* Canevas des schémas (chantier SCHEMAS). Couleurs : jetons `--diagram-…` de `jetons.css` (blocs clair et sombre) et jetons
    communs du produit ; aucune couleur écrite en dur ici, aucune police, aucune adresse. */
 .diagram-canvas {
   height: 520px;
@@ -154,4 +156,5 @@
   text-align: center;
   overflow: hidden;
   overflow-wrap: anywhere;
+}
 }

@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Boutons du Kanban (T11a). Aucun changement de la mise en page existante : colonnes de 154 px, entrée de menu, fiche. */
 .automation-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .automation-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 0; border-bottom: 1px solid var(--border, #d0d4da); }
@@ -14,3 +15,4 @@
 .automation-editor label { display: grid; gap: 2px; }
 .automation-pause { display: flex; align-items: center; gap: 8px; }
 .card-automations .automation-row { padding: 4px 0; }
+}
