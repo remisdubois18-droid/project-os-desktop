@@ -103,6 +103,8 @@ interface CopyFolderRow {
   lost_at: string | null;
   others: string;
   seen: string;
+  /** Postes dont les copies reviennent à cet Espace de travail, qui a repris le dossier. */
+  inherited: string;
   holder: string | null;
   former_files: number;
 }
@@ -132,6 +134,8 @@ export class ProjectCopies {
   private readonly due = new Map<string, Due>();
   private queue: Promise<unknown> = Promise.resolve();
   private readonly running = new Set<string>();
+  /** Projets en train d'être repris depuis leur dossier : aucun dépôt. */
+  private readonly held = new Set<string>();
   private current: AbortController | null = null;
   /** Dossier du travail en cours. */
   private at: StoreTarget | null = null;
@@ -280,6 +284,43 @@ export class ProjectCopies {
     return run;
   }
 
+  /** Aucun dépôt de ce projet pendant `work`, qui le reprend depuis son dossier. */
+  async paused<T>(projectId: string, work: () => Promise<T>): Promise<T> {
+    this.held.add(projectId);
+    try {
+      if (this.at?.project_id === projectId) {
+        this.current?.abort();
+        await awayFromQueue(() => this.queue);
+      }
+      return await work();
+    } finally {
+      this.held.delete(projectId);
+      this.soon(projectId);
+    }
+  }
+
+  /**
+   * Dossier repris par cet Espace de travail, dans la transaction de l'appelant : ce que la base savait de ses copies ne vaut plus, le
+   * prochain passage les relira. `tags` : postes qui les ont posées ; `seen` : copies que la personne vient de voir.
+   */
+  taken(target: StoreTarget, tags: readonly string[], seen: readonly string[]): void {
+    this.know(target);
+    this.s.db.run('DELETE FROM project_copies WHERE folder_id = ?', target.folder_id);
+    this.s.db.run(
+      "UPDATE project_copy_folders SET head_event = NULL, copy_at = NULL, waiting = NULL, waiting_since = NULL, lost_at = NULL, others = '[]', holder = NULL, inherited = ?, seen = ? WHERE folder_id = ?",
+      JSON.stringify(tags),
+      JSON.stringify(seen),
+      target.folder_id,
+    );
+  }
+
+  /** Note tout de suite le passage dans un dossier repris : le poste d'avant y lit qui l'a repris. Un échec est rattrapé au prochain dépôt. */
+  async mark(target: StoreTarget): Promise<void> {
+    const noted = await this.files.enter(target, true, (dir) => this.passed(dir, target.folder_id, true, () => this.access.requireOpen())).catch(() => null);
+    // Le passage d'avant : la personne vient de le lire.
+    if (noted !== null && 'value' in noted) await this.access.write(() => this.s.db.run('UPDATE project_copy_folders SET holder = NULL WHERE folder_id = ?', target.folder_id));
+  }
+
   /** « Mettre à jour la copie maintenant ». Coffre verrouillé : son erreur remonte, l'écran demande à l'ouvrir. */
   async update(projectId: string): Promise<ProjectCopyState> {
     await this.run(projectId, true);
@@ -289,6 +330,7 @@ export class ProjectCopies {
   private run(projectId: string, asked: boolean): Promise<void> {
     return this.exclusive(() => this.access.row(projectId), async () => {
       const folder = this.access.row(projectId);
+      if (this.held.has(projectId)) return;
       if (!folder || this.s.isClosed || this.s.lockLost || !this.isLive(projectId)) return void this.due.delete(projectId);
       this.running.add(projectId);
       const controller = (this.current = new AbortController());
@@ -329,7 +371,10 @@ export class ProjectCopies {
     await this.access.write(() => this.know(folder));
     const key = await this.keys.ensure(projectId);
     check();
-    if (key.state === 'waiting') return key.cause;
+    if (key.state === 'waiting') {
+      if (key.cause === 'otherFolder') await this.noteTaker(folder);
+      return key.cause;
+    }
     if (key.state === 'none') throw new Stopped();
     // Un fichier étranger occupe la place : la base a déjà la clé, la copie se fait quand même, et l'écran dit ce qui manque pour la rouvrir ailleurs.
     const ring = this.keys.ring(projectId);
@@ -541,14 +586,15 @@ export class ProjectCopies {
   }
 
   /**
-   * Copies de ce poste que la base ne suit plus : publiée par un geste dont on n'attendait plus la réponse, ou oubliée pendant une coupure.
+   * Copies de ce poste, ou d'un poste dont le dossier a été repris, que la base ne suit pas : publiée par un geste dont on n'attendait plus la réponse, ou oubliée pendant une coupure.
    * Relue en entier, et arrêtée à un événement d'ici, une telle copie est de nouveau inscrite : elle partira à son tour, ou dès le prochain
    * passage si elle date d'avant un effacement définitif.
    */
   private async takeBack(dir: AppDir, folder: FolderRow, ring: ProjectKeyring, present: ReadonlyMap<string, string>, check: () => void): Promise<void> {
     const { folder_id: folderId, project_id: projectId } = folder;
     const tracked = new Set(this.inscribed(folderId).map((c) => c.file_id));
-    const strays = [...present].filter(([id, name]) => !tracked.has(id) && !this.unreadable.has(id) && parseProjectCopyName(name)?.stationTag === this.tag(folderId));
+    const mine = new Set([this.tag(folderId), ...(JSON.parse(this.folderRow(folderId)?.inherited ?? '[]') as string[])]);
+    const strays = [...present].filter(([id, name]) => !tracked.has(id) && !this.unreadable.has(id) && mine.has(parseProjectCopyName(name)!.stationTag));
     for (const [id, name] of strays.slice(0, PEEKS_MAX)) {
       check();
       const seen = await this.peek(dir, id, name, folder, ring);
@@ -585,6 +631,18 @@ export class ProjectCopies {
     }
   }
 
+  /** Un autre Espace de travail a repris ce dossier : l'écran dira quel compte, et quand, d'après la marque qu'il y a laissée. */
+  private async noteTaker(folder: FolderRow): Promise<void> {
+    const looked = await this.files.look(folder, (dir) => dir.small(PROJECT_HOLDER_FILE, PROJECT_HOLDER_MAX_BYTES)).catch(() => null);
+    const found = looked !== null && 'value' in looked && looked.value instanceof Buffer ? parseProjectHolder(looked.value) : null;
+    if (found !== null && found.stationTag !== this.tag(found.folderId)) await this.noteHolder(folder.folder_id, found);
+  }
+
+  private async noteHolder(folderId: string, { account, at }: ProjectHolder): Promise<void> {
+    const text = JSON.stringify({ account, at } satisfies Pick<ProjectHolder, 'account' | 'at'>);
+    if (this.folderRow(folderId)?.holder !== text) await this.access.write(() => this.s.db.run('UPDATE project_copy_folders SET holder = ? WHERE folder_id = ?', text, folderId));
+  }
+
   /** Note le passage de ce compte, et retient celui qu'un autre y a laissé. Un avis seulement : un échec ne retient pas la copie. */
   private async passed(dir: AppDir, folderId: string, deposited: boolean, check: () => void): Promise<void> {
     try {
@@ -595,10 +653,7 @@ export class ProjectCopies {
       if (bytes === 'unfit' || (bytes !== null && found === null && isNewerHolder(bytes))) return;
       const tag = this.tag(folderId);
       const mine = found !== null && found.stationTag === this.tag(found.folderId) && found.account === this.host.account;
-      if (found !== null && !mine) {
-        const text = JSON.stringify({ account: found.account, at: found.at } satisfies Pick<ProjectHolder, 'account' | 'at'>);
-        if (this.folderRow(folderId)?.holder !== text) await this.access.write(() => this.s.db.run('UPDATE project_copy_folders SET holder = ? WHERE folder_id = ?', text, folderId));
-      }
+      if (found !== null && !mine) await this.noteHolder(folderId, found);
       const at = this.s.now();
       if (mine && found.folderId === folderId && !deposited && Math.abs(Date.parse(at) - Date.parse(found.at)) < COPY_TIMES.holderMs) return;
       const holder: ProjectHolder = { format: PROJECT_HOLDER_FORMAT, formatVersion: 1, folderId, account: this.host.account, stationTag: tag, at };
@@ -620,7 +675,7 @@ export class ProjectCopies {
     return this.s.db.get('SELECT 1 AS x FROM projects WHERE id = ? AND deleted_at IS NULL', projectId) !== undefined;
   }
 
-  private know(folder: FolderRow): void {
+  private know(folder: StoreTarget): void {
     this.s.db.run(
       `INSERT INTO project_copy_folders (folder_id, of_project, folder, real_folder, own_tag) VALUES (?, ?, ?, ?, ?)
        ON CONFLICT (folder_id) DO UPDATE SET folder = excluded.folder, real_folder = excluded.real_folder, own_tag = excluded.own_tag
@@ -666,7 +721,7 @@ export class ProjectCopies {
   }
 
   /** Dernier événement du projet qui va dans une copie. */
-  private headOf(projectId: string): string {
+  headOf(projectId: string): string {
     let before = Number.MAX_SAFE_INTEGER;
     for (;;) {
       const events = this.s.db.all<{ id: string; seq: number; action: string; entity_kind: string }>(`SELECT id, seq, action, entity_kind FROM events WHERE project_id = ? AND seq < ? AND ${liveEvent(this.s.db, 'events')} ORDER BY seq DESC LIMIT 20`, projectId, before);
