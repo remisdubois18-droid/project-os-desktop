@@ -5,7 +5,7 @@
  */
 import { existsSync, lstatSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import type { BackupOperationKind, BackupProgress } from '../../../core/contracts/api/backup';
 import { PosError } from '../../../core/contracts/errors';
 import { removeTreeSync } from '../../util/files';
@@ -149,9 +149,25 @@ interface Marker {
   kind: string;
 }
 
+/**
+ * Dossiers temporaires créés par ce programme : `true` tant que l'opération s'en sert. Un dossier qui reste après elle (support retiré
+ * pendant l'écriture) porte la marque d'un programme toujours en marche : sans cette liste, il restait jusqu'au redémarrage.
+ */
+const ownTemps = new Map<string, boolean>();
+
+/** L'opération est finie, son dossier retiré ou non : s'il reste, ou revient avec son support, la suivante le retire. */
+export const releaseTemp = (dir: string): void => void ownTemps.set(resolve(dir), false);
+
 export function writeMarker(dir: string, kind: string): void {
+  // Avant l'écriture : la marque manque si le support est retiré aussitôt.
+  ownTemps.set(resolve(dir), true);
   const m: Marker = { pid: process.pid, host: hostname(), startedAt: new Date().toISOString(), kind };
-  writeFileSync(join(dir, MARKER_FILE), JSON.stringify(m), { flag: 'wx' });
+  try {
+    writeFileSync(join(dir, MARKER_FILE), JSON.stringify(m), { flag: 'wx' });
+  } catch (e) {
+    releaseTemp(dir);
+    throw e;
+  }
 }
 
 function processAlive(pid: number): boolean {
@@ -168,7 +184,8 @@ const FOREIGN_STALE_MS = 24 * 3600 * 1000;
 
 /**
  * Supprime, dans `parent`, les dossiers temporaires `prefix*` laissés par une opération interrompue :
- * marqueur d'un processus disparu sur ce poste, marqueur d'un autre poste vieux de plus de 24 h, ou
+ * dossier de ce programme dont l'opération est finie, marqueur d'un processus disparu sur ce poste, marqueur d'un autre
+ * poste vieux de plus de 24 h, ou
  * (`legacyWithoutMarker`) dossier sans marqueur créé par une version antérieure. Retourne les dossiers supprimés.
  */
 export function cleanStaleTemps(parent: string, prefix: string, opts: { legacyWithoutMarker?: boolean } = {}): string[] {
@@ -187,7 +204,9 @@ export function cleanStaleTemps(parent: string, prefix: string, opts: { legacyWi
       if (!statSync(dir).isDirectory()) continue;
       const markerPath = join(dir, MARKER_FILE);
       let stale = false;
-      if (existsSync(markerPath)) {
+      const own = ownTemps.get(resolve(dir));
+      if (own !== undefined) stale = !own;
+      else if (existsSync(markerPath)) {
         let m: Marker | null = null;
         try {
           m = JSON.parse(readFileSync(markerPath, 'utf8')) as Marker;
@@ -195,13 +214,14 @@ export function cleanStaleTemps(parent: string, prefix: string, opts: { legacyWi
           m = null;
         }
         if (!m) stale = Date.now() - statSync(markerPath).mtimeMs > FOREIGN_STALE_MS;
-        else if (m.host === hostname()) stale = m.pid !== process.pid && !processAlive(m.pid);
+        else if (m.host === hostname()) stale = m.pid === process.pid || !processAlive(m.pid);
         else stale = Date.now() - Date.parse(m.startedAt) > FOREIGN_STALE_MS;
       } else {
         stale = !!opts.legacyWithoutMarker;
       }
       if (stale) {
         removeStale(dir);
+        ownTemps.delete(resolve(dir));
         removed.push(dir);
       }
     } catch {
