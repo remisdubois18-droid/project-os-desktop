@@ -28,6 +28,7 @@ import type { BackupFreshness, UnscheduledReminder } from '../../../core/contrac
 import type { ProjectFolderBackupReport } from '../../../core/contracts/project-folder';
 import { writePrivateFileDurable } from '../../util/files';
 import type { WorkspaceSession } from '../../workspace/session';
+import { WAITING_PROJECTS } from './last-copies';
 import { SCHEDULE_DIR } from './schedule-store';
 
 const DAY_MS = 86_400_000;
@@ -87,20 +88,29 @@ export class ReminderStore {
   }
 }
 
+/**
+ * Projets qui ont leur dossier, et ceux qui l'attendent depuis une restauration (`restored`) ; un projet à la corbeille n'est pas rappelé.
+ * `since` : choix du dossier, ou sauvegarde restaurée. Ce qui est noté avant concerne un ancien dossier.
+ */
 const folderRows = (s: WorkspaceSession) =>
-  s.db.all<{ id: string; name: string; chosenAt: string }>('SELECT p.id, p.name, f.chosen_at AS chosenAt FROM project_folders f JOIN projects p ON p.id = f.project_id ORDER BY p.name');
+  s.db.all<{ id: string; name: string; since: string; restored: number }>(
+    `SELECT p.id, p.name, f.chosen_at AS since, 0 AS restored FROM project_folders f JOIN projects p ON p.id = f.project_id WHERE p.deleted_at IS NULL
+     UNION ALL SELECT p.id, p.name, t.saved_at, 1 FROM project_folder_traces t JOIN projects p ON p.id = t.project_id WHERE p.deleted_at IS NULL AND t.project_id IN (${WAITING_PROJECTS})
+     ORDER BY 2`,
+  );
 
 /** Note, projet par projet, ce qu'une sauvegarde réussie a pris ; les projets qui n'ont plus de dossier sortent de la liste. Jamais bloquant. */
-export function noteSavedFolders(store: ReminderStore, s: WorkspaceSession, reports: readonly ProjectFolderBackupReport[] | undefined): void {
-  if (reports === undefined || s.isClosed) return;
+export function noteSavedFolders(store: ReminderStore, s: WorkspaceSession, reports: readonly ProjectFolderBackupReport[]): void {
+  if (s.isClosed) return;
   const at = s.now();
   const before = store.get(s.info.id).folders ?? {};
   const folders = Object.fromEntries(
-    folderRows(s).map(({ id }) => {
-      const report = reports.find((r) => r.projectId === id);
-      return [id, { ...before[id], ...(report === undefined ? {} : report.taken ? { savedAt: at } : { missedAt: at }) }];
+    folderRows(s).map(({ id, restored }) => {
+      const taken = reports.find((r) => r.projectId === id)?.taken ?? (restored === 1 ? true : undefined);
+      return [id, { ...before[id], ...(taken === undefined ? {} : taken ? { savedAt: at } : { missedAt: at }) }];
     }),
   );
+  if (Object.keys(folders).length + Object.keys(before).length === 0) return;
   try {
     store.set(s.info.id, { folders });
   } catch {
@@ -110,13 +120,18 @@ export function noteSavedFolders(store: ReminderStore, s: WorkspaceSession, repo
 
 /** Projets que les dernières sauvegardes ont manqués depuis plus de `threshold` jours. */
 export function lateFolders(answers: ReminderAnswers, s: WorkspaceSession, now: number, threshold: number): Pick<BackupFreshness, 'folders'> {
-  const late = folderRows(s).flatMap(({ id, name, chosenAt }) => {
+  const late = folderRows(s).flatMap(({ id, name, since: from, restored }) => {
     const known = answers.folders?.[id];
-    const saved = pastTime(known?.savedAt, now);
-    const missed = pastTime(known?.missedAt, now);
+    const start = pastTime(from, now) ?? now;
+    const after = (value: string | undefined) => {
+      const t = pastTime(value, now);
+      return t === null || t < start ? null : t;
+    };
+    const saved = after(known?.savedAt);
+    const missed = after(known?.missedAt);
     if (missed === null || (saved !== null && saved >= missed)) return [];
-    const since = now - Math.min(saved ?? pastTime(chosenAt, now) ?? now, now);
-    return since > threshold * DAY_MS ? [{ projectId: id, name, days: Math.floor(since / DAY_MS), never: saved === null }] : [];
+    const since = now - Math.min(saved ?? start, now);
+    return since > threshold * DAY_MS ? [{ projectId: id, name, days: Math.floor(since / DAY_MS), never: saved === null && restored === 0 }] : [];
   });
   return late.length === 0 ? {} : { folders: late };
 }

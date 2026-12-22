@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { readArchiveManifest } from '../../src/backend/modules/backup/archive';
+import { createArchive, readArchiveManifest } from '../../src/backend/modules/backup/archive';
 import { MARKER_FILE } from '../../src/backend/modules/backup/operation';
 import { runScheduleTick } from '../../src/backend/modules/backup/schedule';
 import { BACKUP_FOLDER_LIMIT } from '../../src/backend/modules/projectfolder/backup';
@@ -57,15 +57,35 @@ describe('contenu identique écrit une seule fois', () => {
     expect(await t.app.call('backup.verifyFiles')).toMatchObject({ problems: 0 });
   });
 
-  it('un renvoi abîmé dans le contenu commun est refusé en entier, à la vérification comme à la restauration', async () => {
-    const info = await backup();
-    const bytes = readFileSync(info.path);
-    bytes[Math.floor(bytes.length / 2)]! ^= 0xff;
-    writeFileSync(info.path, bytes);
-    await expect(t.app.call('backup.inspect', { path: info.path, password: PASSWORD })).rejects.toThrow();
+  it('contenu commun abîmé : la sauvegarde est refusée en entier, à la vérification comme à la restauration', async () => {
+    const mark = 'contenu commun à deux cartes '.repeat(40);
+    const annex = t.source('annexe.txt', randomBytes(64 * 1024).toString('hex') + mark);
+    for (const itemId of [t.gym.task, t.school.task]) await t.app.call('cardfile.add', { itemId, sourcePath: annex });
+    // Sans mot de passe (copie interne) : l'octet changé touche le contenu lui-même, pas l'enveloppe chiffrée.
+    const path = join(t.dest, 'copie.zip');
+    await t.app.call('backup.create', { destination: path });
+    const entries = (await readArchiveManifest(path)).entries;
+    const shared = entries.find((e) => e.sameAs !== undefined && e.size > 100_000)!;
+    const bytes = readFileSync(path);
+    const at = bytes.indexOf(Buffer.from(shared.sameAs!)) + Buffer.byteLength(shared.sameAs!) + 5000;
+    bytes[at]! ^= 0xff;
+    writeFileSync(path, bytes);
+    await expect(t.app.call('backup.inspect', { path })).rejects.toThrow();
     const directory = join(t.env.workspacesDir, 'abîmé');
-    await expect(restore('copie.posbackup', directory)).rejects.toThrow();
+    await expect(t.app.call('backup.restore', { path, directory })).rejects.toThrow();
     expect(existsSync(directory)).toBe(false);
+  });
+
+  it('copie de sécurité d’avant une mise à jour : toujours en version 1, pour l’application précédente', async () => {
+    for (const itemId of [t.gym.task, t.school.task]) await t.app.call('cardfile.add', { itemId, sourcePath: t.source('annexe.txt', 'même contenu') });
+    const s = t.app.requireSession();
+    const input = { db: s.db, directory: s.info.directory, appVersion: '0', createdBy: null };
+    for (const [reason, version] of [['manual', 2], ['before-migration', 1]] as const) {
+      const destination = join(t.dest, `${reason}.zip`);
+      await createArchive({ ...input, destination, reason });
+      const m = await readArchiveManifest(destination);
+      expect([reason, m.formatVersion, m.entries.some((e) => e.sameAs !== undefined)]).toEqual([reason, version, version === 2]);
+    }
   });
 
   it('pièce endommagée : remplacée depuis une sauvegarde où elle n’est qu’un renvoi', async () => {
@@ -139,7 +159,7 @@ describe('dossier lent ou muet', () => {
     expect((await manifest()).entries.filter((e) => e.path.startsWith('files/')).length).toBeGreaterThan(2);
   });
 
-  it('muet : l’application répond, l’annulation et la fermeture n’attendent pas', async () => {
+  it.each(['annulation', 'fermeture'] as const)('muet : l’application répond, et l’%s n’attend pas', async (how) => {
     const before = works();
     writeFileSync(join(t.folder, 'Documents', readdirSync(join(t.folder, 'Documents'))[0]!), 'modifié dans le dossier');
     let release = () => undefined as void;
@@ -157,11 +177,18 @@ describe('dossier lent ou muet', () => {
     expect(await t.app.call('backup.progress')).toMatchObject({ phase: 'Lecture du dossier du projet « École »' });
     expect(await t.app.call('projects.list', {})).toHaveLength(2);
     const started = Date.now();
-    await t.app.call('backup.cancel');
+    await t.app.call(how === 'annulation' ? 'backup.cancel' : 'workspace.close', {});
     await expect(running).rejects.toMatchObject({ code: 'CANCELLED' });
+    // Le dossier est toujours muet : l'opération est finie, une autre peut commencer.
     expect(Date.now() - started).toBeLessThan(2000);
-    await t.app.call('workspace.close', {});
-    expect(Date.now() - started).toBeLessThan(4000);
+    expect(await t.app.call('backup.progress')).toBeNull();
+    if (how === 'annulation') {
+      // Une autre sauvegarde démarre : le relevé abandonné reste abandonné.
+      delete COPY_HOOKS.step;
+      expect(await backup('suivante.posbackup')).toMatchObject({ projectFolders: [{ name: 'École', taken: true }] });
+      rmSync(join(t.dest, 'suivante.posbackup'));
+      await t.app.call('workspace.close', {});
+    }
     release();
     // Le relevé abandonné s'arrête et retire ses copies de travail.
     await expect.poll(works).toEqual(before);

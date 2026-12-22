@@ -73,15 +73,13 @@ const rhythmSchema = z.discriminatedUnion('kind', [
 ]);
 export type ScheduleRhythm = z.infer<typeof rhythmSchema>;
 
-/** Fichiers nommés un par un, au plus ; au-delà, seulement qu'il en manque beaucoup. */
-export const ABSENT_FILES_MAX = 200;
 /**
- * Fichiers d'un projet absents d'une sauvegarde (D-485) : tous (dossier injoignable), certains, désignés par une empreinte (`last-copies.ts`),
- * ou beaucoup. `why` : raison prête à montrer, gardée pour la dernière sauvegarde seulement.
+ * Fichiers d'un projet absents d'une sauvegarde (D-485) : tous (dossier injoignable), ou certains, désignés par une empreinte
+ * (`last-copies.ts`). `why` : raison prête à montrer, gardée pour la dernière sauvegarde seulement.
  */
 const absentFilesSchema = z.strictObject({
   projectId: z.string().min(1).max(64),
-  files: z.union([z.literal('all'), z.literal('many'), z.array(z.string().regex(/^[0-9a-f]{16}$/)).min(1).max(ABSENT_FILES_MAX)]),
+  files: z.union([z.literal('all'), z.array(z.string().regex(/^[0-9a-f]{16}$/)).min(1)]),
   why: z.string().min(1).max(500).optional(),
 });
 export type AbsentFiles = z.infer<typeof absentFilesSchema>;
