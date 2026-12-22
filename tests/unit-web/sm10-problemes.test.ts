@@ -137,7 +137,10 @@ describe('garde de fermeture : rien d’autre qu’une notification et une répo
     }
   });
   it('le préchargement n’ajoute qu’un envoi booléen et une écoute sans donnée', () => {
-    expect(preloadSource.match(/ipcRenderer\.send\(/g)?.length).toBe(1);
+    // SAP-01 (course du 22/12/2026) : un second envoi, sans donnée, dit « écritures en attente terminées ».
+    expect(preloadSource.match(/ipcRenderer\.send\(/g)?.length).toBe(2);
+    expect(preloadSource).toMatch(/ipcRenderer\.send\(FLUSH_DONE_CHANNEL\)\)/);
+    expect(preloadSource).toMatch(/ipcRenderer\.on\(FLUSH_REQUEST_CHANNEL, \(\) =>/);
     expect(preloadSource).toMatch(/exposeInMainWorld\('projectOsClose'/);
     expect(preloadSource.match(/exposeInMainWorld\(/g)?.length).toBe(2);
     // L'objet d'événement d'Electron n'est jamais transmis à l'écran.
@@ -150,7 +153,10 @@ describe('garde de fermeture : rien d’autre qu’une notification et une répo
     expect(mainSource).toMatch(/function requestQuit\(\): void \{\s*if \(!mainWindow \|\| mainWindow\.isDestroyed\(\)\) \{\s*app\.quit\(\);[\s\S]*?quitRequested = true;[\s\S]*?mainWindow\.close\(\);/);
     expect(mainSource).not.toMatch(/role: 'quit'/);
     expect(mainSource).toMatch(/app\.on\('before-quit', \(\) => \{\s*appQuitting = true;/);
-    expect(mainSource).toMatch(/if \(closeConfirmed \|\| appQuitting\) return;/);
+    // Fermeture sans question ; seules les écritures en attente de l'écran sont attendues (SAP-01, au plus 3 s), puis `return`.
+    // Retenir la fenêtre annule un arrêt en cours : la reprise redemande l'arrêt (relecture indépendante).
+    expect(mainSource).toMatch(/closeFlush\.intercept\(\(\) => \(appQuitting \? app\.quit\(\) : mainWindow\?\.close\(\)\)\)/);
+    expect(mainSource).toMatch(/if \(closeConfirmed \|\| appQuitting\) \{\s*(?:\/\/[^\n]*\s*)*if \([^\n]*closeFlush\.intercept\([^\n]*\) e\.preventDefault\(\);\s*return;\s*\}/);
   });
   it('le processus principal ne retient que la réponse d’un expéditeur de confiance et booléenne', () => {
     expect(mainSource).toMatch(/ipcMain\.on\(CLOSE_ANSWER_CHANNEL/);
