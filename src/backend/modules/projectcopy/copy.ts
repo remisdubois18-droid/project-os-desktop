@@ -61,6 +61,8 @@ export async function buildProjectCopy(input: CopyInput, limits: ProjectFileLimi
   const signing = { kind: 'sign' as const, signer, domain: projectCopySignatureDomain(ring.folderId) };
   let made: FlowedProjectFile | null = null;
   for (let attempt = 1; made === null; attempt++) {
+    // Une opération en plusieurs étapes peut encore être annulée : rien de ce qu'elle écrit ne se lit avant sa fin.
+    for (; session.inBatch && !session.isClosed; input.check?.()) await new Promise((done) => setTimeout(done, 50));
     try {
       made = await flowProjectFile({ session, modules: input.modules, profile: input.profile, projectId, signing, ...(input.check ? { check: input.check } : {}) }, limits);
     } catch (e) {

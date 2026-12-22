@@ -11,10 +11,12 @@ import { copyFile, link, open, opendir, rename, unlink } from 'node:fs/promises'
 import { join } from 'node:path';
 import { isTransientFsError } from '../../../core/backup/errors';
 import { PosError } from '../../../core/contracts/errors';
+import { parseProjectCopyName } from '../../../core/contracts/project-copy';
 import { PROJECT_FOLDER_DIRS, type ProjectFolderCause } from '../../../core/contracts/project-folder';
+import { TEMP_SUFFIX } from '../../util/files';
 import type { FolderAccess, FolderRow } from '../projectfolder/access';
 import { contentOf, COPY_HOOKS, openFile, within } from '../projectfolder/files-io';
-import { codeOf, ensureDir, isAbsent, readSmall, temporaryIn } from '../projectfolder/marker';
+import { codeOf, ensureDir, isAbsent, lstatOrNull, readSmall, temporaryIn } from '../projectfolder/marker';
 import { SHARED_FOLDER_RULES } from '../projectfolder/shared-folder-rules';
 
 /** Dossier où ce module peut travailler. */
@@ -23,6 +25,11 @@ export type StoreTarget = Pick<FolderRow, 'project_id' | 'folder_id' | 'folder' 
 export type Entered<T> = { value: T } | { waiting: ProjectFolderCause };
 
 const CHUNK = 1024 * 1024;
+
+/** Nom provisoire d'une copie : il porte l'empreinte du poste, qui peut ainsi retirer ce qu'un arrêt brutal a laissé, et rien d'autre. */
+const copyTemp = (name: string): string => `provisoire-${name}${TEMP_SUFFIX}`;
+export const isCopyTemp = (name: string, stationTag: string): boolean =>
+  name.endsWith(TEMP_SUFFIX) && name.startsWith('provisoire-') && parseProjectCopyName(name.slice('provisoire-'.length, -TEMP_SUFFIX.length))?.stationTag === stationTag;
 
 export interface Written {
   size: number;
@@ -99,7 +106,7 @@ export class AppDir {
     const { folder } = this.target;
     if (!(await within(ensureDir(folder, 'app')))) throw new NotNow('notAFolder');
     const path = this.path(name);
-    const temp = temporaryIn(folder);
+    const temp = parseProjectCopyName(name) ? this.path(copyTemp(name)) : temporaryIn(folder);
     this.access.requireOwned();
     await COPY_HOOKS.step?.('copy', path);
     const output = await within(open(temp, 'wx'));
@@ -131,7 +138,7 @@ export class AppDir {
 
   /**
    * Retire un fichier dont le contenu est encore celui attendu ; `null` : quel que soit son contenu (effacement demandé). `false` : absent,
-   * ou changé depuis (il est alors gardé).
+   * ou changé depuis (il est alors gardé), ou dossier : l'application n'en pose aucun ici.
    */
   async remove(name: string, sha256: string | null): Promise<boolean> {
     const path = this.path(name);
@@ -139,12 +146,20 @@ export class AppDir {
     this.access.requireOwned();
     await COPY_HOOKS.step?.('remove', path);
     try {
+      if (sha256 === null && (await within(lstatOrNull(path)))?.isDirectory()) return false;
       await within(unlink(path));
       return true;
     } catch (e) {
       if (isAbsent(e)) return false;
       throw e;
     }
+  }
+
+  /** Change de nom ce qui occupe la place d'un fichier de l'application, quoi que ce soit : lien, dossier ou fichier trop gros. */
+  async moveAside(name: string, aside: string): Promise<void> {
+    this.access.requireOwned();
+    await COPY_HOOKS.step?.('aside', this.path(name));
+    await within(rename(this.path(name), this.path(aside)));
   }
 }
 
@@ -197,6 +212,9 @@ export class ProjectStore {
     const cause = await (row?.folder_id === target.folder_id && row.folder === target.folder ? this.access.probe(row, write) : this.access.contact(target, write));
     if (cause !== null) return { waiting: cause };
     try {
+      // Un lien à la place de `.project-os` mènerait lire et retirer des fichiers ailleurs.
+      const app = await within(lstatOrNull(join(target.folder, PROJECT_FOLDER_DIRS.app)));
+      if (app !== null && !app.isDirectory()) return { waiting: 'notAFolder' };
       return { value: await work(new AppDir(this.access, target)) };
     } catch (e) {
       const waiting = causeOf(e);

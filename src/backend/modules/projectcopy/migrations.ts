@@ -76,9 +76,7 @@ export const projectcopyMigrations: Migration[] = [
           others TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(others)),
           seen TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(seen)),
           holder TEXT CHECK (holder IS NULL OR json_valid(holder)),
-          former_files INTEGER NOT NULL DEFAULT 0,
-          -- 1 : des éléments ont été effacés pour de bon ; les copies d'avant partent dès que la suivante est posée.
-          forget INTEGER NOT NULL DEFAULT 0
+          former_files INTEGER NOT NULL DEFAULT 0
         );
         CREATE INDEX idx_project_copy_folders_project ON project_copy_folders (of_project);
       `);

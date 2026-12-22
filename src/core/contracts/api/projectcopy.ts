@@ -15,8 +15,8 @@ export const projectcopyParams = {
   'projectcopy.update': project,
   /** La personne quitte ce projet : s'il a changé, sa copie part en fond. */
   'projectcopy.leave': project,
-  /** Avis lu (copie d'un autre état, copie disparue, autre passage) : plus signalé. Aucun fichier n'est touché. */
-  'projectcopy.acknowledge': project,
+  /** Avis lu : plus signalé. `others` : copies d'un autre état et autre passage ; `lost` : dernière copie disparue. Aucun fichier n'est touché. */
+  'projectcopy.acknowledge': project.extend({ what: z.enum(['others', 'lost']) }),
   /** Reprend la clé trouvée dans le dossier, plus récente que cet Espace de travail (`keyRefusal: 'ahead'`). */
   'projectcopy.adoptKey': project,
   /** Met de côté le fichier de clé étranger ou abîmé, sans le détruire, et remet le bon. */

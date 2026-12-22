@@ -14,8 +14,6 @@ import { ADOPT_LINES, CLEAR_FORMER_LINES, COPY_HELP, COPY_LEAD, COPY_TITLE, copy
 const REFRESH_MS = 5_000;
 const RUNNING_MS = 700;
 
-type Gesture = 'projectcopy.update' | 'projectcopy.acknowledge' | 'projectcopy.adoptKey' | 'projectcopy.restoreKey' | 'projectcopy.clearFormer';
-
 export function ProjectCopyPart({ projectId }: { projectId: string }) {
   const q = useQuery<ProjectCopyState>(() => call('projectcopy.state', { projectId }), [projectId], (n) => n.some((x) => x.projectId === projectId));
   const [busy, setBusy] = useState(false);
@@ -27,12 +25,12 @@ export function ProjectCopyPart({ projectId }: { projectId: string }) {
     return () => window.clearInterval(timer);
   }, [fast, reload]);
 
-  const run = async (method: Gesture) => {
+  const run = async (gesture: () => Promise<unknown>) => {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      await call(method, { projectId });
+      await gesture();
     } catch (e) {
       setError(toApiError(e));
     } finally {
@@ -41,19 +39,19 @@ export function ProjectCopyPart({ projectId }: { projectId: string }) {
     }
   };
   const clearFormer = async () => {
-    if (await askConfirm({ title: 'Retirer les anciennes copies ?', message: CLEAR_FORMER_LINES.join('\n'), confirmLabel: 'Retirer les anciennes copies', cancelLabel: 'Annuler' })) await run('projectcopy.clearFormer');
+    if (await askConfirm({ title: 'Retirer les anciennes copies ?', message: CLEAR_FORMER_LINES.join('\n'), confirmLabel: 'Retirer les anciennes copies', cancelLabel: 'Annuler' })) await run(() => call('projectcopy.clearFormer', { projectId }));
   };
 
   const settleOpener = async (action: 'adoptKey' | 'restoreKey') => {
     if (action === 'adoptKey' && !(await askConfirm({ title: 'Utiliser le fichier du dossier ?', message: ADOPT_LINES.join('\n'), confirmLabel: 'Utiliser celui du dossier', cancelLabel: 'Annuler', danger: false }))) return;
-    await run(`projectcopy.${action}`);
+    await run(() => call(`projectcopy.${action}`, { projectId }));
   };
 
   const c = q.data;
   if (!c || c.status === 'none') return <ErrorBanner error={q.error} />;
   const problem = c.keyRefusal === null ? null : OPENER_PROBLEMS[c.keyRefusal];
-  const acknowledge = (label: string) => (
-    <Button size="sm" disabled={busy} aria-label={label} onClick={() => void run('projectcopy.acknowledge')}>
+  const acknowledge = (what: 'others' | 'lost', label: string) => (
+    <Button size="sm" disabled={busy} aria-label={label} onClick={() => void run(() => call('projectcopy.acknowledge', { projectId, what }))}>
       J’ai compris
     </Button>
   );
@@ -91,18 +89,18 @@ export function ProjectCopyPart({ projectId }: { projectId: string }) {
           {othersLines(c, formatDateTime).map((line) => (
             <p key={line}>{line}</p>
           ))}
-          {acknowledge('J’ai compris : deux copies différentes')}
+          {acknowledge('others', 'J’ai compris : deux copies différentes')}
         </div>
       )}
-      {c.others.length === 0 && c.lostAt !== null && c.status === 'upToDate' && (
+      {c.lostAt !== null && (
         <div className="banner banner-info" role="status">
-          <p>{lostLine(formatDateTime(c.lostAt))}</p>
-          {acknowledge('J’ai compris : dernière copie remplacée')}
+          <p>{lostLine(formatDateTime(c.lostAt), c.status === 'upToDate')}</p>
+          {acknowledge('lost', 'J’ai compris : dernière copie disparue')}
         </div>
       )}
       {c.holder !== null && <p className="small muted">{holderLine(c.holder, formatDateTime(c.holder.at))}</p>}
       <p>
-        <Button disabled={fast} onClick={() => void run('projectcopy.update')}>
+        <Button disabled={fast} onClick={() => void run(() => call('projectcopy.update', { projectId }))}>
           {UPDATE_NOW}
         </Button>
       </p>
