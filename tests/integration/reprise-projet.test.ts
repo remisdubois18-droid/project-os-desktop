@@ -126,8 +126,10 @@ describe('ordinateur neuf', () => {
     const taken = await take(b, proof);
     expect(taken).toMatchObject({ projectId, projectName: 'Déménagement', mode: 'created', missing: [], versionsLeft: 2, unsettled: null });
     const after = rowsOf(b, projectId);
-    const travel = sql<{ id: string }>(b.app, "SELECT id FROM events WHERE action IN ('relay_taken_over')").map((e) => e.id);
-    after.events = after.events!.filter((e) => !travel.includes((JSON.parse(e) as { id: string }).id));
+    // Seules traces ajoutées : la reprise et son motif.
+    const added = after.events!.map((e) => JSON.parse(e) as { actor_name: string; action: string }).filter((e) => e.actor_name === 'Bob');
+    expect(added.map((e) => e.action).sort()).toEqual(['received', 'relay_taken_over']);
+    after.events = after.events!.filter((e) => (JSON.parse(e) as { actor_name: string }).actor_name !== 'Bob');
     expect(Object.keys(after).sort()).toEqual(Object.keys(before).sort());
     for (const table of Object.keys(before)) expect({ table, rows: after[table] }).toEqual({ table, rows: before[table] });
     expect(files()).toEqual(documents);
