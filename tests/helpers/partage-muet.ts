@@ -4,11 +4,14 @@
  * arrête les programmes, et `sharedFolders.useProgram(launchHere)` remet l'ordinaire.
  */
 import { inspect } from 'node:util';
+import type { GestureName } from '../../src/backend/shared/gestures';
 import { launchHere, type Launch } from '../../src/backend/shared/runner';
 
 export class PartageMuet {
   muet = false;
   delaiMs = 0;
+  /** Le serveur se tait à ce geste. */
+  muetA: GestureName | null = null;
   /** Gestes demandés sur ce partage, dans l'ordre. */
   readonly gestes: string[] = [];
   lances = 0;
@@ -27,6 +30,7 @@ export class PartageMuet {
       send: (m) => {
         const ici = 'do' in m && inspect(m.args, { depth: 6, maxStringLength: null }).includes(this.racine);
         if (ici) this.gestes.push(m.do);
+        if (ici && m.do === this.muetA) this.muet = true;
         if (ici && this.muet) bloque = true;
         else if (ici && this.delaiMs > 0) setTimeout(() => vrai.send(m), this.delaiMs);
         else vrai.send(m);

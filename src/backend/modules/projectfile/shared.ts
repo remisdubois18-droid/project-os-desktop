@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import type { ProjectFileDeposited } from '../../../core/contracts/api/projectfile';
 import type { Actor } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
-import { LIST_MAX_ENTRIES, PROJECT_FILES_DIR, PROJECT_FILE_EXTENSION, PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
+import { LIST_MAX_ENTRIES, PROJECT_FILES_DIR, PROJECT_FILE_EXTENSION, PROJECT_FILE_PHRASES, type ProjectFileLimits } from '../../../core/contracts/project-file';
 import { fsErrorMessage } from '../../../core/backup/errors';
 import { isProgramFile } from '../../../core/documents/program-files';
 import { isListableName, projectFileName } from '../../../core/domain/project-file';
@@ -26,7 +26,7 @@ import { makeJudge } from './judge';
 import { signingFor } from './signature';
 import type { SecretStore } from '../../app/secrets';
 import { canResume } from '../../../core/domain/project-signature';
-import { fabricateProjectFile, refusal, type Fabricated, type Limits, type RelayOfferInput } from './service';
+import { fabricateProjectFile, refusal, type Fabricated, type RelayOfferInput } from './service';
 import { openRelayOf } from './relay';
 import { newId } from '../../../core/domain/ids';
 import { relayFileName } from '../../../core/domain/project-relay';
@@ -151,7 +151,7 @@ export interface DepositInput {
 
 /** Aides internes des essais : bornes injectées et échecs simulés, jamais lus d'une variable d'environnement. */
 export interface DepositInternals {
-  limits?: Partial<Limits>;
+  limits?: Partial<ProjectFileLimits>;
   /** Plafond d'entrées examinées pour chercher un fichier identique. */
   maxEntries?: number;
   /** Appelé avec le chemin cible, juste avant l'écriture du temporaire (le dossier réservé existe alors). */

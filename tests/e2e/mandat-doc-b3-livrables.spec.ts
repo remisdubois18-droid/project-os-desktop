@@ -20,6 +20,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { agile_1_0_0 } from '../../src/core/methods/library/agile-1.0.0';
 import { services_2_2_0 } from '../../src/core/methods/library/services-2.2.0';
+import { missingMarker } from '../../src/core/documents/missing-marker';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
@@ -27,7 +28,7 @@ import { rubrique } from './helpers/espaces';
 import { creerLivrable } from './helpers/livrable';
 
 /** Marqueur d'une section « à rédiger » : il nomme la section (relecture R2). */
-const MARK = (slot: string) => `[Valeur absente : À rédiger — ${slot}]`;
+const MARK = (section: string) => missingMarker(`À rédiger — ${section}`);
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -92,7 +93,7 @@ async function creerEtGenerer(page: Page, label: string, modele: string) {
   await expect(editor).toHaveAttribute('data-native-mode', 'read');
   // Relecture R3 : le bandeau envoie vers « Modifier dans Project OS » de l'éditeur, le seul bouton de ce nom à l'écran (celui
   // de la barre de la page, sans effet sur l'éditeur déjà ouvert, n'est pas proposé pendant l'ouverture d'office).
-  await expect(page.locator('[data-deliverable-generated]')).toContainText('cliquez « Modifier dans Project OS » dans l’éditeur ci-dessous');
+  await expect(page.locator('[data-deliverable-generated]')).toContainText('Cliquez « Modifier dans Project OS » juste au-dessus du texte');
   await expect(page.getByTestId('document-native')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Modifier dans Project OS', exact: true })).toHaveCount(1);
   return editor;
@@ -165,12 +166,12 @@ test('note de cadrage (Services 2.2.0) : créée, éditeur ouvert d’office, se
   const editor = await creerEtGenerer(page, 'Note de cadrage', 'Note de cadrage (modèle générique)');
   await expect(editor.getByTestId('native-read')).toContainText('Note de cadrage — Messagerie fictive');
   await expect(editor.getByTestId('native-read')).toContainText('Responsable : Camille Exemple');
-  await expect(editor.getByTestId('native-read')).toContainText(MARK('contexte'));
-  await expect(editor.getByTestId('native-read')).toContainText(MARK('criteres_reussite'));
+  await expect(editor.getByTestId('native-read')).toContainText('À rédiger : contexte');
+  await expect(editor.getByTestId('native-read')).toContainText('À rédiger : critères de réussite');
   // Relecture R2 : le compte rendu nomme les sections à rédiger, à part des données vraiment manquantes.
   const toWrite = page.getByTestId('documents-to-write');
   await expect(toWrite).toContainText('13 sections à rédiger dans le document');
-  await expect(toWrite).toContainText(': contexte, besoin, objectifs, perimetre, exclusions, parties_prenantes, contraintes, hypotheses, jalons, moyens, organisation, decisions_attendues, criteres_reussite.');
+  await expect(toWrite).toContainText(': contexte, besoin, objectifs, périmètre, exclus, parties prenantes, contraintes, hypothèses, jalons envisagés, estimation des moyens, organisation, décisions attendues, critères de réussite.');
   await expect(page.locator('.documents-missing')).not.toContainText('À rédiger');
   await shot(page, 'doc-b3-cadrage-ouverte');
 
