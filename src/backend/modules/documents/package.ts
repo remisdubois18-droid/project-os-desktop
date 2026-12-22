@@ -15,6 +15,7 @@ import { attr, depthExceeds, depthMessage, elements, parseXml, rawElementsExceed
 import { readBoundedFile } from '../../util/bounded-file';
 import { removeTreeSync, writeFileAtomic } from '../../util/files';
 import { samePlace } from '../../util/place';
+import { readRefusal, rethrowSilence } from '../../util/temp-files';
 import { ZipReader, ZipWriter } from '../../util/zip';
 import { plural } from '../../../core/domain/text';
 import { sha256 } from '../../util/hash';
@@ -95,14 +96,14 @@ export function readEntries(file: string, invalid: InvalidPackage, required: str
     if (!st.isFile()) throw new PosError('VALIDATION', 'Le chemin indiqué n’est pas un fichier.', { path: file });
     size = st.size;
   } catch (e) {
-    if (PosError.is(e)) throw e;
-    throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: file });
+    throw readRefusal(e, file);
   }
   if (size > READ_TOOL_MAX_BYTES) throw readCapacityError(size);
   let zip: ZipReader;
   try {
     zip = ZipReader.open(file);
   } catch (e) {
+    rethrowSilence(e, file);
     if (PosError.is(e) && e.code === 'NOT_FOUND') throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: file });
     throw invalid(e instanceof Error ? e.message : String(e));
   }
@@ -119,6 +120,7 @@ export function readEntries(file: string, invalid: InvalidPackage, required: str
     checkNodeBudget(entries);
     return entries;
   } catch (e) {
+    rethrowSilence(e, file);
     if (PosError.is(e) && e.code === 'VALIDATION') throw e;
     throw invalid(e instanceof Error ? e.message : String(e));
   } finally {
@@ -721,7 +723,8 @@ export function packageDigests(
   let size: number;
   try {
     size = statSync(path).size;
-  } catch {
+  } catch (e) {
+    rethrowSilence(e, path);
     throw new PackageDigestRefusal('le fichier de la version est introuvable ou illisible');
   }
   if (size > limits.fileBytes) throw new PackageDigestRefusal(`le fichier dépasse ${MiB(limits.fileBytes)}, borne du relevé`);
@@ -729,6 +732,7 @@ export function packageDigests(
   try {
     zip = ZipReader.open(path);
   } catch (e) {
+    rethrowSilence(e, path);
     throw new PackageDigestRefusal(`ce n’est pas un paquet Office lisible (${PosError.is(e) ? e.message : 'archive illisible'})`);
   }
   try {
@@ -747,6 +751,7 @@ export function packageDigests(
       try {
         data = zip.read(entry);
       } catch (e) {
+        rethrowSilence(e, path);
         throw new PackageDigestRefusal(`la partie ${entry.name.slice(0, 200)} est illisible (${PosError.is(e) ? String((e.details as { detail?: unknown } | undefined)?.detail ?? e.message) : 'archive endommagée'})`);
       }
       out.push({ name: entry.name, size: data.length, digest: sha256(data) });

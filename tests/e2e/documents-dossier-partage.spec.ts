@@ -134,7 +134,7 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
     await ongletProjet(page, 'Documents', { exact: true });
     await page.getByRole('button', { name: 'Générer un document' }).click();
     await dialog.getByRole('button', { name: 'Générer' }).click();
-    await expect(dialog.getByRole('alert')).toContainText('dans le dossier des documents, qui est injoignable');
+    await expect(dialog.getByRole('alert')).toContainText(/Le dossier des documents « .* » est injoignable/);
     await expect(page.locator('.documents-row[data-item-ref="DOC-1"]')).toHaveCount(1);
     await expect(page.locator('.documents-row[data-item-ref="DOC-2"]')).toHaveCount(0); // la génération a échoué : aucun second document
     expect(docxUnder(join(wsDir, 'files', 'documents'))).toHaveLength(before);

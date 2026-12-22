@@ -13,6 +13,10 @@
  * - régler une programmation vaut réponse à la proposition (elle ne revient pas si la programmation est retirée) ;
  * - avec une programmation réglée, rien de tout cela : le rappel « Sauvegarde ancienne » de D-251 reste seul.
  *
+ * Dossiers de projet (D-485) : la sauvegarde d'un Espace de travail peut réussir sans les fichiers d'un projet dont le dossier ne répond
+ * pas. Chaque sauvegarde note donc, projet par projet, si son dossier a été pris ; un projet manqué depuis plus de 7 jours est nommé, même
+ * quand la dernière sauvegarde est récente. Avec ou sans programmation.
+ *
  * Les réponses (« Plus tard », report) sont propres au **poste**, comme la programmation : fichier `backup/rappels.json`
  * des réglages, par identifiant d'espace. Un fichier illisible n'empêche rien : il vaut « aucune réponse » (au pire le
  * rappel revient), et il est réécrit à la réponse suivante.
@@ -20,8 +24,11 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
-import type { UnscheduledReminder } from '../../../core/contracts/api/backup';
+import type { BackupFreshness, UnscheduledReminder } from '../../../core/contracts/api/backup';
+import type { ProjectFolderBackupReport } from '../../../core/contracts/project-folder';
 import { writePrivateFileDurable } from '../../util/files';
+import type { WorkspaceSession } from '../../workspace/session';
+import { WAITING_PROJECTS } from './last-copies';
 import { SCHEDULE_DIR } from './schedule-store';
 
 const DAY_MS = 86_400_000;
@@ -35,7 +42,14 @@ export const SNOOZE_DAYS = 30;
 const SLACK_MS = 10 * 60 * 1000;
 export const REMINDER_FILE = 'rappels.json';
 
-const answerSchema = z.object({ offerAnsweredAt: z.string().optional(), snoozedUntil: z.string().optional(), firstSeenAt: z.string().optional() });
+/** Dossier d'un projet : dernière sauvegarde qui l'a pris, dernière qui l'a manqué. */
+const folderSchema = z.object({ savedAt: z.string().optional(), missedAt: z.string().optional() });
+const answerSchema = z.object({
+  folders: z.record(z.string(), folderSchema).optional(),
+  offerAnsweredAt: z.string().optional(),
+  snoozedUntil: z.string().optional(),
+  firstSeenAt: z.string().optional(),
+});
 const fileSchema = z.object({ version: z.literal(1), workspaces: z.record(z.string(), z.unknown()) });
 export type ReminderAnswers = z.infer<typeof answerSchema>;
 
@@ -72,6 +86,54 @@ export class ReminderStore {
     mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
     writePrivateFileDurable(this.file, `${JSON.stringify({ version: 1, workspaces }, null, 2)}\n`);
   }
+}
+
+/**
+ * Projets qui ont leur dossier, et ceux qui l'attendent depuis une restauration (`restored`) ; un projet à la corbeille n'est pas rappelé.
+ * `since` : choix du dossier, ou sauvegarde restaurée. Ce qui est noté avant concerne un ancien dossier.
+ */
+const folderRows = (s: WorkspaceSession) =>
+  s.db.all<{ id: string; name: string; since: string; restored: number }>(
+    `SELECT p.id, p.name, f.chosen_at AS since, 0 AS restored FROM project_folders f JOIN projects p ON p.id = f.project_id WHERE p.deleted_at IS NULL
+     UNION ALL SELECT p.id, p.name, t.saved_at, 1 FROM project_folder_traces t JOIN projects p ON p.id = t.project_id WHERE p.deleted_at IS NULL AND t.project_id IN (${WAITING_PROJECTS})
+     ORDER BY 2`,
+  );
+
+/** Note, projet par projet, ce qu'une sauvegarde réussie a pris ; les projets qui n'ont plus de dossier sortent de la liste. Jamais bloquant. */
+export function noteSavedFolders(store: ReminderStore, s: WorkspaceSession, reports: readonly ProjectFolderBackupReport[]): void {
+  if (s.isClosed) return;
+  const at = s.now();
+  const before = store.get(s.info.id).folders ?? {};
+  const folders = Object.fromEntries(
+    folderRows(s).map(({ id, restored }) => {
+      const taken = reports.find((r) => r.projectId === id)?.taken ?? (restored === 1 ? true : undefined);
+      return [id, { ...before[id], ...(taken === undefined ? {} : taken ? { savedAt: at } : { missedAt: at }) }];
+    }),
+  );
+  if (Object.keys(folders).length + Object.keys(before).length === 0) return;
+  try {
+    store.set(s.info.id, { folders });
+  } catch {
+    /* réglages non inscriptibles : noté à la sauvegarde suivante */
+  }
+}
+
+/** Projets que les dernières sauvegardes ont manqués depuis plus de `threshold` jours. */
+export function lateFolders(answers: ReminderAnswers, s: WorkspaceSession, now: number, threshold: number): Pick<BackupFreshness, 'folders'> {
+  const late = folderRows(s).flatMap(({ id, name, since: from, restored }) => {
+    const known = answers.folders?.[id];
+    const start = pastTime(from, now) ?? now;
+    const after = (value: string | undefined) => {
+      const t = pastTime(value, now);
+      return t === null || t < start ? null : t;
+    };
+    const saved = after(known?.savedAt);
+    const missed = after(known?.missedAt);
+    if (missed === null || (saved !== null && saved >= missed)) return [];
+    const since = now - Math.min(saved ?? start, now);
+    return since > threshold * DAY_MS ? [{ projectId: id, name, days: Math.floor(since / DAY_MS), never: saved === null && restored === 0 }] : [];
+  });
+  return late.length === 0 ? {} : { folders: late };
 }
 
 /** Date lisible et pas au-delà de l'heure du poste (marge comprise) ; sinon `null`. */

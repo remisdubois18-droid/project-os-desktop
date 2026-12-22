@@ -72,6 +72,11 @@ signale par `INEFFECTIVE_DYNAMIC_IMPORT`).
 | `src/preload` | `core` (contrat du pont) | `electron` |
 | `src/renderer` | `core`, `renderer` | `react`, `react-dom` ; `lucide-react` dans `renderer/components/icons.tsx` seulement |
 
+**Dossiers partagés** (D-490, `docs/conception/DOSSIER_PARTAGE_ACCES.md`) : `src/backend/shared` est le chemin des accès aux dossiers rangés
+hors de l'Espace de travail. La partie locale demande un geste entier (`folders.ts`, `gestures.ts`) à un programme à part
+(`dist/main/shared-program.js`), un par emplacement, qu'elle arrête quand l'emplacement se tait. Un appel de l'écran sort de la file des
+opérations pendant cette attente (`call-place.ts`, `app/batch-gate.ts`). Les accès des documents n'y passent pas encore.
+
 Règles d'isolement pour le travail parallèle : `backend/modules/<a>` n'importe que `modules/core` et `modules/types` ;
 `renderer/features/<a>` n'importe que `features/projects`, `features/types` et le registre. Exceptions nominatives,
 chacune fixée par un contrat, fichier → fichier et pour les seuls noms permis par `import { … }` (jamais une
@@ -152,8 +157,8 @@ configuré dans le Studio ne demande aucune migration de schéma.
   exclue des sauvegardes suivantes) ; si elle échoue, l'ouverture est annulée. L'ouverture est asynchrone (écart
   EC-25) : la sauvegarde rend la main entre deux blocs, l'écran « Mise à jour de l'espace » en montre la progression
   (événement `workspace.opening`) et l'utilisateur peut l'annuler jusqu'au début des migrations, sans rien modifier.
-- **Sauvegarde** : archive `.posbackup` (ZIP standard lisible par tout outil, manifeste `project-os/backup` v1 avec
-  empreinte SHA-256 de chaque entrée, instantané `VACUUM INTO`), relue et contrôlée avant d'être conservée ;
+- **Sauvegarde** : archive `.posbackup` (ZIP standard lisible par tout outil, manifeste `project-os/backup` v1 ou v2
+  (`docs/formats/SAUVEGARDE.md`) avec empreinte SHA-256 de chaque entrée, instantané `VACUUM INTO`), relue et contrôlée avant d'être conservée ;
   **restauration** uniquement dans un dossier vide, après contrôle complet, sans jamais toucher l'espace ouvert.
 - **Verrou** : une seule instance écrit dans un espace ; un verrou orphelin (processus disparu) est repris. Un verrou
   posé par un autre poste (espace dans un dossier réseau) n'est repris qu'après une confirmation explicite qui cite ce
