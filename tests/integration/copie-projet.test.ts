@@ -15,6 +15,7 @@ import { sha256Hex } from '../../src/backend/modules/projectcopy/crypto';
 import { COPY_TIMES, ProjectCopies } from '../../src/backend/modules/projectcopy/deposit';
 import { drawProjectKey, openWithPassword, openWithRecovery, openWithWorkspace, parseKeyFile, renewProjectKey, serializeKeyFile, keyFileWithPassword, type ProjectKeyFile, type ProjectKeyring, type ProjectsKey } from '../../src/backend/modules/projectcopy/key-file';
 import { openSealedFile } from '../../src/backend/modules/projectcopy/sealed-file';
+import { dbStamp } from '../../src/backend/db/sqlite';
 import { applyProjectFile } from '../../src/backend/modules/projectfile/apply';
 import { readProjectFileBytes } from '../../src/backend/modules/projectfile/read';
 import { collectProject } from '../../src/backend/modules/projectfile/select';
@@ -671,6 +672,44 @@ describe('dossier repris par un autre Espace de travail', () => {
 });
 
 describe('mesure', () => {
+  it('index de la recherche construit pendant une copie : il ne l’arrête pas, une vraie modification si', async () => {
+    const id = await seedBigProject(a.app);
+    await attach(a.app, id, dir('Gros'));
+    await keys().ensure(id);
+    await build(a, id); // la première copie note l'empreinte de sa signature
+    const session = a.app.requireSession();
+    const { db } = session;
+    const waiting = () => db.get<{ n: number }>('SELECT COUNT(*) AS n FROM temp.search_dirty')!.n;
+    /** Index déjà construit ou non selon la vitesse du poste : tout est remis à relire, pour qu'il travaille à coup sûr pendant la copie. */
+    const refill = async () => {
+      await call(a.app, 'search.run', { query: 'introuvable' });
+      db.temporary(() => db.exec("INSERT OR IGNORE INTO temp.search_dirty (kind, source_id) SELECT 'item', id FROM main.items"));
+      expect(waiting()).toBeGreaterThanOrEqual(5000);
+      return dbStamp(db);
+    };
+    const stamp = await refill();
+    const search = call(a.app, 'search.run', { query: 'introuvable' });
+    expect((await build(a, id)).contentBytes).toBeGreaterThan(0);
+    await search;
+    expect(waiting()).toBe(0);
+    expect(dbStamp(db)).toBe(stamp);
+
+    // Même chose, mais le projet change pour de bon entre deux lots de l'index.
+    expect(await refill()).toBe(stamp);
+    const again = call(a.app, 'search.run', { query: 'introuvable' });
+    const during: number[] = [];
+    const check = () => {
+      during.push(waiting());
+      db.run('UPDATE projects SET description = ? WHERE id = ?', `Modifié ${during.length} fois`, id);
+    };
+    const copy = buildProjectCopy({ session, modules: a.app.modules, profile: a.app.profile(), secrets: a.secrets, keys: keys(), projectId: id, check });
+    await expect(copy).rejects.toMatchObject(reason('changed'));
+    await again;
+    expect(during).toHaveLength(3); // trois essais, chacun arrêté dès sa première pause
+    expect(during[0]).toBeGreaterThan(0);
+    expect(dbStamp(db)).not.toBe(stamp);
+  }, 120_000);
+
   it('5 000 éléments et 60 000 événements : durée, taille et mémoire d’une copie', async () => {
     const id = await seedBigProject(a.app);
     const big = dir('Gros');

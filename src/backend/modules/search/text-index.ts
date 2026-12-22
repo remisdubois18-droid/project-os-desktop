@@ -162,8 +162,15 @@ export class SearchTextIndex {
     return this.state === 'ready';
   }
 
-  /** Écritures de la seule base temporaire, groupées : `BEGIN` différé, aucun verrou d'écriture pris sur le fichier de l'espace. */
+  /**
+   * Écritures de la seule base temporaire, groupées : `BEGIN` différé, aucun verrou d'écriture pris sur le fichier de l'espace.
+   * Décomptées de `dbStamp` jusqu'au `COMMIT` compris (FTS5 y écrit ses segments) : préparer l'index n'est pas un changement.
+   */
   private tempWrite(fn: () => void): void {
+    this.db.temporary(() => this.writeTemp(fn));
+  }
+
+  private writeTemp(fn: () => void): void {
     if (this.db.inTransaction) throw new Error('Lot d’écritures ouvert : index non mis à jour.');
     this.db.exec('BEGIN');
     try {
@@ -212,7 +219,7 @@ export class SearchTextIndex {
     const version = this.readDataVersion();
     if (this.state === 'none' || !this.installed()) {
       try {
-        this.install();
+        this.db.temporary(() => this.install());
       } catch (e) {
         this.state = 'broken'; // FTS5 ou base temporaire indisponible : lecture directe pour toute la session
         throw e;
@@ -289,13 +296,17 @@ export class SearchTextIndex {
 
   private drop(): void {
     try {
-      for (const t of this.db.all<{ name: string }>("SELECT name FROM temp.sqlite_master WHERE type = 'trigger' AND name LIKE 'pos\\_search\\_%' ESCAPE '\\'")) {
-        this.db.exec(`DROP TRIGGER IF EXISTS temp."${t.name}"`);
-      }
-      this.db.exec('DROP TABLE IF EXISTS temp.search_fts; DROP TABLE IF EXISTS temp.search_docs; DROP TABLE IF EXISTS temp.search_dirty;');
+      this.db.temporary(() => this.dropAll());
     } catch {
       // connexion fermée : rien à retirer
     }
+  }
+
+  private dropAll(): void {
+    for (const t of this.db.all<{ name: string }>("SELECT name FROM temp.sqlite_master WHERE type = 'trigger' AND name LIKE 'pos\\_search\\_%' ESCAPE '\\'")) {
+      this.db.exec(`DROP TRIGGER IF EXISTS temp."${t.name}"`);
+    }
+    this.db.exec('DROP TABLE IF EXISTS temp.search_fts; DROP TABLE IF EXISTS temp.search_docs; DROP TABLE IF EXISTS temp.search_dirty;');
   }
 
   /** Relit une source et remplace sa ligne de l'index (retirée si la source n'existe plus ou n'a plus de texte). */
