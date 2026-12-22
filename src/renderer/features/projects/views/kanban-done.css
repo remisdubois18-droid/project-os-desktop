@@ -1,9 +1,9 @@
 @layer ecrans {
 /* Case « Terminé » (D3) : un simple repère du tableau. Couleurs par les jetons de jetons.css ; le sens est écrit (titre barré, mot « Terminée », date), jamais la couleur seule. */
 .kanban-card-done { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-bottom: 4px; }
-.kanban-done-box { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; min-width: 24px; cursor: pointer; font-size: 0.86rem; }
+.kanban-done-box { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; min-width: 24px; cursor: pointer; font-size: var(--size-small); }
 .kanban-done-box input[type='checkbox'] { width: 24px; height: 24px; min-width: 24px; margin: 0; padding: 0; flex: none; cursor: pointer; }
-.kanban-done-mark { font-weight: 600; color: var(--text); }
+.kanban-done-mark { font-weight: var(--weight-strong); color: var(--text); }
 .kanban-done-error { color: var(--danger); margin: 0; flex-basis: 100%; }
 .kanban-card[data-done='true'] .kanban-card-title { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--text-2); }
 /* Accent léger en plus des marques écrites : un liseré de réussite, sans remplacer le retard. */

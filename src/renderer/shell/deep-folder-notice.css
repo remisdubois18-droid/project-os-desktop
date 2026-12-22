@@ -6,7 +6,7 @@
   bottom: 16px;
   z-index: 30;
   max-width: min(420px, calc(100vw - 32px));
-  font-size: 0.85rem;
+  font-size: var(--size-small);
 }
 .deep-folder-chip > summary {
   display: inline-flex;

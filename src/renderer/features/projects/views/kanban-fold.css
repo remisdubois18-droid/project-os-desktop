@@ -7,12 +7,12 @@
   background: none; border: none; color: inherit; font: inherit; cursor: pointer; padding: 4px 0;
 }
 .kanban-fold-open:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
-.kanban-fold-chevron { font-weight: 700; }
+.kanban-fold-chevron { font-weight: var(--weight-strong); }
 .kanban-fold-label {
-  writing-mode: vertical-rl; font-weight: 650; max-height: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  writing-mode: vertical-rl; font-weight: var(--weight-strong); max-height: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.kanban-fold-count { background: var(--surface); border-radius: 999px; padding: 0 6px; font-size: 0.8rem; }
-.kanban-fold-limit { writing-mode: vertical-rl; font-size: 0.78rem; max-height: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kanban-fold-count { background: var(--surface); border-radius: 999px; padding: 0 6px; font-size: var(--size-small); }
+.kanban-fold-limit { writing-mode: vertical-rl; font-size: var(--size-small); max-height: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kanban-fold-help { margin: 0; }
 }
 /* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */

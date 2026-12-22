@@ -1,12 +1,12 @@
 @layer ecrans {
 /* Registre unique des décisions (D-317) : onglet du projet et rubrique de l'espace. */
-.decision-register-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-2, 8px) var(--space-3, 12px); align-items: flex-end; margin-bottom: var(--space-2, 8px); }
+.decision-register-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: flex-end; margin-bottom: var(--space-2); }
 .decision-register-toolbar .form-field { margin: 0; flex: 0 0 auto; }
 .decision-register-toolbar input[type='search'] { width: 16rem; }
 .decision-register-toolbar select { width: auto; min-width: 9rem; max-width: 16rem; }
 .decision-register-toolbar input[type='date'] { width: auto; }
 .decision-register-check { display: inline-flex; align-items: center; gap: 6px; padding-bottom: 8px; }
-.decision-register-actions { display: flex; gap: var(--space-2, 8px); margin-left: auto; padding-bottom: 2px; }
+.decision-register-actions { display: flex; gap: var(--space-2); margin-left: auto; padding-bottom: 2px; }
 .decision-register-why { max-width: 28rem; }
 .decision-register-table td { vertical-align: top; }
 }

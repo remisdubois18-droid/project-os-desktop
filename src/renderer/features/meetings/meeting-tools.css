@@ -2,15 +2,15 @@
 /* B2 de l'audit du 16/12/2026 (UX-N02, D-370) : outils de la réunion repliables sous les trois temps, liste des réunions qui
    reste en vue quand on descend dans une réunion. Feuille neuve : les feuilles antérieures gardent leurs valeurs. */
 .meetings-tools { margin-top: 18px; border-top: 1px solid var(--border); padding-top: 10px; }
-.meetings-tools > summary { cursor: pointer; font-weight: 600; padding: 4px 2px; }
+.meetings-tools > summary { cursor: pointer; font-weight: var(--weight-strong); padding: 4px 2px; }
 .meetings-tools > .meetings-panels { margin-top: 10px; }
 @media (min-width: 1101px) {
   .meetings-layout > .meetings-list { position: sticky; top: 0; max-height: calc(100vh - 120px); overflow: auto; }
 }
 /* Audit du 21/12/2026 (NOV-06, ERG-02) : blocs facultatifs de la Préparation repliés (enregistrement, dossier de séance,
    éléments du projet à proposer). L'intitulé se lit comme un titre de bloc ; le contenu garde la mise en page du bloc. */
-.meetings-fold > summary { cursor: pointer; font-weight: 600; padding: 2px 0; }
-.meetings-fold > summary .muted { font-weight: 400; }
+.meetings-fold > summary { cursor: pointer; font-weight: var(--weight-strong); padding: 2px 0; }
+.meetings-fold > summary .muted { font-weight: var(--weight-normal); }
 .meetings-fold[open] > summary { margin-bottom: 6px; }
 .meetings-fold > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .meetings-fold > summary h3 { display: inline; font-size: inherit; margin: 0; }

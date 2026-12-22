@@ -3,8 +3,8 @@
 /* Le sens est écrit dans l'en-tête (« limite atteinte », « limite dépassée ») et porté par un contour : jamais la couleur seule. */
 .kanban-col .kanban-col-header { flex-wrap: wrap; align-items: flex-start; gap: 2px 8px; }
 .kanban-col-header .count[data-limit-state] { white-space: normal; text-align: right; margin-left: auto; }
-.kanban-col-header .count[data-limit-state='reached'] { border: 2px solid var(--warning); color: var(--text); font-weight: 650; }
-.kanban-col-header .count[data-limit-state='exceeded'] { border: 2px solid var(--danger); color: var(--danger); font-weight: 700; }
+.kanban-col-header .count[data-limit-state='reached'] { border: 2px solid var(--warning); color: var(--text); font-weight: var(--weight-strong); }
+.kanban-col-header .count[data-limit-state='exceeded'] { border: 2px solid var(--danger); color: var(--danger); font-weight: var(--weight-strong); }
 .kanban-limit-line { margin: -4px 0 6px; }
 .kanban-limit-line .btn-sm { min-height: 24px; min-width: 24px; }
 .kanban-limit-form { display: grid; gap: 10px; }
@@ -16,5 +16,5 @@
 @layer apparence {
 .kanban-col .kanban-col-header { align-items: flex-start; }
 .kanban-col-header .count[data-limit-state='reached'] { color: var(--text); }
-.kanban-col-header .count[data-limit-state='exceeded'] { color: var(--danger); font-weight: 700; }
+.kanban-col-header .count[data-limit-state='exceeded'] { color: var(--danger); font-weight: var(--weight-strong); }
 }

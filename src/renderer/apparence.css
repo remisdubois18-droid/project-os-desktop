@@ -6,15 +6,15 @@
 
 /* ---------- Texte ---------- */
 :root { font-family: var(--font-ui); -webkit-font-smoothing: antialiased; font-feature-settings: 'cv11'; }
-h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; }
-.welcome-header h1 { font-size: 2rem; }
-h2 { font-weight: 650; letter-spacing: -0.01em; }
+h1 { font-size: var(--size-page); font-weight: var(--weight-strong); letter-spacing: -0.02em; }
+.welcome-header h1 { font-size: var(--size-page); }
+h2 { font-weight: var(--weight-strong); letter-spacing: -0.01em; }
 .page { padding: 28px 36px 40px; }
 .page-header { margin-bottom: 20px; align-items: center; }
 
 /* ---------- Barre du haut (cinq parties) ---------- */
 .spaces-bar { background: var(--topbar-bg); color: var(--topbar-text); border-bottom: 1px solid var(--topbar-border); padding: 8px 16px; }
-.space-tab { color: var(--topbar-muted); font-weight: 560; border-radius: 999px; padding: 7px 16px; }
+.space-tab { color: var(--topbar-muted); font-weight: var(--weight-medium); border-radius: 999px; padding: 7px 16px; }
 .space-tab:hover { background: var(--topbar-hover); color: var(--topbar-text); }
 .space-tab.active { background: var(--topbar-active); color: var(--topbar-active-text); box-shadow: none; }
 
@@ -31,17 +31,17 @@ h2 { font-weight: 650; letter-spacing: -0.01em; }
 /* ---------- Barre de gauche ---------- */
 .sidebar { border-right: 1px solid var(--sidebar-border); padding: 14px 10px; }
 .sidebar-ws { border-bottom: none; padding-bottom: 10px; }
-.sidebar-ws-label { font-size: 0.72rem; font-weight: 650; letter-spacing: 0.08em; }
-.sidebar-ws-name { font-weight: 700; }
-.sidebar-link { text-decoration: none; font-weight: 560; font-size: 0.86rem; justify-self: start; text-align: left; }
+.sidebar-ws-label { font-size: var(--size-small); font-weight: var(--weight-strong); letter-spacing: 0.08em; }
+.sidebar-ws-name { font-weight: var(--weight-strong); }
+.sidebar-link { text-decoration: none; font-weight: var(--weight-medium); font-size: var(--size-small); justify-self: start; text-align: left; }
 .sidebar-link:hover { text-decoration: underline; }
 .project-menu-head { padding-bottom: 12px; }
 .nav-item, .nav-sub { border-radius: 8px; padding-top: 7px; padding-bottom: 7px; }
-.nav-item { font-weight: 520; }
-.nav-item.active, .nav-sub.active { background: var(--sidebar-active); color: var(--sidebar-active-text); box-shadow: none; font-weight: 620; }
+.nav-item { font-weight: var(--weight-medium); }
+.nav-item.active, .nav-sub.active { background: var(--sidebar-active); color: var(--sidebar-active-text); box-shadow: none; font-weight: var(--weight-strong); }
 
 /* ---------- Boutons et champs ---------- */
-.btn { border-radius: var(--radius-btn); font-weight: 580; border-color: var(--btn-border); box-shadow: var(--btn-shadow); }
+.btn { border-radius: var(--radius-btn); font-weight: var(--weight-medium); border-color: var(--btn-border); box-shadow: var(--btn-shadow); }
 .btn:hover:not(:disabled) { border-color: var(--btn-border-hover); }
 .btn-primary { border-color: var(--primary); box-shadow: var(--btn-primary-shadow); }
 .btn-primary:hover:not(:disabled) { border-color: var(--primary-hover); }
@@ -59,19 +59,19 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { border-color
 .card, .cockpit-card, .project-card, .sheet, .timeline-scroll, .table-wrap, .opening-card, .method-choice { border-radius: var(--radius-lg); border-color: var(--card-border); box-shadow: var(--card-shadow); }
 .project-card:hover, .method-choice.selected { border-color: var(--primary); }
 .cockpit-card { padding: 18px 20px; }
-.cockpit-card h2 { font-size: 0.95rem; }
+.cockpit-card h2 { font-size: var(--size-body); }
 /* Repère d'alerte à gauche, sans bordure épaisse : un trait intérieur. */
 .cockpit-danger { border-left-width: 1px; box-shadow: var(--card-shadow), inset 3px 0 0 var(--danger); }
 .cockpit-warning { border-left-width: 1px; box-shadow: var(--card-shadow), inset 3px 0 0 var(--warning-accent); }
-.cockpit-count, .kanban-col-header .count { background: var(--surface-2); font-weight: 650; }
+.cockpit-count, .kanban-col-header .count { background: var(--surface-2); font-weight: var(--weight-strong); }
 .cockpit-danger .cockpit-count { background: var(--danger-soft); }
 .cockpit-warning .cockpit-count { background: var(--warning-soft); }
 .progress { height: 8px; border-color: transparent; }
 .progress-bar { background: var(--primary); border-radius: 999px; }
-.badge { padding: 1px 9px; font-weight: 560; font-size: 0.8rem; }
-.ref { background: var(--ref-bg); color: var(--ref-text); border-radius: 6px; padding: 1px 6px; font-size: max(0.78em, 11px); font-weight: 600; }
+.badge { padding: 1px 9px; font-weight: var(--weight-medium); font-size: var(--size-small); }
+.ref { background: var(--ref-bg); color: var(--ref-text); border-radius: 6px; padding: 1px 6px; font-size: var(--size-small); font-weight: var(--weight-strong); }
 .table-wrap .table tr > td.ref:first-child { background: inherit; }
-.table th { background: var(--surface); color: var(--muted); font-size: 0.78rem; letter-spacing: 0.03em; font-weight: 650; }
+.table th { background: var(--surface); color: var(--muted); font-size: var(--size-small); letter-spacing: 0.03em; font-weight: var(--weight-strong); }
 .table th, .table td { padding: 10px 14px; border-bottom-color: var(--line); }
 .modal { border-radius: 16px; }
 .toast { border-radius: 12px; }
@@ -84,31 +84,31 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { border-color
 .kanban { --kanban-col-min: 240px; gap: 14px; grid-auto-columns: minmax(min(var(--kanban-col-min), 100%), 1fr); }
 .kanban-col { background: var(--column-bg); border-radius: var(--radius-lg); padding: 12px; }
 .kanban-col.drop-target { background: var(--primary-soft); }
-.kanban-col-header { align-items: center; font-size: 0.9rem; }
+.kanban-col-header { align-items: center; font-size: var(--size-body); }
 .kanban-col-header .count { background: var(--surface); color: var(--text-2); }
-.kanban-col-header .btn { border-color: transparent; background: transparent; box-shadow: none; color: var(--text-2); padding: 3px 8px; font-size: 0.82rem; }
+.kanban-col-header .btn { border-color: transparent; background: transparent; box-shadow: none; color: var(--text-2); padding: 3px 8px; font-size: var(--size-small); }
 .kanban-col-header .btn:hover:not(:disabled) { background: var(--surface); }
 .kanban-cards { gap: 10px; }
 .kanban-card { position: relative; border-radius: 12px; border-color: var(--card-border); box-shadow: var(--card-shadow); padding: 12px 14px; transition: box-shadow 0.15s; }
 .kanban-card:hover { box-shadow: var(--card-shadow-hover); }
 .kanban-card.is-overdue { border-left: 1px solid var(--card-border); box-shadow: var(--card-shadow), inset 3px 0 0 var(--danger); }
-.kanban-card-title { font-weight: 620; line-height: 1.35; margin-top: 4px; }
+.kanban-card-title { font-weight: var(--weight-strong); line-height: 1.35; margin-top: 4px; }
 .kanban-card-meta { gap: 6px; margin-top: 10px; }
-.kanban-card-meta > span:not(.badge):not(.kanban-card-step):not(.prio-haute):not([class*='module-cell']) { background: var(--surface-2); border-radius: 999px; padding: 1px 8px; font-size: 0.78rem; color: var(--text-2); }
-.kanban-card-meta > .prio-haute { background: var(--danger-soft); color: var(--danger); border-radius: 999px; padding: 1px 8px; font-size: 0.78rem; }
+.kanban-card-meta > span:not(.badge):not(.kanban-card-step):not(.prio-haute):not([class*='module-cell']) { background: var(--surface-2); border-radius: 999px; padding: 1px 8px; font-size: var(--size-small); color: var(--text-2); }
+.kanban-card-meta > .prio-haute { background: var(--danger-soft); color: var(--danger); border-radius: 999px; padding: 1px 8px; font-size: var(--size-small); }
 /* Redites cachées à l'œil mais lues : le statut est celui de la colonne, la priorité « normale » ou « basse » est le cas courant. */
 .kanban-card-step, .kanban-card-meta > .prio-normale, .kanban-card-meta > .prio-basse { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* Étiquettes et Archiver : petits boutons discrets alignés à droite, sous la carte (jamais par-dessus le titre). */
 .kanban-card-labels { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: 8px; }
 .kanban-card-actions { display: flex; gap: 2px; margin-left: auto; }
-.kanban-card-actions .btn, .kanban-card-actions .link-button { border-color: transparent; box-shadow: none; background: transparent; color: var(--muted); padding: 2px 6px; font-size: 0.76rem; font-weight: 560; border-radius: 6px; }
+.kanban-card-actions .btn, .kanban-card-actions .link-button { border-color: transparent; box-shadow: none; background: transparent; color: var(--muted); padding: 2px 6px; font-size: var(--size-small); font-weight: var(--weight-medium); border-radius: 6px; }
 .kanban-card-actions .btn:hover:not(:disabled), .kanban-card-actions .link-button:hover { background: var(--surface-2); color: var(--text); text-decoration: none; }
 
 /* ---------- Planning (frise) ---------- */
 .timeline-header { background: var(--surface); }
 .timeline-row { border-bottom-color: var(--line); min-height: 40px; }
 .timeline-track { height: 40px; }
-.timeline-bar { top: 8px; height: 24px; line-height: 24px; border-radius: 8px; font-weight: 560; padding: 0 10px; }
+.timeline-bar { top: 8px; height: 24px; line-height: 24px; border-radius: 8px; font-weight: var(--weight-medium); padding: 0 10px; }
 /* Titre d'une barre de la frise (timeline-days.css) : au-dessus des hachures (positionné, peint après elles) mais sans niveau
    propre. Avec `z-index: 1`, il passait aussi au-dessus de la colonne des noms, collante au même niveau, quand la frise
    défile sous elle (contraste mesuré contre cette colonne, recette Windows du 18/12, reproduit sous Linux à 1024 px de
@@ -118,7 +118,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { border-color
 
 /* ---------- Calendrier ---------- */
 .calendar-grid { border-collapse: separate; border-spacing: 0; border: 1px solid var(--card-border); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--card-shadow); }
-.calendar-grid th { background: var(--surface); color: var(--muted); border: none; border-bottom: 1px solid var(--line); font-weight: 650; }
+.calendar-grid th { background: var(--surface); color: var(--muted); border: none; border-bottom: 1px solid var(--line); font-weight: var(--weight-strong); }
 .calendar-grid td { border: none; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .calendar-chip { border-radius: 6px; padding: 2px 6px; }
 
@@ -165,18 +165,18 @@ main.content > .page, main.content > .app-content > .page { animation: apparence
    aides longues repliées derrière un bouton (« En savoir plus », « Comment lire le planning ? »). Marges et couleurs du design gardées. ---------- */
 .page.page-project { padding-top: 18px; }
 .project-header { margin-bottom: 12px; align-items: flex-start; }
-.project-header h1 { font-size: 1.5rem; line-height: 1.25; margin: 0 0 6px; }
+.project-header h1 { font-size: var(--size-title); line-height: 1.25; margin: 0 0 6px; }
 .project-header .project-meta { gap: 6px 10px; }
 .project-header .phase-stepper { margin: 0; }
-.project-header .phase-step { padding: 2px 10px 2px 4px; gap: 6px; font-size: 0.86rem; }
-.project-header .phase-index { width: 18px; height: 18px; font-size: 0.72rem; }
-.project-header .phase-date { font-size: 0.8rem; }
+.project-header .phase-step { padding: 2px 10px 2px 4px; gap: 6px; font-size: var(--size-small); }
+.project-header .phase-index { width: 18px; height: 18px; font-size: var(--size-small); }
+.project-header .phase-date { font-size: var(--size-small); }
 
 .kanban-filter-row > .view-toolbar-inline { display: contents; }
 .kanban-filter-extra { margin-left: auto; }
 .kanban-filter-row > .kanban-mode { margin: 0; gap: 4px 16px; }
 .kanban-filter-row > .gantt-plan-bar { margin: 0; gap: 6px 12px; flex: 1 1 0; min-width: 0; }
-.gantt-help-toggle { min-height: 24px; font-size: 0.86rem; }
+.gantt-help-toggle { min-height: 24px; font-size: var(--size-small); }
 .view.gantt .pos-gantt { margin-top: 4px; }
 .kanban-filter-row > .gantt-plan-bar > p { flex-basis: auto; }
 .view .kanban-filter { margin-bottom: 10px; }
@@ -205,14 +205,14 @@ main.content > .page, main.content > .app-content > .page { animation: apparence
 .create-group .menu { max-height: calc(100vh - 220px); overflow-y: auto; }
 /* UI-N04 : cartes du Kanban compactes ; « Étiquettes » et « Archiver » restent visibles et atteignables, en petits boutons. */
 .kanban-card-labels { margin-top: 4px; gap: 4px; }
-.kanban-card-actions .btn { min-height: 0; padding: 1px 3px; font-size: 0.72rem; line-height: 1.4; }
+.kanban-card-actions .btn { min-height: 0; padding: 1px 3px; font-size: var(--size-small); line-height: 1.4; }
 .kanban-card { padding: 8px 10px; }
 .kanban-card-open { display: block; }
 .kanban-card-open .ref { display: inline-block; margin-right: 6px; vertical-align: 1px; }
 .kanban-card-title { display: inline; margin-top: 0; line-height: 1.3; }
 .kanban-card-meta { gap: 3px 4px; margin-top: 5px; }
-.kanban-card-meta > span:not(.kanban-card-step):not([class*='module-cell']) { font-size: 0.74rem; padding: 0 6px; line-height: 1.5; }
-.kanban-card-meta .badge { font-size: 0.72rem; padding: 0 6px; line-height: 1.5; }
+.kanban-card-meta > span:not(.kanban-card-step):not([class*='module-cell']) { font-size: var(--size-small); padding: 0 6px; line-height: 1.5; }
+.kanban-card-meta .badge { font-size: var(--size-small); padding: 0 6px; line-height: 1.5; }
 .kanban-cards { gap: 6px; }
 /* Pastilles et boutons de la carte sur les mêmes lignes : « Étiquettes » et « Archiver » se rangent après la dernière pastille. */
 .kanban-card { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 4px; }
@@ -223,7 +223,7 @@ main.content > .page, main.content > .app-content > .page { animation: apparence
 /* ==================== Relecture du design (D-375, D-376) ==================== */
 /* ---------- Apparence : le thème se choisit sur un aperçu, pas sur un simple bouton radio ---------- */
 .theme-choice { border: none; padding: 0; margin: 0; }
-.theme-choice > legend { font-weight: 650; font-size: 1rem; margin-bottom: 10px; padding: 0; }
+.theme-choice > legend { font-weight: var(--weight-strong); font-size: var(--size-body); margin-bottom: 10px; padding: 0; }
 .theme-cards { display: flex; flex-wrap: wrap; gap: 14px; }
 .theme-card {
   display: flex; flex-direction: column; align-items: stretch; gap: 10px; width: 200px; padding: 10px; cursor: pointer;
@@ -233,7 +233,7 @@ main.content > .page, main.content > .app-content > .page { animation: apparence
 .theme-card:hover { box-shadow: var(--card-shadow-hover); }
 .theme-card.is-chosen, .theme-card:has(input:checked) { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft), var(--card-shadow); }
 .theme-card:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
-.theme-card-label { display: flex; align-items: center; gap: 8px; font-weight: 580; }
+.theme-card-label { display: flex; align-items: center; gap: 8px; font-weight: var(--weight-medium); }
 .theme-preview { display: flex; width: 100%; height: 92px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
 .theme-preview-side { width: 28%; }
 .theme-preview-main { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 10px; }
@@ -270,10 +270,10 @@ main.content, .modal-body, .table-wrap, .timeline-scroll { scrollbar-width: thin
 .studio-gallery-cards { gap: 14px; }
 .studio-gallery-card { padding: 16px 18px; gap: 6px; transition: transform 0.15s ease-out, box-shadow 0.15s ease-out; }
 .studio-gallery-card:hover { transform: translateY(-2px); box-shadow: var(--card-shadow-hover); }
-.studio-gallery-card h3 { font-size: 1.02rem; font-weight: 650; }
-.studio-gallery-state { font-weight: 560; font-size: 0.84rem; color: var(--text-2); }
-.studio-gallery-line { font-size: 0.86rem; line-height: 1.45; color: var(--text-2); }
-.studio-gallery h2, .studio-gallery-versions h2 { font-size: 1.02rem; font-weight: 650; margin-top: 22px; }
+.studio-gallery-card h3 { font-size: var(--size-lead); font-weight: var(--weight-strong); }
+.studio-gallery-state { font-weight: var(--weight-medium); font-size: var(--size-small); color: var(--text-2); }
+.studio-gallery-line { font-size: var(--size-small); line-height: 1.45; color: var(--text-2); }
+.studio-gallery h2, .studio-gallery-versions h2 { font-size: var(--size-lead); font-weight: var(--weight-strong); margin-top: 22px; }
 .studio-gallery-menu { border-radius: 12px; border-color: var(--card-border); box-shadow: var(--shadow-pop); }
 .studio-card { padding: 14px 18px 16px; }
 @media (prefers-reduced-motion: reduce) { .studio-gallery-card { transition: none; } .studio-gallery-card:hover { transform: none; } }
@@ -292,8 +292,8 @@ main.content, .modal-body, .table-wrap, .timeline-scroll { scrollbar-width: thin
 }
 /* Indicateurs du budget : le chiffre d'abord, lisible d'un coup d'œil. */
 .finance-kpi { padding: 16px 18px; }
-.finance-kpi h2 { font-size: 0.78rem; letter-spacing: 0.03em; text-transform: uppercase; font-weight: 650; color: var(--muted); }
-.finance-kpi-value { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.01em; }
+.finance-kpi h2 { font-size: var(--size-small); letter-spacing: 0.03em; text-transform: uppercase; font-weight: var(--weight-strong); color: var(--muted); }
+.finance-kpi-value { font-size: var(--size-page); font-weight: var(--weight-strong); letter-spacing: -0.01em; }
 /* Liste des sondages : éléments de liste du nouveau design. */
 .surveys-item { border-radius: var(--radius-btn); border-color: var(--card-border); padding: 10px 12px; }
 
@@ -370,16 +370,16 @@ main.content,
 
 /* ==================== Pages à un geste principal (audit de simplicité, S4) ==================== */
 /* Portefeuille : une vue à la fois, les autres sous « Autres vues ». */
-.portfolio-view-title { font-size: 1.05rem; margin: 0; }
+.portfolio-view-title { font-size: var(--size-lead); margin: 0; }
 .portfolio-toolbar-end { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; }
 .portfolio-closed { display: inline-flex; gap: 6px; align-items: center; }
 .portfolio-views { position: relative; }
 .portfolio-views-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; list-style: none; margin: 0; padding: 6px 0; min-width: 200px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
 .portfolio-views-list[hidden] { display: none; }
 .portfolio-views-list button { display: block; width: 100%; text-align: left; padding: 6px 14px; }
-.portfolio-views-list button[aria-current='page'] { font-weight: 650; }
+.portfolio-views-list button[aria-current='page'] { font-weight: var(--weight-strong); }
 .portfolio-totals-panel { margin-top: 16px; }
-.portfolio-totals-panel > summary h2 { display: inline; font-size: 1rem; margin: 0; }
+.portfolio-totals-panel > summary h2 { display: inline; font-size: var(--size-body); margin: 0; }
 
 /* Méthodes et modèles : un bouton qui déplie les façons de créer (details > summary en forme de bouton). */
 details.studio-gallery-new, details.templates-new { margin: 0 0 16px; }
@@ -389,7 +389,7 @@ details.studio-gallery-new[open] > summary, details.templates-new[open] > summar
 /* Modèles de documents sans aucun modèle : pas de colonne de liste vide. */
 .documents-layout.documents-layout-single { grid-template-columns: minmax(0, 1fr); }
 /* Registre des décisions : la recherche visible, les filtres repliés sous « Filtrer » (D-450). */
-.decision-register-more > summary { cursor: pointer; padding: 6px 0; font-weight: 560; }
+.decision-register-more > summary { cursor: pointer; padding: 6px 0; font-weight: var(--weight-medium); }
 .decision-register-filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; margin-top: 6px; }
 /* Partage de projets : « Donner un projet… » seul en tête, les autres gestes repliés (D-450). */
 details.sharing-give { margin: 0 0 16px; }
@@ -397,9 +397,9 @@ details.sharing-give > summary { display: inline-flex; list-style: none; cursor:
 details.sharing-give > summary::-webkit-details-marker { display: none; }
 details.sharing-give[open] > summary { margin-bottom: 10px; }
 details.sharing-more { margin-top: 16px; }
-details.sharing-more > summary { cursor: pointer; padding: 6px 0; font-weight: 560; }
+details.sharing-more > summary { cursor: pointer; padding: 6px 0; font-weight: var(--weight-medium); }
 /* Connecteurs : « Nouvelle connexion » demande d'abord ce que l'on relie (D-450). */
 .connectors-new-genre { margin-bottom: 12px; }
 /* Mes jours de travail : jours non travaillés d'abord, rythme et jours travaillés quand même repliés (D-450). */
 details.workdays-more { margin-top: 12px; }
-details.workdays-more > summary { cursor: pointer; padding: 6px 0; font-weight: 560; }
+details.workdays-more > summary { cursor: pointer; padding: 6px 0; font-weight: var(--weight-medium); }

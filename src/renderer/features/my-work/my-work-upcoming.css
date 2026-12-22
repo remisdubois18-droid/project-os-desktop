@@ -2,5 +2,5 @@
 /* D-422 (UX-N11) : partie repliée « À venir (30 jours) » de « Mon travail ». Feuille neuve (garde UI-SOMBRE) ; variables de thème seules. */
 .my-work-upcoming { margin-top: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .my-work-upcoming > details { align-self: stretch; }
-.my-work-upcoming > details > summary { cursor: pointer; font-weight: 600; }
+.my-work-upcoming > details > summary { cursor: pointer; font-weight: var(--weight-strong); }
 }

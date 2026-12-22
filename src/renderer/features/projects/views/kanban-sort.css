@@ -1,6 +1,6 @@
 @layer ecrans {
 /* Tri d'une colonne (T6b) : les choix de la fenêtre. Aucune règle sur les pistes de la grille ni sur la largeur des colonnes. */
 .kanban-sort-choices { border: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.kanban-sort-choices legend { font-weight: 600; margin-bottom: 4px; }
+.kanban-sort-choices legend { font-weight: var(--weight-strong); margin-bottom: 4px; }
 .kanban-sort-choice { display: flex; align-items: center; gap: 6px; }
 }

@@ -26,7 +26,7 @@
 .card-files h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .card-files-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
 .card-file { padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); display: grid; gap: 2px; }
-.card-file-name { font-weight: 600; overflow-wrap: anywhere; }
+.card-file-name { font-weight: var(--weight-strong); overflow-wrap: anywhere; }
 .card-file-state { color: var(--danger); }
 .card-file-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .card-file-actions .btn-sm { min-height: 24px; min-width: 24px; }

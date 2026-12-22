@@ -4,7 +4,7 @@
 .send-mail input[type='text'], .send-mail input:not([type]), .send-mail select { width: 100%; font: inherit; }
 .send-mail-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .send-mail-check { display: flex; gap: 6px; align-items: baseline; }
-.send-mail-block { border-left: 4px solid var(--warning, #b45309); padding: 4px 8px; margin: 0; }
+.send-mail-block { border-left: 4px solid var(--warning); padding: 4px 8px; margin: 0; }
 .send-mail-preview { display: grid; gap: 6px; }
 .send-mail-preview pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 24rem; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); padding: 8px; }
 .send-mail-readable pre { max-height: 16rem; }
@@ -14,5 +14,5 @@
 .send-mail-phrase-settings textarea { width: 100%; font: inherit; }
 .send-mail-phrase-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--border); border-radius: var(--radius); padding: 8px; }
 /* Version reçue pendant une modification (BAO-9, R-2, relance 1, m4) : le brouillon est gardé. */
-.send-mail-phrase-newer { border-left: 4px solid var(--info, #2563eb); padding: 4px 8px; margin: 0; }
+.send-mail-phrase-newer { border-left: 4px solid var(--info); padding: 4px 8px; margin: 0; }
 }

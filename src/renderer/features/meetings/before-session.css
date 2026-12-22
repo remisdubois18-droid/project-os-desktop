@@ -16,6 +16,6 @@
 /* Notes privées de l'animateur (RD-2g, D-299) : zone à part, bordure pointillée, distincte des notes du compte rendu. */
 .meetings-private { display: grid; gap: 4px; margin-top: 8px; padding: 8px 10px; border: 1px dashed var(--border-strong); border-radius: var(--radius); background: var(--surface-2); }
 .meetings-private p { margin: 0; }
-.meetings-private-label { font-weight: 600; }
+.meetings-private-label { font-weight: var(--weight-strong); }
 .meetings-private textarea { width: 100%; }
 }

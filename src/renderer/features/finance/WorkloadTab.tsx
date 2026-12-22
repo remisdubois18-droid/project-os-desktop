@@ -118,7 +118,7 @@ function Grid({ w, writable }: { w: WorkloadSummary; writable: boolean }) {
                     {r.overloadedPeriods > 0 && <span className="finance-flag finance-flag-danger">Surcharge</span>}
                     {/* Origine des jours de travail comptés (CAL-g, D-136 Q1) : le serveur compte, l'écran le dit. */}
                     {r.days && (
-                      <span className="finance-days muted small" data-finance="jours-ressource" style={{ display: 'block', fontWeight: 'normal' }}>
+                      <span className="finance-days muted small" data-finance="jours-ressource" style={{ display: 'block', fontWeight: 'var(--weight-normal)' }}>
                         {workloadDaysLabel(r.days)}
                       </span>
                     )}

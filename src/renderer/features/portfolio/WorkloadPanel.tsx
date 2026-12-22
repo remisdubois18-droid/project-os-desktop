@@ -149,14 +149,14 @@ function GroupTable({
                   {r.resource !== null && warned.has(r.resource) && <span className="portfolio-flag portfolio-flag-warning">écriture voisine</span>}
                   {/* Origine des jours de travail comptés (CAL-g, D-136 Q1) : le serveur compte, l'écran le dit. */}
                   {r.days && (
-                    <span className="portfolio-days muted small" data-portfolio="jours-ressource" style={{ display: 'block', fontWeight: 'normal' }}>
+                    <span className="portfolio-days muted small" data-portfolio="jours-ressource" style={{ display: 'block', fontWeight: 'var(--weight-normal)' }}>
                       {workloadDaysLabel(r.days)}
                     </span>
                   )}
                   {/* Mandat D-288, tranche l4-1 (EXT-C-a) : disponible de la période du jour et, à part, reste en retard à replanifier.
                       Ligne « Sans ressource » : capacité sans objet, donc aucune phrase de disponible ; seul le retard est dit. */}
                   {r.current && (
-                    <span data-portfolio="dette" style={{ display: 'block', fontWeight: 'normal' }}>
+                    <span data-portfolio="dette" style={{ display: 'block', fontWeight: 'var(--weight-normal)' }}>
                       {r.resource !== null && (
                         <span data-portfolio="disponible-courant" style={{ display: 'block' }}>
                           {currentPeriodText(r.current, g.unit, period)}

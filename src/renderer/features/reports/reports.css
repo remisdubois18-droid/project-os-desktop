@@ -3,24 +3,24 @@
    La météo est toujours dite par un symbole et un mot ; la couleur n'est qu'un repère en plus. */
 .reports-tab { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .reports-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
-.reports-toolbar h2 { font-size: 1.1rem; margin: 0; }
+.reports-toolbar h2 { font-size: var(--size-lead); margin: 0; }
 .reports-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .report-form { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); display: grid; gap: 8px; }
 .report-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .report-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .weather-note { white-space: pre-wrap; margin: 6px 0; color: var(--text); }
 .weather-choice { border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 10px; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; }
-.weather-choice legend { font-weight: 600; color: var(--text-2); padding: 0 4px; }
+.weather-choice legend { font-weight: var(--weight-strong); color: var(--text-2); padding: 0 4px; }
 .weather-option { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--text); }
-.weather-tag { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); }
+.weather-tag { display: inline-flex; align-items: center; gap: 4px; font-weight: var(--weight-strong); padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); }
 .weather-tag.weather-good { background: var(--success-soft); color: var(--success); border-color: var(--success-border); }
 .weather-tag.weather-watch { background: var(--warning-soft); color: var(--warning-text); border-color: var(--warning-border); }
 .weather-tag.weather-bad { background: var(--danger-soft); color: var(--danger-text); border-color: var(--danger-border); }
-.weather-current { font-size: 1.1rem; margin: 4px 0; }
+.weather-current { font-size: var(--size-lead); margin: 4px 0; }
 .weather-card { display: grid; gap: 2px; }
 /* Tranche l3-4b : fenêtre « Diffuser… », éditions diffusées et pièces ajoutées après le point. */
 .report-diffuse { display: grid; gap: 8px; }
 .report-diffuse-kinds { border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 10px; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; }
-.report-diffuse-kinds legend { font-weight: 600; color: var(--text-2); padding: 0 4px; }
+.report-diffuse-kinds legend { font-weight: var(--weight-strong); color: var(--text-2); padding: 0 4px; }
 [data-report-editions] li, [data-report-added-pieces] li { overflow-wrap: anywhere; }
 }

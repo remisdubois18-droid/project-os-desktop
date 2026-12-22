@@ -7,6 +7,6 @@
 .welcome-more[open] > summary::before { content: '▾'; }
 .welcome-more > summary > h2 { margin: 0; grid-row: 1; grid-column: 2; }
 .welcome-more > summary > .welcome-more-hint { grid-row: 2; grid-column: 2; }
-.welcome-more > summary:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+.welcome-more > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .welcome-more[open] > summary { margin-bottom: 8px; }
 }

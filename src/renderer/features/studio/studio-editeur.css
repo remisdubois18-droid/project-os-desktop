@@ -20,7 +20,7 @@
 }
 /* ERG-01 : bascule visible « Vue simple | Réglages avancés » de l'éditeur (elle remplace deux replis imbriqués). */
 .studio-mode { display: flex; flex-wrap: wrap; align-items: center; margin: 0 0 14px; }
-.studio-mode-button { position: relative; background: var(--surface); border: 1px solid var(--border-strong); padding: 7px 16px; font: inherit; font-weight: 600; color: var(--text-2); cursor: pointer; }
+.studio-mode-button { position: relative; background: var(--surface); border: 1px solid var(--border-strong); padding: 7px 16px; font: inherit; font-weight: var(--weight-strong); color: var(--text-2); cursor: pointer; }
 .studio-mode-button:first-of-type { border-radius: 8px 0 0 8px; }
 .studio-mode-button + .studio-mode-button { margin-left: -1px; border-radius: 0 8px 8px 0; }
 .studio-mode-button:hover { background: var(--surface-2); color: var(--text); }
@@ -29,7 +29,7 @@
 .studio-mode-hint { margin-left: 12px; }
 /* NOV-14 : « Ce que vous pouvez adapter », sous le panneau de l'étape. */
 .studio-adapt { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px 12px; margin: 0 0 12px; }
-.studio-adapt h2 { margin: 0 0 4px; font-size: 1.05rem; }
+.studio-adapt h2 { margin: 0 0 4px; font-size: var(--size-lead); }
 .studio-adapt > p { margin: 0; }
 .studio-adapt-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 8px 14px; }
 .studio-adapt-list > li { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
@@ -47,11 +47,11 @@
 .studio-field-refusal:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* ERG-01 : liste à gauche, une seule fiche à droite (étapes, vues). */
 .studio-detail { min-width: 0; }
-.studio-detail-title { margin: 0 0 8px; font-size: 1.05rem; }
+.studio-detail-title { margin: 0 0 8px; font-size: var(--size-lead); }
 .studio-side-common { padding-top: 8px; border-top: 1px solid var(--border); }
 .studio-side > p { margin: 0; }
 /* STU-07 : avertissement sous un champ (deux étapes de même nom). */
-.studio-label .hint.studio-hint-warning { color: var(--warning-text); font-weight: 560; }
+.studio-label .hint.studio-hint-warning { color: var(--warning-text); font-weight: var(--weight-medium); }
 /* ERG-20 : nom et couleur de l'étape sur une même ligne. */
 .studio-step-identity { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-end; margin-bottom: 4px; }
 .studio-step-name { flex: 1 1 280px; }

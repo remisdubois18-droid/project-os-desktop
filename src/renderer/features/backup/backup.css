@@ -15,7 +15,7 @@
 .backup-card h2,
 .backup-autos h2,
 .backup-result h2 {
-  font-size: 1rem;
+  font-size: var(--size-body);
   margin: 0;
 }
 .backup-card p {
@@ -27,7 +27,7 @@
 }
 .backup-path {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.86rem;
+  font-size: var(--size-small);
   word-break: break-all;
 }
 .backup-facts {
@@ -37,7 +37,7 @@
   margin: 8px 0;
 }
 .backup-facts dt {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .backup-facts dd {
   margin: 0;
@@ -46,7 +46,7 @@
   list-style: none;
   padding: 0;
   margin: 8px 0;
-  font-size: 0.9rem;
+  font-size: var(--size-small);
 }
 .backup-restore-check {
   margin: 8px 0 16px;
@@ -70,12 +70,12 @@
   gap: 8px;
 }
 .backup-restore-mode legend {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   padding: 0 4px;
 }
 .backup-restore-mode .hint {
   color: var(--muted);
-  font-size: 0.86rem;
+  font-size: var(--size-small);
   margin: 0;
 }
 .backup-restore-radios {
@@ -125,7 +125,7 @@
   margin: 16px 0;
 }
 .backup-schedule h2 {
-  font-size: 1rem;
+  font-size: var(--size-body);
   margin: 0 0 4px;
 }
 .backup-schedule-form {

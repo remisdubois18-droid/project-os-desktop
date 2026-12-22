@@ -13,15 +13,15 @@
 .whiteboard-tools .btn[aria-pressed='true'] {
   background: var(--primary-soft);
   border-color: var(--focus);
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .whiteboard-plan__line {
   display: block;
   padding-left: 14px;
-  font-weight: 400;
+  font-weight: var(--weight-normal);
 }
 }
 /* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
 @layer apparence {
-.whiteboard-tools .btn[aria-pressed='true'] { border-color: var(--focus); font-weight: 600; }
+.whiteboard-tools .btn[aria-pressed='true'] { border-color: var(--focus); font-weight: var(--weight-strong); }
 }

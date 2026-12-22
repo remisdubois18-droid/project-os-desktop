@@ -8,7 +8,7 @@
 .rich-editor-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .rich-editor-zone[data-invalid='true'] .rich-editor-input { border-color: var(--danger); }
 .rich-editor-input p { margin: 0 0 8px; }
-.rich-editor-input h3 { margin: 0 0 6px; font-size: 1.05em; }
+.rich-editor-input h3 { margin: 0 0 6px; font-size: var(--size-lead); }
 .rich-editor-input ul, .rich-editor-input ol { margin: 0 0 8px; padding-left: 22px; }
 .rich-editor-input > :last-child { margin-bottom: 0; }
 .rich-editor-u { text-decoration: underline; }

@@ -8,11 +8,11 @@
  */
 .pos-gantt {
   --wx-font-family: inherit;
-  --wx-font-size: 13px;
-  --wx-font-size-sm: 12px;
-  --wx-font-weight: 400;
-  --wx-font-weight-md: 600;
-  --wx-header-font-weight: 600;
+  --wx-font-size: var(--size-body);
+  --wx-font-size-sm: var(--size-small);
+  --wx-font-weight: var(--weight-normal);
+  --wx-font-weight-md: var(--weight-strong);
+  --wx-header-font-weight: var(--weight-strong);
   --wx-line-height-sm: 16px;
   --wx-color-font: var(--text);
   --wx-color-font-alt: var(--text-2);
@@ -29,16 +29,16 @@
   --wx-icon-color: var(--text-2);
   --wx-icon-size: 16px;
   --wx-scrollbar-width: 12px;
-  --wx-timescale-font: 600 12px/16px inherit;
+  --wx-timescale-font: var(--weight-strong) var(--size-small)/16px var(--font-ui);
   --wx-timescale-font-color: var(--text-2);
   --wx-timescale-border: 1px solid var(--border);
   --wx-timescale-shadow: none;
   --wx-gantt-border: 1px solid var(--border);
   --wx-gantt-border-color: var(--border);
-  --wx-gantt-bar-font: 500 12px/18px inherit;
+  --wx-gantt-bar-font: var(--weight-medium) var(--size-small)/18px var(--font-ui);
   --wx-gantt-bar-shadow: none;
   --wx-gantt-bar-border-radius: 4px;
-  --wx-gantt-task-color: var(--timeline-todo, var(--primary));
+  --wx-gantt-task-color: var(--timeline-todo);
   --wx-gantt-task-fill-color: var(--primary);
   --wx-gantt-task-border-color: var(--primary);
   --wx-gantt-task-border: 1px solid var(--primary);
@@ -58,7 +58,7 @@
   --wx-gantt-holiday-background: var(--row-weekend);
   --wx-gantt-holiday-color: var(--muted);
   --wx-gantt-icon-color: var(--text-2);
-  --wx-gantt-inactive-color: var(--timeline-cancelled, var(--muted));
+  --wx-gantt-inactive-color: var(--timeline-cancelled);
   --wx-gantt-marker-color: var(--primary);
   --wx-gantt-marker-font-color: var(--on-accent);
   --wx-gantt-progress-marker-height: 0px;
@@ -100,7 +100,7 @@
   text-overflow: ellipsis;
   padding: 0 var(--space-1);
   color: var(--on-accent);
-  font-size: 12px;
+  font-size: var(--size-small);
   line-height: 24px;
 }
 .pos-gantt .wx-bar:has(.pos-gantt-bar.is-critical) {
@@ -109,7 +109,7 @@
   background: var(--danger);
 }
 .pos-gantt .wx-bar:has(.pos-gantt-bar.is-cancelled) {
-  background: var(--timeline-cancelled, var(--muted));
+  background: var(--timeline-cancelled);
   opacity: 0.7;
 }
 .pos-gantt .wx-bar.wx-milestone:has(.pos-gantt-bar.is-step) {
@@ -128,7 +128,7 @@
   display: inline;
   font-family: inherit;
   font-style: normal;
-  font-weight: 700;
+  font-weight: var(--weight-strong);
 }
 .pos-gantt .wx-delete-button-icon::before {
   content: '×' / 'Retirer le lien';
@@ -141,7 +141,7 @@
 }
 .gantt-table caption {
   text-align: left;
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   padding: var(--space-2) 0;
 }
 .gantt-table tr.is-critical th,
@@ -167,7 +167,7 @@
 }
 .pos-gantt .wx-bar:has(.pos-gantt-bar.is-parent) .pos-gantt-bar {
   color: var(--surface);
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   line-height: 17px;
 }
 .gantt-fold {
@@ -180,4 +180,5 @@
 }
 /* Conteneurs du composant : le contour du focus reste sur la barre ou la ligne active, pas sur tout le diagramme (réglage du composant). */
 .pos-gantt :is(.wx-layout, .wx-chart):focus-visible { outline: none; }
+.pos-gantt .wx-bar .wx-progress-marker { font-size: var(--size-small); }
 }

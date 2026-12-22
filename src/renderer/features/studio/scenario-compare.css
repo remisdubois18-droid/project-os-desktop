@@ -6,16 +6,16 @@
 .scenario-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .scenario-head h4 { margin: 0; }
 .scenario-questions { display: grid; gap: 6px; }
-.scenario-questions label { display: block; font-size: 0.9em; margin-bottom: 2px; }
+.scenario-questions label { display: block; font-size: var(--size-small); margin-bottom: 2px; }
 .scenario-questions select, .scenario-questions input { max-width: 100%; box-sizing: border-box; }
 .scenario-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .scenario-step { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; display: grid; gap: 4px; min-width: 0; }
 .scenario-step h5 { margin: 0; }
-.scenario-step h6 { margin: 4px 0 0; font-size: 0.85em; color: var(--muted, inherit); }
+.scenario-step h6 { margin: 4px 0 0; font-size: var(--size-small); color: var(--muted); }
 .scenario-step ul { margin: 0; padding-left: 18px; }
 .scenario-step li { overflow-wrap: anywhere; }
 /* Le mot (« obligatoire ») est toujours écrit ; le gras n'est qu'un renfort, jamais le seul signe. */
-.scenario-required { font-weight: 600; }
+.scenario-required { font-weight: var(--weight-strong); }
 .scenario-blockers { border-top: 1px dashed var(--border); padding-top: 4px; }
 .scenario-diffs { display: grid; gap: 8px; border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; }
 .scenario-diffs h4 { margin: 0; }

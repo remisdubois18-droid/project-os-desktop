@@ -1,9 +1,9 @@
 @layer ecrans {
 /* Module Enregistrements — classes préfixées « recordings- » (ne pas modifier styles.css). */
 .recordings .card { margin-top: 14px; display: grid; gap: 10px; }
-.recordings h2 { font-size: 1.1rem; margin: 0; }
+.recordings h2 { font-size: var(--size-lead); margin: 0; }
 .recordings-box { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; margin: 0; display: grid; gap: 8px; }
-.recordings-box legend { font-weight: 600; padding: 0 4px; }
+.recordings-box legend { font-weight: var(--weight-strong); padding: 0 4px; }
 .recordings-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .recordings-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .recordings-check { display: inline-flex; gap: 6px; align-items: flex-start; }
@@ -13,12 +13,12 @@
 .recordings-transcript { border-left: 3px solid var(--border); padding-left: 10px; display: grid; gap: 6px; }
 .recordings-text { white-space: pre-wrap; max-height: 240px; overflow: auto; background: var(--surface-2); padding: 8px; }
 .recordings-notice { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
-.recordings-notice dt { font-weight: 600; }
+.recordings-notice dt { font-weight: var(--weight-strong); }
 .recordings-notice dd { margin: 0; }
 .recordings-warning { color: var(--warning); }
 .recordings-notes { margin: 0; padding-left: 18px; }
 @media (max-width: 900px) { .recordings-row { grid-template-columns: minmax(0, 1fr); } }
-.recordings-meeting-panel h3 { margin: 0; font-size: 1rem; }
-.recordings-live { border: 2px solid var(--danger, #c0392b); border-radius: var(--radius); padding: 8px 12px; display: grid; gap: 6px; }
+.recordings-meeting-panel h3 { margin: 0; font-size: var(--size-body); }
+.recordings-live { border: 2px solid var(--danger); border-radius: var(--radius); padding: 8px 12px; display: grid; gap: 6px; }
 .recordings-live-paused { border-color: var(--border); }
 }
