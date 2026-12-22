@@ -226,7 +226,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
       e.preventDefault();
       if (s.kind === 'save') {
         const button = saveButton();
-        if (button === 'none') sayRef.current('Ctrl + S ne sert pas ici : utilisez les boutons de l’écran.');
+        if (button === 'auto') sayRef.current('Cette fiche s’enregistre toute seule.');
+        else if (button === 'none') sayRef.current('Ctrl + S ne sert pas ici : utilisez les boutons de l’écran.');
         else if (button === 'idle') sayRef.current('Rien à enregistrer pour le moment, ou il manque une information.');
         else if (button === 'several') sayRef.current('Placez d’abord le curseur dans ce que vous voulez enregistrer.');
         else button.click();
