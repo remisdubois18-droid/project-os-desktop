@@ -200,7 +200,7 @@ describe('V-08 : une saisie mise à l’abri n’est proposée qu’à son auteu
       for (const m of uiMigrations.filter((x) => x.id < 'ui.0003')) m.up(db);
       db.run("INSERT INTO ui_unsaved_copies (id, project_id, place, route, fields, created_at) VALUES ('ancienne', NULL, 'Projets', NULL, '[]', '2026-12-20T10:00:00.000Z')");
       for (const m of uiMigrations.filter((x) => x.id >= 'ui.0003')) m.up(db);
-      expect(db.get('SELECT id, place, kept_by, station_id FROM ui_unsaved_copies')).toEqual({ id: 'ancienne', place: 'Projets', kept_by: null, station_id: null });
+      expect(db.get('SELECT id, place, kept_by, station_id, about_kind, about_id FROM ui_unsaved_copies')).toEqual({ id: 'ancienne', place: 'Projets', kept_by: null, station_id: null, about_kind: null, about_id: null });
     } finally {
       db.close();
     }
@@ -219,5 +219,37 @@ describe('V-08 : une saisie mise à l’abri n’est proposée qu’à son auteu
     expect(read).toContain('Un texte non enregistré de « Testeur » cite cette personne.');
     expect(read).not.toContain(TEXTE);
     expect(JSON.stringify(await bob.call('history.list', { limit: 200 }))).not.toContain(TEXTE);
+  });
+});
+
+describe('V-13 : une saisie mise à l’abri dit à quelle fiche elle appartient', () => {
+  const about = async (app: BackendApp, ref: { kind: 'item' | 'meeting' | 'document' | 'method'; id: string } | null) => {
+    const { id } = await app.call('ui.keepUnsaved', { place: 'Salle des fêtes', route: null, projectId: null, about: ref, fields: [{ label: 'Commentaire', value: TEXTE }] });
+    return async () => (await app.call('ui.unsaved')).find((c) => c.id === id)!;
+  };
+
+  it('élément : référence et titre du moment ; supprimé, il est dit supprimé et le texte reste', async () => {
+    const { app, projectId } = await open();
+    const item = await app.call('items.create', { projectId, typeKey: 'action', title: 'Commander les chaises' });
+    const copy = await about(app, { kind: 'item', id: item.id });
+    expect((await copy()).about).toEqual({ kind: 'item', id: item.id, state: 'present', ref: item.ref, title: 'Commander les chaises', projectId });
+    const renamed = await app.call('items.update', { id: item.id, rev: item.rev, title: 'Louer les chaises' });
+    expect((await copy()).about?.title).toBe('Louer les chaises');
+    await app.call('items.delete', { id: item.id, rev: renamed.rev });
+    expect(await copy()).toMatchObject({ about: { state: 'trashed', ref: item.ref, title: 'Louer les chaises' }, fields: [{ value: TEXTE }] });
+    const lost = await about(app, { kind: 'item', id: 'inconnu' });
+    expect(await lost()).toMatchObject({ about: { state: 'gone', ref: null, title: null }, fields: [{ value: TEXTE }] });
+  });
+
+  it('réunion et brouillon de méthode : leur nom ; page sans fiche ou saisie déjà gardée : rien d’inventé', async () => {
+    const { app, projectId } = await open();
+    const meeting = (await app.call('meetings.schedule', { projectId, title: 'Comité', date: '2026-10-01' })).meeting;
+    expect((await (await about(app, { kind: 'meeting', id: meeting.id }))()).about).toMatchObject({ kind: 'meeting', state: 'present', title: 'Comité', projectId });
+    const m = app.currentSession!.db.get<{ method_key: string; version: string; name: string }>('SELECT method_key, version, name FROM method_versions LIMIT 1')!;
+    expect((await (await about(app, { kind: 'method', id: `${m.method_key}@${m.version}` }))()).about).toMatchObject({ state: 'present', ref: m.version, title: m.name });
+    expect((await (await about(app, { kind: 'method', id: `${m.method_key}@99.0.0` }))()).about).toMatchObject({ state: 'gone' });
+    expect((await (await about(app, null))()).about).toBeNull();
+    await keep(app, projectId);
+    expect((await app.call('ui.unsaved')).filter((c) => c.about === null)).toHaveLength(2);
   });
 });

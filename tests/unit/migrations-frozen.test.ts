@@ -362,6 +362,8 @@ const INTEGRATED: Record<string, string> = {
   'ui.0002_unsaved_copies': '78306fa81eb300ffe6d5d4ec79cab00906a6c6d227159cde9b41fc80efd68eb7',
   // V-08 (vérification de l'audit du 21/12/2026) : personne et poste d'une saisie mise à l'abri (ajout seul).
   'ui.0003_unsaved_author': '8f4fd8cc50e898a1511afd09e5f9ee096f70769011dd817943d0fdda2111a7f4',
+  // V-13 (même vérification) : fiche où la saisie était en cours (ajout seul).
+  'ui.0004_unsaved_about': '9eaa877fc5643d50ce00eb1b105fe704586df377384657d68b0a1601418efe73',
   // Mandat D-288, vague 9 (CH-370, rd-4g) : colonne `partial_until_ms` (ajout seul), recalée par la coordination à l'intégration.
   'recordings.0012_partial': 'd8251dea73394acba4c64580c4890c19c7c57ce6076b2e0ed599cfd9d51eccab',
   // BAO-4 (2026-11-19, D-259) : temps passés et reste à faire réestimé, deux tables propres au poste créées vides (DDL seul).

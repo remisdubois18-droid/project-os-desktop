@@ -83,6 +83,16 @@ export const uiMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'ui.0004_unsaved_about',
+    description: 'Constat V-13 (vérification de l’audit du 21/12/2026) : fiche où la saisie mise à l’abri était en cours ; vide pour les saisies déjà gardées',
+    up(db) {
+      db.exec(`
+        ALTER TABLE ui_unsaved_copies ADD COLUMN about_kind TEXT;
+        ALTER TABLE ui_unsaved_copies ADD COLUMN about_id TEXT;
+      `);
+    },
+  },
 ];
 
 export const uiModule: BackendModule = {
