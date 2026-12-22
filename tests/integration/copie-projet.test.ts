@@ -236,7 +236,10 @@ describe('fichier de clé modifié hors de l’application : refusé, dit, jamai
   });
 
   it('fichier abîmé, trop gros, ou d’un format plus récent', async () => {
-    await refusedWith(serializeKeyFile(original).slice(0, 200), 'damaged');
+    // Coupé au milieu, il n'a rien que la base n'ait déjà : c'est une pose interrompue, refaite.
+    writeFileSync(keyPath(), serializeKeyFile(original).slice(0, 200));
+    expect(await keys().ensure(projectId)).toEqual({ state: 'placed' });
+    await refusedWith(serializeKeyFile(original).slice(1, 200), 'damaged');
     await refusedWith('x'.repeat(100_000), 'damaged');
     await refusedWith(JSON.stringify({ format: 'project-os/project-key', formatVersion: 2 }), 'tooNew');
   });

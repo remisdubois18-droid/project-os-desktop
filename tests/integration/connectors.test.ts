@@ -8,7 +8,10 @@
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('node:fs', async (o) => (await import('../helpers/partage-coupe')).partageFs(await o()));
+
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { ConnectorAnalysis, SpreadsheetConfig, SyncChoices } from '../../src/core/contracts/api/connectors';
 import { unfoldIcs } from '../../src/core/connectors';
@@ -20,6 +23,7 @@ import { workbookEntries, writeExchange } from '../../src/backend/modules/connec
 import { TEMP_SUFFIX } from '../../src/backend/util/files';
 import { simpleMethod } from '../../src/core/methods/builtin/simple';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { partage, retablirPartage } from '../helpers/partage-coupe';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -72,7 +76,10 @@ beforeEach(async () => {
   file = join(env.root, 'echange', 'suivi.csv');
   mkdirSync(join(env.root, 'echange'), { recursive: true });
 });
-afterEach(() => env.cleanup());
+afterEach(() => {
+  retablirPartage();
+  env.cleanup();
+});
 
 async function connect(config: SpreadsheetConfig = CONFIG) {
   return app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'Suivi partagé', filePath: file, spreadsheet: config });
@@ -261,8 +268,8 @@ describe('tableur d’échange', () => {
     await app.call('items.update', { id: a1.id, rev: a1.rev, title: 'Recenser les besoins' });
     const a = await analyse(c.id);
     expect(a.counts).toMatchObject({ toProject: 1, toFile: 1 });
-    // Le fichier temporaire ne peut pas être créé (un dossier porte son nom) : l'écriture du fichier, en dernier, échoue.
-    mkdirSync(`${file}${TEMP_SUFFIX}`);
+    // Le fichier est ouvert par un autre programme : son remplacement, en dernier, échoue.
+    Object.assign(partage, { racine: env.root, tenu: file });
     const before = await snapshot();
     const err = await apply(c.id, a).catch((e) => e);
     expect(err).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('Rien n’a été modifié') });
@@ -276,7 +283,7 @@ describe('tableur d’échange', () => {
     expect(failed.data).toMatchObject({ summary: expect.stringContaining('échouée, rien n’a été modifié') });
     expect(syncs[0]!.fileOutcome).toBe('intact');
     // Reprise : cause levée, nouvelle analyse, application.
-    rmSync(`${file}${TEMP_SUFFIX}`, { recursive: true });
+    retablirPartage();
     const retry = await analyse(c.id);
     expect(await apply(c.id, retry)).toMatchObject({ outcome: 'applied' });
     expect(await app.call('items.get', { id: a1.id })).toMatchObject({ state: 'terminee', fields: { echeance: '2026-10-05' } });
@@ -483,7 +490,7 @@ describe('relance (C-J-5 à C-J-11)', () => {
     const c = await connect();
     await apply(c.id, await analyse(c.id));
     editSheet((rows) => [...rows, ['', 'Nouvelle', '', '', 'À faire']]);
-    mkdirSync(`${file}${TEMP_SUFFIX}`);
+    Object.assign(partage, { racine: env.root, tenu: file });
     await expect(apply(c.id, await analyse(c.id))).rejects.toMatchObject({ code: 'CONFLICT' });
     const failed = (await app.call('connectors.syncs', { connectionId: c.id }))[0]!;
     expect(failed.outcome).toBe('failed');
@@ -678,7 +685,7 @@ describe('relance 4 (CH-11, NOUVEAU-J3-1 à J3-3)', () => {
     const c = await connect();
     await apply(c.id, await analyse(c.id));
     expect(readFileSync(`${file}.part`, 'utf8')).toBe('fichier de l’utilisateur');
-    expect(existsSync(`${file}${TEMP_SUFFIX}`)).toBe(false);
+    expect(readdirSync(join(file, '..')).filter((f) => f.endsWith(TEMP_SUFFIX))).toEqual([]);
   });
 
   it('fichier d’échange protégé en écriture : refus expliqué, rien n’est modifié', async () => {

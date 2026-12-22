@@ -14,12 +14,13 @@ const COUPURES = [['franche', 'ferme'], ['muette', 'muet']] as const;
 beforeEach(async () => void (await retablir()));
 afterAll(async () => void (await relais('ouvert')));
 
-/** Coupe quand le serveur a reçu au moins `octets` du fichier provisoire (vu sur son disque). */
-async function couperPendant(temporaire: string, octets: number, commande: 'ferme' | 'muet'): Promise<boolean> {
+/** Coupe quand le serveur a reçu au moins `octets` du fichier provisoire de `nom` (vu sur son disque). */
+async function couperPendant(dossier: string, nom: string, octets: number, commande: 'ferme' | 'muet'): Promise<boolean> {
   const fin = Date.now() + 60_000;
   while (Date.now() < fin) {
     try {
-      if (statSync(temporaire).size >= octets) {
+      const provisoire = readdirSync(dossier).find((f) => f.startsWith(`${nom}.`) && f.endsWith('.project-os-tmp'));
+      if (provisoire !== undefined && statSync(join(dossier, provisoire)).size >= octets) {
         await relais(commande);
         return true;
       }
@@ -38,7 +39,7 @@ describe.each(COUPURES)('coupure %s', (nom, commande) => {
     const cible = join(d.relaye, 'etat.bin');
     await p.faire('ecrire', { cible, lettre: 'A', taille: 3 * Mo });
     const ecriture = p.demander('ecrire', { cible, lettre: 'B', taille: 400 * Mo }, PLAFOND);
-    const coupee = await couperPendant(join(d.serveur, 'etat.bin.project-os-tmp'), 1, commande);
+    const coupee = await couperPendant(d.serveur, 'etat.bin', 1, commande);
     expect(coupee).toBe(true);
     const r = await ecriture;
     const pendant = readFileSync(join(d.serveur, 'etat.bin'));
@@ -60,7 +61,7 @@ describe.each(COUPURES)('coupure %s', (nom, commande) => {
     const p = await Poste.ouvrir();
     const cible = join(d.relaye, 'projet.posprojet');
     const depot = p.demander('ecrireNouveau', { cible, lettre: 'A', taille: 400 * Mo }, PLAFOND);
-    expect(await couperPendant(join(d.serveur, 'projet.posprojet.project-os-tmp'), 1, commande)).toBe(true);
+    expect(await couperPendant(d.serveur, 'projet.posprojet', 1, commande)).toBe(true);
     const r = await depot;
     noter(`Coupure ${nom} pendant un dépôt`, 'un échec en moins de 30 s, aucun fichier sous le nom final', `${dire(r)} ; dossier : ${readdirSync(d.serveur).join(', ')}`, !r.ok && r.ms < 30_000 && !readdirSync(d.serveur).includes('projet.posprojet'));
     expect(readdirSync(d.serveur)).not.toContain('projet.posprojet');

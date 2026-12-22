@@ -28,6 +28,7 @@ import {
 } from '../../../core/contracts/project-copy';
 import { PROJECT_FOLDER_CAUSES, type ProjectFolderCause } from '../../../core/contracts/project-folder';
 import type { SecretStore } from '../../app/secrets';
+import { awayFromQueue, inBackground } from '../../shared/call-place';
 import type { WorkspaceSession } from '../../workspace/session';
 import { readOwnSigner } from '../projectfile/signature';
 import { isStationHistory, stationDataOf } from '../projectfile/station-data';
@@ -36,7 +37,7 @@ import type { BackendModule } from '../types';
 import { ownedBy, withdrawFormer } from './clear';
 import { buildProjectCopy } from './copy';
 import type { ProjectKeyring } from './key-file';
-import { LISTING_MS, type ProjectKeys } from './keys';
+import type { ProjectKeys } from './keys';
 import { isUnbelievable, rereadCopy, sealedHeaderOf, type WholeReread } from './reread';
 import { isCopyTemp, ProjectStore, type AppDir } from './store';
 
@@ -51,6 +52,8 @@ export const COPY_TIMES = {
   closeMs: 5_000,
   /** Verrouillage et mise en veille : le système n'attend pas. */
   lockMs: 2_000,
+  /** Dossier qui n'a pas répondu en ce temps à la fermeture : sa copie est remise à la prochaine ouverture. */
+  presentMs: 500,
   /** Bouton : au-delà, l'écran reprend la main et suit la copie ; un geste en plusieurs étapes attendrait sinon la fin de l'appel. */
   answerMs: 3_000,
   /** Dépôt abandonné : temps laissé pour retirer son fichier provisoire. */
@@ -214,9 +217,12 @@ export class ProjectCopies {
       .sort((a, b) => waiting(a) - waiting(b));
     if (todo.length === 0 && this.running.size === 0) return;
     this.closingUntil = until + 1_000;
+    // Un serveur muet ne retient pas la fermeture : seuls les dossiers qui répondent tout de suite ont droit à ce temps.
+    const present = await this.answering([...this.running, ...todo]);
+    if ([...this.running].some((id) => !present.has(id))) return this.current?.abort();
     const work = (async () => {
       await this.queue;
-      for (const projectId of todo) if (Date.now() < until) await this.run(projectId, false).catch(() => undefined);
+      for (const projectId of todo) if (present.has(projectId) && Date.now() < until) await this.run(projectId, false).catch(() => undefined);
     })();
     let timer: NodeJS.Timeout | undefined;
     const stop = new Promise<void>((done) => (timer = setTimeout(done, ms)));
@@ -227,9 +233,25 @@ export class ProjectCopies {
     await Promise.race([work, new Promise((done) => setTimeout(done, COPY_TIMES.tidyMs))]);
   }
 
-  /** Un seul dépôt à la fois ; le retrait des copies d'un dossier passe par la même file. */
+  /** Projets dont le dossier répond, contrôlés ensemble. */
+  private async answering(projectIds: readonly string[]): Promise<ReadonlySet<string>> {
+    const present = new Set<string>();
+    const checks = [...new Set(projectIds)].map(async (id) => {
+      const row = this.access.row(id);
+      if (row !== null && (await this.access.contact(row, false)) === null) present.add(id);
+    });
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([Promise.allSettled(checks), new Promise((done) => (timer = setTimeout(done, COPY_TIMES.presentMs)))]);
+    clearTimeout(timer);
+    return new Set(present);
+  }
+
+  /**
+   * Un seul dépôt à la fois ; le retrait des copies d'un dossier passe par la même file. Le travail n'appartient à aucun appel de l'écran,
+   * même demandé par lui : l'appel peut finir avant.
+   */
   exclusive<T>(work: () => Promise<T>): Promise<T> {
-    const run = this.queue.then(work);
+    const run = inBackground(() => this.queue.then(work));
     this.queue = run.catch(() => undefined);
     return run;
   }
@@ -339,7 +361,7 @@ export class ProjectCopies {
       }
     };
     // Une erreur laisse la ligne : si seule la réponse du serveur s'est perdue, le prochain passage retrouve le fichier et le relit.
-    const written = await dir.write(name, made.parts, { replace: false, still });
+    const written = await dir.write(name, made.parts, still);
     if (written === null) {
       if (!this.s.isClosed) await this.access.write(() => this.s.db.run('DELETE FROM project_copies WHERE file_id = ?', id));
       throw new Stopped();
@@ -420,15 +442,11 @@ export class ProjectCopies {
     const present = new Map<string, string>();
     const keyFiles: string[] = [];
     const unfinished: string[] = [];
-    const until = Date.now() + LISTING_MS;
-    let all = true;
     let former = 0;
-    for await (const name of dir.names()) {
-      check();
-      if (Date.now() > until) {
-        all = false;
-        break;
-      }
+    const listed = await dir.list();
+    check();
+    const all = !listed.more;
+    for (const name of listed.names) {
       const copy = parseProjectCopyName(name);
       if (copy) present.set(copy.fileId, name);
       const keyOf = folderIdOfKeyFile(name);
@@ -466,7 +484,7 @@ export class ProjectCopies {
     }
     let last = this.placed(folderId)[0] ?? null;
     // Taille d'un coup d'œil ; le contenu entier est relu à la pose et quand la personne le demande.
-    if (last !== null && present.has(last.file_id) && (await dir.read(last.file_name, (_parts, size) => Promise.resolve(size)).catch((e: unknown) => (isUnbelievable(e) ? null : Promise.reject(e as Error)))) !== last.size) {
+    if (last !== null && present.has(last.file_id) && (await dir.start(last.file_name, 0).catch((e: unknown) => (isUnbelievable(e) ? null : Promise.reject(e as Error))))?.size !== last.size) {
       known.delete(last.file_id);
       await this.lose(folderId, [last.file_id]);
       last = this.placed(folderId)[0] ?? null;
@@ -527,7 +545,8 @@ export class ProjectCopies {
       const at = this.s.now();
       if (mine && found.folderId === folderId && !deposited && Math.abs(Date.parse(at) - Date.parse(found.at)) < COPY_TIMES.holderMs) return;
       const holder: ProjectHolder = { format: PROJECT_HOLDER_FORMAT, formatVersion: 1, folderId, account: this.host.account, stationTag: tag, at };
-      await dir.write(PROJECT_HOLDER_FILE, [Buffer.from(`${JSON.stringify(holder, null, 2)}\n`, 'utf8')], { replace: bytes !== null, still: () => !this.s.isClosed });
+      check();
+      await dir.put(PROJECT_HOLDER_FILE, `${JSON.stringify(holder, null, 2)}\n`, bytes);
     } catch {
       check();
     }
@@ -662,7 +681,7 @@ export class ProjectCopies {
     let timer: NodeJS.Timeout | undefined;
     const slow = new Promise<null>((done) => (timer = setTimeout(done, COPY_TIMES.answerMs, null)));
     try {
-      return (await Promise.race([gesture, slow])) ?? this.state(projectId);
+      return (await awayFromQueue(() => Promise.race([gesture, slow]))) ?? this.state(projectId);
     } finally {
       clearTimeout(timer);
       gesture.catch(() => undefined);

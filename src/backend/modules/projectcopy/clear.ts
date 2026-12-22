@@ -7,7 +7,7 @@
  */
 import { folderIdOfKeyFile, isSetAsideKey, parseProjectCopyName, parseProjectHolder, PROJECT_HOLDER_FILE, PROJECT_HOLDER_MAX_BYTES, PROJECT_KEY_MAX_BYTES, projectKeyFileName } from '../../../core/contracts/project-copy';
 import { PROJECT_FOLDER_DIRS } from '../../../core/contracts/project-folder';
-import { TEMP_SUFFIX } from '../../util/files';
+import { TEMP_SUFFIX } from '../../util/temp-files';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { FolderAccess } from '../projectfolder/access';
 import { parseKeyFile } from './key-file';
@@ -30,12 +30,6 @@ async function projectOfCopy(dir: AppDir, name: string): Promise<string | null> 
     if (!isUnbelievable(e)) throw e;
     return null;
   }
-}
-
-async function namesOf(dir: AppDir): Promise<string[]> {
-  const names: string[] = [];
-  for await (const name of dir.names()) names.push(name);
-  return names;
 }
 
 /** Fichiers du projet `projectId`, quel que soit le poste qui les a posés. Une copie illisible au nom exact est la sienne : la fiche du dossier le dit. */
@@ -66,10 +60,14 @@ export async function withdraw(s: WorkspaceSession, access: FolderAccess, keys: 
   };
   const looked = await new ProjectStore(access).enter(target, false, async (dir) => {
     if (erased) {
-      for (const name of await namesOf(dir)) {
+      const found = await dir.list();
+      others = found.others;
+      for (const name of found.names) {
         if (await ownedBy(dir, name, target)) await drop(dir, name, null);
         else if (!name.endsWith(TEMP_SUFFIX)) others += 1;
       }
+      // Trop rempli pour être vu en entier : le reste est repris plus tard.
+      if (found.more) left.push(PROJECT_FOLDER_DIRS.app);
       return;
     }
     // Ce dossier a pu être rattaché plusieurs fois à ce projet : toutes ses lignes comptent.
@@ -82,9 +80,8 @@ export async function withdraw(s: WorkspaceSession, access: FolderAccess, keys: 
         if (left.length === before) await access.write(() => s.db.run('DELETE FROM project_copies WHERE file_id = ?', c.file_id));
       }
     }
-    const names = await namesOf(dir);
     const kept = new Set<string>();
-    for (const name of names) if (parseProjectCopyName(name) && !left.includes(name)) kept.add((await sealedHeaderOf(dir, name).catch(() => null))?.folderId ?? target.folder_id);
+    for (const name of (await dir.list()).names) if (parseProjectCopyName(name) && !left.includes(name)) kept.add((await sealedHeaderOf(dir, name).catch(() => null))?.folderId ?? target.folder_id);
     for (const id of ids) {
       if (left.length > 0 || kept.has(id)) continue;
       if (await keys.withdraw(dir, { folderId: id, projectId: target.project_id })) {
@@ -95,7 +92,8 @@ export async function withdraw(s: WorkspaceSession, access: FolderAccess, keys: 
     const holder = bytes instanceof Buffer ? parseProjectHolder(bytes) : null;
     if (holder !== null && rows.some((r) => r.id === holder.folderId && r.own_tag === holder.stationTag)) await drop(dir, PROJECT_HOLDER_FILE, null);
     if (left.length > 0) return;
-    others = (await namesOf(dir)).filter((name) => !name.endsWith(TEMP_SUFFIX)).length;
+    const now = await dir.list();
+    others = now.others + now.names.filter((name) => !name.endsWith(TEMP_SUFFIX)).length;
     // Des fichiers de ce projet y restent : le dossier reste connu. Sans sa fiche, un effacement définitif n'y passera pas et le dira ; avec un
     // nouveau rattachement, si.
     if (kept.size === 0) await access.write(() => ids.forEach((id) => s.db.run('DELETE FROM project_copy_folders WHERE folder_id = ?', id)));
@@ -109,7 +107,7 @@ export async function withdraw(s: WorkspaceSession, access: FolderAccess, keys: 
  * relue. La personne l'a demandé : ils partent, posés ici ou non.
  */
 export async function withdrawFormer(s: WorkspaceSession, dir: AppDir, target: StoreTarget): Promise<void> {
-  for (const name of await namesOf(dir)) {
+  for (const name of (await dir.list()).names) {
     if (name === projectKeyFileName(target.folder_id) || !(folderIdOfKeyFile(name) !== null || parseProjectCopyName(name))) continue;
     if (parseProjectCopyName(name)) {
       const header = await sealedHeaderOf(dir, name).catch((e: unknown) => (isUnbelievable(e) ? null : Promise.reject(e as Error)));

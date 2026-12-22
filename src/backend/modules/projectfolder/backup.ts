@@ -9,10 +9,10 @@ import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { PROJECT_FOLDER_CAUSES } from '../../../core/contracts/project-folder';
+import { COPY_HOOKS, explainCopy } from '../../shared/files-io';
 import { sharedDocumentPath } from '../../workspace/integrity';
 import type { FolderBackup, FolderBackupReport } from '../../workspace/project-folders';
 import { blocksReading, type FolderAccess } from './access';
-import { contentOf, COPY_HOOKS, copyToNew, explainCopy, requirePlain } from './files-io';
 import { trackedFiles } from './tracked';
 
 async function collectBackup(access: FolderAccess): Promise<FolderBackup> {
@@ -35,8 +35,8 @@ async function collectBackup(access: FolderAccess): Promise<FolderBackup> {
         for (const file of trackedFiles(s, row.project_id)) {
           const place = access.placeOf(file.rel);
           if (place === null) continue;
-          await requirePlain(place.root, relative(place.root, place.path).split(sep).join('/'));
-          const now = await contentOf(place.path);
+          const from = { root: place.root, name: relative(place.root, place.path).split(sep).join('/') };
+          const now = await access.ask(row, 'content', from);
           if (now === null) {
             report.missing.push(file.label);
             continue;
@@ -47,7 +47,7 @@ async function collectBackup(access: FolderAccess): Promise<FolderBackup> {
           let content = now;
           if (abs === null) {
             abs = join(directory, String(n++));
-            const copied = await copyToNew(place.path, abs);
+            const copied = await access.ask(row, 'bring', { from, target: abs, reread: false });
             if (copied === null) {
               report.missing.push(file.label);
               continue;

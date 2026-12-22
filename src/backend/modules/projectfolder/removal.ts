@@ -2,15 +2,11 @@
  * Retrait de ce que l'application a posé dans un dossier de projet : retour dans l'Espace de travail, ou effacement définitif. Jamais un
  * fichier de la personne ; jamais dans un dossier dont la fiche n'est plus la nôtre.
  */
-import { readdir, rmdir, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PROJECT_FOLDER_CAUSES, PROJECT_FOLDER_DIRS, PROJECT_FOLDER_MARKER, type ProjectFolderCause, type ProjectFolderDir } from '../../../core/contracts/project-folder';
+import { COPY_HOOKS } from '../../shared/files-io';
 import type { FolderRemovalReport, ProjectFilesDir } from '../../workspace/project-folders';
 import type { FolderAccess } from './access';
-import { contentOf, COPY_HOOKS, requirePlain, within } from './files-io';
-import { TEMP_SUFFIX } from '../../util/files';
-import { isAbsent, readMarker } from './marker';
-import { isExpected } from './probe';
 
 export interface FolderTarget {
   project_id: string;
@@ -42,35 +38,32 @@ export interface Cleared {
 /** Le dossier peut répondre plus tard ; pour les autres causes, il n'y a plus rien que l'on puisse y retirer. */
 export const mayComeBack = (cause: ProjectFolderCause): boolean => ['otherStation', 'location', 'noAnswer', 'notChecked', 'noAccess', 'noWrite', 'notAFolder', 'full'].includes(cause);
 
-const entries = (path: string): Promise<string[]> => within(readdir(path)).catch(() => []);
-
 /** `inUse` : ce nom est de nouveau celui d'un fichier suivi, il est laissé. `whole` : retire aussi la fiche et les sous-dossiers vides ; `unlessEdited` : seulement si aucun document ni pièce jointe n'a été modifié (un compte rendu se réécrit depuis Project OS). */
 export async function clearFolder(access: FolderAccess, target: FolderTarget, files: readonly PlacedFile[], whole: boolean, unlessEdited = false, inUse: (f: PlacedFile) => boolean = () => false): Promise<Cleared> {
-  const expected = access.expected(target);
   const cause = await access.contact(target, false);
   const out: Cleared = { cause, left: [], again: [], edited: [], copiesLeft: 0, others: 0 };
   if (cause !== null) return out;
   for (const f of files) {
     access.requireOwned();
     const root = join(target.folder, PROJECT_FOLDER_DIRS[f.dir]);
-    const path = join(root, ...f.file_name.split('/'));
+    const file = { root, name: f.file_name };
     try {
-      await requirePlain(root, f.file_name);
+      let stamp: string | null = null;
       if (f.sha256 !== null) {
-        const now = await contentOf(path);
+        const now = await access.ask(target, 'content', file);
         if (now === null) continue;
         if (now.sha256 !== f.sha256) {
           out.edited.push(f);
           continue;
         }
+        stamp = now.stamp;
       }
-      await COPY_HOOKS.step?.('remove', path);
+      await COPY_HOOKS.step?.('remove', join(root, ...f.file_name.split('/')));
       if (inUse(f)) continue;
-      await within(unlink(path));
-    } catch (e) {
-      if (isAbsent(e)) continue;
+      if ((await access.ask(target, 'remove', { file, stamp })) === 'edited') out.edited.push(f);
+    } catch {
       out.left.push(f.file_name);
-      const sha256 = f.sha256 ?? (await requirePlain(root, f.file_name).then(() => contentOf(path)).catch(() => null))?.sha256 ?? null;
+      const sha256 = f.sha256 ?? (await access.ask(target, 'content', file).catch(() => null))?.sha256 ?? null;
       out.again.push({ ...f, sha256 });
     }
   }
@@ -85,17 +78,10 @@ export async function clearFolder(access: FolderAccess, target: FolderTarget, fi
   }
   if (whole && out.left.length === 0 && !(unlessEdited && out.edited.some((f) => f.dir !== 'minutes'))) {
     access.requireOwned();
-    const reading = await readMarker(target.folder).catch(() => null);
-    if (reading?.kind === 'ok' && isExpected(reading.marker, expected)) {
-      await within(unlink(join(target.folder, PROJECT_FOLDER_MARKER))).catch(() => out.left.push(PROJECT_FOLDER_MARKER));
-    }
-    // Fichiers provisoires laissés par une coupure du serveur : ce suffixe n'est qu'à l'application.
-    for (const dir of Object.values(PROJECT_FOLDER_DIRS)) {
-      for (const name of await entries(join(target.folder, dir))) if (name.endsWith(TEMP_SUFFIX)) await within(unlink(join(target.folder, dir, name))).catch(() => undefined);
-    }
-    // Un dossier qui garde un fichier n'est pas vide : le système refuse de le retirer.
-    for (const dir of JSON.parse(target.created_dirs) as ProjectFolderDir[]) await rmdir(join(target.folder, PROJECT_FOLDER_DIRS[dir])).catch(() => undefined);
+    const gone = await access.ask(target, 'leaveFolder', { folder: target.folder, expected: access.expected(target), dirs: JSON.parse(target.created_dirs) as ProjectFolderDir[] }).catch(() => false);
+    if (!gone) out.left.push(PROJECT_FOLDER_MARKER);
   }
+  const entries = (dir: string): Promise<string[]> => access.ask(target, 'names', { dir }).then((names) => names ?? [], () => []);
   const ours = new Set<string>([PROJECT_FOLDER_MARKER, ...Object.values(PROJECT_FOLDER_DIRS)]);
   const present = await entries(target.folder);
   out.others += present.filter((name) => !ours.has(name)).length;
