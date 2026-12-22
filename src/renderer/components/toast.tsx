@@ -22,6 +22,8 @@ export interface Toast {
   title: string;
   lines?: string[];
   actions?: ToastAction[];
+  /** Moment de l'annonce (millisecondes) : sert à réunir les annonces d'un même geste. */
+  at?: number;
 }
 
 /** Gestes facultatifs d'un succès ou d'une information. */
@@ -84,14 +86,23 @@ export function createDismissTimer(delayMs: number, onDone: () => void) {
   };
 }
 
+/** Deux annonces sans geste à moins d'une seconde d'écart viennent du même geste : elles se lisent dans la même notification. */
+export const SAME_GESTURE_MS = 1000;
+
 /**
- * Ajoute une notification. Un succès ou une information remplace le précédent (NOV-20) ; les erreurs ne sont jamais retirées. Une
- * notification qui porte un geste reste jusqu'à son délai (trois au plus) : supprimer A puis B ne fait pas perdre l'« Annuler » de A.
+ * Ajoute une notification. Un succès ou une information remplace le précédent (NOV-20), ou s'y ajoute s'il vient du même geste ;
+ * les erreurs ne sont jamais retirées. Une notification qui porte un geste reste jusqu'à son délai (trois au plus), sans rien
+ * remplacer : supprimer A puis B ne fait pas perdre l'« Annuler » de A.
  */
 export function addToast(all: Toast[], next: Toast): Toast[] {
   if (next.tone === 'error') return [...all, next];
   const withGesture = (t: Toast) => (t.actions?.length ?? 0) > 0;
-  const kept = all.filter((t) => t.tone === 'error' || withGesture(t));
+  const kept = all.filter((t) => t.tone === 'error' || withGesture(t) || withGesture(next));
+  const previous = all.find((t) => t.tone !== 'error' && !withGesture(t));
+  if (previous && !withGesture(next) && previous.at !== undefined && next.at !== undefined && next.at - previous.at < SAME_GESTURE_MS) {
+    const lines = [...(previous.lines ?? []), next.title].filter((l) => l !== previous.title);
+    return [...kept, { ...next, title: previous.title, ...(lines.length > 0 ? { lines } : {}) }];
+  }
   const gestures = [...kept, next].filter((t) => t.tone !== 'error' && withGesture(t));
   const tooOld = new Set(gestures.slice(0, Math.max(0, gestures.length - MAX_GESTURE_TOASTS)));
   return [...kept, next].filter((t) => !tooOld.has(t));
@@ -107,7 +118,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const push = useCallback((t: Omit<Toast, 'id'>) => {
     const id = ++counter;
-    setToasts((all) => addToast(all, { ...t, id }));
+    const at = Date.now();
+    setToasts((all) => addToast(all, { ...t, id, at }));
   }, []);
   const close = useCallback((id: number) => setToasts((all) => all.filter((x) => x.id !== id)), []);
   useLayoutEffect(() => {

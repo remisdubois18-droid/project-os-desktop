@@ -100,7 +100,8 @@ français (`src/main/main.ts`) ; sous Linux seulement, il suit la langue du syst
 ## 8. Notifications
 
 Une à la fois, en bas à droite : à côté d'une fenêtre ouverte quand la place le permet, sinon au-dessus de son pied. Un succès
-remplace le précédent, sauf si celui-ci propose encore un geste (« Annuler »). Une réussite se ferme seule
+remplace le précédent, sauf si celui-ci propose encore un geste (« Annuler »). Deux annonces du même geste se
+lisent dans la même notification. Une réussite se ferme seule
 après 4 secondes, davantage si son texte est long ; une notification qui propose « Annuler » reste 10 secondes ; une erreur reste jusqu'à sa fermeture.
 
 ## 9. Couches

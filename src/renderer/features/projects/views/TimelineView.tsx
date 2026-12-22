@@ -220,8 +220,8 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
 
   useLayoutEffect(() => {
     openPrint.current = () => setPrinting(takePrintSnapshot());
-    setPrintWaiting(!groupsReady);
   });
+  useLayoutEffect(() => setPrintWaiting(!groupsReady), [groupsReady]);
 
   return (
     <div className="view timeline" data-view={view.key} data-filter-frame="" {...filter.frameProps}>
