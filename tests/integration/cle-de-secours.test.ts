@@ -5,7 +5,7 @@
  * fichier de clé ; coupures ; aucun mot dans les fichiers du poste et de l'espace.
  */
 import { randomUUID } from 'node:crypto';
-import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, renameSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -169,6 +169,12 @@ describe('tour complet', () => {
     const copy = join(env.workspacesDir, 'copie');
     await app.call('backup.restore', { path: archive, directory: copy, copy: {}, password: NEW_PW });
     await app.call('workspace.close');
+    // Base retenue un instant (un dossier à sa place) : à réessayer, jamais « une autre feuille ».
+    renameSync(join(copy, DB_FILE), join(env.root, 'base-de-cote'));
+    mkdirSync(join(copy, DB_FILE));
+    await expect(withSheet(other(randomUUID()), copy, words)).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
+    rmSync(join(copy, DB_FILE), { recursive: true });
+    renameSync(join(env.root, 'base-de-cote'), join(copy, DB_FILE));
     await forgetAndReopen(copy, words);
     await forgetAndReopen(copy, words);
   });
@@ -195,8 +201,8 @@ describe('tour complet', () => {
     expect(existsSync(join(dir, RENEW_KEY_FILE))).toBe(false);
   });
 
-  for (const copyToo of [true, false]) {
-    it(`renouvellement coupé, fichier de clé illisible un instant (${copyToo ? 'copie aussi' : 'copie absente'}) : refus, aucun exemplaire de la clé neuve perdu`, async () => {
+  for (const copyState of ['copie aussi', 'copie absente', 'copie lisible, encore ancienne']) {
+    it(`renouvellement coupé, fichier de clé illisible un instant (${copyState}) : refus, aucun exemplaire de la clé neuve perdu`, async () => {
       const { app, dir } = await workspace();
       const { words } = await sheet(app);
       cut.write = true;
@@ -204,8 +210,10 @@ describe('tour complet', () => {
       cut.write = false;
       const saved = raw(dir);
       // Un dossier à la place du fichier : sa lecture est refusée, comme par un antivirus qui le retient.
-      for (const f of [KEY_FILE, KEY_COPY_FILE]) rmSync(join(dir, f));
-      for (const f of copyToo ? [KEY_FILE, KEY_COPY_FILE] : [KEY_FILE]) mkdirSync(join(dir, f));
+      rmSync(join(dir, KEY_FILE));
+      mkdirSync(join(dir, KEY_FILE));
+      if (!copyState.includes('lisible')) rmSync(join(dir, KEY_COPY_FILE));
+      if (copyState === 'copie aussi') mkdirSync(join(dir, KEY_COPY_FILE));
       await expect(withSheet(other(randomUUID()), dir, words)).rejects.toMatchObject({ code: 'WORKSPACE_INVALID', details: { keyFileUnreadable: true } });
       expect(existsSync(join(dir, RENEW_KEY_FILE))).toBe(true);
       for (const [i, f] of [KEY_FILE, KEY_COPY_FILE].entries()) {
@@ -215,6 +223,27 @@ describe('tour complet', () => {
       await forgetAndReopen(dir, words);
     });
   }
+
+  it('renouvellement coupé, terminé par le nouveau mot de passe pendant que le fichier de clé est retenu : aucune fausse alerte ensuite', async () => {
+    const { app, dir } = await workspace();
+    const { words } = await sheet(app);
+    cut.write = true;
+    await expect(app.call('workspace.setPassword', { current: PW, password: NEW_PW, renewKey: true })).rejects.toBeDefined();
+    cut.write = false;
+    const saved = raw(dir)[0]!;
+    rmSync(join(dir, KEY_FILE));
+    mkdirSync(join(dir, KEY_FILE));
+    const b = other();
+    await b.call('workspace.open', { directory: dir, password: NEW_PW }).catch(() => undefined);
+    await b.call('workspace.close').catch(() => undefined);
+    rmSync(join(dir, KEY_FILE), { recursive: true });
+    writeFileSync(join(dir, KEY_FILE), saved);
+    const c = other('c');
+    await c.call('workspace.open', { directory: dir, password: NEW_PW });
+    expect(await c.call('workspace.recoveryStatus', {})).toMatchObject({ restored: false });
+    await c.call('workspace.close');
+    await forgetAndReopen(dir, words);
+  });
 
   it('renouvellement coupé après la bascule, terminé par le nouveau mot de passe : aucune fausse alerte, la feuille sert encore', async () => {
     const { app, dir } = await workspace();

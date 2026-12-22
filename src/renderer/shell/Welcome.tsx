@@ -743,11 +743,15 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
           <h2 id="ws-key-title">{lockedHere ? `« ${lockedHere.name} » est verrouillé` : nameOf(keyPrompt.directory) ? `Ouvrir « ${nameOf(keyPrompt.directory)} »` : 'Mot de passe de l’espace'}</h2>
           {lockedHere ? (
             <p className="muted" data-workspace-locked>
-              L’espace s’est verrouillé {lockedHere.why}. Saisissez son mot de passe pour reprendre : si vous étiez en train d’écrire, votre saisie vous sera proposée.
+              L’espace s’est verrouillé {lockedHere.why}. Saisissez {sheetWords ? 'les mots de votre feuille' : 'son mot de passe'} pour reprendre : si vous étiez en train d’écrire, votre saisie vous sera proposée.
             </p>
           ) : (
             <p className="muted">
-              {nameOf(keyPrompt.directory) ? 'Saisissez le mot de passe de cet espace.' : `Saisissez le mot de passe de l’espace du dossier « ${folderName(keyPrompt.directory)} ».`}
+              {sheetWords
+                ? 'Saisissez les mots de la feuille, dans l’ordre.'
+                : nameOf(keyPrompt.directory)
+                  ? 'Saisissez le mot de passe de cet espace.'
+                  : `Saisissez le mot de passe de l’espace du dossier « ${folderName(keyPrompt.directory)} ».`}
             </p>
           )}
           {/* NOV-21 (audit du 21/12/2026) : l'espace est nommé ; son chemin complet est derrière « Détails ». */}
@@ -756,7 +760,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
           </MoreHelp>
           {keyPrompt.takeOver && (
             <p className="small" data-workspace-key-takeover>
-              L’espace sera repris sur ce poste une fois le mot de passe vérifié. Tant qu’il n’est pas saisi, rien n’est repris.
+              L’espace sera repris sur ce poste une fois {sheetWords ? 'les mots vérifiés' : 'le mot de passe vérifié'}. D’ici là, rien n’est repris.
             </p>
           )}
           {sheetWords ? (

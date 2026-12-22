@@ -130,6 +130,14 @@ export const recoveryRefusedError = (directory: string, state: 'none' | 'wrong')
     { directory, passwordSet: true, wrongPassword: false, wrongRecovery: state === 'wrong', noRecovery: state === 'none' },
   );
 
+/** Base retenue un instant : on ne peut pas dire si la feuille convient. Jamais compté comme un essai manqué. */
+const heldDatabaseError = (directory: string) =>
+  new PosError(
+    'WORKSPACE_INVALID',
+    'La base de l’espace ne peut pas être lue pour l’instant (accès refusé ou fichier retenu par un antivirus) : rien n’a été modifié. Gardez votre feuille et réessayez dans un instant.',
+    { directory },
+  );
+
 /**
  * Clé de données ouverte par la feuille `secret`, essayée en lecture seule sur la base : rien n'est écrit, ni sur ce poste ni dans
  * l'espace. Le fichier de clé, sa copie de secours et le fichier d'un renouvellement interrompu sont essayés tour à tour : un seul
@@ -147,19 +155,25 @@ export function openWithRecoverySecret(directory: string, dbPath: string, worksp
   // Fichier de clé illisible pour l'instant : le renouvellement n'est pas adopté, il ne pourrait pas être écrit à sa place.
   if (renewal && !unreadable && renewal.keyId !== mainFile?.keyId) candidates.push({ file: renewal, replacedKeyId: mainFile?.keyId ?? null });
   let undecided: RecoveredKey | null = null;
+  let heldDatabase = false;
   for (const c of candidates) {
     const block = c.file.recovery;
     const key = block && secret.open(block.envelope, { format: KEY_FORMAT, workspaceId: block.workspaceId, keyId: c.file.keyId });
     if (!key || key.length !== DB_KEY_BYTES) continue;
     const opens = keyOpensDatabase(dbPath, key);
     // Enveloppe d'un autre espace : admise seulement si la base dit elle-même qu'elle en est la copie (restaurée sous une nouvelle identité).
-    if (block.workspaceId !== workspaceId && !(opens === 'yes' && databaseSealedFor(dbPath, key, block))) continue;
+    if (block.workspaceId !== workspaceId && !(opens === 'yes' && databaseSealedFor(dbPath, key, block))) {
+      heldDatabase ||= opens === 'unknown';
+      continue;
+    }
     if (opens === 'yes') return { ...c, key };
     // La feuille est la bonne : base retenue ou abîmée, l'ouverture elle-même le dira.
     undecided ??= { ...c, key };
   }
-  if (undecided) return undecided;
+  // Fichier de clé illisible pour l'instant : c'est lui, peut-être, qui porte la bonne clé. Rien n'est conclu, ni verrou pris.
+  if (undecided && !unreadable) return undecided;
   if (unreadable || copy?.state === 'unreadable') throw unreadableKeyFileError(directory);
+  if (heldDatabase) throw heldDatabaseError(directory);
   if (!mainFile && main.state === 'damaged') throw main.error;
   throw recoveryRefusedError(directory, candidates.some((c) => recoverySheetOf(c.file)) ? 'wrong' : 'none');
 }
