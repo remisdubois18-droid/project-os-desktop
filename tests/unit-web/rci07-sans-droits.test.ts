@@ -18,6 +18,7 @@ const OTHER_SYSTEMS: { file: string; text: RegExp }[] = [
   { file: 'features/providers/AssistantConnections.tsx', text: /Claude (?:Code, .*|par )votre compte|votre compte Claude/i },
   { file: 'features/providers/AssistantConnections.tsx', text: /ChatGPT par votre compte|votre compte ChatGPT/i },
   { file: 'features/connectors/microsoft/MicrosoftPanel.tsx', text: /votre compte/ },
+  { file: 'features/projectfolder/texts.ts', text: /contacter cet emplacement avec votre compte/ },
   { file: 'features/sharing/sharing-messages.ts', text: /votre poste n’a pas le droit de le lire/ },
 ];
 
