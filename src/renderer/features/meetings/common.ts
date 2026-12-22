@@ -5,7 +5,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useToast } from '../../components/toast';
 import { registerBeforeClose } from '../../components/before-close';
-import { allSettled, inOrder, readAndAdopt, removeOldNote, type LocalCopy } from '../../components/old-meeting-notes';
+import { allSettled, inOrder, readAndAdopt, type LocalCopy } from '../../components/old-meeting-notes';
 
 export type { LocalCopy };
 
@@ -131,7 +131,6 @@ export function clearRecoveryCopy(key: string): Promise<unknown> {
     clearTimeout(p.timer);
     pending.delete(key);
   }
-  removeOldNote(key);
   return save(key, null);
 }
 
@@ -146,7 +145,6 @@ export function readRecoveryCopy(key: string): Promise<LocalCopy | null> {
  * pendant la lecture est écrite après ce retrait (relecture indépendante, course au montage).
  */
 export function dropStoredCopy(key: string): void {
-  removeOldNote(key);
   void save(key, null);
 }
 

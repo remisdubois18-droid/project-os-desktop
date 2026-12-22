@@ -257,12 +257,13 @@ describe('RD-3a — la chaîne d’un clic', () => {
 
   it('copie laissée en clair par une version précédente : reprise dans la base, effacée du navigateur, rien n’est régénéré (SAP-01)', async () => {
     store.set('project-os.meetings.unsaved.minutes:m1', JSON.stringify({ value: '{"participants":"Claire"}', at: '2026-12-08T11:00:00.000Z' }));
-    answers = { 'meetings.recovery': null, 'meetings.saveRecovery': (p: { value: string }) => ({ value: p.value, at: '2026-12-21T10:00:00.000Z' }) };
+    answers = { 'meetings.recovery': null, 'meetings.get': { minutesDraft: { sections: [{ key: 'participants' }] } }, 'meetings.saveRecovery': (p: { value: string }) => ({ value: p.value, at: '2026-12-21T10:00:00.000Z' }) };
     const s = await runClosure('m1', 'r1', { transcribe: true, transcriber: fakeTranscriber('done') });
     expect(s).toEqual({ phase: 'unsaved' });
     expect(calls).toEqual([
       { method: 'meetings.recovery', params: { key: 'minutes:m1' } },
-      { method: 'meetings.saveRecovery', params: { key: 'minutes:m1', value: '{"participants":"Claire"}' } },
+      { method: 'meetings.get', params: { meetingId: 'm1' } },
+      { method: 'meetings.saveRecovery', params: { key: 'minutes:m1', value: '{"participants":"Claire"}', at: '2026-12-08T11:00:00.000Z' } },
     ]);
     expect(store.has('project-os.meetings.unsaved.minutes:m1')).toBe(false);
   });
