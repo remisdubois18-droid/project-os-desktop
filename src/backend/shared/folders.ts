@@ -202,7 +202,7 @@ export class SharedFolders {
   }
 
   private broken(cause: unknown): PosError {
-    return new PosError('INTERNAL', 'La partie de Project OS qui lit les dossiers partagés s’est arrêtée. Réessayez ; si cela se reproduit, relancez Project OS.', { cause: cause instanceof Error ? cause.message : 'arrêt' });
+    return new PosError('INTERNAL', 'La partie de Project OS qui lit les dossiers partagés s’est arrêtée. Réessayez ; si cela se reproduit, relancez Project OS.', { reason: 'programStopped', cause: cause instanceof Error ? cause.message : 'arrêt' });
   }
 
   private receive(at: Location, m: FromProgram): void {
