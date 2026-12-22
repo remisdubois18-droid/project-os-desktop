@@ -1,13 +1,9 @@
-/** B1-VISIONNEUSE-DOCUMENTS, étape 1 : droit, portée, capture et paramètres de `documents.viewVersion`. */
+/** B1-VISIONNEUSE-DOCUMENTS, étape 1 : paramètres de `documents.viewVersion`. */
 import { describe, expect, it } from 'vitest';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
-import { documentsModule } from '../../src/backend/modules/documents';
 
 
 describe('documents.viewVersion', () => {
-  it('déclarée non captée', () => {
-    expect(documentsModule.replication?.uncapturedMethods).toContain('documents.viewVersion');
-  });
   it('paramètres stricts et identifiants bornés', () => {
     const s = API_MODULE_PARAMS.documents!['documents.viewVersion'] as import('zod').ZodType;
     const prev = API_MODULE_PARAMS.documents!['documents.previewPdf'] as import('zod').ZodType;

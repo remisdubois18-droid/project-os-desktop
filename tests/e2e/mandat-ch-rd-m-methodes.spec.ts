@@ -186,7 +186,7 @@ test('(b) méthode de la bibliothèque : avis « Méthodes prêtes à l’emploi
   await ongletProjet(page, 'Étapes et jalons');
   await decideWithReserves(page, POINT, 'Former les agents');
   const notice = page.locator('[data-reserve-follow="avis"]');
-  await expect(notice).toContainText('Une version plus récente de cette méthode est fournie avec Project OS : l’administrateur peut l’ajouter depuis « Méthodes prêtes à l’emploi… ».');
+  await expect(notice).toContainText('Une version plus récente de cette méthode est fournie avec Project OS : ajoutez-la depuis « Méthodes prêtes à l’emploi… ».');
   expect((await api<ItemLite[]>(page, 'items.list', { projectId: avant.id })).filter((i) => i.typeKey === 'reserve')).toEqual([]);
 
   // L'administrateur ajoute la 2.3.0 par « Méthodes prêtes à l’emploi… ».

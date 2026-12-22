@@ -546,49 +546,6 @@ export const documentsModule: BackendModule = {
         locate: (session, relativePath) => resolveDocumentPath(session.db, session.info.directory, relativePath),
       },
     ],
-    uncapturedMethods: [
-      'documents.getFolder',
-      'documents.setFolder',
-      'documents.checkFolder',
-      'documents.pathToOpen',
-      'documents.prepareFileOpen',
-      'documents.recreateWorkingCopy',
-      'documents.previewFile',
-      'documents.previewPdf',
-      'documents.viewVersion',
-      'documents.exportPdf',
-      'documents.exportOfficeFile',
-      'documents.exportView',
-      'documents.exportBoardPdf',
-      'documents.exportTimelinePdf',
-      // SCHEMAS (ajout) : lecture et exports d'un schéma, jamais captés.
-      'documents.readDiagram',
-      'documents.listDiagrams',
-      'documents.exportDiagram',
-      'documents.exportDiagramPng',
-      // D-288 (Doc-A, ajout) : lecture en blocs et export sans programme tiers, jamais captés.
-      'documents.readNative',
-      'documents.exportNative',
-      'documents.exportDashboard',
-      'documents.exportPortfolio',
-      'documents.exportProjectXml',
-      'documents.exportProjectPlanXml',
-      'documents.exportPlanningPdf',
-      'documents.exportTemplateFile',
-      'documents.converterStatus',
-      'documents.oneStatus',
-      'documents.inspectFile',
-      'documents.library',
-      'documents.sources',
-      'documents.validateBindings',
-      'documents.checkMethodVersion',
-      'documents.previewTemplate',
-      'documents.reviewTemplate',
-      'documents.reusePlan',
-      'documents.reuseSources',
-      // D-345 : lecture d'une liste sur le poste, jamais captée (la génération d'une ligne se journalise comme `generate`).
-      'documents.readMergeList',
-    ],
   },
   // Portées des tables (R-48, proposées par K au lot L0, transmises par LIV-20261006-1610-L). Modèles : tout l'espace ;
   // documents et versions : leur projet.
@@ -600,10 +557,9 @@ export const documentsModule: BackendModule = {
   },
   // Dossiers de fichiers qui suivent leurs lignes (R-48 b, tranche T1 de `sync-documents`) : portée des fichiers
   // seulement. Copie de travail et versions sous `files/documents/<document_id>/` (`service.ts`, `workingPath` et
-  // `versionPath`) : seules les **versions** sont servies (`servedSubdir`) — la copie de travail, éventuellement modifiée
-  // et non enregistrée, ne quitte plus le poste (C8). Versions de modèles sous `files/documents/modeles/<template_id>/`.
+  // `versionPath`). Versions de modèles sous `files/documents/modeles/<template_id>/`.
   objectFileDirs: [
-    { table: 'document_details', idColumn: 'document_id', dir: 'documents', servedSubdir: 'versions' },
+    { table: 'document_details', idColumn: 'document_id', dir: 'documents' },
     { table: 'document_templates', idColumn: 'id', dir: 'documents/modeles' },
   ],
   createHandlers: (ctx) => whenFolderReady(ctx, createDocumentsHandlers(ctx)),

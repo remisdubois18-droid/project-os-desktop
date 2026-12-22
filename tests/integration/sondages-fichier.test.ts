@@ -47,7 +47,7 @@ async function twoSpaces() {
 
 async function opened(app: BackendApp, projectId: string, mode: 'named' | 'anonymous') {
   const d = await app.call('survey.create', { projectId, mode, questionnaire: Q });
-  return app.call('survey.open', { id: d.id, rev: d.rev, station: d.station });
+  return app.call('survey.open', { id: d.id, rev: d.rev });
 }
 
 const fingerprint = (app: BackendApp) => {

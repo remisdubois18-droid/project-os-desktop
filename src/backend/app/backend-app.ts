@@ -125,7 +125,7 @@ export class BackendApp {
   /** Disques montés sans lettre autorisés sur ce poste et mémoire des refus récents (D233-DISQUE-SANS-LETTRE). */
   private readonly mountPermits: MountPermits;
   /**
-   * Répartiteur d'API, **privé** (SEC-D1, D-46) : le reste du produit passe par `invoke`, `call`, `checkAccess`, `registerHandlers`.
+   * Répartiteur d'API, **privé** (SEC-D1, D-46) : le reste du produit passe par `invoke`, `call`, `registerHandlers`.
    * `private` TypeScript (pas `#`) : l'essai
    * d'enregistrements (zone M) lit encore le champ par conversion de type.
    */
@@ -252,11 +252,6 @@ export class BackendApp {
     const r = await this.dispatcher.invoke(method, args[0]);
     if (!r.ok) throw new PosError(r.error.code, r.error.message, r.error.details);
     return r.data as ApiResult<M>;
-  }
-
-  /** Port backend de revalidation ; aucune méthode IPC ni permission privilégiée n’est ajoutée. */
-  checkAccess<M extends ApiMethod>(method: M, ...args: undefined extends ApiParams<M> ? [params?: ApiParams<M>] : [params: ApiParams<M>]): Promise<void> {
-    return this.dispatcher.checkAccess(method, args[0]);
   }
 
   onChange(listener: (n: ChangeNotice[]) => void): () => void {

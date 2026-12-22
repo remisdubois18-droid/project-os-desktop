@@ -19,5 +19,5 @@ export const activityModule: BackendModule = {
   id: 'activity',
   migrations: activityMigrations,
   createHandlers: createActivityHandlers,
-  replication: { stationTables: ['activity_seen'], uncapturedMethods: ['activity.*'] },
+  replication: { stationTables: ['activity_seen'] },
 };
