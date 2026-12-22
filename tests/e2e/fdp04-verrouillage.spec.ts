@@ -1,7 +1,7 @@
 /**
  * FDP-04 (audit du 2026-12-21, D-465) sur l'application construite : l'espace se verrouille tout seul, sans perdre la saisie.
  * - session de l'ordinateur verrouillée pendant une saisie : espace fermé, mot de passe demandé, texte retrouvé à la réouverture,
- *   en clair nulle part sur le disque ;
+ *   en clair nulle part sur le disque, application ouverte puis fermée ;
  * - inactivité réglée : même verrouillage, réglage gardé d'un lancement à l'autre ;
  * - espace dont le poste se souvient du mot de passe : aucun verrouillage, le réglage le dit ;
  * - saisie qu'on ne sait pas mettre à l'abri : l'espace reste ouvert et l'écran le dit ;
@@ -9,29 +9,17 @@
  * Le verrouillage de l'ordinateur, la veille et l'inactivité sont simulés par `powerMonitor` : aucun poste réel n'est verrouillé.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, reglagesDuPoste, sandbox, shot, type Sandbox } from './app';
+import { chercherEnClair } from './helpers/en-clair';
 import { nouveauProjet, ouvrirProjet, rubrique } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
 const WS_PW = 'essai-chiffrement';
 const TITRE = 'Titre jamais enregistré 7Q2X';
 const DESCRIPTION = 'Première ligne écrite avant de partir 9K4Z';
-
-/** Fichiers sous `dir` qui contiennent `mark` en clair (UTF-8 ou UTF-16). */
-function filesContaining(dir: string, mark: string): string[] {
-  const forms = [Buffer.from(mark, 'utf8'), Buffer.from(mark, 'utf16le')];
-  return readdirSync(dir, { recursive: true, encoding: 'utf8' })
-    .map((n) => join(dir, n))
-    .filter((p) => statSync(p, { throwIfNoEntry: false })?.isFile())
-    .filter((p) => {
-      const b = readFileSync(p);
-      return forms.some((f) => b.includes(f));
-    });
-}
 
 async function createWorkspace(page: Page, s: Sandbox, name: string, remember = false): Promise<string> {
   const dir = join(s.workspaces, name);
@@ -78,7 +66,7 @@ async function reopen(page: Page, name: string): Promise<void> {
 test('ordinateur verrouillé pendant une saisie : espace fermé, texte retrouvé après le mot de passe, rien en clair sur le disque', async () => {
   test.setTimeout(180_000);
   const s = sandbox();
-  const { app, page } = await launch(s);
+  let { app, page } = await launch(s);
   try {
     const dir = await createWorkspace(page, s, 'Verrou');
     await createProject(page, 'Salle des fêtes');
@@ -93,12 +81,17 @@ test('ordinateur verrouillé pendant une saisie : espace fermé, texte retrouvé
     // Rien ne reste à l'écran, ni en clair sur le disque.
     await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(await page.content()).not.toContain(TITRE);
-    for (const mark of [TITRE, DESCRIPTION]) {
-      expect(filesContaining(reglagesDuPoste(s), mark)).toEqual([]);
-      expect(filesContaining(dir, mark)).toEqual([]);
-    }
+    const pendant = chercherEnClair([reglagesDuPoste(s), dir], [TITRE, DESCRIPTION]);
+    expect(pendant.trouves).toEqual([]);
     await shot(page, 'fdp04-01-espace-verrouille');
 
+    // Sous Windows, Chromium tient des fichiers du profil : illisibles tant que l'application tourne. Elle est fermée, espace encore
+    // verrouillé et saisie encore gardée, puis tout est relu : à ce moment, plus aucun fichier ne doit rester illisible.
+    if (pendant.tenus.length > 0) console.log(`Fichiers relus après la fermeture : ${pendant.tenus.join(', ')}`);
+    await app.close();
+    expect(chercherEnClair([reglagesDuPoste(s), dir], [TITRE, DESCRIPTION])).toEqual({ trouves: [], tenus: [] });
+
+    ({ app, page } = await launch(s));
     await reopen(page, 'Verrou');
     const copy = page.locator('[data-unsaved-copy]');
     await expect(copy).toHaveCount(1);
