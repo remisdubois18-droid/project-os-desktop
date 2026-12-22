@@ -122,7 +122,7 @@ test('données envoyées à l’IA : minimum par défaut, case cochée refusée 
     await shot(page, 'ap-t15-03-accord-manquant');
     await openTab();
     panel = await askPreview();
-    await expect(panel).toContainText('ne couvre pas les données cochées par l’administrateur');
+    await expect(panel).toContainText('ne couvre pas les données cochées dans le réglage');
     await expect(panel).toContainText('montants');
     await expect(panel.locator('[data-ask-preview]')).toHaveCount(0);
     expect(chats()).toHaveLength(0);
