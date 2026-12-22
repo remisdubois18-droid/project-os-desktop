@@ -24,7 +24,7 @@ export function sandbox(): Sandbox {
     profile: join(root, 'profile'),
   };
   mkdirSync(s.workspaces, { recursive: true });
-  if (process.env.PROJECT_OS_E2E_EXECUTABLE) {
+  if (process.env.PROJECT_OS_E2E_EXECUTABLE || commeInstalle()) {
     // CH-88 : en empaqueté, `PROJECT_OS_USER_DATA`/`PROJECT_OS_WORKSPACES_DIR` sont ignorés par conception
     // (SEC-A-1) ; l'isolement du poste passe par les variables de profil du système. Electron exige un
     // USERPROFILE existant (sinon arrêt immédiat 0x80000003 constaté) et `app.getPath('documents')` échoue
@@ -40,6 +40,15 @@ export function sandbox(): Sandbox {
 }
 
 /**
+ * Sources lancées dans les conditions d'essai de l'application installée pour les chemins (SEC-N11, SAP-03) :
+ * `PROJECT_OS_E2E_COMME_INSTALLE=1` pose le profil simulé comme dossier personnel et l'aide des essais installés à la place de
+ * l'aiguillage des sources. Sert à rejouer ici, en quelques minutes, les parcours refusés à une recette Windows.
+ */
+function commeInstalle(): boolean {
+  return !process.env.PROJECT_OS_E2E_EXECUTABLE && process.env.PROJECT_OS_E2E_COMME_INSTALLE === '1';
+}
+
+/**
  * Dossier des espaces proposé par défaut à l'accueil et à la restauration : celui du bac à sable (`PROJECT_OS_WORKSPACES_DIR`)
  * sur les sources ; en empaqueté, cette variable est ignorée (SEC-A-1) et l'application propose « Documents\Project OS » du
  * profil simulé (D-373, recette Windows du 16/12/2026 : sav-6b attendait le dossier du bac à sable).
@@ -47,6 +56,18 @@ export function sandbox(): Sandbox {
 export function defaultWorkspacesDir(s: Sandbox): string {
   return process.env.PROJECT_OS_E2E_EXECUTABLE ? join(s.profile, 'Documents', 'Project OS') : s.workspaces;
 }
+
+/**
+ * Dossier des réglages du poste (`settings.json`, stockage de l'écran, sauvegarde programmée…) : celui du bac à sable
+ * (`PROJECT_OS_USER_DATA`) sur les sources ; en empaqueté, cette variable est ignorée (SEC-A-1) et l'application écrit dans
+ * `AppData\Roaming\Project OS` du profil simulé.
+ */
+export function reglagesDuPoste(s: Sandbox): string {
+  return process.env.PROJECT_OS_E2E_EXECUTABLE ? join(s.profile, 'AppData', 'Roaming', 'Project OS') : s.userData;
+}
+
+/** Dossier du système, trop large pour être autorisé (D-461), qui existe sur le poste d'essai. */
+export const DOSSIER_DU_SYSTEME = process.platform === 'win32' ? (process.env.SystemRoot ?? 'C:\\Windows') : '/etc';
 
 /**
  * Options de lancement. `fakeMedia` (pré-câblage P3-3) : source audio simulée de Chromium
@@ -133,17 +154,25 @@ export function moteurLocalAbsentEnv(s: Sandbox): Record<string, string> {
  * SEC-N11 (D-425), application **installée** (recette du 18/12/2026 : 94 parcours refusés « Ce chemin n'a pas été choisi
  * dans une fenêtre du système ») : l'aiguillage `PROJECT_OS_E2E_CHEMINS_CHOISIS` y est ignoré, la règle du produit reste
  * entière. Le harnais fait alors ce que ferait la personne : quand un appel de l'écran est refusé pour un chemin du dossier
- * temporaire ou du dépôt, il « choisit » ce dossier dans la fenêtre du système (`shell.chooseDirectory`, réponse fixe de la
- * fenêtre, comme `choisirFichier`), puis rejoue l'appel. L'accord est celui du produit : noté par la partie locale, oublié
- * au changement d'espace et après 30 min, d'où le choix refait à chaque refus. Rien n'est lu ni écrit avant un refus de la
- * garde : rejouer l'appel ne fait rien deux fois. Seul le harnais est touché (gestionnaire du canal de l'écran remplacé dans
- * le processus principal par le débogueur du paquet de recette) ; `cheminsLibres: false` garde la règle sans aide.
+ * temporaire ou du dépôt, il répond « Autoriser » à la confirmation du produit (`shell.confirmPath`) pour ce chemin et cet
+ * accès, comme le fait `api/client.ts` pour un chemin tapé, puis rejoue l'appel. L'accord est celui du produit : noté par la
+ * partie locale, oublié au changement d'espace et après son délai, d'où la confirmation refaite à chaque refus.
+ *
+ * Recette du 22/12/2026 (129 parcours refusés) : l'aide « choisissait » le dossier temporaire entier par `shell.chooseDirectory`.
+ * Depuis SAP-03, un dossier choisi ne vaut que pour le geste annoncé, et un dossier qui contient le dossier personnel (ici le
+ * profil simulé, sous le dossier temporaire) est trop large : l'accord porte donc sur le chemin refusé, jamais sur sa racine.
+ *
+ * Rien n'est lu ni écrit avant un refus de la garde : rejouer l'appel ne fait rien deux fois. Seul le harnais est touché
+ * (gestionnaire du canal de l'écran remplacé dans le processus principal par le débogueur du paquet de recette) ;
+ * `cheminsLibres: false` garde la règle sans aide. L'aide a son propre parcours sur les sources
+ * (`harnais-chemins-installes.spec.ts`).
  */
 export async function choisirRacinesEssaiEmpaquete(app: ElectronApplication): Promise<void> {
   const racines = cheminsChoisisEnv().PROJECT_OS_E2E_CHEMINS_CHOISIS!.split(delimiter);
   await app.evaluate(
     ({ ipcMain, dialog }, [roots, canal, windows]) => {
       type Handler = (event: unknown, payload: { method?: unknown; params?: unknown }) => Promise<unknown>;
+      type Refus = { ok?: boolean; data?: { confirmed?: unknown }; error?: { details?: { reason?: unknown; path?: unknown; access?: unknown } } } | null;
       const handlers = (ipcMain as unknown as { _invokeHandlers?: Map<string, Handler> })._invokeHandlers;
       const original = handlers?.get(canal);
       if (!handlers || !original) throw new Error(`Harnais : gestionnaire du canal ${canal} introuvable (version d'Electron changée ?).`);
@@ -152,22 +181,36 @@ export async function choisirRacinesEssaiEmpaquete(app: ElectronApplication): Pr
         return windows ? t.replace(/\//g, '\\').toLowerCase() : t;
       };
       const separateur = windows ? '\\' : '/';
-      const racineDe = (path: string) => roots.find((r) => forme(path) === forme(r) || forme(path).startsWith(forme(r) + separateur));
+      const dansUneRacine = (path: string) => roots.some((r) => forme(path) === forme(r) || forme(path).startsWith(forme(r) + separateur));
       const d = dialog as unknown as Record<string, unknown>;
-      handlers.set(canal, async (event, payload) => {
-        const res = await original(event, payload);
-        const details = (res as { ok?: boolean; error?: { details?: { reason?: unknown; path?: unknown } } } | null)?.error?.details;
-        if ((res as { ok?: boolean } | null)?.ok !== false || details?.reason !== 'path_not_chosen' || typeof details.path !== 'string') return res;
-        const racine = racineDe(details.path);
-        if (!racine) return res;
-        const avant = d.showOpenDialog;
-        d.showOpenDialog = async () => ({ canceled: false, filePaths: [racine] });
+      // Une confirmation à la fois : le produit refuse la seconde tant que la première est ouverte.
+      let tour: Promise<unknown> = Promise.resolve();
+      const autoriser = async (event: unknown, path: string, access: unknown): Promise<boolean> => {
+        const avant = d.showMessageBox;
+        d.showMessageBox = async () => ({ response: 0, checkboxChecked: false });
         try {
-          await original(event, { method: 'shell.chooseDirectory', params: { title: 'Dossier des essais' } });
+          const r = (await original(event, { method: 'shell.confirmPath', params: { path, access } })) as Refus;
+          return r?.ok === true && r.data?.confirmed === true;
         } finally {
-          d.showOpenDialog = avant;
+          d.showMessageBox = avant;
         }
-        return original(event, payload);
+      };
+      handlers.set(canal, async (event, payload) => {
+        // Un appel peut porter plusieurs chemins, refusés l'un après l'autre ; le même chemin refusé deux fois arrête l'aide.
+        const vus = new Set<string>();
+        for (;;) {
+          const res = await original(event, payload);
+          const refus = res as Refus;
+          const details = refus?.error?.details;
+          if (refus?.ok !== false || details?.reason !== 'path_not_chosen' || typeof details.path !== 'string') return res;
+          const { path, access } = details;
+          const cle = `${String(access)} ${path}`;
+          if (vus.has(cle) || !dansUneRacine(path)) return res;
+          vus.add(cle);
+          const accord = tour.catch(() => undefined).then(() => autoriser(event, path, access));
+          tour = accord;
+          if (!(await accord)) return res;
+        }
       });
     },
     [racines, IPC_INVOKE_CHANNEL, process.platform === 'win32'] as const,
@@ -213,8 +256,9 @@ export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ ap
       PROJECT_OS_WORKSPACES_DIR: s.workspaces,
       ...(opts.noKeyring ? { PROJECT_OS_NO_KEYRING: '1' } : {}),
       ...(opts.simulateAclFailure ? { PROJECT_OS_SIMULATE_ACL_FAILURE: '1' } : {}),
-      ...(opts.cheminsLibres === false ? {} : cheminsChoisisEnv()),
+      ...(opts.cheminsLibres === false || commeInstalle() ? {} : cheminsChoisisEnv()),
       ...(executablePath ? {} : moteurLocalAbsentEnv(s)),
+      ...(commeInstalle() ? { HOME: s.profile, USERPROFILE: s.profile } : {}),
       ...(opts.env ?? {}),
       // CH-88 : en empaqueté, l'application utilise `app.getPath('userData')` (APPDATA) et les dossiers connus
       // du poste (`documents`, `desktop`…), résolus via les valeurs `%USERPROFILE%\…` expansées par processus ;
@@ -241,7 +285,7 @@ export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ ap
   });
   await page.waitForLoadState('domcontentloaded');
   APPS.set(page, app);
-  if (executablePath && opts.cheminsLibres !== false) await choisirRacinesEssaiEmpaquete(app);
+  if ((executablePath || commeInstalle()) && opts.cheminsLibres !== false) await choisirRacinesEssaiEmpaquete(app);
   if (process.env.POS_E2E_CAPTURE_FERMETURE === '1') captureALaFermeture(app, page);
   return { app, page };
 }
