@@ -56,7 +56,7 @@ export interface RowRecord {
   title: string;
   message: string | null;
   before: string | null;
-  /** Numéro de ticket et outil de la ligne appliquée (S28, x-c-connecteurs) ; `null` sans numéro, ou au rejeu d'un lot reçu. */
+  /** Numéro de ticket et outil de la ligne appliquée (S28, x-c-connecteurs) ; `null` sans numéro. */
   external_key?: string | null;
   external_source?: string | null;
 }

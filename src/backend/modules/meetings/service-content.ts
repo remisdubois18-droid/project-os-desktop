@@ -219,7 +219,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       if (!hoursSame) parts.push(`Horaire : ${meetingHoursLabel(hours)}`);
       this.record(c, 'access_changed', parts.join(' ; '), { before: modalityBefore, after: modality, ...(!hoursSame ? { hoursBefore, hoursAfter: hours } : {}) });
     });
-    // Relance 1 (R1) : la modalité et le lien gardés seulement, jamais le détail complet (réduit, en équipe, par le contrôle d'accès).
+    // Relance 1 (R1) : la modalité et le lien gardés seulement, jamais le détail complet (l'écran relit la réunion).
     const after = this.details(p.meetingId);
     // Heures rendues seulement si elles existent (absentes : journée entière) : la réponse d'une réunion sans heures est inchangée.
     const hours = meetingHoursOfRow(after);
@@ -228,10 +228,8 @@ export abstract class MeetingContent extends MeetingMinutesInput {
 
   /**
    * Mandat D-288, r3-avant (RD-2g, D-299) : note privée de l'animateur, **propre à ce poste** (`meeting_private_notes`,
-   * `stationTables`). Méthode non captée ; aucun événement du Journal ; jamais lue par `get`, le brouillon, l'empreinte, la
-   * recherche ni la copie d'un invité. Refus : projet clôturé, archivé ou supprimé (`FORBIDDEN`, sans la confirmation d'un projet
-   * prêté : rien n'est transporté) ; réunion annulée ; point d'une autre réunion ; espace d'équipe (hors V1 : indisponible, une
-   * note gardée sur le poste ne doit pas se lire par un autre compte). Texte vide : la note est retirée.
+   * `stationTables`) : ni Journal, ni `get`, ni brouillon, ni recherche. Refus : projet clôturé, archivé ou supprimé (`FORBIDDEN`),
+   * réunion annulée, point d'une autre réunion. Texte vide : la note est retirée.
    */
   savePrivateNotes(p: { meetingId: string; agendaId: string | null; text: string }): MeetingPrivateNotes {
     this.s.tx(() => {
@@ -257,13 +255,12 @@ export abstract class MeetingContent extends MeetingMinutesInput {
     return this.privateNotes(p.meetingId);
   }
 
-  /** Lecture à part des notes privées de ce poste (D-299) ; vide en espace d'équipe. Notes d'un point retiré : non rendues. */
+  /** Lecture à part des notes privées de ce poste (D-299). Notes d'un point retiré : non rendues. */
   privateNotes(meetingId: string): MeetingPrivateNotes {
     this.context(meetingId);
     const rows = this.s.db.all<{ agenda_id: string; text: string }>('SELECT agenda_id, text FROM meeting_private_notes WHERE meeting_id = ?', meetingId);
     const byPoint = new Map(rows.map((r) => [r.agenda_id, r.text]));
     return {
-      available: true,
       general: byPoint.get('') ?? '',
       points: this.agenda(meetingId)
         .filter((x) => byPoint.has(x.id))
@@ -285,8 +282,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
   /**
    * Constat SAP-01 : copie de secours d'une saisie pas encore enregistrée (notes générales, notes d'un point, corrections du
    * brouillon du compte rendu), gardée dans la base chiffrée de l'espace, **propre au poste** (`meeting_unsaved_copies`,
-   * `stationTables`). Méthode non captée ; aucun événement du Journal ; jamais lue par `get`, l'empreinte, la recherche ni une
-   * demande à l'IA. `value` nul : la copie est retirée (toujours permis). Écriture refusée comme une note privée : projet
+   * `stationTables`) : ni Journal, ni `get`, ni recherche, ni demande à l'IA. `value` nul : la copie est retirée (toujours permis). Écriture refusée comme une note privée : projet
    * clôturé, archivé ou supprimé (`FORBIDDEN`), réunion annulée (`IMMUTABLE`).
    */
   saveRecovery(p: { key: string; value: string | null }): MeetingRecoveryCopy | null {
@@ -449,130 +445,75 @@ export abstract class MeetingContent extends MeetingMinutesInput {
 
   /* ------------------------------------------------------------ Participants */
 
-  /** Invitation d'un compte (R-48) : V1 individuelle (D-313), l'espace n'a pas de comptes. */
-  protected accountForInvitation(_accountId: string): { id: string; name: string } {
-    throw new PosError('VALIDATION', 'Cet espace n’a pas de comptes : ajoutez le participant par son nom.', [{ path: 'accountId', message: 'Aucun compte dans cet espace.' }]);
-  }
-
   protected assertUniqueName(meetingId: string, name: string, selfId?: string): void {
     const clash = this.participants(meetingId).find((p) => p.id !== selfId && p.name.toLocaleLowerCase('fr') === name.toLocaleLowerCase('fr'));
     if (clash) throw new PosError('CONFLICT', `« ${name} » figure déjà parmi les participants.`);
   }
 
-  /**
-   * Participant ajouté : nom libre (`name`, Q-8) ou compte de l'équipe invité (`accountId`, R-48 L4.2). Un
-   * compte relié donnait à ce compte la lecture dérivée de la réunion (port `meetingGuests`, retiré, D-428) ; l'événement porte
-   * `accountId` pour la remise de la copie (L4.4+).
-   */
   addParticipant(params: {
     meetingId: string;
-    name?: string | undefined;
+    name: string;
     role?: string | undefined;
     attendance?: Attendance | undefined;
-    accountId?: string | undefined;
     email?: string | null | undefined;
   }): Participant {
     return this.s.tx(() => {
       const c = this.context(params.meetingId);
       this.assertContentWritable(c);
       this.ensureDetails(c);
-      const account = params.accountId === undefined ? null : this.accountForInvitation(params.accountId);
-      const free = params.name?.trim() ?? '';
-      if (account && free && free !== account.name) {
-        throw new PosError('VALIDATION', `Le nom affiché d’un participant relié à un compte est celui du compte (« ${account.name} »).`, [
-          { path: 'name', message: `Le nom attendu est « ${account.name} ».` },
-        ]);
-      }
-      const name = account?.name ?? free;
-      if (!name) {
-        throw new PosError('VALIDATION', 'Indiquez un nom ou un compte de l’équipe à inviter.', [{ path: 'name', message: 'Nom obligatoire sans compte relié.' }]);
-      }
+      const name = params.name.trim();
+      if (!name) throw new PosError('VALIDATION', 'Indiquez le nom du participant.', [{ path: 'name', message: 'Nom obligatoire.' }]);
       this.assertUniqueName(c.meeting.id, name);
       const position = Number(this.s.db.get<{ p: number | null }>('SELECT MAX(position) AS p FROM meeting_participants WHERE meeting_id = ?', c.meeting.id)?.p ?? 0) + 1;
       const id = this.s.newEntityId();
       this.s.db.run(
-        'INSERT INTO meeting_participants (id, meeting_id, position, name, role, attendance, account_id, email) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO meeting_participants (id, meeting_id, position, name, role, attendance, email) VALUES (?, ?, ?, ?, ?, ?, ?)',
         id,
         c.meeting.id,
         position,
         name,
         params.role?.trim() || null,
         params.attendance ?? 'unknown',
-        account?.id ?? null,
         params.email?.trim() || null,
       );
       this.touch(c.meeting.id);
       // Mandat D-288, suites-cr (D-310 Q6) : jamais l'adresse au journal, seulement le fait qu'il y en a une.
-      this.record(c, 'participant_added', `Participant ajouté : ${name}`, { participantId: id, accountId: account?.id ?? null, ...(params.email?.trim() ? { withEmail: true } : {}) });
+      this.record(c, 'participant_added', `Participant ajouté : ${name}`, { participantId: id, ...(params.email?.trim() ? { withEmail: true } : {}) });
       return toParticipant(this.participantRow(id));
     });
   }
 
-  /**
-   * Modification d'un participant, dont la liaison à un compte (R-48 L4.2) : `accountId` = inviter un compte
-   * actif ou changer de compte ; `null` = délier (retrait de l'invitation). Le nom affiché d'un participant
-   * relié est celui du compte : refuser un `name` différent plutôt que le garder en silence. Le retrait
-   * d'invitation est signalé à l'historique par `withdrawnAccountId` (L4.5 y lira les retraits de copie).
-   */
   updateParticipant(params: {
     id: string;
     name?: string | undefined;
     role?: string | null | undefined;
     attendance?: Attendance | undefined;
-    accountId?: string | null | undefined;
     email?: string | null | undefined;
   }): Participant {
     return this.s.tx(() => {
       const row = this.participantRow(params.id);
       const c = this.context(row.meeting_id);
       this.assertContentWritable(c);
-      const previousAccountId = row.account_id;
-      let nextAccountId = previousAccountId;
-      let nextAccountName: string | null = row.account_name ?? null;
-      if (params.accountId !== undefined) {
-        if (params.accountId === null) {
-          nextAccountId = null;
-          nextAccountName = null;
-        } else if (params.accountId !== previousAccountId) {
-          const account = this.accountForInvitation(params.accountId);
-          nextAccountId = account.id;
-          nextAccountName = account.name;
-        }
-      }
-      // Nom stocké : celui du compte tant qu'un compte est relié ; à la déliaison, repli sur le dernier nom
-      // connu du compte (jointure), puis le nom stocké ; un `name` fourni prime alors.
-      const name = nextAccountId ? (nextAccountName ?? row.name) : params.name?.trim() || (params.accountId === null ? (row.account_name ?? row.name) : row.name);
-      if (params.name !== undefined && nextAccountId && params.name.trim() !== name) {
-        throw new PosError('VALIDATION', 'Le nom affiché d’un participant relié à un compte est celui du compte.', [
-          { path: 'name', message: `Le nom attendu est « ${name} ».` },
-        ]);
-      }
-      if (name !== (row.account_name ?? row.name)) this.assertUniqueName(c.meeting.id, name, row.id);
+      const name = params.name?.trim() || row.name;
+      if (name !== row.name) this.assertUniqueName(c.meeting.id, name, row.id);
       const role = params.role === undefined ? row.role : params.role?.trim() || null;
       const attendance = params.attendance ?? row.attendance;
       const previousEmail = row.email ?? null;
       const email = params.email === undefined ? previousEmail : params.email?.trim() || null;
-      if (name === row.name && role === row.role && attendance === row.attendance && nextAccountId === previousAccountId && email === previousEmail) return toParticipant(row);
-      this.s.db.run('UPDATE meeting_participants SET name = ?, role = ?, attendance = ?, account_id = ?, email = ? WHERE id = ?', name, role, attendance, nextAccountId, email, row.id);
+      if (name === row.name && role === row.role && attendance === row.attendance && email === previousEmail) return toParticipant(row);
+      this.s.db.run('UPDATE meeting_participants SET name = ?, role = ?, attendance = ?, email = ? WHERE id = ?', name, role, attendance, email, row.id);
       this.touch(c.meeting.id);
-      const linkNote = nextAccountId === previousAccountId ? '' : previousAccountId === null ? ' (compte invité)' : nextAccountId === null ? ' (compte délié)' : ' (compte changé)';
       // Mandat D-288, suites-cr (D-310 Q6) : l'adresse n'est jamais écrite au journal ; seul son changement est dit.
       const emailNote = email === previousEmail ? '' : email === null ? ' (adresse retirée)' : previousEmail === null ? ' (adresse ajoutée)' : ' (adresse modifiée)';
-      this.record(c, 'participant_updated', `Participant modifié : ${name}${linkNote}${emailNote}`, {
+      this.record(c, 'participant_updated', `Participant modifié : ${name}${emailNote}`, {
         participantId: row.id,
         attendance,
-        accountId: nextAccountId,
-        ...(previousAccountId !== null && previousAccountId !== nextAccountId ? { withdrawnAccountId: previousAccountId } : {}),
         ...(email !== previousEmail ? { emailChanged: true } : {}),
       });
       return toParticipant(this.participantRow(row.id));
     });
   }
 
-  /**
-   * Participant retiré. Compte relié : la ligne disparait, l'invitation prend fin — `withdrawnAccountId` dans
-   * l'événement est le signal déterministe que la remise (L4.4+) lira pour retirer la copie de ce compte.
-   */
   removeParticipant(id: string): null {
     return this.s.tx(() => {
       const row = this.participantRow(id);
@@ -580,7 +521,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       this.assertContentWritable(c);
       this.s.db.run('DELETE FROM meeting_participants WHERE id = ?', id);
       this.touch(c.meeting.id);
-      this.record(c, 'participant_removed', `Participant retiré : ${row.account_name ?? row.name}`, { participantId: id, withdrawnAccountId: row.account_id });
+      this.record(c, 'participant_removed', `Participant retiré : ${row.name}`, { participantId: id });
       return null;
     });
   }
@@ -588,15 +529,8 @@ export abstract class MeetingContent extends MeetingMinutesInput {
   /* ------------------------------------------------------------ Pièces jointes (C5, L4.7) */
 
   /**
-   * Pièce jointe — modèle « fichier par empreinte » (C5, arbitrage REP-20261009-0920 point 1) :
-   * - forme `sourcePath` (premier niveau seulement, jamais transportée — motif « chemin local ») : le contenu est
-   *   déposé dans le magasin de l'espace (`files.stage`, jamais une opération), puis l'écriture est demandée par un
-   *   appel capturable de la même méthode en forme `fileRef` (`outsideOperation`, parcours écrit de `FilesPort`) ;
-   * - forme `fileRef` + `projectId` : écriture capturée, rejouée au point et aux postes ; la ligne porte l'empreinte,
-   *   la taille et le projet (clé (empreinte, projet) du magasin), le nom affiché et le chemin de matérialisation
-   *   déterministes — jamais le chemin de la source ni les octets.
-   * Le fichier n'est posé au chemin déclaré que si le contenu est au magasin de ce poste ; la passe de réception de
-   * `sync` le posera sinon (rejeu avant l'arrivée du contenu).
+   * Pièce jointe, en deux temps : `sourcePath` (fichier de ce poste) dépose le contenu au magasin de l'espace, puis rappelle la
+   * méthode avec `fileRef` et `projectId`, qui écrit la ligne et pose le fichier à son chemin. Jamais le chemin d'origine en base.
    */
   async addAttachment(p: { meetingId: string; sourcePath?: string; fileRef?: FileRef; projectId?: string }): Promise<Attachment> {
     if ((p.sourcePath === undefined) === (p.fileRef === undefined)) {
@@ -693,14 +627,9 @@ export abstract class MeetingContent extends MeetingMinutesInput {
   }
 
   /**
-   * Rétablit le fichier d'une pièce jointe dont la ligne est connue mais le fichier absent
-   * (REP-20261009-2130) : repose le contenu du magasin de ce poste au chemin déclaré, jamais par-dessus un
-   * élément présent ni en modifiant la ligne. Réparation propre au poste : **aucune écriture en base**, aucun
-   * événement, opération jamais captée ; ouverte quel que soit le statut du projet (réparation locale, pas
-   * une modification du contenu synchronisé — `assertContentWritable` n'est volontairement pas exigé).
-   *
-   * Contenu absent du magasin : `sync.fetchContent` (méthode facultative de K, REP-20261009-2230 point 3) est
-   * tentée une fois — son absence (`UNSUPPORTED`) ou son refus laissent le refus « contenu absent » exact.
+   * Rétablit le fichier d'une pièce jointe dont la ligne est connue mais le fichier absent : repose le contenu du magasin de ce
+   * poste au chemin déclaré, jamais par-dessus un élément présent. Aucune écriture en base ni événement : permis quel que soit
+   * le statut du projet (`assertContentWritable` n'est volontairement pas exigé).
    */
   async restoreAttachmentFile(id: string): Promise<Attachment> {
     const row = this.s.db.get<AttachmentRow>('SELECT * FROM meeting_attachments WHERE id = ?', id);

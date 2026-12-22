@@ -72,7 +72,7 @@ describe('BAO-4 : saisie des temps', () => {
     expect(await setFor(claire, [{ itemId: a.id, day: MON, quantity: 1 }, { itemId: a.id, day: TUE, quantity: 0 }])).toEqual({ written: 1, removed: 1 });
     expect(await setFor(claire, [{ itemId: a.id, day: MON, quantity: 1 }, { itemId: a.id, day: WED, quantity: null }])).toEqual({ written: 0, removed: 0 });
     const w = await week(claire);
-    expect(w).toMatchObject({ configured: true, unit: 'j', team: false, canManage: true, person: { id: claire, name: 'Claire' } });
+    expect(w).toMatchObject({ configured: true, unit: 'j', person: { id: claire, name: 'Claire' } });
     expect(w.days).toEqual(['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22']);
     // Étape 3 (D-274) : Claire est la responsable de l'élément — `inCharge` le dit pour la personne affichée.
     expect(w.rows).toEqual([{ itemId: a.id, ref: a.ref, title: 'Migration', typeKey: 'action', status: 'open', cells: [{ day: MON, quantity: 1 }], inCharge: true }]);
@@ -89,7 +89,7 @@ describe('BAO-4 : saisie des temps', () => {
     expect(w.people.map((p) => p.name)).toEqual(['Claire', 'Paul']);
     const r = await refused(app.call('timesheets.set', { projectId: alpha, entries: [{ itemId: a.id, day: MON, quantity: 1 }] }));
     expect(r.code).toBe('FORBIDDEN');
-    expect(r.message).toContain('rattaché à aucune personne');
+    expect(r.message).toContain('ne porte le nom de votre profil');
     expect(entries()).toEqual([]);
     expect((await app.call('people.list')).people.map((p) => p.name)).toEqual(['Claire', 'Paul']);
   });
@@ -192,7 +192,7 @@ describe('BAO-4 : prévu, réalisé, reste à faire', () => {
     await setFor(paul, [{ itemId: a.id, day: MON, quantity: 3 }, { itemId: c.id, day: MON, quantity: 0.5 }]);
     await setFor(claire, [{ itemId: a.id, day: MON, quantity: 1 }, { itemId: b.id, day: TUE, quantity: 3 }]);
     const s = await summary();
-    expect(s).toMatchObject({ configured: true, unit: 'j', canManage: true, otherUnitEntries: 0 });
+    expect(s).toMatchObject({ configured: true, unit: 'j', otherUnitEntries: 0 });
     expect(s.rows.map((r) => [r.title, r.planned, r.actual, r.remaining, r.remainingSource, r.variance])).toEqual([
       ['Migration', 10, 4, 6, 'computed', 0],
       ['Recette', 2, 3, 0, 'computed', 1],

@@ -11,8 +11,7 @@ import { lockMessage, reviewSettingText } from '../../src/core/timesheets';
 import { lockedDays, refusalText, reviewStateLabel } from '../../src/renderer/features/timesheets/review';
 import { ReviewView } from '../../src/renderer/features/timesheets/ReviewView';
 
-const ALL = { settings: true, approve: true, refuse: true, unapprove: true };
-const base: TimesheetReviewSettings = { projectId: 'p-1', asOf: '2026-12-02', mode: 'visa', period: 'month', canManage: true, canReview: true, gestures: ALL };
+const base: TimesheetReviewSettings = { projectId: 'p-1', asOf: '2026-12-02', mode: 'visa', period: 'month' };
 const periods: NonNullable<TimesheetReviewSettings['periods']> = [
   { personId: 'c', name: 'Claire', start: '2026-11-01', end: '2026-11-30', state: 'to_review', quantity: 3, entries: 2 },
   { personId: 'h', name: 'Hugo', start: '2026-11-01', end: '2026-11-30', state: 'refused', quantity: 1, entries: 1, decidedAt: '2026-12-02T09:00:00.000Z', decidedBy: 'Paul', reason: 'Il manque le 19' },

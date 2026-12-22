@@ -12,7 +12,6 @@ import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
 import type { MinutesDraft } from '../../src/core/contracts/api/meetings';
 import { SURVEYS_SECTION_KEY } from '../../src/core/meetings/minutes';
-import { MeetingService } from '../../src/backend/modules/meetings/service';
 import { collectProject } from '../../src/backend/modules/projectfile/select';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -239,8 +238,8 @@ describe('régénération qui garde les corrections (RD-3g)', () => {
     const a = fixedApp('a');
     const { meetingId, draft } = await prepare(a);
     const sections = draft.sections.map((x) => ({ ...x }));
-    await expect(a.call('meetings.generateMinutes', { meetingId, mergedSections: sections })).rejects.toMatchObject({ code: 'VALIDATION' });
-    await expect(a.call('meetings.generateMinutes', { meetingId, generatedSections: sections })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(a.call('meetings.generateMinutes', { meetingId, mergedSections: sections } as never)).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(a.call('meetings.generateMinutes', { meetingId, generatedSections: sections } as never)).rejects.toMatchObject({ code: 'VALIDATION' });
     expect((await a.call('meetings.get', { meetingId })).minutesDraft!.rev).toBe(draft.rev);
   });
 
@@ -294,10 +293,9 @@ describe('marque du texte parlé gardée quand la régénération garde l’anci
     await a.call('meetings.updateAgendaPoint', { id: recette.id, notes: 'Déploiement mardi\nRecette par Marie' });
     const regen = await a.call('meetings.generateMinutes', { meetingId, expectedRev: saved.rev, resolutions: [{ key: 'faits', choice: 'mine' }] });
     expect(body(regen, 'faits')).toContain('Déploiement jeudi');
-    // La marque reste : ni le fichier du projet ni la copie d'un invité n'emportent ce brouillon.
+    // La marque reste : le fichier du projet n'emporte pas ce brouillon.
     expect((await a.call('meetings.minutesSource', { meetingId })).draftBase).toMatchObject({ mode: 'notes', spokenIncluded: true });
     expect(collectProject(a.currentSession!.db, BACKEND_MODULES, projectId).notCarried.meeting_minutes_drafts).toBe(1);
-    expect(new MeetingService(a.currentSession!).guestDocument(meetingId)!.minutesDraft).toBeNull();
 
     // Régénération qui ne garde plus rien de l'ancien texte (« Prendre le nouveau texte ») : la marque suit la génération.
     const again = await a.call('meetings.saveMinutesDraft', { meetingId, rev: regen.rev, sections: [{ key: 'faits', body: body(regen, 'faits')!.replace('jeudi', 'vendredi') }] });

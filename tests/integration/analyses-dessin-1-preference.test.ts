@@ -7,7 +7,7 @@
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { analysesViewOf, preferenceTarget, resolveAnalysesView, withAnalysisView, withMatrixDrawing } from '../../src/core/analyses/view-preference';
+import { analysesViewOf, resolveAnalysesView, withAnalysisView, withMatrixDrawing } from '../../src/core/analyses/view-preference';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -23,14 +23,12 @@ afterEach(() => env.cleanup());
 const drawingGrid = withMatrixDrawing(withAnalysisView(withAnalysisView(null, 'ishikawa', 'drawing'), 'decision_matrix', 'drawing'), 'grid');
 
 describe('AD-1 : préférence `analyses` (module ui réel)', () => {
-  it('espace individuel : écriture, relecture ; aucune trace au Journal ; document inconnu refusé', async () => {
+  it('écriture, relecture ; aucune trace au Journal ; document inconnu refusé', async () => {
     const before = await app.call('history.list', { limit: 1000 });
-    const prefs0 = await app.call('ui.getPreferences');
-    expect(preferenceTarget(prefs0)).toBe('workspace');
-    expect(resolveAnalysesView(analysesViewOf(prefs0.entries))).toEqual({ ishikawa: 'table', decision_matrix: 'table', matrixDrawing: 'bars' });
+    expect(resolveAnalysesView(analysesViewOf((await app.call('ui.getPreferences')).entries))).toEqual({ ishikawa: 'table', decision_matrix: 'table', matrixDrawing: 'bars' });
     await app.call('ui.setPreferences', { scope: 'analyses', data: drawingGrid });
     const got = await app.call('ui.getPreferences');
-    expect(got.entries.find((e) => e.scope === 'analyses')).toMatchObject({ savedOn: 'workspace', rev: 1, data: drawingGrid });
+    expect(got.entries.find((e) => e.scope === 'analyses')).toMatchObject({ rev: 1, data: drawingGrid });
     expect(resolveAnalysesView(analysesViewOf(got.entries))).toEqual({ ishikawa: 'drawing', decision_matrix: 'drawing', matrixDrawing: 'grid' });
     expect((await app.call('history.list', { limit: 1000 })).length).toBe(before.length);
     await expect(app.call('ui.setPreferences', { scope: 'analyses', data: { ...drawingGrid, extra: 1 } } as never)).rejects.toMatchObject({ code: 'VALIDATION' });

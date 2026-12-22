@@ -139,8 +139,6 @@ interface Row {
   item_ref: string | null;
   item_title: string | null;
   item_type: string | null;
-  /** Projet de l'objet de l'événement (ligne de `items`), pour le filtrage d'un compte (SEC-2c) ; jamais rendu. */
-  item_project: string | null;
   project_name: string | null;
 }
 
@@ -148,7 +146,7 @@ const FROM = `FROM events e
   LEFT JOIN items i ON e.entity_kind = 'item' AND i.id = e.entity_id
   LEFT JOIN projects p ON p.id = e.project_id`;
 
-const COLUMNS = 'e.*, i.ref AS item_ref, i.title AS item_title, i.type_key AS item_type, i.project_id AS item_project, p.name AS project_name';
+const COLUMNS = 'e.*, i.ref AS item_ref, i.title AS item_title, i.type_key AS item_type, p.name AS project_name';
 
 const likeEscape = (s: string) => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
@@ -373,7 +371,7 @@ export class AuditService {
     return { events: this.enrich(this.rows(f, limit, offset)), total, limit, offset };
   }
 
-  /** Tous les événements correspondant aux filtres, par lots (export) ; ceux que le compte lit seulement (SEC-2c). */
+  /** Tous les événements correspondant aux filtres, par lots (export). */
   *all(f: AuditFilters, batch = 500): Generator<AuditEvent[]> {
     for (let offset = 0; ; offset += batch) {
       const rows = this.rows(f, batch, offset);
@@ -426,14 +424,6 @@ export class AuditService {
       elementTypes.push({ value: k, label: ENTITY_KIND_LABELS[k] ?? k });
     }
     return { projects, actors, elementTypes, hasWorkspaceEvents };
-  }
-
-  /**
-   * Contrôle d'intégrité demandé par l'appel d'API `backup.auditIntegrity` : nombre, premier et dernier numéro de tous les
-   * événements et lacunes de la numérotation (V1 sans comptes : rien n'est réservé, audit du 2026-12-11, D-312).
-   */
-  integrityForCaller(modules: readonly MigrationsModule[], compareAt?: AuditChainCompare): AuditIntegrity {
-    return this.integrity(modules, compareAt);
   }
 
   /**
@@ -583,7 +573,7 @@ function fmt(v: unknown): string {
   return typeof v === 'string' ? v : JSON.stringify(v);
 }
 
-/* ------------------------------------------------------------------ Journal d'un compte (SEC-2c ; REV-IA-3, SEC-5) */
+/* ------------------------------------------------------------------ facettes et textes du Journal */
 
 /** Valeurs brutes des facettes, avant libellés et tris communs (`facetsOf`). */
 interface FacetFacts {

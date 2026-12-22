@@ -1,6 +1,6 @@
 /**
  * CAL-h (D-132 (2), D-136 Q1, Q2 (1), Q3 (1), Q6 (a), D-166, D-170, D-172, D-175) — le Planning compte en jours de travail : en-tête et colonnes aux jours de
- * l'équipe (plus de samedi ni de dimanche en dur), jours d'une personne tirés de son calendrier (`planningDays`), réduction aux seuls éléments lus.
+ * l'équipe (plus de samedi ni de dimanche en dur), jours d'une personne tirés de son calendrier (`planningDays`).
  * Noyau pur : horloge figée par construction (aucune lecture de l'heure), dates écrites en dur.
  */
 import { readFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { dayNumber } from '../../src/core/domain/dates';
 import { graduations, planScale, spansToPixels } from '../../src/core/domain/timeline-scale';
-import { nonWorkingSpans, planningDays, planningSpan, reducePlanningDays, PLANNING_MAX_DAYS } from '../../src/core/domain/workday-spans';
+import { nonWorkingSpans, planningDays, planningSpan, PLANNING_MAX_DAYS } from '../../src/core/domain/workday-spans';
 import { frenchHolidays } from '../../src/core/domain/public-holidays';
 import { calendarFor, type PersonCalendarData, type TeamCalendarData, type WorkcalCalendars } from '../../src/core/domain/workcal-resolve';
 import { simpleMethod } from '../../src/core/methods/builtin/simple';
@@ -209,47 +209,6 @@ describe('planningDays : un calcul par calendrier distinct, jamais par ligne', (
     const c = cals(team({ rhythm: SEVEN }), [person('Claire', { account: 'acc-secret', off: [day('2026-08-13')], rhythms: [{ from: '2026-01-01', rhythm: rhythm([1, 2, 3]) }] })]);
     const text = JSON.stringify(run([dated('1', '2026-08-10', '2026-08-14', 'Claire')], c));
     expect(text).not.toMatch(/acc-secret|rhythm|weeks|account|updatedBy|updatedAt|removed/);
-  });
-});
-
-describe('réduction aux éléments lus : identique à planningDays sur ces seuls éléments', () => {
-  function seeded(seed: number) {
-    let a = seed;
-    return () => {
-      a = (a + 0x6d2b79f5) | 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-  it('échantillon à graine fixe : 60 tirages', () => {
-    const rnd = seeded(20261108);
-    const who = [undefined, 'Claire', 'Bob', 'Équipe', 'équipe', ' Claire '];
-    const c = cals(team({ rhythm: SEVEN, closed: [day('2026-08-12'), day('2026-08-20', '2026-08-21')] }), [
-      person('Claire', { off: [day('2026-08-13'), day('2026-08-24', '2026-08-25')], worked: [day('2026-08-12')] }),
-      person('Équipe', { off: [day('2026-08-15')] }),
-      person('équipe', { off: [day('2026-08-16', '2026-08-17', 'pm')] }),
-    ]);
-    for (let round = 0; round < 60; round++) {
-      const items: Item[] = [];
-      const n = 3 + Math.floor(rnd() * 7);
-      for (let k = 0; k < n; k++) {
-        const s = 1 + Math.floor(rnd() * 25);
-        const e = s + Math.floor(rnd() * 8);
-        const iso = (d: number) => `2026-08-${String(d).padStart(2, '0')}`;
-        items.push(dated(`i${k}`, iso(s), iso(Math.min(e, 31)), who[Math.floor(rnd() * who.length)]));
-      }
-      const win = { from: '2026-08-01', to: '2026-08-31' };
-      const all = planningDays({ calendars: c, def, items, typeKeys: TYPES, ...win });
-      const readable = new Set(items.filter(() => rnd() < 0.5).map((i) => i.id));
-      const reduced = reducePlanningDays(all, (id) => readable.has(id));
-      const direct = planningDays({ calendars: c, def, items: items.filter((i) => readable.has(i.id)), typeKeys: TYPES, ...win });
-      expect(reduced, `tirage ${round}`).toEqual(direct);
-    }
-  });
-  it('aucun élément lu : ni ligne, ni calendrier', () => {
-    const all = planningDays({ calendars: cals(null, [person('Claire', { off: [day('2026-08-13')] })]), def, items: [dated('1', '2026-08-10', '2026-08-14', 'Claire')], typeKeys: TYPES, from: '2026-08-01', to: '2026-08-31' });
-    expect(reducePlanningDays(all, () => false)).toEqual({ from: '2026-08-01', to: '2026-08-31', calendars: [], rows: [] });
   });
 });
 

@@ -125,9 +125,9 @@ export function ProjectsPage() {
   const showBlocks = filter !== 'trashed' && !searching;
   const toggleFavorite = async (p: ProjectSummary) => {
     setMarkProblem('');
-    const r = await marks.toggleFavorite(p.id, knownIds);
+    const r = await marks.toggleFavorite(p.id, knownIds).catch(() => 'failed' as const);
     if (r === 'full') setMarkProblem(FAVORITES_FULL);
-    else if (r === 'impossible') setMarkProblem(FAVORITE_FAILED);
+    else if (r === 'failed') setMarkProblem(FAVORITE_FAILED);
     else setMarkAnnounce(favoriteAnnounced(cutName(p.name), r === 'added'));
     return r;
   };

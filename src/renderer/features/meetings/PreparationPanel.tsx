@@ -38,26 +38,17 @@ import { useRunner } from '../../components/use-runner';
 /* ------------------------------------------------------------------ Règles pures du dossier de séance (essais) */
 
 /**
- * Participants de la réunion précédente à reprendre : ceux qui ne sont pas déjà inscrits (même compte relié, ou même nom
- * pour un nom libre, sans tenir compte de la casse). Compte relié : repris par son compte seul (le nom suit le compte) ;
+ * Participants de la réunion précédente à reprendre : ceux dont le nom n'est pas déjà inscrit, sans tenir compte de la casse ;
  * rôle gardé. La présence n'est jamais reprise (elle se constate à la réunion).
  */
-export function participantsToCopy(previous: readonly Participant[], current: readonly Participant[]): Array<{ name?: string; role?: string; accountId?: string }> {
-  const accounts = new Set(current.map((p) => p.accountId).filter((x): x is string => !!x));
-  const names = new Set(current.filter((p) => !p.accountId).map((p) => p.name.trim().toLocaleLowerCase('fr')));
-  const out: Array<{ name?: string; role?: string; accountId?: string }> = [];
+export function participantsToCopy(previous: readonly Participant[], current: readonly Participant[]): Array<{ name: string; role?: string }> {
+  const names = new Set(current.map((p) => p.name.trim().toLocaleLowerCase('fr')));
+  const out: Array<{ name: string; role?: string }> = [];
   for (const p of previous) {
-    const role = p.role?.trim() ? { role: p.role.trim() } : {};
-    if (p.accountId) {
-      if (accounts.has(p.accountId)) continue;
-      accounts.add(p.accountId);
-      out.push({ accountId: p.accountId, ...role });
-    } else {
-      const key = p.name.trim().toLocaleLowerCase('fr');
-      if (!key || names.has(key)) continue;
-      names.add(key);
-      out.push({ name: p.name.trim(), ...role });
-    }
+    const key = p.name.trim().toLocaleLowerCase('fr');
+    if (!key || names.has(key)) continue;
+    names.add(key);
+    out.push({ name: p.name.trim(), ...(p.role?.trim() ? { role: p.role.trim() } : {}) });
   }
   return out;
 }

@@ -320,7 +320,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
   const awaitingName = confirmName && preview !== null && !nameConfirmed(typedName, preview.name);
   // Chemin d'import : un fichier qui porte l'origine de la méthode (SM-18) garde cette origine.
   const route = preview
-    ? importRoute({ canShare: true, envelope: preview.envelope ?? 1, hasIdentity: preview.carriesOrigin === true, hasDefinition: !!preview.definition })
+    ? importRoute({ envelope: preview.envelope ?? 1, hasIdentity: preview.carriesOrigin === true, hasDefinition: !!preview.definition })
     : null;
 
   const doImport = async () => {
@@ -333,7 +333,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
       // STU-01 : sous un autre nom court, toujours par `studio.importPack`, qui refuse un nom court déjà utilisé (sinon le fichier
       // ajouterait une version à une autre méthode de l'espace, sans la confirmation ci-dessous).
       const r =
-        route.call === 'methods.importDefinition' && preview.definition && !needsOtherKey
+        route === 'methods.importDefinition' && preview.definition && !needsOtherKey
           ? await call('methods.importDefinition', { definition: preview.definition })
           : await call('studio.importPack', { path: preview.path, checksum: preview.checksum, ...(needsOtherKey ? { targetKey } : {}) });
       const warnings = (r as { warnings?: unknown[] }).warnings?.length ?? 0;

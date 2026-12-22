@@ -157,7 +157,7 @@ export class MountPermits {
   /**
    * Trace dans l'historique de l'espace ouvert (`entityKind: 'workspace'`), propre au poste (préfixe `workspace.`, jamais dans la
    * concordance). `data` : lieu, chemin **dans l'espace** (jamais le chemin absolu) et résumé écrit sans identifiant ; le chemin
-   * n'est jamais affiché. Auteur : le compte choisi (`session.actor`).
+   * n'est jamais affiché. Auteur : le profil du poste (`session.actor`).
    */
   private trace(session: WorkspaceSession, action: string, input: { place: MountPlace; path: string }, summary: string): void {
     session.tx(() =>

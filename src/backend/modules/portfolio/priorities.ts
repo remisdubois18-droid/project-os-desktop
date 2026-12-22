@@ -40,7 +40,6 @@ export const PRIORITY_RULES: readonly string[] = [
   'Score : somme des poids × valeurs, divisée par la somme des poids, en pour cent du score maximal. Un critère mis de côté ne compte pas.',
   'Une note manque sur un critère actif : « Score incomplet », sans score ni rang (jamais 0).',
   'Rang proposé : du plus haut score au plus bas ; deux scores égaux partagent le rang (« ex aequo »).',
-  'Notes et score : seulement pour les projets dont vous lisez la fiche.',
 ];
 
 interface CriterionRow {
@@ -125,8 +124,8 @@ export function portfolioPriorities(s: WorkspaceSession, svc: PortfolioService, 
   const byProject = new Map(computed.rows.map((r) => [r.key, r]));
   const rows: PortfolioPriorityRow[] = seen.map(({ project }) => {
     const base = { projectId: project.id, code: project.code, name: project.name, status: project.status };
-    const r = byProject.get(project.id);
-    if (!r) return { ...base, state: 'not_read', scores: {}, score: null, rated: 0, total: active.length, rank: null, tied: false, detail: [] };
+    // `weightedScores` rend une ligne par projet vu.
+    const r = byProject.get(project.id)!;
     return {
       ...base,
       state: r.status === 'no_weight' ? 'no_criteria' : r.status,

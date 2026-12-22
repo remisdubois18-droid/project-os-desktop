@@ -52,13 +52,13 @@ describe('SONDAGES — avertissement : ce que l’anonymat garantit, et ce qu’
 describe('SONDAGES — formulaire de réponse', () => {
   const q = validateQuestionnaire(fromTemplate('satisfaction'));
   if (!q.ok) throw new Error('modèle invalide');
-  const render = (people: { name: string; accountId: string | null }[] | null) =>
+  const render = (people: { name: string }[] | null) =>
     renderToStaticMarkup(
       createElement(PeopleContext.Provider, { value: people }, createElement(AnswerForm, { idPrefix: 'essai', questions: q.questionnaire.questions, layout: null, values: {}, onChange: () => undefined })),
     );
 
   it('aucun nom de la liste des personnes n’apparaît, même sous le contexte du cadre de l’espace', () => {
-    const html = render([{ name: 'Jean Martin', accountId: null }, { name: 'Carla Dupont', accountId: 'acc-1' }]);
+    const html = render([{ name: 'Jean Martin' }, { name: 'Carla Dupont' }]);
     expect(html).not.toContain('Jean Martin');
     expect(html).not.toContain('Carla Dupont');
     expect(html).not.toContain('<datalist');
@@ -357,14 +357,6 @@ describe('SONDAGES — relance 4', () => {
     expect(messages.heldBallotsRemovedNote(1)).toBe('Le bulletin anonyme tenu sur ce poste sera supprimé sans être compté.');
     expect(tab.match(/heldBallotsRemovedNote\(heldRaw\)/g)).toHaveLength(1);
   });
-
-  it('nominatif en équipe : l’écran dit qu’une réponse refusée par le point reste sur ce poste seulement', () => {
-    expect(messages.TEAM_REFUSED_ANSWER_NOTE).toBe(
-      'En équipe : une réponse saisie sur ce poste et refusée par le point de synchronisation reste sur ce poste seulement. La liste et la synthèse de ce poste peuvent alors différer de celles des autres postes ; le compte rendu de la synchronisation signale l’opération refusée. Saisissez-la de nouveau après la synchronisation.',
-    );
-    const tab = stripComments(tabSource);
-    expect(tab).toMatch(/!anonymous && survey\.station !== null && survey\.state !== 'draft' && \([\s\S]{0,160}data-survey="equipe-refus"[\s\S]{0,80}TEAM_REFUSED_ANSWER_NOTE/);
-  });
 });
 
 describe('SONDAGES — relance 5', () => {
@@ -388,11 +380,6 @@ describe('SONDAGES — relance 5', () => {
     const tab = stripComments(tabSource);
     expect(tab).toMatch(/call\('survey\.close', \{ id: survey\.id, rev: survey\.rev, definition: surveyDefinition\(survey\) \}\)/);
     expect(tab).toMatch(/call\('survey\.remove', \{ id: survey\.id, rev: survey\.rev, definition: surveyDefinition\(survey\) \}\)/);
-  });
-
-  it('nominatif en équipe (choix de la coordination, D-260) : la phrase des réponses refusées reste affichée en permanence, ouvert ou clos, sur un poste inscrit', () => {
-    const tab = stripComments(tabSource);
-    expect(tab).toMatch(/\{!anonymous && survey\.station !== null && survey\.state !== 'draft' && \(/);
   });
 });
 

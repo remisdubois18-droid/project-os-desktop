@@ -70,7 +70,7 @@ describe('BAO-5 — affectations : parts en %, total au plus 100 %', () => {
 });
 
 describe('BAO-5 — personne fusionnée ou retirée : l’identifiant suit la personne gardée, jamais un nom', () => {
-  const dir: PeopleDirectory = { people: [{ id: 'jean', name: 'Jean Martin', accountId: null, aliases: ['J. Martin'] }, { id: 'paul', name: 'Paul Petit', accountId: null, aliases: [] }] };
+  const dir: PeopleDirectory = { people: [{ id: 'jean', name: 'Jean Martin', aliases: ['J. Martin'] }, { id: 'paul', name: 'Paul Petit', aliases: [] }] };
   const known = [
     { personId: 'jean', nameKey: keyOf('Jean Martin') },
     { personId: 'absorbee', nameKey: keyOf('J. Martin') },
@@ -89,7 +89,7 @@ describe('BAO-5 — personne fusionnée ou retirée : l’identifiant suit la pe
     expect(resolve('jamais-vue')).toBeNull();
   });
   it('une personne réinscrite sous le même nom est une autre personne : l’ancienne reste « retirée »', () => {
-    const again = personIdResolver({ people: [{ id: 'neuve', name: 'Zoé Partie', accountId: null, aliases: [] }] }, known, keyOf);
+    const again = personIdResolver({ people: [{ id: 'neuve', name: 'Zoé Partie', aliases: [] }] }, known, keyOf);
     expect(again('partie')).toBeNull();
   });
   it('parts après fusion : celles de la personne absorbée s’ajoutent à celles de la personne gardée ; une personne retirée garde sa part, sans personne', () => {

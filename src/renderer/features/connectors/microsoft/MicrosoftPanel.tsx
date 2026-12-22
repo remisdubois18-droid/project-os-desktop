@@ -358,7 +358,7 @@ function AccountCard({ account, onChange }: { account: M365Account; onChange: ()
           <p className="small muted">Le retour se fait sur ce poste seulement ({pending.redirectUri}). Votre mot de passe n’est jamais saisi dans Project OS.</p>
         </div>
       )}
-      {!account.mine && <p role="status">Ce compte a été relié par {account.createdBy} : lui seul peut s’en servir. Vous pouvez seulement le déconnecter ou le retirer.</p>}
+      {!account.mine && <p role="status">Ce compte a été relié sous un autre profil ({account.createdBy}). Pour vous en servir, retirez-le, puis reliez-le à nouveau.</p>}
       <div className="connectors-actions">
         {account.mine && account.state !== 'connected' && (
           <Button variant="primary" disabled={busy} onClick={() => void run(async () => { await call('connectors.m365Connect', { id: account.id }); onChange(); })}>

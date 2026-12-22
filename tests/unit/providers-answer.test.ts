@@ -107,7 +107,7 @@ describe('texte brut', () => {
   });
 
   it('la mention de contexte partiel est dans la réponse elle-même', () => {
-    const notice = 'Réponse fondée sur un contexte partiel : type « Risque » non lisible en entier par votre compte.';
+    const notice = 'Réponse fondée sur un contexte partiel : 7 éléments « Risque » au-delà de la limite de taille.';
     const a = okOf(JSON.stringify({ answer: 'Réponse.', sources: ['A-12'] }), { partialNotice: notice });
     expect(a.text).toBe(`Réponse.\n\n${notice}`);
   });

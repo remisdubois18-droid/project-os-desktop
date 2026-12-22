@@ -70,7 +70,7 @@ export interface MinutesInput {
   proposals: Proposal[];
   /** Objets créés par acceptation (par identifiant). */
   resultItems: Map<string, Item>;
-  /** Pour chaque section `items` (par clé de section) : objets du projet reliés à la réunion, déjà lus avec les droits du compte. */
+  /** Pour chaque section `items` (par clé de section) : objets du projet reliés à la réunion, déjà lus. */
   sectionItems?: Map<string, Item[]> | undefined;
   /** Mode effectif du compte rendu (C1) ; absent : « notes », comme avant. */
   mode?: MinutesMode | undefined;
@@ -161,8 +161,7 @@ const indent = (text: string) =>
     .join('\n');
 
 /**
- * Faits clés d'un objet selon la méthode (responsable, échéance, date), en texte — partagé par le compte rendu
- * et par le document remis à un invité (R-48, lot L4 : `guestProducedItemSchema.keyFacts`).
+ * Faits clés d'un objet selon la méthode (responsable, échéance, date), en texte, pour le compte rendu.
  */
 export function keyFactsParts(method: MethodDefinition, typeKey: string, fields: Item['fields']): string[] {
   const type = findType(method, typeKey);

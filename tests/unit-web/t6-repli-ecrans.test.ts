@@ -68,9 +68,9 @@ describe('les entrées de menu du repli', () => {
     expect(columnMenuEntries(colonne({ provisional: true, canFold: true, canInsert: true }))).toEqual([]);
   });
   it('le menu du tableau : tout replier et tout déplier, même en lecture seule', () => {
-    const tableau = (over: Partial<BoardMenuState> = {}): BoardMenuState => ({ status: 'active', canColumns: false, copy: false, canLabels: false, canClose: false, canReopen: false, ...over });
-    expect(boardMenuEntries(tableau())).toEqual(['history']);
-    expect(boardMenuEntries(tableau({ canFoldAll: true, canUnfoldAll: true }))).toEqual(['foldAll', 'unfoldAll', 'history']);
+    const tableau = (over: Partial<BoardMenuState> = {}): BoardMenuState => ({ status: 'active', canColumns: false, copy: false, canLabels: false, ...over });
+    expect(boardMenuEntries(tableau())).toEqual(['history', 'close']);
+    expect(boardMenuEntries(tableau({ canFoldAll: true, canUnfoldAll: true }))).toEqual(['foldAll', 'unfoldAll', 'history', 'close']);
     expect(boardMenuEntries(tableau({ status: 'closed', copy: true, canFoldAll: true }))).toEqual(['foldAll', 'history']);
   });
   it('chaque clé a son libellé', () => {

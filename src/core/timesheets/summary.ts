@@ -11,8 +11,8 @@
  *   - **reste à faire** : la valeur réestimée si elle existe (même unité), sinon `max(prévu − réalisé, 0)` ; sa source est dite ;
  *     un élément **terminé** a un reste nul (une réestimation n'y change rien) ; un élément **annulé** n'a pas de reste ;
  *   - **écart** : réalisé + reste à faire − prévu ; sans prévu ou sans reste : pas d'écart.
- * L'écart se lit **par élément**. Le réalisé par personne ne sert qu'à la saisie et au responsable du projet : aucun classement, aucune
- * comparaison entre personnes (le service ne le rend qu'à qui en a le droit).
+ * L'écart se lit **par élément**. Le réalisé par personne ne sert qu'à la saisie : aucun classement, aucune comparaison entre
+ * personnes.
  */
 import type { Item } from '../contracts/entities';
 import type { WorkloadConfig } from '../contracts/api/finance';
@@ -192,9 +192,8 @@ export function remainingSourceText(row: Pick<ItemSummary, 'remainingSource' | '
 /* ------------------------------------------------------------------ Mesures du projet (mandat D-288, lot 3, point 7) */
 
 /**
- * Ce que les mesures du projet lisent du tableau « prévu, réalisé, reste à faire » : le tableau du noyau (`summarize`) ou celui que rend
- * le service (`timesheets.summary`, réduit aux éléments que le compte lit). `unit` nul ou `configured` faux : la méthode ne suit pas la
- * charge.
+ * Ce que les mesures du projet lisent du tableau du noyau (`summarize`) ou du service (`timesheets.summary`).
+ * `unit` nul ou `configured` faux : la méthode ne suit pas la charge.
  */
 export interface TimesheetMeasuresInput {
   unit: string | null;

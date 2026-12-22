@@ -210,7 +210,7 @@ describe('s05 — jalon budgétaire : passage refusé sans visa, accepté après
 
     // Sans visa : la délibération n'est pas fournie, la raison dit le visa manquant ; le point ne passe pas.
     const p1 = point(await vue(a))!;
-    expect(p1).toMatchObject({ state: 'undecided', canApprove: false, approval: { mode: 'reserved', as: 'station', canDecide: true, role: { person: 'Marie Martin' } } });
+    expect(p1).toMatchObject({ state: 'undecided', canApprove: false, approval: { mode: 'reserved', role: { person: 'Marie Martin' } } });
     expect(p1.checks[0]).toMatchObject({ ok: false, detail: '0 sur 1 fourni. Manquant : « Délibération budgétaire » (visa de Marie Martin (« Responsable du budget ») manquant sur la version 1).' });
     const avant = await instantane(a);
     const r = await refus(app.call('phases.decide', { projectId: a, rev: await rev(a), phaseKey: 'cadrage', pointKey: POINT, kind: 'approved' } as never));

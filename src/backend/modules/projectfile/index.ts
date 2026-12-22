@@ -1,8 +1,7 @@
 /**
  * Module backend « projectfile » — responsable : chantier F1A (fichier du projet ; UC-42 partiel, UC-03 partiel, UC-37).
  * Une seule table, `project_relays` (F3), propre au poste : le module lit sinon les déclarations des autres modules et le schéma de l'espace. Méthodes
- * d'API : `projectfile.*` (contrat : src/core/contracts/api/projectfile.ts), jamais captées (elles agissent sur un fichier
- * de ce poste).
+ * d'API : `projectfile.*` (contrat : src/core/contracts/api/projectfile.ts).
  */
 import type { ProjectFileApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers } from '../types';
@@ -27,7 +26,7 @@ export const projectfileModule: BackendModule = {
   id: 'projectfile',
   migrations: projectfileMigrations,
   // `project_file_out` : trace du dépôt, propre au poste (F2) ; ni le fichier du projet, ni la tête d'historique, ni la relation ne la portent.
-  replication: { uncapturedMethods: ['projectfile.*'], stationTables: ['project_relays', 'project_signers'], stationEventKinds: ['project_file_out', 'project_relay_out', 'project_signer_out'] },
+  replication: { stationTables: ['project_relays', 'project_signers'], stationEventKinds: ['project_file_out', 'project_relay_out', 'project_signer_out'] },
   lentWriteGate,
   handedBackOf,
   createHandlers: (ctx): Handlers<keyof ProjectFileApi & string> => ({

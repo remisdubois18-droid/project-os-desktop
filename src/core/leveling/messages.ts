@@ -23,8 +23,6 @@ export const LEVEL_NO_OVERLOAD = 'Aucune surcharge par rapport à la capacité d
 
 /** Ligne d'une proposition d'élément déjà commencé (réponse 7 du propriétaire, D-274). */
 export const LEVEL_STARTED_NOTE = 'Déjà commencée : repoussée dans sa marge libre, sans toucher aux suivantes ni à la fin du projet.';
-/** Mention d'une ligne calculée sur les jours de l'équipe faute de lire ceux de la personne (sur le modèle de `ShiftTask.mention`). */
-export const LEVEL_TEAM_MENTION = 'Calculé sur les jours de l’équipe : ceux de la personne ne sont pas lisibles par votre compte.';
 /** Phrase du guide sur les boucles de liens (m6). */
 export const LEVEL_GUIDE_LOOPS =
   'Un élément pris dans une boucle de dépendances n’est pas proposé, et il est hors du calcul de la fin du projet : cette fin peut alors être sous-estimée, et une proposition qui la dépasserait est classée « repousse la fin du projet », donc décochée.';

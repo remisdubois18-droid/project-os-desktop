@@ -292,7 +292,7 @@ export function reassignChoices(people: readonly string[], focus: string): Perso
   return [...new Set(people)]
     .filter((p) => p !== focus)
     .sort((a, b) => a.localeCompare(b, 'fr'))
-    .map((name) => ({ name, accountId: null }));
+    .map((name) => ({ name }));
 }
 
 /**

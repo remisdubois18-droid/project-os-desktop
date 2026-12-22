@@ -155,8 +155,7 @@ export const backupParams = {
    * Rejouer le diagnostic des pièces sur l'espace ouvert (mandat D-288, tranche x-b4, EXT-B4 partie sans Q9), par exemple
    * après la restauration du « Dossier des documents » partagé par la DSI. **Lecture seule** : rien n'est écrit dans le dossier
    * partagé, ni dans la base, ni au Journal. Même calcul qu'à la restauration (x-b1) ; pièces du partage = celles que la
-   * sauvegarde y range. Dossier partagé injoignable : `folder: 'unreachable'`, rien d'autre. Exige le droit de sauvegarder
-   * l'espace (`backup.create`, contrôlé par le gestionnaire). Opération longue du genre `inspect` (progression, annulation).
+   * sauvegarde y range. Dossier partagé injoignable : `folder: 'unreachable'`, rien d'autre. Opération longue du genre `inspect` (progression, annulation).
    */
   'backup.diagnoseDocuments': noParams,
   /**
@@ -528,8 +527,7 @@ export type ScheduleFailureKind = 'destination' | 'disk' | 'vault' | 'access' | 
 /**
  * État de la programmation sur ce poste :
  * `off` aucun réglage · `ready` prête · `vault-locked` coffre verrouillé (rien n'est sauvegardé tant qu'il l'est) ·
- * `vault-unusable` coffre absent ou « en clair » (le mot de passe ne peut plus être lu) · `other-account` programmée par
- * un autre compte · `not-allowed` le compte courant n'a pas le droit de sauvegarder · `other-host` réglage fait sur un autre
+ * `vault-unusable` coffre absent ou « en clair » (le mot de passe ne peut plus être lu) · `other-host` réglage fait sur un autre
  * poste · `moved` espace déplacé ou copié depuis le réglage · `unreadable` réglage illisible, à refaire · `newer`
  * réglage écrit par une version plus récente du logiciel.
  */
@@ -538,8 +536,6 @@ export type ScheduleStatus =
   | 'ready'
   | 'vault-locked'
   | 'vault-unusable'
-  | 'other-account'
-  | 'not-allowed'
   | 'other-host'
   | 'moved'
   | 'unreadable'

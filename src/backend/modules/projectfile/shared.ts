@@ -288,7 +288,7 @@ const removeEmptyDir = (dir: string): void => {
 
 /**
  * Dépose le fichier d'un projet dans le dossier réservé du dossier partagé : **rien n'est écrit tant que tous les contrôles ne
- * sont pas passés** (équipe, projet connu, dossier réglé, joignable et inscriptible, dossier réservé ordinaire, bornes, méthode,
+ * sont pas passés** (projet connu, dossier réglé, joignable et inscriptible, dossier réservé ordinaire, bornes, méthode,
  * nom). Jamais d'écrasement ; un projet déjà enregistré tel quel (relecture entière et recoupement du corps) n'écrit rien.
  */
 export async function depositProject(input: DepositInput, internals: DepositInternals = {}): Promise<ProjectFileDeposited> {

@@ -1,5 +1,5 @@
 /**
- * Classes de données que l'administrateur peut laisser partir vers un service d'IA (UC-41, tranche T15 ; décision D3 du
+ * Classes de données que la personne peut laisser partir vers un service d'IA (UC-41, tranche T15 ; décision D3 du
  * propriétaire : « par défaut, le minimum ; textes longs, personnes et montants seulement s'ils sont cochés » ; Q-AP-2 :
  * le réglage est celui de l'espace). Données et fonctions pures, sans base ni réseau.
  *
@@ -140,9 +140,9 @@ export function classAccordCovers(accord: ClassAccord | null | undefined, conn: 
 }
 
 /** Début fixe du refus d'un envoi dont une classe cochée n'a pas l'accord de la connexion. */
-export const CLASS_ACCORD_NOT_COVERED = 'L’accord donné pour cette connexion ne couvre pas les données cochées par l’administrateur : rien n’a été envoyé.';
+export const CLASS_ACCORD_NOT_COVERED = 'L’accord donné pour cette connexion ne couvre pas les données cochées dans le réglage : rien n’a été envoyé.';
 /** Fin fixe : ce que la personne peut faire. */
-export const CLASS_ACCORD_HOW = 'Un administrateur donne cet accord dans « Services d’IA », « Données envoyées à l’IA ».';
+export const CLASS_ACCORD_HOW = 'Donnez cet accord dans « Services d’IA », « Données envoyées à l’IA ».';
 
 /** Refus (`VALIDATION`, raison `consent`) si une classe voulue n'est pas couverte ; ne lit rien et n'envoie rien. */
 export function checkClassAccord(accord: ClassAccord | null | undefined, conn: ClassAccordConnection, wanted: readonly DataClassKey[]): void {

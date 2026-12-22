@@ -68,7 +68,7 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'workspace.cancelOpening': () => ctx.app.cancelOpening(),
     'workspace.forgetRecent': (p) => ctx.app.forgetRecent(p.directory),
     'workspace.rename': (p) => ctx.app.renameWorkspace(p.name),
-    // D233-DISQUE-SANS-LETTRE : réglages du poste, jamais captés. Tout compte actif du poste peut voir, autoriser et retirer (D-234).
+    // D233-DISQUE-SANS-LETTRE : réglages du poste, jamais captés (D-234).
     'workspace.mounts': () => ctx.app.mounts(),
     'workspace.allowMount': async (p) => {
       await ctx.app.allowMount(p);

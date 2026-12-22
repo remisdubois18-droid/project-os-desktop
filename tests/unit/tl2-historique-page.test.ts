@@ -1,22 +1,11 @@
 /**
  * TL2, étape 5 : calcul pur de la page d'historique (`src/core/domain/history-page.ts`) — curseur, fusion sans doublon ni trou,
- * « il en reste peut-être » (page pleine) ou fin exacte (page courte) **seulement** pour un compte qui lit tout le projet ; pour tout
- * autre compte (lecture partielle) ou une copie, jamais « fin » ni relecture plus ancienne.
+ * « il en reste peut-être » (page pleine) ou fin exacte (page courte).
  */
 import { describe, expect, it } from 'vitest';
-import { HISTORY_PAGE, endState, historyMode, mergeOlder, oldestSeq } from '../../src/core/domain/history-page';
+import { HISTORY_PAGE, endState, mergeOlder, oldestSeq } from '../../src/core/domain/history-page';
 
 const ev = (seq: number) => ({ seq });
-
-describe('mode de l’historique', () => {
-  it('lit tout le projet : serveur ; lecture partielle, refusée ou pas encore lue : local ; copie : aucun', () => {
-    expect(historyMode({ copy: false, permission: 'yes' })).toBe('server');
-    expect(historyMode({ copy: false, permission: 'partial' })).toBe('local');
-    expect(historyMode({ copy: false, permission: 'no' })).toBe('local');
-    expect(historyMode({ copy: false, permission: null })).toBe('local');
-    expect(historyMode({ copy: true, permission: 'yes' })).toBe('none');
-  });
-});
 
 describe('curseur et fusion', () => {
   it('le plus petit numéro d’ordre déjà affiché, sinon rien', () => {
@@ -43,12 +32,9 @@ describe('curseur et fusion', () => {
 });
 
 describe('fin de liste', () => {
-  it('compte qui lit tout : page pleine = il en reste peut-être ; page courte = fin exacte', () => {
-    expect(endState('server', HISTORY_PAGE)).toBe('more');
-    expect(endState('server', HISTORY_PAGE - 1)).toBe('end');
-    expect(endState('server', 0)).toBe('end');
-  });
-  it('autre compte ou copie : jamais « fin » ni « plus », même page vide ou pleine', () => {
-    for (const mode of ['local', 'none'] as const) for (const n of [0, 10, HISTORY_PAGE]) expect(endState(mode, n)).toBe('unknown');
+  it('page pleine = il en reste peut-être ; page courte = fin exacte', () => {
+    expect(endState(HISTORY_PAGE)).toBe('more');
+    expect(endState(HISTORY_PAGE - 1)).toBe('end');
+    expect(endState(0)).toBe('end');
   });
 });

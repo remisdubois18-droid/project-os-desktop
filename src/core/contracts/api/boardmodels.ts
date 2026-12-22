@@ -1,18 +1,7 @@
 /**
- * CONTRAT DE MODULE « boardmodels » — responsable : chantier T9 (lot T9b : modèles de tableau ; UC-04, UC-05 en partie, UC-37).
- * Les méthodes de ce module sont préfixées par `boardmodel.`. Seul le responsable du module modifie ce fichier.
- *
- * Principes :
- * - un modèle de tableau appartient au **poste et au compte**, pas à un projet : il sert à **créer** un projet. Une table, `board_models`,
- *   **propre au poste** (jamais répliquée, jamais dans le fichier d'un projet) ; aucune méthode n'est captée ni rejouée ;
- * - le contenu (`BoardContent`, `domain/board-model.ts`) ne porte que des **noms et des valeurs, jamais un identifiant** : colonnes (nom, limite),
- *   étiquettes (nom, couleur de la palette), modèles de carte (par noms), au plus 50 cartes d'exemple. Il est validé **strictement** (clé inconnue,
- *   borne dépassée, texte hostile : refus en entier) et pèse 256 Kio au plus ;
- * - `boardmodel.save` **ne lit aucun projet** : l'écran lit le tableau (avec ses droits) et envoie le contenu ; le service le valide et le borne ;
- * - un modèle ne se modifie pas et **ne se supprime jamais** : `boardmodel.archive` / `boardmodel.restore` (idempotentes, D-64) ;
- * - la clé du compte est déduite de la session (jamais un paramètre) : `local` en espace individuel, l'identifiant du compte en équipe ; sans
- *   compte choisi, la lecture rend une liste vide et `available: false`, l'écriture est refusée ;
- * - aucune de ces méthodes n'écrit un événement ni une ligne de projet : rien du projet ne change (D-66).
+ * CONTRAT DE MODULE « boardmodels » (T9b ; UC-04, UC-05 en partie, UC-37) : un modèle de tableau appartient au poste, pas à un
+ * projet ; il ne porte que des noms et des valeurs, jamais un identifiant, et pèse 256 Kio au plus. Il s'archive, il ne se
+ * supprime pas (D-64). Aucune méthode n'écrit d'événement ni de ligne de projet (D-66).
  */
 import { z } from 'zod';
 import { boardContentProblem, contentBytes, modelContentProblem, modelNameProblem, MODEL_CONTENT_MAX_BYTES, type BoardContent } from '../../domain/board-model';
@@ -28,8 +17,6 @@ export interface BoardModelRecord {
 }
 
 export interface BoardModelsState {
-  /** `false` : aucun compte choisi (équipe) — aucune liste, aucune écriture. */
-  available: boolean;
   models: BoardModelRecord[];
 }
 

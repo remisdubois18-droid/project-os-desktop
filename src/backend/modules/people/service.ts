@@ -1,6 +1,6 @@
 /**
  * Service de la liste des personnes (RES-PERS ; UC-18, UC-16). Toute écriture : une transaction ; **aucun événement** au Journal (la
- * liste est propre au poste tant que le partage en équipe est en pause : les noms n'entrent pas dans l'historique répliqué) ; la trace
+ * liste est propre au poste : ses noms n'entrent pas dans l'historique, qui part avec un projet exporté) ; la trace
  * d'une fusion est sur l'alias lui-même (qui a confirmé, quand). Les éléments, les capacités et les jours de travail ne sont jamais
  * réécrits (`src/backend/modules/core/**` reste intact) : une fusion pose un alias, que les lectures regroupées lisent.
  * Les temps passés suivent par le port du module des temps (BAO-4, demande D4, D-274).
@@ -9,7 +9,7 @@
  * l'ancien nom comme autre écriture de la fiche (le renommage en est la confirmation) ; `add` n'en pose jamais (`rename` vers une écriture
  * déjà fusionnée échange seulement les deux écritures, en gardant la confirmation d'origine). **Une fusion ne déplace que l'écriture confirmée** (B3, `planMerge`).
  *
- * Le lien d'une personne à un compte de l'équipe a été retiré avec le mode équipe (D-313) : `account_id` reste `NULL`.
+ * La colonne `account_id` (ancien lien à un compte, retiré : D-313) n'est ni lue ni écrite.
  *
  * RES-PERS2 — **refus mémorisé** (`markDistinct`, `unmarkDistinct`) : une ligne de `people_distinct` par paire de noms, signée (qui, quand).
  * Ni alias ni personne écrits : un refus n'est jamais une fusion, sa levée non plus ; `merge` ne lit pas les refus (une fusion volontaire
@@ -86,7 +86,7 @@ export class PeopleService {
         throw new PosError('VALIDATION', check.message);
       }
       if (state.people.length >= PEOPLE_MAX) throw new PosError('VALIDATION', `La liste garde ${PEOPLE_MAX} personnes au plus.`);
-      this.s.db.run('INSERT INTO people (id, name, account_id, created_at) VALUES (?, ?, NULL, ?)', newId(), check.name, this.s.now());
+      this.s.db.run('INSERT INTO people (id, name, created_at) VALUES (?, ?, ?)', newId(), check.name, this.s.now());
       state = readPeople(this.s.db);
     }
   }
@@ -114,7 +114,7 @@ export class PeopleService {
       if (state.people.length >= PEOPLE_MAX) throw new PosError('VALIDATION', `La liste garde ${PEOPLE_MAX} personnes au plus.`);
       const check = validatePersonName(rawName, directoryOf(state));
       if (!check.ok) throw new PosError('VALIDATION', check.message);
-      this.s.db.run('INSERT INTO people (id, name, account_id, created_at) VALUES (?, ?, NULL, ?)', newId(), check.name, this.s.now());
+      this.s.db.run('INSERT INTO people (id, name, created_at) VALUES (?, ?, ?)', newId(), check.name, this.s.now());
       return this.list();
     });
   }
@@ -194,7 +194,7 @@ export class PeopleService {
       if (plan.create) {
         if (plan.removePersonId === null && state.people.length >= PEOPLE_MAX) throw new PosError('VALIDATION', `La liste garde ${PEOPLE_MAX} personnes au plus.`);
         keepId = newId();
-        this.s.db.run('INSERT INTO people (id, name, account_id, created_at) VALUES (?, ?, NULL, ?)', keepId, plan.keep.name, this.s.now());
+        this.s.db.run('INSERT INTO people (id, name, created_at) VALUES (?, ?, ?)', keepId, plan.keep.name, this.s.now());
       }
       const absorbedMe = plan.removePersonId !== null && state.people.some((p) => p.id === plan.removePersonId && p.me);
       if (plan.removePersonId !== null) this.s.db.run('DELETE FROM people WHERE id = ?', plan.removePersonId);

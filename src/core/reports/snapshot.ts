@@ -7,7 +7,6 @@
  * gardent seulement le responsable de chaque retard, tranche l3-5).
  */
 import {
-  REPORT_FROZEN_PARTS,
   REPORT_REF_MAX,
   REPORT_SNAPSHOT_MAX,
   REPORT_TITLE_MAX,
@@ -15,7 +14,6 @@ import {
   type ReportFrozenEntry,
   type ReportFrozenGaps,
   type ReportFrozenMeasures,
-  type ReportFrozenPart,
   type ReportFrozenPiece,
   type ReportFrozenRisk,
   type ReportSnapshotItem,
@@ -25,7 +23,6 @@ import type { MethodDefinition } from '../contracts/method';
 import { snapshotItems } from '../domain/baselines';
 import { computeCockpit, type CockpitEntry, type ProgressMeasures } from '../domain/cockpit';
 import { stateCategory } from '../domain/method-model';
-import type { ReportScope } from './since';
 
 export type SnapshotResult = { ok: true; snapshot: ReportSnapshotItem[] } | { ok: false; message: string };
 
@@ -64,39 +61,10 @@ function frozenEntry(e: CockpitEntry, withAssignee = false): ReportFrozenEntry {
   return withAssignee ? { ...base, assignee: e.assignee === null || e.assignee.trim() === '' ? null : cut(e.assignee, LABEL_MAX) } : base;
 }
 
-/** Ce que l'auteur d'un point lisait : `scope` (types listés, `null` : tout le projet) et `everyItem` (chaque élément de ces types). */
-export interface ReportAuthorReading {
-  scope: ReportScope;
-  everyItem: boolean;
-}
-
-/** Partie du rapport réservée à un trait de type (le tableau de bord ne la remplit qu'avec des éléments de ce trait). */
-const PART_TRAIT: Partial<Record<ReportFrozenPart, string>> = { pendingDecisions: 'decision', nextAction: 'action', nextMeeting: 'meeting', risks: 'risk' };
-
 /**
- * Parties du rapport que l'auteur ne pouvait pas voir entières (relecture R1 de la tranche l3-1). Règle prudente, sans refaire le
- * tableau de bord : un type que l'auteur ne lisait pas rend incomplètes les parties communes à tous les types (avancement,
- * retards, blocages) et celles de son trait (décision, action, réunion, risque). Liste du projet sans lecture de chaque élément
- * (`everyItem` faux) : les éléments manquants ne sont pas connus, toutes les parties le sont.
- */
-export function authorIncompleteParts(def: MethodDefinition, author: ReportAuthorReading): ReportFrozenPart[] {
-  if (author.scope === null) return [];
-  if (!author.everyItem) return [...REPORT_FROZEN_PARTS];
-  const read = new Set(author.scope);
-  const unread = def.objectTypes.filter((t) => !read.has(t.key));
-  if (unread.length === 0) return [];
-  return REPORT_FROZEN_PARTS.filter((part) => {
-    const trait = PART_TRAIT[part];
-    return trait === undefined || unread.some((t) => (t.traits as readonly string[]).includes(trait));
-  });
-}
-
-/**
- * Valeurs du rapport figées à la création d'un point (MANDAT-AUTONOMIE, tranche l3-1, L3.8-b) : le tableau de bord du produit
- * (`computeCockpit`, règle unique des retards) sur les éléments que l'auteur lit, **au jour du point** ; risques ouverts et
- * écarts déjà lus par le service sous les droits de l'auteur. Aucun champ libre ; aucun nom, sauf le responsable de chaque retard
- * (tranche l3-5, D-290 Q13 : blocages et décisions exclus, choix de la session).
- * Parties que l'auteur ne pouvait pas voir entières : `incompleteParts` (relecture R1), relues « à compléter » par tout lecteur.
+ * Valeurs du rapport figées à la création d’un point (D-288) : tableau de bord au jour du point, risques ouverts et écarts.
+ * Aucun champ libre ; aucun nom, sauf le responsable de chaque retard.
+ * `incompleteParts` est vide : seul un point ancien peut en garder.
  */
 export function buildReportFrozen(
   def: MethodDefinition,
@@ -106,15 +74,11 @@ export function buildReportFrozen(
     phase: string | null;
     risks: ReportFrozenRisk[] | null;
     baselineGaps: ReportFrozenGaps | null;
-    author: ReportAuthorReading;
     /** Tranche l3-4 (L3.7-b) : mesures de l'encart « Avancement » calculées sur les mêmes éléments (`computeProgressMeasures`). */
     measures?: ProgressMeasures | undefined;
-    /** Tranche l3-4 (L3.8-d) : pièces choisies, déjà vérifiées par le service (documents du projet que l'auteur lit). */
+    /** Tranche l3-4 (L3.8-d) : pièces choisies, déjà vérifiées par le service (documents du projet). */
     pieces?: readonly ReportFrozenPiece[] | undefined;
-    /**
-     * Tranche l3-5 (D-291 Q26) : éditions diffusées des points du projet hors de la méthode (`editionsOutOfProgress`), retirées de
-     * l'avancement du point et gardées (`progressExcluded`, limitées aux éléments lus par l'auteur) pour tout recompte.
-     */
+    /** Éditions diffusées hors de la méthode (`editionsOutOfProgress`), retirées de l’avancement du point et gardées pour tout recompte. */
     progressExcluded?: ReadonlySet<string> | undefined;
   },
 ): ReportFrozen {
@@ -133,17 +97,14 @@ export function buildReportFrozen(
     nextMeeting: c.nextMeeting ? frozenEntry(c.nextMeeting) : null,
     risks: p.risks ? p.risks.slice(0, REPORT_SNAPSHOT_MAX).map((r) => ({ id: r.id, ref: cut(r.ref, REPORT_REF_MAX), title: cut(r.title, REPORT_TITLE_MAX), level: cutOrNull(r.level, LABEL_MAX), score: r.score })) : null,
     baselineGaps: p.baselineGaps ? { unit: p.baselineGaps.unit, lines: p.baselineGaps.lines.map((l) => ({ id: l.id, text: cut(l.text, GAP_TEXT_MAX) })) } : null,
-    incompleteParts: authorIncompleteParts(def, p.author),
+    incompleteParts: [],
     ...(p.measures ? { measures: frozenMeasures(p.measures) } : {}),
     ...(p.pieces ? { pieces: p.pieces.map((x) => ({ id: x.id, ref: cut(x.ref, REPORT_REF_MAX), title: cut(x.title, REPORT_TITLE_MAX), version: x.version })) } : {}),
     progressExcluded: excluded,
   };
 }
 
-/**
- * Mesures de la charge gardées avec un point (tranche l3-4, L3.7-b) : celles de `computeProgressMeasures`, sans le nombre
- * d'éléments terminés (recompté sur le cliché réduit au lecteur) ; phrases bornées comme celles du contrat.
- */
+/** Mesures de la charge gardées avec un point, sans le nombre d’éléments terminés (recompté sur le cliché) ; phrases bornées. */
 export function frozenMeasures(m: ProgressMeasures): ReportFrozenMeasures {
   const na = (x: { status: 'na'; reason: string }) => ({ status: 'na' as const, reason: cut(x.reason, 2000) });
   return {
@@ -157,7 +118,7 @@ export function frozenMeasures(m: ProgressMeasures): ReportFrozenMeasures {
   };
 }
 
-/** Cliché réduit aux éléments que le lecteur lit **maintenant** (identifiants rendus par `items.list` sous ses droits). */
+/** Cliché sans les éléments supprimés depuis (`readable` : identifiants rendus par `items.list`). */
 export function readableSnapshot(snapshot: readonly ReportSnapshotItem[], readable: ReadonlySet<string>): ReportSnapshotItem[] {
   return snapshot.filter((s) => readable.has(s.id));
 }

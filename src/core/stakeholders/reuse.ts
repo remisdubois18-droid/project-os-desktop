@@ -1,7 +1,7 @@
 /**
  * Chantier BAO-12 — « Reprendre des parties prenantes d'un autre projet » : plan de copie pur. La reprise crée des éléments
  * neufs dans le projet courant (`items.create`, un par partie prenante, chacun visible à l'historique) à partir de ceux d'un
- * projet que le compte lit. Aucune fonction commune de copie d'éléments n'existe aujourd'hui dans le noyau (BAO-18 n'en a pas
+ * projet de l'espace. Aucune fonction commune de copie d'éléments n'existe aujourd'hui dans le noyau (BAO-18 n'en a pas
  * livré) : ce plan est propre au module et ne copie que des parties prenantes.
  *
  * Règles :
@@ -22,7 +22,7 @@ import { resolveStakeholdersConfig, type StakeholderTypeConfig } from './config'
 export interface ReuseSide {
   definition: MethodDefinition;
   config: StakeholderTypeConfig;
-  /** Éléments du projet que le compte lit. */
+  /** Éléments du projet. */
   items: readonly Item[];
 }
 

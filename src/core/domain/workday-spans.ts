@@ -7,7 +7,6 @@
  * - `planningSpan` : la période d'un élément au planning (début par les rôles début, date, échéance ; fin par échéance, date, début ; inversées, échangées).
  * - `planningDays` : pour chaque élément vivant et daté d'un Planning, le calendrier de sa personne responsable (`calendarFor` : la personne, sinon l'équipe, sinon lundi à
  *   vendredi) ; **un calcul par calendrier distinct**, jamais par ligne ; les plages d'un calendrier sont limitées à la réunion des périodes de ses lignes.
- * - `reducePlanningDays` : la même réponse restreinte aux éléments qu'un compte lit — **identique** à `planningDays` calculé sur ces seuls éléments (filtre d'accès, D-60 (14)).
  * - `workdayGap` : l'écart entre deux dates en jours de travail (les écarts des références, UC-19) ; une demi-journée compte 1, comme « en retard de N jours ».
  */
 import type { PlanningCalendar, PlanningCalendarKey, PlanningDays, PlanningRow } from '../contracts/api/planning';
@@ -155,32 +154,6 @@ export function planningDays(a: PlanningDaysInput): Omit<PlanningDays, 'projectI
     return { key: g.key, origin: g.origin, off: fuse(days) };
   });
   return { from: a.from, to: a.to, calendars: orderCalendars(calendars), rows };
-}
-
-/**
- * La réponse restreinte aux éléments que `readable` laisse passer : lignes gardées, calendrier sans ligne gardée retiré, plages ramenées à la réunion des périodes des
- * lignes gardées. **Identique** à `planningDays` calculé sur ces seuls éléments (mêmes calendriers, aucune autre valeur).
- */
-export function reducePlanningDays<D extends Omit<PlanningDays, 'projectId'>>(days: D, readable: (itemId: string) => boolean): D {
-  const rows = days.rows.filter((r) => readable(r.itemId));
-  const intervals = new Map<string, [number, number][]>();
-  for (const r of rows) {
-    const id = keyString(r.calendar);
-    const list = intervals.get(id) ?? [];
-    list.push([dayNumber(r.from), dayNumber(r.to)]);
-    intervals.set(id, list);
-  }
-  const calendars: PlanningCalendar[] = [];
-  for (const c of days.calendars) {
-    const kept = intervals.get(keyString(c.key));
-    if (!kept) continue;
-    const union = unionOf(kept);
-    const inside = (n: number) => union.some(([x, y]) => n >= x && n <= y);
-    const parts: { n: number; part: OffPart }[] = [];
-    for (const s of c.off) for (let n = dayNumber(s.from); n <= dayNumber(s.to); n += 1) if (inside(n)) parts.push({ n, part: s.part });
-    calendars.push({ key: c.key, origin: c.origin, off: fuse(parts) });
-  }
-  return { ...days, calendars, rows };
 }
 
 export interface BarDays {

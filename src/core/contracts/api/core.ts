@@ -531,14 +531,13 @@ export const coreParams = {
     previousPlannedEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.').nullable(),
   }),
   /**
-   * Attribue (ou retire avec `person: null`) un rôle de projet de la méthode (ADR-R7, chantier R) : information
-   * seulement, aucun droit donné ni retiré ; tracé dans l'historique du projet.
+   * Attribue (ou retire avec `person: null`) un rôle de projet de la méthode (ADR-R7) : information
+   * seulement ; tracé dans l'historique du projet.
    */
   'phases.assignRole': z.strictObject({
     projectId: idSchema,
     roleKey: z.string().min(1).max(64),
     person: shortText(200).nullable(),
-    accountId: idSchema.nullable().optional(),
     /**
      * Absence datée du titulaire (mandat D-288, j4a ; D-297), ajout seul. `{ from, to }` la déclare (dates `AAAA-MM-JJ`, bornes
      * comprises) ; `{ withdraw }` la marque retirée. L'appel n'écrit que l'absence : `person` est le titulaire actuel. Depuis

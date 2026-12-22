@@ -1,9 +1,7 @@
 /**
  * Mandat D-288, tranche J3 (EXT-A-1, EXT-A-4, EXT-A-6) : écrans de l'approbation réservée, rendu réel par `react-dom/server`.
  * - Studio : le choix « Approbation … » et les cases « Délégataires prévus » n'apparaissent qu'avec un décideur choisi.
- * - Projet : avec une approbation réservée à un autre compte (`canDecide` faux), seul « Refusé » est proposé pour la sortie et le point,
- *   la clôture n'est pas proposée, et la raison du noyau s'affiche.
- * - Menu du tableau : la fenêtre de clôture dit la raison, pas `CLOSE_BLOCKED_NOTE`.
+ * - Projet : l'écran dit le rôle décideur et les délégataires prévus ; la personne du poste décide comme pour un jalon indicatif.
  * Le geste complet dans l'application assemblée : `tests/e2e/mandat-j3-go-mep.spec.ts`.
  */
 import { createElement, type ReactElement } from 'react';
@@ -28,8 +26,8 @@ vi.mock('../../src/renderer/api/hooks', () => ({
 
 const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { NavigationContext } = await import('../../src/renderer/shell/navigation');
-const { PhasesTab, DecisionDialog, exitKinds, pointKinds } = await import('../../src/renderer/features/projects/PhasesTab');
-const { ClosurePanel, CLOSE_BLOCKED_NOTE, closureBlockedNote, closureKinds } = await import('../../src/renderer/features/projects/ClosurePanel');
+const { PhasesTab } = await import('../../src/renderer/features/projects/PhasesTab');
+const { ClosurePanel, CLOSE_BLOCKED_NOTE } = await import('../../src/renderer/features/projects/ClosurePanel');
 const { ClosureEntryDialogs } = await import('../../src/renderer/features/projects/views/KanbanBoardMenu');
 const { StepPanel } = await import('../../src/renderer/features/studio/StepPanel');
 const { PhasesEditor } = await import('../../src/renderer/features/studio/ViewsPhasesEditor');
@@ -38,16 +36,11 @@ const nav = { route: { kind: 'section', key: 'portfolio' }, navigate: () => unde
 const render = (el: ReactElement) => renderToStaticMarkup(createElement(ToastProvider, null, createElement(NavigationContext.Provider, { value: nav }, el)));
 const text = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/&#x27;/g, '’').replace(/\s+/g, ' ').trim();
 
-const REASON = 'L’approbation de ce jalon est réservée à Marie Martin (rôle « Sponsor ») ou à un délégataire prévu par la méthode : Luc Petit (rôle « Suppléant »).';
-const approval = (canDecide: boolean, as: MilestoneApprovalView['as'] = canDecide ? 'holder' : null): MilestoneApprovalView => ({
+const approval: MilestoneApprovalView = {
   mode: 'reserved',
   role: { key: 'sponsor', label: 'Sponsor', person: 'Marie Martin' },
   delegates: [{ key: 'suppleant', label: 'Suppléant', person: 'Luc Petit' }],
-  canDecide,
-  as,
-  ...(as === 'delegate' ? { delegateRole: { key: 'suppleant', label: 'Suppléant' } } : {}),
-  reason: canDecide ? null : REASON,
-});
+};
 
 /* ------------------------------------------------------------------------------------------------------------------- Studio */
 
@@ -102,7 +95,7 @@ describe('Studio : approbation du jalon et délégataires prévus', () => {
     expect(html).toContain('id="studio-phases-0-points-0-delegateRoles"');
     expect(html).toMatch(/id="studio-phases-0-points-0-approval" name="[^"]*" checked=""/);
     expect(text(html)).not.toContain('Information seulement');
-    expect(text(html)).toContain('seule la personne qui tient ce rôle');
+    expect(text(html)).toContain('Une décision prise par une autre personne est notée dans l’historique.');
   });
 
   it('onglet Étapes : le choix de la sortie suit le décideur choisi, au chemin du contrat', () => {
@@ -138,41 +131,20 @@ const phaseOverview = (a: MilestoneApprovalView | undefined) => ({
   ...(a ? { approval: a } : {}),
 });
 
-describe('Étapes et jalons : approbation réservée à un autre compte', () => {
-  it('genres proposés : seul « Refusé » (sortie et point) ; la fenêtre n’offre que ce choix', () => {
-    const o = phaseOverview(approval(false));
-    expect(exitKinds(o as never)).toEqual(['rejected']);
-    expect(pointKinds(o.points[0] as never)).toEqual(['rejected']);
-    // Titulaire : comme avant (validation, ou exception si les prérequis manquent).
-    expect(exitKinds(phaseOverview(approval(true)) as never)).toEqual(['approved', 'approved_with_reserves', 'rejected']);
-    expect(pointKinds(phaseOverview(approval(true)).points[0] as never)).toEqual(['rejected', 'derogation']);
-    const dialog = render(createElement(DecisionDialog, { title: 'Jalon', kinds: exitKinds(o as never), onSubmit: async () => undefined, onClose: noop }));
-    expect(text(dialog)).toContain('Refusé');
-    expect(text(dialog)).not.toMatch(/Validé|exception justifiée/);
-  });
-
-  it('Paul (pas désigné) : la raison du noyau s’affiche pour la sortie et le point ; « Décider le jalon… » reste pour le refus', () => {
-    overview = phaseOverview(approval(false));
+describe('Approbation réservée, vue du projet', () => {
+  it('étapes et jalons : rôle décideur et délégataires dits pour la sortie et le point ; jalon indicatif : aucune note', () => {
+    overview = phaseOverview(approval);
     const html = render(createElement(PhasesTab, { ctx }));
     const t = text(html);
     expect(t).toContain('Approbation du jalon réservée au rôle Sponsor (Marie Martin) ; délégataires prévus par la méthode : Suppléant (Luc Petit).');
-    expect(t).toContain(`${REASON} Vous pouvez seulement enregistrer un refus.`);
-    expect(html.match(/data-approval="reason"/g)).toHaveLength(2);
+    expect(html.match(/data-approval="reserved"/g)).toHaveLength(2);
     expect(t).toContain('Décider le jalon…');
     expect(t).not.toContain('une décision prise par une autre personne reste possible');
-  });
-
-  it('délégataire : le motif est annoncé obligatoire ; jalon indicatif : texte d’avant', () => {
-    overview = phaseOverview(approval(true, 'delegate'));
-    expect(text(render(createElement(PhasesTab, { ctx })))).toContain('Vous décidez par délégation (rôle « Suppléant ») : le motif est obligatoire.');
     overview = phaseOverview(undefined);
-    const html = render(createElement(PhasesTab, { ctx }));
-    expect(html).not.toContain('data-approval');
+    expect(render(createElement(PhasesTab, { ctx }))).not.toContain('data-approval');
   });
-});
 
-describe('Clôture : approbation réservée à un autre compte', () => {
-  const closureOverview = (a: MilestoneApprovalView | undefined, canClose = true) => ({
+  const closureOverview = (canClose: boolean) => ({
     status: 'active',
     phasesComplete: true,
     checks: [],
@@ -180,29 +152,23 @@ describe('Clôture : approbation réservée à un autre compte', () => {
     derogable: false,
     decisions: [],
     decider: { key: 'sponsor', label: 'Sponsor', person: 'Marie Martin' },
-    ...(a ? { approval: a } : {}),
+    approval,
   });
 
-  it('aucun genre proposé ; le bouton est grisé avec la raison du noyau, pas la phrase des prérequis', () => {
-    expect(closureKinds(closureOverview(approval(false)) as never)).toEqual([]);
-    expect(closureKinds(closureOverview(approval(true)) as never)).toEqual(['approved', 'approved_with_reserves']);
-    expect(closureBlockedNote(closureOverview(approval(false)) as never)).toBe(REASON);
-    expect(closureBlockedNote(closureOverview(undefined, false) as never)).toBe(CLOSE_BLOCKED_NOTE);
-    closure = closureOverview(approval(false));
-    const html = render(createElement(ClosurePanel, { ctx, project: project as never }));
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Clôturer le projet…<\/button>/);
-    expect(text(html)).toContain(REASON);
-    expect(text(html)).not.toContain(CLOSE_BLOCKED_NOTE);
+  it('clôture : note du rôle décideur, bouton actif ; prérequis manquants : bouton grisé avec leur phrase', () => {
+    closure = closureOverview(true);
+    let html = render(createElement(ClosurePanel, { ctx, project: project as never }));
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Clôturer le projet…<\/button>/);
     expect(text(html)).toContain('Approbation de la clôture réservée au rôle Sponsor (Marie Martin)');
     expect(text(html)).not.toContain('une clôture décidée par une autre personne reste possible');
+    closure = closureOverview(false);
+    html = render(createElement(ClosurePanel, { ctx, project: project as never }));
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Clôturer le projet…<\/button>/);
+    expect(text(html)).toContain(CLOSE_BLOCKED_NOTE);
   });
 
-  it('menu du tableau : la fenêtre dit la raison, pas `CLOSE_BLOCKED_NOTE` ; sans approbation réservée, la phrase d’avant', () => {
-    const entry = (o: unknown) => ({ shown: { kind: 'close' as const, overview: o as never }, start: noop, close: noop });
-    let html = render(createElement(ClosureEntryDialogs, { ctx, entry: entry(closureOverview(approval(false))) }));
-    expect(text(html)).toContain(REASON);
-    expect(text(html)).not.toContain(CLOSE_BLOCKED_NOTE);
-    html = render(createElement(ClosureEntryDialogs, { ctx, entry: entry(closureOverview(undefined, false)) }));
-    expect(text(html)).toContain(CLOSE_BLOCKED_NOTE);
+  it('menu du tableau : clôture impossible, même phrase que la fiche', () => {
+    const entry = { shown: { kind: 'close' as const, overview: closureOverview(false) as never }, start: noop, close: noop };
+    expect(text(render(createElement(ClosureEntryDialogs, { ctx, entry })))).toContain(CLOSE_BLOCKED_NOTE);
   });
 });

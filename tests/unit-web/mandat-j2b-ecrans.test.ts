@@ -157,7 +157,7 @@ describe('readSectionsToWrite — DOCX seulement, jamais 0 sur échec', () => {
 describe('Encart « Visas » — sections à rédiger, le visa reste possible', () => {
   const circuit = (o: Partial<DocReviewCircuit> = {}): DocReviewCircuit => ({
     id: 'c1', documentId: 'd1', version: 2, versionId: 'v2', dueOn: null, state: 'open', openedByName: 'Claire', openedAt: '2026-12-07T09:00:00.000Z', endedByName: null, endedAt: null, rev: 1,
-    reviewers: [{ id: 'r1', position: 0, accountId: null, name: 'Marie Martin', verdict: 'favorable_with_reserves', reason: 'Deux anomalies', inscribed: true, source: 'courriel', givenByName: 'Claire', givenAt: '2026-12-07T10:00:00.000Z', changeCause: null, canGive: false, canInscribe: false, canChange: true }],
+    reviewers: [{ id: 'r1', position: 0, accountId: null, name: 'Marie Martin', verdict: 'favorable_with_reserves', reason: 'Deux anomalies', inscribed: true, source: 'courriel', givenByName: 'Claire', givenAt: '2026-12-07T10:00:00.000Z', changeCause: null, canInscribe: false, canChange: true }],
     ...o,
   });
   const list = (circuits: DocReviewCircuit[]): DocReviewList => ({ documentId: 'd1', circuits });

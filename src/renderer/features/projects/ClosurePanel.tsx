@@ -22,12 +22,8 @@ import { decisionWhy } from './decision-why';
 import { closureRemaining, closureRemainingLines } from '../../../core/domain/closure-remaining';
 import { toIsoDate } from '../../../core/domain/dates';
 
-/**
- * Genres de décision possibles pour clôturer : approuvé (avec ou sans réserves), sinon dérogation si elle est possible, sinon aucun.
- * Clôture à approbation réservée à une autre personne (mandat D-288) : aucun (la clôture n'a pas de refus).
- */
-export function closureKinds(o: Pick<ClosureOverview, 'canClose' | 'derogable' | 'approval'>): MilestoneDecisionKind[] {
-  if (o.approval && !o.approval.canDecide) return [];
+/** Genres de décision possibles pour clôturer : approuvé (avec ou sans réserves), sinon dérogation si elle est possible, sinon aucun. */
+export function closureKinds(o: Pick<ClosureOverview, 'canClose' | 'derogable'>): MilestoneDecisionKind[] {
   return o.canClose ? ['approved', 'approved_with_reserves'] : o.derogable ? ['derogation'] : [];
 }
 
@@ -35,24 +31,15 @@ export function closureKinds(o: Pick<ClosureOverview, 'canClose' | 'derogable' |
 export const PHASES_FIRST_NOTE = 'Toutes les étapes doivent d’abord avoir passé leur jalon (rubrique « Étapes et jalons »).';
 export const CLOSE_BLOCKED_NOTE = 'Clôture impossible tant que les prérequis ne sont pas remplis.';
 
-/**
- * Pourquoi la clôture n'est pas proposée (mêmes mots dans la fiche et dans le menu du tableau) : la raison du noyau quand
- * l'approbation est réservée à une autre personne (mandat D-288), sinon les prérequis.
- */
-export function closureBlockedNote(o: Pick<ClosureOverview, 'approval'>): string {
-  return o.approval && !o.approval.canDecide && o.approval.reason ? o.approval.reason : CLOSE_BLOCKED_NOTE;
-}
-
 /** Manques de la clôture dits à l'écran hors des prérequis : tant que des étapes n'ont pas passé leur jalon, `PHASES_FIRST_NOTE`. */
 const closureExtraMissing = (o: Pick<ClosureOverview, 'phasesComplete'>): string[] => (o.phasesComplete ? [] : [PHASES_FIRST_NOTE]);
 
 /**
  * Pourquoi « Validé » n'est pas proposé dans « Clôturer le projet » (mandat D-288, decision-motif) : mêmes manques que la demande de
- * décision de la clôture (prérequis du noyau, étapes non passées), par `decisionWhy` ; vide quand « Validé » est proposé. Une clôture
- * réservée à une autre personne n'ouvre pas la fenêtre (`closureKinds` vide) : sa phrase est dite dans le panneau (`closureBlockedNote`).
+ * décision de la clôture (prérequis du noyau, étapes non passées), par `decisionWhy` ; vide quand « Validé » est proposé.
  */
-export function closureWhy(o: Pick<ClosureOverview, 'checks' | 'phasesComplete' | 'approval'>, kinds: readonly MilestoneDecisionKind[]): string[] {
-  return decisionWhy({ kinds, checks: o.checks, extraMissing: closureExtraMissing(o), approval: o.approval });
+export function closureWhy(o: Pick<ClosureOverview, 'checks' | 'phasesComplete'>, kinds: readonly MilestoneDecisionKind[]): string[] {
+  return decisionWhy({ kinds, checks: o.checks, extraMissing: closureExtraMissing(o) });
 }
 
 /**
@@ -220,7 +207,7 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
         <>
           {!o.phasesComplete && <p className="small">{PHASES_FIRST_NOTE}</p>}
           {o.approval ? (
-            <ApprovalNote approval={o.approval} what="de la clôture" refusalOpen={false} showReason={false} />
+            <ApprovalNote approval={o.approval} what="de la clôture" />
           ) : o.decider && (
             <p className="small" data-closure="decider">
               Décideur attendu de la clôture : {o.decider.label} ({o.decider.person ?? 'non attribué'}) ; une clôture décidée par une autre personne reste possible et est tracée.
@@ -238,7 +225,7 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
             {kinds.length === 0 && (
               <span className="small muted" data-closure="blocked">
                 {' '}
-                {closureBlockedNote(o)}
+                {CLOSE_BLOCKED_NOTE}
               </span>
             )}
           </p>

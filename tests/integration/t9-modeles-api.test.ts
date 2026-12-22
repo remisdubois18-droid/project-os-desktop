@@ -44,7 +44,6 @@ describe('T9b : modèles de tableau — espace individuel', () => {
     const { id } = await app.call('boardmodel.save', { name: 'Mon modèle', content: content() });
     expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/);
     const state = await app.call('boardmodel.list', {});
-    expect(state.available).toBe(true);
     expect(state.models).toHaveLength(1);
     expect(state.models[0]).toMatchObject({ id, name: 'Mon modèle', archivedAt: null, content: content() });
     expect(rows(app)).toEqual([{ id, account_key: 'local', archived_at: null }]);

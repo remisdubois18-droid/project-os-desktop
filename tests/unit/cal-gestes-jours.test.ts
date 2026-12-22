@@ -13,7 +13,6 @@ import {
   type ButtonSpec,
   type DueDaysOf,
   type PlanCard,
-  type PlanRights,
   type PlanState,
 } from '../../src/core/domain/automation-steps';
 import { dueOfOccurrence } from '../../src/core/domain/automation-repeat';
@@ -23,7 +22,6 @@ const COL = '0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a01';
 const TPL = '0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a09';
 const WED = '2026-08-05';
 const SAT = '2026-08-08';
-const ALL: PlanRights = { place: true, setDone: true, labels: true, edit: true, archive: true, comment: true, create: true };
 
 const week = (extra: { closed?: { from: string; to: string }[] } = {}): WorkCalendar =>
   createWorkCalendar({ weekdays: [1, 2, 3, 4, 5], closed: (extra.closed ?? []).map((c) => ({ ...c, part: 'day' as const })), holidays: () => [] });
@@ -40,11 +38,11 @@ function daysOf(people: Record<string, WorkCalendar>, team: WorkCalendar = week(
 
 const base = (over: Partial<PlanState> = {}): PlanState => ({ columns: [{ id: COL, label: 'À faire', archived: false }], labelNames: [], me: 'Camille', templates: [], ...over });
 const card = (over: Partial<PlanCard> = {}): PlanCard => ({
-  id: '0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1b01', ref: 'C-1', title: 'Carte 1', columnId: COL, done: false, hasDoneBox: true, onSteps: false, archived: false, deleted: false, canEdit: true,
+  id: '0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1b01', ref: 'C-1', title: 'Carte 1', columnId: COL, done: false, hasDoneBox: true, onSteps: false, archived: false, deleted: false,
   labelNames: [], due: null, assignee: null, ...over,
 });
 const board = (steps: unknown[]): ButtonSpec => ({ target: { kind: 'column', column: COL, doneOnly: false }, steps } as ButtonSpec);
-const lines = (spec: ButtonSpec, cards: PlanCard[], state: PlanState, today = WED) => planButtonRun(spec, cards, state, ALL, today);
+const lines = (spec: ButtonSpec, cards: PlanCard[], state: PlanState, today = WED) => planButtonRun(spec, cards, state, today);
 
 describe('CAL-f — bouton « échéance dans N jours » (jours de travail après aujourd’hui)', () => {
   it('table de Q4 : mercredi 5 + 3 jours de travail = lundi 10, l’origine des jours est dite', () => {
@@ -143,19 +141,19 @@ describe('CAL-f — carte neuve d’un bouton de tableau : sa ligne dit l’éch
     const paul = week({ closed: [{ from: '2026-08-06', to: '2026-08-06' }] });
     const calls: (string | null)[] = [];
     const days = daysOf({ Paul: paul }, week(), calls);
-    const a = planButtonRun(newSpec([{ kind: 'due', days: 2 }]), [], state(days), ALL, WED);
+    const a = planButtonRun(newSpec([{ kind: 'due', days: 2 }]), [], state(days), WED);
     expect(a.willDo[0]!.lines).toEqual(['une carte « Point » est créée dans « À faire »', 'elle a pour échéance le 2026-08-10 (jours de Paul)']);
-    const b = planButtonRun(newSpec([{ kind: 'assignee', who: 'none' }, { kind: 'due', days: 2 }]), [], state(days), ALL, WED);
+    const b = planButtonRun(newSpec([{ kind: 'assignee', who: 'none' }, { kind: 'due', days: 2 }]), [], state(days), WED);
     expect(b.willDo[0]!.lines.at(-1)).toBe('elle a pour échéance le 2026-08-07 (jours de l’équipe)');
     expect(calls).toEqual(['Paul', null]);
   });
   it('jours non lus : la carte est créée sans échéance et la ligne le dit', () => {
-    const plan = planButtonRun(newSpec([{ kind: 'due', days: 2 }]), [], state(), ALL, WED);
+    const plan = planButtonRun(newSpec([{ kind: 'due', days: 2 }]), [], state(), WED);
     expect(plan.creates).toBe(1);
     expect(plan.willDo[0]!.lines).toEqual(['une carte « Point » est créée dans « À faire »', `son échéance n’est pas posée : ${DUE_DAYS_UNREAD}`]);
   });
   it('sans geste d’échéance, la ligne d’avant est inchangée', () => {
-    const plan = planButtonRun(newSpec([{ kind: 'done', done: true }]), [], state(daysOf({})), ALL, WED);
+    const plan = planButtonRun(newSpec([{ kind: 'done', done: true }]), [], state(daysOf({})), WED);
     expect(plan.willDo[0]!.lines).toEqual(['une carte « Point » est créée dans « À faire »']);
   });
 });
@@ -217,7 +215,7 @@ describe('CAL-f relance 1 — constat 2 : l’aperçu n’annonce jamais une éc
   });
   it('carte neuve d’un modèle de type sans échéance : la ligne le dit', () => {
     const spec = { target: { kind: 'new', template: TPL, column: COL }, steps: [{ kind: 'due', days: 2 }] } as ButtonSpec;
-    const plan = planButtonRun(spec, [], base({ templates: [{ id: TPL, title: 'Point', usable: true, archived: false, hasDue: false }], dueDays: daysOf({}) }), ALL, WED);
+    const plan = planButtonRun(spec, [], base({ templates: [{ id: TPL, title: 'Point', usable: true, archived: false, hasDue: false }], dueDays: daysOf({}) }), WED);
     expect(plan.willDo[0]!.lines).toEqual(['une carte « Point » est créée dans « À faire »', `son échéance n’est pas posée : ${NO_DUE}`]);
   });
 });
@@ -237,7 +235,7 @@ describe('CAL-f relance 1 — constat 4 : un type sans rôle « responsable » (
     const calls: (string | null)[] = [];
     const paul = week({ closed: [{ from: '2026-08-06', to: '2026-08-06' }] });
     const spec = { target: { kind: 'new', template: TPL, column: COL }, steps: [{ kind: 'assignee', who: 'person', name: 'Paul' }, { kind: 'due', days: 2 }] } as ButtonSpec;
-    const plan = planButtonRun(spec, [], base({ templates: [{ id: TPL, title: 'Point', usable: true, archived: false, hasAssignee: false }], dueDays: daysOf({ Paul: paul }, week(), calls) }), ALL, WED);
+    const plan = planButtonRun(spec, [], base({ templates: [{ id: TPL, title: 'Point', usable: true, archived: false, hasAssignee: false }], dueDays: daysOf({ Paul: paul }, week(), calls) }), WED);
     expect(plan.willDo[0]!.lines).toEqual(['une carte « Point » est créée dans « À faire »', 'elle a pour échéance le 2026-08-07 (jours de l’équipe)']);
     expect(plan.willDo[0]!.skippedSteps).toEqual([NO_ASSIGNEE]);
     expect(calls).toEqual([null]);

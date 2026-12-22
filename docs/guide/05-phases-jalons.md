@@ -60,12 +60,11 @@ l’étape rappelle alors le décideur attendu du jalon et le pilote. L’attrib
 Le panneau d’une étape, sous **Décideurs attendus**, désigne aussi le **Rôle décideur du point « … »** de chaque point de validation
 et, sur la dernière étape, le **Rôle décideur du jalon de clôture**. L’écart entre l’auteur d’une décision et le décideur attendu se compare par le nom.
 
-Ces rôles **ne donnent ni ne retirent aucun droit** : ce sont des informations. Pour un jalon à approbation réservée seulement, le rôle
-décideur restreint en plus qui peut valider (ci-dessous).
+Ces rôles **ne donnent ni ne retirent aucun droit** : ce sont des informations.
 
-**Approbation réservée** : si la méthode réserve un jalon au rôle décideur, seule la personne qui tient ce rôle, ou un délégataire prévu par la méthode
-(motif obligatoire, tracé « par délégation »), valide ou passe par exception justifiée ; un rôle non nommé bloque la validation
-(« Nommez le décideur… »). Sur un poste seul, la personne du poste décide, et l’historique le dit.
+**Approbation réservée** : si la méthode réserve un jalon au rôle décideur, l’écran du jalon rappelle la personne qui tient ce rôle et
+les délégataires prévus par la méthode. Vous décidez depuis votre poste ; l’historique note si le décideur attendu est une autre
+personne, ou si le rôle n’est attribué à personne.
 
 Dans **Rôles du projet**, la colonne **Dans la méthode** dit ce que chaque rôle pilote et décide : le jalon de fin d’une étape,
 les points de validation et la clôture, suivis de « (approbation réservée) » quand la méthode lui réserve l’approbation. Quand la fin de l’étape courante est réservée, **Mon travail → Décisions à prendre** le dit

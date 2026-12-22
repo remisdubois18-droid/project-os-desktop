@@ -33,7 +33,7 @@ beforeEach(async () => {
   now = new Date('2026-12-11T09:00:00Z');
   app = new BackendApp({
     settingsDir: join(root, 'settings'), appName: 'Project OS', appVersion: '0.0.0-test', platform: process.platform, desktop: false,
-    defaultWorkspacesDir: join(root, 'ws'), defaultUserName: 'Claire', clock: () => now, secrets: new MemorySecretStore(), codeRequirement: 'off',
+    defaultWorkspacesDir: join(root, 'ws'), defaultUserName: 'Claire', clock: () => now, secrets: new MemorySecretStore(),
   });
   await app.call('workspace.create', { directory: join(root, 'ws', 'espace'), name: 'WS' });
   projectId = (await app.call('projects.create', { name: 'Tablettes', methodKey: 'builtin.simple' })).id;

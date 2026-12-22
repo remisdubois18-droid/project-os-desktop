@@ -87,50 +87,9 @@ export function openItemsForMilestone(def: MethodDefinition, items: readonly Ite
   };
 }
 
-/**
- * Éléments couverts par un contrôle `all_items` ou `min_items` (SM-08, D-60 (14), ARB-I-17) : sert au seul service
- * d'accès, qui recompte le texte sur les éléments qu'un compte à lecture partielle lit. Rangé à part du résultat
- * (jamais sérialisé, jamais gardé avec une décision, absent des contrats) : la clé est le résultat lui-même.
- */
-export interface CheckCoverage {
-  /** `deliverables` (SM-17) et `meetings` (SM-20) : documents ou réunions attendus, comptés un par un (`docs`), jamais par élément. */
-  kind: 'all_items' | 'min_items' | 'deliverables' | 'meetings';
-  /** Tous les éléments concernés, et ceux qui satisfont la condition. */
-  ids: string[];
-  matchingIds: string[];
-  min: number;
-  /** `deliverables` et `meetings` : pour chaque document ou réunion obligatoire, les éléments qui le fournissent ou le tiennent. */
-  docs?: { matchingIds: string[] }[];
-}
-const coverage = new WeakMap<object, CheckCoverage>();
-export const checkCoverage = (result: object): CheckCoverage | undefined => coverage.get(result);
-/** Déclare la couverture d'un résultat calculé hors de ce fichier (SM-17 : documents attendus). */
-export const setCheckCoverage = (result: object, cov: CheckCoverage): void => void coverage.set(result, cov);
-
-export const INCOMPLETE_CHECK = 'Vérification incomplète : votre compte ne lit pas tous les éléments concernés.';
-
-/** Textes d'un contrôle d'éléments, accordés au nombre (jamais « (s) ») ; les anciens textes enregistrés restent reconnus par `ITEM_CHECK_TEXT`. */
+/** Textes d'un contrôle d'éléments, accordés au nombre (jamais « (s) »). */
 const allItemsDetail = (conform: number, total: number): string => `${conform} sur ${total} conforme${total > 1 ? 's' : ''}.`;
 const minItemsDetail = (found: number, expected: number): string => `${plural(found, 'élément', 'éléments')} pour ${plural(expected, 'attendu', 'attendus')}.`;
-
-/** Texte d'un contrôle d'éléments quand le compte n'en lit qu'une partie : recompté sur les seuls éléments lus. */
-export function partialCheckDetail(cov: CheckCoverage, readable: ReadonlySet<string>): string {
-  const total = cov.ids.filter((id) => readable.has(id)).length;
-  if (total === 0) return INCOMPLETE_CHECK;
-  if (cov.kind === 'deliverables' || cov.kind === 'meetings') {
-    const docs = cov.docs ?? [];
-    const done = docs.filter((d) => d.matchingIds.some((id) => readable.has(id))).length;
-    const word = cov.kind === 'meetings' ? 'tenue' : 'fourni';
-    return `${done} sur ${docs.length} ${word}${docs.length > 1 ? 's' : ''}. ${INCOMPLETE_CHECK}`;
-  }
-  const matching = cov.matchingIds.filter((id) => readable.has(id)).length;
-  const text = cov.kind === 'all_items' ? allItemsDetail(matching, total) : minItemsDetail(matching, cov.min);
-  return `${text} ${INCOMPLETE_CHECK}`;
-}
-
-/** Texte enregistré d'un contrôle d'éléments (décision de jalon) : sans la liste couverte, aucun nombre n'est sûr. */
-const ITEM_CHECK_TEXT = /^(Aucun élément concerné\.|\d+ sur \d+ conforme(?:s|\(s\))?\.|\d+ élément(?:s|\(s\))? pour \d+ attendus?\.|\d+ élément\(s\) pour \d+ attendu\(s\)\.|\d+ sur \d+ (fournis?|tenues?)\.( Manquant(e?s?) : .*)?)$/u;
-export const isItemCheckDetail = (detail: string): boolean => ITEM_CHECK_TEXT.test(detail);
 
 const brief = (i: Item) => ({ id: i.id, ref: i.ref, title: i.title });
 
@@ -142,29 +101,24 @@ export function evaluatePhaseCheck(check: PhaseCheck, ctx: CheckContext): CheckR
         const type = findType(ctx.def, i.typeKey);
         return !evaluateCondition(check.condition, itemSubject(ctx.def, i), { fields: type?.fields ?? [] }).ok;
       });
-      const result: CheckResult = {
+      return {
         message: check.message,
         ok: failing.length === 0,
         detail: list.length === 0 ? 'Aucun élément concerné.' : allItemsDetail(list.length - failing.length, list.length),
         failing: failing.map(brief),
       };
-      const failingIds = new Set(failing.map((i) => i.id));
-      coverage.set(result, { kind: 'all_items', ids: list.map((i) => i.id), matchingIds: list.filter((i) => !failingIds.has(i.id)).map((i) => i.id), min: 0 });
-      return result;
     }
     case 'min_items': {
       const list = candidates(check, ctx);
       const matching = check.condition
         ? list.filter((i) => evaluateCondition(check.condition!, itemSubject(ctx.def, i), { fields: findType(ctx.def, i.typeKey)?.fields ?? [] }).ok)
         : list;
-      const result: CheckResult = {
+      return {
         message: check.message,
         ok: matching.length >= check.min,
         detail: minItemsDetail(matching.length, check.min),
         failing: [],
       };
-      coverage.set(result, { kind: 'min_items', ids: list.map((i) => i.id), matchingIds: matching.map((i) => i.id), min: check.min });
-      return result;
     }
     case 'project': {
       const r = evaluateCondition(check.condition, { title: ctx.projectName, state: null, fields: ctx.projectFields }, { fields: ctx.def.projectFields });

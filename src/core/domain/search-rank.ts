@@ -1,9 +1,9 @@
 /**
  * Classement des résultats de la recherche globale (T10, choix 4). Pur : aucune lecture de l'heure ni du jour ; l'ordre entre
- * deux lignes **ne dépend d'aucune autre ligne** (propriété qui rend le tri sans fuite : retirer une ligne ne change l'ordre des
+ * deux lignes **ne dépend d'aucune autre ligne** (retirer une ligne ne change pas l'ordre des
  * autres).
  *
- * `rankLines` est la fonction que le filtre de droits appelle **sur les seuls champs lisibles** de chaque ligne, avant toute
+ * `rankLines` est appelée sur toutes les lignes trouvées, avant toute
  * coupe : elle (1) ne garde une ligne que si l'union des mots trouvés dans ses champs couvre **tous** les mots de la requête,
  * (2) calcule le score et choisit l'extrait parmi ces champs, (3) trie, (4) `cutPage` coupe ensuite.
  *
@@ -136,5 +136,5 @@ export function cutPage<T>(ranked: readonly T[], offset: number, limit: number):
 
 export const SEARCH_PAGE_DEFAULT = 50;
 export const SEARCH_PAGE_MAX = 100;
-/** Plafond de lignes brutes gardées avant le filtre de droits (hypothèse de départ, à confirmer par la mesure). */
+/** Plafond de lignes brutes gardées avant le classement (hypothèse de départ, à confirmer par la mesure). */
 export const SEARCH_RAW_MAX = 5000;

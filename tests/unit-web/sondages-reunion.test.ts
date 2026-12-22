@@ -45,8 +45,8 @@ const entry = (over: Partial<SurveyListEntry>): SurveyListEntry => ({
   ...over,
 });
 const PRESENTS = [
-  { name: 'Ana Présente', accountId: null, answered: true },
-  { name: 'Bo Présent', accountId: 'acc-bo', answered: false },
+  { name: 'Ana Présente', answered: true },
+  { name: 'Bo Présent', answered: false },
 ];
 const noop = () => undefined;
 const card = (over: Partial<Parameters<typeof panel.MeetingSurveyCard>[0]>) =>
@@ -260,9 +260,7 @@ describe('SONDAGES-REUNIONS, relance 1 (B2) — une seule forme des fenêtres', 
     const tabCode = stripComments(tabSource);
     expect(tabCode).toContain('export function NewSurveyDialog(');
     expect(tabCode).toContain('export function EntryForm(');
-    // Le compte relié du présent n'est transmis que par l'aide pure du noyau, sur le nom saisi.
-    expect(tabCode).toContain('respondentAccountFor(start, name)');
-    expect(tabCode).toMatch(/call\('survey\.answer', \{ surveyId: survey\.id, respondentName: name, \.\.\.\(accountId \? \{ respondentAccountId: accountId \} : \{\}\), answers: checked\.values/);
+    expect(tabCode).toMatch(/call\('survey\.answer', \{ surveyId: survey\.id, respondentName: name, answers: checked\.values/);
     // `reset()` remet le nom de départ (vide dans l'onglet).
     expect(tabCode).toContain("setName(start?.name ?? '');");
     // La création rattachée ne part que si une réunion est donnée.

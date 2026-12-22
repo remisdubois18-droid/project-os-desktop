@@ -24,7 +24,7 @@ function action(fields: FieldValues, over: Partial<Item> = {}): Item {
   seq++;
   return { id: `id-${seq}`, projectId: 'p', typeKey: 'action', ref: `A-${seq}`, title: `Élément ${seq}`, state: 'a_faire', fields, provenance: { kind: 'manual' }, rev: 1, createdAt: '2026-01-01T00:00:00Z', createdBy: 't', updatedAt: '2026-01-01T00:00:00Z', updatedBy: 't', deletedAt: null, ...over } as unknown as Item;
 }
-const people: PeopleDirectory = { people: [{ id: 'm', name: 'Marie Durand', accountId: null, aliases: [] }, { id: 'p', name: 'Paul Petit', accountId: null, aliases: [] }] };
+const people: PeopleDirectory = { people: [{ id: 'm', name: 'Marie Durand', aliases: [] }, { id: 'p', name: 'Paul Petit', aliases: [] }] };
 /** Jour du serveur : mardi 6 octobre 2026 ; le reste se répartit à partir de ce jour, inclus (R-a). */
 const TODAY = '2026-10-06';
 const rest = (entries: [string, number][]) => ({ asOf: TODAY, byItem: new Map(entries) });

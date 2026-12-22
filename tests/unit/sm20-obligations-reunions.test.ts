@@ -5,7 +5,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { interpretMethod } from '../../src/core/domain/method-reader';
-import { checkCoverage, INCOMPLETE_CHECK, isItemCheckDetail, partialCheckDetail } from '../../src/core/domain/phases';
 import {
   deliverableObligations,
   deliverableStatuses,
@@ -133,25 +132,6 @@ describe('SM-20 (1) — le prérequis « Réunions obligatoires tenues »', () =
     const complete = at0([reunion({ methodElement: 'reu_copil' }), reunion({ methodElement: 'reu_b' })]);
     expect(complete).toMatchObject({ ok: true, detail: '2 sur 2 tenues.' });
     expect(at0([reunion({ methodElement: 'reu_copil' }), reunion({ methodElement: 'reu_b', state: 'annulee' })]).ok).toBe(false);
-  });
-  it('lecture partielle : couverture déclarée, nombres des seules réunions lues, phrase unique, aucun nom', () => {
-    const def = interpretMethod({ ...DEF, expectedMeetings: [DEF.expectedMeetings![1]!, { id: 'reu_b', label: 'Revue secrète', phase: 'cadrage', obligation: 'required' }] } as MethodDefinition);
-    const a = reunion({ methodElement: 'reu_copil' });
-    const b = reunion({ methodElement: 'reu_b' });
-    const c = meetingsCheck(statusesAt(meetingStatuses(def, [a, b]), { kind: 'exit', phaseKey: 'cadrage' }))!;
-    const cov = checkCoverage(c)!;
-    expect(cov).toBeDefined();
-    expect(cov.kind).toBe('meetings');
-    expect(partialCheckDetail(cov, new Set([a.id]))).toBe(`1 sur 2 tenues. ${INCOMPLETE_CHECK}`);
-    expect(partialCheckDetail(cov, new Set())).toBe(INCOMPLETE_CHECK);
-    expect(partialCheckDetail(cov, new Set([a.id]))).not.toContain('secrète');
-  });
-  it('texte enregistré avec une décision : reconnu comme texte d’éléments (recompté pour un compte à lecture partielle)', () => {
-    expect(isItemCheckDetail('1 sur 2 tenues. Manquante : « A ».')).toBe(true);
-    expect(isItemCheckDetail('0 sur 1 tenue. Manquante : « A ».')).toBe(true);
-    expect(isItemCheckDetail('2 sur 2 tenues.')).toBe(true);
-    expect(isItemCheckDetail('1 sur 2 fournis. Manquant : « A ».')).toBe(true);
-    expect(isItemCheckDetail('Le comité s’est tenu.')).toBe(false);
   });
 });
 

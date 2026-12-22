@@ -2,7 +2,7 @@
  * BAO-21, étape 3 (UC-27, UC-37) : circuit de visa d'un document sur l'API réelle, poste seul (R2-4). Méthode d'essai
  * `test.documents` : type `note` (trait `document`, workflow Brouillon → À valider → Validée) et type `action` (sans le trait).
  *
- * Preuves : aucun relecteur « avec compte » ; tout visa est un visa reçu inscrit sous le profil du poste, avec sa source ;
+ * Preuves : tout visa est un visa reçu inscrit sous le profil du poste, avec sa source ;
  * chaque geste est une ligne d'historique `document_review` ; **aucune transition** (balayage du module : un seul point écrit
  * un visa). (Les essais à plusieurs comptes — garde par compte, changement de visa, règle des fuites — ont été retirés avec
  * le mode équipe, D-313.)
@@ -59,27 +59,25 @@ describe('aucune validation à la place d’une personne', () => {
     // Les seules tables écrites sont celles du circuit.
     const written = [...code.matchAll(/\b(?:INSERT INTO|UPDATE|DELETE FROM)\s+([a-z_]+)/g)].map((m) => m[1]);
     expect(new Set(written)).toEqual(new Set(['doc_review_circuits', 'doc_review_reviewers']));
-    // Un visa (`verdict = ?`) n'est écrit qu'à un seul endroit, appelé par les trois gestes d'une personne et par eux seuls.
+    // Un visa (`verdict = ?`) n'est écrit qu'à un seul endroit, appelé par les deux gestes de saisie d’un visa et par eux seuls.
     expect(code.match(/SET verdict = \?/g)).toHaveLength(1);
-    expect([...code.matchAll(/this\.write\(/g)]).toHaveLength(3);
+    expect([...code.matchAll(/this\.write\(/g)]).toHaveLength(2);
     const noyau = readFileSync(join(__dirname, '../../src/core/doc-reviews/index.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
     expect(noyau).not.toMatch(/^import .*(backend|renderer)/m);
   });
 });
 
 describe('poste seul (R2-4)', () => {
-  it('aucun compte : tout relecteur est sans compte, tout visa est un visa reçu inscrit sous le profil du poste, avec sa source', async () => {
+  it('tout visa est un visa reçu inscrit sous le profil du poste, avec sa source', async () => {
     const w = await base();
     const profile = await w.app.call('profile.get');
     const reviewers = [{ accountId: null, name: 'Lucie' }, { accountId: null, name: profile.name }];
-    // Un relecteur « avec compte » n'existe pas hors équipe.
-    expect(await failure(w.app.call('docReview.open', { documentId: w.doc.item.id, versionId: w.v1.id, version: 1, reviewers: [{ accountId: profile.id, name: profile.name }] }))).toMatchObject({ code: 'VALIDATION' });
+    // Un identifiant de compte n'est pas accepté : un relecteur est un nom.
+    expect(await failure(w.app.call('docReview.open', { documentId: w.doc.item.id, versionId: w.v1.id, version: 1, reviewers: [{ accountId: profile.id, name: profile.name }] } as never))).toMatchObject({ code: 'VALIDATION' });
     const list = await w.app.call('docReview.open', { documentId: w.doc.item.id, versionId: w.v1.id, version: 1, reviewers });
     const circuit = list.circuits[0]!;
     expect(circuit.openedByName).toBe(profile.name);
-    expect(circuit.reviewers.map((r) => [r.name, r.accountId, r.canGive, r.canInscribe])).toEqual([['Lucie', null, false, true], [profile.name, null, false, true]]);
-    // Même le relecteur qui porte le nom du profil ne « pose » pas : le logiciel ne peut pas prouver qui est devant le poste.
-    for (const r of circuit.reviewers) expect(await failure(w.app.call('docReview.giveVisa', { reviewerId: r.id, verdict: 'favorable' }))).toMatchObject({ code: 'FORBIDDEN' });
+    expect(circuit.reviewers.map((r) => [r.name, r.accountId, r.canInscribe])).toEqual([['Lucie', null, true], [profile.name, null, true]]);
     expect(await failure(w.app.call('docReview.inscribeVisa', { reviewerId: circuit.reviewers[0]!.id, verdict: 'favorable' } as never))).toMatchObject({ code: 'VALIDATION' });
     const done = await w.app.call('docReview.inscribeVisa', { reviewerId: circuit.reviewers[0]!.id, verdict: 'favorable_with_reserves', reason: 'Dater l’annexe', source: 'papier signé le 2 mars' });
     expect(done.circuits[0]!.reviewers[0]).toMatchObject({ verdict: 'favorable_with_reserves', inscribed: true, source: 'papier signé le 2 mars', givenByName: profile.name, canChange: true });

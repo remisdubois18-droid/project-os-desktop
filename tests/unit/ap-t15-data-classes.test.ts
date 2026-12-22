@@ -121,7 +121,6 @@ describe('ajout au paquet de contexte', () => {
         {
           key: 'action',
           label: 'Action',
-          readEntire: true,
           items: [
             { id: 'i1', ref: 'A-1', title: 'Première' },
             { id: 'i2', ref: 'A-2', title: 'Seconde' },
@@ -177,7 +176,7 @@ describe('ajout au paquet de contexte', () => {
     const many = new Map<string, ClassValue[]>();
     const items = Array.from({ length: 60 }, (_, i) => ({ id: `k${i}`, ref: `A-${i + 1}`, title: `Élément ${i + 1}` }));
     for (const it of items) many.set(it.id, [{ key: 'project.long-text', label: 'Description', value: 'y'.repeat(LONG_TEXT_MAX) }, { key: 'project.people', label: 'Responsable', value: 'Zoé Petit' }]);
-    const base = buildContextPack({ project: { name: 'Refonte', phase: null }, types: [{ key: 'action', label: 'Action', readEntire: true, items }], question: 'Q', token: TOKEN });
+    const base = buildContextPack({ project: { name: 'Refonte', phase: null }, types: [{ key: 'action', label: 'Action', items }], question: 'Q', token: TOKEN });
     const out = applyDataClasses(base, many, ['project.long-text', 'project.people']);
     expect(out.pack.text.length).toBeLessThanOrEqual(CONTEXT_MAX_CHARS);
     expect(out.outcome.cut).toEqual(['project.long-text']);

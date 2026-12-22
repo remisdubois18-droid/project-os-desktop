@@ -26,7 +26,7 @@ function serve(method: string, params: Record<string, unknown> | undefined) {
       return { id: 'prof-1', name: 'Poste' };
     case 'activity.seen':
       if (world.seenFails) throw new Error('base verrouillée');
-      return { available: true, seq: null };
+      return { seq: null };
     case 'people.list':
       return { people: world.people ?? [] };
     case 'projects.list':

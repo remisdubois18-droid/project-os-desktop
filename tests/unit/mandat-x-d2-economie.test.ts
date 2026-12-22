@@ -46,29 +46,27 @@ describe('montant d’une économie (même règle du signe que le report)', () =
 
 describe('enveloppe libérée (D-290 : « libérer », baisse de l’enveloppe)', () => {
   it('11 000 − 500 → 10 500 ; jusqu’à 0 compris ; arrondi au centime', () => {
-    expect(envelopeReleaseOf('enveloppe_budgetaire', 11000, 500, true)).toEqual({ kind: 'release', field: 'enveloppe_budgetaire', before: 11000, after: 10500 });
-    expect(envelopeReleaseOf('enveloppe_budgetaire', 500, 500, true)).toEqual({ kind: 'release', field: 'enveloppe_budgetaire', before: 500, after: 0 });
-    expect(envelopeReleaseOf('enveloppe_budgetaire', 0.3, 0.1, true)).toEqual({ kind: 'release', field: 'enveloppe_budgetaire', before: 0.3, after: 0.2 });
-    expect(envelopeReleaseOf('enveloppe_budgetaire', 10.05, 0.02, true)).toMatchObject({ kind: 'release', after: 10.03 });
+    expect(envelopeReleaseOf('enveloppe_budgetaire', 11000, 500)).toEqual({ kind: 'release', field: 'enveloppe_budgetaire', before: 11000, after: 10500 });
+    expect(envelopeReleaseOf('enveloppe_budgetaire', 500, 500)).toEqual({ kind: 'release', field: 'enveloppe_budgetaire', before: 500, after: 0 });
+    expect(envelopeReleaseOf('enveloppe_budgetaire', 0.3, 0.1)).toEqual({ kind: 'release', field: 'enveloppe_budgetaire', before: 0.3, after: 0.2 });
+    expect(envelopeReleaseOf('enveloppe_budgetaire', 10.05, 0.02)).toMatchObject({ kind: 'release', after: 10.03 });
   });
   it('enveloppe inférieure à l’économie (300 < 500) : refusée, jamais négative', () => {
-    expect(envelopeReleaseOf('enveloppe_budgetaire', 300, 500, true)).toEqual({ kind: 'insufficient', field: 'enveloppe_budgetaire', before: 300 });
-    expect(envelopeReleaseOf('enveloppe_budgetaire', 0, 0.01, true)).toEqual({ kind: 'insufficient', field: 'enveloppe_budgetaire', before: 0 });
+    expect(envelopeReleaseOf('enveloppe_budgetaire', 300, 500)).toEqual({ kind: 'insufficient', field: 'enveloppe_budgetaire', before: 300 });
+    expect(envelopeReleaseOf('enveloppe_budgetaire', 0, 0.01)).toEqual({ kind: 'insufficient', field: 'enveloppe_budgetaire', before: 0 });
   });
-  it('cas prudents communs au report : sans champ, champ vide (jamais 0 − montant), sans projects.update ; montant nul ou négatif : rien', () => {
-    expect(envelopeReleaseOf(null, 11000, 500, true)).toEqual({ kind: 'no_field' });
-    expect(envelopeReleaseOf(undefined, 11000, 500, true)).toEqual({ kind: 'no_field' });
-    for (const x of [undefined, null, '', 'onze mille', Number.NaN, Number.POSITIVE_INFINITY]) expect(envelopeReleaseOf('enveloppe_budgetaire', x as never, 500, true)).toEqual({ kind: 'empty' });
-    expect(envelopeReleaseOf('enveloppe_budgetaire', 11000, 500, false)).toEqual({ kind: 'no_right' });
-    for (const n of [0, -500, Number.NaN]) expect(envelopeReleaseOf('enveloppe_budgetaire', 11000, n, true)).toEqual({ kind: 'nothing' });
+  it('cas prudents communs au report : sans champ, champ vide (jamais 0 − montant); montant nul ou négatif : rien', () => {
+    expect(envelopeReleaseOf(null, 11000, 500)).toEqual({ kind: 'no_field' });
+    expect(envelopeReleaseOf(undefined, 11000, 500)).toEqual({ kind: 'no_field' });
+    for (const x of [undefined, null, '', 'onze mille', Number.NaN, Number.POSITIVE_INFINITY]) expect(envelopeReleaseOf('enveloppe_budgetaire', x as never, 500)).toEqual({ kind: 'empty' });
+    for (const n of [0, -500, Number.NaN]) expect(envelopeReleaseOf('enveloppe_budgetaire', 11000, n)).toEqual({ kind: 'nothing' });
   });
   it('EXT-D3 (garde existante) : la hausse du report garde ses résultats, aide prudente partagée comprise', () => {
-    expect(envelopeRaiseOf('enveloppe_budgetaire', 10000, 1000, true)).toEqual({ kind: 'raise', field: 'enveloppe_budgetaire', before: 10000, after: 11000 });
-    expect(envelopeRaiseOf(null, 10000, 1000, true)).toEqual({ kind: 'no_field' });
-    expect(envelopeRaiseOf('enveloppe_budgetaire', null, 1000, true)).toEqual({ kind: 'empty' });
-    expect(envelopeRaiseOf('enveloppe_budgetaire', 10000, 1000, false)).toEqual({ kind: 'no_right' });
-    expect(envelopeRaiseOf('enveloppe_budgetaire', 10000, -500, true)).toEqual({ kind: 'nothing' });
-    expect(envelopeRaiseOf('enveloppe_budgetaire', 0, 1000, true)).toEqual({ kind: 'raise', field: 'enveloppe_budgetaire', before: 0, after: 1000 });
+    expect(envelopeRaiseOf('enveloppe_budgetaire', 10000, 1000)).toEqual({ kind: 'raise', field: 'enveloppe_budgetaire', before: 10000, after: 11000 });
+    expect(envelopeRaiseOf(null, 10000, 1000)).toEqual({ kind: 'no_field' });
+    expect(envelopeRaiseOf('enveloppe_budgetaire', null, 1000)).toEqual({ kind: 'empty' });
+    expect(envelopeRaiseOf('enveloppe_budgetaire', 10000, -500)).toEqual({ kind: 'nothing' });
+    expect(envelopeRaiseOf('enveloppe_budgetaire', 0, 1000)).toEqual({ kind: 'raise', field: 'enveloppe_budgetaire', before: 0, after: 1000 });
   });
 });
 
@@ -219,7 +217,7 @@ describe('EXT-D3 : aucun nombre négatif écrit, aucune ligne créée', () => {
   it('libérer (enveloppe seule, puis avec le prévu) et réaffecter : paramètres envoyés tous ≥ 0 ; ni items.create ni recette ; montants hors bornes refusés', async () => {
     const B = (await import(RUNTIME)) as Record<string, AnyFn>;
     const ITEMS = [line('b1', 'B-1', { montant_prevu: 2000 }), line('b2', 'B-2', { montant_prevu: 1000 })];
-    const preview = B.savingPreviewOf!(DEF as never, SAVING_ROW as never, ITEMS as never, { value: 11000, rev: 7, canRelease: true } as never) as { lines: { id: string }[] };
+    const preview = B.savingPreviewOf!(DEF as never, SAVING_ROW as never, ITEMS as never, { value: 11000, rev: 7 } as never) as { lines: { id: string }[] };
     const sent: { method: string; params: unknown }[] = [];
     const fake = async (method: string, params: unknown) => {
       sent.push({ method, params });
@@ -236,7 +234,7 @@ describe('EXT-D3 : aucun nombre négatif écrit, aucune ligne créée', () => {
     for (const s of sent) for (const n of numbers(s.params)) expect(n, `${s.method} ${JSON.stringify(s.params)}`).toBeGreaterThanOrEqual(0);
     expect(sent.map((s) => s.method).filter((m) => !['projects.update', 'items.update', 'links.create'].includes(m))).toEqual([]);
     // Montant plus grand que la ligne ou que l'enveloppe : aucune écriture possible.
-    const big = B.savingPreviewOf!(DEF as never, { ...SAVING_ROW, cost: v(-2500) } as never, ITEMS as never, { value: 2400, rev: 7, canRelease: true } as never) as { lines: { canGive: boolean }[]; envelope: { kind: string } };
+    const big = B.savingPreviewOf!(DEF as never, { ...SAVING_ROW, cost: v(-2500) } as never, ITEMS as never, { value: 2400, rev: 7 } as never) as { lines: { canGive: boolean }[]; envelope: { kind: string } };
     expect(big.lines.every((l) => !l.canGive)).toBe(true);
     expect(big.envelope.kind).toBe('insufficient');
     for (const choice of ['release', 'reallocate']) expect((B.savingWriteOf!('p1' as never, big as never, choice as never, 'b1' as never, 'b2' as never, true as never) as { ok: boolean }).ok).toBe(false);
@@ -245,7 +243,7 @@ describe('EXT-D3 : aucun nombre négatif écrit, aucune ligne créée', () => {
   it('deux lignes, la source choisie n’a pas assez de prévu (300 < 500) : réaffecter et libérer avec le prévu refusés, rien d’écrit ; libérer l’enveloppe seule reste possible', async () => {
     const B = (await import(RUNTIME)) as Record<string, AnyFn>;
     const ITEMS = [line('b1', 'B-1', { montant_prevu: 2000 }), line('b2', 'B-2', { montant_prevu: 300 })];
-    const p = B.savingPreviewOf!(DEF as never, SAVING_ROW as never, ITEMS as never, { value: 11000, rev: 7, canRelease: true } as never);
+    const p = B.savingPreviewOf!(DEF as never, SAVING_ROW as never, ITEMS as never, { value: 11000, rev: 7 } as never);
     const write = (choice: string, src: string, dst: string, lower: boolean) => B.savingWriteOf!('p1' as never, p as never, choice as never, src as never, dst as never, lower as never) as { ok: boolean; why?: string };
     expect(write('reallocate', 'b2', 'b1', false)).toEqual({ ok: false, why: 'Le prévu de B-2 est inférieur à l’économie : il deviendrait négatif.' });
     expect(write('release', 'b2', '', true)).toEqual({ ok: false, why: 'Le prévu de B-2 est inférieur à l’économie : il deviendrait négatif.' });

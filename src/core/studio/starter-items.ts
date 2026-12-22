@@ -178,7 +178,7 @@ export function plannedStarterMeetings(def: MethodDefinition, meetings: readonly
 
 /**
  * Échec d'une création dont on ne sait pas s'il a écrit (L1-B2) : réponse perdue (aucune réponse du service, `error`
- * absent) ou panne interne (`INTERNAL`, qui peut survenir après l'écriture). Un refus motivé (droits, valeurs, conflit…)
+ * absent) ou panne interne (`INTERNAL`, qui peut survenir après l'écriture). Un refus motivé (projet clôturé, valeurs, conflit…)
  * est rendu avant toute écriture conservée : il est certain. Avant de renvoyer une réunion dont l'échec est incertain, on
  * relit les réunions du projet (`findStarterMeeting`).
  */
@@ -191,7 +191,7 @@ export function starterCheckedByDefault(item: StarterItemDef): boolean {
   return item.checked !== false;
 }
 
-/** Appel qui crée un élément de départ dans un projet (stu-T7), au nom de la personne et avec ses droits. */
+/** Appel qui crée un élément de départ dans un projet (stu-T7). */
 export type StarterRequest =
   | {
       method: 'items.create';

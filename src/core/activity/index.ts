@@ -1,31 +1,7 @@
 /**
- * « Pour vous » (BAO-21, étape 2 ; UC-16, UC-37, UC-42) : calcul pur, pour la personne de l'écran, à partir des événements
- * d'historique **déjà lus et filtrés par les droits** (`history.list`, genres `item`, `comment` et `document_review`). Rien n'est gardé ni envoyé :
- * seule la marque « vu jusqu'ici » est gardée ailleurs (module `activity`, propre au poste et au compte).
- *
- * Une ligne par :
- * - **mention de moi par un autre** (`core/mentions` : nom exact ou alias confirmé) dans le **dernier état** d'un commentaire : une
- *   mention retirée par modification, ou un commentaire supprimé, ne notifie plus ; la ligne garde l'événement où la mention est
- *   apparue ;
- * - **assignation à moi par un autre** : création d'une action, ou changement d'un de ses champs « personne », vers mon nom
- *   (`designatedOn` : égalité stricte, champs des types qui portent le trait `action`) ; un changement ultérieur vers un autre nom
- *   retire la ligne ;
- * - **commentaire d'un autre sur un élément qui me désigne** au moment du commentaire (même règle).
- * Mes propres gestes sont exclus. « Moi » se reconnaît, pour l'auteur d'un événement, par l'identifiant du compte en équipe et par
- * l'acteur du poste hors équipe (jamais par le seul nom) ; pour une mention, par le compte de la personne mentionnée en équipe et par
- * le nom du profil hors équipe.
- *
- * Rien n'est deviné : une désignation inconnue (création hors de l'horizon lu, aucun changement lu) ne fait pas de ligne ; le type
- * d'un élément dont la création n'est pas lue se déduit de la méthode seulement si **tous** les types qui ont ce champ « personne »
- * portent le trait `action`. Un élément supprimé n'a plus de ligne. Le titre et la référence viennent des événements (dernier titre
- * lu), jamais d'une autre lecture.
- *
- * Étape 3 (circuit de visa d'un document, genre `document_review`, rattaché à l'élément document) :
- * - **visa demandé** : je suis relecteur nommé **par mon compte** (jamais par mon nom) d'un circuit ouvert par un autre, tant que le
- *   circuit est ouvert et que je n'ai pas posé mon visa ; un circuit clos ou retiré ne demande plus rien ;
- * - **visa posé** ou **visa changé** par un autre sur un circuit que j'ai ouvert : une ligne par relecteur, au dernier geste lu ; un
- *   circuit retiré n'a plus de ligne. Un circuit dont l'ouverture n'est pas lue ne fait aucune ligne (rien n'est deviné).
- * Sur un poste seul, aucun relecteur n'a de compte et tous les gestes sont ceux du poste : aucune ligne, par construction.
+ * « Pour vous » (BAO-21 ; UC-16, UC-37, UC-42) : calcul pur, pour la personne de l'écran, à partir d'événements déjà lus
+ * (`history.list`). « Moi » est l'acteur du poste pour l'auteur d'un geste, le nom de la personne pour une mention ou une
+ * désignation. Rien n'est deviné : une désignation ou un circuit dont le début n'est pas lu ne fait aucune ligne.
  */
 import { withProjectCode } from '../domain/qualified-ref';
 import { designatedOn, designationFieldsOf } from '../people/designation';
@@ -35,19 +11,11 @@ import { VISA_VERDICTS, type VisaVerdict } from '../doc-reviews';
 import { sameName } from '../domain/workcal-resolve';
 import { findMentions, type MentionPerson } from '../mentions';
 
-/** Personne connue de l'écran : nom, alias confirmés, compte de l'équipe (`null` : sans compte, ou hors équipe). */
-export interface ActivityPerson extends MentionPerson {
-  accountId: string | null;
-}
-
 /** La personne de l'écran. */
 export interface ActivityMe {
-  team: boolean;
-  /** Compte courant en équipe ; `null` hors équipe ou sans compte choisi. */
-  accountId: string | null;
-  /** Acteur du poste hors équipe (identifiant du profil) ; ignoré en équipe. */
-  actorId: string | null;
-  /** Nom de la personne (compte en équipe, profil hors équipe) : comparé à l'égalité stricte aux champs « personne ». */
+  /** Acteur du poste (identifiant du profil). */
+  actorId: string;
+  /** Nom de la personne : comparé à l'égalité stricte aux champs « personne ». */
   name: string;
 }
 
@@ -60,10 +28,10 @@ export interface ActivityProjectInput {
   events: readonly HistoryEvent[];
 }
 
-export type ActivityKind = 'mention' | 'assigned' | 'comment' | 'visa_request' | 'visa_given' | 'visa_changed';
+export type ActivityKind = 'mention' | 'assigned' | 'comment' | 'visa_given' | 'visa_changed';
 
 export interface ActivityLine {
-  /** Clé stable : `mention:<commentaire>`, `comment:<commentaire>`, `assigned:<élément>`, `visa-request:<circuit>` ou `visa:<circuit>:<relecteur>`. */
+  /** Clé stable : `mention:<commentaire>`, `comment:<commentaire>`, `assigned:<élément>` ou `visa:<circuit>:<relecteur>`. */
   key: string;
   kind: ActivityKind;
   projectId: string;
@@ -111,15 +79,10 @@ interface CommentState {
 /** Circuit de visa tel que les événements lus le décrivent. */
 interface CircuitState {
   itemId: string;
-  opened: HistoryEvent;
   openedByMe: boolean;
   version: number | null;
-  /** Je suis relecteur nommé par mon compte. */
-  asked: boolean;
-  /** J'ai posé mon visa. */
-  served: boolean;
   ended: 'closed' | 'withdrawn' | null;
-  /** Dernier visa d'un autre, par relecteur (compte, ou nom d'un relecteur sans compte). */
+  /** Dernier visa d'un autre, par relecteur (identifiant écrit par une ancienne version, sinon nom). */
   visas: Map<string, { event: HistoryEvent; kind: 'visa_given' | 'visa_changed'; verdict: VisaVerdict }>;
 }
 
@@ -146,17 +109,14 @@ function actionOnlyPersonFields(definition: MethodDefinition): Set<string> {
 export function computeForYou(
   projects: readonly ActivityProjectInput[],
   me: ActivityMe,
-  people: readonly ActivityPerson[] | null,
+  people: readonly MentionPerson[] | null,
   opts: { since?: string } = {},
 ): ActivityResult {
   const mentionsUnread = people === null;
-  const known = me.team ? me.accountId !== null : me.actorId !== null;
-  if (!known) return { lines: [], mentionsUnread };
-  const selfId = me.team ? me.accountId : me.actorId;
-  const mine = (e: HistoryEvent) => e.actorId !== null && e.actorId === selfId;
+  const mine = (e: HistoryEvent) => e.actorId === me.actorId;
   const meIndexes = new Set<number>();
   (people ?? []).forEach((p, i) => {
-    if (me.team ? p.accountId !== null && p.accountId === me.accountId : sameName(p.name, me.name)) meIndexes.add(i);
+    if (sameName(p.name, me.name)) meIndexes.add(i);
   });
   const mentionsMe = (text: string | null) => text !== null && people !== null && findMentions(text, people).some((m) => meIndexes.has(m.person));
 
@@ -228,10 +188,7 @@ export function computeForYou(
         s.ref = str(data.ref) ?? s.ref;
         s.title = str(data.title) ?? s.title;
         if (e.action === 'docReview.opened') {
-          const named = Array.isArray(data.reviewers) ? data.reviewers.map(record) : [];
-          // « Moi » par l'identifiant du compte seulement : un relecteur sans compte (ou hors équipe) n'est qu'un nom.
-          const asked = me.team && me.accountId !== null && named.some((r) => r !== null && r.accountId === me.accountId);
-          circuits.set(circuitId, { itemId: e.entityId, opened: e, openedByMe: mine(e), version: typeof data.version === 'number' ? data.version : null, asked, served: false, ended: null, visas: new Map() });
+          circuits.set(circuitId, { itemId: e.entityId, openedByMe: mine(e), version: typeof data.version === 'number' ? data.version : null, ended: null, visas: new Map() });
           continue;
         }
         const c = circuits.get(circuitId);
@@ -242,9 +199,7 @@ export function computeForYou(
           const reviewer = record(data.reviewer);
           const verdict = verdictOf(data.verdict);
           if (!reviewer || !verdict) continue;
-          const accountId = str(reviewer.accountId);
-          if (me.team && me.accountId !== null && accountId === me.accountId) c.served = true;
-          if (c.openedByMe && !mine(e)) c.visas.set(accountId ?? `nom:${str(reviewer.name) ?? ''}`, { event: e, kind: e.action === 'docReview.visaChanged' ? 'visa_changed' : 'visa_given', verdict });
+          if (c.openedByMe && !mine(e)) c.visas.set(str(reviewer.accountId) ?? `nom:${str(reviewer.name) ?? ''}`, { event: e, kind: e.action === 'docReview.visaChanged' ? 'visa_changed' : 'visa_given', verdict });
         }
         continue;
       }
@@ -286,8 +241,6 @@ export function computeForYou(
     for (const [id, c] of circuits) {
       if (items.get(c.itemId)!.deleted) continue;
       const version = c.version === null ? {} : { version: c.version };
-      // Demande : circuit ouvert par un autre, encore ouvert, visa pas encore posé par moi.
-      if (c.asked && !c.openedByMe && !c.served && c.ended === null) push('visa_request', `visa-request:${id}`, c.itemId, c.opened, version);
       // Visas posés par d'autres sur ma demande ; un circuit retiré ne dit plus rien.
       if (c.openedByMe && c.ended !== 'withdrawn') for (const [who, v] of c.visas) push(v.kind, `visa:${id}:${who}`, c.itemId, v.event, { ...version, verdict: v.verdict });
     }

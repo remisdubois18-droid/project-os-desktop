@@ -9,17 +9,18 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-/** Nature d'une opération de service (D3-3, EC-44) : écritures faites au nom d'un compte par un module. */
+/** Nature d'une opération de service (D3-3, EC-44) : écritures faites par un module pour la personne du poste. */
 export type ServiceOperationKind = 'connector' | 'import' | 'extension' | 'assistant';
 
 /**
- * Opération de service en cours (D3-3) : le compte est celui qui a **configuré ou lancé** l'opération (porté par elle),
- * pas le compte actif du poste au moment de l'application.
+ * Opération de service en cours : l'auteur écrit dans l'historique est la personne qui a **configuré ou lancé**
+ * l'opération (portée par elle) ; il peut différer du profil actuel si l'espace vient d'un autre poste.
  */
 export interface ServiceOperation {
   kind: ServiceOperationKind;
   /** Identifiant de l'opération (lot d'import, synchronisation d'un connecteur, exécution d'extension…). */
   operationId: string;
+  /** Identifiant et nom du profil de cette personne. */
   accountId: string | null;
   accountName: string;
   /**
@@ -32,7 +33,7 @@ export interface ServiceOperation {
 /**
  * Opération : l'appel de premier niveau, partagée par ses appels imbriqués. Sert de clé à l'accord d'un projet prêté
  * (`lent-guard`) et dit à la session si une écriture appartient à un appel en cours. La capture et le rejeu entre postes
- * sont retirés (V1 locale, D-313, D-428).
+ * n'existent plus (D-428).
  */
 export interface OperationState {
   /** Identifiant de l'opération (UUID v7). */
@@ -55,7 +56,7 @@ export interface CallFrame {
   /** Opération de service en cours (D3-3), sinon `null`. */
   readonly service: ServiceOperation | null;
   /**
-   * Phase de l'appel : `handler` (gestionnaire) ou `control` (contrôles d'accès). Une écriture faite pendant `control`
+   * Phase de l'appel : `handler` (gestionnaire) ou `control` (contrôles avant l'appel). Une écriture faite pendant `control`
    * (trace d'un refus) n'appartient pas à l'opération (revue P31-3).
    */
   readonly phase: 'handler' | 'control';
@@ -76,8 +77,8 @@ export function currentOperation(frame: CallFrame | undefined = currentCall()): 
 
 /**
  * Exécute `fn` **hors de l'opération en cours** (boucles, minuteries, traces qui n'appartiennent pas à l'opération) :
- * ses écritures n'appartiennent à aucun appel, sous le compte actif du poste (revue P31-3, P31-4). Une **opération de
- * service** en cours est gardée : ses écritures restent attribuées à son compte et soumises aux gardes du projet.
+ * ses écritures n'appartiennent à aucun appel (revue P31-3, P31-4). Une **opération de service** en cours est gardée :
+ * ses écritures restent à son auteur et soumises aux gardes du projet.
  */
 export function runOutsideCall<T>(fn: () => T): T {
   const service = storage.getStore()?.service ?? null;
@@ -89,7 +90,7 @@ export function runInCall<T>(frame: CallFrame, fn: () => T): T {
   return storage.run(frame, fn);
 }
 
-/** Exécute `fn` au nom d'une opération de service (D3-3), dans le contexte courant ou hors appel. */
+/** Exécute `fn` dans une opération de service (D3-3), dans le contexte courant ou hors appel. */
 export function runAsServiceOperation<T>(service: ServiceOperation, fn: () => T): T {
   const frame = currentCall();
   return storage.run(frame ? { ...frame, service } : { method: '', depth: 0, operation: null, service, phase: 'handler' }, fn);

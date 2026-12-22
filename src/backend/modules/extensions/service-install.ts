@@ -1028,7 +1028,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
       entityId: extensionId,
       action: 'extensions.permission_granted',
       data: {
-        summary: `Permission « ${permissionDef(g.permission)?.label ?? g.permission} » accordée à l’extension ${extensionId} (${scopeText(g.scope, this.projectName)}${g.hosts ? ` ; hôtes : ${grantHostsText(g.hosts)}` : ''}${g.schedule ? ` ; toutes les ${g.schedule.everyMinutes} min, sous le compte ${this.s.actor.name}` : ''})`,
+        summary: `Permission « ${permissionDef(g.permission)?.label ?? g.permission} » accordée à l’extension ${extensionId} (${scopeText(g.scope, this.projectName)}${g.hosts ? ` ; hôtes : ${grantHostsText(g.hosts)}` : ''}${g.schedule ? ` ; toutes les ${g.schedule.everyMinutes} min, au nom de ${this.s.actor.name}` : ''})`,
         grantId: id,
         permission: g.permission,
         scope: g.scope,

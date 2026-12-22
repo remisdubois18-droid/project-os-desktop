@@ -213,14 +213,14 @@ describe('s36a1 : exporter le dossier complet d’un projet', () => {
     const list = await call('docReview.list', { documentId: plan.item.id });
     const marie = list.circuits.find((c: { version: number }) => c.version === 2).reviewers[0];
     // Texte attendu calculé par `visaLine` (jamais écrit en dur : J4 peut changer la phrase) ; date du visa au jour UTC, dite comme telle.
-    const expected = visaLine({ name: marie.name, verdict: marie.verdict, inscribed: marie.inscribed, source: marie.source, byName: marie.givenByName, date: `${formatDateFr(marie.givenAt.slice(0, 10))} (UTC)`, team: list.team });
+    const expected = visaLine({ name: marie.name, verdict: marie.verdict, inscribed: marie.inscribed, source: marie.source, byName: marie.givenByName, date: `${formatDateFr(marie.givenAt.slice(0, 10))} (UTC)` });
     // Les faits viennent de la lecture de l'écran ; la phrase, de `visaLine` seule (D-298 : J4-b la changera).
     expect([marie.name, marie.verdict, marie.inscribed, marie.source, marie.givenByName]).toEqual(['Marie Martin', 'favorable', true, 'courriel du 3 décembre', 'Claire']);
     expect(html).toContain(escapeXml(expected));
     expect(html).toContain('Lucie : visa attendu');
     // Les deux circuits, chacun avec son état et la ligne de son visa calculée par `visaLine`.
     const paul = list.circuits.find((c: { version: number }) => c.version === 3).reviewers[0];
-    expect(html).toContain(escapeXml(visaLine({ name: paul.name, verdict: paul.verdict, inscribed: paul.inscribed, source: paul.source, byName: paul.givenByName, date: `${formatDateFr(paul.givenAt.slice(0, 10))} (UTC)`, team: list.team })));
+    expect(html).toContain(escapeXml(visaLine({ name: paul.name, verdict: paul.verdict, inscribed: paul.inscribed, source: paul.source, byName: paul.givenByName, date: `${formatDateFr(paul.givenAt.slice(0, 10))} (UTC)` })));
     expect(html).toContain('Version 2 — Circuit clos');
     expect(html).toContain('Version 3 — Circuit ouvert');
     expect(html).toContain('Ce qui n’est pas dans ce dossier');

@@ -78,8 +78,7 @@ export async function exportMinutes(ctx: ModuleContext, p: ApiParams<'meetings.e
         extension: `.${ext}`,
       })
     : null;
-  // Lecture de la réunion **par l'API, sous le compte de l'appel** (R3) : le refus d'une réunion non lisible est propagé tel quel,
-  // le rendu avec modèle n'a aucune lecture privilégiée.
+  // Lecture de la réunion par l'API : son refus (réunion supprimée, illisible) est propagé tel quel, avec ou sans modèle.
   const readMeeting = (meetingId: string) => ctx.app.call('meetings.get', { meetingId });
   const detail = await readMeeting(p.meetingId);
   const version = detail.minutesVersions.find((v) => v.version === p.version);

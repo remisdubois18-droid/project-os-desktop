@@ -1,28 +1,14 @@
 /**
- * Pré-câblage P3-1 (D3-2) : déclarations de réplication des modules et garde-fous statiques.
- * - Chaque table créée par les migrations d'un module est déclarée au plus une fois (répliquée, reproduite par le rejeu
- *   ou propre au poste) ;
- *   toutes les tables du noyau sont déclarées. Les tables non encore déclarées des autres modules sont listées pour
- *   information (chaque responsable les déclare avant que ses méthodes soient rejouées) ; le test n'échoue pas pour elles.
- * - Les méthodes jamais captées par règle commune sont listées pour information ; aucun paramètre de chemin local ni de
- *   secret n'est imbriqué (les règles ne regardent que le premier niveau, revue P31-16) ; toute méthode qui porte un
- *   secret est non capturable, paramètres retenus (revue P31-1).
- * - Aucun module n'atteint directement le dispatcher, le micro, le crochet de capture, la décision des écritures ni le
- *   contexte d'appel : ces accès passent par les ports réservés du contexte (`ctx.capture`, `ctx.writes`, `ctx.media`) et
- *   par `session.callInfo()` / `session.outsideOperation()` (revue P31-9 : frontière organisationnelle, vérifiée ici).
+ * Garde-fous statiques des modules :
+ * - chaque table est déclarée au plus une fois (voyage, reproduite ou propre au poste) ; celles du noyau le sont toutes ;
+ * - aucun paramètre de chemin mal nommé ; aucun chemin ni secret imbriqué (les gardes ne regardent que le premier niveau) ;
+ * - aucun module n'atteint directement le dispatcher, le micro ni le contexte d'appel.
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
-import {
-  LOCAL_PATH_PARAM,
-  PARAMS_WITHHELD,
-  SECRET_METHOD_PATTERNS,
-  SECRET_PARAM,
-  STATION_METHOD_PATTERNS,
-  matchesMethodPattern,
-} from '../../src/core/contracts/capture';
+import { LOCAL_PATH_PARAM, SECRET_PARAM } from '../../src/core/contracts/capture';
 import { SqliteDb } from '../../src/backend/db/sqlite';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 
@@ -101,7 +87,7 @@ function walk(dir: string): string[] {
   });
 }
 
-describe('déclarations de réplication (P3-1)', () => {
+describe('déclarations de données et noms de paramètres', () => {
   it('chaque table est déclarée au plus une fois ; toutes les tables du noyau sont déclarées', () => {
     // Tables à lignes **posées** (lot L5, gel L5-0 REP-20261008-1715 §D1/D3) : du schéma de l'espace mais hors des
     // trois listes — jamais rejouées (`replicatedTables`, concordance), jamais reproduites (`reproducedTables`),
@@ -128,23 +114,17 @@ describe('déclarations de réplication (P3-1)', () => {
     console.info(`[P3-1] tables non encore déclarées (${undeclared.length}) :\n${undeclared.join('\n')}`);
   });
 
-  it('méthodes jamais captées par règle commune (information) et règle de nommage des chemins locaux', () => {
-    const station: string[] = [];
-    const localPath: string[] = [];
-    for (const method of Object.keys(API_PARAM_SCHEMAS).sort()) {
-      if (matchesMethodPattern(method, STATION_METHOD_PATTERNS)) station.push(method);
-      else if (paramKeys(method).some((k) => LOCAL_PATH_PARAM.test(k))) localPath.push(method);
-    }
+  it('règle de nommage des chemins du poste', () => {
+    const localPath = Object.keys(API_PARAM_SCHEMAS).filter((method) => paramKeys(method).some((k) => LOCAL_PATH_PARAM.test(k)));
     expect(localPath).toContain('imports.execute');
     expect(localPath).toContain('recordings.importAudio');
     expect(localPath).not.toContain('items.create');
     // Aucun paramètre de chemin mal nommé (le motif le verrait) : `file`, `folder`, `dir` seuls sont interdits.
     const suspicious = Object.keys(API_PARAM_SCHEMAS).flatMap((m) => paramKeys(m).filter((k) => /^(file|folder|dir|filename)$/i.test(k)).map((k) => `${m}.${k}`));
     expect(suspicious).toEqual([]);
-    console.info(`[P3-1] méthodes du poste (${station.length}) ; à chemin local (${localPath.length}) : ${localPath.join(', ')}`);
   });
 
-  it('aucun chemin local ni secret imbriqué ; toute méthode à secret est non capturable, paramètres retenus', () => {
+  it('aucun chemin du poste ni secret imbriqué ; les méthodes à secret connues suivent la règle de nommage', () => {
     const nested: string[] = [];
     const secrets: string[] = [];
     for (const method of Object.keys(API_PARAM_SCHEMAS).sort()) {
@@ -155,14 +135,11 @@ describe('déclarations de réplication (P3-1)', () => {
         const last = parts[parts.length - 1]!;
         if (parts.length > 1 && (LOCAL_PATH_PARAM.test(last) || SECRET_PARAM.test(last))) nested.push(`${method}.${k}`);
       }
-      const top = paramKeys(method).filter((k) => SECRET_PARAM.test(k));
-      if (top.length || matchesMethodPattern(method, SECRET_METHOD_PATTERNS)) secrets.push(method);
+      if (paramKeys(method).some((k) => SECRET_PARAM.test(k))) secrets.push(method);
     }
     expect(nested).toEqual([]);
-    expect(PARAMS_WITHHELD).toContain('secret');
-    // Méthodes à secret connues à ce jour (clés des fournisseurs, secrets des connecteurs).
-    for (const m of ['providers.setKey', 'providers.clearKey', 'connectors.setSecret']) expect(secrets, m).toContain(m);
-    console.info(`[P3-1] méthodes à secret (${secrets.length}) : ${secrets.join(', ')}`);
+    // Méthodes à secret connues à ce jour (coffre du poste, secrets des connecteurs).
+    for (const m of ['vault.unlock', 'connectors.setSecret']) expect(secrets, m).toContain(m);
   });
 });
 

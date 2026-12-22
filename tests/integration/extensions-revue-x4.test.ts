@@ -1,7 +1,6 @@
 /**
  * Relecture indépendante X4 (mission 4 du chantier N, agent distinct) : essais des constats corrigés — RX-1 (course au
- * lancement pendant une désactivation), RX-3 (liens de panneau sans `data.read` demandé par la version), RX-4
- * (changement de compte pendant un appel), RX-6 (texte de fin sans caractère de contrôle ni bidirectionnel), RX-7
+ * lancement pendant une désactivation), RX-3 (liens de panneau sans `data.read` demandé par la version), RX-6 (texte de fin sans caractère de contrôle ni bidirectionnel), RX-7
  * (limite d'appels tenue avec des appels simultanés). RX-5 : `extensions-x3*.test.ts`.
  *
  * L'hôte est le DOUBLE DE TEST `FakeHost` (aucune isolation, aucun code exécuté).
@@ -68,21 +67,6 @@ describe('relecture indépendante X4 : constats corrigés', () => {
     await app.call('extensions.panelAction', { id: ID, placement: 'workspace', projectId: null });
     expect(out[0]).toMatchObject({ ok: false, error: { code: 'unavailable' } });
     expect(out[0]).toEqual(out[1]);
-  });
-
-  it('RX-4 : compte changé pendant une lecture : résultat retenu', async () => {
-    await install(['data.read'], [{ permission: 'data.read', scope: WS }]);
-    const session = app.currentSession!;
-    const me = session.actor;
-    host.program = async (ctx) => {
-      const pending = ctx.call('items.list', { projectId: p1 });
-      session.actor = { id: 'autre-compte', name: 'Autre' };
-      const r = (await pending) as Reply;
-      session.actor = me;
-      return r;
-    };
-    const r = await app.call('extensions.run', { id: ID });
-    expect(r.result ?? (await host.programDone)).toMatchObject({ ok: false, error: { code: 'account' } });
   });
 
   it('RX-6 : texte de fin fourni par le code : caractères de contrôle et bidirectionnels remplacés', async () => {

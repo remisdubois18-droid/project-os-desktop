@@ -6,10 +6,10 @@ import { describe, expect, it } from 'vitest';
 import { boardMenuEntries, boardMenuNote, columnMenuEntries, type BoardMenuState, type ColumnMenuState } from '../../src/core/domain/board-menu';
 
 const col = (o: Partial<ColumnMenuState> = {}): ColumnMenuState => ({ provisional: false, locked: false, canRename: true, canAddTop: true, canLimit: true, ...o });
-const board = (o: Partial<BoardMenuState> = {}): BoardMenuState => ({ status: 'active', copy: false, canColumns: true, canLabels: true, canClose: true, canReopen: true, ...o });
+const board = (o: Partial<BoardMenuState> = {}): BoardMenuState => ({ status: 'active', copy: false, canColumns: true, canLabels: true, ...o });
 
 describe('menu de la colonne', () => {
-  it('renommer puis ajouter en haut, selon les droits', () => {
+  it('renommer puis ajouter en haut, selon l’état de la colonne', () => {
     expect(columnMenuEntries(col())).toEqual(['rename', 'addTop', 'limit']);
     expect(columnMenuEntries(col({ canRename: false }))).toEqual(['addTop', 'limit']);
     expect(columnMenuEntries(col({ canAddTop: false }))).toEqual(['rename', 'limit']);
@@ -18,7 +18,7 @@ describe('menu de la colonne', () => {
   it('un menu sans entrée est vide (le composant ne l’affiche pas)', () => {
     expect(columnMenuEntries(col({ canRename: false, canAddTop: false, canLimit: false }))).toEqual([]);
   });
-  it('colonne provisoire et lecture seule : aucune entrée, quels que soient les droits', () => {
+  it('colonne provisoire et lecture seule : aucune entrée', () => {
     expect(columnMenuEntries(col({ provisional: true }))).toEqual([]);
     expect(columnMenuEntries(col({ locked: true }))).toEqual([]);
   });
@@ -28,19 +28,18 @@ describe('menu du tableau', () => {
   it('projet actif : étiquettes, historique, clôture', () => {
     expect(boardMenuEntries(board())).toEqual(['columns', 'labels', 'history', 'close']);
   });
-  it('sans droit de clôture ni d’étiquettes : l’historique reste, comme l’onglet', () => {
-    expect(boardMenuEntries(board({ canColumns: false, canLabels: false, canClose: false }))).toEqual(['history']);
+  it('ni colonnes ni étiquettes : l’historique et la clôture restent', () => {
+    expect(boardMenuEntries(board({ canColumns: false, canLabels: false }))).toEqual(['history', 'close']);
   });
-  it('projet clos : rouvrir (si permis) et l’historique ; ni étiquettes ni clôture', () => {
+  it('projet clos : rouvrir et l’historique ; ni étiquettes ni clôture', () => {
     expect(boardMenuEntries(board({ status: 'closed' }))).toEqual(['history', 'reopen']);
-    expect(boardMenuEntries(board({ status: 'closed', canReopen: false }))).toEqual(['history']);
   });
   it('projet archivé : l’historique seulement, et une phrase le dit', () => {
     expect(boardMenuEntries(board({ status: 'archived' }))).toEqual(['history']);
     expect(boardMenuNote({ status: 'archived', copy: false })).toBe('archived');
     expect(boardMenuNote({ status: 'active', copy: false })).toBeNull();
   });
-  it('copie partielle : l’historique seulement, quels que soient les droits', () => {
+  it('copie partielle : l’historique seulement', () => {
     expect(boardMenuEntries(board({ copy: true }))).toEqual(['history']);
     expect(boardMenuEntries(board({ copy: true, status: 'closed' }))).toEqual(['history']);
     expect(boardMenuNote({ status: 'archived', copy: true })).toBeNull();

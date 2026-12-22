@@ -159,17 +159,6 @@ describe('BAO-13 étape 2 — résolution et modèle de rendu', () => {
     expect(resolveScalar('phases.current', closed)).toMatchObject({ text: null, reason: 'Aucune étape en cours' });
   });
 
-  it('étapes non lisibles par le compte (null) : aucune ligne, aucune valeur, jamais inventée', () => {
-    const ctx = ctxOf({ phases: () => null });
-    const built = buildRenderModel([ETAPES, { slot: 'x', kind: 'scalar', source: 'phases.current', label: 'Étapes — Étape actuelle' }], ctx);
-    expect(built.rows.etapes).toEqual([]);
-    expect(built.model.scalars.x!.text).toBeNull();
-    expect(built.missing.map((m) => [m.slot, m.reason])).toEqual([
-      ['etapes', 'Étapes du projet non lisibles par ce compte'],
-      ['x', 'Étapes du projet non lisibles par ce compte'],
-    ]);
-  });
-
   it('méthode sans étape : une correspondance d’avant vers « @etapes » reste vide et signalée « type absent »', () => {
     const def = noteMethod();
     const built = buildRenderModel([ETAPES], ctxOf({ phases: () => PHASES }, def));
@@ -177,22 +166,18 @@ describe('BAO-13 étape 2 — résolution et modèle de rendu', () => {
     expect(built.missing).toEqual([{ slot: 'etapes', rowKey: null, column: null, label: 'Étapes du projet', reason: `Ce type d’élément n’existe pas dans la méthode ${methodWords(def)}` }]);
   });
 
-  it('nombres d’éléments : rendus tels quels ; non lisibles : absents', () => {
+  it('nombres d’éléments : rendus tels quels ; contexte sans ces nombres : absents', () => {
     const ctx = ctxOf({ counts: () => ({ overdue: 2, done: 0, open: 5 }) });
     expect(resolveScalar('stats.overdue', ctx).text).toBe('2');
     expect(resolveScalar('stats.done', ctx).text).toBe('0');
     expect(resolveScalar('stats.open', ctx).text).toBe('5');
-    expect(resolveScalar('stats.open', ctxOf({ counts: () => null }))).toMatchObject({ text: null, reason: 'Nombres d’éléments non lisibles par ce compte' });
+    expect(resolveScalar('stats.open', ctxOf({}))).toMatchObject({ text: null, reason: 'Nombres d’éléments non lus' });
   });
 
-  it('totaux du budget : phrase du budget ; compte qui ne lit pas tout le budget : rien (texte vide, aucune valeur absente signalée)', () => {
+  it('totaux du budget : phrase du budget ; budget non configuré : valeur absente signalée', () => {
     const full = ctxOf({ budget: () => ({ configured: true, currency: '€', amounts: [{ label: 'prévu', value: 120000 }, { label: 'commandé', value: 104000 }, { label: 'payé', value: 98500 }] }) });
     expect(resolveScalar('budget.totals', full).text).toBe(nb('Budget : prévu 120 000,00 €, commandé 104 000,00 €, payé 98 500,00 €'));
     const b: Binding = { slot: 'totaux_du_budget', kind: 'scalar', source: 'budget.totals', label: 'Budget — Totaux du budget' };
-    const omitted = buildRenderModel([b], ctxOf({ budget: () => null }));
-    expect(omitted.model.scalars.totaux_du_budget!.text).toBe('');
-    expect(omitted.missing).toEqual([]);
-    expect(JSON.stringify(omitted)).not.toMatch(/budget du projet|lit pas/i);
     const none = buildRenderModel([b], ctxOf({ budget: () => ({ configured: false }) }));
     expect(none.missing.map((m) => m.reason)).toEqual(['Budget non configuré dans la méthode du projet']);
   });

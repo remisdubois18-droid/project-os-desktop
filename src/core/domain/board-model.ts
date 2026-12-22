@@ -20,7 +20,7 @@ import { isBlankText } from './text';
 export const MODEL_NAME_MAX = 60;
 export const MODEL_CARDS_MAX = 50;
 export const MODEL_CONTENT_MAX_BYTES = 256 * 1024;
-export const MODELS_PER_ACCOUNT_MAX = 200;
+export const MODELS_MAX = 200;
 export const MODEL_COLUMNS_MAX = BOARD_MAX_COLUMNS;
 export const MODEL_LABELS_MAX = LABELS_PER_PROJECT_MAX;
 export const MODEL_TEMPLATES_MAX = TEMPLATES_MAX;

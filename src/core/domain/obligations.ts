@@ -10,7 +10,6 @@ import { formatDateFr, isIsoDate, toIsoDate } from './dates';
 import { findState, findWorkflow } from './method-model';
 import type { MethodModel, PointModel } from './method-reader';
 import type { VisaStanding } from '../doc-reviews';
-import { setCheckCoverage } from './phases';
 import { absenceCovers, absenceOn, absencePeriodText, isAbsenceHolder, milestoneDelegateRoles, shortDay } from './role-absence';
 
 /** Où un document est contrôlé : un point de validation, la sortie de l'étape, la clôture, ou un simple rappel (étape sans point). */
@@ -118,7 +117,7 @@ export function deliverableStatuses(
     const open = carriers.filter((i) => findState(findWorkflow(model.definition, i.typeKey), i.state)?.category !== 'cancelled');
     const level = evidenceOf(d).level;
     if (level === 'state') {
-      return { obligation, provided: done.length > 0, carrierIds: carriers.map((i) => i.id), providedIds: done.map((i) => i.id), openCarrierIds: open.map((i) => i.id), evidence: { level, gaps: [], gapsWithoutFacts: [], proof: null } };
+      return { obligation, provided: done.length > 0, carrierIds: carriers.map((i) => i.id), providedIds: done.map((i) => i.id), openCarrierIds: open.map((i) => i.id), evidence: { level, gaps: [], proof: null } };
     }
     // Niveau plus exigeant : chaque porteur est jugé ; un seul qui remplit tout suffit. Sinon, ce qui manque est dit pour le porteur
     // le plus avancé (un porteur « fait », sinon un porteur en cours) ; aucun porteur : rien à dire de plus que « Créer ce document ».
@@ -137,8 +136,6 @@ export function deliverableStatuses(
       evidence: {
         level,
         gaps: missing ? shown.v.gaps : [],
-        // Même porteur, jugé sans ses pièces ni ses visas : ce que dit l'écran à un compte qui ne les lit pas (relecture de j2, D-267).
-        gapsWithoutFacts: missing ? carrierEvidence(d, done.includes(shown.item), undefined, sources).gaps : [],
         proof: ok[0] ? { itemId: ok[0].item.id, version: ok[0].v.version } : null,
         // Visa par délégation accepté (j4b) : une note, jamais un manque ; membre présent seulement s'il y en a une.
         ...(ok[0]?.v.notes?.length ? { notes: ok[0].v.notes } : {}),
@@ -174,7 +171,7 @@ export interface DocumentEvidenceFacts {
   currentVersion: number | null;
   /** Version validée (version en place au passage à « fait », D-Q6), quel que soit l'état courant ; `null` sans validation. */
   lastValidatedVersion: number | null;
-  /** Circuits de visa du document ; absents : non lus (niveau sans visa, ou lecture refusée au compte). */
+  /** Circuits de visa du document ; absents : non lus (niveau sans visa, ou lecture en échec). */
   circuits?: readonly EvidenceCircuit[] | undefined;
 }
 /**
@@ -210,7 +207,7 @@ export function evidenceRoleOf(key: string, roles: readonly EvidenceRoleSource[]
   const label = r?.label ?? labelOf?.(key) ?? key;
   return { key, label, person: r?.person ?? null, accountId: r?.accountId ?? null, ...(r?.absences?.length ? { absences: r.absences } : {}) };
 }
-/** Sources de la preuve : faits par élément porteur (absent : pièce illisible pour ce compte ou sur ce poste) et rôles du projet. */
+/** Sources de la preuve : faits par élément porteur (absent : pièce illisible sur ce poste) et rôles du projet. */
 export interface EvidenceSources {
   documents: ReadonlyMap<string, DocumentEvidenceFacts>;
   role(key: string): EvidenceRole;
@@ -228,11 +225,6 @@ export interface EvidenceStatus {
   level: EvidenceLevel;
   /** Ce qui manque, d'après les faits des pièces et des visas (vide : la preuve est faite, ou niveau « déclaration »). */
   gaps: EvidenceGap[];
-  /**
-   * Ce qui se dit du même porteur sans lire ses pièces ni ses visas : texte d'un compte qui ne lit pas le module Documents (le même
-   * que celui que l'écran lui donne, ses lectures étant refusées). Le drapeau « fourni » reste calculé sur tous les faits.
-   */
-  gapsWithoutFacts: EvidenceGap[];
   /** Élément et version qui font preuve (version nulle au niveau « déclaration ») ; nul tant que le document n'est pas fourni. */
   proof: { itemId: string; version: number | null } | null;
   /**
@@ -263,8 +255,8 @@ const FAVORABLE = new Set(['favorable', 'favorable_with_reserves']);
 const FAVORABLE_WITHOUT_RESERVES = new Set(['favorable']);
 const sameName = (a: string, b: string): boolean => a.trim().replace(/\s+/g, ' ') === b.trim().replace(/\s+/g, ' ');
 /**
- * Le relecteur est-il la personne attribuée au rôle ? Attribution avec compte : même compte, jamais le nom (règle de BAO-21 et
- * d'EXT-A-3). Attribution sans compte (poste seul, ou personne sans compte) : relecteur sans compte du même nom (visa reçu inscrit).
+ * Le relecteur est-il la personne attribuée au rôle ? Comparés par le nom ; une ancienne attribution avec compte
+ * (avant D-428) se compare encore par ce compte, pour que les visas déjà donnés gardent leur valeur.
  */
 export function isRolePerson(role: EvidenceRole, reviewer: { accountId: string | null; name: string }): boolean {
   if (role.accountId) return reviewer.accountId === role.accountId;
@@ -558,16 +550,14 @@ export function statusesAt<S extends { obligation: { checkpoint: Checkpoint } }>
 }
 
 /**
- * Raison donnée pour un document qui exige une preuve (relecture de j2, D-267) : `facts`, ce que disent les pièces et les visas (compte
- * qui lit le module Documents, ou poste seul) ; `withoutFacts`, la raison de l'écran pour un compte qui ne les lit pas (« pièce non
- * vérifiable… ») ; `record`, texte gardé avec une décision et relu par d'autres comptes : la preuve exigée par la méthode, rien des pièces.
+ * Raison donnée pour un document qui exige une preuve : `facts`, ce que disent les pièces et les visas aujourd'hui ; `record`, texte
+ * gardé avec une décision : seulement la preuve exigée par la méthode, car les pièces peuvent changer ensuite.
  */
-export type EvidenceReasons = 'facts' | 'withoutFacts' | 'record';
+export type EvidenceReasons = 'facts' | 'record';
 
 /**
  * Prérequis de plus à un point de contrôle : les documents obligatoires manquants (`null` quand aucun document obligatoire n'y est
  * contrôlé). Même forme qu'un prérequis de la méthode : refus de passage, exception justifiée si le point la permet, historique.
- * La couverture déclarée permet de recompter le texte pour un compte à lecture partielle (D-60 (14)).
  */
 export function deliverablesCheck(statuses: readonly DeliverableStatus[], reasons: EvidenceReasons = 'facts'): CheckResult | null {
   const required = statuses.filter((s) => s.obligation.required);
@@ -576,7 +566,7 @@ export function deliverablesCheck(statuses: readonly DeliverableStatus[], reason
   const words = (s: DeliverableStatus): string[] => {
     if (s.evidence.level === 'state') return [];
     if (reasons === 'record') return [`preuve exigée : ${EVIDENCE_LABELS[s.evidence.level].toLowerCase()}`];
-    return (reasons === 'facts' ? s.evidence.gaps : s.evidence.gapsWithoutFacts).map((g) => g.text);
+    return s.evidence.gaps.map((g) => g.text);
   };
   const why = (s: DeliverableStatus) => {
     const w = words(s);
@@ -584,20 +574,12 @@ export function deliverablesCheck(statuses: readonly DeliverableStatus[], reason
   };
   const missing = required.filter((s) => !s.provided).map((s) => `« ${s.obligation.deliverable.label} »${lateWords(s.obligation.rule, 'manquant', 'devenu')}${why(s)}`);
   const provided = required.length - missing.length;
-  const result: CheckResult = {
+  return {
     message: DELIVERABLES_CHECK_MESSAGE,
     ok: missing.length === 0,
     detail: `${provided} sur ${required.length} ${required.length > 1 ? 'fournis' : 'fourni'}.${missing.length > 0 ? ` ${missing.length > 1 ? 'Manquants' : 'Manquant'} : ${missing.join(', ')}.` : ''}`,
     failing: [],
   };
-  setCheckCoverage(result, {
-    kind: 'deliverables',
-    ids: required.flatMap((s) => s.carrierIds),
-    matchingIds: required.flatMap((s) => s.providedIds),
-    min: 0,
-    docs: required.map((s) => ({ matchingIds: s.providedIds })),
-  });
-  return result;
 }
 
 /* ------------------------------------------------------------------ Réunions attendues (SM-20) */
@@ -664,27 +646,19 @@ export function meetingStatuses(model: MethodModel, items: readonly Item[], rule
 /**
  * Prérequis de plus à un point de contrôle : les réunions obligatoires non tenues (`null` quand aucune réunion obligatoire n'y est
  * contrôlée). Même forme que « Documents obligatoires fournis » : refus de passage, exception justifiée si le point la permet,
- * historique ; couverture déclarée pour un compte à lecture partielle (D-60 (14)).
+ * historique.
  */
 export function meetingsCheck(statuses: readonly MeetingStatus[]): CheckResult | null {
   const required = statuses.filter((s) => s.obligation.required);
   if (required.length === 0) return null;
   const missing = required.filter((s) => !s.held).map((s) => `« ${s.obligation.meeting.label} »${lateWords(s.obligation.rule, 'manquante', 'devenue')}`);
   const held = required.length - missing.length;
-  const result: CheckResult = {
+  return {
     message: MEETINGS_CHECK_MESSAGE,
     ok: missing.length === 0,
     detail: `${held} sur ${required.length} ${required.length > 1 ? 'tenues' : 'tenue'}.${missing.length > 0 ? ` ${missing.length > 1 ? 'Manquantes' : 'Manquante'} : ${missing.join(', ')}.` : ''}`,
     failing: [],
   };
-  setCheckCoverage(result, {
-    kind: 'meetings',
-    ids: required.flatMap((s) => s.carrierIds),
-    matchingIds: required.flatMap((s) => s.heldIds),
-    min: 0,
-    docs: required.map((s) => ({ matchingIds: s.heldIds })),
-  });
-  return result;
 }
 
 /* ------------------------------------------------------------------ Règles de la méthode (SM-22) */

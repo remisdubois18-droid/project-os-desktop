@@ -38,8 +38,8 @@ function action(fields: FieldValues, over: Partial<Item> = {}): Item {
 
 const people: PeopleDirectory = {
   people: [
-    { id: 'marie', name: 'Marie Durand', accountId: null, aliases: ['M. Durand'] },
-    { id: 'paul', name: 'Paul Petit', accountId: null, aliases: [] },
+    { id: 'marie', name: 'Marie Durand', aliases: ['M. Durand'] },
+    { id: 'paul', name: 'Paul Petit', aliases: [] },
   ],
 };
 const rate = (personId: string, amount: number, unit = 'j', currency = '€'): StoredRate => ({ personId, amount, currency, unit });

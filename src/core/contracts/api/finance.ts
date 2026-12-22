@@ -46,7 +46,7 @@ export interface BudgetTypeConfig {
   endDateField?: string | undefined;
   /**
    * BAO-8, sous-étape 4c (D-269, D-270) : champ `text` « Répartition prévue » de la ligne, liste « année : montant » (ex.
-   * « 2026 : 8000 ; 2027 : 1000 »), facultative et modifiable, lue sous le seul droit de la ligne ; le prévu non couvert va
+   * « 2026 : 8000 ; 2027 : 1000 »), facultative et modifiable ; le prévu non couvert va
    * dans « Non réparti » ; une liste illisible n'est pas devinée.
    */
   plannedSplitField?: string | undefined;
@@ -54,7 +54,7 @@ export interface BudgetTypeConfig {
 
 /**
  * BAO-8, relance 1 de 4a (D-271) : clés des données de l'outil portées par `Item.fields` d'une ligne d'un type budgétaire
- * (cause, coût saisi, marque « vu », somme gardée), lues et écrites sous le seul droit de la ligne ; jamais des champs de la méthode.
+ * (cause, coût saisi, marque « vu », somme gardée) ; jamais des champs de la méthode.
  */
 export const BUDGET_LINE_TOOL_FIELDS = {
   cause: 'outil_depassement_cause',
@@ -159,8 +159,8 @@ export interface BudgetLine {
   /**
    * BAO-8, étape 4 : dépassement du payé au-delà du commandé (vide compté 0), à côté de `overruns` (dépassement du prévu) ;
    * `computed` = payé − commandé, `cost` = coût saisi (outil, sinon ancien champ) sinon `computed`, `entered` = coût saisi,
-   * `explained` = cause écrite (outil ou ancien champ). Relance 1 de 4a (D-271) : `causeText` (rendu avec la ligne, sous son
-   * droit), `causeSource`, `costSource`, `required` (cause obligatoire), `seen` (marque « vu » qui vaut : cause facultative),
+   * `explained` = cause écrite (outil ou ancien champ). Relance 1 de 4a (D-271) : `causeText` (rendu avec la
+   * ligne), `causeSource`, `costSource`, `required` (cause obligatoire), `seen` (marque « vu » qui vaut : cause facultative),
    * `treatedFor` (somme gardée au dernier geste), `returned` (dépassement plus grand que la somme gardée : alerte revenue).
    * Relance 2 de 4a (D-271, réponses 13 et 15) : `lapsed` (marque « dépassement disparu » posée : le dépassement traité par
    * le dernier geste a disparu depuis ; ses valeurs restent sur la ligne et dans l'historique mais ne valent plus : ni cause
@@ -313,13 +313,10 @@ export interface BudgetResourceAmounts {
 }
 
 /**
- * BAO-8, étape 3 : `shown`, totaux rendus ; `hidden`, « non montré (droit) » — même réponse que le compte ne lise pas les
- * ressources du projet ou pas les taux ; `no_rate`, charge sans aucun taux appliqué (jamais 0) ; `no_load`, aucune charge
- * saisie ; `not_configured`, la méthode ne configure pas la charge ; `unavailable` (relance 1, m2), la lecture du coût a
- * échoué pour un compte qui lit les ressources du projet et les taux (ni droit manquant, ni coût de 0). Un compte sans
- * l'un des deux droits ne reçoit **que** `hidden`, quel que soit l'état réel.
+ * `shown`, totaux rendus ; `no_rate`, aucun taux appliqué ; `no_load`, aucune charge saisie ;
+ * `not_configured`, la méthode ne configure pas la charge ; `unavailable`, la lecture du coût a échoué. Jamais un coût de 0.
  */
-export type BudgetResourcesStatus = 'shown' | 'hidden' | 'no_rate' | 'no_load' | 'not_configured' | 'unavailable';
+export type BudgetResourcesStatus = 'shown' | 'no_rate' | 'no_load' | 'not_configured' | 'unavailable';
 
 /**
  * BAO-8, étape 3 : coût des ressources au budget, **en totaux seulement** — aucune personne, aucun taux, aucun coût par
@@ -332,24 +329,18 @@ export interface BudgetOutlookResources {
   message: string;
   /** Unité de charge ; `null` hors de l'état `shown`. */
   unit: string | null;
-  /** Coût prévu des ressources : éléments terminés compris, annulés exclus (R-a3), sur les éléments que le compte lit. */
+  /** Coût prévu des ressources : éléments terminés compris, annulés exclus (R-a3). */
   total: BudgetResourceAmounts | null;
   /** Coût restant des ressources : éléments non terminés seulement. */
   remaining: BudgetResourceAmounts | null;
   /**
-   * Budget complet (D-269, D-270 ; BAO-8, sous-étape 4b) = somme des coûts finaux estimés des lignes comptées
-   * (`BudgetOutlook.totals.forecast`, sur les lignes du budget que le compte lit) + coût prévu des ressources (`total.cost`),
-   * montré à part. Sens changé à la sous-étape 4b (avant : total prévu des lignes + coût prévu des ressources). Calculé à
-   * l'état `shown`, même quand aucun type ne suit le prévu (la somme des coûts finaux estimés est toujours un nombre) ;
-   * `null` hors de l'état `shown`.
+   * Budget complet (D-269, D-270) = somme des coûts finaux estimés des lignes + coût prévu des ressources, montré à part.
+   * `null` hors de l’état `shown`.
    */
   complete: number | null;
   /**
-   * BAO-8, sous-étape 4b (D-269, D-270) : alertes du budget complet, au niveau du projet (aucun élément cité) : « Budget
-   * complet au-delà de l’enveloppe » quand `complete` dépasse l'enveloppe du projet (`BudgetSummary.envelope`) ; égal ou
-   * enveloppe vide : aucune. Présent (liste, vide sans dépassement) à l'état `shown` seulement ; absent dans tous les autres
-   * états, pour qu'un compte sans le droit des ressources ou des taux reçoive la même réponse quel que soit le coût. Jamais
-   * recopiées dans `BudgetOutlook.alerts` ni dans `BudgetSummary.alerts`.
+   * Alertes du budget complet (au-delà de l’enveloppe du projet), à l’état `shown` seulement.
+   * Jamais recopiées dans `BudgetOutlook.alerts` ni dans `BudgetSummary.alerts`.
    */
   alerts?: BudgetOutlookAlert[];
   /** Réalisé valorisé (temps passés × taux) : `null` tant qu'aucune source ne le rend (demande BAO-8-D8). */
@@ -485,10 +476,7 @@ export interface WorkloadResource {
    */
   late?: number;
   overloadedPeriods: number;
-  /**
-   * Origine des jours de travail comptés pour cette ressource (CAL-g). Absente pour un compte qui ne lit aucun élément de la ressource (une ressource à
-   * capacité seule) : D-60 (14), D-114, Q2 (1).
-   */
+  /** Origine des jours de travail comptés ; absente pour une ressource à capacité seule, sans élément chargé (D-60, D-114). */
   days?: WorkloadDays;
 }
 
@@ -516,19 +504,14 @@ export interface WorkloadSummary {
 
 /* ------------------------------------------------------------------ Valeur acquise (BAO-24, étape 2 ; agrégats seuls ; D-274) */
 
-/**
- * `shown` : chiffres calculés ; `partial_read` : le compte ne lit pas tout le projet (« valeur acquise non calculée : lecture partielle
- * du projet »), aucun chiffre, aucun appel refusé ; `not_configured` : budget ou charge non configurés ; `unavailable` : une lecture
- * interne a échoué (ni droit manquant, ni montant nul), aucun chiffre.
- */
-export type EarnedValueStatus = 'shown' | 'partial_read' | 'not_configured' | 'unavailable';
+/** `shown` : chiffres calculés ; `not_configured` : budget ou charge non configurés ; `unavailable` : une lecture a échoué, aucun chiffre. */
+export type EarnedValueStatus = 'shown' | 'not_configured' | 'unavailable';
 
 /**
- * Coût des personnes à l'état `shown` : `counted` (taux × charge et réalisé valorisé comptés) ; `no_right` : le compte n'a pas
- * `resources.project` ou le droit des taux — **état à part, avec sa phrase, et aucun chiffre** (jamais un coût réel des seules lignes
- * présenté comme la valeur acquise du projet) ; `no_rate` : aucun taux appliqué ; `no_load` : aucune charge. `null` hors `shown`.
+ * Coût des personnes à l’état `shown` : `counted`, taux et temps comptés ; `no_rate`, aucun taux appliqué ; `no_load`, aucune charge.
+ * `null` hors `shown`.
  */
-export type EarnedValuePeopleReason = 'counted' | 'no_right' | 'no_rate' | 'no_load';
+export type EarnedValuePeopleReason = 'counted' | 'no_rate' | 'no_load';
 
 export interface EarnedValuePeriodSummary extends WorkloadPeriod {
   status: 'past' | 'current' | 'future';
@@ -549,9 +532,8 @@ export interface EarnedValueExcludedSummary {
 }
 
 /**
- * Réponse de `finance.earnedValue` : **aucun identifiant, titre ni nom de personne, aucun taux, aucun coût par personne ou par
- * élément**. Hors `shown`, et à `shown` avec `peopleReason: 'no_right'`, tous les montants et indices sont `null` et les listes vides ;
- * `message` dit pourquoi.
+ * Réponse de `finance.earnedValue` : agrégats seuls, aucun nom, taux ni coût par personne ou par élément.
+ * Hors `shown`, montants et indices sont `null`, listes vides, et `message` dit pourquoi.
  */
 export interface EarnedValueSummary {
   status: EarnedValueStatus;
@@ -567,7 +549,7 @@ export interface EarnedValueSummary {
   actualCost: number | null;
   costVariance: number | null;
   scheduleVariance: number | null;
-  /** `null` : non calculable (diviseur nul) ou non montré. */
+  /** `null` : non calculable (diviseur nul). */
   cpi: number | null;
   spi: number | null;
   budgetAtCompletion: number | null;
@@ -597,18 +579,9 @@ export const financeParams = {
   /** BAO-24 : valeur acquise du projet à la date d'état (par défaut, la date du jour lue par le serveur). Lecture seule. */
   'finance.earnedValue': z.strictObject({ projectId: idSchema, asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.').optional() }),
   /**
-   * BAO-8, étape 2 (UC-18 ; UC-17 en lecture) : exporte le budget du projet en PDF (A4 paysage) ou en classeur `.xlsx` à
-   * l'emplacement choisi (aide R-41 : jamais dans l'espace ; remplacement seulement avec `overwrite` ; extension imposée).
-   * Le serveur relit le budget (`finance.budget`) et, si `risks` est vrai, les registres des risques (`risks.register`,
-   * tous les risques) **sous les droits du compte** : le fichier ne contient que ce que le compte lit. Un seul document
-   * pour les deux formats ; dans le classeur, un montant est un nombre au format de la devise du budget, une date une date,
-   * un texte reste du texte (D-267, réponse 2). Lecture seule : rien n'est écrit dans l'espace ; jamais captée.
-   * Étape 4d (D-271, réponses 14 et 20) : tableau « Dépassements » ; `overrunHistory` vrai : le serveur relit aussi
-   * l'historique de chaque ligne rendue par `finance.budget`, ligne par ligne (`history.list`, **sous les droits du compte**),
-   * pour y écrire les dépassements passés, leurs gestes et leurs dates ; une ligne dont le compte ne lit pas l'historique
-   * reste à l'état présent, avec sa phrase, et l'export continue ; toute autre erreur l'arrête ; absent : l'état présent
-   * seulement. L'écran le demande si l'aperçu du droit de lire l'historique est « oui » ou « selon l'élément » (`yes` ou
-   * `partial`), jamais à « non ».
+   * Exporte le budget en PDF (A4 paysage) ou en classeur, à l’emplacement choisi (R-41), depuis ce que le serveur relit.
+   * `risks` : registres des risques ajoutés. `overrunHistory` : dépassements passés relus dans l’historique de chaque ligne ;
+   * une lecture en échec arrête l’export.
    */
   'finance.exportBudget': z.strictObject({
     projectId: idSchema,

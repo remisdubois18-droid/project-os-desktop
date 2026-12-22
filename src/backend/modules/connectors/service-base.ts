@@ -227,12 +227,12 @@ export abstract class ConnectorServiceBase {
     return { ...rest, current: scope === this.scopeOf(r) };
   }
 
-  /** Compte de la politique (celui qui l'a configurée) ; `null` pour une politique enregistrée sans lui (à reconfirmer). */
+  /** Auteur de la politique ; `null` pour une politique ancienne, enregistrée sans lui (à reconfirmer). */
   protected policyAccount(stored: StoredPolicy | null): WriteAccount | null {
     return stored?.configuredById ? { accountId: stored.configuredById, accountName: stored.configuredBy } : null;
   }
 
-  /** Compte d'une application : celui de la politique, ou celui qui confirme. */
+  /** Auteur d'une application : celui de la politique, ou la personne qui confirme. */
   protected writeAccount(r: ConnectionRow, mode: 'confirmed' | 'policy'): WriteAccount {
     if (mode === 'policy') {
       const account = this.policyAccount(this.storedPolicy(r));
