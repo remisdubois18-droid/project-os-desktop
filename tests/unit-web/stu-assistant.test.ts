@@ -27,7 +27,7 @@ describe('STU-02 — ce que « Préciser davantage » ferait perdre', () => {
       rules: [{ template: 'criticite', target: '', effect: 'require' }] as never,
     };
     expect(detailLoss(a)).toBe(
-      'Vos réponses (3 étapes, 2 validations, 3 documents, 1 réunion, vos niveaux et vos choix de la page 7) ne peuvent pas encore former un brouillon et seraient perdues : l’autre assistant pose d’autres questions et ne reprend que le nom. Continuer ?',
+      'Vos réponses (3 étapes, 2 validations, 3 documents, 1 réunion, vos niveaux et vos choix de la page 7) ne peuvent pas encore former un brouillon et seraient perdues : l’autre assistant pose d’autres questions et ne reprend que le nom et « À quels projets s’applique-t-elle ? ». Continuer ?',
     );
   });
 });

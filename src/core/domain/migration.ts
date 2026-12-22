@@ -51,19 +51,16 @@ export function migrateFieldValues(fromDefs: FieldDef[], toDefs: FieldDef[], val
 }
 
 /**
- * Statut proposé pour un statut qui disparaît (STU-04, audit du 21/12/2026) : un statut de même nom dans la nouvelle version, sinon le
- * **seul** statut de même catégorie ; sinon aucun (`''`) : la personne choisit elle-même. Avant, le premier statut de même catégorie
- * était présélectionné (« En cours » → « Bloquée »), et à défaut l'état initial.
+ * Statut proposé pour un statut qui disparaît (STU-04 puis V-06, audit du 21/12/2026) : seulement un statut de **même nom et de même
+ * catégorie** dans la nouvelle version (sa clé seule a changé) ; sinon aucun (`''`) : la personne choisit elle-même. Le seul statut
+ * restant de la même catégorie n'est plus proposé : dans les méthodes fournies, « En cours » donnait ainsi « Bloquée ».
  */
 export function suggestState(oldWf: WorkflowDef | undefined, newWf: WorkflowDef, oldState: string): string {
   const old = findState(oldWf, oldState);
   const norm = (t: string) => t.trim().toLocaleLowerCase('fr');
-  if (old) {
-    const sameName = newWf.states.filter((s) => norm(s.label) === norm(old.label));
-    if (sameName.length === 1) return sameName[0]!.key;
-  }
-  const sameCategory = newWf.states.filter((s) => s.category === old?.category);
-  return sameCategory.length === 1 ? sameCategory[0]!.key : '';
+  if (!old) return '';
+  const sameName = newWf.states.filter((s) => norm(s.label) === norm(old.label));
+  return sameName.length === 1 && sameName[0]!.category === old.category ? sameName[0]!.key : '';
 }
 
 /** État d'un objet après migration ; `null` si une correspondance manque. */
@@ -227,7 +224,7 @@ export function planMethodMigration(input: {
       if (item.deletedAt) continue;
       const withSuggestions: StateMappings = { ...mappings };
       for (const m of stateMappings.filter((x) => x.typeKey === t.key)) {
-        withSuggestions[t.key] = { [m.fromState]: m.suggested, ...(mappings[t.key] ?? {}) };
+        withSuggestions[t.key] = { [m.fromState]: m.suggested, ...(withSuggestions[t.key] ?? {}) };
       }
       const { state } = migrateState(from, to, item, withSuggestions);
       const errors = evaluateRules(target, { title: item.title, state, fields: migrated.values }).errors;

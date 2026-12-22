@@ -55,7 +55,7 @@ function PointNotes({ point, index, current, editable, onPropose, words, onCreat
           </label>
           {editable && (
             <>
-              <Button size="sm" disabled={!dirty || busy} onClick={() => void run(() => call('meetings.updateAgendaPoint', { id: point.id, notes }), 'Notes enregistrées').then((r) => r && text.markSaved())}>
+              <Button data-shortcut="save" size="sm" disabled={!dirty || busy} onClick={() => void run(() => call('meetings.updateAgendaPoint', { id: point.id, notes }), 'Notes enregistrées').then((r) => r && text.markSaved())}>
                 Enregistrer les notes
               </Button>
               <Button size="sm" onClick={() => onPropose({ agendaId: point.id, label: point.title, excerpt: notes })} aria-label={`Proposer ${words} depuis « ${point.title} »`}>
@@ -94,7 +94,7 @@ function GeneralNotes({ detail, onPropose, words, onCreate, priv }: { detail: Me
       <ErrorBanner error={error} />
       {editable && (
         <div className="meetings-point-tools">
-          <Button size="sm" disabled={!dirty || busy} onClick={() => void run(() => call('meetings.updateNotes', { meetingId: detail.meeting.id, generalNotes: notes }), 'Notes générales enregistrées').then((r) => r && text.markSaved())}>
+          <Button data-shortcut="save" size="sm" disabled={!dirty || busy} onClick={() => void run(() => call('meetings.updateNotes', { meetingId: detail.meeting.id, generalNotes: notes }), 'Notes générales enregistrées').then((r) => r && text.markSaved())}>
             Enregistrer les notes générales
           </Button>
           <Button size="sm" onClick={() => onPropose({ label: 'Notes générales', excerpt: notes })} aria-label={`Proposer ${words} depuis les notes générales`}>

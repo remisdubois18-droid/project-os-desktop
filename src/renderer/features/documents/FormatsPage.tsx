@@ -94,7 +94,7 @@ function OneReaderStatusBlock() {
   const status = useQuery(() => call('documents.oneStatus', {}), []);
   return (
     <div className="documents-block">
-      <h3>Lecteur OneNote (import des fichiers .one)</h3>
+      <h3 aria-level={2}>Lecteur OneNote (import des fichiers .one)</h3>
       {status.error && <ErrorBanner error={status.error} />}
       {!status.data && !status.error && <Spinner />}
       {status.data && <OneReaderStatusView status={status.data} />}
@@ -187,10 +187,10 @@ export function FormatsPage() {
         if (familyRows.length === 0) return null;
         return (
           <section key={f} className="documents-block" aria-label={FAMILY_LABELS[f]}>
-            <h3>{FAMILY_LABELS[f]}</h3>
+            <h3 aria-level={2}>{FAMILY_LABELS[f]}</h3>
             {/* D-336 (RGAA 7.3, WCAG 2.1.1) : tableau qui défile sans contrôle à l'intérieur, donc atteignable au clavier pour défiler. */}
             <div className="table-wrap" tabIndex={0} role="region" aria-label={`Formats : ${FAMILY_LABELS[f]}`}>
-              <table className="documents-formats-table">
+              <table aria-label={`Formats : ${FAMILY_LABELS[f]}`} className="documents-formats-table">
                 <thead>
                   <tr>
                     <th>Format</th>
@@ -223,7 +223,7 @@ export function FormatsPage() {
               <summary>Détails techniques</summary>
               <p className="small">Fidélité : {([1, 2, 3] as Fidelity[]).map((f) => `F${f} ${FIDELITY_LABELS[f]}`).join(' · ')}.</p>
               <div className="table-wrap" tabIndex={0} role="region" aria-label={`Détails techniques : ${FAMILY_LABELS[f]}`}>
-                <table className="documents-formats-tech">
+                <table aria-label={`Détails techniques : ${FAMILY_LABELS[f]}`} className="documents-formats-tech">
                   <thead>
                     <tr>
                       <th>Format</th>

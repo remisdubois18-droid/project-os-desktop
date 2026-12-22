@@ -7,17 +7,20 @@
  */
 import { WordHelp } from '../../components/word-help';
 import { useMemo, useState } from 'react';
-import type { LeftBehindDecision, LeftBehindItem, LeftBehindRecord, MethodVersionSummary, MigrationPlan, Project } from '../../../core/contracts/entities';
+import type { FieldValue, LeftBehindDecision, LeftBehindItem, LeftBehindRecord, MethodVersionSummary, MigrationPlan, Project } from '../../../core/contracts/entities';
 import { diffMethods } from '../../../core/domain/method-diff';
 import { CHANGES, changeLines, limitNote, summaryLine } from '../../../core/studio/diff';
 import { formatDateFr } from '../../../core/domain/dates';
-import { TRAIT_LABELS } from '../../../core/domain/method-model';
+import { findState, findWorkflow, TRAIT_LABELS } from '../../../core/domain/method-model';
+import { displayValue } from '../../../core/domain/fields';
+import type { MethodDefinition } from '../../../core/contracts/method';
 import { uiScopeSchema } from '../../../core/ui/layout';
 import { compareSemver } from '../../../core/domain/semver';
 import { isLibraryKey } from '../../../core/studio/library';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { useLockGuard } from '../../components/leave-guard';
+import { QueryView } from '../../components/query-state';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { plural } from '../../components/text';
@@ -50,6 +53,20 @@ export function resolutionsOf(choices: Readonly<Record<string, LeftBehindDecisio
 export function recordWords(r: Pick<LeftBehindRecord, 'decision' | 'version' | 'decidedBy' | 'decidedAt'>): string {
   const when = formatDateFr(r.decidedAt.slice(0, 10));
   return r.decision === 'not_applicable' ? `${LEFT_BEHIND_WORDS.notApplicable(r.version)} — validé par ${r.decidedBy} le ${when}` : `${LEFT_BEHIND_WORDS.complete} — décidé par ${r.decidedBy} le ${when}`;
+}
+
+/**
+ * Une valeur retirée, en mots de l'ancienne version (STU-04, V-21) : « A-3 — Priorité : Haute ». Le type de l'élément se lit dans le
+ * préfixe de sa référence (« A-3 »). Ancienne version pas (encore) lue : libellé du plan et valeur telle quelle.
+ */
+export function lossWords(loss: MigrationPlan['dataLoss'][number], before: MethodDefinition | null, planFields: MigrationPlan['fields']): string {
+  const type = loss.itemId === null ? undefined : before?.objectTypes.find((t) => t.refPrefix === loss.ref.slice(0, loss.ref.lastIndexOf('-')));
+  const raw = Array.isArray(loss.value) ? loss.value.join(', ') : String(loss.value);
+  if (loss.field === 'state' && loss.itemId !== null) return `${loss.ref} — Statut : ${(before && type && findState(findWorkflow(before, type.key), raw)?.label) || raw}`;
+  if (loss.field === 'phase' && loss.itemId !== null) return `${loss.ref} — Étape : ${before?.phases.find((x) => x.key === raw)?.label ?? raw}`;
+  const def = (loss.itemId === null ? before?.projectFields : type?.fields)?.find((f) => f.key === loss.field);
+  const planned = planFields.find((f) => f.fieldKey === loss.field && (loss.itemId === null ? f.typeKey === null : !type || f.typeKey === type.key));
+  return `${loss.ref} — ${def?.label ?? planned?.label ?? loss.field} : ${def ? displayValue(def, loss.value as FieldValue) : raw}`;
 }
 
 /** Clés qui descendent de `key` par copies successives, d'après la filiation des méthodes de l'espace. */
@@ -142,7 +159,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
   const changes = useQuery(
     async () => {
       const [before, after] = await Promise.all([call('methods.get', { key: project.methodKey, version: project.methodVersion }), call('methods.get', { key: target.key, version: toVersion })]);
-      return diffMethods(before.definition, after.definition);
+      return { before: before.definition, diff: diffMethods(before.definition, after.definition) };
     },
     [project.methodKey, project.methodVersion, target.key, toVersion],
   );
@@ -165,8 +182,6 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
     return m;
   }, [p, mappings]);
   const typeLabel = (key: string | null) => (key === null ? 'Fiche projet' : p?.types.find((t) => t.typeKey === key)?.label ?? key);
-  /** STU-04 : libellé d'un champ retiré, lu dans les changements du plan (libellé de l'ancienne version) ; « Statut » pour l'état. */
-  const fieldLabel = (key: string) => (key === 'state' ? 'Statut' : key === 'phase' ? 'Étape' : (p?.fields.find((f) => f.fieldKey === key)?.label ?? key));
   /** STU-04 : un statut qui disparaît sans choix fait attendre la migration. */
   const unchosen = (p?.stateMappings ?? []).some((sm) => !effective[sm.typeKey]?.[sm.fromState]);
 
@@ -241,18 +256,18 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
           {changes.data && (
             <section className="studio-changes" data-migration="ce-qui-change" aria-labelledby="migration-changes-title">
               <h3 id="migration-changes-title">{CHANGES.title}</h3>
-              <p data-changes-summary>{summaryLine(changes.data)}</p>
-              {changeLines(changes.data).length > 0 && (
+              <p data-changes-summary>{summaryLine(changes.data.diff)}</p>
+              {changeLines(changes.data.diff).length > 0 && (
                 <details>
                   <summary>{CHANGES.detail}</summary>
                   <ul>
-                    {changeLines(changes.data).map((l, i) => (
+                    {changeLines(changes.data.diff).map((l, i) => (
                       <li key={i}>{l}</li>
                     ))}
                   </ul>
                 </details>
               )}
-              {limitNote(changes.data) && <p className="muted small">{limitNote(changes.data)}</p>}
+              {limitNote(changes.data.diff) && <p className="muted small">{limitNote(changes.data.diff)}</p>}
             </section>
           )}
           {p.impacts && p.impacts.length > 0 && (
@@ -325,7 +340,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
           {p.fields.length === 0 && p.lostTraits.length === 0 && p.types.every((t) => t.change === 'kept') ? (
             <p className="muted">Aucun changement de type ni de champ.</p>
           ) : (
-            <table className="table">
+            <table aria-label="Changements de configuration" className="table">
               <thead>
                 <tr>
                   <th scope="col">Type</th>
@@ -374,6 +389,12 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
           {p.stateMappings.length > 0 && (
             <>
               <h3>Statuts qui disparaissent</h3>
+              {/* V-06 : rien n'est choisi d'avance quand le sens pourrait changer ; le bouton de passage attend chaque choix. */}
+              {unchosen && (
+                <p className="small" role="status" data-migration="statuts-a-choisir">
+                  Choisissez le nouveau statut pour chaque ligne : le changement de version attend votre choix.
+                </p>
+              )}
               {p.stateMappings.map((m) => (
                 <FormField
                   key={`${m.typeKey}-${m.fromState}`}
@@ -417,8 +438,8 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
               <ul className="reasons">
                 {p.dataLoss.map((d, i) => (
                   <li key={i}>
-                    {/* STU-04 : le libellé du champ, jamais sa clé (« Coût estimé », pas « cout »). */}
-                    {d.ref} — {fieldLabel(d.field)} : {Array.isArray(d.value) ? d.value.join(', ') : String(d.value)}
+                    {/* STU-04, V-21 : le libellé du champ et de la valeur, jamais leur clé (« Priorité : Haute », pas « haute »). */}
+                    {lossWords(d, changes.data?.before ?? null, p.fields)}
                   </li>
                 ))}
               </ul>
@@ -587,9 +608,14 @@ export function MigrationPanel({ project, methodName }: { project: Project; meth
               ))}
             </ul>
           ) : (
-            <p className="small" data-migration="a-jour">
-              Votre méthode est à jour.
-            </p>
+            // V-21 : une lecture en échec n'est jamais « à jour » ; elle le dit, avec « Réessayer ».
+            <QueryView q={versions} what="les versions de la méthode" loading={null}>
+              {() => (
+                <p className="small" data-migration="a-jour">
+                  Votre méthode est à jour.
+                </p>
+              )}
+            </QueryView>
           )}
           {older.length > 0 && (
             <details className="migration-older" data-migration="anterieures">

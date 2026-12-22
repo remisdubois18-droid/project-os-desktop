@@ -106,6 +106,17 @@ export function originWord(m: Pick<MethodVersionSummary, 'origin' | 'key'>): str
   return m.origin === 'imported' ? 'importée' : 'de l’espace';
 }
 
+/**
+ * Origine montrée à côté du nom d'une méthode dans « Nouveau projet » (V-17) : toujours pour une méthode qui n'est pas fournie, et aussi
+ * pour une méthode fournie quand une autre de la liste porte le même nom ; `null` : rien à dire.
+ */
+export function choiceOrigin(m: Pick<MethodVersionSummary, 'origin' | 'key' | 'name'>, all: readonly Pick<MethodVersionSummary, 'key' | 'name'>[]): string | null {
+  const norm = (n: string) => n.trim().toLocaleLowerCase('fr');
+  if (m.origin === 'builtin') return all.some((o) => o.key !== m.key && norm(o.name) === norm(m.name)) ? 'fournie avec Project OS' : null;
+  if (isLibraryKey(m.key)) return 'prête à l’emploi';
+  return m.origin === 'imported' ? 'importée d’un fichier' : 'méthode de l’espace';
+}
+
 /* ----------------------------------------------- « Partir de » (ERG-09, STU-13) */
 
 export interface SourceChoice {

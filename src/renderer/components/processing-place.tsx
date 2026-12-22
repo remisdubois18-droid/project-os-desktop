@@ -3,8 +3,10 @@
  * liste des services, la fenêtre d'accord et chaque aperçu avant envoi, pour qu'un transfert hors de l'Union européenne
  * (États-Unis, Chine) ne passe jamais inaperçu. Lu dans le catalogue (`core/providers/catalog.ts`) ; une adresse autre que
  * celle proposée par le fournisseur rend « selon l'adresse saisie ». Information seulement : rien n'est bloqué ici.
+ * V-14 : composant commun, montré aussi avant l'envoi d'une voix (enregistrements) et d'un résumé de compte rendu (réunions).
  */
-import { hostOfDestination, PROCESSING_CAVEAT, PROCESSING_CONTRACT_SHORT, PROCESSING_ZONE_SHORT, processingLines, processingPlaceOf, type ProcessingInfo } from '../../../core/providers/catalog';
+import { hostOfDestination, PROCESSING_CAVEAT, PROCESSING_CONTRACT_SHORT, PROCESSING_ZONE_SHORT, processingLines, processingPlaceOf, type ProcessingInfo } from '../../core/providers/catalog';
+import './processing-place.css';
 
 export interface PlaceInput {
   /** Identifiant ou libellé du fournisseur. */
