@@ -37,6 +37,8 @@ const WHAT = 'Export PDF';
  * Après un arrêt brutal, le dossier resté en place (PDF du document en clair) est retiré au lancement suivant
  * (`cleanStalePreviews`, FDP-05) : chaque dossier porte le numéro de son processus ; celui d'un processus disparu, ou
  * sans numéro (version d'avant), est retiré.
+ * Le magasin libéré ne s'écrit plus jamais (V-07) : une conversion qui finit après la fermeture, le verrouillage ou le
+ * changement d'espace ne recrée pas de dossier ; son résultat est abandonné et l'appel le dit.
  */
 export const PREVIEW_PREFIX = 'project-os-apercus-';
 
@@ -98,7 +100,13 @@ function processAlive(pid: number): boolean {
 
 export class PreviewStore {
   private dir: string | null = null;
+  private disposed = false;
   private readonly onExit = () => this.dispose();
+
+  /** Refus si l'espace de ces aperçus est fermé, verrouillé ou remplacé : à appeler après toute attente (V-07). */
+  assertOpen(what: string): void {
+    if (this.disposed) throw new PosError('CONFLICT', `${what} : l’espace n’est plus ouvert. Rien n’a été gardé ; rouvrez l’espace puis recommencez.`);
+  }
 
   /** Dossier privé, créé à la première écriture, contrôlé à chaque écriture. */
   private privateDir(): string {
@@ -119,6 +127,7 @@ export class PreviewStore {
 
   /** Écrit un aperçu (0600) ; un fichier ou un lien déjà présent sous ce nom est retiré d'abord, jamais suivi. */
   write(name: string, data: Uint8Array): string {
+    this.assertOpen('Aperçu');
     const target = join(this.privateDir(), name);
     try {
       if (lstatSync(target, { throwIfNoEntry: false })) unlinkSync(target);
@@ -139,8 +148,9 @@ export class PreviewStore {
     return this.dir;
   }
 
-  /** Vide et retire le dossier des aperçus. */
+  /** Vide et retire le dossier des aperçus ; plus aucune écriture ensuite. */
   dispose(): void {
+    this.disposed = true;
     process.removeListener('exit', this.onExit);
     if (!this.dir) return;
     try {
@@ -183,6 +193,8 @@ export async function previewPdf(d: DocumentService, store: PreviewStore, p: Api
   // tout lancement du convertisseur.
   if ((regularFileSize(v.path) ?? 0) > READ_TOOL_MAX_BYTES) throw previewTooLarge(v.fileName);
   const converter = await requireConverter(family, what);
+  // V-07 : l'espace a pu se fermer pendant la détection (rien n'est alors copié) ou pendant la conversion (rien n'est gardé).
+  store.assertOpen(what);
   let pdf: Buffer;
   try {
     pdf = await withOutboundSource(v, what, (src) => convertFile(converter.path, src, 'pdf', what));
@@ -191,6 +203,7 @@ export async function previewPdf(d: DocumentService, store: PreviewStore, p: Api
     throw e;
   }
   if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', `${what} : le convertisseur a produit un fichier qui n’est pas un PDF ; il n’a pas été gardé.`);
+  store.assertOpen(what);
   const target = store.write(`${p.documentId}-v${v.version}.pdf`, pdf);
   return { path: target, version: v.version, converter: converter.title };
 }
@@ -207,12 +220,12 @@ export interface DerivedPdf {
  * reconnue (et, si `only` est donné, égale à celle-ci), capacité de l'outil (D-SD-5), convertisseur capable de la
  * famille, contrôle `%PDF-` et plafond du résultat. Rien n'est écrit : l'appelant décide quoi faire des octets. Sans
  * LibreOffice ou avec un module manquant : `UNSUPPORTED` en une phrase (`details.converter` : `absent` ou `incomplete`,
- * `details.family`).
+ * `details.family`). `stillOpen` : refus de l'appelant qui gardera le résultat, si son espace s'est fermé pendant une attente.
  */
 /** Nom de l'outil dans les phrases d'échec : Microsoft Office du poste (D-341) ou LibreOffice. */
 const engineName = (path: string): string => (isOfficeConverter(path) ? 'Microsoft Office' : 'LibreOffice');
 
-export async function derivePdf(source: { path: string; fileName: string }, what: string, only?: ConverterFamily): Promise<DerivedPdf> {
+export async function derivePdf(source: { path: string; fileName: string }, what: string, only?: ConverterFamily, stillOpen: () => void = () => {}): Promise<DerivedPdf> {
   const family = converterFamilyOf(source.fileName);
   if (!family || (only && family !== only)) {
     throw new PosError('UNSUPPORTED', `${what} : « ${source.fileName} » n’est pas un fichier que le convertisseur sait rendre en PDF${only === 'presentation' ? ' (présentation attendue)' : ''}.`, { fileName: source.fileName });
@@ -228,6 +241,7 @@ export async function derivePdf(source: { path: string; fileName: string }, what
     }
     throw e;
   }
+  stillOpen();
   let pdf: Buffer;
   try {
     pdf = await withOutboundSource(source, what, (src) => convertFile(converter.path, src, 'pdf', what));
@@ -251,6 +265,7 @@ export async function derivePdf(source: { path: string; fileName: string }, what
     throw e;
   }
   if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', `${what} : ${engineName(converter.path)} n’a pas produit un PDF lisible pour ce fichier ; rien n’a été gardé. Ouvrez-le dans l’éditeur du poste.`);
+  stillOpen();
   // La fenêtre est isolée du disque : elle reçoit les octets du PDF (plafond du lecteur, comme la pièce source).
   if (pdf.length > READ_TOOL_MAX_BYTES) throw previewTooLarge(source.fileName);
   return { pdf, converter: converter.title, family };
@@ -266,7 +281,7 @@ export async function deriveSlideDeckPdf(
   store: PreviewStore,
   source: { path: string; fileName: string; key: string },
 ): Promise<{ path: string; converter: string; pdfBase64: string; notes?: Array<string | null> }> {
-  const { pdf, converter } = await derivePdf(source, 'Diapositives', 'presentation');
+  const { pdf, converter } = await derivePdf(source, 'Diapositives', 'presentation', () => store.assertOpen('Diapositives'));
   return { path: store.write(`diapositives-${source.key}.pdf`, pdf), converter, pdfBase64: pdf.toString('base64'), notes: notesOf(source) };
 }
 
