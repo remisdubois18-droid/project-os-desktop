@@ -416,7 +416,7 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
     run(
       async () => {
         const filePath = await call('shell.chooseFile', { title: 'Où est le fichier de ce document ?' });
-        return filePath === null ? null : call('projectfolder.findFile', { documentId, filePath });
+        return filePath === null ? null : call('projectfolder.findFile', { fileId: documentId, filePath });
       },
       (found) => (found === null ? '' : `Fichier retrouvé : ${found.fileName}`),
     );

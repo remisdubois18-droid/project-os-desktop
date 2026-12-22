@@ -67,7 +67,7 @@ const STRUCTURED_TABLES = new Set(['method_versions', 'projects', 'items', 'link
  * `event_chain` (D-397) : empreintes du Journal. Celle du contenu d'une ligne effacée définitivement (D-326) permettrait de confirmer
  * un contenu deviné, celles des lignes renommées par l'anonymisation de retrouver les noms : jamais dans un export.
  */
-export const STATION_ONLY_TABLES: ReadonlySet<string> = new Set(['project_signers', 'survey_ballot_answers', 'survey_ballot_counts', 'meeting_private_notes', 'meeting_unsaved_copies', 'ui_unsaved_copies', 'document_origin_marks', 'template_origin_marks', 'event_chain', 'trash_pending_files', 'retention_rule', 'retention_announcements', 'retention_holds', 'retention_reports', 'project_folders', 'project_folder_asides', 'project_folder_files', 'project_folder_move_files', 'project_folder_moves', 'project_folder_removals', 'project_folder_traces']);
+export const STATION_ONLY_TABLES: ReadonlySet<string> = new Set(['project_signers', 'survey_ballot_answers', 'survey_ballot_counts', 'meeting_private_notes', 'meeting_unsaved_copies', 'ui_unsaved_copies', 'document_origin_marks', 'template_origin_marks', 'event_chain', 'trash_pending_files', 'retention_rule', 'retention_announcements', 'retention_holds', 'retention_reports', 'project_folders', 'project_folder_asides', 'project_folder_files', 'project_folder_minutes', 'project_folder_move_files', 'project_folder_moves', 'project_folder_removals', 'project_folder_traces']);
 
 type TableDump = { name: string; columns: string[]; rows: Record<string, unknown>[] };
 

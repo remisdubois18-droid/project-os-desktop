@@ -3,8 +3,8 @@
 Décision D-485 (réponses du propriétaire du 22/12/2026 ; étude « Espace de travail et projets », forme 1).
 Code : `src/core/contracts/project-folder.ts` (format, états, phrases), `src/backend/modules/projectfolder/` (accès au dossier).
 
-État : **documents construits, avec leur écran** (carte « Dossier du projet » de la Fiche projet). Les comptes rendus et les pièces
-jointes n'y vont pas encore.
+État : **documents, pièces jointes et comptes rendus validés construits, avec leur écran** (carte « Dossier du projet » de la Fiche
+projet). Restent les anciennes versions et la copie complète du projet dans le dossier.
 
 ## À quoi elle sert
 
@@ -16,7 +16,7 @@ appartient. Elle permet de reconnaître le dossier après un déplacement ou un 
   projet-project-os.json      la fiche
   Documents/                  documents du projet, lisibles
   Comptes rendus/             comptes rendus validés, lisibles
-  Pièces jointes/             pièces des cartes et des réunions, lisibles
+  Pièces jointes/             pièces des cartes et des réunions, lisibles, sous le nom de l'élément ou de la réunion
   .project-os/                réservé à l'application
 ```
 
@@ -57,7 +57,7 @@ un export, ni au Journal, ni dans une sauvegarde : un projet restauré est rang�
 
 Autres tables, toutes propres au poste : `project_folder_files` (fichiers suivis et leur nom dans le dossier), `project_folder_moves` et
 `project_folder_move_files` (déplacement en cours), `project_folder_removals` (retraits à finir dans un dossier absent),
-`project_folder_asides` (anciens fichiers mis de côté) et `project_folder_traces` (seule gardée par une sauvegarde : identifiant et nom
+`project_folder_asides` (anciens fichiers mis de côté), `project_folder_minutes` (comptes rendus écrits et leur nom) et `project_folder_traces` (seule gardée par une sauvegarde : identifiant et nom
 du dossier, fichiers pris ou non, sans chemin).
 
 ## Dossiers acceptés sur ce poste
@@ -83,6 +83,30 @@ Un arrêt, une coupure ou un disque plein laisse le déplacement en attente : il
 est nommé, et rien ne commence. Au retour, un fichier modifié dans le dossier juste après la bascule est repris. S'il a changé des deux
 côtés, il reste dans le dossier et l'écran le dit. Les anciennes versions restent dans l'Espace de travail pour l'instant.
 
+## Pièces jointes
+
+Elles suivent les mêmes règles que les documents : copie contrôlée, bascule, retour, jamais de remplacement. Leur nom dit à quoi elles
+appartiennent : « A-3 Choisir le lieu - plan.pdf ». Il ne suit pas un changement de titre.
+
+- Le contenu d'origine reste aussi dans l'Espace de travail, rangé par empreinte. La recherche, la conversion des diapositives et « Le
+  recréer » s'en servent : dossier absent, le texte d'une pièce se cherche encore.
+- La marque « venu d'Internet » (D-377) est posée sur chaque pièce, au déplacement comme à l'ajout. Les types refusés sur une carte le
+  restent. Une pièce de réunion garde ses règles : tout type s'ajoute, l'application n'ouvre que ceux de sa liste.
+- Une pièce modifiée dans le dossier ne devient pas une version : l'application la dit modifiée, comme dans l'Espace de travail.
+
+## Comptes rendus validés
+
+Un fichier Word par version validée, nommé « R-4 Revue du 10 octobre - Compte rendu v1.docx ». Il est écrit après la validation. Une
+correction validée ajoute un fichier ; l'ancien reste. Ceux validés avant le choix du dossier sont écrits au déplacement.
+
+- **Rendu** : l'export Word simple existant, à l'octet près, sans modèle de document. Il ne dépend d'aucun logiciel ni réglage du poste,
+  se refait à l'identique et s'ouvre partout. Le PDF demande un convertisseur, absent de certains postes.
+- **Jamais dans le dossier** : brouillons, notes privées, son, transcriptions.
+- **Dossier absent à la validation** : la validation se fait. La carte dit combien restent à écrire, et l'application les écrit au retour.
+- **Fichier modifié, renommé ou effacé par la personne** : il n'est ni réécrit ni signalé, car le compte rendu fait foi dans
+  l'application. Au retour dans l'Espace de travail, un fichier modifié reste dans le dossier. À l'effacement définitif, il est retiré,
+  sauf s'il a changé de nom.
+
 ## Fichier introuvable
 
 Un fichier renommé, déplacé ou effacé dans l'Explorateur est dit introuvable. Il n'est jamais recréé sans demande : « Retrouver le
@@ -90,8 +114,8 @@ fichier… » ou « Le recréer » depuis la dernière version.
 
 ## Sauvegarde, restauration, effacement
 
-- La sauvegarde de l'Espace de travail prend les documents des dossiers de projet. Un dossier absent est nommé, et la sauvegarde se fait.
-  Si des documents changent pendant la prise, elle recommence, trois fois au plus. Ensuite, le projet est nommé comme non pris.
+- La sauvegarde de l'Espace de travail prend les documents et les pièces jointes des dossiers de projet. Les comptes rendus sont dans la base. Un dossier absent est nommé, et la sauvegarde se fait.
+  Si des fichiers changent pendant la prise, elle recommence, trois fois au plus. Ensuite, le projet est nommé comme non pris.
 - La restauration range tout dans le nouvel Espace de travail, sans rien écrire dans un dossier de projet. L'écran nomme les fichiers
   absents et propose « Retrouver le dossier… ». Si le dossier et la sauvegarde diffèrent, celui du dossier sert et l'autre est gardé.
 - L'effacement définitif du projet retire la fiche, `.project-os/` et les fichiers suivis. Les fichiers de la personne restent. Sans fiche, ou

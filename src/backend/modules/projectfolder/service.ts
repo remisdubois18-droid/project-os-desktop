@@ -10,31 +10,32 @@
  * choisir : un lecteur qui se coupe à cet instant peut faire attendre. Deux copies du même Espace de travail faites à la main (sans
  * Project OS) ont la même identité : elles se servent toutes deux du dossier, rien ne permet de les distinguer.
  */
-import { readdir, realpath, stat } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, readdir, realpath, rm, stat, unlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { existsSync } from 'node:fs';
-import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { PosError, type ErrorCode } from '../../../core/contracts/errors';
 import { PROJECT_FOLDER_CAUSES, PROJECT_FOLDER_MARKER, PROJECT_FOLDER_DIRS, PROJECT_FOLDER_FORMAT, PROJECT_FOLDER_VERSION, type ProjectFolderCause, type ProjectFolderCheck, type ProjectFolderDir, type ProjectFolderFileIssue, type ProjectFolderFormer, type ProjectFolderMarker, type ProjectFolderRefusal, type ProjectFolderState } from '../../../core/contracts/project-folder';
 import { newId } from '../../../core/domain/ids';
-import { removeQuietly } from '../../util/files';
+import { TEMP_SUFFIX } from '../../util/files';
 import { realPathOf } from '../../util/paths';
 import { refuseBroadFolder } from '../../util/system-folders';
 import { documentsFolderOf, sharedDocumentPath } from '../../workspace/integrity';
-import { SET_ASIDE_DIR } from '../../workspace/orphan-files';
 import { isNetworkDirectory } from '../../workspace/network';
 import type { WorkspaceSession } from '../../workspace/session';
 import { detectSyncedFolder } from '../backup/synced-folder';
-import { projectFolderOverlapping } from '../../workspace/project-folders';
+import { folderSourcesOf, projectFolderOverlapping, type ValidatedMinutes } from '../../workspace/project-folders';
 import { relationOf } from '../../util/folder-relation';
 import { MANIFEST_FILE } from '../../workspace/layout';
 import { blocksReading, FolderAccess, type FolderRow } from './access';
 import type { LocationGate } from './location';
-import { codeOf, ensureDir, inspectDirs, lstatOrNull, readMarker, writeMarker } from './marker';
-import { contentOf } from './files-io';
+import { codeOf, ensureDir, inspectDirs, lstatOrNull, readMarker, temporaryIn, writeMarker } from './marker';
+import { contentOf, copyChecked, within } from './files-io';
 import { listed, FolderMoves, type MoveRow } from './move';
 import { folderPresence, isExpected, PROBE_HOOKS, writeRefusal } from './probe';
-import { nameKey } from './names';
-import { trackedFiles } from './tracked';
+import { freeName, nameKey } from './names';
+import { trackedFiles, type TrackedFile } from './tracked';
 import { SHARED_FOLDER_RULES } from './shared-folder-rules';
 
 /** Dossier contrôlé : ce qui est rendu à l'écran, son chemin réel, et sa fiche s'il en a une. */
@@ -96,6 +97,7 @@ export class ProjectFolderService {
       register: (row) => this.registerMove(row),
       trace: (projectId, action, summary) => this.trace(projectId, action, summary),
     });
+    this.access.onMinutes = (projectId) => this.writeMinutes(projectId);
   }
 
   private row(projectId: string): FolderRow | null {
@@ -109,7 +111,7 @@ export class ProjectFolderService {
     this.s.projects.get(projectId);
     const row = this.row(projectId);
     if (row !== null) return this.probed(row, write);
-    return { projectId, status: 'workspace', cause: null, message: null, folder: null, chosenAt: null, locatedAt: null, move: this.moveState(projectId), former: this.former(projectId), lastBackup: null, removalsPending: false };
+    return { projectId, status: 'workspace', cause: null, message: null, folder: null, chosenAt: null, locatedAt: null, move: this.moveState(projectId), former: this.former(projectId), lastBackup: null, removalsPending: false, minutesWaiting: 0 };
   }
 
   list(write = false): Promise<ProjectFolderState[]> {
@@ -131,8 +133,16 @@ export class ProjectFolderService {
       move: this.moveState(row.project_id),
       former: null,
       lastBackup: row.last_backup_at === null ? null : { at: row.last_backup_at, taken: row.last_backup_taken === 1 },
+      minutesWaiting: this.waitingMinutes(row.project_id, cause),
       removalsPending: this.s.db.get('SELECT 1 AS x FROM project_folder_removals WHERE of_project = ?', row.project_id) !== undefined,
     };
+  }
+
+  /** Comptes rendus validés pas encore écrits dans le dossier ; s'il répond, leur écriture repart. */
+  private waitingMinutes(projectId: string, cause: ProjectFolderCause | null): number {
+    const waiting = this.minutesToWrite(projectId).length;
+    if (waiting > 0 && cause === null) setImmediate(() => this.writeMinutes(projectId));
+    return waiting;
   }
 
   private moveState(projectId: string) {
@@ -161,7 +171,7 @@ export class ProjectFolderService {
       if (f.dormant) continue;
       const known = others.get(f.rel);
       if (known === undefined) continue;
-      const issue = { documentId: f.documentId, label: f.label, fileName: known.name };
+      const issue = { of: f.of, fileId: f.id, label: f.label, fileName: known.name };
       const path = this.access.placeOf(f.rel)?.path;
       if (readable && path !== undefined && (await this.absent(path))) out.push({ ...issue, kind: 'missing', other: null });
       if (known.other !== null) out.push({ ...issue, kind: 'twoContents', other: known.other });
@@ -319,9 +329,11 @@ export class ProjectFolderService {
     if (this.s.inBatch || this.busy.has(projectId)) throw new PosError('CONFLICT', `Un autre geste est en cours sur ce projet : réessayez dans un instant. ${UNCHANGED}`);
     this.busy.add(projectId);
     try {
+      await this.depositing.get(projectId);
       return await gesture();
     } finally {
       this.busy.delete(projectId);
+      this.writeMinutes(projectId);
     }
   }
 
@@ -476,44 +488,139 @@ export class ProjectFolderService {
     if (!this.s.isClosed) await quietly(this.access.finishRemovals());
   }
 
+  /** Document ou pièce jointe rangé dans le dossier de son projet. */
+  private trackedById(fileId: string): { projectId: string; rel: string; of: TrackedFile['of'] } | null {
+    const found = this.s.db.get<{ projectId: string; rel: string; of: TrackedFile['of'] }>(
+      `SELECT project_id AS projectId, working_path AS rel, 'document' AS "of" FROM document_details WHERE document_id = ?
+       UNION ALL SELECT project_id, relative_path, 'attachment' FROM card_files WHERE id = ? UNION ALL SELECT project_id, relative_path, 'attachment' FROM meeting_attachments WHERE id = ?`,
+      fileId, fileId, fileId,
+    );
+    return found !== undefined && this.access.placeOf(found.rel) !== null ? found : null;
+  }
+
   /**
-   * « Retrouver le fichier… » : le fichier montré, situé dans le sous-dossier « Documents » du projet, devient celui du document. Son
-   * contenu n'est pas jugé : s'il a changé, le document est dit « modifié hors application », comme toujours.
+   * « Retrouver le fichier… » : le fichier montré, situé dans le même sous-dossier du dossier du projet, devient celui du document ou de
+   * la pièce jointe. Son contenu n'est pas jugé : s'il a changé, il est dit modifié, comme toujours.
    */
-  async findFile(documentId: string, filePath: string): Promise<{ fileName: string }> {
-    const found = this.s.db.get<{ projectId: string; rel: string }>('SELECT project_id AS projectId, working_path AS rel FROM document_details WHERE document_id = ?', documentId);
-    const row = found === undefined ? null : this.row(found.projectId);
-    const place = found === undefined ? null : this.access.placeOf(found.rel);
-    if (found === undefined || row === null || place === null) throw new PosError('NOT_FOUND', 'Ce document n’est pas rangé dans le dossier de son projet.');
+  async findFile(fileId: string, filePath: string): Promise<{ fileName: string }> {
+    const found = this.trackedById(fileId);
+    const row = found === null ? null : this.row(found.projectId);
+    const place = found === null ? null : this.access.placeOf(found.rel);
+    if (found === null || row === null || place === null) throw new PosError('NOT_FOUND', 'Ce fichier n’est pas rangé dans le dossier d’un projet.');
     return this.exclusive(found.projectId, async () => {
       this.refuseReadOnly(found.projectId);
       this.refuseStartedMove(found.projectId);
       const cause = await this.access.probe(row, false);
       if (blocksReading(cause)) throw refuseCause(cause, row.folder);
-      if (!(await this.absent(place.path))) throw refuse('fileMissing', 'Le fichier de ce document est à sa place.', {}, 'CONFLICT');
+      if (!(await this.absent(place.path))) throw refuse('fileMissing', 'Ce fichier est à sa place.', {}, 'CONFLICT');
       const [root, real] = await this.bounded(filePath, () => Promise.all([realpath(place.root), realpath(filePath)]));
       const rel = relative(root, real);
       if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) {
-        throw refuse('fileNotInFolder', `Ce fichier n’est pas dans « ${PROJECT_FOLDER_DIRS.documents} », dans le dossier du projet. Remettez-le à cet endroit, puis montrez-le.`, { filePath });
+        throw refuse('fileNotInFolder', `Ce fichier n’est pas dans « ${basename(place.root)} », dans le dossier du projet. Remettez-le à cet endroit, puis montrez-le.`, { filePath });
       }
-      if (extname(rel).toLowerCase() !== extname(found.rel).toLowerCase()) throw refuse('fileNotInFolder', `Ce fichier n’est pas du même type que le document (${extname(found.rel)}).`, { filePath });
+      if (extname(rel).toLowerCase() !== extname(found.rel).toLowerCase()) throw refuse('fileNotInFolder', `Ce fichier n’est pas du même type que l’original (${extname(found.rel)}).`, { filePath });
       const fileName = rel.split(sep).join('/');
-      const taken = this.s.db.all<{ name: string }>("SELECT file_name AS name FROM project_folder_files WHERE project_id = ? AND dir = 'documents' AND rel <> ?", found.projectId, found.rel);
-      if (taken.some((t) => nameKey(t.name) === nameKey(fileName))) throw refuse('fileNotInFolder', 'Ce fichier est celui d’un autre document de ce projet.', { filePath });
+      const taken = this.s.db.all<{ name: string }>('SELECT file_name AS name FROM project_folder_files WHERE project_id = ? AND rel <> ? AND dir = (SELECT dir FROM project_folder_files WHERE rel = ?)', found.projectId, found.rel, found.rel);
+      if (taken.some((t) => nameKey(t.name) === nameKey(fileName))) throw refuse('fileNotInFolder', 'Ce fichier est déjà celui d’un autre élément de ce projet.', { filePath });
       if ((await contentOf(real).catch(() => null)) === null) throw refuse('notReachable', 'Ce fichier ne peut pas être lu.', { filePath }, 'NOT_FOUND');
       this.stillSame(found.projectId, row);
       this.s.tx(() => {
         this.s.db.run('UPDATE project_folder_files SET file_name = ? WHERE rel = ?', fileName, found.rel);
-        this.s.record({ projectId: found.projectId, entityKind: 'document', entityId: documentId, action: 'projectfolder.file_found', data: { fileName, summary: 'Fichier du document retrouvé dans le dossier du projet' } });
+        this.s.record({ projectId: found.projectId, ...(found.of === 'document' ? { entityKind: 'document', entityId: fileId } : { entityKind: 'project', entityId: found.projectId }), action: 'projectfolder.file_found', data: { fileName, summary: 'Fichier retrouvé dans le dossier du projet' } });
       });
       return { fileName };
     });
   }
 
-  /** La personne a comparé les deux contenus d'un document : la remarque disparaît, les fichiers restent. */
-  settle(documentId: string): { settled: true } {
-    this.s.tx(() => this.s.db.run('UPDATE project_folder_files SET other = NULL WHERE rel = (SELECT working_path FROM document_details WHERE document_id = ?)', documentId));
+  /** « Le recréer » pour une pièce jointe effacée du dossier : son contenu d'origine est gardé dans l'Espace de travail. */
+  async recreateAttachment(fileId: string): Promise<{ fileName: string }> {
+    const found = this.trackedById(fileId);
+    const file = found?.of === 'attachment' ? trackedFiles(this.s, found.projectId).find((f) => f.id === fileId) : undefined;
+    if (!found || !file) throw new PosError('NOT_FOUND', 'Cette pièce jointe n’est pas rangée dans le dossier d’un projet.');
+    return this.exclusive(found.projectId, async () => {
+      this.refuseReadOnly(found.projectId);
+      this.refuseStartedMove(found.projectId);
+      const cause = await this.access.probe(this.row(found.projectId)!, true);
+      if (cause !== null) throw refuseCause(cause, this.row(found.projectId)!.folder);
+      await this.access.replace(file.rel, join(this.s.info.directory, ...file.versions[0]!.rel.split('/')));
+      return { fileName: basename(this.access.placeOf(file.rel)!.path) };
+    });
+  }
+
+  /** La personne a comparé les deux contenus d'un fichier : la remarque disparaît, les fichiers restent. */
+  settle(fileId: string): { settled: true } {
+    const found = this.trackedById(fileId);
+    if (found !== null) this.s.tx(() => this.s.db.run('UPDATE project_folder_files SET other = NULL WHERE rel = ?', found.rel));
     return { settled: true };
+  }
+
+  /* ------------------------------------------------------------------ Comptes rendus validés */
+
+  /** Écritures en cours, une par projet ; un geste de la personne attend la fin de la sienne. */
+  private readonly depositing = new Map<string, Promise<void>>();
+
+  private minutesToWrite(projectId: string): ValidatedMinutes[] {
+    const written = new Set(this.s.db.all<{ id: string }>('SELECT minutes_id AS id FROM project_folder_minutes WHERE project_id = ?', projectId).map((m) => m.id));
+    return (folderSourcesOf(this.s.db).minutes?.(projectId) ?? []).filter((m) => !written.has(m.id));
+  }
+
+  /**
+   * Écrit dans le dossier les comptes rendus validés qui n'y sont pas encore : après une validation, après un déplacement, à l'ouverture,
+   * et dès que le dossier répond de nouveau. Un fichier écrit n'est ni réécrit ni recréé : la personne peut le ranger ou l'effacer.
+   */
+  private writeMinutes(projectId: string): void {
+    if (this.s.isClosed || this.s.lockLost || this.busy.has(projectId) || this.depositing.has(projectId)) return;
+    const row = this.row(projectId);
+    if (row === null || this.moves.row(projectId)?.step === 'copying' || this.minutesToWrite(projectId).length === 0) return;
+    const run = this.writeEach(projectId, row)
+      .catch(() => undefined)
+      .finally(() => this.depositing.delete(projectId));
+    this.depositing.set(projectId, run);
+  }
+
+  private async writeEach(projectId: string, row: FolderRow): Promise<void> {
+    if ((await this.access.probe(row, false)) !== null) return;
+    const directory = await mkdtemp(join(tmpdir(), 'project-os-compte-rendu-'));
+    try {
+      const root = join(row.folder, PROJECT_FOLDER_DIRS.minutes);
+      await within(mkdir(root, { recursive: true }));
+      const taken = new Set((await within(readdir(root))).map(nameKey));
+      const bound = new Set<string>();
+      for (const { name } of this.s.db.all<{ name: string }>('SELECT file_name AS name FROM project_folder_minutes WHERE project_id = ?', projectId)) bound.add(nameKey(name));
+      for (const name of bound) taken.add(name);
+      for (const m of this.minutesToWrite(projectId)) {
+        this.access.requireOwned();
+        const bytes = folderSourcesOf(this.s.db).minutesContent!(m.id);
+        const sha256 = createHash('sha256').update(bytes).digest('hex');
+        const source = join(directory, m.id);
+        await writeFile(source, bytes, { mode: 0o600 });
+        // Déjà là, au même contenu (dossier repris après une restauration) : rien à écrire.
+        let name = m.wanted;
+        const same = taken.has(nameKey(name)) && !bound.has(nameKey(name)) && (await contentOf(join(root, name)).catch(() => null))?.sha256 === sha256;
+        while (!same) {
+          name = freeName(m.wanted, taken);
+          taken.add(nameKey(name));
+          this.access.requireOwned();
+          try {
+            await copyChecked(source, temporaryIn(row.folder), join(root, name));
+            break;
+          } catch (e) {
+            if (codeOf(e) !== 'EEXIST') throw e;
+          }
+        }
+        let wanted = true;
+        await this.access.write(() => {
+          // Réunion effacée, ou dossier changé, pendant l'écriture : ce fichier n'a plus de raison d'être.
+          wanted = this.row(projectId)?.folder === row.folder && this.minutesToWrite(projectId).some((w) => w.id === m.id);
+          if (wanted) this.s.db.run('INSERT OR REPLACE INTO project_folder_minutes (minutes_id, project_id, meeting_id, file_name, sha256) VALUES (?, ?, ?, ?, ?)', m.id, projectId, m.meetingId, name, sha256);
+        });
+        if (wanted) continue;
+        if (!same) await within(unlink(join(root, name))).catch(() => undefined);
+        return;
+      }
+    } finally {
+      await rm(directory, { recursive: true, force: true }).catch(() => undefined);
+    }
   }
 
   /* ------------------------------------------------------------------ Effacement définitif (dans la transaction de l'appelant) */
@@ -523,10 +630,11 @@ export class ProjectFolderService {
     const target = this.row(projectId) ?? this.moves.row(projectId);
     const files = this.s.db.all<{ dir: string; file_name: string; other: string | null }>('SELECT dir, file_name, other FROM project_folder_files WHERE project_id = ?', projectId);
     const planned = this.s.db.all<{ dir: string; file_name: string; other: string | null }>("SELECT dir, file_name, other FROM project_folder_move_files WHERE project_id = ? AND state <> 'planned'", projectId);
-    if (target !== null) this.noteRemoval(target, [...files, ...planned], true);
-    this.removeAsides(this.s.db.all<{ path: string }>('SELECT path FROM project_folder_asides WHERE project_id = ?', projectId));
+    const minutes = this.s.db.all<{ dir: string; file_name: string; other: null }>("SELECT 'minutes' AS dir, file_name, NULL AS other FROM project_folder_minutes WHERE project_id = ?", projectId);
+    if (target !== null) this.access.noteRemoval(target, [...files, ...planned, ...minutes], true);
+    this.access.removeAsides(this.s.db.all<{ path: string }>('SELECT path FROM project_folder_asides WHERE project_id = ?', projectId));
     let rows = 0;
-    for (const table of ['project_folder_move_files', 'project_folder_moves', 'project_folder_files', 'project_folder_traces', 'project_folder_asides', 'project_folders']) {
+    for (const table of ['project_folder_move_files', 'project_folder_moves', 'project_folder_files', 'project_folder_traces', 'project_folder_asides', 'project_folder_minutes', 'project_folders']) {
       rows += this.s.db.run(`DELETE FROM ${table} WHERE project_id = ?`, projectId).changes;
     }
     return rows;
@@ -540,33 +648,12 @@ export class ProjectFolderService {
       const like = `files/%/${id}/%`;
       files.push(...this.s.db.all<(typeof files)[number]>('SELECT dir, file_name, other FROM project_folder_files WHERE project_id = ? AND rel LIKE ?', projectId, like));
       this.s.db.run('DELETE FROM project_folder_files WHERE project_id = ? AND rel LIKE ?', projectId, like);
-      this.removeAsides(this.s.db.all<{ path: string }>('SELECT path FROM project_folder_asides WHERE project_id = ? AND rel LIKE ?', projectId, like));
+      this.access.removeAsides(this.s.db.all<{ path: string }>('SELECT path FROM project_folder_asides WHERE project_id = ? AND rel LIKE ?', projectId, like));
       this.s.db.run('DELETE FROM project_folder_asides WHERE project_id = ? AND rel LIKE ?', projectId, like);
+      files.push(...this.s.db.all<(typeof files)[number]>("SELECT 'minutes' AS dir, file_name, NULL AS other FROM project_folder_minutes WHERE project_id = ? AND meeting_id = ?", projectId, id));
+      this.s.db.run('DELETE FROM project_folder_minutes WHERE project_id = ? AND meeting_id = ?', projectId, id);
     }
-    if (target !== null && files.length > 0) this.noteRemoval(target, files, false);
-  }
-
-  private noteRemoval(target: Pick<FolderRow, 'project_id' | 'folder_id' | 'folder' | 'real_folder' | 'created_dirs'>, files: readonly { dir: string; file_name: string; other: string | null }[], whole: boolean): void {
-    const placed = files.flatMap((f) => [f.file_name, ...(f.other?.startsWith('file:') ? [f.other.slice('file:'.length)] : [])].map((file_name) => ({ dir: f.dir, file_name, sha256: null })));
-    this.s.db.run(
-      'INSERT INTO project_folder_removals (id, of_project, folder_id, folder, real_folder, files, whole, created_dirs) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      newId(), target.project_id, target.folder_id, target.folder, target.real_folder, JSON.stringify(placed), whole ? 1 : 0, target.created_dirs,
-    );
-    // Une fois la transaction de l'appelant finie ; annulée, il n'y a rien à retirer.
-    setImmediate(() => void (this.s.isClosed ? undefined : this.access.finishRemovals().catch(() => undefined)));
-  }
-
-  /** Anciens fichiers mis de côté par un déplacement : ils contiennent ce qui est effacé, ils partent avec, une fois l'effacement validé. */
-  private removeAsides(paths: readonly { path: string }[]): void {
-    const { directory } = this.s.info;
-    setImmediate(() => {
-      for (const { path } of paths) {
-        if (this.s.isClosed || this.s.lockLost) return;
-        // L'effacement a été annulé : la ligne est encore là.
-        if (this.s.db.get('SELECT 1 AS x FROM project_folder_asides WHERE path = ?', path) !== undefined) continue;
-        if (path.startsWith(`${SET_ASIDE_DIR}/`) && !path.split('/').includes('..')) removeQuietly(join(directory, ...path.split('/')));
-      }
-    });
+    if (target !== null && files.length > 0) this.access.noteRemoval(target, files, false);
   }
 
   /**
@@ -631,6 +718,14 @@ export class ProjectFolderService {
       // Jamais contacté : on ne sait pas s'il est perdu, et ses dernières modifications y sont peut-être.
       if (cause === 'otherStation') throw refuseCause(cause, row.folder);
       if (!blocksReading(cause)) throw new PosError('CONFLICT', 'Le dossier de ce projet répond. Choisissez « Ramener dans l’Espace de travail » : vos dernières modifications y seront gardées.');
+      // Pièces jointes : leur contenu d'origine est gardé dans l'Espace de travail ; elles y reprennent leur place.
+      for (const f of trackedFiles(this.s, projectId)) {
+        const target = join(this.s.info.directory, ...f.rel.split('/'));
+        if (f.of !== 'attachment' || existsSync(target)) continue;
+        this.access.requireOwned();
+        await mkdir(dirname(target), { recursive: true });
+        await copyChecked(join(this.s.info.directory, ...f.versions[0]!.rel.split('/')), `${target}.${newId()}${TEMP_SUFFIX}`, target);
+      }
       this.stillSame(projectId, row);
       this.s.tx(() => {
         // Les noms des fichiers restent connus : un dossier qui revient est rattaché sans rien recopier.

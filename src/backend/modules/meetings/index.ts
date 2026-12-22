@@ -8,14 +8,19 @@ import { validateMeetingsConfig } from '../../../core/meetings/config';
 import { exampleMeetingsConfig } from '../../../core/meetings/examples';
 import type { BackendModule, Handlers, ModuleContext, ProjectPath } from '../types';
 import { meetingsMigrations } from './migrations';
-import { exportMinutes } from './minutes-export';
+import { exportMinutes, minutesFile } from './minutes-export';
+import { attachmentReadPath } from '../../workspace/integrity';
+import { attachFolderSources, folderFileName, projectFoldersOf, whenFolderReady } from '../../workspace/project-folders';
+import type { Db } from '../../db/sqlite';
+import { type MinutesRow, toVersion } from './service-support';
 import { MeetingService } from './service';
 import { deriveSlideDeckPdf, PreviewStore } from '../documents/conversions';
 import { slideEffects } from '../documents/pptx';
 import { verifiedPdfOrImage } from '../documents/view';
 import { viewKindOf } from '../../../core/documents/view-formats';
-import { lstatSync } from 'node:fs';
-import { extname, resolve, sep } from 'node:path';
+import { copyFileSync, lstatSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { extname, join, resolve, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { clearColumnWhere, deleteRowsWhere, owned } from '../../util/purge-rows';
 
@@ -45,6 +50,18 @@ function effectsOf(path: string, fileName: string): SlideDeckResult['effects'] {
   }
 }
 
+/** Le contenu gardé par empreinte n'a pas d'extension ; les convertisseurs s'y fient : ils reçoivent une copie, retirée ensuite. */
+async function withNamedCopy<T>(path: string, ext: string, work: (copy: string) => Promise<T>): Promise<T> {
+  const directory = mkdtempSync(join(tmpdir(), 'project-os-diapositives-'));
+  try {
+    const copy = join(directory, `source${ext}`);
+    copyFileSync(path, copy);
+    return await work(copy);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
 /**
  * Diapositives d'une pièce jointe (D-42) : présentation → PDF dérivé (dossier privé jetable) ; PDF ou image (B-4) → octets
  * de la pièce, sans convertisseur. Ligne et fichier relevés sur ce poste.
@@ -54,14 +71,15 @@ async function slideDeck(ctx: ModuleContext, id: string): Promise<SlideDeckResul
   const row = session.db.get<{ id: string; file_name: string; relative_path: string; sha256: string }>('SELECT id, file_name, relative_path, sha256 FROM meeting_attachments WHERE id = ?', id);
   if (!row) throw new PosError('NOT_FOUND', 'Pièce jointe introuvable.', { id });
   const root = resolve(session.info.directory);
-  const path = resolve(root, ...row.relative_path.split('/'));
+  const path = resolve(attachmentReadPath(session.db, root, row.relative_path));
   // Ligne répliquée : un chemin qui sortirait du dossier de l'espace n'est jamais lu.
-  if (!path.startsWith(root + sep)) throw new PosError('VALIDATION', `Le chemin de « ${row.file_name} » sort du dossier de l’espace ; rien n’a été lu.`, { id });
+  if (!path.startsWith(root + sep) && path !== projectFoldersOf(session.db)?.placeOf(row.relative_path)?.path) throw new PosError('VALIDATION', `Le chemin de « ${row.file_name} » sort du dossier de l’espace ; rien n’a été lu.`, { id });
   const st = lstatSync(path, { throwIfNoEntry: false });
   if (!st || !st.isFile() || st.isSymbolicLink()) throw new PosError('NOT_FOUND', `Le fichier de « ${row.file_name} » n’est pas disponible sur ce poste ; rétablissez la pièce jointe d’abord.`, { id });
   const kind = viewKindOf(row.file_name);
   if (kind === 'pdf' || kind === 'image') return pdfOrImageDeck(row, path, kind);
-  const out = await deriveSlideDeckPdf(session.service('documents.previews', () => new PreviewStore()), { path, fileName: row.file_name, key: row.id });
+  const derive = (source: string) => deriveSlideDeckPdf(session.service('documents.previews', () => new PreviewStore()), { path: source, fileName: row.file_name, key: row.id });
+  const out = extname(path) === '' ? await withNamedCopy(path, extname(row.file_name), derive) : await derive(path);
   const effects = effectsOf(path, row.file_name);
   return { attachmentId: row.id, ...out, ...(effects ? { effects } : {}) };
 }
@@ -124,6 +142,12 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
   };
 }
 
+/** Projet d'un appel sur les réunions : par la réunion, ou par la pièce jointe désignée. */
+const projectOfCall = (db: Db, { meetingId, id }: Record<string, unknown>): string | undefined => {
+  if (typeof meetingId === 'string') return db.get<{ id: string }>('SELECT project_id AS id FROM items WHERE id = ?', meetingId)?.id;
+  return typeof id === 'string' ? db.get<{ id: string }>('SELECT project_id AS id FROM meeting_attachments WHERE id = ?', id)?.id : undefined;
+};
+
 /** Chemin d'une ligne vers son projet par la réunion (objet du noyau, `items.project_id`). */
 const viaMeeting = (column: string): ProjectPath => ({ column, via: [{ table: 'items', key: 'id', column: 'project_id' }] });
 
@@ -157,7 +181,22 @@ export const meetingsModule: BackendModule = {
   },
   validateMethodBlock: (block) => validateMeetingsConfig(block).issues,
   migrations: meetingsMigrations,
-  createHandlers: createMeetingsHandlers,
+  createHandlers: (ctx) => whenFolderReady(() => ctx.app.currentSession, projectOfCall, createMeetingsHandlers(ctx)),
+  /** Comptes rendus validés, pour le dossier du projet (D-485) : versions publiées seulement, jamais une réunion supprimée. */
+  onSessionOpen: ({ db }) =>
+    attachFolderSources(db, {
+      minutes: (projectId) =>
+        db
+          .all<{ id: string; meetingId: string; version: number; ref: string; title: string }>(
+            'SELECT m.id, m.meeting_id AS meetingId, m.version, i.ref, i.title FROM meeting_minutes m JOIN items i ON i.id = m.meeting_id WHERE i.project_id = ? AND i.deleted_at IS NULL ORDER BY m.published_at, m.version',
+            projectId,
+          )
+          .map((m) => ({ id: m.id, meetingId: m.meetingId, wanted: folderFileName(m, `Compte rendu v${m.version}.docx`) })),
+      minutesContent: (id) => {
+        const row = db.get<MinutesRow>('SELECT * FROM meeting_minutes WHERE id = ?', id)!;
+        return minutesFile(db.get<{ ref: string; title: string }>('SELECT ref, title FROM items WHERE id = ?', row.meeting_id)!, toVersion(row));
+      },
+    }),
   /** Clôture (UC-30, SCR-A2b) : brouillon du compte rendu généré dans la transaction de la transition. */
   afterItemTransition: (session, e) => session.service('meetings', (s) => new MeetingService(s)).generateMinutesOnClosure(e.item.id, e.to),
   /**
@@ -182,7 +221,7 @@ export const meetingsModule: BackendModule = {
    */
   replication: {
     replicatedTables: ['meeting_details', 'meeting_agenda', 'meeting_participants', 'meeting_attachments', 'meeting_proposals', 'meeting_minutes_drafts', 'meeting_minutes'],
-    managedFiles: [{ table: 'meeting_attachments', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id' }],
+    managedFiles: [{ table: 'meeting_attachments', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id', locate: (session, rel) => attachmentReadPath(session.db, session.info.directory, rel) }],
     // Réparation propre au poste (REP-20261009-2130) : aucune ligne modifiée ni événement — déclarée pour
     // qu'une écriture future dans ce gestionnaire ne soit jamais captée ni transportée.
     uncapturedMethods: ['meetings.restoreAttachmentFile', 'meetings.setMinutesMode', 'meetings.setSpokenMark', 'meetings.logSession', 'meetings.savePrivateNotes', 'meetings.saveRecovery'],

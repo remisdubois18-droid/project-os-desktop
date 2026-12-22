@@ -4,8 +4,10 @@
  * Hors du module `projectfolder` (un module n'en importe pas un autre), comme `station-folder.ts`. Les fonctions de ce fichier ne
  * lisent que du texte et la base : un dossier peut être sur un serveur coupé.
  */
+import { extname } from 'node:path';
 import type { ProjectFolderBackupReport, ProjectFolderDir, ProjectFolderRemovalReport } from '../../core/contracts/project-folder';
 import { PosError } from '../../core/contracts/errors';
+import { portableFileName } from '../../core/domain/archive-paths';
 import { quoteIdent, type Db } from '../db/sqlite';
 import { relationOf } from '../util/folder-relation';
 
@@ -49,6 +51,17 @@ export interface ProjectFolderAccess {
    * Rend son chemin. Si la transaction échoue, l'appelant le retire.
    */
   reserve(projectId: string, rel: string, dir: ProjectFilesDir, wanted: string): string;
+  /**
+   * Copie une pièce jointe dans le dossier, contrôlée, sous un nom libre. L'appelant appelle `commit` dans sa transaction : le fichier y
+   * devient suivi. `undo` retire la copie si cette transaction échoue.
+   */
+  place(projectId: string, attachment: { rel: string; wanted: string; source: string }): Promise<{ commit(): void; undo(): Promise<void> }>;
+  /** Remet dans le dossier, sous le nom connu, une pièce jointe qui n'y est plus. */
+  replace(rel: string, source: string): Promise<void>;
+  /** Dans la transaction de l'appelant : ce fichier n'est plus suivi ; il est retiré du dossier s'il n'a pas été modifié. */
+  discard(rel: string, sha256: string): void;
+  /** Un compte rendu vient d'être validé : il sera écrit dans le dossier, sans faire attendre la validation. */
+  minutesPublished(projectId: string): void;
   /** Fichiers des dossiers de projet pour une sauvegarde ; `null` : aucun projet n'a son dossier. */
   backup(): Promise<FolderBackup> | null;
   backupDone(projects: readonly FolderBackupReport[]): void;
@@ -79,6 +92,56 @@ const accepted = new WeakMap<Db, AcceptedFolders>();
 export const attachAcceptedFolders = (db: Db, folders: AcceptedFolders): void => void accepted.set(db, folders);
 /** `null` : base ouverte sans réglages de poste ; aucun dossier n'y est accepté. */
 export const acceptedFoldersOf = (db: Db): AcceptedFolders | null => accepted.get(db) ?? null;
+
+/** Compte rendu validé, à écrire dans le dossier de son projet. */
+export interface ValidatedMinutes {
+  id: string;
+  meetingId: string;
+  wanted: string;
+}
+/** Ce que d'autres modules savent de leurs fichiers, posé par eux à l'ouverture (un module n'en importe pas un autre). */
+export interface ProjectFolderSources {
+  /** Zone de Windows d'un document (D-377). */
+  documentZone?: (documentId: string) => number;
+  /** Comptes rendus validés d'un projet, dans l'ordre de leur validation. */
+  minutes?: (projectId: string) => ValidatedMinutes[];
+  minutesContent?: (id: string) => Buffer;
+}
+const sources = new WeakMap<Db, ProjectFolderSources>();
+export const attachFolderSources = (db: Db, more: ProjectFolderSources): void => void sources.set(db, { ...sources.get(db), ...more });
+export const folderSourcesOf = (db: Db): ProjectFolderSources => sources.get(db) ?? {};
+
+/** Nom lisible d'une pièce jointe ou d'un compte rendu dans le dossier : à quoi il appartient, puis son propre nom. */
+export function folderFileName(owner: { ref: string; title: string }, own: string): string {
+  const ext = extname(own).slice(0, 12);
+  const name = portableFileName(own.slice(0, own.length - extname(own).length), 'fichier', FOLDER_NAME_MAX - OWNER_NAME_MAX - 3 - ext.length);
+  return `${portableFileName(`${owner.ref} ${owner.title}`, 'Projet', OWNER_NAME_MAX)} - ${name}${ext}`;
+}
+/** 150 signes de dossier, 16 de « Pièces jointes » : le chemin reste sous les 259 signes de Windows, « (12) » compris. */
+const FOLDER_NAME_MAX = 86;
+const OWNER_NAME_MAX = 44;
+
+/**
+ * Avant un appel qui touche des fichiers d'un projet, l'accès à son dossier est contrôlé, borné, hors de la boucle principale. Les services
+ * synchrones se fient ensuite à ce contrôle. Un projet rangé dans l'Espace de travail n'attend rien. `projectOf` : projet visé par l'appel.
+ */
+export function whenFolderReady<H extends object>(current: () => { db: Db; isClosed: boolean } | null, projectOf: (db: Db, params: Record<string, unknown>) => string | undefined, handlers: H): H {
+  const wrapped = Object.entries(handlers as Record<string, (p: unknown) => unknown>).map(([method, handler]) => [
+    method,
+    (p: unknown) => {
+      const session = current();
+      const folders = session ? projectFoldersOf(session.db) : null;
+      const projectId = session && folders ? projectOf(session.db, (p ?? {}) as Record<string, unknown>) : undefined;
+      const waiting = projectId === undefined ? null : folders!.ready(projectId);
+      if (waiting === null) return handler(p);
+      return waiting.then(() => {
+        if (session!.isClosed || current() !== session) throw new PosError('CONFLICT', 'L’Espace de travail a changé pendant la lecture du dossier du projet. Recommencez.');
+        return handler(p);
+      });
+    },
+  ]);
+  return Object.fromEntries(wrapped) as H;
+}
 
 const accesses = new WeakMap<Db, ProjectFolderAccess>();
 export const attachProjectFolders = (db: Db, access: ProjectFolderAccess): void => void accesses.set(db, access);
