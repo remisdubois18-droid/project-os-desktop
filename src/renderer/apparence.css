@@ -206,8 +206,9 @@ main.content > .page, main.content > .app-content > .page { animation: apparence
 .create-group .menu { max-height: calc(100vh - 220px); overflow-y: auto; }
 /* UI-N04 : cartes du Kanban compactes ; « Étiquettes » et « Archiver » restent visibles et atteignables, en petits boutons. */
 .kanban-card-labels { margin-top: 4px; gap: 4px; }
-.kanban-card-actions .btn { min-height: 0; padding: 1px 3px; font-size: var(--size-small); line-height: 1.4; }
-.kanban-card { padding: 8px 10px; }
+.kanban-card-actions .btn { min-height: 0; padding: 1px 2px; font-size: var(--size-small); line-height: 1.4; }
+.kanban-card { padding: 7px 8px; }
+.kanban-card .overdue-tag { margin-left: 0; }
 .kanban-card-open { display: block; }
 .kanban-card-open .ref { display: inline-block; margin-right: 6px; vertical-align: 1px; }
 .kanban-card-title { display: inline; margin-top: 0; line-height: 1.3; }
