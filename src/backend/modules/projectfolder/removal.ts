@@ -122,8 +122,6 @@ async function removeAll(access: FolderAccess): Promise<FolderRemovalReport[]> {
   if (s.isClosed || s.lockLost) return [];
   const reports: FolderRemovalReport[] = [];
   for (const row of s.db.all<RemovalRow>('SELECT *, of_project AS project_id FROM project_folder_removals ORDER BY rowid')) {
-    // Copie d'une pièce en cours : elle est à retirer seulement si elle n'aboutit pas.
-    if (access.placing.has(row.id)) continue;
     const done = await clearFolder(access, row, JSON.parse(row.files) as PlacedFile[], row.whole === 1, false, (f) => access.uses(row, f));
     // Un effacement demandé n'est pas oublié parce que le dossier a été renommé ou déplacé : il peut reprendre sa place.
     // Projet effacé, dossier jamais accepté ici : plus aucune carte ne permettra de l'accepter.

@@ -14,7 +14,7 @@ import { basename, dirname, join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import type { ProjectFolderCause } from '../../core/contracts/project-folder';
 import { newId, withIds } from '../../core/domain/ids';
-import { sharedFolders } from '../shared/folders';
+import { sharedFolders, unanswered, wentSilent } from '../shared/folders';
 import { locationOf } from '../shared/location';
 import type { OurMark, SeenDirs, ToPublish } from '../shared/publish';
 import { nameUnder, ShareView, type Effect, type ShareRoot } from '../shared/view';
@@ -216,7 +216,7 @@ class ShareRun<T> {
       try {
         await ask();
       } catch (e) {
-        if (!isSilence(e) && !isSilent(e)) throw e;
+        if (!wentSilent(e)) throw e;
         root.dead = 'ETIMEDOUT';
         root.silent?.((e as { details?: { cause?: ProjectFolderCause } }).details?.cause ?? 'noAnswer');
       }
@@ -257,7 +257,7 @@ class ShareRun<T> {
       SHARE_RUN_HOOKS.step?.('published');
       return this.commit(signature(shared), lines.map((l) => l.line), writes);
     } catch (e) {
-      quiet = isSilence(e) || isSilent(e);
+      quiet = unanswered(e);
       throw PosError.is(e) || !isSystem(e) ? e : writeRefusal(e, e.path ?? lines.at(-1)?.root.root ?? '', REFUSED);
     } finally {
       // Sans preuve dans la base, chaque ligne remet le partage comme il était ; avec elle, la ligne est simplement retirée.
@@ -316,7 +316,6 @@ class ShareRun<T> {
 }
 
 const isSystem = (e: unknown): e is NodeJS.ErrnoException => e instanceof Error && typeof (e as NodeJS.ErrnoException).code === 'string';
-const isSilence = (e: unknown): boolean => PosError.is(e) && ['notReachable', 'programStopped'].includes(String((e.details as { reason?: unknown } | undefined)?.reason));
 
 /** Écritures du geste dans l'Espace de travail, faites dans sa transaction et défaites si elle échoue. */
 class LocalWrites {
