@@ -282,20 +282,29 @@ describe('droits et place', () => {
   });
 });
 
+describe('racine du partage', () => {
+  it('écrire un fichier directement à la racine, sans sous-dossier', async () => {
+    for (const [nom, racine] of [['adresse réseau', LIEUX.posteA], ['lecteur associé', LIEUX.relaye]] as const) {
+      const r = await a.demander('ecrire', { cible: join(racine, `racine-${nom.length}.bin`), lettre: 'A', taille: 10 });
+      noter(`Écrire un fichier à la racine même du partage (${nom})`, 'réussi', dire(r), r.ok);
+    }
+  });
+});
+
 describe('durée', () => {
   it('copie de 200 fichiers de 100 Ko', async () => {
     const local = dossierLocal();
     const noms = semer(join(local.chemin, 'source'), 200, 100_000);
-    const copier = async (cible: string) => (await a.demander('copierPlusieurs', { source: join(local.chemin, 'source'), sepSource: sep, cible, sepCible: sep, noms })) as { ok: boolean; ms: number; message?: string };
+    const copier = async (cible: string, nombre = noms.length) => (await a.demander('copierPlusieurs', { source: join(local.chemin, 'source'), sepSource: sep, cible, sepCible: sep, noms: noms.slice(0, nombre) })) as { ok: boolean; ms: number; message?: string };
     const d = dossierEssai('copie');
     const surDisque = await copier(join(local.chemin, 'cible'));
     const surPartage = await copier(join(d.a, 'direct'));
     noter('Copier 200 fichiers de 100 Ko', 'mesure', `disque du poste ${surDisque.ms} ms ; partage ${surPartage.ms} ms`, 'mesure');
-    for (const ms of [5, 20] as const) {
+    for (const [ms, nombre] of [[5, 200], [20, 50]] as const) {
       await relais(`retard?ms=${ms}`);
-      const lent = await copier(join(d.relaye, `lent-${ms}`));
+      const lent = await copier(join(d.relaye, `lent-${ms}`), nombre);
       await relais('retard?ms=0');
-      noter(`Copier 200 fichiers de 100 Ko, serveur à ${2 * ms} ms aller-retour`, 'mesure', `${lent.ok ? '' : `échec ${lent.message} ; `}${(lent.ms / 1000).toFixed(1)} s, soit ${Math.round(lent.ms / 200)} ms par fichier`, 'mesure');
+      noter(`Copier ${nombre} fichiers de 100 Ko, serveur à ${2 * ms} ms aller-retour`, 'mesure', `${lent.ok ? '' : `échec ${lent.message} ; `}${(lent.ms / 1000).toFixed(1)} s, soit ${Math.round(lent.ms / nombre)} ms par fichier`, 'mesure');
     }
     local.retirer();
     expect(readdirSync(join(d.serveur, 'direct'))).toHaveLength(200);

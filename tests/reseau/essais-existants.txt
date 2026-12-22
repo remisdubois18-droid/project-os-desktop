@@ -10,3 +10,10 @@ tests/integration/f2-depot.test.ts
 tests/integration/f2-dossier-reserve.test.ts
 tests/integration/f3b-deux-postes.test.ts
 tests/integration/workspace-lock.test.ts
+# Écartés (« ! » puis le début de leur titre), constaté le 22/12/2026, passage 51138151618. Trois attendent « pas sur un dossier réseau ».
+!migration d’un ancien verrou fichier
+!refus expliqué, puis reprise confirmée et tracée
+!verrou orphelin du même poste
+# Deux effacent ou remplacent eux-mêmes un fichier encore ouvert : sur un partage Windows, son nom reste pris jusqu'à la fermeture.
+!le fichier remplacé par un autre contenu après le premier verdict
+!sans réglage, un fichier de document manquant dans l’espace

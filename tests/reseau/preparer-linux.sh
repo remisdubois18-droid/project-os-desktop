@@ -11,7 +11,8 @@ mdp=$(openssl rand -hex 16)
 echo "::add-mask::$mdp"
 sudo mkdir -p $racine/pos $racine/petit /mnt/poste-a /mnt/poste-b /mnt/relaye /mnt/lecture /mnt/petit
 sudo mount -t tmpfs -o size=64m tmpfs $racine/petit
-sudo chown "$(id -u):$(id -g)" $racine/pos $racine/petit
+sudo mkdir $racine/petit/essai
+sudo chown "$(id -u):$(id -g)" $racine/pos $racine/petit $racine/petit/essai
 sudo tee /etc/samba/smb.conf >/dev/null <<CONF
 [global]
   server role = standalone server
@@ -49,6 +50,6 @@ POS_RESEAU_B=/mnt/poste-b
 POS_RESEAU_RELAYE=/mnt/relaye
 POS_RESEAU_SERVEUR=$racine/pos
 POS_RESEAU_LECTURE=/mnt/lecture
-POS_RESEAU_PETIT=/mnt/petit
+POS_RESEAU_PETIT=/mnt/petit/essai
 POS_RESEAU_COMMANDE=http://127.0.0.1:1446
 ENV
