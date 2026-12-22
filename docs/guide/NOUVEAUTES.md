@@ -517,6 +517,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Couleurs : le rouge signale un retard, un blocage ou une erreur. « Haute » est maintenant une pastille neutre en gras, et le chemin
   critique du Gantt un contour épais avec « ! ».
 - Studio des méthodes : un seul bouton bleu, « Enregistrer le brouillon » quand il reste des changements, sinon « Publier… ».
+- Chaque projet peut avoir son propre dossier, où vous voulez (Fiche projet, « Choisir le dossier de ce projet… »). Ses
+  documents s’y ouvrent avec Word ou l’Explorateur, même sans Project OS. Vos fichiers déjà présents ne sont jamais
+  remplacés. « Ramener dans l’Espace de travail » fait le chemin inverse.
 
 ## 0.9.0
 
