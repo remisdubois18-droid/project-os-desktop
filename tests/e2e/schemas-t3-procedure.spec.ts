@@ -188,7 +188,7 @@ test('procédure de dix étapes : formes, couloirs, retour, disposition, plan, e
   await expect(ask).toContainText('Il ne garde pas la disposition');
   await expect(ask).toContainText('ni les losanges de décision, ni les couleurs, ni les couloirs dessinés');
   await ask.getByRole('button', { name: 'Annuler' }).click();
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(300); // attente voulue : vérification négative : « Annuler » n'écrit aucun fichier
   expect(existsSync(vsdxPath)).toBe(false);
   await page.getByTestId('diagram-export-vsdx').click();
   await page.getByRole('dialog', { name: 'Exporter pour Visio ?' }).getByRole('button', { name: 'Exporter quand même' }).click();

@@ -19,6 +19,15 @@ async function pasteInto(page: Page, selector: string, text: string) {
   }, text);
 }
 
+/**
+ * Noms des colonnes du tableau, lus une fois les colonnes affichées (EFC-02) : sur un tableau sans carte, `setupBoard` rend la
+ * main avant leur affichage, et une lecture immédiate rendait une liste vide (« Colonne undefined », demande 152, 21/12).
+ */
+const columnNames = async (page: Page) => {
+  const headers = page.locator('.kanban-col .kanban-col-header > span:first-child');
+  await expect.poll(() => headers.count()).toBeGreaterThan(1);
+  return headers.allTextContents();
+};
 const field = (page: Page, name: string) => column(page, name).locator('.kanban-quick-add input[type="text"]');
 const openAdd = async (page: Page, name: string) => {
   await column(page, name).getByRole('button', { name: '+ Ajouter une carte' }).click();
@@ -29,7 +38,7 @@ test('coller 5 lignes : aperçu, Créer, cartes dans l’ordre dans la colonne v
   test.setTimeout(240_000);
   const s = sandbox();
   const { app, page } = await setupBoard(s, 'Coller des lignes', 1);
-  const names = await page.locator('.kanban-col .kanban-col-header > span:first-child').allTextContents();
+  const names = await columnNames(page);
   const target = names[1]!;
   await openAdd(page, target);
   await pasteInto(page, `.kanban-col[aria-label="Colonne ${target}"] .kanban-quick-add input[type="text"]`, '- Un\n\n* Deux\r\n• Trois\n  \n– Quatre\n=2+2');
@@ -63,7 +72,7 @@ test('texte de 51 lignes ou ligne de 501 signes : refus entier dit, aucune fenê
   test.setTimeout(240_000);
   const s = sandbox();
   const { app, page } = await setupBoard(s, 'Collage refusé', 0);
-  const names = await page.locator('.kanban-col .kanban-col-header > span:first-child').allTextContents();
+  const names = await columnNames(page);
   const first = names[0]!;
   await openAdd(page, first);
   const sel = `.kanban-col[aria-label="Colonne ${first}"] .kanban-quick-add input[type="text"]`;
@@ -88,7 +97,7 @@ test('Arrêter pendant la création : les cartes déjà créées restent, les su
   test.setTimeout(240_000);
   const s = sandbox();
   const { app, page } = await setupBoard(s, 'Arrêter le collage', 0);
-  const names = await page.locator('.kanban-col .kanban-col-header > span:first-child').allTextContents();
+  const names = await columnNames(page);
   const target = names[1]!;
   await openAdd(page, target);
   // Ralentit la création pour laisser le temps de cliquer sur « Arrêter » (le pont reste le vrai).
@@ -121,7 +130,7 @@ test('formulaire du haut : un collage de plusieurs lignes renvoie au formulaire 
   test.setTimeout(240_000);
   const s = sandbox();
   const { app, page, projectId } = await setupBoard(s, 'Collage en haut', 1);
-  const names = await page.locator('.kanban-col .kanban-col-header > span:first-child').allTextContents();
+  const names = await columnNames(page);
   const first = names[0]!;
   await chooseColumnEntry(page, first, 'Ajouter une carte en haut');
   const top = column(page, first).locator('.kanban-quick-add[data-position="top"] input[type="text"]');
