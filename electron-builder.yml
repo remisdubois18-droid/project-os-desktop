@@ -24,13 +24,16 @@ asar: true
 # - onlyLoadAppFromAsar activé : l'application (point d'entrée) n'est chargée que depuis resources/app.asar, sans
 #   repli sur resources/app/ ni default_app.asar. Les composants de resources/ (engine/stt-worker.js et l'addon
 #   sherpa, sheetjs, odb, one, access, dictionaries) restent hors de l'archive : leurs empreintes sont contrôlées à
-#   l'usage (sheetjs, one, access) ou à l'inspection du paquet.
+#   l'usage (sheetjs, one, access) ou à l'inspection du paquet ;
+# - grantFileProtocolExtraPrivileges coupé (SAP-11) : l'interface est servie par son protocole `app://project-os/`
+#   (src/main/interface-protocol.ts) ; une page `file:` n'a plus aucun droit étendu et ne lit plus l'archive.
 electronFuses:
   runAsNode: false
   enableNodeOptionsEnvironmentVariable: false
   enableNodeCliInspectArguments: false
   enableEmbeddedAsarIntegrityValidation: true
   onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
 # Moteur de transcription local (R-34, CH-T) : hors asar — addon natif chargé à l'exécution par un processus de
 # travail (fork). resources/engine/ = VAD + worker compilé (+ sherpa par plateforme ci-dessous) + avis des licences.
 # Installateur allégé (D-334) : le modèle Whisper (≈ 358 Mio, build/engine/models/) n'est PAS livré ; il est téléchargé

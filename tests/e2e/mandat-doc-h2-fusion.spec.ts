@@ -183,6 +183,6 @@ test('mandat-doc-h2 — deux versions quelconques comparées, puis V2 et V3 fusi
   await shot(page, 'doch2-fusion-v6');
 
   expect(await app.evaluate(() => (globalThis as unknown as { __opened: string[] }).__opened)).toEqual([]);
-  expect(requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u))).toEqual([]);
+  expect(requests.filter((u) => !/^(app|data|blob|devtools|chrome-extension|about):/i.test(u))).toEqual([]);
   await app.close();
 });

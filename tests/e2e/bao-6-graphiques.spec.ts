@@ -1,5 +1,5 @@
 /**
- * BAO-6 — graphiques ECharts dans l'application construite (Electron, chargée depuis `file:`) : onglet « Budget »
+ * BAO-6 — graphiques ECharts dans l'application construite (Electron, servie par `app:`) : onglet « Budget »
  * (UC-18), encart « Budget » du tableau de bord (UC-15), avancement du portefeuille (UC-21).
  * Prouve : ECharts chargé à la demande (morceau séparé, absent au démarrage, chargé depuis le disque), dessin SVG, tableau
  * équivalent et description écrits par le produit, thème sombre (couleurs relues sans recharger, contrastes AA relevés par
@@ -154,7 +154,7 @@ test('graphiques du budget, du tableau de bord et du portefeuille : à la demand
   await ready(budget);
   const loads = await echartsLoads(page);
   expect(loads.length, 'morceau ECharts chargé une fois').toBe(1);
-  expect(loads[0]).toMatch(/^file:\/\/.*\/renderer\/assets\/echarts-setup-[\w-]+\.js$/);
+  expect(loads[0]).toMatch(/^app:\/\/project-os\/assets\/echarts-setup-[\w-]+\.js$/);
   const canvas = budget.locator('.chart-canvas');
   await expect(canvas).toHaveAttribute('role', 'img');
   await expect(canvas).toHaveAttribute('aria-label', 'Graphique : Budget par catégorie');
