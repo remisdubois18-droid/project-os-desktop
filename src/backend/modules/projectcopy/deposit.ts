@@ -51,6 +51,8 @@ export const COPY_TIMES = {
   closeMs: 5_000,
   /** Verrouillage et mise en veille : le système n'attend pas. */
   lockMs: 2_000,
+  /** Bouton : au-delà, l'écran reprend la main et suit la copie ; un geste en plusieurs étapes attendrait sinon la fin de l'appel. */
+  answerMs: 3_000,
   /** Dépôt abandonné : temps laissé pour retirer son fichier provisoire. */
   tidyMs: 300,
   /** Après l'ouverture, le temps que la personne retrouve son écran. */
@@ -653,6 +655,18 @@ export class ProjectCopies {
       this.s.tx(() => this.s.db.run('UPDATE project_copy_folders SET seen = ?, holder = NULL WHERE folder_id = ?', JSON.stringify(ids), row.folder_id));
     }
     return this.state(projectId);
+  }
+
+  /** Geste de la personne : la réponse, ou l'état du moment si le dossier est lent. La suite, échec compris, se lit alors dans l'état. */
+  async answer(projectId: string, gesture: Promise<ProjectCopyState>): Promise<ProjectCopyState> {
+    let timer: NodeJS.Timeout | undefined;
+    const slow = new Promise<null>((done) => (timer = setTimeout(done, COPY_TIMES.answerMs, null)));
+    try {
+      return (await Promise.race([gesture, slow])) ?? this.state(projectId);
+    } finally {
+      clearTimeout(timer);
+      gesture.catch(() => undefined);
+    }
   }
 
   /** Reprend la clé du dossier, puis dépose. Le refus éventuel est dans l'état rendu. */
