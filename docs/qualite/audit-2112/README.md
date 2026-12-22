@@ -112,6 +112,7 @@ Journal du 22/12/2026 (heure universelle), un fil du projet par chantier :
 | `corrections-donnees`, `corrections-ecrans` | un fil chacun | 17 h 27 | 345be767c |
 | `dossiers-projet-1`, `essai-dossier-partage` | un fil chacun | 18 h 02 | 1605a58e3 et 432ed8df1 |
 | `cle-secours` | session_01FeHsbjdKd4WgjiUQSDHwrp | 18 h 53 | 4b29c8982 |
+| `etat-depose` | un fil | 20 h 01 | 9dd5e1af2 |
 
 Résultat de la vérification (demande 181, `VERIFICATION.md`) : 120 lignes contrôlées, 82 réglées, 27 en partie, 1 non réglée
 (STU-04), 8 écartées par décision, 2 confiées ailleurs. Défauts trouvés V-01 à V-23, répartis entre `corrections-verification`
@@ -134,7 +135,7 @@ Tranches de la section 10 de l'étude, dans l'ordre prévu :
 | `essai-dossier-partage` | Essai automatique sur un vrai partage Windows, sans le poste du propriétaire | Rien | Opus 5.6, moyen |
 | `cle-secours` | Clé de secours à imprimer, pour l'Espace de travail d'abord (8, FDP-11) | `corrections-verification` intégré (même fichier de clé) | Opus 5.6, élevé |
 | `etat-depose` | Clé du projet, état déposé, dépôt automatique, « tenu par » (4, 5), en deux demandes | `dossiers-projet-1` étape B et `cle-secours` dans `main` (l'étape C ne touche pas les mêmes fichiers) | Opus 5.6, élevé |
-| `sauvegarde-ensemble` | Sauvegarde et restauration de l'ensemble, dernière copie jamais retirée (7) | `dossiers-projet-1` | Opus 5.6, élevé |
+| `sauvegarde-ensemble` | Sauvegarde et restauration de l'ensemble, dernière copie jamais retirée (7) | `dossiers-projet-1` étape C dans `main` | Opus 5.6, élevé |
 | `magasin-chiffre` | Anciennes versions chiffrées et gardées une fois (9) | `etat-depose` pour la clé | Opus 5.6, élevé |
 | `reprise-projet` | Reprendre un projet depuis son dossier (6) | `etat-depose` | Opus 5.6, élevé |
 | `mots-messages`, seconde demande | « Espace de travail », « volets », nom de l'export (1) ; puis guide, RGPD et exploitation (10) | Tout ce qui précède | Opus 5.6, moyen |
