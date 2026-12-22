@@ -9,6 +9,13 @@ export const OLD_VERSIONS = 'Les anciennes versions des documents restent dans l
 export const READABLE_BY_ALL = 'Toute personne qui a accès à ce dossier pourra lire les documents du projet.';
 export const REMOVALS_PENDING = 'Des fichiers effacés restent dans ce dossier. Project OS les retirera à la prochaine ouverture de l’Espace de travail.';
 
+export const OWN_FOLDER = 'Ce dossier est déjà celui de ce projet. Ses fichiers seront repris sans être recopiés. Aucun ne sera remplacé.';
+export const RECOVER_LINES = [
+  'À faire seulement si le dossier est perdu. Chaque document repartira de sa dernière version enregistrée dans Project OS.',
+  'Les modifications faites depuis dans le dossier ne seront pas reprises.',
+  'Rien n’est effacé dans le dossier. S’il revient, choisissez-le de nouveau : ses fichiers seront repris.',
+];
+
 /** Ce que la personne doit savoir avant d'accepter un dossier. */
 export function chooseLines(check: ProjectFolderCheck): string[] {
   const lines = [check.folder, READABLE_BY_ALL, OLD_VERSIONS];

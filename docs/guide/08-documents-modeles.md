@@ -539,12 +539,15 @@ donner un dossier, où vous voulez : sur le PC, sur un serveur ou dans un dossie
 | Ce que vous voyez | Que faire |
 | --- | --- |
 | **Dossier injoignable** | Branchez le lecteur ou rétablissez la connexion, puis **Réessayer**. Rien n’est écrit ailleurs en attendant. |
-| **Dossier introuvable** | Le dossier a été déplacé ou renommé : **Retrouver le dossier…**. |
+| **Dossier introuvable** | Le dossier a été déplacé ou renommé : **Retrouver le dossier…**. Il est perdu : **Reprendre sans le dossier…**. |
 | **Fichier introuvable** | **Retrouver le fichier…** s’il a été renommé, **Le recréer** s’il a été effacé. |
 | **Déplacement arrêté** | **Reprendre** ou **Annuler le déplacement**. Vos documents sont toujours là. |
 
 **Ramener dans l’Espace de travail** fait le chemin inverse, avec les mêmes contrôles. Vos autres fichiers restent dans le
 dossier.
+
+**Reprendre sans le dossier…** sert quand le dossier est perdu. Chaque document repart de sa dernière version enregistrée. Si le
+dossier revient, **Retrouver le dossier…** le rattache.
 
 **Sauvegarde.** La sauvegarde de l’Espace de travail prend aussi les documents des dossiers de projet. Si un dossier est
 absent, elle se fait quand même et le projet est nommé. Après une restauration, choisissez **Retrouver le dossier…**.

@@ -96,6 +96,10 @@ export const PROJECT_FOLDER_CAUSES = {
     status: 'unreachable',
     message: `La fiche « ${PROJECT_FOLDER_MARKER} » de ce dossier est illisible. Renommez-la, puis choisissez « Remettre la fiche ».`,
   },
+  linkedDir: {
+    status: 'unreachable',
+    message: 'Dans ce dossier, un lien ou un fichier occupe la place de « Documents », « Comptes rendus » ou « Pièces jointes ». Remettez un dossier ordinaire, puis réessayez.',
+  },
   gone: { status: 'missing', message: 'L’emplacement répond, mais le dossier n’y est plus. S’il a été déplacé ou renommé, choisissez « Retrouver le dossier… ».' },
   noMarker: {
     status: 'missing',

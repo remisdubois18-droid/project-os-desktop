@@ -428,6 +428,21 @@ export function DeleteAutomaticConfirm({ backup, busy, onCancel, onConfirm }: { 
   );
 }
 
+/** Projets dont la dernière sauvegarde, programmée ou non, n'a pas pris le dossier (D-485). */
+function FoldersNotSaved() {
+  const names = useQuery(async () => {
+    const without = (await call('projectfolder.list')).filter((f) => f.lastBackup?.taken === false).map((f) => f.projectId);
+    if (without.length === 0) return [];
+    return (await call('projects.list', {})).filter((p) => without.includes(p.id)).map((p) => p.name);
+  }, []);
+  if (!names.data?.length) return null;
+  return (
+    <p className="banner banner-warning" role="status">
+      La dernière sauvegarde n’a pas pris les fichiers du dossier de : {names.data.join(', ')}. Rétablissez l’accès au dossier, puis refaites une sauvegarde.
+    </p>
+  );
+}
+
 /** Dossiers de projet (D-485) dont la sauvegarde n'a pas tout pris : chacun est nommé, avec la raison. */
 function BackupFolderNotes({ folders }: { folders: readonly ProjectFolderBackupReport[] }) {
   const notes = folders.flatMap((f) => [
@@ -628,6 +643,7 @@ export function BackupPage() {
       {running && <OperationProgress key={busy ?? progress?.startedAt} label={busy ?? progress?.phase ?? 'Opération en cours'} progress={progress} />}
       <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />
 
+      {!(result?.kind === 'created') && <FoldersNotSaved />}
       {result && <BackupResult result={result} canRestore={canRestore.allowed} onRestore={(path) => setRestore({ path })} />}
 
       {inspectPending && (

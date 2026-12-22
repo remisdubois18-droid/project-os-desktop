@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { PROJECT_FOLDER_CAUSES, PROJECT_FOLDER_DIRS, PROJECT_FOLDER_MARKER, type ProjectFolderCause, type ProjectFolderDir } from '../../../core/contracts/project-folder';
 import type { FolderRemovalReport, ProjectFilesDir } from '../../workspace/project-folders';
 import type { FolderAccess } from './access';
-import { contentOf, COPY_HOOKS, within } from './files-io';
+import { contentOf, COPY_HOOKS, requirePlain, within } from './files-io';
 import { locationOf } from './location';
 import { TEMP_SUFFIX } from '../../util/files';
 import { isAbsent, readMarker } from './marker';
@@ -30,6 +30,8 @@ export interface Cleared {
   cause: ProjectFolderCause | null;
   /** Tenus par un autre logiciel, ou refusés par le système. */
   left: string[];
+  /** Les mêmes, à retirer plus tard ; avec leur contenu s'il a pu être lu : un autre fichier posé là entre-temps sera gardé. */
+  again: PlacedFile[];
   /** Modifiés depuis leur contrôle : gardés. */
   edited: string[];
   /** Ce qui n'est pas à l'application. */
@@ -41,15 +43,18 @@ export const mayComeBack = (cause: ProjectFolderCause): boolean => ['location', 
 
 const entries = (path: string): Promise<string[]> => within(readdir(path)).catch(() => []);
 
-export async function clearFolder(access: FolderAccess, target: FolderTarget, files: readonly PlacedFile[], whole: boolean): Promise<Cleared> {
+/** `whole` : retire aussi la fiche et les sous-dossiers vides ; `unlessEdited` : seulement si aucun fichier n'a été modifié. */
+export async function clearFolder(access: FolderAccess, target: FolderTarget, files: readonly PlacedFile[], whole: boolean, unlessEdited = false): Promise<Cleared> {
   const expected = access.expected(target);
   const cause = await probeProjectFolder(access.gate, { folder: target.folder, real: target.real_folder }, expected, locationOf(access.s.info.directory), false);
-  const out: Cleared = { cause, left: [], edited: [], others: 0 };
+  const out: Cleared = { cause, left: [], again: [], edited: [], others: 0 };
   if (cause !== null) return out;
   for (const f of files) {
     access.requireOwned();
-    const path = join(target.folder, PROJECT_FOLDER_DIRS[f.dir], ...f.file_name.split('/'));
+    const root = join(target.folder, PROJECT_FOLDER_DIRS[f.dir]);
+    const path = join(root, ...f.file_name.split('/'));
     try {
+      await requirePlain(root, f.file_name);
       if (f.sha256 !== null) {
         const now = await contentOf(path);
         if (now === null) continue;
@@ -61,10 +66,13 @@ export async function clearFolder(access: FolderAccess, target: FolderTarget, fi
       await COPY_HOOKS.step?.('remove', path);
       await within(unlink(path));
     } catch (e) {
-      if (!isAbsent(e)) out.left.push(f.file_name);
+      if (isAbsent(e)) continue;
+      out.left.push(f.file_name);
+      const sha256 = f.sha256 ?? (await requirePlain(root, f.file_name).then(() => contentOf(path)).catch(() => null))?.sha256 ?? null;
+      out.again.push({ ...f, sha256 });
     }
   }
-  if (whole && out.left.length === 0) {
+  if (whole && out.left.length === 0 && !(unlessEdited && out.edited.length > 0)) {
     access.requireOwned();
     const reading = await readMarker(target.folder).catch(() => null);
     if (reading?.kind === 'ok' && isExpected(reading.marker, expected)) {
@@ -115,7 +123,10 @@ async function removeAll(access: FolderAccess): Promise<FolderRemovalReport[]> {
     else if (done.left.length > 0) message = `Des fichiers n’ont pas pu être retirés du dossier : ${done.left.join(', ')}.`;
     if (message !== null && again) message += ' Project OS réessaiera à la prochaine ouverture de l’Espace de travail.';
     reports.push({ projectId: row.project_id, folder: row.folder, message, others: done.others });
-    if (!again) await access.write(() => s.db.run('DELETE FROM project_folder_removals WHERE id = ?', row.id));
+    await access.write(() => {
+      if (!again) s.db.run('DELETE FROM project_folder_removals WHERE id = ?', row.id);
+      else if (done.cause === null) s.db.run('UPDATE project_folder_removals SET files = ? WHERE id = ?', JSON.stringify(done.again), row.id);
+    });
   }
   return reports;
 }
