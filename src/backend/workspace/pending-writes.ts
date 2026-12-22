@@ -10,7 +10,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { open } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { newId, UUID_PATTERN } from '../../core/domain/ids';
@@ -70,8 +70,6 @@ export class PendingWrites {
   private key: Buffer | null = null;
   private readonly tried = new Map<string, number>();
   private timer: NodeJS.Timeout | undefined;
-  /** Fichiers laissés parce que quelqu'un les a modifiés depuis. */
-  onEdited: (line: PendingLine, paths: string[]) => void = () => undefined;
 
   constructor(private readonly s: WorkspaceSession) {}
 
@@ -288,8 +286,16 @@ export class PendingWrites {
       });
       if (result === 'edited') edited.push(f.path);
     }
-    if (edited.length > 0) this.onEdited(line, edited);
+    if (edited.length > 0 && line.kind === 'files') await this.tellEdited(edited);
     return 'settled';
+  }
+
+  /** Au Journal, les noms seulement : un chemin ne vaut que sur ce poste. */
+  private async tellEdited(paths: readonly string[]): Promise<void> {
+    await this.outsideBatch();
+    const names = paths.map((p) => `« ${basename(p)} »`).join(', ');
+    const summary = `Enregistrement coupé dans un dossier partagé : ${names} a changé depuis dans ce dossier. Le fichier est laissé tel quel. Project OS n’a pas retenu cet enregistrement.`;
+    this.s.tx(() => this.s.record({ projectId: null, entityKind: 'workspace', entityId: this.s.info.id, action: 'shared_write_left', data: { count: paths.length, summary } }));
   }
 
   /** La base et le partage disent la même chose. */
