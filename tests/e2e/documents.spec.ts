@@ -150,7 +150,7 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await stubOpenPath(app);
   await doc.getByRole('button', { name: 'Ouvrir pour modifier' }).click();
   await expect.poll(() => openedPaths(app)).toEqual([detail.workingPath]);
-  expect(readPart(detail.workingPath)).toContain('[Valeur absente : Projet — Responsable du projet]');
+  expect(readPart(detail.workingPath)).toContain('À compléter : responsable du projet');
   await doc.getByRole('button', { name: 'Consulter la version 1' }).click();
   await expect.poll(() => openedPaths(app)).toEqual([detail.workingPath, detail.versions[0]!.absolutePath]);
 

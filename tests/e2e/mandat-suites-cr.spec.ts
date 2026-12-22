@@ -289,9 +289,21 @@ test('suites du compte rendu : adresse facultative et « Ajouter les participant
     await expect(m.locator('[data-day-state="changed"]')).toContainText('RS-1 « Test hors ligne non fait » ne figurerait plus aujourd’hui dans « Réserves ouvertes » (état actuel : Levée).');
     await expect(m.locator('[data-source-changed]')).toHaveCount(0);
     await expect(m.getByLabel('Réserves ouvertes')).toHaveValue(/RS-1 Test hors ligne non fait/);
-    await m.getByLabel('Faits et échanges').fill(`2. RS-2 — Housses manquantes (coquille corrigée)\n   ${levee}`);
-    await m.getByRole('button', { name: 'Enregistrer les corrections' }).click();
-    await m.getByLabel('Motif de la correction').fill('Coquille');
+    // Ctrl+S sans cesser d'écrire : le brouillon se recharge sous les doigts, la saisie et le curseur restent (recette Windows du 22/12/2026).
+    const faits = m.getByLabel('Faits et échanges');
+    const motif = m.getByLabel('Motif de la correction');
+    await faits.fill('2. RS-2 — Housses manquantes ');
+    await page.keyboard.press('Control+s');
+    await page.keyboard.type('(coquille corrigée)', { delay: 15 });
+    await expect(faits).toHaveValue('2. RS-2 — Housses manquantes (coquille corrigée)');
+    await faits.press('Enter');
+    await page.keyboard.insertText(`   ${levee}`);
+    await motif.click();
+    await page.keyboard.type('Coq', { delay: 15 });
+    await page.keyboard.press('Control+s');
+    await page.keyboard.type('uille', { delay: 15 });
+    await expect(motif).toHaveValue('Coquille');
+    await expect(m.getByRole('button', { name: 'Enregistrer les corrections' })).toBeDisabled();
     await m.getByRole('button', { name: 'Valider la version 2' }).click();
     const v2 = m.locator('details[data-version="2"]');
     await expect(v2).toContainText('Figée');

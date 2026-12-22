@@ -148,7 +148,7 @@ export function CreateDeliverableDialog({
               {busy ? 'Génération…' : 'Générer quand même'}
             </Button>
             <Button variant="primary" onClick={() => fillSheet(pending)} disabled={busy !== null}>
-              Remplir la fiche projet
+              {MOTS.remplirFiche}
             </Button>
           </>
         }

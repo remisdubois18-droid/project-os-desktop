@@ -230,7 +230,7 @@ describe('génération, modification externe, divergences, statut (UC-25 à UC-2
     ]);
     expect(g.report.lists).toEqual([{ slot: 'actions', label: 'Actions', rows: 2 }]);
     const xml = readPart(g.version.absolutePath);
-    expect(xml).toContain('[Valeur absente : Projet — Responsable du projet]');
+    expect(xml).toContain('À compléter : responsable du projet');
     expect(xml).toContain('Moderniser l’intranet');
     expect(xml).toContain('pos:actions[A-1].titre');
     expect(xml).not.toContain('Action close');

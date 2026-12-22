@@ -129,8 +129,9 @@ function throughFd<T>(v: FsView, p: string, flags: string | number, mode: fs.Mod
 }
 
 export const readFileSync = ((p: fs.PathOrFileDescriptor, o?: BufferEncoding) => {
+  const read = (from: fs.PathOrFileDescriptor) => (o === undefined ? fs.readFileSync(from) : fs.readFileSync(from, o));
   const v = viewOf(p);
-  return v ? throughFd(v, p as string, 'r', undefined, (fd) => fs.readFileSync(fd, o ?? null)) : fs.readFileSync(p, o ?? null);
+  return v ? throughFd(v, p as string, 'r', undefined, read) : read(p);
 }) as typeof fs.readFileSync;
 
 export const writeFileSync = (p: fs.PathOrFileDescriptor, data: string | NodeJS.ArrayBufferView, o?: fs.WriteFileOptions): void => {
