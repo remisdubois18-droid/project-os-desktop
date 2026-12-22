@@ -70,12 +70,13 @@ export function parseProjectFolderMarker(text: string): MarkerReading {
 export const serializeProjectFolderMarker = (marker: ProjectFolderMarker): string => `${JSON.stringify(projectFolderMarkerSchema.parse(marker), null, 2)}\n`;
 
 /** Où en est un projet : un seul état à la fois. */
-export const PROJECT_FOLDER_STATUSES = ['workspace', 'reachable', 'readOnly', 'unreachable', 'missing', 'otherProject'] as const;
+export const PROJECT_FOLDER_STATUSES = ['workspace', 'reachable', 'toConfirm', 'readOnly', 'unreachable', 'missing', 'otherProject'] as const;
 export type ProjectFolderStatus = (typeof PROJECT_FOLDER_STATUSES)[number];
 
 export const PROJECT_FOLDER_STATUS_LABELS: Readonly<Record<ProjectFolderStatus, string>> = {
   workspace: 'Rangé dans l’Espace de travail',
   reachable: 'Dossier joignable',
+  toConfirm: 'Dossier à confirmer',
   readOnly: 'Dossier en lecture seule',
   unreachable: 'Dossier injoignable',
   missing: 'Dossier introuvable',
@@ -84,6 +85,8 @@ export const PROJECT_FOLDER_STATUS_LABELS: Readonly<Record<ProjectFolderStatus, 
 
 /** Raison précise de chaque état autre que « rangé dans l'Espace de travail » et « joignable », avec ce que la personne peut faire. */
 export const PROJECT_FOLDER_CAUSES = {
+  /** Écrit dans la base, mais jamais choisi ni accepté sur ce poste : il n'est pas contacté. */
+  otherStation: { status: 'toConfirm', message: 'Ce dossier a été choisi sur un autre ordinateur. Si vous le reconnaissez, choisissez « Utiliser ce dossier ». Project OS ne l’a pas contacté.' },
   noWrite: { status: 'readOnly', message: 'Vous pouvez lire ce dossier, mais pas y écrire. Demandez le droit d’écrire à la personne qui gère ce dossier.' },
   full: { status: 'readOnly', message: 'Le disque de ce dossier est plein. Libérez de la place, puis réessayez.' },
   notAFolder: { status: 'readOnly', message: 'Dans ce dossier, « .project-os » est un fichier ou un lien. Renommez-le, puis réessayez.' },
@@ -141,6 +144,8 @@ export interface ProjectFolderMove {
   direction: 'out' | 'back';
   step: 'copying' | 'switched';
   folder: string;
+  /** Dossier jamais accepté sur ce poste : « Utiliser ce dossier » avant de reprendre. */
+  toConfirm: boolean;
   /** Un geste y travaille en ce moment. */
   running: boolean;
   /** Fichiers déjà copiés et contrôlés, sur le nombre prévu. */

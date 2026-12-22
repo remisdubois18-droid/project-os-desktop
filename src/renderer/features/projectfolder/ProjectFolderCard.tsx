@@ -3,15 +3,15 @@
  * fichier à retrouver. Lire l'état n'écrit jamais dans le dossier ; « Réessayer » refait l'essai d'écriture.
  */
 import { useEffect, useState } from 'react';
-import { PROJECT_FOLDER_MARKER, PROJECT_FOLDER_STATUS_LABELS, type ProjectFolderState, type ProjectFolderStatus } from '../../../core/contracts/project-folder';
+import { PROJECT_FOLDER_CAUSES, PROJECT_FOLDER_MARKER, PROJECT_FOLDER_STATUS_LABELS, type ProjectFolderState, type ProjectFolderStatus } from '../../../core/contracts/project-folder';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
 import { useToast } from '../../components/toast';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
-import { CARD_TITLE, CHOOSE_HINT, chooseLines, formerLines, IN_WORKSPACE, moveLine, OLD_VERSIONS, otherContentLine, OWN_FOLDER, RECOVER_LINES, REMOVALS_PENDING } from './texts';
+import { ACCEPT_LINES, CARD_TITLE, CHOOSE_HINT, chooseLines, formerLines, IN_WORKSPACE, moveLine, OLD_VERSIONS, otherContentLine, OWN_FOLDER, RECOVER_LINES, REMOVALS_PENDING } from './texts';
 
-const TONES: Record<ProjectFolderStatus, string> = { workspace: 'muted', reachable: 'success', readOnly: 'warning', unreachable: 'warning', missing: 'danger', otherProject: 'danger' };
+const TONES: Record<ProjectFolderStatus, string> = { workspace: 'muted', reachable: 'success', toConfirm: 'warning', readOnly: 'warning', unreachable: 'warning', missing: 'danger', otherProject: 'danger' };
 /** Pendant une copie, l'avancement est relu à ce rythme. */
 const PROGRESS_MS = 700;
 
@@ -89,6 +89,20 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
       return call('projectfolder.recover', { projectId });
     }, 'Le projet est rangé dans l’Espace de travail');
 
+  const accept = (folder: string) =>
+    run(async () => {
+      if (!(await askConfirm({ title: 'Utiliser ce dossier ?', message: [folder, ...ACCEPT_LINES].join('\n'), confirmLabel: 'Utiliser ce dossier', cancelLabel: 'Annuler', danger: false }))) return null;
+      return call('projectfolder.accept', { projectId });
+    });
+
+  /** L'état affiché peut dater : le dossier est contrôlé juste avant. Injoignable, l'état relu le dit et rien ne s'ouvre. */
+  const show = () =>
+    run(async () => {
+      const now = await call('projectfolder.state', { projectId });
+      if (now.folder === null || (now.status !== 'reachable' && now.status !== 'readOnly')) return null;
+      return call('shell.showItemInFolder', { path: `${now.folder}/${PROJECT_FOLDER_MARKER}` });
+    });
+
   const bringBack = () =>
     run(async () => {
       const message = 'Les documents du projet seront copiés dans l’Espace de travail, contrôlés, puis retirés du dossier.\nVos autres fichiers resteront dans le dossier.';
@@ -141,11 +155,18 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
           {s.move !== null && (
             <div className="banner banner-info" role="status" data-testid="project-folder-move">
               <p>{moveLine(s.move)}</p>
+              {s.move.toConfirm && s.folder === null && <p>{PROJECT_FOLDER_CAUSES.otherStation.message} ({s.move.folder})</p>}
               {!s.move.running && !busy && (
                 <p>
-                  <Button size="sm" variant="primary" onClick={() => void run(() => call('projectfolder.resume', { projectId }))}>
-                    Reprendre
-                  </Button>{' '}
+                  {s.move.toConfirm ? (
+                    <Button size="sm" variant="primary" onClick={() => void accept(s.move!.folder)}>
+                      Utiliser ce dossier
+                    </Button>
+                  ) : (
+                    <Button size="sm" variant="primary" onClick={() => void run(() => call('projectfolder.resume', { projectId }))}>
+                      Reprendre
+                    </Button>
+                  )}{' '}
                   <Button size="sm" onClick={() => void cancel()}>
                     {s.move.step === 'copying' ? 'Annuler le déplacement' : 'Laisser ces fichiers'}
                   </Button>
@@ -183,9 +204,16 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
                   Choisir le dossier de ce projet…
                 </Button>
               )}
-              {writable && (s.former !== null || lost) && (
+              {s.status === 'toConfirm' && (
                 <>
-                  <Button variant="primary" disabled={busy} onClick={() => void relocate()}>
+                  <Button variant="primary" disabled={busy} onClick={() => void accept(s.folder!)}>
+                    Utiliser ce dossier
+                  </Button>{' '}
+                </>
+              )}
+              {(s.former !== null || lost || s.status === 'toConfirm') && (
+                <>
+                  <Button variant={s.status === 'toConfirm' ? 'secondary' : 'primary'} disabled={busy} onClick={() => void relocate()}>
                     Retrouver le dossier…
                   </Button>{' '}
                 </>
@@ -202,19 +230,19 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
                   </Button>{' '}
                 </>
               )}
-              {writable && s.cause === 'noMarker' && (
+              {s.cause === 'noMarker' && (
                 <Button disabled={busy} onClick={() => void run(() => call('projectfolder.restoreMarker', { projectId }), 'Fiche remise')}>
                   Remettre la fiche
                 </Button>
               )}
-              {s.folder !== null && s.status !== 'reachable' && (
+              {s.folder !== null && s.status !== 'reachable' && s.status !== 'toConfirm' && (
                 <Button disabled={busy} onClick={() => void run(() => call('projectfolder.state', { projectId, retry: true }))}>
                   Réessayer
                 </Button>
               )}{' '}
               {(s.status === 'reachable' || s.status === 'readOnly') && (
                 <>
-                  <Button disabled={busy} onClick={() => void run(() => call('shell.showItemInFolder', { path: `${s.folder!}/${PROJECT_FOLDER_MARKER}` }))}>
+                  <Button disabled={busy} onClick={() => void show()}>
                     Montrer le dossier
                   </Button>{' '}
                   {writable && (
