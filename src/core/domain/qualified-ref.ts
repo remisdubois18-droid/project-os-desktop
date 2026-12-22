@@ -3,7 +3,8 @@
  * (« A-3 ») n'est unique que dans son projet. Dans une vue qui mélange plusieurs projets (Mon travail, Rappels, recherche,
  * portefeuille), elle est précédée du code du projet : « SIRH · A-3 ». Projet sans code : son nom, coupé au-delà de 20 signes.
  * Les espaces autour du point sont insécables : la référence ne se coupe jamais en fin de ligne. Fonction pure, seule règle de
- * mise en forme ; son emploi dans les écrans est confié à un lot suivant (coordination de l'audit).
+ * mise en forme. Les lignes qui portent déjà `projectName` portent en plus `projectCode` (`withProjectCode`) ; l'écran écrit la
+ * référence par `lineRef`, ou par `codedRef` quand le nom du projet est déjà écrit juste à côté. La référence enregistrée ne change pas.
  */
 export const QUALIFIED_REF_SEPARATOR = '\u00a0·\u00a0';
 const NAME_MAX = 20;
@@ -13,4 +14,20 @@ export function qualifiedRef(project: { code?: string | null; name?: string | nu
   const name = project.name?.replace(/\s+/g, ' ').trim() ?? '';
   const prefix = code || (name.length > NAME_MAX ? `${name.slice(0, NAME_MAX - 1)}…` : name);
   return prefix ? `${prefix}${QUALIFIED_REF_SEPARATOR}${ref}` : ref;
+}
+
+/** Code du projet à joindre à une ligne qui porte déjà `projectName` ; rien sans code (la ligne garde sa forme d'avant). */
+export function withProjectCode(project: { code?: string | null | undefined }): { projectCode?: string } {
+  const code = project.code?.trim();
+  return code ? { projectCode: code } : {};
+}
+
+/** Référence d'une ligne qui mélange les projets : code du projet, sinon son nom. */
+export function lineRef(line: { projectCode?: string | undefined; projectName: string | null }, ref: string): string {
+  return qualifiedRef({ code: line.projectCode ?? null, name: line.projectName }, ref);
+}
+
+/** Même référence quand le nom du projet est déjà écrit à côté (« Projet Paie · PAIE · A-3 ») : sans code, le nom n'est pas répété. */
+export function codedRef(line: { projectCode?: string | undefined }, ref: string): string {
+  return qualifiedRef({ code: line.projectCode ?? null }, ref);
 }

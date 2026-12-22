@@ -53,8 +53,8 @@ describe('BAO-5 — textes de l’onglet « Ressources »', () => {
     expect(rateCellText(undefined)).toBe('—');
   });
   it('coût : la charge sans taux est dite à côté du montant', () => {
-    expect(costText({ cost: 2700, unratedLoad: 0 }, '€', 'j')).toBe('2 700 €');
-    expect(costText({ cost: 2700, unratedLoad: 4 }, '€', 'j')).toBe('2 700 € (sur la charge qui a un taux ; 4 j sans taux)');
+    expect(costText({ cost: 2700, unratedLoad: 0 }, '€', 'j')).toBe('2 700,00 €');
+    expect(costText({ cost: 2700, unratedLoad: 4 }, '€', 'j')).toBe('2 700,00 € (sur la charge qui a un taux ; 4 j sans taux)');
   });
   it('montant saisi à la française ; vide et illisible distingués', () => {
     expect(parseAmount(' 450,5 ')).toBe(450.5);

@@ -1,5 +1,6 @@
 /** Éléments communs de l'interface du portefeuille : liens vers le projet source, table des dépendances. */
 import type { ReactNode } from 'react';
+import { codedRef } from '../../../core/domain/qualified-ref';
 import type { DependencyEdge, DependencyEnd } from '../../../core/contracts/api/portfolio';
 import { REPLACEMENT_END_LABEL } from '../../../core/portfolio/dependencies';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
@@ -38,6 +39,11 @@ export function ConflictFlag({ count }: { count: number }) {
   return <span className="portfolio-flag portfolio-flag-danger">⚠ Conflit{count > 1 ? `s (${count})` : ''}</span>;
 }
 
+/** Référence d'une extrémité vue depuis un projet : courte dans ce projet, précédée du code du sien sinon (RCD-19). */
+export function endRef(end: Pick<DependencyEnd, 'ref' | 'projectId' | 'projectCode'>, currentProjectId: string | null): string {
+  return end.projectId === currentProjectId ? end.ref : codedRef(end, end.ref);
+}
+
 function EndCell({ end, currentProjectId, onItem }: { end: DependencyEnd; currentProjectId: string | null; onItem?: ((id: string) => void) | undefined }) {
   const open = useOpenProject();
   // Extrémité de remplacement : l'objet lié n'est pas dans cet espace (projet reçu par fichier, lien vers un autre projet) —
@@ -66,7 +72,7 @@ function EndCell({ end, currentProjectId, onItem }: { end: DependencyEnd; curren
         onClick={() => (here && onItem ? onItem(end.itemId) : open(end.projectId, 'tab:dependencies'))}
       >
         {/* Nom lu = texte visible d'abord (WCAG 2.5.3, D-380), puis ce que fait le bouton. */}
-        <strong>{end.ref}</strong> {end.title}
+        <strong>{endRef(end, currentProjectId)}</strong> {end.title}
         <span className="sr-only">{here ? ' : ouvrir la fiche' : ` : ouvrir le projet ${end.projectName} sur ses dépendances`}</span>
       </button>
       {end.deleted && <span className="portfolio-flag portfolio-flag-danger">supprimé</span>}

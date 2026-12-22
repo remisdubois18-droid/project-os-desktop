@@ -4,7 +4,7 @@
  * l'export du tableau de bord, demande BAO-16-R3). Lecture par `call` ; réponse vide (`null`) : l'encart le dit.
  */
 import { procurementCockpitFigures } from '../../../core/procurement';
-import { formatAmount } from '../../../core/finance/format';
+import { formatMoney } from '../../../core/finance/format';
 import { plural } from '../../components/text';
 import { Button, DashboardCard, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
@@ -42,13 +42,13 @@ export function ProcurementCockpitCard({ ctx }: { ctx: ProjectContext }) {
         <div>
           <dt>Consommé (marchés ouverts)</dt>
           <dd data-measure="consomme">
-            {formatAmount(f.consumed)} {f.currency}
+            {formatMoney(f.consumed)} {f.currency}
           </dd>
         </div>
         <div>
           <dt>Facturé (marchés ouverts)</dt>
           <dd data-measure="facture">
-            {formatAmount(f.invoiced)} {f.currency}
+            {formatMoney(f.invoiced)} {f.currency}
           </dd>
         </div>
       </dl>

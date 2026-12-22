@@ -13,7 +13,7 @@ import { projectWritable } from '../../../core/domain/project-writable';
 import { hasSampleOptions } from '../../../core/domain/sample-options';
 import { calendarFor } from '../../../core/domain/workcal-resolve';
 import { calendarsForProject } from '../../../core/domain/workcal-lent';
-import { formatAmount } from '../../../core/finance/format';
+import { formatMoney } from '../../../core/finance/format';
 import { payableInvoiceTypes, paymentMention, piecesWithoutReadableContract } from '../../../core/procurement';
 import { assigneeOf, reminderWork } from '../../../core/reminders/compute';
 import { useQuery } from '../../api/hooks';
@@ -30,7 +30,7 @@ export function Money({ value, currency }: { value: number | null; currency: str
   if (value === null) return <span className="muted">—</span>;
   return (
     <span className={value < 0 ? 'finance-negative' : undefined}>
-      {formatAmount(value)} {currency}
+      {formatMoney(value)} {currency}
     </span>
   );
 }

@@ -37,7 +37,7 @@ import {
   type BudgetOverrunHistory,
   type OverrunHistoryQuery,
 } from '../../../core/finance/budget-overruns';
-import { formatAmount } from '../../../core/finance/format';
+import { formatMoney } from '../../../core/finance/format';
 import { call, onAppEvent, toApiError } from '../../api/client';
 import type { Permission } from '../../components/permissions';
 import { Button, ErrorBanner } from '../../components/ui';
@@ -233,7 +233,7 @@ export function BudgetOverrunView({ summary, def, right, open, past, loading, er
   const history = canRead && open && past instanceof Map ? (past as BudgetOverrunHistory) : null;
   const section = budgetOverrunSection(def, summary, history);
   const refused = right === 'no' || (canRead && open && past === null);
-  const money = (n: number) => `${formatAmount(n)} ${summary.currency}`;
+  const money = (n: number) => `${formatMoney(n)} ${summary.currency}`;
   const byLine = new Map<string, BudgetOverrunEpisode[]>();
   for (const ep of section.episodes) byLine.set(ep.lineId, [...(byLine.get(ep.lineId) ?? []), ep]);
   const lineRefused = new Set(section.refused.map((r) => r.lineId));

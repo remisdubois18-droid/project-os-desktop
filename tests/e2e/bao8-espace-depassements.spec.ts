@@ -77,7 +77,7 @@ test('espace des dépassements : exemple de la réponse 14 dans l’onglet Budge
 
   // Section repliée : état présent seulement, aucun geste, aucune date.
   await expect(section.getByRole('heading')).toHaveText('Dépassements (1)');
-  await expect(section).toContainText(/« Licences » — dépassement présent : de 500\s€/);
+  await expect(section).toContainText(/« Licences » — dépassement présent : de 500,00\s€/);
   await expect(section.getByRole('button', { name: 'Afficher les dépassements passés' })).toBeVisible();
   await expect(section).not.toContainText('apparu le');
 
@@ -89,7 +89,7 @@ test('espace des dépassements : exemple de la réponse 14 dans l’onglet Budge
   await expect(lineRow(page, 'Licences').locator('[data-finance="depassement-commande"]')).toHaveCount(0);
   await expect(section.getByRole('heading')).toHaveText('Dépassements (0)');
   await saisir('Montant payé', '7300');
-  await expect(etat).toHaveText(/^Dépassement de 300\s€ — nouveau : le précédent, traité pour 500\s€, a disparu ; sa trace reste dans l’historique de la ligne$/);
+  await expect(etat).toHaveText(/^Dépassement de 300,00\s€ — nouveau : le précédent, traité pour 500,00\s€, a disparu ; sa trace reste dans l’historique de la ligne$/);
   await lineRow(page, 'Licences').getByRole('button', { name: 'Écrire la cause…' }).click();
   await dialog.getByLabel('Cause du dépassement').fill('Frais de port');
   await dialog.getByRole('button', { name: 'Enregistrer la cause' }).click();

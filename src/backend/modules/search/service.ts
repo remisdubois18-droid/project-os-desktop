@@ -11,6 +11,7 @@
  * élément est carte ou réunion, jamais les deux. Cède la main entre deux pages et deux projets (`setImmediate`) : le moteur SQLite
  * est synchrone.
  */
+import { withProjectCode } from '../../../core/domain/qualified-ref';
 import { PosError } from '../../../core/contracts/errors';
 import type { SearchKind, SearchRawResult, SearchRawRow, SearchRawField, SearchState } from '../../../core/contracts/api/search';
 import type { FieldValues } from '../../../core/contracts/entities';
@@ -351,6 +352,7 @@ export class SearchService {
           projectId: project.id,
           itemId: item.id,
           projectName: project.name,
+          ...withProjectCode(project),
           title: item.title,
           ref: item.ref,
           typeLabel: type.label,
@@ -401,6 +403,7 @@ export class SearchService {
           projectId: project.id,
           itemId: c.item_id,
           projectName: project.name,
+          ...withProjectCode(project),
           title: c.title,
           ref: c.ref,
           typeLabel: type.label,
@@ -458,6 +461,7 @@ export class SearchService {
           projectId: project.id,
           itemId: c.item_id,
           projectName: project.name,
+          ...withProjectCode(project),
           title: c.title,
           ref: c.ref,
           typeLabel: type.label,
@@ -526,6 +530,7 @@ export class SearchService {
           projectId: project.id,
           itemId: v.document_id,
           projectName: project.name,
+          ...withProjectCode(project),
           title: v.title,
           ref: v.ref,
           typeLabel: versionLabel(Number(v.version), circuit && circuit.documentId === v.document_id ? circuit : null),
@@ -588,6 +593,7 @@ export class SearchService {
           projectId: project.id,
           itemId: f.item_id,
           projectName: project.name,
+          ...withProjectCode(project),
           title: f.file_name,
           ref: f.ref,
           typeLabel: `sur ${parent === 'card' ? 'l’élément' : 'la réunion'} « ${f.title} »`,

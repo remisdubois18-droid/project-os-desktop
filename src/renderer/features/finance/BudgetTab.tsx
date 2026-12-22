@@ -15,7 +15,7 @@ import { Fragment } from 'react';
 import type { BudgetAmounts, BudgetGroup, BudgetSummary } from '../../../core/contracts/api/finance';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { Issue } from '../../../core/contracts/errors';
-import { formatAmount } from '../../../core/finance/format';
+import { formatMoney } from '../../../core/finance/format';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { linkedPiecesText } from '../../../core/finance/budget';
 import { budgetLineYearsText, plannedSplitSignal } from '../../../core/finance/budget-outlook';
@@ -71,7 +71,7 @@ function Amount({ value, currency }: { value: number | null; currency: string })
   if (value === null) return <span className="muted">—</span>;
   return (
     <span className={value < 0 ? 'finance-negative' : undefined}>
-      {formatAmount(value)} {currency}
+      {formatMoney(value)} {currency}
     </span>
   );
 }
@@ -150,9 +150,9 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
   const lineCols = outlookColumns(s);
   const showYear = hasLineDates(s);
   // Sous-étape 4c-2 : signal de la répartition (« Répartition illisible », écart d'une répartition supérieure au prévu), sur la ligne non annulée.
-  const splitSignal = (l: (typeof s.lines)[number]) => (l.excluded ? null : plannedSplitSignal(l, (n) => `${formatAmount(n)} ${s.currency}`));
+  const splitSignal = (l: (typeof s.lines)[number]) => (l.excluded ? null : plannedSplitSignal(l, (n) => `${formatMoney(n)} ${s.currency}`));
   // Sous-étape 4c-3 (D-274, réponse 5) : sous la ligne, l'explication des pièces d'achat liées et l'écart avec les montants saisis ; jamais une alerte.
-  const pieces = (l: (typeof s.lines)[number]) => linkedPiecesText(l, (n) => `${formatAmount(n)} ${s.currency}`);
+  const pieces = (l: (typeof s.lines)[number]) => linkedPiecesText(l, (n) => `${formatMoney(n)} ${s.currency}`);
   // Colonnes du tableau « Lignes » (la rangée des pièces s'étend sous la ligne, après la référence).
   const lineColumnCount = 4 + (showYear ? 1 : 0) + (o?.natureConfigured ? 1 : 0) + lineAmounts.length + lineCols.length + (o ? 1 : 0) + 1;
 

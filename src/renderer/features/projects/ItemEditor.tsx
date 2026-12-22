@@ -52,6 +52,7 @@ import { DescriptionField } from './DescriptionField';
 import { DeletedItemBanner, useRestoreItem } from '../../components/restore-item';
 import { askConfirm } from '../../components/confirm-dialog';
 import { itemFieldMarks } from '../registry';
+import { issuePlace, messagesByPlace, missingLeadText } from './item-issues';
 import { MoreHelp } from '../../components/MoreHelp';
 import { NavigationContext } from '../../shell/navigation';
 import './item-editor-lead.css';
@@ -382,7 +383,10 @@ export function ItemEditor({
 
   // Archiver (T4a) : la carte du tableau Kanban du projet, s'il y en a un.
   const kanbanView = method.definition.views.find((v) => v.kind === 'kanban');
-  const issues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
+  // NOV-11 (audit du 21/12) : une seule erreur, sous le champ à corriger ; le cadre du haut ne sert plus qu'à ce qui n'a pas de champ.
+  const issues = type ? messagesByPlace(type, error?.issues ?? [], ruleCheck.errors) : new Map<string, string>();
+  const looseRules = type ? ruleCheck.errors.filter((e) => issuePlace(type, e.path) === null) : [];
+  const placedError = !!error && !!type && error.issues.length > 0 && error.reasons.length === 0 && error.issues.every((i) => issuePlace(type, i.path) !== null);
   const referenceOptions = (refType: string | undefined) =>
     items.filter((i) => i.typeKey === refType && i.id !== item?.id).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` }));
 
@@ -418,7 +422,10 @@ export function ItemEditor({
         const input = Object.fromEntries(Object.entries(currentValues).filter(([k]) => !type.fields.find((f) => f.key === k)?.formula));
         saved = await call('items.create', { projectId, typeKey: type.key, title: currentTitle, fields: input, ...(phaseEdit !== undefined ? { phase: phaseEdit } : {}) });
         // NOV-19 (audit du 21/12) : la notification nomme l'élément par son titre, la référence après.
-        toast.success(`« ${saved.title} » créé (${saved.ref})`);
+        // ERG-14 : ce qui manque est dit, avec le chemin pour le compléter.
+        const missing = missingLeadText(type, saved.fields);
+        const complete = nav ? () => nav.navigate({ kind: 'project', projectId, itemId: saved.id }) : onOpenItem ? () => onOpenItem(saved.id) : null;
+        toast.success(`« ${saved.title} » créé${missing ? ` ${missing}` : ''} (${saved.ref})`, missing && complete ? { actions: [{ label: 'Compléter', run: complete }] } : undefined);
         revealCreated(saved.ref);
       } else {
         if (!item) return null;
@@ -457,7 +464,7 @@ export function ItemEditor({
       setError(editConflict ? new ApiError('CONFLICT', SAVE_CONFLICT_MESSAGE, apiErr.details) : apiErr);
       if (editConflict) existing.reload();
       // Saisie conservée après l'échec ; focus sur le premier champ invalide une fois la section dépliée.
-      requestAnimationFrame(() => focusField(issueTargetId(apiErr.issues[0]?.path, { title: 'item-title' }, 'item-f-')));
+      requestAnimationFrame(() => focusField(issueTargetId(issuePlace(type, apiErr.issues[0]?.path) ?? undefined, { title: 'item-title' }, 'item-f-')));
       return null;
     } finally {
       inFlight.current = false;
@@ -492,7 +499,8 @@ export function ItemEditor({
         ...(withComment && !derogation ? { comment: withComment } : {}),
         ...(withComment && derogation ? { derogation: { reason: withComment } } : {}),
       });
-      toast.success(`${r.ref} : ${findState(workflow, r.state)?.label ?? r.state}`);
+      // ERG-19 : le message cite le titre, comme les autres.
+      toast.success(`« ${r.title} » : ${findState(workflow, r.state)?.label ?? r.state} (${r.ref})`);
       // RCI-01 : changement de statut fait par cette fiche : la base de la saisie en cours suit (pas de faux « modifié ailleurs »).
       setBase((b) => (b ? baseOf(r) : b));
       publishStatusReached({ projectId, itemId: r.id, state: r.state });
@@ -607,6 +615,13 @@ export function ItemEditor({
     </div>
   );
 
+  /** Encarts des modules à un emplacement de la fiche. */
+  const marks = (placement: 'status' | undefined) =>
+    item &&
+    itemFieldMarks()
+      .filter((m) => m.placement === placement)
+      .map((m) => <div key={m.key}>{m.render({ projectId, item, type, dirty, ...(onOpenItem ? { sheet: { method, items, writable: !readOnly, openItem: onOpenItem } } : {}) })}</div>);
+
   const heading = target.mode === 'create' ? `${type.label} — création` : item ? `${item.ref} — ${item.title}` : type.label;
 
   // Sortie protégée (UI-02) : croix, Échap, fond et « Annuler » passent par `requestClose` ; fermeture directe si
@@ -660,7 +675,7 @@ export function ItemEditor({
           <strong>Consultation seule.</strong> {readOnly}
         </div>
       )}
-      <ErrorBanner error={error} />
+      <ErrorBanner error={placedError ? null : error} />
       {/* RCI-03 : relecture de la fiche en échec ; la version montrée est celle lue avant. */}
       {item && existing.error && <ReadFailed what="la version à jour de cet élément" error={existing.error} onRetry={existing.reload} stale testId="item-non-relu" />}
       {staleEdit && !readOnly && (
@@ -693,9 +708,9 @@ export function ItemEditor({
           )}
           {/* D-386 (FUN-N28) : projet clôturé ou archivé, champs figés ; les gestes de lecture (aide, pièces, liens) restent actifs. */}
           <fieldset className="item-read-only-frame" disabled={!!readOnly}>
-          {(ruleCheck.errors.length > 0 || ruleCheck.warnings.length > 0) && (
+          {(looseRules.length > 0 || ruleCheck.warnings.length > 0) && (
             <div className="rule-panel" role="status" aria-live="polite">
-              {ruleCheck.errors.map((e) => (
+              {looseRules.map((e) => (
                 <div key={e.path} className="rule rule-error">
                   <strong>À corriger :</strong> {e.message}
                 </div>
@@ -838,6 +853,8 @@ export function ItemEditor({
                 )}
               </section>
             )}
+            {/* ERG-12 : encarts des modules juste après le statut (traitement d'un risque). */}
+            {marks('status')}
             {type.traits.includes('meeting') && <HeldParticipants meetingId={item.id} projectId={projectId} />}
             {(type.traits.includes('action') || checklistTemplateOf(method.definition, type.key)) && (
               <fieldset className="item-read-only-frame" disabled={!!readOnly}>
@@ -901,7 +918,7 @@ export function ItemEditor({
               <Badge title="Référence stable, identique dans toutes les vues">{item.ref}</Badge>
             </section>
             {/* Chantier IA-ANON : encarts des modules près de l'historique (champs remplis par l'assistant, « Annuler »). */}
-            {item && type && itemFieldMarks().map((m) => <div key={m.key}>{m.render({ projectId, item, type, dirty })}</div>)}
+            {marks(undefined)}
             {/* UX-N08 (C5) : « Statut » en tête de la colonne ; « Terminé » et « Archiver » en bas, après l'historique. */}
             <section>
               <h3>Historique</h3>

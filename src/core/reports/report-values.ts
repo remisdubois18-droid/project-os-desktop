@@ -52,7 +52,7 @@ import { formatDateFr } from '../domain/dates';
 import { plural } from '../domain/text';
 import { workdayGap } from '../domain/workday-spans';
 import type { WorkCalendar } from '../domain/workdays';
-import { formatAmount } from '../finance/format';
+import { formatAmount, formatMoney } from '../finance/format';
 import { unknownRemainingText } from '../timesheets/summary';
 import { ADDED_PIECES_TITLE, pieceLines, type ReportDeckInput } from './deck';
 import { sinceLastReport, type ReportScope } from './since';
@@ -144,7 +144,7 @@ export function baselineGapLines(c: Pick<BaselineComparison, 'baseline' | 'chang
  */
 export function budgetGapLine(b: ReportBudgetTotals, reportDate: string, authorPartial = false): string {
   const cur = b.currency ? ` ${b.currency}` : '';
-  return `Budget au ${formatDateFr(reportDate)}${authorPartial ? ' (lignes que lisait l’auteur du point)' : ''} : prévu ${formatAmount(b.planned)}${cur}, commandé ${formatAmount(b.committed)}${cur}, payé ${formatAmount(b.actual)}${cur}`;
+  return `Budget au ${formatDateFr(reportDate)}${authorPartial ? ' (lignes que lisait l’auteur du point)' : ''} : prévu ${formatMoney(b.planned)}${cur}, commandé ${formatMoney(b.committed)}${cur}, payé ${formatMoney(b.actual)}${cur}`;
 }
 
 export interface ReportValuesInput {

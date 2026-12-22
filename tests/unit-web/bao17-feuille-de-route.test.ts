@@ -85,7 +85,7 @@ describe('BAO-17 — onglet « Feuille de route » : lignes', () => {
 
   it('phrase du lecteur d’écran : période, étape en cours, fin prévue dépassée, jalons, conflits', () => {
     expect(rowSentence(row({}))).toBe(
-      'Du 02/03/2026 au 15/10/2026 (3 éléments datés). Étape en cours : Cadrage. Fin prévue de l’étape Cadrage : 31/03/2026, dépassée. 1 jalon : J-3 Réception le 15/10/2026. 1 dépendance en conflit.',
+      'Du 02/03/2026 au 15/10/2026 (3 éléments datés). Étape en cours : Cadrage. Fin prévue de l’étape Cadrage : 31/03/2026, dépassée. 1 jalon : TRV\u00a0·\u00a0J-3 Réception le 15/10/2026. 1 dépendance en conflit.',
     );
     expect(rowSentence(row({ span: null, datedItems: 0, milestones: [], dependencyConflicts: 0, phases: { applicable: false, reason: 'Étapes non lues' } }))).toBe(
       'Aucune date. Étapes non lues. Aucun jalon daté. Aucune dépendance en conflit.',

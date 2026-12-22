@@ -44,7 +44,7 @@ import { PROPOSAL_SOURCE_LABELS } from '../journal/proposal-sources';
 import { documentReviewCell } from './columns';
 import { applyOverlay, composedCardIds } from '../ui/dashboard';
 import type { DashboardOverlay } from '../ui/layout';
-import { formatAmount } from '../finance/format';
+import { formatMoney } from '../finance/format';
 import { paidOverrunAlertLabel } from '../finance/budget-export';
 import { procurementCockpitFigures } from '../procurement/screen';
 import { weatherCardText, type WeatherCardSource } from '../reports/weather';
@@ -208,7 +208,7 @@ function milestoneTable(input: DashboardPrintInput): PrintTable {
 
 function budgetTables(b: BudgetSummary): PrintTable[] {
   if (!b.configured) return [note('Budget', b.explanations[0]?.text ?? 'Le budget n’est pas configuré pour ce projet.')];
-  const amount = (v: number) => `${formatAmount(v)} ${b.currency}`;
+  const amount = (v: number) => `${formatMoney(v)} ${b.currency}`;
   const rows = b.measures.filter((m) => m.available).map((m) => [m.label, amount(b.totals[m.key])]);
   if (b.envelope && b.envelope.value !== null) rows.push([b.envelope.label, amount(b.envelope.value)]);
   const alerts = [...b.alerts].sort((x, y) => (x.level === y.level ? 0 : x.level === 'danger' ? -1 : 1));
@@ -370,7 +370,7 @@ function procurementTables(s: ProcurementSummary | undefined): PrintTable[] {
   if (!s) return [note(heading, 'Lecture des marchés et achats non accordée à votre rôle.')];
   if (!s.configured) return [note(heading, s.explanations[0]?.text ?? NO_VALUE)];
   const f = procurementCockpitFigures(s);
-  const amount = (v: number) => `${formatAmount(v)} ${f.currency}`;
+  const amount = (v: number) => `${formatMoney(v)} ${f.currency}`;
   const alerts = 'Alertes des marchés et achats';
   return [
     {

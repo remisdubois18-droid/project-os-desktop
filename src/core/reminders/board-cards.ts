@@ -6,6 +6,7 @@
  * donc jamais comptée deux fois. Le retard est la règle unique de `cardDatePassedIds` (TL1) ; l'échéance proche s'y ajoute.
  * Aucune horloge : « aujourd'hui » est un paramètre.
  */
+import { withProjectCode } from '../domain/qualified-ref';
 import { BOARD_LEAD_DAYS, type BoardLeadDays } from '../contracts/api/shell';
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
@@ -32,6 +33,7 @@ export type BoardCardGroupKey = 'overdue' | 'soon';
 export interface BoardCardProject {
   id: string;
   name: string;
+  code?: string | null;
   definition: MethodDefinition;
   /** Les cartes du projet ; seules les cartes retenues sont lues (voir `boardCardItems`). */
   items: readonly Item[];
@@ -119,7 +121,7 @@ export function computeBoardCardReminders(projects: readonly BoardCardProject[],
         const work = calOf ? reminderWork(calOf(assigneeOf(p.definition, i)), today, date) : undefined;
         const ahead = work ? work.after : days;
         const group: BoardCardGroupKey | null = late.has(i.id) ? 'overdue' : days >= 0 && ahead <= lead ? 'soon' : null;
-        if (group) lines[group].push({ group, projectId: p.id, projectName: p.name, itemId: i.id, ref: i.ref, title: i.title, date, days, phaseKey: null, ...(work ? { work } : {}) });
+        if (group) lines[group].push({ group, projectId: p.id, projectName: p.name, ...withProjectCode(p), itemId: i.id, ref: i.ref, title: i.title, date, days, phaseKey: null, ...(work ? { work } : {}) });
       }
     }
   }
@@ -149,6 +151,7 @@ export interface CaseCard {
 export interface CaseCardProject {
   id: string;
   name: string;
+  code?: string | null;
   /** Cartes ni terminées, ni archivées, ni supprimées (le chargeur les a déjà écartées). */
   cards: readonly CaseCard[];
 }
@@ -185,7 +188,7 @@ export function computeCaseReminders(projects: readonly CaseCardProject[], today
         const oldest = [...c.dues].filter((d) => isIsoDate(d) && d < today).sort()[0] ?? null;
         lines.push({
           late,
-          line: { group: 'overdue', projectId: p.id, projectName: p.name, itemId: c.id, ref: c.ref, title: c.title, date: oldest, days: oldest === null ? null : dayNumber(oldest) - base, phaseKey: null },
+          line: { group: 'overdue', projectId: p.id, projectName: p.name, ...withProjectCode(p), itemId: c.id, ref: c.ref, title: c.title, date: oldest, days: oldest === null ? null : dayNumber(oldest) - base, phaseKey: null },
         });
       }
     }

@@ -2,6 +2,7 @@
  * Placement de la feuille de route (BAO-17, D-259) : positions en pour cent d'une échelle commune (aucun défilement
  * horizontal), mois écrits en haut par `monthSegments` (frise du planning). Calcul pur, sans date réécrite.
  */
+import { qualifiedRef } from '../../../../core/domain/qualified-ref';
 import type { PortfolioRoadmap, PortfolioRoadmapRow } from '../../../../core/contracts/api/portfolio';
 import { dayNumber, formatDateFr } from '../../../../core/domain/dates';
 import { monthSegments } from '../../../../core/domain/timeline-scale';
@@ -63,7 +64,7 @@ export function rowSentence(row: PortfolioRoadmapRow): string {
       if (p.plannedEnd) parts.push(`Fin prévue de l’étape ${p.label} : ${formatDateFr(p.plannedEnd)}${p.late ? ', dépassée' : ''}`);
   }
   if (row.milestones.length === 0) parts.push('Aucun jalon daté');
-  else parts.push(`${plural(row.milestones.length, 'jalon', 'jalons')} : ${row.milestones.map((m) => `${m.ref} ${m.title} le ${formatDateFr(m.date)}`).join(' ; ')}`);
+  else parts.push(`${plural(row.milestones.length, 'jalon', 'jalons')} : ${row.milestones.map((m) => `${qualifiedRef(row, m.ref)} ${m.title} le ${formatDateFr(m.date)}`).join(' ; ')}`);
   parts.push(row.dependencyConflicts === 0 ? 'Aucune dépendance en conflit' : plural(row.dependencyConflicts, 'dépendance en conflit', 'dépendances en conflit'));
   return `${parts.join('. ')}.`;
 }

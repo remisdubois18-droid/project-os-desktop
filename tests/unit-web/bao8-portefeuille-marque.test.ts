@@ -11,7 +11,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Indicator, PortfolioBudget, PortfolioOverview, PortfolioProjectRow } from '../../src/core/contracts/api/portfolio';
 import { paidOverrunAlertLabel } from '../../src/core/finance/budget-export';
-import { formatAmount } from '../../src/core/finance/format';
+import { formatMoney } from '../../src/core/finance/format';
 import { IndicatorsPanel, filterProjects } from '../../src/renderer/features/portfolio/IndicatorsPanel';
 import { NavigationContext } from '../../src/renderer/shell/navigation';
 
@@ -63,11 +63,11 @@ const budgetCell = (b: PortfolioBudget): string => {
 };
 
 /** « payé 6 500 € » tel que l'écran l'écrit (espaces de `formatAmount`). */
-const PAID = `payé ${formatAmount(6500)} €`;
+const PAID = `payé ${formatMoney(6500)} €`;
 const WARNING = (label: string) => `<span class="portfolio-flag portfolio-flag-warning">${label}</span>`;
 const DANGER = '<span class="portfolio-flag portfolio-flag-danger">Dépassement</span>';
-const M_REQUIRED = 'PRJ-B-1 « Licences » : payé 6 500 € au-delà du commandé 6 000 € — dépassement à expliquer (500 €)';
-const M_OPTIONAL = 'PRJ-B-1 « Licences » : payé 6 500 € au-delà du commandé 6 000 € — dépassement de 500 €';
+const M_REQUIRED = 'PRJ-B-1 « Licences » : payé 6 500,00 € au-delà du commandé 6 000,00 € — dépassement à expliquer (500,00 €)';
+const M_OPTIONAL = 'PRJ-B-1 « Licences » : payé 6 500,00 € au-delà du commandé 6 000,00 € — dépassement de 500,00 €';
 
 describe('portefeuille — marque du dépassement du payé au-delà du commandé (CH-169)', () => {
   it('cause obligatoire : marque « Dépassement à expliquer », dite dans le libellé lu', () => {
@@ -96,7 +96,7 @@ describe('portefeuille — marque du dépassement du payé au-delà du commandé
       expect(cell).not.toContain('portfolio-flag');
       expect(cell).toContain(`${PAID} — ouvrir le budget du projet Alpha`);
       // L'info-bulle garde le texte des alertes : seule la marque dépend de la sorte.
-      expect(cell).toContain('dépassement à expliquer (500 €)');
+      expect(cell).toContain('dépassement à expliquer (500,00 €)');
     }
   });
 

@@ -1750,10 +1750,10 @@ côté du bouton (« Pour vous 2 ») ; **Tout marquer comme vu** les marque vues
 
 ## Mon travail : « À faire cette semaine »
 
-L’écran d’arrivée **Mon travail** compte un encart **À faire cette semaine**, à côté de « En retard », « Réunions de la semaine » et
-« Décisions à prendre ». Il liste les éléments **non terminés** dont l’**échéance** tombe **aujourd’hui ou dans les six jours
+L’écran d’arrivée **Mon travail** montre, avec les retards, les éléments de la semaine : ceux du jour sous **À faire aujourd’hui**, les
+autres sous **Plus tard cette semaine**. Cette famille compte les éléments **non terminés** dont l’**échéance** tombe **aujourd’hui ou dans les six jours
 suivants** (jours du calendrier, la même fenêtre que « Réunions de la semaine »). Un élément déjà **en retard** n’y figure pas :
-il reste dans « En retard » seulement. Un élément sans échéance, terminé ou annulé n’y figure pas non plus ; une date de réunion
+il vient en tête, marqué « En retard ». Un élément sans échéance, terminé ou annulé n’y figure pas non plus ; une date de réunion
 n’est pas une échéance.
 
 Le bouton **Ce qui me concerne** n’y garde que les éléments qui vous sont attribués ; **Tous mes projets** montre ceux de tous vos

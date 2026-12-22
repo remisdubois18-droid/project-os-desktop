@@ -5,7 +5,7 @@
  * viennent de `risks.register` (aucune seconde règle), lu par `call` ; registre non lu : la section le dit.
  *
  * Audit US-020 (FUN-10) : un seul lieu pour les risques. L'ancien onglet « Risques » est fusionné ici : la section « Risques » porte la
- * matrice probabilité × impact (`RaidRiskMatrix`, mêmes risques que la liste), les colonnes de cotation et de traitement du registre,
+ * matrice probabilité × impact (`RaidRiskMatrix`, mêmes risques que la liste), les colonnes de cotation et de traitement du registre (au choix, ERG-12),
  * et le bouton « Nouvel élément » du type de risque.
  */
 import { Fragment, useEffect, useMemo, useState } from 'react';
@@ -22,20 +22,45 @@ import { canWrite, loadDecisionLinks, loadDependencies, loadReviewCalendar, load
 import { treatmentColumn, TreatmentsNote } from './RaidTreatments';
 import { computeTreatments, treatmentTypes } from '../../../core/raid/treatments';
 import { decisionColumns } from './RaidDecisions';
+import { ColumnChooser, shownColumnKeys, useColumnChoice, type RaidColumn } from './RaidColumns';
 import { LevelTag, RaidRiskMatrix, RiskTypeChoice } from './RaidRiskMatrix';
 import { RaidReviews } from './RaidReviews';
 import { RaidDependenciesSection } from './RaidDependencies';
 import { resolveRisksConfig } from '../../../core/risks/config';
 import type { ProjectContext } from '../types';
 
+type Extra = { head: string[]; cells: (r: RaidRow) => React.ReactNode[] };
+
+const NONE = <span className="muted">—</span>;
+
+/** Colonnes d'une source `head` / `cells`, une par titre. */
+const columnsOf = (prefix: string, x: Extra | undefined): RaidColumn[] =>
+  (x?.head ?? []).map((label, i) => ({ key: `${prefix}${i === 0 ? '' : `-${i}`}`, label, cell: (r) => x!.cells(r)[i] }));
+
 /**
- * Tableau d'une section. Audit du 21/12/2026 (ERG-12) : `lead` (colonne « Traitement » et ses gestes « Créer une action de
- * traitement », « Le risque s'est réalisé ») vient juste après le titre, pour rester dans la fenêtre même en 1024 × 768 ; les
- * colonnes du registre (`extra`) suivent. La colonne « Type » n'est montrée que si la section mêle plusieurs types.
+ * Colonnes d'une section, après la référence et le titre. Audit du 21/12/2026 (ERG-12) : `lead` (colonne « Traitement » et ses gestes)
+ * vient juste après le titre, pour rester dans la fenêtre même en 1024 × 768. La colonne « Type » n'existe que si la section mêle
+ * plusieurs types. Risques (`levels`) : le niveau suit le traitement ; probabilité, impact, criticité et champs de traitement à la fin.
  */
-function Rows({ section, ctx, extra, lead }: { section: RaidSection; ctx: ProjectContext; extra?: Extra | undefined; lead?: Extra | undefined }) {
-  if (section.rows.length === 0) return <p className="muted small">Aucun élément dans cette sélection.</p>;
+function sectionColumns(section: RaidSection, ctx: ProjectContext, p: { extra?: Extra | undefined; lead?: Extra | undefined; levels?: RiskLevels | undefined }): RaidColumn[] {
   const mixed = new Set(section.rows.map((r) => r.typeKey)).size > 1;
+  const risk = riskColumns(p.levels);
+  return [
+    ...columnsOf('lead', p.lead),
+    ...risk.level,
+    ...(mixed ? [{ key: 'type', label: 'Type', cell: (r: RaidRow) => r.typeLabel }] : []),
+    { key: 'state', label: 'État', cell: (r) => <StateBadge workflow={findWorkflow(ctx.method.definition, r.typeKey)} state={r.state} /> },
+    { key: 'assignee', label: 'Personne en charge', cell: (r) => r.assignee ?? NONE },
+    { key: 'date', label: 'Date', cell: (r) => (r.date ? formatDateFr(r.date) : NONE) },
+    ...columnsOf('extra', p.extra),
+    ...risk.rest,
+  ];
+}
+
+/** Tableau d'une section : référence, titre, puis les colonnes données. */
+function Rows({ section, ctx, columns, shown }: { section: RaidSection; ctx: ProjectContext; columns: RaidColumn[]; shown: ReadonlySet<string> }) {
+  if (section.rows.length === 0) return <p className="muted small">Aucun élément dans cette sélection.</p>;
+  const visible = columns.filter((c) => shown.has(c.key));
   return (
     <div className="table-wrap">
       <table className="table raid-table">
@@ -43,18 +68,9 @@ function Rows({ section, ctx, extra, lead }: { section: RaidSection; ctx: Projec
           <tr>
             <th scope="col">Réf.</th>
             <th scope="col">Titre</th>
-            {lead?.head.map((h) => (
-              <th scope="col" key={h}>
-                {h}
-              </th>
-            ))}
-            {mixed && <th scope="col">Type</th>}
-            <th scope="col">État</th>
-            <th scope="col">Personne en charge</th>
-            <th scope="col">Date</th>
-            {extra?.head.map((h) => (
-              <th scope="col" key={h}>
-                {h}
+            {visible.map((c) => (
+              <th scope="col" key={c.key}>
+                {c.label}
               </th>
             ))}
           </tr>
@@ -68,14 +84,9 @@ function Rows({ section, ctx, extra, lead }: { section: RaidSection; ctx: Projec
                 </button>
               </td>
               <td>{r.title}</td>
-              {lead?.cells(r).map((c, i) => <td key={`lead-${i}`}>{c}</td>)}
-              {mixed && <td>{r.typeLabel}</td>}
-              <td>
-                <StateBadge workflow={findWorkflow(ctx.method.definition, r.typeKey)} state={r.state} />
-              </td>
-              <td>{r.assignee ?? <span className="muted">—</span>}</td>
-              <td>{r.date ? formatDateFr(r.date) : <span className="muted">—</span>}</td>
-              {extra?.cells(r).map((c, i) => <td key={i}>{c}</td>)}
+              {visible.map((c) => (
+                <td key={c.key}>{c.cell(r, shown)}</td>
+              ))}
             </tr>
           ))}
         </tbody>
@@ -84,28 +95,56 @@ function Rows({ section, ctx, extra, lead }: { section: RaidSection; ctx: Projec
   );
 }
 
-type Extra = { head: string[]; cells: (r: RaidRow) => React.ReactNode[] };
+/** Risques : mêmes lignes, avec le choix des colonnes (cinq au plus à l'ouverture). */
+function RiskRows({ section, ctx, columns }: { section: RaidSection; ctx: ProjectContext; columns: RaidColumn[] }) {
+  const [choice, setChoice] = useColumnChoice();
+  const shown = shownColumnKeys(columns, choice);
+  return (
+    <>
+      {section.rows.length > 0 && <ColumnChooser columns={columns} shown={shown} choice={choice} onChange={setChoice} />}
+      <Rows section={section} ctx={ctx} columns={columns} shown={shown} />
+    </>
+  );
+}
 
-/** Colonnes du registre des risques : probabilité, impact, criticité, niveau, puis les champs de traitement de la méthode. */
-function RisksExtra(levels: RiskLevels | undefined): { head: string[]; cells: (r: RaidRow) => React.ReactNode[] } | undefined {
-  if (levels?.status !== 'ready') return undefined;
+/** Colonnes du registre des risques : le niveau ; puis probabilité, impact, criticité et champs de traitement de la méthode. */
+function riskColumns(levels: RiskLevels | undefined): { level: RaidColumn[]; rest: RaidColumn[] } {
+  if (levels?.status !== 'ready') return { level: [], rest: [] };
   const reg = levels.register;
-  const none = <span className="muted">—</span>;
   return {
-    head: [reg.matrix?.probabilityLabel ?? 'Probabilité', reg.matrix?.impactLabel ?? 'Impact', levels.scoreLabel, 'Niveau', ...reg.treatmentColumns.map((c) => c.label)],
-    cells: (r) => {
-      const row = levels.rows.get(r.id);
-      return [
-        row?.probability?.label ?? none,
-        row?.impact?.label ?? none,
-        levels.scores.get(r.id) ?? none,
-        <LevelTag level={levels.levels.get(r.id)} />,
-        ...reg.treatmentColumns.map((c) => {
-          const v = row?.treatment.find((t) => t.key === c.key)?.value;
-          return v ? <span className="risks-treatment">{v}</span> : none;
-        }),
-      ];
-    },
+    level: [
+      {
+        key: 'level',
+        label: 'Niveau',
+        // La criticité accompagne le niveau tant que sa colonne n'est pas affichée : la valeur reste lisible à l'ouverture.
+        cell: (r, shown) => {
+          const score = levels.scores.get(r.id);
+          return (
+            <>
+              <LevelTag level={levels.levels.get(r.id)} />
+              {score != null && !shown.has('score') && (
+                <span className="muted small raid-level-score" title={levels.scoreLabel}>
+                  ({score})
+                </span>
+              )}
+            </>
+          );
+        },
+      },
+    ],
+    rest: [
+      { key: 'probability', label: reg.matrix?.probabilityLabel ?? 'Probabilité', cell: (r) => levels.rows.get(r.id)?.probability?.label ?? NONE },
+      { key: 'impact', label: reg.matrix?.impactLabel ?? 'Impact', cell: (r) => levels.rows.get(r.id)?.impact?.label ?? NONE },
+      { key: 'score', label: levels.scoreLabel, cell: (r) => levels.scores.get(r.id) ?? NONE },
+      ...reg.treatmentColumns.map((c) => ({
+        key: `field:${c.key}`,
+        label: c.label,
+        cell: (r: RaidRow) => {
+          const v = levels.rows.get(r.id)?.treatment.find((t) => t.key === c.key)?.value;
+          return v ? <span className="risks-treatment">{v}</span> : NONE;
+        },
+      })),
+    ],
   };
 }
 
@@ -284,19 +323,15 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
               {!decisions.linksRead && 'Votre compte ne peut pas lire les liens de ce projet : la réunion de chaque décision n’est pas affichée.'}
             </p>
           )}
-          {s.configured && (
-            <Rows
-              section={s}
-              ctx={ctx}
-              {...(s.key === 'risks'
-                ? { extra: RisksExtra(levels.data), lead: chainColumn('risks') }
-                : s.key === 'decisions'
-                  ? decisions && links.data
-                    ? { extra: decisionColumns(ctx, decisions, links.data) }
-                    : {}
-                  : { lead: chainColumn(s.key) })}
-            />
-          )}
+          {s.configured &&
+            (s.key === 'risks' ? (
+              <RiskRows section={s} ctx={ctx} columns={sectionColumns(s, ctx, { lead: chainColumn('risks'), levels: levels.data })} />
+            ) : (
+              (() => {
+                const columns = sectionColumns(s, ctx, s.key === 'decisions' ? { extra: decisions && links.data ? decisionColumns(ctx, decisions, links.data) : undefined } : { lead: chainColumn(s.key) });
+                return <Rows section={s} ctx={ctx} columns={columns} shown={new Set(columns.map((c) => c.key))} />;
+              })()
+            ))}
           {s.key === 'risks' && reviews && side.data && <RaidReviews ctx={ctx} reviews={reviews} today={today} canReview={side.data.canReview} />}
         </section>
         {s.key === 'problems' && <RaidDependenciesSection ctx={ctx} data={dependencies} loading={deps.loading} error={deps.error} denied={deps.data === null && !deps.loading && !deps.error} />}

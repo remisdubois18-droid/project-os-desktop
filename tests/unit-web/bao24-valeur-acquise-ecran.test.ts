@@ -95,10 +95,10 @@ describe('2b — section « Valeur acquise » : chiffres du serveur, tels quels'
     expect(html).toContain('data-finance-ev="counted"');
     expect(text).toContain('Date d’état : 31/03/2026');
     const kpi = (key: string) => plain(html.match(new RegExp(`data-finance="valeur-acquise-${key}".*?</section>`))![0]);
-    expect(kpi('plannedValue')).toMatch(/Valeur planifiée 5 000 €/);
-    expect(kpi('earnedValue')).toMatch(/Valeur acquise 3 500 €/);
-    expect(kpi('actualCost')).toMatch(/Coût réel 4 300 €/);
-    expect(kpi('budgetAtCompletion')).toMatch(/Budget à l’achèvement 6 000 €/);
+    expect(kpi('plannedValue')).toMatch(/Valeur planifiée 5 000,00 €/);
+    expect(kpi('earnedValue')).toMatch(/Valeur acquise 3 500,00 €/);
+    expect(kpi('actualCost')).toMatch(/Coût réel 4 300,00 €/);
+    expect(kpi('budgetAtCompletion')).toMatch(/Budget à l’achèvement 6 000,00 €/);
     expect(kpi('cpi')).toMatch(/Indice de coût \(CPI\) 0,81 .*moins de 1 : plus cher que prévu\./);
     expect(kpi('spi')).toMatch(/Indice de délai \(SPI\) 0,70 .*moins de 1 : en retard sur le prévu\./);
     expect(html).not.toContain('data-finance="valeur-acquise-message"');
@@ -127,10 +127,10 @@ describe('2b — section « Valeur acquise » : chiffres du serveur, tels quels'
     const rows = [...table.matchAll(/<tr[^>]*>(.*?)<\/tr>/g)].map((m) => [...m[1]!.matchAll(/<t[hd][^>]*>(.*?)<\/t[hd]>/g)].map((c) => plain(c[1]!).trim()));
     expect(rows[0]).toEqual(['Période', 'Valeur planifiée', 'Valeur planifiée cumulée', 'Coût réel', 'Coût réel cumulé', 'Valeur acquise cumulée']);
     expect(rows.slice(1).map((r) => r.slice(1))).toEqual([
-      ['1 000 €', '1 000 €', '1 100 €', '1 100 €', '—'],
-      ['2 000 €', '3 000 €', '1 500 €', '2 600 €', '—'],
-      ['2 000 €', '5 000 €', '1 700 €', '4 300 €', '3 500 €'],
-      ['1 000 €', '6 000 €', '—', '—', '—'],
+      ['1 000,00 €', '1 000,00 €', '1 100,00 €', '1 100,00 €', '—'],
+      ['2 000,00 €', '3 000,00 €', '1 500,00 €', '2 600,00 €', '—'],
+      ['2 000,00 €', '5 000,00 €', '1 700,00 €', '4 300,00 €', '3 500,00 €'],
+      ['1 000,00 €', '6 000,00 €', '—', '—', '—'],
     ]);
     expect(rows[3]![0]).toMatch(/période de la date d’état/);
   });
@@ -188,7 +188,7 @@ describe('2b — section « Valeur acquise » : chiffres du serveur, tels quels'
       const html = view(load(shown(reason)));
       expect(html).toContain(`data-finance-ev="${reason}"`);
       expect(plain(html.match(/data-finance="valeur-acquise-message".*?<\/p>/)![0])).toContain(phrase);
-      expect(plain(html)).toMatch(/Valeur planifiée 5 000 €/);
+      expect(plain(html)).toMatch(/Valeur planifiée 5 000,00 €/);
     }
   });
 });
@@ -243,7 +243,7 @@ describe('2b — aucun chiffre gardé (C4 : `useQuery` garde les données préc�
   });
 
   it('relecture en échec après un affichage : plus aucun chiffre de la lecture précédente, une phrase fixe sans le texte de l’erreur', () => {
-    const html = view(load(shown()), { code: 'INTERNAL', message: 'Taux de Paul illisible : 500 €' });
+    const html = view(load(shown()), { code: 'INTERNAL', message: 'Taux de Paul illisible : 500,00 €' });
     expect(html).toContain('data-finance-ev="failed"');
     expect(plain(html).trim()).toBe(`Valeur acquise ${EARNED_VALUE_FAILED}`);
     expect(html).not.toMatch(/—|€|<table|data-chart|5 000|0,81|Paul/);
@@ -268,7 +268,7 @@ describe('2b — aucun chiffre gardé (C4 : `useQuery` garde les données préc�
     const render = () => renderToStaticMarkup(createElement(EarnedValueSection, { projectId: 'p' })).replace(/\s/g, ' ');
     queryArgs.length = 0;
     query = { data: load(shown()), error: null };
-    expect(plain(render())).toMatch(/Valeur planifiée 5 000 €/);
+    expect(plain(render())).toMatch(/Valeur planifiée 5 000,00 €/);
     expect(queryArgs).toHaveLength(1);
     expect(queryArgs[0]).toHaveLength(2);
     expect(queryArgs[0]![1]).toEqual(['p']);

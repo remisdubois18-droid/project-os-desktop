@@ -206,8 +206,8 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   await expect(risksCard.locator('[data-item-ref="RQ-1"]')).toContainText('Critique');
   await expect(risksCard).toContainText('1 au niveau le plus élevé');
   const budgetCard = page.locator('[data-cockpit="budget"]');
-  await expect(budgetCard.locator('[data-measure="planned"]')).toHaveText(/10\s000\s€/);
-  await expect(budgetCard.locator('[data-measure="committed"]')).toHaveText(/12\s500\s€/);
+  await expect(budgetCard.locator('[data-measure="planned"]')).toHaveText(/10\s000,00\s€/);
+  await expect(budgetCard.locator('[data-measure="committed"]')).toHaveText(/12\s500,00\s€/);
   await expect(budgetCard).toContainText('B-1 « Serveurs » : commandé');
   await shot(page, '15-cockpit-risques-budget');
   await deplierDetailTableauDeBord(page); // ERG-11 (audit du 21/12) : encarts des modules sous « Voir le détail »

@@ -54,7 +54,7 @@ test('durée calculée, contrôle bloquant, alerte au tableau de bord, dérogati
   await page.getByRole('button', { name: 'Rédiger le cahier des charges' }).dispatchEvent('click');
   await expect(dialog.locator('#item-f-duree')).toContainText('5');
   await dialog.getByLabel('Échéance', { exact: true }).fill(addDays(today, -2));
-  await expect(dialog.locator('.rule-error')).toContainText('L’échéance ne peut pas précéder la date de début.');
+  await expect(dialog.locator('.field-error')).toContainText('L’échéance ne peut pas précéder la date de début.');
   await dialog.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(dialog.getByRole('alert').first()).toContainText('L’échéance ne peut pas précéder la date de début.');
   await dialog.getByRole('button', { name: 'Annuler' }).dispatchEvent('click');

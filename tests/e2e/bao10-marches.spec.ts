@@ -132,7 +132,7 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await expect(card.locator('[data-procurement="pieces-marche"] tr', { hasText: 'Facture de pièces' })).toContainText('Payée le 02/11/2026');
   await expect(card.locator('[data-procurement="pieces-marche"] tr', { hasText: 'Commande de pièces' })).not.toContainText('Payée');
   const alerts = page.locator('[data-procurement="alertes"]');
-  await expect(alerts).toContainText(/consommé 950\s€, soit 95 % du plafond \(seuil d’alerte : 90 %\)/);
+  await expect(alerts).toContainText(/consommé 950,00\s€, soit 95 % du plafond \(seuil d’alerte : 90 %\)/);
   await expect(alerts).not.toContainText('sans commande');
   await shot(page, 'bao10-01-onglet');
 
@@ -141,7 +141,7 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   const cockpit = page.locator('[data-cockpit="marches"]');
   await expect(cockpit).toContainText('Marchés et achats');
   await expect(cockpit.locator('[data-measure="marches-ouverts"]')).toHaveText('2');
-  await expect(cockpit).toContainText(/consommé 950\s€, soit 95 % du plafond/);
+  await expect(cockpit).toContainText(/consommé 950,00\s€, soit 95 % du plafond/);
 
   // Rappels existants (rôle « échéance » = date de fin) : fin dans 2 jours = 3 jours de travail (aujourd'hui et la fin compris).
   const reminders = page.getByTestId('reminders-button');

@@ -192,6 +192,8 @@ export interface DependencyEnd {
   due: string | null;
   projectId: Id;
   projectName: string;
+  /** Code du projet, absent s'il n'en a pas (RCD-19). */
+  projectCode?: string;
   projectStatus: ProjectStatus;
   /** Nature de l'extrémité ; absent = `real`. */
   nature?: DependencyEndNature;
@@ -248,6 +250,8 @@ export interface DependencyTarget {
   stateLabel: string | null;
   projectId: Id;
   projectName: string;
+  /** Code du projet, absent s'il n'en a pas (RCD-19). */
+  projectCode?: string;
 }
 
 /* ------------------------------------------------------------------ Charge partagée */
@@ -255,6 +259,8 @@ export interface DependencyTarget {
 export interface SharedContribution {
   projectId: Id;
   projectName: string;
+  /** Code du projet, absent s'il n'en a pas (RCD-19). */
+  projectCode?: string;
   itemId: Id;
   ref: string;
   title: string;
@@ -468,6 +474,8 @@ export interface WorkloadScenarioPart {
 export interface WorkloadScenarioWrite {
   projectId: Id;
   projectName: string;
+  /** Code du projet, absent s'il n'en a pas (RCD-19). */
+  projectCode?: string;
   itemId: Id;
   ref: string;
   title: string;
@@ -482,6 +490,8 @@ export interface WorkloadScenarioCandidate {
   itemId: Id;
   projectId: Id;
   projectName: string;
+  /** Code du projet, absent s'il n'en a pas (RCD-19). */
+  projectCode?: string;
   ref: string;
   title: string;
   /** Charge comptée pour la personne (somme de ses parts). */

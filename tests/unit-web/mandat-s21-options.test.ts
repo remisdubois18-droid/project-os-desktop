@@ -11,7 +11,7 @@ import { computeChangeImpacts } from '../../src/core/changes/impacts';
 import type { Item, Link } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { createWorkCalendar } from '../../src/core/domain/workdays';
-import { formatAmount } from '../../src/core/finance/format';
+import { formatMoney } from '../../src/core/finance/format';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { withRecommendedStakeholders } from '../../src/core/stakeholders';
@@ -83,7 +83,7 @@ const ctx = (items = ITEMS) => ({ project: { id: 'p1', status: 'active', fields:
 const render = (pick?: [string, string], r = rows, affects: Link[] | null = AFFECTS) =>
   renderToStaticMarkup(createElement(S.OptionsCompareSection, { ctx: ctx(), rows: r, affects, ...(pick ? { initial: pick } : {}) }));
 const cell = (html: string, row: string, ref: string) => new RegExp(`data-option-row="${row}"[^]*?data-option-cell="${ref}">([^]*?)</td>`).exec(html)?.[1] ?? '';
-const eur = (n: number) => `${formatAmount(n)} €`;
+const eur = (n: number) => `${formatMoney(n)} €`;
 const text = (s: string) => withoutTags(s).replace(/&#x27;/g, '’').replace(/&quot;/g, '"');
 
 function ready() {
