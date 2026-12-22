@@ -4,7 +4,7 @@
  *
  * Trois façons d'être concernée : son nom (ou une autre écriture) est dans un texte ; une ligne est rattachée à sa fiche (temps passés,
  * affectation, taux…) ; elle est l'auteur d'une ligne. Ce dernier cas est compté par nature et par projet, sauf un commentaire, montré.
- * Les pièces jointes sont cherchées par la recherche de l'application (`search.run`), qui lit déjà leur texte.
+ * Les pièces jointes sont cherchées par la recherche de l'application, qui lit déjà leur texte.
  */
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { formatDateFr } from '../../../core/domain/dates';
@@ -27,7 +27,7 @@ const AUTHOR = /(^|_)by(_name)?$/;
 const ITEM_COLUMNS = ['item_id', 'meeting_id', 'document_id', 'target_item_id', 'result_item_id'];
 const DATE_COLUMNS = ['updated_at', 'created_at', 'at', 'added_at', 'given_at', 'decided_at', 'day', 'from_day'];
 
-/** Recherche dans le texte des pièces jointes (méthode `search.run`), fournie par le module. */
+/** Recherche dans le texte des pièces jointes, fournie par le module. */
 export interface FileSearch {
   /** Lit d'abord le texte de toutes les pièces ; rend les noms de celles qui n'ont pas pu l'être. */
   readAll(): Promise<string[]>;

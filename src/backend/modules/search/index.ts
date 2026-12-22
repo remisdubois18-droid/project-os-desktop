@@ -7,7 +7,8 @@
  * Le service rend les lignes brutes ; `rank.ts` les classe et les coupe (audit du 2026-12-11, D-312 : la V1 n'a pas de droits).
  */
 import type { SearchApi } from '../../../core/contracts/api';
-import type { SearchResult } from '../../../core/contracts/api/search';
+import type { SearchHit, SearchResult } from '../../../core/contracts/api/search';
+import { PosError } from '../../../core/contracts/errors';
 import { SEARCH_FILES_PORT, type SearchFiles } from '../../../core/search/port';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { shapeSearch } from './rank';
@@ -15,6 +16,28 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { SearchService } from './service';
 
 const service = (s: WorkspaceSession): SearchService => s.service('search', (x) => new SearchService(x));
+
+/** Pièces jointes qui portent les mots cherchés, toutes pages réunies, classées comme à l'écran (port `SEARCH_FILES_PORT`). */
+async function findFiles(s: WorkspaceSession, query: string): Promise<{ hits: SearchHit[]; cut: boolean }> {
+  const params = { query, kinds: ['file' as const], includeArchived: true, includeTrash: true, limit: 100, sort: 'recent' as const };
+  const raw = await service(s)
+    .run({ ...params, offset: 0 })
+    .catch((e: unknown) => {
+      // Nom d'une seule lettre par mot : la recherche le refuse ; aucune pièce ne peut être citée.
+      if (PosError.is(e) && e.code === 'VALIDATION') return null;
+      throw e;
+    });
+  const hits: SearchHit[] = [];
+  if (raw === null) return { hits, cut: false };
+  let cut = false;
+  for (let more = true; more; ) {
+    const page = shapeSearch(raw, { ...params, offset: hits.length });
+    cut ||= page.capped;
+    hits.push(...page.hits);
+    more = page.more && page.hits.length > 0;
+  }
+  return { hits, cut };
+}
 
 /** Délai avant la construction de l'index après l'ouverture d'un espace : l'ouverture et le premier écran passent d'abord. */
 const WARM_DELAY_MS = 3000;
@@ -31,7 +54,7 @@ export const searchModule: BackendModule = {
   createHandlers: createSearchHandlers,
   /** Index construit peu après l'ouverture, par lots qui cèdent la main : la première recherche n'attend pas sa construction. */
   onSessionOpen(session) {
-    session.service<SearchFiles>(SEARCH_FILES_PORT, (s) => ({ readAll: () => service(s).readAllFiles() }));
+    session.service<SearchFiles>(SEARCH_FILES_PORT, (x) => ({ readAll: () => service(x).readAllFiles(), find: (query) => findFiles(x, query) }));
     setTimeout(() => {
       if (!session.isClosed) void service(session).warm();
     }, WARM_DELAY_MS).unref();
