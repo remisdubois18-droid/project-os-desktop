@@ -4,7 +4,8 @@
  *
  * Une saisie est à garder si elle a changé et n'est pas déjà enregistrée. Quand un formulaire déclaré (`leave-guard.ts`) a des
  * modifications, tous ses champs touchés comptent, même ceux d'une étape précédente ou d'une fenêtre refermée ; sinon seuls
- * comptent les textes encore à l'écran, et tous les champs d'une fenêtre ouverte.
+ * comptent les textes encore à l'écran, tous les champs d'une fenêtre ouverte (étapes précédentes comprises), et les choix d'une page
+ * qu'aucune écriture n'a suivis.
  */
 export type FieldKind = 'text' | 'rich' | 'choice' | 'secret';
 
@@ -16,6 +17,10 @@ export interface TrackedField {
   readonly inDialog: boolean;
   label(): string;
   connected(): boolean;
+  /** Encore à l'écran, ou sa fenêtre l'est : une étape précédente d'une fenêtre ouverte n'est ni enregistrée ni abandonnée. */
+  present(): boolean;
+  /** Choix d'une page qui attend un bouton (« Enregistrer », « Créer »…) : pas un tri ni un filtre. */
+  awaitsButton(): boolean;
   /** Valeur telle que la personne la lit ; `null` : rien à garder (bouton radio qui n'est plus choisi). */
   read(): string | null;
 }
@@ -34,10 +39,14 @@ interface Entry {
   last: string | null;
   /** Textes validés puis vidés par l'écran (« Ajouter », Entrée dans une liste de valeurs) : ils vivent dans le formulaire. */
   pieces: string[];
+  /** Rang où le champ a été vu pour la première fois. */
+  seen: number;
   /** Rang de la dernière frappe ou du dernier choix ; 0 : champ seulement visité. */
   touched: number;
   /** `copy` : dans une copie de secours ; `write` : dans une écriture réussie. */
   kept: 'copy' | 'write' | null;
+  /** Une écriture a réussi après la dernière frappe : un choix enregistré tout seul (son texte n'est pas celui envoyé). */
+  followed: boolean;
 }
 
 /** Saisie relevée à un instant : garde sa valeur même si le champ disparaît ensuite (sortie de champ qui referme l'éditeur). */
@@ -60,11 +69,15 @@ function textsOf(value: unknown, out: string[], depth = 0): string[] {
 
 const squash = (s: string): string => s.replace(/\s+/g, ' ').trim();
 
-/** Valeur présente dans l'envoi : seule, ou ligne par ligne dans un texte plus long (texte riche, copie de tout un écran). */
-function contained(value: string, texts: readonly string[]): boolean {
+/**
+ * Valeur présente dans l'envoi : seule ; ou, avec `within` (texte riche et ses marques, copie de tout un écran), ligne par ligne dans un
+ * texte plus long. Dans le doute, elle n'y est pas : une copie de trop vaut mieux qu'une saisie perdue.
+ */
+function contained(value: string, texts: readonly string[], within: boolean): boolean {
   const v = squash(value);
   if (v === '') return true;
   if (texts.includes(v)) return true;
+  if (!within) return false;
   const lines = value.split('\n').map(squash).filter(Boolean);
   // Trop court pour être reconnu dans un texte plus long (« 1 », « ok ») : seule l'égalité compte, l'erreur garderait trop peu.
   return lines.join('').length >= 8 && texts.some((t) => lines.every((l) => t.includes(l) || t.includes(JSON.stringify(l).slice(1, -1))));
@@ -79,7 +92,7 @@ export class TypingLedger {
     if (known) return this.settleCleared(known);
     const field = make();
     const value = field.read();
-    this.entries.set(key, { field, label: field.label(), initial: value, last: value, pieces: [], touched: 0, kept: null });
+    this.entries.set(key, { field, label: field.label(), initial: value, last: value, pieces: [], seen: nextRank(), touched: 0, kept: null, followed: false });
   }
 
   /** Après une frappe ou un choix. */
@@ -87,13 +100,14 @@ export class TypingLedger {
     let e = this.entries.get(key);
     if (!e) {
       const field = make();
-      e = { field, label: field.label(), initial: undefined, last: null, pieces: [], touched: 0, kept: null };
+      e = { field, label: field.label(), initial: undefined, last: null, pieces: [], seen: nextRank(), touched: 0, kept: null, followed: false };
       this.entries.set(key, e);
     }
     e.last = e.field.read();
     e.label = e.field.label() || e.label;
     e.touched = nextRank();
     e.kept = null;
+    e.followed = false;
   }
 
   /** Contenu d'une zone de texte riche redessiné : une frappe, sauf si l'écran ne fait que réafficher ce qui est déjà gardé. */
@@ -114,37 +128,61 @@ export class TypingLedger {
   /** Oublie les champs disparus de l'écran quand aucun formulaire n'a de modification : fermés, enregistrés ou abandonnés. */
   prune(anyDirtyForm: boolean): void {
     if (anyDirtyForm) return;
-    for (const [key, e] of this.entries) if (!e.field.connected()) this.entries.delete(key);
+    for (const [key, e] of this.entries) if (!e.field.present()) this.entries.delete(key);
   }
 
-  /** Envoi réussi : les saisies qu'il contient sont gardées (`copy` : copie de secours ; `write` : vraie écriture). */
-  saved(params: unknown, how: 'copy' | 'write'): void {
+  /**
+   * Envoi réussi : les saisies qu'il contient sont gardées (`copy` : copie de secours ; `write` : vraie écriture). `sentAt` : rang du
+   * départ de l'envoi, une frappe faite ensuite n'y est pas.
+   */
+  saved(params: unknown, how: 'copy' | 'write', sentAt = Infinity): void {
     const texts = textsOf(params, []).map(squash);
     for (const e of this.entries.values()) {
-      if (e.touched === 0 || e.last === null || e.field.kind === 'secret') continue;
-      e.pieces = e.pieces.filter((p) => !contained(p, texts));
-      if (e.last !== '' && e.pieces.length === 0 && contained(e.last, texts)) e.kept = how;
+      if (e.touched === 0 || e.touched > sentAt || e.last === null || e.field.kind === 'secret') continue;
+      if (how === 'write') e.followed = true;
+      const within = how === 'copy' || e.field.kind === 'rich';
+      e.pieces = e.pieces.filter((p) => !contained(p, texts, within));
+      if (e.last !== '' && e.pieces.length === 0 && contained(e.last, texts, within)) e.kept = how;
     }
   }
 
-  /** Au moins un champ touché depuis le rang donné : le formulaire ouvert à ce rang a une saisie que ce registre connaît. */
+  /** Saisies parties dans une copie qui reste (`ui.keepUnsaved`) alors que l'espace ne s'est finalement pas verrouillé. */
+  copied(keys: readonly object[]): void {
+    for (const k of keys) {
+      const e = this.entries.get(k);
+      if (e) e.kept = 'copy';
+    }
+  }
+
+  /** Champ jamais touché, changé depuis qu'il est affiché : rempli par un bouton (« Fichier existant… »). */
+  private filled(e: Entry, since: number): boolean {
+    return e.touched === 0 && e.seen > since && e.field.kind !== 'secret' && e.field.connected() && e.field.read() !== e.initial;
+  }
+
+  /** Au moins un champ changé depuis le rang donné : le formulaire ouvert à ce rang a une saisie que ce registre connaît. */
   knows(since: number): boolean {
-    for (const e of this.entries.values()) if (e.touched > since) return true;
+    for (const e of this.entries.values()) if (e.touched > since || this.filled(e, since)) return true;
     return false;
   }
 
   /** Saisies à garder maintenant ; `since` : rang du plus ancien formulaire modifié, `null` sans formulaire modifié. */
   collect(since: number | null): Snapshot[] {
     const out: Snapshot[] = [];
-    const live = [...this.entries].filter(([, e]) => e.touched > 0);
+    const live = [...this.entries].filter(([, e]) => e.touched > 0 || (since !== null && this.filled(e, since)));
     for (const [key, e] of live) {
+      if (e.touched === 0) {
+        const value = e.field.read();
+        if (value !== null) out.push({ key, fields: [{ label: e.label, value }] });
+        continue;
+      }
       this.settleCleared(e);
       const connected = e.field.connected();
-      // Champ redessiné sous le même identifiant : la version à l'écran, plus récente, remplace l'ancienne.
-      if (!connected && e.field.id && live.some(([k, o]) => k !== key && o.field.id === e.field.id && o.touched > e.touched)) continue;
+      // Champ redessiné sous le même identifiant et le même nom : la version à l'écran, plus récente, remplace l'ancienne. Un autre nom,
+      // c'est une autre saisie (note d'une autre case de la feuille de temps).
+      if (!connected && e.field.id && live.some(([k, o]) => k !== key && o.field.id === e.field.id && o.label === e.label && o.touched > e.touched)) continue;
       const inForm = since !== null && e.touched > since;
       if (e.kept === 'copy' || (e.kept === 'write' && !inForm)) continue;
-      if (!inForm && !(connected && (e.field.kind === 'text' || e.field.kind === 'rich' || e.field.inDialog))) continue;
+      if (!inForm && !this.standing(e, connected)) continue;
       if (e.field.kind === 'secret') {
         if (e.last) out.push({ key, fields: [{ label: e.label, value: null }] });
         continue;
@@ -155,6 +193,13 @@ export class TypingLedger {
       if (fields.length > 0) out.push({ key, fields });
     }
     return out;
+  }
+
+  /** Sans formulaire déclaré : la saisie attend-elle encore un geste de la personne ? */
+  private standing(e: Entry, connected: boolean): boolean {
+    if (e.field.inDialog) return e.field.present();
+    if (!connected) return false;
+    return e.field.kind === 'text' || e.field.kind === 'rich' || (e.field.kind === 'choice' && !e.followed && e.field.awaitsButton());
   }
 
   /** La saisie relevée est-elle maintenant enregistrée ou copiée ailleurs ? */

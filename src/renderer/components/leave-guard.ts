@@ -48,13 +48,20 @@ export function guardsForLock(): DirtyGuard[] {
 
 /** Déclare une saisie pour le verrouillage seulement : la sortie de l'écran ne change pas. */
 export function useLockSave(dirty: boolean, save: () => Promise<boolean>): void {
+  useLockGuard(dirty, 'save', save);
+}
+
+/** Même chose, avec le sort choisi : `copy` (champs), `refuse` (saisie faite aussi par des boutons, des lignes ajoutées ou retirées). */
+export function useLockGuard(dirty: boolean, onLock: LockChoice, save?: () => Promise<boolean>): void {
   const ref = useRef({ dirty, save });
   ref.current = { dirty, save };
+  const since = useRef(0);
+  since.current ||= nextRank();
   useEffect(() => {
-    const guard: DirtyGuard = { dirty: () => ref.current.dirty, save: () => ref.current.save(), onLock: 'save' };
+    const guard: DirtyGuard = { onLock, since: since.current, dirty: () => ref.current.dirty, get save() { return ref.current.save; } };
     lockOnly.add(guard);
     return () => void lockOnly.delete(guard);
-  }, []);
+  }, [onLock]);
 }
 
 let leaving: Promise<boolean> | null = null;

@@ -5,7 +5,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
 import { useToast } from '../../components/toast';
-import { installTypingShelter, lockNotice, type TypingPlace } from '../../components/typing-shelter';
+import { installTypingShelter, lockNotice, onCopyLeft, type TypingPlace } from '../../components/typing-shelter';
 import { Button } from '../../components/ui';
 import { NavigationContext, type Route } from '../../shell/navigation';
 import './locking.css';
@@ -94,6 +94,9 @@ export function LockingBanner() {
   useEffect(() => installTypingShelter(() => placeOf(routeRef.current)), []);
   const failedAt = useSyncExternalStore(lockNotice.subscribe, lockNotice.get, lockNotice.get);
   const copies = useQuery(() => call('ui.unsaved'), [], () => false);
+  const reload = useRef(copies.reload);
+  reload.current = copies.reload;
+  useEffect(() => onCopyLeft(() => reload.current()), []);
   return (
     <>
       {failedAt !== null && (

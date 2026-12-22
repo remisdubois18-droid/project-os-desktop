@@ -5,6 +5,7 @@
  * « non » valait « garder les deux » : un doublon était créé en silence).
  */
 import { createRoot } from 'react-dom/client';
+import { openQuestion } from '../../components/confirm-dialog';
 import { Button, Modal } from '../../components/ui';
 import { DUPLICATE_MESSAGE, DUPLICATE_TITLE } from './messages';
 
@@ -41,10 +42,12 @@ export function askDuplicateChoice(): Promise<DuplicateChoice | null> {
     document.body.appendChild(host);
     const root = createRoot(host);
     const done = (choice: DuplicateChoice | null) => {
+      release();
       root.unmount();
       host.remove();
       resolve(choice);
     };
+    const release = openQuestion(() => done(null));
     root.render(<DuplicateDialog onChoice={done} />);
   });
 }

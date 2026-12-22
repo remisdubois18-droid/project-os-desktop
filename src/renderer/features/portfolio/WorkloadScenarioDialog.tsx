@@ -25,6 +25,7 @@ import { SCENARIO_NOTHING_WRITTEN, scenarioFiguresText } from '../../../core/por
 import { atomicWhy, call, toApiError, undoNotSavedSentence, withBatch, type ApiError, type Atomic } from '../../api/client';
 import { PersonInput } from '../../components/PersonInput';
 import { closeChoice, type PersonChoice } from '../../components/people-context';
+import { useLockGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
 import { ItemEditor, type EditorTarget } from '../projects/ItemEditor';
 import {
@@ -81,6 +82,8 @@ export function WorkloadScenarioDialog({
   onClose: () => void;
 }) {
   const [options, setOptions] = useState<WorkloadScenarioChange[][]>([[], []]);
+  // Verrouillage de l'espace (FDP-04) : scénarios composés changement par changement, qu'une copie ne rendrait pas.
+  useLockGuard(options.some((o) => o.length > 0), 'refuse');
   const seeded = useRef(!catchUpLate);
   const [result, setResult] = useState<WorkloadScenarioResult | null>(null);
   // Tranche l4-3 : la demande qui a produit la simulation montrée (rejouée telle quelle avant d'appliquer).

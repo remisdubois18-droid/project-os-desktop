@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import type { LockOutcome, LockReadiness, LockReason } from '../../src/backend/app/workspace-lock';
 import { AppSettingsStore } from '../../src/backend/app/settings';
 import { lockedReminderDue, lockedReminderSettled } from '../../src/main/background';
-import { parseShelterAnswer, ShelterRequest, WorkspaceLock, type ShelterAnswer, type WorkspaceLockDeps } from '../../src/main/workspace-lock';
+import { LOCK_TICK_MS, parseShelterAnswer, SHELTER_TRIES, ShelterRequest, WorkspaceLock, type ShelterAnswer, type WorkspaceLockDeps } from '../../src/main/workspace-lock';
 
 const MINUTE = 60_000;
 
@@ -17,6 +17,7 @@ function harness(over: Partial<WorkspaceLockDeps> = {}) {
   const state = {
     now: 1_000_000_000,
     open: true,
+    opening: false,
     after: 15 as number | null,
     systemIdle: 0,
     projecting: false,
@@ -27,6 +28,7 @@ function harness(over: Partial<WorkspaceLockDeps> = {}) {
   };
   const lock = new WorkspaceLock({
     open: () => state.open,
+    opening: () => state.opening,
     afterMinutes: () => state.after,
     systemIdleSeconds: () => state.systemIdle,
     projecting: () => state.projecting,
@@ -184,6 +186,62 @@ describe('verrouillage de l’espace : ce qui l’empêche', () => {
   });
 });
 
+describe('verrouillage de l’espace : demandes qui se croisent', () => {
+  it('Windows verrouillé pendant une mise à l’abri lancée par la veille et qui échoue : la seconde demande est traitée', async () => {
+    let first = true;
+    const h = harness({
+      shelter: async () => {
+        h.state.steps.push('abri');
+        if (!first) return 'ok';
+        first = false;
+        void h.lock.sessionLocked();
+        return 'failed';
+      },
+    });
+    await h.lock.suspending();
+    await h.lock.resumed();
+    expect(h.state.steps).toEqual(['abri', 'reste:failed', 'abri', 'ferme:session']);
+  });
+
+  it('Windows verrouillé pendant l’ouverture de l’espace : verrouillé juste après', async () => {
+    const { state, lock } = harness();
+    Object.assign(state, { open: false, opening: true });
+    await lock.sessionLocked();
+    await lock.tick();
+    Object.assign(state, { open: true, opening: false });
+    await lock.tick();
+    expect(state.steps).toEqual(['abri', 'ferme:session']);
+  });
+
+  it('veille retardée par un enregistrement : oubliée si la personne s’est remise au travail au réveil, faite sinon', async () => {
+    for (const back of [true, false]) {
+      const { state, lock } = harness();
+      state.after = null;
+      state.readiness = 'busy';
+      await lock.suspending();
+      await lock.resumed();
+      state.now += 10 * MINUTE;
+      state.systemIdle = 10 * 60 - 1;
+      if (back) lock.noteActivity();
+      await lock.tick();
+      state.readiness = 'ready';
+      state.now += LOCK_TICK_MS;
+      state.systemIdle += LOCK_TICK_MS / 1000;
+      await lock.tick();
+      expect(state.steps).toEqual(back ? [] : ['abri', 'ferme:suspend']);
+    }
+  });
+
+  it('écran sans réponse : quelques essais, puis l’espace reste ouvert et le dit', async () => {
+    const { state, lock } = harness();
+    state.shelter = 'busy';
+    await lock.sessionLocked();
+    for (let i = 0; i < SHELTER_TRIES + 3; i++) await lock.tick();
+    expect(state.steps.filter((s) => s === 'reste:busy')).toHaveLength(SHELTER_TRIES - 1);
+    expect(state.steps.at(-1)).toBe('reste:failed');
+  });
+});
+
 describe('demande de mise à l’abri faite à l’écran', () => {
   function request() {
     const sent: number[] = [];
@@ -192,7 +250,7 @@ describe('demande de mise à l’abri faite à l’écran', () => {
     return { r, sent, expire: () => fire?.() };
   }
 
-  it('réponse de la demande en cours seulement ; sans réponse : tenue pour impossible', async () => {
+  it('réponse de la demande en cours seulement ; sans réponse : à refaire', async () => {
     const { r, sent, expire } = request();
     const first = r.ask();
     r.answered(sent[0]! + 7, 'ok');
@@ -201,7 +259,7 @@ describe('demande de mise à l’abri faite à l’écran', () => {
     const second = r.ask();
     r.answered(sent[0], 'ok');
     expire();
-    expect(await second).toBe('failed');
+    expect(await second).toBe('busy');
   });
 
   it('écran injoignable : jamais « à l’abri »', async () => {
