@@ -81,9 +81,9 @@ const fused = (states = '000011011') =>
   Buffer.concat([Buffer.alloc(64, 7), Buffer.from('dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX', 'latin1'), Buffer.from([1, states.length]), Buffer.from(states, 'latin1'), Buffer.alloc(16, 7)]);
 
 function unpacked(opts: Opts = {}): string {
-  const tag = `${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
-  const dir = join(tmpdir(), `paquet-${tag}${opts.real ? '-unpacked' : ''}`);
-  dirs.push(dir);
+  const parent = mkdtempSync(join(tmpdir(), 'paquet-'));
+  const dir = join(parent, opts.real ? 'paquet-unpacked' : 'paquet');
+  dirs.push(parent);
   mkdirSync(join(dir, 'resources'), { recursive: true });
   writeFileSync(join(dir, 'resources', 'app.asar'), asar());
   if (opts.win) writeFileSync(join(dir, 'Project OS.exe'), opts.real ? fused() : Buffer.alloc(64, 7));
