@@ -2,8 +2,8 @@
  * Situation 33 du mandat D-288 (S33-a, tranche X-F2) sur le produit assemblé : un nouvel agent reprend le dossier **au clavier seul**. Depuis
  * « Mon travail », il retrouve ses décisions à prendre, l'objet bloquant (le prédécesseur en retard d'un jalon) et l'action suivante, puis agit :
  *  - erreur : une décision incomplète ne peut pas être enregistrée ; le motif est la description accessible du bouton ;
- *  - annulation : une saisie quittée par Échap demande « Quitter sans enregistrer ? » ; « Continuer la saisie » la garde, « Abandonner les
- *    modifications » ne l'écrit pas (le cas du refus de droit d'un compte Valideur a été retiré avec le travail en équipe, D-313) ;
+ *  - annulation : une saisie refusée (titre vide) quittée par Échap demande « Quitter sans enregistrer ? » ; « Continuer la saisie » la garde,
+ *    « Abandonner les modifications » ne l'écrit pas ; une saisie juste s'enregistre en quittant (D-478) (le cas du refus de droit d'un compte Valideur a été retiré avec le travail en équipe, D-313) ;
  *  - geste permis : il enregistre la décision complète dont il est le décideur.
  * Chaque contrôle est atteint par Tab (`tabUntilFocused` échoue si un contrôle est hors de l'ordre de tabulation), activé par Entrée ou
  * Espace : aucun clic. Noms accessibles et ordre de tabulation vérifiés ; ce qu'un lecteur d'écran dit réellement n'est pas essayé (aucun
@@ -18,6 +18,7 @@ import { simpleMethod_1_3_0 } from '../../src/core/methods/builtin/simple-1.3.0'
 import { isoToday, launch, sandbox } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 import { rubrique } from './helpers/espaces';
+import { phraseFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -144,19 +145,19 @@ test('S33-a — au clavier seul depuis « Mon travail » : décisions, objet blo
   await expect(enregistrerDecision).toBeDisabled();
   await expect(enregistrerDecision).toHaveAccessibleDescription(/date|Date/);
 
-  // Annulation : une saisie quittée par Échap ; « Continuer la saisie » (focus par défaut) la garde, « Abandonner » ne l'écrit pas.
-  // Le champ est atteint par Tab, puis Fin (Entrée y soumettrait la fiche, qui s'enregistrerait et se fermerait sans changement).
-  await clavier(page, ficheBudget.locator('#item-title'), 'End');
-  await page.keyboard.type(' (révisé)');
-  await expect(page.getByTestId('item-save-state')).toHaveText('Modifications non enregistrées');
+  // Annulation : un titre vidé ne peut pas être enregistré ; Échap le dit ; « Continuer la saisie » (focus par défaut) garde la fiche telle
+  // quelle, « Abandonner » n'écrit rien. Le champ est atteint par Tab, puis tout sélectionné.
+  await clavier(page, ficheBudget.locator('#item-title'), 'Control+a');
+  await page.keyboard.press('Delete');
   await page.keyboard.press('Escape');
   const quitter = page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
   await expect(quitter).toBeVisible();
   await expect(quitter.getByRole('button', { name: 'Continuer la saisie' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(quitter).toBeHidden();
-  await expect(page.getByTestId('item-save-state')).toHaveText('Modifications non enregistrées');
-  await expect(ficheBudget.locator('#item-title')).toHaveValue('Valider le budget (révisé)');
+  await expect(phraseFiche(ficheBudget)).toHaveAttribute('data-save-state', 'blocked');
+  await expect(ficheBudget.locator('#item-title')).toHaveValue('');
+  await expect(ficheBudget.locator('#item-title')).toBeFocused();
 
   // Abandon : Échap rouvre « Quitter sans enregistrer ? » ; « Abandonner les modifications » n'écrit rien.
   await page.keyboard.press('Escape');

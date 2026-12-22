@@ -768,8 +768,8 @@ date, et un bouton **Annuler**. La même marque figure dans la liste « Champs r
 de la rubrique **Assistant IA** du projet. **Annuler** rend la valeur d’avant, par une modification ordinaire elle aussi
 visible à l’historique. Si le champ a été modifié depuis, la marque à côté du champ disparaît, « Annuler » n’est plus
 proposé et rien n’est écrasé. La réponse de l’assistant n’est gardée nulle part ailleurs que dans le champ ; la marque
-ne contient aucune valeur. Limites : **tant que la fiche a des modifications non enregistrées, le remplissage et son
-annulation sont bloqués** — enregistrez d’abord, l’écran le rappelle ; la connexion doit être accordée à l’assistant
+ne contient aucune valeur. Limites : **tant qu’une saisie de la fiche n’est pas enregistrée, le remplissage et son
+annulation sont bloqués** — quittez le champ en cours ou corrigez-le, l’écran le rappelle ; la connexion doit être accordée à l’assistant
 « Projet » (cet accord couvre aussi le champ qui désigne un autre élément, sans case de plus) ; si l’élément désigné
 avant le remplissage a été supprimé depuis, « Annuler » est refusé et rien n’est écrit — choisissez alors la valeur à
 la main ; un champ qui désigne un type d’élément **dont le titre est un nom de personne** (méthode sur mesure : contact,

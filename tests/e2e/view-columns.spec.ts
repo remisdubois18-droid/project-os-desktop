@@ -12,6 +12,7 @@ import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
+import { enregistrerEtFermer } from './helpers/fiche';
 
 async function publishTestMethod(page: Page): Promise<string> {
   const draft = await page.evaluate(async () => {
@@ -97,7 +98,7 @@ test('niveau de risque dans une vue Liste et sur les cartes Kanban : mis à jour
   // Modification de la cotation → niveau mis à jour dans la vue, sans rechargement.
   await list.getByRole('button', { name: 'Retard de livraison du prestataire' }).click();
   await dialog.getByLabel('Impact', { exact: true }).selectOption({ label: 'Critique' });
-  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await enregistrerEtFermer(dialog);
   await expect(dialog).toBeHidden();
   await expect(level('RQ-1')).toHaveText('Critique');
 

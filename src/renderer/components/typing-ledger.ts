@@ -9,6 +9,12 @@
  */
 export type FieldKind = 'text' | 'rich' | 'choice' | 'secret';
 
+/** Où en est la valeur montrée, dit par un écran qui enregistre chaque champ seul ; `unreadable` : date ou nombre à moitié tapé. */
+export type FieldSaving = 'saved' | 'waiting' | 'unreadable';
+
+/** Écrit dans la copie à la place d'une date ou d'un nombre à moitié tapé : la page n'en donne pas le texte. */
+export const INCOMPLETE_INPUT = 'Saisie incomplète : à retaper.';
+
 export interface TrackedField {
   /** Identifiant dans la page (`id`), vide sans lui : un champ redessiné sous le même identifiant reste le même champ. */
   readonly id: string;
@@ -21,6 +27,8 @@ export interface TrackedField {
   present(): boolean;
   /** Choix d'une page qui attend un bouton (« Enregistrer », « Créer »…) : pas un tri ni un filtre. */
   awaitsButton(): boolean;
+  /** Dit par l'écran quand il enregistre chaque champ seul ; `null` : il ne dit rien, le registre juge d'après les frappes et les envois. */
+  saving(): FieldSaving | null;
   /** Valeur telle que la personne la lit ; `null` : rien à garder (bouton radio qui n'est plus choisi). */
   read(): string | null;
 }
@@ -161,7 +169,7 @@ export class TypingLedger {
 
   /** Au moins un champ changé depuis le rang donné : le formulaire ouvert à ce rang a une saisie que ce registre connaît. */
   knows(since: number): boolean {
-    for (const e of this.entries.values()) if (e.touched > since || this.filled(e, since)) return true;
+    for (const e of this.entries.values()) if (e.touched > since || this.filled(e, since) || e.field.saving() === 'unreadable') return true;
     return false;
   }
 
@@ -169,7 +177,22 @@ export class TypingLedger {
   collect(since: number | null): Snapshot[] {
     const out: Snapshot[] = [];
     const live = [...this.entries].filter(([, e]) => e.touched > 0 || (since !== null && this.filled(e, since)));
+    // Champs d'un écran qui enregistre seul : son mot suffit, quelle que soit la valeur de départ (une échéance refusée peut lui être égale).
+    for (const [key, e] of this.entries) {
+      const saving = e.field.saving();
+      // Fenêtre refermée : la personne a enregistré ou abandonné.
+      if (saving === null || saving === 'saved' || e.kept === 'copy' || !e.field.present()) continue;
+      const connected = e.field.connected();
+      if (saving === 'unreadable') {
+        if (connected) out.push({ key, fields: [{ label: e.label, value: INCOMPLETE_INPUT }] });
+        continue;
+      }
+      const value = connected ? e.field.read() : e.last;
+      if (e.touched === 0 || value === null || (!connected && this.replaced(key, e))) continue;
+      out.push({ key, fields: [{ label: e.label, value: e.field.kind === 'secret' ? null : value }] });
+    }
     for (const [key, e] of live) {
+      if (e.field.saving() !== null) continue;
       if (e.touched === 0) {
         const value = e.field.read();
         if (value !== null) out.push({ key, fields: [{ label: e.label, value }] });
@@ -177,9 +200,7 @@ export class TypingLedger {
       }
       this.settleCleared(e);
       const connected = e.field.connected();
-      // Champ redessiné sous le même identifiant et le même nom : la version à l'écran, plus récente, remplace l'ancienne. Un autre nom,
-      // c'est une autre saisie (note d'une autre case de la feuille de temps).
-      if (!connected && e.field.id && live.some(([k, o]) => k !== key && o.field.id === e.field.id && o.label === e.label && o.touched > e.touched)) continue;
+      if (!connected && this.replaced(key, e)) continue;
       const inForm = since !== null && e.touched > since;
       if (e.kept === 'copy' || (e.kept === 'write' && !inForm)) continue;
       if (!inForm && !this.standing(e, connected)) continue;
@@ -195,6 +216,14 @@ export class TypingLedger {
     return out;
   }
 
+  /**
+   * Champ redessiné sous le même identifiant et le même nom : la version à l'écran, plus récente, remplace l'ancienne. Un autre nom, c'est
+   * une autre saisie (note d'une autre case de la feuille de temps).
+   */
+  private replaced(key: object, e: Entry): boolean {
+    return e.field.id !== '' && [...this.entries].some(([k, o]) => k !== key && o.field.id === e.field.id && o.label === e.label && o.touched > e.touched);
+  }
+
   /** Sans formulaire déclaré : la saisie attend-elle encore un geste de la personne ? */
   private standing(e: Entry, connected: boolean): boolean {
     if (e.field.inDialog) return e.field.present();
@@ -204,7 +233,8 @@ export class TypingLedger {
 
   /** La saisie relevée est-elle maintenant enregistrée ou copiée ailleurs ? */
   isKept(key: object): boolean {
-    return this.entries.get(key)?.kept != null;
+    const e = this.entries.get(key);
+    return e !== undefined && (e.kept !== null || e.field.saving() === 'saved');
   }
 
   isConnected(key: object): boolean {
