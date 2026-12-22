@@ -8,13 +8,13 @@
  * Limite écrite : cette dernière lecture, et l'écriture qui suit, sont synchrones. Un serveur qui se coupe à cet instant précis fait
  * attendre la partie locale jusqu'à ce que le système abandonne.
  */
-import { closeSync, constants, fstatSync, openSync, readdirSync, readSync } from 'node:fs';
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { PROJECT_FOLDER_CAUSES, PROJECT_FOLDER_DIRS, PROJECT_FOLDER_MARKER, PROJECT_FOLDER_MARKER_MAX_BYTES, parseProjectFolderMarker, type MarkerReading, type ProjectFolderCause } from '../../../core/contracts/project-folder';
 import type { FolderBackup, FolderBackupReport, FolderRemovalReport, ProjectFilePlace, ProjectFilesDir, ProjectFolderAccess } from '../../workspace/project-folders';
 import type { WorkspaceSession } from '../../workspace/session';
-import { collectBackup } from './backup';
+import { settledBackup } from './backup';
 import { locationOf, type LocationGate } from './location';
 import { codeOf, isAbsent } from './marker';
 import { freeName, nameKey } from './names';
@@ -162,6 +162,8 @@ export class FolderAccess implements ProjectFolderAccess {
     try {
       const reading = readMarkerSync(row.folder);
       cause = reading === null ? 'noMarker' : markerCause(reading, this.expected(row));
+      const dirs = [PROJECT_FOLDER_DIRS.documents, PROJECT_FOLDER_DIRS.minutes, PROJECT_FOLDER_DIRS.attachments];
+      if (cause === null && dirs.some((dir) => lstatSync(join(row.folder, dir), { throwIfNoEntry: false })?.isDirectory() === false)) cause = 'linkedDir';
     } catch (e) {
       cause = ['EACCES', 'EPERM'].includes(codeOf(e)) ? 'noAccess' : 'location';
     }
@@ -186,6 +188,8 @@ export class FolderAccess implements ProjectFolderAccess {
     this.requireWritable(projectId);
     const row = this.row(projectId)!;
     const root = join(row.folder, PROJECT_FOLDER_DIRS[dir]);
+    // Sous-dossier effacé dans l'Explorateur : recréé, vide. Un lien y a déjà été refusé.
+    mkdirSync(root, { recursive: true });
     const taken = new Set([
       ...readdirSync(root).map(nameKey),
       // Un fichier suivi mais absent (renommé dans l'Explorateur) garde son nom : il peut revenir.
@@ -213,7 +217,18 @@ export class FolderAccess implements ProjectFolderAccess {
   /* ------------------------------------------------------------------ Sauvegarde et effacement */
 
   backup(): Promise<FolderBackup> | null {
-    return this.rows().length === 0 ? null : collectBackup(this);
+    return this.rows().length === 0 ? null : settledBackup(this);
+  }
+
+  /** Dossier, fichiers suivis et versions de chaque projet qui a son dossier, d'après la base seule : change dès que l'un d'eux change. */
+  backupMarks(): Map<string, string> {
+    return new Map(
+      this.rows().map((row) => {
+        const files = this.s.db.all('SELECT rel, dir, file_name FROM project_folder_files WHERE project_id = ? ORDER BY rel', row.project_id);
+        const versions = this.s.db.all('SELECT v.id FROM document_versions v JOIN document_details d ON d.document_id = v.document_id WHERE d.project_id = ? ORDER BY v.id', row.project_id);
+        return [row.project_id, JSON.stringify([row.folder_id, row.folder, files, versions])];
+      }),
+    );
   }
 
   backupDone(projects: readonly FolderBackupReport[]): void {

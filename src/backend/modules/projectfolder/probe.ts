@@ -3,7 +3,7 @@ import { readdir, stat, unlink, writeFile } from 'node:fs/promises';
 import { relative } from 'node:path';
 import type { MarkerReading, ProjectFolderCause, ProjectFolderMarker } from '../../../core/contracts/project-folder';
 import { locationOf, type LocationGate } from './location';
-import { codeOf, ensureDir, isAbsent, readMarker, temporaryIn } from './marker';
+import { codeOf, ensureDir, hasLinkedDir, isAbsent, readMarker, temporaryIn } from './marker';
 import { SHARED_FOLDER_RULES } from './shared-folder-rules';
 
 /** Point d'injection des essais (emplacement muet, plateforme) ; le produit ne le change jamais. */
@@ -99,7 +99,13 @@ export async function probeProjectFolder(
       // Le dossier du projet est lui-même le point de montage, et il est vide : le disque n'est pas là.
       if (reading === null) return relative(locationOf(real), real) === '' && (await locationAbsent(locationOf(real))) ? 'location' : 'noMarker';
       const wrong = markerCause(reading, expected);
-      if (wrong !== null || !write || expired()) return wrong;
+      if (wrong !== null) return wrong;
+      try {
+        if (await hasLinkedDir(folder)) return 'linkedDir';
+      } catch (e) {
+        return isDenied(e) ? 'noAccess' : 'location';
+      }
+      if (!write || expired()) return null;
       return writeRefusal(folder);
     },
     { timeoutMs: SHARED_FOLDER_RULES.probeMs, own },

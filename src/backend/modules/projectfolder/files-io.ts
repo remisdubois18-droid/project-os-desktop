@@ -9,7 +9,7 @@ import { dirname } from 'node:path';
 import { isTransientFsError } from '../../../core/backup/errors';
 import { PROJECT_FOLDER_CAUSES } from '../../../core/contracts/project-folder';
 import { PosError } from '../../../core/contracts/errors';
-import { codeOf, isAbsent } from './marker';
+import { codeOf, dirsTo, isAbsent, lstatOrNull } from './marker';
 import { SHARED_FOLDER_RULES } from './shared-folder-rules';
 
 const CHUNK = 1024 * 1024;
@@ -77,6 +77,14 @@ async function readThrough(path: string, use: (chunk: Buffer) => Promise<void>):
     return { size, sha256: hash.digest('hex'), mtime: new Date(Number(st.mtimeMs)), stamp: stampOf(st) };
   } finally {
     await file.close().catch(() => undefined);
+  }
+}
+
+/** Refuse d'atteindre `name`, dans le sous-dossier `root` d'un dossier de projet, à travers un lien ou une jonction. */
+export async function requirePlain(root: string, name: string): Promise<void> {
+  for (const at of dirsTo(root, name)) {
+    const st = await within(lstatOrNull(at));
+    if (st !== null && !st.isDirectory()) throw new PosError('VALIDATION', PROJECT_FOLDER_CAUSES.linkedDir.message, { cause: 'linkedDir', path: at });
   }
 }
 
