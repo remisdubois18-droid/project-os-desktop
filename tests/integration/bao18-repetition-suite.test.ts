@@ -10,12 +10,10 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { readButtonContext, type RunCall } from '../../src/renderer/features/projects/views/automation-run';
-import { runStatusRepeat, undoStatusRepeat, type StatusRepeatRights } from '../../src/renderer/features/projects/status-repeat/status-repeat-run';
+import { runStatusRepeat, undoStatusRepeat } from '../../src/renderer/features/projects/status-repeat/status-repeat-run';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const RULE = { unit: 'month', every: 1, anchorDay: 10 } as const;
-const RIGHTS: StatusRepeatRights = { readLabels: true, readChecklist: true, attachLabels: true, addEntries: true, addLists: true, placeCard: true, reorder: true, create: true, press: true };
-const READ = { labels: true, done: true, templates: false };
 let env: TestEnv;
 afterEach(() => env?.cleanup());
 const callOf = (app: BackendApp): RunCall => (m, p) => (app.call as (m: string, p: unknown) => Promise<unknown>)(m, p);
@@ -60,7 +58,7 @@ const toDone = async (app: BackendApp, id: string) => {
 };
 
 const advance = async (app: BackendApp, projectId: string, def: MethodDefinition, item: Item, series: string, station = 'poste-A') =>
-  runStatusRepeat(callOf(app), { ctx: await readButtonContext(callOf(app), { projectId, viewKey: 'kanban', def, me: 'Moi', read: READ }), item: await app.call('items.get', { id: item.id }), series, rule: RULE, today: '2026-03-10', station, rights: RIGHTS });
+  runStatusRepeat(callOf(app), { ctx: await readButtonContext(callOf(app), { projectId, viewKey: 'kanban', def, me: 'Moi' }), item: await app.call('items.get', { id: item.id }), series, rule: RULE, today: '2026-03-10', station });
 
 describe('BAO-18 A : action suivante d’une action à statuts', () => {
   it('l’action terminée reste telle quelle ; l’action suivante est neuve, au statut de départ ; l’avancement compte +1 élément et +1 terminé', async () => {
@@ -111,7 +109,7 @@ describe('BAO-18 A : action suivante d’une action à statuts', () => {
     const { app, projectId, action, series, def } = await setup();
     await toDone(app, action.id);
     const r = await advance(app, projectId, def, action, series);
-    const undo = async () => undoStatusRepeat(callOf(app), { projectId, run: r.run!, nextId: r.next!.id, nextRev: r.nextRev, state: await app.call('automation.list', { projectId }), rights: { trash: true, press: true } });
+    const undo = async () => undoStatusRepeat(callOf(app), { projectId, run: r.run!, nextId: r.next!.id, nextRev: r.nextRev, state: await app.call('automation.list', { projectId }) });
     // L'action suivante change : « Annuler » la laisse en place et ne touche pas la série.
     const n = await app.call('items.get', { id: r.next!.id });
     await app.call('items.update', { id: n.id, rev: n.rev, title: 'Relevé de mars' });
@@ -120,21 +118,11 @@ describe('BAO-18 A : action suivante d’une action à statuts', () => {
     expect((await app.call('automation.list', { projectId })).dueRepeats[0]!.cardId).toBe(n.id);
     const fresh = await app.call('items.get', { id: n.id });
     // Avec la version actuelle (comme juste après la création, sans changement depuis) : l'action va à la corbeille.
-    expect((await undoStatusRepeat(callOf(app), { projectId, run: r.run!, nextId: n.id, nextRev: fresh.rev, state: await app.call('automation.list', { projectId }), rights: { trash: true, press: true } })).ok).toBe(true);
+    expect((await undoStatusRepeat(callOf(app), { projectId, run: r.run!, nextId: n.id, nextRev: fresh.rev, state: await app.call('automation.list', { projectId }) })).ok).toBe(true);
     expect((await app.call('items.get', { id: n.id })).deletedAt).not.toBeNull();
     const st = await app.call('automation.list', { projectId });
     expect(st.dueRepeats[0]!.cardId).toBe(action.id);
     expect(st.runs[0]!.status).toBe('undone');
     expect((await app.call('items.get', { id: action.id })).state).toBe('fait');
-  });
-
-  it('« Annuler » sans le droit de mettre à la corbeille : rien n’est écrit', async () => {
-    const { app, projectId, action, series, def } = await setup();
-    await toDone(app, action.id);
-    const r = await advance(app, projectId, def, action, series);
-    const out = await undoStatusRepeat(callOf(app), { projectId, run: r.run!, nextId: r.next!.id, nextRev: r.nextRev, state: await app.call('automation.list', { projectId }), rights: { trash: false, press: true } });
-    expect(out.ok).toBe(false);
-    expect((await app.call('items.get', { id: r.next!.id })).deletedAt).toBeNull();
-    expect((await app.call('automation.list', { projectId })).runs[0]!.status).toBe('done');
   });
 });

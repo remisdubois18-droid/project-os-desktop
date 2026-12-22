@@ -23,7 +23,6 @@ let team: unknown = null;
 let approvers: unknown = [];
 let reportedLinks: unknown = [];
 let failing: string | null = null;
-let budgetRights: unknown = { report: true, unlink: true, remove: true, envelope: true };
 const calls: string[] = [];
 vi.mock('../../src/renderer/api/client', async (orig) => ({
   ...(await orig<object>()),
@@ -43,9 +42,8 @@ vi.mock('../../src/renderer/api/hooks', async (orig) => ({
     if (src.includes('loadDependencyLinks')) return q(deps);
     if (src.includes('loadApproverLinks')) return q(approvers);
     if (src.includes('loadReportedLinks')) return q(reportedLinks);
-    if (src.includes('loadBudgetReportRights')) return q(budgetRights);
     if (src.includes('loadTeamCalendar')) return q(team);
-    if (src.includes('readScreenScope')) return q({ of: () => ({ ok: false }) });
+    if (src.includes('loadDueDays')) return q({ of: () => ({ ok: false }) });
     return q(undefined);
   },
 }));
@@ -90,7 +88,6 @@ function ready() {
   deps = DEPS;
   team = TEAM;
   approvers = RACI;
-  budgetRights = { report: true, unlink: true, remove: true, envelope: true };
   reportedLinks = [];
   failing = null;
 }
@@ -130,12 +127,7 @@ describe('vue côte à côte', () => {
     expect(text(cell(html, 'fin', 'C3'))).toBe('20/10/2031 aujourd’hui ; après l’option : non calculée.');
   });
 
-  it('matrice RACI non lue : dit, sans nom ; éléments concernés non lus : aucune comparaison', () => {
-    ready();
-    approvers = null;
-    const unread = render(['c1', 'c2']);
-    expect(text(cell(unread, 'approuve', 'C1'))).toBe('Matrice RACI non lue pour votre compte.');
-    expect(text(cell(unread, 'manque', 'C1'))).toBe(S.MISSING_TEXT.approver_unread);
+  it('éléments concernés non lus : aucune comparaison', () => {
     ready();
     const html = render(['c1', 'c2'], rows, null);
     expect(html).toContain(S.COMPARE_LINKS_UNREAD);
@@ -155,7 +147,7 @@ describe('vue côte à côte', () => {
   });
 });
 
-describe('report déjà posé, dépendances non lues', () => {
+describe('report déjà posé, dépendances non lues (lecture en échec)', () => {
   it('option déjà reportée (traces) : planning et budget ne sont pas recalculés, c’est dit', () => {
     ready();
     reportedLinks = [link('t1', 'c1', 'a1', 'changes.reported')];
@@ -164,10 +156,12 @@ describe('report déjà posé, dépendances non lues', () => {
     expect(text(cell(html, 'fin', 'C1'))).toBe('—');
     expect(text(cell(html, 'budget', 'C2'))).toContain('ligne nouvelle');
   });
-  it('dépendances non lues : la phrase de l’aperçu seul est dite', () => {
+  it('dépendances non lues : le bandeau d’erreur, aucune comparaison', () => {
     ready();
-    deps = null;
-    expect(render(['c1', 'c2'])).toContain(S.REPORT_DEPS_UNREAD);
+    failing = 'loadDependencyLinks';
+    const html = render(['c1', 'c2']);
+    expect(text(html)).toContain('Lecture impossible : le fichier du projet est verrouillé.');
+    expect(html).not.toContain('data-changes="options-comparaison"');
   });
 });
 
@@ -196,7 +190,7 @@ describe('décision lue de la transition existante', () => {
   });
 });
 
-describe('relance 1 : projet non modifiable, lecture en échec, lectures en cours, enveloppe sans droit', () => {
+describe('relance 1 : projet non modifiable, lecture en échec, lectures en cours', () => {
   it('projet non modifiable : aucune invitation à décider, la phrase le dit', () => {
     ready();
     const html = renderToStaticMarkup(
@@ -242,11 +236,6 @@ describe('relance 1 : projet non modifiable, lecture en échec, lectures en cour
     reportedLinks = undefined;
     expect(render(['c1', 'c2'])).not.toContain('data-changes="options-comparaison"');
   });
-  it('enveloppe sans droit : dite « pour votre compte »', () => {
-    ready();
-    budgetRights = { report: true, unlink: true, remove: true, envelope: false };
-    expect(text(cell(render(['c1', 'c2']), 'ecart', 'C2'))).toContain(S.ENVELOPE_NO_RIGHT_OPTION);
-  });
 });
 
 describe('exemple recommandé (relance 1, R1)', () => {
@@ -287,7 +276,6 @@ describe('lecture seule tant qu’aucune option n’est choisie', () => {
     expect(start).toBeGreaterThan(0);
     const section = sectionSource.slice(start);
     expect(section).not.toMatch(/\bcall\(|rcall|applyReport|undoReport|items\.(update|create|transition|delete)|links\.(create|delete)|projects\.update/);
-    // V1 locale sans droits (D-428) : la lecture des liens d'approbation est une simple lecture.
     expect(String(R.loadApproverLinks)).toContain('links.list');
   });
 });

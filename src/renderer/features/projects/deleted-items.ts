@@ -4,16 +4,14 @@
  * lit aussi les autres projets). Aucune méthode, aucun contrat : la lecture est celle d'A4.
  *
  * Règles (choix de forme 2, 3 et 5 de la fiche) :
- * - le droit se lit **sans trace** avant l'appel (`readProjectRights`) : droit non acquis pour tout le projet, aucune lecture,
- *   donc aucun refus inscrit au Journal ;
  * - une copie partielle ne reçoit jamais d'élément supprimé : aucune lecture ;
- * - toute erreur (refus d'une lecture que l'aperçu des droits disait permise, identifiant hostile rejeté à la validation)
- *   donne `[]`, jamais une exception ni une bannière : l'appelant garde son texte comme aujourd'hui ;
+ * - toute erreur (lecture en échec, identifiant hostile rejeté à la validation) donne `[]`,
+ *   jamais une exception ni une bannière : l'appelant garde son texte comme aujourd'hui ;
  * - un résultat dépassé (lecture plus récente, écran quitté) est ignoré (`loadGenerations`).
  */
 import type { Item, Project } from '../../../core/contracts/entities';
 import { call } from '../../api/client';
-import { loadGenerations, readProjectRights } from '../../components/permissions';
+import { loadGenerations } from '../../api/load-generations';
 import { isCopy } from './copy-text';
 
 /** Les éléments supprimés d'une liste. */
@@ -28,7 +26,7 @@ export function withDeleted(living: readonly Item[], deleted: readonly Item[], p
 }
 
 export interface DeletedItemsLoader {
-  /** Éléments supprimés du projet (ou seulement ceux de `ids`) ; `[]` sans appel si la lecture n'est pas permise. */
+  /** Éléments supprimés du projet (ou seulement ceux de `ids`) ; `[]` sans appel pour une copie. */
   load(project: Pick<Project, 'id'> & { copy?: true | undefined }, ids?: string[]): Promise<Item[]>;
   /** Écran quitté : toute lecture en cours rend `[]`. */
   cancel(): void;
@@ -43,10 +41,6 @@ export function createDeletedItemsLoader(): DeletedItemsLoader {
       if (isCopy(project)) return [];
       const isLatest = generations.start();
       try {
-        const rights = await readProjectRights(['items.list'], isLatest);
-        const can = await rights.forProject(project.id);
-        rights.ensureCurrent();
-        if (!can('items.list')) return [];
         const items = await call('items.list', { projectId: project.id, includeDeleted: true, ...(ids ? { ids } : {}) });
         return isLatest() ? deletedOnly(items).filter((i) => i.projectId === project.id) : [];
       } catch {

@@ -7,6 +7,9 @@ import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { cardfilesMigrations } from './migrations';
 import { CardFileService } from './service';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
+import { attachmentReadPath } from '../../workspace/integrity';
+import { whenFolderReady } from '../../workspace/project-folders';
+import type { Db } from '../../db/sqlite';
 
 function createCardFileHandlers(ctx: ModuleContext): Handlers<keyof CardFileApi & string> {
   // Le service est gardé en cache par session ; `attachDeps` pose le canal contenus (magasin de l'espace + appel capturable).
@@ -23,12 +26,18 @@ function createCardFileHandlers(ctx: ModuleContext): Handlers<keyof CardFileApi 
   };
 }
 
+/** Projet d'un appel : par la carte, ou par la pièce jointe désignée. */
+const projectOfCall = (db: Db, { itemId, id }: Record<string, unknown>): string | undefined => {
+  if (typeof itemId === 'string') return db.get<{ id: string }>('SELECT project_id AS id FROM items WHERE id = ?', itemId)?.id;
+  return typeof id === 'string' ? db.get<{ id: string }>('SELECT project_id AS id FROM card_files WHERE id = ?', id)?.id : undefined;
+};
+
 export const cardfilesModule: BackendModule = {
   id: 'cardfiles',
   /** Suppression définitive (D-326) : pièces jointes d'un élément effacé, et leurs fichiers. */
   purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'card_files', 'item_id', itemIds, { fileColumns: ['relative_path'], sha256Columns: ['sha256'] })),
   migrations: cardfilesMigrations,
-  createHandlers: createCardFileHandlers,
+  createHandlers: (ctx) => whenFolderReady(() => ctx.app.currentSession, projectOfCall, createCardFileHandlers(ctx)),
   /**
    * Réplication : `card_files` est répliquée, de portée projet (colonne `project_id`) ; `cardfile.add` est capturée en forme
    * `fileRef` (la forme `sourcePath`, non captée, dépose le contenu au magasin puis appelle la même méthode par
@@ -37,7 +46,7 @@ export const cardfilesModule: BackendModule = {
    */
   replication: {
     replicatedTables: ['card_files'],
-    managedFiles: [{ table: 'card_files', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id' }],
+    managedFiles: [{ table: 'card_files', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id', locate: (session, rel) => attachmentReadPath(session.db, session.info.directory, rel) }],
   },
   tableScopes: { card_files: { kind: 'project', project: { column: 'project_id' } } },
   /**

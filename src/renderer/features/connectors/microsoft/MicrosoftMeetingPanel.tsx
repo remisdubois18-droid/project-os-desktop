@@ -22,7 +22,7 @@ import { useMinutesPhrases } from '../../../components/send-by-mail/PhraseSettin
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../../components/ui';
 import { plural } from '../../../components/text';
 import type { MeetingPanelContext } from '../../types';
-import { useRun } from './shared';
+import { useRunner } from '../../../components/use-runner';
 
 type M365MinutesFormat = (typeof M365_MINUTES_FORMATS)[number];
 
@@ -45,7 +45,7 @@ function Invite({ ctx, account }: { ctx: MeetingPanelContext; account: M365Accou
   const [preview, setPreview] = useState<M365InvitePreview | null>(null);
   const [consent, setConsent] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [busy, error, run] = useRun();
+  const { busy, error, run } = useRunner();
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const input = {
     id: account.id,
@@ -158,7 +158,7 @@ function Mail({ ctx, account }: { ctx: MeetingPanelContext; account: M365Account
   const [preview, setPreview] = useState<M365MailPreview | null>(null);
   const [consent, setConsent] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [busy, error, run] = useRun();
+  const { busy, error, run } = useRunner();
   const version = picked === null ? latest : picked === 0 ? null : picked;
   // Phrase type de BAO-9 (relance D-264/D-265, R-1 ; Q6 : la même que la messagerie du projet), modifiable ; sans pièce
   // jointe (« Ne rien joindre »), la variante qui n'en parle pas. Le texte la suit tant que la personne n'y a pas touché.

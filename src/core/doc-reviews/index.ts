@@ -17,7 +17,7 @@
  */
 import { formatDateFr, isIsoDate } from '../domain/dates';
 import { absencePeriodText, shortDay } from '../domain/role-absence';
-import { plural as accord } from '../domain/text';
+import { plural } from '../domain/text';
 import { sameName } from '../domain/workcal-resolve';
 
 /** Mots du visa (réponse à la Q5), sur le modèle des décisions de jalon, **sans dérogation**. */
@@ -208,8 +208,6 @@ export interface CircuitSummary {
   text: string;
 }
 
-const plural = (n: number, one: string, many: string): string => `${n} ${n > 1 ? many : one}`;
-
 /** État d'un circuit : un décompte, **jamais une décision** (rien n'est « validé » par le logiciel). */
 export function circuitSummary(state: CircuitState, reviewers: readonly { verdict: VisaVerdict | null }[]): CircuitSummary {
   const total = reviewers.length;
@@ -306,7 +304,7 @@ export interface VisaStanding {
 export const STANDING_ENTRIES_MAX = 50;
 
 /** « rôle » ou « rôles », sans le nombre (jamais « (s) »). */
-export const roleWord = (n: number): string => accord(n, 'rôle', 'rôles').replace(/^\d+ /, '');
+export const roleWord = (n: number): string => plural(n, 'rôle', 'rôles').replace(/^\d+ /, '');
 const quoted = (labels: readonly string[]): string => labels.map((l) => `« ${l} »`).join(', ');
 
 /** « par délégation de Marie Martin (« Responsable du budget »), absence du 10/12 au 20/12 » (textes neutres, sans genre). */

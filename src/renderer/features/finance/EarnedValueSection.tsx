@@ -2,14 +2,11 @@
  * BAO-24, étape 2b (D-274 ; UC-18) — section « Valeur acquise » de l'onglet Budget : les chiffres de `finance.earnedValue`
  * à la date du jour (celle que le serveur lit ; aucun champ de choix), tels que le serveur les rend. Rien n'est écrit.
  *
- * Règle des fuites (D-267 ; l'écran montre des coûts de personnes) :
- * - V1 locale sans comptes ni droits (D-428) : la section est toujours lue, par `call` ;
- * - les chiffres ne sont rendus que si `status === 'shown'` et que `peopleReason` vaut `counted`, `no_rate` ou `no_load` ;
- *   `partial_read`, `not_configured`, `unavailable` et `shown` avec `peopleReason: 'no_right'` : la phrase de `message`, seule
- *   (ni chiffre, ni « — », ni devise, ni tableau, ni graphique, ni note, ni date) ; tout autre contenu : rien ;
+ * - Les chiffres ne sont rendus que si `status === 'shown'` et que `peopleReason` vaut `counted`, `no_rate` ou `no_load` ;
+ *   `not_configured` et `unavailable` : la phrase de `message`, seule ; tout autre contenu : rien ;
  * - `useQuery` garde les données précédentes quand une relecture échoue : aucun chiffre n'est rendu si `error` est posé, si la
  *   réponse est vide, ou si les données sont celles d'un autre projet ; la section
- *   relit à tout avis (avis de droits et d'espace compris). Le texte d'une erreur n'est jamais montré.
+ *   relit à tout avis. Le texte d'une erreur n'est jamais montré.
  *
  * Règle CH-12 : aucun calcul ici. Montants par `OutlookAmount` (BAO-8), indices par `formatIndex` (noyau), date par
  * `formatDateFr`, phrases, explications et notes du serveur montrées telles quelles, graphique par l'enveloppe commune
@@ -31,14 +28,14 @@ const METHOD = 'finance.earnedValue';
 /** Phrase fixe d'une relecture en échec (côté écran) : ne dit ni la cause ni le texte de l'erreur. */
 export const EARNED_VALUE_FAILED = 'Valeur acquise non lue : sa lecture a échoué. Rouvrez l’onglet Budget pour la relire.';
 
-/** Ce que la section a lu : pour quel projet, sous quel droit, et la réponse (absente sans le droit ou si la lecture s'est abstenue). */
+/** Ce que la section a lu : pour quel projet, et la réponse. */
 export interface EarnedValueLoad {
   projectId: string;
-  summary: EarnedValueSummary | null;
+  summary: EarnedValueSummary;
 }
 
 export interface EarnedValueDeps {
-  read: (method: typeof METHOD, params: { projectId: string }) => Promise<EarnedValueSummary | null>;
+  read: (method: typeof METHOD, params: { projectId: string }) => Promise<EarnedValueSummary>;
 }
 
 const DEPS: EarnedValueDeps = { read: (method, params) => call(method, params) };
@@ -52,7 +49,7 @@ type Shown = { kind: 'none' } | { kind: 'failed' } | { kind: 'message'; state: s
 
 const NONE: Shown = { kind: 'none' };
 const WITH_FIGURES: readonly unknown[] = ['counted', 'no_rate', 'no_load'];
-const MESSAGE_ONLY: readonly unknown[] = ['partial_read', 'not_configured', 'unavailable'];
+const MESSAGE_ONLY: readonly unknown[] = ['not_configured', 'unavailable'];
 
 /** Décision d'affichage, en un seul endroit : rien, la phrase d'échec, la phrase d'un état, ou les chiffres. */
 function decide(state: Pick<QueryState<EarnedValueLoad>, 'data' | 'error'>, projectId: string): Shown {
@@ -62,8 +59,7 @@ function decide(state: Pick<QueryState<EarnedValueLoad>, 'data' | 'error'>, proj
   const s = d.summary;
   if (!s) return NONE;
   if (s.status === 'shown' && WITH_FIGURES.includes(s.peopleReason)) return { kind: 'figures', summary: s };
-  const state_ = s.status === 'shown' && s.peopleReason === 'no_right' ? 'no_right' : MESSAGE_ONLY.includes(s.status) ? s.status : null;
-  return state_ && typeof s.message === 'string' && s.message !== '' ? { kind: 'message', state: state_, message: s.message } : NONE;
+  return MESSAGE_ONLY.includes(s.status) && s.message ? { kind: 'message', state: s.status, message: s.message } : NONE;
 }
 
 /**
@@ -225,7 +221,7 @@ export function EarnedValueView({ projectId, state }: { projectId: string; state
 }
 
 export function EarnedValueSection({ projectId }: { projectId: string }) {
-  // Aucun filtre d'avis : toute écriture validée relit le droit puis la valeur (avis de droits et d'espace compris).
+  // Aucun filtre d'avis : toute écriture validée relit la valeur.
   const q = useQuery(() => loadEarnedValue(projectId), [projectId]);
   return <EarnedValueView projectId={projectId} state={q} />;
 }

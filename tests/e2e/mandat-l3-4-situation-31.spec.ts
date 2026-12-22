@@ -151,7 +151,7 @@ test('situation 31, panne : la pièce cochée est supprimée avant l’enregistr
   const gone = form.locator('[data-piece-gone]');
   await expect(gone).toHaveCount(1);
   await expect(gone).toContainText('Plan de déploiement');
-  await expect(gone).toContainText('n’est plus un document que votre compte lit dans ce projet');
+  await expect(gone).toContainText('n’est plus dans les documents de ce projet');
   await shot(page, 'mandat-l3-4-03-piece-disparue', { hideNotifications: true });
   // Un clic décoche : la case quitte la liste (elle n'est plus choisie), d'où un clic plutôt que `uncheck` qui relit son état.
   await gone.getByRole('checkbox').click();

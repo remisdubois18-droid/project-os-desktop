@@ -116,12 +116,13 @@ Journal du 22/12/2026 (heure universelle), un fil du projet par chantier :
 | `cle-secours` | session_01FeHsbjdKd4WgjiUQSDHwrp | 18 h 53 | 4b29c8982 |
 | `etat-depose` | un fil | 20 h 01 | 9dd5e1af2 |
 | `restes-securite`, `documents-types` | un fil chacun | 20 h 03 | 0633c681a |
+| `partage-coupe` | un fil | 20 h 20 | c8f3b2d6c |
 
 Résultat de la vérification (demande 181, `VERIFICATION.md`) : 120 lignes contrôlées, 82 réglées, 27 en partie, 1 non réglée
 (STU-04), 8 écartées par décision, 2 confiées ailleurs. Défauts trouvés V-01 à V-23, répartis entre `corrections-verification`
 (V-01 à 03, 09), `corrections-donnees` et `corrections-ecrans`. Les restes sans chantier ont le leur depuis le 22/12 au soir :
 `restes-securite` et `documents-types`. Reste l'ancien titre encore nommé quand on supprime une fiche aussitôt après l'avoir renommée (demande 185,
-confié à `qualite-code-2`). Relevé par la demande 184 et confié à `corrections-donnees` : sur un poste dont l'espace a été
+réglé par la demande 188). Relevé par la demande 184 et confié à `corrections-donnees` : sur un poste dont l'espace a été
 repris, « Sauvegarder » dit un échec alors que l'archive est bonne, et le réglage de la sauvegarde programmée change avant le refus. À refaire aussi à la clôture, une fois l'apparence
 intégrée : les captures du guide (elles montrent encore l'ancienne barre du haut).
 
@@ -136,9 +137,10 @@ Tranches de la section 10 de l'étude, dans l'ordre prévu :
 | `essai-dossier-partage` | Essai automatique sur un vrai partage Windows, sans le poste du propriétaire | Rien | Opus 5.6, moyen |
 | `cle-secours` | Clé de secours à imprimer, pour l'Espace de travail d'abord (8, FDP-11) | `corrections-verification` intégré (même fichier de clé) | Opus 5.6, élevé |
 | `etat-depose` | Clé du projet, état déposé, dépôt automatique, « tenu par » (4, 5), en deux demandes | `dossiers-projet-1` étape B et `cle-secours` dans `main` (l'étape C ne touche pas les mêmes fichiers) | Opus 5.6, élevé |
+| `partage-coupe` | Un dossier partagé qui ne répond plus ne bloque plus l'application (défauts de la demande 194) | `dossiers-projet-1` étape C et demande 194 dans `main` | Opus 5.6, élevé |
 | `sauvegarde-ensemble` | Sauvegarde et restauration de l'ensemble, dernière copie jamais retirée (7) | `dossiers-projet-1` étape C dans `main` | Opus 5.6, élevé |
-| `magasin-chiffre` | Anciennes versions chiffrées et gardées une fois (9) | `etat-depose` pour la clé | Opus 5.6, élevé |
-| `reprise-projet` | Reprendre un projet depuis son dossier (6) | `etat-depose` | Opus 5.6, élevé |
+| `magasin-chiffre` | Anciennes versions chiffrées et gardées une fois (9) | `etat-depose` pour la clé, `partage-coupe` et `sauvegarde-ensemble` | Opus 5.6, élevé |
+| `reprise-projet` | Reprendre un projet depuis son dossier (6), mot de passe d'un projet | `etat-depose`, demandes A et B | Opus 5.6, élevé |
 | `mots-messages`, seconde demande | « Espace de travail », « volets », nom de l'export (1) ; puis guide, RGPD et exploitation (10) | Tout ce qui précède | Opus 5.6, moyen |
 
 Puis l'essai avec le propriétaire, sur un de ses projets et son lecteur réseau (question 8). Fils ouverts le 22/12/2026 à 18 h 02
@@ -237,11 +239,14 @@ ensemble sur une branche d'intégration, vérifiée par GitHub avant fusion) :
 | n° 185 | Défauts d'écran et de parcours de la vérification (V-05, 06, 10, 12, 14 à 22) | Fusionnée le 22/12 par la demande 182 (059e039fa), code relu en entier par la coordination. Non essayé sur un vrai Windows | aucune |
 | n° 185, suite | Deux refus du passage Windows 51112944383 : phrases du convertisseur absent, fichiers tenus relus application fermée | Fusionnée le 22/12 par la demande 189 (011d4f985), relue ; à confirmer par le prochain passage Windows | aucune |
 | n° 187 | Données et sauvegardes (V-04, 07, 08, 11, 13, essais de V-22, suite de V-09) | Fusionnée le 22/12 par la demande 189 (011d4f985), code relu en entier par la coordination. Non essayé sur un vrai Windows ni sur un vrai partage réseau | D-487 |
-| n° 190 | Suite de V-01 : anciennes notes de réunion que rien ne peut reprendre, montrées, copiées ou supprimées une à une par la personne | Assemblée le 22/12, code relu en entier par la coordination. Non essayé sur un vrai Windows | D-486 (choix de la coordination, que le propriétaire peut changer) |
+| n° 190 | Suite de V-01 : anciennes notes de réunion que rien ne peut reprendre, montrées, copiées ou supprimées une à une par la personne | Fusionnée le 22/12 par la demande 193 (17927aeaa), code relu en entier par la coordination. Non essayé sur un vrai Windows | D-486 (choix de la coordination, que le propriétaire peut changer) |
 | n° 186, étape A | Dossier propre à un projet : contrat, fiche d'identité, états, choix et reprise du dossier, sans écran | Fusionnée le 22/12 par la demande 189 (011d4f985), code relu en entier, contrat accepté ; l'étape B continue sur la même demande | D-485 |
-| n° 186, étape B | Documents d'un projet dans son dossier : déplacement contrôlé, retour, carte « Dossier du projet », sauvegarde, effacement ; dossiers acceptés sur le poste seulement | Assemblée le 22/12, code relu en entier, cinq corrections demandées puis relues. Non essayé sur un vrai Windows. L'étape C (pièces jointes, comptes rendus) continue | D-485 |
-| n° 191 | Apparence et cohérence visuelle (DSA-06, 07, 13, 18, 19, 21, 22 ; ERG-13, 21 ; NOV-20 ; STU-19 ; RCI-12) | Assemblée le 22/12, code et captures avant et après relus par la coordination. Non essayé sur un vrai Windows | D-488 |
-| n° 192 | Clé de secours à imprimer (FDP-11) | Assemblée le 22/12, chiffrement et code relus par la coordination, après deux relectures d'un relecteur distinct. Ni vraie imprimante ni vrai Windows | D-489 |
+| n° 186, étape B | Documents d'un projet dans son dossier : déplacement contrôlé, retour, carte « Dossier du projet », sauvegarde, effacement ; dossiers acceptés sur le poste seulement | Fusionnée le 22/12 par la demande 193 (17927aeaa), code relu en entier, cinq corrections demandées puis relues. Non essayé sur un vrai Windows. | D-485 |
+| n° 186, étape C | Pièces jointes des cartes et des réunions, comptes rendus validés, lisibles dans le dossier du projet | Assemblée le 22/12, code relu en entier, trois corrections demandées puis relues (notes de réunion jamais retenues par un dossier muet). Non essayé sur un vrai Windows | D-485 |
+| n° 191 | Apparence et cohérence visuelle (DSA-06, 07, 13, 18, 19, 21, 22 ; ERG-13, 21 ; NOV-20 ; STU-19 ; RCI-12) | Fusionnée le 22/12 par la demande 193 (17927aeaa), code et captures avant et après relus par la coordination. Non essayé sur un vrai Windows | D-488 |
+| n° 192 | Clé de secours à imprimer (FDP-11) | Fusionnée le 22/12 par la demande 193 (17927aeaa), chiffrement et code relus par la coordination, après deux relectures d'un relecteur distinct. Ni vraie imprimante ni vrai Windows | D-489 |
+| n° 188 | RCI-07, RCI-09, RCD-20 : écrans sans comptes ni droits, aides communes réunies, Échap dès l'ouverture d'une fenêtre | Assemblée le 22/12, code du moteur, aides communes, tableau, Gantt et copies relus par la coordination ; le reste par deux relecteurs du chantier. Reprise avec la fin de la 191 (9898de470) : une fenêtre compte comme ouverte tant qu'elle n'a pas rendu le focus, parcours à l'appui | D-491 |
+| n° 194 | Essai sur un vrai partage Windows (D-485, question 8) : flux lancé à la main, constats, douze règles ; neuf défauts du produit décrits | Assemblée le 22/12, code et constats relus par la coordination. Rien dans `src/`. Un parcours (`f2-partage-dossier`) rouge avant tout accès au partage : écran de 1024 x 768 de la machine GitHub, menu de gauche replié depuis ERG-04 ; l'essai règle sa taille d'écran comme la recette Windows | D-490 |
 
 Vague 2, réglages d'assemblage faits par la coordination : guide de la sauvegarde (12 caractères de la n° 150 et
 « garder les 10 dernières » de la n° 154 réunis, sans trace de conception, D-466) ; `BackupPage.tsx` (contrôle du mot de

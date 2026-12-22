@@ -375,7 +375,7 @@ describe('L2.4-c à L2.4-g — jugement d’un porteur (une seule règle, lue pa
     const lu = deliverablesCheck(statuses)!;
     expect(lu.detail).toBe('0 sur 1 fourni. Manquant : « Procès-verbal de recette » (visa défavorable de Lucie (« Sponsor ») sur la version 1).');
     const sansFaits = deliverablesCheck(statuses, 'withoutFacts')!;
-    expect(sansFaits).toMatchObject({ ok: false, detail: '0 sur 1 fourni. Manquant : « Procès-verbal de recette » (pièce non vérifiable avec vos droits ou sur ce poste).' });
+    expect(sansFaits).toMatchObject({ ok: false, detail: '0 sur 1 fourni. Manquant : « Procès-verbal de recette » (pièce non vérifiable sur ce poste).' });
     // Même texte que l'écran pour ce compte (lectures refusées : aucun fait).
     expect(sansFaits.detail).toBe(deliverablesCheck(statusesAt(deliverableStatuses(model, [a], undefined, undefined, { ...sources, documents: new Map() }), { kind: 'point', phaseKey: 'cadrage', pointId: 'pt_recette' }))!.detail);
     const garde = deliverablesCheck(statuses, 'record')!;

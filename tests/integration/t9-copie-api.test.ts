@@ -176,7 +176,7 @@ describe('T9b : arrêt, échec, droits', () => {
   it('échec simulé d’une étape (étiquettes refusées) : projet partiel, étape dite, la source intacte', async () => {
     const { app, project } = await make();
     const before = await snapshot(app, project.id);
-    const { result } = await copyLikeTheScreen(app, project.id, { withCards: true, run: { denied: new Set(['label.create']) } });
+    const { result } = await copyLikeTheScreen(app, project.id, { withCards: true, refuse: 'label.create' });
     expect(result.failure).toMatchObject({ stage: 'labels', code: 'FORBIDDEN' });
     expect(result.complete).toBe(false);
     expect(result.project).not.toBeNull();

@@ -53,14 +53,12 @@ describe('mandat-l3-5b — porteurs d’un document attendu (règle unique, noya
 });
 
 describe('mandat-l3-5b — porteurs proposés (fenêtre « Diffuser… »)', () => {
-  it('filtrés par archivage, suppression, porteur et droit d’importer une version', () => {
+  it('filtrés par archivage, suppression et porteur', () => {
     const all = items();
     const docs = [summary(all[0]!), summary(all[1]!, true), summary(all[2]!), summary(all[3]!), summary(all[5]!)];
-    expect(carrierDocuments(def, docs, true).map((d) => d.item.id)).toEqual(['plan']);
-    // Sans le droit `documents.importVersion` : aucun porteur proposé.
-    expect(carrierDocuments(def, docs, false)).toEqual([]);
-    // Un porteur que le compte ne lit pas n'est pas dans `documents.list` : seul ce qui est listé peut être proposé (essai d'intégration).
-    expect(carrierDocuments(def, [summary(all[1]!), summary(all[2]!)], true).map((d) => d.item.id)).toEqual(['lettre']);
+    expect(carrierDocuments(def, docs).map((d) => d.item.id)).toEqual(['plan']);
+    // Seul ce qui est listé par `documents.list` peut être proposé.
+    expect(carrierDocuments(def, [summary(all[1]!), summary(all[2]!)]).map((d) => d.item.id)).toEqual(['lettre']);
   });
 
   it('extension lue du document : copie de travail, sinon dernière version ; aucun fichier : aucune', () => {

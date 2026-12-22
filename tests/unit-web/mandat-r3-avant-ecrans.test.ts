@@ -41,7 +41,7 @@ const renderToStaticMarkup = (el: ReactElement) => renderBare(h(ToastProvider, n
 const { BeforeSessionView, BEFORE_SESSION_TEXTS, TestTone, accessLinkProblem, copiedSentence, playTestTone } = await import('../../src/renderer/features/meetings/BeforeSession');
 const { MeetingPreparationChecksView } = await import('../../src/renderer/features/recordings/MeetingPreparationChecks');
 const { micTestUnavailableReason } = await import('../../src/renderer/features/recordings/TranscriptionPanel');
-const { PrivateNoteField, PRIVATE_NOTES_TEXTS } = await import('../../src/renderer/features/meetings/PrivateNotes');
+const { PrivateNoteField } = await import('../../src/renderer/features/meetings/PrivateNotes');
 const { SessionConsole } = await import('../../src/renderer/features/meetings/SessionConsole');
 const { TranscriptionPanel } = await import('../../src/renderer/features/recordings/TranscriptionPanel');
 const { createMicrophoneTest, microphoneTestStore } = await import('../../src/renderer/features/recordings/MicrophoneTest');
@@ -71,7 +71,7 @@ const view = (over: Record<string, unknown> = {}, data: Record<string, unknown> 
   const d = detail(over) as unknown as { meeting: { id: string }; editable: { content: boolean } };
   const { source: src = source('notes'), ...rest } = data;
   const panelCtx = { project: { project: { id: 'p1', status: closed ? 'closed' : 'active' } }, meetingId: d.meeting.id, category: null, editable: d.editable.content };
-  const panels = h(MeetingPreparationChecksView, { ctx: panelCtx as never, data: { recording: ready, engine: engineReady, canPrepareEngine: true, canTestMic: true, ...rest } as never });
+  const panels = h(MeetingPreparationChecksView, { ctx: panelCtx as never, data: { recording: ready, engine: engineReady, ...rest } as never });
   return renderToStaticMarkup(h(BeforeSessionView, { detail: d as never, source: src as never, panels }));
 };
 
@@ -136,13 +136,12 @@ describe('r3-avant — bloc « Avant la séance » (RD-1b)', () => {
     expect(strip(unknown)).toContain('Moteur de transcription : état inconnu');
   });
 
-  it('test du micro indisponible, raison dite : capture en cours, projet clôturé, réunion annulée, compte sans droit', () => {
+  it('test du micro indisponible, raison dite : capture en cours, projet clôturé, réunion annulée', () => {
     expect(strip(view({}, { recording: { notice: null, recordingConsent: null, captures: [{ status: 'active' }] } }))).toContain('Une capture du micro est en cours');
     expect(strip(view({}, {}, true))).toContain('Projet clôturé : le test du micro est indisponible.');
     expect(strip(view({ editable: { agenda: false, content: false } }))).toContain('Réunion annulée : le test du micro est indisponible.');
-    // Une seule règle, celle du panneau Transcription (relance 1, R0 et passage n° 8).
-    expect(micTestUnavailableReason({ projectClosed: false, editable: true, captures: [], canTest: false })).toBe('Votre compte ne peut pas utiliser le micro pour cette réunion.');
-    expect(strip(view({}, { canTestMic: false }))).toContain('Votre compte ne peut pas utiliser le micro pour cette réunion.');
+    // Une seule règle, celle du panneau Transcription ; rien n'empêche le test : aucune raison.
+    expect(micTestUnavailableReason({ projectClosed: false, editable: true, captures: [] })).toBeNull();
   });
 
 
@@ -211,7 +210,7 @@ describe('r3-avant — test du micro lancé dans le bloc, l’autre panneau indi
   it('« Démarrer l’enregistrement » du panneau Transcription indisponible pendant le test, disponible après', async () => {
     const consent = { notice: { purpose: 'x' }, recordingConsent: { decision: 'granted' }, recordings: [], captures: [] };
     const panel = () => {
-      queue.results = [consent, null, { prepare: false, notice: false, write: true, micTest: true }, consent];
+      queue.results = [consent, null, undefined, consent];
       queue.index = 0;
       return renderToStaticMarkup(h(TranscriptionPanel, { ctx: { meetingId: 'm1', editable: true, project: { project: { id: 'p1', status: 'active' } } } as never }));
     };
@@ -274,11 +273,8 @@ describe('r3-avant — zone « Notes privées » (RD-2g, D-299)', () => {
     expect(text).not.toContain('(s)');
   });
 
-  it('espace d’équipe : indisponible, dit ; compte qui ne lit pas : rien ; lecture seule : pas d’enregistrement', () => {
-    const team = renderToStaticMarkup(h(PrivateNoteField, { meetingId: 'm1', agendaId: null, notes: { available: false, general: '', points: [] }, editable: true, idSuffix: 'g', onSaved: () => undefined }));
-    expect(strip(team)).toContain(PRIVATE_NOTES_TEXTS.unavailable);
-    expect(team).not.toContain('<textarea');
-    expect(renderToStaticMarkup(h(PrivateNoteField, { meetingId: 'm1', agendaId: null, notes: null, editable: true, idSuffix: 'g', onSaved: () => undefined }))).not.toContain('data-private-notes');
+  it('notes pas encore lues : champ indisponible ; lecture seule : pas d’enregistrement', () => {
+    expect(renderToStaticMarkup(h(PrivateNoteField, { meetingId: 'm1', agendaId: null, notes: undefined, editable: true, idSuffix: 'g', onSaved: () => undefined }))).toMatch(/<textarea[^>]*disabled=""/);
     const ro = renderToStaticMarkup(h(PrivateNoteField, { meetingId: 'm1', agendaId: 'a1', notes, editable: false, idSuffix: 'a1', onSaved: () => undefined }));
     expect(ro).not.toContain('Enregistrer la note privée');
   });

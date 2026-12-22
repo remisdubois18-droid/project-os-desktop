@@ -5,7 +5,6 @@
  * ligne de l'espace). Rien ne ferme le prêt, rien ne change un nombre ni un rappel (D-66, D-69). Un dossier qui ne répond pas ou une
  * personne sans prêt ouvert : aucun message, aucune lecture inutile, aucune erreur au lancement.
  */
-import { createHash } from 'node:crypto';
 import { PosError } from '../../../core/contracts/errors';
 import type { ProjectEndNotices } from '../../../core/contracts/api/projectfile';
 import type { Actor } from '../../../core/contracts/entities';
@@ -18,6 +17,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { readOwnSigner } from './signature';
 import { listProjectFiles, type ListInternals } from './list';
 import { RELAY_TABLE, type RelayRow } from './relay';
+import { sha256 } from '../../util/hash';
 
 interface Input {
   session: WorkspaceSession;
@@ -41,7 +41,7 @@ function openGaveRelays(session: WorkspaceSession): Array<RelayRow & { project_n
 /** Identifiant (opaque) du message neutre : forme fixe, dérivé à sens unique des signataires inconnus actuels, jamais montré. */
 const UNKNOWN_NOTICE_ID = /^unknown:[0-9a-f]{16}$/;
 const unknownNoticeId = (fingerprints: readonly string[]): string =>
-  `unknown:${createHash('sha256').update([...new Set(fingerprints)].sort().join('\n')).digest('hex').slice(0, 16)}`;
+  `unknown:${sha256([...new Set(fingerprints)].sort().join('\n')).slice(0, 16)}`;
 
 export async function endNotices(input: Input, internals: ListInternals = {}): Promise<ProjectEndNotices> {
   const { session, settings, profile } = input;

@@ -8,8 +8,8 @@
  * échoue : message clair et « Ouvrir le .pptx ».
  *
  * Mandat D-288, tranche B-1 :
- * - L2bis-D4 : on passe aussi aux **documents du projet** lisibles par le compte (`documents.list`, même filtrage d'accès
- *   que l'onglet Documents) : PDF rendus sans convertisseur, images (PNG, JPEG, GIF, WebP) réencodées en JPEG, fichiers
+ * - L2bis-D4 : on passe aussi aux **documents du projet** (`documents.list`, comme
+ *   l'onglet Documents) : PDF rendus sans convertisseur, images (PNG, JPEG, GIF, WebP) réencodées en JPEG, fichiers
  *   Office convertis — la version courante, lue par `documents.viewVersion` (même lecture que la visionneuse). Le numéro de
  *   version présenté est affiché. Les schémas natifs ne sont pas proposés (pas encore projetables).
  * - L2bis-D1 : clavier et télécommande (Page suivante / précédente, flèches gauche et droite, Début, Fin), dans la console
@@ -27,7 +27,7 @@
  * - L2bis-D2 : `rehearseAttachment` (« Répéter », étape Préparation) ouvre chaque pièce comme en séance, sans rien projeter.
  *
  * Mandat D-288, tranche seance-points :
- * - L2bis-D4 : les **schémas natifs** du projet (`documents.listDiagrams`, mêmes droits) sont proposés sous « Schémas du projet » ;
+ * - L2bis-D4 : les **schémas natifs** du projet (`documents.listDiagrams`) sont proposés sous « Schémas du projet » ;
  *   la version rangée est relue (`documents.readDiagram`), dessinée par le SVG **du noyau** (`diagramSvg`, le même que l'export
  *   PNG de `features/diagrams/png-export.ts`) et ouverte comme une image par la visionneuse de séance (`DeckSession.openImage`).
  * - L2bis-E1 : la pièce présentée garde aussi son nom (`presentedPiece`) pour la provenance d'un élément saisi pendant la
@@ -205,21 +205,19 @@ export type ReadCall = typeof call;
 
 /**
  * Documents du projet proposés à la projection : ceux que `documents.list` rend, non
- * archivés, avec une version courante, hors schémas natifs (pas encore projetables). Sans la liste des schémas (refus
- * ou panne) : **aucun** document, plutôt que des schémas proposés qui échoueraient à l'ouverture.
+ * archivés, avec une version courante, hors schémas natifs (pas encore projetables). Si la liste des
+ * schémas ne se lit pas, la lecture échoue : des schémas proposés comme documents échoueraient à l'ouverture.
  */
 export async function projectDocuments(projectId: string, ask: ReadCall = call): Promise<DocumentSummary[]> {
   return (await projectSlideDocuments(projectId, ask)).documents;
 }
 
 /**
- * Documents et schémas natifs du projet proposés à la projection (seance-points, L2bis-D4) : même lecture, mêmes droits que
- * `projectDocuments` ; les schémas sont ceux de `documents.listDiagrams`, non archivés, avec une version. Sans la liste des schémas :
- * ni documents ni schémas (règle B-1 inchangée).
+ * Documents et schémas natifs du projet proposés à la projection (seance-points, L2bis-D4) : même lecture que
+ * `projectDocuments` ; les schémas sont ceux de `documents.listDiagrams`, non archivés, avec une version.
  */
 export async function projectSlideDocuments(projectId: string, ask: ReadCall = call): Promise<{ documents: DocumentSummary[]; diagrams: DocumentSummary[] }> {
-  const [all, diagrams] = await Promise.all([ask('documents.list', { projectId }), ask('documents.listDiagrams', { projectId }).catch(() => null)]);
-  if (!all || !diagrams) return { documents: [], diagrams: [] };
+  const [all, diagrams] = await Promise.all([ask('documents.list', { projectId }), ask('documents.listDiagrams', { projectId })]);
   const skip = new Set(diagrams.map((d) => d.item.id));
   const usable = (d: DocumentSummary) => d.currentVersion !== null && !d.archived;
   return { documents: all.filter((d) => usable(d) && !skip.has(d.item.id)), diagrams: diagrams.filter(usable) };
@@ -252,7 +250,6 @@ export function SlidesPane({
 }) {
   const detail = useQuery(() => call('meetings.get', { meetingId }), [meetingId]);
   const projectId = detail.data?.meeting.projectId ?? null;
-  // Documents du projet lisibles par le compte (filtrage d'accès de `documents.list`) ; sans le droit : aucun.
   const docs = useQuery(async () => (projectId ? projectSlideDocuments(projectId) : { documents: [], diagrams: [] }), [projectId]);
   const attachments = detail.data?.attachments ?? [];
   const sources: SlideSource[] = [
@@ -423,12 +420,17 @@ export function SlidesPane({
     if (source) void open(source, resume.position.page);
     else {
       close();
-      setState({ kind: 'error', message: 'la présentation de la séance interrompue n’est plus disponible (pièce retirée, document archivé ou accès retiré). Choisissez-en une autre.', source: null });
+      setState({ kind: 'error', message: 'la présentation de la séance interrompue n’est plus disponible (pièce retirée, document archivé ou supprimé). Choisissez-en une autre.', source: null });
     }
   }, [resume?.n, sourcesReady]);
 
   const selected = sources.find((s) => s.key === choice) ?? sources[0];
-  if (sources.length === 0 && state.kind !== 'error') return null;
+  const docsUnread = docs.error && (
+    <p className="small" role="status">
+      Les documents et les schémas du projet n’ont pas pu être lus : ils ne sont pas proposés ici.
+    </p>
+  );
+  if (sources.length === 0 && state.kind !== 'error') return docsUnread || null;
   const openable = (s: SlideSource | null | undefined): boolean => !!s && (s.kind !== 'attachment' || s.attachment.file.state === 'available' || s.attachment.file.state === 'modified');
   const note = notes?.[page - 1] ?? null;
   const pageEffects = effects.find((e) => e.slide === page)?.kinds ?? [];
@@ -481,6 +483,7 @@ export function SlidesPane({
           </Button>
         )}
       </div>
+      {docsUnread}
       {state.kind === 'error' && (
         <div className="banner" role="alert" data-slides-error>
           {state.help ? (

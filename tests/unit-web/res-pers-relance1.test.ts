@@ -1,6 +1,5 @@
 /**
- * RES-PERS, relance 1 — écran : aucune lecture de la liste sans le droit (I1), lien à un compte confirmé avant tout appel et défait
- * par « Aucun compte » (B2), fenêtre de fusion qui dit tout ce qui est déplacé et ce que défaire rend (B3). Gardes de source et textes ;
+ * RES-PERS, relance 1 — écran : une seule lecture de la liste par écran (I1), renommage (B2), fenêtre de fusion qui dit tout ce qui est déplacé et ce que défaire rend (B3). Gardes de source et textes ;
  * le parcours réel est dans `tests/e2e/res-pers-personnes.spec.ts`.
  */
 import { describe, expect, it, vi } from 'vitest';
@@ -15,15 +14,11 @@ vi.mock('../../src/renderer/api/client', async () => ({
 
 const messages = await import('../../src/renderer/features/people/people-messages');
 
-describe('I1 : la liste n’est lue qu’avec le droit', () => {
-  it('garde de source : une seule lecture de `people.list` dans chacun des trois écrans (V1 locale sans droits, D-428)', () => {
+describe('I1 : la liste est lue une fois par écran', () => {
+  it('garde de source : une seule lecture de `people.list` dans chacun des trois écrans', () => {
     for (const [name, src] of [['PeopleListProvider', providerSource], ['merge', blockSource], ['PeopleList', pageSource]] as const) {
       expect(src.split("call('people.list', undefined)").length - 1, name).toBe(1);
     }
-  });
-  it('sans le droit de lire la liste, l’écran le dit', () => {
-    expect((messages as { PEOPLE_LIST_NO_RIGHT?: string }).PEOPLE_LIST_NO_RIGHT).toBe('Vous n’avez pas le droit de consulter la liste des personnes.');
-    expect(pageSource).toContain('PEOPLE_LIST_NO_RIGHT');
   });
 });
 

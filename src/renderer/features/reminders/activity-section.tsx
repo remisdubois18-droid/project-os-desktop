@@ -1,7 +1,7 @@
 /**
  * Section « Pour vous » du centre « Rappels » (BAO-21, étape 2 ; UC-16, UC-37, UC-42), placée après les rappels du jour, sur le modèle
  * de « Cartes du tableau » : présentation seule, rendu statique essayé. Chaque ligne ouvre l'élément. « Nouveau » est écrit (pas
- * seulement une couleur). « Tout marquer comme vu » pose la marque du poste et du compte. Placée dans le panneau par son emplacement
+ * seulement une couleur). « Tout marquer comme vu » pose la marque du poste. Placée dans le panneau par son emplacement
  * déclaré (`ReminderPanel`, propriété `extra`), juste avant « Réglages des rappels ».
  */
 import { lineRef } from '../../../core/domain/qualified-ref';
@@ -76,7 +76,7 @@ export function ActivitySection({
           )}
           <ErrorBanner error={error} />
           <p className="muted small reminders-note">{ACTIVITY_HORIZON_NOTE}</p>
-          {!load.team && <p className="muted small reminders-note">{ACTIVITY_SOLO_NOTE}</p>}
+          <p className="muted small reminders-note">{ACTIVITY_SOLO_NOTE}</p>
         </>
       )}
     </section>

@@ -1,6 +1,6 @@
 /**
  * Chantier BAO-12 — onglet « Parties prenantes » d'un projet : registre et carte influence × intérêt, calculés par la règle
- * pure `computeStakeholderRegister` sur les éléments du projet que le compte lit (`ctx.items`) : même sélection, mêmes
+ * pure `computeStakeholderRegister` sur les éléments du projet (`ctx.items`) : même sélection, mêmes
  * identifiants. La carte est une grille lisible sans couleur, au clavier et au lecteur d'écran : chaque case écrit son
  * libellé, son effectif et la liste de ses parties prenantes (boutons vers la fiche). Une partie prenante sans influence ou
  * sans intérêt est listée à part, avec la raison.
@@ -9,13 +9,12 @@ import { MoreHelp } from '../../components/MoreHelp';
 import { useMemo, useState } from 'react';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { projectWritable } from '../../../core/domain/project-writable';
-import { computeStakeholderRegister, creationOffer, resolveStakeholdersConfig, type StakeholderRegister, type StakeholderRow } from '../../../core/stakeholders';
+import { computeStakeholderRegister, resolveStakeholdersConfig, type StakeholderRegister, type StakeholderRow } from '../../../core/stakeholders';
 import { plural } from '../../components/text';
 import { Button, EmptyState, FormField, Tabs } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { NewStakeholderDialog, UNMASKED_EXPLANATION, UNMASKED_MENTION } from './NewStakeholderDialog';
-import { CreationNotice } from '../../components/creation-right';
 import { RaciMatrixView } from './RaciMatrix';
 import { ReuseDialog } from './ReuseDialog';
 
@@ -199,8 +198,7 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
   }
   const type = def.objectTypes.find((t) => t.key === cfg.typeKey)!;
   const personField = cfg.personField ? type.fields.find((f) => f.key === cfg.personField) : undefined;
-  // Boutons de création selon le droit du compte (lu sans trace) : refusé → aucun bouton, et c'est dit.
-  const offer = creationOffer(projectWritable(ctx.project), 'yes');
+  const writable = projectWritable(ctx.project);
 
   const tabs: { key: SubTab; label: string }[] = [
     { key: 'registre', label: 'Registre et carte' },
@@ -234,18 +232,17 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
                 </select>
               </FormField>
             )}
-            {offer.offered && (
+            {writable && (
               <Button variant="primary" onClick={() => setCreating(true)}>
                 Nouvel élément : {type.label}
               </Button>
             )}
-            {offer.offered && <Button onClick={() => setReusing(true)}>Reprendre d’un autre projet…</Button>}
+            {writable && <Button onClick={() => setReusing(true)}>Reprendre d’un autre projet…</Button>}
           </div>
-          <CreationNotice offer={offer} />
           <MoreHelp lead="N’écrivez que ce qui sert le projet." testId="stk-avis">
             <p data-stk="avis">
-              L’influence, l’intérêt et les attentes sont des appréciations sur des personnes : n’écrivez que ce qui sert le projet. Toute personne qui lit ce type
-              d’élément dans le projet les lit.
+              L’influence, l’intérêt et les attentes sont des appréciations sur des personnes : n’écrivez que ce qui sert le projet. Toute personne qui ouvre
+              ce projet les lit.
             </p>
           </MoreHelp>
           {!personField && (

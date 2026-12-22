@@ -3,7 +3,7 @@
  * contre le vrai module, avec deux postes), ne lève jamais, tout échec est dans `failures`. Modèle : `views/automation-due.ts` (T11b), **sans l'archivage** :
  * l'action terminée reste telle quelle (statut, commentaires, cases, historique), jamais archivée ni modifiée (réponse du propriétaire, D-259).
  *
- * Ordre fixe : (a) tout se vérifie avant d'écrire (statut terminé, dates, droits déjà lus) ; (b) `automation.beginRun` (clé = série + ancienne échéance :
+ * Ordre fixe : (a) tout se vérifie avant d'écrire (statut terminé, dates) ; (b) `automation.beginRun` (clé = série + ancienne échéance :
  * deux postes, deux gestes → une seule avance) ; (c) l'action suivante par la recette de la copie (T5a : titre, champs, étiquettes, cases décochées),
  * rangée sous l'action terminée ; `items.create` lui donne le **statut de départ** de la méthode ; (e) `automation.finishRun` avec `nextCard` (la série
  * passe à l'action neuve). **Aucune méthode du serveur n'enchaîne ces gestes** : ce sont des appels existants, faits par l'écran de la personne qui vient de
@@ -18,16 +18,10 @@ import { serializeEffects, type RunEffects } from '../../../../core/domain/autom
 import { findType } from '../../../../core/domain/method-model';
 import { isDoneStatus, isStatusType, nextActionFields, NOT_AT_DONE_STATE, planNextAction } from '../../../../core/domain/status-repeat';
 import type { ButtonContext } from '../views/automation-run';
-import { planCopyPlacements, runCardCopy, type CopyCall, type CopyRights } from '../views/card-copy-run';
-import { STATUS_NO_RIGHT, STATUS_UNDO_CHANGED, STATUS_UNDO_GONE, STATUS_UNDO_NEWER, STATUS_UNDO_KEPT, STATUS_UNDO_NO_RIGHT } from './status-repeat-messages';
+import { planCopyPlacements, runCardCopy, type CopyCall } from '../views/card-copy-run';
+import { STATUS_UNDO_CHANGED, STATUS_UNDO_GONE, STATUS_UNDO_NEWER, STATUS_UNDO_KEPT } from './status-repeat-messages';
 
 export type StatusCall = CopyCall;
-
-/** Droits **déjà lus** sans trace : créer et ranger l'action suivante, réclamer l'exécution. */
-export interface StatusRepeatRights extends CopyRights {
-  create: boolean;
-  press: boolean;
-}
 
 export interface StatusFailure {
   stage: 'begin' | 'create' | 'place' | 'copy' | 'finish';
@@ -63,7 +57,6 @@ export interface StatusRepeatArgs {
   /** AAAA-MM-JJ, passé par l'écran : jamais lu ici. */
   today: string;
   station: string;
-  rights: StatusRepeatRights;
 }
 
 const errOf = (e: unknown): { message: string; reason: string | null } => {
@@ -74,12 +67,11 @@ const errOf = (e: unknown): { message: string; reason: string | null } => {
 const empty = (refusal: string | null): StatusRepeatResult => ({ started: false, refusal, run: null, status: null, next: null, nextRev: null, nextDue: null, skipped: 0, parentDropped: false, failures: [], effects: { cards: [] } });
 
 export async function runStatusRepeat(call: StatusCall, a: StatusRepeatArgs): Promise<StatusRepeatResult> {
-  const { ctx, item, rights } = a;
+  const { ctx, item } = a;
   // (a) Avant toute écriture.
   if (!isDoneStatus(ctx.def, item.typeKey, item.state)) return empty(NOT_AT_DONE_STATE);
   const plan = planNextAction(ctx.def, item, a.rule, a.today, ctx.dueDays);
   if (!plan.ok) return empty(plan.why);
-  if (!rights.press || !rights.create) return empty(STATUS_NO_RIGHT);
   const type = findType(ctx.def, item.typeKey)!;
   const oldDue = item.fields[plan.dueKey] as string;
   const result = empty(null);
@@ -124,7 +116,7 @@ export async function runStatusRepeat(call: StatusCall, a: StatusRepeatArgs): Pr
     result.failures.push({ stage: 'place', message: f.message, reason: f.reason });
   }
   // L'élément parent de l'action terminée est repris (BAO-18-D4) ; s'il est refusé, l'action suivante est créée à la racine et le résultat le dit.
-  const copy = await runCardCopy(call, { ...item, fields: nextActionFields(item.fields, plan) }, type, placement, rights, { keepParent: true });
+  const copy = await runCardCopy(call, { ...item, fields: nextActionFields(item.fields, plan) }, type, placement, { keepParent: true });
   result.parentDropped = copy.parentDropped === true;
   for (const f of copy.failures) result.failures.push({ stage: f.stage === 'create' ? 'create' : f.stage === 'place' ? 'place' : 'copy', message: f.message, reason: f.reason });
   result.next = copy.item;
@@ -188,14 +180,13 @@ export interface StatusUndoResult {
 
 /**
  * « Annuler » : **seulement** si l'action suivante n'a pas changé depuis sa création (même version), l'exécution est marquée annulée (la série revient sur
- * l'action terminée), puis l'action suivante va à la corbeille (`items.delete`, restaurable). Refusé sans rien écrire si une avance plus récente existe, si l'action a
- * changé ou si le compte n'a pas les droits. L'action terminée n'est jamais touchée.
+ * l'action terminée), puis l'action suivante va à la corbeille (`items.delete`, restaurable). Refusé sans rien écrire si une avance plus récente existe ou si l'action a
+ * changé. L'action terminée n'est jamais touchée.
  */
 export async function undoStatusRepeat(
   call: StatusCall,
-  a: { projectId: string; run: RunRecord; nextId: string; nextRev: number | null; state: AutomationState; rights: { trash: boolean; press: boolean } },
+  a: { projectId: string; run: RunRecord; nextId: string; nextRev: number | null; state: AutomationState },
 ): Promise<StatusUndoResult> {
-  if (!a.rights.trash || !a.rights.press) return { ok: false, why: STATUS_UNDO_NO_RIGHT, trashed: false };
   const occurrence = a.state.dueOccurrences.find((o) => o.id === a.run.id);
   const series = a.state.dueRepeats.find((r) => r.series === a.run.sourceId);
   if (occurrence && series && series.cardId !== occurrence.nextCardId) return { ok: false, why: STATUS_UNDO_NEWER, trashed: false };

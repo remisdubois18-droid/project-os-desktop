@@ -7,8 +7,7 @@
  * Composant commun (dossier de BAO-9) : la page « Connecteurs » et l'onglet « Communications » ne peuvent pas importer
  * `features/mailsend/` (isolement des modules d'interface), comme la boîte d'envoi.
  *
- * Lectures et écriture par `call` (poste seul, sans comptes ni droits en V1 : D-313) ; une lecture rendue vide (`null`) ne
- * rend rien, un réglage refusé par le noyau est dit. Le noyau contrôle chaque appel. Même règle de la phrase qu'au serveur (`minutesPhraseProblem`), dite avant tout appel.
+ * Lectures et écriture par `call` : le noyau contrôle chaque appel, un réglage refusé est dit. Même règle de la phrase qu'au serveur (`minutesPhraseProblem`), dite avant tout appel.
  *
  * Brouillon (relecture de niveau 3, relance 1, m4) : une phrase réglée ailleurs (autre poste, autre fenêtre) pendant que la
  * personne modifie le champ **n'efface pas** sa modification : l'écran dit en une phrase qu'une version plus récente est
@@ -54,9 +53,9 @@ export function insertToken(text: string, name: string, at: number | null, end: 
   return { text: text.slice(0, from) + token + text.slice(to), caret: from + token.length };
 }
 
-/** Avis après lequel les réglages sont à relire : une phrase réglée (ici ou reçue d'un autre poste), un compte ou un droit changé. */
+/** Avis après lequel les réglages sont à relire : une phrase réglée (ici ou dans une autre fenêtre). */
 export function phraseNotice(notices: readonly Pick<ChangeNotice, 'action' | 'entityKind'>[]): boolean {
-  return notices.some((n) => n.entityKind === 'mailsend_phrase' || n.action.startsWith('access.') || n.entityKind.startsWith('access_'));
+  return notices.some((n) => n.entityKind === 'mailsend_phrase');
 }
 
 /** Ce que l'écran montre d'un niveau : texte réglé à ce niveau, révision, phrase employée, phrase de repli. */
@@ -94,28 +93,25 @@ export function phraseSaveBlock(draft: string, own: string | null): string | nul
   return minutesPhraseProblem(draft) ?? (draft === own ? 'Phrase inchangée : rien à enregistrer.' : null);
 }
 
-const LEVEL_WORDS: Record<PhraseLevel, { title: string; save: string; back: string; right: string; scope: string }> = {
+const LEVEL_WORDS: Record<PhraseLevel, { title: string; save: string; back: string; scope: string }> = {
   workspace: {
     title: 'Phrase d’envoi du compte rendu (espace)',
     save: 'Régler pour l’espace',
     back: 'Revenir à la phrase du produit',
-    right: 'Régler la phrase de l’espace demande l’administration de l’espace.',
     scope: 'Phrase par défaut de tous les projets ; un projet peut régler la sienne dans sa rubrique « Communications ».',
   },
   project: {
     title: 'Phrase d’envoi du compte rendu (projet)',
     save: 'Régler pour ce projet',
     back: 'Revenir à la phrase de l’espace',
-    right: 'Régler la phrase du projet demande le droit de modifier les communications du projet.',
     scope: 'Elle l’emporte sur la phrase de l’espace pour ce projet seulement.',
   },
 };
 
-/** Formulaire du réglage, une fois les réglages et le droit lus. Exporté pour les essais de rendu. */
+/** Formulaire du réglage, une fois les réglages lus. Exporté pour les essais de rendu. */
 export function PhraseSettingsForm(props: {
   level: PhraseLevel;
   phrases: MailPhrases;
-  canSet: boolean;
   busy: boolean;
   error: ApiError | null;
   notice: string | null;
@@ -152,73 +148,60 @@ export function PhraseSettingsForm(props: {
         Phrase employée avec une pièce jointe : {MINUTES_PHRASE_SOURCE_LABELS[view.effective.source]}
         {view.own !== null && view.updatedAt ? ` (réglée le ${formatDateTime(view.updatedAt)}${view.updatedBy ? ` par ${view.updatedBy}` : ''})` : ''}.
       </p>
-      {props.canSet ? (
-        <>
-          <FormField label="Phrase" htmlFor={`${uid}-body`} hint={PHRASE_SYNTAX_HELP}>
-            <textarea id={`${uid}-body`} ref={bodyRef} rows={5} value={shown} onChange={(e) => setDraft(e.target.value)} />
-          </FormField>
-          <div className="send-mail-actions" role="group" aria-label="Insérer une valeur" data-mailsend-phrase-variables>
-            <span className="small">Insérer une valeur :</span>
-            {phraseVariables().map((v) => (
-              <Button
-                key={v.name}
-                size="sm"
-                title={v.description}
-                onClick={() => {
-                  const el = bodyRef.current;
-                  const next = insertToken(shown, v.name, el ? el.selectionStart : null, el ? el.selectionEnd : null);
-                  setDraft(next.text);
-                  el?.focus();
-                }}
-              >
-                {v.label}
-              </Button>
-            ))}
-          </div>
-          {view.own === null && draft === null && (
-            <p className="small" data-mailsend-phrase-start>
-              Rien n’est réglé ici : le champ montre la {MINUTES_PHRASE_SOURCE_LABELS[view.fallback.source]}, point de départ à modifier.
-            </p>
-          )}
-          {newer && (
-            <p className="small send-mail-phrase-newer" role="status" data-mailsend-phrase-newer>
-              Une version plus récente de cette phrase est arrivée{view.updatedAt ? ` (réglée le ${formatDateTime(view.updatedAt)}${view.updatedBy ? ` par ${view.updatedBy}` : ''})` : ''} : votre modification est gardée, et « {words.save} » la remplacerait.{' '}
-              <Button size="sm" disabled={props.busy} onClick={() => setEdit(null)}>
-                Reprendre la version reçue
-              </Button>
-            </p>
-          )}
-          {block && draft !== view.own && (
-            <p className="small send-mail-block" role="note" data-mailsend-phrase-block>
-              {block}
-            </p>
-          )}
-          <div className="send-mail-actions">
-            <Button disabled={props.busy || draft === null || block !== null} onClick={() => draft !== null && void save(draft)}>
-              {words.save}
-            </Button>
-            {view.own !== null && (
-              <Button disabled={props.busy} onClick={() => void save(null)}>
-                {words.back}
-              </Button>
-            )}
-            {draft !== null && (
-              <Button disabled={props.busy} onClick={() => setEdit(null)}>
-                Défaire la modification
-              </Button>
-            )}
-          </div>
-        </>
-      ) : (
-        <>
-          <pre className="send-mail-phrase-text" data-mailsend-phrase-readonly>
-            {view.effective.body}
-          </pre>
-          <p className="small muted" role="note">
-            {words.right}
-          </p>
-        </>
+      <FormField label="Phrase" htmlFor={`${uid}-body`} hint={PHRASE_SYNTAX_HELP}>
+        <textarea id={`${uid}-body`} ref={bodyRef} rows={5} value={shown} onChange={(e) => setDraft(e.target.value)} />
+      </FormField>
+      <div className="send-mail-actions" role="group" aria-label="Insérer une valeur" data-mailsend-phrase-variables>
+        <span className="small">Insérer une valeur :</span>
+        {phraseVariables().map((v) => (
+          <Button
+            key={v.name}
+            size="sm"
+            title={v.description}
+            onClick={() => {
+              const el = bodyRef.current;
+              const next = insertToken(shown, v.name, el ? el.selectionStart : null, el ? el.selectionEnd : null);
+              setDraft(next.text);
+              el?.focus();
+            }}
+          >
+            {v.label}
+          </Button>
+        ))}
+      </div>
+      {view.own === null && draft === null && (
+        <p className="small" data-mailsend-phrase-start>
+          Rien n’est réglé ici : le champ montre la {MINUTES_PHRASE_SOURCE_LABELS[view.fallback.source]}, point de départ à modifier.
+        </p>
       )}
+      {newer && (
+        <p className="small send-mail-phrase-newer" role="status" data-mailsend-phrase-newer>
+          Une version plus récente de cette phrase est arrivée{view.updatedAt ? ` (réglée le ${formatDateTime(view.updatedAt)}${view.updatedBy ? ` par ${view.updatedBy}` : ''})` : ''} : votre modification est gardée, et « {words.save} » la remplacerait.{' '}
+          <Button size="sm" disabled={props.busy} onClick={() => setEdit(null)}>
+            Reprendre la version reçue
+          </Button>
+        </p>
+      )}
+      {block && draft !== view.own && (
+        <p className="small send-mail-block" role="note" data-mailsend-phrase-block>
+          {block}
+        </p>
+      )}
+      <div className="send-mail-actions">
+        <Button disabled={props.busy || draft === null || block !== null} onClick={() => draft !== null && void save(draft)}>
+          {words.save}
+        </Button>
+        {view.own !== null && (
+          <Button disabled={props.busy} onClick={() => void save(null)}>
+            {words.back}
+          </Button>
+        )}
+        {draft !== null && (
+          <Button disabled={props.busy} onClick={() => setEdit(null)}>
+            Défaire la modification
+          </Button>
+        )}
+      </div>
       {props.notice && (
         <p className="small" role="status" data-mailsend-phrase-saved>
           {props.notice}
@@ -241,20 +224,10 @@ export function phrasesShown(phrases: MailPhrases, level: PhraseLevel, written: 
   return level === 'project' ? { ...phrases, project: fresh } : { ...phrases, workspace: fresh };
 }
 
-interface Loaded {
-  phrases: MailPhrases | null;
-  canSet: boolean;
-}
-
-async function loadPhrases(projectId: string | undefined): Promise<Loaded> {
-  const phrases = await call('mailsend.phrase', projectId ? { projectId } : {});
-  return { phrases, canSet: true };
-}
-
-/** Réglage d'un niveau. Rien n'est rendu sans droit de lecture (ni pendant la lecture). */
+/** Réglage d'un niveau. Rien n'est rendu pendant la lecture ; un échec est dit. */
 export function MinutesPhraseSettings(props: { level: 'workspace' } | { level: 'project'; projectId: string }) {
   const projectId = props.level === 'project' ? props.projectId : undefined;
-  const q = useQuery(() => loadPhrases(projectId), [props.level, projectId], phraseNotice);
+  const q = useQuery(() => call('mailsend.phrase', projectId ? { projectId } : {}), [props.level, projectId], phraseNotice);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -262,7 +235,7 @@ export function MinutesPhraseSettings(props: { level: 'workspace' } | { level: '
   const [written, setWritten] = useState<(MailPhraseWrite & { level: PhraseLevel; projectId: string | undefined }) | null>(null);
   const ownWrite = written && written.level === props.level && written.projectId === projectId ? written : null;
   const data = q.data;
-  if (!data?.phrases) return null;
+  if (!data) return <ErrorBanner error={q.error} />;
   const save = async (body: string | null, rev: number): Promise<boolean> => {
     setBusy(true);
     setError(null);
@@ -283,7 +256,7 @@ export function MinutesPhraseSettings(props: { level: 'workspace' } | { level: '
   };
   // Clé : le niveau et le projet seulement, jamais la révision : une phrase reçue d'un autre poste ne remet pas le champ
   // (m4) ; le formulaire le dit et propose de la reprendre.
-  return <PhraseSettingsForm key={`${props.level}-${projectId ?? ''}`} level={props.level} phrases={phrasesShown(data.phrases, props.level, ownWrite)} canSet={data.canSet} busy={busy} error={error} notice={notice} onSave={save} />;
+  return <PhraseSettingsForm key={`${props.level}-${projectId ?? ''}`} level={props.level} phrases={phrasesShown(data, props.level, ownWrite)} busy={busy} error={error} notice={notice} onSave={save} />;
 }
 
 /** Phrases réglées lues par un panneau d'envoi, et l'attente de la première lecture (m5). */
@@ -293,13 +266,13 @@ export interface MinutesPhrasesRead extends MinutesPhraseSettings {
 }
 
 /**
- * « En lecture » (rien lu encore) distinct d'une lecture vide (`null`) et d'un échec : dans ces deux cas,
- * rien n'est réglé pour ce compte et la phrase du produit sert, comme avant. Une relecture après un avis garde les réglages lus.
+ * « En lecture » (rien lu encore) distinct d'un échec : la phrase du produit sert alors, comme si rien n'était réglé. Une relecture
+ * après un avis garde les réglages lus.
  */
-export function minutesPhrasesRead(q: { data: MailPhrases | null | undefined; loading: boolean }): MinutesPhrasesRead {
+export function minutesPhrasesRead(q: { data: MailPhrases | undefined; loading: boolean }): MinutesPhrasesRead {
   const d = q.data;
   if (d) return { project: d.project?.body ?? null, workspace: d.workspace.body, reading: false };
-  return { project: null, workspace: null, reading: d === undefined && q.loading };
+  return { project: null, workspace: null, reading: q.loading };
 }
 
 /**

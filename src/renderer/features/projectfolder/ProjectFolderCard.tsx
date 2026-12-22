@@ -3,13 +3,13 @@
  * fichier à retrouver. Lire l'état n'écrit jamais dans le dossier ; « Réessayer » refait l'essai d'écriture.
  */
 import { useEffect, useState } from 'react';
-import { PROJECT_FOLDER_CAUSES, PROJECT_FOLDER_MARKER, PROJECT_FOLDER_STATUS_LABELS, type ProjectFolderState, type ProjectFolderStatus } from '../../../core/contracts/project-folder';
+import { PROJECT_FOLDER_CAUSES, PROJECT_FOLDER_MARKER, PROJECT_FOLDER_STATUS_LABELS, type ProjectFolderFileIssue, type ProjectFolderState, type ProjectFolderStatus } from '../../../core/contracts/project-folder';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
 import { useToast } from '../../components/toast';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
-import { ACCEPT_LINES, CARD_TITLE, CHOOSE_HINT, chooseLines, formerLines, IN_WORKSPACE, moveLine, OLD_VERSIONS, otherContentLine, OWN_FOLDER, RECOVER_LINES, REMOVALS_PENDING } from './texts';
+import { ACCEPT_LINES, BRING_BACK_LINES, CARD_TITLE, CHOOSE_HINT, chooseLines, formerLines, IN_WORKSPACE, minutesLine, moveLine, OLD_VERSIONS, otherContentLine, OWN_FOLDER, RECOVER_LINES, REMOVALS_PENDING } from './texts';
 
 const TONES: Record<ProjectFolderStatus, string> = { workspace: 'muted', reachable: 'success', toConfirm: 'warning', readOnly: 'warning', unreachable: 'warning', missing: 'danger', otherProject: 'danger' };
 /** Pendant une copie, l'avancement est relu à ce rythme. */
@@ -105,7 +105,7 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
 
   const bringBack = () =>
     run(async () => {
-      const message = 'Les documents du projet seront copiés dans l’Espace de travail, contrôlés, puis retirés du dossier.\nVos autres fichiers resteront dans le dossier.';
+      const message = BRING_BACK_LINES.join('\n');
       if (!(await askConfirm({ title: 'Ramener le projet dans l’Espace de travail ?', message, confirmLabel: 'Ramener le projet', cancelLabel: 'Annuler', danger: false }))) return null;
       return call('projectfolder.bringBack', { projectId });
     }, 'Le projet est rangé dans l’Espace de travail');
@@ -117,11 +117,14 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
       return true;
     });
 
-  const findFile = (documentId: string) =>
+  const findFile = (fileId: string) =>
     run(async () => {
-      const filePath = await call('shell.chooseFile', { title: 'Où est le fichier de ce document ?', ...(q.data?.folder ? { defaultPath: q.data.folder } : {}) });
-      return filePath === null ? null : call('projectfolder.findFile', { documentId, filePath });
+      const filePath = await call('shell.chooseFile', { title: 'Où est ce fichier ?', ...(q.data?.folder ? { defaultPath: q.data.folder } : {}) });
+      return filePath === null ? null : call('projectfolder.findFile', { fileId, filePath });
     }, 'Fichier retrouvé');
+
+  const recreate = (i: ProjectFolderFileIssue) =>
+    run<unknown>(() => (i.of === 'document' ? call('documents.recreateWorkingCopy', { documentId: i.fileId }) : call('projectfolder.recreateAttachment', { fileId: i.fileId })), 'Fichier recréé');
 
   const s = q.data;
   const lost = s?.status === 'missing' || s?.status === 'otherProject' || s?.status === 'unreachable';
@@ -151,6 +154,7 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
           {s.lastBackup?.taken === false && (
             <p role="status">La sauvegarde du {formatDateTime(s.lastBackup.at)} n’a pas pris les fichiers de ce dossier : il était injoignable.</p>
           )}
+          {s.minutesWaiting > 0 && s.move === null && <p role="status">{minutesLine(s.minutesWaiting, s.status)}</p>}
           {s.removalsPending && <p role="status">{REMOVALS_PENDING}</p>}
           {s.move !== null && (
             <div className="banner banner-info" role="status" data-testid="project-folder-move">
@@ -175,23 +179,23 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
             </div>
           )}
           {(issues.data ?? []).map((i) => (
-            <div key={`${i.kind}:${i.documentId}`} className="banner banner-warning" role="status">
+            <div key={`${i.kind}:${i.fileId}`} className="banner banner-warning" role="status">
               <p>
                 {i.kind === 'missing' ? `${i.label} : le fichier « ${i.fileName} » est introuvable dans le dossier.` : `${i.label} : le dossier et l’Espace de travail avaient deux contenus différents. Celui du dossier est utilisé.`}{' '}
                 {i.kind === 'twoContents' && otherContentLine(i)}
               </p>
               {writable && i.kind === 'missing' && (
                 <p>
-                  <Button size="sm" disabled={busy} aria-label={`Retrouver le fichier de ${i.label}`} onClick={() => void findFile(i.documentId)}>
+                  <Button size="sm" disabled={busy} aria-label={`Retrouver le fichier de ${i.label}`} onClick={() => void findFile(i.fileId)}>
                     Retrouver le fichier…
                   </Button>{' '}
-                  <Button size="sm" disabled={busy} aria-label={`Recréer le fichier de ${i.label}`} onClick={() => void run(() => call('documents.recreateWorkingCopy', { documentId: i.documentId }), 'Fichier recréé')}>
+                  <Button size="sm" disabled={busy} aria-label={`Recréer le fichier de ${i.label}`} onClick={() => void recreate(i)}>
                     Le recréer
                   </Button>
                 </p>
               )}
               {i.kind === 'twoContents' && (
-                <Button size="sm" disabled={busy} aria-label={`J’ai comparé les deux contenus de ${i.label}`} onClick={() => void run(() => call('projectfolder.settle', { documentId: i.documentId }))}>
+                <Button size="sm" disabled={busy} aria-label={`J’ai comparé les deux contenus de ${i.label}`} onClick={() => void run(() => call('projectfolder.settle', { fileId: i.fileId }))}>
                   J’ai comparé
                 </Button>
               )}
