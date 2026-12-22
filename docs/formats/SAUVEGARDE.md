@@ -1,6 +1,6 @@
 # Sauvegarde de l'Espace de travail (`.posbackup`)
 
-Décisions D-315, D-485 (question 6). Code : `src/core/backup/format.ts`, `src/backend/modules/backup/`. L'enveloppe chiffrée est
+Décisions D-315, D-485 (question 6), D-497. Code : `src/core/backup/format.ts`, `src/backend/modules/backup/`. L'enveloppe chiffrée est
 décrite dans [POSENC](POSENC.md) ; ce document décrit ce qu'elle contient.
 
 ## Contenu
