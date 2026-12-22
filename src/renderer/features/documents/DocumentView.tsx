@@ -411,6 +411,14 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
     await run(() => call('shell.openPath', { path: target.path }), target.readOnly ? 'Version ouverte en consultation (lecture seule)' : 'Document ouvert dans l’éditeur du poste');
   };
 
+  const findFile = () =>
+    run(
+      async () => {
+        const filePath = await call('shell.chooseFile', { title: 'Où est le fichier de ce document ?' });
+        return filePath === null ? null : call('projectfolder.findFile', { documentId, filePath });
+      },
+      (found) => (found === null ? '' : `Fichier retrouvé : ${found.fileName}`),
+    );
 
   return (
     <article className="documents-document" data-document-ref={d.item.ref}>
@@ -479,7 +487,27 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
           </Button>
         </div>
       )}
-      {d.workingCopy === 'missing' && d.currentVersion !== null && (
+      {d.workingCopy === 'unreachable' && (
+        <div className="banner banner-warning" role="status">
+          Le fichier de ce document ne peut pas être lu : le dossier du projet est absent, ou un autre logiciel tient le fichier. La carte « Dossier du projet » de la Fiche projet dit si le dossier répond.
+        </div>
+      )}
+      {d.workingCopy === 'missing' && d.inProjectFolder === true && (
+        <div className="banner banner-warning documents-banner" role="status">
+          Le fichier de ce document est introuvable dans le dossier du projet. Il a pu être renommé, déplacé ou effacé.
+          {writable && (
+            <>
+              <Button size="sm" disabled={busy} onClick={() => void findFile()}>
+                Retrouver le fichier…
+              </Button>
+              <Button size="sm" disabled={busy} onClick={() => void run(() => call('documents.recreateWorkingCopy', { documentId }), 'Fichier recréé')}>
+                Le recréer depuis la version {d.currentVersion}
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+      {d.workingCopy === 'missing' && d.inProjectFolder !== true && d.currentVersion !== null && (
         <div className="banner banner-warning" role="status">
           La copie de travail a été supprimée du disque : elle sera recréée à partir de la version {d.currentVersion} à la prochaine ouverture.
         </div>

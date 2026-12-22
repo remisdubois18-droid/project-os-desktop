@@ -122,6 +122,69 @@ export interface ProjectFolderState {
   chosenAt: string | null;
   /** Dernière fois que la personne a montré où était le dossier (« Retrouver le dossier… »). */
   locatedAt: string | null;
+  /** Déplacement commencé et pas fini. */
+  move: ProjectFolderMove | null;
+  /** Ce projet avait son dossier quand la sauvegarde restaurée a été faite. */
+  former: ProjectFolderFormer | null;
+  /** Dernière sauvegarde de l'Espace de travail ; `taken` faux : les fichiers de ce dossier n'y sont pas. */
+  lastBackup: { at: string; taken: boolean } | null;
+  /** Des fichiers d'éléments effacés attendent encore d'être retirés du dossier (dossier absent, fichier ouvert). */
+  removalsPending: boolean;
+}
+
+/** Déplacement en cours. `copying` : rien n'a basculé, il se reprend ou s'annule. `switched` : il reste d'anciens fichiers à ranger. */
+export interface ProjectFolderMove {
+  direction: 'out' | 'back';
+  step: 'copying' | 'switched';
+  folder: string;
+  /** Un geste y travaille en ce moment. */
+  running: boolean;
+  /** Fichiers déjà copiés et contrôlés, sur le nombre prévu. */
+  done: number;
+  total: number;
+}
+
+export interface ProjectFolderFormer {
+  folderName: string;
+  /** Les fichiers du dossier étaient dans la sauvegarde. */
+  taken: boolean;
+  savedAt: string;
+  /** Documents dont la copie de travail n'est pas dans l'Espace de travail restauré. */
+  absent: string[];
+}
+
+/** Fichier suivi qui demande un geste. */
+export interface ProjectFolderFileIssue {
+  documentId: string;
+  label: string;
+  fileName: string;
+  /**
+   * `missing` : renommé, déplacé ou effacé hors de Project OS. `twoContents` : le dossier et la sauvegarde restaurée ne disaient pas la
+   * même chose ; le dossier a été gardé, `other` dit où est l'autre contenu.
+   */
+  kind: 'missing' | 'twoContents';
+  other: string | null;
+}
+
+/** Ce qu'une sauvegarde a pris d'un dossier de projet, ou pourquoi elle ne l'a pas pris. */
+export interface ProjectFolderBackupReport {
+  projectId: string;
+  name: string;
+  taken: boolean;
+  /** Raison, prête à montrer ; `null` : tout est pris. */
+  message: string | null;
+  /** Fichiers suivis introuvables dans un dossier joignable. */
+  missing: string[];
+}
+
+/** Fin d'un effacement définitif : ce qui reste dans un dossier de projet. */
+export interface ProjectFolderRemovalReport {
+  projectId: string;
+  folder: string;
+  /** `null` : tout ce que l'application avait posé est retiré ; sinon pourquoi ce n'est pas fait (repris à la prochaine ouverture). */
+  message: string | null;
+  /** Fichiers et dossiers de la personne, laissés en place. */
+  others: number;
 }
 
 /** Pourquoi un dossier est refusé (`details.reason` du refus, `VALIDATION` ou `CONFLICT`). */
@@ -142,6 +205,12 @@ export const PROJECT_FOLDER_REFUSALS = [
   'otherFolder',
   'otherWorkspace',
   'markerPresent',
+  'tooLong',
+  'moveStarted',
+  'documentOpen',
+  'fileMissing',
+  'fileNotInFolder',
+  'changing',
 ] as const;
 export type ProjectFolderRefusal = (typeof PROJECT_FOLDER_REFUSALS)[number];
 

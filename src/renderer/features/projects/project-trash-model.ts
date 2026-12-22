@@ -5,6 +5,8 @@
  * Tous les mots de l'écran sont ici : une décision de vocabulaire (ORCH, D-64 (1)) ne change que ce fichier.
  */
 import type { Project, ProjectStatus, ProjectSummary } from '../../../core/contracts/entities';
+import type { ProjectFolderRemovalReport } from '../../../core/contracts/project-folder';
+import { plural } from '../../components/text';
 import { formatDateTime } from '../../components/ui';
 import { readItemCountLabel } from './reads-each-item';
 
@@ -37,9 +39,13 @@ export const PURGE_PROJECT_LINES: readonly string[] = [
   'Le projet, ses éléments, ses documents, ses pièces jointes, ses réunions, ses enregistrements et le contenu de son historique sont effacés de cet espace et du disque. Son code redevient libre.',
   'Cette action ne peut pas être annulée. Le Journal de l’espace garde seulement la date, la personne et le nombre d’éléments effacés, sans le nom du projet.',
   'Les sauvegardes déjà faites gardent leur copie du projet jusqu’à leur remplacement. Les documents rangés dans un dossier partagé hors de l’espace ne sont pas touchés.',
+  'Si le projet a son propre dossier, Project OS y efface les fichiers qu’il a posés. Vos autres fichiers y restent.',
 ];
-export function projectPurgedMessage(name: string): string {
-  return `« ${name} » a été effacé définitivement.`;
+export function projectPurgedMessage(name: string, folder?: ProjectFolderRemovalReport): string {
+  const done = `« ${name} » a été effacé définitivement.`;
+  if (folder === undefined) return done;
+  if (folder.message !== null) return `${done} ${folder.message}`;
+  return folder.others > 0 ? `${done} ${plural(folder.others, 'fichier ou dossier à vous reste', 'fichiers ou dossiers à vous restent')} dans ${folder.folder}.` : done;
 }
 
 export function projectRestoredMessage(name: string): string {

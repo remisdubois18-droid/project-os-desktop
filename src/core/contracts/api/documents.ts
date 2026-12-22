@@ -24,7 +24,7 @@ import { TIMELINE_PRINT_MAX_GROUPS, TIMELINE_PRINT_MAX_IDS, TIMELINE_PRINT_MAX_I
 // SCHEMAS (ajout) : le contenu d'un schéma est le schéma `zod` du noyau ; le contrat l'importe, il ne le recopie pas.
 import { DIAGRAM_EXPORT_FORMATS, DIAGRAM_PNG_LIMITS, diagramModelSchema, type AnyDiagramModel, type DiagramExportFormat } from '../../diagrams';
 import { documentsExportsParams, type DocumentsExportsResults } from './documents-exports';
-import { documentsOpenParams, type DocumentsOpenResults } from './documents-open';
+import { documentsOpenParams, type DocumentsOpenResults, type WorkingCopyPlace } from './documents-open';
 
 /* ------------------------------------------------------------------ Sources de données et correspondances */
 
@@ -502,8 +502,8 @@ export interface VersionOriginal {
   size: number;
 }
 
-/** État de la copie de travail (fichier ouvert dans l'éditeur du poste). */
-export type WorkingCopyStatus = 'unchanged' | 'modified' | 'missing';
+/** État de la copie de travail (fichier ouvert dans l'éditeur du poste). `unreachable` : dans le dossier du projet, qui ne répond pas, ou tenue par un autre logiciel. */
+export type WorkingCopyStatus = 'unchanged' | 'modified' | 'missing' | 'unreachable';
 
 export interface DocumentSummary {
   item: Item;
@@ -523,7 +523,7 @@ export interface DocumentSummary {
   updatedAt: Timestamp;
 }
 
-export interface DocumentDetail extends DocumentSummary {
+export interface DocumentDetail extends DocumentSummary, WorkingCopyPlace {
   archivedAt: Timestamp | null;
   archivedBy: string | null;
   /** Chemin absolu de la copie de travail (à ouvrir avec l'éditeur du poste). */

@@ -25,7 +25,7 @@ import { TEMP_SUFFIX, copyFileAtomic, removeQuietly } from '../../util/files';
 import { sha256Fd } from '../../util/hash';
 import { isPlacePart, placeReads, walkPlaceSync, type PlaceLevel, type PlaceReads } from '../../util/place';
 import { isWithinDirectory, realPathOf } from '../../util/paths';
-import { refuseProjectFolderOverlap } from '../../workspace/project-folders';
+import { projectFoldersOf, refuseProjectFolderOverlap } from '../../workspace/project-folders';
 import { refuseBroadFolder } from '../../util/system-folders';
 import { PROJECT_FILES_DIR } from '../../../core/contracts/project-file';
 import { UUID_PATTERN } from '../../../core/domain/ids';
@@ -368,7 +368,8 @@ class FolderCopy {
       if (f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_')) this.versions.set(f.path.slice(DOCUMENTS_FILES_PREFIX.length), f.sha256);
     }
     for (const row of db.all<{ path: string | null }>('SELECT working_path AS path FROM document_details')) {
-      if (row.path?.startsWith(DOCUMENTS_FILES_PREFIX)) this.working.add(row.path.slice(DOCUMENTS_FILES_PREFIX.length));
+      // Copie rangée dans le dossier de son projet (D-485) : elle n'est dans aucune des deux racines.
+      if (row.path?.startsWith(DOCUMENTS_FILES_PREFIX) && !projectFoldersOf(db)?.placeOf(row.path)) this.working.add(row.path.slice(DOCUMENTS_FILES_PREFIX.length));
     }
   }
 

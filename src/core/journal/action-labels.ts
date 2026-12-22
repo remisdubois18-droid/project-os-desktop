@@ -69,6 +69,9 @@ export const ACTION_LABELS: Record<string, string> = {
   'retention.reminded': 'Effacement à l’échéance rappelé',
   // Dossier propre à un projet (D-485).
   'projectfolder.attached': 'Projet rangé dans son propre dossier',
+  'projectfolder.brought_back': 'Projet ramené dans l’Espace de travail',
+  'projectfolder.file_found': 'Fichier retrouvé dans le dossier du projet',
+  'documents.copy_recreated': 'Fichier recréé dans le dossier du projet',
   'projectfolder.relocated': 'Dossier du projet retrouvé',
   'projectfolder.marker_restored': 'Fiche du dossier du projet remise',
   'data.exported': 'Export des données',

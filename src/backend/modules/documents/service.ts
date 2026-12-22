@@ -234,7 +234,7 @@ export class DocumentService extends DocumentReuse {
         // D4 (BAO-13, D-274 réponse 6) : totaux demandés par le modèle et non repris pour ce compte (droit du compte, jamais l'existence d'une ligne).
         const budgetUnread = bindings.some((b) => b.kind === 'scalar' && parseDerivedSource(b.source)?.scope === 'budget') && ctx.budget?.() === null;
         // D-345 : dossier du document créé, retiré si le lot qui l'a créé est annulé (la ligne disparaît avec la base).
-        const createdDir = creating ? dirname(this.abs(details.working_path)) : null;
+        const createdDir = creating ? this.abs(`files/documents/${item.id}`) : null;
         return { documentId: item.id, versionId, report, budgetUnread, createdDir };
       });
       if (result.createdDir) {
