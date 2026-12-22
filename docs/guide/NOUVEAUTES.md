@@ -488,6 +488,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   du brouillon de méthode. « Ouvrir la page » mène à sa fiche. S’il a été supprimé depuis, l’encadré le dit et le texte reste à copier.
 - Une mise à jour de l’espace ratée ne fait plus disparaître vos anciennes copies de sécurité. Plusieurs copies faites avant la
   même mise à jour, sans travail entre elles, ne comptent plus que pour une. Celles des deux états d’avant restent.
+- Espace repris par un autre poste : « Sauvegarder » et le réglage de la sauvegarde programmée sont refusés avant d’écrire quoi que
+  ce soit. Si la reprise survient pendant la copie, la sauvegarde est bonne et l’écran le dit.
 
 ## 0.9.0
 

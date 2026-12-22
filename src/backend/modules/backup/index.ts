@@ -393,6 +393,8 @@ export const backupModule: BackendModule = {
             throw new PosError('VALIDATION', 'Une sauvegarde est toujours chiffrée : choisissez un mot de passe (sans lui le fichier sera illisible, aucune récupération possible).', { destination });
           }
           refuseInsideWorkspace(ctx, destination, 'La sauvegarde');
+          // V-09 : espace repris ailleurs : c'est à l'autre poste de le sauvegarder ; refus avant toute écriture.
+          s.requireLockOwned();
           // « .posbackup » est réservé aux archives chiffrées (SEC-01) : sans mot de passe, seuls les
           // instantanés internes (état servi par un point, archive initiale d'un point) sont produits,
           // et jamais sous ce nom — transport interne hors périmètre SEC-01, convention « .zip ».
@@ -416,8 +418,8 @@ export const backupModule: BackendModule = {
             },
             ctl,
           );
-          // L'espace a pu être fermé pendant la copie des fichiers : la sauvegarde reste valable, sans inscription au journal.
-          if (ctx.app.currentSession === s && !s.isClosed) {
+          // L'espace a pu être fermé ou repris ailleurs pendant la copie : la sauvegarde reste valable, sans inscription au journal.
+          if (ctx.app.currentSession === s && !s.isClosed && !s.lockLost) {
             s.tx(() =>
               s.record({
                 projectId: null,
@@ -498,7 +500,7 @@ export const backupModule: BackendModule = {
             throw new PosError('VALIDATION', 'Un export en clair ne peut pas porter l’extension d’un fichier chiffré (.posexport, .posbackup) : choisissez par exemple un nom en « .json ».', { path: target.path });
           }
           const r = await exportData(s, target, ctl, p.privacy, p.password !== undefined ? { password: p.password } : null);
-          if (ctx.app.currentSession === s && !s.isClosed) {
+          if (ctx.app.currentSession === s && !s.isClosed && !s.lockLost) {
             s.tx(() =>
               s.record({
                 projectId: null,
@@ -545,7 +547,7 @@ export const backupModule: BackendModule = {
             throw new PosError('VALIDATION', 'Un dossier chiffré ne peut pas porter l’extension « .zip » : il ne s’ouvre pas comme une archive. Choisissez par exemple un nom en « .posdossier ».', { path: target.path });
           }
           const r = await exportProjectDossier({ ctx, s, projectId: p.projectId, target, password: p.password ?? null, ctl });
-          if (ctx.app.currentSession === s && !s.isClosed) {
+          if (ctx.app.currentSession === s && !s.isClosed && !s.lockLost) {
             // Événement d'espace : rien n'est écrit dans l'historique du projet (un projet prêté ne change pas).
             s.tx(() =>
               s.record({
@@ -612,6 +614,7 @@ export const backupModule: BackendModule = {
           throw new PosError('CONFLICT', 'Une sauvegarde, une vérification, une restauration ou un export est en cours : attendez sa fin pour supprimer cette sauvegarde de sécurité. Rien n’a été supprimé.');
         }
         if (s.db.inTransaction) throw new PosError('CONFLICT', 'Une sauvegarde de sécurité ne se supprime pas au milieu d’un autre geste : rien n’a été supprimé.');
+        s.requireLockOwned();
         const r = deleteBeforeUpdateCopy(s.info.directory, p.copyName);
         // La copie est effacée : un Journal qui refuse l'écriture ne transforme pas la réussite en échec (retracé seulement).
         try {
@@ -691,6 +694,7 @@ export const backupModule: BackendModule = {
           throw new PosError('CONFLICT', 'Une sauvegarde, une vérification, une restauration ou un export est en cours : attendez sa fin pour vider les fichiers mis de côté. Rien n’a été supprimé.');
         }
         if (s.db.inTransaction) throw new PosError('CONFLICT', 'Les fichiers mis de côté ne se vident pas au milieu d’un autre geste : rien n’a été supprimé.');
+        s.requireLockOwned();
         const r = emptySetAside(s.info.directory);
         if (r.removed > 0) {
           s.tx(() =>
