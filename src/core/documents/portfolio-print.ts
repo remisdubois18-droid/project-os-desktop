@@ -17,7 +17,7 @@ import type { ProjectStatus } from '../contracts/entities';
 import { formatDateFr } from '../domain/dates';
 import { plural } from '../domain/text';
 import { paidOverrunAlertLabel } from '../finance/budget-export';
-import { formatAmount } from '../finance/format';
+import { formatMoney } from '../finance/format';
 import { weatherText } from '../reports/weather';
 import { NO_VALUE } from './dashboard-print';
 import type { PrintDocument, PrintTable } from './print-html';
@@ -31,7 +31,7 @@ const STATUS_LABELS: Record<ProjectStatus, string> = { active: 'Actif', closed: 
 const notApplicable = (reason: string) => (reason.startsWith(NOT_APPLICABLE) ? reason : `${NOT_APPLICABLE} (${reason})`);
 const cell = <T>(ind: Indicator<T>, render: (v: T) => string): string => (ind.applicable ? render(ind.value) : notApplicable(ind.reason));
 const count = (ind: Indicator<unknown[]>) => cell(ind, (v) => String(v.length));
-const money = (n: number | null, currency: string) => (n === null ? NO_VALUE : `${formatAmount(n)} ${currency}`);
+const money = (n: number | null, currency: string) => (n === null ? NO_VALUE : `${formatMoney(n)} ${currency}`);
 const projectLabel = (r: PortfolioProjectRow) => (r.code ? `${r.code} — ${r.name}` : r.name);
 
 function priorityRow(r: PortfolioProjectRow): string[] {

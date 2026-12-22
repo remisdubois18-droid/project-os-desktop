@@ -79,7 +79,7 @@ describe('emplacements non remplaçables (liens, révisions, champs, contrôles,
   it.each(cases)('%s : signalé à l’import (bloque la publication) et au compte rendu de génération', (reason, body, placeholder) => {
     const r = inspect(documentXml(p('{{ok}}') + body));
     expect(r.slots.map((x) => x.slot)).toEqual(['ok']);
-    expect(r.problems.map((x) => x.message)).toEqual([expect.stringMatching(new RegExp(`Emplacement non remplaçable : ${placeholder.replace(/[{}]/g, '\\$&')} \\(${reason}\\)`))]);
+    expect(r.problems.map((x) => x.message)).toEqual([expect.stringMatching(new RegExp(`Emplacement non remplaçable : ${placeholder.replace(/[\\{}]/g, '\\$&')} \\(${reason}\\)`))]);
     const doc = parseXml(documentXml(p('{{ok}}') + body));
     const renderer = new Renderer({ scalars: { ok: { text: 'Valeur {{pas un emplacement}}', label: 'Ok' } }, lists: {} });
     renderer.renderPart(doc);
@@ -212,7 +212,7 @@ describe('sources de données et correspondances', () => {
     expect(resolveScalar('project.fields.objectif', ctx)).toMatchObject({ text: 'Moderniser', provenance: 'Champ « Objectif » du projet PRJ « Refonte »' });
     expect(resolveScalar('project.fields.date_debut', ctx).text).toBe('01/10/2026');
     expect(resolveScalar('project.fields.responsable', ctx)).toMatchObject({ text: null, reason: 'Donnée non renseignée' });
-    expect(resolveScalar('project.fields.inexistant', ctx)).toMatchObject({ text: null, reason: expect.stringContaining('absent de la méthode') });
+    expect(resolveScalar('project.fields.inexistant', ctx)).toMatchObject({ text: null, reason: `Ce champ n’existe pas dans la méthode « ${ctx.def.name} » (version ${ctx.def.version})` });
     expect(resolveScalar('doc.state', ctx).text).toBe('Brouillon');
     expect(resolveScalar('doc.fields.redacteur', ctx)).toMatchObject({ text: 'Camille', itemId: 'n1' });
     expect(resolveScalar('generation.version', ctx).text).toBe('3');
@@ -240,10 +240,11 @@ describe('sources de données et correspondances', () => {
     const issues = validateBindings(bindings, slots, { def: noteMethodRenamed(), docTypeKey: 'note' });
     const errors = issues.filter((i) => i.severity === 'error');
     expect(errors.find((i) => i.slot === 'objectif')).toMatchObject({
-      message: expect.stringContaining('il semble avoir été renommé en « objectif_projet »'),
+      message: expect.stringContaining('Un champ de même nom existe : « Objectif »'),
+      detail: 'objectif → objectif_projet',
       suggestion: { source: 'project.fields.objectif_projet', label: 'Objectif' },
     });
-    expect(errors.find((i) => i.slot === 'responsable')!.message).toContain('a été supprimé ou renommé dans la méthode test.documents 1.1.0');
+    expect(errors.find((i) => i.slot === 'responsable')!.message).toContain('a été supprimé ou renommé dans la méthode « Méthode de test documentaire » (version 1.1.0)');
     expect(errors.find((i) => i.slot === 'actions')).toMatchObject({ suggestion: { column: 'echeance', source: 'fields.date_limite' } });
     expect(errors.find((i) => i.slot === 'nouveau')!.message).toContain('n’a pas de correspondance');
     // Emplacement de l'en-tête absent de ce fichier : correspondance inutile signalée sans bloquer.
@@ -524,7 +525,7 @@ describe('Doc-B1 — relevé de décisions et procès-verbal de mise en producti
     expect(validateBindings([LISTE_DECISIONS, ...scalaires], slots, { def, docTypeKey: 'document' })).toEqual([]);
     const issues = validateBindings([LISTE_DECISIONS, ...scalaires], slots, { def: renomme, docTypeKey: 'document' });
     expect(issues).toEqual([
-      expect.objectContaining({ slot: 'decisions', severity: 'error', message: expect.stringContaining('il semble avoir été renommé en « arbitre »'), suggestion: { column: 'decideur', source: 'fields.arbitre', label: 'Décideur' } }),
+      expect.objectContaining({ slot: 'decisions', severity: 'error', message: expect.stringContaining('Un champ de même nom existe : « Décideur »'), detail: 'decideur → arbitre', suggestion: { column: 'decideur', source: 'fields.arbitre', label: 'Décideur' } }),
     ]);
   });
 });

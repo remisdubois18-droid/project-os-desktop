@@ -8,6 +8,7 @@ import type { MethodVersionRecord, MethodVersionSummary } from '../../../core/co
 import { METHOD_KEY_PATTERN } from '../../../core/contracts/method';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { ShortText } from '../../components/short-text';
 import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
 import { FileChoice } from '../../components/file-choice';
 import { useToast } from '../../components/toast';
@@ -26,7 +27,16 @@ async function browse(kind: 'open' | 'save', defaultPath?: string): Promise<stri
   return kind === 'open' ? call('shell.chooseFile', opts) : call('shell.chooseSaveFile', opts);
 }
 
-export function ExportDialog({ method, onClose }: { method: MethodVersionSummary; onClose: () => void }) {
+export function ExportDialog({
+  method,
+  onClose,
+  onPrepare,
+}: {
+  method: MethodVersionSummary;
+  onClose: () => void;
+  /** « Préparer pour la signature » (STU-05) : ouvre la création de la version ou de la copie qui se signe ; absent sans le droit de créer. */
+  onPrepare?: (() => void) | undefined;
+}) {
   const toast = useToast();
   const [path, setPath] = useState('');
   const [error, setError] = useState<ApiError | null>(null);
@@ -38,8 +48,8 @@ export function ExportDialog({ method, onClose }: { method: MethodVersionSummary
   const [signed, setSigned] = useState(false);
   /**
    * STU-05 (audit du 21/12/2026) : une méthode au format 1 ne se signe pas (enveloppe 1, `withSignature`) : la case est désactivée,
-   * avec la raison, au lieu d'être proposée puis refusée à l'export. Format lu sur la version (pas encore lu : case active, le noyau
-   * reste l'autorité). Convertir au format 2 relève du point ouvert D4 de D-212 : non fait ici.
+   * avec la raison et le geste « Préparer pour la signature » (D-470). Format lu sur la version (pas encore lu : case active, le noyau
+   * reste l'autorité).
    */
   const format = useQuery(() => call('methods.get', { key: method.key, version: method.version }).then((r) => r.definition.formatVersion), [method.key, method.version]);
   const unsignable = format.data === 1;
@@ -105,14 +115,22 @@ export function ExportDialog({ method, onClose }: { method: MethodVersionSummary
         <p className="hint small" id="studio-export-sign-hint">
           {unsignable ? (
             <span data-studio-export-unsignable>
-              Signature impossible : cette méthode est au format 1, qui ne se signe pas (c’est le cas des méthodes fournies, de leurs copies et des méthodes créées par l’assistant). Le fichier s’exporte sans signature et reste importable.
+              Signature impossible : cette version est dans l’ancien format, qui ne se signe pas. Le fichier s’exporte sans signature et reste importable.
+              {onPrepare ? ' Pour le signer, préparez la méthode : celle-ci ne change pas.' : ''}
             </span>
           ) : (
             <>
-              Facultatif. La signature montre quel ordinateur a fait le fichier, et qu’il n’a pas changé depuis. Elle ne cache rien et n’autorise rien. Un fichier non signé reste importable. Une méthode au format 1 ne se signe pas. Même coché « Exporter sans mon nom », l’identifiant de cet ordinateur est dans le fichier.
+              Facultatif. La signature montre quel ordinateur a fait le fichier, et qu’il n’a pas changé depuis. Elle ne cache rien et n’autorise rien. Un fichier non signé reste importable. Même coché « Exporter sans mon nom », l’identifiant de cet ordinateur est dans le fichier.
             </>
           )}
         </p>
+        {unsignable && onPrepare && (
+          <p>
+            <Button size="sm" disabled={busy} aria-describedby="studio-export-sign-hint" onClick={onPrepare}>
+              Préparer pour la signature…
+            </Button>
+          </p>
+        )}
         <FormField label="Fichier de destination" htmlFor="studio-export-path">
           <FileChoice
             id="studio-export-path"
@@ -134,9 +152,6 @@ export function ExportDialog({ method, onClose }: { method: MethodVersionSummary
     </Modal>
   );
 }
-
-/** Pourquoi une méthode importée reste sur ce poste (SM-18) ; `shared` : elle sera partagée avec l'équipe. */
-export type PackSharing = 'shared' | 'no-right' | 'file-origin' | 'unknown';
 
 const INSTALL_LABELS = { absent: 'Nouvelle version', identical: 'Déjà présente', conflict: 'Conflit', reserved: 'Conflit' } as const;
 
@@ -196,7 +211,7 @@ function Preview({ preview }: { preview: PackPreview }) {
           ? 'Code de contrôle et signature vérifiés : le fichier n’a pas changé depuis sa signature.'
           : 'Code de contrôle cohérent : le fichier n’est pas abîmé. Cela ne prouve ni d’où il vient, ni qu’il n’a pas été retouché.'}
       </p>
-      {preview.description && <p>{preview.description}</p>}
+      {preview.description && <ShortText text={preview.description} testId="pack-description" />}
       {preview.note && <p className="small">Note de version : {preview.note}</p>}
       {preview.appliesTo && <p className="small">À quels projets : {preview.appliesTo}</p>}
       <ul className="small">
@@ -233,9 +248,10 @@ function Preview({ preview }: { preview: PackPreview }) {
 
 /**
  * Corps de l'aperçu d'un fichier de méthode (SM-18) : le contenu, ce qui change par rapport à la version précédente de la même
- * méthode (SM-16, avant toute écriture), les mentions « à vérifier », puis où la méthode sera importée (droits de SM-12 (3)).
+ * méthode (SM-16, avant toute écriture), les mentions « à vérifier », puis ce que fera l'import. STU-20 (audit du 21/12/2026) :
+ * plus aucune mention d'un partage avec une équipe, qui n'existe pas (V1 sur un seul poste).
  */
-export function PackPreviewBody({ preview, sharing }: { preview: PackPreview; sharing: PackSharing }) {
+export function PackPreviewBody({ preview }: { preview: PackPreview }) {
   const changes = changesState(preview);
   const vouched = originVouched(preview);
   const addsVersion = addsToExistingMethod(preview);
@@ -262,18 +278,6 @@ export function PackPreviewBody({ preview, sharing }: { preview: PackPreview; sh
             ))}
           </ul>
         </div>
-      )}
-      {sharing === 'no-right' && (
-        <p className="banner banner-warning" role="note">
-          Votre compte n’a pas le droit « Importer une définition de méthode » : la méthode sera importée sur ce poste seulement,
-          sans être partagée avec l’équipe.
-        </p>
-      )}
-      {sharing === 'file-origin' && (
-        <p className="banner banner-warning" role="note">
-          Ce fichier porte l’origine de la méthode (identité, note de version, À quels projets) : elle sera importée sur ce poste seulement,
-          sans être partagée avec l’équipe.
-        </p>
       )}
       <div className={`banner ${tone === 'warning' ? 'banner-warning' : 'studio-banner-info'}`} role="status">
         <Badge tone={tone}>{label}</Badge> {preview.installMessage}
@@ -315,20 +319,18 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
   const blocked = preview?.collision === 'other_key';
   const confirmName = preview !== null && needsNameConfirmation(preview);
   const awaitingName = confirmName && preview !== null && !nameConfirmed(typedName, preview.name);
-  // Chemin d'import et avertissement « sur ce poste seulement » : droits de SM-12 (3), fichier qui porte l'origine de la méthode (SM-18).
+  // Chemin d'import : un fichier qui porte l'origine de la méthode (SM-18) garde cette origine.
   const route = preview
     ? importRoute({ canShare: true, envelope: preview.envelope ?? 1, hasIdentity: preview.carriesOrigin === true, hasDefinition: !!preview.definition })
     : null;
-  const sharing: PackSharing = preview?.definition && route?.localOnly ? 'file-origin' : 'shared';
 
   const doImport = async () => {
     if (!preview || !route || awaitingName) return;
     setBusy(true);
     setError(null);
     try {
-      // stu-T6 (REV-ST-3 d) : la définition lue est importée au premier niveau (`methods.importDefinition`), donc partagée en
-      // équipe. `studio.importPack` (chemin local, jamais répliqué) sert à qui n'a pas ce droit et aux fichiers qui portent l'origine
-      // de la méthode (identité, note, À quels projets) que la définition seule perdrait (SM-18, Demande D1).
+      // stu-T6 (REV-ST-3 d) : la définition lue est importée au premier niveau (`methods.importDefinition`) ;
+      // `studio.importPack` sert aux fichiers qui portent l'origine de la méthode (identité, note, À quels projets) que la définition seule perdrait (SM-18, Demande D1).
       // STU-01 : sous un autre nom court, toujours par `studio.importPack`, qui refuse un nom court déjà utilisé (sinon le fichier
       // ajouterait une version à une autre méthode de l'espace, sans la confirmation ci-dessous).
       const r =
@@ -338,7 +340,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
       const warnings = (r as { warnings?: unknown[] }).warnings?.length ?? 0;
       toast.success(
         r.created
-          ? `Méthode importée : ${r.record.name} v${r.record.version}${route.localOnly ? ' (sur ce poste seulement, non partagée avec l’équipe)' : ''}${warnings > 0 ? ` — ${plural(warnings, 'configuration de module à revoir', 'configurations de modules à revoir')} (signalées dans les projets et dans une copie de la méthode)` : ''}`
+          ? `Méthode importée : ${r.record.name} v${r.record.version}${warnings > 0 ? ` — ${plural(warnings, 'configuration de module à revoir', 'configurations de modules à revoir')} (signalées dans les projets et dans une copie de la méthode)` : ''}`
           : 'Méthode déjà présente à l’identique : rien n’a été modifié.',
       );
       onImported(r.record);
@@ -379,7 +381,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
         </FormField>
       {preview && (
         <>
-          <PackPreviewBody preview={preview} sharing={sharing} />
+          <PackPreviewBody preview={preview} />
           {needsOtherKey && (
             <FormField
               label="Importer sous le nom court"

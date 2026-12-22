@@ -234,7 +234,8 @@ describe('SM-04 (8) — plafond, 2 Mio, export', () => {
     expect(journal).not.toContain('plafond-secret');
     expect(journal).not.toContain(env.root);
     const lu = JSON.parse(readFileSync(fichier, 'utf8'));
-    expect(lu.checksum).toBe(pub.checksum);
+    // STU-05 : publiée au format 2, donc enveloppe 2 ; l'empreinte de la méthode y est `methodChecksum`.
+    expect(lu.methodChecksum).toBe(pub.checksum);
     await app.call('workspace.close');
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'autre'), name: 'Autre' });
     const apercu = await app.call('studio.readPack', { path: fichier });

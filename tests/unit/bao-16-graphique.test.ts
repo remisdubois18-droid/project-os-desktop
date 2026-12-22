@@ -18,7 +18,7 @@ import { dashboardExportPlan, dashboardPrintDocument, type DashboardPrintInput }
 import { PRINT_CSP, PRINT_MAX_FIGURES, printHtml, type PrintDocument } from '../../src/core/documents/print-html';
 import { printWorkbook, printWorkbookRows } from '../../src/core/documents/print-workbook';
 import { withRecommendedFinance } from '../../src/core/finance';
-import { formatAmount } from '../../src/core/finance/format';
+import { formatMoney } from '../../src/core/finance/format';
 import { simpleMethod } from '../../src/core/methods/builtin';
 import type { DashboardOverlay } from '../../src/core/ui/layout';
 
@@ -218,7 +218,7 @@ describe('E5 — écrivain SVG', () => {
     expect(svg).not.toMatch(/<script|foreignObject|href|url\(|style=|<image|<use|<a[\s>]|javascript:/i);
     expect(svg).toContain('<title>Graphique du budget</title>');
     // Valeurs écrites comme à l'écran ; palette fixe (aucune autre couleur).
-    expect(svg).toContain(`${formatAmount(17000)} EUR`);
+    expect(svg).toContain(`${formatMoney(17000)} EUR`);
     const fills = new Set([...svg.matchAll(/fill="([^"]*)"/g)].map((m) => m[1]));
     for (const f of fills) expect(['#ffffff', '#111111', '#4a5465', '#2b5797', '#c2620a', '#7a4fc4']).toContain(f);
     expect(fills).toContain('#c2620a');
@@ -236,7 +236,7 @@ describe('E5 — écrivain SVG', () => {
   it('défense en profondeur : appelé sans validation, `<script>`, `]]>`, `onload=` restent du texte', () => {
     const raw = model({ title: '<script>alert(1)</script>', categories: ['a ]]> b', '<img src=x onerror="y">'] });
     const { svg } = chartSvg(raw);
-    expect(svg).not.toMatch(/<script|<img|]]>/);
+    expect(svg).not.toMatch(/<script|<img|]]>/i);
     expect(svg).toContain('&lt;script&gt;');
     expect(svg).toContain(']]&gt;');
     for (const t of tags(svg)) expect(t, t).toMatch(TAG);
@@ -252,19 +252,19 @@ describe('E5 — écrivain SVG', () => {
   });
 
   it('tableau équivalent : en-tête des catégories puis séries ; valeurs avec unité ; « — » si absente', () => {
-    expect(chartTable(checkChartModel(model({ series: series({ values: [17000, null] }) })))).toEqual({ columns: ['Mesure', 'Montant'], rows: [['Prévu', `${formatAmount(17000)} EUR`], ['Engagé', '—']] });
+    expect(chartTable(checkChartModel(model({ series: series({ values: [17000, null] }) })))).toEqual({ columns: ['Mesure', 'Montant'], rows: [['Prévu', `${formatMoney(17000)} EUR`], ['Engagé', '—']] });
     expect(chartTable(checkChartModel(model({ unit: { kind: 'percent' }, series: series({ values: [12.4, 99.6] }) }))).rows).toEqual([['Prévu', '12 %'], ['Engagé', '100 %']]);
   });
 });
 
-const baseDoc = (figures: PrintDocument['figures']): PrintDocument => ({ title: 'T', tables: [{ heading: 'Budget', columns: ['Mesure', 'Montant'], rows: [['Prévu', '17 000 EUR']] }], footer: 'f', orientation: 'portrait', figures });
+const baseDoc = (figures: PrintDocument['figures']): PrintDocument => ({ title: 'T', tables: [{ heading: 'Budget', columns: ['Mesure', 'Montant'], rows: [['Prévu', '17 000,00 EUR']] }], footer: 'f', orientation: 'portrait', figures });
 const chartFigure = (chart: unknown = budgetCockpitChartModel(summary()), heading = 'Graphique du budget') => ({ kind: 'chart', heading, chart }) as never;
 
 describe('E5 — figure « graphique » de `printHtml`', () => {
   it('SVG en ligne après les tableaux, puis son tableau équivalent ; politique de contenu inchangée', () => {
     expect(PRINT_CSP).toBe("default-src 'none'; style-src 'unsafe-inline'; script-src 'none'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'");
     const html = printHtml(baseDoc([chartFigure()]));
-    expect(html).toContain(`content="${PRINT_CSP.replace(/'/g, "'")}"`);
+    expect(html).toContain(`content="${PRINT_CSP}"`);
     const h2 = html.indexOf('<h2>Graphique du budget</h2>');
     const svg = html.indexOf('<svg ');
     const table = html.indexOf('<table>', svg);
@@ -273,7 +273,7 @@ describe('E5 — figure « graphique » de `printHtml`', () => {
     expect(table).toBeGreaterThan(html.indexOf('</svg>'));
     const equivalent = html.slice(table, html.indexOf('</table>', table));
     expect(equivalent).toContain('<th>Mesure</th><th>Montant</th>');
-    expect(equivalent).toContain(`<td>Enveloppe</td><td>${formatAmount(20000)} EUR</td>`);
+    expect(equivalent).toContain(`<td>Enveloppe</td><td>${formatMoney(20000)} EUR</td>`);
     expect(html).not.toMatch(/<script|foreignObject|href=|url\(|<img/i);
     // Un document sans figure est inchangé.
     expect(printHtml(baseDoc(undefined))).toBe(printHtml(baseDoc([])));
@@ -303,7 +303,7 @@ describe('E5 — figure « graphique » de `printHtml`', () => {
     const equivalent = html.slice(html.indexOf('<table>', svgEnd), html.indexOf('</table>', svgEnd));
     expect(equivalent).toContain('<td>R&amp;D &lt; 5</td>');
     expect(equivalent).toContain('<td>A&lt;1</td>');
-    expect(equivalent).toContain(`<td>${formatAmount(17000)} E&amp;&lt;2</td>`);
+    expect(equivalent).toContain(`<td>${formatMoney(17000)} E&amp;&lt;2</td>`);
     expect(equivalent).not.toMatch(/R&D|<1|&<2/);
   });
 
@@ -327,7 +327,7 @@ describe('E5 — classeur : les valeurs du graphique en tableau, sans formule', 
     const at = rows.findIndex((r) => r[0] === 'Graphique du budget');
     expect(at).toBeGreaterThan(rows.findIndex((r) => r[0] === 'Budget'));
     expect(rows[at + 1]).toEqual(['Mesure', 'Montant']);
-    expect(rows[at + 2]).toEqual(['=1+1', `${formatAmount(17000)} EUR`]);
+    expect(rows[at + 2]).toEqual(['=1+1', `${formatMoney(17000)} EUR`]);
     const wb = printWorkbook(d);
     expect(wb.ignoredFigures).toBe(0);
     const sheet = wb.parts.find((p) => p.name === 'xl/worksheets/sheet1.xml')!.text;

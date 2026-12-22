@@ -49,7 +49,7 @@ const base = (over: Partial<PackPreview> = {}): PackPreview => ({
   warnings: [],
   ...over,
 });
-const render = (preview: PackPreview, sharing: 'shared' | 'no-right' | 'file-origin' | 'unknown' = 'shared') => renderToStaticMarkup(createElement(PackPreviewBody, { preview, sharing }));
+const render = (preview: PackPreview) => renderToStaticMarkup(createElement(PackPreviewBody, { preview }));
 
 describe('SM-18 (5) — l’aperçu dit ce qui change avant toute écriture', () => {
   const html = render(base());
@@ -77,16 +77,8 @@ describe('SM-18 — mentions « à vérifier » et « sur ce poste seulement »'
     expect(t).toContain('À vérifier');
     expect(t).toContain('Le modèle de document « Document » n’est pas dans cet espace');
   });
-  it('(7) sans le droit de partager : le même avertissement qu’avant', () => {
-    expect(plain(render(base(), 'no-right'))).toContain('Votre compte n’a pas le droit « Importer une définition de méthode » : la méthode sera importée sur ce poste seulement, sans être partagée avec l’équipe.');
-  });
-  it('(7) fichier qui porte l’origine de la méthode : importé sur ce poste seulement, dit', () => {
-    const t = plain(render(base(), 'file-origin'));
-    expect(t).toContain('sur ce poste seulement');
-    expect(t).toContain('sans être partagée avec l’équipe');
-  });
-  it('(7) témoin : partagé, aucun avertissement', () => {
-    expect(plain(render(base(), 'shared'))).not.toContain('sur ce poste seulement');
+  it('(7) STU-20 : aucune mention de partage ni d’équipe, l’application s’utilise seule', () => {
+    expect(plain(render(base()))).not.toMatch(/équipe|partagée|sur ce poste seulement/);
   });
   it('des problèmes bloquants sont dits, l’import est impossible', () => {
     expect(plain(render(base({ issues: [{ path: 'x', message: 'Le modèle de document « Document » n’a pas le contenu attendu par cette méthode.' }] })))).toContain('elle ne peut pas être importée');

@@ -256,7 +256,7 @@ export const DELIVERABLE_TEMPLATES: readonly LibraryTemplate[] = [
     key: 'generique.pv_mep',
     version: 1,
     name: 'Procès-verbal de mise en production (modèle générique)',
-    description: 'Procès-verbal : objet et version mise en production, fenêtre, participants, mises en production et changements, retour arrière prévu, réserves, décision go/no-go à compléter par une personne, visas.',
+    description: 'Procès-verbal : version mise en production, fenêtre, participants, changements, retour arrière prévu, réserves et visas. La décision go/no-go est à compléter par une personne.',
     blocks: [
       { kind: 'title', text: 'Procès-verbal de mise en production — {{nom}}' },
       { kind: 'field', label: 'Objet', text: '{{objet}}' },

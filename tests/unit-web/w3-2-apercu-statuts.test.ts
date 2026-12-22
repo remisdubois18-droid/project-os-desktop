@@ -28,7 +28,7 @@ const preview = {
 
 describe('W3-2 : la ligne « Statuts » de l’aperçu', () => {
   it('ne répète pas « Statuts : » devant des suites déjà nommées « Statuts : … »', () => {
-    const t = plain(renderToStaticMarkup(createElement(PackPreviewBody, { preview, sharing: 'shared' })));
+    const t = plain(renderToStaticMarkup(createElement(PackPreviewBody, { preview })));
     expect(t).toContain('Statuts : Actions, Réunions');
     expect(t).not.toMatch(/Statuts : Statuts/);
   });

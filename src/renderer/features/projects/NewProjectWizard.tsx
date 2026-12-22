@@ -7,6 +7,7 @@
  * bilans et retours d'expérience des projets clos (ou archivés) **de la même méthode** que le compte peut lire (`readClosedLessons`),
  * chacun à ouvrir d'un clic ; rien n'est recopié dans le nouveau projet.
  */
+import { shortText } from '../../../core/ui/lexique';
 import { sameNameProjects } from '../../../core/domain/project-homonyms';
 import { Fragment, useContext, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { FieldValue, MethodVersionRecord } from '../../../core/contracts/entities';
@@ -84,9 +85,8 @@ export function isKeyField(f: FieldDef): boolean {
 
 /** NOV-09 (audit du 21/12/2026) : première phrase d'une description de méthode ; le reste va sous « Voir le détail ». */
 export function firstSentence(text: string): { head: string; rest: string } {
-  const t = text.trim();
-  const m = /^(.+?[.!?])(\s+)(?=\p{Lu})/u.exec(t);
-  return m ? { head: m[1]!, rest: t.slice(m[0].length) } : { head: t, rest: '' };
+  // STU-21 : 25 mots visibles au plus, même règle que dans « Méthodes ».
+  return shortText(text);
 }
 
 /** NOV-09 : sous la méthode choisie, la suite de sa description, son contenu, ses vues et ses étapes, repliés sous « Voir le détail ». */

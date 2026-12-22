@@ -13,7 +13,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { formatAmount } from '../../src/core/finance/format';
+import { formatMoney } from '../../src/core/finance/format';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { withRecommendedStakeholders } from '../../src/core/stakeholders/recommended';
 import { launch, sandbox, shot } from './app';
@@ -31,7 +31,7 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
   );
 }
 
-const eur = (n: number) => `${formatAmount(n)} €`;
+const eur = (n: number) => `${formatMoney(n)} €`;
 type It = { id: string; rev: number; fields: Record<string, unknown>; state: string };
 
 test('situation 21 : deux options côte à côte, rien écrit avant la décision ; option retenue reportée, l’autre tracée non retenue', async () => {

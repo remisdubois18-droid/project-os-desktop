@@ -8,7 +8,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Indicator, PortfolioBudget, PortfolioOverview, PortfolioProjectRow } from '../../src/core/contracts/api/portfolio';
-import { formatAmount } from '../../src/core/finance/format';
+import { formatMoney } from '../../src/core/finance/format';
 import { IndicatorsPanel } from '../../src/renderer/features/portfolio/IndicatorsPanel';
 import { NavigationContext } from '../../src/renderer/shell/navigation';
 
@@ -45,7 +45,7 @@ const budgetCell = (b: PortfolioBudget): string => {
   expect(i).toBeGreaterThan(-1);
   return html.slice(html.lastIndexOf('<td', i), html.indexOf('</td>', i));
 };
-const PAID = `payé ${formatAmount(150)} €`;
+const PAID = `payé ${formatMoney(150)} €`;
 const WARNING = (label: string) => `<span class="portfolio-flag portfolio-flag-warning">${label}</span>`;
 const MENTION = '<span class="muted small">Lignes que vous lisez</span>';
 

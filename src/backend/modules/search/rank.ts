@@ -3,6 +3,7 @@
  * Audit du 2026-12-11 (D-312) : la V1 n'a ni comptes ni droits ; cette étape, faite jusque-là par le filtre du module des droits
  * retiré, est faite ici. Ordre : lignes archivées écartées sauf demande, score, extrait et ordre (`rankLines`), puis coupe.
  */
+import { withProjectCode } from '../../../core/domain/qualified-ref';
 import type { SearchHit, SearchRawResult, SearchRawRow, SearchResult } from '../../../core/contracts/api/search';
 import { cutPage, rankLines, SEARCH_PAGE_DEFAULT, SEARCH_PAGE_MAX, SEARCH_SORTS, type RankInput, type SearchSort } from '../../../core/domain/search-rank';
 
@@ -22,6 +23,7 @@ export function shapeSearch(raw: SearchRawResult, params: { includeArchived?: bo
     projectId: line.row.projectId,
     itemId: line.row.itemId,
     projectName: line.row.projectName,
+    ...withProjectCode({ code: line.row.projectCode }),
     title: line.row.title,
     ref: line.row.ref,
     typeLabel: line.row.typeLabel,

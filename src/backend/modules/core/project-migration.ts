@@ -91,7 +91,7 @@ export class ProjectMigrationService {
     if (!parent || ![parent, ...this.s.methods.ancestorsOf(parent)].includes(project.methodKey)) {
       throw new PosError(
         'VALIDATION',
-        `La méthode « ${toKey} » n’est pas une copie de la méthode du projet (${project.methodKey}) : un projet ne passe qu’à une version de sa méthode ou à une copie qui en descend.`,
+        `La méthode « ${this.s.methods.get(toKey, toVersion).name} » n’est pas une copie de la méthode du projet : un projet ne passe qu’à une version de sa méthode ou à une copie qui en descend.`,
         [{ path: 'toKey', message: 'Méthode sans filiation avec celle du projet.' }],
       );
     }
@@ -207,10 +207,10 @@ export class ProjectMigrationService {
     const key = this.targetKey(project, toKey, toVersion);
     if (key === project.methodKey && toVersion === project.methodVersion) throw new PosError('VALIDATION', 'Le projet utilise déjà cette version de la méthode.');
     const target = this.s.methods.get(key, toVersion);
-    if (target.status === 'draft') throw new PosError('VALIDATION', 'Seule une version publiée peut être cible d’une migration.');
+    if (target.status === 'draft') throw new PosError('VALIDATION', 'Seule une version publiée peut être cible d’un changement de version.');
     if (target.status === 'deprecated') {
       const what = key === project.methodKey ? `La version ${toVersion}` : `La version ${toVersion} de « ${target.name} »`;
-      throw new PosError('VALIDATION', `${what} est archivée : elle ne peut pas être la cible d’une migration.`);
+      throw new PosError('VALIDATION', `${what} est archivée : elle ne peut pas être la cible d’un changement de version.`);
     }
     const from = this.s.projects.methodOf(project);
     const plan = planMethodMigration({
@@ -281,7 +281,7 @@ export class ProjectMigrationService {
         );
       }
       if (plan.dataLoss.length > 0 && !params.acceptDataLoss) {
-        throw new PosError('VALIDATION', `Cette migration supprime ${plural(plan.dataLoss.length, 'valeur', 'valeurs')} : confirmez explicitement la perte (${plan.dataLoss.length > 1 ? 'elles restent' : 'elle reste'} dans l’historique).`, plan.dataLoss);
+        throw new PosError('VALIDATION', `Ce changement de version supprime ${plural(plan.dataLoss.length, 'valeur', 'valeurs')} : confirmez explicitement la perte (${plan.dataLoss.length > 1 ? 'elles restent' : 'elle reste'} dans l’historique).`, plan.dataLoss);
       }
 
       const from = this.s.projects.methodOf(project);
@@ -533,9 +533,9 @@ export class ProjectMigrationService {
       this.refuseHandedBack(project.id);
       const row = this.row(params.migrationId);
       if (row.project_id !== project.id) throw notFound('Migration', params.migrationId);
-      if (row.reverted_at) throw new PosError('CONFLICT', 'Cette migration a déjà été annulée.');
+      if (row.reverted_at) throw new PosError('CONFLICT', 'Ce changement de version a déjà été annulé.');
       if (!this.revertible(row)) {
-        throw new PosError('CONFLICT', 'Le projet a été modifié depuis la migration : le retour arrière automatique n’est plus possible.');
+        throw new PosError('CONFLICT', 'Le projet a été modifié depuis le changement de version : le retour automatique n’est plus possible.');
       }
       const snap = parseJson<Snapshot>(row.snapshot, { project: { method_version: row.from_version, fields: {}, rev: 0 }, items: [] });
       const now = this.s.now();

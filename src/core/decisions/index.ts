@@ -105,6 +105,8 @@ export interface DecisionEntry {
 export interface DecisionProject {
   id: string;
   name: string;
+  /** Code du projet, écrit devant les références dans le registre de tous les projets (RCD-19). */
+  code?: string | null;
 }
 
 /** Réponse de `decisions.register`. */

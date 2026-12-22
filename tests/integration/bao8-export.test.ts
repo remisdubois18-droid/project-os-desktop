@@ -15,7 +15,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { FinanceConfig } from '../../src/core/contracts/api/finance';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { RECOMMENDED_BUDGET_TYPE, withRecommendedFinance } from '../../src/core/finance';
-import { formatAmount } from '../../src/core/finance/format';
+import { formatMoney } from '../../src/core/finance/format';
 import { dateStyles, readSheet } from '../../src/core/imports/xlsx';
 import { withRecommendedRisks } from '../../src/core/risks/recommended';
 import { zipEntries } from '../fixtures/formats/odf-builder';
@@ -149,7 +149,7 @@ describe('classeur du budget : cellules typées', () => {
     const r = await exportTo('budget.pdf', { format: 'pdf' });
     expect(readFileSync(r.path).subarray(0, 5).toString('latin1')).toBe('%PDF-');
     expect(printer.calls[0]!.options).toEqual({ orientation: 'landscape', pageSize: 'A4' });
-    expect(printer.calls[0]!.html).toContain(`${formatAmount(1500.5)} €`);
+    expect(printer.calls[0]!.html).toContain(`${formatMoney(1500.5)} €`);
     expect(printer.calls[0]!.html).toContain('Budget — PRJ — Refonte intranet');
     // Espace distinct, ouvert par une application sans imprimeur (modèle de `bao-16-tableau-de-bord.test.ts`).
     const env2 = testEnv();

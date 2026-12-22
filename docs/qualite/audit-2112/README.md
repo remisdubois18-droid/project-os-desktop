@@ -81,14 +81,23 @@ projet. Modèle et effort selon la grille de `CLAUDE.md` ; « Opus » veut dire 
 | `methodes-format-2` | Méthodes au format 2 | STU-05 | Opus 5.6, élevé | Méthodes enregistrées et leur compatibilité |
 | `composants-tiers` | Composants tiers et mises à jour | EFC-06, EFC-09, EFC-13, SAP-14 ; EFC-07 en proposition ; Dependabot 146 à 148 | Opus 5.6, élevé | Intégrité de ce qui est livré |
 | `interface-app` | Interface servie par `app://` | SAP-11 | Opus 5.6, élevé | Sécurité, confiance de toutes les fenêtres |
+| `fiche-enregistrement` | Fiche d'un élément : tout s'enregistre seul | ERG-07 (D-478) ; ouvert après la fusion de la demande 170 | Opus 5.6, élevé | Risque de perdre ou d'écraser une saisie |
 
-Fichiers séparés entre ces sept chantiers : voir la section « Fichiers » de chaque consigne. Ordre d'intégration prévu :
+Fichiers séparés entre ces chantiers : voir la section « Fichiers » de chaque consigne. Ordre d'intégration prévu :
 `fiches-vues`, `methodes-format-2`, première demande de `mots-messages`, `outils-rgpd`, `verrouillage`, puis la seconde
 demande de `mots-messages` (nouveaux mots), qui touche presque tous les fichiers.
 
-Journal : `fiches-vues`, `methodes-format-2` et `mots-messages` ouverts le 22/12/2026 vers 11 h 45 (heure universelle),
-consignes lues à la révision e8fa9835d ; `outils-rgpd` ensuite, si ces trois démarrent bien ; `verrouillage` une fois la
-demande 166 dans `main`.
+Journal du 22/12/2026 (heure universelle), un fil du projet par chantier :
+
+| Code | Conversation | Ouvert vers | Consigne lue à la révision |
+|---|---|---|---|
+| `fiches-vues` | session_01FeHsbirzrvGXGq7E3Yndzn | 11 h 45 | e8fa9835d |
+| `methodes-format-2` | session_01FeHsbiey4qpHjs3SFxchi7 | 11 h 45 | e8fa9835d |
+| `mots-messages` | session_01FeHsbhWDvZdVuFCa8cyyge | 11 h 45 | e8fa9835d |
+| `outils-rgpd` | session_01FeHsbj4ywWcF3ebMUdi21N | 11 h 50 | fa42e8a41 |
+| `verrouillage` | session_01FeHsbhAewZcxmn5cj8u43P | 12 h 18 | 78c0bd7b0 |
+| `composants-tiers` | session_01FeHsbhGwDokhkzaVKvZe4y | 12 h 18 | 78c0bd7b0 |
+| `interface-app` | session_01FeHsbmBSvwu7jBBDBzm8P4 | 12 h 18 | 78c0bd7b0 |
 
 Attendent encore : Accessibilité, Apparence et Qualité du code suite (après l'audit ciblé des vagues 1 et 2) ; tout ce qui
 touche aux dossiers de projet (réponses à l'étude).
@@ -157,7 +166,10 @@ ensemble sur une branche d'intégration, vérifiée par GitHub avant fusion) :
 | n° 150, 154, 158, 159 | Chiffrement, Installation, Studio assistant, Données personnelles | Fusionnées le 21/12 par la demande 163 (ccae4e4) | D-467 à D-470 |
 | n° 149, 161 | Studio éditeur, Fiabilité suite | Fusionnées le 21/12 par la demande 164 (b1399b0) | D-471 (FDP-15 et A-6, arrondi, RCD-19), D-472 (Annuler / Rétablir) |
 | n° 160 | Navigation | Fusionnée le 21/12 par la demande 165 (6805ee3) | D-473 (réunion, Planning, Portefeuille, « Choisir un projet ») |
-| n° 152 | Essais et fabrication, avec la correction de la copie de secours à la fermeture (SAP-01, chantier Données personnelles) et la montée de `plist` (GHSA-rwwr-mcmf-whxp) | Assemblées par la demande d'intégration 166 | D-474 (P1, P2, P4, couverture) |
+| n° 152 | Essais et fabrication, avec la correction de la copie de secours à la fermeture (SAP-01, chantier Données personnelles) et la montée de `plist` (GHSA-rwwr-mcmf-whxp) | Fusionnées le 22/12 par la demande 166 (78c0bd7) | D-474 (P1, P2, P4, couverture) |
+| n° 169 | Mots et messages, première demande | Assemblée le 22/12 (lots suivants, première intégration) | D-475 (lexique unique, « changement de version ») |
+| n° 171 | Méthodes au format 2 et signature (STU-05) | Assemblée le 22/12 (lots suivants, première intégration) | D-476 (tout brouillon au format 2) |
+| n° 172 | Fiches et vues (RCD-19, ERG-12, ERG-14, ERG-15, ERG-19, NOV-11, montants) | Assemblée le 22/12 (lots suivants, première intégration) ; ERG-07 décidé (D-478), chantier à part | D-477 (ajuste D-454, code du projet devant la référence, colonnes des risques, deux décimales) |
 
 Vague 2, réglages d'assemblage faits par la coordination : guide de la sauvegarde (12 caractères de la n° 150 et
 « garder les 10 dernières » de la n° 154 réunis, sans trace de conception, D-466) ; `BackupPage.tsx` (contrôle du mot de
@@ -262,4 +274,8 @@ travail » et « volets » à l'écran et dans l'aide (Mots et messages, après 
 Défauts nouveaux relevés par les chantiers, inscrits dans `docs/STATUS.md` (« Limites connues ») par la vague 5 : Points d'avancement,
 « Fermer » le panneau du diaporama puis « Diffuser… » très vite peut afficher « modifié entre-temps » au lieu d'ouvrir la
 fenêtre (enregistrement du diaporama lancé deux fois sur la même révision ; relevé par Essais et fabrication, n° 152).
+Parcours `extensions-host` : la ligne « requêtes du processus isolé coupées » a manqué deux fois sur GitHub (22/12, passages 51065267624
+et 51071809064). Cause établie : l'hôte comptait les requêtes coupées par numéro de processus ; une requête émise avant que le
+processus de la fenêtre isolée existe portait le numéro 0 et n'arrivait pas au journal (elle était bien coupée, rien ne sortait).
+Corrigé dans la demande 170 : compte tenu par fenêtre ; l'essai émet une requête dès la création de la fenêtre et exige les deux.
 Mesure de la couverture des essais : composant ajouté par la n° 152 (accord de la coordination).

@@ -1,7 +1,7 @@
 /**
  * Édition des documents attendus dans le Studio (SM-17, UC-09, §7, §17) : fonctions pures sur la définition, sans React ni appel au
  * noyau. Identifiants neufs jamais tirés d'un libellé (ARB-I-12) ; le format 2 est écrit par le serveur à l'enregistrement
- * (`minimalForm`) : un document attendu passe la méthode en v2, son retrait la rend à la forme d'avant (ARB-R-01).
+ * (`toFormat2`), avec ou sans document attendu (STU-05).
  *
  * Contrôles tenus ici, comme à la vérification : un document obligatoire ne dépend pas d'un point « pour information » (ARB-I-08), un
  * document ne cite qu'un point de son étape, une règle de la méthode qui cite un document en interdit le retrait (SM-22 les écrit).

@@ -49,14 +49,18 @@ test('« À faire cette semaine » : compté, borné à la semaine, sans doublon
   await rubrique(page, 'Aide');
   await rubrique(page, 'Mon travail');
 
-  // D-454 : la semaine est dans la liste unique « À faire aujourd’hui », après les retards ; la partie « À venir (30 jours) »
+  // ERG-15 : « À faire aujourd’hui » ne liste que les retards et le jour ; la semaine suit, sous « Plus tard cette semaine » ; la partie « À venir (30 jours) »
   // (D-422) reste repliée en dessous.
   const week = page.locator('[data-cockpit="my-work-today"]');
   const weekList = week.locator('.my-work-today-list');
   await page.getByRole('button', { name: 'Tous mes projets' }).click();
   await expect(week).toContainText('Échéance aujourd’hui');
-  await expect(week).toContainText('Échéance dans six jours');
-  await expect(week).toContainText('Pour Carla cette semaine');
+  await expect(weekList).not.toContainText('Échéance dans six jours');
+  const laterList = week.locator('.my-work-later-list');
+  await expect(week.getByRole('heading', { name: 'Plus tard cette semaine' })).toBeVisible();
+  await expect(laterList).toContainText('Échéance dans six jours');
+  await expect(laterList).toContainText('Pour Carla cette semaine');
+  await expect(laterList).not.toContainText('Échéance aujourd’hui');
   await expect(weekList).not.toContainText('Échéance dans sept jours');
   await expect(week.getByTestId('my-work-upcoming')).toContainText('Échéance dans sept jours');
   // L'élément en retard n'est pas repris dans la semaine : il vient en tête, marqué « En retard ».
@@ -67,7 +71,7 @@ test('« À faire cette semaine » : compté, borné à la semaine, sans doublon
   // « Ce qui me concerne » : seulement les éléments désignés au nom du profil.
   await page.getByRole('button', { name: 'Ce qui me concerne' }).click();
   await expect(week).toContainText('Échéance aujourd’hui');
-  await expect(weekList).not.toContainText('Pour Carla cette semaine');
+  await expect(week.locator('[data-today]', { hasText: 'Pour Carla cette semaine' })).toHaveCount(0);
 
   // Ouverture de la fiche au clic.
   await week.getByRole('button', { name: /Échéance dans six jours/ }).click();

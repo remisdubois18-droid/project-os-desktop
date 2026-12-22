@@ -4,6 +4,7 @@
  * seulement une couleur). « Tout marquer comme vu » pose la marque du poste et du compte. Placée dans le panneau par son emplacement
  * déclaré (`ReminderPanel`, propriété `extra`), juste avant « Réglages des rappels ».
  */
+import { lineRef } from '../../../core/domain/qualified-ref';
 import type { ActivityLine } from '../../../core/activity';
 import type { ApiError } from '../../api/client';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
@@ -60,7 +61,7 @@ export function ActivitySection({
                 <li key={l.key}>
                   <button type="button" className="reminders-line" data-activity-kind={l.kind} data-activity-ref={l.ref ?? undefined} onClick={() => onOpen(activityRoute(l))}>
                     {isNew(l) && <strong className="activity-new">{ACTIVITY_NEW} </strong>}
-                    {l.ref && <span className="ref">{l.ref}</span>}
+                    {l.ref && <span className="ref">{lineRef(l, l.ref)}</span>}
                     {l.title ?? ''}
                     <span className="reminders-meta">{activityLineMeta(l, formatDateTime(l.at))}</span>
                   </button>

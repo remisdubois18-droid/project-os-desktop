@@ -36,7 +36,7 @@ export type PhraseLevel = 'workspace' | 'project';
  * se choisissent par leur libellé (`PhraseVariables`), comme dans l'onglet « Communications » ; seul le modèle « {{nom}} » est montré.
  */
 export const PHRASE_SYNTAX_HELP =
-  'Toute autre valeur que celles proposées est refusée. Un morceau entre crochets, par exemple [ « {{nom}} »], disparaît quand une de ses valeurs n’a pas de valeur ; les crochets qui entourent une variable ne sont jamais envoyés. Hors crochets, une valeur sans contenu est retirée seule, jamais remplacée par « à compléter ».';
+  'Toute autre valeur que celles proposées est refusée. Un morceau entre crochets, par exemple [ « {{nom}} »], disparaît quand une de ses variables est vide. Les crochets qui entourent une variable ne sont jamais envoyés. Hors crochets, une valeur sans contenu est retirée seule, jamais remplacée par « à compléter ».';
 
 /** Libellé d'une variable : celui des communications (`COMMUNICATION_VARIABLES`), jamais une seconde liste. */
 export function phraseVariables(): { name: (typeof MINUTES_MAIL_VARIABLES)[number]; label: string; description: string }[] {

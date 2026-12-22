@@ -57,6 +57,7 @@ import { removeWorkDirectory, renameWithRetrySync, WORK_DIRECTORY_REMOVAL_ATTEMP
 import { expectedSchemaObjects, requireExpectedSchema, type MigrationsModule } from './schema';
 import { CONTENTS_DIR, FILES_DIR, ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
 import { parseKeyFile, plainDatabase, readKeyFileBytes, type WorkspaceKeyFile } from '../../workspace/keys';
+import { refuseTooBigForSupport, stoppedAtSizeLimit } from './file-size-limit';
 import { MARKER_FILE, cleanStaleTemps, runAsync, throwIfAborted, writeMarker, yieldToLoop, type RunControl } from './operation';
 import { StreamZipReader, StreamZipWriter, type StreamZipEntry } from './stream-zip';
 import { PosencEncryptor, PosencReader, PosencSink, peekPosencHeader } from './crypto';
@@ -341,6 +342,9 @@ export function publishOnReservedName(archive: string, destination: string, onRe
   return reserved;
 }
 
+/** Archive en cours d'écriture, dans le dossier de travail placé à côté de la destination. */
+const ARCHIVE_TEMP_NAME = 'archive.zip';
+
 /**
  * Création d'une archive, en pas élémentaires (un par bloc de 256 Kio). Le premier pas — instantané
  * de la base — est exécuté dès le premier `next()`, avant toute reprise de la boucle d'événements.
@@ -424,9 +428,11 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
 
     // 2. Archive en flux : manifeste de l'espace, base, fichiers, puis manifeste de sauvegarde.
     const dbSize = statSync(snapshot).size;
+    // Support FAT32 (FSE-12) : refus avant d'écrire quand la sauvegarde dépassera à coup sûr la taille d'un fichier qu'il accepte.
+    yield* refuseTooBigForSupport(tmp, files.map((f) => ({ abs: f.abs, size: f.stat.size })));
     const total = wsManifestRaw.length + (keyFileRaw?.length ?? 0) + (keySecretRaw?.length ?? 0) + dbSize + files.reduce((n, f) => n + f.stat.size, 0);
     let done = 0;
-    const zipPath = join(tmp, 'archive.zip');
+    const zipPath = join(tmp, ARCHIVE_TEMP_NAME);
     const entries: BackupEntry[] = [];
     // Chiffrement demandé : le ZIP part dans un puits POSENC — octets chiffrés seulement, dès le
     // temporaire. Sans chiffrement (archives héritées, instantanés internes), écriture directe.
@@ -513,7 +519,8 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
       writer.close();
     }
   } catch (e) {
-    throw explain(e, 'La sauvegarde n’a pas pu être créée', { destination });
+    const tooBig = !PosError.is(e) && stoppedAtSizeLimit(e, join(tmp, ARCHIVE_TEMP_NAME));
+    throw explain(tooBig ? Object.assign(new Error(errMessage(e)), { code: 'EFBIG' }) : e, 'La sauvegarde n’a pas pu être créée', { destination });
   } finally {
     // Retrait refusé (antivirus, fichier retenu) : la sauvegarde publiée n'est pas déclarée échouée ; le reste est retiré au
     // prochain passage (`cleanStaleTemps`, préfixe des dossiers de travail).

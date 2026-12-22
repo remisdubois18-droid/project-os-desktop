@@ -12,6 +12,7 @@ import { launch, sandbox } from './app';
 import { ouvrirProjet, partie } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { appelPont } from './helpers/pont';
+import { phrasesARevoir } from './helpers/phrases';
 import { fenetre } from './helpers/sm29-releves';
 
 function jour(delta: number): string {
@@ -29,6 +30,8 @@ const BLEUS = `(() => {
 })()`;
 
 const fautes: string[] = [];
+/** NOV-04 et NOV-22 (audit du 21/12/2026) : phrases trop longues ou mots bannis, mesurés sur les mêmes pages. */
+const phrases: string[] = [];
 const vues: string[] = [];
 
 async function mesurer(page: Page, nom: string): Promise<void> {
@@ -36,10 +39,11 @@ async function mesurer(page: Page, nom: string): Promise<void> {
   await page.waitForTimeout(400); // attente voulue : rendus qui suivent le chargement, sans signe commun aux écrans
   const bleus = (await page.evaluate(BLEUS)) as string[];
   vues.push(nom);
+  for (const f of await phrasesARevoir(page)) phrases.push(`${nom} : ${f}`);
   if (bleus.length > 1) fautes.push(`${nom} : ${bleus.length} boutons bleus (${bleus.join(' | ')})`);
 }
 
-test('C1 : au plus un bouton bleu sur chaque page', async () => {
+test('C1 : au plus un bouton bleu sur chaque page ; NOV-22 : phrases courtes, sans mot banni', async () => {
   test.setTimeout(900_000);
   const s = sandbox();
   let { app, page } = await launch(s);
@@ -60,7 +64,7 @@ test('C1 : au plus un bouton bleu sur chaque page', async () => {
 
   for (const nom of ['Nadia Benali', 'Thomas Girard']) await appelPont(page, 'people.add', { name: nom }).catch(() => undefined);
   const projet = await appelPont<{ id: string }>(page, 'projects.create', { name: 'Refonte de l’intranet', code: 'INTRA', methodKey: 'builtin.phases', fields: {} });
-  await appelPont(page, 'projects.create', { name: 'Migration de la messagerie', code: 'MSG', methodKey: 'builtin.simple', fields: {} });
+  await appelPont(page, 'projects.create', { name: 'Renouvellement de la messagerie', code: 'MSG', methodKey: 'builtin.simple', fields: {} });
   const creer = (typeKey: string, title: string, fields: Record<string, unknown>) => appelPont(page, 'items.create', { projectId: projet.id, typeKey, title, fields }).catch(() => undefined);
   await creer('action', 'Rédiger le cahier des charges', { responsable: 'Camille Martin', priorite: 'haute', debut: jour(-10), echeance: jour(-2) });
   await creer('action', 'Préparer l’environnement de test', { responsable: 'Thomas Girard', priorite: 'normale', debut: jour(1), echeance: jour(8) });
@@ -115,5 +119,6 @@ test('C1 : au plus un bouton bleu sur chaque page', async () => {
   await app.close();
 
   expect(vues.length).toBeGreaterThan(50);
+  expect.soft(phrases, `Phrases de plus de 25 mots ou mots bannis :\n${phrases.join('\n')}`).toEqual([]);
   expect(fautes, `Pages avec plus d’un bouton bleu :\n${fautes.join('\n')}`).toEqual([]);
 });

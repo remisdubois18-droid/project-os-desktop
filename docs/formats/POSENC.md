@@ -76,8 +76,14 @@ Répétition de : `[uint32 petit-boutien : longueur][chiffré][étiquette GCM 16
   valant 1 si dernier bloc, sinon 0`.
 
 La trame est contrôlée avant tout déchiffrement : longueurs dans les bornes, blocs intermédiaires complets,
-fin de fichier pile sur un bloc. Toute entorse, mauvaise clé ou étiquette invalide rend **un seul message** :
-« Mot de passe incorrect ou fichier modifié/endommagé. » — jamais l'erreur brute de la bibliothèque.
+fin de fichier pile sur un bloc. Deux messages, jamais l'erreur brute de la bibliothèque (FSE-04, audit du 21/12/2026) :
+
+- « Ce fichier est abîmé ou incomplet […]. Le mot de passe n'est pas en cause […] » : trame incohérente (constatée sans la
+  clé), ou bloc qui ne s'authentifie pas alors que la même clé ouvre un autre bloc ;
+- « Mot de passe incorrect ou fichier modifié/endommagé. » : aucun bloc essayé ne s'ouvre. C'est toujours le cas d'un fichier
+  d'un seul bloc (contenu de 4 Mio au plus) altéré : les deux causes ne se distinguent pas.
+
+Le premier message n'aide pas à deviner un mot de passe : qui a le fichier peut déjà en essayer un sur le premier bloc.
 
 ## Clés
 

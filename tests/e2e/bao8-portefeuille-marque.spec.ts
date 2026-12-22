@@ -65,9 +65,9 @@ test('portefeuille : « Dépassement du commandé » (facultative) et « Dépass
   await expect(flags('Alpha')).toHaveText(['Dépassement du commandé']);
   await expect(flags('Bêta')).toHaveText(['Dépassement à expliquer']);
   await expect(flags('Alpha')).toHaveClass(/portfolio-flag-warning/);
-  await expect(cell('Alpha')).toHaveAttribute('aria-label', /payé 6\s500\s€, dépassement du commandé — ouvrir le budget du projet Alpha$/);
-  await expect(cell('Bêta')).toHaveAttribute('aria-label', /payé 6\s500\s€, dépassement à expliquer — ouvrir le budget du projet Bêta$/);
-  await expect(cell('Bêta')).toHaveAttribute('title', /« Licences » : payé 6\s500\s€ au-delà du commandé 6\s000\s€ — dépassement à expliquer \(500\s€\)/);
+  await expect(cell('Alpha')).toHaveAttribute('aria-label', /payé 6\s500,00\s€, dépassement du commandé — ouvrir le budget du projet Alpha$/);
+  await expect(cell('Bêta')).toHaveAttribute('aria-label', /payé 6\s500,00\s€, dépassement à expliquer — ouvrir le budget du projet Bêta$/);
+  await expect(cell('Bêta')).toHaveAttribute('title', /« Licences » : payé 6\s500,00\s€ au-delà du commandé 6\s000,00\s€ — dépassement à expliquer \(500,00\s€\)/);
   await cell('Bêta').scrollIntoViewIfNeeded();
   await shot(page, 'bao8-portefeuille-marque', { hideNotifications: true });
 
@@ -85,6 +85,6 @@ test('portefeuille : « Dépassement du commandé » (facultative) et « Dépass
   await rubrique(page, 'Vue d’ensemble');
   await expect(flags('Bêta')).toHaveText(['Dépassement à expliquer']);
   await expect(flags('Alpha')).toHaveCount(0);
-  await expect(cell('Alpha')).toHaveAttribute('aria-label', /payé 6\s500\s€ — ouvrir le budget du projet Alpha$/);
+  await expect(cell('Alpha')).toHaveAttribute('aria-label', /payé 6\s500,00\s€ — ouvrir le budget du projet Alpha$/);
   await app.close();
 });

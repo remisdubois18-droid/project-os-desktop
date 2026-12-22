@@ -118,8 +118,8 @@ export function UpdatesPanel() {
       )}
       {!state.enabled ? (
         <p className="banner banner-info" role="status" data-updates-disabled>
-          Les mises à jour ne sont pas encore activées pour cette version : installez la prochaine version à la main, elle saura ensuite se mettre à jour
-          toute seule.
+          Les mises à jour ne sont pas encore activées pour cette version. Installez la prochaine version à la main : elle saura ensuite se mettre à
+          jour toute seule.
         </p>
       ) : (
         <>

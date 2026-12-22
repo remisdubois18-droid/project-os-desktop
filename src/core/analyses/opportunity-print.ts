@@ -2,12 +2,12 @@
  * Document imprimable d'un dossier d'opportunité (BAO-22, étape 3) — **pur** : du contenu du dossier (montants tapés, jamais
  * repris du budget) et de la matrice citée (lue par l'appelant sous les droits du compte) vers un `PrintDocument` de
  * `core/documents/print-html.ts` (lu, jamais modifié). Aucun bloc nouveau : une section de texte s'imprime dans une table d'une
- * colonne ; tout texte est échappé par `printHtml`. Montants par `formatAmount`, devise toujours écrite. Aucun graphique : le
+ * colonne ; tout texte est échappé par `printHtml`. Montants par `formatMoney`, devise toujours écrite. Aucun graphique : le
  * cumul est un tableau. Mandat D-288, tranche x-d (EXT-D4) : un rapprochement figé s'imprime après le cumul, **montants seulement si
  * `budgetReadable`** (sinon sa mention, date et auteur).
  */
 import type { PrintDocument, PrintTable } from '../documents/print-html';
-import { formatAmount } from '../finance/format';
+import { formatMoney } from '../finance/format';
 import { MATRIX_AID_NOTE, scoreDecisionMatrix } from './decision-matrix';
 import type { DecisionMatrixData } from './model';
 import { formatDateFr, toIsoDate } from '../domain/dates';
@@ -54,7 +54,7 @@ export const OPPORTUNITY_MATRIX_MISSING = 'La matrice de décision citée n’es
 export const opportunityMatrixArchived = (title: string) => `La matrice de décision citée (« ${title} ») est archivée ; ses scores ne sont pas repris ici.`;
 
 /** Montant avec sa devise. */
-export const money = (n: number, currency: string) => `${formatAmount(n)} ${currency}`;
+export const money = (n: number, currency: string) => `${formatMoney(n)} ${currency}`;
 /** Taux en pour cent, virgule décimale. */
 export const rateText = (rate: number) => `${String(rate).replace('.', ',')} %`;
 

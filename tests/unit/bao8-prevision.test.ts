@@ -12,7 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { BudgetSummary } from '../../src/core/contracts/api/finance';
 import type { FieldValues, Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../src/core/contracts/method';
-import { computeBudget, formatAmount, resolveFinanceConfig, validateFinanceConfig, withRecommendedFinance } from '../../src/core/finance';
+import { computeBudget, formatMoney, resolveFinanceConfig, validateFinanceConfig, withRecommendedFinance } from '../../src/core/finance';
 import { simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
 
 let savedTz: string | undefined;
@@ -88,7 +88,7 @@ const run = (def: MethodDefinition, items: Item[], envelope: number | null = 200
   computeBudget(def, resolveFinanceConfig(def), items, envelope === null ? {} : { enveloppe_budgetaire: envelope });
 
 const line = (s: BudgetSummary, ref: string) => s.lines.find((l) => l.ref === ref)!;
-const money = (n: number) => `${formatAmount(n)} €`;
+const money = (n: number) => `${formatMoney(n)} €`;
 
 describe('BAO-8 — prévision par ligne (cas A à E de la fiche)', () => {
   const def = method();

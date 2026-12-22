@@ -3,7 +3,7 @@ import { _electron as electron, test, type ElectronApplication, type Locator, ty
 import type { VaultStatusInfo } from '../../src/core/contracts/api/vault';
 import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 
@@ -400,4 +400,14 @@ export async function optionsCreation(page: Page): Promise<void> {
   const options = page.locator('details[data-create-options]');
   await options.waitFor({ state: 'attached' });
   if (!(await options.evaluate((d) => (d as unknown as { open: boolean }).open))) await options.locator('summary').click();
+}
+
+/**
+ * Remplace d'un coup un réglage du poste que l'application ouverte peut relire à tout moment, comme elle l'écrit elle-même. Une écriture
+ * sur place laisse un instant un fichier vide : lu à ce moment, il est jugé illisible et mis de côté (`sav4-bandeau`, 22/12/2026).
+ */
+export function remplacerReglage(fichier: string, donnees: unknown): void {
+  const voisin = `${fichier}.essai`;
+  writeFileSync(voisin, JSON.stringify(donnees));
+  renameSync(voisin, fichier);
 }

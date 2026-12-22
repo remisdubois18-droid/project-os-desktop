@@ -32,10 +32,10 @@ Au premier lancement, l’écran d’accueil s’affiche avec le bouton **Créer
 Renseignez **Nom de l’espace** et **Votre nom** : écrivez votre prénom et votre nom tels que vos collègues les
 connaissent ; ils disent qui a fait quoi dans l’historique et dans les fichiers que vous échangez (modifiable plus tard par
 « Modifier mon nom »). Choisissez aussi le **Mot de passe de l’espace** et retapez-le dans **Confirmer le mot de passe**
-(sans lui, aucune récupération n’est possible), puis cliquez **Créer l’espace**. Un dossier est proposé d’office pour
+(notez-le sur papier : personne ne pourra le retrouver), puis cliquez **Créer l’espace**. Un dossier est proposé d’office pour
 ranger l’espace ; pour le changer, ouvrez **Changer l’emplacement** (replié), qui montre **Dossier de l’espace** et la
 case **Se souvenir sur ce poste**, décochée par défaut. Vous changez de poste et vous avez une sauvegarde ? Le lien
-**Restaurer une sauvegarde…**, sous la carte, reprend vos projets. Le mot de passe fait au moins **12 caractères** ; un mot de passe
+**Restaurer une sauvegarde…**, sous la carte, reprend vos projets. Le mot de passe fait au moins **12 caractères**, comptés pendant la saisie (« 5 caractères sur 12 ») ; un mot de passe
 trop courant (« motdepasse2024 », « azertyuiop12 », une suite du clavier) est refusé, et un indicateur dit sa
 robustesse : une **phrase de quatre mots** sans lien entre eux (« girafe cartable orage velours ») est la plus simple à
 retenir et la plus difficile à deviner. À côté de la case **Se souvenir sur ce poste**, l’écran dit comment la clé de
@@ -72,9 +72,10 @@ disparaissent seuls, trois au plus à la fois. Dès deux notifications, **Tout f
 
 À l’ouverture d’un espace — y compris au démarrage, quand l’application rouvre le dernier espace utilisé — vous
 arrivez dans la partie **Ma journée**, sur **Mon travail** (toujours le même écran d’arrivée). Cet
-écran réunit, en une colonne, ce qui demande votre attention dans vos projets actifs. En tête, une liste unique
-**À faire aujourd’hui** : les éléments en retard d’abord (marqués « En retard »), puis ceux à faire cette semaine,
-chacun par date. En dessous ne paraissent que les familles qui ont au moins un élément : **Réunions de la semaine**,
+écran réunit, en une colonne, ce qui demande votre attention dans vos projets actifs. En tête,
+**À faire aujourd’hui** : les éléments en retard d’abord (marqués « En retard »), puis ceux à rendre le jour même ; juste
+dessous, **Plus tard cette semaine** donne la suite des sept jours, par date. Dans ces listes, le code du projet précède la
+référence (« SIRH · A-3 ») ; sans code, c’est le nom du projet. En dessous ne paraissent que les familles qui ont au moins un élément : **Réunions de la semaine**,
 **Décisions à prendre**, **Jalons à surveiller** et **Propositions à valider** (les propositions viennent des réunions,
 des assistants et des extensions : [chapitre 9](09-reunions-enregistrements.md)). Quand rien ne demande votre attention,
 une seule phrase le dit.
@@ -93,8 +94,8 @@ projet** ; ensuite, un nouveau projet se crée depuis Portefeuille › **Projets
 
 Le bouton **Personnaliser** de « Mon travail » ouvre une section où chaque famille peut être retirée (case à cocher) ou
 réordonnée (**↑** / **↓**) ; **Enregistrer la disposition** applique, **Revenir au modèle** restaure la disposition
-fournie. « À faire aujourd’hui : en retard » et « À faire aujourd’hui : cette semaine » règlent les deux parties de la
-liste unique, qui prend la place de la première des deux.
+fournie. « À faire aujourd’hui : en retard » et « À faire aujourd’hui : cette semaine » règlent ces deux familles,
+affichées ensemble à la place de la première des deux.
 
 Quand une liste dépasse douze lignes, elle n’en affiche que douze et propose **Voir les N éléments** : un dialogue
 liste alors **tous** les éléments de la catégorie, avec le périmètre rappelé en haut. Vous pouvez **rechercher**
@@ -252,7 +253,7 @@ Les éléments trouvés apparaissent ensuite, rangés par famille —
    remplir plus tard dans la **Fiche projet**. **Paramètres avancés** garde le **Code du projet** et la **Version de la
    méthode**.
 5. **Créer le projet**. Le projet s’ouvre sur son **Tableau de bord** ; un badge rappelle la méthode et sa version (par
-   exemple « Méthode simple · v1.10.0 »). Le projet reste sur cette version tant que vous n’acceptez pas une migration.
+   exemple « Méthode simple · v1.10.0 »). Le projet reste sur cette version tant que vous n’acceptez pas un changement de version.
    Tant que le projet est vide, le tableau de bord propose **Commencez par** : ajouter un premier élément, planifier
    une réunion, compléter la fiche du projet.
 

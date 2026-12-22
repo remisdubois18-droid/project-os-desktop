@@ -135,7 +135,7 @@ test('simuler un arbitrage : report et reprise du retard (A) contre réaffectati
   // EXT-C-b : depuis le reste en retard de Claire, la reprise de cette semaine est simulée d'emblée : 6 j + 2 j repris = 8 j, en surcharge.
   await expect(claire.locator('[data-portfolio="retard"]')).toContainText('2 j à replanifier');
   await claire.getByRole('button', { name: 'Simuler la reprise du retard de Claire cette semaine (j)' }).click();
-  await expect(dialog.locator('[data-scenario-option="A"]')).toContainText(`Reprendre le retard de ${ancien.ref} Ancien relevé sur 1 semaine`);
+  await expect(dialog.locator('[data-scenario-option="A"]')).toContainText(`Reprendre le retard de École Jaurès · ${ancien.ref} Ancien relevé sur 1 semaine`);
   await expect(dialog.locator('[data-scenario-outcome="A"]')).toContainText(`École Jaurès · ${ancien.ref} Ancien relevé : reste en retard repris cette semaine`);
   await expect(claireWeek.locator('[data-scenario-col="1"]')).toContainText('8 j');
   await expect(claireWeek.locator('[data-scenario-col="1"]')).toContainText('▲ surcharge');

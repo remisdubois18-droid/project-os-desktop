@@ -28,7 +28,7 @@ import { PosError } from '../contracts/errors';
 import { wrapLabel } from '../diagrams/svg-writer';
 import { CONTROL_CHARS } from '../domain/board-print';
 import { hasInvisibleChar, plural } from '../domain/text';
-import { formatAmount } from '../finance/format';
+import { formatAmount, formatMoney } from '../finance/format';
 import { escapeXml } from './xml';
 
 /** Rôles de couleur admis : liste fermée (mêmes rôles que l'écran, BAO-6). */
@@ -175,7 +175,7 @@ export function checkChartModel(input: unknown): ChartModel {
 export function chartValueText(u: ChartUnit, value: number): string {
   switch (u.kind) {
     case 'amount':
-      return `${formatAmount(value)} ${u.currency}`;
+      return `${formatMoney(value)} ${u.currency}`;
     case 'percent':
       return `${Math.round(value)} %`;
     case 'count':

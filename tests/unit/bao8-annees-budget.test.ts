@@ -82,7 +82,7 @@ describe('rangées « Par année » (4c-2)', () => {
   });
 
   it('réponse 24 : ligne de 2026 partiellement répartie — 2026 : 4 000 € et Non réparti : 6 000 € ; commandé et payé dans 2026', () => {
-    const s = run([item('B-1', { date_commande: '2026-04-15', montant_prevu: 10000, montant_engage: 2000, montant_realise: 500, repartition_prevue: '2026 : 4 000 €' })]);
+    const s = run([item('B-1', { date_commande: '2026-04-15', montant_prevu: 10000, montant_engage: 2000, montant_realise: 500, repartition_prevue: '2026 : 4 000,00 €' })]);
     expect(rows(s)).toEqual([
       ['2026', 'year', 1, 4000, 2000, 500],
       ['Non réparti', 'unallocated', 0, 6000, 0, 0],
@@ -177,7 +177,7 @@ describe('rangées « Par année » (4c-2)', () => {
 describe('égalité : pour chaque colonne, la somme des rangées égale les totaux du projet (B1.1)', () => {
   const items = [
     TWO_YEARS,
-    item('B-2', { date_commande: '2026-04-15', montant_prevu: 10000, montant_engage: 12000, montant_realise: 500, repartition_prevue: '2026 : 4 000 €' }),
+    item('B-2', { date_commande: '2026-04-15', montant_prevu: 10000, montant_engage: 12000, montant_realise: 500, repartition_prevue: '2026 : 4 000,00 €' }),
     item('B-3', { montant_prevu: 10000, montant_engage: 1000, montant_realise: 200, repartition_prevue: '2026 : 6 000 ; 2027 : 4 000' }),
     item('B-4', { montant_prevu: 700, montant_realise: 900 }),
     item('B-5', { date_commande: '2026-02-01', fin_ligne: '2027-06-30', montant_prevu: 8500, repartition_prevue: '2026 : 8000 ; 2027 : 1000' }),
@@ -245,7 +245,7 @@ describe('export (PDF et classeur, un seul document)', () => {
     expect(end).toBe(t.columns.indexOf('Année') + 1);
     expect(t.rows.map((r) => r[end])).toEqual(['30/06/2027', '30/06/2027', '—']);
     expect(typed[0]![end]).toEqual({ kind: 'date', value: '2027-06-30' });
-    expect(t.rows.map((r) => r[alert])).toEqual(['—', 'Répartition supérieure au prévu de 500 € ; Dépassement (commandé)', 'Répartition illisible']);
+    expect(t.rows.map((r) => r[alert])).toEqual(['—', 'Répartition supérieure au prévu de 500,00 € ; Dépassement (commandé)', 'Répartition illisible']);
   });
 
   it('sans aucune fin de ligne : pas de colonne « Fin de la ligne » (export d’avant 4c inchangé)', () => {

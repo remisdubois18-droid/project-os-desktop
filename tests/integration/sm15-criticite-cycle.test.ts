@@ -40,21 +40,20 @@ function v1(key = 'user.sm15'): MethodDefinition {
 }
 
 describe('SM-15 (1) : une méthode sans criticité ne change pas', () => {
-  it('brouillon v1 sans criticité : enregistré tel quel, en format 1, à la même empreinte', async () => {
+  it('brouillon v1 sans criticité : même contenu, au format 2 (STU-05) ; réenregistré, même empreinte', async () => {
     const app = await espace();
     const def = v1();
     const draft = await app.call('methods.createDraft', { key: def.key, version: def.version, name: def.name, definition: def });
-    expect(draft.definition).toEqual(def);
-    expect(draft.definition.formatVersion).toBe(1);
-    expect(draft.checksum).toBe(checksumOf(def));
+    expect(draft.definition).toEqual({ ...def, formatVersion: 2 });
+    expect(draft.checksum).toBe(checksumOf({ ...def, formatVersion: 2 }));
     const maj = await app.call('methods.updateDraft', { key: def.key, version: def.version, definition: def, baseChecksum: draft.checksum });
     expect(maj.checksum).toBe(draft.checksum);
     expect(criticalityOf(maj.definition)).toBeNull();
   });
 });
 
-describe('SM-15 (6) : le format 2 vient en silence, et repart avec la criticité', () => {
-  it('criticité désignée puis retirée : format 2 puis format 1, même empreinte qu’avant', async () => {
+describe('SM-15 (6) : la criticité vient et repart sans autre trace', () => {
+  it('criticité désignée puis retirée : toujours au format 2 (STU-05), même empreinte qu’avant', async () => {
     const app = await espace();
     const def = v1();
     const draft = await app.call('methods.createDraft', { key: def.key, version: def.version, name: def.name, definition: def });
@@ -64,7 +63,7 @@ describe('SM-15 (6) : le format 2 vient en silence, et repart avec la criticité
     expect(avec.checksum).not.toBe(draft.checksum);
     expect((await app.call('methods.validate', { definition: avec.definition })).issues).toEqual([]);
     const sans = await app.call('methods.updateDraft', { key: def.key, version: def.version, definition: setCriticality(avec.definition, null), baseChecksum: avec.checksum });
-    expect(sans.definition.formatVersion).toBe(1);
+    expect(sans.definition.formatVersion).toBe(2);
     expect('projectCriticality' in sans.definition).toBe(false);
     expect(sans.checksum).toBe(draft.checksum);
   });

@@ -30,7 +30,7 @@ import type { RiskLevelRef, RisksConfigState, RiskTypeConfig } from '../contract
 import { progressTypeFilter } from '../domain/cockpit';
 import { isIsoDate } from '../domain/dates';
 import { plural } from '../domain/text';
-import { formatAmount, linePaidOverrun, paidOverrunAlertKind, paidOverrunMessage, resolveFinanceConfig, roundAmount } from '../finance';
+import { formatMoney, linePaidOverrun, paidOverrunAlertKind, paidOverrunMessage, resolveFinanceConfig, roundAmount } from '../finance';
 import { countedAmounts } from '../finance/budget';
 import { procurementBudgetFeed, toBudgetExtra } from '../procurement/budget-feed';
 import { resolveProcurementConfig } from '../procurement/config';
@@ -329,7 +329,7 @@ function budgetIndicator(prepared: Prepared, lines: BudgetLineLite[], project: P
   }
   const config = state.config.budget;
   const currency = config.currency ?? '€';
-  const money = (n: number) => `${formatAmount(n)} ${currency}`;
+  const money = (n: number) => `${formatMoney(n)} ${currency}`;
   const has = prepared.budgetHas;
   // Lignes comptées triées par référence : l'ordre des sommes et des alertes de `computeBudget`.
   lines.sort((a, b) => REF_ORDER.compare(a.ref, b.ref));
@@ -575,7 +575,7 @@ export function computeTotals(rows: PortfolioProjectRow[]): PortfolioTotal[] {
     totals.push({
       key: `budget:${currency}`,
       label: byCurrency.size > 1 ? `Budget (${currency})` : 'Budget',
-      value: `prévu ${formatAmount(t.planned)} ${currency} · commandé ${formatAmount(t.committed)} ${currency} · payé ${formatAmount(t.actual)} ${currency}`,
+      value: `prévu ${formatMoney(t.planned)} ${currency} · commandé ${formatMoney(t.committed)} ${currency} · payé ${formatMoney(t.actual)} ${currency}`,
       rule: `Somme des budgets (lignes non annulées) des ${plural(t.ids.length, 'projet', 'projets')} en ${currency} ; des devises différentes ne sont jamais additionnées.`,
       ...exclusion(notApplicable('budget')),
       projectIds: t.ids,

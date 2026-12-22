@@ -81,7 +81,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await ongletProjet(page, 'Kanban');
   await page.locator('.kanban-card[data-item-ref="A-1"] .kanban-card-open').click();
   await dialog.locator('aside[aria-label="Statut et historique"]').getByRole('button', { name: 'En cours', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'A-1 : En cours' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /» : En cours \(A-1\)/ })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(page.locator('.kanban-col[aria-label="Colonne En cours"] .kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Statut « En cours »');
@@ -282,7 +282,7 @@ test('Kanban : changer l’étape d’une carte au clavier seul par la fiche, sa
   const toDone = dialog.locator('aside[aria-label="Statut et historique"]').getByRole('button', { name: 'Fait', exact: true });
   await tabUntilFocused(page, toDone);
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('status').filter({ hasText: 'A-1 : Fait' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /» : Fait \(A-1\)/ })).toBeVisible();
   await expect(dialog.locator('[data-state="fait"]')).toBeVisible();
 
   // 3. Échap ferme la fiche : la carte a changé d'étape (le texte sur la carte le dit), pas de colonne.

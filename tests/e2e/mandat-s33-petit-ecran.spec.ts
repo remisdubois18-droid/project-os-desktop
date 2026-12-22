@@ -83,7 +83,7 @@ async function parcours(page: Page, taille: string): Promise<void> {
   await sansDebordement(page, `${taille} : Mon travail, tous mes projets`);
 
   // Fiche d'un jalon ouverte depuis l'encart.
-  await jalons.getByRole('button', { name: /^J-\d+ Ouverture au public$/ }).click();
+  await jalons.getByRole('button', { name: /\s·\sJ-\d+ Ouverture au public$/ }).click();
   const fiche = page.getByRole('dialog', { name: /Ouverture au public/ });
   await expect(fiche).toBeVisible();
   await sansDebordement(page, `${taille} : fiche d’un jalon`);

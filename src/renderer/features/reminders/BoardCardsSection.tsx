@@ -4,6 +4,7 @@
  * `data-board-ref`) : ni `data-group` ni `data-reminder-ref`, réservés aux groupes du projet. Aucune troncature : la liste défile.
  */
 import { forwardRef } from 'react';
+import { lineRef } from '../../../core/domain/qualified-ref';
 import type { BoardCardReminders, CaseReminders } from '../../../core/reminders/board-cards';
 import type { Route } from '../../shell/navigation';
 import { boardGroups, boardSectionTitle, CASE_GROUP_LABEL, caseLineMeta } from './board-cards-model';
@@ -25,7 +26,7 @@ export const BoardCardsSection = forwardRef<HTMLHeadingElement, { board: BoardCa
             {g.lines.map((l) => (
               <li key={`board:${g.key}:${l.itemId}`}>
                 <button type="button" className="reminders-line" data-board-ref={l.ref ?? undefined} onClick={() => onOpen(lineRoute(l))}>
-                  {l.ref && <span className="ref">{l.ref}</span>}
+                  {l.ref && <span className="ref">{lineRef(l, l.ref)}</span>}
                   {l.title}
                   <span className="reminders-meta">{lineMeta(l)}</span>
                 </button>
@@ -43,7 +44,7 @@ export const BoardCardsSection = forwardRef<HTMLHeadingElement, { board: BoardCa
             {cases.lines.map((c) => (
               <li key={`board:cases:${c.line.itemId}`}>
                 <button type="button" className="reminders-line" data-board-ref={c.line.ref ?? undefined} onClick={() => onOpen(lineRoute(c.line))}>
-                  {c.line.ref && <span className="ref">{c.line.ref}</span>}
+                  {c.line.ref && <span className="ref">{lineRef(c.line, c.line.ref)}</span>}
                   {c.line.title}
                   <span className="reminders-meta">{caseLineMeta(c)}</span>
                 </button>

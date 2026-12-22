@@ -44,7 +44,7 @@ async function publishTestMethod(page: Page): Promise<void> {
 }
 
 /** Montant tel qu'affiché (séparateur de milliers : espace insécable). */
-const eur = (s: string) => new RegExp(s.replace(' ', '\\s') + '\\s€');
+const eur = (s: string) => new RegExp(s.replace(' ', '\\s') + (s.includes(',') ? '' : ',00') + '\\s€');
 
 test('budget par fichier : correspondance enregistrée, second export, mises à jour, annulation du lot', async () => {
   const s = sandbox();

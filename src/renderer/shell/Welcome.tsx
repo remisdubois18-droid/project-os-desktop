@@ -38,6 +38,23 @@ function keyNeeded(e: { code: string; details?: unknown } | null | undefined): {
   return { passwordSet: d?.passwordSet !== false, wrong: d?.wrongPassword === true };
 }
 
+/** Fichier de l'espace absent ou abîmé (FSE-14) : l'issue est une sauvegarde, le geste est proposé sous le message. */
+function restoreAdvised(e: { details?: unknown } | null | undefined): boolean {
+  return (e?.details as { restore?: unknown } | undefined)?.restore === true;
+}
+
+function RestoreAdvice({ busy, onRestore }: { busy: boolean; onRestore: () => void }) {
+  return (
+    <p data-restore-advice>
+      <Button onClick={onRestore} disabled={busy}>
+        Restaurer une sauvegarde…
+      </Button>
+    </p>
+  );
+}
+
+/** Dernier nom d'un chemin de dossier : « C:\\Projets\\DSI » → « DSI ». */
+const folderName = (directory: string): string => directory.split(/[\\/]+/).filter(Boolean).pop() ?? directory;
 
 /** Chemin complet : lettre de lecteur, chemin réseau ou racine. Un chemin relatif se lirait depuis le dossier de travail de l'application. */
 const ABSOLUTE_PATH = /^([a-zA-Z]:[\\/]|\\\\|\/)/;
@@ -468,7 +485,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const createCard = (
     <section className="card" aria-labelledby="create-title" data-create-card>
       <h2 id="create-title">{hasRecent ? 'Créer un espace de travail' : 'Créer mon espace'}</h2>
-      <p className="muted">Vos projets sont rangés dans un dossier de votre PC, protégé par un mot de passe.</p>
+      <p className="muted">Vos projets sont rangés dans un dossier de votre PC. Le mot de passe chiffre leurs données ; les fichiers joints restent lisibles.</p>
       <form onSubmit={create} noValidate>
         <FormField label="Nom de l’espace" htmlFor="ws-name" required>
           <input
@@ -502,7 +519,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
           label="Mot de passe de l’espace"
           htmlFor="ws-password"
           required
-          hint={`${WORKSPACE_PASSWORD_MIN} caractères au minimum. Il chiffre les données des projets, pas les fichiers du dossier. Notez-le en lieu sûr : sans lui, aucune récupération n’est possible.`}
+          hint={`${WORKSPACE_PASSWORD_MIN} caractères au minimum. Notez-le sur papier : personne ne pourra le retrouver.`}
           error={fieldErrors['ws-password']}
         >
           {/* D-396 : la robustesse s'affiche sur la ligne du champ (F1 : « Créer l'espace » reste visible sans défiler à 1366×768). */}
@@ -657,16 +674,24 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
             sécurité qui la précède seront refaites à sa prochaine ouverture.
           </p>
         ) : (
-          <ErrorBanner error={startupError} title="Le dernier espace utilisé n’a pas pu être rouvert." />
+          <>
+            <ErrorBanner error={startupError} title="Le dernier espace utilisé n’a pas pu être rouvert." />
+            {!error && restoreAdvised(startupError) && <RestoreAdvice busy={busy} onRestore={() => setRestoring(true)} />}
+          </>
         ))}
       <ErrorBanner error={error} />
+      {restoreAdvised(error) && <RestoreAdvice busy={busy} onRestore={() => setRestoring(true)} />}
       {settingsRepaired && <SettingsRepairedNotice repaired={settingsRepaired} canBrowse={info.data?.desktop ?? false} busy={busy} onReopen={browseOpen} />}
       {keyPrompt && (
         <section className="card" aria-labelledby="ws-key-title" data-workspace-key-prompt>
           <h2 id="ws-key-title">{nameOf(keyPrompt.directory) ? `Ouvrir « ${nameOf(keyPrompt.directory)} »` : 'Mot de passe de l’espace'}</h2>
+          {/* NOV-21 (audit du 21/12/2026) : l'espace est nommé ; son chemin complet est derrière « Détails ». */}
           <p className="muted">
-            L’espace « {keyPrompt.directory} » est chiffré. Saisissez le mot de passe choisi pour lui.
+            {nameOf(keyPrompt.directory) ? 'Saisissez le mot de passe de cet espace.' : `Saisissez le mot de passe de l’espace du dossier « ${folderName(keyPrompt.directory)} ».`}
           </p>
+          <MoreHelp label="Détails" testId="workspace-key-details">
+            <p>Dossier de l’espace : {keyPrompt.directory}</p>
+          </MoreHelp>
           {keyPrompt.takeOver && (
             <p className="small" data-workspace-key-takeover>
               L’espace sera repris sur ce poste une fois le mot de passe vérifié. Tant qu’il n’est pas saisi, rien n’est repris.
@@ -716,8 +741,8 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
           <h2 id="docs-folder-title">Les documents de cet espace sont-ils dans un dossier partagé de l’entreprise ?</h2>
           <p className="muted">
             Les fichiers de documents de l’espace « {docsPrompt.directory} » ne sont pas dans son dossier. S’ils sont rangés dans un
-            dossier partagé de l’entreprise, indiquez où se trouve ce dossier sur ce poste (lecteur réseau ou dossier synchronisé) :
-            il doit contenir les documents de cet espace, être joignable et vous devez pouvoir y écrire.
+            dossier partagé de l’entreprise, indiquez où il se trouve sur ce poste (lecteur réseau ou dossier synchronisé). Il doit
+            contenir les documents de cet espace, et vous devez pouvoir y écrire.
           </p>
           <form onSubmit={openWithDocumentsFolder}>
             <FormField label="Dossier des documents partagé de l’entreprise" htmlFor={docsId} required>

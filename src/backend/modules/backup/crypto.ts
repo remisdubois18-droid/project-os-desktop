@@ -17,9 +17,11 @@
  *
  * Tout ce qui relève du mot de passe est borné à l'ouverture : version et algorithmes exacts,
  * `N ≤ 2^20`, `r ≤ 8`, `p ≤ 8`, mémoire KDF plafonnée, `chunkBytes ≤ 64 Mio`, sel 16 à 64 octets.
- * Chaque bloc authentifié rend un mauvais mot de passe, une troncature ou une falsification
- * indiscernables : **un seul message** « mot de passe incorrect ou fichier modifié/endommagé »,
- * jamais l'erreur brute de la bibliothèque de chiffrement. Les entrées non conformes rendent
+ * Un bloc qui ne s'authentifie pas rend « mot de passe incorrect ou fichier modifié/endommagé »,
+ * jamais l'erreur brute de la bibliothèque de chiffrement ; mais quand la clé ouvre un **autre** bloc,
+ * ou quand la trame est coupée (contrôlée sans clé), le mot de passe n'est pas en cause et le message
+ * dit que le fichier est abîmé (FSE-04, audit du 21/12/2026). Cela n'apprend rien à un attaquant : qui a
+ * le fichier peut déjà essayer un mot de passe sur son premier bloc. Les entrées non conformes rendent
  * `PosError('VALIDATION', …)`.
  */
 import { randomBytes, scrypt, scryptSync, createCipheriv, createDecipheriv } from 'node:crypto';
@@ -85,13 +87,19 @@ const DOC =
 const invalidHeader = (detail: string) =>
   new PosError('VALIDATION', 'Ce fichier chiffré n’est pas un fichier Project OS valide ou il est endommagé.', { detail });
 
-/** Corps incohérent (bloc hors bornes, fin de fichier inattendue, bloc intermédiaire incomplet). */
-const invalidBody = (detail: string) =>
-  new PosError('VALIDATION', 'Mot de passe incorrect ou fichier modifié/endommagé.', { detail });
+/** Fichier abîmé, quel que soit le mot de passe (FSE-04) : une autre copie est la seule issue. */
+export const DAMAGED_FILE_MESSAGE =
+  'Ce fichier est abîmé ou incomplet, par exemple après une copie interrompue. Le mot de passe n’est pas en cause : utilisez une autre copie du fichier.';
 
-/** Mot de passe faux, étiquette d'authentification invalide ou contenu altéré : un seul message. */
+/** Corps incohérent, constaté sans la clé (bloc hors bornes, fin de fichier inattendue, bloc intermédiaire incomplet). */
+const invalidBody = (detail: string) => new PosError('VALIDATION', DAMAGED_FILE_MESSAGE, { damaged: true, detail });
+
+/** Aucun bloc ne s'ouvre avec cette clé : mot de passe faux, ou fichier entièrement altéré (indiscernables). */
 export const invalidKey = () =>
   new PosError('VALIDATION', 'Mot de passe incorrect ou fichier modifié/endommagé.', { decryptionFailed: true });
+
+/** Fichier abîmé alors que la clé est juste ou sans objet (`invalidBody`). */
+const isDamaged = (e: unknown): boolean => PosError.is(e) && (e.details as { damaged?: unknown } | undefined)?.damaged === true;
 
 /** Le fichier est chiffré et aucun mot de passe n'a été fourni (interface : demander puis réessayer). */
 export const passwordRequired = () =>
@@ -403,7 +411,7 @@ interface Block {
 /**
  * Source d'octets en clair d'un fichier POSENC, positionnelle et en flux (`ZipSource` de
  * `stream-zip.ts`). La clé est dérivée une fois à l'ouverture ; chaque bloc est authentifié au
- * déchiffrement : toute erreur rend « mot de passe incorrect ou fichier modifié/endommagé ».
+ * déchiffrement (`plainBlock` : mot de passe refusé, ou fichier abîmé quand la clé est juste).
  */
 export class PosencReader {
   private readonly cache = new Map<number, Buffer>();
@@ -455,8 +463,9 @@ export class PosencReader {
         try {
           reader.plainBlock(0);
           return reader;
-        } catch {
-          // Autre forme du mot de passe saisi.
+        } catch (e) {
+          // Clé juste, premier bloc abîmé : la lecture le dira. Sinon : autre forme du mot de passe saisi.
+          if (isDamaged(e)) return reader;
         }
       }
     } catch (e) {
@@ -508,8 +517,9 @@ export class PosencReader {
           try {
             reader.plainBlock(0);
             return reader;
-          } catch {
-            // Autre forme du mot de passe saisi.
+          } catch (e) {
+            // Clé juste, premier bloc abîmé : la lecture le dira. Sinon : autre forme du mot de passe saisi.
+            if (isDamaged(e)) return reader;
           }
         }
       }
@@ -538,11 +548,8 @@ export class PosencReader {
     if (this.closed) throw new PosError('INTERNAL', 'Ce lecteur de fichier chiffré est fermé : rouvrez le fichier pour lire son contenu.');
   }
 
-  /** Déchiffre et authentifie le bloc `index` (petit cache pour les lectures positionnelles voisines). */
-  private plainBlock(index: number): Buffer {
-    const hit = this.cache.get(index);
-    if (hit) return hit;
-    this.requireOpen();
+  /** Octets chiffrés du bloc `index`, étiquette comprise. */
+  private sealedBlock(index: number): Buffer {
     const b = this.blocks[index]!;
     const buf = Buffer.allocUnsafe(b.length);
     let done = 0;
@@ -556,15 +563,45 @@ export class PosencReader {
       if (n === 0) throw invalidBody('fin de fichier inattendue dans un bloc');
       done += n;
     }
+    return buf;
+  }
+
+  /** Bloc en clair, ou `null` s'il ne s'authentifie pas avec cette clé. `last` : marque « dernier bloc » attendue. */
+  private openBlock(index: number, last: boolean): Buffer | null {
+    const buf = this.sealedBlock(index);
+    const bodyLength = buf.length - GCM_TAG_BYTES;
     const cipher = createDecipheriv('aes-256-gcm', this.key, this.nonce(index), { authTagLength: GCM_TAG_BYTES });
-    cipher.setAAD(this.aad(index, index === this.blocks.length - 1));
-    cipher.setAuthTag(buf.subarray(b.length - GCM_TAG_BYTES));
-    let plain: Buffer;
+    cipher.setAAD(this.aad(index, last));
+    cipher.setAuthTag(buf.subarray(bodyLength));
     try {
-      plain = Buffer.concat([cipher.update(buf.subarray(0, b.length - GCM_TAG_BYTES)), cipher.final()]);
+      return Buffer.concat([cipher.update(buf.subarray(0, bodyLength)), cipher.final()]);
     } catch {
-      throw invalidKey();
+      return null;
     }
+  }
+
+  /**
+   * Le bloc `failed` ne s'ouvre pas : la clé est-elle juste (FSE-04) ? Oui si elle ouvre un autre bloc, ou si le bloc unique était
+   * un bloc intermédiaire (fichier coupé juste après lui).
+   */
+  private keyOpensAnotherBlock(failed: number): boolean {
+    const end = this.blocks.length - 1;
+    if (end === 0) return this.openBlock(0, false) !== null;
+    try {
+      const other = failed === 0 ? 1 : 0;
+      return this.openBlock(other, other === end) !== null;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Déchiffre et authentifie le bloc `index` (petit cache pour les lectures positionnelles voisines). */
+  private plainBlock(index: number): Buffer {
+    const hit = this.cache.get(index);
+    if (hit) return hit;
+    this.requireOpen();
+    const plain = this.openBlock(index, index === this.blocks.length - 1);
+    if (plain === null) throw this.keyOpensAnotherBlock(index) ? invalidBody(`bloc ${index} non authentifié, clé juste`) : invalidKey();
     if (this.cache.size >= 8) this.cache.delete(this.cache.keys().next().value!);
     this.cache.set(index, plain);
     return plain;

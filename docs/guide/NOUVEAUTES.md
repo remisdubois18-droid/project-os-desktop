@@ -371,8 +371,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   ajouté s’affiche tout de suite à l’écran.
 - Changement de version d’une méthode : quand un statut disparaît et que plusieurs autres conviennent, aucun n’est choisi
   d’avance, vous choisissez ; les valeurs retirées sont nommées par le nom du champ (« Coût estimé »), plus par sa clé.
-- Export d’une méthode au format 1 (méthodes fournies, leurs copies, méthodes de l’assistant) : la case « Signer » est
-  grisée, avec la raison, au lieu d’échouer à l’export.
+- Export d’une méthode dans l’ancien format (méthodes fournies, versions déjà publiées) : la case « Signer » est grisée,
+  avec la raison, au lieu d’échouer à l’export.
 - Reprendre un espace ouvert sur un autre poste : le mot de passe de l’espace est demandé dans l’écran, et le verrou de
   l’autre poste n’est touché qu’une fois le mot de passe vérifié. Si l’ouverture échoue malgré tout, le verrou de l’autre
   poste est remis tel quel. Le poste dont l’espace a été repris ne peut plus rien enregistrer : un message le dit et
@@ -407,6 +407,24 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   à comparer est vide, ou qui lit et vise la même question, est signalée sous la règle.
 - Page d’une méthode : un résumé et un seul bouton principal en tête (« Utiliser pour un projet »), les versions dans un
   tableau replié, les parties repliées avec leur nombre, et les noms internes rangés sous « Détails techniques ».
+- Messages d’erreur : quand Windows, un antivirus ou un lecteur réseau refuse l’accès à un fichier, Project OS dit la cause et
+  quoi vérifier, au lieu d’« Erreur interne inattendue ».
+- Sauvegarde abîmée ou copiée à moitié : le message le dit, au lieu d’accuser le mot de passe. Sur une clé USB au format FAT32,
+  un fichier de 4 Go ou plus est expliqué, avec les supports qui conviennent.
+- Ouverture d’un espace : s’il manque un fichier dans son dossier, l’accueil dit lequel et propose « Restaurer une
+  sauvegarde… ». La demande de mot de passe nomme l’espace ; son dossier est sous « Détails ».
+- Mot de passe : pendant la saisie, l’écran compte les caractères (« 5 caractères sur 12 ») au lieu d’afficher « Refusé ».
+- Fiche projet : « migration » s’appelle maintenant « changement de version » (« Examiner le passage à la version… », « Annuler le
+  changement de version »).
+- Mots du métier : un petit « ? » explique « jalon », « registre », « criticité », « publier », « élément » et « changement de
+  version ». Dans le menu du projet, une bulle d’aide explique « RAID ».
+- Modèles de documents : les problèmes de correspondance citent les noms affichés. Les noms internes sont sous « Détails ».
+- Méthodes et éléments réutilisables : une phrase de description, la suite sous « En savoir plus ». Les phrases trop longues des
+  pages les plus utilisées ont été raccourcies.
+- Signer ses méthodes : toute méthode créée, copiée ou modifiée peut maintenant être signée à l’export. Pour une version
+  déjà publiée dans l’ancien format, la fenêtre d’export propose « Préparer pour la signature… » : Project OS crée une
+  nouvelle version (ou une copie, pour une méthode fournie) avec le même contenu, à publier puis à signer. La version
+  publiée et vos projets ne changent pas.
 - Moteur d'affichage mis à jour (Electron 44.13.3) : un correctif de sécurité de plus dans la lecture des vidéos
   (format Ogg).
 - « Aide > À propos » : la date de la construction est celle de la version du code dont elle vient (et non plus l'heure
@@ -414,6 +432,15 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Accueil : sur un écran de portable (1366 × 768), le bouton « Créer l'espace » se voit de nouveau sans faire défiler.
 - Réunions : une note tapée juste avant de fermer l’application n’est plus perdue ; la fermeture attend un court instant
   (trois secondes au plus) que sa copie de secours soit écrite dans l’espace.
+- Listes qui mélangent plusieurs projets (Mon travail, rappels, recherche, décisions, portefeuille) : le code du projet
+  précède la référence, par exemple « SIRH · A-3 ». « À faire aujourd’hui » ne montre plus que les retards et le jour même ;
+  la suite est juste dessous, sous « Plus tard cette semaine ».
+- Fiche d’un élément : une date incohérente est expliquée sous le champ à corriger, sans second cadre en haut. Une action créée
+  sans responsable ou sans date le dit, avec un lien « Compléter ».
+- Risques : le tableau montre cinq colonnes à l’ouverture et « Colonnes affichées » permet d’en ajouter ou d’en retirer ;
+  « Créer une action de traitement » et « Le risque s’est réalisé » sont aussi dans la fiche du risque.
+- Budget et marchés : chaque montant affiché, imprimé ou exporté porte ses deux décimales (« 2 000,00 € »), pour que les lignes
+  affichées fassent toujours le total affiché.
 
 ## 0.9.0
 

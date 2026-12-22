@@ -17,7 +17,7 @@ import { reconciliationOf, type OpportunityData } from '../../src/core/analyses/
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { addDays } from '../../src/core/domain/dates';
-import { formatAmount } from '../../src/core/finance/format';
+import { formatMoney } from '../../src/core/finance/format';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { simpleMethod } from '../../src/core/methods/builtin';
 import { simpleMethod_1_3_0 } from '../../src/core/methods/builtin/simple-1.3.0';
@@ -236,7 +236,7 @@ async function pdfText(file: string): Promise<string> {
 }
 /** Montant cherché sans aucun blanc : l'extraction coupe un montant d'une colonne étroite (« 98 76 5 € »). */
 const compact = (text: string) => text.replace(/\s+/g, '');
-const amount = (n: number) => compact(`${formatAmount(n)} €`);
+const amount = (n: number) => compact(`${formatMoney(n)} €`);
 
 test('PDF du dossier d’opportunité : montants du rapprochement figé en mode individuel', async () => {
   test.setTimeout(300_000);

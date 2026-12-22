@@ -20,7 +20,7 @@ import {
   budgetToolFields,
   budgetToolReadFields,
   computeBudget,
-  formatAmount,
+  formatMoney,
   paidOverrunGesture,
   paidOverrunGoneMark,
   paidOverrunLabel,
@@ -69,7 +69,7 @@ function item(ref: string, fields: FieldValues, state: string | null = 'demande'
 }
 
 const run = (def: MethodDefinition, items: Item[]): BudgetSummary => computeBudget(def, resolveFinanceConfig(def), items, {});
-const money = (n: number) => `${formatAmount(n)} €`;
+const money = (n: number) => `${formatMoney(n)} €`;
 const F = { montant_prevu: 10000, montant_engage: 6000, montant_realise: 6500 };
 const OPT = (n: number, paid = 6000 + n) => `LB-3 « Licences » : payé ${money(paid)} au-delà du commandé ${money(6000)} — dépassement de ${money(n)}`;
 const REQ = (n: number, paid = 6000 + n) => `LB-3 « Licences » : payé ${money(paid)} au-delà du commandé ${money(6000)} — dépassement à expliquer (${money(n)})`;
@@ -125,7 +125,7 @@ describe('relance 1 — alerte toujours présente (D-271, réponse 1) et ses deu
   });
 
   it('titre piégé : une ligne sans dépassement dont le titre contient les deux textes ne reçoit aucune alerte de kind', () => {
-    const s = run(method(), [item('LB-8', { montant_prevu: 100, montant_engage: 50 }, 'demande', 'dépassement de 500 € — dépassement à expliquer (500 €)')]);
+    const s = run(method(), [item('LB-8', { montant_prevu: 100, montant_engage: 50 }, 'demande', 'dépassement de 500,00 € — dépassement à expliquer (500,00 €)')]);
     expect(s.alerts.filter((a) => a.kind)).toEqual([]);
   });
 });
@@ -340,9 +340,9 @@ describe('relance 1 — export du budget (m1, m7) et du tableau de bord (CH-213)
   });
 
   it('titre piégé dans l’export du budget : une alerte sans kind garde « Attention », même si son texte dit « dépassement de » (mutation 11a)', () => {
-    const s = run(method(), [item('LB-9', { montant_engage: 30 }, 'demande', 'Autre — dépassement de 5 €')]);
+    const s = run(method(), [item('LB-9', { montant_engage: 30 }, 'demande', 'Autre — dépassement de 5,00 €')]);
     const rows = exportOf(s).doc.tables.find((x) => x.heading?.startsWith('Alertes'))!.rows;
-    expect(rows.find((r) => r[1]!.includes('Autre — dépassement de 5 €'))![0]).toBe('Attention');
+    expect(rows.find((r) => r[1]!.includes('Autre — dépassement de 5,00 €'))![0]).toBe('Attention');
   });
 
   it('libellé de l’alerte par kind : « Dépassement à expliquer » (obligatoire), « Dépassement du commandé » (facultative)', () => {
@@ -353,7 +353,7 @@ describe('relance 1 — export du budget (m1, m7) et du tableau de bord (CH-213)
 
   it('export du tableau de bord : les deux sortes nommées par kind ; titre piégé : « Seuil d’alerte »', () => {
     const def = method();
-    const s = run(def, [item('LB-3', F), item('LB-9', { montant_engage: 30 }, 'demande', 'Autre — dépassement de 5 €')]);
+    const s = run(def, [item('LB-3', F), item('LB-9', { montant_engage: 30 }, 'demande', 'Autre — dépassement de 5,00 €')]);
     const plan = dashboardExportPlan({ def: base, moduleData: {}, overlay: null, methodVersion: '1' });
     const doc = dashboardPrintDocument({
       projectName: 'P',
@@ -781,7 +781,7 @@ describe('relance 3 — réponse 17 : retour exact aux montants du geste', () =>
   it.each([
     [6100, 100],
     [6400, 400],
-  ])('réponse 18 : avoir partiel (payé %i €, rien : il baisse), erreur 7 000 € (marque), corrigée à 6 000 € → marque gardée, alerte de %i €', (paidNow, left) => {
+  ])('réponse 18 : avoir partiel (payé %i €, rien : il baisse), erreur 7 000,00 € (marque), corrigée à 6 000,00 € → marque gardée, alerte de %i €', (paidNow, left) => {
     const def = method();
     const partial = edit(def, SEEN, { montant_realise: paidNow });
     expect([partial[T.gone], alertsOf(line(def, partial))]).toEqual([undefined, []]);

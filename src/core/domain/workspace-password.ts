@@ -148,10 +148,10 @@ export function isCommonPassword(password: string): boolean {
  */
 export function workspacePasswordProblem(password: string): string | null {
   if (password.length < WORKSPACE_PASSWORD_MIN) {
-    return `Le mot de passe de l’espace fait au moins ${WORKSPACE_PASSWORD_MIN} caractères : il sert à rouvrir l’espace sur un autre poste, aucune récupération n’est possible sans lui. Une phrase de quatre mots convient bien.`;
+    return `Le mot de passe de l’espace fait au moins ${WORKSPACE_PASSWORD_MIN} caractères. Une phrase de quatre mots convient bien.`;
   }
   if (isCommonPassword(password)) {
-    return 'Ce mot de passe est trop courant ou trop simple (mot connu, suite du clavier, motif répété) : il se devine en quelques essais. Choisissez plutôt une phrase de quatre mots sans lien entre eux.';
+    return 'Ce mot de passe est trop courant ou trop simple (mot connu, suite du clavier, motif répété). Choisissez plutôt une phrase de quatre mots sans lien entre eux.';
   }
   return null;
 }
@@ -175,7 +175,7 @@ export function secretPasswordProblem(password: string, use: SecretPasswordUse):
       : `Le mot de passe fait au moins ${WORKSPACE_PASSWORD_MIN} caractères, comme celui de l’espace : sans lui le fichier est illisible, aucune récupération n’est possible. Une phrase de quatre mots convient bien.`;
   }
   if (isCommonPassword(password)) {
-    return 'Ce mot de passe est trop courant ou trop simple (mot connu, suite du clavier, motif répété) : il se devine en quelques essais. Choisissez plutôt une phrase de quatre mots sans lien entre eux.';
+    return 'Ce mot de passe est trop courant ou trop simple (mot connu, suite du clavier, motif répété). Choisissez plutôt une phrase de quatre mots sans lien entre eux.';
   }
   return null;
 }
