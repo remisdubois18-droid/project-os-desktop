@@ -3,11 +3,13 @@
  * pas retenues. Un programme arrêté entre les deux ne publie jamais rien plus tard.
  */
 import type { BigIntStats } from 'node:fs';
-import { chmod, lstat, mkdir, rmdir, unlink } from 'node:fs/promises';
+import { chmod, lstat, mkdir, rmdir, stat, unlink } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { removeTemporary, sweepLeftovers } from '../util/temp-files';
-import { contentOf, copyToNew, stampOf } from './files-io';
+import { contentOf, copyToNew, stampOf, type Content } from './files-io';
+import { folderPresence } from './folder-probe';
+import { fieldsOf, folderIdOf, sameFolder, type FolderId } from './inspect';
 import { isAbsent, lstatOrNull } from './marker';
 import { codeOf, placeNew, renameOver } from './rename';
 import type { Tick } from './tick';
@@ -97,6 +99,11 @@ export interface ToUndo {
   op: 'put' | 'remove';
   path: string;
   temp: string;
+  /** Dossier choisi qui contient le fichier, et ce qui le faisait reconnaître quand l'écriture a commencé. */
+  folder: string;
+  id: FolderId;
+  /** Dossiers du chemin, sous `folder`, présents à ce moment. */
+  dirs: readonly string[];
   /** Notre fichier ; `null` : jamais posé, ou un retrait. Sans marque, le contenu suffit : le nom a été tiré pour lui. */
   ours: { sha256: string; mark: OurMark | null } | null;
   /** Ancien contenu, ramené sur le poste ; `null` : la place était libre. */
@@ -104,33 +111,48 @@ export interface ToUndo {
   made: string | null;
 }
 
-/** `left` : quelqu'un a changé le fichier depuis, il est laissé tel quel. `mark` : fichier qui porte maintenant l'ancien contenu. */
+/**
+ * `left` : quelqu'un a changé le fichier depuis, il est laissé tel quel. `away` : le dossier n'est pas là, ou ce n'est pas le même ; le
+ * fichier y est peut-être encore. `mark` : fichier qui porte maintenant l'ancien contenu.
+ */
 export interface Undone {
-  left: boolean;
+  state: 'done' | 'left' | 'away';
   mark: OurMark | null;
 }
 
 /** Remet un fichier comme il était. */
-export async function undo({ op, path, temp, ours, old, made }: ToUndo, tick: Tick): Promise<Undone> {
+export async function undo({ op, path, temp, folder, id, dirs, ours, old, made }: ToUndo, tick: Tick): Promise<Undone> {
+  if ((await folderPresence(folder)) !== null) return { state: 'away', mark: null };
+  const same = sameFolder(folderIdOf(fieldsOf(await stat(folder, { bigint: true }))), id);
+  for (const dir of dirs) {
+    const st = await lstatOrNull(dir);
+    if (st === null) return { state: same ? 'done' : 'away', mark: null };
+    // Un lien a pris la place du dossier : rien n'est touché à travers lui.
+    if (!st.isDirectory()) return { state: 'left', mark: null };
+  }
   await unlink(temp).catch((e: unknown) => {
     if (!isAbsent(e)) throw e;
   });
   tick.alive();
-  const left = !(await putBackOld({ op, path, temp, ours, old }, tick));
-  const mark = left || old === null ? null : markOf(await lstat(path, { bigint: true }));
-  // Dossiers créés pour ce fichier : un dossier qui garde quelque chose n'est pas vide, le système refuse de le retirer.
-  if (made !== null) for (let at = dirname(path); at.length >= made.length; at = dirname(at)) if (!(await rmdir(at).then(() => true, () => false))) break;
-  return { left, mark };
-}
-
-/** Faux : le fichier n'est pas celui que nous avions posé, il n'est pas touché. */
-async function putBackOld({ op, path, temp, ours, old }: Omit<ToUndo, 'made'>, tick: Tick): Promise<boolean> {
   const now = await contentOf(path, tick).catch((e: unknown) => {
     if (PosError.is(e)) return 'notAFile' as const;
     throw e;
   });
-  if (now === 'notAFile') return false;
-  if (old !== null && now?.sha256 === old.sha256) return true;
+  if (now === null && !same) return { state: 'away', mark: null };
+  const left = now === 'notAFile' || !(await putBackOld({ op, path, temp, ours, old }, now, tick));
+  const mark = left || old === null ? null : markOf(await lstat(path, { bigint: true }));
+  // Dossiers créés pour ce fichier : un dossier qui garde quelque chose n'est pas vide, le système refuse de le retirer.
+  if (made !== null) for (let at = dirname(path); at.length >= made.length; at = dirname(at)) if (!(await rmdir(at).then(() => true, () => false))) break;
+  return { state: left ? 'left' : 'done', mark };
+}
+
+/** Faux : le fichier n'est pas celui que nous avions posé, il n'est pas touché. */
+async function putBackOld({ op, path, temp, ours, old }: Pick<ToUndo, 'op' | 'path' | 'temp' | 'ours' | 'old'>, now: Content | null, tick: Tick): Promise<boolean> {
+  if (old !== null && now?.sha256 === old.sha256) {
+    // Sous Windows, la lecture seule est levée avant un remplacement : refusé, il laisse l'ancien contenu sans ses droits.
+    await applyMode(path, old.mode);
+    return true;
+  }
   if (op === 'remove') {
     if (now !== null) return false;
   } else {

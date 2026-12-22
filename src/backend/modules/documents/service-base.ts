@@ -1,7 +1,7 @@
 /**
  * Documents — socle du service : chemins de l'espace, empreintes, place des dossiers, sources choisies, lignes et historique (US-053).
  */
-import { constants, copyFileSync, fstatSync, linkSync, lstatSync, mkdtempSync, rmSync, statSync, unlinkSync, type BigIntStats, type Stats } from '../../util/fs';
+import { constants, copyFileSync, fstatSync, isMissingFact, linkSync, lstatSync, mkdtempSync, rmSync, statSync, unlinkSync, type BigIntStats, type Stats } from '../../util/fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { Binding, TemplateSlot, TemplateVersion } from '../../../core/contracts/api/documents';
@@ -114,7 +114,9 @@ export abstract class DocumentServiceBase {
       let st: BigIntStats | null = null;
       try {
         st = statSync(path, { bigint: true });
-      } catch {
+      } catch (e) {
+        // Le geste recommencera avec ce relevé : rien n'est encore à relire, et l'empreinte connue reste bonne.
+        if (isMissingFact(e)) return 'unreadable';
         /* fichier disparu : relu ci-dessous, donc signalé absent */
       }
       if (st?.isFile() && identityOf(st) === known.stamp) return known.sha === expected.sha256 ? 'same' : 'different';

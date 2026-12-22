@@ -133,4 +133,19 @@ describe('dossier des documents coupé', () => {
       expect(fichiers(), `étape ${n}`).toHaveLength(avant.length + (liste.length - 1) * 2);
     }
   });
+
+  it('produire, lire, relever, afficher les vues : seul le programme à part touche au dossier', async () => {
+    const doc = (await app.call('documents.generate', { projectId, templateId, title: 'Doc' })).document;
+    partage.directs = [];
+    const { id } = doc.item;
+    await app.call('documents.generate', { projectId, templateId, title: 'Autre' });
+    await app.call('documents.importVersion', { documentId: id, sourcePath: NOTE, note: 'V2' });
+    await app.call('documents.list', { projectId });
+    await app.call('documents.get', { documentId: id });
+    await app.call('documents.previewFile', { documentId: id });
+    await app.call('documents.syncExternal', { documentId: id });
+    await app.call('projects.columnValues', { projectId, keys: ['documents.review'] });
+    await app.call('documents.importTemplate', { sourcePath: NOTE, name: 'Autre', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
+    expect(partage.directs).toEqual([]);
+  });
 });

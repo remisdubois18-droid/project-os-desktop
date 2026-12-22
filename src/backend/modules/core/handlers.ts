@@ -2,6 +2,7 @@
 import { PosError } from '../../../core/contracts/errors';
 import type { ApiParsedParams, CoreApi } from '../../../core/contracts/api';
 import type { ProjectDetail, ProjectSummary } from '../../../core/contracts/entities';
+import { onShares } from '../../workspace/share-run';
 import { shippedComponents } from '../../app/shipped-components';
 import type { Handlers, ModuleContext } from '../types';
 
@@ -105,14 +106,14 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'methods.archiveDraft': (p) => s().methods.archiveDraft(p.key, p.version, p.checksum, p.reason, p.methodUid),
     'methods.restoreDraft': (p) => s().methods.restoreDraft(p.id, p.version),
     'methods.archivedDrafts': (p) => s().methods.archivedDrafts(p?.key),
-    'methods.publish': (p) => s().methods.publish(p.key, p.version, p.releaseNote, p.checksum),
+    'methods.publish': (p) => onShares(s(), () => s().methods.publish(p.key, p.version, p.releaseNote, p.checksum)),
     'methods.deprecate': (p) => s().methods.deprecate(p.key, p.version, p.reason),
     'methods.reinstate': (p) => s().methods.reinstate(p.key, p.version),
     'methods.importDefinition': (p) => s().methods.importDefinition(p.definition),
 
     'projects.list': (p) => projectsList(p),
     'projects.get': (p) => projectDetail(p.id),
-    'projects.columnValues': (p) => s().projects.columnValues(p.projectId, p.keys),
+    'projects.columnValues': (p) => onShares(s(), () => s().projects.columnValues(p.projectId, p.keys)),
     'projects.create': (p) => s().projects.create(p),
     'projects.update': (p) => s().projects.update(p),
     // `toKey` (stu-C2, stu-T4) : changement de méthode vers une copie descendante de la méthode du projet.
