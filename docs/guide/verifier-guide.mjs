@@ -173,7 +173,7 @@ const citationsCode = [
   ['01-installer-demarrer.md', 'src/renderer/features/projects/CockpitView.tsx', '<h2 id="cockpit-start-h">Commencez par</h2>', null, '**Commencez par**'],
   ['01-installer-demarrer.md', 'src/renderer/components/toast.tsx', 'onClick={onClear}> Tout fermer', null, '**Tout fermer**'],
   ['01-installer-demarrer.md', 'src/renderer/features/projects/NewProjectWizard.tsx', '<FormField label="Description" htmlFor="np-desc"', null, '**Description**'],
-  ['04-projets-vues.md', 'src/renderer/features/projects/ProjectPage.tsx', 'label={<>Autre…<span className="sr-only">', null, '**Autre… ▾**'],
+  ['04-projets-vues.md', 'src/renderer/features/projects/ProjectPage.tsx', 'label={<>Autre…<span className="sr-only">', null, '**Autre…**'],
   // Fiche qui s'enregistre seule (ERG-07) : la phrase du bas et le bouton de retour en arrière.
   ['04-projets-vues.md', 'src/renderer/features/projects/item-save-text.ts', 'Enregistré à'],
   ['04-projets-vues.md', 'src/renderer/features/projects/item-save-text.ts', "UNDO_LABEL = 'Annuler la dernière modification'", null, '**Annuler la dernière modification**'],
@@ -185,9 +185,9 @@ const citationsCode = [
   ['01-installer-demarrer.md', 'src/renderer/shell/Welcome.tsx', "'Créer mon espace'", null, '**Créer mon espace**'],
   ['01-installer-demarrer.md', 'src/renderer/shell/Welcome.tsx', "'J’ai déjà un espace'", null, '**J’ai déjà un espace**'],
   ['01-installer-demarrer.md', 'src/renderer/shell/Welcome.tsx', "'Ouvrir un autre espace ou en créer un'", null, '**Ouvrir un autre espace ou en créer un**'],
-  ['01-installer-demarrer.md', 'src/renderer/shell/Welcome.tsx', '<summary>Changer l’emplacement</summary>', null, '**Changer l’emplacement**'],
+  ['01-installer-demarrer.md', 'src/renderer/shell/Welcome.tsx', '<summary><Sign kind="closed" /> Changer l’emplacement</summary>', null, '**Changer l’emplacement**'],
   ['01-installer-demarrer.md', 'src/renderer/shell/Welcome.tsx', 'label="Votre nom"', null, '**Votre nom**'],
-  ['01-installer-demarrer.md', 'src/renderer/shell/Welcome.tsx', '<summary>Mot de passe oublié ?</summary>', null, '**Mot de passe oublié ?**'],
+  ['01-installer-demarrer.md', 'src/renderer/shell/Welcome.tsx', '<summary><Sign kind="closed" /> Mot de passe oublié ?</summary>', null, '**Mot de passe oublié ?**'],
 ];
 /** Texte où chercher : tout le fichier, ou la déclaration qui suit `repere` (jusqu'à la première fin d'instruction). */
 function portee(texte, repere) {
