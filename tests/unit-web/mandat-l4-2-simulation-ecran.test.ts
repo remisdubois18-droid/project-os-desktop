@@ -124,7 +124,7 @@ describe('mandat-l4-2 — fenêtre de simulation : comparaison rendue telle que 
     expect(html).toContain('Scénario B');
     const row = html.split('data-scenario-period="2026-12-07"')[1]!.split('</tr>')[0]!;
     expect(row).toContain('6 j');
-    expect(row).toContain('▲ surcharge');
+    expect(row).toMatch(/<\/svg> surcharge/);
     expect(row).toContain('3 j');
     expect(html).toContain('cette semaine : 6 j prévus, surcharge de 2 j');
     expect(html).toContain('cette semaine : 3 j prévus, 1 j disponible');

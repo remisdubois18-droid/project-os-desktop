@@ -1,4 +1,5 @@
-/* Module « Liste des personnes » (RES-PERS) — classes préfixées « people- » ; variables de styles.css seulement, aucune couleur en dur. */
+@layer ecrans {
+/* Module « Liste des personnes » (RES-PERS) — classes préfixées « people- » ; variables de jetons.css seulement, aucune couleur en dur. */
 .people-page section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px; }
 .people-page section h3 { margin-top: 0; }
 .people-note { border-left: 3px solid var(--info); padding-left: 10px; }
@@ -15,3 +16,4 @@
 .people-everything { max-height: 45vh; overflow: auto; margin: 10px 0; }
 .people-everything ul { margin: 6px 0 12px; padding-left: 1.2rem; display: grid; gap: 6px; }
 .people-everything li { overflow-wrap: anywhere; }
+}

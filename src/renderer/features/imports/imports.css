@@ -1,26 +1,27 @@
+@layer ecrans {
 /* Module Import — classes préfixées « imports- » (ne pas modifier styles.css). */
 .imports-wizard { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .imports-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow); display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.imports-card h2 { font-size: 1.1rem; margin: 0; }
-.imports-card h3 { font-size: 1rem; margin: 8px 0 4px; }
+.imports-card h2 { font-size: var(--size-lead); margin: 0; }
+.imports-card h3 { font-size: var(--size-body); margin: 8px 0 4px; }
 .imports-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; }
-.imports-steps li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-2); background: var(--surface-2); font-size: 0.9rem; }
-.imports-steps .imports-step-current { border-color: var(--primary); color: var(--text); font-weight: 650; background: var(--surface); }
+.imports-steps li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-2); background: var(--surface-2); font-size: var(--size-small); }
+.imports-steps .imports-step-current { border-color: var(--primary); color: var(--text); font-weight: var(--weight-strong); background: var(--surface); }
 .imports-steps .imports-step-done { color: var(--success); }
-.imports-step-index { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid currentColor; font-size: 0.8rem; }
+.imports-step-index { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid currentColor; font-size: var(--size-small); }
 .imports-fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; margin: 0; display: grid; gap: 8px; }
-.imports-fieldset legend { font-weight: 600; padding: 0 4px; }
+.imports-fieldset legend { font-weight: var(--weight-strong); padding: 0 4px; }
 .imports-radios { display: flex; flex-wrap: wrap; gap: 16px; }
 .imports-radios label { display: inline-flex; gap: 6px; align-items: center; }
 .imports-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .imports-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; }
 .imports-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .imports-source p { margin: 0 0 8px; }
-.imports-fingerprint code { font-size: 0.85rem; }
+.imports-fingerprint code { font-size: var(--size-small); }
 .imports-columns select, .imports-values select, .imports-preview select { width: auto; max-width: 100%; }
 .imports-values { display: grid; gap: 6px; }
 .imports-row-error { background: var(--row-error); }
-.imports-flag { color: var(--warning); font-weight: 650; font-size: 0.85rem; }
+.imports-flag { color: var(--warning); font-weight: var(--weight-strong); font-size: var(--size-small); }
 .imports-counts { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; }
 .imports-counts li { padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
 .imports-toolbar { display: flex; gap: 8px; align-items: center; }
@@ -30,8 +31,8 @@
 .imports-preview .imports-col-cells { min-width: 170px; }
 .imports-preview .imports-col-details { min-width: 200px; }
 /* Tableau plus compact : la colonne « Détails » tient dans la largeur de l'écran (revue V11c, défaut 10). */
-.imports-preview td, .imports-preview th { padding-left: 6px; padding-right: 6px; font-size: 0.88rem; }
-.imports-preview select { font-size: 0.88rem; }
+.imports-preview td, .imports-preview th { padding-left: 6px; padding-right: 6px; font-size: var(--size-small); }
+.imports-preview select { font-size: var(--size-small); }
 /* Bouton « Annuler ce lot… » grisé : texte lisible (contraste ≥ 4,5:1), l'état inactif reste net par le fond et le curseur. */
 .imports-batch-actions .btn:disabled { opacity: 1; color: var(--text-2); background: var(--surface-2); border-color: var(--border-strong); }
 .imports-cells { margin: 0; display: grid; gap: 2px; }
@@ -44,7 +45,7 @@
 .imports-warning { color: var(--warning); }
 .imports-confirm { border-top: 1px solid var(--border); padding-top: 12px; display: grid; gap: 8px; }
 .imports-confirm p { margin: 0; }
-.imports-done { margin: 0; font-weight: 600; }
+.imports-done { margin: 0; font-weight: var(--weight-strong); }
 .imports-report { display: grid; gap: 8px; }
 .imports-tab { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .imports-batches { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
@@ -61,4 +62,9 @@
 .imports-saved h3 { margin: 0; }
 .imports-saved-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .imports-saved-row select, .imports-saved-row input { width: auto; max-width: 100%; min-width: 14rem; }
-.imports-saved-warnings { margin: 0; padding-left: 18px; color: var(--warning, inherit); }
+.imports-saved-warnings { margin: 0; padding-left: 18px; color: var(--warning); }
+}
+/* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
+@layer apparence {
+.imports-batch-actions .btn:disabled { border-color: var(--border-strong); }
+}

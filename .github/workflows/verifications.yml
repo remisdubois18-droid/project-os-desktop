@@ -44,7 +44,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - name: Récupérer le dépôt (historique complet, requis par ui-sombre-clair-identique)
+      - name: Récupérer le dépôt (historique complet)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # même révision que les workflows Windows
         with:
           persist-credentials: false
@@ -151,7 +151,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # même révision que les workflows Windows
         with:
           persist-credentials: false
-          # Historique complet : tests/unit-web/ui-sombre-clair-identique.test.ts relit les feuilles de style d'une base ancienne.
+          # Historique complet : des essais lisent des révisions antérieures.
           fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # même révision que les workflows Windows
         with:

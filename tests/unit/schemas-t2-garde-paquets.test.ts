@@ -100,12 +100,14 @@ describe('SCHEMAS — sources', () => {
     }
   });
 
-  it('feuilles des schémas : ni adresse, ni police, ni import ; couleurs par les jetons', () => {
+  it('feuilles des schémas : ni adresse, ni police ; seul import, la feuille du composant en couche « tiers » ; couleurs par les jetons', () => {
     for (const { f, text } of [...FEATURE, ...CANVAS].filter((s) => s.f.endsWith('.css'))) {
-      expect(/url\(|@import|@font-face|https?:/.test(code(text)), f).toBe(false);
+      const imports = [...code(text).matchAll(/@import[^;]*;/g)].map((m) => m[0]);
+      expect(imports, f).toEqual(f.endsWith('components/diagram/diagram.css') ? ["@import '@xyflow/react/dist/style.css' layer(tiers);"] : []);
+      expect(/url\(|@font-face|https?:/.test(code(text)), f).toBe(false);
       expect(/#[0-9a-fA-F]{3,8}\b|rgb\(/.test(code(text)), `${f} : couleur écrite en dur`).toBe(false);
     }
-    const styles = readFileSync('src/renderer/styles.css', 'utf8');
+    const styles = readFileSync('src/renderer/jetons.css', 'utf8');
     const tokens = [...styles.matchAll(/^\s*(--diagram-[a-z-]+):/gm)].map((m) => m[1]!);
     // Chaque jeton est défini deux fois : bloc clair, bloc sombre.
     const counts = new Map<string, number>();

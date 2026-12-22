@@ -1,9 +1,10 @@
+@layer ecrans {
 /* Assistant « Créer ma méthode » (E1-METHODE-GUIDEE) — classes préfixées « wizard- ». */
 .wizard { display: grid; gap: 10px; min-width: min(640px, 100%); }
 .wizard h3 { margin: 0; }
-.wizard-progress { margin: 0; color: var(--text-2); font-size: 0.9rem; }
+.wizard-progress { margin: 0; color: var(--text-2); font-size: var(--size-body); }
 .wizard-group { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px 10px; margin: 0; display: grid; gap: 6px; }
-.wizard-group > legend { font-weight: 600; padding: 0 6px; }
+.wizard-group > legend { font-weight: var(--weight-strong); padding: 0 6px; }
 .wizard-choice .hint { margin-left: 24px; }
 .wizard-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .wizard-row input, .wizard-row select { max-width: 320px; }
@@ -12,7 +13,7 @@
 .wizard-other { border-top: 1px dashed var(--border); padding-top: 8px; }
 .wizard-add { background: var(--surface-2); }
 .wizard-recap { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
-.wizard-reason { margin: 0; color: var(--danger); font-weight: 560; }
+.wizard-reason { margin: 0; color: var(--danger); font-weight: var(--weight-medium); }
 
 /* Essai « Essayer ma méthode » (E1-METHODE-GUIDEE) — classes préfixées « trial- ». */
 .trial { display: grid; gap: 10px; min-width: 0; }
@@ -26,10 +27,10 @@
 .trial-card { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; display: grid; gap: 4px; }
 .trial-options { display: flex; flex-wrap: wrap; gap: 4px; }
 .trial-passages { display: grid; gap: 4px; }
-.trial-refusal ul { margin: 0; padding-left: 18px; }
 
 /* Assistant en 7 pages (SM-25) — classes « wizard- » partagées avec l'assistant actuel. */
 .wizard-preview { margin: 0; color: var(--text-2); }
 .wizard-item { display: grid; gap: 2px; }
 .wizard textarea { width: 100%; box-sizing: border-box; }
 .wizard select { max-width: 100%; }
+}

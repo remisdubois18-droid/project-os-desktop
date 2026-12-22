@@ -69,17 +69,22 @@ test('exporter la frise en PDF : PDF réel A4 paysage, échelle, filtre, non pla
 
   await ongletProjet(page, 'Planning', { exact: true });
   await expect(page.locator('.timeline-row')).toHaveCount(3);
-  // Les deux boutons PDF cohabitent, libellés distincts.
-  await expect(page.getByRole('button', { name: 'Exporter…' })).toBeVisible();
-  const open = page.getByTestId('timeline-print-open');
-  await expect(open).toHaveText('Exporter la frise en PDF…');
+  // DSA-22 : un seul bouton « Exporter… » ; sa fenêtre propose la vue en tableau et la frise en PDF.
+  await expect(page.getByTestId('timeline-print-open')).toHaveCount(0);
+  const openPrint = async () => {
+    await page.getByRole('button', { name: 'Exporter…' }).click();
+    const choix = page.getByRole('dialog', { name: /^Exporter la vue/ });
+    await expect(choix.getByTestId('timeline-print-open')).toHaveText('Exporter la frise en PDF…');
+    await choix.getByTestId('timeline-print-open').click();
+    await expect(choix).toBeHidden();
+  };
   await page.getByRole('radiogroup', { name: 'Échelle du temps' }).getByRole('radio', { name: 'Par semaine' }).click();
 
   const out = join(s.root, 'sorties');
   await import('node:fs').then((fs) => fs.mkdirSync(out));
   const first = join(out, 'frise.pdf');
   await stubSave(app, first);
-  await open.click();
+  await openPrint();
   const dialog = page.getByRole('dialog', { name: 'Exporter la frise en PDF' });
   await expect(dialog.getByTestId('timeline-print-headline')).toHaveText('Seront imprimés : 3 éléments datés et 1 élément non planifié — frise par semaine.');
   await expect(dialog.getByTestId('timeline-print-submit')).toBeFocused();
@@ -106,7 +111,7 @@ test('exporter la frise en PDF : PDF réel A4 paysage, échelle, filtre, non pla
   await expect(page.locator('.timeline-row')).toHaveCount(1);
   const filtered = join(out, 'filtre.pdf');
   await stubSave(app, filtered);
-  await open.click();
+  await openPrint();
   await expect(dialog.getByTestId('timeline-print-headline')).toContainText('Seront imprimés : 1 élément daté');
   await dialog.getByTestId('timeline-print-submit').click();
   await expect(dialog.getByTestId('timeline-print-done')).toBeVisible();
@@ -119,7 +124,7 @@ test('exporter la frise en PDF : PDF réel A4 paysage, échelle, filtre, non pla
   expect((await api<unknown[]>(page, 'history.list', { projectId, limit: 1000 })).length).toBe(history);
   // Fichier existant choisi dans la fenêtre d'enregistrement (remplacement confirmé par le système) : remplacé, la fenêtre le dit. Le refus sans accord est essayé par l'intégration.
   await stubSave(app, first);
-  await open.click();
+  await openPrint();
   await dialog.getByTestId('timeline-print-submit').click();
   await expect(dialog.getByTestId('timeline-print-done')).toContainText('fichier existant remplacé');
   await app.close();
