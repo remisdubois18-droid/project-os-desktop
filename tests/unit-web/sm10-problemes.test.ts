@@ -154,6 +154,8 @@ describe('garde de fermeture : rien d’autre qu’une notification et une répo
     expect(mainSource).not.toMatch(/role: 'quit'/);
     expect(mainSource).toMatch(/app\.on\('before-quit', \(\) => \{\s*appQuitting = true;/);
     // Fermeture sans question ; seules les écritures en attente de l'écran sont attendues (SAP-01, au plus 3 s), puis `return`.
+    // Retenir la fenêtre annule un arrêt en cours : la reprise redemande l'arrêt (relecture indépendante).
+    expect(mainSource).toMatch(/closeFlush\.intercept\(\(\) => \(appQuitting \? app\.quit\(\) : mainWindow\?\.close\(\)\)\)/);
     expect(mainSource).toMatch(/if \(closeConfirmed \|\| appQuitting\) \{\s*(?:\/\/[^\n]*\s*)*if \([^\n]*closeFlush\.intercept\([^\n]*\) e\.preventDefault\(\);\s*return;\s*\}/);
   });
   it('le processus principal ne retient que la réponse d’un expéditeur de confiance et booléenne', () => {
