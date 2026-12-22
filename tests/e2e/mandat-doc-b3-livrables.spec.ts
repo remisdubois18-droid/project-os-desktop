@@ -152,7 +152,7 @@ async function debut(s: Sandbox, def: MethodDefinition, projet: { name: string; 
 
 async function fin(app: ElectronApplication, requests: string[]) {
   expect(await ouvertures(app)).toEqual([]);
-  expect(requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u))).toEqual([]);
+  expect(requests.filter((u) => !/^(app|data|blob|devtools|chrome-extension|about):/i.test(u))).toEqual([]);
   await app.close();
 }
 
