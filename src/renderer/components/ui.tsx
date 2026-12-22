@@ -184,6 +184,11 @@ export function topModalIs(id: number): boolean {
   return modalStack.length > 0 && modalStack[modalStack.length - 1]!.id === id;
 }
 
+/** Vrai tant qu'une fenêtre est ouverte ou n'a pas fini de se fermer : elle quitte la pile au moment où elle rend le focus, un peu après avoir quitté l'écran. */
+export function modalOpen(): boolean {
+  return modalStack.length > 0;
+}
+
 /** Contrôles visibles et disponibles du dialogue : ni désactivés (fieldset compris), ni masqués, ni inertes. */
 function focusablesOf(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]')].filter((el) => {
