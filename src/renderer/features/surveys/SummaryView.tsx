@@ -112,7 +112,7 @@ function Question({ q, onPropose, words }: { q: QuestionSummary; onPropose?: ((p
         {q.answered} réponse{q.answered > 1 ? 's' : ''} à cette question
       </p>
       {q.kind === 'choice' && (
-        <table className="survey-table">
+        <table aria-label={q.label} className="survey-table">
           <thead>
             <tr>
               <th scope="col">Option</th>
@@ -149,7 +149,7 @@ function Question({ q, onPropose, words }: { q: QuestionSummary; onPropose?: ((p
               </>
             )}
           </p>
-          <table className="survey-table">
+          <table aria-label={q.label} className="survey-table">
             <thead>
               <tr>
                 <th scope="col">Valeur</th>
@@ -177,7 +177,7 @@ function Question({ q, onPropose, words }: { q: QuestionSummary; onPropose?: ((p
         </>
       )}
       {q.kind === 'dates' && (
-        <table className="survey-table">
+        <table aria-label={q.label} className="survey-table">
           <thead>
             <tr>
               <th scope="col">Date</th>
