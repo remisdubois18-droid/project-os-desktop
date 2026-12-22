@@ -3,7 +3,7 @@
  * (`createDeliverable`, appels existants) prépare la copie du modèle fourni pour la méthode du projet, la génération produit
  * le document, l'éditeur natif (Doc-A) le complète en version 2. Méthode fournie « Services et changements » 2.2.0.
  *
- * - Relevé de décisions : tout se relie par le nom ; décideur absent signalé « [Valeur absente : …] », complété par une
+ * - Relevé de décisions : tout se relie par le nom ; décideur absent signalé « À compléter : … », complété par une
  *   personne en V2 ; un second « Créer ce livrable » réutilise la copie (aucun doublon, rien d'écrit).
  * - Arrêt nommé calculé d'avance, **rien écrit** (aucune copie, aucun lien), rien publié, aucun document : depuis Doc-B3, pour
  *   une donnée de même nom inutilisable (la note de cadrage aboutit, ses sections libres « à rédiger ») ; une copie déjà
@@ -58,7 +58,7 @@ describe('Doc-B2 — « Créer ce livrable » : relevé de décisions de bout en
     const v1 = await text(documentId);
     expect(v1).toContain('Responsable : Camille Exemple');
     expect(v1).toContain('Alex Exemple');
-    expect(v1).toContain('[Valeur absente : D-2 — Décideur]');
+    expect(v1).toContain('À compléter : décideur');
     expect(g.report.missing.map((m) => `${m.slot}[${m.rowKey}].${m.column}`)).toEqual(['decisions[D-2].decideur', 'decisions[D-2].date_decision']);
 
     // Éditeur natif : la personne complète le décideur absent et enregistre la version 2.
@@ -74,8 +74,8 @@ describe('Doc-B2 — « Créer ce livrable » : relevé de décisions de bout en
     expect(saved.currentVersion).toBe(2);
     const v2 = await text(documentId);
     expect(v2).toContain('Dominique Exemple');
-    expect(v2).not.toContain('[Valeur absente : D-2 — Décideur]');
-    expect(v2).toContain('[Valeur absente : D-2 — Date de décision]');
+    expect(v2).not.toContain('À compléter : décideur');
+    expect(v2).toContain('À compléter : date de décision');
 
     // Second geste : la copie prête est réutilisée, rien n'est écrit.
     const templates = count('document_templates');
@@ -102,7 +102,7 @@ describe('Doc-B2 — procès-verbal de mise en production (méthode adaptée dan
     const g = await app.call('documents.generate', { projectId: pid, templateId: r.templateId, title: 'PV de mise en production', fields: { objet: 'Bascule de la messagerie' } });
     const v1 = await text(g.document.item.id);
     expect(v1).toContain('Objet : Bascule de la messagerie');
-    expect(v1).toMatch(/Décision \(go \/ no-go\) : \[Valeur absente : /);
+    expect(v1).toMatch(/Décision \(go \/ no-go\) : [\u200c\u200d]{24}À compléter : /);
     expect(v1).toContain('Carnets d’adresses incomplets');
     expect(g.report.missing.map((m) => m.slot)).toEqual(expect.arrayContaining(['decision', 'date_decision', 'signataires']));
     const doc = await app.call('documents.readNative', { documentId: g.document.item.id });

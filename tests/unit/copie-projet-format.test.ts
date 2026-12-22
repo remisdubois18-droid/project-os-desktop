@@ -5,7 +5,7 @@
 import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, randomUUID, scryptSync } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { drawProjectKey, openWithPassword, openWithRecovery, openWithWorkspace, parseKeyFile, renewProjectKey, serializeKeyFile, takeOverKeyFile, withProjectPassword, withRecoverySheet, type ProjectKeyFile, ProjectKeyring, type ProjectsKey } from '../../src/backend/modules/projectcopy/key-file';
+import { drawProjectKey, openWithPassword, openWithRecovery, openWithWorkspace, parseKeyFile, renewProjectKey, serializeKeyFile, takeOverKeyFile, keyFileWithPassword, withRecoverySheet, type ProjectKeyFile, ProjectKeyring, type ProjectsKey } from '../../src/backend/modules/projectcopy/key-file';
 import { openSealedFile, readSealedHeader, sealedMaxBytes, sealFile } from '../../src/backend/modules/projectcopy/sealed-file';
 import { drawRecoveryKey, readRecoveryKey } from '../../src/backend/workspace/recovery-key';
 import { folderIdOfKeyFile, PROJECT_KEY_MAX_BYTES, PROJECT_KEY_MAX_PREVIOUS, PROJECT_KEY_MAX_TAKEN, projectKeyFileName } from '../../src/core/contracts/project-copy';
@@ -82,7 +82,7 @@ describe('le document suffit à relire', () => {
 describe('fichier de clé', () => {
   it('chaque enveloppe donne la même clé ; une autre clé, un autre mot de passe ou une autre feuille n’ouvre rien', async () => {
     const { file: bare, ring } = fresh();
-    const file = reread(await withProjectPassword(bare, ring, PW));
+    const file = reread(await keyFileWithPassword(bare, ring, PW));
     for (const r of [openWithWorkspace(file, projects), openWithRecovery(file, words), await openWithPassword(file, PW)]) expect(r!.key().equals(ring.key())).toBe(true);
     expect(openWithWorkspace(file, { ...projects, key: randomBytes(32) })).toBeNull();
     expect(openWithWorkspace(file, { ...projects, keyId: randomUUID() })).toBeNull();
@@ -90,15 +90,15 @@ describe('fichier de clé', () => {
     expect(await openWithPassword(file, randomUUID())).toBeNull();
     expect(await openWithPassword(bare, PW)).toBeNull();
     // Sans feuille, puis sans mot de passe : l'enveloppe est absente, la clé est la même.
-    const without = await withProjectPassword(withRecoverySheet(file, ring, null), ring, null);
+    const without = await keyFileWithPassword(withRecoverySheet(file, ring, null), ring, null);
     expect(without.envelopes).toMatchObject({ recovery: null, password: null });
     expect(openWithWorkspace(without, projects)!.key().equals(ring.key())).toBe(true);
-    await expect(withProjectPassword(bare, ring, 'court')).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(keyFileWithPassword(bare, ring, 'court')).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 
   it('tout changement est vu : enveloppe d’un autre dossier, champ remplacé, retiré ou ajouté', async () => {
     const { file: bare, ring } = fresh();
-    const file = await withProjectPassword(bare, ring, PW);
+    const file = await keyFileWithPassword(bare, ring, PW);
     const other = { folderId: randomUUID(), projectId: id.projectId };
     const theirs = drawProjectKey(other, projects, drawn);
     // Portée dans un autre dossier, aucune enveloppe ne s'ouvre.
@@ -119,7 +119,7 @@ describe('fichier de clé', () => {
 
   it('renouvellement : la clé neuve lit ce que les anciennes ont fermé, l’ancien mot de passe n’ouvre plus', async () => {
     const start = fresh();
-    const old = await withProjectPassword(start.file, start.ring, PW);
+    const old = await keyFileWithPassword(start.file, start.ring, PW);
     const before = await sealFile(start.ring, 'state', Buffer.from('avant'));
     const next = randomUUID();
     const file = reread(await renewProjectKey(old, start.ring, { projects, sheet: drawn, password: next }));
@@ -173,7 +173,7 @@ describe('fichier de clé', () => {
 
   it('bornes : rien d’abîmé, de trop gros ou de coûteux n’est essayé', async () => {
     const { file: bare, ring } = fresh();
-    const file = await withProjectPassword(bare, ring, PW);
+    const file = await keyFileWithPassword(bare, ring, PW);
     const p = file.envelopes.password!;
     const wrong = (password: object) => parseKeyFile(JSON.stringify({ ...file, envelopes: { ...file.envelopes, password } }), id).kind;
     for (const cost of [{ N: 2 ** 14 }, { N: 2 ** 19 }, { N: 2 ** 17 + 1 }, { r: 16 }, { p: 5 }, { p: 0 }, { kdf: 'autre' }, { salt: '' }]) expect(wrong({ ...p, ...cost }), JSON.stringify(cost)).toBe('damaged');

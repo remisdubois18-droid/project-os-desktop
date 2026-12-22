@@ -11,6 +11,7 @@ import { createBundleNet } from './bundle-net.mjs';
 import { COMPONENTS_FILE, NOTICES_FILE, componentsList, nativeNotices } from './composants-livres.mjs';
 import { noticesText, shippedClosure } from './licences-lib.mjs';
 import { oneManifestPins } from './one-manifest-pins.mjs';
+import { PINS_FILE, sourcePins } from './empreintes-composants.mjs';
 import { prepareSheetjs } from './sheetjs/prepare.mjs';
 import { resolve } from 'node:path';
 import { buildStamp, stampDefines } from './build-stamp.mjs';
@@ -55,6 +56,8 @@ net.checkMetafile((await build({ ...common, entryPoints: ['src/main/main.ts'], o
 // Partie locale dans son processus séparé (US-017, D-331) : à côté de main.js, pour que les chemins qu'elle calcule depuis
 // `__dirname` (processus de travail, lecteur PDF) restent ceux d'avant.
 net.checkMetafile((await build({ ...common, entryPoints: ['src/backend/process/entry.ts'], outfile: 'dist/main/backend.js', define: { ...common.define, 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version), __POS_STT_WORKER_SHA256__: JSON.stringify(sttWorkerPin) } })).metafile);
+// Java et moteur de transcription livrés, relus avant usage par l'application installée (V-21) : relevé à côté de backend.js.
+writeFileSync(`dist/main/${PINS_FILE}`, `${JSON.stringify(sourcePins(resolve('.')), null, 1)}\n`);
 net.checkMetafile((await build({ ...common, entryPoints: ['src/preload/preload.ts'], outfile: 'dist/preload/preload.js' })).metafile);
 // Préload de la fenêtre « Écran public » (SCR-E4) : ne contient que `onState`, aucun appel vers le backend.
 net.checkMetafile((await build({ ...common, entryPoints: ['src/preload/preload-public.ts'], outfile: 'dist/preload/preload-public.js' })).metafile);

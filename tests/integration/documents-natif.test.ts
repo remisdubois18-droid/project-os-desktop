@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Binding, NativeBlock, NativeDocument, NativeEditBlock } from '../../src/core/contracts/api/documents';
+import { isMissingMarker } from '../../src/core/documents/missing-marker';
 import { editDocx, readPart, writeDocx } from '../fixtures/documents/docx-builder';
 import { methodePV, PV_BINDINGS } from '../fixtures/bao14/methode';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -101,7 +102,7 @@ describe('lecture en blocs du PV généré (L2.3-d, L2.3-e)', () => {
     expect(title.links).toEqual([{ key: 'nom', text: 'Recette Paie', missing: false }]);
     for (const label of ['Décision', 'Date de la décision', 'Signataires']) {
       const f = doc.blocks[fieldIndex(doc.blocks, label)] as Extract<NativeBlock, { kind: 'field' }>;
-      expect(f.text, label).toMatch(/^\[Valeur absente : /);
+      expect(isMissingMarker(f.text), label).toBe(true);
       expect(f.links).toHaveLength(1);
       expect(f.links[0]!.missing, label).toBe(true);
     }
@@ -147,7 +148,7 @@ describe('compléter, enregistrer V2, viser V1, retrouver (L2.3-e, L2.3-g, L2.3-
     expect(sha(v1Path)).toBe(v1Sha);
     const xml = readPart(v2.absolutePath);
     for (const t of ['prononcée avec réserves', '12/10/2031', 'Camille Martin, cheffe de projet', 'Export comptable à vérifier', 'Bulletin de décembre à revoir']) expect(xml).toContain(t);
-    expect(xml).not.toContain('Valeur absente : Document — Décision');
+    expect(xml).not.toContain('À compléter : décision');
 
     // Relu en blocs : la décision garde son lien (contrôle `pos:decision`), le marqueur est parti.
     const read2 = await app.call('documents.readNative', { documentId });

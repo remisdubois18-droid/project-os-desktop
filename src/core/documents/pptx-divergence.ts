@@ -32,7 +32,8 @@
  */
 import { PosError } from '../contracts/errors';
 import { el, elements, firstElement, innerText, rootElement, textNode, cloneNode, type XmlDocument, type XmlElement, type XmlNode } from './xml';
-import { MISSING_MARKER_RE, parseTag, TAG_PREFIX, type ReadControl } from './wordml';
+import { readValue } from './missing-marker';
+import { parseTag, TAG_PREFIX, type ReadControl } from './wordml';
 
 const TAG_BASE = 0xe0000;
 const OPEN = 0xe007b;
@@ -253,7 +254,7 @@ function readPart(doc: XmlDocument, where: string): SealedControl[] {
       let end = top.text.length;
       while (end > 0 && top.text[end - 1] === '\n') end--;
       const raw = top.text.slice(0, end).join('');
-      out.push({ tag, parsed, raw, text: MISSING_MARKER_RE.test(raw.trim()) ? null : raw, seal, where });
+      out.push({ tag, parsed, raw, text: readValue(raw), seal, where });
     }
     if (open) throw damaged(where, slotOf(open.tag));
   }

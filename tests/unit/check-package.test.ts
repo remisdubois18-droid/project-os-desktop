@@ -8,9 +8,10 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symli
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { inspectUnpacked, listAsar, testFingerprints } from '../../scripts/check-package.mjs';
+import { inspectShippedPins, inspectUnpacked, listAsar, testFingerprints } from '../../scripts/check-package.mjs';
 // @ts-expect-error Script de préparation hors ligne en JavaScript.
 import { prepareSheetjs } from '../../scripts/sheetjs/prepare.mjs';
+import { PINNED_FOLDERS, deliveredPins } from '../../scripts/empreintes-composants.mjs';
 
 const root = join(__dirname, '..', '..');
 const fixture = readFileSync(join(root, 'tests/fixtures/formats/tiers/libvisio/COPYING.MPL'));
@@ -115,6 +116,21 @@ describe('MC25-L-1 : inspection du paquet construit', () => {
   it('entrée inattendue à la racine de l’archive et carte de source : refusées', () => {
     const dir = unpacked({ dist: { main: { 'main.js': main, 'main.js.map': Buffer.from('{}') } }, 'package.json': pkg, tests: { 'a.txt': Buffer.from('a') } });
     expect(inspectUnpacked(dir, prints)).toEqual(['app.asar : entrée « tests » à la racine (seuls dist et package.json sont attendus).', 'app.asar : carte de source dist/main/main.js.map.']);
+  });
+
+  it('V-21 : Java et moteur livrés sans empreinte exacte dans l’archive : écart nommé', () => {
+    const loose = { 'resources/java/bin/java': Buffer.from('java'), 'resources/engine/vad/silero_vad.onnx': Buffer.from('vad') };
+    const reference = unpacked({}, loose);
+    const pins = { folders: PINNED_FOLDERS, targets: { 'linux-x64': { java: deliveredPins(join(reference, 'resources/java'), PINNED_FOLDERS.java), engine: deliveredPins(join(reference, 'resources/engine'), PINNED_FOLDERS.engine) } } };
+    const pack = (content: Buffer | null, extra: Record<string, Buffer> = {}) =>
+      unpacked({ dist: { main: { 'main.js': main, ...(content ? { 'empreintes-composants.json': content } : {}) } }, 'package.json': pkg }, { ...loose, ...extra });
+    const good = Buffer.from(JSON.stringify(pins));
+    expect(inspectShippedPins(pack(good))).toEqual([]);
+    expect(inspectShippedPins(pack(null))).toEqual(['app.asar : dist/main/empreintes-composants.json absent (écrit par scripts/build.mjs).']);
+    expect(inspectShippedPins(pack(Buffer.from('{')))).toEqual(['app.asar : dist/main/empreintes-composants.json illisible.']);
+    const changed = pack(good, { 'resources/java/bin/java': Buffer.from('autre') });
+    expect(inspectShippedPins(changed)).toEqual(['resources/java/bin/java : contenu différent de l\'empreinte de empreintes-composants.json.']);
+    expect(inspectShippedPins(unpacked({ dist: { main: { 'main.js': main } }, 'package.json': pkg }))).toEqual([]); // rien à contrôler
   });
 
   it('archive absente, illisible, vide ou tronquée : refus explicite (MC26-COORD-P-8)', () => {

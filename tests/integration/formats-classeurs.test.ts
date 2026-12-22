@@ -68,7 +68,7 @@ describe('modèle de classeur Excel (.xlsx, .xltx)', () => {
     expect(g.report.missing.map((m) => m.label)).toContain('Projet — Responsable du projet');
     const sheet = readZipPart(g.version.absolutePath, SHEET);
     expect(sheet).toContain('<is><t xml:space="preserve">Moderniser l’intranet</t></is>');
-    expect(sheet).toContain('[Valeur absente : Projet — Responsable du projet]');
+    expect(sheet).toContain('À compléter : responsable du projet');
     // Une ligne par action (la ligne de liste est répétée), formule et nombre repris à l'identique.
     expect(sheet).toContain('Recenser les besoins');
     expect(sheet).toContain('Rédiger le cahier des charges');

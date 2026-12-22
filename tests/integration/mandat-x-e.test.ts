@@ -50,7 +50,7 @@ describe('x-e-run — dossier d’exploitation remis au support, accusé inscrit
     expect(v1).toMatch(/RS-1[\s\S]*Sauvegarde non vérifiée[\s\S]*Ouverte/);
     // Relance 1 : sur la ligne de la réserve, l'action reliée, son responsable et son échéance.
     expect(v1).toMatch(/RS-1[\s\S]*Sauvegarde non vérifiée[\s\S]*Ouverte[\s\S]*Lever la réserve : Sauvegarde non vérifiée[\s\S]*Marie Martin[\s\S]*18\/12\/2026/);
-    expect(v1).toContain('À rédiger — contacts');
+    expect(v1).toContain('À rédiger : contacts');
 
     // Remise au support : circuit sur la version remise, puis l'accusé, reçu le 17/12 et inscrit le 19/12.
     const doc = await app.call('documents.get', { documentId: g.document.item.id });

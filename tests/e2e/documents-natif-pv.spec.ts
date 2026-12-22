@@ -126,7 +126,7 @@ test('PV de recette de bout en bout dans Project OS : générer, viser V1, compl
   await editor.getByTestId('native-start').click();
   const decision = editor.getByLabel('Décision', { exact: true });
   await expect(decision).toHaveValue('');
-  await expect(decision).toHaveAttribute('placeholder', /Valeur absente/);
+  await expect(decision).toHaveAttribute('placeholder', /À compléter : /);
   await expect(editor.getByText('À saisir par une personne : Project OS ne remplit jamais cette valeur.').first()).toBeVisible();
   await decision.fill('prononcée avec réserves');
   await editor.getByLabel('Date de la décision', { exact: true }).fill('12/10/2031');
