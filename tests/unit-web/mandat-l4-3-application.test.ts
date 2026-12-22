@@ -111,9 +111,6 @@ function fake(over: Partial<State> = {}) {
   }) as unknown as ScenarioCall;
   return { st, calls, call, writes: () => calls.filter(([m]) => m === 'items.update' || m === 'resources.assign') };
 }
-const decideAll =
-  (map: Record<string, 'yes' | 'partial' | 'no'> = {}) =>
-  async (method: string, projectId: string) => ({ permission: map[`${method}:${projectId}`] ?? 'yes' });
 /** Simulation montrée issue des changements composés (cas ordinaire) : `shownFor` et `composed` identiques. */
 const current = { shownFor: { resource: 'Claire', unit: 'j', options: [{ changes: [] }] }, composed: { resource: 'Claire', unit: 'j', options: [{ changes: [] }] } };
 const ask = (shown: WorkloadScenarioOption, confirmed = false): ApplyAsk => ({
@@ -125,28 +122,12 @@ const ask = (shown: WorkloadScenarioOption, confirmed = false): ApplyAsk => ({
   confirmed,
 });
 
-describe('mandat-l4-3 — droits relus avant toute écriture, pour chaque projet touché', () => {
-  it('« no » sur le second projet : rien n’est écrit, le projet est nommé', async () => {
-    const f = fake();
-    const r = await w.applyScenario(f.call, decideAll({ 'items.update:pf': 'no' }), ask(optionOf([ancien, baies, renfort])));
-    expect(r).toEqual({ ok: false, text: w.projectRefused('École Ferry', w.WHY_ITEMS) });
-    expect(f.writes()).toEqual([]);
-  });
-
-  it('« partial » vaut non (D-274 m3/m4) ; droit `resources.assign` exigé seulement s’il y a des parts', async () => {
-    const f = fake();
-    expect(await w.applyScenario(f.call, decideAll({ 'items.update:pj': 'partial' }), ask(optionOf([ancien, baies, renfort])))).toEqual({ ok: false, text: w.projectRefused('École Jaurès', w.WHY_ITEMS) });
-    expect(await w.applyScenario(f.call, decideAll({ 'resources.assign:pf': 'partial' }), ask(optionOf([ancien, baies, renfort])))).toEqual({ ok: false, text: w.projectRefused('École Ferry', w.WHY_ASSIGN) });
-    expect(f.writes()).toEqual([]);
-    const g = fake({ fresh: optionOf([ancien, baies]) });
-    expect((await w.applyScenario(g.call, decideAll({ 'resources.assign:pf': 'no', 'resources.assign:pj': 'no' }), ask(optionOf([ancien, baies])))).ok).toBe(true);
-  });
-
+describe('mandat-l4-3 — chaque projet touché relu avant toute écriture', () => {
   it('projet clos : refusé avant toute écriture', async () => {
     const f = fake({ fresh: optionOf([ancien]) });
     const closed = (async (method: string, params: Record<string, unknown>) =>
       method === 'projects.get' ? { project: { id: params.id, status: 'closed' }, method: { definition: def }, moduleData: {} } : f.call(method as never, params as never)) as unknown as ScenarioCall;
-    expect(await w.applyScenario(closed, decideAll(), ask(optionOf([ancien])))).toEqual({ ok: false, text: w.projectRefused('École Jaurès', w.WHY_NOT_WRITABLE) });
+    expect(await w.applyScenario(closed, ask(optionOf([ancien])))).toEqual({ ok: false, text: w.projectRefused('École Jaurès', w.WHY_NOT_WRITABLE) });
     expect(f.writes()).toEqual([]);
   });
 });
@@ -154,21 +135,21 @@ describe('mandat-l4-3 — droits relus avant toute écriture, pour chaque projet
 describe('mandat-l4-3 — nouvelle simulation, parts, échec partiel', () => {
   it('simulation relue différente (révision changée) : rien n’est écrit, la nouvelle simulation est rendue à relire', async () => {
     const f = fake({ fresh: optionOf([ancien, { ...baies, rev: 8 }, renfort]) });
-    const r = await w.applyScenario(f.call, decideAll(), ask(optionOf([ancien, baies, renfort])));
+    const r = await w.applyScenario(f.call, ask(optionOf([ancien, baies, renfort])));
     expect(r.ok).toBe(false);
     expect(r.text).toBe(w.CHANGED_SINCE_SHOWN);
     expect(r.ok === false && r.fresh?.options[0]!.writes[1]!.rev).toBe(8);
     expect(f.calls.map(([m]) => m)).toEqual(['portfolio.workload']);
   });
 
-  it('simulation non rendue (lecteur partiel) : rien n’est écrit', async () => {
+  it('simulation non rendue : rien n’est écrit', async () => {
     const f = fake({ fresh: null });
-    expect(await w.applyScenario(f.call, decideAll(), ask(optionOf([ancien])))).toEqual({ ok: false, text: w.NOT_RENDERED });
+    expect(await w.applyScenario(f.call, ask(optionOf([ancien])))).toEqual({ ok: false, text: w.NOT_RENDERED });
   });
 
   it('écrit exactement `writes` (champs, `rev`, puis parts avec l’identifiant de la personne), dans l’ordre ; jamais recalculé à l’écran', async () => {
     const f = fake();
-    const r = await w.applyScenario(f.call, decideAll(), ask(optionOf([ancien, baies, renfort])));
+    const r = await w.applyScenario(f.call, ask(optionOf([ancien, baies, renfort])));
     expect(r.ok).toBe(true);
     expect(f.writes()).toEqual([
       ['items.update', { id: 'a', rev: 2, fields: ancien.fields }],
@@ -180,16 +161,16 @@ describe('mandat-l4-3 — nouvelle simulation, parts, échec partiel', () => {
 
   it('parts : l’avant lu doit être celui de la simulation ; une personne absente de la liste est refusée ; rien n’est écrit', async () => {
     const changed = fake({ parts: new Map([['c', [{ personId: 'p-claire', percent: 20 }]]]), fresh: optionOf([ancien, renfort]) });
-    expect(await w.applyScenario(changed.call, decideAll(), ask(optionOf([ancien, renfort])))).toEqual({ ok: false, text: w.partsChanged('A-5 (École Ferry)') });
+    expect(await w.applyScenario(changed.call, ask(optionOf([ancien, renfort])))).toEqual({ ok: false, text: w.partsChanged('A-5 (École Ferry)') });
     expect(changed.writes()).toEqual([]);
     const missing = fake({ people: [{ personId: 'p-claire', name: 'Claire' }], fresh: optionOf([ancien, renfort]) });
-    expect(await w.applyScenario(missing.call, decideAll(), ask(optionOf([ancien, renfort])))).toEqual({ ok: false, text: w.personMissing('Paul', 'A-5 (École Ferry)') });
+    expect(await w.applyScenario(missing.call, ask(optionOf([ancien, renfort])))).toEqual({ ok: false, text: w.personMissing('Paul', 'A-5 (École Ferry)') });
     expect(missing.writes()).toEqual([]);
   });
 
   it('échec en cours (coupure sur « Baies ») : la reprise déjà écrite sur Jaurès est défaite et la phrase le dit élément par élément', async () => {
     const f = fake({ fresh: optionOf([ancien, baies, renfort]), failUpdate: 'b' });
-    const r = await w.applyScenario(f.call, decideAll(), ask(optionOf([ancien, baies, renfort])));
+    const r = await w.applyScenario(f.call, ask(optionOf([ancien, baies, renfort])));
     expect(r.ok).toBe(false);
     expect(r.text).toBe('Arrêt sur A-3 (École Ferry) : coupure du serveur. Ce qui avait été écrit est défait. Remis comme avant : A-2 (École Jaurès).');
     expect(f.st.items.get('a')!.fields).toEqual({ echeance: '2026-11-27', responsable: 'Claire' });
@@ -198,7 +179,7 @@ describe('mandat-l4-3 — nouvelle simulation, parts, échec partiel', () => {
 
   it('échec sur les parts : les dates déjà écrites sur les deux projets sont défaites', async () => {
     const f = fake({ failAssign: true });
-    const r = await w.applyScenario(f.call, decideAll(), ask(optionOf([ancien, baies, renfort])));
+    const r = await w.applyScenario(f.call, ask(optionOf([ancien, baies, renfort])));
     expect(r.ok).toBe(false);
     expect(r.text).toContain('Arrêt sur A-5 (École Ferry) : personne absente de la liste.');
     expect(r.ok === false && r.undone?.restored.sort()).toEqual(['A-2 (École Jaurès)', 'A-3 (École Ferry)']);
@@ -209,7 +190,7 @@ describe('mandat-l4-3 — nouvelle simulation, parts, échec partiel', () => {
 describe('mandat-l4-3 — une seule annulation', () => {
   it('« Annuler » remet tout, sauf ce qui a changé depuis (gardé, et dit)', async () => {
     const f = fake();
-    const r = await w.applyScenario(f.call, decideAll(), ask(optionOf([ancien, baies, renfort])));
+    const r = await w.applyScenario(f.call, ask(optionOf([ancien, baies, renfort])));
     if (!r.ok) throw new Error(r.text);
     // « Baies » est modifié à la main après l'application.
     const b = f.st.items.get('b')!;
@@ -230,9 +211,9 @@ describe('mandat-l4-3 — case D-274', () => {
   it('sans la case cochée, rien n’est écrit ; cochée, le scénario s’applique', async () => {
     const f = fake({ fresh: warned });
     expect(w.needsD274(warned)).toBe(true);
-    expect(await w.applyScenario(f.call, decideAll(), ask(warned, false))).toEqual({ ok: false, text: w.D274_REQUIRED });
+    expect(await w.applyScenario(f.call, ask(warned, false))).toEqual({ ok: false, text: w.D274_REQUIRED });
     expect(f.writes()).toEqual([]);
-    expect((await w.applyScenario(f.call, decideAll(), ask(warned, true))).ok).toBe(true);
+    expect((await w.applyScenario(f.call, ask(warned, true))).ok).toBe(true);
   });
 
   it('la fenêtre montre la case et garde le bouton désactivé tant qu’elle n’est pas cochée', () => {
@@ -263,7 +244,7 @@ describe('mandat-l4-3 — boutons', () => {
     expect(html).not.toContain('<button');
     expect(w.notApplicable(optionOf([]))).toBe(w.NOTHING_TO_WRITE);
     const f = fake();
-    expect(await w.applyScenario(f.call, decideAll(), ask(refused))).toEqual({ ok: false, text: w.NOT_APPLICABLE_REFUSED });
+    expect(await w.applyScenario(f.call, ask(refused))).toEqual({ ok: false, text: w.NOT_APPLICABLE_REFUSED });
     expect(f.calls).toEqual([]);
   });
 
@@ -323,14 +304,11 @@ describe('mandat-l4-3 — S10-c : la décision consignée', () => {
     expect(w.decisionPreset(without, d)).toHaveProperty('why');
   });
 
-  it('« Consigner la décision » prépare la fiche sans rien créer ; droit `items.create` exigé (« partial » vaut non)', async () => {
+  it('« Consigner la décision » prépare la fiche sans rien créer', async () => {
     const f = fake();
-    const p = await w.prepareDecision(f.call, decideAll(), 'pf', { title: 'T', description: 'D' });
+    const p = await w.prepareDecision(f.call, 'pf', { title: 'T', description: 'D' });
     expect(p).toMatchObject({ ok: true, typeKey: 'decision', preset: { title: 'T', fields: { description: 'D' } } });
     expect(f.calls.map(([m]) => m)).toEqual(['projects.get', 'items.list']);
-    const g = fake();
-    expect(await w.prepareDecision(g.call, decideAll({ 'items.create:pf': 'partial' }), 'pf', { title: 'T', description: 'D' })).toEqual({ ok: false, why: w.DECISION_RIGHT });
-    expect(g.calls).toEqual([]);
   });
 
   it('guide 07 : appliquer, confirmer la reprise, annuler, consigner la décision ; « rien n’est écrit » inchangé', async () => {
@@ -347,7 +325,7 @@ describe('mandat-l4-3 — S10-c : la décision consignée', () => {
 describe('mandat-l4-3 (relecture) — « Annuler » : une affectation changée depuis est gardée, et dite', () => {
   it('renfort de Paul, puis parts remplacées par Zoé 30 % : « Annuler » garde A-5 et ses parts restent [Zoé 30]', async () => {
     const f = fake({ people: [{ personId: 'p-claire', name: 'Claire' }, { personId: 'p-paul', name: 'Paul' }, { personId: 'p-zoe', name: 'Zoé' }] });
-    const r = await w.applyScenario(f.call, decideAll(), ask(optionOf([ancien, baies, renfort])));
+    const r = await w.applyScenario(f.call, ask(optionOf([ancien, baies, renfort])));
     if (!r.ok) throw new Error(r.text);
     expect(f.st.parts.get('c')).toEqual([{ personId: 'p-paul', percent: 50 }]);
     // Les parts de « Serveurs » sont remplacées à la main après l'application.
@@ -373,7 +351,7 @@ describe('mandat-l4-3 (relecture) — « Consigner la décision » dans un proje
   ] as const) {
     it(`${label} : la fiche de décision ne s’ouvre pas, la phrase le dit, rien n’est lu de plus`, async () => {
       const f = fake();
-      expect(await w.prepareDecision(withProject(f, project), decideAll(), 'pf', { title: 'T', description: 'D' })).toEqual({ ok: false, why: w.DECISION_PROJECT_CLOSED });
+      expect(await w.prepareDecision(withProject(f, project), 'pf', { title: 'T', description: 'D' })).toEqual({ ok: false, why: w.DECISION_PROJECT_CLOSED });
       expect(f.calls.map(([m]) => m)).toEqual([]);
     });
   }

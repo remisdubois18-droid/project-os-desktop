@@ -88,9 +88,8 @@ afterEach(() => vi.useRealTimers());
 
 /* ------------------------------------------------------------------------------------------------ phrases */
 describe('CAL-h — phrases du Planning', () => {
-  it('jours non lus, droits, échec : phrases exactes', () => {
+  it('jours non lus, échec : phrases exactes', () => {
     expect(m.DAYS_UNREAD).toBe('Les jours de travail ne se lisent pas depuis ce poste : rien n’est grisé.');
-    expect(m.PERSONS_DENIED).toBe('Avec vos droits sur ce projet, les jours non travaillés des responsables ne se lisent pas : les barres ne sont pas hachurées.');
     expect(m.PERSONS_FAILED).toBe('Les jours non travaillés des responsables n’ont pas pu être lus : les barres ne sont pas hachurées.');
   });
   it('phrase des jours : équipe, départ, projet', () => {
@@ -159,11 +158,10 @@ describe('CAL-h — use-plan-days : la lecture', () => {
     expect(log).toEqual([]);
     expect(r).toMatchObject({ team: null, persons: 'idle', response: null });
   });
-  it('relecture sur workcal.*, access* et toute écriture du projet ; pas sur l’écriture d’un autre projet', () => {
+  it('relecture sur workcal.* et toute écriture du projet ; pas sur l’écriture d’un autre projet', () => {
     const refresh = planRefresh('p1');
     expect(refresh([{ action: 'workcal.team_set', entityKind: 'workcal_team', projectId: null }] as never)).toBe(true);
     expect(refresh([{ action: 'workcal.person_set', entityKind: 'workcal_person', projectId: null }] as never)).toBe(true);
-    expect(refresh([{ action: 'access.role_changed', entityKind: 'access_role', projectId: null }] as never)).toBe(true);
     expect(refresh([{ action: 'items.update', entityKind: 'item', projectId: 'p1' }] as never)).toBe(true);
     expect(refresh([{ action: 'items.update', entityKind: 'item', projectId: 'p2' }] as never)).toBe(false);
   });
@@ -257,15 +255,6 @@ describe('CAL-h — rendu du Planning (lecture simulée)', () => {
   it('la phrase des jours est affichée à l’échelle « par jour »', () => {
     planState = state();
     expect(render(items)).toContain(m.daysSentence('team'));
-  });
-  it('droit refusé ou « selon l’élément » : aucune hachure, phrase des droits, colonnes de l’équipe gardées', () => {
-    planState = state({ persons: 'denied', response: null });
-    const html = render(items);
-    expect(html).toContain(m.PERSONS_DENIED);
-    expect(html).not.toContain('timeline-bar-off');
-    expect(html).toContain('timeline-off-band');
-    expect(html).toMatch(/data-day="2026-08-12"[^>]*data-off="day"/);
-    expect(bar(html, 'A-1')).not.toContain('jours de Claire');
   });
   it('échec : phrase d’échec, aucune hachure', () => {
     planState = state({ persons: 'failed', response: null });

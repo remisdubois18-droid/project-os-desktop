@@ -102,7 +102,7 @@ export function AssistantConversation({ projectId, typeKeys, items, project, met
     if (focusAnswer > 0) answerRef.current?.focus();
   }, [focusAnswer]);
   // Réponses gardées sur ce poste (aucune notice de changement : relues après chaque envoi).
-  const kept = useQuery(() => call('providers.answers', { projectId }).catch(() => []), [projectId], () => false);
+  const kept = useQuery(() => call('providers.answers', { projectId }), [projectId], () => false);
   // Données que le réglage de l'espace laisse partir en plus du minimum (relu à chaque aperçu).
   const dataClasses = useQuery(() => call('assistantSettings.dataClasses', undefined).catch(() => null), [projectId], () => false);
 
@@ -347,7 +347,11 @@ export function AssistantConversation({ projectId, typeKeys, items, project, met
 
       <details className="providers-details" data-kept-answers-block>
         <summary>Réponses gardées sur ce poste</summary>
-        <KeptAnswers projectId={projectId} answers={kept.data ?? []} reload={kept.reload} knownItemIds={knownItemIds} onOpenItem={onOpenItem} titleOf={titleOf} onAskAgain={(q) => setQuestion(q)} />
+        {kept.error && !kept.data ? (
+          <p className="small providers-error">Les réponses gardées n’ont pas pu être lues.</p>
+        ) : (
+          <KeptAnswers projectId={projectId} answers={kept.data ?? []} reload={kept.reload} knownItemIds={knownItemIds} onOpenItem={onOpenItem} titleOf={titleOf} onAskAgain={(q) => setQuestion(q)} />
+        )}
       </details>
     </section>
   );

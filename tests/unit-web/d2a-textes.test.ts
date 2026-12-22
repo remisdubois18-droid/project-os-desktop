@@ -72,7 +72,6 @@ describe('étiquettes : textes de l’écran', () => {
     expect(L.createAndAttach('A-3')).toBe('Créer et poser sur A-3');
     expect(L.LABEL_EDIT).toBe('Modifier');
     expect(L.LABEL_REMOVE).toBe('Retirer l’étiquette…');
-    expect(L.LABELS_LIMITED).toBe('Les étiquettes de ce projet ne vous sont pas montrées.');
   });
   it('pluriels par `plural` : « 1 carte », « 3 cartes »', () => {
     expect(L.removeAsk('Urgent', 1)).toContain('1 carte ');

@@ -1,8 +1,8 @@
 /**
  * Mandat D-288, passage des tranches atelier et atelier-exigence (attribué à atelier-exigence par la coordination) — l'écran de
- * la réunion offre « Proposer » aux panneaux (`MeetingPanelContext.propose`) seulement avec le droit `meetings.createProposal`,
+ * la réunion offre « Proposer » aux panneaux (`MeetingPanelContext.propose`) seulement
  * sur une réunion modifiable et si la méthode a un type proposable. Garde pure (`meetingProposeOffered`) essayée ici ; sa liaison
- * dans `MeetingContent` est lue dans le source (le rendu statique ne lit pas les droits) ; le parcours réel est l'e2e
+ * dans `MeetingContent` est lue dans le source ; le parcours réel est l'e2e
  * `mandat-atelier*.spec.ts`.
  */
 import { describe, expect, it, vi } from 'vitest';
@@ -18,15 +18,11 @@ const { meetingProposeOffered } = await import('../../src/renderer/features/meet
 const stripComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
 describe('passage — garde du geste « Proposer » offert aux panneaux de la réunion', () => {
-  const ok = { permission: 'yes', editable: true, def: cycleV_2_2_0 } as const;
+  const ok = { editable: true, def: cycleV_2_2_0 } as const;
 
-  it('droit, réunion modifiable, type proposable : offert', () => {
+  it('réunion modifiable, type proposable : offert', () => {
     expect(meetingProposeOffered(ok)).toBe(true);
     expect(meetingProposeOffered({ ...ok, def: methodeRecette() })).toBe(true);
-  });
-
-  it('droit refusé, partiel ou pas encore lu : rien', () => {
-    for (const permission of ['no', 'partial', undefined]) expect(meetingProposeOffered({ ...ok, permission }), String(permission)).toBe(false);
   });
 
   it('réunion non modifiable (annulée) : rien', () => {
@@ -41,7 +37,7 @@ describe('passage — garde du geste « Proposer » offert aux panneaux de la r�
 
   it('MeetingContent : `propose` remis aux panneaux par cette garde seulement ; fenêtre des réunions avec les natures de la source', () => {
     const code = stripComments(viewSource);
-    expect(code).toMatch(/const propose = meetingProposeOffered\(\{ permission: 'yes', editable: d\.editable\.content, def: ctx\.method\.definition \}\) \? setProposing : undefined;/);
+    expect(code).toMatch(/const propose = meetingProposeOffered\(\{ editable: d\.editable\.content, def: ctx\.method\.definition \}\) \? setProposing : undefined;/);
     expect(code).toContain('...(propose ? { propose } : {})');
     expect(code).toContain('origin={{ excerptLabel: proposing.excerptLabel, natures: proposing.natures }}');
   });

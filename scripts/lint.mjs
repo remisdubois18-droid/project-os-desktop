@@ -13,8 +13,8 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Avertissements tolérés le 2026-12-17 : 57 effets React aux dépendances incomplètes, à relire écran par écran. */
-export const PLAFOND_AVERTISSEMENTS = 57;
+/** Avertissements tolérés le 2026-12-17 : effets React aux dépendances incomplètes, à relire écran par écran. */
+export const PLAFOND_AVERTISSEMENTS = 56;
 
 const racine = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // Lancé par node, sans interpréteur de commandes : un dossier dont le chemin contient une espace (« projet OS test »)

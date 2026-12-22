@@ -20,7 +20,6 @@ import {
   fromTemplateEntriesFailed,
   fromTemplateFailed,
   fromTemplateHidden,
-  fromTemplateLabelsDenied,
   fromTemplateMissingLabels,
   fromTemplatePlaceFailed,
   TEMPLATE_ARCHIVE,
@@ -49,7 +48,7 @@ export interface KanbanTemplatesDialogProps {
   templates: BoardTemplateRecord[] | null;
   loading: boolean;
   failed: boolean;
-  /** Archiver et restaurer permis (droits acquis, projet actif) ; sinon la liste se lit seulement. */
+  /** Archiver et restaurer permis (projet actif) ; sinon la liste se lit seulement. */
   canManage: boolean;
   typeLabel: (typeKey: string) => string;
   onArchive: (t: BoardTemplateRecord) => Promise<void>;
@@ -168,7 +167,7 @@ export function KanbanTemplateLayer({ open, onClose, state, def, view, projectId
         templates={state.templates}
         loading={state.loading}
         failed={state.failed}
-        canManage={!locked && state.rights.manage}
+        canManage={!locked}
         typeLabel={typeLabel}
         onArchive={(t) => state.archive(t)}
         onRestore={(t) => state.restore(t)}
@@ -191,7 +190,6 @@ export function KanbanTemplateLayer({ open, onClose, state, def, view, projectId
         { typeKey: t.typeKey, fields: t.fields, labelNames: t.labelNames, entries: t.entries },
         title,
         { viewKey: view.key, columnId: info.first ? null : open.columnKey },
-        { readLabels: state.rights.readLabels, attachLabels: state.rights.attachLabels, addEntries: state.rights.addEntries, placeCard: state.rights.place },
       ),
       (res) => !!res.item && res.failures.every((f) => f.stage === 'place'),
     );
@@ -204,7 +202,6 @@ export function KanbanTemplateLayer({ open, onClose, state, def, view, projectId
     const place = r.failures.find((f) => f.stage === 'place');
     if (place) sentences.push(fromTemplatePlaceFailed(info.label, place.message));
     if (r.missingLabels.length > 0) sentences.push(fromTemplateMissingLabels(r.missingLabels));
-    if (r.labelsDenied) sentences.push(fromTemplateLabelsDenied);
     const labelsFailed = r.failures.find((f) => f.stage === 'labels');
     if (labelsFailed) sentences.push(fromTemplateFailed(labelsFailed.message));
     const entriesFailed = r.failures.find((f) => f.stage === 'entries');

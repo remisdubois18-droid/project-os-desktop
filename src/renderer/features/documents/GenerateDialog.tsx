@@ -11,10 +11,10 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { useRunner } from './common';
 import { focusFirstFault, GenerationFields, refusalSummary } from './GenerationFields';
 import { MOTS } from './mots-modeles';
 import { ReusePanel, useReusePlan, type ReuseMode } from './ReusePanel';
+import { useRunner } from '../../components/use-runner';
 
 /**
  * `restrictLists` (BAO-14 étape 4, facultatif) : restriction des listes envoyée telle quelle à `documents.generate` pour un

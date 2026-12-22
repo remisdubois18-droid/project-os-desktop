@@ -1,20 +1,20 @@
 /**
- * Boutons du Kanban pour l'écran (T11a, UC-16, UC-37) : lecture des boutons et des exécutions, droits (tous accordés sur le poste, D-428), aperçu, appui, annulation, gestion des boutons. Aucune règle ici : les suites pures sont
+ * Boutons du Kanban pour l'écran (T11a, UC-16, UC-37) : lecture des boutons et des exécutions, aperçu, appui, annulation, gestion des boutons. Aucune règle ici : les suites pures sont
  * `automation-run.ts` et `automation-undo.ts`. Rien ne se déclenche seul : chaque appui est un geste de la personne, sur ce poste.
  * État propre à chaque projet (L6) : tout est relu quand `projectId` ou `viewKey` change ; aucune valeur de l'ancien projet n'est gardée.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { AutomationState, ButtonRecord, RunRecord } from '../../../../core/contracts/api/automations';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import type { RepeatUnit } from '../../../../core/domain/automation-dates';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { newId } from '../../../../core/domain/ids';
-import { blockedSentence, needsPreview, STEP_RIGHT, type ButtonScope, type ButtonSpec, type DueDaysOf, type Plan } from '../../../../core/domain/automation-steps';
+import { needsPreview, type ButtonScope, type ButtonSpec, type DueDaysOf, type Plan } from '../../../../core/domain/automation-steps';
 import { call } from '../../../api/client';
 import { loadCalendarsFor } from '../../../api/workcal';
 import { useQuery } from '../../../api/hooks';
 import { readScreenScope } from './use-current-person';
-import { COLUMN_BUTTON_PARTIAL, dueDaysFrom, previewOf, readButtonContext, runButton, type ButtonContext, type ButtonRunResult, type RunCall, type RunRights } from './automation-run';
+import { dueDaysFrom, previewOf, readButtonContext, runButton, type ButtonContext, type ButtonRunResult, type RunCall } from './automation-run';
 import { undoRun, type UndoResult } from './automation-undo';
 import { undoDueRun } from './automation-due';
 import { wakeAfterPause } from './rules-due';
@@ -23,78 +23,23 @@ import { undoStatusInDialog } from '../status-repeat/status-repeat-dialog';
 /** Identifiant opaque de ce poste pour la durée de la session d'écran : sert à n'offrir « Reprendre » qu'à celui qui a démarré l'exécution. */
 export const STATION = newId();
 
-const NO_RIGHTS: RunRights = { place: false, setDone: false, labels: false, edit: false, archive: false, comment: false, create: false, press: false, restore: false, readLabels: false, readDone: false };
-
 interface Loaded {
-  list: boolean;
-  manage: boolean;
-  /** T11b : `automation.setDueRepeat` (régler l'échéance qui se répète d'une carte). */
-  dueSet: boolean;
-  rights: RunRights;
-  readTemplates: boolean;
-  /** Décision (f) de la relance 1 de 1b : le compte ne lit pas chaque élément du projet. */
-  partial: boolean;
   me: string;
   state: AutomationState | null;
-}
-
-/** Droits lus sans trace. Droit partiel = non : un bouton n'est jamais appliqué à moitié (le bouton est grisé avec sa phrase). */
-export async function readRights(projectId: string): Promise<{ list: boolean; manage: boolean; dueSet: boolean; rights: RunRights; readTemplates: boolean; /** EQUIPE-DROITS, relance 1 de 1b, décision (f) : le compte ne lit pas chaque élément du projet (un bouton de colonne ne s'applique pas). */ partial: boolean }> {
-  const methods = ['automation.list', 'automation.saveButton', 'board.placeCard', 'board.setDone', 'label.attach', 'label.detach', 'items.update', 'board.archiveCards', 'comment.add', 'items.create', 'automation.beginRun', 'automation.finishRun', 'automation.markUndone', 'board.restoreCards', 'label.get', 'board.getDone', 'board.getTemplates', 'automation.setDueRepeat'];
-  // V1 individuelle (D-313) : tout est permis sur ce poste.
-  void projectId;
-  void methods;
-  const ok = (_m: string): boolean => true;
-  return {
-    list: ok('automation.list'),
-    manage: ok('automation.saveButton'),
-    dueSet: ok('automation.setDueRepeat'),
-    readTemplates: ok('board.getTemplates'),
-    partial: false,
-    rights: {
-      place: ok('board.placeCard'),
-      setDone: ok('board.setDone'),
-      labels: ok('label.attach') && ok('label.detach'),
-      edit: ok('items.update'),
-      archive: ok('board.archiveCards'),
-      comment: ok('comment.add'),
-      create: ok('items.create') && ok('board.placeCard'),
-      press: ok('automation.beginRun') && ok('automation.finishRun') && ok('automation.markUndone'),
-      restore: ok('board.restoreCards'),
-      readLabels: ok('label.get'),
-      readDone: ok('board.getDone'),
-    },
-  };
 }
 
 /* ------------------------------------------------------------------------------------------------ Jours de travail (CAL-f) */
 
 /**
- * Lit les jours de travail pour compter une échéance, par le crochet unique. Un refus ou un
+ * Lit les jours de travail pour compter une échéance, par le crochet unique. Un
  * échec ne lève jamais : les jours sont « non lus » et l'échéance n'est pas posée, avec sa phrase.
  */
-export async function loadDueDays(me: string, today: string, projectId?: string): Promise<DueDaysOf> {
+export async function loadDueDays(today: string, projectId?: string): Promise<DueDaysOf> {
   try {
-    const calendars = await loadCalendarsFor(projectId);
-    return dueDaysFrom({ calendars, readsPeople: true, me }, today);
+    return dueDaysFrom(await loadCalendarsFor(projectId), today);
   } catch {
     return dueDaysFrom(null, today);
   }
-}
-
-/**
- * Phrase du bouton grisé (droits manquants), ou `null` : le bouton se presse. Même règle que l'aperçu (`planButtonRun`).
- * `partial` (EQUIPE-DROITS 1b-suite, 1b-R1-D3) : le compte ne lit pas chaque élément du projet — un bouton de colonne est grisé avec la
- * phrase de l'aperçu (`previewOf` garde sa garde : deux gardes, une condition).
- */
-export function blockedOf(spec: ButtonSpec, rights: RunRights, writable: boolean, partial = false): string | null {
-  if (!writable) return 'Ce projet ne se modifie pas : le bouton ne s’appuie pas.';
-  if (partial && spec.target.kind === 'column') return COLUMN_BUTTON_PARTIAL;
-  const missing = spec.steps.filter((s) => !rights[STEP_RIGHT[s.kind]]).map((s) => s.kind);
-  if (spec.target.kind === 'new' && !rights.create) missing.push('move');
-  if (missing.length > 0) return blockedSentence(missing);
-  if (!rights.press) return 'Votre compte ne peut pas utiliser ce bouton.';
-  return null;
 }
 
 export interface PreviewState {
@@ -108,17 +53,11 @@ export interface PreviewState {
 
 export interface AutomationsUi {
   ready: boolean;
-  /** Le compte ne lit pas les boutons : ni section, ni entrée (une fois, sans refus inscrit). */
+  /** Copie partielle, ou carte sans bouton possible : ni section, ni entrée. */
   hidden: boolean;
   state: AutomationState | null;
-  rights: RunRights;
-  manage: boolean;
-  /** Le compte peut régler l'échéance qui se répète d'une carte (T11b). */
-  dueSet: boolean;
   /** Projet modifiable (actif, pas une copie) : sinon les boutons se lisent seulement. */
   writable: boolean;
-  /** Le compte ne lit pas chaque élément du projet (décision (f)) : un bouton de colonne est grisé (`blockedOf`). */
-  partial: boolean;
   me: string;
   /** Identifiant opaque de ce poste (session d'écran). */
   station: string;
@@ -133,14 +72,13 @@ export interface AutomationsUi {
   save: (a: { id?: string; scope: ButtonScope; title: string; spec: ButtonSpec }) => Promise<void>;
   setAside: (id: string, aside: boolean) => Promise<void>;
   setPaused: (buttonId: string | null, paused: boolean) => Promise<void>;
-  /** T11b : règle de l'échéance qui se répète d'une carte (valeur absolue ; `null` : la mettre de côté). */
   /** T11c : créer ou modifier une carte qui se répète (valeurs absolues) ; mettre de côté ou remettre en service. */
   saveRepeat: (r: { id?: string; templateId: string; column: string; unit: RepeatUnit; every: number; firstOn: string; dueOffset: number | null; paused?: boolean; modeChangeOn?: string }) => Promise<void>;
   setRepeatAside: (id: string, aside: boolean) => Promise<void>;
   /** Titre du modèle de carte d'une répétition (vide si le modèle n'est pas lisible) et nom d'une colonne (pour dire la répétition). */
   templateTitle: (id: string) => string;
   columnLabel: (id: string) => string | null;
-  /** `modeChange` : marque du geste « Changer la façon de compter… » (CAL-l) ; absent, opération ordinaire. */
+  /** T11b : règle de l'échéance qui se répète d'une carte (valeur absolue ; `null` : la mettre de côté). `modeChange` : marque du geste « Changer la façon de compter… » (CAL-l) ; absent, opération ordinaire. */
   setDueRepeat: (itemId: string, rule: { unit: RepeatUnit; every: number; anchorDay: number } | null, paused?: boolean, modeChange?: true) => Promise<void>;
   /** Colonnes et modèles du tableau, pour l'éditeur. */
   board: () => Promise<ButtonContext>;
@@ -152,62 +90,55 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
   const { projectId, viewKey, def, skip, writable } = a;
   const q = useQuery<Loaded>(
     async () => {
-      const empty: Loaded = { list: false, manage: false, dueSet: false, rights: NO_RIGHTS, readTemplates: false, partial: false, me: '', state: null };
-      if (skip) return empty;
-      const r = await readRights(projectId);
-      if (!r.list) return { ...empty, ...r, state: null };
+      if (skip) return { me: '', state: null };
       const [state, scope] = await Promise.all([call('automation.list', { projectId }), readScreenScope()]);
-      return { ...r, me: scope.me ?? '', state };
+      return { me: scope.me ?? '', state };
     },
     [projectId, viewKey, skip],
-    (notices) => notices.some((n) => (n.entityKind === 'board' && n.projectId === projectId) || n.entityKind.startsWith('access') || (n.entityKind === 'project' && n.entityId === projectId)),
+    (notices) => notices.some((n) => (n.entityKind === 'board' && n.projectId === projectId) || (n.entityKind === 'project' && n.entityId === projectId)),
   );
   const [dead, setDead] = useState(false);
   useEffect(() => setDead(false), [projectId]);
   const d = q.data;
-  const read = useMemo(() => ({ labels: d?.rights.readLabels ?? false, done: d?.rights.readDone ?? false, templates: d?.readTemplates ?? false }), [d]);
-  const rights = d?.rights ?? NO_RIGHTS;
   const me = d?.me ?? '';
   const today = useCallback(() => toIsoDate(new Date()), []);
-  const partial = d?.partial ?? false;
-  const board = useCallback(() => readButtonContext(callAny, { projectId, viewKey, def, me, read, partial }), [projectId, viewKey, def, me, read, partial]);
+  const board = useCallback(() => readButtonContext(callAny, { projectId, viewKey, def, me }), [projectId, viewKey, def, me]);
   // Aperçu et appui : le tableau avec les jours de travail (lus seulement si le bouton pose une échéance en jours de travail).
   const boardWithDays = useCallback(
     async (spec: ButtonSpec) => {
       const ctx = await board();
-      if (spec.steps.some((st) => st.kind === 'due' && st.days !== null)) ctx.dueDays = await loadDueDays(me, toIsoDate(new Date()), projectId);
+      if (spec.steps.some((st) => st.kind === 'due' && st.days !== null)) ctx.dueDays = await loadDueDays(toIsoDate(new Date()), projectId);
       return ctx;
     },
-    [board, me, projectId],
+    [board, projectId],
   );
-  const effective: RunRights = useMemo(() => (writable ? rights : NO_RIGHTS), [rights, writable]);
 
   const preview = useCallback(
     async (button: ButtonRecord, pressedId: string | null): Promise<PreviewState | null> => {
       if (!button.spec) return null;
       const ctx = await boardWithDays(button.spec);
-      const plan = previewOf(ctx, button.spec, pressedId, effective, today());
+      const plan = previewOf(ctx, button.spec, pressedId, today());
       return { button, spec: button.spec, pressedId, plan, ask: needsPreview(button.spec) };
     },
-    [boardWithDays, effective, today],
+    [boardWithDays, today],
   );
   const press = useCallback(
     async (button: ButtonRecord, spec: ButtonSpec, pressedId: string | null) => {
       const ctx = await boardWithDays(spec);
-      const result = await runButton(callAny, ctx, { buttonId: button.id, scope: button.scope, spec, pressedId, today: today(), station: STATION, pressId: newId(), rights: effective });
+      const result = await runButton(callAny, ctx, { buttonId: button.id, scope: button.scope, spec, pressedId, today: today(), station: STATION, pressId: newId() });
       q.reload();
       return result;
     },
-    [boardWithDays, effective, today, q],
+    [boardWithDays, today, q],
   );
   const resume = useCallback(
     async (button: ButtonRecord, spec: ButtonSpec, run: RunRecord) => {
       const ctx = await boardWithDays(spec);
-      const result = await runButton(callAny, ctx, { buttonId: button.id, scope: button.scope, spec, pressedId: run.cardId, today: today(), station: STATION, pressId: run.occurrenceOn, rights: effective, resume: run });
+      const result = await runButton(callAny, ctx, { buttonId: button.id, scope: button.scope, spec, pressedId: run.cardId, today: today(), station: STATION, pressId: run.occurrenceOn, resume: run });
       q.reload();
       return result;
     },
-    [boardWithDays, effective, today, q],
+    [boardWithDays, today, q],
   );
   const leave = useCallback(
     async (run: RunRecord) => {
@@ -222,12 +153,12 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
       // T11b : l'avance d'une échéance qui se répète s'annule par sa propre suite (refusée sans rien écrire si une occurrence plus récente existe).
       // BAO-18 : sur une action à statuts, l'annulation de la fiche (action suivante à la corbeille, jamais archivée) ; sinon celle de T11b ou de T11a.
       const out = (await undoStatusInDialog({ projectId, def, items: ctx.items, run })) ?? (run.sourceKind === 'due'
-        ? await undoDueRun(callAny, { ctx, run, state: await call('automation.list', { projectId }), rights: effective, read })
-        : await undoRun(callAny, { ctx, runId: run.id, effects: run.effects ?? { cards: [] }, rights: effective, read }));
+        ? await undoDueRun(callAny, { ctx, run, state: await call('automation.list', { projectId }) })
+        : await undoRun(callAny, { ctx, runId: run.id, effects: run.effects ?? { cards: [] } }));
       q.reload();
       return out;
     },
-    [board, effective, read, q, projectId, def],
+    [board, q, projectId, def],
   );
   const save = useCallback(
     async (x: { id?: string; scope: ButtonScope; title: string; spec: ButtonSpec }) => {
@@ -283,13 +214,9 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
   }, [skip, hasRepeats, board, d?.state]);
   return {
     ready: d !== undefined && !dead,
-    hidden: skip || (d !== undefined && !d.list),
+    hidden: skip,
     state: d?.state ?? null,
-    rights: effective,
-    manage: writable && (d?.manage ?? false),
-    dueSet: writable && (d?.dueSet ?? false),
     writable,
-    partial,
     me,
     station: STATION,
     today,

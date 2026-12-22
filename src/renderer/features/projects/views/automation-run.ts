@@ -3,7 +3,7 @@
  * `call` injecté (un essai d'intégration la rejoue contre le vrai module ; aucune méthode côté serveur n'enchaîne les gestes : T5 a décidé la
  * même chose pour la copie). Modèle : `card-copy-run.ts`.
  *
- * Ordre fixe : (a) lire le tableau (sans trace, droits **déjà lus**) ; (b) calculer l'aperçu (`planButtonRun`) ; (c) `automation.beginRun`
+ * Ordre fixe : (a) lire le tableau ; (b) calculer l'aperçu (`planButtonRun`) ; (c) `automation.beginRun`
  * (ligne « réclamée » : un plantage laisse une ligne « démarrée », jamais une exécution silencieuse) ; (d) chaque geste par la méthode
  * existante, carte par carte, l'écriture dite « par la personne » (aucun événement n'est publié : `call` direct, pas de `card.done`) ;
  * (e) `automation.finishRun` avec les valeurs d'avant. Ne lève jamais : tout échec est dans `failures`. S'arrête au premier refus de
@@ -24,7 +24,6 @@ import {
   dueCountedNote,
   dueInWorkdays,
   dueNonWorkdayNote,
-  dueUnreadFor,
   dueUnsetNote,
   effectsFit,
   planButtonRun,
@@ -45,23 +44,15 @@ import { dueKeyOf } from '../../../../core/domain/automation-dates';
 import { DEPARTURE_DAYS } from '../../../../core/domain/workday-words';
 import { templateAssigneeOf } from '../../../../core/domain/automation-repeat';
 import { findType } from '../../../../core/domain/method-model';
-import { calendarFor, normalizeName, sameName, type ResolvedCalendar, type WorkcalCalendars } from '../../../../core/domain/workcal-resolve';
+import { calendarFor, normalizeName, type ResolvedCalendar, type WorkcalCalendars } from '../../../../core/domain/workcal-resolve';
 import { runTemplateCard, type CopyCall } from './card-copy-run';
 
 export type RunCall = CopyCall;
 
-/** Droits **déjà lus** sans trace : la suite n'appelle jamais une méthode qu'ils refusent. `partial` compte pour « non » (bouton grisé). */
-export interface RunRights extends PlanRights {
-  /** `automation.beginRun`, `finishRun` et `markUndone`. */
-  press: boolean;
-  /** `board.restoreCards` (annuler un archivage). */
-  restore: boolean;
-  /** Lectures utiles : sans elles l'aperçu ne les affirme pas. */
-  readLabels: boolean;
-  readDone: boolean;
-}
+/** L'aperçu du noyau demande encore quels gestes sont permis : tous le sont. */
+const ALL_STEPS: PlanRights = { place: true, setDone: true, labels: true, edit: true, archive: true, comment: true, create: true };
 
-/** État du tableau lu une fois (sans trace) : tout ce que l'aperçu, l'exécution et l'annulation savent des cartes. */
+/** État du tableau lu une fois : tout ce que l'aperçu, l'exécution et l'annulation savent des cartes. */
 export interface ButtonContext {
   projectId: string;
   viewKey: string;
@@ -82,16 +73,7 @@ export interface ButtonContext {
    * geste « dans N jours de travail » n'est pas posée et la phrase le dit.
    */
   dueDays?: DueDaysOf;
-  /**
-   * Le compte ne lit pas chaque élément du projet (EQUIPE-DROITS, relance 1 de 1b, décision (f)) : `items` ne porte alors que les cartes lues, et
-   * un bouton de colonne ne s'applique pas (`COLUMN_BUTTON_PARTIAL`). Dit par l'écran, qui a **déjà lu** les droits sans trace (`readRights` de
-   * `use-automations.ts`, prédicat unique `wholeProjectReadable`) : la suite n'ajoute aucun appel. Absent ou faux : lu en entier.
-   */
-  partial?: boolean;
 }
-
-/** Phrase d'un bouton de colonne pour un compte qui ne lit pas chaque élément du projet (décision (f)) : rien n'est touché. */
-export const COLUMN_BUTTON_PARTIAL = 'Votre compte ne lit pas chaque élément de ce projet : ce bouton de colonne ne s’applique pas (il ne toucherait que les cartes que vous lisez).';
 
 export interface RunFailure {
   ref: string;
@@ -101,7 +83,7 @@ export interface RunFailure {
 }
 
 export interface ButtonRunResult {
-  /** `false` : rien n'a été écrit (réclamation refusée, droit manquant). */
+  /** `false` : rien n'a été écrit (réclamation refusée, rien à faire). */
   started: boolean;
   run: RunRecord | null;
   status: 'done' | 'partial' | null;
@@ -123,14 +105,6 @@ export const LENT_REASON = 'lent_confirmation_required';
 
 /* ------------------------------------------------------------------------------------------------ Jours de travail (CAL-f) : choix, sans lecture */
 
-/** Ce que l'écran a lu des jours de travail : les calendriers, si ce compte lit les jours de toutes les personnes, et son propre nom. */
-export interface DueDaysRead {
-  calendars: WorkcalCalendars;
-  /** Droit `workcal.people` : sans lui, ce compte ne lit que ses propres jours (D-136 Q2). */
-  readsPeople: boolean;
-  me: string;
-}
-
 /** Libellé de l'origine des jours comptés (GANTT-LIENS, règle CH-12 : une seule formulation, aussi employée par le Gantt, `gantt-row-days.ts`). */
 export const originWords = (origin: ResolvedCalendar['origin'], person: string | null): string =>
   origin === 'person' ? `jours de ${person ?? ''}` : origin === 'project' ? 'jours du projet' : origin === 'default' ? DEPARTURE_DAYS : 'jours de l’équipe';
@@ -138,21 +112,19 @@ const originOf = (r: ResolvedCalendar): string => originWords(r.origin, r.person
 
 /**
  * Jours à compter pour une personne (Q1 : la personne nommée responsable, sinon l'équipe ; chaque jour compté prend le rythme en vigueur ce jour-là, CAL-r). **L'écran ne devine
- * jamais** (PD-4) : jours non lus (`read` nul), ou carte d'une autre personne pour un compte qui ne lit pas les jours de tout l'espace → `{ ok: false, why }`, et l'échéance n'est pas
- * posée. Un compte limité compte avec ses propres jours (ligne à son compte, ou son nom) et, sans personne nommée, avec ceux de l'équipe, que tout compte lit.
+ * jamais** (PD-4) : jours non lus (`calendars` nul) → `{ ok: false, why }`, et l'échéance n'est pas posée.
  */
-export function dueDaysFrom(read: DueDaysRead | null, today: string): DueDaysOf {
+export function dueDaysFrom(calendars: WorkcalCalendars | null, today: string): DueDaysOf {
   const memo = new Map<string, DueDaysResult>();
   return (who) => {
     const name = normalizeName(who);
     const known = memo.get(name);
     if (known) return known;
     let result: DueDaysResult;
-    if (!read) result = { ok: false, why: DUE_DAYS_UNREAD };
-    else if (name !== '' && !read.readsPeople && !sameName(name, read.me) && !read.calendars.people.some((p) => sameName(p.name, name))) result = { ok: false, why: dueUnreadFor(name) };
+    if (!calendars) result = { ok: false, why: DUE_DAYS_UNREAD };
     else {
       try {
-        const r = calendarFor(name === '' ? null : name, read.calendars, { asOf: today });
+        const r = calendarFor(name === '' ? null : name, calendars, { asOf: today });
         result = { ok: true, calendar: r.calendar, origin: originOf(r) };
       } catch {
         result = { ok: false, why: DUE_DAYS_UNREAD };
@@ -166,16 +138,16 @@ export function dueDaysFrom(read: DueDaysRead | null, today: string): DueDaysOf 
 
 /* ------------------------------------------------------------------------------------------------ Lecture du tableau */
 
-/** Lit le tableau pour un bouton. `read` : lectures permises (sans elles, l'état reste vide et l'aperçu ne l'affirme pas). */
-export async function readButtonContext(call: RunCall, a: { projectId: string; viewKey: string; def: MethodDefinition; me: string; read: { labels: boolean; done: boolean; templates: boolean }; dueDays?: DueDaysOf; /** Décision (f) : le compte ne lit pas chaque élément du projet (droits déjà lus par l'écran). */ partial?: boolean }): Promise<ButtonContext> {
+/** Lit le tableau pour un bouton. `withoutTemplates` : la suite ne crée rien d'un modèle, les modèles ne sont pas lus. */
+export async function readButtonContext(call: RunCall, a: { projectId: string; viewKey: string; def: MethodDefinition; me: string; withoutTemplates?: boolean; dueDays?: DueDaysOf }): Promise<ButtonContext> {
   const board = (await call('board.get', { projectId: a.projectId, viewKey: a.viewKey })) as BoardState;
   const archive = (await call('board.getArchive', { projectId: a.projectId, viewKey: a.viewKey })) as BoardArchiveState;
   const sorted = [...board.columns].sort(compareFreeColumns);
   const archivedCols = new Set(archive.columns.map((c) => c.columnId));
   const items = (await call('items.list', { projectId: a.projectId })) as Item[];
-  const done = a.read.done ? ((await call('board.getDone', { projectId: a.projectId })) as { done: { itemId: string }[] }).done.map((d) => d.itemId) : [];
-  const labelState = a.read.labels ? ((await call('label.get', { projectId: a.projectId })) as LabelState) : { labels: [], assignments: [] };
-  const templates = a.read.templates ? ((await call('board.getTemplates', { projectId: a.projectId })) as BoardTemplatesState).templates : [];
+  const done = ((await call('board.getDone', { projectId: a.projectId })) as { done: { itemId: string }[] }).done.map((d) => d.itemId);
+  const labelState = (await call('label.get', { projectId: a.projectId })) as LabelState;
+  const templates = a.withoutTemplates ? [] : ((await call('board.getTemplates', { projectId: a.projectId })) as BoardTemplatesState).templates;
   return {
     projectId: a.projectId,
     viewKey: a.viewKey,
@@ -191,8 +163,6 @@ export async function readButtonContext(call: RunCall, a: { projectId: string; v
     assignments: labelState.assignments.map((x) => ({ itemId: x.itemId, labelId: x.labelId })),
     templates: templates.map((t) => ({ id: t.id, typeKey: t.typeKey, title: t.title, usable: t.usable, archivedAt: t.archivedAt, fields: t.fields, labelNames: t.labelNames, entries: t.entries })),
     ...(a.dueDays ? { dueDays: a.dueDays } : {}),
-    // Décision (f) : `items` ne porte que les cartes lues ; l'écran dit (droits déjà lus sans trace, `readRights`) si le compte ne lit pas chaque élément.
-    ...(a.partial ? { partial: true } : {}),
   };
 }
 
@@ -272,10 +242,8 @@ export function targetCards(ctx: ButtonContext, spec: ButtonSpec, pressedId: str
 }
 
 /** Aperçu d'un bouton sur l'état lu. */
-export function previewOf(ctx: ButtonContext, spec: ButtonSpec, pressedId: string | null, rights: RunRights, today: string): Plan {
-  // Décision (f) : un bouton de colonne vise « toutes » les cartes d'une colonne ; un lecteur partiel n'en connaît qu'une partie — bloqué, avec sa phrase.
-  if (spec.target.kind === 'column' && ctx.partial) return { willDo: [], notTouched: [], overflow: 0, blocked: COLUMN_BUTTON_PARTIAL, archives: spec.steps.some((s) => s.kind === 'archive'), creates: 0 };
-  return planButtonRun(spec, targetCards(ctx, spec, pressedId), planState(ctx), rights, today);
+export function previewOf(ctx: ButtonContext, spec: ButtonSpec, pressedId: string | null, today: string): Plan {
+  return planButtonRun(spec, targetCards(ctx, spec, pressedId), planState(ctx), ALL_STEPS, today);
 }
 
 /* ------------------------------------------------------------------------------------------------ Gestes */
@@ -373,18 +341,10 @@ async function applyStep(call: RunCall, ctx: ButtonContext, item: Item, step: St
 export async function runButton(
   call: RunCall,
   ctx: ButtonContext,
-  a: { buttonId: string; scope: 'card' | 'board'; spec: ButtonSpec; pressedId: string | null; today: string; station: string; pressId: string; rights: RunRights; /** Reprise d'une ligne « interrompue » de la même personne et du même poste : pas de nouvelle réclamation. */ resume?: RunRecord | undefined },
+  a: { buttonId: string; scope: 'card' | 'board'; spec: ButtonSpec; pressedId: string | null; today: string; station: string; pressId: string; /** Reprise d'une ligne « interrompue » de la même personne et du même poste : pas de nouvelle réclamation. */ resume?: RunRecord | undefined },
 ): Promise<ButtonRunResult> {
   const result: ButtonRunResult = { started: false, run: null, status: null, effects: { cards: [] }, failures: [], refusal: null, touched: 0, created: 0 };
-  const plan = previewOf(ctx, a.spec, a.pressedId, a.rights, a.today);
-  if (plan.blocked !== null) {
-    result.refusal = plan.blocked;
-    return result;
-  }
-  if (!a.rights.press) {
-    result.refusal = 'Votre compte ne peut pas utiliser ce bouton.';
-    return result;
-  }
+  const plan = previewOf(ctx, a.spec, a.pressedId, a.today);
   if (plan.willDo.length === 0) {
     result.refusal = plan.notTouched[0] ? `Rien à faire : ${plan.notTouched[0].why}.` : 'Rien à faire : aucune carte n’est visée.';
     return result;
@@ -428,7 +388,6 @@ export async function runButton(
         { typeKey: t.typeKey, fields: t.fields, labelNames: t.labelNames, entries: t.entries },
         t.title,
         { viewKey: ctx.viewKey, columnId: first ? null : a.spec.target.column },
-        { readLabels: a.rights.readLabels, attachLabels: a.rights.labels, addEntries: a.rights.comment, placeCard: a.rights.place },
       );
       if (!r.item) {
         const f = r.failures[0];

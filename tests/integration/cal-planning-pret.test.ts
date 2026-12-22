@@ -85,7 +85,7 @@ describe('Reprise H1 : chez Marie, `planning.workdays` compte un projet empruntÃ
     expect(workdayGap(header.calendar, '2031-03-11', '2031-03-12')).toBe(1);
     expect(workdayGap(header.calendar, '2031-03-10', '2031-03-14')).toBe(3);
     // F3 : les jours de Claire sont ceux du projet, les mÃªmes que sur sa barre.
-    const due = dueDaysFrom({ calendars, readsPeople: true, me: 'Marie' }, '2031-03-10');
+    const due = dueDaysFrom(calendars, '2031-03-10');
     const claire = due('Claire');
     expect(claire).toMatchObject({ ok: true, origin: 'jours du projet' });
     if (claire.ok) expect(WEEK.filter((d) => !isWorkday(claire.calendar, d))).toEqual(offOf('Claire'));

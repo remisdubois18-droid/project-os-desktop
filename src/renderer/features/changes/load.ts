@@ -1,27 +1,25 @@
 /**
- * Lectures de l'onglet « Changements » (BAO-15), par `call` (poste seul, sans droits en V1 : D-313).
- * Aucune méthode d'API nouvelle : `links.list` existe.
+ * Lectures de l'onglet « Changements » (BAO-15), par `call`. Aucune méthode d'API nouvelle : `links.list` existe.
  */
 import type { BaselineComparison, Link } from '../../../core/contracts/entities';
 import { call } from '../../api/client';
+import type { QueryState } from '../../api/hooks';
 
 /** Genre du lien « la demande concerne cet élément » (de la demande vers l'élément). */
 export const AFFECTS_LINK = 'changes.affects';
 /** Genre du lien « le report de la demande a repoussé cet élément » (de la demande vers l'élément ; étape 3). */
 export const REPORTED_LINK = 'changes.reported';
 
-/** Liens « concerne » du projet ; `null` sans le droit de les lire. */
-export function loadAffectsLinks(projectId: string): Promise<Link[] | null> {
+/** Lecture en échec sans donnée plus ancienne : l'écran le dit au lieu d'attendre ou de montrer une liste vide. */
+export const readFailed = (q: Pick<QueryState<unknown>, 'data' | 'error'>): boolean => q.error !== null && q.data === undefined;
+
+/** Liens « concerne » du projet. */
+export function loadAffectsLinks(projectId: string): Promise<Link[]> {
   return call('links.list', { projectId, kind: AFFECTS_LINK });
 }
 
-/** Droits des gestes de l'onglet : tout permis en V1 (D-428). */
-export async function loadChangeRights(_projectId: string): Promise<{ link: boolean; unlink: boolean }> {
-  return { link: true, unlink: true };
-}
-
-/** Liens « reporté » du projet (trace du report au planning) ; `null` sans le droit de les lire. */
-export function loadReportedLinks(projectId: string): Promise<Link[] | null> {
+/** Liens « reporté » du projet (trace du report au planning). */
+export function loadReportedLinks(projectId: string): Promise<Link[]> {
   return call('links.list', { projectId, kind: REPORTED_LINK });
 }
 
@@ -37,36 +35,20 @@ export const REALLOCATED_LINK = 'changes.reallocated';
 export const REALLOCATED_TO_LINK = 'changes.reallocated_to';
 export const SAVING_LINK_KINDS = [RELEASED_LINK, RELEASED_PLANNED_LINK, REALLOCATED_LINK, REALLOCATED_TO_LINK] as const;
 
-/** Traces des effets d'économie du projet (les quatre genres) ; `null` sans le droit de les lire (rien n'est appelé, aucun refus inscrit). */
-export async function loadSavingLinks(projectId: string): Promise<Link[] | null> {
-  const lists = await Promise.all(SAVING_LINK_KINDS.map((kind) => call('links.list', { projectId, kind })));
-  if (lists.some((l) => l === null)) return null;
-  return lists.flatMap((l) => l ?? []);
+/** Traces des effets d'économie du projet (les quatre genres). */
+export async function loadSavingLinks(projectId: string): Promise<Link[]> {
+  return (await Promise.all(SAVING_LINK_KINDS.map((kind) => call('links.list', { projectId, kind })))).flat();
 }
 
-/** Dépendances du projet (comme le Gantt) ; `null` sans le droit de les lire. */
-export function loadDependencyLinks(projectId: string): Promise<Link[] | null> {
+/** Dépendances du projet (comme le Gantt). */
+export function loadDependencyLinks(projectId: string): Promise<Link[]> {
   return call('links.list', { projectId, kind: 'depends_on', includeIncoming: true });
 }
 
-/**
- * Droits du report au planning, lus sans trace : le bouton n'existe que si `items.update` **et** `links.create` sont permis ; `unlink` (`links.delete`)
- * sert à « Annuler » (retirer la trace).
- */
-export async function loadReportRights(_projectId: string): Promise<{ report: boolean; unlink: boolean }> {
-  return { report: true, unlink: true };
-}
-
-/**
- * Mandat D-288, tranche x-d (EXT-D5) : comparaison avec la **première** référence du projet (numéro le plus petit : montants initiaux), lue avec le
- * droit lu sans trace. `no_right` : sans `baselines.list` ou `baselines.compare` (rien n'est appelé) ; `none` : aucune référence. Le budget de la
- * comparaison est déjà retiré par le serveur pour un compte qui ne lit pas tout le budget (`budget: null`).
- */
-export async function loadInitialComparison(projectId: string): Promise<{ status: 'no_right' } | { status: 'none' } | { status: 'ok'; comparison: BaselineComparison }> {
+/** Comparaison avec la **première** référence du projet (numéro le plus petit : montants initiaux) ; `none` : aucune référence. */
+export async function loadInitialComparison(projectId: string): Promise<{ status: 'none' } | { status: 'ok'; comparison: BaselineComparison }> {
   const list = await call('baselines.list', { projectId });
-  if (list === null) return { status: 'no_right' };
   if (list.length === 0) return { status: 'none' };
   const first = list.reduce((a, b) => (b.number < a.number ? b : a));
-  const comparison = await call('baselines.compare', { projectId, baselineId: first.id });
-  return comparison === null ? { status: 'no_right' } : { status: 'ok', comparison };
+  return { status: 'ok', comparison: await call('baselines.compare', { projectId, baselineId: first.id }) };
 }

@@ -7,13 +7,14 @@
  * La clé n'est créée qu'**au premier geste qui signe** (jamais au lancement, jamais en lisant) ; elle n'est que dans le coffre
  * (vue `projectfile/…`), jamais dans l'espace, une sauvegarde, un export, un journal ni un message.
  */
-import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify, type KeyObject } from 'node:crypto';
+import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify, type KeyObject } from 'node:crypto';
 import { PosError } from '../../../core/contracts/errors';
 import type { ProjectFileHeader } from '../../../core/contracts/project-file';
 import { PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
 import { PLACEHOLDER_SIGNATURE_MEMBER, PROJECT_SIGNATURE_ALGORITHM, PROJECT_SIGNATURE_VERSION, type SignatureMember } from '../../../core/contracts/project-signature';
 import { parseSignatureMember, signedMessage, type SignatureEvidence } from '../../../core/domain/project-signature';
 import type { SecretStore } from '../../app/secrets';
+import { sha256 } from '../../util/hash';
 
 /** Clé du sceau dans la vue du module (`projectfile/…`). */
 export const SIGNING_KEY = 'projectfile/signing-key';
@@ -29,7 +30,7 @@ export interface OwnSigner {
 /** Ce que le coffre dit du sceau de ce poste, sans jamais en créer un. */
 export type OwnSignerState = { state: 'ready'; signer: OwnSigner } | { state: 'none' } | { state: 'locked' } | { state: 'unavailable' };
 
-export const fingerprintOf = (spkiDer: Uint8Array): string => createHash('sha256').update(spkiDer).digest('hex');
+export const fingerprintOf = (spkiDer: Uint8Array): string => sha256(spkiDer);
 
 const isLocked = (e: unknown): boolean => PosError.is(e) && (e.details as { vaultLocked?: unknown } | undefined)?.vaultLocked === true;
 

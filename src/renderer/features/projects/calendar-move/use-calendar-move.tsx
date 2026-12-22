@@ -8,8 +8,7 @@
  *   l'ancienne valeur que si la date porte encore ce qui a été écrit).
  * - Successeurs : jamais d'eux-mêmes (question 2). Si des liens ne sont plus respectés, la phrase le dit et « Repousser les suivantes » les repousse par
  *   le plan de GANTT-LIENS (`successorWrites`, `planSuccessorShift`) ; le geste et les suivantes s'annulent alors en **un seul** « Annuler ».
- * - Droit de déplacer : copie ou projet non modifiable : aucun ; sinon toujours acquis (V1 sans comptes ni droits, D-313).
- *   Sans droit : pas de glisser, pas de raccourci (Alt + flèche dit la phrase), une phrase sous la grille.
+ * - Copie ou projet non modifiable : pas de glisser, pas de raccourci (Alt + flèche dit la phrase), une phrase sous la grille.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactElement } from 'react';
 import type { ChangeNotice, Item } from '../../../../core/contracts/entities';
@@ -25,10 +24,9 @@ import { shiftDays } from '../gantt/gantt-dates';
 import * as G from '../gantt/gantt-messages';
 import { buildGanttModel } from '../gantt/gantt-model';
 import { rowDaysOf, type RowDays } from '../gantt/gantt-row-days';
-import { accessChanged, dueDaysRefresh, successorWrites, type ShiftContext } from '../gantt/gantt-shift';
+import { dueDaysRefresh, successorWrites, workspaceChanged, type ShiftContext } from '../gantt/gantt-shift';
 import { undoChange, writeDates, writeShift, type Atomic, type DatesUndo, type GanttCall, type GanttUndo } from '../gantt/gantt-write';
 import { loadDueDays } from '../views/use-automations';
-import { readScreenScope } from '../views/use-current-person';
 import { loadTeamCalendar, planRefresh } from '../views/use-plan-days';
 import { keyDelta, planCalendarMove, shownDateKey, spanAfterMove, successorsReport } from './calendar-move-plan';
 import * as M from './calendar-move-messages';
@@ -68,22 +66,21 @@ export function useCalendarMove(ctx: ProjectContext): CalendarMove {
   const projectId = ctx.project.id;
   const copy = isCopy(ctx.project);
   const writable = projectWritable(ctx.project);
-  // Copie ou projet non modifiable : jamais de geste (seules gardes en V1, sans comptes ni droits, D-428).
+  // Copie ou projet non modifiable : jamais de geste.
   const can = !copy && writable;
-  const refusal = copy || !writable ? M.readOnlySentence(copy, writable) : null;
+  const refusal = can ? null : M.readOnlySentence(copy);
 
   // Lectures des jours et des liens : seulement si le geste est offert (aucune lecture inutile).
   const team = useQuery(() => (can ? loadTeamCalendar(projectId) : Promise.resolve(null)), [projectId, can], planRefresh(projectId));
   const dueDays = useQuery(
     async () => {
       if (!can) return null;
-      const scope = await readScreenScope();
-      return { of: await loadDueDays(scope.me ?? '', toIsoDate(new Date()), projectId) };
+      return { of: await loadDueDays(toIsoDate(new Date()), projectId) };
     },
     [projectId, can],
     dueDaysRefresh(projectId),
   );
-  const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId) || accessChanged(n);
+  const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId) || workspaceChanged(n);
   const links = useQuery(
     () => (can ? call('links.list', { projectId, kind: 'depends_on', includeIncoming: true }) : Promise.resolve(null)),
     [projectId, can],

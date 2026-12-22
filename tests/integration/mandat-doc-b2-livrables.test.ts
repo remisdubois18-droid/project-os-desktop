@@ -29,7 +29,7 @@ let app: BackendApp;
 let projectId: string;
 
 const stepCall = ((m: string, p: unknown) => app.call(m as never, p as never)) as StepCall;
-const run = (libraryKey: string, writeRefusal?: string | null) => createDeliverable(stepCall, { libraryKey, def: services_2_2_0, docTypeKey: 'document', writeRefusal: writeRefusal ?? null });
+const run = (libraryKey: string) => createDeliverable(stepCall, { libraryKey, def: services_2_2_0, docTypeKey: 'document' });
 const count = (table: string) => app.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`)!.n;
 const text = async (documentId: string) => (await app.call('documents.previewFile', { documentId })).paragraphs.join('\n');
 
@@ -120,7 +120,7 @@ describe('Doc-B2 — panne : donnée manquante, copie d’un autre usage, droits
     const def: MethodDefinition = { ...services_2_2_0, projectFields: [...services_2_2_0.projectFields, { key: 'decision', label: 'Décision', type: 'text' }] };
     const docs = count('document_versions');
     const templates = count('document_templates');
-    const r = await createDeliverable(stepCall, { libraryKey: 'generique.pv_mep', def, docTypeKey: 'document', writeRefusal: null });
+    const r = await createDeliverable(stepCall, { libraryKey: 'generique.pv_mep', def, docTypeKey: 'document' });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.templateId).toBeNull();
@@ -133,7 +133,7 @@ describe('Doc-B2 — panne : donnée manquante, copie d’un autre usage, droits
     expect(await app.call('documents.listTemplates', {})).toEqual([]);
     expect(count('document_versions')).toBe(docs);
 
-    expect(await createDeliverable(stepCall, { libraryKey: 'generique.pv_mep', def, docTypeKey: 'document', writeRefusal: null })).toMatchObject({ ok: false, templateId: null, remaining: r.remaining });
+    expect(await createDeliverable(stepCall, { libraryKey: 'generique.pv_mep', def, docTypeKey: 'document' })).toMatchObject({ ok: false, templateId: null, remaining: r.remaining });
     expect(count('document_templates')).toBe(templates);
   });
 
@@ -168,7 +168,7 @@ describe('Doc-B2 — panne : donnée manquante, copie d’un autre usage, droits
 
   it('méthode à deux types Document : la copie associée à l’autre type n’est jamais réutilisée ni modifiée', async () => {
     await app.call('methods.importDefinition', { definition: methodeDeuxDocuments });
-    const deux = (type: string) => createDeliverable(stepCall, { libraryKey: 'generique.releve_decisions', def: methodeDeuxDocuments, docTypeKey: type, writeRefusal: null });
+    const deux = (type: string) => createDeliverable(stepCall, { libraryKey: 'generique.releve_decisions', def: methodeDeuxDocuments, docTypeKey: type });
     const a = await deux('document');
     expect(a).toMatchObject({ ok: true, reused: false });
     if (!a.ok) return;
@@ -189,12 +189,5 @@ describe('Doc-B2 — panne : donnée manquante, copie d’un autre usage, droits
     expect(r.templateId).not.toBe(other.id);
     expect(await app.call('documents.getTemplate', { templateId: other.id })).toMatchObject({ methodKey: null, typeKey: null, publishedVersion: null });
     expect((await app.call('documents.getTemplate', { templateId: other.id })).versions[0]!.bindings).toEqual([]);
-  });
-
-  it('droits manquants (lus sans trace) : arrêt avant toute écriture', async () => {
-    const before = count('document_templates');
-    const r = await run('generique.releve_decisions', 'Vous n’avez pas le droit d’ajouter, relier et publier un modèle : demandez-le à un administrateur.');
-    expect(r).toMatchObject({ ok: false, templateId: null });
-    expect(count('document_templates')).toBe(before);
   });
 });

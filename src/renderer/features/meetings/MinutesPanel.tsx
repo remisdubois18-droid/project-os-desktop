@@ -9,13 +9,14 @@ import { changedSections, editableBody, SECTION_PLACEHOLDERS, storedBody } from 
 import { ApiError, call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime, restoreFocus } from '../../components/ui';
-import { clearRecoveryCopy, dropStoredCopy, flushRecoveryCopy, readRecoveryCopy, useRunner, writeRecoveryCopy, type LocalCopy } from './common';
+import { clearRecoveryCopy, dropStoredCopy, flushRecoveryCopy, readRecoveryCopy, writeRecoveryCopy, type LocalCopy } from './common';
 import { RecoveredBanner } from './RecoveredBanner';
 import { MinutesMode } from './MinutesMode';
 import { MinutesProcessing } from './MinutesProcessing';
 import { MinutesRegenerateButton, MinutesRegenerateConflicts, regenerationSummary, regenerationSummaryFor, rememberRegenerationSummary, takeRegenerationFocus, type RegenerateResolution } from './MinutesRegenerateConflicts';
 import { plural } from '../../components/text';
 import { useToast } from '../../components/toast';
+import { useRunner } from '../../components/use-runner';
 
 const CHANGE_LABELS = { modified: 'modifiée', added: 'ajoutée', removed: 'retirée' } as const;
 
@@ -317,7 +318,7 @@ export interface MinutesTemplateOption {
 /**
  * Modèles de compte rendu **publiés** de l'espace, le dernier publié d'abord (présélection C-b). Marque déduite (C-d, règle écrite :
  * sans rattachement à une méthode, non archivé, correspondances de la dernière version nommant `cr.*`, `reunion.*` ou
- * `@cr.sections`, `isMinutesTemplate`). Sans droit de lire les modèles ou en cas d'erreur : liste vide, l'export sans modèle reste
+ * `@cr.sections`, `isMinutesTemplate`). En cas d'erreur : liste vide, l'export sans modèle reste
  * possible. (Cette lecture est l'écho de celle de l'écran des modèles : un module d'interface n'en importe pas un autre.)
  */
 async function loadMinutesTemplates(): Promise<MinutesTemplateOption[]> {

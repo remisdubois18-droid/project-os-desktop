@@ -20,7 +20,6 @@ import { NoticeStepView } from './NoticeStep';
 import { NoticeForm, RecordingCard } from './RecordingsPage';
 import { RetentionFirstChoice } from './RetentionFirstChoice';
 import { TranscriptImportDialog } from './TranscriptImportDialog';
-import { meetingRecordingRead } from './reads';
 import type { Access } from './TranscribeStep';
 import { engineView } from './transcription-model';
 
@@ -45,36 +44,24 @@ export function CaptureGapsView({ captures }: { captures: readonly CaptureSummar
 }
 
 /**
- * Droits lus par le panneau (et par l'encart « Avant la séance », r3-avant) : tous accordés (V1 sans comptes ni droits, D-428).
- * `prepare` : préparer le moteur ; `micTest` : tester le micro pour ce projet.
- */
-export async function transcriptionRights(_projectId: string) {
-  return { prepare: true, notice: true, write: true, micTest: true };
-}
-
-/**
  * Raison pour laquelle le test du micro est indisponible (r3-micro ; D-304), `null` s'il est disponible : **une seule règle**, lue par
  * ce panneau et par l'encart « Avant la séance » (r3-avant).
  */
-export function micTestUnavailableReason(p: { projectClosed: boolean; editable: boolean; captures: readonly Pick<CaptureSummary, 'status'>[]; canTest: boolean }): string | null {
+export function micTestUnavailableReason(p: { projectClosed: boolean; editable: boolean; captures: readonly Pick<CaptureSummary, 'status'>[] }): string | null {
   return p.projectClosed
     ? 'Projet clôturé : le test du micro est indisponible.'
     : !p.editable
       ? 'Réunion annulée : le test du micro est indisponible.'
       : p.captures.some((c) => c.status === 'active' || c.status === 'paused')
         ? 'Une capture du micro est en cours : le test est indisponible pendant une capture.'
-        : !p.canTest
-          ? 'Votre compte ne peut pas utiliser le micro pour cette réunion.'
-          : null;
+        : null;
 }
 
 export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const { meetingId } = ctx;
   const projectId = ctx.project.project.id;
-  const state = useQuery(() => meetingRecordingRead(meetingId, projectId), [meetingId], (n) => n.some((x) => x.entityKind.startsWith('recording')));
-  // Lecture seule, par `call` (`null` : état illisible).
+  const state = useQuery(() => call('recordings.meeting', { meetingId }), [meetingId], (n) => n.some((x) => x.entityKind.startsWith('recording')));
   const engineQ = useQuery(() => call('providers.localEngine', {}), [], (n) => n.some((x) => x.entityKind.startsWith('provider')));
-  const rightsQ = useQuery(() => transcriptionRights(projectId), [projectId]);
   useOnModelInstalled(engineQ.reload);
   const [informed, setInformed] = useState(false);
   // Test du micro en cours dans la fenêtre (ce panneau ou « Avant la séance ») : état unique (relance 1, R1).
@@ -95,17 +82,10 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
     }
   };
 
-  if (state.data === null)
-    return (
-      <section className="card" aria-label="Transcription de la réunion" data-unreadable="recordings">
-        <p className="muted small">Votre compte ne peut pas lire l’enregistrement ni l’accord d’enregistrement de cette réunion.</p>
-      </section>
-    );
   if (!state.data) return state.error ? <ErrorBanner error={state.error} /> : <Spinner />;
   const s = state.data;
   const projectClosed = ctx.project.project.status !== 'active';
   const access: Access = projectClosed ? 'project_closed' : !ctx.editable ? 'meeting_cancelled' : 'ok';
-  const rights = rightsQ.data ?? { prepare: false, notice: false, write: true, micTest: true };
   const consentInForce = !!s.recordingConsent;
   /** Case d'information cochée et notice enregistrée : le premier geste donne l'accord. */
   const ready = consentInForce || (!!s.notice && informed);
@@ -125,7 +105,7 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const captureSeconds = (recId: string) => s.captures.find((c) => c.recordingId === recId)?.seconds ?? null;
   const canImport = ready && ctx.editable && !projectClosed && !busy;
   // Test du micro (r3-micro ; D-304) : sans accord, rien n'est enregistré ; indisponible pendant une capture, et dit pourquoi.
-  const micTestBlocked = micTestUnavailableReason({ projectClosed, editable: ctx.editable, captures: s.captures, canTest: rights.micTest });
+  const micTestBlocked = micTestUnavailableReason({ projectClosed, editable: ctx.editable, captures: s.captures });
 
   return (
     <section className="card transcription-panel" aria-label="Transcription de la réunion" data-recording-panel={meetingId}>
@@ -141,17 +121,16 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
           Réunion annulée : lecture seule.
         </p>
       )}
-      {engineQ.data !== undefined && <EngineStatusView view={engineView(engineQ.data, rights.prepare)} />}
+      {(engineQ.data || engineQ.error) && <EngineStatusView view={engineView(engineQ.data ?? null)} />}
       <NoticeStepView
         notice={s.notice}
         consentInForce={consentInForce}
         informed={informed}
-        canSetNotice={rights.notice}
         onInformed={setInformed}
         form={<NoticeForm key="draft" notice={null} draft={DEFAULT_NOTICE} onSaved={() => state.reload()} />}
       />
       {/* D-421 (SEC-N15) : à la mise en route, une durée de conservation est proposée (12 mois), jamais imposée. */}
-      {s.notice && rights.notice && <RetentionFirstChoice />}
+      {s.notice && <RetentionFirstChoice />}
       <div className="transcription-source" data-step="source">
         <h4>Source du son</h4>
         <MicrophoneTest meetingId={meetingId} disabledReason={micTestBlocked} />
@@ -185,7 +164,7 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
         ) : (
           <ul className="recordings-list">
             {s.recordings.map((r) => (
-              <RecordingCard key={r.id} rec={r} onChanged={() => state.reload()} compact access={access} canWrite={rights.write} captureSeconds={captureSeconds(r.id)} />
+              <RecordingCard key={r.id} rec={r} onChanged={() => state.reload()} compact access={access} captureSeconds={captureSeconds(r.id)} />
             ))}
           </ul>
         )}

@@ -70,9 +70,9 @@ describe('T12c : les règles d’échéance ne font pas avancer le projet', () =
   }, 300_000);
 
   it('statique : le tour n’appelle que des méthodes de gestes autorisés et de traces ; jamais d’écriture de l’échéance, du responsable ou de l’étape', () => {
-    const src = ['rules-due.ts', 'use-due-rules.ts'].map((f) => readFileSync(join('src/renderer/features/projects/views', f), 'utf8')).join('\n');
+    const src = ['rules-due.ts', 'use-due-rules.ts', 'rules-run.ts'].map((f) => readFileSync(join('src/renderer/features/projects/views', f), 'utf8')).join('\n');
     const methods = [...new Set([...src.matchAll(/'((?:board|label|comment|rule|items|projects|finance|phases|automation|projectfile)\.[A-Za-z]+)'/g)].map((m) => m[1]!))].sort();
-    expect(methods).toEqual(['projectfile.relays', 'rule.begin', 'rule.claimFired', 'rule.finish', 'rule.list', 'rule.listFired', 'rule.skip', 'items.list', 'board.get', 'board.getArchive', 'board.placeCard', 'board.setDone', 'board.archiveCards', 'comment.add', 'label.attach', 'label.detach', 'label.get', 'board.getDone'].sort());
+    expect(methods).toEqual(['projectfile.relays', 'rule.begin', 'rule.claimFired', 'rule.finish', 'rule.list', 'rule.listFired', 'rule.skip', 'board.placeCard', 'board.setDone', 'board.archiveCards', 'comment.add', 'label.attach', 'label.detach'].sort());
   });
 
   it('aucune lecture ajoutée au tableau de bord : ni le portefeuille, ni le cockpit, ni le tableau de bord, ni les rappels ne nomment les règles ou leurs marques', () => {

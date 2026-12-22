@@ -28,13 +28,11 @@ export const dueRule = (when: RuleSpec['when'], then: RuleSpec['then'], only: Ru
 
 export async function tour(
   w: { app: BackendApp; projectId: string },
-  o: { today?: string; def?: MethodDefinition; call?: RunCall; ok?: (m: string) => boolean; writable?: boolean; lent?: boolean; solo?: boolean } = {},
+  o: { today?: string; def?: MethodDefinition; call?: RunCall; writable?: boolean; lent?: boolean } = {},
 ): Promise<DueTourResult> {
   const call = o.call ?? callOf(w.app);
   return runDueTour({
     call,
-    ok: o.ok ?? (() => true),
-    solo: o.solo ?? true,
     isLent: async () => o.lent ?? false,
     projectId: w.projectId,
     viewKey: VIEW,

@@ -39,7 +39,7 @@ describe('point 8 — date de l’essai', () => {
     vi.setSystemTime(new Date('2026-01-15T23:30:00Z'));
     expect(toIsoDate(new Date())).toBe('2026-01-16'); // le jour local du vrai tableau de bord
     vi.mocked(view.summaryLines).mockClear();
-    renderToStaticMarkup(createElement(TrialPanel, { def: simpleMethod_1_6_0, canAbandon: false, onClose: () => undefined, onPublish: () => undefined, onAbandon: () => undefined }));
+    renderToStaticMarkup(createElement(TrialPanel, { def: simpleMethod_1_6_0, onClose: () => undefined, onPublish: () => undefined, onAbandon: () => undefined }));
     const dates = vi.mocked(view.summaryLines).mock.calls.map((c) => c[1]);
     expect(dates.length).toBeGreaterThan(0);
     for (const d of dates) expect(d).toBe('2026-01-16');

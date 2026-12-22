@@ -29,7 +29,6 @@ export const DUE_PROJECT_PAUSED_NOTE = 'Les automatisations du projet sont en pa
 export const DUE_NEEDS_DATE = 'Donnez d’abord une échéance à la carte : la répétition part de cette date.';
 export const DUE_NO_DATE = 'L’échéance de la carte est vide ou invalide : l’échéance n’avance pas.';
 export const DUE_NOT_ON_BOARD = 'Cette carte n’a pas d’échéance qui se répète sur le tableau.';
-export const DUE_NO_RIGHT = 'Votre compte ne peut pas ranger l’occurrence terminée et créer la carte suivante : l’échéance n’avance pas, la carte reste cochée « Terminé ».';
 export const DUE_ONLY_BOARD = 'L’échéance avance quand vous cochez « Terminé » depuis le tableau, sur ce poste.';
 export const DUE_UNDO = 'Annuler';
 export const DUE_CLOSE = 'Fermer le message';
@@ -85,8 +84,7 @@ export const dueAdvanced = (due: string, skipped: number, archived: boolean, off
 /** Phrases du geste « Changer la façon de compter… » d'une échéance qui se répète (CAL-l, D-184 QL-3). */
 export const dueModeNext = (target: 'workday' | 'calendar', origin: string | null, dueOn: string): string =>
   `La prochaine échéance comptera en ${target === 'workday' ? `jours de travail${origin ? ` (${origin})` : ''}` : 'jours du calendrier'}, à partir de l’échéance de cette carte, le ${formatDateFr(dueOn)}, qui ne bouge pas.`;
-export const dueModeUnreadPeople = (who: string): string => `Depuis ce compte, l’échéance n’avancera pas : les jours de travail de ${who} ne s’y lisent pas.`;
-export const DUE_MODE_UNREAD_DAYS = 'Depuis ce compte, l’échéance n’avancera pas : les jours de travail n’ont pas pu être lus.';
+export const DUE_MODE_UNREAD_DAYS = 'Les jours de travail n’ont pas pu être lus : l’échéance n’avancera pas tant qu’ils ne se lisent pas.';
 
 export const dueRefused = (why: string): string => `L’échéance n’a pas avancé : ${why.charAt(0).toLowerCase()}${why.slice(1)}`;
 export const duePartial = (due: string | null, why: string, archived: boolean, offNote = ''): string =>

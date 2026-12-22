@@ -37,15 +37,10 @@ describe('texte de publication dit en clair', () => {
     expect(words.PUBLISH_TEXT).toContain('ne peut plus être modifiée');
     expect(words.PUBLISH_TEXT).not.toContain('mettre de côté'); // SM-11 : le texte d'E11 ne parle plus de mise de côté
     expect(words.PUBLISH_TEXT).toContain('nouvelle version');
-    for (const text of [words.PUBLISH_TEXT, words.NO_TRIAL_REMINDER, words.TRY_FIRST_LABEL, words.TRY_LABEL, words.ABANDON_LABEL, words.PUBLISH_FORBIDDEN]) {
+    for (const text of [words.PUBLISH_TEXT, words.NO_TRIAL_REMINDER, words.TRY_FIRST_LABEL, words.TRY_LABEL, words.ABANDON_LABEL]) {
       expect(text).not.toMatch(GLOSSARY);
       expect(text).not.toMatch(/\(s\)/);
     }
-  });
-  it('le refus de publier dit que c’est réservé aux administrateurs', () => {
-    expect(words.publishErrorMessage({ code: 'FORBIDDEN', message: 'Droit refusé.' })).toBe(words.PUBLISH_FORBIDDEN);
-    expect(words.PUBLISH_FORBIDDEN).toContain('réservé aux administrateurs');
-    expect(words.publishErrorMessage({ code: 'VALIDATION', message: 'Autre chose.' })).toBe('Autre chose.');
   });
 });
 

@@ -15,8 +15,9 @@ import { FieldInput } from '../../components/FieldInput';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { AlertList } from '../projects/AlertList';
-import { proposableTypes, useRunner } from './common';
+import { proposableTypes } from './common';
 import { presentedNow } from './SlidesPane';
+import { useRunner } from '../../components/use-runner';
 
 export function ProposalDialog({
   ctx,

@@ -9,8 +9,6 @@
  * - PV de mise en production, Agile 1.0.0 (aucun type « mise en production ») : deux tableaux à remplir, sans ligne, complétés
  *   en V2 ; décision « go/no-go » saisie par la personne, jamais préremplie.
  * - Panne : copie déjà associée par la personne → arrêt nommé, liens intacts, jamais complétée par le repli.
- * - Accès limité (équipe) : compte qui ne lit pas les risques → `generation_unread`, sans le titre caché ; « à rédiger »
- *   n'exige aucune lecture de plus ; compte sans écriture des modèles → phrase de `deliverableRights`, aucune copie.
  */
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -33,7 +31,7 @@ let printer: FakePrinter;
 let projectId: string;
 
 const stepCall = ((m: string, p: unknown) => app.call(m as never, p as never)) as StepCall;
-const run = (libraryKey: string, def: MethodDefinition = services_2_2_0, writeRefusal: string | null = null) => createDeliverable(stepCall, { libraryKey, def, docTypeKey: 'document', writeRefusal });
+const run = (libraryKey: string, def: MethodDefinition = services_2_2_0) => createDeliverable(stepCall, { libraryKey, def, docTypeKey: 'document' });
 const count = (table: string) => app.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`)!.n;
 const text = async (documentId: string) => (await app.call('documents.previewFile', { documentId })).paragraphs.join('\n');
 const sha = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
@@ -203,7 +201,7 @@ describe('Doc-B3 — panne : coupure entre l’association de la copie et ses li
       }
       return app.call(m as never, p as never);
     }) as StepCall;
-    const first = await createDeliverable(flaky, { libraryKey: 'generique.note_cadrage', def: services_2_2_0, docTypeKey: 'document', writeRefusal: null });
+    const first = await createDeliverable(flaky, { libraryKey: 'generique.note_cadrage', def: services_2_2_0, docTypeKey: 'document' });
     expect(first).toMatchObject({ ok: false, message: 'coupure simulée', remaining: [] });
     const [left] = await app.call('documents.listTemplates', {});
     expect(left).toMatchObject({ methodKey: services_2_2_0.key, typeKey: 'document', publishedVersion: null });

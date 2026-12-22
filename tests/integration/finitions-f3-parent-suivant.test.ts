@@ -8,12 +8,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { readButtonContext, type RunCall } from '../../src/renderer/features/projects/views/automation-run';
-import { runStatusRepeat, type StatusRepeatRights } from '../../src/renderer/features/projects/status-repeat/status-repeat-run';
+import { runStatusRepeat } from '../../src/renderer/features/projects/status-repeat/status-repeat-run';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const RULE = { unit: 'month', every: 1, anchorDay: 10 } as const;
-const RIGHTS: StatusRepeatRights = { readLabels: true, readChecklist: true, attachLabels: true, addEntries: true, addLists: true, placeCard: true, reorder: true, create: true, press: true };
-const READ = { labels: true, done: true, templates: false };
 let env: TestEnv;
 afterEach(() => env?.cleanup());
 
@@ -42,7 +40,7 @@ const recorder = (app: BackendApp) => {
 };
 
 const advance = async (app: BackendApp, call: RunCall, projectId: string, def: MethodDefinition, id: string, series: string) =>
-  runStatusRepeat(call, { ctx: await readButtonContext(call, { projectId, viewKey: 'kanban', def, me: 'Moi', read: READ }), item: await app.call('items.get', { id }), series, rule: RULE, today: '2026-03-10', station: 'poste-A', rights: RIGHTS });
+  runStatusRepeat(call, { ctx: await readButtonContext(call, { projectId, viewKey: 'kanban', def, me: 'Moi' }), item: await app.call('items.get', { id }), series, rule: RULE, today: '2026-03-10', station: 'poste-A' });
 
 describe('F3 point 1 : l’action suivante reprend l’élément parent', () => {
   it('sous-tâche terminée : l’action suivante est une sous-tâche du même parent, en un seul items.create', async () => {

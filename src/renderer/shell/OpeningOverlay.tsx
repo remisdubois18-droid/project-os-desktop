@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { WorkspaceOpening } from '../../core/contracts/entities';
-import { formatBytesFr } from '../../core/backup/errors';
+import { formatSize } from '../../core/domain/text';
 import { call } from '../api/client';
 import { focusOrigin, restoreFocus } from '../components/ui';
 
@@ -42,7 +42,7 @@ export function OpeningOverlay({ opening }: { opening: WorkspaceOpening }) {
           <div className="opening-progress-foot">
             <span className="muted small">
               {opening.detail ?? 'Préparation…'}
-              {opening.totalBytes > 0 ? ` · ${formatBytesFr(opening.doneBytes)} sur ${formatBytesFr(opening.totalBytes)}` : ''}
+              {opening.totalBytes > 0 ? ` · ${formatSize(opening.doneBytes)} sur ${formatSize(opening.totalBytes)}` : ''}
             </span>
             {opening.cancellable ? (
               <button

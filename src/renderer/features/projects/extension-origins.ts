@@ -2,8 +2,6 @@
  * Origine « extension » des méthodes et des modèles de documents (écart EC-29, réponse I-1) : lue par
  * `extensions.origins` et affichée à côté de l'origine technique dans le Studio, l'assistant de projet et la
  * bibliothèque des modèles. Une lecture en échec n'empêche rien : l'écran s'affiche sans cette information.
- *
- * SM-12 : lecture par `call` (poste seul, sans droits en V1 : D-313).
  */
 import type { ContributionOrigin, ExtensionState } from '../../../core/contracts/api/extensions';
 import { useQuery } from '../../api/hooks';
@@ -22,7 +20,7 @@ export interface ExtensionOrigins {
 }
 
 export function useExtensionOrigins(): ExtensionOrigins {
-  const origins = useQuery(() => call('extensions.origins', {}), [], (n) => n.some((x) => x.entityKind === 'extension' || x.entityKind.startsWith('access')));
+  const origins = useQuery(() => call('extensions.origins', {}), [], (n) => n.some((x) => x.entityKind === 'extension'));
   const data = origins.error ? undefined : (origins.data ?? undefined);
   return {
     method: (key, version) => extensionOriginText(data?.methods[`${key}@${version}`]),

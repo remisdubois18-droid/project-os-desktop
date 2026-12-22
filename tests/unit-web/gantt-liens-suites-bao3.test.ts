@@ -3,8 +3,7 @@
  * - doublons CH-12 : `workdaysBack` (recopie de `shiftWorkdays`) et `teamOrigin` (recopie de `originOf`) remplacés par les aides existantes ;
  * - la souris lisait un `row.start` périmé ;
  * - Alt + → (et la souris, et `run`) ignorés sans message ;
- * - les jours des personnes (`dueDays`) n'étaient pas relus quand les droits ou le compte changent ;
- * - un échec de `readScreenScope` n'était pas dit à l'écran.
+ * - les jours des personnes (`dueDays`) n'étaient pas relus quand l'espace de travail change.
  */
 import { describe, expect, it } from 'vitest';
 import viewSource from '../../src/renderer/features/projects/gantt/GanttView.tsx?raw';
@@ -18,7 +17,7 @@ import { DEPARTURE_DAYS } from '../../src/core/domain/workday-words';
 import { shiftWorkdays as viewShift } from '../../src/renderer/features/projects/gantt/gantt-dates';
 import * as M from '../../src/renderer/features/projects/gantt/gantt-messages';
 import { rowDaysOf } from '../../src/renderer/features/projects/gantt/gantt-row-days';
-import { accountUnreadSentence, dueDaysRefresh, gestureBlocked, mouseSpan } from '../../src/renderer/features/projects/gantt/gantt-shift';
+import { dueDaysRefresh, gestureBlocked, mouseSpan } from '../../src/renderer/features/projects/gantt/gantt-shift';
 import { originWords } from '../../src/renderer/features/projects/views/automation-run';
 import { planRefresh } from '../../src/renderer/features/projects/views/use-plan-days';
 
@@ -83,26 +82,14 @@ describe('geste ignoré : toujours dit', () => {
   });
 });
 
-describe('jours des personnes relus quand les droits changent', () => {
-  it('un changement de compte ou de droit (passage en équipe, droit workcal.people) relit dueDays', () => {
-    const team = notice({ entityKind: 'workspace', action: 'access.team_enabled' });
-    const right = notice({ entityKind: 'access_role', action: 'updated' });
-    // Avant : `planRefresh` seul ne relisait pas sur le passage en équipe.
-    expect(planRefresh('p')([team])).toBe(false);
-    expect(dueDaysRefresh('p')([team])).toBe(true);
-    expect(dueDaysRefresh('p')([right])).toBe(true);
+describe('jours des personnes relus quand l’espace de travail change', () => {
+  it('un changement de l’espace de travail relit dueDays ; un autre projet, non', () => {
+    const workspace = notice({ entityKind: 'workspace', action: 'updated' });
+    // `planRefresh` seul ne relit pas dans ce cas.
+    expect(planRefresh('p')([workspace])).toBe(false);
+    expect(dueDaysRefresh('p')([workspace])).toBe(true);
     expect(dueDaysRefresh('p')([notice({ projectId: 'p' })])).toBe(true);
     expect(dueDaysRefresh('p')([notice({ projectId: 'autre' })])).toBe(false);
-    expect(viewSource).toContain('dueDaysRefresh(projectId),');
-  });
-});
-
-describe('compte de l’écran non lu', () => {
-  it('readScreenScope rend accountKey nul : une phrase sous le diagramme ; rien tant que la lecture n’est pas revenue', () => {
-    expect(accountUnreadSentence({ accountKey: null })).toBe('Le compte de cet écran n’a pas pu être lu : jours de l’équipe.');
-    expect(accountUnreadSentence({ accountKey: 'local' })).toBeNull();
-    expect(accountUnreadSentence(undefined)).toBeNull();
-    expect(viewSource).toContain('accountKey: scope.accountKey');
-    expect(viewSource).toContain('data-testid="gantt-account-unread"');
+    expect(viewSource).toContain('dueDaysRefresh(projectId))');
   });
 });

@@ -47,7 +47,7 @@ export interface KanbanColumnsPanelProps {
    * change) ; rend `true` quand c'est écrit. Absent : le rang est calculé ici et `board.updateColumn` appelé directement (essais de rendu).
    */
   onMove?: (id: string, delta: -1 | 1) => Promise<boolean>;
-  /** Archive la colonne (T4b) ; absent : le bouton n'est pas offert (droit non acquis). */
+  /** Archive la colonne (T4b) ; absent : le bouton n'est pas offert. */
   onArchive?: (id: string) => Promise<void>;
   onClose: () => void;
 }

@@ -1,6 +1,6 @@
 /**
  * État de la case « Terminé » du tableau et de la fiche (D3, UC-16, UC-37) : lecture des marques du projet (`board.getDone`) et
- * écriture sérialisée (droits tous accordés en V1, D-428). Copie partielle : aucun appel. La marque est un repère du tableau
+ * écriture sérialisée. Copie partielle : aucun appel. La marque est un repère du tableau
  * (D-66) : rien d'ici n'est lu par un calcul du projet.
  *
  * Écriture : valeur absolue. Pas de `disabled` sur l'élément qui a le focus : les envois d'une même carte sont sérialisés et un
@@ -12,24 +12,8 @@ import type { BoardDoneState } from '../../../../core/contracts/api/boards';
 import type { BoardDoneRecord } from '../../../../core/domain/board-done';
 import { call, toApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
-import type { Permission } from '../../../components/permissions';
 import { doneFailed } from './kanban-done-messages';
 import { publishCardEvent } from './automation-events';
-
-export interface DoneAccess {
-  /** Lecture limitée ou refusée : ni case, ni état, ni compteur, ni critère de filtre. */
-  limited: boolean;
-  canSet: boolean;
-}
-
-/**
- * Lecture seule (copie partielle, projet clôturé, archivé ou supprimé) : l'état se lit, jamais de case. Droit de lire partiel ou
- * refusé : repli. Droit d'écrire partiel ou refusé (Valideur, Observateur, compte à lecture partielle) : pas de case.
- */
-export function doneAccess(a: { readOnly: boolean; read: Permission; write: Permission }): DoneAccess {
-  const limited = a.read !== 'yes';
-  return { limited, canSet: !a.readOnly && !limited && a.write === 'yes' };
-}
 
 export interface DoneSetResult {
   ok: boolean;
@@ -39,8 +23,10 @@ export interface DoneSetResult {
   message: string;
 }
 
-export interface DoneUiState extends DoneAccess {
-  /** Marques lues (avec les gestes en cours appliqués) ; vide quand la lecture est limitée. */
+export interface DoneUiState {
+  /** La case est proposée : projet modifiable, hors copie, marques lues. */
+  canSet: boolean;
+  /** Marques lues (avec les gestes en cours appliqués) ; vide pour une copie. */
   rows: BoardDoneRecord[];
   ready: boolean;
   busy: (itemId: string) => boolean;
@@ -53,18 +39,13 @@ export interface DoneUiState extends DoneAccess {
 export function useDoneState(a: { projectId: string; readOnly: boolean; copy: boolean }): DoneUiState {
   const { projectId, copy } = a;
   const q = useQuery(
-    async () => {
-      if (copy) return { read: 'yes' as Permission, write: 'no' as Permission, state: null as BoardDoneState | null };
-      // V1 sans comptes ni droits (D-428) : lecture et écriture permises ; la lecture seule reste décidée par `doneAccess`.
-      return { read: 'yes' as Permission, write: 'yes' as Permission, state: (await call('board.getDone', { projectId })) as BoardDoneState | null };
-    },
+    async (): Promise<BoardDoneState | null> => (copy ? null : await call('board.getDone', { projectId })),
     [projectId, copy],
-    (notices) => notices.some((n) => (n.entityKind === 'board' && n.projectId === projectId) || n.entityKind.startsWith('access') || (n.entityKind === 'project' && n.entityId === projectId)),
+    (notices) => notices.some((n) => (n.entityKind === 'board' && n.projectId === projectId) || (n.entityKind === 'project' && n.entityId === projectId)),
   );
   // Un état rendu par un appel est adopté tout de suite ; une relecture plus récente le remplace.
   const [fresh, setFresh] = useState<BoardDoneState | null>(null);
   useEffect(() => setFresh(null), [q.data]);
-  const access = useMemo(() => doneAccess({ readOnly: a.readOnly || copy, read: q.data?.read ?? 'yes', write: q.data?.write ?? 'no' }), [a.readOnly, copy, q.data]);
 
   // Valeur demandée par carte tant qu'un envoi est en cours, et phrase d'échec.
   const [wanted, setWanted] = useState<Record<string, boolean>>({});
@@ -117,7 +98,7 @@ export function useDoneState(a: { projectId: string; readOnly: boolean; copy: bo
     [q.reload, projectId],
   );
 
-  const base: BoardDoneRecord[] = access.limited ? [] : (fresh ?? q.data?.state)?.done ?? [];
+  const base: BoardDoneRecord[] = (fresh ?? q.data)?.done ?? [];
   const rows = useMemo(() => {
     const ids = Object.keys(wanted);
     if (ids.length === 0) return base;
@@ -128,7 +109,7 @@ export function useDoneState(a: { projectId: string; readOnly: boolean; copy: bo
   }, [base, wanted]);
 
   return {
-    ...access,
+    canSet: !a.readOnly && !copy && q.data !== undefined,
     rows,
     ready: copy || q.data !== undefined || q.error !== null,
     busy: (id) => id in wanted,

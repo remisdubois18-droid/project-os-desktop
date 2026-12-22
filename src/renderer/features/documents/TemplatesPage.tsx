@@ -12,10 +12,11 @@ import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } fro
 import { MOTS } from './mots-modeles';
 import { AssociationFields, type Association } from './AssociationFields';
 import { ContentReviewDetails } from '../projects/content-review';
-import { concernsDocuments, CONTENT_REVIEW_WARNING, isTemplateFile, TEMPLATE_EXTENSIONS, TEMPLATE_FILTERS, useRunner, withoutTemplateExtension } from './common';
+import { concernsDocuments, CONTENT_REVIEW_WARNING, isTemplateFile, TEMPLATE_EXTENSIONS, TEMPLATE_FILTERS, withoutTemplateExtension } from './common';
 import { TemplateView } from './TemplateView';
 import { MoreHelp } from '../../components/MoreHelp';
 import { useExtensionOrigins } from '../projects/extension-origins';
+import { useRunner } from '../../components/use-runner';
 
 export const ORIGIN_LABELS: Record<TemplateSummary['origin'], string> = {
   imported: 'Importé',
@@ -288,8 +289,8 @@ export interface MinutesTemplateChoice {
 }
 
 /**
- * Modèles de compte rendu de l'espace, le dernier publié d'abord (présélection C-b). Sans droit de lire les modèles, ou en cas
- * d'erreur : liste vide (l'export sans modèle reste possible). Règle écrite de la marque : sans rattachement à une méthode, non
+ * Modèles de compte rendu de l'espace, le dernier publié d'abord (présélection C-b). En cas d'erreur : liste
+ * vide (l'export sans modèle reste possible). Règle écrite de la marque : sans rattachement à une méthode, non
  * archivé, correspondances de la dernière version nommant `cr.*`, `reunion.*` ou `@cr.sections` (`isMinutesTemplate`).
  */
 export function useMinutesTemplates() {

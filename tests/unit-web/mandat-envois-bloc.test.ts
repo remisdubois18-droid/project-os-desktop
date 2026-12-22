@@ -81,10 +81,9 @@ describe('reprise des destinataires', () => {
     expect(offerRecipients('r9', ['x@exemple.test'])).toEqual([]);
   });
 
-  it('relue après un avis de messagerie, d’envoi Outlook ou de droit ; pas après un autre avis', () => {
-    for (const entityKind of ['mail_account', 'm365_account', 'm365_send']) expect(sendsNotice([{ action: 'sent', entityKind }])).toBe(true);
-    expect(sendsNotice([{ action: 'access.grant', entityKind: 'role' }])).toBe(true);
-    expect(sendsNotice([{ action: 'updated', entityKind: 'item' }])).toBe(false);
+  it('relue après un avis de messagerie ou d’envoi Outlook ; pas après un autre avis', () => {
+    for (const entityKind of ['mail_account', 'm365_account', 'm365_send']) expect(sendsNotice([{ entityKind }])).toBe(true);
+    expect(sendsNotice([{ entityKind: 'item' }])).toBe(false);
   });
 });
 

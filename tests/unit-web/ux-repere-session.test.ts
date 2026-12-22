@@ -10,7 +10,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../src/core/domain/view-table';
 import {
   clearNavSessionsForTests,
-  navScopeChanged,
   rememberedNavTab,
   rememberNavTab,
   rememberViewOptions,
@@ -74,19 +73,5 @@ describe('UI-10 — filtres de vue compatibles conservés, incompatibles expliqu
     }
     renderToStaticMarkup(createElement(Probe));
     expect(seen).toMatchObject({ query: 'abc', hideClosed: true, sort: { key: 'title', dir: -1 } });
-  });
-});
-
-describe('UI-10 — changement de compte', () => {
-  it('première lecture du compte : aucun effacement ; changement : tout est effacé', () => {
-    rememberNavTab('p1', 'sheet');
-    expect(navScopeChanged(null)).toBe(false); // compte pas encore lu : aucun effet
-    expect(navScopeChanged('local')).toBe(false); // première observation : repère posé, rien à effacer
-    expect(navScopeChanged('local')).toBe(false);
-    expect(rememberedNavTab('p1')).toBe('sheet'); // mémoire conservée pour le même compte
-    expect(navScopeChanged('account:bob')).toBe(true);
-    expect(rememberedNavTab('p1')).toBeNull(); // rien de l'ancien compte n'est repris
-    expect(navScopeChanged('account:bob')).toBe(false);
-    expect(navScopeChanged('account:alice')).toBe(true);
   });
 });

@@ -29,8 +29,7 @@ describe('l’écran des rappels du projet ne bouge pas', () => {
   it('nom du bouton et phrases des lectures sautées', () => {
     expect(badgeName(0)).toBe('Rappels du jour : aucun');
     expect(badgeName(4)).toBe('Rappels du jour : 4');
-    expect(skippedMessages({ projects: 2, failed: 1, phases: 0 })).toEqual([
-      'Votre compte ne lit pas 2 projets : leurs rappels ne sont pas comptés.',
+    expect(skippedMessages({ failed: 1, phases: 0 })).toEqual([
       'La lecture de 1 projet a échoué : ses rappels ne sont pas comptés.',
     ]);
   });
@@ -39,7 +38,7 @@ describe('l’écran des rappels du projet ne bouge pas', () => {
     const r = computeReminders([{ id: 'p', name: 'Projet à étapes', definition: simpleMethod, items: steps }], '2026-10-30');
     const render = () =>
       renderToStaticMarkup(
-        createElement(ReminderPanel, { reminders: r, today: '2026-10-30', settings: { available: true, enabled: true, frequency: 'launch', hour: 9, background: false }, skipped: { projects: 0, failed: 0, phases: 0 }, onOpen: () => undefined, onSettings: () => undefined, settingsError: null }),
+        createElement(ReminderPanel, { reminders: r, today: '2026-10-30', settings: { available: true, enabled: true, frequency: 'launch', hour: 9, background: false }, skipped: { failed: 0, phases: 0 }, onOpen: () => undefined, onSettings: () => undefined, settingsError: null }),
       );
     const html = render();
     expect(html).toBe(render());

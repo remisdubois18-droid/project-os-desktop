@@ -78,6 +78,11 @@ jobs:
           export TMPDIR="$POS_RESEAU_A" TMP="$POS_RESEAU_A" TEMP="$POS_RESEAU_A"
           ecartes=$(sed -n 's/^!//p' tests/reseau/essais-existants.txt | paste -sd '|')
           node node_modules/vitest/vitest.mjs run $(grep '^tests/' tests/reseau/essais-existants.txt) -t "^(?!.*($ecartes))"
+      # Écran par défaut de la machine : 1024 x 768, où le menu de gauche est replié (ERG-04). Même taille que la recette Windows.
+      - name: Écran de 1440 x 900
+        if: always() && matrix.partie == 'parcours'
+        shell: pwsh
+        run: Set-DisplayResolution -Width 1440 -Height 900 -Force -ErrorAction Stop
       - name: Parcours d'écran existants, sur le partage
         if: always() && matrix.partie == 'parcours'
         timeout-minutes: 25

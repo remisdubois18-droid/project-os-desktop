@@ -37,15 +37,3 @@ export function fsErrorMessage(code: unknown): string | null {
 export function isTransientFsError(code: unknown): boolean {
   return code === 'EPERM' || code === 'EBUSY' || code === 'EACCES';
 }
-
-export function formatBytesFr(n: number): string {
-  if (n < 1024) return `${n} o`;
-  const units = ['Ko', 'Mo', 'Go', 'To'];
-  let v = n / 1024;
-  let i = 0;
-  while (v >= 1024 && i < units.length - 1) {
-    v /= 1024;
-    i++;
-  }
-  return `${(Math.round(v * 10) / 10).toString().replace('.', ',')} ${units[i]}`;
-}

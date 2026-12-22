@@ -63,7 +63,7 @@ describe('T12c : fichier du projet signé', () => {
     // Le receveur ouvre le même jour : les deux marques reçues empêchent toute action (aucune réclamation, aucun geste).
     const calls: string[] = [];
     const def = (await call(b, 'projects.get', { id: p.projectId })).method.definition;
-    const r = await runDueTour({ call: (m, params) => { calls.push(m); return call(b, m, params); }, ok: () => true, solo: true, isLent: async () => false, projectId: p.projectId, viewKey: 'kanban', def, writable: true, today: DAY, station: 'b' });
+    const r = await runDueTour({ call: (m, params) => { calls.push(m); return call(b, m, params); }, isLent: async () => false, projectId: p.projectId, viewKey: 'kanban', def, writable: true, today: DAY, station: 'b' });
     expect(r).toEqual({ lines: [], wrote: false });
     expect(calls.filter((m) => m.startsWith('rule.claim') || m === 'rule.begin' || m === 'comment.add')).toEqual([]);
   }, 240_000);
@@ -115,7 +115,7 @@ describe('T12c : fichier forgé (leçon 3)', () => {
     // Jamais exécutée : l'écran ne la voit pas (règle à corriger) et le serveur refuse la marque.
     const def = (await call(b, 'projects.get', { id: p.projectId })).method.definition;
     const calls: string[] = [];
-    const r = await runDueTour({ call: (m, params) => { calls.push(m); return call(b, m, params); }, ok: () => true, solo: true, isLent: async () => false, projectId: p.projectId, viewKey: 'kanban', def, writable: true, today: DAY, station: 'b' });
+    const r = await runDueTour({ call: (m, params) => { calls.push(m); return call(b, m, params); }, isLent: async () => false, projectId: p.projectId, viewKey: 'kanban', def, writable: true, today: DAY, station: 'b' });
     expect(r).toEqual({ lines: [], wrote: false });
     expect(calls).not.toContain('rule.claimFired');
     await expect(call(b, 'rule.claimFired', { projectId: p.projectId, ruleId: p.today, itemId: p.cardId, fireKey: `${DAY}:today`, today: DAY })).rejects.toMatchObject({ code: expect.stringMatching(/IMMUTABLE|CONFLICT|VALIDATION/) });
