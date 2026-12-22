@@ -18,6 +18,9 @@ import { ProofSchema, PublicKeySchema, sealRecoveryEnvelope, type RecoverySecret
 /** Ligne de `workspace_meta` qui note la clé de secours de l'espace. */
 export const RECOVERY_META = 'cle_de_secours';
 
+/** Ligne `row` de la table `table` : est-ce celle de la clé de secours ? Elle porte la preuve : jamais montrée, ni exportée. */
+export const isRecoveryRow = (table: string, row: Record<string, unknown>): boolean => table === 'workspace_meta' && row.key === RECOVERY_META;
+
 const ReferenceSchema = z.strictObject({
   publicKey: PublicKeySchema,
   /** Preuve tirée des mots (`recovery-key.ts`) : dans la base chiffrée seulement, jamais dans le fichier de clé ni à l'écran. */
