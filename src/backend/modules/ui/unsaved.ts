@@ -102,8 +102,9 @@ export function unsavedWaiting(s: WorkspaceSession, station: string): UnsavedWai
 
 const noLongerWaiting = () => new PosError('NOT_FOUND', 'Ce texte n’attend plus : il a déjà été repris ou supprimé.');
 
-/** Contenu d'une saisie qui attend quelqu'un d'autre, une fois la lecture confirmée. Aucune écriture : elle reste à son auteur. */
+/** Contenu d'une saisie qui attend quelqu'un d'autre, une fois la lecture confirmée. Aucune écriture : elle reste à son auteur. Refusée sur un poste qui n'a plus le verrou. */
 export function readOtherUnsaved(s: WorkspaceSession, id: string): UnsavedCopy {
+  s.requireLockOwned();
   const row = s.db.get<Row>(`SELECT ${COLUMNS} FROM ui_unsaved_copies WHERE id = ?`, id);
   if (!row) throw noLongerWaiting();
   return copyOf(s, row);
