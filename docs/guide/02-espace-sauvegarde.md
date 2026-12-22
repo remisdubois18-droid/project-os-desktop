@@ -18,7 +18,7 @@ fonctionne sans réseau.
   activité**. Cette durée se règle dans **Paramètres > Coffre à mots de passe**, **Verrouiller l’espace sans activité** (de 5
   à 60 minutes, ou **Jamais** ; le verrouillage de l’ordinateur et la veille comptent toujours).
   - **Votre saisie est mise à l’abri d’abord.** Un document, un schéma ou un brouillon de méthode en cours est enregistré comme une
-    nouvelle version ou un brouillon. Les autres textes pas encore enregistrés sont gardés dans l’espace, chiffrés : à la
+    nouvelle version ou un brouillon ; la fiche ouverte d’un élément est enregistrée aussi. Les autres textes pas encore enregistrés sont gardés dans l’espace, chiffrés : à la
     réouverture, un encadré **« Saisie retrouvée »** les montre, avec **Copier** et **Ouvrir la page**. Rien n’est créé ni
     envoyé à votre place, et la mise en forme (gras, listes) est à refaire. Un mot de passe tapé n’est jamais gardé.
   - **L’espace ne se verrouille pas** pendant un enregistrement, une projection sur l’écran public,

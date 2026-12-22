@@ -257,7 +257,7 @@ export function ItemEditor({
   const nav = useContext(NavigationContext);
   // D-478 (ERG-07) : la fiche d'un élément existant s'enregistre seule, champ par champ ; la création garde son bouton « Créer ».
   const { engine, snapshot: auto } = useItemAutosave(target.mode === 'edit' ? target.itemId : null, method.definition, onSaved);
-  const { frame, whenOf } = useFieldGestures(engine);
+  const { frame, whenOf } = useFieldGestures(engine, auto.unsaved);
   const existing = useQuery(
     () =>
       target.mode === 'edit'
@@ -354,7 +354,8 @@ export function ItemEditor({
   const canSave = engine ? auto.failure !== null : type !== undefined && currentTitle.trim() !== '';
   /** Enregistre puis ferme ; l'appelant garde la fiche ouverte en cas d'échec. */
   const saveAndClose = async () => (engine ? engine.flush() : (await create()) !== null);
-  // Fiche existante : seule une saisie que quelque chose empêche d'enregistrer est « à perdre » ; le reste part tout seul.
+  // Fiche existante : seule une saisie que quelque chose empêche d'enregistrer est « à perdre » ; le reste part tout seul. Au verrouillage
+  // de l'espace (D-481) : le champ quitté s'enregistre, et ce qui ne peut pas l'être va dans la copie proposée à la réouverture.
   useDirtyGuard(engine ? () => engine.blocked() : dirty, canSave ? saveAndClose : undefined);
   /** Champ à corriger ou à trancher en premier. */
   const focusBlocked = () => {
