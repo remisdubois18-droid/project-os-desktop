@@ -8,12 +8,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { ensureTestVault, launch, remplacerReglage, sandbox, type Sandbox } from './app';
+import { ensureTestVault, launch, reglagesDuPoste, remplacerReglage, sandbox } from './app';
 import { rubrique } from './helpers/espaces';
 
 import { autresGestes } from './helpers/autres-gestes';
-/** Réglages du poste : `userData` de l'essai sur les sources ; en empaqueté `PROJECT_OS_USER_DATA` est ignoré, c'est le profil simulé (CH-88). */
-const reglagesDuPoste = (p: Sandbox): string => (process.env.PROJECT_OS_E2E_EXECUTABLE ? join(p.profile, 'AppData', 'Roaming', 'Project OS') : p.userData);
 const PW = 'mot-de-passe-programme-e2e';
 const nav = (page: Page, name: string) => rubrique(page, name);
 

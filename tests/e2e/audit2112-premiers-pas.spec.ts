@@ -11,7 +11,9 @@
  * 5) réouverture : « Afficher le mot de passe », puis « Mot de passe oublié ? » après un refus (NOV-23).
  */
 import { expect, test } from '@playwright/test';
+import { userInfo } from 'node:os';
 import { join } from 'node:path';
+import { displayNameFromAccount } from '../../src/core/domain/account-name';
 import { launch, sandbox } from './app';
 import { partie } from './helpers/espaces';
 
@@ -24,8 +26,8 @@ test('premiers pas : nom, aide, recherche, nouveau projet et réouverture', asyn
     await expect(creer.getByRole('heading', { name: 'Créer mon espace' })).toBeVisible();
     const nom = creer.getByLabel('Votre nom');
     await expect(nom).toBeVisible();
-    // Compte du poste d'essai « root » : identifiant technique, jamais proposé comme nom.
-    await expect(nom).toHaveValue('');
+    // Nom tiré du compte du poste d'essai : rien pour un identifiant technique (« root », « runner »), un nom lisible sinon.
+    await expect(nom).toHaveValue(displayNameFromAccount(userInfo().username));
     await expect(page.locator('[data-welcome-restore]').getByRole('button', { name: 'Restaurer une sauvegarde…' })).toBeVisible();
     await expect(page.locator('main.welcome .btn-primary:visible')).toHaveCount(1);
     await page.getByLabel('Nom de l’espace').fill('Espace Agnès');

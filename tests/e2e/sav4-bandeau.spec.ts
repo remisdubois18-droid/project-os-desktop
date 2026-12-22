@@ -13,14 +13,12 @@ import { closeSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, writ
 import { join } from 'node:path';
 import type { BackupProgress } from '../../src/core/contracts/api/backup';
 import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { ensureTestVault, launch, remplacerReglage, sandbox, type Sandbox } from './app';
+import { ensureTestVault, launch, reglagesDuPoste, remplacerReglage, sandbox, type Sandbox } from './app';
 import { stubSaveDialog } from './w3-6-aide';
 import { rubrique } from './helpers/espaces';
 
 import { autresGestes } from './helpers/autres-gestes';
 const PW = 'mot-de-passe-programme-e2e';
-/** Réglages du poste : `userData` de l'essai sur les sources ; en empaqueté, le profil simulé (CH-88). */
-const reglagesDuPoste = (p: Sandbox): string => (process.env.PROJECT_OS_E2E_EXECUTABLE ? join(p.profile, 'AppData', 'Roaming', 'Project OS') : p.userData);
 const menu = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 /** Barre de tête d'un passage programmé, dans l'emplacement `moduleBanners`. */
 const barreDeTete = (page: Page) => page.locator('[data-module-banners]').getByRole('group', { name: 'Sauvegarde programmée en cours' });

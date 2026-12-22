@@ -43,6 +43,7 @@ Variables utiles :
 - `PROJECT_OS_USER_DATA` : dossier des réglages du poste (isolement des tests, profil portable) ;
 - `PROJECT_OS_WORKSPACES_DIR` : dossier proposé par défaut pour les nouveaux espaces ;
 - `PROJECT_OS_E2E_EXECUTABLE` : exécuter les parcours e2e sur une application empaquetée ou installée ;
+- `PROJECT_OS_E2E_COMME_INSTALLE=1` : exécuter les parcours e2e sur les sources avec la règle des chemins de l’application installée (profil simulé comme dossier personnel, chaque chemin refusé autorisé par la confirmation du produit) ; sert à rejouer sans Windows les parcours refusés à une recette ;
 - `PROJECT_OS_DEV_URL` : charger l'interface depuis un serveur Vite de développement.
 
 Sous Linux en `root` (Cloud), Electron exige `--no-sandbox` : les tests l'ajoutent automatiquement.

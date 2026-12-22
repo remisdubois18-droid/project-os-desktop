@@ -8,7 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { IPC_INVOKE_CHANNEL } from '../../src/core/contracts/bridge';
-import { launch, sandbox, shot } from './app';
+import { launch, reglagesDuPoste, sandbox, shot } from './app';
 import { nouveauProjet, ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
@@ -103,9 +103,9 @@ test('note de séance non enregistrée : jamais en clair dans le profil, retrouv
   await app.close();
 
   // Témoin : la recherche voit bien ce qui est écrit dans le stockage du navigateur (l'ancienne copie déposée plus haut).
-  expect(filesContaining(join(s.userData, 'Local Storage'), ANCIEN).length).toBeGreaterThan(0);
+  expect(filesContaining(join(reglagesDuPoste(s), 'Local Storage'), ANCIEN).length).toBeGreaterThan(0);
   // Le texte n'est nulle part en clair : ni dans le profil (stockage du navigateur), ni dans le dossier de l'espace.
-  expect(filesContaining(s.userData, CANARI)).toEqual([]);
+  expect(filesContaining(reglagesDuPoste(s), CANARI)).toEqual([]);
   expect(filesContaining(wsDir, CANARI)).toEqual([]);
 
   ({ app, page } = await launch(s));
