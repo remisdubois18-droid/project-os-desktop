@@ -10,6 +10,7 @@ import { copiesOutliveRule, RETENTION_RULES, years as yearsText, type RetentionM
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
+import { ErasedCopiesNotice } from '../../components/erased-copies';
 import { MoreHelp } from '../../components/MoreHelp';
 import { useRetentionState } from '../../components/RetentionReminder';
 import { plural } from '../../components/text';
@@ -237,6 +238,7 @@ export function RetentionPage() {
         </div>
       </header>
       <ErrorBanner error={failure} />
+      {data.report && <ErasedCopiesNotice at={data.report.at} />}
 
       <section className="card" aria-labelledby="retention-rule-title">
         <h2 id="retention-rule-title">Projets clôturés ou archivés</h2>
