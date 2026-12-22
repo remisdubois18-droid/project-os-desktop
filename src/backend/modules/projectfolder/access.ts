@@ -183,9 +183,9 @@ export class FolderAccess implements ProjectFolderAccess {
   }
 
   glance(projectId: string): Promise<void> | null {
-    const waiting = this.ready(projectId);
-    if (waiting === null || (this.known.get(projectId)?.cause ?? null) === null) return waiting;
-    return Promise.race([waiting, new Promise<void>((done) => setTimeout(done, SHARED_FOLDER_RULES.glanceMs))]);
+    if ((this.known.get(projectId)?.cause ?? null) === null) return this.ready(projectId);
+    // Course menée hors de la file, en entier : l'appel y reprend sa place avant de continuer, que le dossier ait répondu ou non.
+    return awayFromQueue(() => Promise.race([this.ready(projectId) ?? Promise.resolve(), new Promise<void>((done) => setTimeout(done, SHARED_FOLDER_RULES.glanceMs))]));
   }
 
   fresh(projectId: string): boolean {

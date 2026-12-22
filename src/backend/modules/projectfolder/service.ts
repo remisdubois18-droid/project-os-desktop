@@ -300,7 +300,7 @@ export class ProjectFolderService {
     if (this.s.inBatch || this.busy.has(projectId)) throw new PosError('CONFLICT', `Un autre geste est en cours sur ce projet : réessayez dans un instant. ${UNCHANGED}`);
     this.busy.add(projectId);
     try {
-      await this.depositing.get(projectId);
+      await awayFromQueue(() => this.depositing.get(projectId) ?? Promise.resolve());
       return await gesture();
     } finally {
       this.busy.delete(projectId);

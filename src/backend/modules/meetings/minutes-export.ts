@@ -14,6 +14,7 @@ import { minutesDocxParts } from '../../../core/meetings/minutes-docx';
 import { minutesPrintDocument } from '../../../core/meetings/minutes-print';
 import { MINUTES_RENDER_SERVICE, type MinutesOutputFormat, type MinutesRenderService, type MinutesRendering } from '../../../core/documents/minutes-sources';
 import { MINUTES_TEMPLATE_NAME_MAX, type MinutesVersion } from '../../../core/contracts/api/meetings';
+import { awayFromQueue } from '../../shared/call-place';
 import { ZipWriter } from '../../util/zip';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { ModuleContext } from '../types';
@@ -45,7 +46,8 @@ export function minutesFile(meeting: { ref: string; title: string }, version: Mi
 /** Rangements en cours, par clé : chaque nouvelle demande attend la précédente (réussie ou non) avant de s'exécuter. */
 const pending = new Map<string, Promise<unknown>>();
 function serialized<T>(key: string, job: () => Promise<T>): Promise<T> {
-  const run = (pending.get(key) ?? Promise.resolve()).then(job, job);
+  const before = pending.get(key);
+  const run = (before === undefined ? Promise.resolve() : awayFromQueue(() => before)).then(job, job);
   const tail = run.catch(() => undefined);
   pending.set(key, tail);
   void tail.then(() => {

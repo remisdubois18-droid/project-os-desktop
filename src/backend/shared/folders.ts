@@ -23,12 +23,20 @@ import { fromWire, type FromProgram } from './wire';
 export type Silent = 'noAnswer' | 'notChecked';
 export type Answer<T> = { value: T } | { silent: Silent };
 
-export const silence = (cause: Silent): PosError => new PosError('NOT_FOUND', PROJECT_FOLDER_CAUSES[cause].message, { reason: 'notReachable', cause });
+/** `location` : le serveur a répondu qu'il n'est plus joignable (coupure franche). */
+export const silence = (cause: Silent | 'location'): PosError => new PosError('NOT_FOUND', PROJECT_FOLDER_CAUSES[cause].message, { reason: 'notReachable', cause });
+
+/** Retard d'une minuterie au-delà duquel la partie locale était occupée ailleurs. */
+const DEAF_MS = 100;
+/** Temps laissé ensuite pour entendre la réponse. */
+const HEAR_MS = 1_000;
 
 interface Pending {
   limit: number;
   /** Dernier signe de ce geste (ms). */
   sign: number;
+  /** Temps où la partie locale était elle-même occupée : elle n'a pas pu entendre de réponse (ms). */
+  deaf: number;
   timer: NodeJS.Timeout | undefined;
   done(answer: Answer<unknown>): void;
   fail(e: Error): void;
@@ -45,6 +53,8 @@ interface Location {
   muteSince: number | null;
   /** Essai en cours d'un emplacement muet : répond-il de nouveau ? */
   trial: Promise<boolean> | null;
+  /** Dernière demande (ms) : un emplacement dont plus rien ne se sert n'est plus essayé avant une opération. */
+  asked: number;
   /** Dernier chemin demandé, pour l'essayer de nouveau. */
   path: string;
   idle: NodeJS.Timeout | undefined;
@@ -100,6 +110,7 @@ export class SharedFolders {
   async checkBeforeBatch(): Promise<void> {
     const checks: Promise<unknown>[] = [];
     for (const at of this.locations.values()) {
+      if (Date.now() - at.asked > SHARED_FOLDER_RULES.idleMs) continue;
       if (at.muteSince !== null) checks.push(this.answersAgain(at));
       else if (at.runner !== null && Date.now() - at.sign > SHARED_FOLDER_RULES.reachableForMs) checks.push(this.send(at, 'touch', { path: at.path }, SHARED_FOLDER_RULES.probeMs));
     }
@@ -117,8 +128,9 @@ export class SharedFolders {
 
   private at(location: string, path: string): Location {
     let at = this.locations.get(location);
-    if (at === undefined) this.locations.set(location, (at = { runner: null, pending: new Map(), sign: 0, stuck: 0, muteSince: null, trial: null, path, idle: undefined }));
+    if (at === undefined) this.locations.set(location, (at = { runner: null, pending: new Map(), sign: 0, stuck: 0, muteSince: null, trial: null, asked: 0, path, idle: undefined }));
     at.path = path;
+    at.asked = Date.now();
     return at;
   }
 
@@ -151,7 +163,7 @@ export class SharedFolders {
       }
       clearTimeout(at.idle);
       const id = ++this.ids;
-      const p: Pending = { limit, sign: Date.now(), timer: undefined, done, fail };
+      const p: Pending = { limit, sign: Date.now(), deaf: 0, timer: undefined, done, fail };
       at.pending.set(id, p);
       this.watch(at, id, p);
       at.runner.send({ id, do: name, args });
@@ -198,6 +210,7 @@ export class SharedFolders {
     const p = at.pending.get(m.id);
     if (p === undefined) return;
     p.sign = at.sign;
+    p.deaf = 0;
     if ('alive' in m) return;
     this.forget(at, m.id, p);
     if ('value' in m) p.done({ value: m.value });
@@ -218,11 +231,13 @@ export class SharedFolders {
 
   /** Surveille le silence d'un geste : à son terme, l'emplacement est muet, sauf si un autre geste montre qu'il répond ou a droit à plus. */
   private watch(at: Location, id: number, p: Pending): void {
-    const left = p.sign + p.limit - Date.now();
-    p.timer = setTimeout(() => {
-      if (Date.now() - p.sign < p.limit) return this.watch(at, id, p);
+    const left = Math.max(p.sign + p.limit + p.deaf - Date.now(), 1);
+    const due = Date.now() + left;
+    const judge = () => {
+      if (!at.pending.has(id)) return;
+      if (Date.now() - p.sign < p.limit + p.deaf) return this.watch(at, id, p);
       const others = [...at.pending.values()].filter((o) => o !== p);
-      if (at.sign > p.sign || others.some((o) => Date.now() - o.sign < o.limit && o.limit > p.limit)) {
+      if (at.sign > p.sign || others.some((o) => Date.now() - o.sign < o.limit + o.deaf && o.limit > p.limit)) {
         at.runner?.send({ id, drop: true });
         this.forget(at, id, p);
         p.done({ silent: 'notChecked' });
@@ -230,7 +245,13 @@ export class SharedFolders {
       }
       at.muteSince = Date.now();
       this.stop(at, 'noAnswer');
-    }, Math.max(left, 1));
+    };
+    p.timer = setTimeout(() => {
+      const late = Date.now() - due;
+      if (late > DEAF_MS) p.deaf += late + Math.min(p.limit, HEAR_MS);
+      // Les réponses déjà arrivées sont lues d'abord.
+      setImmediate(judge);
+    }, left);
   }
 
   private stop(at: Location, silent: Silent): void {

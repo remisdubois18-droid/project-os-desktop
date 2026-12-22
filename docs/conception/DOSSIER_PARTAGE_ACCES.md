@@ -74,6 +74,8 @@ fichiers avant de les remplacer : une mise à jour pendant une panne passe. À e
 - **Au repos** : arrêté après deux minutes sans demande.
 - **Contenus** : ils ne passent jamais par les messages. Le programme copie entre le partage et un dossier de passage de l'Espace de
   travail, et rend taille et empreinte.
+  Un projet partagé que l'on regarde y est ainsi copié en entier, tel qu'il est sur le partage, le temps du geste : 64 Mo au plus,
+  retiré aussitôt. Après un arrêt brutal, il l'est à l'ouverture suivante de l'Espace de travail.
 - **Gestes entiers, pas appels un à un** : « relever ces fichiers », « apporter ce fichier », « poser ces fichiers sous un nom
   provisoire », « publier », « retirer si l'empreinte est celle-ci », « lister ». Un aller-retour par geste, et les contrôles contre les
   liens restent collés à l'accès qu'ils protègent.

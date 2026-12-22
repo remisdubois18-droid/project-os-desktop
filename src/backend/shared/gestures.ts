@@ -22,8 +22,11 @@ import type { Tick } from './tick';
 export interface Under {
   root: string;
   name: string;
+  /** Les dossiers du chemin ont été réglés ou jugés ailleurs (la personne a pu choisir un lien) : seul le fichier est contrôlé. */
+  judged?: boolean | undefined;
 }
 const pathOf = ({ root, name }: Under): string => join(root, ...name.split('/'));
+const requireNoLink = ({ root, name, judged }: Under): Promise<void> => (judged ? Promise.resolve() : requirePlain(root, name));
 
 /** Dossiers qui contiennent `path`, du plus proche à la racine. */
 function parentsOf(path: string): string[] {
@@ -111,7 +114,7 @@ async function putMarker({ folder, marker, replacing }: { folder: string; marker
 
 /** Contenu d'un fichier ; `null` s'il est absent. */
 async function content(file: Under, tick: Tick): Promise<Content | null> {
-  await requirePlain(file.root, file.name);
+  await requireNoLink(file);
   return contentOf(pathOf(file), tick);
 }
 
@@ -127,7 +130,7 @@ export interface CopyIntoFolder {
 
 /** Copie un fichier du poste sous un nom libre du dossier, puis le relit. `EEXIST` : ce nom est pris. */
 async function copyIn({ source, folder, to, zone }: CopyIntoFolder, tick: Tick): Promise<Content | null> {
-  await requirePlain(to.root, to.name);
+  await requireNoLink(to);
   const target = pathOf(to);
   await mkdir(dirname(target), { recursive: true });
   const temp = temporaryIn(folder);
@@ -140,14 +143,14 @@ async function copyIn({ source, folder, to, zone }: CopyIntoFolder, tick: Tick):
 
 /** Apporte un fichier du dossier à une place libre du poste. `reread` : le relit une fois posé, sous un nom provisoire jusque-là. */
 async function bring({ from, target, reread, maxBytes }: { from: Under; target: string; reread: boolean; maxBytes?: number | undefined }, tick: Tick): Promise<Content | null> {
-  await requirePlain(from.root, from.name);
+  await requireNoLink(from);
   tick.alive();
   return reread ? copyChecked(pathOf(from), temporaryFor(target), target, tick) : copyToNew(pathOf(from), target, tick, maxBytes);
 }
 
 /** Retire un fichier s'il est resté tel qu'il vient d'être lu (`stamp`) ; `null` : quel que soit son contenu. */
 async function remove({ file, stamp }: { file: Under; stamp: string | null }): Promise<'removed' | 'absent' | 'edited'> {
-  await requirePlain(file.root, file.name);
+  await requireNoLink(file);
   const path = pathOf(file);
   try {
     if (stamp !== null && stampOf(await lstat(path, { bigint: true })) !== stamp) return 'edited';

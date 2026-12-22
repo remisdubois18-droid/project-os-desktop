@@ -14,7 +14,8 @@ import { fsErrorMessage } from '../../../core/backup/errors';
 import { isProgramFile } from '../../../core/documents/program-files';
 import { isListableName, projectFileName } from '../../../core/domain/project-file';
 import type { Db } from '../../db/sqlite';
-import { isWithinDirectory } from '../../util/paths';
+import { relationOf } from '../../util/folder-relation';
+import { realPathOf } from '../../util/paths';
 import { documentsFolderOf } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule } from '../types';
@@ -199,6 +200,9 @@ async function depositProjectInner(input: DepositInput, internals: DepositIntern
       if (reason !== null) throw refusal('VALIDATION', 'folder_unreachable', `${reason} ${NOTHING_WRITTEN}`);
       found.state = await inspectReserved(session.db);
       if (found.state.kind === 'unreachable') throw refusal('VALIDATION', 'folder_unreachable', `${found.state.message} ${NOTHING_WRITTEN}`);
+      // Sur les chemins réels, relevés par le programme : un lien du partage pourrait mener dans l'Espace de travail.
+      const [real] = await sharedFolders.ask(locationOf(folder), folder, 'realPaths', { paths: [folder] });
+      if (relationOf(real!, realPathOf(session.info.directory)) !== 'apart') throw refusal('VALIDATION', null, `Le dossier partagé est dans l’Espace de travail : le projet n’a pas été enregistré. ${NOTHING_WRITTEN}`);
       // Dernier des contrôles : la copie des jours est écrite (ou retirée) ici, avant la collecte ; son retour arrière est gardé.
       if (input.relay?.prepare) undo.run = input.relay.prepare();
     },
@@ -213,7 +217,7 @@ async function depositProjectInner(input: DepositInput, internals: DepositIntern
       ? relayFileName('copy', f.project.name, f.header.createdAt, f.bodySha256, f.relay.relayId)
       : projectFileName(f.project.name, f.header.createdAt, f.bodySha256);
   let target = join(dir, name);
-  if (!isListableName(name) || isProgramFile(name.slice(0, -'.posprojet'.length)) || isWithinDirectory(session.info.directory, target))
+  if (!isListableName(name) || isProgramFile(name.slice(0, -'.posprojet'.length)))
     throw refusal('VALIDATION', null, 'Ce nom de fichier n’est pas utilisable : le projet n’a pas été enregistré. Rien n’a été écrit.');
 
   const deposited = (fileName: string, size: number, unchanged: boolean, extra: string[] = []): ProjectFileDeposited => ({
