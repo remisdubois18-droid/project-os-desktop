@@ -20,6 +20,7 @@ import { refNumber } from './common';
 import { ArchiveMention } from './KanbanArchivePanel';
 import { ExportScopePublisher } from './export-scope-publisher';
 import { KanbanFilterBar } from './KanbanFilterBar';
+import { FilterHidesAll, filterEmptiesPlanning } from './FilterHidesAll';
 import { FILTER_EMPTY_PLANNING } from './kanban-filter-messages';
 import { makeFilterEnv, peopleIn } from './kanban-filter';
 import { columnsSource, useBoardColumnsView } from './board-columns-view';
@@ -273,10 +274,8 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
         </p>
       )}
       {planned.length === 0 &&
-        (filter.active && viewItems.length > 0 && unplanned.length === 0 ? (
-          <p className="muted" role="status" data-testid="view-filter-empty">
-            {FILTER_EMPTY_PLANNING}
-          </p>
+        (filterEmptiesPlanning({ active: filter.active, total: filter.unarchived.length, kept: filter.kept.length, hasDated: filter.unarchived.some((i) => planningSpan(def, i) !== null) }) ? (
+          <FilterHidesAll text={FILTER_EMPTY_PLANNING} />
         ) : copy ? (
           <p className="muted">Aucun élément daté dans votre périmètre.</p>
         ) : (

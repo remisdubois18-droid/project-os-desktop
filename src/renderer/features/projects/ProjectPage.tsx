@@ -16,7 +16,9 @@ import type { ViewDef } from '../../../core/contracts/method';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { useNavigation, type Route } from '../../shell/navigation';
-import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
+import { Badge, Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
+import { ErrorBoundary } from '../../components/error-boundary';
+import { SmallWindowGroup } from '../../components/SmallWindowGroup';
 import { ProjectMenu } from './project-menu/ProjectMenu';
 import { useProjectMenuSlot } from '../../shell/project-menu-slot';
 import { publishProjectNav } from './current-project-nav';
@@ -24,7 +26,7 @@ import { afterLeaveGuards } from '../../components/leave-guard';
 import { MenuButton } from '../../components/Menu';
 import { documentGenerator, projectTabs } from '../registry';
 import { type DocumentGenerator, type GenerateDocumentRequest, type ProjectContext, type TabOpening } from '../types';
-import { entryTabOf, projectNavGroups, rememberedNavTab, rememberNavTab, navScopeChanged, spaceOfTab, SPACE_PURPOSES } from './projectNavAdapter';
+import { entryTabOf, forgetNavTab, projectNavGroups, rememberedNavTab, rememberNavTab, navScopeChanged, spaceOfTab, SPACE_PURPOSES } from './projectNavAdapter';
 import { BaselinesTab, hasChangeType } from './BaselinesTab';
 import { CockpitView } from './CockpitView';
 import { CopyBanner, CopyItemView, CopyItemsTable, CopyProjectSheet } from './copy';
@@ -277,9 +279,12 @@ export function ProjectPage({
 
   // Lien profond arrivé pendant que la page reste montée (autre onglet du même projet) ou changement de
   // projet : le repère demandé gagne ; sans lien, la mémoire du projet (vidée pour un autre projet).
+  // V-15 (audit du 21/12/2026) : suivre deux fois le même lien change deux fois l'écran. La demande de navigation elle-même compte
+  // (`route` : un objet neuf à chaque geste), pas seulement le nom de l'onglet demandé, inchangé la seconde fois.
+  const tabRequest = route.kind === 'project' && route.projectId === projectId && route.tab ? route : null;
   useEffect(() => {
     goTab(initialTab ?? rememberedNavTab(projectId), initialTab && initialAnchor ? { anchor: initialAnchor } : undefined);
-  }, [projectId, initialTab, initialAnchor]);
+  }, [projectId, initialTab, initialAnchor, tabRequest]);
 
   // S6 (D-443) : les rubriques sont rangées en huit espaces au plus par l'adaptateur de présentation — les clés restent celles
   // attendues par `showTab`, `showView`, `initialTab` et les liens réunions/portefeuille.
@@ -303,6 +308,16 @@ export function ProjectPage({
   const shownTab = absorbedBy ? `tab:${absorbedBy}` : tab;
   const active = tabs.length === 0 ? null : shownTab && tabs.some((t) => t.key === shownTab) ? shownTab : tabs[0]!.key;
 
+  const activeLabel = tabs.find((t) => t.key === active)?.label;
+  // DSA-05 (audit du 21/12/2026) : rubrique choisie dite aux lecteurs d'écran, le focus restant sur le menu ; rien à l'arrivée.
+  const announced = useRef<string | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  useEffect(() => {
+    if (!active) return;
+    if (announced.current !== null && announced.current !== active) setAnnouncement(`${activeLabel ?? ''} : rubrique affichée`);
+    announced.current = active;
+  }, [active, activeLabel]);
+
   // UI-10 : le dernier sous-onglet ouvert est mémorisé et repris à la prochaine ouverture dans la session.
   // S8 (D-444) : espaces et rubriques du projet affiché, pour « Rechercher ou demander » ; retirés quand la page s'en va.
   const openTabRef = useRef<(tab: string) => void>(() => undefined);
@@ -312,14 +327,24 @@ export function ProjectPage({
   };
   // Publier coûte une affectation : refait à chaque nouveau contexte ou menu, sans comparer.
   useEffect(() => {
-    if (ctx) publishProjectNav({ projectId: ctx.project.id, projectName: ctx.project.name, groups, openTab: (tab) => openTabRef.current(tab) });
+    if (ctx) publishProjectNav({ projectId: ctx.project.id, projectName: ctx.project.name, groups, activeLabel, openTab: (tab) => openTabRef.current(tab) });
   });
   useEffect(() => () => publishProjectNav(null), []);
   // S6 (D-443) : la rubrique est aussi retenue pour son espace, rouverte quand on y revient.
   const activeSpace = active ? spaceOfTab(groups, active) : undefined;
+  // V-10 : un onglet dont l'affichage a échoué n'est pas retenu, pour que le projet se rouvre toujours sur un onglet qui marche. La
+  // barrière prévient avant cet effet (panne au premier affichage) ou bien après (panne à l'arrivée des données) : les deux cas sont tenus.
+  const failedTab = useRef<string | null>(null);
   useEffect(() => {
-    if (active) rememberNavTab(projectId, active, activeSpace);
+    if (!active || failedTab.current === active) return;
+    failedTab.current = null;
+    rememberNavTab(projectId, active, activeSpace);
   }, [projectId, active, activeSpace]);
+  const tabFailed = () => {
+    if (!active) return;
+    failedTab.current = active;
+    forgetNavTab(projectId, active);
+  };
   // Onglet demandé indisponible (l'écran en montre un autre) : le paramètre d'ouverture est oublié, il ne revient pas plus tard.
   useEffect(() => {
     if (opening && active !== null && opening.tab !== active) setOpening(null);
@@ -381,19 +406,34 @@ export function ProjectPage({
       {/* F1 (UI-R01) : en-tête resserré, la frise des étapes sur la ligne de la méthode, pour que le contenu de la rubrique arrive tôt. */}
       <header className="page-header project-header">
         <div className="project-title">
-          <h1 ref={heading} tabIndex={-1}>
-            {project.name}
-            {project.code && <span className="muted"> · {project.code}</span>}
-          </h1>
+          {/* DSA-05 : la rubrique affichée est titrée à côté du nom du projet, sans prendre une ligne de plus. */}
+          <div className="project-heading">
+            <h1 ref={heading} tabIndex={-1}>
+              {project.name}
+              {project.code && <span className="muted"> · {project.code}</span>}
+            </h1>
+            {activeLabel && (
+              <h2 className="project-tab-title" data-testid="project-tab-title">
+                {activeLabel}
+              </h2>
+            )}
+          </div>
           <div className="project-meta">
             <Badge title={methodHeaderTitle(ctx.method, project)}>{methodHeaderLabel(ctx.method)}</Badge>
             {project.status !== 'active' && <Badge tone="warning">{project.status === 'closed' ? 'Clôturé' : 'Archivé'}</Badge>}
             <span className="muted small" data-testid="project-item-count">{copy ? copyScopeCount(ctx.items.length) : readsEach === null ? '' : readItemCountLabel(ctx.items.length, readsEach)}</span>
-            {phases.data && <PhaseStepper overview={phases.data} />}
+            {phases.data && (
+              <SmallWindowGroup label={currentPhaseLabel(phases.data.phases)} testId="phase-group">
+                <PhaseStepper overview={phases.data} />
+              </SmallWindowGroup>
+            )}
           </div>
         </div>
         {!copy && projectWritable(project) && primaryType && <CreateItemGroup projectId={project.id} primaryType={primaryType} creatable={planningView ? [] : creatable} onCreate={ctx.createItem} />}
       </header>
+      <p className="sr-only" aria-live="polite" data-testid="project-tab-announce">
+        {announcement}
+      </p>
       {copy && <CopyBanner projectName={project.name} />}
       {itemNotice && (
         <p className="muted small" role="status" data-testid="item-notice">
@@ -405,6 +445,8 @@ export function ProjectPage({
         : // Hors du cadre de l'espace (essais de composants) : le menu en tête de page.
           projectMenu}
       <div className="tab-panel" data-project-panel={active ?? ''}>
+        {/* V-10 : la panne d'un onglet reste dans l'onglet ; le menu du projet et l'en-tête restent là. Autre onglet : incident effacé. */}
+        <ErrorBoundary level="screen" resetKey={`${active}\u0000${opening?.seq ?? 0}`} onFail={tabFailed}>
         {active === 'cockpit' && <CockpitView ctx={ctx} />}
         {active === 'cockpit' && (
           <ModulePanels
@@ -433,7 +475,10 @@ export function ProjectPage({
         {active === 'baselines' && <BaselinesTab ctx={ctx} />}
         {active === 'history' && <ProjectHistory ctx={ctx} />}
         {active === 'proposals' && <ProposalsTab ctx={ctx} />}
+        </ErrorBoundary>
       </div>
+      {/* V-10 : une fiche ou une fenêtre de génération qui échoue ne remplace pas la page ; elle reste une fenêtre qui se ferme. */}
+      <ErrorBoundary level="dialog" resetKey={editor ? (editor.mode === 'edit' ? editor.itemId : `new-${editor.typeKey}`) : ''} frame={(panel) => <Modal title="Fiche" onClose={closeEditor}>{panel}</Modal>}>
       {editor &&
         (copy || editingItem?.copy === true ? (
           editingItem && <CopyItemView item={editingItem} method={ctx.method} projectId={project.id} onClose={closeEditor} />
@@ -459,9 +504,18 @@ export function ProjectPage({
             }}
           />
         ))}
-      {docRequest && generator && ctx.generateDocument && generator.render(ctx, docRequest, closeDocRequest)}
+      </ErrorBoundary>
+      <ErrorBoundary level="dialog" resetKey={docRequest ? 'ouverte' : ''} frame={(panel) => <Modal title="Générer un document" onClose={closeDocRequest}>{panel}</Modal>}>
+        {docRequest && generator && ctx.generateDocument && generator.render(ctx, docRequest, closeDocRequest)}
+      </ErrorBoundary>
     </div>
   );
+}
+
+/** Étape en cours, dite par le bouton qui remplace la frise des étapes en petite fenêtre (DSA-02). */
+export function currentPhaseLabel(phases: readonly { label: string; status: string }[]): string {
+  const i = phases.findIndex((p) => p.status === 'active');
+  return i < 0 ? `Étapes (${phases.length})` : `Étape ${i + 1} sur ${phases.length} : ${phases[i]!.label}`;
 }
 
 /**
@@ -480,7 +534,8 @@ export function CreateItemGroup({
 }) {
   return (
     <div className="create-group" data-create-right="yes">
-      <Button variant="primary" onClick={() => onCreate(primaryType.key)}>
+      {/* ERG-18 : Ctrl + N clique ce bouton (`shell/shortcuts.ts`). */}
+      <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => onCreate(primaryType.key)}>
         + {primaryType.label}
       </Button>
       {creatable.length > 1 && (

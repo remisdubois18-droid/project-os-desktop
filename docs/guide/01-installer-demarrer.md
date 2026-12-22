@@ -125,6 +125,10 @@ Le menu de gauche change avec la partie choisie : il ne montre que les rubriques
 rubrique ajoutée par une extension, que ce rangement ne connaît pas, va dans **Paramètres**, groupe **Autres rubriques** : elle
 n’est jamais perdue. Les menus ne se personnalisent plus : chaque rubrique a une seule place, la même pour tout le monde.
 
+Le bouton **Menu**, en haut à gauche, masque ou montre le menu de gauche ; ce choix est retenu sur ce poste. Dans une fenêtre
+étroite ou au grand zoom, le menu se replie seul, les outils d’une page se rangent sous un bouton (**Outils**) et, au très grand
+zoom, les cinq parties se rangent sous un bouton qui porte le nom de la partie ouverte.
+
 ![Portefeuille : les projets, les demandes, les décisions, les personnes et les réunions](images/d348-02-portefeuille.webp)
 
 **Le projet ouvert.** Sans projet ouvert, la partie **Projet** affiche **Choisir un projet** : la liste de vos projets actifs
@@ -180,6 +184,23 @@ diapositives) restent claires dans le thème sombre : c’est la page, pas l’i
 
 *Limite connue* : au démarrage, la fenêtre peut s’afficher un très bref instant sur fond clair avant que le thème sombre ne
 s’applique (le fond de la fenêtre native est fixe).
+
+### Taille du texte
+
+Dans la même rubrique **Apparence**, **Taille du texte** propose **Normale**, **Grande** et **Très grande**. Le choix
+s’applique tout de suite et est gardé sur ce poste. Pour agrandir toute la fenêtre, et pas seulement le texte : **Ctrl** et **+**,
+**Ctrl** et **-**, puis **Ctrl + 0** pour revenir (menu **Affichage**).
+
+### Raccourcis clavier
+
+| Touches | Effet |
+| --- | --- |
+| Ctrl + K | Rechercher, aller à un écran ou demander à l’assistant |
+| Ctrl + N | Créer, dans « Projets » ou dans un projet ouvert |
+| Ctrl + S | Enregistrer la saisie en cours (jamais une décision, un visa ou un vote) |
+| Ctrl + 1 à 5 | Ouvrir une des cinq parties, dans l’ordre de la barre du haut |
+
+La liste complète est dans l’**Aide**, onglet **Raccourcis**.
 
 ## Chercher partout
 

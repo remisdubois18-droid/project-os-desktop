@@ -6,6 +6,7 @@ import { documentReviewSignal } from '../../../core/documents/columns';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
 import { DashboardCard, ErrorBanner, Spinner } from '../../components/ui';
+import { useFoldAlerts } from '../../components/fold-alerts';
 import type { ProjectContext } from '../types';
 import { concernsDocuments } from './common';
 
@@ -14,6 +15,11 @@ const MAX = 5;
 export function DocumentsCockpitCard({ ctx }: { ctx: ProjectContext }) {
   // Sans le droit de lire les documents, aucun appel n'est fait (donc aucun refus inscrit au Journal) : la carte le dit.
   const docs = useQuery(() => call('documents.list', { projectId: ctx.project.id }), [ctx.project.id], concernsDocuments(ctx.project.id));
+  const toReview = (docs.data ?? []).flatMap((d) => {
+    const signal = documentReviewSignal(d);
+    return signal ? [{ ...d, signal }] : [];
+  });
+  useFoldAlerts('documents', toReview.length);
   if (docs.data === null) {
     return (
       <DashboardCard title="Documents à examiner" testId="documents">
@@ -28,10 +34,6 @@ export function DocumentsCockpitCard({ ctx }: { ctx: ProjectContext }) {
       </DashboardCard>
     );
   }
-  const toReview = docs.data.flatMap((d) => {
-    const signal = documentReviewSignal(d);
-    return signal ? [{ ...d, signal }] : [];
-  });
   return (
     <DashboardCard title="Documents à examiner" count={toReview.length} tone={toReview.length > 0 ? 'warning' : undefined} testId="documents">
       {toReview.length === 0 ? (

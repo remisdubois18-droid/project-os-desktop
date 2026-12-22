@@ -24,7 +24,7 @@ import { Sign } from '../../components/icons';
 /** Bouton « Enregistrer » d'une capacité : inactif tant que la valeur ne change pas. */
 function SaveCapacityButton({ changed, disabled }: { id: string; changed: boolean; empty: boolean; disabled: boolean }) {
   return (
-    <Button type="submit" size="sm" disabled={disabled || !changed}>
+    <Button data-shortcut="save" type="submit" size="sm" disabled={disabled || !changed}>
       Enregistrer
     </Button>
   );
@@ -91,7 +91,7 @@ function Grid({ w, writable }: { w: WorkloadSummary; writable: boolean }) {
         <p className="muted small">Aucune charge renseignée sur les éléments du projet.</p>
       ) : (
         <div className="table-wrap">
-          <table className="table finance-workload">
+          <table aria-label="Charge et capacité par personne" className="table finance-workload">
             <thead>
               <tr>
                 <th scope="col">Ressource</th>

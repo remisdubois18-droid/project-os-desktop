@@ -17,6 +17,7 @@ import {
 } from '../../../core/studio/wizard-model';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { METHOD_APPLIES_TO_MAX } from '../../../core/contracts/api/core';
 import { sameNameWarning } from '../../../core/studio/gallery';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
@@ -41,7 +42,7 @@ export interface CreatedWizardMethod {
 
 /**
  * STU-02 (audit du 21/12/2026) : ce que « Préciser davantage » ferait perdre si le brouillon ne peut pas encore être créé (l'autre
- * assistant ne reprend que le nom). `null` : rien de saisi au-delà du nom et du texte « À quels projets ».
+ * assistant ne reprend que le nom et « À quels projets », V-12). `null` : rien de saisi au-delà de ces deux réponses.
  */
 export function detailLoss(a: WizardAnswers): string | null {
   const parts: string[] = [];
@@ -56,7 +57,7 @@ export function detailLoss(a: WizardAnswers): string | null {
   if (a.rules.length) parts.push('vos choix de la page 7');
   if (!parts.length) return null;
   const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} et ${parts.at(-1)}` : parts[0]!;
-  return `Vos réponses (${list}) ne peuvent pas encore former un brouillon et seraient perdues : l’autre assistant pose d’autres questions et ne reprend que le nom. Continuer ?`;
+  return `Vos réponses (${list}) ne peuvent pas encore former un brouillon et seraient perdues : l’autre assistant pose d’autres questions et ne reprend que le nom et « À quels projets s’applique-t-elle ? ». Continuer ?`;
 }
 
 /** Les appels que la création utilise (les mêmes pour les deux assistants). */
@@ -318,7 +319,7 @@ function PageBody({ page, a, onChange }: { page: number; a: WizardAnswers; onCha
 
 /* ------------------------------------------------------------------------------------------------------ Fenêtre */
 
-export function StepsWizard({ onClose, onCreated, onDetail }: { onClose: () => void; onCreated: (m: CreatedWizardMethod) => void; onDetail: (name: string) => void }) {
+export function StepsWizard({ onClose, onCreated, onDetail }: { onClose: () => void; onCreated: (m: CreatedWizardMethod) => void; onDetail: (kept: { name: string; appliesTo: string }) => void }) {
   const [answers, setAnswers] = useState<WizardAnswers>(emptyWizardAnswers);
   const [page, setPage] = useState(0);
   const [error, setError] = useState<ApiError | null>(null);
@@ -366,9 +367,14 @@ export function StepsWizard({ onClose, onCreated, onDetail }: { onClose: () => v
       await create(false, true);
       return;
     }
+    // V-12 : « À quels projets » part avec le brouillon de l'autre assistant ; trop long, il serait refusé à la fin : dit tout de suite.
+    if (answers.appliesTo.trim().length > METHOD_APPLIES_TO_MAX) {
+      setPage(0);
+      return;
+    }
     const loss = detailLoss(answers);
     if (loss && !(await askConfirm({ title: 'Changer d’assistant ?', message: loss, confirmLabel: 'Continuer sans mes réponses', cancelLabel: 'Revenir à mes réponses' }))) return;
-    onDetail(answers.name);
+    onDetail({ name: answers.name, appliesTo: answers.appliesTo });
   };
 
   return (
@@ -387,7 +393,7 @@ export function StepsWizard({ onClose, onCreated, onDetail }: { onClose: () => v
           <Button
             disabled={busy}
             onClick={() => void detail()}
-            title={tryProblem(answers, Math.max(page, 1)) === null ? 'Crée le brouillon avec toutes vos réponses et l’ouvre dans l’éditeur, pour tout préciser.' : 'Ouvre l’assistant détaillé (il reprend le nom).'}
+            title={tryProblem(answers, Math.max(page, 1)) === null ? 'Crée le brouillon avec toutes vos réponses et l’ouvre dans l’éditeur, pour tout préciser.' : 'Ouvre l’assistant détaillé (il reprend le nom et « À quels projets s’applique-t-elle ? »).'}
           >
             Préciser davantage
           </Button>

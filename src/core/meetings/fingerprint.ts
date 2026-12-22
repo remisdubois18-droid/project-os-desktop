@@ -5,7 +5,7 @@
  * Pure et déterministe ; le hachage est injecté (le noyau n'a pas accès aux modules de hachage du backend).
  * Ne pas confondre avec la somme de contrôle du texte publié.
  */
-import type { MinutesInput } from './minutes';
+import { noteFormerlyLeftOut, type MinutesInput } from './minutes';
 import { canonicalJson } from '../domain/canonical';
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -47,6 +47,9 @@ export function minutesSourceSnapshot(input: MinutesInput): unknown {
     // Ordre du jour : l'ordre des points est significatif (numérotation du compte rendu).
     agenda: [...input.agenda].sort((a, b) => a.position - b.position).map((p) => ({ title: p.title, itemId: p.itemId, notes: p.notes, uncertain: p.uncertain })),
     generalNotes: input.generalNotes,
+    // V-05 (audit du 21/12/2026) : une note de cette réunion manquait au brouillon préparé avant la correction ; écrit seulement dans ce
+    // cas, pour que ce brouillon soit dit à régénérer (les autres empreintes ne changent pas, une version validée non plus).
+    ...(noteFormerlyLeftOut(input) ? { notesPlaced: true } : {}),
     proposals: sortedBy(input.proposals, (p) => p.id).map((p) => ({
       id: p.id,
       status: p.status,

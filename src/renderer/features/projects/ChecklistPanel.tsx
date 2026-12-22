@@ -206,7 +206,7 @@ function Entry({ entry, index, last, editable, busy, run, ctx }: { entry: Checkl
             Texte de la case
           </label>
           <input id={`checklist-rename-${entry.id}`} value={value} onChange={(e) => setValue(e.target.value)} maxLength={CHECKLIST_TEXT_MAX} autoFocus />
-          <Button size="sm" variant="primary" type="submit" disabled={busy || !value.trim()}>
+          <Button data-shortcut="save" size="sm" variant="primary" type="submit" disabled={busy || !value.trim()}>
             Enregistrer
           </Button>
           <Button size="sm" variant="ghost" onClick={cancel}>
