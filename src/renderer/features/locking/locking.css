@@ -7,4 +7,4 @@
 .unsaved-copy-value { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .unsaved-copy-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .typing-veil { border: 1px solid var(--border); border-radius: 12px; padding: 24px; background: var(--surface); color: var(--text); }
-.typing-veil::backdrop { background: rgb(0 0 0 / 45%); }
+.typing-veil::backdrop { background: var(--scrim); }
