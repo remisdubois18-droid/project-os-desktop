@@ -2,10 +2,9 @@
 // demande, sont-ils vraiment joués par la recette Windows ? Relit le rapport JSON de Vitest, écrit leur nombre au journal et dans
 // le compte rendu du passage GitHub, et échoue si un fichier en joue moins que son minimum.
 //
-//   node scripts/windows/essais-droits.mjs <rapport.json> [--ciblee]
-//     --ciblee : recette d'une liste de fichiers ; un passage sans aucun de ces essais est alors admis.
-//
-// Une part de la suite ne contient que ses fichiers : chacune compte et contrôle les siens.
+//   node scripts/windows/essais-droits.mjs <rapport.json> [--partielle]
+//     --partielle : une part de la suite, ou une recette de quelques fichiers ; n'avoir aucun de ces essais est alors admis, et
+//     écrit. Chaque part ne contient que ses fichiers : elle compte et contrôle les siens.
 import { appendFileSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { PLAFOND, ignoresParFichier } from '../ci/essais-ignores.mjs';
@@ -39,7 +38,7 @@ export const JOUES_AU_MOINS = Object.freeze({
  * @param {Map<string, { ignores: number, total: number }>} parFichier
  * @param {Record<string, number>} plafondLinux essais que le contrôle Linux ignore, par fichier
  */
-export function releverDroits(parFichier, plafondLinux, { ciblee = false } = {}) {
+export function releverDroits(parFichier, plafondLinux, { partielle = false } = {}) {
   const lignes = [];
   const refus = [];
   let joues = 0;
@@ -55,7 +54,7 @@ export function releverDroits(parFichier, plafondLinux, { ciblee = false } = {})
     lignes.push(`| ${f.replace(/^tests\//, '')} | ${ici} | ${minimum} | ${r.ignores} | ${plafondLinux[f] ?? 0} |`);
     if (ici < minimum) refus.push(`${f} : ${ici} essai(s) joué(s), minimum ${minimum}`);
   }
-  if (!lignes.length && !ciblee) refus.push('aucun essai des droits Windows dans ce rapport');
+  if (!lignes.length && !partielle) refus.push('aucun essai des droits Windows dans ce rapport');
   const total = `Droits et disques Windows : ${joues} essais joués ici (dont ${ignoresLinux} que le contrôle Linux ignore), ${ignores} ignorés ici.`;
   const texte = lignes.length
     ? `### Essais des droits Windows (EFC-04)\n\n${total}\n\n| Fichier | Joués ici | Minimum | Ignorés ici | Ignorés par le contrôle Linux |\n|---|---:|---:|---:|---:|\n${lignes.join('\n')}\n`
@@ -67,8 +66,8 @@ const isMain = !!process.argv[1] && import.meta.url === pathToFileURL(process.ar
 if (isMain) {
   const args = process.argv.slice(2);
   const rapport = args.find((a) => !a.startsWith('--'));
-  if (!rapport) throw new Error('Usage : node scripts/windows/essais-droits.mjs <rapport.json> [--ciblee]');
-  const { texte, refus } = releverDroits(ignoresParFichier(JSON.parse(readFileSync(rapport, 'utf8'))), JSON.parse(readFileSync(PLAFOND, 'utf8')), { ciblee: args.includes('--ciblee') });
+  if (!rapport) throw new Error('Usage : node scripts/windows/essais-droits.mjs <rapport.json> [--partielle]');
+  const { texte, refus } = releverDroits(ignoresParFichier(JSON.parse(readFileSync(rapport, 'utf8'))), JSON.parse(readFileSync(PLAFOND, 'utf8')), { partielle: args.includes('--partielle') });
   console.log(texte);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${texte}\n`);
   if (refus.length) {

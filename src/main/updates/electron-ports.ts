@@ -1,11 +1,12 @@
 /**
- * Ports Electron de la mise à jour (D-338) : lecture https par la pile réseau de Chromium (`net.fetch` : proxy du poste et
+ * Ports Electron de la mise à jour (D-338) : lecture https par la pile réseau de Chromium (`net.request` : proxy du poste et
  * certificats du système, comme le navigateur), confirmation native, contrôle de la signature Windows, lancement détaché de
  * l'installateur. Le reste du parcours est dans `updater.ts`, sans Electron.
  */
 import { dialog, net, session, type BrowserWindow, type IncomingMessage, type Session } from 'electron';
 import { execFile, spawn } from 'node:child_process';
 import { join } from 'node:path';
+import { withNameLookups } from '../name-lookups';
 import type { WindowsSignature } from './updater';
 
 /** Délai de lecture de l'avis de version. */
@@ -98,7 +99,7 @@ async function* bodyOf(res: IncomingMessage): AsyncIterable<Uint8Array> {
 }
 
 export async function fetchTextHttps(url: string, maxBytes: number): Promise<string> {
-  const res = await httpsGet(url, MANIFEST_TIMEOUT_MS);
+  const res = await withNameLookups(() => httpsGet(url, MANIFEST_TIMEOUT_MS));
   const declared = Number(res.headers['content-length'] ?? '0');
   if (declared > maxBytes) throw new Error('avis de version trop gros');
   const chunks: Uint8Array[] = [];
@@ -112,7 +113,7 @@ export async function fetchTextHttps(url: string, maxBytes: number): Promise<str
 }
 
 export async function* openHttps(url: string): AsyncIterable<Uint8Array> {
-  yield* bodyOf(await httpsGet(url, INSTALLER_TIMEOUT_MS));
+  yield* bodyOf(await withNameLookups(() => httpsGet(url, INSTALLER_TIMEOUT_MS)));
 }
 
 /** Confirmation native : « Plus tard » est le choix par défaut et celui d'Échap. */

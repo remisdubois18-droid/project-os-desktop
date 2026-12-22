@@ -27,6 +27,7 @@ import { cleanStalePreviews } from '../backend/modules/documents/conversions';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
 import { CloseFlush } from './close-flush';
 import { LOCK_TICK_MS, ShelterRequest, WorkspaceLock } from './workspace-lock';
+import { cutNameLookups } from './name-lookups';
 import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, measureIpcBytes, nativeModuleProblem, noNetworkProxy, packagedLaunchRefusal, pageRequestRefused, weakeningSwitchesPresent } from './trust';
 import { handleInterface, INTERFACE_SCHEME_PRIVILEGES, interfaceUrl } from './interface-protocol';
 import { adoptFileStorage, hasBrowserStorage } from './interface-storage';
@@ -341,9 +342,14 @@ function openPublicWindow(): void {
     }
     sendPublicState();
   });
-  void networkCut.then(() => {
-    if (!win.isDestroyed()) return win.loadURL(DEV_ORIGIN !== null ? `${DEV_ORIGIN}/public.html` : interfaceUrl('public.html'));
-  });
+  networkCut
+    .then(() => (win.isDestroyed() ? undefined : win.loadURL(DEV_ORIGIN !== null ? `${DEV_ORIGIN}/public.html` : interfaceUrl('public.html'))))
+    .catch((e: Error) => {
+      // Fermée pendant son chargement : rien à dire. Sinon, pas d'écran noir sans explication : il se ferme et le journal le dit.
+      if (win.isDestroyed()) return;
+      console.error(`[ecran-public] ouverture impossible : ${e.message}`);
+      win.destroy();
+    });
 }
 
 /** Écrans du poste pour le choix de l'écran de projection (B-4, L2bis-D2) ; aucune fenêtre principale : liste vide. */
@@ -704,6 +710,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
     );
     // WebRTC échappe à ce filtre (SAP-10) : le réseau de la session est coupé, UDP et TCP, avant la première fenêtre.
     await session.defaultSession.setProxy(noNetworkProxy(DEV_ORIGIN));
+    cutNameLookups();
     // Clé du poste (D-331) : ouverte ici par la protection du système (DPAPI sous Windows), remise à la partie locale qui en
     // chiffre les secrets du poste et les clés des espaces gardées ici (`station-cipher.ts`).
     const stationKey = loadStationKey(app.getPath('userData'), safeStorageCipher(safeStorage, process.platform));

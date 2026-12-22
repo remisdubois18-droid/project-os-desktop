@@ -123,9 +123,9 @@ describe('recette Windows : nombre d’essais des droits vraiment joués', () =>
     expect(releverDroits(passage([...cinq.slice(1), 'skipped']), { [f]: 5 }).refus).toEqual([`${f} : 4 essai(s) joué(s), minimum 5`]);
   });
 
-  it('aucun de ces essais dans le rapport : refusé, sauf pour une recette ciblée', () => {
+  it('aucun de ces essais dans le rapport : refusé, sauf pour une part ou une recette ciblée', () => {
     const vide = ignoresParFichier(rapport({ 'tests/unit/rien.test.ts': ['passed'] }));
     expect(releverDroits(vide, {}).refus).toEqual(['aucun essai des droits Windows dans ce rapport']);
-    expect(releverDroits(vide, {}, { ciblee: true }).refus).toEqual([]);
+    expect(releverDroits(vide, {}, { partielle: true }).refus).toEqual([]);
   });
 });

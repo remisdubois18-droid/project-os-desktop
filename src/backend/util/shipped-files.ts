@@ -9,7 +9,7 @@
  * il serait modifiable comme les fichiers qu'il couvre.
  *
  * Ce que ce contrôle laisse passer : un programme déjà actif dans la session qui change un fichier entre le contrôle et le
- * lancement, ou qui modifie l'exécutable même de Project OS. Seules la signature et une installation pour tous
+ * lancement, ou qui modifie l'exécutable même de Project OS ou les bibliothèques d'Electron à côté de lui. Seules la signature et une installation pour tous
  * (`docs/exploitation/GUIDE_DSI.md`) y répondent.
  */
 import { createHash } from 'node:crypto';

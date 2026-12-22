@@ -361,9 +361,10 @@ jobs:
         shell: pwsh
         env:
           VITEST_FILES: ${{ needs.demande.outputs.vitest_files }}
+          VITEST_PARTS: ${{ needs.demande.outputs.nb_parts }}
         run: |
-          $ciblee = if ("$env:VITEST_FILES".Trim()) { '--ciblee' } else { '' }
-          node scripts/windows/essais-droits.mjs (Join-Path $env:RUNNER_TEMP 'vitest-windows.json') $ciblee
+          $partielle = if ("$env:VITEST_FILES".Trim() -or $env:VITEST_PARTS -ne '1') { '--partielle' } else { '' }
+          node scripts/windows/essais-droits.mjs (Join-Path $env:RUNNER_TEMP 'vitest-windows.json') $partielle
           exit $LASTEXITCODE
       - name: Read-only removals under Electron's Node (real read-only files, root-cause probe)
         # Rejeu d'une liste fixe de fichiers : une seule fois, sur la première part.
