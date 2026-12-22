@@ -117,6 +117,7 @@ Journal du 22/12/2026 (heure universelle), un fil du projet par chantier :
 | `etat-depose` | un fil | 20 h 01 | 9dd5e1af2 |
 | `restes-securite`, `documents-types` | un fil chacun | 20 h 03 | 0633c681a |
 | `partage-coupe` | un fil | 20 h 20 | c8f3b2d6c |
+| `sauvegarde-ensemble` | un fil | 20 h 48 | 78890c78e |
 
 Résultat de la vérification (demande 181, `VERIFICATION.md`) : 120 lignes contrôlées, 82 réglées, 27 en partie, 1 non réglée
 (STU-04), 8 écartées par décision, 2 confiées ailleurs. Défauts trouvés V-01 à V-23, répartis entre `corrections-verification`
@@ -141,7 +142,7 @@ Tranches de la section 10 de l'étude, dans l'ordre prévu :
 | `sauvegarde-ensemble` | Sauvegarde et restauration de l'ensemble, dernière copie jamais retirée (7) | `dossiers-projet-1` étape C dans `main` | Opus 5.6, élevé |
 | `magasin-chiffre` | Anciennes versions chiffrées et gardées une fois (9) | `etat-depose` pour la clé, `partage-coupe` et `sauvegarde-ensemble` | Opus 5.6, élevé |
 | `reprise-projet` | Reprendre un projet depuis son dossier (6), mot de passe d'un projet | `etat-depose`, demandes A et B | Opus 5.6, élevé |
-| `mots-messages`, seconde demande | « Espace de travail », « volets », nom de l'export (1) ; puis guide, RGPD et exploitation (10) | Tout ce qui précède | Opus 5.6, moyen |
+| `mots-finaux` (seconde demande de `mots-messages`) | « Espace de travail », « volets », nom de l'export (1) ; puis guide, RGPD et exploitation (10) | Tout ce qui précède | Opus 5.6, moyen |
 
 Puis l'essai avec le propriétaire, sur un de ses projets et son lecteur réseau (question 8). Fils ouverts le 22/12/2026 à 18 h 02
 (heure universelle), consignes à la révision 432ed8df1 : `dossiers-projet-1` et `essai-dossier-partage`.
@@ -247,6 +248,8 @@ ensemble sur une branche d'intégration, vérifiée par GitHub avant fusion) :
 | n° 192 | Clé de secours à imprimer (FDP-11) | Fusionnée le 22/12 par la demande 193 (17927aeaa), chiffrement et code relus par la coordination, après deux relectures d'un relecteur distinct. Ni vraie imprimante ni vrai Windows | D-489 |
 | n° 188 | RCI-07, RCI-09, RCD-20 : écrans sans comptes ni droits, aides communes réunies, Échap dès l'ouverture d'une fenêtre | Assemblée le 22/12, code du moteur, aides communes, tableau, Gantt et copies relus par la coordination ; le reste par deux relecteurs du chantier. Reprise avec la fin de la 191 (9898de470) : une fenêtre compte comme ouverte tant qu'elle n'a pas rendu le focus, parcours à l'appui | D-491 |
 | n° 194 | Essai sur un vrai partage Windows (D-485, question 8) : flux lancé à la main, constats, douze règles ; neuf défauts du produit décrits | Assemblée le 22/12, code et constats relus par la coordination. Rien dans `src/`. Un parcours (`f2-partage-dossier`) rouge avant tout accès au partage : écran de 1024 x 768 de la machine GitHub, menu de gauche replié depuis ERG-04 ; l'essai règle sa taille d'écran comme la recette Windows | D-490 |
+| n° 196 | NOV-01 point 5, STU-08 : rubriques vides dites « À compléter : … », annoncées avant de générer ; Méthode par phases 1.12.0 (procès-verbal 8 rubriques sur 8, dossier d'exploitation 15 sur 16) | Assemblée le 22/12, code relu en entier. Deux conflits avec la 188 (droits retirés) réglés à l'intégration. Word, Excel et PowerPoint réels non essayés | D-493 |
+| n° 197 | Clé de chaque dossier de projet et copie complète chiffrée : format, écriture, lecture (`etat-depose`, demande A), sans effet à l'écran | Assemblée le 22/12, format et code relus en entier par la coordination, chiffrement relu avant par un second relecteur. À mesurer avant le dépôt automatique : 2,7 s et 1,4 Gio près des bornes. Non essayé sous Windows | D-492 |
 
 Vague 2, réglages d'assemblage faits par la coordination : guide de la sauvegarde (12 caractères de la n° 150 et
 « garder les 10 dernières » de la n° 154 réunis, sans trace de conception, D-466) ; `BackupPage.tsx` (contrôle du mot de

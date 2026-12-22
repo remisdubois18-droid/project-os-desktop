@@ -58,8 +58,8 @@ describe('texte ODF à plat (.fodt)', () => {
     const g = await app.call('documents.generate', { projectId, templateId: t.id, title: 'Note de lancement', fields: { redacteur: 'Camille' } });
     expect(g.version.absolutePath).toMatch(/\.fodt$/);
     expect(g.document.workingPath).toMatch(/\.fodt$/);
-    expect(statSync(g.version.absolutePath).mode & 0o222).toBe(0);
     const xml = readFileSync(g.version.absolutePath, 'utf8');
+    expect(statSync(g.version.absolutePath).mode & 0o222).toBe(0);
     expect(xml).toMatch(/^<\?xml[^>]*\?>\s*<office:document /);
     expect(xml).toContain('<text:bookmark-start text:name="pos:objectif"/>Moderniser l’intranet<text:bookmark-end text:name="pos:objectif"/>');
     expect(xml).toContain('À compléter : responsable du projet');
