@@ -65,7 +65,8 @@ const REMOVED: Record<UnsavedAbout['kind'], string> = {
   method: 'Ce brouillon de méthode n’existe plus.',
 };
 
-function Recovered({ copy, onGone }: { copy: UnsavedCopy; onGone: () => void }) {
+/** `person` : texte d'une autre personne, lu après confirmation ; sans elle, la saisie est à la personne de ce poste. */
+function Recovered({ copy, person, onGone }: { copy: UnsavedCopy; person?: string; onGone: () => void }) {
   const nav = useContext(NavigationContext);
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -86,23 +87,28 @@ function Recovered({ copy, onGone }: { copy: UnsavedCopy; onGone: () => void }) 
     else go();
   };
   const discard = async () => {
-    if (!(await askConfirm({ title: 'Supprimer cette saisie ?', message: 'Le texte retrouvé sera effacé pour de bon. Vérifiez que vous l’avez repris.', confirmLabel: 'Supprimer', cancelLabel: 'Garder' }))) return;
+    const question = person
+      ? { title: `Supprimer le texte de « ${person} » ?`, message: 'Il sera effacé pour de bon : cette personne ne le retrouvera pas. Le Journal notera la suppression, sans le texte.' }
+      : { title: 'Supprimer cette saisie ?', message: 'Le texte retrouvé sera effacé pour de bon. Vérifiez que vous l’avez repris.' };
+    if (!(await askConfirm({ ...question, confirmLabel: 'Supprimer', cancelLabel: 'Garder' }))) return;
     setBusy(true);
-    call('ui.discardUnsaved', { id: copy.id })
+    call('ui.discardUnsaved', { id: copy.id, ...(person ? { confirmedOther: true as const } : {}) })
       .then(onGone)
       .catch((e: unknown) => toast.error('Suppression impossible', [String((e as Error).message)]))
       .finally(() => setBusy(false));
   };
   return (
-    <section className="banner banner-info unsaved-copy" aria-label={`Saisie retrouvée, ${name ?? copy.place}`} data-unsaved-copy>
+    <section className="banner banner-info unsaved-copy" aria-label={`${person ? `Texte de ${person}` : 'Saisie retrouvée'}, ${name ?? copy.place}`} data-unsaved-copy={person ? 'other' : 'own'}>
       <p>
         <strong>
-          Saisie retrouvée : « {name ?? copy.place} »{name && copy.place !== copy.about?.title && copy.about?.kind !== 'method' ? ` (${copy.place})` : ''}.
+          {person ? `Texte non enregistré de « ${person} »` : 'Saisie retrouvée'} : « {name ?? copy.place} »{name && copy.place !== copy.about?.title && copy.about?.kind !== 'method' ? ` (${copy.place})` : ''}.
         </strong>{' '}
         {copy.about && copy.about.state !== 'present' && `${REMOVED[copy.about.kind]} Vous pouvez encore copier votre texte. `}
-        {copy.authorKnown
-          ? `Vous étiez en train d’écrire quand l’espace s’est verrouillé, le ${moment(copy.at)}. Rien n’a été enregistré à votre place : recopiez ce que vous voulez garder.`
-          : `Quelqu’un était en train d’écrire quand l’espace s’est verrouillé, le ${moment(copy.at)}. La version d’alors ne notait pas qui : si ce texte n’est pas à vous, laissez-le.`}
+        {person
+          ? `Écrit le ${moment(copy.at)}, jamais enregistré. Il attend toujours cette personne sur son poste, sauf si vous le supprimez.`
+          : copy.authorKnown
+            ? `Vous étiez en train d’écrire quand l’espace s’est verrouillé, le ${moment(copy.at)}. Rien n’a été enregistré à votre place : recopiez ce que vous voulez garder.`
+            : `Quelqu’un était en train d’écrire quand l’espace s’est verrouillé, le ${moment(copy.at)}. La version d’alors ne notait pas qui : si ce texte n’est pas à vous, laissez-le.`}
       </p>
       <details className="unsaved-copy-fields" open={copy.fields.length <= 3}>
         <summary>{copy.fields.length > 1 ? `Voir les ${copy.fields.length} champs` : 'Voir le texte'}</summary>
@@ -138,7 +144,7 @@ function Recovered({ copy, onGone }: { copy: UnsavedCopy; onGone: () => void }) 
           </Button>
         )}
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => void discard()}>
-          Supprimer cette saisie…
+          {person ? 'Supprimer ce texte…' : 'Supprimer cette saisie…'}
         </Button>
       </p>
     </section>
@@ -148,12 +154,14 @@ function Recovered({ copy, onGone }: { copy: UnsavedCopy; onGone: () => void }) 
 /** Annonces déjà fermées depuis le lancement : l'espace se verrouille souvent, la même phrase ne revient pas à chaque réouverture. */
 const closedNotices = new Set<string>();
 
-/** Textes non enregistrés d'une autre personne, ou laissés par celle-ci sur un autre poste (V-08) : dits, jamais montrés. */
+/** Textes non enregistrés d'une autre personne, ou laissés par celle-ci sur un autre poste (V-08) : dits ; celui d'une autre personne n'est montré qu'après confirmation. */
 function Waiting({ items, onChange }: { items: readonly UnsavedWaiting[]; onChange: () => void }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [, redraw] = useState(0);
+  const [read, setRead] = useState<readonly UnsavedCopy[]>([]);
   const shown = items.filter((w) => !closedNotices.has(w.id));
+  const unread = shown.filter((w) => !w.mine && !read.some((c) => c.id === w.id));
   const close = (list: readonly UnsavedWaiting[]) => {
     for (const w of list) closedNotices.add(w.id);
     redraw((n) => n + 1);
@@ -165,7 +173,28 @@ function Waiting({ items, onChange }: { items: readonly UnsavedWaiting[]; onChan
       .catch((e: unknown) => toast.error('Reprise impossible', [String((e as Error).message)]))
       .finally(() => setBusy(false));
   };
-  const people = [...new Set(shown.filter((w) => !w.mine).map((w) => w.person))].map((person) => shown.filter((w) => !w.mine && w.person === person));
+  const readTexts = async (list: readonly UnsavedWaiting[]) => {
+    const many = list.length > 1;
+    const confirmed = await askConfirm({
+      title: `Lire ${many ? 'les textes' : 'le texte'} de « ${list[0]!.person} » ?`,
+      message: many
+        ? 'Cette personne ne les a pas encore enregistrés. Lire ne change rien : elle les retrouvera sur son poste.'
+        : 'Cette personne ne l’a pas encore enregistré. Lire ne change rien : elle le retrouvera sur son poste.',
+      confirmLabel: 'Lire',
+      cancelLabel: 'Ne pas lire',
+      danger: false,
+    });
+    if (!confirmed) return;
+    setBusy(true);
+    Promise.all(list.map((w) => call('ui.readOtherUnsaved', { id: w.id, confirmed: true })))
+      .then((texts) => setRead((known) => [...known, ...texts]))
+      .catch((e: unknown) => {
+        toast.error('Lecture impossible', [String((e as Error).message)]);
+        onChange();
+      })
+      .finally(() => setBusy(false));
+  };
+  const people = [...new Set(unread.map((w) => w.person))].map((person) => unread.filter((w) => w.person === person));
   return (
     <>
       {shown
@@ -185,15 +214,22 @@ function Waiting({ items, onChange }: { items: readonly UnsavedWaiting[]; onChan
             </p>
           </section>
         ))}
+      {read.flatMap((copy) => {
+        const waiting = items.find((w) => w.id === copy.id);
+        return waiting ? [<Recovered key={copy.id} copy={copy} person={waiting.person} onGone={onChange} />] : [];
+      })}
       {people.map((list) => (
         <section key={list[0]!.id} className="banner banner-info unsaved-copy" aria-label={`Texte non enregistré de ${list[0]!.person}`} data-unsaved-waiting="other">
           <p>
             <strong>
               {list.length > 1 ? `${list.length} textes non enregistrés de « ${list[0]!.person} » attendent` : `Un texte non enregistré de « ${list[0]!.person} » attend`} dans cet espace
             </strong>
-            , depuis le {moment(list[list.length - 1]!.at)}. Seule cette personne peut lire ce qu’elle a écrit, sur son poste. Rien n’est perdu.
+            , depuis le {moment(list[list.length - 1]!.at)}. Cette personne {list.length > 1 ? 'les' : 'le'} retrouvera sur son poste. Rien n’est perdu.
           </p>
           <p className="unsaved-copy-actions">
+            <Button size="sm" disabled={busy} onClick={() => void readTexts(list)}>
+              {list.length > 1 ? 'Lire ces textes…' : 'Lire ce texte…'}
+            </Button>
             <Button size="sm" variant="ghost" onClick={() => close(list)}>
               J’ai compris
             </Button>

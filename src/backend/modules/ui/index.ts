@@ -12,7 +12,7 @@ import type { Migration } from '../../db/migrations';
 import { stationIdIn } from '../../workspace/lock';
 import type { BackendModule, Handlers } from '../types';
 import { UiService } from './service';
-import { claimUnsaved, discardUnsaved, keepUnsaved, unsavedCopies, unsavedWaiting } from './unsaved';
+import { claimUnsaved, discardUnsaved, keepUnsaved, readOtherUnsaved, unsavedCopies, unsavedWaiting } from './unsaved';
 
 export const uiMigrations: Migration[] = [
   {
@@ -120,7 +120,8 @@ export const uiModule: BackendModule = {
       'ui.unsaved': () => unsavedCopies(ctx.requireSession(), station()),
       'ui.unsavedWaiting': () => unsavedWaiting(ctx.requireSession(), station()),
       'ui.claimUnsaved': (p) => claimUnsaved(ctx.requireSession(), station(), p.id),
-      'ui.discardUnsaved': (p) => discardUnsaved(ctx.requireSession(), p.id),
+      'ui.readOtherUnsaved': (p) => readOtherUnsaved(ctx.requireSession(), p.id),
+      'ui.discardUnsaved': (p) => discardUnsaved(ctx.requireSession(), p.id, p.confirmedOther === true),
       'ui.retireTeamTemplate': (p) => svc().retireTeamTemplate(p),
     };
   },
