@@ -1,6 +1,6 @@
 /**
  * Édition des réunions attendues dans le Studio (SM-20, UC-09, §7) : fonctions pures sur la définition, sans React ni appel au noyau.
- * Identifiants neufs jamais tirés d'un libellé (ARB-I-12) ; le format 2 est écrit par le serveur à l'enregistrement (`minimalForm`).
+ * Identifiants neufs jamais tirés d'un libellé (ARB-I-12) ; le format 2 est écrit par le serveur à l'enregistrement (`toFormat2`).
  *
  * Contrôles tenus ici, comme à la vérification : une réunion ne cite qu'un point de son étape, un type de réunion du bloc des réunions
  * et des rôles de la méthode ; une règle de la méthode qui cite une réunion en interdit le retrait (SM-22 les écrit).

@@ -64,7 +64,11 @@ describe('STU-05 : fenêtre « Préparer … pour la signature »', () => {
   });
   it('version plus récente, ou brouillon déjà commencé : dit avant de créer', () => {
     const ancienne = resume();
-    expect(plain(preparer(ancienne, [ancienne, resume({ version: '1.2.0' })]))).toContain('La version 1.2.0 de cette méthode est plus récente');
+    expect(plain(preparer(ancienne, [ancienne, resume({ version: '1.2.0' })]))).toContain('La version 1.2.0 de cette méthode est plus récente : exportez plutôt celle-ci');
     expect(plain(preparer(ancienne, [ancienne, resume({ version: '1.1.0', status: 'draft', publishedAt: null })]))).toContain('Un brouillon 1.1.0 de cette méthode existe déjà : une fois publié, il pourra être signé');
+    // Un brouillon dépassé par une version publiée ne se publie plus : c'est la version publiée qui est nommée.
+    const depasse = plain(preparer(ancienne, [ancienne, resume({ version: '1.1.0', status: 'draft', publishedAt: null }), resume({ version: '1.2.0' })]));
+    expect(depasse).toContain('La version 1.2.0 de cette méthode est plus récente');
+    expect(depasse).not.toContain('Un brouillon 1.1.0');
   });
 });

@@ -59,6 +59,7 @@ describe('STU-05 : « Préparer pour la signature »', () => {
   it('méthode au format 1 déjà publiée : refus de signer, puis nouvelle version de même contenu, signée ; l’ancienne version et le projet ne bougent pas', async () => {
     await call(paul.app, 'methods.importDefinition', { definition: v1() });
     const projet = await call(paul.app, 'projects.create', { name: 'En cours', methodKey: KEY });
+    const action = await call(paul.app, 'items.create', { projectId: projet.id, typeKey: 'action', title: 'Rédiger la note' });
     const avant = await call(paul.app, 'methods.get', { key: KEY, version: '1.0.0' });
     expect(avant.definition.formatVersion).toBe(1);
     await expect(signer(KEY, '1.0.0', 'refuse.json')).rejects.toMatchObject({ code: 'VALIDATION' });
@@ -76,7 +77,16 @@ describe('STU-05 : « Préparer pour la signature »', () => {
     expect((await call(paul.app, 'projects.get', { id: projet.id })).project.methodVersion).toBe('1.0.0');
     // Le projet y passe par le geste existant, sans rien perdre.
     const plan = await call(paul.app, 'projects.migrationPlan', { id: projet.id, toVersion: '1.1.0' });
-    expect(plan.impacts ?? []).toEqual([]);
+    const { blocking, lostTraits, fields, stateMappings, ruleViolations, dataLoss, toVerify = [], leftBehind = [] } = plan;
+    expect({ blocking, lostTraits, fields, stateMappings, ruleViolations, dataLoss, toVerify, leftBehind }).toEqual({
+      blocking: [], lostTraits: [], fields: [], stateMappings: [], ruleViolations: [], dataLoss: [], toVerify: [], leftBehind: [],
+    });
+    expect(plan.types.filter((t: { change: string }) => t.change !== 'kept')).toEqual([]);
+    const { project } = await call(paul.app, 'projects.get', { id: projet.id });
+    await call(paul.app, 'projects.migrate', { id: projet.id, rev: project.rev, toVersion: '1.1.0' });
+    expect((await call(paul.app, 'projects.get', { id: projet.id })).project.methodVersion).toBe('1.1.0');
+    const relue = await call(paul.app, 'items.get', { id: action.id });
+    expect([(relue.item ?? relue).title, (relue.item ?? relue).state, (relue.item ?? relue).fields]).toEqual([action.title, action.state, action.fields]);
 
     // Un autre poste, qui a déjà la 1.0.0 (fichier au format 1), reçoit la version signée comme une nouvelle version.
     const marie = await signStation(env, 'Marie', '2026-12-22T09:00:00.000Z');
