@@ -565,8 +565,8 @@ nom de votre profil).
 commentaires, notes, comptes rendus, Journal. La fenêtre montre ce qui est trouvé, par famille. **Enregistrer l’export chiffré…** écrit la liste
 complète dans un fichier protégé par le mot de passe que vous choisissez ; **Ouvrir un export déjà enregistré** en refait une page lisible, à relire et à
 imprimer. C’est la réponse à une demande d’accès d’une personne à ses données. **La recherche se fait par le nom** : un surnom, une faute de frappe, un
-prénom seul ou des initiales ne sont pas trouvés, un homonyme peut l’être à tort, et le contenu des fichiers joints n’est pas lu. Le résultat est donc
-**à relire par une personne** avant d’être remis. Rien n’est modifié dans l’espace.
+prénom seul ou des initiales ne sont pas trouvés, et un homonyme peut l’être à tort. Le texte des pièces jointes est lu quand leur format le permet ; la
+fenêtre nomme celles qui n’ont pas pu l’être. Le son et les images ne sont pas cherchés. Le résultat est donc **à relire par une personne** avant d’être remis. Rien n’est modifié dans l’espace.
 
 Quand un même nom est écrit de deux façons (« J. Martin » et « Jean Martin », ou une différence de casse, d’accents, de ponctuation), Project OS **propose**
 de les fusionner : au-dessus de la charge du projet, de la charge partagée du portefeuille, et dans la liste des personnes. **Rien n’est jamais fusionné

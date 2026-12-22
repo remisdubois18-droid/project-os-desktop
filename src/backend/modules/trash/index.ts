@@ -34,7 +34,12 @@ export const trashModule: BackendModule = {
   createHandlers: createTrashHandlers,
   /** Effacement d'un projet interrompu avant le retrait de ses fichiers : repris ici (D-469). */
   onSessionOpen: (session) => {
-    removePendingFiles(session);
+    try {
+      removePendingFiles(session);
+    } catch (e) {
+      // Repris à l'ouverture suivante : un fichier à retirer n'empêche jamais d'ouvrir l'espace.
+      console.error('[trash] fichiers d’un effacement interrompu', e instanceof Error ? e.message : e);
+    }
   },
   replication: { replicatedTables: ['trash_purges'], stationTables: ['trash_pending_files'] },
   tableScopes: { trash_purges: { kind: 'project', project: { column: 'project_id' } } },

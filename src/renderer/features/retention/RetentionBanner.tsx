@@ -4,11 +4,13 @@
  * « annoncer seulement » : « Mon travail » porte alors une ligne.
  *
  * Le rappel des 7 derniers jours n'est noté (`retention.reminderShown`) que si la fenêtre est **visible** : une application réduite dans la
- * barre du système n'a prévenu personne, et rien ne part sans ce rappel.
+ * barre du système n'a prévenu personne, et rien ne part sans ce rappel. Tant qu'un projet attend ce rappel, le bandeau s'affiche même s'il a été
+ * fermé plus tôt pour un autre projet : on ne note jamais un rappel qui n'est pas à l'écran.
  */
 import { useContext, useEffect, useState } from 'react';
 import type { RetentionReport } from '../../../core/contracts/api/retention';
 import { formatDateFr } from '../../../core/domain/dates';
+import { RETENTION_RULES } from '../../../core/retention';
 import { call } from '../../api/client';
 import { retentionSentence, RETENTION_SECTION_KEY, useRetentionState } from '../../components/RetentionReminder';
 import { plural } from '../../components/text';
@@ -29,12 +31,14 @@ export function RetentionBanner() {
   const { data, reload } = useRetentionState();
   const nav = useContext(NavigationContext);
   const [, refresh] = useState(0);
-  const reminder = data?.projects.some((p) => p.reminder) ?? false;
+  const reminder = data?.rule?.mode === 'erase' && data.projects.some((p) => p.reminder);
 
   useEffect(() => {
     if (!reminder) return;
     const shown = () => {
       if (document.visibilityState !== 'visible') return;
+      // Le bandeau est à l'écran : il y reste après la relecture, jusqu'à ce que la personne le ferme.
+      dismissed.clear();
       void call('retention.reminderShown')
         .then(reload)
         .catch(() => undefined);
@@ -47,9 +51,9 @@ export function RetentionBanner() {
   if (!data) return null;
   const open = () => nav?.navigate({ kind: 'section', key: RETENTION_SECTION_KEY });
   const dates = data.projects.flatMap((p) => p.eraseOn ?? []).sort();
-  const last = dates[0] !== undefined && Date.parse(dates[0]) - Date.parse(data.today) <= 7 * 86_400_000;
+  const last = reminder || (dates[0] !== undefined && Date.parse(dates[0]) - Date.parse(data.today) <= RETENTION_RULES.reminderDays * 86_400_000);
   const key = `${dates.join()}|${last}`;
-  const text = data.rule?.mode === 'erase' && !dismissed.has(key) ? retentionSentence(data) : null;
+  const text = data.rule?.mode === 'erase' && (reminder || !dismissed.has(key)) ? retentionSentence(data) : null;
 
   return (
     <>

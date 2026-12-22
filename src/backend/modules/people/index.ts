@@ -15,6 +15,7 @@ import { PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../c
 import { PEOPLE_REGISTRY_SERVICE, type PeopleRegistry } from '../../../core/people/fields';
 import { isPersonTracesHtml, personTracesHtml, type PersonTraces } from '../../../core/people/everything';
 import { PEOPLE_FICHES_PORT, type PeopleFichesPort } from '../../../core/people/port';
+import { SEARCH_FILES_PORT, type SearchFiles } from '../../../core/search/port';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
@@ -31,23 +32,27 @@ function createPeopleHandlers(ctx: ModuleContext): Handlers<keyof PeopleApi & st
       throw new PosError('UNSUPPORTED', 'L’export chiffré n’est pas disponible dans ce service.');
     });
   /** Pièces jointes dont le nom ou le texte porte les mots cherchés : la recherche de l'application, page par page. */
-  const searchFiles = async (query: string): Promise<SearchHit[]> => {
+  const find = async (query: string): Promise<{ hits: SearchHit[]; cut: boolean }> => {
     const hits: SearchHit[] = [];
+    let cut = false;
     for (let more = true; more; ) {
       const r = await ctx.app.call('search.run', { query, kinds: ['file'], includeArchived: true, includeTrash: true, offset: hits.length, limit: 100, sort: 'recent' }).catch((e: unknown) => {
         // Nom d'une seule lettre par mot : la recherche le refuse ; les autres données ont été lues.
         if (PosError.is(e) && e.code === 'VALIDATION') return null;
         throw e;
       });
-      if (r === null || r.hits.length === 0) return hits;
+      if (r === null) return { hits, cut };
+      cut ||= r.capped;
+      if (r.hits.length === 0) return { hits, cut };
       hits.push(...r.hits);
       more = r.more;
     }
-    return hits;
+    return { hits, cut };
   };
+  const readAll = (s: WorkspaceSession) => s.service<SearchFiles>(SEARCH_FILES_PORT, () => ({ readAll: () => Promise.resolve([]) })).readAll();
   const everything = (id: string, max: number, exported: boolean) => {
     const s = ctx.requireSession();
-    return gatherPerson(s, readPeople(s.db).people, id, searchFiles, max, exported);
+    return gatherPerson(s, readPeople(s.db).people, id, { readAll: () => readAll(s), find }, max, exported);
   };
   return {
     'people.list': () => svc().list(),

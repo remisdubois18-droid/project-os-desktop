@@ -297,7 +297,7 @@ export function RetentionPage() {
                       <strong>{p.name}</strong> {p.trashed && <Badge>Supprimé</Badge>}
                       <div className="small muted">{contents(p)}</div>
                     </td>
-                    <td>{p.closedOn === null ? 'Inconnue' : formatDateFr(p.closedOn)}</td>
+                    <td>{p.status === 'active' ? 'Rouvert' : p.closedOn === null ? 'Inconnue' : formatDateFr(p.closedOn)}</td>
                     <td>
                       {p.due && <Badge tone="warning">Échéance dépassée</Badge>} {stateText(p, data)}
                     </td>

@@ -549,7 +549,7 @@ dépassé est alors annoncé par un bandeau **30 jours** à l’avance, puis rap
 - **Ouvrir pour exporter** : la fiche du projet permet d’enregistrer son dossier complet
   ([voir plus haut](#exporter-le-dossier-dun-projet)) ;
 - **Geler…** : un motif est obligatoire (contentieux, versement aux archives) ; le projet n’est plus ni annoncé ni effacé tant
-  que vous ne choisissez pas **Dégeler** ;
+  que vous ne choisissez pas **Dégeler**, et ne s’efface pas non plus à la main ;
 - **Effacer maintenant…** : proposé pour un projet dont la durée est dépassée ; il faut taper son nom.
 
 **Ce qui part.** Le projet, ses éléments, réunions, enregistrements, documents et fichiers, et la fiche d’une personne qui
@@ -558,7 +558,7 @@ prêté, donné ou rendu, et le texte d’un autre projet qui cite la personne. 
 lignes, sans leur contenu.
 
 **La copie de sécurité.** Juste avant chaque effacement, une copie chiffrée de l’espace est écrite dans son dossier
-`files/backup/auto`, puis retirée au bout de 30 jours. Si elle ne peut pas être faite, rien n’est effacé et un bandeau dit
+`files/backup/auto`, gardée 30 jours, puis retirée à l’utilisation suivante. Elle figure dans **Sauvegardes automatiques**. Si elle ne peut pas être faite, rien n’est effacé et un bandeau dit
 pourquoi. Elle demande un coffre à mots de passe.
 
 **Les autres sauvegardes** ne sont jamais modifiées : elles gardent les projets effacés. La rubrique vous prévient quand vos

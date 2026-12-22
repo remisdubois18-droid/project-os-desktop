@@ -43,7 +43,8 @@ export const retentionParams = {
 export interface RetentionProject {
   id: string;
   name: string;
-  status: 'closed' | 'archived';
+  /** `active` : projet rouvert, encore gelé (seul cas où un projet en cours est listé, pour pouvoir le dégeler). */
+  status: 'active' | 'closed' | 'archived';
   trashed: boolean;
   closedOn: string | null;
   /** Jour où la durée est dépassée ; `null` : date de clôture inconnue ou aucune règle. */

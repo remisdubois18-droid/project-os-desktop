@@ -37,6 +37,7 @@ const MENUS: Record<'Ma journée' | 'Portefeuille' | 'Studio' | 'Paramètres', s
     'Dossier des documents',
     'Dossiers à autoriser',
     'Types de fichiers lus',
+    'Durées de conservation',
     'Journal',
   ],
 };

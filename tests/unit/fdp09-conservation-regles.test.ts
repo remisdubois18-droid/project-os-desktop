@@ -33,6 +33,10 @@ describe('annonce', () => {
     expect(nextNotice({ ...closed, closedOn: '2024-04-01' }, 2, first, '2026-04-20')!.eraseOn).toBe('2026-05-20');
     expect(nextNotice(closed, 2, first, '2026-03-15')!.eraseOn).toBe('2026-04-14');
   });
+  it('un rappel noté pendant une horloge avancée ne compte plus une fois l’heure remise : tout le délai recommence', () => {
+    const jumped = withReminder(first, '2027-02-01');
+    expect(nextNotice(closed, 2, jumped, '2026-04-20')).toEqual({ closedOn: '2024-03-10', announcedOn: '2026-04-20', eraseOn: '2026-05-20', remindedOn: null });
+  });
   it('sans rappel montré, rien ne part, même longtemps après', () => {
     expect(mayErase(null, '2030-01-01')).toBe(false);
     expect(mayErase(first, '2030-01-01')).toBe(false);

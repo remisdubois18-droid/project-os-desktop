@@ -10,6 +10,9 @@ export interface PeopleFichesPort {
    * est jamais. Prudent : une personne citée dans l'historique d'un autre projet, le portefeuille ou les jours de travail reste citée.
    */
   cited(among?: ReadonlySet<string>): Set<string>;
-  /** Efface ces fiches, leurs autres écritures, leurs capacités et leurs taux ; rend leur nombre. Appelé dans une transaction. */
-  erase(ids: ReadonlySet<string>): number;
+  /**
+   * Efface ces fiches, leurs autres écritures, leurs capacités et leurs taux ; les lignes du Journal qui réglaient ces capacités et ces taux
+   * perdent leur contenu (jeton de l'effacement `purgeId`). Rend le nombre de fiches. Appelé pendant l'effacement d'un projet, dans sa transaction.
+   */
+  erase(ids: ReadonlySet<string>, purgeId: string): number;
 }
