@@ -380,7 +380,7 @@ async function copyFromBackup(input: ReplaceInput, expected: FileProblem, staged
   try {
     const manifest = await readManifestEntry(opened.reader);
     const declared = manifest.entries.find((e) => e.path === expected.path) ?? (expected.sha256 ? manifest.entries.find((e) => e.sha256 === expected.sha256 && e.path !== BACKUP_MANIFEST_ENTRY) : undefined);
-    const entry = declared ? opened.reader.find(declared.path) : undefined;
+    const entry = declared ? opened.reader.find(declared.sameAs ?? declared.path) : undefined;
     if (!entry) return false;
     if (limit !== null && entry.size !== limit) throw tooLong();
     await opened.reader.readEntry(entry, (chunk) => staged.write(chunk));

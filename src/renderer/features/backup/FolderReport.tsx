@@ -1,0 +1,65 @@
+/** Ce qu'une sauvegarde a pris des dossiers de projet (D-485), projet par projet, et les sauvegardes retenues pour leurs fichiers. */
+import type { ScheduleView } from '../../../core/contracts/api/backup';
+import type { ProjectFolderBackupReport } from '../../../core/contracts/project-folder';
+import { formatDateTime } from '../../components/ui';
+import { plural } from '../../components/text';
+
+/** Noms montrés au plus ; les autres sont comptés. */
+const NAMES_SHOWN = 5;
+const namesOf = (names: readonly string[]) => `${names.slice(0, NAMES_SHOWN).join(', ')}${names.length > NAMES_SHOWN ? ` et ${plural(names.length - NAMES_SHOWN, 'autre', 'autres')}` : ''}`;
+
+/** Une phrase par projet qui a son dossier, puis une pour tous les autres. `others` : projets rangés dans l'Espace de travail. */
+export function FolderReport({ folders, others }: { folders: readonly ProjectFolderBackupReport[]; others: number }) {
+  if (folders.length === 0) return null;
+  const wrong = folders.flatMap((f) => [
+    ...(f.taken ? [] : [`${f.name} : les fichiers de son dossier ne sont pas dans cette sauvegarde. ${f.message ?? ''}`.trim()]),
+    ...(f.missing.length > 0 ? [`${f.name} : ${f.missing.length === 1 ? 'un fichier n’est pas' : 'des fichiers ne sont pas'} dans cette sauvegarde : ${namesOf(f.missing)}.${f.message === null ? '' : ` ${f.message}`} Le reste est sauvegardé.`] : []),
+  ]);
+  const right = [
+    ...folders.filter((f) => f.taken && f.missing.length === 0).map((f) => `${f.name} : les fichiers de son dossier sont sauvegardés.`),
+    ...(others > 0 ? [`${others === 1 ? 'L’autre projet est rangé' : `Les ${others} autres projets sont rangés`} dans l’Espace de travail : ${others === 1 ? 'ses' : 'leurs'} fichiers sont sauvegardés.`] : []),
+  ];
+  return (
+    <>
+      {wrong.length > 0 && (
+        <div className="banner banner-warning" data-testid="backup-folders-missing">
+          <ul>
+            {wrong.map((n) => (
+              <li key={n}>{n}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {right.length > 0 && (
+        <ul className="muted small" data-testid="backup-folders-taken">
+          {right.map((n) => (
+            <li key={n}>{n}</li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+/** Sauvegardes programmées gardées en plus du nombre choisi : sans elles, des fichiers d'un projet n'auraient plus aucune copie. */
+export function HeldCopies({ copies }: { copies: NonNullable<ScheduleView['heldCopies']> }) {
+  return (
+    <div className="banner banner-info backup-rotation-note" data-testid="backup-schedule-held">
+      <ul>
+        {copies.map((c) => (
+          <li key={c.fileName}>
+            La sauvegarde du {formatDateTime(c.createdAt)} est gardée en plus.{' '}
+            {c.projects
+              .map((p) => (p.files === null ? `C’est la dernière qui contient les fichiers du projet « ${p.name} ».` : `C’est la dernière qui contient, pour le projet « ${p.name} » : ${namesOf(p.files)}.`))
+              .join(' ')}
+            <span className="muted small"> {c.fileName}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="small">
+        {copies.length === 1 ? 'Elle s’effacera comme les autres' : 'Elles s’effaceront comme les autres'} quand une nouvelle sauvegarde aura repris ces fichiers. S’ils ne doivent pas revenir, supprimez{' '}
+        {copies.length === 1 ? 'cette sauvegarde' : 'ces sauvegardes'} vous-même.
+      </p>
+    </div>
+  );
+}

@@ -11,14 +11,25 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 const panne = vi.hoisted(() => ({ active: false, refus: 0 }));
 vi.mock('node:fs', async (importOriginal) => {
   const real = await importOriginal<typeof import('node:fs')>();
+  // Le dossier est retiré élément par élément (`removeTreeSync`) : le refus porte sur chacun.
+  const refuser = (path: unknown): void => {
+    if (!panne.active || !/\.posbackup-en-cours-|pos-controle-/.test(String(path))) return;
+    panne.refus++;
+    throw Object.assign(new Error(`EPERM, Permission denied: ${String(path)}`), { code: 'EPERM', syscall: 'rm', path: String(path) });
+  };
   const rmSync: typeof real.rmSync = (path, options) => {
-    if (panne.active && /\.posbackup-en-cours-|pos-controle-/.test(String(path)) && options && (options as { recursive?: boolean }).recursive) {
-      panne.refus++;
-      throw Object.assign(new Error(`EPERM, Permission denied: ${String(path)}`), { code: 'EPERM', syscall: 'rm', path: String(path) });
-    }
+    if (options?.recursive) refuser(path);
     return real.rmSync(path, options);
   };
-  return { ...real, rmSync };
+  const unlinkSync: typeof real.unlinkSync = (path) => {
+    refuser(path);
+    return real.unlinkSync(path);
+  };
+  const rmdirSync: typeof real.rmdirSync = (path, options) => {
+    refuser(path);
+    return real.rmdirSync(path, options);
+  };
+  return { ...real, rmSync, unlinkSync, rmdirSync };
 });
 
 let env: TestEnv;

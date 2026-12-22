@@ -12,15 +12,21 @@
  *   workspace.sqlite             instantané cohérent de la base (VACUUM INTO), chiffré avec la clé de l'espace
  *   files/…                      fichiers gérés, hors sauvegardes automatiques (files/backup/auto/)
  *
- * Le verrou d'ouverture n'est jamais inclus. Une archive décompressée avec un outil ZIP quelconque
+ * Le verrou d'ouverture n'est jamais inclus. Une archive de version 1 décompressée avec un outil ZIP quelconque
  * donne un dossier d'espace ouvrable (après suppression éventuelle du manifeste de sauvegarde).
+ *
+ * Version 2 (FSE-10) : un contenu présent à plusieurs places de `files/` n'est écrit qu'une fois ; les autres places sont déclarées dans
+ * le manifeste avec `sameAs`. Écrite seulement quand il y a au moins un tel contenu, jamais pour la copie d'avant une mise à jour. Un
+ * logiciel qui ne connaît que la version 1 la refuse sans rien écrire. Description : `docs/formats/SAUVEGARDE.md`.
  */
 import { z } from 'zod';
 import type { Issue } from '../contracts/errors';
 import { isSafeArchivePath, windowsReservedSegment } from '../domain/archive-paths';
 
 export const BACKUP_FORMAT = 'project-os/backup';
-export const BACKUP_FORMAT_VERSION = 1;
+export const BACKUP_FORMAT_VERSION = 2;
+/** Version écrite quand chaque élément déclaré a son entrée dans l'archive. */
+export const BACKUP_BASE_FORMAT_VERSION = 1;
 export const BACKUP_EXTENSION = 'posbackup';
 export const BACKUP_MANIFEST_ENTRY = 'project-os-backup.json';
 export const WORKSPACE_MANIFEST_ENTRY = 'project-os-workspace.json';
@@ -53,6 +59,8 @@ export const BackupEntrySchema = z.object({
   path: z.string().min(1).max(1024),
   size: z.number().int().nonnegative(),
   sha256: sha256Schema,
+  /** Version 2 : ce fichier n'a pas d'entrée dans l'archive ; son contenu est celui de cette autre entrée déclarée. */
+  sameAs: z.string().min(1).max(1024).optional(),
 });
 export type BackupEntry = z.infer<typeof BackupEntrySchema>;
 
@@ -124,9 +132,25 @@ export function parseBackupManifest(raw: unknown): ManifestParse {
     };
   }
   const parsed = BackupManifestSchema.safeParse(raw);
-  if (!parsed.success) return { ok: false, reason: 'invalid', message: 'Le manifeste de la sauvegarde est incomplet ou endommagé.' };
+  if (!parsed.success || !sharedEntriesValid(parsed.data)) return { ok: false, reason: 'invalid', message: 'Le manifeste de la sauvegarde est incomplet ou endommagé.' };
   return { ok: true, manifest: parsed.data };
 }
+
+/**
+ * Renvois `sameAs` (version 2) : un fichier de l'espace renvoie à une entrée de l'archive, un autre fichier de l'espace de même taille et
+ * de même empreinte, jamais à un autre renvoi.
+ */
+function sharedEntriesValid(m: BackupManifest): boolean {
+  const written = new Map(m.entries.filter((e) => e.sameAs === undefined).map((e) => [e.path, e]));
+  return m.entries.every((e) => {
+    if (e.sameAs === undefined) return true;
+    const source = written.get(e.sameAs);
+    return m.formatVersion >= 2 && source !== undefined && source.size === e.size && source.sha256 === e.sha256 && e.path.startsWith(FILES_PREFIX) && source.path.startsWith(FILES_PREFIX);
+  });
+}
+
+/** Entrées réellement écrites dans l'archive. */
+export const writtenEntries = (m: BackupManifest): BackupEntry[] => m.entries.filter((e) => e.sameAs === undefined);
 
 /**
  * Chemin d'entrée sûr : règle commune des archives (`isSafeArchivePath` : relatif, séparateur `/`, sans `..` ni

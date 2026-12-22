@@ -203,7 +203,8 @@ lance seul : l’écran le dit et propose **Sauvegarder maintenant**.
    ou **Tout garder (rien n’est jamais effacé)**. Avec « Garder seulement les 10 dernières », dès que 10 sauvegardes
    sont dans le dossier, la plus ancienne est effacée à chaque nouvelle ; l’écran le dit sous le choix. Un réglage
    déjà fait garde son choix. Seules les sauvegardes écrites par cette programmation peuvent être retirées. Vos
-   sauvegardes manuelles et les autres fichiers du dossier ne sont jamais touchés.
+   sauvegardes manuelles et les autres fichiers du dossier ne sont jamais touchés. Une exception est décrite plus bas,
+   dans « Projets qui ont leur dossier ».
 4. **Mot de passe de la programmation** (12 caractères au moins, comme le mot de passe de l’espace, mots de passe courants refusés, confirmé), puis **Enregistrer la programmation**. Le mot
    de passe est gardé dans le coffre de ce PC. Sans lui, les fichiers sont illisibles : aucune récupération n’est
    possible. Notez-le ailleurs.
@@ -252,6 +253,27 @@ signale, ils sont à sauvegarder avec ce dossier. Les sauvegardes automatiques d
 (par exemple avec **Créer une sauvegarde…**) compte aussi. Elle ne remplace pas la sauvegarde programmée suivante, qui
 est faite comme prévu.
 
+**Projets qui ont leur dossier.** Chaque sauvegarde, programmée ou faite à la main, prend aussi les documents et les pièces
+jointes rangés dans les dossiers des projets. Après chacune, l’écran le dit **projet par projet** : ce qui est sauvegardé, ce
+qui ne l’est pas, et pourquoi. Un fichier n’est dit sauvegardé que s’il a été relu dans la sauvegarde.
+
+- **Dossier absent ou trop lent.** Le projet est nommé et la sauvegarde continue avec les autres. Un dossier qui met plus de
+  30 minutes est abandonné pour cette fois. Vous pouvez travailler, annuler ou fermer l’application pendant ce temps.
+- **Dernière copie gardée.** Quand le dossier d’un projet manque, la dernière sauvegarde qui contient ses fichiers n’est pas
+  effacée. Elle reste en plus du nombre choisi, et l’écran dit laquelle et pour quel projet. C’est vrai aussi pour un seul
+  fichier manquant, et pour une pièce jointe perdue dans l’Espace de travail. Quand une nouvelle sauvegarde a repris les fichiers, elle s’efface comme les autres. Si ces fichiers ne
+  doivent pas revenir, supprimez cette sauvegarde vous-même : elle garde aussi tout ce que l’espace contenait ce jour-là.
+- **Reprendre sans le dossier.** Le projet repart de ses dernières versions enregistrées. Un travail fait dans Word et jamais
+  enregistré comme version n’est alors que dans vos anciennes sauvegardes, qui s’effacent à leur tour. Mettez-en une de côté
+  si vous en avez besoin.
+- **Projet effacé définitivement.** Aucune sauvegarde n’est gardée pour lui : elles partent à leur tour.
+- **Rappel.** Un cadre jaune **Fichiers de projet non sauvegardés.** nomme les projets dont le dossier manque aux sauvegardes
+  depuis plus de 7 jours. Il apparaît même si la dernière sauvegarde est récente.
+
+**Taille.** Un même contenu présent plusieurs fois n’est écrit qu’une fois : par exemple une pièce jointe ajoutée à
+plusieurs cartes. Une version précédente de Project OS n’ouvre pas une telle sauvegarde : elle demande de mettre le logiciel
+à jour et ne modifie rien.
+
 **Rappel « Sauvegarde ancienne ».** Quand une programmation est réglée et que la dernière sauvegarde réussie
 (programmée ou faite à la main) date de plus de 7 jours, un cadre jaune **Sauvegarde ancienne.** apparaît, dès le
 réglage si la dernière sauvegarde faite à la main est déjà ancienne. Sans aucune sauvegarde réussie, il apparaît 7 jours
@@ -290,6 +312,12 @@ le **Dossier du nouvel espace** (un dossier synchronisé y est signalé, avec un
 - **À l’identique** : l’espace est restitué tel qu’il était.
 
 ![Restaurer une sauvegarde](images/a-02-restauration.webp)
+
+**Projets qui avaient leur dossier.** Leurs fichiers sont remis dans le nouvel Espace de travail. Rien n’est écrit dans les
+dossiers d’origine, même s’ils sont encore là. Pour reprendre un dossier, ouvrez la **Fiche projet** puis **Retrouver le
+dossier…**. Si ce dossier sert encore à l’espace d’origine, l’application demande votre accord : l’autre espace ne pourra plus
+s’en servir. **Choisir un autre dossier…** range le projet ailleurs. Un projet dont la sauvegarde n’avait pas pris les fichiers
+est signalé sur sa fiche.
 
 **Documents dans un dossier partagé.** Si l’espace rangeait ses documents dans le « Dossier des documents » partagé de
 l’entreprise, la sauvegarde ne contient pas ces documents. Le mode **À l’identique** est alors présélectionné et
