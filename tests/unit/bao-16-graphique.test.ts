@@ -236,7 +236,7 @@ describe('E5 — écrivain SVG', () => {
   it('défense en profondeur : appelé sans validation, `<script>`, `]]>`, `onload=` restent du texte', () => {
     const raw = model({ title: '<script>alert(1)</script>', categories: ['a ]]> b', '<img src=x onerror="y">'] });
     const { svg } = chartSvg(raw);
-    expect(svg).not.toMatch(/<script|<img|]]>/);
+    expect(svg).not.toMatch(/<script|<img|]]>/i);
     expect(svg).toContain('&lt;script&gt;');
     expect(svg).toContain(']]&gt;');
     for (const t of tags(svg)) expect(t, t).toMatch(TAG);
@@ -264,7 +264,7 @@ describe('E5 — figure « graphique » de `printHtml`', () => {
   it('SVG en ligne après les tableaux, puis son tableau équivalent ; politique de contenu inchangée', () => {
     expect(PRINT_CSP).toBe("default-src 'none'; style-src 'unsafe-inline'; script-src 'none'; img-src 'none'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'");
     const html = printHtml(baseDoc([chartFigure()]));
-    expect(html).toContain(`content="${PRINT_CSP.replace(/'/g, "'")}"`);
+    expect(html).toContain(`content="${PRINT_CSP}"`);
     const h2 = html.indexOf('<h2>Graphique du budget</h2>');
     const svg = html.indexOf('<svg ');
     const table = html.indexOf('<table>', svg);

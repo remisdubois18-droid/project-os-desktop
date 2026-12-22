@@ -79,7 +79,7 @@ describe('emplacements non remplaçables (liens, révisions, champs, contrôles,
   it.each(cases)('%s : signalé à l’import (bloque la publication) et au compte rendu de génération', (reason, body, placeholder) => {
     const r = inspect(documentXml(p('{{ok}}') + body));
     expect(r.slots.map((x) => x.slot)).toEqual(['ok']);
-    expect(r.problems.map((x) => x.message)).toEqual([expect.stringMatching(new RegExp(`Emplacement non remplaçable : ${placeholder.replace(/[{}]/g, '\\$&')} \\(${reason}\\)`))]);
+    expect(r.problems.map((x) => x.message)).toEqual([expect.stringMatching(new RegExp(`Emplacement non remplaçable : ${placeholder.replace(/[\\{}]/g, '\\$&')} \\(${reason}\\)`))]);
     const doc = parseXml(documentXml(p('{{ok}}') + body));
     const renderer = new Renderer({ scalars: { ok: { text: 'Valeur {{pas un emplacement}}', label: 'Ok' } }, lists: {} });
     renderer.renderPart(doc);
