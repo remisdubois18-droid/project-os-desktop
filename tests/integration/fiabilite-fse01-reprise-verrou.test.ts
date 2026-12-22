@@ -135,6 +135,20 @@ describe('FSE-01 — reprise d’un espace verrouillé par un autre poste', () =
     await a.call('projects.create', { name: 'Écrit après réouverture', methodKey: 'builtin.simple' });
   });
 
+  it('V-22 : verrou repris pendant un geste en plusieurs étapes : le geste entier est annulé, rien n’est écrit', async () => {
+    const r = root();
+    const dir = join(r, 'espaces', 'lot');
+    const a = makeApp(r, 'a');
+    await a.call('workspace.create', { directory: dir, name: 'Espace partagé', password: PW });
+    const lot = (await a.invoke('batch.begin', {})) as { ok: true; data: { id: string } };
+    expect(await a.invoke('projects.create', { name: 'Écrit dans le lot', methodKey: 'builtin.simple' }, { batch: lot.data.id })).toMatchObject({ ok: true });
+    // Un autre poste prend le verrou entre la dernière étape et la fin du geste.
+    const [token] = lockTokens(dir);
+    renameSync(join(lockDir(dir), token!), join(lockDir(dir), '01234567-89ab-cdef-0123-456789abcdef.json'));
+    expect(await a.invoke('batch.commit', { id: lot.data.id }, { batch: lot.data.id })).toMatchObject({ ok: false, error: { code: 'WORKSPACE_LOCKED', message: LOCK_LOST_MESSAGE, details: { lockLost: true } } });
+    expect(await a.call('projects.list', {})).toEqual([]);
+  });
+
   it('dossier du verrou momentanément introuvable (lecteur réseau coupé) : pas de conclusion « repris », l’écriture continue', async () => {
     const r = root();
     const dir = join(r, 'espaces', 'reseau');
