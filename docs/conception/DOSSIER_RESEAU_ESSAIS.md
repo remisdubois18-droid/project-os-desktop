@@ -131,9 +131,8 @@ Essais existants rejoués avec leurs dossiers sur le partage :
 
 - Dix fichiers de `tests/integration/` : 137 réussis, 7 sautés (W). Deux des sept, et `workspace-lock.test.ts` en entier,
   sont écartés parce que leur attendu ne vaut pas sur un partage ; raisons dans `tests/reseau/essais-existants.txt`.
-- Parcours d'écran `documents-dossier-partage` et `f2-partage-dossier` : les trois réussis au passage 51138151618. Au passage
-  51149997814, le premier `f2` s'est arrêté avant tout accès au dossier partagé : bouton « Modifier mon nom » introuvable
-  pendant 30 s. Cause non trouvée ; le même code passe sous Linux sur le disque local.
+- Parcours d'écran `documents-dossier-partage` et `f2-partage-dossier` : les trois réussis au passage 51159830296, écran
+  de 1440 x 900. À 1024 x 768, taille par défaut de la machine, le menu de gauche est replié (ERG-04) et `f2` échoue.
 
 ## Règles à suivre
 
