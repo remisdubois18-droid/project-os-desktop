@@ -414,6 +414,11 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Accueil : sur un écran de portable (1366 × 768), le bouton « Créer l'espace » se voit de nouveau sans faire défiler.
 - Réunions : une note tapée juste avant de fermer l’application n’est plus perdue ; la fermeture attend un court instant
   (trois secondes au plus) que sa copie de secours soit écrite dans l’espace.
+- Aide : un onglet « Logiciels libres » montre les composants livrés avec Project OS, leur version, leur licence et où trouver
+  leurs codes sources. Le même inventaire est publié à côté de l’installateur.
+- Transcription sur ce poste : si la première adresse ne répond pas, le modèle se télécharge depuis une adresse de secours. Un
+  modèle modifié depuis son installation n’est plus utilisé ; l’écran propose de le remettre.
+- Mises à jour : une annonce de version trop ancienne ou plus valable est refusée, et un message le dit.
 
 ## 0.9.0
 

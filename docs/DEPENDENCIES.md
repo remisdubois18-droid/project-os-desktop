@@ -1,6 +1,8 @@
 # Dépendances, licences et modèles IA
 
 Contrôle automatique : `npm run licenses` (licences permissives reconnues, avec la seule exception ONE ciblée décrite ci-dessous).
+Versions exactes de ce qui est livré : la liste des composants produite à chaque construction (dernière section) ; les tableaux
+ci-dessous gardent la version relue au moment de l'adoption.
 Les modèles de transcription locale optionnelle Whisper et Silero sont inventoriés plus bas ; leur présence ne vaut pas qualification de qualité ou de vitesse.
 
 ## Composants distribués dans le logiciel
@@ -502,3 +504,27 @@ attaquable juridiquement »).
 - **Points ouverts** : autres parties de Chromium sous LGPL ou MPL compilées dans `Project OS.exe` (pointeur vers les
   sources d'Electron et de Chromium dans l'avis, sans copie) : à auditer ; paquet Linux : avis non livré (pas de diffusion
   Linux prévue) ; texte à faire relire par un professionnel du droit avec la licence de Project OS.
+
+## Liste des composants et avis de licence livrés — audit du 21/12/2026 (EFC-06, EFC-13)
+
+- **Liste des composants** : `npm run build` écrit `dist/composants.cdx.json` (CycloneDX 1.6, `scripts/composants-livres.mjs`,
+  aucun outil ajouté). Elle réunit les paquets npm réellement assemblés (versions du verrou, empreintes, licences) et ce que npm
+  ne voit pas : Electron, Chromium, Node et FFmpeg, moteur SQLite, Java, LibreOffice, lecteurs `.mpp`, Access et OneNote,
+  bibliothèques contenues dans sherpa-onnx, modèles de parole, dictionnaires, polices, programme d'installation. Livrée dans
+  `resources/` et publiée à côté de l'installateur (`release/Project-OS-Setup-<version>.cdx.json`).
+- **Textes de licence** : `resources/THIRD_PARTY_NOTICES.txt`, complété par `scripts/components/notices/` pour les composants
+  natifs. Les deux fichiers et `LOGICIELS-LIBRES.txt` se lisent dans l'Aide, onglet « Logiciels libres ».
+- **Contrôle** : `scripts/check-package.mjs` refuse un paquet sans ces fichiers, avec une liste différente de celle de la
+  construction, ou avec un fichier de `resources/` qui n'appartient à aucun composant déclaré. Une montée de version de sherpa-onnx ou du moteur
+  SQLite oblige à relire les versions de leurs parties (essai `composants-livres.test.ts`).
+- **Constat à trancher : eSpeak NG (GPL-3.0 ou ultérieure)** est contenu dans `sherpa-onnx-c-api.dll`, le moteur de transcription
+  livré ; Project OS ne s'en sert pas. L'avis le nomme et donne ses sources à la révision employée. Une construction officielle
+  de sherpa-onnx sans synthèse de la parole existe (`…-no-tts`) ; la prendre demande une vérification sous Windows.
+
+## Modèle de transcription : adresses et contrôle — audit du 21/12/2026 (EFC-09)
+
+Les trois fichiers viennent d'une **révision figée** du dépôt Hugging Face de l'auteur de sherpa-onnx
+(`8f3c18b358db4d1f2fc1eae49d75cd20989e4309`, relevée le 2026-12-22). Si elle ne répond pas ou rend un autre contenu,
+l'application prend l'archive officielle des publications GitHub de sherpa-onnx (≈ 610 Mio, extraite par le `tar` du système).
+Tailles et empreintes sont contrôlées dans les deux cas, puis relues une fois par lancement avant usage dans l'application
+installée ; un modèle modifié n'est pas employé.
