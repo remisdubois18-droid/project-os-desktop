@@ -10,6 +10,7 @@
  * (`service-minutes-input.ts`) → contenu de la réunion (`service-content.ts`) → ce fichier (parole, génération,
  * brouillon et publication du compte rendu, copies des invités). Aides sans état : `service-support.ts`.
  */
+import { projectFoldersOf } from '../../workspace/project-folders';
 import { guestMeetingDocumentSchema, type GuestMeetingDocument, type GuestMeetingSummary, type MeetingTypeConfig, type MinutesDraft, type MinutesMode, type MinutesRegeneration, type MinutesSection, type MinutesSourceInfo, type MinutesVersion } from '../../../core/contracts/api/meetings';
 import { PosError } from '../../../core/contracts/errors';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
@@ -567,6 +568,7 @@ export class MeetingService extends MeetingContent {
       );
       if (dayItems) this.keepDayItems(c, meetingId, dayItems, publishedAt);
       this.record(c, 'minutes_published', `Compte rendu publié (version ${version})${motive ? ` — ${motive}` : ''}`, { version, minutesId: id });
+      projectFoldersOf(this.s.db)?.minutesPublished(c.project.id);
       return toVersion(this.s.db.get<MinutesRow>('SELECT * FROM meeting_minutes WHERE id = ?', id)!);
     });
   }

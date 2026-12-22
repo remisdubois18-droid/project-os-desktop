@@ -32,7 +32,7 @@ export interface Cleared {
   /** Les mêmes, à retirer plus tard ; avec leur contenu s'il a pu être lu : un autre fichier posé là entre-temps sera gardé. */
   again: PlacedFile[];
   /** Modifiés depuis leur contrôle : gardés. */
-  edited: string[];
+  edited: PlacedFile[];
   /** Ce qui n'est pas à l'application. */
   others: number;
 }
@@ -42,7 +42,7 @@ export const mayComeBack = (cause: ProjectFolderCause): boolean => ['otherStatio
 
 const entries = (path: string): Promise<string[]> => within(readdir(path)).catch(() => []);
 
-/** `whole` : retire aussi la fiche et les sous-dossiers vides ; `unlessEdited` : seulement si aucun fichier n'a été modifié. */
+/** `whole` : retire aussi la fiche et les sous-dossiers vides ; `unlessEdited` : seulement si aucun document ni pièce jointe n'a été modifié (un compte rendu se réécrit depuis Project OS). */
 export async function clearFolder(access: FolderAccess, target: FolderTarget, files: readonly PlacedFile[], whole: boolean, unlessEdited = false): Promise<Cleared> {
   const expected = access.expected(target);
   const cause = await access.contact(target, false);
@@ -58,7 +58,7 @@ export async function clearFolder(access: FolderAccess, target: FolderTarget, fi
         const now = await contentOf(path);
         if (now === null) continue;
         if (now.sha256 !== f.sha256) {
-          out.edited.push(f.file_name);
+          out.edited.push(f);
           continue;
         }
       }
@@ -71,7 +71,7 @@ export async function clearFolder(access: FolderAccess, target: FolderTarget, fi
       out.again.push({ ...f, sha256 });
     }
   }
-  if (whole && out.left.length === 0 && !(unlessEdited && out.edited.length > 0)) {
+  if (whole && out.left.length === 0 && !(unlessEdited && out.edited.some((f) => f.dir !== 'minutes'))) {
     access.requireOwned();
     const reading = await readMarker(target.folder).catch(() => null);
     if (reading?.kind === 'ok' && isExpected(reading.marker, expected)) {

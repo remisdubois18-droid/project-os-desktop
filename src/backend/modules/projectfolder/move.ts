@@ -17,10 +17,10 @@ import { sharedDocumentPath } from '../../workspace/integrity';
 import { newSetAsideFolder, SET_ASIDE_DIR } from '../../workspace/orphan-files';
 import type { ProjectFilesDir } from '../../workspace/project-folders';
 import { blocksReading, type FolderAccess } from './access';
-import { contentOf, copyChecked, explainCopy, moveAside, requirePlain, stampSync, within, type Content } from './files-io';
+import { contentOf, copyChecked, explainCopy, markZone, moveAside, requirePlain, stampSync, within, type Content } from './files-io';
 import { codeOf, temporaryIn } from './marker';
 import { editorLocksOf, freeName, nameKey } from './names';
-import { clearFolder, mayComeBack, type FolderTarget } from './removal';
+import { clearFolder, mayComeBack, type FolderTarget, type PlacedFile } from './removal';
 import { trackedFiles, type TrackedFile } from './tracked';
 
 export interface MoveRow extends FolderTarget {
@@ -179,7 +179,7 @@ export class FolderMoves {
       return taken;
     };
     /** Copie `source` sous un nom libre du dossier ; `keep` note le nom avant la copie. */
-    const place = async (source: string, dir: ProjectFilesDir, wanted: string, keep: (name: string) => void): Promise<Content> => {
+    const place = async (source: string, { dir, zone }: TrackedFile, wanted: string, keep: (name: string) => void): Promise<Content> => {
       const taken = await takenIn(dir);
       for (;;) {
         const name = freeName(wanted, taken);
@@ -190,6 +190,7 @@ export class FolderMoves {
         try {
           const copied = await copyChecked(source, temporaryIn(row.folder), this.inFolder(row, dir, name));
           if (copied === null) throw refuse('changing', 'Un document vient d’être déplacé ou effacé.');
+          await markZone(this.inFolder(row, dir, name), zone);
           return copied;
         } catch (e) {
           if (codeOf(e) !== 'EEXIST') throw e;
@@ -222,15 +223,17 @@ export class FolderMoves {
         const entry: MoveFileRow = { rel: file.rel, dir: file.dir, file_name: old ?? file.wanted, sha256: wantedSha, state: 'planned', other: null, other_sha256: null };
         if (there !== null) {
           // Le dossier a déjà ce document : son fichier est gardé. Un autre contenu dans l'Espace de travail est gardé aussi, et dit.
-          if (now !== null && now.sha256 !== there.sha256) await this.keepBoth(projectId, file, now, entry, (wanted, keep) => place(source, file.dir, wanted, keep));
+          if (now !== null && now.sha256 !== there.sha256) await this.keepBoth(projectId, file, now, entry, (wanted, keep) => place(source, file, wanted, keep));
           this.put(projectId, { ...entry, state: 'bound' });
           continue;
         }
         const from = now === null ? this.inWorkspace(latest.rel) : source;
-        const copied = await place(from, file.dir, file.wanted, (name) => this.put(projectId, Object.assign(entry, { file_name: name })));
+        // Pièce jointe déjà perdue avant ce geste : elle reste dite indisponible, et n'empêche rien.
+        if (now === null && file.of === 'attachment' && (await contentOf(from)) === null) continue;
+        const copied = await place(from, file, file.wanted, (name) => this.put(projectId, Object.assign(entry, { file_name: name })));
         if (now === null && copied.sha256 !== latest.sha256) {
           await this.dropCopy(row, { ...entry, sha256: copied.sha256 });
-          throw new PosError('WORKSPACE_INVALID', `Le fichier de ${file.label} est absent ou abîmé dans l’Espace de travail. Réparez-le dans « Fichiers à vérifier », puis réessayez.`, { documentId: file.documentId });
+          throw new PosError('WORKSPACE_INVALID', `Le fichier de ${file.label} est absent ou abîmé dans l’Espace de travail. Réparez-le dans « Fichiers à vérifier », puis réessayez.`, { fileId: file.id });
         }
         // Enregistré entre la lecture et la copie : c'est le contenu copié qui compte, et l'original sera relu.
         if (now !== null) stamps.set(file.rel, copied.stamp);
@@ -246,7 +249,8 @@ export class FolderMoves {
   private async keepBoth(projectId: string, file: TrackedFile, now: Content, entry: MoveFileRow, place: (wanted: string, keep: (name: string) => void) => Promise<Content>): Promise<void> {
     const version = file.versions.find((v) => v.sha256 === now.sha256);
     if (version) {
-      entry.other = `version:${version.version}`;
+      // Pièce jointe : l'original gardé n'est pas une « version » ; elle est seulement dite modifiée.
+      if (file.of === 'document') entry.other = `version:${version.version}`;
       return;
     }
     const ext = extname(file.wanted);
@@ -321,6 +325,8 @@ export class FolderMoves {
       db.run('INSERT INTO project_folder_files (rel, project_id, dir, file_name, other) VALUES (?, ?, ?, ?, ?)', f.rel, row.project_id, f.dir, f.file_name, f.other);
     }
     db.run('DELETE FROM project_folder_traces WHERE project_id = ?', row.project_id);
+    // Un autre dossier : les comptes rendus validés y seront tous écrits. Le même : ils y sont déjà.
+    if (row.rebind === 0) db.run('DELETE FROM project_folder_minutes WHERE project_id = ?', row.project_id);
   }
 
   private leave(projectId: string): void {
@@ -353,22 +359,27 @@ export class FolderMoves {
         }
       }
     } else {
-      const clear = () => clearFolder(this.access, row, this.plan(projectId).map((f) => ({ dir: f.dir, file_name: f.file_name, sha256: f.sha256 })), true, true);
+      const minutes = this.s.db.all<PlacedFile>("SELECT 'minutes' AS dir, file_name, sha256 FROM project_folder_minutes WHERE project_id = ?", projectId);
+      const clear = () => clearFolder(this.access, row, [...this.plan(projectId).map((f) => ({ dir: f.dir, file_name: f.file_name, sha256: f.sha256 })), ...minutes], true, true);
+      const among = (files: readonly PlacedFile[], f: MoveFileRow) => files.some((k) => k.dir === f.dir && k.file_name === f.file_name);
       let cleared = await clear();
       // Enregistré dans le dossier juste après la bascule : ce contenu, le dernier, suit le document dans l'Espace de travail.
-      if (cleared.edited.length > 0) {
-        for (const f of this.plan(projectId)) if (cleared.edited.includes(f.file_name)) await this.follow(row, f);
+      if (cleared.edited.some((f) => f.dir !== 'minutes')) {
+        for (const f of this.plan(projectId)) if (among(cleared.edited, f)) await this.follow(row, f);
         cleared = await clear();
       }
       if (cleared.cause !== null && mayComeBack(cleared.cause)) return;
-      const kept = [...cleared.left, ...cleared.edited];
+      // Un compte rendu modifié à la main reste dans le dossier, sans rien retenir.
+      const kept = [...cleared.again, ...cleared.edited.filter((f) => f.dir !== 'minutes')];
       await this.access.write(() => {
-        for (const f of this.plan(projectId)) if (!kept.includes(f.file_name)) done(f.rel);
+        for (const f of this.plan(projectId)) if (!among(kept, f)) done(f.rel);
       });
       if (kept.length > 0) return;
     }
     await this.access.write(() => {
-      if (this.plan(projectId).length === 0) this.s.db.run('DELETE FROM project_folder_moves WHERE project_id = ?', projectId);
+      if (this.plan(projectId).length > 0) return;
+      this.s.db.run('DELETE FROM project_folder_moves WHERE project_id = ?', projectId);
+      if (row.direction === 'back') this.s.db.run('DELETE FROM project_folder_minutes WHERE project_id = ?', projectId);
     });
   }
 
@@ -438,7 +449,10 @@ export class FolderMoves {
         told = 'Des copies n’ont pas pu être retirées du dossier. Vous pouvez les effacer vous-même.';
       }
     }
-    await this.access.write(() => this.s.db.run('DELETE FROM project_folder_moves WHERE project_id = ?', projectId));
+    await this.access.write(() => {
+      this.s.db.run('DELETE FROM project_folder_moves WHERE project_id = ?', projectId);
+      if (row.step === 'switched' && row.direction === 'back') this.s.db.run('DELETE FROM project_folder_minutes WHERE project_id = ?', projectId);
+    });
     return told;
   }
 }

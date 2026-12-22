@@ -34,6 +34,7 @@ import { searchFold } from '../../../core/domain/search-text';
 import { meetingTypeOf, resolveMeetingsConfig } from '../../../core/meetings/config';
 import type { Db } from '../../db/sqlite';
 import type { AttachmentRef, AttachmentTexts } from './attachment-text';
+import { projectFoldersOf } from '../../workspace/project-folders';
 import { fieldTexts, itemSkip, parseFields } from './field-text';
 
 /** Familles de sources de l'index (une version de document est une source à part entière). */
@@ -375,7 +376,7 @@ export class SearchTextIndex {
           'FROM main.meeting_attachments a JOIN main.items i ON i.id = a.meeting_id WHERE a.id = ?',
         id,
       );
-    return r ? { projectId: r.project_id, ref: { kind, id, itemId: r.item_id, fileName: r.file_name, relativePath: r.relative_path, sha256: r.sha256 } } : null;
+    return r ? { projectId: r.project_id, ref: { kind, id, itemId: r.item_id, fileName: r.file_name, relativePath: r.relative_path, sha256: r.sha256, inFolder: (projectFoldersOf(this.db)?.placeOf(r.relative_path) ?? null) !== null } } : null;
   }
 
   private methodOf(key: string, version: string): MethodDefinition | null {

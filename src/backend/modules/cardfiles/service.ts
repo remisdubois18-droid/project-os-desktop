@@ -40,6 +40,7 @@ import { PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
 import { UUID_PATTERN } from '../../../core/domain/ids';
 import { findType } from '../../../core/domain/method-model';
 import { removeQuietly } from '../../util/files';
+import { folderFileName, projectFoldersOf } from '../../workspace/project-folders';
 import { assertPathId, copyFailureReason, fileStateOf, ioCode } from '../../util/managed-file';
 import type { FilesPort } from '../types';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -116,7 +117,11 @@ export class CardFileService {
   }
 
   private toFile(r: Row): CardFile {
-    const path = this.derived(r);
+    const folders = projectFoldersOf(this.s.db);
+    const inside = this.derived(r);
+    // Projet rangé dans son dossier (D-485) : injoignable, la pièce est « inaccessible », sans toucher au disque.
+    const place = inside === null ? null : (folders?.placeOf(r.relative_path) ?? null);
+    const path = place === null ? inside : folders!.unreachable(place.projectId) ? null : place.path;
     const program = !isAttachable(r.file_name);
     return {
       id: r.id,
@@ -211,8 +216,11 @@ export class CardFileService {
     assertPathId(id, CARD_FILE_INVALID_MESSAGE);
     const relativePath = `files/cards/${c.item.id}/${id}-${fileName}`;
     const files = this.deps?.files ?? null;
+    const folders = projectFoldersOf(this.s.db);
+    // Projet rangé dans son dossier (D-485) : la pièce y est copiée, sous un nom qui dit à quel élément elle appartient.
+    const own = files?.has(ref) && folders?.hasFolder(c.project.id) ? await folders.place(c.project.id, { rel: relativePath, wanted: folderFileName(c.item, fileName), source: files.pathOf(ref) }) : null;
     let placed = false;
-    if (files) {
+    if (files && own === null) {
       if (files.has(ref)) {
         try {
           await files.materialize(ref, relativePath);
@@ -227,6 +235,7 @@ export class CardFileService {
     }
     try {
       return this.s.tx(() => {
+        own?.commit();
         this.s.db.run(
           'INSERT INTO card_files (id, item_id, project_id, file_name, relative_path, size, sha256, added_at, added_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
           id, c.item.id, c.project.id, fileName, relativePath, ref.size, ref.sha256, this.s.now(), this.s.actor.name,
@@ -236,6 +245,7 @@ export class CardFileService {
       });
     } catch (e) {
       if (placed) removeQuietly(join(this.s.info.directory, ...relativePath.split('/')));
+      await own?.undo();
       throw e;
     }
   }
@@ -248,6 +258,7 @@ export class CardFileService {
     if (!path) throw new PosError('VALIDATION', CARD_FILE_INVALID_MESSAGE);
     const list = this.s.tx(() => {
       const c = this.writable(row.item_id);
+      projectFoldersOf(this.s.db)?.discard(row.relative_path, row.sha256);
       this.s.db.run('DELETE FROM card_files WHERE id = ?', id);
       this.record(c, 'removed', `Pièce jointe retirée de ${c.item.ref} : ${row.file_name}`, id, row.file_name);
       return this.list_(row.item_id);

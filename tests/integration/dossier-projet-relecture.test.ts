@@ -168,7 +168,7 @@ it('fichier manquant : « Ramener » est refusé avant de commencer, « Retrouve
   renameSync(path, renamed);
   await expect(back()).rejects.toMatchObject({ details: expect.objectContaining({ reason: 'fileMissing' }) });
   expect((await state()).move).toBeNull();
-  await app.call('projectfolder.findFile', { documentId: a, filePath: renamed });
+  await app.call('projectfolder.findFile', { fileId: a, filePath: renamed });
   expect(await back()).toMatchObject({ status: 'workspace' });
 });
 

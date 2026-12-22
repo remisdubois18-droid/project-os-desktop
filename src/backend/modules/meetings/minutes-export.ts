@@ -13,7 +13,7 @@ import { printHtml } from '../../../core/documents/print-html';
 import { minutesDocxParts } from '../../../core/meetings/minutes-docx';
 import { minutesPrintDocument } from '../../../core/meetings/minutes-print';
 import { MINUTES_RENDER_SERVICE, type MinutesOutputFormat, type MinutesRenderService, type MinutesRendering } from '../../../core/documents/minutes-sources';
-import { MINUTES_TEMPLATE_NAME_MAX } from '../../../core/contracts/api/meetings';
+import { MINUTES_TEMPLATE_NAME_MAX, type MinutesVersion } from '../../../core/contracts/api/meetings';
 import { ZipWriter } from '../../util/zip';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { ModuleContext } from '../types';
@@ -32,6 +32,14 @@ function docxBytes(parts: { name: string; text: string }[]): Buffer {
   for (const p of parts) w.add(p.name, Buffer.from(p.text, 'utf8'), DOCX_FIXED_DATE);
   w.finish();
   return w.bytes();
+}
+
+/**
+ * Compte rendu validé écrit dans le dossier de son projet (D-485) : l'export Word simple, sans modèle. Il se fait sans convertisseur ni
+ * réglage, s'ouvre partout, et deux rendus de la même version sont égaux à l'octet.
+ */
+export function minutesFile(meeting: { ref: string; title: string }, version: MinutesVersion): Buffer {
+  return docxBytes(minutesDocxParts(`${meeting.ref} — ${meeting.title}`, version, version.sections));
 }
 
 /** Rangements en cours, par clé : chaque nouvelle demande attend la précédente (réussie ou non) avant de s'exécuter. */
@@ -95,7 +103,7 @@ export async function exportMinutes(ctx: ModuleContext, p: ApiParams<'meetings.e
     fileName = minutesPieceName(detail.meeting.ref, version.version, rendering);
   } else {
     const title = `${detail.meeting.ref} — ${detail.meeting.title}`;
-    content = ext === 'docx' ? docxBytes(minutesDocxParts(title, version, version.sections)) : printHtml(minutesPrintDocument(title, version, version.sections));
+    content = ext === 'docx' ? minutesFile(detail.meeting, version) : printHtml(minutesPrintDocument(title, version, version.sections));
     fileName = safeFileName(`CR-${detail.meeting.ref}-v${version.version}.${ext}`);
   }
 
