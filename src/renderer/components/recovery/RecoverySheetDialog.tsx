@@ -23,11 +23,14 @@ type Sheet = ApiResult<'workspace.recoveryPrepare'>;
 const PRINT_ROOT = 'cle-de-secours';
 const ASKED = 3;
 
-/** Trois places différentes de la feuille, dans l'ordre de lecture. */
+/** Trois places différentes de la feuille, dans l'ordre de lecture : celles qui tirent les plus petits nombres au hasard. */
 function drawPlaces(count: number): number[] {
-  const places = new Set<number>();
-  while (places.size < Math.min(ASKED, count)) places.add(crypto.getRandomValues(new Uint32Array(1))[0]! % count);
-  return [...places].sort((a, b) => a - b);
+  const drawn = [...crypto.getRandomValues(new Uint32Array(count))].map((value, place) => ({ value, place }));
+  return drawn
+    .sort((a, b) => a.value - b.value)
+    .slice(0, ASKED)
+    .map((d) => d.place)
+    .sort((a, b) => a - b);
 }
 
 export function RecoverySheetDialog({ replacing, onClose }: { replacing: boolean; onClose: () => void }) {
