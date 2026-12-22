@@ -18,7 +18,7 @@
  */
 import type { TemplateSlot } from '../contracts/api/documents';
 import type { MethodDefinition } from '../contracts/method';
-import { HUMAN_SLOTS, DELIVERABLE_TEMPLATES, PROJECT_DELIVERABLES, proposeDeliverableBindings } from './library-deliverables';
+import { HUMAN_SLOTS, DELIVERABLE_TEMPLATES, humanizeSlot, PROJECT_DELIVERABLES, proposeDeliverableBindings, slotLabels } from './library-deliverables';
 import { previewLibrary, type LibraryTemplate } from './library';
 
 export interface DeliverableGap {
@@ -39,33 +39,6 @@ export type DeliverableGaps =
   | { documentType: false }
   | { documentType: true; typeLabel: string; templates: DeliverableGap[] };
 
-/** Libellé lisible de chaque emplacement : l'étiquette du champ, sinon le titre de la rubrique qui le précède. */
-function slotLabels(t: LibraryTemplate): Map<string, string> {
-  const out = new Map<string, string>();
-  let heading: string | null = null;
-  for (const b of t.blocks) {
-    if (b.kind === 'heading') {
-      heading = b.text;
-      continue;
-    }
-    if (b.kind === 'table') {
-      if (!out.has(b.list)) out.set(b.list, heading ?? humanize(b.list));
-      continue;
-    }
-    for (const m of b.text.matchAll(/\{\{\s*([A-Za-z0-9_]+)/g)) {
-      const slot = m[1]!;
-      if (out.has(slot)) continue;
-      out.set(slot, b.kind === 'field' ? b.label : b.kind === 'title' ? humanize(slot) : (heading ?? humanize(slot)));
-    }
-  }
-  return out;
-}
-
-const humanize = (slot: string): string => {
-  const s = slot.replace(/_/g, ' ');
-  return s.charAt(0).toUpperCase() + s.slice(1);
-};
-
 /** Libellés uniques, dans l'ordre du document (ordre des blocs, `labels`), puis les emplacements qu'aucun bloc ne nomme. */
 function labelsOf(slots: readonly string[], order: readonly TemplateSlot[], labels: Map<string, string>): string[] {
   const wanted = new Set(slots.filter((s) => !HUMAN_SLOTS.includes(s)));
@@ -73,7 +46,7 @@ function labelsOf(slots: readonly string[], order: readonly TemplateSlot[], labe
   const out: string[] = [];
   for (const slot of ordered) {
     if (!wanted.has(slot)) continue;
-    const label = labels.get(slot) ?? humanize(slot);
+    const label = labels.get(slot) ?? humanizeSlot(slot);
     if (!out.includes(label)) out.push(label);
   }
   return out;

@@ -20,7 +20,6 @@ import {
   elementTextSize,
   emptyListTag,
   EMPTY_LIST_TEXT,
-  MISSING_MARKER_RE,
   missingMarker,
   parsePlaceholder,
   parseTag,
@@ -37,6 +36,7 @@ import {
   type RenderModel,
   type RenderReport,
 } from './wordml';
+import { readValue } from './missing-marker';
 import { attr, cloneNode, decodeXml, el, elements, escapeXml, rootElement, xmlLineText, type XmlDocument, type XmlElement, type XmlNode } from './xml';
 
 /* ------------------------------------------------------------------ Parties */
@@ -643,7 +643,7 @@ export function readOdfControls(doc: XmlDocument): ReadControl[] {
     let end = o.text.length;
     while (end > 0 && o.text[end - 1] === '\n') end--;
     const raw = o.text.slice(0, end);
-    out.push({ index: o.index, control: { tag: o.tag, parsed, raw, text: MISSING_MARKER_RE.test(raw.trim()) ? null : raw } });
+    out.push({ index: o.index, control: { tag: o.tag, parsed, raw, text: readValue(raw) } });
   };
   const visit = (e: XmlElement) => {
     for (const c of e.children) {
