@@ -355,7 +355,7 @@ phrase type** la rétablit. Avec **Ne rien joindre** (Outlook), la phrase ne par
 passe, comme tout texte, par l’aperçu exact et l’accord.
 
 **Phrase réglée par l’espace et par le projet.** La section **Phrase d’envoi du compte rendu
-(espace)**, sur cette page (sous **Texte d’envoi des comptes rendus**), règle la phrase par défaut de tous les projets ; la rubrique **Communications** d’un projet règle
+(espace)**, sur cette page (sous **Texte d’envoi des comptes rendus**), règle la phrase par défaut de tous les projets ; la rubrique **Communications** d’un projet, sous le même titre, règle
 la sienne, qui l’emporte. Ordre : phrase du projet, sinon de l’espace, sinon celle du produit. La phrase choisie est
 préremplie dans les deux panneaux (messagerie du projet et Outlook) et reste modifiable à chaque envoi. Quand rien n’est
 joint (**Ne rien joindre**), c’est toujours la phrase du produit sans pièce jointe qui sert, même si une phrase est réglée.

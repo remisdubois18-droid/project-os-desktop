@@ -29,9 +29,27 @@ describe('NOV-02 — fiches fidèles à l’application', () => {
       for (const s of t.steps)
         for (const m of s.matchAll(/«\s([^»]+?)\s»/g)) {
           const label = m[1]!.replace(/[’']/g, '’');
-          if (!examples.has(label) && !corpus.includes(label)) missing.push(`${t.id} : « ${label} »`);
+          if (!examples.has(label) && !corpus.includes(label.replace(/^\+ /, ''))) missing.push(`${t.id} : « ${label} »`);
         }
     expect(missing).toEqual([]);
+  });
+
+  it('V-21 : un bouton cité porte ce nom entier à l’écran, et le geste nommé est celui de l’écran', () => {
+    const stripped = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '');
+    const corpus = stripped([...sources('src/renderer'), ...sources('src/core/methods/builtin')].join('\n')).replace(/[’']/g, '’').replace(/\s+/g, ' ');
+    const missing: string[] = [];
+    for (const t of HOW_TO)
+      for (const s of t.steps)
+        for (const m of s.matchAll(/(?:[Cc]liquez(?: sur)?|puis|prépare|^)\s?«\s([^»]+?)\s»/g)) {
+          const label = m[1]!.replace(/[’']/g, '’');
+          // « + Action » : le « + » précède le nom du type, écrit dans la méthode.
+          const name = label.replace(/^\+ /, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          if (!new RegExp(`[>’"\`}] ?${name} ?[<’"\`{]`).test(corpus)) missing.push(`${t.id} : « ${label} »`);
+        }
+    expect(missing).toEqual([]);
+    const minutes = HOW_TO.find((t) => t.id === 'compte-rendu')!.steps.join('\n');
+    for (const b of ['Marquer la réunion comme tenue', 'Commencer le compte rendu', 'Enregistrer les corrections', 'Valider le compte rendu']) expect(minutes).toContain(`« ${b} »`);
+    expect(HOW_TO.flatMap((t) => t.steps).join('\n')).not.toMatch(/[Pp]ubliez/);
   });
 
   it('l’accueil emploie la même phrase « mot de passe oublié » que l’Aide', () => {

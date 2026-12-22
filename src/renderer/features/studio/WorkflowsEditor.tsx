@@ -8,7 +8,9 @@ import { STATE_CATEGORIES, type LinkedCondition, type MethodDefinition, type Sta
 import { declareAllTransitions, makeFree, move, removeState, removeWorkflow, uniqueKey } from '../../../core/studio/editing';
 import { BLANK_WORKFLOW_MODEL_ID, LINKED_REQUIRE_LABELS, WORKFLOW_MODELS, joinLinked, newLinkedCondition, splitLinked, withLinkedRequire, workflowFromModel, workflowModel } from '../../../core/studio/workflow-models';
 import { Button } from '../../components/ui';
+import { plural } from '../../components/text';
 import { ConditionsEditor } from './ConditionsEditor';
+import { Fold, useFolds } from './Fold';
 import { CATEGORY_LABELS } from './labels';
 import { fid } from './paths';
 import { askConfirm } from '../../components/confirm-dialog';
@@ -188,7 +190,7 @@ function TransitionCard({
   };
   return (
     <fieldset className="studio-card" id={fid(...base)}>
-      <legend>
+      <legend className="sr-only">
         Transition {fromText} → {label(t.to)}
       </legend>
       <div className="studio-card-actions">
@@ -316,12 +318,27 @@ function TransitionCard({
   );
 }
 
+/** Ligne repliée d'une transition (V-18) : le passage, puis ce qu'il exige. */
+export function transitionLine(t: TransitionDef, workflow: WorkflowDef): { title: string; detail: string | undefined } {
+  const label = (k: string) => workflow.states.find((s) => s.key === k)?.label ?? k;
+  const from = t.from === '*' ? 'Tout statut' : t.from.map(label).join(', ') || '(aucun)';
+  const conditions = t.conditions?.length ?? 0;
+  const parts = [
+    ...(t.label && t.label !== label(t.to) ? [`« ${t.label} »`] : []),
+    ...(conditions > 0 ? [plural(conditions, 'condition', 'conditions')] : []),
+    ...(t.commentRequired ? ['commentaire obligatoire'] : []),
+    ...(t.derogable ? ['exception possible'] : []),
+  ];
+  return { title: `${from} → ${label(t.to)}`, detail: parts.length > 0 ? parts.join(', ') : undefined };
+}
+
 function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: number; onChange: (def: MethodDefinition) => void }) {
   const workflow = def.workflows[wi]!;
   const [stateLabel, setStateLabel] = useState('');
   const [stateCategory, setStateCategory] = useState<StateCategory>('active');
   const [tFrom, setTFrom] = useState('*');
   const [tTo, setTTo] = useState('');
+  const folds = useFolds();
   const setWf = (next: WorkflowDef) => onChange({ ...def, workflows: def.workflows.map((w, i) => (i === wi ? next : w)) });
   const transitions = workflow.transitions;
   const users = def.objectTypes.filter((t) => t.workflow === workflow.key);
@@ -340,6 +357,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
     if (!to || !transitions) return;
     const t: TransitionDef = { from: tFrom === '*' ? '*' : [tFrom], to };
     setWf({ ...workflow, transitions: [...transitions, t] });
+    folds.toggle(transitions.length, true);
   };
 
   return (
@@ -500,8 +518,8 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
         <>
           {transitions.length === 0 && <p className="muted">Aucune transition : les éléments resteront dans leur statut initial.</p>}
           {transitions.map((t, ti) => (
+            <Fold key={ti} {...transitionLine(t, workflow)} open={folds.isOpen(ti)} onToggle={(open) => folds.toggle(ti, open)}>
             <TransitionCard
-              key={ti}
               t={t}
               ti={ti}
               wi={wi}
@@ -509,9 +527,16 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
               def={def}
               count={transitions.length}
               onChange={(next) => setWf({ ...workflow, transitions: transitions.map((x, j) => (j === ti ? next : x)) })}
-              onRemove={() => setWf({ ...workflow, transitions: transitions.filter((_, j) => j !== ti) })}
-              onMove={(delta) => setWf({ ...workflow, transitions: move(transitions, ti, delta) })}
+              onRemove={() => {
+                setWf({ ...workflow, transitions: transitions.filter((_, j) => j !== ti) });
+                folds.removed(ti);
+              }}
+              onMove={(delta) => {
+                setWf({ ...workflow, transitions: move(transitions, ti, delta) });
+                folds.moved(ti, delta);
+              }}
             />
+            </Fold>
           ))}
           <form className="studio-add" onSubmit={addTransition} aria-label="Ajouter une transition">
             <div className="studio-label">
