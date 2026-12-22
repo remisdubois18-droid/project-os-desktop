@@ -188,8 +188,8 @@ console (étape « Tenue ») la propose : **Afficher les diapositives** montre l
 diapositive et point). Les **notes de l’orateur** de la diapositive courante s’affichent dans la console seulement.
 Quand la projection est ouverte, l’écran public montre la diapositive courante en plein écran sur fond noir (image
 fixe : ni animation, ni transition, ni vidéo) ; **Écran noir** reste prioritaire et **Fermer les diapositives** rend
-l’écran public au titre et au chronomètre. Le rendu passe par LibreOffice (gratuit, installé à part) : sans lui, la
-console écrit « Pour voir ce fichier dans l’application, installez LibreOffice (gratuit). », donne la marche à suivre
+l’écran public au titre et au chronomètre. Le rendu passe par LibreOffice s’il est installé,
+sinon (sous Windows) par PowerPoint du poste : sans l’un ni l’autre, la console écrit « Pour voir ce fichier dans l’application, installez LibreOffice (gratuit). », donne la marche à suivre
 (l’adresse s’affiche en texte à copier) et propose **Vérifier de nouveau** ; si le rendu échoue, elle l’indique et propose
 **Ouvrir le .pptx**. Les images sont jetables : rien n’est enregistré.
 Le volet propose aussi les documents du projet que vous pouvez lire (PDF et images sans LibreOffice, fichiers Office
@@ -373,8 +373,8 @@ Seules les versions publiées s’exportent, pas le brouillon.
 la page web ou le Word simple ci-dessus, inchangé (les courriels joignent toujours ce fichier simple).
 
 - le fichier est au format du modèle : **Word** pour un modèle Word, **ODT** pour un modèle ODT (pas de conversion de l’un
-  à l’autre) ; **PDF** seulement si **LibreOffice est installé** sur le poste, sinon le choix est grisé avec le message
-  « LibreOffice n’est pas installé » ;
+  à l’autre) ; **PDF** seulement si **Word ou LibreOffice est installé** sur le poste, sinon le choix est grisé avec le message
+  « PDF indisponible » ;
 - la copie rangée s’appelle `CR-<référence>-v<version>-<nom du modèle>-m<version du modèle>-<empreinte>.<extension>` : le
   nom du modèle (40 signes au plus), la version du modèle publiée utilisée et 8 signes tirés du contenu. Si le modèle change
   de version, si le modèle est renommé ou si une donnée lue change, une **nouvelle** copie est rangée et l’ancienne reste ;

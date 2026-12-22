@@ -156,7 +156,7 @@ test('Suivi agile : bloc écrit dans le Studio, onglet « Suivi des sprints », 
   await page.evaluate(() => (globalThis as unknown as { document: { documentElement: { setAttribute(n: string, v: string): void } } }).document.documentElement.setAttribute('data-theme', 'light'));
 
   // 6. Aucune requête hors du poste ; aucune erreur de page.
-  const outside = requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u));
+  const outside = requests.filter((u) => !/^(app|data|blob|devtools|chrome-extension|about):/i.test(u));
   expect(outside).toEqual([]);
   expect(erreurs).toEqual([]);
   await app.close();

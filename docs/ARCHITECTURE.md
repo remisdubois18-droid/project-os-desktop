@@ -190,6 +190,11 @@ configuré dans le Studio ne demande aucune migration de schéma.
 
 - Rendu isolé : `contextIsolation`, `sandbox`, pas de `nodeIntegration`, politique CSP stricte, navigation et
   ouverture de fenêtres bloquées, expéditeur IPC vérifié.
+- Interface servie par son propre protocole, `app://project-os/` (SAP-11, D-465 : `src/main/interface-protocol.ts`), jamais par
+  `file:` : origine exacte pour le canal privilégié et les permissions, une seule page par session (fenêtre principale, écran
+  public), règle de contenu en en-tête de chaque réponse, aucun fichier du poste lisible depuis une page. Le fusible
+  `GrantFileProtocolExtraPrivileges` est coupé et contrôlé dans le paquet. Ce que l'interface gardait dans le profil sous `file:`
+  est repris une fois (`src/main/interface-storage.ts`).
 - Toute entrée de l'interface est validée par schéma ; l'ouverture de fichiers (`shell.openPath`) est limitée au
   dossier de l'espace ouvert, sur le chemin réel (liens résolus : `src/backend/util/paths.ts`, écart EC-32).
 - Extensions (UC-38, chantier I) : **déclaratives seulement** en v1 — une extension apporte des méthodes (packs du

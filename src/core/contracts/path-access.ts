@@ -116,6 +116,8 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'backup.exportProjectDossier': { destination: W },
   'backup.verifyProjectDossier': { path: R, destination: W },
   'backup.auditExportCsv': { destination: W },
+  'people.exportEverything': { destination: W },
+  'people.openEverything': { path: R, destination: W },
   'backup.scheduleSet': { destination: WD },
   // `source` : fichier ou sauvegarde de remplacement (nom hors de la règle de nommage, gardé ici explicitement).
   'backup.replaceDamagedFile': { source: R },

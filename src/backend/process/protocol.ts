@@ -2,8 +2,8 @@
  * Forme des échanges entre le processus principal et le processus séparé de la partie locale (US-017, D-331). Un seul
  * responsable : ce fichier ; `entry.ts` (côté partie locale) et `src/main/backend-host.ts` (côté principal) s'y tiennent.
  *
- * Demandes du principal vers la partie locale : `init`, `invoke`, `prepareReopen`, `reopenLast`, `shutdown`,
- * `settings.patch`, `ext.broker`. Avis du principal : `abortBatch`, `dispose`, `node.out`, `node.exit`, `node.error`.
+ * Demandes du principal vers la partie locale : `init`, `invoke`, `prepareReopen`, `reopenLast`, `lockReadiness`,
+ * `lockWorkspace`, `shutdown`, `settings.patch`, `ext.broker`. Avis du principal : `abortBatch`, `dispose`, `node.out`, `node.exit`, `node.error`.
  *
  * Demandes de la partie locale vers le principal (capacités qui n'existent que là) : `host` (méthodes servies par le
  * principal : dialogues, presse-papiers, notifications…), `print`, `ext.run`. Avis de la partie locale : `mirror`,

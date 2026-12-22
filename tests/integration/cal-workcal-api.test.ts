@@ -144,7 +144,9 @@ describe('CAL-b : lecteur serveur unique', () => {
     // sortie d'`anonymize.ts` par US-053) nomment
     // une table ou un genre sans jamais la lire.
     // CAL-i : `projectfile/select.ts` nomme la table de copie dans sa règle des fichiers (`LENT_COPY_TABLES`) sans jamais la lire.
-    const naming = [join('backup', 'audit.ts'), join('backup', 'anonymize.ts'), join('backup', 'anonymize-columns.ts'), join('projectfile', 'select.ts')];
+    // FDP-08 (D-469) : `people/everything-labels.ts` donne les mots de chaque table à « Tout ce qui la concerne », qui y cherche un nom sans
+    // jamais en tirer un calendrier (même cas que l'anonymisation).
+    const naming = [join('people', 'everything-labels.ts'), join('backup', 'audit.ts'), join('backup', 'anonymize.ts'), join('backup', 'anonymize-columns.ts'), join('projectfile', 'select.ts')];
     const offenders = files('src/backend').filter((f) => !f.includes(join('modules', 'workcal')) && !naming.some((n) => f.endsWith(n)) && /\bworkcal_(team|team_days|people|person_days|person_rhythms|project_copies)\b/.test(readFileSync(f, 'utf8')));
     expect(offenders).toEqual([]);
   });

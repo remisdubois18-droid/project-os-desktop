@@ -133,7 +133,7 @@ test('carte reliée : le libellé suit la tâche ; tâche supprimée ou inconnue
   await expect(page.getByTestId('diagram-announce')).toHaveText('« Rédaction » n’est plus relié à une tâche.');
   await expect(task('n2')).toHaveCount(0);
 
-  const outside = seen.requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u));
+  const outside = seen.requests.filter((u) => !/^(app|data|blob|devtools|chrome-extension|about):/i.test(u));
   expect(outside).toEqual([]);
   expect(await seen.violations()).toEqual([]);
   expect(seen.errors).toEqual([]);
@@ -254,7 +254,7 @@ test('contenus hostiles : collage et dépôt d’image ou de HTML refusés, libe
   await expect(page.getByTestId('diagrams-tab')).toBeVisible();
   expect(await page.evaluate(() => (globalThis as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
 
-  const outside = seen.requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u));
+  const outside = seen.requests.filter((u) => !/^(app|data|blob|devtools|chrome-extension|about):/i.test(u));
   expect(outside).toEqual([]);
   expect(await seen.violations()).toEqual([]);
   await app.close();
@@ -315,7 +315,7 @@ test('format plus récent : la version écrite par une application plus récente
   const latest = await api<Detail>(page, 'documents.get', { documentId: doc.item.id });
   expect(JSON.parse(readFileSync(latest.versions[1]!.absolutePath, 'utf8'))).toEqual(future);
 
-  const outside = seen.requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u));
+  const outside = seen.requests.filter((u) => !/^(app|data|blob|devtools|chrome-extension|about):/i.test(u));
   expect(outside).toEqual([]);
   expect(await seen.violations()).toEqual([]);
   await app.close();

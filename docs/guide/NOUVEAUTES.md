@@ -9,8 +9,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 
 ## 0.9.1 — en préparation
 
-- Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice installé avec Project OS
-  prend le relais au lieu d’afficher une erreur.
+- Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice prend le relais
+  s’il est installé sur le poste, au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le
   modèle met du temps à se charger ; le champ du titre attend le modèle.
 - Un fichier ou un dossier choisi dans une fenêtre « Ouvrir » ou « Enregistrer » reste accessible à l’application 2 heures
@@ -178,7 +178,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   rouvre l'espace et vous demande de choisir de nouveau un mot de passe.
 - Un texte très long ou un courriel au contenu inhabituel ne fige plus l'application : le remplacement des noms avant
   l'envoi à une IA et la lecture du texte d'un courriel prennent quelques dixièmes de seconde au plus.
-- Le code source des logiciels libres livrés avec Project OS (Java, LibreOffice, FFmpeg, dictionnaires) est publié en
+- Le code source des logiciels libres livrés avec Project OS (Java, FFmpeg, dictionnaires) est publié en
   ligne ; l'avis « LOGICIELS-LIBRES.txt » de l'installation donne son adresse.
 - Les pastilles d'état (« Bloquée », « En échec »…) restent lisibles en clair comme en sombre : la couleur de la méthode
   passe sur leur bordure et un petit rond, le texte garde la couleur du thème.
@@ -216,8 +216,6 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   lecture des fichiers audio et vidéo.
 - À la création d'un espace, le nom que vous tapez dans « Votre nom » est gardé : sur un poste lent, il pouvait être
   remplacé par le nom du compte Windows, qui apparaissait alors dans l'historique.
-- LibreOffice, proposé par l'installateur, s'installe vraiment : il était effacé juste après son extraction (message
-  « LibreOffice n'a pas pu être installé (code 0) »).
 - L'aperçu d'une présentation par PowerPoint du poste essaie une seconde façon d'exporter si la première échoue, et un
   fichier téléchargé n'est plus ouvert en mode protégé ; en cas d'échec, la raison donnée par Office est affichée.
 - À la réouverture d'un espace protégé par mot de passe, seule la demande du mot de passe s'affiche, sans bandeau rouge.
@@ -441,6 +439,25 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   affichées fassent toujours le total affiché.
 - Fiche d’un élément : tout s’enregistre seul, sans bouton « Enregistrer ». Une phrase en bas de la fiche dit « Enregistré à
   14 h 32 » ou ce qui empêche d’enregistrer ; « Annuler la dernière modification » remet la valeur d’avant.
+- Liste des personnes, « Tout ce qui la concerne » : cherche le nom d’une personne et ses autres écritures dans tout
+  l’espace (champs, commentaires, notes, comptes rendus, Journal) et l’enregistre dans un fichier chiffré, pour répondre à
+  une demande d’accès. Un surnom ou une faute de frappe n’est pas trouvé : le résultat est à relire par une personne.
+- Paramètres, nouvelle rubrique « Durées de conservation » : combien d’années garder un projet après sa clôture. Rien ne
+  change tant que vous n’avez rien choisi. La durée choisie signale d’abord les projets dépassés ; l’effacement à
+  l’échéance s’active par un second geste, avec deux rappels (30 jours, puis 7 jours avant), le gel d’un projet et une copie
+  de sécurité chiffrée juste avant.
+- L’espace se verrouille tout seul quand vous verrouillez l’ordinateur, quand il se met en veille ou après 15 minutes sans
+  activité ; son mot de passe est alors redemandé. Ce que vous étiez en train d’écrire est mis à l’abri et proposé à la
+  réouverture. La durée se règle dans Paramètres > Coffre à mots de passe (« Jamais » est possible).
+- Aide : un onglet « Logiciels libres » montre les composants livrés avec Project OS, leur version, leur licence et où trouver
+  leurs codes sources. Le même inventaire est publié à côté de l’installateur.
+- Transcription sur ce poste : si la première adresse ne répond pas, le modèle se télécharge depuis une adresse de secours
+  (Windows 11 à jour). Un modèle modifié depuis son installation n’est plus utilisé ; l’écran propose de le remettre.
+- Mises à jour : une annonce de version trop ancienne ou plus valable est refusée, et un message le dit.
+- LibreOffice n’est plus livré avec Project OS : l’installateur est plus léger, et l’aperçu, l’export PDF et les diapositives se
+  font avec Word, Excel et PowerPoint de votre poste. Sans eux, ou pour les dessins (Visio, Publisher, Draw), installez
+  LibreOffice (gratuit) : Project OS s’en sert dès qu’il est là. La copie installée par une ancienne version est retirée.
+- Transcription sur ce poste : le moteur livré ne contient plus la synthèse de la parole, dont Project OS ne se servait pas.
 
 ## 0.9.0
 

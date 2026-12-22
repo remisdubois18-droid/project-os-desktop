@@ -8,7 +8,7 @@
  */
 import { EventEmitter } from 'node:events';
 import { createHash } from 'node:crypto';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -21,7 +21,9 @@ import { fork } from 'node:child_process';
 
 import { appIsPackaged } from '../../src/backend/app/packaged';
 import { childProcessHost, registerNodeProcessHost } from '../../src/backend/util/node-process';
-import { engineDir, engineReadiness, LocalSttError, pinWorkerForTests, runLocalTranscription, workerPath } from '../../src/backend/modules/providers/localEngine';
+import { configureStationModels, engineDir, engineReadiness, LocalSttError, pinWorkerForTests, runLocalTranscription, workerPath } from '../../src/backend/modules/providers/localEngine';
+import { MODEL_STAMP, stationModelDir } from '../../src/backend/modules/providers/localModel';
+import { LOCAL_STT_MODEL_MANIFEST, LOCAL_STT_VAD_FILE } from '../../src/core/providers/localStt';
 import { CONVERTER_ENV, locateConverter } from '../../src/backend/modules/documents/converter';
 import { locateJava } from '../../src/backend/util/java-runtime';
 
@@ -321,5 +323,42 @@ describe('POS_APP_VERSION : figée à la construction, jamais lue dans l’envir
       expect(line, entry).toBeDefined();
       expect(line).toContain(`'process.env.POS_APP_VERSION': JSON.stringify(pkg.version)`);
     }
+  });
+});
+
+describe('modèle de transcription contrôlé avant usage dans l’application installée (EFC-09)', () => {
+  const job = () => ({ wavPath: join(dir(), 'a.wav'), language: 'fr', maxSeconds: 1, threads: 1 });
+  /** Fichiers aux tailles exactes du modèle, mais au contenu différent. */
+  function fakeModel(to: string): void {
+    mkdirSync(to, { recursive: true });
+    for (const f of LOCAL_STT_MODEL_MANIFEST) {
+      writeFileSync(join(to, f.name), '');
+      truncateSync(join(to, f.name), f.bytes);
+    }
+  }
+  afterEach(() => configureStationModels(null));
+
+  it('modèle livré modifié : refusé, le moteur n’est pas lancé', async () => {
+    const resources = join(dir(), 'resources');
+    fakeModel(join(resources, 'engine', 'models', 'whisper-small'));
+    simulatePackaged(resources);
+    await expect(runLocalTranscription(job(), 5_000)).rejects.toMatchObject({ kind: 'model_modified', message: expect.stringContaining('Réinstallez Project OS') });
+    expect(forkMock).not.toHaveBeenCalled();
+  });
+
+  it('modèle du poste modifié à taille égale : refusé, et proposé de nouveau au téléchargement', async () => {
+    const resources = join(dir(), 'resources');
+    mkdirSync(join(resources, 'engine', 'vad'), { recursive: true });
+    writeFileSync(join(resources, 'engine', 'vad', LOCAL_STT_VAD_FILE), 'vad');
+    writeFileSync(join(resources, 'engine', 'stt-worker.js'), '// moteur simulé');
+    const settings = dir();
+    fakeModel(stationModelDir(settings));
+    writeFileSync(join(stationModelDir(settings), MODEL_STAMP), JSON.stringify({ files: LOCAL_STT_MODEL_MANIFEST }));
+    configureStationModels(settings);
+    simulatePackaged(resources);
+    expect(engineReadiness()).toMatchObject({ ok: true, model: true });
+    await expect(runLocalTranscription(job(), 5_000)).rejects.toMatchObject({ kind: 'model_modified', message: expect.stringContaining('Téléchargez-le de nouveau') });
+    expect(forkMock).not.toHaveBeenCalled();
+    expect(engineReadiness()).toMatchObject({ ok: false, runtime: true, model: false });
   });
 });

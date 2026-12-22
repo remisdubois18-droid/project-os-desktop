@@ -358,6 +358,8 @@ const INTEGRATED: Record<string, string> = {
   'meetings.0010_hours': '4dbca06c583e4fd8352d28c188e179b0d131f2cc6edbec2fce23db100eee0428',
   'meetings.0011_participant_email_day_items': 'ed7bcfcfc0435d30418b9b882a55a5384b638c594140925a7706307ada9b70d0',
   'meetings.0012_unsaved_copies': '258ef35822658df9580c2eff024f706f5b3d18f95834d86b7d339910d2195f1a',
+  // FDP-04 (audit du 21/12/2026) : saisies mises à l'abri avant le verrouillage de l'espace, table propre au poste.
+  'ui.0002_unsaved_copies': '78306fa81eb300ffe6d5d4ec79cab00906a6c6d227159cde9b41fc80efd68eb7',
   // Mandat D-288, vague 9 (CH-370, rd-4g) : colonne `partial_until_ms` (ajout seul), recalée par la coordination à l'intégration.
   'recordings.0012_partial': 'd8251dea73394acba4c64580c4890c19c7c57ce6076b2e0ed599cfd9d51eccab',
   // BAO-4 (2026-11-19, D-259) : temps passés et reste à faire réestimé, deux tables propres au poste créées vides (DDL seul).
@@ -418,6 +420,10 @@ const INTEGRATED: Record<string, string> = {
   'providers.0010_drop_author_account': '217481c69eaf892df8e47a44efe22a36c267835da50b3a513ab52ef896ae3845',
   // D-460, choix du propriétaire (18/12/2026) : réponses gardées de l'ancien mode équipe effacées, colonne du compte retirée.
   'providers.0011_drop_answer_account': '1cdcfe0aa88e37dc0806b4f052da8ffac51adf3dbcfeeb3f365486ca01bff6ce',
+  // FDP-09 (D-469) : durées de conservation des projets clos (règle, annonces, gels, comptes rendus) et fichiers d'un effacement interrompu ;
+  // tables créées vides, propres au poste, aucune lecture.
+  'trash.0002_pending_files': 'ade028a1bfade5b74a2fdf08987e0e49910031a00d902d01ad111c8405309c35',
+  'retention.0001_rule': 'f33270e2c60a43cac5525c90b73e319aea161276b11a83166edbdbe54bd20be0',
 };
 
 /**

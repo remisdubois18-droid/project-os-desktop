@@ -2,7 +2,7 @@
  * Processus principal Electron : fenêtre sécurisée, pont IPC vers le backend, capacités natives.
  * Aucune logique métier ici : elle vit dans src/backend et src/core.
  */
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, Notification, safeStorage, screen, session, Tray, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, Notification, powerMonitor, protocol, safeStorage, screen, session, Tray, type MenuItemConstructorOptions } from 'electron';
 import { userInfo } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { BackendClient } from './backend-client';
@@ -19,14 +19,17 @@ import { createExtensionHost } from './extension-host';
 import { BoardDesktopReminders, readBoardSettings, writeBoardSettings } from './board-reminders';
 import { KeyShortcuts, readShortcutSettings, writeShortcutSettings } from './key-shortcuts';
 import { DesktopReminders, electronNotificationPort, recordingNotificationPort } from './desktop-reminders';
-import { BackgroundMode, electronLoginItem, LOCKED_REMINDER_TEXT, lockedReminderDue, recordingLoginItem, startedInBackground, TRAY_ICON_16, TRAY_ICON_32, type LoginItemPort, type TrayFactory } from './background';
+import { BackgroundMode, electronLoginItem, LOCKED_REMINDER_TEXT, lockedReminderDue, lockedReminderSettled, recordingLoginItem, startedInBackground, TRAY_ICON_16, TRAY_ICON_32, type LoginItemPort, type TrayFactory } from './background';
 import { ElectronHtmlPrinter } from './print-host';
 import { ElectronPdfTextReader } from './pdf-text-host';
 import { createCommunicationsHandlers, createShellHandlers } from './shell-handlers';
 import { cleanStalePreviews } from '../backend/modules/documents/conversions';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
 import { CloseFlush } from './close-flush';
-import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, localFileRequestAllowed, measureIpcBytes, nativeModuleProblem, packagedLaunchRefusal, pageRequestRefused, weakeningSwitchesPresent } from './trust';
+import { LOCK_TICK_MS, ShelterRequest, WorkspaceLock } from './workspace-lock';
+import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, measureIpcBytes, nativeModuleProblem, packagedLaunchRefusal, pageRequestRefused, weakeningSwitchesPresent } from './trust';
+import { handleInterface, INTERFACE_SCHEME_PRIVILEGES, interfaceUrl } from './interface-protocol';
+import { adoptFileStorage, hasBrowserStorage } from './interface-storage';
 import { choosePublicDisplay, describeDisplays, isMainWindowSender, parseDisplayRequest, parsePublicState, planDisplayChange, PUBLIC_KEY_EVENT, PUBLIC_SCREEN_METHODS, PUBLIC_STATE_CHANNEL, PublicScreenRelay, publicScreenMode, publicWindowKey, type DisplayChoice, type PublicPlacement } from './public-screen';
 import { toIsoDate } from '../core/domain/dates';
 import { displayNameFromAccount } from '../core/domain/account-name';
@@ -49,12 +52,18 @@ const rawDevUrl = app.isPackaged ? undefined : process.env.PROJECT_OS_DEV_URL;
 const DEV_ORIGIN = rawDevUrl && devUrlOk(rawDevUrl) ? new URL(rawDevUrl).origin : null;
 const DEV_URL = DEV_ORIGIN === null ? undefined : rawDevUrl;
 if (rawDevUrl && DEV_ORIGIN === null) {
-  console.warn(`[securite] PROJECT_OS_DEV_URL refusée (origine locale http(s) avec port attendue) : chargement des fichiers embarqués.`);
+  console.warn(`[securite] PROJECT_OS_DEV_URL refusée (origine locale http(s) avec port attendue) : chargement de l’interface embarquée.`);
 }
 
 // Isolation des tests de bout en bout et des profils portables (développement seulement, SEC-A-1).
 if (!app.isPackaged && process.env.PROJECT_OS_USER_DATA) app.setPath('userData', process.env.PROJECT_OS_USER_DATA);
 app.setName(APP_NAME);
+// Interface servie par `app://project-os/` (SAP-11) : droits du protocole déclarés avant `ready`, une seule fois.
+protocol.registerSchemesAsPrivileged([INTERFACE_SCHEME_PRIVILEGES]);
+/** Dossier de l'interface construite, seul contenu servi par `app:`. */
+const INTERFACE_DIR = join(__dirname, '../renderer');
+/** Profil qui a déjà servi : lu avant toute session, qui crée ce dossier (reprise des préférences, `interface-storage.ts`). */
+const hadBrowserStorage = hasBrowserStorage(app.getPath('userData'));
 // Correcteur sans réseau (SEC-03, D-350) : chaque session créée (par défaut ou partition) pointe aussitôt vers le dossier local des dictionnaires.
 redirectDictionaryDownloads(app, () => app.getPath('userData'));
 /**
@@ -112,6 +121,17 @@ const FLUSH_DONE_CHANNEL = 'pos:window-flush-done';
 const closeFlush = new CloseFlush(() => {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(FLUSH_REQUEST_CHANNEL);
 });
+/**
+ * Verrouillage de l'espace (FDP-04, D-465) : l'écran met à l'abri la saisie en cours avant la fermeture. Seuls un numéro de demande et
+ * un mot d'une liste fermée passent. Mêmes noms que dans le préchargement.
+ */
+const SHELTER_REQUEST_CHANNEL = 'pos:workspace-shelter-request';
+const SHELTER_ANSWER_CHANNEL = 'pos:workspace-shelter-answer';
+const LOCK_REFUSED_CHANNEL = 'pos:workspace-lock-refused';
+const shelter = new ShelterRequest((id) => mainWindow!.webContents.send(SHELTER_REQUEST_CHANNEL, id));
+let workspaceLock: WorkspaceLock | null = null;
+/** Gestes comptés comme activité ; pas les déplacements de souris, que Chromium fabrique aussi quand la page bouge seule. */
+const ACTIVE_INPUT = new Set(['keyDown', 'rawKeyDown', 'char', 'mouseDown', 'mouseWheel', 'touchStart', 'gestureTap']);
 // Arrêt demandé au niveau de l'application (`app.quit()` : arrêt système, relance, harnais d'essai) : la fenêtre se ferme sans question.
 // La croix, Alt+F4 et « Fichier > Quitter » ferment la fenêtre d'abord : ils passent par la garde.
 let appQuitting = false;
@@ -175,8 +195,8 @@ function send<E extends keyof AppEventMap>(event: E, payload: AppEventMap[E]): v
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC_EVENT_CHANNEL, { event, payload });
 }
 
-/** Origines admises au canal privilégié (SEC-A-3 : exactes, `file:` confiné au dossier du renderer). */
-const trustContext = { devOrigin: DEV_ORIGIN, appDir: join(__dirname, '../renderer') };
+/** Origines admises au canal privilégié (SEC-A-3 : exactes ; `app://project-os`, et le serveur local en développement). */
+const trustContext = { devOrigin: DEV_ORIGIN };
 
 function isTrustedSender(url: string): boolean {
   return trustedUrl(url, trustContext);
@@ -259,10 +279,9 @@ function openPublicWindow(): void {
   ses.setPermissionCheckHandler(() => false);
   ses.setDevicePermissionHandler(() => false);
   ses.on('will-download', (event) => event.preventDefault());
-  // SEC-N01 (D-396) : fichiers locaux du seul dossier de l'interface (plus « tout fichier commençant par file: »).
-  ses.webRequest.onBeforeRequest((details, callback) =>
-    callback({ cancel: !(localFileRequestAllowed(details.url, trustContext.appDir) === true || (DEV_ORIGIN !== null && details.url.startsWith(`${DEV_ORIGIN}/`))) }),
-  );
+  // SEC-N01 (D-396), SAP-11 : la page de l'écran public et ses fichiers, servis par `app:` ; aucun fichier du poste, aucun réseau.
+  handleInterface(ses, INTERFACE_DIR, 'public.html');
+  ses.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !isTrustedSender(details.url) }));
   const target = mainWindow ? choosePublicDisplay(screen.getAllDisplays(), screen.getDisplayMatching(mainWindow.getBounds()).id, preferredDisplay) : null;
   publicPlacement = { ecran: target ? target.id : null, replie: false };
   const win = new BrowserWindow({
@@ -321,7 +340,7 @@ function openPublicWindow(): void {
     sendPublicState();
   });
   if (DEV_ORIGIN !== null) void win.loadURL(`${DEV_ORIGIN}/public.html`);
-  else void win.loadFile(join(__dirname, '../renderer/public.html'));
+  else void win.loadURL(interfaceUrl('public.html'));
 }
 
 /** Écrans du poste pour le choix de l'écran de projection (B-4, L2bis-D2) ; aucune fenêtre principale : liste vide. */
@@ -531,6 +550,9 @@ function createWindow(): void {
   // Écran rechargé ou tombé en plein geste (lot atomique, D-314) : le lot ouvert est annulé, l'écran rechargé n'attend pas.
   wc.on('did-start-loading', () => backend?.abortOpenBatch());
   wc.on('render-process-gone', () => backend?.abortOpenBatch());
+  wc.on('input-event', (_e, input) => {
+    if (ACTIVE_INPUT.has(input.type)) workspaceLock?.noteActivity();
+  });
   mainWindow.on('close', (e) => {
     if (closeConfirmed || appQuitting) {
       // La fenêtre va vraiment se fermer : l'écran écrit d'abord ses écritures en attente (copie de secours d'une saisie).
@@ -578,7 +600,7 @@ function createWindow(): void {
     extensionHost?.dispose();
   });
   if (DEV_URL) void mainWindow.loadURL(DEV_URL);
-  else void mainWindow.loadFile(join(__dirname, '../renderer/index.html'));
+  else void mainWindow.loadURL(interfaceUrl('index.html'));
 }
 
 if (launchRefused !== null || !app.requestSingleInstanceLock()) {
@@ -648,16 +670,6 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       app.getPath('userData'),
     );
     session.defaultSession.on('will-download', (event) => event.preventDefault());
-    // SEC-N01 (D-396) : la fenêtre ne lit aucun fichier du poste hors du dossier de l'interface (`dist/renderer`). La règle de
-    // la page (« 'self' ») laisse une page `file:` lire tout fichier local ; ce filtre de la session l'interdit, quelle que
-    // soit la façon de lire (fetch, XMLHttpRequest, image, police, cadre). Les autres adresses ne sont pas touchées ici (la
-    // règle de la page et les gestionnaires de navigation s'en chargent). Toute autre lecture de fichier passe par la partie
-    // locale, qui contrôle le chemin.
-    // SAP-10 : la page n'a besoin d'aucun réseau ; toute adresse http, https, ws… qu'elle demande est coupée ici aussi, pas
-    // seulement par sa règle de contenu. Les requêtes du processus principal (mises à jour) n'ont ni cadre ni origine.
-    session.defaultSession.webRequest.onBeforeRequest((details, callback) =>
-      callback({ cancel: pageRequestRefused(details.url, details.webContentsId !== undefined || details.initiatorOrigin !== undefined, trustContext) }),
-    );
     // SEC-D-5 (CH-102) : durcissement NTFS du dossier des réglages du poste **avant** la construction du
     // backend — `secrets.json`, `*.posvault`, `vault.json`, jetons et l'état initial des points héritent les
     // deux ACE (compte courant + SYSTEM) ; un coffre `.posvault` déclaré hors du dossier est durci à part.
@@ -677,6 +689,16 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
     if (!app.isPackaged && process.env.PROJECT_OS_SIMULATE_ACL_FAILURE === '1') {
       storageWarnings.push(aclStatusMessage(app.getPath('userData'), { kind: 'failed', reason: 'échec simulé (aiguillage de développement)' }));
     }
+    // SAP-11 : préférences gardées par l'interface quand elle était servie par `file:`, reprises avant la première fenêtre.
+    await adoptFileStorage(session.defaultSession, app.getPath('userData'), INTERFACE_DIR, hadBrowserStorage);
+    handleInterface(session.defaultSession, INTERFACE_DIR, 'index.html');
+    // SEC-N01 (D-396), SAP-10, SAP-11 : la fenêtre ne lit aucun fichier du poste (`file:`) et n'a besoin d'aucun réseau. Ce
+    // filtre de la session coupe toute autre adresse que celles de l'interface, quelle que soit la façon de lire (fetch,
+    // XMLHttpRequest, image, police, cadre), en plus de la règle de contenu de la page. Toute lecture de fichier passe par la
+    // partie locale, qui contrôle le chemin. Les requêtes du processus principal (mises à jour) n'ont ni cadre ni origine.
+    session.defaultSession.webRequest.onBeforeRequest((details, callback) =>
+      callback({ cancel: pageRequestRefused(details.url, details.webContentsId !== undefined || details.initiatorOrigin !== undefined, trustContext) }),
+    );
     // Clé du poste (D-331) : ouverte ici par la protection du système (DPAPI sous Windows), remise à la partie locale qui en
     // chiffre les secrets du poste et les clés des espaces gardées ici (`station-cipher.ts`).
     const stationKey = loadStationKey(app.getPath('userData'), safeStorageCipher(safeStorage, process.platform));
@@ -858,6 +880,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       const st = b.settings.get();
       const now = new Date();
       const today = toIsoDate(now);
+      if (lockedReminderSettled({ workspaceOpen: b.currentInfo !== null, nowHour: now.getHours(), hour: st.reminderHour })) lockedDay = today;
       const due = lockedReminderDue({
         background: st.backgroundMode && background?.hidesOnClose(false) === true,
         enabled: st.desktopReminders,
@@ -883,6 +906,37 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       }
     }, 60_000);
     app.once('will-quit', () => clearInterval(lockedTimer));
+    // Verrouillage de l'espace (FDP-04, D-465) : session Windows verrouillée, mise en veille, inactivité réglable.
+    const lock = new WorkspaceLock({
+      open: () => !appQuitting && b.alive && b.currentInfo !== null && !b.isOpening,
+      opening: () => !appQuitting && b.alive && b.isOpening,
+      afterMinutes: () => b.settings.get().lockAfterMinutes,
+      systemIdleSeconds: () => powerMonitor.getSystemIdleTime(),
+      projecting: () => publicWindow !== null,
+      readiness: () => b.lockReadiness(),
+      shelter: () => {
+        const wc = mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null;
+        // Écran disparu ou planté : il n'y a plus de saisie à mettre à l'abri. En chargement : au prochain essai.
+        if (!wc || wc.isDestroyed() || wc.isCrashed()) return Promise.resolve('ok');
+        return wc.isLoading() ? Promise.resolve('busy') : shelter.ask();
+      },
+      lock: (reason) => b.lockWorkspace(reason),
+      refused: (why) => {
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(LOCK_REFUSED_CHANNEL, why);
+      },
+    });
+    workspaceLock = lock;
+    powerMonitor.on('lock-screen', () => void lock.sessionLocked());
+    powerMonitor.on('unlock-screen', () => lock.sessionUnlocked());
+    powerMonitor.on('suspend', () => void lock.suspending());
+    powerMonitor.on('resume', () => void lock.resumed());
+    const lockTimer = setInterval(() => void lock.tick(), LOCK_TICK_MS);
+    app.once('will-quit', () => clearInterval(lockTimer));
+    ipcMain.on(SHELTER_ANSWER_CHANNEL, (event, id: unknown, answer: unknown) => {
+      if (!event.senderFrame || !isTrustedSender(event.senderFrame.url)) return;
+      if (!isMainWindowSender(event.sender.id, mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents.id : null)) return;
+      shelter.answered(id, answer);
+    });
     // Écritures en attente vidées (SAP-01) : seule la fenêtre principale, de confiance, sans donnée.
     ipcMain.on(FLUSH_DONE_CHANNEL, (event) => {
       if (!event.senderFrame || !isTrustedSender(event.senderFrame.url)) return;
@@ -935,6 +989,9 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
     });
     b.onChange((notices) => send('data.changed', notices));
     b.onWorkspaceChanged((info) => {
+      if (info) workspaceLock?.noteActivity();
+      // Verrouillé entre deux passages de la minuterie : la personne était là, l'invitation du jour n'a plus lieu d'être.
+      else if (new Date().getHours() >= b.settings.get().reminderHour) lockedDay = toIsoDate(new Date());
       // Changer ou fermer l'espace met fin à la projection : l'écran public ne garde pas le dernier titre.
       closePublicWindow();
       sendPublicState();

@@ -154,6 +154,7 @@ const EXCEPTIONS: Record<string, string> = {
   'extensions.panelAction': 'opération de service : ses écritures passent par les services (garde au service, refus sans jeton)',
   ...Object.fromEntries(['connectors.mailCreate', 'connectors.mailArchive', 'connectors.mailTest', 'connectors.mailMessages', 'connectors.mailPreviewSend'].map((m) => [m, 'connexion de messagerie du poste, aucune ligne de projet'])),
   ...Object.fromEntries(['ui.setPreferences', 'ui.resetPreferences', 'ui.adoptTemplate', 'ui.publishTeamTemplate', 'ui.retireTeamTemplate'].map((m) => [m, 'préférences d’affichage, aucune ligne de projet'])),
+  ...Object.fromEntries(['ui.keepUnsaved', 'ui.discardUnsaved'].map((m) => [m, 'saisie mise à l’abri avant le verrouillage (FDP-04), table propre au poste, aucune ligne de projet'])),
 };
 
 // BAO-17 (ajout seul, D-259) : priorités du portefeuille — la note d'un projet passe par `assertWritable` (balayage statique du
@@ -297,6 +298,21 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   // D-319 : la fiche « moi » est propre au poste. (`people.rename` et `people.merge` réécrivent les champs « personne » par le noyau,
   // qui passe par la garde d'un projet donné : `PersonNames.replace`.)
   'people.setMe',
+  // FDP-08 (D-469) : lecture de l'espace et fichiers écrits hors de lui ; seule écriture, un événement d'espace sans projet.
+  'people.everything',
+  'people.exportEverything',
+  'people.openEverything',
+  // FDP-09 (D-469) : règle, gels et rappels du poste, sans écriture dans un projet. `retention.eraseNow` efface un projet clos arrivé à
+  // échéance : il refuse un projet prêté, donné ou rendu avant tout effacement (essai fdp09-conservation).
+  'retention.state',
+  'retention.preview',
+  'retention.setRule',
+  'retention.clearRule',
+  'retention.hold',
+  'retention.release',
+  'retention.reminderShown',
+  'retention.eraseNow',
+  'retention.reportSeen',
   'assistantSettings.setDataClasses',
   'assistantSettings.acceptDataClasses',
   'assistantFill.formulaPreview',

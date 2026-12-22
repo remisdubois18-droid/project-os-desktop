@@ -210,7 +210,7 @@ test('PV de recette de bout en bout dans Project OS : générer, viser V1, compl
 
   // Jamais d'éditeur du poste ; aucune requête hors du poste.
   expect(await ouvertures(app)).toEqual([]);
-  expect(requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u))).toEqual([]);
+  expect(requests.filter((u) => !/^(app|data|blob|devtools|chrome-extension|about):/i.test(u))).toEqual([]);
   await app.close();
 });
 

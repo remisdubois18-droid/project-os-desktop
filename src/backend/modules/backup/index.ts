@@ -33,7 +33,7 @@ import { exportProjectDossier, verifyProjectDossier } from './project-dossier';
 import { DIAGNOSTIC_PHASE, replayDocumentsDiagnostic } from '../../workspace/shared-documents-diagnostic';
 import { DOSSIER_CHECK_PHASES, DOSSIER_PHASES, hasEncryptedExtension } from '../../../core/backup/dossier';
 import { ScheduleRunner, attachSchedule } from './schedule';
-import { beforeUpdateCopies, lastManualBefore, scheduledCopies } from './erased-copies';
+import { beforeErasureCopies, beforeUpdateCopies, lastManualBefore, scheduledCopies } from './erased-copies';
 import { declareFileLost, explainBackupRefusal, filesToCheck, replaceDamagedFile } from './damaged-files';
 import { fileCheckProgress, verifyAllFiles } from '../../workspace/file-checks';
 import { documentsFolderOf } from '../../workspace/integrity';
@@ -41,6 +41,8 @@ import { detectSyncedFolder, suggestLocalAlternative } from './synced-folder';
 import { emptySetAside, emptySetAsideSummary, setAsideContent } from '../../workspace/set-aside-folder';
 import { formatBytesFr } from '../../../core/backup/errors';
 import { BEFORE_UPDATE_KEEP, deleteBeforeUpdateCopy, pruneBeforeUpdateCopies } from './auto-copies';
+import { backupPort } from './port';
+import { BACKUP_PORT, safetyCopyDate, type BackupPort } from '../../../core/backup/port';
 
 function refuseInsideWorkspace(ctx: ModuleContext, target: string, what: string): void {
   // Règle commune (chemin réel : un lien vers l'espace ou un dossier nommé « ..x » dans l'espace, écart EC-32).
@@ -291,6 +293,8 @@ function checkDirectory(path: string, name: string | undefined): DirectoryCheck 
   return { synced, alternative: synced ? suggestLocalAlternative(path, name !== undefined ? { name } : {}) : null, deepFolder: deepFolderWarning(path, process.platform) };
 }
 
+const reasonOf = (fileName: string): AutomaticBackup['reason'] => (safetyCopyDate(fileName) === null ? 'update' : 'erasure');
+
 async function listAutomatic(s: WorkspaceSession, ctx: ModuleContext): Promise<AutomaticBackup[]> {
   const dir = autoDir(s.info.directory);
   if (!existsSync(dir)) return [];
@@ -306,6 +310,7 @@ async function listAutomatic(s: WorkspaceSession, ctx: ModuleContext): Promise<A
       const checked = await inspectArchive(path, knownMigrations(ctx), ctx.app.modules, undefined, { resolveKey }, (file, archived) => resolveWorkspaceKey(file, ctx.app.keys, path, undefined, archived).key);
       const m = checked.manifest;
       out.push({
+        reason: reasonOf(fileName),
         path,
         fileName,
         size: st.size,
@@ -326,6 +331,7 @@ async function listAutomatic(s: WorkspaceSession, ctx: ModuleContext): Promise<A
         encrypted = undefined;
       }
       out.push({
+        reason: reasonOf(fileName),
         path,
         fileName,
         size: st.size,
@@ -360,6 +366,10 @@ export const backupModule: BackendModule = {
     // Sauvegarde programmée (P8b) : minuteur dans l'application de bureau seulement.
     const schedule = new ScheduleRunner(ctx, ops);
     attachSchedule(ctx.app, schedule, { timer: ctx.app.opts.desktop });
+    // Port interne (D-469) : copie de sécurité avant effacement à l'échéance, export chiffré d'un document lisible.
+    ctx.app.onWorkspaceChanged(() => {
+      ctx.app.currentSession?.service<BackupPort>(BACKUP_PORT, (s) => backupPort(ctx, s, ops, (id) => workspaceAutoKey(ctx.secrets, id)));
+    });
     const decrypt = (password: string | undefined) => ({
       ...(password !== undefined ? { password } : {}),
       resolveKey: resolveAutoKey(ctx),
@@ -609,7 +619,7 @@ export const backupModule: BackendModule = {
               entityKind: 'workspace',
               entityId: s.info.id,
               action: 'backup.auto_deleted',
-              data: { fileName: r.fileName, size: r.size, summary: `Sauvegarde de sécurité d’avant mise à jour supprimée (${formatBytesFr(r.size)})` },
+              data: { fileName: r.fileName, size: r.size, summary: `Sauvegarde de sécurité d’avant ${reasonOf(r.fileName) === 'update' ? 'mise à jour' : 'effacement à l’échéance'} supprimée (${formatBytesFr(r.size)})` },
             }),
           );
         } catch (e) {
@@ -655,6 +665,7 @@ export const backupModule: BackendModule = {
           at,
           scheduled: entry ? scheduledCopies(entry, at, now, running, session.info.directory) : null,
           beforeUpdate: beforeUpdateCopies(session.info.directory, at),
+          ...beforeErasureCopies(session.info.directory, at),
           lastManual: lastManualBefore(session, at),
         };
       },

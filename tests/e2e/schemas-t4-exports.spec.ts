@@ -185,7 +185,7 @@ test('exports PNG et PDF d’un schéma : image contrôlée et relue, PDF imprim
   const printed = requests.filter((u) => /^pos-print:\/\/document\/[0-9a-f-]{36}$/.test(u));
   expect(printed.length).toBeGreaterThanOrEqual(1);
   expect(new Set(printed).size).toBe(1);
-  const outside = requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u) && !printed.includes(u));
+  const outside = requests.filter((u) => !/^(app|data|blob|devtools|chrome-extension|about):/i.test(u) && !printed.includes(u));
   expect(outside).toEqual([]);
   expect(await page.evaluate(() => (globalThis as unknown as { __csp: string[] }).__csp)).toEqual([]);
   expect(errors).toEqual([]);

@@ -327,7 +327,8 @@ export function StepsWizard({ onClose, onCreated, onDetail }: { onClose: () => v
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const snapshot = JSON.stringify(answers);
-  useDirtyGuard(() => snapshot !== JSON.stringify(emptyWizardAnswers()));
+  // Verrouillage de l'espace (FDP-04) : étapes et règles ajoutées ou retirées par des boutons.
+  useDirtyGuard(() => snapshot !== JSON.stringify(emptyWizardAnswers()), undefined, 'refuse');
 
   const problem = pageProblem(answers, page);
   const cannotTry = tryProblem(answers, page);

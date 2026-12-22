@@ -17,6 +17,7 @@ import { compareSemver } from '../../../core/domain/semver';
 import { isLibraryKey } from '../../../core/studio/library';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { useLockGuard } from '../../components/leave-guard';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { plural } from '../../components/text';
@@ -152,6 +153,8 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
     [project.methodKey, toVersion, switching],
   );
   const [mappings, setMappings] = useState<Record<string, Record<string, string>>>({});
+  // Verrouillage de l'espace (FDP-04) : un choix par statut et par élément, listes redessinées à chaque choix.
+  useLockGuard(Object.keys(mappings).length > 0 || Object.keys(choices).length > 0, 'refuse');
   const [acceptLoss, setAcceptLoss] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);

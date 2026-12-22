@@ -26,6 +26,7 @@ vi.mock('../../src/renderer/api/hooks', () => ({
 vi.mock('../../src/renderer/components/toast', () => ({ useToast: () => ({ success: () => undefined, info: () => undefined, error: () => undefined }) }));
 
 const auto: AutomaticBackup = {
+  reason: 'update',
   path: '/espace/files/backup/auto/avant-migration-2026-12-18T10-00-00-000Z.posbackup',
   fileName: 'avant-migration-2026-12-18T10-00-00-000Z.posbackup',
   size: 2 * 1024 * 1024,

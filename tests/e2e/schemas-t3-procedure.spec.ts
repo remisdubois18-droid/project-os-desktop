@@ -203,7 +203,7 @@ test('procédure de dix étapes : formes, couloirs, retour, disposition, plan, e
     zip.close();
   }
 
-  const outside = requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u));
+  const outside = requests.filter((u) => !/^(app|data|blob|devtools|chrome-extension|about):/i.test(u));
   expect(outside).toEqual([]);
   expect(await page.evaluate(() => (globalThis as unknown as { __csp: string[] }).__csp)).toEqual([]);
   expect(errors).toEqual([]);

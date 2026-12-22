@@ -1,8 +1,9 @@
 /**
  * SEC-N01 (audit du 2026-12-16, D-396) : la fenêtre de l'application ne lit aucun fichier du poste hors du dossier de son
  * interface. Avant : `fetch`, `XMLHttpRequest` et `<img>` lisaient tout fichier local (la règle « 'self' » d'une page
- * `file:` couvre tout le schéma). Après : refus par le filtre de la session ; les fichiers de l'interface, eux, se lisent
- * toujours (écran, polices, images).
+ * `file:` couvre tout le schéma). Après : refus ; les fichiers de l'interface, eux, se lisent toujours (écran, polices).
+ * Depuis SAP-11 (interface servie par `app://project-os`), la règle de la page suffit à ce refus : la preuve du filtre de la
+ * session, seul, est dans `sap11-interface-app.spec.ts`.
  */
 import { expect, test } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
@@ -29,7 +30,6 @@ test('la page ne lit aucun fichier hors de l’application ; ses propres fichier
         fetch(u: string): Promise<{ status: number; text(): Promise<string> }>;
         XMLHttpRequest: new () => { open(m: string, u: string): void; send(): void; onload: (() => void) | null; onerror: (() => void) | null; responseText: string; status: number };
         Image: new () => { src: string; onload: (() => void) | null; onerror: (() => void) | null; naturalWidth: number };
-        location: { href: string };
       };
       const fetchOutside = await g.fetch(text).then((r) => r.text().then((t) => `lu ${r.status} ${t}`), (e: Error) => `refusé ${e.name}`);
       const xhrOutside = await new Promise<string>((done) => {
@@ -49,14 +49,11 @@ test('la page ne lit aucun fichier hors de l’application ; ses propres fichier
         i.onerror = () => done('refusée');
         i.src = img;
       });
-      // Fichier de l'interface elle-même : toujours lisible.
-      const own = await g.fetch(g.location.href).then((r) => `lu ${r.status}`, (e: Error) => `refusé ${e.name}`);
-      return { fetchOutside, xhrOutside, imgOutside, own };
+      return { fetchOutside, xhrOutside, imgOutside };
     }, outside);
     expect(result.fetchOutside).toMatch(/^refusé/);
     expect(result.xhrOutside).toMatch(/^refusé/);
     expect(result.imgOutside).toBe('refusée');
-    expect(result.own).toBe('lu 200');
     // Polices de l'interface chargées (fichiers du dossier de l'interface).
     const fonts = await page.evaluate(async () => {
       const d = (globalThis as unknown as { document: { fonts: { ready: Promise<unknown>; forEach(cb: (f: { family: string; status: string }) => void): void } } }).document;

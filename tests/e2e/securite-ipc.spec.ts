@@ -24,7 +24,7 @@ test('PROJECT_OS_DEV_URL non locale refusée : interface embarquée chargée (SE
       process.env['PROJECT_OS_DEV_URL'] = bad;
       const { app, page } = await launch(sandbox());
       await expect(page).toHaveURL(/index\.html$/, { timeout: 15_000 });
-      expect(page.url().startsWith('file://'), `URL chargée pour ${bad}`).toBe(true);
+      expect(page.url(), `URL chargée pour ${bad}`).toBe('app://project-os/index.html');
       await app.close();
     }
   } finally {

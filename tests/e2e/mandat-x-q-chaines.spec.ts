@@ -213,7 +213,7 @@ test('(b) S23 : contre-test en échec → réserve → bloquante → procès-ver
   await shot(page, 'mandat-x-q-pv-ouvert');
   await page.keyboard.press('Escape');
 
-  const outside = requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u));
+  const outside = requests.filter((u) => !/^(app|data|blob|devtools|chrome-extension|about):/i.test(u));
   expect(outside).toEqual([]);
   await app.close();
 });

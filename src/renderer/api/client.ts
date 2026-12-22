@@ -1,5 +1,5 @@
 /** Client typé de l'API interne, via le pont `window.projectOs` exposé par le preload. */
-import type { ApiMethod, ApiParams, ApiResult } from '../../core/contracts/api';
+import type { ApiMethod, ApiParams, ApiResponse, ApiResult } from '../../core/contracts/api';
 import type { AppEventMap, AppEventName, ProjectOsBridge } from '../../core/contracts/bridge';
 import type { ErrorCode, Issue } from '../../core/contracts/errors';
 import { pathNotChosenOf } from '../../core/contracts/path-access';
@@ -177,12 +177,38 @@ export async function withBatch<T>(fn: (call: CallFn) => Promise<T>, invoke: (me
 const defaultBatchInvoke = (method: string, params?: unknown, batch?: string): Promise<unknown> =>
   callOnce(method as ApiMethod, [params] as never, true, batch);
 
+/**
+ * Témoin des appels de l'écran (FDP-04, D-465) : la mise à l'abri avant un verrouillage attend la fin des appels en cours et
+ * reconnaît une saisie déjà enregistrée. Un seul témoin ; il ne change ni l'appel ni sa réponse.
+ */
+export interface CallWitness {
+  started(method: string): void;
+  ended(method: string, params: unknown, ok: boolean): void;
+}
+let witness: CallWitness | null = null;
+export function watchCalls(next: CallWitness | null): void {
+  witness = next;
+}
+
+async function watched(method: string, params: unknown, batch: string | undefined): Promise<ApiResponse> {
+  const seen = witness;
+  seen?.started(method);
+  let ok = false;
+  try {
+    const r = await bridge().invoke(method, params, batch === undefined ? undefined : { batch });
+    ok = r.ok;
+    return r;
+  } finally {
+    seen?.ended(method, params, ok);
+  }
+}
+
 /** Rien n'a été lu ni écrit : la personne n'a pas autorisé le chemin (`shell.confirmPath` répondu « Annuler »). */
 export const PATH_DECLINED_MESSAGE = 'Rien n’a été lu ni écrit : cet emplacement n’a pas été autorisé.';
 
 async function callOnce<M extends ApiMethod>(method: M, args: Args<M>, mayAskLent: boolean, batch?: string, mayAskVault = true, pathAsks = 3): Promise<ApiResult<M>> {
   const trigger = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  const r = await bridge().invoke(method, args[0], batch === undefined ? undefined : { batch });
+  const r = (await watched(method, args[0], batch)) as Awaited<ReturnType<ProjectOsBridge['invoke']>>;
   if (!r.ok) {
     // Chemin hors de l'espace non choisi dans une fenêtre du système (SEC-N11, D-425) : le processus principal demande à la
     // personne de l'autoriser (chemin complet montré) ; autorisé, l'appel est rejoué ; au plus un rejeu par chemin de l'appel.

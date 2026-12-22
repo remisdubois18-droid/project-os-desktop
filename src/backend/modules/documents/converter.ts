@@ -52,15 +52,6 @@ const FAMILIES: readonly ConverterFamily[] = ['text', 'spreadsheet', 'presentati
 
 const FAMILY_LABELS: Record<ConverterFamily, string> = { text: 'textes', spreadsheet: 'classeurs', presentation: 'présentations', drawing: 'dessins, diagrammes et publications' };
 
-/**
- * LibreOffice installé par l'installateur de Project OS pour le compte (D-341, `build/installer.nsh`) : extraction du MSI
- * officiel dans `%LOCALAPPDATA%\\Programs\\Project OS LibreOffice`, programme dans son dossier `program` (D-373 : l'extraction
- * ne crée pas de sous-dossier `LibreOffice`). Retenu avant un LibreOffice installé à part ou trouvé dans le PATH.
- */
-export function bundledLibreOffice(env: NodeJS.ProcessEnv = process.env): string | null {
-  return env['LOCALAPPDATA'] ? join(env['LOCALAPPDATA'], 'Programs', 'Project OS LibreOffice', 'program', 'soffice.exe') : null;
-}
-
 /** Chemins usuels, dans l'ordre (le premier exécutable trouvé est retenu). */
 function usualPaths(): string[] {
   if (process.platform === 'win32') {
@@ -98,11 +89,8 @@ export function locateConverter(): { path: string | null; disabled: boolean; con
   return { path: locateOffice(converterProcess.platform, converterProcess.env), disabled: false, configured: false };
 }
 
-/** LibreOffice seul, jamais Office : celui de Project OS, puis un LibreOffice installé à part (ou du PATH en développement). */
+/** LibreOffice seul, jamais Office : installé à part sur le poste (ou du PATH en développement) ; Project OS ne le livre pas. */
 export function locateLibreOffice(): string | null {
-  // LibreOffice installé avec Project OS (D-341) : version connue, retenue avant tout autre.
-  const bundled = converterProcess.platform === 'win32' ? bundledLibreOffice(converterProcess.env) : null;
-  if (bundled && executable(bundled)) return bundled;
   // SEC-N12 : application installée, LibreOffice n'est pris qu'aux emplacements d'installation connus, jamais dans un
   // dossier du PATH (qu'un programme du compte pourrait garnir d'un faux « soffice ») ; en développement, le PATH passe
   // d'abord, mais seuls ses dossiers absolus comptent (jamais le dossier courant ni un chemin relatif).
@@ -445,7 +433,7 @@ async function convertWithOfficeNow(path: string, source: string, target: string
       : `ce document va chercher un élément hors du poste à son ouverture : ${cited.replace(/^Ressource externe chargée à l’ouverture \((.*)\)\.$/, '$1').replace(/\.$/, '')}`;
     throw new PosError(
       'UNSUPPORTED',
-      `${what} : ${why}. Project OS ne le confie pas à Microsoft Office, qui l’ouvrirait hors de son mode protégé. Installez LibreOffice (proposé par l’installateur de Project OS) : il fait cette conversion sans rien aller chercher.`,
+      `${what} : ${why}. Project OS ne le confie pas à Microsoft Office, qui l’ouvrirait hors de son mode protégé. Installez LibreOffice (gratuit) : il fait cette conversion sans rien aller chercher.`,
       { converter: 'absent', family, refusedForSafety: true, activeContent: active },
     );
   }

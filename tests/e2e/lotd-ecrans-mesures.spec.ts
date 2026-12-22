@@ -15,7 +15,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { ouvrirProjet, partie } from './helpers/espaces';
+import { ouvrirProjet, partie, rubrique } from './helpers/espaces';
 import { appelPont } from './helpers/pont';
 import { SAMPLE_OPTIONS_NOTE } from '../../src/core/domain/sample-options';
 
@@ -78,8 +78,9 @@ test('lot D : notifications au-dessus du pied des fenêtres, liste sans coupure,
   // ---------- ACC-N07 : cibles d'au moins 24 px de haut ----------
   const petites: string[] = [];
   const hauteurs = async (nom: string, selecteur: string, attendus = 1) => {
+    // La rubrique est ouverte avant que ses données soient lues (le Kanban n'affiche rien avant ses colonnes).
+    await expect.poll(async () => (await boite(page, selecteur)).length, `${nom} : présent`).toBeGreaterThanOrEqual(attendus);
     const b = await boite(page, selecteur);
-    expect(b.length, `${nom} : présent`).toBeGreaterThanOrEqual(attendus);
     for (const x of b) if (x.h < 24) petites.push(`${nom} : ${Math.round(x.w)}×${Math.round(x.h)}`);
   };
   await hauteurs('Rechercher', '.search-open');
@@ -127,10 +128,9 @@ test('lot D : notifications au-dessus du pied des fenêtres, liste sans coupure,
     ['vue Mois / Semaine', 'button[aria-pressed="true"]', 'button[aria-pressed="false"]'],
   ];
   for (const [nom, actif, inactif] of NIVEAUX) {
+    for (const x of [actif, inactif]) await expect.poll(async () => (await repere(page, x)).length, `${nom} : ${x} présent`).toBeGreaterThanOrEqual(1);
     const a = await repere(page, actif);
     const b = await repere(page, inactif);
-    expect(a.length, `${nom} : élément actif présent`).toBeGreaterThanOrEqual(1);
-    expect(b.length, `${nom} : élément inactif présent`).toBeGreaterThanOrEqual(1);
     for (const x of a) {
       expect(x.souligne, `${nom} actif : souligné`).toContain('underline');
       expect(x.cadre, `${nom} actif : cadre`).toMatch(/^solid 2px/);
@@ -138,8 +138,10 @@ test('lot D : notifications au-dessus du pied des fenêtres, liste sans coupure,
     for (const x of b) expect(x.souligne, `${nom} inactif : non souligné`).not.toContain('underline');
   }
   await shot(page, 'lotd-couleurs-forcees-calendrier');
-  // Onglets d'une page (composant Tabs) : la rubrique Sauvegarde et restauration en a.
+  // Onglets d'une page (composant Tabs) : l'aide en a (Sauvegarde et restauration n'en a plus).
   await partie(page, 'Paramètres');
+  await rubrique(page, 'Aide');
+  await expect.poll(async () => (await repere(page, '.tab.active')).length, 'onglet actif de la page').toBeGreaterThanOrEqual(1);
   const onglets = await repere(page, '.tab.active');
   for (const x of onglets) expect(x.souligne, 'onglet actif : souligné').toContain('underline');
   await page.emulateMedia({ forcedColors: 'none' });

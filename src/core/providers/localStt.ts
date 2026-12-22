@@ -40,7 +40,7 @@ export interface LocalSttModelFile {
 /**
  * Fichiers du modèle, empreintes épinglées (D-334) : seule liste admise, partagée par le téléchargement au premier usage,
  * la copie depuis un dossier, `scripts/fetch-local-stt.mjs` et `scripts/check-package.mjs`. Adresses : dépôt Hugging Face
- * de l'auteur de sherpa-onnx (csukuangfj), fichiers identiques à ceux de l'archive officielle
+ * de l'auteur de sherpa-onnx (csukuangfj), révision figée (EFC-09, relevée le 2026-12-22 ; jamais `main`), fichiers identiques à ceux de l'archive officielle
  * `sherpa-onnx-whisper-small.tar.bz2` des publications GitHub k2-fsa (`LOCAL_STT_MODEL_ARCHIVE`, empreintes vérifiées le
  * 2026-12-14). Un fichier dont la taille ou l'empreinte diffère est refusé, jamais gardé.
  */
@@ -49,36 +49,45 @@ export const LOCAL_STT_MODEL_MANIFEST: readonly LocalSttModelFile[] = [
     name: LOCAL_STT_MODEL_FILES.encoder,
     bytes: 112442483,
     sha256: '4cbe7b22fa9026b843b60a68640c747de05bafb1a11b57edc0e66c232d9f33a9',
-    url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main/small-encoder.int8.onnx',
+    url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/8f3c18b358db4d1f2fc1eae49d75cd20989e4309/small-encoder.int8.onnx',
   },
   {
     name: LOCAL_STT_MODEL_FILES.decoder,
     bytes: 262226114,
     sha256: 'acad50b5c782696e91b55914cc5ab4f756f1532f76e22aa6fc615f39fb69a8ee',
-    url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main/small-decoder.int8.onnx',
+    url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/8f3c18b358db4d1f2fc1eae49d75cd20989e4309/small-decoder.int8.onnx',
   },
   {
     name: LOCAL_STT_MODEL_FILES.tokens,
     bytes: 816730,
     sha256: 'b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126',
-    url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main/small-tokens.txt',
+    url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/8f3c18b358db4d1f2fc1eae49d75cd20989e4309/small-tokens.txt',
   },
 ];
 
 /** Taille totale du modèle (octets) : annoncée avant le téléchargement. */
 export const LOCAL_STT_MODEL_BYTES = LOCAL_STT_MODEL_MANIFEST.reduce((n, f) => n + f.bytes, 0);
 
+/** Une archive du modèle : taille et empreinte épinglées, dossier interne qui contient les fichiers. */
+export interface LocalSttModelArchive {
+  url: string;
+  bytes: number;
+  sha256: string;
+  folder: string;
+}
+
 /**
  * Archive officielle du modèle (publications GitHub k2-fsa, étiquette `asr-models`) : source de la construction
- * reproductible (`scripts/fetch-local-stt.mjs`), qui en extrait les trois fichiers ci-dessus. Contient aussi les variantes
+ * reproductible (`scripts/fetch-local-stt.mjs`) et adresse de secours du téléchargement au premier usage (EFC-09) ; les
+ * trois fichiers ci-dessus en sont extraits. Contient aussi les variantes
  * non quantifiées et des sons d'essai, jamais livrés.
  */
-export const LOCAL_STT_MODEL_ARCHIVE = {
+export const LOCAL_STT_MODEL_ARCHIVE: LocalSttModelArchive = {
   url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-small.tar.bz2',
   bytes: 639387718,
   sha256: '486a46afbb7ba798507190ffe02fea2dd726049af212e774537efac6afb210a6',
   folder: 'sherpa-onnx-whisper-small',
-} as const;
+};
 
 /** Nom du fichier VAD Silero (dossier `engine/vad/`). */
 export const LOCAL_STT_VAD_FILE = 'silero_vad.onnx';

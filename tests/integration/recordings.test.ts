@@ -172,8 +172,9 @@ describe('UC-30 : accord avant tout enregistrement', () => {
     expect(st.participants).toEqual([{ name: 'Alice', role: 'Cheffe de projet' }]);
     expect(st.notice).toEqual(NOTICE);
     const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
-    expect(rec).toMatchObject({ meetingId, projectId, meetingTitle: 'Comité de pilotage', fileName: 'comite.wav', mimeType: 'audio/wav', size: statSync(audio).size });
-    expect(readFileSync(join(wsDir, 'files', 'recordings', meetingId, `${rec.id}-comite.wav`))).toEqual(readFileSync(audio));
+    const source = readFileSync(audio);
+    expect(rec).toMatchObject({ meetingId, projectId, meetingTitle: 'Comité de pilotage', fileName: 'comite.wav', mimeType: 'audio/wav', size: source.length });
+    expect(readFileSync(join(wsDir, 'files', 'recordings', meetingId, `${rec.id}-comite.wav`))).toEqual(source);
     st = await app.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
     expect(st.recordingConsent).toBeNull();
     expect(st.recordings).toHaveLength(1); // retrait : l'audio déjà importé n'est jamais supprimé automatiquement

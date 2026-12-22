@@ -27,4 +27,21 @@ export const trashMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'trash.0002_pending_files',
+    description: 'Effacement d’un projet : fichiers encore à retirer du disque (reprise après un arrêt)',
+    up(db) {
+      db.exec(`
+        -- Fichiers d'un projet effacé, notés dans la transaction de l'effacement et retirés de la liste une fois partis du disque.
+        -- Propre au poste, vide en temps normal. erased_id : identifiant du projet effacé (un projet revenu entre-temps garde ses fichiers).
+        CREATE TABLE trash_pending_files (
+          purge_id TEXT NOT NULL,
+          erased_id TEXT NOT NULL,
+          kind TEXT NOT NULL CHECK (kind IN ('file', 'dir', 'content')),
+          path TEXT NOT NULL,
+          PRIMARY KEY (purge_id, kind, path)
+        );
+      `);
+    },
+  },
 ];

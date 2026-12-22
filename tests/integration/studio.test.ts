@@ -180,11 +180,12 @@ describe('packs de méthode (UC-13)', () => {
     pack.method.version = '9.0.0';
     const { createHash } = await import('node:crypto');
     pack.checksum = createHash('sha256').update(canonicalJson(pack.method)).digest('hex');
-    writeFileSync(file, JSON.stringify(pack));
-    const reserved = await app.call('studio.readPack', { path: file });
+    const altered = join(env.root, 'd-modifie.json');
+    writeFileSync(altered, JSON.stringify(pack));
+    const reserved = await app.call('studio.readPack', { path: altered });
     expect(reserved).toMatchObject({ install: 'reserved', suggestedKey: 'user.simple' });
-    await expect(app.call('studio.importPack', { path: file, checksum: reserved.checksum })).rejects.toMatchObject({ code: 'VALIDATION' });
-    const ok = await app.call('studio.importPack', { path: file, checksum: reserved.checksum, targetKey: 'user.simple' });
+    await expect(app.call('studio.importPack', { path: altered, checksum: reserved.checksum })).rejects.toMatchObject({ code: 'VALIDATION' });
+    const ok = await app.call('studio.importPack', { path: altered, checksum: reserved.checksum, targetKey: 'user.simple' });
     expect(ok.record).toMatchObject({ key: 'user.simple', version: '9.0.0', origin: 'imported' });
   });
 });

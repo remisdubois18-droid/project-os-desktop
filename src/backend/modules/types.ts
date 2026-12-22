@@ -514,6 +514,11 @@ export interface BackendModule {
    */
   purgeProjectData?(session: WorkspaceSession, projectId: string): number;
   /**
+   * Vrai tant que le module a un travail en cours que fermer l'espace couperait (enregistrement d'une réunion, en pause compris) :
+   * l'espace ne se verrouille pas tout seul pendant ce temps (FDP-04, D-465). Lecture seule, sans attente.
+   */
+  keepsWorkspaceOpen?(session: WorkspaceSession): boolean;
+  /**
    * Valeurs d'une colonne calculée par le module (`<id>.<colonne>`) pour les objets d'un projet (écarts EC-09,
    * EC-16) : même règle que l'écran du module, lecture seule. Colonne inconnue du module : `{}`.
    */
