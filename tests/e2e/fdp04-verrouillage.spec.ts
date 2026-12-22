@@ -5,7 +5,7 @@
  * - inactivité réglée : même verrouillage, réglage gardé d'un lancement à l'autre ;
  * - espace dont le poste se souvient du mot de passe : aucun verrouillage, le réglage le dit ;
  * - saisie qu'on ne sait pas mettre à l'abri : l'espace reste ouvert et l'écran le dit ;
- * - espace ouvert ensuite par une autre personne sur son poste : elle sait qu'un texte attend, sans le lire (V-08) ;
+ * - espace ouvert ensuite par une autre personne sur son poste : elle sait qu'un texte attend, et confirme pour le lire ou l'effacer (V-08) ;
  * - saisie retrouvée : elle nomme sa fiche et « Ouvrir la page » y mène ; supprimée depuis, elle est dite supprimée (V-13) ;
  * - cas trouvés à la relecture : question ouverte par-dessus l'écran, deux notes de la feuille de temps, listes d'une analyse.
  * Le verrouillage de l'ordinateur, la veille et l'inactivité sont simulés par `powerMonitor` : aucun poste réel n'est verrouillé.
@@ -70,6 +70,8 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 
 const power = (app: ElectronApplication, event: 'lock-screen' | 'unlock-screen' | 'suspend' | 'resume') =>
   app.evaluate(({ powerMonitor }, name) => void (powerMonitor as unknown as { emit(n: string): boolean }).emit(name), event);
+
+const waitingText = (page: Page) => page.locator('[data-unsaved-waiting="other"]');
 
 async function reopen(page: Page, name: string): Promise<void> {
   await page.locator('[data-workspace-key-prompt] input[type="password"]').first().fill(WS_PW);
@@ -260,7 +262,7 @@ test('feuille de temps : les notes de deux cases sont gardées ; analyse réglé
   }
 });
 
-test('V-08 : une autre personne ouvre l’espace sur son poste : elle sait qu’un texte attend, sans le lire ; l’auteur le retrouve', async () => {
+test('V-08 : une autre personne ouvre l’espace sur son poste : elle ne lit ni n’efface le texte qui attend sans confirmer ; l’auteur le retrouve', async () => {
   test.setTimeout(180_000);
   const s = sandbox();
   // Second poste, avec ses propres réglages : il ouvre le dossier d'espace du premier.
@@ -280,18 +282,44 @@ test('V-08 : une autre personne ouvre l’espace sur son poste : elle sait qu’
     await page.getByPlaceholder('Chemin d’un espace existant').fill(dir);
     await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
     await reopen(page, 'Partagé');
-    const waiting = page.locator('[data-unsaved-waiting="other"]');
+    const waiting = waitingText(page);
     await expect(waiting).toContainText('Un texte non enregistré de « Alice Durand » attend dans cet espace');
     await expect(page.locator('[data-unsaved-copy]')).toHaveCount(0);
     expect(await page.content()).not.toContain(TITRE);
     await shot(page, 'v08-01-texte-d-une-autre-personne');
-    await waiting.getByRole('button', { name: 'J’ai compris' }).click();
+    // Refus : rien n'est montré. Accord : le texte s'affiche ; il attend toujours son auteur, et l'effacer se confirme aussi.
+    await waiting.getByRole('button', { name: 'Lire ce texte…' }).click();
+    await page.getByRole('button', { name: 'Ne pas lire' }).click();
+    expect(await page.content()).not.toContain(TITRE);
+    await waiting.getByRole('button', { name: 'Lire ce texte…' }).click();
+    await shot(page, 'v08-02-confirmer-la-lecture');
+    await page.getByRole('button', { name: 'Lire', exact: true }).click();
+    const read = page.locator('[data-unsaved-copy="other"]');
+    await expect(read).toContainText(TITRE);
     await expect(waiting).toHaveCount(0);
+    await shot(page, 'v08-03-texte-lu');
+    await read.getByRole('button', { name: 'Supprimer ce texte…' }).click();
+    await expect(page.getByText('cette personne ne le retrouvera pas')).toBeVisible();
+    await page.getByRole('button', { name: 'Garder' }).click();
     await app.close();
 
     ({ app, page } = await launch(s));
     await reopen(page, 'Partagé');
-    await expect(page.locator('[data-unsaved-copy]')).toContainText(TITRE);
+    await expect(page.locator('[data-unsaved-copy="own"]')).toContainText(TITRE);
+    await power(app, 'lock-screen');
+    await expect(page.locator('[data-workspace-locked]')).toBeVisible();
+    await app.close();
+
+    // Effacement confirmé : l'auteur ne le retrouve plus, et le Journal dit pourquoi.
+    ({ app, page } = await launch(other));
+    await reopen(page, 'Partagé');
+    await waitingText(page).getByRole('button', { name: 'Lire ce texte…' }).click();
+    await page.getByRole('button', { name: 'Lire', exact: true }).click();
+    await page.locator('[data-unsaved-copy="other"]').getByRole('button', { name: 'Supprimer ce texte…' }).click();
+    await page.getByRole('button', { name: 'Supprimer', exact: true }).click();
+    await expect(page.locator('[data-unsaved-copy], [data-unsaved-waiting]')).toHaveCount(0);
+    const journal = await api<{ action: string }[]>(page, 'history.list', { limit: 50 });
+    expect(journal.map((x) => x.action)).toContain('ui.unsaved_discarded');
   } finally {
     await app.close();
   }

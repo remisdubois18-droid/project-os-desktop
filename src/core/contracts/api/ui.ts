@@ -61,7 +61,7 @@ export interface UnsavedAbout extends UnsavedAboutRef {
   projectId: string | null;
 }
 
-/** Saisie qui attend ailleurs (V-08) : une autre personne, ou la même sur un autre poste. Son contenu n'est jamais rendu ici. */
+/** Saisie qui attend ailleurs (V-08) : une autre personne, ou la même sur un autre poste. Son contenu n'est pas rendu ici (`ui.readOtherUnsaved`). */
 export interface UnsavedWaiting {
   id: string;
   /** Nom de la personne au moment où elle a écrit. */
@@ -104,8 +104,16 @@ export const uiParams = {
   'ui.unsavedWaiting': noParams,
   /** Reprend sur ce poste une saisie que la même personne a laissée sur un autre ; `FORBIDDEN` pour celle de quelqu'un d'autre. */
   'ui.claimUnsaved': z.strictObject({ id: idSchema }),
-  /** Écarte une saisie mise à l'abri (reprise, ou plus utile). Sans effet si elle n'existe plus ; `FORBIDDEN` pour celle d'une autre personne. */
-  'ui.discardUnsaved': z.strictObject({ id: idSchema }),
+  /**
+   * Lit la saisie d'une autre personne (ou d'un autre poste), après confirmation à l'écran (choix du propriétaire, 22/12/2026). Rien n'est
+   * changé : elle attend toujours son auteur. Il faut avoir l'espace ouvert, donc son verrou.
+   */
+  'ui.readOtherUnsaved': z.strictObject({ id: idSchema, confirmed: z.literal(true) }),
+  /**
+   * Écarte une saisie mise à l'abri (reprise, ou plus utile). Sans effet si elle n'existe plus. Celle d'une autre personne : `FORBIDDEN`,
+   * sauf `confirmedOther` (confirmée à l'écran) ; la suppression est alors inscrite au Journal, sans le texte.
+   */
+  'ui.discardUnsaved': z.strictObject({ id: idSchema, confirmedOther: z.literal(true).optional() }),
   /** Retire un modèle d'équipe ; les dispositions adoptées ne changent pas. */
   'ui.retireTeamTemplate': z.strictObject({ id: idSchema, rev: revSchema, reason: z.string().trim().max(500).optional() }),
 } as const;
@@ -149,6 +157,7 @@ export interface UiResults {
   'ui.unsaved': UnsavedCopy[];
   'ui.unsavedWaiting': UnsavedWaiting[];
   'ui.claimUnsaved': null;
+  'ui.readOtherUnsaved': UnsavedCopy;
   'ui.discardUnsaved': null;
   'ui.retireTeamTemplate': { id: string; retiredAt: string };
 }
