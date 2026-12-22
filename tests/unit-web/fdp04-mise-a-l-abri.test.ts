@@ -10,9 +10,15 @@ import { shelterTyping, type ShelterSteps } from '../../src/renderer/components/
 
 class FakeField implements TrackedField {
   shown = true;
+  /** Fenêtre du champ encore ouverte. */
+  dialogShown = true;
+  /** L'écran attend un bouton « Enregistrer ». */
+  button = false;
   constructor(readonly name: string, public value: string | null = '', readonly kind: FieldKind = 'text', readonly inDialog = false, readonly id = name) {}
   label = () => this.name;
   connected = () => this.shown;
+  present = () => this.shown || (this.inDialog && this.dialogShown);
+  awaitsButton = () => this.button;
   read = () => this.value;
 }
 
@@ -93,6 +99,58 @@ describe('registre des champs touchés', () => {
     expect(kept(l)).toEqual([{ label: 'Description', value: 'Première ligne, suite' }]);
   });
 
+  it('même identifiant, autre nom (note d’une autre case) : les deux saisies sont gardées', () => {
+    const l = new TypingLedger();
+    const since = nextRank();
+    type(l, new FakeField('Note de lundi', '', 'text', false, 'note'), 'Première note').shown = false;
+    type(l, new FakeField('Note de mardi', '', 'text', false, 'note'), 'Seconde note');
+    expect(kept(l, since).map((x) => x.value)).toEqual(['Première note', 'Seconde note']);
+  });
+
+  it('choix d’une page : gardé s’il attend un bouton et qu’aucune écriture ne l’a suivi ; un tri ou un filtre, non', () => {
+    const l = new TypingLedger();
+    const choice = new FakeField('Priorité', 'Basse', 'choice');
+    choice.button = true;
+    type(l, choice, 'Haute');
+    type(l, new FakeField('Trier par', 'Date', 'choice'), 'Titre');
+    expect(kept(l)).toEqual([{ label: 'Priorité', value: 'Haute' }]);
+    l.saved({ priority: 'high' }, 'write', nextRank());
+    expect(kept(l)).toEqual([]);
+  });
+
+  it('étape précédente d’une fenêtre ouverte : gardée ; fenêtre fermée : non', () => {
+    const l = new TypingLedger();
+    const f = type(l, new FakeField('Nom', '', 'text', true), 'Étape 1');
+    f.shown = false;
+    l.prune(false);
+    expect(kept(l)).toEqual([{ label: 'Nom', value: 'Étape 1' }]);
+    f.dialogShown = false;
+    l.prune(false);
+    expect(kept(l)).toEqual([]);
+  });
+
+  it('champ rempli par un bouton : gardé avec son formulaire modifié, et suffit à le connaître', () => {
+    const l = new TypingLedger();
+    const since = nextRank();
+    const f = new FakeField('Fichier');
+    l.visit(f, () => f);
+    expect(l.knows(since)).toBe(false);
+    f.value = 'C:\\Suivi.xlsx';
+    expect(l.knows(since)).toBe(true);
+    expect(kept(l, since)).toEqual([{ label: 'Fichier', value: 'C:\\Suivi.xlsx' }]);
+    expect(kept(l)).toEqual([]);
+  });
+
+  it('envoi parti avant la dernière frappe, ou texte seulement voisin : la saisie reste à garder', () => {
+    const l = new TypingLedger();
+    const f = type(l, new FakeField('Réponse'), 'Accord du maire');
+    const sentAt = nextRank();
+    type(l, f, 'Accord du maire');
+    l.saved({ text: 'Accord du maire' }, 'write', sentAt);
+    l.saved({ text: 'Rappel : Accord du maire attendu' }, 'write', nextRank());
+    expect(kept(l)).toEqual([{ label: 'Réponse', value: 'Accord du maire' }]);
+  });
+
   it('champ redessiné sous le même nom : seule la version la plus récente', () => {
     const l = new TypingLedger();
     const since = nextRank();
@@ -123,14 +181,14 @@ describe('déroulé de la mise à l’abri', () => {
 
   it('rien en cours : à l’abri, sans copie', async () => {
     const s = setup();
-    expect(await s.run()).toEqual({ answer: 'ok', copyId: null, onlyTrace: false });
+    expect(await s.run()).toMatchObject({ answer: 'ok', copyId: null, onlyTrace: false });
     expect(s.copies).toEqual([]);
   });
 
   it('saisie en cours : une copie, après la sortie du champ et les copies de secours', async () => {
     const s = setup();
     type(s.ledger, new FakeField('Titre', '', 'text', true), 'Commande');
-    expect(await s.run()).toEqual({ answer: 'ok', copyId: 'c1', onlyTrace: false });
+    expect(await s.run()).toMatchObject({ answer: 'ok', copyId: 'c1', onlyTrace: false });
     expect(s.log).toEqual(['sortie', 'secours', 'copie']);
     expect(s.copies[0]).toEqual([{ label: 'Titre', value: 'Commande' }]);
   });
@@ -145,8 +203,12 @@ describe('déroulé de la mise à l’abri', () => {
     const f = new FakeField('Commentaire');
     const s = setup({ leaveField: () => void (f.shown = false) });
     type(s.ledger, f, 'Vu avec le maire');
-    expect(await s.run()).toEqual({ answer: 'ok', copyId: 'c1', onlyTrace: true });
+    const done = await s.run();
+    expect(done).toMatchObject({ answer: 'ok', copyId: 'c1', onlyTrace: true });
     expect(s.copies[0]).toEqual([{ label: 'Commentaire', value: 'Vu avec le maire' }]);
+    // Espace finalement resté ouvert : la copie reste, elle n'est pas refaite à l'essai suivant.
+    s.ledger.copied(done.keys);
+    expect(await s.run()).toMatchObject({ answer: 'ok', copyId: null });
   });
 
   it('document en cours : enregistré par son écran ; enregistrement refusé : l’espace reste ouvert', async () => {

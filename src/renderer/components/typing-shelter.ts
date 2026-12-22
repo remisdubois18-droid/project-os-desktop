@@ -9,8 +9,8 @@
 import { call, onAppEvent, watchCalls } from '../api/client';
 import { runBeforeClose } from './before-close';
 import { guardsForLock, presenterRefusesLock, type DirtyGuard } from './leave-guard';
-import { fieldAt, trackedField } from './typing-fields';
-import { TypingLedger, type KeptField, type Snapshot } from './typing-ledger';
+import { fieldAt, fieldsAround, trackedField } from './typing-fields';
+import { nextRank, TypingLedger, type KeptField, type Snapshot } from './typing-ledger';
 
 export type ShelterAnswer = 'ok' | 'busy' | 'failed';
 
@@ -46,10 +46,12 @@ export interface Sheltered {
   copyId: string | null;
   /** Vrai si un champ relevé a disparu de l'écran : la copie est alors la seule trace, elle reste. */
   onlyTrace: boolean;
+  /** Saisies de la copie. */
+  keys: readonly object[];
 }
 
 const saves = (g: DirtyGuard): boolean => g.onLock === 'save';
-const result = (answer: ShelterAnswer, copyId: string | null = null, onlyTrace = false): Sheltered => ({ answer, copyId, onlyTrace });
+const result = (answer: ShelterAnswer, copyId: string | null = null, onlyTrace = false, keys: readonly object[] = []): Sheltered => ({ answer, copyId, onlyTrace, keys });
 
 export async function shelterTyping(s: ShelterSteps): Promise<Sheltered> {
   if (s.refuses()) return result('failed');
@@ -76,10 +78,11 @@ export async function shelterTyping(s: ShelterSteps): Promise<Sheltered> {
   const seen = new Set(after.map((x) => x.key));
   // Relevé avant la sortie du champ, plus là ensuite et pas enregistré : l'éditeur s'est refermé en l'abandonnant.
   const lost: Snapshot[] = before.filter((x) => !seen.has(x.key) && !s.ledger.isKept(x.key) && !s.ledger.isConnected(x.key));
-  const fields = [...after, ...lost].flatMap((x) => x.fields);
+  const all = [...after, ...lost];
+  const fields = all.flatMap((x) => x.fields);
   if (fields.length === 0) return result('ok');
   try {
-    return result('ok', await s.keep(fields), [...after, ...lost].some((x) => !s.ledger.isConnected(x.key)));
+    return result('ok', await s.keep(fields), all.some((x) => !s.ledger.isConnected(x.key)), all.map((x) => x.key));
   } catch {
     return result('failed');
   }
@@ -109,6 +112,13 @@ export const lockNotice = {
   },
 };
 
+/** Une copie est restée alors que l'espace est toujours ouvert : le bandeau la relit. */
+const copyListeners = new Set<() => void>();
+export function onCopyLeft(listener: () => void): () => void {
+  copyListeners.add(listener);
+  return () => void copyListeners.delete(listener);
+}
+
 /** Lectures qui portent le texte saisi sans rien garder (doublons, aperçu, recherche) : elles ne comptent pas comme une écriture. */
 const READS = /\.(get|list|search|find|preview|check|similar|suggest|inspect|validate|estimate|compare|read)[A-Z]?/;
 
@@ -119,11 +129,16 @@ function veil(): () => void {
   box.className = 'typing-veil';
   box.setAttribute('aria-label', 'Verrouillage de l’espace');
   box.textContent = 'Votre saisie est mise à l’abri avant le verrouillage de l’espace…';
+  // Échap ne le ferme pas : ni le geste prévenu, ni l'insistance (Chromium ferme d'office une fenêtre après plusieurs appuis).
+  box.setAttribute('closedby', 'none');
   box.addEventListener('cancel', (e) => e.preventDefault());
+  const again = (): void => void (box.isConnected && !box.open && box.showModal());
+  box.addEventListener('close', again);
   document.body.append(box);
   active?.blur();
   box.showModal();
   return () => {
+    box.removeEventListener('close', again);
     box.close();
     box.remove();
     if (active?.isConnected) active.focus();
@@ -156,10 +171,14 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
     for (const el of new Set(records.map((r) => fieldAt(r.target instanceof HTMLElement ? r.target : r.target.parentElement)))) if (el) ledger.redrawn(el);
   });
   off.push(() => redraws.disconnect());
+  /** Avant un geste : valeur de départ du champ et de ceux du même formulaire (un bouton peut les remplir). */
   const visit = (e: Event): void => {
     const el = fieldAt(e.target);
+    if (e.type !== 'beforeinput') {
+      ledger.prune(guardsForLock().length > 0);
+      for (const f of fieldsAround(e.target)) if (f !== el) ledger.visit(f, () => trackedField(f));
+    }
     if (!el) return;
-    ledger.prune(guardsForLock().length > 0);
     ledger.visit(el, () => trackedField(el));
     // L'éditeur riche écrit lui-même dans la page et retient l'événement `input` : ses frappes se voient à son contenu.
     if (el.isContentEditable && !watched.has(el)) {
@@ -179,20 +198,20 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
 
   off.push(onAppEvent('data.changed', () => void writes++));
   // Une fenêtre du système laissée ouverte (`shell.*`) n'est pas un appel à attendre.
-  const pending = new Map<string, number[]>();
+  const pending = new Map<string, { writes: number; at: number }[]>();
   watchCalls({
     started(method) {
       if (!method.startsWith('shell.')) running++;
-      pending.set(method, [...(pending.get(method) ?? []), writes]);
+      pending.set(method, [...(pending.get(method) ?? []), { writes, at: nextRank() }]);
     },
     ended(method, params, ok) {
       if (!method.startsWith('shell.')) running--;
       if (running === 0) for (const r of idle.splice(0)) r();
-      const from = pending.get(method)?.shift() ?? writes;
+      const from = pending.get(method)?.shift() ?? { writes, at: 0 };
       if (!pending.get(method)?.length) pending.delete(method);
       if (!ok) return;
-      if (method === 'meetings.saveRecovery') ledger.saved(params, 'copy');
-      else if (writes > from && !READS.test(method)) ledger.saved(params, 'write');
+      if (method === 'meetings.saveRecovery') ledger.saved(params, 'copy', from.at);
+      else if (writes > from.writes && !READS.test(method)) ledger.saved(params, 'write', from.at);
     },
   });
   off.push(() => watchCalls(null));
@@ -246,7 +265,8 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
     // Trop long : la copie qui arriverait encore ne sert plus, la saisie est toujours à l'écran.
     if (!done) void work.then((late) => late.copyId && !late.onlyTrace && discard(late.copyId));
     unveil();
-    if (done?.answer === 'busy') return 'busy';
+    // Trop long ou écran occupé : à refaire ; le processus principal renonce après quelques essais et le fait dire.
+    if (!done || done.answer === 'busy') return 'busy';
     setNotice(at.name);
     return 'failed';
   };
@@ -259,6 +279,11 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
         unveil();
         // Espace resté ouvert, saisie toujours à l'écran : la copie ferait double emploi.
         if (last?.copyId && !last.onlyTrace) discard(last.copyId);
+        // Une partie n'est plus à l'écran : la copie reste, le bandeau la montre tout de suite.
+        if (last?.copyId && last.onlyTrace) {
+          ledger.copied(last.keys);
+          copyListeners.forEach((l) => l());
+        }
         last = null;
         if (why === 'failed') setNotice(notice ?? place().name);
       }),

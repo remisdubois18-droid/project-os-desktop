@@ -140,7 +140,7 @@ describe('garde de fermeture : rien d’autre qu’une notification et une répo
     // SAP-01 (course du 22/12/2026) : un second envoi, sans donnée, dit « écritures en attente terminées ».
     // FDP-04 (verrouillage de l'espace) : deux envois de plus, un numéro de demande et un mot, jamais une saisie.
     expect(preloadSource.match(/ipcRenderer\.send\(/g)?.length).toBe(4);
-    expect(preloadSource).toMatch(/send\(SHELTER_ANSWER_CHANNEL, id, 'busy'\)/);
+    expect(preloadSource).toMatch(/send\(SHELTER_ANSWER_CHANNEL, id, 'ok'\)/);
     expect(preloadSource).toMatch(/send\(SHELTER_ANSWER_CHANNEL, id, word\)/);
     expect(preloadSource).toMatch(/ipcRenderer\.send\(FLUSH_DONE_CHANNEL\)\)/);
     expect(preloadSource).toMatch(/ipcRenderer\.on\(FLUSH_REQUEST_CHANNEL, \(\) =>/);

@@ -51,10 +51,27 @@ function readOf(el: HTMLElement): string | null {
   return el.innerText.replace(/\u00a0/g, ' ').replace(/\n{3,}/g, '\n\n').trimEnd();
 }
 
+const FIELDS = 'input, textarea, select, [contenteditable="true"]';
+const DIALOG = '[role="dialog"], [role="alertdialog"], dialog';
+/** Bouton qui enregistre ou envoie ce que l'écran porte. */
+const SUBMIT_LABEL = /^(enregistrer|créer|ajouter|envoyer|valider|appliquer|importer|générer|analyser|confirmer|suivant|continuer)\b/i;
+
+/** Champs du même formulaire (fenêtre, formulaire ou page) que l'endroit donné. */
+export function fieldsAround(target: EventTarget | null): HTMLElement[] {
+  if (!(target instanceof Element)) return [];
+  const zone = target.closest(DIALOG) ?? target.closest('form') ?? target.closest('main');
+  return zone ? [...zone.querySelectorAll<HTMLElement>(FIELDS)].filter((el) => fieldAt(el) === el) : [];
+}
+
+function awaitsButton(el: HTMLElement): boolean {
+  const zone = el.closest('form, article, section, .card');
+  return zone !== null && [...zone.querySelectorAll('button')].some((b) => !b.disabled && SUBMIT_LABEL.test(text(b)));
+}
+
 /** Champ suivi où se passe l'événement ; `null` : rien à suivre. */
 export function fieldAt(target: EventTarget | null): HTMLElement | null {
   if (!(target instanceof HTMLElement)) return null;
-  const el = target.closest<HTMLElement>('input, textarea, select, [contenteditable="true"]');
+  const el = target.closest<HTMLElement>(FIELDS);
   if (!el || el.closest('[role="search"], [data-typing-ignored]')) return null;
   if (el instanceof HTMLInputElement && IGNORED_TYPES.has(el.type)) return null;
   if (el.getAttribute('role') === 'searchbox' || IGNORED_LABEL.test(labelOf(el))) return null;
@@ -67,15 +84,18 @@ const secrets = new WeakSet<HTMLElement>();
 export function trackedField(el: HTMLElement): TrackedField {
   const label = labelOf(el);
   const choice = el instanceof HTMLInputElement && el.type === 'radio';
+  const dialog = el.closest(DIALOG);
   const kind = secrets.has(el) ? 'secret' : kindOf(el, label);
   if (kind === 'secret') secrets.add(el);
   return {
     // Une case ou un bouton radio garde son identité par l'élément : plusieurs partagent parfois le même groupe.
     id: el.id,
     kind,
-    inDialog: el.closest('[role="dialog"], dialog') !== null,
+    inDialog: dialog !== null,
     label: () => (el.isConnected ? (choice ? legendOf(el) || 'Choix' : labelOf(el)) : label),
     connected: () => el.isConnected,
+    present: () => el.isConnected || dialog?.isConnected === true,
+    awaitsButton: () => awaitsButton(el),
     // Un secret n'est jamais lu : seulement « rempli » ou non.
     read: () => (kind === 'secret' ? ((el as HTMLInputElement).value ? '•' : '') : readOf(el)),
   };

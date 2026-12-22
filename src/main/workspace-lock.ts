@@ -17,6 +17,9 @@ export const LOCK_TICK_MS = 15_000;
 /** Attente au plus de la mise à l'abri par l'écran (l'écran renonce de lui-même avant : `SHELTER_TIMEOUT_MS`). */
 export const SHELTER_ANSWER_TIMEOUT_MS = 15_000;
 
+/** Essais « écran occupé » ou sans réponse avant de renoncer et de le dire (environ deux minutes). */
+export const SHELTER_TRIES = 8;
+
 /** `ok` : rien à perdre ou tout est à l'abri ; `busy` : geste en cours, à refaire plus tard ; `failed` : une saisie serait perdue. */
 export type ShelterAnswer = 'ok' | 'busy' | 'failed';
 const ANSWERS: readonly unknown[] = ['ok', 'busy', 'failed'] satisfies ShelterAnswer[];
@@ -43,7 +46,7 @@ export class ShelterRequest {
     this.finish('busy');
     const id = ++this.seq;
     return new Promise((resolve) => {
-      this.waiting = { id, resolve, timer: this.timers.setTimeout(() => this.finish('failed'), this.timeoutMs) };
+      this.waiting = { id, resolve, timer: this.timers.setTimeout(() => this.finish('busy'), this.timeoutMs) };
       try {
         this.send(id);
       } catch {
@@ -69,6 +72,8 @@ export class ShelterRequest {
 export interface WorkspaceLockDeps {
   /** Un espace est ouvert (aucune ouverture en cours) et l'application ne s'arrête pas. */
   open: () => boolean;
+  /** Une ouverture est en cours : un verrouillage demandé pendant ce temps se fera juste après. */
+  opening: () => boolean;
   /** Réglage du poste « Verrouiller après … minutes » ; `null` : jamais après inactivité. */
   afterMinutes: () => number | null;
   /** Inactivité du poste, en secondes (`powerMonitor.getSystemIdleTime`). */
@@ -85,6 +90,12 @@ export interface WorkspaceLockDeps {
 
 export class WorkspaceLock {
   private wanted: LockReason | null = null;
+  /** Numéro de la dernière demande : l'issue d'un essai ne vaut que pour la demande qu'il traitait. */
+  private demand = 0;
+  /** Essais de suite sans que l'écran ait pu répondre. */
+  private tries = 0;
+  /** Sortie de veille, tant qu'un verrouillage demandé par la veille attend encore. */
+  private resumedAt: number | null = null;
   private running = false;
   /** Inactivité déjà traitée sans verrouillage (espace non concerné, saisie impossible à garder) : pas de nouvel essai avant une activité. */
   private idleSettled = false;
@@ -114,27 +125,37 @@ export class WorkspaceLock {
 
   /** Le poste se met en veille. */
   suspending(): Promise<void> {
+    this.resumedAt = null;
     return this.request('suspend');
   }
 
   /** Le poste sort de veille : un verrouillage que la veille n'a pas laissé finir est repris. */
   resumed(): Promise<void> {
+    this.resumedAt = this.now();
     return this.attempt();
   }
 
   /** À intervalle régulier : inactivité atteinte, ou verrouillage retardé à refaire. */
   tick(): Promise<void> {
     if (!this.deps.open()) {
+      if (this.deps.opening()) return Promise.resolve();
       this.wanted = null;
       this.idleSettled = false;
       return Promise.resolve();
     }
+    // Retardé par la veille (enregistrement, projection), et la personne s'est remise au travail depuis : plus lieu d'être.
+    if (this.wanted === 'suspend' && !this.running && this.resumedAt !== null && this.lastGesture() > this.resumedAt + LOCK_TICK_MS) this.wanted = null;
     const idle = this.idleReached();
     if (!idle) {
       this.idleSettled = false;
       if (this.wanted === 'idle') this.wanted = null;
-    } else if (this.wanted === null && !this.idleSettled) this.wanted = 'idle';
+    } else if (this.wanted === null && !this.idleSettled) this.want('idle');
     return this.attempt();
+  }
+
+  /** Dernier geste connu, sur le poste ou dans la fenêtre. */
+  private lastGesture(): number {
+    return Math.max(this.lastInput, this.now() - this.deps.systemIdleSeconds() * 1000);
   }
 
   /**
@@ -144,12 +165,17 @@ export class WorkspaceLock {
   private idleReached(): boolean {
     const minutes = this.deps.afterMinutes();
     if (minutes === null) return false;
-    const inWindow = (this.now() - this.lastInput) / 1000;
-    return Math.min(this.deps.systemIdleSeconds(), inWindow) >= minutes * 60;
+    return (this.now() - this.lastGesture()) / 1000 >= minutes * 60;
+  }
+
+  private want(reason: LockReason): void {
+    this.wanted = reason;
+    this.demand++;
+    this.tries = 0;
   }
 
   private request(reason: LockReason): Promise<void> {
-    this.wanted = reason;
+    this.want(reason);
     return this.attempt();
   }
 
@@ -158,7 +184,9 @@ export class WorkspaceLock {
     return this.deps.open() && this.wanted !== null && (this.wanted !== 'idle' || this.idleReached());
   }
 
-  private settle(): void {
+  /** L'essai de la demande `demand` a décidé ; une demande arrivée entre-temps (Windows verrouillé pendant la veille) reste à traiter. */
+  private settle(demand: number): void {
+    if (demand !== this.demand) return;
     this.wanted = null;
     this.idleSettled = true;
   }
@@ -166,22 +194,23 @@ export class WorkspaceLock {
   private async attempt(): Promise<void> {
     if (this.running || this.wanted === null || !this.deps.open() || this.deps.projecting()) return;
     this.running = true;
+    const demand = this.demand;
     let asked = false;
     try {
       const readiness = await this.deps.readiness();
-      if (readiness === 'none') return this.settle();
+      if (readiness === 'none') return this.settle(demand);
       if (readiness === 'busy' || !this.stillWanted()) return;
       asked = true;
       const sheltered = await this.deps.shelter();
-      if (sheltered === 'failed') {
-        this.settle();
+      if (sheltered === 'failed' || (sheltered === 'busy' && ++this.tries >= SHELTER_TRIES)) {
+        this.settle(demand);
         return this.deps.refused('failed');
       }
       if (sheltered === 'busy' || !this.stillWanted() || this.deps.projecting()) return this.deps.refused('busy');
       const outcome = await this.deps.lock(this.wanted!);
       if (outcome === 'locked') this.wanted = null;
       else {
-        if (outcome === 'none') this.settle();
+        if (outcome === 'none') this.settle(demand);
         this.deps.refused('busy');
       }
     } catch {

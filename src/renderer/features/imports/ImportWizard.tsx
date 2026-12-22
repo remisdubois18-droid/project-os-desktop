@@ -18,6 +18,7 @@ import type {
 } from '../../../core/contracts/api/imports';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { useLockGuard } from '../../components/leave-guard';
 import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { DELIMITER_LABELS } from '../../../core/imports/csv';
@@ -113,6 +114,8 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
+  // Verrouillage de l'espace (FDP-04) : correspondances et décisions ligne à ligne, qu'une copie des champs ne rendrait pas.
+  useLockGuard(step === 'mapping' || step === 'preview', 'refuse');
 
   const methodChoices = useMemo(() => latestPublishedMethods(methods.data ?? []), [methods.data]);
   const selectedProjectId = fixedProjectId ?? (projectId || projects.data?.[0]?.id || '');

@@ -75,6 +75,17 @@ describe('verrouillage de l’espace', () => {
     expect(await app.lockReadiness()).toBe('ready');
   });
 
+  it('extension en cours d’exécution : plus tard', async () => {
+    const { app } = await open();
+    const db = app.currentSession!.db;
+    // Exécution écrite telle que `ExtensionService` la laisse pendant son travail ; aucune extension réelle n'est utile ici.
+    db.exec('PRAGMA foreign_keys = OFF');
+    db.run("INSERT INTO extension_runs (id, extension_id, version, started_at, started_by, outcome) VALUES ('essai', 'essai', '1.0.0', '2026-10-01T08:00:00.000Z', 'Essai', 'running')");
+    expect([await app.lockReadiness(), await app.lockWorkspace('session', 0)]).toEqual(['busy', 'busy']);
+    db.run("UPDATE extension_runs SET outcome = 'completed' WHERE id = 'essai'");
+    expect(await app.lockReadiness()).toBe('ready');
+  });
+
   it('geste groupé en cours : attendu, puis verrouillé', async () => {
     const { app } = await open();
     const lot = (await app.invoke('batch.begin', {})) as { ok: true; data: { id: string } };

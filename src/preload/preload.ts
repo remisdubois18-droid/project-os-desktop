@@ -58,8 +58,8 @@ const LOCK_REFUSED_CHANNEL = 'pos:workspace-lock-refused';
 const shelterListeners = new Set<(id: number) => void>();
 const refusedListeners = new Set<(why: 'busy' | 'failed') => void>();
 ipcRenderer.on(SHELTER_REQUEST_CHANNEL, (_event, id: number) => {
-  // Aucun écran d'espace affiché (chargement) : la demande sera refaite.
-  if (shelterListeners.size === 0) ipcRenderer.send(SHELTER_ANSWER_CHANNEL, id, 'busy');
+  // Aucun écran d'espace affiché (pas encore dessiné, ou tombé en erreur) : aucune saisie à mettre à l'abri.
+  if (shelterListeners.size === 0) ipcRenderer.send(SHELTER_ANSWER_CHANNEL, id, 'ok');
   shelterListeners.forEach((l) => l(id));
 });
 ipcRenderer.on(LOCK_REFUSED_CHANNEL, (_event, why: 'busy' | 'failed') => {

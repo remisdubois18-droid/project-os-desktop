@@ -3,7 +3,8 @@ import type { WorkspaceInfo, WorkspaceOpening } from '../core/contracts/entities
 import type { PosErrorData } from '../core/contracts/errors';
 import { call, hasBridge, onAppEvent } from './api/client';
 import { Spinner } from './components/ui';
-import { ToastProvider } from './components/toast';
+import { refuseOpenConfirms } from './components/confirm-dialog';
+import { clearToasts, ToastProvider } from './components/toast';
 import { OpeningOverlay } from './shell/OpeningOverlay';
 import { Welcome } from './shell/Welcome';
 // Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style. Le cadre
@@ -41,7 +42,10 @@ export function App() {
     const off = onAppEvent('workspace.changed', (info) => {
       workspaceEventSeen = true;
       setWorkspace(info);
-      if (info) setStartupError(null);
+      if (info) return setStartupError(null);
+      // Espace fermé, parfois tout seul (FDP-04) : rien de son contenu ne reste par-dessus l'accueil.
+      refuseOpenConfirms();
+      clearToasts();
     });
     const offOpening = onAppEvent('workspace.opening', (status) => {
       openingEventSeen = true;
