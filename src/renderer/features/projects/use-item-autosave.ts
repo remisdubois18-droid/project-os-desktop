@@ -14,7 +14,7 @@ import { ItemAutosave, KEYBOARD_CHOICE_PAUSE_MS, LONG_TEXT_PAUSE_MS, type Autosa
 import { shownValue, type ItemKey } from './item-merge';
 
 const NO_SNAPSHOT: AutosaveSnapshot = {
-  item: null, values: new Map(), dirty: false, sending: false, savedAt: null, held: new Map(), conflicts: [], failure: null, pending: false, canUndo: false, undone: null, resets: new Map(),
+  item: null, values: new Map(), dirty: false, unsaved: new Map(), sending: false, savedAt: null, held: new Map(), conflicts: [], failure: null, pending: false, canUndo: false, undone: null, resets: new Map(),
 };
 const never = () => () => undefined;
 const none = () => NO_SNAPSHOT;
@@ -61,7 +61,7 @@ export function useItemAutosave(itemId: string | null, method: MethodDefinition,
 }
 
 /** Gestes à poser autour d'un champ, et moment où sa valeur part. Sans enregistrement automatique (création), rien. */
-export function useFieldGestures(engine: ItemAutosave | null) {
+export function useFieldGestures(engine: ItemAutosave | null, unsaved: AutosaveSnapshot['unsaved']) {
   const people = usePeople();
   /** Champ où la personne se sert du clavier : une date tapée ou une liste parcourue aux flèches passe par des valeurs non voulues. */
   const keyed = useRef<ItemKey | null>(null);
@@ -72,6 +72,9 @@ export function useFieldGestures(engine: ItemAutosave | null) {
   const frame = (key: ItemKey) =>
     engine
       ? {
+          // Verrouillage de l'espace (D-481) : une valeur déjà enregistrée n'a pas à être mise à l'abri ; les autres le sont.
+          'data-typing-control': itemControlId(key),
+          'data-typing-saving': unsaved.get(key) ?? 'saved',
           onKeyDown: (e: KeyboardEvent) => {
             if (!['Tab', 'Shift', 'Control', 'Alt', 'Meta', 'Escape'].includes(e.key)) keyed.current = key;
           },

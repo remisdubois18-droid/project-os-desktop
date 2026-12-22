@@ -133,6 +133,8 @@ export interface AutosaveSnapshot {
   values: ReadonlyMap<ItemKey, FieldValue>;
   /** Une saisie diffère de ce qui est enregistré, ou un envoi est en cours. */
   dirty: boolean;
+  /** Champs dont la valeur montrée n'est pas (encore) enregistrée ; `unreadable` : date ou nombre à moitié tapé. */
+  unsaved: ReadonlyMap<ItemKey, 'waiting' | 'unreadable'>;
   sending: boolean;
   savedAt: Date | null;
   /** Saisies terminées que quelque chose empêche d'enregistrer, dans l'ordre de saisie. */
@@ -579,18 +581,23 @@ export class ItemAutosave {
   private build(): AutosaveSnapshot {
     const type = this.type();
     const { held, conflicts } = this.plan();
-    const waiting = [...this.drafts].some(([key, d]) => !d.settled && (this.unreadable.has(key) || !type || !this.item || d.refused !== null || !sameValue(type, key, d.value, savedValue(this.item, key))));
+    const unsaved = new Map<ItemKey, 'waiting' | 'unreadable'>();
+    for (const [key, d] of this.drafts) if (!d.settled && (!type || !this.item || d.refused !== null || !sameValue(type, key, d.value, savedValue(this.item, key)))) unsaved.set(key, 'waiting');
+    for (const c of conflicts) unsaved.set(c.key, 'waiting');
+    for (const key of this.flying) unsaved.set(key, 'waiting');
+    for (const key of this.unreadable) unsaved.set(key, 'unreadable');
     return {
       item: this.item,
       values: new Map([...this.drafts].map(([k, d]) => [k, d.value])),
-      dirty: waiting || this.sending || conflicts.length > 0,
+      dirty: unsaved.size > 0 || this.sending,
+      unsaved,
       sending: this.sending,
       savedAt: this.savedAt,
       held,
       conflicts,
       failure: this.failure,
       pending: this.sending || [...this.drafts].some(([k, d]) => type && this.item && !d.settled && !held.has(k) && !conflicts.some((c) => c.key === k) && !sameValue(type, k, d.value, savedValue(this.item, k))),
-      canUndo: this.undoSteps.length > 0 || waiting || conflicts.length > 0,
+      canUndo: this.undoSteps.length > 0 || unsaved.size > 0,
       undone: this.undone,
       resets: new Map(this.resets),
     };

@@ -64,6 +64,8 @@ long texte aussi pendant une pause de frappe. En bas de la fiche, une phrase dit
   Les modifications rapprochées y sont réunies sur une ligne ; ouvrez « … modifications, une par une » pour les lire toutes.
 - **Champ changé ailleurs pendant votre saisie** : la fiche nomme le champ et montre les deux valeurs. Choisissez **Garder
   ma saisie** ou **Prendre la version à jour** ; rien n’est remplacé sans votre accord.
+- **L’espace se verrouille pendant que vous écrivez** : le champ en cours est enregistré d’abord. Une valeur à corriger est mise
+  de côté : à la réouverture, l’encadré **« Saisie retrouvée »** la montre. Une date à moitié tapée y est signalée, à retaper.
 
 Les champs calculés (par exemple une durée) s’affichent en lecture seule.
 
