@@ -30,7 +30,8 @@
  *    `interface-origin.json` note le nettoyage fait. Repère absent (arrêt entre-temps) : elles sont remises, puis tout est refait.
  * Une version d'avant relancée avant la fin du nettoyage a laissé des valeurs chez elle : la reprise est rejouée, puis tout le nettoyage.
  * Échec : `INTERFACE_CLEANUP_DEFERRED` au journal technique, sans contenu, et nouvel essai au lancement suivant. Limites :
- * - une copie que plus rien ne peut reprendre (réunion, projet ou espace supprimé) fait attendre le nettoyage de tout le profil ;
+ * - une copie que plus rien ne peut reprendre (réunion, projet ou espace supprimé) fait attendre le nettoyage de tout le profil,
+ *   jusqu'à ce que la personne la supprime (`components/old-meeting-notes.ts`, encadré en tête d'écran) ;
  * - délai dépassé pendant l'effacement : il peut finir après l'ouverture de l'interface ; les valeurs gardées à part reviennent au
  *   lancement suivant, une préférence changée entre-temps peut être perdue (jamais une saisie : aucune copie n'attend alors) ;
  * - le disque lui-même peut garder d'anciens blocs d'un fichier effacé (comme pour tout fichier) ; l'application n'y a pas accès.
@@ -55,7 +56,7 @@ export const KEPT_FILE = 'interface-preferences.json';
 export const CLEANED_MARK = 'project-os.nettoyage';
 /** Repère de la copie (empreinte des valeurs lues), dans le stockage de la nouvelle origine : retiré à la fin de la reprise. */
 export const COPIED_MARK = 'project-os.reprise-origine';
-/** Copies de secours en clair d'une version précédente (même valeur que `LEGACY_LOCAL_PREFIX`, `features/meetings/common.ts`). */
+/** Copies de secours en clair d'une version précédente (même valeur que `LEGACY_LOCAL_PREFIX`, `components/old-meeting-notes.ts`). */
 export const RECOVERY_PREFIX = 'project-os.meetings.unsaved.';
 /** Fin du préfixe, cherchée dans les fichiers : LevelDB n'écrit pas le début qu'une clé partage avec la précédente. */
 const KEY_END = 'unsaved.';

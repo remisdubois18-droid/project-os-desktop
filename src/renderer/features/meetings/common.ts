@@ -5,6 +5,9 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useToast } from '../../components/toast';
 import { registerBeforeClose } from '../../components/before-close';
+import { allSettled, inOrder, readAndAdopt, removeOldNote, type LocalCopy } from '../../components/old-meeting-notes';
+
+export type { LocalCopy };
 
 export { ATTENDANCE_LABELS } from '../../components/attendance';
 
@@ -70,38 +73,14 @@ export function formatSize(bytes: number): string {
  * Constat SAP-01 (audit du 21/12/2026) : la copie est gardée dans la **base chiffrée de l'espace** (`meetings.saveRecovery`,
  * propre au poste, sans Journal), et plus dans le stockage du navigateur, fichier en clair du profil qui restait après la
  * fermeture. Écritures regroupées (une par pause de frappe) et passées dans l'ordre, clé par clé : une lecture ou un retrait ne
- * double jamais une écriture partie avant lui.
+ * double jamais une écriture partie avant lui. Ancien emplacement en clair : `components/old-meeting-notes.ts`.
  */
-export interface LocalCopy {
-  value: string;
-  at: string;
-}
 
-/**
- * Ancien emplacement, en clair : lu une dernière fois pour reprendre la copie dans la base, puis retiré. Le texte ne quitte les
- * fichiers du poste qu'au lancement suivant, quand plus aucune copie n'attend (`main/interface-storage.ts`, V-01).
- */
-export const LEGACY_LOCAL_PREFIX = 'project-os.meetings.unsaved.';
 /** Pause de frappe après laquelle la copie est écrite. */
 export const RECOVERY_WRITE_DELAY_MS = 300;
 
-const queues = new Map<string, Promise<unknown>>();
 const pending = new Map<string, { timer: ReturnType<typeof setTimeout>; value: string }>();
 let flushOnLeave = false;
-
-/** Passe `fn` après tout ce qui vise déjà cette clé (écriture, retrait, lecture), même si l'opération précédente a échoué. */
-function inOrder<T>(key: string, fn: () => Promise<T>): Promise<T> {
-  const next = (queues.get(key) ?? Promise.resolve()).then(fn, fn);
-  const settled = next.then(
-    () => undefined,
-    () => undefined,
-  );
-  queues.set(key, settled);
-  void settled.then(() => {
-    if (queues.get(key) === settled) queues.delete(key);
-  });
-  return next;
-}
 
 function save(key: string, value: string | null): Promise<unknown> {
   return inOrder(key, () => call('meetings.saveRecovery', { key, value })).catch(() => undefined /* espace fermé ou écriture refusée : la saisie reste à l'écran */);
@@ -128,7 +107,7 @@ export function flushRecoveryCopies(): void {
  */
 export async function flushRecoveryCopiesAndWait(): Promise<void> {
   flushRecoveryCopies();
-  await Promise.all([...queues.values()]);
+  await allSettled();
 }
 
 registerBeforeClose(flushRecoveryCopiesAndWait);
@@ -152,96 +131,14 @@ export function clearRecoveryCopy(key: string): Promise<unknown> {
     clearTimeout(p.timer);
     pending.delete(key);
   }
-  removeLegacyCopy(key);
+  removeOldNote(key);
   return save(key, null);
 }
 
-function readLegacyCopy(key: string): LocalCopy | null {
-  try {
-    const raw = window.localStorage.getItem(LEGACY_LOCAL_PREFIX + key);
-    if (!raw) return null;
-    const v = JSON.parse(raw) as Partial<LocalCopy>;
-    return typeof v.value === 'string' && typeof v.at === 'string' ? { value: v.value, at: v.at } : null;
-  } catch {
-    return null;
-  }
-}
-
-function removeLegacyCopy(key: string): void {
-  try {
-    window.localStorage.removeItem(LEGACY_LOCAL_PREFIX + key);
-  } catch {
-    /* sans effet */
-  }
-}
-
-/** Clés des copies laissées en clair par une version précédente (stockage du navigateur). */
-function legacyKeys(): string[] {
-  try {
-    const store = window.localStorage;
-    const out: string[] = [];
-    for (let i = 0; i < store.length; i += 1) {
-      const k = store.key(i);
-      if (k?.startsWith(LEGACY_LOCAL_PREFIX)) out.push(k.slice(LEGACY_LOCAL_PREFIX.length));
-    }
-    return out;
-  } catch {
-    return [];
-  }
-}
-
-/**
- * Lit la copie de la base ; une copie laissée en clair est reprise : la plus récente des deux est gardée dans la base
- * chiffrée, puis l'ancienne est effacée — seulement une fois la copie écrite dans la base (aucune saisie perdue si
- * l'écriture est refusée : projet clôturé, réunion annulée, autre espace).
- */
-async function readAndAdopt(key: string): Promise<LocalCopy | null> {
-  const legacy = readLegacyCopy(key);
-  let stored: LocalCopy | null;
-  try {
-    stored = await call('meetings.recovery', { key });
-  } catch {
-    return legacy;
-  }
-  if (!legacy) {
-    // Clé restée avec une valeur qu'aucune version n'a pu écrire ni proposer : retirée, elle retiendrait le nettoyage du poste (V-01).
-    removeLegacyCopy(key);
-    return stored;
-  }
-  if (stored && stored.at >= legacy.at) {
-    removeLegacyCopy(key);
-    return stored;
-  }
-  try {
-    const written = await call('meetings.saveRecovery', { key, value: legacy.value });
-    removeLegacyCopy(key);
-    return written ? { value: written.value, at: legacy.at } : legacy;
-  } catch {
-    return legacy;
-  }
-}
-
-/** Anciennes copies déjà essayées dans cette session de l'écran (une copie d'un autre espace n'est pas relue à chaque fois). */
-const legacyTried = new Set<string>();
-
-/**
- * Reprend dans la base chiffrée **toutes** les anciennes copies en clair qui appartiennent à l'espace ouvert (la base refuse
- * celles d'un autre espace, qui restent pour lui), dès qu'une saisie de réunion est affichée.
- */
-function adoptLegacyCopies(except: string): void {
-  for (const key of legacyKeys()) {
-    if (key === except || legacyTried.has(key)) continue;
-    legacyTried.add(key);
-    void inOrder(key, () => readAndAdopt(key)).catch(() => undefined);
-  }
-}
-
-/** Copie de secours de cette saisie, ou `null` ; reprend au passage les anciennes copies en clair de l'espace ouvert. */
+/** Copie de secours de cette saisie, ou `null` ; reprend au passage celle qu'une version précédente a laissée en clair. */
 export function readRecoveryCopy(key: string): Promise<LocalCopy | null> {
   flushRecoveryCopy(key);
-  const read = inOrder(key, () => readAndAdopt(key));
-  adoptLegacyCopies(key);
-  return read;
+  return inOrder(key, async () => (await readAndAdopt(key)).copy);
 }
 
 /**
@@ -249,7 +146,7 @@ export function readRecoveryCopy(key: string): Promise<LocalCopy | null> {
  * pendant la lecture est écrite après ce retrait (relecture indépendante, course au montage).
  */
 export function dropStoredCopy(key: string): void {
-  removeLegacyCopy(key);
+  removeOldNote(key);
   void save(key, null);
 }
 

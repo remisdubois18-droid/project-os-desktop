@@ -11,11 +11,11 @@ import {
   dropStoredCopy,
   flushRecoveryCopiesAndWait,
   flushRecoveryCopies,
-  LEGACY_LOCAL_PREFIX,
   readRecoveryCopy,
   RECOVERY_WRITE_DELAY_MS,
   writeRecoveryCopy,
 } from '../../src/renderer/features/meetings/common';
+import { LEGACY_LOCAL_PREFIX, removeOldNote, takeOldNotes } from '../../src/renderer/components/old-meeting-notes';
 
 const store = new Map<string, string>();
 const calls: { method: string; params: any }[] = [];
@@ -38,7 +38,7 @@ win.window = {
       try {
         return { ok: true, data: await handler(method, params) };
       } catch (e) {
-        return { ok: false, error: { code: 'FORBIDDEN', message: (e as Error).message } };
+        return { ok: false, error: { code: (e as { code?: string }).code ?? 'FORBIDDEN', message: (e as Error).message } };
       }
     },
     on: () => () => undefined,
@@ -123,11 +123,13 @@ describe('copie de secours d’une saisie de réunion, côté écran (SAP-01)', 
     expect(store.size).toBe(0);
   });
 
-  it('ancienne valeur illisible, qu’aucune version n’a pu proposer : retirée, elle ne retient plus le nettoyage du poste (V-01)', async () => {
-    for (const abimee of ['', '{', '{"value":1}']) store.set(`${LEGACY_LOCAL_PREFIX}notes:p9`, abimee);
+  it('clé vide : retirée ; valeur illisible : jamais retirée sans la personne (V-01)', async () => {
+    store.set(`${LEGACY_LOCAL_PREFIX}notes:p9`, '');
     expect(await readRecoveryCopy('notes:p9')).toBeNull();
-    expect(calls.map((c) => c.method)).toEqual(['meetings.recovery']);
     expect(store.size).toBe(0);
+    store.set(`${LEGACY_LOCAL_PREFIX}notes:p9`, '{"value":1}');
+    expect(await readRecoveryCopy('notes:p9')).toBeNull();
+    expect(store.size).toBe(1);
   });
 
   it('espace fermé (lecture impossible) : l’ancienne copie est rendue et gardée', async () => {
@@ -139,19 +141,41 @@ describe('copie de secours d’une saisie de réunion, côté écran (SAP-01)', 
     expect(store.size).toBe(1);
   });
 
-  it('toutes les anciennes copies de l’espace ouvert sont reprises dès qu’une saisie est affichée ; celle d’un autre espace reste', async () => {
-    store.set(`${LEGACY_LOCAL_PREFIX}general:m7`, JSON.stringify({ value: 'affichée', at: '2026-12-01T08:00:00.000Z' }));
-    store.set(`${LEGACY_LOCAL_PREFIX}notes:p7`, JSON.stringify({ value: 'jamais rouverte', at: '2026-12-01T08:00:00.000Z' }));
-    store.set(`${LEGACY_LOCAL_PREFIX}minutes:autre-espace`, JSON.stringify({ value: '{}', at: '2026-12-01T08:00:00.000Z' }));
+  it('ouverture d’un espace : ses anciennes notes sont reprises ; celles qu’il refuse sont rendues avec la raison, et restent', async () => {
+    const garder = (key: string, value: string, jour: string) => store.set(LEGACY_LOCAL_PREFIX + key, JSON.stringify({ value, at: `2026-12-0${jour}T08:00:00.000Z` }));
+    garder('general:m7', 'reprise', '1');
+    garder('general:annulee', 'réunion annulée', '5');
+    garder('minutes:close', '{"faits":"un","suites":"deux"}', '4');
+    garder('notes:ailleurs', 'autre espace', '3');
+    store.set(`${LEGACY_LOCAL_PREFIX}notes:abimee`, '{"value":"coup');
+    const refus: Record<string, string> = { 'general:annulee': 'IMMUTABLE', 'minutes:close': 'FORBIDDEN', 'notes:ailleurs': 'NOT_FOUND' };
     handler = async (method, params) => {
-      if (method === 'meetings.saveRecovery' && params.key === 'minutes:autre-espace') throw new Error('Réunion introuvable');
-      return method === 'meetings.saveRecovery' ? { value: params.value, at: '2026-12-21T10:00:00.000Z' } : null;
+      if (method !== 'meetings.saveRecovery') return null;
+      if (refus[params.key]) throw Object.assign(new Error('refus'), { code: refus[params.key] });
+      return { value: params.value, at: '2026-12-21T10:00:00.000Z' };
     };
-    await readRecoveryCopy('general:m7');
-    await settle();
-    await new Promise((r) => setTimeout(r, 10));
-    expect([...store.keys()]).toEqual([`${LEGACY_LOCAL_PREFIX}minutes:autre-espace`]);
-    expect(calls.filter((c) => c.method === 'meetings.saveRecovery').map((c) => c.params.key).sort()).toEqual(['general:m7', 'minutes:autre-espace', 'notes:p7']);
+    const left = await takeOldNotes();
+    expect(left).toMatchObject([
+      { key: 'notes:abimee', at: null, fields: [{ value: '{"value":"coup' }] },
+      { key: 'notes:ailleurs', at: '2026-12-03T08:00:00.000Z', fields: [{ value: 'autre espace' }], why: expect.stringContaining('autre espace') },
+      { key: 'minutes:close', fields: [{ value: 'un' }, { value: 'deux' }], why: expect.stringContaining('clôturé') },
+      { key: 'general:annulee', fields: [{ value: 'réunion annulée' }], why: expect.stringContaining('annulée') },
+    ]);
+    expect([...store.keys()].sort()).toEqual(left.map((n) => LEGACY_LOCAL_PREFIX + n.key).sort());
+    // Le geste de la personne ne retire que la note choisie.
+    removeOldNote('minutes:close');
+    expect((await takeOldNotes()).map((n) => n.key)).toEqual(['notes:abimee', 'notes:ailleurs', 'general:annulee']);
+  });
+
+  it('espace fermé ou repris ailleurs pendant la reprise : rien n’est proposé à la suppression, tout reste', async () => {
+    store.set(`${LEGACY_LOCAL_PREFIX}general:m8`, JSON.stringify({ value: 'à reprendre plus tard', at: '2026-12-01T08:00:00.000Z' }));
+    for (const code of ['WORKSPACE_NOT_OPEN', 'WORKSPACE_LOCKED', 'INTERNAL']) {
+      handler = async () => {
+        throw Object.assign(new Error('refus'), { code });
+      };
+      expect(await takeOldNotes(), code).toEqual([]);
+      expect(store.size).toBe(1);
+    }
   });
 
   it('copie relue identique à la valeur enregistrée : retirée sans perdre une frappe tapée pendant la lecture', async () => {

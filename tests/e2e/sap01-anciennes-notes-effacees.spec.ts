@@ -1,13 +1,13 @@
 /**
  * V-01 (vérification du 22/12/2026 des corrections de l'audit) — SAP-01, SAP-11 : une note laissée en clair par une version précédente est
  * reprise dans l'espace chiffré, puis son texte ne se lit plus dans **aucun** fichier du profil dès le lancement suivant ; les préférences
- * de l'interface restent. Tant qu'elle attend d'être reprise, elle n'est pas effacée.
+ * de l'interface restent. Une note que rien ne peut reprendre attend : la personne la copie ou la supprime, jamais l'application seule.
  */
 import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { launch, reglagesDuPoste, sandbox } from './app';
+import { launch, reglagesDuPoste, sandbox, shot } from './app';
 import { nouveauProjet, ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
@@ -57,6 +57,10 @@ test('SAP-01 : une ancienne note reprise dans l’espace ne se lit plus dans les
   const point = (await reunion().locator('li.meetings-point textarea').first().getAttribute('id'))!.replace(/^meetings-notes-/, '');
   const cle = `project-os.meetings.unsaved.notes:${point}`;
   await page.evaluate(([c, v]) => (globalThis as unknown as Stockage).localStorage.setItem(c, JSON.stringify({ value: v, at: '2026-12-01T08:00:00.000Z' })), [cle, texte] as const);
+  // Et une note dont la réunion n'existe plus : aucun espace ne peut la reprendre.
+  const orpheline = `Note orpheline ${randomUUID()}`;
+  const cleOrpheline = `project-os.meetings.unsaved.notes:${randomUUID()}`;
+  await page.evaluate(([c, v]) => (globalThis as unknown as Stockage).localStorage.setItem(c, JSON.stringify({ value: v, at: '2026-11-20T08:00:00.000Z' })), [cleOrpheline, orpheline] as const);
   await page.evaluate(() => (globalThis as unknown as Stockage).localStorage.setItem('projectos.ui.theme', 'sombre'));
   await app.close();
   const profil = reglagesDuPoste(s);
@@ -65,27 +69,40 @@ test('SAP-01 : une ancienne note reprise dans l’espace ne se lit plus dans les
   writeFileSync(etat, JSON.stringify({ reprise: 'terminee' }));
   expect(lisibleDans(profil, texte)).not.toEqual([]);
 
-  // Lancement sans ouvrir la réunion : la note attend, seule trace de la saisie ; rien n'est effacé.
+  // Ouverture de l'espace : sa note est reprise. L'autre attend ; seule trace d'une saisie, elle n'est ni effacée ni nettoyée.
+  const encadre = () => page.locator('[data-old-notes]');
   ({ app, page } = await launch(s, { profilDAvant: true }));
-  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
-  expect(await lire(page, cle)).toContain(texte);
+  await expect(encadre()).toContainText('Une ancienne note de réunion attend sur ce poste.');
+  expect(await lire(page, cle)).toBeNull();
+  await encadre().getByRole('button', { name: 'Plus tard' }).click();
+  await expect(encadre()).toHaveCount(0);
   await app.close();
+  ({ app, page } = await launch(s, { profilDAvant: true }));
+  await expect(encadre()).toBeVisible();
+  expect(await lire(page, cleOrpheline)).toContain(orpheline);
   expect(JSON.parse(readFileSync(etat, 'utf8'))).toEqual({ reprise: 'terminee' });
 
-  // Reprise : la réunion est ouverte, la note proposée, la clé retirée.
-  ({ app, page } = await launch(s, { profilDAvant: true }));
-  await ouvrirProjet(page, 'Portail');
-  await ongletProjet(page, 'Réunions', { exact: true });
-  await page.locator('.meetings-row[data-item-ref="R-1"]').click();
-  await reunion().getByRole('tab', { name: 'Tenue' }).click();
-  await expect(reunion().locator('.meetings-recovered').first()).toBeVisible();
-  await expect.poll(() => lire(page, cle)).toBeNull();
+  // Montrée à la demande, puis supprimée par la personne seulement, après confirmation.
+  await encadre().getByRole('button', { name: 'Voir cette note' }).click();
+  const note = page.locator('[data-unsaved-copy="old"]');
+  await expect(note).toContainText(orpheline);
+  await expect(note.getByRole('button', { name: /^Copier/ })).toBeVisible();
+  await shot(page, 'v01-ancienne-note');
+  await note.getByRole('button', { name: 'Supprimer cette note…' }).click();
+  await page.getByRole('button', { name: 'Garder', exact: true }).click();
+  expect(await lire(page, cleOrpheline)).toContain(orpheline);
+  await note.getByRole('button', { name: 'Supprimer cette note…' }).click();
+  await page.getByRole('button', { name: 'Supprimer', exact: true }).click();
+  await expect(note).toHaveCount(0);
+  await expect(encadre()).toHaveCount(0);
+  expect(await lire(page, cleOrpheline)).toBeNull();
   await app.close();
 
   // Lancement suivant : le texte a quitté le disque avant même que la fenêtre s'ouvre, les préférences sont là.
   ({ app, page } = await launch(s, { profilDAvant: true }));
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   expect(lisibleDans(profil, texte)).toEqual([]);
+  expect(lisibleDans(profil, orpheline)).toEqual([]);
   expect(lisibleDans(profil, 'meetings.unsaved')).toEqual([]);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await app.close();
