@@ -12,16 +12,16 @@
  * (`\\serveur\partage`), casse et chemins longs ne sont pas vérifiés ; un partage coupé peut bloquer une écriture
  * synchrone : le délai maximal ne borne que les contrôles asynchrones (`probeFolder`).
  */
-import { randomUUID } from 'node:crypto';
-import { existsSync, lstatSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { lstatSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
-import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import type { DocumentsFolderChange, DocumentsFolderRefusal, DocumentsFolderState } from '../../../core/contracts/api/documents';
 import type { Db } from '../../db/sqlite';
 import { DOCUMENTS_FILES_PREFIX, attachDocumentsFolder, documentsFolderOf, requiredFiles } from '../../workspace/integrity';
 import { MOUNT_ADVICE, mountLabelOf, mountPermitted } from '../../workspace/mount-port';
 import { TEMP_SUFFIX, copyFileAtomic, removeQuietly } from '../../util/files';
+import { isSilent, presentSync, removeTemporary, sweepLeftovers, temporaryFor } from '../../util/temp-files';
 import { sha256Fd } from '../../util/hash';
 import { isPlacePart, placeReads, walkPlaceSync, type PlaceLevel, type PlaceReads } from '../../util/place';
 import { isWithinDirectory, realPathOf } from '../../util/paths';
@@ -48,21 +48,34 @@ export function documentsRoot(db: Db, workspaceDir: string): string {
 export { resolveDocumentPath } from '../../workspace/integrity';
 
 const unreachable = (folder: string, why: string) => `Le dossier des documents « ${folder} » est injoignable : ${why}`;
+const SILENCE = 'il ne répond plus (serveur ou lecteur réseau coupé ?).';
+const ABSENT = 'il est introuvable (lecteur réseau déconnecté, dossier déplacé ou supprimé ?).';
+
+const witnessIn = (folder: string): string => temporaryFor(join(folder, '.projectos-controle'));
+
+/** Pourquoi le fichier témoin n'a pas pu être écrit : partage coupé, disque plein, ou droits. */
+function witnessRefusal(folder: string, e: unknown): string {
+  if (isSilent(e)) return unreachable(folder, SILENCE);
+  if (['ENOSPC', 'EDQUOT'].includes((e as NodeJS.ErrnoException).code ?? '')) return `Le dossier des documents « ${folder} » est plein : libérez de la place, puis réessayez.`;
+  return unreachable(folder, 'votre compte n’y a pas le droit d’écrire.');
+}
 
 /** Contrôle synchrone : existe, est un dossier, inscriptible (fichier témoin retiré aussitôt). `null` si tout va bien. */
 export function probeFolderSync(folder: string): string | null {
   try {
     if (!statSync(folder).isDirectory()) return unreachable(folder, 'ce n’est pas un dossier.');
-  } catch {
-    return unreachable(folder, 'il est introuvable (lecteur réseau déconnecté, dossier déplacé ou supprimé ?).');
+  } catch (e) {
+    return unreachable(folder, isSilent(e) ? SILENCE : ABSENT);
   }
-  const witness = join(folder, `.projectos-controle-${randomUUID()}${TEMP_SUFFIX}`);
+  sweepLeftovers(folder);
+  const witness = witnessIn(folder);
   try {
-    writeFileSync(witness, 'controle');
-    rmSync(witness, { force: true });
-  } catch {
-    return unreachable(folder, 'votre compte n’y a pas le droit d’écrire.');
+    writeFileSync(witness, 'controle', { flag: 'wx' });
+  } catch (e) {
+    removeTemporary(witness);
+    return witnessRefusal(folder, e);
   }
+  removeTemporary(witness);
   return null;
 }
 
@@ -76,15 +89,16 @@ export async function probeFolder(folder: string, timeoutMs = PROBE_TIMEOUT_MS):
   const check = (async (): Promise<string | null> => {
     try {
       if (!(await stat(folder)).isDirectory()) return unreachable(folder, 'ce n’est pas un dossier.');
-    } catch {
-      return unreachable(folder, 'il est introuvable (lecteur réseau déconnecté, dossier déplacé ou supprimé ?).');
+    } catch (e) {
+      return unreachable(folder, isSilent(e) ? SILENCE : ABSENT);
     }
-    const witness = join(folder, `.projectos-controle-${randomUUID()}${TEMP_SUFFIX}`);
+    const witness = witnessIn(folder);
     try {
-      await writeFile(witness, 'controle');
+      await writeFile(witness, 'controle', { flag: 'wx' });
       await rm(witness, { force: true });
-    } catch {
-      return unreachable(folder, 'votre compte n’y a pas le droit d’écrire.');
+    } catch (e) {
+      await rm(witness, { force: true }).catch(() => undefined);
+      return witnessRefusal(folder, e);
     }
     return null;
   })();
@@ -133,10 +147,42 @@ export function assertFolderWritable(db: Db): void {
   }
 }
 
-/** Où chercher un fichier manquant dans un message : l'espace, ou le dossier réglé (dit injoignable si le dernier contrôle l'a constaté). */
-export function whereMissing(db: Db): string {
-  if (documentsFolderOf(db) === null) return 'dans l’espace';
-  return lastProbe.get(db)?.reason ? 'dans le dossier des documents, qui est injoignable' : 'dans le dossier des documents';
+/**
+ * Un fichier du dossier réglé n'a pas pu être lu : est-ce lui qui manque, ou le dossier qui ne répond plus (règle 3) ? Retenu pour
+ * `missingRefusal` et pour les écritures qui suivent. `e` : l'erreur du système à l'ouverture du fichier. Fichier rangé ailleurs : rien.
+ */
+export function noteUnread(db: Db, path: string, e: unknown): void {
+  const folder = documentsFolderOf(db);
+  if (folder === null || !isWithinDirectory(folder, path)) return;
+  let reason: string | null = null;
+  if (isSilent(e)) reason = unreachable(folder, SILENCE);
+  else {
+    try {
+      statSync(folder);
+    } catch (root) {
+      reason = unreachable(folder, isSilent(root) ? SILENCE : ABSENT);
+    }
+  }
+  if (reason !== null) rememberProbe(db, reason);
+  else lastProbe.delete(db); // le dossier répond : c'est bien le fichier qui manque
+}
+
+/** Le dernier fichier non lu l'a été parce que le dossier réglé ne répond plus : la raison à dire, sinon `null`. */
+export function folderSilence(db: Db): string | null {
+  return documentsFolderOf(db) === null ? null : (lastProbe.get(db)?.reason ?? null);
+}
+
+/**
+ * Refus pour un fichier enregistré qu'on n'a pas pu lire : le dossier injoignable d'abord, sinon ce fichier, « introuvable » ou
+ * « illisible ». `what` : « Le fichier du modèle (version 2) » ; `then` : ce qui n'a pas été fait.
+ */
+export function missingRefusal(db: Db, path: string, what: string, check: 'missing' | 'unreadable', then = ''): PosError {
+  const silence = folderSilence(db);
+  if (silence !== null && isWithinDirectory(documentsFolderOf(db)!, path)) {
+    return new PosError('NOT_FOUND', `${silence} ${what} ne peut pas être lu${then}. Rétablissez l’accès, puis réessayez.`, { folderUnreachable: true, folder: documentsFolderOf(db), path });
+  }
+  const where = documentsFolderOf(db) === null ? 'dans l’espace' : 'dans le dossier des documents';
+  return new PosError('NOT_FOUND', `${what} est ${check === 'missing' ? 'introuvable' : 'illisible'} ${where}${then}.`, { path });
 }
 
 /** Fichiers de documents rangés dans le dossier réglé (versions de documents et de modèles) : non inclus aux sauvegardes. */
@@ -159,6 +205,15 @@ export async function folderState(db: Db, candidate?: string): Promise<Documents
 }
 
 /* ------------------------------------------------------------------ Changement de dossier */
+
+/** Le dossier est-il là ? Un partage qui ne répond plus arrête le changement : « absent » le ferait passer pour vide. */
+function folderThere(folder: string): boolean {
+  try {
+    return presentSync(folder);
+  } catch (e) {
+    throw new PosError('VALIDATION', `${unreachable(folder, isSilent(e) ? SILENCE : 'il ne peut pas être lu.')} Le réglage n’a pas été modifié. Rétablissez l’accès, puis réessayez.`, { folder });
+  }
+}
 
 const isTemporary = (name: string) => name.endsWith(TEMP_SUFFIX) || name.endsWith('.gen') || name.endsWith('.anon') || /^\.(import|releve)-/.test(name);
 
@@ -495,7 +550,7 @@ class FolderCopy {
    */
   list(): string[] {
     const out: string[] = [];
-    if (!existsSync(this.from)) return out;
+    if (!folderThere(this.from)) return out;
     const visit = (dir: string, rel: string): void => {
       let names: string[];
       try {
@@ -881,15 +936,18 @@ export async function changeFolder(input: ChangeFolderInput): Promise<DocumentsF
     // (dossiers des documents et des modèles, dossier réservé aux fichiers du projet), comme celui qu'un autre poste a déjà
     // rempli. Un nom de forme identifiant ne peut être que celui d'un document (le chemin d'une version est contrôlé contre le
     // chemin dérivé) : le dossier d'un document d'un autre poste est connu sans que cet espace le connaisse (F2).
-    if (target !== null && existsSync(target)) {
+    if (target !== null && folderThere(target)) {
       const known = new Set(['modeles', PROJECT_FILES_DIR, ...db.all<{ id: string }>('SELECT document_id AS id FROM document_details').map((r) => r.id)]);
       // Un nom de forme identifiant n'est celui d'un document que si c'est un vrai dossier (jamais un fichier ni un lien).
       const isDocumentFolder = (name: string): boolean => UUID_PATTERN.test(name) && lstatSync(join(target, name)).isDirectory();
       const foreign = readdirSync(target).filter((name) => !isTemporary(name) && !known.has(name) && !isDocumentFolder(name));
       if (foreign.length > 0) {
+        // Racine d'un partage ou d'un disque (règle 9) : elle n'est jamais vide, le geste utile est d'y créer un dossier.
+        const root = parse(target).root === target || dirname(target) === target;
+        const advice = root ? `Créez-y un dossier vide, par exemple « ${join(target, 'Documents Project OS')} », puis choisissez-le.` : 'Choisissez un dossier vide, réservé aux documents de ProjectOS.';
         throw new PosError(
           'VALIDATION',
-          `Le dossier choisi contient déjà d’autres éléments (par exemple « ${foreign[0]} »). Choisissez un dossier vide, réservé aux documents de ProjectOS. Le réglage n’a pas été modifié.`,
+          `Le dossier choisi contient déjà d’autres éléments (par exemple « ${foreign[0]} »). ${advice} Le réglage n’a pas été modifié.`,
           { foreign: foreign.slice(0, 20) },
         );
       }

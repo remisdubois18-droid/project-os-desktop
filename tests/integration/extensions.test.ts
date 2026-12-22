@@ -651,7 +651,7 @@ describe('relance 5 du moment C', () => {
     await app.call('extensions.create', { targetPath: target, id: 'partage.suivi', name: 'Suivi partagé', version: '1.0.0', methods: [{ key: 'partage.suivi', version: '2.0.0' }], templates: [] });
     expect(readFileSync(`${target}.part`, 'utf8')).toBe('fichier de l’utilisateur');
     expect(existsSync(target)).toBe(true);
-    expect(existsSync(`${target}${TEMP_SUFFIX}`)).toBe(false);
+    expect(readdirSync(join(target, '..')).filter((f) => f.endsWith(TEMP_SUFFIX))).toEqual([]);
   });
 
   it('NOUVEAU-R4-1 : pack de plus de 5 Mo refusé avant tout export, rien d’inscrit', async () => {
@@ -684,7 +684,7 @@ describe('relance 5 du moment C', () => {
       app.call('extensions.create', { targetPath: target, id: 'partage.lourde', name: 'Lourde', version: '1.0.0', methods: [], templates: ids.slice(0, 3).map((templateId) => ({ templateId, anonymize: false })) }),
     ).rejects.toThrow(/l’archive dépasse la taille maximale d’une extension \(20 Mo une fois compressée\)\. Rien n’a été créé\./);
     expect(existsSync(target)).toBe(false);
-    expect(existsSync(`${target}${TEMP_SUFFIX}`)).toBe(false);
+    expect(readdirSync(join(target, '..')).filter((f) => f.endsWith(TEMP_SUFFIX))).toEqual([]);
     const failed = (await app.call('history.list', { entityId: 'partage.lourde' })).map((e) => e.action);
     expect(failed).toEqual(['extensions.create_failed']);
   }, 60000);

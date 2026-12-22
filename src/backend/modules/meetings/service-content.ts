@@ -17,6 +17,7 @@ import { acceptedAlertsSuffix, proposalAlerts } from '../../../core/meetings/sim
 import { proposalNatures } from '../../../core/meetings/proposable';
 import { assertPathId, copyFailureReason, ioCode } from '../../util/managed-file';
 import { removeQuietly } from '../../util/files';
+import { readRefusal } from '../../util/temp-files';
 import { folderFileName, projectFoldersOf } from '../../workspace/project-folders';
 import { AGENDA_LINK_KIND, ATTACHMENT_CONTENT_ABSENT_MESSAGE, type AttachmentRow, MAX_ATTACHMENT_BYTES, MEETING_PATH_ID_MESSAGE, MEETING_SOURCE_KIND, type MeetingContext, judgedAccessLink, judgedHours, safeFileName, toAgenda, toParticipant } from './service-support';
 import { MeetingMinutesInput } from './service-minutes-input';
@@ -620,8 +621,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
         if (!st.isFile()) throw new PosError('VALIDATION', 'Le chemin indiqué n’est pas un fichier.');
         size = st.size;
       } catch (e) {
-        if (PosError.is(e)) throw e;
-        throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: p.sourcePath });
+        throw readRefusal(e, p.sourcePath);
       }
       if (size > MAX_ATTACHMENT_BYTES) {
         throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${MAX_ATTACHMENT_BYTES / 1024 / 1024} Mo.`);

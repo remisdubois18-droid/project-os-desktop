@@ -19,7 +19,7 @@ import { PosError, type ErrorCode } from '../../../core/contracts/errors';
 import { PROJECT_FOLDER_CAUSES, PROJECT_FOLDER_MARKER, PROJECT_FOLDER_DIRS, PROJECT_FOLDER_FORMAT, PROJECT_FOLDER_VERSION, type ProjectFolderCause, type ProjectFolderCheck, type ProjectFolderDir, type ProjectFolderFileIssue, type ProjectFolderFormer, type ProjectFolderMarker, type ProjectFolderRefusal, type ProjectFolderState } from '../../../core/contracts/project-folder';
 import { newId } from '../../../core/domain/ids';
 import { plural } from '../../../core/domain/text';
-import { TEMP_SUFFIX } from '../../util/files';
+import { presentSync, temporaryFor } from '../../util/temp-files';
 import { realPathOf } from '../../util/paths';
 import { refuseBroadFolder } from '../../util/system-folders';
 import { documentsFolderOf, sharedDocumentPath } from '../../workspace/integrity';
@@ -154,7 +154,13 @@ export class ProjectFolderService {
   private former(projectId: string): ProjectFolderFormer | null {
     const t = this.s.db.get<{ folder_name: string; taken: number; saved_at: string }>('SELECT folder_name, taken, saved_at FROM project_folder_traces WHERE project_id = ?', projectId);
     if (t === undefined) return null;
-    const absent = trackedFiles(this.s, projectId).filter((f) => !existsSync(sharedDocumentPath(this.s.db, this.s.info.directory, f.rel)));
+    const absent = trackedFiles(this.s, projectId).filter((f) => {
+      try {
+        return !presentSync(sharedDocumentPath(this.s.db, this.s.info.directory, f.rel));
+      } catch {
+        return false; // l'emplacement ne répond pas : rien ne dit que le fichier manque
+      }
+    });
     return { folderName: t.folder_name, taken: t.taken === 1, savedAt: t.saved_at, absent: absent.map((f) => f.label) };
   }
 
@@ -784,7 +790,7 @@ export class ProjectFolderService {
           continue;
         }
         await mkdir(dirname(target), { recursive: true });
-        await copyChecked(original, `${target}.${newId()}${TEMP_SUFFIX}`, target);
+        await copyChecked(original, temporaryFor(target), target);
       }
       this.stillSame(projectId, row);
       this.s.tx(() => {

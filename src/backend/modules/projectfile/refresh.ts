@@ -11,13 +11,14 @@
  * verrouillé ou inutilisable : rien n'est fait, sans invite.
  */
 import { createHash } from 'node:crypto';
-import { readFileSync, renameSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import type { ProjectFileRefreshed } from '../../../core/contracts/api/projectfile';
 import type { Actor } from '../../../core/contracts/entities';
 import { PROJECT_FILE_FORMAT, PROJECT_FILE_FORMAT_VERSION, PROJECT_FILE_LIMITS, type ProjectFileHeader } from '../../../core/contracts/project-file';
 import { parseProjectFileBody } from '../../../core/domain/project-file';
 import type { SecretStore } from '../../app/secrets';
-import { removeQuietly } from '../../util/files';
+import { renameWithRetrySync } from '../../util/files';
+import { removeTemporary, temporaryFor } from '../../util/temp-files';
 import type { WorkspaceSession } from '../../workspace/session';
 import { listProjectFiles } from './list';
 import { readProjectFile, readProjectFileHeader } from './read';
@@ -25,7 +26,6 @@ import { ensureOwnSigner, readOwnSigner, signHeader } from './signature';
 import { writeNewFile } from './write';
 import { DEPOSIT_MODE } from './shared';
 
-const REFRESH_SUFFIX = '.project-os-refresh';
 const sha = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex');
 const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
@@ -85,12 +85,12 @@ async function refreshOne(session: WorkspaceSession, secrets: SecretStore, profi
   next.signature = signHeader(next, signer);
   const headerBytes = Buffer.from(JSON.stringify(next), 'utf8');
   if (headerBytes.length > PROJECT_FILE_LIMITS.headerBytes) return 'left';
-  const temp = `${path}${REFRESH_SUFFIX}`;
+  const temp = temporaryFor(path);
   try {
     writeNewFile(temp, Buffer.concat([headerBytes, Buffer.from('\n'), bodyBytes]), {}, DEPOSIT_MODE);
-    renameSync(temp, path);
+    renameWithRetrySync(temp, path);
   } catch {
-    removeQuietly(temp);
+    removeTemporary(temp);
     return 'left';
   }
   return 'refreshed';

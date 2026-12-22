@@ -202,7 +202,7 @@ test('PV visé rouvert après restauration : diagnostic des pièces, PV et visa 
         await expect(page.locator('.badge', { hasText: 'dossier injoignable' })).toBeVisible();
         const doc = await openPv(page, pvRef);
         await doc.getByRole('button', { name: 'Ouvrir pour modifier' }).click();
-        await expect(doc.getByRole('alert')).toContainText('Le fichier de la version 2 est introuvable dans le dossier des documents, qui est injoignable');
+        await expect(doc.getByRole('alert')).toContainText(/Le dossier des documents « .* » est injoignable.* Le fichier de la version 2 ne peut pas être lu/);
         await page.keyboard.press('Escape');
       } finally {
         renameSync(cut, share);

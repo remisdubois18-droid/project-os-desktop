@@ -10,7 +10,7 @@ import type { ReadControl } from '../../../core/documents/wordml';
 import { findType } from '../../../core/domain/method-model';
 import { parseJson } from '../../util/json';
 import { adapterFor } from './adapters';
-import { whereMissing } from './folder';
+import { missingRefusal } from './folder';
 import { keptBindings } from '../../../core/documents/auto-bindings';
 import { generationStartValues } from '../../../core/documents/generation-fields';
 import { checkOtherProjectSource, OTHER_PROJECT_NOTE, planFields, planSlots, REUSE_LIMITS, slotsAvailability, UNSAVED_SOURCE_NOTE, unsavedCopySentence, type CarryOverTrace, type CarryOverValue } from '../../../core/documents/reuse';
@@ -284,8 +284,8 @@ export abstract class DocumentReuse extends DocumentNative {
         return unavailable(message, new PosError('WORKSPACE_INVALID', message, { path }));
       }
       if (check !== 'same') {
-        const message = `Le fichier de la version ${target.version} est ${check === 'missing' ? 'introuvable' : 'illisible'} ${whereMissing(this.s.db)} : aucune de ses valeurs n’est comparée ni reportée.`;
-        return unavailable(message, new PosError('NOT_FOUND', message, { path }));
+        const refused = missingRefusal(this.s.db, path, `Le fichier de la version ${target.version}`, check, ' : aucune de ses valeurs n’est comparée ni reportée');
+        return unavailable(refused.message, refused);
       }
       controls = adapter.read(path).controls;
     } catch (e) {

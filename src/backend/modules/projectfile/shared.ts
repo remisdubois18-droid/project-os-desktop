@@ -31,6 +31,7 @@ import { writeNewFile } from './write';
 import { openRelayOf } from './relay';
 import { newId } from '../../../core/domain/ids';
 import { relayFileName } from '../../../core/domain/project-relay';
+import { isSilent, sweepLeftovers } from '../../util/temp-files';
 import { NODE_PLACE_READS, placeVerdict, type PlaceStat, type PlaceVerdict } from '../../util/place';
 import { MOUNT_ADVICE, MOUNT_LABEL_SHARED, mountPermitted } from '../../workspace/mount-port';
 
@@ -228,11 +229,18 @@ export async function reservedChanged(state: Extract<ReservedState, { kind: 'rea
 export const DEPOSIT_MODE = 0o640;
 const DEPOSITED_SUMMARY = 'Projet enregistré dans le dossier partagé';
 const NOTHING_WRITTEN = 'Rien n’a été écrit.';
-const TMP_ADVICE = 'Attendez un moment, puis réessayez ; si cela persiste, demandez à qui gère le dossier partagé de retirer le fichier de même nom qui se termine par « .project-os-tmp ».';
+const NAME_TAKEN = 'un autre fichier porte déjà ce nom dans le dossier partagé : il n’a pas été remplacé. Renommez-le ou retirez-le, puis réessayez.';
 /** Même refus pour un don ou un retour : l'opération nommée est celle de la personne, pas « un enregistrement ». */
-const inProgressRelay = (kind: 'give' | 'return') =>
-  `Ce projet est déjà en train d’être ${kind === 'return' ? 'rendu' : 'donné'} ou l’opération a été interrompue : rien n’a été remplacé. ${TMP_ADVICE}`;
-const IN_PROGRESS = 'Un enregistrement de ce projet est déjà en cours ou a été interrompu : rien n’a été remplacé. Attendez un moment, puis réessayez ; si cela persiste, demandez à qui gère le dossier partagé de retirer le fichier de même nom qui se termine par « .project-os-tmp ».';
+const nameTakenRelay = (kind: 'give' | 'return') => `Ce projet n’a pas été ${kind === 'return' ? 'rendu' : 'donné'} : ${NAME_TAKEN}`;
+const nameTaken = `Ce projet n’a pas été enregistré : ${NAME_TAKEN}`;
+
+/** Écriture refusée par le système, dite simplement ; un dossier qui ne répond plus est dit injoignable. */
+function writeRefused(e: unknown, folder: string, done: 'rendu' | 'donné' | 'enregistré dans le dossier partagé'): PosError {
+  if (PosError.is(e)) return e;
+  if (isSilent(e)) return refusal('VALIDATION', 'folder_unreachable', `${down(folder, 'il ne répond plus (serveur ou lecteur réseau coupé ?).')} Le projet n’a pas été ${done}. Rétablissez l’accès, puis réessayez.`);
+  const why = fsErrorMessage((e as NodeJS.ErrnoException).code) ?? 'Le dossier partagé n’a pas accepté l’écriture.';
+  return new PosError('INTERNAL', `Le projet n’a pas pu être ${done} : ${why} ${NOTHING_WRITTEN}`);
+}
 
 /**
  * Relais demandé par un don ou un retour (F3) : l'offre de l'en-tête, le suffixe du nom et trois temps que `depositProject`
@@ -368,6 +376,7 @@ async function depositProjectInner(input: DepositInput, internals: DepositIntern
   };
 
   // Pas de doublon silencieux : un fichier déjà là, du même projet, de même code de contrôle et recoupé.
+  if (state.kind === 'ready') sweepLeftovers(dir); // un reste de ce poste part même si rien n'est à écrire
   if (state.kind === 'ready' && !input.relay) {
     const maxEntries = internals.maxEntries ?? LIST_MAX_ENTRIES;
     const listed = await listProjectFiles(session, { maxEntries, maxFiles: maxEntries, secrets: input.secrets });
@@ -406,18 +415,15 @@ async function depositProjectInner(input: DepositInput, internals: DepositIntern
       // Compensation : la ligne neuve est retirée et l'ancienne rouverte, dans la même transaction.
       input.relay.abort();
       if (created) removeEmptyDir(dir);
-      if (PosError.is(e) && e.code === 'CONFLICT') throw new PosError('CONFLICT', inProgressRelay(input.relay.kind));
-      if (PosError.is(e)) throw e;
-      const why = fsErrorMessage((e as NodeJS.ErrnoException).code) ?? 'Le dossier partagé n’a pas accepté l’écriture.';
-      throw new PosError('INTERNAL', `Le projet n’a pas pu être ${input.relay.kind === 'return' ? 'rendu' : 'donné'} : ${why} ${NOTHING_WRITTEN}`);
+      if (PosError.is(e) && e.code === 'CONFLICT') throw new PosError('CONFLICT', nameTakenRelay(input.relay.kind));
+      throw writeRefused(e, folder, input.relay.kind === 'return' ? 'rendu' : 'donné');
     }
     if (PosError.is(e) && e.code === 'CONFLICT') {
       // Un autre dépôt, du même contenu, a publié ce nom entre-temps : relecture. Sinon refus clair, rien n'est écrasé.
       const same = await sameAs(target);
       if (same) return deposited(name, same.size, true);
       // Le nom est pris par un fichier qui n'est pas « le même » (ancien fichier sans signature, d'une personne non reconnue, abîmé) :
-      // jamais écrasé, jamais « déjà enregistré » à tort — le nouveau fichier prend un nom suffixé. Un temporaire déjà là (dépôt en
-      // cours) n'est pas ce cas : le refus « en cours » reste.
+      // jamais écrasé, jamais « déjà enregistré » à tort — le nouveau fichier prend un nom suffixé.
       // Seul un fichier que la lecture refuse pour sa signature (sans signature, signature fausse, personne inconnue ou retirée) laisse
       // la place à un nom suffixé. Un fichier de ce poste ou d'une personne reconnue, de contenu différent ou abîmé, garde le refus
       // de F2 : jamais remplacé, jamais doublé.
@@ -436,23 +442,17 @@ async function depositProjectInner(input: DepositInput, internals: DepositIntern
           writeNewFile(path, f.data, internals.beforePublish ? { beforePublish: () => internals.beforePublish!(path) } : {}, DEPOSIT_MODE);
           alt = { name: candidate, target: path };
         } catch (e2) {
-          if (!(PosError.is(e2) && e2.code === 'CONFLICT')) {
-            if (PosError.is(e2)) throw e2;
-            const why = fsErrorMessage((e2 as NodeJS.ErrnoException).code) ?? 'Le dossier partagé n’a pas accepté l’écriture.';
-            throw new PosError('INTERNAL', `Le projet n’a pas pu être enregistré dans le dossier partagé : ${why} ${NOTHING_WRITTEN}`);
-          }
+          if (!(PosError.is(e2) && e2.code === 'CONFLICT')) throw writeRefused(e2, folder, 'enregistré dans le dossier partagé');
           const again = await sameAs(path);
           if (again) return deposited(candidate, again.size, true);
         }
       }
-      if (alt === null) throw new PosError('CONFLICT', IN_PROGRESS);
+      if (alt === null) throw new PosError('CONFLICT', nameTaken);
       name = alt.name;
       target = alt.target;
     } else {
       if (created) removeEmptyDir(dir);
-      if (PosError.is(e)) throw e;
-      const why = fsErrorMessage((e as NodeJS.ErrnoException).code) ?? 'Le dossier partagé n’a pas accepté l’écriture.';
-      throw new PosError('INTERNAL', `Le projet n’a pas pu être enregistré dans le dossier partagé : ${why} ${NOTHING_WRITTEN}`);
+      throw writeRefused(e, folder, 'enregistré dans le dossier partagé');
     }
   }
 

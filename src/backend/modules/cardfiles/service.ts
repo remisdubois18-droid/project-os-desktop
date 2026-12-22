@@ -40,6 +40,7 @@ import { PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
 import { UUID_PATTERN } from '../../../core/domain/ids';
 import { findType } from '../../../core/domain/method-model';
 import { removeQuietly } from '../../util/files';
+import { rethrowSilence } from '../../util/temp-files';
 import { folderFileName, projectFoldersOf } from '../../workspace/project-folders';
 import { assertPathId, copyFailureReason, fileStateOf, ioCode } from '../../util/managed-file';
 import type { FilesPort } from '../types';
@@ -194,6 +195,7 @@ export class CardFileService {
       size = st.size;
     } catch (e) {
       if (PosError.is(e)) throw e;
+      rethrowSilence(e, sourcePath);
       throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.');
     }
     if (size > CARD_FILE_MAX_BYTES) throw new PosError('VALIDATION', cardFileTooBigMessage());
