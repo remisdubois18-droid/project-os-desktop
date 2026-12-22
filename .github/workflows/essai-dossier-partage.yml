@@ -8,6 +8,7 @@ name: Essai dossier partagé (à la main)
 on:
   push: # MISE AU POINT : à retirer avant de rendre
     branches: [claude/project-thread-2coaom]
+    paths: ['tests/reseau/**']
   workflow_dispatch:
 
 permissions:
