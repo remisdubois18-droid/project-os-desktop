@@ -85,7 +85,7 @@ function GroupTable({ title, groups, summary, testId }: { title: string; groups:
         <p className="muted small">Aucune ligne.</p>
       ) : (
         <div className="table-wrap">
-          <table className="table">
+          <table aria-label={title} className="table">
             <thead>
               <tr>
                 <th scope="col">{title.replace('Par ', '').replace(/^./, (c) => c.toUpperCase())}</th>
@@ -223,7 +223,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
           <p className="muted small">Aucune ligne budgétaire.</p>
         ) : (
           <div className="table-wrap">
-            <table className="table">
+            <table aria-label="Lignes du budget" className="table">
               <thead>
                 <tr>
                   <th scope="col">Réf.</th>

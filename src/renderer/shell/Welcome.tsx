@@ -534,6 +534,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
           <div className="ws-password-row" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <input
               id="ws-password"
+              aria-invalid={fieldErrors['ws-password'] ? true : undefined}
               aria-labelledby="ws-password-label"
               aria-describedby={fieldErrors['ws-password'] ? 'ws-password-error ws-password-hint ws-password-strength' : 'ws-password-hint ws-password-strength'}
               style={{ flex: 1, minWidth: 0 }}
@@ -560,6 +561,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
           <div className="input-row">
             <input
               id="ws-password2"
+              aria-invalid={fieldErrors['ws-password2'] ? true : undefined}
               type={showPassword ? 'text' : 'password'}
               autoComplete="new-password"
               value={wsPassword2}
