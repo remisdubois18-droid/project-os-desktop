@@ -67,6 +67,10 @@ export const ACTION_LABELS: Record<string, string> = {
   'retention.released': 'Projet dégelé (conservation)',
   'retention.announced': 'Effacement à l’échéance annoncé',
   'retention.reminded': 'Effacement à l’échéance rappelé',
+  // Dossier propre à un projet (D-485).
+  'projectfolder.attached': 'Projet rangé dans son propre dossier',
+  'projectfolder.relocated': 'Dossier du projet retrouvé',
+  'projectfolder.marker_restored': 'Fiche du dossier du projet remise',
   'data.exported': 'Export des données',
   // Mandat D-288, s36a1 : dossier complet d'un projet (événement d'espace ; forme, projet et nom du fichier dans les données).
   'dossier.exported': 'Export du dossier d’un projet',
