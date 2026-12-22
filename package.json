@@ -63,7 +63,7 @@
     "electron": "44.13.3",
     "electron-builder": "^26.15.3",
     "esbuild": "^0.28.2",
-    "imapflow": "2.12.4",
+    "imapflow": "2.15.1",
     "lexical": "0.54.0",
     "lucide-react": "1.91.0",
     "node-diff3": "3.2.1",
