@@ -1,0 +1,205 @@
+/**
+ * D-478 (ERG-07) — « Tout s'enregistre seul » dans la fiche d'un élément existant, sur l'application assemblée. Données fictives.
+ *
+ * 1. Texte enregistré en quittant le champ, liste dès le choix, long texte pendant une pause ; rien n'est envoyé sans changement ; une
+ *    seule phrase, « Enregistré à … », sans bouton « Enregistrer » ; le curseur reste où la personne l'a mis.
+ * 2. Saisie incohérente : gardée à l'écran, message sous le champ, les autres champs s'enregistrent ; la garde de sortie le dit.
+ * 3. « Annuler la dernière modification » remet la valeur d'avant ; l'historique garde tout et se lit d'un coup d'œil.
+ * 4. Changement de statut : la saisie en cours part d'abord, puis les conditions sont relues.
+ * 5. Fermeture de la fenêtre, curseur dans un champ : la saisie est retrouvée au lancement suivant.
+ * 6. Élément supprimé, projet clôturé : lecture seule, aucune écriture.
+ */
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import { join } from 'node:path';
+import { launch, reglerRappels, sandbox, shot, type Sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
+import { attendreEnregistre, fermerFiche, phraseFiche } from './helpers/fiche';
+import { pickPerson } from './helpers/personne';
+import { appelPont as api } from './helpers/pont';
+import { tousLesProjets } from './helpers/projets-filtre';
+
+interface ItemLite {
+  id: string;
+  rev: number;
+  ref: string;
+  title: string;
+  state: string;
+  fields: Record<string, unknown>;
+}
+
+const lu = (page: Page, id: string) => api<ItemLite>(page, 'items.get', { id });
+const HEURE = /^Enregistré à \d{1,2} h \d{2}$/;
+
+async function ouvrirActions(page: Page): Promise<void> {
+  await rubrique(page, 'Projets');
+  await tousLesProjets(page);
+  await page.locator('.project-card', { hasText: 'Alpha' }).click();
+  await ongletProjet(page, 'Actions');
+}
+
+async function preparer(s: Sandbox): Promise<{ app: ElectronApplication; page: Page; projet: { id: string }; a1: ItemLite }> {
+  const { app, page } = await launch(s);
+  page.setDefaultTimeout(8_000);
+  await reglerRappels(page, { background: false }); // la croix ferme l'application au lieu de cacher la fenêtre
+  await page.getByLabel('Nom de l’espace').fill('Fiche');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Fiche'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toBeVisible();
+  const projet = await api<{ id: string }>(page, 'projects.create', { name: 'Alpha', methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });
+  const a1 = await api<ItemLite>(page, 'items.create', { projectId: projet.id, typeKey: 'action', title: 'Commander le matériel', fields: { debut: '2027-01-04', echeance: '2027-01-15' } });
+  await ouvrirActions(page);
+  return { app, page, projet, a1 };
+}
+
+const ouvrirFiche = async (page: Page, nom: string | RegExp): Promise<Locator> => {
+  await page.locator('.view-list').getByRole('button', { name: nom }).first().click();
+  const fiche = page.getByRole('dialog');
+  await expect(phraseFiche(fiche)).toBeVisible();
+  return fiche;
+};
+
+test('D-478 : chaque champ s’enregistre seul, se corrige, s’annule et reste lisible dans l’historique', async () => {
+  test.setTimeout(150_000);
+  const s = sandbox();
+  const { app, page, projet, a1 } = await preparer(s);
+  try {
+    // --- 1. Rien sans changement, puis texte, liste et long texte.
+    const fiche = await ouvrirFiche(page, 'Commander le matériel');
+    const titre = fiche.locator('#item-title');
+    await expect(fiche.getByRole('button', { name: /^Enregistrer$/ })).toHaveCount(0);
+    await expect(phraseFiche(fiche)).toHaveText('Chaque champ s’enregistre quand vous le quittez.');
+    await titre.focus();
+    await page.keyboard.press('Tab');
+    await expect(phraseFiche(fiche)).toHaveAttribute('data-save-state', 'idle');
+    expect((await lu(page, a1.id)).rev).toBe(a1.rev);
+
+    await titre.click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' informatique');
+    await expect(phraseFiche(fiche)).toHaveText('Votre saisie s’enregistre en quittant le champ.');
+    expect((await lu(page, a1.id)).title).toBe('Commander le matériel');
+    await fiche.locator('#item-f-priorite').focus(); // la personne passe au champ suivant
+    await expect(phraseFiche(fiche)).toHaveText(HEURE);
+    await expect(fiche.locator('#item-f-priorite')).toBeFocused();
+    expect((await lu(page, a1.id)).title).toBe('Commander le matériel informatique');
+    await expect(fiche.getByTestId('item-save-live')).toHaveText('Modifications enregistrées.');
+
+    await fiche.locator('#item-f-priorite').selectOption('haute');
+    await expect.poll(async () => (await lu(page, a1.id)).fields.priorite).toBe('haute');
+
+    // Long texte : part pendant une pause, sans que le curseur quitte le champ ni que le texte tapé ensuite se perde.
+    const description = fiche.getByTestId('rich-editor-input');
+    await description.click();
+    await page.keyboard.type('Deux postes');
+    await expect.poll(async () => (await lu(page, a1.id)).fields.description).toBe('Deux postes');
+    await expect(description).toBeFocused();
+    await page.keyboard.type(' et un écran');
+    await expect(description).toHaveText('Deux postes et un écran');
+    await attendreEnregistre(fiche);
+    expect((await lu(page, a1.id)).fields.description).toBe('Deux postes et un écran');
+    await shot(page, 'd478-01-enregistre', { hideNotifications: true });
+
+    // --- 2. Échéance avant le début : gardée, dite sous le champ ; la priorité s'enregistre quand même.
+    await fiche.locator('#item-f-echeance').fill('2027-01-01');
+    await expect(fiche.locator('.field-error')).toContainText('L’échéance ne peut pas précéder la date de début.');
+    await expect(phraseFiche(fiche)).toContainText('Non enregistré : « Échéance », à corriger. Le reste est enregistré.');
+    await fiche.locator('#item-f-priorite').selectOption('basse');
+    await expect.poll(async () => (await lu(page, a1.id)).fields.priorite).toBe('basse');
+    await expect(fiche.locator('#item-f-echeance')).toHaveValue('2027-01-01');
+    expect((await lu(page, a1.id)).fields.echeance).toBe('2027-01-15');
+    await shot(page, 'd478-02-a-corriger', { hideNotifications: true });
+    await fiche.locator('.modal-footer').getByRole('button', { name: 'Fermer', exact: true }).click();
+    const quitter = page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
+    await expect(quitter).toContainText('Échéance');
+    await shot(page, 'd478-03-garde', { hideNotifications: true });
+    await quitter.getByRole('button', { name: 'Continuer la saisie' }).click();
+    await expect(fiche.locator('#item-f-echeance')).toBeFocused();
+    await fiche.locator('#item-f-echeance').fill('2027-01-20');
+    await attendreEnregistre(fiche);
+    await expect(fiche.locator('.field-error')).toHaveCount(0);
+
+    // --- 3. Annuler : l'échéance d'avant revient, puis la priorité ; l'historique garde les valeurs perdues.
+    const annuler = fiche.getByRole('button', { name: 'Annuler la dernière modification' });
+    await annuler.click();
+    await expect(fiche.locator('#item-f-echeance')).toHaveValue('2027-01-15');
+    await expect(phraseFiche(fiche)).toContainText('Valeur d’avant remise : « Échéance ».');
+    await annuler.click();
+    await expect(fiche.locator('#item-f-priorite')).toHaveValue('haute');
+    expect((await lu(page, a1.id)).fields).toMatchObject({ echeance: '2027-01-15', priorite: 'haute' });
+    const historique = fiche.locator('.history-list');
+    await expect(historique.locator('> li')).toHaveCount(2); // une série de modifications, puis la création
+    await historique.locator('summary').first().click();
+    await expect(historique).toContainText('20/01/2027');
+    await shot(page, 'd478-04-historique', { hideNotifications: true });
+    // Le Journal, lui, garde chaque écriture.
+    const evenements = await api<unknown[]>(page, 'history.list', { entityId: a1.id, limit: 50 });
+    expect(evenements.length).toBeGreaterThanOrEqual(8);
+    await fermerFiche(fiche);
+
+    // --- 4. Statut : la saisie en cours part avant, les conditions suivent.
+    const d1 = await api<ItemLite>(page, 'items.create', { projectId: projet.id, typeKey: 'decision', title: 'Choisir le fournisseur', fields: {} });
+    await ongletProjet(page, 'Registre des décisions');
+    await page.locator('tr[data-item-ref="D-1"]').getByRole('button', { name: 'Choisir le fournisseur' }).click();
+    const decider = fiche.getByRole('button', { name: 'Enregistrer la décision' });
+    await expect(decider).toBeDisabled();
+    await pickPerson(fiche.getByLabel('Décideur'), 'Alex');
+    await fiche.getByLabel('Date de décision').fill('2027-01-05');
+    await expect(decider).toBeEnabled();
+    await fiche.locator('#item-title').fill('Choisir le fournisseur principal');
+    await decider.click(); // le titre est encore sous le curseur
+    await expect(fiche.locator('[data-state="prise"]')).toBeVisible();
+    expect(await lu(page, d1.id)).toMatchObject({ title: 'Choisir le fournisseur principal', state: 'prise' });
+    await fermerFiche(fiche);
+
+    // --- 6. Supprimé pendant que la fiche est ouverte : lecture seule, rien n'est écrit ; puis projet clôturé.
+    await ongletProjet(page, 'Actions');
+    await ouvrirFiche(page, /Commander le matériel/);
+    const avant = await lu(page, a1.id);
+    await api(page, 'items.delete', { id: a1.id, rev: avant.rev });
+    await expect(fiche.getByTestId('deleted-item-banner')).toBeVisible();
+    await expect(titre).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(fiche).toBeHidden();
+  } finally {
+    await app.close();
+  }
+});
+
+test('D-478 : fenêtre fermée avec le curseur dans un champ, la saisie est enregistrée', async () => {
+  test.setTimeout(120_000);
+  const s = sandbox();
+  const debut = await preparer(s);
+  const fiche = await ouvrirFiche(debut.page, 'Commander le matériel');
+  await fiche.locator('#item-title').click();
+  await debut.page.keyboard.press('End');
+  await debut.page.keyboard.type(' avant la fermeture');
+  const closed = debut.page.waitForEvent('close');
+  await debut.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
+  await closed;
+  await debut.app.close().catch(() => undefined);
+
+  const { app, page } = await launch(s);
+  try {
+    await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toBeVisible();
+    await expect.poll(async () => (await lu(page, debut.a1.id)).title).toBe('Commander le matériel avant la fermeture');
+    // Projet clôturé : la fiche se lit, aucun champ ne se modifie, aucun geste d'enregistrement ni d'annulation.
+    const { project } = await api<{ project: { id: string; rev: number } }>(page, 'projects.get', { id: debut.projet.id });
+    await api(page, 'projects.close', { id: project.id, rev: project.rev, kind: 'approved', comment: 'Clôture pour l’essai.' });
+    const avant = await lu(page, debut.a1.id);
+    await ouvrirActions(page);
+    await page.locator('.view-list').getByRole('button', { name: /Commander le matériel/ }).first().click();
+    const lecture = page.getByRole('dialog');
+    await expect(lecture).toContainText('Consultation seule.');
+    await expect(lecture.locator('#item-title')).toBeDisabled();
+    await expect(lecture.getByRole('button', { name: 'Annuler la dernière modification' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(lecture).toBeHidden();
+    expect((await lu(page, debut.a1.id)).rev).toBe(avant.rev);
+  } finally {
+    await app.close();
+  }
+});

@@ -15,6 +15,7 @@ import { hybride_1_2_0 } from '../../src/core/methods/library/hybride-1.2.0';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -42,7 +43,7 @@ async function verifierMots(page: Page, ligne: string, mots: { commande: string;
   await expect(dialog.getByLabel(mots.commande)).toHaveValue('6000');
   await expect(dialog.getByLabel(mots.paye)).toHaveValue('3000');
   for (const absent of mots.absents) await expect(dialog.getByLabel(absent)).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await fermerFiche(dialog);
   await expect(dialog).toBeHidden();
   // Création d'une ligne depuis l'onglet : mêmes mots.
   await page.getByRole('button', { name: '+ Ligne budgétaire' }).click();

@@ -12,6 +12,7 @@ import { ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 import { deplier } from './helpers/blocs-replies';
+import { fermerFiche } from './helpers/fiche';
 
 test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   test.setTimeout(420_000);
@@ -116,7 +117,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await expect(page.locator('.decision-history')).toContainText('Objectifs à reformuler');
   await page.locator('.check-failing').getByRole('button', { name: /Note d’objectifs/ }).click();
   await dialog().getByRole('button', { name: 'Validé' }).click();
-  await dialog().getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog());
   await page.getByRole('button', { name: 'Décider le jalon…' }).click();
   await dialog().getByRole('radio', { name: 'Validé', exact: true }).check();
   await dialog().getByRole('button', { name: 'Enregistrer la décision' }).click();
@@ -278,7 +279,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   for (const ref of ['A-1', 'A-2', 'A-3']) {
     await cloture.getByRole('button', { name: new RegExp(`^${ref} `) }).click();
     await dialog().getByRole('button', { name: 'Terminée', exact: true }).click();
-    await dialog().getByRole('button', { name: 'Annuler' }).click();
+    await fermerFiche(dialog());
     await expect(dialog()).toBeHidden();
   }
   await expect(cloture.locator('.check-ko')).toHaveCount(0);

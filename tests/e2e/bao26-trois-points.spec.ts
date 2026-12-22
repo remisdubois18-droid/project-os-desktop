@@ -15,6 +15,7 @@ import { isoToday, launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { attendreEnregistre, phraseFiche, quitterChamp } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -86,24 +87,22 @@ test('estimation à trois points : aide du Studio, publication, saisie 2-4-12 �
   await dialog.getByLabel('Optimiste').fill('5');
   await dialog.getByLabel('Probable').fill('4');
   await dialog.getByLabel('Pessimiste').fill('12');
-  await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await expect(dialog.getByLabel('Pessimiste')).toBeFocused(); // D-478 : le curseur ne quitte jamais le champ où la personne écrit.
+  await quitterChamp(dialog);
   await expect(dialog).toContainText(THREE_POINT_RULE_MESSAGES.optimisticLikely);
-  await expect(dialog.getByLabel('Probable')).toBeFocused(); // NOV-11 : après le refus, le curseur va au champ à corriger.
+  await expect(phraseFiche(dialog)).toHaveAttribute('data-save-state', 'blocked');
   await expect(dialog).not.toContainText(THREE_POINT_RULE_MESSAGES.likelyPessimistic);
   // Les deux ordres faux à la fois : les deux phrases.
   await dialog.getByLabel('Optimiste').fill('9');
   await dialog.getByLabel('Probable').fill('5');
   await dialog.getByLabel('Pessimiste').fill('1');
-  await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await quitterChamp(dialog);
   await expect(dialog).toContainText(THREE_POINT_RULE_MESSAGES.optimisticLikely);
-  await expect(dialog.getByLabel('Probable')).toBeFocused(); // NOV-11 : après le refus, le curseur va au champ à corriger.
   await expect(dialog).toContainText(THREE_POINT_RULE_MESSAGES.likelyPessimistic);
   await dialog.getByLabel('Probable').fill('4');
   await dialog.getByLabel('Pessimiste').fill('12');
   await dialog.getByLabel('Optimiste').fill('2');
-  await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-  await expect(page.locator('.toasts').getByText(/» enregistré \(/)).toBeVisible(); // NOV-19 : notification nommée par le titre
-  if (!(await dialog.isVisible())) await page.getByRole('button', { name: 'Recette' }).first().click();
+  await attendreEnregistre(dialog); // la fiche reste ouverte, valeurs calculées à jour
   await expect(dialog.locator('#item-f-charge_estimee')).toHaveText(/^5\s*calculé/);
   await expect(dialog.locator('#item-f-ecart_type')).toHaveText(/^1[.,]7\s*calculé/);
   await shot(page, 'bao26-02-trois-points-carte');

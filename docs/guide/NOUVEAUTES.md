@@ -441,6 +441,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   « Créer une action de traitement » et « Le risque s’est réalisé » sont aussi dans la fiche du risque.
 - Budget et marchés : chaque montant affiché, imprimé ou exporté porte ses deux décimales (« 2 000,00 € »), pour que les lignes
   affichées fassent toujours le total affiché.
+- Fiche d’un élément : tout s’enregistre seul, sans bouton « Enregistrer ». Une phrase en bas de la fiche dit « Enregistré à
+  14 h 32 » ou ce qui empêche d’enregistrer ; « Annuler la dernière modification » remet la valeur d’avant.
 
 ## 0.9.0
 
