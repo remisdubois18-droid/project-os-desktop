@@ -114,6 +114,16 @@ export function parseProjectFileHeader(input: Uint8Array | string, limits: Proje
 
 export type BodyResult = { ok: true; body: ProjectFileBody } | Refusal;
 
+/** Vrai si une ligne de table a le bon nombre de valeurs, toutes propres : texte borné, nombre sûr, ou rien. */
+export function isCleanRow(row: readonly unknown[], width: number): boolean {
+  if (row.length !== width) return false;
+  return row.every((v) => {
+    if (v === null) return true;
+    if (typeof v === 'string') return v.length <= PROJECT_FILE_LIMITS.stringChars && isCleanText(v);
+    return typeof v === 'number' && Number.isFinite(v) && (!Number.isInteger(v) || Number.isSafeInteger(v));
+  });
+}
+
 /** Juge un corps déjà décodé du JSON : structure stricte, bornes, valeurs scalaires propres. Toute faute est `hostile`. */
 export function parseProjectFileBody(value: unknown, limits: ProjectFileLimits = PROJECT_FILE_LIMITS): BodyResult {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return refuse('hostile');
@@ -133,17 +143,7 @@ export function parseProjectFileBody(value: unknown, limits: ProjectFileLimits =
     total += t.rows.length;
     if (total > limits.rowsTotal) return refuse('hostile');
     const width = t.columns.length;
-    for (const row of t.rows) {
-      if (row.length !== width) return refuse('hostile');
-      for (const v of row) {
-        if (v === null) continue;
-        if (typeof v === 'string') {
-          if (v.length > PROJECT_FILE_LIMITS.stringChars || !isCleanText(v)) return refuse('hostile');
-        } else if (typeof v === 'number') {
-          if (!Number.isFinite(v) || (Number.isInteger(v) && !Number.isSafeInteger(v))) return refuse('hostile');
-        } else return refuse('hostile');
-      }
-    }
+    for (const row of t.rows) if (!isCleanRow(row, width)) return refuse('hostile');
   }
   for (const f of data.files) if (!isCleanText(f.name) || !isCleanText(f.rowId) || (f.itemRef !== null && !isCleanText(f.itemRef))) return refuse('hostile');
   return { ok: true, body: data as ProjectFileBody };

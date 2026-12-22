@@ -438,6 +438,8 @@ const INTEGRATED: Record<string, string> = {
   'projectfolder.0003_minutes': '9aa18eb2317aedfee56542f173783d3a8dd9cff68c3225c290c1ddfd8be1e2fd',
   // D-485 : clé du dossier de chaque projet et empreintes de signature de l'espace ; tables créées vides, aucune lecture.
   'projectcopy.0001_keys': '14ee963e0c91e51524009a971ffc0d51b03f0dedbb5703ea3c583dac73021d05',
+  // D-485 : copies posées dans les dossiers de projet et état du dernier passage ; tables créées vides, aucune lecture.
+  'projectcopy.0002_copies': '00fe965c6f92e33734de4ca723afa996ac1e3ce8952313f21e197902ab5f3172',
 };
 
 /**

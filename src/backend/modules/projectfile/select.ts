@@ -153,7 +153,7 @@ export function orderByDependencies(names: readonly string[], schema: Schema): s
 /* ------------------------------------------------------------------ Requête de portée ----------------------- */
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
-const ident = (s: string): string => {
+export const ident = (s: string): string => {
   if (!IDENT.test(s)) throw new PosError('INTERNAL', 'Nom de table ou de colonne invalide dans une déclaration de portée.');
   return quoteIdent(s);
 };
@@ -300,7 +300,47 @@ function draftCarriesSpoken(db: Db, row: { meeting_id: unknown; sections: unknow
   }
 }
 
-export function collectProject(db: Db, modules: readonly BackendModule[], projectId: string): Collected {
+/** Table à reprendre : comment trouver ses lignes, et dans quel ordre. */
+export interface PlannedTable {
+  name: string;
+  /** Colonnes écrites dans le fichier. */
+  columns: string[];
+  /** Colonnes lues, à placer après `SELECT`. */
+  select: string;
+  /** À placer après `FROM`, paramètres dans `params`. */
+  from: string;
+  params: string[];
+  /** Colonnes de la clé primaire ; vide : `rowid`. */
+  key: string[];
+  /** Clé faite d'un seul entier : la table se lit par plages, sans tri. */
+  byRange: boolean;
+}
+
+export interface ProjectPlan {
+  tables: PlannedTable[];
+  classes: ReadonlyMap<string, TableClass>;
+  schema: Schema;
+  /** Décomptes de ce qui n'est pas repris (liens vers d'autres projets, tables exclues, données du poste), une fois toutes les lignes lues. */
+  leftOut(): Record<string, number>;
+  /** Ligne lue de la base, telle qu'elle s'écrit dans le fichier ; `null` : elle n'est pas reprise. */
+  values(table: PlannedTable, row: Record<string, unknown>): Value[] | null;
+}
+
+/** Un entier au-delà de ±2^53 est refusé par le port : le fichier ne sait pas le porter (aucune perte silencieuse). */
+export function readingRows<T>(table: string, read: () => T): T {
+  try {
+    return read();
+  } catch (e) {
+    if ((e as { code?: string }).code === 'ERR_OUT_OF_RANGE')
+      throw new PosError('VALIDATION', `Une valeur entière de ce projet dépasse ce qu’un fichier du projet peut porter (${table}) : le fichier n’a pas été fabriqué.`);
+    throw e;
+  }
+}
+
+export const orderOf = (table: PlannedTable): string => (table.key.length > 0 ? table.key.map((c) => `t.${ident(c)}`).join(', ') : 't.rowid');
+
+/** Tout ce qui se décide avant de lire les lignes : tables, colonnes, citations à remplacer, décompte de ce qui reste. */
+export function planProject(db: Db, modules: readonly BackendModule[], projectId: string): ProjectPlan {
   const schema = readSchema(db);
   const { classes, unclassified } = classifyTables(modules, schema);
   const notCarried: Record<string, number> = {};
@@ -314,105 +354,119 @@ export function collectProject(db: Db, modules: readonly BackendModule[], projec
   const refs = outgoingRefs(schema, classes);
   if (refs.unsupported.length > 0)
     throw new PosError('VALIDATION', `Cette version du logiciel ne sait pas reprendre la dépendance « ${refs.unsupported[0]} » : le fichier n’a pas été fabriqué.`, { reason: 'unclassified', table: refs.unsupported[0] });
-  const stationColumns = new Set(modules.flatMap((m) => (m.replication?.stationColumns ?? []).map((c) => `${c.table}.${c.column}`)));
-  const eventKinds = new Set(stationDataOf(modules).eventKinds);
-  const recordingProposals = recordingProposalIds(db);
-  const replacements = new Map<string, string>();
-  const rewrittenProposals = new Set<string>();
-  const tables: CollectedTable[] = [];
-  let eventIds: string[] = [];
-  let head: Collected['head'] = null;
 
+  const tables: PlannedTable[] = [];
   for (const name of orderByDependencies(carried, schema)) {
     const info: TableInfo = schema.get(name)!;
     const cls = classes.get(name) as Extract<TableClass, { kind: 'carried' }>;
     for (const c of info.columns) if (isBinaryType(c.type)) throw new PosError('VALIDATION', `Cette version du logiciel ne sait pas écrire la colonne « ${name}.${c.name} » (valeur binaire) : le fichier n’a pas été fabriqué.`);
-    const columns = info.columns.map((c) => c.name).filter((c) => !(name === 'events' && c === 'seq'));
     const q = scopeQuery(name, cls.scope, projectId, 'all');
     if (!q) continue;
-    const pk = primaryKeyOf(info);
-    const order = pk.length > 0 ? pk.map((c) => `t.${ident(c)}`).join(', ') : 't.rowid';
-    let raw: Record<string, unknown>[];
-    try {
-      raw = db.all<Record<string, unknown>>(`SELECT ${info.columns.map((c) => `t.${ident(c.name)} AS ${ident(c.name)}`).join(', ')} FROM ${q.from} ORDER BY ${order}`, ...q.params);
-    } catch (e) {
-      // Le port refuse un entier au-delà de ±2^53 : le fichier ne sait pas le porter (aucune perte silencieuse).
-      if ((e as { code?: string }).code === 'ERR_OUT_OF_RANGE')
-        throw new PosError('VALIDATION', `Une valeur entière de ce projet dépasse ce qu’un fichier du projet peut porter (${name}) : le fichier n’a pas été fabriqué.`);
-      throw e;
+    const key = primaryKeyOf(info);
+    tables.push({
+      name,
+      columns: info.columns.map((c) => c.name).filter((c) => !(name === 'events' && c === 'seq')),
+      select: info.columns.map((c) => `t.${ident(c.name)} AS ${ident(c.name)}`).join(', '),
+      from: q.from,
+      params: q.params,
+      key,
+      byRange: key.length === 1 && info.columns.find((c) => c.name === key[0])!.type.toUpperCase() === 'INTEGER',
+    });
+  }
+
+  const stationColumns = new Set(modules.flatMap((m) => (m.replication?.stationColumns ?? []).map((c) => `${c.table}.${c.column}`)));
+  const eventKinds = new Set(stationDataOf(modules).eventKinds);
+  // Citations d'enregistrement : connues avant la première ligne, les événements qui les répètent sont lus dans n'importe quel ordre.
+  const recordingProposals = recordingProposalIds(db);
+  const replacements = new Map<string, string>();
+  const quoted = new Set(recordingProposals);
+  const proposals = tables.find((t) => t.name === 'proposals');
+  if (proposals) {
+    for (const { id, excerpt } of db.all<{ id: string; excerpt: string }>(`SELECT t.id AS id, t.source_excerpt AS excerpt FROM ${proposals.from} AND t.source_excerpt IS NOT NULL ORDER BY ${orderOf(proposals)}`, ...proposals.params)) {
+      if (!recordingProposals.has(id) && !LEGACY_CITATION.test(excerpt)) continue;
+      const neutral = neutralExcerpt(excerpt);
+      if (neutral === excerpt) continue;
+      replacements.set(excerpt, neutral);
+      quoted.add(id);
     }
-    const rows: Value[][] = [];
-    for (const r of raw) {
-      if (name === 'events' && isStationHistory({ action: String(r.action), entity_kind: String(r.entity_kind) }, eventKinds)) continue;
-      if (name === 'meeting_minutes_drafts' && draftCarriesSpoken(db, r as { meeting_id: unknown; sections: unknown })) {
-        notCarried.meeting_minutes_drafts = (notCarried.meeting_minutes_drafts ?? 0) + 1;
-        continue;
+  }
+  const scrub = (text: unknown, unreadable: string | null): unknown => {
+    if (typeof text !== 'string') return text;
+    try {
+      return JSON.stringify(scrubJson(JSON.parse(text), replacements));
+    } catch {
+      return unreadable; // JSON illisible : une citation pourrait y rester, la valeur n'est pas reprise
+    }
+  };
+
+  return {
+    tables,
+    classes,
+    schema,
+    leftOut() {
+      const links = classes.get('links');
+      if (links?.kind === 'carried') {
+        const all = scopeQuery('links', links.scope, projectId, 'all')!;
+        const any = scopeQuery('links', links.scope, projectId, 'any')!;
+        const nAll = db.get<{ n: number }>(`SELECT count(*) AS n FROM ${all.from}`, ...all.params)!.n;
+        const nAny = db.get<{ n: number }>(`SELECT count(*) AS n FROM ${any.from}`, ...any.params)!.n;
+        if (nAny - nAll > 0) notCarried.links = nAny - nAll;
       }
-      if (name === 'proposals' && typeof r.source_excerpt === 'string' && (recordingProposals.has(String(r.id)) || LEGACY_CITATION.test(r.source_excerpt))) {
-        const neutral = neutralExcerpt(r.source_excerpt);
-        if (neutral !== r.source_excerpt) {
-          replacements.set(r.source_excerpt, neutral);
-          rewrittenProposals.add(String(r.id));
-          r.source_excerpt = neutral;
+      for (const [name, cls] of classes) {
+        if (cls.kind === 'excluded') {
+          const scope = scopedTables(modules).get(name)?.scope;
+          const q = scope ? scopeQuery(name, scope, projectId, 'all') : null;
+          if (!q) continue;
+          const n = db.get<{ n: number }>(`SELECT count(*) AS n FROM ${q.from}`, ...q.params)!.n;
+          if (n > 0) notCarried[name] = n;
+        } else if (cls.kind === 'station' && name !== RELAY_TABLE && schema.get(name)!.columns.some((c) => c.name === 'project_id')) {
+          const n = db.get<{ n: number }>(`SELECT count(*) AS n FROM ${quoteIdent(name)} WHERE project_id = ?`, projectId)!.n;
+          if (n > 0) notCarried[`station:${name}`] = n;
         }
       }
-      if (name === 'events') r.data = withoutForeignLink(r.data, projectId);
-      for (const c of columns) if (stationColumns.has(`${name}.${c}`)) r[c] = null;
-      rows.push(columns.map((c) => toValue(r[c], `${name}.${c}`)));
+      return notCarried;
+    },
+    values({ name, columns }, r) {
+      if (name === 'events') {
+        if (isStationHistory({ action: String(r.action), entity_kind: String(r.entity_kind) }, eventKinds)) return null;
+        r.data = withoutForeignLink(r.data, projectId);
+        if (quoted.has(String(r.entity_id))) {
+          r.changes = scrub(r.changes, '[]');
+          r.data = scrub(r.data, null);
+        }
+      }
+      if (name === 'meeting_minutes_drafts' && draftCarriesSpoken(db, r as { meeting_id: unknown; sections: unknown })) {
+        notCarried.meeting_minutes_drafts = (notCarried.meeting_minutes_drafts ?? 0) + 1;
+        return null;
+      }
+      if (name === 'proposals' && typeof r.source_excerpt === 'string' && quoted.has(String(r.id))) r.source_excerpt = replacements.get(r.source_excerpt) ?? r.source_excerpt;
+      return columns.map((c) => toValue(stationColumns.has(`${name}.${c}`) ? null : r[c], `${name}.${c}`));
+    },
+  };
+}
+
+export function collectProject(db: Db, modules: readonly BackendModule[], projectId: string): Collected {
+  const plan = planProject(db, modules, projectId);
+  const tables: CollectedTable[] = [];
+  let eventIds: string[] = [];
+  let head: Collected['head'] = null;
+  for (const t of plan.tables) {
+    const raw = readingRows(t.name, () => db.all<Record<string, unknown>>(`SELECT ${t.select} FROM ${t.from} ORDER BY ${orderOf(t)}`, ...t.params));
+    const rows: Value[][] = [];
+    for (const r of raw) {
+      const values = plan.values(t, r);
+      if (values) rows.push(values);
     }
-    tables.push({ name, columns, rows });
-    if (name === 'events') {
-      const idCol = columns.indexOf('id');
-      const atCol = columns.indexOf('at');
+    tables.push({ name: t.name, columns: t.columns, rows });
+    if (t.name === 'events') {
+      const idCol = t.columns.indexOf('id');
+      const atCol = t.columns.indexOf('at');
       eventIds = rows.map((r) => String(r[idCol]));
       const last = rows[rows.length - 1];
       head = last ? { eventId: String(last[idCol]), at: String(last[atCol]) } : null;
     }
   }
-
-  // Citations anciennes : aussi dans `changes` et `data` des événements des propositions d'origine enregistrement.
-  const ev = tables.find((t) => t.name === 'events');
-  if (ev && (rewrittenProposals.size > 0 || recordingProposals.size > 0)) {
-    const ci = ev.columns.indexOf('changes');
-    const di = ev.columns.indexOf('data');
-    const ei = ev.columns.indexOf('entity_id');
-    for (const row of ev.rows) {
-      const id = String(row[ei]);
-      if (!rewrittenProposals.has(id) && !recordingProposals.has(id)) continue;
-      for (const idx of [ci, di]) {
-        const text = row[idx];
-        if (typeof text !== 'string') continue;
-        try {
-          row[idx] = JSON.stringify(scrubJson(JSON.parse(text), replacements));
-        } catch {
-          row[idx] = idx === ci ? '[]' : null; // JSON illisible : une citation pourrait y rester, la valeur n'est pas reprise
-        }
-      }
-    }
-  }
-
-  // Ce qui n'est pas repris : liens vers d'autres projets, tables exclues, données du poste liées au projet.
-  const links = classes.get('links');
-  if (links?.kind === 'carried') {
-    const all = scopeQuery('links', links.scope, projectId, 'all')!;
-    const any = scopeQuery('links', links.scope, projectId, 'any')!;
-    const nAll = db.get<{ n: number }>(`SELECT count(*) AS n FROM ${all.from}`, ...all.params)!.n;
-    const nAny = db.get<{ n: number }>(`SELECT count(*) AS n FROM ${any.from}`, ...any.params)!.n;
-    if (nAny - nAll > 0) notCarried.links = nAny - nAll;
-  }
-  for (const [name, cls] of classes) {
-    if (cls.kind === 'excluded') {
-      const scope = scopedTables(modules).get(name)?.scope;
-      const q = scope ? scopeQuery(name, scope, projectId, 'all') : null;
-      if (!q) continue;
-      const n = db.get<{ n: number }>(`SELECT count(*) AS n FROM ${q.from}`, ...q.params)!.n;
-      if (n > 0) notCarried[name] = n;
-    } else if (cls.kind === 'station' && name !== RELAY_TABLE && schema.get(name)!.columns.some((c) => c.name === 'project_id')) {
-      const n = db.get<{ n: number }>(`SELECT count(*) AS n FROM ${quoteIdent(name)} WHERE project_id = ?`, projectId)!.n;
-      if (n > 0) notCarried[`station:${name}`] = n;
-    }
-  }
-  return { tables, notCarried, eventIds, head, classes, schema };
+  return { tables, notCarried: plan.leftOut(), eventIds, head, classes: plan.classes, schema: plan.schema };
 }
 
 /** « 312 000 lignes, 250 000 au plus. » */

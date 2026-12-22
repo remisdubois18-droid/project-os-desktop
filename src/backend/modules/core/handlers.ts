@@ -40,13 +40,14 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'workspace.current': () => ctx.app.currentInfo(),
     'workspace.recent': () => ctx.app.recent(),
     'workspace.suggestDirectory': (p) => ctx.app.suggestDirectory(p.name),
-    'workspace.create': (p) => {
+    'workspace.create': async (p) => {
       // SAP-07 (audit du 21/12/2026) : dans l'application de bureau, un nouvel espace a toujours un mot de passe — l'écran
       // l'exige, le pont aussi ; sans lui la clé ne serait gardée que sur ce poste. Les bancs d'essai hors bureau gardent
       // la création sans mot de passe (espace antérieur au chiffrement simulé).
       if (p.password === undefined && ctx.app.opts.desktop) {
         throw new PosError('VALIDATION', 'Un nouvel espace a toujours un mot de passe : il sert à le rouvrir sur un autre poste et protège ses données. Choisissez-en un.', { field: 'password' });
       }
+      await ctx.app.settleModules();
       return ctx.app.createWorkspace(p.directory, p.name, p.password, p.rememberOnStation === true);
     },
     'workspace.open': (p) =>
@@ -75,7 +76,10 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'workspace.recoverySetPassword': (p) => ctx.app.setPasswordAfterRecovery(p.password),
     'workspace.lockSettings': () => ctx.app.lockSettings(),
     'workspace.setLockAfter': (p) => ctx.app.setLockAfter(p.minutes),
-    'workspace.close': () => ctx.app.closeWorkspace(),
+    'workspace.close': async () => {
+      await ctx.app.settleModules();
+      return ctx.app.closeWorkspace();
+    },
     'workspace.cancelOpening': () => ctx.app.cancelOpening(),
     'workspace.forgetRecent': (p) => ctx.app.forgetRecent(p.directory),
     'workspace.rename': (p) => ctx.app.renameWorkspace(p.name),

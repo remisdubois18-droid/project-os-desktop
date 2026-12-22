@@ -26,9 +26,10 @@ import { MemorySecretStore, scopedSecrets, type SecretStore } from './secrets';
 /**
  * Exceptions nominatives à l'isolement des secrets par module (revue NOUVEAU-KLMN-10). SM-35 (ADR-0030, Demande D1 de la fiche, à ratifier
  * par ORCH) : le module du Studio signe un fichier de méthode avec **la même clé du poste** que le fichier de projet, qui vit sous
- * `projectfile/…` : cette seule clé lui est ouverte, par les fonctions de F1B (`ensureOwnSigner`), sans second mécanisme.
+ * `projectfile/…` : cette seule clé lui est ouverte, par les fonctions de F1B (`ensureOwnSigner`), sans second mécanisme. De même pour la
+ * copie d'un projet déposée dans son dossier (`projectcopy`, D-485).
  */
-export const SHARED_SECRET_KEYS: Readonly<Record<string, readonly string[]>> = { studio: ['projectfile/signing-key'] };
+export const SHARED_SECRET_KEYS: Readonly<Record<string, readonly string[]>> = { studio: ['projectfile/signing-key'], projectcopy: ['projectfile/signing-key'] };
 import { createVaultHandlers, type VaultManager } from './vault';
 import { MicrophoneGate, scopedMediaGate } from './media-gate';
 import { LOCK_CALM_WAIT_MS, lockedError, type LockOutcome, type LockReadiness, type LockReason } from './workspace-lock';
@@ -141,6 +142,7 @@ export class BackendApp {
   readonly microphone = new MicrophoneGate();
   readonly modules: BackendModule[];
   private readonly manager: WorkspaceManager;
+  private readonly contexts: ReadonlyMap<BackendModule, ModuleContext>;
   private session: WorkspaceSession | null = null;
   private unsubscribeSession: (() => void) | null = null;
   private readonly changeListeners = new Set<(n: ChangeNotice[]) => void>();
@@ -202,7 +204,7 @@ export class BackendApp {
       verifiedFiles: new VerifiedFiles(join(opts.settingsDir, VERIFIED_FILES_FILE)),
       ...(opts.clock ? { clock: opts.clock } : {}),
     });
-    const contexts = new Map<BackendModule, ModuleContext>(
+    const contexts = (this.contexts = new Map<BackendModule, ModuleContext>(
       this.modules.map((m) => [
         m,
         {
@@ -214,7 +216,7 @@ export class BackendApp {
           print: scopedPrintPort(printer ?? null, m.id),
         },
       ]),
-    );
+    ));
     // Coffre du poste (CH-87) : ses opérations appartiennent à l'application, pas à un module ; elles
     // ne rendent que l'état du coffre (aucune valeur de secret ne traverse l'API).
     this.dispatcher.register({
@@ -461,8 +463,16 @@ export class BackendApp {
         session.record({ projectId: null, entityKind: 'workspace', entityId: session.info.id, action: e.action, ...(e.data ? { data: e.data } : {}) }),
       );
     }
+    for (const m of this.modules) m.onWorkspaceReady?.(session, this.contexts.get(m)!);
     for (const l of this.workspaceListeners) l(info);
     return info;
+  }
+
+  /** Avant une fermeture voulue : laisse les modules finir ce qui a besoin de l'espace ouvert (`beforeClose`), quelques secondes au plus. */
+  async settleModules(hurry = false): Promise<void> {
+    const session = this.session;
+    if (!session || session.isClosed) return;
+    await Promise.all(this.modules.map((m) => m.beforeClose?.(session, hurry).catch(() => undefined)));
   }
 
   private detach(): void {
@@ -807,6 +817,7 @@ export class BackendApp {
     const attempts = this.attemptsKeyOf(target);
     const proves = opts.password !== undefined || opts.recovery !== undefined;
     if (proves) this.requirePasswordAttemptAllowed(attempts, target, 'WORKSPACE_KEY_NEEDED');
+    if (this.session) await this.settleModules();
     this.closeWorkspace();
     this.forgetReopenError();
     let settle!: () => void;
@@ -946,14 +957,14 @@ export class BackendApp {
   async lockWorkspace(reason: LockReason, waitMs = LOCK_CALM_WAIT_MS): Promise<LockOutcome> {
     const session = this.session;
     if (!session || !this.asksPassword()) return 'none';
+    // Avant les contrôles : une fois faits, plus rien ne doit attendre jusqu'à la fermeture.
+    if (!this.lockBusy()) await this.settleModules(true);
     for (const end = Date.now() + waitMs; ; await new Promise((resolve) => setTimeout(resolve, 50))) {
       const backup = await this.backupRunning();
       if (this.session !== session) return 'none';
       if (!backup && !this.lockBusy()) break;
       if (Date.now() >= end) return 'busy';
     }
-    // « Avant de fermer » : seul point d'appel pour ce qui devra se faire avant un verrouillage (étude n° 167, rien à y faire
-    // aujourd'hui). Une étape qui attend devra refaire les contrôles ci-dessus : plus rien ne doit attendre jusqu'à la fermeture.
     const info = { ...session.info };
     const { sheet } = this.recovery.status();
     try {
@@ -1066,6 +1077,7 @@ export class BackendApp {
       o.controller.abort();
       await o.settled;
     }
+    await this.settleModules();
     try {
       this.detach();
     } finally {
