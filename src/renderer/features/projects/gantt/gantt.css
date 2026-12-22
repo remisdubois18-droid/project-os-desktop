@@ -43,15 +43,15 @@
   --wx-gantt-task-border-color: var(--primary);
   --wx-gantt-task-border: 1px solid var(--primary);
   --wx-gantt-task-font-color: var(--on-accent);
-  --wx-gantt-task-critical-color: var(--danger);
-  --wx-gantt-task-critical-fill-color: var(--danger);
-  --wx-gantt-critical-color: var(--danger);
+  --wx-gantt-task-critical-color: var(--primary);
+  --wx-gantt-task-critical-fill-color: var(--primary);
+  --wx-gantt-critical-color: var(--text);
   --wx-gantt-milestone-color: var(--warning-accent);
   --wx-gantt-milestone-border-radius: 2px;
   --wx-gantt-link-color: var(--text-2);
   --wx-gantt-link-color-hovered: var(--primary);
-  --wx-gantt-link-critical-color: var(--danger);
-  --wx-gantt-link-critical-color-hovered: var(--danger);
+  --wx-gantt-link-critical-color: var(--text);
+  --wx-gantt-link-critical-color-hovered: var(--text);
   --wx-gantt-link-marker-background: var(--surface);
   --wx-gantt-link-marker-color: var(--primary);
   --wx-gantt-select-color: var(--primary-soft);
@@ -92,7 +92,8 @@
   background-color: color-mix(in srgb, var(--primary) 14%, transparent);
   box-shadow: inset 2px 0 0 var(--primary);
 }
-/* Contenu des barres (`taskTemplate`) : texte lisible, élément critique marqué par un bord épais et « ! » (pas seulement la couleur). */
+/* Contenu des barres (`taskTemplate`) : texte lisible, élément critique marqué par un contour épais et « ! » ; le rouge
+   reste au retard et au blocage (DSA-13). */
 .pos-gantt .pos-gantt-bar {
   display: block;
   overflow: hidden;
@@ -104,9 +105,9 @@
   line-height: 24px;
 }
 .pos-gantt .wx-bar:has(.pos-gantt-bar.is-critical) {
-  outline: 3px solid var(--danger);
+  outline: 3px solid var(--text);
   outline-offset: 1px;
-  background: var(--danger);
+  background: var(--primary);
 }
 .pos-gantt .wx-bar:has(.pos-gantt-bar.is-cancelled) {
   background: var(--timeline-cancelled);
@@ -146,7 +147,7 @@
 }
 .gantt-table tr.is-critical th,
 .gantt-table tr.is-critical td {
-  border-left: 3px solid var(--danger);
+  border-left: 3px solid var(--text);
 }
 .gantt-preds {
   margin: 0;
