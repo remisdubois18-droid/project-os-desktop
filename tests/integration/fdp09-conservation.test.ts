@@ -3,7 +3,7 @@
  * rien sans réglage ; annoncer seulement ; effacement à l'échéance ; projet rouvert, gelé, prêté ; durée raccourcie ; copie restaurée ;
  * effacement interrompu au milieu ; Journal encore vérifiable ; copie de sécurité obligatoire ; fiches des personnes plus citées.
  */
-import { cpSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -297,7 +297,9 @@ describe('effacement à l’échéance', () => {
     await app.call('workspace.open', { directory: dir });
     expect(await view(p.id)).toMatchObject({ eraseOn: '2025-03-12' });
     await app.call('workspace.close');
-    cpSync(saved, dir, { recursive: true });
+    // Dossier remplacé en entier : recopier par-dessus échouerait hors compte administrateur (pièces en lecture seule).
+    renameSync(dir, `${dir}-remplace`);
+    renameSync(saved, dir);
     at('2025-03-20');
     await app.call('workspace.open', { directory: dir });
     expect(await runRetentionTick(app)).toBe('idle');
