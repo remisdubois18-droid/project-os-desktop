@@ -18,7 +18,8 @@ const all = [
   texts.copyLine({ ...base, running: true }, date),
   texts.LATE,
   ...texts.othersLines({ ...base, others: [other as never] }, date),
-  texts.lostLine('HIER'),
+  texts.lostLine('HIER', true),
+  texts.lostLine('HIER', false),
   ...Object.values(texts.OPENER_PROBLEMS).flatMap((p) => [p.line, p.label]),
   ...texts.ADOPT_LINES,
   texts.SET_ASIDE,
@@ -45,6 +46,10 @@ describe('textes de la copie du projet', () => {
     const folder = (cause: string, message: string) => texts.copyLine({ ...base, status: 'waiting', waiting: { cause, message, since: 'HIER' } } as unknown as ProjectCopyState, date);
     expect(folder('gone', 'Ce que dit déjà la carte.')).toBe('En attente. La copie se fera quand le dossier sera de nouveau joignable. Dernière copie : HIER.');
     expect(folder('full', 'Disque plein.')).toBe('En attente. Disque plein. Dernière copie : HIER.');
+    // Le fichier qui rouvre les copies a son propre avis ; toute autre raison reste dite à côté.
+    const damaged = (cause: string) => texts.copyLine({ ...waits.find((c) => c.waiting!.cause === cause)!, keyRefusal: 'damaged' }, date);
+    expect(damaged('key')).toBe('En attente. Dernière copie : HIER.');
+    expect(damaged('tooBig')).toContain(PROJECT_COPY_WAITS.tooBig);
     expect(texts.copyLine({ ...waits[0]!, copyAt: null }, date)).toContain('Aucune copie n’a encore été faite.');
   });
 

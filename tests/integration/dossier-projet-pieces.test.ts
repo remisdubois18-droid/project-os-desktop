@@ -303,8 +303,9 @@ describe('pièces jointes', () => {
 
   it('Espace de travail fermé pendant l’ajout : la copie est retirée à l’ouverture suivante', async () => {
     await move();
-    COPY_HOOKS.step = async (step) => {
-      if (step === 'verify') await app.call('workspace.close', {});
+    // La fermeture pose aussi la copie du projet, qui passe par la même étape : seule la pièce ferme l'Espace de travail.
+    COPY_HOOKS.step = async (step, path) => {
+      if (step === 'verify' && path.includes('Pièces jointes')) await app.call('workspace.close', {});
     };
     await expect(addToCard('plan.txt', 'plan')).rejects.toMatchObject({ code: 'WORKSPACE_NOT_OPEN' });
     delete COPY_HOOKS.step;

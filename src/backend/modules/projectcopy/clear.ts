@@ -39,7 +39,7 @@ async function namesOf(dir: AppDir): Promise<string[]> {
 }
 
 /** Fichiers du projet `projectId`, quel que soit le poste qui les a posés. Une copie illisible au nom exact est la sienne : la fiche du dossier le dit. */
-async function ownedBy(dir: AppDir, name: string, { project_id: projectId, folder_id: folderId }: StoreTarget): Promise<boolean> {
+export async function ownedBy(dir: AppDir, name: string, { project_id: projectId, folder_id: folderId }: StoreTarget): Promise<boolean> {
   if (name === PROJECT_HOLDER_FILE || isSetAsideKey(name, folderId)) return true;
   if (parseProjectCopyName(name)) {
     const of = await projectOfCopy(dir, name);
@@ -96,7 +96,8 @@ export async function withdraw(s: WorkspaceSession, access: FolderAccess, keys: 
     if (holder !== null && rows.some((r) => r.id === holder.folderId && r.own_tag === holder.stationTag)) await drop(dir, PROJECT_HOLDER_FILE, null);
     if (left.length > 0) return;
     others = (await namesOf(dir)).filter((name) => !name.endsWith(TEMP_SUFFIX)).length;
-    // Des fichiers de ce projet y restent : le dossier reste connu, pour qu'un effacement définitif y passe aussi.
+    // Des fichiers de ce projet y restent : le dossier reste connu. Sans sa fiche, un effacement définitif n'y passera pas et le dira ; avec un
+    // nouveau rattachement, si.
     if (kept.size === 0) await access.write(() => ids.forEach((id) => s.db.run('DELETE FROM project_copy_folders WHERE folder_id = ?', id)));
   });
   if ('waiting' in looked) left.push(PROJECT_FOLDER_DIRS.app);

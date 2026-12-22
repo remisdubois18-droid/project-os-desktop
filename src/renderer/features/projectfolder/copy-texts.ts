@@ -28,7 +28,8 @@ export function copyLine(c: ProjectCopyState, date: (iso: string) => string): st
   const last = c.copyAt === null ? 'Aucune copie n’a encore été faite.' : `Dernière copie : ${date(c.copyAt)}.`;
   if (c.status === 'upToDate') return `Copie du projet à jour, faite le ${date(c.copyAt!)}.`;
   if (c.status === 'behind') return `${last} Vos changements depuis seront copiés bientôt.`;
-  if (c.status === 'waiting') return `En attente. ${c.keyRefusal === null ? `${waitLine(c.waiting!)} ` : ''}${last}`;
+  // L'avis sur le fichier de clé est montré juste dessous : ne pas le dire deux fois.
+  if (c.status === 'waiting') return `En attente. ${c.keyRefusal === null || c.waiting!.cause !== 'key' ? `${waitLine(c.waiting!)} ` : ''}${last}`;
   return 'Aucune copie du projet n’est encore dans ce dossier. La première se fera bientôt.';
 }
 
@@ -42,7 +43,7 @@ export function othersLines(c: ProjectCopyState, date: (iso: string) => string):
   ];
 }
 
-export const lostLine = (at: string): string => `Le ${at}, la dernière copie n’était plus dans le dossier, ou avait été modifiée. Une nouvelle la remplace.`;
+export const lostLine = (at: string, replaced: boolean): string => `Le ${at}, la dernière copie n’était plus dans le dossier, ou avait été modifiée.${replaced ? ' Une nouvelle la remplace.' : ''}`;
 
 /** Fichier du dossier qui sert à rouvrir les copies, quand ce n'est pas le bon : ce qui se passe, et le geste proposé. */
 export const OPENER_PROBLEMS: Record<ProjectKeyRefusal, { line: string; action: 'adoptKey' | 'restoreKey' | null; label: string }> = {

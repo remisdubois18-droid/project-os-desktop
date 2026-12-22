@@ -48,7 +48,7 @@ function createProjectcopyHandlers(ctx: ModuleContext): Handlers<keyof Projectco
       copies().leave(p.projectId);
       return null;
     },
-    'projectcopy.acknowledge': (p) => copies().acknowledge(p.projectId),
+    'projectcopy.acknowledge': (p) => copies().acknowledge(p.projectId, p.what),
     'projectcopy.adoptKey': (p) => copies().adoptKey(p.projectId),
     'projectcopy.restoreKey': (p) => copies().restoreKey(p.projectId),
     'projectcopy.clearFormer': (p) => copies().clearFormer(p.projectId),
@@ -72,10 +72,6 @@ export const projectcopyModule: BackendModule = {
   },
   onWorkspaceReady: (session, ctx) => projectCopiesOf(session, ctx).start(),
   beforeClose: async (session, hurry) => live.get(session)?.settle(hurry ? COPY_TIMES.lockMs : COPY_TIMES.closeMs),
-  purgeItemData: (session, { projectId }) => {
-    session.db.run('UPDATE project_copy_folders SET forget = 1 WHERE of_project = ?', projectId);
-    return {};
-  },
   /**
    * Projet effacé : son dossier d'aujourd'hui est nettoyé avec sa fiche (`clearCopies`). Ici, ses anciens dossiers, quittés sans être
    * rangés (dossier perdu, puis repris ailleurs) : clés et copies y seront retirées aussi, dès qu'ils répondent.
