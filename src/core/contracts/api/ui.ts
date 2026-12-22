@@ -38,10 +38,27 @@ export interface UnsavedCopy {
   /** Écran où la saisie était en cours, en clair (« Projet X »). */
   place: string;
   route: Record<string, string> | null;
+  /** Fiche où la saisie était en cours ; `null` : page sans fiche, ou saisie gardée avant V-13. */
+  about: UnsavedAbout | null;
   fields: UnsavedField[];
   at: string;
   /** Faux : gardée par une version qui ne notait pas l'auteur (avant V-08) ; elle est montrée à tous plutôt que perdue. */
   authorKnown: boolean;
+}
+
+/** Fiche où la personne écrivait (V-13). `method` : brouillon de méthode, `id` = `clé@version` ; les autres : identifiant de l'élément. */
+export interface UnsavedAboutRef {
+  kind: 'item' | 'meeting' | 'document' | 'method';
+  id: string;
+}
+/** La même fiche, relue au moment de proposer la saisie. */
+export interface UnsavedAbout extends UnsavedAboutRef {
+  /** `trashed` : supprimée depuis, encore dans la corbeille ; `gone` : introuvable (effacée pour de bon, brouillon archivé). */
+  state: 'present' | 'trashed' | 'gone';
+  /** Référence d'un élément, version d'un brouillon ; `null` si introuvable. */
+  ref: string | null;
+  title: string | null;
+  projectId: string | null;
 }
 
 /** Saisie qui attend ailleurs (V-08) : une autre personne, ou la même sur un autre poste. Son contenu n'est jamais rendu ici. */
@@ -78,6 +95,7 @@ export const uiParams = {
     place: z.string().trim().min(1).max(UNSAVED_LABEL_MAX),
     route: unsavedRouteSchema.nullable(),
     projectId: idSchema.nullable(),
+    about: z.strictObject({ kind: z.enum(['item', 'meeting', 'document', 'method']), id: z.string().min(1).max(200) }).nullable().optional(),
     fields: z.array(z.strictObject({ label: z.string().max(UNSAVED_LABEL_MAX), value: z.string().max(UNSAVED_VALUE_MAX).nullable() })).min(1).max(UNSAVED_FIELDS_MAX),
   }),
   /** Saisies mises à l'abri par la personne de ce poste, sur ce poste, et pas encore écartées ; la plus récente en premier (V-08). */

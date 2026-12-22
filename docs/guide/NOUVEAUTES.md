@@ -466,6 +466,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   Un message le dit.
 - **Un texte non enregistré reste à la personne qui l’a écrit.** Quand l’espace se verrouille, il n’est proposé qu’à elle, sur son
   poste. Une autre personne qui ouvre l’espace lit seulement qu’un texte attend, et de qui. Rien n’est perdu.
+- **« Saisie retrouvée » dit où vous écriviez.** L’encadré donne la référence et le titre de l’élément, de la réunion, du document ou
+  du brouillon de méthode. **Ouvrir la page** mène à sa fiche. S’il a été supprimé depuis, l’encadré le dit et le texte reste à copier.
 
 ## 0.9.0
 

@@ -1,18 +1,26 @@
 /** Saisies retrouvées après un verrouillage, et message d'un verrouillage qui n'a pas pu se faire (FDP-04, D-465). */
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { UnsavedCopy, UnsavedWaiting } from '../../../core/contracts/api/ui';
+import type { UnsavedAbout, UnsavedCopy, UnsavedWaiting } from '../../../core/contracts/api/ui';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
+import { afterLeaveGuards } from '../../components/leave-guard';
 import { useToast } from '../../components/toast';
 import { installTypingShelter, lockNotice, onCopyLeft, type TypingPlace } from '../../components/typing-shelter';
 import { Button } from '../../components/ui';
+import { requestDocument } from '../../shell/menu/document-request';
+import { requestMeeting } from '../../shell/menu/meeting-request';
 import { NavigationContext, type Route } from '../../shell/navigation';
 import './locking.css';
 
-/** Écran affiché : son titre de fenêtre (« Écran — Espace — Project OS ») et sa route, réduite à ses mots. */
+/**
+ * Écran affiché : son titre de fenêtre (« Écran — Espace — Project OS ») et sa route, réduite à ses mots. Une fiche ou un repère ouverts par
+ * un lien n'en font pas partie : la fiche où l'on écrit est notée à part (V-13). L'onglet du projet est celui montré, pas celui du lien.
+ */
 function placeOf(route: Route | undefined): TypingPlace {
-  const words = Object.entries(route ?? {}).filter((x): x is [string, string] => typeof x[1] === 'string' && x[1].length <= 200);
+  const tab = route?.kind === 'project' ? document.querySelector<HTMLElement>('[data-project-panel]')?.dataset.projectPanel : undefined;
+  const screen = { ...route, itemId: undefined, returnTo: undefined, anchor: undefined, ...(tab ? { tab } : {}) };
+  const words = Object.entries(screen).filter((x): x is [string, string] => typeof x[1] === 'string' && x[1].length <= 200);
   return {
     name: (document.title.split(' — ')[0] || 'Project OS').slice(0, 300),
     route: route ? Object.fromEntries(words) : null,
@@ -24,6 +32,39 @@ const moment = (iso: string): string => new Date(iso).toLocaleString('fr-FR', { 
 
 const asText = (c: UnsavedCopy): string => c.fields.map((f) => `${f.label}\n${f.value ?? '(non gardé : à retaper)'}`).join('\n\n');
 
+/** Numéro d'ouverture : une même page demandée deux fois est rouverte à chaque fois. */
+let openings = 0;
+
+/** Écran de la fiche où la saisie était en cours ; sans fiche, ou si elle n'existe plus, l'écran d'où elle vient. */
+function openingScreen(copy: UnsavedCopy): Route | null {
+  const a = copy.about;
+  if (!a || a.state === 'gone') return copy.route as Route | null;
+  if (a.kind === 'method') return { kind: 'section', key: 'studio', anchor: a.id };
+  if (a.projectId === null) return copy.route as Route | null;
+  // Supprimé : sa fiche s'ouvre en lecture, avec « Restaurer » ; les listes de réunions et de documents ne le montrent plus.
+  if (a.kind === 'item' || a.state === 'trashed') return { kind: 'project', projectId: a.projectId, itemId: a.id };
+  return { kind: 'project', projectId: a.projectId, tab: a.kind === 'meeting' ? 'tab:meetings' : 'tab:documents' };
+}
+
+/** Dépose la demande de la réunion ou du document, que l'onglet prend à son ouverture, et rend l'écran où aller. */
+function openingOf(copy: UnsavedCopy): Route | null {
+  const route = openingScreen(copy);
+  const a = copy.about;
+  if (route?.kind !== 'project' || route.itemId || !a || a.state !== 'present' || a.projectId === null) return route;
+  if (a.kind === 'meeting') requestMeeting(a.projectId, a.id);
+  if (a.kind === 'document') requestDocument(a.projectId, a.id, '');
+  return { ...route, anchor: `saisie-retrouvee-${++openings}` };
+}
+
+const nameOf = (a: UnsavedAbout | null): string | null => (a?.title ? (a.kind === 'method' ? `${a.title} v${a.ref}` : `${a.ref} ${a.title}`) : null);
+
+const REMOVED: Record<UnsavedAbout['kind'], string> = {
+  item: 'Cet élément a été supprimé depuis.',
+  meeting: 'Cette réunion a été supprimée depuis.',
+  document: 'Ce document a été supprimé depuis.',
+  method: 'Ce brouillon de méthode n’existe plus.',
+};
+
 function Recovered({ copy, onGone }: { copy: UnsavedCopy; onGone: () => void }) {
   const nav = useContext(NavigationContext);
   const toast = useToast();
@@ -33,6 +74,17 @@ function Recovered({ copy, onGone }: { copy: UnsavedCopy; onGone: () => void }) 
       () => toast.success('Copié : collez-le dans la page.'),
       () => toast.error('Copie impossible', ['Sélectionnez le texte ci-dessus et copiez-le avec Ctrl + C.']),
     );
+  const name = nameOf(copy.about);
+  const open = () => {
+    const go = () => {
+      const route = openingOf(copy);
+      if (route) nav?.navigate(route);
+    };
+    // Autre onglet du projet affiché : personne d'autre ne demande avant de quitter une saisie. Une fiche et un autre écran le font eux-mêmes.
+    const target = openingScreen(copy);
+    if (target?.kind === 'project' && !target.itemId && nav?.route.kind === 'project' && nav.route.projectId === target.projectId) afterLeaveGuards(go);
+    else go();
+  };
   const discard = async () => {
     if (!(await askConfirm({ title: 'Supprimer cette saisie ?', message: 'Le texte retrouvé sera effacé pour de bon. Vérifiez que vous l’avez repris.', confirmLabel: 'Supprimer', cancelLabel: 'Garder' }))) return;
     setBusy(true);
@@ -42,9 +94,12 @@ function Recovered({ copy, onGone }: { copy: UnsavedCopy; onGone: () => void }) 
       .finally(() => setBusy(false));
   };
   return (
-    <section className="banner banner-info unsaved-copy" aria-label={`Saisie retrouvée, ${copy.place}`} data-unsaved-copy>
+    <section className="banner banner-info unsaved-copy" aria-label={`Saisie retrouvée, ${name ?? copy.place}`} data-unsaved-copy>
       <p>
-        <strong>Saisie retrouvée : « {copy.place} ».</strong>{' '}
+        <strong>
+          Saisie retrouvée : « {name ?? copy.place} »{name && copy.place !== copy.about?.title && copy.about?.kind !== 'method' ? ` (${copy.place})` : ''}.
+        </strong>{' '}
+        {copy.about && copy.about.state !== 'present' && `${REMOVED[copy.about.kind]} Vous pouvez encore copier votre texte. `}
         {copy.authorKnown
           ? `Vous étiez en train d’écrire quand l’espace s’est verrouillé, le ${moment(copy.at)}. Rien n’a été enregistré à votre place : recopiez ce que vous voulez garder.`
           : `Quelqu’un était en train d’écrire quand l’espace s’est verrouillé, le ${moment(copy.at)}. La version d’alors ne notait pas qui : si ce texte n’est pas à vous, laissez-le.`}
@@ -73,7 +128,7 @@ function Recovered({ copy, onGone }: { copy: UnsavedCopy; onGone: () => void }) 
       </details>
       <p className="unsaved-copy-actions">
         {copy.route && nav && (
-          <Button size="sm" onClick={() => nav.navigate(copy.route as unknown as Route)}>
+          <Button size="sm" onClick={open}>
             Ouvrir la page
           </Button>
         )}
