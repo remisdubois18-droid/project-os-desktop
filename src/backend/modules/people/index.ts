@@ -14,10 +14,12 @@ import { plural } from '../../../core/domain/text';
 import { PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
 import { PEOPLE_REGISTRY_SERVICE, type PeopleRegistry } from '../../../core/people/fields';
 import { isPersonTracesHtml, personTracesHtml, type PersonTraces } from '../../../core/people/everything';
+import { PEOPLE_FICHES_PORT, type PeopleFichesPort } from '../../../core/people/port';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { gatherPerson } from './everything';
+import { peopleFiches } from './fiches';
 import { peopleMigrations } from './migrations';
 import { readPeople, readPeopleDirectory } from './read';
 import { PeopleService } from './service';
@@ -101,6 +103,8 @@ export const peopleModule: BackendModule = {
       directory: () => readPeopleDirectory(s.db),
       register: (names) => s.service('people', (x) => new PeopleService(x)).register(names),
     }));
+    // D-469 : fiches qui ne sont plus citées après l'effacement d'un projet à l'échéance.
+    session.service<PeopleFichesPort>(PEOPLE_FICHES_PORT, peopleFiches);
   },
   replication: { stationTables: ['people', 'people_aliases', 'people_distinct'], uncapturedMethods: ['people.*'] },
 };
