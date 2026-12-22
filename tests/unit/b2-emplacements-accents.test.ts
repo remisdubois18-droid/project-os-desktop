@@ -111,7 +111,7 @@ describe('contrat : slotName', () => {
 
 describe('une seule écriture de la grammaire', () => {
   it('plus aucune expression « A-Za-z » de nom d’emplacement hors des connecteurs', () => {
-    for (const f of ['src/core/documents/wordml.ts', 'src/core/spreadsheets/ods.ts', 'src/core/contracts/api/documents.ts']) {
+    for (const f of ['src/core/documents/wordml-slots.ts', 'src/core/documents/wordml-render.ts', 'src/core/spreadsheets/ods.ts', 'src/core/contracts/api/documents.ts']) {
       expect(readFileSync(f, 'utf8'), f).not.toMatch(/A-Za-z\]\[A-Za-z0-9_/);
     }
   });
