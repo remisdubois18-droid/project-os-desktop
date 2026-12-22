@@ -92,7 +92,7 @@ test('changer de version avec des éléments restés derrière : liste, choix un
   await page.setViewportSize({ width: 1366, height: 768 });
 
   // E16 : les éléments restés derrière le projet, à trancher un par un.
-  await page.getByRole('button', { name: `Examiner la migration vers ${draft.version}` }).click();
+  await page.getByRole('button', { name: `Examiner le passage à la version ${draft.version}` }).click();
   await expect(dialog).toContainText('Éléments nouveaux restés derrière le projet');
   await expect(dialog).toContainText('1 étape ajoutée avant l’étape en cours : Étude');
   await expect(dialog).toContainText('Charte du projet');
@@ -100,7 +100,7 @@ test('changer de version avec des éléments restés derrière : liste, choix un
   await expect(dialog).toContainText('Ce qui change pour ce projet');
   await expect(dialog).toContainText('Le document « Charte du projet » devient obligatoire pour ce projet.');
   await expect(dialog).toContainText(`L’état d’avant est gardé : tant que rien d’autre n’est fait dans le projet, vous pourrez revenir à la version 1.0.0.`);
-  const migrer = dialog.getByRole('button', { name: `Migrer vers la version ${draft.version}` });
+  const migrer = dialog.getByRole('button', { name: `Passer à la version ${draft.version}` });
   await expect(migrer).toBeDisabled(); // aucun élément tranché : le changement n’est pas proposé
   await sansDefilementHorizontal(page);
 

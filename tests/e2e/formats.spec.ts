@@ -50,7 +50,8 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   await page.getByRole('button', { name: 'Importer un modèle…' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByLabel(/^Fichier modèle/)).toBeVisible();
-  await expect(dialog.getByText('Fichier modèle (.docx, .dotx, .odt, .ott, .ods, .ots, .xlsx, .xltx, .odp, .otp, .pptx, .potx, .ppsx, .docm, .dotm, .xlsm, .xltm, .pptm, .potm, .fodt, .fods, .fodp, .rtf, .doc, .dot, .xls, .xlt, .xlsb, .ppt, .pot, .pps)')).toBeVisible();
+  // STU-22 (audit du 21/12/2026) : le nom du champ dit la sorte de fichier, pas la liste des extensions.
+  await expect(dialog.getByText('Fichier modèle (document Word, tableur ou présentation)')).toBeVisible();
   // Partie de métadonnées illisible : l'écran annonce que le retrait est impossible (relance 4, R3-L-5).
   await dialog.getByLabel(/^Fichier modèle/).fill(unreadable);
   await expect(dialog.locator('[data-import-inspection="true"]')).toContainText('Retrait des métadonnées impossible : une partie du fichier est illisible');

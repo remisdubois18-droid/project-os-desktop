@@ -149,8 +149,7 @@ export class StreamZipWriter {
     const firstChunk = first.done ? Buffer.alloc(0) : first.value;
     // Méthode décidée sur un essai de compression du premier bloc : données déjà compressées
     // (images, documents Office) → stockées telles quelles.
-    const trial = firstChunk.length > 0 ? deflateRawSync(firstChunk).length : 0;
-    const method = firstChunk.length > 0 && trial >= firstChunk.length * 0.97 ? METHOD_STORE : METHOD_DEFLATE;
+    const method = storedWithoutCompression(firstChunk) ? METHOD_STORE : METHOD_DEFLATE;
 
     const headerOffset = this.offset;
     // Écriture à puits unique (chiffrement) : pas de retour en arrière → CRC et tailles partent dans
@@ -318,6 +317,11 @@ export class StreamZipWriter {
     if (this.sink !== null) this.sink.close();
     else closeSync(this.fd!);
   }
+}
+
+/** Vrai si un fichier dont voici le premier bloc est copié tel quel (la compression ne gagnerait rien). */
+export function storedWithoutCompression(firstChunk: Buffer): boolean {
+  return firstChunk.length > 0 && deflateRawSync(firstChunk).length >= firstChunk.length * 0.97;
 }
 
 function* readChunks(source: EntrySource): Generator<Buffer> {

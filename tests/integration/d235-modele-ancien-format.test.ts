@@ -447,7 +447,7 @@ describe('modèle dans un ancien format et inspection, sans lien', () => {
     });
 
     for (const code of ['EACCES', 'EBUSY']) {
-      it(`F1. .docx sous la racine (modèle ordinaire), ouverture qui lève ${code} : toujours « Erreur interne inattendue » (frontière : rien ne change pour les formats ordinaires)`, async () => {
+      it(`F1. .docx sous la racine (modèle ordinaire), ouverture qui lève ${code} : code STORAGE et cause dite (FSE-03 ; frontière : rien ne change pour les formats ordinaires)`, async () => {
         const id = await published('doc');
         const file = withWord(join(depotDocuments(), 'modele.docx'), 'motmodele');
         const avant = await snapshot();
@@ -455,8 +455,8 @@ describe('modèle dans un ancien format et inspection, sans lien', () => {
           arm(file);
           hook.openError = code;
           const e = await rejected(run(file));
-          expect(e, name).toMatchObject({ code: 'INTERNAL' });
-          expect(e!.message, name).toContain('Erreur interne inattendue');
+          expect(e, name).toMatchObject({ code: 'STORAGE', details: { systemCode: code } });
+          expect(e!.message, name).toContain(code === 'EBUSY' ? 'autre programme' : 'refusé l’accès');
           // Aucune copie privée : un format ordinaire ne passe pas par `withChosenSourceCopy`.
           expect(privateCopies(), name).toEqual([]);
           expect(await snapshot()).toEqual(avant);

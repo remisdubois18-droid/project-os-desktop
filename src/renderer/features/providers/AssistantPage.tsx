@@ -69,7 +69,7 @@ export function AssistantPage() {
     <div className="page assistant-page">
       <header className="page-header">
         <h1>Assistant IA</h1>
-        <p className="muted">Posez des questions sur tous vos projets ou sur un projet : l’assistant répond à partir de vos actions, décisions, livrables, réunions et documents, en citant ses sources.</p>
+        <p className="muted">Posez des questions sur tous vos projets, ou sur un seul. L’assistant répond à partir de leurs actions, décisions, livrables, réunions et documents, et cite ses sources.</p>
       </header>
       {configs.error && <ErrorBanner error={configs.error} />}
       {configs.data !== undefined && <WaySetup configs={configs.data} claude={claude} onChanged={() => configs.reload()} />}

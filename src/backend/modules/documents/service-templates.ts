@@ -61,6 +61,11 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     return { methodName: def.name, typeLabel: findType(def, typeKey)?.label ?? null };
   }
 
+  /** Nom de la méthode pour un message ou le journal (STU-12) ; le nom court seulement si aucune version n'est lisible. */
+  protected methodNameOf(methodKey: string | null): string {
+    return methodKey ? (this.labels(methodKey, '').methodName ?? methodKey) : '';
+  }
+
   protected toTemplateSummary(r: TemplateRow, versions = this.templateVersions(r.id)): TemplateSummary {
     const published = versions.filter((v) => v.status === 'published').map((v) => Number(v.version));
     const draft = versions.find((v) => v.status === 'draft');
@@ -100,10 +105,10 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     if (r.method_key) {
       const inService = this.s.methods.latestPublished(r.method_key);
       const ref = this.referenceMethodVersion(r.method_key);
-      if (!inService && ref) out.push(`Méthode ${r.method_key} retirée du catalogue (dépréciée) : le modèle reste conservé et utilisable pour les projets qui l’emploient.`);
+      if (!inService && ref) out.push(`La méthode « ${this.methodNameOf(r.method_key)} » est archivée : le modèle reste conservé et utilisable pour les projets qui l’emploient.`);
       const lastPublished = versions.filter((v) => v.status === 'published').pop();
       if (lastPublished?.validated_method_version && ref && compareSemver(ref, lastPublished.validated_method_version) > 0) {
-        out.push(`Publié pour la méthode ${r.method_key} ${lastPublished.validated_method_version} ; la version ${ref} existe : vérifiez les correspondances avant de l’utiliser avec elle.`);
+        out.push(`Publié pour la version ${lastPublished.validated_method_version} de la méthode « ${this.methodNameOf(r.method_key)} ». La version ${ref} existe : vérifiez les correspondances avant de l’utiliser avec elle.`);
       }
     }
     if (r.origin === 'library' && r.origin_ref) {
@@ -470,7 +475,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
       }
       // CR-MODELE (C-d) : un modèle de compte rendu ne se rattache pas à une méthode (ses sources ne lisent que la réunion).
       if (this.minutesMarked(t)) {
-        throw new PosError('CONFLICT', 'Ce modèle est un modèle de compte rendu de réunion : il reste sans rattachement. Retirez d’abord ses sources de compte rendu (cr.*, reunion.*, sections) pour l’associer à une méthode.');
+        throw new PosError('CONFLICT', 'Ce modèle est un modèle de compte rendu de réunion : il reste sans rattachement. Retirez d’abord ses données de compte rendu pour l’associer à une méthode.');
       }
       if (this.templateVersions(t.id).some((v) => v.status === 'published')) {
         throw new PosError('CONFLICT', 'Ce modèle a déjà des versions publiées pour une autre association : copiez-le pour l’associer à une autre méthode (l’original et ses documents restent inchangés).');
@@ -479,7 +484,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
       this.s.db.run('DELETE FROM document_template_links WHERE template_id = ?', t.id);
       this.s.db.run('UPDATE document_templates SET method_key = ?, type_key = ? WHERE id = ?', p.methodKey, p.typeKey, t.id);
       this.touchTemplate(t.id);
-      this.record(null, TEMPLATE_ENTITY, t.id, 'template_associated', `Modèle « ${t.name} » associé à la méthode ${p.methodKey} (${typeLabel})`, { methodKey: p.methodKey, typeKey: p.typeKey });
+      this.record(null, TEMPLATE_ENTITY, t.id, 'template_associated', `Modèle « ${t.name} » associé à la méthode « ${this.methodNameOf(p.methodKey)} » (${typeLabel})`, { methodKey: p.methodKey, typeKey: p.typeKey });
     });
     return this.getTemplate(p.templateId);
   }
@@ -495,7 +500,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
       this.s.db.run('DELETE FROM document_template_links WHERE template_id = ?', t.id);
       this.s.db.run(`UPDATE document_templates SET method_key = '', type_key = '' WHERE id = ?`, t.id);
       this.touchTemplate(t.id);
-      this.record(null, TEMPLATE_ENTITY, t.id, 'template_dissociated', `Modèle « ${t.name} » dissocié de la méthode ${t.method_key} (conservé sans rattachement)`, { methodKey: t.method_key, typeKey: t.type_key });
+      this.record(null, TEMPLATE_ENTITY, t.id, 'template_dissociated', `Modèle « ${t.name} » dissocié de la méthode « ${this.methodNameOf(t.method_key)} » (conservé sans rattachement)`, { methodKey: t.method_key, typeKey: t.type_key });
     });
     return this.getTemplate(templateId);
   }
@@ -657,7 +662,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
             'VALIDATION',
             minutes
               ? `Le modèle de compte rendu ne peut pas être publié : ${plural(errors.length, 'problème', 'problèmes')} au regard de la liste de sources fermée du compte rendu.`
-              : `Le modèle ne peut pas être publié : ${plural(errors.length, 'problème', 'problèmes')} de correspondance avec la méthode ${t.method_key} ${validation.methodVersion}.`,
+              : `Le modèle ne peut pas être publié : ${plural(errors.length, 'problème', 'problèmes')} de correspondance avec la méthode « ${this.methodNameOf(t.method_key)} » (version ${validation.methodVersion}).`,
             errors.map<Issue>((i) => ({ path: i.slot ?? undefined, message: i.message })),
           );
         }
@@ -674,7 +679,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
           TEMPLATE_ENTITY,
           t.id,
           'template_published',
-          `Modèle « ${t.name} » : version ${v.version} publiée (${minutes ? 'modèle de compte rendu de réunion' : `méthode ${t.method_key} ${validation.methodVersion}`})`,
+          `Modèle « ${t.name} » : version ${v.version} publiée (${minutes ? 'modèle de compte rendu de réunion' : `méthode « ${this.methodNameOf(t.method_key)} » (version ${validation.methodVersion})`})`,
           { version: Number(v.version), methodVersion: minutes ? null : validation.methodVersion, ...(minutes ? { minutes: true } : {}) },
         );
         return t.id;
