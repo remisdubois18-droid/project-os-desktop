@@ -13,6 +13,7 @@ import { ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { rubrique, nouveauProjet } from './helpers/espaces';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
+import { fermerFiche } from './helpers/fiche';
 
 /** L'élément est visible et entièrement dans son conteneur (pas coupé par une ellipse). */
 async function expectInside(inner: Locator, outer: Locator): Promise<void> {
@@ -120,15 +121,13 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await expect(dialog.getByRole('button', { name: 'Enregistrer la décision' })).toBeDisabled();
   await pickPerson(dialog.getByLabel('Décideur'), 'Alex Durand');
   await dialog.getByLabel('Date de décision').fill(today);
-  await expect(dialog.getByTestId('transition-dirty-hint')).toBeVisible();
-  await expect(dialog.getByText('Selon la version enregistrée :')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Enregistrer la décision' })).toBeEnabled();
   await shot(page, 'u1-r2-decision-saisie', { hideNotifications: true });
   await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
   await expect(dialog.locator('[data-state="prise"]')).toBeVisible();
   await expect(dialog).toBeVisible();
   await shot(page, 'u1-r2-decision-prise', { hideNotifications: true });
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
 
   // R3 : compte rendu publié → « Marquer la réunion comme tenue » ; participants de la tenue dans la fiche.
   await ongletProjet(page, 'Réunions', { exact: true });
@@ -156,7 +155,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   // D-386 (FUN-N21) : plus de champ libre « Participants » sur la réunion ; la liste de la tenue est la seule source.
   await expect(dialog.getByLabel('Participants', { exact: true })).toHaveCount(0);
   await shot(page, 'u1-r3-fiche-participants', { hideNotifications: true });
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
 
   // R1 : la carte du projet signale le retard.
   await rubrique(page, 'Projets');

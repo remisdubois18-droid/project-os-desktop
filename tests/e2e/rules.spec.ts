@@ -6,6 +6,7 @@ import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { fermerFiche, phraseFiche, quitterChamp } from './helpers/fiche';
 
 test('durée calculée, contrôle bloquant, alerte au tableau de bord, dérogation tracée', async () => {
   const s = sandbox();
@@ -55,10 +56,10 @@ test('durée calculée, contrôle bloquant, alerte au tableau de bord, dérogati
   await expect(dialog.locator('#item-f-duree')).toContainText('5');
   await dialog.getByLabel('Échéance', { exact: true }).fill(addDays(today, -2));
   await expect(dialog.locator('.field-error')).toContainText('L’échéance ne peut pas précéder la date de début.');
-  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(dialog.getByRole('alert').first()).toContainText('L’échéance ne peut pas précéder la date de début.');
-  await dialog.getByRole('button', { name: 'Annuler' }).dispatchEvent('click');
-  // Échéance modifiée : la garde de sortie demande confirmation avant de fermer.
+  await quitterChamp(dialog);
+  await expect(phraseFiche(dialog)).toHaveAttribute('data-save-state', 'blocked');
+  await dialog.locator('.modal-footer').getByRole('button', { name: 'Fermer', exact: true }).click();
+  // Échéance refusée : la garde de sortie demande confirmation avant de fermer.
   await page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' }).getByRole('button', { name: 'Abandonner les modifications' }).click();
   await expect(page.locator('tr[data-item-ref="A-1"]')).toContainText(new Date(`${addDays(today, 4)}T12:00:00`).toLocaleDateString('fr-FR'));
 
@@ -66,7 +67,7 @@ test('durée calculée, contrôle bloquant, alerte au tableau de bord, dérogati
   await page.getByRole('button', { name: 'Rédiger le cahier des charges' }).dispatchEvent('click');
   await dialog.getByRole('button', { name: 'En cours' }).click();
   await expect(dialog.locator('.rule-warning')).toContainText('devrait avoir un responsable');
-  await dialog.getByRole('button', { name: 'Annuler' }).dispatchEvent('click');
+  await fermerFiche(dialog);
   await ongletProjet(page, 'Tableau de bord');
   await expect(page.locator('[data-cockpit="alertes"]')).toContainText('A-1');
 
@@ -83,7 +84,7 @@ test('durée calculée, contrôle bloquant, alerte au tableau de bord, dérogati
   await dialog.getByLabel(/Motif de l’exception justifiée/).fill('Urgence : délai légal, décideur confirmé en comité');
   await dialog.getByRole('button', { name: 'Passer avec une exception justifiée', exact: true }).click();
   await expect(dialog.locator('[data-state="prise"]')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Annuler' }).dispatchEvent('click');
+  await fermerFiche(dialog);
   await ongletProjet(page, 'Historique');
   await page.getByLabel('Exceptions justifiées uniquement').check();
   const rows = page.locator('.project-history tbody tr');
