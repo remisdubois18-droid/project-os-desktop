@@ -23,7 +23,7 @@ import { inView, underView } from '../util/fs';
 import { isSilent, temporaryFor, writeRefusal } from '../util/temp-files';
 import { documentsFolderOf } from './integrity';
 import { PASSAGE_DIR, withPassage } from './passage';
-import { PENDING_WRITES_DIR, pendingWritesOf, type FileLine, type PendingLine, type PendingWrites } from './pending-writes';
+import { PENDING_WRITES_DIR, pendingWritesOf, type FileLine, type Owners, type PendingLine, type PendingWrites } from './pending-writes';
 import { projectFoldersOf } from './project-folders';
 import type { WorkspaceSession } from './session';
 import { shareTrafficOf, type ShareTraffic } from './share-traffic';
@@ -34,6 +34,7 @@ const ATTEMPTS = 3;
 const ROUNDS = 20_000;
 const REFUSED = 'Un fichier n’a pas pu être écrit dans le dossier partagé : rien n’a été enregistré. Réessayez.';
 const MOVED = 'Le dossier partagé a changé pendant cette opération : rien n’a été enregistré. Recommencez.';
+const UNSTEADY = 'Cette opération n’a pas pu aller au bout : rien n’a été enregistré. Recommencez.';
 
 export interface ShareRunHooks {
   /** Essais : juste avant chaque étape d'une écriture. */
@@ -122,9 +123,13 @@ class ShareRun<T> {
   private readonly traffic: ShareTraffic;
   /** Tour d'écriture de chaque emplacement quand ses premiers faits ont été relevés. */
   private readonly seenAt = new Map<string, number>();
+  /** Fois où le geste refait n'a pas écrit la même chose, le partage n'ayant pas changé : à chaque essai, c'est un défaut du geste. */
+  private unsteady = 0;
   /** Ce geste est celui qui écrit. */
   private writing = false;
   private readonly ids: string[] = [];
+  /** Ce que le geste inscrit au Journal : les projets et les éléments qu'il touche. */
+  private about: Owners = { projects: [], items: [] };
   private readonly at: string;
 
   constructor(
@@ -161,7 +166,7 @@ class ShareRun<T> {
         continue;
       }
       if (done !== null) return this.give(done);
-      if (attempt++ === ATTEMPTS) throw new PosError('CONFLICT', MOVED);
+      if (attempt++ === ATTEMPTS) throw this.unsteady === ATTEMPTS ? new PosError('INTERNAL', UNSTEADY, { paths: tried.planned.shared.map((e) => basename(e.path)) }) : new PosError('CONFLICT', MOVED);
     }
   }
 
@@ -189,6 +194,7 @@ class ShareRun<T> {
   private once<R>(keep: (outcome: Outcome<T>, effects: Effects) => R): R {
     const inside = (): R => {
       this.view.restart();
+      const before = this.lastEvent();
       const outcome = underView(this.view, (): Outcome<T> => {
         try {
           const value = this.work();
@@ -204,11 +210,25 @@ class ShareRun<T> {
         this.startOver();
         throw new Retry();
       }
+      if (effects.shared.length > 0) this.about = this.touchedSince(before);
       return keep(outcome, effects);
     };
     // Espace repris sur un autre poste : il se lit encore, sans transaction, et rien ne s'y écrit.
     const guarded = this.s.lockLost ? inside : () => this.s.tx(inside);
     return this.s.atInstant(this.at, () => withIds(this.ids, guarded));
+  }
+
+  private lastEvent(): number {
+    return this.s.db.get<{ seq: number | null }>('SELECT max(seq) AS seq FROM events')?.seq ?? 0;
+  }
+  private touchedSince(seq: number): Owners {
+    const rows = this.s.db.all<{ project_id: string | null; entity_id: string }>('SELECT DISTINCT project_id, entity_id FROM events WHERE seq > ?', seq);
+    return { projects: [...new Set(rows.flatMap((r) => r.project_id ?? []))], items: [...new Set(rows.map((r) => r.entity_id))] };
+  }
+  /** Sans ce que le geste crée lui-même : cela n'existe pas encore, et n'a pas été effacé. */
+  private ownersNow(): Owners {
+    const there = (table: 'projects' | 'items', ids: string[]) => ids.filter((id) => this.s.db.get(`SELECT 1 AS x FROM ${table} WHERE id = ?`, id) !== undefined);
+    return { projects: there('projects', this.about.projects), items: there('items', this.about.items) };
   }
 
   /** Essaie jusqu'à ce qu'aucun fait ne manque. Sans rien à écrire sur un partage, le geste est aussitôt retenu. */
@@ -289,6 +309,7 @@ class ShareRun<T> {
   /** `null` : le partage ou la base a changé entre-temps, tout est remis comme avant et le geste est à refaire. */
   private async write({ shared }: Effects, writes: PendingWrites): Promise<Outcome<T> | null> {
     this.requireSettled(writes, (path) => shared.some((e) => e.path === path));
+    const about = this.ownersNow();
     const lines: { root: ShareRoot; line: PendingLine; effects: Effect[] }[] = [];
     let quiet = false;
     try {
@@ -296,7 +317,7 @@ class ShareRun<T> {
         const effects = shared.filter((e) => this.view.shareOf(e.path) === root);
         if (effects.length === 0) continue;
         const files = effects.map((e): FileLine => ({ op: e.op, path: e.path, temp: temporaryFor(e.path), sha256: e.op === 'put' ? e.sha256 : null, mark: null, old: null, made: this.view.firstMissing(root.root, dirname(e.path)), dirs: this.dirsOf(root, e.path).slice(1).map((d) => d.path) }));
-        const line = writes.begin({ kind: 'files', location: root.location, folder: root.root, root: this.view.folderId(root.root), projectFolder: root.projectFolder, files });
+        const line = writes.begin({ kind: 'files', location: root.location, folder: root.root, root: this.view.folderId(root.root), projectFolder: root.projectFolder, files, about });
         lines.push({ root, line, effects });
         if (!(await this.prepare(root, line, effects, writes))) return null;
       }
@@ -365,7 +386,10 @@ class ShareRun<T> {
       return outcome;
     } catch (e) {
       (local as LocalWrites | null)?.undo();
-      if (e instanceof Retry) return null;
+      if (e instanceof Retry) {
+        this.unsteady += 1;
+        return null;
+      }
       throw e;
     }
   }

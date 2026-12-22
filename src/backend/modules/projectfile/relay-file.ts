@@ -3,7 +3,8 @@
  * « à moitié ». Son fichier est gardé dans le carnet du poste et déposé au retour du dossier, sous le même nom. Sans cela, un fichier
  * apparu au retour ferait tenir le même projet par deux personnes.
  */
-import type { PendingLine, PendingWrites, Settled } from '../../workspace/pending-writes';
+import { PosError } from '../../../core/contracts/errors';
+import { pendingWritesOf, type PendingLine, type PendingWrites, type Settled } from '../../workspace/pending-writes';
 import { withPassage } from '../../workspace/passage';
 import { documentsFolderOf } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -59,15 +60,27 @@ export function completeRelay(session: WorkspaceSession, note: RelayNote, { file
   return warnings;
 }
 
+const relayRow = (session: WorkspaceSession, data: RelayLineData) =>
+  session.db.get<Pick<RelayRow, 'state' | 'closed_reason' | 'file_name'>>(`SELECT state, closed_reason, file_name FROM ${RELAY_TABLE} WHERE id = ?`, data.rowId);
+
+/** Main reprise, projet effacé, retour refait ou autre dossier choisi entre-temps : ce fichier n'est plus attendu. */
+function isWanted(session: WorkspaceSession, line: PendingLine): boolean {
+  const data = line.data as unknown as RelayLineData;
+  const r = relayRow(session, data);
+  return !line.erased && r !== undefined && r.file_name === null && (data.act === 'give' ? r.state === 'open' : r.closed_reason === 'handed_back') && documentsFolderOf(session.db) === line.folder;
+}
+
+/** Effacé maintenant, ce projet n'arriverait jamais à la personne qui l'attend, et ne serait plus nulle part. */
+export function requireRelayGone(session: WorkspaceSession, projectId: string): void {
+  if (!pendingWritesOf(session).waiting((l) => l.kind === RELAY_LINE && (l.data as unknown as RelayLineData).projectId === projectId && isWanted(session, l))) return;
+  throw new PosError('CONFLICT', 'Le fichier de ce projet attend encore de partir vers le dossier partagé. Effacez le projet une fois ce fichier parti. Rien n’a été effacé.');
+}
+
 /** Au retour du dossier : dépose le fichier si la ligne de relais l'attend toujours, sinon retire celui qui aurait été posé. */
 export async function settleRelayFile(session: WorkspaceSession, line: PendingLine, writes: PendingWrites): Promise<Settled> {
   const data = line.data as unknown as RelayLineData;
-  const row = () => session.db.get<Pick<RelayRow, 'state' | 'closed_reason' | 'file_name'>>(`SELECT state, closed_reason, file_name FROM ${RELAY_TABLE} WHERE id = ?`, data.rowId);
-  /** Main reprise, projet effacé, retour refait ou autre dossier choisi entre-temps : ce fichier n'est plus attendu. */
-  const wanted = (): boolean => {
-    const r = row();
-    return r !== undefined && r.file_name === null && (data.act === 'give' ? r.state === 'open' : r.closed_reason === 'handed_back') && documentsFolderOf(session.db) === line.folder;
-  };
+  const wanted = () => isWanted(session, line);
+  const row = () => relayRow(session, data);
   if (row()?.file_name === data.fileName) return 'settled';
   if (!writes.reachable(line)) return 'keep';
   if (wanted()) {

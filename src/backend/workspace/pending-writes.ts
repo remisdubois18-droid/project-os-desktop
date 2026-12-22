@@ -56,6 +56,10 @@ export interface FileLine {
   /** Dossiers du chemin, sous le dossier choisi, présents avant l'écriture. */
   dirs: readonly string[];
 }
+export interface Owners {
+  projects: string[];
+  items: string[];
+}
 export interface LineBody {
   /** `files` : réglée ici ; un autre genre l'est par la partie qui l'a notée (`handle`). */
   kind: string;
@@ -66,12 +70,15 @@ export interface LineBody {
   /** Dossier d'un projet : son numéro, qui le suit quand la personne le range ailleurs. */
   projectFolder?: string | undefined;
   files: FileLine[];
+  /** Projets et éléments de la base que cette écriture touche : effacés définitivement, ils ne laissent ici aucun contenu. */
+  about?: Owners;
   data?: Record<string, string | number | null>;
 }
 export interface PendingLine extends LineBody {
   id: string;
   since: number;
   station: string;
+  erased?: boolean;
 }
 
 /** `keep` : à essayer de nouveau plus tard. */
@@ -114,6 +121,7 @@ export class PendingWrites {
       const line = this.read(id);
       if (line !== null) this.lines.set(id, line);
     }
+    this.forgetErased();
     // Preuve restée après sa ligne : arrêt entre les deux retraits. Une ligne illisible un instant (antivirus) garde la sienne.
     const there = new Set(this.listDirs());
     const proofs = db.all<{ key: string }>('SELECT key FROM workspace_meta WHERE key >= ? AND key < ?', DONE, `${DONE}~`).filter((p) => !there.has(p.key.slice(DONE.length)));
@@ -242,6 +250,33 @@ export class PendingWrites {
     this.wake(PENDING_WRITES_RULES.retryMs);
   }
 
+  /* ------------------------------------------------------------------ Effacement définitif */
+
+  /** Après un effacement définitif, sa transaction finie : les contenus gardés pour ce qui n'existe plus partent tout de suite. */
+  eraseSoon(): void {
+    inBackground(() =>
+      setImmediate(() => {
+        if (!this.s.isClosed && !this.s.lockLost) this.forgetErased();
+      }),
+    );
+  }
+
+  private forgetErased(): void {
+    for (const line of this.lines.values()) if (!this.busy.has(line.id)) this.eraseIfGone(line);
+  }
+
+  /** Ce que l'écriture touchait n'existe plus : son ancien contenu n'est jamais remis, et n'est plus gardé. */
+  private eraseIfGone(line: PendingLine): void {
+    const gone = (table: 'projects' | 'items', ids: readonly string[] = []) => ids.length > 0 && ids.every((id) => this.s.db.get(`SELECT 1 AS x FROM ${table} WHERE id = ?`, id) === undefined);
+    if (!line.erased && !gone('projects', line.about?.projects) && !gone('items', line.about?.items)) return;
+    if (!line.erased) {
+      line.erased = true;
+      for (const f of line.files) f.old = null;
+      this.save(line);
+    }
+    for (const name of readdirSync(this.dirOf(line.id))) if (name !== LINE) rmSync(join(this.dirOf(line.id), name), { force: true });
+  }
+
   /* ------------------------------------------------------------------ Régler */
 
   /** Règle ce qui peut l'être ; ne lève jamais. `now` : aussi ce qui vient d'être essayé. */
@@ -272,6 +307,7 @@ export class PendingWrites {
     this.stuck.delete(line.id);
     try {
       this.s.requireLockOwned();
+      this.eraseIfGone(line);
       const settle = this.handlers.get(line.kind);
       const done = this.proven(line) || (settle !== undefined && (await settle(line, this)) === 'settled');
       if (!done) return;
@@ -381,7 +417,7 @@ export class PendingWrites {
         kept.push(aside);
       } else this.nowHeldBy(line, here(f.path), f.old.sha256, result.mark);
     }
-    if (line.kind !== 'relay' && edited.length + kept.length > 0) await this.tell(edited, kept);
+    if (line.kind !== 'relay' && !line.erased && edited.length + kept.length > 0) await this.tell(edited, kept);
     return 'settled';
   }
 
@@ -401,7 +437,12 @@ export class PendingWrites {
     if (this.s.db.get('SELECT 1 AS x FROM document_versions WHERE sha256 = ? UNION SELECT 1 FROM document_template_versions WHERE sha256 = ?', old.sha256, old.sha256) !== undefined) return null;
     const folder = newSetAsideFolder(this.s.info.directory, new Date(this.s.now()));
     if (folder === null) throw new Error('Dossier des fichiers mis de côté inaccessible.');
-    await this.restore(line, old.kept, join(this.s.info.directory, SET_ASIDE_DIR, folder, basename(f.path)));
+    const name = basename(f.path);
+    await this.restore(line, old.kept, join(this.s.info.directory, SET_ASIDE_DIR, folder, name));
+    await this.outsideBatch();
+    // Retiré avec le projet, ou l'élément, s'il est un jour effacé définitivement.
+    for (const project of line.about?.projects.slice(0, 1) ?? [])
+      this.s.tx(() => this.s.db.run('INSERT OR REPLACE INTO project_folder_asides (path, project_id, rel) VALUES (?, ?, ?)', `${SET_ASIDE_DIR}/${folder}/${name}`, project, `files/documents/${line.about!.items[0] ?? project}/${name}`));
     return `${SET_ASIDE_DIR}/${folder}`;
   }
 
