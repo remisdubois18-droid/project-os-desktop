@@ -286,7 +286,7 @@ export abstract class DocumentNative extends DocumentSync {
     // D-288 (Doc-I, relance 2) : règle unique `nativePdfObstacle`, partagée avec l'écran qui dit le refus d'avance.
     const blocks = nativeApiBlocks(src.package.body);
     const refuse = (o: NativePdfObstacle | null) => {
-      if (o) throw new PosError('UNSUPPORTED', `Export en PDF sans convertisseur : la version ${src.file.version} ${o.why}. Utilisez « Exporter en PDF… » (LibreOffice), ou ouvrez le document dans l’éditeur du poste.`);
+      if (o) throw new PosError('UNSUPPORTED', `Export en PDF sans convertisseur : la version ${src.file.version} ${o.why}. Utilisez « Exporter en PDF… », ou ouvrez le document dans l’éditeur du poste.`);
     };
     refuse(nativePdfObstacle(blocks, false));
     // D-288 (Doc-I) : en-tête et pied du document répétés sur chaque page du PDF ; partie reliée illisible : refus dit.

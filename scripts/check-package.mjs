@@ -20,8 +20,7 @@ import { basename, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { COMPONENTS_FILE, NOTICES_FILE, componentsListProblems, declaredPaths } from './composants-livres.mjs';
 import { inspectOneComponent, oneManifestPins } from './one-manifest-pins.mjs';
-import { MODEL_FILES } from './fetch-local-stt.mjs';
-import { LIBREOFFICE, LIBREOFFICE_FILES } from './prepare-libreoffice.mjs';
+import { MODEL_FILES, SHERPA_WINDOWS } from './fetch-local-stt.mjs';
 
 const MIN_COMPARED = 64;
 const ASAR_ROOT = new Set(['dist', 'package.json']);
@@ -153,10 +152,10 @@ export function inspectUnpacked(dir, prints) {
   // que s'il contient un `resources/engine`.
   const win = readdirSync(dir).some((n) => n.toLowerCase().endsWith('.exe'));
   problems.push(...inspectExtraResources(dir, { win, required: win || basename(dir).endsWith('-unpacked'), model: isCompleteBuild() ? 'required' : 'absent' }));
+  if (win) problems.push(...inspectSherpaLibrary(join(dir, 'resources', 'engine')));
   problems.push(...inspectAccessComponent(join(dir, 'resources', 'access'), win));
   problems.push(...inspectJavaComponent(join(dir, 'resources', 'java'), { win, required: win }));
   problems.push(...inspectMppComponent(join(dir, 'resources', 'mpp'), win));
-  problems.push(...inspectLibreOfficeComponent(join(dir, 'resources', 'libreoffice'), win));
   problems.push(...inspectFreeSoftwareNotice(join(dir, 'resources'), win));
   problems.push(...inspectSqliteComponent(join(dir, 'resources', 'sqlite'), win ? 'win32-x64.node' : 'linux-x64.node', win || basename(dir).endsWith('-unpacked')));
   problems.push(...inspectFuses(dir, basename(dir).endsWith('-unpacked')));
@@ -523,32 +522,6 @@ export function inspectMppComponent(dir, required = false) {
   return problems;
 }
 
-/**
- * LibreOffice livré (D-341, `scripts/prepare-libreoffice.mjs`) : exactement le MSI officiel épinglé, son manifeste et son
- * avis. `required` (paquet Windows réel) : absent = refus. L'empreinte du MSI (≈ 360 Mio) est calculée en flux.
- */
-export function inspectLibreOfficeComponent(dir, required = false) {
-  if (!existsSync(dir)) return required ? ['libreoffice : installateur de LibreOffice absent du paquet Windows (node scripts/prepare-libreoffice.mjs, D-341).'] : [];
-  if (!lstatSync(dir).isDirectory() || lstatSync(dir).isSymbolicLink()) return ['libreoffice : dossier ordinaire attendu.'];
-  const problems = [];
-  for (const { path: f, link } of walk(dir)) {
-    const rel = relative(dir, f).split(sep).join('/');
-    if (link) problems.push(`libreoffice/${rel} : lien symbolique.`);
-    else if (!LIBREOFFICE_FILES.includes(rel)) problems.push(`libreoffice/${rel} : entrée inattendue.`);
-  }
-  for (const name of LIBREOFFICE_FILES) if (!existsSync(join(dir, name)) || !lstatSync(join(dir, name)).isFile()) problems.push(`libreoffice/${name} : fichier ordinaire absent.`);
-  if (problems.length) return problems;
-  let manifest;
-  try { manifest = JSON.parse(readFileSync(join(dir, 'component.json'), 'utf8')); }
-  catch { return ['libreoffice/component.json : manifeste illisible.']; }
-  if (manifest?.protocol !== 1 || manifest.version !== LIBREOFFICE.version || manifest.sha256 !== LIBREOFFICE.sha256 || manifest.license !== 'MPL-2.0') problems.push('libreoffice/component.json : identité invalide.');
-  const msi = join(dir, 'LibreOffice.msi');
-  if (statSync(msi).size !== LIBREOFFICE.size || sha256File(msi) !== LIBREOFFICE.sha256) problems.push('libreoffice/LibreOffice.msi : empreinte incorrecte (installateur officiel attendu).');
-  const readme = readFileSync(join(dir, 'LISEZMOI-LIBREOFFICE.txt'), 'utf8');
-  if (!readme.includes('Mozilla Public License 2.0') || !readme.includes(LIBREOFFICE.sources)) problems.push('libreoffice/LISEZMOI-LIBREOFFICE.txt : licence ou sources non dites.');
-  return problems;
-}
-
 /** Avis des logiciels libres (D-361) : à la racine de `resources`, au contenu exact de `resources/LOGICIELS-LIBRES.txt` du dépôt. */
 export const FREE_SOFTWARE_NOTICE = 'LOGICIELS-LIBRES.txt';
 export function inspectFreeSoftwareNotice(resourcesDir, required = false) {
@@ -681,6 +654,18 @@ export function inspectExtraResources(dir, { win = false, required = false, mode
   }
   if (total > max) problems.push(`resources/engine : ${total} octets au-delà de la borne de ${max} (contenu attendu ≈ 25 Mio, sans modèle) — reliquats ou contenu superflu.`);
   return problems;
+}
+
+/**
+ * Bibliothèque sherpa-onnx d'un paquet Windows : construction officielle sans synthèse de la parole, exigée à l'octet. Celle du
+ * paquet npm contient eSpeak NG (GPL-3.0 ou ultérieure), que le propriétaire a choisi de retirer (2026-12-22) : refusée.
+ */
+export function inspectSherpaLibrary(engine, library = SHERPA_WINDOWS.library) {
+  const rel = `node_modules/sherpa-onnx-win-x64/${library.name}`;
+  const path = join(engine, rel);
+  if (!existsSync(path) || !statSync(path).isFile()) return [`resources/engine/${rel} : bibliothèque absente (node scripts/fetch-local-stt.mjs).`];
+  if (sha256(readFileSync(path)) !== library.sha256) return [`resources/engine/${rel} : la construction officielle sans synthèse de la parole est attendue (SHERPA_WINDOWS de scripts/fetch-local-stt.mjs).`];
+  return [];
 }
 
 /**

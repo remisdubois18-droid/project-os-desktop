@@ -4,6 +4,9 @@
 //
 // Prérequis : node scripts/fetch-local-stt.mjs puis node scripts/build.mjs.
 // Usage : node scripts/stt/mesure-transcription.mjs <son.wav> <reference.txt> [langue=fr] [--json]
+//           [--moteur=<dossier>] [--modele=<dossier>] [--wer-max=<0 à 1>]
+//   --moteur : moteur installé (`resources/engine` de l'application), avec son propre processus de travail, au lieu de la
+//   construction ; --modele : dossier du modèle Whisper ; --wer-max : sortie 1 au-delà de ce taux d'erreur de mots.
 // Un autre format de son se convertit d'abord, par exemple : ffmpeg -i son.m4a -ar 16000 -ac 1 -c:a pcm_s16le son.wav
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -37,11 +40,11 @@ export function wordErrorRate(reference, hypothesis) {
   return { wer: errors / ref.length, errors, refWords: ref.length, hypWords: hyp.length };
 }
 
-/** Transcrit `wav` par le processus de travail construit ; rend le résultat du moteur et la durée de calcul. */
-export function transcribe(wav, language, root = process.cwd()) {
-  const job = { mode: 'transcribe', engineDir: join(root, 'build', 'engine'), wavPath: resolve(wav), language, maxSeconds: 4 * 3600, threads: 4 };
+/** Transcrit `wav` par le processus de travail construit (ou celui du moteur installé `engine`) ; rend le résultat du moteur et la durée de calcul. */
+export function transcribe(wav, language, { root = process.cwd(), engine = null, model = null } = {}) {
+  const job = { mode: 'transcribe', engineDir: engine ?? join(root, 'build', 'engine'), ...(model ? { modelDir: model } : {}), wavPath: resolve(wav), language, maxSeconds: 4 * 3600, threads: 4 };
   const started = Date.now();
-  const r = spawnSync(process.execPath, [join(root, 'dist', 'stt-worker.js')], { env: { ...process.env, POS_STT_JOB: JSON.stringify(job) }, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync(process.execPath, [engine ? join(engine, 'stt-worker.js') : join(root, 'dist', 'stt-worker.js')], { env: { ...process.env, POS_STT_JOB: JSON.stringify(job) }, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const last = (r.stdout ?? '').trim().split('\n').pop() ?? '';
   let line;
   try {
@@ -54,13 +57,15 @@ export function transcribe(wav, language, root = process.cwd()) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const args = process.argv.slice(2).filter((a) => a !== '--json');
+  const option = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) || null;
+  const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
   const [wav, refPath, language = 'fr'] = args;
   if (!wav || !refPath) {
     console.error('Usage : node scripts/stt/mesure-transcription.mjs <son.wav> <reference.txt> [langue=fr] [--json]');
     process.exit(2);
   }
-  const result = transcribe(wav, language);
+  const [engine, model] = [option('moteur'), option('modele')].map((d) => d && resolve(d));
+  const result = transcribe(wav, language, { engine, model });
   const m = wordErrorRate(readFileSync(refPath, 'utf8'), result.text);
   const out = { audioSeconds: result.seconds, computeSeconds: result.computeSeconds, ratio: result.computeSeconds / result.seconds, ...m, text: result.text };
   if (process.argv.includes('--json')) console.log(JSON.stringify(out));
@@ -68,5 +73,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     console.log(`Son : ${result.seconds.toFixed(1)} s ; calcul : ${result.computeSeconds.toFixed(1)} s (×${out.ratio.toFixed(2)})`);
     console.log(`Mots de référence : ${m.refWords} ; erreurs : ${m.errors} ; WER : ${(m.wer * 100).toFixed(1)} %`);
     console.log(`\nTexte obtenu :\n${result.text}`);
+  }
+  const max = option('wer-max');
+  if (max !== null && !(m.wer <= Number(max))) {
+    console.error(`Taux d'erreur de mots au-delà de ${max}.`);
+    process.exitCode = 1;
   }
 }

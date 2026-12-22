@@ -287,13 +287,13 @@ function DraftEditor({ detail, draft, reason, setReason }: { detail: MeetingDeta
   );
 }
 
-/** Formats du fichier avec un modèle (contrat v3) : le format du modèle (`docx` → Word, `odt` → ODT) et le PDF, converti par LibreOffice s'il est installé. */
+/** Formats du fichier avec un modèle (contrat v3) : le format du modèle (`docx` → Word, `odt` → ODT) et le PDF, converti par Word ou LibreOffice s'il est installé. */
 export type TemplatedFormat = 'docx' | 'odt' | 'pdf';
-export const PDF_ABSENT_NOTE = 'PDF indisponible sur ce poste : LibreOffice n’est pas installé. Exportez en Word ou en ODT.';
+export const PDF_ABSENT_NOTE = 'PDF indisponible : il faut Word ou LibreOffice, et Project OS n’en a trouvé aucun utilisable sur ce poste. Exportez en Word ou en ODT.';
 export function templatedFormats(templateFormat: 'docx' | 'odt', pdfAvailable: boolean): { format: TemplatedFormat; label: string; disabledReason?: string }[] {
   return [
     templateFormat === 'odt' ? { format: 'odt', label: 'Document ODT (LibreOffice)' } : { format: 'docx', label: 'Document Word (DOCX)' },
-    pdfAvailable ? { format: 'pdf', label: 'PDF' } : { format: 'pdf', label: 'PDF (LibreOffice absent)', disabledReason: PDF_ABSENT_NOTE },
+    pdfAvailable ? { format: 'pdf', label: 'PDF' } : { format: 'pdf', label: 'PDF (indisponible sur ce poste)', disabledReason: PDF_ABSENT_NOTE },
   ];
 }
 /** Présélection (C-b) : le dernier modèle publié (liste déjà triée, le plus récent d'abord) ; le choix se refait à chaque création. */
@@ -341,7 +341,7 @@ async function loadMinutesTemplates(): Promise<MinutesTemplateOption[]> {
 /**
  * Export d'une version publiée (SCR-A5) : copie rangée dans la réunion, ou fichier à un emplacement choisi hors de l'espace (R-41).
  * Sans modèle (par défaut, inchangé) : page web ou Word simple. Avec un modèle de l'organisation (CR-MODELE) : Word ou ODT selon le
- * modèle, PDF si LibreOffice est installé ; le modèle se choisit à chaque création, le dernier publié est présélectionné.
+ * modèle, PDF si Word ou LibreOffice est installé ; le modèle se choisit à chaque création, le dernier publié est présélectionné.
  */
 function VersionExport({ detail, version }: { detail: MeetingDetail; version: MinutesVersion }) {
   const { run, error, busy } = useRunner();
