@@ -242,10 +242,10 @@ test('session verrouillée pendant l’affichage ; renoncer après l’ouverture
     await page.getByRole('button', { name: 'Changer d’espace' }).click();
     await page.getByRole('button', { name: /Verrou/ }).first().click();
     await page.getByRole('button', { name: 'J’ai ma clé de secours' }).click();
-    const paste = (words: readonly string[]) =>
-      page.evaluate(
-        `(() => { const d = new DataTransfer(); d.setData('text', ${JSON.stringify(words.map((w, i) => `${i + 1}. ${w}`).join('\n'))}); document.querySelector('[data-recovery-words] input').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); })()`,
-      );
+    const paste = async (words: readonly string[]) => {
+      await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), words.map((w, i) => `${i + 1}. ${w}`).join('\n'));
+      await page.locator('[data-recovery-words] input').first().press('ControlOrMeta+v');
+    };
     await paste(first);
     await page.getByRole('button', { name: 'Ouvrir avec la clé de secours' }).click();
     await expect(page.getByText('Cette clé de secours n’ouvre pas cet espace.')).toBeVisible();
