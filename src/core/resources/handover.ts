@@ -18,6 +18,7 @@
  *
  * Seul le champ « responsable » est réécrit (`handoverFields`) ; aucune autre valeur, aucun autre champ « personne ».
  */
+import { codedRef, withProjectCode } from '../domain/qualified-ref';
 import { designatedOn, designationFieldsOf } from '../people/designation';
 import type { Item, Project } from '../contracts/entities';
 import type { MethodDefinition, StateCategory } from '../contracts/method';
@@ -29,7 +30,7 @@ import { plural } from '../domain/text';
 
 /** Projet lu par le compte, sa méthode, ses éléments lus, et les parts d'affectation de la personne (lues ; `null` : non lues). */
 export interface HandoverProjectInput {
-  project: Pick<Project, 'id' | 'name' | 'status'> & { copy?: true | undefined; handedBack?: Project['handedBack'] | undefined; deletedAt?: string | undefined };
+  project: Pick<Project, 'id' | 'name' | 'status'> & { code?: Project['code'] | undefined; copy?: true | undefined; handedBack?: Project['handedBack'] | undefined; deletedAt?: string | undefined };
   def: MethodDefinition;
   items: readonly Item[];
   parts?: readonly { itemId: string; percent: number }[] | null | undefined;
@@ -39,6 +40,8 @@ export interface HandoverProjectInput {
 export interface HandoverCandidate {
   projectId: string;
   projectName: string;
+  /** Code du projet, absent s'il n'en a pas (RCD-19). */
+  projectCode?: string;
   itemId: string;
   ref: string;
   title: string;
@@ -53,6 +56,8 @@ export interface HandoverCandidate {
 export interface HandoverReview {
   projectId: string;
   projectName: string;
+  /** Code du projet, absent s'il n'en a pas (RCD-19). */
+  projectCode?: string;
   itemId: string;
   ref: string;
   title: string;
@@ -64,6 +69,8 @@ export interface HandoverReview {
 export interface HandoverSkipped {
   projectId: string;
   projectName: string;
+  /** Code du projet, absent s'il n'en a pas (RCD-19). */
+  projectCode?: string;
   why: 'closed' | 'archived' | 'copy';
   refs: string[];
 }
@@ -71,6 +78,8 @@ export interface HandoverSkipped {
 /** Part d'affectation de la personne sur un élément (dite, jamais changée). */
 export interface HandoverPart {
   projectName: string;
+  /** Code du projet, absent s'il n'en a pas (RCD-19). */
+  projectCode?: string;
   ref: string;
   title: string;
   percent: number;
@@ -83,6 +92,8 @@ export interface HandoverPart {
 export interface HandoverClose {
   projectId: string;
   projectName: string;
+  /** Code du projet, absent s'il n'en a pas (RCD-19). */
+  projectCode?: string;
   itemId: string;
   ref: string;
   title: string;
@@ -154,6 +165,7 @@ export function handoverPlan(person: string, projects: readonly HandoverProjectI
         plan.candidates.push({
           projectId: p.project.id,
           projectName: p.project.name,
+          ...withProjectCode(p.project),
           itemId: item.id,
           ref: item.ref,
           title: item.title,
@@ -164,7 +176,7 @@ export function handoverPlan(person: string, projects: readonly HandoverProjectI
         continue;
       }
       const type = findType(p.def, item.typeKey)!;
-      const base = { projectId: p.project.id, projectName: p.project.name, itemId: item.id, ref: item.ref, title: item.title };
+      const base = { projectId: p.project.id, projectName: p.project.name, ...withProjectCode(p.project), itemId: item.id, ref: item.ref, title: item.title };
       const labelOf = (k: string) => type.fields.find((f) => f.key === k)?.label ?? k;
       // Champs qui désignent (`designationFieldsOf`) où `designatedOn` cite la personne : autre champ « personne », ou responsable à plusieurs noms.
       const citing = (designationFieldsOf(p.def).get(item.typeKey) ?? []).filter((k) => designatedBy(p.def, item, k, person));
@@ -179,12 +191,12 @@ export function handoverPlan(person: string, projects: readonly HandoverProjectI
       else if (sameLine) plan.close.push({ ...base, name: written });
     }
     if (!writable) {
-      if (refs.length > 0) plan.skipped.push({ projectId: p.project.id, projectName: p.project.name, why: skippedWhy(p.project), refs });
+      if (refs.length > 0) plan.skipped.push({ projectId: p.project.id, projectName: p.project.name, ...withProjectCode(p.project), why: skippedWhy(p.project), refs });
       continue;
     }
     for (const part of p.parts ?? []) {
       const it = p.items.find((i) => i.id === part.itemId && !i.deletedAt);
-      if (it) plan.parts.push({ projectName: p.project.name, ref: it.ref, title: it.title, percent: part.percent });
+      if (it) plan.parts.push({ projectName: p.project.name, ...withProjectCode(p.project), ref: it.ref, title: it.title, percent: part.percent });
     }
   }
   return plan;
@@ -237,30 +249,30 @@ export function closeText(close: readonly HandoverClose[]): string[] {
   for (const c of close) byName.set(c.name, [...(byName.get(c.name) ?? []), c]);
   return [...byName].map(
     ([name, list]) =>
-      `${plural(list.length, 'action', 'actions')} au nom approchant « ${name} » : ${list.map((c) => `${c.ref} (${c.projectName})`).join(', ')} — à revoir dans la fiche, ${list.length > 1 ? 'non réaffectées' : 'non réaffectée'}.`,
+      `${plural(list.length, 'action', 'actions')} au nom approchant « ${name} » : ${list.map((c) => `${codedRef(c, c.ref)} (${c.projectName})`).join(', ')} — à revoir dans la fiche, ${list.length > 1 ? 'non réaffectées' : 'non réaffectée'}.`,
   );
 }
 
 export const reviewText = (r: HandoverReview, person: string): string =>
-  `${r.ref} ${r.title} (${r.projectName}) : ${person} est cité dans ${r.fields.map((f) => `« ${f} »`).join(', ')} — à revoir dans la fiche, non réaffectée.`;
+  `${codedRef(r, r.ref)} ${r.title} (${r.projectName}) : ${person} est cité dans ${r.fields.map((f) => `« ${f} »`).join(', ')} — à revoir dans la fiche, non réaffectée.`;
 
 export function skippedText(skipped: readonly HandoverSkipped[]): string | null {
   const count = skipped.reduce((s, x) => s + x.refs.length, 0);
   if (count === 0) return null;
-  const list = skipped.map((s) => `${s.projectName} : ${s.refs.join(', ')}`).join(' ; ');
+  const list = skipped.map((s) => `${s.projectName} : ${s.refs.map((ref) => codedRef(s, ref)).join(', ')}`).join(' ; ');
   return `Non proposées : ${plural(count, 'action dans un projet clos, archivé ou une copie', 'actions dans des projets clos, archivés ou des copies')} (${list}).`;
 }
 
 export function partsText(person: string, parts: readonly HandoverPart[]): string | null {
   if (parts.length === 0) return null;
-  return `Parts d’affectation de ${person}, gardées telles quelles (la relève ne les change pas) : ${parts.map((p) => `${p.ref} ${p.title} (${p.projectName}) ${p.percent} %`).join(', ')}.`;
+  return `Parts d’affectation de ${person}, gardées telles quelles (la relève ne les change pas) : ${parts.map((p) => `${codedRef(p, p.ref)} ${p.title} (${p.projectName}) ${p.percent} %`).join(', ')}.`;
 }
 
 /** Compte rendu d'une relève : « N réaffectées, M refusées » et pourquoi. */
-export function resultText(r: { to: string; written: readonly { ref: string; projectName: string }[]; refused: readonly { ref: string; projectName: string; why: string }[] }): string {
+export function resultText(r: { to: string; written: readonly { ref: string; projectName: string; projectCode?: string | undefined }[]; refused: readonly { ref: string; projectName: string; projectCode?: string | undefined; why: string }[] }): string {
   const written = plural(r.written.length, 'réaffectée', 'réaffectées', 'aucune réaffectée');
   const refused =
-    r.refused.length === 0 ? 'aucune refusée' : `${plural(r.refused.length, 'refusée', 'refusées')} : ${r.refused.map((x) => `${x.ref} (${x.projectName}) — ${x.why}`).join(' ; ')}`;
+    r.refused.length === 0 ? 'aucune refusée' : `${plural(r.refused.length, 'refusée', 'refusées')} : ${r.refused.map((x) => `${codedRef(x, x.ref)} (${x.projectName}) — ${x.why}`).join(' ; ')}`;
   const undo = r.written.length > 0 ? ' Un seul « Annuler » défait la relève.' : '';
   return `${written}${r.written.length > 0 ? ` à ${r.to}` : ''}, ${refused}.${undo}`;
 }

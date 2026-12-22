@@ -27,6 +27,7 @@
  *   circuit retiré n'a plus de ligne. Un circuit dont l'ouverture n'est pas lue ne fait aucune ligne (rien n'est deviné).
  * Sur un poste seul, aucun relecteur n'a de compte et tous les gestes sont ceux du poste : aucune ligne, par construction.
  */
+import { withProjectCode } from '../domain/qualified-ref';
 import { designatedOn, designationFieldsOf } from '../people/designation';
 import type { FieldValues, HistoryEvent } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
@@ -53,6 +54,7 @@ export interface ActivityMe {
 export interface ActivityProjectInput {
   id: string;
   name: string;
+  code?: string | null;
   definition: MethodDefinition;
   /** Événements de `history.list` pour ce projet (n'importe quel ordre). */
   events: readonly HistoryEvent[];
@@ -66,6 +68,8 @@ export interface ActivityLine {
   kind: ActivityKind;
   projectId: string;
   projectName: string;
+  /** Code du projet, absent s'il n'en a pas (RCD-19). */
+  projectCode?: string;
   itemId: string;
   ref: string | null;
   title: string | null;
@@ -271,7 +275,7 @@ export function computeForYou(
     const push = (kind: ActivityKind, key: string, itemId: string, e: HistoryEvent, more: Pick<ActivityLine, 'version' | 'verdict'> = {}) => {
       if (since !== undefined && e.at < since) return;
       const s = items.get(itemId)!;
-      lines.push({ key, kind, projectId: project.id, projectName: project.name, itemId, ref: s.ref, title: s.title, at: e.at, seq: e.seq, by: e.actorName, ...more });
+      lines.push({ key, kind, projectId: project.id, projectName: project.name, ...withProjectCode(project), itemId, ref: s.ref, title: s.title, at: e.at, seq: e.seq, by: e.actorName, ...more });
     };
     for (const [id, s] of items) if (!s.deleted && s.assigned) push('assigned', `assigned:${id}`, id, s.assigned);
     for (const [id, c] of comments) {

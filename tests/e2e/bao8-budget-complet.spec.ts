@@ -149,7 +149,7 @@ test('prévision du budget : champs choisis au Studio, coût final estimé, rest
   // Les alertes existantes ne contiennent pas les alertes de prévision ; elles portent le dépassement à expliquer de B.
   const alertes = page.locator('[data-finance="alertes"]');
   await expect(alertes).not.toContainText('Coût final estimé');
-  await expect(alertes).toContainText('B-2 « Maintenance » : payé 750 € au-delà du commandé 700 € — dépassement à expliquer (50 €)');
+  await expect(alertes).toContainText('B-2 « Maintenance » : payé 750,00 € au-delà du commandé 700,00 € — dépassement à expliquer (50,00 €)');
   await expect(alertes.locator('.finance-flag', { hasText: 'Dépassement à expliquer' })).toHaveCount(1);
   await expect(page.locator('div.finance').first()).not.toContainText(/atterrissage/i);
 
@@ -168,8 +168,8 @@ test('prévision du budget : champs choisis au Studio, coût final estimé, rest
   await expect(lineB).toContainText('Fonctionnement');
   await expect(lineB).toContainText(eur('750'));
   await expect(lineB.locator('[data-finance-col="estimateSource"]')).toHaveText('Payé');
-  await expect(lineB.locator('[data-finance="depassement-etat"]')).toHaveText('Dépassement à expliquer (50 €)');
-  await expect(lineB.locator('[data-finance="depassement-cout"]')).toHaveText('coût 50 € (calculé)');
+  await expect(lineB.locator('[data-finance="depassement-etat"]')).toHaveText('Dépassement à expliquer (50,00 €)');
+  await expect(lineB.locator('[data-finance="depassement-cout"]')).toHaveText('coût 50,00 € (calculé)');
   await expect(lineB.getByRole('button', { name: 'Marquer vu' })).toHaveCount(0);
   const lineD = page.locator('[data-finance="lignes"] tr[data-item-ref="B-4"]');
   await expect(lineD.locator('[data-finance-col="forecast"]')).toContainText(eur('9 000'));
@@ -190,13 +190,13 @@ test('prévision du budget : champs choisis au Studio, coût final estimé, rest
   const head = rows.findIndex((r) => r[0] === 'Réf.' && r.includes('Origine du coût final estimé'));
   const cell = (ref: string, col: string) => rows.find((r) => r[0] === ref)![rows[head]!.indexOf(col)];
   expect([cell('B-4', 'Coût final estimé'), cell('B-4', 'Origine du coût final estimé')]).toEqual(['9000', 'Devis']);
-  expect([cell('B-2', 'Coût final estimé'), cell('B-2', 'Dépassement du commandé'), cell('B-2', 'Coût du dépassement'), cell('B-2', 'Origine du coût du dépassement')]).toEqual(['750', 'Dépassement à expliquer (50 €)', '50', 'Calculé']);
+  expect([cell('B-2', 'Coût final estimé'), cell('B-2', 'Dépassement du commandé'), cell('B-2', 'Coût du dépassement'), cell('B-2', 'Origine du coût du dépassement')]).toEqual(['750', 'Dépassement à expliquer (50,00 €)', '50', 'Calculé']);
   expect(rows.find((r) => r[1]?.startsWith('B-2 « Maintenance » : payé') && r[1].includes('au-delà du commandé'))?.[0]).toBe('Dépassement à expliquer');
 
   // Encart « Budget » du tableau de bord : l'alerte, puis plus d'alerte une fois la cause écrite sur la ligne.
   await ongletProjet(page, 'Tableau de bord');
   const card = page.locator('[data-cockpit="budget"]');
-  await expect(card).toContainText('dépassement à expliquer (50 €)');
+  await expect(card).toContainText('dépassement à expliquer (50,00 €)');
   await ongletProjet(page, 'Budget', { exact: true });
   await page.locator('[data-finance="lignes"] tr[data-item-ref="B-2"]').getByRole('button', { name: 'Écrire la cause…' }).click();
   await dialog.getByLabel('Cause du dépassement').fill('Pièces de rechange ajoutées');

@@ -72,9 +72,10 @@ disparaissent seuls, trois au plus à la fois. Dès deux notifications, **Tout f
 
 À l’ouverture d’un espace — y compris au démarrage, quand l’application rouvre le dernier espace utilisé — vous
 arrivez dans la partie **Ma journée**, sur **Mon travail** (toujours le même écran d’arrivée). Cet
-écran réunit, en une colonne, ce qui demande votre attention dans vos projets actifs. En tête, une liste unique
-**À faire aujourd’hui** : les éléments en retard d’abord (marqués « En retard »), puis ceux à faire cette semaine,
-chacun par date. En dessous ne paraissent que les familles qui ont au moins un élément : **Réunions de la semaine**,
+écran réunit, en une colonne, ce qui demande votre attention dans vos projets actifs. En tête,
+**À faire aujourd’hui** : les éléments en retard d’abord (marqués « En retard »), puis ceux à rendre le jour même ; juste
+dessous, **Plus tard cette semaine** donne la suite des sept jours, par date. Dans ces listes, le code du projet précède la
+référence (« SIRH · A-3 ») ; sans code, c’est le nom du projet. En dessous ne paraissent que les familles qui ont au moins un élément : **Réunions de la semaine**,
 **Décisions à prendre**, **Jalons à surveiller** et **Propositions à valider** (les propositions viennent des réunions,
 des assistants et des extensions : [chapitre 9](09-reunions-enregistrements.md)). Quand rien ne demande votre attention,
 une seule phrase le dit.
@@ -93,8 +94,8 @@ projet** ; ensuite, un nouveau projet se crée depuis Portefeuille › **Projets
 
 Le bouton **Personnaliser** de « Mon travail » ouvre une section où chaque famille peut être retirée (case à cocher) ou
 réordonnée (**↑** / **↓**) ; **Enregistrer la disposition** applique, **Revenir au modèle** restaure la disposition
-fournie. « À faire aujourd’hui : en retard » et « À faire aujourd’hui : cette semaine » règlent les deux parties de la
-liste unique, qui prend la place de la première des deux.
+fournie. « À faire aujourd’hui : en retard » et « À faire aujourd’hui : cette semaine » règlent ces deux familles,
+affichées ensemble à la place de la première des deux.
 
 Quand une liste dépasse douze lignes, elle n’en affiche que douze et propose **Voir les N éléments** : un dialogue
 liste alors **tous** les éléments de la catégorie, avec le périmètre rappelé en haut. Vous pouvez **rechercher**

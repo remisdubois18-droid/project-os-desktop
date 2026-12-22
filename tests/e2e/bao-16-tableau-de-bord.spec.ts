@@ -137,7 +137,7 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; compte sans
   expect(text.text.indexOf('Graphique du budget')).toBeGreaterThan(text.text.indexOf('Marchés et achats'));
   // « 1 500 € » : tableau « Budget », valeur dessinée au-dessus de la barre, tableau équivalent du graphique.
   const after = text.text.slice(text.text.indexOf('Graphique du budget'));
-  expect(after.match(/1\s500 €/g)?.length ?? 0).toBe(2);
+  expect(after.match(/1\s500,00 €/g)?.length ?? 0).toBe(2);
   expect(after.match(/Montant prévu/g)?.length ?? 0).toBe(2);
   // La barre « Montant prévu » est dessinée dans la couleur de la palette du noyau (`--chart-planned`, #2b5797).
   expect(await pdfFillColors(pdf)).toContain('#2b5797');
@@ -154,7 +154,7 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; compte sans
   const rows = xlsxRows(xlsx);
   expect(rows[0]![0]).toBe('Tableau de bord — Refonte intranet');
   expect(rows.some((r) => r.includes('Recenser les besoins'))).toBe(true);
-  expect(rows.some((r) => r[0] === 'Montant prévu' && /^1\s500 €$/.test(r[1]!))).toBe(true);
+  expect(rows.some((r) => r[0] === 'Montant prévu' && /^1\s500,00 €$/.test(r[1]!))).toBe(true);
   expect(rows).toContainEqual(['⛅ À surveiller']);
   expect(rows).toContainEqual(['Recette décalée.']);
   expect(rows).toContainEqual(['Marchés ouverts', '1']);
@@ -166,7 +166,7 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; compte sans
   const chartAt = firsts.indexOf('Graphique du budget');
   expect(rows[chartAt + 1]).toEqual(['Mesure', 'Montant']);
   expect(rows[chartAt + 2]![0]).toBe('Montant prévu');
-  expect(rows[chartAt + 2]![1]).toMatch(/^1\s500 €$/);
+  expect(rows[chartAt + 2]![1]).toMatch(/^1\s500,00 €$/);
   expect(zipEntries(xlsx).find((e) => e.name === 'xl/worksheets/sheet1.xml')!.data.toString('utf8')).not.toContain('<f>');
   await dialog.locator('[data-export-close="dashboard"]').click();
   // `omitted` vide : tout encart affiché est repris (appel direct, mêmes lectures que la boîte pour ce compte).

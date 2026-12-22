@@ -214,14 +214,14 @@ describe('Libérer (D-290) : baisse de l’enveloppe ; le prévu de la ligne seu
     expect((await offerOf(app, def, projectId, economie.id, ALL)).kind).toBe('offered');
     const w = writeOf(projectId, p, 'release', licences.id);
     expect(((B.savingPreviewSentences as AnyFn)(writeIn(w), '€' as never) as string[]).map(plain)).toEqual([
-      'Enveloppe : 11 000 € → 10 500 €',
-      'B-1 Licences : prévu inchangé (2 000 €) ; la ligne porte la trace de l’effet.',
+      'Enveloppe : 11 000,00 € → 10 500,00 €',
+      'B-1 Licences : prévu inchangé (2 000,00 €) ; la ligne porte la trace de l’effet.',
     ]);
     seen.length = 0;
     const out = await apply(w);
     expect(writes()).toEqual(['projects.update', 'links.create']);
     expect(out).toMatchObject({ why: null, stale: false, envelopeWritten: true, linesWritten: [], partialWhy: null, traceWhy: null });
-    expect(done(out, w)).toBe('Économie libérée : enveloppe baissée à 10 500 € ; prévu de B-1 inchangé.');
+    expect(done(out, w)).toBe('Économie libérée : enveloppe baissée à 10 500,00 € ; prévu de B-1 inchangé.');
     expect(await envelopeOf(app, projectId)).toBe(10500);
     expect(await plannedOf(app, licences.id)).toBe(2000);
     expect((await savingLinksOf(app, projectId)).map((l) => [l.kind, l.fromId, l.toId])).toEqual([['changes.released', economie.id, licences.id]]);
@@ -248,7 +248,7 @@ describe('Libérer (D-290) : baisse de l’enveloppe ; le prévu de la ligne seu
       linkNoRight: false,
       envelope: { status: 'restored', value: 11000 },
     });
-    expect(plain((B.savingUndoSentence as AnyFn)(u as never, '€' as never) as string)).toBe('Effet de l’économie annulé. Trace retirée. Enveloppe remise à 11 000 €.');
+    expect(plain((B.savingUndoSentence as AnyFn)(u as never, '€' as never) as string)).toBe('Effet de l’économie annulé. Trace retirée. Enveloppe remise à 11 000,00 €.');
     expect(await envelopeOf(app, projectId)).toBe(11000);
     expect(await savingLinksOf(app, projectId)).toEqual([]);
     expect((await offerOf(app, def, projectId, economie.id, ALL)).kind).toBe('offered');
@@ -259,14 +259,14 @@ describe('Libérer (D-290) : baisse de l’enveloppe ; le prévu de la ligne seu
     const p = await savingPreview(app, def, projectId, economie.id);
     const w = writeOf(projectId, p, 'release', licences.id, '', true);
     expect(w.ok).toBe(true);
-    expect(((B.savingPreviewSentences as AnyFn)(writeIn(w), '€' as never) as string[]).map(plain)).toEqual(['Enveloppe : 11 000 € → 10 500 €', 'B-1 Licences : prévu 2 000 € → 1 500 €']);
+    expect(((B.savingPreviewSentences as AnyFn)(writeIn(w), '€' as never) as string[]).map(plain)).toEqual(['Enveloppe : 11 000,00 € → 10 500,00 €', 'B-1 Licences : prévu 2 000,00 € → 1 500,00 €']);
 
     seen.length = 0;
     const out = await apply(w);
     // Chaque écriture est suivie de sa trace : une panne au milieu laisse toujours la trace de ce qui a été écrit.
     expect(writes()).toEqual(['projects.update', 'links.create', 'items.update', 'links.create']);
     expect(out).toMatchObject({ why: null, stale: false, envelopeWritten: true, partialWhy: null, traceWhy: null });
-    expect(done(out, w)).toBe('Économie libérée : enveloppe baissée à 10 500 € ; prévu de B-1 baissé à 1 500 €.');
+    expect(done(out, w)).toBe('Économie libérée : enveloppe baissée à 10 500,00 € ; prévu de B-1 baissé à 1 500,00 €.');
     expect(await envelopeOf(app, projectId)).toBe(10500);
     expect(await plannedOf(app, licences.id)).toBe(1500);
     expect((await savingLinksOf(app, projectId)).map((l) => [l.kind, l.fromId, l.toId])).toEqual([
@@ -313,7 +313,7 @@ describe('Libérer (D-290) : baisse de l’enveloppe ; le prévu de la ligne seu
       linkNoRight: false,
       envelope: { status: 'restored', value: 11000 },
     });
-    expect(plain((B.savingUndoSentence as AnyFn)(u as never, '€' as never) as string)).toBe('Effet de l’économie annulé : prévu de B-1 remis à 2 000 €. Traces retirées. Enveloppe remise à 11 000 €.');
+    expect(plain((B.savingUndoSentence as AnyFn)(u as never, '€' as never) as string)).toBe('Effet de l’économie annulé : prévu de B-1 remis à 2 000,00 €. Traces retirées. Enveloppe remise à 11 000,00 €.');
     expect(await envelopeOf(app, projectId)).toBe(11000);
     expect(await plannedOf(app, licences.id)).toBe(2000);
     expect(await savingLinksOf(app, projectId)).toEqual([]);
@@ -329,8 +329,8 @@ describe('Réaffecter : de la ligne qui porte l’économie vers une autre ligne
     expect(writeOf(projectId, p, 'reallocate', licences.id, licences.id).ok).toBe(false);
     const w = writeOf(projectId, p, 'reallocate', licences.id, b2.id);
     expect(((B.savingPreviewSentences as AnyFn)(writeIn(w), '€' as never) as string[]).map(plain)).toEqual([
-      'B-1 Licences : prévu 2 000 € → 1 500 €',
-      'B-2 Changement C-1 : Mobilier en plus : prévu 1 000 € → 1 500 €',
+      'B-1 Licences : prévu 2 000,00 € → 1 500,00 €',
+      'B-2 Changement C-1 : Mobilier en plus : prévu 1 000,00 € → 1 500,00 €',
       'Enveloppe et prévu total inchangés.',
     ]);
     seen.length = 0;
@@ -338,7 +338,7 @@ describe('Réaffecter : de la ligne qui porte l’économie vers une autre ligne
     // D'abord la source (−) et sa trace, puis la cible (+) et sa trace : interrompue, la réaffectation n'augmente jamais le prévu total.
     expect(writes()).toEqual(['items.update', 'links.create', 'items.update', 'links.create']);
     expect(out).toMatchObject({ why: null, envelopeWritten: false, partialWhy: null, traceWhy: null });
-    expect(done(out, w)).toBe('Économie réaffectée : prévu de B-1 baissé à 1 500 € ; prévu de B-2 porté à 1 500 €.');
+    expect(done(out, w)).toBe('Économie réaffectée : prévu de B-1 baissé à 1 500,00 € ; prévu de B-2 porté à 1 500,00 €.');
     expect(await plannedOf(app, licences.id)).toBe(1500);
     expect(await plannedOf(app, b2.id)).toBe(1500);
     expect(await envelopeOf(app, projectId)).toBe(11000);
@@ -448,7 +448,7 @@ describe('pannes', () => {
     expect(out).toMatchObject({ why: null, stale: false, envelopeWritten: true, linesWritten: [], traceWhy: null });
     expect(out.partialWhy).toBe('la ligne B-1 a changé depuis l’aperçu');
     expect(done(out, w)).toBe(
-      'Enveloppe baissée à 10 500 €, mais le prévu de B-1 n’a pas été baissé (la ligne B-1 a changé depuis l’aperçu). La trace dit ce qui a été écrit ; « Annuler » le remet.',
+      'Enveloppe baissée à 10 500,00 €, mais le prévu de B-1 n’a pas été baissé (la ligne B-1 a changé depuis l’aperçu). La trace dit ce qui a été écrit ; « Annuler » le remet.',
     );
     expect(await envelopeOf(app, projectId)).toBe(10500);
     expect(await plannedOf(app, licences.id)).toBe(2000);
@@ -521,7 +521,7 @@ describe('pannes', () => {
     const w = writeOf(projectId, p, 'reallocate', licences.id, b2.id);
     const out = await apply(w);
     expect(out.partialWhy).toBe('la ligne B-2 a changé depuis l’aperçu');
-    expect(done(out, w)).toBe('Prévu de B-1 baissé à 1 500 €, mais celui de B-2 n’a pas été porté à 1 500 € (la ligne B-2 a changé depuis l’aperçu). La trace dit ce qui a été écrit ; « Annuler » le remet.');
+    expect(done(out, w)).toBe('Prévu de B-1 baissé à 1 500,00 €, mais celui de B-2 n’a pas été porté à 1 500,00 € (la ligne B-2 a changé depuis l’aperçu). La trace dit ce qui a été écrit ; « Annuler » le remet.');
     expect(await plannedOf(app, licences.id)).toBe(1500);
     expect(await plannedOf(app, b2.id)).toBe(1000);
     expect((await savingLinksOf(app, projectId)).map((l) => [l.kind, l.toId])).toEqual([['changes.reallocated', licences.id]]);

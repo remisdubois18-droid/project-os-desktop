@@ -83,7 +83,7 @@ describe('BAO-8 4c-3 — branchement des pièces dans `projectBudget`', () => {
     expect(without(def, items).totals).toEqual({ planned: 10000, committed: 6000, actual: 3000 });
     // D-335 (réponse du propriétaire du 2026-12-15) : l'écart entre le réel des pièces et la saisie est une alerte, à corriger ou valider.
     expect(summary.alerts.map((a) => [a.kind, a.level, a.itemId])).toEqual([['pieces_gap', 'warning', items[0]!.id]]);
-    expect(summary.alerts[0]!.message.replace(/[\u00a0\u202f]/g, ' ')).toContain('payé d’après les pièces 2 000 €, saisi 3 000 € (écart 1 000 €). Les pièces sont comptées : corrigez la saisie ou reprenez le montant des pièces.');
+    expect(summary.alerts[0]!.message.replace(/[\u00a0\u202f]/g, ' ')).toContain('payé d’après les pièces 2 000,00 €, saisi 3 000,00 € (écart 1 000,00 €). Les pièces sont comptées : corrigez la saisie ou reprenez le montant des pièces.');
   });
 
   it('les éléments ne sont pas modifiés ; une pièce annulée ou supprimée ne compte pas', () => {
@@ -112,7 +112,7 @@ describe('BAO-8 4c-3 — `linked` d’une ligne : sources entières, part payée
       paid: 2000,
       paidUnknownCount: 0,
       explanation:
-        'Commandé selon les pièces : 1 commande non annulée liée ; facturé selon les pièces : 3 000 € (2 factures non annulées liées), dont payé : 2 000 € ; champ lu : « Montant ». Montants saisis gardés sur la ligne ; les pièces liées comptent à leur place.',
+        'Commandé selon les pièces : 1 commande non annulée liée ; facturé selon les pièces : 3 000,00 € (2 factures non annulées liées), dont payé : 2 000,00 € ; champ lu : « Montant ». Montants saisis gardés sur la ligne ; les pièces liées comptent à leur place.',
       gap: { committed: null, paid: 1000 },
       counted: { committed: true, paid: true },
       entered: { committed: 6000, actual: 3000 },
@@ -176,9 +176,9 @@ describe('BAO-8 4c-3 — `linked` d’une ligne : sources entières, part payée
     expect(s.lines[0]).toMatchObject({ committed: 12000, overruns: ['committed'] });
     expect(s.lines[0]!.linked).toMatchObject({ counted: { committed: true, paid: false }, entered: { committed: 10000, actual: null }, gap: { committed: -2000, paid: null } });
     expect(s.alerts.map((a) => a.message.replace(/[\u00a0\u202f]/g, ' '))).toEqual([
-      'Dépassement : le total commandé (12 000 €) dépasse le total prévu (10 000 €) de 2 000 €.',
-      'R-' + l.ref.slice(2) + ' « ' + l.title + ' » : commandé 12 000 € supérieur au prévu 10 000 €.',
-      'R-' + l.ref.slice(2) + ' « ' + l.title + ' » : commandé d’après les pièces 12 000 €, saisi 10 000 € (écart 2 000 €). Les pièces sont comptées : corrigez la saisie ou reprenez le montant des pièces.',
+      'Dépassement : le total commandé (12 000,00 €) dépasse le total prévu (10 000,00 €) de 2 000,00 €.',
+      'R-' + l.ref.slice(2) + ' « ' + l.title + ' » : commandé 12 000,00 € supérieur au prévu 10 000,00 €.',
+      'R-' + l.ref.slice(2) + ' « ' + l.title + ' » : commandé d’après les pièces 12 000,00 €, saisi 10 000,00 € (écart 2 000,00 €). Les pièces sont comptées : corrigez la saisie ou reprenez le montant des pièces.',
     ]);
     // Geste « Reprendre le montant des pièces » : la saisie prend 12 000 €, l'alerte d'écart disparaît.
     const cfg = resolveFinanceConfig(def).config!.budget!.types.find((c) => c.typeKey === l.typeKey)!;
@@ -198,7 +198,7 @@ describe('BAO-8 4c-3 — `linked` d’une ligne : sources entières, part payée
     const { l, summary } = r3(noPaymentDate);
     expect(summary.lines.find((x) => x.id === l.id)).toMatchObject({ committed: 6000, actual: 3000 });
     expect(summary.alerts.map((a) => a.message.replace(/[\u00a0\u202f]/g, ' '))).toContain(
-      `${l.ref} « ${l.title} » : payé non connu d’après les factures liées (type sans date de paiement) ; le payé saisi sur la ligne (3 000 €) est compté.`,
+      `${l.ref} « ${l.title} » : payé non connu d’après les factures liées (type sans date de paiement) ; le payé saisi sur la ligne (3 000,00 €) est compté.`,
     );
   });
 

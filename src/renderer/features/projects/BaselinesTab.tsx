@@ -9,7 +9,7 @@ import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
 import { workdayGap } from '../../../core/domain/workday-spans';
 import type { ResolvedCalendar } from '../../../core/domain/workcal-resolve';
 import { approvedChanges } from '../../../core/changes/impacts';
-import { formatAmount } from '../../../core/finance/format';
+import { formatMoney } from '../../../core/finance/format';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -67,8 +67,8 @@ function BudgetComparison({ budgetCaptured, budget, hasBudget }: { budgetCapture
     );
   }
   if (!budget) return null;
-  const money = (v: number | null, currency: string | undefined) => (v === null || currency === undefined ? 'non configuré' : `${formatAmount(v)} ${currency}`);
-  const delta = (d: number | undefined, currency: string | undefined) => (d === undefined || d === 0 || !currency ? '' : `${d > 0 ? '+' : '−'}${formatAmount(Math.abs(d))} ${currency}`);
+  const money = (v: number | null, currency: string | undefined) => (v === null || currency === undefined ? 'non configuré' : `${formatMoney(v)} ${currency}`);
+  const delta = (d: number | undefined, currency: string | undefined) => (d === undefined || d === 0 || !currency ? '' : `${d > 0 ? '+' : '−'}${formatMoney(Math.abs(d))} ${currency}`);
   const rows = (['planned', 'committed', 'actual'] as const).map((m) => ({ key: m, label: m === 'planned' ? 'Total prévu' : m === 'committed' ? 'Total commandé' : 'Total payé' }));
   const envelopeLabel = budget.current?.envelope?.label ?? budget.baseline?.envelope?.label ?? null;
   const change = (m: string) => budget.changes.find((c) => c.measure === m);

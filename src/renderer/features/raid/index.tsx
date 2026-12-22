@@ -12,6 +12,8 @@ import { RaidRisksCard } from './RaidRisksCard';
 import { RaidStudioInsert } from './RaidStudio';
 // Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
 const RaidTab = lazyScreen(() => import('./RaidTab'), 'RaidTab');
+// ERG-12 : traitement dans la fiche d'un risque, chargé avec la première fiche de risque ouverte.
+const RiskSheetTreatment = lazyScreen(() => import('./RiskSheetTreatment'), 'RiskSheetTreatment');
 import './raid.css';
 import { lazyScreen } from '../../components/lazy-screen';
 
@@ -38,6 +40,15 @@ export const raidFeature: FeatureModule = {
       order: 20,
       isAvailable: (ctx) => typesWithTrait(ctx.method.definition, 'risk').length > 0,
       render: (ctx) => <RaidRisksCard ctx={ctx} />,
+    },
+  ],
+  itemFieldMarks: [
+    {
+      key: 'risk-treatment',
+      order: 5,
+      placement: 'status',
+      render: ({ projectId, item, type, sheet }) =>
+        type.traits.includes('risk') && !item.deletedAt && sheet ? <RiskSheetTreatment key={item.id} projectId={projectId} item={item} {...sheet} /> : null,
     },
   ],
   studioInserts: [{ key: 'raid-studio', target: 'types', order: 30, render: (ctx) => <RaidStudioInsert {...ctx} /> }],

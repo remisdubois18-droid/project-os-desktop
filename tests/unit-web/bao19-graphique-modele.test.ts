@@ -33,7 +33,7 @@ group('unité « count »', () => {
     expect(valueText({ kind: 'count', label: 'points' }, 12)).toBe('12 points');
     expect(valueText({ kind: 'count', label: 'points' }, 2.5)).toBe('2,5 points');
     expect(valueText({ kind: 'count', label: 'jours' }, 1200)).toBe('1 200 jours');
-    expect(valueText({ kind: 'amount', currency: 'EUR' }, 12000)).toBe('12 000 EUR');
+    expect(valueText({ kind: 'amount', currency: 'EUR' }, 12000)).toBe('12 000,00 EUR');
     expect(valueText({ kind: 'percent' }, 41.6)).toBe('42 %');
   });
   it('tableau et description : trou dit « — » / « non renseigné », jamais 0', () => {

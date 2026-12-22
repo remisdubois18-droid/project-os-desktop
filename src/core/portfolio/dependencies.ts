@@ -11,6 +11,7 @@
  * jour de travail après la fin de l'amont ; l'aval qui commence le jour où l'amont finit a 1 jour de travail de retard, comme au Gantt. Avant : une
  * comparaison de dates civiles (« échéance de l'amont postérieure au début de l'aval »), qui ne voyait ni ce jour ni les jours chômés.
  */
+import { codedRef, withProjectCode } from '../domain/qualified-ref';
 import type { Item, Link, LinkEnd, Project } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import type { DependencyConflict, DependencyConflictKind, DependencyEdge, DependencyEnd } from '../contracts/api/portfolio';
@@ -46,6 +47,7 @@ export function dependencyEnd(item: Item, def: MethodDefinition, project: Projec
     due: roleDate(findType(def, item.typeKey), item.fields, 'due', 'date'),
     projectId: project.id,
     projectName: project.name,
+    ...withProjectCode(project),
     projectStatus: project.status,
     nature: 'real',
   };
@@ -81,7 +83,7 @@ export function replacementEnd(end: LinkEnd): DependencyEnd {
 const isOpen = (e: DependencyEnd) => e.category === 'todo' || e.category === 'active' || e.category === null;
 // Une extrémité de remplacement n'a pas de projet à nommer : la charge D8 est sa seule donnée (rien au-delà, §5).
 const name = (e: DependencyEnd, other: DependencyEnd) =>
-  `${e.ref} « ${e.title} »${e.nature === 'replacement' ? ` (${REPLACEMENT_END_LABEL})` : e.projectId !== other.projectId ? ` (projet ${e.projectName})` : ''}`;
+  `${e.projectId !== other.projectId ? codedRef(e, e.ref) : e.ref} « ${e.title} »${e.nature === 'replacement' ? ` (${REPLACEMENT_END_LABEL})` : e.projectId !== other.projectId ? ` (projet ${e.projectName})` : ''}`;
 
 /**
  * Dates d'une dépendance « fin → début, 0 jour » vues par la règle du Gantt : période de l'amont et de l'aval (celle du Gantt, `timedTaskOf` ;
