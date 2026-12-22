@@ -26,6 +26,7 @@
  */
 import { existsSync } from 'node:fs';
 import { win32 } from 'node:path';
+import { OFFICE_CONVERTER_NAME } from '../../../core/documents/view-formats';
 import type { ConverterFamily, ConverterStatus } from '../../../core/contracts/api/documents';
 
 /** Préfixe du chemin d'un convertisseur Office (`office:<chemin de powershell.exe>`), distinct d'un `soffice`. */
@@ -203,7 +204,7 @@ export function officeStatusFrom(path: string, stdout: string): ConverterStatus 
   }
   const present = OFFICE_FAMILIES.filter((f) => families[f]);
   const version = versions.length ? `${versions[0]}.0` : null;
-  const name = 'Microsoft Office';
+  const name = OFFICE_CONVERTER_NAME;
   if (!present.length) {
     return { state: 'absent', name: null, version: null, path: null, families, detail: 'Aucun convertisseur n’a été trouvé sur ce poste (ni LibreOffice, ni Word, Excel ou PowerPoint) : l’aperçu fidèle, l’export PDF et l’import des formats binaires anciens sont à faire.' };
   }

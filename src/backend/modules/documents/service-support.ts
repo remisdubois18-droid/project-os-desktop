@@ -36,7 +36,7 @@ export const NATIVE_KEPT: Record<string, string> = {
 /** Motif dit pour une version qui ne se modifie pas dans Project OS à cause de son format. */
 export function nativeFormatRefusal(fileName: string): string {
   // Présentation ou classeur arrivés sur un chemin réservé au DOCX (impression PDF sans convertisseur, lecture en blocs) : motif juste.
-  if (NATIVE_OFFICE.has(extname(fileName).toLowerCase())) return 'cette opération ne vaut que pour un document Word (.docx) ; pour une présentation ou un classeur, utilisez « Exporter en PDF… » (LibreOffice) ou « Exporter une copie… ».';
+  if (NATIVE_OFFICE.has(extname(fileName).toLowerCase())) return 'cette opération ne vaut que pour un document Word (.docx) ; pour une présentation ou un classeur, utilisez « Exporter en PDF… » ou « Exporter une copie… ».';
   const kept = NATIVE_KEPT[extname(fileName).toLowerCase()];
   if (kept) return `${kept} ne se modifie pas dans Project OS. Utilisez « Ouvrir pour modifier » pour ce fichier.`;
   return 'Seuls un document Word (.docx), une présentation PowerPoint (.pptx) et un classeur Excel (.xlsx) se modifient dans Project OS. Utilisez « Ouvrir pour modifier » pour ce fichier.';

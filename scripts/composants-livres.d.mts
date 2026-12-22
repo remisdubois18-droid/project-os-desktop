@@ -39,7 +39,6 @@ export interface CycloneDxList {
   components: CycloneDxComponent[];
   dependencies: { ref: string; dependsOn: string[] }[];
 }
-export declare function sourceFileIdentity(file: string): { name: string; version: string | null };
 export declare function componentsList(a: {
   version: string;
   stamp: { commit: string; dirty: boolean; builtAt: string };

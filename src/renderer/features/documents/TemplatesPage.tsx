@@ -276,7 +276,7 @@ function LibraryPanel({ onAdded }: { onAdded: (id: string) => void }) {
 export interface MinutesTemplateChoice {
   id: string;
   name: string;
-  /** Format du fichier du modèle : donne ceux du fichier rendu (`docx` → Word, `odt` → ODT ; PDF en plus avec LibreOffice). */
+  /** Format du fichier du modèle : donne ceux du fichier rendu (`docx` → Word, `odt` → ODT ; PDF en plus avec Word ou LibreOffice). */
   format: 'docx' | 'odt';
   /** Dernière version publiée (`null` : jamais publié, donc pas encore utilisable pour un export). */
   publishedVersion: number | null;
@@ -327,7 +327,7 @@ function MinutesTemplatesPanel({ onImport, onAdded }: { onImport: () => void; on
       <h3 id="documents-minutes-title">Compte rendu de réunion</h3>
       <MoreHelp>
         <p>
-          Le compte rendu publié d’une réunion peut être rempli dans un modèle de l’organisation (Word, ODT ; PDF si LibreOffice est installé).
+          Le compte rendu publié d’une réunion peut être rempli dans un modèle de l’organisation (Word, ODT ; PDF si Word ou LibreOffice est installé).
           Le modèle ne lit que la réunion et sa version publiée, jamais un élément du projet. L’export Word ou page web sans modèle reste disponible.
         </p>
       </MoreHelp>

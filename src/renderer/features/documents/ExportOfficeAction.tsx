@@ -21,7 +21,7 @@ export function ExportOfficeAction({ documentId, versionId, version, fileName, t
   return <>
     <Button size="sm" disabled={busy} onClick={() => { setError(null); setAcknowledgeLosses(false); setOpen(true); }} aria-label={`Exporter la version ${version} dans un autre format`}>Exporter dans un autre format…</Button>
     {open && <Modal title={`Exporter la version ${version}`} onClose={() => { if (!busy) setOpen(false); }}>
-      <p>Une copie sera écrite à l’emplacement choisi. {format === 'xlsb' ? 'L’export XLSB fonctionne hors ligne.' : 'LibreOffice est nécessaire pour changer de format.'} La conversion peut modifier la mise en page ou certaines fonctions : relisez le fichier exporté.</p>
+      <p>Une copie sera écrite à l’emplacement choisi. {format === 'xlsb' ? 'L’export XLSB fonctionne hors ligne.' : 'Word, Excel, PowerPoint ou LibreOffice est nécessaire pour changer de format.'} La conversion peut modifier la mise en page ou certaines fonctions : relisez le fichier exporté.</p>
       <FormField label="Format de destination" htmlFor={`office-format-${versionId}`}>
         <select id={`office-format-${versionId}`} value={format} onChange={(e) => { setFormat(e.target.value as OfficeExportFormat); setAcknowledgeLosses(false); }} disabled={busy}>
           {formats.map((key) => <option key={key} value={key}>{OFFICE_EXPORTS[key].label}</option>)}

@@ -18,7 +18,6 @@ import {
   componentsListProblems,
   declaredPaths,
   nativeNotices,
-  sourceFileIdentity,
   type BundledPackage,
   type CycloneDxComponent,
 } from '../../scripts/composants-livres.mjs';
@@ -50,20 +49,23 @@ describe('liste CycloneDX des composants livrés', () => {
     for (const name of ['react', 'pdfjs-dist', 'lexical', 'imapflow', 'electron', 'sherpa-onnx-win-x64']) expect(named(components, name)?.purl, name).toMatch(/^pkg:npm\//);
     expect(named(components, '@svar-ui/react-gantt')?.purl).toMatch(/^pkg:npm\/%40svar-ui\/react-gantt@/);
     expect(named(components, 'react')?.hashes?.[0]).toMatchObject({ alg: 'SHA-512', content: expect.stringMatching(/^[0-9a-f]{128}$/) as string });
-    for (const name of ['Chromium', 'Node.js', 'FFmpeg', 'SQLite', 'Eclipse Temurin (OpenJDK)', 'LibreOffice', 'mpxj', 'jackcess', 'SheetJS Community Edition', 'onenote_parser', 'ONNX Runtime', 'Silero VAD']) expect(named(components, name), name).toBeDefined();
-    expect(named(components, 'LibreOffice')?.components?.length).toBeGreaterThan(100);
+    for (const name of ['Chromium', 'Node.js', 'FFmpeg', 'SQLite', 'Eclipse Temurin (OpenJDK)', 'mpxj', 'jackcess', 'SheetJS Community Edition', 'onenote_parser', 'ONNX Runtime', 'Silero VAD']) expect(named(components, name), name).toBeDefined();
     expect(named(components, 'onenote_parser')?.components?.length).toBeGreaterThan(40);
     expect(named(components, 'ONNX Runtime')?.components?.map((c) => c.name)).toEqual(expect.arrayContaining(['protobuf', 'abseil-cpp', 'flatbuffers']));
   });
 
-  it('dit sans détour les licences à obligations (GPL d’eSpeak NG, contenu dans sherpa-onnx ; LGPL ; MPL)', () => {
+  it('dit sans détour les licences à obligations (LGPL, MPL)', () => {
     const { components } = list();
-    expect(licence(named(components, 'eSpeak NG'))).toBe('GPL-3.0-or-later');
     expect(licence(named(components, 'mpxj'))).toBe('LGPL-2.1-or-later');
-    expect(licence(named(components, 'LibreOffice'))).toBe('MPL-2.0');
-    expect(named(components, 'eSpeak NG')?.externalReferences?.[0]?.url).toContain('ed530aa113046142eb5115cf2fc9157854d0ffe1');
-    const avis = readFileSync(join(root, 'resources', 'LOGICIELS-LIBRES.txt'), 'utf8');
-    expect(avis).toContain(named(components, 'eSpeak NG')!.externalReferences![0]!.url);
+    expect(licence(named(components, 'onenote_parser'))).toBe('MPL-2.0');
+  });
+
+  it('ni LibreOffice ni eSpeak NG (choix du propriétaire du 2026-12-22) : aucun composant sous GPL sans exception', () => {
+    const { components } = list({ complet: true });
+    const all = components.flatMap((c) => [c, ...(c.components ?? [])]);
+    expect(all.filter((c) => /libreoffice|espeak|piper/i.test(c.name)).map((c) => c.name)).toEqual([]);
+    expect(all.filter((c) => /\bGPL-/.test(licence(c)?.replace(/GPL-2\.0-only WITH Classpath-exception-2\.0/, '') ?? '')).map((c) => c.name)).toEqual([]);
+    expect(nativeNotices({ complet: true })).not.toMatch(/espeak|GNU GENERAL PUBLIC LICENSE\s+Version 3/i);
   });
 
   it('modèle de transcription déclaré dans l’installateur complet seulement', () => {
@@ -90,12 +92,6 @@ describe('liste CycloneDX des composants livrés', () => {
       'composants.cdx.json : Chromium sans version ou sans licence.',
       `composants.cdx.json : repère absent ou en double (${bare['bom-ref']}).`,
     ]);
-  });
-
-  it('lit le nom et la version dans un nom de fichier de sources', () => {
-    expect(sourceFileIdentity('48d647fbd8ef8889e5a7f422c1bfda94-clucene-core-2.3.3.4.tar.gz')).toEqual({ name: 'clucene-core', version: '2.3.3.4' });
-    expect(sourceFileIdentity('boost_1_91_0.tar.xz')).toEqual({ name: 'boost', version: '1.91.0' });
-    expect(sourceFileIdentity('breakpad-b324760c7f53667af128a6b77b790323da04fcb9.tar.xz')).toEqual({ name: 'breakpad', version: 'b324760c7f53667af128a6b77b790323da04fcb9' });
   });
 });
 
@@ -124,7 +120,7 @@ describe('versions recopiées de binaires', () => {
 describe('avis de licence des composants natifs', () => {
   it('donne le texte de chaque licence absente des paquets livrés', () => {
     const text = nativeNotices();
-    for (const t of ['Copyright (c) Microsoft Corporation', 'Silero Team', 'Ulrich Telle', 'GNU GENERAL PUBLIC LICENSE', 'Apache License', 'Mozilla Public License', 'Mark Borgerding', 'Daniel Müllner', 'Niels Lohmann', 'Michael Hansen', 'protocolbuffers/protobuf', 'Public Domain or MIT']) expect(text, t).toContain(t);
+    for (const t of ['Copyright (c) Microsoft Corporation', 'Silero Team', 'Ulrich Telle', 'Apache License', 'Mozilla Public License', 'Mark Borgerding', 'Daniel Müllner', 'Niels Lohmann', 'protocolbuffers/protobuf']) expect(text, t).toContain(t);
     expect(text).not.toContain('OpenAI');
     expect(nativeNotices({ complet: true })).toContain('OpenAI');
   });
@@ -144,7 +140,7 @@ describe('lecture par l’Aide (app.components)', () => {
     const r = shippedComponents([resources, dist]);
     expect(r).toMatchObject({ freeSoftware: 'sources', notices: 'avis' });
     expect(r?.components.find((c) => c.name === 'react')).toMatchObject({ license: 'MIT', role: null, parts: 0 });
-    expect(r?.components.find((c) => c.name === 'LibreOffice')).toMatchObject({ license: 'MPL-2.0', role: expect.stringContaining('Aperçu') as string, parts: 150, note: expect.stringContaining('construction') as string });
+    expect(r?.components.find((c) => c.name === 'onenote_parser')).toMatchObject({ license: 'MPL-2.0', role: expect.stringContaining('OneNote') as string, parts: expect.any(Number) as number, note: expect.stringContaining('construction') as string });
     expect(r?.components.find((c) => c.name.startsWith('Dictionnaire anglais'))?.license).toBe('SCOWL');
   });
 

@@ -30,8 +30,7 @@
   "tests/unit/d233-disque-sans-lettre-windows.test.ts": 4,
   "tests/unit/d233-marche-place.test.ts": 1,
   "tests/unit/d234-changement-dossier-windows.test.ts": 8,
-  "tests/unit/d341-installateur-libreoffice.test.ts": 2,
-  "tests/unit/d361-sources-tierces.test.ts": 2,
+  "tests/unit/d361-sources-tierces.test.ts": 1,
   "tests/unit/d461-vidage-prudence.test.ts": 1,
   "tests/unit/f1a-lecture-lien-windows.test.ts": 1,
   "tests/unit/f2-liste-lien-windows.test.ts": 3,
@@ -39,6 +38,7 @@
   "tests/unit/formats-matrix.test.ts": 1,
   "tests/unit/formats-plat.test.ts": 3,
   "tests/unit/formats-robustesse-7.test.ts": 1,
+  "tests/unit/installateur-sans-libreoffice.test.ts": 2,
   "tests/unit/migrations-frozen.test.ts": 1,
   "tests/unit/one-component.test.ts": 9
 }

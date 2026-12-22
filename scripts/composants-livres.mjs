@@ -4,7 +4,7 @@
 // `resources/` (et non dans app.asar) :
 //   - `composants.cdx.json` : liste au format CycloneDX 1.6 (JSON) de tout ce que contient l'installateur Windows : paquets
 //     npm regroupés ou chargés à l'exécution, et composants hors npm (Chromium, Node, FFmpeg, SQLite, runtime Java,
-//     LibreOffice et ses bibliothèques, moteur de transcription, lecteurs de formats, dictionnaires) ;
+//     moteur de transcription, lecteurs de formats, dictionnaires) ;
 //   - `THIRD_PARTY_NOTICES.txt` : textes de licence des paquets regroupés (`licences-lib.mjs`), complétés ici par ceux des
 //     composants natifs dont le paquet ne contient aucun fichier de licence.
 // Aucun outil ajouté : les versions sont celles des scripts qui préparent chaque composant et de `package-lock.json`, jamais
@@ -14,10 +14,9 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MODEL_FILES, VAD_FILE } from './fetch-local-stt.mjs';
+import { MODEL_FILES, SHERPA_WINDOWS, VAD_FILE } from './fetch-local-stt.mjs';
 import { ONE_MPL_EXCEPTION } from './licences-lib.mjs';
 import { JAVA_RUNTIME_VERSION } from './prepare-java.mjs';
-import { LIBREOFFICE } from './prepare-libreoffice.mjs';
 import { MPP_LIBRARIES } from './prepare-mpp.mjs';
 import { CHROMIUM_VERSION, ELECTRON_VERSION } from './prepare-sources-tierces.mjs';
 
@@ -53,8 +52,8 @@ const RUNTIME_PACKAGES = {
 
 const github = (repo, ref, sha256, name = `https://github.com/${repo}/archive/${ref}`) => ({ url: name, sha256 });
 /**
- * Bibliothèques liées dans `sherpa-onnx-c-api.dll` : versions et empreintes des archives de sources lues dans `cmake/` de
- * sherpa-onnx v1.13.8 (et de kaldi-decoder, kaldifst et kaldi-native-fbank aux versions qu'il épingle).
+ * Bibliothèques liées dans `sherpa-onnx-c-api.dll` (construction sans synthèse de la parole, donc sans eSpeak NG ni
+ * piper-phonemize, `SHERPA_WINDOWS`) : versions et empreintes des archives de sources lues dans `cmake/` de sherpa-onnx v1.13.8 (et de kaldi-decoder, kaldifst et kaldi-native-fbank aux versions qu'il épingle).
  */
 const SHERPA_PARTS = [
   { name: 'kaldi-native-fbank', version: '1.22.3', license: 'Apache-2.0', source: github('csukuangfj/kaldi-native-fbank', 'refs/tags/v1.22.3.tar.gz', '9176cc66fc7ce1edf85cf355b06e320c57db6297df74277f575183468893cf61') },
@@ -66,9 +65,6 @@ const SHERPA_PARTS = [
   { name: 'simple-sentencepiece', version: '0.7', license: 'Apache-2.0', source: github('pkufool/simple-sentencepiece', 'refs/tags/v0.7.tar.gz', '1748a822060a35baa9f6609f84efc8eb54dc0e74b9ece3d82367b7119fdc75af') },
   { name: 'hclust-cpp', version: '2026-02-25', license: 'BSD-2-Clause', notice: 'hclust-cpp.txt', source: github('csukuangfj/hclust-cpp', 'refs/tags/2026-02-25.tar.gz', '8f14e024c709d73afb40ae69cb22de4b73dba67cbce40f2e518813da8139ab56') },
   { name: 'nlohmann-json', version: '3.12.0', license: 'MIT', notice: 'nlohmann-json.txt', source: github('nlohmann/json', 'refs/tags/v3.12.0.tar.gz', '4b92eb0c06d10683f7447ce9406cb97cd4b453be18d7279320f7b2f025c10187') },
-  { name: 'piper-phonemize', version: 'f3ff95afc03640bc1399e113e83361192a2fafb4', license: 'MIT', notice: 'piper-phonemize.txt', source: github('csukuangfj/piper-phonemize', 'f3ff95afc03640bc1399e113e83361192a2fafb4.zip', 'd9cca4e2bdc7d6dd8dffb96a4668283dbd3f77a9c194a3e530c1e8eba9406a5d') },
-  // Contenue dans les sources de piper-phonemize (`src/uni_algo.h`, « UNI_ALGO_CPP_LIB_VERSION 8001 »).
-  { name: 'uni-algo', version: '0.8.1', license: 'Unlicense OR MIT', notice: 'uni-algo.txt' },
 ];
 
 /**
@@ -91,22 +87,6 @@ const ONNXRUNTIME_PARTS = [
 
 /** Précision jointe aux composants dont l'inventaire vient de leurs sources. */
 const SOME_BUILD_ONLY = 'Quelques-uns ne servent qu’à sa construction.';
-
-/** Fichier de sources de LibreOffice (« nom-version.tar.xz », parfois précédé d'une empreinte) : nom et version. */
-export function sourceFileIdentity(file) {
-  const bare = file.replace(/^[0-9a-f]{32,64}-/, '');
-  if (bare.endsWith('.ttf')) return { name: bare, version: null };
-  const m = /^(.+?)[-_.]v?(\d[\w.+-]*?)(?:[-.](?:src|sources?|data|orig|amalgam))?\.(?:tar\.\w+|tgz|zip|nupkg)$/i.exec(bare);
-  // Version précédée d'une empreinte de révision (« onlineupdate-c003be8b…-2 ») : le nom s'arrête avant l'empreinte.
-  if (m && !/[0-9a-f]{40}/.test(m[1])) return { name: m[1], version: m[2].replaceAll('_', '.') };
-  const rev = /^(.+?)-((?:\w+-)?[0-9a-f]{40}(?:-\d+)?)\./.exec(bare);
-  return rev ? { name: rev[1], version: rev[2] } : { name: bare, version: null };
-}
-
-function libreOfficeParts(root) {
-  const { externals } = JSON.parse(readFileSync(join(root, 'scripts', 'sources-tierces-libreoffice.json'), 'utf8'));
-  return externals.map((e) => ({ ...sourceFileIdentity(e.file), ref: `libreoffice/${e.file}`, source: { url: e.url, sha256: e.sha256 } }));
-}
 
 /** Bibliothèques Rust du lecteur OneNote : verrou du module, licences de l'inventaire livré quand le composant est préparé. */
 function oneParts(root) {
@@ -147,7 +127,6 @@ export function nativeComponents({ complet = false, root = ROOT } = {}) {
     { type: 'library', name: 'SQLite', version: SQLITE_VERSION, license: 'blessing', cpe: `cpe:2.3:a:sqlite:sqlite:${SQLITE_VERSION}:*:*:*:*:*:*:*`, role: 'Base de données de l’espace de travail, dans le module SQLite.' },
     { type: 'library', name: 'SQLite3 Multiple Ciphers', version: SQLITE3MC_VERSION, license: 'MIT', notice: 'sqlite3-multiple-ciphers.txt', role: 'Chiffrement de la base de données, dans le module SQLite.' },
     { type: 'platform', name: 'Eclipse Temurin (OpenJDK)', version: JAVA_RUNTIME_VERSION, license: 'GPL-2.0-only WITH Classpath-exception-2.0', cpe: `cpe:2.3:a:eclipse:temurin:${JAVA_RUNTIME_VERSION.split('+')[0]}:*:*:*:*:*:*:*`, role: 'Java, pour lire les bases Access et les plannings Microsoft Project.', chemins: ['resources/java'] },
-    { type: 'application', name: 'LibreOffice', version: LIBREOFFICE.version, license: 'MPL-2.0', cpe: `cpe:2.3:a:libreoffice:libreoffice:${LIBREOFFICE.version}:*:*:*:*:*:*:*`, sha256: LIBREOFFICE.sha256, role: 'Aperçu et conversion des documents. Installé seulement si la case de l’installation est cochée.', chemins: ['resources/libreoffice'], parts: libreOfficeParts(root), partsNote: SOME_BUILD_ONLY },
     ...MPP_LIBRARIES.map((l) =>
       maven(l, l.file.startsWith('mpxj-') ? { role: 'Lecture des plannings Microsoft Project (.mpp).', chemins: [`resources/mpp/lib/${l.file}`, 'resources/mpp/sources'] } : { role: 'Employé par le lecteur des plannings .mpp.', chemins: [`resources/mpp/lib/${l.file}`] }),
     ),
@@ -156,8 +135,7 @@ export function nativeComponents({ complet = false, root = ROOT } = {}) {
     { type: 'library', name: 'onenote_parser', version: ONE_MPL_EXCEPTION.version, license: 'MPL-2.0', role: 'Lecture des sections OneNote (.one). Modifié ; sources livrées à côté.', chemins: ['resources/one/win32-x64'], source: { path: `resources/one/win32-x64/${ONE_MPL_EXCEPTION.archive}`, sha256: ONE_MPL_EXCEPTION.sha256 }, parts: oneParts(root), partsNote: SOME_BUILD_ONLY },
     { type: 'library', name: 'Bibliothèque standard de Rust', version: JSON.parse(readFileSync(join(root, 'scripts', 'one', 'wasm-toolchain.json'), 'utf8')).release, license: 'MIT OR Apache-2.0', role: 'Contenue dans le lecteur OneNote.' },
     { type: 'library', name: 'ONNX Runtime', version: ONNXRUNTIME_VERSION, license: 'MIT', notice: ['onnxruntime.txt', 'onnxruntime-tiers.txt'], role: 'Calcul du modèle de transcription (onnxruntime.dll, dans sherpa-onnx).', parts: ONNXRUNTIME_PARTS },
-    { type: 'library', name: 'eSpeak NG', version: 'ed530aa113046142eb5115cf2fc9157854d0ffe1', license: 'GPL-3.0-or-later', notice: 'gpl-3.0.txt', source: github('csukuangfj/espeak-ng', 'ed530aa113046142eb5115cf2fc9157854d0ffe1.zip', 'e4e262cbe34f7fe21f91f1ba3397f2728e1f30eafbae7853f2b753a9ed13f0dd'), role: 'Synthèse de la parole contenue dans sherpa-onnx (sherpa-onnx-c-api.dll) ; Project OS ne s’en sert pas.' },
-    { type: 'library', name: 'sherpa-onnx', version: SHERPA_VERSION, license: 'Apache-2.0', notice: 'apache-2.0.txt', role: 'Moteur de transcription, dans le paquet sherpa-onnx-win-x64.', parts: SHERPA_PARTS },
+    { type: 'library', name: 'sherpa-onnx', version: SHERPA_VERSION, license: 'Apache-2.0', notice: 'apache-2.0.txt', sha256: SHERPA_WINDOWS.library.sha256, role: 'Moteur de transcription (sherpa-onnx-c-api.dll), construction officielle sans synthèse de la parole.', parts: SHERPA_PARTS },
     { type: 'machine-learning-model', name: 'Silero VAD', version: `sha256-${VAD_FILE.sha256.slice(0, 12)}`, license: 'MIT', notice: 'silero-vad.txt', sha256: VAD_FILE.sha256, role: 'Repérage des passages parlés avant la transcription.', chemins: [`${engine}/${VAD_FILE.to}`] },
     ...(complet
       ? [{ type: 'machine-learning-model', name: 'Whisper « small » (int8)', version: `sha256-${MODEL_FILES[0].sha256.slice(0, 12)}`, license: 'MIT', notice: 'whisper.txt', role: 'Modèle de transcription (OpenAI, adapté par sherpa-onnx).', chemins: [`${engine}/models/whisper-small`], parts: MODEL_FILES.map((f) => ({ type: 'file', name: f.name, version: null, sha256: f.sha256 })) }]
@@ -277,5 +255,5 @@ export function nativeNotices({ complet = false, root = ROOT } = {}) {
   // Un seul exemplaire du texte Apache-2.0, pour sherpa-onnx et celles de ses bibliothèques qui la partagent.
   const parts = SHERPA_PARTS.map((p) => (p.notice ? p : { ...p, sameAs: 'sherpa-onnx' }));
   const blocks = [...direct.filter((c) => c.notice), ...parts].map((c) => `${c.name} ${c.version} — ${c.license}\n${c.source?.url ? `Sources : ${c.source.url}\n` : ''}\n${c.notice ? [c.notice].flat().map(read).join('\n\n') : `Texte de la licence : le même que pour ${c.sameAs}, ci-dessus.`}`);
-  return `${RULE}\n\nComposants natifs livrés hors du regroupement\n\nLes autres composants ont leurs textes dans leur dossier (resources\\java\\legal, resources\\libreoffice, resources\\mpp,\nresources\\access, resources\\one, resources\\sheetjs, resources\\dictionaries). Liste complète : ${COMPONENTS_FILE}.\n\n${RULE}\n\n${blocks.join(`\n\n${RULE}\n\n`)}\n`;
+  return `${RULE}\n\nComposants natifs livrés hors du regroupement\n\nLes autres composants ont leurs textes dans leur dossier (resources\\java\\legal, resources\\mpp, resources\\access,\nresources\\one, resources\\sheetjs, resources\\dictionaries). Liste complète : ${COMPONENTS_FILE}.\n\n${RULE}\n\n${blocks.join(`\n\n${RULE}\n\n`)}\n`;
 }

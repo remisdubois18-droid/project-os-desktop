@@ -45,11 +45,10 @@ describe('adresse de publication des sources', () => {
   });
 
   it('chaque source va dans une archive connue ; noms attendus de la publication', () => {
-    for (const s of SOURCES_TIERCES) expect(archiveOf(s.path)).toMatch(/^(java|libreoffice|libreoffice-externes|electron|dictionnaires)\.tar$/);
-    expect(archiveOf('libreoffice/externes/cairo.tar.xz')).toBe('libreoffice-externes.tar');
+    for (const s of SOURCES_TIERCES) expect(archiveOf(s.path)).toMatch(/^(java|electron|dictionnaires)\.tar$/);
     expect(() => archiveOf('autre/x')).toThrow(/partie inconnue/);
     expect(() => archiveOf('racine.txt')).toThrow(/partie inconnue/);
-    expect(assetNames()).toEqual(['SHA256SUMS', 'SOURCES-TIERCES.txt', 'dictionnaires.tar', 'electron.tar', 'java.tar', 'libreoffice-externes.tar', 'libreoffice.tar']);
+    expect(assetNames()).toEqual(['SHA256SUMS', 'SOURCES-TIERCES.txt', 'dictionnaires.tar', 'electron.tar', 'java.tar']);
   });
 });
 
@@ -58,16 +57,16 @@ describe('adresse de publication des sources', () => {
 describe.skipIf(process.platform === 'win32')('fichiers publiés', () => {
   const sources = [
     { path: 'java/src.tar.gz', sha256: sha('java') },
-    { path: 'libreoffice/lo.tar.xz', sha256: sha('lo') },
-    { path: 'libreoffice/externes/cairo.tar.xz', sha256: sha('cairo') },
+    { path: 'electron/ffmpeg.tar.gz', sha256: sha('ffmpeg') },
+    { path: 'electron/correctifs/un.patch', sha256: sha('correctif') },
   ];
   function folder(name: string, extra = '') {
     const dir = join(scratch, name);
     mkdirSync(join(dir, 'java'), { recursive: true });
-    mkdirSync(join(dir, 'libreoffice', 'externes'), { recursive: true });
+    mkdirSync(join(dir, 'electron', 'correctifs'), { recursive: true });
     writeFileSync(join(dir, 'java', 'src.tar.gz'), 'java');
-    writeFileSync(join(dir, 'libreoffice', 'lo.tar.xz'), 'lo');
-    writeFileSync(join(dir, 'libreoffice', 'externes', 'cairo.tar.xz'), 'cairo');
+    writeFileSync(join(dir, 'electron', 'ffmpeg.tar.gz'), 'ffmpeg');
+    writeFileSync(join(dir, 'electron', 'correctifs', 'un.patch'), 'correctif');
     writeFileSync(join(dir, INDEX_FILE), 'index');
     writeFileSync(join(dir, SUMS_FILE), `${sources.map((s) => `${s.sha256}  ${s.path}`).join('\n')}\n${extra}`);
     return dir;
@@ -78,19 +77,19 @@ describe.skipIf(process.platform === 'win32')('fichiers publiés', () => {
     const out = join(scratch, 'publication');
     expect(await buildAssets(folder('complet'), out, opts)).toEqual([]);
     expect(readdirSync(out).sort()).toEqual(assetNames(sources));
-    expect(readdirSync(out).sort()).toEqual(['SHA256SUMS', 'SOURCES-TIERCES.txt', 'java.tar', 'libreoffice-externes.tar', 'libreoffice.tar']);
+    expect(readdirSync(out).sort()).toEqual(['SHA256SUMS', 'SOURCES-TIERCES.txt', 'electron.tar', 'java.tar']);
     const back = join(scratch, 'extrait');
     mkdirSync(back);
     for (const f of readdirSync(out)) {
       if (f.endsWith('.tar')) expect(spawnSync('tar', ['-xf', join(out, f), '-C', back]).status).toBe(0);
       else writeFileSync(join(back, f), readFileSync(join(out, f)));
     }
-    expect(readFileSync(join(back, 'libreoffice', 'externes', 'cairo.tar.xz'), 'utf8')).toBe('cairo');
+    expect(readFileSync(join(back, 'electron', 'correctifs', 'un.patch'), 'utf8')).toBe('correctif');
     expect(spawnSync('sha256sum', ['-c', SUMS_FILE], { cwd: back }).status).toBe(0);
     // Archive reproductible : mêmes octets à chaque publication.
     const again = join(scratch, 'publication-2');
     expect(await buildAssets(folder('complet-2'), again, opts)).toEqual([]);
-    expect(readFileSync(join(again, 'libreoffice.tar')).equals(readFileSync(join(out, 'libreoffice.tar')))).toBe(true);
+    expect(readFileSync(join(again, 'electron.tar')).equals(readFileSync(join(out, 'electron.tar')))).toBe(true);
   });
 
   it('refus : dossier incomplet, fichier hors liste, sortie non vide, archive trop grosse pour GitHub', async () => {
@@ -112,7 +111,7 @@ describe.skipIf(process.platform === 'win32')('fichiers publiés', () => {
 describe('workflow « Sources des logiciels libres »', () => {
   const wf = readFileSync(resolve('.github/workflows/sources-tierces.yml'), 'utf8');
   it('lancé à chaque fusion qui touche la liste épinglée, et à la demande', () => {
-    for (const p of ['scripts/prepare-sources-tierces.mjs', 'scripts/sources-tierces-libreoffice.json', 'scripts/prepare-libreoffice.mjs', 'scripts/publier-sources-tierces.mjs', 'resources/LOGICIELS-LIBRES.txt']) expect(wf).toContain(`      - ${p}\n`);
+    for (const p of ['scripts/prepare-sources-tierces.mjs', 'scripts/publier-sources-tierces.mjs', 'resources/LOGICIELS-LIBRES.txt']) expect(wf).toContain(`      - ${p}\n`);
     expect(wf).toMatch(/push:\n {4}branches: \[main\]/);
     expect(wf).toContain('workflow_dispatch:');
   });

@@ -1,11 +1,11 @@
 // Publication en ligne des sources des logiciels libres livrés (D-382, suite de D-361 ; demande du propriétaire du
 // 2026-12-17 : « fais que le dossier des sources est publié avec l'installateur, tu n'as pas besoin de moi »).
 //
-// Le dossier `sources-tierces/` (≈ 1,6 Go, scripts/prepare-sources-tierces.mjs) n'entre pas dans l'installateur : il le
-// doublerait, et NSIS refuse un installateur de plus de 2 Go. Il est publié une fois pour toutes, à une adresse fixe
+// Le dossier `sources-tierces/` (≈ 200 Mo, scripts/prepare-sources-tierces.mjs) n'entre pas dans l'installateur, qu'il
+// alourdirait sans servir à qui l'utilise. Il est publié une fois pour toutes, à une adresse fixe
 // que l'avis livré `resources/LOGICIELS-LIBRES.txt` donne : une « Release » GitHub du dépôt public de Project OS, nommée
 // d'après l'empreinte de la liste épinglée (`sources-tierces-<clé>`). Tant que les composants livrés ne changent pas, la
-// clé, l'adresse et l'avis ne changent pas ; une montée (Electron, LibreOffice, Java…) donne une nouvelle clé, une
+// clé, l'adresse et l'avis ne changent pas ; une montée (Electron, Java…) donne une nouvelle clé, une
 // nouvelle publication, et l'essai d361-sources-tierces exige que l'avis donne la nouvelle adresse. Les publications
 // précédentes restent en ligne (offre valable trois ans pour les versions déjà remises).
 //
@@ -44,9 +44,8 @@ export const releaseUrl = (key = sourcesKey()) => `https://github.com/${SOURCES_
 
 /** Archive .tar où va un fichier du dossier (chemin relatif `a/b/c`). */
 export function archiveOf(path) {
-  if (path.startsWith('libreoffice/externes/')) return 'libreoffice-externes.tar';
   const top = path.split('/')[0];
-  if (!['java', 'libreoffice', 'electron', 'dictionnaires'].includes(top) || !path.includes('/')) throw new Error(`${path} : partie inconnue du dossier des sources.`);
+  if (!['java', 'electron', 'dictionnaires'].includes(top) || !path.includes('/')) throw new Error(`${path} : partie inconnue du dossier des sources.`);
   return `${top}.tar`;
 }
 
@@ -58,7 +57,7 @@ export function assetNames(sources = SOURCES_TIERCES) {
 /** Présentation de la publication (Markdown, en français simple). */
 export function releaseNotes(key = sourcesKey()) {
   return [
-    'Code source des logiciels libres livrés avec Project OS : runtime Java (Eclipse Temurin), LibreOffice et ses bibliothèques, FFmpeg d’Electron et dictionnaires du correcteur.',
+    'Code source des logiciels libres livrés avec Project OS : runtime Java (Eclipse Temurin), FFmpeg d’Electron et dictionnaires du correcteur.',
     '',
     `Ces sources correspondent à toutes les versions de Project OS dont l’avis LOGICIELS-LIBRES.txt donne cette adresse (clé ${key}).`,
     '',

@@ -710,9 +710,9 @@ jobs:
           Write-Host '[recette] Hugging Face en échec : archive officielle GitHub'
           node scripts/fetch-local-stt.mjs
           exit $LASTEXITCODE
-      # D-341 : l'installateur livre Java réduit, les lecteurs Access et .mpp, LibreOffice (case de l'installation) et le
-      # lecteur OneNote WebAssembly ; le contrôle du paquet refuse un installateur où l'un manque (run 49798645356).
-      - name: Format components delivered by the installer (Java, Access, .mpp, LibreOffice ; pinned SHA-256)
+      # D-341 : l'installateur livre Java réduit, les lecteurs Access et .mpp et le lecteur OneNote
+      # WebAssembly ; le contrôle du paquet refuse un installateur où l'un manque (run 49798645356).
+      - name: Format components delivered by the installer (Java, Access, .mpp ; pinned SHA-256)
         timeout-minutes: 30
         shell: pwsh
         run: |
@@ -752,6 +752,12 @@ jobs:
         run: |
           $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
           $setup = Get-Item (Join-Path (Get-Location) "release/Project-OS-Setup-$version.exe")
+          # Imitation de la copie de LibreOffice posée par une version antérieure (D-341) : l'installation doit la retirer.
+          $ancien = Join-Path $env:LOCALAPPDATA 'Programs\Project OS LibreOffice\program'
+          New-Item -ItemType Directory -Force -Path $ancien | Out-Null
+          Set-Content -LiteralPath (Join-Path $ancien 'soffice.exe') -Value 'imitation'
+          New-Item -Path 'HKCU:\Software\Project OS' -Force | Out-Null
+          Set-ItemProperty -Path 'HKCU:\Software\Project OS' -Name 'LibreOffice' -Value '1'
           $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -WindowStyle Hidden -Wait -PassThru
           Write-Host "[recette] installer exit=$($p.ExitCode)"
           if ($p.ExitCode -ne 0) { throw "INSTALLER_EXIT_$($p.ExitCode)" }
@@ -760,33 +766,33 @@ jobs:
           $asarInstalled = (Get-FileHash (Join-Path $exe.DirectoryName 'resources/app.asar') -Algorithm SHA256).Hash
           Write-Host "[recette] app.asar built=$asarBuilt installed=$asarInstalled"
           if ($asarBuilt -ne $asarInstalled) { throw 'INSTALLED_CODE_DIFFERS_FROM_BUILT_CODE' }
-      - name: LibreOffice installed by the installer (default choice, where the product looks for it)
-        # D-373 (recette sur le poste de rémis, 16/12/2026) : l'installateur effaçait LibreOffice faute de le trouver au
-        # chemin attendu, sans rien dire en mode /S. Ici l'échec est bruyant : programme absent de l'emplacement que
-        # cherche converter.ts (bundledLibreOffice), témoin de version absent ou soffice.com --version muet ou différent.
+      - name: Copy of LibreOffice left by an earlier version removed by the installation (LibreOffice is no longer delivered)
+        # Les versions précédentes installaient LibreOffice pour le compte (D-341, 1,5 Go) : l'étape précédente en a
+        # posé une imitation (dossier et choix au registre) avant l'installation, qui doit l'avoir retirée.
         shell: pwsh
         run: |
-          $dir = Join-Path $env:LOCALAPPDATA 'Programs\Project OS LibreOffice'
-          $soffice = Join-Path $dir 'program\soffice.exe'
-          $console = Join-Path $dir 'program\soffice.com'
-          $attendue = (Select-String -Path build/installer.nsh -Pattern '^!define POS_LO_VERSION "([^"]+)"').Matches[0].Groups[1].Value
-          if (-not (Test-Path -LiteralPath $soffice -PathType Leaf)) {
-            $journal = Join-Path $env:TEMP 'project-os-libreoffice.log'
-            if (Test-Path $journal) { Get-Content -LiteralPath $journal -Tail 40 }
-            if (Test-Path $dir) { Get-ChildItem -LiteralPath $dir -Depth 1 | Select-Object -First 40 | ForEach-Object { Write-Host $_.FullName } }
-            throw "LIBREOFFICE_NOT_INSTALLED : $soffice absent après l'installation silencieuse"
-          }
-          $marque = (Get-Content -LiteralPath (Join-Path $dir 'project-os-libreoffice.txt') -Raw -ErrorAction SilentlyContinue)
-          if ("$marque".Trim() -ne $attendue) { throw "LIBREOFFICE_MARK_MISMATCH : « $marque », attendu $attendue" }
-          $profil = Join-Path $env:RUNNER_TEMP 'profil-lo-installateur'
-          $sortie = Join-Path $env:RUNNER_TEMP 'version-lo-installateur.txt'
-          $profilUrl = ([Uri](New-Item -ItemType Directory -Force -Path $profil).FullName).AbsoluteUri
-          $sonde = Start-Process -FilePath $console -ArgumentList @("-env:UserInstallation=$profilUrl", '--version') -PassThru -NoNewWindow -RedirectStandardOutput $sortie
-          $null = $sonde.Handle
-          if (-not $sonde.WaitForExit(120000)) { Stop-Process -Id $sonde.Id -Force -ErrorAction SilentlyContinue; throw 'LIBREOFFICE_VERSION_TIMEOUT' }
-          $lu = "$(Get-Content -LiteralPath $sortie -Raw -ErrorAction SilentlyContinue)".Trim()
-          Write-Host "[recette] LibreOffice de l'installateur : « $lu » (code $($sonde.ExitCode))"
-          if ($lu -notmatch "^LibreOffice $([regex]::Escape($attendue))(\s|$)") { throw "LIBREOFFICE_VERSION_MISMATCH : « $lu », attendu LibreOffice $attendue" }
+          if (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'Programs\Project OS LibreOffice')) { throw 'OLD_LIBREOFFICE_NOT_REMOVED' }
+          if (Get-ItemProperty -Path 'HKCU:\Software\Project OS' -Name 'LibreOffice' -ErrorAction SilentlyContinue) { throw 'OLD_LIBREOFFICE_CHOICE_NOT_REMOVED' }
+          if (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'Programs\Project OS\resources\libreoffice')) { throw 'LIBREOFFICE_STILL_DELIVERED' }
+          Write-Host '[recette] ancienne copie de LibreOffice retirée, aucun LibreOffice livré'
+      - name: Real transcription by the installed engine (official sherpa-onnx build without speech synthesis, no eSpeak NG)
+        id: transcription
+        # Son échec n'empêche pas les parcours ; l'étape « Real transcription verdict » fait échouer la tâche en fin de course.
+        continue-on-error: true
+        # La bibliothèque livrée n'est plus celle du paquet npm (scripts/fetch-local-stt.mjs, SHERPA_WINDOWS) : le moteur
+        # installé transcrit ici une phrase lue par la voix anglaise de Windows, avec le modèle préparé plus haut.
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $phrase = 'The project meeting starts on Monday morning. The budget was approved by the committee last week.'
+          $son = Join-Path $env:RUNNER_TEMP 'phrase.wav'
+          $texte = Join-Path $env:RUNNER_TEMP 'phrase.txt'
+          Set-Content -LiteralPath $texte -Value $phrase -Encoding utf8
+          powershell -NoProfile -Command "`$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName System.Speech; `$v = New-Object System.Speech.Synthesis.SpeechSynthesizer; `$f = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(16000, [System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen, [System.Speech.AudioFormat.AudioChannel]::Mono); `$v.SetOutputToWaveFile('$son', `$f); `$v.Speak('$phrase'); `$v.Dispose()"
+          if ($LASTEXITCODE -ne 0) { throw "SPEECH_SAMPLE_EXIT_$LASTEXITCODE" }
+          $moteur = Join-Path $env:LOCALAPPDATA 'Programs\Project OS\resources\engine'
+          node scripts/stt/mesure-transcription.mjs $son $texte en "--moteur=$moteur" '--modele=build/engine/models/whisper-small' '--wer-max=0.2'
+          exit $LASTEXITCODE
       - name: Fuses of the installed executable
         shell: pwsh
         run: |
@@ -812,11 +818,9 @@ jobs:
           $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
           $setup = Get-Item (Join-Path (Get-Location) "release/Project-OS-Setup-$version.exe")
           if ($setup.LastWriteTime -lt $started) { throw 'INSTALLER_OLDER_THAN_BUILD' }
-          # D-227 : passe principale SANS LibreOffice ; /LIBREOFFICE=0 retire la copie posée par la première installation (D-373).
-          $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S', '/LIBREOFFICE=0' -WindowStyle Hidden -Wait -PassThru
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -WindowStyle Hidden -Wait -PassThru
           Write-Host "[recette] installer (paquet de recette) exit=$($p.ExitCode)"
           if ($p.ExitCode -ne 0) { throw "INSTALLER_EXIT_$($p.ExitCode)" }
-          if (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\Project OS LibreOffice\program\soffice.exe')) { throw 'LIBREOFFICE_NOT_REMOVED_BY_CHOICE_0' }
           $exe = Get-Item (Join-Path $env:LOCALAPPDATA 'Programs/Project OS/Project OS.exe')
           $asarBuilt = (Get-FileHash 'release/win-unpacked/resources/app.asar' -Algorithm SHA256).Hash
           $asarInstalled = (Get-FileHash (Join-Path $exe.DirectoryName 'resources/app.asar') -Algorithm SHA256).Hash
@@ -906,10 +910,15 @@ jobs:
         run: |
           $uninstaller = Join-Path $env:LOCALAPPDATA 'Programs/Project OS/Uninstall Project OS.exe'
           if (Test-Path $uninstaller) {
+            # Copie de LibreOffice d'une version précédente restée là (imitation) : la désinstallation la retire aussi.
+            $ancien = Join-Path $env:LOCALAPPDATA 'Programs\Project OS LibreOffice'
+            New-Item -ItemType Directory -Force -Path (Join-Path $ancien 'program') | Out-Null
+            Set-Content -LiteralPath (Join-Path $ancien 'program\soffice.exe') -Value 'imitation'
             $p = Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru
             Write-Host "[recette] uninstall exit=$($p.ExitCode)"
             Start-Sleep -Seconds 5
             Write-Host ("[recette] install folder still present: " + (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs/Project OS/Project OS.exe')))
+            if (Test-Path -LiteralPath $ancien) { throw 'OLD_LIBREOFFICE_NOT_REMOVED_BY_UNINSTALL' }
           } else { Write-Host '[recette] no uninstaller found' }
       - name: Preserve bounded logs (never the installer)
         if: ${{ always() }}
@@ -932,6 +941,12 @@ jobs:
         shell: pwsh
         run: |
           Write-Host '[recette] Composant Access non préparé sur cette machine (étape « Optional Access reader » en échec) : parcours Access non exécuté, ignoré avec motif ; la recette hébergée doit l''éprouver.'
+          exit 1
+      - name: Real transcription verdict (the delivered engine must transcribe)
+        if: ${{ always() && steps.transcription.outcome == 'failure' }}
+        shell: pwsh
+        run: |
+          Write-Host '[recette] Le moteur installé n''a pas transcrit la phrase d''essai (étape « Real transcription by the installed engine » en échec).'
           exit 1
       - name: Optional LibreOffice verdict (an unprepared component is never counted as a success)
         if: ${{ always() && steps.libreoffice.outcome == 'failure' }}

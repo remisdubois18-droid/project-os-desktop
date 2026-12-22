@@ -384,7 +384,7 @@ propriétaire). **À écarter** : `xlsx` publié sur npm (0.18.5, failles « hig
 |---|---|---|
 | Documents DOCX (UC-23..28) | **Aucune dépendance adoptée** : utilitaire ZIP partagé + analyseur XML maîtrisé (chantier D) ; candidats écartés : docxtemplater (modules payants), `docx`, JSZip | Formats à arbitrer (A4) : autres formats par adaptateur `DocumentFormatAdapter` |
 | Éditeur Office intégré (UC-26) | OnlyOffice (AGPL), Collabora (MPL) | Position antérieure : licence jugée incompatible avec une distribution fermée, ouverture avec l'éditeur du poste. **Revue par le propriétaire le 2026-10-19 (Q-SD-17, `DECISIONS.md`)** : un serveur de coédition libre et gratuit fourni avec l'installateur, ONLYOFFICE ou Collabora au choix de l'administrateur, et un connecteur vers un serveur existant. Non adopté tant que l'avis juridique (diffusion d'un composant AGPL ou MPL à côté d'un produit propriétaire, D-16 ; conditions de l'article 7 d'ONLYOFFICE) et l'évaluation technique (Windows, mémoire, taille de l'installateur) ne sont pas faits (`git show 36ebb85d1:docs/conception/COEDITION_LICENCES.md`) |
-| Transcription locale (UC-31) | **Adopté (CH-58/CH-T, 2026-10-10)** : sherpa-onnx `sherpa-onnx-node` 1.13.8 + `sherpa-onnx-win-x64` (Apache-2.0) + ONNX Runtime (MIT) + modèle Whisper « small » int8 (MIT) + VAD Silero (MIT) — moteur et VAD embarqués dans l'installateur (`resources/engine/`) ; modèle Whisper **non livré** depuis D-334 : téléchargé au premier usage (Hugging Face, auteur de sherpa-onnx) ou copié depuis un dossier, empreintes de `LOCAL_STT_MODEL_MANIFEST` ; construction par `scripts/fetch-local-stt.mjs` depuis l'archive officielle GitHub k2-fsa ; candidat écarté : whisper.cpp (MIT) | ≈ 25 Mo dans l'installateur, ≈ 358 Mo par poste au premier usage ; processus de travail isolé ; aucun réseau ; qualité/vitesse en français à constater en recette (R-34) |
+| Transcription locale (UC-31) | **Adopté (CH-58/CH-T, 2026-10-10)** : sherpa-onnx `sherpa-onnx-node` 1.13.8 + `sherpa-onnx-win-x64` (Apache-2.0) + ONNX Runtime (MIT) + modèle Whisper « small » int8 (MIT) + VAD Silero (MIT) — moteur et VAD embarqués dans l'installateur (`resources/engine/`), bibliothèque `sherpa-onnx-c-api.dll` prise dans la construction officielle sans synthèse de la parole depuis le 2026-12-22 (voir plus bas) ; modèle Whisper **non livré** depuis D-334 : téléchargé au premier usage (Hugging Face, auteur de sherpa-onnx) ou copié depuis un dossier, empreintes de `LOCAL_STT_MODEL_MANIFEST` ; construction par `scripts/fetch-local-stt.mjs` depuis l'archive officielle GitHub k2-fsa ; candidat écarté : whisper.cpp (MIT) | ≈ 25 Mo dans l'installateur, ≈ 358 Mo par poste au premier usage ; processus de travail isolé ; aucun réseau ; qualité/vitesse en français à constater en recette (R-34) |
 | Diagramme de Gantt avancé | SVAR React Gantt (MIT ; édition PRO payante), frappe-gantt (MIT), dhtmlx-gantt (MIT depuis la 10.x, « Community Edition » ; édition PRO payante ; export par un service en ligne à ne pas utiliser) — inventaire du 2026-10-05 | Vue planning actuelle sans dépendance ; besoin à décider (U4) |
 | Archive de sauvegarde (UC-03) | **Aucune dépendance adoptée** : moteur ZIP en flux sur `node:zlib` (`modules/backup/stream-zip.ts`, chantier A, relance du 2026-09-26) ; `util/zip.ts` réservé aux petits fichiers Office (réponse A-7) | ZIP64 pris en charge (au-delà de 4 Gio ou de 65 535 fichiers), mémoire bornée ; anciennes archives (sans ZIP64) toujours lues |
 
@@ -455,16 +455,13 @@ par le diagnostic de capacité. Aucun téléchargement ni installation à l’im
 Les bases vides techniques du JAR officiel sont conservées ; aucun corpus Project OS
 ni générateur de fixture n’est embarqué. Essais Windows encore non réalisés.
 
-## LibreOffice livré — D-341 (2026-12-15)
+## LibreOffice : plus livré (décision du propriétaire, 2026-12-22)
 
-LibreOffice **26.8.3.1** (The Document Foundation), installateur officiel Windows x64 (`LibreOffice_26.8.3.1_Win_x86-64.msi`,
-376 311 808 octets), **non modifié**, épinglé par SHA-256 (`0e6918c2…e015bf94`, identique au `.sha256` publié) par
-`scripts/prepare-libreoffice.mjs` (source : downloadarchive.documentfoundation.org). Licence : MPL-2.0, avec des
-composants sous d'autres licences libres (textes installés avec LibreOffice). **Distribué** dans `resources/libreoffice`
-de l'installateur Windows avec `LISEZMOI-LIBREOFFICE.txt` (licence, lien des sources, marque « LibreOffice » de la
-Document Foundation, absence d'approbation) ; installé au choix de la personne (case de l'installation), puis le MSI est
-retiré du disque. Contrôlé par `scripts/check-package.mjs` (`inspectLibreOfficeComponent`). Sources : publiées au même
-endroit que l'installateur (D-361, ci-dessous).
+Livré de D-341 (2026-12-15) au 2026-12-22 dans l'installateur Windows, LibreOffice en est retiré : Word, Excel et PowerPoint du
+poste font l'aperçu fidèle, l'export PDF, les diapositives et l'import des anciens formats. Un LibreOffice installé à part reste
+employé en premier (dessins, Visio, Publisher ; postes sans Office). `build/installer.nsh` retire la copie posée par une version
+antérieure ; `scripts/check-package.mjs` refuse un paquet qui en contient une. Les sources publiées pour les versions déjà
+remises restent en ligne (offre de trois ans).
 
 ## Sources des logiciels libres livrés — D-361 (2026-12-15)
 
@@ -475,15 +472,11 @@ attaquable juridiquement »).
   `sources-tierces-<clé>` du dépôt public, faite par le workflow « Sources des logiciels libres »
   (`.github/workflows/sources-tierces.yml`) à chaque fusion dans main qui touche la liste épinglée ; la clé est l'empreinte
   de cette liste (`scripts/publier-sources-tierces.mjs`), l'avis livré donne l'adresse et un essai exige qu'elle soit à
-  jour. Publication en 5 archives `.tar` (Java, LibreOffice, ses bibliothèques, Electron, dictionnaires ; ≈ 1,6 Go, chacune
+  jour. Publication en 3 archives `.tar` (Java, Electron, dictionnaires ; ≈ 200 Mo, chacune
   sous la limite de 2 Gio de GitHub) avec l'index et `SHA256SUMS`, extraites ensemble elles redonnent le dossier ci-dessous.
-  `node scripts/prepare-sources-tierces.mjs` assemble `release/sources-tierces/` (≈ 1,6 Go, 160 fichiers,
+  `node scripts/prepare-sources-tierces.mjs` assemble `release/sources-tierces/` (≈ 200 Mo, 15 fichiers,
   `SOURCES-TIERCES.txt` et `SHA256SUMS`) :
   - sources Temurin 21.0.13+9 (empreinte identique au `.sha256.txt` d'Adoptium) ; l'index donne la commande `jlink` ;
-  - sources LibreOffice 26.8.3.1 (programme, dictionnaires, traductions ; empreintes relevées le 2026-12-15) et les 150
-    bibliothèques que nomme `download.lst` de ces sources, à l'empreinte qu'il donne (liste figée
-    `scripts/sources-tierces-libreoffice.json`, revérifiée par un essai quand l'archive est en cache ; outils d'essai
-    odfvalidator, officeotron et veraPDF écartés) ;
   - FFmpeg d'Electron (`ffmpeg.dll`, LGPL) : arbre `chromium/third_party/ffmpeg` à la révision `2b68d2ba` que fixe le DEPS
     de Chromium 152.0.7977.169 (configuration de construction comprise), plus les neuf correctifs FFmpeg et les réglages de
     construction d'Electron v44.13.3 ;
@@ -509,7 +502,7 @@ attaquable juridiquement »).
 
 - **Liste des composants** : `npm run build` écrit `dist/composants.cdx.json` (CycloneDX 1.6, `scripts/composants-livres.mjs`,
   aucun outil ajouté). Elle réunit les paquets npm réellement assemblés (versions du verrou, empreintes, licences) et ce que npm
-  ne voit pas : Electron, Chromium, Node et FFmpeg, moteur SQLite, Java, LibreOffice, lecteurs `.mpp`, Access et OneNote,
+  ne voit pas : Electron, Chromium, Node et FFmpeg, moteur SQLite, Java, lecteurs `.mpp`, Access et OneNote,
   bibliothèques contenues dans sherpa-onnx et ONNX Runtime, modèles de parole, dictionnaires, polices, programme d'installation. Livrée dans
   `resources/` et publiée à côté de l'installateur (`release/Project-OS-Setup-<version>.cdx.json`).
 - **Textes de licence** : `resources/THIRD_PARTY_NOTICES.txt`, complété par `scripts/components/notices/` pour les composants
@@ -517,9 +510,13 @@ attaquable juridiquement »).
 - **Contrôle** : `scripts/check-package.mjs` refuse un paquet sans ces fichiers, avec une liste différente de celle de la
   construction, ou avec un fichier de `resources/` qui n'appartient à aucun composant déclaré. Une montée de version de sherpa-onnx ou du moteur
   SQLite oblige à relire les versions de leurs parties (essai `composants-livres.test.ts`).
-- **Constat à trancher : eSpeak NG (GPL-3.0 ou ultérieure)** est contenu dans `sherpa-onnx-c-api.dll`, le moteur de transcription
-  livré ; Project OS ne s'en sert pas. L'avis le nomme et donne ses sources à la révision employée. Une construction officielle
-  de sherpa-onnx sans synthèse de la parole existe (`…-no-tts`) ; la prendre demande une vérification sous Windows.
+- **eSpeak NG (GPL-3.0 ou ultérieure) retiré** (décision du propriétaire, 2026-12-22) : la `sherpa-onnx-c-api.dll` du paquet npm le
+  contient avec toute la synthèse de la parole, dont Project OS ne se sert pas. `scripts/fetch-local-stt.mjs` prend à la place celle
+  de la construction officielle de k2-fsa sans synthèse (`sherpa-onnx-v1.13.8-win-x64-shared-MT-Release-no-tts`, archive et
+  fichier épinglés par SHA-256, `SHERPA_WINDOWS`) ; `electron-builder.yml` écarte celle de npm et `scripts/check-package.mjs` refuse
+  toute autre empreinte. Les 137 fonctions que demande `sherpa-onnx.node` y sont toutes ; les deux bibliothèques ONNX Runtime
+  sont identiques. Une montée de sherpa-onnx oblige à relever les deux empreintes. Preuve d'exécution : étape « Real
+  transcription » de la recette Windows (portée « installateur »). Le paquet Linux, non diffusé, garde la bibliothèque de npm.
 
 ## Modèle de transcription : adresses et contrôle — audit du 21/12/2026 (EFC-09)
 
